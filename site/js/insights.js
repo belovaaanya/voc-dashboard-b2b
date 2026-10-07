@@ -3,7 +3,7 @@
  * насколько изменение серьёзно и хорошо ли оно. Методика — `docs/calc-core.md`.
  */
 
-import { ABOVE, BELOW, VOC_METRIC, compareAnomalies } from './anomalies.js';
+import { ABOVE, BELOW, COMPLAINT_DIMENSIONS, VOC_METRIC, compareAnomalies } from './anomalies.js';
 import { BELOW_PLAN } from './plan.js';
 
 export const NEGATIVE = 'negative';
@@ -22,8 +22,6 @@ export const UNMEASURED = 'unmeasured';
 
 /** С какого отклонения в σ изменение резкое, а не незначительное (`D-48`). */
 export const SHARP_DEVIATION = 2;
-
-const COMPLAINT_DIMENSIONS = new Set(['problem_type', 'problem']);
 
 /** Спад частотности разреза — оценки пропадают, рост — просто больше обращений (`D-48`). */
 const TONES = {

@@ -264,6 +264,29 @@ test('AN-15 a row with the same ratings as a slice to its left on the day and in
   assert.ok(anomalies.every((anomaly) => !('members' in anomaly)), 'служебные номера оценок наружу не выходят');
 });
 
+test('AN-15 complaints SHOULD not hide behind volume, and a row with its own plan verdict SHOULD stay', () => {
+  const rows = history.flatMap((date) => [
+    rating({ appeal_date: date, mark: 5 }),
+    rating({ appeal_date: date, mark: 5, segment: 'СБ', operations: ['Выписка'] }),
+  ]);
+  for (let index = 0; index < 3; index += 1) {
+    rows.push(rating({ appeal_date: '2026-05-01', mark: 1, segment: 'СБ', operations: ['Выписка', 'Сверка'], problem: 'Выписка', problem_type: 'Ошибка' }));
+  }
+  const plans = { plan: [...reference.plan, { channel: 'АБМ', segment: 'СБ', period_from: '2026-05-01', period_to: '2026-05-31', min: 1, max: 5 }] };
+  const found = detectAnomalies({ rows, reference: plans, period, channel: 'АБМ', dataEnd: '2026-05-04' });
+  const of = (metric, dimension, key) => found.find((anomaly) => anomaly.metric === metric && anomaly.dimension === dimension && anomaly.key === key && anomaly.date === '2026-05-01');
+
+  assert.equal(of('frequency', 'trigger', 'Сверка').value, 3, 'у триггера те же три оценки, что у проблемы');
+  assert.equal(of('frequency', 'problem', 'Выписка').duplicateOf, null, 'рост негатива не прячется за ростом числа оценок');
+  assert.deepEqual(of('frequency', 'problem_type', 'Ошибка').duplicateOf, { dimension: 'problem', key: 'Выписка' });
+
+  const onlySegment = rows.filter(({ segment }) => segment === 'СБ');
+  const segmentRow = detectAnomalies({ rows: onlySegment, reference: plans, period, channel: 'АБМ', dataEnd: '2026-05-04' })
+    .find((anomaly) => anomaly.metric === 'voc' && anomaly.dimension === 'segment' && anomaly.date === '2026-05-01');
+  assert.equal(segmentRow.planStatus, 'in', 'свой план сегмента');
+  assert.equal(segmentRow.duplicateOf, null, 'канал ниже своего плана, сегмент в своём — вердикты разные');
+});
+
 test('AN-15 equal numbers on different ratings SHOULD not count as a duplicate', () => {
   const rows = history.flatMap((date, index) => [
     rating({ appeal_date: date, mark: 5, problem: 'А' }),

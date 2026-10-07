@@ -27,6 +27,9 @@ const FREQUENCY_RANGE = { floor: 0, ceiling: Infinity };
 
 const productOf = DIMENSIONS.find(({ key }) => key === 'product').values;
 
+/** Частотность этих разрезов — упоминания проблемы, а не объём оценок. */
+export const COMPLAINT_DIMENSIONS = new Set(['problem_type', 'problem']);
+
 const SLICES = [
   { dimension: 'channel', project: (row) => [row.channel] },
   { dimension: 'segment', project: (row) => [row.segment] },
@@ -188,17 +191,19 @@ const KEEP_ORDER = ['channel', 'segment', 'trigger', 'product', 'problem', 'prob
 /**
  * Строка, у которой в день аномалии и во всех днях окна те же оценки, что у разреза
  * левее в `KEEP_ORDER`, повторяет его числа: `duplicateOf` называет оставшуюся строку (`D-48`).
+ * Упоминания проблемы и объём оценок — разные выводы; строка со своим вердиктом плана тоже остаётся.
  */
 function markDuplicates(anomalies) {
   const kept = new Map();
   const rank = ({ dimension }) => KEEP_ORDER.indexOf(dimension);
-  const signature = ({ date, metric, streak, members }) => `${date}|${metric}|${streak}|${members}`;
+  const signature = ({ date, metric, dimension, streak, members }) =>
+    `${date}|${metric}|${COMPLAINT_DIMENSIONS.has(dimension)}|${streak}|${members}`;
   for (const anomaly of [...anomalies].sort((left, right) => rank(left) - rank(right))) {
     const original = kept.get(signature(anomaly));
     if (!original) kept.set(signature(anomaly), anomaly);
-    anomaly.duplicateOf = original && original.dimension !== anomaly.dimension
-      ? { dimension: original.dimension, key: original.key }
-      : null;
+    const repeats = original && original.dimension !== anomaly.dimension &&
+      (anomaly.planStatus === null || anomaly.planStatus === original.planStatus);
+    anomaly.duplicateOf = repeats ? { dimension: original.dimension, key: original.key } : null;
   }
   return anomalies.map(({ members, ...anomaly }) => anomaly);
 }
