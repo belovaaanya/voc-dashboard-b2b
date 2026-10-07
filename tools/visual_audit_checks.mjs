@@ -9,6 +9,7 @@ export const CHECKS = {
   'marker-clipped': { bug: 'B-02', title: 'маркер точки срезан краем области построения' },
   'label-overlap': { bug: 'B-03', title: 'подпись значения налезает на другую подпись или маркер' },
   'label-clipped': { bug: 'B-03', title: 'подпись значения срезана краем области построения' },
+  'series-overflow': { bug: null, title: 'ряды графика выходят за сетку по горизонтали (V-05)' },
   truncated: { bug: null, title: 'текст обрезан многоточием' },
   'render-error': { bug: null, title: 'блок отрисовался с ошибкой — его измерения не проверены' },
   missing: { bug: null, title: 'нет измеряемых элементов — проверки по ним не сработали бы' },
@@ -98,6 +99,11 @@ function chartFindings(chart) {
   const labelPairs = overlappingPairs([...chart.pointLabels, ...markerBoxes]).filter(([left, right]) => !(left.marker && right.marker));
   if (labelPairs.length) found.push({ check: 'label-overlap', block: chart.block, detail: labelSample(labelPairs) });
 
+  const { seriesRect, grid } = chart;
+  if (seriesRect && grid && (seriesRect.left < grid.left - PIXEL / 2 || seriesRect.right > grid.right + PIXEL / 2)) {
+    found.push({ check: 'series-overflow', block: chart.block, detail: `клип рядов ${Math.round(seriesRect.left)}–${Math.round(seriesRect.right)}, сетка ${Math.round(grid.left)}–${Math.round(grid.right)}` });
+  }
+
   const clippedPointLabels = chart.plotRect ? chart.pointLabels.filter(({ rect }) => isOutside(rect, chart.plotRect)) : [];
   if (clippedPointLabels.length) {
     found.push({ check: 'label-clipped', block: chart.block, detail: clippedPointLabels.map(({ text }) => `«${text}»`).join(', ') });
@@ -113,6 +119,7 @@ function missingParts(measure, expectContent) {
   for (const chart of measure.charts) {
     if (chart.yLabels.length < 2) missing.push('подписи оси Y');
     if (!chart.markers.length) missing.push('маркеры графика');
+    if (!chart.plotRect || !chart.seriesRect) missing.push('клипы области построения');
   }
   for (const group of measure.baselines) {
     if (group.items.length < 2) missing.push(group.name);

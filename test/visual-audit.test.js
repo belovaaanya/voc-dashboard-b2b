@@ -16,6 +16,8 @@ function cleanPage(overrides = {}) {
       pointLabels: [{ text: '4,91', x: 70, rect: rect(100, 40, 20, 10) }, { text: '4,85', x: 130, rect: rect(160, 40, 20, 10) }],
       plot: { x: 0, y: 0, width: 900, height: 180 },
       plotRect: rect(40, 4, 900, 180),
+      grid: rect(40, 4, 900, 180),
+      seriesRect: rect(40, -4, 900, 196),
       markers: [{ cx: 10, cy: 90, r: 4, stroke: 2, label: '01.05.26', rect: rect(46, 90, 8, 8) }, { cx: 30, cy: 90, r: 4, stroke: 2, label: '02.05.26', rect: rect(50, 90, 8, 8) }],
     }],
     errors: [],
@@ -63,6 +65,7 @@ test('каждая проверка ловит свой дефект', () => {
     ['label-overlap', { charts: [{ ...chart, pointLabels: [{ text: '4,95', x: 70, rect: rect(100, 40, 20, 10) }, { text: '4,96', x: 80, rect: rect(110, 42, 20, 10) }] }] }],
     ['label-overlap', { charts: [{ ...chart, pointLabels: [{ text: '4,91', x: 10, rect: rect(44, 86, 20, 10) }] }] }],
     ['label-clipped', { charts: [{ ...chart, pointLabels: [{ text: '4,91', x: 900, rect: rect(930, 40, 20, 10) }] }] }],
+    ['series-overflow', { charts: [{ ...chart, seriesRect: rect(32, -4, 916, 196) }] }],
     ['render-error', { errors: ['Инсайты'] }],
     ['truncated', { truncated: [{ block: 'Главный вывод', text: 'Рост поддерживают: Вход в приложение' }] }],
     ['baseline', { baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 305 }, { text: '4,83', bottom: 279 }] }] }],
@@ -86,6 +89,7 @@ test('пропавшие измеряемые элементы — находк�
   const missingIn = (overrides, state) => findings(cleanPage(overrides), state).filter(({ check }) => check === 'missing').map(({ detail }) => detail);
   assert.deepEqual(missingIn({ charts: [] }), ['график']);
   assert.deepEqual(missingIn({ charts: [{ ...chart, markers: [] }] }), ['маркеры графика']);
+  assert.deepEqual(missingIn({ charts: [{ ...chart, plotRect: null, seriesRect: null }] }), ['клипы области построения']);
   assert.deepEqual(missingIn({ charts: [{ ...chart, yLabels: chart.yLabels.slice(0, 1) }] }), ['подписи оси Y']);
   assert.deepEqual(missingIn({ baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 300 }] }] }), ['VOC сегментов']);
   assert.deepEqual(missingIn({ header: [] }), ['шапка']);

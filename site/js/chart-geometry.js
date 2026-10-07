@@ -51,6 +51,9 @@ export function plotPoints(series, { width, height, min, max }) {
   }));
 }
 
+/* Контрольная точка в пределах сегмента: кривая не рисует экстремум, которого нет в данных, и не выходит за шкалу */
+const withinSegment = (y, start, end) => Math.min(Math.max(y, Math.min(start.y, end.y)), Math.max(start.y, end.y));
+
 function pathForRun(run) {
   if (run.length === 1) return `M ${run[0].x} ${run[0].y}`;
   let path = `M ${run[0].x} ${run[0].y}`;
@@ -62,11 +65,11 @@ function pathForRun(run) {
     const after = run[index + 2] ?? end;
     const control1 = {
       x: shown(start.x + (end.x - before.x) / 6),
-      y: shown(start.y + (end.y - before.y) / 6),
+      y: shown(withinSegment(start.y + (end.y - before.y) / 6, start, end)),
     };
     const control2 = {
       x: shown(end.x - (after.x - start.x) / 6),
-      y: shown(end.y - (after.y - start.y) / 6),
+      y: shown(withinSegment(end.y - (after.y - start.y) / 6, start, end)),
     };
     path += ` C ${control1.x} ${control1.y} ${control2.x} ${control2.y} ${end.x} ${end.y}`;
   }

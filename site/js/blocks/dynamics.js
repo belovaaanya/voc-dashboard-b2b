@@ -10,7 +10,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const VIEWBOX = { width: 1002, height: 222 };
 const PLOT = { x: 44, y: 10, width: 946, height: 184 };
 const POINT_RADIUS = 4;
-/* Выбранный маркер с обводкой шире радиуса: клип с запасом, иначе крайние точки срезаны (B-02) */
+/* Запас клипа под маркер с обводкой и под обводку линии на границе шкалы; ряды по x обрезаны точно (B-02, V-05) */
 const PLOT_BLEED = POINT_RADIUS * 2;
 
 let selectedScale = null;
@@ -88,9 +88,9 @@ function yPosition(value, domain) {
   return PLOT.height - ((value - domain.min) / (domain.max - domain.min)) * PLOT.height;
 }
 
-function appendClip(defs, id, y, height) {
+function appendClip(defs, id, { y, height, sideBleed = 0 }) {
   const clip = svgNode('clipPath', null, { id });
-  clip.append(svgNode('rect', null, { x: -PLOT_BLEED, y, width: PLOT.width + PLOT_BLEED * 2, height: Math.max(0, height) }));
+  clip.append(svgNode('rect', null, { x: -sideBleed, y, width: PLOT.width + sideBleed * 2, height: Math.max(0, height) }));
   defs.append(clip);
 }
 
@@ -164,9 +164,9 @@ function appendPlanLayers(plot, defs, currentPaths, currentAreas, plan, domain, 
   const bottom = yPosition(plan.min, domain);
   plot.append(svgNode('rect', 'chart-plan-band', { x: 0, y: top, width: PLOT.width, height: bottom - top }));
 
-  appendClip(defs, ids.above, 0, top);
-  appendClip(defs, ids.inPlan, top, bottom - top);
-  appendClip(defs, ids.below, bottom, PLOT.height - bottom);
+  appendClip(defs, ids.above, { y: -PLOT_BLEED, height: top + PLOT_BLEED });
+  appendClip(defs, ids.inPlan, { y: top, height: bottom - top });
+  appendClip(defs, ids.below, { y: bottom, height: PLOT.height - bottom + PLOT_BLEED });
 
   appendPathGroup(plot, currentAreas, 'chart-area chart-area--above', ids.above);
   appendPathGroup(plot, currentAreas, 'chart-area chart-area--below', ids.below);
@@ -305,21 +305,24 @@ function renderChart(block, context, scale, plan) {
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
   const ids = {
-    plot: `${prefix}-plot`,
+    series: `${prefix}-series`,
+    marks: `${prefix}-marks`,
     above: `${prefix}-above`,
     inPlan: `${prefix}-plan`,
     below: `${prefix}-below`,
   };
-  appendClip(defs, ids.plot, -PLOT_BLEED, PLOT.height + PLOT_BLEED * 2);
-  const plot = svgNode('g', 'chart-plot', {
-    transform: `translate(${PLOT.x} ${PLOT.y})`,
-    'clip-path': `url(#${ids.plot})`,
-  });
-  if (showCounts) appendBars(plot, current, currentPoints);
-  if (hasPrevious) appendPathGroup(plot, linePaths(previousPoints), 'chart-line chart-line--previous');
-  appendPlanLayers(plot, defs, currentPaths, currentAreas, shownPlan, domain, ids);
-  appendPointLabels(plot, current, currentPoints, shownPlan);
-  appendPoints(block, plot, current, currentPoints, tooltip, shownPlan, context);
+  const bled = { y: -PLOT_BLEED, height: PLOT.height + PLOT_BLEED * 2 };
+  appendClip(defs, ids.series, bled);
+  appendClip(defs, ids.marks, { ...bled, sideBleed: PLOT_BLEED });
+  const plot = svgNode('g', 'chart-plot', { transform: `translate(${PLOT.x} ${PLOT.y})` });
+  const series = svgNode('g', 'chart-series', { 'clip-path': `url(#${ids.series})` });
+  const marks = svgNode('g', 'chart-marks', { 'clip-path': `url(#${ids.marks})` });
+  if (showCounts) appendBars(series, current, currentPoints);
+  if (hasPrevious) appendPathGroup(series, linePaths(previousPoints), 'chart-line chart-line--previous');
+  appendPlanLayers(series, defs, currentPaths, currentAreas, shownPlan, domain, ids);
+  appendPointLabels(marks, current, currentPoints, shownPlan);
+  appendPoints(block, marks, current, currentPoints, tooltip, shownPlan, context);
+  plot.append(series, marks);
   svg.append(defs, plot);
   stage.append(svg, tooltip);
   chart.append(stage);

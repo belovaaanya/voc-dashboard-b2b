@@ -186,10 +186,21 @@ function collect() {
     return document.documentElement;
   };
 
+  const clipOf = (group) => {
+    const clipId = group?.getAttribute('clip-path')?.match(/#([^)]+)/)?.[1];
+    return clipId ? document.getElementById(clipId)?.querySelector('rect') : null;
+  };
+  const union = (rects) => (rects.length ? {
+    left: Math.min(...rects.map(({ left }) => left)),
+    top: Math.min(...rects.map(({ top }) => top)),
+    right: Math.max(...rects.map(({ right }) => right)),
+    bottom: Math.max(...rects.map(({ bottom }) => bottom)),
+  } : null);
+
   const charts = [...document.querySelectorAll('.chart-svg')].filter(visible).map((svg) => {
-    const plot = svg.querySelector('.chart-plot');
-    const clipId = plot?.getAttribute('clip-path')?.match(/#([^)]+)/)?.[1];
-    const clipRect = clipId ? document.getElementById(clipId)?.querySelector('rect') : null;
+    const marks = svg.querySelector('.chart-marks');
+    const series = svg.querySelector('.chart-series');
+    const clipRect = clipOf(marks);
     return {
       block: blockOf(svg),
       frame: box(clipFrame(svg)),
@@ -197,7 +208,9 @@ function collect() {
       axisLabels: [...svg.querySelectorAll('.chart-axis-label')].map((node) => ({ text: text(node), rect: box(node) })),
       pointLabels: [...svg.querySelectorAll('.chart-point-label')].map((node) => ({ text: text(node), x: Number(node.getAttribute('x')), rect: box(node) })),
       plot: clipBounds(clipRect),
-      plotRect: plotBox(plot, clipRect),
+      plotRect: plotBox(marks, clipRect),
+      seriesRect: plotBox(series, clipOf(series)),
+      grid: union([...svg.querySelectorAll('.chart-grid line')].map(box)),
       markers: [...svg.querySelectorAll('.chart-point')].map((node) => ({
         cx: Number(node.getAttribute('cx')),
         cy: Number(node.getAttribute('cy')),

@@ -45,6 +45,38 @@ test('B-01 narrow range SHOULD widen to a readable span and stay on the 0.05 gri
   assert.deepEqual(domain, { min: 4.8, max: 5, ticks: [4.8, 4.85, 4.9, 4.95, 5] });
 });
 
+const HEIGHT = 184;
+
+function pathYs(path) {
+  const numbers = path.match(/-?\d+(\.\d+)?/g).map(Number);
+  return numbers.filter((_, index) => index % 2 === 1);
+}
+
+function curveOffences(values) {
+  const series = values.map((voc) => ({ voc }));
+  const points = plotPoints(series, { width: 946, height: HEIGHT, ...chartDomain(series) });
+  return [...linePaths(points), ...areaPaths(points, HEIGHT)]
+    .flatMap(pathYs)
+    .filter((y) => y < 0 || y > HEIGHT);
+}
+
+test('B-02 smoothed line and area SHOULD stay inside the plot when values sit on the domain edge', () => {
+  for (const values of [[5, 4.8, 5, 5, 4.8], [4.85, 4.8, 5, 4.95], [4.9, 4.7, 4.9, 4.9, 4.7], [1, 1.2, 1, 1.1]]) {
+    assert.deepEqual(curveOffences(values), [], values.join(' '));
+  }
+});
+
+test('B-02 smoothed segment SHOULD NOT invent an extremum between two points', () => {
+  const points = plotPoints([4.8, 5, 4.9, 4.95].map((voc) => ({ voc })), { width: 300, height: HEIGHT, min: 4.8, max: 5 });
+  const [path] = linePaths(points);
+  const segments = path.split(' C ').slice(1).map((segment) => segment.split(' ').map(Number));
+  segments.forEach(([, y1, , y2, , y], index) => {
+    const low = Math.min(points[index].y, y);
+    const high = Math.max(points[index].y, y);
+    for (const control of [y1, y2]) assert.ok(control >= low && control <= high, `сегмент ${index}: ${control} вне [${low}, ${high}]`);
+  });
+});
+
 test('B-01 every domain SHOULD stay inside the 1–5 rating scale', () => {
   for (const values of [[1, 1.02], [4.99, 5], [1, 5], [3.33, 3.34]]) {
     const domain = chartDomain(values.map((voc) => ({ voc })));

@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { tableCounter } from '../site/js/blocks/verbatim-table.js';
+
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
@@ -48,17 +50,20 @@ test('VB-2/VB-4 renderers SHOULD use the shared verbatim core and shared formatt
   assert.doesNotMatch(cards + table, /toFixed|toLocaleString|Intl\.|\.mark\b/);
 });
 
-function assertFormattedCounters(source) {
-  assert.doesNotMatch(source, /\$\{(?!format\w+\()[^}]*(\.length|\bshown\b)/, 'число в подписи собрано мимо format.js (D-20)');
-}
+const NBSP = '\u00a0';
+const COUNTER_CASES = [
+  [[1000, 12345], `Показано 1${NBSP}000 из 12${NBSP}345`],
+  [[50, 12], 'Показано 12 из 12'],
+];
 
-test('B-14 table counter SHOULD format every number through format.js', () => {
-  assertFormattedCounters(read('site/js/blocks/verbatim-table.js'));
+test('B-14 table counter SHOULD format both numbers through format.js (D-20)', () => {
+  for (const [args, expected] of COUNTER_CASES) assert.equal(tableCounter(...args), expected);
+  assert.match(read('site/js/blocks/verbatim-table.js'), /status\.textContent = tableCounter\(/);
 });
 
-test('B-14 positive control: a raw length in the counter MUST fail the guard', () => {
-  assert.throws(() => assertFormattedCounters('status.textContent = `Показано ${shown} из ${found.length}`;'));
-  assertFormattedCounters('status.textContent = `Показано ${formatCount(Math.min(shown, found.length))} из ${formatCount(found.length)}`;');
+test('B-14 positive control: the unformatted template MUST fail the counter cases', () => {
+  const unformatted = (shown, total) => `Показано ${Math.min(shown, total)} из ${total}`;
+  assert.notEqual(unformatted(...COUNTER_CASES[0][0]), COUNTER_CASES[0][1]);
 });
 
 test('VB-4 detail table SHOULD expose exactly the source-backed D-17 columns', () => {
