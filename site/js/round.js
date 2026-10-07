@@ -37,12 +37,12 @@ export function roundShare(value) {
   return round(value, SHARE_DIGITS);
 }
 
-/** Среднее и разброс числа упоминаний за окно аномалий (`D-45`). */
+/** Среднее и разброс числа упоминаний за окно аномалий (`D-47`). */
 export function roundFrequency(value) {
   return round(value, FREQUENCY_DIGITS);
 }
 
-/** Отклонение от среднего окна в стандартных отклонениях (`D-45`). */
+/** Отклонение от среднего окна в стандартных отклонениях (`D-47`). */
 export function roundDeviation(value) {
   return round(value, DEVIATION_DIGITS);
 }

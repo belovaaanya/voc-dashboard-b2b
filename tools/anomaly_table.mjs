@@ -1,6 +1,6 @@
 /*
   Таблица аномалий для агента инсайтов: рабочий день, разрез, значение и отклонение
-  от коридора предыдущих рабочих дней. Правило — `D-45`, контракт — docs/anomaly-table.md.
+  от коридора предыдущих рабочих дней. Правило — `D-47`, контракт — docs/anomaly-table.md.
 
   node tools/anomaly_table.mjs [--xlsx FILE | --source data|fixture] [--from YYYY-MM-DD --to YYYY-MM-DD] [--out DIR]
 */
@@ -53,7 +53,7 @@ const DIMENSION_TITLE = {
 const DIRECTION_CAPTION = { [BELOW]: 'ниже', [ABOVE]: 'выше' };
 const PLAN_CAPTION = { [IN_PLAN]: 'в плане', [ABOVE_PLAN]: 'выше плана', [BELOW_PLAN]: 'ниже плана' };
 
-/* VOC — как на дашборде (`D-21`), частотность — целое значение и десятые среднего (`D-45`) */
+/* VOC — как на дашборде (`D-21`), частотность — целое значение и десятые среднего (`D-47`) */
 const SHAPES = {
   voc: { value: roundVoc, level: roundVoc, delta: roundDelta },
   frequency: { value: (value) => value, level: roundFrequency, delta: roundFrequency },
