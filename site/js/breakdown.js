@@ -47,7 +47,7 @@ export function breakdown(ratings, project) {
     .sort(byWeightThenKey);
 }
 
-function projectKeys(rating, project) {
+export function projectKeys(rating, project) {
   const keys = (project(rating) ?? []).map((key) => (isBlank(key) ? UNLABELLED : key));
   return keys.length === 0 ? [UNLABELLED] : keys;
 }

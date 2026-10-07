@@ -1,7 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildHeatmap, heatTone, rankAntidrivers } from '../site/js/antidrivers.js';
+import {
+  buildHeatmap,
+  damageOf,
+  HIGHLIGHT_DAMAGE,
+  HIGHLIGHT_NONE,
+  HIGHLIGHT_PLAN,
+  highlightHeatmap,
+  planDeviation,
+  rankAntidrivers,
+} from '../site/js/antidrivers.js';
+import { UNLABELLED } from '../site/js/breakdown.js';
 import { formatImpact } from '../site/js/format.js';
 import { rating } from './helpers/ratings.js';
 
@@ -80,13 +90,77 @@ test('ANTI-3 heatmap SHOULD use unique ratings per key and keep empty intervals'
   ]);
 });
 
-test('ANTI-4 heat tone SHOULD be monotonic and stable for an equal value', () => {
-  const domain = { min: 3, max: 5 };
+const plan = (min, max) => ({ channel: 'АБМ', segment: null, period_from: '2026-05-01', period_to: '2026-05-31', min, max });
+const heatmapOf = (vocs, damages = vocs.map(() => 0)) => ({
+  rows: [{ key: 'X', cells: vocs.map((voc, index) => ({ voc, mentions: voc === null ? 0 : 1, damage: damages[index] })) }],
+});
 
-  assert.deepEqual([heatTone(3, domain), heatTone(4, domain), heatTone(5, domain)], ['bad', 'mid', 'good']);
-  assert.equal(heatTone(4, domain), heatTone(4, domain));
-  assert.equal(heatTone(null, domain), 'empty');
-  assert.equal(heatTone(4, { min: 4, max: 4 }), 'mid');
+test('ANTI-4 damage SHOULD be actual VOC minus VOC with the element lifted to the top mark', () => {
+  const rows = [on('2026-05-01', 5, ['Выписка']), on('2026-05-01', 1, ['Выписка']), on('2026-05-01', 3, ['Платежи'])];
+
+  assert.ok(Math.abs(damageOf(rows, byOperations, 'Выписка') - (3 - 13 / 3)) < 1e-12);
+  assert.equal(damageOf(rows, byOperations, 'Платежи'), 3 - 11 / 3);
+  assert.equal(damageOf(rows, byOperations, 'Реестры'), 0);
+  assert.equal(damageOf([], byOperations, 'Выписка'), null);
+});
+
+test('ANTI-4 damage SHOULD lift a multi-valued rating whole and count unlabelled ratings', () => {
+  const rows = [on('2026-05-01', 1, ['Выписка', 'Платежи']), on('2026-05-01', 3, [])];
+
+  assert.equal(damageOf(rows, byOperations, 'Платежи'), 2 - 4);
+  assert.equal(damageOf(rows, byOperations, UNLABELLED), 2 - 3);
+});
+
+test('ANTI-4 heatmap cells SHOULD carry the damage of their own interval', () => {
+  const rows = [on('2026-05-01', 1, ['Выписка']), on('2026-05-01', 5, ['Платежи']), on('2026-05-02', 5, ['Выписка'])];
+
+  const heatmap = buildHeatmap(rows, { from: '2026-05-01', to: '2026-05-02' }, 'day', byOperations, ['Выписка']);
+
+  assert.deepEqual(heatmap.rows[0].cells.map(({ damage }) => damage), [-2, 0]);
+});
+
+test('ANTI-4 plan deviation SHOULD measure from the nearest bound on shown values', () => {
+  const corridor = plan(4.6, 4.8);
+
+  assert.ok(Math.abs(planDeviation(4.5, corridor) + 0.1) < 1e-9);
+  assert.equal(planDeviation(4.7, corridor), 0);
+  assert.equal(planDeviation(4.8049, corridor), 0);
+  assert.ok(Math.abs(planDeviation(4.553, corridor) + 0.05) < 1e-9);
+  assert.ok(Math.abs(planDeviation(4.9, corridor) - 0.1) < 1e-9);
+  assert.equal(planDeviation(4.7, null), null);
+});
+
+test('ANTI-4 plan highlight SHOULD scale red below and green above the corridor', () => {
+  const corridor = plan(4.6, 4.8);
+  const [cells] = highlightHeatmap(heatmapOf([4.2, 4.4, 4.7, 4.9, null]), HIGHLIGHT_PLAN, Array(5).fill(corridor));
+
+  assert.deepEqual(cells.map(({ tone }) => tone), ['bad', 'bad', 'mid', 'good', null]);
+  assert.equal(cells[0].strength, 1);
+  assert.ok(Math.abs(cells[1].strength - 0.5) < 1e-9);
+  assert.equal(cells[3].strength, 1);
+});
+
+test('ANTI-4 plan highlight SHOULD leave a column without corridor unlit', () => {
+  const [cells] = highlightHeatmap(heatmapOf([4.2, 4.2]), HIGHLIGHT_PLAN, [plan(4.6, 4.8), null]);
+
+  assert.deepEqual(cells.map(({ tone, value }) => ({ tone, isMeasured: value !== null })), [
+    { tone: 'bad', isMeasured: true },
+    { tone: null, isMeasured: false },
+  ]);
+});
+
+test('ANTI-4 damage highlight SHOULD grow redder with damage and leave zero unlit', () => {
+  const [cells] = highlightHeatmap(heatmapOf([4, 4.5, 5, null], [-0.4, -0.1, 0, null]), HIGHLIGHT_DAMAGE);
+
+  assert.deepEqual(cells.map(({ tone }) => tone), ['bad', 'bad', null, null]);
+  assert.equal(cells[0].strength, 1);
+  assert.ok(cells[1].strength < cells[0].strength);
+});
+
+test('ANTI-4 no-highlight mode SHOULD light nothing', () => {
+  const [cells] = highlightHeatmap(heatmapOf([3, 5], [-1, 0]), HIGHLIGHT_NONE, [plan(4.6, 4.8), plan(4.6, 4.8)]);
+
+  assert.ok(cells.every(({ tone }) => tone === null));
 });
 
 test('ANTI-5 impact SHOULD keep an explicit sign outside color', () => {
