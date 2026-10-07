@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { auditStates, findings, intersects, isOutside, selectFindings, textLineRows } from '../tools/visual_audit_checks.mjs';
+import { auditStates, findings, intersects, isOutside, selectFindings, textLineRows, textOverlaps } from '../tools/visual_audit_checks.mjs';
 import { parseArgs } from '../tools/visual_audit.mjs';
 
 const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
@@ -26,6 +26,7 @@ function cleanPage(overrides = {}) {
     truncated: [],
     baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 300 }, { text: '4,87', bottom: 300.4 }] }],
     header: [rect(70, 56, 140, 17), rect(300, 57, 120, 16), rect(500, 57.5, 90, 15)],
+    cardTexts: [{ block: 'VOC Средний бизнес', lines: [{ owner: 0, text: '4,87', rect: rect(16, 60, 93, 48) }, { owner: 1, text: '4 207 оценок', rect: rect(121, 90, 60, 17) }] }],
     rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 440 }] }],
     textStyles: [],
     ...overrides,
@@ -73,11 +74,18 @@ test('каждая проверка ловит свой дефект', () => {
     ['truncated', { truncated: [{ block: 'Главный вывод', text: 'Рост поддерживают: Вход в приложение' }] }],
     ['baseline', { baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 305 }, { text: '4,83', bottom: 279 }] }] }],
     ['header-rows', { header: [rect(70, 56, 140, 17), rect(70, 96, 140, 17)] }],
+    ['text-overlap', { cardTexts: [{ block: 'VOC Средний бизнес', lines: [{ owner: 0, text: '4,87', rect: rect(16, 60, 93, 48) }, { owner: 1, text: '4 207 оценок', rect: rect(100, 90, 60, 17) }] }] }],
     ['row-bottoms', { rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 473 }] }] }],
   ];
   for (const [check, broken] of cases) {
     assert.deepEqual(checks(cleanPage(broken)), [check], check);
   }
+});
+
+test('строки одного элемента — перенос, а не налезание; разные элементы сравниваются', () => {
+  const wrapped = [{ owner: 0, text: 'Мало оценок', rect: rect(0, 0, 100, 17) }, { owner: 0, text: 'Мало оценок', rect: rect(0, 15, 40, 17) }];
+  assert.deepEqual(textOverlaps(wrapped), []);
+  assert.equal(textOverlaps([...wrapped, { owner: 1, text: 'В плане', rect: rect(90, 2, 50, 24) }]).length, 1);
 });
 
 test('маркер на краю не срезан, если клип области построения шире её на запас', () => {
@@ -98,6 +106,7 @@ test('пропавшие измеряемые элементы — находк�
   assert.deepEqual(missingIn({ header: [] }), ['шапка']);
   assert.deepEqual(missingIn({ rows: [] }), ['строки страницы']);
   assert.deepEqual(missingIn({ roles: 0 }), ['роли текста']);
+  assert.deepEqual(missingIn({ cardTexts: [] }), ['текст карточек']);
 });
 
 test('в пустом состоянии график и метрики не ожидаются, шапка — ожидается', () => {

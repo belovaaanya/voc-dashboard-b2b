@@ -12,6 +12,7 @@ export const CHECKS = {
   'series-overflow': { bug: null, title: 'ряды графика выходят за сетку по горизонтали (V-05)' },
   truncated: { bug: null, title: 'текст обрезан многоточием' },
   'off-role': { bug: null, title: 'стиль текста не совпадает ни с одной типографической ролью (C-01)' },
+  'text-overlap': { bug: null, title: 'текст налезает на другой текст той же карточки' },
   'render-error': { bug: null, title: 'блок отрисовался с ошибкой — его измерения не проверены' },
   missing: { bug: null, title: 'нет измеряемых элементов — проверки по ним не сработали бы' },
   baseline: { bug: 'B-08', title: 'базовые линии значений в строке карточек не совпадают' },
@@ -76,6 +77,11 @@ function labelSample(pairs) {
   return `${sample(pairs)}; на своём маркере ${own}, на соседнем элементе ${pairs.length - own}`;
 }
 
+/* Строки одного элемента не сравниваются между собой: перенос — не налезание */
+export function textOverlaps(lines) {
+  return overlappingPairs(lines).filter(([left, right]) => left.owner !== right.owner);
+}
+
 function chartFindings(chart) {
   const found = [];
   const axisPairs = overlappingPairs(chart.yLabels);
@@ -116,6 +122,7 @@ function chartFindings(chart) {
 function missingParts(measure, expectContent) {
   const missing = measure.header.length ? [] : ['шапка'];
   if (!measure.roles) missing.push('роли текста');
+  if (!measure.cardTexts.length) missing.push('текст карточек');
   if (!expectContent) return missing;
   if (!measure.charts.length) missing.push('график');
   for (const chart of measure.charts) {
@@ -137,6 +144,11 @@ export function findings(measure, { expectContent = true } = {}) {
 
   for (const { block, key, text } of measure.offRole) {
     found.push({ check: 'off-role', block, detail: `${key} — «${text}»` });
+  }
+
+  for (const { block, lines } of measure.cardTexts) {
+    const pairs = textOverlaps(lines);
+    if (pairs.length) found.push({ check: 'text-overlap', block, detail: sample(pairs) });
   }
 
   for (const item of measure.truncated) {

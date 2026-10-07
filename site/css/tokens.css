@@ -93,18 +93,14 @@
   --type-caption-strong: 500 12px/1.4 var(--font-sans);
   --type-axis: 400 11px/1.2 var(--font-sans);
 
-  --tracking-display: -0.04em;
-  --tracking-value: -0.02em;
+  --tracking-display: -8px;
+  --tracking-value: -2px;
 
   /* Поверхность карточки и её шапки — wireframe (V-32, Figma 3204:2724, 3204:2866) */
   --color-card-border: rgba(61, 63, 67, 0.5);
   --card-surface: radial-gradient(ellipse 60% 55% at 55% 47%, var(--color-bg), var(--color-surface));
   --color-control-border: rgba(255, 255, 255, 0.1);
   --color-action-surface: rgba(20, 22, 27, 0.5);
-  --control-surface: linear-gradient(178deg, rgba(26, 28, 34, 0.5) 37%, rgba(13, 15, 19, 0.5) 80%);
-  --tab-active-surface: radial-gradient(ellipse at 55% 46%, var(--color-bg), #191A1E);
-  --tab-height: 20px;
-  --tab-height-lg: 40px;
   --ai-badge-surface: radial-gradient(circle at 42% 46%, rgba(157, 157, 182, 0.16), rgba(20, 22, 27, 0) 70%);
   --shadow-inset: inset 0 4px 4px rgba(0, 0, 0, 0.16);
   --hairline: 0.5px;
@@ -112,9 +108,15 @@
   --icon-size: 16px;
   --icon-size-sm: 12px;
 
+  /* Сегментный переключатель (C-03, Figma 3204:2881, 3204:2686) */
+  --control-surface: linear-gradient(178deg, rgba(26, 28, 34, 0.5) 37%, rgba(13, 15, 19, 0.5) 80%);
+  --tab-active-surface: radial-gradient(ellipse at 55% 46%, var(--color-bg), #191A1E);
+  --tab-height: 20px;
+  --tab-height-lg: 40px;
+
   /* Радиусы */
   --radius-card: 20px;
-  --radius-card-nested: 12px;
+  --radius-card-nested: 8px;
   --radius-control: 10px;
   --radius-action: 8px;
   --radius-pill: 999px;

@@ -2,31 +2,49 @@
 
 import { element } from './dom.js';
 
-/*
-  Блок перерисовывается целиком, и нажатый таб пропадает из DOM: фокус переходит
-  на выбранный таб нового переключателя с тем же aria-label
-*/
-function restoreFocus(label, tab) {
+const STEPS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+/* Перерисованный блок уносит нажатый таб из DOM: фокус получает выбранный таб того же переключателя в той же карточке */
+function restoreFocus(host, label, tab) {
   if (tab.isConnected) return;
-  const groups = [...document.querySelectorAll('.segmented[role="tablist"]')].filter((group) => group.getAttribute('aria-label') === label);
-  groups.at(-1)?.querySelector('[aria-selected="true"]')?.focus();
+  const scope = host?.isConnected ? host : document;
+  const group = [...scope.querySelectorAll('.segmented[role="tablist"]')].find((node) => node.getAttribute('aria-label') === label);
+  group?.querySelector('[aria-selected="true"]')?.focus();
 }
 
+function targetIndex(key, index, count) {
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return STEPS[key] ? (index + STEPS[key] + count) % count : null;
+}
+
+/* Табы по образцу ARIA APG: в порядке Tab один выбранный таб, стрелки, Home и End сразу выбирают соседний */
 export function segmented({ label, options, selected, onSelect, size = 'sm' }) {
   const group = element('div', size === 'lg' ? 'segmented segmented--lg' : 'segmented');
   group.setAttribute('role', 'tablist');
   group.setAttribute('aria-label', label);
-  for (const option of options) {
+  const focusable = options.some(({ value }) => value === selected) ? selected : options[0]?.value;
+  const select = (value, tab) => {
+    const host = group.closest('.card, #header');
+    onSelect(value);
+    restoreFocus(host, label, tab);
+  };
+
+  options.forEach((option, index) => {
     const tab = element('button', 'segmented__tab', option.label);
     tab.type = 'button';
     tab.dataset.label = option.label;
+    tab.tabIndex = option.value === focusable ? 0 : -1;
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', String(option.value === selected));
-    tab.addEventListener('click', () => {
-      onSelect(option.value);
-      restoreFocus(label, tab);
+    tab.addEventListener('click', () => select(option.value, tab));
+    tab.addEventListener('keydown', (event) => {
+      const target = targetIndex(event.key, index, options.length);
+      if (target === null) return;
+      event.preventDefault();
+      select(options[target].value, tab);
     });
     group.append(tab);
-  }
+  });
   return group;
 }

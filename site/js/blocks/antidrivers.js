@@ -31,10 +31,6 @@ const HIGHLIGHT_OPTIONS = [
   { value: HIGHLIGHT_DAMAGE, label: 'Damage' },
 ];
 
-function tabGroup(label, options, selected, onSelect) {
-  return segmented({ label, options, selected, onSelect });
-}
-
 function controls(block, context, dimensions) {
   const wrap = element('span', 'antidriver-controls');
   if (context.state.focus) {
@@ -45,30 +41,28 @@ function controls(block, context, dimensions) {
     wrap.append(clear);
   }
   wrap.append(
-    tabGroup(
-      'Вид антидрайверов',
-      [
+    segmented({
+      label: 'Вид антидрайверов',
+      options: [
         { value: 'ranking', label: 'Топ проблем' },
         { value: 'heatmap', label: 'Тепловая карта' },
       ],
-      selectedAntidriverView,
-      (value) => {
+      selected: selectedAntidriverView,
+      onSelect: (value) => {
         selectedAntidriverView = value;
         renderAntidrivers(block, context);
       },
-    ),
-  );
-  wrap.append(
-    tabGroup(
-      'Разрез антидрайверов',
-      dimensions.map(({ key, title }) => ({ value: key, label: title })),
-      selectedAntidriverDimension,
-      (value) => {
+    }),
+    segmented({
+      label: 'Разрез антидрайверов',
+      options: dimensions.map(({ key, title }) => ({ value: key, label: title })),
+      selected: selectedAntidriverDimension,
+      onSelect: (value) => {
         selectedAntidriverDimension = value;
         focusedAntidriver = null;
         renderAntidrivers(block, context);
       },
-    ),
+    }),
   );
   return wrap;
 }
@@ -200,9 +194,14 @@ function heatmapView(context, heatmap, rerender) {
   const highlights = highlightHeatmap(heatmap, selectedHeatmapHighlight, columnPlans);
 
   const toolbar = element('div', 'heatmap-toolbar');
-  const highlightTabs = tabGroup('Подсветка тепловой карты', HIGHLIGHT_OPTIONS, selectedHeatmapHighlight, (value) => {
-    selectedHeatmapHighlight = value;
-    rerender();
+  const highlightTabs = segmented({
+    label: 'Подсветка тепловой карты',
+    options: HIGHLIGHT_OPTIONS,
+    selected: selectedHeatmapHighlight,
+    onSelect: (value) => {
+      selectedHeatmapHighlight = value;
+      rerender();
+    },
   });
   toolbar.append(highlightTabs);
   const legend = legendText(columnPlans);

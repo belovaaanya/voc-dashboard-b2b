@@ -1,6 +1,6 @@
 /* ── Сегментный переключатель (C-03, Figma 3204:2881, каналы — 3204:2686) ── */
 
-/* По ширине содержимого: в колонке не растягивается, в строке шапки стоит по центру */
+/* По ширине содержимого: в колонке не растягивается */
 .segmented {
   display: inline-flex;
   flex: 0 0 auto;
@@ -52,9 +52,21 @@
   font: var(--type-caption-strong);
 }
 
-.segmented--lg .segmented__tab {
+/* Каналы — карточка из табов во всю высоту, без внутренних отступов (Figma 3204:2686) */
+.segmented--lg {
   height: var(--tab-height-lg);
-  padding: 0 var(--space-5);
+  gap: 0;
+  padding: 0;
+  border-color: var(--color-card-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface) var(--card-surface);
+}
+
+.segmented--lg .segmented__tab {
+  height: 100%;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-card);
+  color: var(--color-text-tertiary);
   font: var(--type-text);
 }
 

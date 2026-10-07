@@ -17,7 +17,7 @@ import { CHECKS, auditStates, findings, selectFindings, textStyleCount } from '.
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'site');
-const WIDTHS = [1600, 1280];
+const WIDTHS = [1600, 1280, 1200];
 const HEIGHT = 1342;
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
@@ -256,6 +256,49 @@ function collect() {
   };
   const header = [...document.querySelectorAll('.shell-head__bar')].flatMap(textLines);
 
+  /* Строка обрезается контейнерами с overflow до карточки: скрытый клампом хвост цитаты не налезает ни на что */
+  const clipToFrames = (owner, card, rect) => {
+    let clipped = rect;
+    for (let current = owner; current && current !== card.parentElement; current = current.parentElement) {
+      if (getComputedStyle(current).overflow === 'visible') continue;
+      const frame = box(current);
+      clipped = {
+        left: Math.max(clipped.left, frame.left), top: Math.max(clipped.top, frame.top),
+        right: Math.min(clipped.right, frame.right), bottom: Math.min(clipped.bottom, frame.bottom),
+      };
+    }
+    return clipped.right - clipped.left > 0 && clipped.bottom - clipped.top > 0 ? clipped : null;
+  };
+
+  /*
+    Строки с владельцем: налезание считается между разными элементами; подписи графика — своими проверками.
+    Слот шапки — один владелец вместе со своей рамкой: бейдж на заголовке налезает рамкой, а не текстом
+  */
+  const cardTexts = [...document.querySelectorAll('.card')].filter(visible).map((card) => {
+    const owners = new Map();
+    const ownerId = (node) => {
+      const owner = node.closest('.card__tools > *') ?? node;
+      if (!owners.has(owner)) owners.set(owner, owners.size);
+      return owners.get(owner);
+    };
+    const lines = [...card.querySelectorAll('.card__tools > *')].filter(visible)
+      .map((slot) => ({ owner: ownerId(slot), text: text(slot) || slot.className, rect: box(slot) }));
+    const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const owner = node.parentElement;
+      if (!node.textContent.trim() || !visible(owner) || owner.closest('.visually-hidden, svg')) continue;
+      const lineHeight = Number.parseFloat(getComputedStyle(owner).lineHeight);
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) {
+        const leading = Number.isFinite(lineHeight) ? Math.max(0, (r.height - lineHeight) / 2) : 0;
+        const line = clipToFrames(owner, card, { left: r.left + scrollX, top: r.top + leading + scrollY, right: r.right + scrollX, bottom: r.bottom - leading + scrollY });
+        if (line) lines.push({ owner: ownerId(owner), text: text(owner), rect: line });
+      }
+    }
+    return { block: blockOf(card), lines };
+  });
+
   const rows = [...document.querySelectorAll('.page-row')].map((row) => ({
     name: [...row.children].map((column) => column.id).join(' + '),
     columns: [...row.children].filter((column) => column.children.length).map((column) => ({
@@ -276,26 +319,38 @@ function collect() {
 
   /* Эталон роли — вычисленный стиль пробы с этой ролью: так сравнение не зависит от записи токена */
   const rootTokens = (prefix) => [...document.styleSheets]
-    .flatMap((sheet) => [...sheet.cssRules])
+    .flatMap((sheet) => {
+      try {
+        return [...sheet.cssRules];
+      } catch {
+        return [];
+      }
+    })
     .filter((rule) => rule.selectorText === ':root')
     .flatMap((rule) => [...rule.style].filter((name) => name.startsWith(prefix)));
-  const typeKey = (style) => [style.fontSize, style.fontWeight, style.lineHeight, style.letterSpacing, style.fontFamily.split(',')[0]].join(' / ');
-  const roleKeys = new Set(rootTokens('--type-').flatMap((role) => ['normal', ...rootTokens('--tracking-').map((name) => `var(${name})`)].map((tracking) => {
+  const typeKey = (style, numeric = style.fontVariantNumeric) => [
+    style.fontSize, style.fontWeight, style.lineHeight, style.letterSpacing, style.fontFamily.split(',')[0],
+    style.fontStyle, style.fontStretch, style.fontVariantCaps, numeric, style.fontVariationSettings,
+  ].join(' / ');
+  /* Трекинг роли — токен с тем же корнем (--tracking-value у --type-value и --type-value-sm), остальные роли без трекинга */
+  const trackingOf = (role) => rootTokens('--tracking-').find((name) => role.startsWith(`--type-${name.slice('--tracking-'.length)}`));
+  const roleKeys = new Set(rootTokens('--type-').map((role) => {
     const probe = document.createElement('span');
     probe.style.font = `var(${role})`;
-    probe.style.letterSpacing = tracking;
+    if (trackingOf(role)) probe.style.letterSpacing = `var(${trackingOf(role)})`;
     document.body.append(probe);
-    const key = typeKey(getComputedStyle(probe));
+    /* Цифры моноширинные у любой роли (C-01): проба с той же ошибкой иначе признала бы её нормой */
+    const key = typeKey(getComputedStyle(probe), 'tabular-nums');
     probe.remove();
     return key;
-  })));
+  }));
   const offRole = [...new Map(textNodes
     .map((node) => ({ block: blockOf(node), key: typeKey(getComputedStyle(node)), text: text(node) }))
     .filter(({ key }) => !roleKeys.has(key))
     .map((item) => [`${item.block} ${item.key}`, item])).values()];
 
   const errors = [...document.querySelectorAll('.state--error')].map(blockOf);
-  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, rows, textStyles };
+  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, textStyles };
 }
 
 async function auditState(browser, origin, state, width, out) {
