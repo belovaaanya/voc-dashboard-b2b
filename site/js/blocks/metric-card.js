@@ -107,7 +107,12 @@ export function sufficiencyNode(ratings) {
     sample.halfWidth === null
       ? 'интервал не определён'
       : `±${formatVoc(sample.halfWidth)} к VOC`;
-  return element('span', 'metric__warning', `Мало оценок: ${detail}`);
+  /* Узкая карточка переносит пометку только между словом и величиной, а не внутри величины (B-09) */
+  return element('span', 'metric__warning', `${nowrap('Мало оценок:')} ${nowrap(detail)}`);
+}
+
+function nowrap(text) {
+  return text.replaceAll(' ', '\u00a0');
 }
 
 /* Согласование числительного: «1 оценка», «2 оценки», «5 оценок» */

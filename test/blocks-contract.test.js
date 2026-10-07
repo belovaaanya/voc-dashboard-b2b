@@ -221,8 +221,9 @@ test('C-06 positive control: колонка без card--fill и с двумя c
 const BLOCK_STYLES = readdirSync(fileURLToPath(new URL('site/css/blocks/', root))).map((file) => [file, read(`site/css/blocks/${file}`)]);
 
 /* Растягивает карточку только каркас по card--fill: flex у самой карточки в стилях блока обходит «одну на колонку» */
+const subjectIsCard = (part) => /\.card(--[\w-]+)?(?![\w-])/.test(part.replace(/:[\w-]+(\([^)]*\))?/g, '').trim().split(/\s*[\s>+~]\s*/).pop());
 const cardGrowth = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-  .filter(([, selector, body]) => selector.split(',').some((part) => /\.card(--[\w-]+)?$/.test(part.trim())) && /(^|[;\s])flex(-grow)?\s*:/.test(body))
+  .filter(([, selector, body]) => selector.split(',').some(subjectIsCard) && /(^|[;\s])(flex(-grow|-basis)?|height)\s*:/.test(body))
   .map(([, selector]) => selector.trim());
 
 test('C-06 стили блоков не растягивают карточку в обход card--fill', () => {
@@ -231,5 +232,31 @@ test('C-06 стили блоков не растягивают карточку 
 
 test('C-06 positive control: flex-grow и flex у карточки ловятся, у её тела — нет', () => {
   assert.deepEqual(cardGrowth('.card--verbatim { flex-grow: 1; } .x, section.card--a { gap: 0; flex: 1 1 auto; }'), ['.card--verbatim', '.x, section.card--a']);
-  assert.deepEqual(cardGrowth('.card--dynamics .card__body { flex: 1 1 auto; } .card--a { flex-direction: column; }'), []);
+  assert.deepEqual(cardGrowth('.card--x:not(.is-expanded) { flex: 1; } .card--x.is-expanded { flex-basis: 0; } main .card--y { height: 100%; }'), ['.card--x:not(.is-expanded)', '.card--x.is-expanded', 'main .card--y']);
+  assert.deepEqual(cardGrowth('.card--dynamics .card__body { flex: 1 1 auto; } .card--a { flex-direction: column; } .verbatim-card { height: 1px; } .card--a:hover .x { flex: 1; }'), []);
+});
+
+/* Прозрачный текст без обрезки фона по нему — прямоугольник градиента вместо цифр, а пустой слот marker сдвигает каждый заголовок */
+const ruleBody = (css, selector) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel]) => sel.trim() === selector).map(([, , body]) => body).join(';');
+const transparentTextIsClipped = (css) => {
+  const body = ruleBody(css, '.metric__value--big');
+  if (/color:\s*transparent/.test(body)) assert.match(body, /(^|[;\s])background-clip:\s*text/);
+  assert.match(body, /-webkit-background-clip:\s*text/);
+  assert.match(css, /@supports \(background-clip: text\) or \(-webkit-background-clip: text\)/);
+};
+const emptyMarkerCollapses = (css) => assert.match(ruleBody(css, '.card__marker:empty'), /display:\s*none/);
+const METRICS_CSS = read('site/css/blocks/metrics.css');
+const SHELL_CSS = read('site/css/shell.css');
+
+test('E-02 градиент значения: прозрачный текст только с обрезкой фона по тексту и под @supports', () => {
+  transparentTextIsClipped(METRICS_CSS);
+});
+
+test('E-04 пустой слот marker не занимает места в шапке', () => {
+  emptyMarkerCollapses(SHELL_CSS);
+});
+
+test('E-02/E-04 positive control: снятая обрезка и пустой marker без display: none ловятся', () => {
+  assert.throws(() => transparentTextIsClipped(METRICS_CSS.replace(/\s*(-webkit-)?background-clip:\s*text;/g, '')));
+  assert.throws(() => emptyMarkerCollapses(SHELL_CSS.replace(/\.card__marker:empty\s*\{[^}]*\}/, '')));
 });

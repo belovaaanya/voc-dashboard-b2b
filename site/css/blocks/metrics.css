@@ -62,28 +62,22 @@
   visibility: hidden;
 }
 
-.metric__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  min-width: 0;
-}
-
-/* Градиент цифр из макета (Figma 3204:2733): низ цифр проходит контраст крупного текста (D-28) */
+/* Рамка значения — по цифрам: градиент макета отсчитан от угла цифр, а не карточки */
 .metric__value--big {
-  background: var(--value-gradient);
-  background-clip: text;
-  color: transparent;
+  align-self: flex-start;
   font: var(--type-display);
   letter-spacing: var(--tracking-display);
 }
 
-@media (forced-colors: active) {
-  .metric__value--big {
-    background: none;
-    color: CanvasText;
+/* Градиент цифр из макета (Figma 3204:2733): низ цифр проходит контраст крупного текста (D-28); без обрезки по тексту — плоский цвет, а не прямоугольник градиента */
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  @media not (forced-colors: active) {
+    .metric__value--big {
+      background: var(--value-gradient);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
   }
 }
 
@@ -95,23 +89,25 @@
 }
 
 /* Значение и подписи — нижней строкой; не помещаясь рядом, подписи уходят над значением, а не под него: значение остаётся на общей нижней линии (B-08) */
-.metric__row--bottom {
+.metric__row {
+  display: flex;
   flex-wrap: wrap-reverse;
-  column-gap: var(--space-2);
-  margin-top: auto;
   /* При wrap-reverse начало поперечной оси — внизу: так низ объёма стоит на низу значения */
   align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-top: auto;
 }
 
-.metric__row--bottom > .metric__value {
+.metric__row > .metric__value {
   flex: none;
 }
 
-/* Подпись рядом со значением переносится по самому узкому слову и держит правый край и после переноса */
-.metric__row--bottom > .metric__meta {
+/* Объём не переносится по словам («6 240 / оценок», B-09): не помещаясь целиком, он уходит над значением и держит правый край */
+.metric__row > .metric__meta {
   flex: 1 0 auto;
-  width: min-content;
   text-align: end;
+  white-space: nowrap;
 }
 
 /* Коридор и объём большой карточки — колонкой у правого края, под дельтой */

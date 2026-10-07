@@ -15,13 +15,14 @@ export function appendAll(parent, ...nodes) {
   return parent;
 }
 
-/* Код в тесном месте (D-53): подсказка — на самом коде, а не на узле, иначе screen reader прочтёт подпись ещё раз описанием */
+/* Код в тесном месте (D-53): подсказка — на видимом коде, скрытом от screen reader, иначе подпись прочтётся ещё раз описанием; имя — из скрытого текста */
 export function withFullLabel(node, full) {
   if (!full || node.textContent.includes(full)) return node;
   const shown = element('span');
   shown.title = full;
+  shown.setAttribute('aria-hidden', 'true');
   shown.append(...node.childNodes);
-  node.append(shown, element('span', 'visually-hidden', ` — ${full}`));
+  node.append(shown, element('span', 'visually-hidden', `${shown.textContent} — ${full}`));
   return node;
 }
 

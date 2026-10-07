@@ -1,6 +1,6 @@
 /**
  * Коды в тесных местах (D-53): видимым остаётся код, полная подпись — в подсказке
- * на самом коде и скрытым текстом в имени, без второго прочтения описанием.
+ * на коде, скрытом от screen reader, и скрытым текстом «код — подпись» в имени.
  */
 
 import { test } from 'node:test';
@@ -27,12 +27,14 @@ const visibleText = (node) => {
   return node.attributes.class === 'visually-hidden' ? '' : node.children.map(visibleText).join('');
 };
 const titled = (node) => [...(node.title ? [node.title] : []), ...(node.children ?? []).flatMap(titled)];
+const titledNodes = (node) => [...(node.title ? [node] : []), ...(node.children ?? []).flatMap(titledNodes)];
 
 function assertCoded(node, code, full) {
   assert.equal(visibleText(node), code);
   assert.equal(readableText(node), `${code} — ${full}`);
   assert.equal(node.title, undefined, 'подсказка на самом узле читается ещё раз описанием');
   assert.deepEqual(titled(node), [full]);
+  assert.ok(titledNodes(node).every((shown) => shown.attributes['aria-hidden'] === 'true'), 'описание подсказки повторяет подпись из имени');
 }
 
 test('withFullLabel: код остаётся видимым, подпись — в подсказке кода и в имени', () => {
@@ -72,6 +74,7 @@ test('заголовок VOC канала: коды среза, подписи �
     [{ channel: 'АБМ', filters: { segment: ['ММБ'], trigger: ['Вход'] } }, { text: 'VOC АБМ, срез по фильтрам', full: 'Мобильный банк для бизнеса' }],
     [{ channel: 'АБМ', filters: { segment: ['ММБ', 'СБ'] } }, { text: 'VOC АБМ, срез по фильтрам', full: 'Мобильный банк для бизнеса' }],
     [{ filters: { trigger: ['Вход'] } }, { text: 'VOC канала, срез по фильтрам', full: '' }],
+    [{ channel: 'НИБ', filters: { segment: ['ММБ'] } }, { text: 'VOC НИБ, ММБ', full: 'Малый и микробизнес' }],
   ];
   for (const [state, expected] of cases) assert.deepEqual(titleOf(state, [SEGMENTS, TRIGGERS], label), expected, JSON.stringify(state));
 });

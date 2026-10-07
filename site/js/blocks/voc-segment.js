@@ -21,6 +21,9 @@ import { countNode, leadNode, sufficiencyNode, trendDotNode, valueNode } from '.
 
 const SEGMENT = 'segment';
 
+/* Клик перерисовывает дашборд и пересоздаёт кнопку: фокус клавиатуры возвращается на карточку того же сегмента */
+let refocusCode = null;
+
 /** Реестр держит по строке на карточку, а сегмент карточки — её порядковый номер в данных. */
 export function vocSegment(index) {
   return (block, context) => render(block, context, index);
@@ -59,16 +62,21 @@ function render(block, context, index) {
     selected ? 'Снять фильтр по сегменту' : 'Отфильтровать дашборд по сегменту',
   );
   toggle.addEventListener('click', () => {
+    refocusCode = document.activeElement === toggle ? code : null;
     setState({
       ...state,
       filters: withFilter(state.filters, SEGMENT, selected ? [] : [code]),
     });
   });
 
-  const bottom = appendAll(element('span', 'metric__row metric__row--bottom'), valueNode(formatVoc(voc(rows))), countNode(rows.length));
+  const bottom = appendAll(element('span', 'metric__row'), valueNode(formatVoc(voc(rows))), countNode(rows.length));
 
   /* Пометка выборки — под дельтой, а не под значением: значение стоит на общей нижней линии строки (B-08) */
   appendAll(toggle, leadNode(delta), sufficiencyNode(rows), bottom);
 
   block.setContent(toggle);
+  if (refocusCode === code) {
+    refocusCode = null;
+    toggle.focus();
+  }
 }

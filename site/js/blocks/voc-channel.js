@@ -37,7 +37,8 @@ export function titleOf(state, dimensions, label) {
     singleSegment && segment[0],
     applied.length && !singleSegment && 'срез по фильтрам',
   ].filter(Boolean).join(', ');
-  return { text, full: named.map(([key, code]) => label(key, code)).join(', ') };
+  const full = named.map(([key, code]) => label(key, code)).filter((name, index) => name !== named[index][1]);
+  return { text, full: full.join(', ') };
 }
 
 export function renderVocChannel(block, context) {

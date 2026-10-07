@@ -71,6 +71,7 @@ function skeletonCards() {
     const card = problemCard(SKELETON_ITEM);
     card.classList.add('verbatim-card--skeleton');
     card.removeAttribute('tabindex');
+    card.removeAttribute('title');
     list.append(card);
   }
   return list;
