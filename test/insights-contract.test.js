@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -59,7 +59,11 @@ test('INS-8 anomalies MUST remain a kind inside Insights, not a separate block (
 test('INS-9 Figma rail SHOULD use compact rows and page growth instead of an internal vertical scrollbar', () => {
   assert.match(CSS, /\.card--insights/);
   assert.match(CSS, /\.insight-row/);
-  assert.doesNotMatch(CSS, /\.insight-list\s*\{[^}]*overflow-y\s*:/s);
+  const allStyles = readdirSync(new URL('site/css/', root), { recursive: true })
+    .filter((file) => file.endsWith('.css'))
+    .map((file) => read(`site/css/${file}`))
+    .join('\n');
+  assert.doesNotMatch(allStyles, /\.insight-list\s*\{[^}]*overflow-y\s*:/s);
 });
 
 test('INS-10 keyboard activation SHOULD restore focus after the synchronous dashboard rerender', () => {
