@@ -1,0 +1,288 @@
+/*
+  Визуальная сверка: снимает дашборд в headless Chrome в состояниях аудита и
+  прогоняет проверки tools/visual_audit_checks.mjs. Контракт — docs/design-alignment.md.
+
+  node tools/visual_audit.mjs [--only check,check] [--state name] [--width 1600] [--out DIR]
+*/
+
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { CHECKS, auditStates, findings, textStyleCount } from './visual_audit_checks.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SITE = path.join(ROOT, 'site');
+const WIDTHS = [1600, 1280];
+const HEIGHT = 1342;
+const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+
+export function parseArgs(argv) {
+  const args = { only: null, state: null, width: null, out: path.join(ROOT, 'dist', 'visual-audit') };
+  for (let i = 0; i < argv.length; i += 1) {
+    const value = argv[i + 1];
+    if (argv[i] === '--only') args.only = value.split(',');
+    else if (argv[i] === '--state') args.state = value;
+    else if (argv[i] === '--width') args.width = Number(value);
+    else if (argv[i] === '--out') args.out = path.resolve(value);
+    else throw new Error(`Неизвестный аргумент: ${argv[i]}`);
+    i += 1;
+  }
+  for (const check of args.only ?? []) {
+    if (!CHECKS[check]) throw new Error(`Неизвестная проверка: ${check}`);
+  }
+  return args;
+}
+
+function ensureData() {
+  if (existsSync(path.join(SITE, 'data', 'manifest.json'))) return;
+  const result = spawnSync('python3', [path.join(ROOT, 'tools', 'xlsx_to_json.py')], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`Не собралась выгрузка site/data: ${result.stderr}`);
+}
+
+function serveSite() {
+  const server = createServer(async (request, response) => {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    const file = path.join(SITE, pathname.endsWith('/') ? `${pathname}index.html` : pathname);
+    if (!file.startsWith(SITE)) {
+      response.writeHead(403).end();
+      return;
+    }
+    try {
+      const body = await readFile(file);
+      response.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' }).end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function launchChrome() {
+  if (!existsSync(CHROME)) throw new Error(`Chrome не найден: ${CHROME}. Укажите CHROME_PATH.`);
+  const profile = await mkdtemp(path.join(tmpdir(), 'visual-audit-'));
+  const chrome = spawn(CHROME, [
+    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+    '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank',
+  ], { stdio: 'ignore' });
+
+  const portFile = path.join(profile, 'DevToolsActivePort');
+  for (let attempt = 0; attempt < 100 && !existsSync(portFile); attempt += 1) await sleep(100);
+  const [port] = (await readFile(portFile, 'utf8')).split('\n');
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const socket = new WebSocket(targets.find(({ type }) => type === 'page').webSocketDebuggerUrl);
+  await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
+
+  let sequence = 0;
+  const pending = new Map();
+  socket.addEventListener('message', ({ data }) => {
+    const message = JSON.parse(data);
+    if (!pending.has(message.id)) return;
+    pending.get(message.id)(message);
+    pending.delete(message.id);
+  });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    sequence += 1;
+    pending.set(sequence, (message) => (message.error ? reject(new Error(`${method}: ${message.error.message}`)) : resolve(message.result)));
+    socket.send(JSON.stringify({ id: sequence, method, params }));
+  });
+  const evaluate = async (expression) => {
+    const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    return result.value;
+  };
+  const close = async () => {
+    socket.close();
+    chrome.kill();
+    await sleep(200);
+    await rm(profile, { recursive: true, force: true });
+  };
+  return { send, evaluate, close };
+}
+
+const READY = `(async () => {
+  for (let attempt = 0; attempt < 150; attempt += 1) {
+    if (document.querySelector('.card') && !document.querySelector('.state--loading')) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  await document.fonts.ready;
+  return true;
+})()`;
+
+function clickByText(label) {
+  return `(() => {
+    const target = [...document.querySelectorAll('button, [role=tab]')].find((node) => node.textContent.trim() === ${JSON.stringify(label)});
+    if (!target) return false;
+    target.click();
+    return true;
+  })()`;
+}
+
+/* Выполняется в странице: собирает только измерения, решения принимают проверки */
+function collect() {
+  const box = (node) => {
+    const r = node.getBoundingClientRect();
+    return { left: r.left + scrollX, top: r.top + scrollY, right: r.right + scrollX, bottom: r.bottom + scrollY };
+  };
+  const text = (node) => node.textContent.trim().replace(/\s+/g, ' ').slice(0, 60);
+  const blockOf = (node) => {
+    const card = node.closest('.card');
+    if (card) return card.querySelector('.card__title')?.textContent.trim() || card.className;
+    return node.closest('#header') ? 'Шапка' : 'страница';
+  };
+  const visible = (node) => {
+    const r = node.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(node).visibility !== 'hidden';
+  };
+
+  const plotBox = (plot, clipRect) => {
+    if (!plot || !clipRect) return null;
+    const matrix = plot.getScreenCTM();
+    const corner = (x, y) => new DOMPoint(x, y).matrixTransform(matrix);
+    const start = corner(0, 0);
+    const end = corner(Number(clipRect.getAttribute('width')), Number(clipRect.getAttribute('height')));
+    return { left: start.x + scrollX, top: start.y + scrollY, right: end.x + scrollX, bottom: end.y + scrollY };
+  };
+
+  const charts = [...document.querySelectorAll('.chart-svg')].filter(visible).map((svg) => {
+    const plot = svg.querySelector('.chart-plot');
+    const clipId = plot?.getAttribute('clip-path')?.match(/#([^)]+)/)?.[1];
+    const clipRect = clipId ? document.getElementById(clipId)?.querySelector('rect') : null;
+    return {
+      block: blockOf(svg),
+      svg: box(svg),
+      yLabels: [...svg.querySelectorAll('.chart-axis-label--y')].map((node) => ({ text: text(node), rect: box(node) })),
+      axisLabels: [...svg.querySelectorAll('.chart-axis-label')].map((node) => ({ text: text(node), rect: box(node) })),
+      pointLabels: [...svg.querySelectorAll('.chart-point-label')].map((node) => ({ text: text(node), rect: box(node) })),
+      plot: { width: Number(clipRect?.getAttribute('width') ?? Infinity), height: Number(clipRect?.getAttribute('height') ?? Infinity) },
+      plotRect: plotBox(plot, clipRect),
+      markers: [...svg.querySelectorAll('.chart-point')].map((node) => ({
+        cx: Number(node.getAttribute('cx')),
+        cy: Number(node.getAttribute('cy')),
+        r: Number(node.getAttribute('r')),
+        label: node.getAttribute('aria-label')?.split(':')[0] ?? '',
+        rect: box(node),
+      })),
+    };
+  });
+
+  const truncated = [...document.querySelectorAll('body *')].filter((node) => {
+    if (!visible(node)) return false;
+    const style = getComputedStyle(node);
+    const clampedLines = style.webkitLineClamp && style.webkitLineClamp !== 'none' && node.scrollHeight > node.clientHeight + 1;
+    return (style.textOverflow === 'ellipsis' && node.scrollWidth > node.clientWidth + 1) || clampedLines;
+  }).map((node) => ({ block: blockOf(node), text: text(node) }));
+
+  const baselineGroup = (name, selector) => ({
+    name,
+    items: [...document.querySelectorAll(selector)].filter(visible).map((node) => ({ text: text(node), bottom: box(node).bottom })),
+  });
+  const baselines = [
+    baselineGroup('VOC сегментов', '.metric--segment .metric__value'),
+    baselineGroup('Вторая строка метрик', '.metric--tally .metric__value'),
+  ];
+
+  const header = [...document.querySelectorAll('.shell-head__bar > *')].filter(visible).map(box);
+
+  const rows = [...document.querySelectorAll('.page-row')].map((row) => ({
+    name: [...row.children].map((column) => column.id).join(' + '),
+    columns: [...row.children].filter((column) => column.children.length).map((column) => ({
+      host: column.id,
+      bottom: Math.max(...[...column.children].filter(visible).map((child) => box(child).bottom)),
+    })),
+  }));
+
+  const textStyles = [...document.querySelectorAll('body *')]
+    .filter((node) => visible(node) && [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim()))
+    .map((node) => {
+      const style = getComputedStyle(node);
+      return {
+        block: blockOf(node),
+        key: [style.fontFamily.split(',')[0], style.fontSize, style.fontWeight, style.lineHeight, style.letterSpacing, style.color].join(' / '),
+      };
+    });
+
+  return { charts, truncated, baselines, header, rows, textStyles };
+}
+
+async function auditState(browser, origin, state, width, out) {
+  await browser.send('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  await browser.send('Page.navigate', { url: `${origin}/${state.query}` });
+  await sleep(300);
+  await browser.evaluate(READY);
+  for (const label of state.clicks ?? []) {
+    if (!(await browser.evaluate(clickByText(label)))) throw new Error(`${state.name}: не найдена кнопка «${label}»`);
+    await browser.evaluate(READY);
+  }
+  await sleep(200);
+
+  const height = await browser.evaluate('document.documentElement.scrollHeight');
+  const shot = await browser.send('Page.captureScreenshot', {
+    format: 'png',
+    captureBeyondViewport: true,
+    clip: { x: 0, y: 0, width, height, scale: 1 },
+  });
+  const file = path.join(out, `${state.name}-${width}.png`);
+  await writeFile(file, Buffer.from(shot.data, 'base64'));
+
+  const measure = await browser.evaluate(`(${collect})()`);
+  return { state: state.name, width, screenshot: path.relative(ROOT, file), findings: findings(measure), textStyles: textStyleCount(measure.textStyles) };
+}
+
+function printReport(results) {
+  let total = 0;
+  for (const result of results) {
+    total += result.findings.length;
+    console.log(`${result.state} @ ${result.width}: ${result.findings.length} находок, стилей текста ${result.textStyles} — ${result.screenshot}`);
+    for (const finding of result.findings) {
+      const { bug, title } = CHECKS[finding.check];
+      console.log(`  ${bug ? `[${bug}] ` : ''}${finding.check} — ${finding.block}: ${title}; ${finding.detail}`);
+    }
+  }
+  console.log(`Итого находок: ${total}`);
+  return total;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  ensureData();
+  const manifest = JSON.parse(await readFile(path.join(SITE, 'data', 'manifest.json'), 'utf8'));
+  const states = auditStates(manifest.period, manifest.channels[0]).filter(({ name }) => !args.state || name === args.state);
+  if (!states.length) throw new Error(`Нет состояния ${args.state}`);
+  const widths = args.width ? [args.width] : WIDTHS;
+
+  await mkdir(args.out, { recursive: true });
+  const server = await serveSite();
+  const browser = await launchChrome();
+  const results = [];
+  try {
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    for (const width of widths) {
+      for (const state of states) results.push(await auditState(browser, origin, state, width, args.out));
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+
+  const shown = results.map((result) => ({
+    ...result,
+    findings: result.findings.filter(({ check }) => !args.only || args.only.includes(check)),
+  }));
+  await writeFile(path.join(args.out, 'report.json'), `${JSON.stringify(shown, null, 2)}\n`);
+  process.exitCode = printReport(shown) ? 1 : 0;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 2;
+  });
+}

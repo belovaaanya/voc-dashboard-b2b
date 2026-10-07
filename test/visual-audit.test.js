@@ -1,0 +1,80 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { auditStates, distinctRows, findings, intersects, isOutside } from '../tools/visual_audit_checks.mjs';
+import { parseArgs } from '../tools/visual_audit.mjs';
+
+const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
+
+function cleanPage(overrides = {}) {
+  return {
+    charts: [{
+      block: 'Динамика VOC',
+      svg: rect(0, 0, 1000, 220),
+      yLabels: [{ text: '4,90', rect: rect(0, 10, 20, 10) }, { text: '4,80', rect: rect(0, 60, 20, 10) }],
+      axisLabels: [{ text: '4,90', rect: rect(0, 10, 20, 10) }],
+      pointLabels: [{ text: '4,91', rect: rect(100, 40, 20, 10) }, { text: '4,85', rect: rect(160, 40, 20, 10) }],
+      plot: { width: 900, height: 180 },
+      plotRect: rect(40, 4, 900, 180),
+      markers: [{ cx: 10, cy: 90, r: 4, label: '01.05.26', rect: rect(46, 90, 8, 8) }, { cx: 30, cy: 90, r: 4, label: '02.05.26', rect: rect(50, 90, 8, 8) }],
+    }],
+    truncated: [],
+    baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 300 }, { text: '4,87', bottom: 300.4 }] }],
+    header: [rect(0, 40, 250, 49), rect(260, 42.5, 800, 44)],
+    rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 440 }] }],
+    textStyles: [],
+    ...overrides,
+  };
+}
+
+const checks = (measure) => findings(measure).map(({ check }) => check);
+
+test('корректная страница не даёт находок', () => {
+  assert.deepEqual(findings(cleanPage()), []);
+});
+
+test('центрованные элементы шапки разной высоты — одна строка', () => {
+  assert.equal(distinctRows([rect(0, 40, 250, 49), rect(260, 42.5, 800, 44)]), 1);
+  assert.equal(distinctRows([rect(0, 40, 250, 49), rect(0, 101, 800, 44)]), 2);
+  assert.equal(distinctRows([]), 0);
+});
+
+test('перекрытие и выход за контейнер считаются с допуском в полпикселя', () => {
+  assert.equal(intersects(rect(0, 0, 10, 10), rect(9.8, 0, 10, 10)), false);
+  assert.equal(intersects(rect(0, 0, 10, 10), rect(8, 2, 10, 10)), true);
+  assert.equal(isOutside(rect(-0.3, 0, 10, 10), rect(0, 0, 100, 100)), false);
+  assert.equal(isOutside(rect(0, -3, 10, 10), rect(0, 0, 100, 100)), true);
+});
+
+test('каждая проверка ловит свой дефект', () => {
+  const chart = cleanPage().charts[0];
+  const cases = [
+    ['axis-overlap', { charts: [{ ...chart, yLabels: [{ text: '2,95', rect: rect(0, 10, 20, 10) }, { text: '3,00', rect: rect(0, 14, 20, 10) }] }] }],
+    ['axis-clipped', { charts: [{ ...chart, axisLabels: [{ text: '5,00', rect: rect(0, -4, 20, 10) }] }] }],
+    ['marker-clipped', { charts: [{ ...chart, markers: [{ cx: 0, cy: 90, r: 4, label: '01.05.26', rect: rect(36, 90, 8, 8) }] }] }],
+    ['label-overlap', { charts: [{ ...chart, pointLabels: [{ text: '4,95', rect: rect(100, 40, 20, 10) }, { text: '4,96', rect: rect(110, 42, 20, 10) }] }] }],
+    ['label-overlap', { charts: [{ ...chart, pointLabels: [{ text: '4,91', rect: rect(44, 86, 20, 10) }] }] }],
+    ['label-clipped', { charts: [{ ...chart, pointLabels: [{ text: '4,91', rect: rect(930, 40, 20, 10) }] }] }],
+    ['truncated', { truncated: [{ block: 'Главный вывод', text: 'Рост поддерживают: Вход в приложение' }] }],
+    ['baseline', { baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 305 }, { text: '4,83', bottom: 279 }] }] }],
+    ['header-rows', { header: [rect(0, 40, 250, 49), rect(0, 101, 800, 44)] }],
+    ['row-bottoms', { rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 473 }] }] }],
+  ];
+  for (const [check, broken] of cases) {
+    assert.deepEqual(checks(cleanPage(broken)), [check], check);
+  }
+});
+
+test('состояния аудита строятся от периода выгрузки', () => {
+  const states = auditStates({ from: '2026-04-01', to: '2026-05-31' }, 'АБМ');
+  const byName = Object.fromEntries(states.map((state) => [state.name, state]));
+  assert.match(byName['small-sample'].query, /from=2026-04-01&to=2026-05-31/);
+  assert.match(byName.empty.query, /from=2026-01-01&to=2026-01-31/);
+  assert.deepEqual(byName['heatmap-plan'].clicks, ['Тепловая карта', 'План']);
+});
+
+test('аргументы: неизвестная проверка и неизвестный флаг — ошибка', () => {
+  assert.deepEqual(parseArgs(['--only', 'baseline,truncated']).only, ['baseline', 'truncated']);
+  assert.throws(() => parseArgs(['--only', 'baselines']), /Неизвестная проверка/);
+  assert.throws(() => parseArgs(['--verbose']), /Неизвестный аргумент/);
+});

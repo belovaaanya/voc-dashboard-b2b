@@ -71,6 +71,7 @@ python3 tools/check_data.py --sample  # инварианты выгрузки, �
 python3 tools/xlsx_to_json.py       # site/data/*.json для страницы
 python3 tools/test_pipeline.py      # ломает каждый инвариант намеренно
 node tools/anomaly_table.mjs        # dist/anomalies.* для агента инсайтов
+node tools/visual_audit.mjs         # снимки и проверки вёрстки, dist/visual-audit/
 ```
 
 `check_data.py` и `xlsx_to_json.py` запускаются в deploy-workflow до

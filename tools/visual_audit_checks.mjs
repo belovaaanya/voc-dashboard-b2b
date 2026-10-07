@@ -1,0 +1,154 @@
+/*
+  Проверки визуальной сверки: чистые функции над измерениями страницы,
+  которые собирает tools/visual_audit.mjs. Контракт — docs/design-alignment.md.
+*/
+
+export const CHECKS = {
+  'axis-overlap': { bug: 'B-01', title: 'подписи оси Y налезают друг на друга' },
+  'axis-clipped': { bug: 'B-02', title: 'подпись оси выходит за край графика' },
+  'marker-clipped': { bug: 'B-02', title: 'маркер точки срезан краем области построения' },
+  'label-overlap': { bug: 'B-03', title: 'подпись значения налезает на другую подпись или маркер' },
+  'label-clipped': { bug: 'B-03', title: 'подпись значения срезана краем области построения' },
+  truncated: { bug: null, title: 'текст обрезан многоточием' },
+  baseline: { bug: 'B-08', title: 'базовые линии значений в строке карточек не совпадают' },
+  'header-rows': { bug: 'B-10', title: 'шапка распалась на несколько строк' },
+  'row-bottoms': { bug: 'B-11', title: 'нижние края колонок строки не совпадают' },
+};
+
+const PIXEL = 1;
+
+export function intersects(a, b) {
+  return a.left < b.right - PIXEL / 2
+    && b.left < a.right - PIXEL / 2
+    && a.top < b.bottom - PIXEL / 2
+    && b.top < a.bottom - PIXEL / 2;
+}
+
+export function overlappingPairs(items) {
+  const pairs = [];
+  for (let i = 0; i < items.length; i += 1) {
+    for (let j = i + 1; j < items.length; j += 1) {
+      if (intersects(items[i].rect, items[j].rect)) pairs.push([items[i], items[j]]);
+    }
+  }
+  return pairs;
+}
+
+export function isOutside(rect, container) {
+  return rect.left < container.left - PIXEL / 2
+    || rect.top < container.top - PIXEL / 2
+    || rect.right > container.right + PIXEL / 2
+    || rect.bottom > container.bottom + PIXEL / 2;
+}
+
+export function spread(values) {
+  return values.length ? Math.max(...values) - Math.min(...values) : 0;
+}
+
+/* Одна строка — элементы перекрываются по вертикали: соседи разной высоты при центровке не совпадают по top */
+export function distinctRows(rects) {
+  const sorted = [...rects].sort((left, right) => left.top - right.top);
+  let rows = 0;
+  let rowBottom = -Infinity;
+  for (const rect of sorted) {
+    if (rect.top >= rowBottom - PIXEL) {
+      rows += 1;
+      rowBottom = rect.bottom;
+    } else {
+      rowBottom = Math.max(rowBottom, rect.bottom);
+    }
+  }
+  return rows;
+}
+
+function sample(pairs) {
+  const [left, right] = pairs[0];
+  return `${pairs.length} пар, например «${left.text}» и «${right.text}»`;
+}
+
+function chartFindings(chart) {
+  const found = [];
+  const axisPairs = overlappingPairs(chart.yLabels);
+  if (axisPairs.length) found.push({ check: 'axis-overlap', block: chart.block, detail: sample(axisPairs) });
+
+  const clippedLabels = chart.axisLabels.filter(({ rect }) => isOutside(rect, chart.svg));
+  if (clippedLabels.length) {
+    found.push({ check: 'axis-clipped', block: chart.block, detail: clippedLabels.map(({ text }) => `«${text}»`).join(', ') });
+  }
+
+  const plot = { left: 0, top: 0, right: chart.plot.width, bottom: chart.plot.height };
+  const clippedMarkers = chart.markers.filter(({ cx, cy, r }) => isOutside(
+    { left: cx - r, top: cy - r, right: cx + r, bottom: cy + r },
+    plot,
+  ));
+  if (clippedMarkers.length) {
+    found.push({ check: 'marker-clipped', block: chart.block, detail: clippedMarkers.map(({ label }) => label).join(', ') });
+  }
+
+  const markerBoxes = chart.markers.map(({ label, rect }) => ({ text: `маркер ${label}`, rect }));
+  const labelPairs = overlappingPairs([...chart.pointLabels, ...markerBoxes])
+    .filter(([left, right]) => !(left.text.startsWith('маркер ') && right.text.startsWith('маркер ')));
+  if (labelPairs.length) found.push({ check: 'label-overlap', block: chart.block, detail: sample(labelPairs) });
+
+  const clippedPointLabels = chart.plotRect ? chart.pointLabels.filter(({ rect }) => isOutside(rect, chart.plotRect)) : [];
+  if (clippedPointLabels.length) {
+    found.push({ check: 'label-clipped', block: chart.block, detail: clippedPointLabels.map(({ text }) => `«${text}»`).join(', ') });
+  }
+  return found;
+}
+
+export function findings(measure) {
+  const found = measure.charts.flatMap(chartFindings);
+
+  for (const item of measure.truncated) {
+    found.push({ check: 'truncated', block: item.block, detail: `«${item.text}»` });
+  }
+
+  for (const group of measure.baselines) {
+    const bottoms = group.items.map(({ bottom }) => bottom);
+    if (spread(bottoms) > PIXEL) {
+      found.push({ check: 'baseline', block: group.name, detail: group.items.map(({ text, bottom }) => `${text}: ${Math.round(bottom)}`).join(', ') });
+    }
+  }
+
+  const headerRows = distinctRows(measure.header);
+  if (headerRows > 1) found.push({ check: 'header-rows', block: 'Шапка', detail: `${headerRows} строки` });
+
+  for (const row of measure.rows) {
+    const bottoms = row.columns.map(({ bottom }) => bottom);
+    if (spread(bottoms) > PIXEL) {
+      found.push({ check: 'row-bottoms', block: row.name, detail: row.columns.map(({ host, bottom }) => `${host}: ${Math.round(bottom)}`).join(', ') });
+    }
+  }
+  return found;
+}
+
+export function textStyleCount(styles) {
+  return new Set(styles.map(({ key }) => key)).size;
+}
+
+function shiftMonth(isoDate, months) {
+  const [year, month] = isoDate.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + months, 1));
+  return date.toISOString().slice(0, 10);
+}
+
+function lastDayOfMonth(firstDay) {
+  const [year, month] = firstDay.split('-').map(Number);
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+
+/* Состояния аудита строятся от периода выгрузки, а не от календаря: снимки воспроизводимы */
+export function auditStates(period, channel) {
+  const emptyFrom = shiftMonth(period.from, -3);
+  const custom = (from, to, extra = '') => `?channel=${encodeURIComponent(channel)}&preset=custom&from=${from}&to=${to}${extra}`;
+  return [
+    { name: 'default', query: '' },
+    { name: 'small-sample', query: custom(period.from, period.to, `&segment=${encodeURIComponent('КИБ')}`) },
+    { name: 'filtered', query: `?segment=${encodeURIComponent('ММБ')}` },
+    { name: 'heatmap-none', query: '', clicks: ['Тепловая карта'] },
+    { name: 'heatmap-plan', query: '', clicks: ['Тепловая карта', 'План'] },
+    { name: 'heatmap-damage', query: '', clicks: ['Тепловая карта', 'Damage'] },
+    { name: 'empty', query: custom(emptyFrom, lastDayOfMonth(emptyFrom)) },
+  ];
+}
