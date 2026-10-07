@@ -20,6 +20,7 @@ export const CHECKS = {
   'header-rows': { bug: 'B-10', title: 'шапка не умещается в одну строку текста' },
   'row-bottoms': { bug: 'B-11', title: 'нижние края колонок строки не совпадают' },
   'row-driver': { bug: null, title: 'высоту строки задаёт колонка column--bounded, а не соседняя (D-55)' },
+  'chart-hover': { bug: null, title: 'наведение на вертикаль интервала не выбирает его или не гаснет после ухода мыши' },
 };
 
 const PIXEL = 1;
@@ -186,6 +187,17 @@ export function findings(measure, { expectContent = true } = {}) {
     if (spread(bottoms) > PIXEL) {
       found.push({ check: 'row-bottoms', block: row.name, detail: row.columns.map(({ host, bottom }) => `${host}: ${Math.round(bottom)}`).join(', ') });
     }
+  }
+  const hover = measure.hover;
+  if (hover) {
+    const { over, away } = hover;
+    const misses = [
+      !over.guide && 'нет вертикали',
+      !over.tooltip && 'нет подсказки',
+      over.hovered !== hover.index && `выделена точка ${over.hovered}, а не ${hover.index}`,
+      (away.guide || away.tooltip || away.hovered >= 0) && 'после ухода мыши выбор не погас',
+    ].filter(Boolean);
+    if (misses.length) found.push({ check: 'chart-hover', block: 'Динамика VOC', detail: misses.join(', ') });
   }
   for (const row of measure.boundedRows ?? []) {
     if (row.bottom - row.natural > PIXEL) {

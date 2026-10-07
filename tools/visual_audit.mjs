@@ -392,7 +392,35 @@ async function auditState(browser, origin, state, width, out) {
   await writeFile(file, Buffer.from(shot.data, 'base64'));
 
   const measure = await browser.evaluate(`(${collect})()`);
+  measure.hover = await chartHover(browser);
   return { state: state.name, width, screenshot: path.relative(ROOT, file), findings: findings(measure, state), textStyles: textStyleCount(measure.textStyles) };
+}
+
+/* Наведение настоящей мышью над точкой, в полосе подписей: интервал выбирается вертикалью, а уход мыши всё гасит */
+async function chartHover(browser) {
+  const target = await browser.evaluate(`(() => {
+    const points = [...document.querySelectorAll('.card--dynamics .chart-point')];
+    if (!points.length) return null;
+    const index = Math.floor(points.length / 2);
+    document.querySelector('.card--dynamics').scrollIntoView({ block: 'center' });
+    const point = points[index].getBoundingClientRect();
+    const svg = points[index].ownerSVGElement.getBoundingClientRect();
+    return { index, x: point.left + point.width / 2, y: svg.top + 4 };
+  })()`);
+  if (!target) return null;
+  const state = `(() => ({
+    guide: document.querySelector('.card--dynamics .chart-guide')?.getAttribute('visibility') === 'visible',
+    tooltip: !document.querySelector('.card--dynamics .chart-tooltip')?.hidden,
+    hovered: [...document.querySelectorAll('.card--dynamics .chart-point')].findIndex((node) => node.classList.contains('is-hovered')),
+  }))()`;
+  await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: target.x, y: target.y });
+  await sleep(50);
+  const over = await browser.evaluate(state);
+  await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+  await sleep(50);
+  const away = await browser.evaluate(state);
+  await browser.evaluate('window.scrollTo(0, 0)');
+  return { index: target.index, over, away };
 }
 
 function printReport(results) {

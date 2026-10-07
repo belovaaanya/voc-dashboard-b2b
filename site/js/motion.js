@@ -20,7 +20,7 @@ function timing(duration) {
 export function milliseconds(value) {
   const number = parseFloat(value);
   if (!Number.isFinite(number)) return 0;
-  return /\ds\s*$/.test(value.trim()) ? number * 1000 : number;
+  return /\ds$/i.test(value.trim()) ? number * 1000 : number;
 }
 
 /** Откуда едет рамка выбора: края прошлого выбранного таба относительно нового. */

@@ -78,3 +78,16 @@ test('DYN-11 мишень точки — столбец во всю высоту
 test('DYN-11 positive control: круглая мишень у точки ловится', () => {
   assert.throws(() => hoversByColumn(DYNAMICS.replace(/svgNode\('rect', 'chart-point-hit'[^\n]*/, "svgNode('circle', 'chart-point-hit', { cx: point.x, cy: point.y, r: 10 });")));
 });
+
+const leaveReturnsToFocus = (source) => {
+  assert.match(source, /reveals\.set\(circle, reveal\)/);
+  assert.match(source, /const focused = reveals\.get\(document\.activeElement\);\s*if \(focused\) \{\s*focused\(\);/);
+};
+
+test('DYN-12 уход мыши возвращает подсказку и вертикаль точке с фокусом', () => {
+  leaveReturnsToFocus(DYNAMICS);
+});
+
+test('DYN-12 positive control: hide, гасящий подсказку при фокусе на другой точке, ловится', () => {
+  assert.throws(() => leaveReturnsToFocus(DYNAMICS.replace(/const focused = reveals\.get\(document\.activeElement\);\s*if \(focused\) \{\s*focused\(\);\s*return;\s*\}/, 'if (document.activeElement === circle) return;')));
+});

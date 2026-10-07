@@ -253,6 +253,7 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
   /* Мишень — столбец во всю высоту до середины шага к соседям: интервал выбирается наведением на его вертикаль, а не только на кружок */
   const columns = hitColumns(points, plot.width);
   const guide = svgNode('line', 'chart-guide', { y1: -MARGIN.top, y2: plot.height, visibility: 'hidden' });
+  const reveals = new Map();
   series.forEach((bucket, index) => {
     const point = points[index];
     if (point.y === null) return;
@@ -277,12 +278,18 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
       guide.setAttribute('visibility', 'visible');
       showTooltip(tooltip, bucket, point, plot);
     };
+    /* Подсказка и вертикаль общие: уход мыши возвращает их точке с фокусом клавиатуры, а не гасит */
     const hide = () => {
       circle.classList.remove('is-hovered');
-      if (document.activeElement === circle) return;
+      const focused = reveals.get(document.activeElement);
+      if (focused) {
+        focused();
+        return;
+      }
       tooltip.hidden = true;
       guide.setAttribute('visibility', 'hidden');
     };
+    reveals.set(circle, reveal);
     const select = () => {
       const focus = selected ? null : bucket.from;
       context.setState({ ...context.state, focus });

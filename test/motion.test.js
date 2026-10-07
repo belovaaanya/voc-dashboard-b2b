@@ -78,7 +78,7 @@ test('токен времени читается и в ms, и в s', () => {
 
 test('нажатый переключатель не гаснет: проявляется только перестроенное вокруг него', () => {
   const animated = [];
-  const leaf = (name) => ({ name, children: [], contains: (node) => node === leaf, animate: () => animated.push(name) });
+  const leaf = (name) => ({ name, children: [], contains: () => false, animate: () => animated.push(name) });
   const tabs = leaf('tabs');
   const legend = leaf('legend');
   const table = leaf('table');
