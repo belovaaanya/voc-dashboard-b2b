@@ -6,7 +6,7 @@
   в grayscale (D-26).
 */
 
-import { element } from './dom.js';
+import { element, withFullLabel } from './dom.js';
 import { formatDateRange } from './format.js';
 import { icon, withStars } from './icons.js';
 
@@ -118,8 +118,10 @@ export function createBlock({ title, modifier }) {
 
   return {
     element: card,
-    setTitle(text) {
+    setTitle(text, full) {
       heading.replaceChildren(...withStars(text));
+      heading.removeAttribute('title');
+      withFullLabel(heading, full);
     },
     isExpanded: () => card.classList.contains('is-expanded'),
     setExpanded,

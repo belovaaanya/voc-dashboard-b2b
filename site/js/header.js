@@ -9,7 +9,7 @@
 import { formatBuildTime, formatCount, formatDateRange } from './format.js';
 import { PERIOD_PRESETS, periodForPreset, toggleSelectedValue, validateCustomPeriod } from './controls.js';
 import { CHANNEL_DIMENSION } from './dimensions.js';
-import { element } from './dom.js';
+import { element, withFullLabel } from './dom.js';
 import { SOURCE_FIXTURE } from './loader.js';
 import { segmented } from './components/segmented.js';
 
@@ -18,7 +18,7 @@ let activePopoverClose = null;
 function renderChannels(channels, state, label, onChange) {
   return segmented({
     label: 'Канал',
-    options: channels.map((channel) => ({ value: channel, label: label(CHANNEL_DIMENSION, channel) })),
+    options: channels.map((channel) => ({ value: channel, label: channel, title: label(CHANNEL_DIMENSION, channel) })),
     selected: state.channel,
     onSelect: onChange,
     size: 'lg',
@@ -37,9 +37,11 @@ function renderDivider() {
 
 function filterCaption(dimension, state, label) {
   const selected = state.filters?.[dimension.key] ?? [];
-  if (!selected.length) return dimension.allCaption;
-  if (selected.length === 1) return label(dimension.key, selected[0]);
-  return `${dimension.title}: ${formatCount(selected.length)}`;
+  const caption = element('span', 'filters__control-label');
+  if (!selected.length) caption.textContent = dimension.allCaption;
+  else if (selected.length === 1) withFullLabel(Object.assign(caption, { textContent: selected[0] }), label(dimension.key, selected[0]));
+  else caption.textContent = `${dimension.title}: ${formatCount(selected.length)}`;
+  return caption;
 }
 
 function bindPopover(item, trigger, panel) {
@@ -169,7 +171,7 @@ function filterControl(dimension, state, label, onChange) {
   trigger.type = 'button';
   trigger.dataset.dimension = dimension.key;
   trigger.dataset.active = String(selected.length > 0);
-  trigger.append(element('span', 'filters__control-label', filterCaption(dimension, state, label)));
+  trigger.append(filterCaption(dimension, state, label));
 
   const panel = element('div', 'control-popover');
   panel.id = `filter-${dimension.key}-popover`;

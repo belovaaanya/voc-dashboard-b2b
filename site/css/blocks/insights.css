@@ -1,9 +1,5 @@
 /* ── Инсайты (P0 №6, P1 №10–11, D-16, D-33, V-17, V-30) ─────────── */
 
-.card--insights {
-  min-height: var(--insights-card-height);
-}
-
 .card--insights .card__body,
 .insights {
   flex: 1 1 auto;

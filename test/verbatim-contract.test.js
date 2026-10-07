@@ -24,7 +24,7 @@ function assertFigmaComposition(source, css) {
   assert.match(css, /\.verbatim-card[^}]*min-height:\s*var\(--verbatim-card-height\)/s);
   assert.match(css, /\.verbatim-card:hover/);
   assert.match(css, /\.verbatim-card:focus-visible/);
-  assert.match(css, /\.card--verbatim-table[^}]*min-height:\s*var\(--verbatim-table-height\)/s);
+  assert.doesNotMatch(css, /\.card--verbatim-table[^}]*min-height/s, 'C-06: высота таблицы — по содержимому');
 }
 
 test('VB-1 main SHOULD expose one lazy verbatim provider to both registered blocks', () => {

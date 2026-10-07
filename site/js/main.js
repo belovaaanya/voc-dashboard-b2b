@@ -43,11 +43,11 @@ const BLOCKS = [
   { id: 'low-ratings', title: 'Низких оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('lowCount') },
   { id: 'share-5', title: 'Доля 5★', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('share5') },
   { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion },
-  { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution', render: renderDistribution },
+  { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution card--fill', render: renderDistribution },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics', render: renderDynamics },
-  { id: 'antidrivers', title: 'Антидрайверы', host: 'main', modifier: 'card--antidrivers', render: renderAntidrivers },
+  { id: 'antidrivers', title: 'Антидрайверы', host: 'main', modifier: 'card--antidrivers card--fill', render: renderAntidrivers },
   { id: 'verbatim-cards', title: 'Прямая речь', host: 'main', modifier: 'card--verbatim', render: renderVerbatimCards },
-  { id: 'insights', title: 'Инсайты', host: 'rail-main', modifier: 'card--insights', render: renderInsights },
+  { id: 'insights', title: 'Инсайты', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable },
 ];
 

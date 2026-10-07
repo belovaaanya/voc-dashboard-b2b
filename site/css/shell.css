@@ -48,7 +48,7 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--rail-width);
   gap: var(--gap-card);
-  align-items: start;
+  align-items: stretch;
 }
 
 .column {
@@ -56,6 +56,11 @@ body {
   flex-direction: column;
   gap: var(--gap-card);
   min-width: 0;
+}
+
+/* Колонки строки кончаются одной линией (C-06): остаток высоты забирает карточка с card--fill, одна на колонку */
+.column > .card--fill {
+  flex-grow: 1;
 }
 
 /* Пропорция большой карточки к малым — 356:216 из design-spec §3 */

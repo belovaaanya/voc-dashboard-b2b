@@ -1,9 +1,5 @@
 /* ── Антидрайверы (P0 №5, D-10, D-27, V-18, V-19, V-29) ─────────── */
 
-.card--antidrivers {
-  min-height: var(--antidriver-card-height);
-}
-
 .antidriver-controls {
   display: flex;
   flex-wrap: wrap;

@@ -202,3 +202,19 @@ test('AC-28 файлы стилей ищутся рекурсивно и тол�
   assert.deepEqual(cssFiles(dir), ['css/components/segmented.css', 'css/tokens.css']);
   rmSync(dir, { recursive: true });
 });
+
+const INDEX = read('site/index.html');
+const ROW_COLUMNS = [...INDEX.matchAll(/<div class="page-row">([\s\S]*?)\n {4}<\/div>/g)]
+  .flatMap(([, row]) => [...row.matchAll(/class="column" id="([\w-]+)"/g)].map(([, id]) => id));
+const fillsIn = (rows, host) => rows.filter((row) => row.includes(`host: '${host}'`) && /card--fill\b/.test(row)).length;
+
+test('C-06 в каждой колонке строки остаток высоты забирает ровно одна карточка card--fill', () => {
+  assert.deepEqual(ROW_COLUMNS, ['rail-top', 'main', 'rail-main']);
+  for (const host of ROW_COLUMNS) assert.equal(fillsIn(REGISTRY_ROWS, host), 1, host);
+});
+
+test('C-06 positive control: колонка без card--fill и с двумя card--fill обязаны быть пойманы', () => {
+  const rows = ["{ id: 'a', host: 'main', modifier: 'card--a card--fill' },", "{ id: 'b', host: 'main', modifier: 'card--b card--fill' },"];
+  assert.equal(fillsIn(rows, 'main'), 2);
+  assert.equal(fillsIn(rows, 'rail-main'), 0);
+});

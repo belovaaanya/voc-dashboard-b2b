@@ -1,6 +1,6 @@
 /* Сегментный переключатель (C-03): одна сборка на все табы дашборда — каналы, масштаб, виды, сортировки */
 
-import { element } from '../dom.js';
+import { element, withFullLabel } from '../dom.js';
 
 const STEPS = { ArrowRight: 1, ArrowLeft: -1 };
 
@@ -37,7 +37,7 @@ export function segmented({ label, options, selected, onSelect, size = 'sm' }) {
   };
 
   options.forEach((option, index) => {
-    const tab = element('button', 'segmented__tab', option.label);
+    const tab = withFullLabel(element('button', 'segmented__tab', option.label), option.title);
     tab.type = 'button';
     tab.dataset.label = option.label;
     tab.tabIndex = option.value === focusable ? 0 : -1;

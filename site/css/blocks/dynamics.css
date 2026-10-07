@@ -1,9 +1,5 @@
 /* ── Динамика VOC (P0 №3–4, D-04, D-22, V-05, V-06, V-11, V-12) ─── */
 
-.card--dynamics {
-  min-height: var(--chart-card-height);
-}
-
 .card--dynamics .card__body {
   flex: 1 1 auto;
 }

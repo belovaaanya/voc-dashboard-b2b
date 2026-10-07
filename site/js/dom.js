@@ -15,6 +15,14 @@ export function appendAll(parent, ...nodes) {
   return parent;
 }
 
+/* Код в тесном месте (D-53): полная подпись — в подсказке и в имени для screen reader, видимый код остаётся в имени */
+export function withFullLabel(node, full) {
+  if (!full || node.textContent === full) return node;
+  node.title = full;
+  node.append(element('span', 'visually-hidden', ` — ${full}`));
+  return node;
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export function svgNode(tag, className, attributes = {}) {

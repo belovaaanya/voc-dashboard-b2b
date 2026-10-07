@@ -181,3 +181,19 @@ test('C-03 positive control: свой tablist и свой стиль таба в
   for (const css of styles) assert.equal(ownTabStyles(css), true, css);
   assert.equal(ownTabStyles('.heatmap tr.is-focused { outline: 0; } .insight-row[aria-pressed="true"] { color: white; }'), false);
 });
+
+test('D-53 таб с кодом: полная подпись в подсказке и скрытым текстом, видимым остаётся код', async () => {
+  globalThis.document = { createElement: (tag) => new FakeElement(tag), body: new FakeElement('body'), activeElement: null };
+  const { segmented } = await import(`../${COMPONENT}`);
+  const group = segmented({
+    label: 'Канал',
+    options: [{ value: 'АБМ', label: 'АБМ', title: 'Мобильный банк для бизнеса' }, { value: 'X', label: 'X', title: 'X' }, { value: 'Y', label: 'Y' }],
+    selected: 'АБМ',
+    onSelect: () => {},
+  });
+  const [coded, same, plain] = group.children;
+  assert.equal(coded.textContent, 'АБМ');
+  assert.equal(coded.title, 'Мобильный банк для бизнеса');
+  assert.deepEqual(coded.children.map((child) => [child.attributes.class, child.textContent]), [['visually-hidden', ' — Мобильный банк для бизнеса']]);
+  assert.deepEqual([same.children.length, plain.children.length, plain.title], [0, 0, undefined]);
+});

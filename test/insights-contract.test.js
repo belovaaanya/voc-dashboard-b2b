@@ -20,7 +20,7 @@ function assertLinkedSelection(main, dynamics, antidrivers) {
 
 test('INS-5 Insights SHOULD be registered as a real renderer', () => {
   assert.match(MAIN, /import \{ renderInsights \} from '\.\/blocks\/insights\.js';/);
-  assert.match(MAIN, /id: 'insights'.*modifier: 'card--insights'.*render: renderInsights/);
+  assert.match(MAIN, /id: 'insights'.*modifier: 'card--insights\b.*render: renderInsights/);
 });
 
 test('INS-6 graph, antidrivers and insights SHOULD share one URL-backed focused date', () => {

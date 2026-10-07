@@ -15,7 +15,7 @@ function assertThreeStopHeatmap(css) {
 
 test('ANTI-5 antidrivers SHOULD be a registered renderer', () => {
   assert.match(MAIN, /renderAntidrivers/);
-  assert.match(MAIN, /id: 'antidrivers'.*modifier: 'card--antidrivers'.*render: renderAntidrivers/);
+  assert.match(MAIN, /id: 'antidrivers'.*modifier: 'card--antidrivers\b.*render: renderAntidrivers/);
 });
 
 test('ANTI-6 renderer SHOULD use the existing impact, dimension and timeseries contracts', () => {

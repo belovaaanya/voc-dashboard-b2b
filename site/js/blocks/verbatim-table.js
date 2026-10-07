@@ -1,5 +1,5 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
-import { element } from '../dom.js';
+import { element, withFullLabel } from '../dom.js';
 import { formatCount, formatDate } from '../format.js';
 import { buildVerbatimRows, searchVerbatimRows } from '../verbatim.js';
 
@@ -15,22 +15,16 @@ function tableHead() {
   return head;
 }
 
-function tableRow(item) {
+function tableRow(item, label) {
   const row = element('tr');
-  const values = [
-    formatDate(item.date),
-    item.channel,
-    item.segment,
-    item.trigger,
-    item.category,
-    String(item.rating),
-    item.comment,
-  ];
-  values.forEach((value, index) => {
-    const cell = element('td', index === values.length - 1 ? 'verbatim-table__comment' : null, value);
-    if (index === values.length - 1) cell.title = value;
-    row.append(cell);
-  });
+  const cell = (value, className) => row.appendChild(element('td', className, value));
+  cell(formatDate(item.date));
+  withFullLabel(cell(item.channel), label('channel', item.channel));
+  withFullLabel(cell(item.segment), label('segment', item.segment));
+  cell(item.trigger);
+  cell(item.category);
+  cell(String(item.rating));
+  cell(item.comment, 'verbatim-table__comment').title = item.comment;
   return row;
 }
 
@@ -88,7 +82,7 @@ export function renderVerbatimTable(block, context) {
 
   function paint() {
     const found = searchVerbatimRows(allRows, tableQuery);
-    body.replaceChildren(...found.slice(0, shown).map(tableRow));
+    body.replaceChildren(...found.slice(0, shown).map((item) => tableRow(item, context.label)));
     status.textContent = tableCounter(shown, found.length);
     more.hidden = shown >= found.length;
     if (!found.length) {

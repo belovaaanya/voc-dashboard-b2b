@@ -90,10 +90,6 @@
   text-align: center;
 }
 
-.card--verbatim-table {
-  min-height: var(--verbatim-table-height);
-}
-
 .verbatim-search {
   display: block;
   width: min(394px, 40%);

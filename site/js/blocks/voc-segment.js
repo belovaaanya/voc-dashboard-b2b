@@ -36,7 +36,7 @@ function render(block, context, index) {
     return;
   }
 
-  block.setTitle(`VOC ${label(SEGMENT, code)}`);
+  block.setTitle(`VOC ${code}`, `VOC ${label(SEGMENT, code)}`);
 
   const { rows, previous } = select({ filters: withFilter(state.filters, SEGMENT, [code]) });
   if (rows.length === 0) {
