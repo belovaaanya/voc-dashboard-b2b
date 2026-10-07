@@ -74,8 +74,9 @@ node tools/anomaly_table.mjs        # dist/anomalies.* для агента ин�
 node tools/visual_audit.mjs         # снимки и проверки вёрстки, dist/visual-audit/
 ```
 
-`check_data.py` и `xlsx_to_json.py` запускаются в deploy-workflow до
-публикации: непротиворечивость выгрузки дешевле поймать там, чем в браузере.
+`check_data.py`, `xlsx_to_json.py` и `node --test test/agent-sample.test.js`
+запускаются в deploy-workflow до публикации: непротиворечивость выгрузки и
+ответов агента в сэмпле дешевле поймать там, чем в браузере.
 Флаг `--sample` добавляет проверки, осмысленные только для синтетики —
 ориентиры карточек и наличие ловушек.
 

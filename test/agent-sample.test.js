@@ -59,7 +59,7 @@ test('AG-2 every sample answer SHOULD be on screen in one of the sort tabs: Page
   }
 });
 
-test('AG-3 anomaly table SHOULD list exactly the rows the block shows without filters: a hidden row leaves its answer nowhere to land (D-51)', () => {
+test('AG-3 anomaly table SHOULD hold exactly the rows the block picks from without filters: a dropped row leaves its answer nowhere to land (D-51)', () => {
   const table = buildAnomalyTable({ rows, reference, period });
   for (const channel of channelsOf(rows)) {
     const shown = insightsFor(channel).map((insight) => keyOf({ ...insight, item: label(insight.dimension, insight.key) }));

@@ -654,9 +654,13 @@ def check_label_gaps(extract: Extract) -> list[str]:
 
 
 def check_agent_sample(extract: Extract) -> list[str]:
-    """Без ответа агента на Pages не видно, как его комментарий заменяет правило (`D-51`)."""
-    days = {row.date.isoformat() for row in extract.insights if row.date}
-    return [] if DIP_DAY in days else [f"в листе insights нет ответа агента на просадку {DIP_DAY}"]
+    """Без ответа агента на Pages не видно, как его комментарий заменяет правило и как `low` уходит вниз (`D-51`)."""
+    problems = []
+    if DIP_DAY not in {row.date.isoformat() for row in extract.insights if row.date}:
+        problems.append(f"в листе insights нет ответа агента на просадку {DIP_DAY}")
+    if not any(row.importance == "low" for row in extract.insights):
+        problems.append("в листе insights нет ответа с importance = low")
+    return problems
 
 
 def check_verbatim(extract: Extract) -> list[str]:

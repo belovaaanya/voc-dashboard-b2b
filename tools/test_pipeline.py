@@ -298,6 +298,10 @@ def break_agent_sample(extract):
     extract.insights = [row for row in extract.insights if row.date.isoformat() != cd.DIP_DAY]
 
 
+def break_agent_sample_low(extract):
+    extract.insights = [row for row in extract.insights if row.importance != "low"]
+
+
 def break_verbatim(extract):
     extract.ratings = [
         replace(rating, client_comment="Коротко.") if rating.client_comment else rating
@@ -339,6 +343,7 @@ CASES = [
     ("label-gaps", break_label_gaps),
     ("verbatim", break_verbatim),
     ("agent-sample", break_agent_sample),
+    ("agent-sample", break_agent_sample_low),
 ]
 
 
@@ -571,6 +576,17 @@ def main() -> int:
         dated.returncode != 0 and f"{vs.INSIGHTS_SHEET}:2: value" in dated.stderr and "Traceback" not in dated.stderr,
         "конвертер отказывается писать дату вместо значения ответа агента, без traceback",
         dated.stderr[-300:],
+    )
+
+    undated = workspace / "undated-insight.xlsx"
+    workbook = load_workbook(sample)
+    workbook[vs.INSIGHTS_SHEET].cell(row=2, column=vs.INSIGHT_COLUMNS.index("date") + 1).value = None
+    workbook.save(undated)
+    no_date = run_tool("xlsx_to_json.py", "--source", str(undated), "--out", str(out))
+    run.expect(
+        no_date.returncode != 0 and f"{vs.INSIGHTS_SHEET}:2: пустая" in no_date.stderr and "Traceback" not in no_date.stderr,
+        "конвертер отказывается писать ответ агента без даты",
+        no_date.stderr[-300:],
     )
 
     print("\n== несопоставленный триггер (D-12) ==")
