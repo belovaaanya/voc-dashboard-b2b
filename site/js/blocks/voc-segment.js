@@ -57,9 +57,11 @@ function render(block, context, index) {
   const toggle = element('button', 'metric metric--segment metric__toggle');
   toggle.type = 'button';
   toggle.setAttribute('aria-pressed', String(selected));
+  /* Три карточки — три разных имени: по одному «Отфильтровать по сегменту» их не различить; сегмент — «код — подпись» (D-53) */
+  const segmentName = label(SEGMENT, code) === code ? code : `${code} — ${label(SEGMENT, code)}`;
   toggle.setAttribute(
     'aria-label',
-    selected ? 'Снять фильтр по сегменту' : 'Отфильтровать дашборд по сегменту',
+    selected ? `Снять фильтр по сегменту ${segmentName}` : `Отфильтровать дашборд по сегменту ${segmentName}`,
   );
   toggle.addEventListener('click', () => {
     refocusCode = document.activeElement === toggle ? code : null;

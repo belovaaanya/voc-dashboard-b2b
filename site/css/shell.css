@@ -404,9 +404,13 @@ body {
 
 .filters__control[data-active='true'] {
   color: var(--color-text-strong);
+}
+
+/* Подчёркивание держится внутри подписи: она режет выступ ради многоточия, а без линии применённый фильтр различался бы только цветом (D-26) */
+.filters__control[data-active='true'] .filters__control-label {
   text-decoration: underline;
   text-decoration-thickness: var(--divider-width);
-  text-underline-offset: var(--space-1);
+  text-underline-offset: var(--hairline);
 }
 
 /* Иконка периода — общая из icons.js, как у периода в шапке карточки */

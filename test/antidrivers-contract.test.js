@@ -45,9 +45,9 @@ test('ANTI-8 ranking and heatmap SHOULD expose selected, hover and keyboard stat
   assert.match(source, /aria-selected/);
   assert.match(source, /querySelector\('\.heatmap tr\.is-focused \.heatmap-cell'\)\?\.focus\(\)/);
   assert.match(CSS, /\.antidriver-row:hover/);
-  assert.doesNotMatch(CSS, /\.heatmap-cell[^{]*\{[^}]*outline:\s*none/, 'фокус ячейки — общим кольцом :focus-visible каркаса');
+  assert.doesNotMatch(CSS, /\.heatmap-cell[^{]*\{[^}]*outline(-style|-width)?:\s*(none|0)\b/, 'фокус ячейки — общим кольцом :focus-visible каркаса');
   assert.match(read('site/css/shell.css'), /:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring\)/);
-  assert.match(source, /упоминаний/);
+  assert.match(source, /plural\(cell\.mentions, \['упоминание', 'упоминания', 'упоминаний'\]\)/);
   assert.doesNotMatch(source, /cell\.mentions\)} оценок/);
 });
 
@@ -105,4 +105,8 @@ test('E-09 positive control: overlay-полоса и прямоугольные 
   const shell = read('site/css/shell.css');
   assert.throws(() => heatmapLooksLikeFigma(source.replace(' scroll-area', ''), CSS, shell));
   assert.throws(() => heatmapLooksLikeFigma(source, CSS.replace(/(\.heatmap-cell\s*\{[^}]*)var\(--radius-pill\)/, '$1var(--radius-control)'), shell));
+});
+
+test('E-09 в режиме подсветки строка отклонения есть у каждой ячейки: pill одной высоты', () => {
+  assert.match(read('site/js/blocks/antidrivers.js'), /if \(selectedHeatmapHighlight !== HIGHLIGHT_NONE\) node\.append\(element\('span', 'heatmap-cell__detail', caption\.detail \?\? '\\u00a0'\)\);/);
 });

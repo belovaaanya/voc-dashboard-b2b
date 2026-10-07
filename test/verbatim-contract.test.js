@@ -90,3 +90,10 @@ test('E-12 категория в строке детализации — тег 
   const category = tableRow(item, (key, code) => code).children[4];
   assert.deepEqual(category.children.map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
 });
+
+test('E-11 скелет не откликается на наведение и без подсказки; доля — число цвета текста со стрелкой тона', () => {
+  assert.match(CSS, /\.verbatim-card--skeleton\s*\{[^}]*pointer-events:\s*none/);
+  const cards = read('site/js/blocks/verbatim-cards.js');
+  assert.match(cards, /card\.removeAttribute\('title'\);/);
+  assert.match(cards, /delta\(\{[^}]*plain: true[^}]*\}\)/);
+});

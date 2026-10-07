@@ -73,3 +73,21 @@ test('слот marker шапки: точка перед заголовком, в
   block.setHead();
   assert.equal(marker.children.length, 0);
 });
+
+test('пометка выборки переносится только между словами и величиной, объём — без переноса', async () => {
+  const { sufficiencyNode } = await import('../site/js/blocks/metric-card.js');
+  const text = sufficiencyNode(ratingsWithMarks([5, 4, 5])).textContent;
+  assert.deepEqual(text.split(' '), ['Мало оценок:', text.split(' ')[1]]);
+  assert.doesNotMatch(text.split(' ')[1], / /);
+  const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(css, /\.metric__row > \.metric__meta\s*\{[^}]*white-space:\s*nowrap/);
+});
+
+test('сегмент в имени кнопки фильтра: три карточки различимы', async () => {
+  const names = [];
+  for (const code of ['ММБ', 'СБ']) {
+    const block = { setHead() {}, setTitle() {}, setState() {}, setContent(node) { names.push(node.getAttribute('aria-label')); } };
+    vocSegment(0)(block, { segments: [code], state: { filters: {} }, label: (key, value) => (value === 'ММБ' ? 'Малый и микробизнес' : value), select: () => ({ rows: ratingsWithMarks([5, 4]), previous: [] }), setState() {} });
+  }
+  assert.deepEqual(names, ['Отфильтровать дашборд по сегменту ММБ — Малый и микробизнес', 'Отфильтровать дашборд по сегменту СБ']);
+});

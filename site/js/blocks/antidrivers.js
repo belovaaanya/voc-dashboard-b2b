@@ -14,7 +14,7 @@ import { sparkline } from '../components/sparkline.js';
 import { DIMENSIONS } from '../dimensions.js';
 import { element } from '../dom.js';
 import { icon } from '../icons.js';
-import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, formatVoc } from '../format.js';
+import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, formatVoc, plural } from '../format.js';
 import { anomalyWindow, earliestDate, isWorkingDay } from '../anomalies.js';
 import { planForSlice } from '../plan.js';
 import { roundDelta, roundImpact } from '../round.js';
@@ -164,10 +164,10 @@ function heatmapCell(context, row, column, cell, highlight) {
   if (highlight.tone) node.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
   node.append(element('span', 'heatmap-cell__value', value));
   const caption = cell.voc === null ? { detail: null, spoken: null } : highlightCaption(highlight);
-  /* В режиме подсветки строка отклонения есть у каждой ячейки, хотя бы пустая: pill одной высоты, и смена режима не прыгает по высоте */
+  /* В режиме подсветки строка отклонения есть у каждой ячейки, хотя бы пустая: pill одного режима — одной высоты */
   if (selectedHeatmapHighlight !== HIGHLIGHT_NONE) node.append(element('span', 'heatmap-cell__detail', caption.detail ?? '\u00a0'));
 
-  const facts = [`VOC ${value}`, `${formatCount(cell.mentions)} упоминаний`, caption.spoken].filter(Boolean);
+  const facts = [`VOC ${value}`, `${formatCount(cell.mentions)} ${plural(cell.mentions, ['упоминание', 'упоминания', 'упоминаний'])}`, caption.spoken].filter(Boolean);
   node.setAttribute('tabindex', '0');
   node.setAttribute('role', 'img');
   node.setAttribute('aria-label', `${label}, ${interval}: ${facts.join(', ')}`);

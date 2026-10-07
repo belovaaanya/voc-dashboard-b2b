@@ -63,7 +63,7 @@ test('INS-8 anomalies MUST remain a kind inside Insights, not a separate block (
 /* Список инсайтов не задаёт высоту строки: иначе сортировка и выбор строки двигают график и антидрайверы (D-55) */
 const insightsAreBounded = (html, css) => {
   assert.match(html, /class="column column--bounded" id="rail-main"/);
-  assert.match(css, /\.insight-list\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(css, /\.insight-list\s*\{[^}]*overflow(-y)?:\s*auto/s);
 };
 
 test('INS-9 rail SHOULD follow the main column height and scroll the list inside, as the Figma rail does (D-55)', () => {
@@ -75,7 +75,7 @@ test('INS-9 rail SHOULD follow the main column height and scroll the list inside
 
 test('INS-9 positive control: a rail that grows the row MUST fail', () => {
   assert.throws(() => insightsAreBounded(read('site/index.html').replace(' column--bounded', ''), CSS));
-  assert.throws(() => insightsAreBounded(read('site/index.html'), CSS.replace(/overflow-y:\s*auto;/, '')));
+  assert.throws(() => insightsAreBounded(read('site/index.html'), CSS.replace(/overflow(-y)?:\s*auto;/, '')));
 });
 
 test('INS-10 keyboard activation SHOULD restore focus after the synchronous dashboard rerender', () => {
@@ -83,7 +83,18 @@ test('INS-10 keyboard activation SHOULD restore focus after the synchronous dash
   assert.match(DYNAMICS, /data-focus-date/);
   assert.match(DYNAMICS, /querySelector\([^)]*data-focus-date[^)]*\)\?\.focus\(\)/s);
   assert.match(source, /data-focus-date/);
-  assert.match(source, /querySelector\([^)]*data-focus-date[^)]*data-insight-index[^)]*\)\?\.focus\(\)/s, 'у одной даты бывает несколько строк');
+  assert.match(source, /querySelector\([^)]*data-focus-date[^)]*data-insight-index[^)]*\)\?\.focus\(\{ preventScroll: true \}\)/s, 'у одной даты бывает несколько строк');
+});
+
+/* Перерисовка заменяет прокручиваемый список (D-55): без возврата прокрутки нажатая строка уезжает из-под указателя */
+const keepsListScroll = (source) => assert.match(source, /const scrolled = [^\n]*\.insight-list'\)\?\.scrollTop[\s\S]*setContent\(content\);[\s\S]*list\.scrollTop = scrolled;/);
+
+test('INS-11 rerender SHOULD keep the scroll position of the insights list', () => {
+  keepsListScroll(read('site/js/blocks/insights.js'));
+});
+
+test('INS-11 positive control: a rerender that drops the scroll MUST fail', () => {
+  assert.throws(() => keepsListScroll(read('site/js/blocks/insights.js').replace('list.scrollTop = scrolled;', '')));
 });
 
 test('INS-11 canonical URL SHOULD remove a rejected or out-of-period focus value', () => {

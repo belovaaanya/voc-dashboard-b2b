@@ -238,7 +238,9 @@ test('C-06 positive control: flex-grow и flex у карточки ловятс�
 
 /* Прозрачный текст без обрезки фона по нему — прямоугольник градиента вместо цифр, а пустой слот marker сдвигает каждый заголовок */
 const ruleBody = (css, selector) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel]) => sel.trim() === selector).map(([, , body]) => body).join(';');
+const outsideSupports = (css) => css.replace(/@supports[^{]*\{(?:[^{}]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\})*[^{}]*\}/g, '');
 const transparentTextIsClipped = (css) => {
+  assert.doesNotMatch(ruleBody(outsideSupports(css), '.metric__value--big'), /color:\s*transparent/, 'без @supports прозрачный текст остаётся прозрачным и там, где обрезки нет');
   const body = ruleBody(css, '.metric__value--big');
   if (/color:\s*transparent/.test(body)) assert.match(body, /(^|[;\s])background-clip:\s*text/);
   assert.match(body, /-webkit-background-clip:\s*text/);
@@ -258,5 +260,6 @@ test('E-04 пустой слот marker не занимает места в ша
 
 test('E-02/E-04 positive control: снятая обрезка и пустой marker без display: none ловятся', () => {
   assert.throws(() => transparentTextIsClipped(METRICS_CSS.replace(/\s*(-webkit-)?background-clip:\s*text;/g, '')));
+  assert.throws(() => transparentTextIsClipped(`${METRICS_CSS}\n.metric__value--big { color: transparent; background: var(--value-gradient); background-clip: text; -webkit-background-clip: text; }`));
   assert.throws(() => emptyMarkerCollapses(SHELL_CSS.replace(/\.card__marker:empty\s*\{[^}]*\}/, '')));
 });

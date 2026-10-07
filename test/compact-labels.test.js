@@ -112,3 +112,14 @@ test('таблица детализации: канал и сегмент код
   assertCoded(cells[2], 'ММБ', 'Малый и микробизнес');
   assert.deepEqual([cells[3], cells[4], cells[5]].flatMap(titled), []);
 });
+
+test('E-01 иконка периода в шапке — общая из icons.js', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync(new URL('../site/js/header.js', import.meta.url), 'utf8'), /icon\('calendar', 'filters__calendar-icon'\)/);
+});
+
+test('D-26 применённый фильтр подчёркнут на самой подписи: кнопке-flex оформление текста не передаётся', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
+  assert.match(css, /\.filters__control\[data-active='true'\] \.filters__control-label\s*\{[^}]*text-decoration:\s*underline/);
+});

@@ -19,6 +19,7 @@ export const CHECKS = {
   baseline: { bug: 'B-08', title: 'базовые линии значений в строке карточек не совпадают' },
   'header-rows': { bug: 'B-10', title: 'шапка не умещается в одну строку текста' },
   'row-bottoms': { bug: 'B-11', title: 'нижние края колонок строки не совпадают' },
+  'row-driver': { bug: null, title: 'высоту строки задаёт колонка column--bounded, а не соседняя (D-55)' },
 };
 
 const PIXEL = 1;
@@ -146,6 +147,7 @@ function missingParts(measure, expectContent) {
     if (group.items.length < 2) missing.push(group.name);
   }
   if (!measure.rows.length) missing.push('строки страницы');
+  if (!measure.boundedRows?.length) missing.push('строка с column--bounded');
   return missing;
 }
 
@@ -183,6 +185,11 @@ export function findings(measure, { expectContent = true } = {}) {
     const bottoms = row.columns.map(({ bottom }) => bottom);
     if (spread(bottoms) > PIXEL) {
       found.push({ check: 'row-bottoms', block: row.name, detail: row.columns.map(({ host, bottom }) => `${host}: ${Math.round(bottom)}`).join(', ') });
+    }
+  }
+  for (const row of measure.boundedRows ?? []) {
+    if (row.bottom - row.natural > PIXEL) {
+      found.push({ check: 'row-driver', block: row.name, detail: `строка ниже содержимого колонки на ${Math.round(row.bottom - row.natural)}` });
     }
   }
   return found;

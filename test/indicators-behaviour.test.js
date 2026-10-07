@@ -96,3 +96,12 @@ test('D-52 sparkline рейтинга и прямой речи — шагом D-
   assert.match(antidrivers, /rankingView\([^\n]*byScale\(sparklineScale\(/);
   assert.match(read('site/js/verbatim.js'), /const scale = sparklineScale\(period\);/);
 });
+
+test('C-04 delta plain: число цвета текста, тоном только стрелка', () => {
+  installFakeDocument();
+  assert.match(delta({ text: '1,5 %', direction: 'up', tone: 'negative', plain: true }).attributes.class, /\bdelta--plain\b/);
+  assert.doesNotMatch(delta({ text: '+0,04', direction: 'up' }).attributes.class, /delta--plain/);
+  const css = readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8');
+  assert.match(css, /\.delta--plain\s*\{[^}]*color:\s*var\(--color-text-strong\)/);
+  assert.match(css, /\.delta--plain \.delta__arrow\s*\{[^}]*color:\s*var\(--tone\)/);
+});

@@ -130,6 +130,8 @@ function sortControls(block, context) {
     selected: selectedInsightSort,
     onSelect: (value) => {
       selectedInsightSort = value;
+      /* Другой порядок — другой список: читать его с начала */
+      block.element.querySelector('.insight-list')?.scrollTo?.(0, 0);
       renderInsights(block, context);
     },
   });
@@ -140,7 +142,6 @@ function insightRow(block, context, insight, index) {
   const selected = context.state.focus === insight.date;
   const row = element('button', `insight-row insight-row--${insight.tone}`);
   row.type = 'button';
-  row.title = text.sentence;
   row.setAttribute('data-focus-date', insight.date);
   row.setAttribute('data-insight-index', String(index));
   row.setAttribute('aria-pressed', String(selected));
@@ -168,7 +169,7 @@ function insightRow(block, context, insight, index) {
   row.append(detail);
   row.addEventListener('click', () => {
     context.setState({ ...context.state, focus: selected ? null : insight.date });
-    block.element.querySelector(`[data-focus-date="${insight.date}"][data-insight-index="${index}"]`)?.focus();
+    block.element.querySelector(`[data-focus-date="${insight.date}"][data-insight-index="${index}"]`)?.focus({ preventScroll: true });
   });
   return row;
 }
@@ -213,5 +214,9 @@ export function renderInsights(block, context) {
     visible.forEach((insight, index) => list.append(insightRow(block, context, insight, index)));
     content.append(list);
   }
+  /* Список прокручивается внутри карточки (D-55): перерисовка после клика оставляет нажатую строку под указателем */
+  const scrolled = block.element.querySelector('.insight-list')?.scrollTop ?? 0;
   block.setContent(content);
+  const list = block.element.querySelector('.insight-list');
+  if (list) list.scrollTop = scrolled;
 }

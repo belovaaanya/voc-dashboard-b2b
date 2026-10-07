@@ -29,6 +29,7 @@ function cleanPage(overrides = {}) {
     header: [rect(70, 56, 140, 17), rect(300, 57, 120, 16), rect(500, 57.5, 90, 15)],
     cardTexts: [{ block: 'VOC Средний бизнес', lines: [{ owner: 0, text: '4,87', rect: rect(16, 60, 93, 48) }, { owner: 1, text: '4 207 оценок', rect: rect(121, 90, 60, 17) }] }],
     rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 440 }] }],
+    boundedRows: [{ name: 'main', natural: 1300, bottom: 1300 }],
     textStyles: [],
     ...overrides,
   };
@@ -81,6 +82,7 @@ test('каждая проверка ловит свой дефект', () => {
     ['header-rows', { header: [rect(70, 56, 140, 17), rect(70, 96, 140, 17)] }],
     ['text-overlap', { cardTexts: [{ block: 'VOC Средний бизнес', lines: [{ owner: 0, text: '4,87', rect: rect(16, 60, 93, 48) }, { owner: 1, text: '4 207 оценок', rect: rect(100, 90, 60, 17) }] }] }],
     ['row-bottoms', { rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 473 }] }] }],
+    ['row-driver', { boundedRows: [{ name: 'main', natural: 1300, bottom: 1516 }] }],
   ];
   for (const [check, broken] of cases) {
     assert.deepEqual(checks(cleanPage(broken)), [check], check);
