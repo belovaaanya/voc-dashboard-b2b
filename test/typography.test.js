@@ -14,28 +14,39 @@ const listed = (dir, extension) => readdirSync(new URL(dir, root), { recursive: 
   .map((file) => `${dir}${file}`);
 
 const TOKENS = read('site/css/tokens.css');
+const STYLE_ATTRIBUTE = /\sstyle\s*=\s*(["'])([\s\S]*?)\1/gi;
+const pageStyles = (html) => [
+  ...[...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(([, css]) => css),
+  ...[...html.matchAll(STYLE_ATTRIBUTE)].map(([, , inline]) => `[style] { ${inline} }`),
+].join('\n');
 const STYLE_SOURCES = [
   ...listed('site/css/', '.css').filter((path) => path !== 'site/css/tokens.css').map((path) => [path, read(path)]),
-  ...listed('site/', '.html').map((path) => [path, (read(path).match(/<style>([\s\S]*?)<\/style>/g) ?? []).join('\n')]),
+  ...listed('site/', '.html').map((path) => [path, pageStyles(read(path))]),
 ];
-const TYPE_PROPERTIES = /^(font|font-size|font-weight|font-family|font-style|line-height|letter-spacing)$/;
+const TYPE_PROPERTIES = /^(font|font-[\w-]+|line-height|letter-spacing)$/;
+const TYPE_TOKENS = /^--(type|tracking|font)-/;
 const ROLE_FONT = /^(var\(--type-[\w-]+\)|inherit)$/;
 const ROLE_TRACKING = /^var\(--tracking-[\w-]+\)$/;
+/* Единственная типографская декларация вне ролей: моноширинные цифры для всех элементов (C-01) */
+const TABULAR = /^font-variant-numeric: tabular-nums( !important)?$/;
 
+/* Последняя декларация блока бывает без «;» — граница декларации и «;», и «}» */
 function declarations(css) {
-  return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([\w-]+)\s*:\s*([^;{}]+);/g)]
-    .map(([, property, value]) => [property, value.trim()]);
+  return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g)]
+    .map(([, property, value]) => [property.toLowerCase(), value.trim()]);
 }
 
 function typeOffences(css) {
   return declarations(css)
-    .filter(([property]) => TYPE_PROPERTIES.test(property))
+    .filter(([property]) => TYPE_PROPERTIES.test(property) || TYPE_TOKENS.test(property))
     .filter(([property, value]) => !(property === 'font' && ROLE_FONT.test(value)) && !(property === 'letter-spacing' && ROLE_TRACKING.test(value)))
-    .map(([property, value]) => `${property}: ${value}`);
+    .map(([property, value]) => `${property}: ${value}`)
+    .filter((declaration) => !TABULAR.test(declaration));
 }
 
-const roleSize = (name) => Number(TOKENS.match(new RegExp(`--type-${name}:\\s*\\d+\\s+(\\d+)px`))?.[1]);
-const ROLES = [...TOKENS.matchAll(/--type-([\w-]+):/g)].map(([, name]) => name);
+const roleSizes = (name) => [...TOKENS.matchAll(new RegExp(`--type-${name}:\\s*\\d+\\s+(\\d+)px`, 'g'))].map(([, size]) => Number(size));
+const ROLES = [...new Set([...TOKENS.matchAll(/--type-([\w-]+):/g)].map(([, name]) => name))];
+const JS_TYPE = /\.style\.(font\w*|lineHeight|letterSpacing|cssText)\b|setAttribute\(\s*['"`]style['"`]|['"`](font(-[\w-]+)?|line-height|letter-spacing)['"`]\s*[,:]/;
 
 test('C-01 вне tokens.css шрифт задаётся только ролью: font: var(--type-*) и letter-spacing: var(--tracking-*)', () => {
   for (const [path, css] of STYLE_SOURCES) assert.deepEqual(typeOffences(css), [], path);
@@ -47,6 +58,28 @@ test('C-01 positive control: размер, начертание и трекин�
   assert.deepEqual(typeOffences('.c { font: var(--type-caption); letter-spacing: var(--tracking-value); } .d { font: inherit; }'), []);
 });
 
+test('C-01 positive control: обходы guard ролей обязаны быть пойманы', () => {
+  const bypasses = {
+    'последняя декларация без «;»': '.a { color: red; font-size: 9px }',
+    'свойство в верхнем регистре': '.a { FONT-SIZE: 9px; }',
+    'вариативная ось': '.a { font-variation-settings: "wght" 800; }',
+    'капитель': '.a { font-variant: small-caps; }',
+    'курсив': '.a { font-style: italic; }',
+    'роль переопределена в блоке': '.card--x { --type-caption: 400 9px/1 serif; }',
+    'трекинг переопределён в блоке': '.card--x { --tracking-value: 0; }',
+    'гарнитура переопределена в блоке': '.card--x { --font-sans: serif; }',
+  };
+  for (const [name, css] of Object.entries(bypasses)) assert.equal(typeOffences(css).length, 1, name);
+  assert.deepEqual(typeOffences('* { font-variant-numeric: tabular-nums !important; }'), []);
+  assert.deepEqual(typeOffences('.a:hover { color: red } @media (max-width: 1300px) { .b { gap: 0 } }'), []);
+});
+
+test('C-01 positive control: стили страницы читаются из любого <style> и атрибута style', () => {
+  assert.deepEqual(typeOffences(pageStyles('<style media="print">.a { font-size: 9px }</style>')), ['font-size: 9px']);
+  assert.deepEqual(typeOffences(pageStyles('<p style="font-weight: 800">x</p>')), ['font-weight: 800']);
+  assert.deepEqual(typeOffences(pageStyles('<p style="color: red">x</p>')), []);
+});
+
 test('C-01 каждая роль, на которую ссылаются стили, объявлена в tokens.css', () => {
   for (const [path, css] of STYLE_SOURCES) {
     for (const [, kind, name] of css.matchAll(/var\(--(type|tracking)-([\w-]+)\)/g)) {
@@ -55,15 +88,29 @@ test('C-01 каждая роль, на которую ссылаются сти�
   }
 });
 
-test('V-33 роли не мельче 12 px, подписи осей — не мельче 11 px', () => {
+test('V-33 роли не мельче 12 px, подписи осей — не мельче 11 px, включая переопределения в @media', () => {
   assert.ok(ROLES.length >= 5, `ролей ${ROLES.length}`);
   for (const name of ROLES) {
-    assert.ok(roleSize(name) >= (name === 'axis' ? 11 : 12), `--type-${name}: ${roleSize(name)} px`);
+    const sizes = roleSizes(name);
+    assert.ok(sizes.length, `--type-${name}: размер не прочитан`);
+    for (const size of sizes) assert.ok(size >= (name === 'axis' ? 11 : 12), `--type-${name}: ${size} px`);
   }
 });
 
 test('C-01 блоки не задают шрифт из JS в обход ролей', () => {
-  for (const path of listed('site/js/', '.js')) {
-    assert.doesNotMatch(read(path), /\.style\.(font|fontSize|fontWeight|lineHeight|letterSpacing)\b|'(font-size|font-weight|letter-spacing)'/, path);
-  }
+  for (const path of listed('site/js/', '.js')) assert.doesNotMatch(read(path), JS_TYPE, path);
+});
+
+test('C-01 positive control: шрифт из JS в любых кавычках и через style целиком обязан быть пойман', () => {
+  const bypasses = [
+    "node.style.fontSize = '9px';",
+    'node.style.fontFamily = "serif";',
+    "node.style.cssText = 'color: red';",
+    "node.setAttribute('style', 'font-weight: 800');",
+    'node.style.setProperty("font-size", "9px");',
+    'node.style.setProperty(`letter-spacing`, "1px");',
+    "Object.assign(node.style, { 'line-height': 1 });",
+  ];
+  for (const source of bypasses) assert.match(source, JS_TYPE, source);
+  assert.doesNotMatch("fill.style.setProperty('--distribution-share', `${share}%`);", JS_TYPE);
 });

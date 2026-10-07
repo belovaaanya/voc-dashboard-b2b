@@ -3,10 +3,12 @@
   Цвет и размеры — только через токены из tokens.css.
 */
 
+/* Шорткат font сбрасывает font-variant-numeric, поэтому моноширинные цифры закреплены за каждым элементом (C-01) */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+  font-variant-numeric: tabular-nums !important;
 }
 
 html {
@@ -21,8 +23,6 @@ body {
   background: var(--color-bg);
   color: var(--color-text);
   font: var(--type-text);
-  /* Моноширинные цифры: числа в колонках и дельты не прыгают при смене среза */
-  font-feature-settings: "tnum";
 }
 
 :focus-visible {
