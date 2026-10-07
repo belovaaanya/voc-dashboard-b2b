@@ -144,3 +144,28 @@ test('AC-26/AC-27 positive control: нарушающий исходник обя
   assert.deepEqual(formattingOffences(OFFENDER), ['toFixed']);
   assert.deepEqual(arithmeticOffences(OFFENDER), ['обращение к mark', 'деление на длину среза']);
 });
+
+const BLOCK_STYLES = readdirSync(fileURLToPath(new URL('site/css/blocks/', root)));
+
+function stylesheetOffences(html, styleFiles) {
+  const linked = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(([, href]) => href);
+  const offences = [];
+  if (linked[0] !== 'css/tokens.css' || linked[1] !== 'css/shell.css') offences.push('токены и каркас подключаются первыми');
+  for (const file of styleFiles) {
+    if (!linked.includes(`css/blocks/${file}`)) offences.push(`не подключён css/blocks/${file}`);
+  }
+  for (const href of linked.slice(2)) {
+    if (!styleFiles.includes(href.replace('css/blocks/', ''))) offences.push(`подключён несуществующий ${href}`);
+  }
+  return offences;
+}
+
+test('AC-28 стили блока лежат в своём файле css/blocks/, и страница подключает каждый после каркаса', () => {
+  assert.deepEqual(stylesheetOffences(read('site/index.html'), BLOCK_STYLES), []);
+});
+
+test('AC-28 positive control: забытый и удалённый файл стилей обязаны быть пойманы', () => {
+  const html = read('site/index.html');
+  assert.deepEqual(stylesheetOffences(html, [...BLOCK_STYLES, 'new-block.css']), ['не подключён css/blocks/new-block.css']);
+  assert.deepEqual(stylesheetOffences(html, BLOCK_STYLES.filter((file) => file !== 'insights.css')), ['подключён несуществующий css/blocks/insights.css']);
+});

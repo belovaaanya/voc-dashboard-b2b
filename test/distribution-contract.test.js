@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
-const CSS = read('site/css/blocks.css');
+const CSS = read('site/css/blocks/distribution.css');
 
 function assertRegisteredRenderer(main) {
   assert.match(main, /import \{ renderDistribution \} from '\.\/blocks\/distribution\.js';/);

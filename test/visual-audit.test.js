@@ -1,0 +1,131 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { auditStates, findings, intersects, isOutside, selectFindings, textLineRows } from '../tools/visual_audit_checks.mjs';
+import { parseArgs } from '../tools/visual_audit.mjs';
+
+const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
+
+function cleanPage(overrides = {}) {
+  return {
+    charts: [{
+      block: 'Динамика VOC',
+      frame: rect(0, 0, 1000, 220),
+      yLabels: [{ text: '4,90', rect: rect(0, 10, 20, 10) }, { text: '4,80', rect: rect(0, 60, 20, 10) }],
+      axisLabels: [{ text: '4,90', rect: rect(0, 10, 20, 10) }],
+      pointLabels: [{ text: '4,91', x: 70, rect: rect(100, 40, 20, 10) }, { text: '4,85', x: 130, rect: rect(160, 40, 20, 10) }],
+      plot: { x: 0, y: 0, width: 900, height: 180 },
+      plotRect: rect(40, 4, 900, 180),
+      grid: rect(40, 4, 900, 180),
+      seriesRect: rect(40, -4, 900, 196),
+      markers: [{ cx: 10, cy: 90, r: 4, stroke: 2, label: '01.05.26', rect: rect(46, 90, 8, 8) }, { cx: 30, cy: 90, r: 4, stroke: 2, label: '02.05.26', rect: rect(50, 90, 8, 8) }],
+    }],
+    errors: [],
+    truncated: [],
+    baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 300 }, { text: '4,87', bottom: 300.4 }] }],
+    header: [rect(70, 56, 140, 17), rect(300, 57, 120, 16), rect(500, 57.5, 90, 15)],
+    rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 440 }] }],
+    textStyles: [],
+    ...overrides,
+  };
+}
+
+const checks = (measure, state) => findings(measure, state).map(({ check }) => check);
+
+test('корректная страница не даёт находок', () => {
+  assert.deepEqual(findings(cleanPage()), []);
+});
+
+test('строки текста шапки считаются по центрам строк', () => {
+  assert.equal(textLineRows([rect(70, 56, 140, 17), rect(300, 57, 120, 16), rect(500, 57.5, 90, 15)]), 1);
+  assert.equal(textLineRows([rect(70, 56, 140, 17), rect(70, 96, 140, 17)]), 2);
+  assert.equal(textLineRows([]), 0);
+});
+
+test('высокий элемент с переносом не склеивает две строки шапки в одну', () => {
+  const wrappedChannel = [rect(70, 62, 140, 20), rect(90, 82, 100, 20)];
+  const chips = [rect(510, 62, 150, 20), rect(510, 92, 90, 20)];
+  assert.ok(textLineRows([...wrappedChannel, ...chips]) > 1);
+});
+
+test('перекрытие и выход за контейнер считаются с допуском в полпикселя', () => {
+  assert.equal(intersects(rect(0, 0, 10, 10), rect(9.8, 0, 10, 10)), false);
+  assert.equal(intersects(rect(0, 0, 10, 10), rect(8, 2, 10, 10)), true);
+  assert.equal(isOutside(rect(-0.3, 0, 10, 10), rect(0, 0, 100, 100)), false);
+  assert.equal(isOutside(rect(0, -3, 10, 10), rect(0, 0, 100, 100)), true);
+});
+
+test('каждая проверка ловит свой дефект', () => {
+  const chart = cleanPage().charts[0];
+  const cases = [
+    ['axis-overlap', { charts: [{ ...chart, yLabels: [{ text: '2,95', rect: rect(0, 10, 20, 10) }, { text: '3,00', rect: rect(0, 14, 20, 10) }] }] }],
+    ['axis-clipped', { charts: [{ ...chart, axisLabels: [{ text: '5,00', rect: rect(0, -4, 20, 10) }] }] }],
+    ['marker-clipped', { charts: [{ ...chart, markers: [{ cx: 0, cy: 90, r: 4, stroke: 2, label: '01.05.26', rect: rect(36, 90, 8, 8) }] }] }],
+    ['marker-clipped', { charts: [{ ...chart, markers: [{ cx: 4, cy: 90, r: 4, stroke: 2, label: '01.05.26', rect: rect(40, 90, 8, 8) }] }] }],
+    ['label-overlap', { charts: [{ ...chart, pointLabels: [{ text: '4,95', x: 70, rect: rect(100, 40, 20, 10) }, { text: '4,96', x: 80, rect: rect(110, 42, 20, 10) }] }] }],
+    ['label-overlap', { charts: [{ ...chart, pointLabels: [{ text: '4,91', x: 10, rect: rect(44, 86, 20, 10) }] }] }],
+    ['label-clipped', { charts: [{ ...chart, pointLabels: [{ text: '4,91', x: 900, rect: rect(930, 40, 20, 10) }] }] }],
+    ['series-overflow', { charts: [{ ...chart, seriesRect: rect(32, -4, 916, 196) }] }],
+    ['render-error', { errors: ['Инсайты'] }],
+    ['truncated', { truncated: [{ block: 'Главный вывод', text: 'Рост поддерживают: Вход в приложение' }] }],
+    ['baseline', { baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 305 }, { text: '4,83', bottom: 279 }] }] }],
+    ['header-rows', { header: [rect(70, 56, 140, 17), rect(70, 96, 140, 17)] }],
+    ['row-bottoms', { rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 473 }] }] }],
+  ];
+  for (const [check, broken] of cases) {
+    assert.deepEqual(checks(cleanPage(broken)), [check], check);
+  }
+});
+
+test('маркер на краю не срезан, если клип области построения шире её на запас', () => {
+  const chart = cleanPage().charts[0];
+  const edgeMarker = { cx: 0, cy: 0, r: 4, stroke: 4, label: '01.05.26', rect: rect(36, 0, 8, 8) };
+  assert.deepEqual(checks(cleanPage({ charts: [{ ...chart, markers: [edgeMarker], plot: { x: -8, y: -8, width: 916, height: 196 } }] })), []);
+  assert.deepEqual(checks(cleanPage({ charts: [{ ...chart, markers: [edgeMarker] }] })), ['marker-clipped']);
+});
+
+test('пропавшие измеряемые элементы — находка missing, а не чистый отчёт', () => {
+  const chart = cleanPage().charts[0];
+  const missingIn = (overrides, state) => findings(cleanPage(overrides), state).filter(({ check }) => check === 'missing').map(({ detail }) => detail);
+  assert.deepEqual(missingIn({ charts: [] }), ['график']);
+  assert.deepEqual(missingIn({ charts: [{ ...chart, markers: [] }] }), ['маркеры графика']);
+  assert.deepEqual(missingIn({ charts: [{ ...chart, plotRect: null, seriesRect: null }] }), ['клипы области построения']);
+  assert.deepEqual(missingIn({ charts: [{ ...chart, yLabels: chart.yLabels.slice(0, 1) }] }), ['подписи оси Y']);
+  assert.deepEqual(missingIn({ baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 300 }] }] }), ['VOC сегментов']);
+  assert.deepEqual(missingIn({ header: [] }), ['шапка']);
+  assert.deepEqual(missingIn({ rows: [] }), ['строки страницы']);
+});
+
+test('в пустом состоянии график и метрики не ожидаются, шапка — ожидается', () => {
+  const empty = { expectContent: false };
+  assert.deepEqual(findings(cleanPage({ charts: [], baselines: [], rows: [] }), empty), []);
+  assert.deepEqual(checks(cleanPage({ header: [] }), empty), ['missing']);
+  assert.equal(auditStates({ from: '2026-04-01', to: '2026-05-31' }, 'АБМ').find(({ name }) => name === 'empty').expectContent, false);
+});
+
+test('--only не прячет missing и render-error: иначе выборочный прогон проходит на сломанной странице', () => {
+  const found = [{ check: 'missing' }, { check: 'render-error' }, { check: 'baseline' }, { check: 'axis-overlap' }];
+  assert.deepEqual(selectFindings(found, ['axis-overlap']).map(({ check }) => check), ['missing', 'render-error', 'axis-overlap']);
+  assert.equal(selectFindings(found, null).length, 4);
+});
+
+test('подпись на своём маркере отличается от подписи на соседнем', () => {
+  const chart = cleanPage().charts[0];
+  const detail = (pointLabels) => findings(cleanPage({ charts: [{ ...chart, markers: chart.markers.slice(0, 1), pointLabels }] }))[0].detail;
+  assert.match(detail([{ text: '5,00', x: 10, rect: rect(44, 86, 20, 10) }]), /на своём маркере 1, на соседнем элементе 0/);
+  assert.match(detail([{ text: '5,00', x: 70, rect: rect(44, 86, 20, 10) }]), /на своём маркере 0, на соседнем элементе 1/);
+});
+
+test('состояния аудита строятся от периода выгрузки', () => {
+  const states = auditStates({ from: '2026-04-01', to: '2026-05-31' }, 'АБМ');
+  const byName = Object.fromEntries(states.map((state) => [state.name, state]));
+  assert.match(byName['small-sample'].query, /from=2026-04-01&to=2026-05-31/);
+  assert.match(byName.empty.query, /from=2026-01-01&to=2026-01-31/);
+  assert.deepEqual(byName['heatmap-plan'].clicks, ['Тепловая карта', 'План']);
+});
+
+test('аргументы: неизвестная проверка и неизвестный флаг — ошибка', () => {
+  assert.deepEqual(parseArgs(['--only', 'baseline,truncated']).only, ['baseline', 'truncated']);
+  assert.throws(() => parseArgs(['--only', 'baselines']), /Неизвестная проверка/);
+  assert.throws(() => parseArgs(['--verbose']), /Неизвестный аргумент/);
+});

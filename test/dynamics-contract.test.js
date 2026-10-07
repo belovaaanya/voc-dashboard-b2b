@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
 const DYNAMICS = read('site/js/blocks/dynamics.js');
-const CSS = read('site/css/blocks.css');
+const CSS = read('site/css/blocks/dynamics.css');
 const HTML = read('site/index.html');
 const previousLineIsDotted = (css) => assert.match(css, /\.chart-line--previous\s*\{[^}]*stroke-dasharray/s);
 
@@ -25,7 +25,8 @@ test('DYN-3 renderer SHOULD consume core series and plan functions instead of ra
 test('DYN-4/DYN-5 chart SHOULD use clipped own-SVG paths and a dotted previous line', () => {
   assert.match(DYNAMICS, /createElementNS/);
   assert.match(DYNAMICS, /clipPath/);
-  assert.match(DYNAMICS, /chart-plot'.*'clip-path'/s);
+  assert.match(DYNAMICS, /'chart-series', \{ 'clip-path'/);
+  assert.match(DYNAMICS, /'chart-marks', \{ 'clip-path'/);
   assert.match(DYNAMICS, /chart-line--above/);
   assert.match(DYNAMICS, /chart-line--in-plan/);
   assert.match(DYNAMICS, /chart-line--below/);

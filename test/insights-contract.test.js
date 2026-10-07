@@ -7,7 +7,7 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
 const DYNAMICS = read('site/js/blocks/dynamics.js');
 const ANTIDRIVERS = read('site/js/blocks/antidrivers.js');
-const CSS = read('site/css/blocks.css');
+const CSS = read('site/css/blocks/insights.css');
 
 function assertLinkedSelection(main, dynamics, antidrivers) {
   assert.match(main, /focus/);

@@ -1,6 +1,6 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
 import { element } from '../dom.js';
-import { formatDate } from '../format.js';
+import { formatCount, formatDate } from '../format.js';
 import { buildVerbatimRows, searchVerbatimRows } from '../verbatim.js';
 
 const COLUMN_LABELS = ['Дата', 'Канал', 'Сегмент', 'Триггер', 'Категория', 'Оценка', 'Комментарий'];
@@ -46,6 +46,10 @@ function searchControl() {
   return { search, input };
 }
 
+export function tableCounter(shown, total) {
+  return `Показано ${formatCount(Math.min(shown, total))} из ${formatCount(total)}`;
+}
+
 export function renderVerbatimTable(block, context) {
   const { search, input } = searchControl();
   block.setNote(search);
@@ -83,7 +87,7 @@ export function renderVerbatimTable(block, context) {
   function paint() {
     const found = searchVerbatimRows(allRows, tableQuery);
     body.replaceChildren(...found.slice(0, shown).map(tableRow));
-    status.textContent = `Показано ${Math.min(shown, found.length)} из ${found.length}`;
+    status.textContent = tableCounter(shown, found.length);
     more.hidden = shown >= found.length;
     if (!found.length) {
       const row = element('tr');

@@ -2,11 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { tableCounter } from '../site/js/blocks/verbatim-table.js';
+
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
 const HTML = read('site/index.html');
-const CSS = read('site/css/blocks.css');
+const CSS = read('site/css/blocks/verbatim.css');
 
 function assertDetailColumns(source) {
   assert.match(source, /\['Дата', 'Канал', 'Сегмент', 'Триггер', 'Категория', 'Оценка', 'Комментарий'\]/);
@@ -46,6 +48,22 @@ test('VB-2/VB-4 renderers SHOULD use the shared verbatim core and shared formatt
   assert.match(table, /searchVerbatimRows/);
   assert.match(table, /formatDate/);
   assert.doesNotMatch(cards + table, /toFixed|toLocaleString|Intl\.|\.mark\b/);
+});
+
+const NBSP = '\u00a0';
+const COUNTER_CASES = [
+  [[1000, 12345], `Показано 1${NBSP}000 из 12${NBSP}345`],
+  [[50, 12], 'Показано 12 из 12'],
+];
+
+test('B-14 table counter SHOULD format both numbers through format.js (D-20)', () => {
+  for (const [args, expected] of COUNTER_CASES) assert.equal(tableCounter(...args), expected);
+  assert.match(read('site/js/blocks/verbatim-table.js'), /status\.textContent = tableCounter\(/);
+});
+
+test('B-14 positive control: the unformatted template MUST fail the counter cases', () => {
+  const unformatted = (shown, total) => `Показано ${Math.min(shown, total)} из ${total}`;
+  assert.notEqual(unformatted(...COUNTER_CASES[0][0]), COUNTER_CASES[0][1]);
 });
 
 test('VB-4 detail table SHOULD expose exactly the source-backed D-17 columns', () => {

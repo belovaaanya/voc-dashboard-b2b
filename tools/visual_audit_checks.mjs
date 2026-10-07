@@ -1,0 +1,193 @@
+/*
+  Проверки визуальной сверки: чистые функции над измерениями страницы,
+  которые собирает tools/visual_audit.mjs. Контракт — docs/design-alignment.md.
+*/
+
+export const CHECKS = {
+  'axis-overlap': { bug: 'B-01', title: 'подписи оси Y налезают друг на друга' },
+  'axis-clipped': { bug: 'B-02', title: 'подпись оси срезана контейнером графика' },
+  'marker-clipped': { bug: 'B-02', title: 'маркер точки срезан краем области построения' },
+  'label-overlap': { bug: 'B-03', title: 'подпись значения налезает на другую подпись или маркер' },
+  'label-clipped': { bug: 'B-03', title: 'подпись значения срезана краем области построения' },
+  'series-overflow': { bug: null, title: 'ряды графика выходят за сетку по горизонтали (V-05)' },
+  truncated: { bug: null, title: 'текст обрезан многоточием' },
+  'render-error': { bug: null, title: 'блок отрисовался с ошибкой — его измерения не проверены' },
+  missing: { bug: null, title: 'нет измеряемых элементов — проверки по ним не сработали бы' },
+  baseline: { bug: 'B-08', title: 'базовые линии значений в строке карточек не совпадают' },
+  'header-rows': { bug: 'B-10', title: 'шапка не умещается в одну строку текста' },
+  'row-bottoms': { bug: 'B-11', title: 'нижние края колонок строки не совпадают' },
+};
+
+const PIXEL = 1;
+
+export function intersects(a, b) {
+  return a.left < b.right - PIXEL / 2
+    && b.left < a.right - PIXEL / 2
+    && a.top < b.bottom - PIXEL / 2
+    && b.top < a.bottom - PIXEL / 2;
+}
+
+export function overlappingPairs(items) {
+  const pairs = [];
+  for (let i = 0; i < items.length; i += 1) {
+    for (let j = i + 1; j < items.length; j += 1) {
+      if (intersects(items[i].rect, items[j].rect)) pairs.push([items[i], items[j]]);
+    }
+  }
+  return pairs;
+}
+
+export function isOutside(rect, container) {
+  return rect.left < container.left - PIXEL / 2
+    || rect.top < container.top - PIXEL / 2
+    || rect.right > container.right + PIXEL / 2
+    || rect.bottom > container.bottom + PIXEL / 2;
+}
+
+export function spread(values) {
+  return values.length ? Math.max(...values) - Math.min(...values) : 0;
+}
+
+const LINE_TOLERANCE = 4;
+
+/* Строки по центрам строк текста: перекрытие по вертикали склеивает ряды через высокий элемент с переносом */
+export function textLineRows(lines) {
+  const centers = lines.map(({ top, bottom }) => (top + bottom) / 2).sort((left, right) => left - right);
+  let rows = 0;
+  let rowCenter = -Infinity;
+  for (const center of centers) {
+    if (center - rowCenter > LINE_TOLERANCE) {
+      rows += 1;
+      rowCenter = center;
+    }
+  }
+  return rows;
+}
+
+function sample(pairs) {
+  const [left, right] = pairs[0];
+  return `${pairs.length} пар, например «${left.text}» и «${right.text}»`;
+}
+
+/* Подпись стоит над своей точкой по x — так отличаем «на своём маркере» от «на соседнем» */
+function labelSample(pairs) {
+  const own = pairs.filter(([left, right]) => left.marker !== right.marker && Math.abs(left.x - right.x) < PIXEL / 2).length;
+  return `${sample(pairs)}; на своём маркере ${own}, на соседнем элементе ${pairs.length - own}`;
+}
+
+function chartFindings(chart) {
+  const found = [];
+  const axisPairs = overlappingPairs(chart.yLabels);
+  if (axisPairs.length) found.push({ check: 'axis-overlap', block: chart.block, detail: sample(axisPairs) });
+
+  const clippedLabels = chart.axisLabels.filter(({ rect }) => isOutside(rect, chart.frame));
+  if (clippedLabels.length) {
+    found.push({ check: 'axis-clipped', block: chart.block, detail: clippedLabels.map(({ text }) => `«${text}»`).join(', ') });
+  }
+
+  const { x, y, width, height } = chart.plot;
+  const plot = { left: x, top: y, right: x + width, bottom: y + height };
+  const clippedMarkers = chart.markers.filter(({ cx, cy, r, stroke }) => {
+    const reach = r + stroke / 2;
+    return isOutside({ left: cx - reach, top: cy - reach, right: cx + reach, bottom: cy + reach }, plot);
+  });
+  if (clippedMarkers.length) {
+    found.push({ check: 'marker-clipped', block: chart.block, detail: clippedMarkers.map(({ label }) => label).join(', ') });
+  }
+
+  const markerBoxes = chart.markers.map(({ cx, label, rect }) => ({ text: `маркер ${label}`, x: cx, marker: true, rect }));
+  const labelPairs = overlappingPairs([...chart.pointLabels, ...markerBoxes]).filter(([left, right]) => !(left.marker && right.marker));
+  if (labelPairs.length) found.push({ check: 'label-overlap', block: chart.block, detail: labelSample(labelPairs) });
+
+  const { seriesRect, grid } = chart;
+  if (seriesRect && grid && (seriesRect.left < grid.left - PIXEL / 2 || seriesRect.right > grid.right + PIXEL / 2)) {
+    found.push({ check: 'series-overflow', block: chart.block, detail: `клип рядов ${Math.round(seriesRect.left)}–${Math.round(seriesRect.right)}, сетка ${Math.round(grid.left)}–${Math.round(grid.right)}` });
+  }
+
+  const clippedPointLabels = chart.plotRect ? chart.pointLabels.filter(({ rect }) => isOutside(rect, chart.plotRect)) : [];
+  if (clippedPointLabels.length) {
+    found.push({ check: 'label-clipped', block: chart.block, detail: clippedPointLabels.map(({ text }) => `«${text}»`).join(', ') });
+  }
+  return found;
+}
+
+/* Пустой массив измерений иначе читается как чистый результат: селектор переименовали — гейт зелёный */
+function missingParts(measure, expectContent) {
+  const missing = measure.header.length ? [] : ['шапка'];
+  if (!expectContent) return missing;
+  if (!measure.charts.length) missing.push('график');
+  for (const chart of measure.charts) {
+    if (chart.yLabels.length < 2) missing.push('подписи оси Y');
+    if (!chart.markers.length) missing.push('маркеры графика');
+    if (!chart.plotRect || !chart.seriesRect) missing.push('клипы области построения');
+  }
+  for (const group of measure.baselines) {
+    if (group.items.length < 2) missing.push(group.name);
+  }
+  if (!measure.rows.length) missing.push('строки страницы');
+  return missing;
+}
+
+export function findings(measure, { expectContent = true } = {}) {
+  const found = measure.errors.map((block) => ({ check: 'render-error', block, detail: 'карточка в состоянии ошибки' }));
+  found.push(...missingParts(measure, expectContent).map((detail) => ({ check: 'missing', block: 'Страница', detail })));
+  found.push(...measure.charts.flatMap(chartFindings));
+
+  for (const item of measure.truncated) {
+    found.push({ check: 'truncated', block: item.block, detail: `«${item.text}»` });
+  }
+
+  for (const group of measure.baselines) {
+    const bottoms = group.items.map(({ bottom }) => bottom);
+    if (spread(bottoms) > PIXEL) {
+      found.push({ check: 'baseline', block: group.name, detail: group.items.map(({ text, bottom }) => `${text}: ${Math.round(bottom)}`).join(', ') });
+    }
+  }
+
+  const headerRows = textLineRows(measure.header);
+  if (headerRows > 1) found.push({ check: 'header-rows', block: 'Шапка', detail: `строк текста: ${headerRows}` });
+
+  for (const row of measure.rows) {
+    const bottoms = row.columns.map(({ bottom }) => bottom);
+    if (spread(bottoms) > PIXEL) {
+      found.push({ check: 'row-bottoms', block: row.name, detail: row.columns.map(({ host, bottom }) => `${host}: ${Math.round(bottom)}`).join(', ') });
+    }
+  }
+  return found;
+}
+
+const ALWAYS_SHOWN = new Set(['missing', 'render-error']);
+
+export function selectFindings(found, only) {
+  return found.filter(({ check }) => !only || only.includes(check) || ALWAYS_SHOWN.has(check));
+}
+
+export function textStyleCount(styles) {
+  return new Set(styles.map(({ key }) => key)).size;
+}
+
+function shiftMonth(isoDate, months) {
+  const [year, month] = isoDate.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + months, 1));
+  return date.toISOString().slice(0, 10);
+}
+
+function lastDayOfMonth(firstDay) {
+  const [year, month] = firstDay.split('-').map(Number);
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+
+/* Состояния аудита строятся от периода выгрузки, а не от календаря: снимки воспроизводимы */
+export function auditStates(period, channel) {
+  const emptyFrom = shiftMonth(period.from, -3);
+  const custom = (from, to, extra = '') => `?channel=${encodeURIComponent(channel)}&preset=custom&from=${from}&to=${to}${extra}`;
+  return [
+    { name: 'default', query: '' },
+    { name: 'small-sample', query: custom(period.from, period.to, `&segment=${encodeURIComponent('КИБ')}`) },
+    { name: 'filtered', query: `?segment=${encodeURIComponent('ММБ')}` },
+    { name: 'heatmap-none', query: '', clicks: ['Тепловая карта'] },
+    { name: 'heatmap-plan', query: '', clicks: ['Тепловая карта', 'План'] },
+    { name: 'heatmap-damage', query: '', clicks: ['Тепловая карта', 'Damage'] },
+    { name: 'empty', query: custom(emptyFrom, lastDayOfMonth(emptyFrom)), expectContent: false },
+  ];
+}
