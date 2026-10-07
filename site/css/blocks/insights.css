@@ -15,36 +15,6 @@
   gap: var(--space-3);
 }
 
-.insight-sort {
-  display: inline-flex;
-  align-self: flex-start;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: var(--divider-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
-}
-
-.insight-sort__tab {
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-  cursor: pointer;
-}
-
-.insight-sort__tab:hover,
-.insight-sort__tab:focus-visible {
-  color: var(--color-text-strong);
-}
-
-.insight-sort__tab[aria-selected='true'] {
-  background: var(--color-border-strong);
-  color: var(--color-text-strong);
-}
-
 .insight-list {
   display: flex;
   flex-direction: column;

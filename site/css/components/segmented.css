@@ -1,0 +1,64 @@
+/* ── Сегментный переключатель (C-03, Figma 3204:2881, каналы — 3204:2686) ── */
+
+/* По ширине содержимого: в колонке не растягивается, в строке шапки стоит по центру */
+.segmented {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: fit-content;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: var(--hairline) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: var(--control-surface);
+}
+
+.segmented__tab {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: var(--tab-height);
+  min-width: var(--space-8);
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Ширина под акцентное начертание заранее: выбор таба не сдвигает соседей */
+.segmented__tab::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font: var(--type-caption-strong);
+}
+
+.segmented__tab:hover,
+.segmented__tab:focus-visible {
+  color: var(--color-text-strong);
+}
+
+/* Выбранный таб отличается рамкой и начертанием, а не только цветом (D-26) */
+.segmented__tab[aria-selected='true'] {
+  border-color: var(--color-card-border);
+  background: var(--tab-active-surface);
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+}
+
+.segmented--lg .segmented__tab {
+  height: var(--tab-height-lg);
+  padding: 0 var(--space-5);
+  font: var(--type-text);
+}
+
+.segmented--lg .segmented__tab::after,
+.segmented--lg .segmented__tab[aria-selected='true'] {
+  font: var(--type-text-strong);
+}

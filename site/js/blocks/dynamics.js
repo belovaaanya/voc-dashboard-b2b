@@ -4,6 +4,7 @@ import { element, svgNode } from '../dom.js';
 import { formatCount, formatDate, formatDateRange, formatVoc } from '../format.js';
 import { planForSlice } from '../plan.js';
 import { roundVoc } from '../round.js';
+import { segmented } from '../segmented.js';
 import { SCALE_OPTIONS, buildTimeSeries, recommendedScale } from '../timeseries.js';
 
 const VIEWBOX = { width: 1002, height: 222 };
@@ -23,22 +24,15 @@ function svgText(className, text, attributes) {
 }
 
 function scaleTabs(block, context, scale) {
-  const tabs = element('span', 'chart-scale');
-  tabs.setAttribute('role', 'tablist');
-  tabs.setAttribute('aria-label', 'Масштаб графика');
-
-  for (const option of SCALE_OPTIONS) {
-    const tab = element('button', 'chart-scale__tab', option.label);
-    tab.type = 'button';
-    tab.setAttribute('role', 'tab');
-    tab.setAttribute('aria-selected', String(option.value === scale));
-    tab.addEventListener('click', () => {
-      selectedScale = option.value;
+  return segmented({
+    label: 'Масштаб графика',
+    options: SCALE_OPTIONS,
+    selected: scale,
+    onSelect: (value) => {
+      selectedScale = value;
       renderDynamics(block, context);
-    });
-    tabs.append(tab);
-  }
-  return tabs;
+    },
+  });
 }
 
 function expandAction(block, context) {

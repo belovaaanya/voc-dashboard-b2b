@@ -11,23 +11,18 @@ import { PERIOD_PRESETS, periodForPreset, toggleSelectedValue, validateCustomPer
 import { CHANNEL_DIMENSION } from './dimensions.js';
 import { element } from './dom.js';
 import { SOURCE_FIXTURE } from './loader.js';
+import { segmented } from './segmented.js';
 
 let activePopoverClose = null;
 
 function renderChannels(channels, state, label, onChange) {
-  const group = element('div', 'channels');
-  group.setAttribute('role', 'tablist');
-  group.setAttribute('aria-label', 'Канал');
-
-  for (const channel of channels) {
-    const tab = element('button', 'channels__tab', label(CHANNEL_DIMENSION, channel));
-    tab.type = 'button';
-    tab.setAttribute('role', 'tab');
-    tab.setAttribute('aria-selected', String(channel === state.channel));
-    tab.addEventListener('click', () => onChange(channel));
-    group.append(tab);
-  }
-  return group;
+  return segmented({
+    label: 'Канал',
+    options: channels.map((channel) => ({ value: channel, label: label(CHANNEL_DIMENSION, channel) })),
+    selected: state.channel,
+    onSelect: onChange,
+    size: 'lg',
+  });
 }
 
 /*

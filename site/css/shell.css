@@ -153,7 +153,7 @@ body {
   height: var(--space-6);
   padding: 0;
   place-items: center;
-  border: var(--hairline) solid var(--color-action-border);
+  border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-action);
   background: var(--color-action-surface);
   box-shadow: var(--shadow-inset);
@@ -263,36 +263,6 @@ body {
   gap: var(--space-2) var(--space-4);
   color: var(--color-text-tertiary);
   font: var(--type-caption);
-}
-
-.channels {
-  display: flex;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: var(--divider-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-}
-
-.channels__tab {
-  padding: var(--space-2) var(--space-5);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--color-text-tertiary);
-  font: inherit;
-  cursor: pointer;
-}
-
-/*
-  Активный таб отличается не только цветом: он получает рамку и вес шрифта,
-  поэтому различим в grayscale (D-26)
-*/
-.channels__tab[aria-selected="true"] {
-  border: var(--divider-width) solid var(--color-border-strong);
-  background: var(--color-surface-sunken);
-  color: var(--color-text-strong);
-  font: var(--type-text-strong);
 }
 
 .filters {

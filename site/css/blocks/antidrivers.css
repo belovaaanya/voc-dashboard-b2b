@@ -27,35 +27,6 @@
   color: var(--color-text-strong);
 }
 
-.antidriver-tabs {
-  display: inline-flex;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: var(--divider-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
-}
-
-.antidriver-tabs__tab {
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-  cursor: pointer;
-}
-
-.antidriver-tabs__tab:hover,
-.antidriver-tabs__tab:focus-visible {
-  color: var(--color-text-strong);
-}
-
-.antidriver-tabs__tab[aria-selected='true'] {
-  background: var(--color-border-strong);
-  color: var(--color-text-strong);
-}
-
 .antidriver-ranking,
 .antidriver-heatmap {
   display: flex;

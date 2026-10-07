@@ -16,6 +16,7 @@ import {
 } from '../insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
 import { roundDelta, roundFrequency, roundVoc } from '../round.js';
+import { segmented } from '../segmented.js';
 
 const VISIBLE_INSIGHTS = 10;
 
@@ -113,24 +114,18 @@ export function insightsOf(context) {
 }
 
 function sortControls(block, context) {
-  const group = element('div', 'insight-sort');
-  group.setAttribute('role', 'tablist');
-  group.setAttribute('aria-label', 'Сортировка инсайтов');
-  for (const option of [
-    { value: 'influence', label: 'Влияние' },
-    { value: 'chronology', label: 'Хронология' },
-  ]) {
-    const button = element('button', 'insight-sort__tab', option.label);
-    button.type = 'button';
-    button.setAttribute('role', 'tab');
-    button.setAttribute('aria-selected', String(option.value === selectedInsightSort));
-    button.addEventListener('click', () => {
-      selectedInsightSort = option.value;
+  return segmented({
+    label: 'Сортировка инсайтов',
+    options: [
+      { value: 'influence', label: 'Влияние' },
+      { value: 'chronology', label: 'Хронология' },
+    ],
+    selected: selectedInsightSort,
+    onSelect: (value) => {
+      selectedInsightSort = value;
       renderInsights(block, context);
-    });
-    group.append(button);
-  }
-  return group;
+    },
+  });
 }
 
 function insightRow(block, context, insight, index) {

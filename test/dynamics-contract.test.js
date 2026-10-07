@@ -48,8 +48,7 @@ test('DYN-6 count layer SHOULD be a real pressed toggle with hover feedback', ()
 
 test('DYN-7 scale tabs SHOULD expose all Figma labels and selected state', () => {
   assert.match(DYNAMICS, /SCALE_OPTIONS/);
-  assert.match(DYNAMICS, /setAttribute\('aria-selected'/);
-  assert.match(CSS, /\.chart-scale__tab\[aria-selected='true'\]/);
+  assert.match(DYNAMICS, /segmented\(\{\s*label: 'Масштаб графика',\s*options: SCALE_OPTIONS/);
 });
 
 test('DYN-9 points SHOULD expose hover and keyboard tooltip interactions', () => {

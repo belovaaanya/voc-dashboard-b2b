@@ -4,36 +4,6 @@
   min-height: 217px;
 }
 
-.verbatim-tabs {
-  display: inline-flex;
-  height: var(--space-6);
-  gap: var(--space-1);
-  padding: 0;
-  border: var(--divider-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
-}
-
-.verbatim-tabs__tab {
-  padding: 0 var(--space-3);
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-  cursor: pointer;
-}
-
-.verbatim-tabs__tab:hover,
-.verbatim-tabs__tab:focus-visible {
-  color: var(--color-text-strong);
-}
-
-.verbatim-tabs__tab[aria-selected='true'] {
-  background: var(--color-border-strong);
-  color: var(--color-text-strong);
-}
-
 .verbatim-cards {
   display: grid;
   grid-template-columns: repeat(5, minmax(161px, 1fr));

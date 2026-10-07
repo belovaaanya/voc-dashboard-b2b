@@ -3,29 +3,24 @@ import { linePaths, plotPoints } from '../chart-geometry.js';
 import { element, svgNode } from '../dom.js';
 import { formatImpact, formatShare } from '../format.js';
 import { roundImpact } from '../round.js';
+import { segmented } from '../segmented.js';
 import { buildProblemCards } from '../verbatim.js';
 
 let selectedMode = 'frequent';
 
 function modeTabs(block, context) {
-  const group = element('span', 'verbatim-tabs');
-  group.setAttribute('role', 'tablist');
-  group.setAttribute('aria-label', 'Вид прямой речи');
-  for (const option of [
-    { value: 'frequent', label: 'Частотные' },
-    { value: 'emerging', label: 'Новые' },
-  ]) {
-    const tab = element('button', 'verbatim-tabs__tab', option.label);
-    tab.type = 'button';
-    tab.setAttribute('role', 'tab');
-    tab.setAttribute('aria-selected', String(option.value === selectedMode));
-    tab.addEventListener('click', () => {
-      selectedMode = option.value;
+  return segmented({
+    label: 'Вид прямой речи',
+    options: [
+      { value: 'frequent', label: 'Частотные' },
+      { value: 'emerging', label: 'Новые' },
+    ],
+    selected: selectedMode,
+    onSelect: (value) => {
+      selectedMode = value;
       renderVerbatimCards(block, context);
-    });
-    group.append(tab);
-  }
-  return group;
+    },
+  });
 }
 
 function sparkline(item, tone) {

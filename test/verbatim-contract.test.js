@@ -19,8 +19,7 @@ function assertFigmaComposition(source, css) {
   assert.match(source, /Частотные/);
   assert.match(source, /Новые/);
   assert.match(source, /ai: true/);
-  assert.match(source, /role', 'tablist'/);
-  assert.match(source, /aria-selected/);
+  assert.match(source, /segmented\(\{\s*label: 'Вид прямой речи'/);
   assert.match(css, /\.verbatim-cards[^}]*grid-template-columns:\s*repeat\(5,\s*minmax\(161px,/s);
   assert.match(css, /\.verbatim-card[^}]*min-height:\s*var\(--verbatim-card-height\)/s);
   assert.match(css, /\.verbatim-card:hover/);

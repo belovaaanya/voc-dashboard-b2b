@@ -14,6 +14,7 @@ import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, fo
 import { anomalyWindow, earliestDate, isWorkingDay } from '../anomalies.js';
 import { planForSlice } from '../plan.js';
 import { roundDelta, roundImpact } from '../round.js';
+import { segmented } from '../segmented.js';
 import { recommendedScale } from '../timeseries.js';
 
 const DIMENSION_KEYS = ['product', 'trigger', 'cp', 'domain'];
@@ -24,7 +25,6 @@ let focusedAntidriver = null;
 let focusHeatmapOnRender = false;
 let selectedHeatmapHighlight = HIGHLIGHT_NONE;
 
-const HIGHLIGHT_TABS_CLASS = 'heatmap-highlight-tabs';
 const HIGHLIGHT_OPTIONS = [
   { value: HIGHLIGHT_NONE, label: 'Без подсветки' },
   { value: HIGHLIGHT_PLAN, label: 'План' },
@@ -32,18 +32,7 @@ const HIGHLIGHT_OPTIONS = [
 ];
 
 function tabGroup(label, options, selected, onSelect) {
-  const group = element('span', 'antidriver-tabs');
-  group.setAttribute('role', 'tablist');
-  group.setAttribute('aria-label', label);
-  for (const option of options) {
-    const button = element('button', 'antidriver-tabs__tab', option.label);
-    button.type = 'button';
-    button.setAttribute('role', 'tab');
-    button.setAttribute('aria-selected', String(option.value === selected));
-    button.addEventListener('click', () => onSelect(option.value));
-    group.append(button);
-  }
-  return group;
+  return segmented({ label, options, selected, onSelect });
 }
 
 function controls(block, context, dimensions) {
@@ -214,9 +203,7 @@ function heatmapView(context, heatmap, rerender) {
   const highlightTabs = tabGroup('Подсветка тепловой карты', HIGHLIGHT_OPTIONS, selectedHeatmapHighlight, (value) => {
     selectedHeatmapHighlight = value;
     rerender();
-    document.querySelector(`.${HIGHLIGHT_TABS_CLASS} [aria-selected='true']`)?.focus();
   });
-  highlightTabs.classList.add(HIGHLIGHT_TABS_CLASS);
   toolbar.append(highlightTabs);
   const legend = legendText(columnPlans);
   if (legend) toolbar.append(element('p', 'heatmap-legend', legend));

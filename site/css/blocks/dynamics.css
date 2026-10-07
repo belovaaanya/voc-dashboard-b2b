@@ -8,17 +8,6 @@
   flex: 1 1 auto;
 }
 
-.chart-scale {
-  display: inline-flex;
-  flex: 0 0 auto;
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: var(--divider-width) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
-}
-
-.chart-scale__tab,
 .chart-toggle {
   border: 0;
   color: var(--color-text-tertiary);
@@ -26,19 +15,6 @@
   cursor: pointer;
 }
 
-.chart-scale__tab {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  font: var(--type-caption);
-}
-
-.chart-scale__tab[aria-selected='true'] {
-  background: var(--color-border-strong);
-  color: var(--color-text-strong);
-}
-
-.chart-scale__tab:hover,
 .chart-toggle:hover {
   color: var(--color-text-strong);
 }
