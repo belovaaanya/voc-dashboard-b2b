@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { areaPaths, chartDomain, linePaths, plotPoints } from '../site/js/chart-geometry.js';
+import { areaPaths, chartDomain, gapPaths, labelOrder, linePaths, plotPoints } from '../site/js/chart-geometry.js';
 
 test('DYN-8 chart domain SHOULD include current, previous and plan values', () => {
   assert.deepEqual(
@@ -108,4 +108,17 @@ test('DYN-8 point coordinates SHOULD use the full plot area and keep missing val
       { index: 2, x: 200, y: 0, value: 5 },
     ],
   );
+});
+
+test('D-54 пропуск интервала SHOULD bridge neighbouring runs with one straight segment each', () => {
+  const points = plotPoints([{ voc: 4.8 }, { voc: null }, { voc: 4.7 }, { voc: 4.9 }, { voc: null }, { voc: null }, { voc: 4.6 }], { width: 60, height: 100, min: 4.5, max: 5 });
+  assert.deepEqual(gapPaths(points), ['M 0 40 L 20 60', 'M 30 20 L 60 80']);
+  assert.deepEqual(gapPaths(plotPoints([{ voc: 4.8 }, { voc: 4.7 }], { width: 10, height: 100, min: 4.5, max: 5 })), []);
+  assert.deepEqual(gapPaths(plotPoints([{ voc: null }, { voc: 4.7 }, { voc: null }], { width: 10, height: 100, min: 4.5, max: 5 })), []);
+});
+
+test('E-07 подписи значений SHOULD go extremes first, then turning points by prominence', () => {
+  assert.deepEqual(labelOrder([4.8, 4.9, 4.85, 4.86, 4.7, 4.75]), [4, 1, 3, 0, 2, 5]);
+  assert.deepEqual(labelOrder([4.8, null, 4.8]), [0, 2]);
+  assert.deepEqual(labelOrder([]), []);
 });

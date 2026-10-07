@@ -102,3 +102,29 @@ export function areaPaths(points, baseline) {
     return `${pathForRun(run)} L ${last.x} ${baseline} L ${first.x} ${baseline} Z`;
   });
 }
+
+/* Пропуск интервала — пунктирный мост между соседними участками: ряд читается одной линией, а пропуск виден (D-54) */
+export function gapPaths(points) {
+  const runs = continuousRuns(points);
+  return runs.slice(1).map((run, index) => {
+    const end = runs[index].at(-1);
+    return `M ${end.x} ${end.y} L ${run[0].x} ${run[0].y}`;
+  });
+}
+
+/* Порядок подписей значений: при коллизии остаётся экстремум — сначала минимум и максимум ряда, затем пики и впадины по выраженности */
+export function labelOrder(values) {
+  const finite = values.filter(Number.isFinite);
+  const [min, max] = [Math.min(...finite), Math.max(...finite)];
+  const rank = (index) => {
+    const value = values[index];
+    const previous = Number.isFinite(values[index - 1]) ? values[index - 1] : value;
+    const next = Number.isFinite(values[index + 1]) ? values[index + 1] : value;
+    const turn = (value >= previous && value >= next) || (value <= previous && value <= next);
+    const level = value === min || value === max ? 2 : turn && (value !== previous || value !== next) ? 1 : 0;
+    return level * 10 + Math.abs(value - (previous + next) / 2);
+  };
+  return values.map((_, index) => index)
+    .filter((index) => Number.isFinite(values[index]))
+    .sort((left, right) => rank(right) - rank(left) || left - right);
+}

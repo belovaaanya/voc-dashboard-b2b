@@ -10,6 +10,7 @@ export const CHECKS = {
   'label-overlap': { bug: 'B-03', title: 'подпись значения налезает на другую подпись или маркер' },
   'label-clipped': { bug: 'B-03', title: 'подпись значения срезана краем области построения' },
   'series-overflow': { bug: null, title: 'ряды графика выходят за сетку по горизонтали (V-05)' },
+  'chart-scaled': { bug: 'B-17', title: 'график растянут по ширине: текст и маркеры не в размере роли' },
   truncated: { bug: null, title: 'текст обрезан многоточием' },
   'off-role': { bug: null, title: 'стиль текста не совпадает ни с одной типографической ролью (C-01)' },
   'text-overlap': { bug: null, title: 'текст налезает на другой текст той же карточки' },
@@ -90,6 +91,7 @@ export function crossCardOverlaps(cardTexts) {
 
 function chartFindings(chart) {
   const found = [];
+  if (Math.abs(chart.scale - 1) > 0.01) found.push({ check: 'chart-scaled', block: chart.block, detail: `масштаб ${chart.scale.toFixed(2)}` });
   const axisPairs = overlappingPairs(chart.yLabels);
   if (axisPairs.length) found.push({ check: 'axis-overlap', block: chart.block, detail: sample(axisPairs) });
 

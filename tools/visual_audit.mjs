@@ -203,6 +203,7 @@ function collect() {
     const clipRect = clipOf(marks);
     return {
       block: blockOf(svg),
+      scale: svg.getScreenCTM()?.a ?? 1,
       frame: box(clipFrame(svg)),
       yLabels: [...svg.querySelectorAll('.chart-axis-label--y')].map((node) => ({ text: text(node), rect: box(node) })),
       axisLabels: [...svg.querySelectorAll('.chart-axis-label')].map((node) => ({ text: text(node), rect: box(node) })),

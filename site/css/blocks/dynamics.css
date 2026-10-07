@@ -55,11 +55,11 @@
   overflow: hidden;
 }
 
+/* Размер svg задаёт скрипт по сцене, поэтому svg не влияет на её высоту */
 .chart-svg {
+  position: absolute;
+  inset: 0;
   display: block;
-  width: 100%;
-  height: 100%;
-  min-height: var(--chart-plot-height);
   overflow: visible;
 }
 
@@ -97,16 +97,24 @@
 
 .chart-area {
   stroke: none;
-  opacity: 0.12;
 }
 
-.chart-area--above,
-.chart-area--default {
-  fill: var(--color-positive-fill);
+.chart-gradient--positive {
+  --chart-fill: var(--color-positive-fill);
 }
 
-.chart-area--below {
-  fill: var(--color-negative);
+.chart-gradient--negative {
+  --chart-fill: var(--color-negative);
+}
+
+.chart-gradient__strong {
+  stop-color: var(--chart-fill);
+  stop-opacity: 0.4;
+}
+
+.chart-gradient__clear {
+  stop-color: var(--chart-fill);
+  stop-opacity: 0;
 }
 
 .chart-line {
@@ -137,20 +145,31 @@
   stroke-width: var(--divider-width);
 }
 
+/* Мост через пропуск — точками, чтобы не спутать с пунктиром прошлого периода (D-54) */
+.chart-line--gap {
+  stroke: var(--color-neutral);
+  stroke-dasharray: 0 var(--space-2);
+}
+
+/* Точка — мелкая, цвета своей зоны, как в макете; мишень для мыши — отдельный прозрачный круг */
 .chart-point {
-  fill: var(--color-surface);
-  stroke: var(--color-text-secondary);
-  stroke-width: calc(var(--divider-width) * 2);
-  vector-effect: non-scaling-stroke;
+  color: var(--color-neutral);
+  fill: currentColor;
   cursor: pointer;
 }
 
-.chart-point--above {
-  stroke: var(--color-positive);
+.chart-point--above,
+.chart-point--default {
+  color: var(--color-positive);
 }
 
 .chart-point--below {
-  stroke: var(--color-negative);
+  color: var(--color-negative);
+}
+
+.chart-point-hit {
+  fill: transparent;
+  cursor: pointer;
 }
 
 .chart-point-label {
@@ -172,23 +191,24 @@
 }
 
 .chart-point:hover,
-.chart-point:focus {
-  fill: var(--color-text-strong);
+.chart-point:focus-visible {
   stroke: var(--color-text-strong);
+  stroke-width: calc(var(--divider-width) * 2);
   outline: none;
 }
 
 .chart-point.is-selected {
   fill: var(--color-text-strong);
-  stroke: var(--color-positive);
-  stroke-width: var(--space-1);
+  stroke: currentColor;
+  stroke-width: calc(var(--divider-width) * 2);
 }
 
 .chart-tooltip {
   position: absolute;
   z-index: 2;
   inset-inline-start: min(calc(var(--tooltip-x) + var(--space-2)), calc(100% - var(--chart-tooltip-max)));
-  inset-block-start: max(var(--space-1), calc(var(--tooltip-y) - var(--space-8)));
+  inset-block-start: calc(var(--tooltip-y) - var(--space-2));
+  transform: translateY(-100%);
   max-width: var(--chart-tooltip-max);
   padding: var(--space-2) var(--space-3);
   border: var(--divider-width) solid var(--color-border-strong);
@@ -198,4 +218,9 @@
   font: var(--type-caption);
   width: max-content;
   pointer-events: none;
+}
+
+.chart-tooltip--below {
+  inset-block-start: calc(var(--tooltip-y) + var(--space-2));
+  transform: none;
 }

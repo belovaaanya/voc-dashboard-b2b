@@ -1,5 +1,5 @@
 import { EMPTY } from '../block.js';
-import { areaPaths, chartDomain, linePaths, plotPoints } from '../chart-geometry.js';
+import { areaPaths, chartDomain, gapPaths, labelOrder, linePaths, plotPoints } from '../chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
@@ -8,11 +8,18 @@ import { planForSlice } from '../plan.js';
 import { roundVoc } from '../round.js';
 import { SCALE_OPTIONS, buildTimeSeries, recommendedScale } from '../timeseries.js';
 
-const VIEWBOX = { width: 1002, height: 222 };
-const PLOT = { x: 44, y: 10, width: 946, height: 184 };
-const POINT_RADIUS = 4;
+/* График рисуется в пикселях сцены, а не в растянутом viewBox: иначе на узкой странице текст мельче роли (B-17) */
+/* Сверху — место под подпись значения у точки на верхней границе шкалы (B-03) */
+const MARGIN = { top: 26, right: 12, bottom: 28, left: 44 };
+const POINT_RADIUS = 3;
+const HIT_RADIUS = 10;
 /* Запас клипа под маркер с обводкой и под обводку линии на границе шкалы; ряды по x обрезаны точно (B-02, V-05) */
 const PLOT_BLEED = POINT_RADIUS * 2;
+const LABEL_OFFSET = POINT_RADIUS + 4;
+const LABEL_GAP = 2;
+const LINE_SAMPLE = 3;
+/* Подсказка встаёт над точкой и не закрывает её; у верхнего края места нет — под точкой */
+const TOOLTIP_ROOM = 64;
 
 let selectedScale = null;
 let showCounts = true;
@@ -59,22 +66,39 @@ function shownSeries(ratings, period, scale) {
   }));
 }
 
-function yPosition(value, domain) {
-  return PLOT.height - ((value - domain.min) / (domain.max - domain.min)) * PLOT.height;
+function frameFor({ width, height }) {
+  return {
+    width,
+    height,
+    plot: { x: MARGIN.left, y: MARGIN.top, width: width - MARGIN.left - MARGIN.right, height: height - MARGIN.top - MARGIN.bottom },
+  };
 }
 
-function appendClip(defs, id, { y, height, sideBleed = 0 }) {
+function yPosition(value, domain, plot) {
+  return plot.height - ((value - domain.min) / (domain.max - domain.min)) * plot.height;
+}
+
+function appendClip(defs, id, plot, { y, height, sideBleed = 0 }) {
   const clip = svgNode('clipPath', null, { id });
-  clip.append(svgNode('rect', null, { x: -sideBleed, y, width: PLOT.width + sideBleed * 2, height: Math.max(0, height) }));
+  clip.append(svgNode('rect', null, { x: -sideBleed, y, width: plot.width + sideBleed * 2, height: Math.max(0, height) }));
   defs.append(clip);
 }
 
-function appendGrid(svg, domain) {
-  const grid = svgNode('g', 'chart-grid', { transform: `translate(${PLOT.x} ${PLOT.y})` });
+/* Заливка тянется от линии к краю коридора и гаснет к нему (Figma 3204:2892) */
+function appendGradient(defs, id, tone, { strong, clear }) {
+  const gradient = svgNode('linearGradient', `chart-gradient chart-gradient--${tone}`, {
+    id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: strong, y2: strong === clear ? clear + 1 : clear,
+  });
+  gradient.append(svgNode('stop', 'chart-gradient__strong', { offset: 0 }), svgNode('stop', 'chart-gradient__clear', { offset: 1 }));
+  defs.append(gradient);
+}
+
+function appendGrid(svg, domain, plot) {
+  const grid = svgNode('g', 'chart-grid', { transform: `translate(${plot.x} ${plot.y})` });
   for (const tick of domain.ticks) {
-    const y = yPosition(tick, domain);
-    grid.append(svgNode('line', null, { x1: 0, y1: y, x2: PLOT.width, y2: y }));
-    svg.append(svgText('chart-axis-label chart-axis-label--y', formatVoc(tick), { x: 0, y: PLOT.y + y + 3 }));
+    const y = yPosition(tick, domain, plot);
+    grid.append(svgNode('line', null, { x1: 0, y1: y, x2: plot.width, y2: y }));
+    svg.append(svgText('chart-axis-label chart-axis-label--y', formatVoc(tick), { x: 0, y: plot.y + y, 'dominant-baseline': 'middle' }));
   }
   svg.append(grid);
 }
@@ -88,72 +112,81 @@ function bucketLabel(bucket) {
   return bucket.from === bucket.to ? formatDate(bucket.from) : formatDateRange(bucket.from, bucket.to);
 }
 
-function appendXAxis(svg, series, points) {
-  const labels = svgNode('g', 'chart-axis chart-axis--x', { transform: `translate(${PLOT.x} 0)` });
+const edgeAnchor = (index, length) => (index === 0 ? 'start' : index === length - 1 ? 'end' : 'middle');
+
+function appendXAxis(svg, series, points, frame) {
+  const labels = svgNode('g', 'chart-axis chart-axis--x', { transform: `translate(${frame.plot.x} 0)` });
   for (const index of labelIndices(series.length)) {
-    labels.append(
-      svgText('chart-axis-label', formatDate(series[index].from), {
-        x: points[index].x,
-        y: VIEWBOX.height - 4,
-        'text-anchor': index === 0 ? 'start' : index === series.length - 1 ? 'end' : 'middle',
-      }),
-    );
+    labels.append(svgText('chart-axis-label', formatDate(series[index].from), {
+      x: points[index].x,
+      y: frame.height - 4,
+      'text-anchor': edgeAnchor(index, series.length),
+    }));
   }
   svg.append(labels);
 }
 
-function appendBars(plot, series, points) {
+function appendBars(group, series, points, plot) {
   const maxCount = Math.max(...series.map(({ count }) => count), 1);
-  const width = Math.max(2, Math.min(18, (PLOT.width / Math.max(series.length, 1)) * 0.55));
+  const width = Math.max(2, Math.min(18, (plot.width / Math.max(series.length, 1)) * 0.55));
   const bars = svgNode('g', 'chart-bars');
   series.forEach((bucket, index) => {
     if (!bucket.count) return;
-    const height = (bucket.count / maxCount) * PLOT.height * 0.34;
-    bars.append(
-      svgNode('rect', 'chart-bar', {
-        x: points[index].x - width / 2,
-        y: PLOT.height - height,
-        width,
-        height,
-        rx: Math.min(2, width / 2),
-      }),
-    );
+    const height = (bucket.count / maxCount) * plot.height * 0.34;
+    bars.append(svgNode('rect', 'chart-bar', {
+      x: points[index].x - width / 2,
+      y: plot.height - height,
+      width,
+      height,
+      rx: Math.min(2, width / 2),
+    }));
   });
-  plot.append(bars);
+  group.append(bars);
 }
 
-function appendPathGroup(plot, paths, className, clipId = null) {
-  const group = svgNode('g', null, clipId ? { 'clip-path': `url(#${clipId})` } : {});
-  for (const path of paths) group.append(svgNode('path', className, { d: path }));
-  plot.append(group);
+function appendPathGroup(group, paths, className, attributes = {}) {
+  const layer = svgNode('g', null, attributes);
+  for (const path of paths) layer.append(svgNode('path', className, { d: path }));
+  group.append(layer);
 }
 
-function appendPlanLayers(plot, defs, currentPaths, currentAreas, plan, domain, ids) {
+const clipped = (id) => ({ 'clip-path': `url(#${id})` });
+const filled = (id) => ({ fill: `url(#${id})` });
+
+function appendSeries(group, defs, points, plan, domain, ids, plot) {
+  const ys = points.filter(({ y }) => y !== null).map(({ y }) => y);
+  const [highest, lowest] = [Math.min(...ys), Math.max(...ys)];
+  appendPathGroup(group, gapPaths(points), 'chart-line chart-line--gap');
   if (!plan) {
-    appendPathGroup(plot, currentAreas, 'chart-area chart-area--default');
-    appendPathGroup(plot, currentPaths, 'chart-line chart-line--default');
+    appendGradient(defs, ids.fillAbove, 'positive', { strong: highest, clear: plot.height });
+    appendPathGroup(group, areaPaths(points, plot.height), 'chart-area', filled(ids.fillAbove));
+    appendPathGroup(group, linePaths(points), 'chart-line chart-line--default');
     return;
   }
 
-  const top = yPosition(plan.max, domain);
-  const bottom = yPosition(plan.min, domain);
-  plot.append(svgNode('rect', 'chart-plan-band', { x: 0, y: top, width: PLOT.width, height: bottom - top }));
+  const top = yPosition(plan.max, domain, plot);
+  const bottom = yPosition(plan.min, domain, plot);
+  group.append(svgNode('rect', 'chart-plan-band', { x: 0, y: top, width: plot.width, height: bottom - top }));
 
-  appendClip(defs, ids.above, { y: -PLOT_BLEED, height: top + PLOT_BLEED });
-  appendClip(defs, ids.inPlan, { y: top, height: bottom - top });
-  appendClip(defs, ids.below, { y: bottom, height: PLOT.height - bottom + PLOT_BLEED });
+  appendClip(defs, ids.above, plot, { y: -PLOT_BLEED, height: top + PLOT_BLEED });
+  appendClip(defs, ids.inPlan, plot, { y: top, height: bottom - top });
+  appendClip(defs, ids.below, plot, { y: bottom, height: plot.height - bottom + PLOT_BLEED });
+  appendGradient(defs, ids.fillAbove, 'positive', { strong: Math.min(highest, top), clear: top });
+  appendGradient(defs, ids.fillBelow, 'negative', { strong: Math.max(lowest, bottom), clear: bottom });
 
-  appendPathGroup(plot, currentAreas, 'chart-area chart-area--above', ids.above);
-  appendPathGroup(plot, currentAreas, 'chart-area chart-area--below', ids.below);
-  appendPathGroup(plot, currentPaths, 'chart-line chart-line--above', ids.above);
-  appendPathGroup(plot, currentPaths, 'chart-line chart-line--in-plan', ids.inPlan);
-  appendPathGroup(plot, currentPaths, 'chart-line chart-line--below', ids.below);
+  appendPathGroup(group, areaPaths(points, top), 'chart-area', { ...clipped(ids.above), ...filled(ids.fillAbove) });
+  appendPathGroup(group, areaPaths(points, bottom), 'chart-area', { ...clipped(ids.below), ...filled(ids.fillBelow) });
+  const lines = linePaths(points);
+  appendPathGroup(group, lines, 'chart-line chart-line--above', clipped(ids.above));
+  appendPathGroup(group, lines, 'chart-line chart-line--in-plan', clipped(ids.inPlan));
+  appendPathGroup(group, lines, 'chart-line chart-line--below', clipped(ids.below));
 }
 
-function showTooltip(tooltip, bucket, point) {
+function showTooltip(tooltip, bucket, point, plot) {
   tooltip.textContent = `${bucketLabel(bucket)} · VOC ${formatVoc(bucket.voc)} · ${formatCount(bucket.count)} оценок`;
-  tooltip.style.setProperty('--tooltip-x', `${((PLOT.x + point.x) / VIEWBOX.width) * 100}%`);
-  tooltip.style.setProperty('--tooltip-y', `${((PLOT.y + point.y) / VIEWBOX.height) * 100}%`);
+  tooltip.style.setProperty('--tooltip-x', `${plot.x + point.x}px`);
+  tooltip.style.setProperty('--tooltip-y', `${plot.y + point.y}px`);
+  tooltip.classList.toggle('chart-tooltip--below', plot.y + point.y < TOOLTIP_ROOM);
   tooltip.hidden = false;
 }
 
@@ -164,26 +197,74 @@ function pointTone(value, plan) {
   return 'in-plan';
 }
 
-function appendPointLabels(plot, series, points, plan) {
-  const labels = svgNode('g', 'chart-point-labels', { 'aria-hidden': 'true' });
-  const visible = new Set(labelIndices(series.length, 20));
-  series.forEach((bucket, index) => {
-    const point = points[index];
-    if (point.y === null || !visible.has(index)) return;
-    const tone = pointTone(bucket.voc, plan);
-    const below = tone === 'below' && point.y <= PLOT.height - 16;
-    labels.append(
-      svgText(`chart-point-label chart-point-label--${tone}`, formatVoc(bucket.voc), {
-        x: point.x,
-        y: Math.max(10, Math.min(PLOT.height - 2, point.y + (below ? 14 : -8))),
-        'text-anchor': index === 0 ? 'start' : index === series.length - 1 ? 'end' : 'middle',
-      }),
-    );
-  });
-  plot.append(labels);
+const boxesOverlap = (a, b) => a.x < b.x + b.width + LABEL_GAP && b.x < a.x + a.width + LABEL_GAP
+  && a.y < b.y + b.height + LABEL_GAP && b.y < a.y + a.height + LABEL_GAP;
+
+/* Линия как препятствие для подписей — точками через несколько пикселей вдоль пути */
+function lineObstacles(group, paths) {
+  const probe = svgNode('path');
+  group.append(probe);
+  const boxes = [];
+  for (const d of paths) {
+    probe.setAttribute('d', d);
+    const length = probe.getTotalLength();
+    for (let at = 0; at <= length; at += LINE_SAMPLE) {
+      const { x, y } = probe.getPointAtLength(at);
+      boxes.push({ x: x - 1, y: y - 1, width: 2, height: 2 });
+    }
+  }
+  probe.remove();
+  return boxes;
 }
 
-function appendPoints(block, plot, series, points, tooltip, plan, context) {
+/* Над точкой, под ней (у точки ниже коридора — сначала под), справа, слева */
+function labelPositions(point, tone, anchor) {
+  const vertical = [
+    { y: point.y - LABEL_OFFSET, baseline: 'text-after-edge', anchor },
+    { y: point.y + LABEL_OFFSET, baseline: 'text-before-edge', anchor },
+  ];
+  if (tone === 'below') vertical.reverse();
+  return [
+    ...vertical.map((position) => ({ ...position, x: point.x })),
+    { x: point.x + LABEL_OFFSET, y: point.y, baseline: 'middle', anchor: 'start' },
+    { x: point.x - LABEL_OFFSET, y: point.y, baseline: 'middle', anchor: 'end' },
+  ];
+}
+
+/*
+  Подпись не ложится на линию, маркер и другую подпись; не нашлось места — не показывается. Порядок — labelOrder,
+  а минимуму и максимуму ряда, если иначе некуда, разрешено лечь на линию: при коллизии остаётся экстремум (B-03)
+*/
+function placePointLabels(group, series, points, plan, plot) {
+  const values = series.map(({ voc }) => voc);
+  const finite = values.filter(Number.isFinite);
+  const extremes = [Math.min(...finite), Math.max(...finite)];
+  const marks = points.filter(({ y }) => y !== null)
+    .map(({ x, y }) => ({ x: x - POINT_RADIUS, y: y - POINT_RADIUS, width: POINT_RADIUS * 2, height: POINT_RADIUS * 2 }));
+  const line = lineObstacles(group, [...linePaths(points), ...gapPaths(points)]);
+  for (const index of labelOrder(values)) {
+    const point = points[index];
+    const tone = pointTone(values[index], plan);
+    const label = svgText(`chart-point-label chart-point-label--${tone}`, formatVoc(values[index]));
+    group.append(label);
+    const positions = labelPositions(point, tone, edgeAnchor(index, series.length));
+    const tryPositions = (obstacles) => positions.some(({ x, y, baseline, anchor }) => {
+      label.setAttribute('x', x);
+      label.setAttribute('y', y);
+      label.setAttribute('dominant-baseline', baseline);
+      label.setAttribute('text-anchor', anchor);
+      const box = label.getBBox();
+      const inside = box.x >= 0 && box.y >= -MARGIN.top && box.x + box.width <= plot.width && box.y + box.height <= plot.height;
+      return inside && !obstacles.some((other) => boxesOverlap(box, other));
+    });
+    const fits = tryPositions([...marks, ...line]) || (extremes.includes(values[index]) && tryPositions(marks));
+    if (fits) marks.push(label.getBBox());
+    else label.remove();
+  }
+}
+
+function appendPoints(block, marks, series, points, tooltip, plan, context, plot) {
+  const hits = svgNode('g', 'chart-point-hits', { 'aria-hidden': 'true' });
   const group = svgNode('g', 'chart-points');
   series.forEach((bucket, index) => {
     const point = points[index];
@@ -193,39 +274,42 @@ function appendPoints(block, plot, series, points, tooltip, plan, context) {
       cy: point.y,
       r: POINT_RADIUS,
     });
+    /* Мишень шире точки макета: по точке в 6 px мышью не попасть */
+    const hit = svgNode('circle', 'chart-point-hit', { cx: point.x, cy: point.y, r: HIT_RADIUS });
     circle.setAttribute('tabindex', '0');
     circle.setAttribute('role', 'button');
     circle.setAttribute('data-focus-date', bucket.from);
     const selected = context.state.focus >= bucket.from && context.state.focus <= bucket.to;
     circle.classList.toggle('is-selected', selected);
     circle.setAttribute('aria-pressed', String(selected));
-    circle.setAttribute(
-      'aria-label',
-      `${bucketLabel(bucket)}: VOC ${formatVoc(bucket.voc)}, ${formatCount(bucket.count)} оценок`,
-    );
-    const reveal = () => showTooltip(tooltip, bucket, point);
+    circle.setAttribute('aria-label', `${bucketLabel(bucket)}: VOC ${formatVoc(bucket.voc)}, ${formatCount(bucket.count)} оценок`);
+    const reveal = () => showTooltip(tooltip, bucket, point, plot);
+    const hide = () => {
+      if (document.activeElement !== circle) tooltip.hidden = true;
+    };
     const select = () => {
       const focus = selected ? null : bucket.from;
       context.setState({ ...context.state, focus });
       block.element.querySelector(`[data-focus-date="${bucket.from}"]`)?.focus();
     };
-    circle.addEventListener('mouseenter', reveal);
+    for (const target of [circle, hit]) {
+      target.addEventListener('mouseenter', reveal);
+      target.addEventListener('mouseleave', hide);
+      target.addEventListener('click', select);
+    }
     circle.addEventListener('focus', reveal);
-    circle.addEventListener('click', select);
     circle.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
       select();
     });
-    circle.addEventListener('mouseleave', () => {
-      if (document.activeElement !== circle) tooltip.hidden = true;
-    });
     circle.addEventListener('blur', () => {
       tooltip.hidden = true;
     });
+    hits.append(hit);
     group.append(circle);
   });
-  plot.append(group);
+  marks.append(hits, group);
 }
 
 function chartLegend(block, context, plan, hasPrevious) {
@@ -245,58 +329,86 @@ function chartLegend(block, context, plan, hasPrevious) {
   return legend;
 }
 
-function renderChart(block, context, scale, plan) {
+function chartModel(context, scale, plan) {
   const current = shownSeries(context.slice, context.period, scale);
   const previous = shownSeries(context.previousSlice, context.previousPeriod, scale);
-  const hasPrevious = previous.some(({ voc }) => voc !== null);
   const shownPlan = plan ? { ...plan, min: roundVoc(plan.min), max: roundVoc(plan.max) } : null;
-  const domain = chartDomain(current, previous, shownPlan);
-  const currentPoints = plotPoints(current, { width: PLOT.width, height: PLOT.height, ...domain });
-  const previousPoints = plotPoints(previous, { width: PLOT.width, height: PLOT.height, ...domain });
-  const currentPaths = linePaths(currentPoints);
-  const currentAreas = areaPaths(currentPoints, PLOT.height);
+  return {
+    current,
+    previous,
+    hasPrevious: previous.some(({ voc }) => voc !== null),
+    plan: shownPlan,
+    domain: chartDomain(current, previous, shownPlan),
+  };
+}
 
-  const chart = element('div', 'chart');
-  chart.append(chartLegend(block, context, shownPlan, hasPrevious));
-  const stage = element('div', 'chart-stage');
-  const tooltip = element('div', 'chart-tooltip');
-  tooltip.hidden = true;
+function drawChart(block, context, stage, tooltip, model, size) {
+  const frame = frameFor(size);
+  const { plot } = frame;
+  const { current, previous, hasPrevious, plan, domain } = model;
+  const currentPoints = plotPoints(current, { width: plot.width, height: plot.height, ...domain });
+  const previousPoints = plotPoints(previous, { width: plot.width, height: plot.height, ...domain });
 
   const svg = svgNode('svg', 'chart-svg', {
-    viewBox: `0 0 ${VIEWBOX.width} ${VIEWBOX.height}`,
+    width: frame.width,
+    height: frame.height,
+    viewBox: `0 0 ${frame.width} ${frame.height}`,
     role: 'img',
     'aria-label': `Динамика VOC за ${formatDateRange(context.period.from, context.period.to)}`,
   });
   svg.append(svgNode('title', null));
   svg.firstChild.textContent = 'Динамика VOC, план, предыдущий период и количество оценок';
-  appendGrid(svg, domain);
-  appendXAxis(svg, current, currentPoints);
+  appendGrid(svg, domain, plot);
+  appendXAxis(svg, current, currentPoints, frame);
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
-  const ids = {
-    series: `${prefix}-series`,
-    marks: `${prefix}-marks`,
-    above: `${prefix}-above`,
-    inPlan: `${prefix}-plan`,
-    below: `${prefix}-below`,
-  };
-  const bled = { y: -PLOT_BLEED, height: PLOT.height + PLOT_BLEED * 2 };
-  appendClip(defs, ids.series, bled);
-  appendClip(defs, ids.marks, { ...bled, sideBleed: PLOT_BLEED });
-  const plot = svgNode('g', 'chart-plot', { transform: `translate(${PLOT.x} ${PLOT.y})` });
+  const ids = Object.fromEntries(['series', 'marks', 'above', 'inPlan', 'below', 'fillAbove', 'fillBelow'].map((name) => [name, `${prefix}-${name}`]));
+  const bled = { y: -PLOT_BLEED, height: plot.height + PLOT_BLEED * 2 };
+  appendClip(defs, ids.series, plot, bled);
+  appendClip(defs, ids.marks, plot, { y: -MARGIN.top, height: plot.height + MARGIN.top + PLOT_BLEED, sideBleed: PLOT_BLEED });
+  const plotGroup = svgNode('g', 'chart-plot', { transform: `translate(${plot.x} ${plot.y})` });
   const series = svgNode('g', 'chart-series', { 'clip-path': `url(#${ids.series})` });
   const marks = svgNode('g', 'chart-marks', { 'clip-path': `url(#${ids.marks})` });
-  if (showCounts) appendBars(series, current, currentPoints);
+  if (showCounts) appendBars(series, current, currentPoints, plot);
   if (hasPrevious) appendPathGroup(series, linePaths(previousPoints), 'chart-line chart-line--previous');
-  appendPlanLayers(series, defs, currentPaths, currentAreas, shownPlan, domain, ids);
-  appendPointLabels(marks, current, currentPoints, shownPlan);
-  appendPoints(block, marks, current, currentPoints, tooltip, shownPlan, context);
-  plot.append(series, marks);
-  svg.append(defs, plot);
-  stage.append(svg, tooltip);
+  appendSeries(series, defs, currentPoints, plan, domain, ids, plot);
+  const labels = svgNode('g', 'chart-point-labels', { 'aria-hidden': 'true' });
+  marks.append(labels);
+  appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot);
+  plotGroup.append(series, marks);
+  svg.append(defs, plotGroup);
+
+  stage.querySelector('.chart-svg')?.remove();
+  stage.prepend(svg);
+  placePointLabels(labels, current, currentPoints, plan, plot);
+}
+
+/* Размер сцены известен только в документе: график рисуется после вставки и перерисовывается при смене размера */
+function observeStage(stage, draw) {
+  let drawn = '';
+  const redraw = () => {
+    const size = { width: Math.round(stage.clientWidth), height: Math.round(stage.clientHeight) };
+    const key = `${size.width}x${size.height}`;
+    if (!size.width || !size.height || key === drawn) return;
+    drawn = key;
+    draw(size);
+  };
+  const observer = new ResizeObserver(() => (stage.isConnected ? redraw() : observer.disconnect()));
+  observer.observe(stage);
+  redraw();
+}
+
+function renderChart(block, context, scale, plan) {
+  const model = chartModel(context, scale, plan);
+  const chart = element('div', 'chart');
+  chart.append(chartLegend(block, context, model.plan, model.hasPrevious));
+  const stage = element('div', 'chart-stage');
+  const tooltip = element('div', 'chart-tooltip');
+  tooltip.hidden = true;
+  stage.append(tooltip);
   chart.append(stage);
-  return chart;
+  return { chart, draw: () => observeStage(stage, (size) => drawChart(block, context, stage, tooltip, model, size)) };
 }
 
 export function renderDynamics(block, context) {
@@ -315,5 +427,7 @@ export function renderDynamics(block, context) {
     filters: context.state.filters,
   });
   block.setHead({ period: context.period, controls: scaleTabs(block, context, scale), actions: expandAction(block, context) });
-  block.setContent(renderChart(block, context, scale, plan));
+  const { chart, draw } = renderChart(block, context, scale, plan);
+  block.setContent(chart);
+  draw();
 }
