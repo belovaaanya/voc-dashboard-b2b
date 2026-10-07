@@ -1,7 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ABOVE, ANOMALY_BAND_WIDTH, BELOW, bandVerdicts, compareAnomalies, detectAnomalies, isWorkingDay } from '../site/js/anomalies.js';
+import {
+  ABOVE,
+  ANOMALY_BAND_WIDTH,
+  BELOW,
+  bandVerdicts,
+  compareAnomalies,
+  detectAnomalies,
+  earliestDate,
+  isWorkingDay,
+  latestDate,
+} from '../site/js/anomalies.js';
 import { customPeriod } from '../site/js/period.js';
 import { rating } from './helpers/ratings.js';
 
@@ -156,6 +166,23 @@ test('AN-9 plan SHOULD be attached to channel and segment VOC only', () => {
   assert.equal(find('frequency', 'channel', 'АБМ', '2026-05-01')?.plan ?? null, null);
 });
 
+test('AN-9b plan SHOULD follow the filters that narrowed the rows, like the metric card (D-42)', () => {
+  const plans = {
+    ...reference,
+    plan: [...reference.plan, { channel: 'АБМ', segment: 'ММБ', period_from: '2026-05-01', period_to: '2026-05-31', min: 4.6, max: 5 }],
+  };
+  const detect = (filters) => detectAnomalies({ rows: sample(), reference: plans, period, channel: 'АБМ', dataEnd: '2026-05-04', filters });
+  const channelPlan = (filters) => detect(filters).find((item) => item.metric === 'voc' && item.dimension === 'channel' && item.date === '2026-05-01').plan;
+  const segmentPlan = (filters) => detect(filters).find((item) => item.metric === 'voc' && item.dimension === 'segment' && item.key === 'ММБ' && item.date === '2026-05-01').plan;
+
+  assert.equal(channelPlan(undefined).min, 4.5, 'без фильтров — план канала');
+  assert.equal(channelPlan({ segment: ['ММБ'] }).min, 4.6, 'один сегмент — его план');
+  assert.equal(channelPlan({ segment: ['ММБ', 'СБ'] }), null, 'два сегмента — плана нет');
+  assert.equal(channelPlan({ trigger: ['Отправка платежа'] }), null, 'срез по триггеру планом не описан');
+  assert.equal(segmentPlan({ segment: ['ММБ'] }).min, 4.6);
+  assert.equal(segmentPlan({ domain: ['Платежи'] }), null);
+});
+
 test('AN-10 days after the export end or the period SHOULD not be evaluated', () => {
   const rows = [...sample(), rating({ appeal_date: '2026-05-05', mark: 1 })];
   const cut = detectAnomalies({ rows, reference, period, channel: 'АБМ', dataEnd: '2026-05-05' });
@@ -198,4 +225,11 @@ test('AN-11 anomalies SHOULD be ordered by date, then by sigma, flat windows aft
       ['2026-05-01', null, 'АБМ', 'voc', 'channel', 'АБМ'],
     ],
   );
+});
+
+test('AN-12 export bounds SHOULD be the earliest and latest rating dates, empty for no rows', () => {
+  const rows = [rating({ appeal_date: '2026-05-04' }), rating({ appeal_date: '2026-04-17' }), rating({ appeal_date: '2026-05-01' })];
+  assert.equal(earliestDate(rows), '2026-04-17');
+  assert.equal(latestDate(rows), '2026-05-04');
+  assert.equal(earliestDate([]), '');
 });

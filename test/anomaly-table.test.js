@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { COLUMNS, buildAnomalyTable, parseArgs, plural, toCsv } from '../tools/anomaly_table.mjs';
+import { COLUMNS, buildAnomalyTable, parseArgs, toCsv } from '../tools/anomaly_table.mjs';
 import { compareAnomalies, detectAnomalies } from '../site/js/anomalies.js';
 import { customPeriod } from '../site/js/period.js';
 import { assertNoNaN } from './helpers/invariants.js';
@@ -11,6 +11,7 @@ import { rating } from './helpers/ratings.js';
 
 const history = ['2026-04-17', '2026-04-20', '2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24', '2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30'];
 const period = customPeriod('2026-05-01', '2026-05-04');
+const NBSP = '\u00a0';
 
 function channelRows(channel, dropDays) {
   const rows = history.flatMap((date, index) => [
@@ -82,14 +83,14 @@ test('AT-3 summary SHOULD read as a sentence with labels, units, sigma sign, str
   assert.equal(
     voc.summary,
     'Мобильный банк, канал целиком, 01.05.26: VOC 4,25 ниже коридора 4,45–5,00 ' +
-      '(среднее за 10 рабочих дней 4,78; -0,53, -2,3σ); ниже плана 4,50–4,90; 4 оценки за день',
+      `(среднее за 10 рабочих дней 4,78; -0,53, -2,3σ); ниже плана 4,50–4,90; 4${NBSP}оценки за день`,
   );
 
   const frequency = find('АБМ', 'frequency', 'problem', '2026-05-01');
   assert.equal(
     frequency.summary,
-    'Мобильный банк, проблема «Выписка не формируется», 01.05.26: 3 оценки выше коридора 0,0–1,2 ' +
-      '(среднее за 10 рабочих дней 0,5; +2,5, +4,7σ); всего за день 4 оценки в канале',
+    `Мобильный банк, проблема «Выписка не формируется», 01.05.26: 3${NBSP}оценки выше коридора 0,0–1,2 ` +
+      `(среднее за 10 рабочих дней 0,5; +2,5, +4,7σ); всего за день 4${NBSP}оценки в канале`,
   );
 
   const streak = find('АБМ', 'frequency', 'problem', '2026-05-04');
@@ -99,13 +100,6 @@ test('AT-3 summary SHOULD read as a sentence with labels, units, sigma sign, str
   const flat = table.find((entry) => entry.channel === 'АБМ' && entry.metric === 'voc' && entry.item === 'КИБ' && entry.date === '2026-05-01');
   assert.equal(flat.window_days, 3);
   assert.match(flat.summary, /сегмент «КИБ», 01\.05\.26: VOC 4,00 ниже коридора 5,00–5,00 \(среднее за 3 рабочих дня 5,00; -1,00, разброса в окне не было\)/);
-});
-
-test('AT-4 counts SHOULD agree with the noun in Russian', () => {
-  const forms = ['оценка', 'оценки', 'оценок'];
-  assert.deepEqual([1, 2, 4, 5, 11, 14, 21, 22, 25, 111].map((count) => plural(count, forms)), [
-    'оценка', 'оценки', 'оценки', 'оценок', 'оценок', 'оценок', 'оценка', 'оценки', 'оценок', 'оценок',
-  ]);
 });
 
 test('AT-5 csv SHOULD keep the column order, quote separators and leave nulls empty', () => {

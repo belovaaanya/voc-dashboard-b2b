@@ -55,8 +55,26 @@ export function formatImpact(value) {
   return `${value > 0 ? '+' : ''}${formatNumber(value, 3)}`;
 }
 
+export function formatSigned(value, digits) {
+  if (!Number.isFinite(value)) return '—';
+  return `${value > 0 ? '+' : ''}${formatNumber(value, digits)}`;
+}
+
 export function formatCount(value) {
   return formatNumber(value, 0);
+}
+
+/** Форма существительного при числе: `[одна, две, пять]` — «оценка», «оценки», «оценок». */
+export function plural(count, [one, few, many]) {
+  const tens = count % 100;
+  const units = count % 10;
+  if (tens >= 11 && tens <= 14) return many;
+  if (units === 1) return one;
+  return units >= 2 && units <= 4 ? few : many;
+}
+
+export function formatRatings(count) {
+  return `${formatCount(count)}${NBSP}${plural(count, ['оценка', 'оценки', 'оценок'])}`;
 }
 
 /* Доли — один знак после запятой (D-40); пробел перед знаком процента неразрывный */

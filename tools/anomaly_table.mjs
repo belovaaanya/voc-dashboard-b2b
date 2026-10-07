@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, latestDate } from '../site/js/anomalies.js';
 import { channelsOf } from '../site/js/dimensions.js';
-import { formatCount, formatDate, formatDelta, formatNumber, formatVoc } from '../site/js/format.js';
+import { formatDate, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../site/js/format.js';
 import { createLabels } from '../site/js/labels.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../site/js/plan.js';
 import { customPeriod, defaultPeriod } from '../site/js/period.js';
@@ -69,7 +69,6 @@ export function buildAnomalyTable({ rows, reference, period, dataEnd = latestDat
     .map((anomaly) => tableRow(anomaly, label));
 }
 
-
 function tableRow(anomaly, label) {
   const shape = SHAPES[anomaly.metric];
   return {
@@ -96,17 +95,6 @@ function tableRow(anomaly, label) {
   };
 }
 
-export function plural(count, [one, few, many]) {
-  const tens = count % 100;
-  const units = count % 10;
-  if (tens >= 11 && tens <= 14) return many;
-  if (units === 1) return one;
-  return units >= 2 && units <= 4 ? few : many;
-}
-
-const ratingsCount = (count) => `${formatCount(count)} ${plural(count, ['оценка', 'оценки', 'оценок'])}`;
-const signed = (value) => `${value > 0 ? '+' : ''}${formatNumber(value, 1)}`;
-
 function summaryOf(anomaly, label) {
   const isVoc = anomaly.metric === VOC_METRIC;
   const level = isVoc ? formatVoc : (value) => formatNumber(value, 1);
@@ -114,9 +102,9 @@ function summaryOf(anomaly, label) {
   const where = anomaly.dimension === 'channel'
     ? `${channel}, канал целиком`
     : `${channel}, ${DIMENSION_TITLE[anomaly.dimension]} «${label(anomaly.dimension, anomaly.key)}»`;
-  const subject = isVoc ? `VOC ${formatVoc(anomaly.value)}` : ratingsCount(anomaly.value);
-  const delta = isVoc ? formatDelta(roundDelta(anomaly.delta)) : signed(roundFrequency(anomaly.delta));
-  const spread = anomaly.deviation === null ? 'разброса в окне не было' : `${signed(roundDeviation(anomaly.deviation))}σ`;
+  const subject = isVoc ? `VOC ${formatVoc(anomaly.value)}` : formatRatings(anomaly.value);
+  const delta = isVoc ? formatDelta(roundDelta(anomaly.delta)) : formatSigned(roundFrequency(anomaly.delta), 1);
+  const spread = anomaly.deviation === null ? 'разброса в окне не было' : `${formatSigned(roundDeviation(anomaly.deviation), 1)}σ`;
   const window = `${anomaly.windowValues} ${plural(anomaly.windowValues, ['рабочий день', 'рабочих дня', 'рабочих дней'])}`;
 
   const facts = [
@@ -125,8 +113,8 @@ function summaryOf(anomaly, label) {
   ];
   if (anomaly.streak > 1) facts.push(`${anomaly.streak}-й рабочий день подряд`);
   if (anomaly.planStatus) facts.push(`${PLAN_CAPTION[anomaly.planStatus]} ${formatVoc(anomaly.plan.min)}–${formatVoc(anomaly.plan.max)}`);
-  if (isVoc) facts.push(`${ratingsCount(anomaly.ratings)} за день`);
-  else if (anomaly.dimension !== 'channel') facts.push(`всего за день ${ratingsCount(anomaly.ratings)} в канале`);
+  if (isVoc) facts.push(`${formatRatings(anomaly.ratings)} за день`);
+  else if (anomaly.dimension !== 'channel') facts.push(`всего за день ${formatRatings(anomaly.ratings)} в канале`);
 
   return `${where}, ${formatDate(anomaly.date)}: ${facts.join('; ')}`;
 }

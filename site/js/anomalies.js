@@ -6,7 +6,7 @@
 import { breakdown, UNLABELLED } from './breakdown.js';
 import { DIMENSIONS } from './dimensions.js';
 import { MARKS } from './metrics.js';
-import { planFor, planStatus } from './plan.js';
+import { planFor, planForSlice, planStatus } from './plan.js';
 import { buildTimeSeries } from './timeseries.js';
 
 export const ANOMALY_WINDOW_DAYS = 10;
@@ -93,8 +93,18 @@ export function bandVerdicts(
 /**
  * `rows` — оценки канала без обрезки по датам: окно первых дней лежит до периода.
  * `dataEnd` — последний день всей выгрузки: после него нули частотности выдуманы.
+ * `filters` — фильтры, которыми сужены `rows`: от них зависит, какой план описывает срез (`D-42`).
  */
-export function detectAnomalies({ rows, reference = null, period, channel, dataEnd = latestDate(rows), tracks = ANOMALY_TRACKS, window }) {
+export function detectAnomalies({
+  rows,
+  reference = null,
+  period,
+  channel,
+  filters = {},
+  dataEnd = latestDate(rows),
+  tracks = ANOMALY_TRACKS,
+  window,
+}) {
   const end = dataEnd < period.to ? dataEnd : period.to;
   const dated = rows.filter(({ appeal_date: date }) => date <= end);
   if (dated.length === 0 || end < period.from) return [];
@@ -128,7 +138,7 @@ export function detectAnomalies({ rows, reference = null, period, channel, dataE
           key,
           ...verdict,
           ratings: track.metric === VOC_METRIC ? groupsByDay[index].get(key).mentions : rowsByDay.get(date).length,
-          ...planOf(reference, track, channel, key, date, verdict.value),
+          ...planOf(reference, { track, channel, key, date, filters }, verdict.value),
         });
       });
     }
@@ -141,21 +151,25 @@ export function latestDate(rows) {
   return rows.reduce((max, { appeal_date: date }) => (date > max ? date : max), '');
 }
 
+export function earliestDate(rows) {
+  return rows.reduce((min, { appeal_date: date }) => (min === '' || date < min ? date : min), '');
+}
+
 /** Рабочий день без оценок разреза: для VOC значения нет, для частотности это ноль — «оценки пропали». */
 function valueOf(metric, group) {
   if (metric === VOC_METRIC) return group?.voc ?? null;
   return group?.mentions ?? 0;
 }
 
-/** Плановый коридор описан парой (канал, сегмент), поэтому только для VOC канала и сегмента (`D-42`). */
-function planOf(reference, track, channel, key, date, value) {
+/**
+ * Плановый коридор описан парой (канал, сегмент), поэтому только для VOC канала и сегмента.
+ * Разрез «канал» под фильтрами — это весь срез, и план для него выбирается как для карточки канала (`D-42`).
+ */
+function planOf(reference, { track, channel, key, date, filters }, value) {
   if (track.metric !== VOC_METRIC || !['channel', 'segment'].includes(track.dimension)) return { plan: null, planStatus: null };
-  const plan = planFor(reference?.plan, {
-    channel: track.dimension === 'channel' ? key : channel,
-    segment: track.dimension === 'segment' ? key : null,
-    from: date,
-    to: date,
-  });
+  const plan = track.dimension === 'channel'
+    ? planForSlice(reference?.plan, { channel: key, from: date, to: date, filters })
+    : planFor(reference?.plan, { channel, segment: key, from: date, to: date, filters });
   return { plan, planStatus: plan ? planStatus(value, plan) : null };
 }
 
