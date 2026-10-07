@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CHECKS, auditStates, findings, textStyleCount } from './visual_audit_checks.mjs';
+import { CHECKS, auditStates, findings, selectFindings, textStyleCount } from './visual_audit_checks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'site');
@@ -72,13 +72,33 @@ async function launchChrome() {
     '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank',
   ], { stdio: 'ignore' });
+  const exited = new Promise((resolve) => {
+    chrome.once('exit', resolve);
+    chrome.once('error', resolve);
+  });
+  const running = () => chrome.exitCode === null && chrome.signalCode === null;
+  const stop = async () => {
+    if (running()) chrome.kill();
+    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000).unref())]);
+    await rm(profile, { recursive: true, force: true });
+  };
 
-  const portFile = path.join(profile, 'DevToolsActivePort');
-  for (let attempt = 0; attempt < 100 && !existsSync(portFile); attempt += 1) await sleep(100);
-  const [port] = (await readFile(portFile, 'utf8')).split('\n');
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const socket = new WebSocket(targets.find(({ type }) => type === 'page').webSocketDebuggerUrl);
-  await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
+  let socket;
+  try {
+    const portFile = path.join(profile, 'DevToolsActivePort');
+    for (let attempt = 0; attempt < 100 && running() && !existsSync(portFile); attempt += 1) await sleep(100);
+    if (!existsSync(portFile)) throw new Error(`Chrome не открыл порт отладки: ${CHROME}`);
+    const [port] = (await readFile(portFile, 'utf8')).split('\n');
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    socket = new WebSocket(targets.find(({ type }) => type === 'page').webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      socket.addEventListener('open', resolve, { once: true });
+      socket.addEventListener('error', () => reject(new Error('Не удалось подключиться к Chrome по CDP')), { once: true });
+    });
+  } catch (error) {
+    await stop();
+    throw error;
+  }
 
   let sequence = 0;
   const pending = new Map();
@@ -100,9 +120,7 @@ async function launchChrome() {
   };
   const close = async () => {
     socket.close();
-    chrome.kill();
-    await sleep(200);
-    await rm(profile, { recursive: true, force: true });
+    await stop();
   };
   return { send, evaluate, close };
 }
@@ -206,7 +224,21 @@ function collect() {
     baselineGroup('Вторая строка метрик', '.metric--tally .metric__value'),
   ];
 
-  const header = [...document.querySelectorAll('.shell-head__bar > *')].filter(visible).map(box);
+  /* Строки текста, а не дети панели: фильтры и подписи каналов переносятся внутри себя, панель этого не видит */
+  const textLines = (root) => {
+    const lines = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.textContent.trim() || !visible(node.parentElement) || node.parentElement.closest('.visually-hidden')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) {
+        if (r.width > 0 && r.height > 0) lines.push({ left: r.left + scrollX, top: r.top + scrollY, right: r.right + scrollX, bottom: r.bottom + scrollY });
+      }
+    }
+    return lines;
+  };
+  const header = [...document.querySelectorAll('.shell-head__bar')].flatMap(textLines);
 
   const rows = [...document.querySelectorAll('.page-row')].map((row) => ({
     name: [...row.children].map((column) => column.id).join(' + '),
@@ -251,7 +283,7 @@ async function auditState(browser, origin, state, width, out) {
   await writeFile(file, Buffer.from(shot.data, 'base64'));
 
   const measure = await browser.evaluate(`(${collect})()`);
-  return { state: state.name, width, screenshot: path.relative(ROOT, file), findings: findings(measure), textStyles: textStyleCount(measure.textStyles) };
+  return { state: state.name, width, screenshot: path.relative(ROOT, file), findings: findings(measure, state), textStyles: textStyleCount(measure.textStyles) };
 }
 
 function printReport(results) {
@@ -278,21 +310,25 @@ async function main() {
 
   await mkdir(args.out, { recursive: true });
   const server = await serveSite();
-  const browser = await launchChrome();
   const results = [];
   try {
-    const origin = `http://127.0.0.1:${server.address().port}`;
-    for (const width of widths) {
-      for (const state of states) results.push(await auditState(browser, origin, state, width, args.out));
+    const browser = await launchChrome();
+    try {
+      const origin = `http://127.0.0.1:${server.address().port}`;
+      for (const width of widths) {
+        for (const state of states) results.push(await auditState(browser, origin, state, width, args.out));
+      }
+    } finally {
+      await browser.close();
     }
   } finally {
-    await browser.close();
     server.close();
+    server.closeAllConnections();
   }
 
   const shown = results.map((result) => ({
     ...result,
-    findings: result.findings.filter(({ check }) => !args.only || args.only.includes(check)),
+    findings: selectFindings(result.findings, args.only),
   }));
   await writeFile(path.join(args.out, 'report.json'), `${JSON.stringify(shown, null, 2)}\n`);
   process.exitCode = printReport(shown) ? 1 : 0;

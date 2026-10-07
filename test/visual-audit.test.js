@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { auditStates, distinctRows, findings, intersects, isOutside } from '../tools/visual_audit_checks.mjs';
+import { auditStates, findings, intersects, isOutside, selectFindings, textLineRows } from '../tools/visual_audit_checks.mjs';
 import { parseArgs } from '../tools/visual_audit.mjs';
 
 const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
@@ -21,23 +21,29 @@ function cleanPage(overrides = {}) {
     errors: [],
     truncated: [],
     baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 300 }, { text: '4,87', bottom: 300.4 }] }],
-    header: [rect(0, 40, 250, 49), rect(260, 42.5, 800, 44)],
+    header: [rect(70, 56, 140, 17), rect(300, 57, 120, 16), rect(500, 57.5, 90, 15)],
     rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 440 }] }],
     textStyles: [],
     ...overrides,
   };
 }
 
-const checks = (measure) => findings(measure).map(({ check }) => check);
+const checks = (measure, state) => findings(measure, state).map(({ check }) => check);
 
 test('корректная страница не даёт находок', () => {
   assert.deepEqual(findings(cleanPage()), []);
 });
 
-test('центрованные элементы шапки разной высоты — одна строка', () => {
-  assert.equal(distinctRows([rect(0, 40, 250, 49), rect(260, 42.5, 800, 44)]), 1);
-  assert.equal(distinctRows([rect(0, 40, 250, 49), rect(0, 101, 800, 44)]), 2);
-  assert.equal(distinctRows([]), 0);
+test('строки текста шапки считаются по центрам строк', () => {
+  assert.equal(textLineRows([rect(70, 56, 140, 17), rect(300, 57, 120, 16), rect(500, 57.5, 90, 15)]), 1);
+  assert.equal(textLineRows([rect(70, 56, 140, 17), rect(70, 96, 140, 17)]), 2);
+  assert.equal(textLineRows([]), 0);
+});
+
+test('высокий элемент с переносом не склеивает две строки шапки в одну', () => {
+  const wrappedChannel = [rect(70, 62, 140, 20), rect(90, 82, 100, 20)];
+  const chips = [rect(510, 62, 150, 20), rect(510, 92, 90, 20)];
+  assert.ok(textLineRows([...wrappedChannel, ...chips]) > 1);
 });
 
 test('перекрытие и выход за контейнер считаются с допуском в полпикселя', () => {
@@ -60,7 +66,7 @@ test('каждая проверка ловит свой дефект', () => {
     ['render-error', { errors: ['Инсайты'] }],
     ['truncated', { truncated: [{ block: 'Главный вывод', text: 'Рост поддерживают: Вход в приложение' }] }],
     ['baseline', { baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 305 }, { text: '4,83', bottom: 279 }] }] }],
-    ['header-rows', { header: [rect(0, 40, 250, 49), rect(0, 101, 800, 44)] }],
+    ['header-rows', { header: [rect(70, 56, 140, 17), rect(70, 96, 140, 17)] }],
     ['row-bottoms', { rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 473 }] }] }],
   ];
   for (const [check, broken] of cases) {
@@ -73,6 +79,30 @@ test('маркер на краю не срезан, если клип облас
   const edgeMarker = { cx: 0, cy: 0, r: 4, stroke: 4, label: '01.05.26', rect: rect(36, 0, 8, 8) };
   assert.deepEqual(checks(cleanPage({ charts: [{ ...chart, markers: [edgeMarker], plot: { x: -8, y: -8, width: 916, height: 196 } }] })), []);
   assert.deepEqual(checks(cleanPage({ charts: [{ ...chart, markers: [edgeMarker] }] })), ['marker-clipped']);
+});
+
+test('пропавшие измеряемые элементы — находка missing, а не чистый отчёт', () => {
+  const chart = cleanPage().charts[0];
+  const missingIn = (overrides, state) => findings(cleanPage(overrides), state).filter(({ check }) => check === 'missing').map(({ detail }) => detail);
+  assert.deepEqual(missingIn({ charts: [] }), ['график']);
+  assert.deepEqual(missingIn({ charts: [{ ...chart, markers: [] }] }), ['маркеры графика']);
+  assert.deepEqual(missingIn({ charts: [{ ...chart, yLabels: chart.yLabels.slice(0, 1) }] }), ['подписи оси Y']);
+  assert.deepEqual(missingIn({ baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 300 }] }] }), ['VOC сегментов']);
+  assert.deepEqual(missingIn({ header: [] }), ['шапка']);
+  assert.deepEqual(missingIn({ rows: [] }), ['строки страницы']);
+});
+
+test('в пустом состоянии график и метрики не ожидаются, шапка — ожидается', () => {
+  const empty = { expectContent: false };
+  assert.deepEqual(findings(cleanPage({ charts: [], baselines: [], rows: [] }), empty), []);
+  assert.deepEqual(checks(cleanPage({ header: [] }), empty), ['missing']);
+  assert.equal(auditStates({ from: '2026-04-01', to: '2026-05-31' }, 'АБМ').find(({ name }) => name === 'empty').expectContent, false);
+});
+
+test('--only не прячет missing и render-error: иначе выборочный прогон проходит на сломанной странице', () => {
+  const found = [{ check: 'missing' }, { check: 'render-error' }, { check: 'baseline' }, { check: 'axis-overlap' }];
+  assert.deepEqual(selectFindings(found, ['axis-overlap']).map(({ check }) => check), ['missing', 'render-error', 'axis-overlap']);
+  assert.equal(selectFindings(found, null).length, 4);
 });
 
 test('подпись на своём маркере отличается от подписи на соседнем', () => {

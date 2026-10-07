@@ -11,8 +11,9 @@ export const CHECKS = {
   'label-clipped': { bug: 'B-03', title: 'подпись значения срезана краем области построения' },
   truncated: { bug: null, title: 'текст обрезан многоточием' },
   'render-error': { bug: null, title: 'блок отрисовался с ошибкой — его измерения не проверены' },
+  missing: { bug: null, title: 'нет измеряемых элементов — проверки по ним не сработали бы' },
   baseline: { bug: 'B-08', title: 'базовые линии значений в строке карточек не совпадают' },
-  'header-rows': { bug: 'B-10', title: 'шапка распалась на несколько строк' },
+  'header-rows': { bug: 'B-10', title: 'шапка не умещается в одну строку текста' },
   'row-bottoms': { bug: 'B-11', title: 'нижние края колонок строки не совпадают' },
 };
 
@@ -46,17 +47,17 @@ export function spread(values) {
   return values.length ? Math.max(...values) - Math.min(...values) : 0;
 }
 
-/* Одна строка — элементы перекрываются по вертикали: соседи разной высоты при центровке не совпадают по top */
-export function distinctRows(rects) {
-  const sorted = [...rects].sort((left, right) => left.top - right.top);
+const LINE_TOLERANCE = 4;
+
+/* Строки по центрам строк текста: перекрытие по вертикали склеивает ряды через высокий элемент с переносом */
+export function textLineRows(lines) {
+  const centers = lines.map(({ top, bottom }) => (top + bottom) / 2).sort((left, right) => left - right);
   let rows = 0;
-  let rowBottom = -Infinity;
-  for (const rect of sorted) {
-    if (rect.top >= rowBottom - PIXEL) {
+  let rowCenter = -Infinity;
+  for (const center of centers) {
+    if (center - rowCenter > LINE_TOLERANCE) {
       rows += 1;
-      rowBottom = rect.bottom;
-    } else {
-      rowBottom = Math.max(rowBottom, rect.bottom);
+      rowCenter = center;
     }
   }
   return rows;
@@ -104,8 +105,25 @@ function chartFindings(chart) {
   return found;
 }
 
-export function findings(measure) {
+/* Пустой массив измерений иначе читается как чистый результат: селектор переименовали — гейт зелёный */
+function missingParts(measure, expectContent) {
+  const missing = measure.header.length ? [] : ['шапка'];
+  if (!expectContent) return missing;
+  if (!measure.charts.length) missing.push('график');
+  for (const chart of measure.charts) {
+    if (chart.yLabels.length < 2) missing.push('подписи оси Y');
+    if (!chart.markers.length) missing.push('маркеры графика');
+  }
+  for (const group of measure.baselines) {
+    if (group.items.length < 2) missing.push(group.name);
+  }
+  if (!measure.rows.length) missing.push('строки страницы');
+  return missing;
+}
+
+export function findings(measure, { expectContent = true } = {}) {
   const found = measure.errors.map((block) => ({ check: 'render-error', block, detail: 'карточка в состоянии ошибки' }));
+  found.push(...missingParts(measure, expectContent).map((detail) => ({ check: 'missing', block: 'Страница', detail })));
   found.push(...measure.charts.flatMap(chartFindings));
 
   for (const item of measure.truncated) {
@@ -119,8 +137,8 @@ export function findings(measure) {
     }
   }
 
-  const headerRows = distinctRows(measure.header);
-  if (headerRows > 1) found.push({ check: 'header-rows', block: 'Шапка', detail: `${headerRows} строки` });
+  const headerRows = textLineRows(measure.header);
+  if (headerRows > 1) found.push({ check: 'header-rows', block: 'Шапка', detail: `строк текста: ${headerRows}` });
 
   for (const row of measure.rows) {
     const bottoms = row.columns.map(({ bottom }) => bottom);
@@ -129,6 +147,12 @@ export function findings(measure) {
     }
   }
   return found;
+}
+
+const ALWAYS_SHOWN = new Set(['missing', 'render-error']);
+
+export function selectFindings(found, only) {
+  return found.filter(({ check }) => !only || only.includes(check) || ALWAYS_SHOWN.has(check));
 }
 
 export function textStyleCount(styles) {
@@ -157,6 +181,6 @@ export function auditStates(period, channel) {
     { name: 'heatmap-none', query: '', clicks: ['Тепловая карта'] },
     { name: 'heatmap-plan', query: '', clicks: ['Тепловая карта', 'План'] },
     { name: 'heatmap-damage', query: '', clicks: ['Тепловая карта', 'Damage'] },
-    { name: 'empty', query: custom(emptyFrom, lastDayOfMonth(emptyFrom)) },
+    { name: 'empty', query: custom(emptyFrom, lastDayOfMonth(emptyFrom)), expectContent: false },
   ];
 }
