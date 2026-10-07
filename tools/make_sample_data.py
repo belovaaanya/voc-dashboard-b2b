@@ -27,6 +27,8 @@ from voc_schema import (
     MARKS,
     DICTIONARY_COLUMNS,
     DICTIONARY_SHEET_PREFIX,
+    INSIGHT_COLUMNS,
+    INSIGHTS_SHEET,
     LABELS_COLUMNS,
     LABELS_SHEET,
     PLAN_COLUMNS,
@@ -256,6 +258,20 @@ LABELS = [
     ("сегмент", "КИБ", "Крупный и инвестиционный бизнес"),
     ("тип проблемы", "Ошибка", "Техническая ошибка"),
     ("тип проблемы", "Не нашёл", "Не нашёл нужное"),
+]
+
+# Ответ агента инсайтов: ключ и значение — строки `node tools/anomaly_table.mjs` по этому сэмплу (D-49).
+AGENT_INSIGHTS = [
+    (DIP_DAY, "АБМ", "voc", "channel", "Мобильный банк для бизнеса", 4.73,
+     "Критическое снижение ниже плана: просели платежи", "high"),
+    (DIP_DAY, "АБМ", "voc", "trigger", "Отправка платежа", 4.57,
+     "Резкое снижение: платежи уходят дольше обещанного", "high"),
+    (DIP_DAY, "АБМ", "frequency", "problem", "Платёж уходит дольше обещанного", 10,
+     "Всплеск жалоб на сроки платежей", "high"),
+    (DIP_DAY, "НИБ", "voc", "trigger", "Отправка платежа", 4.11,
+     "Та же просадка платежей, что в мобильном банке", "medium"),
+    (date(2026, 5, 29), "АБМ", "voc", "segment", "Крупный и инвестиционный бизнес", 4,
+     "Одна оценка за день — случайное колебание", "low"),
 ]
 
 
@@ -495,6 +511,7 @@ def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
         ],
     )
     add_sheet(LABELS_SHEET, LABELS_COLUMNS, LABELS)
+    add_sheet(INSIGHTS_SHEET, INSIGHT_COLUMNS, AGENT_INSIGHTS)
 
     for sheet in workbook.worksheets:
         for column, width in zip("ABCDEFGHIJKL", (22, 13, 13, 14, 20, 46, 12, 60, 60, 16, 16, 46)):

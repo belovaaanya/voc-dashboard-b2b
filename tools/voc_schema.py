@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
@@ -46,6 +46,15 @@ LABEL_DIMENSIONS = {
     "тип проблемы": "problem_type",
     "проблема": "problem",
 }
+
+# Ответ агента инсайтов: ключ и значение копируются из таблицы аномалий (docs/anomaly-table.md).
+INSIGHTS_SHEET = "insights"
+INSIGHT_COLUMNS = ["date", "channel", "metric", "dimension", "item", "value", "comment", "importance"]
+INSIGHT_DIMENSIONS = {
+    "voc": ["channel", "segment", "trigger", "product"],
+    "frequency": ["channel", "segment", "trigger", "product", "problem_type", "problem"],
+}
+INSIGHT_IMPORTANCE = ["high", "medium", "low"]
 
 OPERATION_SEPARATOR = ";"
 
@@ -98,12 +107,26 @@ class LabelRow:
     label: str | None
 
 
+@dataclass(frozen=True)
+class InsightRow:
+    row: int
+    date: date | None
+    channel: str
+    metric: str
+    dimension: str
+    item: str
+    value: object
+    comment: str | None
+    importance: str | None
+
+
 @dataclass
 class Extract:
     ratings: list[Rating]
     dictionaries: dict[str, dict[str, tuple[str, str]]]
     plan: list[PlanRow]
     labels: list[LabelRow]
+    insights: list[InsightRow] = field(default_factory=list)
 
     @property
     def channels(self) -> list[str]:
@@ -161,6 +184,7 @@ def load(path: str | Path) -> Extract:
     dictionaries: dict[str, dict[str, tuple[str, str]]] = {}
     plan: list[PlanRow] = []
     labels: list[LabelRow] = []
+    insights: list[InsightRow] = []
 
     for sheet in workbook.worksheets:
         header = _header(sheet)
@@ -171,6 +195,9 @@ def load(path: str | Path) -> Extract:
         elif name == LABELS_SHEET:
             _require_header(name, header, LABELS_COLUMNS)
             labels.extend(_read_labels(sheet))
+        elif name == INSIGHTS_SHEET:
+            _require_header(name, header, INSIGHT_COLUMNS)
+            insights.extend(_read_insights(sheet))
         elif name.startswith(DICTIONARY_SHEET_PREFIX):
             _require_header(name, header, DICTIONARY_COLUMNS)
             channel = name[len(DICTIONARY_SHEET_PREFIX):].strip()
@@ -180,13 +207,13 @@ def load(path: str | Path) -> Extract:
         else:
             raise SchemaError(
                 f"лист «{name}»: не лист оценок, не «{DICTIONARY_SHEET_PREFIX}<канал>», "
-                f"не «{PLAN_SHEET}», не «{LABELS_SHEET}»; колонки: {header}"
+                f"не «{PLAN_SHEET}», не «{LABELS_SHEET}», не «{INSIGHTS_SHEET}»; колонки: {header}"
             )
 
     workbook.close()
     if not ratings:
         raise SchemaError("в выгрузке нет ни одного листа оценок")
-    return Extract(ratings, dictionaries, plan, labels)
+    return Extract(ratings, dictionaries, plan, labels, insights)
 
 
 def _require_header(sheet_name: str, header: list[str | None], expected: list[str]) -> None:
@@ -264,4 +291,22 @@ def _read_labels(sheet):
             dimension=dimension,
             code=as_text(cells[1]) or "",
             label=as_text(cells[2]),
+        )
+
+
+def _read_insights(sheet):
+    for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+        if row is None or all(cell is None for cell in row):
+            continue
+        cells = list(row) + [None] * (len(INSIGHT_COLUMNS) - len(row))
+        yield InsightRow(
+            row=number,
+            date=as_date(cells[0]),
+            channel=as_text(cells[1]) or "",
+            metric=as_text(cells[2]) or "",
+            dimension=as_text(cells[3]) or "",
+            item=as_text(cells[4]) or "",
+            value=cells[5],
+            comment=as_text(cells[6]),
+            importance=as_text(cells[7]),
         )

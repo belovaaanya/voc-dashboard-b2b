@@ -129,7 +129,26 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
         }
         for row in extract.plan
     ]
-    return {"channels": extract.channels, "operations": operations, "plan": plan, "labels": labels}
+    insights = [
+        {
+            "date": row.date.isoformat() if row.date else None,
+            "channel": row.channel,
+            "metric": row.metric,
+            "dimension": row.dimension,
+            "item": row.item,
+            "value": row.value,
+            "comment": row.comment,
+            "importance": row.importance,
+        }
+        for row in extract.insights
+    ]
+    return {
+        "channels": extract.channels,
+        "operations": operations,
+        "plan": plan,
+        "labels": labels,
+        "insights": insights,
+    }
 
 
 def find_unmapped(extract: Extract) -> set[tuple[str, str]]:

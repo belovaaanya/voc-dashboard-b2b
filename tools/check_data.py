@@ -26,7 +26,7 @@ from collections import Counter, defaultdict
 from fractions import Fraction
 from pathlib import Path
 
-from voc_schema import MARKS, SEGMENTS, Extract, SchemaError, load
+from voc_schema import INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, SEGMENTS, Extract, SchemaError, load
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
 
@@ -231,6 +231,37 @@ def check_labels(extract: Extract) -> list[str]:
                 f"labels:{row.row}: подпись для ({row.dimension}, {row.code}) уже задана"
             )
         seen.add((row.dimension, row.code))
+    return problems
+
+
+def check_insight_rows(extract: Extract) -> list[str]:
+    """Строка ответа агента обязана ссылаться на строку таблицы аномалий.
+
+    Дашборд сопоставляет ответ с аномалией по ключу и значению (`D-49`): строка с
+    опечаткой в ключе не упадёт в браузере, а молча останется без комментария.
+    """
+    problems = []
+    seen = set()
+    for row in extract.insights:
+        where = f"insights:{row.row}"
+        if row.date is None:
+            problems.append(f"{where}: пустая или нечитаемая дата")
+        if row.channel not in extract.channels:
+            problems.append(f"{where}: канал «{row.channel}» не встречается в оценках")
+        if row.dimension not in INSIGHT_DIMENSIONS.get(row.metric, []):
+            problems.append(f"{where}: metric «{row.metric}» с dimension «{row.dimension}» в таблице аномалий не бывает")
+        if not row.item:
+            problems.append(f"{where}: пустой item")
+        if isinstance(row.value, bool) or not isinstance(row.value, (int, float)):
+            problems.append(f"{where}: value не число ({row.value!r})")
+        if not row.comment:
+            problems.append(f"{where}: пустой comment")
+        if row.importance not in INSIGHT_IMPORTANCE:
+            problems.append(f"{where}: importance «{row.importance}», ожидалось одно из {INSIGHT_IMPORTANCE}")
+        key = (row.date, row.channel, row.metric, row.dimension, row.item)
+        if key in seen:
+            problems.append(f"{where}: ответ на эту аномалию уже есть выше")
+        seen.add(key)
     return problems
 
 
@@ -626,6 +657,12 @@ def check_label_gaps(extract: Extract) -> list[str]:
     return ["у всех кодов есть подпись — fallback D-02 непроверяем"]
 
 
+def check_agent_sample(extract: Extract) -> list[str]:
+    """Без ответа агента на Pages не видно, как его комментарий заменяет правило (`D-49`)."""
+    days = {row.date.isoformat() for row in extract.insights if row.date}
+    return [] if DIP_DAY in days else [f"в листе insights нет ответа агента на просадку {DIP_DAY}"]
+
+
 def check_verbatim(extract: Extract) -> list[str]:
     """Прямая речь обязана содержать длинный и многострочный комментарий —
     на коротких одинаковых фразах перенос и обрезка не проверяются."""
@@ -653,6 +690,7 @@ EXTRACT_CHECKS = [
     ("unmapped-trigger", check_dictionary_join),
     ("plan-rows", check_plan_rows),
     ("labels", check_labels),
+    ("insight-rows", check_insight_rows),
 ]
 
 SAMPLE_CHECKS = [
@@ -672,6 +710,7 @@ SAMPLE_CHECKS = [
     ("blank-markup", check_blank_markup),
     ("label-gaps", check_label_gaps),
     ("verbatim", check_verbatim),
+    ("agent-sample", check_agent_sample),
 ]
 
 ALL_CHECKS = dict(EXTRACT_CHECKS + SAMPLE_CHECKS)

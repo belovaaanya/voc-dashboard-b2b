@@ -53,6 +53,7 @@ def copy_of(extract: vs.Extract) -> vs.Extract:
         dictionaries={channel: dict(mapping) for channel, mapping in extract.dictionaries.items()},
         plan=list(extract.plan),
         labels=list(extract.labels),
+        insights=list(extract.insights),
     )
 
 
@@ -160,6 +161,18 @@ def break_labels(extract):
     extract.labels.append(replace(extract.labels[0], row=99))
 
 
+def break_insight_importance(extract):
+    extract.insights[0] = replace(extract.insights[0], importance="urgent")
+
+
+def break_insight_key(extract):
+    extract.insights[0] = replace(extract.insights[0], metric="voc", dimension="problem")
+
+
+def break_insight_duplicate(extract):
+    extract.insights.append(replace(extract.insights[0], row=99, comment="Другой вывод"))
+
+
 # --- поломки обещаний сэмпла ------------------------------------------------
 
 
@@ -261,6 +274,10 @@ def break_label_gaps(extract):
     ]
 
 
+def break_agent_sample(extract):
+    extract.insights = [row for row in extract.insights if row.date.isoformat() != cd.DIP_DAY]
+
+
 def break_verbatim(extract):
     extract.ratings = [
         replace(rating, client_comment="Коротко.") if rating.client_comment else rating
@@ -277,6 +294,9 @@ CASES = [
     ("unmapped-trigger", break_unmapped_trigger),
     ("plan-rows", break_plan_rows),
     ("labels", break_labels),
+    ("insight-rows", break_insight_importance),
+    ("insight-rows", break_insight_key),
+    ("insight-rows", break_insight_duplicate),
     ("voc-anchor", break_voc_anchor_mean),
     ("voc-anchor", break_voc_anchor_count),
     ("period-coverage", break_period_coverage),
@@ -293,6 +313,7 @@ CASES = [
     ("blank-markup", break_blank_markup),
     ("label-gaps", break_label_gaps),
     ("verbatim", break_verbatim),
+    ("agent-sample", break_agent_sample),
 ]
 
 
