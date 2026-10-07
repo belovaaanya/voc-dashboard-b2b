@@ -10,14 +10,15 @@ function cleanPage(overrides = {}) {
   return {
     charts: [{
       block: 'Динамика VOC',
-      svg: rect(0, 0, 1000, 220),
+      frame: rect(0, 0, 1000, 220),
       yLabels: [{ text: '4,90', rect: rect(0, 10, 20, 10) }, { text: '4,80', rect: rect(0, 60, 20, 10) }],
       axisLabels: [{ text: '4,90', rect: rect(0, 10, 20, 10) }],
-      pointLabels: [{ text: '4,91', rect: rect(100, 40, 20, 10) }, { text: '4,85', rect: rect(160, 40, 20, 10) }],
+      pointLabels: [{ text: '4,91', x: 70, rect: rect(100, 40, 20, 10) }, { text: '4,85', x: 130, rect: rect(160, 40, 20, 10) }],
       plot: { x: 0, y: 0, width: 900, height: 180 },
       plotRect: rect(40, 4, 900, 180),
-      markers: [{ cx: 10, cy: 90, r: 4, label: '01.05.26', rect: rect(46, 90, 8, 8) }, { cx: 30, cy: 90, r: 4, label: '02.05.26', rect: rect(50, 90, 8, 8) }],
+      markers: [{ cx: 10, cy: 90, r: 4, stroke: 2, label: '01.05.26', rect: rect(46, 90, 8, 8) }, { cx: 30, cy: 90, r: 4, stroke: 2, label: '02.05.26', rect: rect(50, 90, 8, 8) }],
     }],
+    errors: [],
     truncated: [],
     baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 300 }, { text: '4,87', bottom: 300.4 }] }],
     header: [rect(0, 40, 250, 49), rect(260, 42.5, 800, 44)],
@@ -51,10 +52,12 @@ test('каждая проверка ловит свой дефект', () => {
   const cases = [
     ['axis-overlap', { charts: [{ ...chart, yLabels: [{ text: '2,95', rect: rect(0, 10, 20, 10) }, { text: '3,00', rect: rect(0, 14, 20, 10) }] }] }],
     ['axis-clipped', { charts: [{ ...chart, axisLabels: [{ text: '5,00', rect: rect(0, -4, 20, 10) }] }] }],
-    ['marker-clipped', { charts: [{ ...chart, markers: [{ cx: 0, cy: 90, r: 4, label: '01.05.26', rect: rect(36, 90, 8, 8) }] }] }],
-    ['label-overlap', { charts: [{ ...chart, pointLabels: [{ text: '4,95', rect: rect(100, 40, 20, 10) }, { text: '4,96', rect: rect(110, 42, 20, 10) }] }] }],
-    ['label-overlap', { charts: [{ ...chart, pointLabels: [{ text: '4,91', rect: rect(44, 86, 20, 10) }] }] }],
-    ['label-clipped', { charts: [{ ...chart, pointLabels: [{ text: '4,91', rect: rect(930, 40, 20, 10) }] }] }],
+    ['marker-clipped', { charts: [{ ...chart, markers: [{ cx: 0, cy: 90, r: 4, stroke: 2, label: '01.05.26', rect: rect(36, 90, 8, 8) }] }] }],
+    ['marker-clipped', { charts: [{ ...chart, markers: [{ cx: 4, cy: 90, r: 4, stroke: 2, label: '01.05.26', rect: rect(40, 90, 8, 8) }] }] }],
+    ['label-overlap', { charts: [{ ...chart, pointLabels: [{ text: '4,95', x: 70, rect: rect(100, 40, 20, 10) }, { text: '4,96', x: 80, rect: rect(110, 42, 20, 10) }] }] }],
+    ['label-overlap', { charts: [{ ...chart, pointLabels: [{ text: '4,91', x: 10, rect: rect(44, 86, 20, 10) }] }] }],
+    ['label-clipped', { charts: [{ ...chart, pointLabels: [{ text: '4,91', x: 900, rect: rect(930, 40, 20, 10) }] }] }],
+    ['render-error', { errors: ['Инсайты'] }],
     ['truncated', { truncated: [{ block: 'Главный вывод', text: 'Рост поддерживают: Вход в приложение' }] }],
     ['baseline', { baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 305 }, { text: '4,83', bottom: 279 }] }] }],
     ['header-rows', { header: [rect(0, 40, 250, 49), rect(0, 101, 800, 44)] }],
@@ -67,9 +70,16 @@ test('каждая проверка ловит свой дефект', () => {
 
 test('маркер на краю не срезан, если клип области построения шире её на запас', () => {
   const chart = cleanPage().charts[0];
-  const edgeMarker = { cx: 0, cy: 0, r: 4, label: '01.05.26', rect: rect(36, 0, 8, 8) };
+  const edgeMarker = { cx: 0, cy: 0, r: 4, stroke: 4, label: '01.05.26', rect: rect(36, 0, 8, 8) };
   assert.deepEqual(checks(cleanPage({ charts: [{ ...chart, markers: [edgeMarker], plot: { x: -8, y: -8, width: 916, height: 196 } }] })), []);
   assert.deepEqual(checks(cleanPage({ charts: [{ ...chart, markers: [edgeMarker] }] })), ['marker-clipped']);
+});
+
+test('подпись на своём маркере отличается от подписи на соседнем', () => {
+  const chart = cleanPage().charts[0];
+  const detail = (pointLabels) => findings(cleanPage({ charts: [{ ...chart, markers: chart.markers.slice(0, 1), pointLabels }] }))[0].detail;
+  assert.match(detail([{ text: '5,00', x: 10, rect: rect(44, 86, 20, 10) }]), /на своём маркере 1, на соседнем элементе 0/);
+  assert.match(detail([{ text: '5,00', x: 70, rect: rect(44, 86, 20, 10) }]), /на своём маркере 0, на соседнем элементе 1/);
 });
 
 test('состояния аудита строятся от периода выгрузки', () => {

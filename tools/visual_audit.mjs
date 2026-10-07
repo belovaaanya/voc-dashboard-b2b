@@ -108,10 +108,11 @@ async function launchChrome() {
 }
 
 const READY = `(async () => {
-  for (let attempt = 0; attempt < 150; attempt += 1) {
-    if (document.querySelector('.card') && !document.querySelector('.state--loading')) break;
+  const ready = () => document.querySelector('.card') && !document.querySelector('.state--loading');
+  for (let attempt = 0; attempt < 150 && !ready(); attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
+  if (!ready()) throw new Error('страница не дошла до отрисовки за 15 с');
   await document.fonts.ready;
   return true;
 })()`;
@@ -156,22 +157,31 @@ function collect() {
     return { left: start.x + scrollX, top: start.y + scrollY, right: end.x + scrollX, bottom: end.y + scrollY };
   };
 
+  /* Подпись срезает ближайший контейнер с overflow, а не сам svg (у него overflow: visible) */
+  const clipFrame = (node) => {
+    for (let current = node; current; current = current.parentElement) {
+      if (getComputedStyle(current).overflow !== 'visible') return current;
+    }
+    return document.documentElement;
+  };
+
   const charts = [...document.querySelectorAll('.chart-svg')].filter(visible).map((svg) => {
     const plot = svg.querySelector('.chart-plot');
     const clipId = plot?.getAttribute('clip-path')?.match(/#([^)]+)/)?.[1];
     const clipRect = clipId ? document.getElementById(clipId)?.querySelector('rect') : null;
     return {
       block: blockOf(svg),
-      svg: box(svg),
+      frame: box(clipFrame(svg)),
       yLabels: [...svg.querySelectorAll('.chart-axis-label--y')].map((node) => ({ text: text(node), rect: box(node) })),
       axisLabels: [...svg.querySelectorAll('.chart-axis-label')].map((node) => ({ text: text(node), rect: box(node) })),
-      pointLabels: [...svg.querySelectorAll('.chart-point-label')].map((node) => ({ text: text(node), rect: box(node) })),
+      pointLabels: [...svg.querySelectorAll('.chart-point-label')].map((node) => ({ text: text(node), x: Number(node.getAttribute('x')), rect: box(node) })),
       plot: clipBounds(clipRect),
       plotRect: plotBox(plot, clipRect),
       markers: [...svg.querySelectorAll('.chart-point')].map((node) => ({
         cx: Number(node.getAttribute('cx')),
         cy: Number(node.getAttribute('cy')),
         r: Number(node.getAttribute('r')),
+        stroke: Number.parseFloat(getComputedStyle(node).strokeWidth) / node.getScreenCTM().a,
         label: node.getAttribute('aria-label')?.split(':')[0] ?? '',
         rect: box(node),
       })),
@@ -216,7 +226,8 @@ function collect() {
       };
     });
 
-  return { charts, truncated, baselines, header, rows, textStyles };
+  const errors = [...document.querySelectorAll('.state--error')].map(blockOf);
+  return { errors, charts, truncated, baselines, header, rows, textStyles };
 }
 
 async function auditState(browser, origin, state, width, out) {

@@ -5,11 +5,12 @@
 
 export const CHECKS = {
   'axis-overlap': { bug: 'B-01', title: 'подписи оси Y налезают друг на друга' },
-  'axis-clipped': { bug: 'B-02', title: 'подпись оси выходит за край графика' },
+  'axis-clipped': { bug: 'B-02', title: 'подпись оси срезана контейнером графика' },
   'marker-clipped': { bug: 'B-02', title: 'маркер точки срезан краем области построения' },
   'label-overlap': { bug: 'B-03', title: 'подпись значения налезает на другую подпись или маркер' },
   'label-clipped': { bug: 'B-03', title: 'подпись значения срезана краем области построения' },
   truncated: { bug: null, title: 'текст обрезан многоточием' },
+  'render-error': { bug: null, title: 'блок отрисовался с ошибкой — его измерения не проверены' },
   baseline: { bug: 'B-08', title: 'базовые линии значений в строке карточек не совпадают' },
   'header-rows': { bug: 'B-10', title: 'шапка распалась на несколько строк' },
   'row-bottoms': { bug: 'B-11', title: 'нижние края колонок строки не совпадают' },
@@ -66,30 +67,35 @@ function sample(pairs) {
   return `${pairs.length} пар, например «${left.text}» и «${right.text}»`;
 }
 
+/* Подпись стоит над своей точкой по x — так отличаем «на своём маркере» от «на соседнем» */
+function labelSample(pairs) {
+  const own = pairs.filter(([left, right]) => left.marker !== right.marker && Math.abs(left.x - right.x) < PIXEL / 2).length;
+  return `${sample(pairs)}; на своём маркере ${own}, на соседнем элементе ${pairs.length - own}`;
+}
+
 function chartFindings(chart) {
   const found = [];
   const axisPairs = overlappingPairs(chart.yLabels);
   if (axisPairs.length) found.push({ check: 'axis-overlap', block: chart.block, detail: sample(axisPairs) });
 
-  const clippedLabels = chart.axisLabels.filter(({ rect }) => isOutside(rect, chart.svg));
+  const clippedLabels = chart.axisLabels.filter(({ rect }) => isOutside(rect, chart.frame));
   if (clippedLabels.length) {
     found.push({ check: 'axis-clipped', block: chart.block, detail: clippedLabels.map(({ text }) => `«${text}»`).join(', ') });
   }
 
   const { x, y, width, height } = chart.plot;
   const plot = { left: x, top: y, right: x + width, bottom: y + height };
-  const clippedMarkers = chart.markers.filter(({ cx, cy, r }) => isOutside(
-    { left: cx - r, top: cy - r, right: cx + r, bottom: cy + r },
-    plot,
-  ));
+  const clippedMarkers = chart.markers.filter(({ cx, cy, r, stroke }) => {
+    const reach = r + stroke / 2;
+    return isOutside({ left: cx - reach, top: cy - reach, right: cx + reach, bottom: cy + reach }, plot);
+  });
   if (clippedMarkers.length) {
     found.push({ check: 'marker-clipped', block: chart.block, detail: clippedMarkers.map(({ label }) => label).join(', ') });
   }
 
-  const markerBoxes = chart.markers.map(({ label, rect }) => ({ text: `маркер ${label}`, rect }));
-  const labelPairs = overlappingPairs([...chart.pointLabels, ...markerBoxes])
-    .filter(([left, right]) => !(left.text.startsWith('маркер ') && right.text.startsWith('маркер ')));
-  if (labelPairs.length) found.push({ check: 'label-overlap', block: chart.block, detail: sample(labelPairs) });
+  const markerBoxes = chart.markers.map(({ cx, label, rect }) => ({ text: `маркер ${label}`, x: cx, marker: true, rect }));
+  const labelPairs = overlappingPairs([...chart.pointLabels, ...markerBoxes]).filter(([left, right]) => !(left.marker && right.marker));
+  if (labelPairs.length) found.push({ check: 'label-overlap', block: chart.block, detail: labelSample(labelPairs) });
 
   const clippedPointLabels = chart.plotRect ? chart.pointLabels.filter(({ rect }) => isOutside(rect, chart.plotRect)) : [];
   if (clippedPointLabels.length) {
@@ -99,7 +105,8 @@ function chartFindings(chart) {
 }
 
 export function findings(measure) {
-  const found = measure.charts.flatMap(chartFindings);
+  const found = measure.errors.map((block) => ({ check: 'render-error', block, detail: 'карточка в состоянии ошибки' }));
+  found.push(...measure.charts.flatMap(chartFindings));
 
   for (const item of measure.truncated) {
     found.push({ check: 'truncated', block: item.block, detail: `«${item.text}»` });
