@@ -49,6 +49,14 @@
   height: var(--icon-size);
 }
 
+.delta--plain {
+  color: var(--color-text-strong);
+}
+
+.delta--plain .delta__arrow {
+  color: var(--tone);
+}
+
 .delta--lg .delta__arrow {
   width: var(--icon-size-lg);
   height: var(--icon-size-lg);

@@ -14,7 +14,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-2);
-  border: var(--divider-width) solid color-mix(in srgb, var(--tone) var(--tone-rim), transparent);
+  border: var(--hairline) solid color-mix(in srgb, var(--tone) var(--tone-rim), transparent);
   border-radius: var(--radius-card-nested);
   background: var(--color-surface-sunken);
 }

@@ -46,7 +46,7 @@ function problemCard(item) {
   const head = element('div', 'verbatim-card__head');
   head.append(tag(item.category, impactTone));
   const share = element('span', 'verbatim-card__share');
-  share.append(delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone }), element('small', null, 'Доля от ОС'));
+  share.append(delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone, plain: true }), element('small', null, 'Доля от ОС'));
   head.append(share);
 
   const quote = element('blockquote', 'verbatim-card__quote', `“${item.quote}”`);

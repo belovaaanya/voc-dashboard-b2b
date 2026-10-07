@@ -71,9 +71,9 @@ test('C-05 легенда: форма индикатора повторяет о
   assert.throws(() => legendItem('VOC', 'positive', 'arrow'));
 });
 
-test('C-05 sparkline: одиночная точка видна кружком, линия — по участкам без пропусков', () => {
+test('C-05 sparkline: линия — по участкам без пропусков, каждая точка ряда — кружком, пропуск — без кружка', () => {
   const svg = sparkline([4.8, null, 4.7, 4.9], { tone: 'negative' });
-  assert.deepEqual(svg.children.map((child) => child.tag), ['path', 'circle']);
+  assert.deepEqual(svg.children.map((child) => child.tag), ['path', 'circle', 'circle', 'circle']);
   assert.equal(toneOf(svg), 'tone--negative');
 });
 
