@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ABOVE, BELOW, bandVerdicts, compareAnomalies, detectAnomalies, isWorkingDay } from '../site/js/anomalies.js';
+import { ABOVE, ANOMALY_BAND_WIDTH, BELOW, bandVerdicts, compareAnomalies, detectAnomalies, isWorkingDay } from '../site/js/anomalies.js';
 import { customPeriod } from '../site/js/period.js';
 import { rating } from './helpers/ratings.js';
 
 const close = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-9, `${label}: ${actual} ≠ ${expected}`);
 
-test('AN-1 day outside mean ± sample std of the window SHOULD be an anomaly, inside SHOULD not', () => {
+test('AN-1 day outside mean ± √2 sample std of the window SHOULD be an anomaly, inside SHOULD not', () => {
   const verdicts = bandVerdicts([4, 5, 4, 5, 3]);
 
   assert.equal(verdicts[0], null);
@@ -18,11 +18,18 @@ test('AN-1 day outside mean ± sample std of the window SHOULD be an anomaly, in
   const day = verdicts[4];
   close(day.mean, 4.5, 'mean');
   close(day.std, Math.sqrt(1 / 3), 'std выборочное, n − 1');
-  close(day.low, 4.5 - Math.sqrt(1 / 3), 'low');
+  close(day.low, 4.5 - Math.SQRT2 * Math.sqrt(1 / 3), 'low: ширина коридора √2·σ');
   close(day.delta, -1.5, 'delta');
   close(day.deviation, -1.5 / Math.sqrt(1 / 3), 'deviation');
   assert.equal(day.direction, BELOW);
   assert.equal(day.windowValues, 4);
+});
+
+test('AN-1b default width SHOULD be √2·σ: a day beyond σ but within √2·σ is not an anomaly', () => {
+  const series = [4, 5, 4, 5, 3.8];
+  assert.equal(ANOMALY_BAND_WIDTH, Math.SQRT2);
+  assert.equal(bandVerdicts(series)[4].direction, null);
+  assert.equal(bandVerdicts(series, { width: 1 })[4].direction, BELOW);
 });
 
 test('AN-2 window SHOULD take only the previous days and skip days without data', () => {

@@ -63,7 +63,7 @@ test('AT-2 rows SHOULD follow the column contract, round as the dashboard and ca
   const voc = find('АБМ', 'voc', 'channel', '2026-05-01');
   assert.deepEqual(
     [voc.value, voc.mean_10d, voc.std_10d, voc.band_low, voc.band_high, voc.delta, voc.deviation],
-    [4.25, 4.78, 0.24, 4.55, 5, -0.53, -2.3],
+    [4.25, 4.78, 0.24, 4.45, 5, -0.53, -2.3],
   );
   assert.deepEqual([voc.plan_min, voc.plan_max, voc.plan_status, voc.ratings, voc.window_days], [4.5, 4.9, 'below', 4, 10]);
   assert.equal(table.find((entry) => entry.item === 'ММБ' && entry.metric === 'voc' && entry.date === '2026-05-01').value, 4.33);
@@ -81,20 +81,20 @@ test('AT-3 summary SHOULD read as a sentence with labels, units, sigma sign, str
   const voc = find('АБМ', 'voc', 'channel', '2026-05-01');
   assert.equal(
     voc.summary,
-    'Мобильный банк, канал целиком, 01.05.26: VOC 4,25 ниже коридора 4,55–5,00 ' +
+    'Мобильный банк, канал целиком, 01.05.26: VOC 4,25 ниже коридора 4,45–5,00 ' +
       '(среднее за 10 рабочих дней 4,78; -0,53, -2,3σ); ниже плана 4,50–4,90; 4 оценки за день',
   );
 
   const frequency = find('АБМ', 'frequency', 'problem', '2026-05-01');
   assert.equal(
     frequency.summary,
-    'Мобильный банк, проблема «Выписка не формируется», 01.05.26: 3 оценки выше коридора 0,0–1,0 ' +
-      '(среднее за 10 рабочих дней 0,5; +2,5, +4,7σ); 2-й рабочий день подряд; всего за день 4 оценки в канале',
+    'Мобильный банк, проблема «Выписка не формируется», 01.05.26: 3 оценки выше коридора 0,0–1,2 ' +
+      '(среднее за 10 рабочих дней 0,5; +2,5, +4,7σ); всего за день 4 оценки в канале',
   );
 
   const streak = find('АБМ', 'frequency', 'problem', '2026-05-04');
-  assert.equal(streak.streak_days, 3, 'серия с 30.04, выходные между пятницей и понедельником её не рвут');
-  assert.match(streak.summary, /3-й рабочий день подряд/);
+  assert.equal(streak.streak_days, 2, 'выходные между пятницей и понедельником серию не рвут');
+  assert.match(streak.summary, /2-й рабочий день подряд/);
 
   const flat = table.find((entry) => entry.channel === 'АБМ' && entry.metric === 'voc' && entry.item === 'КИБ' && entry.date === '2026-05-01');
   assert.equal(flat.window_days, 3);
