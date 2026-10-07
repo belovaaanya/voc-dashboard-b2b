@@ -1,7 +1,9 @@
 /* ── Сегментный переключатель (C-03, Figma 3204:2881, каналы — 3204:2686) ── */
 
 /* По ширине содержимого: в колонке не растягивается */
+/* Своя группа наложения: едущая рамка выбора — над фоном переключателя, но под текстом всех табов */
 .segmented {
+  isolation: isolate;
   display: inline-flex;
   flex: 0 0 auto;
   width: fit-content;
@@ -21,6 +23,7 @@
   height: var(--tab-height);
   min-width: var(--space-8);
   padding: 0 var(--space-2);
+  position: relative;
   border: var(--hairline) solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -28,6 +31,7 @@
   font: var(--type-caption);
   white-space: nowrap;
   cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard);
 }
 
 /* Ширина под акцентное начертание заранее: выбор таба не сдвигает соседей */
@@ -63,12 +67,20 @@
   color: var(--color-text-strong);
 }
 
-/* Выбранный таб отличается рамкой и начертанием, а не только цветом (D-26) */
+/* Выбранный таб отличается рамкой и начертанием, а не только цветом (D-26); рамка — отдельный слой, чтобы переезжать между табами (D-56) */
 .segmented__tab[aria-selected='true'] {
-  border-color: var(--color-card-border);
-  background: var(--tab-active-surface);
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
+}
+
+.segmented__tab[aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: var(--hairline) solid var(--color-card-border);
+  border-radius: inherit;
+  background: var(--tab-active-surface);
 }
 
 .segmented--lg .segmented__tab::after,

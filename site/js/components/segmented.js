@@ -1,14 +1,19 @@
 /* Сегментный переключатель (C-03): одна сборка на все табы дашборда — каналы, масштаб, виды, сортировки */
 
 import { element, withFullLabel } from '../dom.js';
+import { reveal, slideSelection } from '../motion.js';
 
 const STEPS = { ArrowRight: 1, ArrowLeft: -1 };
+
+function selectedTab(host, label) {
+  const group = [...host.querySelectorAll('.segmented[role="tablist"]')].find((node) => node.getAttribute('aria-label') === label);
+  return group?.querySelector('[aria-selected="true"]');
+}
 
 /* Перерисованный блок уносит нажатый таб из DOM: фокус получает выбранный таб того же переключателя в той же карточке */
 function restoreFocus(host, label, tab) {
   if (tab.isConnected || !host?.isConnected) return;
-  const group = [...host.querySelectorAll('.segmented[role="tablist"]')].find((node) => node.getAttribute('aria-label') === label);
-  group?.querySelector('[aria-selected="true"]')?.focus();
+  selectedTab(host, label)?.focus();
 }
 
 export function targetIndex(event, index, count) {
@@ -32,8 +37,13 @@ export function segmented({ label, options, selected, onSelect, size = 'sm' }) {
       return;
     }
     const host = group.closest('.card, #header');
+    const from = group.querySelector('[aria-selected="true"]')?.getBoundingClientRect?.();
     onSelect(options[index].value);
     restoreFocus(host, label, origin);
+    if (!host?.isConnected) return;
+    /* Рамка выбора переезжает к новому табу; своё содержимое карточки проявляется, а перестройку дашборда проявляет main.js (D-56) */
+    slideSelection(from, selectedTab(host, label));
+    if (host.classList.contains('card')) reveal(host.querySelectorAll(':scope > .card__body'));
   };
 
   options.forEach((option, index) => {

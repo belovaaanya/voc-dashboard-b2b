@@ -232,6 +232,15 @@ const { rows, previous, period, previousPeriod } = context.select({
 той же карточке; повторный выбор того же таба `onSelect` не вызывает — в истории
 браузера не копятся одинаковые записи.
 
+**Движение** (`D-56`) — модуль `js/motion.js`: `slideSelection` переносит рамку
+выбора таба (`::before` выбранного таба) от прошлого таба к новому,
+`reveal` проявляет перестроенное содержимое, `revealDashboard` — все карточки
+после смены состояния в `main.js`. Длительность и кривая — токены
+`--motion-fast`, `--motion-base`, `--ease-standard`. При
+`prefers-reduced-motion: reduce` движения нет: CSS гасит анимации и переходы,
+JS не запускает свои. Визуальная сверка снимает страницу с этим режимом, чтобы
+не поймать карточку на середине проявления. Проверка — `test/motion.test.js`.
+
 **Индикаторы** — модули `js/components/`: `delta`, `statusDot`, `tag`, `badge`,
 `legendItem` и `legendList`, `sparkline` (`C-04`, `C-05`). Блок передаёт текст
 и тон (`positive`, `negative`, `neutral`; для легенды heatmap — тоны подсветки),

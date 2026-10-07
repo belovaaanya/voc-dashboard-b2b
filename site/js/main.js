@@ -29,6 +29,7 @@ import { hasRole, loadRatings, loadReference, loadSource, loadVerbatim as loadVe
 import { groupBy } from './metrics.js';
 import { defaultPeriod } from './period.js';
 import { createSelector } from './selection.js';
+import { revealDashboard } from './motion.js';
 import { focusInPeriod, onStateChange, readState, syncState, toSearch, withFilter, writeState } from './url-state.js';
 import { validateVerbatim } from './verbatim.js';
 
@@ -135,9 +136,11 @@ function main() {
         const select = createSelector({ rows, state, period, dimensions, reference });
         const current = select();
 
+        /* Действие пользователя перестраивает весь дашборд — карточки мягко проявляются (D-56); popstate и догрузка — без движения */
         const setState = (next) => {
           writeState(next);
           renderSafely(next);
+          revealDashboard();
         };
 
         const context = {

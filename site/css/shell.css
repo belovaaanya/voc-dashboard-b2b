@@ -25,6 +25,16 @@ body {
   font: var(--type-text);
 }
 
+/* Без движения по просьбе системы: смысл от анимаций не зависит (D-56) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 :focus-visible {
   outline: var(--focus-ring) solid var(--color-positive);
   outline-offset: 2px;
@@ -363,6 +373,7 @@ body {
   color: var(--color-text-secondary);
   font: var(--type-caption);
   cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .filters__control[aria-expanded='true'] {
@@ -428,6 +439,18 @@ body {
   border-radius: var(--radius-control);
   background: var(--color-surface);
   box-shadow: 0 var(--space-4) var(--space-10) var(--color-bg);
+}
+
+/* Popover проявляется у своего контрола: показ из display: none перезапускает анимацию (D-56) */
+.control-popover:not([hidden]) {
+  animation: popover-in var(--motion-fast) var(--ease-standard);
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-1)));
+  }
 }
 
 .control-popover[hidden] {

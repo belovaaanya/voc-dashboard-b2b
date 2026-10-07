@@ -107,6 +107,11 @@
   --ai-badge-surface: radial-gradient(circle at 42% 46%, rgba(157, 157, 182, 0.16), rgba(20, 22, 27, 0) 70%);
   --shadow-inset: inset 0 4px 4px rgba(0, 0, 0, 0.16);
   --hairline: 0.5px;
+
+  /* Движение подтверждает действие, смысла не несёт (D-56) */
+  --motion-fast: 160ms;
+  --motion-base: 220ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --action-width: 48px;
   --icon-size: 16px;
   --icon-size-lg: 22px;

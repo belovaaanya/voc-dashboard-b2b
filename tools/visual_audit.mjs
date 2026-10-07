@@ -360,6 +360,8 @@ function collect() {
 
 async function auditState(browser, origin, state, width, out) {
   await browser.send('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  /* Снимок не должен поймать карточку на середине проявления (D-56) */
+  await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await browser.send('Page.navigate', { url: `${origin}/${state.query}` });
   await sleep(300);
   await browser.evaluate(READY);
