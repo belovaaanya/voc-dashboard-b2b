@@ -2,10 +2,16 @@ import { EMPTY } from '../block.js';
 import { distributionForDisplay } from '../distribution.js';
 import { element } from '../dom.js';
 import { formatCount, formatShare } from '../format.js';
+import { withStars } from '../icons.js';
 
 function ratingLabel(mark, count, share) {
   return `${mark} звёзд: ${formatShare(share)}, ${formatCount(count)} оценок`;
 }
+
+const appendStars = (node, text) => {
+  node.append(...withStars(text));
+  return node;
+};
 
 function distributionRow({ mark, count, share }) {
   const row = element('div', `distribution-row distribution-row--${mark}`);
@@ -21,7 +27,7 @@ function distributionRow({ mark, count, share }) {
   track.append(fill);
 
   row.append(
-    element('span', 'distribution-row__mark', `${mark}★`),
+    appendStars(element('span', 'distribution-row__mark'), `${mark}★`),
     track,
     element('span', 'distribution-row__share', formatShare(share)),
   );

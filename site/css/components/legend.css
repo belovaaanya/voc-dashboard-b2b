@@ -1,0 +1,24 @@
+/* ── Легенда (C-05, Figma 3204:2883) ───────────────────────────────── */
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-secondary);
+  font: var(--type-caption-strong);
+  white-space: nowrap;
+}
+
+.legend-item__marker {
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: var(--legend-marker-size);
+  height: var(--legend-marker-size);
+  place-items: center;
+}
+
+.legend-item__dot {
+  width: var(--status-dot-size-sm);
+  height: var(--status-dot-size-sm);
+  border-radius: var(--radius-pill);
+  background: var(--tone);
+}

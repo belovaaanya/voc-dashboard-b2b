@@ -49,40 +49,14 @@
   gap: var(--space-2);
 }
 
-.verbatim-card__tag {
-  overflow: hidden;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--space-1);
-  background: color-mix(in srgb, var(--verbatim-accent) 12%, transparent);
-  color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .verbatim-card__share {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-items: end;
-  color: var(--color-neutral);
-  font: var(--type-caption);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   white-space: nowrap;
-}
-
-.verbatim-card__share strong {
-  font: var(--type-caption-strong);
-}
-
-.verbatim-card__share--up {
-  color: var(--color-negative);
-}
-
-.verbatim-card__share--down {
-  color: var(--color-positive);
 }
 
 .verbatim-card__share small {
-  grid-column: 1 / -1;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
 }
@@ -102,21 +76,6 @@
 .verbatim-card__impact {
   color: var(--color-text-secondary);
   font: var(--type-caption);
-}
-
-.verbatim-sparkline {
-  width: 91px;
-  height: var(--space-8);
-  overflow: visible;
-}
-
-.verbatim-sparkline__line {
-  fill: none;
-  stroke: var(--verbatim-accent);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: var(--divider-width);
-  vector-effect: non-scaling-stroke;
 }
 
 .verbatim-card__impact strong {

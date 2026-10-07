@@ -8,7 +8,7 @@
 
 import { element } from './dom.js';
 import { formatDateRange } from './format.js';
-import { icon } from './icons.js';
+import { icon, withStars } from './icons.js';
 
 export const LOADING = 'loading';
 export const EMPTY = 'empty';
@@ -102,7 +102,8 @@ export function createBlock({ title, modifier }) {
   }
 
   const head = element('div', 'card__head');
-  const heading = element('h2', 'card__title', title);
+  const heading = element('h2', 'card__title');
+  heading.append(...withStars(title));
   const tools = element('div', 'card__tools');
   head.append(heading, tools);
 
@@ -112,7 +113,7 @@ export function createBlock({ title, modifier }) {
   return {
     element: card,
     setTitle(text) {
-      heading.textContent = text;
+      heading.replaceChildren(...withStars(text));
     },
     isExpanded: () => card.classList.contains('is-expanded'),
     setExpanded,

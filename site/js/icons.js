@@ -1,25 +1,38 @@
 /* Иконки интерфейса: линия цветом текста, сетка 16 — как контурные иконки макета (Figma 3204:2866) */
 
-import { svgNode } from './dom.js';
+import { element, svgNode } from './dom.js';
 
 const PATHS = {
   calendar: ['M3 4.5h10v8.5H3z', 'M3 7.5h10', 'M5.5 3v3', 'M10.5 3v3'],
   expand: ['M5 11 11 5', 'M6.5 5H11v4.5'],
   collapse: ['M11 5 5 11', 'M9.5 11H5V6.5'],
+  'trend-up': ['M4.5 11.5 11.5 4.5', 'M6 4.5h5.5V10'],
+  'trend-down': ['M4.5 4.5 11.5 11.5', 'M11.5 6v5.5H6'],
+  'trend-flat': ['M3.5 8h9', 'M9 4.5 12.5 8 9 11.5'],
 };
 
-const SPARKLE = 'M8 2 9.3 6.7 14 8 9.3 9.3 8 14 6.7 9.3 2 8 6.7 6.7Z';
+/* Залитые формы: в контуре звезда и искра на размере подписи читаются хуже */
+const FILLED = {
+  sparkle: 'M8 2 9.3 6.7 14 8 9.3 9.3 8 14 6.7 9.3 2 8 6.7 6.7Z',
+  star: 'M8 1.8 9.9 5.7 14.2 6.3 11.1 9.3 11.8 13.6 8 11.6 4.2 13.6 4.9 9.3 1.8 6.3 6.1 5.7Z',
+};
 
 /* Размер по умолчанию — сетка иконки: без класса svg не растягивается на весь контейнер */
 export function icon(name, className = null) {
-  if (name !== 'sparkle' && !PATHS[name]) throw new Error(`Нет иконки «${name}»`);
+  if (!PATHS[name] && !FILLED[name]) throw new Error(`Нет иконки «${name}»`);
   const svg = svgNode('svg', className, { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': 'true', focusable: 'false' });
-  if (name === 'sparkle') {
-    svg.append(svgNode('path', null, { d: SPARKLE, fill: 'currentColor' }));
+  if (FILLED[name]) {
+    svg.append(svgNode('path', null, { d: FILLED[name], fill: 'currentColor' }));
     return svg;
   }
   for (const d of PATHS[name]) {
     svg.append(svgNode('path', null, { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.25, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
   }
   return svg;
+}
+
+/* Звезда в подписи («Доля 5★») — иконка: в подмножестве Manrope её нет; screen reader читает слово */
+export function withStars(text) {
+  return text.split('★').flatMap((part, index) => (index === 0 ? [part] : [icon('star', 'icon-inline'), element('span', 'visually-hidden', ' звёзд'), part]))
+    .filter((node) => node !== '');
 }

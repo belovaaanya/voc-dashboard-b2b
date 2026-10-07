@@ -11,7 +11,7 @@ import { PERIOD_PRESETS, periodForPreset, toggleSelectedValue, validateCustomPer
 import { CHANNEL_DIMENSION } from './dimensions.js';
 import { element } from './dom.js';
 import { SOURCE_FIXTURE } from './loader.js';
-import { segmented } from './segmented.js';
+import { segmented } from './components/segmented.js';
 
 let activePopoverClose = null;
 

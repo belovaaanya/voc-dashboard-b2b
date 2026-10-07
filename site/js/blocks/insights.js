@@ -1,5 +1,8 @@
 import { ABOVE, BELOW, VOC_METRIC, anomalyCoverage, detectAnomalies, distinctAnomalies, earliestDate, latestDate } from '../anomalies.js';
 import { EMPTY } from '../block.js';
+import { delta } from '../components/delta.js';
+import { statusDot } from '../components/status-dot.js';
+import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
 import { formatDate, formatDelta, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
 import { icon } from '../icons.js';
@@ -18,7 +21,7 @@ import {
 } from '../insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
 import { roundDelta, roundFrequency, roundVoc } from '../round.js';
-import { segmented } from '../segmented.js';
+import { segmented } from '../components/segmented.js';
 
 export const VISIBLE_INSIGHTS = 10;
 
@@ -139,13 +142,14 @@ function insightRow(block, context, insight, index) {
   row.setAttribute('aria-label', text.sentence);
 
   const headline = element('span', 'insight-row__headline');
-  const comment = element('span', 'insight-row__comment', text.title);
-  if (text.ai) comment.prepend(icon('sparkle', 'insight-row__ai'));
+  const title = tag(text.title, insight.tone);
+  title.classList.add('insight-row__comment');
+  if (text.ai) title.prepend(icon('sparkle', 'insight-row__ai'));
   headline.append(
-    element('span', 'insight-row__dot'),
+    statusDot(insight.tone, 'row'),
     element('span', 'insight-row__date', formatDate(insight.date)),
-    comment,
-    element('span', 'insight-row__delta', text.delta),
+    title,
+    delta({ text: text.delta, tone: insight.tone, arrow: false, className: 'insight-row__delta' }),
   );
   const detail = element('span', 'insight-row__detail');
   detail.append(element('span', 'insight-row__slice', text.detail), element('span', 'insight-row__value', text.value));

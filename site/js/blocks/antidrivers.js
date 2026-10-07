@@ -7,15 +7,18 @@ import {
   highlightHeatmap,
   rankAntidrivers,
 } from '../antidrivers.js';
-import { chartDomain, linePaths, plotPoints } from '../chart-geometry.js';
+import { chartDomain } from '../chart-geometry.js';
+import { legendItem } from '../components/legend.js';
+import { sparkline } from '../components/sparkline.js';
 import { DIMENSIONS } from '../dimensions.js';
-import { element, svgNode } from '../dom.js';
+import { element } from '../dom.js';
+import { icon } from '../icons.js';
 import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, formatVoc } from '../format.js';
 import { anomalyWindow, earliestDate, isWorkingDay } from '../anomalies.js';
 import { planForSlice } from '../plan.js';
 import { roundDelta, roundImpact } from '../round.js';
-import { segmented } from '../segmented.js';
-import { recommendedScale } from '../timeseries.js';
+import { segmented } from '../components/segmented.js';
+import { recommendedScale, sparklineScale } from '../timeseries.js';
 
 const DIMENSION_KEYS = ['product', 'trigger', 'cp', 'domain'];
 
@@ -67,16 +70,16 @@ function controls(block, context, dimensions) {
   return wrap;
 }
 
-function sparkline(cells, tone) {
-  const series = cells.map(({ voc }) => ({ voc }));
-  const domain = chartDomain(series);
-  const points = plotPoints(series, { width: 120, height: 32, ...domain });
-  const svg = svgNode('svg', `antidriver-sparkline antidriver-sparkline--${tone}`, {
-    viewBox: '0 0 120 32',
-    'aria-hidden': 'true',
-  });
-  for (const path of linePaths(points)) svg.append(svgNode('path', 'antidriver-sparkline__line', { d: path }));
-  return svg;
+/* Шкала VOC с минимальным размахом графика: шум в сотые не рисуется обрывом */
+function trendLine(cells, tone) {
+  const values = cells.map(({ voc }) => voc);
+  return sparkline(values, { tone, domain: chartDomain(values.map((voc) => ({ voc }))) });
+}
+
+function levelChange(previous, current) {
+  const detail = element('span', 'antidriver-row__detail', `VOC ${formatVoc(previous)}`);
+  detail.append(icon('trend-flat', 'icon-inline'), formatVoc(current));
+  return detail;
 }
 
 function impactTone(impact) {
@@ -99,9 +102,9 @@ function rankingRow(block, context, item, index, trend) {
   const copy = element('span', 'antidriver-row__copy');
   copy.append(
     element('span', 'antidriver-row__title', label),
-    element('span', 'antidriver-row__detail', `VOC ${formatVoc(item.previousLevel)} → ${formatVoc(item.currentLevel)}`),
+    levelChange(item.previousLevel, item.currentLevel),
   );
-  row.append(copy, sparkline(trend.cells, tone));
+  row.append(copy, trendLine(trend.cells, tone));
 
   const impact = element('span', 'antidriver-row__impact', formatImpact(roundImpact(item.impact)));
   impact.append(element('span', 'visually-hidden', tone === 'negative' ? ', тянет VOC вниз' : ', поддерживает VOC'));
@@ -116,7 +119,7 @@ function rankingRow(block, context, item, index, trend) {
   return row;
 }
 
-function rankingView(block, context, ranking, heatmap) {
+function rankingView(block, context, ranking, trends) {
   const view = element('div', 'antidriver-ranking');
   const note = ranking.hasAntidrivers
     ? `${context.label(selectedAntidriverDimension, ranking.items[0].key)} — главный антидрайвер текущего периода`
@@ -125,7 +128,7 @@ function rankingView(block, context, ranking, heatmap) {
 
   const list = element('div', 'antidriver-list');
   ranking.items.forEach((item, index) => {
-    const trend = heatmap.rows.find(({ key }) => key === item.key);
+    const trend = trends.rows.find(({ key }) => key === item.key);
     list.append(rankingRow(block, context, item, index, trend));
   });
   view.append(list);
@@ -172,17 +175,29 @@ function sameCorridor(plans) {
   return rest.every((plan) => plan.min === first.min && plan.max === first.max) ? first : null;
 }
 
-function legendText(columnPlans) {
+function heatmapLegend(items, note) {
+  const legend = element('div', 'heatmap-legend');
+  legend.append(...items, element('p', 'heatmap-legend__note', note));
+  return legend;
+}
+
+function legendFor(columnPlans) {
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
-    return 'Damage — на сколько VOC интервала ниже, чем если бы все оценки элемента были 5. Чем больше damage, тем краснее';
+    return heatmapLegend(
+      [legendItem('Damage', 'heat-bad')],
+      'на сколько VOC интервала ниже, чем если бы все оценки элемента были 5; чем больше damage, тем краснее',
+    );
   }
   if (selectedHeatmapHighlight !== HIGHLIGHT_PLAN) return null;
   const plans = columnPlans.filter(Boolean);
-  if (!plans.length) return 'Для среза нет планового коридора — подсветка по плану недоступна';
+  if (!plans.length) return heatmapLegend([], 'Для среза нет планового коридора — подсветка по плану недоступна');
   const corridor = sameCorridor(plans);
   const target = corridor ? `коридором плана ${formatVoc(corridor.min)}–${formatVoc(corridor.max)}` : 'коридором плана интервала';
   const gaps = plans.length < columnPlans.length ? '; интервалы без плана не подсвечены' : '';
-  return `Сравнение VOC элемента с ${target}: ниже — краснее, в коридоре — янтарный, выше — зеленее${gaps}`;
+  return heatmapLegend(
+    [legendItem('Ниже плана', 'heat-bad'), legendItem('В плане', 'heat-mid'), legendItem('Выше плана', 'heat-good')],
+    `VOC элемента против ${target}; чем дальше от коридора, тем ярче${gaps}`,
+  );
 }
 
 function heatmapView(context, heatmap, rerender) {
@@ -204,8 +219,8 @@ function heatmapView(context, heatmap, rerender) {
     },
   });
   toolbar.append(highlightTabs);
-  const legend = legendText(columnPlans);
-  if (legend) toolbar.append(element('p', 'heatmap-legend', legend));
+  const legend = legendFor(columnPlans);
+  if (legend) toolbar.append(legend);
   view.append(toolbar);
 
   const scroll = element('div', 'heatmap-scroll');
@@ -314,11 +329,10 @@ export function renderAntidrivers(block, context) {
     return;
   }
 
-  const scale = recommendedScale(viewContext.period);
-  const heatmap = buildHeatmap(viewContext.slice, viewContext.period, scale, project, ranking.items.map(({ key }) => key));
+  const byScale = (scale) => buildHeatmap(viewContext.slice, viewContext.period, scale, project, ranking.items.map(({ key }) => key));
   const content = selectedAntidriverView === 'heatmap'
-    ? heatmapView(viewContext, heatmap, () => renderAntidrivers(block, context))
-    : rankingView(block, viewContext, ranking, heatmap);
+    ? heatmapView(viewContext, byScale(recommendedScale(viewContext.period)), () => renderAntidrivers(block, context))
+    : rankingView(block, viewContext, ranking, byScale(sparklineScale(viewContext.period)));
   block.setContent(content);
   if (focusHeatmapOnRender && selectedAntidriverView === 'heatmap') {
     block.element.querySelector('.heatmap tr.is-focused .heatmap-cell')?.focus();

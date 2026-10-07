@@ -48,10 +48,9 @@ test('INS-7 rows SHOULD show date, comment, slice and value; the AI mark SHOULD 
   assert.match(source, /insight-row--\$\{insight\.tone\}/, 'цвет строки — тон, а не то, что считает трек');
   assert.match(CSS, /\.insight-row:hover/);
   assert.match(CSS, /\.insight-row:focus-visible/);
-  for (const tone of ['negative', 'positive', 'neutral']) {
-    assert.match(CSS, new RegExp(`\\.insight-row--${tone} \\.insight-row__dot`), `${tone}: цвет точки`);
-    assert.match(CSS, new RegExp(`\\.insight-row--${tone} \\.insight-row__delta`), `${tone}: цвет дельты`);
-  }
+  assert.match(source, /statusDot\(insight\.tone, 'row'\)/, 'цвет точки — тон инсайта (C-04)');
+  assert.match(source, /tag\(text\.title, insight\.tone\)/, 'тип инсайта — тег тона (C-04)');
+  assert.match(source, /delta\(\{[^}]*tone: insight\.tone/, 'цвет дельты — тон инсайта (C-04)');
   assert.doesNotMatch(source, /Сбой|релиз|авари/i);
 });
 

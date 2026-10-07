@@ -63,7 +63,7 @@ export function renderVocChannel(block, context) {
 
   /* Дельта стоит под бейджем отдельной строкой, значение и служебные подписи — рядом (§3.1) */
   const layout = element('div', 'metric metric--big');
-  appendAll(layout, deltaNode(vocDelta(slice, previousSlice), undefined, 'trend--lead'));
+  appendAll(layout, deltaNode(vocDelta(slice, previousSlice), undefined, 'metric__lead'));
 
   const row = element('div', 'metric__row');
   row.append(valueNode(formatVoc(value), 'metric__value--big'));

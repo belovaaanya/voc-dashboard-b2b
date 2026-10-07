@@ -1,9 +1,11 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
-import { linePaths, plotPoints } from '../chart-geometry.js';
-import { element, svgNode } from '../dom.js';
+import { delta } from '../components/delta.js';
+import { sparkline } from '../components/sparkline.js';
+import { tag } from '../components/tag.js';
+import { element } from '../dom.js';
 import { formatImpact, formatShare } from '../format.js';
 import { roundImpact } from '../round.js';
-import { segmented } from '../segmented.js';
+import { segmented } from '../components/segmented.js';
 import { buildProblemCards } from '../verbatim.js';
 
 let selectedMode = 'frequent';
@@ -23,21 +25,11 @@ function modeTabs(block, context) {
   });
 }
 
-function sparkline(item, tone) {
-  const series = item.trend.map(({ share }) => ({ voc: share }));
-  const points = plotPoints(series, { width: 91, height: 32, ...item.trendDomain });
-  const svg = svgNode('svg', `verbatim-sparkline verbatim-sparkline--${tone}`, {
-    viewBox: '0 0 91 32',
-    'aria-hidden': 'true',
-  });
-  for (const path of linePaths(points)) svg.append(svgNode('path', 'verbatim-sparkline__line', { d: path }));
-  return svg;
-}
-
-function trendDirection(delta) {
-  if (delta > 0) return { tone: 'up', arrow: '↗', label: 'доля выросла' };
-  if (delta < 0) return { tone: 'down', arrow: '↘', label: 'доля снизилась' };
-  return { tone: 'flat', arrow: '→', label: 'доля без изменения' };
+/* Рост доли жалобы — плохо: тон обратный направлению */
+function trendDirection(shareDelta) {
+  if (shareDelta > 0) return { direction: 'up', tone: 'negative', label: 'доля выросла' };
+  if (shareDelta < 0) return { direction: 'down', tone: 'positive', label: 'доля снизилась' };
+  return { direction: 'flat', tone: 'neutral', label: 'доля без изменения' };
 }
 
 function problemCard(item) {
@@ -52,15 +44,14 @@ function problemCard(item) {
   card.title = item.quote;
 
   const head = element('div', 'verbatim-card__head');
-  head.append(element('span', 'verbatim-card__tag', item.category));
-  const share = element('span', `verbatim-card__share verbatim-card__share--${trend.tone}`);
-  share.append(element('strong', null, formatShare(item.currentShare)), element('span', null, trend.arrow));
-  share.append(element('small', null, 'Доля от ОС'));
+  head.append(tag(item.category, impactTone));
+  const share = element('span', 'verbatim-card__share');
+  share.append(delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone }), element('small', null, 'Доля от ОС'));
   head.append(share);
 
   const quote = element('blockquote', 'verbatim-card__quote', `“${item.quote}”`);
   const trendRow = element('div', 'verbatim-card__trend');
-  trendRow.append(element('span', null, 'Тренд'), sparkline(item, impactTone));
+  trendRow.append(element('span', null, 'Тренд'), sparkline(item.trend.map(({ share }) => share), { tone: impactTone, domain: item.trendDomain }));
   const impact = element('div', 'verbatim-card__impact');
   impact.append(
     element('span', null, 'Влияние на VOC'),

@@ -1,10 +1,11 @@
 import { EMPTY } from '../block.js';
 import { areaPaths, chartDomain, linePaths, plotPoints } from '../chart-geometry.js';
+import { legendItem } from '../components/legend.js';
+import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
 import { formatCount, formatDate, formatDateRange, formatVoc } from '../format.js';
 import { planForSlice } from '../plan.js';
 import { roundVoc } from '../round.js';
-import { segmented } from '../segmented.js';
 import { SCALE_OPTIONS, buildTimeSeries, recommendedScale } from '../timeseries.js';
 
 const VIEWBOX = { width: 1002, height: 222 };
@@ -227,12 +228,6 @@ function appendPoints(block, plot, series, points, tooltip, plan, context) {
   plot.append(group);
 }
 
-function legendItem(className, text) {
-  const item = element('span', 'chart-legend__item');
-  item.append(element('span', `chart-legend__key ${className}`), element('span', null, text));
-  return item;
-}
-
 function chartLegend(block, context, plan, hasPrevious) {
   const legend = element('div', 'chart-legend');
   const counts = element('button', 'chart-toggle', `Оценки: ${formatCount(context.slice.length)}`);
@@ -243,9 +238,9 @@ function chartLegend(block, context, plan, hasPrevious) {
     renderDynamics(block, context);
   });
   legend.append(counts);
-  legend.append(legendItem('chart-legend__key--voc', 'VOC'));
-  if (plan) legend.append(legendItem('chart-legend__key--plan', 'План'));
-  if (hasPrevious) legend.append(legendItem('chart-legend__key--previous', 'Прошлый период'));
+  legend.append(legendItem('VOC', 'positive'));
+  if (plan) legend.append(legendItem('План', 'muted'));
+  if (hasPrevious) legend.append(legendItem('Прошлый период', 'neutral'));
   return legend;
 }
 

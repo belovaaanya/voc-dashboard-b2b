@@ -12,7 +12,7 @@ const listed = (dir, pattern) => readdirSync(new URL(dir, root), { recursive: tr
   .filter((file) => pattern.test(file))
   .map((file) => `${dir}${file}`);
 
-const COMPONENT = 'site/js/segmented.js';
+const COMPONENT = 'site/js/components/segmented.js';
 const COMPONENT_STYLES = 'site/css/components/segmented.css';
 const TAB_USERS = ['site/js/header.js', 'site/js/blocks/dynamics.js', 'site/js/blocks/antidrivers.js', 'site/js/blocks/insights.js', 'site/js/blocks/verbatim-cards.js'];
 const SCRIPTS = [...listed('site/js/', /\.m?js$/), ...listed('site/', /\.html$/)].filter((path) => path !== COMPONENT);

@@ -541,6 +541,13 @@ body {
   font: var(--type-caption-strong);
 }
 
+/* Иконка внутри строки текста — размером со строку */
+.icon-inline {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

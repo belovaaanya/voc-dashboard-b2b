@@ -6,6 +6,9 @@
   metrics.js, plan.js и sufficiency.js, строки — из format.js (D-20).
 */
 
+import { badge } from '../components/badge.js';
+import { delta, directionTone } from '../components/delta.js';
+import { statusDot } from '../components/status-dot.js';
 import { element } from '../dom.js';
 import {
   formatCount,
@@ -30,17 +33,16 @@ export const DELTA_SHAPES = {
   share: { round: roundShare, format: formatDeltaShare },
 };
 
-/* Стрелка и слово обязательны: цвет не единственный носитель смысла (D-26) */
-const TREND = {
-  up: { arrow: '↗', caption: 'рост к предыдущему периоду', modifier: 'trend--up' },
-  down: { arrow: '↘', caption: 'падение к предыдущему периоду', modifier: 'trend--down' },
-  flat: { arrow: '→', caption: 'без изменений к предыдущему периоду', modifier: 'trend--flat' },
+const TREND_CAPTION = {
+  up: 'рост к предыдущему периоду',
+  down: 'падение к предыдущему периоду',
+  flat: 'без изменений к предыдущему периоду',
 };
 
 const PLAN_BADGE = {
-  [IN_PLAN]: { caption: 'В плане', modifier: 'badge--in' },
-  [ABOVE_PLAN]: { caption: 'Выше плана', modifier: 'badge--above' },
-  [BELOW_PLAN]: { caption: 'Ниже плана', modifier: 'badge--below' },
+  [IN_PLAN]: { caption: 'В плане', tone: 'positive' },
+  [ABOVE_PLAN]: { caption: 'Выше плана', tone: 'positive' },
+  [BELOW_PLAN]: { caption: 'Ниже плана', tone: 'negative' },
 };
 
 export function valueNode(text, modifier) {
@@ -48,42 +50,24 @@ export function valueNode(text, modifier) {
 }
 
 /** Направление берётся из знака дельты, а не задаётся отдельно (V-15). */
-export function deltaNode(delta, shape = DELTA_SHAPES.voc, modifier) {
-  const shown = shape.round(delta);
-  const trend = trendOf(shown);
-  if (!trend) return null;
-
-  const { arrow, caption, modifier: trendModifier } = TREND[trend];
-  const node = element('span', `trend ${trendModifier}${modifier ? ` ${modifier}` : ''}`);
-  node.append(element('span', 'trend__value', shape.format(shown)));
-
-  const glyph = element('span', 'trend__arrow', arrow);
-  glyph.setAttribute('aria-hidden', 'true');
-  node.append(glyph);
-  node.append(element('span', 'visually-hidden', `, ${caption}`));
-  return node;
+export function deltaNode(value, shape = DELTA_SHAPES.voc, className) {
+  const shown = shape.round(value);
+  const direction = trendOf(shown);
+  if (!direction) return null;
+  return delta({ text: shape.format(shown), direction, caption: TREND_CAPTION[direction], className });
 }
 
-/**
- * Точка тренда в шапке карточки — из макета (`V-24`). Направление она несёт
- * одним цветом, поэтому существует только рядом с дельтой, где то же
- * направление названо стрелкой и знаком, и скрыта от screen reader.
- */
-export function trendDotNode(delta, shape = DELTA_SHAPES.voc) {
-  const trend = trendOf(shape.round(delta));
-  if (!trend) return null;
-
-  const dot = element('span', `trend-dot ${TREND[trend].modifier}`);
-  dot.setAttribute('aria-hidden', 'true');
-  return dot;
+/** Точка тренда в шапке — из макета (`V-24`), только у карточки с дельтой того же направления. */
+export function trendDotNode(value, shape = DELTA_SHAPES.voc) {
+  const direction = trendOf(shape.round(value));
+  return direction ? statusDot(directionTone(direction)) : null;
 }
 
+/** «В плане» и «Выше плана» одного тона: состояние называет текст бейджа, а не цвет (D-26). */
 export function badgeNode(value, plan) {
   const status = planStatus(value, plan);
   if (!status) return null;
-
-  const { caption, modifier } = PLAN_BADGE[status];
-  return element('span', `badge ${modifier}`, caption);
+  return badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone);
 }
 
 export function planCaptionNode(plan) {

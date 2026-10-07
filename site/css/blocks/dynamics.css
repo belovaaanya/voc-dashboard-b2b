@@ -37,37 +37,6 @@
   font: var(--type-caption);
 }
 
-.chart-legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  white-space: nowrap;
-}
-
-.chart-legend__key {
-  display: inline-block;
-  width: var(--space-4);
-  height: var(--divider-width);
-  background: var(--color-neutral);
-}
-
-.chart-legend__key--voc {
-  height: calc(var(--divider-width) * 2);
-  background: var(--color-positive);
-}
-
-.chart-legend__key--plan {
-  height: var(--space-2);
-  border-radius: var(--space-1);
-  background: var(--color-border-strong);
-}
-
-.chart-legend__key--previous {
-  height: 0;
-  border-block-start: var(--divider-width) dashed var(--color-neutral);
-  background: transparent;
-}
-
 .chart-toggle {
   margin-inline-end: auto;
   padding: var(--space-1) var(--space-2);

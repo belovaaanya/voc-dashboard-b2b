@@ -114,11 +114,23 @@
   --tab-height: 20px;
   --tab-height-lg: 40px;
 
+  /* Индикаторы, легенда и sparkline (C-04, C-05): доли цвета тона и размеры из макета */
+  --tone-tint: 12%;
+  --tone-rim: 40%;
+  --tone-glow: 28%;
+  --status-dot-size: 10px;
+  --status-dot-size-sm: 6px;
+  --legend-marker-size: 20px;
+  --sparkline-width: 91px;
+  --sparkline-height: 28px;
+  --sparkline-stroke: 1.5px;
+
   /* Радиусы */
   --radius-card: 20px;
   --radius-card-nested: 8px;
   --radius-control: 10px;
   --radius-action: 8px;
+  --radius-tag: 4px;
   --radius-pill: 999px;
 
   /* График VOC — замеры Figma node 3204:2865 */
@@ -127,7 +139,6 @@
   --chart-tooltip-max: 220px;
   --antidriver-card-height: 309px;
   --insights-card-height: 649px;
-  --antidriver-sparkline-width: 120px;
   --heatmap-row-title-width: 132px;
   --heatmap-cell-width: 80px;
   --verbatim-card-height: 141px;

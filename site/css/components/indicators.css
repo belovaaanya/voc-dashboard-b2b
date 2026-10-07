@@ -1,0 +1,92 @@
+/* ── Индикаторы: дельта, точка статуса, тег, бейдж (C-04) ───────────── */
+
+/* Тон задаёт цвет любого индикатора; смысл дублирован текстом, знаком или стрелкой (D-26) */
+.tone--positive {
+  --tone: var(--color-positive);
+}
+
+.tone--negative {
+  --tone: var(--color-negative);
+}
+
+.tone--neutral {
+  --tone: var(--color-neutral);
+}
+
+/* Тоны подсветки heatmap: точка легенды того же цвета, что ячейка (D-45, D-46) */
+.tone--heat-bad {
+  --tone: var(--color-heat-bad-max);
+}
+
+.tone--heat-mid {
+  --tone: var(--color-scale-mid);
+}
+
+.tone--heat-good {
+  --tone: var(--color-heat-good-max);
+}
+
+.tone--muted {
+  --tone: var(--color-border-strong);
+}
+
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--tone);
+  font: var(--type-caption-strong);
+  white-space: nowrap;
+}
+
+.delta__arrow {
+  flex: 0 0 auto;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.status-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  border-radius: var(--radius-pill);
+}
+
+/* Кольцо: тёмная середина, цвет тона к краю (Figma 3204:2746) */
+.status-dot--card {
+  width: var(--status-dot-size);
+  height: var(--status-dot-size);
+  border: var(--hairline) solid color-mix(in srgb, var(--tone) var(--tone-rim), transparent);
+  background: radial-gradient(circle closest-side, transparent, color-mix(in srgb, var(--tone) 50%, transparent) 55%, var(--tone));
+}
+
+.status-dot--row {
+  width: var(--status-dot-size-sm);
+  height: var(--status-dot-size-sm);
+  background: var(--tone);
+  box-shadow: 0 0 var(--space-1) var(--tone);
+}
+
+/* Длинный тег переносится, а не режется многоточием */
+.tag {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-tag);
+  background: color-mix(in srgb, var(--tone) var(--tone-tint), transparent);
+  color: var(--tone);
+  font: var(--type-caption-strong);
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-4);
+  border: var(--hairline) solid color-mix(in srgb, var(--tone) var(--tone-rim), transparent);
+  border-radius: var(--radius-pill);
+  background: radial-gradient(ellipse closest-side, transparent 40%, color-mix(in srgb, var(--tone) var(--tone-glow), transparent));
+  color: var(--tone);
+  height: var(--space-6);
+  font: var(--type-caption-strong);
+  white-space: nowrap;
+}

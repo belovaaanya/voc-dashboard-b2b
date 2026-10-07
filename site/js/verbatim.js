@@ -1,5 +1,5 @@
 import { decomposeVocChange } from './impact.js';
-import { buildTimeSeries } from './timeseries.js';
+import { buildTimeSeries, sparklineScale } from './timeseries.js';
 
 const EMPTY_LABEL = 'Без разметки';
 
@@ -52,8 +52,9 @@ function representativeQuote(rows, items, mode) {
 }
 
 function trendFor(rows, groupRows, period) {
-  const totals = buildTimeSeries(rows, period, 'day');
-  const counts = buildTimeSeries(groupRows, period, 'day');
+  const scale = sparklineScale(period);
+  const totals = buildTimeSeries(rows, period, scale);
+  const counts = buildTimeSeries(groupRows, period, scale);
   const trend = totals.map((total, index) => ({
     from: total.from,
     to: total.to,

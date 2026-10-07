@@ -53,7 +53,7 @@
 }
 
 /* Дельта стоит под бейджем отдельной строкой, а не рядом со значением */
-.trend--lead {
+.metric__lead {
   align-self: flex-end;
 }
 
@@ -119,75 +119,6 @@
 
 .metric--tally .metric__value {
   font: var(--type-value-sm);
-}
-
-/* ── Тренд (V-15, D-26) ────────────────────────────────────────────── */
-
-/*
-  Направление несут стрелка и текст для screen reader, цвет — только третий
-  носитель: зелёный ↔ малиновый неразличимы при дейтеранопии (D-26)
-*/
-.trend {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font: var(--type-caption-strong);
-  white-space: nowrap;
-}
-
-/*
-  Точка тренда из макета (V-24). Направление она несёт одним цветом, поэтому
-  живёт только рядом с дельтой, где то же направление названо стрелкой и знаком
-*/
-.trend-dot {
-  display: inline-block;
-  width: var(--space-3);
-  height: var(--space-3);
-  border-radius: var(--radius-pill);
-  background: currentColor;
-}
-
-.trend--up {
-  color: var(--color-positive);
-}
-
-.trend--down {
-  color: var(--color-negative);
-}
-
-.trend--flat {
-  color: var(--color-neutral);
-}
-
-/* ── Бейдж планового коридора (D-22) ───────────────────────────────── */
-
-/*
-  «В плане» — заливка, отклонения — обводка: состояния различимы формой, а не
-  только цветом. Плана под срез нет — бейджа нет вовсе (D-04)
-*/
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-3);
-  border: var(--divider-width) solid transparent;
-  border-radius: var(--radius-pill);
-  font: var(--type-caption-strong);
-  white-space: nowrap;
-}
-
-.badge--in {
-  background: var(--color-positive-fill);
-  color: var(--color-on-accent);
-}
-
-.badge--above {
-  border-color: var(--color-positive);
-  color: var(--color-positive);
-}
-
-.badge--below {
-  border-color: var(--color-negative);
-  color: var(--color-negative);
 }
 
 /* ── Кликабельная карточка (P0 №7, D-31, V-26) ─────────────────────── */

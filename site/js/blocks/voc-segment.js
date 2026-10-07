@@ -68,7 +68,7 @@ function render(block, context, index) {
   const bottom = appendAll(element('span', 'metric__row metric__row--segment'), valueNode(formatVoc(voc(rows))), countNode(rows.length));
 
   /* Пометка выборки идёт под значением и объёмом: рядом с объёмом она переплетается с ним */
-  appendAll(toggle, deltaNode(delta, undefined, 'trend--lead'), bottom, sufficiencyNode(rows));
+  appendAll(toggle, deltaNode(delta, undefined, 'metric__lead'), bottom, sufficiencyNode(rows));
 
   block.setContent(toggle);
 }

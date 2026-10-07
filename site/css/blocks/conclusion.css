@@ -36,7 +36,6 @@
   border-radius: var(--radius-control);
   color: var(--summary-accent);
   background: color-mix(in srgb, var(--summary-accent) 12%, transparent);
-  font: var(--type-lead);
 }
 
 .summary-row--positive {

@@ -1,0 +1,17 @@
+/* ── Sparkline (C-05, Figma 3030:3263, 3030:3283) ──────────────────── */
+
+.sparkline {
+  flex: 0 0 auto;
+  width: var(--sparkline-width);
+  height: var(--sparkline-height);
+  overflow: visible;
+}
+
+.sparkline__line {
+  fill: none;
+  stroke: var(--tone);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: var(--sparkline-stroke);
+  vector-effect: non-scaling-stroke;
+}
