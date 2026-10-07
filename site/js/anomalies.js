@@ -209,6 +209,15 @@ function markDuplicates(anomalies) {
   return anomalies.map(({ members, ...anomaly }) => anomaly);
 }
 
+/** Строки, которые видят блок и агент: без копий и без пропаж разрезов в день пропажи всего среза (`D-49`, `D-51`). */
+export function distinctAnomalies(anomalies) {
+  const outages = new Set(
+    anomalies.filter(({ metric, dimension, value }) => metric !== VOC_METRIC && dimension === 'channel' && value === 0).map(({ date }) => date),
+  );
+  return anomalies.filter(({ metric, dimension, ratings, date, duplicateOf }) =>
+    !duplicateOf && !(metric !== VOC_METRIC && dimension !== 'channel' && ratings === 0 && outages.has(date)));
+}
+
 /**
  * Сколько рабочих дней периода оценено и сколько из них имели окно: без этого
  * пустой список не отличить от периода из выходных или от начала выгрузки.

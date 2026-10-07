@@ -344,8 +344,10 @@ test('INS-13 agent answer SHOULD attach by table key, label and value, and nothi
     [{ item: 'АБМ' }, 'item — подпись, а не код'],
     [{ date: '2026-05-04' }, 'другой день'],
     [{ metric: 'frequency' }, 'другая метрика'],
+    [{ comment: null }, 'без комментария ответу нечем заменить правило'],
   ]) {
-    assert.equal(attachAgentAnswers(insights, [answer(overrides)], bankLabel)[0].comment, undefined, why);
+    const [untouched] = attachAgentAnswers(insights, [answer(overrides)], bankLabel);
+    assert.deepEqual([untouched.comment, untouched.importance], [undefined, undefined], why);
   }
   assert.equal(attachAgentAnswers(insights, undefined, bankLabel), insights, 'без листа insights — комментарий правила');
 

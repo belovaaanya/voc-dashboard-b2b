@@ -1,4 +1,4 @@
-import { ABOVE, BELOW, VOC_METRIC, anomalyCoverage, detectAnomalies, earliestDate, latestDate } from '../anomalies.js';
+import { ABOVE, BELOW, VOC_METRIC, anomalyCoverage, detectAnomalies, distinctAnomalies, earliestDate, latestDate } from '../anomalies.js';
 import { EMPTY } from '../block.js';
 import { element } from '../dom.js';
 import { formatDate, formatDelta, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
@@ -20,7 +20,7 @@ import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
 import { roundDelta, roundFrequency, roundVoc } from '../round.js';
 import { segmented } from '../segmented.js';
 
-const VISIBLE_INSIGHTS = 10;
+export const VISIBLE_INSIGHTS = 10;
 
 /* Формулировки заказчика: «незначительное снижение», «критическое снижение ниже плана» (`D-49`) */
 const TITLES = {
@@ -53,14 +53,6 @@ let selectedInsightSort = 'influence';
 const analysisByRows = new WeakMap();
 
 const hasFilters = (filters) => Object.values(filters ?? {}).some((values) => values?.length);
-
-/* День без единой оценки среза — одна строка «Оценки пропали», если она есть, а не по строке на разрез */
-function withoutOutageEchoes(anomalies) {
-  const outages = new Set(
-    anomalies.filter(({ metric, dimension, value }) => metric !== VOC_METRIC && dimension === 'channel' && value === 0).map(({ date }) => date),
-  );
-  return anomalies.filter(({ metric, dimension, ratings, date }) => !(metric !== VOC_METRIC && dimension !== 'channel' && ratings === 0 && outages.has(date)));
-}
 
 /** Строка инсайта словами; числа — по правилам дашборда (`D-20`, `D-21`). */
 export function insightText(insight, { label, state }) {
@@ -105,7 +97,7 @@ function analysisOf(context) {
   const history = historyOf(context);
   const dataEnd = latestDate(rows);
   const anomalies = detectAnomalies({ rows: history, reference, period, channel: state.channel, filters: state.filters, dataEnd });
-  const insights = withoutOutageEchoes(anomalies.filter(({ duplicateOf }) => !duplicateOf)).map(describeAnomaly);
+  const insights = distinctAnomalies(anomalies).map(describeAnomaly);
   const analysis = {
     key,
     /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */

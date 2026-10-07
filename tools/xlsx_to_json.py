@@ -23,7 +23,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from voc_schema import MARKS, Extract, SchemaError, load
+from voc_schema import INSIGHTS_SHEET, MARKS, Extract, SchemaError, load
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
 DEFAULT_OUTPUT = Path("site/data")
@@ -60,6 +60,12 @@ def reject_unrepresentable(extract: Extract) -> None:
             problems.append(f"{where}: пустой или нечитаемый APPEAL_DATE")
         if not rating.voc_ccode:
             problems.append(f"{where}: пустой VOC_CCODE")
+    for answer in extract.insights:
+        where = f"{INSIGHTS_SHEET}:{answer.row}"
+        if isinstance(answer.value, bool) or not isinstance(answer.value, (int, float)):
+            problems.append(f"{where}: value = {answer.value!r}")
+        if answer.date is None:
+            problems.append(f"{where}: пустая или нечитаемая date")
     if problems:
         raise ConversionError(
             f"строк, которые нельзя сконвертировать: {len(problems)}\n"

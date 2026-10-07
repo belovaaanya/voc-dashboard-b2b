@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import check_data as cd
@@ -173,6 +173,26 @@ def break_insight_duplicate(extract):
     extract.insights.append(replace(extract.insights[0], row=99, comment="Другой вывод"))
 
 
+def break_insight_value(extract):
+    extract.insights[0] = replace(extract.insights[0], value=datetime(2026, 4, 7))
+
+
+def break_insight_channel(extract):
+    extract.insights[0] = replace(extract.insights[0], channel="НЕТ-КАНАЛА")
+
+
+def break_insight_date(extract):
+    extract.insights[0] = replace(extract.insights[0], date=None)
+
+
+def break_insight_item(extract):
+    extract.insights[0] = replace(extract.insights[0], item="")
+
+
+def break_insight_comment(extract):
+    extract.insights[0] = replace(extract.insights[0], comment=None)
+
+
 # --- поломки обещаний сэмпла ------------------------------------------------
 
 
@@ -297,6 +317,11 @@ CASES = [
     ("insight-rows", break_insight_importance),
     ("insight-rows", break_insight_key),
     ("insight-rows", break_insight_duplicate),
+    ("insight-rows", break_insight_value),
+    ("insight-rows", break_insight_channel),
+    ("insight-rows", break_insight_date),
+    ("insight-rows", break_insight_item),
+    ("insight-rows", break_insight_comment),
     ("voc-anchor", break_voc_anchor_mean),
     ("voc-anchor", break_voc_anchor_count),
     ("period-coverage", break_period_coverage),
@@ -535,6 +560,17 @@ def main() -> int:
         broken_mark.returncode != 0 and "MARK1_VALUE" in broken_mark.stderr,
         "конвертер сам отказывается писать нечисловую оценку",
         broken_mark.stderr[-200:],
+    )
+
+    dated_value = workspace / "dated-insight-value.xlsx"
+    workbook = load_workbook(sample)
+    workbook[vs.INSIGHTS_SHEET].cell(row=2, column=vs.INSIGHT_COLUMNS.index("value") + 1).value = datetime(2026, 4, 7)
+    workbook.save(dated_value)
+    dated = run_tool("xlsx_to_json.py", "--source", str(dated_value), "--out", str(out))
+    run.expect(
+        dated.returncode != 0 and f"{vs.INSIGHTS_SHEET}:2: value" in dated.stderr and "Traceback" not in dated.stderr,
+        "конвертер отказывается писать дату вместо значения ответа агента, без traceback",
+        dated.stderr[-300:],
     )
 
     print("\n== несопоставленный триггер (D-12) ==")

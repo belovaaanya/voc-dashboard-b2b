@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, latestDate, tableValue } from '../site/js/anomalies.js';
+import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, distinctAnomalies, latestDate, tableValue } from '../site/js/anomalies.js';
 import { channelsOf } from '../site/js/dimensions.js';
 import { formatDate, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../site/js/format.js';
 import { createLabels } from '../site/js/labels.js';
@@ -63,7 +63,7 @@ export function buildAnomalyTable({ rows, reference, period, dataEnd = latestDat
   const label = createLabels(reference);
   return channelsOf(rows)
     .flatMap((channel) =>
-      detectAnomalies({ rows: rows.filter((row) => row.channel === channel), reference, period, channel, dataEnd }),
+      distinctAnomalies(detectAnomalies({ rows: rows.filter((row) => row.channel === channel), reference, period, channel, dataEnd })),
     )
     .sort(compareAnomalies)
     .map((anomaly) => tableRow(anomaly, label));

@@ -85,7 +85,7 @@ export function attachAgentAnswers(insights, answers, label) {
   const byKey = new Map(answers.map((answer) => [answerKey(answer), answer]));
   return insights.map((insight) => {
     const answer = byKey.get(answerKey({ ...insight, item: label(insight.dimension, insight.key) }));
-    if (!answer || tableValue(insight) !== tableValue({ metric: insight.metric, value: answer.value })) return insight;
+    if (!answer?.comment || tableValue(insight) !== tableValue({ metric: insight.metric, value: answer.value })) return insight;
     return { ...insight, comment: answer.comment, importance: answer.importance };
   });
 }

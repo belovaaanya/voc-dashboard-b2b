@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { COLUMNS, buildAnomalyTable, parseArgs, toCsv } from '../tools/anomaly_table.mjs';
-import { compareAnomalies, detectAnomalies } from '../site/js/anomalies.js';
+import { compareAnomalies, detectAnomalies, distinctAnomalies } from '../site/js/anomalies.js';
 import { customPeriod } from '../site/js/period.js';
 import { assertNoNaN } from './helpers/invariants.js';
 import { rating } from './helpers/ratings.js';
@@ -39,13 +39,13 @@ const table = buildAnomalyTable({ rows, reference, period });
 const find = (channel, metric, dimension, date) =>
   table.find((entry) => entry.channel === channel && entry.metric === metric && entry.dimension === dimension && entry.date === date);
 
-test('AT-1 table SHOULD hold every anomaly of every channel, newest day first across channels', () => {
-  const expected = ['АБМ', 'НИБ']
-    .flatMap((channel) =>
-      detectAnomalies({ rows: rows.filter((row) => row.channel === channel), reference, period, channel, dataEnd: '2026-05-04' }),
-    )
-    .sort(compareAnomalies);
+test('AT-1 table SHOULD hold every shown anomaly of every channel, newest day first across channels (D-51)', () => {
+  const raw = ['АБМ', 'НИБ'].flatMap((channel) =>
+    detectAnomalies({ rows: rows.filter((row) => row.channel === channel), reference, period, channel, dataEnd: '2026-05-04' }),
+  );
+  const expected = ['АБМ', 'НИБ'].flatMap((channel) => distinctAnomalies(raw.filter((anomaly) => anomaly.channel === channel))).sort(compareAnomalies);
 
+  assert.ok(raw.some(({ duplicateOf }) => duplicateOf), 'в выборке есть копии — иначе проверка ничего не отсеивает');
   assert.equal(table.length, expected.length);
   assert.deepEqual(
     table.map(({ date, channel, metric, dimension }) => [date, channel, metric, dimension]),
