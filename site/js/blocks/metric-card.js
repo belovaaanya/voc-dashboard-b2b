@@ -57,18 +57,18 @@ export function valueNode(text, modifier) {
 }
 
 /** Направление берётся из знака дельты, а не задаётся отдельно (V-15). */
-export function deltaNode(value, shape = DELTA_SHAPES.voc, className, growth = GROWTH.good) {
+export function deltaNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, className, large } = {}) {
   const shown = shape.round(value);
   const direction = trendOf(shown);
   if (!direction) return null;
-  return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className });
+  return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className, large });
 }
 
-/** Слот дельты под шапкой есть всегда: без сравнения он пуст, но держит высоту — композиция карточки не перестраивается (B-07). */
-export function leadNode(value, shape = DELTA_SHAPES.voc, growth = GROWTH.good) {
-  const node = deltaNode(value, shape, 'metric__lead', growth);
+/** Слот дельты VOC под шапкой есть всегда: без сравнения он пуст, но держит высоту — композиция карточки не перестраивается (B-07). */
+export function leadNode(value, { large = false } = {}) {
+  const node = deltaNode(value, { className: 'metric__lead', large });
   if (node) return node;
-  const empty = delta({ text: '\u00a0', direction: 'flat', arrow: false, className: 'metric__lead metric__lead--empty' });
+  const empty = delta({ text: '\u00a0', direction: 'flat', large, className: 'metric__lead metric__lead--empty' });
   empty.setAttribute('aria-hidden', 'true');
   return empty;
 }

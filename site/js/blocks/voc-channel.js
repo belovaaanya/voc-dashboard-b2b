@@ -20,7 +20,7 @@ import { planForSlice } from '../plan.js';
 import {
   badgeNode,
   countNode,
-  deltaNode,
+  leadNode,
   planCaptionNode,
   sufficiencyNode,
   valueNode,
@@ -62,15 +62,11 @@ export function renderVocChannel(block, context) {
 
   block.setHead({ note: badgeNode(value, plan) });
 
-  /* Дельта стоит под бейджем отдельной строкой, значение и служебные подписи — рядом (§3.1) */
+  /*
+    Правая колонка — дельта, пометка выборки, коридор и объём — сверху, значение — слева внизу (§3.1).
+    Карточка высотой в две строки метрик: колонки не делят одну строку и не переносятся на узкой странице
+  */
+  const aside = appendAll(element('div', 'metric__aside'), planCaptionNode(plan), countNode(slice.length));
   const layout = element('div', 'metric metric--big');
-  appendAll(layout, deltaNode(vocDelta(slice, previousSlice), undefined, 'metric__lead'));
-
-  const row = element('div', 'metric__row');
-  row.append(valueNode(formatVoc(value), 'metric__value--big'));
-  row.append(appendAll(element('div', 'metric__aside'), planCaptionNode(plan), countNode(slice.length)));
-  layout.append(row);
-
-  appendAll(layout, sufficiencyNode(slice));
-  block.setContent(layout);
+  block.setContent(appendAll(layout, leadNode(vocDelta(slice, previousSlice), { large: true }), sufficiencyNode(slice), aside, valueNode(formatVoc(value), 'metric__value--big')));
 }

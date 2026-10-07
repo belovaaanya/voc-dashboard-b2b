@@ -33,8 +33,9 @@
   white-space: nowrap;
 }
 
-/* Пометка недостаточной выборки несёт текст и величину интервала, а не только цвет (D-25, D-26) */
+/* Пометка недостаточной выборки несёт текст и величину интервала, а не только цвет (D-25, D-26); стоит под дельтой, а не под значением (B-08) */
 .metric__warning {
+  align-self: flex-end;
   padding-inline-start: var(--space-2);
   border-inline-start: var(--space-1) solid var(--color-border-strong);
   color: var(--color-text-secondary);
@@ -43,13 +44,13 @@
 
 /* ── Большая карточка (design-spec §3.1) ───────────────────────────── */
 
-/* Занимает обе строки метрик, поэтому содержимое центрируется, а не висит у нижнего края */
-.card--metric-big .card__body {
-  justify-content: center;
+.metric--big {
+  flex: 1 1 auto;
+  gap: var(--space-2);
 }
 
-.metric--big {
-  gap: var(--space-2);
+.metric--big > .metric__value {
+  margin-top: auto;
 }
 
 /* Дельта стоит под бейджем отдельной строкой, а не рядом со значением */
@@ -61,10 +62,6 @@
   visibility: hidden;
 }
 
-/*
-  Композиция макета — значение и подписи рядом; когда рядом они уже не
-  помещаются, подписи уходят под значение, а не наезжают на него
-*/
 .metric__row {
   display: flex;
   flex-wrap: wrap;
@@ -74,9 +71,20 @@
   min-width: 0;
 }
 
+/* Градиент цифр из макета (Figma 3204:2733): низ цифр проходит контраст крупного текста (D-28) */
 .metric__value--big {
+  background: var(--value-gradient);
+  background-clip: text;
+  color: transparent;
   font: var(--type-display);
   letter-spacing: var(--tracking-display);
+}
+
+@media (forced-colors: active) {
+  .metric__value--big {
+    background: none;
+    color: CanvasText;
+  }
 }
 
 /* ── Малая карточка (design-spec §3.2) ─────────────────────────────── */
@@ -86,8 +94,8 @@
   gap: var(--space-2);
 }
 
-/* Значение и объём — нижней строкой; на самой узкой странице объём уходит над значением, а не под него: значение остаётся на общей нижней линии (B-08) */
-.metric__row--segment {
+/* Значение и подписи — нижней строкой; не помещаясь рядом, подписи уходят над значением, а не под него: значение остаётся на общей нижней линии (B-08) */
+.metric__row--bottom {
   flex-wrap: wrap-reverse;
   column-gap: var(--space-2);
   margin-top: auto;
@@ -95,28 +103,25 @@
   align-items: flex-start;
 }
 
-.metric__row--segment > .metric__value {
+.metric__row--bottom > .metric__value {
   flex: none;
 }
 
-.metric--segment .metric__warning {
-  align-self: flex-end;
-}
-
 /* Подпись рядом со значением переносится по самому узкому слову и держит правый край и после переноса */
-.metric__row--segment > .metric__meta,
-.metric__aside {
+.metric__row--bottom > .metric__meta {
   flex: 1 0 auto;
   width: min-content;
   text-align: end;
 }
 
-/* Коридор и объём большой карточки — колонкой */
+/* Коридор и объём большой карточки — колонкой у правого края, под дельтой */
 .metric__aside {
   display: flex;
   flex-direction: column;
+  align-self: flex-end;
   align-items: flex-end;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  text-align: end;
 }
 
 /* ── Вторая строка метрик (V-10a, V-25) ────────────────────────────── */

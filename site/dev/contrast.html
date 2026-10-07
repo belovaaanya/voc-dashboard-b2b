@@ -77,6 +77,8 @@ const PAIRS = [
   ['--color-text-strong', '--color-scale-mid', 'VOC и отклонение в ячейке heatmap, в плане', 4.5],
   ['--color-text-strong', '--color-scale-good', 'VOC и отклонение в ячейке heatmap, слабая подсветка', 4.5],
   ['--color-text-strong', '--color-heat-good-max', 'VOC и отклонение в ячейке heatmap, самая зелёная', 4.5],
+  /* Угол рамки значения в --value-gradient: (230.47 − 100) / (230.47 − 43.37) ≈ 70% белого поверх фона */
+  ['color-mix(in srgb, var(--color-text-strong) 70%, var(--color-surface))', '--color-surface', 'низ цифр крупного значения с градиентом', 3],
   ['--color-border', '--color-bg', 'positive control: заведомый FAIL', 4.5],
 ];
 

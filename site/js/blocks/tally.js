@@ -44,7 +44,7 @@ function render(block, context, spec) {
 
   const layout = element('div', 'metric metric--tally');
   layout.append(valueNode(spec.format(value)));
-  const trend = deltaNode(delta, spec.shape, undefined, spec.growth);
+  const trend = deltaNode(delta, { shape: spec.shape, growth: spec.growth });
   if (trend) layout.append(trend);
 
   block.setContent(layout);

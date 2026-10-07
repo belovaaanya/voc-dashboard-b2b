@@ -49,6 +49,11 @@
   height: var(--icon-size);
 }
 
+.delta--lg .delta__arrow {
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
+}
+
 .status-dot {
   display: inline-block;
   flex: 0 0 auto;

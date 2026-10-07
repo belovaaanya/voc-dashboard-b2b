@@ -109,6 +109,8 @@
   --hairline: 0.5px;
   --action-width: 48px;
   --icon-size: 16px;
+  --icon-size-lg: 22px;
+  --value-gradient: linear-gradient(142.86deg, var(--color-text-strong) 43.37%, transparent 230.47%);
   --icon-size-sm: 12px;
 
   /* Сегментный переключатель (C-03, Figma 3204:2881, 3204:2686) */

@@ -39,3 +39,15 @@ test('малая выборка: дельта, под ней пометка, з�
 test('без предыдущего периода слот дельты остаётся, строка значения — та же последняя', () => {
   assert.deepEqual(renderSegment(ratingsWithMarks(Array(200).fill(5)), []), ['metric__lead', 'metric__row']);
 });
+
+test('большая карточка: правая колонка сверху — дельта, пометка, коридор и объём; значение последним, слева внизу', async () => {
+  const { renderVocChannel } = await import('../site/js/blocks/voc-channel.js');
+  const render = (slice, previousSlice) => {
+    let content = null;
+    const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+    renderVocChannel(block, { slice, previousSlice, state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' }, reference: null, label: (key, code) => code, dimensions: [] });
+    return content.children.map((child) => classes(child).find((name) => name.startsWith('metric__')));
+  };
+  assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__lead', 'metric__warning', 'metric__aside', 'metric__value']);
+  assert.deepEqual(render(ratingsWithMarks(Array(200).fill(5)), []), ['metric__lead', 'metric__aside', 'metric__value']);
+});

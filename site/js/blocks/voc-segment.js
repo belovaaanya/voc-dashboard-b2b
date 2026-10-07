@@ -65,7 +65,7 @@ function render(block, context, index) {
     });
   });
 
-  const bottom = appendAll(element('span', 'metric__row metric__row--segment'), valueNode(formatVoc(voc(rows))), countNode(rows.length));
+  const bottom = appendAll(element('span', 'metric__row metric__row--bottom'), valueNode(formatVoc(voc(rows))), countNode(rows.length));
 
   /* Пометка выборки — под дельтой, а не под значением: значение стоит на общей нижней линии строки (B-08) */
   appendAll(toggle, leadNode(delta), sufficiencyNode(rows), bottom);
