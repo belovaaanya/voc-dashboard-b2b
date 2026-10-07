@@ -1,17 +1,17 @@
 /**
- * Дневные аномалии (`D-45`): значение дня вне коридора «среднее ± стандартное
- * отклонение» за предыдущие дни окна. Методика — `docs/calc-core.md` §5b.
+ * Дневные аномалии (`D-45`): значение рабочего дня вне коридора «среднее ±
+ * стандартное отклонение» предыдущих рабочих дней. Методика — `docs/calc-core.md`.
  */
 
 import { breakdown, UNLABELLED } from './breakdown.js';
 import { DIMENSIONS } from './dimensions.js';
+import { MARKS } from './metrics.js';
 import { planFor, planStatus } from './plan.js';
 import { buildTimeSeries } from './timeseries.js';
 
 export const ANOMALY_WINDOW_DAYS = 10;
 /** Ширина коридора в стандартных отклонениях — задана заказчиком. */
 export const ANOMALY_BAND_WIDTH = 1;
-/** Из одного значения разброс не оценить. */
 export const ANOMALY_MIN_WINDOW_VALUES = 2;
 
 export const VOC_METRIC = 'voc';
@@ -19,26 +19,42 @@ export const FREQUENCY_METRIC = 'frequency';
 export const BELOW = 'below';
 export const ABOVE = 'above';
 
-/** Сравнение с границей без шума плавающей точки: ровная история не должна давать аномалию. */
+/** Ровная история с хвостами плавающей точки не должна давать аномалию. */
 const EPSILON = 1e-9;
+
+const VOC_RANGE = { floor: MARKS[0], ceiling: MARKS.at(-1) };
+const FREQUENCY_RANGE = { floor: 0, ceiling: Infinity };
 
 const productOf = DIMENSIONS.find(({ key }) => key === 'product').values;
 
-/** Разрезы из требований заказчика: VOC — по срезам, частотность — по разметке негатива. */
-export const ANOMALY_TRACKS = [
-  { metric: VOC_METRIC, dimension: 'channel', project: (row) => [row.channel] },
-  { metric: VOC_METRIC, dimension: 'segment', project: (row) => [row.segment] },
-  { metric: VOC_METRIC, dimension: 'trigger', project: (row) => row.operations ?? [] },
-  { metric: VOC_METRIC, dimension: 'product', project: productOf },
-  { metric: FREQUENCY_METRIC, dimension: 'problem_type', project: (row) => [row.problem_type] },
-  { metric: FREQUENCY_METRIC, dimension: 'problem', project: (row) => [row.problem] },
+const SLICES = [
+  { dimension: 'channel', project: (row) => [row.channel] },
+  { dimension: 'segment', project: (row) => [row.segment] },
+  { dimension: 'trigger', project: (row) => row.operations ?? [] },
+  { dimension: 'product', project: productOf },
 ];
 
+export const ANOMALY_TRACKS = [
+  ...SLICES.map((slice) => ({ ...slice, metric: VOC_METRIC, range: VOC_RANGE })),
+  ...SLICES.map((slice) => ({ ...slice, metric: FREQUENCY_METRIC, range: FREQUENCY_RANGE })),
+  { metric: FREQUENCY_METRIC, dimension: 'problem_type', project: (row) => [row.problem_type], range: FREQUENCY_RANGE },
+  { metric: FREQUENCY_METRIC, dimension: 'problem', project: (row) => [row.problem], range: FREQUENCY_RANGE },
+];
+
+/** Праздники не учитываются: производственного календаря в выгрузке нет. */
+export function isWorkingDay(isoDate) {
+  const weekday = new Date(`${isoDate}T00:00:00Z`).getUTCDay();
+  return weekday >= 1 && weekday <= 5;
+}
+
 /**
- * `values` — значения подряд идущих календарных дней, `null` — данных нет.
+ * `values` — значения подряд идущих рабочих дней, `null` — данных нет.
  * Вердикт на каждый день; `null`, если у дня нет значения или окно короче минимума.
  */
-export function bandVerdicts(values, { window = ANOMALY_WINDOW_DAYS, width = ANOMALY_BAND_WIDTH } = {}) {
+export function bandVerdicts(
+  values,
+  { window = ANOMALY_WINDOW_DAYS, width = ANOMALY_BAND_WIDTH, floor = -Infinity, ceiling = Infinity } = {},
+) {
   const verdicts = [];
 
   values.forEach((value, index) => {
@@ -50,8 +66,8 @@ export function bandVerdicts(values, { window = ANOMALY_WINDOW_DAYS, width = ANO
 
     const mean = history.reduce((sum, item) => sum + item, 0) / history.length;
     const std = Math.sqrt(history.reduce((sum, item) => sum + (item - mean) ** 2, 0) / (history.length - 1));
-    const low = mean - width * std;
-    const high = mean + width * std;
+    const low = Math.max(floor, mean - width * std);
+    const high = Math.min(ceiling, mean + width * std);
     const direction = value < low - EPSILON ? BELOW : value > high + EPSILON ? ABOVE : null;
     const previous = verdicts[index - 1];
     const streak = direction ? (previous?.direction === direction ? previous.streak + 1 : 1) : 0;
@@ -76,16 +92,20 @@ export function bandVerdicts(values, { window = ANOMALY_WINDOW_DAYS, width = ANO
 
 /**
  * Аномалии одного канала за период. `rows` — оценки канала **без** обрезки по
- * датам: окно первых дней периода лежит до его начала.
+ * датам: окно первых дней периода лежит до его начала. `dataEnd` — последний
+ * день выгрузки целиком: после него нули частотности были бы выдуманными.
  */
-export function detectAnomalies({ rows, reference = null, period, channel, tracks = ANOMALY_TRACKS, window }) {
-  const dated = rows.filter(({ appeal_date: date }) => date <= period.to);
-  if (dated.length === 0) return [];
+export function detectAnomalies({ rows, reference = null, period, channel, dataEnd = period.to, tracks = ANOMALY_TRACKS, window }) {
+  const end = dataEnd < period.to ? dataEnd : period.to;
+  const dated = rows.filter(({ appeal_date: date }) => date <= end);
+  if (dated.length === 0 || end < period.from) return [];
 
-  const first = dated.reduce((min, { appeal_date: date }) => (date < min ? date : min), period.from);
-  const days = buildTimeSeries([], { from: first, to: period.to }, 'day').map(({ from }) => from);
+  const start = dated.reduce((min, { appeal_date: date }) => (date < min ? date : min), end);
+  const days = buildTimeSeries([], { from: start, to: end }, 'day')
+    .map(({ from }) => from)
+    .filter(isWorkingDay);
   const rowsByDay = new Map(days.map((day) => [day, []]));
-  for (const row of dated) rowsByDay.get(row.appeal_date).push(row);
+  for (const row of dated) rowsByDay.get(row.appeal_date)?.push(row);
 
   const anomalies = [];
   for (const track of tracks) {
@@ -95,20 +115,20 @@ export function detectAnomalies({ rows, reference = null, period, channel, track
     keys.delete(UNLABELLED);
 
     for (const key of keys) {
-      const values = days.map((day, index) => valueOf(track.metric, groupsByDay[index].get(key), rowsByDay.get(day)));
-      const verdicts = bandVerdicts(values, { window });
+      const values = groupsByDay.map((groups) => valueOf(track.metric, groups.get(key)));
+      const verdicts = bandVerdicts(values, { window, ...track.range });
 
       days.forEach((date, index) => {
         const verdict = verdicts[index];
         if (date < period.from || !verdict?.direction) return;
-        const group = groupsByDay[index].get(key);
         anomalies.push({
           date,
+          channel,
           metric: track.metric,
           dimension: track.dimension,
           key,
           ...verdict,
-          ratings: track.metric === VOC_METRIC ? group.mentions : rowsByDay.get(date).length,
+          ratings: track.metric === VOC_METRIC ? groupsByDay[index].get(key).mentions : rowsByDay.get(date).length,
           ...planOf(reference, track, channel, key, date, verdict.value),
         });
       });
@@ -118,32 +138,35 @@ export function detectAnomalies({ rows, reference = null, period, channel, track
   return anomalies.sort(compareAnomalies);
 }
 
-/** Частотность — уникальные оценки с этой разметкой; день без оценок канала — пропуск, а не ноль. */
-function valueOf(metric, group, dayRows) {
+/** Рабочий день без оценок разреза: для VOC значения нет, для частотности это ноль — «оценки пропали». */
+function valueOf(metric, group) {
   if (metric === VOC_METRIC) return group?.voc ?? null;
-  return dayRows.length === 0 ? null : group?.mentions ?? 0;
+  return group?.mentions ?? 0;
 }
 
-/** Плановый коридор описан парой (канал, сегмент), поэтому только для них (`D-42`). */
+/** Плановый коридор описан парой (канал, сегмент), поэтому только для VOC канала и сегмента (`D-42`). */
 function planOf(reference, track, channel, key, date, value) {
   if (track.metric !== VOC_METRIC || !['channel', 'segment'].includes(track.dimension)) return { plan: null, planStatus: null };
-  const segment = track.dimension === 'segment' ? key : null;
-  const plan = planFor(reference?.plan, { channel, segment, from: date, to: date });
+  const plan = planFor(reference?.plan, {
+    channel: track.dimension === 'channel' ? key : channel,
+    segment: track.dimension === 'segment' ? key : null,
+    from: date,
+    to: date,
+  });
   return { plan, planStatus: plan ? planStatus(value, plan) : null };
 }
 
-/** Нулевой разброс в окне — самое сильное отклонение: любое изменение выходит за коридор. */
-function strength({ deviation }) {
-  return deviation === null ? Number.MAX_VALUE : Math.abs(deviation);
-}
+const trackIndex = ({ metric, dimension }) =>
+  ANOMALY_TRACKS.findIndex((track) => track.metric === metric && track.dimension === dimension);
 
-/** Свежие дни первыми, внутри дня — сильнейшее отклонение. */
+/** Свежие дни первыми; внутри дня — по силе в σ, нулевой разброс окна — после измеримых. */
 export function compareAnomalies(left, right) {
   return (
     right.date.localeCompare(left.date) ||
-    strength(right) - strength(left) ||
-    ANOMALY_TRACKS.findIndex(({ dimension }) => dimension === left.dimension) -
-      ANOMALY_TRACKS.findIndex(({ dimension }) => dimension === right.dimension) ||
+    Number(left.deviation === null) - Number(right.deviation === null) ||
+    Math.abs(right.deviation ?? 0) - Math.abs(left.deviation ?? 0) ||
+    String(left.channel ?? '').localeCompare(String(right.channel ?? ''), 'ru') ||
+    trackIndex(left) - trackIndex(right) ||
     String(left.key).localeCompare(String(right.key), 'ru')
   );
 }

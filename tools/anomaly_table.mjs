@@ -1,17 +1,19 @@
 /*
-  Таблица аномалий для агента инсайтов: день, разрез, значение и отклонение от
-  коридора предыдущих дней. Правило — ядро дашборда (`D-45`), контракт — docs/anomaly-table.md.
+  Таблица аномалий для агента инсайтов: рабочий день, разрез, значение и отклонение
+  от коридора предыдущих рабочих дней. Правило — `D-45`, контракт — docs/anomaly-table.md.
 
-  node tools/anomaly_table.mjs [--source data|fixture] [--from YYYY-MM-DD --to YYYY-MM-DD] [--out DIR]
+  node tools/anomaly_table.mjs [--xlsx FILE | --source data|fixture] [--from YYYY-MM-DD --to YYYY-MM-DD] [--out DIR]
 */
 
-import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { access, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ABOVE, ANOMALY_WINDOW_DAYS, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies } from '../site/js/anomalies.js';
+import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies } from '../site/js/anomalies.js';
 import { channelsOf } from '../site/js/dimensions.js';
-import { formatCount, formatDate, formatNumber, formatVoc } from '../site/js/format.js';
+import { formatCount, formatDate, formatDelta, formatNumber, formatVoc } from '../site/js/format.js';
 import { createLabels } from '../site/js/labels.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../site/js/plan.js';
 import { customPeriod, defaultPeriod } from '../site/js/period.js';
@@ -41,7 +43,6 @@ export const COLUMNS = [
 ];
 
 const DIMENSION_TITLE = {
-  channel: 'канал целиком',
   segment: 'сегмент',
   trigger: 'операция',
   product: 'продукт',
@@ -52,32 +53,35 @@ const DIMENSION_TITLE = {
 const DIRECTION_CAPTION = { [BELOW]: 'ниже', [ABOVE]: 'выше' };
 const PLAN_CAPTION = { [IN_PLAN]: 'в плане', [ABOVE_PLAN]: 'выше плана', [BELOW_PLAN]: 'ниже плана' };
 
-/* VOC показывается как на дашборде (`D-21`), частотность — счётчик и десятые среднего */
+/* VOC — как на дашборде (`D-21`), частотность — целое значение и десятые среднего (`D-45`) */
 const SHAPES = {
-  voc: { level: roundVoc, delta: roundDelta, digits: 2, unit: '' },
-  frequency: { level: roundFrequency, delta: roundFrequency, digits: 1, unit: ' упоминаний' },
+  voc: { value: roundVoc, level: roundVoc, delta: roundDelta },
+  frequency: { value: (value) => value, level: roundFrequency, delta: roundFrequency },
 };
 
-export function buildAnomalyTable({ rows, reference, period }) {
+export function buildAnomalyTable({ rows, reference, period, dataEnd = maxDate(rows) }) {
   const label = createLabels(reference);
-  const anomalies = channelsOf(rows).flatMap((channel) =>
-    detectAnomalies({ rows: rows.filter((row) => row.channel === channel), reference, period, channel }).map(
-      (anomaly) => ({ ...anomaly, channel }),
-    ),
-  );
-  return anomalies.sort(compareAnomalies).map((anomaly) => tableRow(anomaly, anomaly.channel, label));
+  return channelsOf(rows)
+    .flatMap((channel) =>
+      detectAnomalies({ rows: rows.filter((row) => row.channel === channel), reference, period, channel, dataEnd }),
+    )
+    .sort(compareAnomalies)
+    .map((anomaly) => tableRow(anomaly, label));
 }
 
-function tableRow(anomaly, channel, label) {
+function maxDate(rows) {
+  return rows.reduce((max, { appeal_date: date }) => (date > max ? date : max), '');
+}
+
+function tableRow(anomaly, label) {
   const shape = SHAPES[anomaly.metric];
-  const value = anomaly.metric === VOC_METRIC ? roundVoc(anomaly.value) : anomaly.value;
   return {
     date: anomaly.date,
-    channel,
+    channel: anomaly.channel,
     metric: anomaly.metric,
     dimension: anomaly.dimension,
     item: label(anomaly.dimension, anomaly.key),
-    value,
+    value: shape.value(anomaly.value),
     mean_10d: shape.level(anomaly.mean),
     std_10d: shape.level(anomaly.std),
     band_low: shape.level(anomaly.low),
@@ -91,29 +95,41 @@ function tableRow(anomaly, channel, label) {
     plan_min: anomaly.plan ? roundVoc(anomaly.plan.min) : null,
     plan_max: anomaly.plan ? roundVoc(anomaly.plan.max) : null,
     plan_status: anomaly.planStatus,
-    summary: summaryOf(anomaly, channel, label),
+    summary: summaryOf(anomaly, label),
   };
 }
 
-function summaryOf(anomaly, channel, label) {
-  const shape = SHAPES[anomaly.metric];
-  const number = (value) => (anomaly.metric === VOC_METRIC ? formatVoc(value) : formatNumber(value, shape.digits));
-  const signed = (value, digits) => `${value > 0 ? '+' : ''}${formatNumber(value, digits)}`;
+export function plural(count, [one, few, many]) {
+  const tens = count % 100;
+  const units = count % 10;
+  if (tens >= 11 && tens <= 14) return many;
+  if (units === 1) return one;
+  return units >= 2 && units <= 4 ? few : many;
+}
+
+const ratingsCount = (count) => `${formatCount(count)} ${plural(count, ['оценка', 'оценки', 'оценок'])}`;
+const signed = (value) => `${value > 0 ? '+' : ''}${formatNumber(value, 1)}`;
+
+function summaryOf(anomaly, label) {
+  const isVoc = anomaly.metric === VOC_METRIC;
+  const level = isVoc ? formatVoc : (value) => formatNumber(value, 1);
+  const channel = label('channel', anomaly.channel);
   const where = anomaly.dimension === 'channel'
-    ? `${label('channel', channel)}, канал целиком`
-    : `${label('channel', channel)}, ${DIMENSION_TITLE[anomaly.dimension]} «${label(anomaly.dimension, anomaly.key)}»`;
-  const subject = anomaly.metric === VOC_METRIC ? `VOC ${formatVoc(anomaly.value)}` : `${formatCount(anomaly.value)}${shape.unit}`;
-  const spread = anomaly.deviation === null
-    ? 'разброса в окне не было'
-    : `${signed(roundDeviation(anomaly.deviation), 1)}σ`;
+    ? `${channel}, канал целиком`
+    : `${channel}, ${DIMENSION_TITLE[anomaly.dimension]} «${label(anomaly.dimension, anomaly.key)}»`;
+  const subject = isVoc ? `VOC ${formatVoc(anomaly.value)}` : ratingsCount(anomaly.value);
+  const delta = isVoc ? formatDelta(roundDelta(anomaly.delta)) : signed(roundFrequency(anomaly.delta));
+  const spread = anomaly.deviation === null ? 'разброса в окне не было' : `${signed(roundDeviation(anomaly.deviation))}σ`;
+  const window = `${anomaly.windowValues} ${plural(anomaly.windowValues, ['рабочий день', 'рабочих дня', 'рабочих дней'])}`;
 
   const facts = [
-    `${subject} ${DIRECTION_CAPTION[anomaly.direction]} коридора ${number(anomaly.low)}–${number(anomaly.high)} ` +
-      `(среднее за ${ANOMALY_WINDOW_DAYS} дней ${number(anomaly.mean)}; ${signed(shape.delta(anomaly.delta), shape.digits)}, ${spread})`,
+    `${subject} ${DIRECTION_CAPTION[anomaly.direction]} коридора ${level(anomaly.low)}–${level(anomaly.high)} ` +
+      `(среднее за ${window} ${level(anomaly.mean)}; ${delta}, ${spread})`,
   ];
-  if (anomaly.streak > 1) facts.push(`${anomaly.streak}-й день подряд`);
+  if (anomaly.streak > 1) facts.push(`${anomaly.streak}-й рабочий день подряд`);
   if (anomaly.planStatus) facts.push(`${PLAN_CAPTION[anomaly.planStatus]} ${formatVoc(anomaly.plan.min)}–${formatVoc(anomaly.plan.max)}`);
-  facts.push(anomaly.metric === VOC_METRIC ? `оценок ${formatCount(anomaly.ratings)}` : `оценок канала за день ${formatCount(anomaly.ratings)}`);
+  if (isVoc) facts.push(`${ratingsCount(anomaly.ratings)} за день`);
+  else if (anomaly.dimension !== 'channel') facts.push(`всего за день ${ratingsCount(anomaly.ratings)} в канале`);
 
   return `${where}, ${formatDate(anomaly.date)}: ${facts.join('; ')}`;
 }
@@ -132,8 +148,8 @@ function csvCell(value) {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCES = { data: 'site/data', fixture: 'site/fixture' };
 
-function parseArgs(argv) {
-  const options = { source: 'data', out: 'dist', from: null, to: null };
+export function parseArgs(argv) {
+  const options = { xlsx: null, source: null, out: null, from: null, to: null };
   for (let index = 0; index < argv.length; index += 2) {
     const name = argv[index].startsWith('--') ? argv[index].slice(2) : null;
     if (!Object.hasOwn(options, name) || argv[index + 1] === undefined) {
@@ -141,38 +157,67 @@ function parseArgs(argv) {
     }
     options[name] = argv[index + 1];
   }
-  if (!Object.hasOwn(SOURCES, options.source)) throw new Error(`--source: data или fixture, получено ${options.source}`);
+  if (options.xlsx && options.source) throw new Error('--xlsx и --source взаимоисключающие');
+  if (options.source && !Object.hasOwn(SOURCES, options.source)) {
+    throw new Error(`--source: data или fixture, получено ${options.source}`);
+  }
   if ((options.from === null) !== (options.to === null)) throw new Error('--from и --to задаются вместе');
-  return options;
+  return {
+    ...options,
+    source: options.xlsx ? null : options.source ?? 'data',
+    out: options.out ? path.resolve(options.out) : path.join(ROOT, 'dist'),
+  };
 }
 
 async function readJson(file) {
   return JSON.parse(await readFile(file, 'utf8'));
 }
 
-async function main() {
-  const options = parseArgs(process.argv.slice(2));
-  const dir = path.join(ROOT, SOURCES[options.source]);
+async function readSource(dir) {
   const manifest = await readJson(path.join(dir, 'manifest.json'));
   const fileFor = (role) => {
     const entry = manifest.files?.find((file) => file.role === role);
     if (!entry) throw new Error(`${dir}/manifest.json: нет файла с role "${role}"`);
     return path.join(dir, entry.name);
   };
-
-  const rows = await readJson(fileFor('ratings'));
-  const reference = await readJson(fileFor('reference'));
-  const period = options.from ? customPeriod(options.from, options.to) : defaultPeriod(manifest.period);
-  const table = buildAnomalyTable({ rows, reference, period });
-
-  const out = path.resolve(ROOT, options.out);
-  await mkdir(out, { recursive: true });
-  await writeFile(path.join(out, 'anomalies.json'), `${JSON.stringify(table, null, 2)}\n`);
-  await writeFile(path.join(out, 'anomalies.csv'), toCsv(table));
-  console.log(`${table.length} аномалий, ${period.from} … ${period.to} → ${path.join(out, 'anomalies.{json,csv}')}`);
+  return { manifest, rows: await readJson(fileFor('ratings')), reference: await readJson(fileFor('reference')) };
 }
 
-if (process.argv[1] && (await realpath(process.argv[1])) === fileURLToPath(import.meta.url)) {
+/* Исходный Excel разбирает тот же конвертер, что и deploy: схема и проверки листов одни (data-model §3) */
+async function convertXlsx(file) {
+  await access(file).catch(() => {
+    throw new Error(`--xlsx: нет файла ${path.resolve(file)}`);
+  });
+  const dir = await mkdtemp(path.join(tmpdir(), 'voc-anomalies-'));
+  const result = spawnSync('python3', [path.join(ROOT, 'tools/xlsx_to_json.py'), '--source', path.resolve(file), '--out', dir], {
+    encoding: 'utf8',
+  });
+  if (result.status !== 0) {
+    await rm(dir, { recursive: true, force: true });
+    throw new Error(`xlsx_to_json.py: ${result.error?.message ?? result.stderr.trim()}`);
+  }
+  return dir;
+}
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  const dir = options.xlsx ? await convertXlsx(options.xlsx) : path.join(ROOT, SOURCES[options.source]);
+  try {
+    const { manifest, rows, reference } = await readSource(dir);
+    const period = options.from ? customPeriod(options.from, options.to) : defaultPeriod(manifest.period);
+    const table = buildAnomalyTable({ rows, reference, period });
+
+    await mkdir(options.out, { recursive: true });
+    await writeFile(path.join(options.out, 'anomalies.json'), `${JSON.stringify(table, null, 2)}\n`);
+    await writeFile(path.join(options.out, 'anomalies.csv'), toCsv(table));
+    console.log(`${table.length} аномалий, ${period.from} … ${period.to} → ${path.join(options.out, 'anomalies.{json,csv}')}`);
+  } finally {
+    if (options.xlsx) await rm(dir, { recursive: true, force: true });
+  }
+}
+
+const invokedAs = process.argv[1] ? await realpath(process.argv[1]).catch(() => null) : null;
+if (invokedAs === fileURLToPath(import.meta.url)) {
   main().catch((error) => {
     console.error(error.message);
     process.exitCode = 1;

@@ -1,50 +1,57 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
-import { COLUMNS, buildAnomalyTable, toCsv } from '../tools/anomaly_table.mjs';
+import { COLUMNS, buildAnomalyTable, parseArgs, plural, toCsv } from '../tools/anomaly_table.mjs';
 import { compareAnomalies, detectAnomalies } from '../site/js/anomalies.js';
 import { customPeriod } from '../site/js/period.js';
 import { assertNoNaN } from './helpers/invariants.js';
 import { rating } from './helpers/ratings.js';
 
-const period = customPeriod('2026-05-01', '2026-05-02');
-const days = Array.from({ length: 10 }, (_, index) => `2026-04-${String(21 + index).padStart(2, '0')}`);
+const history = ['2026-04-17', '2026-04-20', '2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24', '2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30'];
+const period = customPeriod('2026-05-01', '2026-05-04');
 
-function channelRows(channel, dropOn) {
-  const rows = days.flatMap((date, index) => [
+function channelRows(channel, dropDays) {
+  const rows = history.flatMap((date, index) => [
     rating({ channel, appeal_date: date, mark: index % 2 ? 4 : 5, problem: index % 2 ? 'Выписка' : null }),
-    rating({ channel, appeal_date: date, mark: index % 2 ? 5 : 4, segment: 'СБ' }),
+    rating({ channel, appeal_date: date, mark: 5 }),
   ]);
-  for (const date of ['2026-05-01', '2026-05-02']) {
-    const mark = date === dropOn ? 1 : 5;
-    rows.push(rating({ channel, appeal_date: date, mark, problem: 'Выписка' }));
-    rows.push(rating({ channel, appeal_date: date, mark, problem: 'Выписка' }));
+  for (const date of ['2026-04-28', '2026-04-29', '2026-04-30']) rows.push(rating({ channel, appeal_date: date, mark: 5, segment: 'КИБ' }));
+  for (const date of ['2026-05-01', '2026-05-04']) {
+    if (!dropDays.includes(date)) {
+      rows.push(rating({ channel, appeal_date: date, mark: 5 }), rating({ channel, appeal_date: date, mark: 4 }));
+      continue;
+    }
+    for (const mark of [4, 4, 5]) rows.push(rating({ channel, appeal_date: date, mark, problem: 'Выписка', problem_type: 'Ошибка' }));
+    rows.push(rating({ channel, appeal_date: date, mark: 4, segment: 'КИБ' }));
   }
   return rows;
 }
 
-const rows = [...channelRows('АБМ', '2026-05-01'), ...channelRows('НИБ', '2026-05-02')];
+const rows = [...channelRows('АБМ', ['2026-05-01', '2026-05-04']), ...channelRows('НИБ', ['2026-05-04'])];
 const reference = {
   plan: [{ channel: 'АБМ', segment: null, period_from: '2026-05-01', period_to: '2026-05-31', min: 4.5, max: 4.9 }],
   labels: { channel: { АБМ: 'Мобильный банк' }, problem: { Выписка: 'Выписка не формируется' } },
 };
 const table = buildAnomalyTable({ rows, reference, period });
+const find = (channel, metric, dimension, date) =>
+  table.find((entry) => entry.channel === channel && entry.metric === metric && entry.dimension === dimension && entry.date === date);
 
 test('AT-1 table SHOULD hold every anomaly of every channel, newest day first across channels', () => {
   const expected = ['АБМ', 'НИБ']
     .flatMap((channel) =>
-      detectAnomalies({ rows: rows.filter((row) => row.channel === channel), reference, period, channel }).map(
-        (anomaly) => ({ ...anomaly, channel }),
-      ),
+      detectAnomalies({ rows: rows.filter((row) => row.channel === channel), reference, period, channel, dataEnd: '2026-05-04' }),
     )
     .sort(compareAnomalies);
 
-  assert.ok(table.length > 0);
+  assert.equal(table.length, expected.length);
   assert.deepEqual(
-    table.map(({ date, channel, dimension, direction }) => [date, channel, dimension, direction]),
-    expected.map(({ date, channel, dimension, direction }) => [date, channel, dimension, direction]),
+    table.map(({ date, channel, metric, dimension }) => [date, channel, metric, dimension]),
+    expected.map(({ date, channel, metric, dimension }) => [date, channel, metric, dimension]),
   );
-  assert.ok(table.findIndex(({ channel }) => channel === 'НИБ') < table.findIndex(({ channel }) => channel === 'АБМ'));
+  assert.equal(table[0].date, '2026-05-04');
+  assert.ok(find('НИБ', 'voc', 'channel', '2026-05-04'), 'выпадение НИБ в понедельник');
 });
 
 test('AT-2 rows SHOULD follow the column contract, round as the dashboard and carry no NaN', () => {
@@ -53,42 +60,80 @@ test('AT-2 rows SHOULD follow the column contract, round as the dashboard and ca
     assertNoNaN(entry, entry.summary);
   }
 
-  const voc = table.find(({ channel, dimension, date }) => channel === 'АБМ' && dimension === 'channel' && date === '2026-05-01');
-  assert.equal(voc.value, 1);
-  assert.equal(voc.mean_10d, 4.5);
-  assert.equal(voc.std_10d, 0);
-  assert.equal(voc.plan_status, 'below');
-  assert.equal(voc.plan_min, 4.5);
+  const voc = find('АБМ', 'voc', 'channel', '2026-05-01');
+  assert.deepEqual(
+    [voc.value, voc.mean_10d, voc.std_10d, voc.band_low, voc.band_high, voc.delta, voc.deviation],
+    [4.25, 4.78, 0.24, 4.55, 5, -0.53, -2.3],
+  );
+  assert.deepEqual([voc.plan_min, voc.plan_max, voc.plan_status, voc.ratings, voc.window_days], [4.5, 4.9, 'below', 4, 10]);
+  assert.equal(table.find((entry) => entry.item === 'ММБ' && entry.metric === 'voc' && entry.date === '2026-05-01').value, 4.33);
 
-  const frequency = table.find(({ channel, dimension, date }) => channel === 'АБМ' && dimension === 'problem' && date === '2026-05-01');
-  assert.equal(frequency.value, 2);
-  assert.equal(frequency.mean_10d, 0.5);
-  assert.equal(frequency.std_10d, 0.5);
-  assert.equal(frequency.deviation, 2.8);
+  const frequency = find('АБМ', 'frequency', 'problem', '2026-05-01');
+  assert.deepEqual(
+    [frequency.value, frequency.mean_10d, frequency.std_10d, frequency.band_low, frequency.delta, frequency.deviation],
+    [3, 0.5, 0.5, 0, 2.5, 4.7],
+  );
   assert.equal(frequency.item, 'Выписка не формируется');
+  assert.equal(frequency.plan_status, null);
 });
 
-test('AT-3 summary SHOULD read as a sentence with labels, streak, plan and a flat window', () => {
-  const flat = table.find(({ channel, dimension, date }) => channel === 'АБМ' && dimension === 'channel' && date === '2026-05-01');
-  assert.match(flat.summary, /^Мобильный банк, канал целиком, 01\.05\.26: VOC 1,00 ниже коридора/);
-  assert.match(flat.summary, /разброса в окне не было/);
-  assert.match(flat.summary, /ниже плана 4,50–4,90/);
+test('AT-3 summary SHOULD read as a sentence with labels, units, sigma sign, streak and plan', () => {
+  const voc = find('АБМ', 'voc', 'channel', '2026-05-01');
+  assert.equal(
+    voc.summary,
+    'Мобильный банк, канал целиком, 01.05.26: VOC 4,25 ниже коридора 4,55–5,00 ' +
+      '(среднее за 10 рабочих дней 4,78; -0,53, -2,3σ); ниже плана 4,50–4,90; 4 оценки за день',
+  );
 
-  const streak = table.find(({ channel, dimension, date }) => channel === 'АБМ' && dimension === 'problem' && date === '2026-05-02');
-  assert.equal(streak.streak_days, 3, 'серия начинается 30.04, до периода');
-  assert.match(streak.summary, /3-й день подряд/);
-  assert.match(streak.summary, /проблема «Выписка не формируется»/);
+  const frequency = find('АБМ', 'frequency', 'problem', '2026-05-01');
+  assert.equal(
+    frequency.summary,
+    'Мобильный банк, проблема «Выписка не формируется», 01.05.26: 3 оценки выше коридора 0,0–1,0 ' +
+      '(среднее за 10 рабочих дней 0,5; +2,5, +4,7σ); 2-й рабочий день подряд; всего за день 4 оценки в канале',
+  );
 
-  const first = table.find(({ streak_days: streakDays }) => streakDays === 1);
-  assert.doesNotMatch(first.summary, /подряд/);
+  const streak = find('АБМ', 'frequency', 'problem', '2026-05-04');
+  assert.equal(streak.streak_days, 3, 'серия с 30.04, выходные между пятницей и понедельником её не рвут');
+  assert.match(streak.summary, /3-й рабочий день подряд/);
+
+  const flat = table.find((entry) => entry.channel === 'АБМ' && entry.metric === 'voc' && entry.item === 'КИБ' && entry.date === '2026-05-01');
+  assert.equal(flat.window_days, 3);
+  assert.match(flat.summary, /сегмент «КИБ», 01\.05\.26: VOC 4,00 ниже коридора 5,00–5,00 \(среднее за 3 рабочих дня 5,00; -1,00, разброса в окне не было\)/);
 });
 
-test('AT-4 csv SHOULD keep the column order, quote separators and leave nulls empty', () => {
-  const csv = toCsv([{ ...table[0], summary: 'а, "б"\nв', plan_min: null }]);
+test('AT-4 counts SHOULD agree with the noun in Russian', () => {
+  const forms = ['оценка', 'оценки', 'оценок'];
+  assert.deepEqual([1, 2, 4, 5, 11, 14, 21, 22, 25, 111].map((count) => plural(count, forms)), [
+    'оценка', 'оценки', 'оценки', 'оценок', 'оценок', 'оценок', 'оценка', 'оценки', 'оценок', 'оценок',
+  ]);
+});
+
+test('AT-5 csv SHOULD keep the column order, quote separators and leave nulls empty', () => {
+  const csv = toCsv([{ ...table[0], summary: 'а, "б"\rв', plan_min: null }]);
   const [header] = csv.replace(/^﻿/, '').split('\r\n');
 
   assert.ok(csv.startsWith('﻿'));
   assert.equal(header, COLUMNS.join(','));
-  assert.ok(csv.includes('"а, ""б""\nв"'));
+  assert.ok(csv.includes('"а, ""б""\rв"'));
+  assert.ok(toCsv([{ ...table[0], summary: 'а\rб' }]).includes('"а\rб"'), 'одиночный CR тоже разрывает строку');
   assert.match(csv, /,,/);
+});
+
+test('AT-6 arguments SHOULD default to site/data and dist, resolve --out from the working directory and reject conflicts', () => {
+  const defaults = parseArgs([]);
+  assert.equal(defaults.source, 'data');
+  assert.equal(defaults.out, path.resolve(import.meta.dirname, '..', 'dist'));
+
+  const cwd = process.cwd();
+  try {
+    process.chdir(tmpdir());
+    assert.equal(parseArgs(['--out', 'x']).out, path.join(process.cwd(), 'x'));
+  } finally {
+    process.chdir(cwd);
+  }
+  assert.equal(parseArgs(['--xlsx', 'real.xlsx']).source, null);
+
+  for (const argv of [['--xlsx', 'a', '--source', 'data'], ['--source', 'prod'], ['--from', '2026-05-01'], ['--toString', 'x'], ['out', 'x']]) {
+    assert.throws(() => parseArgs(argv), undefined, argv.join(' '));
+  }
 });
