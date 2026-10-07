@@ -92,19 +92,18 @@
   width: min(394px, 40%);
 }
 
+/* Поле и «Показать ещё» — в оформлении контролов шапки (Figma 3030:3301) */
 .verbatim-search__input {
   display: block;
   width: 100%;
-}
-
-.verbatim-search__input {
   min-height: var(--space-10);
   padding: var(--space-2) var(--space-6);
-  border: var(--divider-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
+  background: var(--control-surface);
+  box-shadow: var(--shadow-inset);
   color: var(--color-text-strong);
-  font: inherit;
+  font: var(--type-caption);
 }
 
 .verbatim-search__input::placeholder {
@@ -178,15 +177,17 @@
 .verbatim-detail__more {
   align-self: center;
   padding: var(--space-2) var(--space-4);
-  border: var(--divider-width) solid var(--color-border-strong);
+  border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
+  background: var(--control-surface);
+  box-shadow: var(--shadow-inset);
   color: var(--color-text-secondary);
-  font: inherit;
+  font: var(--type-caption-strong);
   cursor: pointer;
 }
 
 .verbatim-detail__more:hover,
 .verbatim-detail__more:focus-visible {
+  border-color: var(--color-border-strong);
   color: var(--color-text-strong);
 }

@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { tableCounter } from '../site/js/blocks/verbatim-table.js';
+import { tableCounter, tableRow } from '../site/js/blocks/verbatim-table.js';
+import { installFakeDocument } from './fake-dom.js';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -81,4 +82,11 @@ test('VB-6 cards and table SHOULD preserve the measured Figma composition', () =
 test('VB-6 positive control: four cards per row MUST fail the Figma guard', () => {
   const source = read('site/js/blocks/verbatim-cards.js');
   assert.throws(() => assertFigmaComposition(source, CSS.replace('repeat(5,', 'repeat(4,')));
+});
+
+test('E-12 категория в строке детализации — тег C-04 нейтрального тона', () => {
+  installFakeDocument();
+  const item = { date: '2026-05-31', channel: 'АБМ', segment: 'ММБ', trigger: 'Вход', category: 'Выписки', rating: 5, comment: 'Удобно' };
+  const category = tableRow(item, (key, code) => code).children[4];
+  assert.deepEqual(category.children.map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
 });

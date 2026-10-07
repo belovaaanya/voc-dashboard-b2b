@@ -1,4 +1,5 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
+import { tag } from '../components/tag.js';
 import { element, withFullLabel } from '../dom.js';
 import { formatCount, formatDate } from '../format.js';
 import { buildVerbatimRows, searchVerbatimRows } from '../verbatim.js';
@@ -22,7 +23,9 @@ export function tableRow(item, label) {
   withFullLabel(cell(item.channel), label('channel', item.channel));
   withFullLabel(cell(item.segment), label('segment', item.segment));
   cell(item.trigger);
-  cell(item.category);
+  /* Тон тега — у карточки по влиянию на VOC; у строки влияния нет, поэтому нейтральный */
+  const category = row.appendChild(element('td'));
+  category.append(tag(item.category, 'neutral'));
   cell(String(item.rating));
   cell(item.comment, 'verbatim-table__comment').title = item.comment;
   return row;
