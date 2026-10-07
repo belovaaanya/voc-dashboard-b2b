@@ -127,5 +127,7 @@ test('проявляются только изменённые карточки,
   other.innerHTML = 'c2';
   assert.deepEqual(changedCards(bodies, acted, null), [other]);
   assert.deepEqual(changedCards(bodies, idle, null), [chart, other]);
-  assert.deepEqual(changedCards(bodies, idle, { contains: () => false }), [chart, other]);
+  const focusAfter = {};
+  other.contains = (node) => node === focusAfter;
+  assert.deepEqual(changedCards(bodies, idle, focusAfter), [chart]);
 });
