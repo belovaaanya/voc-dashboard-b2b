@@ -221,9 +221,13 @@ const { rows, previous, period, previousPeriod } = context.select({
 браузера не копятся одинаковые записи.
 
 **Индикаторы** — модули `js/components/`: `delta`, `statusDot`, `tag`, `badge`,
-`legendItem`, `sparkline` (`C-04`, `C-05`). Блок передаёт текст и тон
-(`positive`, `negative`, `neutral`; для легенды heatmap — тоны подсветки), стили
-живут в `css/components/`. Стрелки и звезда — иконки `icons.js`: в подмножестве
+`legendItem` и `legendList`, `sparkline` (`C-04`, `C-05`). Блок передаёт текст
+и тон (`positive`, `negative`, `neutral`; для легенды heatmap — тоны подсветки),
+стили живут в `css/components/`. Тон вклада по знаку — `signTone`: неизвестный и
+нулевой вклад нейтральны. Ключ легенды повторяет отметку ряда — точка, линия,
+линия по зонам плана, пунктир или полоса, — чтобы легенда читалась без цвета.
+Контейнер блока, окрашенный тоном целиком (строка вывода, карточка прямой
+речи), берёт класс `tone--*` и доли `--tone-tint`, `--tone-rim`, `--tone-wash`. Стрелки и звезда — иконки `icons.js`: в подмножестве
 Manrope этих символов нет. Свои точки, теги, ключи легенды и линии sparkline в
 блоке ловит `test/indicators.test.js`.
 
