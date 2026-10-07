@@ -65,12 +65,10 @@ function render(block, context, index) {
     });
   });
 
-  const columns = element('span', 'metric__columns');
-  columns.append(appendAll(element('span', 'metric__main'), valueNode(formatVoc(voc(rows)))));
-  columns.append(appendAll(element('span', 'metric__aside'), deltaNode(delta), countNode(rows.length)));
+  const bottom = appendAll(element('span', 'metric__row metric__row--segment'), valueNode(formatVoc(voc(rows))), countNode(rows.length));
 
-  /* Пометка выборки идёт под обеими колонками: в узкой колонке она переплетается с объёмом */
-  appendAll(toggle, columns, sufficiencyNode(rows));
+  /* Пометка выборки идёт под значением и объёмом: рядом с объёмом она переплетается с ним */
+  appendAll(toggle, deltaNode(delta, undefined, 'trend--lead'), bottom, sufficiencyNode(rows));
 
   block.setContent(toggle);
 }

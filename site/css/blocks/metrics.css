@@ -82,51 +82,30 @@
   gap: var(--space-2);
 }
 
-/*
-  Две колонки: значение слева, дельта и объём справа, группа прижата к низу
-  карточки — объём садится на одну линию со значением при любом числе строк
-  заголовка. Не помещаются рядом — подписи уходят под значение, как в большой карточке
-*/
-.metric__columns {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-content: flex-end;
-  align-items: stretch;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  min-width: 0;
-}
-
-.metric__main {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: var(--space-1);
-  min-width: 0;
+/* Дельта справа сверху, значение и объём — нижней строкой при любом числе строк заголовка */
+.metric__row--segment {
+  margin-top: auto;
+  align-items: flex-end;
 }
 
 /*
-  Перенос решает самая узкая подпись (min-content), а свободное место колонка
-  забирает ростом: рядом со значением объём ложится в две строки, как в макете,
-  после переноса — в одну у правого края
+  Подписи рядом со значением: перенос решает самая узкая подпись (min-content),
+  а свободное место они забирают ростом и держатся правого края и до переноса,
+  и после. Объём малой карточки рядом со значением ложится в две строки, как в макете
 */
+.metric__row--segment > .metric__meta,
 .metric__aside {
-  display: flex;
   flex: 1 0 auto;
   width: min-content;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
   text-align: end;
 }
 
-/* В большой карточке колонка служебных подписей не растягивается по высоте */
-.metric--big .metric__aside {
-  justify-content: flex-start;
+/* Коридор и объём большой карточки — колонкой */
+.metric__aside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
 }
 
 /* ── Вторая строка метрик (V-10a, V-25) ────────────────────────────── */
