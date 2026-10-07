@@ -8,9 +8,9 @@ const MAIN = read('site/js/main.js');
 const CSS = read('site/css/blocks/antidrivers.css');
 
 function assertThreeStopHeatmap(css) {
-  assert.match(css, /\.heatmap-cell--bad[^}]*var\(--color-scale-bad\)/s);
-  assert.match(css, /\.heatmap-cell--mid[^}]*var\(--color-scale-mid\)/s);
-  assert.match(css, /\.heatmap-cell--good[^}]*var\(--color-scale-good\)/s);
+  assert.match(css, /\.heatmap-cell--bad[^}]*background-color:[^;]*var\(--color-scale-bad\)/s);
+  assert.match(css, /\.heatmap-cell--mid[^}]*background-color:[^;]*var\(--color-scale-mid\)/s);
+  assert.match(css, /\.heatmap-cell--good[^}]*background-color:[^;]*var\(--color-scale-good\)/s);
 }
 
 test('ANTI-5 antidrivers SHOULD be a registered renderer', () => {
@@ -45,7 +45,8 @@ test('ANTI-8 ranking and heatmap SHOULD expose selected, hover and keyboard stat
   assert.match(source, /aria-selected/);
   assert.match(source, /querySelector\('\.heatmap tr\.is-focused \.heatmap-cell'\)\?\.focus\(\)/);
   assert.match(CSS, /\.antidriver-row:hover/);
-  assert.match(CSS, /\.heatmap-cell:focus/);
+  assert.doesNotMatch(CSS, /\.heatmap-cell[^{]*\{[^}]*outline:\s*none/, 'фокус ячейки — общим кольцом :focus-visible каркаса');
+  assert.match(read('site/css/shell.css'), /:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring\)/);
   assert.match(source, /упоминаний/);
   assert.doesNotMatch(source, /cell\.mentions\)} оценок/);
 });
@@ -56,7 +57,8 @@ test('ANTI-9 heatmap SHOULD use the three-stop palette and real overflow', () =>
 });
 
 test('ANTI-9 positive control: guard MUST reject a heatmap without the middle stop', () => {
-  const broken = CSS.replaceAll('var(--color-scale-mid)', 'var(--color-scale-good)');
+  const broken = CSS.replace('background-color: var(--color-scale-mid);', 'background-color: var(--color-scale-good);');
+  assert.notEqual(broken, CSS);
   assert.throws(() => assertThreeStopHeatmap(broken));
 });
 
@@ -85,4 +87,22 @@ test('ANTI-13 highlighted cells MUST state the measured value besides color', ()
   assert.match(source, /ниже плана на/);
   assert.match(source, /выше плана на/);
   assert.match(source, /`damage \$\{shown\}`/);
+});
+
+/* Overlay-полоса macOS не видна до прокрутки (B-13), а прямоугольная ячейка — не pill макета (E-09) */
+const heatmapLooksLikeFigma = (source, css, shell) => {
+  assert.match(source, /'heatmap-scroll scroll-area'/);
+  assert.match(shell, /\.scroll-area::-webkit-scrollbar\s*\{[^}]*height:\s*var\(--scrollbar-size\)/);
+  assert.match(css, /\.heatmap-cell\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/);
+};
+
+test('E-09 heatmap: pill-ячейки и своя полоса прокрутки', () => {
+  heatmapLooksLikeFigma(read('site/js/blocks/antidrivers.js'), CSS, read('site/css/shell.css'));
+});
+
+test('E-09 positive control: overlay-полоса и прямоугольные ячейки ловятся', () => {
+  const source = read('site/js/blocks/antidrivers.js');
+  const shell = read('site/css/shell.css');
+  assert.throws(() => heatmapLooksLikeFigma(source.replace(' scroll-area', ''), CSS, shell));
+  assert.throws(() => heatmapLooksLikeFigma(source, CSS.replace(/(\.heatmap-cell\s*\{[^}]*)var\(--radius-pill\)/, '$1var(--radius-control)'), shell));
 });

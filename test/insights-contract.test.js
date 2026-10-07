@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -60,14 +60,22 @@ test('INS-8 anomalies MUST remain a kind inside Insights, not a separate block (
   assert.doesNotMatch(source, /setTitle\(['"]Аномали/);
 });
 
-test('INS-9 Figma rail SHOULD use compact rows and page growth instead of an internal vertical scrollbar', () => {
+/* Список инсайтов не задаёт высоту строки: иначе сортировка и выбор строки двигают график и антидрайверы (D-55) */
+const insightsAreBounded = (html, css) => {
+  assert.match(html, /class="column column--bounded" id="rail-main"/);
+  assert.match(css, /\.insight-list\s*\{[^}]*overflow-y:\s*auto/s);
+};
+
+test('INS-9 rail SHOULD follow the main column height and scroll the list inside, as the Figma rail does (D-55)', () => {
   assert.match(CSS, /\.card--insights/);
   assert.match(CSS, /\.insight-row/);
-  const allStyles = readdirSync(new URL('site/css/', root), { recursive: true })
-    .filter((file) => file.endsWith('.css'))
-    .map((file) => read(`site/css/${file}`))
-    .join('\n');
-  assert.doesNotMatch(allStyles, /\.insight-list\s*\{[^}]*overflow-y\s*:/s);
+  insightsAreBounded(read('site/index.html'), CSS);
+  assert.match(read('site/js/blocks/insights.js'), /'insight-list scroll-area'/);
+});
+
+test('INS-9 positive control: a rail that grows the row MUST fail', () => {
+  assert.throws(() => insightsAreBounded(read('site/index.html').replace(' column--bounded', ''), CSS));
+  assert.throws(() => insightsAreBounded(read('site/index.html'), CSS.replace(/overflow-y:\s*auto;/, '')));
 });
 
 test('INS-10 keyboard activation SHOULD restore focus after the synchronous dashboard rerender', () => {

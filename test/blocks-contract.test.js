@@ -204,7 +204,7 @@ test('AC-28 файлы стилей ищутся рекурсивно и тол�
 });
 
 const ROW_COLUMNS = [...PAGE.matchAll(/<div class="page-row">([\s\S]*?)\n {4}<\/div>/g)]
-  .flatMap(([, row]) => [...row.matchAll(/class="column" id="([\w-]+)"/g)].map(([, id]) => id));
+  .flatMap(([, row]) => [...row.matchAll(/class="column(?: [\w-]+)*" id="([\w-]+)"/g)].map(([, id]) => id));
 const fillsIn = (rows, host) => rows.filter((row) => row.includes(`host: '${host}'`) && /card--fill\b/.test(row)).length;
 
 test('C-06 в каждой колонке строки остаток высоты забирает ровно одна карточка card--fill', () => {

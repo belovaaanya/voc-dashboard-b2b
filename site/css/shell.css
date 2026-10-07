@@ -63,6 +63,39 @@ body {
   flex-grow: 1;
 }
 
+/* Колонка не задаёт высоту строки, её задаёт соседняя: длинный список прокручивается в своей карточке, а не двигает соседей (D-55) */
+.column--bounded {
+  contain: size;
+}
+
+.column--bounded > .card,
+.column--bounded .card__body {
+  min-height: 0;
+}
+
+/* Своя полоса прокрутки (Figma 3204:3048): overlay-полоса macOS не видна до начала прокрутки, и область не выглядит прокручиваемой (B-13) */
+.scroll-area::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+.scroll-area::-webkit-scrollbar-track {
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+}
+
+.scroll-area::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-area {
+    scrollbar-color: var(--color-border-strong) var(--color-surface-sunken);
+    scrollbar-width: thin;
+  }
+}
+
 /* Большая карточка к малой — 1.4 : 1, а не 356 : 216 макета: малым — больше ширины под значение с объёмом в строку, большой хватает меньшей доли (B-09) */
 .metrics-grid {
   display: grid;
@@ -225,7 +258,7 @@ body {
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  /* Вертикального скролла внутри карточек нет: растёт страница (design-spec) */
+  /* Вертикального скролла внутри карточек нет, растёт страница (design-spec); исключение — колонка D-55 */
   overflow: visible;
 }
 

@@ -9,12 +9,18 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  min-height: 0;
 }
 
+/* Высоту строки задаёт левая колонка (D-55): список, не влезающий в неё, прокручивается сам */
 .insight-list {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: var(--space-2);
+  min-height: 0;
+  overflow-y: auto;
+  padding-inline-end: var(--space-1);
 }
 
 /* Точка, дата с тегом и дельта — первой строкой; комментарий агента и разрез со значением — под ними (Figma 3204:3055) */
@@ -27,6 +33,8 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--space-1) var(--space-2);
+  /* Список прокручивается, а не сжимает строки до min-height (D-55) */
+  flex-shrink: 0;
   width: 100%;
   min-height: var(--space-10);
   padding: var(--space-1) var(--space-2);

@@ -122,32 +122,11 @@
   text-align: center;
 }
 
-/* Своя полоса прокрутки (Figma 3204:3048): overlay-полоса macOS не видна до начала прокрутки, и карта не выглядит прокручиваемой (B-13) */
+/* Полоса прокрутки — общая scroll-area из каркаса (B-13) */
 .heatmap-scroll {
   max-width: 100%;
   overflow-x: auto;
   padding-block-end: var(--space-2);
-}
-
-.heatmap-scroll::-webkit-scrollbar {
-  height: var(--scrollbar-size);
-}
-
-.heatmap-scroll::-webkit-scrollbar-track {
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
-}
-
-.heatmap-scroll::-webkit-scrollbar-thumb {
-  border-radius: var(--radius-pill);
-  background: var(--color-border-strong);
-}
-
-@supports not selector(::-webkit-scrollbar) {
-  .heatmap-scroll {
-    scrollbar-color: var(--color-border-strong) var(--color-surface-sunken);
-    scrollbar-width: thin;
-  }
 }
 
 .heatmap {
@@ -244,10 +223,9 @@
   color: var(--color-text-tertiary);
 }
 
-.heatmap-cell:hover,
-.heatmap-cell:focus {
+/* Фокус клавиатуры — общим кольцом каркаса: смена цвета тонкой рамки на тонированной pill почти не видна */
+.heatmap-cell:hover {
   border-color: var(--color-text-tertiary);
-  outline: none;
 }
 
 .heatmap tr.is-focused .heatmap__row-title {

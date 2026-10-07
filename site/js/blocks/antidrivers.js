@@ -164,7 +164,8 @@ function heatmapCell(context, row, column, cell, highlight) {
   if (highlight.tone) node.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
   node.append(element('span', 'heatmap-cell__value', value));
   const caption = cell.voc === null ? { detail: null, spoken: null } : highlightCaption(highlight);
-  if (caption.detail) node.append(element('span', 'heatmap-cell__detail', caption.detail));
+  /* В режиме подсветки строка отклонения есть у каждой ячейки, хотя бы пустая: pill одной высоты, и смена режима не прыгает по высоте */
+  if (selectedHeatmapHighlight !== HIGHLIGHT_NONE) node.append(element('span', 'heatmap-cell__detail', caption.detail ?? '\u00a0'));
 
   const facts = [`VOC ${value}`, `${formatCount(cell.mentions)} упоминаний`, caption.spoken].filter(Boolean);
   node.setAttribute('tabindex', '0');
@@ -228,7 +229,7 @@ function heatmapView(context, heatmap, rerender) {
   if (legend) toolbar.append(legend);
   view.append(toolbar);
 
-  const scroll = element('div', 'heatmap-scroll');
+  const scroll = element('div', 'heatmap-scroll scroll-area');
   const table = element('table', 'heatmap');
   const head = element('thead');
   const headRow = element('tr');

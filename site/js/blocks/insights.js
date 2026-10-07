@@ -81,9 +81,14 @@ export function insightText(insight, { label, state }) {
     detail: [slice, ...notes].join(' · '),
     value,
     delta,
-    sentence: `${formatDate(insight.date)}. ${title}.${comment ? ` Комментарий AI: ${comment}.` : ''} ${[slice, ...notes].join(', ')}. ` +
+    sentence: `${formatDate(insight.date)}. ${title}.${comment ? ` Комментарий AI: ${sentenceEnd(comment)}` : ''} ${[slice, ...notes].join(', ')}. ` +
       `${value}, ${delta} к среднему за ${windowDays}`,
   };
+}
+
+/* Ответ агента может уже кончаться точкой — вторая дала бы «платежи..» */
+function sentenceEnd(text) {
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
 /* Окно первых дней периода лежит до его начала, поэтому срез берётся по всей истории (`D-47`) */
@@ -204,7 +209,7 @@ export function renderInsights(block, context) {
   if (visible.length === 0) {
     content.append(noAnomalies(context));
   } else {
-    const list = element('div', 'insight-list');
+    const list = element('div', 'insight-list scroll-area');
     visible.forEach((insight, index) => list.append(insightRow(block, context, insight, index)));
     content.append(list);
   }

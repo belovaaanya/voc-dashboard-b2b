@@ -368,7 +368,9 @@ test('INS-14 influence SHOULD follow agent importance first, unrated above low (
 
   const text = insightText(rated('high'), plain);
   assert.deepEqual([text.title, text.comment], ['Незначительное снижение', 'вывод'], 'тип — по правилу, комментарий агента — рядом');
-  assert.match(text.sentence, /Незначительное снижение\. Комментарий AI: вывод\./);
+  assert.match(text.sentence, /Незначительное снижение\. Комментарий AI: вывод\. /);
+  assert.match(insightText({ ...rated('high'), comment: 'Просели платежи!' }, plain).sentence, /Комментарий AI: Просели платежи! [^.]/);
+  assert.match(insightText({ ...rated('high'), comment: 'Просели.' }, plain).sentence, /Комментарий AI: Просели\. [^.]/);
   assert.equal(madeByAi([describeAnomaly(anomaly())]), false, 'комментарий правила пометку не включает (D-33)');
   assert.equal(madeByAi([describeAnomaly(anomaly()), rated('low')]), true);
 });
