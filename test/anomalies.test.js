@@ -158,6 +158,9 @@ test('AN-10 days after the export end or the period SHOULD not be evaluated', ()
   assert.ok(early.length > 0);
   assert.ok(early.every(({ date }) => date === '2026-05-01'), 'после конца выгрузки нули частотности выдуманы');
 
+  const unbounded = detectAnomalies({ rows: sample(), reference, period: customPeriod('2026-05-01', '2026-05-08'), channel: 'АБМ' });
+  assert.ok(unbounded.every(({ date }) => date <= '2026-05-04'), 'без dataEnd выгрузка кончается на последней оценке');
+
   const late = detectAnomalies({ rows: sample(), reference, period: customPeriod('2026-04-01', '2026-05-01'), channel: 'АБМ', dataEnd: '2026-05-04' });
   assert.ok(late.every(({ date }) => date >= '2026-04-17'), 'до первой оценки канала дней нет');
 });

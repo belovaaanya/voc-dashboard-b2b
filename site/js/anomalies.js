@@ -91,11 +91,10 @@ export function bandVerdicts(
 }
 
 /**
- * Аномалии одного канала за период. `rows` — оценки канала **без** обрезки по
- * датам: окно первых дней периода лежит до его начала. `dataEnd` — последний
- * день выгрузки целиком: после него нули частотности были бы выдуманными.
+ * `rows` — оценки канала без обрезки по датам: окно первых дней лежит до периода.
+ * `dataEnd` — последний день всей выгрузки: после него нули частотности выдуманы.
  */
-export function detectAnomalies({ rows, reference = null, period, channel, dataEnd = period.to, tracks = ANOMALY_TRACKS, window }) {
+export function detectAnomalies({ rows, reference = null, period, channel, dataEnd = latestDate(rows), tracks = ANOMALY_TRACKS, window }) {
   const end = dataEnd < period.to ? dataEnd : period.to;
   const dated = rows.filter(({ appeal_date: date }) => date <= end);
   if (dated.length === 0 || end < period.from) return [];
@@ -136,6 +135,10 @@ export function detectAnomalies({ rows, reference = null, period, channel, dataE
   }
 
   return anomalies.sort(compareAnomalies);
+}
+
+export function latestDate(rows) {
+  return rows.reduce((max, { appeal_date: date }) => (date > max ? date : max), '');
 }
 
 /** Рабочий день без оценок разреза: для VOC значения нет, для частотности это ноль — «оценки пропали». */

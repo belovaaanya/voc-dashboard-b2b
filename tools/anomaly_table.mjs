@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies } from '../site/js/anomalies.js';
+import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, latestDate } from '../site/js/anomalies.js';
 import { channelsOf } from '../site/js/dimensions.js';
 import { formatCount, formatDate, formatDelta, formatNumber, formatVoc } from '../site/js/format.js';
 import { createLabels } from '../site/js/labels.js';
@@ -59,7 +59,7 @@ const SHAPES = {
   frequency: { value: (value) => value, level: roundFrequency, delta: roundFrequency },
 };
 
-export function buildAnomalyTable({ rows, reference, period, dataEnd = maxDate(rows) }) {
+export function buildAnomalyTable({ rows, reference, period, dataEnd = latestDate(rows) }) {
   const label = createLabels(reference);
   return channelsOf(rows)
     .flatMap((channel) =>
@@ -69,9 +69,6 @@ export function buildAnomalyTable({ rows, reference, period, dataEnd = maxDate(r
     .map((anomaly) => tableRow(anomaly, label));
 }
 
-function maxDate(rows) {
-  return rows.reduce((max, { appeal_date: date }) => (date > max ? date : max), '');
-}
 
 function tableRow(anomaly, label) {
   const shape = SHAPES[anomaly.metric];
@@ -157,6 +154,7 @@ export function parseArgs(argv) {
     }
     options[name] = argv[index + 1];
   }
+  if (options.xlsx === '') throw new Error('--xlsx: пустой путь');
   if (options.xlsx && options.source) throw new Error('--xlsx и --source взаимоисключающие');
   if (options.source && !Object.hasOwn(SOURCES, options.source)) {
     throw new Error(`--source: data или fixture, получено ${options.source}`);
@@ -183,18 +181,24 @@ async function readSource(dir) {
   return { manifest, rows: await readJson(fileFor('ratings')), reference: await readJson(fileFor('reference')) };
 }
 
-/* Исходный Excel разбирает тот же конвертер, что и deploy: схема и проверки листов одни (data-model §3) */
+function runPython(script, args) {
+  const result = spawnSync('python3', [path.join(ROOT, 'tools', script), ...args], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`${script}: ${result.error?.message ?? (result.stderr || result.stdout).trim()}`);
+}
+
+/* Исходный Excel проходит те же проверка и конвертер, что и deploy (data-model §3, §9) */
 async function convertXlsx(file) {
-  await access(file).catch(() => {
-    throw new Error(`--xlsx: нет файла ${path.resolve(file)}`);
+  const source = path.resolve(file);
+  await access(source).catch(() => {
+    throw new Error(`--xlsx: нет файла ${source}`);
   });
+  runPython('check_data.py', ['--source', source]);
   const dir = await mkdtemp(path.join(tmpdir(), 'voc-anomalies-'));
-  const result = spawnSync('python3', [path.join(ROOT, 'tools/xlsx_to_json.py'), '--source', path.resolve(file), '--out', dir], {
-    encoding: 'utf8',
-  });
-  if (result.status !== 0) {
+  try {
+    runPython('xlsx_to_json.py', ['--source', source, '--out', dir]);
+  } catch (error) {
     await rm(dir, { recursive: true, force: true });
-    throw new Error(`xlsx_to_json.py: ${result.error?.message ?? result.stderr.trim()}`);
+    throw error;
   }
   return dir;
 }

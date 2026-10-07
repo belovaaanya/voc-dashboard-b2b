@@ -133,7 +133,7 @@ test('AT-6 arguments SHOULD default to site/data and dist, resolve --out from th
   }
   assert.equal(parseArgs(['--xlsx', 'real.xlsx']).source, null);
 
-  for (const argv of [['--xlsx', 'a', '--source', 'data'], ['--source', 'prod'], ['--from', '2026-05-01'], ['--toString', 'x'], ['out', 'x']]) {
+  for (const argv of [['--xlsx', ''], ['--xlsx', 'a', '--source', 'data'], ['--source', 'prod'], ['--from', '2026-05-01'], ['--toString', 'x'], ['out', 'x']]) {
     assert.throws(() => parseArgs(argv), undefined, argv.join(' '));
   }
 });
