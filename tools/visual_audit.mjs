@@ -142,12 +142,17 @@ function collect() {
     return r.width > 0 && r.height > 0 && getComputedStyle(node).visibility !== 'hidden';
   };
 
+  const clipBounds = (clipRect) => Object.fromEntries(
+    ['x', 'y', 'width', 'height'].map((name) => [name, Number(clipRect?.getAttribute(name) ?? (name === 'width' || name === 'height' ? Infinity : 0))]),
+  );
+
   const plotBox = (plot, clipRect) => {
     if (!plot || !clipRect) return null;
     const matrix = plot.getScreenCTM();
     const corner = (x, y) => new DOMPoint(x, y).matrixTransform(matrix);
-    const start = corner(0, 0);
-    const end = corner(Number(clipRect.getAttribute('width')), Number(clipRect.getAttribute('height')));
+    const { x, y, width, height } = clipBounds(clipRect);
+    const start = corner(x, y);
+    const end = corner(x + width, y + height);
     return { left: start.x + scrollX, top: start.y + scrollY, right: end.x + scrollX, bottom: end.y + scrollY };
   };
 
@@ -161,7 +166,7 @@ function collect() {
       yLabels: [...svg.querySelectorAll('.chart-axis-label--y')].map((node) => ({ text: text(node), rect: box(node) })),
       axisLabels: [...svg.querySelectorAll('.chart-axis-label')].map((node) => ({ text: text(node), rect: box(node) })),
       pointLabels: [...svg.querySelectorAll('.chart-point-label')].map((node) => ({ text: text(node), rect: box(node) })),
-      plot: { width: Number(clipRect?.getAttribute('width') ?? Infinity), height: Number(clipRect?.getAttribute('height') ?? Infinity) },
+      plot: clipBounds(clipRect),
       plotRect: plotBox(plot, clipRect),
       markers: [...svg.querySelectorAll('.chart-point')].map((node) => ({
         cx: Number(node.getAttribute('cx')),
@@ -173,8 +178,10 @@ function collect() {
     };
   });
 
+  /* Цитата карточки обрезается до двух строк по макету (design-spec, «Прямая речь») */
+  const intendedTruncation = '.verbatim-card__quote';
   const truncated = [...document.querySelectorAll('body *')].filter((node) => {
-    if (!visible(node)) return false;
+    if (!visible(node) || node.matches(intendedTruncation)) return false;
     const style = getComputedStyle(node);
     const clampedLines = style.webkitLineClamp && style.webkitLineClamp !== 'none' && node.scrollHeight > node.clientHeight + 1;
     return (style.textOverflow === 'ellipsis' && node.scrollWidth > node.clientWidth + 1) || clampedLines;

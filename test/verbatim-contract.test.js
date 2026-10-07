@@ -48,6 +48,19 @@ test('VB-2/VB-4 renderers SHOULD use the shared verbatim core and shared formatt
   assert.doesNotMatch(cards + table, /toFixed|toLocaleString|Intl\.|\.mark\b/);
 });
 
+function assertFormattedCounters(source) {
+  assert.doesNotMatch(source, /\$\{(?!format\w+\()[^}]*(\.length|\bshown\b)/, 'число в подписи собрано мимо format.js (D-20)');
+}
+
+test('B-14 table counter SHOULD format every number through format.js', () => {
+  assertFormattedCounters(read('site/js/blocks/verbatim-table.js'));
+});
+
+test('B-14 positive control: a raw length in the counter MUST fail the guard', () => {
+  assert.throws(() => assertFormattedCounters('status.textContent = `Показано ${shown} из ${found.length}`;'));
+  assertFormattedCounters('status.textContent = `Показано ${formatCount(Math.min(shown, found.length))} из ${formatCount(found.length)}`;');
+});
+
 test('VB-4 detail table SHOULD expose exactly the source-backed D-17 columns', () => {
   assertDetailColumns(read('site/js/blocks/verbatim-table.js'));
 });

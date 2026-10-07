@@ -1,7 +1,23 @@
-const STEP = 0.05;
+/* Шкала Y в сотых: круглый шаг из ряда, не больше семи подписей (B-01) */
+const STEPS = [5, 10, 20, 25, 50, 100];
+const MAX_TICKS = 7;
+const MIN_SPAN = 20;
+const SCALE = { min: 100, max: 500 };
 
 function shown(value) {
   return Math.round(value * 100) / 100;
+}
+
+const hundredths = (value) => Math.round(value * 1e4) / 100;
+
+function domainForStep(low, high, step) {
+  let min = Math.max(SCALE.min, Math.floor(low / step) * step);
+  let max = Math.min(SCALE.max, Math.ceil(high / step) * step);
+  while (max - min < MIN_SPAN) {
+    if (min > SCALE.min) min -= step;
+    if (max < SCALE.max) max += step;
+  }
+  return { min, max };
 }
 
 export function chartDomain(current, previous = [], plan = null) {
@@ -12,18 +28,17 @@ export function chartDomain(current, previous = [], plan = null) {
   if (Number.isFinite(plan?.max)) values.push(plan.max);
   if (!values.length) return { min: 1, max: 5, ticks: [1, 2, 3, 4, 5] };
 
-  let min = Math.max(1, Math.floor((Math.min(...values) - 0.02) / STEP) * STEP);
-  let max = Math.min(5, Math.ceil((Math.max(...values) + 0.02) / STEP) * STEP);
-  if (max - min < 0.2) {
-    min = Math.max(1, min - STEP);
-    max = Math.min(5, max + STEP);
-  }
-  min = shown(min);
-  max = shown(max);
+  const low = Math.floor(hundredths(Math.min(...values)));
+  const high = Math.ceil(hundredths(Math.max(...values)));
+  const step = STEPS.find((candidate) => {
+    const { min, max } = domainForStep(low, high, candidate);
+    return (max - min) / candidate + 1 <= MAX_TICKS;
+  });
+  const { min, max } = domainForStep(low, high, step);
 
   const ticks = [];
-  for (let value = min; value <= max + STEP / 2; value += STEP) ticks.push(shown(value));
-  return { min, max, ticks };
+  for (let value = min; value <= max; value += step) ticks.push(value / 100);
+  return { min: min / 100, max: max / 100, ticks };
 }
 
 export function plotPoints(series, { width, height, min, max }) {

@@ -76,7 +76,8 @@ function chartFindings(chart) {
     found.push({ check: 'axis-clipped', block: chart.block, detail: clippedLabels.map(({ text }) => `«${text}»`).join(', ') });
   }
 
-  const plot = { left: 0, top: 0, right: chart.plot.width, bottom: chart.plot.height };
+  const { x, y, width, height } = chart.plot;
+  const plot = { left: x, top: y, right: x + width, bottom: y + height };
   const clippedMarkers = chart.markers.filter(({ cx, cy, r }) => isOutside(
     { left: cx - r, top: cy - r, right: cx + r, bottom: cy + r },
     plot,

@@ -8,7 +8,10 @@ import { SCALE_OPTIONS, buildTimeSeries, recommendedScale } from '../timeseries.
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const VIEWBOX = { width: 1002, height: 222 };
-const PLOT = { x: 44, y: 4, width: 946, height: 184 };
+const PLOT = { x: 44, y: 10, width: 946, height: 184 };
+const POINT_RADIUS = 4;
+/* Выбранный маркер с обводкой шире радиуса: клип с запасом, иначе крайние точки срезаны (B-02) */
+const PLOT_BLEED = POINT_RADIUS * 2;
 
 let selectedScale = null;
 let showCounts = true;
@@ -87,7 +90,7 @@ function yPosition(value, domain) {
 
 function appendClip(defs, id, y, height) {
   const clip = svgNode('clipPath', null, { id });
-  clip.append(svgNode('rect', null, { x: 0, y, width: PLOT.width, height: Math.max(0, height) }));
+  clip.append(svgNode('rect', null, { x: -PLOT_BLEED, y, width: PLOT.width + PLOT_BLEED * 2, height: Math.max(0, height) }));
   defs.append(clip);
 }
 
@@ -213,7 +216,7 @@ function appendPoints(block, plot, series, points, tooltip, plan, context) {
     const circle = svgNode('circle', `chart-point chart-point--${pointTone(bucket.voc, plan)}`, {
       cx: point.x,
       cy: point.y,
-      r: 4,
+      r: POINT_RADIUS,
     });
     circle.setAttribute('tabindex', '0');
     circle.setAttribute('role', 'button');
@@ -307,7 +310,7 @@ function renderChart(block, context, scale, plan) {
     inPlan: `${prefix}-plan`,
     below: `${prefix}-below`,
   };
-  appendClip(defs, ids.plot, 0, PLOT.height);
+  appendClip(defs, ids.plot, -PLOT_BLEED, PLOT.height + PLOT_BLEED * 2);
   const plot = svgNode('g', 'chart-plot', {
     transform: `translate(${PLOT.x} ${PLOT.y})`,
     'clip-path': `url(#${ids.plot})`,

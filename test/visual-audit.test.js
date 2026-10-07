@@ -14,7 +14,7 @@ function cleanPage(overrides = {}) {
       yLabels: [{ text: '4,90', rect: rect(0, 10, 20, 10) }, { text: '4,80', rect: rect(0, 60, 20, 10) }],
       axisLabels: [{ text: '4,90', rect: rect(0, 10, 20, 10) }],
       pointLabels: [{ text: '4,91', rect: rect(100, 40, 20, 10) }, { text: '4,85', rect: rect(160, 40, 20, 10) }],
-      plot: { width: 900, height: 180 },
+      plot: { x: 0, y: 0, width: 900, height: 180 },
       plotRect: rect(40, 4, 900, 180),
       markers: [{ cx: 10, cy: 90, r: 4, label: '01.05.26', rect: rect(46, 90, 8, 8) }, { cx: 30, cy: 90, r: 4, label: '02.05.26', rect: rect(50, 90, 8, 8) }],
     }],
@@ -63,6 +63,13 @@ test('каждая проверка ловит свой дефект', () => {
   for (const [check, broken] of cases) {
     assert.deepEqual(checks(cleanPage(broken)), [check], check);
   }
+});
+
+test('маркер на краю не срезан, если клип области построения шире её на запас', () => {
+  const chart = cleanPage().charts[0];
+  const edgeMarker = { cx: 0, cy: 0, r: 4, label: '01.05.26', rect: rect(36, 0, 8, 8) };
+  assert.deepEqual(checks(cleanPage({ charts: [{ ...chart, markers: [edgeMarker], plot: { x: -8, y: -8, width: 916, height: 196 } }] })), []);
+  assert.deepEqual(checks(cleanPage({ charts: [{ ...chart, markers: [edgeMarker] }] })), ['marker-clipped']);
 });
 
 test('состояния аудита строятся от периода выгрузки', () => {
