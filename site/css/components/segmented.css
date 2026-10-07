@@ -1,15 +1,14 @@
 /* ── Сегментный переключатель (C-03, Figma 3204:2881, каналы — 3204:2686) ── */
 
-/* По ширине содержимого: в колонке не растягивается */
-/* Своя группа наложения: едущая рамка выбора — над фоном переключателя, но под текстом всех табов */
+/* По ширине содержимого; своя группа наложения — едущая рамка выбора над фоном, но под текстом всех табов */
 .segmented {
   isolation: isolate;
   display: inline-flex;
   flex: 0 0 auto;
   width: fit-content;
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-1);
+  gap: var(--segmented-inset);
+  padding: var(--segmented-inset);
   border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-pill);
   background: var(--control-surface);
@@ -21,7 +20,7 @@
   align-items: center;
   justify-content: center;
   height: var(--tab-height);
-  min-width: var(--space-8);
+  min-width: var(--tab-min-width);
   padding: 0 var(--space-2);
   position: relative;
   border: var(--hairline) solid transparent;

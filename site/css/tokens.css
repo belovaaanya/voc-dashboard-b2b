@@ -121,7 +121,10 @@
   /* Сегментный переключатель (C-03, Figma 3204:2881, 3204:2686) */
   --control-surface: linear-gradient(178deg, rgba(26, 28, 34, 0.5) 37%, rgba(13, 15, 19, 0.5) 80%);
   --tab-active-surface: radial-gradient(ellipse at 55% 46%, var(--color-bg), #191A1E);
-  --tab-height: 20px;
+  /* Рамка выбора почти заполняет переключатель: узкий зазор у края, таб не уже макетного */
+  --tab-height: 24px;
+  --tab-min-width: 64px;
+  --segmented-inset: 2px;
   --tab-height-lg: 40px;
 
   /* Индикаторы, легенда и sparkline (C-04, C-05): доли цвета тона и размеры из макета */
