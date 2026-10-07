@@ -65,6 +65,21 @@ export function revealAround(container, keep) {
   reveal(rebuilt);
 }
 
-export function revealDashboard() {
-  reveal(document.querySelectorAll('.card__body'), DASHBOARD_FROM);
+let clicked = null;
+globalThis.document?.addEventListener?.('click', (event) => {
+  clicked = event.target;
+  setTimeout(() => { clicked = null; });
+}, true);
+
+/** Снимок карточек до действия; `acted` — карточка, где оно случилось: клик ещё в обработке или фокус клавиатуры. */
+export function snapshotCards(bodies = document.querySelectorAll('.card__body'), origin = clicked ?? document.activeElement) {
+  return { html: new Map([...bodies].map((body) => [body, body.innerHTML])), acted: [...bodies].find((body) => body.contains(origin)) };
+}
+
+/** Изменившиеся карточки, кроме той, где было действие: её контрол сам показывает выбор. */
+export const changedCards = (bodies, before, active) =>
+  [...bodies].filter((body) => before.html.get(body) !== body.innerHTML && body !== before.acted && !body.contains(active));
+
+export function revealDashboard(before) {
+  reveal(changedCards(document.querySelectorAll('.card__body'), before, document.activeElement), DASHBOARD_FROM);
 }

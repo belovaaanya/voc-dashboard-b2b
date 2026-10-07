@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { installFakeDocument } from './fake-dom.js';
 
 installFakeDocument();
-const { milliseconds, motionAllowed, reveal, revealAround, selectionOffsets, slideSelection } = await import('../site/js/motion.js');
+const { changedCards, milliseconds, motionAllowed, reveal, revealAround, selectionOffsets, slideSelection, snapshotCards } = await import('../site/js/motion.js');
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const SHELL = read('site/css/shell.css');
@@ -66,7 +66,7 @@ test('переезд рамки и проявление подключены к 
   const segmented = read('site/js/components/segmented.js');
   assert.match(segmented, /const next = selectedTab\(host, label\);\s*slideSelection\(from, next\);/);
   assert.match(segmented, /revealAround\(body, next\?\.closest\('\.segmented'\)\)/);
-  assert.match(read('site/js/main.js'), /renderSafely\(next\);\s*revealDashboard\(\);/);
+  assert.match(read('site/js/main.js'), /const before = snapshotCards\(\);\s*writeState\(next\);\s*renderSafely\(next\);\s*revealDashboard\(before\);/);
   assert.match(read('site/css/components/segmented.css'), /\.segmented__tab\[aria-selected='true'\]::before\s*\{[^}]*border:[^}]*background:/);
 });
 
@@ -114,4 +114,18 @@ test('C-03 positive control: рамка над подписью или под ф
   assert.throws(() => frameLayered(SEGMENTED.replace('isolation: isolate;', '')));
   assert.throws(() => frameLayered(SEGMENTED.replace('z-index: -1;', 'z-index: 1;')));
   assert.throws(() => frameLayered(SEGMENTED.replace(/(\.segmented__tab\s*\{[^}]*)position:\s*relative;/, '$1')));
+});
+
+test('проявляются только изменённые карточки, кроме той, где остался фокус', () => {
+  const point = {};
+  const card = (html) => ({ innerHTML: html, contains: (node) => node === point && html === 'a' });
+  const [chart, same, other] = [card('a'), card('b'), card('c')];
+  const bodies = [chart, same, other];
+  const acted = snapshotCards(bodies, point);
+  const idle = snapshotCards(bodies, null);
+  chart.innerHTML = 'a2';
+  other.innerHTML = 'c2';
+  assert.deepEqual(changedCards(bodies, acted, null), [other]);
+  assert.deepEqual(changedCards(bodies, idle, null), [chart, other]);
+  assert.deepEqual(changedCards(bodies, idle, { contains: () => false }), [chart, other]);
 });
