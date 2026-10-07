@@ -269,7 +269,7 @@ test('INS-9 empty list SHOULD say why: weekends only, too little history, or a c
   assert.equal(titleFor(calmPeriod, calm), 'Аномалий нет');
 });
 
-test('INS-10 focused antidrivers SHOULD compare the day with the working days of its band, not the same day last month (D-49)', () => {
+test('INS-10 focused antidrivers SHOULD compare the day with the working days of its band, not the same day last month (D-50)', () => {
   const context = contextFor();
   const focused = focusedContext({ ...context, state: { ...context.state, focus: '2026-05-04' } });
 

@@ -9,7 +9,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
@@ -145,27 +147,58 @@ test('AC-26/AC-27 positive control: нарушающий исходник обя
   assert.deepEqual(arithmeticOffences(OFFENDER), ['обращение к mark', 'деление на длину среза']);
 });
 
-const BLOCK_STYLES = readdirSync(fileURLToPath(new URL('site/css/blocks/', root)));
+function cssFiles(dir) {
+  return readdirSync(dir, { recursive: true })
+    .filter((file) => file.endsWith('.css'))
+    .map((file) => `css/${file.split(sep).join('/')}`)
+    .sort();
+}
 
-function stylesheetOffences(html, styleFiles) {
-  const linked = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(([, href]) => href);
+function linkedStylesheets(html) {
+  return [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<link\b[^>]*>/g)]
+    .map(([tag]) => tag)
+    .filter((tag) => /\brel=["']?stylesheet\b/.test(tag))
+    .map((tag) => tag.match(/\bhref=["']([^"']+)["']/)?.[1]);
+}
+
+function stylesheetOffences(html, files) {
+  const linked = linkedStylesheets(html);
   const offences = [];
-  if (linked[0] !== 'css/tokens.css' || linked[1] !== 'css/shell.css') offences.push('токены и каркас подключаются первыми');
-  for (const file of styleFiles) {
-    if (!linked.includes(`css/blocks/${file}`)) offences.push(`не подключён css/blocks/${file}`);
+  if (linked[0] !== 'css/tokens.css' || linked[1] !== 'css/shell.css') offences.push('первыми подключаются токены, затем каркас');
+  for (const href of new Set(linked)) {
+    if (linked.indexOf(href) !== linked.lastIndexOf(href)) offences.push(`подключён дважды: ${href}`);
+    if (!files.includes(href)) offences.push(`подключён несуществующий ${href}`);
   }
-  for (const href of linked.slice(2)) {
-    if (!styleFiles.includes(href.replace('css/blocks/', ''))) offences.push(`подключён несуществующий ${href}`);
+  for (const file of files) {
+    if (!linked.includes(file)) offences.push(`не подключён ${file}`);
   }
   return offences;
 }
 
-test('AC-28 стили блока лежат в своём файле css/blocks/, и страница подключает каждый после каркаса', () => {
-  assert.deepEqual(stylesheetOffences(read('site/index.html'), BLOCK_STYLES), []);
+const STYLE_FILES = cssFiles(fileURLToPath(new URL('site/css/', root)));
+const PAGE = read('site/index.html');
+
+test('AC-28 каждый файл стилей подключён страницей ровно один раз: токены, каркас, затем блоки', () => {
+  assert.deepEqual(stylesheetOffences(PAGE, STYLE_FILES), []);
 });
 
-test('AC-28 positive control: забытый и удалённый файл стилей обязаны быть пойманы', () => {
-  const html = read('site/index.html');
-  assert.deepEqual(stylesheetOffences(html, [...BLOCK_STYLES, 'new-block.css']), ['не подключён css/blocks/new-block.css']);
-  assert.deepEqual(stylesheetOffences(html, BLOCK_STYLES.filter((file) => file !== 'insights.css')), ['подключён несуществующий css/blocks/insights.css']);
+test('AC-28 positive control: порядок, дубль, устаревшая и закомментированная ссылка, осиротевший файл', () => {
+  const insights = '<link rel="stylesheet" href="css/blocks/insights.css">';
+  const swapped = PAGE.replace('href="css/tokens.css"', 'href="css/__swap__"').replace('href="css/shell.css"', 'href="css/tokens.css"').replace('href="css/__swap__"', 'href="css/shell.css"');
+  assert.deepEqual(stylesheetOffences(swapped, STYLE_FILES), ['первыми подключаются токены, затем каркас']);
+  assert.deepEqual(stylesheetOffences(PAGE.replace(insights, `${insights}\n${insights}`), STYLE_FILES), ['подключён дважды: css/blocks/insights.css']);
+  assert.deepEqual(
+    stylesheetOffences(PAGE.replace(insights, `${insights}\n<link href="css/blocks/old.css" rel="stylesheet" media="all">`), STYLE_FILES),
+    ['подключён несуществующий css/blocks/old.css'],
+  );
+  assert.deepEqual(stylesheetOffences(PAGE.replace(insights, `<!-- ${insights} -->`), STYLE_FILES), ['не подключён css/blocks/insights.css']);
+  assert.deepEqual(stylesheetOffences(PAGE, [...STYLE_FILES, 'css/blocks.css']), ['не подключён css/blocks.css']);
+});
+
+test('AC-28 файлы стилей ищутся рекурсивно и только .css', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'css-files-'));
+  mkdirSync(join(dir, 'components'));
+  for (const file of ['tokens.css', '.DS_Store', 'components/segmented.css', 'components/notes.md']) writeFileSync(join(dir, file), '');
+  assert.deepEqual(cssFiles(dir), ['css/components/segmented.css', 'css/tokens.css']);
+  rmSync(dir, { recursive: true });
 });

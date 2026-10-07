@@ -264,18 +264,38 @@ function collect() {
     })),
   }));
 
-  const textStyles = [...document.querySelectorAll('body *')]
-    .filter((node) => visible(node) && [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim()))
-    .map((node) => {
-      const style = getComputedStyle(node);
-      return {
-        block: blockOf(node),
-        key: [style.fontFamily.split(',')[0], style.fontSize, style.fontWeight, style.lineHeight, style.letterSpacing, style.color].join(' / '),
-      };
-    });
+  const textNodes = [...document.querySelectorAll('body *')]
+    .filter((node) => visible(node) && !node.closest('.visually-hidden') && [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim()));
+  const textStyles = textNodes.map((node) => {
+    const style = getComputedStyle(node);
+    return {
+      block: blockOf(node),
+      key: [style.fontFamily.split(',')[0], style.fontSize, style.fontWeight, style.lineHeight, style.letterSpacing, style.color].join(' / '),
+    };
+  });
+
+  /* Эталон роли — вычисленный стиль пробы с этой ролью: так сравнение не зависит от записи токена */
+  const rootTokens = (prefix) => [...document.styleSheets]
+    .flatMap((sheet) => [...sheet.cssRules])
+    .filter((rule) => rule.selectorText === ':root')
+    .flatMap((rule) => [...rule.style].filter((name) => name.startsWith(prefix)));
+  const typeKey = (style) => [style.fontSize, style.fontWeight, style.lineHeight, style.letterSpacing, style.fontFamily.split(',')[0]].join(' / ');
+  const roleKeys = new Set(rootTokens('--type-').flatMap((role) => ['normal', ...rootTokens('--tracking-').map((name) => `var(${name})`)].map((tracking) => {
+    const probe = document.createElement('span');
+    probe.style.font = `var(${role})`;
+    probe.style.letterSpacing = tracking;
+    document.body.append(probe);
+    const key = typeKey(getComputedStyle(probe));
+    probe.remove();
+    return key;
+  })));
+  const offRole = [...new Map(textNodes
+    .map((node) => ({ block: blockOf(node), key: typeKey(getComputedStyle(node)), text: text(node) }))
+    .filter(({ key }) => !roleKeys.has(key))
+    .map((item) => [`${item.block} ${item.key}`, item])).values()];
 
   const errors = [...document.querySelectorAll('.state--error')].map(blockOf);
-  return { errors, charts, truncated, baselines, header, rows, textStyles };
+  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, rows, textStyles };
 }
 
 async function auditState(browser, origin, state, width, out) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -36,7 +36,7 @@ test('INS-6 positive control: missing graph state update MUST fail the link guar
   assert.throws(() => assertLinkedSelection(MAIN, broken, ANTIDRIVERS));
 });
 
-test('INS-7 rows SHOULD show date, comment, slice and value, without an AI mark on rule-made comments (D-16, D-33, D-48, V-30)', () => {
+test('INS-7 rows SHOULD show date, comment, slice and value, without an AI mark on rule-made comments (D-16, D-33, D-49, V-30)', () => {
   const source = read('site/js/blocks/insights.js');
   assert.match(source, /Инсайты/);
   assert.match(source, /formatDate/);
@@ -63,7 +63,11 @@ test('INS-8 anomalies MUST remain a kind inside Insights, not a separate block (
 test('INS-9 Figma rail SHOULD use compact rows and page growth instead of an internal vertical scrollbar', () => {
   assert.match(CSS, /\.card--insights/);
   assert.match(CSS, /\.insight-row/);
-  assert.doesNotMatch(CSS, /\.insight-list\s*\{[^}]*overflow-y\s*:/s);
+  const allStyles = readdirSync(new URL('site/css/', root), { recursive: true })
+    .filter((file) => file.endsWith('.css'))
+    .map((file) => read(`site/css/${file}`))
+    .join('\n');
+  assert.doesNotMatch(allStyles, /\.insight-list\s*\{[^}]*overflow-y\s*:/s);
 });
 
 test('INS-10 keyboard activation SHOULD restore focus after the synchronous dashboard rerender', () => {

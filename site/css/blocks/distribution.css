@@ -4,11 +4,6 @@
   align-items: center;
 }
 
-.card--distribution .card__title {
-  font-size: var(--text-md);
-  font-weight: var(--weight-normal);
-}
-
 .distribution {
   display: flex;
   flex-direction: column;
@@ -25,7 +20,6 @@
   border: var(--divider-width) solid transparent;
   border-radius: var(--radius-control);
   color: var(--color-text-tertiary);
-  line-height: var(--leading-tight);
 }
 
 .distribution-row:hover,
@@ -37,7 +31,7 @@
 
 .distribution-row__mark,
 .distribution-row__share {
-  font-size: var(--text-xs);
+  font: var(--type-caption);
   white-space: nowrap;
 }
 

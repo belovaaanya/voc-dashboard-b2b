@@ -290,7 +290,7 @@ function noContribution() {
   return state;
 }
 
-/** Выбранный день сравнивается с окном своего коридора, как строка «Инсайтов» (`D-49`). */
+/** Выбранный день сравнивается с окном своего коридора, как строка «Инсайтов» (`D-50`). */
 export function focusedContext(context) {
   const focus = context.state.focus;
   if (!focus) return context;

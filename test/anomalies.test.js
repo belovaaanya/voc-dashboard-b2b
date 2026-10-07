@@ -254,7 +254,7 @@ test('AN-14 coverage SHOULD count working days of the period and those with a wi
   assert.deepEqual(coverage('2026-05-05', '2026-05-08'), { workingDays: 0, evaluatedDays: 0 }, 'после конца выгрузки дни не оцениваются');
 });
 
-test('AN-15 a row with the same ratings as a slice to its left on the day and in the window SHOULD name it as the original (D-48)', () => {
+test('AN-15 a row with the same ratings as a slice to its left on the day and in the window SHOULD name it as the original (D-49)', () => {
   const channel = { dimension: 'channel', key: 'АБМ' };
   assert.deepEqual(find('voc', 'trigger', 'Отправка платежа').duplicateOf, channel, 'триггер есть у каждой оценки выборки');
   assert.deepEqual(find('voc', 'product', 'Платёжное поручение').duplicateOf, channel, 'остаётся самый левый разрез');
