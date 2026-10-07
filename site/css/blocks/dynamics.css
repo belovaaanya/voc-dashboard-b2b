@@ -170,6 +170,14 @@
   cursor: pointer;
 }
 
+/* Вертикаль наведённого интервала — под точками и подписями, мышь не ловит */
+.chart-guide {
+  stroke: var(--color-border-strong);
+  stroke-width: var(--divider-width);
+  stroke-dasharray: var(--space-1) var(--space-1);
+  pointer-events: none;
+}
+
 .chart-point-label {
   font: var(--type-axis);
   pointer-events: none;

@@ -176,3 +176,11 @@ export function labelOrder(values) {
     .filter((index) => Number.isFinite(values[index]))
     .sort((left, right) => ranks[right].level - ranks[left].level || ranks[right].prominence - ranks[left].prominence || left - right);
 }
+
+/** Столбец наведения каждой точки: до середины шага к соседям, крайние — до края области построения. */
+export function hitColumns(points, width) {
+  return points.map(({ x }, index) => ({
+    left: index > 0 ? (points[index - 1].x + x) / 2 : 0,
+    right: index < points.length - 1 ? (x + points[index + 1].x) / 2 : width,
+  }));
+}

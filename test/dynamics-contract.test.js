@@ -64,3 +64,17 @@ test('DYN-10 series legend SHOULD stay in the right-hand Figma group', () => {
   assert.match(CSS, /\.chart-legend\s*\{[^}]*justify-content:\s*flex-end/s);
   assert.match(CSS, /\.chart-toggle\s*\{[^}]*margin-inline-end:\s*auto/s);
 });
+
+/* Интервал выбирается наведением на его вертикаль, а не только на кружок точки */
+const hoversByColumn = (source) => {
+  assert.match(source, /svgNode\('rect', 'chart-point-hit', \{ x: left, y: -MARGIN\.top, width: right - left, height: plot\.height \+ MARGIN\.top \}\)/);
+  assert.match(source, /svgNode\('line', 'chart-guide'/);
+};
+
+test('DYN-11 мишень точки — столбец во всю высоту графика с вертикалью наведения', () => {
+  hoversByColumn(DYNAMICS);
+});
+
+test('DYN-11 positive control: круглая мишень у точки ловится', () => {
+  assert.throws(() => hoversByColumn(DYNAMICS.replace(/svgNode\('rect', 'chart-point-hit'[^\n]*/, "svgNode('circle', 'chart-point-hit', { cx: point.x, cy: point.y, r: 10 });")));
+});

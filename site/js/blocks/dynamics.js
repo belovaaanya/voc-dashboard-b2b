@@ -1,5 +1,5 @@
 import { EMPTY } from '../block.js';
-import { areaPaths, chartDomain, curveSamples, gapPaths, labelOrder, linePaths, placeLabels, plotPoints } from '../chart-geometry.js';
+import { areaPaths, chartDomain, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints } from '../chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
@@ -12,7 +12,6 @@ import { SCALE_OPTIONS, buildTimeSeries, recommendedScale } from '../timeseries.
 /* Сверху — место под подпись значения у точки на верхней границе шкалы (B-03) */
 const MARGIN = { top: 26, right: 12, bottom: 28, left: 44 };
 const POINT_RADIUS = 3;
-const HIT_RADIUS = 10;
 /* Запас клипа под маркер с обводкой и под обводку линии на границе шкалы; ряды по x обрезаны точно (B-02, V-05) */
 const PLOT_BLEED = POINT_RADIUS * 2;
 const LABEL_OFFSET = POINT_RADIUS + 4;
@@ -251,9 +250,9 @@ function placePointLabels(group, series, points, plan, plot) {
 function appendPoints(block, marks, series, points, tooltip, plan, context, plot) {
   const hits = svgNode('g', 'chart-point-hits', { 'aria-hidden': 'true' });
   const group = svgNode('g', 'chart-points');
-  /* Мишень шире точки макета, но не шире половины шага: перекрытая мишень отдаёт клик соседнему дню */
-  const spacing = points.length > 1 ? points[1].x - points[0].x : Infinity;
-  const hitRadius = Math.max(POINT_RADIUS, Math.min(HIT_RADIUS, spacing / 2));
+  /* Мишень — столбец во всю высоту до середины шага к соседям: интервал выбирается наведением на его вертикаль, а не только на кружок */
+  const columns = hitColumns(points, plot.width);
+  const guide = svgNode('line', 'chart-guide', { y1: -MARGIN.top, y2: plot.height, visibility: 'hidden' });
   series.forEach((bucket, index) => {
     const point = points[index];
     if (point.y === null) return;
@@ -262,7 +261,8 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
       cy: point.y,
       r: POINT_RADIUS,
     });
-    const hit = svgNode('circle', 'chart-point-hit', { cx: point.x, cy: point.y, r: hitRadius });
+    const { left, right } = columns[index];
+    const hit = svgNode('rect', 'chart-point-hit', { x: left, y: -MARGIN.top, width: right - left, height: plot.height + MARGIN.top });
     circle.setAttribute('tabindex', '0');
     circle.setAttribute('role', 'button');
     circle.setAttribute('data-focus-date', bucket.from);
@@ -272,11 +272,16 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     circle.setAttribute('aria-label', `${bucketLabel(bucket)}: VOC ${formatVoc(bucket.voc)}, ${formatCount(bucket.count)} оценок`);
     const reveal = () => {
       circle.classList.add('is-hovered');
+      guide.setAttribute('x1', point.x);
+      guide.setAttribute('x2', point.x);
+      guide.setAttribute('visibility', 'visible');
       showTooltip(tooltip, bucket, point, plot);
     };
     const hide = () => {
       circle.classList.remove('is-hovered');
-      if (document.activeElement !== circle) tooltip.hidden = true;
+      if (document.activeElement === circle) return;
+      tooltip.hidden = true;
+      guide.setAttribute('visibility', 'hidden');
     };
     const select = () => {
       const focus = selected ? null : bucket.from;
@@ -296,10 +301,12 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     });
     circle.addEventListener('blur', () => {
       tooltip.hidden = true;
+      guide.setAttribute('visibility', 'hidden');
     });
     hits.append(hit);
     group.append(circle);
   });
+  marks.prepend(guide);
   marks.append(hits, group);
 }
 

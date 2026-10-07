@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { areaPaths, chartDomain, curveSamples, gapPaths, labelOrder, linePaths, placeLabels, plotPoints } from '../site/js/chart-geometry.js';
+import { areaPaths, chartDomain, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints } from '../site/js/chart-geometry.js';
 
 test('DYN-8 chart domain SHOULD include current, previous and plan values', () => {
   assert.deepEqual(
@@ -161,3 +161,9 @@ test('E-07 экстремуму без места SHOULD be allowed onto the lin
   assert.deepEqual(placeLabels([{ boxes: [box(10, 10)], extreme: true }], { marks: [box(12, 12, 2, 2)], line, bounds }), [-1]);
 });
 
+
+test('столбцы наведения стыкуются посередине шага и закрывают всю ширину области', () => {
+  const columns = hitColumns([{ x: 0 }, { x: 20 }, { x: 60 }], 70);
+  assert.deepEqual(columns, [{ left: 0, right: 10 }, { left: 10, right: 40 }, { left: 40, right: 70 }]);
+  assert.deepEqual(hitColumns([{ x: 30 }], 70), [{ left: 0, right: 70 }]);
+});
