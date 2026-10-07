@@ -1,0 +1,87 @@
+/* Минимальный DOM для поведенческих тестов: ровно то, что трогают компоненты, — без jsdom в зависимостях */
+const matches = (node, selector) => selector.split(',').some((part) => {
+  const classes = [...part.matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
+  const ids = [...part.matchAll(/#([\w-]+)/g)].map(([, name]) => name);
+  const attributes = [...part.matchAll(/\[([\w-]+)="([^"]*)"\]/g)];
+  const own = (node.attributes.class ?? '').split(' ');
+  return classes.every((name) => own.includes(name)) && ids.every((id) => node.attributes.id === id)
+    && attributes.every(([, name, value]) => node.attributes[name] === value);
+});
+
+class FakeText {
+  constructor(text) {
+    Object.assign(this, { textContent: text, children: [], attributes: {}, parentElement: null });
+  }
+
+  querySelectorAll() { return []; }
+}
+
+export class FakeElement {
+  constructor(tag) {
+    Object.assign(this, { tag, children: [], attributes: {}, listeners: {}, dataset: {}, parentElement: null, textContent: '' });
+  }
+
+  set className(value) { this.attributes.class = value; }
+
+  set id(value) { this.attributes.id = value; }
+
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+
+  getAttribute(name) { return this.attributes[name] ?? null; }
+
+  append(...nodes) {
+    for (const node of nodes) {
+      const child = typeof node === 'string' ? new FakeText(node) : node;
+      child.parentElement = this;
+      this.children.push(child);
+    }
+  }
+
+  removeAttribute(name) { delete this.attributes[name]; }
+
+  replaceChildren(...nodes) {
+    for (const node of this.children) node.parentElement = null;
+    this.children = [];
+    this.append(...nodes);
+  }
+
+  get isConnected() { return this === globalThis.document.body || Boolean(this.parentElement?.isConnected); }
+
+  closest(selector) {
+    for (let node = this; node; node = node.parentElement) if (matches(node, selector)) return node;
+    return null;
+  }
+
+  querySelectorAll(selector) {
+    return this.children.flatMap((child) => [...(matches(child, selector) ? [child] : []), ...child.querySelectorAll(selector)]);
+  }
+
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+
+  addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
+
+  dispatch(type, init = {}) {
+    const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
+    for (const listener of this.listeners[type] ?? []) listener(event);
+    return event;
+  }
+
+  focus() { globalThis.document.activeElement = this; }
+}
+
+
+export function installFakeDocument() {
+  globalThis.document = {
+    createElement: (tag) => new FakeElement(tag),
+    createElementNS: (namespace, tag) => new FakeElement(tag),
+    body: new FakeElement('body'),
+    activeElement: null,
+  };
+  return globalThis.document;
+}
+
+/** Текст узла со всеми потомками, как его прочтёт screen reader без aria-hidden. */
+export function readableText(node) {
+  if (node.attributes['aria-hidden'] === 'true') return '';
+  return node.textContent + node.children.map(readableText).join('');
+}

@@ -9,12 +9,13 @@ const DIRECTIONS = {
   flat: { icon: 'trend-flat', tone: 'neutral' },
 };
 
-export const directionTone = (direction) => DIRECTIONS[direction].tone;
+/** Тон вклада по знаку; неизвестный и нулевой вклад — нейтральный, а не «хороший». */
+export const signTone = (value) => (value < 0 ? 'negative' : value > 0 ? 'positive' : 'neutral');
 
-/** Тон по умолчанию — из направления; где рост плох (доля жалобы), тон передаётся явно. Без стрелки направление несёт знак числа. */
+/** Тон по умолчанию — из направления, иначе передаётся явно. Без стрелки направление несёт знак числа. */
 export function delta({ text, direction, caption, tone = DIRECTIONS[direction].tone, arrow = true, className }) {
   const node = element('span', ['delta', `tone--${tone}`, className].filter(Boolean).join(' '));
-  node.append(element('span', 'delta__value', text));
+  node.append(element('span', null, text));
   if (arrow) node.append(icon(DIRECTIONS[direction].icon, 'delta__arrow'));
   if (caption) node.append(element('span', 'visually-hidden', `, ${caption}`));
   return node;

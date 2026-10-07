@@ -47,6 +47,9 @@
   <p id="summary"></p>
 
 <script type="module">
+/* Подложка тега — цвет тона долей --tone-tint поверх фона (C-04): та же смесь, что в indicators.css */
+const tint = (tone, bg) => `color-mix(in srgb, var(${tone}) var(--tone-tint), var(${bg}))`;
+
 const PAIRS = [
   ['--color-text-strong', '--color-surface', 'значения метрик', 3],
   ['--color-text-strong', '--color-surface-sunken', 'активный таб, контрол периода', 4.5],
@@ -59,7 +62,11 @@ const PAIRS = [
   ['--color-positive', '--color-surface', 'положительная дельта', 4.5],
   ['--color-negative', '--color-surface', 'отрицательная дельта, ошибка', 4.5],
   ['--color-negative', '--color-bg', 'пометка демо-данных', 4.5],
-  ['--color-on-accent', '--color-negative', 'текст на теге аварии', 4.5],
+  ['--color-on-accent', '--color-positive-fill', 'кнопка «Применить» в фильтре', 4.5],
+  ['--color-negative', tint('--color-negative', '--color-surface'), 'тег и дельта негатива на подложке тона', 4.5],
+  ['--color-positive', tint('--color-positive', '--color-surface'), 'тег и дельта позитива на подложке тона', 4.5],
+  ['--color-neutral', tint('--color-neutral', '--color-surface'), 'нейтральный тег на подложке тона', 4.5],
+  ['--color-negative', tint('--color-negative', '--color-surface-sunken'), 'тег негатива в карточке прямой речи', 4.5],
   ['--color-text-strong', '--color-surface-sunken', 'значение в выбранной карточке', 3],
   ['--color-text-tertiary', '--color-surface-sunken', 'объём и коридор в выбранной карточке', 4.5],
   ['--color-text-secondary', '--color-surface-sunken', 'пометка малой выборки в выбранной карточке', 4.5],
@@ -75,13 +82,15 @@ const PAIRS = [
 
 const styles = getComputedStyle(document.documentElement);
 
+/* color-mix Chrome отдаёт как color(srgb 0..1), остальное — rgb(0..255) */
 function parseColor(value) {
   const probe = document.createElement('span');
   probe.style.color = value;
   document.body.append(probe);
-  const rgb = getComputedStyle(probe).color.match(/\d+/g).slice(0, 3).map(Number);
+  const computed = getComputedStyle(probe).color;
   probe.remove();
-  return rgb;
+  const channels = computed.match(/[\d.]+/g).map(Number);
+  return computed.startsWith('color(') ? channels.slice(0, 3).map((channel) => channel * 255) : channels.slice(0, 3);
 }
 
 const linear = (c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
@@ -98,8 +107,9 @@ let failures = 0;
 let controlCaught = false;
 
 for (const [fgToken, bgToken, where, threshold] of PAIRS) {
-  const fg = styles.getPropertyValue(fgToken).trim();
-  const bg = styles.getPropertyValue(bgToken).trim();
+  const resolve = (token) => (token.startsWith('--') ? styles.getPropertyValue(token).trim() : token);
+  const fg = resolve(fgToken);
+  const bg = resolve(bgToken);
   const value = ratio(fg, bg);
   const ok = value >= threshold;
   const isControl = where.startsWith('positive control');

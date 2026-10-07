@@ -91,7 +91,6 @@ export function recommendedScale(period) {
 /* Больше точек на ширине sparkline сливаются в «пилу»: форма тренда теряется за дневным шумом (D-52) */
 export const SPARKLINE_MAX_POINTS = 16;
 
-/** Шаг sparkline (`D-52`): самый мелкий из шкал графика, при котором точек не больше `SPARKLINE_MAX_POINTS`. */
 export function sparklineScale(period) {
   return SCALE_OPTIONS.map(({ value }) => value).find((scale) => bucketsFor(period, scale).length <= SPARKLINE_MAX_POINTS) ?? 'quarter';
 }

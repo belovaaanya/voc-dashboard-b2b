@@ -83,8 +83,7 @@
 }
 
 .chart-plan-band {
-  fill: var(--color-border-strong);
-  opacity: 0.52;
+  fill: var(--color-plan-band);
 }
 
 .chart-bars {

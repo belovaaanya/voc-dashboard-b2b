@@ -34,20 +34,8 @@
   height: var(--space-8);
   place-items: center;
   border-radius: var(--radius-control);
-  color: var(--summary-accent);
-  background: color-mix(in srgb, var(--summary-accent) 12%, transparent);
-}
-
-.summary-row--positive {
-  --summary-accent: var(--color-positive);
-}
-
-.summary-row--negative {
-  --summary-accent: var(--color-negative);
-}
-
-.summary-row--neutral {
-  --summary-accent: var(--color-neutral);
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) var(--tone-tint), transparent);
 }
 
 .summary-row__text {
@@ -58,7 +46,7 @@
 }
 
 .summary-row__factors {
-  color: var(--summary-accent);
+  color: var(--tone);
 }
 
 .summary-unavailable {

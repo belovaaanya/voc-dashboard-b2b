@@ -62,6 +62,9 @@
   --color-heat-bad-max: #781A36;
   --color-heat-good-max: #1E7E57;
 
+  /* Коридор плана на графике (Figma 3204:2952) */
+  --color-plan-band: rgba(217, 217, 217, 0.08);
+
   /* Шкала отступов: только кратное 4 (V-02) */
   --space-1: 4px;
   --space-2: 8px;
@@ -116,8 +119,10 @@
 
   /* Индикаторы, легенда и sparkline (C-04, C-05): доли цвета тона и размеры из макета */
   --tone-tint: 12%;
+  --tone-wash: 6%;
   --tone-rim: 40%;
-  --tone-glow: 28%;
+  --tone-glow: 40%;
+  --badge-min-width: 104px;
   --status-dot-size: 10px;
   --status-dot-size-sm: 6px;
   --legend-marker-size: 20px;

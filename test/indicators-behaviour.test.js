@@ -1,0 +1,98 @@
+/**
+ * Поведение индикаторов (C-04, C-05): тон, текст для screen reader и разметка компонентов на минимальном DOM.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { installFakeDocument, readableText } from './fake-dom.js';
+import { createBlock } from '../site/js/block.js';
+import { DELTA_SHAPES, GROWTH, badgeNode, deltaNode, trendDotNode } from '../site/js/blocks/metric-card.js';
+import { shareTrend } from '../site/js/blocks/verbatim-cards.js';
+import { delta, signTone } from '../site/js/components/delta.js';
+import { legendItem, legendList } from '../site/js/components/legend.js';
+import { sparkline } from '../site/js/components/sparkline.js';
+import { icon, withStars } from '../site/js/icons.js';
+import { sparklineScale } from '../site/js/timeseries.js';
+
+installFakeDocument();
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const classes = (node) => node.attributes.class.split(' ');
+const toneOf = (node) => classes(node).find((name) => name.startsWith('tone--'));
+
+test('C-04 дельта: тон из направления или явный, стрелка скрыта, направление названо словом', () => {
+  const up = delta({ text: '+0,09', direction: 'up', caption: 'рост к предыдущему периоду' });
+  assert.deepEqual([classes(up)[0], toneOf(up)], ['delta', 'tone--positive']);
+  assert.equal(up.children.find((child) => child.tag === 'svg').attributes['aria-hidden'], 'true');
+  assert.equal(readableText(up), '+0,09, рост к предыдущему периоду');
+  assert.equal(toneOf(delta({ text: '1,5 %', direction: 'up', tone: 'negative' })), 'tone--negative');
+  assert.equal(delta({ text: '-0,17', tone: 'negative', arrow: false }).children.some((child) => child.tag === 'svg'), false);
+});
+
+test('C-04 тон вклада по знаку: неизвестный и нулевой вклад — нейтральный', () => {
+  assert.deepEqual([-0.1, 0.2, 0, null, undefined, Number.NaN].map(signTone), ['negative', 'positive', 'neutral', 'neutral', 'neutral', 'neutral']);
+});
+
+test('C-04 тон по смыслу роста: бейдж плана, низкие оценки, число оценок, доля жалобы', () => {
+  const plan = { min: 4.85, max: 4.95 };
+  assert.deepEqual([4.9, 4.97, 4.8].map((value) => { const node = badgeNode(value, plan); return [node.textContent, toneOf(node)]; }), [
+    ['В плане', 'tone--positive'], ['Выше плана', 'tone--positive'], ['Ниже плана', 'tone--negative'],
+  ]);
+  const tone = (value, growth) => toneOf(deltaNode(value, DELTA_SHAPES.count, undefined, growth));
+  assert.deepEqual([tone(11, GROWTH.bad), tone(-6, GROWTH.bad), tone(557, GROWTH.volume), tone(-40, GROWTH.volume), tone(3, GROWTH.good)], [
+    'tone--negative', 'tone--positive', 'tone--neutral', 'tone--negative', 'tone--positive',
+  ]);
+  assert.equal(toneOf(trendDotNode(11, DELTA_SHAPES.count, GROWTH.bad)), 'tone--negative');
+  assert.deepEqual([0.5, -0.5, 0].map((value) => shareTrend(value).tone), ['negative', 'positive', 'neutral']);
+});
+
+test('C-04 звезда — иконка, скрытая от screen reader, а слово «звёзд» — текстом; заголовок карточки идёт через withStars', () => {
+  const nodes = withStars('Доля 5★');
+  assert.equal(nodes[0], 'Доля 5');
+  assert.equal(nodes[1].attributes['aria-hidden'], 'true');
+  assert.equal(nodes[2].textContent, ' звёзд');
+  const heading = createBlock({ title: 'Доля 5★' }).element.querySelector('.card__title');
+  assert.equal(readableText(heading), 'Доля 5 звёзд');
+  assert.match(read('site/js/blocks/distribution.js'), /node\.append\(\.\.\.withStars\(text\)\)/);
+});
+
+test('C-04 иконка декоративна: aria-hidden и вне порядка фокуса', () => {
+  const arrow = icon('trend-up');
+  assert.deepEqual([arrow.attributes['aria-hidden'], arrow.attributes.focusable], ['true', 'false']);
+});
+
+test('C-05 легенда: форма индикатора повторяет отметку ряда, список читается по пунктам', () => {
+  const band = legendItem('План', 'plan', 'band');
+  assert.equal(band.attributes.role, 'listitem');
+  assert.deepEqual(classes(band.children[0].children[0]), ['legend-item__band', 'tone--plan']);
+  assert.deepEqual(classes(legendItem('VOC', null, 'zones').children[0].children[0]), ['legend-item__zones']);
+  assert.equal(legendList([band]).attributes.role, 'list');
+  assert.throws(() => legendItem('VOC', 'positive', 'arrow'));
+});
+
+test('C-05 sparkline: одиночная точка видна кружком, линия — по участкам без пропусков', () => {
+  const svg = sparkline([4.8, null, 4.7, 4.9], { tone: 'negative' });
+  assert.deepEqual(svg.children.map((child) => child.tag), ['path', 'circle']);
+  assert.equal(toneOf(svg), 'tone--negative');
+});
+
+test('D-52 шаг sparkline — самый мелкий, при котором точек не больше 16', () => {
+  const cases = [
+    ['2026-05-01', '2026-05-01', 'day'],
+    ['2026-05-01', '2026-05-16', 'day'],
+    ['2026-05-01', '2026-05-17', 'week'],
+    ['2026-05-01', '2026-05-31', 'week'],
+    ['2026-01-01', '2026-04-30', 'month'],
+    ['2025-06-01', '2026-05-31', 'month'],
+    ['2024-06-01', '2026-05-31', 'quarter'],
+  ];
+  for (const [from, to, scale] of cases) assert.equal(sparklineScale({ from, to }), scale, `${from}–${to}`);
+});
+
+test('D-52 sparkline рейтинга и прямой речи — шагом D-52, heatmap — шагом графика', () => {
+  const antidrivers = read('site/js/blocks/antidrivers.js');
+  assert.match(antidrivers, /heatmapView\([^\n]*byScale\(recommendedScale\(/);
+  assert.match(antidrivers, /rankingView\([^\n]*byScale\(sparklineScale\(/);
+  assert.match(read('site/js/verbatim.js'), /const scale = sparklineScale\(period\);/);
+});

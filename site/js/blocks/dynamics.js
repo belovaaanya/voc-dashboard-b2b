@@ -1,6 +1,6 @@
 import { EMPTY } from '../block.js';
 import { areaPaths, chartDomain, linePaths, plotPoints } from '../chart-geometry.js';
-import { legendItem } from '../components/legend.js';
+import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
 import { formatCount, formatDate, formatDateRange, formatVoc } from '../format.js';
@@ -237,10 +237,11 @@ function chartLegend(block, context, plan, hasPrevious) {
     showCounts = !showCounts;
     renderDynamics(block, context);
   });
-  legend.append(counts);
-  legend.append(legendItem('VOC', 'positive'));
-  if (plan) legend.append(legendItem('План', 'muted'));
-  if (hasPrevious) legend.append(legendItem('Прошлый период', 'neutral'));
+  legend.append(counts, legendList([
+    plan ? legendItem('VOC', null, 'zones') : legendItem('VOC', 'positive', 'line'),
+    plan && legendItem('План', 'plan', 'band'),
+    hasPrevious && legendItem('Прошлый период', 'neutral', 'dash'),
+  ].filter(Boolean)));
   return legend;
 }
 

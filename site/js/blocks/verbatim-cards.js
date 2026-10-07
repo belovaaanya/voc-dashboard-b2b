@@ -1,5 +1,5 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
-import { delta } from '../components/delta.js';
+import { delta, signTone } from '../components/delta.js';
 import { sparkline } from '../components/sparkline.js';
 import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
@@ -26,16 +26,16 @@ function modeTabs(block, context) {
 }
 
 /* Рост доли жалобы — плохо: тон обратный направлению */
-function trendDirection(shareDelta) {
+export function shareTrend(shareDelta) {
   if (shareDelta > 0) return { direction: 'up', tone: 'negative', label: 'доля выросла' };
   if (shareDelta < 0) return { direction: 'down', tone: 'positive', label: 'доля снизилась' };
   return { direction: 'flat', tone: 'neutral', label: 'доля без изменения' };
 }
 
 function problemCard(item) {
-  const impactTone = item.impact < 0 ? 'negative' : 'positive';
-  const trend = trendDirection(item.shareDelta);
-  const card = element('article', `verbatim-card verbatim-card--${impactTone}`);
+  const impactTone = signTone(item.impact);
+  const trend = shareTrend(item.shareDelta);
+  const card = element('article', `verbatim-card tone--${impactTone}`);
   card.setAttribute('tabindex', '0');
   card.setAttribute(
     'aria-label',
@@ -51,7 +51,7 @@ function problemCard(item) {
 
   const quote = element('blockquote', 'verbatim-card__quote', `“${item.quote}”`);
   const trendRow = element('div', 'verbatim-card__trend');
-  trendRow.append(element('span', null, 'Тренд'), sparkline(item.trend.map(({ share }) => share), { tone: impactTone, domain: item.trendDomain }));
+  trendRow.append(element('span', null, 'Тренд'), sparkline(item.trend.map(({ share }) => share), { tone: impactTone }));
   const impact = element('div', 'verbatim-card__impact');
   impact.append(
     element('span', null, 'Влияние на VOC'),

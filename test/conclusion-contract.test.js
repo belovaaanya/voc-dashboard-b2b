@@ -14,8 +14,8 @@ function assertSummaryRenderer(main) {
 
 function assertFigmaAccentComposition(source, css) {
   assert.match(source, /summary-row__factors/);
-  assert.match(css, /\.summary-row__icon[^}]*color:\s*var\(--summary-accent\)[^}]*color-mix\([^;]*12%/s);
-  assert.match(css, /\.summary-row__factors[^}]*color:\s*var\(--summary-accent\)/s);
+  assert.match(css, /\.summary-row__icon[^}]*color:\s*var\(--tone\)[^}]*color-mix\([^;]*var\(--tone-tint\)/s);
+  assert.match(css, /\.summary-row__factors[^}]*color:\s*var\(--tone\)/s);
 }
 
 test('SUM-4 summary placeholder SHOULD be replaced by a registered renderer', () => {
@@ -41,8 +41,7 @@ test('SUM-6 Figma composition SHOULD expose AI marker, two signal tones and focu
   assert.match(source, /ai: true/);
   assert.match(source, /summaryRow\('positive'/);
   assert.match(source, /summaryRow\('negative'/);
-  assert.match(CSS, /\.summary-row--positive/);
-  assert.match(CSS, /\.summary-row--negative/);
+  assert.match(source, /summary-row tone--\$\{tone\}/);
   assert.match(source, /tabindex/);
   assert.match(source, /aria-label/);
   assert.match(CSS, /\.summary-row:hover/);
@@ -53,5 +52,5 @@ test('SUM-6 Figma composition SHOULD expose AI marker, two signal tones and focu
 
 test('SUM-6 positive control: solid accent tile MUST fail the Figma composition guard', () => {
   const source = read('site/js/blocks/conclusion.js');
-  assert.throws(() => assertFigmaAccentComposition(source, CSS.replace('12%', '100%')));
+  assert.throws(() => assertFigmaAccentComposition(source, CSS.replace('var(--tone-tint)', '100%')));
 });

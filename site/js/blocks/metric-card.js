@@ -7,7 +7,7 @@
 */
 
 import { badge } from '../components/badge.js';
-import { delta, directionTone } from '../components/delta.js';
+import { delta } from '../components/delta.js';
 import { statusDot } from '../components/status-dot.js';
 import { element } from '../dom.js';
 import {
@@ -33,6 +33,13 @@ export const DELTA_SHAPES = {
   share: { round: roundShare, format: formatDeltaShare },
 };
 
+/* Тон дельты — по смыслу роста: рост низких оценок плох, спад числа оценок плох, а его рост ни хорош, ни плох (D-49) */
+export const GROWTH = {
+  good: { up: 'positive', down: 'negative', flat: 'neutral' },
+  bad: { up: 'negative', down: 'positive', flat: 'neutral' },
+  volume: { up: 'neutral', down: 'negative', flat: 'neutral' },
+};
+
 const TREND_CAPTION = {
   up: 'рост к предыдущему периоду',
   down: 'падение к предыдущему периоду',
@@ -50,17 +57,17 @@ export function valueNode(text, modifier) {
 }
 
 /** Направление берётся из знака дельты, а не задаётся отдельно (V-15). */
-export function deltaNode(value, shape = DELTA_SHAPES.voc, className) {
+export function deltaNode(value, shape = DELTA_SHAPES.voc, className, growth = GROWTH.good) {
   const shown = shape.round(value);
   const direction = trendOf(shown);
   if (!direction) return null;
-  return delta({ text: shape.format(shown), direction, caption: TREND_CAPTION[direction], className });
+  return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className });
 }
 
 /** Точка тренда в шапке — из макета (`V-24`), только у карточки с дельтой того же направления. */
-export function trendDotNode(value, shape = DELTA_SHAPES.voc) {
+export function trendDotNode(value, shape = DELTA_SHAPES.voc, growth = GROWTH.good) {
   const direction = trendOf(shape.round(value));
-  return direction ? statusDot(directionTone(direction)) : null;
+  return direction ? statusDot(growth[direction]) : null;
 }
 
 /** «В плане» и «Выше плана» одного тона: состояние называет текст бейджа, а не цвет (D-26). */

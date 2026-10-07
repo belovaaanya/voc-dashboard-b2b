@@ -62,10 +62,7 @@ function trendFor(rows, groupRows, period) {
     total: total.count,
     share: total.count ? (counts[index].count / total.count) * 100 : null,
   }));
-  const values = trend.map(({ share }) => share).filter(Number.isFinite);
-  const min = values.length ? Math.min(...values) : 0;
-  const max = values.length ? Math.max(...values) : 1;
-  return { trend, trendDomain: min === max ? { min: min - 1, max: max + 1 } : { min, max } };
+  return { trend };
 }
 
 function cardOrder(mode) {

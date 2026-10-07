@@ -15,3 +15,7 @@
   stroke-width: var(--sparkline-stroke);
   vector-effect: non-scaling-stroke;
 }
+
+.sparkline__dot {
+  fill: var(--tone);
+}

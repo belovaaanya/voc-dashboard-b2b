@@ -21,10 +21,23 @@ const SCRIPTS = listed('site/js/', /\.m?js$/).filter((path) => !COMPONENT_SCRIPT
 const STYLES = listed('site/css/', /\.css$/).filter((path) => !COMPONENT_STYLES.includes(path));
 const CHART_DRAWING = ['site/js/chart-geometry.js', 'site/js/blocks/dynamics.js', 'site/js/components/sparkline.js'];
 
-const fontArrows = (source) => /[↗↘↙↖→←↑↓]/.test(stripComments(source));
-const ownIndicatorStyles = (css) => /(^|[\s,>+~(}])\.(delta|status-dot|tag|badge|legend-item|sparkline|tone--[\w-]+)(?![\w-])/m.test(stripComments(css));
-const ownIndicatorMarkup = (source) => /['"`](trend-dot|trend__\w+|chart-legend__key[\w-]*|[\w-]+-sparkline[\w-]*|[\w-]+__tag|[\w-]+__dot|badge--\w+)\b/.test(stripComments(source));
-const ownLineDrawing = (source) => /\b(linePaths|plotPoints)\(/.test(stripComments(source));
+/* Стрелки и треугольники — символом, кодом, сущностью HTML и escape CSS или JS */
+const ARROWS = /[\u2190-\u21FF\u25B2-\u25C5\u27F5-\u27FF\u2B00-\u2BFF]|&#(8[1-7]\d\d|x21[0-9a-f]{2});|&[lrud]arr;|\\(u\{?)?(21[0-9a-f]{2}|25b[2-9a-f]|27f[5-9a-f]|2b[0-9a-f]{2})\b/i;
+/* Звезда в данных проходит через withStars; в стилях и разметке её не должно быть вовсе */
+const STAR = /★|&#9733;|&#x2605;|\\2605\b/i;
+const COMPONENT_CLASSES = 'delta|status-dot|tag|badge|legend-item|legend-list|sparkline';
+
+const fontArrows = (source) => ARROWS.test(stripComments(source));
+const fontStar = (source) => STAR.test(stripComments(source));
+const ownIndicatorStyles = (css) => new RegExp(`\\.(${COMPONENT_CLASSES}|tone--[\\w-]+)(?![\\w-])|\\[\\s*class\\b`, 'i').test(stripComments(css));
+const ownIndicatorMarkup = (source) => [
+  /['"`](trend-dot|trend__\w+|chart-legend__key[\w-]*|[\w-]+-sparkline[\w-]*|[\w-]+__tag|[\w-]+__dot|badge--\w+)\b/,
+  new RegExp(`['"\`][^'"\`\\n]*(?<![\\w/.{-])(${COMPONENT_CLASSES})(?![\\w.}-])[^'"\`\\n]*['"\`]`),
+  /__['"`]\s*\+|\+\s*['"`]__|\}__(dot|tag|badge|key)\b/,
+  /\.style\.(background|color|borderColor)\b|['"`]--tone['"`]/,
+].some((pattern) => pattern.test(stripComments(source)));
+const ownLineDrawing = (source) => /\b(linePaths|plotPoints|areaPaths)\(|['"`]polyline['"`]/.test(stripComments(source));
+const ownToneShare = (css) => /color-mix\([^;]*\)\s+\d+(\.\d+)?%/.test(stripComments(css));
 
 test('C-04/C-05 guard читает скрипты и стили, у каждого компонента свой модуль', () => {
   assert.ok(SCRIPTS.length > 10 && STYLES.length > 5, `скриптов ${SCRIPTS.length}, стилей ${STYLES.length}`);
@@ -35,6 +48,11 @@ test('C-04 стрелки — иконки icons.js, а не символы шр
   for (const path of [...listed('site/js/', /\.m?js$/), ...listed('site/css/', /\.css$/), 'site/index.html']) {
     assert.equal(fontArrows(read(path)), false, path);
   }
+  for (const path of [...listed('site/css/', /\.css$/), 'site/index.html']) assert.equal(fontStar(read(path)), false, path);
+});
+
+test('C-04 доли тона в стилях блоков — токены --tone-*, а не свои проценты', () => {
+  for (const path of STYLES) assert.equal(ownToneShare(read(path)), false, path);
 });
 
 test('C-04/C-05 стили индикаторов, легенды и sparkline живут только в components/', () => {
@@ -57,4 +75,31 @@ test('C-04/C-05 positive control: свой индикатор в любой за
     assert.equal(ownIndicatorMarkup(source), true, source);
   }
   assert.equal(ownLineDrawing('for (const d of linePaths(points)) svg.append(d);'), true);
+});
+
+test('C-04/C-05 positive control: обходы guard индикаторов обязаны быть пойманы', () => {
+  const arrows = ["'↗'", "'&#8599;'", "'&rarr;'", "content: '\\2197'", "'▲'", "'⟶'", "'\\u2197'"];
+  for (const source of arrows) assert.equal(fontArrows(source), true, source);
+  assert.equal(fontArrows("import { delta } from './components/delta.js'; const x = '\\u0020';"), false);
+  for (const css of ["content: '★'", 'content: "\\2605"']) assert.equal(fontStar(css), true, css);
+
+  const styles = ['.x.badge { color: red }', '&.tag { padding: 0 }', '[class*="tone--"] { color: red }', '.row .legend-list { gap: 0 }'];
+  for (const css of styles) assert.equal(ownIndicatorStyles(css), true, css);
+
+  const markup = [
+    "element('span', 'badge tone--negative', text)",
+    "element('span', `tag tone--${tone}`)",
+    "svgNode('svg', 'sparkline tone--positive')",
+    "element('span', `${base}__dot`)",
+    "element('span', 'insight-row__' + 'dot')",
+    "node.style.background = 'red'",
+    "node.style.setProperty('--tone', 'red')",
+  ];
+  for (const source of markup) assert.equal(ownIndicatorMarkup(source), true, source);
+  assert.equal(ownIndicatorMarkup("import { delta } from '../components/delta.js'; element('div', 'summary-row tone--positive');"), false);
+  assert.equal(ownIndicatorMarkup('const text = `${value}, ${delta} к среднему`;'), false);
+
+  for (const source of ["svgNode('polyline', null)", 'areaPaths(points, 0)']) assert.equal(ownLineDrawing(source), true, source);
+  assert.equal(ownToneShare('.x { background: color-mix(in srgb, var(--tone) 12%, transparent); }'), true);
+  assert.equal(ownToneShare('.x { background: color-mix(in srgb, var(--tone) var(--tone-tint), transparent); }'), false);
 });

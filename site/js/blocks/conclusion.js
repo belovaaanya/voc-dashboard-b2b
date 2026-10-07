@@ -29,7 +29,7 @@ function summaryRow(tone, items, context) {
   const names = factorNames(items, context).join(', ');
   const prefix = tone === 'positive' ? 'Рост поддерживают: ' : 'VOC снижают: ';
   const caption = `${prefix}${names}`;
-  const row = element('div', `summary-row summary-row--${tone}`);
+  const row = element('div', `summary-row tone--${tone}`);
   row.setAttribute('tabindex', '0');
   row.setAttribute('role', 'img');
   row.setAttribute('aria-label', `${caption}. Вклад: ${detail(items, context)}`);
@@ -52,7 +52,7 @@ function comparisonUnavailable() {
 }
 
 function flatConclusion() {
-  const row = element('div', 'summary-row summary-row--neutral');
+  const row = element('div', 'summary-row tone--neutral');
   row.append(directionIcon('trend-flat'), element('span', 'summary-row__text', 'VOC без заметных факторов изменения'));
   return row;
 }

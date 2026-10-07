@@ -14,12 +14,12 @@ import { EMPTY } from '../block.js';
 import { element } from '../dom.js';
 import { formatCount, formatShare } from '../format.js';
 import { deltaOf, summarize } from '../metrics.js';
-import { DELTA_SHAPES, deltaNode, trendDotNode, valueNode } from './metric-card.js';
+import { DELTA_SHAPES, GROWTH, deltaNode, trendDotNode, valueNode } from './metric-card.js';
 
 const TALLIES = {
-  count: { read: (summary) => summary.count, format: formatCount, shape: DELTA_SHAPES.count },
-  lowCount: { read: (summary) => summary.lowCount, format: formatCount, shape: DELTA_SHAPES.count },
-  share5: { read: (summary) => summary.share5, format: formatShare, shape: DELTA_SHAPES.share },
+  count: { read: (summary) => summary.count, format: formatCount, shape: DELTA_SHAPES.count, growth: GROWTH.volume },
+  lowCount: { read: (summary) => summary.lowCount, format: formatCount, shape: DELTA_SHAPES.count, growth: GROWTH.bad },
+  share5: { read: (summary) => summary.share5, format: formatShare, shape: DELTA_SHAPES.share, growth: GROWTH.good },
 };
 
 /** Реестр держит по строке на карточку, а показатель карточки — ключ из `TALLIES`. */
@@ -40,11 +40,11 @@ function render(block, context, spec) {
   /* Пустой предыдущий срез — сравнивать не с чем: «+10 459» там читалось бы как рост с нуля */
   const delta = previousSlice.length === 0 ? null : deltaOf(value, spec.read(summarize(previousSlice)));
 
-  block.setHead({ note: trendDotNode(delta, spec.shape) });
+  block.setHead({ note: trendDotNode(delta, spec.shape, spec.growth) });
 
   const layout = element('div', 'metric metric--tally');
   layout.append(valueNode(spec.format(value)));
-  const trend = deltaNode(delta, spec.shape);
+  const trend = deltaNode(delta, spec.shape, undefined, spec.growth);
   if (trend) layout.append(trend);
 
   block.setContent(layout);

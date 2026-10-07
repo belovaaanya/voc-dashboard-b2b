@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
+import { FakeElement, installFakeDocument } from './fake-dom.js';
+
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const listed = (dir, pattern) => readdirSync(new URL(dir, root), { recursive: true })
@@ -41,71 +43,11 @@ test('C-03 выбранный таб стилизован в components/segmente
   assert.match(read(COMPONENT_STYLES), /\.segmented__tab\[aria-selected='true'\]/);
 });
 
-/* Минимальный DOM: ровно то, что трогают segmented() и element() — без jsdom в зависимостях */
-const matches = (node, selector) => selector.split(',').some((part) => {
-  const classes = [...part.matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
-  const ids = [...part.matchAll(/#([\w-]+)/g)].map(([, name]) => name);
-  const attributes = [...part.matchAll(/\[([\w-]+)="([^"]*)"\]/g)];
-  const own = (node.attributes.class ?? '').split(' ');
-  return classes.every((name) => own.includes(name)) && ids.every((id) => node.attributes.id === id)
-    && attributes.every(([, name, value]) => node.attributes[name] === value);
-});
-
-class FakeElement {
-  constructor(tag) {
-    Object.assign(this, { tag, children: [], attributes: {}, listeners: {}, dataset: {}, parentElement: null, textContent: '' });
-  }
-
-  set className(value) { this.attributes.class = value; }
-
-  set id(value) { this.attributes.id = value; }
-
-  setAttribute(name, value) { this.attributes[name] = String(value); }
-
-  getAttribute(name) { return this.attributes[name] ?? null; }
-
-  append(...nodes) {
-    for (const node of nodes) {
-      node.parentElement = this;
-      this.children.push(node);
-    }
-  }
-
-  replaceChildren(...nodes) {
-    for (const node of this.children) node.parentElement = null;
-    this.children = [];
-    this.append(...nodes);
-  }
-
-  get isConnected() { return this === globalThis.document.body || Boolean(this.parentElement?.isConnected); }
-
-  closest(selector) {
-    for (let node = this; node; node = node.parentElement) if (matches(node, selector)) return node;
-    return null;
-  }
-
-  querySelectorAll(selector) {
-    return this.children.flatMap((child) => [...(matches(child, selector) ? [child] : []), ...child.querySelectorAll(selector)]);
-  }
-
-  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
-
-  addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
-
-  dispatch(type, init = {}) {
-    const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
-    for (const listener of this.listeners[type] ?? []) listener(event);
-    return event;
-  }
-
-  focus() { globalThis.document.activeElement = this; }
-}
-
 const CHANNELS = [{ value: 'abm', label: 'АБМ' }, { value: 'web', label: 'Веб' }, { value: 'ops', label: 'Операции' }];
 
 /* Карточка с двумя переключателями; выбор перерисовывает её целиком, как блоки дашборда */
 async function mountCard(selected = 'abm') {
-  globalThis.document = { createElement: (tag) => new FakeElement(tag), body: new FakeElement('body'), activeElement: null };
+  installFakeDocument();
   const { segmented } = await import(`../${COMPONENT}`);
   const card = new FakeElement('section');
   card.className = 'card';
@@ -183,7 +125,7 @@ test('C-03 positive control: свой tablist и свой стиль таба в
 });
 
 test('D-53 таб с кодом: полная подпись в подсказке и скрытым текстом, видимым остаётся код', async () => {
-  globalThis.document = { createElement: (tag) => new FakeElement(tag), body: new FakeElement('body'), activeElement: null };
+  installFakeDocument();
   const { segmented } = await import(`../${COMPONENT}`);
   const group = segmented({
     label: 'Канал',

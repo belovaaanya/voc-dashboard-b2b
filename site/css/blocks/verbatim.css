@@ -12,31 +12,21 @@
 }
 
 .verbatim-card {
-  --verbatim-accent: var(--color-neutral);
-
   display: flex;
   min-width: 0;
   min-height: var(--verbatim-card-height);
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-2);
-  border: var(--divider-width) solid color-mix(in srgb, var(--verbatim-accent) 40%, transparent);
+  border: var(--divider-width) solid color-mix(in srgb, var(--tone) var(--tone-rim), transparent);
   border-radius: var(--radius-card-nested);
   background: var(--color-surface-sunken);
 }
 
-.verbatim-card--negative {
-  --verbatim-accent: var(--color-negative);
-}
-
-.verbatim-card--positive {
-  --verbatim-accent: var(--color-positive);
-}
-
 .verbatim-card:hover,
 .verbatim-card:focus-visible {
-  border-color: var(--verbatim-accent);
-  background: color-mix(in srgb, var(--verbatim-accent) 6%, var(--color-surface-sunken));
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) var(--tone-wash), var(--color-surface-sunken));
   outline: none;
 }
 
@@ -79,7 +69,7 @@
 }
 
 .verbatim-card__impact strong {
-  color: var(--verbatim-accent);
+  color: var(--tone);
   font: var(--type-caption-strong);
 }
 

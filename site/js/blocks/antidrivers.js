@@ -8,7 +8,8 @@ import {
   rankAntidrivers,
 } from '../antidrivers.js';
 import { chartDomain } from '../chart-geometry.js';
-import { legendItem } from '../components/legend.js';
+import { signTone } from '../components/delta.js';
+import { legendItem, legendList } from '../components/legend.js';
 import { sparkline } from '../components/sparkline.js';
 import { DIMENSIONS } from '../dimensions.js';
 import { element } from '../dom.js';
@@ -78,17 +79,13 @@ function trendLine(cells, tone) {
 
 function levelChange(previous, current) {
   const detail = element('span', 'antidriver-row__detail', `VOC ${formatVoc(previous)}`);
-  detail.append(icon('trend-flat', 'icon-inline'), formatVoc(current));
+  detail.append(element('span', 'visually-hidden', ' до'), icon('trend-flat', 'icon-inline antidriver-row__step'), formatVoc(current));
   return detail;
-}
-
-function impactTone(impact) {
-  return impact < 0 ? 'negative' : 'positive';
 }
 
 function rankingRow(block, context, item, index, trend) {
   const label = context.label(selectedAntidriverDimension, item.key);
-  const tone = impactTone(item.impact);
+  const tone = signTone(item.impact);
   const row = element('button', `antidriver-row antidriver-row--${tone}`);
   row.type = 'button';
   row.setAttribute('aria-controls', 'antidrivers-heatmap');
@@ -177,7 +174,8 @@ function sameCorridor(plans) {
 
 function heatmapLegend(items, note) {
   const legend = element('div', 'heatmap-legend');
-  legend.append(...items, element('p', 'heatmap-legend__note', note));
+  if (items.length) legend.append(legendList(items));
+  legend.append(element('p', 'heatmap-legend__note', note));
   return legend;
 }
 
@@ -192,7 +190,7 @@ function legendFor(columnPlans) {
   const plans = columnPlans.filter(Boolean);
   if (!plans.length) return heatmapLegend([], 'Для среза нет планового коридора — подсветка по плану недоступна');
   const corridor = sameCorridor(plans);
-  const target = corridor ? `коридором плана ${formatVoc(corridor.min)}–${formatVoc(corridor.max)}` : 'коридором плана интервала';
+  const target = corridor ? `коридора плана ${formatVoc(corridor.min)}–${formatVoc(corridor.max)}` : 'коридора плана интервала';
   const gaps = plans.length < columnPlans.length ? '; интервалы без плана не подсвечены' : '';
   return heatmapLegend(
     [legendItem('Ниже плана', 'heat-bad'), legendItem('В плане', 'heat-mid'), legendItem('Выше плана', 'heat-good')],
