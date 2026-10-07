@@ -15,6 +15,7 @@
 | Проверка выгрузки | `tools/check_data.py` | разработчик | да |
 | Генератор синтетики | `tools/make_sample_data.py` | разработчик | да |
 | Схема листов и колонок | `tools/voc_schema.py` | разработчик | да |
+| Таблица аномалий для агента инсайтов | `dist/anomalies.*` из `tools/anomaly_table.mjs` — [anomaly-table](anomaly-table.md) | генерируется скриптом | нет |
 
 ```
 python3 tools/make_sample_data.py   # data/voc-dashboard.xlsx

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { roundVoc, roundDelta, roundImpact, roundShares } from '../site/js/round.js';
+import { roundVoc, roundDelta, roundDeviation, roundFrequency, roundImpact, roundShares } from '../site/js/round.js';
 import { voc, markDistribution } from '../site/js/metrics.js';
 import { ratingsWithMarks } from './helpers/ratings.js';
 
@@ -12,6 +12,8 @@ test('AC-21 rounding SHOULD use the display digits of D-21', () => {
   assert.equal(roundDelta(0.126), 0.13);
   assert.equal(roundImpact(-0.12345), -0.123);
   assert.equal(roundImpact(-0.12351), -0.124);
+  assert.equal(roundFrequency(3.46), 3.5);
+  assert.equal(roundDeviation(-2.449), -2.4);
 });
 
 test('AC-21 metrics SHOULD keep full precision so only the display rounds', () => {
