@@ -161,6 +161,12 @@ test('E-07 экстремуму без места SHOULD be allowed onto the lin
   assert.deepEqual(placeLabels([{ boxes: [box(10, 10)], extreme: true }], { marks: [box(12, 12, 2, 2)], line, bounds }), [-1]);
 });
 
+test('экстремум на линии SHOULD take the box the line crosses least', () => {
+  const bounds = box(0, 0, 100, 100);
+  const steep = [{ x: 12, y: 12 }, { x: 14, y: 14 }, { x: 16, y: 16 }, { x: 52, y: 52 }];
+  assert.deepEqual(placeLabels([{ boxes: [box(10, 10), box(50, 50)], extreme: true }], { marks: [], line: steep, bounds }), [1]);
+});
+
 
 test('столбцы наведения стыкуются посередине шага и закрывают всю ширину области', () => {
   const columns = hitColumns([{ x: 0 }, { x: 20 }, { x: 60 }], 70);

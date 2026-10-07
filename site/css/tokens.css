@@ -162,4 +162,5 @@
   /* Прочее */
   --focus-ring: 2px;
   --divider-width: 1px;
+  --label-halo: 3px;
 }

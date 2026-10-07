@@ -178,8 +178,13 @@
   pointer-events: none;
 }
 
+/* Ореол цвета фона: подпись экстремума, которой пришлось лечь на линию, читается поверх неё */
 .chart-point-label {
   font: var(--type-axis);
+  paint-order: stroke;
+  stroke: var(--color-bg);
+  stroke-width: var(--label-halo);
+  stroke-linejoin: round;
   pointer-events: none;
 }
 

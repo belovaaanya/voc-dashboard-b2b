@@ -149,11 +149,15 @@ const within = (box, bounds) => box.x >= bounds.x && box.y >= bounds.y
 /* Подпись берёт первое свободное место из своих; экстремуму, которому иначе некуда, разрешено лечь на линию (B-03) */
 export function placeLabels(labels, { marks, line, bounds, gap = 0 }) {
   const taken = [...marks];
-  const free = (box, onLine) => within(box, bounds) && !taken.some((other) => overlaps(box, other, gap))
-    && (onLine || !line.some((point) => overlaps(box, { ...point, width: 0, height: 0 }, gap)));
+  const crossings = (box) => line.filter((point) => overlaps(box, { ...point, width: 0, height: 0 }, gap)).length;
+  const open = (box) => within(box, bounds) && !taken.some((other) => overlaps(box, other, gap));
   return labels.map(({ boxes, extreme }) => {
-    let choice = boxes.findIndex((box) => free(box, false));
-    if (choice < 0 && extreme) choice = boxes.findIndex((box) => free(box, true));
+    let choice = boxes.findIndex((box) => open(box) && crossings(box) === 0);
+    /* Экстремум без чистого места ложится туда, где линия задевает его меньше всего */
+    if (choice < 0 && extreme) {
+      const fits = boxes.map((box, index) => ({ index, cost: open(box) ? crossings(box) : Infinity })).filter(({ cost }) => cost < Infinity);
+      choice = fits.reduce((best, fit) => (best && best.cost <= fit.cost ? best : fit), null)?.index ?? -1;
+    }
     if (choice >= 0) taken.push(boxes[choice]);
     return choice;
   });
