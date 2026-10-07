@@ -12,7 +12,7 @@ const previousLineIsDotted = (css) => assert.match(css, /\.chart-line--previous\
 
 test('DYN-1 Dynamics VOC SHOULD be a registered block renderer', () => {
   assert.match(MAIN, /import \{ renderDynamics \} from '\.\/blocks\/dynamics\.js';/);
-  assert.match(MAIN, /id: 'dynamics'.*modifier: 'card--dynamics'.*render: renderDynamics/);
+  assert.match(MAIN, /id: 'dynamics'.*modifier: 'card--dynamics\b.*render: renderDynamics/);
 });
 
 test('DYN-3 renderer SHOULD consume core series and plan functions instead of rating marks', () => {

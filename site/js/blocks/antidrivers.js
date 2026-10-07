@@ -118,10 +118,17 @@ function rankingRow(block, context, item, index, trend) {
 
 function rankingView(block, context, ranking, trends) {
   const view = element('div', 'antidriver-ranking');
-  const note = ranking.hasAntidrivers
-    ? `${context.label(selectedAntidriverDimension, ranking.items[0].key)} — главный антидрайвер текущего периода`
-    : 'Отрицательного вклада нет — ниже элементы с минимальным положительным вкладом';
-  view.append(element('p', `antidriver-summary ${ranking.hasAntidrivers ? 'antidriver-summary--negative' : ''}`, note));
+  /* Ответ «кто главный» — основным текстом с выделенным названием, как в главном выводе (requirements 3.3) */
+  const summary = element('p', 'antidriver-summary');
+  if (ranking.hasAntidrivers) {
+    summary.append(
+      element('span', 'antidriver-summary__name tone--negative', context.label(selectedAntidriverDimension, ranking.items[0].key)),
+      ' — главный антидрайвер текущего периода',
+    );
+  } else {
+    summary.textContent = 'Отрицательного вклада нет — ниже элементы с минимальным положительным вкладом';
+  }
+  view.append(summary);
 
   const list = element('div', 'antidriver-list');
   ranking.items.forEach((item, index) => {
