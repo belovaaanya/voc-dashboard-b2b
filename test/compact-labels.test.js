@@ -121,5 +121,8 @@ test('E-01 иконка периода в шапке — общая из icons.j
 test('D-26 применённый фильтр подчёркнут на самой подписи: кнопке-flex оформление текста не передаётся', async () => {
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
-  assert.match(css, /\.filters__control\[data-active='true'\] \.filters__control-label\s*\{[^}]*text-decoration:\s*underline/);
+  const underlineFits = (styles) => assert.match(styles, /\.filters__control\[data-active='true'\] \.filters__control-label\s*\{[^}]*text-decoration:\s*underline[^}]*text-underline-offset:\s*var\(--hairline\)/);
+  underlineFits(css);
+  /* Подпись режет выступ ради многоточия: отступ шире волоски уводит линию за край, и её не видно */
+  assert.throws(() => underlineFits(css.replace('text-underline-offset: var(--hairline);', 'text-underline-offset: var(--space-1);')));
 });

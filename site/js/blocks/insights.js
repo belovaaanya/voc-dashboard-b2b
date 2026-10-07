@@ -214,7 +214,7 @@ export function renderInsights(block, context) {
     visible.forEach((insight, index) => list.append(insightRow(block, context, insight, index)));
     content.append(list);
   }
-  /* Список прокручивается внутри карточки (D-55): перерисовка после клика оставляет нажатую строку под указателем */
+  /* Список прокручивается внутри карточки (D-55): перерисовка сохраняет прокрутку; выросший список браузер может поджать к концу */
   const scrolled = block.element.querySelector('.insight-list')?.scrollTop ?? 0;
   block.setContent(content);
   const list = block.element.querySelector('.insight-list');

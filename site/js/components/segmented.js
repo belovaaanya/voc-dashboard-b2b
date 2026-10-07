@@ -1,7 +1,7 @@
 /* Сегментный переключатель (C-03): одна сборка на все табы дашборда — каналы, масштаб, виды, сортировки */
 
 import { element, withFullLabel } from '../dom.js';
-import { reveal, slideSelection } from '../motion.js';
+import { revealAround, slideSelection } from '../motion.js';
 
 const STEPS = { ArrowRight: 1, ArrowLeft: -1 };
 
@@ -42,8 +42,10 @@ export function segmented({ label, options, selected, onSelect, size = 'sm' }) {
     restoreFocus(host, label, origin);
     if (!host?.isConnected) return;
     /* Рамка выбора переезжает к новому табу; своё содержимое карточки проявляется, а перестройку дашборда проявляет main.js (D-56) */
-    slideSelection(from, selectedTab(host, label));
-    if (host.classList.contains('card')) reveal(host.querySelectorAll(':scope > .card__body'));
+    const next = selectedTab(host, label);
+    slideSelection(from, next);
+    const body = host.classList.contains('card') ? host.querySelector(':scope > .card__body') : null;
+    if (body) revealAround(body, next?.closest('.segmented'));
   };
 
   options.forEach((option, index) => {

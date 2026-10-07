@@ -13,7 +13,14 @@ export function motionAllowed() {
 /* Длительность и кривая — токены tokens.css: у движения один дом, как у цвета */
 function timing(duration) {
   const tokens = getComputedStyle(document.documentElement);
-  return { duration: parseFloat(tokens.getPropertyValue(duration)) || 0, easing: tokens.getPropertyValue('--ease-standard').trim() || 'ease-out' };
+  return { duration: milliseconds(tokens.getPropertyValue(duration)), easing: tokens.getPropertyValue('--ease-standard').trim() || 'ease-out' };
+}
+
+/** CSS-время в миллисекундах: токен может быть записан и в `ms`, и в `s`. */
+export function milliseconds(value) {
+  const number = parseFloat(value);
+  if (!Number.isFinite(number)) return 0;
+  return /\ds\s*$/.test(value.trim()) ? number * 1000 : number;
 }
 
 /** Откуда едет рамка выбора: края прошлого выбранного таба относительно нового. */
@@ -42,6 +49,20 @@ export function reveal(nodes, from = 0) {
   for (const node of nodes) {
     node.animate?.([{ opacity: from, transform: `translateY(${from ? 0 : 4}px)` }, { opacity: 1, transform: 'none' }], options);
   }
+}
+
+/** Проявляет перестроенное содержимое вокруг `keep`: нажатый переключатель не гаснет под указателем. */
+export function revealAround(container, keep) {
+  const rebuilt = [];
+  const walk = (node) => {
+    for (const child of node.children) {
+      if (child === keep) continue;
+      if (keep && child.contains(keep)) walk(child);
+      else rebuilt.push(child);
+    }
+  };
+  walk(container);
+  reveal(rebuilt);
 }
 
 export function revealDashboard() {

@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { installFakeDocument } from './fake-dom.js';
 
 installFakeDocument();
-const { motionAllowed, reveal, selectionOffsets, slideSelection } = await import('../site/js/motion.js');
+const { milliseconds, motionAllowed, reveal, revealAround, selectionOffsets, slideSelection } = await import('../site/js/motion.js');
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const SHELL = read('site/css/shell.css');
@@ -63,7 +63,55 @@ test('positive control: снятое правило reduced-motion ловитс�
 });
 
 test('переезд рамки и проявление подключены к табам и к смене состояния дашборда', () => {
-  assert.match(read('site/js/components/segmented.js'), /slideSelection\(from, selectedTab\(host, label\)\)/);
+  const segmented = read('site/js/components/segmented.js');
+  assert.match(segmented, /const next = selectedTab\(host, label\);\s*slideSelection\(from, next\);/);
+  assert.match(segmented, /revealAround\(body, next\?\.closest\('\.segmented'\)\)/);
   assert.match(read('site/js/main.js'), /renderSafely\(next\);\s*revealDashboard\(\);/);
   assert.match(read('site/css/components/segmented.css'), /\.segmented__tab\[aria-selected='true'\]::before\s*\{[^}]*border:[^}]*background:/);
+});
+
+test('токен времени читается и в ms, и в s', () => {
+  assert.equal(milliseconds('220ms'), 220);
+  assert.equal(milliseconds(' 0.22s'), 220);
+  assert.equal(milliseconds(''), 0);
+});
+
+test('нажатый переключатель не гаснет: проявляется только перестроенное вокруг него', () => {
+  const animated = [];
+  const leaf = (name) => ({ name, children: [], contains: (node) => node === leaf, animate: () => animated.push(name) });
+  const tabs = leaf('tabs');
+  const legend = leaf('legend');
+  const table = leaf('table');
+  const toolbar = { name: 'toolbar', children: [tabs, legend], contains: (node) => node === tabs, animate: () => animated.push('toolbar') };
+  const body = { children: [toolbar, table] };
+  const saved = [globalThis.matchMedia, globalThis.getComputedStyle];
+  globalThis.matchMedia = () => ({ matches: false });
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '220ms' });
+  try {
+    revealAround(body, tabs);
+    assert.deepEqual(animated, ['legend', 'table']);
+    animated.length = 0;
+    revealAround(body, null);
+    assert.deepEqual(animated, ['toolbar', 'table']);
+  } finally {
+    [globalThis.matchMedia, globalThis.getComputedStyle] = saved;
+  }
+});
+
+/* Рамка выбора — над фоном переключателя и под подписями: иначе выбор теряет рамку (D-26) или закрывает подпись */
+const SEGMENTED = read('site/css/components/segmented.css');
+const frameLayered = (css) => {
+  assert.match(css, /\.segmented\s*\{[^}]*isolation:\s*isolate/);
+  assert.match(css, /\.segmented__tab\s*\{[^}]*position:\s*relative/);
+  assert.match(css, /\.segmented__tab\[aria-selected='true'\]::before\s*\{[^}]*z-index:\s*-1/);
+};
+
+test('C-03 рамка выбора лежит между фоном переключателя и подписями табов', () => {
+  frameLayered(SEGMENTED);
+});
+
+test('C-03 positive control: рамка над подписью или под фоном ловится', () => {
+  assert.throws(() => frameLayered(SEGMENTED.replace('isolation: isolate;', '')));
+  assert.throws(() => frameLayered(SEGMENTED.replace('z-index: -1;', 'z-index: 1;')));
+  assert.throws(() => frameLayered(SEGMENTED.replace(/(\.segmented__tab\s*\{[^}]*)position:\s*relative;/, '$1')));
 });
