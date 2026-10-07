@@ -272,13 +272,14 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     circle.setAttribute('aria-pressed', String(selected));
     circle.setAttribute('aria-label', `${bucketLabel(bucket)}: VOC ${formatVoc(bucket.voc)}, ${formatCount(bucket.count)} оценок`);
     const reveal = () => {
+      for (const other of group.querySelectorAll('.is-hovered')) other.classList.remove('is-hovered');
       circle.classList.add('is-hovered');
       guide.setAttribute('x1', point.x);
       guide.setAttribute('x2', point.x);
       guide.setAttribute('visibility', 'visible');
       showTooltip(tooltip, bucket, point, plot);
     };
-    /* Подсказка и вертикаль общие: уход мыши возвращает их точке с фокусом клавиатуры, а не гасит */
+    /* Подсказка и вертикаль общие: уход мыши возвращает их точке в фокусе (клавиатура или клик), а не гасит */
     const hide = () => {
       circle.classList.remove('is-hovered');
       const focused = reveals.get(document.activeElement);
@@ -307,6 +308,7 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
       select();
     });
     circle.addEventListener('blur', () => {
+      circle.classList.remove('is-hovered');
       tooltip.hidden = true;
       guide.setAttribute('visibility', 'hidden');
     });
