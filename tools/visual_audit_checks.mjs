@@ -82,6 +82,12 @@ export function textOverlaps(lines) {
   return overlappingPairs(lines).filter(([left, right]) => left.owner !== right.owner);
 }
 
+/* Значение, вылезшее за свою карточку, налезает на текст соседней */
+export function crossCardOverlaps(cardTexts) {
+  const lines = cardTexts.flatMap(({ block, lines: own }, card) => own.map((line) => ({ ...line, card, text: `${block}: ${line.text}` })));
+  return overlappingPairs(lines).filter(([left, right]) => left.card !== right.card);
+}
+
 function chartFindings(chart) {
   const found = [];
   const axisPairs = overlappingPairs(chart.yLabels);
@@ -122,7 +128,7 @@ function chartFindings(chart) {
 function missingParts(measure, expectContent) {
   const missing = measure.header.length ? [] : ['шапка'];
   if (!measure.roles) missing.push('роли текста');
-  if (!measure.cardTexts.length) missing.push('текст карточек');
+  if (!measure.cardTexts.some(({ lines }) => lines.length)) missing.push('текст карточек');
   if (!expectContent) return missing;
   if (!measure.charts.length) missing.push('график');
   for (const chart of measure.charts) {
@@ -150,6 +156,8 @@ export function findings(measure, { expectContent = true } = {}) {
     const pairs = textOverlaps(lines);
     if (pairs.length) found.push({ check: 'text-overlap', block, detail: sample(pairs) });
   }
+  const crossPairs = crossCardOverlaps(measure.cardTexts);
+  if (crossPairs.length) found.push({ check: 'text-overlap', block: 'Между карточками', detail: sample(crossPairs) });
 
   for (const item of measure.truncated) {
     found.push({ check: 'truncated', block: item.block, detail: `«${item.text}»` });

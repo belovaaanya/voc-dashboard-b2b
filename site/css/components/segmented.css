@@ -39,6 +39,25 @@
   font: var(--type-caption-strong);
 }
 
+/* Каналы — карточка из табов во всю высоту, без внутренних отступов (Figma 3204:2686) */
+.segmented--lg {
+  height: var(--tab-height-lg);
+  gap: 0;
+  padding: 0;
+  border-color: var(--color-card-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface) var(--card-surface);
+}
+
+/* Размер варианта — до состояний: при равной специфичности hover и выбор побеждают порядком */
+.segmented--lg .segmented__tab {
+  height: 100%;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-card);
+  color: var(--color-text-tertiary);
+  font: var(--type-text);
+}
+
 .segmented__tab:hover,
 .segmented__tab:focus-visible {
   color: var(--color-text-strong);
@@ -50,24 +69,6 @@
   background: var(--tab-active-surface);
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
-}
-
-/* Каналы — карточка из табов во всю высоту, без внутренних отступов (Figma 3204:2686) */
-.segmented--lg {
-  height: var(--tab-height-lg);
-  gap: 0;
-  padding: 0;
-  border-color: var(--color-card-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface) var(--card-surface);
-}
-
-.segmented--lg .segmented__tab {
-  height: 100%;
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-card);
-  color: var(--color-text-tertiary);
-  font: var(--type-text);
 }
 
 .segmented--lg .segmented__tab::after,

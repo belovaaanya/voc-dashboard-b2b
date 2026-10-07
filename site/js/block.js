@@ -78,19 +78,24 @@ function aiNode() {
   return node;
 }
 
-/* Развёрнутая карточка — модальный слой (D-32): остальная страница инертна и не прокручивается */
-function setPageInert(card, inert) {
+/* Развёрнутая карточка — модальный слой (D-32): остальное на странице инертно; возвращает отмену */
+function makePageInert(card) {
+  const siblings = [];
   for (let node = card; node.parentElement && node !== document.body; node = node.parentElement) {
-    for (const sibling of node.parentElement.children) {
-      if (sibling !== node) sibling.inert = inert;
-    }
+    siblings.push(...[...node.parentElement.children].filter((sibling) => sibling !== node && !sibling.inert));
   }
-  document.documentElement.classList.toggle('has-expanded-card', inert);
+  for (const sibling of siblings) sibling.inert = true;
+  document.documentElement.classList.add('has-expanded-card');
+  return () => {
+    for (const sibling of siblings) sibling.inert = false;
+    document.documentElement.classList.remove('has-expanded-card');
+  };
 }
 
 export function createBlock({ title, modifier }) {
   const card = element('section', modifier ? `card ${modifier}` : 'card');
   let collapseOnEscape = null;
+  let restorePage = null;
 
   /* Свернуть можно и Escape: onCollapse перерисовывает блок, чтобы кнопка в шапке сменилась */
   function setExpanded(expanded, onCollapse) {
@@ -98,7 +103,8 @@ export function createBlock({ title, modifier }) {
     collapseOnEscape = expanded ? (event) => event.key === 'Escape' && onCollapse() : null;
     if (collapseOnEscape) document.addEventListener('keydown', collapseOnEscape);
     card.classList.toggle('is-expanded', expanded);
-    setPageInert(card, expanded);
+    restorePage?.();
+    restorePage = expanded ? makePageInert(card) : null;
   }
 
   const head = element('div', 'card__head');

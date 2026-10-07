@@ -2,32 +2,38 @@
 
 import { element } from '../dom.js';
 
-const STEPS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+const STEPS = { ArrowRight: 1, ArrowLeft: -1 };
 
 /* Перерисованный блок уносит нажатый таб из DOM: фокус получает выбранный таб того же переключателя в той же карточке */
 function restoreFocus(host, label, tab) {
-  if (tab.isConnected) return;
-  const scope = host?.isConnected ? host : document;
-  const group = [...scope.querySelectorAll('.segmented[role="tablist"]')].find((node) => node.getAttribute('aria-label') === label);
+  if (tab.isConnected || !host?.isConnected) return;
+  const group = [...host.querySelectorAll('.segmented[role="tablist"]')].find((node) => node.getAttribute('aria-label') === label);
   group?.querySelector('[aria-selected="true"]')?.focus();
 }
 
-function targetIndex(key, index, count) {
-  if (key === 'Home') return 0;
-  if (key === 'End') return count - 1;
-  return STEPS[key] ? (index + STEPS[key] + count) % count : null;
+export function targetIndex(event, index, count) {
+  if (event.altKey || event.ctrlKey || event.metaKey) return null;
+  if (event.key === 'Home') return 0;
+  if (event.key === 'End') return count - 1;
+  return STEPS[event.key] ? (index + STEPS[event.key] + count) % count : null;
 }
 
-/* Табы по образцу ARIA APG: в порядке Tab один выбранный таб, стрелки, Home и End сразу выбирают соседний */
+/* Табы по образцу ARIA APG: в порядке Tab один выбранный таб, стрелки влево и вправо, Home и End сразу выбирают таб */
 export function segmented({ label, options, selected, onSelect, size = 'sm' }) {
   const group = element('div', size === 'lg' ? 'segmented segmented--lg' : 'segmented');
   group.setAttribute('role', 'tablist');
   group.setAttribute('aria-label', label);
   const focusable = options.some(({ value }) => value === selected) ? selected : options[0]?.value;
-  const select = (value, tab) => {
+  const tabs = [];
+  /* Повторный выбор того же таба не пишет в историю браузера и не перерисовывает дашборд */
+  const select = (index, origin) => {
+    if (options[index].value === selected) {
+      tabs[index].focus();
+      return;
+    }
     const host = group.closest('.card, #header');
-    onSelect(value);
-    restoreFocus(host, label, tab);
+    onSelect(options[index].value);
+    restoreFocus(host, label, origin);
   };
 
   options.forEach((option, index) => {
@@ -37,13 +43,14 @@ export function segmented({ label, options, selected, onSelect, size = 'sm' }) {
     tab.tabIndex = option.value === focusable ? 0 : -1;
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', String(option.value === selected));
-    tab.addEventListener('click', () => select(option.value, tab));
+    tab.addEventListener('click', () => select(index, tab));
     tab.addEventListener('keydown', (event) => {
-      const target = targetIndex(event.key, index, options.length);
+      const target = targetIndex(event, index, options.length);
       if (target === null) return;
       event.preventDefault();
-      select(options[target].value, tab);
+      select(target, tab);
     });
+    tabs.push(tab);
     group.append(tab);
   });
   return group;

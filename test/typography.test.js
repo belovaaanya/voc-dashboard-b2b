@@ -30,10 +30,14 @@ const ROLE_TRACKING = /^var\(--tracking-[\w-]+\)$/;
 /* Единственная типографская декларация вне ролей: моноширинные цифры для всех элементов (C-01) */
 const TABULAR = /^font-variant-numeric: tabular-nums( !important)?$/;
 
-/* Последняя декларация блока бывает без «;» — граница декларации и «;», и «}» */
+const unescapeCss = (css) => css
+  .replace(/\\([0-9a-f]{1,6})\s?/gi, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
+  .replace(/\\(.)/g, '$1');
+
+/* Последняя декларация блока бывает без «;» — граница декларации и «;», и «}»; префикс браузера свойство не меняет */
 function declarations(css) {
-  return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g)]
-    .map(([, property, value]) => [property.toLowerCase(), value.trim()]);
+  return [...unescapeCss(css.replace(/\/\*[\s\S]*?\*\//g, '')).matchAll(/([\w-]+)\s*:\s*([^;{}]+)(?=[;}])/g)]
+    .map(([, property, value]) => [property.toLowerCase().replace(/^-[a-z]+-/, ''), value.trim()]);
 }
 
 function typeOffences(css) {
@@ -46,7 +50,7 @@ function typeOffences(css) {
 
 const roleSizes = (name) => [...TOKENS.matchAll(new RegExp(`--type-${name}:\\s*\\d+\\s+(\\d+)px`, 'g'))].map(([, size]) => Number(size));
 const ROLES = [...new Set([...TOKENS.matchAll(/--type-([\w-]+):/g)].map(([, name]) => name))];
-const JS_TYPE = /\.style\.(font\w*|lineHeight|letterSpacing|cssText)\b|setAttribute\(\s*['"`]style['"`]|['"`](font(-[\w-]+)?|line-height|letter-spacing)['"`]\s*[,:]/;
+const JS_TYPE = /\.style\.(font\w*|lineHeight|letterSpacing|cssText)\b|\.style\s*\[|\bstyle\s*[=:]\s*\\?['"`]|setAttribute\(\s*['"`]style['"`]|['"`](font(-[\w-]+)?|line-height|letter-spacing)['"`]\s*[,:]/;
 
 test('C-01 вне tokens.css шрифт задаётся только ролью: font: var(--type-*) и letter-spacing: var(--tracking-*)', () => {
   for (const [path, css] of STYLE_SOURCES) assert.deepEqual(typeOffences(css), [], path);
@@ -68,6 +72,9 @@ test('C-01 positive control: обходы guard ролей обязаны быт
     'роль переопределена в блоке': '.card--x { --type-caption: 400 9px/1 serif; }',
     'трекинг переопределён в блоке': '.card--x { --tracking-value: 0; }',
     'гарнитура переопределена в блоке': '.card--x { --font-sans: serif; }',
+    'экранированное свойство': '.a { fo\\nt-size: 9px; }',
+    'экранированное свойство кодом': '.a { font-\\73 ize: 9px; }',
+    'свойство с префиксом браузера': '.a { -webkit-font-smoothing: none; }',
   };
   for (const [name, css] of Object.entries(bypasses)) assert.equal(typeOffences(css).length, 1, name);
   assert.deepEqual(typeOffences('* { font-variant-numeric: tabular-nums !important; }'), []);
@@ -110,6 +117,10 @@ test('C-01 positive control: шрифт из JS в любых кавычках �
     'node.style.setProperty("font-size", "9px");',
     'node.style.setProperty(`letter-spacing`, "1px");',
     "Object.assign(node.style, { 'line-height': 1 });",
+    "node.style['font-size'] = '9px';",
+    "svgNode('text', null, { style: 'font-size: 9px' });",
+    "node.innerHTML = '<b style=\"font-size: 9px\">x</b>';",
+    "node.style = 'font-size: 9px';",
   ];
   for (const source of bypasses) assert.match(source, JS_TYPE, source);
   assert.doesNotMatch("fill.style.setProperty('--distribution-share', `${share}%`);", JS_TYPE);

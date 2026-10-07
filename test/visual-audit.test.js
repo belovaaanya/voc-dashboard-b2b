@@ -88,6 +88,12 @@ test('строки одного элемента — перенос, а не н�
   assert.equal(textOverlaps([...wrapped, { owner: 1, text: 'В плане', rect: rect(90, 2, 50, 24) }]).length, 1);
 });
 
+test('текст одной карточки, налезший на соседнюю, — находка text-overlap', () => {
+  const card = (block, left) => ({ block, lines: [{ owner: 0, text: '4,87', rect: rect(left, 60, 93, 48) }] });
+  assert.deepEqual(checks(cleanPage({ cardTexts: [card('VOC Средний бизнес', 16), card('VOC Малый бизнес', 300)] })), []);
+  assert.deepEqual(checks(cleanPage({ cardTexts: [card('VOC Средний бизнес', 16), card('VOC Малый бизнес', 80)] })), ['text-overlap']);
+});
+
 test('маркер на краю не срезан, если клип области построения шире её на запас', () => {
   const chart = cleanPage().charts[0];
   const edgeMarker = { cx: 0, cy: 0, r: 4, stroke: 4, label: '01.05.26', rect: rect(36, 0, 8, 8) };
@@ -107,6 +113,7 @@ test('пропавшие измеряемые элементы — находк�
   assert.deepEqual(missingIn({ rows: [] }), ['строки страницы']);
   assert.deepEqual(missingIn({ roles: 0 }), ['роли текста']);
   assert.deepEqual(missingIn({ cardTexts: [] }), ['текст карточек']);
+  assert.deepEqual(missingIn({ cardTexts: [{ block: 'VOC Средний бизнес', lines: [] }] }), ['текст карточек']);
 });
 
 test('в пустом состоянии график и метрики не ожидаются, шапка — ожидается', () => {

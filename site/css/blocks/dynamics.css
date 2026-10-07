@@ -201,6 +201,6 @@
   background: var(--color-surface-sunken);
   color: var(--color-text);
   font: var(--type-caption);
+  width: max-content;
   pointer-events: none;
-  white-space: nowrap;
 }
