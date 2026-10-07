@@ -10,8 +10,8 @@ import { planFor, planStatus } from './plan.js';
 import { buildTimeSeries } from './timeseries.js';
 
 export const ANOMALY_WINDOW_DAYS = 10;
-/** Ширина коридора в стандартных отклонениях — задана заказчиком. */
-export const ANOMALY_BAND_WIDTH = 1;
+/** Ширина коридора в σ: «± корень квадратный» заказчика прочитан как √2 (`D-47`). */
+export const ANOMALY_BAND_WIDTH = Math.SQRT2;
 export const ANOMALY_MIN_WINDOW_VALUES = 2;
 
 export const VOC_METRIC = 'voc';
