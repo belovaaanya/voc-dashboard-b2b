@@ -49,9 +49,10 @@ const AI_LABEL = 'Сделано с AI';
 
 const listOf = (value) => (value === null || value === undefined ? [] : [value].flat());
 
-function periodNode({ from, to }) {
+function periodNode({ from, to, title }) {
   const node = element('span', 'card__period');
   node.setAttribute('aria-label', `Период: ${formatDateRange(from, to)}`);
+  if (title) node.title = title;
   node.append(icon('calendar', 'card__icon'), element('span', null, formatDateRange(from, to)));
   return node;
 }

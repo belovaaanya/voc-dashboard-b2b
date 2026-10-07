@@ -6,7 +6,7 @@
 import { breakdown, UNLABELLED } from './breakdown.js';
 import { DIMENSIONS } from './dimensions.js';
 import { MARKS } from './metrics.js';
-import { planFor, planStatus } from './plan.js';
+import { planFor, planForSlice, planStatus } from './plan.js';
 import { buildTimeSeries } from './timeseries.js';
 
 export const ANOMALY_WINDOW_DAYS = 10;
@@ -27,6 +27,9 @@ const FREQUENCY_RANGE = { floor: 0, ceiling: Infinity };
 
 const productOf = DIMENSIONS.find(({ key }) => key === 'product').values;
 
+/** Частотность этих разрезов — упоминания проблемы, а не объём оценок. */
+export const COMPLAINT_DIMENSIONS = new Set(['problem_type', 'problem']);
+
 const SLICES = [
   { dimension: 'channel', project: (row) => [row.channel] },
   { dimension: 'segment', project: (row) => [row.segment] },
@@ -45,6 +48,28 @@ export const ANOMALY_TRACKS = [
 export function isWorkingDay(isoDate) {
   const weekday = new Date(`${isoDate}T00:00:00Z`).getUTCDay();
   return weekday >= 1 && weekday <= 5;
+}
+
+export function workingDays(from, to) {
+  if (from > to) return [];
+  return buildTimeSeries([], { from, to }, 'day')
+    .map(({ from: day }) => day)
+    .filter(isWorkingDay);
+}
+
+function dayBefore(isoDate) {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Рабочие дни окна, с которым сравнивается день: те же, что у коридора `D-47`. */
+export function anomalyWindow(date, window = ANOMALY_WINDOW_DAYS) {
+  const days = [];
+  for (let day = dayBefore(date); days.length < window; day = dayBefore(day)) {
+    if (isWorkingDay(day)) days.unshift(day);
+  }
+  return { from: days[0], to: days.at(-1) };
 }
 
 /**
@@ -93,23 +118,33 @@ export function bandVerdicts(
 /**
  * `rows` — оценки канала без обрезки по датам: окно первых дней лежит до периода.
  * `dataEnd` — последний день всей выгрузки: после него нули частотности выдуманы.
+ * `filters` — фильтры, которыми сужены `rows`: от них зависит, какой план описывает срез (`D-42`).
  */
-export function detectAnomalies({ rows, reference = null, period, channel, dataEnd = latestDate(rows), tracks = ANOMALY_TRACKS, window }) {
+export function detectAnomalies({
+  rows,
+  reference = null,
+  period,
+  channel,
+  filters = {},
+  dataEnd = latestDate(rows),
+  tracks = ANOMALY_TRACKS,
+  window,
+}) {
   const end = dataEnd < period.to ? dataEnd : period.to;
   const dated = rows.filter(({ appeal_date: date }) => date <= end);
   if (dated.length === 0 || end < period.from) return [];
 
-  const start = dated.reduce((min, { appeal_date: date }) => (date < min ? date : min), end);
-  const days = buildTimeSeries([], { from: start, to: end }, 'day')
-    .map(({ from }) => from)
-    .filter(isWorkingDay);
+  const days = workingDays(earliestDate(dated), end);
   const rowsByDay = new Map(days.map((day) => [day, []]));
   for (const row of dated) rowsByDay.get(row.appeal_date)?.push(row);
+  const rowIndex = new Map(dated.map((row, index) => [row, index]));
+  const span = window ?? ANOMALY_WINDOW_DAYS;
 
   const anomalies = [];
   for (const track of tracks) {
     const project = (row) => track.project(row, reference);
     const groupsByDay = days.map((day) => new Map(breakdown(rowsByDay.get(day), project).map((group) => [group.key, group])));
+    const membersByDay = days.map((day) => membersOf(rowsByDay.get(day), project, rowIndex));
     const keys = new Set(groupsByDay.flatMap((groups) => [...groups.keys()]));
     keys.delete(UNLABELLED);
 
@@ -128,17 +163,71 @@ export function detectAnomalies({ rows, reference = null, period, channel, dataE
           key,
           ...verdict,
           ratings: track.metric === VOC_METRIC ? groupsByDay[index].get(key).mentions : rowsByDay.get(date).length,
-          ...planOf(reference, track, channel, key, date, verdict.value),
+          ...planOf(reference, { track, channel, key, date, filters }, verdict.value),
+          members: membersByDay.slice(Math.max(0, index - span), index + 1).map((members) => members.get(key) ?? '').join('|'),
         });
       });
     }
   }
 
-  return anomalies.sort(compareAnomalies);
+  return markDuplicates(anomalies).sort(compareAnomalies);
+}
+
+/** Номера оценок каждого ключа за день: по ним строки разных разрезов сравниваются как наборы оценок. */
+function membersOf(rows, project, rowIndex) {
+  const members = new Map();
+  for (const row of rows) {
+    for (const key of new Set(project(row))) {
+      if (!members.has(key)) members.set(key, []);
+      members.get(key).push(rowIndex.get(row));
+    }
+  }
+  return new Map([...members].map(([key, indexes]) => [key, indexes.join(',')]));
+}
+
+/* При равных наборах оценок остаётся разрез левее: канал, затем более узкий из пары */
+const KEEP_ORDER = ['channel', 'segment', 'trigger', 'product', 'problem', 'problem_type'];
+
+/**
+ * Строка, у которой в день аномалии и во всех днях окна те же оценки, что у разреза
+ * левее в `KEEP_ORDER`, повторяет его числа: `duplicateOf` называет оставшуюся строку (`D-49`).
+ * Упоминания проблемы и объём оценок — разные выводы; строка со своим вердиктом плана тоже остаётся.
+ */
+function markDuplicates(anomalies) {
+  const kept = new Map();
+  const rank = ({ dimension }) => KEEP_ORDER.indexOf(dimension);
+  const signature = ({ date, metric, dimension, streak, members }) =>
+    `${date}|${metric}|${COMPLAINT_DIMENSIONS.has(dimension)}|${streak}|${members}`;
+  for (const anomaly of [...anomalies].sort((left, right) => rank(left) - rank(right))) {
+    const original = kept.get(signature(anomaly));
+    if (!original) kept.set(signature(anomaly), anomaly);
+    const repeats = original && original.dimension !== anomaly.dimension &&
+      (anomaly.planStatus === null || anomaly.planStatus === original.planStatus);
+    anomaly.duplicateOf = repeats ? { dimension: original.dimension, key: original.key } : null;
+  }
+  return anomalies.map(({ members, ...anomaly }) => anomaly);
+}
+
+/**
+ * Сколько рабочих дней периода оценено и сколько из них имели окно: без этого
+ * пустой список не отличить от периода из выходных или от начала выгрузки.
+ */
+export function anomalyCoverage({ rows, period, dataEnd = latestDate(rows) }) {
+  const end = dataEnd < period.to ? dataEnd : period.to;
+  const start = earliestDate(rows);
+  const days = start ? workingDays(start, end) : [];
+  return {
+    workingDays: days.filter((day) => day >= period.from).length,
+    evaluatedDays: days.filter((day, index) => day >= period.from && index >= ANOMALY_MIN_WINDOW_VALUES).length,
+  };
 }
 
 export function latestDate(rows) {
   return rows.reduce((max, { appeal_date: date }) => (date > max ? date : max), '');
+}
+
+export function earliestDate(rows) {
+  return rows.reduce((min, { appeal_date: date }) => (min === '' || date < min ? date : min), '');
 }
 
 /** Рабочий день без оценок разреза: для VOC значения нет, для частотности это ноль — «оценки пропали». */
@@ -147,15 +236,15 @@ function valueOf(metric, group) {
   return group?.mentions ?? 0;
 }
 
-/** Плановый коридор описан парой (канал, сегмент), поэтому только для VOC канала и сегмента (`D-42`). */
-function planOf(reference, track, channel, key, date, value) {
+/**
+ * Плановый коридор описан парой (канал, сегмент), поэтому только для VOC канала и сегмента.
+ * Разрез «канал» под фильтрами — это весь срез, и план для него выбирается как для карточки канала (`D-42`).
+ */
+function planOf(reference, { track, channel, key, date, filters }, value) {
   if (track.metric !== VOC_METRIC || !['channel', 'segment'].includes(track.dimension)) return { plan: null, planStatus: null };
-  const plan = planFor(reference?.plan, {
-    channel: track.dimension === 'channel' ? key : channel,
-    segment: track.dimension === 'segment' ? key : null,
-    from: date,
-    to: date,
-  });
+  const plan = track.dimension === 'channel'
+    ? planForSlice(reference?.plan, { channel: key, from: date, to: date, filters })
+    : planFor(reference?.plan, { channel, segment: key, from: date, to: date, filters });
   return { plan, planStatus: plan ? planStatus(value, plan) : null };
 }
 

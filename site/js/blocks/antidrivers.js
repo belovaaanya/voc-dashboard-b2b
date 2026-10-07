@@ -11,7 +11,7 @@ import { chartDomain, linePaths, plotPoints } from '../chart-geometry.js';
 import { DIMENSIONS } from '../dimensions.js';
 import { element, svgNode } from '../dom.js';
 import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, formatVoc } from '../format.js';
-import { previousDateForFocus } from '../insights.js';
+import { anomalyWindow, earliestDate, isWorkingDay } from '../anomalies.js';
 import { planForSlice } from '../plan.js';
 import { roundDelta, roundImpact } from '../round.js';
 import { recommendedScale } from '../timeseries.js';
@@ -253,12 +253,16 @@ function heatmapView(context, heatmap, rerender) {
   return view;
 }
 
-function comparisonUnavailable() {
+function comparisonUnavailable(focused) {
   const state = element('div', 'antidriver-unavailable');
   state.setAttribute('role', 'status');
   state.append(
-    element('p', 'state__title', 'Нет данных предыдущего периода'),
-    element('p', 'state__detail', 'Выберите период, для которого доступно сравнение.'),
+    element('p', 'state__title', focused ? 'Сравнить не с чем' : 'Нет данных предыдущего периода'),
+    element(
+      'p',
+      'state__detail',
+      focused ? 'До выбранной даты в выгрузке нет рабочих дней с оценками.' : 'Выберите период, для которого доступно сравнение.',
+    ),
   );
   return state;
 }
@@ -273,6 +277,23 @@ function noContribution() {
   return state;
 }
 
+/** Выбранный день сравнивается с окном своего коридора, как строка «Инсайтов» (`D-50`). */
+export function focusedContext(context) {
+  const focus = context.state.focus;
+  if (!focus) return context;
+  const day = context.select({ from: focus, to: focus });
+  const { from, to } = anomalyWindow(focus);
+  const start = earliestDate(context.rows);
+  const baseline = start > to ? null : context.select({ from: from < start ? start : from, to });
+  return {
+    ...context,
+    slice: day.rows,
+    previousSlice: baseline?.rows.filter((row) => isWorkingDay(row.appeal_date)) ?? [],
+    period: day.period,
+    previousPeriod: baseline?.period ?? null,
+  };
+}
+
 export function renderAntidrivers(block, context) {
   block.setTitle('Антидрайверы');
   if (context.slice.length === 0) {
@@ -281,19 +302,7 @@ export function renderAntidrivers(block, context) {
     return;
   }
 
-  const focus = context.state.focus;
-  const selection = focus ? context.select({ from: focus, to: focus }) : null;
-  const previousFocus = focus ? previousDateForFocus(focus, context.period, context.previousPeriod) : null;
-  const previousSelection = previousFocus ? context.select({ from: previousFocus, to: previousFocus }) : null;
-  const viewContext = selection
-    ? {
-        ...context,
-        slice: selection.rows,
-        previousSlice: previousSelection?.rows ?? [],
-        period: selection.period,
-        previousPeriod: previousSelection?.period ?? selection.previousPeriod,
-      }
-    : context;
+  const viewContext = focusedContext(context);
   const dimensions = DIMENSION_KEYS.map((key) => DIMENSIONS.find((dimension) => dimension.key === key)).filter(Boolean);
   if (!dimensions.some(({ key }) => key === selectedAntidriverDimension)) {
     selectedAntidriverDimension = dimensions[0].key;
@@ -302,13 +311,16 @@ export function renderAntidrivers(block, context) {
   const project = (row) => dimension.values(row, viewContext.reference);
   const ranking = rankAntidrivers(viewContext.previousSlice, viewContext.slice, project);
 
-  block.setHead({ period: viewContext.period, controls: controls(block, viewContext, dimensions) });
+  const comparison = viewContext.state.focus && viewContext.previousPeriod
+    ? `Сравнение с рабочими днями ${formatDateRange(viewContext.previousPeriod.from, viewContext.previousPeriod.to)}`
+    : undefined;
+  block.setHead({ period: { ...viewContext.period, title: comparison }, controls: controls(block, viewContext, dimensions) });
   if (viewContext.slice.length === 0) {
     block.setState(EMPTY);
     return;
   }
   if (ranking.delta === null) {
-    block.setContent(comparisonUnavailable());
+    block.setContent(comparisonUnavailable(Boolean(context.state.focus)));
     return;
   }
   if (ranking.items.length === 0) {

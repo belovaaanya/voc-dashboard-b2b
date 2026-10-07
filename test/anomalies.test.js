@@ -1,7 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ABOVE, ANOMALY_BAND_WIDTH, BELOW, bandVerdicts, compareAnomalies, detectAnomalies, isWorkingDay } from '../site/js/anomalies.js';
+import {
+  ABOVE,
+  ANOMALY_BAND_WIDTH,
+  BELOW,
+  anomalyCoverage,
+  anomalyWindow,
+  bandVerdicts,
+  compareAnomalies,
+  detectAnomalies,
+  earliestDate,
+  isWorkingDay,
+  latestDate,
+} from '../site/js/anomalies.js';
 import { customPeriod } from '../site/js/period.js';
 import { rating } from './helpers/ratings.js';
 
@@ -156,6 +168,23 @@ test('AN-9 plan SHOULD be attached to channel and segment VOC only', () => {
   assert.equal(find('frequency', 'channel', 'АБМ', '2026-05-01')?.plan ?? null, null);
 });
 
+test('AN-9b plan SHOULD follow the filters that narrowed the rows, like the metric card (D-42)', () => {
+  const plans = {
+    ...reference,
+    plan: [...reference.plan, { channel: 'АБМ', segment: 'ММБ', period_from: '2026-05-01', period_to: '2026-05-31', min: 4.6, max: 5 }],
+  };
+  const detect = (filters) => detectAnomalies({ rows: sample(), reference: plans, period, channel: 'АБМ', dataEnd: '2026-05-04', filters });
+  const channelPlan = (filters) => detect(filters).find((item) => item.metric === 'voc' && item.dimension === 'channel' && item.date === '2026-05-01').plan;
+  const segmentPlan = (filters) => detect(filters).find((item) => item.metric === 'voc' && item.dimension === 'segment' && item.key === 'ММБ' && item.date === '2026-05-01').plan;
+
+  assert.equal(channelPlan(undefined).min, 4.5, 'без фильтров — план канала');
+  assert.equal(channelPlan({ segment: ['ММБ'] }).min, 4.6, 'один сегмент — его план');
+  assert.equal(channelPlan({ segment: ['ММБ', 'СБ'] }), null, 'два сегмента — плана нет');
+  assert.equal(channelPlan({ trigger: ['Отправка платежа'] }), null, 'срез по триггеру планом не описан');
+  assert.equal(segmentPlan({ segment: ['ММБ'] }).min, 4.6);
+  assert.equal(segmentPlan({ domain: ['Платежи'] }), null);
+});
+
 test('AN-10 days after the export end or the period SHOULD not be evaluated', () => {
   const rows = [...sample(), rating({ appeal_date: '2026-05-05', mark: 1 })];
   const cut = detectAnomalies({ rows, reference, period, channel: 'АБМ', dataEnd: '2026-05-05' });
@@ -198,4 +227,98 @@ test('AN-11 anomalies SHOULD be ordered by date, then by sigma, flat windows aft
       ['2026-05-01', null, 'АБМ', 'voc', 'channel', 'АБМ'],
     ],
   );
+});
+
+test('AN-12 export bounds SHOULD be the earliest and latest rating dates, empty for no rows', () => {
+  const rows = [rating({ appeal_date: '2026-05-04' }), rating({ appeal_date: '2026-04-17' }), rating({ appeal_date: '2026-05-01' })];
+  assert.equal(earliestDate(rows), '2026-04-17');
+  assert.equal(latestDate(rows), '2026-05-04');
+  assert.equal(earliestDate([]), '');
+});
+
+test('AN-13 window of a day SHOULD be the previous working days of its band, weekends skipped', () => {
+  assert.deepEqual(anomalyWindow('2026-05-04'), { from: '2026-04-20', to: '2026-05-01' });
+  assert.deepEqual(anomalyWindow('2026-05-02', 2), { from: '2026-04-30', to: '2026-05-01' }, 'у субботы окно — будни до неё');
+
+  const channel = find('voc', 'channel', 'АБМ');
+  const { from, to } = anomalyWindow(channel.date);
+  const windowDays = new Set(sample().filter(({ appeal_date: date }) => date >= from && date <= to && isWorkingDay(date)).map(({ appeal_date: date }) => date));
+  assert.equal(windowDays.size, channel.windowValues, 'те же дни, что у коридора');
+});
+
+test('AN-14 coverage SHOULD count working days of the period and those with a window', () => {
+  const coverage = (from, to) => anomalyCoverage({ rows: sample(), period: customPeriod(from, to), dataEnd: '2026-05-04' });
+  assert.deepEqual(coverage('2026-05-01', '2026-05-04'), { workingDays: 2, evaluatedDays: 2 });
+  assert.deepEqual(coverage('2026-05-02', '2026-05-03'), { workingDays: 0, evaluatedDays: 0 });
+  assert.deepEqual(coverage('2026-04-17', '2026-04-21'), { workingDays: 3, evaluatedDays: 1 }, 'окно набирается с третьего рабочего дня');
+  assert.deepEqual(coverage('2026-05-05', '2026-05-08'), { workingDays: 0, evaluatedDays: 0 }, 'после конца выгрузки дни не оцениваются');
+});
+
+test('AN-15 a row with the same ratings as a slice to its left on the day and in the window SHOULD name it as the original (D-49)', () => {
+  const channel = { dimension: 'channel', key: 'АБМ' };
+  assert.deepEqual(find('voc', 'trigger', 'Отправка платежа').duplicateOf, channel, 'триггер есть у каждой оценки выборки');
+  assert.deepEqual(find('voc', 'product', 'Платёжное поручение').duplicateOf, channel, 'остаётся самый левый разрез');
+  assert.equal(find('voc', 'segment', 'ММБ').duplicateOf, null, 'у части дней есть оценки СБ');
+  assert.equal(find('voc', 'channel', 'АБМ').duplicateOf, null);
+  assert.equal(find('frequency', 'problem', 'Выписка').duplicateOf, null);
+  assert.ok(anomalies.every((anomaly) => !('members' in anomaly)), 'служебные номера оценок наружу не выходят');
+});
+
+test('AN-15 complaints SHOULD not hide behind volume, and a row with its own plan verdict SHOULD stay', () => {
+  const rows = history.flatMap((date) => [
+    rating({ appeal_date: date, mark: 5 }),
+    rating({ appeal_date: date, mark: 5, segment: 'СБ', operations: ['Выписка'] }),
+  ]);
+  for (let index = 0; index < 3; index += 1) {
+    rows.push(rating({ appeal_date: '2026-05-01', mark: 1, segment: 'СБ', operations: ['Выписка', 'Сверка'], problem: 'Выписка', problem_type: 'Ошибка' }));
+  }
+  const plans = { plan: [...reference.plan, { channel: 'АБМ', segment: 'СБ', period_from: '2026-05-01', period_to: '2026-05-31', min: 1, max: 5 }] };
+  const found = detectAnomalies({ rows, reference: plans, period, channel: 'АБМ', dataEnd: '2026-05-04' });
+  const of = (metric, dimension, key) => found.find((anomaly) => anomaly.metric === metric && anomaly.dimension === dimension && anomaly.key === key && anomaly.date === '2026-05-01');
+
+  assert.equal(of('frequency', 'trigger', 'Сверка').value, 3, 'у триггера те же три оценки, что у проблемы');
+  assert.equal(of('frequency', 'problem', 'Выписка').duplicateOf, null, 'рост негатива не прячется за ростом числа оценок');
+  assert.deepEqual(of('frequency', 'problem_type', 'Ошибка').duplicateOf, { dimension: 'problem', key: 'Выписка' });
+
+  const onlySegment = rows.filter(({ segment }) => segment === 'СБ');
+  const segmentRow = detectAnomalies({ rows: onlySegment, reference: plans, period, channel: 'АБМ', dataEnd: '2026-05-04' })
+    .find((anomaly) => anomaly.metric === 'voc' && anomaly.dimension === 'segment' && anomaly.date === '2026-05-01');
+  assert.equal(segmentRow.planStatus, 'in', 'свой план сегмента');
+  assert.equal(segmentRow.duplicateOf, null, 'канал ниже своего плана, сегмент в своём — вердикты разные');
+});
+
+test('AN-15 equal numbers on different ratings SHOULD not count as a duplicate', () => {
+  const rows = history.flatMap((date, index) => [
+    rating({ appeal_date: date, mark: 5, problem: 'А' }),
+    rating({ appeal_date: date, mark: 5, problem: index % 2 ? 'Б1' : 'Б2', problem_type: 'В' }),
+    rating({ appeal_date: date, mark: 5, segment: 'СБ', operations: ['Выписка'] }),
+  ]);
+  for (const problem of ['А', 'А', 'А']) rows.push(rating({ appeal_date: '2026-05-01', mark: 5, problem }));
+  for (const problem of ['Б1', 'Б1', 'Б1']) rows.push(rating({ appeal_date: '2026-05-01', mark: 5, problem, problem_type: 'В' }));
+  const found = detectAnomalies({ rows, reference, period, channel: 'АБМ', dataEnd: '2026-05-04' });
+  const of = (dimension, key) => found.find((anomaly) => anomaly.metric === 'frequency' && anomaly.dimension === dimension && anomaly.key === key && anomaly.date === '2026-05-01');
+
+  assert.deepEqual([of('problem', 'А').value, of('problem_type', 'В').value], [3, 3], 'числа совпадают');
+  assert.equal(of('problem_type', 'В').duplicateOf, null, 'оценки разные — строка своя');
+
+  const single = rows.map((row) => (row.problem === 'Б2' ? { ...row, problem: 'Б1' } : row));
+  const echo = detectAnomalies({ rows: single, reference, period, channel: 'АБМ', dataEnd: '2026-05-04' })
+    .find((anomaly) => anomaly.dimension === 'problem_type' && anomaly.key === 'В' && anomaly.date === '2026-05-01');
+  assert.deepEqual(echo?.duplicateOf, { dimension: 'problem', key: 'Б1' }, 'категория из одной проблемы повторяет её');
+});
+
+test('AN-15 two keys of one slice on the same ratings SHOULD both stay: each names its own operation', () => {
+  const together = ['Отправка платежа', 'Подтверждение платежа'];
+  const rows = history.flatMap((date) => [
+    rating({ appeal_date: date, mark: 5, operations: together }),
+    rating({ appeal_date: date, mark: 4, operations: ['Выписка'] }),
+  ]);
+  for (let index = 0; index < 3; index += 1) rows.push(rating({ appeal_date: '2026-05-01', mark: 1, operations: together }));
+  const triggers = detectAnomalies({ rows, period, channel: 'АБМ', dataEnd: '2026-05-04' })
+    .filter((anomaly) => anomaly.metric === 'voc' && anomaly.dimension === 'trigger' && anomaly.date === '2026-05-01');
+
+  assert.deepEqual(triggers.map(({ key, duplicateOf }) => [key, duplicateOf]), [
+    ['Отправка платежа', null],
+    ['Подтверждение платежа', null],
+  ], 'не копии ни друг друга, ни сегмента');
 });

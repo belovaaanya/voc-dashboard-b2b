@@ -1,75 +1,70 @@
-import { decomposeVocChange } from './impact.js';
-import { roundDelta } from './round.js';
-import { buildTimeSeries } from './timeseries.js';
+/**
+ * Инсайты — дневные аномалии `D-47` текущего среза с оценкой по правилу `D-49`:
+ * насколько изменение серьёзно и хорошо ли оно. Методика — `docs/calc-core.md`.
+ */
 
-function rowsByDate(rows) {
-  const grouped = new Map();
-  for (const row of rows) {
-    const bucket = grouped.get(row.appeal_date) ?? [];
-    bucket.push(row);
-    grouped.set(row.appeal_date, bucket);
-  }
-  return grouped;
+import { ABOVE, BELOW, COMPLAINT_DIMENSIONS, VOC_METRIC, compareAnomalies } from './anomalies.js';
+import { BELOW_PLAN } from './plan.js';
+
+export const NEGATIVE = 'negative';
+export const POSITIVE = 'positive';
+export const NEUTRAL = 'neutral';
+
+export const VOC_SUBJECT = 'voc';
+export const VOLUME_SUBJECT = 'volume';
+export const COMPLAINT_SUBJECT = 'complaint';
+
+export const CRITICAL = 'critical';
+export const VANISHED = 'vanished';
+export const SHARP = 'sharp';
+export const MINOR = 'minor';
+export const UNMEASURED = 'unmeasured';
+
+/** С какого отклонения в σ изменение резкое, а не незначительное (`D-49`). */
+export const SHARP_DEVIATION = 2;
+
+/** Спад частотности разреза — оценки пропадают, рост — просто больше обращений (`D-49`). */
+const TONES = {
+  [VOC_SUBJECT]: { [BELOW]: NEGATIVE, [ABOVE]: POSITIVE },
+  [VOLUME_SUBJECT]: { [BELOW]: NEGATIVE, [ABOVE]: NEUTRAL },
+  [COMPLAINT_SUBJECT]: { [BELOW]: POSITIVE, [ABOVE]: NEGATIVE },
+};
+
+/** Что считает трек: VOC, объём оценок разреза или упоминания проблемы. */
+export function anomalySubject({ metric, dimension }) {
+  if (metric === VOC_METRIC) return VOC_SUBJECT;
+  return COMPLAINT_DIMENSIONS.has(dimension) ? COMPLAINT_SUBJECT : VOLUME_SUBJECT;
 }
 
-function strongestCause(contributions, kind) {
-  const ordered = [...contributions].sort((left, right) =>
-    kind === 'fall' ? left.impact - right.impact : right.impact - left.impact,
-  );
-  const candidate = ordered[0];
-  if (!candidate || (kind === 'fall' ? candidate.impact >= 0 : candidate.impact <= 0)) return null;
-  return candidate;
+export function anomalySeverity({ metric, direction, value, deviation, planStatus }) {
+  if (metric === VOC_METRIC && direction === BELOW && planStatus === BELOW_PLAN) return CRITICAL;
+  if (metric !== VOC_METRIC && value === 0) return VANISHED;
+  if (deviation === null) return UNMEASURED;
+  return Math.abs(deviation) >= SHARP_DEVIATION ? SHARP : MINOR;
 }
 
-export function previousDateForFocus(focus, currentPeriod, previousPeriod) {
-  const current = buildTimeSeries([], currentPeriod, 'day');
-  const index = current.findIndex(({ from }) => from === focus);
-  if (index < 0) return null;
-  return buildTimeSeries([], previousPeriod, 'day')[index]?.from ?? null;
+export function describeAnomaly(anomaly) {
+  const subject = anomalySubject(anomaly);
+  return { ...anomaly, subject, tone: TONES[subject][anomaly.direction], severity: anomalySeverity(anomaly) };
 }
 
-export function buildInsights(previous, current, previousPeriod, currentPeriod, project) {
-  const previousSeries = buildTimeSeries(previous, previousPeriod, 'day');
-  const currentSeries = buildTimeSeries(current, currentPeriod, 'day');
-  const previousRows = rowsByDate(previous);
-  const currentRows = rowsByDate(current);
-  const length = Math.min(previousSeries.length, currentSeries.length);
-  const insights = [];
+const TONE_RANK = { [NEGATIVE]: 0, [POSITIVE]: 1, [NEUTRAL]: 2 };
 
-  for (let index = 0; index < length; index += 1) {
-    const before = previousSeries[index];
-    const after = currentSeries[index];
-    if (before.voc === null || after.voc === null) continue;
-
-    const delta = after.voc - before.voc;
-    if (roundDelta(delta) === 0) continue;
-    const kind = delta < 0 ? 'fall' : 'rise';
-    const decomposition = decomposeVocChange(
-      previousRows.get(before.from) ?? [],
-      currentRows.get(after.from) ?? [],
-      project,
-    );
-    const cause = strongestCause(decomposition.contributions, kind);
-
-    insights.push({
-      date: after.from,
-      previousDate: before.from,
-      kind,
-      delta,
-      voc: after.voc,
-      cause: cause?.key ?? null,
-      impact: cause?.impact ?? null,
-    });
-  }
-
-  return insights;
-}
-
+/**
+ * «Влияние»: падения ниже плана, затем негатив, позитив и нейтральное, внутри — по силе в σ
+ * (ровное окно — в конце: у измеримой аномалии |σ| больше ширины коридора). «Хронология» — от свежих дней.
+ */
 export function sortInsights(insights, mode = 'influence') {
   const copy = [...insights];
+  if (mode === 'chronology') return copy.sort(compareAnomalies);
   if (mode === 'influence') {
-    return copy.sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta) || right.date.localeCompare(left.date));
+    return copy.sort(
+      (left, right) =>
+        Number(right.severity === CRITICAL) - Number(left.severity === CRITICAL) ||
+        TONE_RANK[left.tone] - TONE_RANK[right.tone] ||
+        Math.abs(right.deviation ?? 0) - Math.abs(left.deviation ?? 0) ||
+        compareAnomalies(left, right),
+    );
   }
-  if (mode === 'chronology') return copy.sort((left, right) => right.date.localeCompare(left.date));
   throw new Error(`Режим сортировки не поддерживается: ${mode}`);
 }

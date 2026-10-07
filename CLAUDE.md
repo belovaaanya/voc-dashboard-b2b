@@ -17,7 +17,7 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/blocks-metrics.md](docs/blocks-metrics.md) | карточки метрик: композиция, план, кликабельность |
 | [docs/blocks-dynamics.md](docs/blocks-dynamics.md) | график VOC: временные шкалы, SVG, план, объём и tooltip |
 | [docs/blocks-antidrivers.md](docs/blocks-antidrivers.md) | рейтинг антидрайверов и heatmap второго уровня |
-| [docs/blocks-insights.md](docs/blocks-insights.md) | инсайты, причины и связка выбранной даты между блоками |
+| [docs/blocks-insights.md](docs/blocks-insights.md) | инсайты из дневных аномалий, комментарий и связка выбранной даты между блоками |
 | [docs/blocks-distribution.md](docs/blocks-distribution.md) | распределение оценок 1–5 и согласованное округление долей |
 | [docs/blocks-conclusion.md](docs/blocks-conclusion.md) | главный вывод из факторов роста и снижения VOC |
 | [docs/blocks-verbatim.md](docs/blocks-verbatim.md) | карточки прямой речи, lazy-загрузка и таблица детализации |
