@@ -1,6 +1,6 @@
-import { breakdown, projectKeys } from './breakdown.js';
+import { breakdown } from './breakdown.js';
 import { decomposeVocChange } from './impact.js';
-import { MARKS, voc } from './metrics.js';
+import { MARKS } from './metrics.js';
 import { ABOVE_PLAN, BELOW_PLAN, planStatus } from './plan.js';
 import { roundImpact, roundVoc } from './round.js';
 import { buildTimeSeries } from './timeseries.js';
@@ -37,7 +37,7 @@ export function buildHeatmap(ratings, period, scale, project, keys) {
       return {
         voc: group?.voc ?? null,
         mentions: group?.mentions ?? 0,
-        damage: damageOf(columnRatings[index], project, key),
+        damage: damageOf(group, columnRatings[index].length),
       };
     }),
   }));
@@ -45,16 +45,10 @@ export function buildHeatmap(ratings, period, scale, project, keys) {
   return { columns, rows };
 }
 
-/**
- * Damage элемента (`D-46`): VOC интервала минус VOC, в котором все оценки
- * элемента заменены на высшую. Неположителен; ноль — элемент VOC не снижал.
- */
-export function damageOf(ratings, project, key) {
-  const liftedVoc = voc(
-    ratings.map((rating) => (projectKeys(rating, project).includes(key) ? { mark: TOP_MARK } : rating)),
-  );
-  const actualVoc = voc(ratings);
-  return actualVoc === null ? null : actualVoc - liftedVoc;
+/** `D-46`: VOC интервала минус VOC с оценками элемента, поднятыми до высшей; `voc_ccode` уникален. */
+function damageOf(group, intervalSize) {
+  if (intervalSize === 0) return null;
+  return group ? (group.mentions * (group.voc - TOP_MARK)) / intervalSize : 0;
 }
 
 /** Отклонение от ближайшей границы коридора по показанным значениям (`D-22`); внутри коридора — ноль. */
@@ -65,11 +59,7 @@ export function planDeviation(value, plan) {
   return status === null ? null : 0;
 }
 
-/**
- * Подсветка ячеек под режим (`D-45`, `D-46`): `tone` — токен шкалы `D-27`,
- * `strength` — доля от самого сильного отклонения того же знака на карте.
- * `columnPlans[i]` — коридор, покрывающий колонку `i`, или `null`.
- */
+/** `strength` — доля от самого сильного значения того же знака на карте (`D-45`, `D-46`). */
 export function highlightHeatmap(heatmap, mode, columnPlans = []) {
   const measured = heatmap.rows.map(({ cells }) =>
     cells.map((cell, index) => {

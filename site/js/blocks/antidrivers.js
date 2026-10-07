@@ -22,8 +22,10 @@ const DIMENSION_KEYS = ['product', 'trigger', 'cp', 'domain'];
 let selectedAntidriverDimension = 'product';
 let selectedAntidriverView = 'ranking';
 let focusedAntidriver = null;
+let focusHeatmapOnRender = false;
 let selectedHeatmapHighlight = HIGHLIGHT_NONE;
 
+const HIGHLIGHT_TABS_CLASS = 'heatmap-highlight-tabs';
 const HIGHLIGHT_OPTIONS = [
   { value: HIGHLIGHT_NONE, label: 'Без подсветки' },
   { value: HIGHLIGHT_PLAN, label: 'План' },
@@ -133,6 +135,7 @@ function rankingRow(block, context, item, index, trend) {
   row.addEventListener('click', () => {
     row.setAttribute('aria-expanded', 'true');
     focusedAntidriver = item.key;
+    focusHeatmapOnRender = true;
     selectedAntidriverView = 'heatmap';
     renderAntidrivers(block, context);
   });
@@ -159,8 +162,9 @@ function highlightCaption(highlight) {
   if (selectedHeatmapHighlight === HIGHLIGHT_PLAN) {
     if (highlight.value === null) return { detail: null, spoken: 'плана нет' };
     const shown = formatDelta(roundDelta(highlight.value));
-    if (highlight.value < 0) return { detail: shown, spoken: `ниже плана на ${shown.slice(1)}` };
-    if (highlight.value > 0) return { detail: shown, spoken: `выше плана на ${shown.slice(1)}` };
+    const distance = formatVoc(Math.abs(highlight.value));
+    if (highlight.value < 0) return { detail: shown, spoken: `ниже плана на ${distance}` };
+    if (highlight.value > 0) return { detail: shown, spoken: `выше плана на ${distance}` };
     return { detail: null, spoken: 'в плане' };
   }
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE && highlight.value !== null) {
@@ -216,12 +220,13 @@ function heatmapView(context, heatmap, rerender) {
   const highlights = highlightHeatmap(heatmap, selectedHeatmapHighlight, columnPlans);
 
   const toolbar = element('div', 'heatmap-toolbar');
-  toolbar.append(
-    tabGroup('Подсветка тепловой карты', HIGHLIGHT_OPTIONS, selectedHeatmapHighlight, (value) => {
-      selectedHeatmapHighlight = value;
-      rerender();
-    }),
-  );
+  const highlightTabs = tabGroup('Подсветка тепловой карты', HIGHLIGHT_OPTIONS, selectedHeatmapHighlight, (value) => {
+    selectedHeatmapHighlight = value;
+    rerender();
+    document.querySelector(`.${HIGHLIGHT_TABS_CLASS} [aria-selected='true']`)?.focus();
+  });
+  highlightTabs.classList.add(HIGHLIGHT_TABS_CLASS);
+  toolbar.append(highlightTabs);
   const legend = legendText(columnPlans);
   if (legend) toolbar.append(element('p', 'heatmap-legend', legend));
   view.append(toolbar);
@@ -326,7 +331,8 @@ export function renderAntidrivers(block, context) {
     ? heatmapView(viewContext, heatmap, () => renderAntidrivers(block, context))
     : rankingView(block, viewContext, ranking, heatmap);
   block.setContent(content);
-  if (selectedAntidriverView === 'heatmap' && focusedAntidriver) {
+  if (focusHeatmapOnRender && selectedAntidriverView === 'heatmap') {
     block.element.querySelector('.heatmap tr.is-focused .heatmap-cell')?.focus();
   }
+  focusHeatmapOnRender = false;
 }

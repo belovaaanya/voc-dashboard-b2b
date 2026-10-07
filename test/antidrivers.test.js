@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import {
   buildHeatmap,
-  damageOf,
   HIGHLIGHT_DAMAGE,
   HIGHLIGHT_NONE,
   HIGHLIGHT_PLAN,
@@ -95,28 +94,35 @@ const heatmapOf = (vocs, damages = vocs.map(() => 0)) => ({
   rows: [{ key: 'X', cells: vocs.map((voc, index) => ({ voc, mentions: voc === null ? 0 : 1, damage: damages[index] })) }],
 });
 
+const damages = (rows, keys) =>
+  buildHeatmap(rows, { from: '2026-05-01', to: '2026-05-02' }, 'day', byOperations, keys).rows.map(({ cells }) =>
+    cells.map(({ damage }) => damage),
+  );
+
 test('ANTI-4 damage SHOULD be actual VOC minus VOC with the element lifted to the top mark', () => {
   const rows = [on('2026-05-01', 5, ['Выписка']), on('2026-05-01', 1, ['Выписка']), on('2026-05-01', 3, ['Платежи'])];
 
-  assert.ok(Math.abs(damageOf(rows, byOperations, 'Выписка') - (3 - 13 / 3)) < 1e-12);
-  assert.equal(damageOf(rows, byOperations, 'Платежи'), 3 - 11 / 3);
-  assert.equal(damageOf(rows, byOperations, 'Реестры'), 0);
-  assert.equal(damageOf([], byOperations, 'Выписка'), null);
+  const [statement, payments, registries] = damages(rows, ['Выписка', 'Платежи', 'Реестры']);
+
+  assert.ok(Math.abs(statement[0] - (3 - 13 / 3)) < 1e-12);
+  assert.ok(Math.abs(payments[0] - (3 - 11 / 3)) < 1e-12);
+  assert.equal(registries[0], 0);
+  assert.equal(statement[1], null);
 });
 
 test('ANTI-4 damage SHOULD lift a multi-valued rating whole and count unlabelled ratings', () => {
   const rows = [on('2026-05-01', 1, ['Выписка', 'Платежи']), on('2026-05-01', 3, [])];
 
-  assert.equal(damageOf(rows, byOperations, 'Платежи'), 2 - 4);
-  assert.equal(damageOf(rows, byOperations, UNLABELLED), 2 - 3);
+  const [payments, unlabelled] = damages(rows, ['Платежи', UNLABELLED]);
+
+  assert.equal(payments[0], 2 - 4);
+  assert.equal(unlabelled[0], 2 - 3);
 });
 
-test('ANTI-4 heatmap cells SHOULD carry the damage of their own interval', () => {
-  const rows = [on('2026-05-01', 1, ['Выписка']), on('2026-05-01', 5, ['Платежи']), on('2026-05-02', 5, ['Выписка'])];
+test('ANTI-4 damage SHOULD count a rating once when two operations project to one key', () => {
+  const rows = [on('2026-05-01', 1, ['Выписка', 'Выписка']), on('2026-05-01', 5, ['Платежи'])];
 
-  const heatmap = buildHeatmap(rows, { from: '2026-05-01', to: '2026-05-02' }, 'day', byOperations, ['Выписка']);
-
-  assert.deepEqual(heatmap.rows[0].cells.map(({ damage }) => damage), [-2, 0]);
+  assert.equal(damages(rows, ['Выписка'])[0][0], 3 - 5);
 });
 
 test('ANTI-4 plan deviation SHOULD measure from the nearest bound on shown values', () => {
