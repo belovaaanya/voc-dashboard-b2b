@@ -9,7 +9,8 @@
 import { formatBuildTime, formatCount, formatDateRange } from './format.js';
 import { PERIOD_PRESETS, periodForPreset, toggleSelectedValue, validateCustomPeriod } from './controls.js';
 import { CHANNEL_DIMENSION } from './dimensions.js';
-import { element, withFullLabel } from './dom.js';
+import { element, withFullLabel, withOverflowTitle } from './dom.js';
+import { icon } from './icons.js';
 import { SOURCE_FIXTURE } from './loader.js';
 import { segmented } from './components/segmented.js';
 
@@ -39,8 +40,14 @@ export function filterCaption(dimension, state, label) {
   const selected = state.filters?.[dimension.key] ?? [];
   const caption = element('span', 'filters__control-label');
   if (!selected.length) caption.textContent = dimension.allCaption;
-  else if (selected.length === 1) withFullLabel(Object.assign(caption, { textContent: selected[0] }), label(dimension.key, selected[0]));
-  else caption.textContent = `${dimension.title}: ${formatCount(selected.length)}`;
+  else if (selected.length === 1) {
+    const [value] = selected;
+    caption.textContent = value;
+    const full = label(dimension.key, value);
+    /* Значение без кода (триггер, продукт) режется по ширине контрола — полный текст в подсказке */
+    if (full === value) withOverflowTitle(caption);
+    else withFullLabel(caption, full);
+  } else caption.textContent = `${dimension.title}: ${formatCount(selected.length)}`;
   return caption;
 }
 
@@ -82,12 +89,6 @@ function bindPopover(item, trigger, panel) {
   return close;
 }
 
-function calendarIcon() {
-  const icon = element('span', 'filters__calendar-icon');
-  icon.setAttribute('aria-hidden', 'true');
-  return icon;
-}
-
 function dateField(name, labelText, value) {
   const label = element('label', 'control-popover__field');
   label.append(element('span', 'control-popover__field-label', labelText));
@@ -104,7 +105,7 @@ function periodControl(period, manifestPeriod, onChange) {
   const item = element('div', 'filters__item');
   const trigger = element('button', 'filters__control filters__control--period');
   trigger.type = 'button';
-  trigger.append(element('span', 'filters__control-label', formatDateRange(period.from, period.to)), calendarIcon());
+  trigger.append(element('span', 'filters__control-label', formatDateRange(period.from, period.to)), icon('calendar', 'filters__calendar-icon'));
   trigger.setAttribute('aria-label', `Период: ${formatDateRange(period.from, period.to)}`);
 
   const panel = element('div', 'control-popover control-popover--period');
@@ -231,15 +232,15 @@ function renderFilters(dimensions, state, label, period, manifestPeriod, onPerio
 
 function renderSource(source, dataError) {
   if (source !== SOURCE_FIXTURE) {
-    return element('span', 'source-badge', 'Данные выгрузки');
+    return element('span', 'source-note', 'Данные выгрузки');
   }
   /* Явная пометка: молчаливый fallback маскирует сломанный pipeline */
-  const badge = element('span', 'source-badge source-badge--demo');
-  badge.append(element('span', 'source-badge__mark', 'Демо-данные'));
-  badge.append(
+  const note = element('span', 'source-note source-note--demo');
+  note.append(element('span', 'source-note__mark', 'Демо-данные'));
+  note.append(
     element('span', null, dataError ? 'выгрузка недоступна, показана фикстура' : 'показана фикстура'),
   );
-  return badge;
+  return note;
 }
 
 export function renderHeader(host, context) {

@@ -70,7 +70,7 @@ test('C-04/C-05 positive control: свой индикатор в любой за
   for (const css of ['.badge { color: red }', '.card .tag { padding: 0 }', '.tone--heat-x { --tone: red }', '.x,.status-dot { width: 0 }']) {
     assert.equal(ownIndicatorStyles(css), true, css);
   }
-  assert.equal(ownIndicatorStyles('.source-badge { color: red } .heatmap-legend { gap: 0 } .delta-row { gap: 0 }'), false);
+  assert.equal(ownIndicatorStyles('.source-note { color: red } .heatmap-legend { gap: 0 } .delta-row { gap: 0 }'), false);
   for (const source of ["element('span', 'insight-row__dot')", "element('span', `verbatim-card__tag`)", "svgNode('svg', 'antidriver-sparkline')", "element('span', 'badge--in')"]) {
     assert.equal(ownIndicatorMarkup(source), true, source);
   }

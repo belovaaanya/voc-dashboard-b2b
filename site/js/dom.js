@@ -15,15 +15,25 @@ export function appendAll(parent, ...nodes) {
   return parent;
 }
 
-/* Код в тесном месте (D-53): подсказка — на видимом коде, скрытом от screen reader, иначе подпись прочтётся ещё раз описанием; имя — из скрытого текста */
-export function withFullLabel(node, full) {
-  if (!full || node.textContent.includes(full)) return node;
+/* Подсказка — на видимом тексте, скрытом от screen reader, иначе она прочтётся ещё раз описанием; имя — из скрытого текста (D-53) */
+function titleShown(node, title, spoken) {
   const shown = element('span');
-  shown.title = full;
+  shown.title = title;
   shown.setAttribute('aria-hidden', 'true');
   shown.append(...node.childNodes);
-  node.append(shown, element('span', 'visually-hidden', `${shown.textContent} — ${full}`));
+  node.append(shown, element('span', 'visually-hidden', spoken(shown.textContent)));
   return node;
+}
+
+/** Код в тесном месте (D-53): видимым остаётся код, полная подпись — в подсказке и в имени. */
+export function withFullLabel(node, full) {
+  if (!full || node.textContent.includes(full)) return node;
+  return titleShown(node, full, (shown) => `${shown} — ${full}`);
+}
+
+/** Текст, который режется многоточием: полный — в подсказке, имя не меняется. */
+export function withOverflowTitle(node) {
+  return titleShown(node, node.textContent, (shown) => shown);
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

@@ -54,6 +54,14 @@ test('withFullLabel повторно не дублирует подпись', ()
   assertCoded(node, 'ММБ', 'Малый и микробизнес');
 });
 
+test('подпись фильтра: значение без кода — полный текст в подсказке, имя без повтора', () => {
+  const caption = filterCaption(TRIGGERS, { filters: { trigger: ['Экспорт выписки из раздела'] } }, label);
+  assert.equal(visibleText(caption), 'Экспорт выписки из раздела');
+  assert.equal(readableText(caption), 'Экспорт выписки из раздела');
+  assert.deepEqual(titled(caption), ['Экспорт выписки из раздела']);
+  assert.ok(titledNodes(caption).every((shown) => shown.attributes['aria-hidden'] === 'true'));
+});
+
 test('табы каналов: код на табе, полная подпись канала', () => {
   const [coded, plain] = renderChannels(['АБМ', 'НИБ'], { channel: 'АБМ' }, label, () => {}).children;
   assertCoded(coded, 'АБМ', 'Мобильный банк для бизнеса');

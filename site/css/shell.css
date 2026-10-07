@@ -364,21 +364,12 @@ body {
   text-underline-offset: var(--space-1);
 }
 
+/* Иконка периода — общая из icons.js, как у периода в шапке карточки */
 .filters__calendar-icon {
-  position: relative;
-  flex: 0 0 var(--space-3);
-  width: var(--space-3);
-  height: var(--space-3);
-  border: var(--divider-width) solid currentcolor;
-  border-radius: var(--space-1);
-}
-
-.filters__calendar-icon::before {
-  content: '';
-  position: absolute;
-  inset-inline: calc(-1 * var(--divider-width));
-  top: var(--space-1);
-  border-top: var(--divider-width) solid currentcolor;
+  flex: 0 0 auto;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  color: var(--color-text-secondary);
 }
 
 /* Разделитель декоративный: без содержимого и без имени в a11y-дереве (V-04) */
@@ -542,22 +533,19 @@ body {
   Пометка демо-данных обязана быть явной: молчаливый fallback на фикстуру
   маскирует сломанный pipeline
 */
-.source-badge {
+/* Источник — служебная подпись строки, а не pill: в рамке он читался как контрол (D-35) */
+.source-note {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border: var(--divider-width) solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
   font: var(--type-caption);
 }
 
-.source-badge--demo {
-  border-color: var(--color-negative);
+.source-note--demo {
   color: var(--color-negative);
 }
 
-.source-badge__mark {
+.source-note__mark {
   font: var(--type-caption-strong);
 }
 
