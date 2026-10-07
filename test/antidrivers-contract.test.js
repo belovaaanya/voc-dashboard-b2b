@@ -56,7 +56,7 @@ test('ANTI-9 heatmap SHOULD use the three-stop palette and real overflow', () =>
 });
 
 test('ANTI-9 positive control: guard MUST reject a heatmap without the middle stop', () => {
-  const broken = CSS.replace('var(--color-scale-mid)', 'var(--color-scale-good)');
+  const broken = CSS.replaceAll('var(--color-scale-mid)', 'var(--color-scale-good)');
   assert.throws(() => assertThreeStopHeatmap(broken));
 });
 

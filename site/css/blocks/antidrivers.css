@@ -122,10 +122,32 @@
   text-align: center;
 }
 
+/* Своя полоса прокрутки (Figma 3204:3048): overlay-полоса macOS не видна до начала прокрутки, и карта не выглядит прокручиваемой (B-13) */
 .heatmap-scroll {
   max-width: 100%;
   overflow-x: auto;
   padding-block-end: var(--space-2);
+}
+
+.heatmap-scroll::-webkit-scrollbar {
+  height: var(--scrollbar-size);
+}
+
+.heatmap-scroll::-webkit-scrollbar-track {
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+}
+
+.heatmap-scroll::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .heatmap-scroll {
+    scrollbar-color: var(--color-border-strong) var(--color-surface-sunken);
+    scrollbar-width: thin;
+  }
 }
 
 .heatmap {
@@ -184,14 +206,16 @@
   font: var(--type-caption);
 }
 
+/* Ячейка — pill с рамкой цвета тона и заливкой, темнеющей книзу (Figma 3204:3046): один вид во всех режимах подсветки */
 .heatmap-cell {
   display: inline-grid;
   width: var(--heatmap-cell-width);
   min-height: var(--space-8);
   place-content: center;
   justify-items: center;
-  border: var(--divider-width) solid var(--color-border);
-  border-radius: var(--radius-control);
+  border: var(--hairline) solid var(--cell-rim, var(--color-border));
+  border-radius: var(--radius-pill);
+  background-image: linear-gradient(transparent, color-mix(in srgb, var(--color-bg) var(--tone-glow), transparent));
   color: var(--color-text-strong);
   font: var(--type-caption);
 }
@@ -201,19 +225,22 @@
 }
 
 .heatmap-cell--bad {
-  background: color-mix(in srgb, var(--color-heat-bad-max) var(--heat-strength, 0%), var(--color-scale-bad));
+  --cell-rim: color-mix(in srgb, var(--color-negative) var(--tone-rim), transparent);
+  background-color: color-mix(in srgb, var(--color-heat-bad-max) var(--heat-strength, 0%), var(--color-scale-bad));
 }
 
 .heatmap-cell--mid {
-  background: var(--color-scale-mid);
+  --cell-rim: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), var(--color-scale-mid));
+  background-color: var(--color-scale-mid);
 }
 
 .heatmap-cell--good {
-  background: color-mix(in srgb, var(--color-heat-good-max) var(--heat-strength, 0%), var(--color-scale-good));
+  --cell-rim: color-mix(in srgb, var(--color-positive) var(--tone-rim), transparent);
+  background-color: color-mix(in srgb, var(--color-heat-good-max) var(--heat-strength, 0%), var(--color-scale-good));
 }
 
 .heatmap-cell--empty {
-  background: var(--color-surface-sunken);
+  background-color: var(--color-surface-sunken);
   color: var(--color-text-tertiary);
 }
 

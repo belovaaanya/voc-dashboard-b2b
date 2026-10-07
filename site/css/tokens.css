@@ -139,6 +139,7 @@
   --radius-action: 8px;
   --radius-tag: 4px;
   --radius-pill: 999px;
+  --scrollbar-size: 6px;
 
   /* График VOC — замеры Figma node 3204:2865 */
   --chart-plot-height: 222px;
