@@ -25,7 +25,7 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/figma-sources.md](docs/figma-sources.md) | node ID, как перечитать макет |
 | [docs/calc-core.md](docs/calc-core.md) | **перед правкой чисел** — модули расчётов, инварианты, методика вклада |
 | [docs/slice-gate.md](docs/slice-gate.md) | проверка в конце слайса |
-| [docs/design-alignment.md](docs/design-alignment.md) | трек единого стиля: блоки, баги `B-xx`, слайсы `S0`–`S9` |
+| [docs/design-alignment.md](docs/design-alignment.md) | трек единого стиля: пункты правки `C-xx` / `E-xx` со ссылками на фреймы Figma |
 
 ## Макет — источник композиции, не значений
 

@@ -12,6 +12,7 @@ MCP, живут около недели, поэтому копии лежат з
 | `board-overview.png` | Доска `2005:1210` целиком, для ориентации |
 | `spec/01.png` … `spec/10.png` | Текстовая спецификация, 10 разделов — источник [requirements](../../requirements.md) |
 | `spec/priorities.png` | Блок приоритетов P0 / P1 / P2 |
+| `blocks/*.png` | Фреймы отдельных блоков, экспорт 1:1 через Figma MCP — референсы пунктов [design-alignment](../../design-alignment.md) |
 
 ## Чего здесь нет
 
