@@ -33,6 +33,9 @@
   --color-scale-good: #164C37;
   --color-scale-mid: #4A3A12;
   --color-scale-bad: #2F0A19;
+  /* Самая сильная подсветка heatmap; слабее — смесь со стопом шкалы (D-45, D-46) */
+  --color-heat-bad-max: #781A36;
+  --color-heat-good-max: #1E7E57;
 
   /* Шкала отступов: только кратное 4 (V-02) */
   --space-1: 4px;

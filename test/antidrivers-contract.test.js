@@ -65,3 +65,24 @@ test('ANTI-10 ranking MUST be the default first level required by V-29', () => {
   assert.match(source, /selectedAntidriverView = 'ranking'/);
   assert.equal(/chart\.js|d3|highcharts|echarts/i.test(read('site/index.html')), false);
 });
+
+test('ANTI-11 heatmap SHOULD offer three highlight modes with no highlight by default', () => {
+  const source = read('site/js/blocks/antidrivers.js');
+  assert.match(source, /selectedHeatmapHighlight = HIGHLIGHT_NONE/);
+  for (const label of ['Без подсветки', 'План', 'Damage']) assert.match(source, new RegExp(`label: '${label}'`));
+  assert.match(source, /'Подсветка тепловой карты'/);
+});
+
+test('ANTI-12 plan highlight MUST take the corridor through planForSlice', () => {
+  const source = read('site/js/blocks/antidrivers.js');
+  assert.match(source, /planForSlice\(context\.reference\?\.plan/);
+  assert.doesNotMatch(source, /reference\?\.plan\.find|plan\.min\s*[<>]/);
+});
+
+test('ANTI-13 highlighted cells MUST state the measured value besides color', () => {
+  const source = read('site/js/blocks/antidrivers.js');
+  assert.match(source, /heatmap-cell__detail/);
+  assert.match(source, /ниже плана на/);
+  assert.match(source, /выше плана на/);
+  assert.match(source, /`damage \$\{shown\}`/);
+});
