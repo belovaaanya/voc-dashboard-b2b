@@ -45,7 +45,7 @@ export function renderVocChannel(block, context) {
 
   block.setTitle(titleOf(state, label, dimensions));
   /* Бейдж живёт в шапке карточки и обязан исчезать вместе с содержимым */
-  block.setNote(null);
+  block.setHead();
   if (slice.length === 0) {
     block.setState(EMPTY);
     return;
@@ -59,7 +59,7 @@ export function renderVocChannel(block, context) {
     filters: state.filters,
   });
 
-  block.setNote(badgeNode(value, plan));
+  block.setHead({ note: badgeNode(value, plan) });
 
   /* Дельта стоит под бейджем отдельной строкой, значение и служебные подписи — рядом (§3.1) */
   const layout = element('div', 'metric metric--big');

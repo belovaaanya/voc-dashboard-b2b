@@ -7,6 +7,8 @@
 */
 
 import { element } from './dom.js';
+import { formatDateRange } from './format.js';
+import { icon } from './icons.js';
 
 export const LOADING = 'loading';
 export const EMPTY = 'empty';
@@ -42,16 +44,44 @@ function renderState(state, detail) {
   return wrap;
 }
 
-export function createBlock({ title, note, modifier }) {
+/* Генерированное содержимое помечается, посчитанное — нет (D-33) */
+const AI_LABEL = 'Сделано с AI';
+
+const listOf = (value) => (value === null || value === undefined ? [] : [value].flat());
+
+function periodNode({ from, to }) {
+  const node = element('span', 'card__period');
+  node.setAttribute('aria-label', `Период: ${formatDateRange(from, to)}`);
+  node.append(icon('calendar', 'card__icon'), element('span', null, formatDateRange(from, to)));
+  return node;
+}
+
+function actionNode({ id, label, icon: name, pressed, onClick }) {
+  const button = element('button', 'card__action');
+  button.type = 'button';
+  button.dataset.action = id;
+  button.setAttribute('aria-label', label);
+  if (pressed !== undefined) button.setAttribute('aria-pressed', String(pressed));
+  button.append(icon(name, 'card__icon'));
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function aiNode() {
+  const node = element('span', 'card__ai');
+  const badge = element('span', 'card__ai-badge');
+  badge.append(icon('sparkle', 'card__icon'));
+  node.append(element('span', null, AI_LABEL), badge);
+  return node;
+}
+
+export function createBlock({ title, modifier }) {
   const card = element('section', modifier ? `card ${modifier}` : 'card');
 
   const head = element('div', 'card__head');
   const heading = element('h2', 'card__title', title);
-  head.append(heading);
-
-  const noteNode = element('span', 'card__note');
-  if (note) noteNode.textContent = note;
-  head.append(noteNode);
+  const tools = element('div', 'card__tools');
+  head.append(heading, tools);
 
   const body = element('div', 'card__body');
   card.append(head, body);
@@ -61,11 +91,20 @@ export function createBlock({ title, note, modifier }) {
     setTitle(text) {
       heading.textContent = text;
     },
-    /* Принимает и узел: бейдж плана стоит на строке заголовка (design-spec §3.1) */
-    setNote(content) {
-      if (content === null || content === undefined) noteNode.replaceChildren();
-      else if (content instanceof Node) noteNode.replaceChildren(content);
-      else noteNode.textContent = content;
+    /*
+      Шапка собирается целиком при каждой отрисовке: вызов без аргументов гасит прошлую.
+      Порядок слотов один на все карточки — как в шапке макета (Figma 3204:2866)
+    */
+    setHead({ note, period, controls, actions, ai } = {}) {
+      const focusedAction = tools.contains(document.activeElement) ? document.activeElement.dataset.action : undefined;
+      tools.replaceChildren(
+        ...listOf(note).map((content) => (content instanceof Node ? content : element('span', 'card__note', content))),
+        ...(period ? [periodNode(period)] : []),
+        ...listOf(controls),
+        ...listOf(actions).map(actionNode),
+        ...(ai ? [aiNode()] : []),
+      );
+      if (focusedAction) tools.querySelector(`[data-action="${focusedAction}"]`)?.focus();
     },
     setState(state, detail) {
       body.replaceChildren(

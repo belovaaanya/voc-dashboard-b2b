@@ -86,29 +86,109 @@ body {
   gap: var(--space-3);
   min-width: 0;
   padding: var(--space-4);
-  border: var(--divider-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-card-border);
   border-radius: var(--radius-card);
-  background: var(--color-surface);
+  background: var(--color-surface) var(--card-surface);
 }
 
+/* Шапка одна на все карточки (C-02): заголовок слева, слоты справа — блоки её не переопределяют */
 .card__head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-3);
-  min-height: var(--space-6);
 }
 
+/* Строка заголовка высотой с контрол: однострочный заголовок по центру кнопок, перенос растёт вниз */
 .card__title {
+  display: flex;
+  align-items: center;
+  min-height: var(--space-6);
   margin: 0;
-  color: var(--color-text);
+  color: var(--color-text-tertiary);
   font: var(--type-text);
 }
 
+.card__tools {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  min-height: var(--space-6);
+}
+
 .card__note {
-  margin-inline-start: auto;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
   white-space: nowrap;
+}
+
+.card__icon {
+  flex: 0 0 auto;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.card__period {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-strong);
+  font: var(--type-caption);
+  white-space: nowrap;
+}
+
+.card__period .card__icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.card__action {
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: var(--action-width);
+  height: var(--space-6);
+  padding: 0;
+  place-items: center;
+  border: var(--hairline) solid var(--color-action-border);
+  border-radius: var(--radius-action);
+  background: var(--color-action-surface);
+  box-shadow: var(--shadow-inset);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.card__action:hover,
+.card__action:focus-visible {
+  color: var(--color-text-strong);
+}
+
+.card__ai {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  white-space: nowrap;
+}
+
+.card__ai-badge {
+  display: inline-grid;
+  width: var(--space-6);
+  height: var(--space-6);
+  place-items: center;
+  border-radius: var(--radius-pill);
+  background: var(--ai-badge-surface);
+  box-shadow: var(--shadow-inset);
+  color: var(--color-text-strong);
+}
+
+.card__ai-badge .card__icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
 }
 
 .card__body {

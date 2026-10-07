@@ -71,7 +71,7 @@ function noChanges() {
 
 export function renderInsights(block, context) {
   block.setTitle('Инсайты');
-  block.setNote(element('span', 'insight-ai', '✦ Сделано с AI'));
+  block.setHead({ ai: true });
   if (context.slice.length === 0) {
     block.setState(EMPTY);
     return;

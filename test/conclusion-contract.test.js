@@ -38,7 +38,7 @@ test('SUM-5 renderer SHOULD use the shared contribution methodology and labels',
 
 test('SUM-6 Figma composition SHOULD expose AI marker, two signal tones and focus feedback', () => {
   const source = read('site/js/blocks/conclusion.js');
-  assert.match(source, /Сделано с AI/);
+  assert.match(source, /ai: true/);
   assert.match(source, /summaryRow\('positive'/);
   assert.match(source, /summaryRow\('negative'/);
   assert.match(CSS, /\.summary-row--positive/);

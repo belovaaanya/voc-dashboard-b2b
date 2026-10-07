@@ -39,7 +39,7 @@ test('INS-6 positive control: missing graph state update MUST fail the link guar
 test('INS-7 rows SHOULD expose Figma content and interactive states without fake events (D-16, V-30)', () => {
   const source = read('site/js/blocks/insights.js');
   assert.match(source, /Инсайты/);
-  assert.match(source, /Сделано с AI/);
+  assert.match(source, /ai: true/);
   assert.match(source, /formatDate/);
   assert.match(source, /formatDelta/);
   assert.match(source, /formatVoc/);

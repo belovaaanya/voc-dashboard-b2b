@@ -29,13 +29,13 @@ function distributionRow({ mark, count, share }) {
 }
 
 export function renderDistribution(block, context) {
-  block.setNote(null);
+  block.setHead();
   if (context.slice.length === 0) {
     block.setState(EMPTY);
     return;
   }
 
-  block.setNote(`${formatCount(context.slice.length)} оценок`);
+  block.setHead({ note: `${formatCount(context.slice.length)} оценок` });
   const chart = element('div', 'distribution');
   for (const bucket of distributionForDisplay(context.slice)) chart.append(distributionRow(bucket));
   block.setContent(chart);

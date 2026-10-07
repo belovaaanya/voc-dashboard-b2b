@@ -52,7 +52,7 @@ export function tableCounter(shown, total) {
 
 export function renderVerbatimTable(block, context) {
   const { search, input } = searchControl();
-  block.setNote(search);
+  block.setHead({ controls: search });
   if (context.slice.length === 0) {
     block.setState(EMPTY);
     return;

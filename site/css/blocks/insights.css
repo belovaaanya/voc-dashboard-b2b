@@ -4,14 +4,6 @@
   min-height: var(--insights-card-height);
 }
 
-.card--insights .card__head {
-  align-items: center;
-}
-
-.card--insights .card__title {
-  color: var(--color-text-tertiary);
-}
-
 .card--insights .card__body,
 .insights {
   flex: 1 1 auto;
@@ -21,11 +13,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-.insight-ai {
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
 }
 
 .insight-sort {

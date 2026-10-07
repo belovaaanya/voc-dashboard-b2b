@@ -23,7 +23,7 @@ test('DYN-3 renderer SHOULD consume core series and plan functions instead of ra
 });
 
 test('DYN-4/DYN-5 chart SHOULD use clipped own-SVG paths and a dotted previous line', () => {
-  assert.match(DYNAMICS, /createElementNS/);
+  assert.match(DYNAMICS, /import \{ element, svgNode \} from '\.\.\/dom\.js'/);
   assert.match(DYNAMICS, /clipPath/);
   assert.match(DYNAMICS, /'chart-series', \{ 'clip-path'/);
   assert.match(DYNAMICS, /'chart-marks', \{ 'clip-path'/);

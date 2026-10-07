@@ -1,9 +1,5 @@
 /* ── Распределение оценок (P0 №8, D-40, V-22, V-31) ─────────────── */
 
-.card--distribution .card__head {
-  align-items: center;
-}
-
 .distribution {
   display: flex;
   flex-direction: column;

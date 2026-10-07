@@ -10,10 +10,6 @@
   justify-content: flex-end;
 }
 
-.card--metric .card__head {
-  align-items: flex-start;
-}
-
 /*
   Значение тянется за шириной карточки. Строка метрик в макете — 1400, а наша
   страница живёт от --content-min: 1200, поэтому фиксированный кегль из

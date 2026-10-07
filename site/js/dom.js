@@ -14,3 +14,12 @@ export function appendAll(parent, ...nodes) {
   }
   return parent;
 }
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+export function svgNode(tag, className, attributes = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  if (className) node.setAttribute('class', className);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+  return node;
+}

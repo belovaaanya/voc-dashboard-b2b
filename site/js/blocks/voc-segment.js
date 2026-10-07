@@ -30,7 +30,7 @@ function render(block, context, index) {
   const { segments, state, label, select, setState } = context;
   const code = segments[index];
 
-  block.setNote(null);
+  block.setHead();
   if (!code) {
     block.setState(EMPTY, 'Сегмента нет в выгрузке.');
     return;
@@ -45,7 +45,7 @@ function render(block, context, index) {
   }
 
   const delta = vocDelta(rows, previous);
-  block.setNote(trendDotNode(delta));
+  block.setHead({ note: trendDotNode(delta) });
 
   /* Выбрана — когда фильтр равен ровно этому сегменту: при двух выбранных ни одна карточка не «нажата» */
   const chosen = state.filters?.[SEGMENT] ?? [];

@@ -77,7 +77,7 @@ function main() {
 
   const setAll = (state, detail) => {
     for (const block of blocks.values()) {
-      block.setNote(null);
+      block.setHead();
       block.setState(state, detail);
     }
   };

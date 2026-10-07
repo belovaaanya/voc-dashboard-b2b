@@ -52,7 +52,7 @@ function flatConclusion() {
 }
 
 export function renderConclusion(block, context) {
-  block.setNote(element('span', 'summary-ai', '✦ Сделано с AI'));
+  block.setHead({ ai: true });
   if (context.slice.length === 0) {
     block.setState(EMPTY);
     return;

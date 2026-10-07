@@ -4,38 +4,8 @@
   min-height: var(--chart-card-height);
 }
 
-.card--dynamics .card__head {
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.card--dynamics .card__title {
-  color: var(--color-text-tertiary);
-}
-
-.card--dynamics .card__note {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
 .card--dynamics .card__body {
   flex: 1 1 auto;
-}
-
-.chart-controls {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.chart-period {
-  overflow: hidden;
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .chart-scale {
@@ -49,7 +19,6 @@
 }
 
 .chart-scale__tab,
-.chart-expand,
 .chart-toggle {
   border: 0;
   color: var(--color-text-tertiary);
@@ -70,21 +39,8 @@
 }
 
 .chart-scale__tab:hover,
-.chart-expand:hover,
 .chart-toggle:hover {
   color: var(--color-text-strong);
-}
-
-.chart-expand {
-  display: inline-grid;
-  flex: 0 0 auto;
-  width: var(--space-6);
-  height: var(--space-6);
-  padding: 0;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: transparent;
-  font: var(--type-lead);
 }
 
 .chart {

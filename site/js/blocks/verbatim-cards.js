@@ -1,19 +1,11 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
 import { linePaths, plotPoints } from '../chart-geometry.js';
-import { element } from '../dom.js';
+import { element, svgNode } from '../dom.js';
 import { formatImpact, formatShare } from '../format.js';
 import { roundImpact } from '../round.js';
 import { buildProblemCards } from '../verbatim.js';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 let selectedMode = 'frequent';
-
-function svgNode(tag, className, attributes = {}) {
-  const node = document.createElementNS(SVG_NS, tag);
-  if (className) node.setAttribute('class', className);
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
-  return node;
-}
 
 function modeTabs(block, context) {
   const group = element('span', 'verbatim-tabs');
@@ -34,12 +26,6 @@ function modeTabs(block, context) {
     group.append(tab);
   }
   return group;
-}
-
-function headerControls(block, context) {
-  const controls = element('span', 'verbatim-head-controls');
-  controls.append(modeTabs(block, context), element('span', 'verbatim-ai', '✦ Сделано с AI'));
-  return controls;
 }
 
 function sparkline(item, tone) {
@@ -97,7 +83,7 @@ function unavailable(message, detail) {
 }
 
 export function renderVerbatimCards(block, context) {
-  block.setNote(headerControls(block, context));
+  block.setHead({ controls: modeTabs(block, context), ai: true });
   if (context.slice.length === 0) {
     block.setState(EMPTY);
     return;

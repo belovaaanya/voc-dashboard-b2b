@@ -4,11 +4,6 @@
   min-height: calc(var(--space-10) * 4);
 }
 
-.summary-ai {
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-}
-
 .summary-list {
   display: flex;
   flex-direction: column;

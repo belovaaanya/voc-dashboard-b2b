@@ -1,12 +1,11 @@
 import { EMPTY } from '../block.js';
 import { areaPaths, chartDomain, linePaths, plotPoints } from '../chart-geometry.js';
-import { element } from '../dom.js';
+import { element, svgNode } from '../dom.js';
 import { formatCount, formatDate, formatDateRange, formatVoc } from '../format.js';
 import { planForSlice } from '../plan.js';
 import { roundVoc } from '../round.js';
 import { SCALE_OPTIONS, buildTimeSeries, recommendedScale } from '../timeseries.js';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const VIEWBOX = { width: 1002, height: 222 };
 const PLOT = { x: 44, y: 10, width: 946, height: 184 };
 const POINT_RADIUS = 4;
@@ -17,23 +16,10 @@ let selectedScale = null;
 let showCounts = true;
 let chartSequence = 0;
 
-function svgNode(tag, className, attributes = {}) {
-  const node = document.createElementNS(SVG_NS, tag);
-  if (className) node.setAttribute('class', className);
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
-  return node;
-}
-
 function svgText(className, text, attributes) {
   const node = svgNode('text', className, attributes);
   node.textContent = text;
   return node;
-}
-
-function periodLabel(period) {
-  const label = element('span', 'chart-period', formatDateRange(period.from, period.to));
-  label.setAttribute('aria-label', `Период графика: ${formatDateRange(period.from, period.to)}`);
-  return label;
 }
 
 function scaleTabs(block, context, scale) {
@@ -55,26 +41,18 @@ function scaleTabs(block, context, scale) {
   return tabs;
 }
 
-function expandButton(block) {
+function expandAction(block, context) {
   const expanded = block.element.classList.contains('is-expanded');
-  const button = element('button', 'chart-expand', expanded ? '↙' : '↗');
-  button.type = 'button';
-  button.setAttribute('aria-label', expanded ? 'Свернуть график' : 'Развернуть график');
-  button.setAttribute('aria-pressed', String(expanded));
-  button.addEventListener('click', () => {
-    block.element.classList.toggle('is-expanded');
-    const next = block.element.classList.contains('is-expanded');
-    button.textContent = next ? '↙' : '↗';
-    button.setAttribute('aria-label', next ? 'Свернуть график' : 'Развернуть график');
-    button.setAttribute('aria-pressed', String(next));
-  });
-  return button;
-}
-
-function headerControls(block, context, scale) {
-  const controls = element('span', 'chart-controls');
-  controls.append(periodLabel(context.period), scaleTabs(block, context, scale), expandButton(block));
-  return controls;
+  return {
+    id: 'expand',
+    label: expanded ? 'Свернуть график' : 'Развернуть график',
+    icon: expanded ? 'collapse' : 'expand',
+    pressed: expanded,
+    onClick: () => {
+      block.element.classList.toggle('is-expanded');
+      renderDynamics(block, context);
+    },
+  };
 }
 
 function shownSeries(ratings, period, scale) {
@@ -332,7 +310,7 @@ function renderChart(block, context, scale, plan) {
 export function renderDynamics(block, context) {
   block.setTitle('Динамика VOC');
   if (context.slice.length === 0) {
-    block.setNote(null);
+    block.setHead();
     block.setState(EMPTY);
     return;
   }
@@ -344,6 +322,6 @@ export function renderDynamics(block, context) {
     to: context.period.to,
     filters: context.state.filters,
   });
-  block.setNote(headerControls(block, context, scale));
+  block.setHead({ period: context.period, controls: scaleTabs(block, context, scale), actions: expandAction(block, context) });
   block.setContent(renderChart(block, context, scale, plan));
 }

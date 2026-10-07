@@ -9,14 +9,13 @@ import {
 } from '../antidrivers.js';
 import { chartDomain, linePaths, plotPoints } from '../chart-geometry.js';
 import { DIMENSIONS } from '../dimensions.js';
-import { element } from '../dom.js';
+import { element, svgNode } from '../dom.js';
 import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, formatVoc } from '../format.js';
 import { previousDateForFocus } from '../insights.js';
 import { planForSlice } from '../plan.js';
 import { roundDelta, roundImpact } from '../round.js';
 import { recommendedScale } from '../timeseries.js';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const DIMENSION_KEYS = ['product', 'trigger', 'cp', 'domain'];
 
 let selectedAntidriverDimension = 'product';
@@ -31,13 +30,6 @@ const HIGHLIGHT_OPTIONS = [
   { value: HIGHLIGHT_PLAN, label: 'План' },
   { value: HIGHLIGHT_DAMAGE, label: 'Damage' },
 ];
-
-function svgNode(tag, className, attributes = {}) {
-  const node = document.createElementNS(SVG_NS, tag);
-  if (className) node.setAttribute('class', className);
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
-  return node;
-}
 
 function tabGroup(label, options, selected, onSelect) {
   const group = element('span', 'antidriver-tabs');
@@ -56,7 +48,6 @@ function tabGroup(label, options, selected, onSelect) {
 
 function controls(block, context, dimensions) {
   const wrap = element('span', 'antidriver-controls');
-  wrap.append(element('span', 'antidriver-period', formatDateRange(context.period.from, context.period.to)));
   if (context.state.focus) {
     const clear = element('button', 'antidriver-focus-clear', `Дата ${formatDate(context.state.focus)} ×`);
     clear.type = 'button';
@@ -285,7 +276,7 @@ function noContribution() {
 export function renderAntidrivers(block, context) {
   block.setTitle('Антидрайверы');
   if (context.slice.length === 0) {
-    block.setNote(null);
+    block.setHead();
     block.setState(EMPTY);
     return;
   }
@@ -311,7 +302,7 @@ export function renderAntidrivers(block, context) {
   const project = (row) => dimension.values(row, viewContext.reference);
   const ranking = rankAntidrivers(viewContext.previousSlice, viewContext.slice, project);
 
-  block.setNote(controls(block, viewContext, dimensions));
+  block.setHead({ period: viewContext.period, controls: controls(block, viewContext, dimensions) });
   if (viewContext.slice.length === 0) {
     block.setState(EMPTY);
     return;
