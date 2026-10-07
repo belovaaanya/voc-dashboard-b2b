@@ -47,21 +47,16 @@ const DIMENSION_CAPTION = {
 const PLAN_CAPTION = { [BELOW_PLAN]: 'ниже плана', [IN_PLAN]: 'в плане', [ABOVE_PLAN]: 'выше плана' };
 
 let selectedInsightSort = 'influence';
-const insightsByRows = new WeakMap();
+const analysisByRows = new WeakMap();
 
 const hasFilters = (filters) => Object.values(filters ?? {}).some((values) => values?.length);
 
-/* В день без единой оценки среза каждый разрез «теряет» оценки — это одна аномалия, а не десятки */
-const echoesOutage = ({ metric, dimension, ratings }) => metric !== VOC_METRIC && dimension !== 'channel' && ratings === 0;
-
-/* Продукт из одного триггера и категория из одной проблемы повторяют более узкий разрез */
-const NARROWER = { product: 'trigger', problem_type: 'problem' };
-const signature = (dimension, { date, metric, value, mean, std, ratings }) =>
-  JSON.stringify([dimension, date, metric, value, mean, std, ratings]);
-
-function withoutEchoes(anomalies) {
-  const narrow = new Set(anomalies.map((anomaly) => signature(anomaly.dimension, anomaly)));
-  return anomalies.filter((anomaly) => !(NARROWER[anomaly.dimension] && narrow.has(signature(NARROWER[anomaly.dimension], anomaly))));
+/* День без единой оценки среза — одна строка «Оценки пропали», если она есть, а не по строке на разрез */
+function withoutOutageEchoes(anomalies) {
+  const outages = new Set(
+    anomalies.filter(({ metric, dimension, value }) => metric !== VOC_METRIC && dimension === 'channel' && value === 0).map(({ date }) => date),
+  );
+  return anomalies.filter(({ metric, dimension, ratings, date }) => !(metric !== VOC_METRIC && dimension !== 'channel' && ratings === 0 && outages.has(date)));
 }
 
 /** Строка инсайта словами; числа — по правилам дашборда (`D-20`, `D-21`). */
@@ -95,24 +90,26 @@ function historyOf(context) {
   return context.select({ from: earliestDate(context.rows), to: context.period.to }).rows;
 }
 
-export function insightsOf(context) {
+function analysisOf(context) {
   const { rows, state, period, reference } = context;
   const key = JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to]);
-  const cached = insightsByRows.get(rows);
-  if (cached?.key === key) return cached.insights;
+  const cached = analysisByRows.get(rows);
+  if (cached?.key === key) return cached;
 
-  const insights = withoutEchoes(detectAnomalies({
-    rows: historyOf(context),
-    reference,
-    period,
-    channel: state.channel,
-    filters: state.filters,
-    dataEnd: latestDate(rows),
-  }))
-    .filter((anomaly) => !anomaly.mirrorsSlice && !echoesOutage(anomaly))
-    .map(describeAnomaly);
-  insightsByRows.set(rows, { key, insights });
-  return insights;
+  const history = historyOf(context);
+  const dataEnd = latestDate(rows);
+  const anomalies = detectAnomalies({ rows: history, reference, period, channel: state.channel, filters: state.filters, dataEnd });
+  const analysis = {
+    key,
+    insights: withoutOutageEchoes(anomalies.filter(({ duplicateOf }) => !duplicateOf)).map(describeAnomaly),
+    coverage: anomalyCoverage({ rows: history, period, dataEnd }),
+  };
+  analysisByRows.set(rows, analysis);
+  return analysis;
+}
+
+export function insightsOf(context) {
+  return analysisOf(context).insights;
 }
 
 function sortControls(block, context) {
@@ -166,8 +163,8 @@ function insightRow(block, context, insight, index) {
 
 /** Пустой список объясняется по-разному: выходные, нехватка истории или действительно ровный период. */
 export function noAnomaliesText(context) {
-  const coverage = anomalyCoverage({ rows: historyOf(context), period: context.period, dataEnd: latestDate(context.rows) });
-  if (coverage.workingDays === 0) return ['Нет рабочих дней', 'Аномалии ищутся только по рабочим дням, выходные не оцениваются.'];
+  const { coverage } = analysisOf(context);
+  if (coverage.workingDays === 0) return ['Нет рабочих дней в выгрузке', 'Аномалии ищутся только по рабочим дням, а в этом периоде выгрузка их не содержит.'];
   if (coverage.evaluatedDays === 0) return ['Мало истории', 'Коридор строится по предыдущим рабочим дням, а перед этим периодом их в выгрузке почти нет.'];
   return ['Аномалий нет', 'Ни один разрез не вышел из коридора своих предыдущих рабочих дней.'];
 }

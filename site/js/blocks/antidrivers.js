@@ -11,7 +11,7 @@ import { chartDomain, linePaths, plotPoints } from '../chart-geometry.js';
 import { DIMENSIONS } from '../dimensions.js';
 import { element } from '../dom.js';
 import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, formatVoc } from '../format.js';
-import { anomalyWindow, isWorkingDay } from '../anomalies.js';
+import { anomalyWindow, earliestDate, isWorkingDay } from '../anomalies.js';
 import { planForSlice } from '../plan.js';
 import { roundDelta, roundImpact } from '../round.js';
 import { recommendedScale } from '../timeseries.js';
@@ -58,8 +58,10 @@ function controls(block, context, dimensions) {
   const wrap = element('span', 'antidriver-controls');
   const period = element('span', 'antidriver-period', formatDateRange(context.period.from, context.period.to));
   wrap.append(period);
-  if (context.state.focus) {
+  if (context.state.focus && context.previousPeriod) {
     period.title = `Сравнение с рабочими днями ${formatDateRange(context.previousPeriod.from, context.previousPeriod.to)}`;
+  }
+  if (context.state.focus) {
     const clear = element('button', 'antidriver-focus-clear', `Дата ${formatDate(context.state.focus)} ×`);
     clear.type = 'button';
     clear.setAttribute('aria-label', `Сбросить выбранную дату ${formatDate(context.state.focus)}`);
@@ -264,12 +266,16 @@ function heatmapView(context, heatmap, rerender) {
   return view;
 }
 
-function comparisonUnavailable() {
+function comparisonUnavailable(focused) {
   const state = element('div', 'antidriver-unavailable');
   state.setAttribute('role', 'status');
   state.append(
-    element('p', 'state__title', 'Нет данных предыдущего периода'),
-    element('p', 'state__detail', 'Выберите период, для которого доступно сравнение.'),
+    element('p', 'state__title', focused ? 'Сравнить не с чем' : 'Нет данных предыдущего периода'),
+    element(
+      'p',
+      'state__detail',
+      focused ? 'До выбранной даты в выгрузке нет рабочих дней с оценками.' : 'Выберите период, для которого доступно сравнение.',
+    ),
   );
   return state;
 }
@@ -289,13 +295,15 @@ export function focusedContext(context) {
   const focus = context.state.focus;
   if (!focus) return context;
   const day = context.select({ from: focus, to: focus });
-  const baseline = context.select(anomalyWindow(focus));
+  const { from, to } = anomalyWindow(focus);
+  const start = earliestDate(context.rows);
+  const baseline = start > to ? null : context.select({ from: from < start ? start : from, to });
   return {
     ...context,
     slice: day.rows,
-    previousSlice: baseline.rows.filter((row) => isWorkingDay(row.appeal_date)),
+    previousSlice: baseline?.rows.filter((row) => isWorkingDay(row.appeal_date)) ?? [],
     period: day.period,
-    previousPeriod: baseline.period,
+    previousPeriod: baseline?.period ?? null,
   };
 }
 
@@ -322,7 +330,7 @@ export function renderAntidrivers(block, context) {
     return;
   }
   if (ranking.delta === null) {
-    block.setContent(comparisonUnavailable());
+    block.setContent(comparisonUnavailable(Boolean(context.state.focus)));
     return;
   }
   if (ranking.items.length === 0) {

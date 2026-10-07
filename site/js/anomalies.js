@@ -134,19 +134,20 @@ export function detectAnomalies({
   const days = workingDays(earliestDate(dated), end);
   const rowsByDay = new Map(days.map((day) => [day, []]));
   for (const row of dated) rowsByDay.get(row.appeal_date)?.push(row);
+  const rowIndex = new Map(dated.map((row, index) => [row, index]));
+  const span = window ?? ANOMALY_WINDOW_DAYS;
 
   const anomalies = [];
   for (const track of tracks) {
     const project = (row) => track.project(row, reference);
     const groupsByDay = days.map((day) => new Map(breakdown(rowsByDay.get(day), project).map((group) => [group.key, group])));
+    const membersByDay = days.map((day) => membersOf(rowsByDay.get(day), project, rowIndex));
     const keys = new Set(groupsByDay.flatMap((groups) => [...groups.keys()]));
     keys.delete(UNLABELLED);
 
     for (const key of keys) {
       const values = groupsByDay.map((groups) => valueOf(track.metric, groups.get(key)));
       const verdicts = bandVerdicts(values, { window, ...track.range });
-      const mirrorsSlice = track.dimension !== 'channel' &&
-        days.every((day, index) => (groupsByDay[index].get(key)?.mentions ?? 0) === rowsByDay.get(day).length);
 
       days.forEach((date, index) => {
         const verdict = verdicts[index];
@@ -158,15 +159,48 @@ export function detectAnomalies({
           dimension: track.dimension,
           key,
           ...verdict,
-          mirrorsSlice,
           ratings: track.metric === VOC_METRIC ? groupsByDay[index].get(key).mentions : rowsByDay.get(date).length,
           ...planOf(reference, { track, channel, key, date, filters }, verdict.value),
+          members: membersByDay.slice(Math.max(0, index - span), index + 1).map((members) => members.get(key) ?? '').join('|'),
         });
       });
     }
   }
 
-  return anomalies.sort(compareAnomalies);
+  return markDuplicates(anomalies).sort(compareAnomalies);
+}
+
+/** Номера оценок каждого ключа за день: по ним строки разных разрезов сравниваются как наборы оценок. */
+function membersOf(rows, project, rowIndex) {
+  const members = new Map();
+  for (const row of rows) {
+    for (const key of new Set(project(row))) {
+      if (!members.has(key)) members.set(key, []);
+      members.get(key).push(rowIndex.get(row));
+    }
+  }
+  return new Map([...members].map(([key, indexes]) => [key, indexes.join(',')]));
+}
+
+/* При равных наборах оценок остаётся разрез левее: канал, затем более узкий из пары */
+const KEEP_ORDER = ['channel', 'segment', 'trigger', 'product', 'problem', 'problem_type'];
+
+/**
+ * Строка, у которой в день аномалии и во всех днях окна те же оценки, что у разреза
+ * левее в `KEEP_ORDER`, повторяет его числа: `duplicateOf` называет оставшуюся строку (`D-48`).
+ */
+function markDuplicates(anomalies) {
+  const kept = new Map();
+  const rank = ({ dimension }) => KEEP_ORDER.indexOf(dimension);
+  const signature = ({ date, metric, streak, members }) => `${date}|${metric}|${streak}|${members}`;
+  for (const anomaly of [...anomalies].sort((left, right) => rank(left) - rank(right))) {
+    const original = kept.get(signature(anomaly));
+    if (!original) kept.set(signature(anomaly), anomaly);
+    anomaly.duplicateOf = original && original.dimension !== anomaly.dimension
+      ? { dimension: original.dimension, key: original.key }
+      : null;
+  }
+  return anomalies.map(({ members, ...anomaly }) => anomaly);
 }
 
 /**

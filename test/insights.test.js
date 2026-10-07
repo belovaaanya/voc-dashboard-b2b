@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ABOVE, BELOW } from '../site/js/anomalies.js';
+import { ABOVE, BELOW, detectAnomalies } from '../site/js/anomalies.js';
 import { focusedContext } from '../site/js/blocks/antidrivers.js';
 import { insightText, insightsOf, noAnomaliesText } from '../site/js/blocks/insights.js';
 import { DIMENSIONS } from '../site/js/dimensions.js';
@@ -260,7 +260,7 @@ test('INS-8 repeated renders of one slice SHOULD reuse the computed list, a new 
 
 test('INS-9 empty list SHOULD say why: weekends only, too little history, or a calm period', () => {
   const titleFor = (slicePeriod, rows = exportRows) => noAnomaliesText(contextFor({}, rows, slicePeriod))[0];
-  assert.equal(titleFor(customPeriod('2026-05-02', '2026-05-03')), 'Нет рабочих дней');
+  assert.equal(titleFor(customPeriod('2026-05-02', '2026-05-03')), 'Нет рабочих дней в выгрузке');
   assert.equal(titleFor(customPeriod('2026-04-17', '2026-04-20')), 'Мало истории', 'окно первых дней выгрузки ещё пусто');
 
   const calm = history.flatMap((date) => [rating({ appeal_date: date, mark: 5 }), rating({ appeal_date: date, mark: 4, segment: 'СБ' })]);
@@ -282,6 +282,11 @@ test('INS-10 focused antidrivers SHOULD compare the day with the working days of
   const withWeekend = focusedContext({ ...contextFor({}, saturday), state: { channel: 'АБМ', filters: {}, focus: '2026-05-04' } });
   assert.equal(withWeekend.previousSlice.length, focused.previousSlice.length, 'выходные в окно не входят');
   assert.equal(focusedContext(context), context, 'без выбранной даты контекст не меняется');
+
+  const atStart = focusedContext({ ...context, state: { ...context.state, focus: history[0] } });
+  assert.deepEqual([atStart.previousSlice, atStart.previousPeriod], [[], null], 'до начала выгрузки сравнивать не с чем');
+  const early = focusedContext({ ...context, state: { ...context.state, focus: history[2] } });
+  assert.equal(early.previousPeriod.from, history[0], 'окно не уходит раньше первой оценки выгрузки');
 });
 
 test('INS-11 a product of one trigger and a category of one problem SHOULD not repeat the narrower row', () => {
@@ -293,10 +298,12 @@ test('INS-11 a product of one trigger and a category of one problem SHOULD not r
     ...exportRows,
     ...history.map((date) => rating({ appeal_date: date, mark: 5, segment: 'СБ', operations: ['Выписка'], problem_type: 'Ошибка', problem: 'Выписка не формируется' })),
   ];
-  const insights = insightsOf({ ...contextFor({}, rows), reference: single });
-  const triggers = insights.filter(({ dimension }) => dimension === 'trigger');
+  const context = { ...contextFor({}, rows), reference: single };
+  const raw = detectAnomalies({ rows: rows.filter(({ channel }) => channel === 'АБМ'), reference: single, period, channel: 'АБМ', dataEnd: '2026-05-04' });
+  const insights = insightsOf(context);
 
-  assert.ok(triggers.length > 0);
+  assert.ok(raw.some(({ dimension, duplicateOf }) => dimension === 'product' && duplicateOf), 'в ядре строки продукта есть, помечены копией');
+  assert.ok(insights.every(({ duplicateOf }) => !duplicateOf), 'блок копии не показывает');
   assert.ok(insights.every(({ dimension }) => dimension !== 'product'), 'каждый продукт состоит из одного триггера');
   assert.ok(insights.some(({ dimension }) => dimension === 'problem'));
   assert.ok(insights.every(({ dimension }) => dimension !== 'problem_type'), 'категория из одной проблемы');
@@ -304,4 +311,17 @@ test('INS-11 a product of one trigger and a category of one problem SHOULD not r
   const mixed = [...rows, ...[1, 2, 3].map(() => rating({ appeal_date: '2026-05-01', mark: 2, problem_type: 'Ошибка', problem: 'Другая' }))];
   const categories = insightsOf({ ...contextFor({}, mixed), reference: single }).filter(({ dimension }) => dimension === 'problem_type');
   assert.ok(categories.some(({ date }) => date === '2026-05-01'), 'категория из двух проблем — своя строка');
+});
+
+test('INS-12 vanished slices SHOULD stay visible when the whole-slice row stays inside its wide band', () => {
+  const rows = [
+    ...history.flatMap((date) => [1, 2, 3, 4, 5].map(() => rating({ appeal_date: date, mark: 5 }))),
+    ...[50, 60].flatMap((count, index) => Array.from({ length: count }, () => rating({ appeal_date: history[8 + index], mark: 5, segment: 'СБ', operations: ['Выписка'] }))),
+    rating({ appeal_date: '2026-05-04', mark: 5, channel: 'НИБ' }),
+  ];
+  const insights = insightsOf(contextFor({}, rows));
+  const onFriday = insights.filter(({ date }) => date === '2026-05-01');
+
+  assert.equal(find(insights, 'frequency', 'channel'), undefined, 'весь срез остался в широком коридоре');
+  assert.ok(onFriday.some(({ dimension, key, severity }) => dimension === 'segment' && key === 'ММБ' && severity === VANISHED), 'пропажа ММБ видна');
 });
