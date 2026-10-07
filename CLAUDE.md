@@ -21,6 +21,7 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/blocks-distribution.md](docs/blocks-distribution.md) | распределение оценок 1–5 и согласованное округление долей |
 | [docs/blocks-conclusion.md](docs/blocks-conclusion.md) | главный вывод из факторов роста и снижения VOC |
 | [docs/blocks-verbatim.md](docs/blocks-verbatim.md) | карточки прямой речи, lazy-загрузка и таблица детализации |
+| [docs/anomaly-table.md](docs/anomaly-table.md) | таблица дневных аномалий VOC и частотности на вход агенту инсайтов |
 | [docs/figma-sources.md](docs/figma-sources.md) | node ID, как перечитать макет |
 | [docs/calc-core.md](docs/calc-core.md) | **перед правкой чисел** — модули расчётов, инварианты, методика вклада |
 | [docs/slice-gate.md](docs/slice-gate.md) | проверка в конце слайса |

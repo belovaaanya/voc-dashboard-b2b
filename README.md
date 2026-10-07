@@ -22,6 +22,7 @@
 | [docs/design-spec.md](docs/design-spec.md) | Замеры сетки и блоков, палитра |
 | [docs/data-model.md](docs/data-model.md) | Структура выгрузки, что из чего считается, подводные камни |
 | [docs/ui-shell.md](docs/ui-shell.md) | Каркас UI: токены, сетка, слой загрузки, служебные состояния, состояние в URL |
+| [docs/anomaly-table.md](docs/anomaly-table.md) | Таблица дневных аномалий VOC и частотности на вход агенту инсайтов |
 | [docs/figma-sources.md](docs/figma-sources.md) | Node ID, доступы, как перечитать макет |
 | [docs/slice-gate.md](docs/slice-gate.md) | Проверка в конце каждого слайса |
 | [CLAUDE.md](CLAUDE.md) | Рабочие правила репозитория |
@@ -69,6 +70,7 @@ python3 tools/make_sample_data.py   # перегенерировать синт�
 python3 tools/check_data.py --sample  # инварианты выгрузки, падает при нарушении
 python3 tools/xlsx_to_json.py       # site/data/*.json для страницы
 python3 tools/test_pipeline.py      # ломает каждый инвариант намеренно
+node tools/anomaly_table.mjs        # dist/anomalies.* для агента инсайтов
 ```
 
 `check_data.py` и `xlsx_to_json.py` запускаются в deploy-workflow до

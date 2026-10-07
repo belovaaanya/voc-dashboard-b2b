@@ -11,6 +11,8 @@ const DELTA_DIGITS = 2;
 const IMPACT_DIGITS = 3;
 const COUNT_DIGITS = 0;
 const SHARE_DIGITS = 1;
+const FREQUENCY_DIGITS = 1;
+const DEVIATION_DIGITS = 1;
 const SUM_EPSILON = 1e-8;
 const REMAINDER_EPSILON = 1e-9;
 
@@ -33,6 +35,16 @@ export function roundCount(value) {
 /** Доли — один знак (`D-40`), и дельта доли показывается с той же точностью. */
 export function roundShare(value) {
   return round(value, SHARE_DIGITS);
+}
+
+/** Среднее и разброс числа упоминаний за окно аномалий (`D-45`). */
+export function roundFrequency(value) {
+  return round(value, FREQUENCY_DIGITS);
+}
+
+/** Отклонение от среднего окна в стандартных отклонениях (`D-45`). */
+export function roundDeviation(value) {
+  return round(value, DEVIATION_DIGITS);
 }
 
 /** Доли распределения — десятые, сумма ровно `100` по методу наибольшего остатка (`D-40`). */
