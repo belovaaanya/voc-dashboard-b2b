@@ -113,7 +113,8 @@ export function createBlock({ title, modifier }) {
   const heading = element('h2', 'card__title');
   heading.append(...withStars(title));
   const tools = element('div', 'card__tools');
-  head.append(heading, tools);
+  const marker = element('span', 'card__marker');
+  head.append(marker, heading, tools);
 
   const body = element('div', 'card__body');
   card.append(head, body);
@@ -127,8 +128,9 @@ export function createBlock({ title, modifier }) {
     isExpanded: () => card.classList.contains('is-expanded'),
     setExpanded,
     /* Вызов без аргументов гасит прошлую шапку; порядок слотов — как в шапке макета (Figma 3204:2866) */
-    setHead({ note, period, controls, actions, ai } = {}) {
+    setHead({ marker: lead, note, period, controls, actions, ai } = {}) {
       const focusedAction = tools.contains(document.activeElement) ? document.activeElement.dataset.action : undefined;
+      marker.replaceChildren(...listOf(lead));
       tools.replaceChildren(
         ...listOf(note).map((content) => (content instanceof Node ? content : element('span', 'card__note', content))),
         ...(period ? [periodNode(period)] : []),

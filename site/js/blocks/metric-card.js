@@ -74,9 +74,9 @@ export function leadNode(value, { large = false } = {}) {
 }
 
 /** Точка тренда в шапке — из макета (`V-24`), только у карточки с дельтой того же направления. */
-export function trendDotNode(value, shape = DELTA_SHAPES.voc, growth = GROWTH.good) {
+export function trendDotNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, size } = {}) {
   const direction = trendOf(shape.round(value));
-  return direction ? statusDot(growth[direction]) : null;
+  return direction ? statusDot(growth[direction], size) : null;
 }
 
 /** «В плане» и «Выше плана» одного тона: состояние называет текст бейджа, а не цвет (D-26). */

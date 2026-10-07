@@ -74,6 +74,11 @@ export class FakeElement {
 
   get isConnected() { return this === globalThis.document.body || Boolean(this.parentElement?.isConnected); }
 
+  contains(node) {
+    for (let current = node; current; current = current.parentElement) if (current === this) return true;
+    return false;
+  }
+
   closest(selector) {
     for (let node = this; node; node = node.parentElement) if (matches(node, selector)) return node;
     return null;

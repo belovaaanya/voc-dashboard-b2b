@@ -18,7 +18,7 @@ const BLOCK_STYLES = listed('site/css/blocks/', '.css');
 const BLOCK_MODULES = listed('site/js/blocks/', '.js');
 const SHELL_TOKENS = new Set([...TOKENS.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name));
 
-const HEAD_PARTS = '(head|title|tools|note|period|action|ai|ai-badge|icon)';
+const HEAD_PARTS = '(head|title|tools|marker|note|period|action|ai|ai-badge|icon)';
 /* Шапку достают и в обход её классов: атрибутом class и прямым потомком карточки — у карточки их два, шапка и тело */
 const HEAD_PART = new RegExp(`(?<![\\w-])card__${HEAD_PARTS}(?![\\w-])|\\bh2\\b|\\[\\s*class\\b[^\\]]*?(?<![a-z])(card|${HEAD_PARTS.slice(1, -1)})(?![a-z])|\\.card(--[\\w-]+)?\\s*>(?!\\s*\\.card__body\\b)`, 'i');
 const SURFACE = /^(background(-[\w-]+)?|border(-[\w-]+)?|padding(-[\w-]+)?|box-shadow)$/;

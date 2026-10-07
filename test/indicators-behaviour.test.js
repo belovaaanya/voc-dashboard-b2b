@@ -43,7 +43,7 @@ test('C-04 тон по смыслу роста: бейдж плана, низк�
   assert.deepEqual([tone(11, GROWTH.bad), tone(-6, GROWTH.bad), tone(557, GROWTH.volume), tone(-40, GROWTH.volume), tone(3, GROWTH.good)], [
     'tone--negative', 'tone--positive', 'tone--neutral', 'tone--negative', 'tone--positive',
   ]);
-  assert.equal(toneOf(trendDotNode(11, DELTA_SHAPES.count, GROWTH.bad)), 'tone--negative');
+  assert.equal(toneOf(trendDotNode(11, { shape: DELTA_SHAPES.count, growth: GROWTH.bad })), 'tone--negative');
   assert.deepEqual([0.5, -0.5, 0].map((value) => shareTrend(value).tone), ['negative', 'positive', 'neutral']);
 });
 

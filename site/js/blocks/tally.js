@@ -40,7 +40,8 @@ function render(block, context, spec) {
   /* Пустой предыдущий срез — сравнивать не с чем: «+10 459» там читалось бы как рост с нуля */
   const delta = previousSlice.length === 0 ? null : deltaOf(value, spec.read(summarize(previousSlice)));
 
-  block.setHead({ note: trendDotNode(delta, spec.shape, spec.growth) });
+  /* Точка — перед заголовком и сплошная, как в строке ячеек варианта макета (V-10a) */
+  block.setHead({ marker: trendDotNode(delta, { shape: spec.shape, growth: spec.growth, size: 'row' }) });
 
   const layout = element('div', 'metric metric--tally');
   layout.append(valueNode(spec.format(value)));
