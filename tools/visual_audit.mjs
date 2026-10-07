@@ -227,8 +227,8 @@ function collect() {
     };
   });
 
-  /* Цитата карточки обрезается до двух строк по макету (design-spec, «Прямая речь») */
-  const intendedTruncation = '.verbatim-card__quote';
+  /* Цитата карточки — две строки по макету; значение фильтра режется, только когда полный текст в подсказке (E-01) */
+  const intendedTruncation = '.verbatim-card__quote, .filters__control-label:has(> [title])';
   const truncated = [...document.querySelectorAll('body *')].filter((node) => {
     if (!visible(node) || node.matches(intendedTruncation)) return false;
     const style = getComputedStyle(node);
