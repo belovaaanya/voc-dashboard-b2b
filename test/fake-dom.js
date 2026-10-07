@@ -18,7 +18,28 @@ class FakeText {
 
 export class FakeElement {
   constructor(tag) {
-    Object.assign(this, { tag, children: [], attributes: {}, listeners: {}, dataset: {}, parentElement: null, textContent: '' });
+    Object.assign(this, { tag, children: [], attributes: {}, listeners: {}, dataset: {}, parentElement: null });
+  }
+
+  /* Текст — дочерний узел, как в DOM: обёртка содержимого переносит и его */
+  get textContent() { return this.children.map((child) => child.textContent).join(''); }
+
+  set textContent(value) { this.replaceChildren(...(value ? [String(value)] : [])); }
+
+  get childNodes() { return [...this.children]; }
+
+  get classList() {
+    const names = () => (this.attributes.class ?? '').split(' ').filter(Boolean);
+    const write = (list) => { this.attributes.class = list.join(' '); };
+    return {
+      contains: (name) => names().includes(name),
+      add: (...added) => write([...new Set([...names(), ...added])]),
+      remove: (...removed) => write(names().filter((name) => !removed.includes(name))),
+      toggle: (name, force = !names().includes(name)) => {
+        write(force ? [...new Set([...names(), name])] : names().filter((other) => other !== name));
+        return force;
+      },
+    };
   }
 
   set className(value) { this.attributes.class = value; }
@@ -32,9 +53,15 @@ export class FakeElement {
   append(...nodes) {
     for (const node of nodes) {
       const child = typeof node === 'string' ? new FakeText(node) : node;
+      if (child.parentElement) child.parentElement.children = child.parentElement.children.filter((other) => other !== child);
       child.parentElement = this;
       this.children.push(child);
     }
+  }
+
+  appendChild(node) {
+    this.append(node);
+    return node;
   }
 
   removeAttribute(name) { delete this.attributes[name]; }
@@ -83,5 +110,5 @@ export function installFakeDocument() {
 /** Текст узла со всеми потомками, как его прочтёт screen reader без aria-hidden. */
 export function readableText(node) {
   if (node.attributes['aria-hidden'] === 'true') return '';
-  return node.textContent + node.children.map(readableText).join('');
+  return node instanceof FakeText ? node.textContent : node.children.map(readableText).join('');
 }

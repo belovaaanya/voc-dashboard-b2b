@@ -124,7 +124,7 @@ test('C-03 positive control: свой tablist и свой стиль таба в
   assert.equal(ownTabStyles('.heatmap tr.is-focused { outline: 0; } .insight-row[aria-pressed="true"] { color: white; }'), false);
 });
 
-test('D-53 таб с кодом: полная подпись в подсказке и скрытым текстом, видимым остаётся код', async () => {
+test('D-53 таб с кодом: подсказка на самом коде, полная подпись скрытым текстом, видимым остаётся код', async () => {
   installFakeDocument();
   const { segmented } = await import(`../${COMPONENT}`);
   const group = segmented({
@@ -134,8 +134,8 @@ test('D-53 таб с кодом: полная подпись в подсказк
     onSelect: () => {},
   });
   const [coded, same, plain] = group.children;
-  assert.equal(coded.textContent, 'АБМ');
-  assert.equal(coded.title, 'Мобильный банк для бизнеса');
-  assert.deepEqual(coded.children.map((child) => [child.attributes.class, child.textContent]), [['visually-hidden', ' — Мобильный банк для бизнеса']]);
-  assert.deepEqual([same.children.length, plain.children.length, plain.title], [0, 0, undefined]);
+  const [code, hidden] = coded.children;
+  assert.deepEqual([coded.title, code.title, code.textContent], [undefined, 'Мобильный банк для бизнеса', 'АБМ']);
+  assert.deepEqual([hidden.attributes.class, hidden.textContent], ['visually-hidden', ' — Мобильный банк для бизнеса']);
+  assert.deepEqual([same, plain].map((tab) => [tab.textContent, tab.children.length, tab.title]), [['X', 1, undefined], ['Y', 1, undefined]]);
 });

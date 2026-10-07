@@ -15,7 +15,7 @@ function tableHead() {
   return head;
 }
 
-function tableRow(item, label) {
+export function tableRow(item, label) {
   const row = element('tr');
   const cell = (value, className) => row.appendChild(element('td', className, value));
   cell(formatDate(item.date));
@@ -81,7 +81,7 @@ export function renderVerbatimTable(block, context) {
   let shown = PAGE_SIZE;
 
   function paint() {
-    const found = searchVerbatimRows(allRows, tableQuery);
+    const found = searchVerbatimRows(allRows, tableQuery, context.label);
     body.replaceChildren(...found.slice(0, shown).map((item) => tableRow(item, context.label)));
     status.textContent = tableCounter(shown, found.length);
     more.hidden = shown >= found.length;

@@ -26,26 +26,25 @@ import {
   valueNode,
 } from './metric-card.js';
 
-/** Заголовок называет срез: канал, а при сужении фильтром — ещё и его; `name` даёт код или полную подпись. */
-function titleOf(state, name, dimensions) {
-  const base = state.channel ? `VOC ${name(CHANNEL_DIMENSION, state.channel)}` : 'VOC канала';
-  const applied = dimensions
-    .map((dimension) => state.filters?.[dimension.key] ?? [])
-    .filter((values) => values.length);
-
-  if (applied.length === 0) return base;
-  const single = state.filters?.segment ?? [];
-  return applied.length === 1 && single.length === 1
-    ? `${base}, ${name('segment', single[0])}`
-    : `${base}, срез по фильтрам`;
+/** Заголовок называет срез: канал, а при сужении одним сегментом — ещё и его; `full` — подписи только названных кодов (D-53). */
+export function titleOf(state, dimensions, label) {
+  const applied = dimensions.filter((dimension) => state.filters?.[dimension.key]?.length);
+  const segment = state.filters?.segment ?? [];
+  const singleSegment = applied.length === 1 && segment.length === 1;
+  const named = [state.channel && [CHANNEL_DIMENSION, state.channel], singleSegment && ['segment', segment[0]]].filter(Boolean);
+  const text = [
+    state.channel ? `VOC ${state.channel}` : 'VOC канала',
+    singleSegment && segment[0],
+    applied.length && !singleSegment && 'срез по фильтрам',
+  ].filter(Boolean).join(', ');
+  return { text, full: named.map(([key, code]) => label(key, code)).join(', ') };
 }
-
-const codeOf = (dimension, code) => code;
 
 export function renderVocChannel(block, context) {
   const { slice, previousSlice, state, period, reference, label, dimensions } = context;
 
-  block.setTitle(titleOf(state, codeOf, dimensions), titleOf(state, label, dimensions));
+  const title = titleOf(state, dimensions, label);
+  block.setTitle(title.text, title.full);
   /* Бейдж живёт в шапке карточки и обязан исчезать вместе с содержимым */
   block.setHead();
   if (slice.length === 0) {

@@ -15,7 +15,7 @@ import { segmented } from './components/segmented.js';
 
 let activePopoverClose = null;
 
-function renderChannels(channels, state, label, onChange) {
+export function renderChannels(channels, state, label, onChange) {
   return segmented({
     label: 'Канал',
     options: channels.map((channel) => ({ value: channel, label: channel, title: label(CHANNEL_DIMENSION, channel) })),
@@ -35,7 +35,7 @@ function renderDivider() {
   return divider;
 }
 
-function filterCaption(dimension, state, label) {
+export function filterCaption(dimension, state, label) {
   const selected = state.filters?.[dimension.key] ?? [];
   const caption = element('span', 'filters__control-label');
   if (!selected.length) caption.textContent = dimension.allCaption;

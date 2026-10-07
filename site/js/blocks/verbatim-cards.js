@@ -61,6 +61,21 @@ function problemCard(item) {
   return card;
 }
 
+const SKELETON_ITEM = { category: '\u00a0', currentShare: 0, shareDelta: 0, quote: '\u00a0', impact: 0, trend: [{ share: 0 }, { share: 0 }] };
+const SKELETON_CARDS = 5;
+
+function skeletonCards() {
+  const list = element('div', 'verbatim-cards');
+  list.setAttribute('aria-hidden', 'true');
+  for (let index = 0; index < SKELETON_CARDS; index += 1) {
+    const card = problemCard(SKELETON_ITEM);
+    card.classList.add('verbatim-card--skeleton');
+    card.removeAttribute('tabindex');
+    list.append(card);
+  }
+  return list;
+}
+
 function unavailable(message, detail) {
   const state = element('div', 'verbatim-unavailable');
   state.setAttribute('role', 'status');
@@ -76,7 +91,8 @@ export function renderVerbatimCards(block, context) {
   }
   if (context.verbatim.status === 'idle') context.requestVerbatim();
   if (context.verbatim.status === 'idle' || context.verbatim.status === 'loading') {
-    block.setState(LOADING);
+    block.setHead({ controls: modeTabs(block, context) });
+    block.setState(LOADING, skeletonCards());
     return;
   }
   if (context.verbatim.status === 'error') {

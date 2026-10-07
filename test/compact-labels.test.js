@@ -1,29 +1,103 @@
 /**
- * Коды в тесных местах (D-53): табы каналов, заголовки метрик, выбранное значение
- * фильтра и ячейки таблицы показывают код, полную подпись несёт withFullLabel.
+ * Коды в тесных местах (D-53): видимым остаётся код, полная подпись — в подсказке
+ * на самом коде и скрытым текстом в имени, без второго прочтения описанием.
  */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+import { installFakeDocument, readableText } from './fake-dom.js';
 
-const COMPACT_PLACES = {
-  'site/js/header.js': [/label: channel, title: label\(CHANNEL_DIMENSION, channel\)/, /textContent: selected\[0\] \}\), label\(dimension\.key, selected\[0\]\)/],
-  'site/js/blocks/voc-segment.js': [/setTitle\(`VOC \$\{code\}`, `VOC \$\{label\(SEGMENT, code\)\}`\)/],
-  'site/js/blocks/voc-channel.js': [/setTitle\(titleOf\(state, codeOf, dimensions\), titleOf\(state, label, dimensions\)\)/],
-  'site/js/blocks/verbatim-table.js': [/withFullLabel\(cell\(item\.channel\), label\('channel', item\.channel\)\)/, /withFullLabel\(cell\(item\.segment\), label\('segment', item\.segment\)\)/],
+installFakeDocument();
+const { element, withFullLabel } = await import('../site/js/dom.js');
+const { createBlock } = await import('../site/js/block.js');
+const { filterCaption, renderChannels } = await import('../site/js/header.js');
+const { titleOf } = await import('../site/js/blocks/voc-channel.js');
+const { vocSegment } = await import('../site/js/blocks/voc-segment.js');
+const { tableRow } = await import('../site/js/blocks/verbatim-table.js');
+
+const LABELS = { channel: { АБМ: 'Мобильный банк для бизнеса' }, segment: { ММБ: 'Малый и микробизнес' } };
+const label = (key, code) => LABELS[key]?.[code] ?? code;
+const SEGMENTS = { key: 'segment', title: 'Сегменты', allCaption: 'Все сегменты' };
+const TRIGGERS = { key: 'trigger', title: 'Триггеры', allCaption: 'Все триггеры' };
+
+/* Что видно глазами: всё, кроме скрытого для screen reader текста */
+const visibleText = (node) => {
+  if (!node.tag) return node.textContent;
+  return node.attributes.class === 'visually-hidden' ? '' : node.children.map(visibleText).join('');
 };
+const titled = (node) => [...(node.title ? [node.title] : []), ...(node.children ?? []).flatMap(titled)];
 
-test('D-53 тесные места показывают код и отдают полную подпись в withFullLabel', () => {
-  for (const [path, patterns] of Object.entries(COMPACT_PLACES)) {
-    for (const pattern of patterns) assert.match(read(path), pattern, `${path}: ${pattern}`);
+function assertCoded(node, code, full) {
+  assert.equal(visibleText(node), code);
+  assert.equal(readableText(node), `${code} — ${full}`);
+  assert.equal(node.title, undefined, 'подсказка на самом узле читается ещё раз описанием');
+  assert.deepEqual(titled(node), [full]);
+}
+
+test('withFullLabel: код остаётся видимым, подпись — в подсказке кода и в имени', () => {
+  assertCoded(withFullLabel(element('button', null, 'АБМ'), 'Мобильный банк для бизнеса'), 'АБМ', 'Мобильный банк для бизнеса');
+});
+
+test('withFullLabel ничего не добавляет, когда подписи нет или она уже видна', () => {
+  for (const [text, full] of [['АБМ', undefined], ['АБМ', ''], ['СБ', 'СБ'], ['VOC СБ', 'СБ']]) {
+    const node = withFullLabel(element('span', null, text), full);
+    assert.deepEqual([readableText(node), titled(node)], [text, []], `${text} / ${full}`);
   }
 });
 
-test('D-53 полная подпись не подменяет код в заголовках метрик', () => {
-  for (const path of ['site/js/blocks/voc-segment.js', 'site/js/blocks/voc-channel.js']) {
-    assert.doesNotMatch(read(path), /setTitle\(`VOC \$\{label\(/, path);
-  }
+test('withFullLabel повторно не дублирует подпись', () => {
+  const node = element('td', null, 'ММБ');
+  withFullLabel(withFullLabel(node, 'Малый и микробизнес'), 'Малый и микробизнес');
+  assertCoded(node, 'ММБ', 'Малый и микробизнес');
+});
+
+test('табы каналов: код на табе, полная подпись канала', () => {
+  const [coded, plain] = renderChannels(['АБМ', 'НИБ'], { channel: 'АБМ' }, label, () => {}).children;
+  assertCoded(coded, 'АБМ', 'Мобильный банк для бизнеса');
+  assert.deepEqual([readableText(plain), titled(plain)], ['НИБ', []]);
+});
+
+test('подпись фильтра: «все», код одного значения, счётчик нескольких', () => {
+  assert.equal(readableText(filterCaption(SEGMENTS, { filters: {} }, label)), 'Все сегменты');
+  assertCoded(filterCaption(SEGMENTS, { filters: { segment: ['ММБ'] } }, label), 'ММБ', 'Малый и микробизнес');
+  const many = filterCaption(SEGMENTS, { filters: { segment: ['ММБ', 'СБ'] } }, label);
+  assert.deepEqual([readableText(many), titled(many)], ['Сегменты: 2', []]);
+});
+
+test('заголовок VOC канала: коды среза, подписи только названных кодов', () => {
+  const cases = [
+    [{ channel: 'АБМ', filters: {} }, { text: 'VOC АБМ', full: 'Мобильный банк для бизнеса' }],
+    [{ channel: 'АБМ', filters: { segment: ['ММБ'] } }, { text: 'VOC АБМ, ММБ', full: 'Мобильный банк для бизнеса, Малый и микробизнес' }],
+    [{ channel: 'АБМ', filters: { segment: ['ММБ'], trigger: ['Вход'] } }, { text: 'VOC АБМ, срез по фильтрам', full: 'Мобильный банк для бизнеса' }],
+    [{ channel: 'АБМ', filters: { segment: ['ММБ', 'СБ'] } }, { text: 'VOC АБМ, срез по фильтрам', full: 'Мобильный банк для бизнеса' }],
+    [{ filters: { trigger: ['Вход'] } }, { text: 'VOC канала, срез по фильтрам', full: '' }],
+  ];
+  for (const [state, expected] of cases) assert.deepEqual(titleOf(state, [SEGMENTS, TRIGGERS], label), expected, JSON.stringify(state));
+});
+
+test('заголовок карточки: setTitle с подписью и без, перерисовка не копит подписи', () => {
+  const block = createBlock({ title: 'VOC канала' });
+  const heading = block.element.querySelector('.card__title');
+  block.setTitle('VOC АБМ, ММБ', 'Мобильный банк для бизнеса, Малый и микробизнес');
+  block.setTitle('VOC АБМ, ММБ', 'Мобильный банк для бизнеса, Малый и микробизнес');
+  assertCoded(heading, 'VOC АБМ, ММБ', 'Мобильный банк для бизнеса, Малый и микробизнес');
+  block.setTitle('Динамика VOC');
+  assert.deepEqual([readableText(heading), titled(heading)], ['Динамика VOC', []]);
+});
+
+test('карточка сегмента: в подписи только название сегмента, без повтора «VOC»', () => {
+  const titles = [];
+  const block = { setHead() {}, setState() {}, setTitle: (...args) => titles.push(args) };
+  const context = { segments: ['ММБ'], state: { filters: {} }, label, select: () => ({ rows: [], previous: [] }), setState() {} };
+  vocSegment(0)(block, context);
+  assert.deepEqual(titles, [['VOC ММБ', 'Малый и микробизнес']]);
+});
+
+test('таблица детализации: канал и сегмент кодами, остальные ячейки без подсказок', () => {
+  const item = { date: '2026-05-31', channel: 'АБМ', segment: 'ММБ', trigger: 'Вход', category: 'Доступ', rating: 5, comment: 'Удобно.' };
+  const cells = tableRow(item, label).children;
+  assertCoded(cells[1], 'АБМ', 'Мобильный банк для бизнеса');
+  assertCoded(cells[2], 'ММБ', 'Малый и микробизнес');
+  assert.deepEqual([cells[3], cells[4], cells[5]].flatMap(titled), []);
 });

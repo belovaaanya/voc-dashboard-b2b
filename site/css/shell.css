@@ -201,7 +201,6 @@ body {
   position: fixed;
   z-index: 20;
   inset: var(--space-6);
-  min-height: 0;
   overflow-y: auto;
 }
 
@@ -240,6 +239,10 @@ body {
 /* Состояние ошибки несёт текст и знак, а не только цвет (D-26) */
 .state--error .state__title {
   color: var(--color-negative);
+}
+
+.state--shaped {
+  padding: 0;
 }
 
 .state__skeleton {

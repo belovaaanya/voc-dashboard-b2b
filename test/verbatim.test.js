@@ -113,6 +113,11 @@ test('VB-4 search SHOULD inspect every visible table field case-insensitively', 
   assert.deepEqual(searchVerbatimRows(rows, 'платЁж').map(({ vocCcode }) => vocCcode), ['A']);
   assert.deepEqual(searchVerbatimRows(rows, 'ниб').map(({ vocCcode }) => vocCcode), ['B']);
   assert.deepEqual(searchVerbatimRows(rows, '').map(({ vocCcode }) => vocCcode), ['A', 'B']);
+
+  const label = (dimension, code) => ({ 'segment:СБ': 'Средний бизнес', 'channel:НИБ': 'Интернет-банк' })[`${dimension}:${code}`] ?? code;
+  assert.deepEqual(searchVerbatimRows(rows, 'средний', label).map(({ vocCcode }) => vocCcode), ['B']);
+  assert.deepEqual(searchVerbatimRows(rows, 'интернет', label).map(({ vocCcode }) => vocCcode), ['B']);
+  assert.deepEqual(searchVerbatimRows(rows, 'средний').map(({ vocCcode }) => vocCcode), [], 'без справочника подписей ищется только код');
 });
 
 test('VB-1 malformed verbatim payload SHOULD fail loudly instead of looking empty', () => {

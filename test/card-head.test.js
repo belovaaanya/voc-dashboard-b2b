@@ -20,7 +20,7 @@ const SHELL_TOKENS = new Set([...TOKENS.matchAll(/(--[\w-]+)\s*:/g)].map(([, nam
 
 const HEAD_PARTS = '(head|title|tools|note|period|action|ai|ai-badge|icon)';
 /* Шапку достают и в обход её классов: атрибутом class и прямым потомком карточки — у карточки их два, шапка и тело */
-const HEAD_PART = new RegExp(`(?<![\\w-])card__${HEAD_PARTS}(?![\\w-])|\\bh2\\b|\\[\\s*class\\b|\\.card(--[\\w-]+)?\\s*>(?!\\s*\\.card__body\\b)`, 'i');
+const HEAD_PART = new RegExp(`(?<![\\w-])card__${HEAD_PARTS}(?![\\w-])|\\bh2\\b|\\[\\s*class\\b[^\\]]*?(?<![a-z])(card|${HEAD_PARTS.slice(1, -1)})(?![a-z])|\\.card(--[\\w-]+)?\\s*>(?!\\s*\\.card__body\\b)`, 'i');
 const SURFACE = /^(background(-[\w-]+)?|border(-[\w-]+)?|padding(-[\w-]+)?|box-shadow)$/;
 const MODIFIER = /^([a-z][\w-]*)?(\.card(--[\w-]+)?)+$/;
 
@@ -99,7 +99,7 @@ test('C-02 positive control: обходы guard шапки обязаны быт
     '.card--metric > :first-child { gap: 0 }',
   ];
   for (const css of head) assert.equal(headOffences(css).length, 1, css);
-  assert.deepEqual(headOffences('.verbatim-card__title-row { gap: 0 } .card__title-row { gap: 0 } .card--x > .card__body { gap: 0 }'), []);
+  assert.deepEqual(headOffences('.verbatim-card__title-row { gap: 0 } .card__title-row { gap: 0 } .card--x > .card__body { gap: 0 } .heatmap [class^="tone-"] { color: red }'), []);
 
   const surface = [
     '.card--x { padding: 0 }',

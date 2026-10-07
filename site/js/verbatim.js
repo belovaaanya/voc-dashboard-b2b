@@ -130,9 +130,10 @@ export function buildVerbatimRows(rows, verbatim) {
     .sort((left, right) => right.date.localeCompare(left.date) || left.vocCcode.localeCompare(right.vocCcode));
 }
 
-export function searchVerbatimRows(rows, query) {
+/* Канал и сегмент видны кодом, а полная подпись — в подсказке (D-53): искать можно и по ней */
+export function searchVerbatimRows(rows, query, label = (dimension, code) => code) {
   const needle = String(query ?? '').trim().toLocaleLowerCase('ru');
   if (!needle) return rows;
-  return rows.filter((row) => Object.values(row)
+  return rows.filter((row) => [...Object.values(row), label('channel', row.channel), label('segment', row.segment)]
     .some((value) => String(value ?? '').toLocaleLowerCase('ru').includes(needle)));
 }

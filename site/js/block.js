@@ -31,8 +31,10 @@ function renderState(state, detail) {
   const wrap = element('div', `state state--${state}`);
   wrap.setAttribute('role', 'status');
 
+  /* Скелет своей композиции блок отдаёт в detail: загрузка тогда не меняет высоту карточки и не сдвигает колонку */
   if (state === LOADING) {
-    wrap.append(element('div', 'state__skeleton'), element('div', 'state__skeleton'));
+    wrap.classList.toggle('state--shaped', Boolean(detail));
+    wrap.append(...(detail ? [detail] : [element('div', 'state__skeleton'), element('div', 'state__skeleton')]));
     wrap.append(element('span', 'visually-hidden', TEXTS[LOADING].title));
     return wrap;
   }
@@ -120,7 +122,6 @@ export function createBlock({ title, modifier }) {
     element: card,
     setTitle(text, full) {
       heading.replaceChildren(...withStars(text));
-      heading.removeAttribute('title');
       withFullLabel(heading, full);
     },
     isExpanded: () => card.classList.contains('is-expanded'),

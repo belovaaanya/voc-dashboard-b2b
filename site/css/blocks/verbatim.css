@@ -1,9 +1,5 @@
 /* ── Прямая речь (D-05, D-17–D-19, D-44, V-23) ─────────────────── */
 
-.card--verbatim {
-  min-height: 217px;
-}
-
 .verbatim-cards {
   display: grid;
   grid-template-columns: repeat(5, minmax(161px, 1fr));
@@ -54,7 +50,7 @@
 .verbatim-card__quote {
   display: -webkit-box;
   overflow: hidden;
-  min-height: 28px;
+  min-height: 2lh;
   margin: 0;
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
@@ -71,6 +67,15 @@
 .verbatim-card__impact strong {
   color: var(--tone);
   font: var(--type-caption-strong);
+}
+
+/* Скелет — те же карточки со скрытым содержимым: высота строки совпадает с загруженной по построению */
+.verbatim-card--skeleton {
+  border-color: transparent;
+}
+
+.verbatim-card--skeleton > * {
+  visibility: hidden;
 }
 
 .verbatim-unavailable {

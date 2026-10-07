@@ -140,7 +140,8 @@ const READY = `(async () => {
 
 function clickByText(label) {
   return `(() => {
-    const target = [...document.querySelectorAll('button, [role=tab]')].find((node) => node.textContent.trim() === ${JSON.stringify(label)});
+    const shown = (node) => [...node.childNodes].map((child) => (child.nodeType === 3 ? child.textContent : child.closest?.('.visually-hidden') ? '' : shown(child))).join('');
+    const target = [...document.querySelectorAll('button, [role=tab]')].find((node) => shown(node).trim() === ${JSON.stringify(label)});
     if (!target) return false;
     target.click();
     return true;
@@ -153,10 +154,13 @@ function collect() {
     const r = node.getBoundingClientRect();
     return { left: r.left + scrollX, top: r.top + scrollY, right: r.right + scrollX, bottom: r.bottom + scrollY };
   };
-  const text = (node) => node.textContent.trim().replace(/\s+/g, ' ').slice(0, 60);
+  /* Видимый текст: скрытая для глаз полная подпись кода (D-53) в отчёт и в поиск таба не попадает */
+  const shown = (node) => [...node.childNodes].map((child) => (child.nodeType === 3 ? child.textContent : child.closest?.('.visually-hidden') ? '' : shown(child))).join('');
+  const text = (node) => shown(node).trim().replace(/\s+/g, ' ').slice(0, 60);
   const blockOf = (node) => {
     const card = node.closest('.card');
-    if (card) return card.querySelector('.card__title')?.textContent.trim() || card.className;
+    const title = card?.querySelector('.card__title');
+    if (card) return (title && text(title)) || card.className;
     return node.closest('#header') ? 'Шапка' : 'страница';
   };
   const visible = (node) => {

@@ -203,8 +203,7 @@ test('AC-28 файлы стилей ищутся рекурсивно и тол�
   rmSync(dir, { recursive: true });
 });
 
-const INDEX = read('site/index.html');
-const ROW_COLUMNS = [...INDEX.matchAll(/<div class="page-row">([\s\S]*?)\n {4}<\/div>/g)]
+const ROW_COLUMNS = [...PAGE.matchAll(/<div class="page-row">([\s\S]*?)\n {4}<\/div>/g)]
   .flatMap(([, row]) => [...row.matchAll(/class="column" id="([\w-]+)"/g)].map(([, id]) => id));
 const fillsIn = (rows, host) => rows.filter((row) => row.includes(`host: '${host}'`) && /card--fill\b/.test(row)).length;
 
@@ -217,4 +216,20 @@ test('C-06 positive control: колонка без card--fill и с двумя c
   const rows = ["{ id: 'a', host: 'main', modifier: 'card--a card--fill' },", "{ id: 'b', host: 'main', modifier: 'card--b card--fill' },"];
   assert.equal(fillsIn(rows, 'main'), 2);
   assert.equal(fillsIn(rows, 'rail-main'), 0);
+});
+
+const BLOCK_STYLES = readdirSync(fileURLToPath(new URL('site/css/blocks/', root))).map((file) => [file, read(`site/css/blocks/${file}`)]);
+
+/* Растягивает карточку только каркас по card--fill: flex у самой карточки в стилях блока обходит «одну на колонку» */
+const cardGrowth = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .filter(([, selector, body]) => selector.split(',').some((part) => /\.card(--[\w-]+)?$/.test(part.trim())) && /(^|[;\s])flex(-grow)?\s*:/.test(body))
+  .map(([, selector]) => selector.trim());
+
+test('C-06 стили блоков не растягивают карточку в обход card--fill', () => {
+  for (const [file, css] of BLOCK_STYLES) assert.deepEqual(cardGrowth(css), [], file);
+});
+
+test('C-06 positive control: flex-grow и flex у карточки ловятся, у её тела — нет', () => {
+  assert.deepEqual(cardGrowth('.card--verbatim { flex-grow: 1; } .x, section.card--a { gap: 0; flex: 1 1 auto; }'), ['.card--verbatim', '.x, section.card--a']);
+  assert.deepEqual(cardGrowth('.card--dynamics .card__body { flex: 1 1 auto; } .card--a { flex-direction: column; }'), []);
 });

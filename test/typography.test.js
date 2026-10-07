@@ -50,7 +50,7 @@ function typeOffences(css) {
 
 const roleSizes = (name) => [...TOKENS.matchAll(new RegExp(`--type-${name}:\\s*\\d+\\s+(\\d+)px`, 'g'))].map(([, size]) => Number(size));
 const ROLES = [...new Set([...TOKENS.matchAll(/--type-([\w-]+):/g)].map(([, name]) => name))];
-const JS_TYPE = /\.style\.(font\w*|lineHeight|letterSpacing|cssText)\b|\.style\s*\[|\bstyle\s*[=:]\s*\\?['"`]|setAttribute\(\s*['"`]style['"`]|['"`](font(-[\w-]+)?|line-height|letter-spacing)['"`]\s*[,:]/;
+const JS_TYPE = /\.style\.(font\w*|lineHeight|letterSpacing|cssText)\b|\.style\s*\[|\.style\s*=(?!=)|\bstyle\s*:\s*\\?['"`][^'"`]*:|<[a-z][^>\n]*\sstyle\s*=|setAttribute\(\s*['"`]style['"`]|['"`](font(-[\w-]+)?|line-height|letter-spacing)['"`]\s*[,:]/;
 
 test('C-01 вне tokens.css шрифт задаётся только ролью: font: var(--type-*) и letter-spacing: var(--tracking-*)', () => {
   for (const [path, css] of STYLE_SOURCES) assert.deepEqual(typeOffences(css), [], path);
@@ -123,5 +123,11 @@ test('C-01 positive control: шрифт из JS в любых кавычках �
     "node.style = 'font-size: 9px';",
   ];
   for (const source of bypasses) assert.match(source, JS_TYPE, source);
-  assert.doesNotMatch("fill.style.setProperty('--distribution-share', `${share}%`);", JS_TYPE);
+  const lawful = [
+    "fill.style.setProperty('--distribution-share', `${share}%`);",
+    "new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 1 });",
+    "const style = 'compact';",
+    'if (style === previous) return;',
+  ];
+  for (const source of lawful) assert.doesNotMatch(source, JS_TYPE, source);
 });
