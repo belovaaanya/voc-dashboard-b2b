@@ -11,6 +11,7 @@ export const CHECKS = {
   'label-clipped': { bug: 'B-03', title: 'подпись значения срезана краем области построения' },
   'series-overflow': { bug: null, title: 'ряды графика выходят за сетку по горизонтали (V-05)' },
   truncated: { bug: null, title: 'текст обрезан многоточием' },
+  'off-role': { bug: null, title: 'стиль текста не совпадает ни с одной типографической ролью (C-01)' },
   'render-error': { bug: null, title: 'блок отрисовался с ошибкой — его измерения не проверены' },
   missing: { bug: null, title: 'нет измеряемых элементов — проверки по ним не сработали бы' },
   baseline: { bug: 'B-08', title: 'базовые линии значений в строке карточек не совпадают' },
@@ -114,6 +115,7 @@ function chartFindings(chart) {
 /* Пустой массив измерений иначе читается как чистый результат: селектор переименовали — гейт зелёный */
 function missingParts(measure, expectContent) {
   const missing = measure.header.length ? [] : ['шапка'];
+  if (!measure.roles) missing.push('роли текста');
   if (!expectContent) return missing;
   if (!measure.charts.length) missing.push('график');
   for (const chart of measure.charts) {
@@ -132,6 +134,10 @@ export function findings(measure, { expectContent = true } = {}) {
   const found = measure.errors.map((block) => ({ check: 'render-error', block, detail: 'карточка в состоянии ошибки' }));
   found.push(...missingParts(measure, expectContent).map((detail) => ({ check: 'missing', block: 'Страница', detail })));
   found.push(...measure.charts.flatMap(chartFindings));
+
+  for (const { block, key, text } of measure.offRole) {
+    found.push({ check: 'off-role', block, detail: `${key} — «${text}»` });
+  }
 
   for (const item of measure.truncated) {
     found.push({ check: 'truncated', block: item.block, detail: `«${item.text}»` });

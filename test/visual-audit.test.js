@@ -21,6 +21,8 @@ function cleanPage(overrides = {}) {
       markers: [{ cx: 10, cy: 90, r: 4, stroke: 2, label: '01.05.26', rect: rect(46, 90, 8, 8) }, { cx: 30, cy: 90, r: 4, stroke: 2, label: '02.05.26', rect: rect(50, 90, 8, 8) }],
     }],
     errors: [],
+    roles: 9,
+    offRole: [],
     truncated: [],
     baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 300 }, { text: '4,87', bottom: 300.4 }] }],
     header: [rect(70, 56, 140, 17), rect(300, 57, 120, 16), rect(500, 57.5, 90, 15)],
@@ -67,6 +69,7 @@ test('каждая проверка ловит свой дефект', () => {
     ['label-clipped', { charts: [{ ...chart, pointLabels: [{ text: '4,91', x: 900, rect: rect(930, 40, 20, 10) }] }] }],
     ['series-overflow', { charts: [{ ...chart, seriesRect: rect(32, -4, 916, 196) }] }],
     ['render-error', { errors: ['Инсайты'] }],
+    ['off-role', { offRole: [{ block: 'Шапка', key: '13.33px / 400 / normal / normal / Arial', text: 'Все сегменты' }] }],
     ['truncated', { truncated: [{ block: 'Главный вывод', text: 'Рост поддерживают: Вход в приложение' }] }],
     ['baseline', { baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 305 }, { text: '4,83', bottom: 279 }] }] }],
     ['header-rows', { header: [rect(70, 56, 140, 17), rect(70, 96, 140, 17)] }],
@@ -94,6 +97,7 @@ test('пропавшие измеряемые элементы — находк�
   assert.deepEqual(missingIn({ baselines: [{ name: 'VOC сегментов', items: [{ text: '4,92', bottom: 300 }] }] }), ['VOC сегментов']);
   assert.deepEqual(missingIn({ header: [] }), ['шапка']);
   assert.deepEqual(missingIn({ rows: [] }), ['строки страницы']);
+  assert.deepEqual(missingIn({ roles: 0 }), ['роли текста']);
 });
 
 test('в пустом состоянии график и метрики не ожидаются, шапка — ожидается', () => {
