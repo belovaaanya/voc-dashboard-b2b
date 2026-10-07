@@ -3,7 +3,7 @@
  * насколько изменение серьёзно и хорошо ли оно. Методика — `docs/calc-core.md`.
  */
 
-import { ABOVE, BELOW, COMPLAINT_DIMENSIONS, VOC_METRIC, compareAnomalies } from './anomalies.js';
+import { ABOVE, BELOW, COMPLAINT_DIMENSIONS, VOC_METRIC, compareAnomalies, tableValue } from './anomalies.js';
 import { BELOW_PLAN } from './plan.js';
 
 export const NEGATIVE = 'negative';
@@ -50,9 +50,13 @@ export function describeAnomaly(anomaly) {
 
 const TONE_RANK = { [NEGATIVE]: 0, [POSITIVE]: 1, [NEUTRAL]: 2 };
 
+/* Строка без оценки агента выше той, которую он сам назвал неважной (`D-51`) */
+const IMPORTANCE_RANK = { high: 0, medium: 1, low: 3 };
+const importanceRank = ({ importance }) => IMPORTANCE_RANK[importance] ?? 2;
+
 /**
- * «Влияние»: падения ниже плана, затем негатив, позитив и нейтральное, внутри — по силе в σ
- * (ровное окно — в конце: у измеримой аномалии |σ| больше ширины коридора). «Хронология» — от свежих дней.
+ * «Влияние»: сначала важность по ответу агента, затем падения ниже плана, негатив, позитив и нейтральное,
+ * внутри — по силе в σ (ровное окно — в конце: у измеримой аномалии |σ| больше ширины коридора).
  */
 export function sortInsights(insights, mode = 'influence') {
   const copy = [...insights];
@@ -60,6 +64,7 @@ export function sortInsights(insights, mode = 'influence') {
   if (mode === 'influence') {
     return copy.sort(
       (left, right) =>
+        importanceRank(left) - importanceRank(right) ||
         Number(right.severity === CRITICAL) - Number(left.severity === CRITICAL) ||
         TONE_RANK[left.tone] - TONE_RANK[right.tone] ||
         Math.abs(right.deviation ?? 0) - Math.abs(left.deviation ?? 0) ||
@@ -67,4 +72,20 @@ export function sortInsights(insights, mode = 'influence') {
     );
   }
   throw new Error(`Режим сортировки не поддерживается: ${mode}`);
+}
+
+const answerKey = ({ date, channel, metric, dimension, item }) => JSON.stringify([date, channel, metric, dimension, item]);
+
+/**
+ * Ответ агента относится к строке, если совпали ключ строки таблицы аномалий и её значение:
+ * ответ на другую выгрузку или опечатка в ключе не подпишут чужие числа (`D-51`).
+ */
+export function attachAgentAnswers(insights, answers, label) {
+  if (!answers?.length) return insights;
+  const byKey = new Map(answers.map((answer) => [answerKey(answer), answer]));
+  return insights.map((insight) => {
+    const answer = byKey.get(answerKey({ ...insight, item: label(insight.dimension, insight.key) }));
+    if (!answer || tableValue(insight) !== tableValue({ metric: insight.metric, value: answer.value })) return insight;
+    return { ...insight, comment: answer.comment, importance: answer.importance };
+  });
 }

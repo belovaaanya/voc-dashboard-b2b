@@ -2,6 +2,7 @@ import { ABOVE, BELOW, VOC_METRIC, anomalyCoverage, detectAnomalies, earliestDat
 import { EMPTY } from '../block.js';
 import { element } from '../dom.js';
 import { formatDate, formatDelta, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
+import { icon } from '../icons.js';
 import {
   COMPLAINT_SUBJECT,
   CRITICAL,
@@ -11,6 +12,7 @@ import {
   VANISHED,
   VOC_SUBJECT,
   VOLUME_SUBJECT,
+  attachAgentAnswers,
   describeAnomaly,
   sortInsights,
 } from '../insights.js';
@@ -63,7 +65,8 @@ function withoutOutageEchoes(anomalies) {
 /** Строка инсайта словами; числа — по правилам дашборда (`D-20`, `D-21`). */
 export function insightText(insight, { label, state }) {
   const isVoc = insight.metric === VOC_METRIC;
-  const title = TITLES[insight.subject][insight.direction][insight.severity];
+  const ai = Boolean(insight.comment);
+  const title = insight.comment ?? TITLES[insight.subject][insight.direction][insight.severity];
   const slice = insight.dimension === 'channel'
     ? (hasFilters(state.filters) ? 'Весь срез' : 'Канал целиком')
     : `${DIMENSION_CAPTION[insight.dimension]}: ${label(insight.dimension, insight.key)}`;
@@ -79,10 +82,12 @@ export function insightText(insight, { label, state }) {
 
   return {
     title,
+    ai,
     detail: [slice, ...notes].join(' · '),
     value,
     delta,
-    sentence: `${formatDate(insight.date)}. ${title}. ${[slice, ...notes].join(', ')}. ${value}, ${delta} к среднему за ${windowDays}`,
+    sentence: `${formatDate(insight.date)}. ${title}${ai ? ' — комментарий AI' : ''}. ${[slice, ...notes].join(', ')}. ` +
+      `${value}, ${delta} к среднему за ${windowDays}`,
   };
 }
 
@@ -100,9 +105,11 @@ function analysisOf(context) {
   const history = historyOf(context);
   const dataEnd = latestDate(rows);
   const anomalies = detectAnomalies({ rows: history, reference, period, channel: state.channel, filters: state.filters, dataEnd });
+  const insights = withoutOutageEchoes(anomalies.filter(({ duplicateOf }) => !duplicateOf)).map(describeAnomaly);
   const analysis = {
     key,
-    insights: withoutOutageEchoes(anomalies.filter(({ duplicateOf }) => !duplicateOf)).map(describeAnomaly),
+    /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */
+    insights: hasFilters(state.filters) ? insights : attachAgentAnswers(insights, reference?.insights, context.label),
     coverage: anomalyCoverage({ rows: history, period, dataEnd }),
   };
   analysisByRows.set(rows, analysis);
@@ -140,10 +147,12 @@ function insightRow(block, context, insight, index) {
   row.setAttribute('aria-label', text.sentence);
 
   const headline = element('span', 'insight-row__headline');
+  const comment = element('span', 'insight-row__comment', text.title);
+  if (text.ai) comment.prepend(icon('sparkle', 'insight-row__ai'));
   headline.append(
     element('span', 'insight-row__dot'),
     element('span', 'insight-row__date', formatDate(insight.date)),
-    element('span', 'insight-row__comment', text.title),
+    comment,
     element('span', 'insight-row__delta', text.delta),
   );
   const detail = element('span', 'insight-row__detail');
@@ -172,23 +181,28 @@ function noAnomalies(context) {
   return state;
 }
 
+/** Пометка AI — только когда на экране есть комментарий агента; комментарий правила посчитан (`D-33`). */
+export function madeByAi(visible) {
+  return visible.some(({ comment }) => Boolean(comment));
+}
+
 export function renderInsights(block, context) {
   block.setTitle('Инсайты');
-  /* Комментарии считает правило, а не агент: AI-пометка им не положена (`D-33`) */
-  block.setHead();
   if (context.slice.length === 0) {
+    block.setHead();
     block.setState(EMPTY);
     return;
   }
 
-  const insights = sortInsights(insightsOf(context), selectedInsightSort);
+  const visible = sortInsights(insightsOf(context), selectedInsightSort).slice(0, VISIBLE_INSIGHTS);
+  block.setHead({ ai: madeByAi(visible) });
   const content = element('div', 'insights');
   content.append(sortControls(block, context));
-  if (insights.length === 0) {
+  if (visible.length === 0) {
     content.append(noAnomalies(context));
   } else {
     const list = element('div', 'insight-list');
-    insights.slice(0, VISIBLE_INSIGHTS).forEach((insight, index) => list.append(insightRow(block, context, insight, index)));
+    visible.forEach((insight, index) => list.append(insightRow(block, context, insight, index)));
     content.append(list);
   }
   block.setContent(content);

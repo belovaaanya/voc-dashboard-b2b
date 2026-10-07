@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, latestDate } from '../site/js/anomalies.js';
+import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, latestDate, tableValue } from '../site/js/anomalies.js';
 import { channelsOf } from '../site/js/dimensions.js';
 import { formatDate, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../site/js/format.js';
 import { createLabels } from '../site/js/labels.js';
@@ -53,10 +53,10 @@ const DIMENSION_TITLE = {
 const DIRECTION_CAPTION = { [BELOW]: 'ниже', [ABOVE]: 'выше' };
 const PLAN_CAPTION = { [IN_PLAN]: 'в плане', [ABOVE_PLAN]: 'выше плана', [BELOW_PLAN]: 'ниже плана' };
 
-/* VOC — как на дашборде (`D-21`), частотность — целое значение и десятые среднего (`D-47`) */
+/* Уровни VOC — как на дашборде (`D-21`), частотности — десятые (`D-47`) */
 const SHAPES = {
-  voc: { value: roundVoc, level: roundVoc, delta: roundDelta },
-  frequency: { value: (value) => value, level: roundFrequency, delta: roundFrequency },
+  voc: { level: roundVoc, delta: roundDelta },
+  frequency: { level: roundFrequency, delta: roundFrequency },
 };
 
 export function buildAnomalyTable({ rows, reference, period, dataEnd = latestDate(rows) }) {
@@ -77,7 +77,7 @@ function tableRow(anomaly, label) {
     metric: anomaly.metric,
     dimension: anomaly.dimension,
     item: label(anomaly.dimension, anomaly.key),
-    value: shape.value(anomaly.value),
+    value: tableValue(anomaly),
     mean_10d: shape.level(anomaly.mean),
     std_10d: shape.level(anomaly.std),
     band_low: shape.level(anomaly.low),

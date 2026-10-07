@@ -7,6 +7,7 @@ import { breakdown, UNLABELLED } from './breakdown.js';
 import { DIMENSIONS } from './dimensions.js';
 import { MARKS } from './metrics.js';
 import { planFor, planForSlice, planStatus } from './plan.js';
+import { roundVoc } from './round.js';
 import { buildTimeSeries } from './timeseries.js';
 
 export const ANOMALY_WINDOW_DAYS = 10;
@@ -220,6 +221,11 @@ export function anomalyCoverage({ rows, period, dataEnd = latestDate(rows) }) {
     workingDays: days.filter((day) => day >= period.from).length,
     evaluatedDays: days.filter((day, index) => day >= period.from && index >= ANOMALY_MIN_WINDOW_VALUES).length,
   };
+}
+
+/** Значение строки таблицы аномалий: VOC — как на дашборде (`D-21`), частотность — целое число оценок. */
+export function tableValue({ metric, value }) {
+  return metric === VOC_METRIC ? roundVoc(value) : value;
 }
 
 export function latestDate(rows) {

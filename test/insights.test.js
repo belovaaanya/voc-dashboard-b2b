@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { ABOVE, BELOW, detectAnomalies } from '../site/js/anomalies.js';
 import { focusedContext } from '../site/js/blocks/antidrivers.js';
-import { insightText, insightsOf, noAnomaliesText } from '../site/js/blocks/insights.js';
+import { insightText, insightsOf, madeByAi, noAnomaliesText } from '../site/js/blocks/insights.js';
 import { DIMENSIONS } from '../site/js/dimensions.js';
 import {
   COMPLAINT_SUBJECT,
@@ -17,6 +17,7 @@ import {
   VANISHED,
   VOC_SUBJECT,
   VOLUME_SUBJECT,
+  attachAgentAnswers,
   describeAnomaly,
   sortInsights,
 } from '../site/js/insights.js';
@@ -118,6 +119,7 @@ test('INS-4 row text SHOULD say date, comment, slice and value in the customer w
   const critical = insightText(describeAnomaly(anomaly({ planStatus: 'below', streak: 3 })), plain);
   assert.deepEqual(critical, {
     title: 'Критическое снижение ниже плана',
+    ai: false,
     detail: `Канал целиком · 3 рабочих дня подряд · 4${NBSP}оценки`,
     value: 'VOC 4,25',
     delta: '-0,53',
@@ -324,4 +326,59 @@ test('INS-12 vanished slices SHOULD stay visible when the whole-slice row stays 
 
   assert.equal(find(insights, 'frequency', 'channel'), undefined, 'весь срез остался в широком коридоре');
   assert.ok(onFriday.some(({ dimension, key, severity }) => dimension === 'segment' && key === 'ММБ' && severity === VANISHED), 'пропажа ММБ видна');
+});
+
+const answer = (overrides = {}) => ({
+  date: '2026-05-01', channel: 'АБМ', metric: 'voc', dimension: 'channel', item: 'Мобильный банк', value: 4.25,
+  comment: 'Просели платежи', importance: 'high', ...overrides,
+});
+const bankLabel = createLabels({ labels: { channel: { АБМ: 'Мобильный банк' } } });
+
+test('INS-13 agent answer SHOULD attach by table key, label and value, and nothing else (D-51)', () => {
+  const insights = [describeAnomaly(anomaly({ value: 4.2512 }))];
+  const [attached] = attachAgentAnswers(insights, [answer()], bankLabel);
+  assert.deepEqual([attached.comment, attached.importance], ['Просели платежи', 'high'], 'значение сравнивается с округлением таблицы');
+
+  for (const [overrides, why] of [
+    [{ value: 4.26 }, 'ответ на другие числа'],
+    [{ item: 'АБМ' }, 'item — подпись, а не код'],
+    [{ date: '2026-05-04' }, 'другой день'],
+    [{ metric: 'frequency' }, 'другая метрика'],
+  ]) {
+    assert.equal(attachAgentAnswers(insights, [answer(overrides)], bankLabel)[0].comment, undefined, why);
+  }
+  assert.equal(attachAgentAnswers(insights, undefined, bankLabel), insights, 'без листа insights — комментарий правила');
+
+  const frequency = [describeAnomaly(anomaly({ metric: 'frequency', dimension: 'problem', key: 'Выписка', value: 3, direction: ABOVE }))];
+  const answered = attachAgentAnswers(frequency, [answer({ metric: 'frequency', dimension: 'problem', item: 'Выписка', value: 3 })], bankLabel);
+  assert.equal(answered[0].comment, 'Просели платежи');
+});
+
+test('INS-14 influence SHOULD follow agent importance first, unrated above low (D-51)', () => {
+  const rated = (importance, extra = {}) => ({ ...describeAnomaly(anomaly(extra)), importance, comment: importance && 'вывод' });
+  const order = sortInsights([
+    rated('low', { planStatus: 'below' }),
+    rated(undefined, { planStatus: 'below' }),
+    rated('medium', { deviation: -1.5 }),
+    rated('high', { deviation: -1.5, direction: ABOVE }),
+  ], 'influence');
+  assert.deepEqual(order.map(({ importance }) => importance ?? 'none'), ['high', 'medium', 'none', 'low']);
+
+  const text = insightText(rated('high'), plain);
+  assert.deepEqual([text.title, text.ai], ['вывод', true]);
+  assert.match(text.sentence, /вывод — комментарий AI/);
+  assert.equal(madeByAi([describeAnomaly(anomaly())]), false, 'комментарий правила пометку не включает (D-33)');
+  assert.equal(madeByAi([describeAnomaly(anomaly()), rated('low')]), true);
+});
+
+test('INS-15 block SHOULD use agent answers only without filters: they were given on unfiltered numbers', () => {
+  const channel = find(insightsOf(contextFor()), 'voc', 'channel');
+  const withAnswers = { ...reference, insights: [answer({ item: 'АБМ', value: channel.value })] };
+  const plainContext = { ...contextFor(), reference: withAnswers, label: createLabels(withAnswers) };
+  const fresh = (filters) => insightsOf({ ...plainContext, rows: [...exportRows], state: { channel: 'АБМ', filters, focus: null }, select: createSelector({ rows: exportRows, state: { channel: 'АБМ', filters }, period, dimensions: DIMENSIONS, reference: withAnswers }) });
+
+  assert.equal(find(fresh({}), 'voc', 'channel').comment, 'Просели платежи');
+  const both = find(fresh({ segment: ['ММБ', 'СБ'] }), 'voc', 'channel');
+  assert.equal(both.value, channel.value, 'фильтр на оба сегмента не меняет чисел');
+  assert.equal(both.comment, undefined, 'но ответ давался без фильтра');
 });

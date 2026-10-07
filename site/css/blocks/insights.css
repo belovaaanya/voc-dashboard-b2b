@@ -94,6 +94,14 @@
   overflow-wrap: anywhere;
 }
 
+.insight-row__ai {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  margin-inline-end: var(--space-1);
+  color: var(--color-text-tertiary);
+  vertical-align: -0.0625em;
+}
+
 .insight-row__delta,
 .insight-row__value {
   flex: 0 0 auto;

@@ -36,15 +36,16 @@ test('INS-6 positive control: missing graph state update MUST fail the link guar
   assert.throws(() => assertLinkedSelection(MAIN, broken, ANTIDRIVERS));
 });
 
-test('INS-7 rows SHOULD show date, comment, slice and value, without an AI mark on rule-made comments (D-16, D-33, D-49, V-30)', () => {
+test('INS-7 rows SHOULD show date, comment, slice and value; the AI mark SHOULD follow agent comments only (D-16, D-33, D-49, D-51, V-30)', () => {
   const source = read('site/js/blocks/insights.js');
   assert.match(source, /Инсайты/);
   assert.match(source, /formatDate/);
   assert.match(source, /insightText/);
   assert.match(source, /aria-pressed/);
-  assert.match(source, /block\.setHead\(\)/);
+  assert.match(source, /block\.setHead\(\{ ai: madeByAi\(visible\) \}\)/);
+  assert.match(source, /slice\.length === 0\) \{\s*block\.setHead\(\);/, 'пустой срез гасит пометку');
+  assert.match(source, /icon\('sparkle', 'insight-row__ai'\)/, 'комментарий агента в строке — значком AI каркаса');
   assert.match(source, /insight-row--\$\{insight\.tone\}/, 'цвет строки — тон, а не то, что считает трек');
-  assert.doesNotMatch(source, /ai: true|Сделано с AI/, 'комментарии считает правило, а не агент (D-33)');
   assert.match(CSS, /\.insight-row:hover/);
   assert.match(CSS, /\.insight-row:focus-visible/);
   for (const tone of ['negative', 'positive', 'neutral']) {

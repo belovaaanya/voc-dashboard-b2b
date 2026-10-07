@@ -237,7 +237,7 @@ def check_labels(extract: Extract) -> list[str]:
 def check_insight_rows(extract: Extract) -> list[str]:
     """Строка ответа агента обязана ссылаться на строку таблицы аномалий.
 
-    Дашборд сопоставляет ответ с аномалией по ключу и значению (`D-49`): строка с
+    Дашборд сопоставляет ответ с аномалией по ключу и значению (`D-51`): строка с
     опечаткой в ключе не упадёт в браузере, а молча останется без комментария.
     """
     problems = []
@@ -658,7 +658,7 @@ def check_label_gaps(extract: Extract) -> list[str]:
 
 
 def check_agent_sample(extract: Extract) -> list[str]:
-    """Без ответа агента на Pages не видно, как его комментарий заменяет правило (`D-49`)."""
+    """Без ответа агента на Pages не видно, как его комментарий заменяет правило (`D-51`)."""
     days = {row.date.isoformat() for row in extract.insights if row.date}
     return [] if DIP_DAY in days else [f"в листе insights нет ответа агента на просадку {DIP_DAY}"]
 
