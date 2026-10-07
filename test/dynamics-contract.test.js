@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
 const DYNAMICS = read('site/js/blocks/dynamics.js');
-const CSS = read('site/css/blocks.css');
+const CSS = read('site/css/blocks/dynamics.css');
 const HTML = read('site/index.html');
 const previousLineIsDotted = (css) => assert.match(css, /\.chart-line--previous\s*\{[^}]*stroke-dasharray/s);
 

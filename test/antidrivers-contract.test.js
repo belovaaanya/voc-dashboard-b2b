@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
-const CSS = read('site/css/blocks.css');
+const CSS = read('site/css/blocks/antidrivers.css');
 
 function assertThreeStopHeatmap(css) {
   assert.match(css, /\.heatmap-cell--bad[^}]*var\(--color-scale-bad\)/s);

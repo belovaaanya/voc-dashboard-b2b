@@ -70,6 +70,9 @@ async function launchChrome() {
   const profile = await mkdtemp(path.join(tmpdir(), 'visual-audit-'));
   const chrome = spawn(CHROME, [
     '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+    /* Детерминированный растр: снимки сравниваются попиксельно (slice-gate) */
+    '--force-color-profile=srgb', '--disable-lcd-text', '--font-render-hinting=none', '--disable-font-subpixel-positioning', '--disable-partial-raster',
+    '--run-all-compositor-stages-before-draw', '--disable-threaded-animation', '--disable-threaded-scrolling',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank',
   ], { stdio: 'ignore' });
   const exited = new Promise((resolve) => {

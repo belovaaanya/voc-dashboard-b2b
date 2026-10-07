@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
 const HTML = read('site/index.html');
-const CSS = read('site/css/blocks.css');
+const CSS = read('site/css/blocks/verbatim.css');
 
 function assertDetailColumns(source) {
   assert.match(source, /\['Дата', 'Канал', 'Сегмент', 'Триггер', 'Категория', 'Оценка', 'Комментарий'\]/);
