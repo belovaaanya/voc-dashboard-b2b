@@ -63,10 +63,10 @@ body {
   flex-grow: 1;
 }
 
-/* Пропорция большой карточки к малым — 356:216 из design-spec §3 */
+/* Большая карточка к малой — 1.4 : 1, а не 356 : 216 макета: так значение и объём малой карточки стоят рядом и на 1280 (B-09) */
 .metrics-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
   gap: var(--gap-card);
   align-items: stretch;
 }

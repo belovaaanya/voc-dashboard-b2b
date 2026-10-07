@@ -17,7 +17,7 @@ import { appendAll, element } from '../dom.js';
 import { formatVoc } from '../format.js';
 import { voc, vocDelta } from '../metrics.js';
 import { withFilter } from '../url-state.js';
-import { countNode, deltaNode, sufficiencyNode, trendDotNode, valueNode } from './metric-card.js';
+import { countNode, leadNode, sufficiencyNode, trendDotNode, valueNode } from './metric-card.js';
 
 const SEGMENT = 'segment';
 
@@ -67,8 +67,8 @@ function render(block, context, index) {
 
   const bottom = appendAll(element('span', 'metric__row metric__row--segment'), valueNode(formatVoc(voc(rows))), countNode(rows.length));
 
-  /* Пометка выборки идёт под значением и объёмом: рядом с объёмом она переплетается с ним */
-  appendAll(toggle, deltaNode(delta, undefined, 'metric__lead'), bottom, sufficiencyNode(rows));
+  /* Пометка выборки — под дельтой, а не под значением: значение стоит на общей нижней линии строки (B-08) */
+  appendAll(toggle, leadNode(delta), sufficiencyNode(rows), bottom);
 
   block.setContent(toggle);
 }

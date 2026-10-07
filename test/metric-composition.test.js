@@ -1,0 +1,41 @@
+/**
+ * Композиция сегментной карточки (E-03): слот дельты есть и без сравнения, пометка выборки
+ * стоит под дельтой, значение и объём — последней строкой, на общей нижней линии.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { installFakeDocument, readableText } from './fake-dom.js';
+import { ratingsWithMarks } from './helpers/ratings.js';
+
+installFakeDocument();
+const { leadNode } = await import('../site/js/blocks/metric-card.js');
+const { vocSegment } = await import('../site/js/blocks/voc-segment.js');
+
+const classes = (node) => node.attributes.class.split(' ');
+
+test('слот дельты без сравнения пуст и скрыт от screen reader, но остаётся в композиции (B-07)', () => {
+  const empty = leadNode(null);
+  assert.ok(classes(empty).includes('metric__lead') && classes(empty).includes('metric__lead--empty'));
+  assert.deepEqual([empty.attributes['aria-hidden'], readableText(empty).trim()], ['true', '']);
+  const shown = leadNode(0.09);
+  assert.ok(classes(shown).includes('metric__lead') && !classes(shown).includes('metric__lead--empty'));
+  assert.equal(shown.attributes['aria-hidden'], undefined);
+});
+
+function renderSegment(rows, previous) {
+  let content = null;
+  const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+  const context = { segments: ['КИБ'], state: { filters: {} }, label: (key, code) => code, select: () => ({ rows, previous }), setState() {} };
+  vocSegment(0)(block, context);
+  return content.children.map((child) => classes(child).find((name) => name.startsWith('metric__')));
+}
+
+test('малая выборка: дельта, под ней пометка, значение и объём — последней строкой (B-08)', () => {
+  assert.deepEqual(renderSegment(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5])), ['metric__lead', 'metric__warning', 'metric__row']);
+});
+
+test('без предыдущего периода слот дельты остаётся, строка значения — та же последняя', () => {
+  assert.deepEqual(renderSegment(ratingsWithMarks(Array(200).fill(5)), []), ['metric__lead', 'metric__row']);
+});

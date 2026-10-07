@@ -64,6 +64,15 @@ export function deltaNode(value, shape = DELTA_SHAPES.voc, className, growth = G
   return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className });
 }
 
+/** Слот дельты под шапкой есть всегда: без сравнения он пуст, но держит высоту — композиция карточки не перестраивается (B-07). */
+export function leadNode(value, shape = DELTA_SHAPES.voc, growth = GROWTH.good) {
+  const node = deltaNode(value, shape, 'metric__lead', growth);
+  if (node) return node;
+  const empty = delta({ text: '\u00a0', direction: 'flat', arrow: false, className: 'metric__lead metric__lead--empty' });
+  empty.setAttribute('aria-hidden', 'true');
+  return empty;
+}
+
 /** Точка тренда в шапке — из макета (`V-24`), только у карточки с дельтой того же направления. */
 export function trendDotNode(value, shape = DELTA_SHAPES.voc, growth = GROWTH.good) {
   const direction = trendOf(shape.round(value));
