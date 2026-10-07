@@ -114,7 +114,7 @@
 
   /* Радиусы */
   --radius-card: 20px;
-  --radius-card-nested: 12px;
+  --radius-card-nested: 8px;
   --radius-control: 10px;
   --radius-action: 8px;
   --radius-pill: 999px;

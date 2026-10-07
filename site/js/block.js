@@ -49,20 +49,22 @@ const AI_LABEL = 'Сделано с AI';
 
 const listOf = (value) => (value === null || value === undefined ? [] : [value].flat());
 
+/* Подсказка периода видна мышью в title, а screen reader читает её скрытым текстом */
 function periodNode({ from, to, title }) {
   const node = element('span', 'card__period');
-  node.setAttribute('aria-label', `Период: ${formatDateRange(from, to)}`);
-  if (title) node.title = title;
-  node.append(icon('calendar', 'card__icon'), element('span', null, formatDateRange(from, to)));
+  node.append(icon('calendar', 'card__icon'), element('span', 'visually-hidden', 'Период: '), element('span', null, formatDateRange(from, to)));
+  if (title) {
+    node.title = title;
+    node.append(element('span', 'visually-hidden', `. ${title}`));
+  }
   return node;
 }
 
-function actionNode({ id, label, icon: name, pressed, onClick }) {
+function actionNode({ id, label, icon: name, onClick }) {
   const button = element('button', 'card__action');
   button.type = 'button';
   button.dataset.action = id;
   button.setAttribute('aria-label', label);
-  if (pressed !== undefined) button.setAttribute('aria-pressed', String(pressed));
   button.append(icon(name, 'card__icon'));
   button.addEventListener('click', onClick);
   return button;
@@ -76,8 +78,28 @@ function aiNode() {
   return node;
 }
 
+/* Развёрнутая карточка — модальный слой (D-32): остальная страница инертна и не прокручивается */
+function setPageInert(card, inert) {
+  for (let node = card; node.parentElement && node !== document.body; node = node.parentElement) {
+    for (const sibling of node.parentElement.children) {
+      if (sibling !== node) sibling.inert = inert;
+    }
+  }
+  document.documentElement.classList.toggle('has-expanded-card', inert);
+}
+
 export function createBlock({ title, modifier }) {
   const card = element('section', modifier ? `card ${modifier}` : 'card');
+  let collapseOnEscape = null;
+
+  /* Свернуть можно и Escape: onCollapse перерисовывает блок, чтобы кнопка в шапке сменилась */
+  function setExpanded(expanded, onCollapse) {
+    if (collapseOnEscape) document.removeEventListener('keydown', collapseOnEscape);
+    collapseOnEscape = expanded ? (event) => event.key === 'Escape' && onCollapse() : null;
+    if (collapseOnEscape) document.addEventListener('keydown', collapseOnEscape);
+    card.classList.toggle('is-expanded', expanded);
+    setPageInert(card, expanded);
+  }
 
   const head = element('div', 'card__head');
   const heading = element('h2', 'card__title', title);
@@ -92,10 +114,9 @@ export function createBlock({ title, modifier }) {
     setTitle(text) {
       heading.textContent = text;
     },
-    /*
-      Шапка собирается целиком при каждой отрисовке: вызов без аргументов гасит прошлую.
-      Порядок слотов один на все карточки — как в шапке макета (Figma 3204:2866)
-    */
+    isExpanded: () => card.classList.contains('is-expanded'),
+    setExpanded,
+    /* Вызов без аргументов гасит прошлую шапку; порядок слотов — как в шапке макета (Figma 3204:2866) */
     setHead({ note, period, controls, actions, ai } = {}) {
       const focusedAction = tools.contains(document.activeElement) ? document.activeElement.dataset.action : undefined;
       tools.replaceChildren(
@@ -107,7 +128,9 @@ export function createBlock({ title, modifier }) {
       );
       if (focusedAction) tools.querySelector(`[data-action="${focusedAction}"]`)?.focus();
     },
+    /* Служебное состояние без кнопки «Свернуть» не оставляет карточку развёрнутой */
     setState(state, detail) {
+      if (card.classList.contains('is-expanded')) setExpanded(false);
       body.replaceChildren(
         state === READY ? element('p', 'placeholder', detail) : renderState(state, detail),
       );

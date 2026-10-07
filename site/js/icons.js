@@ -10,8 +10,10 @@ const PATHS = {
 
 const SPARKLE = 'M8 2 9.3 6.7 14 8 9.3 9.3 8 14 6.7 9.3 2 8 6.7 6.7Z';
 
-export function icon(name, className = 'icon') {
-  const svg = svgNode('svg', className, { viewBox: '0 0 16 16', 'aria-hidden': 'true', focusable: 'false' });
+/* Размер по умолчанию — сетка иконки: без класса svg не растягивается на весь контейнер */
+export function icon(name, className = null) {
+  if (name !== 'sparkle' && !PATHS[name]) throw new Error(`Нет иконки «${name}»`);
+  const svg = svgNode('svg', className, { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': 'true', focusable: 'false' });
   if (name === 'sparkle') {
     svg.append(svgNode('path', null, { d: SPARKLE, fill: 'currentColor' }));
     return svg;

@@ -50,9 +50,9 @@ export function tableCounter(shown, total) {
   return `Показано ${formatCount(Math.min(shown, total))} из ${formatCount(total)}`;
 }
 
+/* Поиск появляется вместе с данными: введённое во время загрузки потерялось бы при перерисовке */
 export function renderVerbatimTable(block, context) {
-  const { search, input } = searchControl();
-  block.setHead({ controls: search });
+  block.setHead();
   if (context.slice.length === 0) {
     block.setState(EMPTY);
     return;
@@ -72,6 +72,8 @@ export function renderVerbatimTable(block, context) {
     block.setContent(element('p', 'state__title', 'В выбранном срезе нет клиентских комментариев'));
     return;
   }
+  const { search, input } = searchControl();
+  block.setHead({ controls: search });
 
   const wrap = element('div', 'verbatim-detail');
   const status = element('p', 'verbatim-detail__status');

@@ -235,11 +235,3 @@
   pointer-events: none;
   white-space: nowrap;
 }
-
-.card--dynamics.is-expanded {
-  position: fixed;
-  z-index: 20;
-  inset: var(--space-6);
-  min-height: 0;
-  background: var(--color-bg);
-}

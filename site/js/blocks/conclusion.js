@@ -52,7 +52,7 @@ function flatConclusion() {
 }
 
 export function renderConclusion(block, context) {
-  block.setHead({ ai: true });
+  block.setHead();
   if (context.slice.length === 0) {
     block.setState(EMPTY);
     return;
@@ -68,5 +68,6 @@ export function renderConclusion(block, context) {
   if (conclusion.positive.length) list.append(summaryRow('positive', conclusion.positive, context));
   if (conclusion.negative.length) list.append(summaryRow('negative', conclusion.negative, context));
   if (!list.childElementCount) list.append(flatConclusion());
+  block.setHead({ ai: true });
   block.setContent(list);
 }

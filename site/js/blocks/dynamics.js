@@ -36,16 +36,18 @@ function scaleTabs(block, context, scale) {
 }
 
 function expandAction(block, context) {
-  const expanded = block.element.classList.contains('is-expanded');
+  const expanded = block.isExpanded();
+  const setExpanded = (value) => {
+    block.setExpanded(value, () => setExpanded(false));
+    renderDynamics(block, context);
+  };
+  /* Escape сворачивает с контекстом последней отрисовки, а не той, в которой карточку развернули */
+  if (expanded) block.setExpanded(true, () => setExpanded(false));
   return {
     id: 'expand',
     label: expanded ? 'Свернуть график' : 'Развернуть график',
     icon: expanded ? 'collapse' : 'expand',
-    pressed: expanded,
-    onClick: () => {
-      block.element.classList.toggle('is-expanded');
-      renderDynamics(block, context);
-    },
+    onClick: () => setExpanded(!expanded),
   };
 }
 

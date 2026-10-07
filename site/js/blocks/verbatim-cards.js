@@ -78,7 +78,7 @@ function unavailable(message, detail) {
 }
 
 export function renderVerbatimCards(block, context) {
-  block.setHead({ controls: modeTabs(block, context), ai: true });
+  block.setHead();
   if (context.slice.length === 0) {
     block.setState(EMPTY);
     return;
@@ -100,7 +100,9 @@ export function renderVerbatimCards(block, context) {
     context.verbatim.data,
     selectedMode,
   );
+  /* Табы остаются и у пустого режима: иначе из него не вернуться */
   if (!cards.length) {
+    block.setHead({ controls: modeTabs(block, context) });
     block.setContent(unavailable(
       selectedMode === 'emerging' ? 'Новых тем в этом периоде нет' : 'Нет размеченной прямой речи',
       'Для выбранного среза нет комментариев с категорией проблемы.',
@@ -110,5 +112,6 @@ export function renderVerbatimCards(block, context) {
 
   const list = element('div', 'verbatim-cards');
   for (const item of cards) list.append(problemCard(item));
+  block.setHead({ controls: modeTabs(block, context), ai: true });
   block.setContent(list);
 }

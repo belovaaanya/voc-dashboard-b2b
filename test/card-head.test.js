@@ -13,53 +13,65 @@ const listed = (dir, extension) => readdirSync(new URL(dir, root), { recursive: 
   .filter((file) => file.endsWith(extension))
   .map((file) => `${dir}${file}`);
 
-const SHELL_STYLES = ['site/css/shell.css', 'site/css/tokens.css'];
-const BLOCK_STYLES = listed('site/css/', '.css').filter((path) => !SHELL_STYLES.includes(path));
+const TOKENS = read('site/css/tokens.css');
+const BLOCK_STYLES = listed('site/css/blocks/', '.css');
 const BLOCK_MODULES = listed('site/js/blocks/', '.js');
+const SHELL_TOKENS = new Set([...TOKENS.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name));
 
-const HEAD_PART = /(^|[\s,>+~(])\.card__(head|title|tools|note|period|action|ai|ai-badge|icon)\b/;
+const HEAD_PARTS = '(head|title|tools|note|period|action|ai|ai-badge|icon)';
+const HEAD_PART = new RegExp(`(?<![\\w-])card__${HEAD_PARTS}(?![\\w-])|\\bh2\\b`);
 const SURFACE = /^(background(-[\w-]+)?|border(-[\w-]+)?|padding(-[\w-]+)?|box-shadow)$/;
+const MODIFIER = /^([a-z][\w-]*)?(\.card(--[\w-]+)?)+$/;
+
+const stripComments = (source) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 function rules(css) {
-  return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  return [...stripComments(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .map(([, selector, body]) => [selector.trim().replace(/\s+/g, ' '), body]);
 }
+
+/* Последняя декларация блока бывает без «;» */
+const declarations = (body) => [...body.matchAll(/([\w-]+)\s*:\s*([^;]+)(?:;|$)/g)].map(([, property, value]) => [property.toLowerCase(), value.trim()]);
 
 function headOffences(css) {
   return rules(css).filter(([selector]) => HEAD_PART.test(selector)).map(([selector]) => selector);
 }
 
 /* Модификатор карточки без состояния не меняет поверхность; состояния (.is-expanded, :has) — могут */
+const isModifier = (selector) => selector.split(',').some((part) => MODIFIER.test(part.trim()) && part.includes('.card--'));
+
 function surfaceOffences(css) {
-  return rules(css)
-    .filter(([selector]) => selector.split(',').some((part) => /^\.card--[\w-]+$/.test(part.trim())))
-    .flatMap(([selector, body]) => [...body.matchAll(/([\w-]+)\s*:\s*([^;]+);/g)]
-      .filter(([, property]) => SURFACE.test(property))
-      .map(([, property, value]) => `${selector} { ${property}: ${value.trim()} }`));
+  return rules(css).flatMap(([selector, body]) => declarations(body)
+    .filter(([property]) => SHELL_TOKENS.has(property) || (isModifier(selector) && SURFACE.test(property)))
+    .map(([property, value]) => `${selector} { ${property}: ${value} }`));
 }
 
 function headerSourceOffences(source) {
-  return [
+  const code = stripComments(source);
+  const offences = [
     [/setNote\(/, 'setNote вместо setHead'],
-    [/['"`\s]card__/, 'класс шапки каркаса в блоке'],
+    [new RegExp(`(?<![\\w-])card__${HEAD_PARTS}(?![\\w-])|['"\`]__${HEAD_PARTS}\\b`), 'класс шапки каркаса в блоке'],
     [/Сделано с AI|✦/, 'своя метка AI'],
-  ].filter(([pattern]) => pattern.test(source)).map(([, offence]) => offence);
+  ].filter(([pattern]) => pattern.test(code)).map(([, offence]) => offence);
+  const draws = /block\.(setContent|setState)\(/.test(code);
+  if (draws && !/block\.setHead\(/.test(code)) offences.push('рисует блок без setHead');
+  return offences;
 }
+
+test('C-02 guard читает стили и модули блоков', () => {
+  assert.ok(BLOCK_STYLES.length > 0 && BLOCK_MODULES.length > 0, `стилей ${BLOCK_STYLES.length}, модулей ${BLOCK_MODULES.length}`);
+});
 
 test('C-02 стили блоков не переопределяют шапку карточки', () => {
   for (const path of BLOCK_STYLES) assert.deepEqual(headOffences(read(path)), [], path);
 });
 
-test('C-02 модификатор карточки не меняет её поверхность: рамка, фон, отступ и тень — из каркаса', () => {
+test('C-02 модификатор карточки не меняет её поверхность, блоки не переопределяют токены каркаса', () => {
   for (const path of BLOCK_STYLES) assert.deepEqual(surfaceOffences(read(path)), [], path);
 });
 
 test('C-02 блоки собирают шапку только через setHead', () => {
-  for (const path of BLOCK_MODULES) {
-    const source = read(path);
-    assert.deepEqual(headerSourceOffences(source), [], path);
-    if (/export function render/.test(source)) assert.match(source, /block\.setHead\(/, path);
-  }
+  for (const path of BLOCK_MODULES) assert.deepEqual(headerSourceOffences(read(path)), [], path);
 });
 
 test('C-02 positive control: переопределение заголовка, отступ модификатора и своя метка AI обязаны быть пойманы', () => {
@@ -73,4 +85,29 @@ test('C-02 positive control: переопределение заголовка, 
     ['setNote вместо setHead', 'класс шапки каркаса в блоке', 'своя метка AI'],
   );
   assert.deepEqual(headerSourceOffences("block.setHead({ ai: true }); element('div', 'verbatim-card__head');"), []);
+});
+
+test('C-02 positive control: обходы guard шапки обязаны быть пойманы', () => {
+  const head = ['.card--x [class~=card__title] { color: red }', '.card--x h2 { color: red }', '.card--x :is(.card__tools) { gap: 0 }'];
+  for (const css of head) assert.equal(headOffences(css).length, 1, css);
+  assert.deepEqual(headOffences('.verbatim-card__title-row { gap: 0 } .card__title-row { gap: 0 }'), []);
+
+  const surface = [
+    '.card--x { padding: 0 }',
+    '.card.card--x { padding: 0; }',
+    'section.card--x { border: 0; }',
+    '.card--metric.card--metric-big { background: red; }',
+    '.card--x { --card-surface: none; }',
+    '.verbatim-list { --color-card-border: transparent; }',
+  ];
+  for (const css of surface) assert.equal(surfaceOffences(css).length, 1, css);
+  assert.deepEqual(surfaceOffences('.card--x:hover { background: red } .summary--up { --summary-accent: var(--color-positive) }'), []);
+
+  const sources = [
+    "element('h2', 'card' + '__title');",
+    "block.element.querySelector('.card__tools').append(node);",
+    'export function tally() { return (block) => block.setContent(node); }',
+  ];
+  for (const source of sources) assert.equal(headerSourceOffences(source).length, 1, source);
+  assert.deepEqual(headerSourceOffences('/* шапка — .card__note каркаса */ block.setHead(); block.setContent(node);'), []);
 });
