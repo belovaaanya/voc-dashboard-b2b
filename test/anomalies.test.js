@@ -5,6 +5,8 @@ import {
   ABOVE,
   ANOMALY_BAND_WIDTH,
   BELOW,
+  anomalyCoverage,
+  anomalyWindow,
   bandVerdicts,
   compareAnomalies,
   detectAnomalies,
@@ -232,4 +234,29 @@ test('AN-12 export bounds SHOULD be the earliest and latest rating dates, empty 
   assert.equal(earliestDate(rows), '2026-04-17');
   assert.equal(latestDate(rows), '2026-05-04');
   assert.equal(earliestDate([]), '');
+});
+
+test('AN-13 window of a day SHOULD be the previous working days of its band, weekends skipped', () => {
+  assert.deepEqual(anomalyWindow('2026-05-04'), { from: '2026-04-20', to: '2026-05-01' });
+  assert.deepEqual(anomalyWindow('2026-05-02', 2), { from: '2026-04-30', to: '2026-05-01' }, 'у субботы окно — будни до неё');
+
+  const channel = find('voc', 'channel', 'АБМ');
+  const { from, to } = anomalyWindow(channel.date);
+  const windowDays = new Set(sample().filter(({ appeal_date: date }) => date >= from && date <= to && isWorkingDay(date)).map(({ appeal_date: date }) => date));
+  assert.equal(windowDays.size, channel.windowValues, 'те же дни, что у коридора');
+});
+
+test('AN-14 coverage SHOULD count working days of the period and those with a window', () => {
+  const coverage = (from, to) => anomalyCoverage({ rows: sample(), period: customPeriod(from, to), dataEnd: '2026-05-04' });
+  assert.deepEqual(coverage('2026-05-01', '2026-05-04'), { workingDays: 2, evaluatedDays: 2 });
+  assert.deepEqual(coverage('2026-05-02', '2026-05-03'), { workingDays: 0, evaluatedDays: 0 });
+  assert.deepEqual(coverage('2026-04-17', '2026-04-21'), { workingDays: 3, evaluatedDays: 1 }, 'окно набирается с третьего рабочего дня');
+  assert.deepEqual(coverage('2026-05-05', '2026-05-08'), { workingDays: 0, evaluatedDays: 0 }, 'после конца выгрузки дни не оцениваются');
+});
+
+test('AN-15 a slice key covering every rating of every day SHOULD be marked as a mirror of the channel', () => {
+  assert.equal(find('voc', 'trigger', 'Отправка платежа').mirrorsSlice, true, 'триггер есть у каждой оценки выборки');
+  assert.equal(find('voc', 'product', 'Платёжное поручение').mirrorsSlice, true);
+  assert.equal(find('voc', 'segment', 'ММБ').mirrorsSlice, false, 'у части дней есть оценки СБ');
+  assert.equal(find('voc', 'channel', 'АБМ').mirrorsSlice, false, 'сам канал копией себя не считается');
 });

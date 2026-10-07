@@ -5,7 +5,6 @@
 
 import { ABOVE, BELOW, VOC_METRIC, compareAnomalies } from './anomalies.js';
 import { BELOW_PLAN } from './plan.js';
-import { buildTimeSeries } from './timeseries.js';
 
 export const NEGATIVE = 'negative';
 export const POSITIVE = 'positive';
@@ -51,7 +50,12 @@ export function describeAnomaly(anomaly) {
   return { ...anomaly, subject, tone: TONES[subject][anomaly.direction], severity: anomalySeverity(anomaly) };
 }
 
-/** «Влияние» — сначала падения ниже плана, затем по силе в σ; «Хронология» — от свежих дней. */
+const TONE_RANK = { [NEGATIVE]: 0, [POSITIVE]: 1, [NEUTRAL]: 2 };
+
+/**
+ * «Влияние»: падения ниже плана, затем негатив, позитив и нейтральное, внутри — по силе в σ
+ * (ровное окно — в конце: у измеримой аномалии |σ| больше ширины коридора). «Хронология» — от свежих дней.
+ */
 export function sortInsights(insights, mode = 'influence') {
   const copy = [...insights];
   if (mode === 'chronology') return copy.sort(compareAnomalies);
@@ -59,17 +63,10 @@ export function sortInsights(insights, mode = 'influence') {
     return copy.sort(
       (left, right) =>
         Number(right.severity === CRITICAL) - Number(left.severity === CRITICAL) ||
-        Number(left.deviation === null) - Number(right.deviation === null) ||
+        TONE_RANK[left.tone] - TONE_RANK[right.tone] ||
         Math.abs(right.deviation ?? 0) - Math.abs(left.deviation ?? 0) ||
         compareAnomalies(left, right),
     );
   }
   throw new Error(`Режим сортировки не поддерживается: ${mode}`);
-}
-
-export function previousDateForFocus(focus, currentPeriod, previousPeriod) {
-  const current = buildTimeSeries([], currentPeriod, 'day');
-  const index = current.findIndex(({ from }) => from === focus);
-  if (index < 0) return null;
-  return buildTimeSeries([], previousPeriod, 'day')[index]?.from ?? null;
 }

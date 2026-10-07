@@ -1061,11 +1061,6 @@
   gap: var(--space-3);
 }
 
-.insight-ai {
-  color: var(--color-text-tertiary);
-  font-size: var(--text-xs);
-}
-
 .insight-sort {
   display: inline-flex;
   align-self: flex-start;

@@ -47,6 +47,28 @@ export function isWorkingDay(isoDate) {
   return weekday >= 1 && weekday <= 5;
 }
 
+export function workingDays(from, to) {
+  if (from > to) return [];
+  return buildTimeSeries([], { from, to }, 'day')
+    .map(({ from: day }) => day)
+    .filter(isWorkingDay);
+}
+
+function dayBefore(isoDate) {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Рабочие дни окна, с которым сравнивается день: те же, что у коридора `D-47`. */
+export function anomalyWindow(date, window = ANOMALY_WINDOW_DAYS) {
+  const days = [];
+  for (let day = dayBefore(date); days.length < window; day = dayBefore(day)) {
+    if (isWorkingDay(day)) days.unshift(day);
+  }
+  return { from: days[0], to: days.at(-1) };
+}
+
 /**
  * `values` — значения подряд идущих рабочих дней, `null` — данных нет.
  * Вердикт на каждый день; `null`, если у дня нет значения или окно короче минимума.
@@ -109,10 +131,7 @@ export function detectAnomalies({
   const dated = rows.filter(({ appeal_date: date }) => date <= end);
   if (dated.length === 0 || end < period.from) return [];
 
-  const start = dated.reduce((min, { appeal_date: date }) => (date < min ? date : min), end);
-  const days = buildTimeSeries([], { from: start, to: end }, 'day')
-    .map(({ from }) => from)
-    .filter(isWorkingDay);
+  const days = workingDays(earliestDate(dated), end);
   const rowsByDay = new Map(days.map((day) => [day, []]));
   for (const row of dated) rowsByDay.get(row.appeal_date)?.push(row);
 
@@ -126,6 +145,8 @@ export function detectAnomalies({
     for (const key of keys) {
       const values = groupsByDay.map((groups) => valueOf(track.metric, groups.get(key)));
       const verdicts = bandVerdicts(values, { window, ...track.range });
+      const mirrorsSlice = track.dimension !== 'channel' &&
+        days.every((day, index) => (groupsByDay[index].get(key)?.mentions ?? 0) === rowsByDay.get(day).length);
 
       days.forEach((date, index) => {
         const verdict = verdicts[index];
@@ -137,6 +158,7 @@ export function detectAnomalies({
           dimension: track.dimension,
           key,
           ...verdict,
+          mirrorsSlice,
           ratings: track.metric === VOC_METRIC ? groupsByDay[index].get(key).mentions : rowsByDay.get(date).length,
           ...planOf(reference, { track, channel, key, date, filters }, verdict.value),
         });
@@ -145,6 +167,20 @@ export function detectAnomalies({
   }
 
   return anomalies.sort(compareAnomalies);
+}
+
+/**
+ * Сколько рабочих дней периода оценено и сколько из них имели окно: без этого
+ * пустой список не отличить от периода из выходных или от начала выгрузки.
+ */
+export function anomalyCoverage({ rows, period, dataEnd = latestDate(rows) }) {
+  const end = dataEnd < period.to ? dataEnd : period.to;
+  const start = earliestDate(rows);
+  const days = start ? workingDays(start, end) : [];
+  return {
+    workingDays: days.filter((day) => day >= period.from).length,
+    evaluatedDays: days.filter((day, index) => day >= period.from && index >= ANOMALY_MIN_WINDOW_VALUES).length,
+  };
 }
 
 export function latestDate(rows) {

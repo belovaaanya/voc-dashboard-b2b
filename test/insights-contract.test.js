@@ -15,7 +15,7 @@ function assertLinkedSelection(main, dynamics, antidrivers) {
   assert.match(dynamics, /context\.setState\(\{ \.\.\.context\.state, focus \}\)/);
   assert.match(antidrivers, /state\.focus/);
   assert.match(antidrivers, /select\(\{\s*from:\s*focus,\s*to:\s*focus\s*\}\)/s);
-  assert.match(antidrivers, /previousDateForFocus/);
+  assert.match(antidrivers, /focusedContext\(context\)/);
 }
 
 test('INS-5 Insights SHOULD be registered as a real renderer', () => {
@@ -43,6 +43,7 @@ test('INS-7 rows SHOULD show date, comment, slice and value, without an AI mark 
   assert.match(source, /insightText/);
   assert.match(source, /aria-pressed/);
   assert.match(source, /setNote\(null\)/);
+  assert.match(source, /insight-row--\$\{insight\.tone\}/, 'цвет строки — тон, а не то, что считает трек');
   assert.doesNotMatch(source, /Сделано с AI/, 'комментарии считает правило, а не агент (D-33)');
   assert.match(CSS, /\.insight-row:hover/);
   assert.match(CSS, /\.insight-row:focus-visible/);
@@ -70,7 +71,7 @@ test('INS-10 keyboard activation SHOULD restore focus after the synchronous dash
   assert.match(DYNAMICS, /data-focus-date/);
   assert.match(DYNAMICS, /querySelector\([^)]*data-focus-date[^)]*\)\?\.focus\(\)/s);
   assert.match(source, /data-focus-date/);
-  assert.match(source, /querySelector\([^)]*data-focus-date[^)]*\)\?\.focus\(\)/s);
+  assert.match(source, /querySelector\([^)]*data-focus-date[^)]*data-insight-index[^)]*\)\?\.focus\(\)/s, 'у одной даты бывает несколько строк');
 });
 
 test('INS-11 canonical URL SHOULD remove a rejected or out-of-period focus value', () => {

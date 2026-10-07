@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { ABOVE, BELOW } from '../site/js/anomalies.js';
-import { insightText, insightsOf } from '../site/js/blocks/insights.js';
+import { focusedContext } from '../site/js/blocks/antidrivers.js';
+import { insightText, insightsOf, noAnomaliesText } from '../site/js/blocks/insights.js';
 import { DIMENSIONS } from '../site/js/dimensions.js';
 import {
   COMPLAINT_SUBJECT,
@@ -17,7 +18,6 @@ import {
   VOC_SUBJECT,
   VOLUME_SUBJECT,
   describeAnomaly,
-  previousDateForFocus,
   sortInsights,
 } from '../site/js/insights.js';
 import { createLabels } from '../site/js/labels.js';
@@ -79,7 +79,7 @@ test('INS-2 tone SHOULD read VOC by sign, slice volume as loss-only and complain
   }
 });
 
-test('INS-3 influence SHOULD put critical first, then sigma, flat windows last; chronology SHOULD be newest first', () => {
+test('INS-3 influence SHOULD put critical first, then negative, positive, neutral by sigma; chronology SHOULD be newest first', () => {
   const at = (date, deviation, extra = {}) => describeAnomaly(anomaly({ date, deviation, ...extra }));
   const insights = [
     at('2026-05-04', -1.6),
@@ -93,10 +93,13 @@ test('INS-3 influence SHOULD put critical first, then sigma, flat windows last; 
   assert.deepEqual(sortInsights(insights, 'influence').map(({ date, deviation }) => [date, deviation]), [
     ['2026-05-01', -1.5],
     ['2026-05-01', -4],
-    ['2026-05-01', 3],
     ['2026-05-04', -1.6],
     ['2026-05-04', null],
-  ]);
+    ['2026-05-01', 3],
+  ], 'критическое, затем негатив по силе, ровное окно в конце тона, затем позитив');
+  const volume = describeAnomaly(anomaly({ metric: 'frequency', direction: ABOVE, deviation: 30 }));
+  const voc = describeAnomaly(anomaly({ direction: ABOVE, deviation: 1.5 }));
+  assert.deepEqual(sortInsights([volume, voc], 'influence'), [voc, volume], 'рост числа оценок нейтрален и уступает росту VOC');
   assert.deepEqual(sortInsights(insights, 'chronology').map(({ date, deviation }) => [date, deviation]), [
     ['2026-05-04', -1.6],
     ['2026-05-04', null],
@@ -109,9 +112,10 @@ test('INS-3 influence SHOULD put critical first, then sigma, flat windows last; 
 });
 
 const label = createLabels({ labels: { problem: { Выписка: 'Выписка не формируется' } } });
+const plain = { label, state: { filters: {} } };
 
 test('INS-4 row text SHOULD say date, comment, slice and value in the customer wording', () => {
-  const critical = insightText(describeAnomaly(anomaly({ planStatus: 'below', streak: 3 })), label, false);
+  const critical = insightText(describeAnomaly(anomaly({ planStatus: 'below', streak: 3 })), plain);
   assert.deepEqual(critical, {
     title: 'Критическое снижение ниже плана',
     detail: `Канал целиком · 3 рабочих дня подряд · 4${NBSP}оценки`,
@@ -120,14 +124,13 @@ test('INS-4 row text SHOULD say date, comment, slice and value in the customer w
     sentence: `01.05.26. Критическое снижение ниже плана. Канал целиком, 3 рабочих дня подряд, 4${NBSP}оценки. VOC 4,25, -0,53 к среднему за 10 рабочих дней`,
   });
 
-  const minor = insightText(describeAnomaly(anomaly({ dimension: 'segment', key: 'ММБ', planStatus: 'in' })), label, false);
+  const minor = insightText(describeAnomaly(anomaly({ dimension: 'segment', key: 'ММБ', planStatus: 'in' })), plain);
   assert.equal(minor.title, 'Незначительное снижение');
   assert.equal(minor.detail, `Сегмент: ММБ · в плане · 4${NBSP}оценки`);
 
   const problem = insightText(
     describeAnomaly(anomaly({ metric: 'frequency', dimension: 'problem', key: 'Выписка', value: 3, delta: 2.5, deviation: 4.7, direction: ABOVE, ratings: 40 })),
-    label,
-    false,
+    plain,
   );
   assert.deepEqual([problem.title, problem.detail, problem.value, problem.delta], [
     'Резкий рост негатива',
@@ -136,8 +139,10 @@ test('INS-4 row text SHOULD say date, comment, slice and value in the customer w
     '+2,5',
   ]);
 
-  const filtered = insightText(describeAnomaly(anomaly()), label, true);
+  const filtered = insightText(describeAnomaly(anomaly()), { label, state: { filters: { segment: ['ММБ'], trigger: [] } } });
   assert.match(filtered.detail, /^Весь срез/, 'под фильтрами канальный трек — это весь срез');
+  const emptyFilter = insightText(describeAnomaly(anomaly()), { label, state: { filters: { segment: [] } } });
+  assert.match(emptyFilter.detail, /^Канал целиком/, 'пустой фильтр ничего не сужает');
 });
 
 test('INS-4 every reachable subject, direction and severity SHOULD have a title', () => {
@@ -154,18 +159,15 @@ test('INS-4 every reachable subject, direction and severity SHOULD have a title'
   const reachable = cases.filter(({ metric, direction, value }) => !(value === 0 && (metric === 'voc' || direction === ABOVE)));
 
   for (const insight of reachable.map(describeAnomaly)) {
-    const { title } = insightText(insight, label, false);
+    const { title } = insightText(insight, plain);
     assert.equal(typeof title, 'string', `${insight.subject}/${insight.direction}/${insight.severity}`);
   }
-  assert.equal(insightText(describeAnomaly(anomaly({ metric: 'frequency', value: 0 })), label, false).title, 'Оценки пропали');
-});
-
-test('INS-5 focused comparison SHOULD use the same ordinal day as the insight', () => {
-  const may = { from: '2026-05-01', to: '2026-05-31' };
-  const april = { from: '2026-04-01', to: '2026-04-30' };
-  assert.equal(previousDateForFocus('2026-05-21', may, april), '2026-04-21');
-  assert.equal(previousDateForFocus('2026-05-31', may, april), null);
-  assert.equal(previousDateForFocus('2026-06-01', { from: '2026-05-01', to: '2026-05-02' }, { from: '2026-04-01', to: '2026-04-02' }), null);
+  assert.equal(insightText(describeAnomaly(anomaly({ metric: 'frequency', value: 0 })), plain).title, 'Оценки пропали');
+  assert.equal(
+    insightText(describeAnomaly(anomaly({ metric: 'frequency', direction: ABOVE, deviation: 3 })), plain).title,
+    'Резкий рост числа оценок',
+    'объём — число оценок, а не их величина',
+  );
 });
 
 const history = ['2026-04-17', '2026-04-20', '2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24', '2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30'];
@@ -189,15 +191,15 @@ const exportRows = [
   rating({ appeal_date: '2026-05-04', mark: 5, channel: 'НИБ' }),
 ];
 
-function contextFor(filters = {}, rows = exportRows) {
+function contextFor(filters = {}, rows = exportRows, slicePeriod = period) {
   const state = { channel: 'АБМ', filters, focus: null };
   return {
     rows,
     state,
-    period,
+    period: slicePeriod,
     reference,
     label: createLabels(reference),
-    select: createSelector({ rows, state, period, dimensions: DIMENSIONS, reference }),
+    select: createSelector({ rows, state, period: slicePeriod, dimensions: DIMENSIONS, reference }),
   };
 }
 
@@ -215,11 +217,17 @@ test('INS-6 block SHOULD take the window from working days before the period and
   assert.ok(insights.every((insight) => insight.channel === 'АБМ' && insight.date >= period.from));
 });
 
-test('INS-6 export end SHOULD come from the whole export, so a silent channel shows vanished ratings', () => {
-  const vanished = find(insightsOf(contextFor()), 'frequency', 'channel', '2026-05-04');
+test('INS-6 export end SHOULD come from the whole export, so a silent channel shows vanished ratings once', () => {
+  const insights = insightsOf(contextFor());
+  const vanished = find(insights, 'frequency', 'channel', '2026-05-04');
   assert.equal(vanished.value, 0);
   assert.equal(vanished.severity, VANISHED);
   assert.equal(vanished.tone, NEGATIVE);
+  assert.deepEqual(
+    insights.filter(({ date }) => date === '2026-05-04').map(({ dimension }) => dimension),
+    ['channel'],
+    'сегменты и триггеры дня без оценок повторили бы ту же пропажу',
+  );
 });
 
 test('INS-7 filters SHOULD narrow the slice and pick the plan the metric card would use (D-42)', () => {
@@ -229,6 +237,8 @@ test('INS-7 filters SHOULD narrow the slice and pick the plan the metric card wo
 
   const narrowed = insightsOf(contextFor({ segment: ['ММБ'] }));
   assert.ok(narrowed.every(({ dimension }) => dimension !== 'segment'), 'единственный сегмент фильтра повторил бы весь срез');
+  const derived = insightsOf(contextFor({ trigger: ['Отправка платежа'] }));
+  assert.ok(derived.every(({ dimension }) => dimension !== 'segment'), 'триггер есть только у ММБ — сегмент тоже копия среза');
   const pair = insightsOf(contextFor({ segment: ['ММБ', 'СБ'] }));
   assert.ok(find(pair, 'voc', 'segment'), 'два сегмента — разные части среза, обе остаются');
 
@@ -242,6 +252,56 @@ test('INS-7 filters SHOULD narrow the slice and pick the plan the metric card wo
 test('INS-8 repeated renders of one slice SHOULD reuse the computed list, a new slice SHOULD recompute', () => {
   const first = insightsOf(contextFor());
   assert.equal(insightsOf(contextFor()), first);
+  const monday = insightsOf(contextFor({}, exportRows, customPeriod('2026-05-04', '2026-05-04')));
+  assert.ok(monday.length > 0 && monday.every(({ date }) => date === '2026-05-04'), 'другой период — другой список');
   assert.notEqual(insightsOf(contextFor({ segment: ['СБ'] })), first);
   assert.notEqual(insightsOf(contextFor({}, [...exportRows])), first, 'другая выгрузка — другой кэш');
+});
+
+test('INS-9 empty list SHOULD say why: weekends only, too little history, or a calm period', () => {
+  const titleFor = (slicePeriod, rows = exportRows) => noAnomaliesText(contextFor({}, rows, slicePeriod))[0];
+  assert.equal(titleFor(customPeriod('2026-05-02', '2026-05-03')), 'Нет рабочих дней');
+  assert.equal(titleFor(customPeriod('2026-04-17', '2026-04-20')), 'Мало истории', 'окно первых дней выгрузки ещё пусто');
+
+  const calm = history.flatMap((date) => [rating({ appeal_date: date, mark: 5 }), rating({ appeal_date: date, mark: 4, segment: 'СБ' })]);
+  const calmPeriod = customPeriod('2026-04-29', '2026-04-30');
+  assert.deepEqual(insightsOf(contextFor({}, calm, calmPeriod)), []);
+  assert.equal(titleFor(calmPeriod, calm), 'Аномалий нет');
+});
+
+test('INS-10 focused antidrivers SHOULD compare the day with the working days of its band, not the same day last month (D-49)', () => {
+  const context = contextFor();
+  const focused = focusedContext({ ...context, state: { ...context.state, focus: '2026-05-04' } });
+
+  assert.deepEqual([focused.period.from, focused.period.to], ['2026-05-04', '2026-05-04']);
+  assert.deepEqual([focused.previousPeriod.from, focused.previousPeriod.to], ['2026-04-20', '2026-05-01']);
+  assert.ok(focused.previousSlice.length > 0);
+  assert.ok(focused.previousSlice.every(({ appeal_date: date, channel }) => channel === 'АБМ' && date >= '2026-04-20' && date <= '2026-05-01'));
+
+  const saturday = [...exportRows, rating({ appeal_date: '2026-04-25', mark: 1 })];
+  const withWeekend = focusedContext({ ...contextFor({}, saturday), state: { channel: 'АБМ', filters: {}, focus: '2026-05-04' } });
+  assert.equal(withWeekend.previousSlice.length, focused.previousSlice.length, 'выходные в окно не входят');
+  assert.equal(focusedContext(context), context, 'без выбранной даты контекст не меняется');
+});
+
+test('INS-11 a product of one trigger and a category of one problem SHOULD not repeat the narrower row', () => {
+  const single = {
+    ...reference,
+    operations: { АБМ: { 'Отправка платежа': { kp: 'Платежи', product: 'Платёжное поручение' }, Выписка: { kp: 'Выписки', product: 'Выписки' } } },
+  };
+  const rows = [
+    ...exportRows,
+    ...history.map((date) => rating({ appeal_date: date, mark: 5, segment: 'СБ', operations: ['Выписка'], problem_type: 'Ошибка', problem: 'Выписка не формируется' })),
+  ];
+  const insights = insightsOf({ ...contextFor({}, rows), reference: single });
+  const triggers = insights.filter(({ dimension }) => dimension === 'trigger');
+
+  assert.ok(triggers.length > 0);
+  assert.ok(insights.every(({ dimension }) => dimension !== 'product'), 'каждый продукт состоит из одного триггера');
+  assert.ok(insights.some(({ dimension }) => dimension === 'problem'));
+  assert.ok(insights.every(({ dimension }) => dimension !== 'problem_type'), 'категория из одной проблемы');
+
+  const mixed = [...rows, ...[1, 2, 3].map(() => rating({ appeal_date: '2026-05-01', mark: 2, problem_type: 'Ошибка', problem: 'Другая' }))];
+  const categories = insightsOf({ ...contextFor({}, mixed), reference: single }).filter(({ dimension }) => dimension === 'problem_type');
+  assert.ok(categories.some(({ date }) => date === '2026-05-01'), 'категория из двух проблем — своя строка');
 });

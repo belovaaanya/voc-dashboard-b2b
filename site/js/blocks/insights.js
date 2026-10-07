@@ -1,4 +1,4 @@
-import { ABOVE, BELOW, VOC_METRIC, detectAnomalies, earliestDate, latestDate } from '../anomalies.js';
+import { ABOVE, BELOW, VOC_METRIC, anomalyCoverage, detectAnomalies, earliestDate, latestDate } from '../anomalies.js';
 import { EMPTY } from '../block.js';
 import { element } from '../dom.js';
 import { formatDate, formatDelta, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
@@ -26,8 +26,8 @@ const TITLES = {
     [ABOVE]: { [SHARP]: 'Резкий рост', [MINOR]: 'Незначительный рост', [UNMEASURED]: 'Рост' },
   },
   [VOLUME_SUBJECT]: {
-    [BELOW]: { [VANISHED]: 'Оценки пропали', [SHARP]: 'Резкий спад оценок', [MINOR]: 'Незначительный спад оценок', [UNMEASURED]: 'Спад оценок' },
-    [ABOVE]: { [SHARP]: 'Резкий рост оценок', [MINOR]: 'Незначительный рост оценок', [UNMEASURED]: 'Рост оценок' },
+    [BELOW]: { [VANISHED]: 'Оценки пропали', [SHARP]: 'Резкий спад числа оценок', [MINOR]: 'Незначительный спад числа оценок', [UNMEASURED]: 'Спад числа оценок' },
+    [ABOVE]: { [SHARP]: 'Резкий рост числа оценок', [MINOR]: 'Незначительный рост числа оценок', [UNMEASURED]: 'Рост числа оценок' },
   },
   [COMPLAINT_SUBJECT]: {
     [BELOW]: { [VANISHED]: 'Упоминания пропали', [SHARP]: 'Резкий спад упоминаний', [MINOR]: 'Незначительный спад упоминаний', [UNMEASURED]: 'Спад упоминаний' },
@@ -51,15 +51,25 @@ const insightsByRows = new WeakMap();
 
 const hasFilters = (filters) => Object.values(filters ?? {}).some((values) => values?.length);
 
-/* Фильтр на одно значение делает его разрез копией всего среза: «Сегмент: КИБ» = «Весь срез» */
-const mirrorsSlice = ({ dimension, key }, filters) => filters?.[dimension]?.length === 1 && filters[dimension][0] === key;
+/* В день без единой оценки среза каждый разрез «теряет» оценки — это одна аномалия, а не десятки */
+const echoesOutage = ({ metric, dimension, ratings }) => metric !== VOC_METRIC && dimension !== 'channel' && ratings === 0;
+
+/* Продукт из одного триггера и категория из одной проблемы повторяют более узкий разрез */
+const NARROWER = { product: 'trigger', problem_type: 'problem' };
+const signature = (dimension, { date, metric, value, mean, std, ratings }) =>
+  JSON.stringify([dimension, date, metric, value, mean, std, ratings]);
+
+function withoutEchoes(anomalies) {
+  const narrow = new Set(anomalies.map((anomaly) => signature(anomaly.dimension, anomaly)));
+  return anomalies.filter((anomaly) => !(NARROWER[anomaly.dimension] && narrow.has(signature(NARROWER[anomaly.dimension], anomaly))));
+}
 
 /** Строка инсайта словами; числа — по правилам дашборда (`D-20`, `D-21`). */
-export function insightText(insight, label, filtered) {
+export function insightText(insight, { label, state }) {
   const isVoc = insight.metric === VOC_METRIC;
   const title = TITLES[insight.subject][insight.direction][insight.severity];
   const slice = insight.dimension === 'channel'
-    ? (filtered ? 'Весь срез' : 'Канал целиком')
+    ? (hasFilters(state.filters) ? 'Весь срез' : 'Канал целиком')
     : `${DIMENSION_CAPTION[insight.dimension]}: ${label(insight.dimension, insight.key)}`;
 
   const notes = [];
@@ -81,22 +91,25 @@ export function insightText(insight, label, filtered) {
 }
 
 /* Окно первых дней периода лежит до его начала, поэтому срез берётся по всей истории (`D-47`) */
+function historyOf(context) {
+  return context.select({ from: earliestDate(context.rows), to: context.period.to }).rows;
+}
+
 export function insightsOf(context) {
   const { rows, state, period, reference } = context;
   const key = JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to]);
   const cached = insightsByRows.get(rows);
   if (cached?.key === key) return cached.insights;
 
-  const history = context.select({ from: earliestDate(rows), to: period.to }).rows;
-  const insights = detectAnomalies({
-    rows: history,
+  const insights = withoutEchoes(detectAnomalies({
+    rows: historyOf(context),
     reference,
     period,
     channel: state.channel,
     filters: state.filters,
     dataEnd: latestDate(rows),
-  })
-    .filter((anomaly) => !mirrorsSlice(anomaly, state.filters))
+  }))
+    .filter((anomaly) => !anomaly.mirrorsSlice && !echoesOutage(anomaly))
     .map(describeAnomaly);
   insightsByRows.set(rows, { key, insights });
   return insights;
@@ -124,7 +137,7 @@ function sortControls(block, context) {
 }
 
 function insightRow(block, context, insight, index) {
-  const text = insightText(insight, context.label, hasFilters(context.state.filters));
+  const text = insightText(insight, context);
   const selected = context.state.focus === insight.date;
   const row = element('button', `insight-row insight-row--${insight.tone}`);
   row.type = 'button';
@@ -151,13 +164,19 @@ function insightRow(block, context, insight, index) {
   return row;
 }
 
-function noAnomalies() {
+/** Пустой список объясняется по-разному: выходные, нехватка истории или действительно ровный период. */
+export function noAnomaliesText(context) {
+  const coverage = anomalyCoverage({ rows: historyOf(context), period: context.period, dataEnd: latestDate(context.rows) });
+  if (coverage.workingDays === 0) return ['Нет рабочих дней', 'Аномалии ищутся только по рабочим дням, выходные не оцениваются.'];
+  if (coverage.evaluatedDays === 0) return ['Мало истории', 'Коридор строится по предыдущим рабочим дням, а перед этим периодом их в выгрузке почти нет.'];
+  return ['Аномалий нет', 'Ни один разрез не вышел из коридора своих предыдущих рабочих дней.'];
+}
+
+function noAnomalies(context) {
+  const [title, detail] = noAnomaliesText(context);
   const state = element('div', 'insight-unavailable');
   state.setAttribute('role', 'status');
-  state.append(
-    element('p', 'state__title', 'Аномалий нет'),
-    element('p', 'state__detail', 'Ни один разрез не вышел из коридора своих предыдущих рабочих дней; выходные не оцениваются.'),
-  );
+  state.append(element('p', 'state__title', title), element('p', 'state__detail', detail));
   return state;
 }
 
@@ -174,7 +193,7 @@ export function renderInsights(block, context) {
   const content = element('div', 'insights');
   content.append(sortControls(block, context));
   if (insights.length === 0) {
-    content.append(noAnomalies());
+    content.append(noAnomalies(context));
   } else {
     const list = element('div', 'insight-list');
     insights.slice(0, VISIBLE_INSIGHTS).forEach((insight, index) => list.append(insightRow(block, context, insight, index)));
