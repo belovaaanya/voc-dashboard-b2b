@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { areaPaths, chartDomain, gapPaths, labelOrder, linePaths, plotPoints } from '../site/js/chart-geometry.js';
+import { areaPaths, chartDomain, curveSamples, gapPaths, labelOrder, linePaths, placeLabels, plotPoints } from '../site/js/chart-geometry.js';
 
 test('DYN-8 chart domain SHOULD include current, previous and plan values', () => {
   assert.deepEqual(
@@ -122,3 +122,42 @@ test('E-07 подписи значений SHOULD go extremes first, then turnin
   assert.deepEqual(labelOrder([4.8, null, 4.8]), [0, 2]);
   assert.deepEqual(labelOrder([]), []);
 });
+
+const box = (x, y, width = 10, height = 6) => ({ x, y, width, height });
+const gapBetween = (samples) => Math.max(...samples.slice(1).map((point, index) => Math.hypot(point.x - samples[index].x, point.y - samples[index].y)));
+
+test('E-07 линия как препятствие SHOULD be sampled no farther than step apart and end on every data point', () => {
+  const points = plotPoints([{ voc: 4.6 }, { voc: 4.95 }, { voc: 4.55 }, { voc: 4.9 }], { width: 90, height: 100, min: 4.5, max: 5 });
+  const samples = curveSamples(points, 3);
+  assert.ok(gapBetween(samples) <= 3, `шаг ${gapBetween(samples)}`);
+  for (const point of points) assert.ok(samples.some(({ x, y }) => x === point.x && y === point.y), `${point.x}:${point.y}`);
+  assert.ok(samples.every(({ y }) => y >= 10 && y <= 90), 'кривая не выходит за значения соседних точек');
+});
+
+test('D-54 мост через пропуск SHOULD be an obstacle too', () => {
+  const points = plotPoints([{ voc: 4.6 }, { voc: null }, { voc: 4.9 }], { width: 60, height: 100, min: 4.5, max: 5 });
+  const samples = curveSamples(points, 3);
+  assert.ok(samples.some(({ x, y }) => Math.abs(x - 30) < 2 && Math.abs(y - 50) < 2), 'середина моста');
+  assert.deepEqual(curveSamples(plotPoints([{ voc: 4.6 }], { width: 60, height: 100, min: 4.5, max: 5 }), 3), [{ x: 30, y: 80 }]);
+});
+
+test('E-07 подпись SHOULD take the first free box, skip taken, out-of-bounds and line-crossing ones', () => {
+  const bounds = box(0, 0, 100, 100);
+  const line = [{ x: 55, y: 13 }];
+  const labels = [
+    { boxes: [box(10, 10), box(10, 30)] },
+    { boxes: [box(12, 12), box(-5, 30), box(30, 30)] },
+    { boxes: [box(50, 10), box(50, 40)] },
+    { boxes: [box(50, 10)] },
+  ];
+  assert.deepEqual(placeLabels(labels, { marks: [box(48, 38, 4, 4)], line, bounds, gap: 2 }), [0, 2, -1, -1]);
+});
+
+test('E-07 экстремуму без места SHOULD be allowed onto the line, but never onto a mark or another label', () => {
+  const bounds = box(0, 0, 100, 100);
+  const line = [{ x: 15, y: 13 }];
+  assert.deepEqual(placeLabels([{ boxes: [box(10, 10)], extreme: true }], { marks: [], line, bounds }), [0]);
+  assert.deepEqual(placeLabels([{ boxes: [box(10, 10)] }], { marks: [], line, bounds }), [-1]);
+  assert.deepEqual(placeLabels([{ boxes: [box(10, 10)], extreme: true }], { marks: [box(12, 12, 2, 2)], line, bounds }), [-1]);
+});
+

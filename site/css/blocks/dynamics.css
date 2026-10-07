@@ -66,7 +66,6 @@
 .chart-grid line {
   stroke: var(--color-border);
   stroke-width: var(--divider-width);
-  vector-effect: non-scaling-stroke;
 }
 
 .chart-axis-label {
@@ -92,7 +91,7 @@
 
 .chart-bar {
   fill: var(--color-text-tertiary);
-  opacity: 0.12;
+  opacity: var(--chart-volume-opacity);
 }
 
 .chart-area {
@@ -109,7 +108,7 @@
 
 .chart-gradient__strong {
   stop-color: var(--chart-fill);
-  stop-opacity: 0.4;
+  stop-opacity: var(--chart-fill-opacity);
 }
 
 .chart-gradient__clear {
@@ -122,7 +121,6 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: calc(var(--divider-width) * 2);
-  vector-effect: non-scaling-stroke;
 }
 
 .chart-line--above,
@@ -140,7 +138,7 @@
 }
 
 .chart-line--previous {
-  opacity: 0.72;
+  opacity: var(--chart-previous-opacity);
   stroke-dasharray: var(--space-1) var(--space-1);
   stroke-width: var(--divider-width);
 }
@@ -190,7 +188,7 @@
   fill: var(--color-negative);
 }
 
-.chart-point:hover,
+.chart-point.is-hovered,
 .chart-point:focus-visible {
   stroke: var(--color-text-strong);
   stroke-width: calc(var(--divider-width) * 2);

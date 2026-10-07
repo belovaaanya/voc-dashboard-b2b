@@ -1,5 +1,5 @@
 import { EMPTY } from '../block.js';
-import { areaPaths, chartDomain, gapPaths, labelOrder, linePaths, plotPoints } from '../chart-geometry.js';
+import { areaPaths, chartDomain, curveSamples, gapPaths, labelOrder, linePaths, placeLabels, plotPoints } from '../chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
@@ -18,8 +18,6 @@ const PLOT_BLEED = POINT_RADIUS * 2;
 const LABEL_OFFSET = POINT_RADIUS + 4;
 const LABEL_GAP = 2;
 const LINE_SAMPLE = 3;
-/* Подсказка встаёт над точкой и не закрывает её; у верхнего края места нет — под точкой */
-const TOOLTIP_ROOM = 64;
 
 let selectedScale = null;
 let showCounts = true;
@@ -182,12 +180,15 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   appendPathGroup(group, lines, 'chart-line chart-line--below', clipped(ids.below));
 }
 
+/* Подсказка встаёт над точкой и не закрывает её; не помещается над — встаёт под */
 function showTooltip(tooltip, bucket, point, plot) {
   tooltip.textContent = `${bucketLabel(bucket)} · VOC ${formatVoc(bucket.voc)} · ${formatCount(bucket.count)} оценок`;
   tooltip.style.setProperty('--tooltip-x', `${plot.x + point.x}px`);
   tooltip.style.setProperty('--tooltip-y', `${plot.y + point.y}px`);
-  tooltip.classList.toggle('chart-tooltip--below', plot.y + point.y < TOOLTIP_ROOM);
+  tooltip.classList.remove('chart-tooltip--below');
   tooltip.hidden = false;
+  const room = tooltip.getBoundingClientRect().top - tooltip.parentElement.getBoundingClientRect().top;
+  tooltip.classList.toggle('chart-tooltip--below', room < 0);
 }
 
 function pointTone(value, plan) {
@@ -197,75 +198,62 @@ function pointTone(value, plan) {
   return 'in-plan';
 }
 
-const boxesOverlap = (a, b) => a.x < b.x + b.width + LABEL_GAP && b.x < a.x + a.width + LABEL_GAP
-  && a.y < b.y + b.height + LABEL_GAP && b.y < a.y + a.height + LABEL_GAP;
-
-/* Линия как препятствие для подписей — точками через несколько пикселей вдоль пути */
-function lineObstacles(group, paths) {
-  const probe = svgNode('path');
-  group.append(probe);
-  const boxes = [];
-  for (const d of paths) {
-    probe.setAttribute('d', d);
-    const length = probe.getTotalLength();
-    for (let at = 0; at <= length; at += LINE_SAMPLE) {
-      const { x, y } = probe.getPointAtLength(at);
-      boxes.push({ x: x - 1, y: y - 1, width: 2, height: 2 });
-    }
-  }
-  probe.remove();
-  return boxes;
-}
-
-/* Над точкой, под ней (у точки ниже коридора — сначала под), справа, слева */
-function labelPositions(point, tone, anchor) {
+/* Рамки подписи вокруг точки: над ней, под ней (у точки ниже коридора — сначала под), справа, слева */
+function labelBoxes(point, tone, anchor, size) {
+  const left = { start: point.x, middle: point.x - size.width / 2, end: point.x - size.width }[anchor];
   const vertical = [
-    { y: point.y - LABEL_OFFSET, baseline: 'text-after-edge', anchor },
-    { y: point.y + LABEL_OFFSET, baseline: 'text-before-edge', anchor },
+    { x: left, y: point.y - LABEL_OFFSET - size.height, anchor },
+    { x: left, y: point.y + LABEL_OFFSET, anchor },
   ];
   if (tone === 'below') vertical.reverse();
   return [
-    ...vertical.map((position) => ({ ...position, x: point.x })),
-    { x: point.x + LABEL_OFFSET, y: point.y, baseline: 'middle', anchor: 'start' },
-    { x: point.x - LABEL_OFFSET, y: point.y, baseline: 'middle', anchor: 'end' },
-  ];
+    ...vertical,
+    { x: point.x + LABEL_OFFSET, y: point.y - size.height / 2, anchor: 'start' },
+    { x: point.x - LABEL_OFFSET - size.width, y: point.y - size.height / 2, anchor: 'end' },
+  ].map((box) => ({ ...box, width: size.width, height: size.height }));
 }
 
-/*
-  Подпись не ложится на линию, маркер и другую подпись; не нашлось места — не показывается. Порядок — labelOrder,
-  а минимуму и максимуму ряда, если иначе некуда, разрешено лечь на линию: при коллизии остаётся экстремум (B-03)
-*/
+/* Подписи измеряются один раз все вместе: замер каждой позиции по отдельности перестраивал layout на каждой точке */
 function placePointLabels(group, series, points, plan, plot) {
   const values = series.map(({ voc }) => voc);
   const finite = values.filter(Number.isFinite);
   const extremes = [Math.min(...finite), Math.max(...finite)];
+  const order = labelOrder(values);
+  const labels = order.map((index) => {
+    const tone = pointTone(values[index], plan);
+    const node = svgText(`chart-point-label chart-point-label--${tone}`, formatVoc(values[index]), { 'dominant-baseline': 'middle' });
+    group.append(node);
+    return { index, tone, node };
+  });
+  const measured = labels.map(({ node }) => node.getBBox());
+  const placed = labels.map(({ index, tone }, at) => {
+    const { width, height, y } = measured[at];
+    return { boxes: labelBoxes(points[index], tone, edgeAnchor(index, series.length), { width, height }), extreme: extremes.includes(values[index]), middle: y + height / 2 };
+  });
   const marks = points.filter(({ y }) => y !== null)
     .map(({ x, y }) => ({ x: x - POINT_RADIUS, y: y - POINT_RADIUS, width: POINT_RADIUS * 2, height: POINT_RADIUS * 2 }));
-  const line = lineObstacles(group, [...linePaths(points), ...gapPaths(points)]);
-  for (const index of labelOrder(values)) {
-    const point = points[index];
-    const tone = pointTone(values[index], plan);
-    const label = svgText(`chart-point-label chart-point-label--${tone}`, formatVoc(values[index]));
-    group.append(label);
-    const positions = labelPositions(point, tone, edgeAnchor(index, series.length));
-    const tryPositions = (obstacles) => positions.some(({ x, y, baseline, anchor }) => {
-      label.setAttribute('x', x);
-      label.setAttribute('y', y);
-      label.setAttribute('dominant-baseline', baseline);
-      label.setAttribute('text-anchor', anchor);
-      const box = label.getBBox();
-      const inside = box.x >= 0 && box.y >= -MARGIN.top && box.x + box.width <= plot.width && box.y + box.height <= plot.height;
-      return inside && !obstacles.some((other) => boxesOverlap(box, other));
-    });
-    const fits = tryPositions([...marks, ...line]) || (extremes.includes(values[index]) && tryPositions(marks));
-    if (fits) marks.push(label.getBBox());
-    else label.remove();
-  }
+  const line = curveSamples(points, LINE_SAMPLE);
+  const bounds = { x: 0, y: -MARGIN.top, width: plot.width, height: plot.height + MARGIN.top };
+  placeLabels(placed, { marks, line, bounds, gap: LABEL_GAP }).forEach((choice, at) => {
+    const { node } = labels[at];
+    if (choice < 0) {
+      node.remove();
+      return;
+    }
+    const box = placed[at].boxes[choice];
+    const x = { start: box.x, middle: box.x + box.width / 2, end: box.x + box.width }[box.anchor];
+    node.setAttribute('x', x);
+    node.setAttribute('y', box.y + box.height / 2 - placed[at].middle);
+    node.setAttribute('text-anchor', box.anchor);
+  });
 }
 
 function appendPoints(block, marks, series, points, tooltip, plan, context, plot) {
   const hits = svgNode('g', 'chart-point-hits', { 'aria-hidden': 'true' });
   const group = svgNode('g', 'chart-points');
+  /* Мишень шире точки макета, но не шире половины шага: перекрытая мишень отдаёт клик соседнему дню */
+  const spacing = points.length > 1 ? points[1].x - points[0].x : Infinity;
+  const hitRadius = Math.max(POINT_RADIUS, Math.min(HIT_RADIUS, spacing / 2));
   series.forEach((bucket, index) => {
     const point = points[index];
     if (point.y === null) return;
@@ -274,8 +262,7 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
       cy: point.y,
       r: POINT_RADIUS,
     });
-    /* Мишень шире точки макета: по точке в 6 px мышью не попасть */
-    const hit = svgNode('circle', 'chart-point-hit', { cx: point.x, cy: point.y, r: HIT_RADIUS });
+    const hit = svgNode('circle', 'chart-point-hit', { cx: point.x, cy: point.y, r: hitRadius });
     circle.setAttribute('tabindex', '0');
     circle.setAttribute('role', 'button');
     circle.setAttribute('data-focus-date', bucket.from);
@@ -283,8 +270,12 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     circle.classList.toggle('is-selected', selected);
     circle.setAttribute('aria-pressed', String(selected));
     circle.setAttribute('aria-label', `${bucketLabel(bucket)}: VOC ${formatVoc(bucket.voc)}, ${formatCount(bucket.count)} оценок`);
-    const reveal = () => showTooltip(tooltip, bucket, point, plot);
+    const reveal = () => {
+      circle.classList.add('is-hovered');
+      showTooltip(tooltip, bucket, point, plot);
+    };
     const hide = () => {
+      circle.classList.remove('is-hovered');
       if (document.activeElement !== circle) tooltip.hidden = true;
     };
     const select = () => {
@@ -353,7 +344,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
     width: frame.width,
     height: frame.height,
     viewBox: `0 0 ${frame.width} ${frame.height}`,
-    role: 'img',
+    role: 'group',
     'aria-label': `Динамика VOC за ${formatDateRange(context.period.from, context.period.to)}`,
   });
   svg.append(svgNode('title', null));
@@ -379,24 +370,29 @@ function drawChart(block, context, stage, tooltip, model, size) {
   plotGroup.append(series, marks);
   svg.append(defs, plotGroup);
 
+  /* Перерисовка по размеру сцены не сбрасывает фокус с точки, а подсказка не остаётся у её старого места */
+  const focused = stage.contains(document.activeElement) ? document.activeElement.getAttribute('data-focus-date') : null;
+  tooltip.hidden = true;
   stage.querySelector('.chart-svg')?.remove();
   stage.prepend(svg);
   placePointLabels(labels, current, currentPoints, plan, plot);
+  if (focused) svg.querySelector(`[data-focus-date="${focused}"]`)?.focus();
 }
 
-/* Размер сцены известен только в документе: график рисуется после вставки и перерисовывается при смене размера */
-function observeStage(stage, draw) {
+/* Размер сцены известен только в документе: график рисуется после вставки, при смене размера и после загрузки шрифта — им мерены подписи */
+export function observeStage(stage, draw) {
   let drawn = '';
-  const redraw = () => {
+  const redraw = (force = false) => {
     const size = { width: Math.round(stage.clientWidth), height: Math.round(stage.clientHeight) };
     const key = `${size.width}x${size.height}`;
-    if (!size.width || !size.height || key === drawn) return;
+    if (!size.width || !size.height || (key === drawn && !force)) return;
     drawn = key;
     draw(size);
   };
   const observer = new ResizeObserver(() => (stage.isConnected ? redraw() : observer.disconnect()));
   observer.observe(stage);
   redraw();
+  if (document.fonts?.status === 'loading') document.fonts.ready.then(() => stage.isConnected && redraw(true));
 }
 
 function renderChart(block, context, scale, plan) {

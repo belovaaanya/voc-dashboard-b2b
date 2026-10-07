@@ -10,7 +10,7 @@ function cleanPage(overrides = {}) {
   return {
     charts: [{
       block: 'Динамика VOC',
-      scale: 1,
+      scale: { x: 1, y: 1 },
       frame: rect(0, 0, 1000, 220),
       yLabels: [{ text: '4,90', rect: rect(0, 10, 20, 10) }, { text: '4,80', rect: rect(0, 60, 20, 10) }],
       axisLabels: [{ text: '4,90', rect: rect(0, 10, 20, 10) }],
@@ -70,7 +70,10 @@ test('каждая проверка ловит свой дефект', () => {
     ['label-overlap', { charts: [{ ...chart, pointLabels: [{ text: '4,91', x: 10, rect: rect(44, 86, 20, 10) }] }] }],
     ['label-clipped', { charts: [{ ...chart, pointLabels: [{ text: '4,91', x: 900, rect: rect(930, 40, 20, 10) }] }] }],
     ['series-overflow', { charts: [{ ...chart, seriesRect: rect(32, -4, 916, 196) }] }],
-    ['chart-scaled', { charts: [{ ...chart, scale: 0.76 }] }],
+    ['chart-scaled', { charts: [{ ...chart, scale: { x: 0.76, y: 0.76 } }] }],
+    ['chart-scaled', { charts: [{ ...chart, scale: { x: 1, y: 1.1 } }] }],
+    ['chart-scaled', { charts: [{ ...chart, scale: { x: Number.NaN, y: 1 } }] }],
+    ['chart-scaled', { charts: [{ ...chart, scale: undefined }] }],
     ['render-error', { errors: ['Инсайты'] }],
     ['off-role', { offRole: [{ block: 'Шапка', key: '13.33px / 400 / normal / normal / Arial', text: 'Все сегменты' }] }],
     ['truncated', { truncated: [{ block: 'Главный вывод', text: 'Рост поддерживают: Вход в приложение' }] }],

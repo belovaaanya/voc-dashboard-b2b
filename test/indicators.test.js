@@ -37,7 +37,7 @@ const ownIndicatorMarkup = (source) => [
   /\.style\.(background|color|borderColor)\b|['"`]--tone['"`]/,
 ].some((pattern) => pattern.test(stripComments(source)));
 const ownLineDrawing = (source) => /\b(linePaths|plotPoints|areaPaths)\(|['"`]polyline['"`]/.test(stripComments(source));
-const ownToneShare = (css) => /color-mix\([^;]*\)\s+\d+(\.\d+)?%/.test(stripComments(css));
+const ownToneShare = (css) => /color-mix\([^;]*\)\s+\d+(\.\d+)?%|(^|[;{\s])(stop-|fill-|stroke-)?opacity\s*:\s*(0?\.\d+|[1-9]\d?(\.\d+)?%)/m.test(stripComments(css));
 
 test('C-04/C-05 guard читает скрипты и стили, у каждого компонента свой модуль', () => {
   assert.ok(SCRIPTS.length > 10 && STYLES.length > 5, `скриптов ${SCRIPTS.length}, стилей ${STYLES.length}`);
@@ -102,4 +102,6 @@ test('C-04/C-05 positive control: обходы guard индикаторов об
   for (const source of ["svgNode('polyline', null)", 'areaPaths(points, 0)']) assert.equal(ownLineDrawing(source), true, source);
   assert.equal(ownToneShare('.x { background: color-mix(in srgb, var(--tone) 12%, transparent); }'), true);
   assert.equal(ownToneShare('.x { background: color-mix(in srgb, var(--tone) var(--tone-tint), transparent); }'), false);
+  for (const literal of ['.x { opacity: 0.12; }', '.x { stop-opacity: .4 }', '.x{fill-opacity:40%}']) assert.equal(ownToneShare(literal), true, literal);
+  for (const lawful of ['.x { opacity: 0; }', '.x { stop-opacity: 1 }', '.x { opacity: var(--chart-volume-opacity); }']) assert.equal(ownToneShare(lawful), false, lawful);
 });

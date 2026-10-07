@@ -91,7 +91,11 @@ export function crossCardOverlaps(cardTexts) {
 
 function chartFindings(chart) {
   const found = [];
-  if (Math.abs(chart.scale - 1) > 0.01) found.push({ check: 'chart-scaled', block: chart.block, detail: `масштаб ${chart.scale.toFixed(2)}` });
+  /* Неизмеренный масштаб — тоже находка: NaN не должен проходить как 1 */
+  const { x: scaleX, y: scaleY } = chart.scale ?? {};
+  if (![scaleX, scaleY].every((scale) => Math.abs(scale - 1) <= 0.01)) {
+    found.push({ check: 'chart-scaled', block: chart.block, detail: `масштаб ${Number(scaleX).toFixed(2)} × ${Number(scaleY).toFixed(2)}` });
+  }
   const axisPairs = overlappingPairs(chart.yLabels);
   if (axisPairs.length) found.push({ check: 'axis-overlap', block: chart.block, detail: sample(axisPairs) });
 

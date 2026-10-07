@@ -54,13 +54,9 @@ export function plotPoints(series, { width, height, min, max }) {
 /* Контрольная точка в пределах сегмента: кривая не рисует экстремум, которого нет в данных, и не выходит за шкалу */
 const withinSegment = (y, start, end) => Math.min(Math.max(y, Math.min(start.y, end.y)), Math.max(start.y, end.y));
 
-function pathForRun(run) {
-  if (run.length === 1) return `M ${run[0].x} ${run[0].y}`;
-  let path = `M ${run[0].x} ${run[0].y}`;
-
-  for (let index = 0; index < run.length - 1; index += 1) {
-    const before = run[index - 1] ?? run[index];
-    const start = run[index];
+function runSegments(run) {
+  return run.slice(0, -1).map((start, index) => {
+    const before = run[index - 1] ?? start;
     const end = run[index + 1];
     const after = run[index + 2] ?? end;
     const control1 = {
@@ -71,9 +67,19 @@ function pathForRun(run) {
       x: shown(end.x - (after.x - start.x) / 6),
       y: shown(withinSegment(end.y - (after.y - start.y) / 6, start, end)),
     };
-    path += ` C ${control1.x} ${control1.y} ${control2.x} ${control2.y} ${end.x} ${end.y}`;
-  }
-  return path;
+    return { start, control1, control2, end };
+  });
+}
+
+function pathForRun(run) {
+  const curves = runSegments(run).map(({ control1, control2, end }) => ` C ${control1.x} ${control1.y} ${control2.x} ${control2.y} ${end.x} ${end.y}`);
+  return `M ${run[0].x} ${run[0].y}${curves.join('')}`;
+}
+
+function cubicAt({ start, control1, control2, end }, t) {
+  const u = 1 - t;
+  const at = (key) => u ** 3 * start[key] + 3 * u ** 2 * t * control1[key] + 3 * u * t ** 2 * control2[key] + t ** 3 * end[key];
+  return { x: at('x'), y: at('y') };
 }
 
 function continuousRuns(points) {
@@ -112,6 +118,47 @@ export function gapPaths(points) {
   });
 }
 
+/* Точки нарисованной линии и мостов не дальше step друг от друга: препятствие для подписей без измерения пути в DOM */
+export function curveSamples(points, step) {
+  const runs = continuousRuns(points);
+  const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+  /* Скорость кривой Безье не больше трёх длин самого длинного плеча её ломаной: шаг по t с запасом */
+  const along = (reach, at) => {
+    const steps = Math.max(1, Math.ceil(reach / step));
+    return Array.from({ length: steps }, (_, index) => at(index / steps));
+  };
+  const curves = runs.flatMap((run) => [
+    ...runSegments(run).flatMap((segment) => {
+      const { start, control1, control2, end } = segment;
+      return along(3 * Math.max(distance(start, control1), distance(control1, control2), distance(control2, end)), (t) => cubicAt(segment, t));
+    }),
+    run.at(-1),
+  ]);
+  const bridges = runs.slice(1).flatMap((run, index) => {
+    const [start, end] = [runs[index].at(-1), run[0]];
+    return along(distance(start, end), (t) => ({ x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t }));
+  });
+  return [...curves, ...bridges].map(({ x, y }) => ({ x, y }));
+}
+
+const overlaps = (a, b, gap) => a.x < b.x + b.width + gap && b.x < a.x + a.width + gap
+  && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap;
+const within = (box, bounds) => box.x >= bounds.x && box.y >= bounds.y
+  && box.x + box.width <= bounds.x + bounds.width && box.y + box.height <= bounds.y + bounds.height;
+
+/* Подпись берёт первое свободное место из своих; экстремуму, которому иначе некуда, разрешено лечь на линию (B-03) */
+export function placeLabels(labels, { marks, line, bounds, gap = 0 }) {
+  const taken = [...marks];
+  const free = (box, onLine) => within(box, bounds) && !taken.some((other) => overlaps(box, other, gap))
+    && (onLine || !line.some((point) => overlaps(box, { ...point, width: 0, height: 0 }, gap)));
+  return labels.map(({ boxes, extreme }) => {
+    let choice = boxes.findIndex((box) => free(box, false));
+    if (choice < 0 && extreme) choice = boxes.findIndex((box) => free(box, true));
+    if (choice >= 0) taken.push(boxes[choice]);
+    return choice;
+  });
+}
+
 /* Порядок подписей значений: при коллизии остаётся экстремум — сначала минимум и максимум ряда, затем пики и впадины по выраженности */
 export function labelOrder(values) {
   const finite = values.filter(Number.isFinite);
@@ -122,9 +169,10 @@ export function labelOrder(values) {
     const next = Number.isFinite(values[index + 1]) ? values[index + 1] : value;
     const turn = (value >= previous && value >= next) || (value <= previous && value <= next);
     const level = value === min || value === max ? 2 : turn && (value !== previous || value !== next) ? 1 : 0;
-    return level * 10 + Math.abs(value - (previous + next) / 2);
+    return { level, prominence: Math.abs(value - (previous + next) / 2) };
   };
+  const ranks = values.map((_, index) => rank(index));
   return values.map((_, index) => index)
     .filter((index) => Number.isFinite(values[index]))
-    .sort((left, right) => rank(right) - rank(left) || left - right);
+    .sort((left, right) => ranks[right].level - ranks[left].level || ranks[right].prominence - ranks[left].prominence || left - right);
 }
