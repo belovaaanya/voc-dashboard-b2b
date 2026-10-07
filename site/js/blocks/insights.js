@@ -57,11 +57,11 @@ const analysisByRows = new WeakMap();
 
 const hasFilters = (filters) => Object.values(filters ?? {}).some((values) => values?.length);
 
-/** Строка инсайта словами; числа — по правилам дашборда (`D-20`, `D-21`). */
+/** Строка инсайта словами: тип — по правилу `D-49`, комментарий агента — отдельно (`D-51`); числа — по правилам дашборда (`D-20`, `D-21`). */
 export function insightText(insight, { label, state }) {
   const isVoc = insight.metric === VOC_METRIC;
-  const ai = Boolean(insight.comment);
-  const title = insight.comment ?? TITLES[insight.subject][insight.direction][insight.severity];
+  const comment = insight.comment ?? null;
+  const title = TITLES[insight.subject][insight.direction][insight.severity];
   const slice = insight.dimension === 'channel'
     ? (hasFilters(state.filters) ? 'Весь срез' : 'Канал целиком')
     : `${DIMENSION_CAPTION[insight.dimension]}: ${label(insight.dimension, insight.key)}`;
@@ -77,11 +77,11 @@ export function insightText(insight, { label, state }) {
 
   return {
     title,
-    ai,
+    comment,
     detail: [slice, ...notes].join(' · '),
     value,
     delta,
-    sentence: `${formatDate(insight.date)}. ${title}${ai ? ' — комментарий AI' : ''}. ${[slice, ...notes].join(', ')}. ` +
+    sentence: `${formatDate(insight.date)}. ${title}.${comment ? ` Комментарий AI: ${comment}.` : ''} ${[slice, ...notes].join(', ')}. ` +
       `${value}, ${delta} к среднему за ${windowDays}`,
   };
 }
@@ -141,19 +141,26 @@ function insightRow(block, context, insight, index) {
   row.setAttribute('aria-pressed', String(selected));
   row.setAttribute('aria-label', text.sentence);
 
+  /* Тег — тип строки в одну строку, как в макете; длинный тип уходит под дату целиком, а не рвётся */
   const headline = element('span', 'insight-row__headline');
-  const title = tag(text.title, insight.tone);
-  title.classList.add('insight-row__comment');
-  if (text.ai) title.prepend(icon('sparkle', 'insight-row__ai'));
-  headline.append(
-    statusDot(insight.tone, 'row'),
-    element('span', 'insight-row__date', formatDate(insight.date)),
-    title,
-    delta({ text: text.delta, tone: insight.tone, arrow: false, className: 'insight-row__delta' }),
-  );
+  const type = element('span', 'insight-row__type');
+  type.append(tag(text.title, insight.tone));
+  headline.append(element('span', 'insight-row__date', formatDate(insight.date)), type);
   const detail = element('span', 'insight-row__detail');
   detail.append(element('span', 'insight-row__slice', text.detail), element('span', 'insight-row__value', text.value));
-  row.append(headline, detail);
+  const marker = element('span', 'insight-row__marker');
+  marker.append(statusDot(insight.tone, 'row'));
+  row.append(
+    marker,
+    headline,
+    delta({ text: text.delta, tone: insight.tone, arrow: false, className: 'insight-row__delta' }),
+  );
+  if (text.comment) {
+    const comment = element('span', 'insight-row__comment');
+    comment.append(icon('sparkle', 'insight-row__ai'), text.comment);
+    row.append(comment);
+  }
+  row.append(detail);
   row.addEventListener('click', () => {
     context.setState({ ...context.state, focus: selected ? null : insight.date });
     block.element.querySelector(`[data-focus-date="${insight.date}"][data-insight-index="${index}"]`)?.focus();

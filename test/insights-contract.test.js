@@ -44,7 +44,7 @@ test('INS-7 rows SHOULD show date, comment, slice and value; the AI mark SHOULD 
   assert.match(source, /aria-pressed/);
   assert.match(source, /block\.setHead\(\{ ai: madeByAi\(visible\) \}\)/);
   assert.match(source, /slice\.length === 0\) \{\s*block\.setHead\(\);/, 'пустой срез гасит пометку');
-  assert.match(source, /icon\('sparkle', 'insight-row__ai'\)/, 'комментарий агента в строке — значком AI каркаса');
+  assert.match(source, /icon\('sparkle', 'insight-row__ai'\), text\.comment/, 'комментарий агента — текстом со значком AI каркаса, а не в теге');
   assert.match(source, /insight-row--\$\{insight\.tone\}/, 'цвет строки — тон, а не то, что считает трек');
   assert.match(CSS, /\.insight-row:hover/);
   assert.match(CSS, /\.insight-row:focus-visible/);

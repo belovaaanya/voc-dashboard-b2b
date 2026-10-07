@@ -119,7 +119,7 @@ test('INS-4 row text SHOULD say date, comment, slice and value in the customer w
   const critical = insightText(describeAnomaly(anomaly({ planStatus: 'below', streak: 3 })), plain);
   assert.deepEqual(critical, {
     title: 'Критическое снижение ниже плана',
-    ai: false,
+    comment: null,
     detail: `Канал целиком · 3 рабочих дня подряд · 4${NBSP}оценки`,
     value: 'VOC 4,25',
     delta: '-0,53',
@@ -367,8 +367,8 @@ test('INS-14 influence SHOULD follow agent importance first, unrated above low (
   assert.deepEqual(order.map(({ importance }) => importance ?? 'none'), ['high', 'medium', 'none', 'low']);
 
   const text = insightText(rated('high'), plain);
-  assert.deepEqual([text.title, text.ai], ['вывод', true]);
-  assert.match(text.sentence, /вывод — комментарий AI/);
+  assert.deepEqual([text.title, text.comment], ['Незначительное снижение', 'вывод'], 'тип — по правилу, комментарий агента — рядом');
+  assert.match(text.sentence, /Незначительное снижение\. Комментарий AI: вывод\./);
   assert.equal(madeByAi([describeAnomaly(anomaly())]), false, 'комментарий правила пометку не включает (D-33)');
   assert.equal(madeByAi([describeAnomaly(anomaly()), rated('low')]), true);
 });

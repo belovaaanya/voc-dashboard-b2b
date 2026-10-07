@@ -17,10 +17,16 @@
   gap: var(--space-2);
 }
 
+/* Точка, дата с тегом и дельта — первой строкой; комментарий агента и разрез со значением — под ними (Figma 3204:3055) */
 .insight-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-areas:
+    'dot headline delta'
+    '. comment comment'
+    '. detail detail';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-1) var(--space-2);
   width: 100%;
   min-height: var(--space-10);
   padding: var(--space-1) var(--space-2);
@@ -45,12 +51,30 @@
   background: var(--color-surface-sunken);
 }
 
+/* Точка — по центру первой строки, даже когда тег ушёл под дату */
+.insight-row__marker {
+  display: flex;
+  grid-area: dot;
+  align-items: center;
+  height: 1lh;
+  font: var(--type-caption);
+}
+
 .insight-row__headline,
 .insight-row__detail {
   display: flex;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
+}
+
+.insight-row__headline {
+  grid-area: headline;
+  flex-wrap: wrap;
+}
+
+.insight-row__type {
+  white-space: nowrap;
 }
 
 .insight-row__date {
@@ -60,8 +84,9 @@
 }
 
 .insight-row__comment {
-  flex: 0 1 auto;
-  min-width: 0;
+  grid-area: comment;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
 }
 
 .insight-row__ai {
@@ -73,8 +98,7 @@
 }
 
 .insight-row__delta {
-  flex: 0 0 auto;
-  margin-inline-start: auto;
+  grid-area: delta;
 }
 
 .insight-row__value {
@@ -83,7 +107,7 @@
 }
 
 .insight-row__detail {
-  padding-inline-start: var(--space-4);
+  grid-area: detail;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
 }
@@ -98,9 +122,10 @@
   color: var(--color-text-secondary);
 }
 
+/* Пустой список — компактно под переключателем, а не посередине вытянутой карточки (B-12) */
 .insight-unavailable {
   display: grid;
-  flex: 1 1 auto;
-  align-content: center;
+  gap: var(--space-1);
+  padding-block: var(--space-4);
   text-align: center;
 }
