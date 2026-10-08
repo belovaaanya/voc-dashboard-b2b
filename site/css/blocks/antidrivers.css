@@ -118,8 +118,8 @@
 
 /* «В плане» — нейтральная серая ячейка, как в макете: цветом выделено только то, что вне коридора (R-16) */
 .heatmap-cell--neutral {
-  --cell-rim: var(--color-border-strong);
-  background-color: var(--color-surface);
+  --cell-rim: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), var(--color-heat-neutral));
+  background-color: var(--color-heat-neutral);
 }
 
 .heatmap-cell--good {
@@ -132,23 +132,28 @@
   color: var(--color-text-tertiary);
 }
 
-/* Наведение и фокус обводят ячейку цветом её тона (R-17): красная — красным, зелёная — зелёным */
-.heatmap-cell:hover,
-.heatmap-cell:focus-visible {
-  --cell-ring: var(--color-text-tertiary);
+/* Наведение обводит ячейку цветом её тона (R-17): красная — красным, зелёная — зелёным, остальные — белым */
+.heatmap-cell:hover {
+  --cell-ring: var(--color-text-strong);
   border-color: var(--cell-ring);
   box-shadow: 0 0 0 var(--divider-width) var(--cell-ring);
-  outline-color: var(--cell-ring);
 }
 
-.heatmap-cell--bad:hover,
-.heatmap-cell--bad:focus-visible {
+.heatmap-cell--bad:hover {
   --cell-ring: var(--color-negative);
 }
 
-.heatmap-cell--good:hover,
-.heatmap-cell--good:focus-visible {
+.heatmap-cell--good:hover {
   --cell-ring: var(--color-positive);
+}
+
+/* Кольцо фокуса — общее каркаса; на красной и зелёной ячейке — цвета тона, иначе зелёное кольцо на зелёной ячейке не видно */
+.heatmap-cell--bad:focus-visible {
+  outline-color: var(--color-negative);
+}
+
+.heatmap-cell--good:focus-visible {
+  outline-color: var(--color-positive);
 }
 
 /* Подсказка ячейки: VOC интервала, оценки и отклонение режима подсветки (R-18) */
@@ -168,7 +173,8 @@
   color: var(--color-text);
   font: var(--type-caption);
   pointer-events: none;
-  transform: translate(-50%, -100%);
+  /* Свойство translate, а не transform: проявление карточки анимирует transform и сдвигало бы подсказку */
+  translate: -50% -100%;
 }
 
 .heatmap-tooltip[hidden] {

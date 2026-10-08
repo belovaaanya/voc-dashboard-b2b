@@ -19,7 +19,7 @@
 }
 
 .tone--heat-neutral {
-  --tone: var(--color-neutral);
+  --tone: var(--color-heat-neutral);
 }
 
 .tone--heat-good {

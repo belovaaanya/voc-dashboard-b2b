@@ -169,8 +169,11 @@ function heatmapView(context, heatmap, rerender) {
   tooltip.hidden = true;
 
   const scroll = element('div', 'heatmap-scroll scroll-area');
+  /* Фокус на скрытой колонке прокручивает карту к ней: подсказка переезжает к ячейке, а гаснет только без фокуса */
   scroll.addEventListener('scroll', () => {
-    tooltip.hidden = true;
+    const focused = scroll.contains(document.activeElement) ? document.activeElement : null;
+    if (focused?.classList.contains('heatmap-cell')) focused.dispatchEvent(new Event('focus'));
+    else tooltip.hidden = true;
   });
   const table = element('table', 'heatmap');
   const head = element('thead');

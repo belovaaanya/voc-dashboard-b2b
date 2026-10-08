@@ -10,7 +10,7 @@ const CSS = read('site/css/blocks/antidrivers.css');
 /* «План»: красный ниже, зелёный выше, в коридоре — серая нейтральная ячейка без своего тона (R-16) */
 function assertPlanPalette(css) {
   assert.match(css, /\.heatmap-cell--bad[^}]*background-color:[^;]*var\(--color-scale-bad\)/s);
-  assert.match(css, /\.heatmap-cell--neutral\s*\{[^}]*background-color:\s*var\(--color-surface\)/s);
+  assert.match(css, /\.heatmap-cell--neutral\s*\{[^}]*background-color:\s*var\(--color-heat-neutral\)/s);
   assert.match(css, /\.heatmap-cell--good[^}]*background-color:[^;]*var\(--color-scale-good\)/s);
   assert.doesNotMatch(css, /--color-scale-mid|heatmap-cell--mid/);
 }
@@ -36,16 +36,40 @@ test('ANTI-7 only supported antidriver dimensions SHOULD be exposed', () => {
   assert.doesNotMatch(configuredKeys, /role|Роли/i);
 });
 
-test('ANTI-8 heatmap SHOULD expose keyboard, hover and tone-coloured focus states', () => {
-  const source = read('site/js/blocks/antidrivers.js');
-  assert.match(source, /heatmap-cell/);
-  assert.match(source, /tabindex/);
-  assert.match(source, /addEventListener\('focus', show\)/);
-  assert.match(source, /addEventListener\('pointerenter', show\)/);
-  assert.match(CSS, /\.heatmap-cell--bad:hover,\s*\.heatmap-cell--bad:focus-visible\s*\{[^}]*--cell-ring:\s*var\(--color-negative\)/);
-  assert.match(CSS, /\.heatmap-cell--good:hover,\s*\.heatmap-cell--good:focus-visible\s*\{[^}]*--cell-ring:\s*var\(--color-positive\)/);
-  assert.doesNotMatch(CSS, /\.heatmap-cell[^{]*\{[^}]*outline(-style|-width)?:\s*(none|0)\b/, 'фокус ячейки — общим кольцом :focus-visible каркаса');
+/* Ячейка доступна с клавиатуры, подсказка открывается наведением и фокусом и гаснет без них (R-18) */
+function interactionOffences(source) {
+  const required = [
+    ['keyboard', "node.setAttribute('tabindex', '0')"],
+    ['hover shows', "addEventListener('pointerenter', show)"],
+    ['focus shows', "addEventListener('focus', show)"],
+    ['leave hides', "addEventListener('pointerleave', hide)"],
+    ['blur hides', "addEventListener('blur', hide)"],
+    ['scroll follows focus', "scroll.addEventListener('scroll'"],
+    ['hidden corner title', "corner.append(element('span', 'visually-hidden', 'Элемент'))"],
+  ];
+  return required.filter(([, token]) => !source.includes(token)).map(([name]) => name);
+}
+
+/* Обводка цвета тона (R-17): наведение — рамкой, фокус — кольцом каркаса своего цвета */
+function ringOffences(css) {
+  return [
+    [/\.heatmap-cell--bad:hover\s*\{[^}]*--cell-ring:\s*var\(--color-negative\)/, 'red hover'],
+    [/\.heatmap-cell--good:hover\s*\{[^}]*--cell-ring:\s*var\(--color-positive\)/, 'green hover'],
+    [/\.heatmap-cell--bad:focus-visible\s*\{[^}]*outline-color:\s*var\(--color-negative\)/, 'red focus'],
+    [/\.heatmap-cell--good:focus-visible\s*\{[^}]*outline-color:\s*var\(--color-positive\)/, 'green focus'],
+  ].filter(([pattern]) => !pattern.test(css)).map(([, name]) => name);
+}
+
+test('ANTI-8 heatmap SHOULD expose keyboard, hover and tooltip states', () => {
+  assert.deepEqual(interactionOffences(read('site/js/blocks/antidrivers.js')), []);
+  assert.deepEqual(ringOffences(CSS), []);
+  assert.doesNotMatch(CSS, /\.heatmap-cell[^{]*\{[^}]*outline(-style|-width)?:\s*(none|0)\b/, 'фокус ячейки — кольцом каркаса');
   assert.match(read('site/css/shell.css'), /:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring\)/);
+});
+
+test('ANTI-8 positive control: an inert cell and a white ring are caught', () => {
+  assert.equal(interactionOffences("element('span', 'heatmap-cell')").length, 7);
+  assert.deepEqual(ringOffences(CSS.replaceAll('var(--color-negative)', 'var(--color-text-strong)')), ['red hover', 'red focus']);
 });
 
 test('ANTI-9 heatmap SHOULD use the plan palette and real overflow', () => {
