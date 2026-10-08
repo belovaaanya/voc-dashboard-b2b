@@ -12,6 +12,9 @@ const PARAM_FROM = 'from';
 const PARAM_TO = 'to';
 const PARAM_FOCUS = 'focus';
 
+/* Блоки со своим периодом: параметры `<блок>-preset`, `<блок>-from`, `<блок>-to` рядом с общим периодом */
+export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'antidrivers'];
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_PRESETS = new Set([...PRESETS, 'custom']);
 
@@ -31,6 +34,13 @@ export function readState(search = window.location.search) {
     const values = raw ? raw.split(',').map((v) => v.trim()).filter(Boolean) : [];
     if (values.length) filters[dimension.key] = values;
   }
+  const local = {};
+  for (const id of LOCAL_PERIOD_BLOCKS) {
+    const localPreset = params.get(`${id}-${PARAM_PRESET}`);
+    const from = readDate(params, `${id}-${PARAM_FROM}`);
+    const to = readDate(params, `${id}-${PARAM_TO}`);
+    if (from && to) local[id] = { preset: VALID_PRESETS.has(localPreset) ? localPreset : null, from, to };
+  }
   return {
     channel: params.get(PARAM_CHANNEL) || null,
     preset: VALID_PRESETS.has(preset) ? preset : null,
@@ -38,6 +48,7 @@ export function readState(search = window.location.search) {
     to: readDate(params, PARAM_TO),
     focus: readDate(params, PARAM_FOCUS),
     filters,
+    local,
   };
 }
 
@@ -48,6 +59,13 @@ export function toSearch(state) {
   if (state.from) params.set(PARAM_FROM, state.from);
   if (state.to) params.set(PARAM_TO, state.to);
   if (state.focus) params.set(PARAM_FOCUS, state.focus);
+  for (const id of LOCAL_PERIOD_BLOCKS) {
+    const local = state.local?.[id];
+    if (!local?.from || !local?.to) continue;
+    if (VALID_PRESETS.has(local.preset)) params.set(`${id}-${PARAM_PRESET}`, local.preset);
+    params.set(`${id}-${PARAM_FROM}`, local.from);
+    params.set(`${id}-${PARAM_TO}`, local.to);
+  }
   for (const dimension of DIMENSIONS) {
     const values = state.filters?.[dimension.key];
     if (values?.length) params.set(dimension.key, values.join(','));
@@ -85,6 +103,7 @@ export function withFilter(filters, dimension, values) {
   return next;
 }
 
-export function focusInPeriod(focus, period) {
-  return focus && focus >= period.from && focus <= period.to ? focus : null;
+/* Дату выбирают и на графике со своим периодом: она валидна внутри любого из показанных периодов */
+export function focusInPeriod(focus, ...periods) {
+  return focus && periods.some((period) => focus >= period.from && focus <= period.to) ? focus : null;
 }

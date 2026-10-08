@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const HEADER = read('site/js/header.js');
+/* Контролы шапки собраны из общих модулей: popover и выбор периода живут вне header.js */
+const CONTROLS = [HEADER, read('site/js/popover.js'), read('site/js/components/period-picker.js')].join('\n');
 const SHELL_CSS = read('site/css/shell.css');
 
 function accessibilityOffences(source) {
@@ -22,7 +24,7 @@ function accessibilityOffences(source) {
 }
 
 test('AC-7 controls SHOULD expose popup state, keyboard close, focus return and date semantics', () => {
-  assert.deepEqual(accessibilityOffences(HEADER), []);
+  assert.deepEqual(accessibilityOffences(CONTROLS), []);
 });
 
 test('AC-7 positive control: an inert button MUST fail every controls accessibility guard', () => {

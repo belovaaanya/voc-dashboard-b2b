@@ -1,0 +1,41 @@
+/* Popover у своего контрола: роль dialog, Escape и клик вне закрывают, открыт всегда один на странице */
+
+let activePopoverClose = null;
+
+export function bindPopover(item, trigger, panel) {
+  trigger.setAttribute('aria-haspopup', 'dialog');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-controls', panel.id);
+  panel.setAttribute('role', 'dialog');
+  panel.hidden = true;
+
+  const close = (returnFocus = false) => {
+    panel.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', closeOnOutside);
+    if (activePopoverClose === close) activePopoverClose = null;
+    if (returnFocus) trigger.focus();
+  };
+
+  const closeOnOutside = (event) => {
+    if (!item.contains(event.target)) close();
+  };
+
+  const open = () => {
+    if (activePopoverClose && activePopoverClose !== close) activePopoverClose();
+    panel.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    activePopoverClose = close;
+    document.addEventListener('pointerdown', closeOnOutside);
+  };
+
+  trigger.addEventListener('click', () => (panel.hidden ? open() : close()));
+  item.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !panel.hidden) {
+      event.preventDefault();
+      close(true);
+    }
+  });
+
+  return close;
+}

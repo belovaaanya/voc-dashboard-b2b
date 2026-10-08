@@ -207,6 +207,31 @@ body {
   color: var(--color-text-secondary);
 }
 
+/* Период блока со своим выбором (local period): popover раскрывается у правого края карточки */
+.card__period-picker {
+  position: relative;
+  display: flex;
+}
+
+.card__period--control {
+  padding: var(--space-1) var(--space-2);
+  border: var(--divider-width) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: none;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease-standard);
+}
+
+.card__period--control:hover,
+.card__period--control[aria-expanded='true'] {
+  border-color: var(--color-text-strong);
+}
+
+/* Свой период блока отличается от общего не только цветом: подпись подчёркнута, как применённый фильтр (D-26) */
+.card__period--local {
+  border-color: var(--color-border-strong);
+}
+
 .card__action {
   display: inline-grid;
   flex: 0 0 auto;
@@ -417,6 +442,7 @@ body {
 }
 
 /* Подчёркивание держится внутри подписи: она режет выступ ради многоточия, а без линии применённый фильтр различался бы только цветом (D-26) */
+.card__period--local .filters__control-label,
 .filters__control[data-active='true'] .filters__control-label {
   text-decoration: underline;
   text-decoration-thickness: var(--divider-width);
@@ -476,6 +502,10 @@ body {
   width: calc(var(--space-10) * 9);
 }
 
+.control-popover--end {
+  inset-inline: auto 0;
+}
+
 .control-popover__title,
 .control-popover__subtitle {
   margin: 0;
@@ -514,6 +544,7 @@ body {
 }
 
 .control-popover__preset:hover,
+.control-popover__preset[aria-pressed='true'],
 .control-popover__reset:hover {
   border-color: var(--color-text-strong);
   color: var(--color-text-strong);

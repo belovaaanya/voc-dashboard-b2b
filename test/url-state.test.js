@@ -14,9 +14,12 @@ const state = {
     trigger: ['Отправка платежа'],
     product: ['Платежи'],
   },
+  local: {
+    dynamics: { preset: 'calendar-year', from: '2026-01-01', to: '2026-04-30' },
+  },
 };
 
-test('AC-5 URL state SHOULD round-trip channel, period, focus and multi-select filters (D-31)', () => {
+test('AC-5 URL state SHOULD round-trip channel, period, focus, multi-select filters and block periods (D-31)', () => {
   assert.deepEqual(readState(toSearch(state)), state);
 });
 
@@ -72,4 +75,20 @@ test('INS-1 focus SHOULD survive only inside the resolved global period', () => 
 
 test('INS-1 calendar-impossible focus SHOULD be rejected before it reaches local selection', () => {
   assert.equal(readState('?from=2026-02-01&to=2026-02-28&focus=2026-02-30').focus, null);
+});
+
+test('R-11 a block period SHOULD need both bounds and ignore unknown blocks', () => {
+  assert.deepEqual(readState('?dynamics-from=2026-01-01').local, {});
+  assert.deepEqual(readState('?verbatim-from=2026-01-01&verbatim-to=2026-01-31').local, {});
+  assert.deepEqual(readState('?antidrivers-from=2026-01-01&antidrivers-to=2026-01-31').local, {
+    antidrivers: { preset: null, from: '2026-01-01', to: '2026-01-31' },
+  });
+});
+
+test('R-11 focus SHOULD survive inside any shown period, global or a block one', () => {
+  const global = { from: '2026-05-01', to: '2026-05-31' };
+  const dynamics = { from: '2026-01-01', to: '2026-05-31' };
+
+  assert.equal(focusInPeriod('2026-03-02', global, dynamics), '2026-03-02');
+  assert.equal(focusInPeriod('2026-03-02', global), null);
 });

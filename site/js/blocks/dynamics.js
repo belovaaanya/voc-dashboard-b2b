@@ -425,8 +425,10 @@ function renderChart(block, context, scale, plan) {
 
 export function renderDynamics(block, context) {
   block.setTitle('Динамика VOC');
+  const period = { ...context.period, picker: context.periodControl };
+  /* Выбор периода остаётся и у пустого блока: иначе из пустого local period не выйти */
   if (context.slice.length === 0) {
-    block.setHead();
+    block.setHead({ period });
     block.setState(EMPTY);
     return;
   }
@@ -438,7 +440,7 @@ export function renderDynamics(block, context) {
     to: context.period.to,
     filters: context.state.filters,
   });
-  block.setHead({ period: context.period, controls: scaleTabs(block, context, scale), actions: expandAction(block, context) });
+  block.setHead({ period, controls: scaleTabs(block, context, scale), actions: expandAction(block, context) });
   const { chart, draw } = renderChart(block, context, scale, plan);
   block.setContent(chart);
   draw();

@@ -7,14 +7,13 @@
 */
 
 import { formatBuildTime, formatCount, formatDateRange } from './format.js';
-import { PERIOD_PRESETS, periodForPreset, toggleSelectedValue, validateCustomPeriod } from './controls.js';
+import { toggleSelectedValue } from './controls.js';
 import { CHANNEL_DIMENSION } from './dimensions.js';
 import { element, withFullLabel, withOverflowTitle } from './dom.js';
-import { icon } from './icons.js';
 import { SOURCE_FIXTURE } from './loader.js';
+import { bindPopover } from './popover.js';
+import { periodPicker } from './components/period-picker.js';
 import { segmented } from './components/segmented.js';
-
-let activePopoverClose = null;
 
 export function renderChannels(channels, state, label, onChange) {
   return segmented({
@@ -51,116 +50,16 @@ export function filterCaption(dimension, state, label) {
   return caption;
 }
 
-function bindPopover(item, trigger, panel) {
-  trigger.setAttribute('aria-haspopup', 'dialog');
-  trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('aria-controls', panel.id);
-  panel.setAttribute('role', 'dialog');
-  panel.hidden = true;
-
-  const close = (returnFocus = false) => {
-    panel.hidden = true;
-    trigger.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('pointerdown', closeOnOutside);
-    if (activePopoverClose === close) activePopoverClose = null;
-    if (returnFocus) trigger.focus();
-  };
-
-  const closeOnOutside = (event) => {
-    if (!item.contains(event.target)) close();
-  };
-
-  const open = () => {
-    if (activePopoverClose && activePopoverClose !== close) activePopoverClose();
-    panel.hidden = false;
-    trigger.setAttribute('aria-expanded', 'true');
-    activePopoverClose = close;
-    document.addEventListener('pointerdown', closeOnOutside);
-  };
-
-  trigger.addEventListener('click', () => (panel.hidden ? open() : close()));
-  item.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !panel.hidden) {
-      event.preventDefault();
-      close(true);
-    }
-  });
-
-  return close;
-}
-
-function dateField(name, labelText, value) {
-  const label = element('label', 'control-popover__field');
-  label.append(element('span', 'control-popover__field-label', labelText));
-  const input = element('input', 'control-popover__date');
-  input.type = 'date';
-  input.name = name;
-  input.required = true;
-  input.value = value;
-  label.append(input);
-  return { label, input };
-}
-
 function periodControl(period, manifestPeriod, onChange) {
-  const item = element('div', 'filters__item');
-  const trigger = element('button', 'filters__control filters__control--period');
-  trigger.type = 'button';
-  trigger.append(element('span', 'filters__control-label', formatDateRange(period.from, period.to)), icon('calendar', 'filters__calendar-icon'));
-  trigger.setAttribute('aria-label', `Период: ${formatDateRange(period.from, period.to)}`);
-
-  const panel = element('div', 'control-popover control-popover--period');
-  panel.id = 'period-popover';
-  panel.setAttribute('aria-label', 'Выбор периода');
-  panel.append(element('h2', 'control-popover__title', 'Период'));
-
-  const presets = element('div', 'control-popover__presets');
-  let close;
-  for (const preset of PERIOD_PRESETS) {
-    const button = element('button', 'control-popover__preset', preset.label);
-    button.type = 'button';
-    button.addEventListener('click', () => {
-      close();
-      onChange(periodForPreset(preset.value, manifestPeriod));
-    });
-    presets.append(button);
-  }
-  panel.append(presets);
-
-  const form = element('form', 'control-popover__custom');
-  form.append(element('h3', 'control-popover__subtitle', 'Свой диапазон'));
-  const fields = element('div', 'control-popover__fields');
-  const from = dateField('from', 'Начало', period.from);
-  const to = dateField('to', 'Конец', period.to);
-  fields.append(from.label, to.label);
-  form.append(fields);
-
-  const error = element('p', 'control-popover__error');
-  error.setAttribute('role', 'alert');
-  error.hidden = true;
-  form.append(error);
-
-  const apply = element('button', 'control-popover__apply', 'Применить');
-  apply.type = 'submit';
-  form.append(apply);
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const result = validateCustomPeriod(from.input.value, to.input.value);
-    error.textContent = result.error ?? '';
-    error.hidden = !result.error;
-    if (!result.period) return;
-    close();
-    onChange(result.period);
+  return periodPicker({
+    id: 'period-popover',
+    period,
+    manifestPeriod,
+    onChange,
+    itemClass: 'filters__item',
+    triggerClass: 'filters__control filters__control--period',
+    iconClass: 'filters__calendar-icon',
   });
-  for (const input of [from.input, to.input]) {
-    input.addEventListener('input', () => {
-      error.hidden = true;
-    });
-  }
-  panel.append(form);
-
-  item.append(trigger, panel);
-  close = bindPopover(item, trigger, panel);
-  return item;
 }
 
 function filterControl(dimension, state, label, onChange) {

@@ -9,6 +9,7 @@
 import { element, withFullLabel } from './dom.js';
 import { formatDateRange } from './format.js';
 import { icon, withStars } from './icons.js';
+import { periodPicker } from './components/period-picker.js';
 
 export const LOADING = 'loading';
 export const EMPTY = 'empty';
@@ -62,6 +63,28 @@ function periodNode({ from, to, title }) {
   return node;
 }
 
+/* Период блока со своим выбором (local period): тот же контрол, что в шапке дашборда */
+function periodPickerNode(id, scope, { from, to, preset, title, picker }) {
+  const node = periodPicker({
+    id: `${id}-period-popover`,
+    period: { from, to, preset },
+    manifestPeriod: picker.manifestPeriod,
+    onChange: picker.onChange,
+    onReset: picker.onReset,
+    scope,
+    itemClass: 'card__period-picker',
+    triggerClass: picker.local ? 'card__period card__period--control card__period--local' : 'card__period card__period--control',
+    iconClass: 'card__icon',
+    align: 'end',
+  });
+  if (title) {
+    const trigger = node.querySelector('button');
+    trigger.title = title;
+    trigger.setAttribute('aria-label', `${trigger.getAttribute('aria-label')}. ${title}`);
+  }
+  return node;
+}
+
 function actionNode({ id, label, icon: name, onClick }) {
   const button = element('button', 'card__action');
   button.type = 'button';
@@ -94,7 +117,7 @@ function makePageInert(card) {
   };
 }
 
-export function createBlock({ title, modifier }) {
+export function createBlock({ id, title, modifier }) {
   const card = element('section', modifier ? `card ${modifier}` : 'card');
   let collapseOnEscape = null;
   let restorePage = null;
@@ -133,7 +156,7 @@ export function createBlock({ title, modifier }) {
       marker.replaceChildren(...listOf(lead));
       tools.replaceChildren(
         ...listOf(note).map((content) => (content instanceof Node ? content : element('span', 'card__note', content))),
-        ...(period ? [periodNode(period)] : []),
+        ...(period ? [period.picker ? periodPickerNode(id, title, period) : periodNode(period)] : []),
         ...listOf(controls),
         ...listOf(actions).map(actionNode),
         ...(ai ? [aiNode()] : []),

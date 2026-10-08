@@ -30,7 +30,7 @@ import { groupBy } from './metrics.js';
 import { defaultPeriod } from './period.js';
 import { createSelector } from './selection.js';
 import { revealDashboard, snapshotCards } from './motion.js';
-import { focusInPeriod, onStateChange, readState, syncState, toSearch, withFilter, writeState } from './url-state.js';
+import { LOCAL_PERIOD_BLOCKS, focusInPeriod, onStateChange, readState, syncState, toSearch, withFilter, writeState } from './url-state.js';
 import { validateVerbatim } from './verbatim.js';
 
 const NEXT_SLICE = 'Блок появится в следующем слайсе — здесь только каркас.';
@@ -60,6 +60,21 @@ function segmentsByVolume(rows) {
 }
 
 /* Шапка закреплена: прокрутка к фокусу оставляет цель под ней, если не отступить на её высоту */
+/* Local period из URL правится руками: вывернутый диапазон гасит только его, а не весь дашборд */
+function resolveLocalPeriods(requested, manifestPeriod) {
+  const periods = {};
+  for (const id of LOCAL_PERIOD_BLOCKS) {
+    const local = requested.local?.[id];
+    if (!local) continue;
+    try {
+      periods[id] = periodFromState(local, null, manifestPeriod);
+    } catch {
+      /* невалидный local period — блок показывает общий */
+    }
+  }
+  return periods;
+}
+
 function keepScrollClearOfHeader(header) {
   const sync = () => document.documentElement.style.setProperty('--header-height', `${header.offsetHeight}px`);
   new ResizeObserver(sync).observe(header);
@@ -128,13 +143,15 @@ function main() {
 
       function render(requested) {
         const period = periodFromState(requested, fallbackPeriod, source.manifest.period);
+        const localPeriods = resolveLocalPeriods(requested, source.manifest.period);
         const state = {
           ...requested,
           channel: requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null,
           preset: period.preset,
           from: period.from,
           to: period.to,
-          focus: focusInPeriod(requested.focus, period),
+          focus: focusInPeriod(requested.focus, period, ...Object.values(localPeriods)),
+          local: Object.fromEntries(Object.entries(localPeriods).map(([id, { preset, from, to }]) => [id, { preset, from, to }])),
         };
         /* Достроенное по умолчанию состояние дописывается в URL: пересланная ссылка обязана быть полной (D-31) */
         const currentLocation = window.location.search || window.location.pathname;
@@ -179,15 +196,40 @@ function main() {
           dataError: source.dataError,
           rowsInSlice: context.slice.length,
           onChannelChange: (channel) => setState({ ...state, channel }),
+          /* Новый общий период снимает local period блоков: иначе блок молча остаётся на старом */
           onPeriodChange: (nextPeriod) =>
-            setState({ ...state, preset: nextPeriod.preset, from: nextPeriod.from, to: nextPeriod.to }),
+            setState({ ...state, preset: nextPeriod.preset, from: nextPeriod.from, to: nextPeriod.to, local: {} }),
           onFilterChange: (dimension, values) =>
             setState({ ...state, filters: withFilter(state.filters, dimension, values) }),
         });
 
+        /* Блок со своим периодом получает контекст того же среза, но со своим периодом и своим select */
+        const contextFor = (id) => {
+          if (!LOCAL_PERIOD_BLOCKS.includes(id)) return context;
+          const local = localPeriods[id] ?? null;
+          const periodControl = {
+            manifestPeriod: source.manifest.period,
+            local: Boolean(local),
+            onChange: (next) => setState({ ...state, local: { ...state.local, [id]: { preset: next.preset, from: next.from, to: next.to } } }),
+            onReset: local ? () => setState({ ...state, local: Object.fromEntries(Object.entries(state.local).filter(([key]) => key !== id)) }) : null,
+          };
+          if (!local) return { ...context, periodControl };
+          const localSelect = createSelector({ rows, state, period: local, dimensions, reference });
+          const localSlice = localSelect();
+          return {
+            ...context,
+            slice: localSlice.rows,
+            previousSlice: localSlice.previous,
+            period: local,
+            previousPeriod: localSlice.previousPeriod,
+            select: localSelect,
+            periodControl,
+          };
+        };
+
         for (const spec of BLOCKS) {
           const block = blocks.get(spec.id);
-          if (spec.render) spec.render(block, context);
+          if (spec.render) spec.render(block, contextFor(spec.id));
           else block.setState(context.slice.length ? READY : EMPTY, context.slice.length ? NEXT_SLICE : undefined);
         }
       }

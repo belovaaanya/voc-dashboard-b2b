@@ -115,7 +115,10 @@ test('таблица детализации: канал и сегмент код
 
 test('E-01 иконка периода в шапке — общая из icons.js', async () => {
   const { readFileSync } = await import('node:fs');
-  assert.match(readFileSync(new URL('../site/js/header.js', import.meta.url), 'utf8'), /icon\('calendar', 'filters__calendar-icon'\)/);
+  const header = readFileSync(new URL('../site/js/header.js', import.meta.url), 'utf8');
+  const picker = readFileSync(new URL('../site/js/components/period-picker.js', import.meta.url), 'utf8');
+  assert.match(header, /iconClass: 'filters__calendar-icon'/);
+  assert.match(picker, /icon\('calendar', iconClass\)/);
 });
 
 test('D-26 применённый фильтр подчёркнут на самой подписи: кнопке-flex оформление текста не передаётся', async () => {

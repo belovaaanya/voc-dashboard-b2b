@@ -35,12 +35,13 @@ const HIGHLIGHT_OPTIONS = [
   { value: HIGHLIGHT_DAMAGE, label: 'Damage' },
 ];
 
-function controls(block, context, dimensions) {
+function controls(block, context, dimensions, comparison) {
   const wrap = element('span', 'antidriver-controls');
   if (context.state.focus) {
     const clear = element('button', 'antidriver-focus-clear', `Дата ${formatDate(context.state.focus)} ×`);
     clear.type = 'button';
-    clear.setAttribute('aria-label', `Сбросить выбранную дату ${formatDate(context.state.focus)}`);
+    clear.setAttribute('aria-label', [`Сбросить выбранную дату ${formatDate(context.state.focus)}`, comparison].filter(Boolean).join('. '));
+    if (comparison) clear.title = comparison;
     clear.addEventListener('click', () => context.setState({ ...context.state, focus: null }));
     wrap.append(clear);
   }
@@ -303,8 +304,10 @@ export function focusedContext(context) {
 
 export function renderAntidrivers(block, context) {
   block.setTitle('Антидрайверы');
+  const period = { ...context.period, picker: context.periodControl };
+  /* Выбор периода остаётся и у пустого блока: иначе из пустого local period не выйти */
   if (context.slice.length === 0) {
-    block.setHead();
+    block.setHead({ period });
     block.setState(EMPTY);
     return;
   }
@@ -321,7 +324,8 @@ export function renderAntidrivers(block, context) {
   const comparison = viewContext.state.focus && viewContext.previousPeriod
     ? `Сравнение с рабочими днями ${formatDateRange(viewContext.previousPeriod.from, viewContext.previousPeriod.to)}`
     : undefined;
-  block.setHead({ period: { ...viewContext.period, title: comparison }, controls: controls(block, viewContext, dimensions) });
+  /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
+  block.setHead({ period, controls: controls(block, viewContext, dimensions, comparison) });
   if (viewContext.slice.length === 0) {
     block.setState(EMPTY);
     return;
