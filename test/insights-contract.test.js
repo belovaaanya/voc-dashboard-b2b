@@ -38,11 +38,11 @@ test('INS-6 positive control: missing graph state update MUST fail the link guar
 
 test('INS-7 rows SHOULD show date, comment, slice and value; the AI mark SHOULD follow agent comments only (D-16, D-33, D-49, D-51, V-30)', () => {
   const source = read('site/js/blocks/insights.js');
-  assert.match(source, /Инсайты/);
+  assert.match(source, /Календарь событий/);
   assert.match(source, /formatDate/);
   assert.match(source, /insightText/);
   assert.match(source, /aria-pressed/);
-  assert.match(source, /block\.setHead\(\{ ai: madeByAi\(visible\) \}\)/);
+  assert.match(source, /block\.setHead\(\{ ai: madeByAi\(found\) \}\)/);
   assert.match(source, /slice\.length === 0\) \{\s*block\.setHead\(\);/, 'пустой срез гасит пометку');
   assert.match(source, /icon\('sparkle', 'insight-row__ai'\), text\.comment/, 'комментарий агента — текстом со значком AI каркаса, а не в теге');
   assert.match(source, /insight-row--\$\{insight\.tone\}/, 'цвет строки — тон, а не то, что считает трек');
@@ -50,7 +50,7 @@ test('INS-7 rows SHOULD show date, comment, slice and value; the AI mark SHOULD 
   assert.match(CSS, /\.insight-row:focus-visible/);
   assert.match(source, /statusDot\(insight\.tone, 'row'\)/, 'цвет точки — тон инсайта (C-04)');
   assert.match(source, /tag\(text\.title, insight\.tone\)/, 'тип инсайта — тег тона (C-04)');
-  assert.match(source, /delta\(\{[^}]*tone: insight\.tone/, 'цвет дельты — тон инсайта (C-04)');
+  assert.match(source, /delta\(\{[^}]*tone: text\.deltaTone/, 'дельта к прошлому дню — тоном своего знака (R-27)');
   assert.doesNotMatch(source, /Сбой|релиз|авари/i);
 });
 

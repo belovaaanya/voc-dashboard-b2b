@@ -116,15 +116,20 @@ const label = createLabels({ labels: { problem: { Выписка: 'Выписк�
 const plain = { label, state: { filters: {} } };
 
 test('INS-4 row text SHOULD say date, comment, slice and value in the customer wording', () => {
-  const critical = insightText(describeAnomaly(anomaly({ planStatus: 'below', streak: 3 })), plain);
+  const critical = insightText(describeAnomaly(anomaly({ planStatus: 'below', streak: 3, dayVoc: 4.25, previousDay: '2026-04-30', vocDelta: -0.3 })), plain);
   assert.deepEqual(critical, {
     title: 'Критическое снижение ниже плана',
     comment: null,
     detail: `Канал целиком · 3 рабочих дня подряд · 4${NBSP}оценки`,
     value: 'VOC 4,25',
-    delta: '-0,53',
-    sentence: `01.05.26. Критическое снижение ниже плана. Канал целиком, 3 рабочих дня подряд, 4${NBSP}оценки. VOC 4,25, -0,53 к среднему за 10 рабочих дней`,
+    delta: '-0,30',
+    deltaTone: 'negative',
+    window: 'VOC -0,53 к среднему за 10 рабочих дней',
+    sentence: `01.05.26. Критическое снижение ниже плана. Канал целиком, 3 рабочих дня подряд, 4${NBSP}оценки. VOC 4,25, -0,30 к 30.04.26; VOC -0,53 к среднему за 10 рабочих дней`,
   });
+  const first = insightText(describeAnomaly(anomaly()), plain);
+  assert.deepEqual([first.value, first.delta], ['VOC 4,25', null], 'без предыдущего дня дельты нет, а не ноль');
+  assert.match(first.sentence, /предыдущего рабочего дня с оценками нет/);
 
   const minor = insightText(describeAnomaly(anomaly({ dimension: 'segment', key: 'ММБ', planStatus: 'in' })), plain);
   assert.equal(minor.title, 'Незначительное снижение');
@@ -134,11 +139,12 @@ test('INS-4 row text SHOULD say date, comment, slice and value in the customer w
     describeAnomaly(anomaly({ metric: 'frequency', dimension: 'problem', key: 'Выписка', value: 3, delta: 2.5, deviation: 4.7, direction: ABOVE, ratings: 40 })),
     plain,
   );
-  assert.deepEqual([problem.title, problem.detail, problem.value, problem.delta], [
+  assert.deepEqual([problem.title, problem.detail, problem.value, problem.delta, problem.window], [
     'Резкий рост негатива',
-    'Проблема: Выписка не формируется',
-    `3${NBSP}оценки`,
-    '+2,5',
+    `Проблема: Выписка не формируется · 3${NBSP}оценки`,
+    'VOC —',
+    null,
+    'число +2,5 к среднему за 10 рабочих дней',
   ]);
 
   const filtered = insightText(describeAnomaly(anomaly()), { label, state: { filters: { segment: ['ММБ'], trigger: [] } } });
@@ -202,6 +208,7 @@ function contextFor(filters = {}, rows = exportRows, slicePeriod = period) {
     reference,
     label: createLabels(reference),
     select: createSelector({ rows, state, period: slicePeriod, dimensions: DIMENSIONS, reference }),
+    minimumEventRatings: 0,
   };
 }
 
@@ -385,4 +392,50 @@ test('INS-15 block SHOULD use agent answers only without filters: they were give
   const both = find(fresh({ segment: ['ММБ', 'СБ'] }), 'voc', 'channel');
   assert.equal(both.value, channel.value, 'фильтр на оба сегмента не меняет чисел');
   assert.equal(both.comment, undefined, 'но ответ давался без фильтра');
+});
+
+test('R-25 events SHOULD drop slices with fewer ratings in the period than the threshold', async () => {
+  const { MIN_EVENT_RATINGS, measureEvents } = await import('../site/js/anomalies.js');
+  assert.equal(MIN_EVENT_RATINGS, 100);
+  const rows = Array.from({ length: 5 }, (_, index) => rating({ voc_ccode: `S${index}`, appeal_date: '2026-05-04', segment: 'СБ', mark: 4 }));
+  const event = { ...anomaly({ dimension: 'segment', key: 'СБ', date: '2026-05-04' }) };
+  const slicePeriod = customPeriod('2026-05-01', '2026-05-31');
+  assert.deepEqual(measureEvents({ anomalies: [event], rows, period: slicePeriod, minimumRatings: 6 }), []);
+  assert.equal(measureEvents({ anomalies: [event], rows, period: slicePeriod, minimumRatings: 5 }).length, 1, 'positive control: ровно на пороге событие остаётся');
+  assert.deepEqual(measureEvents({ anomalies: [event], rows, period: customPeriod('2026-06-01', '2026-06-30'), minimumRatings: 1 }), [], 'считаются оценки периода, а не всей истории');
+});
+
+test('R-27 event SHOULD carry the day VOC of its slice and the delta to the previous working day with ratings', async () => {
+  const { measureEvents } = await import('../site/js/anomalies.js');
+  const at = (id, date, mark, segment = 'ММБ') => rating({ voc_ccode: id, appeal_date: date, segment, mark });
+  const rows = [
+    at('A', '2026-05-01', 5), at('B', '2026-05-01', 5),
+    at('W', '2026-05-02', 1),
+    at('C', '2026-05-04', 3), at('D', '2026-05-04', 4),
+    at('E', '2026-05-04', 1, 'СБ'),
+  ];
+  const [event] = measureEvents({ anomalies: [anomaly({ dimension: 'segment', key: 'ММБ', date: '2026-05-04' })], rows, period: customPeriod('2026-05-01', '2026-05-31'), minimumRatings: 0 });
+  assert.equal(event.dayVoc, 3.5, 'только оценки своего разреза');
+  assert.equal(event.previousDay, '2026-05-01', 'суббота с оценками — не рабочий день');
+  assert.equal(event.vocDelta, -1.5);
+  const [first] = measureEvents({ anomalies: [anomaly({ dimension: 'segment', key: 'ММБ', date: '2026-05-01' })], rows, period: customPeriod('2026-05-01', '2026-05-31'), minimumRatings: 0 });
+  assert.deepEqual([first.previousDay, first.vocDelta], [null, null]);
+});
+
+test('R-26 search SHOULD find events by slice code, label and words regardless of case and ё', async () => {
+  const { searchInsights } = await import('../site/js/blocks/insights.js');
+  const labels = createLabels({ labels: { segment: { ММБ: 'Малый и микробизнес' } } });
+  const context = { label: labels, state: { filters: {} } };
+  const events = [
+    describeAnomaly(anomaly({ dimension: 'segment', key: 'ММБ' })),
+    describeAnomaly(anomaly({ dimension: 'trigger', key: 'Отправка платежа' })),
+    { ...describeAnomaly(anomaly()), comment: 'Просели платежи' },
+  ];
+  const keys = (query) => searchInsights(events, query, context).map(({ dimension }) => dimension);
+  assert.deepEqual(keys('ммб'), ['segment']);
+  assert.deepEqual(keys('микробизнес'), ['segment']);
+  assert.deepEqual(keys('ПЛАТЕЖА'), ['trigger']);
+  assert.deepEqual(keys('платежи'), ['channel'], 'комментарий агента тоже ищется');
+  assert.deepEqual(keys('отправка ёще'), [], 'каждое слово запроса обязано найтись');
+  assert.equal(searchInsights(events, '  ', context).length, 3, 'пустой запрос ничего не прячет');
 });

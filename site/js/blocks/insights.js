@@ -1,6 +1,6 @@
-import { ABOVE, BELOW, VOC_METRIC, anomalyCoverage, detectAnomalies, distinctAnomalies, earliestDate, latestDate } from '../anomalies.js';
+import { ABOVE, BELOW, VOC_METRIC, anomalyCoverage, detectAnomalies, distinctAnomalies, earliestDate, latestDate, MIN_EVENT_RATINGS, measureEvents } from '../anomalies.js';
 import { EMPTY } from '../block.js';
-import { delta } from '../components/delta.js';
+import { delta, signTone } from '../components/delta.js';
 import { statusDot } from '../components/status-dot.js';
 import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
@@ -22,8 +22,6 @@ import {
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
 import { roundDelta, roundFrequency, roundVoc } from '../round.js';
 import { segmented } from '../components/segmented.js';
-
-export const VISIBLE_INSIGHTS = 10;
 
 /* Формулировки заказчика: «незначительное снижение», «критическое снижение ниже плана» (`D-49`) */
 const TITLES = {
@@ -53,11 +51,15 @@ const DIMENSION_CAPTION = {
 const PLAN_CAPTION = { [BELOW_PLAN]: 'ниже плана', [IN_PLAN]: 'в плане', [ABOVE_PLAN]: 'выше плана' };
 
 let selectedInsightSort = 'influence';
+let searchQuery = '';
 const analysisByRows = new WeakMap();
 
 const hasFilters = (filters) => Object.values(filters ?? {}).some((values) => values?.length);
 
-/** Строка инсайта словами: тип — по правилу `D-49`, комментарий агента — отдельно (`D-51`); числа — по правилам дашборда (`D-20`, `D-21`). */
+/**
+ * Строка события словами: тип — по правилу `D-49`, комментарий агента — отдельно (`D-51`); числа — по правилам дашборда (`D-20`, `D-21`).
+ * Значение — VOC разреза в день события и дельта к его предыдущему рабочему дню (R-27); отклонение от окна — в подсказке.
+ */
 export function insightText(insight, { label, state }) {
   const isVoc = insight.metric === VOC_METRIC;
   const comment = insight.comment ?? null;
@@ -69,11 +71,18 @@ export function insightText(insight, { label, state }) {
   const notes = [];
   if (insight.streak > 1) notes.push(`${insight.streak} ${plural(insight.streak, ['рабочий день', 'рабочих дня', 'рабочих дней'])} подряд`);
   if (insight.planStatus && insight.severity !== CRITICAL) notes.push(PLAN_CAPTION[insight.planStatus]);
-  if (isVoc) notes.push(formatRatings(insight.ratings));
+  notes.push(formatRatings(isVoc ? insight.ratings : insight.value));
 
-  const value = isVoc ? `VOC ${formatVoc(roundVoc(insight.value))}` : formatRatings(insight.value);
-  const delta = isVoc ? formatDelta(roundDelta(insight.delta)) : formatSigned(roundFrequency(insight.delta), 1);
+  const anomalyDelta = isVoc ? formatDelta(roundDelta(insight.delta)) : formatSigned(roundFrequency(insight.delta), 1);
   const windowDays = `${insight.windowValues} ${plural(insight.windowValues, ['рабочий день', 'рабочих дня', 'рабочих дней'])}`;
+  const dayVoc = insight.dayVoc ?? (isVoc ? insight.value : null);
+  const value = dayVoc === null ? 'VOC —' : `VOC ${formatVoc(roundVoc(dayVoc))}`;
+  const vocDelta = insight.vocDelta ?? null;
+  const delta = vocDelta === null ? null : formatDelta(roundDelta(vocDelta));
+  const compared = delta === null
+    ? 'предыдущего рабочего дня с оценками нет'
+    : `${delta} к ${formatDate(insight.previousDay)}`;
+  const window = `${isVoc ? 'VOC' : 'число'} ${anomalyDelta} к среднему за ${windowDays}`;
 
   return {
     title,
@@ -81,8 +90,10 @@ export function insightText(insight, { label, state }) {
     detail: [slice, ...notes].join(' · '),
     value,
     delta,
+    deltaTone: signTone(vocDelta),
+    window,
     sentence: `${formatDate(insight.date)}. ${title}.${comment ? ` Комментарий AI: ${sentenceEnd(comment)}` : ''} ${[slice, ...notes].join(', ')}. ` +
-      `${value}, ${delta} к среднему за ${windowDays}`,
+      `${value}, ${compared}; ${window}`,
   };
 }
 
@@ -98,14 +109,17 @@ function historyOf(context) {
 
 function analysisOf(context) {
   const { rows, state, period, reference } = context;
-  const key = JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to]);
+  /* Порог малого разреза приходит в контексте только из тестов: фикстуры там меньше ста оценок */
+  const minimumRatings = context.minimumEventRatings ?? MIN_EVENT_RATINGS;
+  const key = JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, minimumRatings]);
   const cached = analysisByRows.get(rows);
   if (cached?.key === key) return cached;
 
   const history = historyOf(context);
   const dataEnd = latestDate(rows);
   const anomalies = detectAnomalies({ rows: history, reference, period, channel: state.channel, filters: state.filters, dataEnd });
-  const insights = distinctAnomalies(anomalies).map(describeAnomaly);
+  /* События малых разрезов не показываются, у остальных — VOC дня и дельта к прошлому рабочему дню (R-25, R-27) */
+  const insights = measureEvents({ anomalies: distinctAnomalies(anomalies), rows: history, period, reference, minimumRatings }).map(describeAnomaly);
   const analysis = {
     key,
     /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */
@@ -122,7 +136,7 @@ export function insightsOf(context) {
 
 function sortControls(block, context) {
   return segmented({
-    label: 'Сортировка инсайтов',
+    label: 'Сортировка событий',
     options: [
       { value: 'influence', label: 'Влияние' },
       { value: 'chronology', label: 'Хронология' },
@@ -146,6 +160,7 @@ function insightRow(block, context, insight, index) {
   row.setAttribute('data-insight-index', String(index));
   row.setAttribute('aria-pressed', String(selected));
   row.setAttribute('aria-label', text.sentence);
+  row.title = text.window;
 
   /* Тег — тип строки в одну строку, как в макете; длинный тип уходит под дату целиком, а не рвётся */
   const headline = element('span', 'insight-row__headline');
@@ -159,7 +174,9 @@ function insightRow(block, context, insight, index) {
   row.append(
     marker,
     headline,
-    delta({ text: text.delta, tone: insight.tone, arrow: false, className: 'insight-row__delta' }),
+    text.delta === null
+      ? element('span', 'insight-row__delta insight-row__delta--none', '—')
+      : delta({ text: text.delta, tone: text.deltaTone, arrow: false, className: 'insight-row__delta' }),
   );
   if (text.comment) {
     const comment = element('span', 'insight-row__comment');
@@ -195,27 +212,81 @@ export function madeByAi(visible) {
   return visible.some(({ comment }) => Boolean(comment));
 }
 
+/* «ммб» находит «ММБ», «платежи» — «Платёж висит»: без регистра и различия е/ё */
+const normalized = (text) => text.toLocaleLowerCase('ru').replaceAll('ё', 'е');
+
+/** Поиск по событиям (R-26): дата, тип, разрез и комментарий; каждое слово запроса должно найтись. */
+export function searchInsights(insights, query, context) {
+  const words = normalized(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return insights;
+  return insights.filter((insight) => {
+    const text = insightText(insight, context);
+    /* Код разреза — тоже: подпись сегмента полная, а ищут «ммб» (D-53) */
+    const haystack = normalized([formatDate(insight.date), text.title, text.detail, insight.key, text.comment ?? ''].join(' '));
+    return words.every((word) => haystack.includes(word));
+  });
+}
+
+function searchField(onInput) {
+  const field = element('input', 'insight-search');
+  field.type = 'search';
+  field.placeholder = 'Поиск: ммб, платежи…';
+  field.setAttribute('aria-label', 'Поиск по событиям');
+  field.value = searchQuery;
+  field.addEventListener('input', () => {
+    searchQuery = field.value;
+    onInput();
+  });
+  return field;
+}
+
+function nothingFound(onReset) {
+  const state = element('div', 'insight-unavailable');
+  state.setAttribute('role', 'status');
+  const reset = element('button', 'insight-search__reset', 'Сбросить поиск');
+  reset.type = 'button';
+  reset.addEventListener('click', onReset);
+  state.append(element('p', 'state__title', 'Ничего не найдено'), element('p', 'state__detail', `По запросу «${searchQuery.trim()}» событий нет.`), reset);
+  return state;
+}
+
 export function renderInsights(block, context) {
-  block.setTitle('Инсайты');
+  block.setTitle('Календарь событий');
   if (context.slice.length === 0) {
     block.setHead();
     block.setState(EMPTY);
     return;
   }
 
-  const visible = sortInsights(insightsOf(context), selectedInsightSort).slice(0, VISIBLE_INSIGHTS);
-  block.setHead({ ai: madeByAi(visible) });
+  const all = sortInsights(insightsOf(context), selectedInsightSort);
   const content = element('div', 'insights');
-  content.append(sortControls(block, context));
-  if (visible.length === 0) {
-    content.append(noAnomalies(context));
-  } else {
+  const toolbar = element('div', 'insights__toolbar');
+  /* Ввод перестраивает только список: поле поиска не теряет фокус и курсор */
+  const listHost = element('div', 'insights__results');
+  const fill = () => {
+    const found = searchInsights(all, searchQuery, context);
+    block.setHead({ ai: madeByAi(found) });
+    if (all.length === 0) {
+      listHost.replaceChildren(noAnomalies(context));
+      return;
+    }
+    if (found.length === 0) {
+      listHost.replaceChildren(nothingFound(() => {
+        searchQuery = '';
+        renderInsights(block, context);
+        block.element.querySelector('.insight-search')?.focus();
+      }));
+      return;
+    }
     const list = element('div', 'insight-list scroll-area');
-    visible.forEach((insight, index) => list.append(insightRow(block, context, insight, index)));
-    content.append(list);
-  }
+    found.forEach((insight, index) => list.append(insightRow(block, context, insight, index)));
+    listHost.replaceChildren(list);
+  };
+  toolbar.append(sortControls(block, context), searchField(fill));
+  content.append(toolbar, listHost);
   /* Список прокручивается внутри карточки (D-55): перерисовка сохраняет прокрутку; выросший список браузер может поджать к концу */
   const scrolled = block.element.querySelector('.insight-list')?.scrollTop ?? 0;
+  fill();
   block.setContent(content);
   const list = block.element.querySelector('.insight-list');
   if (list) list.scrollTop = scrolled;

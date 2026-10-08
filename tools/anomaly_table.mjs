@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, distinctAnomalies, latestDate, tableValue } from '../site/js/anomalies.js';
+import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, distinctAnomalies, latestDate, measureEvents, tableValue } from '../site/js/anomalies.js';
 import { channelsOf } from '../site/js/dimensions.js';
 import { formatDate, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../site/js/format.js';
 import { createLabels } from '../site/js/labels.js';
@@ -59,12 +59,14 @@ const SHAPES = {
   frequency: { level: roundFrequency, delta: roundFrequency },
 };
 
-export function buildAnomalyTable({ rows, reference, period, dataEnd = latestDate(rows) }) {
+export function buildAnomalyTable({ rows, reference, period, dataEnd = latestDate(rows), minimumRatings }) {
   const label = createLabels(reference);
   return channelsOf(rows)
-    .flatMap((channel) =>
-      distinctAnomalies(detectAnomalies({ rows: rows.filter((row) => row.channel === channel), reference, period, channel, dataEnd })),
-    )
+    .flatMap((channel) => {
+      const channelRows = rows.filter((row) => row.channel === channel);
+      /* Агент видит те же события, что блок: малые разрезы отброшены (R-25) */
+      return measureEvents({ anomalies: distinctAnomalies(detectAnomalies({ rows: channelRows, reference, period, channel, dataEnd })), rows: channelRows, period, reference, minimumRatings });
+    })
     .sort(compareAnomalies)
     .map((anomaly) => tableRow(anomaly, label));
 }

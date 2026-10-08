@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { ANOMALY_TRACKS } from '../site/js/anomalies.js';
-import { VISIBLE_INSIGHTS, insightsOf } from '../site/js/blocks/insights.js';
+import { insightsOf } from '../site/js/blocks/insights.js';
 import { DIMENSIONS, channelsOf } from '../site/js/dimensions.js';
 import { sortInsights } from '../site/js/insights.js';
 import { createLabels } from '../site/js/labels.js';
@@ -54,7 +54,7 @@ test('AG-2 every sample answer SHOULD be on screen in one of the sort tabs: Page
   for (const answer of reference.insights) {
     const insights = insightsFor(answer.channel);
     const onScreen = ['influence', 'chronology'].some((mode) =>
-      sortInsights(insights, mode).slice(0, VISIBLE_INSIGHTS).some(({ comment }) => comment === answer.comment));
+      sortInsights(insights, mode).some(({ comment }) => comment === answer.comment));
     assert.ok(onScreen, `${keyOf(answer)}: строка есть, но ни в одной вкладке не попадает в видимые`);
   }
 });

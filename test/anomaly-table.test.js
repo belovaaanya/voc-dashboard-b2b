@@ -35,7 +35,7 @@ const reference = {
   plan: [{ channel: 'АБМ', segment: null, period_from: '2026-05-01', period_to: '2026-05-31', min: 4.5, max: 4.9 }],
   labels: { channel: { АБМ: 'Мобильный банк' }, problem: { Выписка: 'Выписка не формируется' } },
 };
-const table = buildAnomalyTable({ rows, reference, period });
+const table = buildAnomalyTable({ rows, reference, period, minimumRatings: 0 });
 const find = (channel, metric, dimension, date) =>
   table.find((entry) => entry.channel === channel && entry.metric === metric && entry.dimension === dimension && entry.date === date);
 

@@ -48,7 +48,7 @@ const BLOCKS = [
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },
   { id: 'antidrivers', title: 'Антидрайверы', host: 'main', modifier: 'card--antidrivers', render: renderAntidrivers },
   { id: 'verbatim-cards', title: 'Топ проблем', host: 'main', modifier: 'card--verbatim', render: renderVerbatimCards },
-  { id: 'insights', title: 'Инсайты', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights },
+  { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable },
 ];
 

@@ -5,7 +5,7 @@
 
 import { breakdown, UNLABELLED } from './breakdown.js';
 import { DIMENSIONS } from './dimensions.js';
-import { MARKS } from './metrics.js';
+import { MARKS, voc } from './metrics.js';
 import { planFor, planForSlice, planStatus } from './plan.js';
 import { roundVoc } from './round.js';
 import { buildTimeSeries } from './timeseries.js';
@@ -172,6 +172,48 @@ export function detectAnomalies({
   }
 
   return markDuplicates(anomalies).sort(compareAnomalies);
+}
+
+/** Событие на разрезе, где за период меньше стольких оценок, не показывается (R-25). */
+export const MIN_EVENT_RATINGS = 100;
+
+/**
+ * Разрез события за период и за его день (R-25, R-27): оценок разреза за период, VOC разреза в день
+ * события и в предыдущий рабочий день, когда у разреза были оценки. События малых разрезов отбрасываются.
+ */
+export function measureEvents({ anomalies, rows, period, reference = null, minimumRatings = MIN_EVENT_RATINGS }) {
+  const daysBySlice = new Map();
+  const daysOf = ({ dimension, key }) => {
+    const id = JSON.stringify([dimension, key]);
+    if (!daysBySlice.has(id)) {
+      const { project } = ANOMALY_TRACKS.find((track) => track.dimension === dimension);
+      const days = new Map();
+      for (const row of rows) {
+        if (!project(row, reference).includes(key)) continue;
+        if (!days.has(row.appeal_date)) days.set(row.appeal_date, []);
+        days.get(row.appeal_date).push(row);
+      }
+      daysBySlice.set(id, { days, dates: [...days.keys()].sort() });
+    }
+    return daysBySlice.get(id);
+  };
+
+  return anomalies.flatMap((anomaly) => {
+    const { days, dates } = daysOf(anomaly);
+    const periodRatings = dates.filter((date) => date >= period.from && date <= period.to)
+      .reduce((sum, date) => sum + days.get(date).length, 0);
+    if (periodRatings < minimumRatings) return [];
+    const previousDay = dates.filter((date) => date < anomaly.date && isWorkingDay(date)).at(-1) ?? null;
+    const dayVoc = days.has(anomaly.date) ? voc(days.get(anomaly.date)) : null;
+    const previousVoc = previousDay ? voc(days.get(previousDay)) : null;
+    return [{
+      ...anomaly,
+      periodRatings,
+      dayVoc,
+      previousDay,
+      vocDelta: dayVoc !== null && previousVoc !== null ? dayVoc - previousVoc : null,
+    }];
+  });
 }
 
 /** Номера оценок каждого ключа за день: по ним строки разных разрезов сравниваются как наборы оценок. */
