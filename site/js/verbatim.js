@@ -183,10 +183,11 @@ export function verbatimFilterOptions(rows, key) {
   return [...values].sort((left, right) => left.localeCompare(right, 'ru', { numeric: true }));
 }
 
+/* Внутри колонки выбранные значения складываются через «или», колонки между собой — через «и» */
 export function filterVerbatimRows(rows, selected) {
-  const active = Object.entries(selected).filter(([, value]) => value);
+  const active = Object.entries(selected).filter(([, values]) => values?.length);
   if (!active.length) return rows;
-  return rows.filter((row) => active.every(([key, value]) => byKey.get(key).values(row).includes(value)));
+  return rows.filter((row) => active.every(([key, values]) => byKey.get(key).values(row).some((value) => values.includes(value))));
 }
 
 /* Сегмент виден кодом, а полная подпись — в подсказке (D-53): искать можно и по ней */

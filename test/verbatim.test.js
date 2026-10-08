@@ -120,7 +120,7 @@ test('VB-5 detail rows SHOULD keep a rating with a comment or an expertise and j
   assert.equal(joined[1].os, null);
 });
 
-test('VB-4 value filters SHOULD narrow by one value per column and match any of several triggers', async () => {
+test('VB-4 value filters SHOULD combine values of a column by OR, columns by AND, and match any of several triggers', async () => {
   const { filterVerbatimRows, verbatimFilterOptions } = await import('../site/js/verbatim.js');
   const rows = buildVerbatimRows(
     [
@@ -139,12 +139,13 @@ test('VB-4 value filters SHOULD narrow by one value per column and match any of 
 
   assert.deepEqual(verbatimFilterOptions(rows, 'os'), ['Android', 'iOS']);
   assert.deepEqual(verbatimFilterOptions(rows, 'cps'), ['КП Доступ', 'КП Платежи']);
-  assert.deepEqual(ids(filterVerbatimRows(rows, { os: 'Android' })), ['A', 'C']);
-  assert.deepEqual(ids(filterVerbatimRows(rows, { segment: 'СБ' })), ['B', 'C']);
-  assert.deepEqual(ids(filterVerbatimRows(rows, { segment: 'СБ', os: 'Android' })), ['C']);
-  assert.deepEqual(ids(filterVerbatimRows(rows, { triggers: 'Вход' })), ['A', 'B'], 'строка с двумя триггерами подходит под любой');
-  assert.deepEqual(ids(filterVerbatimRows(rows, { rating: '1' })), ['C']);
-  assert.deepEqual(ids(filterVerbatimRows(rows, { os: '' })), ['A', 'B', 'C'], '«Все» не фильтрует');
+  assert.deepEqual(ids(filterVerbatimRows(rows, { os: ['Android'] })), ['A', 'C']);
+  assert.deepEqual(ids(filterVerbatimRows(rows, { segment: ['СБ'] })), ['B', 'C']);
+  assert.deepEqual(ids(filterVerbatimRows(rows, { segment: ['СБ'], os: ['Android'] })), ['C']);
+  assert.deepEqual(ids(filterVerbatimRows(rows, { triggers: ['Вход'] })), ['A', 'B'], 'строка с двумя триггерами подходит под любой');
+  assert.deepEqual(ids(filterVerbatimRows(rows, { rating: ['1'] })), ['C']);
+  assert.deepEqual(ids(filterVerbatimRows(rows, { os: [] })), ['A', 'B', 'C'], 'пустой выбор не фильтрует');
+  assert.deepEqual(ids(filterVerbatimRows(rows, { segment: ['ММБ', 'СБ'], rating: ['1', '5'] })), ['A', 'B', 'C'], 'внутри колонки — «или»');
 });
 
 test('VB-4 search SHOULD inspect every visible table field case-insensitively', () => {

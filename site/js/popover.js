@@ -18,7 +18,7 @@ export function bindPopover(item, trigger, panel) {
   };
 
   const closeOnOutside = (event) => {
-    if (!item.contains(event.target)) close();
+    if (!item.contains(event.target) && !panel.contains(event.target)) close();
   };
 
   const open = () => {
@@ -30,14 +30,17 @@ export function bindPopover(item, trigger, panel) {
   };
 
   trigger.addEventListener('click', () => (panel.hidden ? open() : close()));
-  item.addEventListener('keydown', (event) => {
+  const onKeydown = (event) => {
     if (event.key === 'Escape' && !panel.hidden) {
       event.preventDefault();
       /* Escape закрывает только popover: развёрнутая карточка слушает его на document */
       event.stopPropagation();
       close(true);
     }
-  });
+  };
+  item.addEventListener('keydown', onKeydown);
+  /* Panel может жить вне item — там, где его не обрежет scroll-контейнер (таблица детализации) */
+  if (!item.contains(panel)) panel.addEventListener('keydown', onKeydown);
 
   return close;
 }

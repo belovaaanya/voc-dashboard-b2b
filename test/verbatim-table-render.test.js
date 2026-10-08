@@ -41,41 +41,57 @@ function render(slice, withReference = reference) {
     verbatim: { status: 'ready', data }, requestVerbatim() {},
   });
   const table = () => view.content.querySelector('.verbatim-table');
-  const headers = () => table().children[0].children[0].children.map((th) => th.textContent);
+  const headers = () => table().children[0].children[0].children.map((th) => th.textContent.replace(/\d+$/, ''));
   const rows = () => table().children[1].children.filter((row) => !row.querySelector('.verbatim-table__empty')).length;
-  const filter = (label) => view.content.querySelectorAll('.verbatim-filter').find((select) => select.getAttribute('aria-label') === `Фильтр: ${label}`);
-  const choose = (label, value) => { const select = filter(label); select.value = value; select.dispatch('change'); return select; };
-  return { ...view, headers, rows, filter, choose, reset: view.content.querySelector('.verbatim-detail__reset') };
+  const trigger = (key) => view.content.querySelectorAll('.verbatim-head__trigger').find((node) => node.dataset.filter === key);
+  const panel = (key) => view.content.querySelector('.verbatim-detail__popovers').children.find((node) => node.attributes.id === `verbatim-filter-${key}`);
+  /* Как пользователь: открыть заголовок, отметить значения, «Применить» */
+  const choose = (key, values) => {
+    trigger(key).dispatch('click');
+    const popover = panel(key);
+    for (const input of popover.querySelectorAll('.control-popover__checkbox')) {
+      if (input.checked !== values.includes(input.value)) {
+        input.checked = !input.checked;
+        input.dispatch('change');
+      }
+    }
+    popover.querySelector('.control-popover__apply').dispatch('click');
+  };
+  return { ...view, headers, rows, trigger, panel, choose, reset: view.content.querySelector('.verbatim-detail__reset') };
 }
 
-test('D-57 фильтр сужает строки, не пересобирая шапку, и КП выводится через справочник', () => {
+test('D-57 фильтр в заголовке сужает строки, помечает колонку и возвращает фокус на неё; КП — через справочник', () => {
   const table = render(ABM);
   assert.equal(table.rows(), 3);
   assert.ok(table.headers().includes('КП'));
   assert.ok(!render(ABM, null).headers().includes('КП'), 'positive control: без справочника колонка КП скрыта');
 
-  const os = table.choose('ОС', 'Android');
+  assert.equal(table.trigger('os').dataset.active, 'false');
+  table.choose('os', ['Android']);
   assert.equal(table.rows(), 2);
-  assert.equal(table.filter('ОС'), os, 'select тот же узел — фокус остаётся на нём');
-  assert.ok(os.classList.contains('verbatim-filter--active'));
-  table.choose('Сегмент', 'СБ');
+  assert.equal(table.trigger('os').dataset.active, 'true');
+  assert.equal(document.activeElement, table.trigger('os'), 'после «Применить» фокус на заголовке колонки');
+  table.choose('segment', ['СБ']);
   assert.equal(table.rows(), 1);
+  table.choose('segment', ['СБ', 'ММБ']);
+  assert.equal(table.rows(), 2, 'значения одной колонки — через «или»');
+  table.choose('segment', ['СБ']);
   assert.equal(table.reset.hidden, false);
 });
 
 test('D-57 смена канала снимает недостижимый выбор и прячет пустые колонки; сброс снимает всё и ведёт в поиск', () => {
   const abm = render(ABM);
-  assert.equal(abm.filter('ОС').value, 'Android', 'positive control: выбор с прошлой отрисовки на месте');
+  assert.equal(abm.trigger('os').dataset.active, 'true', 'positive control: выбор с прошлой отрисовки на месте');
   assert.ok(abm.headers().includes('ОС'));
 
   const nib = render(NIB);
   assert.ok(!nib.headers().includes('ОС') && !nib.headers().includes('Версия приложения'));
-  assert.equal(nib.filter('Сегмент').value, 'СБ', 'достижимый выбор сохраняется');
+  assert.equal(nib.trigger('segment').dataset.active, 'true', 'достижимый выбор сохраняется');
   assert.equal(nib.rows(), 1);
 
   nib.reset.dispatch('click');
   assert.equal(nib.rows(), 2);
-  assert.equal(nib.filter('Сегмент').value, '');
+  assert.equal(nib.trigger('segment').dataset.active, 'false');
   assert.equal(nib.reset.hidden, true);
   assert.equal(document.activeElement, nib.input);
   assert.equal(render(ABM).rows(), 3, 'после сброса фильтр ОС не возвращается');

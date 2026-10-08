@@ -18,8 +18,12 @@ class FakeText {
 
 export class FakeElement {
   constructor(tag) {
+    const properties = {};
     Object.assign(this, { tag, children: [], attributes: {}, listeners: {}, dataset: {}, parentElement: null });
+    this.style = { setProperty: (name, value) => { properties[name] = value; }, getPropertyValue: (name) => properties[name] ?? '' };
   }
+
+  getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
 
   /* Текст — дочерний узел, как в DOM: обёртка содержимого переносит и его */
   get textContent() { return this.children.map((child) => child.textContent).join(''); }
@@ -108,6 +112,8 @@ export function installFakeDocument() {
     createElementNS: (namespace, tag) => new FakeElement(tag),
     body: new FakeElement('body'),
     activeElement: null,
+    addEventListener() {},
+    removeEventListener() {},
   };
   return globalThis.document;
 }

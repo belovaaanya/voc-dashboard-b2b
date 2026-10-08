@@ -1,7 +1,10 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
 import { tag } from '../components/tag.js';
+import { toggleSelectedValue } from '../controls.js';
 import { element, withFullLabel } from '../dom.js';
 import { formatCount, formatDate } from '../format.js';
+import { icon } from '../icons.js';
+import { bindPopover } from '../popover.js';
 import {
   buildVerbatimRows,
   filterVerbatimRows,
@@ -40,34 +43,87 @@ export function visibleColumns(rows) {
     || verbatimFilterOptions(rows, column.filter).length > 0);
 }
 
-function filterSelect(column, options, onChange) {
-  const select = element('select', 'verbatim-filter');
-  select.setAttribute('aria-label', `Фильтр: ${column.label}`);
-  for (const [value, text] of [['', 'Все'], ...options.map((option) => [option, option])]) {
-    const option = select.appendChild(element('option', null, text));
-    option.value = value;
-  }
-  select.value = tableFilters[column.filter] ?? '';
-  select.classList.toggle('verbatim-filter--active', Boolean(select.value));
-  select.addEventListener('change', () => {
-    select.classList.toggle('verbatim-filter--active', Boolean(select.value));
-    onChange(column.filter, select.value);
-  });
-  return select;
+/* Popover живёт вне scroll-контейнера таблицы, иначе его обрезает overflow: встаёт под своим заголовком */
+function placePopover(panel, trigger, host) {
+  const hostBox = host.getBoundingClientRect();
+  const box = trigger.getBoundingClientRect();
+  const left = Math.min(box.left - hostBox.left, hostBox.width - panel.offsetWidth);
+  panel.style.setProperty('--popover-x', `${Math.max(0, left)}px`);
+  panel.style.setProperty('--popover-y', `${box.bottom - hostBox.top}px`);
 }
 
-function tableHead(columns, rows, onFilter) {
+/* Заголовок колонки — сам фильтр (как фильтры шапки): подпись, число выбранных и стрелка; выбор — чекбоксами */
+function filterHeader(column, options, host, onChange) {
+  const selected = tableFilters[column.filter] ?? [];
+  let draft = [...selected];
+  const trigger = element('button', 'verbatim-head__trigger');
+  trigger.type = 'button';
+  trigger.dataset.filter = column.filter;
+  trigger.dataset.active = String(selected.length > 0);
+  trigger.setAttribute('aria-label', `Фильтр: ${column.label}${selected.length ? `, выбрано ${formatCount(selected.length)}` : ''}`);
+  trigger.append(element('span', 'verbatim-head__label', column.label));
+  if (selected.length) trigger.append(element('span', 'verbatim-head__count', formatCount(selected.length)));
+  trigger.append(icon('chevron-down', 'verbatim-head__icon'));
+
+  const panel = element('div', 'control-popover verbatim-popover');
+  panel.id = `verbatim-filter-${column.filter}`;
+  panel.setAttribute('aria-label', `Фильтр: ${column.label}`);
+  panel.append(element('h2', 'control-popover__title', column.label));
+  const choices = element('fieldset', 'control-popover__choices');
+  choices.append(element('legend', 'visually-hidden', column.label));
+  for (const [index, value] of options.entries()) {
+    const option = element('label', 'control-popover__option');
+    const input = element('input', 'control-popover__checkbox');
+    input.type = 'checkbox';
+    input.value = value;
+    input.checked = selected.includes(value);
+    input.id = `${panel.id}-${index}`;
+    input.addEventListener('change', () => {
+      draft = toggleSelectedValue(draft, value);
+    });
+    option.append(input, element('span', null, value));
+    choices.append(option);
+  }
+  const actions = element('div', 'control-popover__actions');
+  const reset = element('button', 'control-popover__reset', 'Сбросить');
+  reset.type = 'button';
+  const apply = element('button', 'control-popover__apply', 'Применить');
+  apply.type = 'button';
+  actions.append(reset, apply);
+  panel.append(choices, actions);
+
+  trigger.addEventListener('click', () => placePopover(panel, trigger, host));
+  const cell = element('span', 'verbatim-head');
+  cell.append(trigger);
+  const close = bindPopover(cell, trigger, panel);
+  reset.addEventListener('click', () => {
+    close();
+    onChange(column.filter, []);
+  });
+  apply.addEventListener('click', () => {
+    close();
+    onChange(column.filter, draft);
+  });
+  return { cell, panel, trigger };
+}
+
+function tableHead(columns, rows, host, onFilter) {
   const head = element('thead');
   const titles = element('tr');
-  const filters = element('tr', 'verbatim-table__filters');
+  const panels = [];
+  const triggers = new Map();
   for (const column of columns) {
-    titles.append(element('th', `verbatim-table__col--${column.key}`, column.label));
-    const cell = element('td');
-    if (column.filter) cell.append(filterSelect(column, verbatimFilterOptions(rows, column.filter), onFilter));
-    filters.append(cell);
+    const th = element('th', `verbatim-table__col--${column.key}`);
+    if (column.filter) {
+      const { cell, panel, trigger } = filterHeader(column, verbatimFilterOptions(rows, column.filter), host, onFilter);
+      th.append(cell);
+      panels.push(panel);
+      triggers.set(column.filter, trigger);
+    } else th.textContent = column.label;
+    titles.append(th);
   }
-  head.append(titles, filters);
-  return head;
+  head.append(titles);
+  return { head, panels, triggers };
 }
 
 export function tableRow(item, label, columns = COLUMNS) {
@@ -107,7 +163,8 @@ export function tableCounter(shown, total) {
 /* Выбор, которого нет в новой выборке (сменили канал или период), снимается: иначе таблица пуста без видимой причины */
 function keepReachableFilters(rows) {
   tableFilters = Object.fromEntries(Object.entries(tableFilters)
-    .filter(([key, value]) => value && verbatimFilterOptions(rows, key).includes(value)));
+    .map(([key, values]) => [key, values.filter((value) => verbatimFilterOptions(rows, key).includes(value))])
+    .filter(([, values]) => values.length));
 }
 
 /* Поиск появляется вместе с данными: введённое во время загрузки потерялось бы при перерисовке */
@@ -143,6 +200,7 @@ export function renderVerbatimTable(block, context) {
   const reset = element('button', 'verbatim-detail__reset', 'Сбросить фильтры');
   reset.type = 'button';
   bar.append(status, reset);
+  const popovers = element('div', 'verbatim-detail__popovers');
   const scroll = element('div', 'verbatim-table-scroll');
   const table = element('table', 'verbatim-table');
   const body = element('tbody');
@@ -151,18 +209,22 @@ export function renderVerbatimTable(block, context) {
   let shown = PAGE_SIZE;
 
   function paintHead() {
-    table.replaceChildren(tableHead(columns, allRows, (key, value) => {
-      tableFilters = { ...tableFilters, [key]: value };
+    const { head, panels, triggers } = tableHead(columns, allRows, wrap, (key, values) => {
+      tableFilters = { ...tableFilters, [key]: values };
       shown = PAGE_SIZE;
+      paintHead().get(key)?.focus();
       paint();
-    }), body);
+    });
+    table.replaceChildren(head, body);
+    popovers.replaceChildren(...panels);
+    return triggers;
   }
 
   function paint() {
     const found = searchVerbatimRows(filterVerbatimRows(allRows, tableFilters), tableQuery, context.label);
     body.replaceChildren(...found.slice(0, shown).map((item) => tableRow(item, context.label, columns)));
     status.textContent = tableCounter(shown, found.length);
-    reset.hidden = !Object.values(tableFilters).some(Boolean);
+    reset.hidden = !Object.values(tableFilters).some((values) => values.length);
     more.hidden = shown >= found.length;
     if (!found.length) {
       const row = element('tr');
@@ -190,7 +252,11 @@ export function renderVerbatimTable(block, context) {
     paint();
   });
   scroll.append(table);
-  wrap.append(bar, scroll, more);
+  /* Горизонтальная прокрутка уводит заголовок из-под открытого popover — он закрывается */
+  scroll.addEventListener('scroll', () => {
+    for (const panel of popovers.children) if (!panel.hidden) table.querySelector(`[aria-controls="${panel.id}"]`)?.click();
+  });
+  wrap.append(bar, popovers, scroll, more);
   paintHead();
   paint();
   block.setContent(wrap);

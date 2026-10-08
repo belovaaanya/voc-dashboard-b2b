@@ -117,6 +117,7 @@
 }
 
 .verbatim-detail {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -168,32 +169,61 @@
 .verbatim-table__col--categoryGroup { width: 128px; }
 .verbatim-table__col--category { width: 160px; }
 .verbatim-table__col--os { width: 84px; }
-.verbatim-table__col--appVersion { width: 96px; }
-.verbatim-table__col--rating { width: 72px; }
+.verbatim-table__col--appVersion { width: 136px; }
+.verbatim-table__col--rating { width: 84px; }
 .verbatim-table__col--expertise { width: 280px; }
 
-.verbatim-table__filters td {
-  padding-top: 0;
+/* Popover фильтра колонки — вне scroll-контейнера, под своим заголовком (координаты ставит скрипт) */
+.verbatim-popover {
+  top: calc(var(--popover-y) + var(--space-1));
+  inset-inline-start: var(--popover-x);
 }
 
-.verbatim-filter {
-  width: 100%;
-  min-height: var(--space-8);
-  padding: var(--space-1) var(--space-2);
-  border: var(--hairline) solid var(--color-control-border);
-  border-radius: var(--radius-tag);
-  background: var(--color-surface-sunken);
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-  color-scheme: dark;
+/* Строчный, а не flex: длинная подпись переносится, а стрелка идёт за последним словом */
+.verbatim-head__trigger {
+  display: inline;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
 }
 
-.verbatim-filter:hover,
-.verbatim-filter:focus-visible,
-.verbatim-filter--active {
-  border-color: var(--color-border-strong);
+.verbatim-head__trigger:hover,
+.verbatim-head__trigger:focus-visible,
+.verbatim-head__trigger[aria-expanded='true'],
+.verbatim-head__trigger[data-active='true'] {
   color: var(--color-text-strong);
+}
+
+/* Применённый фильтр отличается не только цветом: подпись подчёркнута, как в шапке (D-26) */
+.verbatim-head__trigger[data-active='true'] .verbatim-head__label {
+  text-decoration: underline;
+  text-decoration-thickness: var(--divider-width);
+  text-underline-offset: var(--hairline);
+}
+
+.verbatim-head__count {
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+}
+
+.verbatim-head__count,
+.verbatim-head__icon {
+  margin-inline-start: var(--space-1);
+}
+
+.verbatim-head__icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  vertical-align: middle;
+}
+
+.verbatim-head__trigger[aria-expanded='true'] .verbatim-head__icon {
+  transform: rotate(180deg);
 }
 
 .verbatim-table tbody tr:hover td {
