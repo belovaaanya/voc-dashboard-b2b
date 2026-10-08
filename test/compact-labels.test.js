@@ -123,6 +123,16 @@ test('E-01 иконка периода в шапке — общая из icons.j
   assert.match(picker, /icon\('calendar', iconClass\)/);
 });
 
+test('D-26 свой период блока подчёркнут на самой подписи: кнопке-flex оформление текста не передаётся', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
+  const underlineFits = (styles) => assert.match(styles, /\.card__period--local \.filters__control-label\s*\{[^}]*text-decoration:\s*underline[^}]*text-underline-offset:\s*var\(--hairline\)/);
+  underlineFits(css);
+  /* Подпись режет выступ ради многоточия: отступ шире волоски уводит линию за край, и её не видно */
+  assert.throws(() => underlineFits(css.replace('text-underline-offset: var(--hairline);', 'text-underline-offset: var(--space-1);')));
+  assert.throws(() => underlineFits(css.replace('.card__period--local .filters__control-label', '.card__period--local')));
+});
+
 test('R-34 выбранный фильтр шапки — чип со значением и крестиком, крестик снимает только свой фильтр', async () => {
   const { renderHeader } = await import('../site/js/header.js');
   const changes = [];
@@ -146,4 +156,30 @@ test('R-34 выбранный фильтр шапки — чип со значе
   assert.equal(clear.getAttribute('aria-label'), 'Снять фильтр «Сегменты»');
   clear.dispatch('click');
   assert.deepEqual(changes, [['segment', []]]);
+  const tail = segment.children.slice(-1)[0];
+  assert.equal(tail, clear, 'крестик после панели: Tab от открытого триггера идёт в его dialog');
+});
+
+test('R-34 перерисовка шапки после крестика возвращает фокус на триггер того же фильтра', async () => {
+  const { renderHeader } = await import('../site/js/header.js');
+  const { FakeElement } = await import('./fake-dom.js');
+  const host = new FakeElement('div');
+  const context = (filters) => ({
+    channels: ['АБМ'], state: { channel: 'АБМ', filters },
+    dimensions: [
+      { key: 'segment', title: 'Сегменты', allCaption: 'Все сегменты', options: ['ММБ', 'СБ'] },
+      { key: 'trigger', title: 'Триггеры', allCaption: 'Все триггеры', options: ['Вход'] },
+    ],
+    period: { from: '2026-05-01', to: '2026-05-31' }, label, manifest: { period: { from: '2026-04-01', to: '2026-05-31' }, generated_at: '2026-06-01T00:00:00Z' },
+    source: 'data', rowsInSlice: 10, onChannelChange() {}, onPeriodChange() {}, onFilterChange() {},
+  });
+  renderHeader(host, context({ segment: ['ММБ'], trigger: ['Вход'] }));
+  host.querySelector('.filters__clear').focus();
+  renderHeader(host, context({ trigger: ['Вход'] }));
+  const focused = document.activeElement;
+  assert.ok(host.contains(focused), 'фокус остался в шапке');
+  assert.equal(focused.dataset.dimension, 'segment');
+  document.activeElement = null;
+  renderHeader(host, context({ trigger: ['Вход'] }));
+  assert.equal(document.activeElement, null, 'positive control: без фокуса в шапке перерисовка его не ставит');
 });

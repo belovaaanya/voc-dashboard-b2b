@@ -157,7 +157,7 @@
 }
 
 .verbatim-table th {
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 /* Ширина — классом столбца: пустые ОС и версия скрываются, и nth-child съехал бы */

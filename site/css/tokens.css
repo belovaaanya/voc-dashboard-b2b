@@ -93,7 +93,6 @@
   --type-display: 300 96px/1 var(--font-sans);
   --type-value: 300 48px/1 var(--font-sans);
   --type-value-sm: 300 28px/1.1 var(--font-sans);
-  --type-lead: 500 16px/1.25 var(--font-sans);
   --type-text: 400 14px/1.4 var(--font-sans);
   --type-text-strong: 500 14px/1.4 var(--font-sans);
   --type-caption: 400 12px/1.4 var(--font-sans);
@@ -139,6 +138,8 @@
   --tone-rim: 40%;
   --tone-glow: 40%;
   --badge-min-width: 104px;
+  /* Сжатый фильтр шапки не уже кода сегмента с крестиком: многоточие получают длинные значения */
+  --filter-min-width: 72px;
   --status-dot-size: 10px;
   --status-dot-size-sm: 6px;
   --legend-marker-size: 20px;

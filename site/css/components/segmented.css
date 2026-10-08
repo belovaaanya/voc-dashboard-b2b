@@ -57,7 +57,7 @@
   height: 100%;
   padding: 0 var(--space-4);
   border-radius: var(--radius-card);
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font: var(--type-text);
 }
 

@@ -114,19 +114,23 @@ function filterControl(dimension, state, label, onChange) {
   actions.append(reset, apply);
   panel.append(actions);
 
-  item.append(trigger);
+  /* Крестик — после панели: с открытым списком Tab идёт от триггера в его dialog, а не на крестик */
+  item.append(trigger, panel);
+  close = bindPopover(item, trigger, panel);
   /* Выбранный фильтр — чип со значением и крестиком (R-34): крестик снимает фильтр, не открывая список */
   if (selected.length) {
     item.classList.add('filters__item--chip');
     const clear = element('button', 'filters__clear');
     clear.type = 'button';
+    clear.dataset.clears = dimension.key;
     clear.setAttribute('aria-label', `Снять фильтр «${dimension.title}»`);
     clear.append(icon('close', 'filters__clear-icon'));
-    clear.addEventListener('click', () => onChange(dimension.key, []));
+    clear.addEventListener('click', () => {
+      close();
+      onChange(dimension.key, []);
+    });
     item.append(clear);
   }
-  item.append(panel);
-  close = bindPopover(item, trigger, panel);
   return item;
 }
 
@@ -193,5 +197,11 @@ export function renderHeader(host, context) {
   );
   head.append(meta);
 
+  /* Перерисовка шапки не выбрасывает фокус клавиатуры в начало страницы: он остаётся на фильтре, который менялся */
+  const focused = host.contains(document.activeElement) ? document.activeElement : null;
+  const focusedDimension = focused?.dataset.dimension ?? focused?.dataset.clears;
   host.replaceChildren(head);
+  if (focusedDimension) {
+    [...head.querySelectorAll('.filters__control')].find((control) => control.dataset.dimension === focusedDimension)?.focus();
+  }
 }

@@ -6,7 +6,7 @@
 
 .chart-toggle {
   border: 0;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font: inherit;
   cursor: pointer;
 }
@@ -99,7 +99,7 @@
 }
 
 .chart-gradient--volume {
-  --chart-fill: var(--color-text-tertiary);
+  --chart-fill: var(--color-neutral);
 }
 
 .chart-area {

@@ -13,7 +13,7 @@
     color: var(--color-text-secondary);
     font: var(--type-text);
   }
-  h1 { font: var(--type-lead); }
+  h1 { font: var(--type-text-strong); }
   p { max-width: 80ch; color: var(--color-text-secondary); }
   table { border-collapse: collapse; margin-top: var(--space-6); }
   th, td { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-border); text-align: left; }
@@ -22,7 +22,7 @@
   .pass { color: var(--color-positive); }
   .fail { color: var(--color-negative); }
   .control { color: var(--color-text-tertiary); }
-  #summary { margin-top: var(--space-6); font: var(--type-lead); }
+  #summary { margin-top: var(--space-6); font: var(--type-text-strong); }
 </style>
 </head>
 <body>
@@ -54,11 +54,10 @@ const PAIRS = [
   ['--color-text-strong', '--color-surface', 'значения метрик', 3],
   ['--color-text-strong', '--color-surface-sunken', 'активный таб, контрол периода', 4.5],
   ['--color-text-secondary', '--color-bg', 'основной текст', 4.5],
-  ['--color-text-secondary', '--color-surface', 'заголовки блоков', 4.5],
-  ['--color-text-secondary', '--color-surface', 'подписи фильтров, состояния', 4.5],
+  ['--color-text-secondary', '--color-surface', 'заголовки блоков, подписи фильтров, табы, заголовки таблицы', 4.5],
   ['--color-text-secondary', '--color-surface-sunken', 'подписи во вложенных панелях', 4.5],
   ['--color-text-tertiary', '--color-bg', 'служебные подписи шапки', 4.5, 'R-37'],
-  ['--color-text-tertiary', '--color-surface', 'подписи осей, примечания', 4.5, 'R-37'],
+  ['--color-text-tertiary', '--color-surface', 'подписи осей, примечания, плейсхолдеры поиска', 4.5, 'R-37'],
   ['--color-positive', '--color-surface', 'положительная дельта', 4.5],
   ['--color-negative', '--color-surface', 'отрицательная дельта, ошибка', 4.5],
   ['--color-negative', '--color-bg', 'пометка демо-данных', 4.5],
@@ -80,7 +79,13 @@ const PAIRS = [
   /* Угол рамки значения в --value-gradient: (230.47 − 100) / (230.47 − 43.37) ≈ 70% белого поверх фона */
   ['color-mix(in srgb, var(--color-text-strong) 70%, var(--color-surface))', '--color-surface', 'низ цифр крупного значения с градиентом', 3],
   ['--color-border', '--color-bg', 'positive control: заведомый FAIL', 4.5],
+  /* Без смешения с фоном белый 10 % считался бы чистым белым и прошёл */
+  ['rgba(255, 255, 255, 0.1)', '--color-bg', 'positive control: прозрачность смешивается с фоном', 4.5],
+  ['rgba(255, 255, 255, 0.1)', '--color-bg', 'positive control: исключение ниже пола', 4.5, 'R-37'],
 ];
+
+/* Исключение заказчика опускает порог до AA крупного текста, но не ниже (D-28) */
+const EXCEPTION_FLOOR = 3;
 
 const styles = getComputedStyle(document.documentElement);
 
@@ -111,7 +116,8 @@ function ratio(fg, bg) {
 
 const tbody = document.getElementById('rows');
 let failures = 0;
-let controlCaught = false;
+let controls = 0;
+let controlsCaught = 0;
 
 let exceptions = 0;
 
@@ -121,11 +127,13 @@ for (const [fgToken, bgToken, where, threshold, exception] of PAIRS) {
   const bg = resolve(bgToken);
   const value = ratio(fg, bg);
   const ok = value >= threshold;
+  const excused = !ok && Boolean(exception) && value >= EXCEPTION_FLOOR;
   const isControl = where.startsWith('positive control');
-  if (!ok && isControl) controlCaught = true;
+  if (isControl) controls += 1;
+  if (!ok && !excused && isControl) controlsCaught += 1;
   /* Исключение по решению заказчика видно в таблице, но проверку не валит (D-28) */
-  if (!ok && exception) exceptions += 1;
-  if (!ok && !isControl && !exception) failures += 1;
+  if (excused && !isControl) exceptions += 1;
+  if (!ok && !excused && !isControl) failures += 1;
 
   const row = document.createElement('tr');
   if (isControl) row.className = 'control';
@@ -135,15 +143,16 @@ for (const [fgToken, bgToken, where, threshold, exception] of PAIRS) {
     `<td>${where}</td>` +
     `<td class="num">${threshold}:1</td>` +
     `<td class="num">${value.toFixed(2)}</td>` +
-    `<td class="${ok ? 'pass' : 'fail'}">${ok ? 'PASS' : exception ? `НИЖЕ AA (${exception})` : 'FAIL'}</td>`;
+    `<td class="${ok ? 'pass' : 'fail'}">${ok ? 'PASS' : excused ? `НИЖЕ AA (${exception})` : 'FAIL'}</td>`;
   tbody.append(row);
 }
 
 const summary = document.getElementById('summary');
+const controlCaught = controlsCaught === controls;
 summary.textContent = !controlCaught
-  ? 'СЛОМАНА ПРОВЕРКА: positive control не дал FAIL'
+  ? `СЛОМАНА ПРОВЕРКА: positive control без FAIL: ${controls - controlsCaught} из ${controls}`
   : failures === 0
-    ? `Рабочие пары проходят AA, кроме исключений заказчика: ${exceptions}; positive control ожидаемо FAIL`
+    ? `Рабочие пары проходят AA, кроме исключений заказчика: ${exceptions}; positive control ожидаемо FAIL: ${controls}`
     : `Пар ниже порога: ${failures}`;
 summary.className = controlCaught && failures === 0 ? 'pass' : 'fail';
 </script>

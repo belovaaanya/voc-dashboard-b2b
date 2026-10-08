@@ -238,6 +238,15 @@ export function auditStates(period, channel) {
     { name: 'filtered', query: `?segment=${encodeURIComponent('ММБ')}` },
     /* Значение фильтра без кода длиннее контрола: шапка обязана остаться одной строкой (E-01) */
     { name: 'long-filter', query: `?trigger=${encodeURIComponent('Экспорт выписки из раздела')}` },
+    /* Все фильтры шапки выбраны чипами — срез пустой, проверяется шапка: на минимальной ширине одна строка (E-01, R-34) */
+    {
+      name: 'all-filters',
+      query: '?' + [
+        ['segment', 'ММБ'], ['trigger', 'Экспорт выписки из раздела'], ['cp', 'Зарплатный проект'],
+        ['product', 'Платёжное поручение'], ['domain', 'Документооборот'], ['role', 'Руководитель'],
+      ].map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&'),
+      expectContent: false,
+    },
     { name: 'heatmap-none', query: '' },
     { name: 'heatmap-plan', query: '', clicks: ['План'] },
     { name: 'heatmap-damage', query: '', clicks: ['Damage'] },

@@ -361,11 +361,15 @@ body {
   gap: var(--space-3);
 }
 
+/* Каналы и фильтры — одной строкой (E-01): при нехватке места сжимаются подписи фильтров, а не переносится панель */
 .shell-head__bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+.shell-head__bar > :first-child {
+  flex-shrink: 0;
 }
 
 .shell-head__meta {
@@ -378,10 +382,11 @@ body {
 }
 
 /* Панель — по содержимому, как в макете (design-spec §2), а не до правого края */
+/* Не переносится: вторая строка легла бы на скругление pill; при нехватке места сжимаются подписи фильтров (R-34) */
 .filters {
   display: flex;
   flex: 0 1 auto;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
@@ -395,7 +400,11 @@ body {
 .filters__item {
   position: relative;
   display: flex;
-  min-width: 0;
+  min-width: var(--filter-min-width);
+}
+
+.filters__item:has(.filters__control--period) {
+  flex-shrink: 0;
 }
 
 .filters__control {
@@ -403,6 +412,7 @@ body {
   align-items: center;
   gap: var(--space-2);
   max-width: 22ch;
+  min-width: 0;
   padding: var(--space-1) var(--space-3);
   border: 0;
   border-radius: var(--radius-pill);
@@ -454,17 +464,22 @@ body {
   padding-inline-end: var(--space-1);
 }
 
+.filters__item--chip:hover {
+  border-color: var(--color-text-secondary);
+}
+
 .filters__item--chip .filters__control:hover,
 .filters__item--chip .filters__control[aria-expanded='true'] {
   background: none;
   box-shadow: none;
 }
 
+/* Цель крестика не меньше 24 × 24 (WCAG 2.5.8) */
 .filters__clear {
   display: inline-grid;
+  flex-shrink: 0;
   place-items: center;
-  margin-inline-end: var(--space-1);
-  padding: var(--space-1);
+  padding: calc((var(--tab-height) - var(--icon-size-sm)) / 2);
   border: 0;
   border-radius: var(--radius-pill);
   background: none;
@@ -615,7 +630,7 @@ body {
 }
 
 .control-popover__field-label {
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font: var(--type-caption);
 }
 
