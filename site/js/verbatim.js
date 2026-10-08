@@ -1,4 +1,3 @@
-import { decomposeVocChange } from './impact.js';
 import { buildTimeSeries, sparklineScale } from './timeseries.js';
 
 const EMPTY_LABEL = 'Без разметки';
@@ -51,18 +50,20 @@ function representativeQuote(rows, items, mode) {
       : left.rating - right.rating || left.comment.length - right.comment.length || left.id.localeCompare(right.id))[0]?.comment ?? null;
 }
 
-function trendFor(rows, groupRows, period) {
+/**
+ * Тренд жалоб — по месяцам (R-21). Период в один месяц дал бы одну точку — тогда по неделям;
+ * длинный период — шагом D-52, чтобы линия не стала «пилой».
+ */
+export function problemTrendScale(period) {
+  if (buildTimeSeries([], period, 'month').length < 2) return 'week';
   const scale = sparklineScale(period);
-  const totals = buildTimeSeries(rows, period, scale);
-  const counts = buildTimeSeries(groupRows, period, scale);
-  const trend = totals.map((total, index) => ({
-    from: total.from,
-    to: total.to,
-    count: counts[index].count,
-    total: total.count,
-    share: total.count ? (counts[index].count / total.count) * 100 : null,
-  }));
-  return { trend };
+  return scale === 'day' || scale === 'week' ? 'month' : scale;
+}
+
+function trendFor(groupRows, period) {
+  const scale = problemTrendScale(period);
+  const trend = buildTimeSeries(groupRows, period, scale).map(({ from, to, count }) => ({ from, to, count }));
+  return { trendScale: scale, trend };
 }
 
 function cardOrder(mode) {
@@ -83,10 +84,6 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
 
   const previousGroups = groupByProblem(previous);
   const currentGroups = groupByProblem(current);
-  const impactByProblem = new Map(
-    decomposeVocChange(previous, current, (row) => [row.problem].filter(Boolean))
-      .contributions.map((item) => [item.key, item.impact]),
-  );
 
   const cards = [...currentGroups.entries()].map(([key, rows]) => {
     const previousCount = previousGroups.get(key)?.length ?? 0;
@@ -100,9 +97,8 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       previousShare,
       shareDelta: currentShare - previousShare,
       lastSeen: rows.reduce((latest, row) => row.appeal_date > latest ? row.appeal_date : latest, ''),
-      impact: impactByProblem.get(key) ?? null,
       quote: representativeQuote(rows, items, mode),
-      ...trendFor(current, rows, period),
+      ...trendFor(rows, period),
     };
   }).filter(({ quote }) => quote);
 

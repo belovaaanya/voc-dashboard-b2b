@@ -12,7 +12,7 @@ installFakeDocument();
 const { LOADING, createBlock } = await import('../site/js/block.js');
 const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
 
-const CARD_ROWS = ['verbatim-card__head', 'verbatim-card__quote', 'verbatim-card__trend', 'verbatim-card__impact'];
+const CARD_ROWS = ['verbatim-card__head', 'verbatim-card__quote', 'verbatim-card__count', 'verbatim-card__trend'];
 
 test('скелет загрузки: табы в шапке и пять карточек тех же строк, скрытых от screen reader', () => {
   const calls = [];
@@ -31,7 +31,7 @@ test('скелет загрузки: табы в шапке и пять карт
 });
 
 test('setState(LOADING, скелет) кладёт скелет блока без отступов состояния и сохраняет текст для screen reader', () => {
-  const block = createBlock({ title: 'Прямая речь' });
+  const block = createBlock({ title: 'Топ проблем' });
   const body = block.element.querySelector('.card__body');
   block.setState(LOADING, new FakeElement('div'));
   const [shaped] = body.children;

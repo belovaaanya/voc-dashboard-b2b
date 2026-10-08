@@ -28,7 +28,7 @@
 
 .verbatim-card__head,
 .verbatim-card__trend,
-.verbatim-card__impact {
+.verbatim-card__count {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -59,13 +59,13 @@
 }
 
 .verbatim-card__trend,
-.verbatim-card__impact {
+.verbatim-card__count {
   color: var(--color-text-secondary);
   font: var(--type-caption);
 }
 
-.verbatim-card__impact strong {
-  color: var(--tone);
+.verbatim-card__count strong {
+  color: var(--color-text-strong);
   font: var(--type-caption-strong);
 }
 

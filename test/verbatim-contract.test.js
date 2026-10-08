@@ -43,7 +43,8 @@ test('VB-2/VB-4 renderers SHOULD use the shared verbatim core and shared formatt
   const table = read('site/js/blocks/verbatim-table.js');
   assert.match(cards, /buildProblemCards/);
   assert.match(cards, /formatShare/);
-  assert.match(cards, /formatImpact/);
+  assert.match(cards, /formatCount/);
+  assert.doesNotMatch(cards, /formatImpact|Влияние на VOC/, 'влияние на VOC в карточках не показывается (R-20)');
   assert.match(table, /buildVerbatimRows/);
   assert.match(table, /searchVerbatimRows/);
   assert.match(table, /formatDate/);

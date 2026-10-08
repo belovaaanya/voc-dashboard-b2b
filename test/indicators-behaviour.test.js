@@ -90,10 +90,10 @@ test('D-52 шаг sparkline — самый мелкий, при котором �
   for (const [from, to, scale] of cases) assert.equal(sparklineScale({ from, to }), scale, `${from}–${to}`);
 });
 
-test('D-52 sparkline прямой речи — шагом D-52, heatmap — шагом графика', () => {
+test('D-52 тренд топа проблем — не мельче месяца, heatmap — шагом графика', () => {
   const antidrivers = read('site/js/blocks/antidrivers.js');
   assert.match(antidrivers, /buildHeatmap\([^\n]*recommendedScale\(viewContext\.period\)/);
-  assert.match(read('site/js/verbatim.js'), /const scale = sparklineScale\(period\);/);
+  assert.match(read('site/js/verbatim.js'), /const scale = sparklineScale\(period\);\n  return scale === 'day' \|\| scale === 'week' \? 'month' : scale;/);
 });
 
 test('C-04 delta plain: число цвета текста, тоном только стрелка', () => {

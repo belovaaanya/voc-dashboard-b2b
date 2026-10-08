@@ -1,10 +1,9 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
-import { delta, signTone } from '../components/delta.js';
+import { delta } from '../components/delta.js';
 import { sparkline } from '../components/sparkline.js';
 import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
-import { formatImpact, formatShare } from '../format.js';
-import { roundImpact } from '../round.js';
+import { formatBucket, formatCount, formatShare, plural } from '../format.js';
 import { segmented } from '../components/segmented.js';
 import { buildProblemCards } from '../verbatim.js';
 
@@ -32,36 +31,45 @@ export function shareTrend(shareDelta) {
   return { direction: 'flat', tone: 'neutral', label: 'доля без изменения' };
 }
 
+const complaints = (count) => `${formatCount(count)} ${plural(count, ['жалоба', 'жалобы', 'жалоб'])}`;
+const TREND_CAPTION = { week: 'По неделям', month: 'По месяцам', quarter: 'По кварталам' };
+
+/* Тренд — число жалоб по интервалам; значения точек — в подсказке строки, по одной точке линии не строится (R-21) */
+function trendRow(item, tone) {
+  const row = element('div', 'verbatim-card__trend');
+  const values = item.trend.map(({ from, count }) => `${formatBucket(from, item.trendScale)} — ${formatCount(count)}`).join(', ');
+  row.title = values;
+  row.append(element('span', null, TREND_CAPTION[item.trendScale]));
+  if (item.trend.length > 1) row.append(sparkline(item.trend.map(({ count }) => count), { tone }));
+  return { row, spoken: `Жалоб ${TREND_CAPTION[item.trendScale].toLowerCase()}: ${values}` };
+}
+
 function problemCard(item) {
-  const impactTone = signTone(item.impact);
   const trend = shareTrend(item.shareDelta);
-  const card = element('article', `verbatim-card tone--${impactTone}`);
+  const card = element('article', `verbatim-card tone--${trend.tone}`);
+  const shownTrend = trendRow(item, trend.tone);
   card.setAttribute('tabindex', '0');
   card.setAttribute(
     'aria-label',
-    `${item.category}. ${formatShare(item.currentShare)}, ${trend.label}. Цитата: ${item.quote} Влияние на VOC ${formatImpact(roundImpact(item.impact))}`,
+    `${item.category}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за период. ${shownTrend.spoken}. Цитата: ${item.quote}`,
   );
   card.title = item.quote;
 
   const head = element('div', 'verbatim-card__head');
-  head.append(tag(item.category, impactTone));
+  head.append(tag(item.category, trend.tone));
   const share = element('span', 'verbatim-card__share');
   share.append(delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone, plain: true }), element('small', null, 'Доля от ОС'));
   head.append(share);
 
   const quote = element('blockquote', 'verbatim-card__quote', `“${item.quote}”`);
-  const trendRow = element('div', 'verbatim-card__trend');
-  trendRow.append(element('span', null, 'Тренд'), sparkline(item.trend.map(({ share }) => share), { tone: impactTone }));
-  const impact = element('div', 'verbatim-card__impact');
-  impact.append(
-    element('span', null, 'Влияние на VOC'),
-    element('strong', null, formatImpact(roundImpact(item.impact))),
-  );
-  card.append(head, quote, trendRow, impact);
+  const total = element('div', 'verbatim-card__count');
+  total.append(element('span', null, 'Жалоб за период'), element('strong', null, formatCount(item.count)));
+  /* Сначала итог жалоб, под ним их ход по интервалам: подпись тренда читается продолжением итога */
+  card.append(head, quote, total, shownTrend.row);
   return card;
 }
 
-const SKELETON_ITEM = { category: '\u00a0', currentShare: 0, shareDelta: 0, quote: '\u00a0', impact: 0, trend: [{ share: 0 }, { share: 0 }] };
+const SKELETON_ITEM = { category: '\u00a0', currentShare: 0, shareDelta: 0, count: 0, quote: '\u00a0', trendScale: 'month', trend: [{ count: 0 }, { count: 0 }] };
 const SKELETON_CARDS = 5;
 
 function skeletonCards() {
