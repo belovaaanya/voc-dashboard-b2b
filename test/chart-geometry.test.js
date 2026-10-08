@@ -173,3 +173,20 @@ test('столбцы наведения стыкуются посередине 
   assert.deepEqual(columns, [{ left: 0, right: 10 }, { left: 10, right: 40 }, { left: 40, right: 70 }]);
   assert.deepEqual(hitColumns([{ x: 30 }], 70), [{ left: 0, right: 70 }]);
 });
+
+test('R-28 шкала оценок: верх — круглое целое не ниже максимума, два шага', async () => {
+  const { countAxis } = await import('../site/js/chart-geometry.js');
+  for (const [max, expected] of [[445, [0, 250, 500]], [980, [0, 500, 1000]], [10459, [0, 10000, 20000]], [3, [0, 2, 4]], [5, [0, 5, 10]], [0, [0, 1, 2]]]) {
+    const axis = countAxis(max);
+    assert.deepEqual(axis.ticks, expected, `max ${max}`);
+    assert.ok(axis.max >= max && axis.ticks.every(Number.isInteger));
+  }
+  assert.notDeepEqual(countAxis(501).ticks, [0, 250, 500], 'positive control: столбик выше верха шкалы не помещается');
+});
+
+test('R-28 подписей дат столько, сколько помещается: не больше точек и не меньше двух', async () => {
+  const { xLabelCount } = await import('../site/js/chart-geometry.js');
+  assert.equal(xLabelCount(940, 31), 12);
+  assert.equal(xLabelCount(940, 4), 4);
+  assert.equal(xLabelCount(100, 31), 2);
+});

@@ -35,7 +35,8 @@ test('DYN-4/DYN-5 chart SHOULD use clipped own-SVG paths and a dotted previous l
 });
 
 test('DYN-5 positive control: a solid previous line MUST fail the visual contract', () => {
-  const broken = CSS.replace(/\s*stroke-dasharray:\s*[^;]+;/, '');
+  const broken = CSS.replace(/(\.chart-line--previous \{[^}]*?)\s*stroke-dasharray:\s*[^;]+;/, '$1');
+  assert.notEqual(broken, CSS);
   assert.throws(() => previousLineIsDotted(broken));
 });
 

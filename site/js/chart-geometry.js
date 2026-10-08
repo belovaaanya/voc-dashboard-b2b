@@ -188,3 +188,20 @@ export function hitColumns(points, width) {
     right: index < points.length - 1 ? (x + points[index + 1].x) / 2 : width,
   }));
 }
+
+/* Шкала числа оценок справа: два круглых шага из ряда 1 · 2 · 2,5 · 5 × 10ⁿ, верх не ниже максимума столбика */
+const COUNT_STEPS = [1, 2, 2.5, 5];
+
+export function countAxis(maxCount, steps = 2) {
+  const need = Math.max(maxCount, 1) / steps;
+  const power = 10 ** Math.floor(Math.log10(need));
+  /* Шаг — целое число оценок: 2,5 оценки на подписи оси читаются как ошибка */
+  const step = [...COUNT_STEPS, 10].map((factor) => factor * power)
+    .find((candidate) => candidate >= need && Number.isInteger(candidate)) ?? Math.ceil(need);
+  return { max: step * steps, ticks: Array.from({ length: steps + 1 }, (_, index) => index * step) };
+}
+
+/* Подписей дат столько, сколько помещается с шагом не уже `minGap` (крайние подписи прижаты к краю и занимают больше места) */
+export function xLabelCount(width, length, minGap = 80) {
+  return Math.max(2, Math.min(length, Math.floor(width / minGap) + 1));
+}

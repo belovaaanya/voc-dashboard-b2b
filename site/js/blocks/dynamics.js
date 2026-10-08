@@ -1,5 +1,5 @@
 import { EMPTY } from '../block.js';
-import { areaPaths, chartDomain, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints } from '../chart-geometry.js';
+import { areaPaths, chartDomain, countAxis, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelCount } from '../chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
@@ -17,6 +17,10 @@ const PLOT_BLEED = POINT_RADIUS * 2;
 const LABEL_OFFSET = POINT_RADIUS + 4;
 const LABEL_GAP = 2;
 const LINE_SAMPLE = 3;
+/* Справа — шкала числа оценок под столбики; без слоя объёма поле не нужно */
+const COUNT_AXIS_WIDTH = 44;
+/* Столбики занимают нижнюю треть: выше идёт линия VOC, и они не спорят с ней */
+const VOLUME_SHARE = 0.34;
 
 let selectedScale = null;
 let showCounts = true;
@@ -63,11 +67,12 @@ function shownSeries(ratings, period, scale) {
   }));
 }
 
-function frameFor({ width, height }) {
+function frameFor({ width, height }, withCounts) {
+  const right = withCounts ? COUNT_AXIS_WIDTH : MARGIN.right;
   return {
     width,
     height,
-    plot: { x: MARGIN.left, y: MARGIN.top, width: width - MARGIN.left - MARGIN.right, height: height - MARGIN.top - MARGIN.bottom },
+    plot: { x: MARGIN.left, y: MARGIN.top, width: width - MARGIN.left - right, height: height - MARGIN.top - MARGIN.bottom },
   };
 }
 
@@ -90,17 +95,24 @@ function appendGradient(defs, id, tone, { strong, clear }) {
   defs.append(gradient);
 }
 
-function appendGrid(svg, domain, plot) {
+/* Сетка макета — пунктирная сеть: линии шкалы, промежуточные между ними и вертикали у подписей дат (Figma 3204:2909) */
+function appendGrid(svg, domain, plot, xs) {
   const grid = svgNode('g', 'chart-grid', { transform: `translate(${plot.x} ${plot.y})` });
-  for (const tick of domain.ticks) {
+  domain.ticks.forEach((tick, index) => {
     const y = yPosition(tick, domain, plot);
     grid.append(svgNode('line', null, { x1: 0, y1: y, x2: plot.width, y2: y }));
+    const next = domain.ticks[index + 1];
+    if (next !== undefined) {
+      const middle = yPosition((tick + next) / 2, domain, plot);
+      grid.append(svgNode('line', 'chart-grid__minor', { x1: 0, y1: middle, x2: plot.width, y2: middle }));
+    }
     svg.append(svgText('chart-axis-label chart-axis-label--y', formatVoc(tick), { x: 0, y: plot.y + y, 'dominant-baseline': 'middle' }));
-  }
+  });
+  for (const x of xs) grid.append(svgNode('line', 'chart-grid__minor', { x1: x, y1: 0, x2: x, y2: plot.height }));
   svg.append(grid);
 }
 
-function labelIndices(length, limit = 7) {
+function labelIndices(length, limit) {
   if (length <= limit) return Array.from({ length }, (_, index) => index);
   return [...new Set(Array.from({ length: limit }, (_, index) => Math.round((index * (length - 1)) / (limit - 1))))];
 }
@@ -111,9 +123,9 @@ function bucketLabel(bucket) {
 
 const edgeAnchor = (index, length) => (index === 0 ? 'start' : index === length - 1 ? 'end' : 'middle');
 
-function appendXAxis(svg, series, points, frame) {
+function appendXAxis(svg, series, points, frame, indices) {
   const labels = svgNode('g', 'chart-axis chart-axis--x', { transform: `translate(${frame.plot.x} 0)` });
-  for (const index of labelIndices(series.length)) {
+  for (const index of indices) {
     labels.append(svgText('chart-axis-label', formatDate(series[index].from), {
       x: points[index].x,
       y: frame.height - 4,
@@ -130,13 +142,29 @@ function appendVolumeGradient(defs, id) {
   defs.append(gradient);
 }
 
-function appendBars(group, series, points, plot, fillId) {
-  const maxCount = Math.max(...series.map(({ count }) => count), 1);
-  const width = Math.max(2, Math.min(18, (plot.width / Math.max(series.length, 1)) * 0.55));
+const countY = (count, axis, plot) => plot.height - (count / axis.max) * plot.height * VOLUME_SHARE;
+
+/* Подписи шкалы оценок — справа от области, у верха столбиков: по ним читается высота столбика */
+function appendCountAxis(svg, axis, frame) {
+  const { plot } = frame;
+  const labels = svgNode('g', 'chart-axis chart-axis--count');
+  for (const tick of axis.ticks) {
+    labels.append(svgText('chart-axis-label chart-axis-label--count', formatCount(tick), {
+      x: frame.width, y: plot.y + countY(tick, axis, plot), 'dominant-baseline': 'middle',
+    }));
+  }
+  labels.append(svgText('chart-axis-label chart-axis-label--count', 'Оценки', {
+    x: frame.width, y: plot.y + countY(axis.max, axis, plot) - 14, 'dominant-baseline': 'middle',
+  }));
+  svg.append(labels);
+}
+
+function appendBars(group, series, points, plot, fillId, axis) {
+  const width = Math.max(2, Math.min(12, (plot.width / Math.max(series.length, 1)) * 0.45));
   const bars = svgNode('g', 'chart-bars', filled(fillId));
   series.forEach((bucket, index) => {
     if (!bucket.count) return;
-    const height = (bucket.count / maxCount) * plot.height * 0.34;
+    const height = plot.height - countY(bucket.count, axis, plot);
     bars.append(svgNode('rect', 'chart-bar', {
       x: points[index].x - width / 2,
       y: plot.height - height,
@@ -357,7 +385,7 @@ function chartModel(context, scale, plan) {
 }
 
 function drawChart(block, context, stage, tooltip, model, size) {
-  const frame = frameFor(size);
+  const frame = frameFor(size, showCounts);
   const { plot } = frame;
   const { current, previous, hasPrevious, plan, domain } = model;
   const currentPoints = plotPoints(current, { width: plot.width, height: plot.height, ...domain });
@@ -372,8 +400,11 @@ function drawChart(block, context, stage, tooltip, model, size) {
   });
   svg.append(svgNode('title', null));
   svg.firstChild.textContent = 'Динамика VOC, план, предыдущий период и количество оценок';
-  appendGrid(svg, domain, plot);
-  appendXAxis(svg, current, currentPoints, frame);
+  const dated = labelIndices(current.length, xLabelCount(plot.width, current.length));
+  appendGrid(svg, domain, plot, dated.map((index) => currentPoints[index].x));
+  appendXAxis(svg, current, currentPoints, frame, dated);
+  const counts = showCounts ? countAxis(Math.max(...current.map(({ count }) => count))) : null;
+  if (counts) appendCountAxis(svg, counts, frame);
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
@@ -386,7 +417,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
   const marks = svgNode('g', 'chart-marks', { 'clip-path': `url(#${ids.marks})` });
   if (showCounts) {
     appendVolumeGradient(defs, ids.volume);
-    appendBars(series, current, currentPoints, plot, ids.volume);
+    appendBars(series, current, currentPoints, plot, ids.volume, counts);
   }
   if (hasPrevious) appendPathGroup(series, linePaths(previousPoints), 'chart-line chart-line--previous');
   appendSeries(series, defs, currentPoints, plan, domain, ids, plot);

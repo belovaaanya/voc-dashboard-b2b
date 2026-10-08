@@ -66,6 +66,11 @@
 .chart-grid line {
   stroke: var(--color-border);
   stroke-width: var(--divider-width);
+  stroke-dasharray: var(--divider-width) var(--space-1);
+}
+
+.chart-grid .chart-grid__minor {
+  opacity: var(--chart-grid-minor-opacity);
 }
 
 .chart-axis-label {
@@ -75,6 +80,10 @@
 
 .chart-axis-label--y {
   text-anchor: start;
+}
+
+.chart-axis-label--count {
+  text-anchor: end;
 }
 
 .chart-plot {
