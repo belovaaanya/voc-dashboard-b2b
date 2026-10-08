@@ -106,6 +106,7 @@ test('VB-5 detail rows SHOULD keep a rating with a comment or an expertise and j
     triggers: ['Оплата', 'Подписание'],
     cps: ['КП Платежи'],
     domain: 'Платежи',
+    role: null,
     categoryGroup: 'Технические проблемы',
     category: 'Ошибка при выполнении операции',
     os: 'Android',

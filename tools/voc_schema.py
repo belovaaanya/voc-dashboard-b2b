@@ -32,6 +32,8 @@ DETAIL_COLUMNS = [
     "app_os_version",
 ]
 RATING_COLUMNS = CORE_RATING_COLUMNS + DETAIL_COLUMNS
+# Роль клиента: колонка необязательна и ищется по имени — выгрузка без неё собирается, фильтр «Роли» не показывается (R-31).
+ROLE_COLUMN = "role_name"
 
 # Платформа мобильного приложения: заполнена только у канала АБМ.
 DEVICE_OS = ["and", "ios"]
@@ -54,6 +56,7 @@ LABEL_DIMENSIONS = {
     "кп": "cp",
     "продукт": "product",
     "область": "domain",
+    "роль": "role",
     "тип проблемы": "problem_type",
     "проблема": "problem",
 }
@@ -97,6 +100,7 @@ class Rating:
     category: str | None = None
     device_os: str | None = None
     app_version: str | None = None
+    role: str | None = None
 
     @property
     def operations(self) -> list[str]:
@@ -220,7 +224,7 @@ def load(path: str | Path) -> Extract:
         elif header[: len(CORE_RATING_COLUMNS)] == CORE_RATING_COLUMNS:
             # Лист узнаётся по основным колонкам, чтобы ошибка назвала недостающие признаки
             _require_header(name, header, RATING_COLUMNS)
-            ratings.extend(_read_ratings(sheet))
+            ratings.extend(_read_ratings(sheet, header))
         else:
             raise SchemaError(
                 f"лист «{name}»: не лист оценок, не «{DICTIONARY_SHEET_PREFIX}<канал>», "
@@ -240,11 +244,13 @@ def _require_header(sheet_name: str, header: list[str | None], expected: list[st
         )
 
 
-def _read_ratings(sheet):
+def _read_ratings(sheet, header):
+    role_at = header.index(ROLE_COLUMN) if ROLE_COLUMN in header else None
+    width = max(len(RATING_COLUMNS), (role_at or 0) + 1)
     for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
         if row is None or all(cell is None for cell in row):
             continue
-        cells = list(row) + [None] * (len(RATING_COLUMNS) - len(row))
+        cells = list(row) + [None] * (width - len(row))
         yield Rating(
             sheet=sheet.title,
             row=number,
@@ -264,6 +270,7 @@ def _read_ratings(sheet):
             category=as_text(cells[13]),
             device_os=as_text(cells[14]),
             app_version=as_text(cells[15]),
+            role=as_text(cells[role_at]) if role_at is not None else None,
         )
 
 

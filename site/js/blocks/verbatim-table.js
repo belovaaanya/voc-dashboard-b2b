@@ -26,6 +26,7 @@ const COLUMNS = [
   { key: 'triggers', label: 'Триггер', filter: 'triggers', text: (row) => joined(row.triggers) },
   { key: 'cps', label: 'КП', filter: 'cps', text: (row) => joined(row.cps) },
   { key: 'domain', label: 'ФО', filter: 'domain', text: (row) => row.domain ?? NONE },
+  { key: 'role', label: 'Роль', filter: 'role', text: (row) => row.role ?? NONE },
   { key: 'categoryGroup', label: 'Группа негатива', filter: 'categoryGroup', text: (row) => row.categoryGroup ?? NONE },
   { key: 'category', label: 'Категория негатива', filter: 'category', text: (row) => row.category ?? NONE },
   { key: 'os', label: 'ОС', filter: 'os', text: (row) => row.os ?? NONE },

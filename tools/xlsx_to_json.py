@@ -80,6 +80,7 @@ def build_ratings(extract: Extract) -> list[dict]:
             "segment": rating.segment,
             "mark": rating.mark,
             "domain": rating.domain,
+            "role": rating.role,
             "problem_type": rating.problem_type,
             "problem": rating.problem,
             "operations": rating.operations,

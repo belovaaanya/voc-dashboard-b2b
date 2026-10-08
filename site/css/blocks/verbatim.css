@@ -141,7 +141,7 @@
 
 .verbatim-table {
   width: 100%;
-  min-width: 1720px;
+  min-width: 1840px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -166,6 +166,7 @@
 .verbatim-table__col--triggers { width: 160px; }
 .verbatim-table__col--cps { width: 120px; }
 .verbatim-table__col--domain { width: 104px; }
+.verbatim-table__col--role { width: 112px; }
 .verbatim-table__col--categoryGroup { width: 128px; }
 .verbatim-table__col--category { width: 160px; }
 .verbatim-table__col--os { width: 84px; }

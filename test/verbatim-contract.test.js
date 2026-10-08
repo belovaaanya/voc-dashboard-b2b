@@ -11,7 +11,7 @@ const MAIN = read('site/js/main.js');
 const HTML = read('site/index.html');
 const CSS = read('site/css/blocks/verbatim.css');
 
-const D17_COLUMNS = ['Дата', 'Сегмент', 'Триггер', 'КП', 'ФО', 'Группа негатива', 'Категория негатива',
+const D17_COLUMNS = ['Дата', 'Сегмент', 'Триггер', 'КП', 'ФО', 'Роль', 'Группа негатива', 'Категория негатива',
   'ОС', 'Версия приложения', 'Оценка', 'Комментарий', 'Экспертиза ОСЛК'];
 
 function assertDetailColumns(labels) {
@@ -79,7 +79,7 @@ test('VB-4 positive control: a source-less or returned column MUST fail D-17 gua
 });
 
 test('VB-4 a column empty in the whole slice SHOULD be hidden, the rating column never', () => {
-  const row = { segment: 'ММБ', triggers: ['Вход'], cps: [], domain: null, categoryGroup: null, category: null, os: null, appVersion: null, rating: 5 };
+  const row = { segment: 'ММБ', triggers: ['Вход'], cps: [], domain: null, role: null, categoryGroup: null, category: null, os: null, appVersion: null, rating: 5 };
   assert.deepEqual(visibleColumns([row]).map(({ label }) => label), ['Дата', 'Сегмент', 'Триггер', 'Оценка', 'Комментарий', 'Экспертиза ОСЛК']);
   assert.equal(visibleColumns([row, { ...row, os: 'iOS', appVersion: '5.12.0' }]).length, 8, 'positive control: АБМ показывает ОС и версию');
 });
@@ -96,11 +96,11 @@ test('VB-6 positive control: four cards per row MUST fail the Figma guard', () =
 test('E-12 категория негатива в строке детализации — тег C-04 нейтрального тона', () => {
   installFakeDocument();
   const item = {
-    date: '2026-05-31', segment: 'ММБ', triggers: ['Вход'], cps: [], domain: null, categoryGroup: 'Сервис',
+    date: '2026-05-31', segment: 'ММБ', triggers: ['Вход'], cps: [], domain: null, role: null, categoryGroup: 'Сервис',
     category: 'Выписки', os: null, appVersion: null, rating: 5, comment: 'Удобно', expertise: null,
   };
   const cells = tableRow(item, (key, code) => code).children;
-  assert.deepEqual(cells[6].children.map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
+  assert.deepEqual(cells[7].children.map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
   assert.equal(cells[3].textContent, '—', 'пустой КП — прочерк, а не пустая ячейка');
 });
 

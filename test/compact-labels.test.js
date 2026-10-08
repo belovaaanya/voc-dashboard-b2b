@@ -107,12 +107,12 @@ test('карточка сегмента: в подписи только назв
 
 test('таблица детализации: сегмент кодом, остальные короткие ячейки без подсказок', () => {
   const item = {
-    date: '2026-05-31', segment: 'ММБ', triggers: ['Вход'], cps: ['КП Доступ'], domain: 'Доступ', categoryGroup: 'Сервис',
+    date: '2026-05-31', segment: 'ММБ', triggers: ['Вход'], cps: ['КП Доступ'], domain: 'Доступ', role: 'Бухгалтер', categoryGroup: 'Сервис',
     category: 'Долго', os: 'iOS', appVersion: '5.12.0', rating: 5, comment: 'Удобно.', expertise: null,
   };
   const cells = tableRow(item, label).children;
   assertCoded(cells[1], 'ММБ', 'Малый и микробизнес');
-  assert.deepEqual(cells.slice(2, 10).flatMap(titled), []);
+  assert.deepEqual(cells.slice(2, 11).flatMap(titled), []);
 });
 
 test('E-01 иконка периода в шапке — общая из icons.js', async () => {

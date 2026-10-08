@@ -34,6 +34,7 @@ from voc_schema import (
     PLAN_COLUMNS,
     PLAN_SHEET,
     RATING_COLUMNS,
+    ROLE_COLUMN,
 )
 
 SEED = 20260501
@@ -181,6 +182,9 @@ NEGATIVE_CATEGORIES = [
     ("Сервис", "Ответ поддержки не помог"),
     ("Условия", "Не устраивают тарифы"),
 ]
+
+# Роль клиента в компании; часть оценок без роли — пустая ячейка выгрузки.
+ROLES = ["Руководитель", "Бухгалтер", "Сотрудник"]
 
 # Платформа и версия приложения есть только у мобильного канала.
 MOBILE_CHANNEL = "АБМ"
@@ -482,6 +486,7 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
     if channel == MOBILE_CHANNEL and index % 19 != 0:
         device_os = "and" if index % 5 < 3 else "ios"
         app_version = APP_VERSIONS[(index // 3) % len(APP_VERSIONS)]
+    role = None if index % 23 == 0 else ROLES[(index // 7) % len(ROLES)]
 
     return [
         code,
@@ -500,6 +505,7 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
         category,
         device_os,
         app_version,
+        role,
     ]
 
 
@@ -521,7 +527,7 @@ def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
             sheet.append(row)
 
     for channel, rows in ratings.items():
-        add_sheet(channel, RATING_COLUMNS, rows)
+        add_sheet(channel, [*RATING_COLUMNS, ROLE_COLUMN], rows)
     for channel, entries in DICTIONARIES.items():
         add_sheet(DICTIONARY_SHEET_PREFIX + channel, DICTIONARY_COLUMNS, entries)
     add_sheet(

@@ -89,9 +89,17 @@ test('AC-4 filter draft SHOULD toggle values without mutating the current select
   assert.deepEqual(selected, ['ММБ']);
 });
 
-test('AC-3 dimensions SHOULD omit unsupported roles, call scenarios triggers and domains ФО', () => {
-  assert.deepEqual(DIMENSIONS.map(({ key }) => key), ['segment', 'trigger', 'cp', 'product', 'domain']);
+test('AC-3 dimensions SHOULD call scenarios triggers, domains ФО and read roles from role_name (R-31)', () => {
+  assert.deepEqual(DIMENSIONS.map(({ key }) => key), ['segment', 'trigger', 'cp', 'product', 'domain', 'role']);
   assert.equal(DIMENSIONS.find(({ key }) => key === 'trigger').title, 'Триггеры');
   assert.equal(DIMENSIONS.find(({ key }) => key === 'domain').allCaption, 'Все ФО');
-  assert.equal(DIMENSIONS.some(({ title }) => ['Роли', 'Сценарии'].includes(title)), false);
+  assert.equal(DIMENSIONS.find(({ key }) => key === 'role').allCaption, 'Все роли');
+  assert.equal(DIMENSIONS.some(({ title }) => title === 'Сценарии'), false);
+});
+
+test('R-31 export without roles SHOULD hide the role filter, with roles show it', async () => {
+  const { availableDimensions } = await import('../site/js/dimensions.js');
+  const row = { segment: 'ММБ', operations: ['Вход'], domain: 'Доступ', role: null };
+  assert.equal(availableDimensions([row], null).some(({ key }) => key === 'role'), false);
+  assert.deepEqual(availableDimensions([{ ...row, role: 'Бухгалтер' }], null).find(({ key }) => key === 'role').options, ['Бухгалтер']);
 });

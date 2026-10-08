@@ -333,6 +333,10 @@ def break_detail_app_version(extract):
     extract.ratings = [replace(rating, app_version=None) for rating in extract.ratings]
 
 
+def break_detail_role(extract):
+    extract.ratings = [replace(rating, role=None) for rating in extract.ratings]
+
+
 def break_detail_ios(extract):
     extract.ratings = [
         replace(rating, device_os="and") if rating.device_os == "ios" else rating
@@ -376,6 +380,7 @@ CASES = [
     ("verbatim", break_verbatim),
     ("detail-columns", break_detail_expertise_only),
     ("detail-columns", break_detail_ios),
+    ("detail-columns", break_detail_role),
     ("detail-columns", break_detail_category),
     ("detail-columns", break_detail_app_version),
     ("agent-sample", break_agent_sample),
@@ -510,6 +515,19 @@ def main() -> int:
         schema.returncode != 0 and "ОШИБКА  schema" in schema.stdout,
         "переименованная колонка ловится как schema",
         schema.stdout[-300:],
+    )
+
+    no_role = workspace / "no-role-column.xlsx"
+    workbook = load_workbook(sample)
+    for sheet in workbook.worksheets:
+        header = [cell.value for cell in sheet[1]]
+        if vs.ROLE_COLUMN in header:
+            sheet.delete_cols(header.index(vs.ROLE_COLUMN) + 1)
+    workbook.save(no_role)
+    without_role = vs.load(no_role)
+    run.expect(
+        all(rating.role is None for rating in without_role.ratings) and any(rating.role for rating in vs.load(sample).ratings),
+        "выгрузка без role_name собирается, роль пуста (R-31)",
     )
 
     no_detail = workspace / "no-detail-column.xlsx"

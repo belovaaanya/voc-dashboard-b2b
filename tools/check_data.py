@@ -700,6 +700,8 @@ def check_detail_columns(extract: Extract) -> list[str]:
         problems.append(f"в строках с текстом нет всех device_os {DEVICE_OS}")
     if not any(r.device_os and r.app_version for r in extract.ratings):
         problems.append("нет оценки с device_os и app_os_version")
+    if not any(r.role for r in extract.ratings) or all(r.role for r in extract.ratings):
+        problems.append("нет оценок с ролью и без неё — фильтр «Роли» и пустая роль непроверяемы (R-31)")
     return problems
 
 
