@@ -33,6 +33,8 @@ export function bindPopover(item, trigger, panel) {
   item.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !panel.hidden) {
       event.preventDefault();
+      /* Escape закрывает только popover: развёрнутая карточка слушает его на document */
+      event.stopPropagation();
       close(true);
     }
   });

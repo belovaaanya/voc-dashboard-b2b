@@ -17,6 +17,7 @@ function accessibilityOffences(source) {
     ['dialog role', "setAttribute('role', 'dialog')"],
     ['Escape close', "event.key === 'Escape'"],
     ['focus return', 'trigger.focus()'],
+    ['Escape stays in popover', 'event.stopPropagation()'],
     ['calendar inputs', "input.type = 'date'"],
     ['inline error', "setAttribute('role', 'alert')"],
   ];
@@ -35,6 +36,7 @@ test('AC-7 positive control: an inert button MUST fail every controls accessibil
     'dialog role',
     'Escape close',
     'focus return',
+    'Escape stays in popover',
     'calendar inputs',
     'inline error',
   ]);

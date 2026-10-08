@@ -77,8 +77,10 @@ function periodPickerNode(id, scope, { from, to, preset, title, picker }) {
     iconClass: 'card__icon',
     align: 'end',
   });
+  const trigger = node.querySelector('button');
+  /* Выбранный период перерисовывает шапку: setHead вернёт фокус на кнопку по data-action */
+  trigger.dataset.action = 'period';
   if (title) {
-    const trigger = node.querySelector('button');
     trigger.title = title;
     trigger.setAttribute('aria-label', `${trigger.getAttribute('aria-label')}. ${title}`);
   }
