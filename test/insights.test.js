@@ -130,6 +130,8 @@ test('INS-4 row text SHOULD say date, comment, slice and value in the customer w
   const first = insightText(describeAnomaly(anomaly()), plain);
   assert.deepEqual([first.value, first.delta], ['VOC 4,25', null], 'без предыдущего дня дельты нет, а не ноль');
   assert.match(first.sentence, /предыдущего рабочего дня с оценками нет/);
+  const spike = insightText(describeAnomaly(anomaly({ metric: 'frequency', dimension: 'problem', key: 'Выписка', direction: ABOVE, deviation: 3, value: 5, vocDelta: 0.44, previousDay: '2026-04-30' })), plain);
+  assert.deepEqual([spike.delta, spike.deltaTone], ['+0,44', 'neutral'], 'рост негатива не красится зелёной дельтой VOC');
 
   const minor = insightText(describeAnomaly(anomaly({ dimension: 'segment', key: 'ММБ', planStatus: 'in' })), plain);
   assert.equal(minor.title, 'Незначительное снижение');

@@ -90,7 +90,8 @@ export function insightText(insight, { label, state }) {
     detail: [slice, ...notes].join(' · '),
     value,
     delta,
-    deltaTone: signTone(vocDelta),
+    /* У события частотности тон строки — про упоминания, а не про VOC: дельта VOC без цвета, иначе строка спорит сама с собой */
+    deltaTone: isVoc ? signTone(vocDelta) : 'neutral',
     window,
     sentence: `${formatDate(insight.date)}. ${title}.${comment ? ` Комментарий AI: ${sentenceEnd(comment)}` : ''} ${[slice, ...notes].join(', ')}. ` +
       `${value}, ${compared}; ${window}`,
