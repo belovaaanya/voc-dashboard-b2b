@@ -95,20 +95,14 @@ export function countNode(count) {
   return element('span', 'metric__meta', `${formatCount(count)} ${pluralRatings(count)}`);
 }
 
-/**
- * Пометка недостаточной выборки (D-25). Несёт полуширину интервала, а не
- * только факт: «мало» без величины не подсказывает, насколько не доверять числу.
- */
+/** Пометка недостаточной выборки (D-25): объём оценок уже стоит в карточке, порог — в подсказке. */
 export function sufficiencyNode(ratings) {
   const sample = sampleSufficiency(ratings);
   if (sample.n === 0 || sample.sufficient) return null;
 
-  const detail =
-    sample.halfWidth === null
-      ? 'интервал не определён'
-      : `±${formatVoc(sample.halfWidth)} к VOC`;
-  /* Узкая карточка переносит пометку только между словом и величиной, а не внутри величины (B-09) */
-  return element('span', 'metric__warning', `${nowrap('Мало оценок:')} ${nowrap(detail)}`);
+  const warning = element('span', 'metric__warning', nowrap('Мало оценок'));
+  warning.title = `Меньше ${formatCount(sample.minimumRatings)} оценок за период`;
+  return warning;
 }
 
 function nowrap(text) {

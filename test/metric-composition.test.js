@@ -37,7 +37,7 @@ test('малая выборка: дельта, под ней пометка, з�
 });
 
 test('без предыдущего периода слот дельты остаётся, строка значения — та же последняя', () => {
-  assert.deepEqual(renderSegment(ratingsWithMarks(Array(200).fill(5)), []), ['metric__lead', 'metric__row']);
+  assert.deepEqual(renderSegment(ratingsWithMarks(Array(420).fill(5)), []), ['metric__lead', 'metric__row']);
 });
 
 test('большая карточка: правая колонка сверху — дельта, пометка, коридор и объём; значение последним, слева внизу', async () => {
@@ -49,7 +49,7 @@ test('большая карточка: правая колонка сверху 
     return content.children.map((child) => classes(child).find((name) => name.startsWith('metric__')));
   };
   assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__lead', 'metric__warning', 'metric__aside', 'metric__value']);
-  assert.deepEqual(render(ratingsWithMarks(Array(200).fill(5)), []), ['metric__lead', 'metric__aside', 'metric__value']);
+  assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__lead', 'metric__aside', 'metric__value']);
 });
 
 test('вторая строка: точка тренда — сплошная, перед заголовком, а не справа в шапке (E-04)', async () => {
@@ -74,11 +74,11 @@ test('слот marker шапки: точка перед заголовком, в
   assert.equal(marker.children.length, 0);
 });
 
-test('пометка выборки переносится только между словами и величиной, объём — без переноса', async () => {
+test('пометка выборки — «Мало оценок» без величины, объём — без переноса', async () => {
   const { sufficiencyNode } = await import('../site/js/blocks/metric-card.js');
-  const text = sufficiencyNode(ratingsWithMarks([5, 4, 5])).textContent;
-  assert.deepEqual(text.split(' '), ['Мало оценок:', text.split(' ')[1]]);
-  assert.doesNotMatch(text.split(' ')[1], / /);
+  const warning = sufficiencyNode(ratingsWithMarks([5, 4, 5]));
+  assert.equal(warning.textContent, 'Мало\u00a0оценок');
+  assert.match(warning.title, /420/);
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.match(css, /\.metric__row > \.metric__meta\s*\{[^}]*white-space:\s*nowrap/);
 });

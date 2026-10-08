@@ -13,7 +13,6 @@ import assert from 'node:assert/strict';
 import { voc, ratingCount, LOW_MARK_MAX } from '../site/js/metrics.js';
 import { breakdown, UNLABELLED } from '../site/js/breakdown.js';
 import { decomposeVocChange } from '../site/js/impact.js';
-import { sampleSufficiency } from '../site/js/sufficiency.js';
 import { roundVoc } from '../site/js/round.js';
 import { previousPeriod, resolvePreset } from '../site/js/period.js';
 import { rating, ratingsWithMarks } from './helpers/ratings.js';
@@ -121,16 +120,6 @@ function impactAgainstPreviousVoc(previous, current, project) {
       return { ...item, mixEffect, impact: item.markEffect + mixEffect };
     }),
   };
-}
-
-/** `D-25` наоборот: без защиты от выборки из одной оценки. */
-function sufficiencyWithoutSmallSampleGuard(ratings) {
-  const n = ratings.length;
-  const mean = voc(ratings);
-  const variance = ratings.reduce((sum, { mark }) => sum + (mark - mean) ** 2, 0) / (n - 1);
-  const halfWidth = (1.96 * Math.sqrt(variance)) / Math.sqrt(n);
-
-  return { n, mean, halfWidth, low: mean - halfWidth, high: mean + halfWidth };
 }
 
 /** `D-23`, `D-24` наоборот: скользящие 30 дней вместо календарного периода. */
@@ -273,16 +262,6 @@ test('positive control D-10: сумма вкладов не ловит поте�
     () => assertNeutralElementHasNoImpact(broken, 'Нейтраль'),
     /у элемента среднего уровня/,
     'сломанная методика сходится в сумме — поймать её может только отдельный инвариант',
-  );
-});
-
-test('positive control D-25: инвариант ловит деление на ноль на выборке из одной оценки', () => {
-  const single = ratingsWithMarks([4]);
-
-  assertNoNaN(sampleSufficiency(single), 'sufficiency');
-  assert.throws(
-    () => assertNoNaN(sufficiencyWithoutSmallSampleGuard(single), 'sufficiency'),
-    /sufficiency\.(halfWidth|low|high) = (NaN|Infinity|-Infinity)/,
   );
 });
 

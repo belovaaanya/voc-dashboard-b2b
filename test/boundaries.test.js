@@ -67,19 +67,10 @@ test('AC-15 the impact methodology SHOULD live in impact.js only', () => {
   }
 });
 
-test('AC-20 sufficiency SHOULD mark its default threshold as a placeholder awaiting analytics', () => {
-  const marked = (source) => /заглушка/i.test(source) && /D-25/.test(source);
-
-  assert.equal(
-    marked(sourceOf('sufficiency.js')),
-    true,
-    'порог по умолчанию — заглушка, а не решение',
-  );
-  assert.equal(
-    marked('export const DEFAULT_PRECISION_THRESHOLD = 0.1;'),
-    false,
-    'positive control: матчер обязан не находить пометку там, где её нет',
-  );
+test('AC-20 sufficiency SHOULD keep its threshold in one constant', () => {
+  const source = sourceOf('sufficiency.js');
+  assert.equal((source.match(/\b420\b/g) ?? []).length, 2, 'порог 420 — одна константа и её комментарий');
+  assert.match(source, /export const MINIMUM_RATINGS = 420;/);
 });
 
 test('calc modules SHOULD depend only on each other', () => {
