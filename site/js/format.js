@@ -102,7 +102,7 @@ export function formatDate(iso) {
 
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
-/** Интервал тренда одной подписью: месяц — «май 26», квартал — «II кв. 26», неделя — «с 04.05.26». */
+/** Интервал тренда одной подписью: месяц — «май 26», квартал — «II кв. 26», неделя — «неделя с 04.05.26». */
 export function formatBucket(from, scale) {
   const parts = parseIsoDate(from);
   if (!parts) return '—';
@@ -110,7 +110,7 @@ export function formatBucket(from, scale) {
   const month = Number(parts.month);
   if (scale === 'quarter') return `${['I', 'II', 'III', 'IV'][Math.floor((month - 1) / 3)]} кв. ${year}`;
   if (scale === 'month') return `${MONTHS[month - 1]} ${year}`;
-  return `с ${formatDate(from)}`;
+  return `неделя с ${formatDate(from)}`;
 }
 
 export function formatDateRange(from, to) {

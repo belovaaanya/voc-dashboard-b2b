@@ -50,19 +50,34 @@ function representativeQuote(rows, items, mode) {
       : left.rating - right.rating || left.comment.length - right.comment.length || left.id.localeCompare(right.id))[0]?.comment ?? null;
 }
 
+const nextDay = (iso) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+
+/** Начинается ли с этой даты целый интервал шкалы: неделя — с понедельника, месяц — с 1-го, квартал — с 1-го месяца квартала. */
+function opensBucket(iso, scale) {
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (scale === 'week') return date.getUTCDay() === 1;
+  if (scale === 'month') return date.getUTCDate() === 1;
+  return date.getUTCDate() === 1 && date.getUTCMonth() % 3 === 0;
+}
+
+const isWhole = ({ from, to }, scale) => opensBucket(from, scale) && opensBucket(nextDay(to), scale);
+
 /**
- * Тренд жалоб — по месяцам (R-21). Период в один месяц дал бы одну точку — тогда по неделям;
- * длинный период — шагом D-52, чтобы линия не стала «пилой».
+ * Тренд жалоб — по месяцам (R-21). Меньше двух целых месяцев дали бы одну-две обрезанные точки —
+ * тогда по неделям; длинный период — шагом D-52, чтобы линия не стала «пилой».
  */
 export function problemTrendScale(period) {
-  if (buildTimeSeries([], period, 'month').length < 2) return 'week';
+  const wholeMonths = buildTimeSeries([], period, 'month').filter((bucket) => isWhole(bucket, 'month')).length;
+  if (wholeMonths < 2) return 'week';
   const scale = sparklineScale(period);
   return scale === 'day' || scale === 'week' ? 'month' : scale;
 }
 
+/* Обрезанный краем периода интервал помечен: в жалобах он всегда выглядит провалом */
 function trendFor(groupRows, period) {
   const scale = problemTrendScale(period);
-  const trend = buildTimeSeries(groupRows, period, scale).map(({ from, to, count }) => ({ from, to, count }));
+  const trend = buildTimeSeries(groupRows, period, scale)
+    .map(({ from, to, count }) => ({ from, to, count, partial: !isWhole({ from, to }, scale) }));
   return { trendScale: scale, trend };
 }
 
@@ -88,14 +103,15 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   const cards = [...currentGroups.entries()].map(([key, rows]) => {
     const previousCount = previousGroups.get(key)?.length ?? 0;
     const currentShare = (rows.length / current.length) * 100;
-    const previousShare = previous.length ? (previousCount / previous.length) * 100 : 0;
+    /* Без прошлого периода изменения доли нет — не «выросла с нуля» */
+    const previousShare = previous.length ? (previousCount / previous.length) * 100 : null;
     return {
       key,
       category: dominantCategory(rows),
       count: rows.length,
       currentShare,
       previousShare,
-      shareDelta: currentShare - previousShare,
+      shareDelta: previousShare === null ? null : currentShare - previousShare,
       lastSeen: rows.reduce((latest, row) => row.appeal_date > latest ? row.appeal_date : latest, ''),
       quote: representativeQuote(rows, items, mode),
       ...trendFor(rows, period),

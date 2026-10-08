@@ -3,7 +3,7 @@ import { delta } from '../components/delta.js';
 import { sparkline } from '../components/sparkline.js';
 import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
-import { formatBucket, formatCount, formatShare, plural } from '../format.js';
+import { formatBucket, formatCount, formatDateRange, formatShare, plural } from '../format.js';
 import { segmented } from '../components/segmented.js';
 import { buildProblemCards } from '../verbatim.js';
 
@@ -26,6 +26,7 @@ function modeTabs(block, context) {
 
 /* Рост доли жалобы — плохо: тон обратный направлению */
 export function shareTrend(shareDelta) {
+  if (shareDelta === null) return { direction: 'flat', tone: 'neutral', label: 'нет данных прошлого периода' };
   if (shareDelta > 0) return { direction: 'up', tone: 'negative', label: 'доля выросла' };
   if (shareDelta < 0) return { direction: 'down', tone: 'positive', label: 'доля снизилась' };
   return { direction: 'flat', tone: 'neutral', label: 'доля без изменения' };
@@ -37,7 +38,8 @@ const TREND_CAPTION = { week: 'По неделям', month: 'По месяцам
 /* Тренд — число жалоб по интервалам; значения точек — в подсказке строки, по одной точке линии не строится (R-21) */
 function trendRow(item, tone) {
   const row = element('div', 'verbatim-card__trend');
-  const values = item.trend.map(({ from, count }) => `${formatBucket(from, item.trendScale)} — ${formatCount(count)}`).join(', ');
+  const bucket = ({ from, to, partial }) => (partial ? formatDateRange(from, to) : formatBucket(from, item.trendScale));
+  const values = item.trend.map((point) => `${bucket(point)} — ${formatCount(point.count)}`).join(', ');
   row.title = values;
   row.append(element('span', null, TREND_CAPTION[item.trendScale]));
   if (item.trend.length > 1) row.append(sparkline(item.trend.map(({ count }) => count), { tone }));
@@ -51,7 +53,7 @@ function problemCard(item) {
   card.setAttribute('tabindex', '0');
   card.setAttribute(
     'aria-label',
-    `${item.category}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за период. ${shownTrend.spoken}. Цитата: ${item.quote}`,
+    `${item.category}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за период. Цитата: ${item.quote} ${shownTrend.spoken}.`,
   );
   card.title = item.quote;
 
