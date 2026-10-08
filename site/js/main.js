@@ -59,6 +59,12 @@ function segmentsByVolume(rows) {
     .map((group) => group.key);
 }
 
+/* Шапка закреплена: прокрутка к фокусу оставляет цель под ней, если не отступить на её высоту */
+function keepScrollClearOfHeader(header) {
+  const sync = () => document.documentElement.style.setProperty('--header-height', `${header.offsetHeight}px`);
+  new ResizeObserver(sync).observe(header);
+}
+
 function main() {
   const hosts = {
     header: document.getElementById('header'),
@@ -68,6 +74,7 @@ function main() {
       'rail-main': document.getElementById('rail-main'),
       full: document.getElementById('full'),
   };
+  keepScrollClearOfHeader(hosts.header);
 
   const blocks = new Map();
   for (const spec of BLOCKS) {

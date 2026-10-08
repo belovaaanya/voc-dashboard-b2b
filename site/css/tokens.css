@@ -117,7 +117,7 @@
   --icon-size-lg: 22px;
   --value-gradient: linear-gradient(142.86deg, var(--color-text-strong) 43.37%, transparent 230.47%);
   --icon-size-sm: 12px;
-  /* Галочка отмеченного checkbox: чёрная на белом, цвет — --color-on-accent */
+  /* Галочка отмеченного checkbox: чёрная на белом; цвет штриха держать равным --color-on-accent — в data URI переменная не работает */
   --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.5 3.6' fill='none' stroke='%230B0B0D' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
   /* Сегментный переключатель (C-03, Figma 3204:2881, 3204:2686) */

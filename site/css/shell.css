@@ -13,6 +13,7 @@
 
 html {
   background: var(--color-bg);
+  scroll-padding-top: var(--header-height, 0px);
 }
 
 body {
@@ -597,9 +598,10 @@ body {
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
   margin: calc((1lh - var(--icon-size-sm)) / 2) 0 0;
-  border: var(--divider-width) solid var(--color-border-strong);
+  border: var(--divider-width) solid var(--color-text-tertiary);
   border-radius: var(--radius-tag);
   background: var(--color-surface-sunken) center / 100% no-repeat;
+  font: inherit;
   appearance: none;
   cursor: pointer;
 }
