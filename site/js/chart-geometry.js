@@ -193,7 +193,7 @@ export function hitColumns(points, width) {
 const COUNT_STEPS = [1, 2, 2.5, 5];
 
 export function countAxis(maxCount, steps = 2) {
-  const need = Math.max(maxCount, 1) / steps;
+  const need = Math.max(Number(maxCount) || 0, 1) / steps;
   const power = 10 ** Math.floor(Math.log10(need));
   /* Шаг — целое число оценок: 2,5 оценки на подписи оси читаются как ошибка */
   const step = [...COUNT_STEPS, 10].map((factor) => factor * power)
@@ -201,7 +201,18 @@ export function countAxis(maxCount, steps = 2) {
   return { max: step * steps, ticks: Array.from({ length: steps + 1 }, (_, index) => index * step) };
 }
 
-/* Подписей дат столько, сколько помещается с шагом не уже `minGap` (крайние подписи прижаты к краю и занимают больше места) */
-export function xLabelCount(width, length, minGap = 80) {
-  return Math.max(2, Math.min(length, Math.floor(width / minGap) + 1));
+/*
+  Подписи дат — каждая k-я точка с шагом не уже подписи и зазора. Крайние прижаты к краю области и
+  выступают внутрь на всю ширину, поэтому до соседа им нужно полторы подписи; последняя точка подписана всегда.
+*/
+export function xLabelIndices(width, length, labelWidth, gap = 16) {
+  if (length <= 1) return length ? [0] : [];
+  const spacing = width / (length - 1);
+  const clearance = labelWidth * 1.5 + gap;
+  const step = Math.max(1, Math.ceil(clearance / spacing));
+  const indices = [];
+  for (let index = 0; index < length - 1; index += step) indices.push(index);
+  while (indices.length > 1 && (length - 1 - indices.at(-1)) * spacing < clearance) indices.pop();
+  if ((length - 1) * spacing >= clearance) indices.push(length - 1);
+  return indices;
 }

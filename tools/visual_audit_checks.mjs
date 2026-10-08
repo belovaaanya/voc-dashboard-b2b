@@ -241,6 +241,9 @@ export function auditStates(period, channel) {
     { name: 'heatmap-none', query: '' },
     { name: 'heatmap-plan', query: '', clicks: ['План'] },
     { name: 'heatmap-damage', query: '', clicks: ['Damage'] },
+    /* Подписи дат с прижатыми краями на шкалах крупнее дня (R-28) */
+    { name: 'dynamics-weeks', query: custom(period.from, period.to), clicks: ['Недели'] },
+    { name: 'dynamics-months', query: custom(period.from, period.to), clicks: ['Месяцы'] },
     { name: 'empty', query: custom(emptyFrom, lastDayOfMonth(emptyFrom)), expectContent: false },
   ];
 }

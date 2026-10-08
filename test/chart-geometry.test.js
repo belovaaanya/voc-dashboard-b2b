@@ -184,9 +184,32 @@ test('R-28 шкала оценок: верх — круглое целое не 
   assert.notDeepEqual(countAxis(501).ticks, [0, 250, 500], 'positive control: столбик выше верха шкалы не помещается');
 });
 
-test('R-28 подписей дат столько, сколько помещается: не больше точек и не меньше двух', async () => {
-  const { xLabelCount } = await import('../site/js/chart-geometry.js');
-  assert.equal(xLabelCount(940, 31), 12);
-  assert.equal(xLabelCount(940, 4), 4);
-  assert.equal(xLabelCount(100, 31), 2);
+const DATE_WIDTH = 44;
+/* Рамки подписей с прижатыми краями — как их ставит renderer: первая от x, последняя до x, остальные по центру */
+function dateBoxes(width, length, indices) {
+  const spacing = width / Math.max(1, length - 1);
+  return indices.map((index) => {
+    const x = index * spacing;
+    const left = index === 0 ? x : index === length - 1 ? x - DATE_WIDTH : x - DATE_WIDTH / 2;
+    return [left, left + DATE_WIDTH];
+  });
+}
+const overlaps = (boxes) => boxes.slice(1).some(([left], at) => left < boxes[at][1]);
+
+test('R-28 подписи дат не слипаются ни на одной ширине и длине ряда, последняя точка подписана', async () => {
+  const { xLabelIndices } = await import('../site/js/chart-geometry.js');
+  for (let width = 300; width <= 1400; width += 7) {
+    for (let length = 2; length <= 92; length += 1) {
+      const indices = xLabelIndices(width, length, DATE_WIDTH);
+      assert.equal(overlaps(dateBoxes(width, length, indices)), false, `${width}×${length}: ${indices}`);
+      assert.equal(indices[0], 0);
+      assert.equal(indices.at(-1), length - 1, `${width}×${length}`);
+    }
+  }
+  assert.ok(xLabelIndices(940, 31, DATE_WIDTH).length >= 10, 'на всю ширину подписей много, как в макете');
+});
+
+test('R-28 positive control: равномерные индексы с округлением слипаются у прижатого края', () => {
+  const rounded = Array.from({ length: 9 }, (_, index) => Math.round((index * 12) / 8));
+  assert.equal(overlaps(dateBoxes(672, 13, rounded)), true);
 });

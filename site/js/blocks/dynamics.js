@@ -1,5 +1,5 @@
 import { EMPTY } from '../block.js';
-import { areaPaths, chartDomain, countAxis, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelCount } from '../chart-geometry.js';
+import { areaPaths, chartDomain, countAxis, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
@@ -17,8 +17,12 @@ const PLOT_BLEED = POINT_RADIUS * 2;
 const LABEL_OFFSET = POINT_RADIUS + 4;
 const LABEL_GAP = 2;
 const LINE_SAMPLE = 3;
-/* Справа — шкала числа оценок под столбики; без слоя объёма поле не нужно */
-const COUNT_AXIS_WIDTH = 44;
+/* Подпись даты `дд.мм.гг` ролью type-axis; с запасом, чтобы соседние не слипались */
+const DATE_LABEL_WIDTH = 44;
+/* Справа — шкала числа оценок под столбики: поле по самой длинной подписи, не уже подписи «Оценки» */
+const COUNT_CAPTION = 'Оценки';
+const COUNT_CHAR_WIDTH = 7;
+const COUNT_AXIS_GAP = 8;
 /* Столбики занимают нижнюю треть: выше идёт линия VOC, и они не спорят с ней */
 const VOLUME_SHARE = 0.34;
 
@@ -67,8 +71,10 @@ function shownSeries(ratings, period, scale) {
   }));
 }
 
-function frameFor({ width, height }, withCounts) {
-  const right = withCounts ? COUNT_AXIS_WIDTH : MARGIN.right;
+const countAxisWidth = (axis) => Math.max(COUNT_CAPTION.length, formatCount(axis.max).length) * COUNT_CHAR_WIDTH + COUNT_AXIS_GAP;
+
+function frameFor({ width, height }, counts) {
+  const right = counts ? countAxisWidth(counts) : MARGIN.right;
   return {
     width,
     height,
@@ -112,11 +118,6 @@ function appendGrid(svg, domain, plot, xs) {
   svg.append(grid);
 }
 
-function labelIndices(length, limit) {
-  if (length <= limit) return Array.from({ length }, (_, index) => index);
-  return [...new Set(Array.from({ length: limit }, (_, index) => Math.round((index * (length - 1)) / (limit - 1))))];
-}
-
 function bucketLabel(bucket) {
   return bucket.from === bucket.to ? formatDate(bucket.from) : formatDateRange(bucket.from, bucket.to);
 }
@@ -153,7 +154,7 @@ function appendCountAxis(svg, axis, frame) {
       x: frame.width, y: plot.y + countY(tick, axis, plot), 'dominant-baseline': 'middle',
     }));
   }
-  labels.append(svgText('chart-axis-label chart-axis-label--count', 'Оценки', {
+  labels.append(svgText('chart-axis-label chart-axis-label--count', COUNT_CAPTION, {
     x: frame.width, y: plot.y + countY(axis.max, axis, plot) - 14, 'dominant-baseline': 'middle',
   }));
   svg.append(labels);
@@ -385,7 +386,9 @@ function chartModel(context, scale, plan) {
 }
 
 function drawChart(block, context, stage, tooltip, model, size) {
-  const frame = frameFor(size, showCounts);
+  const maxCount = Math.max(0, ...model.current.map(({ count }) => count));
+  const counts = showCounts && maxCount > 0 ? countAxis(maxCount) : null;
+  const frame = frameFor(size, counts);
   const { plot } = frame;
   const { current, previous, hasPrevious, plan, domain } = model;
   const currentPoints = plotPoints(current, { width: plot.width, height: plot.height, ...domain });
@@ -400,10 +403,9 @@ function drawChart(block, context, stage, tooltip, model, size) {
   });
   svg.append(svgNode('title', null));
   svg.firstChild.textContent = 'Динамика VOC, план, предыдущий период и количество оценок';
-  const dated = labelIndices(current.length, xLabelCount(plot.width, current.length));
+  const dated = xLabelIndices(plot.width, current.length, DATE_LABEL_WIDTH);
   appendGrid(svg, domain, plot, dated.map((index) => currentPoints[index].x));
   appendXAxis(svg, current, currentPoints, frame, dated);
-  const counts = showCounts ? countAxis(Math.max(...current.map(({ count }) => count))) : null;
   if (counts) appendCountAxis(svg, counts, frame);
 
   const defs = svgNode('defs');
@@ -415,7 +417,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
   const plotGroup = svgNode('g', 'chart-plot', { transform: `translate(${plot.x} ${plot.y})` });
   const series = svgNode('g', 'chart-series', { 'clip-path': `url(#${ids.series})` });
   const marks = svgNode('g', 'chart-marks', { 'clip-path': `url(#${ids.marks})` });
-  if (showCounts) {
+  if (counts) {
     appendVolumeGradient(defs, ids.volume);
     appendBars(series, current, currentPoints, plot, ids.volume, counts);
   }
