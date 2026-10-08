@@ -244,8 +244,14 @@ def _require_header(sheet_name: str, header: list[str | None], expected: list[st
         )
 
 
+def role_column_index(header: list) -> int | None:
+    """Имя колонки роли не подтверждено заказчиком: регистр и пробелы вокруг не важны."""
+    names = [cell.strip().lower() if isinstance(cell, str) else None for cell in header]
+    return names.index(ROLE_COLUMN) if ROLE_COLUMN in names else None
+
+
 def _read_ratings(sheet, header):
-    role_at = header.index(ROLE_COLUMN) if ROLE_COLUMN in header else None
+    role_at = role_column_index(header)
     width = max(len(RATING_COLUMNS), (role_at or 0) + 1)
     for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
         if row is None or all(cell is None for cell in row):

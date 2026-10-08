@@ -21,7 +21,7 @@ import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
 import { vocSegment } from './blocks/voc-segment.js';
 import { tally } from './blocks/tally.js';
-import { availableDimensions, channelsOf } from './dimensions.js';
+import { availableDimensions, channelsOf, servableFilters } from './dimensions.js';
 import { periodFromState } from './controls.js';
 import { renderHeader } from './header.js';
 import { createLabels } from './labels.js';
@@ -146,6 +146,7 @@ function main() {
         const localPeriods = resolveLocalPeriods(requested, source.manifest.period);
         const state = {
           ...requested,
+          filters: servableFilters(requested.filters, dimensions),
           channel: requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null,
           preset: period.preset,
           from: period.from,

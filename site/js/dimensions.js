@@ -79,6 +79,12 @@ export function availableDimensions(rows, reference) {
   }).filter((dimension) => dimension.options.length > 0);
 }
 
+/* Фильтр по измерению, которого нет в выгрузке, снять из UI нельзя: иначе он молча убирал бы коридор плана и ответы агента */
+export function servableFilters(filters, dimensions) {
+  const keys = new Set(dimensions.map(({ key }) => key));
+  return Object.fromEntries(Object.entries(filters ?? {}).filter(([key]) => keys.has(key)));
+}
+
 /*
   Табы каналов генерируются по данным (D-01). Манифест несёт свой список
   каналов, но источником остаются сами оценки: канал без единой оценки

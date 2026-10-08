@@ -346,6 +346,10 @@ def break_detail_role(extract):
     extract.ratings = [replace(rating, role=None) for rating in extract.ratings]
 
 
+def break_detail_role_everywhere(extract):
+    extract.ratings = [replace(rating, role=rating.role or "Руководитель") for rating in extract.ratings]
+
+
 def break_detail_ios(extract):
     extract.ratings = [
         replace(rating, device_os="and") if rating.device_os == "ios" else rating
@@ -391,6 +395,7 @@ CASES = [
     ("detail-columns", break_detail_expertise_only),
     ("detail-columns", break_detail_ios),
     ("detail-columns", break_detail_role),
+    ("detail-columns", break_detail_role_everywhere),
     ("detail-columns", break_detail_category),
     ("detail-columns", break_detail_app_version),
     ("agent-sample", break_agent_sample),
@@ -557,6 +562,27 @@ def main() -> int:
         all(rating.role is None for rating in without_role.ratings) and any(rating.role for rating in vs.load(sample).ratings),
         "выгрузка без role_name собирается, роль пуста (R-31)",
     )
+    converted = run_tool("xlsx_to_json.py", "--source", str(no_role), "--out", str(workspace / "no-role-site"))
+    run.expect(
+        converted.returncode == 0 and "фильтр «Роли» скрыт" in converted.stdout,
+        "выгрузка без role_name объявляет, что фильтр «Роли» скрыт (R-31)",
+        converted.stdout[-300:] + converted.stderr[-300:],
+    )
+
+    moved_role = workspace / "moved-role-column.xlsx"
+    workbook = load_workbook(sample)
+    for sheet in workbook.worksheets:
+        header = [cell.value for cell in sheet[1]]
+        if vs.ROLE_COLUMN in header:
+            role_at = header.index(vs.ROLE_COLUMN) + 1
+            sheet.insert_cols(role_at)
+            sheet.cell(row=1, column=role_at, value="extra_column")
+            sheet.cell(row=1, column=role_at + 1, value=" ROLE_NAME ")
+    workbook.save(moved_role)
+    run.expect(
+        [rating.role for rating in vs.load(moved_role).ratings] == [rating.role for rating in vs.load(sample).ratings],
+        "колонка роли находится по имени без учёта регистра и после лишних колонок (R-31)",
+    )
 
     no_detail = workspace / "no-detail-column.xlsx"
     workbook = load_workbook(sample)
@@ -602,6 +628,12 @@ def main() -> int:
     run.expect(
         any(row["problem"] is None and row["domain"] is None for row in ratings),
         "оценки без разметки сохранены как null (D-11)",
+    )
+    run.expect(
+        all("role" in row for row in ratings)
+        and any(row["role"] for row in ratings)
+        and any(row["role"] is None for row in ratings),
+        "ratings несёт роль: есть оценки с ролью и без неё (R-31)",
     )
     detail = list(verbatim["items"].values())
     run.expect(

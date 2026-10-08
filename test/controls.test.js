@@ -103,3 +103,11 @@ test('R-31 export without roles SHOULD hide the role filter, with roles show it'
   assert.equal(availableDimensions([row], null).some(({ key }) => key === 'role'), false);
   assert.deepEqual(availableDimensions([{ ...row, role: 'Бухгалтер' }], null).find(({ key }) => key === 'role').options, ['Бухгалтер']);
 });
+
+test('R-31 a role filter from a link SHOULD be dropped when the export has no roles', async () => {
+  const { availableDimensions, servableFilters } = await import('../site/js/dimensions.js');
+  const row = { segment: 'ММБ', operations: ['Вход'], domain: 'Доступ', role: null };
+  const filters = { segment: ['ММБ'], role: ['Бухгалтер'] };
+  assert.deepEqual(servableFilters(filters, availableDimensions([row], null)), { segment: ['ММБ'] });
+  assert.deepEqual(servableFilters(filters, availableDimensions([{ ...row, role: 'Бухгалтер' }], null)), filters);
+});

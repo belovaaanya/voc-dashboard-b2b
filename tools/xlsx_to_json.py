@@ -23,7 +23,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from voc_schema import INSIGHTS_SHEET, MARKS, Extract, SchemaError, load
+from voc_schema import INSIGHTS_SHEET, MARKS, ROLE_COLUMN, Extract, SchemaError, load
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
 DEFAULT_OUTPUT = Path("site/data")
@@ -248,6 +248,9 @@ def main() -> int:
             )
             return 1
         print(f"несопоставленных триггеров: {len(unmapped)} → группа «{UNMAPPED_LABEL}»\n{listing}")
+
+    if not any(rating.role for rating in extract.ratings):
+        print(f"роль: в листах оценок нет значений {ROLE_COLUMN} — фильтр «Роли» скрыт (R-31)")
 
     arguments.out.mkdir(parents=True, exist_ok=True)
     ratings = build_ratings(extract)
