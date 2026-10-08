@@ -121,31 +121,78 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   return cards.sort(cardOrder(mode)).slice(0, limit);
 }
 
-export function buildVerbatimRows(rows, verbatim) {
+const textOf = (value) => typeof value === 'string' && value.trim() ? value.trim() : null;
+
+const OS_NAMES = { and: 'Android', ios: 'iOS' };
+
+/* КП выводится из триггеров через справочник канала, как фильтр шапки (data-model §3.2) */
+function cpsOf(row, reference) {
+  const mapping = reference?.operations?.[row.channel] ?? {};
+  return [...new Set((row.operations ?? []).map((trigger) => mapping[trigger]?.kp).filter(Boolean))];
+}
+
+/* Строка детализации — оценка с комментарием клиента или экспертизой ОСЛК (D-05) */
+export function buildVerbatimRows(rows, verbatim, reference = null) {
   const items = validateVerbatim(verbatim);
   return rows
     .map((row) => {
-      const comment = commentFor(items, row);
-      if (!comment) return null;
+      const item = items[row.voc_ccode];
+      const comment = textOf(item?.client_comment);
+      const expertise = textOf(item?.oslk_expertise_name);
+      if (!comment && !expertise) return null;
+      const os = textOf(item.device_os);
       return {
         vocCcode: row.voc_ccode,
         date: row.appeal_date,
-        channel: row.channel,
-        segment: row.segment || '—',
-        trigger: row.operations?.length ? row.operations.join(' · ') : '—',
-        category: row.problem || row.problem_type || row.domain || EMPTY_LABEL,
+        segment: row.segment || null,
+        triggers: row.operations ?? [],
+        cps: cpsOf(row, reference),
+        domain: row.domain || null,
+        categoryGroup: textOf(item.category_group),
+        category: textOf(item.category),
+        os: os && (OS_NAMES[os] ?? os),
+        appVersion: textOf(item.app_version),
         rating: row.mark,
         comment,
+        expertise,
       };
     })
     .filter(Boolean)
     .sort((left, right) => right.date.localeCompare(left.date) || left.vocCcode.localeCompare(right.vocCcode));
 }
 
-/* Канал и сегмент видны кодом, а полная подпись — в подсказке (D-53): искать можно и по ней */
+/* Столбцы с фильтром по значению: у триггера и КП значений в строке может быть несколько */
+export const VERBATIM_FILTERS = [
+  { key: 'segment', values: (row) => [row.segment] },
+  { key: 'triggers', values: (row) => row.triggers },
+  { key: 'cps', values: (row) => row.cps },
+  { key: 'domain', values: (row) => [row.domain] },
+  { key: 'categoryGroup', values: (row) => [row.categoryGroup] },
+  { key: 'category', values: (row) => [row.category] },
+  { key: 'os', values: (row) => [row.os] },
+  { key: 'appVersion', values: (row) => [row.appVersion] },
+  { key: 'rating', values: (row) => [String(row.rating)] },
+];
+
+const byKey = new Map(VERBATIM_FILTERS.map((filter) => [filter.key, filter]));
+
+/* Значения фильтра — из всей выборки: иначе выбор в одном столбце сужал бы список в другом до тупика */
+export function verbatimFilterOptions(rows, key) {
+  const values = new Set();
+  for (const row of rows) for (const value of byKey.get(key).values(row)) if (value) values.add(value);
+  return [...values].sort((left, right) => left.localeCompare(right, 'ru', { numeric: true }));
+}
+
+export function filterVerbatimRows(rows, selected) {
+  const active = Object.entries(selected).filter(([, value]) => value);
+  if (!active.length) return rows;
+  return rows.filter((row) => active.every(([key, value]) => byKey.get(key).values(row).includes(value)));
+}
+
+/* Сегмент виден кодом, а полная подпись — в подсказке (D-53): искать можно и по ней */
 export function searchVerbatimRows(rows, query, label = (dimension, code) => code) {
   const needle = String(query ?? '').trim().toLocaleLowerCase('ru');
   if (!needle) return rows;
-  return rows.filter((row) => [...Object.values(row), label('channel', row.channel), label('segment', row.segment)]
+  return rows.filter((row) => [...Object.values(row).flat(), label('segment', row.segment)]
     .some((value) => String(value ?? '').toLocaleLowerCase('ru').includes(needle)));
 }

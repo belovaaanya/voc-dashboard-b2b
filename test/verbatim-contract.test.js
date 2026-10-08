@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { tableCounter, tableRow } from '../site/js/blocks/verbatim-table.js';
+import { COLUMN_LABELS, tableCounter, tableRow, visibleColumns } from '../site/js/blocks/verbatim-table.js';
 import { installFakeDocument } from './fake-dom.js';
 
 const root = new URL('../', import.meta.url);
@@ -11,9 +11,11 @@ const MAIN = read('site/js/main.js');
 const HTML = read('site/index.html');
 const CSS = read('site/css/blocks/verbatim.css');
 
-function assertDetailColumns(source) {
-  assert.match(source, /\['Дата', 'Канал', 'Сегмент', 'Триггер', 'Категория', 'Оценка', 'Комментарий'\]/);
-  assert.doesNotMatch(source, /ФО|Платформа|X-pin|U-pin|УИУКО|oslk_expertise_name/);
+const D17_COLUMNS = ['Дата', 'Сегмент', 'Триггер', 'КП', 'ФО', 'Группа негатива', 'Категория негатива',
+  'ОС', 'Версия приложения', 'Оценка', 'Комментарий', 'Экспертиза ОСЛК'];
+
+function assertDetailColumns(labels) {
+  assert.deepEqual(labels, D17_COLUMNS);
 }
 
 function assertFigmaComposition(source, css) {
@@ -68,12 +70,18 @@ test('B-14 positive control: the unformatted template MUST fail the counter case
 });
 
 test('VB-4 detail table SHOULD expose exactly the source-backed D-17 columns', () => {
-  assertDetailColumns(read('site/js/blocks/verbatim-table.js'));
+  assertDetailColumns(COLUMN_LABELS);
 });
 
-test('VB-4 positive control: adding a source-less column MUST fail D-17 guard', () => {
-  const source = read('site/js/blocks/verbatim-table.js');
-  assert.throws(() => assertDetailColumns(source.replace("'Комментарий'", "'Платформа', 'Комментарий'")));
+test('VB-4 positive control: a source-less or returned column MUST fail D-17 guard', () => {
+  assert.throws(() => assertDetailColumns([...COLUMN_LABELS.slice(0, -1), 'Платформа', 'Экспертиза ОСЛК']));
+  assert.throws(() => assertDetailColumns(['Дата', 'Канал', ...COLUMN_LABELS.slice(1)]));
+});
+
+test('VB-4 a column empty in the whole slice SHOULD be hidden, the rating column never', () => {
+  const row = { segment: 'ММБ', triggers: ['Вход'], cps: [], domain: null, categoryGroup: null, category: null, os: null, appVersion: null, rating: 5 };
+  assert.deepEqual(visibleColumns([row]).map(({ label }) => label), ['Дата', 'Сегмент', 'Триггер', 'Оценка', 'Комментарий', 'Экспертиза ОСЛК']);
+  assert.equal(visibleColumns([row, { ...row, os: 'iOS', appVersion: '5.12.0' }]).length, 8, 'positive control: АБМ показывает ОС и версию');
 });
 
 test('VB-6 cards and table SHOULD preserve the measured Figma composition', () => {
@@ -85,11 +93,15 @@ test('VB-6 positive control: four cards per row MUST fail the Figma guard', () =
   assert.throws(() => assertFigmaComposition(source, CSS.replace('repeat(5,', 'repeat(4,')));
 });
 
-test('E-12 категория в строке детализации — тег C-04 нейтрального тона', () => {
+test('E-12 категория негатива в строке детализации — тег C-04 нейтрального тона', () => {
   installFakeDocument();
-  const item = { date: '2026-05-31', channel: 'АБМ', segment: 'ММБ', trigger: 'Вход', category: 'Выписки', rating: 5, comment: 'Удобно' };
-  const category = tableRow(item, (key, code) => code).children[4];
-  assert.deepEqual(category.children.map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
+  const item = {
+    date: '2026-05-31', segment: 'ММБ', triggers: ['Вход'], cps: [], domain: null, categoryGroup: 'Сервис',
+    category: 'Выписки', os: null, appVersion: null, rating: 5, comment: 'Удобно', expertise: null,
+  };
+  const cells = tableRow(item, (key, code) => code).children;
+  assert.deepEqual(cells[6].children.map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
+  assert.equal(cells[3].textContent, '—', 'пустой КП — прочерк, а не пустая ячейка');
 });
 
 test('E-11 скелет не откликается на наведение и без подсказки; доля — число цвета текста со стрелкой тона', () => {

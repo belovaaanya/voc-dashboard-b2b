@@ -25,7 +25,7 @@ from collections import Counter, defaultdict
 from fractions import Fraction
 from pathlib import Path
 
-from voc_schema import INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, SEGMENTS, Extract, SchemaError, load
+from voc_schema import DEVICE_OS, INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, SEGMENTS, Extract, SchemaError, load
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
 
@@ -672,6 +672,31 @@ def check_verbatim(extract: Extract) -> list[str]:
     return problems
 
 
+def check_device_os(extract: Extract) -> list[str]:
+    """Таблица называет только эти коды; иной показался бы сырым и отдельным значением фильтра по ОС."""
+    return [
+        f"{rating.sheet}:{rating.row}: device_os = «{rating.device_os}», ожидалось одно из {DEVICE_OS}"
+        for rating in extract.ratings
+        if rating.device_os is not None and rating.device_os not in DEVICE_OS
+    ]
+
+
+def check_detail_columns(extract: Extract) -> list[str]:
+    """Таблица детализации показывает строки с одной экспертизой и столбцы платформы:
+    сэмпл без них не проверяет ни правило строки, ни фильтр по ОС."""
+    problems = []
+    if not any(r.oslk_expertise_name and not r.client_comment for r in extract.ratings):
+        problems.append("нет оценки с OSLK_EXPERTISE_NAME без CLIENT_COMMENT")
+    if not any(r.client_comment and r.category_group and r.category for r in extract.ratings):
+        problems.append("нет комментария с группой и категорией негатива")
+    shown_os = {r.device_os for r in extract.ratings if r.client_comment or r.oslk_expertise_name}
+    if not set(DEVICE_OS) <= shown_os:
+        problems.append(f"в строках с текстом нет всех device_os {DEVICE_OS}")
+    if not any(r.device_os and r.app_version for r in extract.ratings):
+        problems.append("нет оценки с device_os и app_os_version")
+    return problems
+
+
 EXTRACT_CHECKS = [
     ("channel-sheet", check_channel_sheets),
     ("required-fields", check_required_fields),
@@ -682,6 +707,7 @@ EXTRACT_CHECKS = [
     ("plan-rows", check_plan_rows),
     ("labels", check_labels),
     ("insight-rows", check_insight_rows),
+    ("device-os", check_device_os),
 ]
 
 SAMPLE_CHECKS = [
@@ -701,6 +727,7 @@ SAMPLE_CHECKS = [
     ("blank-markup", check_blank_markup),
     ("label-gaps", check_label_gaps),
     ("verbatim", check_verbatim),
+    ("detail-columns", check_detail_columns),
     ("agent-sample", check_agent_sample),
 ]
 

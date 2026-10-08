@@ -122,6 +122,12 @@
   gap: var(--space-3);
 }
 
+.verbatim-detail__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
 .verbatim-detail__status {
   margin: 0;
   color: var(--color-text-tertiary);
@@ -134,7 +140,7 @@
 
 .verbatim-table {
   width: 100%;
-  min-width: 1100px;
+  min-width: 1720px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -153,25 +159,70 @@
   color: var(--color-text-tertiary);
 }
 
-.verbatim-table th:nth-child(1) { width: 84px; }
-.verbatim-table th:nth-child(2) { width: 64px; }
-.verbatim-table th:nth-child(3) { width: 84px; }
-.verbatim-table th:nth-child(4) { width: 180px; }
-.verbatim-table th:nth-child(5) { width: 180px; }
-.verbatim-table th:nth-child(6) { width: 68px; }
+/* Ширина — классом столбца: пустые ОС и версия скрываются, и nth-child съехал бы */
+.verbatim-table__col--date { width: 84px; }
+.verbatim-table__col--segment { width: 84px; }
+.verbatim-table__col--triggers { width: 160px; }
+.verbatim-table__col--cps { width: 120px; }
+.verbatim-table__col--domain { width: 104px; }
+.verbatim-table__col--categoryGroup { width: 128px; }
+.verbatim-table__col--category { width: 160px; }
+.verbatim-table__col--os { width: 84px; }
+.verbatim-table__col--appVersion { width: 96px; }
+.verbatim-table__col--rating { width: 72px; }
+.verbatim-table__col--expertise { width: 280px; }
+
+.verbatim-table__filters td {
+  padding-top: 0;
+}
+
+.verbatim-filter {
+  width: 100%;
+  min-height: var(--space-8);
+  padding: var(--space-1) var(--space-2);
+  border: var(--hairline) solid var(--color-control-border);
+  border-radius: var(--radius-tag);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.verbatim-filter:hover,
+.verbatim-filter:focus-visible,
+.verbatim-filter--active {
+  border-color: var(--color-border-strong);
+  color: var(--color-text-strong);
+}
 
 .verbatim-table tbody tr:hover td {
   background: var(--color-surface-sunken);
   color: var(--color-text-strong);
 }
 
-.verbatim-table__comment {
+.verbatim-table__text--comment {
   color: var(--color-text-strong);
 }
 
 .verbatim-table__empty {
   padding: var(--space-6);
   text-align: center;
+}
+
+.verbatim-detail__reset {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font: var(--type-caption-strong);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.verbatim-detail__reset:hover,
+.verbatim-detail__reset:focus-visible {
+  color: var(--color-text-strong);
 }
 
 .verbatim-detail__more {

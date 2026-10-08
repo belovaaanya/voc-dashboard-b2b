@@ -105,12 +105,14 @@ test('карточка сегмента: в подписи только назв
   assert.deepEqual(titles, [['VOC ММБ', 'Малый и микробизнес']]);
 });
 
-test('таблица детализации: канал и сегмент кодами, остальные ячейки без подсказок', () => {
-  const item = { date: '2026-05-31', channel: 'АБМ', segment: 'ММБ', trigger: 'Вход', category: 'Доступ', rating: 5, comment: 'Удобно.' };
+test('таблица детализации: сегмент кодом, остальные короткие ячейки без подсказок', () => {
+  const item = {
+    date: '2026-05-31', segment: 'ММБ', triggers: ['Вход'], cps: ['КП Доступ'], domain: 'Доступ', categoryGroup: 'Сервис',
+    category: 'Долго', os: 'iOS', appVersion: '5.12.0', rating: 5, comment: 'Удобно.', expertise: null,
+  };
   const cells = tableRow(item, label).children;
-  assertCoded(cells[1], 'АБМ', 'Мобильный банк для бизнеса');
-  assertCoded(cells[2], 'ММБ', 'Малый и микробизнес');
-  assert.deepEqual([cells[3], cells[4], cells[5]].flatMap(titled), []);
+  assertCoded(cells[1], 'ММБ', 'Малый и микробизнес');
+  assert.deepEqual(cells.slice(2, 10).flatMap(titled), []);
 });
 
 test('E-01 иконка периода в шапке — общая из icons.js', async () => {

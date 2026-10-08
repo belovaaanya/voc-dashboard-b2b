@@ -173,6 +173,20 @@ DIP_TRIGGERS = {
 DIP_DEPTH = 0.75
 
 # Триггер → область (domain) для разметки проблемы.
+# Группа и категория негатива — своя разметка выгрузки, не связанная с domain/problem.
+NEGATIVE_CATEGORIES = [
+    ("Технические проблемы", "Ошибка при выполнении операции"),
+    ("Технические проблемы", "Приложение зависает"),
+    ("Скорость", "Долгое выполнение операции"),
+    ("Интерфейс", "Не нашёл нужную функцию"),
+    ("Сервис", "Ответ поддержки не помог"),
+    ("Условия", "Не устраивают тарифы"),
+]
+
+# Платформа и версия приложения есть только у мобильного канала.
+MOBILE_CHANNEL = "АБМ"
+APP_VERSIONS = ["5.10.0", "5.11.2", "5.12.0"]
+
 TRIGGER_DOMAIN = {
     "Отправка платежа": "Платежи",
     "Подтверждение платежа": "Платежи",
@@ -466,6 +480,15 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
     if index % 17 == 0:
         expertise = f"Экспертиза оператора: обращение отнесено к теме «{operations[0]}»."
 
+    # Признаки выводятся из index, а не из rng: иначе сдвинулись бы оценки всего сэмпла.
+    category_group = category = None
+    if comment and mark <= 4 and index % 11 != 0:
+        category_group, category = NEGATIVE_CATEGORIES[index % len(NEGATIVE_CATEGORIES)]
+    device_os = app_version = None
+    if channel == MOBILE_CHANNEL and index % 19 != 0:
+        device_os = "and" if index % 5 < 3 else "ios"
+        app_version = APP_VERSIONS[(index // 3) % len(APP_VERSIONS)]
+
     return [
         code,
         day,
@@ -479,6 +502,10 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
         domain,
         problem_type,
         problem,
+        category_group,
+        category,
+        device_os,
+        app_version,
     ]
 
 

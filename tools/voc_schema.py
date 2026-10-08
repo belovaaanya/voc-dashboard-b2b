@@ -23,7 +23,14 @@ RATING_COLUMNS = [
     "domain",
     "problem_type",
     "problem",
+    "categorygroup_main_name",
+    "categoryname_main_name",
+    "device_os",
+    "app_os_version",
 ]
+
+# Платформа мобильного приложения: заполнена только у канала АБМ.
+DEVICE_OS = ["and", "ios"]
 
 DICTIONARY_SHEET_PREFIX = "Справочник "
 DICTIONARY_COLUMNS = ["триггер", "КП", "продукт"]
@@ -82,6 +89,10 @@ class Rating:
     domain: str | None
     problem_type: str | None
     problem: str | None
+    category_group: str | None = None
+    category: str | None = None
+    device_os: str | None = None
+    app_version: str | None = None
 
     @property
     def operations(self) -> list[str]:
@@ -243,6 +254,10 @@ def _read_ratings(sheet):
             domain=as_text(cells[9]),
             problem_type=as_text(cells[10]),
             problem=as_text(cells[11]),
+            category_group=as_text(cells[12]),
+            category=as_text(cells[13]),
+            device_os=as_text(cells[14]),
+            app_version=as_text(cells[15]),
         )
 
 

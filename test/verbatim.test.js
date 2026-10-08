@@ -17,7 +17,6 @@ const row = (id, date, problem, mark = 5, domain = 'Платежи') => rating({
   domain,
 });
 const verbatim = (...pairs) => ({
-  not_for_display: ['oslk_expertise_name'],
   items: Object.fromEntries(pairs.map(([id, comment]) => [id, {
     client_comment: comment,
     oslk_expertise_name: `Внутренняя экспертиза ${id}`,
@@ -77,47 +76,96 @@ test('VB-3 emerging cards SHOULD rank by latest mention, then by current share (
   assert.equal(cards[0].shareDelta, 25);
 });
 
-test('VB-5 verbatim rows SHOULD join by voc_ccode without exposing not-for-display fields', () => {
+const reference = { operations: { АБМ: { Оплата: { kp: 'КП Платежи' }, Подписание: { kp: 'КП Платежи' }, Вход: { kp: 'КП Доступ' } } } };
+const detail = (id, fields) => [id, fields];
+const detailText = (...pairs) => ({ items: Object.fromEntries(pairs) });
+
+test('VB-5 detail rows SHOULD keep a rating with a comment or an expertise and join every D-17 field', () => {
   const rows = [
-    rating({ voc_ccode: 'A', operations: ['Оплата', 'Подписание'], problem: 'Ошибка' }),
-    rating({ voc_ccode: 'B', channel: 'НИБ', segment: 'СБ', problem: null }),
-    rating({ voc_ccode: 'C', problem: 'Нет текста' }),
+    rating({ voc_ccode: 'A', operations: ['Оплата', 'Подписание'], domain: 'Платежи' }),
+    rating({ voc_ccode: 'B', channel: 'НИБ', segment: 'СБ', domain: null }),
+    rating({ voc_ccode: 'C' }),
+    rating({ voc_ccode: 'D' }),
   ];
-  const text = verbatim(['A', 'Платёж не подписывается.'], ['B', 'Не могу войти.']);
+  const text = detailText(
+    detail('A', {
+      client_comment: 'Платёж не подписывается.', oslk_expertise_name: null,
+      category_group: 'Технические проблемы', category: 'Ошибка при выполнении операции', device_os: 'and', app_version: '5.12.0',
+    }),
+    detail('B', { client_comment: '  ', oslk_expertise_name: 'Экспертиза: вход' }),
+    detail('C', { client_comment: null, oslk_expertise_name: ' ' }),
+  );
 
-  const joined = buildVerbatimRows(rows, text);
+  const joined = buildVerbatimRows(rows, text, reference);
 
-  assert.equal(joined.length, 2);
+  assert.deepEqual(joined.map(({ vocCcode }) => vocCcode), ['A', 'B'], 'C — только пробелы, D — нет записи');
   assert.deepEqual(joined[0], {
     vocCcode: 'A',
     date: '2026-05-01',
-    channel: 'АБМ',
     segment: 'ММБ',
-    trigger: 'Оплата · Подписание',
-    category: 'Ошибка',
+    triggers: ['Оплата', 'Подписание'],
+    cps: ['КП Платежи'],
+    domain: 'Платежи',
+    categoryGroup: 'Технические проблемы',
+    category: 'Ошибка при выполнении операции',
+    os: 'Android',
+    appVersion: '5.12.0',
     rating: 5,
     comment: 'Платёж не подписывается.',
+    expertise: null,
   });
-  assert.equal(JSON.stringify(joined).includes('Внутренняя экспертиза'), false);
-  assert.equal(Object.hasOwn(joined[0], 'oslk_expertise_name'), false);
+  assert.equal(joined[1].comment, null);
+  assert.equal(joined[1].expertise, 'Экспертиза: вход');
+  assert.deepEqual(joined[1].cps, [], 'у НИБ в справочнике нет триггера — КП пуст, а не чужой');
+  assert.equal(joined[1].os, null);
+});
+
+test('VB-4 value filters SHOULD narrow by one value per column and match any of several triggers', async () => {
+  const { filterVerbatimRows, verbatimFilterOptions } = await import('../site/js/verbatim.js');
+  const rows = buildVerbatimRows(
+    [
+      rating({ voc_ccode: 'A', segment: 'ММБ', operations: ['Оплата', 'Вход'] }),
+      rating({ voc_ccode: 'B', segment: 'СБ', operations: ['Вход'] }),
+      rating({ voc_ccode: 'C', segment: 'СБ', operations: ['Оплата'], mark: 1 }),
+    ],
+    detailText(
+      detail('A', { client_comment: 'Текст.', device_os: 'and' }),
+      detail('B', { client_comment: 'Текст.', device_os: 'ios' }),
+      detail('C', { oslk_expertise_name: 'Экспертиза.', device_os: 'and' }),
+    ),
+    reference,
+  );
+  const ids = (found) => found.map(({ vocCcode }) => vocCcode);
+
+  assert.deepEqual(verbatimFilterOptions(rows, 'os'), ['Android', 'iOS']);
+  assert.deepEqual(verbatimFilterOptions(rows, 'cps'), ['КП Доступ', 'КП Платежи']);
+  assert.deepEqual(ids(filterVerbatimRows(rows, { os: 'Android' })), ['A', 'C']);
+  assert.deepEqual(ids(filterVerbatimRows(rows, { segment: 'СБ' })), ['B', 'C']);
+  assert.deepEqual(ids(filterVerbatimRows(rows, { segment: 'СБ', os: 'Android' })), ['C']);
+  assert.deepEqual(ids(filterVerbatimRows(rows, { triggers: 'Вход' })), ['A', 'B'], 'строка с двумя триггерами подходит под любой');
+  assert.deepEqual(ids(filterVerbatimRows(rows, { rating: '1' })), ['C']);
+  assert.deepEqual(ids(filterVerbatimRows(rows, { os: '' })), ['A', 'B', 'C'], '«Все» не фильтрует');
 });
 
 test('VB-4 search SHOULD inspect every visible table field case-insensitively', () => {
   const rows = buildVerbatimRows(
     [
-      rating({ voc_ccode: 'A', operations: ['Отправка платежа'], problem: 'Ошибка' }),
-      rating({ voc_ccode: 'B', channel: 'НИБ', segment: 'СБ', operations: ['Вход'], problem: 'Доступ' }),
+      rating({ voc_ccode: 'A', operations: ['Отправка платежа'] }),
+      rating({ voc_ccode: 'B', segment: 'СБ', operations: ['Вход'] }),
     ],
-    verbatim(['A', 'Платёж завис.'], ['B', 'Не могу войти.']),
+    detailText(
+      detail('A', { client_comment: 'Платёж завис.', category: 'Долгое выполнение' }),
+      detail('B', { oslk_expertise_name: 'Экспертиза: отказ во входе' }),
+    ),
   );
 
   assert.deepEqual(searchVerbatimRows(rows, 'платЁж').map(({ vocCcode }) => vocCcode), ['A']);
-  assert.deepEqual(searchVerbatimRows(rows, 'ниб').map(({ vocCcode }) => vocCcode), ['B']);
+  assert.deepEqual(searchVerbatimRows(rows, 'долгое').map(({ vocCcode }) => vocCcode), ['A']);
+  assert.deepEqual(searchVerbatimRows(rows, 'отказ').map(({ vocCcode }) => vocCcode), ['B'], 'экспертиза тоже ищется');
   assert.deepEqual(searchVerbatimRows(rows, '').map(({ vocCcode }) => vocCcode), ['A', 'B']);
 
-  const label = (dimension, code) => ({ 'segment:СБ': 'Средний бизнес', 'channel:НИБ': 'Интернет-банк' })[`${dimension}:${code}`] ?? code;
+  const label = (dimension, code) => ({ 'segment:СБ': 'Средний бизнес' })[`${dimension}:${code}`] ?? code;
   assert.deepEqual(searchVerbatimRows(rows, 'средний', label).map(({ vocCcode }) => vocCcode), ['B']);
-  assert.deepEqual(searchVerbatimRows(rows, 'интернет', label).map(({ vocCcode }) => vocCcode), ['B']);
   assert.deepEqual(searchVerbatimRows(rows, 'средний').map(({ vocCcode }) => vocCcode), [], 'без справочника подписей ищется только код');
 });
 

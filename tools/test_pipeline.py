@@ -311,6 +311,27 @@ def break_verbatim(extract):
     ]
 
 
+def break_device_os(extract):
+    extract.ratings = [
+        replace(rating, device_os="Android") if rating.device_os == "and" else rating
+        for rating in extract.ratings
+    ]
+
+
+def break_detail_expertise_only(extract):
+    extract.ratings = [
+        replace(rating, oslk_expertise_name=None) if not rating.client_comment else rating
+        for rating in extract.ratings
+    ]
+
+
+def break_detail_ios(extract):
+    extract.ratings = [
+        replace(rating, device_os="and") if rating.device_os == "ios" else rating
+        for rating in extract.ratings
+    ]
+
+
 CASES = [
     ("channel-sheet", break_channel_sheet),
     ("required-fields", break_required_fields),
@@ -328,6 +349,7 @@ CASES = [
     ("insight-rows", break_insight_date),
     ("insight-rows", break_insight_item),
     ("insight-rows", break_insight_comment),
+    ("device-os", break_device_os),
     ("voc-anchor", break_voc_anchor_mean),
     ("voc-anchor", break_voc_anchor_count),
     ("period-coverage", break_period_coverage),
@@ -344,6 +366,8 @@ CASES = [
     ("blank-markup", break_blank_markup),
     ("label-gaps", break_label_gaps),
     ("verbatim", break_verbatim),
+    ("detail-columns", break_detail_expertise_only),
+    ("detail-columns", break_detail_ios),
     ("agent-sample", break_agent_sample),
     ("agent-sample", break_agent_sample_low),
 ]
@@ -512,9 +536,12 @@ def main() -> int:
         any(row["problem"] is None and row["domain"] is None for row in ratings),
         "оценки без разметки сохранены как null (D-11)",
     )
+    detail = list(verbatim["items"].values())
     run.expect(
-        verbatim["not_for_display"] == ["oslk_expertise_name"],
-        "OSLK_EXPERTISE_NAME перенесён и помечен как не для показа (D-05)",
+        any(item["oslk_expertise_name"] and not item["client_comment"] for item in detail)
+        and any(item["device_os"] and item["app_version"] for item in detail)
+        and any(item["category_group"] and item["category"] for item in detail),
+        "verbatim несёт экспертизу и признаки детализации (D-05, D-17)",
     )
     run.expect(
         isinstance(manifest["files"], list) and set(by_role) == {"ratings", "verbatim", "reference"},

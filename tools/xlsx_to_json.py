@@ -37,10 +37,6 @@ ROLES = ["ratings", "verbatim", "reference"]
 
 UNMAPPED_LABEL = "Без сопоставления"
 
-# Флаг едет вместе с данными, чтобы правило D-05 не пришлось помнить в UI.
-NOT_FOR_DISPLAY = ["oslk_expertise_name"]
-
-
 class ConversionError(Exception):
     """Выгрузку нельзя сконвертировать без потери или искажения данных."""
 
@@ -92,6 +88,8 @@ def build_ratings(extract: Extract) -> list[dict]:
     ]
 
 
+# Поля нужны только таблице детализации, а её строка — оценка с текстом (D-05):
+# в lazy-файле они не утяжеляют первую загрузку.
 def build_verbatim(extract: Extract) -> dict:
     items = {}
     for rating in extract.ratings:
@@ -99,8 +97,12 @@ def build_verbatim(extract: Extract) -> dict:
             items[rating.voc_ccode] = {
                 "client_comment": rating.client_comment,
                 "oslk_expertise_name": rating.oslk_expertise_name,
+                "category_group": rating.category_group,
+                "category": rating.category,
+                "device_os": rating.device_os,
+                "app_version": rating.app_version,
             }
-    return {"not_for_display": NOT_FOR_DISPLAY, "items": items}
+    return {"items": items}
 
 
 def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
