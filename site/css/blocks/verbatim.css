@@ -141,7 +141,7 @@
 
 .verbatim-table {
   width: 100%;
-  min-width: 1840px;
+  min-width: 1932px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -160,18 +160,18 @@
   color: var(--color-text-secondary);
 }
 
-/* Ширина — классом столбца: пустые ОС и версия скрываются, и nth-child съехал бы */
+/* Ширина — классом столбца: пустые ОС и версия скрываются, и nth-child съехал бы. Заголовок с двузначным счётчиком и стрелкой — в одну строку */
 .verbatim-table__col--date { width: 84px; }
-.verbatim-table__col--segment { width: 84px; }
+.verbatim-table__col--segment { width: 104px; }
 .verbatim-table__col--triggers { width: 160px; }
 .verbatim-table__col--cps { width: 120px; }
 .verbatim-table__col--domain { width: 104px; }
 .verbatim-table__col--role { width: 112px; }
-.verbatim-table__col--categoryGroup { width: 128px; }
-.verbatim-table__col--category { width: 160px; }
+.verbatim-table__col--categoryGroup { width: 148px; }
+.verbatim-table__col--category { width: 168px; }
 .verbatim-table__col--os { width: 84px; }
-.verbatim-table__col--appVersion { width: 136px; }
-.verbatim-table__col--rating { width: 84px; }
+.verbatim-table__col--appVersion { width: 168px; }
+.verbatim-table__col--rating { width: 96px; }
 .verbatim-table__col--expertise { width: 280px; }
 
 /* Popover фильтра колонки — вне scroll-контейнера, под своим заголовком (координаты ставит скрипт) */
@@ -181,8 +181,10 @@
 }
 
 /* Строчный, а не flex: длинная подпись переносится, а стрелка идёт за последним словом */
+/* Подпись переносится внутри себя: счётчик и стрелка держатся справа от неё и не уходят на строку одни */
 .verbatim-head__trigger {
-  display: inline;
+  display: inline-flex;
+  align-items: center;
   max-width: 100%;
   padding: 0;
   border: 0;
@@ -201,6 +203,12 @@
 }
 
 /* Применённый фильтр отличается не только цветом: подпись подчёркнута, как в шапке (D-26) */
+.verbatim-head__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .verbatim-head__trigger[data-active='true'] .verbatim-head__label {
   text-decoration: underline;
   text-decoration-thickness: var(--divider-width);
@@ -218,9 +226,13 @@
 }
 
 .verbatim-head__icon {
+  flex: 0 0 auto;
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
-  vertical-align: middle;
+}
+
+.verbatim-head__count {
+  flex: 0 0 auto;
 }
 
 .verbatim-head__trigger[aria-expanded='true'] .verbatim-head__icon {
