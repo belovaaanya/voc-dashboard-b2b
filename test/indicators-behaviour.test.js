@@ -90,10 +90,9 @@ test('D-52 шаг sparkline — самый мелкий, при котором �
   for (const [from, to, scale] of cases) assert.equal(sparklineScale({ from, to }), scale, `${from}–${to}`);
 });
 
-test('D-52 sparkline рейтинга и прямой речи — шагом D-52, heatmap — шагом графика', () => {
+test('D-52 sparkline прямой речи — шагом D-52, heatmap — шагом графика', () => {
   const antidrivers = read('site/js/blocks/antidrivers.js');
-  assert.match(antidrivers, /heatmapView\([^\n]*byScale\(recommendedScale\(/);
-  assert.match(antidrivers, /rankingView\([^\n]*byScale\(sparklineScale\(/);
+  assert.match(antidrivers, /buildHeatmap\([^\n]*recommendedScale\(viewContext\.period\)/);
   assert.match(read('site/js/verbatim.js'), /const scale = sparklineScale\(period\);/);
 });
 

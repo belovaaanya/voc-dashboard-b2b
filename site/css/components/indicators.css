@@ -18,8 +18,8 @@
   --tone: var(--color-heat-bad-max);
 }
 
-.tone--heat-mid {
-  --tone: var(--color-scale-mid);
+.tone--heat-neutral {
+  --tone: var(--color-neutral);
 }
 
 .tone--heat-good {

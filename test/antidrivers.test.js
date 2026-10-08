@@ -136,11 +136,11 @@ test('ANTI-4 plan deviation SHOULD measure from the nearest bound on shown value
   assert.equal(planDeviation(4.7, null), null);
 });
 
-test('ANTI-4 plan highlight SHOULD scale red below and green above the corridor', () => {
+test('ANTI-4 plan highlight SHOULD scale red below, green above and stay neutral inside the corridor (R-16)', () => {
   const corridor = plan(4.6, 4.8);
   const [cells] = highlightHeatmap(heatmapOf([4.2, 4.4, 4.7, 4.9, null]), HIGHLIGHT_PLAN, Array(5).fill(corridor));
 
-  assert.deepEqual(cells.map(({ tone }) => tone), ['bad', 'bad', 'mid', 'good', null]);
+  assert.deepEqual(cells.map(({ tone }) => tone), ['bad', 'bad', 'neutral', 'good', null]);
   assert.equal(cells[0].strength, 1);
   assert.ok(Math.abs(cells[1].strength - 0.5) < 1e-9);
   assert.equal(cells[3].strength, 1);

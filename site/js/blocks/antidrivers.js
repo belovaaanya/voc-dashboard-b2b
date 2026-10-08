@@ -7,26 +7,19 @@ import {
   highlightHeatmap,
   rankAntidrivers,
 } from '../antidrivers.js';
-import { chartDomain } from '../chart-geometry.js';
-import { signTone } from '../components/delta.js';
 import { legendItem, legendList } from '../components/legend.js';
-import { sparkline } from '../components/sparkline.js';
 import { DIMENSIONS } from '../dimensions.js';
 import { element } from '../dom.js';
-import { icon } from '../icons.js';
 import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, formatVoc, plural } from '../format.js';
 import { anomalyWindow, earliestDate, isWorkingDay } from '../anomalies.js';
 import { planForSlice } from '../plan.js';
-import { roundDelta, roundImpact } from '../round.js';
+import { roundDelta } from '../round.js';
 import { segmented } from '../components/segmented.js';
-import { recommendedScale, sparklineScale } from '../timeseries.js';
+import { recommendedScale } from '../timeseries.js';
 
 const DIMENSION_KEYS = ['product', 'trigger', 'cp', 'domain'];
 
 let selectedAntidriverDimension = 'product';
-let selectedAntidriverView = 'ranking';
-let focusedAntidriver = null;
-let focusHeatmapOnRender = false;
 let selectedHeatmapHighlight = HIGHLIGHT_NONE;
 
 const HIGHLIGHT_OPTIONS = [
@@ -47,24 +40,11 @@ function controls(block, context, dimensions, comparison) {
   }
   wrap.append(
     segmented({
-      label: 'Вид антидрайверов',
-      options: [
-        { value: 'ranking', label: 'Топ проблем' },
-        { value: 'heatmap', label: 'Тепловая карта' },
-      ],
-      selected: selectedAntidriverView,
-      onSelect: (value) => {
-        selectedAntidriverView = value;
-        renderAntidrivers(block, context);
-      },
-    }),
-    segmented({
       label: 'Разрез антидрайверов',
       options: dimensions.map(({ key, title }) => ({ value: key, label: title })),
       selected: selectedAntidriverDimension,
       onSelect: (value) => {
         selectedAntidriverDimension = value;
-        focusedAntidriver = null;
         renderAntidrivers(block, context);
       },
     }),
@@ -72,91 +52,36 @@ function controls(block, context, dimensions, comparison) {
   return wrap;
 }
 
-/* Шкала VOC с минимальным размахом графика: шум в сотые не рисуется обрывом */
-function trendLine(cells, tone) {
-  const values = cells.map(({ voc }) => voc);
-  return sparkline(values, { tone, domain: chartDomain(values.map((voc) => ({ voc }))) });
-}
-
-function levelChange(previous, current) {
-  const detail = element('span', 'antidriver-row__detail', `VOC ${formatVoc(previous)}`);
-  detail.append(element('span', 'visually-hidden', ' до'), icon('trend-flat', 'icon-inline antidriver-row__step'), formatVoc(current));
-  return detail;
-}
-
-function rankingRow(block, context, item, index, trend) {
-  const label = context.label(selectedAntidriverDimension, item.key);
-  const tone = signTone(item.impact);
-  const row = element('button', `antidriver-row antidriver-row--${tone}`);
-  row.type = 'button';
-  row.setAttribute('aria-controls', 'antidrivers-heatmap');
-  row.setAttribute('aria-expanded', 'false');
-  row.setAttribute(
-    'aria-label',
-    `${index + 1}. ${label}. Вклад ${formatImpact(roundImpact(item.impact))} VOC, ${tone === 'negative' ? 'тянет VOC вниз' : 'поддерживает VOC'}. Открыть тепловую карту`,
-  );
-  row.append(element('span', 'antidriver-row__rank', String(index + 1)));
-
-  const copy = element('span', 'antidriver-row__copy');
-  copy.append(
-    element('span', 'antidriver-row__title', label),
-    levelChange(item.previousLevel, item.currentLevel),
-  );
-  row.append(copy, trendLine(trend.cells, tone));
-
-  const impact = element('span', 'antidriver-row__impact', formatImpact(roundImpact(item.impact)));
-  impact.append(element('span', 'visually-hidden', tone === 'negative' ? ', тянет VOC вниз' : ', поддерживает VOC'));
-  row.append(impact);
-  row.addEventListener('click', () => {
-    row.setAttribute('aria-expanded', 'true');
-    focusedAntidriver = item.key;
-    focusHeatmapOnRender = true;
-    selectedAntidriverView = 'heatmap';
-    renderAntidrivers(block, context);
-  });
-  return row;
-}
-
-function rankingView(block, context, ranking, trends) {
-  const view = element('div', 'antidriver-ranking');
-  /* Ответ «кто главный» — основным текстом с выделенным названием, как в главном выводе (requirements 3.3) */
-  const summary = element('p', 'antidriver-summary');
-  if (ranking.hasAntidrivers) {
-    summary.append(
-      element('span', 'antidriver-summary__name tone--negative', context.label(selectedAntidriverDimension, ranking.items[0].key)),
-      ' — главный антидрайвер текущего периода',
-    );
-  } else {
-    summary.textContent = 'Отрицательного вклада нет — ниже элементы с минимальным положительным вкладом';
-  }
-  view.append(summary);
-
-  const list = element('div', 'antidriver-list');
-  ranking.items.forEach((item, index) => {
-    const trend = trends.rows.find(({ key }) => key === item.key);
-    list.append(rankingRow(block, context, item, index, trend));
-  });
-  view.append(list);
-  return view;
-}
-
+/* Отклонение режима подсветки — строкой подсказки, а не в ячейке: в ячейке только VOC (R-18) */
 function highlightCaption(highlight) {
   if (selectedHeatmapHighlight === HIGHLIGHT_PLAN) {
-    if (highlight.value === null) return { detail: null, spoken: 'плана нет' };
+    if (highlight.value === null) return { line: 'Плана нет', spoken: 'плана нет' };
     const shown = formatDelta(roundDelta(highlight.value));
     const distance = formatVoc(Math.abs(highlight.value));
-    if (highlight.value < 0) return { detail: shown, spoken: `ниже плана на ${distance}` };
-    if (highlight.value > 0) return { detail: shown, spoken: `выше плана на ${distance}` };
-    return { detail: null, spoken: 'в плане' };
+    if (highlight.value < 0) return { line: `Дельта к плану ${shown}`, spoken: `ниже плана на ${distance}` };
+    if (highlight.value > 0) return { line: `Дельта к плану ${shown}`, spoken: `выше плана на ${distance}` };
+    return { line: 'В плане', spoken: 'в плане' };
   }
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE && highlight.value !== null) {
     const shown = formatImpact(highlight.value);
-    return { detail: highlight.value < 0 ? shown : null, spoken: `damage ${shown}` };
+    return { line: `Damage ${shown}`, spoken: `damage ${shown}` };
   }
-  return { detail: null, spoken: null };
+  return { line: null, spoken: null };
 }
 
-function heatmapCell(context, row, column, cell, highlight) {
+function showTooltip(tooltip, view, cell, lines) {
+  tooltip.replaceChildren(...lines.map((line, index) => element('span', index ? 'heatmap-tooltip__line' : 'heatmap-tooltip__title', line)));
+  tooltip.hidden = false;
+  const box = cell.getBoundingClientRect();
+  const frame = view.getBoundingClientRect();
+  /* Подсказка над центром ячейки, но не шире карты: у крайних колонок прижимается к краю */
+  const half = tooltip.offsetWidth / 2;
+  const center = box.left - frame.left + box.width / 2;
+  tooltip.style.setProperty('--tooltip-x', `${Math.min(Math.max(center, half), frame.width - half)}px`);
+  tooltip.style.setProperty('--tooltip-y', `${box.top - frame.top}px`);
+}
+
+function heatmapCell(context, row, column, cell, highlight, tooltip, view) {
   const label = context.label(selectedAntidriverDimension, row.key);
   const interval = column.from === column.to ? formatDate(column.from) : formatDateRange(column.from, column.to);
   const value = formatVoc(cell.voc);
@@ -164,15 +89,23 @@ function heatmapCell(context, row, column, cell, highlight) {
   const node = element('span', tone ? `heatmap-cell heatmap-cell--${tone}` : 'heatmap-cell');
   if (highlight.tone) node.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
   node.append(element('span', 'heatmap-cell__value', value));
-  const caption = cell.voc === null ? { detail: null, spoken: null } : highlightCaption(highlight);
-  /* В режиме подсветки строка отклонения есть у каждой ячейки, хотя бы пустая: pill одного режима — одной высоты */
-  if (selectedHeatmapHighlight !== HIGHLIGHT_NONE) node.append(element('span', 'heatmap-cell__detail', caption.detail ?? '\u00a0'));
+  const caption = cell.voc === null ? { line: null, spoken: null } : highlightCaption(highlight);
 
-  const facts = [`VOC ${value}`, `${formatCount(cell.mentions)} ${plural(cell.mentions, ['упоминание', 'упоминания', 'упоминаний'])}`, caption.spoken].filter(Boolean);
+  /* Оценка с упоминанием элемента считается один раз: группа дедуплицирована по voc_ccode (D-09) */
+  const ratings = `${formatCount(cell.mentions)} ${plural(cell.mentions, ['оценка', 'оценки', 'оценок'])} с упоминанием`;
+  const facts = [`VOC ${value}`, ratings, caption.spoken].filter(Boolean);
   node.setAttribute('tabindex', '0');
   node.setAttribute('role', 'img');
   node.setAttribute('aria-label', `${label}, ${interval}: ${facts.join(', ')}`);
-  node.title = `${interval} · ${facts.join(' · ')}`;
+  const lines = [`${label} · ${interval}`, `VOC ${value}`, ratings, caption.line].filter(Boolean);
+  const show = () => showTooltip(tooltip, view, node, lines);
+  const hide = () => {
+    tooltip.hidden = true;
+  };
+  node.addEventListener('pointerenter', show);
+  node.addEventListener('focus', show);
+  node.addEventListener('pointerleave', hide);
+  node.addEventListener('blur', hide);
   return node;
 }
 
@@ -202,8 +135,8 @@ function legendFor(columnPlans) {
   const target = corridor ? `коридора плана ${formatVoc(corridor.min)}–${formatVoc(corridor.max)}` : 'коридора плана интервала';
   const gaps = plans.length < columnPlans.length ? '; интервалы без плана не подсвечены' : '';
   return heatmapLegend(
-    [legendItem('Ниже плана', 'heat-bad'), legendItem('В плане', 'heat-mid'), legendItem('Выше плана', 'heat-good')],
-    `VOC элемента против ${target}; чем дальше от коридора, тем ярче${gaps}`,
+    [legendItem('Ниже плана', 'heat-bad'), legendItem('В плане', 'heat-neutral'), legendItem('Выше плана', 'heat-good')],
+    `VOC элемента против ${target}: чем выше плана, тем зеленее; чем ниже плана, тем краснее${gaps}`,
   );
 }
 
@@ -230,11 +163,22 @@ function heatmapView(context, heatmap, rerender) {
   if (legend) toolbar.append(legend);
   view.append(toolbar);
 
+  /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
+  const tooltip = element('div', 'heatmap-tooltip');
+  tooltip.setAttribute('aria-hidden', 'true');
+  tooltip.hidden = true;
+
   const scroll = element('div', 'heatmap-scroll scroll-area');
+  scroll.addEventListener('scroll', () => {
+    tooltip.hidden = true;
+  });
   const table = element('table', 'heatmap');
   const head = element('thead');
   const headRow = element('tr');
-  headRow.append(element('th', 'heatmap__row-title', 'Элемент'));
+  /* Колонка подписей без заголовка, как в макете; имя колонки — для screen reader */
+  const corner = element('th', 'heatmap__row-title');
+  corner.append(element('span', 'visually-hidden', 'Элемент'));
+  headRow.append(corner);
   for (const column of heatmap.columns) {
     headRow.append(element('th', 'heatmap__date', formatDate(column.from)));
   }
@@ -242,22 +186,18 @@ function heatmapView(context, heatmap, rerender) {
 
   const body = element('tbody');
   heatmap.rows.forEach((row, rowIndex) => {
-    const isFocused = row.key === focusedAntidriver;
-    const tr = element('tr', isFocused ? 'is-focused' : null);
-    tr.setAttribute('aria-selected', String(isFocused));
-    const title = element('th', 'heatmap__row-title', context.label(selectedAntidriverDimension, row.key));
-    if (isFocused) title.append(element('span', 'visually-hidden', ', выбранный элемент'));
-    tr.append(title);
+    const tr = element('tr');
+    tr.append(element('th', 'heatmap__row-title', context.label(selectedAntidriverDimension, row.key)));
     row.cells.forEach((cell, index) => {
       const td = element('td');
-      td.append(heatmapCell(context, row, heatmap.columns[index], cell, highlights[rowIndex][index]));
+      td.append(heatmapCell(context, row, heatmap.columns[index], cell, highlights[rowIndex][index], tooltip, view));
       tr.append(td);
     });
     body.append(tr);
   });
   table.append(head, body);
   scroll.append(table);
-  view.append(scroll);
+  view.append(scroll, tooltip);
   return view;
 }
 
@@ -339,13 +279,7 @@ export function renderAntidrivers(block, context) {
     return;
   }
 
-  const byScale = (scale) => buildHeatmap(viewContext.slice, viewContext.period, scale, project, ranking.items.map(({ key }) => key));
-  const content = selectedAntidriverView === 'heatmap'
-    ? heatmapView(viewContext, byScale(recommendedScale(viewContext.period)), () => renderAntidrivers(block, context))
-    : rankingView(block, viewContext, ranking, byScale(sparklineScale(viewContext.period)));
-  block.setContent(content);
-  if (focusHeatmapOnRender && selectedAntidriverView === 'heatmap') {
-    block.element.querySelector('.heatmap tr.is-focused .heatmap-cell')?.focus();
-  }
-  focusHeatmapOnRender = false;
+  /* Строки карты — в порядке вклада: сверху главный антидрайвер */
+  const heatmap = buildHeatmap(viewContext.slice, viewContext.period, recommendedScale(viewContext.period), project, ranking.items.map(({ key }) => key));
+  block.setContent(heatmapView(viewContext, heatmap, () => renderAntidrivers(block, context)));
 }

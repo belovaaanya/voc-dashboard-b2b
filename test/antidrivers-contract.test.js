@@ -7,10 +7,12 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
 const CSS = read('site/css/blocks/antidrivers.css');
 
-function assertThreeStopHeatmap(css) {
+/* «План»: красный ниже, зелёный выше, в коридоре — серая нейтральная ячейка без своего тона (R-16) */
+function assertPlanPalette(css) {
   assert.match(css, /\.heatmap-cell--bad[^}]*background-color:[^;]*var\(--color-scale-bad\)/s);
-  assert.match(css, /\.heatmap-cell--mid[^}]*background-color:[^;]*var\(--color-scale-mid\)/s);
+  assert.match(css, /\.heatmap-cell--neutral\s*\{[^}]*background-color:\s*var\(--color-surface\)/s);
   assert.match(css, /\.heatmap-cell--good[^}]*background-color:[^;]*var\(--color-scale-good\)/s);
+  assert.doesNotMatch(css, /--color-scale-mid|heatmap-cell--mid/);
 }
 
 test('ANTI-5 antidrivers SHOULD be a registered renderer', () => {
@@ -34,37 +36,33 @@ test('ANTI-7 only supported antidriver dimensions SHOULD be exposed', () => {
   assert.doesNotMatch(configuredKeys, /role|Роли/i);
 });
 
-test('ANTI-8 ranking and heatmap SHOULD expose selected, hover and keyboard states', () => {
+test('ANTI-8 heatmap SHOULD expose keyboard, hover and tone-coloured focus states', () => {
   const source = read('site/js/blocks/antidrivers.js');
-  assert.match(source, /aria-selected/);
-  assert.match(source, /antidriver-row/);
   assert.match(source, /heatmap-cell/);
   assert.match(source, /tabindex/);
-  assert.match(source, /aria-expanded/);
-  assert.match(source, /aria-controls/);
-  assert.match(source, /aria-selected/);
-  assert.match(source, /querySelector\('\.heatmap tr\.is-focused \.heatmap-cell'\)\?\.focus\(\)/);
-  assert.match(CSS, /\.antidriver-row:hover/);
+  assert.match(source, /addEventListener\('focus', show\)/);
+  assert.match(source, /addEventListener\('pointerenter', show\)/);
+  assert.match(CSS, /\.heatmap-cell--bad:hover,\s*\.heatmap-cell--bad:focus-visible\s*\{[^}]*--cell-ring:\s*var\(--color-negative\)/);
+  assert.match(CSS, /\.heatmap-cell--good:hover,\s*\.heatmap-cell--good:focus-visible\s*\{[^}]*--cell-ring:\s*var\(--color-positive\)/);
   assert.doesNotMatch(CSS, /\.heatmap-cell[^{]*\{[^}]*outline(-style|-width)?:\s*(none|0)\b/, 'фокус ячейки — общим кольцом :focus-visible каркаса');
   assert.match(read('site/css/shell.css'), /:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring\)/);
-  assert.match(source, /plural\(cell\.mentions, \['упоминание', 'упоминания', 'упоминаний'\]\)/);
-  assert.doesNotMatch(source, /cell\.mentions\)} оценок/);
 });
 
-test('ANTI-9 heatmap SHOULD use the three-stop palette and real overflow', () => {
-  assertThreeStopHeatmap(CSS);
+test('ANTI-9 heatmap SHOULD use the plan palette and real overflow', () => {
+  assertPlanPalette(CSS);
   assert.match(CSS, /\.heatmap-scroll\s*\{[^}]*overflow-x:\s*auto/s);
 });
 
-test('ANTI-9 positive control: guard MUST reject a heatmap without the middle stop', () => {
-  const broken = CSS.replace('background-color: var(--color-scale-mid);', 'background-color: var(--color-scale-good);');
+test('ANTI-9 positive control: guard MUST reject an amber middle stop', () => {
+  const broken = CSS.replace('.heatmap-cell--neutral {', '.heatmap-cell--mid {');
   assert.notEqual(broken, CSS);
-  assert.throws(() => assertThreeStopHeatmap(broken));
+  assert.throws(() => assertPlanPalette(broken));
 });
 
-test('ANTI-10 ranking MUST be the default first level required by V-29', () => {
-  const source = read('site/js/blocks/antidrivers.js');
-  assert.match(source, /selectedAntidriverView = 'ranking'/);
+test('ANTI-10 heatmap MUST be the only view: no ranking toggle (R-14)', () => {
+  const offences = (source) => [/'Вид антидрайверов'/, /rankingView/, /antidriver-row/].filter((pattern) => pattern.test(source));
+  assert.deepEqual(offences(read('site/js/blocks/antidrivers.js')), []);
+  assert.equal(offences("segmented({ label: 'Вид антидрайверов' })").length, 1, 'positive control');
   assert.equal(/chart\.js|d3|highcharts|echarts/i.test(read('site/index.html')), false);
 });
 
@@ -81,12 +79,24 @@ test('ANTI-12 plan highlight MUST take the corridor through planForSlice', () =>
   assert.doesNotMatch(source, /reference\?\.plan\.find|plan\.min\s*[<>]/);
 });
 
-test('ANTI-13 highlighted cells MUST state the measured value besides color', () => {
-  const source = read('site/js/blocks/antidrivers.js');
-  assert.match(source, /heatmap-cell__detail/);
+/* В ячейке только VOC; оценки и отклонение — в подсказке и в имени для screen reader (R-18) */
+const cellCarriesOnlyVoc = (source) => {
+  assert.doesNotMatch(source, /heatmap-cell__detail/);
+  assert.match(source, /`VOC \$\{value\}`/);
+  assert.match(source, /plural\(cell\.mentions, \['оценка', 'оценки', 'оценок'\]\)/);
+  assert.match(source, /`Дельта к плану \$\{shown\}`/);
+  assert.match(source, /`Damage \$\{shown\}`/);
   assert.match(source, /ниже плана на/);
   assert.match(source, /выше плана на/);
-  assert.match(source, /`damage \$\{shown\}`/);
+  assert.match(source, /'aria-label', `\$\{label\}, \$\{interval\}: \$\{facts\.join/);
+};
+
+test('ANTI-13 highlighted cells MUST show only VOC and state the rest in the tooltip', () => {
+  cellCarriesOnlyVoc(read('site/js/blocks/antidrivers.js'));
+});
+
+test('ANTI-13 positive control: a deviation line inside the cell is caught', () => {
+  assert.throws(() => cellCarriesOnlyVoc(`${read('site/js/blocks/antidrivers.js')} element('span', 'heatmap-cell__detail')`));
 });
 
 /* Overlay-полоса macOS не видна до прокрутки (B-13), а прямоугольная ячейка — не pill макета (E-09) */
@@ -105,8 +115,4 @@ test('E-09 positive control: overlay-полоса и прямоугольные 
   const shell = read('site/css/shell.css');
   assert.throws(() => heatmapLooksLikeFigma(source.replace(' scroll-area', ''), CSS, shell));
   assert.throws(() => heatmapLooksLikeFigma(source, CSS.replace(/(\.heatmap-cell\s*\{[^}]*)var\(--radius-pill\)/, '$1var(--radius-control)'), shell));
-});
-
-test('E-09 в режиме подсветки строка отклонения есть у каждой ячейки: pill одной высоты', () => {
-  assert.match(read('site/js/blocks/antidrivers.js'), /if \(selectedHeatmapHighlight !== HIGHLIGHT_NONE\) node\.append\(element\('span', 'heatmap-cell__detail', caption\.detail \?\? '\\u00a0'\)\);/);
 });

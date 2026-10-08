@@ -78,7 +78,7 @@ export function highlightHeatmap(heatmap, mode, columnPlans = []) {
       if (value === null) return { tone: null, strength: 0, value: null };
       if (value < 0) return { tone: 'bad', strength: -value / worst, value };
       if (value > 0) return { tone: 'good', strength: value / best, value };
-      return { tone: mode === HIGHLIGHT_PLAN ? 'mid' : null, strength: 0, value };
+      return { tone: mode === HIGHLIGHT_PLAN ? 'neutral' : null, strength: 0, value };
     }),
   );
 }

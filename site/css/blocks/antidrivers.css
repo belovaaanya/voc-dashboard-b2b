@@ -23,96 +23,12 @@
   color: var(--color-text-strong);
 }
 
-.antidriver-ranking,
 .antidriver-heatmap {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
-}
-
-.antidriver-summary {
-  margin: 0 0 var(--space-2);
-  color: var(--color-text-strong);
-  font: var(--type-text-strong);
-}
-
-.antidriver-summary__name {
-  color: var(--tone);
-}
-
-.antidriver-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.antidriver-row {
-  display: grid;
-  grid-template-columns: var(--space-8) minmax(0, 1fr) var(--sparkline-width) minmax(var(--space-10), auto);
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: calc(var(--space-10) + var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  border: var(--divider-width) solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.antidriver-row:hover,
-.antidriver-row:focus-visible {
-  border-color: var(--color-border-strong);
-  background: var(--color-surface-sunken);
-  outline: none;
-}
-
-.antidriver-row__rank {
-  display: inline-grid;
-  width: var(--space-8);
-  height: var(--space-8);
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: var(--color-border);
-  color: var(--color-text-tertiary);
-  font: var(--type-caption-strong);
-}
-
-.antidriver-row__copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.antidriver-row__title {
-  overflow: hidden;
-  color: var(--color-text-strong);
-  font: var(--type-text-strong);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.antidriver-row__detail {
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-}
-
-.antidriver-row--negative .antidriver-row__impact {
-  color: var(--color-negative);
-}
-
-.antidriver-row--positive .antidriver-row__impact {
-  color: var(--color-positive);
-}
-
-.antidriver-row__impact {
-  justify-self: end;
-  font: var(--type-caption-strong);
 }
 
 .antidriver-unavailable {
@@ -175,10 +91,6 @@
   gap: 0 var(--space-3);
 }
 
-.antidriver-row__step {
-  margin-inline: var(--space-1);
-}
-
 .heatmap-legend__note {
   margin: 0;
   color: var(--color-text-tertiary);
@@ -199,18 +111,15 @@
   font: var(--type-caption);
 }
 
-.heatmap-cell__detail {
-  font: var(--type-caption);
-}
-
 .heatmap-cell--bad {
   --cell-rim: color-mix(in srgb, var(--color-negative) var(--tone-rim), transparent);
   background-color: color-mix(in srgb, var(--color-heat-bad-max) var(--heat-strength, 0%), var(--color-scale-bad));
 }
 
-.heatmap-cell--mid {
-  --cell-rim: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), var(--color-scale-mid));
-  background-color: var(--color-scale-mid);
+/* «В плане» — нейтральная серая ячейка, как в макете: цветом выделено только то, что вне коридора (R-16) */
+.heatmap-cell--neutral {
+  --cell-rim: var(--color-border-strong);
+  background-color: var(--color-surface);
 }
 
 .heatmap-cell--good {
@@ -223,12 +132,50 @@
   color: var(--color-text-tertiary);
 }
 
-/* Фокус клавиатуры — общим кольцом каркаса: смена цвета тонкой рамки на тонированной pill почти не видна */
-.heatmap-cell:hover {
-  border-color: var(--color-text-tertiary);
+/* Наведение и фокус обводят ячейку цветом её тона (R-17): красная — красным, зелёная — зелёным */
+.heatmap-cell:hover,
+.heatmap-cell:focus-visible {
+  --cell-ring: var(--color-text-tertiary);
+  border-color: var(--cell-ring);
+  box-shadow: 0 0 0 var(--divider-width) var(--cell-ring);
+  outline-color: var(--cell-ring);
 }
 
-.heatmap tr.is-focused .heatmap__row-title {
+.heatmap-cell--bad:hover,
+.heatmap-cell--bad:focus-visible {
+  --cell-ring: var(--color-negative);
+}
+
+.heatmap-cell--good:hover,
+.heatmap-cell--good:focus-visible {
+  --cell-ring: var(--color-positive);
+}
+
+/* Подсказка ячейки: VOC интервала, оценки и отклонение режима подсветки (R-18) */
+.heatmap-tooltip {
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: var(--tooltip-x);
+  inset-block-start: calc(var(--tooltip-y) - var(--space-2));
+  display: grid;
+  gap: var(--space-1);
+  width: max-content;
+  max-width: var(--chart-tooltip-max);
+  padding: var(--space-2) var(--space-3);
+  border: var(--divider-width) solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-sunken);
+  color: var(--color-text);
+  font: var(--type-caption);
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+.heatmap-tooltip[hidden] {
+  display: none;
+}
+
+.heatmap-tooltip__title {
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
 }

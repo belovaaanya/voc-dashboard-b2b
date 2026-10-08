@@ -238,9 +238,9 @@ export function auditStates(period, channel) {
     { name: 'filtered', query: `?segment=${encodeURIComponent('ММБ')}` },
     /* Значение фильтра без кода длиннее контрола: шапка обязана остаться одной строкой (E-01) */
     { name: 'long-filter', query: `?trigger=${encodeURIComponent('Экспорт выписки из раздела')}` },
-    { name: 'heatmap-none', query: '', clicks: ['Тепловая карта'] },
-    { name: 'heatmap-plan', query: '', clicks: ['Тепловая карта', 'План'] },
-    { name: 'heatmap-damage', query: '', clicks: ['Тепловая карта', 'Damage'] },
+    { name: 'heatmap-none', query: '' },
+    { name: 'heatmap-plan', query: '', clicks: ['План'] },
+    { name: 'heatmap-damage', query: '', clicks: ['Damage'] },
     { name: 'empty', query: custom(emptyFrom, lastDayOfMonth(emptyFrom)), expectContent: false },
   ];
 }
