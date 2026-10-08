@@ -112,8 +112,10 @@ export function installFakeDocument() {
     createElementNS: (namespace, tag) => new FakeElement(tag),
     body: new FakeElement('body'),
     activeElement: null,
-    addEventListener() {},
-    removeEventListener() {},
+    listeners: {},
+    addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); },
+    removeEventListener(type, listener) { this.listeners[type] = (this.listeners[type] ?? []).filter((other) => other !== listener); },
+    dispatch(type, init = {}) { for (const listener of [...(this.listeners[type] ?? [])]) listener(init); },
   };
   return globalThis.document;
 }

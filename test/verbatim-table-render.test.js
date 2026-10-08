@@ -7,7 +7,7 @@ import { installFakeDocument } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
 
 const document = installFakeDocument();
-const { renderVerbatimTable } = await import('../site/js/blocks/verbatim-table.js');
+const { popoverOffset, renderVerbatimTable } = await import('../site/js/blocks/verbatim-table.js');
 
 const reference = { operations: { АБМ: { Вход: { kp: 'КП Доступ' } }, НИБ: { Вход: { kp: 'КП Доступ' } } } };
 const data = {
@@ -95,4 +95,54 @@ test('D-57 смена канала снимает недостижимый вы�
   assert.equal(nib.reset.hidden, true);
   assert.equal(document.activeElement, nib.input);
   assert.equal(render(ABM).rows(), 3, 'после сброса фильтр ОС не возвращается');
+});
+
+test('D-57 popover колонки открывается с фокусом на первом чекбоксе, Tab с краёв возвращает к заголовку', () => {
+  const table = render(ABM);
+  const trigger = table.trigger('segment');
+  trigger.dispatch('click');
+  const panel = table.panel('segment');
+  assert.equal(panel.hidden, false);
+  const focusable = panel.querySelectorAll('.control-popover__checkbox, .control-popover__reset, .control-popover__apply');
+  assert.equal(document.activeElement, focusable[0]);
+  focusable.at(-1).focus();
+  const tab = panel.dispatch('keydown', { key: 'Tab', shiftKey: false });
+  assert.ok(tab.defaultPrevented);
+  assert.equal(document.activeElement, trigger);
+  focusable[1].focus();
+  assert.equal(panel.dispatch('keydown', { key: 'Tab', shiftKey: false }).defaultPrevented, false, 'positive control: Tab внутри panel не перехватывается');
+  trigger.dispatch('click');
+});
+
+test('D-57 panel вне заголовка: клик внутри не закрывает, клик вне и Escape закрывают с фокусом на заголовок', () => {
+  const table = render(ABM);
+  const trigger = table.trigger('os');
+  const panel = table.panel('os');
+  trigger.dispatch('click');
+  document.dispatch('pointerdown', { target: panel.querySelector('.control-popover__checkbox') });
+  assert.equal(panel.hidden, false, 'клик по чекбоксу вне item не считается кликом снаружи');
+  document.dispatch('pointerdown', { target: table.content });
+  assert.equal(panel.hidden, true);
+
+  trigger.dispatch('click');
+  panel.dispatch('keydown', { key: 'Escape', stopPropagation() {} });
+  assert.equal(panel.hidden, true);
+  assert.equal(document.activeElement, trigger);
+});
+
+test('D-57 после смены выборки остаются только достижимые значения колонки', () => {
+  render(NIB).choose('segment', ['СБ', 'ММБ']);
+  const narrowed = render([NIB[0]]);
+  assert.match(narrowed.trigger('segment').getAttribute('aria-label'), /выбрано 1$/);
+  narrowed.reset.dispatch('click');
+});
+
+const rect = (left, width, top = 0, height = 20) => ({ getBoundingClientRect: () => ({ left, width, top, bottom: top + height, right: left + width }) });
+
+test('D-57 popover не выходит за карточку и окно', () => {
+  const host = rect(100, 1000);
+  assert.deepEqual(popoverOffset(rect(300, 60, 40), host, 280, 2000), { x: 200, y: 60 });
+  assert.equal(popoverOffset(rect(1000, 60), host, 280, 2000).x, 720, 'у правого края карточки');
+  assert.equal(popoverOffset(rect(1000, 60), host, 280, 900).x, 520, 'окно уже карточки');
+  assert.equal(popoverOffset(rect(1000, 60), host, 0, 2000).x, 900, 'positive control: без ширины panel прижатия нет');
 });

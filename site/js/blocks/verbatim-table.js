@@ -43,13 +43,32 @@ export function visibleColumns(rows) {
     || verbatimFilterOptions(rows, column.filter).length > 0);
 }
 
-/* Popover живёт вне scroll-контейнера таблицы, иначе его обрезает overflow: встаёт под своим заголовком */
-function placePopover(panel, trigger, host) {
-  const hostBox = host.getBoundingClientRect();
+/* Popover живёт вне scroll-контейнера таблицы, иначе его обрезает overflow: встаёт под своим заголовком, не выходя за карточку и окно */
+export function popoverOffset(trigger, host, panelWidth, viewportWidth) {
   const box = trigger.getBoundingClientRect();
-  const left = Math.min(box.left - hostBox.left, hostBox.width - panel.offsetWidth);
-  panel.style.setProperty('--popover-x', `${Math.max(0, left)}px`);
-  panel.style.setProperty('--popover-y', `${box.bottom - hostBox.top}px`);
+  const hostBox = host.getBoundingClientRect();
+  const right = Math.min(hostBox.width, viewportWidth - hostBox.left);
+  return { x: Math.max(0, Math.min(box.left - hostBox.left, right - panelWidth)), y: box.bottom - hostBox.top };
+}
+
+function placePopover(panel, trigger, host) {
+  const { x, y } = popoverOffset(trigger, host, panel.offsetWidth, document.documentElement?.clientWidth ?? Infinity);
+  panel.style.setProperty('--popover-x', `${x}px`);
+  panel.style.setProperty('--popover-y', `${y}px`);
+}
+
+const PANEL_FOCUSABLE = '.control-popover__checkbox, .control-popover__reset, .control-popover__apply';
+
+/* Panel стоит в DOM до таблицы: фокус входит в него при открытии, а Tab за край возвращает к заголовку */
+function keepFocusAround(panel, trigger) {
+  panel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const focusable = panel.querySelectorAll(PANEL_FOCUSABLE);
+    const edge = event.shiftKey ? focusable[0] : focusable[focusable.length - 1];
+    if (document.activeElement !== edge) return;
+    event.preventDefault();
+    trigger.focus();
+  });
 }
 
 /* Заголовок колонки — сам фильтр (как фильтры шапки): подпись, число выбранных и стрелка; выбор — чекбоксами */
@@ -92,10 +111,16 @@ function filterHeader(column, options, host, onChange) {
   actions.append(reset, apply);
   panel.append(choices, actions);
 
-  trigger.addEventListener('click', () => placePopover(panel, trigger, host));
   const cell = element('span', 'verbatim-head');
   cell.append(trigger);
   const close = bindPopover(cell, trigger, panel);
+  /* После bindPopover: panel уже открыт и измеряется, у скрытого ширина 0 */
+  trigger.addEventListener('click', () => {
+    if (panel.hidden) return;
+    placePopover(panel, trigger, host);
+    panel.querySelector(PANEL_FOCUSABLE)?.focus();
+  });
+  keepFocusAround(panel, trigger);
   reset.addEventListener('click', () => {
     close();
     onChange(column.filter, []);
@@ -104,26 +129,28 @@ function filterHeader(column, options, host, onChange) {
     close();
     onChange(column.filter, draft);
   });
-  return { cell, panel, trigger };
+  return { cell, panel, trigger, close };
 }
 
 function tableHead(columns, rows, host, onFilter) {
   const head = element('thead');
   const titles = element('tr');
   const panels = [];
+  const closers = [];
   const triggers = new Map();
   for (const column of columns) {
     const th = element('th', `verbatim-table__col--${column.key}`);
     if (column.filter) {
-      const { cell, panel, trigger } = filterHeader(column, verbatimFilterOptions(rows, column.filter), host, onFilter);
+      const { cell, panel, trigger, close } = filterHeader(column, verbatimFilterOptions(rows, column.filter), host, onFilter);
       th.append(cell);
       panels.push(panel);
+      closers.push(close);
       triggers.set(column.filter, trigger);
     } else th.textContent = column.label;
     titles.append(th);
   }
   head.append(titles);
-  return { head, panels, triggers };
+  return { head, panels, triggers, closers };
 }
 
 export function tableRow(item, label, columns = COLUMNS) {
@@ -207,9 +234,10 @@ export function renderVerbatimTable(block, context) {
   const more = element('button', 'verbatim-detail__more', 'Показать ещё');
   more.type = 'button';
   let shown = PAGE_SIZE;
+  let closeAll = () => {};
 
   function paintHead() {
-    const { head, panels, triggers } = tableHead(columns, allRows, wrap, (key, values) => {
+    const { head, panels, triggers, closers } = tableHead(columns, allRows, wrap, (key, values) => {
       tableFilters = { ...tableFilters, [key]: values };
       shown = PAGE_SIZE;
       paintHead().get(key)?.focus();
@@ -217,6 +245,7 @@ export function renderVerbatimTable(block, context) {
     });
     table.replaceChildren(head, body);
     popovers.replaceChildren(...panels);
+    closeAll = () => closers.forEach((close) => close());
     return triggers;
   }
 
@@ -253,9 +282,7 @@ export function renderVerbatimTable(block, context) {
   });
   scroll.append(table);
   /* Горизонтальная прокрутка уводит заголовок из-под открытого popover — он закрывается */
-  scroll.addEventListener('scroll', () => {
-    for (const panel of popovers.children) if (!panel.hidden) table.querySelector(`[aria-controls="${panel.id}"]`)?.click();
-  });
+  scroll.addEventListener('scroll', () => closeAll());
   wrap.append(bar, popovers, scroll, more);
   paintHead();
   paint();
