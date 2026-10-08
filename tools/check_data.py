@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import calendar
-import math
 import sys
 from collections import Counter, defaultdict
 from fractions import Fraction
@@ -41,7 +40,7 @@ DIP_DAY = "2026-05-21"
 DIP_PRODUCTS = ["Платежи", "Выписки", "Лояльность"]
 DIP_MARGIN = 0.005
 
-SAMPLE_PRECISION = 0.1
+MIN_RATINGS = 420
 SHARE_DIGITS = 1
 
 MIN_MULTI_OPERATION_SHARE = 0.05
@@ -574,16 +573,8 @@ def check_small_sample(extract: Extract) -> list[str]:
 
     key = min(slices, key=lambda item: len(slices[item]))
     rows = slices[key]
-    if len(rows) < 2:
-        return []
-    mean = voc(rows)
-    variance = sum((row.mark - mean) ** 2 for row in rows) / (len(rows) - 1)
-    precision = 1.96 * math.sqrt(variance / len(rows))
-    if precision <= SAMPLE_PRECISION:
-        return [
-            f"минимальный срез {key} — {len(rows)} оценок, полуширина ДИ "
-            f"{precision:.4f} не превышает {SAMPLE_PRECISION}"
-        ]
+    if len(rows) >= MIN_RATINGS:
+        return [f"минимальный срез {key} — {len(rows)} оценок, не меньше порога {MIN_RATINGS}"]
     return []
 
 

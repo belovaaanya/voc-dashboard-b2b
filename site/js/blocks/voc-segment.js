@@ -74,7 +74,10 @@ function render(block, context, index) {
   const bottom = appendAll(element('span', 'metric__row'), valueNode(formatVoc(voc(rows))), countNode(rows.length));
 
   /* Пометка выборки — под дельтой, а не под значением: значение стоит на общей нижней линии строки (B-08) */
-  appendAll(toggle, leadNode(delta), sufficiencyNode(rows), bottom);
+  const warning = sufficiencyNode(rows);
+  appendAll(toggle, leadNode(delta), warning, bottom);
+  /* aria-label кнопки заменяет её текст: пометку выборки screen reader иначе не услышит */
+  if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.title.toLowerCase()}`);
 
   block.setContent(toggle);
   if (refocusCode === code) {

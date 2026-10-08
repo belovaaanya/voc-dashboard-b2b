@@ -89,5 +89,6 @@ test('сегмент в имени кнопки фильтра: три карт�
     const block = { setHead() {}, setTitle() {}, setState() {}, setContent(node) { names.push(node.getAttribute('aria-label')); } };
     vocSegment(0)(block, { segments: [code], state: { filters: {} }, label: (key, value) => (value === 'ММБ' ? 'Малый и микробизнес' : value), select: () => ({ rows: ratingsWithMarks([5, 4]), previous: [] }), setState() {} });
   }
-  assert.deepEqual(names, ['Отфильтровать дашборд по сегменту ММБ — Малый и микробизнес', 'Отфильтровать дашборд по сегменту СБ']);
+  const small = '. Мало оценок: меньше 420 оценок за период';
+  assert.deepEqual(names, [`Отфильтровать дашборд по сегменту ММБ — Малый и микробизнес${small}`, `Отфильтровать дашборд по сегменту СБ${small}`]);
 });

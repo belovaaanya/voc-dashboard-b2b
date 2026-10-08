@@ -259,9 +259,11 @@ def break_empty_slice(extract):
 
 
 def break_small_sample(extract):
-    extract.ratings = [
-        replace(rating, mark=5) if rating.segment == "КИБ" else rating
+    extract.ratings = extract.ratings + [
+        replace(rating, voc_ccode=f"{rating.voc_ccode}-copy-{copy}")
         for rating in extract.ratings
+        if rating.segment == "КИБ"
+        for copy in range(cd.MIN_RATINGS)
     ]
 
 
