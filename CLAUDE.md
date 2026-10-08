@@ -26,6 +26,7 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/calc-core.md](docs/calc-core.md) | **перед правкой чисел** — модули расчётов, инварианты, методика вклада |
 | [docs/slice-gate.md](docs/slice-gate.md) | проверка в конце слайса |
 | [docs/design-alignment.md](docs/design-alignment.md) | трек единого стиля: пункты правки `C-xx` / `E-xx` со ссылками на фреймы Figma |
+| [docs/review-fixes.md](docs/review-fixes.md) | трек правок по ревью заказчика: пункты `R-xx`, трактовки, план слайсов |
 
 ## Макет — источник композиции, не значений
 
