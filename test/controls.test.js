@@ -89,8 +89,9 @@ test('AC-4 filter draft SHOULD toggle values without mutating the current select
   assert.deepEqual(selected, ['ММБ']);
 });
 
-test('AC-3 dimensions SHOULD omit unsupported roles and regions and call scenarios triggers', () => {
+test('AC-3 dimensions SHOULD omit unsupported roles, call scenarios triggers and domains ФО', () => {
   assert.deepEqual(DIMENSIONS.map(({ key }) => key), ['segment', 'trigger', 'cp', 'product', 'domain']);
   assert.equal(DIMENSIONS.find(({ key }) => key === 'trigger').title, 'Триггеры');
-  assert.equal(DIMENSIONS.some(({ title }) => ['Роли', 'ФО', 'Сценарии'].includes(title)), false);
+  assert.equal(DIMENSIONS.find(({ key }) => key === 'domain').allCaption, 'Все ФО');
+  assert.equal(DIMENSIONS.some(({ title }) => ['Роли', 'Сценарии'].includes(title)), false);
 });

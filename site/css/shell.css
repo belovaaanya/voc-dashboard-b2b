@@ -319,6 +319,16 @@ body {
 
 /* ── Шапка ─────────────────────────────────────────────────────────── */
 
+/* Шапка закреплена при скролле: фильтры и период видны у любого блока; слой выше карточек, чтобы popover их перекрывал */
+#header {
+  position: sticky;
+  z-index: 15;
+  top: 0;
+  margin-block: calc(-1 * var(--space-3));
+  padding-block: var(--space-3);
+  background: var(--color-bg);
+}
+
 .shell-head {
   display: flex;
   flex-direction: column;
@@ -399,7 +409,6 @@ body {
   border: var(--divider-width) solid var(--color-border-strong);
   background: var(--color-surface-sunken);
   color: var(--color-text-strong);
-  font: var(--type-lead);
 }
 
 .filters__control[data-active='true'] {
@@ -443,6 +452,7 @@ body {
   border-radius: var(--radius-control);
   background: var(--color-surface);
   box-shadow: 0 var(--space-4) var(--space-10) var(--color-bg);
+  font: var(--type-caption);
 }
 
 /* Popover проявляется у своего контрола: показ из display: none перезапускает анимацию (D-56) */
@@ -471,12 +481,9 @@ body {
   color: var(--color-text-strong);
 }
 
-.control-popover__title {
-  font: var(--type-lead);
-}
-
+.control-popover__title,
 .control-popover__subtitle {
-  font: var(--type-text-strong);
+  font: var(--type-caption-strong);
 }
 
 .control-popover__presets {
@@ -497,15 +504,17 @@ body {
   cursor: pointer;
 }
 
+/* Действие popover — белое, а не акцентное: зелёный в дашборде означает «хорошо», а не «нажми» */
 .control-popover__apply {
-  background: var(--color-positive-fill);
+  border-color: var(--color-text-strong);
+  background: var(--color-text-strong);
   color: var(--color-on-accent);
-  font: var(--type-text-strong);
+  font: var(--type-caption-strong);
 }
 
 .control-popover__preset:hover,
 .control-popover__reset:hover {
-  border-color: var(--color-positive);
+  border-color: var(--color-text-strong);
   color: var(--color-text-strong);
 }
 
@@ -547,6 +556,16 @@ body {
   color: var(--color-text);
   color-scheme: dark;
   font: inherit;
+  cursor: pointer;
+}
+
+.control-popover__date:hover,
+.control-popover__date:focus {
+  border-color: var(--color-text-strong);
+}
+
+.control-popover__date::-webkit-calendar-picker-indicator {
+  cursor: pointer;
 }
 
 .control-popover__choices {
@@ -572,10 +591,27 @@ body {
   text-underline-offset: var(--space-1);
 }
 
+/* Свой вид поверх нативного checkbox: отмеченный — чёрная галочка на белом; input остаётся в DOM и tab order */
 .control-popover__checkbox {
   flex: 0 0 auto;
-  margin: var(--space-1) 0 0;
-  accent-color: var(--color-positive-fill);
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  margin: calc((1lh - var(--icon-size-sm)) / 2) 0 0;
+  border: var(--divider-width) solid var(--color-border-strong);
+  border-radius: var(--radius-tag);
+  background: var(--color-surface-sunken) center / 100% no-repeat;
+  appearance: none;
+  cursor: pointer;
+}
+
+.control-popover__option:hover .control-popover__checkbox {
+  border-color: var(--color-text-strong);
+}
+
+.control-popover__checkbox:checked {
+  border-color: var(--color-text-strong);
+  background-color: var(--color-text-strong);
+  background-image: var(--icon-check);
 }
 
 .control-popover__actions {

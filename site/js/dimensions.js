@@ -54,8 +54,8 @@ export const DIMENSIONS = [
   },
   {
     key: 'domain',
-    title: 'Области',
-    allCaption: 'Все области',
+    title: 'ФО',
+    allCaption: 'Все ФО',
     values: (row) => [row.domain],
   },
 ];
