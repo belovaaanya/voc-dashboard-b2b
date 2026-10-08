@@ -89,9 +89,8 @@
   pointer-events: none;
 }
 
-.chart-bar {
-  fill: var(--color-text-tertiary);
-  opacity: var(--chart-volume-opacity);
+.chart-gradient--volume {
+  --chart-fill: var(--color-text-tertiary);
 }
 
 .chart-area {
@@ -114,6 +113,11 @@
 .chart-gradient__clear {
   stop-color: var(--chart-fill);
   stop-opacity: 0;
+}
+
+/* Своя доля объёма у верха столбика: столбик гаснет к оси (R-12) */
+.chart-gradient--volume .chart-gradient__strong {
+  stop-opacity: var(--chart-volume-opacity);
 }
 
 .chart-line {

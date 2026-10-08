@@ -123,10 +123,17 @@ function appendXAxis(svg, series, points, frame) {
   svg.append(labels);
 }
 
-function appendBars(group, series, points, plot) {
+/* Столбик объёма гаснет к оси (R-12): градиент в долях своего столбика, поэтому один на все */
+function appendVolumeGradient(defs, id) {
+  const gradient = svgNode('linearGradient', 'chart-gradient chart-gradient--volume', { id, x1: 0, x2: 0, y1: 0, y2: 1 });
+  gradient.append(svgNode('stop', 'chart-gradient__strong', { offset: 0 }), svgNode('stop', 'chart-gradient__clear', { offset: 1 }));
+  defs.append(gradient);
+}
+
+function appendBars(group, series, points, plot, fillId) {
   const maxCount = Math.max(...series.map(({ count }) => count), 1);
   const width = Math.max(2, Math.min(18, (plot.width / Math.max(series.length, 1)) * 0.55));
-  const bars = svgNode('g', 'chart-bars');
+  const bars = svgNode('g', 'chart-bars', filled(fillId));
   series.forEach((bucket, index) => {
     if (!bucket.count) return;
     const height = (bucket.count / maxCount) * plot.height * 0.34;
@@ -370,14 +377,17 @@ function drawChart(block, context, stage, tooltip, model, size) {
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
-  const ids = Object.fromEntries(['series', 'marks', 'above', 'inPlan', 'below', 'fillAbove', 'fillBelow'].map((name) => [name, `${prefix}-${name}`]));
+  const ids = Object.fromEntries(['series', 'marks', 'above', 'inPlan', 'below', 'fillAbove', 'fillBelow', 'volume'].map((name) => [name, `${prefix}-${name}`]));
   const bled = { y: -PLOT_BLEED, height: plot.height + PLOT_BLEED * 2 };
   appendClip(defs, ids.series, plot, bled);
   appendClip(defs, ids.marks, plot, { y: -MARGIN.top, height: plot.height + MARGIN.top + PLOT_BLEED, sideBleed: PLOT_BLEED });
   const plotGroup = svgNode('g', 'chart-plot', { transform: `translate(${plot.x} ${plot.y})` });
   const series = svgNode('g', 'chart-series', { 'clip-path': `url(#${ids.series})` });
   const marks = svgNode('g', 'chart-marks', { 'clip-path': `url(#${ids.marks})` });
-  if (showCounts) appendBars(series, current, currentPoints, plot);
+  if (showCounts) {
+    appendVolumeGradient(defs, ids.volume);
+    appendBars(series, current, currentPoints, plot, ids.volume);
+  }
   if (hasPrevious) appendPathGroup(series, linePaths(previousPoints), 'chart-line chart-line--previous');
   appendSeries(series, defs, currentPoints, plan, domain, ids, plot);
   const labels = svgNode('g', 'chart-point-labels', { 'aria-hidden': 'true' });
