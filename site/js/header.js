@@ -10,6 +10,7 @@ import { formatBuildTime, formatCount, formatDateRange } from './format.js';
 import { toggleSelectedValue } from './controls.js';
 import { CHANNEL_DIMENSION } from './dimensions.js';
 import { element, withFullLabel, withOverflowTitle } from './dom.js';
+import { icon } from './icons.js';
 import { SOURCE_FIXTURE } from './loader.js';
 import { bindPopover } from './popover.js';
 import { periodPicker } from './components/period-picker.js';
@@ -113,7 +114,18 @@ function filterControl(dimension, state, label, onChange) {
   actions.append(reset, apply);
   panel.append(actions);
 
-  item.append(trigger, panel);
+  item.append(trigger);
+  /* Выбранный фильтр — чип со значением и крестиком (R-34): крестик снимает фильтр, не открывая список */
+  if (selected.length) {
+    item.classList.add('filters__item--chip');
+    const clear = element('button', 'filters__clear');
+    clear.type = 'button';
+    clear.setAttribute('aria-label', `Снять фильтр «${dimension.title}»`);
+    clear.append(icon('close', 'filters__clear-icon'));
+    clear.addEventListener('click', () => onChange(dimension.key, []));
+    item.append(clear);
+  }
+  item.append(panel);
   close = bindPopover(item, trigger, panel);
   return item;
 }

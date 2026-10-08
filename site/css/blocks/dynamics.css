@@ -238,7 +238,7 @@
   border: var(--divider-width) solid var(--color-border-strong);
   border-radius: var(--radius-control);
   background: var(--color-surface-sunken);
-  color: var(--color-text);
+  color: var(--color-text-secondary);
   font: var(--type-caption);
   width: max-content;
   pointer-events: none;

@@ -22,7 +22,7 @@ body {
   min-width: var(--content-min);
   padding: var(--space-10) var(--space-6);
   background: var(--color-bg);
-  color: var(--color-text);
+  color: var(--color-text-secondary);
   font: var(--type-text);
 }
 
@@ -48,7 +48,7 @@ body {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--gap-card);
+  gap: var(--gap-section);
 }
 
 /*
@@ -58,14 +58,14 @@ body {
 .page-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--rail-width);
-  gap: var(--gap-card);
+  gap: var(--gap-section);
   align-items: stretch;
 }
 
 .column {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-card);
+  gap: var(--gap-section);
   min-width: 0;
 }
 
@@ -111,7 +111,7 @@ body {
 .metrics-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
-  gap: var(--gap-card);
+  gap: var(--gap-tile);
   align-items: stretch;
 }
 
@@ -134,7 +134,7 @@ body {
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-4);
+  padding: var(--card-padding);
   border: var(--hairline) solid var(--color-card-border);
   border-radius: var(--radius-card);
   background: var(--color-surface) var(--card-surface);
@@ -165,7 +165,7 @@ body {
   align-items: center;
   min-height: var(--space-6);
   margin: 0;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font: var(--type-text);
   hyphens: auto;
 }
@@ -385,7 +385,8 @@ body {
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-1) var(--space-3);
+  /* Слева поле как зазор сверху: период прижат к краю панели, а не отодвинут от него (R-35) */
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
   border: var(--divider-width) solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
@@ -441,9 +442,49 @@ body {
   color: var(--color-text-strong);
 }
 
-/* Подчёркивание держится внутри подписи: она режет выступ ради многоточия, а без линии применённый фильтр различался бы только цветом (D-26) */
-.card__period--local .filters__control-label,
-.filters__control[data-active='true'] .filters__control-label {
+/* Выбранный фильтр — чип: значение и крестик в одной плашке; форма, а не только цвет, отличает его (R-34, D-26) */
+.filters__item--chip {
+  align-items: center;
+  border: var(--divider-width) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+}
+
+.filters__item--chip .filters__control {
+  padding-inline-end: var(--space-1);
+}
+
+.filters__item--chip .filters__control:hover,
+.filters__item--chip .filters__control[aria-expanded='true'] {
+  background: none;
+  box-shadow: none;
+}
+
+.filters__clear {
+  display: inline-grid;
+  place-items: center;
+  margin-inline-end: var(--space-1);
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.filters__clear:hover,
+.filters__clear:focus-visible {
+  background: var(--color-border-strong);
+  color: var(--color-text-strong);
+}
+
+.filters__clear-icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+/* Подчёркивание держится внутри подписи: она режет выступ ради многоточия, а без линии свой период различался бы только цветом (D-26) */
+.card__period--local .filters__control-label {
   text-decoration: underline;
   text-decoration-thickness: var(--divider-width);
   text-underline-offset: var(--hairline);
@@ -530,7 +571,7 @@ body {
   border: var(--divider-width) solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-surface-sunken);
-  color: var(--color-text);
+  color: var(--color-text-secondary);
   font: inherit;
   cursor: pointer;
 }
@@ -585,7 +626,7 @@ body {
   border: var(--divider-width) solid var(--color-border-strong);
   border-radius: var(--radius-control);
   background: var(--color-surface-sunken);
-  color: var(--color-text);
+  color: var(--color-text-secondary);
   color-scheme: dark;
   font: inherit;
   cursor: pointer;

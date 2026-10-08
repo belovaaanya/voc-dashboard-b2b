@@ -40,10 +40,10 @@
   --color-border-strong: #34353A;
 
   /* Текст */
+  /* Три уровня текста (R-36): основной, обычный и второстепенный — белый 40 % (R-37) */
   --color-text-strong: #FFFFFF;
-  --color-text: #E1E1E1;
   --color-text-secondary: #C3C3C3;
-  --color-text-tertiary: #A4A4A5;
+  --color-text-tertiary: rgba(255, 255, 255, 0.4);
 
   /* Акценты */
   --color-positive: #2DDA93;
@@ -76,8 +76,11 @@
   --space-8: 32px;
   --space-10: 40px;
 
-  /* Один зазор между равноправными элементами — карточками и колонками (V-02) */
-  --gap-card: var(--space-4);
+  /* Два уровня зазоров (R-35): между блоками страницы и между плитками метрик внутри группы */
+  --gap-section: var(--space-6);
+  --gap-tile: var(--space-2);
+  /* Поле карточки — одно на все карточки */
+  --card-padding: var(--space-5);
 
   /* Сетка. Рейл одной ширины во всех строках (V-01) */
   --content-max: 1400px;

@@ -170,7 +170,7 @@
   border: var(--divider-width) solid var(--color-border-strong);
   border-radius: var(--radius-control);
   background: var(--color-surface-sunken);
-  color: var(--color-text);
+  color: var(--color-text-secondary);
   font: var(--type-caption);
   pointer-events: none;
   /* Свойство translate, а не transform: проявление карточки анимирует transform и сдвигало бы подсказку */

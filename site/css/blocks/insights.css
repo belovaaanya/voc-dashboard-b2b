@@ -42,7 +42,7 @@
   border: var(--divider-width) solid transparent;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--color-text);
+  color: var(--color-text-secondary);
   font: inherit;
   text-align: start;
   cursor: pointer;
@@ -184,7 +184,7 @@
   border: var(--divider-width) solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: none;
-  color: var(--color-text);
+  color: var(--color-text-secondary);
   font: var(--type-caption);
   cursor: pointer;
 }

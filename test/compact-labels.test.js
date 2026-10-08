@@ -123,11 +123,27 @@ test('E-01 иконка периода в шапке — общая из icons.j
   assert.match(picker, /icon\('calendar', iconClass\)/);
 });
 
-test('D-26 применённый фильтр подчёркнут на самой подписи: кнопке-flex оформление текста не передаётся', async () => {
-  const { readFileSync } = await import('node:fs');
-  const css = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
-  const underlineFits = (styles) => assert.match(styles, /\.filters__control\[data-active='true'\] \.filters__control-label\s*\{[^}]*text-decoration:\s*underline[^}]*text-underline-offset:\s*var\(--hairline\)/);
-  underlineFits(css);
-  /* Подпись режет выступ ради многоточия: отступ шире волоски уводит линию за край, и её не видно */
-  assert.throws(() => underlineFits(css.replace('text-underline-offset: var(--hairline);', 'text-underline-offset: var(--space-1);')));
+test('R-34 выбранный фильтр шапки — чип со значением и крестиком, крестик снимает только свой фильтр', async () => {
+  const { renderHeader } = await import('../site/js/header.js');
+  const changes = [];
+  const host = new (await import('./fake-dom.js')).FakeElement('div');
+  host.replaceChildren = function (...nodes) { this.children = nodes; };
+  renderHeader(host, {
+    channels: ['АБМ'], state: { channel: 'АБМ', filters: { segment: ['ММБ'] } },
+    dimensions: [
+      { key: 'segment', title: 'Сегменты', allCaption: 'Все сегменты', options: ['ММБ', 'СБ'] },
+      { key: 'trigger', title: 'Триггеры', allCaption: 'Все триггеры', options: ['Вход'] },
+    ],
+    period: { from: '2026-05-01', to: '2026-05-31' }, label, manifest: { period: { from: '2026-04-01', to: '2026-05-31' }, generated_at: '2026-06-01T00:00:00Z' },
+    source: 'data', rowsInSlice: 10, onChannelChange() {}, onPeriodChange() {}, onFilterChange: (key, values) => changes.push([key, values]),
+  });
+  const items = host.querySelectorAll('.filters__item').filter((item) => item.children.some((child) => child.dataset?.dimension));
+  const [segment, trigger] = items;
+  assert.ok(segment.classList.contains('filters__item--chip'));
+  assert.equal(trigger.classList.contains('filters__item--chip'), false, 'positive control: невыбранный фильтр без чипа');
+  assert.equal(trigger.querySelector('.filters__clear'), null);
+  const clear = segment.querySelector('.filters__clear');
+  assert.equal(clear.getAttribute('aria-label'), 'Снять фильтр «Сегменты»');
+  clear.dispatch('click');
+  assert.deepEqual(changes, [['segment', []]]);
 });
