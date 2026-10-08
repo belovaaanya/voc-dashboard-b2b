@@ -97,6 +97,7 @@ sparkline из общего модуля (`C-05`). Табы — настоящи
 - расчёт и join: `test/verbatim.test.js`;
 - renderer, D-17, скрытие пустых колонок и Figma-guard: `test/verbatim-contract.test.js`;
 - правило строки, фильтры по значению и поиск: `test/verbatim.test.js`;
+- фильтры в собранной таблице — фокус, снятие недостижимого выбора, сброс, КП через справочник: `test/verbatim-table-render.test.js`;
 - скелет загрузки: `test/verbatim-loading.test.js`;
 - browser: оба таба, поиск с результатом и `0`, фильтры `СБ` + `Android`,
   смена канала на `НИБ` (колонки ОС и версии скрыты, фильтр ОС снят), сброс, hover/focus;

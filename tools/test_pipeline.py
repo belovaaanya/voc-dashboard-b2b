@@ -325,6 +325,14 @@ def break_detail_expertise_only(extract):
     ]
 
 
+def break_detail_category(extract):
+    extract.ratings = [replace(rating, category_group=None) for rating in extract.ratings]
+
+
+def break_detail_app_version(extract):
+    extract.ratings = [replace(rating, app_version=None) for rating in extract.ratings]
+
+
 def break_detail_ios(extract):
     extract.ratings = [
         replace(rating, device_os="and") if rating.device_os == "ios" else rating
@@ -368,6 +376,8 @@ CASES = [
     ("verbatim", break_verbatim),
     ("detail-columns", break_detail_expertise_only),
     ("detail-columns", break_detail_ios),
+    ("detail-columns", break_detail_category),
+    ("detail-columns", break_detail_app_version),
     ("agent-sample", break_agent_sample),
     ("agent-sample", break_agent_sample_low),
 ]
@@ -499,6 +509,17 @@ def main() -> int:
     run.expect(
         schema.returncode != 0 and "ОШИБКА  schema" in schema.stdout,
         "переименованная колонка ловится как schema",
+        schema.stdout[-300:],
+    )
+
+    no_detail = workspace / "no-detail-column.xlsx"
+    workbook = load_workbook(sample)
+    workbook[cd.ANCHOR_CHANNEL].delete_cols(len(vs.RATING_COLUMNS))
+    workbook.save(no_detail)
+    schema = run_tool("check_data.py", "--source", str(no_detail))
+    run.expect(
+        schema.returncode != 0 and "app_os_version" in schema.stdout,
+        "лист оценок без признака детализации называет недостающую колонку",
         schema.stdout[-300:],
     )
 

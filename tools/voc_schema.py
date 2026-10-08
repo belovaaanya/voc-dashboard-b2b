@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
-RATING_COLUMNS = [
+CORE_RATING_COLUMNS = [
     "VOC_CCODE",
     "APPEAL_DATE",
     "ANSWER_DATE",
@@ -23,11 +23,15 @@ RATING_COLUMNS = [
     "domain",
     "problem_type",
     "problem",
+]
+# Признаки таблицы детализации — обязательная часть заголовка после основных колонок.
+DETAIL_COLUMNS = [
     "categorygroup_main_name",
     "categoryname_main_name",
     "device_os",
     "app_os_version",
 ]
+RATING_COLUMNS = CORE_RATING_COLUMNS + DETAIL_COLUMNS
 
 # Платформа мобильного приложения: заполнена только у канала АБМ.
 DEVICE_OS = ["and", "ios"]
@@ -213,7 +217,9 @@ def load(path: str | Path) -> Extract:
             _require_header(name, header, DICTIONARY_COLUMNS)
             channel = name[len(DICTIONARY_SHEET_PREFIX):].strip()
             dictionaries[channel] = _read_dictionary(sheet)
-        elif header[: len(RATING_COLUMNS)] == RATING_COLUMNS:
+        elif header[: len(CORE_RATING_COLUMNS)] == CORE_RATING_COLUMNS:
+            # Лист узнаётся по основным колонкам, чтобы ошибка назвала недостающие признаки
+            _require_header(name, header, RATING_COLUMNS)
             ratings.extend(_read_ratings(sheet))
         else:
             raise SchemaError(
