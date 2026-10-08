@@ -179,7 +179,7 @@ test('AN-9b plan SHOULD follow the filters that narrowed the rows, like the metr
 
   assert.equal(channelPlan(undefined).min, 4.5, 'без фильтров — план канала');
   assert.equal(channelPlan({ segment: ['ММБ'] }).min, 4.6, 'один сегмент — его план');
-  assert.equal(channelPlan({ segment: ['ММБ', 'СБ'] }), null, 'два сегмента — плана нет');
+  assert.equal(channelPlan({ segment: ['ММБ', 'СБ'] }), null, 'у ММБ своя запись, у СБ — канала: общего коридора нет');
   assert.equal(channelPlan({ trigger: ['Отправка платежа'] }), null, 'срез по триггеру планом не описан');
   assert.equal(segmentPlan({ segment: ['ММБ'] }).min, 4.6);
   assert.equal(segmentPlan({ domain: ['Платежи'] }), null);

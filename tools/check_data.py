@@ -22,6 +22,7 @@ import argparse
 import calendar
 import sys
 from collections import Counter, defaultdict
+from datetime import date
 from fractions import Fraction
 from pathlib import Path
 
@@ -380,21 +381,32 @@ def check_delta_consistency(extract: Extract) -> list[str]:
     return problems
 
 
+def month_bounds(period: str):
+    year, month = map(int, period.split("-"))
+    first = date(year, month, 1)
+    return first, date(year, month, calendar.monthrange(year, month)[1])
+
+
 def plan_record(extract: Extract, channel: str, segment: str | None, period: str):
-    """Запись плана среза: своя у сегмента, иначе канала (R-32) — как `planFor` в браузере."""
+    """Запись плана среза — как `planFor` в браузере: покрывает период целиком,
+    своя у сегмента, иначе канала (`D-42`, `R-32`)."""
+    first, last = month_bounds(period)
+
     def find(seg):
         return next(
             (
                 row
                 for row in extract.plan
-                if isinstance(row.minimum, (int, float))
-                and row.period_from is not None
-                and row.channel == channel
+                if row.channel == channel
                 and row.segment == seg
-                and row.period_from.strftime("%Y-%m") == period
+                and row.period_from is not None
+                and row.period_to is not None
+                and row.period_from <= first
+                and last <= row.period_to
             ),
             None,
         )
+
     return (segment and find(segment)) or find(None)
 
 
@@ -406,10 +418,10 @@ def check_plan_states(extract: Extract) -> list[str]:
     states = Counter()
     anchor_state = None
     unplanned = []
-    periods = sorted({row.period_from.strftime("%Y-%m") for row in extract.plan if row.period_from})
+    periods = sorted({period_of(rating) for rating in extract.ratings if rating.appeal_date})
     for channel in extract.channels:
         for segment in [None, *SEGMENTS]:
-            for period in {*periods, ANCHOR_PERIOD}:
+            for period in periods:
                 rows = slice_rows(extract, channel, period, segment)
                 if not rows:
                     continue
@@ -417,6 +429,8 @@ def check_plan_states(extract: Extract) -> list[str]:
                 if record is None:
                     if period == ANCHOR_PERIOD:
                         unplanned.append((channel, segment))
+                    continue
+                if not isinstance(record.minimum, (int, float)) or not isinstance(record.maximum, (int, float)):
                     continue
                 value = shown(voc(rows))
                 state = "выше" if value > record.maximum else "ниже" if value < record.minimum else "в плане"
@@ -441,17 +455,7 @@ def check_plan_states(extract: Extract) -> list[str]:
 def check_corridor_crossing(extract: Extract) -> list[str]:
     """Дневная линия обязана выходить за коридор в обе стороны — иначе смену
     цвета линии на выходе из коридора не проверить."""
-    corridor = next(
-        (
-            row
-            for row in extract.plan
-            if row.channel == ANCHOR_CHANNEL
-            and row.segment is None
-            and row.period_from
-            and row.period_from.strftime("%Y-%m") == ANCHOR_PERIOD
-        ),
-        None,
-    )
+    corridor = plan_record(extract, ANCHOR_CHANNEL, None, ANCHOR_PERIOD)
     if corridor is None:
         return [f"нет коридора для {ANCHOR_CHANNEL} {ANCHOR_PERIOD}"]
 

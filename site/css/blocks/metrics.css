@@ -162,12 +162,15 @@
   background: var(--color-surface-sunken);
 }
 
-/* Выбран один сегмент — остальные плитки приглушены: видно, что дашборд показывает его, а они остаются кнопками выбора (R-33) */
-.metrics-grid:has(.metric__toggle[aria-pressed='true']) .card:has(.metric__toggle[aria-pressed='false']) {
-  opacity: var(--dimmed-opacity);
-  transition: opacity var(--motion-fast) var(--ease-standard);
+/*
+  Выбран один сегмент — остальные плитки серые (R-33): тон дельты и точки уходит
+  в серый, значение — во второстепенный цвет. Прозрачностью не приглушаем — она
+  опустила бы мелкие подписи ниже контраста AA, а плитки остаются кнопками выбора
+*/
+.metrics-grid:has(.metric__toggle[aria-pressed='true']) .card:has(.metric__toggle[aria-pressed='false']:not(:hover, :focus-visible)) {
+  filter: grayscale(1);
 }
 
-.metrics-grid:has(.metric__toggle[aria-pressed='true']) .card:has(.metric__toggle[aria-pressed='false']:is(:hover, :focus-visible)) {
-  opacity: 1;
+.metrics-grid:has(.metric__toggle[aria-pressed='true']) .metric__toggle[aria-pressed='false']:not(:hover, :focus-visible) .metric__value {
+  color: var(--color-text-tertiary);
 }

@@ -161,7 +161,7 @@ function appendCountAxis(svg, axis, frame) {
 }
 
 function appendBars(group, series, points, plot, fillId, axis) {
-  /* Столбик вдвое уже шага между точками: столбики фона, а не главный ряд (R-30) */
+  /* Столбик в четверть шага между точками: столбики фона, а не главный ряд (R-30) */
   const width = Math.max(2, Math.min(7, (plot.width / Math.max(series.length, 1)) * 0.25));
   const bars = svgNode('g', 'chart-bars', filled(fillId));
   series.forEach((bucket, index) => {

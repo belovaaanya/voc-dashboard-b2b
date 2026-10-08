@@ -39,13 +39,14 @@ export function planFor(plans, { channel, segment = null, from, to, filters } = 
 }
 
 /**
- * Коридор под текущий срез: сегмент берётся из фильтра. Два и более выбранных
- * сегмента коридора не имеют — «ММБ + СБ» это не канал и не сегмент.
+ * Коридор под текущий срез: сегмент берётся из фильтра. Несколько сегментов
+ * описывает коридор, только если он у них общий — обычно канальный (R-32);
+ * у «ММБ + СБ» с разными записями коридора нет.
  */
 export function planForSlice(plans, { channel, from, to, filters } = {}) {
   const chosen = filters?.segment ?? [];
-  if (chosen.length > 1) return null;
-  return planFor(plans, { channel, segment: chosen[0] ?? null, from, to, filters });
+  const records = (chosen.length ? chosen : [null]).map((segment) => planFor(plans, { channel, segment, from, to, filters }));
+  return records.every((record) => record === records[0]) ? records[0] : null;
 }
 
 /**

@@ -230,8 +230,17 @@ def break_plan_states(extract):
 
 def break_corridor_crossing(extract):
     extract.plan = [
-        replace(row, minimum=1.0, maximum=5.0) if row.segment is None else row
+        replace(row, minimum=1.0, maximum=5.0) if row.channel == cd.ANCHOR_CHANNEL else row
         for row in extract.plan
+    ]
+
+
+def break_d04_all_planned(extract):
+    """У каждого канала есть план на текущий период — срез без плана (D-04) пропадает."""
+    first, last = cd.month_bounds(cd.ANCHOR_PERIOD)
+    extract.plan = extract.plan + [
+        vs.PlanRow(row=0, channel=channel, segment=None, period_from=first, period_to=last, minimum=1.0, maximum=5.0)
+        for channel in extract.channels
     ]
 
 
@@ -368,6 +377,7 @@ CASES = [
     ("delta-signs", break_delta_signs),
     ("delta-signs", break_delta_signs_segments),
     ("plan-states", break_plan_states),
+    ("plan-states", break_d04_all_planned),
     ("corridor-crossing", break_corridor_crossing),
     ("dip-day", break_dip_day),
     ("antidriver", break_antidriver),
@@ -386,6 +396,23 @@ CASES = [
     ("agent-sample", break_agent_sample),
     ("agent-sample", break_agent_sample_low),
 ]
+
+
+def check_plan_record_cases(run: Run, extract: vs.Extract) -> None:
+    """Запись плана в проверке выбирается как `planFor` в браузере (R-32)."""
+    first, last = cd.month_bounds(cd.ANCHOR_PERIOD)
+    channel_row = cd.plan_record(extract, cd.ANCHOR_CHANNEL, None, cd.ANCHOR_PERIOD)
+    run.expect(
+        channel_row is not None and cd.plan_record(extract, cd.ANCHOR_CHANNEL, "ММБ", cd.ANCHOR_PERIOD) is channel_row,
+        "сегмент без своей записи читается по коридору канала",
+    )
+    own = vs.PlanRow(row=0, channel=cd.ANCHOR_CHANNEL, segment="ММБ", period_from=first, period_to=last, minimum=1.0, maximum=5.0)
+    with_own = replace(extract, plan=[*extract.plan, own])
+    run.expect(cd.plan_record(with_own, cd.ANCHOR_CHANNEL, "ММБ", cd.ANCHOR_PERIOD) is own, "своя запись сегмента главнее канальной")
+    spanning = vs.PlanRow(row=0, channel="НИБ", segment=None, period_from=date(first.year, first.month - 1, 1), period_to=last, minimum=1.0, maximum=5.0)
+    partial = vs.PlanRow(row=0, channel="НИБ", segment=None, period_from=date(first.year, first.month, 10), period_to=last, minimum=1.0, maximum=5.0)
+    run.expect(cd.plan_record(replace(extract, plan=[spanning]), "НИБ", None, cd.ANCHOR_PERIOD) is spanning, "запись на два месяца покрывает каждый из них")
+    run.expect(cd.plan_record(replace(extract, plan=[partial]), "НИБ", None, cd.ANCHOR_PERIOD) is None, "запись на часть месяца период не покрывает")
 
 
 def check_arithmetic_cases(run: Run) -> None:
@@ -480,6 +507,7 @@ def main() -> int:
         mutation(broken)
         run.expect(bool(cd.ALL_CHECKS[code](broken)), f"{code} падает после «{mutation.__name__}»")
     check_arithmetic_cases(run)
+    check_plan_record_cases(run, vs.load(sample))
     check_share_digits(run, base)
 
     covered = {code for code, _ in CASES} | {"delta-consistency", "distribution-card"}

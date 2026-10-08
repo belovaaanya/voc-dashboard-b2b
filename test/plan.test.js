@@ -61,7 +61,12 @@ test('D-42 planFor WHEN only a segment filter is set SHOULD still find the corri
   assert.equal(plan.min, 4.8);
 });
 
-test('D-42 planForSlice WHEN two segments are selected SHOULD return null — that is neither channel nor segment', () => {
+test('R-32 planForSlice WHEN selected segments share the channel corridor SHOULD keep it', () => {
+  const plan = planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['ММБ', 'КИБ'] } });
+  assert.deepEqual([plan.min, plan.max], [4.85, 4.95]);
+});
+
+test('D-42 planForSlice WHEN selected segments have different corridors SHOULD return null', () => {
   assert.equal(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['ММБ', 'СБ'] } }), null);
 });
 
