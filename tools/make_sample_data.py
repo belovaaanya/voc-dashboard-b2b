@@ -249,17 +249,11 @@ LONG_COMMENT = (
     "банке."
 )
 
+# План ведётся на канал, сегменты читаются по коридору канала (R-32). У НИБ за
+# текущий период плана нет — на нём проверяется отсутствие бейджа (D-04).
 PLAN = [
     ("АБМ", None, CURRENT_PERIOD, 4.85, 4.95),
-    ("АБМ", "ММБ", CURRENT_PERIOD, 4.88, 4.96),
-    ("АБМ", "СБ", CURRENT_PERIOD, 4.80, 4.90),
-    ("АБМ", "КИБ", CURRENT_PERIOD, 4.75, 4.90),
-    ("АБМ", None, PREVIOUS_PERIOD, 4.82, 4.90),
-    ("АБМ", "ММБ", PREVIOUS_PERIOD, 4.86, 4.94),
-    ("АБМ", "СБ", PREVIOUS_PERIOD, 4.78, 4.88),
-    ("НИБ", None, CURRENT_PERIOD, 4.70, 4.80),
-    ("НИБ", "ММБ", CURRENT_PERIOD, 4.76, 4.86),
-    ("НИБ", "СБ", CURRENT_PERIOD, 4.60, 4.72),
+    ("АБМ", None, PREVIOUS_PERIOD, 4.80, 4.88),
     ("НИБ", None, PREVIOUS_PERIOD, 4.70, 4.80),
 ]
 

@@ -380,36 +380,49 @@ def check_delta_consistency(extract: Extract) -> list[str]:
     return problems
 
 
+def plan_record(extract: Extract, channel: str, segment: str | None, period: str):
+    """Запись плана среза: своя у сегмента, иначе канала (R-32) — как `planFor` в браузере."""
+    def find(seg):
+        return next(
+            (
+                row
+                for row in extract.plan
+                if isinstance(row.minimum, (int, float))
+                and row.period_from is not None
+                and row.channel == channel
+                and row.segment == seg
+                and row.period_from.strftime("%Y-%m") == period
+            ),
+            None,
+        )
+    return (segment and find(segment)) or find(None)
+
+
 def check_plan_states(extract: Extract) -> list[str]:
     """В сэмпле обязаны быть все три состояния бейджа: в плане, выше, ниже —
-    и срез без плана (`D-04`). Иначе два состояния из четырёх непроверяемы.
+    и срез без плана (`D-04`). Сегмент без своей записи читается по коридору
+    канала (`R-32`). Иначе два состояния из четырёх непроверяемы.
     """
     states = Counter()
     anchor_state = None
-    planned = set()
-    for row in extract.plan:
-        if not isinstance(row.minimum, (int, float)) or row.period_from is None:
-            continue
-        rows = [
-            rating
-            for rating in numeric(extract.ratings)
-            if rating.channel == row.channel
-            and (row.segment is None or rating.segment == row.segment)
-            and rating.appeal_date
-            and row.period_from <= rating.appeal_date <= row.period_to
-        ]
-        if not rows:
-            continue
-        planned.add((row.channel, row.segment, row.period_from.strftime("%Y-%m")))
-        value = shown(voc(rows))
-        state = "выше" if value > row.maximum else "ниже" if value < row.minimum else "в плане"
-        states[state] += 1
-        if (row.channel, row.segment, row.period_from.strftime("%Y-%m")) == (
-            ANCHOR_CHANNEL,
-            None,
-            ANCHOR_PERIOD,
-        ):
-            anchor_state = state
+    unplanned = []
+    periods = sorted({row.period_from.strftime("%Y-%m") for row in extract.plan if row.period_from})
+    for channel in extract.channels:
+        for segment in [None, *SEGMENTS]:
+            for period in {*periods, ANCHOR_PERIOD}:
+                rows = slice_rows(extract, channel, period, segment)
+                if not rows:
+                    continue
+                record = plan_record(extract, channel, segment, period)
+                if record is None:
+                    if period == ANCHOR_PERIOD:
+                        unplanned.append((channel, segment))
+                    continue
+                value = shown(voc(rows))
+                state = "выше" if value > record.maximum else "ниже" if value < record.minimum else "в плане"
+                states[state] += 1
+                if (channel, segment, period) == (ANCHOR_CHANNEL, None, ANCHOR_PERIOD):
+                    anchor_state = state
 
     problems = []
     for state in ("в плане", "выше", "ниже"):
@@ -420,13 +433,6 @@ def check_plan_states(extract: Extract) -> list[str]:
             f"срез карточки {ANCHOR_CHANNEL} {ANCHOR_PERIOD} — «{anchor_state}», "
             "а макет показывает «В плане» (V-13)"
         )
-    unplanned = [
-        (channel, segment)
-        for channel in extract.channels
-        for segment in SEGMENTS
-        if slice_rows(extract, channel, ANCHOR_PERIOD, segment)
-        and (channel, segment, ANCHOR_PERIOD) not in planned
-    ]
     if not unplanned:
         problems.append("нет среза с данными и без плана — D-04 непроверяем")
     return problems

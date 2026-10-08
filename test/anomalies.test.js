@@ -163,7 +163,7 @@ test('AN-8 frequency SHOULD count ratings per working day in every slice, so van
 test('AN-9 plan SHOULD be attached to channel and segment VOC only', () => {
   assert.equal(find('voc', 'channel', 'АБМ').planStatus, 'below');
   assert.equal(find('voc', 'channel', 'АБМ').plan.max, 4.9);
-  assert.equal(find('voc', 'segment', 'ММБ').plan, null, 'записи плана для сегмента нет');
+  assert.equal(find('voc', 'segment', 'ММБ').plan.max, 4.9, 'своей записи у сегмента нет — коридор канала (R-32)');
   assert.equal(find('voc', 'trigger', 'Отправка платежа').plan, null);
   assert.equal(find('frequency', 'channel', 'АБМ', '2026-05-01')?.plan ?? null, null);
 });

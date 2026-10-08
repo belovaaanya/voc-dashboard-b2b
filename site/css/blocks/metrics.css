@@ -161,3 +161,13 @@
   box-shadow: inset 0 0 0 var(--divider-width) var(--color-text-tertiary);
   background: var(--color-surface-sunken);
 }
+
+/* Выбран один сегмент — остальные плитки приглушены: видно, что дашборд показывает его, а они остаются кнопками выбора (R-33) */
+.metrics-grid:has(.metric__toggle[aria-pressed='true']) .card:has(.metric__toggle[aria-pressed='false']) {
+  opacity: var(--dimmed-opacity);
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.metrics-grid:has(.metric__toggle[aria-pressed='true']) .card:has(.metric__toggle[aria-pressed='false']:is(:hover, :focus-visible)) {
+  opacity: 1;
+}

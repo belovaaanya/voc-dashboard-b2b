@@ -25,19 +25,17 @@ function narrowsBeyondSegment(filters) {
  * Запись обязана покрывать выбранный период целиком: период, задевающий два
  * коридора, не описан ни одним из них.
  */
+function recordFor(plans, channel, segment, from, to) {
+  return plans.find(
+    (plan) => plan?.channel === channel && (plan.segment ?? null) === segment && plan.period_from <= from && to <= plan.period_to,
+  ) ?? null;
+}
+
+/* План ведётся на канал; у сегмента без своей записи — коридор канала (R-32) */
 export function planFor(plans, { channel, segment = null, from, to, filters } = {}) {
   if (!Array.isArray(plans) || !channel || !from || !to) return null;
   if (narrowsBeyondSegment(filters)) return null;
-
-  return (
-    plans.find(
-      (plan) =>
-        plan?.channel === channel &&
-        (plan.segment ?? null) === segment &&
-        plan.period_from <= from &&
-        to <= plan.period_to,
-    ) ?? null
-  );
+  return (segment && recordFor(plans, channel, segment, from, to)) || recordFor(plans, channel, null, from, to);
 }
 
 /**

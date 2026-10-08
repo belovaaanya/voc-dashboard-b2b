@@ -31,8 +31,14 @@ test('AC-10 planFor WHEN a segment is given SHOULD take that segment row, not th
   assert.deepEqual([plan.min, plan.max], [4.8, 4.9]);
 });
 
-test('AC-11 planFor WHEN the slice has no matching row SHOULD return null', () => {
-  assert.equal(planFor(PLANS, { channel: 'НИБ', segment: 'КИБ', ...MAY }), null);
+test('R-32 planFor WHEN the segment has no own row SHOULD take the channel corridor', () => {
+  const plan = planFor(PLANS, { channel: 'НИБ', segment: 'КИБ', ...MAY });
+  assert.deepEqual([plan.min, plan.max], [4.7, 4.8]);
+  assert.deepEqual([planFor(PLANS, { channel: 'АБМ', segment: 'СБ', ...MAY }).min], [4.8], 'positive control: своя запись сегмента главнее');
+});
+
+test('AC-11 planFor WHEN neither the segment nor its channel has a row SHOULD return null', () => {
+  assert.equal(planFor(PLANS, { channel: 'НИБ', segment: 'КИБ', from: '2026-04-01', to: '2026-04-30' }), null);
 });
 
 test('AC-11 planFor WHEN reference carries no plan at all SHOULD return null', () => {

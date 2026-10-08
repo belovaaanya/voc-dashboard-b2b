@@ -159,6 +159,8 @@
   --chart-volume-opacity: 0.32;
   --chart-previous-opacity: 0.72;
   --chart-grid-minor-opacity: 0.6;
+  /* Невыбранная плитка сегмента при выбранном (R-33) */
+  --dimmed-opacity: 0.45;
   --heatmap-row-title-width: 132px;
   --heatmap-cell-width: 80px;
   --verbatim-card-height: 141px;
