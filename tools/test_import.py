@@ -164,6 +164,19 @@ class ImportTest(unittest.TestCase):
                 self.assertEqual(cd.voc(cd.numeric(extract.ratings)), 5)
                 self.assertNotIn("VOC-unanswered", converter.build_verbatim(extract)["items"])
 
+    def test_dictionary_validation_uses_only_filled_marks(self):
+        unanswered = list(VALUES)
+        unanswered[1] = "VOC-unanswered"
+        unanswered[5] = "Неизвестная операция"
+        unanswered[6] = None
+        extract = self.workbook(extra_rows=[unanswered])
+        self.assertEqual(converter.find_unmapped(extract), set())
+        self.assertEqual(cd.check_dictionary_join(extract), [])
+        unanswered[6] = 4
+        extract = self.workbook(extra_rows=[unanswered])
+        self.assertEqual(converter.find_unmapped(extract), {("АБМ", "Неизвестная операция")})
+        self.assertEqual(len(cd.check_dictionary_join(extract)), 1)
+
     def test_date_formats_and_invalid_calendar_date(self):
         for raw in ("01.08.2026  00:13:02", "01.08.2026", "2026-08-01", "2026-08-01T00:13:02"):
             with self.subTest(raw=raw):

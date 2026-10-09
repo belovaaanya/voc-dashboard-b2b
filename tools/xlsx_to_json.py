@@ -168,6 +168,8 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
 def find_unmapped(extract: Extract) -> set[tuple[str, str]]:
     unmapped = set()
     for rating in extract.ratings:
+        if rating.mark is None:
+            continue
         mapping = extract.dictionaries.get(rating.channel, {})
         for trigger in rating.operations:
             if trigger not in mapping:

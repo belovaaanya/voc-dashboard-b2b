@@ -185,6 +185,8 @@ def check_dictionary_join(extract: Extract) -> list[str]:
     """Триггер без пары в справочнике своего канала (`D-12`)."""
     unmapped = set()
     for rating in extract.ratings:
+        if rating.mark is None:
+            continue
         mapping = extract.dictionaries.get(rating.channel, {})
         for trigger in rating.operations:
             if trigger not in mapping:
