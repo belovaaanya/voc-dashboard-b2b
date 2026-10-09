@@ -133,7 +133,7 @@ def break_channel_sheet(extract):
 
 
 def break_required_fields(extract):
-    extract.ratings[5] = replace(extract.ratings[5], segment="")
+    extract.ratings[5] = replace(extract.ratings[5], segment="НЕИЗВЕСТНЫЙ")
 
 
 def break_ccode_unique(extract):

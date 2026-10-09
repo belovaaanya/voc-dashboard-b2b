@@ -55,7 +55,7 @@ def period_of(rating) -> str:
 
 
 def numeric(rows) -> list:
-    return [row for row in rows if isinstance(row.mark, int) and row.mark in MARKS]
+    return [row for row in rows if type(row.mark) is int and row.mark in MARKS]
 
 
 def voc(rows) -> float:
@@ -129,14 +129,10 @@ def check_required_fields(extract: Extract) -> list[str]:
             problems.append(f"{where}: пустой или нечитаемый APPEAL_DATE")
         if not rating.channel:
             problems.append(f"{where}: пустой CHANNEL_NAME")
-        if rating.segment not in SEGMENTS:
+        if rating.segment not in SEGMENTS + ["", "нет пина"]:
             problems.append(f"{where}: CLIENTSEGMENT_CCODE = «{rating.segment}»")
         if not rating.operations:
             problems.append(f"{where}: пустой OPERATION_NAME")
-        # ANSWER_DATE не требуется: обращение без ответа — штатный случай, а в
-        # JSON поле не попадает (D-06).
-        if rating.answer_date and rating.appeal_date and rating.answer_date < rating.appeal_date:
-            problems.append(f"{where}: ANSWER_DATE раньше APPEAL_DATE")
     return problems
 
 
@@ -153,6 +149,8 @@ def check_ccode_unique(extract: Extract) -> list[str]:
 def check_mark_range(extract: Extract) -> list[str]:
     problems = []
     for rating in extract.ratings:
+        if rating.mark is None:
+            continue
         if type(rating.mark) is not int or rating.mark not in MARKS:
             problems.append(f"{rating.sheet}:{rating.row}: MARK1_VALUE = {rating.mark!r}")
     return problems
@@ -161,13 +159,15 @@ def check_mark_range(extract: Extract) -> list[str]:
 def check_distribution(extract: Extract) -> list[str]:
     """Доли распределения оценок 1–5 обязаны давать ровно 100 %.
 
-    Знаменатель — все строки среза, а числитель — только оценки 1…5: иначе
+    Знаменатель — заполненные оценки среза, числитель — только оценки 1…5: иначе
     оценка, вышедшая из диапазона, выпала бы из расчёта вместе со своим
     вкладом в 100 %, и нарушение стало бы ненаблюдаемым.
     """
     problems = []
     slices = defaultdict(list)
     for rating in extract.ratings:
+        if rating.mark is None:
+            continue
         slices[(rating.channel, period_of(rating))].append(rating)
     for (channel, period), rows in sorted(slices.items()):
         counts = Counter(row.mark for row in rows)

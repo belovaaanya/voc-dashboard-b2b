@@ -25,7 +25,8 @@
 | [docs/anomaly-table.md](docs/anomaly-table.md) | Таблица дневных аномалий VOC и частотности на вход агенту инсайтов |
 | [docs/figma-sources.md](docs/figma-sources.md) | Node ID, доступы, как перечитать макет |
 | [docs/slice-gate.md](docs/slice-gate.md) | Проверка в конце каждого слайса |
-| [CLAUDE.md](CLAUDE.md) | Рабочие правила репозитория |
+| [AGENTS.md](AGENTS.md) | Общие правила для Codex, Claude Code и других агентов |
+| [CLAUDE.md](CLAUDE.md) | Точка входа Claude Code в общие правила |
 
 Начинать чтение с `requirements.md`, перед вёрсткой любого блока —
 `design-validation.md` и `decisions.md`.
@@ -70,6 +71,7 @@ python3 tools/make_sample_data.py   # перегенерировать синт�
 python3 tools/check_data.py --sample  # инварианты выгрузки, падает при нарушении
 python3 tools/xlsx_to_json.py       # site/data/*.json для страницы
 python3 tools/test_pipeline.py      # ломает каждый инвариант намеренно
+python3 tools/test_import.py        # aliases, порядок колонок и значения
 node tools/anomaly_table.mjs        # dist/anomalies.* для агента инсайтов
 node tools/visual_audit.mjs         # снимки и проверки вёрстки, dist/visual-audit/
 ```
@@ -79,6 +81,10 @@ node tools/visual_audit.mjs         # снимки и проверки вёрс�
 ответов агента в сэмпле дешевле поймать там, чем в браузере.
 Флаг `--sample` добавляет проверки, осмысленные только для синтетики —
 ориентиры карточек и наличие ловушек.
+
+Листы оценок поддерживают исходные и новые названия колонок в любом порядке.
+Сопоставление и смысл значений — [data-model §3.1](docs/data-model.md#31-листы-оценок).
+Пустой `mark1` означает отсутствие оценки и не участвует в расчётах.
 
 В `data/` попадает **только синтетика**: репозиторий публичный, а `xlsx`
 версионируется — реальная выгрузка, попавшая в историю, необратима

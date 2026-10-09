@@ -1,0 +1,214 @@
+"""Регрессии импорта исходной и дополненной выгрузки VOC."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+from openpyxl import Workbook, load_workbook
+
+import check_data as cd
+import voc_schema as vs
+import xlsx_to_json as converter
+
+
+HEADERS = [
+    "channelname", "vocid", "appealtime", "answertime1", "customersegment",
+    "operation", "mark1", "result_client_comment", "result_oslk_expertise_name",
+    "domain", "problem_type", "suggested_replacement", "categorygroup_main_name",
+    "categoryname_main_name", "device_os", "device_application_version", "role_name_10",
+]
+VALUES = [
+    "ЮЛ: Мобильное приложение (АБМ)", "VOC-1", "01.08.2026  00:13:02",
+    "02.09.2026 10:00:00", "СКБ", "Платёж; Выписка; Платёж", 5,
+    "Комментарий клиента", "Экспертиза УИУКО", "Платежи", "Ошибка",
+    "Не проходит платёж", "Группа", "Категория", "Android", "12.3.0", "ACCOUNTANT",
+]
+
+
+class ImportTest(unittest.TestCase):
+    def setUp(self):
+        self.workspace = tempfile.TemporaryDirectory(prefix="voc-import-")
+        self.addCleanup(self.workspace.cleanup)
+        self.source = Path(self.workspace.name) / "synthetic.xlsx"
+
+    def workbook(self, headers=HEADERS, values=VALUES, channel="АБМ", extra_rows=()):
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = channel
+        sheet.append(headers)
+        sheet.append(values)
+        for row in extra_rows:
+            sheet.append(row)
+        dictionary = workbook.create_sheet("Справочник " + channel)
+        dictionary.append(vs.DICTIONARY_COLUMNS)
+        dictionary.append(["Платёж", "КП", "Платежи"])
+        dictionary.append(["Выписка", "КП", "Выписки"])
+        workbook.save(self.source)
+        workbook.close()
+        return vs.load(self.source)
+
+    def test_new_headers_in_any_order_preserve_meaning(self):
+        extract = self.workbook(list(reversed(HEADERS)), list(reversed(VALUES)))
+        rating = extract.ratings[0]
+        self.assertEqual(rating.voc_ccode, "VOC-1")
+        self.assertEqual(rating.appeal_date, date(2026, 8, 1))
+        self.assertEqual(rating.channel, "АБМ")
+        self.assertEqual(rating.segment, "СКБ")
+        self.assertEqual(rating.operations, ["Платёж", "Выписка"])
+        self.assertEqual(rating.mark, 5)
+        self.assertEqual(rating.client_comment, "Комментарий клиента")
+        self.assertEqual(rating.oslk_expertise_name, "Экспертиза УИУКО")
+        self.assertEqual(rating.problem, "Не проходит платёж")
+        for code, check in cd.EXTRACT_CHECKS:
+            self.assertEqual(check(extract), [], code)
+        fact = converter.build_ratings(extract)[0]
+        self.assertEqual(fact["role"], "бухгалтер")
+        detail = converter.build_verbatim(extract)["items"]["VOC-1"]
+        self.assertEqual(detail["device_os"], "and")
+        self.assertEqual(detail["app_version"], "12.3.0")
+        self.assertEqual(detail["category_group"], "Группа")
+        self.assertEqual(detail["category"], "Категория")
+        self.assertNotIn("answer_date", fact)
+
+    def test_legacy_headers_can_be_reordered_and_mixed(self):
+        values = [VALUES[1], date(2026, 8, 1), None, "АБМ", "СБ", VALUES[5], 4,
+                  VALUES[7], VALUES[8], VALUES[9], VALUES[10], VALUES[11]]
+        headers = list(vs.CORE_RATING_COLUMNS)
+        headers[0] = "vocid"
+        headers[3] = "channelname"
+        extract = self.workbook(list(reversed(headers)), list(reversed(values)))
+        self.assertEqual(extract.ratings[0].mark, 4)
+        self.assertEqual(extract.ratings[0].segment, "СБ")
+
+    def test_internet_bank_channel(self):
+        values = list(VALUES)
+        values[0] = "ЮЛ: Интернет-банк"
+        extract = self.workbook(values=values, channel="НИБ")
+        self.assertEqual(extract.ratings[0].channel, "НИБ")
+        self.assertEqual(cd.check_channel_sheets(extract), [])
+
+    def test_role_aliases(self):
+        for raw, expected in [("БУХГАЛТЕР", "бухгалтер"), ("ACCOUNTANT", "бухгалтер"),
+                              ("LPR", "Альфа-Босс"), ("ALFA_BOSS", "Альфа-Босс"),
+                              ("ENTREPRENEUR", "предприниматель"), (None, None)]:
+            with self.subTest(raw=raw):
+                values = list(VALUES)
+                values[-1] = raw
+                self.assertEqual(converter.build_ratings(self.workbook(values=values))[0]["role"], expected)
+
+    def test_legacy_names_for_optional_columns(self):
+        headers = list(HEADERS)
+        headers[-2:] = ["app_os_version", "role_name"]
+        extract = self.workbook(headers=headers)
+        fact = converter.build_ratings(extract)[0]
+        self.assertEqual(converter.build_verbatim(extract)["items"]["VOC-1"]["app_version"], "12.3.0")
+        self.assertEqual(fact["role"], "бухгалтер")
+
+    def test_unknown_legacy_role_is_preserved(self):
+        values = list(VALUES)
+        values[-1] = "UNKNOWN"
+        self.assertEqual(converter.build_ratings(self.workbook(values=values))[0]["role"], "UNKNOWN")
+
+    def test_all_unanswered_export_has_clear_error(self):
+        values = list(VALUES)
+        values[6] = None
+        extract = self.workbook(values=values)
+        with self.assertRaisesRegex(converter.ConversionError, "нет заполненных оценок"):
+            converter.reject_unrepresentable(extract)
+
+    def test_insights_sheet_survives_header_normalization(self):
+        self.workbook()
+        workbook = load_workbook(self.source)
+        sheet = workbook.create_sheet(vs.INSIGHTS_SHEET)
+        sheet.append(vs.INSIGHT_COLUMNS)
+        sheet.append([date(2026, 8, 1), "АБМ", "voc", "channel", "АБМ", 5,
+                      "Синтетический комментарий инсайта", "high"])
+        workbook.save(self.source)
+        workbook.close()
+        extract = vs.load(self.source)
+        insights = converter.build_reference(extract, set())["insights"]
+        self.assertEqual(len(insights), 1)
+        self.assertEqual(insights[0]["date"], "2026-08-01")
+        self.assertEqual(insights[0]["comment"], "Синтетический комментарий инсайта")
+
+    def test_partial_detail_columns_are_rejected(self):
+        index = HEADERS.index("device_application_version")
+        with self.assertRaisesRegex(vs.SchemaError, "app_os_version"):
+            self.workbook(HEADERS[:index] + HEADERS[index + 1:],
+                          VALUES[:index] + VALUES[index + 1:])
+
+    def test_whitespace_mark_is_unanswered(self):
+        values = list(VALUES)
+        values[6] = "  "
+        self.assertIsNone(self.workbook(values=values).ratings[0].mark)
+
+    def test_blank_marks_and_missing_segments(self):
+        unanswered = list(VALUES)
+        unanswered[1] = "VOC-unanswered"
+        unanswered[2] = "01.10.2026 00:00:00"
+        unanswered[6] = None
+        for segment in (None, "нет пина", "ММБ", "СКБ", "КИБ"):
+            with self.subTest(segment=segment):
+                values = list(VALUES)
+                values[4] = segment
+                extract = self.workbook(values=values, extra_rows=[unanswered])
+                self.assertEqual(cd.check_required_fields(extract), [])
+                self.assertEqual(cd.check_mark_range(extract), [])
+                self.assertEqual(cd.check_distribution(extract), [])
+                converter.reject_unrepresentable(extract)
+                self.assertEqual(len(converter.build_ratings(extract)), 1)
+                self.assertEqual(cd.voc(cd.numeric(extract.ratings)), 5)
+                self.assertNotIn("VOC-unanswered", converter.build_verbatim(extract)["items"])
+
+    def test_date_formats_and_invalid_calendar_date(self):
+        for raw in ("01.08.2026  00:13:02", "01.08.2026", "2026-08-01", "2026-08-01T00:13:02"):
+            with self.subTest(raw=raw):
+                self.assertEqual(vs.as_date(raw), date(2026, 8, 1))
+        self.assertIsNone(vs.as_date("31.02.2026 00:13:02"))
+
+    def test_invalid_mark_is_rejected(self):
+        for mark in (0, 6, 3.5, "5", True):
+            with self.subTest(mark=mark):
+                values = list(VALUES)
+                values[6] = mark
+                extract = self.workbook(values=values)
+                self.assertTrue(cd.check_mark_range(extract))
+                with self.assertRaises(converter.ConversionError):
+                    converter.reject_unrepresentable(extract)
+
+    def test_ambiguous_headers_are_rejected(self):
+        for duplicate in ("vocid", "VOC_CCODE"):
+            with self.subTest(duplicate=duplicate):
+                with self.assertRaises(vs.SchemaError):
+                    self.workbook(HEADERS + [duplicate], VALUES + ["OTHER-ID"])
+        with self.assertRaises(vs.SchemaError):
+            self.workbook(HEADERS[:6] + HEADERS[7:], VALUES[:6] + VALUES[7:])
+
+    def test_answer_time_does_not_affect_checks(self):
+        values = list(VALUES)
+        values[3] = "01.01.2020 00:00:00"
+        self.assertEqual(cd.check_required_fields(self.workbook(values=values)), [])
+
+    def test_cli_manifest_uses_only_rated_appeal_dates(self):
+        unanswered = list(VALUES)
+        unanswered[1] = "VOC-unanswered"
+        unanswered[2] = "01.10.2026 00:00:00"
+        unanswered[6] = None
+        self.workbook(extra_rows=[unanswered])
+        out = Path(self.workspace.name) / "out"
+        result = subprocess.run([sys.executable, str(Path(converter.__file__)),
+                                 "--source", str(self.source), "--out", str(out)],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        manifest = json.loads((out / "manifest.json").read_text())
+        self.assertEqual(manifest["period"]["to"], "2026-08-01")
+        self.assertEqual(manifest["period"]["current"], "2026-08")
+        self.assertEqual(next(f for f in manifest["files"] if f["role"] == "ratings")["rows"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

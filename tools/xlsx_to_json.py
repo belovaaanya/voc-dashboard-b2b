@@ -50,7 +50,7 @@ def reject_unrepresentable(extract: Extract) -> None:
     problems = []
     for rating in extract.ratings:
         where = f"{rating.sheet}:{rating.row}"
-        if type(rating.mark) is not int or rating.mark not in MARKS:
+        if rating.mark is not None and (type(rating.mark) is not int or rating.mark not in MARKS):
             problems.append(f"{where}: MARK1_VALUE = {rating.mark!r}")
         if rating.appeal_date is None:
             problems.append(f"{where}: пустой или нечитаемый APPEAL_DATE")
@@ -69,6 +69,8 @@ def reject_unrepresentable(extract: Extract) -> None:
             + ("\n  …" if len(problems) > 10 else "")
             + "\nполный разбор — python3 tools/check_data.py"
         )
+    if not any(rating.mark is not None for rating in extract.ratings):
+        raise ConversionError("в выгрузке нет заполненных оценок MARK1_VALUE / mark1")
 
 
 def build_ratings(extract: Extract) -> list[dict]:
@@ -86,6 +88,7 @@ def build_ratings(extract: Extract) -> list[dict]:
             "operations": rating.operations,
         }
         for rating in extract.ratings
+        if rating.mark is not None
     ]
 
 
@@ -94,6 +97,8 @@ def build_ratings(extract: Extract) -> list[dict]:
 def build_verbatim(extract: Extract) -> dict:
     items = {}
     for rating in extract.ratings:
+        if rating.mark is None:
+            continue
         if rating.client_comment or rating.oslk_expertise_name:
             items[rating.voc_ccode] = {
                 "client_comment": rating.client_comment,
@@ -271,7 +276,7 @@ def main() -> int:
     files[1]["rows"] = len(verbatim["items"])
     files[2]["rows"] = sum(len(mapping) for mapping in reference["operations"].values())
 
-    dates = sorted(rating.appeal_date for rating in extract.ratings)
+    dates = sorted(rating.appeal_date for rating in extract.ratings if rating.mark is not None)
     manifest = {
         "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "source": arguments.source.name,
