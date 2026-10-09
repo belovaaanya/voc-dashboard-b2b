@@ -40,9 +40,6 @@ test('SUM-5 renderer SHOULD use shared damage and actual slice anomalies', () =>
 
 test('SUM-6 Figma composition SHOULD expose AI marker, two signal tones and focus feedback', () => {
   const source = read('site/js/blocks/conclusion.js');
-  assert.match(source, /ai: Boolean\(conclusion\.events\[0\]\?\.comment\)/);
-  assert.match(source, /summaryRow\('positive'/);
-  assert.match(source, /summaryRow\('negative'/);
   assert.match(source, /summary-row tone--\$\{tone\}/);
   assert.match(source, /tabindex/);
   assert.match(source, /aria-label/);

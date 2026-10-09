@@ -12,7 +12,7 @@
 
 .summary-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-3);
   min-width: 0;
   min-height: var(--space-8);
@@ -47,6 +47,25 @@
 
 .summary-row__factors {
   color: var(--tone);
+}
+
+.summary-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0;
+  margin: var(--space-2) 0 0;
+  list-style: none;
+}
+
+.summary-group__title {
+  color: var(--tone);
+}
+
+.summary-note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-text);
 }
 
 .summary-unavailable {

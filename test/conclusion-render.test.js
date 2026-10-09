@@ -43,16 +43,16 @@ test('summary renders current-period damage and real anomaly without previous-pe
 });
 
 test('summary includes only matching agent comments, marks AI conditionally, and has accessible event rows', () => {
-  const rows = history();
+  const rows = history().map(row => ({ ...row, mark: row.segment === 'СБ' ? row.appeal_date === '2026-05-04' ? 5 : 3 : row.mark }));
   const ctx = context(rows, '2026-05-04', '2026-05-04');
-  const event = insightsOf(ctx)[0];
+  const event = insightsOf(ctx).find(event => event.direction === 'below');
   assert.ok(event);
   const reference = { insights: [{ date: event.date, channel: event.channel, metric: event.metric,
     dimension: event.dimension, item: event.key, value: tableValue(event), comment: 'Синтетический вывод', importance: 'high' }] };
   const withAnswer = render(context([...rows], '2026-05-04', '2026-05-04', {}, reference));
   assert.match(withAnswer.content.textContent, /Синтетический вывод/);
   assert.equal(withAnswer.head.ai, true);
-  assert.equal(withAnswer.content.children.at(-1).getAttribute('role'), 'img');
+  assert.equal(withAnswer.content.children.at(-1).getAttribute('role'), 'group');
   const filtered = render(context([...rows], '2026-05-04', '2026-05-04', { segment: ['ММБ'] }, reference));
   assert.doesNotMatch(filtered.content.textContent, /Синтетический вывод/);
   assert.equal(filtered.head.ai, false);
@@ -64,4 +64,21 @@ test('summary distinguishes no history and empty data without claiming no anomal
   const empty = render(context(fresh, '2026-06-01', '2026-06-02'));
   assert.ok(empty.state);
   assert.equal(empty.content, undefined);
+});
+
+test('summary groups insights into at most two types with only vertical arrows', () => {
+  const rows = history().map(row => ({ ...row, mark: row.segment === 'СБ' ? row.appeal_date === '2026-05-04' ? 5 : 3 : row.mark }));
+  const result = render(context(rows, '2026-05-04', '2026-05-04'));
+  const groups = result.content.children;
+  assert.equal(groups.length, 2);
+  for (const group of groups) {
+    assert.equal(group.getAttribute('role'), 'group');
+    const items = group.querySelectorAll('.summary-insight');
+    assert.ok(items.length >= 1 && items.length <= 3);
+    const paths = group.querySelector('.summary-row__icon').children[0].children.map(path => path.getAttribute('d'));
+    assert.deepEqual(paths, group.getAttribute('aria-label') === 'Рост'
+      ? ['M8 12V4', 'M4.5 7.5 8 4l3.5 3.5']
+      : ['M8 4v8', 'M4.5 8.5 8 12l3.5-3.5']);
+  }
+  assert.deepEqual(groups.map(group => group.getAttribute('aria-label')), ['Рост', 'Снижение']);
 });
