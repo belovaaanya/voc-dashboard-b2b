@@ -25,6 +25,39 @@ RATING_COLUMNS = [
     "problem",
 ]
 
+RATING_ALIASES = {
+    "VOC_CCODE": "vocid",
+    "APPEAL_DATE": "appealtime",
+    "ANSWER_DATE": "answertime1",
+    "CHANNEL_NAME": "channelname",
+    "CLIENTSEGMENT_CCODE": "customersegment",
+    "OPERATION_NAME": "operation",
+    "MARK1_VALUE": "mark1",
+    "CLIENT_COMMENT": "result_client_comment",
+    "OSLK_EXPERTISE_NAME": "result_oslk_expertise_name",
+    "problem": "suggested_replacement",
+}
+OPTIONAL_RATING_COLUMNS = [
+    "categorygroup_main_name", "categoryname_main_name", "device_os",
+    "device_application_version", "role_name_10",
+]
+COLUMN_NAMES = {name: name for name in RATING_COLUMNS + OPTIONAL_RATING_COLUMNS}
+COLUMN_NAMES.update({alias: name for name, alias in RATING_ALIASES.items()})
+COLUMN_NAMES.update({
+    "app_os_version": "device_application_version",
+    "role_name": "role_name_10",
+    "тип проблемы": "problem_type",
+})
+CHANNEL_ALIASES = {
+    "ЮЛ: Мобильное приложение (АБМ)": "АБМ",
+    "ЮЛ: Интернет-банк": "НИБ",
+}
+ROLE_ALIASES = {
+    "БУХГАЛТЕР": "бухгалтер", "ACCOUNTANT": "бухгалтер",
+    "LPR": "Альфа-Босс", "ALFA_BOSS": "Альфа-Босс",
+    "ENTREPRENEUR": "предприниматель",
+}
+
 DICTIONARY_SHEET_PREFIX = "Справочник "
 DICTIONARY_COLUMNS = ["триггер", "КП", "продукт"]
 
@@ -49,7 +82,7 @@ LABEL_DIMENSIONS = {
 
 OPERATION_SEPARATOR = ";"
 
-SEGMENTS = ["ММБ", "СБ", "КИБ"]
+SEGMENTS = ["ММБ", "СБ", "СКБ", "КИБ"]
 MARKS = [1, 2, 3, 4, 5]
 
 
@@ -73,6 +106,11 @@ class Rating:
     domain: str | None
     problem_type: str | None
     problem: str | None
+    categorygroup_main_name: str | None = None
+    categoryname_main_name: str | None = None
+    device_os: str | None = None
+    device_application_version: str | None = None
+    role: str | None = None
 
     @property
     def operations(self) -> list[str]:
@@ -141,10 +179,34 @@ def as_date(value: object) -> date | None:
     text = as_text(value)
     if text is None:
         return None
-    try:
-        return date.fromisoformat(text[:10])
-    except ValueError:
+    for parser in (date.fromisoformat, datetime.fromisoformat):
+        try:
+            parsed = parser(text)
+            return parsed.date() if isinstance(parsed, datetime) else parsed
+        except ValueError:
+            pass
+    for pattern in ("%d.%m.%Y %H:%M:%S", "%d.%m.%Y"):
+        try:
+            return datetime.strptime(" ".join(text.split()), pattern).date()
+        except ValueError:
+            pass
+    return None
+
+
+def as_channel(value: object) -> str:
+    text = as_text(value) or ""
+    return CHANNEL_ALIASES.get(text, text)
+
+
+def as_role(value: object) -> str | None:
+    text = as_text(value)
+    if text is None:
         return None
+    if text in ROLE_ALIASES.values():
+        return text
+    if text.upper() not in ROLE_ALIASES:
+        raise SchemaError(f"неизвестная роль: {text!r}")
+    return ROLE_ALIASES[text.upper()]
 
 
 def _header(sheet) -> list[str | None]:
@@ -162,6 +224,16 @@ def load(path: str | Path) -> Extract:
     plan: list[PlanRow] = []
     labels: list[LabelRow] = []
 
+    try:
+        _read_workbook(workbook, ratings, dictionaries, plan, labels)
+    finally:
+        workbook.close()
+    if not ratings:
+        raise SchemaError("в выгрузке нет ни одного листа оценок")
+    return Extract(ratings, dictionaries, plan, labels)
+
+
+def _read_workbook(workbook, ratings, dictionaries, plan, labels):
     for sheet in workbook.worksheets:
         header = _header(sheet)
         name = sheet.title
@@ -175,18 +247,8 @@ def load(path: str | Path) -> Extract:
             _require_header(name, header, DICTIONARY_COLUMNS)
             channel = name[len(DICTIONARY_SHEET_PREFIX):].strip()
             dictionaries[channel] = _read_dictionary(sheet)
-        elif header[: len(RATING_COLUMNS)] == RATING_COLUMNS:
-            ratings.extend(_read_ratings(sheet))
         else:
-            raise SchemaError(
-                f"лист «{name}»: не лист оценок, не «{DICTIONARY_SHEET_PREFIX}<канал>», "
-                f"не «{PLAN_SHEET}», не «{LABELS_SHEET}»; колонки: {header}"
-            )
-
-    workbook.close()
-    if not ratings:
-        raise SchemaError("в выгрузке нет ни одного листа оценок")
-    return Extract(ratings, dictionaries, plan, labels)
+            ratings.extend(_read_ratings(sheet, _rating_positions(name, header)))
 
 
 def _require_header(sheet_name: str, header: list[str | None], expected: list[str]) -> None:
@@ -196,26 +258,46 @@ def _require_header(sheet_name: str, header: list[str | None], expected: list[st
         )
 
 
-def _read_ratings(sheet):
+def _rating_positions(sheet_name, header) -> dict[str, int]:
+    positions = {}
+    for index, written in enumerate(header):
+        canonical = COLUMN_NAMES.get(written)
+        if canonical is None:
+            continue
+        if canonical in positions:
+            raise SchemaError(f"лист «{sheet_name}»: повтор колонки {canonical!r} ({written!r})")
+        positions[canonical] = index
+    missing = set(RATING_COLUMNS) - positions.keys()
+    if missing:
+        raise SchemaError(f"лист «{sheet_name}»: нет обязательных колонок {sorted(missing)}")
+    return positions
+
+
+def _read_ratings(sheet, positions):
     for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
         if row is None or all(cell is None for cell in row):
             continue
-        cells = list(row) + [None] * (len(RATING_COLUMNS) - len(row))
+        cells = {name: row[index] if index < len(row) else None for name, index in positions.items()}
         yield Rating(
             sheet=sheet.title,
             row=number,
-            voc_ccode=as_text(cells[0]) or "",
-            appeal_date=as_date(cells[1]),
-            answer_date=as_date(cells[2]),
-            channel=as_text(cells[3]) or "",
-            segment=as_text(cells[4]) or "",
-            operation_name=as_text(cells[5]) or "",
-            mark=cells[6],
-            client_comment=as_text(cells[7]),
-            oslk_expertise_name=as_text(cells[8]),
-            domain=as_text(cells[9]),
-            problem_type=as_text(cells[10]),
-            problem=as_text(cells[11]),
+            voc_ccode=as_text(cells["VOC_CCODE"]) or "",
+            appeal_date=as_date(cells["APPEAL_DATE"]),
+            answer_date=as_date(cells["ANSWER_DATE"]),
+            channel=as_channel(cells["CHANNEL_NAME"]),
+            segment=as_text(cells["CLIENTSEGMENT_CCODE"]) or "",
+            operation_name=as_text(cells["OPERATION_NAME"]) or "",
+            mark=None if as_text(cells["MARK1_VALUE"]) is None else cells["MARK1_VALUE"],
+            client_comment=as_text(cells["CLIENT_COMMENT"]),
+            oslk_expertise_name=as_text(cells["OSLK_EXPERTISE_NAME"]),
+            domain=as_text(cells["domain"]),
+            problem_type=as_text(cells["problem_type"]),
+            problem=as_text(cells["problem"]),
+            categorygroup_main_name=as_text(cells.get("categorygroup_main_name")),
+            categoryname_main_name=as_text(cells.get("categoryname_main_name")),
+            device_os=as_text(cells.get("device_os")),
+            device_application_version=as_text(cells.get("device_application_version")),
+            role=as_role(cells.get("role_name_10")),
         )
 
 
@@ -236,7 +318,7 @@ def _read_plan(sheet):
         cells = list(row) + [None] * (len(PLAN_COLUMNS) - len(row))
         yield PlanRow(
             row=number,
-            channel=as_text(cells[0]) or "",
+            channel=as_channel(cells[0]),
             segment=as_text(cells[1]),
             period_from=as_date(cells[2]),
             period_to=as_date(cells[3]),
