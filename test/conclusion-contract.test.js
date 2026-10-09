@@ -26,19 +26,21 @@ test('SUM-4 positive control: missing renderer MUST fail the registry guard', ()
   assert.throws(() => assertSummaryRenderer(MAIN.replace(/render: renderConclusion/, 'render: missing')));
 });
 
-test('SUM-5 renderer SHOULD use the shared contribution methodology and labels', () => {
+test('SUM-5 renderer SHOULD use shared damage and actual slice anomalies', () => {
   const source = read('site/js/blocks/conclusion.js');
   assert.match(source, /buildConclusion/);
   assert.match(source, /DIMENSIONS/);
   assert.match(source, /context\.label/);
   assert.match(source, /formatImpact/);
+  assert.match(source, /insightsOf\(context\)/);
+  assert.doesNotMatch(source, /context\.previousSlice/);
   assert.doesNotMatch(source, /\.filter\(|\.reduce\(|\.mark\b|toFixed|Intl\.|toLocaleString/);
   assert.doesNotMatch(source, /АЗОН|Лояльност|Выписк|Платеж/);
 });
 
 test('SUM-6 Figma composition SHOULD expose AI marker, two signal tones and focus feedback', () => {
   const source = read('site/js/blocks/conclusion.js');
-  assert.match(source, /ai: true/);
+  assert.match(source, /ai: Boolean\(conclusion\.events\[0\]\?\.comment\)/);
   assert.match(source, /summaryRow\('positive'/);
   assert.match(source, /summaryRow\('negative'/);
   assert.match(source, /summary-row tone--\$\{tone\}/);

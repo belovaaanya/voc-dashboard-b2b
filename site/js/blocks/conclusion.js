@@ -3,18 +3,19 @@ import { buildConclusion } from '../conclusions.js';
 import { DIMENSIONS } from '../dimensions.js';
 import { element } from '../dom.js';
 import { icon } from '../icons.js';
-import { formatImpact } from '../format.js';
+import { formatDate, formatImpact } from '../format.js';
 import { roundImpact } from '../round.js';
+import { insightText, insightsOf, noAnomaliesText } from './insights.js';
 
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
 
 function factorNames(items, context) {
-  return items.map(({ key }) => context.label('trigger', key));
+  return items.map(({ key, damage }) => `${context.label('trigger', key)} (${formatImpact(roundImpact(damage))})`);
 }
 
 function detail(items, context) {
   return items
-    .map((item) => `${context.label('trigger', item.key)} ${formatImpact(roundImpact(item.impact))}`)
+    .map((item) => `${context.label('trigger', item.key)} ${formatImpact(roundImpact(item.damage))}`)
     .join('; ');
 }
 
@@ -25,15 +26,15 @@ function directionIcon(name) {
   return box;
 }
 
-function summaryRow(tone, items, context) {
+function summaryRow(tone, items, context, equalDamage) {
   const names = factorNames(items, context).join(', ');
-  const prefix = tone === 'positive' ? 'Рост поддерживают: ' : 'VOC снижают: ';
+  const prefix = tone === 'positive' ? 'Минимальный ущерб: ' : equalDamage ? 'Одинаковый ущерб: ' : 'Максимальный ущерб: ';
   const caption = `${prefix}${names}`;
   const row = element('div', `summary-row tone--${tone}`);
   row.setAttribute('tabindex', '0');
   row.setAttribute('role', 'img');
-  row.setAttribute('aria-label', `${caption}. Вклад: ${detail(items, context)}`);
-  row.title = `${caption} · ${detail(items, context)}`;
+  row.setAttribute('aria-label', `${caption}. Damage: ${detail(items, context)}`);
+  row.title = `${caption} · Damage: ${detail(items, context)}`;
 
   const copy = element('span', 'summary-row__text');
   copy.append(element('span', 'summary-row__prefix', prefix), element('span', 'summary-row__factors', names));
@@ -41,19 +42,17 @@ function summaryRow(tone, items, context) {
   return row;
 }
 
-function comparisonUnavailable() {
-  const state = element('div', 'summary-unavailable');
-  state.setAttribute('role', 'status');
-  state.append(
-    element('p', 'state__title', 'Нет данных предыдущего периода'),
-    element('p', 'state__detail', 'Выберите период, для которого доступно сравнение.'),
-  );
-  return state;
-}
-
-function flatConclusion() {
-  const row = element('div', 'summary-row tone--neutral');
-  row.append(directionIcon('trend-flat'), element('span', 'summary-row__text', 'VOC без заметных факторов изменения'));
+function eventRow(event, context) {
+  const text = event ? insightText(event, context) : null;
+  const caption = event
+    ? `${formatDate(event.date)} · ${text.title} · ${event.dimension === 'channel' ? 'Выбранный срез' : context.label(event.dimension, event.key)} · ${text.value}${text.comment ? ` · ${text.comment}` : ''}`
+    : noAnomaliesText(context)[0];
+  const row = element('div', `summary-row tone--${event?.tone ?? 'neutral'}`);
+  row.setAttribute('tabindex', '0');
+  row.setAttribute('role', 'img');
+  row.setAttribute('aria-label', caption);
+  row.title = event ? `${caption} · ${text.detail}` : noAnomaliesText(context)[1];
+  row.append(directionIcon('trend-flat'), element('span', 'summary-row__text', caption));
   return row;
 }
 
@@ -63,17 +62,12 @@ export function renderConclusion(block, context) {
     block.setState(EMPTY);
     return;
   }
-  if (context.previousSlice.length === 0) {
-    block.setContent(comparisonUnavailable());
-    return;
-  }
-
   const project = (row) => TRIGGER.values(row, context.reference);
-  const conclusion = buildConclusion(context.previousSlice, context.slice, project);
+  const conclusion = buildConclusion(context.slice, project, insightsOf(context));
   const list = element('div', 'summary-list');
   if (conclusion.positive.length) list.append(summaryRow('positive', conclusion.positive, context));
-  if (conclusion.negative.length) list.append(summaryRow('negative', conclusion.negative, context));
-  if (!list.childElementCount) list.append(flatConclusion());
-  block.setHead({ ai: true });
+  if (conclusion.negative.length) list.append(summaryRow('negative', conclusion.negative, context, conclusion.equalDamage));
+  list.append(eventRow(conclusion.events[0], context));
+  block.setHead({ ai: Boolean(conclusion.events[0]?.comment) });
   block.setContent(list);
 }

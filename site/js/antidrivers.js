@@ -46,7 +46,7 @@ export function buildHeatmap(ratings, period, scale, project, keys) {
 }
 
 /** `D-46`: VOC интервала минус VOC с оценками элемента, поднятыми до высшей; `voc_ccode` уникален. */
-function damageOf(group, intervalSize) {
+export function damageOf(group, intervalSize) {
   if (intervalSize === 0) return null;
   return group ? (group.mentions * (group.voc - TOP_MARK)) / intervalSize : 0;
 }

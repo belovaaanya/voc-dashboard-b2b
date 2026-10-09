@@ -3,36 +3,52 @@ import assert from 'node:assert/strict';
 
 import { buildConclusion } from '../site/js/conclusions.js';
 import { rating } from './helpers/ratings.js';
+import { buildHeatmap } from '../site/js/antidrivers.js';
+import { describeAnomaly } from '../site/js/insights.js';
 
 const byOperations = (row) => row.operations;
 const on = (date, mark, operation) => rating({ appeal_date: date, mark, operations: [operation] });
 
-test('SUM-1 conclusion SHOULD keep strongest positive and negative factors from one decomposition (V-16)', () => {
-  const previous = [on('2026-04-01', 5, 'А'), on('2026-04-01', 3, 'Б')];
-  const current = [on('2026-05-01', 4, 'А'), on('2026-05-01', 4, 'Б')];
-  const result = buildConclusion(previous, current, byOperations);
-
-  assert.deepEqual(result.positive.map(({ key }) => key), ['Б']);
-  assert.deepEqual(result.negative.map(({ key }) => key), ['А']);
-  assert.ok(result.positive.every(({ impact }) => impact > 0));
-  assert.ok(result.negative.every(({ impact }) => impact < 0));
+const rowsFor = (n, mark, key) => Array.from({ length: n }, () => on('2026-05-01', mark, key));
+test('summary selects minimum and maximum damage over the whole slice, accounting for volume', () => {
+  const rows = [...rowsFor(100, 4, 'Массовая'), ...rowsFor(1, 1, 'Редкая'), ...rowsFor(5, 5, 'Лучшая')];
+  const result = buildConclusion(rows, byOperations);
+  assert.deepEqual(result.positive.map(x => x.key), ['Лучшая']);
+  assert.deepEqual(result.negative.map(x => x.key), ['Массовая']);
+  assert.equal(result.negative[0].damage, -100 / 106);
+  assert.equal(buildConclusion(rows.slice(100), byOperations).negative[0].key, 'Редкая');
 });
 
-test('SUM-2 conclusion SHOULD limit and sort both directions by absolute influence', () => {
-  const previous = [on('2026-04-01', 3, 'А'), on('2026-04-01', 3, 'Б'), on('2026-04-01', 3, 'В')];
-  const current = [on('2026-05-01', 5, 'А'), on('2026-05-01', 4, 'Б'), on('2026-05-01', 1, 'В')];
-  const result = buildConclusion(previous, current, byOperations, 1);
-
-  assert.equal(result.positive.length, 1);
-  assert.equal(result.negative.length, 1);
-  assert.equal(result.positive[0].key, 'А');
-  assert.equal(result.negative[0].key, 'В');
+test('summary shares heatmap damage for multi-operation ratings and unlabelled rows', () => {
+  const rows = [rating({ mark: 1, operations: ['А', 'А', 'Б'] }), rating({ mark: 3, operations: [] })];
+  const result = buildConclusion(rows, byOperations);
+  const map = buildHeatmap(rows, { from: '2026-05-01', to: '2026-05-01' }, 'day', byOperations, ['А', 'Б', 'Без разметки']);
+  for (const item of [...result.positive, ...result.negative]) {
+    assert.equal(item.damage, map.rows.find(row => row.key === item.key).cells[0].damage);
+  }
+  assert.deepEqual(result.negative.map(x => x.key), ['А', 'Б']);
+  assert.equal(result.positive[0].key, 'Без разметки');
 });
 
-test('SUM-3 conclusion SHOULD not invent factors without a comparison', () => {
-  const result = buildConclusion([], [on('2026-05-01', 5, 'А')], byOperations);
+test('summary handles equal damage, perfect ratings, limits and empty data without invented contrasts', () => {
+  const equal = buildConclusion([...rowsFor(1, 3, 'А'), ...rowsFor(1, 3, 'Б')], byOperations);
+  assert.equal(equal.equalDamage, true);
+  assert.deepEqual(equal.positive, []);
+  const perfect = buildConclusion([...rowsFor(1, 5, 'А'), ...rowsFor(1, 5, 'Б')], byOperations, [], 1);
+  assert.equal(perfect.positive.length, 1);
+  assert.deepEqual(perfect.negative, []);
+  const empty = buildConclusion([], byOperations);
+  assert.deepEqual(empty.positive, []);
+  assert.deepEqual(empty.negative, []);
+});
 
-  assert.equal(result.delta, null);
-  assert.deepEqual(result.positive, []);
-  assert.deepEqual(result.negative, []);
+test('summary selects the calendar priority anomaly and preserves matched agent comments', () => {
+  const make = (overrides) => describeAnomaly({ date: '2026-05-04', channel: 'АБМ', metric: 'voc', dimension: 'channel', key: 'АБМ', value: 4, direction: 'above', deviation: 3, planStatus: 'in', ...overrides });
+  const neutral = make({ metric: 'frequency', value: 100 });
+  const critical = make({ direction: 'below', planStatus: 'below', importance: 'high', comment: 'Тестовый комментарий' });
+  const events = [neutral, critical];
+  const result = buildConclusion(rowsFor(1, 5, 'А'), byOperations, events);
+  assert.equal(result.events[0], critical);
+  assert.equal(result.events[0].comment, 'Тестовый комментарий');
+  assert.deepEqual(events, [neutral, critical]);
 });
