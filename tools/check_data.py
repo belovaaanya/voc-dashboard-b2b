@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import calendar
 import sys
+import warnings
 from collections import Counter, defaultdict
 from datetime import date
 from fractions import Fraction
@@ -119,7 +120,7 @@ def check_channel_sheets(extract: Extract) -> list[str]:
     return problems
 
 
-def check_required_fields(extract: Extract) -> list[str]:
+def check_required_fields(extract: Extract, *, local=False) -> list[str]:
     problems = []
     for rating in extract.ratings:
         where = f"{rating.sheet}:{rating.row}"
@@ -129,7 +130,7 @@ def check_required_fields(extract: Extract) -> list[str]:
             problems.append(f"{where}: пустой или нечитаемый APPEAL_DATE")
         if not rating.channel:
             problems.append(f"{where}: пустой CHANNEL_NAME")
-        if rating.segment not in SEGMENTS + ["", "нет пина"]:
+        if not local and rating.segment not in SEGMENTS + ["", "нет пина"]:
             problems.append(f"{where}: CLIENTSEGMENT_CCODE = «{rating.segment}»")
         if not rating.operations:
             problems.append(f"{where}: пустой OPERATION_NAME")
@@ -197,7 +198,7 @@ def check_dictionary_join(extract: Extract) -> list[str]:
     ]
 
 
-def check_plan_rows(extract: Extract) -> list[str]:
+def check_plan_rows(extract: Extract, *, local=False) -> list[str]:
     """Строка плана обязана быть заполнена целиком и осмысленно.
 
     Выход факта за коридор ошибкой не является — это штатное состояние
@@ -215,7 +216,7 @@ def check_plan_rows(extract: Extract) -> list[str]:
             continue
         if row.minimum > row.maximum:
             problems.append(f"plan:{row.row}: min {row.minimum} больше max {row.maximum}")
-        if row.segment is not None and row.segment not in SEGMENTS:
+        if not local and row.segment is not None and row.segment not in SEGMENTS:
             problems.append(f"plan:{row.row}: сегмент «{row.segment}»")
         if row.channel not in extract.channels:
             problems.append(f"plan:{row.row}: канал «{row.channel}» не встречается в оценках")
@@ -747,8 +748,22 @@ SAMPLE_CHECKS = [
 
 ALL_CHECKS = dict(EXTRACT_CHECKS + SAMPLE_CHECKS)
 
+# Только статический текст: подробные сообщения проверок содержат значения ячеек.
+SAFE_HINTS = {
+    "channel-sheet": "Имя листа должно совпадать с каналом; нужен справочник канала.",
+    "required-fields": "Проверьте VOC_CCODE, APPEAL_DATE, CHANNEL_NAME, CLIENTSEGMENT_CCODE и OPERATION_NAME.",
+    "ccode-unique": "Повторяются VOC_CCODE; идентификатор оценки должен быть уникальным.",
+    "mark-range": "MARK1_VALUE / mark1 должен быть целым числом 1–5 или пустым.",
+    "distribution": "Оценки 1–5 не покрывают все заполненные оценки.",
+    "unmapped-trigger": "Есть операции без пары в справочнике своего канала.",
+    "plan-rows": "Проверьте канал, сегмент, даты и числовые min/max в plan.",
+    "labels": "Проверьте измерения и коды в labels; пары должны быть уникальными.",
+    "insight-rows": "Проверьте структуру и ключи ответов в insights.",
+    "device-os": "device_os должен быть пустым, and / Android или ios / iOS.",
+}
 
-def run(extract: Extract, checks: list[tuple[str, object]]) -> list[str]:
+
+def run(extract: Extract, checks: list[tuple[str, object]], *, safe_report=False) -> list[str]:
     """Прогоняет проверки и печатает по строке на каждую.
 
     Исключение внутри проверки — это её провал, а не конец отчёта: иначе одна
@@ -757,16 +772,22 @@ def run(extract: Extract, checks: list[tuple[str, object]]) -> list[str]:
     failed = []
     for code, check in checks:
         try:
-            problems = check(extract)
+            with warnings.catch_warnings():
+                if safe_report:
+                    warnings.simplefilter("ignore")
+                problems = check(extract)
         except Exception as error:  # noqa: BLE001 — диагноз важнее типа ошибки
             problems = [f"проверка не выполнилась: {type(error).__name__}: {error}"]
         if problems:
             failed.append(code)
             print(f"ОШИБКА  {code}")
-            for problem in problems[:10]:
-                print(f"        {problem}")
-            if len(problems) > 10:
-                print(f"        … ещё {len(problems) - 10}")
+            if safe_report:
+                print(f"        {SAFE_HINTS.get(code, 'Нарушен инвариант сэмпла; см. docs/data-model.md §9.')}")
+            else:
+                for problem in problems[:10]:
+                    print(f"        {problem}")
+                if len(problems) > 10:
+                    print(f"        … ещё {len(problems) - 10}")
         else:
             print(f"ОК      {code}")
     return failed
@@ -775,27 +796,56 @@ def run(extract: Extract, checks: list[tuple[str, object]]) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
+    parser.add_argument("--local", action="store_true", help="импорт реальной книги: одна оценка с несколькими метками, разрезы из данных")
+    parser.add_argument(
+        "--safe-report", action="store_true",
+        help="печатать только коды и статические подсказки, без значений ячеек",
+    )
     parser.add_argument(
         "--sample",
         action="store_true",
         help="дополнительно проверить обещания синтетического сэмпла (data-model §9)",
     )
     arguments = parser.parse_args()
+    if arguments.local and arguments.sample:
+        parser.error("--local и --sample взаимоисключающие")
 
     try:
-        extract = load(arguments.source)
+        with warnings.catch_warnings():
+            if arguments.safe_report:
+                warnings.simplefilter("ignore")
+            extract = load(arguments.source, local=arguments.local)
     except SchemaError as error:
-        print(f"ОШИБКА  schema\n        {error}")
+        print("ОШИБКА  schema")
+        print("        Проверьте листы, обязательные колонки и наличие строк оценок."
+              if arguments.safe_report else f"        {error}")
         print("\nвыгрузка не соответствует docs/data-model.md §3", file=sys.stderr)
         return 1
+    except Exception as error:
+        if not arguments.safe_report:
+            raise
+        print(f"ОШИБКА  load-{type(error).__name__}", file=sys.stderr)
+        return 1
     print(f"ОК      schema")
-    print(f"{arguments.source}: {len(extract.ratings)} оценок, каналы {extract.channels}")
+    if not arguments.safe_report:
+        print(f"{arguments.source}: {len(extract.ratings)} оценок, каналы {extract.channels}")
 
     print("\n-- выгрузка --")
-    failed = run(extract, EXTRACT_CHECKS)
+    checks = EXTRACT_CHECKS
+    for code in extract.import_warnings:
+        print(f"ПРЕДУПРЕЖДЕНИЕ  {code}")
+    if arguments.local:
+        for code, check in (("import-extra-segment", lambda e: any(r.segment not in SEGMENTS + ["", "нет пина"] for r in e.ratings)),
+                            ("import-extra-os", check_device_os), ("import-unmapped", check_dictionary_join)):
+            if check(extract):
+                print(f"ПРЕДУПРЕЖДЕНИЕ  {code}")
+        checks = [(code, (lambda e: check_required_fields(e, local=True)) if code == "required-fields"
+                   else (lambda e: check_plan_rows(e, local=True)) if code == "plan-rows" else check)
+                  for code, check in EXTRACT_CHECKS if code not in {"unmapped-trigger", "device-os"}]
+    failed = run(extract, checks, safe_report=arguments.safe_report)
     if arguments.sample:
         print("\n-- сэмпл (data-model §9) --")
-        failed += run(extract, SAMPLE_CHECKS)
+        failed += run(extract, SAMPLE_CHECKS, safe_report=arguments.safe_report)
 
     if failed:
         print(

@@ -13,6 +13,8 @@
   триггеров одной оценки могут сойтись в один продукт (data-model §5.2).
 */
 
+import { annotationValues } from './annotations.js';
+
 function viaReference(row, reference, field) {
   const mapping = reference?.operations?.[row.channel];
   if (!mapping) return [];
@@ -56,7 +58,7 @@ export const DIMENSIONS = [
     key: 'domain',
     title: 'ФО',
     allCaption: 'Все ФО',
-    values: (row) => [row.domain],
+    values: (row) => annotationValues(row, 'domain'),
   },
   {
     key: 'role',
@@ -96,4 +98,13 @@ export function channelsOf(rows) {
     if (row.channel) channels.add(row.channel);
   }
   return [...channels].sort((a, b) => a.localeCompare(b, 'ru'));
+}
+
+/* D-59: три плитки, остальные сегменты остаются в данных и фильтрах. */
+export function metricSegments(rows) {
+  const counts = new Map(['ММБ', 'СКБ', 'КИБ'].map((code) => [code, 0]));
+  for (const row of rows) {
+    if (counts.has(row.segment)) counts.set(row.segment, counts.get(row.segment) + 1);
+  }
+  return [...counts.keys()].sort((left, right) => counts.get(right) - counts.get(left));
 }

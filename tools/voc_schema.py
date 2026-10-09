@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime
 from pathlib import Path
 
@@ -127,6 +127,8 @@ class Rating:
     device_os: str | None = None
     app_version: str | None = None
     role: str | None = None
+    # Несколько строк разметки одного факта.
+    annotations: tuple[tuple[str | None, str | None, str | None], ...] = ()
 
     @property
     def operations(self) -> list[str]:
@@ -172,6 +174,7 @@ class Extract:
     plan: list[PlanRow]
     labels: list[LabelRow]
     insights: list[InsightRow] = field(default_factory=list)
+    import_warnings: list[str] = field(default_factory=list)
 
     @property
     def channels(self) -> list[str]:
@@ -244,7 +247,7 @@ def _header(sheet) -> list[str | None]:
     return []
 
 
-def load(path: str | Path) -> Extract:
+def load(path: str | Path, *, local=False) -> Extract:
     from openpyxl import load_workbook
 
     workbook = load_workbook(path, read_only=True, data_only=True)
@@ -260,7 +263,52 @@ def load(path: str | Path) -> Extract:
         workbook.close()
     if not ratings:
         raise SchemaError("в выгрузке нет ни одного листа оценок")
-    return Extract(ratings, dictionaries, plan, labels, insights)
+    extract = Extract(ratings, dictionaries, plan, labels, insights)
+    return prepare_import(extract, local=local)
+
+
+def prepare_local(extract: Extract) -> Extract:
+    return prepare_import(extract, local=True)
+
+
+def prepare_import(extract: Extract, *, local=False) -> Extract:
+    """Один VOC_CCODE — один факт; разные метки сохраняются без выбора версии.
+
+    Числа, идентичность факта и тексты обязаны совпадать. Конфликт этих полей
+    нельзя разрешить порядком строк; исходную книгу функция не изменяет.
+    """
+    groups: dict[str, list[Rating]] = {}
+    for rating in extract.ratings:
+        if not local or rating.mark is not None:
+            groups.setdefault(rating.voc_ccode, []).append(rating)
+    if local and not groups:
+        raise SchemaError("no-filled-ratings: в выгрузке нет заполненных оценок")
+    compare = [item.name for item in fields(Rating)
+               if item.name not in {"row", "domain", "problem_type", "problem", "annotations", "answer_date"}]
+    ratings = []
+    notices = list(extract.import_warnings)
+    for rows in groups.values():
+        first = rows[0]
+        if any(type(row.mark) is not type(first.mark)
+               or any(getattr(row, name) != getattr(first, name) for name in compare) for row in rows[1:]):
+            raise SchemaError("duplicate-fact-conflict: повтор VOC_CCODE содержит разные факты или тексты")
+        annotations = tuple(dict.fromkeys(
+            annotation for row in rows
+            for annotation in (row.annotations or ((row.domain, row.problem_type, row.problem),))
+            if any(annotation)
+        ))
+        if len(rows) > 1 and "import-deduplicated" not in notices:
+            notices.append("import-deduplicated")
+        if len(annotations) > 1 and "import-multiple-annotations" not in notices:
+            notices.append("import-multiple-annotations")
+        # Скаляры совместимы со старым JSON; расчёты читают все annotations.
+        primary = annotations[0] if annotations else (None, None, None)
+        ratings.append(replace(first, domain=primary[0], problem_type=primary[1], problem=primary[2], annotations=annotations))
+    channels = {rating.channel for rating in ratings}
+    plan = [row for row in extract.plan if not local or row.channel in channels]
+    if len(plan) != len(extract.plan):
+        notices.append("import-unused-plan")
+    return Extract(ratings, extract.dictionaries, plan, extract.labels, extract.insights, notices)
 
 
 def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights):

@@ -86,6 +86,8 @@ def build_ratings(extract: Extract) -> list[dict]:
             "problem_type": rating.problem_type,
             "problem": rating.problem,
             "operations": rating.operations,
+            **({"annotations": [dict(zip(("domain", "problem_type", "problem"), annotation))
+                                for annotation in rating.annotations]} if len(rating.annotations) > 1 else {}),
         }
         for rating in extract.ratings
         if rating.mark is not None
@@ -223,6 +225,7 @@ def clean_stale(directory: Path, roles: list[str], keep: set[str]) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
+    parser.add_argument("--local", action="store_true", help="импорт реальной книги с сохранением нескольких меток одной оценки")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument(
         "--allow-unmapped",
@@ -233,7 +236,7 @@ def main() -> int:
     arguments = parser.parse_args()
 
     try:
-        extract = load(arguments.source)
+        extract = load(arguments.source, local=arguments.local)
         reject_unrepresentable(extract)
     except SchemaError as error:
         print(f"выгрузка не соответствует docs/data-model.md §3: {error}", file=sys.stderr)
@@ -245,7 +248,7 @@ def main() -> int:
     unmapped = find_unmapped(extract)
     if unmapped:
         listing = "\n".join(f"  {channel}: «{trigger}»" for channel, trigger in sorted(unmapped))
-        if not arguments.allow_unmapped:
+        if not (arguments.allow_unmapped or arguments.local):
             print(
                 f"триггеры без пары в справочнике своего канала ({len(unmapped)}):\n{listing}\n"
                 "справочник отстал от выгрузки. Тихо выбросить эти строки нельзя — "
@@ -254,7 +257,10 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 1
-        print(f"несопоставленных триггеров: {len(unmapped)} → группа «{UNMAPPED_LABEL}»\n{listing}")
+        if arguments.local:
+            print("ПРЕДУПРЕЖДЕНИЕ  import-unmapped")
+        else:
+            print(f"несопоставленных триггеров: {len(unmapped)} → группа «{UNMAPPED_LABEL}»\n{listing}")
 
     if not any(rating.role for rating in extract.ratings):
         print(f"роль: в листах оценок нет значений {ROLE_COLUMN} — фильтр «Роли» скрыт (R-31)")
@@ -288,6 +294,7 @@ def main() -> int:
             **default_periods(dates[-1]),
         },
         "channels": extract.channels,
+        **({"import_profile": "local", "import_warnings": extract.import_warnings} if arguments.local else {}),
         "unmapped_operations": [
             {"channel": channel, "operation": trigger} for channel, trigger in sorted(unmapped)
         ],

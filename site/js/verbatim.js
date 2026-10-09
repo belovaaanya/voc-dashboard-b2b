@@ -1,4 +1,5 @@
 import { buildTimeSeries, sparklineScale } from './timeseries.js';
+import { annotationValues } from './annotations.js';
 
 const EMPTY_LABEL = 'Без разметки';
 
@@ -20,19 +21,23 @@ function commentFor(items, row) {
 function groupByProblem(rows) {
   const groups = new Map();
   for (const row of rows) {
-    if (!row.problem) continue;
-    const group = groups.get(row.problem) ?? [];
-    group.push(row);
-    groups.set(row.problem, group);
+    for (const problem of annotationValues(row, 'problem')) {
+      const group = groups.get(problem) ?? [];
+      group.push(row);
+      groups.set(problem, group);
+    }
   }
   return groups;
 }
 
-function dominantCategory(rows) {
+function dominantCategory(rows, problem) {
   const counts = new Map();
   for (const row of rows) {
-    const key = row.domain || row.problem_type || EMPTY_LABEL;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    const domains = annotationValues(row, 'domain', problem);
+    const categories = domains.length ? domains : annotationValues(row, 'problem_type', problem);
+    for (const key of categories.length ? categories : [EMPTY_LABEL]) {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
   }
   return [...counts.entries()]
     .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'ru'))[0]?.[0] ?? EMPTY_LABEL;
@@ -107,7 +112,7 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
     const previousShare = previous.length ? (previousCount / previous.length) * 100 : null;
     return {
       key,
-      category: dominantCategory(rows),
+      category: dominantCategory(rows, key),
       count: rows.length,
       currentShare,
       previousShare,
@@ -141,13 +146,15 @@ export function buildVerbatimRows(rows, verbatim, reference = null) {
       const expertise = textOf(item?.oslk_expertise_name);
       if (!comment && !expertise) return null;
       const os = textOf(item.device_os);
+      const domains = annotationValues(row, 'domain');
       return {
         vocCcode: row.voc_ccode,
         date: row.appeal_date,
         segment: row.segment || null,
         triggers: row.operations ?? [],
         cps: cpsOf(row, reference),
-        domain: row.domain || null,
+        domain: domains.join(' · ') || null,
+        ...(domains.length > 1 ? { domains } : {}),
         role: row.role || null,
         categoryGroup: textOf(item.category_group),
         category: textOf(item.category),
@@ -167,7 +174,7 @@ export const VERBATIM_FILTERS = [
   { key: 'segment', values: (row) => [row.segment] },
   { key: 'triggers', values: (row) => row.triggers },
   { key: 'cps', values: (row) => row.cps },
-  { key: 'domain', values: (row) => [row.domain] },
+  { key: 'domain', values: (row) => row.domains ?? [row.domain] },
   { key: 'role', values: (row) => [row.role] },
   { key: 'categoryGroup', values: (row) => [row.categoryGroup] },
   { key: 'category', values: (row) => [row.category] },

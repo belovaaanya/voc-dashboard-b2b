@@ -4,6 +4,7 @@
  */
 
 import { breakdown, UNLABELLED } from './breakdown.js';
+import { annotationValues } from './annotations.js';
 import { DIMENSIONS } from './dimensions.js';
 import { MARKS, voc } from './metrics.js';
 import { planFor, planForSlice, planStatus } from './plan.js';
@@ -41,8 +42,8 @@ const SLICES = [
 export const ANOMALY_TRACKS = [
   ...SLICES.map((slice) => ({ ...slice, metric: VOC_METRIC, range: VOC_RANGE })),
   ...SLICES.map((slice) => ({ ...slice, metric: FREQUENCY_METRIC, range: FREQUENCY_RANGE })),
-  { metric: FREQUENCY_METRIC, dimension: 'problem_type', project: (row) => [row.problem_type], range: FREQUENCY_RANGE },
-  { metric: FREQUENCY_METRIC, dimension: 'problem', project: (row) => [row.problem], range: FREQUENCY_RANGE },
+  { metric: FREQUENCY_METRIC, dimension: 'problem_type', project: (row) => annotationValues(row, 'problem_type'), range: FREQUENCY_RANGE },
+  { metric: FREQUENCY_METRIC, dimension: 'problem', project: (row) => annotationValues(row, 'problem'), range: FREQUENCY_RANGE },
 ];
 
 /** Праздники не учитываются: производственного календаря в выгрузке нет. */

@@ -169,7 +169,11 @@ function insightRow(block, context, insight, index) {
   type.append(tag(text.title, insight.tone));
   headline.append(element('span', 'insight-row__date', formatDate(insight.date)), type);
   const detail = element('span', 'insight-row__detail');
-  detail.append(element('span', 'insight-row__slice', text.detail), element('span', 'insight-row__value', text.value));
+  const value = element('span', 'insight-row__value', text.value);
+  value.title = text.value === 'VOC —'
+    ? 'За день события в этом разрезе нет оценок — VOC не рассчитывается.'
+    : 'VOC разреза за день события.';
+  detail.append(element('span', 'insight-row__slice', text.detail), value);
   const marker = element('span', 'insight-row__marker');
   marker.append(statusDot(insight.tone, 'row'));
   row.append(

@@ -21,12 +21,11 @@ import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
 import { vocSegment } from './blocks/voc-segment.js';
 import { tally } from './blocks/tally.js';
-import { availableDimensions, channelsOf, servableFilters } from './dimensions.js';
+import { availableDimensions, channelsOf, metricSegments, servableFilters } from './dimensions.js';
 import { periodFromState } from './controls.js';
 import { renderHeader } from './header.js';
 import { createLabels } from './labels.js';
 import { hasRole, loadRatings, loadReference, loadSource, loadVerbatim as loadVerbatimFile } from './loader.js';
-import { groupBy } from './metrics.js';
 import { defaultPeriod } from './period.js';
 import { createSelector } from './selection.js';
 import { revealDashboard, snapshotCards } from './motion.js';
@@ -51,13 +50,6 @@ const BLOCKS = [
   { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable },
 ];
-
-/* Порядок сегментных карточек — по числу оценок: крупный сегмент идёт первым, как в макете (D-01) */
-function segmentsByVolume(rows) {
-  return groupBy(rows.filter((row) => row.segment), (row) => row.segment)
-    .sort((left, right) => right.ratings.length - left.ratings.length)
-    .map((group) => group.key);
-}
 
 /* Шапка закреплена: прокрутка к фокусу оставляет цель под ней, если не отступить на её высоту */
 /* Local period из URL правится руками: вывернутый диапазон гасит только его, а не весь дашборд */
@@ -119,7 +111,7 @@ function main() {
       const label = createLabels(reference);
       const dimensions = availableDimensions(rows, reference);
       const channels = channelsOf(rows);
-      const segments = segmentsByVolume(rows);
+      const segments = metricSegments(rows);
       /* Период по умолчанию — из манифеста, а не из часов машины (D-41) */
       const fallbackPeriod = defaultPeriod(source.manifest.period);
       let verbatim = { status: 'idle', data: null, error: null };
