@@ -64,9 +64,9 @@ export function deltaNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.goo
   return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className, large });
 }
 
-/** Слот дельты VOC под шапкой есть всегда: без сравнения он пуст, но держит высоту — композиция карточки не перестраивается (B-07). */
-export function leadNode(value, { large = false } = {}) {
-  const node = deltaNode(value, { className: 'metric__lead', large });
+/** Слот дельты под шапкой есть всегда: без сравнения он пуст, но держит высоту — композиция карточки не перестраивается (B-07). */
+export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, large = false } = {}) {
+  const node = deltaNode(value, { shape, growth, className: 'metric__lead', large });
   if (node) return node;
   const empty = delta({ text: '\u00a0', direction: 'flat', large, className: 'metric__lead metric__lead--empty' });
   empty.setAttribute('aria-hidden', 'true');

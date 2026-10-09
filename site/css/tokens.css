@@ -93,6 +93,7 @@
   --type-display: 300 96px/1 var(--font-sans);
   --type-value: 300 48px/1 var(--font-sans);
   --type-value-sm: 300 28px/1.1 var(--font-sans);
+  --type-title: 400 14px/1.4 var(--font-sans);
   --type-text: 400 14px/1.4 var(--font-sans);
   --type-text-strong: 500 14px/1.4 var(--font-sans);
   --type-caption: 400 12px/1.4 var(--font-sans);
@@ -101,6 +102,7 @@
 
   --tracking-display: -8px;
   --tracking-value: -2px;
+  --tracking-title: 0.02em;
 
   /* Поверхность карточки и её шапки — wireframe (V-32, Figma 3204:2724, 3204:2866) */
   --color-card-border: rgba(61, 63, 67, 0.5);

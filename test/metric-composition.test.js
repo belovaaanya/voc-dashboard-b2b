@@ -52,14 +52,18 @@ test('большая карточка: объём оценок не дублир
   assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__lead', 'metric__value']);
 });
 
-test('вторая строка: точка тренда — сплошная, справа от заголовка', async () => {
+test('вторая строка: кольцо тренда справа от заголовка, дельта под ним перед значением', async () => {
   const { tally } = await import('../site/js/blocks/tally.js');
   const heads = [];
-  const block = { setHead: (head = {}) => heads.push(head), setState() {}, setContent() {} };
+  let content;
+  const block = { setHead: (head = {}) => heads.push(head), setState() {}, setContent(node) { content = node; } };
   tally('share5')(block, { slice: ratingsWithMarks([5, 5, 4]), previousSlice: ratingsWithMarks([5, 4]) });
   const { marker, note } = heads.at(-1);
   assert.equal(marker, undefined);
-  assert.ok(classes(note).includes('status-dot--row') && classes(note).includes('tone--positive'), note.attributes.class);
+  assert.ok(classes(note).includes('status-dot--card') && classes(note).includes('tone--positive'), note.attributes.class);
+  assert.ok(classes(content.children[0]).includes('metric__lead'));
+  assert.match(readableText(content.children[0]), /^\+16,7/);
+  assert.ok(classes(content.children[1]).includes('metric__value'));
 });
 
 test('слот marker шапки: точка перед заголовком, вызов setHead без аргументов её гасит', async () => {

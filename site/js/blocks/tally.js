@@ -1,8 +1,8 @@
 /*
   Вторая строка метрик: `Оценок`, `Низких оценок`, `Доля 5★` (D-15).
 
-  Композиция — из расширенного варианта макета (`V-10a`, `V-25`): заголовок и
-  точка тренда в шапке, крупное значение и мелкая дельта рядом с ним.
+  По уточнению заказчика: заголовок и кольцо тренда в шапке, под кольцом
+  справа — дельта со стрелкой, крупное значение слева внизу (`V-10a`, `V-25`).
   В wireframe этой строки нет, а её скрытый слой источником геометрии не
   является.
 
@@ -14,7 +14,7 @@ import { EMPTY } from '../block.js';
 import { element } from '../dom.js';
 import { formatCount, formatShare } from '../format.js';
 import { deltaOf, summarize } from '../metrics.js';
-import { DELTA_SHAPES, GROWTH, deltaNode, trendDotNode, valueNode } from './metric-card.js';
+import { DELTA_SHAPES, GROWTH, leadNode, trendDotNode, valueNode } from './metric-card.js';
 
 const TALLIES = {
   count: { read: (summary) => summary.count, format: formatCount, shape: DELTA_SHAPES.count, growth: GROWTH.volume },
@@ -41,12 +41,10 @@ function render(block, context, spec) {
   const delta = previousSlice.length === 0 ? null : deltaOf(value, spec.read(summarize(previousSlice)));
 
   /* Заголовок слева, точка справа — как у карточек VOC-сегментов. */
-  block.setHead({ note: trendDotNode(delta, { shape: spec.shape, growth: spec.growth, size: 'row' }) });
+  block.setHead({ note: trendDotNode(delta, { shape: spec.shape, growth: spec.growth }) });
 
   const layout = element('div', 'metric metric--tally');
-  layout.append(valueNode(spec.format(value)));
-  const trend = deltaNode(delta, { shape: spec.shape, growth: spec.growth });
-  if (trend) layout.append(trend);
+  layout.append(leadNode(delta, { shape: spec.shape, growth: spec.growth }), valueNode(spec.format(value)));
 
   block.setContent(layout);
 }

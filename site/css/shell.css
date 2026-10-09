@@ -166,7 +166,8 @@ body {
   min-height: var(--space-6);
   margin: 0;
   color: var(--color-text-secondary);
-  font: var(--type-text);
+  font: var(--type-title);
+  letter-spacing: var(--tracking-title);
   hyphens: auto;
 }
 
