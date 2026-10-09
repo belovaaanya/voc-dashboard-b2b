@@ -48,7 +48,52 @@ test('summary selects the calendar priority anomaly and preserves matched agent 
   const critical = make({ direction: 'below', planStatus: 'below', importance: 'high', comment: 'Тестовый комментарий' });
   const events = [neutral, critical];
   const result = buildConclusion(rowsFor(1, 5, 'А'), byOperations, events);
-  assert.equal(result.events[0], critical);
-  assert.equal(result.events[0].comment, 'Тестовый комментарий');
+  assert.ok(result.events.includes(critical));
+  assert.equal(result.events.find(event => event === critical).comment, 'Тестовый комментарий');
   assert.deepEqual(events, [neutral, critical]);
+});
+
+test('summary caps each signal type at three insights and prioritizes events within its type', () => {
+  const rows = [...rowsFor(1, 5, 'Лучший'), ...rowsFor(1, 1, 'Худший')];
+  const make = (key, direction, importance) => describeAnomaly({ date: '2026-05-04', channel: 'АБМ', metric: 'voc',
+    dimension: 'segment', key, value: 4, direction, deviation: 3, planStatus: 'in', importance });
+  const events = [make('Рост 1', 'above'), make('Спад 1', 'below'), make('Рост 2', 'above', 'high'),
+    make('Спад 2', 'below', 'high'), make('Рост 3', 'above'), make('Спад 3', 'below')];
+  const result = buildConclusion(rows, byOperations, events, 100);
+  assert.deepEqual(result.groups.map(group => group.direction), ['above', 'below']);
+  assert.deepEqual(result.groups.map(group => group.items.length), [3, 3]);
+  assert.equal(result.groups[0].items[0].event.key, 'Рост 2');
+  assert.equal(result.groups[1].items[0].factor.key, 'Худший');
+  assert.equal(result.groups[1].items[1].event.key, 'Спад 2');
+});
+
+test('summary fills groups from tied damage without duplication or a third neutral type', () => {
+  const rows = ['А', 'Б', 'В', 'Г'].flatMap(key => rowsFor(1, 3, key));
+  const neutral = describeAnomaly({ date: '2026-05-04', metric: 'frequency', dimension: 'channel',
+    key: 'АБМ', direction: 'above', value: 100, deviation: 3 });
+  const result = buildConclusion(rows, byOperations, [neutral]);
+  assert.deepEqual(result.groups.map(group => group.direction), ['above', 'below']);
+  assert.deepEqual(result.groups[1].items.map(item => item.factor.key), ['А', 'Б', 'В']);
+  assert.deepEqual(result.events, [neutral]);
+  assert.deepEqual(buildConclusion([], byOperations).groups, []);
+});
+
+test('summary never invents growth from static or perfect damage', () => {
+  const result = buildConclusion([...rowsFor(1, 4, 'А'), ...rowsFor(1, 1, 'Б')], byOperations);
+  assert.deepEqual(result.groups.map(group => group.direction), ['below']);
+  assert.deepEqual(result.groups[0].items.map(item => item.factor.key), ['Б', 'А']);
+  assert.deepEqual(buildConclusion(rowsFor(1, 5, 'А'), byOperations).groups, []);
+});
+
+test('summary follows event direction even when its evaluative tone is reversed', () => {
+  const make = direction => describeAnomaly({ date: '2026-05-04', metric: 'frequency', dimension: 'problem',
+    key: 'Тест', direction, value: 100, deviation: 3 });
+  const rise = make('above');
+  const fall = make('below');
+  const result = buildConclusion(rowsFor(1, 5, 'А'), byOperations, [fall, rise], 100);
+  assert.deepEqual(result.groups.map(group => group.direction), ['above', 'below']);
+  assert.equal(result.groups[0].items[0].event, rise);
+  assert.equal(result.groups[0].tone, 'negative');
+  assert.equal(result.groups[1].items[0].event, fall);
+  assert.equal(result.groups[1].tone, 'positive');
 });
