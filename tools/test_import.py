@@ -188,6 +188,60 @@ class ImportTest(unittest.TestCase):
         with self.assertRaises(vs.SchemaError):
             self.workbook(HEADERS[:6] + HEADERS[7:], VALUES[:6] + VALUES[7:])
 
+    def test_extended_export_prefers_confirmed_columns_in_any_order(self):
+        original = ["client_comment", "oslk_expertise_name", "problem", "role_name"]
+        headers = HEADERS + original + ["legalclientid", "birth_date", "mark1_5"]
+        values = VALUES + ["Исходный комментарий", "Исходная экспертиза", "Исходная проблема", "LPR"] + ["TEST-ID", "TEST-DATE", 1]
+        for reverse in (False, True):
+            with self.subTest(reverse=reverse):
+                columns = list(reversed(headers)) if reverse else headers
+                cells = list(reversed(values)) if reverse else values
+                extract = self.workbook([name.upper() for name in columns], cells)
+                rating = extract.ratings[0]
+                self.assertEqual(rating.client_comment, VALUES[7])
+                self.assertEqual(rating.oslk_expertise_name, VALUES[8])
+                self.assertEqual(rating.problem, VALUES[11])
+                self.assertEqual(rating.role, "бухгалтер")
+                self.assertEqual(rating.mark, 5)
+                for code, check in cd.EXTRACT_CHECKS:
+                    self.assertEqual(check(extract), [], code)
+
+    def test_preferred_blank_columns_do_not_fall_back_to_original(self):
+        for canonical, preferred in vs.PREFERRED_RATING_COLUMNS.items():
+            with self.subTest(canonical=canonical):
+                values = list(VALUES)
+                values[HEADERS.index(preferred)] = None
+                rating = self.workbook(HEADERS + [canonical], values + ["Исходное значение"]).ratings[0]
+                field = {"CLIENT_COMMENT": "client_comment", "OSLK_EXPERTISE_NAME": "oslk_expertise_name",
+                         "problem": "problem", "role_name": "role"}[canonical]
+                self.assertIsNone(getattr(rating, field))
+
+    def test_allowed_pairs_still_reject_repeated_names(self):
+        for canonical, preferred in vs.PREFERRED_RATING_COLUMNS.items():
+            for duplicates in ([preferred.upper()], [canonical, canonical.upper()], [canonical, preferred.upper()]):
+                with self.subTest(canonical=canonical, duplicates=duplicates):
+                    with self.assertRaises(vs.SchemaError):
+                        self.workbook(HEADERS + duplicates, VALUES + ["DUPLICATE"] * len(duplicates))
+
+    def test_full_export_structure_converts_with_synthetic_values(self):
+        headers = json.loads((Path(__file__).parent / "fixtures/updated-rating-columns.json").read_text())
+        source = dict(zip(HEADERS, VALUES))
+        source.update({"client_comment": "Исходный комментарий", "oslk_expertise_name": "Исходная экспертиза",
+                       "problem": "Исходная проблема", "role_name": "LPR", "mark1_5": 1})
+        self.workbook(headers, [source.get(name) for name in headers])
+        out = Path(self.workspace.name) / "out"
+        for script, args in (("check_data.py", []), ("xlsx_to_json.py", ["--out", str(out)])):
+            result = subprocess.run([sys.executable, str(Path(__file__).parent / script),
+                                     "--source", str(self.source), *args], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        manifest = json.loads((out / "manifest.json").read_text())
+        read_role = lambda role: json.loads((out / next(f["name"] for f in manifest["files"] if f["role"] == role)).read_text())
+        self.assertEqual(manifest["period"]["current"], "2026-08")
+        fact = read_role("ratings")[0]
+        self.assertEqual((fact["mark"], fact["problem"], fact["role"]), (5, VALUES[11], "бухгалтер"))
+        detail = read_role("verbatim")["items"]["VOC-1"]
+        self.assertEqual((detail["client_comment"], detail["oslk_expertise_name"]), (VALUES[7], VALUES[8]))
+
     def test_answer_time_does_not_affect_checks(self):
         values = list(VALUES)
         values[3] = "01.01.2020 00:00:00"

@@ -43,6 +43,12 @@ RATING_ALIASES = {
     "problem": "suggested_replacement", "app_os_version": "device_application_version",
     ROLE_COLUMN: "role_name_10",
 }
+# Дополненная выгрузка сохраняет исходные поля рядом с обработанными.
+# Источник этих четырёх полей определён контрактом, без fallback по значениям.
+PREFERRED_RATING_COLUMNS = {
+    name: RATING_ALIASES[name]
+    for name in ("CLIENT_COMMENT", "OSLK_EXPERTISE_NAME", "problem", ROLE_COLUMN)
+}
 COLUMN_NAMES = {name.casefold(): name for name in RATING_COLUMNS + [ROLE_COLUMN]}
 COLUMN_NAMES.update({alias.casefold(): name for name, alias in RATING_ALIASES.items()})
 COLUMN_NAMES["тип проблемы"] = "problem_type"
@@ -286,14 +292,23 @@ def _require_header(sheet_name: str, header: list[str | None], expected: list[st
 
 
 def _rating_positions(sheet_name, header) -> dict[str, int]:
-    positions = {}
+    candidates = {}
     for index, written in enumerate(header):
         canonical = COLUMN_NAMES.get(written.casefold()) if written else None
         if canonical is None:
             continue
-        if canonical in positions:
-            raise SchemaError(f"лист «{sheet_name}»: повтор колонки {canonical!r} ({written!r})")
-        positions[canonical] = index
+        candidates.setdefault(canonical, []).append(index)
+    positions = {}
+    for canonical, indices in candidates.items():
+        if len(indices) == 1:
+            positions[canonical] = indices[0]
+            continue
+        preferred = PREFERRED_RATING_COLUMNS.get(canonical)
+        names = {header[index].casefold() for index in indices}
+        if len(indices) == 2 and preferred and names == {canonical.casefold(), preferred.casefold()}:
+            positions[canonical] = next(index for index in indices if header[index].casefold() == preferred.casefold())
+            continue
+        raise SchemaError(f"лист «{sheet_name}»: повтор колонки {canonical!r} ({header[indices[-1]]!r})")
     required = set(CORE_RATING_COLUMNS)
     if set(DETAIL_COLUMNS).intersection(positions):
         required.update(DETAIL_COLUMNS)
