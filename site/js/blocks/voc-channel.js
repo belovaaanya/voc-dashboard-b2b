@@ -4,7 +4,7 @@
 
   Композиция — `MetricCell/Big` из wireframe (design-spec §3.1): заголовок и
   бейдж в шапке, дельта под бейджем справа, крупное значение слева внизу,
-  коридор и объём — справа от него. Геометрия наша (V-01…V-03).
+  коридор — справа от него. Геометрия наша (V-01…V-03).
 
   Заголовок ставит сама карточка: он обязан называть тот же срез, который
   показан числом. «VOC канала» над значением одного сегмента — то же
@@ -19,7 +19,6 @@ import { voc, vocDelta } from '../metrics.js';
 import { planForSlice } from '../plan.js';
 import {
   badgeNode,
-  countNode,
   leadNode,
   planCaptionNode,
   sufficiencyNode,
@@ -64,10 +63,10 @@ export function renderVocChannel(block, context) {
   block.setHead({ note: badgeNode(value, plan) });
 
   /*
-    Правая колонка — дельта, пометка выборки, коридор и объём — сверху, значение — слева внизу (§3.1).
+    Правая колонка — дельта, пометка выборки и коридор — сверху, значение — слева внизу (§3.1).
     Карточка высотой в две строки метрик: колонки не делят одну строку и не переносятся на узкой странице
   */
-  const aside = appendAll(element('div', 'metric__aside'), planCaptionNode(plan), countNode(slice.length));
+  const aside = plan ? appendAll(element('div', 'metric__aside'), planCaptionNode(plan)) : null;
   const layout = element('div', 'metric metric--big');
   block.setContent(appendAll(layout, leadNode(vocDelta(slice, previousSlice), { large: true }), sufficiencyNode(slice), aside, valueNode(formatVoc(value), 'metric__value--big')));
 }

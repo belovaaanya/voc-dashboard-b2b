@@ -40,7 +40,7 @@ test('без предыдущего периода слот дельты ост�
   assert.deepEqual(renderSegment(ratingsWithMarks(Array(420).fill(5)), []), ['metric__lead', 'metric__row']);
 });
 
-test('большая карточка: правая колонка сверху — дельта, пометка, коридор и объём; значение последним, слева внизу', async () => {
+test('большая карточка: объём оценок не дублируется со счётчиком ниже', async () => {
   const { renderVocChannel } = await import('../site/js/blocks/voc-channel.js');
   const render = (slice, previousSlice) => {
     let content = null;
@@ -48,18 +48,18 @@ test('большая карточка: правая колонка сверху 
     renderVocChannel(block, { slice, previousSlice, state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' }, reference: null, label: (key, code) => code, dimensions: [] });
     return content.children.map((child) => classes(child).find((name) => name.startsWith('metric__')));
   };
-  assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__lead', 'metric__warning', 'metric__aside', 'metric__value']);
-  assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__lead', 'metric__aside', 'metric__value']);
+  assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__lead', 'metric__warning', 'metric__value']);
+  assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__lead', 'metric__value']);
 });
 
-test('вторая строка: точка тренда — сплошная, перед заголовком, а не справа в шапке (E-04)', async () => {
+test('вторая строка: точка тренда — сплошная, справа от заголовка', async () => {
   const { tally } = await import('../site/js/blocks/tally.js');
   const heads = [];
   const block = { setHead: (head = {}) => heads.push(head), setState() {}, setContent() {} };
   tally('share5')(block, { slice: ratingsWithMarks([5, 5, 4]), previousSlice: ratingsWithMarks([5, 4]) });
   const { marker, note } = heads.at(-1);
-  assert.equal(note, undefined);
-  assert.ok(classes(marker).includes('status-dot--row') && classes(marker).includes('tone--positive'), marker.attributes.class);
+  assert.equal(marker, undefined);
+  assert.ok(classes(note).includes('status-dot--row') && classes(note).includes('tone--positive'), note.attributes.class);
 });
 
 test('слот marker шапки: точка перед заголовком, вызов setHead без аргументов её гасит', async () => {
