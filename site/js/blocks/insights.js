@@ -55,11 +55,7 @@ const analysisByRows = new WeakMap();
 
 const hasFilters = (filters) => Object.values(filters ?? {}).some((values) => values?.length);
 
-/**
- * Аномалия словами: тип — по правилу R-43, числа — по правилам дашборда (`D-20`, `D-21`).
- * Значение — VOC разреза в день события и дельта к его предыдущему рабочему дню (R-27); отклонение от окна — в подсказке.
- * У серии (R-44) значения последнего дня, дата — диапазон дней серии.
- */
+/** Аномалия или серия словами (R-27, R-43, R-44); состав строки — `docs/blocks-insights.md`. */
 export function insightText(insight, { label, state }) {
   const isVoc = insight.metric === VOC_METRIC;
   const { label: title, color } = eventType(insight);
@@ -140,13 +136,10 @@ function historyOf(context) {
   return context.select({ from: earliestDate(context.rows), to: context.period.to }).rows;
 }
 
-/*
-  Серия, начатая до периода (R-44), собирается из своих дней до него: те же правила, копии и порог разреза,
-  порог — по оценкам периода. Ищутся только дни перед самой длинной серией первого рабочего дня
-*/
+/* Дни до периода нужны только счёту дней ниже плана серии, начатой раньше (R-44) */
 function leadAnomalies(insights, detect) {
   const [firstDay] = workingDays(detect.period.from, detect.period.to);
-  const lead = Math.max(0, ...insights.filter(({ date }) => date === firstDay).map(({ streak }) => streak - 1));
+  const lead = Math.max(0, ...insights.filter(({ date, severity }) => date === firstDay && severity === CRITICAL).map(({ streak }) => streak - 1));
   if (!lead) return [];
   const { from, to } = anomalyWindow(firstDay, lead);
   return detect.run({ from, to });
@@ -307,7 +300,7 @@ export function searchInsights(events, query, context) {
   return events.filter((event) => {
     const text = eventText(event, context);
     /* Код разреза — тоже: подпись сегмента полная, а ищут «ммб» (D-53) */
-    const haystack = normalized([text.date, formatDate(event.date), text.title, text.detail, event.key ?? ''].join(' '));
+    const haystack = normalized([text.date, ...(event.days ?? [event.date]).map(formatDate), text.title, text.detail, event.key ?? ''].join(' '));
     return words.every((word) => haystack.includes(word));
   });
 }

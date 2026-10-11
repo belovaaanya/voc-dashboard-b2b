@@ -74,7 +74,7 @@ test('R-44 consecutive working days of one slice, metric and direction SHOULD co
   assert.deepEqual(collapseSeries([anomaly({ date: '2026-04-30', streak: 2 })], PERIOD), [], 'серия целиком до периода не показывается');
 });
 
-test('R-44 series text SHOULD show the range, the day count and the plan run without repeating it', () => {
+test('R-44 series text SHOULD show the range, the day count and the plan run without repeating it', async () => {
   const plain = { label: (dimension, key) => key, state: { filters: {} } };
   const members = (critical) => ['2026-05-18', '2026-05-19', '2026-05-20', '2026-05-21'].map((date, index) =>
     anomaly({ date, streak: index + 1, planStatus: critical(index) ? 'below' : 'in' }));
@@ -92,6 +92,10 @@ test('R-44 series text SHOULD show the range, the day count and the plan run wit
 
   const [orange] = collapseSeries(members(() => false), PERIOD);
   assert.deepEqual([eventText(orange, plain).title, /4\u00a0рабочих дня подряд/.test(eventText(orange, plain).detail)], ['Снижение VOC', true]);
+  const [gap] = collapseSeries([anomaly({ date: '2026-05-18', streak: 1, planStatus: 'below' }), anomaly({ date: '2026-05-20', streak: 3, planStatus: 'below' })], PERIOD);
+  assert.equal(eventText(gap, plain).title, 'Снижение ниже плана 3 рабочих дня', 'скрытая копия между днями ниже плана счёт не рвёт');
+  const { searchInsights } = await import('../site/js/blocks/insights.js');
+  assert.deepEqual(searchInsights([gap], '19.05.26', plain), [gap], 'серия находится по любому своему дню');
   const [early] = collapseSeries([anomaly({ date: '2026-05-04', streak: 3 })], PERIOD);
   assert.match(eventText(early, plain).detail, /3\u00a0рабочих дня подряд · началась до периода/);
   assert.equal(formatDayRange('2025-12-30', '2026-01-02'), '30.12.25–02.01.26');

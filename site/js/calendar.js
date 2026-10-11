@@ -1,7 +1,4 @@
-/**
- * События «Календаря событий»: аномалии `D-47` со сворачиванием серий (R-44), раскатки и аварии
- * канала (R-45) и тип события по правилу с цветом (R-43). Методика — `docs/calc-core.md`.
- */
+/** События «Календаря событий» (R-43 – R-45); методика — `docs/calc-core.md`, «События календаря». */
 
 import { ABOVE, BELOW, COMPLAINT_DIMENSIONS, VOC_METRIC, compareAnomalies, isWorkingDay, workingDays } from './anomalies.js';
 import { plural } from './format.js';
@@ -72,11 +69,7 @@ function shiftDay(isoDate, step) {
   return date.toISOString().slice(0, 10);
 }
 
-/**
- * Дни одной серии `D-47` — разрез, метрика и направление, подряд вне коридора — одна строка (R-44).
- * Серия узнаётся по началу: дата минус `streak − 1` рабочих дней, поэтому скрытый день-копия её не рвёт.
- * Значения — последнего дня; `days` — рабочие дни от начала серии, в том числе до периода; строка — если серия дошла до периода.
- */
+/** Серия `D-47` одной строкой (R-44): узнаётся по началу «дата − (streak − 1)», поэтому скрытый день-копия её не рвёт. */
 export function collapseSeries(anomalies, period) {
   const indexOf = workingIndexer(anomalies.map(({ date }) => date));
   const runs = new Map();
@@ -103,16 +96,12 @@ export function collapseSeries(anomalies, period) {
   });
 }
 
-/* Дни ниже плана подряд до последнего дня серии: тег «Снижение ниже плана N рабочих дней» не считает дни только вне коридора */
+/* Дни ниже плана подряд до последнего дня; скрытая копия между днями ниже плана счёт не рвёт */
 function belowPlanRun(members) {
-  let count = 0;
-  for (let index = members.length - 1; index >= 0; index -= 1) {
-    const member = members[index];
-    const next = members[index + 1];
-    if (member.severity !== CRITICAL || (next && next.streak !== member.streak + 1)) break;
-    count += 1;
-  }
-  return count;
+  const last = members.at(-1);
+  let earliest = null;
+  for (let index = members.length - 1; index >= 0 && members[index].severity === CRITICAL; index -= 1) earliest = members[index];
+  return earliest ? last.streak - earliest.streak + 1 : 0;
 }
 
 /** Раскатки и аварии канала или всех каналов в периоде (R-45): события канала, фильтры среза их не сужают. */
@@ -129,15 +118,11 @@ export function channelEvents(reference, { channel, period }) {
   return [...incidents, ...rollouts];
 }
 
-/** Событие покрывает выбранный день, если день — один из дней его серии (R-44). */
 export function coversDay(event, focus) {
   return event.days.includes(focus);
 }
 
-/*
-  «Влияние» (R-45): аварии, затем падения ниже плана, негатив, позитив; раскатки — информационные, перед нейтральными аномалиями.
-  Ровное окно — в конце своего тона: у измеримой аномалии |σ| больше ширины коридора
-*/
+/* «Влияние» (R-45): аварии, ниже плана, негатив, позитив, раскатки, нейтральное */
 function influenceRank(event) {
   if (event.kind === INCIDENT_EVENT) return 0;
   if (event.kind === ROLLOUT_EVENT) return 4;

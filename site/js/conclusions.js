@@ -4,7 +4,7 @@ import { breakdown } from './breakdown.js';
 import { compareKeys } from './metrics.js';
 import { sortInsights } from './insights.js';
 
-/** Damage за весь выбранный срез; аномалии — те же, что у календаря событий. */
+/** Damage за весь выбранный срез; аномалии — дневные, из того же расчёта, что календарь событий. */
 export function buildConclusion(current, project, events = [], limit = 3) {
   const capacity = Math.max(1, Math.min(3, Math.trunc(limit) || 3));
   const ranked = breakdown(current, project)
