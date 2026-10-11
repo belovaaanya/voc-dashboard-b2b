@@ -1,5 +1,5 @@
 import { EMPTY } from '../block.js';
-import { areaPaths, chartDomain, countAxis, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../chart-geometry.js';
+import { areaPaths, chartDomain, countAxis, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, pillStart, placeLabels, plotPoints, xLabelIndices } from '../chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
@@ -25,6 +25,10 @@ const COUNT_CHAR_WIDTH = 7;
 const COUNT_AXIS_GAP = 8;
 /* Столбики занимают нижнюю треть: выше идёт линия VOC, и они не спорят с ней */
 const VOLUME_SHARE = 0.34;
+/* Плашки перекрестья у осей: высота — строка роли оси с полями, ширина даты — под `дд.мм.гг` */
+const PILL_HEIGHT = 18;
+const PILL_GAP = 4;
+const DATE_PILL_WIDTH = 56;
 
 let selectedScale = null;
 let showCounts = true;
@@ -187,6 +191,12 @@ function appendPathGroup(group, paths, className, attributes = {}) {
 const clipped = (id) => ({ 'clip-path': `url(#${id})` });
 const filled = (id) => ({ fill: `url(#${id})` });
 
+/* Заливка под линией до низа области, как у графиков терминалов (R-50): нейтральная, гаснет к оси; тон зоны несут линия и заливка у коридора */
+function appendDepth(group, defs, points, plot, id, highest) {
+  appendGradient(defs, id, 'depth', { strong: highest, clear: plot.height });
+  appendPathGroup(group, areaPaths(points, plot.height), 'chart-area chart-area--depth', filled(id));
+}
+
 function appendSeries(group, defs, points, plan, domain, ids, plot) {
   const ys = points.filter(({ y }) => y !== null).map(({ y }) => y);
   const [highest, lowest] = [Math.min(...ys), Math.max(...ys)];
@@ -200,6 +210,7 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
 
   const top = yPosition(plan.max, domain, plot);
   const bottom = yPosition(plan.min, domain, plot);
+  appendDepth(group, defs, points, plot, ids.depth, highest);
   group.append(svgNode('rect', 'chart-plan-band', { x: 0, y: top, width: plot.width, height: bottom - top }));
 
   appendClip(defs, ids.above, plot, { y: -PLOT_BLEED, height: top + PLOT_BLEED });
@@ -284,12 +295,53 @@ function placePointLabels(group, series, points, plan, plot) {
   });
 }
 
-function appendPoints(block, marks, series, points, tooltip, plan, context, plot) {
+function crosshairPill(className) {
+  const node = svgNode('g', className);
+  const rect = svgNode('rect', 'chart-crosshair__plate', { height: PILL_HEIGHT, rx: PILL_HEIGHT / 2 });
+  const label = svgText('chart-crosshair__label', '', { 'dominant-baseline': 'middle', 'text-anchor': 'middle' });
+  node.append(rect, label);
+  const place = (x, y, width, text) => {
+    rect.setAttribute('x', x);
+    rect.setAttribute('y', y);
+    rect.setAttribute('width', width);
+    label.setAttribute('x', x + width / 2);
+    label.setAttribute('y', y + PILL_HEIGHT / 2);
+    label.textContent = text;
+  };
+  return { node, place };
+}
+
+/* Перекрестье интервала (R-50): пунктир по вертикали и горизонтали, значение и дата — плашками на осях */
+function crosshairLayer(frame, plan) {
+  const { plot } = frame;
+  const layer = svgNode('g', 'chart-crosshair', { visibility: 'hidden', 'aria-hidden': 'true' });
+  const guide = svgNode('line', 'chart-guide', { y1: -MARGIN.top, y2: plot.height });
+  const level = svgNode('line', 'chart-guide chart-guide--level', { x1: 0, x2: plot.width });
+  const value = crosshairPill('chart-crosshair__pill');
+  const date = crosshairPill('chart-crosshair__pill chart-crosshair__pill--date');
+  layer.append(guide, level, value.node, date.node);
+  return {
+    layer,
+    show(bucket, point) {
+      guide.setAttribute('x1', point.x);
+      guide.setAttribute('x2', point.x);
+      level.setAttribute('y1', point.y);
+      level.setAttribute('y2', point.y);
+      value.node.setAttribute('class', `chart-crosshair__pill chart-crosshair__pill--${pointTone(bucket.voc, plan)}`);
+      const valueWidth = MARGIN.left - PILL_GAP;
+      value.place(-plot.x, pillStart(point.y, PILL_HEIGHT, -plot.y, plot.height + PILL_HEIGHT / 2), valueWidth, formatVoc(bucket.voc));
+      date.place(pillStart(point.x, DATE_PILL_WIDTH, -plot.x, frame.width - plot.x), plot.height + MARGIN.bottom - PILL_HEIGHT - 1, DATE_PILL_WIDTH, formatDate(bucket.from));
+      layer.setAttribute('visibility', 'visible');
+    },
+    hide: () => layer.setAttribute('visibility', 'hidden'),
+  };
+}
+
+function appendPoints(block, marks, series, points, tooltip, plan, context, plot, crosshair) {
   const hits = svgNode('g', 'chart-point-hits', { 'aria-hidden': 'true' });
   const group = svgNode('g', 'chart-points');
   /* Мишень — столбец во всю высоту до середины шага к соседям: интервал выбирается наведением на его вертикаль, а не только на кружок */
   const columns = hitColumns(points, plot.width);
-  const guide = svgNode('line', 'chart-guide', { y1: -MARGIN.top, y2: plot.height, visibility: 'hidden' });
   const reveals = new Map();
   series.forEach((bucket, index) => {
     const point = points[index];
@@ -311,9 +363,7 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     const reveal = () => {
       for (const other of group.querySelectorAll('.is-hovered')) other.classList.remove('is-hovered');
       circle.classList.add('is-hovered');
-      guide.setAttribute('x1', point.x);
-      guide.setAttribute('x2', point.x);
-      guide.setAttribute('visibility', 'visible');
+      crosshair.show(bucket, point);
       showTooltip(tooltip, bucket, point, plot);
     };
     /* Подсказка и вертикаль общие: уход мыши возвращает их точке в фокусе (клавиатура или клик), а не гасит */
@@ -325,7 +375,7 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
         return;
       }
       tooltip.hidden = true;
-      guide.setAttribute('visibility', 'hidden');
+      crosshair.hide();
     };
     reveals.set(circle, reveal);
     const select = () => {
@@ -347,12 +397,11 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     circle.addEventListener('blur', () => {
       circle.classList.remove('is-hovered');
       tooltip.hidden = true;
-      guide.setAttribute('visibility', 'hidden');
+      crosshair.hide();
     });
     hits.append(hit);
     group.append(circle);
   });
-  marks.prepend(guide);
   marks.append(hits, group);
 }
 
@@ -411,7 +460,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
-  const ids = Object.fromEntries(['series', 'marks', 'above', 'inPlan', 'below', 'fillAbove', 'fillBelow', 'volume'].map((name) => [name, `${prefix}-${name}`]));
+  const ids = Object.fromEntries(['series', 'marks', 'above', 'inPlan', 'below', 'fillAbove', 'fillBelow', 'volume', 'depth'].map((name) => [name, `${prefix}-${name}`]));
   const bled = { y: -PLOT_BLEED, height: plot.height + PLOT_BLEED * 2 };
   appendClip(defs, ids.series, plot, bled);
   appendClip(defs, ids.marks, plot, { y: -MARGIN.top, height: plot.height + MARGIN.top + PLOT_BLEED, sideBleed: PLOT_BLEED });
@@ -426,8 +475,9 @@ function drawChart(block, context, stage, tooltip, model, size) {
   appendSeries(series, defs, currentPoints, plan, domain, ids, plot);
   const labels = svgNode('g', 'chart-point-labels', { 'aria-hidden': 'true' });
   marks.append(labels);
-  appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot);
-  plotGroup.append(series, marks);
+  const crosshair = crosshairLayer(frame, plan);
+  appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot, crosshair);
+  plotGroup.append(series, crosshair.layer, marks);
   svg.append(defs, plotGroup);
 
   /* Перерисовка по размеру сцены не сбрасывает фокус с точки, а подсказка не остаётся у её старого места */
@@ -460,7 +510,7 @@ function renderChart(block, context, scale, plan) {
   const chart = element('div', 'chart');
   chart.append(chartLegend(block, context, model.plan, model.hasPrevious));
   const stage = element('div', 'chart-stage');
-  const tooltip = element('div', 'chart-tooltip');
+  const tooltip = element('div', 'chart-tooltip glass');
   tooltip.hidden = true;
   stage.append(tooltip);
   chart.append(stage);

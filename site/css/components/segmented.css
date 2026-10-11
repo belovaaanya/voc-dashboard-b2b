@@ -49,7 +49,7 @@
   padding: 0;
   border-color: var(--color-card-border);
   border-radius: var(--radius-card);
-  background: var(--color-surface) var(--card-surface);
+  background: var(--card-surface);
 }
 
 /* Размер варианта — до состояний: при равной специфичности hover и выбор побеждают порядком */

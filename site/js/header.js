@@ -74,7 +74,7 @@ function filterControl(dimension, state, label, onChange) {
   trigger.dataset.active = String(selected.length > 0);
   trigger.append(filterCaption(dimension, state, label));
 
-  const panel = element('div', 'control-popover');
+  const panel = element('div', 'control-popover glass');
   panel.id = `filter-${dimension.key}-popover`;
   panel.setAttribute('aria-label', `Фильтр: ${dimension.title}`);
   panel.append(element('h2', 'control-popover__title', dimension.title));

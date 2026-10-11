@@ -187,7 +187,7 @@ function heatmapView(context, heatmap, rerender) {
   view.append(toolbar);
 
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
-  const tooltip = element('div', 'heatmap-tooltip');
+  const tooltip = element('div', 'heatmap-tooltip glass');
   tooltip.setAttribute('aria-hidden', 'true');
   tooltip.hidden = true;
 

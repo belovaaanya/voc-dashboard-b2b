@@ -7,6 +7,19 @@
   overflow: visible;
 }
 
+.sparkline__area {
+  stroke: none;
+}
+
+.sparkline__stop {
+  stop-color: var(--tone);
+  stop-opacity: var(--sparkline-fill-opacity);
+}
+
+.sparkline__stop--clear {
+  stop-opacity: 0;
+}
+
 .sparkline__line {
   fill: none;
   stroke: var(--tone);

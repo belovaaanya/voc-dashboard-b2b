@@ -20,7 +20,7 @@ export const CHECKS = {
   'header-rows': { bug: 'B-10', title: 'шапка не умещается в одну строку текста' },
   'row-bottoms': { bug: 'B-11', title: 'нижние края колонок строки не совпадают' },
   'row-driver': { bug: null, title: 'высоту строки задаёт колонка column--bounded, а не соседняя (D-55)' },
-  'chart-hover': { bug: null, title: 'наведение на вертикаль интервала не выбирает его или не гаснет после ухода мыши' },
+  'chart-hover': { bug: null, title: 'наведение на вертикаль интервала не выбирает его, не показывает перекрестье с плашкой значения или не гаснет после ухода мыши' },
 };
 
 const PIXEL = 1;
@@ -193,6 +193,7 @@ export function findings(measure, { expectContent = true } = {}) {
     const { over, away } = hover;
     const misses = [
       !over.guide && 'нет вертикали',
+      !over.crosshair && 'нет горизонтали перекрестья или плашки значения на оси',
       !over.tooltip && 'нет подсказки',
       over.hovered !== hover.index && `выделена точка ${over.hovered}, а не ${hover.index}`,
       (away.guide || away.tooltip || away.hovered >= 0) && 'после ухода мыши выбор не погас',

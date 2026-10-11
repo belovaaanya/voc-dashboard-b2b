@@ -87,7 +87,7 @@ function filterHeader(column, options, host, onChange) {
   if (selected.length) trigger.append(element('span', 'verbatim-head__count', formatCount(selected.length)));
   trigger.append(icon('chevron-down', 'verbatim-head__icon'));
 
-  const panel = element('div', 'control-popover verbatim-popover');
+  const panel = element('div', 'control-popover glass verbatim-popover');
   panel.id = `verbatim-filter-${column.filter}`;
   panel.setAttribute('aria-label', `Фильтр: ${column.label}`);
   panel.append(element('h2', 'control-popover__title', column.label));

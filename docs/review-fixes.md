@@ -480,7 +480,7 @@
 - **Трактовка:** правка визуального языка `V-32`, а не композиции: сетка,
   порядок блоков и роли текста не меняются; без `backdrop-filter` — плотная
   заливка того же тона.
-- **Меняет:** [ui-shell](ui-shell.md), [design-alignment](design-alignment.md), `V-32`.
+- **Меняет:** [ui-shell](ui-shell.md), [design-alignment](design-alignment.md), [blocks-dynamics](blocks-dynamics.md), `V-32`, новый `V-35`.
 
 ## Вопросы к заказчику
 

@@ -73,8 +73,20 @@ test('C-05 легенда: форма индикатора повторяет о
 
 test('C-05 sparkline: линия — по участкам без пропусков, каждая точка ряда — кружком, пропуск — без кружка', () => {
   const svg = sparkline([4.8, null, 4.7, 4.9], { tone: 'negative' });
-  assert.deepEqual(svg.children.map((child) => child.tag), ['path', 'circle', 'circle', 'circle']);
+  assert.deepEqual(svg.children.map((child) => child.tag), ['defs', 'path', 'path', 'circle', 'circle', 'circle']);
   assert.equal(toneOf(svg), 'tone--negative');
+});
+
+test('R-50 sparkline: под участком линии — заливка своим градиентом, гаснущая к низу', () => {
+  const svg = sparkline([4.8, null, 4.7, 4.9], { tone: 'negative' });
+  const [defs, area, line] = svg.children;
+  const gradient = defs.children[0];
+  assert.equal(area.attributes.class, 'sparkline__area');
+  assert.equal(area.attributes.fill, `url(#${gradient.attributes.id})`);
+  assert.match(area.attributes.d, / Z$/);
+  assert.equal(line.attributes.class, 'sparkline__line');
+  const other = sparkline([4.8, 4.9], { tone: 'positive' });
+  assert.notEqual(other.children[0].children[0].attributes.id, gradient.attributes.id, 'id градиента у каждого sparkline свой');
 });
 
 test('D-52 шаг sparkline — самый мелкий, при котором точек не больше 16', () => {
