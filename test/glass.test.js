@@ -24,6 +24,8 @@ const STYLES = listed('site/css/', '.css');
 
 const GLASS_TOKENS = ['--glass-tint', '--glass-fill', '--glass-fill-solid', '--glass-blur', '--glass-edge', '--glass-highlight', '--glass-sheen', '--glass-shadow', '--page-ambient', '--card-surface', '--card-surface-solid', '--card-shadow'];
 const POPUP_ROOTS = /(?<![\w-])(control-popover|chart-tooltip|heatmap-tooltip)(?![\w-])/;
+/* В стилях окно — и корень, и его модификатор: .control-popover--period тоже не перекрашивает стекло */
+const POPUP_SELECTORS = /(?<![\w-])(control-popover|chart-tooltip|heatmap-tooltip)(--[\w-]+)?(?![\w-])/;
 const SURFACE = /^(background(-color|-image)?|border(-color)?|box-shadow|(-webkit-)?backdrop-filter)$/;
 
 /* Плоские правила файла; вложенные в @media / @supports читаются вместе с остальными */
@@ -50,7 +52,7 @@ const unglazedPopups = (source) => [...stripComments(source).matchAll(/['"`]([^'
 
 /* Правило окна, которое перекрашивает поверхность в обход .glass */
 const popupSurfaceOffences = (css) => rules(css)
-  .filter(([selector]) => selector.split(',').some((part) => POPUP_ROOTS.test(part.trim().split(/\s+/).pop()) && !/__/.test(part)))
+  .filter(([selector]) => selector.split(',').some((part) => POPUP_SELECTORS.test(part.trim().split(/\s+/).pop()) && !/__/.test(part)))
   .flatMap(([selector, body]) => declarations(body).filter(([property]) => SURFACE.test(property)).map(([property]) => `${selector} { ${property} }`));
 
 function glassContract(shell) {
@@ -105,6 +107,8 @@ test('R-50 стили окон не перекрашивают поверхно�
 test('R-50 positive control: своя заливка или рамка у подсказки ловится', () => {
   assert.equal(popupSurfaceOffences('.chart-tooltip { background: var(--color-surface-sunken); }').length, 1);
   assert.equal(popupSurfaceOffences('.control-popover { border: 1px solid red; }').length, 1);
+  assert.equal(popupSurfaceOffences('.control-popover--period { background: var(--color-surface); }').length, 1);
+  assert.equal(popupSurfaceOffences('.card .chart-tooltip--below { box-shadow: none; }').length, 1);
   assert.equal(popupSurfaceOffences('.control-popover__apply { background: white; }').length, 0);
 });
 
@@ -143,4 +147,60 @@ test('R-50 график: заливка под линией, свечение ц
 test('R-50 positive control: график без перекрестья или без свечения ловится', () => {
   assert.throws(() => terminalChart(DYNAMICS.replace('crosshair.show(bucket, point)', ''), DYNAMICS_CSS));
   assert.throws(() => terminalChart(DYNAMICS, DYNAMICS_CSS.replace(/filter: drop-shadow\([^;]*--chart-glow-negative\)\);/, '')));
+});
+
+/* Растворяется только нижнее поле шапки: маска короче поля и не заходит на строку текста над ним */
+function headerFadeContract(tokens, shell) {
+  assert.match(tokens, /--header-fade:\s*linear-gradient\(to bottom, #000 calc\(100% - var\(--header-pad\)\), transparent\)/);
+  assert.match(ruleBody(shell, '#header'), /padding-block:\s*var\(--header-pad\)/);
+  assert.match(ruleBody(shell, '#header::before'), /inset-block:\s*0;/);
+  assert.match(ruleBody(shell, '#header::before'), /mask-image:\s*var\(--header-fade\)/);
+}
+
+test('R-50 маска шапки растворяет только её нижнее поле, не строку текста', () => {
+  headerFadeContract(TOKENS, SHELL);
+});
+
+test('R-50 positive control: маска длиннее поля или полоса ниже шапки ловятся', () => {
+  assert.throws(() => headerFadeContract(TOKENS.replace('calc(100% - var(--header-pad))', 'calc(100% - var(--space-6))'), SHELL));
+  assert.throws(() => headerFadeContract(TOKENS, SHELL.replace(/(#header::before \{[^}]*?)inset-block: 0;/, '$1inset-block: 0 calc(-1 * var(--space-6));')));
+  assert.throws(() => headerFadeContract(TOKENS, SHELL.replace(/(#header \{[^}]*?)padding-block: var\(--header-pad\);/, '$1padding-block: var(--space-2);')));
+});
+
+/* vw включает классическую полосу прокрутки: полоса шириной в 100vw даёт горизонтальный скролл */
+const viewportWidthUnits = (css) => /\d(\.\d+)?vw\b/.test(stripComments(css));
+
+test('R-50 полоса шапки — во всю ширину .page без vw, лишнее обрезает .page', () => {
+  for (const path of STYLES) assert.equal(viewportWidthUnits(read(path)), false, path);
+  assert.match(ruleBody(SHELL, '.page'), /overflow-x:\s*clip/);
+  assert.match(ruleBody(SHELL, '.page'), /margin-inline:\s*calc\(-1 \* var\(--page-gutter\)\)/);
+  assert.match(ruleBody(SHELL, 'body'), /padding:\s*var\(--space-10\) var\(--page-gutter\)/);
+});
+
+test('R-50 positive control: полоса в vw ловится', () => {
+  assert.equal(viewportWidthUnits('#header::before { inset-inline: calc(50% - 50vw); }'), true);
+  assert.equal(viewportWidthUnits('/* 100vw */ .x { width: 100%; }'), false);
+});
+
+/* Каждая поверхность из --card-surface плотнеет при reduced transparency в своём же файле: правило в раннем файле проиграло бы порядку */
+function translucentWithoutSolid(css) {
+  const reduced = block(css, '@media (prefers-reduced-transparency: reduce)');
+  const solid = new Set(rules(reduced.slice(reduced.indexOf('{') + 1))
+    .filter(([, body]) => /var\(--card-surface-solid\)/.test(body))
+    .flatMap(([selector]) => selector.split(',').map((part) => part.trim())));
+  return rules(css.replace(reduced, ''))
+    .filter(([, body]) => /background:\s*var\(--card-surface\)/.test(body))
+    .flatMap(([selector]) => selector.split(',').map((part) => part.trim()))
+    .filter((selector) => !solid.has(selector));
+}
+
+test('R-50 полупрозрачные поверхности карточки плотнеют при prefers-reduced-transparency', () => {
+  for (const path of STYLES) assert.deepEqual(translucentWithoutSolid(read(path)), [], path);
+});
+
+test('R-50 positive control: переключатель каналов без плотного варианта ловится', () => {
+  const segmented = read('site/css/components/segmented.css');
+  const broken = segmented.replace('@media (prefers-reduced-transparency: reduce)', '@media print');
+  assert.notEqual(broken, segmented);
+  assert.deepEqual(translucentWithoutSolid(broken), ['.segmented--lg']);
 });

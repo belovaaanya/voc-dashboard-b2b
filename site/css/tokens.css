@@ -89,6 +89,7 @@
   /* Сетка. Рейл одной ширины во всех строках (V-01) */
   --content-max: 1400px;
   --content-min: 1200px;
+  --page-gutter: var(--space-6);
   --rail-width: 344px;
 
   /* Типографика: роль — начертание, размер и интерлиньяж вместе (C-01, D-48); мельче 12 px только оси (V-33) */
@@ -143,7 +144,9 @@
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02) 40%, rgba(255, 255, 255, 0) 70%);
   /* Шапка при скролле — стекло тона страницы: на месте она не выделяется полосой, а нижний край растворяется */
   --header-fill: color-mix(in srgb, var(--color-bg) var(--glass-opacity), transparent);
-  --header-fade: linear-gradient(to bottom, #000 calc(100% - var(--space-6)), transparent);
+  /* Растворяется только нижнее поле шапки: строка под фильтрами остаётся на плотном стекле */
+  --header-pad: var(--space-3);
+  --header-fade: linear-gradient(to bottom, #000 calc(100% - var(--header-pad)), transparent);
   --glass-shadow: var(--glass-highlight), 0 2px 8px rgba(0, 0, 0, 0.3), 0 20px 48px -12px rgba(0, 0, 0, 0.6);
   --color-control-border: rgba(255, 255, 255, 0.1);
   --color-action-surface: rgba(20, 22, 27, 0.5);

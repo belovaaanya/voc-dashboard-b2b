@@ -65,11 +65,11 @@ export function serveSite() {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function launchChrome() {
+export async function launchChrome({ scrollbars = false } = {}) {
   if (!existsSync(CHROME)) throw new Error(`Chrome не найден: ${CHROME}. Укажите CHROME_PATH.`);
   const profile = await mkdtemp(path.join(tmpdir(), 'visual-audit-'));
   const chrome = spawn(CHROME, [
-    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+    '--headless=new', '--disable-gpu', ...(scrollbars ? [] : ['--hide-scrollbars']), '--no-first-run', '--no-default-browser-check',
     /* Детерминированный растр: снимки сравниваются попиксельно (slice-gate) */
     '--force-color-profile=srgb', '--disable-lcd-text', '--font-render-hinting=none', '--disable-font-subpixel-positioning', '--disable-partial-raster',
     '--run-all-compositor-stages-before-draw', '--disable-threaded-animation', '--disable-threaded-scrolling',
