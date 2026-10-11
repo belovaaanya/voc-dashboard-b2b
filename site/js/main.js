@@ -21,7 +21,7 @@ import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
 import { vocSegment } from './blocks/voc-segment.js';
 import { tally } from './blocks/tally.js';
-import { availableDimensions, channelsOf, metricSegments, servableFilters } from './dimensions.js';
+import { channelDimensions, channelsOf, metricSegments, servableFilters } from './dimensions.js';
 import { periodFromState } from './controls.js';
 import { renderHeader } from './header.js';
 import { createLabels } from './labels.js';
@@ -109,7 +109,6 @@ function main() {
       if (!Array.isArray(rows)) throw new Error('ratings: ожидался массив объектов (data-model §7)');
 
       const label = createLabels(reference);
-      const dimensions = availableDimensions(rows, reference);
       const channels = channelsOf(rows);
       const segments = metricSegments(rows);
       /* Период по умолчанию — из манифеста, а не из часов машины (D-41) */
@@ -136,10 +135,12 @@ function main() {
       function render(requested) {
         const period = periodFromState(requested, fallbackPeriod, source.manifest.period);
         const localPeriods = resolveLocalPeriods(requested, source.manifest.period);
+        const channel = requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null;
+        const dimensions = channelDimensions(rows, channel, reference);
         const state = {
           ...requested,
           filters: servableFilters(requested.filters, dimensions),
-          channel: requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null,
+          channel,
           preset: period.preset,
           from: period.from,
           to: period.to,

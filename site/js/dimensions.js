@@ -4,7 +4,8 @@
   строки (D-13).
 
   `Роли` — из необязательной колонки `role_name`: без неё измерение пусто и
-  фильтр не выводится (D-13, R-31). `ФО` — это `domain`.
+  фильтр не выводится (D-13, R-31). `ФО` — это `domain`. `ОС` — `device_os`
+  факта оценки (R-38, R-40): у `НИБ` её нет, и фильтр там не выводится.
   `Сценарии` и `Триггеры` — одно измерение под именем «Триггеры» (D-14, V-21).
 
   `КП` и `Продукты` выводятся из триггера через справочник по паре
@@ -24,6 +25,14 @@ function viaReference(row, reference, field) {
     if (value) values.add(value);
   }
   return [...values];
+}
+
+/* Коды выгрузки — подписями, неизвестная ОС локальной выгрузки — исходным текстом (D-58) */
+const OS_NAMES = { and: 'Android', ios: 'iOS' };
+
+export function osName(code) {
+  const text = typeof code === 'string' ? code.trim() : '';
+  return text ? OS_NAMES[text] ?? text : null;
 }
 
 /* Канал не входит в DIMENSIONS: он выше фильтров, но подпись берёт так же (D-02) */
@@ -66,6 +75,12 @@ export const DIMENSIONS = [
     allCaption: 'Все роли',
     values: (row) => [row.role],
   },
+  {
+    key: 'os',
+    title: 'ОС',
+    allCaption: 'Все ОС',
+    values: (row) => [osName(row.device_os)],
+  },
 ];
 
 /* Измерение без значений в данных не выводится: фильтровать нечем */
@@ -79,6 +94,11 @@ export function availableDimensions(rows, reference) {
     }
     return { ...dimension, options: [...values].sort((a, b) => a.localeCompare(b, 'ru')) };
   }).filter((dimension) => dimension.options.length > 0);
+}
+
+/* Шапка — по оценкам выбранного канала за всю выгрузку: фильтр ОС у `НИБ` нечем заполнить (R-40) */
+export function channelDimensions(rows, channel, reference) {
+  return availableDimensions(rows.filter((row) => !channel || row.channel === channel), reference);
 }
 
 /* Фильтр по измерению, которого нет в выгрузке, снять из UI нельзя: иначе он молча убирал бы коридор плана и ответы агента */

@@ -1,5 +1,6 @@
 import { buildTimeSeries, sparklineScale } from './timeseries.js';
 import { annotationValues } from './annotations.js';
+import { osName } from './dimensions.js';
 
 const EMPTY_LABEL = 'Без разметки';
 
@@ -128,8 +129,6 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
 
 const textOf = (value) => typeof value === 'string' && value.trim() ? value.trim() : null;
 
-const OS_NAMES = { and: 'Android', ios: 'iOS' };
-
 /* КП выводится из триггеров через справочник канала, как фильтр шапки (data-model §3.2) */
 function cpsOf(row, reference) {
   const mapping = reference?.operations?.[row.channel] ?? {};
@@ -145,7 +144,6 @@ export function buildVerbatimRows(rows, verbatim, reference = null) {
       const comment = textOf(item?.client_comment);
       const expertise = textOf(item?.oslk_expertise_name);
       if (!comment && !expertise) return null;
-      const os = textOf(item.device_os);
       const domains = annotationValues(row, 'domain');
       return {
         vocCcode: row.voc_ccode,
@@ -158,7 +156,7 @@ export function buildVerbatimRows(rows, verbatim, reference = null) {
         role: row.role || null,
         categoryGroup: textOf(item.category_group),
         category: textOf(item.category),
-        os: os && (OS_NAMES[os] ?? os),
+        os: osName(item.device_os),
         appVersion: textOf(item.app_version),
         rating: row.mark,
         comment,

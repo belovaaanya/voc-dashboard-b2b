@@ -343,7 +343,7 @@ URL — единственный источник состояния, читае
 | `from`, `to` | границы периода, `YYYY-MM-DD` |
 | `focus` | выбранная дата связи график → антидрайверы → инсайты, `YYYY-MM-DD` |
 | `dynamics-preset`, `dynamics-from`, `dynamics-to` | свой период «Динамики VOC»; так же `antidrivers-…` ([период блока](controls-period-filters.md#период-блока)) |
-| `segment`, `trigger`, `cp`, `product`, `domain` | значения фильтра через запятую |
+| `segment`, `trigger`, `cp`, `product`, `domain`, `role`, `os` | значения фильтра через запятую; `os` — `Android` / `iOS` |
 
 Все параметры читаются при загрузке. Канал, период и каждый поддержанный фильтр
 записываются в URL через `pushState`; Back / Forward восстанавливают весь срез.

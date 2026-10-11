@@ -1,0 +1,47 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { channelDimensions, DIMENSIONS, osName, servableFilters } from '../site/js/dimensions.js';
+import { planForSlice } from '../site/js/plan.js';
+import { createSelector } from '../site/js/selection.js';
+import { readState, toSearch } from '../site/js/url-state.js';
+import { rating } from './helpers/ratings.js';
+
+const OS = DIMENSIONS.find(({ key }) => key === 'os');
+const MAY = { from: '2026-05-01', to: '2026-05-31' };
+const PLANS = [{ channel: 'АБМ', segment: null, period_from: MAY.from, period_to: MAY.to, min: 4.8, max: 4.9 }];
+
+const rows = () => [
+  rating({ channel: 'АБМ', device_os: 'and', mark: 1 }),
+  rating({ channel: 'АБМ', device_os: 'ios', mark: 5 }),
+  rating({ channel: 'АБМ', device_os: 'Desktop OS', mark: 4 }),
+  rating({ channel: 'АБМ', device_os: null, mark: 3 }),
+  rating({ channel: 'НИБ', device_os: null, mark: 2 }),
+];
+
+test('R-40 ОС SHOULD project device_os as Android / iOS and keep unknown text as is', () => {
+  assert.deepEqual([OS.title, OS.allCaption], ['ОС', 'Все ОС']);
+  assert.deepEqual(['and', 'ios', ' Desktop OS ', '', null, undefined].map(osName), ['Android', 'iOS', 'Desktop OS', null, null, null]);
+  const options = channelDimensions(rows(), 'АБМ', null).find(({ key }) => key === 'os').options;
+  assert.deepEqual(options, ['Android', 'Desktop OS', 'iOS']);
+});
+
+test('R-40 ОС filter SHOULD be hidden for a channel without OS values (НИБ) and dropped from a link', () => {
+  assert.equal(channelDimensions(rows(), 'НИБ', null).some(({ key }) => key === 'os'), false);
+  assert.equal(channelDimensions(rows(), 'АБМ', null).some(({ key }) => key === 'os'), true);
+  const filters = { os: ['Android'], segment: ['ММБ'] };
+  assert.deepEqual(servableFilters(filters, channelDimensions(rows(), 'НИБ', null)), { segment: ['ММБ'] });
+});
+
+test('R-40 ОС filter SHOULD narrow the slice with OR inside the dimension and round-trip the URL', () => {
+  const state = { channel: 'АБМ', filters: { os: ['Android', 'iOS'] } };
+  const dimensions = channelDimensions(rows(), 'АБМ', null);
+  const { rows: slice } = createSelector({ rows: rows(), state, period: MAY, dimensions, reference: null })();
+  assert.deepEqual(slice.map(({ device_os: os }) => os), ['and', 'ios']);
+  assert.deepEqual(readState(toSearch({ ...state, ...MAY })).filters, { os: ['Android', 'iOS'] });
+});
+
+test('R-40 ОС filter SHOULD remove the plan corridor like other non-segment filters (D-42)', () => {
+  assert.ok(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: {} }), 'positive control: the channel corridor exists');
+  assert.equal(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { os: ['iOS'] } }), null);
+});
