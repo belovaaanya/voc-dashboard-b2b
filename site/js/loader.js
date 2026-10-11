@@ -78,9 +78,22 @@ export function loadRatings(source) {
   return fetchJson(fileUrl(source, 'ratings'), 'default');
 }
 
-/* Справочник: подписи, join триггер → КП/продукт, плановые коридоры */
-export function loadReference(source) {
-  return fetchJson(fileUrl(source, 'reference'), 'default');
+/* Листы раскаток и аварий необязательны (R-39): нет ключа — пустой массив, не массив — ошибка контракта */
+export function normalizeReference(reference, url = 'reference') {
+  if (!reference || typeof reference !== 'object') throw new Error(`${url}: справочник не является объектом`);
+  const events = {};
+  for (const key of ['rollouts', 'incidents']) {
+    const value = reference[key] ?? [];
+    if (!Array.isArray(value)) throw new Error(`${url}: ${key} не является массивом (data-model §7)`);
+    events[key] = value;
+  }
+  return { ...reference, ...events };
+}
+
+/* Справочник: подписи, join триггер → КП/продукт, плановые коридоры, раскатки и аварии */
+export async function loadReference(source) {
+  const url = fileUrl(source, 'reference');
+  return normalizeReference(await fetchJson(url, 'default'), url);
 }
 
 /* Тексты грузятся по требованию, а не при открытии страницы (data-model §7) */
