@@ -827,7 +827,7 @@ def main() -> int:
     workbook.save(dated_value)
     dated = run_tool("xlsx_to_json.py", "--source", str(dated_value), "--out", str(out))
     run.expect(
-        dated.returncode != 0 and f"{vs.INSIGHTS_SHEET}:2: value" in dated.stderr and "Traceback" not in dated.stderr,
+        dated.returncode != 0 and f"{vs.INSIGHTS_SHEET}:2: нечисловой value" in dated.stderr and "2026-04-07" not in dated.stderr and "Traceback" not in dated.stderr,
         "конвертер отказывается писать дату вместо значения ответа агента, без traceback",
         dated.stderr[-300:],
     )
@@ -863,6 +863,7 @@ def main() -> int:
         (vs.ROLLOUTS_SHEET, "пользователей", "10k", "users"),
         (vs.INCIDENTS_SHEET, "эффект", 150, "effect"),
         (vs.INCIDENTS_SHEET, "дата", "31.02.2026", "дата"),
+        (vs.INCIDENTS_SHEET, "канал", "SYNTH-CHANNEL", "канал"),
     ):
         broken_event = workspace / f"broken-{sheet_name}-{code}.xlsx"
         workbook = load_workbook(sample)
@@ -875,7 +876,7 @@ def main() -> int:
         run.expect(
             built.returncode != 0 and f"{sheet_name}:2:" in built.stderr and "Traceback" not in built.stderr
             and checked_event.returncode != 0 and f"ОШИБКА  {expected_code}" in checked_event.stdout
-            and str(bad) not in checked_event.stdout,
+            and str(bad) not in checked_event.stdout and str(bad) not in built.stderr,
             f"{sheet_name}: «{column}» с недопустимым значением роняет конвертер и check_data, safe-report без значения",
             (built.stderr + checked_event.stdout)[-300:],
         )

@@ -54,7 +54,7 @@ def reject_unrepresentable(extract: Extract) -> None:
     for rating in extract.ratings:
         where = f"{rating.sheet}:{rating.row}"
         if rating.mark is not None and (type(rating.mark) is not int or rating.mark not in MARKS):
-            problems.append(f"{where}: MARK1_VALUE = {rating.mark!r}")
+            problems.append(f"{where}: недопустимый MARK1_VALUE")
         if rating.appeal_date is None:
             problems.append(f"{where}: пустой или нечитаемый APPEAL_DATE")
         if not rating.voc_ccode:
@@ -62,16 +62,19 @@ def reject_unrepresentable(extract: Extract) -> None:
     for answer in extract.insights:
         where = f"{INSIGHTS_SHEET}:{answer.row}"
         if isinstance(answer.value, bool) or not isinstance(answer.value, (int, float)):
-            problems.append(f"{where}: value = {answer.value!r}")
+            problems.append(f"{where}: нечисловой value")
         if answer.date is None:
             problems.append(f"{where}: пустая или нечитаемая date")
+    channels = {rating.channel for rating in extract.ratings}
     for sheet, rows, value_of, name in ((ROLLOUTS_SHEET, extract.rollouts, rollout_users, "users"),
                                         (INCIDENTS_SHEET, extract.incidents, incident_effect, "effect")):
         for row in rows:
             if row.date is None:
                 problems.append(f"{sheet}:{row.row}: пустая или нечитаемая дата")
             if value_of(getattr(row, name)) is None:
-                problems.append(f"{sheet}:{row.row}: {name} = {getattr(row, name)!r}")
+                problems.append(f"{sheet}:{row.row}: недопустимый {name}")
+            if row.channel is not None and row.channel not in channels:
+                problems.append(f"{sheet}:{row.row}: канал без оценок")
     if problems:
         raise ConversionError(
             f"строк, которые нельзя сконвертировать: {len(problems)}\n"
