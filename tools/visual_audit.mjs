@@ -45,7 +45,7 @@ function ensureData() {
   if (result.status !== 0) throw new Error(`Не собралась выгрузка site/data: ${result.stderr}`);
 }
 
-function serveSite() {
+export function serveSite() {
   const server = createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     const file = path.join(SITE, pathname.endsWith('/') ? `${pathname}index.html` : pathname);
@@ -65,7 +65,7 @@ function serveSite() {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function launchChrome() {
+export async function launchChrome() {
   if (!existsSync(CHROME)) throw new Error(`Chrome не найден: ${CHROME}. Укажите CHROME_PATH.`);
   const profile = await mkdtemp(path.join(tmpdir(), 'visual-audit-'));
   const chrome = spawn(CHROME, [
@@ -128,7 +128,7 @@ async function launchChrome() {
   return { send, evaluate, close };
 }
 
-const READY = `(async () => {
+export const READY = `(async () => {
   const ready = () => document.querySelector('.card') && !document.querySelector('.state--loading');
   for (let attempt = 0; attempt < 150 && !ready(); attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -411,7 +411,9 @@ async function chartHover(browser) {
   })()`);
   if (!target) return null;
   const state = `(() => ({
-    guide: document.querySelector('.card--dynamics .chart-guide')?.getAttribute('visibility') === 'visible',
+    guide: document.querySelector('.card--dynamics .chart-crosshair')?.getAttribute('visibility') === 'visible',
+    crosshair: Boolean(document.querySelector('.card--dynamics .chart-crosshair .chart-guide--level')
+      && document.querySelector('.card--dynamics .chart-crosshair__pill:not(.chart-crosshair__pill--date) .chart-crosshair__label')?.textContent.trim()),
     tooltip: !document.querySelector('.card--dynamics .chart-tooltip')?.hidden,
     hovered: [...document.querySelectorAll('.card--dynamics .chart-point')].findIndex((node) => node.classList.contains('is-hovered')),
   }))()`;
