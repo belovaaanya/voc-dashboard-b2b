@@ -125,6 +125,9 @@ class LauncherTest(unittest.TestCase):
   tools/check_data.py) exit "$VOC_CHECK_EXIT";;
   tools/xlsx_to_json.py) echo PRIVATE-CELL-SENTINEL; exit "$VOC_CONVERT_EXIT";;
 esac
+case "$*" in
+  *anthropic*|*requirements-llm*) exit "${VOC_SDK_EXIT:-0}";;
+esac
 exit 0
 """)
         self.stub("node", "echo PRIVATE-CELL-SENTINEL\nexit \"$VOC_NODE_EXIT\"\n")
@@ -175,10 +178,26 @@ exit 0
         result = self.launch()
         self.assertIn("ANTHROPIC_API_KEY", result.stdout)
         self.assertIn("выключена", result.stdout)
+        self.assertNotIn("requirements-llm", self.trace.read_text())
         self.env["ANTHROPIC_API_KEY"] = "sk-SECRET-SENTINEL"
         result = self.launch()
-        self.assertIn("включена", result.stdout)
+        self.assertIn("включена, ключ", result.stdout)
         self.assertNotIn("SECRET-SENTINEL", result.stdout + result.stderr)
+
+    def test_failed_llm_sdk_install_keeps_launch_going(self):
+        self.env["ANTHROPIC_API_KEY"] = "sk-SECRET-SENTINEL"
+        self.env["VOC_SDK_EXIT"] = "1"
+        result = self.launch()
+        self.assertEqual(result.returncode, 0)
+        trace = self.trace.read_text()
+        self.assertIn("-r tools/requirements-llm.txt", trace)
+        self.assertIn("tools/local_server.py", trace)
+        self.assertIn("не установился SDK", result.stdout)
+        self.assertNotIn("SECRET-SENTINEL", result.stdout + result.stderr)
+
+    def test_mandatory_dependencies_exclude_llm_sdk(self):
+        self.assertNotIn("anthropic", (ROOT / "tools/requirements.txt").read_text())
+        self.assertIn("anthropic==", (ROOT / "tools/requirements-llm.txt").read_text())
 
 
 PAYLOAD = {
@@ -214,23 +233,24 @@ class ConclusionEndpointTest(unittest.TestCase):
             patcher.__enter__()
             self.addCleanup(patcher.__exit__, None, None, None)
 
-    def upstream(self, payload, *, api_key, model):
-        self.calls.append((payload, api_key, model))
+    def upstream(self, payload, *, api_key, model, effort):
+        self.calls.append((payload, api_key, model, effort))
         if isinstance(self.answer, Exception):
             raise self.answer
         return self.answer
 
-    def post(self, body, content_type="application/json"):
+    def post(self, body, content_type="application/json", headers=None):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
-        request = Request(f"{self.url}/api/conclusion", data=data, method="POST", headers={"Content-Type": content_type})
+        request = Request(f"{self.url}/api/conclusion", data=data, method="POST",
+                          headers={"Content-Type": content_type, **(headers or {})})
         try:
             with urlopen(request, timeout=5) as response:
                 return response.status, json.loads(response.read())
         except HTTPError as error:
             return error.code, json.loads(error.read())
 
-    def get(self, name):
-        with urlopen(f"{self.url}/{name}", timeout=5) as response:
+    def get(self, name, headers=None):
+        with urlopen(Request(f"{self.url}/{name}", headers=headers or {}), timeout=5) as response:
             return response.read()
 
     def assert_private(self, text):
@@ -240,18 +260,41 @@ class ConclusionEndpointTest(unittest.TestCase):
 
     def test_valid_payload_returns_schema_answer_and_keeps_static_files(self):
         self.assertEqual(self.post(PAYLOAD), (200, ANSWER))
-        payload, api_key, model = self.calls[0]
+        payload, api_key, model, effort = self.calls[0]
         self.assertEqual(payload, PAYLOAD)
         self.assertEqual(api_key, "sk-SECRET-SENTINEL")
         self.assertEqual(model, local_server.DEFAULT_MODEL)
+        self.assertEqual(effort, local_server.DEFAULT_EFFORT)
         self.assertEqual(self.get("index.html"), b"synthetic-page")
         self.assertEqual(json.loads(self.get("api/conclusion")), {"available": True})
         self.assert_private(self.output.getvalue())
 
-    def test_model_comes_from_environment(self):
-        with patch.dict(os.environ, {"VOC_LLM_MODEL": "claude-haiku-5-5"}):
+    def test_model_and_effort_come_from_environment(self):
+        with patch.dict(os.environ, {"VOC_LLM_MODEL": "claude-haiku-5-5", "VOC_LLM_EFFORT": "medium"}):
             self.assertEqual(self.post(PAYLOAD)[0], 200)
-        self.assertEqual(self.calls[0][2], "claude-haiku-5-5")
+        self.assertEqual(self.calls[0][2:], ("claude-haiku-5-5", "medium"))
+
+    def test_effort_is_sent_only_to_models_that_accept_it(self):
+        self.assertEqual(local_server.output_config("claude-opus-5-5", "low")["effort"], "low")
+        self.assertNotIn("effort", local_server.output_config("claude-haiku-4-5", "low"))
+        self.assertEqual(local_server.output_config("claude-haiku-4-5", "low")["format"]["type"], "json_schema")
+
+    def test_foreign_host_or_origin_is_forbidden(self):
+        port = self.server.server_port
+        forged = ({"Host": f"evil.example:{port}"}, {"Origin": "http://evil.example"},
+                  {"Origin": f"http://localhost:{port + 1}"})
+        for headers in forged:
+            with self.subTest(headers=headers):
+                self.assertEqual(self.post(PAYLOAD, headers=headers), (403, {"error": "forbidden"}))
+                with self.assertRaises(HTTPError) as caught:
+                    self.get("index.html", headers=headers)
+                self.assertEqual(caught.exception.code, 403)
+        self.assertEqual(self.calls, [])
+        # Positive control: оба своих имени и свой Origin проходят.
+        for host in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            headers = {"Host": host, "Origin": f"http://{host}"}
+            self.assertEqual(self.post(PAYLOAD, headers=headers)[0], 200)
+            self.assertEqual(self.get("index.html", headers=headers), b"synthetic-page")
 
     def test_missing_key_is_unavailable_without_upstream_call(self):
         with patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
@@ -265,9 +308,14 @@ class ConclusionEndpointTest(unittest.TestCase):
         long_text = {**PAYLOAD, "antidrivers": [{"name": "x" * 301}]}
         nested = {**PAYLOAD, "anomalies": [{"comment": {"text": "PRIVATE"}}]}
         extra = {**PAYLOAD, "comments": ["PRIVATE"]}
+        unknown_field = {**PAYLOAD, "antidrivers": [{"name": "A", "comment": "PRIVATE"}]}
+        text_in_number = {**PAYLOAD, "drivers": [{"name": "A", "contribution": "PRIVATE"}]}
         for body in (b"not json", b"[]", json.dumps({**PAYLOAD, "period": {"from": "x"}}).encode(),
                      json.dumps(long_text).encode(), json.dumps(nested).encode(), json.dumps(extra).encode(),
-                     json.dumps({**PAYLOAD, "anomalies": [{}] * 51}).encode()):
+                     json.dumps({**PAYLOAD, "anomalies": [{}] * 51}).encode(),
+                     json.dumps(unknown_field).encode(), json.dumps(text_in_number).encode(),
+                     json.dumps({**PAYLOAD, "period": {"from": "2026-13-01", "to": "2026-05-31"}}).encode(),
+                     json.dumps({**PAYLOAD, "period": {"from": "01.05.2026", "to": "2026-05-31"}}).encode()):
             with self.subTest(body=body[:40]):
                 self.assertEqual(self.post(body), (400, {"error": "bad-request"}))
         self.assertEqual(self.post(PAYLOAD, content_type="text/plain")[0], 415)

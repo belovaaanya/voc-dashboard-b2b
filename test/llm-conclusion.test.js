@@ -188,12 +188,13 @@ test('LLM-5 block SHOULD fall back to the computed conclusion with a note on err
   assert.match(offline.content.textContent, new RegExp(`Максимальный ущерб: ММБ.*${LLM_FALLBACK_NOTE}`));
 });
 
-test('LLM-5 a newer render SHOULD abort and ignore the earlier request', async () => {
+test('LLM-5 a render with another payload SHOULD abort and ignore the earlier request', async () => {
   const result = blockStub();
   const pending = [];
   const llm = stubClient({ fetchConclusion: (payload, { signal }) => new Promise(done => pending.push({ done, signal })) });
+  renderConclusion(result.block, context(history(), { llm, filters: { segment: ['СБ'] } }));
   renderConclusion(result.block, context(history(), { llm }));
-  renderConclusion(result.block, context(history(), { llm }));
+  assert.equal(pending.length, 2);
   assert.equal(pending[0].signal.aborted, true);
   assert.equal(pending[1].signal.aborted, false);
   pending[0].done({ ...ANSWER, antidriver: { name: 'СТАРЫЙ', why: 'устарел' } });
@@ -203,6 +204,39 @@ test('LLM-5 a newer render SHOULD abort and ignore the earlier request', async (
   await tick();
   assert.match(result.content.textContent, /Ключевой антидрайвер: ММБ/);
   assert.doesNotMatch(result.content.textContent, /СТАРЫЙ/);
+});
+
+test('LLM-5 renders with the same payload SHOULD share one request and one POST', async () => {
+  const result = blockStub();
+  let release;
+  const { impl, calls } = fakeFetch((url, options) => (options.method
+    ? new Promise(done => { release = () => done({ body: ANSWER }); })
+    : { body: { available: true } }));
+  const llm = createLlmClient(impl);
+  const posts = () => calls.filter(call => call.method === 'POST');
+  renderConclusion(result.block, context(history(), { llm }));
+  renderConclusion(result.block, context(history(), { llm }));
+  await tick();
+  renderConclusion(result.block, context(history(), { llm }));
+  assert.equal(posts().length, 1);
+  assert.equal(posts()[0].signal.aborted, false);
+  release();
+  await tick();
+  assert.match(result.content.textContent, /Ключевой антидрайвер: ММБ/);
+  renderConclusion(result.block, context(history(), { llm }));
+  assert.equal(posts().length, 1);
+  // Positive control: другой payload — новый запрос.
+  renderConclusion(result.block, context(history(), { llm, filters: { segment: ['СБ'] } }));
+  await tick();
+  assert.equal(posts().length, 2);
+});
+
+test('LLM-3 client SHOULD share an in-flight request for the same payload', async () => {
+  const { impl, calls } = fakeFetch((url, options) => (options.method ? { body: ANSWER } : { body: { available: true } }));
+  const client = createLlmClient(impl);
+  const [first, second] = await Promise.all([client.fetchConclusion({ a: 1 }), client.fetchConclusion({ a: 1 })]);
+  assert.deepEqual(first, second);
+  assert.equal(calls.filter(call => call.method === 'POST').length, 1);
 });
 
 test('LLM-6 payload SHOULD pass the local server body validator', (t) => {
