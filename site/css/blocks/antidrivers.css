@@ -54,6 +54,15 @@
   text-align: start;
 }
 
+/* Подпись строки — в одну строку с многоточием, полная — в подсказке (R-47) */
+.heatmap__row-label {
+  display: block;
+  max-width: calc(var(--heatmap-row-title-width) - var(--space-3));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .heatmap__date {
   min-width: var(--heatmap-cell-width);
   color: var(--color-text-tertiary);

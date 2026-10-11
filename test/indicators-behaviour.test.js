@@ -92,7 +92,9 @@ test('D-52 шаг sparkline — самый мелкий, при котором �
 
 test('D-52 тренд топа проблем — не мельче месяца, heatmap — шагом графика', () => {
   const antidrivers = read('site/js/blocks/antidrivers.js');
-  assert.match(antidrivers, /buildHeatmap\([^\n]*recommendedScale\(viewContext\.period\)/);
+  assert.match(antidrivers, /const scale = recommendedScale\(viewContext\.period\)/);
+  assert.match(antidrivers, /buildHeatmap\([^\n]*\bscale\b/);
+  assert.match(antidrivers, /buildCategoryHeatmap\([^\n]*\bscale\b/);
 });
 
 test('C-04 delta plain: число цвета текста, тоном только стрелка', () => {

@@ -155,6 +155,7 @@ test('состояния аудита строятся от периода вы�
   assert.match(byName['small-sample'].query, /from=2026-04-01&to=2026-05-31/);
   assert.match(byName.empty.query, /from=2026-01-01&to=2026-01-31/);
   assert.deepEqual(byName['heatmap-plan'].clicks, ['План']);
+  assert.deepEqual(byName['heatmap-category-share'].clicks, ['ДКО', 'Доля']);
 });
 
 test('аргументы: неизвестная проверка и неизвестный флаг — ошибка', () => {

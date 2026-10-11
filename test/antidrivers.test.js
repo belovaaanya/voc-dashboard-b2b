@@ -2,13 +2,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  buildCategoryHeatmap,
   buildHeatmap,
+  CATEGORY_CUT,
   HIGHLIGHT_DAMAGE,
   HIGHLIGHT_NONE,
   HIGHLIGHT_PLAN,
+  HIGHLIGHT_SHARE,
+  highlightFor,
   highlightHeatmap,
+  highlightModes,
   planDeviation,
   rankAntidrivers,
+  rankCategories,
 } from '../site/js/antidrivers.js';
 import { UNLABELLED } from '../site/js/breakdown.js';
 import { formatImpact } from '../site/js/format.js';
@@ -173,4 +179,86 @@ test('ANTI-5 impact SHOULD keep an explicit sign outside color', () => {
   assert.equal(formatImpact(0.002), '+0,002');
   assert.equal(formatImpact(-0.002), '-0,002');
   assert.equal(formatImpact(0), '0,000');
+});
+
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} ≠ ${expected}`);
+const rated = (appealDate, mark, category) => rating({ appeal_date: appealDate, mark, category });
+
+/* 01.05: A — 1 и 3, B — 4, без категории — 5; 02.05: A — 5; 03.05: только без категории */
+const categoryRows = () => [
+  rated('2026-05-01', 1, 'A'),
+  rated('2026-05-01', 3, 'A'),
+  rated('2026-05-01', 4, 'B'),
+  rated('2026-05-01', 5, null),
+  rated('2026-05-02', 5, 'A'),
+  rated('2026-05-03', 2, '  '),
+];
+const categoryHeatmap = () =>
+  buildCategoryHeatmap(categoryRows(), { from: '2026-05-01', to: '2026-05-03' }, 'day', ['A', 'B']);
+
+test('ANTI-15 ДКО share SHOULD count only ratings with a category in the interval (R-48)', () => {
+  const [a, b] = categoryHeatmap().rows.map(({ cells }) => cells);
+
+  near(a[0].share, 2 / 3);
+  near(b[0].share, 1 / 3);
+  assert.equal(a[1].share, 1);
+  assert.equal(b[1].share, 0);
+  assert.equal(a[2].share, null, 'интервал без оценок с категорией — доли нет');
+  assert.deepEqual(a.map(({ voc, mentions }) => ({ voc, mentions })), [
+    { voc: 2, mentions: 2 },
+    { voc: 5, mentions: 1 },
+    { voc: null, mentions: 0 },
+  ]);
+  assert.deepEqual(b.map(({ voc }) => voc), [4, null, null]);
+});
+
+test('ANTI-15 ДКО damage SHOULD be share × (5 − category VOC) in the interval (R-48)', () => {
+  const [a, b] = categoryHeatmap().rows.map(({ cells }) => cells);
+
+  near(a[0].damage, (2 / 3) * (5 - 2));
+  near(b[0].damage, (1 / 3) * (5 - 4));
+  assert.equal(a[1].damage, 0);
+  assert.equal(a[2].damage, null);
+});
+
+test('ANTI-15 ДКО rows SHOULD be ranked by damage over the whole period, top five', () => {
+  const rows = [
+    ...Array.from({ length: 5 }, () => rated('2026-05-01', 4, 'Частая')),
+    rated('2026-05-01', 1, 'Тяжёлая'),
+    rated('2026-05-02', 1, 'Тяжёлая'),
+    rated('2026-05-02', 1, null),
+  ];
+  const ranked = rankCategories(rows);
+
+  assert.deepEqual(ranked.map(({ key }) => key), ['Тяжёлая', 'Частая'], 'по damage, а не по числу оценок');
+  near(ranked[0].damage, (2 / 7) * 4);
+  near(ranked[1].damage, (5 / 7) * 1);
+
+  const many = ['К1', 'К2', 'К3', 'К4', 'К5', 'К6'].map((key, index) => rated('2026-05-01', 1 + (index % 4), key));
+  assert.equal(rankCategories(many).length, 5);
+  assert.deepEqual(rankCategories([rated('2026-05-01', 1, null)]), []);
+});
+
+test('ANTI-15 ДКО share and damage highlights SHOULD grow redder with the value and leave zero unlit', () => {
+  const heatmap = categoryHeatmap();
+  const share = highlightHeatmap(heatmap, HIGHLIGHT_SHARE);
+  const damage = highlightHeatmap(heatmap, HIGHLIGHT_DAMAGE);
+
+  assert.deepEqual(share[0].map(({ tone }) => tone), ['bad', 'bad', null]);
+  assert.equal(share[0][1].strength, 1, 'доля 100 % — самая красная');
+  near(share[0][0].strength, 66.7 / 100);
+  assert.ok(share[1][0].strength < share[0][0].strength);
+
+  assert.deepEqual(damage.map((row) => row.map(({ tone }) => tone)), [['bad', null, null], ['bad', null, null]]);
+  assert.equal(damage[0][0].strength, 1);
+  near(damage[1][0].strength, 0.333 / 2);
+});
+
+test('ANTI-16 highlight modes SHOULD depend on the cut and fall back to no highlight (R-48)', () => {
+  assert.deepEqual(highlightModes('trigger'), [HIGHLIGHT_NONE, HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE]);
+  assert.deepEqual(highlightModes(CATEGORY_CUT.key), [HIGHLIGHT_NONE, HIGHLIGHT_SHARE, HIGHLIGHT_DAMAGE]);
+  assert.equal(highlightFor(CATEGORY_CUT.key, HIGHLIGHT_PLAN), HIGHLIGHT_NONE);
+  assert.equal(highlightFor('product', HIGHLIGHT_SHARE), HIGHLIGHT_NONE);
+  assert.equal(highlightFor(CATEGORY_CUT.key, HIGHLIGHT_DAMAGE), HIGHLIGHT_DAMAGE);
+  assert.equal(highlightFor('cp', HIGHLIGHT_PLAN), HIGHLIGHT_PLAN);
 });
