@@ -125,6 +125,9 @@ class LauncherTest(unittest.TestCase):
   tools/check_data.py) exit "$VOC_CHECK_EXIT";;
   tools/xlsx_to_json.py) echo PRIVATE-CELL-SENTINEL; exit "$VOC_CONVERT_EXIT";;
 esac
+case "$*" in
+  *anthropic*|*requirements-llm*) exit "${VOC_SDK_EXIT:-0}";;
+esac
 exit 0
 """)
         self.stub("node", "echo PRIVATE-CELL-SENTINEL\nexit \"$VOC_NODE_EXIT\"\n")
@@ -175,10 +178,26 @@ exit 0
         result = self.launch()
         self.assertIn("ANTHROPIC_API_KEY", result.stdout)
         self.assertIn("выключена", result.stdout)
+        self.assertNotIn("requirements-llm", self.trace.read_text())
         self.env["ANTHROPIC_API_KEY"] = "sk-SECRET-SENTINEL"
         result = self.launch()
-        self.assertIn("включена", result.stdout)
+        self.assertIn("включена, ключ", result.stdout)
         self.assertNotIn("SECRET-SENTINEL", result.stdout + result.stderr)
+
+    def test_failed_llm_sdk_install_keeps_launch_going(self):
+        self.env["ANTHROPIC_API_KEY"] = "sk-SECRET-SENTINEL"
+        self.env["VOC_SDK_EXIT"] = "1"
+        result = self.launch()
+        self.assertEqual(result.returncode, 0)
+        trace = self.trace.read_text()
+        self.assertIn("-r tools/requirements-llm.txt", trace)
+        self.assertIn("tools/local_server.py", trace)
+        self.assertIn("не установился SDK", result.stdout)
+        self.assertNotIn("SECRET-SENTINEL", result.stdout + result.stderr)
+
+    def test_mandatory_dependencies_exclude_llm_sdk(self):
+        self.assertNotIn("anthropic", (ROOT / "tools/requirements.txt").read_text())
+        self.assertIn("anthropic==", (ROOT / "tools/requirements-llm.txt").read_text())
 
 
 PAYLOAD = {
