@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { areaPaths, chartDomain, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints } from '../site/js/chart-geometry.js';
+import { areaPaths, chartDomain, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, pillStart, placeLabels, plotPoints } from '../site/js/chart-geometry.js';
 
 test('DYN-8 chart domain SHOULD include current, previous and plan values', () => {
   assert.deepEqual(
@@ -212,4 +212,11 @@ test('R-28 подписи дат не слипаются ни на одной ш
 test('R-28 positive control: равномерные индексы с округлением слипаются у прижатого края', () => {
   const rounded = Array.from({ length: 9 }, (_, index) => Math.round((index * 12) / 8));
   assert.equal(overlaps(dateBoxes(672, 13, rounded)), true);
+});
+
+test('R-50 плашка перекрестья стоит по центру отметки и не выходит за свой отрезок', () => {
+  assert.equal(pillStart(100, 18, 0, 200), 91);
+  assert.equal(pillStart(4, 18, 0, 200), 0);
+  assert.equal(pillStart(198, 18, 0, 200), 182);
+  assert.equal(pillStart(-30, 56, -44, 900), -44);
 });

@@ -21,7 +21,7 @@ body {
   /* Ниже --content-min страница скроллится по горизонтали, сетка не ломается (D-29) */
   min-width: var(--content-min);
   padding: var(--space-10) var(--space-6);
-  background: var(--color-bg);
+  background: var(--page-ambient), var(--color-bg);
   color: var(--color-text-secondary);
   font: var(--type-text);
 }
@@ -137,7 +137,8 @@ body {
   padding: var(--card-padding);
   border: var(--hairline) solid var(--color-card-border);
   border-radius: var(--radius-card);
-  background: var(--color-surface) var(--card-surface);
+  background: var(--card-surface);
+  box-shadow: var(--card-shadow);
 }
 
 .card__head {
@@ -284,6 +285,8 @@ body {
   z-index: 20;
   inset: var(--space-6);
   overflow-y: auto;
+  /* Слой поверх страницы непрозрачен: сквозь стекло читалась бы страница под ним */
+  background: var(--card-surface-solid);
 }
 
 .has-expanded-card {
@@ -353,7 +356,21 @@ body {
   top: 0;
   margin-block: calc(-1 * var(--space-3));
   padding-block: var(--space-3);
-  background: var(--color-bg);
+}
+
+/* Стекло шапки — на псевдоэлементе: backdrop-filter на самой шапке ограничил бы размытие её popover'ов её же содержимым */
+#header::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block: 0;
+  inset-inline: calc(50% - 50vw);
+  background: var(--header-fill);
+  -webkit-mask-image: var(--header-fade);
+  mask-image: var(--header-fade);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  pointer-events: none;
 }
 
 .shell-head {
@@ -532,10 +549,7 @@ body {
   gap: var(--space-3);
   width: calc(var(--space-10) * 7);
   padding: var(--space-4);
-  border: var(--divider-width) solid var(--color-border-strong);
   border-radius: var(--radius-control);
-  background: var(--color-surface);
-  box-shadow: 0 var(--space-4) var(--space-10) var(--color-bg);
   font: var(--type-caption);
 }
 
@@ -584,9 +598,9 @@ body {
 .control-popover__apply,
 .control-popover__reset {
   padding: var(--space-2) var(--space-3);
-  border: var(--divider-width) solid var(--color-border-strong);
+  border: var(--divider-width) solid var(--glass-edge);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
+  background: var(--glass-control);
   color: var(--color-text-secondary);
   font: inherit;
   cursor: pointer;
@@ -639,9 +653,9 @@ body {
   width: 100%;
   min-width: 0;
   padding: var(--space-2);
-  border: var(--divider-width) solid var(--color-border-strong);
+  border: var(--divider-width) solid var(--glass-edge);
   border-radius: var(--radius-control);
-  background: var(--color-surface-sunken);
+  background: var(--glass-control);
   color: var(--color-text-secondary);
   color-scheme: dark;
   font: inherit;
@@ -712,6 +726,47 @@ body {
   margin: 0;
   color: var(--color-negative);
   font: var(--type-caption);
+}
+
+/* ── Жидкое стекло (R-50) ───────────────────────────────────────────── */
+
+/* Поверхность всех всплывающих окон: popover контролов, подсказки графика и heatmap. Рамку, фон и тень задаёт только она */
+.glass {
+  border: var(--divider-width) solid var(--glass-edge);
+  background: var(--glass-sheen), var(--glass-fill);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: var(--glass-sheen), var(--glass-fill-solid);
+  }
+
+  #header::before {
+    background: var(--color-bg);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  #header::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .glass {
+    background: var(--glass-sheen), var(--glass-fill-solid);
+  }
+
+  #header::before {
+    background: var(--color-bg);
+  }
+
+  .card {
+    background: var(--card-surface-solid);
+  }
 }
 
 /* ── Источник данных ──────────────────────────────────────────────── */

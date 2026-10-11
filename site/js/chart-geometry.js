@@ -216,3 +216,8 @@ export function xLabelIndices(width, length, labelWidth, gap = 16) {
   if ((length - 1) * spacing >= clearance) indices.push(length - 1);
   return indices;
 }
+
+/* Плашка перекрестья у оси — по центру своей отметки, но целиком внутри отведённого отрезка */
+export function pillStart(center, size, min, max) {
+  return Math.min(Math.max(center - size / 2, min), max - size);
+}

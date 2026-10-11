@@ -161,9 +161,7 @@
   width: max-content;
   max-width: var(--chart-tooltip-max);
   padding: var(--space-2) var(--space-3);
-  border: var(--divider-width) solid var(--color-border-strong);
   border-radius: var(--radius-control);
-  background: var(--color-surface-sunken);
   color: var(--color-text-secondary);
   font: var(--type-caption);
   pointer-events: none;

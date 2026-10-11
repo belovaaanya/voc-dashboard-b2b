@@ -49,6 +49,9 @@
 <script type="module">
 /* Подложка тега — цвет тона долей --tone-tint поверх фона (C-04): та же смесь, что в indicators.css */
 const tint = (tone, bg) => `color-mix(in srgb, var(${tone}) var(--tone-tint), var(${bg}))`;
+/* Стекло и карточка полупрозрачны (R-50): текст видят на их смеси с тем, что под ними */
+const glassOver = (backdrop) => `color-mix(in srgb, var(--glass-tint) var(--glass-opacity), ${backdrop})`;
+const card = (backdrop) => `color-mix(in srgb, var(--color-surface) var(--card-fill-opacity), var(${backdrop}))`;
 
 const PAIRS = [
   ['--color-text-strong', '--color-surface', 'значения метрик', 3],
@@ -81,6 +84,17 @@ const PAIRS = [
   ['--color-text-strong', '--color-heat-good-max', 'VOC в ячейке heatmap, самая зелёная', 4.5],
   /* Угол рамки значения в --value-gradient: (230.47 − 100) / (230.47 − 43.37) ≈ 70% белого поверх фона */
   ['color-mix(in srgb, var(--color-text-strong) 70%, var(--color-surface))', '--color-surface', 'низ цифр крупного значения с градиентом', 3],
+  ['--color-text-strong', '--glass-fill-solid', 'заголовок popover и подсказки на стекле (R-50)', 4.5],
+  ['--color-text-secondary', '--glass-fill-solid', 'подписи popover и подсказок на стекле над карточкой', 4.5],
+  ['--color-negative', '--glass-fill-solid', 'ошибка периода на стекле', 4.5],
+  ['--color-text-secondary', 'color-mix(in srgb, var(--color-text-strong) 5%, var(--glass-fill-solid))', '--glass-control: пресеты, поля дат и «Сбросить» на стекле', 4.5],
+  ['--color-text-secondary', glassOver('color-mix(in srgb, var(--color-text-strong) 20%, var(--color-surface))'), 'подписи на стекле над светлым фоном (крупные цифры, белые табы)', 4.5],
+  ['--color-negative', glassOver('color-mix(in srgb, var(--color-text-strong) 20%, var(--color-surface))'), 'ошибка периода на стекле над светлым фоном', 4.5],
+  ['--color-text-secondary', card('--color-bg'), 'текст на полупрозрачной карточке', 4.5],
+  ['--color-on-accent', '--color-positive', 'плашка значения перекрестья выше коридора', 4.5],
+  ['--color-on-accent', '--color-negative', 'плашка значения перекрестья ниже коридора', 4.5],
+  ['--color-on-accent', '--color-neutral', 'плашка значения перекрестья в коридоре', 4.5],
+  ['--color-on-accent', '--chart-pill-date', 'плашка даты перекрестья', 4.5],
   ['--color-border', '--color-bg', 'positive control: заведомый FAIL', 4.5],
   /* Без смешения с фоном белый 10 % считался бы чистым белым и прошёл */
   ['rgba(255, 255, 255, 0.1)', '--color-bg', 'positive control: прозрачность смешивается с фоном', 4.5],

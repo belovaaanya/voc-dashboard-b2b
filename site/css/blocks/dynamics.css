@@ -124,6 +124,15 @@
   stop-opacity: 0;
 }
 
+/* Заливка под линией (R-50) — нейтральная и бледнее заливки у коридора */
+.chart-gradient--depth {
+  --chart-fill: var(--color-neutral);
+}
+
+.chart-gradient--depth .chart-gradient__strong {
+  stop-opacity: var(--chart-depth-opacity);
+}
+
 /* Своя доля объёма у верха столбика: столбик гаснет к оси (R-12) */
 .chart-gradient--volume .chart-gradient__strong {
   stop-opacity: var(--chart-volume-opacity);
@@ -139,6 +148,7 @@
 .chart-line--above,
 .chart-line--default {
   stroke: var(--color-positive);
+  filter: drop-shadow(0 0 var(--chart-glow-radius) var(--chart-glow-positive));
 }
 
 .chart-line--in-plan,
@@ -148,6 +158,7 @@
 
 .chart-line--below {
   stroke: var(--color-negative);
+  filter: drop-shadow(0 0 var(--chart-glow-radius) var(--chart-glow-negative));
 }
 
 .chart-line--previous {
@@ -183,12 +194,42 @@
   cursor: pointer;
 }
 
-/* Вертикаль наведённого интервала — под точками и подписями, мышь не ловит */
+/* Перекрестье наведённого интервала — под точками и подписями, мышь не ловит (R-50) */
+.chart-crosshair {
+  pointer-events: none;
+}
+
 .chart-guide {
-  stroke: var(--color-border-strong);
+  stroke: var(--color-text-tertiary);
   stroke-width: var(--divider-width);
   stroke-dasharray: var(--space-1) var(--space-1);
-  pointer-events: none;
+}
+
+/* Плашка значения — цвета зоны точки, как подпись значения; даты — нейтральная */
+.chart-crosshair__pill {
+  --pill: var(--color-neutral);
+}
+
+.chart-crosshair__pill--above,
+.chart-crosshair__pill--default {
+  --pill: var(--color-positive);
+}
+
+.chart-crosshair__pill--below {
+  --pill: var(--color-negative);
+}
+
+.chart-crosshair__pill--date {
+  --pill: var(--chart-pill-date);
+}
+
+.chart-crosshair__plate {
+  fill: var(--pill);
+}
+
+.chart-crosshair__label {
+  fill: var(--color-on-accent);
+  font: var(--type-axis);
 }
 
 /* Ореол цвета фона: подпись экстремума, которой пришлось лечь на линию, читается поверх неё */
@@ -235,9 +276,7 @@
   transform: translateY(-100%);
   max-width: var(--chart-tooltip-max);
   padding: var(--space-2) var(--space-3);
-  border: var(--divider-width) solid var(--color-border-strong);
   border-radius: var(--radius-control);
-  background: var(--color-surface-sunken);
   color: var(--color-text-secondary);
   font: var(--type-caption);
   width: max-content;

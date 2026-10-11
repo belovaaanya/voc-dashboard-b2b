@@ -30,7 +30,7 @@ export function periodPicker({ id, period, manifestPeriod, onChange, onReset = n
   trigger.append(element('span', 'filters__control-label', range), icon('calendar', iconClass));
   trigger.setAttribute('aria-label', `${scope ? `Период блока «${scope}»` : 'Период'}: ${range}`);
 
-  const panel = element('div', align === 'end' ? 'control-popover control-popover--period control-popover--end' : 'control-popover control-popover--period');
+  const panel = element('div', align === 'end' ? 'control-popover glass control-popover--period control-popover--end' : 'control-popover glass control-popover--period');
   panel.id = id;
   panel.setAttribute('aria-label', scope ? `Выбор периода блока «${scope}»` : 'Выбор периода');
   panel.append(element('h2', 'control-popover__title', 'Период'));
