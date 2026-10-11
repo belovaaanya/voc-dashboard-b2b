@@ -138,10 +138,12 @@ const READY = `(async () => {
   return true;
 })()`;
 
-function clickByText(label) {
+/* Клик — подпись кнопки или { text, within }: одна подпись бывает у табов разных карточек («ФО») */
+function clickByText(click) {
+  const { text: label, within = 'body' } = typeof click === 'string' ? { text: click } : click;
   return `(() => {
     const shown = (node) => [...node.childNodes].map((child) => (child.nodeType === 3 ? child.textContent : child.closest?.('.visually-hidden') ? '' : shown(child))).join('');
-    const target = [...document.querySelectorAll('button, [role=tab]')].find((node) => shown(node).trim() === ${JSON.stringify(label)});
+    const target = [...document.querySelectorAll(${JSON.stringify(within)} + ' :is(button, [role=tab])')].find((node) => shown(node).trim() === ${JSON.stringify(label)});
     if (!target) return false;
     target.click();
     return true;
@@ -227,8 +229,8 @@ function collect() {
     };
   });
 
-  /* Цитата карточки — две строки по макету; значение фильтра режется, только когда полный текст в подсказке (E-01) */
-  const intendedTruncation = '.verbatim-card__quote, .filters__control-label:has(> [title])';
+  /* Цитата карточки — две строки по макету; тег разреза и значение фильтра режутся, только когда полный текст в подсказке (E-01) */
+  const intendedTruncation = '.verbatim-card__quote, .tag--truncate:has(> [title]), .filters__control-label:has(> [title])';
   const truncated = [...document.querySelectorAll('body *')].filter((node) => {
     if (!visible(node) || node.matches(intendedTruncation)) return false;
     const style = getComputedStyle(node);
@@ -377,7 +379,7 @@ async function auditState(browser, origin, state, width, out) {
   await sleep(300);
   await browser.evaluate(READY);
   for (const label of state.clicks ?? []) {
-    if (!(await browser.evaluate(clickByText(label)))) throw new Error(`${state.name}: не найдена кнопка «${label}»`);
+    if (!(await browser.evaluate(clickByText(label)))) throw new Error(`${state.name}: не найдена кнопка «${label.text ?? label}»`);
     await browser.evaluate(READY);
   }
   await sleep(200);

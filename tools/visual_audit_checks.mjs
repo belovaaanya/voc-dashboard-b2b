@@ -255,6 +255,9 @@ export function auditStates(period, channel) {
     },
     /* Выбранный день сужает календарь, «Топ проблем» и таблицу (R-41): чип даты в шапках карточек */
     { name: 'focus-day', query: `?focus=${lastWorkingDay(period.to)}` },
+    /* Разрезы «Топ проблем»: тег — значение разреза, переключатель разреза в одной строке шапки (R-49) */
+    { name: 'verbatim-domain', query: '', clicks: [{ text: 'ФО', within: '.card--verbatim' }] },
+    { name: 'verbatim-category', query: '', clicks: [{ text: 'ДКО', within: '.card--verbatim' }] },
     { name: 'heatmap-none', query: '' },
     { name: 'heatmap-plan', query: '', clicks: ['План'] },
     { name: 'heatmap-damage', query: '', clicks: ['Damage'] },
