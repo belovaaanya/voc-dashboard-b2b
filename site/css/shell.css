@@ -20,7 +20,7 @@ body {
   margin: 0;
   /* Ниже --content-min страница скроллится по горизонтали, сетка не ломается (D-29) */
   min-width: var(--content-min);
-  padding: var(--space-10) var(--space-6);
+  padding: var(--space-10) var(--page-gutter);
   background: var(--page-ambient), var(--color-bg);
   color: var(--color-text-secondary);
   font: var(--type-text);
@@ -43,9 +43,14 @@ body {
 
 /* ── Сетка ─────────────────────────────────────────────────────────── */
 
+/*
+  Колонка контента — в полях .page, а сама .page во всю ширину body: о её край
+  обрезается полоса стекла шапки, без vw и без горизонтального скролла (R-50)
+*/
 .page {
-  max-width: var(--content-max);
-  margin: 0 auto;
+  margin-inline: calc(-1 * var(--page-gutter));
+  padding-inline: max(var(--page-gutter), (100% + 2 * var(--page-gutter) - var(--content-max)) / 2);
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   gap: var(--gap-section);
@@ -354,8 +359,8 @@ body {
   position: sticky;
   z-index: 15;
   top: 0;
-  margin-block: calc(-1 * var(--space-3));
-  padding-block: var(--space-3);
+  margin-block: calc(-1 * var(--header-pad));
+  padding-block: var(--header-pad);
 }
 
 /* Стекло шапки — на псевдоэлементе: backdrop-filter на самой шапке ограничил бы размытие её popover'ов её же содержимым */
@@ -364,7 +369,8 @@ body {
   position: absolute;
   z-index: -1;
   inset-block: 0;
-  inset-inline: calc(50% - 50vw);
+  /* Полоса шире любой страницы, лишнее обрезает .page */
+  inset-inline: calc(-1 * var(--content-max));
   background: var(--header-fill);
   -webkit-mask-image: var(--header-fade);
   mask-image: var(--header-fade);

@@ -52,6 +52,13 @@
   background: var(--card-surface);
 }
 
+/* Поверхность карточки и в её плотном варианте (R-50) */
+@media (prefers-reduced-transparency: reduce) {
+  .segmented--lg {
+    background: var(--card-surface-solid);
+  }
+}
+
 /* Размер варианта — до состояний: при равной специфичности hover и выбор побеждают порядком */
 .segmented--lg .segmented__tab {
   height: 100%;
