@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { ABOVE, BELOW, detectAnomalies } from '../site/js/anomalies.js';
 import { focusedContext } from '../site/js/focus.js';
-import { insightText, insightsOf, madeByAi, noAnomaliesText } from '../site/js/blocks/insights.js';
+import { insightText, insightsOf, noAnomaliesText } from '../site/js/blocks/insights.js';
 import { DIMENSIONS } from '../site/js/dimensions.js';
 import {
   COMPLAINT_SUBJECT,
@@ -115,17 +115,19 @@ test('INS-3 influence SHOULD put critical first, then negative, positive, neutra
 const label = createLabels({ labels: { problem: { Выписка: 'Выписка не формируется' } } });
 const plain = { label, state: { filters: {} } };
 
-test('INS-4 row text SHOULD say date, comment, slice and value in the customer wording', () => {
+test('INS-4 row text SHOULD say date, rule type, slice and value in the customer wording (R-43)', () => {
   const critical = insightText(describeAnomaly(anomaly({ planStatus: 'below', streak: 3, dayVoc: 4.25, previousDay: '2026-04-30', vocDelta: -0.3 })), plain);
   assert.deepEqual(critical, {
-    title: 'Критическое снижение ниже плана',
+    date: '01.05.26',
+    title: 'Снижение VOC ниже плана',
+    color: 'negative',
     comment: null,
-    detail: `Канал целиком · 3 рабочих дня подряд · 4${NBSP}оценки`,
+    detail: `Канал целиком · 3${NBSP}рабочих дня подряд · 4${NBSP}оценки`,
     value: 'VOC 4,25',
     delta: '-0,30',
     deltaTone: 'negative',
     window: 'VOC -0,53 к среднему за 10 рабочих дней',
-    sentence: `01.05.26. Критическое снижение ниже плана. Канал целиком, 3 рабочих дня подряд, 4${NBSP}оценки. VOC 4,25, -0,30 к 30.04.26; VOC -0,53 к среднему за 10 рабочих дней`,
+    sentence: `01.05.26. Снижение VOC ниже плана. Канал целиком, 3${NBSP}рабочих дня подряд, 4${NBSP}оценки. VOC 4,25, -0,30 к 30.04.26; VOC -0,53 к среднему за 10 рабочих дней`,
   });
   const first = insightText(describeAnomaly(anomaly()), plain);
   assert.deepEqual([first.value, first.delta], ['VOC 4,25', null], 'без предыдущего дня дельты нет, а не ноль');
@@ -134,7 +136,7 @@ test('INS-4 row text SHOULD say date, comment, slice and value in the customer w
   assert.deepEqual([spike.delta, spike.deltaTone], ['+0,44', 'neutral'], 'рост негатива не красится зелёной дельтой VOC');
 
   const minor = insightText(describeAnomaly(anomaly({ dimension: 'segment', key: 'ММБ', planStatus: 'in' })), plain);
-  assert.equal(minor.title, 'Незначительное снижение');
+  assert.deepEqual([minor.title, minor.color], ['Снижение VOC', 'orange']);
   assert.equal(minor.detail, `Сегмент: ММБ · в плане · 4${NBSP}оценки`);
 
   const problem = insightText(
@@ -142,7 +144,7 @@ test('INS-4 row text SHOULD say date, comment, slice and value in the customer w
     plain,
   );
   assert.deepEqual([problem.title, problem.detail, problem.value, problem.delta, problem.window], [
-    'Резкий рост негатива',
+    'Рост негатива',
     `Проблема: Выписка не формируется · 3${NBSP}оценки`,
     'VOC —',
     null,
@@ -172,10 +174,10 @@ test('INS-4 every reachable subject, direction and severity SHOULD have a title'
     const { title } = insightText(insight, plain);
     assert.equal(typeof title, 'string', `${insight.subject}/${insight.direction}/${insight.severity}`);
   }
-  assert.equal(insightText(describeAnomaly(anomaly({ metric: 'frequency', value: 0 })), plain).title, 'Оценки пропали');
+  assert.equal(insightText(describeAnomaly(anomaly({ metric: 'frequency', value: 0 })), plain).title, 'Снижение кол-ва оценок');
   assert.equal(
     insightText(describeAnomaly(anomaly({ metric: 'frequency', direction: ABOVE, deviation: 3 })), plain).title,
-    'Резкий рост числа оценок',
+    'Рост кол-ва оценок',
     'объём — число оценок, а не их величина',
   );
 });
@@ -365,7 +367,7 @@ test('INS-13 agent answer SHOULD attach by table key, label and value, and nothi
   assert.equal(answered[0].comment, 'Просели платежи');
 });
 
-test('INS-14 influence SHOULD follow agent importance first, unrated above low (D-51)', () => {
+test('INS-14 conclusion order SHOULD follow agent importance first, unrated above low; the row text SHOULD not carry the comment (D-51, R-43)', () => {
   const rated = (importance, extra = {}) => ({ ...describeAnomaly(anomaly(extra)), importance, comment: importance && 'вывод' });
   const order = sortInsights([
     rated('low', { planStatus: 'below' }),
@@ -376,12 +378,8 @@ test('INS-14 influence SHOULD follow agent importance first, unrated above low (
   assert.deepEqual(order.map(({ importance }) => importance ?? 'none'), ['high', 'medium', 'none', 'low']);
 
   const text = insightText(rated('high'), plain);
-  assert.deepEqual([text.title, text.comment], ['Незначительное снижение', 'вывод'], 'тип — по правилу, комментарий агента — рядом');
-  assert.match(text.sentence, /Незначительное снижение\. Комментарий AI: вывод\. /);
-  assert.match(insightText({ ...rated('high'), comment: 'Просели платежи!' }, plain).sentence, /Комментарий AI: Просели платежи! [^.]/);
-  assert.match(insightText({ ...rated('high'), comment: 'Просели.' }, plain).sentence, /Комментарий AI: Просели\. [^.]/);
-  assert.equal(madeByAi([describeAnomaly(anomaly())]), false, 'комментарий правила пометку не включает (D-33)');
-  assert.equal(madeByAi([describeAnomaly(anomaly()), rated('low')]), true);
+  assert.deepEqual([text.title, text.comment], ['Снижение VOC', 'вывод'], 'тип — по правилу; комментарий остаётся только «Главному выводу»');
+  assert.doesNotMatch(text.sentence, /вывод|AI/, 'имя строки календаря без комментария агента');
 });
 
 test('INS-15 block SHOULD use agent answers only without filters: they were given on unfiltered numbers', () => {
@@ -437,7 +435,7 @@ test('R-26 search SHOULD find events by slice code, label and words regardless o
   assert.deepEqual(keys('ммб'), ['segment']);
   assert.deepEqual(keys('микробизнес'), ['segment']);
   assert.deepEqual(keys('ПЛАТЕЖА'), ['trigger']);
-  assert.deepEqual(keys('платежи'), ['channel'], 'комментарий агента тоже ищется');
+  assert.deepEqual(keys('платежи'), [], 'комментарий агента в календаре не показывается и не ищется (R-43)');
   assert.deepEqual(keys('отправка ёще'), [], 'каждое слово запроса обязано найтись');
   assert.equal(searchInsights(events, '  ', context).length, 3, 'пустой запрос ничего не прячет');
 });
