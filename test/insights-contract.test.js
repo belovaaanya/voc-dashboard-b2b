@@ -7,14 +7,15 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
 const DYNAMICS = read('site/js/blocks/dynamics.js');
 const ANTIDRIVERS = read('site/js/blocks/antidrivers.js');
+const FOCUS = read('site/js/focus.js');
 const CSS = read('site/css/blocks/insights.css');
 
-function assertLinkedSelection(main, dynamics, antidrivers) {
+function assertLinkedSelection(main, dynamics, antidrivers, focus = FOCUS) {
   assert.match(main, /focus/);
   assert.match(dynamics, /state\.focus/);
   assert.match(dynamics, /context\.setState\(\{ \.\.\.context\.state, focus \}\)/);
   assert.match(antidrivers, /state\.focus/);
-  assert.match(antidrivers, /select\(\{\s*from:\s*focus,\s*to:\s*focus\s*\}\)/s);
+  assert.match(focus, /select\(\{\s*from:\s*focus,\s*to:\s*focus\s*\}\)/s);
   assert.match(antidrivers, /focusedContext\(context\)/);
 }
 
@@ -42,7 +43,7 @@ test('INS-7 rows SHOULD show date, comment, slice and value; the AI mark SHOULD 
   assert.match(source, /formatDate/);
   assert.match(source, /insightText/);
   assert.match(source, /aria-pressed/);
-  assert.match(source, /block\.setHead\(\{ ai: madeByAi\(found\) \}\)/);
+  assert.match(source, /block\.setHead\(\{ ai: madeByAi\(shown\), controls: focus \? focusChip\(context\) : null \}\)/);
   assert.match(source, /slice\.length === 0\) \{\s*block\.setHead\(\);/, 'пустой срез гасит пометку');
   assert.match(source, /icon\('sparkle', 'insight-row__ai'\), text\.comment/, 'комментарий агента — текстом со значком AI каркаса, а не в теге');
   assert.match(source, /insight-row--\$\{insight\.tone\}/, 'цвет строки — тон, а не то, что считает трек');
@@ -83,7 +84,7 @@ test('INS-10 keyboard activation SHOULD restore focus after the synchronous dash
   assert.match(DYNAMICS, /data-focus-date/);
   assert.match(DYNAMICS, /querySelector\([^)]*data-focus-date[^)]*\)\?\.focus\(\)/s);
   assert.match(source, /data-focus-date/);
-  assert.match(source, /querySelector\([^)]*data-focus-date[^)]*data-insight-index[^)]*\)\?\.focus\(\{ preventScroll: true \}\)/s, 'у одной даты бывает несколько строк');
+  assert.match(source, /const again = block\.element\.querySelector\([^)]*data-focus-date[^)]*data-insight-index[^)]*\);\s*again\?\.focus\(\{ preventScroll: true \}\)/s, 'у одной даты бывает несколько строк');
 });
 
 /* Перерисовка заменяет прокручиваемый список (D-55): без возврата прокрутки нажатая строка уезжает из-под указателя */

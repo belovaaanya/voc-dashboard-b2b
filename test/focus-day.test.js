@@ -1,0 +1,117 @@
+/** R-41: выбранная дата `focus` сужает «Календарь событий», «Топ проблем» и таблицу детализации до своего дня. */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { installFakeDocument, readableText } from './fake-dom.js';
+import { rating } from './helpers/ratings.js';
+
+installFakeDocument();
+const { createBlock } = await import('../site/js/block.js');
+const { renderInsights } = await import('../site/js/blocks/insights.js');
+const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
+const { renderVerbatimTable } = await import('../site/js/blocks/verbatim-table.js');
+const { DIMENSIONS } = await import('../site/js/dimensions.js');
+const { createLabels } = await import('../site/js/labels.js');
+const { customPeriod } = await import('../site/js/period.js');
+const { createSelector } = await import('../site/js/selection.js');
+
+const HISTORY = ['2026-04-20', '2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24', '2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30'];
+const PERIOD = customPeriod('2026-05-01', '2026-05-05');
+const DROP_DAYS = ['2026-05-01', '2026-05-05'];
+
+const ROWS = [
+  ...HISTORY.flatMap((date, index) => [
+    rating({ appeal_date: date, mark: index % 2 ? 4 : 5, voc_ccode: `H-${date}-1`, problem: 'Вход' }),
+    rating({ appeal_date: date, mark: 5, voc_ccode: `H-${date}-2` }),
+  ]),
+  ...DROP_DAYS.flatMap((date) => [
+    rating({ appeal_date: date, mark: 1, voc_ccode: `D-${date}-1`, problem: date === DROP_DAYS[0] ? 'Платёж висит' : 'Выписка пустая' }),
+    rating({ appeal_date: date, mark: 1, voc_ccode: `D-${date}-2`, problem: date === DROP_DAYS[0] ? 'Платёж висит' : 'Выписка пустая' }),
+  ]),
+  rating({ appeal_date: '2026-05-04', mark: 5, voc_ccode: 'D-calm', problem: 'Вход' }),
+];
+const VERBATIM = { items: Object.fromEntries(ROWS.map(({ voc_ccode: id }) => [id, { client_comment: `Комментарий ${id}` }])) };
+
+function contextFor(focus) {
+  const state = { channel: 'АБМ', filters: {}, focus };
+  const select = createSelector({ rows: ROWS, state, period: PERIOD, dimensions: DIMENSIONS, reference: null });
+  const current = select();
+  const calls = [];
+  return {
+    rows: ROWS,
+    slice: current.rows,
+    previousSlice: current.previous,
+    state,
+    period: PERIOD,
+    previousPeriod: current.previousPeriod,
+    reference: null,
+    label: createLabels(null),
+    select,
+    setState: (next) => calls.push(next),
+    calls,
+    verbatim: { status: 'ready', data: VERBATIM, error: null },
+    requestVerbatim() {},
+    minimumEventRatings: 0,
+  };
+}
+
+function rendered(render, focus) {
+  const block = createBlock({ id: 'test', title: 'Тест' });
+  const context = contextFor(focus);
+  render(block, context);
+  const chip = block.element.querySelector('.focus-chip');
+  return { block, context, chip, text: readableText(block.element) };
+}
+
+const eventDates = (block) => block.element.querySelectorAll('.insight-row').map((row) => row.attributes['data-focus-date']);
+
+test('R-41 «Календарь событий» SHOULD show only the events of the selected day, with the date and a reset in the head', () => {
+  const all = eventDates(rendered(renderInsights, null).block);
+  assert.ok(DROP_DAYS.every((date) => all.includes(date)), 'positive control: без даты видны события обоих дней');
+
+  const { block, context, chip } = rendered(renderInsights, DROP_DAYS[1]);
+  const day = eventDates(block);
+  assert.ok(day.length > 0);
+  assert.deepEqual([...new Set(day)], [DROP_DAYS[1]]);
+  assert.ok(block.element.querySelectorAll('.insight-row').every((row) => row.attributes['aria-pressed'] === 'true'));
+  assert.match(chip.textContent, /05\.05\.26/);
+  chip.dispatch('click');
+  assert.equal(context.calls.at(-1).focus, null, 'кнопка в шапке сбрасывает дату');
+});
+
+test('R-41 a selected day without events SHOULD say so and offer a reset', () => {
+  const { text, block, context } = rendered(renderInsights, '2026-05-03');
+  assert.match(text, /Нет событий за 03\.05\.26/);
+  assert.match(text, /выходной/);
+  assert.equal(block.element.querySelectorAll('.insight-row').length, 0);
+  block.element.querySelector('.insight-search__reset').dispatch('click');
+  assert.equal(context.calls.at(-1).focus, null);
+  assert.match(rendered(renderInsights, '2026-04-28').text, /вне его/, 'день графика со своим периодом — вне периода дашборда');
+});
+
+const quotes = (block) => block.element.querySelectorAll('.verbatim-card').map((card) => card.title);
+
+test('R-41 «Топ проблем» SHOULD count complaints of the selected day only and compare the share with the working days before it', () => {
+  const period = quotes(rendered(renderVerbatimCards, null).block);
+  assert.ok(period.includes(`Комментарий D-${DROP_DAYS[0]}-1`), 'positive control: без даты карточка первого дня видна');
+
+  const { block, chip } = rendered(renderVerbatimCards, DROP_DAYS[1]);
+  const cards = block.element.querySelectorAll('.verbatim-card');
+  assert.deepEqual(quotes(block), [`Комментарий D-${DROP_DAYS[1]}-1`]);
+  assert.match(cards[0].attributes['aria-label'], /2 жалобы за день/);
+  assert.match(readableText(cards[0]), /Жалоб за день/);
+  assert.equal(cards[0].querySelector('.verbatim-card__trend'), null, 'тренд из одной точки не строится');
+  assert.ok(cards[0].classList.contains('tone--negative'), 'доли проблемы в окне не было — рост доли');
+  assert.match(chip.attributes['aria-label'], /рабочими днями 21\.04\.26 - 04\.05\.26/);
+});
+
+const tableDates = (block) => block.element.querySelector('.verbatim-table').children[1].children.map((row) => readableText(row.children[0]));
+
+test('R-41 «Прямая речь: детализация» SHOULD list feedback of the selected day only', () => {
+  assert.ok(tableDates(rendered(renderVerbatimTable, null).block).length > 2, 'positive control: без даты строк больше');
+  const { block, chip } = rendered(renderVerbatimTable, DROP_DAYS[0]);
+  assert.deepEqual(tableDates(block), ['01.05.26', '01.05.26']);
+  assert.ok(chip);
+  assert.match(rendered(renderVerbatimTable, '2026-05-02').text, /За 02\.05\.26 нет комментариев и экспертизы/);
+});

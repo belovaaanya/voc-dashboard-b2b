@@ -228,6 +228,12 @@ function lastDayOfMonth(firstDay) {
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 }
 
+function lastWorkingDay(iso) {
+  const date = new Date(`${iso}T00:00:00Z`);
+  while ([0, 6].includes(date.getUTCDay())) date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
 /* Состояния аудита строятся от периода выгрузки, а не от календаря: снимки воспроизводимы */
 export function auditStates(period, channel) {
   const emptyFrom = shiftMonth(period.from, -3);
@@ -247,6 +253,8 @@ export function auditStates(period, channel) {
       ].map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&'),
       expectContent: false,
     },
+    /* Выбранный день сужает календарь, «Топ проблем» и таблицу (R-41): чип даты в шапках карточек */
+    { name: 'focus-day', query: `?focus=${lastWorkingDay(period.to)}` },
     { name: 'heatmap-none', query: '' },
     { name: 'heatmap-plan', query: '', clicks: ['План'] },
     { name: 'heatmap-damage', query: '', clicks: ['Damage'] },

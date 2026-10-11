@@ -1,0 +1,17 @@
+/* ── Выбранная дата в шапке блока (D-31, R-41) ─────────────────────── */
+
+.focus-chip {
+  padding: var(--space-1) var(--space-2);
+  border: var(--divider-width) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.focus-chip:hover,
+.focus-chip:focus-visible {
+  color: var(--color-text-strong);
+}

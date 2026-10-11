@@ -11,7 +11,8 @@ import { legendItem, legendList } from '../components/legend.js';
 import { DIMENSIONS } from '../dimensions.js';
 import { element } from '../dom.js';
 import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, formatVoc, plural } from '../format.js';
-import { anomalyWindow, earliestDate, isWorkingDay } from '../anomalies.js';
+import { focusChip } from '../components/focus-chip.js';
+import { focusedContext } from '../focus.js';
 import { planForSlice } from '../plan.js';
 import { roundDelta } from '../round.js';
 import { segmented } from '../components/segmented.js';
@@ -30,14 +31,7 @@ const HIGHLIGHT_OPTIONS = [
 
 function controls(block, context, dimensions, comparison) {
   const wrap = element('span', 'antidriver-controls');
-  if (context.state.focus) {
-    const clear = element('button', 'antidriver-focus-clear', `Дата ${formatDate(context.state.focus)} ×`);
-    clear.type = 'button';
-    clear.setAttribute('aria-label', [`Сбросить выбранную дату ${formatDate(context.state.focus)}`, comparison].filter(Boolean).join('. '));
-    if (comparison) clear.title = comparison;
-    clear.addEventListener('click', () => context.setState({ ...context.state, focus: null }));
-    wrap.append(clear);
-  }
+  if (context.state.focus) wrap.append(focusChip(context, comparison));
   wrap.append(
     segmented({
       label: 'Разрез антидрайверов',
@@ -226,23 +220,6 @@ function noContribution() {
     element('p', 'state__detail', 'Вклад элементов выбранного разреза равен нулю.'),
   );
   return state;
-}
-
-/** Выбранный день сравнивается с окном своего коридора, как строка «Инсайтов» (`D-50`). */
-export function focusedContext(context) {
-  const focus = context.state.focus;
-  if (!focus) return context;
-  const day = context.select({ from: focus, to: focus });
-  const { from, to } = anomalyWindow(focus);
-  const start = earliestDate(context.rows);
-  const baseline = start > to ? null : context.select({ from: from < start ? start : from, to });
-  return {
-    ...context,
-    slice: day.rows,
-    previousSlice: baseline?.rows.filter((row) => isWorkingDay(row.appeal_date)) ?? [],
-    period: day.period,
-    previousPeriod: baseline?.period ?? null,
-  };
 }
 
 export function renderAntidrivers(block, context) {

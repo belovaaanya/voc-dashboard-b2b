@@ -1,7 +1,9 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
+import { focusChip } from '../components/focus-chip.js';
 import { tag } from '../components/tag.js';
 import { toggleSelectedValue } from '../controls.js';
 import { element, withFullLabel } from '../dom.js';
+import { focusedRows } from '../focus.js';
 import { formatCount, formatDate } from '../format.js';
 import { icon } from '../icons.js';
 import { bindPopover } from '../popover.js';
@@ -196,12 +198,16 @@ function keepReachableFilters(rows) {
 }
 
 /* Поиск появляется вместе с данными: введённое во время загрузки потерялось бы при перерисовке */
+/* Выбранная дата сужает таблицу до своего дня (R-41); global period в шапке не меняется */
 export function renderVerbatimTable(block, context) {
-  block.setHead();
-  if (context.slice.length === 0) {
+  const { focus } = context.state;
+  const chip = focus ? focusChip(context) : null;
+  block.setHead({ controls: chip });
+  if (context.slice.length === 0 && !focus) {
     block.setState(EMPTY);
     return;
   }
+  const rows = focusedRows(context);
   if (context.verbatim.status === 'idle') context.requestVerbatim();
   if (context.verbatim.status === 'idle' || context.verbatim.status === 'loading') {
     block.setState(LOADING);
@@ -212,15 +218,15 @@ export function renderVerbatimTable(block, context) {
     return;
   }
 
-  const allRows = buildVerbatimRows(context.slice, context.verbatim.data, context.reference);
+  const allRows = buildVerbatimRows(rows, context.verbatim.data, context.reference);
   if (!allRows.length) {
-    block.setContent(element('p', 'state__title', 'В выбранном срезе нет комментариев и экспертизы'));
+    block.setContent(element('p', 'state__title', focus ? `За ${formatDate(focus)} нет комментариев и экспертизы` : 'В выбранном срезе нет комментариев и экспертизы'));
     return;
   }
   keepReachableFilters(allRows);
   const columns = visibleColumns(allRows);
   const { search, input } = searchControl();
-  block.setHead({ controls: search });
+  block.setHead({ controls: [chip, search].filter(Boolean) });
 
   const wrap = element('div', 'verbatim-detail');
   const bar = element('div', 'verbatim-detail__bar');

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { ABOVE, BELOW, detectAnomalies } from '../site/js/anomalies.js';
-import { focusedContext } from '../site/js/blocks/antidrivers.js';
+import { focusedContext } from '../site/js/focus.js';
 import { insightText, insightsOf, madeByAi, noAnomaliesText } from '../site/js/blocks/insights.js';
 import { DIMENSIONS } from '../site/js/dimensions.js';
 import {

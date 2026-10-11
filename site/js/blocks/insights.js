@@ -1,6 +1,7 @@
-import { ABOVE, BELOW, VOC_METRIC, anomalyCoverage, detectAnomalies, distinctAnomalies, earliestDate, latestDate, MIN_EVENT_RATINGS, measureEvents } from '../anomalies.js';
+import { ABOVE, BELOW, VOC_METRIC, anomalyCoverage, detectAnomalies, distinctAnomalies, earliestDate, isWorkingDay, latestDate, MIN_EVENT_RATINGS, measureEvents } from '../anomalies.js';
 import { EMPTY } from '../block.js';
 import { delta, signTone } from '../components/delta.js';
+import { focusChip } from '../components/focus-chip.js';
 import { statusDot } from '../components/status-dot.js';
 import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
@@ -191,7 +192,10 @@ function insightRow(block, context, insight, index) {
   row.append(detail);
   row.addEventListener('click', () => {
     context.setState({ ...context.state, focus: selected ? null : insight.date });
-    block.element.querySelector(`[data-focus-date="${insight.date}"][data-insight-index="${index}"]`)?.focus({ preventScroll: true });
+    /* Индекс — в полном списке: выбор даты сужает список, а строка остаётся той же */
+    const again = block.element.querySelector(`[data-focus-date="${insight.date}"][data-insight-index="${index}"]`);
+    again?.focus({ preventScroll: true });
+    again?.scrollIntoView?.({ block: 'nearest' });
   });
   return row;
 }
@@ -202,6 +206,32 @@ export function noAnomaliesText(context) {
   if (coverage.workingDays === 0) return ['Нет рабочих дней в выгрузке', 'Аномалии ищутся только по рабочим дням, а в этом периоде выгрузка их не содержит.'];
   if (coverage.evaluatedDays === 0) return ['Мало истории', 'Коридор строится по предыдущим рабочим дням, а перед этим периодом их в выгрузке почти нет.'];
   return ['Аномалий нет', 'Ни один разрез не вышел из коридора своих предыдущих рабочих дней.'];
+}
+
+/** Выбранный день без событий (R-41): почему пусто — выходной, день вне периода или ровный день. */
+export function noDayEventsText(context) {
+  const { focus } = context.state;
+  const title = `Нет событий за ${formatDate(focus)}`;
+  if (focus < context.period.from || focus > context.period.to) return [title, 'События ищутся в периоде дашборда, а выбранный день лежит вне его.'];
+  if (!isWorkingDay(focus)) return [title, 'Аномалии ищутся только по рабочим дням, а выбранный день — выходной.'];
+  return [title, 'В этот день ни один разрез не вышел из коридора своих предыдущих рабочих дней.'];
+}
+
+function noDayEvents(context) {
+  const [title, detail] = noDayEventsText(context);
+  const state = element('div', 'insight-unavailable');
+  state.setAttribute('role', 'status');
+  const reset = element('button', 'insight-search__reset', 'Сбросить дату');
+  reset.type = 'button';
+  reset.addEventListener('click', () => context.setState({ ...context.state, focus: null }));
+  state.append(element('p', 'state__title', title), element('p', 'state__detail', detail), reset);
+  return state;
+}
+
+/** При выбранной дате календарь показывает только её события (R-41); индекс строки — в полном списке. */
+export function eventsOfFocus(insights, focus) {
+  const indexed = insights.map((insight, index) => ({ insight, index }));
+  return focus ? indexed.filter(({ insight }) => insight.date === focus) : indexed;
 }
 
 function noAnomalies(context) {
@@ -264,13 +294,21 @@ export function renderInsights(block, context) {
   }
 
   const all = sortInsights(insightsOf(context), selectedInsightSort);
+  const { focus } = context.state;
+  const ofDay = eventsOfFocus(all, focus);
   const content = element('div', 'insights');
   const toolbar = element('div', 'insights__toolbar');
   /* Ввод перестраивает только список: поле поиска не теряет фокус и курсор */
   const listHost = element('div', 'insights__results');
   const fill = () => {
-    const found = searchInsights(all, searchQuery, context);
-    block.setHead({ ai: madeByAi(found) });
+    const matched = new Set(searchInsights(ofDay.map(({ insight }) => insight), searchQuery, context));
+    const found = ofDay.filter(({ insight }) => matched.has(insight));
+    const shown = found.map(({ insight }) => insight);
+    block.setHead({ ai: madeByAi(shown), controls: focus ? focusChip(context) : null });
+    if (focus && ofDay.length === 0) {
+      listHost.replaceChildren(noDayEvents(context));
+      return;
+    }
     if (all.length === 0) {
       listHost.replaceChildren(noAnomalies(context));
       return;
@@ -284,7 +322,7 @@ export function renderInsights(block, context) {
       return;
     }
     const list = element('div', 'insight-list scroll-area');
-    found.forEach((insight, index) => list.append(insightRow(block, context, insight, index)));
+    found.forEach(({ insight, index }) => list.append(insightRow(block, context, insight, index)));
     listHost.replaceChildren(list);
   };
   toolbar.append(sortControls(block, context), searchField(fill));

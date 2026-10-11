@@ -17,7 +17,7 @@ const CARD_ROWS = ['verbatim-card__head', 'verbatim-card__quote', 'verbatim-card
 test('скелет загрузки: табы в шапке и пять карточек тех же строк, скрытых от screen reader', () => {
   const calls = [];
   const block = { setHead: (head) => calls.push(['head', head]), setState: (...args) => calls.push(['state', ...args]), setContent() {} };
-  renderVerbatimCards(block, { slice: [{}], verbatim: { status: 'loading' }, requestVerbatim() {} });
+  renderVerbatimCards(block, { slice: [{}], state: {}, verbatim: { status: 'loading' }, requestVerbatim() {} });
 
   const [, head] = calls.findLast(([kind]) => kind === 'head');
   const [, state, skeleton] = calls.find(([kind]) => kind === 'state');

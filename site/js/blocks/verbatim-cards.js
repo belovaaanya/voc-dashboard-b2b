@@ -1,9 +1,11 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
 import { delta } from '../components/delta.js';
+import { focusChip } from '../components/focus-chip.js';
 import { sparkline } from '../components/sparkline.js';
 import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
-import { formatBucket, formatCount, formatDateRange, formatShare, plural } from '../format.js';
+import { focusedContext } from '../focus.js';
+import { formatBucket, formatCount, formatDate, formatDateRange, formatShare, plural } from '../format.js';
 import { segmented } from '../components/segmented.js';
 import { buildProblemCards } from '../verbatim.js';
 
@@ -25,8 +27,8 @@ function modeTabs(block, context) {
 }
 
 /* Рост доли жалобы — плохо: тон обратный направлению */
-export function shareTrend(shareDelta) {
-  if (shareDelta === null) return { direction: 'flat', tone: 'neutral', label: 'нет данных прошлого периода' };
+export function shareTrend(shareDelta, day = false) {
+  if (shareDelta === null) return { direction: 'flat', tone: 'neutral', label: day ? 'нет данных предыдущих рабочих дней' : 'нет данных прошлого периода' };
   if (shareDelta > 0) return { direction: 'up', tone: 'negative', label: 'доля выросла' };
   if (shareDelta < 0) return { direction: 'down', tone: 'positive', label: 'доля снизилась' };
   return { direction: 'flat', tone: 'neutral', label: 'доля без изменения' };
@@ -46,14 +48,15 @@ function trendRow(item, tone) {
   return { row, spoken: `Жалоб ${TREND_CAPTION[item.trendScale].toLowerCase()}: ${values}` };
 }
 
-function problemCard(item) {
-  const trend = shareTrend(item.shareDelta);
+/* За выбранный день тренд из одной точки не строится: под итогом жалоб дня строки тренда нет (R-41) */
+function problemCard(item, day = false) {
+  const trend = shareTrend(item.shareDelta, day);
   const card = element('article', `verbatim-card tone--${trend.tone}`);
-  const shownTrend = trendRow(item, trend.tone);
+  const shownTrend = day ? null : trendRow(item, trend.tone);
   card.setAttribute('tabindex', '0');
   card.setAttribute(
     'aria-label',
-    `${item.category}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за период. Цитата: ${item.quote} ${shownTrend.spoken}.`,
+    `${item.category}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за ${day ? 'день' : 'период'}. Цитата: ${item.quote}${shownTrend ? ` ${shownTrend.spoken}` : ''}.`,
   );
   card.title = item.quote;
 
@@ -65,9 +68,9 @@ function problemCard(item) {
 
   const quote = element('blockquote', 'verbatim-card__quote', `“${item.quote}”`);
   const total = element('div', 'verbatim-card__count');
-  total.append(element('span', null, 'Жалоб за период'), element('strong', null, formatCount(item.count)));
+  total.append(element('span', null, day ? 'Жалоб за день' : 'Жалоб за период'), element('strong', null, formatCount(item.count)));
   /* Сначала итог жалоб, под ним их ход по интервалам: подпись тренда читается продолжением итога */
-  card.append(head, quote, total, shownTrend.row);
+  card.append(head, quote, total, ...(shownTrend ? [shownTrend.row] : []));
   return card;
 }
 
@@ -94,15 +97,29 @@ function unavailable(message, detail) {
   return state;
 }
 
+/** Выбранный день (R-41): карточки — за него, доля сравнивается с окном его коридора, как у антидрайверов (D-50). */
+function dayComparison(view) {
+  return view.previousPeriod ? `Доля сравнивается с рабочими днями ${formatDateRange(view.previousPeriod.from, view.previousPeriod.to)}` : undefined;
+}
+
 export function renderVerbatimCards(block, context) {
   block.setHead();
-  if (context.slice.length === 0) {
+  if (context.slice.length === 0 && !context.state.focus) {
     block.setState(EMPTY);
+    return;
+  }
+  const view = focusedContext(context);
+  const day = Boolean(context.state.focus);
+  const chip = day ? focusChip(context, dayComparison(view)) : null;
+  const head = (extra = {}) => block.setHead({ controls: [chip, modeTabs(block, context)].filter(Boolean), ...extra });
+  if (view.slice.length === 0) {
+    block.setHead({ controls: chip });
+    block.setContent(unavailable(`Нет оценок за ${formatDate(context.state.focus)}`, 'Выберите другой день или сбросьте дату.'));
     return;
   }
   if (context.verbatim.status === 'idle') context.requestVerbatim();
   if (context.verbatim.status === 'idle' || context.verbatim.status === 'loading') {
-    block.setHead({ controls: modeTabs(block, context) });
+    head();
     block.setState(LOADING, skeletonCards());
     return;
   }
@@ -112,24 +129,25 @@ export function renderVerbatimCards(block, context) {
   }
 
   const cards = buildProblemCards(
-    context.previousSlice,
-    context.slice,
-    context.period,
+    view.previousSlice,
+    view.slice,
+    view.period,
     context.verbatim.data,
     selectedMode,
   );
   /* Табы остаются и у пустого режима: иначе из него не вернуться */
   if (!cards.length) {
-    block.setHead({ controls: modeTabs(block, context) });
+    head();
+    const scope = day ? `за ${formatDate(context.state.focus)}` : 'в этом периоде';
     block.setContent(unavailable(
-      selectedMode === 'emerging' ? 'Новых тем в этом периоде нет' : 'Нет размеченной прямой речи',
-      'Для выбранного среза нет комментариев с категорией проблемы.',
+      selectedMode === 'emerging' ? `Новых тем ${scope} нет` : `Нет размеченной прямой речи${day ? ` ${scope}` : ''}`,
+      day ? 'За выбранный день нет комментариев с категорией проблемы.' : 'Для выбранного среза нет комментариев с категорией проблемы.',
     ));
     return;
   }
 
   const list = element('div', 'verbatim-cards');
-  for (const item of cards) list.append(problemCard(item));
-  block.setHead({ controls: modeTabs(block, context), ai: true });
+  for (const item of cards) list.append(problemCard(item, day));
+  head({ ai: true });
   block.setContent(list);
 }

@@ -29,16 +29,20 @@ const NIB = [
   rating({ voc_ccode: 'N2', channel: 'НИБ', segment: 'ММБ', operations: ['Вход'] }),
 ];
 
-function render(slice, withReference = reference) {
+function render(slice, withReference = reference, extra = {}) {
   const view = {};
   const block = {
-    setHead: (head) => { view.input = head?.controls?.querySelector('.verbatim-search__input'); },
+    setHead: (head) => {
+      const controls = [head?.controls].flat().filter(Boolean);
+      view.input = controls.map((node) => node.querySelector('.verbatim-search__input')).find(Boolean);
+      view.chip = controls.find((node) => node.classList.contains('focus-chip'));
+    },
     setState() {},
     setContent: (content) => { view.content = content; },
   };
   renderVerbatimTable(block, {
-    slice, reference: withReference, label: (dimension, code) => code,
-    verbatim: { status: 'ready', data }, requestVerbatim() {},
+    slice, reference: withReference, label: (dimension, code) => code, state: {},
+    verbatim: { status: 'ready', data }, requestVerbatim() {}, ...extra,
   });
   const table = () => view.content.querySelector('.verbatim-table');
   const headers = () => table().children[0].children[0].children.map((th) => th.textContent.replace(/\d+$/, ''));
