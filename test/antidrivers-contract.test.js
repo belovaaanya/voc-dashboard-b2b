@@ -29,11 +29,53 @@ test('ANTI-6 renderer SHOULD use the existing impact, dimension and timeseries c
   assert.doesNotMatch(source, /\.mark\b|toFixed|Intl\.|toLocaleString/);
 });
 
-test('ANTI-7 only supported antidriver dimensions SHOULD be exposed', () => {
-  const source = read('site/js/blocks/antidrivers.js');
-  for (const key of ['product', 'trigger', 'cp', 'domain']) assert.match(source, new RegExp(`'${key}'`));
+/* Разрезы по перечню заказчика: `Триггеры`, `Продукты`, `КП`, затем `ДКО`; `ФО` и `Роли` нет (R-31, R-48) */
+function cutOffences(source) {
   const configuredKeys = source.match(/DIMENSION_KEYS\s*=\s*\[([^\]]+)\]/)?.[1] ?? '';
-  assert.doesNotMatch(configuredKeys, /role|Роли/i);
+  const offences = [];
+  if (configuredKeys.replace(/\s/g, '') !== "'trigger','product','cp'") offences.push('order');
+  if (/domain|ФО|role|Роли/i.test(configuredKeys)) offences.push('extra cut');
+  if (!/\.\.\.DIMENSION_KEYS\.map\([^\n]*\.filter\(Boolean\),\s*CATEGORY_CUT,\s*\]/.test(source)) offences.push('ДКО last');
+  return offences;
+}
+
+test('ANTI-7 only supported antidriver dimensions SHOULD be exposed in order (R-48)', () => {
+  assert.deepEqual(cutOffences(read('site/js/blocks/antidrivers.js')), []);
+  assert.match(read('site/js/antidrivers.js'), /CATEGORY_CUT = \{ key: 'category', title: 'ДКО'/);
+});
+
+test('ANTI-7 positive control: ФО back in the cuts and a reordered list are caught', () => {
+  const source = read('site/js/blocks/antidrivers.js');
+  const withDomain = source.replace("'trigger', 'product', 'cp']", "'trigger', 'product', 'cp', 'domain']");
+  assert.notEqual(withDomain, source);
+  assert.deepEqual(cutOffences(withDomain), ['order', 'extra cut']);
+  assert.deepEqual(cutOffences(source.replace("'trigger', 'product', 'cp']", "'product', 'trigger', 'cp']")), ['order']);
+  const categoryFirst = source.replace(/(\[\s*)(\.\.\.DIMENSION_KEYS[^\n]*\n)(\s*)CATEGORY_CUT,/, '$1CATEGORY_CUT,\n$3$2');
+  assert.notEqual(categoryFirst, source);
+  assert.deepEqual(cutOffences(categoryFirst), ['ДКО last']);
+});
+
+/* Подпись строки — одна строка с многоточием, полная — в подсказке, имя строки то же (R-47) */
+function labelOffences(source, css) {
+  const rule = css.match(/\.heatmap__row-label\s*\{([^}]*)\}/)?.[1] ?? '';
+  return [
+    [/white-space:\s*nowrap/.test(rule), 'nowrap'],
+    [/overflow:\s*hidden/.test(rule), 'overflow'],
+    [/text-overflow:\s*ellipsis/.test(rule), 'ellipsis'],
+    [/max-width:\s*calc\(var\(--heatmap-row-title-width\)/.test(rule), 'fixed width'],
+    [/withOverflowTitle\(element\('span', 'heatmap__row-label'/.test(source), 'tooltip'],
+  ].filter(([ok]) => !ok).map(([, name]) => name);
+}
+
+test('ANTI-14 row label SHOULD stay on one line with an ellipsis and the full name in a tooltip', () => {
+  assert.deepEqual(labelOffences(read('site/js/blocks/antidrivers.js'), CSS), []);
+  assert.match(read('tools/visual_audit.mjs'), /\.heatmap__row-label:has\(> \[title\]\)/);
+});
+
+test('ANTI-14 positive control: a wrapping label and a label without tooltip are caught', () => {
+  const source = read('site/js/blocks/antidrivers.js');
+  assert.deepEqual(labelOffences(source, CSS.replace('white-space: nowrap;', 'white-space: normal;')), ['nowrap']);
+  assert.deepEqual(labelOffences(source.replace('withOverflowTitle(element', '(element'), CSS), ['tooltip']);
 });
 
 /* Ячейка доступна с клавиатуры, подсказка открывается наведением и фокусом и гаснет без них (R-18) */
@@ -90,10 +132,14 @@ test('ANTI-10 heatmap MUST be the only view: no ranking toggle (R-14)', () => {
   assert.equal(/chart\.js|d3|highcharts|echarts/i.test(read('site/index.html')), false);
 });
 
-test('ANTI-11 heatmap SHOULD offer three highlight modes with no highlight by default', () => {
+test('ANTI-11 heatmap SHOULD offer the cut\'s highlight modes with no highlight by default', () => {
   const source = read('site/js/blocks/antidrivers.js');
   assert.match(source, /selectedHeatmapHighlight = HIGHLIGHT_NONE/);
-  for (const label of ['Без подсветки', 'План', 'Damage']) assert.match(source, new RegExp(`label: '${label}'`));
+  for (const [mode, label] of [['NONE', 'Без подсветки'], ['PLAN', 'План'], ['SHARE', 'Доля'], ['DAMAGE', 'Damage']]) {
+    assert.match(source, new RegExp(`\\[HIGHLIGHT_${mode}\\]: '${label}'`));
+  }
+  assert.match(source, /options: highlightModes\(selectedAntidriverDimension\)/);
+  assert.match(source, /selectedHeatmapHighlight = highlightFor\(selectedAntidriverDimension, selectedHeatmapHighlight\)/);
   assert.match(source, /'Подсветка тепловой карты'/);
 });
 

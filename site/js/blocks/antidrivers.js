@@ -1,16 +1,22 @@
 import { EMPTY } from '../block.js';
 import {
+  buildCategoryHeatmap,
   buildHeatmap,
+  CATEGORY_CUT,
   HIGHLIGHT_DAMAGE,
   HIGHLIGHT_NONE,
   HIGHLIGHT_PLAN,
+  HIGHLIGHT_SHARE,
+  highlightFor,
   highlightHeatmap,
+  highlightModes,
   rankAntidrivers,
+  rankCategories,
 } from '../antidrivers.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { DIMENSIONS } from '../dimensions.js';
-import { element } from '../dom.js';
-import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, formatVoc, plural } from '../format.js';
+import { element, withOverflowTitle } from '../dom.js';
+import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../format.js';
 import { focusChip } from '../components/focus-chip.js';
 import { focusedContext } from '../focus.js';
 import { planForSlice } from '../plan.js';
@@ -18,16 +24,21 @@ import { roundDelta } from '../round.js';
 import { segmented } from '../components/segmented.js';
 import { recommendedScale } from '../timeseries.js';
 
-const DIMENSION_KEYS = ['product', 'trigger', 'cp', 'domain'];
+/* Порядок разрезов — по перечню заказчика (R-48); `ДКО` — последним */
+const DIMENSION_KEYS = ['trigger', 'product', 'cp'];
 
-let selectedAntidriverDimension = 'product';
+let selectedAntidriverDimension = DIMENSION_KEYS[0];
 let selectedHeatmapHighlight = HIGHLIGHT_NONE;
 
-const HIGHLIGHT_OPTIONS = [
-  { value: HIGHLIGHT_NONE, label: 'Без подсветки' },
-  { value: HIGHLIGHT_PLAN, label: 'План' },
-  { value: HIGHLIGHT_DAMAGE, label: 'Damage' },
-];
+const HIGHLIGHT_LABELS = {
+  [HIGHLIGHT_NONE]: 'Без подсветки',
+  [HIGHLIGHT_PLAN]: 'План',
+  [HIGHLIGHT_SHARE]: 'Доля',
+  [HIGHLIGHT_DAMAGE]: 'Damage',
+};
+
+const isCategoryCut = () => selectedAntidriverDimension === CATEGORY_CUT.key;
+const formatCategoryDamage = (value) => formatNumber(value, 3);
 
 function controls(block, context, dimensions, comparison) {
   const wrap = element('span', 'antidriver-controls');
@@ -56,6 +67,7 @@ function highlightCaption(highlight) {
     if (highlight.value > 0) return { line: `Дельта к плану ${shown}`, spoken: `выше плана на ${distance}` };
     return { line: 'В плане', spoken: 'в плане' };
   }
+  if (isCategoryCut()) return { line: null, spoken: null };
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE && highlight.value !== null) {
     const shown = formatImpact(highlight.value);
     return { line: `Damage ${shown}`, spoken: `damage ${shown}` };
@@ -86,12 +98,17 @@ function heatmapCell(context, row, column, cell, highlight, tooltip, view) {
   const caption = cell.voc === null ? { line: null, spoken: null } : highlightCaption(highlight);
 
   /* Оценка с упоминанием элемента считается один раз: группа дедуплицирована по voc_ccode (D-09) */
-  const ratings = `${formatCount(cell.mentions)} ${plural(cell.mentions, ['оценка', 'оценки', 'оценок'])} с упоминанием`;
-  const facts = [`VOC ${value}`, ratings, caption.spoken].filter(Boolean);
+  const counted = `${formatCount(cell.mentions)} ${plural(cell.mentions, ['оценка', 'оценки', 'оценок'])}`;
+  const ratings = isCategoryCut() ? counted : `${counted} с упоминанием`;
+  /* У `ДКО` доля и damage — в подсказке при любом режиме: это и есть смысл разреза (R-48) */
+  const share = isCategoryCut() && cell.voc !== null ? formatShare(cell.share * 100) : null;
+  const damage = share && formatCategoryDamage(cell.damage);
+  const category = share ? [`Доля ${share}`, `Damage ${damage}`] : [];
+  const facts = [`VOC ${value}`, ratings, share && `доля ${share}`, share && `damage ${damage}`, caption.spoken].filter(Boolean);
   node.setAttribute('tabindex', '0');
   node.setAttribute('role', 'img');
   node.setAttribute('aria-label', `${label}, ${interval}: ${facts.join(', ')}`);
-  const lines = [`${label} · ${interval}`, `VOC ${value}`, ratings, caption.line].filter(Boolean);
+  const lines = [`${label} · ${interval}`, `VOC ${value}`, ratings, ...category, caption.line].filter(Boolean);
   const show = () => showTooltip(tooltip, view, node, lines);
   const hide = () => {
     tooltip.hidden = true;
@@ -116,6 +133,18 @@ function heatmapLegend(items, note) {
 }
 
 function legendFor(columnPlans) {
+  if (selectedHeatmapHighlight === HIGHLIGHT_SHARE) {
+    return heatmapLegend(
+      [legendItem('Доля', 'heat-bad')],
+      'доля оценок категории среди оценок с категорией за интервал; чем больше доля, тем краснее',
+    );
+  }
+  if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE && isCategoryCut()) {
+    return heatmapLegend(
+      [legendItem('Damage', 'heat-bad')],
+      'доля категории × (5 − VOC категории) за интервал; чем больше damage, тем краснее',
+    );
+  }
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
     return heatmapLegend(
       [legendItem('Damage', 'heat-bad')],
@@ -145,7 +174,7 @@ function heatmapView(context, heatmap, rerender) {
   const toolbar = element('div', 'heatmap-toolbar');
   const highlightTabs = segmented({
     label: 'Подсветка тепловой карты',
-    options: HIGHLIGHT_OPTIONS,
+    options: highlightModes(selectedAntidriverDimension).map((value) => ({ value, label: HIGHLIGHT_LABELS[value] })),
     selected: selectedHeatmapHighlight,
     onSelect: (value) => {
       selectedHeatmapHighlight = value;
@@ -184,7 +213,10 @@ function heatmapView(context, heatmap, rerender) {
   const body = element('tbody');
   heatmap.rows.forEach((row, rowIndex) => {
     const tr = element('tr');
-    tr.append(element('th', 'heatmap__row-title', context.label(selectedAntidriverDimension, row.key)));
+    /* Подпись в одну строку с многоточием, полная — в подсказке; имя строки не меняется (R-47) */
+    const title = element('th', 'heatmap__row-title');
+    title.append(withOverflowTitle(element('span', 'heatmap__row-label', context.label(selectedAntidriverDimension, row.key))));
+    tr.append(title);
     row.cells.forEach((cell, index) => {
       const td = element('td');
       td.append(heatmapCell(context, row, heatmap.columns[index], cell, highlights[rowIndex][index], tooltip, view));
@@ -212,6 +244,16 @@ function comparisonUnavailable(focused) {
   return state;
 }
 
+function noCategories() {
+  const state = element('div', 'antidriver-unavailable');
+  state.setAttribute('role', 'status');
+  state.append(
+    element('p', 'state__title', 'Нет категорий негатива'),
+    element('p', 'state__detail', 'У оценок периода не указана категория основного негатива.'),
+  );
+  return state;
+}
+
 function noContribution() {
   const state = element('div', 'antidriver-unavailable');
   state.setAttribute('role', 'status');
@@ -233,13 +275,15 @@ export function renderAntidrivers(block, context) {
   }
 
   const viewContext = focusedContext(context);
-  const dimensions = DIMENSION_KEYS.map((key) => DIMENSIONS.find((dimension) => dimension.key === key)).filter(Boolean);
+  const dimensions = [
+    ...DIMENSION_KEYS.map((key) => DIMENSIONS.find((dimension) => dimension.key === key)).filter(Boolean),
+    CATEGORY_CUT,
+  ];
   if (!dimensions.some(({ key }) => key === selectedAntidriverDimension)) {
     selectedAntidriverDimension = dimensions[0].key;
   }
+  selectedHeatmapHighlight = highlightFor(selectedAntidriverDimension, selectedHeatmapHighlight);
   const dimension = dimensions.find(({ key }) => key === selectedAntidriverDimension);
-  const project = (row) => dimension.values(row, viewContext.reference);
-  const ranking = rankAntidrivers(viewContext.previousSlice, viewContext.slice, project);
 
   const comparison = viewContext.state.focus && viewContext.previousPeriod
     ? `Сравнение с рабочими днями ${formatDateRange(viewContext.previousPeriod.from, viewContext.previousPeriod.to)}`
@@ -250,6 +294,21 @@ export function renderAntidrivers(block, context) {
     block.setState(EMPTY);
     return;
   }
+  const scale = recommendedScale(viewContext.period);
+  const rerender = () => renderAntidrivers(block, context);
+  if (isCategoryCut()) {
+    const categories = rankCategories(viewContext.slice);
+    if (categories.length === 0) {
+      block.setContent(noCategories());
+      return;
+    }
+    const heatmap = buildCategoryHeatmap(viewContext.slice, viewContext.period, scale, categories.map(({ key }) => key));
+    block.setContent(heatmapView(viewContext, heatmap, rerender));
+    return;
+  }
+
+  const project = (row) => dimension.values(row, viewContext.reference);
+  const ranking = rankAntidrivers(viewContext.previousSlice, viewContext.slice, project);
   if (ranking.delta === null) {
     block.setContent(comparisonUnavailable(Boolean(context.state.focus)));
     return;
@@ -260,6 +319,6 @@ export function renderAntidrivers(block, context) {
   }
 
   /* Строки карты — в порядке вклада: сверху главный антидрайвер */
-  const heatmap = buildHeatmap(viewContext.slice, viewContext.period, recommendedScale(viewContext.period), project, ranking.items.map(({ key }) => key));
-  block.setContent(heatmapView(viewContext, heatmap, () => renderAntidrivers(block, context)));
+  const heatmap = buildHeatmap(viewContext.slice, viewContext.period, scale, project, ranking.items.map(({ key }) => key));
+  block.setContent(heatmapView(viewContext, heatmap, rerender));
 }

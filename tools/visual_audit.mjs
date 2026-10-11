@@ -227,8 +227,8 @@ function collect() {
     };
   });
 
-  /* Цитата карточки — две строки по макету; значение фильтра режется, только когда полный текст в подсказке (E-01) */
-  const intendedTruncation = '.verbatim-card__quote, .filters__control-label:has(> [title])';
+  /* Цитата карточки — две строки по макету; значение фильтра (E-01) и подпись строки антидрайверов (R-47) режутся, только когда полный текст в подсказке */
+  const intendedTruncation = '.verbatim-card__quote, .filters__control-label:has(> [title]), .heatmap__row-label:has(> [title])';
   const truncated = [...document.querySelectorAll('body *')].filter((node) => {
     if (!visible(node) || node.matches(intendedTruncation)) return false;
     const style = getComputedStyle(node);
