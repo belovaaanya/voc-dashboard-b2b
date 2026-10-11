@@ -1,16 +1,26 @@
 """Локальный запуск: остановка при ошибках и конфиденциальный отчёт."""
 
+import contextlib
+import io
+import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from functools import partial
+from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.workbook.defined_name import DefinedName
 
+import local_server
 import voc_schema as vs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -158,6 +168,127 @@ exit 0
         self.assertEqual(result.returncode, 1)
         self.assertIn("source-missing", result.stderr)
         self.assertFalse(self.trace.exists())
+
+
+    def test_launch_hints_llm_variable_without_secret(self):
+        self.env.pop("ANTHROPIC_API_KEY", None)
+        result = self.launch()
+        self.assertIn("ANTHROPIC_API_KEY", result.stdout)
+        self.assertIn("выключена", result.stdout)
+        self.env["ANTHROPIC_API_KEY"] = "sk-SECRET-SENTINEL"
+        result = self.launch()
+        self.assertIn("включена", result.stdout)
+        self.assertNotIn("SECRET-SENTINEL", result.stdout + result.stderr)
+
+
+PAYLOAD = {
+    "channel": "АБМ",
+    "period": {"from": "2026-05-01", "to": "2026-05-31"},
+    "filters": [{"dimension": "Сегменты", "values": ["ММБ"]}],
+    "voc": {"current": 4.1, "previous": 4.3, "ratings": 120},
+    "anomalies": [{"date": "2026-05-04", "direction": "below", "tone": "negative", "dimension": "Триггеры",
+                   "item": "Отправка платежа", "value": 3.2, "delta": -0.8, "streak": 2}],
+    "antidrivers": [{"name": "Отправка платежа", "damage": -0.21, "contribution": -0.1, "voc": 3.9, "ratings": 40}],
+    "drivers": [{"name": "Выписка", "contribution": 0.05, "voc": 4.8}],
+}
+ANSWER = {"antidriver": {"name": "Отправка платежа", "why": "Наибольший ущерб VOC"}, "driver": None, "summary": "VOC снизился"}
+
+
+class ConclusionEndpointTest(unittest.TestCase):
+    def setUp(self):
+        site = tempfile.TemporaryDirectory(prefix="voc-site-")
+        self.addCleanup(site.cleanup)
+        Path(site.name, "index.html").write_text("synthetic-page")
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), partial(local_server.QuietHandler, directory=site.name))
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        self.calls = []
+        self.answer = json.dumps(ANSWER)
+        self.output = io.StringIO()
+        for patcher in (patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-SECRET-SENTINEL"}),
+                        patch.object(local_server, "find_spec", return_value=object()),
+                        patch.object(local_server, "request_conclusion", side_effect=self.upstream),
+                        contextlib.redirect_stdout(self.output), contextlib.redirect_stderr(self.output)):
+            patcher.__enter__()
+            self.addCleanup(patcher.__exit__, None, None, None)
+
+    def upstream(self, payload, *, api_key, model):
+        self.calls.append((payload, api_key, model))
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+    def post(self, body, content_type="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        request = Request(f"{self.url}/api/conclusion", data=data, method="POST", headers={"Content-Type": content_type})
+        try:
+            with urlopen(request, timeout=5) as response:
+                return response.status, json.loads(response.read())
+        except HTTPError as error:
+            return error.code, json.loads(error.read())
+
+    def get(self, name):
+        with urlopen(f"{self.url}/{name}", timeout=5) as response:
+            return response.read()
+
+    def assert_private(self, text):
+        self.assertNotIn("SECRET-SENTINEL", text)
+        self.assertNotIn("Отправка платежа", text)
+        self.assertNotIn("\\u041e", text)
+
+    def test_valid_payload_returns_schema_answer_and_keeps_static_files(self):
+        self.assertEqual(self.post(PAYLOAD), (200, ANSWER))
+        payload, api_key, model = self.calls[0]
+        self.assertEqual(payload, PAYLOAD)
+        self.assertEqual(api_key, "sk-SECRET-SENTINEL")
+        self.assertEqual(model, local_server.DEFAULT_MODEL)
+        self.assertEqual(self.get("index.html"), b"synthetic-page")
+        self.assertEqual(json.loads(self.get("api/conclusion")), {"available": True})
+        self.assert_private(self.output.getvalue())
+
+    def test_model_comes_from_environment(self):
+        with patch.dict(os.environ, {"VOC_LLM_MODEL": "claude-haiku-5-5"}):
+            self.assertEqual(self.post(PAYLOAD)[0], 200)
+        self.assertEqual(self.calls[0][2], "claude-haiku-5-5")
+
+    def test_missing_key_is_unavailable_without_upstream_call(self):
+        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
+            self.assertEqual(json.loads(self.get("api/conclusion")), {"available": False})
+            self.assertEqual(self.post(PAYLOAD), (503, {"error": "llm-unavailable"}))
+        with patch.object(local_server, "find_spec", return_value=None):
+            self.assertEqual(self.post(PAYLOAD), (503, {"error": "llm-unavailable"}))
+        self.assertEqual(self.calls, [])
+
+    def test_bad_bodies_are_rejected_before_upstream(self):
+        long_text = {**PAYLOAD, "antidrivers": [{"name": "x" * 301}]}
+        nested = {**PAYLOAD, "anomalies": [{"comment": {"text": "PRIVATE"}}]}
+        extra = {**PAYLOAD, "comments": ["PRIVATE"]}
+        for body in (b"not json", b"[]", json.dumps({**PAYLOAD, "period": {"from": "x"}}).encode(),
+                     json.dumps(long_text).encode(), json.dumps(nested).encode(), json.dumps(extra).encode(),
+                     json.dumps({**PAYLOAD, "anomalies": [{}] * 51}).encode()):
+            with self.subTest(body=body[:40]):
+                self.assertEqual(self.post(body), (400, {"error": "bad-request"}))
+        self.assertEqual(self.post(PAYLOAD, content_type="text/plain")[0], 415)
+        self.assertEqual(self.post(b" " * (local_server.MAX_BODY_BYTES + 1))[0], 413)
+        self.assertEqual(self.calls, [])
+        # Positive control: тот же валидатор пропускает корректное тело.
+        self.assertEqual(self.post(PAYLOAD)[0], 200)
+
+    def test_upstream_failures_are_502_without_data(self):
+        for answer in ("not json", json.dumps({"antidriver": {"name": "A"}, "driver": None, "summary": ""}),
+                       json.dumps({**ANSWER, "extra": "x"}), local_server.UpstreamFailed("Отправка платежа"),
+                       RuntimeError("Отправка платежа SECRET-SENTINEL")):
+            with self.subTest(answer=str(answer)[:30]):
+                self.answer = answer
+                status, body = self.post(PAYLOAD)
+                self.assertEqual((status, body), (502, {"error": "llm-failed"}))
+        self.assert_private(self.output.getvalue())
+
+    def test_driver_may_be_null_or_object(self):
+        self.answer = json.dumps({**ANSWER, "driver": {"name": "Выписка", "why": "Рост вклада"}})
+        self.assertEqual(self.post(PAYLOAD)[1]["driver"]["name"], "Выписка")
 
 
 if __name__ == "__main__":

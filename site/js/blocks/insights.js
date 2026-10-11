@@ -41,7 +41,7 @@ const TITLES = {
 };
 
 /* «Триггер», а не «операция»: так измерение называется в шапке (`D-14`) */
-const DIMENSION_CAPTION = {
+export const DIMENSION_CAPTION = {
   segment: 'Сегмент',
   trigger: 'Триггер',
   product: 'Продукт',

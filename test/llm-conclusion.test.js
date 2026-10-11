@@ -1,0 +1,218 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { installFakeDocument } from './fake-dom.js';
+import { rating } from './helpers/ratings.js';
+import { DIMENSIONS } from '../site/js/dimensions.js';
+import { createSelector } from '../site/js/selection.js';
+import { customPeriod } from '../site/js/period.js';
+import { tableValue } from '../site/js/anomalies.js';
+installFakeDocument();
+const { renderConclusion, LLM_FALLBACK_NOTE } = await import('../site/js/blocks/conclusion.js');
+const { insightsOf } = await import('../site/js/blocks/insights.js');
+const { LLM_ENDPOINT, anomalyForLlm, buildConclusionPayload, createLlmClient } = await import('../site/js/llm-conclusion.js');
+
+const CLIENT_TEXT = 'CLIENT-COMMENT-SENTINEL';
+const AGENT_TEXT = 'AGENT-COMMENT-SENTINEL';
+const ANSWER = { antidriver: { name: 'ММБ', why: 'Наибольший ущерб VOC за период' }, driver: { name: 'СБ', why: 'Вклад в рост VOC' }, summary: 'VOC снизился из-за ММБ' };
+
+function history(previousMark = 5) {
+  const days = ['2026-04-20', '2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24',
+    '2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30', '2026-05-01', '2026-05-04'];
+  return days.flatMap(date => ['ММБ', 'СБ'].map(segment => rating({ appeal_date: date, segment, operations: [segment],
+    client_comment: CLIENT_TEXT, result_client_comment: CLIENT_TEXT, oslk_expertise_name: CLIENT_TEXT,
+    mark: date === '2026-05-04' ? (segment === 'ММБ' ? 1 : 5) : segment === 'СБ' ? previousMark : 5 })));
+}
+
+function context(rows, { from = '2026-05-04', to = '2026-05-04', filters = {}, reference = {}, llm, previous = [] } = {}) {
+  const period = customPeriod(from, to);
+  const state = { channel: 'АБМ', filters, focus: from };
+  const select = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference });
+  return { rows, slice: select().rows, previousSlice: previous, state, period, reference,
+    select, label: (dimension, key) => key, minimumEventRatings: 1, llm };
+}
+
+function blockStub() {
+  const result = { states: [] };
+  result.block = { setHead(head) { result.head = head; }, setState(state) { result.states.push(state); result.content = undefined; },
+    setContent(content) { result.content = content; } };
+  return result;
+}
+
+function stubClient({ cached = null, availability = null, fetchConclusion }) {
+  return { cached: () => cached, knownAvailability: () => availability, fetchConclusion };
+}
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test('LLM-1 payload SHOULD carry aggregates and labels only — never client or agent comments', () => {
+  const rows = history(3);
+  const previous = rows.filter(row => row.appeal_date === '2026-05-01');
+  const probe = context(rows);
+  const event = insightsOf(probe).find(item => item.direction === 'below');
+  const reference = { insights: [{ date: event.date, channel: event.channel, metric: event.metric, dimension: event.dimension,
+    item: event.key, value: tableValue(event), comment: AGENT_TEXT, importance: 'high' }] };
+  const ctx = context([...rows], { reference, previous });
+  // Positive control: оба sentinel действительно есть во входе построителя.
+  assert.match(JSON.stringify(ctx.slice), new RegExp(CLIENT_TEXT));
+  assert.ok(insightsOf(ctx).some(item => item.comment === AGENT_TEXT));
+  const payload = buildConclusionPayload(ctx);
+  const text = JSON.stringify(payload);
+  assert.doesNotMatch(text, new RegExp(CLIENT_TEXT));
+  assert.doesNotMatch(text, new RegExp(AGENT_TEXT));
+  assert.deepEqual(Object.keys(payload), ['channel', 'period', 'filters', 'voc', 'anomalies', 'antidrivers', 'drivers']);
+  assert.deepEqual(payload.period, { from: '2026-05-04', to: '2026-05-04' });
+  assert.equal(payload.antidrivers[0].name, 'ММБ');
+  assert.equal(payload.antidrivers[0].ratings, 1);
+  assert.ok(payload.antidrivers[0].damage < 0);
+  assert.equal(payload.drivers[0].name, 'СБ');
+  assert.ok(payload.drivers[0].contribution > 0);
+  assert.ok(payload.anomalies.length >= 1);
+  assert.ok(payload.anomalies.every(item => !('comment' in item) && !('importance' in item)));
+});
+
+test('LLM-1 payload SHOULD name filters by dimension title and have no drivers without a previous period', () => {
+  const payload = buildConclusionPayload(context(history(), { filters: { segment: ['ММБ'] } }));
+  assert.deepEqual(payload.filters, [{ dimension: 'Сегменты', values: ['ММБ'] }]);
+  assert.deepEqual(payload.drivers, []);
+  assert.equal(payload.voc.previous, null);
+});
+
+test('LLM-2 anomalyForLlm SHOULD tolerate a changed event shape and drop unknown fields', () => {
+  const empty = anomalyForLlm({}, () => 'x');
+  assert.ok(Object.values(empty).every(value => value === null));
+  const mapped = anomalyForLlm({ date: '2026-05-04', dimension: 'trigger', key: 'Платёж', value: 3.21456, delta: -0.5,
+    streak: 2, comment: AGENT_TEXT, client_comment: CLIENT_TEXT, extra: CLIENT_TEXT }, (dimension, key) => `${dimension}:${key}`);
+  assert.equal(mapped.dimension, 'Триггер');
+  assert.equal(mapped.item, 'trigger:Платёж');
+  assert.equal(mapped.value, 3.215);
+  assert.equal(mapped.streak, 2);
+  assert.doesNotMatch(JSON.stringify(mapped), /SENTINEL/);
+  assert.equal(anomalyForLlm({ dimension: 'channel', key: 'АБМ' }, () => 'x').item, null);
+});
+
+function fakeFetch(handler) {
+  const calls = [];
+  const impl = async (url, options = {}) => {
+    calls.push({ url, ...options });
+    const { status = 200, body } = await handler(url, options, calls);
+    return { ok: status >= 200 && status < 300, status, json: async () => body };
+  };
+  return { impl, calls };
+}
+
+test('LLM-3 client SHOULD probe once, cache answers by payload and not cache failures', async () => {
+  let fail = false;
+  const { impl, calls } = fakeFetch((url, options) => {
+    if (!options.method) return { body: { available: true } };
+    return fail ? { status: 502, body: { error: 'llm-failed' } } : { body: ANSWER };
+  });
+  const client = createLlmClient(impl);
+  const payload = { antidrivers: [{ name: 'ММБ' }] };
+  assert.equal(client.knownAvailability(), null);
+  assert.deepEqual(await client.fetchConclusion(payload), ANSWER);
+  assert.deepEqual(await client.fetchConclusion({ ...payload }), ANSWER);
+  assert.deepEqual(client.cached(payload), ANSWER);
+  assert.equal(client.knownAvailability(), true);
+  assert.equal(calls.filter(call => !call.method).length, 1);
+  assert.equal(calls.filter(call => call.method === 'POST').length, 1);
+  const post = calls.find(call => call.method === 'POST');
+  assert.equal(post.url, LLM_ENDPOINT);
+  assert.equal(post.headers['Content-Type'], 'application/json');
+  assert.equal(post.body, JSON.stringify(payload));
+  fail = true;
+  const other = { antidrivers: [] };
+  await assert.rejects(client.fetchConclusion(other));
+  assert.equal(client.cached(other), null);
+  fail = false;
+  assert.deepEqual(await client.fetchConclusion(other), ANSWER);
+  assert.equal(calls.filter(call => !call.method).length, 1);
+});
+
+test('LLM-3 client SHOULD treat a missing server (Pages 404), a network error and a bad answer as unavailable or failed', async () => {
+  for (const handler of [() => ({ status: 404, body: null }), () => { throw new TypeError('network'); }]) {
+    const { impl, calls } = fakeFetch(handler);
+    const client = createLlmClient(impl);
+    await assert.rejects(client.fetchConclusion({}), /llm-unavailable/);
+    assert.equal(client.knownAvailability(), false);
+    assert.equal(calls.length, 1);
+  }
+  const { impl } = fakeFetch((url, options) => (options.method ? { body: { antidriver: { name: '' } } } : { body: { available: true } }));
+  await assert.rejects(createLlmClient(impl).fetchConclusion({}), /llm-schema/);
+});
+
+test('LLM-4 block SHOULD render the LLM answer with AI marker, vertical arrows and two tones', () => {
+  const result = blockStub();
+  renderConclusion(result.block, context(history(), { llm: stubClient({ cached: ANSWER }) }));
+  const rows = result.content.children.filter(child => child.getAttribute('role') === 'group');
+  assert.equal(result.head.ai, true);
+  assert.deepEqual(rows.map(row => row.getAttribute('aria-label')), ['Ключевой антидрайвер', 'Ключевой драйвер']);
+  assert.deepEqual(rows.map(row => row.getAttribute('class')), ['summary-row tone--negative', 'summary-row tone--positive']);
+  assert.equal(rows[0].textContent, 'Ключевой антидрайвер: ММБ — Наибольший ущерб VOC за период');
+  assert.equal(rows[0].querySelector('.summary-row__factors').textContent, 'ММБ');
+  assert.deepEqual(rows.map(row => row.querySelector('.summary-row__icon').children[0].children.map(path => path.getAttribute('d'))),
+    [['M8 4v8', 'M4.5 8.5 8 12l3.5-3.5'], ['M8 12V4', 'M4.5 7.5 8 4l3.5 3.5']]);
+  assert.match(result.content.textContent, /VOC снизился из-за ММБ/);
+  assert.doesNotMatch(result.content.textContent, new RegExp(LLM_FALLBACK_NOTE));
+});
+
+test('LLM-4 block SHOULD hide the driver row when the model returns null', () => {
+  const result = blockStub();
+  renderConclusion(result.block, context(history(), { llm: stubClient({ cached: { ...ANSWER, driver: null } }) }));
+  const labels = result.content.children.map(child => child.getAttribute('aria-label')).filter(Boolean);
+  assert.deepEqual(labels, ['Ключевой антидрайвер']);
+});
+
+test('LLM-5 block SHOULD keep a shaped skeleton while loading, then show the answer', async () => {
+  const result = blockStub();
+  let resolve;
+  renderConclusion(result.block, context(history(), { llm: stubClient({ fetchConclusion: () => new Promise(done => { resolve = done; }) }) }));
+  assert.deepEqual(result.states, ['loading']);
+  resolve(ANSWER);
+  await tick();
+  assert.equal(result.head.ai, true);
+  assert.match(result.content.textContent, /Ключевой антидрайвер: ММБ/);
+});
+
+test('LLM-5 block SHOULD fall back to the computed conclusion with a note on error or unavailability', async () => {
+  const failed = blockStub();
+  renderConclusion(failed.block, context(history(), { llm: stubClient({ fetchConclusion: () => Promise.reject(new Error('llm-502')) }) }));
+  await tick();
+  assert.match(failed.content.textContent, /Максимальный ущерб: ММБ/);
+  assert.equal(failed.content.children.at(-1).textContent, LLM_FALLBACK_NOTE);
+  assert.equal(failed.head.ai, false);
+  const offline = blockStub();
+  renderConclusion(offline.block, context(history(), { llm: stubClient({ availability: false, fetchConclusion: () => assert.fail('no request') }) }));
+  assert.deepEqual(offline.states, []);
+  assert.match(offline.content.textContent, new RegExp(`Максимальный ущерб: ММБ.*${LLM_FALLBACK_NOTE}`));
+});
+
+test('LLM-5 a newer render SHOULD abort and ignore the earlier request', async () => {
+  const result = blockStub();
+  const pending = [];
+  const llm = stubClient({ fetchConclusion: (payload, { signal }) => new Promise(done => pending.push({ done, signal })) });
+  renderConclusion(result.block, context(history(), { llm }));
+  renderConclusion(result.block, context(history(), { llm }));
+  assert.equal(pending[0].signal.aborted, true);
+  assert.equal(pending[1].signal.aborted, false);
+  pending[0].done({ ...ANSWER, antidriver: { name: 'СТАРЫЙ', why: 'устарел' } });
+  await tick();
+  assert.equal(result.content, undefined);
+  pending[1].done(ANSWER);
+  await tick();
+  assert.match(result.content.textContent, /Ключевой антидрайвер: ММБ/);
+  assert.doesNotMatch(result.content.textContent, /СТАРЫЙ/);
+});
+
+test('LLM-6 payload SHOULD pass the local server body validator', (t) => {
+  const payload = buildConclusionPayload(context(history(3), { previous: history(3).filter(row => row.appeal_date === '2026-05-01') }));
+  const tools = fileURLToPath(new URL('../tools/', import.meta.url));
+  const check = (body) => spawnSync('python3', ['-c', 'import json,sys,local_server as s; s.validate_payload(json.load(sys.stdin))'],
+    { cwd: tools, input: JSON.stringify(body), encoding: 'utf8' });
+  const ok = check(payload);
+  if (ok.error) return t.skip('python3 недоступен');
+  assert.equal(ok.status, 0, ok.stderr);
+  // Positive control: тот же вызов падает на теле со свободным текстом.
+  assert.notEqual(check({ ...payload, anomalies: [{ comment: { text: CLIENT_TEXT } }] }).status, 0);
+});
