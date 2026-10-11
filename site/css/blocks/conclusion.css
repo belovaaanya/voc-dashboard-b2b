@@ -68,6 +68,28 @@
   font: var(--type-text);
 }
 
+.summary-insight--llm {
+  margin: 0;
+}
+
+/* Источник вывода — служебная подпись, тише текста вывода (R-46) */
+.summary-note--source {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+}
+
+.summary-list--skeleton .summary-row {
+  align-items: center;
+}
+
+.summary-list--skeleton .summary-row__icon {
+  background: var(--color-surface-sunken);
+}
+
+.summary-list--skeleton .summary-row__icon > * {
+  visibility: hidden;
+}
+
 .summary-unavailable {
   display: grid;
   min-height: calc(var(--space-8) * 2 + var(--space-2));

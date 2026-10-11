@@ -10,12 +10,15 @@ installFakeDocument();
 const { renderConclusion } = await import('../site/js/blocks/conclusion.js');
 const { insightsOf } = await import('../site/js/blocks/insights.js');
 
+/* Без сервера `start.sh`: блок обязан остаться расчётным синхронно */
+const OFFLINE = { cached: () => null, knownAvailability: () => false, fetchConclusion: () => Promise.reject(new Error('offline')) };
+
 function context(rows, from, to, filters = {}, reference = {}) {
   const period = customPeriod(from, to);
   const state = { channel: 'АБМ', filters, focus: '2026-05-04' };
   const select = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference });
   return { rows, slice: select().rows, previousSlice: [], state, period, reference,
-    select, label: (dimension, key) => key, minimumEventRatings: 1 };
+    select, label: (dimension, key) => key, minimumEventRatings: 1, llm: OFFLINE };
 }
 function render(ctx) {
   const result = {};
@@ -52,7 +55,8 @@ test('summary includes only matching agent comments, marks AI conditionally, and
   const withAnswer = render(context([...rows], '2026-05-04', '2026-05-04', {}, reference));
   assert.match(withAnswer.content.textContent, /Синтетический вывод/);
   assert.equal(withAnswer.head.ai, true);
-  assert.equal(withAnswer.content.children.at(-1).getAttribute('role'), 'group');
+  assert.equal(withAnswer.content.children.at(-2).getAttribute('role'), 'group');
+  assert.equal(withAnswer.content.children.at(-1).textContent, 'LLM недоступна — расчётный вывод');
   const filtered = render(context([...rows], '2026-05-04', '2026-05-04', { segment: ['ММБ'] }, reference));
   assert.doesNotMatch(filtered.content.textContent, /Синтетический вывод/);
   assert.equal(filtered.head.ai, false);
@@ -69,8 +73,9 @@ test('summary distinguishes no history and empty data without claiming no anomal
 test('summary groups insights into at most two types with only vertical arrows', () => {
   const rows = history().map(row => ({ ...row, mark: row.segment === 'СБ' ? row.appeal_date === '2026-05-04' ? 5 : 3 : row.mark }));
   const result = render(context(rows, '2026-05-04', '2026-05-04'));
-  const groups = result.content.children;
+  const groups = result.content.children.filter(child => child.getAttribute('role') === 'group');
   assert.equal(groups.length, 2);
+  assert.equal(result.content.children.length, 3);
   for (const group of groups) {
     assert.equal(group.getAttribute('role'), 'group');
     const items = group.querySelectorAll('.summary-insight');

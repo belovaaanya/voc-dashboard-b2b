@@ -1,0 +1,158 @@
+/**
+ * «Главный вывод» от LLM (`R-46`): запрос к локальному `/api/conclusion` из `start.sh`.
+ * В модель уходят только агрегаты и подписи справочника — ни комментариев клиентов,
+ * ни текста агента; нет сервера (GitHub Pages) или ключа — блок остаётся расчётным.
+ */
+
+import { damageOf } from './antidrivers.js';
+import { breakdown } from './breakdown.js';
+import { DIMENSIONS } from './dimensions.js';
+import { decomposeVocChange } from './impact.js';
+import { sortInsights } from './insights.js';
+import { DIMENSION_CAPTION, insightsOf } from './blocks/insights.js';
+
+/* Относительный путь: на Pages сайт живёт в подпапке, и проба там честно получает 404 */
+export const LLM_ENDPOINT = 'api/conclusion';
+
+const ANOMALY_LIMIT = 20;
+const ANTIDRIVER_LIMIT = 5;
+const DRIVER_LIMIT = 3;
+/* Лимиты повторяют проверку тела в `tools/local_server.py`: длиннее — 400 и расчётный вывод */
+const FILTER_VALUE_LIMIT = 50;
+
+const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
+
+const rounded = (value) => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 1000) / 1000 : null);
+const textOrNull = (value) => (typeof value === 'string' && value ? value : null);
+
+/**
+ * Единственное место, знающее форму события календаря: она меняется параллельно,
+ * поэтому каждое поле необязательно. Список полей закрытый — `comment` агента сюда не попадает.
+ */
+export function anomalyForLlm(event, label) {
+  const dimension = event?.dimension ?? null;
+  const channelWide = dimension === 'channel';
+  return {
+    date: textOrNull(event?.date),
+    direction: textOrNull(event?.direction),
+    tone: textOrNull(event?.tone),
+    subject: textOrNull(event?.subject),
+    severity: textOrNull(event?.severity),
+    metric: textOrNull(event?.metric),
+    dimension: channelWide ? 'Весь срез' : textOrNull(DIMENSION_CAPTION[dimension] ?? dimension),
+    item: channelWide || event?.key === undefined ? null : textOrNull(label(dimension, event.key)),
+    value: rounded(event?.value),
+    delta: rounded(event?.delta),
+    streak: Number.isInteger(event?.streak) ? event.streak : null,
+    dayVoc: rounded(event?.dayVoc),
+    ratings: Number.isInteger(event?.ratings) ? event.ratings : null,
+    planStatus: textOrNull(event?.planStatus),
+  };
+}
+
+function filtersOf({ state, label }) {
+  return Object.entries(state.filters ?? {})
+    .filter(([, values]) => values?.length)
+    .map(([dimension, values]) => ({
+      dimension: DIMENSIONS.find(({ key }) => key === dimension)?.title ?? dimension,
+      values: values.slice(0, FILTER_VALUE_LIMIT).map((value) => label(dimension, value)),
+    }));
+}
+
+export function buildConclusionPayload(context) {
+  const { slice, previousSlice = [], period, state, label, reference } = context;
+  const project = (row) => TRIGGER.values(row, reference);
+  const name = (key) => label('trigger', key);
+  const decomposition = decomposeVocChange(previousSlice, slice, project);
+  const contributionOf = new Map(decomposition.contributions.map(({ key, impact }) => [key, impact]));
+
+  const antidrivers = breakdown(slice, project)
+    .map((group) => ({ group, damage: damageOf(group, slice.length) }))
+    .filter(({ damage }) => damage < 0)
+    .sort((left, right) => left.damage - right.damage || right.group.mentions - left.group.mentions)
+    .slice(0, ANTIDRIVER_LIMIT)
+    .map(({ group, damage }) => ({
+      name: name(group.key),
+      damage: rounded(damage),
+      contribution: rounded(contributionOf.get(group.key) ?? null),
+      voc: rounded(group.voc),
+      ratings: group.mentions,
+    }));
+
+  const drivers = decomposition.contributions
+    .filter(({ impact }) => impact > 0)
+    .sort((left, right) => right.impact - left.impact)
+    .slice(0, DRIVER_LIMIT)
+    .map(({ key, impact, currentLevel, previousLevel }) => ({
+      name: name(key),
+      contribution: rounded(impact),
+      voc: rounded(currentLevel),
+      previousVoc: rounded(previousLevel),
+    }));
+
+  return {
+    channel: state.channel ?? null,
+    period: { from: period.from, to: period.to },
+    filters: filtersOf(context),
+    voc: { current: rounded(decomposition.currentVoc), previous: rounded(decomposition.previousVoc), ratings: slice.length },
+    anomalies: sortInsights(insightsOf(context), 'influence').slice(0, ANOMALY_LIMIT).map((event) => anomalyForLlm(event, label)),
+    antidrivers,
+    drivers,
+  };
+}
+
+const isFactor = (value) => typeof value?.name === 'string' && value.name.trim() !== '' && typeof value?.why === 'string';
+
+export function isConclusion(answer) {
+  return isFactor(answer?.antidriver) && (answer.driver === null || isFactor(answer.driver)) && typeof answer.summary === 'string';
+}
+
+/** Состояние модуля: одна проба доступности и ответы по ключу payload на время вкладки. */
+export function createLlmClient(fetchImpl = (...args) => globalThis.fetch(...args)) {
+  let probe = null;
+  let availability = null;
+  const answers = new Map();
+
+  function available() {
+    probe ??= fetchImpl(LLM_ENDPOINT, { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => body?.available === true)
+      .catch(() => false)
+      .then((value) => {
+        availability = value;
+        return value;
+      });
+    return probe;
+  }
+
+  async function request(key, payload, signal) {
+    const response = await fetchImpl(LLM_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: key,
+      signal,
+    });
+    if (!response.ok) throw new Error(`llm-${response.status}`);
+    const answer = await response.json();
+    if (!isConclusion(answer)) throw new Error('llm-schema');
+    return answer;
+  }
+
+  return {
+    /** `null` — проба ещё не ответила. */
+    knownAvailability: () => availability,
+    available,
+    cached: (payload) => answers.get(JSON.stringify(payload)) ?? null,
+    /* Ошибка не кэшируется: следующий рендер того же среза спросит снова */
+    async fetchConclusion(payload, { signal } = {}) {
+      const key = JSON.stringify(payload);
+      if (answers.has(key)) return answers.get(key);
+      if (!(await available())) throw new Error('llm-unavailable');
+      const answer = await request(key, payload, signal);
+      answers.set(key, answer);
+      return answer;
+    },
+  };
+}
+
+export const llm = createLlmClient();

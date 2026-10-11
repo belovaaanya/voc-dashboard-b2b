@@ -1,11 +1,12 @@
-import { EMPTY } from '../block.js';
-import { ABOVE } from '../anomalies.js';
+import { EMPTY, ERROR, LOADING } from '../block.js';
+import { ABOVE, BELOW } from '../anomalies.js';
 import { buildConclusion } from '../conclusions.js';
 import { DIMENSIONS } from '../dimensions.js';
 import { element } from '../dom.js';
 import { icon } from '../icons.js';
 import { formatDate, formatImpact } from '../format.js';
 import { roundImpact } from '../round.js';
+import { buildConclusionPayload, llm } from '../llm-conclusion.js';
 import { insightText, insightsOf, noAnomaliesText } from './insights.js';
 
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
@@ -51,12 +52,7 @@ function summaryRow(group, context) {
   return row;
 }
 
-export function renderConclusion(block, context) {
-  block.setHead();
-  if (context.slice.length === 0) {
-    block.setState(EMPTY);
-    return;
-  }
+function renderComputed(block, context, { llmNote = false } = {}) {
   const project = (row) => TRIGGER.values(row, context.reference);
   const events = insightsOf(context);
   const conclusion = buildConclusion(context.slice, project, events);
@@ -68,6 +64,88 @@ export function renderConclusion(block, context) {
     note.title = detail;
     list.append(note);
   }
+  if (llmNote) list.append(element('p', 'summary-note summary-note--source', LLM_FALLBACK_NOTE));
   block.setHead({ ai: conclusion.events.some((event) => Boolean(event.comment)) });
   block.setContent(list);
+}
+
+export const LLM_FALLBACK_NOTE = 'LLM недоступна — расчётный вывод';
+
+/* Строки LLM: антидрайвер — вниз и негатив, драйвер — вверх и позитив (Figma 3204:2849) */
+function llmRow({ caption, direction, tone, factor }) {
+  const row = element('div', `summary-row tone--${tone}`);
+  row.setAttribute('tabindex', '0');
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', caption);
+  const item = element('p', 'summary-insight summary-insight--llm');
+  item.append(element('span', 'summary-row__prefix', `${caption}: `), element('span', 'summary-row__factors', factor.name), ` — ${factor.why}`);
+  item.title = `${caption}: ${factor.name} — ${factor.why}`;
+  const copy = element('div', 'summary-row__text');
+  copy.append(item);
+  row.append(directionIcon(direction === ABOVE ? 'arrow-up' : 'arrow-down'), copy);
+  return row;
+}
+
+function renderLlm(block, answer) {
+  const list = element('div', 'summary-list');
+  list.append(llmRow({ caption: 'Ключевой антидрайвер', direction: BELOW, tone: 'negative', factor: answer.antidriver }));
+  if (answer.driver) list.append(llmRow({ caption: 'Ключевой драйвер', direction: ABOVE, tone: 'positive', factor: answer.driver }));
+  if (answer.summary.trim()) list.append(element('p', 'summary-note', answer.summary));
+  block.setHead({ ai: true });
+  block.setContent(list);
+}
+
+/* Скелет — две строки той же композиции: загрузка не меняет высоту карточки */
+function skeleton() {
+  const list = element('div', 'summary-list summary-list--skeleton');
+  list.setAttribute('aria-hidden', 'true');
+  for (const direction of [BELOW, ABOVE]) {
+    const row = element('div', 'summary-row');
+    const copy = element('div', 'summary-row__text');
+    copy.append(element('div', 'state__skeleton'));
+    row.append(directionIcon(direction === ABOVE ? 'arrow-up' : 'arrow-down'), copy);
+    list.append(row);
+  }
+  return list;
+}
+
+const requests = new WeakMap();
+
+export function renderConclusion(block, context) {
+  requests.get(block)?.abort();
+  requests.delete(block);
+  block.setHead();
+  if (context.slice.length === 0) {
+    block.setState(EMPTY);
+    return;
+  }
+  const client = context.llm ?? llm;
+  const payload = buildConclusionPayload(context);
+  const cached = client.cached(payload);
+  if (cached) {
+    renderLlm(block, cached);
+    return;
+  }
+  if (client.knownAvailability() === false) {
+    renderComputed(block, context, { llmNote: true });
+    return;
+  }
+  const controller = new AbortController();
+  requests.set(block, controller);
+  block.setState(LOADING, skeleton());
+  client.fetchConclusion(payload, { signal: controller.signal })
+    .then((answer) => {
+      if (!controller.signal.aborted) renderLlm(block, answer);
+    })
+    .catch(() => {
+      if (controller.signal.aborted) return;
+      try {
+        renderComputed(block, context, { llmNote: true });
+      } catch (error) {
+        block.setState(ERROR, error.message);
+      }
+    })
+    .finally(() => {
+      if (requests.get(block) === controller) requests.delete(block);
+    });
 }
