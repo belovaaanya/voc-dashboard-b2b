@@ -102,6 +102,24 @@ test('AT-3 summary SHOULD read as a sentence with labels, units, sigma sign, str
   assert.match(flat.summary, /сегмент «КИБ», 01\.05\.26: VOC 4,00 ниже коридора 5,00–5,00 \(среднее за 3 рабочих дня 5,00; -1,00, разброса в окне не было\)/);
 });
 
+test('R-42 table SHOULD carry OS and main negative category rows, each named in the summary', () => {
+  const osRows = history.flatMap((date) => [
+    rating({ appeal_date: date, mark: 5, device_os: 'and' }),
+    rating({ appeal_date: date, mark: 5, device_os: 'ios', segment: 'СБ' }),
+    rating({ appeal_date: date, mark: 4, device_os: 'ios' }),
+  ]);
+  for (let index = 0; index < 3; index += 1) osRows.push(rating({ appeal_date: '2026-05-01', mark: 1, device_os: 'ios', category: 'Платежи' }));
+  osRows.push(rating({ appeal_date: '2026-05-01', mark: 5, device_os: 'and' }));
+  const osTable = buildAnomalyTable({ rows: osRows, reference: {}, period, minimumRatings: 0 });
+  const os = osTable.find((entry) => entry.metric === 'voc' && entry.dimension === 'os' && entry.date === '2026-05-01');
+  assert.equal(os?.item, 'iOS');
+  assert.match(os.summary, /^АБМ, ОС «iOS», 01\.05\.26: VOC/);
+  const category = osTable.find((entry) => entry.dimension === 'category' && entry.date === '2026-05-01');
+  assert.equal(category?.metric, 'frequency');
+  assert.match(category.summary, /категория основного негатива «Платежи»/);
+  assert.ok(osTable.every(({ summary }) => !summary.includes('undefined')));
+});
+
 test('AT-5 csv SHOULD keep the column order, quote separators and leave nulls empty', () => {
   const csv = toCsv([{ ...table[0], summary: 'а, "б"\rв', plan_min: null }]);
   const [header] = csv.replace(/^﻿/, '').split('\r\n');

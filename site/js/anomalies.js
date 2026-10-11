@@ -5,7 +5,7 @@
 
 import { breakdown, UNLABELLED } from './breakdown.js';
 import { annotationValues } from './annotations.js';
-import { DIMENSIONS } from './dimensions.js';
+import { DIMENSIONS, osName } from './dimensions.js';
 import { MARKS, voc } from './metrics.js';
 import { planFor, planForSlice, planStatus } from './plan.js';
 import { roundVoc } from './round.js';
@@ -30,13 +30,15 @@ const FREQUENCY_RANGE = { floor: 0, ceiling: Infinity };
 const productOf = DIMENSIONS.find(({ key }) => key === 'product').values;
 
 /** Частотность этих разрезов — упоминания проблемы, а не объём оценок. */
-export const COMPLAINT_DIMENSIONS = new Set(['problem_type', 'problem']);
+export const COMPLAINT_DIMENSIONS = new Set(['problem_type', 'problem', 'category']);
 
+/* ОС — подписью, как в фильтре шапки (R-40): ключ строки совпадает со значением фильтра */
 const SLICES = [
   { dimension: 'channel', project: (row) => [row.channel] },
   { dimension: 'segment', project: (row) => [row.segment] },
   { dimension: 'trigger', project: (row) => row.operations ?? [] },
   { dimension: 'product', project: productOf },
+  { dimension: 'os', project: (row) => [osName(row.device_os)] },
 ];
 
 export const ANOMALY_TRACKS = [
@@ -44,6 +46,7 @@ export const ANOMALY_TRACKS = [
   ...SLICES.map((slice) => ({ ...slice, metric: FREQUENCY_METRIC, range: FREQUENCY_RANGE })),
   { metric: FREQUENCY_METRIC, dimension: 'problem_type', project: (row) => annotationValues(row, 'problem_type'), range: FREQUENCY_RANGE },
   { metric: FREQUENCY_METRIC, dimension: 'problem', project: (row) => annotationValues(row, 'problem'), range: FREQUENCY_RANGE },
+  { metric: FREQUENCY_METRIC, dimension: 'category', project: (row) => [row.category], range: FREQUENCY_RANGE },
 ];
 
 /** Праздники не учитываются: производственного календаря в выгрузке нет. */
@@ -230,7 +233,7 @@ function membersOf(rows, project, rowIndex) {
 }
 
 /* При равных наборах оценок остаётся разрез левее: канал, затем более узкий из пары */
-const KEEP_ORDER = ['channel', 'segment', 'trigger', 'product', 'problem', 'problem_type'];
+const KEEP_ORDER = ['channel', 'segment', 'trigger', 'product', 'os', 'problem', 'problem_type', 'category'];
 
 /**
  * Строка, у которой в день аномалии и во всех днях окна те же оценки, что у разреза

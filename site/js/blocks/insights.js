@@ -47,6 +47,8 @@ const DIMENSION_CAPTION = {
   product: 'Продукт',
   problem_type: 'Категория негатива',
   problem: 'Проблема',
+  os: 'ОС',
+  category: 'Основной негатив',
 };
 
 const PLAN_CAPTION = { [BELOW_PLAN]: 'ниже плана', [IN_PLAN]: 'в плане', [ABOVE_PLAN]: 'выше плана' };
