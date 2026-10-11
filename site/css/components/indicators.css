@@ -95,6 +95,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Тесная шапка карточки: одна строка, полный текст — в подсказке (R-49) */
+.tag--truncate {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;

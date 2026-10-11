@@ -12,7 +12,7 @@ installFakeDocument();
 const { LOADING, createBlock } = await import('../site/js/block.js');
 const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
 
-const CARD_ROWS = ['verbatim-card__head', 'verbatim-card__quote', 'verbatim-card__count', 'verbatim-card__trend'];
+const CARD_ROWS = ['verbatim-card__head', 'verbatim-card__quote', 'verbatim-card__source', 'verbatim-card__count', 'verbatim-card__trend'];
 
 test('скелет загрузки: табы в шапке и пять карточек тех же строк, скрытых от screen reader', () => {
   const calls = [];

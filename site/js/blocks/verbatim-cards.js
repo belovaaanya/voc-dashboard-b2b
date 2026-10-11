@@ -3,13 +3,33 @@ import { delta } from '../components/delta.js';
 import { focusChip } from '../components/focus-chip.js';
 import { sparkline } from '../components/sparkline.js';
 import { tag } from '../components/tag.js';
-import { element } from '../dom.js';
+import { element, withFullLabel } from '../dom.js';
 import { focusedContext } from '../focus.js';
 import { formatBucket, formatCount, formatDate, formatDateRange, formatShare, plural } from '../format.js';
 import { segmented } from '../components/segmented.js';
 import { buildProblemCards } from '../verbatim.js';
 
 let selectedMode = 'frequent';
+let selectedCut = 'problem';
+
+/* Тег карточки — значение выбранного разреза; ДКО — категория основного негатива оценки (R-38, R-49) */
+export const CUT_OPTIONS = [
+  { value: 'problem', label: 'Проблематика', empty: 'с проблематикой' },
+  { value: 'domain', label: 'ФО', title: 'Функциональная область', empty: 'с функциональной областью' },
+  { value: 'category', label: 'ДКО', title: 'Категория основного негатива', empty: 'с категорией негатива' },
+];
+
+function cutTabs(block, context) {
+  return segmented({
+    label: 'Разрез топа проблем',
+    options: CUT_OPTIONS.map(({ value, label, title }) => ({ value, label, title })),
+    selected: selectedCut,
+    onSelect: (value) => {
+      selectedCut = value;
+      renderVerbatimCards(block, context);
+    },
+  });
+}
 
 function modeTabs(block, context) {
   return segmented({
@@ -48,33 +68,53 @@ function trendRow(item, tone) {
   return { row, spoken: `Жалоб ${TREND_CAPTION[item.trendScale].toLowerCase()}: ${values}` };
 }
 
+const NO_SEGMENT = 'без сегмента';
+
+/* Сегмент цитируемой оценки — кодом, полная подпись в подсказке (D-53) */
+function quoteSource(item, label) {
+  const source = element('p', 'verbatim-card__source');
+  const code = element('span', null, item.quoteSegment ?? NO_SEGMENT);
+  if (item.quoteSegment) withFullLabel(code, label('segment', item.quoteSegment));
+  source.append('— ', code);
+  return source;
+}
+
+const spokenSegment = (item, label) => {
+  if (!item.quoteSegment) return NO_SEGMENT;
+  const full = label('segment', item.quoteSegment);
+  return full && full !== item.quoteSegment ? `сегмент ${item.quoteSegment} — ${full}` : `сегмент ${item.quoteSegment}`;
+};
+
 /* За выбранный день тренд из одной точки не строится: под итогом жалоб дня строки тренда нет (R-41) */
-function problemCard(item, day = false) {
+function problemCard(item, { day = false, label = (dimension, code) => code } = {}) {
   const trend = shareTrend(item.shareDelta, day);
   const card = element('article', `verbatim-card tone--${trend.tone}`);
   const shownTrend = day ? null : trendRow(item, trend.tone);
   card.setAttribute('tabindex', '0');
   card.setAttribute(
     'aria-label',
-    `${item.category}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за ${day ? 'день' : 'период'}. Цитата: ${item.quote}${shownTrend ? ` ${shownTrend.spoken}` : ''}.`,
+    `${item.key}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за ${day ? 'день' : 'период'}. Цитата: ${item.quote} — ${spokenSegment(item, label)}.${shownTrend ? ` ${shownTrend.spoken}.` : ''}`,
   );
   card.title = item.quote;
 
   const head = element('div', 'verbatim-card__head');
-  head.append(tag(item.category, trend.tone));
+  head.append(tag(item.key, trend.tone, { truncate: true }));
   const share = element('span', 'verbatim-card__share');
-  share.append(delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone, plain: true }), element('small', null, 'Доля от ОС'));
+  share.append(
+    delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone, caption: trend.label, plain: true, triangle: true }),
+    element('small', null, 'Доля от ОС'),
+  );
   head.append(share);
 
   const quote = element('blockquote', 'verbatim-card__quote', `“${item.quote}”`);
   const total = element('div', 'verbatim-card__count');
   total.append(element('span', null, day ? 'Жалоб за день' : 'Жалоб за период'), element('strong', null, formatCount(item.count)));
   /* Сначала итог жалоб, под ним их ход по интервалам: подпись тренда читается продолжением итога */
-  card.append(head, quote, total, ...(shownTrend ? [shownTrend.row] : []));
+  card.append(head, quote, quoteSource(item, label), total, ...(shownTrend ? [shownTrend.row] : []));
   return card;
 }
 
-const SKELETON_ITEM = { category: '\u00a0', currentShare: 0, shareDelta: 0, count: 0, quote: '\u00a0', trendScale: 'month', trend: [{ count: 0 }, { count: 0 }] };
+const SKELETON_ITEM = { key: '\u00a0', quoteSegment: '\u00a0', currentShare: 0, shareDelta: 0, count: 0, quote: '\u00a0', trendScale: 'month', trend: [{ count: 0 }, { count: 0 }] };
 const SKELETON_CARDS = 5;
 
 function skeletonCards() {
@@ -111,7 +151,7 @@ export function renderVerbatimCards(block, context) {
   const view = focusedContext(context);
   const day = Boolean(context.state.focus);
   const chip = day ? focusChip(context, dayComparison(view)) : null;
-  const head = (extra = {}) => block.setHead({ controls: [chip, modeTabs(block, context)].filter(Boolean), ...extra });
+  const head = (extra = {}) => block.setHead({ controls: [chip, cutTabs(block, context), modeTabs(block, context)].filter(Boolean), ...extra });
   if (view.slice.length === 0) {
     block.setHead({ controls: chip });
     block.setContent(unavailable(`Нет оценок за ${formatDate(context.state.focus)}`, 'Выберите другой день или сбросьте дату.'));
@@ -134,20 +174,22 @@ export function renderVerbatimCards(block, context) {
     view.period,
     context.verbatim.data,
     selectedMode,
+    { cut: selectedCut },
   );
-  /* Табы остаются и у пустого режима: иначе из него не вернуться */
+  /* Табы остаются и у пустого режима или разреза: иначе из него не вернуться */
   if (!cards.length) {
     head();
     const scope = day ? `за ${formatDate(context.state.focus)}` : 'в этом периоде';
+    const marked = CUT_OPTIONS.find(({ value }) => value === selectedCut).empty;
     block.setContent(unavailable(
       selectedMode === 'emerging' ? `Новых тем ${scope} нет` : `Нет размеченной прямой речи${day ? ` ${scope}` : ''}`,
-      day ? 'За выбранный день нет комментариев с категорией проблемы.' : 'Для выбранного среза нет комментариев с категорией проблемы.',
+      `${day ? 'За выбранный день' : 'Для выбранного среза'} нет комментариев ${marked}.`,
     ));
     return;
   }
 
   const list = element('div', 'verbatim-cards');
-  for (const item of cards) list.append(problemCard(item, day));
+  for (const item of cards) list.append(problemCard(item, { day, label: context.label }));
   head({ ai: true });
   block.setContent(list);
 }

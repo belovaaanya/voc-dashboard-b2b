@@ -34,11 +34,10 @@ test('ФО filter includes the same fact under any of its annotations, without d
   assert.deepEqual(select().rows, [row]);
 });
 
-test('problem cards keep both problems with their corresponding categories', () => {
+test('problem cards keep both problems, each counting the multi-label rating once', () => {
   const cards = buildProblemCards([], [row], period, text);
-  assert.equal(cards.length, 2);
-  assert.deepEqual(cards.map((card) => [card.key, card.category, card.count]), [
-    ['Проблема 1', 'ФО 1', 1], ['Проблема 2', 'ФО 2', 1],
+  assert.deepEqual(cards.map((card) => [card.key, card.count, card.currentShare]), [
+    ['Проблема 1', 1, 100], ['Проблема 2', 1, 100],
   ]);
 });
 

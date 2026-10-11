@@ -41,7 +41,7 @@ test('VB-2 frequent cards SHOULD rank problems by current share and keep a verba
   assert.deepEqual(cards.map(({ key }) => key), ['Платёж завис', 'Не приходит код']);
   assert.ok(Math.abs(cards[0].currentShare - 200 / 3) < Number.EPSILON * 100);
   assert.equal(cards[0].quote, 'Платёж завис без объяснения причины.');
-  assert.equal(cards[0].category, 'Платежи');
+  assert.equal(cards[0].quoteSegment, 'ММБ', 'сегмент цитируемой оценки (R-49)');
   assert.equal(cards[0].count, 2);
   assert.equal(cards[0].trendScale, 'week');
   assert.deepEqual(cards[0].trend.map(({ count }) => count), [2]);
@@ -199,7 +199,7 @@ test('R-22 problem cards SHOULD show only the top five problems', () => {
   const text = verbatim(...problems.map((_, index) => [`R${index}`, 'Текст.']));
   assert.equal(buildProblemCards([], rows, period, text, 'frequent').length, 5);
   assert.equal(buildProblemCards([], rows, period, text, 'emerging').length, 5);
-  assert.equal(buildProblemCards([], rows, period, text, 'frequent', 7).length, 7, 'positive control: проблем больше пяти');
+  assert.equal(buildProblemCards([], rows, period, text, 'frequent', { limit: 7 }).length, 7, 'positive control: проблем больше пяти');
 });
 
 test('R-21 partial edge buckets SHOULD be marked, and no previous period SHOULD leave the share change unknown', async () => {
