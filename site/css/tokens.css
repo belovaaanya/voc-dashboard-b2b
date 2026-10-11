@@ -50,6 +50,10 @@
   --color-positive-fill: #29C083;
   --color-negative: #FF376B;
   --color-neutral: #A4A4A5;
+  /* Цвета типов событий календаря (R-43): оранжевый — снижение VOC и рост негатива, жёлтый — спад числа оценок, фиолетовый — раскатка */
+  --color-orange: #FF8A3D;
+  --color-yellow: #F2C94C;
+  --color-purple: #B18CFF;
 
   /* Текст на акцентной заливке: белое на #FF376B даёт 3.49:1 и AA не проходит */
   --color-on-accent: #0B0B0D;

@@ -1,44 +1,40 @@
-import { ABOVE, BELOW, VOC_METRIC, anomalyCoverage, detectAnomalies, distinctAnomalies, earliestDate, isWorkingDay, latestDate, MIN_EVENT_RATINGS, measureEvents } from '../anomalies.js';
+import {
+  VOC_METRIC,
+  anomalyCoverage,
+  anomalyWindow,
+  detectAnomalies,
+  distinctAnomalies,
+  earliestDate,
+  isWorkingDay,
+  latestDate,
+  MIN_EVENT_RATINGS,
+  measureEvents,
+  workingDays,
+} from '../anomalies.js';
 import { EMPTY } from '../block.js';
+import {
+  ANOMALY_EVENT,
+  INCIDENT_EVENT,
+  ROLLOUT_EVENT,
+  channelEvents,
+  collapseSeries,
+  coversDay,
+  eventType,
+  sortEvents,
+  workingDaysCaption,
+} from '../calendar.js';
 import { delta, signTone } from '../components/delta.js';
 import { focusChip } from '../components/focus-chip.js';
 import { statusDot } from '../components/status-dot.js';
 import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
-import { formatDate, formatDelta, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
-import { icon } from '../icons.js';
-import {
-  COMPLAINT_SUBJECT,
-  CRITICAL,
-  MINOR,
-  SHARP,
-  UNMEASURED,
-  VANISHED,
-  VOC_SUBJECT,
-  VOLUME_SUBJECT,
-  attachAgentAnswers,
-  describeAnomaly,
-  sortInsights,
-} from '../insights.js';
+import { formatCount, formatDate, formatDayRange, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
+import { CRITICAL, attachAgentAnswers, describeAnomaly } from '../insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
 import { roundDelta, roundFrequency, roundVoc } from '../round.js';
 import { segmented } from '../components/segmented.js';
 
-/* Формулировки заказчика: «незначительное снижение», «критическое снижение ниже плана» (`D-49`) */
-const TITLES = {
-  [VOC_SUBJECT]: {
-    [BELOW]: { [CRITICAL]: 'Критическое снижение ниже плана', [SHARP]: 'Резкое снижение', [MINOR]: 'Незначительное снижение', [UNMEASURED]: 'Снижение' },
-    [ABOVE]: { [SHARP]: 'Резкий рост', [MINOR]: 'Незначительный рост', [UNMEASURED]: 'Рост' },
-  },
-  [VOLUME_SUBJECT]: {
-    [BELOW]: { [VANISHED]: 'Оценки пропали', [SHARP]: 'Резкий спад числа оценок', [MINOR]: 'Незначительный спад числа оценок', [UNMEASURED]: 'Спад числа оценок' },
-    [ABOVE]: { [SHARP]: 'Резкий рост числа оценок', [MINOR]: 'Незначительный рост числа оценок', [UNMEASURED]: 'Рост числа оценок' },
-  },
-  [COMPLAINT_SUBJECT]: {
-    [BELOW]: { [VANISHED]: 'Упоминания пропали', [SHARP]: 'Резкий спад упоминаний', [MINOR]: 'Незначительный спад упоминаний', [UNMEASURED]: 'Спад упоминаний' },
-    [ABOVE]: { [SHARP]: 'Резкий рост негатива', [MINOR]: 'Незначительный рост негатива', [UNMEASURED]: 'Рост негатива' },
-  },
-};
+const NBSP = ' ';
 
 /* «Триггер», а не «операция»: так измерение называется в шапке (`D-14`) */
 export const DIMENSION_CAPTION = {
@@ -47,6 +43,8 @@ export const DIMENSION_CAPTION = {
   product: 'Продукт',
   problem_type: 'Категория негатива',
   problem: 'Проблема',
+  os: 'ОС',
+  category: 'Основной негатив',
 };
 
 const PLAN_CAPTION = { [BELOW_PLAN]: 'ниже плана', [IN_PLAN]: 'в плане', [ABOVE_PLAN]: 'выше плана' };
@@ -57,20 +55,19 @@ const analysisByRows = new WeakMap();
 
 const hasFilters = (filters) => Object.values(filters ?? {}).some((values) => values?.length);
 
-/**
- * Строка события словами: тип — по правилу `D-49`, комментарий агента — отдельно (`D-51`); числа — по правилам дашборда (`D-20`, `D-21`).
- * Значение — VOC разреза в день события и дельта к его предыдущему рабочему дню (R-27); отклонение от окна — в подсказке.
- */
+/** Аномалия или серия словами (R-27, R-43, R-44); состав строки — `docs/blocks-insights.md`. */
 export function insightText(insight, { label, state }) {
   const isVoc = insight.metric === VOC_METRIC;
-  const comment = insight.comment ?? null;
-  const title = TITLES[insight.subject][insight.direction][insight.severity];
+  const { label: title, color } = eventType(insight);
   const slice = insight.dimension === 'channel'
     ? (hasFilters(state.filters) ? 'Весь срез' : 'Канал целиком')
     : `${DIMENSION_CAPTION[insight.dimension]}: ${label(insight.dimension, insight.key)}`;
 
   const notes = [];
-  if (insight.streak > 1) notes.push(`${insight.streak} ${plural(insight.streak, ['рабочий день', 'рабочих дня', 'рабочих дней'])} подряд`);
+  /* Серия ниже плана уже названа тегом: вторая строка число дней не повторяет */
+  const seriesInTag = insight.severity === CRITICAL && (insight.belowPlanDays ?? 1) === insight.streak;
+  if (insight.streak > 1 && !seriesInTag) notes.push(`${workingDaysCaption(insight.streak)} подряд`);
+  if (insight.startsBeforePeriod) notes.push('началась до периода');
   if (insight.planStatus && insight.severity !== CRITICAL) notes.push(PLAN_CAPTION[insight.planStatus]);
   notes.push(formatRatings(isVoc ? insight.ratings : insight.value));
 
@@ -84,29 +81,68 @@ export function insightText(insight, { label, state }) {
     ? 'предыдущего рабочего дня с оценками нет'
     : `${delta} к ${formatDate(insight.previousDay)}`;
   const window = `${isVoc ? 'VOC' : 'число'} ${anomalyDelta} к среднему за ${windowDays}`;
+  const date = formatDayRange(insight.from ?? insight.date, insight.date);
 
   return {
+    date,
     title,
-    comment,
+    color,
+    /* Комментарий агента читает только «Главный вывод»; календарь его не показывает (R-43) */
+    comment: insight.comment ?? null,
     detail: [slice, ...notes].join(' · '),
     value,
     delta,
     /* У события частотности тон строки — про упоминания, а не про VOC: дельта VOC без цвета, иначе строка спорит сама с собой */
     deltaTone: isVoc ? signTone(vocDelta) : 'neutral',
     window,
-    sentence: `${formatDate(insight.date)}. ${title}.${comment ? ` Комментарий AI: ${sentenceEnd(comment)}` : ''} ${[slice, ...notes].join(', ')}. ` +
-      `${value}, ${compared}; ${window}`,
+    sentence: `${date}. ${title}. ${[slice, ...notes].join(', ')}. ${value}, ${compared}; ${window}`,
   };
 }
 
-/* Ответ агента может уже кончаться точкой — вторая дала бы «платежи..» */
-function sentenceEnd(text) {
-  return /[.!?…]$/.test(text) ? text : `${text}.`;
+/* Доля эффекта аварии — процентами, до десятых: «-12 % эффекта» */
+function effectCaption(effect) {
+  const percent = Math.round(effect * 1000) / 10;
+  return `${formatNumber(-percent, Number.isInteger(percent) ? 0 : 1)}${NBSP}% эффекта`;
+}
+
+/** Строка раскатки или аварии (R-45): тип по правилу, во второй строке — фича или эффект с описанием. */
+function channelEventText(event) {
+  const { label: title, color } = eventType(event);
+  const scope = event.channel === null ? ['все каналы'] : [];
+  const parts = event.kind === ROLLOUT_EVENT
+    ? [event.feature ?? 'Фича без названия', `${formatCount(event.users)}${NBSP}${plural(event.users, ['пользователь', 'пользователя', 'пользователей'])}`, ...scope]
+    : [effectCaption(event.effect), ...(event.description ? [event.description] : []), ...scope];
+  const date = formatDate(event.date);
+  return {
+    date,
+    title,
+    color,
+    comment: null,
+    detail: parts.join(' · '),
+    value: null,
+    delta: null,
+    deltaTone: 'neutral',
+    window: event.kind === ROLLOUT_EVENT ? 'Раскатка фичи из листа rollouts' : 'Авария из листа incidents',
+    sentence: `${date}. ${title}. ${parts.join(', ')}.`,
+  };
+}
+
+export function eventText(event, context) {
+  return event.kind === ROLLOUT_EVENT || event.kind === INCIDENT_EVENT ? channelEventText(event) : insightText(event, context);
 }
 
 /* Окно первых дней периода лежит до его начала, поэтому срез берётся по всей истории (`D-47`) */
 function historyOf(context) {
   return context.select({ from: earliestDate(context.rows), to: context.period.to }).rows;
+}
+
+/* Дни до периода нужны только счёту дней ниже плана серии, начатой раньше (R-44) */
+function leadAnomalies(insights, detect) {
+  const [firstDay] = workingDays(detect.period.from, detect.period.to);
+  const lead = Math.max(0, ...insights.filter(({ date, severity }) => date === firstDay && severity === CRITICAL).map(({ streak }) => streak - 1));
+  if (!lead) return [];
+  const { from, to } = anomalyWindow(firstDay, lead);
+  return detect.run({ from, to });
 }
 
 function analysisOf(context) {
@@ -119,21 +155,35 @@ function analysisOf(context) {
 
   const history = historyOf(context);
   const dataEnd = latestDate(rows);
-  const anomalies = detectAnomalies({ rows: history, reference, period, channel: state.channel, filters: state.filters, dataEnd });
   /* События малых разрезов не показываются, у остальных — VOC дня и дельта к прошлому рабочему дню (R-25, R-27) */
-  const insights = measureEvents({ anomalies: distinctAnomalies(anomalies), rows: history, period, reference, minimumRatings }).map(describeAnomaly);
+  const run = (days) => measureEvents({
+    anomalies: distinctAnomalies(detectAnomalies({ rows: history, reference, period: days, channel: state.channel, filters: state.filters, dataEnd })),
+    rows: history,
+    period,
+    reference,
+    minimumRatings,
+  }).map(describeAnomaly);
+  const insights = run(period);
+  const series = collapseSeries([...leadAnomalies(insights, { period, run }), ...insights], period);
   const analysis = {
     key,
     /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */
     insights: hasFilters(state.filters) ? insights : attachAgentAnswers(insights, reference?.insights, context.label),
+    events: [...channelEvents(reference, { channel: state.channel, period }), ...series],
     coverage: anomalyCoverage({ rows: history, period, dataEnd }),
   };
   analysisByRows.set(rows, analysis);
   return analysis;
 }
 
+/** Аномалии периода по дню на строку — вход «Главного вывода» и таблицы агента; с ответами агента без фильтров (`D-51`). */
 export function insightsOf(context) {
   return analysisOf(context).insights;
+}
+
+/** События календаря (R-43 – R-45): серии аномалий одной строкой, раскатки и аварии канала. */
+export function calendarEventsOf(context) {
+  return analysisOf(context).events;
 }
 
 function sortControls(block, context) {
@@ -153,12 +203,13 @@ function sortControls(block, context) {
   });
 }
 
-function insightRow(block, context, insight, index) {
-  const text = insightText(insight, context);
-  const selected = context.state.focus === insight.date;
-  const row = element('button', `insight-row insight-row--${insight.tone}`);
+function eventRow(block, context, event, index) {
+  const text = eventText(event, context);
+  const selected = Boolean(context.state.focus) && coversDay(event, context.state.focus);
+  const row = element('button', `insight-row insight-row--${event.tone}`);
   row.type = 'button';
-  row.setAttribute('data-focus-date', insight.date);
+  /* Клик по серии выбирает её последний день (R-44) */
+  row.setAttribute('data-focus-date', event.date);
   row.setAttribute('data-insight-index', String(index));
   row.setAttribute('aria-pressed', String(selected));
   row.setAttribute('aria-label', text.sentence);
@@ -167,33 +218,30 @@ function insightRow(block, context, insight, index) {
   /* Тег — тип строки в одну строку, как в макете; длинный тип уходит под дату целиком, а не рвётся */
   const headline = element('span', 'insight-row__headline');
   const type = element('span', 'insight-row__type');
-  type.append(tag(text.title, insight.tone));
-  headline.append(element('span', 'insight-row__date', formatDate(insight.date)), type);
+  type.append(tag(text.title, text.color));
+  headline.append(element('span', 'insight-row__date', text.date), type);
   const detail = element('span', 'insight-row__detail');
-  const value = element('span', 'insight-row__value', text.value);
-  value.title = text.value === 'VOC —'
-    ? 'За день события в этом разрезе нет оценок — VOC не рассчитывается.'
-    : 'VOC разреза за день события.';
-  detail.append(element('span', 'insight-row__slice', text.detail), value);
+  detail.append(element('span', 'insight-row__slice', text.detail));
+  if (text.value !== null) {
+    const value = element('span', 'insight-row__value', text.value);
+    value.title = text.value === 'VOC —'
+      ? 'За день события в этом разрезе нет оценок — VOC не рассчитывается.'
+      : 'VOC разреза за день события.';
+    detail.append(value);
+  }
   const marker = element('span', 'insight-row__marker');
-  marker.append(statusDot(insight.tone, 'row'));
-  row.append(
-    marker,
-    headline,
-    text.delta === null
+  marker.append(statusDot(text.color, 'row'));
+  row.append(marker, headline);
+  if (event.kind === ANOMALY_EVENT) {
+    row.append(text.delta === null
       ? element('span', 'insight-row__delta insight-row__delta--none', '—')
-      : delta({ text: text.delta, tone: text.deltaTone, arrow: false, className: 'insight-row__delta' }),
-  );
-  if (text.comment) {
-    const comment = element('span', 'insight-row__comment');
-    comment.append(icon('sparkle', 'insight-row__ai'), text.comment);
-    row.append(comment);
+      : delta({ text: text.delta, tone: text.deltaTone, arrow: false, className: 'insight-row__delta' }));
   }
   row.append(detail);
   row.addEventListener('click', () => {
-    context.setState({ ...context.state, focus: selected ? null : insight.date });
+    context.setState({ ...context.state, focus: selected ? null : event.date });
     /* Индекс — в полном списке: выбор даты сужает список, а строка остаётся той же */
-    const again = block.element.querySelector(`[data-focus-date="${insight.date}"][data-insight-index="${index}"]`);
+    const again = block.element.querySelector(`[data-focus-date="${event.date}"][data-insight-index="${index}"]`);
     again?.focus({ preventScroll: true });
     again?.scrollIntoView?.({ block: 'nearest' });
   });
@@ -228,10 +276,10 @@ function noDayEvents(context) {
   return state;
 }
 
-/** При выбранной дате календарь показывает только её события (R-41); индекс строки — в полном списке. */
-export function eventsOfFocus(insights, focus) {
-  const indexed = insights.map((insight, index) => ({ insight, index }));
-  return focus ? indexed.filter(({ insight }) => insight.date === focus) : indexed;
+/** При выбранной дате календарь показывает её события и серии, которые её покрывают (R-41, R-44); индекс строки — в полном списке. */
+export function eventsOfFocus(events, focus) {
+  const indexed = events.map((event, index) => ({ event, index }));
+  return focus ? indexed.filter(({ event }) => coversDay(event, focus)) : indexed;
 }
 
 function noAnomalies(context) {
@@ -242,22 +290,17 @@ function noAnomalies(context) {
   return state;
 }
 
-/** Пометка AI — только когда на экране есть комментарий агента; комментарий правила посчитан (`D-33`). */
-export function madeByAi(visible) {
-  return visible.some(({ comment }) => Boolean(comment));
-}
-
 /* «ммб» находит «ММБ», «платежи» — «Платёж висит»: без регистра и различия е/ё */
 const normalized = (text) => text.toLocaleLowerCase('ru').replaceAll('ё', 'е');
 
-/** Поиск по событиям (R-26): дата, тип, разрез и комментарий; каждое слово запроса должно найтись. */
-export function searchInsights(insights, query, context) {
+/** Поиск по событиям (R-26): дата, тип, разрез, фича или описание аварии; каждое слово запроса должно найтись. */
+export function searchInsights(events, query, context) {
   const words = normalized(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return insights;
-  return insights.filter((insight) => {
-    const text = insightText(insight, context);
+  if (!words.length) return events;
+  return events.filter((event) => {
+    const text = eventText(event, context);
     /* Код разреза — тоже: подпись сегмента полная, а ищут «ммб» (D-53) */
-    const haystack = normalized([formatDate(insight.date), text.title, text.detail, insight.key, text.comment ?? ''].join(' '));
+    const haystack = normalized([text.date, ...(event.days ?? [event.date]).map(formatDate), text.title, text.detail, event.key ?? ''].join(' '));
     return words.every((word) => haystack.includes(word));
   });
 }
@@ -293,18 +336,18 @@ export function renderInsights(block, context) {
     return;
   }
 
-  const all = sortInsights(insightsOf(context), selectedInsightSort);
+  const all = sortEvents(calendarEventsOf(context), selectedInsightSort);
   const { focus } = context.state;
   const ofDay = eventsOfFocus(all, focus);
   const content = element('div', 'insights');
   const toolbar = element('div', 'insights__toolbar');
   /* Ввод перестраивает только список: поле поиска не теряет фокус и курсор */
   const listHost = element('div', 'insights__results');
+  /* Тип события — по правилу, без комментария агента: пометки «Сделано с AI» в календаре нет (R-43, D-33) */
+  block.setHead({ controls: focus ? focusChip(context) : null });
   const fill = () => {
-    const matched = new Set(searchInsights(ofDay.map(({ insight }) => insight), searchQuery, context));
-    const found = ofDay.filter(({ insight }) => matched.has(insight));
-    const shown = found.map(({ insight }) => insight);
-    block.setHead({ ai: madeByAi(shown), controls: focus ? focusChip(context) : null });
+    const matched = new Set(searchInsights(ofDay.map(({ event }) => event), searchQuery, context));
+    const found = ofDay.filter(({ event }) => matched.has(event));
     if (focus && ofDay.length === 0) {
       listHost.replaceChildren(noDayEvents(context));
       return;
@@ -322,7 +365,7 @@ export function renderInsights(block, context) {
       return;
     }
     const list = element('div', 'insight-list scroll-area');
-    found.forEach(({ insight, index }) => list.append(insightRow(block, context, insight, index)));
+    found.forEach(({ event, index }) => list.append(eventRow(block, context, event, index)));
     listHost.replaceChildren(list);
   };
   toolbar.append(sortControls(block, context), searchField(fill));

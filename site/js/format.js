@@ -118,6 +118,15 @@ export function formatDateRange(from, to) {
   return `${formatDate(from)} - ${formatDate(to)}`;
 }
 
+/** Дни серии одной подписью (R-44): «19.05–21.05.26», через год — обе даты целиком. */
+export function formatDayRange(from, to) {
+  if (from === to) return formatDate(to);
+  const start = parseIsoDate(from);
+  const end = parseIsoDate(to);
+  if (!start || !end) return '—';
+  return start.year === end.year ? `${start.day}.${start.month}–${formatDate(to)}` : `${formatDate(from)}–${formatDate(to)}`;
+}
+
 export function formatBuildTime(isoTimestamp) {
   const parsed = new Date(isoTimestamp);
   if (Number.isNaN(parsed.getTime())) return '—';

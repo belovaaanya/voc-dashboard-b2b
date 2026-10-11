@@ -48,6 +48,8 @@ const DIMENSION_TITLE = {
   product: 'продукт',
   problem_type: 'категория негатива',
   problem: 'проблема',
+  os: 'ОС',
+  category: 'категория основного негатива',
 };
 
 const DIRECTION_CAPTION = { [BELOW]: 'ниже', [ABOVE]: 'выше' };

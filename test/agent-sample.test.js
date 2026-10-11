@@ -6,9 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { ANOMALY_TRACKS } from '../site/js/anomalies.js';
-import { insightsOf } from '../site/js/blocks/insights.js';
+import { calendarEventsOf, insightsOf } from '../site/js/blocks/insights.js';
 import { DIMENSIONS, channelsOf } from '../site/js/dimensions.js';
-import { sortInsights } from '../site/js/insights.js';
 import { createLabels } from '../site/js/labels.js';
 import { defaultPeriod } from '../site/js/period.js';
 import { createSelector } from '../site/js/selection.js';
@@ -36,10 +35,12 @@ const { period, rows, reference } = convertSample();
 const label = createLabels(reference);
 const keyOf = ({ date, channel, metric, dimension, item }) => [date, channel, metric, dimension, item].join('|');
 
-function insightsFor(channel) {
+function contextOf(channel) {
   const state = { channel, filters: {}, focus: null };
-  return insightsOf({ rows, state, period, reference, label, select: createSelector({ rows, state, period, dimensions: DIMENSIONS, reference }) });
+  return { rows, state, period, reference, label, select: createSelector({ rows, state, period, dimensions: DIMENSIONS, reference }) };
 }
+
+const insightsFor = (channel) => insightsOf(contextOf(channel));
 
 test('AG-1 every agent answer of the sample SHOULD land on an insight row of its channel (D-51)', () => {
   assert.ok(reference.insights.length > 0, 'в сэмпле есть лист insights');
@@ -50,12 +51,11 @@ test('AG-1 every agent answer of the sample SHOULD land on an insight row of its
   }
 });
 
-test('AG-2 every sample answer SHOULD be on screen in one of the sort tabs: Pages shows how it replaces the rule (D-51)', () => {
-  for (const answer of reference.insights) {
-    const insights = insightsFor(answer.channel);
-    const onScreen = ['influence', 'chronology'].some((mode) =>
-      sortInsights(insights, mode).some(({ comment }) => comment === answer.comment));
-    assert.ok(onScreen, `${keyOf(answer)}: строка есть, но ни в одной вкладке не попадает в видимые`);
+test('AG-2 sample answers SHOULD stay out of the calendar: its rows are typed by rule, the comment feeds the conclusion only (R-43)', () => {
+  for (const channel of new Set(reference.insights.map((answer) => answer.channel))) {
+    const context = contextOf(channel);
+    assert.ok(insightsOf(context).some(({ comment }) => comment), `${channel}: positive control — ответы легли на строки вывода`);
+    assert.ok(calendarEventsOf(context).every(({ comment, importance }) => comment === undefined && importance === undefined), channel);
   }
 });
 

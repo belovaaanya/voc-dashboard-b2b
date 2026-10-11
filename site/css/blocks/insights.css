@@ -1,4 +1,4 @@
-/* ── Инсайты (P0 №6, P1 №10–11, D-16, D-33, V-17, V-30) ─────────── */
+/* ── Календарь событий (P0 №6, P1 №10–11, D-16, V-17, V-30, R-43) ─── */
 
 .card--insights .card__body,
 .insights {
@@ -24,12 +24,11 @@
   scrollbar-gutter: stable;
 }
 
-/* Точка, дата с тегом и дельта — первой строкой; комментарий агента и разрез со значением — под ними (Figma 3204:3055) */
+/* Точка, дата с тегом и дельта — первой строкой; разрез со значением — под ними (Figma 3204:3055) */
 .insight-row {
   display: grid;
   grid-template-areas:
     'dot headline delta'
-    '. comment comment'
     '. detail detail';
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
@@ -90,22 +89,6 @@
   flex: 0 0 auto;
   color: var(--color-text-secondary);
   font: var(--type-caption);
-}
-
-/* Ответ агента — свободный текст: длинный URL или код ошибки переносится, а не раздвигает прокручиваемый список вбок */
-.insight-row__comment {
-  grid-area: comment;
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-  overflow-wrap: anywhere;
-}
-
-.insight-row__ai {
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
-  margin-inline-end: var(--space-1);
-  color: var(--color-text-tertiary);
-  vertical-align: -0.0625em;
 }
 
 .insight-row__delta {

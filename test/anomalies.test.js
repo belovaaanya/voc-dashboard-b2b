@@ -322,3 +322,27 @@ test('AN-15 two keys of one slice on the same ratings SHOULD both stay: each nam
     ['Подтверждение платежа', null],
   ], 'не копии ни друг друга, ни сегмента');
 });
+
+test('R-42 OS SHOULD be tracked for VOC and frequency under its header label, the main negative category for frequency only', () => {
+  const rows = history.flatMap((date, index) => [
+    rating({ appeal_date: date, mark: 5, device_os: 'and', category: index % 2 ? 'Платежи' : null }),
+    rating({ appeal_date: date, mark: 5, device_os: 'ios', segment: 'СБ', operations: ['Выписка'] }),
+  ]);
+  for (let index = 0; index < 3; index += 1) {
+    rows.push(rating({ appeal_date: '2026-05-01', mark: 1, device_os: 'ios', segment: 'СБ', operations: ['Выписка'], category: 'Платежи' }));
+  }
+  rows.push(rating({ appeal_date: '2026-05-01', mark: 5, device_os: 'and' }));
+  const found = detectAnomalies({ rows, reference, period, channel: 'АБМ', dataEnd: '2026-05-04' });
+  const of = (metric, dimension, key) => found.find((anomaly) => anomaly.metric === metric && anomaly.dimension === dimension && anomaly.key === key && anomaly.date === '2026-05-01');
+
+  assert.equal(of('voc', 'os', 'iOS')?.direction, BELOW, 'ключ ОС — подпись фильтра шапки, а не код выгрузки');
+  assert.equal(of('frequency', 'os', 'iOS')?.direction, ABOVE);
+  assert.equal(of('voc', 'os', 'ios'), undefined);
+  const category = of('frequency', 'category', 'Платежи');
+  assert.equal(category?.direction, ABOVE);
+  assert.equal(category.value, 3);
+  assert.ok(found.every(({ metric, dimension }) => !(metric === 'voc' && dimension === 'category')), 'VOC по категории не отслеживается');
+  assert.ok(found.every(({ key }) => key !== 'Без разметки'), 'оценка без ОС или категории разреза не образует');
+  assert.deepEqual(of('voc', 'os', 'iOS').duplicateOf, { dimension: 'segment', key: 'СБ' }, 'iOS — те же оценки, что СБ: строка повторяет сегмент (D-49)');
+  assert.equal(of('frequency', 'os', 'iOS').duplicateOf?.dimension, 'segment');
+});

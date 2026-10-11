@@ -91,8 +91,8 @@ LABEL_DIMENSIONS = {
 INSIGHTS_SHEET = "insights"
 INSIGHT_COLUMNS = ["date", "channel", "metric", "dimension", "item", "value", "comment", "importance"]
 INSIGHT_DIMENSIONS = {
-    "voc": ["channel", "segment", "trigger", "product"],
-    "frequency": ["channel", "segment", "trigger", "product", "problem_type", "problem"],
+    "voc": ["channel", "segment", "trigger", "product", "os"],
+    "frequency": ["channel", "segment", "trigger", "product", "os", "problem_type", "problem", "category"],
 }
 INSIGHT_IMPORTANCE = ["high", "medium", "low"]
 
