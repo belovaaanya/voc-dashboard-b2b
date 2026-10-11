@@ -258,6 +258,9 @@ export function auditStates(period, channel) {
     { name: 'heatmap-none', query: '' },
     { name: 'heatmap-plan', query: '', clicks: ['План'] },
     { name: 'heatmap-damage', query: '', clicks: ['Damage'] },
+    /* Разрез ДКО со своими режимами подсветки (R-48) */
+    { name: 'heatmap-category-share', query: '', clicks: ['ДКО', 'Доля'] },
+    { name: 'heatmap-category-damage', query: '', clicks: ['ДКО', 'Damage'] },
     /* Подписи дат с прижатыми краями на шкалах крупнее дня (R-28) */
     { name: 'dynamics-weeks', query: custom(period.from, period.to), clicks: ['Недели'] },
     { name: 'dynamics-months', query: custom(period.from, period.to), clicks: ['Месяцы'] },
