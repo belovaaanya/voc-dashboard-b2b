@@ -20,9 +20,15 @@ const commentFor = (items, row) => textOf(items[row.voc_ccode]?.client_comment);
  * Разрезы «Топ проблем» (R-49): значения разреза у одной оценки. Метки D-58 дают оценку
  * каждому своему значению ровно один раз; оценка без категории негатива в разрез ДКО не входит.
  */
+/* ФО стоит и на похвале без проблемы: в «Топ проблем» — только ФО меток с проблемой */
+const complaintDomains = (row) => [...new Set((row.annotations?.length ? row.annotations : [row])
+  .filter((annotation) => textOf(annotation.problem))
+  .map((annotation) => textOf(annotation.domain))
+  .filter(Boolean))];
+
 export const PROBLEM_CUTS = {
   problem: (row) => annotationValues(row, 'problem'),
-  domain: (row) => annotationValues(row, 'domain'),
+  domain: (row) => complaintDomains(row),
   category: (row) => [textOf(row.category)].filter(Boolean),
 };
 

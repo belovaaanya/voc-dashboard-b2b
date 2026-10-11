@@ -38,7 +38,7 @@ test('R-49 разрез «Проблематика»: каждая пробле�
 });
 
 test('R-49 разрез «ФО»: две метки одной ФО у оценки считаются один раз', () => {
-  assert.deepEqual(projection('domain'), [['ФО 1', 2, 50], ['ФО 3', 2, 50], ['ФО 2', 1, 25]]);
+  assert.deepEqual(projection('domain'), [['ФО 1', 2, 50], ['ФО 2', 1, 25]], 'ФО 3 — только у оценок без проблемы');
   const doubled = { ...PROBLEM_CUTS, domain: (row) => (row.annotations ?? [row]).map(({ domain }) => domain) };
   assert.deepEqual(doubled.domain(CURRENT[0]), ['ФО 1', 'ФО 2', 'ФО 2'], 'positive control: без дедупликации ФО 2 попала бы дважды');
 });
@@ -53,7 +53,7 @@ test('R-49 разрез «ДКО»: оценки без категории не�
 test('R-49 цитата несёт сегмент своей оценки', () => {
   const cards = buildProblemCards(PREVIOUS, CURRENT, PERIOD, VERBATIM, 'frequent', { cut: 'domain' });
   assert.deepEqual(cards.map(({ key, quote, quoteSegment }) => [key, quote, quoteSegment]), [
-    ['ФО 1', 'Комментарий M', 'КИБ'], ['ФО 3', 'Комментарий B', 'СКБ'], ['ФО 2', 'Комментарий M', 'КИБ'],
+    ['ФО 1', 'Комментарий M', 'КИБ'], ['ФО 2', 'Комментарий M', 'КИБ'],
   ]);
 });
 
@@ -86,7 +86,7 @@ test('R-49 тег карточки — значение выбранного р�
 
   try {
     cutTab(block, 'ФО').dispatch('click');
-    assert.deepEqual(tags(block), ['ФО 1', 'ФО 3', 'ФО 2']);
+    assert.deepEqual(tags(block), ['ФО 1', 'ФО 2']);
     cutTab(block, 'ДКО').dispatch('click');
     assert.deepEqual(tags(block), ['Категория А']);
     assert.match(block.element.querySelector('.verbatim-card').attributes['aria-label'], /^Категория А\. 50,0\s%, доля снизилась\./);
@@ -128,4 +128,9 @@ test('R-49 карточка рисует долю треугольником с 
   const svg = share.children.find((child) => child.tag === 'svg');
   assert.equal(svg.children[0].attributes.fill, 'currentColor');
   assert.match(readableText(share), /, доля (выросла|снизилась|без изменения)/);
+});
+
+test('R-49 разрез «ФО»: метка без проблемы (похвала с ФО) в карточки не входит', () => {
+  assert.deepEqual(PROBLEM_CUTS.domain({ mark: 5, domain: 'ФО 1', problem: null }), []);
+  assert.deepEqual(PROBLEM_CUTS.domain({ annotations: [{ domain: 'ФО 1', problem: null }, { domain: 'ФО 2', problem: 'П' }] }), ['ФО 2']);
 });
