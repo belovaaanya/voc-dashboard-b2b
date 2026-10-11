@@ -6,6 +6,8 @@
 
 import json
 import os
+import re
+from datetime import date
 from importlib.util import find_spec
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -19,16 +21,34 @@ URL = "http://127.0.0.1:8000"
 API_PATH = "/api/conclusion"
 KEY_VARIABLE = "ANTHROPIC_API_KEY"
 MODEL_VARIABLE = "VOC_LLM_MODEL"
+EFFORT_VARIABLE = "VOC_LLM_EFFORT"
+DEFAULT_EFFORT = "low"
 DEFAULT_MODEL = "claude-opus-5-5"
 # Серверный fallback при отказе классификатора есть не у всех моделей: у остальных параметр даёт 400.
 FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-sonnet-5-5"}
+# `output_config.effort` принимают не все модели: остальным он не отправляется.
+EFFORT_MODELS = {"claude-fable-5-1", "claude-fable-5", "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8",
+                 "claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-6",
+                 "claude-haiku-5-5"}
 MAX_BODY_BYTES = 64 * 1024
 UPSTREAM_TIMEOUT_SECONDS = 30.0
 
-PAYLOAD_KEYS = {"channel", "period", "filters", "voc", "anomalies", "antidrivers", "drivers"}
+TEXT, NUMBER, TEXTS = "text", "number", "texts"
+# Поля повторяют `buildConclusionPayload` в `site/js/llm-conclusion.js`; текст — только подписи и коды.
+ITEM_FIELDS = {
+    "voc": {"current": NUMBER, "previous": NUMBER, "ratings": NUMBER},
+    "filters": {"dimension": TEXT, "values": TEXTS},
+    "anomalies": {"date": TEXT, "direction": TEXT, "tone": TEXT, "subject": TEXT, "severity": TEXT,
+                  "metric": TEXT, "dimension": TEXT, "item": TEXT, "value": NUMBER, "delta": NUMBER,
+                  "streak": NUMBER, "dayVoc": NUMBER, "ratings": NUMBER, "planStatus": TEXT},
+    "antidrivers": {"name": TEXT, "damage": NUMBER, "contribution": NUMBER, "voc": NUMBER, "ratings": NUMBER},
+    "drivers": {"name": TEXT, "contribution": NUMBER, "voc": NUMBER, "previousVoc": NUMBER},
+}
+PAYLOAD_KEYS = {"channel", "period", *ITEM_FIELDS}
 LIST_LIMITS = {"filters": 20, "anomalies": 50, "antidrivers": 20, "drivers": 20}
 MAX_TEXT = 300
 MAX_LIST_TEXTS = 50
+ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 SYSTEM_PROMPT = """Ты аналитик VOC (Voice of Customer, средняя оценка клиентов от 1 до 5) B2B-банка.
 На входе JSON с агрегатами выбранного среза: канал, период, фильтры, VOC периода,
@@ -93,48 +113,59 @@ def existing_server_matches(site: Path, url: str) -> bool | None:
     return True
 
 
-def _check_scalar(value):
-    if value is None or isinstance(value, bool) or isinstance(value, (int, float)):
-        return
-    if isinstance(value, str) and len(value) <= MAX_TEXT:
-        return
-    raise InvalidPayload("scalar")
+def _check_text(value):
+    if value is not None and not (isinstance(value, str) and len(value) <= MAX_TEXT):
+        raise InvalidPayload("text")
 
 
-def _check_flat(value):
-    """Элемент списка — плоский объект подписей и чисел: свободному тексту места нет."""
-    if not isinstance(value, dict):
+def _check_number(value):
+    if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+        raise InvalidPayload("number")
+
+
+def _check_item(value, fields):
+    """Элемент — объект с известными полями: подписи короткие, числа — числа."""
+    if not isinstance(value, dict) or set(value) - set(fields):
         raise InvalidPayload("item")
     for field, item in value.items():
-        if not isinstance(field, str) or len(field) > 40:
-            raise InvalidPayload("field")
-        if isinstance(item, list):
-            if len(item) > MAX_LIST_TEXTS:
+        kind = fields[field]
+        if kind == NUMBER:
+            _check_number(item)
+        elif kind == TEXT:
+            _check_text(item)
+        else:
+            if not isinstance(item, list) or len(item) > MAX_LIST_TEXTS:
                 raise InvalidPayload("values")
             for entry in item:
-                _check_scalar(entry)
-        else:
-            _check_scalar(item)
+                _check_text(entry)
+
+
+def _check_date(value):
+    if not isinstance(value, str) or not ISO_DATE.fullmatch(value):
+        raise InvalidPayload("period")
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        raise InvalidPayload("period") from None
 
 
 def validate_payload(payload):
     if not isinstance(payload, dict) or set(payload) - PAYLOAD_KEYS or "antidrivers" not in payload:
         raise InvalidPayload("shape")
-    _check_scalar(payload.get("channel"))
+    _check_text(payload.get("channel"))
     period = payload.get("period")
     if not isinstance(period, dict) or set(period) != {"from", "to"}:
         raise InvalidPayload("period")
     for bound in period.values():
-        if not isinstance(bound, str) or len(bound) != 10:
-            raise InvalidPayload("period")
+        _check_date(bound)
     if "voc" in payload:
-        _check_flat(payload["voc"])
+        _check_item(payload["voc"], ITEM_FIELDS["voc"])
     for name, limit in LIST_LIMITS.items():
         items = payload.get(name, [])
         if not isinstance(items, list) or len(items) > limit:
             raise InvalidPayload(name)
         for item in items:
-            _check_flat(item)
+            _check_item(item, ITEM_FIELDS[name])
     return payload
 
 
@@ -153,7 +184,14 @@ def validate_conclusion(answer):
     return answer
 
 
-def request_conclusion(payload, *, api_key, model):
+def output_config(model, effort):
+    config = {"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}}
+    if model in EFFORT_MODELS:
+        config["effort"] = effort
+    return config
+
+
+def request_conclusion(payload, *, api_key, model, effort=DEFAULT_EFFORT):
     """Один вызов Messages API; возвращает текст ответа в JSON-схеме вывода."""
     import anthropic
 
@@ -164,7 +202,7 @@ def request_conclusion(payload, *, api_key, model):
             model=model,
             max_tokens=16000,
             **fallback,
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}},
+            output_config=output_config(model, effort),
             system=SYSTEM_PROMPT,
             messages=[{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
         )
@@ -193,16 +231,38 @@ class QuietHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _same_origin(self):
+        """Чужое имя в Host — DNS rebinding: страница с другого домена не читает данные и не тратит ключ."""
+        port = self.server.server_address[1]
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        origin = self.headers.get("Origin")
+        return self.headers.get("Host") in hosts and (origin is None or origin in {f"http://{host}" for host in hosts})
+
+    def _refuse_foreign(self):
+        if self._same_origin():
+            return False
+        self._json(403, {"error": "forbidden"})
+        return True
+
     def _api_path(self):
         return self.path.split("?", 1)[0] == API_PATH
 
+    def do_HEAD(self):
+        if self._refuse_foreign():
+            return
+        super().do_HEAD()
+
     def do_GET(self):
+        if self._refuse_foreign():
+            return
         if self._api_path():
             self._json(200, {"available": llm_available()})
             return
         super().do_GET()
 
     def do_POST(self):
+        if self._refuse_foreign():
+            return
         if not self._api_path():
             self._json(404, {"error": "not-found"})
             return
@@ -229,7 +289,8 @@ class QuietHandler(SimpleHTTPRequestHandler):
             self._json(400, {"error": "bad-request"})
             return
         try:
-            text = request_conclusion(payload, api_key=api_key, model=os.environ.get(MODEL_VARIABLE) or DEFAULT_MODEL)
+            text = request_conclusion(payload, api_key=api_key, model=os.environ.get(MODEL_VARIABLE) or DEFAULT_MODEL,
+                                      effort=os.environ.get(EFFORT_VARIABLE) or DEFAULT_EFFORT)
             answer = validate_conclusion(json.loads(text))
         except Exception:  # noqa: BLE001 — браузеру одна ошибка без деталей: в них могли бы оказаться данные
             self._json(502, {"error": "llm-failed"})
