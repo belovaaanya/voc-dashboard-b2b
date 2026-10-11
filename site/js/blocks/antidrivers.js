@@ -285,7 +285,7 @@ export function renderAntidrivers(block, context) {
   selectedHeatmapHighlight = highlightFor(selectedAntidriverDimension, selectedHeatmapHighlight);
   const dimension = dimensions.find(({ key }) => key === selectedAntidriverDimension);
 
-  const comparison = viewContext.state.focus && viewContext.previousPeriod
+  const comparison = viewContext.state.focus && viewContext.previousPeriod && !isCategoryCut()
     ? `Сравнение с рабочими днями ${formatDateRange(viewContext.previousPeriod.from, viewContext.previousPeriod.to)}`
     : undefined;
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
