@@ -156,6 +156,7 @@ test('состояния аудита строятся от периода вы�
   assert.match(byName.empty.query, /from=2026-01-01&to=2026-01-31/);
   assert.deepEqual(byName['heatmap-plan'].clicks, ['План']);
   assert.deepEqual(byName['heatmap-category-share'].clicks, ['ДКО', 'Доля']);
+  assert.deepEqual(['verbatim-domain', 'verbatim-category'].map((name) => byName[name].clicks[0].within), ['.card--verbatim', '.card--verbatim'], 'клик в своей карточке (R-49)');
 });
 
 test('аргументы: неизвестная проверка и неизвестный флаг — ошибка', () => {

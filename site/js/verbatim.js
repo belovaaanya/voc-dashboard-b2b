@@ -2,8 +2,6 @@ import { buildTimeSeries, sparklineScale } from './timeseries.js';
 import { annotationValues } from './annotations.js';
 import { osName } from './dimensions.js';
 
-const EMPTY_LABEL = 'Без разметки';
-
 export function validateVerbatim(verbatim) {
   if (!verbatim || typeof verbatim !== 'object' || Array.isArray(verbatim)) {
     throw new Error('verbatim: ожидался объект');
@@ -14,46 +12,42 @@ export function validateVerbatim(verbatim) {
   return verbatim.items;
 }
 
-function commentFor(items, row) {
-  const value = items[row.voc_ccode]?.client_comment;
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
-}
+const textOf = (value) => typeof value === 'string' && value.trim() ? value.trim() : null;
 
-function groupByProblem(rows) {
+const commentFor = (items, row) => textOf(items[row.voc_ccode]?.client_comment);
+
+/**
+ * Разрезы «Топ проблем» (R-49): значения разреза у одной оценки. Метки D-58 дают оценку
+ * каждому своему значению ровно один раз; оценка без категории негатива в разрез ДКО не входит.
+ */
+export const PROBLEM_CUTS = {
+  problem: (row) => annotationValues(row, 'problem'),
+  domain: (row) => annotationValues(row, 'domain'),
+  category: (row) => [textOf(row.category)].filter(Boolean),
+};
+
+function groupByCut(rows, valuesOf) {
   const groups = new Map();
   for (const row of rows) {
-    for (const problem of annotationValues(row, 'problem')) {
-      const group = groups.get(problem) ?? [];
+    for (const value of valuesOf(row)) {
+      const group = groups.get(value) ?? [];
       group.push(row);
-      groups.set(problem, group);
+      groups.set(value, group);
     }
   }
   return groups;
 }
 
-function dominantCategory(rows, problem) {
-  const counts = new Map();
-  for (const row of rows) {
-    const domains = annotationValues(row, 'domain', problem);
-    const categories = domains.length ? domains : annotationValues(row, 'problem_type', problem);
-    for (const key of categories.length ? categories : [EMPTY_LABEL]) {
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-  }
-  return [...counts.entries()]
-    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'ru'))[0]?.[0] ?? EMPTY_LABEL;
-}
-
 function representativeQuote(rows, items, mode) {
   return rows
-    .map((row) => ({ id: row.voc_ccode, date: row.appeal_date, rating: row.mark, comment: commentFor(items, row) }))
+    .map((row) => ({ id: row.voc_ccode, date: row.appeal_date, rating: row.mark, segment: row.segment || null, comment: commentFor(items, row) }))
     .filter(({ comment }) => comment)
     .sort((left, right) => mode === 'emerging'
       ? right.date.localeCompare(left.date)
         || left.rating - right.rating
         || left.comment.length - right.comment.length
         || left.id.localeCompare(right.id)
-      : left.rating - right.rating || left.comment.length - right.comment.length || left.id.localeCompare(right.id))[0]?.comment ?? null;
+      : left.rating - right.rating || left.comment.length - right.comment.length || left.id.localeCompare(right.id))[0] ?? null;
 }
 
 const nextDay = (iso) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
@@ -99,35 +93,37 @@ function cardOrder(mode) {
   throw new Error(`Неизвестный вид прямой речи: ${mode}`);
 }
 
-export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', limit = 5) {
+/** Карточки выбранного разреза: доля — от всех оценок среза, у любого разреза (R-49). */
+export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5 } = {}) {
   const items = validateVerbatim(verbatim);
+  const valuesOf = PROBLEM_CUTS[cut];
+  if (!valuesOf) throw new Error(`Неизвестный разрез топа проблем: ${cut}`);
   if (!current.length) return [];
 
-  const previousGroups = groupByProblem(previous);
-  const currentGroups = groupByProblem(current);
+  const previousGroups = groupByCut(previous, valuesOf);
+  const currentGroups = groupByCut(current, valuesOf);
 
   const cards = [...currentGroups.entries()].map(([key, rows]) => {
     const previousCount = previousGroups.get(key)?.length ?? 0;
     const currentShare = (rows.length / current.length) * 100;
     /* Без прошлого периода изменения доли нет — не «выросла с нуля» */
     const previousShare = previous.length ? (previousCount / previous.length) * 100 : null;
+    const quote = representativeQuote(rows, items, mode);
     return {
       key,
-      category: dominantCategory(rows, key),
       count: rows.length,
       currentShare,
       previousShare,
       shareDelta: previousShare === null ? null : currentShare - previousShare,
       lastSeen: rows.reduce((latest, row) => row.appeal_date > latest ? row.appeal_date : latest, ''),
-      quote: representativeQuote(rows, items, mode),
+      quote: quote?.comment ?? null,
+      quoteSegment: quote?.segment ?? null,
       ...trendFor(rows, period),
     };
   }).filter(({ quote }) => quote);
 
   return cards.sort(cardOrder(mode)).slice(0, limit);
 }
-
-const textOf = (value) => typeof value === 'string' && value.trim() ? value.trim() : null;
 
 /* КП выводится из триггеров через справочник канала, как фильтр шапки (data-model §3.2) */
 function cpsOf(row, reference) {
