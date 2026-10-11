@@ -101,10 +101,12 @@ export function channelDimensions(rows, channel, reference) {
   return availableDimensions(rows.filter((row) => !channel || row.channel === channel), reference);
 }
 
-/* Фильтр по измерению, которого нет в выгрузке, снять из UI нельзя: иначе он молча убирал бы коридор плана и ответы агента */
+/* Значение без чекбокса в списке канала снять из UI нельзя: иначе оно молча сужало бы срез и убирало коридор плана */
 export function servableFilters(filters, dimensions) {
-  const keys = new Set(dimensions.map(({ key }) => key));
-  return Object.fromEntries(Object.entries(filters ?? {}).filter(([key]) => keys.has(key)));
+  const options = new Map(dimensions.map(({ key, options }) => [key, new Set(options)]));
+  return Object.fromEntries(Object.entries(filters ?? {})
+    .map(([key, values]) => [key, (values ?? []).filter((value) => options.get(key)?.has(value))])
+    .filter(([, values]) => values.length > 0));
 }
 
 /*

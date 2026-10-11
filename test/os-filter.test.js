@@ -45,3 +45,10 @@ test('R-40 ОС filter SHOULD remove the plan corridor like other non-segment fi
   assert.ok(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: {} }), 'positive control: the channel corridor exists');
   assert.equal(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { os: ['iOS'] } }), null);
 });
+
+test('R-40 a selected value missing from the new channel SHOULD be dropped, not hidden from the popover', () => {
+  const nib = channelDimensions(rows(), 'НИБ', null);
+  const segment = nib.find(({ key }) => key === 'segment').options[0];
+  const filters = { segment: [segment, 'нет-в-канале'], trigger: ['нет-в-канале'] };
+  assert.deepEqual(servableFilters(filters, nib), { segment: [segment] });
+});
