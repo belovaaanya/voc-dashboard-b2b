@@ -6,7 +6,7 @@ import { element } from '../dom.js';
 import { icon } from '../icons.js';
 import { formatDate, formatImpact } from '../format.js';
 import { roundImpact } from '../round.js';
-import { buildConclusionPayload, llm } from '../llm-conclusion.js';
+import { buildConclusionPayload, conclusionKey, llm } from '../llm-conclusion.js';
 import { insightText, insightsOf, noAnomaliesText } from './insights.js';
 
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
@@ -109,18 +109,30 @@ function skeleton() {
   return list;
 }
 
+/* Запрос блока в полёте: тот же payload его не отменяет, другой — отменяет */
 const requests = new WeakMap();
 
-export function renderConclusion(block, context) {
-  requests.get(block)?.abort();
+function cancelRequest(block) {
+  requests.get(block)?.controller.abort();
   requests.delete(block);
+}
+
+export function renderConclusion(block, context) {
   block.setHead();
   if (context.slice.length === 0) {
+    cancelRequest(block);
     block.setState(EMPTY);
     return;
   }
   const client = context.llm ?? llm;
   const payload = buildConclusionPayload(context);
+  const key = conclusionKey(payload);
+  const inFlight = requests.get(block);
+  if (inFlight?.key === key) {
+    inFlight.context = context;
+    return;
+  }
+  cancelRequest(block);
   const cached = client.cached(payload);
   if (cached) {
     renderLlm(block, cached);
@@ -130,22 +142,23 @@ export function renderConclusion(block, context) {
     renderComputed(block, context, { llmNote: true });
     return;
   }
-  const controller = new AbortController();
-  requests.set(block, controller);
+  const request = { key, controller: new AbortController(), context };
+  const { signal } = request.controller;
+  requests.set(block, request);
   block.setState(LOADING, skeleton());
-  client.fetchConclusion(payload, { signal: controller.signal })
+  client.fetchConclusion(payload, { signal })
     .then((answer) => {
-      if (!controller.signal.aborted) renderLlm(block, answer);
+      if (!signal.aborted) renderLlm(block, answer);
     })
     .catch(() => {
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       try {
-        renderComputed(block, context, { llmNote: true });
+        renderComputed(block, request.context, { llmNote: true });
       } catch (error) {
         block.setState(ERROR, error.message);
       }
     })
     .finally(() => {
-      if (requests.get(block) === controller) requests.delete(block);
+      if (requests.get(block) === request) requests.delete(block);
     });
 }

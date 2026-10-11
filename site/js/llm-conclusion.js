@@ -107,11 +107,14 @@ export function isConclusion(answer) {
   return isFactor(answer?.antidriver) && (answer.driver === null || isFactor(answer.driver)) && typeof answer.summary === 'string';
 }
 
-/** Состояние модуля: одна проба доступности и ответы по ключу payload на время вкладки. */
+export const conclusionKey = (payload) => JSON.stringify(payload);
+
+/** Состояние модуля: одна проба доступности, ответы и запросы в полёте по ключу payload на время вкладки. */
 export function createLlmClient(fetchImpl = (...args) => globalThis.fetch(...args)) {
   let probe = null;
   let availability = null;
   const answers = new Map();
+  const pending = new Map();
 
   function available() {
     probe ??= fetchImpl(LLM_ENDPOINT, { cache: 'no-store' })
@@ -142,15 +145,21 @@ export function createLlmClient(fetchImpl = (...args) => globalThis.fetch(...arg
     /** `null` — проба ещё не ответила. */
     knownAvailability: () => availability,
     available,
-    cached: (payload) => answers.get(JSON.stringify(payload)) ?? null,
-    /* Ошибка не кэшируется: следующий рендер того же среза спросит снова */
-    async fetchConclusion(payload, { signal } = {}) {
-      const key = JSON.stringify(payload);
-      if (answers.has(key)) return answers.get(key);
-      if (!(await available())) throw new Error('llm-unavailable');
-      const answer = await request(key, payload, signal);
-      answers.set(key, answer);
-      return answer;
+    cached: (payload) => answers.get(conclusionKey(payload)) ?? null,
+    /* Тот же payload в полёте не запрашивается повторно: каждый запрос платный. Ошибка не кэшируется */
+    fetchConclusion(payload, { signal } = {}) {
+      const key = conclusionKey(payload);
+      if (answers.has(key)) return Promise.resolve(answers.get(key));
+      if (!pending.has(key)) {
+        const flight = (async () => {
+          if (!(await available())) throw new Error('llm-unavailable');
+          const answer = await request(key, payload, signal);
+          answers.set(key, answer);
+          return answer;
+        })().finally(() => pending.delete(key));
+        pending.set(key, flight);
+      }
+      return pending.get(key);
     },
   };
 }
