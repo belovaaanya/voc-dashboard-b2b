@@ -27,7 +27,10 @@ from datetime import date
 from fractions import Fraction
 from pathlib import Path
 
-from voc_schema import DEVICE_OS, INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, SEGMENTS, Extract, SchemaError, load
+from voc_schema import (
+    DEVICE_OS, INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, SEGMENTS, Extract, SchemaError,
+    incident_effect, load, rollout_users,
+)
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
 
@@ -262,6 +265,30 @@ def check_insight_rows(extract: Extract) -> list[str]:
             problems.append(f"{where}: ответ на эту аномалию уже есть выше")
         seen.add(key)
     return problems
+
+
+def event_problems(sheet: str, rows, extract: Extract, value_of, value_name: str, expected: str) -> list[str]:
+    problems = []
+    for row in rows:
+        where = f"{sheet}:{row.row}"
+        if row.date is None:
+            problems.append(f"{where}: пустая или нечитаемая дата")
+        if row.channel is not None and row.channel not in extract.channels:
+            problems.append(f"{where}: канал «{row.channel}» не встречается в оценках")
+        raw = getattr(row, value_name)
+        if value_of(raw) is None:
+            problems.append(f"{where}: {value_name} = {raw!r}, ожидалось {expected}")
+    return problems
+
+
+def check_rollout_rows(extract: Extract) -> list[str]:
+    """Раскатка без даты, канала из оценок или числа пользователей не ляжет ни на один день календаря (R-39)."""
+    return event_problems("rollouts", extract.rollouts, extract, rollout_users, "users", "целое больше нуля")
+
+
+def check_incident_rows(extract: Extract) -> list[str]:
+    """Эффект аварии — доля `0…1` или проценты до 100; иное число нельзя привести к доле без догадки (R-39)."""
+    return event_problems("incidents", extract.incidents, extract, incident_effect, "effect", "доля 0…1 или проценты до 100")
 
 
 # --- обещания сэмпла (data-model §9) ----------------------------------------
@@ -667,6 +694,19 @@ def check_agent_sample(extract: Extract) -> list[str]:
     return problems
 
 
+def check_event_sample(extract: Extract) -> list[str]:
+    """Без раскатки 10k и аварии канала карточки и событие всех каналов календаря непроверяемы (R-39, R-43)."""
+    problems = []
+    if not any(row.channel == ANCHOR_CHANNEL and (rollout_users(row.users) or 0) >= 10000 for row in extract.rollouts):
+        problems.append(f"в rollouts нет раскатки {ANCHOR_CHANNEL} на 10000 пользователей и больше")
+    if not any(row.channel == ANCHOR_CHANNEL and incident_effect(row.effect) for row in extract.incidents):
+        problems.append(f"в incidents нет аварии {ANCHOR_CHANNEL} с эффектом")
+    for sheet, rows in (("rollouts", extract.rollouts), ("incidents", extract.incidents)):
+        if not any(row.channel is None for row in rows):
+            problems.append(f"в {sheet} нет строки на все каналы (пустой канал)")
+    return problems
+
+
 def check_verbatim(extract: Extract) -> list[str]:
     """Прямая речь обязана содержать длинный и многострочный комментарий —
     на коротких одинаковых фразах перенос и обрезка не проверяются."""
@@ -723,6 +763,8 @@ EXTRACT_CHECKS = [
     ("labels", check_labels),
     ("insight-rows", check_insight_rows),
     ("device-os", check_device_os),
+    ("rollout-rows", check_rollout_rows),
+    ("incident-rows", check_incident_rows),
 ]
 
 SAMPLE_CHECKS = [
@@ -744,6 +786,7 @@ SAMPLE_CHECKS = [
     ("verbatim", check_verbatim),
     ("detail-columns", check_detail_columns),
     ("agent-sample", check_agent_sample),
+    ("event-sample", check_event_sample),
 ]
 
 ALL_CHECKS = dict(EXTRACT_CHECKS + SAMPLE_CHECKS)
@@ -760,6 +803,8 @@ SAFE_HINTS = {
     "labels": "Проверьте измерения и коды в labels; пары должны быть уникальными.",
     "insight-rows": "Проверьте структуру и ключи ответов в insights.",
     "device-os": "device_os должен быть пустым, and / Android или ios / iOS.",
+    "rollout-rows": "Проверьте в rollouts канал, дату и целое положительное число пользователей.",
+    "incident-rows": "Проверьте в incidents канал, дату и эффект: доля 0–1 или проценты до 100.",
 }
 
 

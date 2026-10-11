@@ -27,6 +27,8 @@ from voc_schema import (
     MARKS,
     DICTIONARY_COLUMNS,
     DICTIONARY_SHEET_PREFIX,
+    INCIDENT_COLUMNS,
+    INCIDENTS_SHEET,
     INSIGHT_COLUMNS,
     INSIGHTS_SHEET,
     LABELS_COLUMNS,
@@ -35,6 +37,8 @@ from voc_schema import (
     PLAN_SHEET,
     RATING_COLUMNS,
     ROLE_COLUMN,
+    ROLLOUT_COLUMNS,
+    ROLLOUTS_SHEET,
 )
 
 SEED = 20260501
@@ -285,6 +289,20 @@ AGENT_INSIGHTS = [
      "Та же просадка платежей, что в мобильном банке", "medium"),
     (date(2026, 5, 28), "АБМ", "frequency", "problem", "Выписка выгружается без НДС", 1,
      "Единичное упоминание — на тренд не тянет", "low"),
+]
+
+
+# События календаря (R-39): раскатка на 10k у АБМ, событие всех каналов (пустой канал), эффект и долей, и процентами.
+ROLLOUTS = [
+    ("АБМ", date(2026, 5, 14), 10000, "Новый экран платежей"),
+    ("АБМ", date(2026, 4, 22), 2500, "Шаблоны выписки"),
+    ("НИБ", date(2026, 5, 19), 4000, None),
+    (None, date(2026, 5, 6), 15000, "Обновлённый вход"),
+]
+INCIDENTS = [
+    ("АБМ", DIP_DAY, 0.12, "Сбой отправки платежей"),
+    (None, date(2026, 4, 15), 5, "Недоступен вход"),
+    ("НИБ", date(2026, 5, 27), 0.03, None),
 ]
 
 
@@ -540,6 +558,8 @@ def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
     )
     add_sheet(LABELS_SHEET, LABELS_COLUMNS, LABELS)
     add_sheet(INSIGHTS_SHEET, INSIGHT_COLUMNS, AGENT_INSIGHTS)
+    add_sheet(ROLLOUTS_SHEET, ROLLOUT_COLUMNS, ROLLOUTS)
+    add_sheet(INCIDENTS_SHEET, INCIDENT_COLUMNS, INCIDENTS)
 
     for sheet in workbook.worksheets:
         for column, width in zip("ABCDEFGHIJKL", (22, 13, 13, 14, 20, 46, 12, 60, 60, 16, 16, 46)):

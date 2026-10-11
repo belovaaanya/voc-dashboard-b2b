@@ -49,6 +49,7 @@ class LocalImportTest(unittest.TestCase):
         rows = converter.build_ratings(imported)
         self.assertEqual([a["problem"] for a in rows[0]["annotations"]], ["Проблема 1", "Проблема 2"])
         self.assertNotIn("annotations", rows[1])
+        self.assertEqual(rows[0]["device_os"], "Desktop OS")
         reference = converter.build_reference(imported, converter.find_unmapped(imported))
         self.assertEqual(reference["operations"]["АБМ"]["Новая операция"]["product"], "Без сопоставления")
 
@@ -57,7 +58,7 @@ class LocalImportTest(unittest.TestCase):
         for key, value in (("mark", 5), ("appeal_date", date(2026, 8, 2)),
                            ("channel", "НИБ"), ("segment", "Другой сегмент"),
                            ("operation_name", "Другая операция"), ("client_comment", "PRIVATE"),
-                           ("device_os", "PRIVATE")):
+                           ("device_os", "PRIVATE"), ("category", "PRIVATE")):
             with self.subTest(field=key):
                 source = vs.Extract([first, replace(first, **{key: value})], {}, [], [])
                 with self.assertRaisesRegex(vs.SchemaError, "duplicate-fact-conflict") as error:

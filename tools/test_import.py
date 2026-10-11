@@ -67,6 +67,7 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(check(extract), [], code)
         fact = converter.build_ratings(extract)[0]
         self.assertEqual(fact["role"], "бухгалтер")
+        self.assertEqual((fact["device_os"], fact["category"]), ("and", "Категория"))
         detail = converter.build_verbatim(extract)["items"]["VOC-1"]
         self.assertEqual(detail["device_os"], "and")
         self.assertEqual(detail["app_version"], "12.3.0")
@@ -134,6 +135,84 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(len(insights), 1)
         self.assertEqual(insights[0]["date"], "2026-08-01")
         self.assertEqual(insights[0]["comment"], "Синтетический комментарий инсайта")
+
+    def test_empty_os_and_category_are_null_in_fact(self):
+        values = list(VALUES)
+        values[HEADERS.index("device_os")] = None
+        values[HEADERS.index("categoryname_main_name")] = "  "
+        fact = converter.build_ratings(self.workbook(values=values))[0]
+        self.assertEqual((fact["device_os"], fact["category"]), (None, None))
+        legacy = self.workbook(vs.CORE_RATING_COLUMNS, [VALUES[1], date(2026, 8, 1), None, "АБМ", "СБ",
+                                                         VALUES[5], 4, None, None, None, None, None])
+        fact = converter.build_ratings(legacy)[0]
+        self.assertEqual((fact["device_os"], fact["category"]), (None, None))
+
+    def add_event_sheets(self, rollouts=(), incidents=()):
+        workbook = load_workbook(self.source)
+        for title, columns, rows in ((vs.ROLLOUTS_SHEET, vs.ROLLOUT_COLUMNS, rollouts),
+                                     (vs.INCIDENTS_SHEET, vs.INCIDENT_COLUMNS, incidents)):
+            sheet = workbook.create_sheet(title)
+            sheet.append(columns)
+            for row in rows:
+                sheet.append(row)
+        workbook.save(self.source)
+        workbook.close()
+        return vs.load(self.source)
+
+    def test_rollout_and_incident_sheets_are_normalized(self):
+        self.workbook()
+        extract = self.add_event_sheets(
+            rollouts=[["ЮЛ: Мобильное приложение (АБМ)", "01.08.2026", 10000, "Синтетическая фича"],
+                      [None, date(2026, 8, 2), 500.0, None]],
+            incidents=[["АБМ", "2026-08-01", 12, "Синтетическая авария"], [None, "01.08.2026 10:00:00", 0.3, None]],
+        )
+        self.assertEqual(cd.check_rollout_rows(extract), [])
+        self.assertEqual(cd.check_incident_rows(extract), [])
+        converter.reject_unrepresentable(extract)
+        reference = converter.build_reference(extract, set())
+        self.assertEqual(reference["rollouts"], [
+            {"channel": "АБМ", "date": "2026-08-01", "users": 10000, "feature": "Синтетическая фича"},
+            {"channel": None, "date": "2026-08-02", "users": 500, "feature": None},
+        ])
+        self.assertEqual(reference["incidents"], [
+            {"channel": "АБМ", "date": "2026-08-01", "effect": 0.12, "description": "Синтетическая авария"},
+            {"channel": None, "date": "2026-08-01", "effect": 0.3, "description": None},
+        ])
+
+    def test_event_sheets_are_optional(self):
+        reference = converter.build_reference(self.workbook(), set())
+        self.assertEqual((reference["rollouts"], reference["incidents"]), ([], []))
+
+    def test_invalid_event_rows_are_rejected(self):
+        cases = [
+            ("rollout", ["АБМ", "31.02.2026", 100, None]),
+            ("rollout", ["АБМ", "01.08.2026", 0, None]),
+            ("rollout", ["АБМ", "01.08.2026", "10k", None]),
+            ("rollout", ["Другой канал", "01.08.2026", 100, None]),
+            ("incident", ["АБМ", None, 0.1, None]),
+            ("incident", ["АБМ", "01.08.2026", 101, None]),
+            ("incident", ["АБМ", "01.08.2026", "12%", None]),
+            ("incident", ["Другой канал", "01.08.2026", 0.1, None]),
+        ]
+        for kind, row in cases:
+            with self.subTest(kind=kind, row=row):
+                self.workbook()
+                extract = self.add_event_sheets(**{f"{kind}s": [row]})
+                check = cd.check_rollout_rows if kind == "rollout" else cd.check_incident_rows
+                self.assertTrue(check(extract))
+                if row[0] == "АБМ":
+                    with self.assertRaises(converter.ConversionError):
+                        converter.reject_unrepresentable(extract)
+
+    def test_event_sheet_with_wrong_header_fails_parsing(self):
+        self.workbook()
+        workbook = load_workbook(self.source)
+        sheet = workbook.create_sheet(vs.INCIDENTS_SHEET)
+        sheet.append(["канал", "дата", "effect", "описание"])
+        workbook.save(self.source)
+        workbook.close()
+        with self.assertRaises(vs.SchemaError):
+            vs.load(self.source)
 
     def test_partial_detail_columns_are_rejected(self):
         index = HEADERS.index("device_application_version")

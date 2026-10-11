@@ -96,6 +96,12 @@ INSIGHT_DIMENSIONS = {
 }
 INSIGHT_IMPORTANCE = ["high", "medium", "low"]
 
+# События календаря (R-39): пустой канал — событие всех каналов.
+ROLLOUTS_SHEET = "rollouts"
+ROLLOUT_COLUMNS = ["канал", "дата", "пользователей", "фича"]
+INCIDENTS_SHEET = "incidents"
+INCIDENT_COLUMNS = ["канал", "дата", "эффект", "описание"]
+
 OPERATION_SEPARATOR = ";"
 
 SEGMENTS = ["ММБ", "СБ", "СКБ", "КИБ"]
@@ -167,6 +173,24 @@ class InsightRow:
     importance: str | None
 
 
+@dataclass(frozen=True)
+class RolloutRow:
+    row: int
+    channel: str | None
+    date: date | None
+    users: object
+    feature: str | None
+
+
+@dataclass(frozen=True)
+class IncidentRow:
+    row: int
+    channel: str | None
+    date: date | None
+    effect: object
+    description: str | None
+
+
 @dataclass
 class Extract:
     ratings: list[Rating]
@@ -175,6 +199,8 @@ class Extract:
     labels: list[LabelRow]
     insights: list[InsightRow] = field(default_factory=list)
     import_warnings: list[str] = field(default_factory=list)
+    rollouts: list[RolloutRow] = field(default_factory=list)
+    incidents: list[IncidentRow] = field(default_factory=list)
 
     @property
     def channels(self) -> list[str]:
@@ -241,6 +267,24 @@ def as_device_os(value: object) -> str | None:
     return {"android": "and", "ios": "ios"}.get(text.casefold(), text) if text else None
 
 
+def _is_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def rollout_users(value: object) -> int | None:
+    """Число пользователей раскатки — целое больше нуля, иначе None."""
+    if not _is_number(value) or value <= 0 or (isinstance(value, float) and not value.is_integer()):
+        return None
+    return int(value)
+
+
+def incident_effect(value: object) -> float | None:
+    """Эффект аварии как доля: `0…1` — уже доля, `>1…100` — проценты; иначе None."""
+    if not _is_number(value) or not 0 <= value <= 100:
+        return None
+    return float(value) if value <= 1 else value / 100
+
+
 def _header(sheet) -> list[str | None]:
     for row in sheet.iter_rows(min_row=1, max_row=1, values_only=True):
         return [as_text(cell) for cell in row]
@@ -256,14 +300,16 @@ def load(path: str | Path, *, local=False) -> Extract:
     plan: list[PlanRow] = []
     labels: list[LabelRow] = []
     insights: list[InsightRow] = []
+    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: []}
 
     try:
-        _read_workbook(workbook, ratings, dictionaries, plan, labels, insights)
+        _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events)
     finally:
         workbook.close()
     if not ratings:
         raise SchemaError("в выгрузке нет ни одного листа оценок")
-    extract = Extract(ratings, dictionaries, plan, labels, insights)
+    extract = Extract(ratings, dictionaries, plan, labels, insights,
+                      rollouts=events[ROLLOUTS_SHEET], incidents=events[INCIDENTS_SHEET])
     return prepare_import(extract, local=local)
 
 
@@ -308,10 +354,11 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     plan = [row for row in extract.plan if not local or row.channel in channels]
     if len(plan) != len(extract.plan):
         notices.append("import-unused-plan")
-    return Extract(ratings, extract.dictionaries, plan, extract.labels, extract.insights, notices)
+    return Extract(ratings, extract.dictionaries, plan, extract.labels, extract.insights, notices,
+                   extract.rollouts, extract.incidents)
 
 
-def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights):
+def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events):
     for sheet in workbook.worksheets:
         header = _header(sheet)
         name = sheet.title
@@ -324,6 +371,12 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights):
         elif name == INSIGHTS_SHEET:
             _require_header(name, header, INSIGHT_COLUMNS)
             insights.extend(_read_insights(sheet))
+        elif name == ROLLOUTS_SHEET:
+            _require_header(name, header, ROLLOUT_COLUMNS)
+            events[name].extend(RolloutRow(number, *cells) for number, cells in _read_events(sheet))
+        elif name == INCIDENTS_SHEET:
+            _require_header(name, header, INCIDENT_COLUMNS)
+            events[name].extend(IncidentRow(number, *cells) for number, cells in _read_events(sheet))
         elif name.startswith(DICTIONARY_SHEET_PREFIX):
             _require_header(name, header, DICTIONARY_COLUMNS)
             channel = name[len(DICTIONARY_SHEET_PREFIX):].strip()
@@ -458,3 +511,13 @@ def _read_insights(sheet):
             comment=as_text(cells[6]),
             importance=as_text(cells[7]),
         )
+
+
+def _read_events(sheet):
+    """Строки раскаток и аварий: канал, дата, число как есть, необязательный текст."""
+    for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+        if row is None or all(cell is None for cell in row):
+            continue
+        cells = list(row) + [None] * (4 - len(row))
+        channel = as_channel(cells[0]) or None
+        yield number, (channel, as_date(cells[1]), cells[2], as_text(cells[3]))

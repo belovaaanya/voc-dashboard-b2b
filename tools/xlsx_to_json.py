@@ -23,7 +23,10 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from voc_schema import INSIGHTS_SHEET, MARKS, ROLE_COLUMN, Extract, SchemaError, load
+from voc_schema import (
+    INCIDENTS_SHEET, INSIGHTS_SHEET, MARKS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
+    incident_effect, load, rollout_users,
+)
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
 DEFAULT_OUTPUT = Path("site/data")
@@ -62,6 +65,13 @@ def reject_unrepresentable(extract: Extract) -> None:
             problems.append(f"{where}: value = {answer.value!r}")
         if answer.date is None:
             problems.append(f"{where}: пустая или нечитаемая date")
+    for sheet, rows, value_of, name in ((ROLLOUTS_SHEET, extract.rollouts, rollout_users, "users"),
+                                        (INCIDENTS_SHEET, extract.incidents, incident_effect, "effect")):
+        for row in rows:
+            if row.date is None:
+                problems.append(f"{sheet}:{row.row}: пустая или нечитаемая дата")
+            if value_of(getattr(row, name)) is None:
+                problems.append(f"{sheet}:{row.row}: {name} = {getattr(row, name)!r}")
     if problems:
         raise ConversionError(
             f"строк, которые нельзя сконвертировать: {len(problems)}\n"
@@ -83,6 +93,8 @@ def build_ratings(extract: Extract) -> list[dict]:
             "mark": rating.mark,
             "domain": rating.domain,
             "role": rating.role,
+            "device_os": rating.device_os,
+            "category": rating.category,
             "problem_type": rating.problem_type,
             "problem": rating.problem,
             "operations": rating.operations,
@@ -158,12 +170,23 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
         }
         for row in extract.insights
     ]
+    rollouts = [
+        {"channel": row.channel, "date": row.date.isoformat(), "users": rollout_users(row.users), "feature": row.feature}
+        for row in extract.rollouts
+    ]
+    incidents = [
+        {"channel": row.channel, "date": row.date.isoformat(), "effect": incident_effect(row.effect),
+         "description": row.description}
+        for row in extract.incidents
+    ]
     return {
         "channels": extract.channels,
         "operations": operations,
         "plan": plan,
         "labels": labels,
         "insights": insights,
+        "rollouts": rollouts,
+        "incidents": incidents,
     }
 
 

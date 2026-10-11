@@ -54,6 +54,8 @@ def copy_of(extract: vs.Extract) -> vs.Extract:
         plan=list(extract.plan),
         labels=list(extract.labels),
         insights=list(extract.insights),
+        rollouts=list(extract.rollouts),
+        incidents=list(extract.incidents),
     )
 
 
@@ -193,6 +195,46 @@ def break_insight_comment(extract):
     extract.insights[0] = replace(extract.insights[0], comment=None)
 
 
+def break_rollout_date(extract):
+    extract.rollouts[0] = replace(extract.rollouts[0], date=None)
+
+
+def break_rollout_channel(extract):
+    extract.rollouts[0] = replace(extract.rollouts[0], channel="НЕТ-КАНАЛА")
+
+
+def break_rollout_users_zero(extract):
+    extract.rollouts[0] = replace(extract.rollouts[0], users=0)
+
+
+def break_rollout_users_fraction(extract):
+    extract.rollouts[0] = replace(extract.rollouts[0], users=2.5)
+
+
+def break_rollout_users_text(extract):
+    extract.rollouts[0] = replace(extract.rollouts[0], users="10k")
+
+
+def break_incident_date(extract):
+    extract.incidents[0] = replace(extract.incidents[0], date=None)
+
+
+def break_incident_channel(extract):
+    extract.incidents[0] = replace(extract.incidents[0], channel="НЕТ-КАНАЛА")
+
+
+def break_incident_effect_over(extract):
+    extract.incidents[0] = replace(extract.incidents[0], effect=150)
+
+
+def break_incident_effect_negative(extract):
+    extract.incidents[0] = replace(extract.incidents[0], effect=-0.1)
+
+
+def break_incident_effect_text(extract):
+    extract.incidents[0] = replace(extract.incidents[0], effect="12%")
+
+
 # --- поломки обещаний сэмпла ------------------------------------------------
 
 
@@ -313,6 +355,18 @@ def break_agent_sample_low(extract):
     extract.insights = [row for row in extract.insights if row.importance != "low"]
 
 
+def break_event_sample_rollout(extract):
+    extract.rollouts = [row for row in extract.rollouts if (vs.rollout_users(row.users) or 0) < 10000 or row.channel != cd.ANCHOR_CHANNEL]
+
+
+def break_event_sample_incident(extract):
+    extract.incidents = [row for row in extract.incidents if row.channel != cd.ANCHOR_CHANNEL]
+
+
+def break_event_sample_all_channels(extract):
+    extract.rollouts = [row for row in extract.rollouts if row.channel is not None]
+
+
 def break_verbatim(extract):
     extract.ratings = [
         replace(rating, client_comment="Коротко.") if rating.client_comment else rating
@@ -375,6 +429,16 @@ CASES = [
     ("insight-rows", break_insight_item),
     ("insight-rows", break_insight_comment),
     ("device-os", break_device_os),
+    ("rollout-rows", break_rollout_date),
+    ("rollout-rows", break_rollout_channel),
+    ("rollout-rows", break_rollout_users_zero),
+    ("rollout-rows", break_rollout_users_fraction),
+    ("rollout-rows", break_rollout_users_text),
+    ("incident-rows", break_incident_date),
+    ("incident-rows", break_incident_channel),
+    ("incident-rows", break_incident_effect_over),
+    ("incident-rows", break_incident_effect_negative),
+    ("incident-rows", break_incident_effect_text),
     ("voc-anchor", break_voc_anchor_mean),
     ("voc-anchor", break_voc_anchor_count),
     ("period-coverage", break_period_coverage),
@@ -400,6 +464,9 @@ CASES = [
     ("detail-columns", break_detail_app_version),
     ("agent-sample", break_agent_sample),
     ("agent-sample", break_agent_sample_low),
+    ("event-sample", break_event_sample_rollout),
+    ("event-sample", break_event_sample_incident),
+    ("event-sample", break_event_sample_all_channels),
 ]
 
 
@@ -461,6 +528,33 @@ def check_share_digits(run: Run, extract: vs.Extract) -> None:
     )
 
 
+def check_event_values(run: Run, extract: vs.Extract) -> None:
+    """Корректные формы раскаток и аварий проходят: эффект долей и процентами, пустой канал (R-39)."""
+    run.expect(
+        [vs.incident_effect(value) for value in (0, 0.12, 1, 12, 100, 12.5)] == [0.0, 0.12, 1.0, 0.12, 1.0, 0.125],
+        "эффект аварии: доля 0…1 остаётся долей, проценты >1…100 приводятся к доле",
+    )
+    run.expect(
+        [vs.rollout_users(value) for value in (1, 10000, 10000.0)] == [1, 10000, 10000]
+        and all(vs.rollout_users(value) is None for value in (0, -5, 2.5, True, "10000", None)),
+        "пользователей раскатки: целое больше нуля, без bool и текста",
+    )
+    accepted = replace(
+        extract,
+        rollouts=[replace(row, channel=None) for row in extract.rollouts],
+        incidents=[replace(row, channel=None, effect=12) for row in extract.incidents],
+    )
+    run.expect(
+        not cd.check_rollout_rows(accepted) and not cd.check_incident_rows(accepted),
+        "пустой канал — событие всех каналов, эффект в процентах проходит проверку",
+    )
+    empty = replace(extract, rollouts=[], incidents=[])
+    run.expect(
+        not cd.check_rollout_rows(empty) and not cd.check_incident_rows(empty),
+        "без листов rollouts и incidents проверки молчат: листы необязательны",
+    )
+
+
 def main() -> int:
     run = Run()
     workspace = Path(tempfile.mkdtemp(prefix="voc-pipeline-"))
@@ -514,6 +608,7 @@ def main() -> int:
     check_arithmetic_cases(run)
     check_plan_record_cases(run, vs.load(sample))
     check_share_digits(run, base)
+    check_event_values(run, base)
 
     covered = {code for code, _ in CASES} | {"delta-consistency", "distribution-card"}
     run.expect(
@@ -635,6 +730,37 @@ def main() -> int:
         and any(row["role"] is None for row in ratings),
         "ratings несёт роль: есть оценки с ролью и без неё (R-31)",
     )
+    run.expect(
+        all("device_os" in row and "category" in row for row in ratings)
+        and {row["device_os"] for row in ratings} == {"and", "ios", None}
+        and any(row["category"] for row in ratings) and any(row["category"] is None for row in ratings),
+        "ratings несёт device_os и категорию негатива, пустые — null (R-38)",
+    )
+    run.expect(
+        all(
+            ratings_row["device_os"] == item["device_os"] and ratings_row["category"] == item["category"]
+            for ratings_row in ratings
+            for item in [verbatim["items"].get(ratings_row["voc_ccode"])]
+            if item
+        ),
+        "device_os и категория в ratings совпадают с lazy-файлом verbatim (R-38)",
+    )
+    run.expect(
+        reference["rollouts"]
+        and all(set(row) == {"channel", "date", "users", "feature"} for row in reference["rollouts"])
+        and any(row["channel"] == cd.ANCHOR_CHANNEL and row["users"] == 10000 for row in reference["rollouts"])
+        and any(row["channel"] is None for row in reference["rollouts"]),
+        "reference несёт раскатки: канал, дата, пользователи, фича; пустой канал — null (R-39)",
+        str(reference.get("rollouts"))[:300],
+    )
+    run.expect(
+        reference["incidents"]
+        and all(set(row) == {"channel", "date", "effect", "description"} for row in reference["incidents"])
+        and all(0 <= row["effect"] <= 1 for row in reference["incidents"])
+        and any(row["effect"] == 0.05 for row in reference["incidents"]),
+        "reference несёт аварии, эффект в процентах приведён к доле (R-39)",
+        str(reference.get("incidents"))[:300],
+    )
     detail = list(verbatim["items"].values())
     run.expect(
         any(item["oslk_expertise_name"] and not item["client_comment"] for item in detail)
@@ -715,6 +841,54 @@ def main() -> int:
         no_date.returncode != 0 and f"{vs.INSIGHTS_SHEET}:2: пустая" in no_date.stderr and "Traceback" not in no_date.stderr,
         "конвертер отказывается писать ответ агента без даты",
         no_date.stderr[-300:],
+    )
+
+    no_events = workspace / "no-event-sheets.xlsx"
+    workbook = load_workbook(sample)
+    del workbook[vs.ROLLOUTS_SHEET]
+    del workbook[vs.INCIDENTS_SHEET]
+    workbook.save(no_events)
+    without_events = run_tool("xlsx_to_json.py", "--source", str(no_events), "--out", str(workspace / "no-events-site"))
+    events_manifest = json.loads((workspace / "no-events-site" / "manifest.json").read_text())
+    events_reference = json.loads(
+        (workspace / "no-events-site" / next(f["name"] for f in events_manifest["files"] if f["role"] == "reference")).read_text()
+    )
+    run.expect(
+        without_events.returncode == 0 and events_reference["rollouts"] == [] and events_reference["incidents"] == [],
+        "без листов rollouts и incidents сборка проходит, массивы пусты (R-39)",
+        without_events.stderr[-300:],
+    )
+
+    for sheet_name, column, bad, code in (
+        (vs.ROLLOUTS_SHEET, "пользователей", "10k", "users"),
+        (vs.INCIDENTS_SHEET, "эффект", 150, "effect"),
+        (vs.INCIDENTS_SHEET, "дата", "31.02.2026", "дата"),
+    ):
+        broken_event = workspace / f"broken-{sheet_name}-{code}.xlsx"
+        workbook = load_workbook(sample)
+        columns = vs.ROLLOUT_COLUMNS if sheet_name == vs.ROLLOUTS_SHEET else vs.INCIDENT_COLUMNS
+        workbook[sheet_name].cell(row=2, column=columns.index(column) + 1).value = bad
+        workbook.save(broken_event)
+        built = run_tool("xlsx_to_json.py", "--source", str(broken_event), "--out", str(out))
+        checked_event = run_tool("check_data.py", "--source", str(broken_event), "--safe-report")
+        expected_code = "rollout-rows" if sheet_name == vs.ROLLOUTS_SHEET else "incident-rows"
+        run.expect(
+            built.returncode != 0 and f"{sheet_name}:2:" in built.stderr and "Traceback" not in built.stderr
+            and checked_event.returncode != 0 and f"ОШИБКА  {expected_code}" in checked_event.stdout
+            and str(bad) not in checked_event.stdout,
+            f"{sheet_name}: «{column}» с недопустимым значением роняет конвертер и check_data, safe-report без значения",
+            (built.stderr + checked_event.stdout)[-300:],
+        )
+
+    renamed_event = workspace / "renamed-event-column.xlsx"
+    workbook = load_workbook(sample)
+    workbook[vs.ROLLOUTS_SHEET].cell(row=1, column=3).value = "users"
+    workbook.save(renamed_event)
+    renamed_check = run_tool("check_data.py", "--source", str(renamed_event))
+    run.expect(
+        renamed_check.returncode != 0 and "ОШИБКА  schema" in renamed_check.stdout,
+        "переименованная колонка листа rollouts ловится как schema: каждый лист опознан или разбор падает",
+        renamed_check.stdout[-300:],
     )
 
     print("\n== несопоставленный триггер (D-12) ==")
