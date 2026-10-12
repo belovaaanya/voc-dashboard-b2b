@@ -148,7 +148,7 @@ function missingParts(measure, expectContent) {
     if (group.items.length < 2) missing.push(group.name);
   }
   if (!measure.rows.length) missing.push('строки страницы');
-  if (!measure.boundedRows?.length) missing.push('строка с column--bounded');
+  if (!measure.boundedRows?.length) missing.push('строки страницы');
   return missing;
 }
 

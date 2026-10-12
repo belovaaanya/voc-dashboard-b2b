@@ -316,7 +316,7 @@ function collect() {
 
   /* Колонка column--bounded не задаёт высоту строки (D-55): строка кончается там, где кончилась бы соседняя колонка без растягивания карточек */
   const growthOff = document.createElement('style');
-  growthOff.textContent = '.page-row > .column > .card { flex-grow: 0 !important; } .page-row > .metrics-grid { align-items: start !important; }';
+  growthOff.textContent = '.page-row > .column > .card { flex-grow: 0 !important; } .page-row > .metrics-grid { align-items: start !important; align-content: start !important; }';
   /* Строка метрик тоже: правый рейл не растягивает плитки по высоте (D-55) */
   const boundedRows = [...document.querySelectorAll('.page-row')].map((row) => {
     const lead = row.firstElementChild;

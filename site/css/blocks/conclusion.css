@@ -1,6 +1,7 @@
 /* ── Главный вывод (D-10, D-33, V-16, Figma 3204:2849) ──────────── */
 
-.card--summary {
+.card--summary,
+.column--bounded > .card--summary {
   min-height: calc(var(--space-10) * 4);
 }
 

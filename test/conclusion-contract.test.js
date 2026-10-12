@@ -53,3 +53,22 @@ test('SUM-6 positive control: solid accent tile MUST fail the Figma composition 
   const source = read('site/js/blocks/conclusion.js');
   assert.throws(() => assertFigmaAccentComposition(source, CSS.replace('var(--tone-tint)', '100%')));
 });
+
+/* Высоту верхней строки задают плитки метрик: вывод прокручивается в своей карточке (D-55, J-03) */
+const summaryIsBounded = (html, css, js, distribution) => {
+  assert.match(html, /class="column column--bounded" id="rail-top"/);
+  assert.match(css, /\.column--bounded > \.card--summary \.card__body\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(js, /classList\.add\('scroll-area'\)/);
+  assert.match(distribution, /\.column--bounded > \.card--distribution\s*\{[^}]*flex-shrink:\s*0/s);
+};
+
+test('J-03 rail-top SHOULD NOT stretch the metric tiles: summary scrolls, distribution keeps its height', () => {
+  summaryIsBounded(read('site/index.html'), read('site/css/blocks/conclusion.css'), read('site/js/blocks/conclusion.js'), read('site/css/blocks/distribution.css'));
+});
+
+test('J-03 positive control: a rail-top that grows the row MUST fail', () => {
+  const args = [read('site/index.html'), read('site/css/blocks/conclusion.css'), read('site/js/blocks/conclusion.js'), read('site/css/blocks/distribution.css')];
+  assert.throws(() => summaryIsBounded(args[0].replace('class="column column--bounded" id="rail-top"', 'class="column" id="rail-top"'), ...args.slice(1)));
+  assert.throws(() => summaryIsBounded(args[0], args[1].replace(/overflow-y:\s*auto;/, ''), args[2], args[3]));
+  assert.throws(() => summaryIsBounded(args[0], args[1], args[2], args[3].replace(/flex-shrink:\s*0;/, '')));
+});
