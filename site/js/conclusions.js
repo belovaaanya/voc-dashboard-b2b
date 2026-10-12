@@ -5,8 +5,9 @@ import { compareKeys } from './metrics.js';
 import { isVolumeRise, sortInsights } from './insights.js';
 
 /** Damage за весь выбранный срез; аномалии — дневные, из того же расчёта, что календарь, и без роста числа оценок, как в нём (R-51). */
-export function buildConclusion(current, project, events = [], limit = 3) {
-  const capacity = Math.max(1, Math.min(3, Math.trunc(limit) || 3));
+/* Одна ключевая причина на группу (J-07): «Снижение» — максимальный ущерб, без него — аномалия */
+export function buildConclusion(current, project, events = [], limit = 1) {
+  const capacity = Math.max(1, Math.min(3, Math.trunc(limit) || 1));
   const ranked = breakdown(current, project)
     .map((group) => ({ ...group, damage: damageOf(group, current.length) }))
     .sort((a, b) => Math.abs(a.damage) - Math.abs(b.damage) || b.mentions - a.mentions || compareKeys(a.key, b.key));
@@ -25,12 +26,13 @@ export function buildConclusion(current, project, events = [], limit = 3) {
     .filter(Boolean);
   const groups = [ABOVE, BELOW].map((direction) => {
     const matchingEvents = prioritized.filter((event) => event.direction === direction).map((event) => ({ event }));
-    const damageItems = direction === BELOW ? factors.slice(0, capacity - Math.min(1, matchingEvents.length)) : [];
+    const reserved = capacity > 1 ? Math.min(1, matchingEvents.length) : 0;
+    const damageItems = direction === BELOW ? factors.slice(0, capacity - reserved) : [];
     const items = [...damageItems, ...matchingEvents].slice(0, capacity);
-    /* Тон группы задал заказчик (J-04): «Рост» — красный, «Снижение» — зелёный */
-    const tone = direction === ABOVE ? 'negative' : 'positive';
+    /* Тон группы задал заказчик (J-07): «Рост» — зелёный, «Снижение» — красный */
+    const tone = direction === ABOVE ? 'positive' : 'negative';
     return { direction, tone, items };
   }).filter(({ items }) => items.length);
   const selectedEvents = groups.flatMap(({ items }) => items.flatMap(({ event }) => event ? [event] : []));
-  return { positive, negative, equalDamage, groups, events: selectedEvents };
+  return { positive, negative, equalDamage, groups, events: selectedEvents, anomalies: prioritized.length };
 }

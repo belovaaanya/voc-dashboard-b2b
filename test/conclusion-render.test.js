@@ -36,16 +36,17 @@ function history() {
 test('summary renders current-period damage and real anomaly without previous-period data; filters recompute both', () => {
   const rows = history();
   const all = render(context(rows, '2026-05-04', '2026-05-04'));
-  assert.match(all.content.textContent, /Максимальный ущерб: ММБ \(-2,000\)/);
-  assert.match(all.content.textContent, /04\.05\.26/);
+  assert.match(all.content.textContent, /Снижение VOC: ММБ/);
+  assert.match(all.content.querySelector('.summary-insight').title, /Damage: -2,000/, 'число ущерба — в подсказке (J-07)');
+  assert.doesNotMatch(all.content.textContent, /Аномалий нет/, 'аномалия есть, хотя строку заняла причина ущерба');
   const filtered = render(context(rows, '2026-05-04', '2026-05-04', { segment: ['СБ'] }));
-  assert.doesNotMatch(filtered.content.textContent, /ММБ|Максимальный ущерб/);
+  assert.doesNotMatch(filtered.content.textContent, /ММБ|Снижение VOC: /);
   assert.equal(filtered.head.ai, false);
   const earlier = render(context(rows, '2026-05-01', '2026-05-01'));
-  assert.doesNotMatch(earlier.content.textContent, /04\.05\.26|Максимальный ущерб/);
+  assert.doesNotMatch(earlier.content.textContent, /Снижение VOC: /);
 });
 
-test('summary includes only matching agent comments, marks AI conditionally, and has accessible event rows', () => {
+test('J-07 computed summary SHOULD NOT show agent comments nor the AI marker; event rows stay accessible', () => {
   const rows = history().map(row => ({ ...row, mark: row.segment === 'СБ' ? row.appeal_date === '2026-05-04' ? 5 : 3 : row.mark }));
   const ctx = context(rows, '2026-05-04', '2026-05-04');
   const event = insightsOf(ctx).find(event => event.direction === 'below');
@@ -53,10 +54,11 @@ test('summary includes only matching agent comments, marks AI conditionally, and
   const reference = { insights: [{ date: event.date, channel: event.channel, metric: event.metric,
     dimension: event.dimension, item: event.key, value: tableValue(event), comment: 'Синтетический вывод', importance: 'high' }] };
   const withAnswer = render(context([...rows], '2026-05-04', '2026-05-04', {}, reference));
-  assert.match(withAnswer.content.textContent, /Синтетический вывод/);
-  assert.equal(withAnswer.head.ai, true);
-  assert.equal(withAnswer.content.children.at(-2).getAttribute('role'), 'group');
-  assert.equal(withAnswer.content.children.at(-1).textContent, 'LLM недоступна — расчётный вывод');
+  assert.doesNotMatch(withAnswer.content.textContent, /Синтетический вывод/);
+  assert.doesNotMatch(withAnswer.content.querySelectorAll('.summary-insight').map(item => item.title).join(' '), /Синтетический вывод/);
+  assert.equal(withAnswer.head.ai, false);
+  assert.equal(withAnswer.content.children.at(-1).getAttribute('role'), 'group');
+  assert.equal(withAnswer.head.note.title, 'LLM недоступна — расчётный вывод');
   const filtered = render(context([...rows], '2026-05-04', '2026-05-04', { segment: ['ММБ'] }, reference));
   assert.doesNotMatch(filtered.content.textContent, /Синтетический вывод/);
   assert.equal(filtered.head.ai, false);
@@ -82,21 +84,23 @@ test('R-51 summary with only a volume rise SHOULD show no «Рост» group and
   assert.match(result.content.textContent, /Аномалий нет/);
 });
 
-test('summary groups insights into at most two types: «Рост» красный ↗, «Снижение» зелёный ↘ (журнал J-04)', () => {
+test('J-07 summary: one key cause per type, «Рост» green ↗, «Снижение» red ↘, 3–10 words', () => {
   const rows = history().map(row => ({ ...row, mark: row.segment === 'СБ' ? row.appeal_date === '2026-05-04' ? 5 : 3 : row.mark }));
   const result = render(context(rows, '2026-05-04', '2026-05-04'));
   const groups = result.content.children.filter(child => child.getAttribute('role') === 'group');
   assert.equal(groups.length, 2);
-  assert.equal(result.content.children.length, 3);
+  assert.equal(result.content.children.length, 2, "в теле только две причины: источник — в шапке");
   for (const group of groups) {
     assert.equal(group.getAttribute('role'), 'group');
     const items = group.querySelectorAll('.summary-insight');
-    assert.ok(items.length >= 1 && items.length <= 3);
+    assert.equal(items.length, 1);
+    const words = items[0].textContent.split(/\s+/).filter(Boolean).length;
+    assert.ok(words >= 2 && words <= 10, `коротко: ${items[0].textContent}`);
     const paths = group.querySelector('.summary-row__icon').children[0].children.map(path => path.getAttribute('d'));
     assert.deepEqual(paths, group.getAttribute('aria-label') === 'Рост'
       ? ['M4.5 11.5 11.5 4.5', 'M6 4.5h5.5V10']
       : ['M4.5 4.5 11.5 11.5', 'M11.5 6v5.5H6']);
-    assert.match(group.getAttribute('class'), group.getAttribute('aria-label') === 'Рост' ? /tone--negative/ : /tone--positive/);
+    assert.match(group.getAttribute('class'), group.getAttribute('aria-label') === 'Рост' ? /tone--positive/ : /tone--negative/);
   }
   assert.deepEqual(groups.map(group => group.getAttribute('aria-label')), ['Рост', 'Снижение']);
 });

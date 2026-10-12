@@ -18,20 +18,29 @@ function directionIcon(name) {
   return box;
 }
 
+/*
+  Строка — 3–10 слов без прокрутки (J-07): тип цветом группы и причина. Тип
+  начинается с «Рост» / «Снижение», поэтому отдельной подписи группы нет; числа и дата — в подсказке
+*/
+function causeInsight(lead, subject) {
+  const item = element('li', 'summary-insight');
+  item.append(element('span', 'summary-row__lead', `${lead}: `), subject);
+  return item;
+}
+
 function factorInsight(kind, factor, context) {
-  const name = `${context.label('trigger', factor.key)} (${formatImpact(roundImpact(factor.damage))})`;
-  const prefix = kind === 'minimum' ? 'Минимальный ущерб: ' : kind === 'equal' ? 'Одинаковый ущерб: ' : 'Максимальный ущерб: ';
-  const item = element('li', 'summary-insight tone--negative');
-  item.title = `${prefix}${name} · Damage: ${formatImpact(roundImpact(factor.damage))}`;
-  item.append(element('span', 'summary-row__prefix', prefix), element('span', 'summary-row__factors', name));
+  const name = context.label('trigger', factor.key);
+  const prefix = kind === 'minimum' ? 'Минимальный ущерб' : kind === 'equal' ? 'Одинаковый ущерб' : 'Максимальный ущерб';
+  const item = causeInsight('Снижение VOC', name);
+  item.title = `${prefix}: ${name} · Damage: ${formatImpact(roundImpact(factor.damage))}`;
   return item;
 }
 
 function eventInsight(event, context) {
   const text = insightText(event, context);
-  const caption = `${formatDate(event.date)} · ${text.title} · ${event.dimension === 'channel' ? 'Выбранный срез' : context.label(event.dimension, event.key)} · ${text.value}${text.comment ? ` · ${text.comment}` : ''}`;
-  const item = element('li', `summary-insight tone--${event.tone}`, caption);
-  item.title = `${caption} · ${text.detail}`;
+  const subject = event.dimension === 'channel' ? formatDate(event.date) : context.label(event.dimension, event.key);
+  const item = causeInsight(text.title, subject);
+  item.title = `${formatDate(event.date)} · ${text.title} · ${event.dimension === 'channel' ? 'Выбранный срез' : context.label(event.dimension, event.key)} · ${text.value} · ${text.detail}`;
   return item;
 }
 
@@ -47,7 +56,7 @@ function summaryRow(group, context) {
   for (const { factor, kind, event } of items) {
     list.append(factor ? factorInsight(kind, factor, context) : eventInsight(event, context));
   }
-  copy.append(element('div', 'summary-group__title', caption), list);
+  copy.append(list);
   row.append(directionIcon(direction === ABOVE ? 'trend-up' : 'trend-down'), copy);
   return row;
 }
@@ -57,18 +66,26 @@ function renderComputed(block, context, { llmNote = false } = {}) {
   const conclusion = buildConclusion(context.slice, project, insightsOf(context));
   const list = element('div', 'summary-list');
   for (const group of conclusion.groups) list.append(summaryRow(group, context));
-  if (!conclusion.events.length) {
+  if (!conclusion.anomalies) {
     const [caption, detail] = noAnomaliesText(context);
     const note = element('p', 'summary-note', caption);
     note.title = detail;
     list.append(note);
   }
-  if (llmNote) list.append(element('p', 'summary-note summary-note--source', LLM_FALLBACK_NOTE));
-  block.setHead({ ai: conclusion.events.some((event) => Boolean(event.comment)) });
+  /* Источник — в шапке, а не строкой тела: вывод помещается без прокрутки (J-07) */
+  block.setHead({ ai: false, note: llmNote ? sourceNote() : undefined });
   block.setContent(list);
 }
 
 export const LLM_FALLBACK_NOTE = 'LLM недоступна — расчётный вывод';
+export const LLM_FALLBACK_LABEL = 'Расчётный';
+
+function sourceNote() {
+  const note = element('span', 'summary-source', LLM_FALLBACK_LABEL);
+  note.title = LLM_FALLBACK_NOTE;
+  note.setAttribute('aria-label', LLM_FALLBACK_NOTE);
+  return note;
+}
 
 /* Строки LLM: антидрайвер — вниз и негатив, драйвер — вверх и позитив (Figma 3204:2849) */
 function llmRow({ caption, direction, tone, factor }) {
@@ -89,7 +106,6 @@ function renderLlm(block, answer) {
   const list = element('div', 'summary-list');
   list.append(llmRow({ caption: 'Ключевой антидрайвер', direction: BELOW, tone: 'negative', factor: answer.antidriver }));
   if (answer.driver) list.append(llmRow({ caption: 'Ключевой драйвер', direction: ABOVE, tone: 'positive', factor: answer.driver }));
-  if (answer.summary.trim()) list.append(element('p', 'summary-note', answer.summary));
   block.setHead({ ai: true });
   block.setContent(list);
 }

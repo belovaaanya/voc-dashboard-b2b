@@ -10,7 +10,7 @@ import { createSelector } from '../site/js/selection.js';
 import { customPeriod } from '../site/js/period.js';
 import { tableValue } from '../site/js/anomalies.js';
 installFakeDocument();
-const { renderConclusion, LLM_FALLBACK_NOTE } = await import('../site/js/blocks/conclusion.js');
+const { renderConclusion, LLM_FALLBACK_NOTE, LLM_FALLBACK_LABEL } = await import('../site/js/blocks/conclusion.js');
 const { insightsOf } = await import('../site/js/blocks/insights.js');
 const { LLM_ENDPOINT, LLM_TIMEOUT_MS, anomalyForLlm, buildConclusionPayload, createLlmClient } = await import('../site/js/llm-conclusion.js');
 
@@ -154,7 +154,7 @@ test('LLM-4 block SHOULD render the LLM answer with AI marker, 45° arrows and t
   assert.equal(rows[0].querySelector('.summary-row__factors').textContent, 'ММБ');
   assert.deepEqual(rows.map(row => row.querySelector('.summary-row__icon').children[0].children.map(path => path.getAttribute('d'))),
     [['M4.5 4.5 11.5 11.5', 'M11.5 6v5.5H6'], ['M4.5 11.5 11.5 4.5', 'M6 4.5h5.5V10']]);
-  assert.match(result.content.textContent, /VOC снизился из-за ММБ/);
+  assert.doesNotMatch(result.content.textContent, /VOC снизился из-за ММБ/, 'summary не выводится: одна причина без прокрутки (J-07)');
   assert.doesNotMatch(result.content.textContent, new RegExp(LLM_FALLBACK_NOTE));
 });
 
@@ -180,13 +180,16 @@ test('LLM-5 block SHOULD fall back to the computed conclusion with a note on err
   const failed = blockStub();
   renderConclusion(failed.block, context(history(), { llm: stubClient({ fetchConclusion: () => Promise.reject(new Error('llm-502')) }) }));
   await tick();
-  assert.match(failed.content.textContent, /Максимальный ущерб: ММБ/);
-  assert.equal(failed.content.children.at(-1).textContent, LLM_FALLBACK_NOTE);
+  assert.match(failed.content.textContent, /Снижение VOC: ММБ/);
+  assert.equal(failed.head.note.textContent, LLM_FALLBACK_LABEL);
+  assert.equal(failed.head.note.title, LLM_FALLBACK_NOTE, 'источник — в шапке с подсказкой (J-07)');
+  assert.doesNotMatch(failed.content.textContent, new RegExp(LLM_FALLBACK_NOTE));
   assert.equal(failed.head.ai, false);
   const offline = blockStub();
   renderConclusion(offline.block, context(history(), { llm: stubClient({ availability: false, fetchConclusion: () => assert.fail('no request') }) }));
   assert.deepEqual(offline.states, []);
-  assert.match(offline.content.textContent, new RegExp(`Максимальный ущерб: ММБ.*${LLM_FALLBACK_NOTE}`));
+  assert.match(offline.content.textContent, /Снижение VOC: ММБ/);
+  assert.equal(offline.head.note.title, LLM_FALLBACK_NOTE);
 });
 
 test('LLM-5 a render with another payload SHOULD abort and ignore the earlier request', async () => {

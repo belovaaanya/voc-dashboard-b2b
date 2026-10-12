@@ -369,7 +369,9 @@ function collect() {
     .map((item) => [`${item.block} ${item.key}`, item])).values()];
 
   const errors = [...document.querySelectorAll('.state--error')].map(blockOf);
-  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, boundedRows, textStyles };
+  const summaryBody = document.querySelector('.card--summary .card__body');
+  const summaryOverflow = summaryBody ? summaryBody.scrollHeight - summaryBody.clientHeight : 0;
+  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, boundedRows, summaryOverflow, textStyles };
 }
 
 async function auditState(browser, origin, state, width, out) {

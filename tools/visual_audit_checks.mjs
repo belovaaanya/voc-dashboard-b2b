@@ -20,6 +20,7 @@ export const CHECKS = {
   'header-rows': { bug: 'B-10', title: 'шапка не умещается в одну строку текста' },
   'row-bottoms': { bug: 'B-11', title: 'нижние края колонок строки не совпадают' },
   'row-driver': { bug: null, title: 'высоту строки задаёт рейл, а не первая колонка (D-55)' },
+  'summary-scroll': { bug: null, title: '«Главный вывод» не помещается без прокрутки (J-07)' },
   'chart-hover': { bug: null, title: 'наведение на вертикаль интервала не выбирает его, не показывает перекрестье с плашкой значения или не гаснет после ухода мыши' },
 };
 
@@ -199,6 +200,9 @@ export function findings(measure, { expectContent = true } = {}) {
       (away.guide || away.tooltip || away.hovered >= 0) && 'после ухода мыши выбор не погас',
     ].filter(Boolean);
     if (misses.length) found.push({ check: 'chart-hover', block: 'Динамика VOC', detail: misses.join(', ') });
+  }
+  if (measure.summaryOverflow > PIXEL) {
+    found.push({ check: 'summary-scroll', block: 'Главный вывод', detail: `содержимое выше карточки на ${Math.round(measure.summaryOverflow)}` });
   }
   for (const row of measure.boundedRows ?? []) {
     if (row.bottom - row.natural > PIXEL) {
