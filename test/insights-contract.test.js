@@ -75,7 +75,7 @@ test('INS-9 rail SHOULD follow the main column height and scroll the list inside
 });
 
 test('INS-9 positive control: a rail that grows the row MUST fail', () => {
-  assert.throws(() => insightsAreBounded(read('site/index.html').replace(' column--bounded', ''), CSS));
+  assert.throws(() => insightsAreBounded(read('site/index.html').replace('class="column column--bounded" id="rail-main"', 'class="column" id="rail-main"'), CSS));
   assert.throws(() => insightsAreBounded(read('site/index.html'), CSS.replace(/overflow(-y)?:\s*auto;/, '')));
 });
 

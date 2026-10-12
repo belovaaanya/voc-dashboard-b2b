@@ -316,9 +316,10 @@ function collect() {
 
   /* Колонка column--bounded не задаёт высоту строки (D-55): строка кончается там, где кончилась бы соседняя колонка без растягивания карточек */
   const growthOff = document.createElement('style');
-  growthOff.textContent = '.page-row > .column > .card { flex-grow: 0 !important; }';
-  const boundedRows = [...document.querySelectorAll('.page-row')].filter((row) => row.querySelector(':scope > .column--bounded')).map((row) => {
-    const lead = [...row.children].find((column) => !column.classList.contains('column--bounded'));
+  growthOff.textContent = '.page-row > .column > .card { flex-grow: 0 !important; } .page-row > .metrics-grid { align-items: start !important; }';
+  /* Строка метрик тоже: правый рейл не растягивает плитки по высоте (D-55) */
+  const boundedRows = [...document.querySelectorAll('.page-row')].map((row) => {
+    const lead = row.firstElementChild;
     document.head.append(growthOff);
     const natural = Math.max(...[...lead.children].filter(visible).map((child) => box(child).bottom));
     growthOff.remove();

@@ -61,3 +61,8 @@
 .distribution-row--5 .distribution-row__fill {
   background: var(--color-positive);
 }
+
+/* Под длинным выводом распределение не сжимается: прокручивается вывод (D-55) */
+.column--bounded > .card--distribution {
+  flex-shrink: 0;
+}

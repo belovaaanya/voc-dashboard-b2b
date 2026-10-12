@@ -4,6 +4,11 @@
   min-height: calc(var(--space-10) * 4);
 }
 
+/* Высоту верхней строки задают плитки метрик (D-55): длинный вывод прокручивается в своей карточке */
+.column--bounded > .card--summary .card__body {
+  overflow-y: auto;
+}
+
 .summary-list {
   display: flex;
   flex-direction: column;

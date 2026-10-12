@@ -119,6 +119,7 @@ function cancelRequest(block) {
 
 export function renderConclusion(block, context) {
   block.setHead();
+  block.element?.querySelector('.card__body')?.classList.add('scroll-area');
   if (context.slice.length === 0) {
     cancelRequest(block);
     block.setState(EMPTY);
