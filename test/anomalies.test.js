@@ -277,7 +277,7 @@ test('AN-15 complaints SHOULD not hide behind volume, and a row with its own pla
   const of = (metric, dimension, key) => found.find((anomaly) => anomaly.metric === metric && anomaly.dimension === dimension && anomaly.key === key && anomaly.date === '2026-05-01');
 
   assert.equal(of('frequency', 'trigger', 'Сверка').value, 3, 'у триггера те же три оценки, что у проблемы');
-  assert.equal(of('frequency', 'problem', 'Выписка').duplicateOf, null, 'рост негатива не прячется за ростом числа оценок');
+  assert.equal(of('frequency', 'problem', 'Выписка').duplicateOf, null, 'рост жалоб не прячется за ростом числа оценок');
   assert.deepEqual(of('frequency', 'problem_type', 'Ошибка').duplicateOf, { dimension: 'problem', key: 'Выписка' });
 
   const onlySegment = rows.filter(({ segment }) => segment === 'СБ');

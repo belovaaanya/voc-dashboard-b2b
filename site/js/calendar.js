@@ -1,8 +1,8 @@
 /** События «Календаря событий» (R-43 – R-45); методика — `docs/calc-core.md`, «События календаря». */
 
-import { ABOVE, BELOW, COMPLAINT_DIMENSIONS, VOC_METRIC, compareAnomalies, isWorkingDay, workingDays } from './anomalies.js';
+import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, isWorkingDay, workingDays } from './anomalies.js';
 import { plural } from './format.js';
-import { CRITICAL, NEGATIVE, NEUTRAL, POSITIVE } from './insights.js';
+import { COMPLAINT_SUBJECT, CRITICAL, NEGATIVE, NEUTRAL, POSITIVE, anomalySubject } from './insights.js';
 
 export const ANOMALY_EVENT = 'anomaly';
 export const ROLLOUT_EVENT = 'rollout';
@@ -14,7 +14,6 @@ export const ORANGE = 'orange';
 export const YELLOW = 'yellow';
 export const PURPLE = 'purple';
 export const GREEN = 'positive';
-export const GREY = 'neutral';
 
 const WORKING_DAY_FORMS = ['рабочий день', 'рабочих дня', 'рабочих дней'];
 
@@ -30,7 +29,7 @@ export function compactCount(value) {
   return String(value);
 }
 
-/** Тип события по правилу заказчика (R-43): подпись тега и цвет. */
+/** Тип события по правилу заказчика (R-43, R-51): подпись тега и цвет; у роста числа оценок типа нет — `null`. */
 export function eventType(event) {
   if (event.kind === INCIDENT_EVENT) return { label: 'Авария', color: RED };
   if (event.kind === ROLLOUT_EVENT) return { label: `Раскатка фичи ${compactCount(event.users)}`, color: PURPLE };
@@ -40,10 +39,10 @@ export function eventType(event) {
     const days = event.belowPlanDays ?? 1;
     return { label: days > 1 ? `Снижение ниже плана ${workingDaysCaption(days)}` : 'Снижение VOC ниже плана', color: RED };
   }
-  if (event.direction === BELOW) return { label: 'Снижение кол-ва оценок', color: YELLOW };
-  return COMPLAINT_DIMENSIONS.has(event.dimension)
-    ? { label: 'Рост негатива', color: ORANGE }
-    : { label: 'Рост кол-ва оценок', color: GREY };
+  if (anomalySubject(event) === COMPLAINT_SUBJECT) {
+    return event.direction === ABOVE ? { label: 'Рост жалоб', color: ORANGE } : { label: 'Снижение жалоб', color: GREEN };
+  }
+  return event.direction === BELOW ? { label: 'Снижение кол-ва оценок', color: YELLOW } : null;
 }
 
 /* Номер рабочего дня от общей точки отсчёта: по нему дни одной серии получают одно начало */

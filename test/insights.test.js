@@ -19,6 +19,7 @@ import {
   VOLUME_SUBJECT,
   attachAgentAnswers,
   describeAnomaly,
+  isVolumeRise,
   sortInsights,
 } from '../site/js/insights.js';
 import { createLabels } from '../site/js/labels.js';
@@ -133,7 +134,7 @@ test('INS-4 row text SHOULD say date, rule type, slice and value in the customer
   assert.deepEqual([first.value, first.delta], ['VOC 4,25', null], 'без предыдущего дня дельты нет, а не ноль');
   assert.match(first.sentence, /предыдущего рабочего дня с оценками нет/);
   const spike = insightText(describeAnomaly(anomaly({ metric: 'frequency', dimension: 'problem', key: 'Выписка', direction: ABOVE, deviation: 3, value: 5, vocDelta: 0.44, previousDay: '2026-04-30' })), plain);
-  assert.deepEqual([spike.delta, spike.deltaTone], ['+0,44', 'neutral'], 'рост негатива не красится зелёной дельтой VOC');
+  assert.deepEqual([spike.delta, spike.deltaTone], ['+0,44', 'neutral'], 'рост жалоб не красится зелёной дельтой VOC');
 
   const minor = insightText(describeAnomaly(anomaly({ dimension: 'segment', key: 'ММБ', planStatus: 'in' })), plain);
   assert.deepEqual([minor.title, minor.color], ['Снижение VOC', 'orange']);
@@ -144,7 +145,7 @@ test('INS-4 row text SHOULD say date, rule type, slice and value in the customer
     plain,
   );
   assert.deepEqual([problem.title, problem.detail, problem.value, problem.delta, problem.window], [
-    'Рост негатива',
+    'Рост жалоб',
     `Проблема: Выписка не формируется · 3${NBSP}оценки`,
     'VOC —',
     null,
@@ -157,7 +158,7 @@ test('INS-4 row text SHOULD say date, rule type, slice and value in the customer
   assert.match(emptyFilter.detail, /^Канал целиком/, 'пустой фильтр ничего не сужает');
 });
 
-test('INS-4 every reachable subject, direction and severity SHOULD have a title', () => {
+test('INS-4 every shown subject, direction and severity SHOULD have a title; a volume rise is not shown (R-51)', () => {
   const cases = [];
   for (const [metric, dimension] of [['voc', 'channel'], ['frequency', 'segment'], ['frequency', 'problem']]) {
     for (const direction of [BELOW, ABOVE]) {
@@ -168,7 +169,9 @@ test('INS-4 every reachable subject, direction and severity SHOULD have a title'
       }
     }
   }
-  const reachable = cases.filter(({ metric, direction, value }) => !(value === 0 && (metric === 'voc' || direction === ABOVE)));
+  const reachable = cases.filter(({ metric, direction, value }) => !(value === 0 && (metric === 'voc' || direction === ABOVE)))
+    .filter((insight) => !isVolumeRise(insight));
+  assert.ok(cases.some(isVolumeRise), 'positive control: рост объёма в переборе есть');
 
   for (const insight of reachable.map(describeAnomaly)) {
     const { title } = insightText(insight, plain);
@@ -176,10 +179,16 @@ test('INS-4 every reachable subject, direction and severity SHOULD have a title'
   }
   assert.equal(insightText(describeAnomaly(anomaly({ metric: 'frequency', value: 0 })), plain).title, 'Снижение кол-ва оценок');
   assert.equal(
-    insightText(describeAnomaly(anomaly({ metric: 'frequency', direction: ABOVE, deviation: 3 })), plain).title,
-    'Рост кол-ва оценок',
-    'объём — число оценок, а не их величина',
+    insightText(describeAnomaly(anomaly({ metric: 'frequency', dimension: 'problem', direction: BELOW, deviation: -3, value: 2 })), plain).title,
+    'Снижение жалоб',
+    'спад жалоб — не пропажа оценок',
   );
+  for (const dimension of ['channel', 'segment', 'trigger', 'product', 'os']) {
+    assert.ok(isVolumeRise(anomaly({ metric: 'frequency', dimension, direction: ABOVE })), dimension);
+    assert.ok(!isVolumeRise(anomaly({ metric: 'frequency', dimension, direction: BELOW })), dimension);
+  }
+  for (const dimension of ['problem', 'problem_type', 'category']) assert.ok(!isVolumeRise(anomaly({ metric: 'frequency', dimension, direction: ABOVE })), dimension);
+  assert.ok(!isVolumeRise(anomaly({ direction: ABOVE })), 'рост VOC — событие');
 });
 
 const history = ['2026-04-17', '2026-04-20', '2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24', '2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30'];
