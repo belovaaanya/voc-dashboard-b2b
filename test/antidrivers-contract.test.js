@@ -153,12 +153,12 @@ test('ANTI-12 plan highlight MUST take the corridor through planForSlice', () =>
 const cellCarriesOnlyVoc = (source) => {
   assert.doesNotMatch(source, /heatmap-cell__detail/);
   assert.match(source, /`VOC \$\{value\}`/);
-  assert.match(source, /plural\(cell\.mentions, \['оценка', 'оценки', 'оценок'\]\)/);
+  assert.match(source, /counted\(cell\.mentions, \['оценка', 'оценки', 'оценок'\]\)/);
   assert.match(source, /`Дельта к плану \$\{shown\}`/);
   assert.match(source, /`Damage \$\{shown\}`/);
   assert.match(source, /ниже плана на/);
   assert.match(source, /выше плана на/);
-  assert.match(source, /'aria-label', `\$\{label\}, \$\{interval\}: \$\{facts\.join/);
+  assert.match(source, /'aria-label', `\$\{label\}, \$\{interval\}: \$\{facts\.spoken\.filter\(Boolean\)\.join/);
 };
 
 test('ANTI-13 highlighted cells MUST show only VOC and state the rest in the tooltip', () => {
