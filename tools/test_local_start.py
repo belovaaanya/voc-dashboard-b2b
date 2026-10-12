@@ -20,6 +20,7 @@ from urllib.request import Request, urlopen
 from openpyxl import Workbook, load_workbook
 from openpyxl.workbook.defined_name import DefinedName
 
+import llm_gateway
 import local_server
 import voc_schema as vs
 
@@ -125,8 +126,8 @@ class LauncherTest(unittest.TestCase):
   tools/check_data.py) exit "$VOC_CHECK_EXIT";;
   tools/xlsx_to_json.py) echo PRIVATE-CELL-SENTINEL; exit "$VOC_CONVERT_EXIT";;
 esac
-case "$*" in
-  *anthropic*|*requirements-llm*) exit "${VOC_SDK_EXIT:-0}";;
+case "$1" in
+  tools/llm_gateway.py) echo "${VOC_LLM_STATE:-off}";;
 esac
 exit 0
 """)
@@ -173,31 +174,36 @@ exit 0
         self.assertFalse(self.trace.exists())
 
 
-    def test_launch_hints_llm_variable_without_secret(self):
-        self.env.pop("ANTHROPIC_API_KEY", None)
-        result = self.launch()
-        self.assertIn("ANTHROPIC_API_KEY", result.stdout)
-        self.assertIn("выключена", result.stdout)
-        self.assertNotIn("requirements-llm", self.trace.read_text())
-        self.env["ANTHROPIC_API_KEY"] = "sk-SECRET-SENTINEL"
-        result = self.launch()
-        self.assertIn("включена, ключ", result.stdout)
-        self.assertNotIn("SECRET-SENTINEL", result.stdout + result.stderr)
-
-    def test_failed_llm_sdk_install_keeps_launch_going(self):
-        self.env["ANTHROPIC_API_KEY"] = "sk-SECRET-SENTINEL"
-        self.env["VOC_SDK_EXIT"] = "1"
+    def test_launch_reports_llm_state_and_env_file_without_secret(self):
         result = self.launch()
         self.assertEqual(result.returncode, 0)
-        trace = self.trace.read_text()
-        self.assertIn("-r tools/requirements-llm.txt", trace)
-        self.assertIn("tools/local_server.py", trace)
-        self.assertIn("не установился SDK", result.stdout)
-        self.assertNotIn("SECRET-SENTINEL", result.stdout + result.stderr)
+        self.assertIn("tools/llm_gateway.py --status", self.trace.read_text())
+        for name in ("выключена", "SYSTEM_ID", "AUTH_TOKEN", "LLM_API_URL", ".env"):
+            self.assertIn(name, result.stdout)
+        self.env.update({"AUTH_TOKEN": "SECRET-SENTINEL", "SYSTEM_ID": "SECRET-SENTINEL"})
+        for state, text in (("on", "включена, настройки из .env"), ("on-noverify", "LLM_VERIFY_TLS=0")):
+            with self.subTest(state=state):
+                self.env["VOC_LLM_STATE"] = state
+                result = self.launch()
+                self.assertIn(text, result.stdout)
+                self.assertNotIn("SECRET-SENTINEL", result.stdout + result.stderr)
 
-    def test_mandatory_dependencies_exclude_llm_sdk(self):
-        self.assertNotIn("anthropic", (ROOT / "tools/requirements.txt").read_text())
-        self.assertIn("anthropic==", (ROOT / "tools/requirements-llm.txt").read_text())
+    def test_failed_status_check_keeps_launch_going(self):
+        self.stub("python3", """case "$1" in
+  tools/llm_gateway.py) exit 1;;
+esac
+exit 0
+""")
+        result = self.launch()
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("tools/local_server.py", self.trace.read_text())
+        self.assertIn("выключена", result.stdout)
+
+    def test_no_llm_sdk_dependency(self):
+        self.assertFalse((ROOT / "tools/requirements-llm.txt").exists())
+        for name in ("start.sh", "tools/requirements.txt", "tools/local_server.py", "tools/llm_gateway.py"):
+            with self.subTest(file=name):
+                self.assertNotIn("anthropic", (ROOT / name).read_text().lower())
 
 
 PAYLOAD = {
@@ -226,18 +232,20 @@ class ConclusionEndpointTest(unittest.TestCase):
         self.calls = []
         self.answer = json.dumps(ANSWER)
         self.output = io.StringIO()
-        for patcher in (patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-SECRET-SENTINEL"}),
-                        patch.object(local_server, "find_spec", return_value=object()),
+        for patcher in (patch.dict(os.environ, {"SYSTEM_ID": "system-SECRET-SENTINEL",
+                                                "AUTH_TOKEN": "token-SECRET-SENTINEL",
+                                                "LLM_API_URL": "https://gateway.invalid/v1/chat/completions"}),
+                        patch.object(llm_gateway, "ENV_FILE", Path(site.name) / "missing.env"),
                         patch.object(local_server, "request_conclusion", side_effect=self.upstream),
                         contextlib.redirect_stdout(self.output), contextlib.redirect_stderr(self.output)):
             patcher.__enter__()
             self.addCleanup(patcher.__exit__, None, None, None)
 
-    def upstream(self, payload, *, api_key, model, effort):
-        self.calls.append((payload, api_key, model, effort))
+    def upstream(self, payload, config):
+        self.calls.append((payload, config))
         if isinstance(self.answer, Exception):
             raise self.answer
-        return self.answer
+        return llm_gateway.parse_answer(self.answer)
 
     def post(self, body, content_type="application/json", headers=None):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
@@ -260,24 +268,13 @@ class ConclusionEndpointTest(unittest.TestCase):
 
     def test_valid_payload_returns_schema_answer_and_keeps_static_files(self):
         self.assertEqual(self.post(PAYLOAD), (200, ANSWER))
-        payload, api_key, model, effort = self.calls[0]
+        payload, config = self.calls[0]
         self.assertEqual(payload, PAYLOAD)
-        self.assertEqual(api_key, "sk-SECRET-SENTINEL")
-        self.assertEqual(model, local_server.DEFAULT_MODEL)
-        self.assertEqual(effort, local_server.DEFAULT_EFFORT)
+        self.assertEqual((config["SYSTEM_ID"], config["AUTH_TOKEN"]), ("system-SECRET-SENTINEL", "token-SECRET-SENTINEL"))
+        self.assertTrue(config["ENABLED"])
         self.assertEqual(self.get("index.html"), b"synthetic-page")
         self.assertEqual(json.loads(self.get("api/conclusion")), {"available": True})
         self.assert_private(self.output.getvalue())
-
-    def test_model_and_effort_come_from_environment(self):
-        with patch.dict(os.environ, {"VOC_LLM_MODEL": "claude-haiku-5-5", "VOC_LLM_EFFORT": "medium"}):
-            self.assertEqual(self.post(PAYLOAD)[0], 200)
-        self.assertEqual(self.calls[0][2:], ("claude-haiku-5-5", "medium"))
-
-    def test_effort_is_sent_only_to_models_that_accept_it(self):
-        self.assertEqual(local_server.output_config("claude-opus-5-5", "low")["effort"], "low")
-        self.assertNotIn("effort", local_server.output_config("claude-haiku-4-5", "low"))
-        self.assertEqual(local_server.output_config("claude-haiku-4-5", "low")["format"]["type"], "json_schema")
 
     def test_foreign_host_or_origin_is_forbidden(self):
         port = self.server.server_port
@@ -296,12 +293,11 @@ class ConclusionEndpointTest(unittest.TestCase):
             self.assertEqual(self.post(PAYLOAD, headers=headers)[0], 200)
             self.assertEqual(self.get("index.html", headers=headers), b"synthetic-page")
 
-    def test_missing_key_is_unavailable_without_upstream_call(self):
-        with patch.dict(os.environ, {"ANTHROPIC_API_KEY": ""}):
-            self.assertEqual(json.loads(self.get("api/conclusion")), {"available": False})
-            self.assertEqual(self.post(PAYLOAD), (503, {"error": "llm-unavailable"}))
-        with patch.object(local_server, "find_spec", return_value=None):
-            self.assertEqual(self.post(PAYLOAD), (503, {"error": "llm-unavailable"}))
+    def test_missing_setting_is_unavailable_without_upstream_call(self):
+        for name in ("SYSTEM_ID", "AUTH_TOKEN", "LLM_API_URL"):
+            with self.subTest(missing=name), patch.dict(os.environ, {name: ""}):
+                self.assertEqual(json.loads(self.get("api/conclusion")), {"available": False})
+                self.assertEqual(self.post(PAYLOAD), (503, {"error": "llm-unavailable"}))
         self.assertEqual(self.calls, [])
 
     def test_bad_bodies_are_rejected_before_upstream(self):
@@ -326,7 +322,7 @@ class ConclusionEndpointTest(unittest.TestCase):
 
     def test_upstream_failures_are_502_without_data(self):
         for answer in ("not json", json.dumps({"antidriver": {"name": "A"}, "driver": None, "summary": ""}),
-                       json.dumps({**ANSWER, "extra": "x"}), local_server.UpstreamFailed("Отправка платежа"),
+                       json.dumps({**ANSWER, "extra": "x"}), llm_gateway.UpstreamFailed("Отправка платежа"),
                        RuntimeError("Отправка платежа SECRET-SENTINEL")):
             with self.subTest(answer=str(answer)[:30]):
                 self.answer = answer

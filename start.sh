@@ -26,18 +26,6 @@ if ! python3 -c 'from importlib.metadata import version; assert version("openpyx
   python3 -m pip install --disable-pip-version-check --no-input -r tools/requirements.txt >/dev/null 2>&1
 fi
 
-LLM_STATE="off"
-if [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
-  STEP="Подготовка LLM"
-  printf '%s…\n' "$STEP"
-  if python3 -c 'from importlib.metadata import version; assert version("anthropic") == "1.9.0"' >/dev/null 2>&1 \
-    || python3 -m pip install --disable-pip-version-check --no-input -r tools/requirements-llm.txt >/dev/null 2>&1; then
-    LLM_STATE="on"
-  else
-    LLM_STATE="no-sdk"
-  fi
-fi
-
 STEP="Проверка книги"
 printf '%s…\n' "$STEP"
 python3 tools/check_data.py --source data/voc-dashboard.xlsx --local --safe-report
@@ -52,9 +40,10 @@ node tools/anomaly_table.mjs --source data --out dist/anomalies >/dev/null 2>&1
 
 STEP="Запуск локального просмотра"
 printf '\nДанные сайта: site/data/\nАномалии: dist/anomalies/anomalies.json и anomalies.csv\n'
+LLM_STATE="$(python3 tools/llm_gateway.py --status 2>/dev/null || true)"
 case "$LLM_STATE" in
-  on) printf 'LLM для «Главного вывода»: включена, ключ из ANTHROPIC_API_KEY, модель %s.\n' "${VOC_LLM_MODEL:-по умолчанию}" ;;
-  no-sdk) printf 'LLM для «Главного вывода»: выключена — не установился SDK из tools/requirements-llm.txt; вывод расчётный.\n' ;;
-  *) printf 'LLM для «Главного вывода»: выключена — задайте ANTHROPIC_API_KEY перед запуском; без неё вывод расчётный.\n' ;;
+  on) printf 'LLM для «Главного вывода»: включена, настройки из .env или окружения.\n' ;;
+  on-noverify) printf 'LLM для «Главного вывода»: включена, проверка сертификата выключена (LLM_VERIFY_TLS=0) — только во внутренней сети.\n' ;;
+  *) printf 'LLM для «Главного вывода»: выключена — впишите SYSTEM_ID, AUTH_TOKEN и LLM_API_URL в файл .env в папке проекта; без них вывод расчётный.\n' ;;
 esac
 python3 tools/local_server.py

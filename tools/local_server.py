@@ -1,37 +1,25 @@
 """Просмотр на порту 8000; уже запущенный сервер этого сайта используется повторно.
 
-`/api/conclusion` — «Главный вывод» от LLM (`R-46`): ключ API живёт только здесь,
-в браузер публичной страницы он не попадает.
+`/api/conclusion` — «Главный вывод» от LLM-шлюза (`R-46`, `R-52`): токен живёт только
+здесь, в браузер публичной страницы он не попадает.
 """
 
 import json
-import os
 import re
 from datetime import date
-from importlib.util import find_spec
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
+from llm_gateway import load_config, request_conclusion
+
 ROOT = Path(__file__).resolve().parents[1]
 URL = "http://127.0.0.1:8000"
 
 API_PATH = "/api/conclusion"
-KEY_VARIABLE = "ANTHROPIC_API_KEY"
-MODEL_VARIABLE = "VOC_LLM_MODEL"
-EFFORT_VARIABLE = "VOC_LLM_EFFORT"
-DEFAULT_EFFORT = "low"
-DEFAULT_MODEL = "claude-opus-5-5"
-# Серверный fallback при отказе классификатора есть не у всех моделей: у остальных параметр даёт 400.
-FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-fable-5-1", "claude-sonnet-5-5"}
-# `output_config.effort` принимают не все модели: остальным он не отправляется.
-EFFORT_MODELS = {"claude-fable-5-1", "claude-fable-5", "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8",
-                 "claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-6",
-                 "claude-haiku-5-5"}
 MAX_BODY_BYTES = 64 * 1024
-UPSTREAM_TIMEOUT_SECONDS = 30.0
 
 TEXT, NUMBER, TEXTS = "text", "number", "texts"
 # Поля повторяют `buildConclusionPayload` в `site/js/llm-conclusion.js`; текст — только подписи и коды.
@@ -50,51 +38,7 @@ MAX_TEXT = 300
 MAX_LIST_TEXTS = 50
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
-SYSTEM_PROMPT = """Ты аналитик VOC (Voice of Customer, средняя оценка клиентов от 1 до 5) B2B-банка.
-На входе JSON с агрегатами выбранного среза: канал, период, фильтры, VOC периода,
-дневные аномалии, антидрайверы (операции с наибольшим ущербом VOC) и драйверы
-(операции с наибольшим положительным вкладом в изменение VOC к прошлому периоду).
-
-Назови один ключевой антидрайвер и один ключевой драйвер.
-- name — подпись строго из входных данных, без изменений.
-- why — почему именно он, одним предложением до 20 слов, с опорой на числа из входа.
-- driver — null, если во входе нет драйверов с положительным вкладом.
-- summary — главный вывод периода одним предложением до 20 слов.
-Пиши по-русски, кратко, без вводных слов. Не придумывай причин, событий и чисел,
-которых нет во входе: если причина неизвестна, опиши только факт."""
-
-OUTPUT_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "antidriver": {
-            "type": "object",
-            "properties": {"name": {"type": "string"}, "why": {"type": "string"}},
-            "required": ["name", "why"],
-            "additionalProperties": False,
-        },
-        "driver": {
-            "anyOf": [
-                {
-                    "type": "object",
-                    "properties": {"name": {"type": "string"}, "why": {"type": "string"}},
-                    "required": ["name", "why"],
-                    "additionalProperties": False,
-                },
-                {"type": "null"},
-            ]
-        },
-        "summary": {"type": "string"},
-    },
-    "required": ["antidriver", "driver", "summary"],
-    "additionalProperties": False,
-}
-
-
 class InvalidPayload(ValueError):
-    pass
-
-
-class UpstreamFailed(RuntimeError):
     pass
 
 
@@ -169,54 +113,6 @@ def validate_payload(payload):
     return payload
 
 
-def validate_conclusion(answer):
-    """Ответ модели проходит ту же схему ещё раз: в браузер уходит только она."""
-    def factor(value):
-        return (isinstance(value, dict) and set(value) == {"name", "why"}
-                and all(isinstance(value[key], str) and value[key].strip() for key in ("name", "why")))
-
-    if not isinstance(answer, dict) or set(answer) != {"antidriver", "driver", "summary"}:
-        raise UpstreamFailed("schema")
-    if not factor(answer["antidriver"]) or not (answer["driver"] is None or factor(answer["driver"])):
-        raise UpstreamFailed("schema")
-    if not isinstance(answer["summary"], str):
-        raise UpstreamFailed("schema")
-    return answer
-
-
-def output_config(model, effort):
-    config = {"format": {"type": "json_schema", "schema": OUTPUT_SCHEMA}}
-    if model in EFFORT_MODELS:
-        config["effort"] = effort
-    return config
-
-
-def request_conclusion(payload, *, api_key, model, effort=DEFAULT_EFFORT):
-    """Один вызов Messages API; возвращает текст ответа в JSON-схеме вывода."""
-    import anthropic
-
-    client = anthropic.Anthropic(api_key=api_key, timeout=UPSTREAM_TIMEOUT_SECONDS, max_retries=1)
-    fallback = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"} if model in FALLBACK_MODELS else {}
-    try:
-        response = client.beta.messages.create(
-            model=model,
-            max_tokens=16000,
-            **fallback,
-            output_config=output_config(model, effort),
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
-        )
-    except anthropic.APIError as error:
-        raise UpstreamFailed(type(error).__name__) from None
-    if response.stop_reason != "end_turn":
-        raise UpstreamFailed(f"stop-{response.stop_reason}")
-    return next((block.text for block in response.content if block.type == "text"), "")
-
-
-def llm_available() -> bool:
-    return bool(os.environ.get(KEY_VARIABLE)) and find_spec("anthropic") is not None
-
-
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, format, *args):
         # URL может содержать выбранные значения фильтров пользовательской книги.
@@ -232,7 +128,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
     def _same_origin(self):
-        """Чужое имя в Host — DNS rebinding: страница с другого домена не читает данные и не тратит ключ."""
+        """Чужое имя в Host — DNS rebinding: страница с другого домена не читает данные и не тратит токен."""
         port = self.server.server_address[1]
         hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
         origin = self.headers.get("Origin")
@@ -256,7 +152,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
         if self._refuse_foreign():
             return
         if self._api_path():
-            self._json(200, {"available": llm_available()})
+            self._json(200, {"available": load_config()["ENABLED"]})
             return
         super().do_GET()
 
@@ -266,7 +162,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
         if not self._api_path():
             self._json(404, {"error": "not-found"})
             return
-        # JSON-тип вынуждает чужую страницу на preflight, который сервер не одобряет: ключ не тратится извне.
+        # JSON-тип вынуждает чужую страницу на preflight, который сервер не одобряет: токен не тратится извне.
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
             self._json(415, {"error": "bad-request"})
             return
@@ -279,8 +175,8 @@ class QuietHandler(SimpleHTTPRequestHandler):
             self._json(413, {"error": "bad-request"})
             return
         body = self.rfile.read(length)
-        api_key = os.environ.get(KEY_VARIABLE)
-        if not llm_available():
+        config = load_config()
+        if not config["ENABLED"]:
             self._json(503, {"error": "llm-unavailable"})
             return
         try:
@@ -289,9 +185,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
             self._json(400, {"error": "bad-request"})
             return
         try:
-            text = request_conclusion(payload, api_key=api_key, model=os.environ.get(MODEL_VARIABLE) or DEFAULT_MODEL,
-                                      effort=os.environ.get(EFFORT_VARIABLE) or DEFAULT_EFFORT)
-            answer = validate_conclusion(json.loads(text))
+            answer = request_conclusion(payload, config)
         except Exception:  # noqa: BLE001 — браузеру одна ошибка без деталей: в них могли бы оказаться данные
             self._json(502, {"error": "llm-failed"})
             return
