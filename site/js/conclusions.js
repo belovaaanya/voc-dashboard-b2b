@@ -27,8 +27,8 @@ export function buildConclusion(current, project, events = [], limit = 3) {
     const matchingEvents = prioritized.filter((event) => event.direction === direction).map((event) => ({ event }));
     const damageItems = direction === BELOW ? factors.slice(0, capacity - Math.min(1, matchingEvents.length)) : [];
     const items = [...damageItems, ...matchingEvents].slice(0, capacity);
-    const tones = new Set(items.map(({ event }) => event?.tone ?? 'negative'));
-    const tone = tones.size === 1 ? [...tones][0] : 'neutral';
+    /* Тон группы задал заказчик (J-04): «Рост» — красный, «Снижение» — зелёный */
+    const tone = direction === ABOVE ? 'negative' : 'positive';
     return { direction, tone, items };
   }).filter(({ items }) => items.length);
   const selectedEvents = groups.flatMap(({ items }) => items.flatMap(({ event }) => event ? [event] : []));

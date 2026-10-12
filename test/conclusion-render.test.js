@@ -82,7 +82,7 @@ test('R-51 summary with only a volume rise SHOULD show no «Рост» group and
   assert.match(result.content.textContent, /Аномалий нет/);
 });
 
-test('summary groups insights into at most two types with only vertical arrows', () => {
+test('summary groups insights into at most two types: «Рост» красный ↗, «Снижение» зелёный ↘ (журнал J-04)', () => {
   const rows = history().map(row => ({ ...row, mark: row.segment === 'СБ' ? row.appeal_date === '2026-05-04' ? 5 : 3 : row.mark }));
   const result = render(context(rows, '2026-05-04', '2026-05-04'));
   const groups = result.content.children.filter(child => child.getAttribute('role') === 'group');
@@ -94,8 +94,9 @@ test('summary groups insights into at most two types with only vertical arrows',
     assert.ok(items.length >= 1 && items.length <= 3);
     const paths = group.querySelector('.summary-row__icon').children[0].children.map(path => path.getAttribute('d'));
     assert.deepEqual(paths, group.getAttribute('aria-label') === 'Рост'
-      ? ['M8 12V4', 'M4.5 7.5 8 4l3.5 3.5']
-      : ['M8 4v8', 'M4.5 8.5 8 12l3.5-3.5']);
+      ? ['M4.5 11.5 11.5 4.5', 'M6 4.5h5.5V10']
+      : ['M4.5 4.5 11.5 11.5', 'M11.5 6v5.5H6']);
+    assert.match(group.getAttribute('class'), group.getAttribute('aria-label') === 'Рост' ? /tone--negative/ : /tone--positive/);
   }
   assert.deepEqual(groups.map(group => group.getAttribute('aria-label')), ['Рост', 'Снижение']);
 });

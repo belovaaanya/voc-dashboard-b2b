@@ -142,7 +142,7 @@ test('LLM-3 client SHOULD treat a missing server (Pages 404), a network error an
   await assert.rejects(createLlmClient(impl).fetchConclusion({}), /llm-schema/);
 });
 
-test('LLM-4 block SHOULD render the LLM answer with AI marker, vertical arrows and two tones', () => {
+test('LLM-4 block SHOULD render the LLM answer with AI marker, 45° arrows and two tones', () => {
   const result = blockStub();
   renderConclusion(result.block, context(history(), { llm: stubClient({ cached: ANSWER }) }));
   const rows = result.content.children.filter(child => child.getAttribute('role') === 'group');
@@ -152,7 +152,7 @@ test('LLM-4 block SHOULD render the LLM answer with AI marker, vertical arrows a
   assert.equal(rows[0].textContent, 'Ключевой антидрайвер: ММБ — Наибольший ущерб VOC за период');
   assert.equal(rows[0].querySelector('.summary-row__factors').textContent, 'ММБ');
   assert.deepEqual(rows.map(row => row.querySelector('.summary-row__icon').children[0].children.map(path => path.getAttribute('d'))),
-    [['M8 4v8', 'M4.5 8.5 8 12l3.5-3.5'], ['M8 12V4', 'M4.5 7.5 8 4l3.5 3.5']]);
+    [['M4.5 4.5 11.5 11.5', 'M11.5 6v5.5H6'], ['M4.5 11.5 11.5 4.5', 'M6 4.5h5.5V10']]);
   assert.match(result.content.textContent, /VOC снизился из-за ММБ/);
   assert.doesNotMatch(result.content.textContent, new RegExp(LLM_FALLBACK_NOTE));
 });

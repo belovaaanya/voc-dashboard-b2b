@@ -48,7 +48,7 @@ function summaryRow(group, context) {
     list.append(factor ? factorInsight(kind, factor, context) : eventInsight(event, context));
   }
   copy.append(element('div', 'summary-group__title', caption), list);
-  row.append(directionIcon(direction === ABOVE ? 'arrow-up' : 'arrow-down'), copy);
+  row.append(directionIcon(direction === ABOVE ? 'trend-up' : 'trend-down'), copy);
   return row;
 }
 
@@ -81,7 +81,7 @@ function llmRow({ caption, direction, tone, factor }) {
   item.title = `${caption}: ${factor.name} — ${factor.why}`;
   const copy = element('div', 'summary-row__text');
   copy.append(item);
-  row.append(directionIcon(direction === ABOVE ? 'arrow-up' : 'arrow-down'), copy);
+  row.append(directionIcon(direction === ABOVE ? 'trend-up' : 'trend-down'), copy);
   return row;
 }
 
@@ -102,7 +102,7 @@ function skeleton() {
     const row = element('div', 'summary-row');
     const copy = element('div', 'summary-row__text');
     copy.append(element('div', 'state__skeleton'));
-    row.append(directionIcon(direction === ABOVE ? 'arrow-up' : 'arrow-down'), copy);
+    row.append(directionIcon(direction === ABOVE ? 'trend-up' : 'trend-down'), copy);
     list.append(row);
   }
   return list;
