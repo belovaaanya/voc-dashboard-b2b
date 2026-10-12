@@ -160,9 +160,14 @@
   --control-raised: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035));
   --control-raised-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.055));
   --control-raised-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.24);
-  /* Наведённая строка списка — та же светлая подложка, только без рамки кнопки */
-  --row-hover: rgba(255, 255, 255, 0.04);
-  --row-selected: rgba(255, 255, 255, 0.06);
+  /*
+    Наведённая и выбранная строка — едва светлее карточки, состояние несёт рамка строки: светлее подложка
+    опустила бы красный тег на подложке тона ниже AA (D-28)
+  */
+  --row-hover-strength: 2%;
+  --row-selected-strength: 2.5%;
+  --row-hover: color-mix(in srgb, var(--color-text-strong) var(--row-hover-strength), transparent);
+  --row-selected: color-mix(in srgb, var(--color-text-strong) var(--row-selected-strength), transparent);
   /* Шапка при скролле — стекло тона страницы: на месте она не выделяется полосой, а нижний край растворяется */
   /* Шапка плотнее окон: при умеренном размытии заголовки блоков под ней иначе читались бы сквозь строку фильтров */
   --header-opacity: 90%;

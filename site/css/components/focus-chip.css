@@ -14,5 +14,6 @@
 
 .focus-chip:hover,
 .focus-chip:focus-visible {
+  background: var(--control-raised-hover);
   color: var(--color-text-strong);
 }

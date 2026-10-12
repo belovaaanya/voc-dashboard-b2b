@@ -100,7 +100,6 @@
   justify-items: center;
   border: var(--hairline) solid var(--cell-rim, var(--color-border));
   border-radius: var(--radius-pill);
-  background-color: var(--row-hover);
   background-image: linear-gradient(transparent, color-mix(in srgb, var(--color-bg) var(--tone-glow), transparent));
   /* Кромка сверху — как у карточек и контролов (J-08) */
   box-shadow: var(--card-edge);

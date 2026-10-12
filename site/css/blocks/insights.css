@@ -175,6 +175,7 @@
 
 .insight-search__reset:hover {
   border-color: var(--color-text-strong);
+  background: var(--control-raised-hover);
 }
 
 .insight-row__delta--none {

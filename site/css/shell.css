@@ -454,13 +454,10 @@ body {
   transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 
+/* Открытый фильтр под курсором не меняется: hover и раскрытие — одно правило */
+.filters__control:hover,
 .filters__control[aria-expanded='true'] {
   background: var(--control-raised-hover);
-  box-shadow: inset 0 0 0 var(--divider-width) var(--color-border-strong);
-}
-
-.filters__control:hover {
-  background: var(--control-raised);
   color: var(--color-text-strong);
   box-shadow: inset 0 0 0 var(--divider-width) var(--color-border-strong);
 }
@@ -505,6 +502,7 @@ body {
 
 .filters__item--chip:hover {
   border-color: var(--color-text-secondary);
+  background: var(--control-raised-hover);
 }
 
 .filters__item--chip .filters__control:hover,
