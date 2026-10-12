@@ -15,6 +15,24 @@ const { vocSegment } = await import('../site/js/blocks/voc-segment.js');
 
 const classes = (node) => node.attributes.class.split(' ');
 
+test('J-14 segment ring follows channel plan even when trend is opposite; filters preserve the plan', () => {
+  const plan = { channel: 'АБМ', segment: null, period_from: '2026-05-01', period_to: '2026-05-31', min: 4, max: 4.5 };
+  const legacy = { ...plan, segment: 'ММБ', min: 1, max: 3 };
+  const render = (marks, before, reference = { plan: [plan, legacy] }) => {
+    let note;
+    const block = { setHead(head = {}) { note = head.note; }, setState() {}, setTitle() {}, setContent() {} };
+    vocSegment(0)(block, { segments: ['ММБ'], state: { channel: 'АБМ', filters: { os: ['Android'] } },
+      period: { from: '2026-05-01', to: '2026-05-31' }, reference, label: (_d, k) => k,
+      select: () => ({ rows: ratingsWithMarks(marks), previous: ratingsWithMarks(before) }), setState() {} });
+    return note;
+  };
+  assert.ok(classes(render([4], [5])).includes('tone--positive'), 'VOC падает, но в плане');
+  assert.ok(classes(render([3], [1])).includes('tone--negative'), 'VOC растёт, но ниже плана');
+  assert.ok(classes(render([5], [])).includes('tone--positive'), 'выше плана без сравнения');
+  assert.equal(render([4], [3], {}), null, 'нет плана — нет выдуманного статуса');
+  assert.equal(render([4], [3]).getAttribute('aria-label'), 'В плане');
+});
+
 test('слот дельты без сравнения пуст и скрыт от screen reader, но остаётся в композиции (B-07)', () => {
   const empty = leadNode(null);
   assert.ok(classes(empty).includes('metric__lead') && classes(empty).includes('metric__lead--empty'));
@@ -52,7 +70,7 @@ test('большая карточка: объём оценок не дублир
   assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__lead', 'metric__value']);
 });
 
-test('вторая строка: кольцо тренда справа от заголовка, дельта под ним перед значением', async () => {
+test('J-14 вторая строка: без кольца, дельта перед значением', async () => {
   const { tally } = await import('../site/js/blocks/tally.js');
   const heads = [];
   let content;
@@ -60,7 +78,7 @@ test('вторая строка: кольцо тренда справа от з�
   tally('share5')(block, { slice: ratingsWithMarks([5, 5, 4]), previousSlice: ratingsWithMarks([5, 4]) });
   const { marker, note } = heads.at(-1);
   assert.equal(marker, undefined);
-  assert.ok(classes(note).includes('status-dot--card') && classes(note).includes('tone--positive'), note.attributes.class);
+  assert.equal(note, undefined);
   assert.ok(classes(content.children[0]).includes('metric__lead'));
   assert.match(readableText(content.children[0]), /^\+16,7/);
   assert.ok(classes(content.children[1]).includes('metric__value'));

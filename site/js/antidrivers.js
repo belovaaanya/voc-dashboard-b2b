@@ -1,5 +1,6 @@
 import { breakdown } from './breakdown.js';
-import { decomposeVocChange } from './impact.js';
+import { categoryValues, ignoredCauseKey } from './analytical-causes.js';
+import { createLabels } from './labels.js';
 import { MARKS, voc } from './metrics.js';
 import { ABOVE_PLAN, BELOW_PLAN, planStatus } from './plan.js';
 import { roundImpact, roundShare, roundVoc } from './round.js';
@@ -11,7 +12,7 @@ export const HIGHLIGHT_DAMAGE = 'damage';
 export const HIGHLIGHT_SHARE = 'share';
 
 /* `ДКО` — категория основного негатива факта (`R-38`, `R-48`): не фильтр шапки, поэтому не в `DIMENSIONS` */
-export const CATEGORY_CUT = { key: 'category', title: 'ДКО', values: (row) => [row.category] };
+export const CATEGORY_CUT = { key: 'category', title: 'ДКО', values: categoryValues };
 
 const ELEMENT_MODES = [HIGHLIGHT_NONE, HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE];
 const CATEGORY_MODES = [HIGHLIGHT_NONE, HIGHLIGHT_SHARE, HIGHLIGHT_DAMAGE];
@@ -27,16 +28,11 @@ export function highlightFor(cutKey, mode) {
 
 const TOP_MARK = MARKS.at(-1);
 
-export function rankAntidrivers(previous, current, project, limit = 5) {
-  const decomposition = decomposeVocChange(previous, current, project);
-  const antidrivers = decomposition.contributions.filter(({ impact }) => impact < 0);
-  const positiveContext = decomposition.contributions.filter(({ impact }) => impact > 0);
-  const ranked = antidrivers.length ? antidrivers : positiveContext;
-  return {
-    ...decomposition,
-    hasAntidrivers: antidrivers.length > 0,
-    items: ranked.slice(0, limit),
-  };
+/** J-11: текущая частотность — уникальные оценки с элементом, без зависимости от VOC и прошлого периода. */
+export function frequentElements(ratings, project, label, dimension = 'trigger') {
+  return breakdown(ratings, project)
+    .filter(({ key }) => !ignoredCauseKey(dimension, key, label))
+    .sort((left, right) => right.mentions - left.mentions || left.key.localeCompare(right.key, 'ru'));
 }
 
 export function buildHeatmap(ratings, period, scale, project, keys) {
@@ -46,7 +42,7 @@ export function buildHeatmap(ratings, period, scale, project, keys) {
   );
   const groupsByColumn = columnRatings.map((rows) => new Map(breakdown(rows, project).map((group) => [group.key, group])));
 
-  const rows = keys.map((key) => ({
+  const rows = keys.filter(key => !ignoredCauseKey('trigger', key)).map((key) => ({
     key,
     cells: groupsByColumn.map((groups, index) => {
       const group = groups.get(key);
@@ -61,36 +57,35 @@ export function buildHeatmap(ratings, period, scale, project, keys) {
   return { columns, rows };
 }
 
-const hasCategory = (row) => typeof row.category === 'string' && row.category.trim() !== '';
 const uniqueCount = (ratings) => new Set(ratings.map(({ voc_ccode: id }) => id)).size;
 
 /** Жалобы категории, доля среди жалоб с категорией и damage — на сколько категория тянет вниз VOC среза (`R-48`, `J-06`). */
-function categoryGroups(ratings) {
-  const categorised = ratings.filter(hasCategory);
+function categoryGroups(ratings, reference) {
+  const categorised = ratings.filter(row => categoryValues(row, reference).length > 0);
   const total = uniqueCount(categorised);
   const sliceVoc = voc(ratings);
-  const groups = breakdown(categorised, CATEGORY_CUT.values).map((group) => {
+  const groups = breakdown(categorised, row => CATEGORY_CUT.values(row, reference)).map((group) => {
     const share = group.mentions / total;
     return { key: group.key, complaints: group.mentions, share, damage: share * (sliceVoc - group.voc) };
   });
   return { total, sliceVoc, groups };
 }
 
-/** Строки `ДКО` — по damage за весь период, сверху самый большой (`R-48`). */
-export function rankCategories(ratings, limit = 5) {
-  return categoryGroups(ratings).groups
-    .sort((left, right) => right.damage - left.damage || left.key.localeCompare(right.key, 'ru'))
+/** J-11: строки `ДКО` — по числу уникальных жалоб за текущий период. */
+export function rankCategories(ratings, limit = 10, reference = null) {
+  return categoryGroups(ratings, reference).groups
+    .sort((left, right) => right.complaints - left.complaints || left.key.localeCompare(right.key, 'ru'))
     .slice(0, limit);
 }
 
-export function buildCategoryHeatmap(ratings, period, scale, keys) {
+export function buildCategoryHeatmap(ratings, period, scale, keys, reference = null) {
   const columns = buildTimeSeries(ratings, period, scale).map(({ from, to }) => ({ from, to }));
   const byColumn = columns.map(({ from, to }) => {
-    const { total, sliceVoc, groups } = categoryGroups(ratings.filter(({ appeal_date: date }) => date >= from && date <= to));
+    const { total, sliceVoc, groups } = categoryGroups(ratings.filter(({ appeal_date: date }) => date >= from && date <= to), reference);
     return { total, sliceVoc, groups: new Map(groups.map((group) => [group.key, group])) };
   });
 
-  const rows = keys.map((key) => ({
+  const rows = keys.filter(key => !ignoredCauseKey('category', key, createLabels(reference))).map((key) => ({
     key,
     cells: byColumn.map(({ total, sliceVoc, groups }) => {
       if (total === 0) return { complaints: 0, share: null, damage: null, sliceVoc };
@@ -121,37 +116,53 @@ export function planDeviation(value, plan) {
   return status === null ? null : 0;
 }
 
-/** `strength` — доля от самого сильного значения того же знака на карте (`D-45`, `D-46`). */
-export function highlightHeatmap(heatmap, mode, columnPlans = []) {
-  const measured = heatmap.rows.map(({ cells }) =>
-    cells.map((cell, index) => {
-      if (isBlankCell(heatmap, cell)) return null;
-      if (mode === HIGHLIGHT_PLAN) return planDeviation(cell.voc, columnPlans[index]);
-      if (mode === HIGHLIGHT_DAMAGE) return roundImpact(cell.damage);
-      if (mode === HIGHLIGHT_SHARE) return roundShare(cell.share * 100);
-      return null;
-    }),
-  );
-  const values = measured.flat().filter((value) => value !== null);
-  /* У `ДКО` больше — хуже: красный тон, как у damage элемента; damage не выше нуля не подсвечен */
-  if (mode === HIGHLIGHT_SHARE || (mode === HIGHLIGHT_DAMAGE && heatmap.byCategory)) {
-    const worst = Math.max(0, ...values);
-    return measured.map((row) =>
-      row.map((value) => {
-        if (value === null) return { tone: null, strength: 0, value: null };
-        return value > 0 ? { tone: 'bad', strength: value / worst, value } : { tone: null, strength: 0, value };
-      }),
-    );
-  }
-  const worst = Math.max(0, ...values.map((value) => -value));
-  const best = Math.max(0, ...values);
+export const HEATMAP_CUTOFF_QUANTILE = 0.75;
+export const HEATMAP_CAP_QUANTILE = 0.95;
 
-  return measured.map((row) =>
-    row.map((value) => {
-      if (value === null) return { tone: null, strength: 0, value: null };
-      if (value < 0) return { tone: 'bad', strength: -value / worst, value };
-      if (value > 0) return { tone: 'good', strength: value / best, value };
-      return { tone: mode === HIGHLIGHT_PLAN ? 'neutral' : null, strength: 0, value };
-    }),
-  );
+function quantile(sorted, p) {
+  const index = (sorted.length - 1) * p;
+  const low = Math.floor(index);
+  return sorted[low] + (sorted[Math.ceil(index)] - sorted[low]) * (index - low);
+}
+
+function colourScale(values) {
+  const sorted = values.filter(value => value > 0).sort((a, b) => a - b);
+  if (!sorted.length) return () => ({ strength: 0, muted: false });
+  const lower = sorted.length < 4 ? 0 : quantile(sorted, HEATMAP_CUTOFF_QUANTILE);
+  const upper = sorted.length < 4 ? sorted.at(-1) : quantile(sorted, HEATMAP_CAP_QUANTILE);
+  return magnitude => {
+    if (magnitude < lower) return { strength: 0, muted: true };
+    if (upper === lower) return { strength: 1, muted: false };
+    const ratio = Math.min(1, Math.max(0, (magnitude - lower) / (upper - lower)));
+    return { strength: lower === 0 ? ratio : 0.25 + 0.75 * ratio, muted: false };
+  };
+}
+
+function highlightValues(heatmap, mode, columnPlans) {
+  return heatmap.rows.map(({ cells }) => cells.map((cell, index) => {
+    if (isBlankCell(heatmap, cell)) return null;
+    if (mode === HIGHLIGHT_PLAN) return planDeviation(cell.voc, columnPlans[index]);
+    if (mode === HIGHLIGHT_DAMAGE) return roundImpact(cell.damage);
+    if (mode === HIGHLIGHT_SHARE) return roundShare(cell.share * 100);
+    return null;
+  }));
+}
+
+/** J-13: Q75 cutoff / Q95 cap, separately per sign; calibration includes hidden rows. */
+export function highlightHeatmap(heatmap, mode, columnPlans = [], calibration = heatmap) {
+  const measured = highlightValues(heatmap, mode, columnPlans);
+  const values = highlightValues(calibration, mode, columnPlans).flat().filter(value => value !== null);
+  const positiveIsBad = mode === HIGHLIGHT_SHARE || (mode === HIGHLIGHT_DAMAGE && heatmap.byCategory);
+  const negative = colourScale(values.map(value => -value));
+  const positive = colourScale(values);
+  return measured.map(row => row.map(value => {
+    if (value === null) return { tone: null, strength: 0, muted: false, value: null };
+    if (positiveIsBad) {
+      return value > 0 ? { tone: 'bad', ...positive(value), value }
+        : { tone: null, strength: 0, muted: false, value };
+    }
+    if (value < 0) return { tone: 'bad', ...negative(-value), value };
+    if (value > 0) return { tone: 'good', ...positive(value), value };
+    return { tone: mode === HIGHLIGHT_PLAN ? 'neutral' : null, strength: 0, muted: false, value };
+  }));
 }

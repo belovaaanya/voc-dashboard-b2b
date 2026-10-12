@@ -70,6 +70,11 @@ export class FakeElement {
 
   removeAttribute(name) { delete this.attributes[name]; }
 
+  remove() {
+    if (this.parentElement) this.parentElement.children = this.parentElement.children.filter(child => child !== this);
+    this.parentElement = null;
+  }
+
   replaceChildren(...nodes) {
     for (const node of this.children) node.parentElement = null;
     this.children = [];

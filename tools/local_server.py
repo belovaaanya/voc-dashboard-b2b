@@ -116,6 +116,11 @@ def validate_payload(payload):
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        # Локальные CSS/ES modules должны обновляться при обычном Reload.
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def log_message(self, format, *args):
         # URL может содержать выбранные значения фильтров пользовательской книги.
         pass
@@ -125,7 +130,6 @@ class QuietHandler(SimpleHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
 

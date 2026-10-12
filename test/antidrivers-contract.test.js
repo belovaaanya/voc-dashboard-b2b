@@ -20,9 +20,10 @@ test('ANTI-5 antidrivers SHOULD be a registered renderer', () => {
   assert.match(MAIN, /id: 'antidrivers'.*modifier: 'card--antidrivers\b.*render: renderAntidrivers/);
 });
 
-test('ANTI-6 renderer SHOULD use the existing impact, dimension and timeseries contracts', () => {
+test('J-11 renderer SHOULD use frequency, dimension and timeseries contracts', () => {
   const source = read('site/js/blocks/antidrivers.js');
-  assert.match(source, /rankAntidrivers/);
+  assert.match(source, /frequentElements/);
+  assert.doesNotMatch(source, /rankAntidrivers|ranking\.delta|comparisonUnavailable/);
   assert.match(source, /buildHeatmap/);
   assert.match(source, /DIMENSIONS/);
   assert.match(source, /recommendedScale/);

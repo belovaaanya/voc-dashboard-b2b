@@ -149,12 +149,12 @@
   stroke-width: calc(var(--divider-width) * 2);
 }
 
-.chart-line--above,
-.chart-line--default {
+.chart-line--above {
   stroke: var(--color-positive);
   filter: drop-shadow(0 0 var(--chart-glow-radius) var(--chart-glow-positive));
 }
 
+.chart-line--default,
 .chart-line--in-plan,
 .chart-line--previous {
   stroke: var(--color-neutral);
@@ -184,8 +184,7 @@
   cursor: pointer;
 }
 
-.chart-point--above,
-.chart-point--default {
+.chart-point--above {
   color: var(--color-positive);
 }
 
@@ -214,8 +213,7 @@
   --pill: var(--color-neutral);
 }
 
-.chart-crosshair__pill--above,
-.chart-crosshair__pill--default {
+.chart-crosshair__pill--above {
   --pill: var(--color-positive);
 }
 
@@ -249,11 +247,11 @@
   pointer-events: none;
 }
 
-.chart-point-label--above,
-.chart-point-label--default {
+.chart-point-label--above {
   fill: var(--color-positive);
 }
 
+.chart-point-label--default,
 .chart-point-label--in-plan {
   fill: var(--color-text-secondary);
 }

@@ -174,7 +174,7 @@ export function renderVerbatimCards(block, context) {
     view.period,
     context.verbatim.data,
     selectedMode,
-    { cut: selectedCut },
+    { cut: selectedCut, reference: context.reference },
   );
   /* Табы остаются и у пустого режима или разреза: иначе из него не вернуться */
   if (!cards.length) {

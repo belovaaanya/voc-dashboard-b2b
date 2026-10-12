@@ -34,19 +34,22 @@ FENCE = re.compile(r"```(?:json)?", re.IGNORECASE)
 
 INSTRUCTIONS = """Ты аналитик VOC (Voice of Customer, средняя оценка клиентов от 1 до 5) B2B-банка.
 Ниже JSON с агрегатами выбранного среза: канал, период, фильтры, VOC периода,
-дневные аномалии, антидрайверы (операции с наибольшим ущербом VOC) и драйверы
-(операции с наибольшим положительным вкладом в изменение VOC к прошлому периоду).
+дневные аномалии и факторы итогового изменения VOC к прошлому периоду: антидрайверы
+с отрицательным contribution и драйверы с положительным contribution. Damage —
+справочный разрыв до оценки 5, он не определяет направление изменения VOC.
 
 Назови один ключевой антидрайвер и один ключевой драйвер.
 - name — подпись строго из входных данных, без изменений.
 - why — ключевая причина, 3–10 слов, с опорой на входные данные.
-- driver — null, если во входе нет драйверов с положительным вкладом.
+- antidriver — null, если список antidrivers пуст; иначе name только из antidrivers.
+- driver — null, если список drivers пуст; иначе name только из drivers.
+- Не подменяй вклад за период дневной аномалией; один фактор не бывает в обоих направлениях.
 - summary — главный вывод периода, 3–10 слов.
 Пиши по-русски, кратко, без вводных слов. Не придумывай причин, событий и чисел,
 которых нет во входе: если причина неизвестна, опиши только факт.
 
 Ответь только JSON-объектом без пояснений и без markdown, строго в формате:
-{"antidriver": {"name": "...", "why": "..."}, "driver": {"name": "...", "why": "..."} или null, "summary": "..."}
+{"antidriver": {"name": "...", "why": "..."} или null, "driver": {"name": "...", "why": "..."} или null, "summary": "..."}
 
 Данные:
 """
@@ -129,7 +132,7 @@ def validate_conclusion(answer):
 
     if not isinstance(answer, dict) or set(answer) != {"antidriver", "driver", "summary"}:
         raise UpstreamFailed("schema")
-    if not factor(answer["antidriver"]) or not (answer["driver"] is None or factor(answer["driver"])):
+    if not all(answer[key] is None or factor(answer[key]) for key in ("antidriver", "driver")):
         raise UpstreamFailed("schema")
     if not isinstance(answer["summary"], str):
         raise UpstreamFailed("schema")

@@ -1,38 +1,51 @@
-import { damageOf } from './antidrivers.js';
 import { ABOVE, BELOW } from './anomalies.js';
-import { breakdown } from './breakdown.js';
+import { decomposeVocChange } from './impact.js';
 import { compareKeys } from './metrics.js';
-import { isVolumeRise, sortInsights } from './insights.js';
+import { ignoredCauseKey } from './analytical-causes.js';
+import { breakdown, UNLABELLED } from './breakdown.js';
 
-/** Damage за весь выбранный срез; аномалии — дневные, из того же расчёта, что календарь, и без роста числа оценок, как в нём (R-51). */
-/* Одна ключевая причина на группу (J-07): «Снижение» — максимальный ущерб, без него — аномалия */
-export function buildConclusion(current, project, events = [], limit = 1) {
+const EPSILON = 1e-12;
+
+/** J-12: оба направления — итоговый вклад D-10 за один и тот же период сравнения. */
+export function periodFactors(previous, current, project, label = (_dimension, key) => key) {
+  const decomposition = decomposeVocChange(previous, current, project);
+  // Один факт с несколькими кодами одной подписи учитывается в объёме и среднем только один раз.
+  const namedKeys = row => {
+    const keys = project(row) ?? [];
+    return [...new Set((keys.length ? keys : [UNLABELLED]).map(key =>
+      label('trigger', key === null || key === undefined || String(key).trim() === '' ? UNLABELLED : key)))];
+  };
+  const before = new Map(breakdown(previous, namedKeys).map(group => [group.key, group]));
+  const after = new Map(breakdown(current, namedKeys).map(group => [group.key, group]));
+  const byName = new Map();
+  for (const factor of decomposition.contributions) {
+    if (ignoredCauseKey('trigger', factor.key, label)) continue;
+    const name = label('trigger', factor.key);
+    const existing = byName.get(name);
+    if (existing) {
+      existing.impact += factor.impact;
+      existing.markEffect += factor.markEffect;
+      existing.mixEffect += factor.mixEffect;
+    } else byName.set(name, { key: factor.key, name, impact: factor.impact,
+      markEffect: factor.markEffect, mixEffect: factor.mixEffect,
+      ratings: after.get(name)?.mentions ?? 0, previousRatings: before.get(name)?.mentions ?? 0,
+      voc: after.get(name)?.voc ?? null, previousVoc: before.get(name)?.voc ?? null,
+    });
+  }
+  const factors = [...byName.values()].filter(({ impact }) => Math.abs(impact) > EPSILON);
+  const strongest = (left, right) => Math.abs(right.impact) - Math.abs(left.impact) || compareKeys(left.name, right.name);
+  return { ...decomposition,
+    positive: factors.filter(({ impact }) => impact > 0).sort(strongest),
+    negative: factors.filter(({ impact }) => impact < 0).sort(strongest),
+  };
+}
+
+export function buildConclusion(current, previous, project, label, limit = 1) {
   const capacity = Math.max(1, Math.min(3, Math.trunc(limit) || 1));
-  const ranked = breakdown(current, project)
-    .map((group) => ({ ...group, damage: damageOf(group, current.length) }))
-    .sort((a, b) => Math.abs(a.damage) - Math.abs(b.damage) || b.mentions - a.mentions || compareKeys(a.key, b.key));
-  const minimum = ranked.length ? Math.abs(ranked[0].damage) : null;
-  const maximum = ranked.length ? Math.abs(ranked.at(-1).damage) : null;
-  const equalDamage = minimum !== null && Math.abs(maximum - minimum) < 1e-12;
-  const positive = ranked.filter((item) => Math.abs(Math.abs(item.damage) - minimum) < 1e-12)
-    .slice(0, equalDamage && maximum > 0 ? 0 : capacity);
-  const negative = ranked.filter((item) => maximum > 0 && Math.abs(Math.abs(item.damage) - maximum) < 1e-12)
-    .slice(0, capacity);
-  const prioritized = sortInsights(events.filter((event) => !isVolumeRise(event)), 'influence');
-  const minimumFactors = positive.filter(({ damage }) => damage < 0)
-    .map((factor) => ({ factor, kind: 'minimum' }));
-  const maximumFactors = negative.map((factor) => ({ factor, kind: equalDamage ? 'equal' : 'maximum' }));
-  const factors = [maximumFactors[0], minimumFactors[0], ...maximumFactors.slice(1), ...minimumFactors.slice(1)]
-    .filter(Boolean);
-  const groups = [ABOVE, BELOW].map((direction) => {
-    const matchingEvents = prioritized.filter((event) => event.direction === direction).map((event) => ({ event }));
-    const reserved = capacity > 1 ? Math.min(1, matchingEvents.length) : 0;
-    const damageItems = direction === BELOW ? factors.slice(0, capacity - reserved) : [];
-    const items = [...damageItems, ...matchingEvents].slice(0, capacity);
-    /* Тон группы задал заказчик (J-07): «Рост» — зелёный, «Снижение» — красный */
-    const tone = direction === ABOVE ? 'positive' : 'negative';
-    return { direction, tone, items };
-  }).filter(({ items }) => items.length);
-  const selectedEvents = groups.flatMap(({ items }) => items.flatMap(({ event }) => event ? [event] : []));
-  return { positive, negative, equalDamage, groups, events: selectedEvents, anomalies: prioritized.length };
+  const result = periodFactors(previous, current, project, label);
+  const groups = [
+    { direction: ABOVE, tone: 'positive', items: result.positive.slice(0, capacity).map(factor => ({ factor })) },
+    { direction: BELOW, tone: 'negative', items: result.negative.slice(0, capacity).map(factor => ({ factor })) },
+  ].filter(({ items }) => items.length);
+  return { ...result, groups };
 }

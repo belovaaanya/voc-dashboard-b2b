@@ -32,8 +32,7 @@
 
 .heatmap {
   width: max-content;
-  min-width: 100%;
-  border-spacing: var(--space-1) var(--space-2);
+  border-spacing: 2px;
 }
 
 .heatmap th,
@@ -91,9 +90,42 @@
   font: var(--type-caption);
 }
 
+.heatmap-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-start: var(--space-2);
+}
+
+.heatmap-pagination__status {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+}
+
+.heatmap-more {
+  padding: var(--space-2) var(--space-4);
+  border: var(--hairline) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
+  color: var(--color-text-secondary);
+  font: var(--type-caption-strong);
+  cursor: pointer;
+}
+
+.heatmap-more:hover,
+.heatmap-more:focus-visible {
+  border-color: var(--color-border-strong);
+  background: var(--control-raised-hover);
+  color: var(--color-text-strong);
+}
+
 /* Ячейка — pill с рамкой цвета тона и заливкой, темнеющей книзу (Figma 3204:3046): один вид во всех режимах подсветки */
 .heatmap-cell {
   display: inline-grid;
+  vertical-align: middle;
   width: var(--heatmap-cell-width);
   min-height: var(--space-8);
   place-content: center;
@@ -122,6 +154,11 @@
 .heatmap-cell--good {
   --cell-rim: color-mix(in srgb, var(--color-positive) var(--tone-rim), transparent);
   background-color: color-mix(in srgb, var(--color-heat-good-max) var(--heat-strength, 0%), var(--color-scale-good));
+}
+
+/* J-13: ниже Q75 знак остаётся в рамке, цветной заливки нет. */
+.heatmap-cell--muted {
+  background-color: transparent;
 }
 
 .heatmap-cell--empty {

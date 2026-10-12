@@ -131,17 +131,17 @@
 
   /* Подсветка страницы: мягкие пятна тонов дашборда, под стеклом карточек они дают глубину, а не цвет */
   --page-ambient:
-    radial-gradient(960px 680px at 10% 16%, rgba(45, 218, 147, 0.055), transparent 70%),
+    radial-gradient(960px 680px at 10% 16%, rgba(255, 255, 255, 0.055), transparent 70%),
     radial-gradient(880px 760px at 94% 30%, rgba(177, 140, 255, 0.045), transparent 70%),
     radial-gradient(1040px 800px at 32% 60%, rgba(255, 55, 107, 0.03), transparent 70%),
-    radial-gradient(960px 720px at 84% 88%, rgba(45, 218, 147, 0.035), transparent 70%);
+    radial-gradient(960px 720px at 84% 88%, rgba(255, 255, 255, 0.035), transparent 70%);
 
   /*
     Жидкое стекло всплывающих окон (R-50): тёмная заливка, умеренное размытие и насыщение фона,
-    светлая кромка, блик сверху и тень уровня 2. Плотность заливки держит AA текста и над светлым фоном
+    светлая кромка, блик сверху и тень уровня 2. J-14: прозрачная заливка 62%; brightness в .glass сохраняет контраст над светлым фоном
   */
   --glass-tint: #15171C;
-  --glass-opacity: 82%;
+  --glass-opacity: 62%;
   --glass-fill: color-mix(in srgb, var(--glass-tint) var(--glass-opacity), transparent);
   /* Без backdrop-filter и при prefers-reduced-transparency — тот же тон, каким стекло выглядит над карточкой */
   --glass-fill-solid: color-mix(in srgb, var(--glass-tint) var(--glass-opacity), var(--color-surface));

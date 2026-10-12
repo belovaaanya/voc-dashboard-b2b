@@ -1,13 +1,13 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
 import { ABOVE, BELOW } from '../anomalies.js';
-import { buildConclusion } from '../conclusions.js';
+import { buildConclusion, periodFactors } from '../conclusions.js';
 import { DIMENSIONS } from '../dimensions.js';
 import { element } from '../dom.js';
 import { icon } from '../icons.js';
-import { formatDate, formatImpact } from '../format.js';
+import { formatCount, formatDate, formatImpact, formatVoc } from '../format.js';
+import { closeHoverTooltip, hoverTooltip } from '../components/hover-tooltip.js';
 import { roundImpact } from '../round.js';
-import { buildConclusionPayload, conclusionKey, llm } from '../llm-conclusion.js';
-import { insightText, insightsOf, noAnomaliesText } from './insights.js';
+import { buildConclusionPayload, conclusionKey, isConclusion, llm } from '../llm-conclusion.js';
 
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
 
@@ -19,7 +19,7 @@ function directionIcon(name) {
 }
 
 /*
-  Строка — 3–10 слов без прокрутки (J-07): тип цветом группы и причина. Тип
+  Строка — 3–10 слов без прокрутки (J-07): тип по знаку итогового вклада (J-12) и причина. Тип
   начинается с «Рост» / «Снижение», поэтому отдельной подписи группы нет; числа и дата — в подсказке
 */
 function causeInsight(lead, subject) {
@@ -28,20 +28,23 @@ function causeInsight(lead, subject) {
   return item;
 }
 
-function factorInsight(kind, factor, context) {
-  const name = context.label('trigger', factor.key);
-  const prefix = kind === 'minimum' ? 'Минимальный ущерб' : kind === 'equal' ? 'Одинаковый ущерб' : 'Максимальный ущерб';
-  const item = causeInsight('Снижение VOC', name);
-  item.title = `${prefix}: ${name} · Damage: ${formatImpact(roundImpact(factor.damage))}`;
+function factorInsight(direction, factor, context) {
+  const item = causeInsight(direction === ABOVE ? 'Рост VOC' : 'Снижение VOC', factor.name);
+  item.title = factorLines(factor, context).join('\n');
   return item;
 }
 
-function eventInsight(event, context) {
-  const text = insightText(event, context);
-  const subject = event.dimension === 'channel' ? formatDate(event.date) : context.label(event.dimension, event.key);
-  const item = causeInsight(text.title, subject);
-  item.title = `${formatDate(event.date)} · ${text.title} · ${event.dimension === 'channel' ? 'Выбранный срез' : context.label(event.dimension, event.key)} · ${text.value} · ${text.detail}`;
-  return item;
+function factorLines(factor, context) {
+  const before = context.previousPeriod;
+  const previous = before ? `${formatDate(before.from)}–${formatDate(before.to)}` : 'предыдущий аналогичный период';
+  const scope = Object.values(context.state.filters ?? {}).some(values => values?.length) ? 'выбранный срез канала' : 'канал';
+  return [factor.name,
+    `Вклад в ΔVOC: ${formatImpact(roundImpact(factor.impact))} (${scope} ${context.state.channel ?? ''})`,
+    `Оценок: ${formatCount(factor.ratings)} (было ${formatCount(factor.previousRatings)})`,
+    `VOC параметра: ${formatVoc(factor.voc)} (было ${formatVoc(factor.previousVoc)})`,
+    `Эффект оценок: ${formatImpact(roundImpact(factor.markEffect))}; структуры: ${formatImpact(roundImpact(factor.mixEffect))}`,
+    `${formatDate(context.period.from)}–${formatDate(context.period.to)} к ${previous}`,
+  ];
 }
 
 function summaryRow(group, context) {
@@ -53,24 +56,23 @@ function summaryRow(group, context) {
   row.setAttribute('aria-label', caption);
   const copy = element('div', 'summary-row__text');
   const list = element('ul', 'summary-group');
-  for (const { factor, kind, event } of items) {
-    list.append(factor ? factorInsight(kind, factor, context) : eventInsight(event, context));
-  }
+  for (const { factor } of items) list.append(factorInsight(direction, factor, context));
   copy.append(list);
   row.append(directionIcon(direction === ABOVE ? 'trend-up' : 'trend-down'), copy);
+  const lines = items.flatMap(({ factor }) => factorLines(factor, context));
+  hoverTooltip(row, lines);
+  for (const item of list.children) item.removeAttribute('title');
   return row;
 }
 
 function renderComputed(block, context, { llmNote = false } = {}) {
   const project = (row) => TRIGGER.values(row, context.reference);
-  const conclusion = buildConclusion(context.slice, project, insightsOf(context));
+  const conclusion = buildConclusion(context.slice, context.previousSlice ?? [], project, context.label);
   const list = element('div', 'summary-list');
   for (const group of conclusion.groups) list.append(summaryRow(group, context));
-  if (!conclusion.anomalies) {
-    const [caption, detail] = noAnomaliesText(context);
-    const note = element('p', 'summary-note', caption);
-    note.title = detail;
-    list.append(note);
+  if (!conclusion.groups.length) {
+    list.append(element('p', 'summary-note', conclusion.delta === null
+      ? 'Нет данных предыдущего периода' : 'Нет факторов изменения VOC'));
   }
   /* Источник — в шапке, а не строкой тела: вывод помещается без прокрутки (J-07) */
   block.setHead({ ai: false, note: llmNote ? sourceNote() : undefined });
@@ -88,7 +90,7 @@ function sourceNote() {
 }
 
 /* Строки LLM: антидрайвер — вниз и негатив, драйвер — вверх и позитив (Figma 3204:2849) */
-function llmRow({ caption, direction, tone, factor }) {
+function llmRow({ caption, direction, tone, factor, evidence, context }) {
   const row = element('div', `summary-row tone--${tone}`);
   row.setAttribute('tabindex', '0');
   row.setAttribute('role', 'group');
@@ -99,13 +101,19 @@ function llmRow({ caption, direction, tone, factor }) {
   const copy = element('div', 'summary-row__text');
   copy.append(item);
   row.append(directionIcon(direction === ABOVE ? 'trend-up' : 'trend-down'), copy);
+  hoverTooltip(row, [...factorLines(evidence, context), factor.why]);
+  item.removeAttribute('title');
   return row;
 }
 
-function renderLlm(block, answer) {
+function renderLlm(block, answer, context) {
+  const project = row => TRIGGER.values(row, context.reference);
+  const evidence = periodFactors(context.previousSlice ?? [], context.slice, project, context.label);
   const list = element('div', 'summary-list');
-  list.append(llmRow({ caption: 'Ключевой антидрайвер', direction: BELOW, tone: 'negative', factor: answer.antidriver }));
-  if (answer.driver) list.append(llmRow({ caption: 'Ключевой драйвер', direction: ABOVE, tone: 'positive', factor: answer.driver }));
+  if (answer.antidriver) list.append(llmRow({ caption: 'Ключевой антидрайвер', direction: BELOW, tone: 'negative', factor: answer.antidriver,
+    evidence: evidence.negative.find(factor => factor.name === answer.antidriver.name), context }));
+  if (answer.driver) list.append(llmRow({ caption: 'Ключевой драйвер', direction: ABOVE, tone: 'positive', factor: answer.driver,
+    evidence: evidence.positive.find(factor => factor.name === answer.driver.name), context }));
   block.setHead({ ai: true });
   block.setContent(list);
 }
@@ -133,6 +141,7 @@ function cancelRequest(block) {
 }
 
 export function renderConclusion(block, context) {
+  closeHoverTooltip();
   block.setHead();
   block.element?.querySelector('.card__body')?.classList.add('scroll-area');
   if (context.slice.length === 0) {
@@ -142,6 +151,11 @@ export function renderConclusion(block, context) {
   }
   const client = context.llm ?? llm;
   const payload = buildConclusionPayload(context);
+  if (payload.voc.previous === null || (!payload.antidrivers.length && !payload.drivers.length)) {
+    cancelRequest(block);
+    renderComputed(block, context);
+    return;
+  }
   const key = conclusionKey(payload);
   const inFlight = requests.get(block);
   if (inFlight?.key === key) {
@@ -151,7 +165,8 @@ export function renderConclusion(block, context) {
   cancelRequest(block);
   const cached = client.cached(payload);
   if (cached) {
-    renderLlm(block, cached);
+    if (isConclusion(cached, payload)) renderLlm(block, cached, context);
+    else renderComputed(block, context, { llmNote: true });
     return;
   }
   if (client.knownAvailability() === false) {
@@ -164,7 +179,8 @@ export function renderConclusion(block, context) {
   block.setState(LOADING, skeleton());
   client.fetchConclusion(payload, { signal })
     .then((answer) => {
-      if (!signal.aborted) renderLlm(block, answer);
+      if (!isConclusion(answer, payload)) throw new Error('llm-evidence');
+      if (!signal.aborted) renderLlm(block, answer, request.context);
     })
     .catch(() => {
       if (signal.aborted) return;

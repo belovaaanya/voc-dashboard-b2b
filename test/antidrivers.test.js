@@ -13,7 +13,7 @@ import {
   highlightHeatmap,
   highlightModes,
   planDeviation,
-  rankAntidrivers,
+  frequentElements,
   rankCategories,
 } from '../site/js/antidrivers.js';
 import { UNLABELLED } from '../site/js/breakdown.js';
@@ -23,44 +23,27 @@ import { rating } from './helpers/ratings.js';
 const byOperations = (row) => row.operations;
 const on = (appealDate, mark, operations) => rating({ appeal_date: appealDate, mark, operations });
 
-test('ANTI-1 ranking SHOULD contain only negative contributions when antidrivers exist', () => {
-  const previous = [on('2026-04-01', 5, ['Выписка']), on('2026-04-01', 5, ['Платежи'])];
-  const current = [on('2026-05-01', 1, ['Выписка']), on('2026-05-01', 5, ['Платежи'])];
-
-  const ranking = rankAntidrivers(previous, current, byOperations);
-
-  assert.equal(ranking.hasAntidrivers, true);
-  assert.deepEqual(ranking.items.map(({ key }) => key), ['Выписка']);
-  assert.ok(ranking.items.every(({ impact }) => impact < 0));
+test('J-11 frequency counts unique ratings per key even with multiple operations or duplicate facts', () => {
+  const multi = on('2026-05-01', 5, ['A', 'A', 'B']);
+  const current = [multi, { ...multi }, on('2026-05-01', 1, ['A']), on('2026-05-01', 1, ['Rare'])];
+  const ranked = frequentElements(current, byOperations);
+  assert.deepEqual(ranked.map(({ key, mentions }) => [key, mentions]), [['A', 2], ['B', 1], ['Rare', 1]]);
+  assert.equal(ranked[0].voc, 3, 'frequency does not depend on the average mark');
 });
 
-test('ANTI-1 ranking SHOULD name the no-antidriver case without relabelling positive impact', () => {
-  const previous = [on('2026-04-01', 4, ['Выписка']), on('2026-04-01', 4, ['Платежи'])];
-  const current = [on('2026-05-01', 5, ['Выписка']), on('2026-05-01', 5, ['Платежи'])];
-
-  const ranking = rankAntidrivers(previous, current, byOperations);
-
-  assert.equal(ranking.hasAntidrivers, false);
-  assert.equal(ranking.items.length, 2);
-  assert.ok(ranking.items.every(({ impact }) => impact > 0));
+test('J-11 projecting several triggers to one product counts the rating once', () => {
+  const current = [on('2026-05-01', 3, ['T1', 'T2']), on('2026-05-01', 5, ['T3'])];
+  const project = row => row.operations.map(key => key === 'T3' ? 'B' : 'A');
+  assert.deepEqual(frequentElements(current, project).map(({ key, mentions }) => [key, mentions]), [['A', 1], ['B', 1]]);
+  assert.deepEqual(frequentElements([], project), []);
 });
 
-test('ANTI-1 ranking SHOULD keep zero contributions out of the positive fallback', () => {
-  const previous = [on('2026-04-01', 4, ['Выписка']), on('2026-04-01', 4, ['Платежи'])];
-  const current = [on('2026-05-01', 4, ['Выписка']), on('2026-05-01', 4, ['Платежи'])];
-
-  const ranking = rankAntidrivers(previous, current, byOperations);
-
-  assert.equal(ranking.delta, 0);
-  assert.equal(ranking.hasAntidrivers, false);
-  assert.deepEqual(ranking.items, []);
-});
-
-test('ANTI-2 ranking SHOULD stay empty when either comparison period has no data', () => {
-  const ranking = rankAntidrivers([], [on('2026-05-01', 2, ['Выписка'])], byOperations);
-
-  assert.equal(ranking.delta, null);
-  assert.deepEqual(ranking.items, []);
+test('J-11 frequency excludes ignored keys and labels while keeping the facts', () => {
+  const current = [on('2026-05-01', 1, ['P', 'Не дозвонились', 'Valid'])];
+  const label = (_dimension, key) => key === 'P' ? 'Не дозвонились' : key;
+  assert.equal(frequentElements(current, byOperations).length, 2, 'positive control: P remains without its label');
+  assert.deepEqual(frequentElements(current, byOperations, label).map(({ key }) => key), ['Valid']);
+  assert.equal(current.length, 1);
 });
 
 test('ANTI-3 heatmap SHOULD use unique ratings per key and keep empty intervals', () => {
@@ -231,7 +214,7 @@ test('ANTI-15 ДКО damage SHOULD be share × (slice VOC − category VOC) in t
   assert.equal(a[2].damage, null);
 });
 
-test('ANTI-15 ДКО rows SHOULD be ranked by damage over the whole period, top five', () => {
+test('J-11 ДКО rows SHOULD be ranked by complaint frequency over the whole period, top ten', () => {
   /* VOC среза 29 / 9: частая мягкая категория уступает редкой тяжёлой, а по (5 − VOC) была бы первой */
   const rows = [
     ...Array.from({ length: 6 }, () => rated('2026-05-01', 3, 'Частая')),
@@ -241,14 +224,14 @@ test('ANTI-15 ДКО rows SHOULD be ranked by damage over the whole period, top 
   ];
   const ranked = rankCategories(rows);
 
-  assert.deepEqual(ranked.map(({ key }) => key), ['Тяжёлая', 'Частая', 'Мягкая']);
-  near(ranked[0].damage, 5 / 18);
-  near(ranked[1].damage, 1 / 6);
-  near(ranked[2].damage, -2 / 9);
-  assert.deepEqual(ranked.map(({ complaints }) => complaints), [1, 6, 1]);
+  assert.deepEqual(ranked.map(({ key }) => key), ['Частая', 'Мягкая', 'Тяжёлая']);
+  near(ranked[0].damage, 1 / 6);
+  near(ranked[1].damage, -2 / 9);
+  near(ranked[2].damage, 5 / 18);
+  assert.deepEqual(ranked.map(({ complaints }) => complaints), [6, 1, 1]);
 
   const many = ['К1', 'К2', 'К3', 'К4', 'К5', 'К6'].map((key, index) => rated('2026-05-01', 1 + (index % 4), key));
-  assert.equal(rankCategories(many).length, 5);
+  assert.equal(rankCategories(many).length, 6);
   assert.deepEqual(rankCategories([rated('2026-05-01', 1, null)]), []);
 });
 

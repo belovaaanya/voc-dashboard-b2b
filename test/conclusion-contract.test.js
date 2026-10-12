@@ -26,14 +26,14 @@ test('SUM-4 positive control: missing renderer MUST fail the registry guard', ()
   assert.throws(() => assertSummaryRenderer(MAIN.replace(/render: renderConclusion/, 'render: missing')));
 });
 
-test('SUM-5 renderer SHOULD use shared damage and actual slice anomalies', () => {
+test('SUM-5 renderer SHOULD use shared period contribution and actual comparison slices', () => {
   const source = read('site/js/blocks/conclusion.js');
   assert.match(source, /buildConclusion/);
   assert.match(source, /DIMENSIONS/);
   assert.match(source, /context\.label/);
   assert.match(source, /formatImpact/);
-  assert.match(source, /insightsOf\(context\)/);
-  assert.doesNotMatch(source, /context\.previousSlice/);
+  assert.match(source, /context\.previousSlice/);
+  assert.doesNotMatch(source, /insightsOf|damageOf/);
   assert.doesNotMatch(source, /\.filter\(|\.reduce\(|\.mark\b|toFixed|Intl\.|toLocaleString/);
   assert.doesNotMatch(source, /АЗОН|Лояльност|Выписк|Платеж/);
 });
@@ -57,16 +57,17 @@ test('SUM-6 positive control: solid accent tile MUST fail the Figma composition 
 /* Высоту верхней строки задают плитки метрик: вывод прокручивается в своей карточке (D-55, J-03) */
 const summaryIsBounded = (html, css, js, distribution) => {
   assert.match(html, /class="column column--bounded" id="rail-top"/);
+  assert.match(read('site/css/shell.css'), /#rail-top\s*\{[^}]*contain:\s*none/s);
   assert.match(css, /\.column--bounded > \.card--summary \.card__body\s*\{[^}]*overflow-y:\s*auto/s);
   assert.match(js, /classList\.add\('scroll-area'\)/);
   assert.match(distribution, /\.column--bounded > \.card--distribution\s*\{[^}]*flex-shrink:\s*0/s);
 };
 
-test('J-03 rail-top SHOULD NOT stretch the metric tiles: summary scrolls, distribution keeps its height', () => {
+test('J-14 rail-top minimum contributes to row height; summary scroll guard remains', () => {
   summaryIsBounded(read('site/index.html'), read('site/css/blocks/conclusion.css'), read('site/js/blocks/conclusion.js'), read('site/css/blocks/distribution.css'));
 });
 
-test('J-03 positive control: a rail-top that grows the row MUST fail', () => {
+test('J-14 positive control: missing scroll and distribution guards MUST fail', () => {
   const args = [read('site/index.html'), read('site/css/blocks/conclusion.css'), read('site/js/blocks/conclusion.js'), read('site/css/blocks/distribution.css')];
   assert.throws(() => summaryIsBounded(args[0].replace('class="column column--bounded" id="rail-top"', 'class="column" id="rail-top"'), ...args.slice(1)));
   assert.throws(() => summaryIsBounded(args[0], args[1].replace(/overflow-y:\s*auto;/, ''), args[2], args[3]));

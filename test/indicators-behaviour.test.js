@@ -102,9 +102,10 @@ test('D-52 шаг sparkline — самый мелкий, при котором �
   for (const [from, to, scale] of cases) assert.equal(sparklineScale({ from, to }), scale, `${from}–${to}`);
 });
 
-test('D-52 тренд топа проблем — не мельче месяца, heatmap — шагом графика', () => {
+test('D-52 тренд топа проблем — не мельче месяца; J-13 heatmap имеет ручной масштаб', () => {
   const antidrivers = read('site/js/blocks/antidrivers.js');
-  assert.match(antidrivers, /const scale = recommendedScale\(viewContext\.period\)/);
+  assert.match(antidrivers, /const scale = selectedHeatmapScale \?\?/);
+  assert.match(antidrivers, /recommendedScale\(viewContext\.period\)/);
   assert.match(antidrivers, /buildHeatmap\([^\n]*\bscale\b/);
   assert.match(antidrivers, /buildCategoryHeatmap\([^\n]*\bscale\b/);
 });

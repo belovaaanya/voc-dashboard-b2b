@@ -59,7 +59,7 @@
 
 .distribution-row--4 .distribution-row__fill,
 .distribution-row--5 .distribution-row__fill {
-  background: var(--color-positive);
+  background: var(--color-text-secondary);
 }
 
 /* Вывод — по содержимому, остаток высоты рейла забирает распределение: строки оценок расходятся по высоте, а не оставляют пустоту под выводом (D-55, J-09) */

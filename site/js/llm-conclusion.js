@@ -5,9 +5,9 @@
  */
 
 import { damageOf } from './antidrivers.js';
-import { breakdown } from './breakdown.js';
+import { breakdown, UNLABELLED } from './breakdown.js';
 import { DIMENSIONS } from './dimensions.js';
-import { decomposeVocChange } from './impact.js';
+import { periodFactors } from './conclusions.js';
 import { sortInsights } from './insights.js';
 import { DIMENSION_CAPTION, insightsOf } from './blocks/insights.js';
 
@@ -64,33 +64,22 @@ function filtersOf({ state, label }) {
 export function buildConclusionPayload(context) {
   const { slice, previousSlice = [], period, state, label, reference } = context;
   const project = (row) => TRIGGER.values(row, reference);
-  const name = (key) => label('trigger', key);
-  const decomposition = decomposeVocChange(previousSlice, slice, project);
-  const contributionOf = new Map(decomposition.contributions.map(({ key, impact }) => [key, impact]));
-
-  const antidrivers = breakdown(slice, project)
-    .map((group) => ({ group, damage: damageOf(group, slice.length) }))
-    .filter(({ damage }) => damage < 0)
-    .sort((left, right) => left.damage - right.damage || right.group.mentions - left.group.mentions)
-    .slice(0, ANTIDRIVER_LIMIT)
-    .map(({ group, damage }) => ({
-      name: name(group.key),
-      damage: rounded(damage),
-      contribution: rounded(contributionOf.get(group.key) ?? null),
-      voc: rounded(group.voc),
-      ratings: group.mentions,
-    }));
-
-  const drivers = decomposition.contributions
-    .filter(({ impact }) => impact > 0)
-    .sort((left, right) => right.impact - left.impact)
-    .slice(0, DRIVER_LIMIT)
-    .map(({ key, impact, currentLevel, previousLevel }) => ({
-      name: name(key),
-      contribution: rounded(impact),
-      voc: rounded(currentLevel),
-      previousVoc: rounded(previousLevel),
-    }));
+  const decomposition = periodFactors(previousSlice, slice, project, label);
+  const byName = row => {
+    const keys = project(row);
+    return [...new Set((keys.length ? keys : [UNLABELLED]).map(key =>
+      label('trigger', key === null || key === undefined || String(key).trim() === '' ? UNLABELLED : key)))];
+  };
+  const current = new Map(breakdown(slice, byName).map(group => [group.key, group]));
+  const before = new Map(breakdown(previousSlice, byName).map(group => [group.key, group]));
+  const antidrivers = decomposition.negative.slice(0, ANTIDRIVER_LIMIT).map(({ name, impact }) => {
+    const group = current.get(name);
+    return { name, damage: group ? rounded(damageOf(group, slice.length)) : null,
+      contribution: rounded(impact), voc: rounded(group?.voc), ratings: group?.mentions ?? 0 };
+  });
+  const drivers = decomposition.positive.slice(0, DRIVER_LIMIT).map(({ name, impact }) => ({
+    name, contribution: rounded(impact), voc: rounded(current.get(name)?.voc), previousVoc: rounded(before.get(name)?.voc),
+  }));
 
   return {
     channel: state.channel ?? null,
@@ -105,8 +94,16 @@ export function buildConclusionPayload(context) {
 
 const isFactor = (value) => typeof value?.name === 'string' && value.name.trim() !== '' && typeof value?.why === 'string';
 
-export function isConclusion(answer) {
-  return isFactor(answer?.antidriver) && (answer.driver === null || isFactor(answer.driver)) && typeof answer.summary === 'string';
+export function isConclusion(answer, payload) {
+  if (!answer || !['antidriver', 'driver'].every(key => answer[key] === null || isFactor(answer[key]))
+    || typeof answer.summary !== 'string') return false;
+  if (answer.antidriver && answer.driver && answer.antidriver.name === answer.driver.name) return false;
+  if (payload?.antidrivers && payload?.drivers) {
+    return [['antidriver', 'antidrivers'], ['driver', 'drivers']].every(([key, input]) =>
+      payload[input].length ? answer[key] !== null && payload[input].some(factor => factor.name === answer[key].name)
+        : answer[key] === null);
+  }
+  return true;
 }
 
 export const conclusionKey = (payload) => JSON.stringify(payload);
@@ -146,7 +143,7 @@ export function createLlmClient(fetchImpl = (...args) => globalThis.fetch(...arg
       });
       if (!response.ok) throw new Error(`llm-${response.status}`);
       const answer = await response.json();
-      if (!isConclusion(answer)) throw new Error('llm-schema');
+      if (!isConclusion(answer, payload)) throw new Error('llm-schema');
       return answer;
     } finally {
       clearTimeout(timer);

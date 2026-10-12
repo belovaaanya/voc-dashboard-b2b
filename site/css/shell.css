@@ -37,7 +37,7 @@ body {
 }
 
 :focus-visible {
-  outline: var(--focus-ring) solid var(--color-positive);
+  outline: var(--focus-ring) solid var(--color-text-strong);
   outline-offset: 2px;
 }
 
@@ -82,6 +82,11 @@ body {
 /* Колонка не задаёт высоту строки, её задаёт соседняя: длинный список прокручивается в своей карточке, а не двигает соседей (D-55) */
 .column--bounded {
   contain: size;
+}
+
+/* J-14: минимум верхнего рейла участвует в высоте строки, иначе оценки выходят под календарь. */
+#rail-top {
+  contain: none;
 }
 
 .column--bounded > .card,
@@ -754,8 +759,8 @@ body {
   border: var(--divider-width) solid var(--glass-edge);
   background: var(--glass-sheen), var(--glass-fill);
   box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur) brightness(55%);
+  backdrop-filter: var(--glass-blur) brightness(55%);
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

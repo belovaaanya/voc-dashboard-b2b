@@ -262,6 +262,11 @@ class ConclusionEndpointTest(unittest.TestCase):
         with urlopen(Request(f"{self.url}/{name}", headers=headers or {}), timeout=5) as response:
             return response.read()
 
+    def test_local_static_files_are_not_cached(self):
+        with urlopen(f"{self.url}/index.html", timeout=5) as response:
+            self.assertEqual(response.headers.get("Cache-Control"), "no-store")
+            self.assertEqual(response.read(), b"synthetic-page")
+
     def assert_private(self, text):
         self.assertNotIn("SECRET-SENTINEL", text)
         self.assertNotIn("Отправка платежа", text)

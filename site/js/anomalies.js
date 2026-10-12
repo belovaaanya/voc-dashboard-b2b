@@ -4,7 +4,8 @@
  */
 
 import { breakdown, UNLABELLED } from './breakdown.js';
-import { annotationValues } from './annotations.js';
+import { complaintValues, categoryValues, ignoredCauseKey } from './analytical-causes.js';
+import { createLabels } from './labels.js';
 import { DIMENSIONS, osName } from './dimensions.js';
 import { MARKS, voc } from './metrics.js';
 import { planFor, planForSlice, planStatus } from './plan.js';
@@ -44,9 +45,9 @@ const SLICES = [
 export const ANOMALY_TRACKS = [
   ...SLICES.map((slice) => ({ ...slice, metric: VOC_METRIC, range: VOC_RANGE })),
   ...SLICES.map((slice) => ({ ...slice, metric: FREQUENCY_METRIC, range: FREQUENCY_RANGE })),
-  { metric: FREQUENCY_METRIC, dimension: 'problem_type', project: (row) => annotationValues(row, 'problem_type'), range: FREQUENCY_RANGE },
-  { metric: FREQUENCY_METRIC, dimension: 'problem', project: (row) => annotationValues(row, 'problem'), range: FREQUENCY_RANGE },
-  { metric: FREQUENCY_METRIC, dimension: 'category', project: (row) => [row.category], range: FREQUENCY_RANGE },
+  { metric: FREQUENCY_METRIC, dimension: 'problem_type', project: (row, reference) => complaintValues(row, 'problem_type', reference), range: FREQUENCY_RANGE },
+  { metric: FREQUENCY_METRIC, dimension: 'problem', project: (row, reference) => complaintValues(row, 'problem', reference), range: FREQUENCY_RANGE },
+  { metric: FREQUENCY_METRIC, dimension: 'category', project: categoryValues, range: FREQUENCY_RANGE },
 ];
 
 /** Праздники не учитываются: производственного календаря в выгрузке нет. */
@@ -146,12 +147,14 @@ export function detectAnomalies({
   const span = window ?? ANOMALY_WINDOW_DAYS;
 
   const anomalies = [];
+  const label = createLabels(reference);
   for (const track of tracks) {
     const project = (row) => track.project(row, reference);
     const groupsByDay = days.map((day) => new Map(breakdown(rowsByDay.get(day), project).map((group) => [group.key, group])));
     const membersByDay = days.map((day) => membersOf(rowsByDay.get(day), project, rowIndex));
     const keys = new Set(groupsByDay.flatMap((groups) => [...groups.keys()]));
     keys.delete(UNLABELLED);
+    for (const key of keys) if (ignoredCauseKey(track.dimension, key, label)) keys.delete(key);
 
     for (const key of keys) {
       const values = groupsByDay.map((groups) => valueOf(track.metric, groups.get(key)));
@@ -298,11 +301,11 @@ function valueOf(metric, group) {
 }
 
 /**
- * Плановый коридор описан парой (канал, сегмент), поэтому только для VOC канала и сегмента.
+ * J-14: единый план канала применяется к VOC всех разрезов, но не к частотности.
  * Разрез «канал» под фильтрами — это весь срез, и план для него выбирается как для карточки канала (`D-42`).
  */
 function planOf(reference, { track, channel, key, date, filters }, value) {
-  if (track.metric !== VOC_METRIC || !['channel', 'segment'].includes(track.dimension)) return { plan: null, planStatus: null };
+  if (track.metric !== VOC_METRIC) return { plan: null, planStatus: null };
   const plan = track.dimension === 'channel'
     ? planForSlice(reference?.plan, { channel: key, from: date, to: date, filters })
     : planFor(reference?.plan, { channel, segment: key, from: date, to: date, filters });

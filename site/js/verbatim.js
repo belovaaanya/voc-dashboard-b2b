@@ -1,5 +1,6 @@
 import { buildTimeSeries, sparklineScale } from './timeseries.js';
 import { annotationValues } from './annotations.js';
+import { complaintAnnotations, complaintValues, categoryValues } from './analytical-causes.js';
 import { osName } from './dimensions.js';
 
 export function validateVerbatim(verbatim) {
@@ -21,15 +22,15 @@ const commentFor = (items, row) => textOf(items[row.voc_ccode]?.client_comment);
  * каждому своему значению ровно один раз; оценка без категории негатива в разрез ДКО не входит.
  */
 /* ФО стоит и на похвале без проблемы: в «Топ проблем» — только ФО меток с проблемой */
-const complaintDomains = (row) => [...new Set((row.annotations?.length ? row.annotations : [row])
+const complaintDomains = (row, reference) => [...new Set(complaintAnnotations(row, reference)
   .filter((annotation) => textOf(annotation.problem))
   .map((annotation) => textOf(annotation.domain))
   .filter(Boolean))];
 
 export const PROBLEM_CUTS = {
-  problem: (row) => annotationValues(row, 'problem'),
-  domain: (row) => complaintDomains(row),
-  category: (row) => [textOf(row.category)].filter(Boolean),
+  problem: (row, reference) => complaintValues(row, 'problem', reference),
+  domain: complaintDomains,
+  category: categoryValues,
 };
 
 function groupByCut(rows, valuesOf) {
@@ -100,10 +101,11 @@ function cardOrder(mode) {
 }
 
 /** Карточки выбранного разреза: доля — от всех оценок среза, у любого разреза (R-49). */
-export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5 } = {}) {
+export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null } = {}) {
   const items = validateVerbatim(verbatim);
-  const valuesOf = PROBLEM_CUTS[cut];
-  if (!valuesOf) throw new Error(`Неизвестный разрез топа проблем: ${cut}`);
+  const cutValues = PROBLEM_CUTS[cut];
+  if (!cutValues) throw new Error(`Неизвестный разрез топа проблем: ${cut}`);
+  const valuesOf = (row) => cutValues(row, reference);
   if (!current.length) return [];
 
   const previousGroups = groupByCut(previous, valuesOf);

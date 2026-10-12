@@ -86,6 +86,18 @@ export function badgeNode(value, plan) {
   return badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone);
 }
 
+/** J-14: кольцо сегмента показывает выполнение плана, дельта остаётся отдельным сигналом. */
+export function planDotNode(value, plan) {
+  const status = planStatus(value, plan);
+  if (!status) return null;
+  const dot = statusDot(PLAN_BADGE[status].tone);
+  dot.title = PLAN_BADGE[status].caption;
+  dot.removeAttribute('aria-hidden');
+  dot.setAttribute('role', 'img');
+  dot.setAttribute('aria-label', PLAN_BADGE[status].caption);
+  return dot;
+}
+
 export function planCaptionNode(plan) {
   if (!plan) return null;
   return element('span', 'metric__meta', `План: ${formatVoc(plan.min)} - ${formatVoc(plan.max)}`);

@@ -11,7 +11,7 @@ import {
   highlightHeatmap,
   highlightModes,
   isBlankCell,
-  rankAntidrivers,
+  frequentElements,
   rankCategories,
 } from '../antidrivers.js';
 import { legendItem, legendList } from '../components/legend.js';
@@ -23,13 +23,31 @@ import { focusedContext } from '../focus.js';
 import { planForSlice } from '../plan.js';
 import { roundDelta, roundImpact, roundShare } from '../round.js';
 import { segmented } from '../components/segmented.js';
-import { recommendedScale } from '../timeseries.js';
+import { recommendedScale, SCALE_OPTIONS } from '../timeseries.js';
 
 /* Порядок разрезов — по перечню заказчика (R-48); `ДКО` — последним */
 const DIMENSION_KEYS = ['trigger', 'product', 'cp'];
 
 let selectedAntidriverDimension = DIMENSION_KEYS[0];
 let selectedHeatmapHighlight = HIGHLIGHT_NONE;
+let selectedHeatmapScale = null;
+const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
+
+const PAGE_SIZE = 10;
+const pagination = new WeakMap();
+
+/* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с десяти строк (J-11). */
+function pageFor(block, context) {
+  const filters = Object.entries(context.state.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, values]) => [key, [...values].sort()]);
+  const key = JSON.stringify([context.state.channel, context.period.from, context.period.to,
+    context.state.focus, selectedAntidriverDimension, filters]);
+  const previous = pagination.get(block);
+  if (previous?.key === key && previous.rows === context.rows && previous.reference === context.reference) return previous;
+  const page = { key, rows: context.rows, reference: context.reference, limit: PAGE_SIZE };
+  pagination.set(block, page);
+  return page;
+}
 
 const HIGHLIGHT_LABELS = {
   [HIGHLIGHT_NONE]: 'Без подсветки',
@@ -40,9 +58,9 @@ const HIGHLIGHT_LABELS = {
 
 const isCategoryCut = () => selectedAntidriverDimension === CATEGORY_CUT.key;
 
-function controls(block, context, dimensions, comparison) {
+function controls(block, context, dimensions) {
   const wrap = element('span', 'antidriver-controls');
-  if (context.state.focus) wrap.append(focusChip(context, comparison));
+  if (context.state.focus) wrap.append(focusChip(context));
   wrap.append(
     segmented({
       label: 'Разрез антидрайверов',
@@ -117,6 +135,7 @@ function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, vi
   const facts = heatmap.byCategory ? categoryCellFacts(cell) : elementCellFacts(cell, highlight);
   const tone = isBlankCell(heatmap, cell) ? 'empty' : highlight.tone;
   const node = element('span', tone ? `heatmap-cell heatmap-cell--${tone}` : 'heatmap-cell');
+  if (highlight.muted) node.classList.add('heatmap-cell--muted');
   if (highlight.tone) node.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
   node.append(element('span', 'heatmap-cell__value', facts.value));
   node.setAttribute('tabindex', '0');
@@ -182,13 +201,13 @@ function legendFor(columnPlans) {
   );
 }
 
-function heatmapView(context, heatmap, rerender) {
+function heatmapView(context, heatmap, rerender, calibration) {
   const view = element('div', 'antidriver-heatmap');
   view.id = 'antidrivers-heatmap';
   const columnPlans = heatmap.columns.map(({ from, to }) =>
     planForSlice(context.reference?.plan, { channel: context.state.channel, from, to, filters: context.state.filters }),
   );
-  const highlights = highlightHeatmap(heatmap, selectedHeatmapHighlight, columnPlans);
+  const highlights = highlightHeatmap(heatmap, selectedHeatmapHighlight, columnPlans, calibration);
 
   const toolbar = element('div', 'heatmap-toolbar');
   const highlightTabs = segmented({
@@ -200,9 +219,20 @@ function heatmapView(context, heatmap, rerender) {
       rerender();
     },
   });
-  toolbar.append(highlightTabs);
+  toolbar.append(segmented({
+    label: 'Гранулярность антидрайверов',
+    options: SCALE_CHOICES,
+    selected: selectedHeatmapScale ?? (recommendedScale(context.period) === 'quarter' ? 'month' : recommendedScale(context.period)),
+    onSelect: value => {
+      selectedHeatmapScale = value;
+      rerender();
+    },
+  }), highlightTabs);
   const legend = legendFor(columnPlans);
   if (legend) toolbar.append(legend);
+  if (selectedHeatmapHighlight !== HIGHLIGHT_NONE) {
+    toolbar.append(element('p', 'heatmap-legend__note', 'Заливка от Q75 до Q95; слабые значения — без заливки, знак — в рамке. Менее 4 значений одного знака — шкала до максимума.'));
+  }
   view.append(toolbar);
 
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
@@ -249,20 +279,6 @@ function heatmapView(context, heatmap, rerender) {
   return view;
 }
 
-function comparisonUnavailable(focused) {
-  const state = element('div', 'antidriver-unavailable');
-  state.setAttribute('role', 'status');
-  state.append(
-    element('p', 'state__title', focused ? 'Сравнить не с чем' : 'Нет данных предыдущего периода'),
-    element(
-      'p',
-      'state__detail',
-      focused ? 'До выбранной даты в выгрузке нет рабочих дней с оценками.' : 'Выберите период, для которого доступно сравнение.',
-    ),
-  );
-  return state;
-}
-
 function noCategories() {
   const state = element('div', 'antidriver-unavailable');
   state.setAttribute('role', 'status');
@@ -273,26 +289,47 @@ function noCategories() {
   return state;
 }
 
-function noContribution() {
+function noElements() {
   const state = element('div', 'antidriver-unavailable');
   state.setAttribute('role', 'status');
   state.append(
-    element('p', 'state__title', 'Изменений нет'),
-    element('p', 'state__detail', 'Вклад элементов выбранного разреза равен нулю.'),
+    element('p', 'state__title', 'Нет элементов для анализа'),
+    element('p', 'state__detail', 'В выбранном разрезе нет учитываемых элементов.'),
   );
   return state;
+}
+
+function paginatedView(block, context, heatmap, total, page, rerender) {
+  const visible = { ...heatmap, rows: heatmap.rows.slice(0, page.limit) };
+  const view = heatmapView(context, visible, rerender, heatmap);
+  const footer = element('div', 'heatmap-pagination');
+  const status = element('p', 'heatmap-pagination__status', `По частотности · Показано ${formatCount(visible.rows.length)} из ${formatCount(total)}`);
+  status.setAttribute('role', 'status');
+  status.setAttribute('tabindex', '-1');
+  footer.append(status);
+  if (page.limit < total) {
+    const more = element('button', 'heatmap-more', 'Показать ещё');
+    more.type = 'button';
+    more.setAttribute('aria-controls', 'antidrivers-heatmap');
+    more.addEventListener('click', (event) => {
+      const scrollLeft = view.querySelector('.heatmap-scroll').scrollLeft;
+      page.limit += PAGE_SIZE;
+      rerender();
+      const host = block.element;
+      const scroll = host?.querySelector('.heatmap-scroll');
+      if (scroll) scroll.scrollLeft = scrollLeft;
+      /* Клавиатура должна видеть новый фокус; указатель сохраняет позицию чтения добавленных строк. */
+      (host?.querySelector('.heatmap-more') ?? host?.querySelector('.heatmap-pagination__status'))?.focus({ preventScroll: event.detail !== 0 });
+    });
+    footer.append(more);
+  }
+  view.append(footer);
+  return view;
 }
 
 export function renderAntidrivers(block, context) {
   block.setTitle('Антидрайверы');
   const period = { ...context.period, picker: context.periodControl };
-  /* Выбор периода остаётся и у пустого блока: иначе из пустого local period не выйти */
-  if (context.slice.length === 0) {
-    block.setHead({ period });
-    block.setState(EMPTY);
-    return;
-  }
-
   const viewContext = focusedContext(context);
   const dimensions = [
     ...DIMENSION_KEYS.map((key) => DIMENSIONS.find((dimension) => dimension.key === key)).filter(Boolean),
@@ -304,40 +341,34 @@ export function renderAntidrivers(block, context) {
   selectedHeatmapHighlight = highlightFor(selectedAntidriverDimension, selectedHeatmapHighlight);
   const dimension = dimensions.find(({ key }) => key === selectedAntidriverDimension);
 
-  const comparison = viewContext.state.focus && viewContext.previousPeriod && !isCategoryCut()
-    ? `Сравнение с рабочими днями ${formatDateRange(viewContext.previousPeriod.from, viewContext.previousPeriod.to)}`
-    : undefined;
+  const page = pageFor(block, context);
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
-  block.setHead({ period, controls: controls(block, viewContext, dimensions, comparison) });
+  block.setHead({ period, controls: controls(block, context, dimensions) });
   if (viewContext.slice.length === 0) {
     block.setState(EMPTY);
     return;
   }
-  const scale = recommendedScale(viewContext.period);
+  const scale = selectedHeatmapScale ?? (recommendedScale(viewContext.period) === 'quarter' ? 'month' : recommendedScale(viewContext.period));
   const rerender = () => renderAntidrivers(block, context);
   if (isCategoryCut()) {
-    const categories = rankCategories(viewContext.slice);
+    const categories = rankCategories(viewContext.slice, Infinity, viewContext.reference);
     if (categories.length === 0) {
       block.setContent(noCategories());
       return;
     }
-    const heatmap = buildCategoryHeatmap(viewContext.slice, viewContext.period, scale, categories.map(({ key }) => key));
-    block.setContent(heatmapView(viewContext, heatmap, rerender));
+    const heatmap = buildCategoryHeatmap(viewContext.slice, viewContext.period, scale, categories.map(({ key }) => key), viewContext.reference);
+    block.setContent(paginatedView(block, viewContext, heatmap, categories.length, page, rerender));
     return;
   }
 
   const project = (row) => dimension.values(row, viewContext.reference);
-  const ranking = rankAntidrivers(viewContext.previousSlice, viewContext.slice, project);
-  if (ranking.delta === null) {
-    block.setContent(comparisonUnavailable(Boolean(context.state.focus)));
-    return;
-  }
-  if (ranking.items.length === 0) {
-    block.setContent(noContribution());
+  const ranked = frequentElements(viewContext.slice, project, viewContext.label, dimension.key);
+  if (ranked.length === 0) {
+    block.setContent(noElements());
     return;
   }
 
-  /* Строки карты — в порядке вклада: сверху главный антидрайвер */
-  const heatmap = buildHeatmap(viewContext.slice, viewContext.period, scale, project, ranking.items.map(({ key }) => key));
-  block.setContent(heatmapView(viewContext, heatmap, rerender));
+  /* J-11: наиболее частотные элементы текущего периода, сначала десять. */
+  const heatmap = buildHeatmap(viewContext.slice, viewContext.period, scale, project, ranked.map(({ key }) => key));
+  block.setContent(paginatedView(block, viewContext, heatmap, ranked.length, page, rerender));
 }

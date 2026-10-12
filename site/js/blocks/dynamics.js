@@ -202,7 +202,7 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   const [highest, lowest] = [Math.min(...ys), Math.max(...ys)];
   appendPathGroup(group, gapPaths(points), 'chart-line chart-line--gap');
   if (!plan) {
-    appendGradient(defs, ids.fillAbove, 'positive', { strong: highest, clear: plot.height });
+    appendGradient(defs, ids.fillAbove, 'depth', { strong: highest, clear: plot.height });
     appendPathGroup(group, areaPaths(points, plot.height), 'chart-area', filled(ids.fillAbove));
     appendPathGroup(group, linePaths(points), 'chart-line chart-line--default');
     return;
@@ -415,7 +415,7 @@ function chartLegend(block, context, plan, hasPrevious) {
     renderDynamics(block, context);
   });
   legend.append(counts, legendList([
-    plan ? legendItem('VOC', null, 'zones') : legendItem('VOC', 'positive', 'line'),
+    plan ? legendItem('VOC', null, 'zones') : legendItem('VOC', 'neutral', 'line'),
     plan && legendItem('План', 'plan', 'band'),
     hasPrevious && legendItem('Прошлый период', 'neutral', 'dash'),
   ].filter(Boolean)));

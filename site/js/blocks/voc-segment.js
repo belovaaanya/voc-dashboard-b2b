@@ -3,7 +3,7 @@
   по клику (P0 №7, D-31).
 
   Композиция — `MetricCell/Small` из wireframe (design-spec §3.2): заголовок и
-  точка тренда в шапке, дельта справа сверху, значение слева и объём справа внизу.
+  кольцо плана в шапке, дельта справа сверху, значение слева и объём справа внизу.
   Планового бейджа в малой карточке нет — в макете коридор показан только у
   карточки канала. Геометрия наша (V-01…V-03).
 
@@ -17,7 +17,8 @@ import { appendAll, element } from '../dom.js';
 import { formatVoc } from '../format.js';
 import { voc, vocDelta } from '../metrics.js';
 import { withFilter } from '../url-state.js';
-import { countNode, leadNode, sufficiencyNode, trendDotNode, valueNode } from './metric-card.js';
+import { planFor } from '../plan.js';
+import { countNode, leadNode, sufficiencyNode, planDotNode, valueNode } from './metric-card.js';
 
 const SEGMENT = 'segment';
 
@@ -48,7 +49,11 @@ function render(block, context, index) {
   }
 
   const delta = vocDelta(rows, previous);
-  block.setHead({ note: trendDotNode(delta) });
+  const plan = planFor(context.reference?.plan, {
+    channel: state.channel, segment: code,
+    from: context.period?.from, to: context.period?.to, filters: state.filters,
+  });
+  block.setHead({ note: planDotNode(voc(rows), plan) });
 
   /* Выбрана — когда фильтр равен ровно этому сегменту: при двух выбранных ни одна карточка не «нажата» */
   const chosen = state.filters?.[SEGMENT] ?? [];

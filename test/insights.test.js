@@ -255,7 +255,7 @@ test('INS-6 export end SHOULD come from the whole export, so a silent channel sh
 test('INS-7 filters SHOULD narrow the slice and pick the plan the metric card would use (D-42)', () => {
   const segment = find(insightsOf(contextFor({ segment: ['ММБ'] })), 'voc', 'channel');
   assert.equal(segment.value, 1, 'под фильтром канальный трек — только ММБ');
-  assert.equal(segment.plan.min, 4.6, 'план сегмента, а не канала');
+  assert.equal(segment.plan.min, 4.5, 'J-14: план канала');
 
   const narrowed = insightsOf(contextFor({ segment: ['ММБ'] }));
   assert.ok(narrowed.every(({ dimension }) => dimension !== 'segment'), 'единственный сегмент фильтра повторил бы весь срез');
@@ -265,8 +265,8 @@ test('INS-7 filters SHOULD narrow the slice and pick the plan the metric card wo
   assert.ok(find(pair, 'voc', 'segment'), 'два сегмента — разные части среза, обе остаются');
 
   const trigger = find(insightsOf(contextFor({ trigger: ['Отправка платежа'] })), 'voc', 'channel');
-  assert.equal(trigger.plan, null, 'канальный план к срезу по триггеру не относится');
-  assert.notEqual(trigger.severity, CRITICAL);
+  assert.equal(trigger.plan.min, 4.5, 'J-14: канальный план остаётся под фильтром');
+  assert.equal(trigger.severity, CRITICAL);
   const triggers = insightsOf(contextFor({ trigger: ['Отправка платежа'] })).filter(({ dimension }) => dimension === 'trigger');
   assert.ok(triggers.every(({ key }) => key !== 'Отправка платежа'));
 });

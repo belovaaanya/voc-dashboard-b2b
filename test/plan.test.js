@@ -25,16 +25,16 @@ test('AC-10 planFor WHEN no segment selected SHOULD take the channel-wide row (s
   assert.deepEqual([plan.min, plan.max], [4.85, 4.95]);
 });
 
-test('AC-10 planFor WHEN a segment is given SHOULD take that segment row, not the channel one', () => {
+test('AC-10 planFor WHEN a segment is given SHOULD keep the channel corridor (J-14)', () => {
   const plan = planFor(PLANS, { channel: 'АБМ', segment: 'СБ', ...MAY });
 
-  assert.deepEqual([plan.min, plan.max], [4.8, 4.9]);
+  assert.deepEqual([plan.min, plan.max], [4.85, 4.95]);
 });
 
 test('R-32 planFor WHEN the segment has no own row SHOULD take the channel corridor', () => {
   const plan = planFor(PLANS, { channel: 'НИБ', segment: 'КИБ', ...MAY });
   assert.deepEqual([plan.min, plan.max], [4.7, 4.8]);
-  assert.deepEqual([planFor(PLANS, { channel: 'АБМ', segment: 'СБ', ...MAY }).min], [4.8], 'positive control: своя запись сегмента главнее');
+  assert.deepEqual([planFor(PLANS, { channel: 'АБМ', segment: 'СБ', ...MAY }).min], [4.85], 'J-14: запись сегмента не подменяет план канала');
 });
 
 test('AC-11 planFor WHEN neither the segment nor its channel has a row SHOULD return null', () => {
@@ -49,16 +49,16 @@ test('D-42 planFor WHEN the period straddles two corridors SHOULD return null', 
   assert.equal(planFor(PLANS, { channel: 'АБМ', from: '2026-04-01', to: '2026-05-31' }), null);
 });
 
-test('D-42 planFor WHEN a non-segment filter narrows the slice SHOULD return null', () => {
+test('D-42 planFor WHEN a non-segment filter narrows the slice SHOULD keep the channel corridor (J-14)', () => {
   const filtered = planFor(PLANS, { channel: 'АБМ', ...MAY, filters: { product: ['Валютный контроль'] } });
 
-  assert.equal(filtered, null);
+  assert.equal(filtered, PLANS[0]);
 });
 
 test('D-42 planFor WHEN only a segment filter is set SHOULD still find the corridor', () => {
   const plan = planFor(PLANS, { channel: 'АБМ', segment: 'СБ', ...MAY, filters: { segment: ['СБ'] } });
 
-  assert.equal(plan.min, 4.8);
+  assert.equal(plan.min, 4.85);
 });
 
 test('R-32 planForSlice WHEN selected segments share the channel corridor SHOULD keep it', () => {
@@ -66,14 +66,14 @@ test('R-32 planForSlice WHEN selected segments share the channel corridor SHOULD
   assert.deepEqual([plan.min, plan.max], [4.85, 4.95]);
 });
 
-test('D-42 planForSlice WHEN selected segments have different corridors SHOULD return null', () => {
-  assert.equal(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['ММБ', 'СБ'] } }), null);
+test('D-42 planForSlice WHEN selected segments have different legacy corridors SHOULD keep the channel corridor (J-14)', () => {
+  assert.equal(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['ММБ', 'СБ'] } }), PLANS[0]);
 });
 
-test('D-42 planForSlice WHEN one segment is selected SHOULD take that segment corridor', () => {
+test('D-42 planForSlice WHEN one segment is selected SHOULD keep the channel corridor (J-14)', () => {
   const plan = planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['СБ'] } });
 
-  assert.equal(plan.min, 4.8);
+  assert.equal(plan.min, 4.85);
 });
 
 test('AC-9 planStatus WHEN value rounds onto the upper bound SHOULD read as in plan (D-22)', () => {

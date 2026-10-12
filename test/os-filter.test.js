@@ -41,9 +41,9 @@ test('R-40 ОС filter SHOULD narrow the slice with OR inside the dimension and 
   assert.deepEqual(readState(toSearch({ ...state, ...MAY })).filters, { os: ['Android', 'iOS'] });
 });
 
-test('R-40 ОС filter SHOULD remove the plan corridor like other non-segment filters (D-42)', () => {
+test('R-40 ОС filter SHOULD retain the channel corridor (J-14)', () => {
   assert.ok(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: {} }), 'positive control: the channel corridor exists');
-  assert.equal(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { os: ['iOS'] } }), null);
+  assert.equal(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { os: ['iOS'] } }), PLANS[0]);
 });
 
 test('R-40 a selected value missing from the new channel SHOULD be dropped, not hidden from the popover', () => {

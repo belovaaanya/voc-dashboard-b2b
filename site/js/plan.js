@@ -13,14 +13,9 @@ export const ABOVE_PLAN = 'above';
 export const BELOW_PLAN = 'below';
 
 /**
- * Коридор описан парой (канал, сегмент). Любой другой фильтр сужает срез так,
- * что канальный коридор к нему уже не относится, — бейджа нет, как и при
- * незаполненном плане (`D-42`, тот же принцип, что `D-04`).
+ * J-14: единый коридор канала применяется к любым его разрезам и фильтрам.
+ * Исторические записи сегментов не заменяют запись канала.
  */
-function narrowsBeyondSegment(filters) {
-  return Object.entries(filters ?? {}).some(([key, values]) => key !== 'segment' && values?.length);
-}
-
 /**
  * Запись обязана покрывать выбранный период целиком: период, задевающий два
  * коридора, не описан ни одним из них.
@@ -31,22 +26,17 @@ function recordFor(plans, channel, segment, from, to) {
   ) ?? null;
 }
 
-/* План ведётся на канал; у сегмента без своей записи — коридор канала (R-32) */
-export function planFor(plans, { channel, segment = null, from, to, filters } = {}) {
+/* План ведётся на канал; параметры segment и filters не меняют выбор записи (J-14). */
+export function planFor(plans, { channel, from, to } = {}) {
   if (!Array.isArray(plans) || !channel || !from || !to) return null;
-  if (narrowsBeyondSegment(filters)) return null;
-  return (segment && recordFor(plans, channel, segment, from, to)) || recordFor(plans, channel, null, from, to);
+  return recordFor(plans, channel, null, from, to);
 }
 
 /**
- * Коридор под текущий срез: сегмент берётся из фильтра. Несколько сегментов
- * описывает коридор, только если он у них общий — обычно канальный (R-32);
- * у «ММБ + СБ» с разными записями коридора нет.
+ * Коридор текущего среза совпадает с коридором его канала (J-14).
  */
-export function planForSlice(plans, { channel, from, to, filters } = {}) {
-  const chosen = filters?.segment ?? [];
-  const records = (chosen.length ? chosen : [null]).map((segment) => planFor(plans, { channel, segment, from, to, filters }));
-  return records.every((record) => record === records[0]) ? records[0] : null;
+export function planForSlice(plans, { channel, from, to } = {}) {
+  return planFor(plans, { channel, from, to });
 }
 
 /**

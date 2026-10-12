@@ -227,6 +227,11 @@ class ParseTest(unittest.TestCase):
             with self.subTest(content=content[:30]):
                 self.assertEqual(gw.parse_answer(content), ANSWER)
 
+    def test_nullable_factors(self):
+        for changes in ({"antidriver": None}, {"driver": None}, {"antidriver": None, "driver": None}):
+            answer = {**ANSWER, **changes}
+            self.assertEqual(gw.parse_answer(json.dumps(answer)), answer)
+
     def test_invalid_answers_fail(self):
         for content in (None, "", "не JSON", "{битый", json.dumps({"antidriver": {"name": "A"}, "driver": None, "summary": ""}),
                         json.dumps({**ANSWER, "extra": 1}), json.dumps({**ANSWER, "driver": {"name": " ", "why": "x"}}),

@@ -73,7 +73,7 @@ test('J-06 ДКО without highlight SHOULD show complaint counts narrowed by the
   assert.equal(value(all.cell('A', 0)), '4', 'positive control: без фильтра — жалобы обоих сегментов');
 
   const { rows, cell, legend } = renderCategory({ segment: ['ММБ'] });
-  assert.deepEqual(rows, ['A', 'B'], 'порядок по damage за период среза');
+  assert.deepEqual(rows, ['A', 'B'], 'порядок по жалобам за период среза (J-11)');
   assert.deepEqual([0, 1].map((column) => value(cell('A', column))), ['2', '1']);
   assert.deepEqual([0, 1].map((column) => value(cell('B', column))), ['1', '0']);
   assert.match(legend, /число жалоб категории/);

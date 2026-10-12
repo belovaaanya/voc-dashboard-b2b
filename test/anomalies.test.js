@@ -164,7 +164,7 @@ test('AN-9 plan SHOULD be attached to channel and segment VOC only', () => {
   assert.equal(find('voc', 'channel', 'АБМ').planStatus, 'below');
   assert.equal(find('voc', 'channel', 'АБМ').plan.max, 4.9);
   assert.equal(find('voc', 'segment', 'ММБ').plan.max, 4.9, 'своей записи у сегмента нет — коридор канала (R-32)');
-  assert.equal(find('voc', 'trigger', 'Отправка платежа').plan, null);
+  assert.equal(find('voc', 'trigger', 'Отправка платежа').plan.min, 4.5, 'J-14: триггер сравнивается с планом канала');
   assert.equal(find('frequency', 'channel', 'АБМ', '2026-05-01')?.plan ?? null, null);
 });
 
@@ -178,11 +178,11 @@ test('AN-9b plan SHOULD follow the filters that narrowed the rows, like the metr
   const segmentPlan = (filters) => detect(filters).find((item) => item.metric === 'voc' && item.dimension === 'segment' && item.key === 'ММБ' && item.date === '2026-05-01').plan;
 
   assert.equal(channelPlan(undefined).min, 4.5, 'без фильтров — план канала');
-  assert.equal(channelPlan({ segment: ['ММБ'] }).min, 4.6, 'один сегмент — его план');
-  assert.equal(channelPlan({ segment: ['ММБ', 'СБ'] }), null, 'у ММБ своя запись, у СБ — канала: общего коридора нет');
-  assert.equal(channelPlan({ trigger: ['Отправка платежа'] }), null, 'срез по триггеру планом не описан');
-  assert.equal(segmentPlan({ segment: ['ММБ'] }).min, 4.6);
-  assert.equal(segmentPlan({ domain: ['Платежи'] }), null);
+  assert.equal(channelPlan({ segment: ['ММБ'] }).min, 4.5, 'J-14: план канала');
+  assert.equal(channelPlan({ segment: ['ММБ', 'СБ'] }).min, 4.5);
+  assert.equal(channelPlan({ trigger: ['Отправка платежа'] }).min, 4.5);
+  assert.equal(segmentPlan({ segment: ['ММБ'] }).min, 4.5);
+  assert.equal(segmentPlan({ domain: ['Платежи'] }).min, 4.5);
 });
 
 test('AN-10 days after the export end or the period SHOULD not be evaluated', () => {
@@ -283,8 +283,8 @@ test('AN-15 complaints SHOULD not hide behind volume, and a row with its own pla
   const onlySegment = rows.filter(({ segment }) => segment === 'СБ');
   const segmentRow = detectAnomalies({ rows: onlySegment, reference: plans, period, channel: 'АБМ', dataEnd: '2026-05-04' })
     .find((anomaly) => anomaly.metric === 'voc' && anomaly.dimension === 'segment' && anomaly.date === '2026-05-01');
-  assert.equal(segmentRow.planStatus, 'in', 'свой план сегмента');
-  assert.equal(segmentRow.duplicateOf, null, 'канал ниже своего плана, сегмент в своём — вердикты разные');
+  assert.equal(segmentRow.planStatus, 'below', 'J-14: единый план канала');
+  assert.deepEqual(segmentRow.duplicateOf, { dimension: 'channel', key: 'АБМ' }, 'тот же срез и тот же план — повтор');
 });
 
 test('AN-15 equal numbers on different ratings SHOULD not count as a duplicate', () => {
