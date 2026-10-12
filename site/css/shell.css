@@ -414,8 +414,8 @@ body {
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  /* Слева поле как зазор сверху: период прижат к краю панели, а не отодвинут от него (R-35) */
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  /* Поле со всех сторон как зазор сверху: крайние контролы и чип прижаты к краям панели одинаково (R-35, J-05) */
+  padding: var(--space-1);
   border: var(--divider-width) solid var(--color-border);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
