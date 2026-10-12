@@ -1,7 +1,7 @@
 /**
  * «Главный вывод» от LLM (`R-46`): запрос к локальному `/api/conclusion` из `start.sh`.
  * В модель уходят только агрегаты и подписи справочника — ни комментариев клиентов,
- * ни текста агента; нет сервера (GitHub Pages) или ключа — блок остаётся расчётным.
+ * ни текста агента; нет сервера (GitHub Pages) или настроек шлюза — блок остаётся расчётным.
  */
 
 import { damageOf } from './antidrivers.js';
@@ -13,6 +13,8 @@ import { DIMENSION_CAPTION, insightsOf } from './blocks/insights.js';
 
 /* Относительный путь: на Pages сайт живёт в подпапке, и проба там честно получает 404 */
 export const LLM_ENDPOINT = 'api/conclusion';
+/* Дольше общего бюджета сервера `TOTAL_BUDGET_SECONDS` в `tools/llm_gateway.py`: его ответ успевает прийти */
+export const LLM_TIMEOUT_MS = 160_000;
 
 const ANOMALY_LIMIT = 20;
 const ANTIDRIVER_LIMIT = 5;
@@ -110,7 +112,7 @@ export function isConclusion(answer) {
 export const conclusionKey = (payload) => JSON.stringify(payload);
 
 /** Состояние модуля: одна проба доступности, ответы и запросы в полёте по ключу payload на время вкладки. */
-export function createLlmClient(fetchImpl = (...args) => globalThis.fetch(...args)) {
+export function createLlmClient(fetchImpl = (...args) => globalThis.fetch(...args), { timeoutMs = LLM_TIMEOUT_MS } = {}) {
   let probe = null;
   let availability = null;
   const answers = new Map();
@@ -129,16 +131,27 @@ export function createLlmClient(fetchImpl = (...args) => globalThis.fetch(...arg
   }
 
   async function request(key, payload, signal) {
-    const response = await fetchImpl(LLM_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: key,
-      signal,
-    });
-    if (!response.ok) throw new Error(`llm-${response.status}`);
-    const answer = await response.json();
-    if (!isConclusion(answer)) throw new Error('llm-schema');
-    return answer;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    const timer = setTimeout(abort, timeoutMs);
+    timer.unref?.();
+    signal?.addEventListener('abort', abort, { once: true });
+    if (signal?.aborted) abort();
+    try {
+      const response = await fetchImpl(LLM_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: key,
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error(`llm-${response.status}`);
+      const answer = await response.json();
+      if (!isConclusion(answer)) throw new Error('llm-schema');
+      return answer;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+    }
   }
 
   return {

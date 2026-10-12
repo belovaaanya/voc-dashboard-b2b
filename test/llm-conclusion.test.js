@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { installFakeDocument } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
@@ -11,7 +12,7 @@ import { tableValue } from '../site/js/anomalies.js';
 installFakeDocument();
 const { renderConclusion, LLM_FALLBACK_NOTE } = await import('../site/js/blocks/conclusion.js');
 const { insightsOf } = await import('../site/js/blocks/insights.js');
-const { LLM_ENDPOINT, anomalyForLlm, buildConclusionPayload, createLlmClient } = await import('../site/js/llm-conclusion.js');
+const { LLM_ENDPOINT, LLM_TIMEOUT_MS, anomalyForLlm, buildConclusionPayload, createLlmClient } = await import('../site/js/llm-conclusion.js');
 
 const CLIENT_TEXT = 'CLIENT-COMMENT-SENTINEL';
 const AGENT_TEXT = 'AGENT-COMMENT-SENTINEL';
@@ -249,4 +250,28 @@ test('LLM-6 payload SHOULD pass the local server body validator', (t) => {
   assert.equal(ok.status, 0, ok.stderr);
   // Positive control: тот же вызов падает на теле со свободным текстом.
   assert.notEqual(check({ ...payload, anomalies: [{ comment: { text: CLIENT_TEXT } }] }).status, 0);
+});
+
+test('LLM-6 client timeout SHOULD outlast the server budget and abort a hung POST', async () => {
+  const budget = Number(readFileSync(new URL('../tools/llm_gateway.py', import.meta.url), 'utf8')
+    .match(/^TOTAL_BUDGET_SECONDS = (\d+)$/m)[1]);
+  assert.ok(LLM_TIMEOUT_MS > budget * 1000, `${LLM_TIMEOUT_MS} <= ${budget * 1000}`);
+  const hang = (url, options) => (options.method
+    ? new Promise((done, fail) => options.signal.addEventListener('abort', () => fail(new Error('aborted'))))
+    : { body: { available: true } });
+  const { impl, calls } = fakeFetch(hang);
+  const keepAlive = setTimeout(() => {}, 1000);
+  await assert.rejects(createLlmClient(impl, { timeoutMs: 20 }).fetchConclusion({ a: 1 }), /aborted/);
+  clearTimeout(keepAlive);
+  assert.equal(calls.find(call => call.method === 'POST').signal.aborted, true);
+  // Positive control: отмена вызывающим доходит до fetch, без неё запрос живёт.
+  const caller = new AbortController();
+  const second = fakeFetch(hang);
+  const flight = createLlmClient(second.impl).fetchConclusion({ a: 2 }, { signal: caller.signal });
+  await new Promise(done => setTimeout(done, 10));
+  const post = second.calls.find(call => call.method === 'POST');
+  assert.equal(post.signal.aborted, false);
+  caller.abort();
+  await assert.rejects(flight, /aborted/);
+  assert.equal(post.signal.aborted, true);
 });
