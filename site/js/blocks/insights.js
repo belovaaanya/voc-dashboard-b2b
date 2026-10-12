@@ -29,7 +29,7 @@ import { statusDot } from '../components/status-dot.js';
 import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
 import { formatCount, formatDate, formatDayRange, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
-import { CRITICAL, attachAgentAnswers, describeAnomaly } from '../insights.js';
+import { CRITICAL, attachAgentAnswers, describeAnomaly, isVolumeRise } from '../insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
 import { roundDelta, roundFrequency, roundVoc } from '../round.js';
 import { segmented } from '../components/segmented.js';
@@ -164,7 +164,7 @@ function analysisOf(context) {
     minimumRatings,
   }).map(describeAnomaly);
   const insights = run(period);
-  const series = collapseSeries([...leadAnomalies(insights, { period, run }), ...insights], period);
+  const series = collapseSeries([...leadAnomalies(insights, { period, run }), ...insights].filter((insight) => !isVolumeRise(insight)), period);
   const analysis = {
     key,
     /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */
@@ -248,11 +248,15 @@ function eventRow(block, context, event, index) {
   return row;
 }
 
+/* Рост числа оценок в календарь не выводится (R-51), но и «ни один разрез не вышел» о таком дне было бы неправдой */
+const VOLUME_RISE_ONLY = 'из коридора вышел только рост числа оценок отдельных разрезов, а он сам по себе не событие.';
+
 /** Пустой список объясняется по-разному: выходные, нехватка истории или действительно ровный период. */
 export function noAnomaliesText(context) {
   const { coverage } = analysisOf(context);
   if (coverage.workingDays === 0) return ['Нет рабочих дней в выгрузке', 'Аномалии ищутся только по рабочим дням, а в этом периоде выгрузка их не содержит.'];
   if (coverage.evaluatedDays === 0) return ['Мало истории', 'Коридор строится по предыдущим рабочим дням, а перед этим периодом их в выгрузке почти нет.'];
+  if (insightsOf(context).some(isVolumeRise)) return ['Аномалий нет', `За период ${VOLUME_RISE_ONLY}`];
   return ['Аномалий нет', 'Ни один разрез не вышел из коридора своих предыдущих рабочих дней.'];
 }
 
@@ -262,6 +266,7 @@ export function noDayEventsText(context) {
   const title = `Нет событий за ${formatDate(focus)}`;
   if (focus < context.period.from || focus > context.period.to) return [title, 'События ищутся в периоде дашборда, а выбранный день лежит вне его.'];
   if (!isWorkingDay(focus)) return [title, 'Аномалии ищутся только по рабочим дням, а выбранный день — выходной.'];
+  if (insightsOf(context).some((insight) => insight.date === focus && isVolumeRise(insight))) return [title, `В этот день ${VOLUME_RISE_ONLY}`];
   return [title, 'В этот день ни один разрез не вышел из коридора своих предыдущих рабочих дней.'];
 }
 

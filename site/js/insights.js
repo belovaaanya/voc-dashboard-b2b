@@ -36,6 +36,11 @@ export function anomalySubject({ metric, dimension }) {
   return COMPLAINT_DIMENSIONS.has(dimension) ? COMPLAINT_SUBJECT : VOLUME_SUBJECT;
 }
 
+/** Рост числа оценок разреза сам по себе не хорош и не плох (R-51): календарь и расчётный вывод его не показывают. */
+export function isVolumeRise(anomaly) {
+  return anomalySubject(anomaly) === VOLUME_SUBJECT && anomaly.direction === ABOVE;
+}
+
 export function anomalySeverity({ metric, direction, value, deviation, planStatus }) {
   if (metric === VOC_METRIC && direction === BELOW && planStatus === BELOW_PLAN) return CRITICAL;
   if (metric !== VOC_METRIC && value === 0) return VANISHED;

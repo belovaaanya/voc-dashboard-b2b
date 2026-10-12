@@ -67,14 +67,16 @@ test('summary caps each signal type at three insights and prioritizes events wit
   assert.equal(result.groups[1].items[1].event.key, 'Спад 2');
 });
 
-test('summary fills groups from tied damage without duplication or a third neutral type', () => {
+test('summary fills groups from tied damage without duplication and drops a volume rise like the calendar (R-51)', () => {
   const rows = ['А', 'Б', 'В', 'Г'].flatMap(key => rowsFor(1, 3, key));
-  const neutral = describeAnomaly({ date: '2026-05-04', metric: 'frequency', dimension: 'channel',
+  const volumeRise = describeAnomaly({ date: '2026-05-04', metric: 'frequency', dimension: 'channel',
     key: 'АБМ', direction: 'above', value: 100, deviation: 3 });
-  const result = buildConclusion(rows, byOperations, [neutral]);
-  assert.deepEqual(result.groups.map(group => group.direction), ['above', 'below']);
-  assert.deepEqual(result.groups[1].items.map(item => item.factor.key), ['А', 'Б', 'В']);
-  assert.deepEqual(result.events, [neutral]);
+  const result = buildConclusion(rows, byOperations, [volumeRise]);
+  assert.deepEqual(result.groups.map(group => group.direction), ['below'], 'рост числа оценок не создаёт «Рост»');
+  assert.deepEqual(result.groups[0].items.map(item => item.factor.key), ['А', 'Б', 'В']);
+  assert.deepEqual(result.events, []);
+  const volumeFall = { ...volumeRise, direction: 'below', tone: 'negative', deviation: -3 };
+  assert.deepEqual(buildConclusion(rows, byOperations, [volumeFall]).events, [volumeFall], 'positive control: спад числа оценок остаётся');
   assert.deepEqual(buildConclusion([], byOperations).groups, []);
 });
 

@@ -8,14 +8,14 @@ import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
 const { createBlock } = await import('../site/js/block.js');
-const { calendarEventsOf, eventText, insightsOf, renderInsights } = await import('../site/js/blocks/insights.js');
+const { calendarEventsOf, eventText, insightsOf, noAnomaliesText, noDayEventsText, renderInsights } = await import('../site/js/blocks/insights.js');
 const {
-  GREEN, GREY, ORANGE, PURPLE, RED, YELLOW,
+  GREEN, ORANGE, PURPLE, RED, YELLOW,
   channelEvents, collapseSeries, compactCount, eventType, sortEvents,
 } = await import('../site/js/calendar.js');
 const { DIMENSIONS } = await import('../site/js/dimensions.js');
 const { formatDayRange } = await import('../site/js/format.js');
-const { describeAnomaly } = await import('../site/js/insights.js');
+const { describeAnomaly, isVolumeRise } = await import('../site/js/insights.js');
 const { createLabels } = await import('../site/js/labels.js');
 const { customPeriod } = await import('../site/js/period.js');
 const { createSelector } = await import('../site/js/selection.js');
@@ -33,12 +33,15 @@ test('R-43 event type SHOULD follow the customer rule with its colour', () => {
   assert.equal(type({ planStatus: 'below', belowPlanDays: 21 }).label, 'Снижение ниже плана 21\u00a0рабочий день');
   assert.deepEqual(type({ planStatus: 'in' }), { label: 'Снижение VOC', color: ORANGE }, 'ниже коридора, но в плане');
   assert.deepEqual(type({ direction: 'above', deviation: 3 }), { label: 'Рост VOC', color: GREEN });
-  assert.deepEqual(type({ metric: 'frequency', value: 0 }), { label: 'Снижение кол-ва оценок', color: YELLOW });
   for (const dimension of ['problem', 'problem_type', 'category']) {
-    assert.deepEqual(type({ metric: 'frequency', dimension, direction: 'above' }), { label: 'Рост негатива', color: ORANGE }, dimension);
+    assert.deepEqual(type({ metric: 'frequency', dimension, direction: 'above', deviation: 3 }), { label: 'Рост жалоб', color: ORANGE }, dimension);
+    assert.deepEqual(type({ metric: 'frequency', dimension, direction: 'below', value: 1 }), { label: 'Снижение жалоб', color: GREEN }, dimension);
+    assert.deepEqual(type({ metric: 'frequency', dimension, direction: 'below', value: 0 }), { label: 'Снижение жалоб', color: GREEN }, `${dimension}: жалобы пропали`);
   }
   for (const dimension of ['channel', 'segment', 'trigger', 'product', 'os']) {
-    assert.deepEqual(type({ metric: 'frequency', dimension, direction: 'above' }), { label: 'Рост кол-ва оценок', color: GREY }, dimension);
+    assert.deepEqual(type({ metric: 'frequency', dimension, direction: 'below', value: 1 }), { label: 'Снижение кол-ва оценок', color: YELLOW }, dimension);
+    assert.deepEqual(type({ metric: 'frequency', dimension, direction: 'below', value: 0 }), { label: 'Снижение кол-ва оценок', color: YELLOW }, `${dimension}: оценки пропали`);
+    assert.equal(type({ metric: 'frequency', dimension, direction: 'above', deviation: 3 }), null, `${dimension}: рост числа оценок — не событие (R-51)`);
   }
   assert.deepEqual(eventType({ kind: 'rollout', users: 10000 }), { label: 'Раскатка фичи 10k', color: PURPLE });
   assert.deepEqual(eventType({ kind: 'incident', effect: 0.12 }), { label: 'Авария', color: RED });
@@ -221,4 +224,43 @@ test('R-45 rollouts and incidents of the channel SHOULD be calendar rows unaffec
   assert.ok(labels.every((text) => !/-50/.test(text)), 'авария другого канала не попадает');
   assert.doesNotMatch(readableText(block.element), /Сделано с AI/);
   assert.equal(calendarEventsOf(contextFor({ focus: '2026-05-06' })).filter(({ kind }) => kind !== 'anomaly').length, 2);
+});
+
+/* Ровный VOC и втрое больше оценок 05.05: из коридора выходит только объём разрезов */
+const VOLUME_ROWS = [
+  ...HISTORY.flatMap((date) => [rating({ appeal_date: date, mark: 5 }), rating({ appeal_date: date, mark: 5 })]),
+  ...Array.from({ length: 6 }, () => rating({ appeal_date: '2026-05-05', mark: 5 })),
+];
+const QUIET = { plan: [], insights: [] };
+
+test('R-51 a rise in the number of ratings SHOULD stay out of the calendar, and the empty state SHOULD say only volume rose', () => {
+  const context = contextFor({ from: '2026-05-05', rows: VOLUME_ROWS, reference: QUIET });
+  const insights = insightsOf(context);
+  assert.ok(insights.length > 0 && insights.every(isVolumeRise), 'positive control: рост объёма найден и попал в дневной список вывода и таблицы агента');
+  assert.deepEqual(calendarEventsOf(context), []);
+  assert.equal(render({ from: '2026-05-05', rows: VOLUME_ROWS, reference: QUIET }).rows.length, 0);
+  const [title, detail] = noAnomaliesText(context);
+  assert.equal(title, 'Аномалий нет');
+  assert.match(detail, /только рост числа оценок/);
+  const [, dayDetail] = noDayEventsText({ ...context, state: { ...context.state, focus: '2026-05-05' } });
+  assert.match(dayDetail, /^В этот день из коридора вышел только рост числа оценок/);
+
+  const evenRows = [...VOLUME_ROWS.filter(({ appeal_date }) => appeal_date !== '2026-05-05'),
+    rating({ appeal_date: '2026-05-05', mark: 5 }), rating({ appeal_date: '2026-05-05', mark: 5 })];
+  const calm = contextFor({ from: '2026-05-05', rows: evenRows, reference: QUIET });
+  assert.deepEqual(insightsOf(calm), []);
+  assert.match(noAnomaliesText(calm)[1], /^Ни один разрез не вышел/, 'без роста объёма — прежняя причина');
+});
+
+test('R-51 a complaint rise on the same day SHOULD be a calendar row «Рост жалоб» while the volume rise stays hidden', () => {
+  const rows = [...VOLUME_ROWS, rating({ appeal_date: '2026-05-05', mark: 5, problem: 'Выписка', problem_type: 'Ошибка' })];
+  const context = contextFor({ from: '2026-05-05', rows, reference: QUIET });
+  const events = calendarEventsOf(context);
+  assert.ok(insightsOf(context).some(isVolumeRise), 'positive control: рост объёма есть в дневном списке');
+  assert.ok(events.length > 0);
+  assert.ok(events.every((event) => !isVolumeRise(event)), events.map(({ dimension }) => dimension).join());
+  assert.ok(events.some(({ dimension }) => dimension === 'problem'));
+  const { labels } = render({ from: '2026-05-05', rows, reference: QUIET });
+  assert.ok(labels.some((text) => /Рост жалоб\. Проблема: Выписка/.test(text)), labels.join('\n'));
+  assert.ok(labels.every((text) => !/Рост кол-ва оценок|Рост негатива/.test(text)), labels.join('\n'));
 });

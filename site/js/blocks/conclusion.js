@@ -54,11 +54,10 @@ function summaryRow(group, context) {
 
 function renderComputed(block, context, { llmNote = false } = {}) {
   const project = (row) => TRIGGER.values(row, context.reference);
-  const events = insightsOf(context);
-  const conclusion = buildConclusion(context.slice, project, events);
+  const conclusion = buildConclusion(context.slice, project, insightsOf(context));
   const list = element('div', 'summary-list');
   for (const group of conclusion.groups) list.append(summaryRow(group, context));
-  if (!events.length) {
+  if (!conclusion.events.length) {
     const [caption, detail] = noAnomaliesText(context);
     const note = element('p', 'summary-note', caption);
     note.title = detail;

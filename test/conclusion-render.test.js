@@ -70,6 +70,18 @@ test('summary distinguishes no history and empty data without claiming no anomal
   assert.equal(empty.content, undefined);
 });
 
+test('R-51 summary with only a volume rise SHOULD show no «Рост» group and say only volume rose, like the calendar', () => {
+  const days = ['2026-04-20', '2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24',
+    '2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30', '2026-05-01'];
+  const rows = [...days.flatMap(date => [rating({ appeal_date: date }), rating({ appeal_date: date })]),
+    ...Array.from({ length: 6 }, () => rating({ appeal_date: '2026-05-04' }))];
+  const ctx = context(rows, '2026-05-04', '2026-05-04');
+  assert.ok(insightsOf(ctx).length > 0, 'positive control: рост объёма найден');
+  const result = render(ctx);
+  assert.deepEqual(result.content.children.filter(child => child.getAttribute('role') === 'group').map(group => group.getAttribute('aria-label')), []);
+  assert.match(result.content.textContent, /Аномалий нет/);
+});
+
 test('summary groups insights into at most two types with only vertical arrows', () => {
   const rows = history().map(row => ({ ...row, mark: row.segment === 'СБ' ? row.appeal_date === '2026-05-04' ? 5 : 3 : row.mark }));
   const result = render(context(rows, '2026-05-04', '2026-05-04'));
