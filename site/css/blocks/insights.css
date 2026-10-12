@@ -50,13 +50,13 @@
 .insight-row:hover,
 .insight-row:focus-visible {
   border-color: var(--color-border-strong);
-  background: var(--color-surface-sunken);
+  background: var(--row-hover);
   outline: none;
 }
 
 .insight-row[aria-pressed='true'] {
   border-color: var(--color-text-tertiary);
-  background: var(--color-surface-sunken);
+  background: var(--row-selected);
 }
 
 /* Точка — по центру первой строки, даже когда тег ушёл под дату */
@@ -166,7 +166,8 @@
   padding: var(--space-1) var(--space-3);
   border: var(--divider-width) solid var(--color-border-strong);
   border-radius: var(--radius-pill);
-  background: none;
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
   color: var(--color-text-secondary);
   font: var(--type-caption);
   cursor: pointer;

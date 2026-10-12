@@ -21,7 +21,7 @@
 .distribution-row:hover,
 .distribution-row:focus-visible {
   border-color: var(--color-border-strong);
-  background: var(--color-surface-sunken);
+  background: var(--row-hover);
   outline: none;
 }
 

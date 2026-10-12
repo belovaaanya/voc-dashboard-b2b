@@ -14,15 +14,18 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-2);
-  border: var(--hairline) solid color-mix(in srgb, var(--tone) var(--tone-rim), transparent);
+  border: var(--hairline) solid color-mix(in srgb, var(--tone) var(--verbatim-rim), transparent);
   border-radius: var(--radius-card-nested);
-  background: var(--color-surface-sunken);
+  /* Тон проступает у верхнего края и гаснет к низу: рамка тише, карточка не выглядит залитой (J-08) */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) var(--tone-wash), transparent), transparent 60%), var(--color-surface-sunken);
+  box-shadow: var(--card-edge);
+  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
 }
 
 .verbatim-card:hover,
 .verbatim-card:focus-visible {
   border-color: var(--tone);
-  background: color-mix(in srgb, var(--tone) var(--tone-wash), var(--color-surface-sunken));
+  background-color: color-mix(in srgb, var(--tone) var(--tone-wash), var(--color-surface-sunken));
   outline: none;
 }
 
@@ -256,7 +259,7 @@
 }
 
 .verbatim-table tbody tr:hover td {
-  background: var(--color-surface-sunken);
+  background: var(--row-hover);
   color: var(--color-text-strong);
 }
 
@@ -289,8 +292,8 @@
   padding: var(--space-2) var(--space-4);
   border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-pill);
-  background: var(--control-surface);
-  box-shadow: var(--shadow-inset);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
   color: var(--color-text-secondary);
   font: var(--type-caption-strong);
   cursor: pointer;
@@ -299,5 +302,6 @@
 .verbatim-detail__more:hover,
 .verbatim-detail__more:focus-visible {
   border-color: var(--color-border-strong);
+  background: var(--control-raised-hover);
   color: var(--color-text-strong);
 }

@@ -144,6 +144,7 @@ body {
   border-radius: var(--radius-card);
   background: var(--card-surface);
   box-shadow: var(--card-shadow);
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .card__head {
@@ -224,7 +225,8 @@ body {
   padding: var(--space-1) var(--space-2);
   border: var(--divider-width) solid var(--color-control-border);
   border-radius: var(--radius-pill);
-  background: none;
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
   cursor: pointer;
   transition: border-color var(--motion-fast) var(--ease-standard);
 }
@@ -232,6 +234,7 @@ body {
 .card__period--control:hover,
 .card__period--control[aria-expanded='true'] {
   border-color: var(--color-text-strong);
+  background: var(--control-raised-hover);
 }
 
 /* Свой период блока отличается от общего не только цветом: подпись подчёркнута, как применённый фильтр (D-26) */
@@ -248,14 +251,17 @@ body {
   place-items: center;
   border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-action);
-  background: var(--color-action-surface);
-  box-shadow: var(--shadow-inset);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
   color: var(--color-text-secondary);
   cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
 }
 
 .card__action:hover,
 .card__action:focus-visible {
+  border-color: var(--color-border-strong);
+  background: var(--control-raised-hover);
   color: var(--color-text-strong);
 }
 
@@ -416,9 +422,10 @@ body {
   min-width: 0;
   /* Поле со всех сторон как зазор сверху: крайние контролы и чип прижаты к краям панели одинаково (R-35, J-05) */
   padding: var(--space-1);
-  border: var(--divider-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-card-border);
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  background: var(--card-surface);
+  box-shadow: var(--card-shadow);
 }
 
 .filters__item {
@@ -448,12 +455,12 @@ body {
 }
 
 .filters__control[aria-expanded='true'] {
-  background: var(--color-surface-sunken);
+  background: var(--control-raised-hover);
   box-shadow: inset 0 0 0 var(--divider-width) var(--color-border-strong);
 }
 
 .filters__control:hover {
-  background: var(--color-surface-sunken);
+  background: var(--control-raised);
   color: var(--color-text-strong);
   box-shadow: inset 0 0 0 var(--divider-width) var(--color-border-strong);
 }
@@ -468,8 +475,15 @@ body {
 .filters__control--period {
   max-width: none;
   border: var(--divider-width) solid var(--color-border-strong);
-  background: var(--color-surface-sunken);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
   color: var(--color-text-strong);
+}
+
+.filters__control--period:hover,
+.filters__control--period[aria-expanded='true'] {
+  background: var(--control-raised-hover);
+  box-shadow: var(--control-raised-edge);
 }
 
 .filters__control[data-active='true'] {
@@ -481,7 +495,8 @@ body {
   align-items: center;
   border: var(--divider-width) solid var(--color-border-strong);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
 }
 
 .filters__item--chip .filters__control {
@@ -555,7 +570,7 @@ body {
   gap: var(--space-3);
   width: calc(var(--space-10) * 7);
   padding: var(--space-4);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-popover);
   font: var(--type-caption);
 }
 
@@ -770,7 +785,8 @@ body {
     background: var(--color-bg);
   }
 
-  .card {
+  .card,
+  .filters {
     background: var(--card-surface-solid);
   }
 }

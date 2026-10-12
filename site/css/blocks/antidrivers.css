@@ -100,9 +100,13 @@
   justify-items: center;
   border: var(--hairline) solid var(--cell-rim, var(--color-border));
   border-radius: var(--radius-pill);
+  background-color: var(--row-hover);
   background-image: linear-gradient(transparent, color-mix(in srgb, var(--color-bg) var(--tone-glow), transparent));
+  /* Кромка сверху — как у карточек и контролов (J-08) */
+  box-shadow: var(--card-edge);
   color: var(--color-text-strong);
   font: var(--type-caption);
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .heatmap-cell--bad {
@@ -130,7 +134,7 @@
 .heatmap-cell:hover {
   --cell-ring: var(--color-text-strong);
   border-color: var(--cell-ring);
-  box-shadow: 0 0 0 var(--divider-width) var(--cell-ring);
+  box-shadow: var(--card-edge), 0 0 0 var(--hairline) var(--cell-ring), 0 0 var(--space-3) calc(-1 * var(--space-1)) var(--cell-ring);
 }
 
 .heatmap-cell--bad:hover {
@@ -161,7 +165,7 @@
   width: max-content;
   max-width: var(--chart-tooltip-max);
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tooltip);
   color: var(--color-text-secondary);
   font: var(--type-caption);
   pointer-events: none;
@@ -174,6 +178,7 @@
 }
 
 .heatmap-tooltip__title {
+  margin-block-end: var(--space-1);
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
 }

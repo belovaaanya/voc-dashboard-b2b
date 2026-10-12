@@ -36,11 +36,16 @@
 .chart-toggle {
   margin-inline-end: auto;
   padding: var(--space-1) var(--space-2);
-  border: var(--divider-width) solid var(--color-border);
+  border: var(--divider-width) solid var(--color-control-border);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
   font: var(--type-caption);
   white-space: nowrap;
+}
+
+.chart-toggle:hover {
+  background: var(--control-raised-hover);
 }
 
 .chart-toggle[aria-pressed='true'] {
@@ -64,9 +69,8 @@
 }
 
 .chart-grid line {
-  stroke: var(--color-border);
+  stroke: var(--chart-grid);
   stroke-width: var(--divider-width);
-  stroke-dasharray: var(--divider-width) var(--space-1);
 }
 
 .chart-grid .chart-grid__minor {
@@ -223,8 +227,11 @@
   --pill: var(--chart-pill-date);
 }
 
+/* Ореол цвета карточки отделяет плашку от подписей оси, на которые она легла */
 .chart-crosshair__plate {
   fill: var(--pill);
+  stroke: var(--color-surface);
+  stroke-width: calc(var(--divider-width) * 2);
 }
 
 .chart-crosshair__label {
@@ -276,7 +283,7 @@
   transform: translateY(-100%);
   max-width: var(--chart-tooltip-max);
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tooltip);
   color: var(--color-text-secondary);
   font: var(--type-caption);
   width: max-content;
