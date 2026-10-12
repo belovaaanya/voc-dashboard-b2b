@@ -91,6 +91,13 @@ const PAIRS = [
   ['--color-text-secondary', glassOver('color-mix(in srgb, var(--color-text-strong) 20%, var(--color-surface))'), 'подписи на стекле над светлым фоном (крупные цифры, белые табы)', 4.5],
   ['--color-negative', glassOver('color-mix(in srgb, var(--color-text-strong) 20%, var(--color-surface))'), 'ошибка периода на стекле над светлым фоном', 4.5],
   ['--color-text-secondary', card('--color-bg'), 'текст на полупрозрачной карточке', 4.5],
+  /* Приподнятые контролы (J-08): светлая подложка — верхний, самый светлый стоп градиента поверх карточки */
+  ['--color-text-strong', 'color-mix(in srgb, var(--color-text-strong) 12%, var(--color-surface))', 'выбранный таб переключателя', 4.5],
+  ['--color-text-secondary', 'color-mix(in srgb, var(--color-text-strong) 10%, var(--color-surface))', 'кнопки и чипы при наведении: период блока, «Показать ещё», развернуть', 4.5],
+  ['--color-text-tertiary', 'color-mix(in srgb, var(--color-text-strong) 6%, var(--color-surface))', 'подпись разреза в выбранной строке календаря', 4.5, 'R-37'],
+  ['--color-negative', 'color-mix(in srgb, var(--color-text-strong) 6%, var(--color-surface))', 'дельта в выбранной строке календаря', 4.5],
+  ['--color-text-strong', 'color-mix(in srgb, var(--color-negative) var(--tone-wash), var(--color-surface-sunken))', 'цитата у верхнего края карточки прямой речи', 4.5],
+  ['--color-text-tertiary', 'color-mix(in srgb, var(--color-bg) var(--header-opacity), color-mix(in srgb, var(--color-text-strong) 20%, var(--color-surface)))', 'служебная строка шапки над светлым содержимым при прокрутке', 4.5, 'R-37'],
   ['--color-on-accent', '--color-positive', 'плашка значения перекрестья выше коридора', 4.5],
   ['--color-on-accent', '--color-negative', 'плашка значения перекрестья ниже коридора', 4.5],
   ['--color-on-accent', '--color-neutral', 'плашка значения перекрестья в коридоре', 4.5],

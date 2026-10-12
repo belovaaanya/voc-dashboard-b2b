@@ -151,6 +151,7 @@
 /* Реакция на всю карточку, а не только на её содержимое: кликом читается вся плитка */
 .card:has(.metric__toggle:hover) {
   border-color: var(--color-border-strong);
+  box-shadow: var(--card-shadow-hover);
 }
 
 /*

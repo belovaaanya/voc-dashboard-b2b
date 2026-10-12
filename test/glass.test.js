@@ -22,7 +22,12 @@ const DYNAMICS_CSS = read('site/css/blocks/dynamics.css');
 const SCRIPTS = listed('site/js/', '.js');
 const STYLES = listed('site/css/', '.css');
 
-const GLASS_TOKENS = ['--glass-tint', '--glass-fill', '--glass-fill-solid', '--glass-blur', '--glass-edge', '--glass-highlight', '--glass-sheen', '--glass-shadow', '--page-ambient', '--card-surface', '--card-surface-solid', '--card-shadow'];
+const GLASS_TOKENS = [
+  '--glass-tint', '--glass-opacity', '--glass-fill', '--glass-fill-solid', '--glass-blur', '--glass-edge', '--glass-highlight', '--glass-sheen', '--glass-shadow',
+  '--page-ambient', '--card-surface', '--card-surface-solid', '--card-shadow', '--card-shadow-hover', '--shadow-contact',
+  '--control-raised', '--control-raised-hover', '--control-raised-edge', '--row-hover', '--row-selected',
+  '--radius-popover', '--radius-tooltip', '--header-opacity', '--chart-grid',
+];
 const POPUP_ROOTS = /(?<![\w-])(control-popover|chart-tooltip|heatmap-tooltip)(?![\w-])/;
 /* В стилях окно — и корень, и его модификатор: .control-popover--period тоже не перекрашивает стекло */
 const POPUP_SELECTORS = /(?<![\w-])(control-popover|chart-tooltip|heatmap-tooltip)(--[\w-]+)?(?![\w-])/;
@@ -203,4 +208,105 @@ test('R-50 positive control: переключатель каналов без п
   const broken = segmented.replace('@media (prefers-reduced-transparency: reduce)', '@media print');
   assert.notEqual(broken, segmented);
   assert.deepEqual(translucentWithoutSolid(broken), ['.segmented--lg']);
+});
+
+/* Параметры стекла J-08: умеренное размытие, два уровня высоты, радиусы убывают внутрь, контролы на карточке приподняты */
+const ANTIDRIVERS_CSS = read('site/css/blocks/antidrivers.css');
+const token = (tokens, name) => tokens.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim() ?? '';
+const px = (value) => Number(value.match(/^(\d+(?:\.\d+)?)px$/)?.[1] ?? NaN);
+const percent = (value) => Number(value.match(/^(\d+(?:\.\d+)?)%$/)?.[1] ?? NaN);
+/* Глубина уровня — радиус размытия его крупнейшей отброшенной тени */
+const deepestBlur = (shadow) => Math.max(...[...shadow.matchAll(/(?<![\w.-])-?\d+(?:px)?\s+-?\d+(?:px)?\s+(\d+)px/g)].map(([, blur]) => Number(blur)));
+
+function glassParameters(tokens) {
+  const [, blur, saturate] = token(tokens, '--glass-blur').match(/^blur\((\d+)px\)\s+saturate\((\d+)%\)$/) ?? [];
+  assert.ok(Number(blur) >= 8 && Number(blur) <= 14, `размытие стекла ${blur}px вне 8–14px`);
+  assert.ok(Number(saturate) <= 150, `насыщение стекла ${saturate}% сильнее 150%`);
+  assert.ok(percent(token(tokens, '--header-opacity')) > percent(token(tokens, '--glass-opacity')), 'шапка не плотнее окон');
+  assert.match(token(tokens, '--header-fill'), /var\(--header-opacity\)/);
+}
+
+function elevation(tokens) {
+  const card = token(tokens, '--card-shadow');
+  const glass = token(tokens, '--glass-shadow');
+  for (const [name, shadow, edge] of [['--card-shadow', card, '--card-edge'], ['--glass-shadow', glass, '--glass-highlight']]) {
+    assert.match(shadow, new RegExp(`^var\\(${edge}\\),\\s*var\\(--shadow-contact\\)`), `${name}: кромка и контактная тень`);
+  }
+  assert.ok(deepestBlur(glass) > deepestBlur(card), 'стекло окна не глубже карточки');
+  assert.match(token(tokens, '--card-shadow-hover'), /^var\(--card-edge-hover\),\s*var\(--shadow-contact\)/);
+}
+
+function radii(tokens, shell, dynamics, antidrivers) {
+  const [card, popover, tooltip, control] = ['--radius-card', '--radius-popover', '--radius-tooltip', '--radius-control'].map((name) => px(token(tokens, name)));
+  assert.ok(card > popover && popover > tooltip && tooltip > control, `радиусы не убывают внутрь: ${card} ${popover} ${tooltip} ${control}`);
+  assert.match(ruleBody(shell, '.control-popover'), /border-radius:\s*var\(--radius-popover\)/);
+  assert.match(ruleBody(dynamics, '.chart-tooltip'), /border-radius:\s*var\(--radius-tooltip\)/);
+  assert.match(ruleBody(antidrivers, '.heatmap-tooltip'), /border-radius:\s*var\(--radius-tooltip\)/);
+}
+
+const RAISED = [
+  ['site/css/shell.css', '.filters__control--period'],
+  ['site/css/shell.css', '.filters__item--chip'],
+  ['site/css/shell.css', '.card__period--control'],
+  ['site/css/shell.css', '.card__action'],
+  ['site/css/blocks/dynamics.css', '.chart-toggle'],
+  ['site/css/components/focus-chip.css', '.focus-chip'],
+  ['site/css/blocks/verbatim.css', '.verbatim-detail__more'],
+];
+const ROWS = [
+  ['site/css/blocks/insights.css', '.insight-row:hover, .insight-row:focus-visible'],
+  ['site/css/blocks/conclusion.css', '.summary-row:hover, .summary-row:focus-visible'],
+  ['site/css/blocks/distribution.css', '.distribution-row:hover, .distribution-row:focus-visible'],
+];
+const sunkenControls = (source) => [
+  ...RAISED.filter(([path, selector]) => !/background:\s*var\(--control-raised\)/.test(ruleBody(source(path), selector))),
+  ...ROWS.filter(([path, selector]) => !/background:\s*var\(--row-hover\)/.test(ruleBody(source(path), selector))),
+].map(([, selector]) => selector);
+
+/* Пунктир — за перекрестьем, прошлым периодом и пропуском; сетка сплошная */
+const dashedGrid = (css) => /stroke-dasharray/.test(ruleBody(css, '.chart-grid line')) || !/stroke:\s*var\(--chart-grid\)/.test(ruleBody(css, '.chart-grid line'));
+
+test('J-08 стекло размыто умеренно, шапка плотнее окон', () => {
+  glassParameters(TOKENS);
+});
+
+test('J-08 positive control: прежнее размытие 20px или шапка тоньше окон ловятся', () => {
+  assert.throws(() => glassParameters(TOKENS.replace(/--glass-blur:[^;]+;/, '--glass-blur: blur(20px) saturate(160%);')));
+  assert.throws(() => glassParameters(TOKENS.replace(/--header-opacity:[^;]+;/, '--header-opacity: 70%;')));
+});
+
+test('J-08 два уровня высоты: кромка, контактная тень, окно глубже карточки', () => {
+  elevation(TOKENS);
+});
+
+test('J-08 positive control: тень окна мельче карточки или без контактной тени ловится', () => {
+  assert.throws(() => elevation(TOKENS.replace(/--glass-shadow:[^;]+;/, '--glass-shadow: var(--glass-highlight), var(--shadow-contact), 0 4px 8px rgba(0, 0, 0, 0.5);')));
+  assert.throws(() => elevation(TOKENS.replace(/--card-shadow:[^;]+;/, '--card-shadow: var(--card-edge), 0 16px 40px -24px rgba(0, 0, 0, 0.72);')));
+});
+
+test('J-08 радиусы убывают внутрь: карточка, окно, подсказка, контрол', () => {
+  radii(TOKENS, SHELL, DYNAMICS_CSS, ANTIDRIVERS_CSS);
+});
+
+test('J-08 positive control: окно со скруглением контрола или подсказка круглее окна ловятся', () => {
+  assert.throws(() => radii(TOKENS, SHELL.replace(/(\.control-popover \{[^}]*?)border-radius: var\(--radius-popover\)/, '$1border-radius: var(--radius-control)'), DYNAMICS_CSS, ANTIDRIVERS_CSS));
+  assert.throws(() => radii(TOKENS.replace(/--radius-tooltip:[^;]+;/, '--radius-tooltip: 18px;'), SHELL, DYNAMICS_CSS, ANTIDRIVERS_CSS));
+});
+
+test('J-08 кнопки и чипы на карточке приподняты, наведённая строка светлее карточки', () => {
+  assert.deepEqual(sunkenControls(read), []);
+});
+
+test('J-08 positive control: провал вместо приподнятой кнопки или строки ловится', () => {
+  const sabotage = { 'site/css/components/focus-chip.css': 'background: var(--control-raised);', 'site/css/blocks/insights.css': 'background: var(--row-hover);' };
+  const broken = (path) => (sabotage[path] ? read(path).replace(sabotage[path], 'background: var(--color-surface-sunken);') : read(path));
+  assert.deepEqual(sunkenControls(broken), ['.focus-chip', '.insight-row:hover, .insight-row:focus-visible']);
+});
+
+test('J-08 сетка графика — сплошная тонкая линия своего токена', () => {
+  assert.equal(dashedGrid(DYNAMICS_CSS), false);
+});
+
+test('J-08 positive control: пунктирная сетка ловится', () => {
+  assert.equal(dashedGrid(DYNAMICS_CSS.replace('stroke: var(--chart-grid);', 'stroke: var(--chart-grid);\n  stroke-dasharray: 1px 4px;')), true);
 });

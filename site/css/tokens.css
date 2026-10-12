@@ -113,43 +113,65 @@
   --color-card-border: rgba(61, 63, 67, 0.5);
   /* Карточка — стекло без размытия (R-50, V-35): полупрозрачная поверхность над подсветкой страницы, светлая кромка сверху */
   --card-fill: color-mix(in srgb, var(--color-surface) var(--card-fill-opacity), transparent);
-  --card-fill-opacity: 84%;
-  --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0) 160px);
+  --card-fill-opacity: 88%;
+  /* Блик короче шапки карточки: ниже неё поверхность ровная, и плотные липкие ячейки таблиц не выделяются заплаткой */
+  --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 96px);
   --card-surface: var(--card-sheen), var(--card-fill);
   --card-surface-solid: var(--card-sheen), var(--color-surface);
   --card-edge: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --card-shadow: var(--card-edge), 0 24px 48px -32px rgba(0, 0, 0, 0.8);
+  --card-edge-hover: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+
+  /*
+    Высота поверхностей (R-50, J-08): у каждого уровня светлая кромка сверху, контактная тень и мягкая
+    отброшенная; чем выше уровень, тем глубже отброшенная тень. Уровень 1 — карточка, 2 — стекло окон
+  */
+  --shadow-contact: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --card-shadow: var(--card-edge), var(--shadow-contact), 0 16px 40px -24px rgba(0, 0, 0, 0.72);
+  --card-shadow-hover: var(--card-edge-hover), var(--shadow-contact), 0 20px 44px -24px rgba(0, 0, 0, 0.84);
 
   /* Подсветка страницы: мягкие пятна тонов дашборда, под стеклом карточек они дают глубину, а не цвет */
   --page-ambient:
-    radial-gradient(960px 680px at 10% 16%, rgba(45, 218, 147, 0.09), transparent 70%),
-    radial-gradient(880px 760px at 94% 30%, rgba(177, 140, 255, 0.075), transparent 70%),
-    radial-gradient(1040px 800px at 32% 60%, rgba(255, 55, 107, 0.055), transparent 70%),
-    radial-gradient(960px 720px at 84% 88%, rgba(45, 218, 147, 0.06), transparent 70%);
+    radial-gradient(960px 680px at 10% 16%, rgba(45, 218, 147, 0.055), transparent 70%),
+    radial-gradient(880px 760px at 94% 30%, rgba(177, 140, 255, 0.045), transparent 70%),
+    radial-gradient(1040px 800px at 32% 60%, rgba(255, 55, 107, 0.03), transparent 70%),
+    radial-gradient(960px 720px at 84% 88%, rgba(45, 218, 147, 0.035), transparent 70%);
 
   /*
-    Жидкое стекло всплывающих окон (R-50): тёмная заливка, размытие и насыщение фона,
-    светлая кромка, блик сверху и мягкая тень. Плотность заливки держит AA текста и над светлым фоном
+    Жидкое стекло всплывающих окон (R-50): тёмная заливка, умеренное размытие и насыщение фона,
+    светлая кромка, блик сверху и тень уровня 2. Плотность заливки держит AA текста и над светлым фоном
   */
-  --glass-tint: #14161B;
-  --glass-opacity: 78%;
+  --glass-tint: #15171C;
+  --glass-opacity: 82%;
   --glass-fill: color-mix(in srgb, var(--glass-tint) var(--glass-opacity), transparent);
   /* Без backdrop-filter и при prefers-reduced-transparency — тот же тон, каким стекло выглядит над карточкой */
   --glass-fill-solid: color-mix(in srgb, var(--glass-tint) var(--glass-opacity), var(--color-surface));
-  --glass-blur: blur(20px) saturate(160%);
-  --glass-edge: rgba(255, 255, 255, 0.12);
+  /* Размытие умеренное (J-08): фон под окном читается формой, а не мутным пятном */
+  --glass-blur: blur(12px) saturate(140%);
+  --glass-edge: rgba(255, 255, 255, 0.1);
   /* Кнопки и поля внутри стекла — светлее стекла, а не провалы в нём */
   --glass-control: rgba(255, 255, 255, 0.05);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02) 40%, rgba(255, 255, 255, 0) 70%);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015) 32%, rgba(255, 255, 255, 0) 64%);
+
+  /*
+    Контролы на карточке (J-08): поля и дорожки переключателей углублены, кнопки, чипы и выбранный таб —
+    приподняты светлой подложкой с кромкой сверху
+  */
+  --control-raised: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035));
+  --control-raised-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.055));
+  --control-raised-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.24);
+  /* Наведённая строка списка — та же светлая подложка, только без рамки кнопки */
+  --row-hover: rgba(255, 255, 255, 0.04);
+  --row-selected: rgba(255, 255, 255, 0.06);
   /* Шапка при скролле — стекло тона страницы: на месте она не выделяется полосой, а нижний край растворяется */
-  --header-fill: color-mix(in srgb, var(--color-bg) var(--glass-opacity), transparent);
+  /* Шапка плотнее окон: при умеренном размытии заголовки блоков под ней иначе читались бы сквозь строку фильтров */
+  --header-opacity: 90%;
+  --header-fill: color-mix(in srgb, var(--color-bg) var(--header-opacity), transparent);
   /* Растворяется только нижнее поле шапки: строка под фильтрами остаётся на плотном стекле */
   --header-pad: var(--space-3);
   --header-fade: linear-gradient(to bottom, #000 calc(100% - var(--header-pad)), transparent);
-  --glass-shadow: var(--glass-highlight), 0 2px 8px rgba(0, 0, 0, 0.3), 0 20px 48px -12px rgba(0, 0, 0, 0.6);
+  --glass-shadow: var(--glass-highlight), var(--shadow-contact), 0 8px 24px -8px rgba(0, 0, 0, 0.48), 0 24px 56px -16px rgba(0, 0, 0, 0.56);
   --color-control-border: rgba(255, 255, 255, 0.1);
-  --color-action-surface: rgba(20, 22, 27, 0.5);
   --ai-badge-surface: radial-gradient(circle at 42% 46%, rgba(157, 157, 182, 0.16), rgba(20, 22, 27, 0) 70%);
   --shadow-inset: inset 0 4px 4px rgba(0, 0, 0, 0.16);
   --hairline: 0.5px;
@@ -168,7 +190,8 @@
 
   /* Сегментный переключатель (C-03, Figma 3204:2881, 3204:2686) */
   --control-surface: linear-gradient(178deg, rgba(26, 28, 34, 0.5) 37%, rgba(13, 15, 19, 0.5) 80%);
-  --tab-active-surface: radial-gradient(ellipse at 55% 46%, var(--color-bg), #191A1E);
+  /* Выбранный таб приподнят над дорожкой, а не провален в неё (J-08) */
+  --tab-active-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.06));
   /* Рамка выбора почти заполняет переключатель: узкий зазор у края, таб не уже макетного */
   --tab-height: 24px;
   --tab-min-width: 64px;
@@ -180,6 +203,8 @@
   --tone-wash: 6%;
   --tone-rim: 40%;
   --tone-glow: 40%;
+  /* Рамка карточки прямой речи тише общей кромки тона: пять карточек подряд не сливаются в красную полосу */
+  --verbatim-rim: 28%;
   --badge-min-width: 104px;
   /* Сжатый фильтр шапки не уже кода сегмента с крестиком: многоточие получают длинные значения */
   --filter-min-width: 72px;
@@ -195,6 +220,9 @@
   --radius-card: 20px;
   --radius-card-nested: 8px;
   --radius-control: 10px;
+  /* Окно и подсказка скруглены меньше карточки и больше контролов внутри: радиусы вложенных слоёв убывают */
+  --radius-popover: 16px;
+  --radius-tooltip: 12px;
   --radius-action: 8px;
   --radius-tag: 4px;
   --radius-pill: 999px;
@@ -206,12 +234,16 @@
   --chart-fill-opacity: 0.4;
   --chart-volume-opacity: 0.32;
   --chart-previous-opacity: 0.72;
-  --chart-grid-minor-opacity: 0.6;
+  --chart-grid-minor-opacity: 0.4;
+  /* Сетка — сплошная тонкая линия: пунктир остаётся за перекрестьем, прошлым периодом и пропуском (J-08) */
+  --chart-grid: rgba(255, 255, 255, 0.055);
   /* Терминальный вид графика (R-50): заливка под линией гаснет к оси, цветная линия светится своим тоном */
   --chart-depth-opacity: 0.12;
-  --chart-glow-radius: 3px;
-  --chart-glow-positive: color-mix(in srgb, var(--color-positive) var(--tone-glow), transparent);
-  --chart-glow-negative: color-mix(in srgb, var(--color-negative) var(--tone-glow), transparent);
+  --chart-glow-radius: 4px;
+  /* Свечение линии слабее свечения индикаторов: шире и тише, линия не расплывается */
+  --chart-glow-strength: 28%;
+  --chart-glow-positive: color-mix(in srgb, var(--color-positive) var(--chart-glow-strength), transparent);
+  --chart-glow-negative: color-mix(in srgb, var(--color-negative) var(--chart-glow-strength), transparent);
   --chart-pill-date: var(--color-text-secondary);
   --heatmap-row-title-width: 160px;
   --heatmap-cell-width: 80px;

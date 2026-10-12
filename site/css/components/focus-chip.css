@@ -4,7 +4,8 @@
   padding: var(--space-1) var(--space-2);
   border: var(--divider-width) solid var(--color-border-strong);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-sunken);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
   color: var(--color-text-secondary);
   font: var(--type-caption);
   white-space: nowrap;
