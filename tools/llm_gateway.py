@@ -10,10 +10,11 @@ import os
 import re
 import ssl
 import sys
+import threading
 import time
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV_FILE = ROOT / ".env"
@@ -26,9 +27,10 @@ TOTAL_BUDGET_SECONDS = 150
 MIN_ATTEMPT_SECONDS = 5
 
 ENV_LINE = re.compile(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$")
-THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
-FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
-FIRST_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
+QUOTED_VALUE = re.compile(r"""^(["'])(.*?)\1\s*(?:#.*)?$""")
+INLINE_COMMENT = re.compile(r"\s+#.*$")
+THINK_END = "</think>"
+FENCE = re.compile(r"```(?:json)?", re.IGNORECASE)
 
 INSTRUCTIONS = """Ты аналитик VOC (Voice of Customer, средняя оценка клиентов от 1 до 5) B2B-банка.
 Ниже JSON с агрегатами выбранного среза: канал, период, фильтры, VOC периода,
@@ -54,27 +56,35 @@ class UpstreamFailed(RuntimeError):
     pass
 
 
+class RefuseRedirect(HTTPRedirectHandler):
+    """urllib переносит `Authorization` и `systemId` на адрес редиректа: любой 3xx — ошибка."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def read_env_file(env_file):
-    """`KEY=VALUE` по строке; `#`-строки и пустые пропускаются, кавычки вокруг значения снимаются."""
+    """`KEY=VALUE` по строке; `#`-строки, пустые и ` # …` после значения пропускаются.
+
+    Нечитаемый файл (нет доступа, не UTF-8) — как отсутствующий: просмотр не падает, LLM выключена.
+    """
     values = {}
     try:
-        lines = Path(env_file).read_text(encoding="utf-8").splitlines()
-    except OSError:
+        lines = Path(env_file).read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeDecodeError):
         return values
     for line in lines:
         match = ENV_LINE.match(line.strip())
         if not match:
             continue
         key, value = match.groups()
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-            value = value[1:-1]
-        values[key] = value
+        quoted = QUOTED_VALUE.match(value.strip())
+        values[key] = quoted.group(2) if quoted else INLINE_COMMENT.sub("", value).strip()
     return values
 
 
 def load_config(environ=None, env_file=None):
-    """Окружение главнее `.env`; ENABLED — только при заданных адресе, системе и токене."""
+    """`LLM_CONFIG` заказчика; окружение главнее `.env`, ENABLED — при адресе, системе и токене."""
     environ = os.environ if environ is None else environ
     settings = {**read_env_file(ENV_FILE if env_file is None else env_file),
                 **{key: value for key, value in environ.items() if value}}
@@ -95,9 +105,6 @@ def load_config(environ=None, env_file=None):
         "VERIFY_TLS": settings.get("LLM_VERIFY_TLS", "1").strip().lower() not in {"0", "false", "no", "off"},
         "ENABLED": bool(api_url and system_id and auth_token),
     }
-
-
-LLM_CONFIG = load_config()
 
 
 def tls_context(config):
@@ -130,21 +137,22 @@ def validate_conclusion(answer):
 
 
 def parse_answer(content):
+    """Первый JSON-объект после рассуждений, прошедший схему; QwQ часто опускает открывающий `<think>`."""
     if not isinstance(content, str):
         raise UpstreamFailed("empty")
-    text = THINK_BLOCK.sub("", content).strip()
-    text = FENCE.sub("", text).strip()
-    try:
-        answer = json.loads(text)
-    except ValueError:
-        match = FIRST_OBJECT.search(text)
-        if not match:
-            raise UpstreamFailed("json") from None
+    end = content.lower().rfind(THINK_END)
+    text = content[end + len(THINK_END):] if end >= 0 else content
+    if "<think>" in text.lower():
+        raise UpstreamFailed("unfinished-think")
+    text = FENCE.sub("", text)
+    decoder = json.JSONDecoder()
+    start = text.find("{")
+    while start >= 0:
         try:
-            answer = json.loads(match.group(0))
-        except ValueError:
-            raise UpstreamFailed("json") from None
-    return validate_conclusion(answer)
+            return validate_conclusion(decoder.raw_decode(text, start)[0])
+        except (ValueError, UpstreamFailed):
+            start = text.find("{", start + 1)
+    raise UpstreamFailed("json")
 
 
 def _now():
@@ -167,21 +175,43 @@ def _post(config, model, prompt, timeout, context):
         "systemId": config["SYSTEM_ID"],
         "Authorization": f"Bearer {config['AUTH_TOKEN']}",
     })
-    with urlopen(request, timeout=timeout, context=context) as response:
+    opener = build_opener(RefuseRedirect, HTTPSHandler(context=context))
+    with opener.open(request, timeout=timeout) as response:
         reply = json.loads(response.read())
     return reply["choices"][0]["message"]["content"]
 
 
-def _ask_model(config, model, prompt, deadline, context):
+def _within(seconds, call):
+    """Таймаут urlopen — на каждую операцию сокета, а не на ответ: медленный поток держал бы его бесконечно."""
+    outcome = {}
+
+    def run():
+        try:
+            outcome["value"] = call()
+        except BaseException as error:  # noqa: BLE001 — исключение передаётся вызывающему потоку
+            outcome["error"] = error
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(seconds)
+    if worker.is_alive():
+        raise UpstreamFailed("deadline")
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome["value"]
+
+
+def _ask_model(config, model, prompt, deadline, context, cancelled):
     """До MAX_RETRIES попыток одной модели; None — модель не дала валидного ответа в бюджет."""
     delay = config["DELAY_BETWEEN_REQUESTS"]
     for attempt in range(config["MAX_RETRIES"]):
         remaining = deadline - _now()
-        if remaining < MIN_ATTEMPT_SECONDS:
+        if remaining < MIN_ATTEMPT_SECONDS or cancelled():
             return None
         pause = delay
+        timeout = min(REQUEST_TIMEOUT_SECONDS, remaining)
         try:
-            return parse_answer(_post(config, model, prompt, min(REQUEST_TIMEOUT_SECONDS, remaining), context))
+            return parse_answer(_within(timeout, lambda: _post(config, model, prompt, timeout, context)))
         except HTTPError as error:
             if error.code == 429:
                 pause = delay * 2 ** attempt
@@ -192,15 +222,18 @@ def _ask_model(config, model, prompt, deadline, context):
     return None
 
 
-def request_conclusion(payload, config):
-    """Сначала основная модель, затем резервная; общий бюджет — TOTAL_BUDGET_SECONDS."""
+def request_conclusion(payload, config, cancelled=lambda: False):
+    """Сначала основная модель, затем резервная; общий бюджет — TOTAL_BUDGET_SECONDS.
+
+    `cancelled()` — браузер ушёл: новые попытки не начинаются.
+    """
     if not config["ENABLED"]:
         raise UpstreamFailed("disabled")
     deadline = _now() + TOTAL_BUDGET_SECONDS
     prompt = build_prompt(payload)
     context = tls_context(config)
     for model in (config["PRIMARY_MODEL"], config["FALLBACK_MODEL"]):
-        answer = _ask_model(config, model, prompt, deadline, context)
+        answer = _ask_model(config, model, prompt, deadline, context, cancelled)
         if answer is not None:
             return answer
     raise UpstreamFailed("no-answer")

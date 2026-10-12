@@ -241,8 +241,9 @@ class ConclusionEndpointTest(unittest.TestCase):
             patcher.__enter__()
             self.addCleanup(patcher.__exit__, None, None, None)
 
-    def upstream(self, payload, config):
+    def upstream(self, payload, config, cancelled):
         self.calls.append((payload, config))
+        self.assertFalse(cancelled())
         if isinstance(self.answer, Exception):
             raise self.answer
         return llm_gateway.parse_answer(self.answer)

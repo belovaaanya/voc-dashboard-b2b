@@ -6,6 +6,8 @@
 
 import json
 import re
+import select
+import socket
 from datetime import date
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -140,6 +142,14 @@ class QuietHandler(SimpleHTTPRequestHandler):
         self._json(403, {"error": "forbidden"})
         return True
 
+    def _client_gone(self):
+        """Браузер закрыл соединение (отмена или уход со страницы): новые попытки к модели не нужны."""
+        try:
+            readable, _, _ = select.select([self.connection], [], [], 0)
+            return bool(readable) and self.connection.recv(1, socket.MSG_PEEK) == b""
+        except OSError:
+            return True
+
     def _api_path(self):
         return self.path.split("?", 1)[0] == API_PATH
 
@@ -185,7 +195,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
             self._json(400, {"error": "bad-request"})
             return
         try:
-            answer = request_conclusion(payload, config)
+            answer = request_conclusion(payload, config, cancelled=self._client_gone)
         except Exception:  # noqa: BLE001 — браузеру одна ошибка без деталей: в них могли бы оказаться данные
             self._json(502, {"error": "llm-failed"})
             return

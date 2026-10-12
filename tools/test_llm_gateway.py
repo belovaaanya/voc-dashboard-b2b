@@ -8,7 +8,9 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import socket
 import threading
+import time
 import unittest
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -49,13 +51,35 @@ class Gateway:
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 gateway.requests.append({"headers": dict(self.headers), "body": body, "path": self.path})
-                code, reply = gateway.replies.pop(0) if gateway.replies else (500, {"error": "empty"})
+                code, reply, *extra = gateway.replies.pop(0) if gateway.replies else (500, {"error": "empty"})
+                if code == "drip":
+                    self.drip(reply)
+                    return
                 data = json.dumps(reply).encode()
                 self.send_response(code)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
+                for name, value in (extra[0] if extra else {}).items():
+                    self.send_header(name, value)
                 self.end_headers()
                 self.wfile.write(data)
+
+            def do_GET(self):
+                gateway.requests.append({"headers": dict(self.headers), "body": None, "path": self.path})
+                self.send_error(405)
+
+            def drip(self, seconds):
+                """Байт каждые 0.1 с: таймаут на операцию сокета так и не срабатывает."""
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", "100000")
+                self.end_headers()
+                stop = time.monotonic() + seconds
+                with contextlib.suppress(OSError):
+                    while time.monotonic() < stop:
+                        self.wfile.write(b" ")
+                        self.wfile.flush()
+                        time.sleep(0.1)
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -147,23 +171,74 @@ class RequestTest(GatewayTestCase):
         self.assertEqual(timeouts, [gw.TOTAL_BUDGET_SECONDS - 100])
         self.assertLess(gw.TOTAL_BUDGET_SECONDS, 160)
 
+    def test_slow_drip_ends_within_total_budget(self):
+        self.gateway.replies = [("drip", 6)] * 4
+        started = time.monotonic()
+        with patch.object(gw, "TOTAL_BUDGET_SECONDS", 1.5), patch.object(gw, "MIN_ATTEMPT_SECONDS", 0.1):
+            with self.assertRaises(gw.UpstreamFailed):
+                self.ask()
+        self.assertLess(time.monotonic() - started, 2.5)
+        # Positive control: одного таймаута сокета мало — голый `_post` держит поток дольше него.
+        self.gateway.replies = [("drip", 3)]
+        config = gw.load_config()
+
+        def bare_post():
+            with contextlib.suppress(Exception):
+                gw._post(config, "m", "p", 0.5, gw.tls_context(config))
+
+        worker = threading.Thread(target=bare_post, daemon=True)
+        worker.start()
+        worker.join(1.5)
+        self.assertTrue(worker.is_alive())
+
+    def test_redirect_is_refused_and_headers_stay_home(self):
+        second = Gateway(self)
+        second.replies = [completion(json.dumps(ANSWER))] * 4
+        self.gateway.replies = [(302, {}, {"Location": second.url})] * 4
+        with self.assertRaises(gw.UpstreamFailed):
+            self.ask()
+        self.assertEqual(len(self.gateway.requests), 4)
+        self.assertEqual(second.requests, [])
+        # Positive control: тот же второй stub отвечает, если обратиться к нему напрямую.
+        self.assertEqual(self.ask(API_URL=second.url), ANSWER)
+        self.assertEqual(len(second.requests), 1)
+
+    def test_cancelled_request_starts_no_new_attempts(self):
+        with self.assertRaises(gw.UpstreamFailed):
+            gw.request_conclusion(PAYLOAD, gw.load_config(), cancelled=lambda: True)
+        self.assertEqual(self.gateway.requests, [])
+        flags = iter([False, True])
+        self.gateway.replies = [(500, {})]
+        with self.assertRaises(gw.UpstreamFailed):
+            gw.request_conclusion(PAYLOAD, gw.load_config(), cancelled=lambda: next(flags, True))
+        self.assertEqual(len(self.gateway.requests), 1)
+
 
 class ParseTest(unittest.TestCase):
     def test_fences_think_and_prose_are_stripped(self):
         text = json.dumps(ANSWER, ensure_ascii=False)
         for content in (text, f"```json\n{text}\n```", f"```\n{text}\n```",
                         f"<think>рассуждаю {{\"x\": 1}}</think>\n{text}",
-                        f"<think>шаг</think>```json\n{text}\n```", f"Вот ответ:\n{text}\nГотово."):
+                        f"<think>шаг</think>```json\n{text}\n```", f"Вот ответ:\n{text}\nГотово.",
+                        f"рассуждаю: множество {{a, b}} и \"}}\" </think>\n{text}",
+                        f"шаг {{1}}</think>```json\n{text}\n```\nПояснение {{сноска}}",
+                        f"Черновик {{\"antidriver\": 1}} и итог {text} хвост {{}}",
+                        json.dumps([ANSWER])):
             with self.subTest(content=content[:30]):
                 self.assertEqual(gw.parse_answer(content), ANSWER)
 
     def test_invalid_answers_fail(self):
         for content in (None, "", "не JSON", "{битый", json.dumps({"antidriver": {"name": "A"}, "driver": None, "summary": ""}),
                         json.dumps({**ANSWER, "extra": 1}), json.dumps({**ANSWER, "driver": {"name": " ", "why": "x"}}),
-                        json.dumps([ANSWER]), "<think>" + json.dumps(ANSWER) + "</think>"):
+                        "<think>" + json.dumps(ANSWER) + "</think>", "<think>" + json.dumps(ANSWER),
+                        json.dumps(ANSWER) + "</think>", "рассуждение без конца {"):
             with self.subTest(content=str(content)[:30]):
                 with self.assertRaises(gw.UpstreamFailed):
                     gw.parse_answer(content)
+        draft = json.dumps({**ANSWER, "summary": "черновик"})
+        self.assertEqual(gw.parse_answer(f"{draft}</think>ещё {draft}</think>{json.dumps(ANSWER)}"), ANSWER)
+        nested = {**ANSWER, "summary": "VOC {снизился} из-за \"}\""}
+        self.assertEqual(gw.parse_answer("думаю</think>" + json.dumps(nested, ensure_ascii=False)), nested)
         # Positive control: driver-объект проходит.
         self.assertEqual(gw.parse_answer(json.dumps({**ANSWER, "driver": {"name": "B", "why": "y"}}))["driver"]["name"], "B")
 
@@ -210,6 +285,23 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual((config["SYSTEM_ID"], config["AUTH_TOKEN"]), ("from-env", "quoted token"))
         self.env_file.unlink()
         self.assertFalse(self.config()["ENABLED"])
+
+    def test_env_file_edge_cases(self):
+        self.env_file.write_bytes("\ufeffSYSTEM_ID=bom\n".encode("utf-8")
+                                  + b'AUTH_TOKEN="tok" # prod\nLLM_API_URL=https://gw/v1#frag # comment\n'
+                                  + b"LLM_CA_BUNDLE='/ca #1.pem'\n")
+        config = gw.load_config({}, self.env_file)
+        self.assertEqual((config["SYSTEM_ID"], config["AUTH_TOKEN"], config["API_URL"], config["CA_BUNDLE"]),
+                         ("bom", "tok", "https://gw/v1#frag", "/ca #1.pem"))
+
+    def test_undecodable_env_file_means_unconfigured(self):
+        self.env_file.write_bytes("SYSTEM_ID=система\nAUTH_TOKEN=токен\nLLM_API_URL=https://gw\n".encode("cp1251"))
+        self.assertEqual(gw.read_env_file(self.env_file), {})
+        self.assertFalse(gw.load_config({}, self.env_file)["ENABLED"])
+        self.assertFalse(hasattr(gw, "LLM_CONFIG"))
+        # Positive control: тот же текст в UTF-8 включает LLM.
+        self.env_file.write_text("SYSTEM_ID=система\nAUTH_TOKEN=токен\nLLM_API_URL=https://gw\n", encoding="utf-8")
+        self.assertTrue(gw.load_config({}, self.env_file)["ENABLED"])
 
     def test_tls_verifies_by_default(self):
         context = gw.tls_context(self.config())
@@ -277,6 +369,27 @@ class EndToEndTest(GatewayTestCase):
         # Positive control: токен действительно ушёл шлюзу — в заголовке, не в теле.
         self.assertIn(TOKEN, self.gateway.requests[0]["headers"]["Authorization"])
         self.assertNotIn("SECRET", json.dumps(self.gateway.requests[0]["body"]))
+
+    def test_undecodable_env_file_keeps_viewer_running(self):
+        env_file = Path(self.workspace.name) / "cp1251.env"
+        env_file.write_bytes("SYSTEM_ID=система\n".encode("cp1251"))
+        with patch.object(gw, "ENV_FILE", env_file), patch.dict(os.environ, {"SYSTEM_ID": ""}):
+            self.assertEqual(self.call(), (200, json.dumps({"available": False})))
+            self.assertEqual(self.call(json.dumps(PAYLOAD).encode())[0], 503)
+        script = f"import sys; sys.path.insert(0, {str(ROOT / 'tools')!r}); import local_server, llm_gateway"
+        result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr[-300:])
+
+    def test_client_gone_detects_closed_browser(self):
+        handler = local_server.QuietHandler.__new__(local_server.QuietHandler)
+        handler.connection, browser = socket.socketpair()
+        self.addCleanup(handler.connection.close)
+        self.assertFalse(handler._client_gone())
+        browser.sendall(b"GET")
+        self.assertFalse(handler._client_gone())
+        browser.close()
+        handler.connection.recv(3)
+        self.assertTrue(handler._client_gone())
 
     def test_without_settings_browser_sees_unavailable(self):
         with patch.dict(os.environ, {"AUTH_TOKEN": ""}):
