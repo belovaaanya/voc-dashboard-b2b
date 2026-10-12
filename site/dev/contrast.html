@@ -52,6 +52,10 @@ const tint = (tone, bg) => `color-mix(in srgb, var(${tone}) var(--tone-tint), va
 /* Стекло и карточка полупрозрачны (R-50): текст видят на их смеси с тем, что под ними */
 const glassOver = (backdrop) => `color-mix(in srgb, var(--glass-tint) var(--glass-opacity), ${backdrop})`;
 const card = (backdrop) => `color-mix(in srgb, var(--color-surface) var(--card-fill-opacity), var(${backdrop}))`;
+/* Наведённая и выбранная строка — белый долей --row-*-strength поверх карточки (J-08) */
+const rowHover = 'color-mix(in srgb, var(--color-text-strong) var(--row-hover-strength), var(--color-surface))';
+const rowSelected = 'color-mix(in srgb, var(--color-text-strong) var(--row-selected-strength), var(--color-surface))';
+const quoteTop = 'color-mix(in srgb, var(--color-negative) var(--tone-wash), var(--color-surface-sunken))';
 
 const PAIRS = [
   ['--color-text-strong', '--color-surface', 'значения метрик', 3],
@@ -71,7 +75,9 @@ const PAIRS = [
   ['--color-orange', tint('--color-orange', '--color-surface'), 'тег «Снижение VOC», «Рост жалоб» на подложке тона', 4.5],
   ['--color-yellow', tint('--color-yellow', '--color-surface'), 'тег «Снижение кол-ва оценок» на подложке тона', 4.5],
   ['--color-purple', tint('--color-purple', '--color-surface'), 'тег раскатки на подложке тона', 4.5],
-  ['--color-negative', tint('--color-negative', '--color-surface-sunken'), 'тег негатива в карточке прямой речи', 4.5],
+  /* Верх карточки прямой речи — заливка тона --tone-wash поверх углублённого фона (J-08); при наведении та же заливка, не вторая */
+  ['--color-negative', `color-mix(in srgb, var(--color-negative) var(--tone-tint), ${quoteTop})`, 'тег негатива у верхнего края карточки прямой речи', 4.5],
+  ['--color-negative', `color-mix(in srgb, var(--color-negative) var(--tone-tint), ${quoteTop})`, 'тег негатива наведённой карточки прямой речи', 4.5],
   ['--color-text-strong', '--color-surface-sunken', 'значение в выбранной карточке', 3],
   ['--color-text-tertiary', '--color-surface-sunken', 'объём и коридор в выбранной карточке', 4.5, 'R-37'],
   ['--color-text-secondary', '--color-surface-sunken', 'пометка малой выборки в выбранной карточке', 4.5],
@@ -94,15 +100,19 @@ const PAIRS = [
   /* Приподнятые контролы (J-08): светлая подложка — верхний, самый светлый стоп градиента поверх карточки */
   ['--color-text-strong', 'color-mix(in srgb, var(--color-text-strong) 12%, var(--color-surface))', 'выбранный таб переключателя', 4.5],
   ['--color-text-secondary', 'color-mix(in srgb, var(--color-text-strong) 10%, var(--color-surface))', 'кнопки и чипы при наведении: период блока, «Показать ещё», развернуть', 4.5],
-  ['--color-text-tertiary', 'color-mix(in srgb, var(--color-text-strong) 6%, var(--color-surface))', 'подпись разреза в выбранной строке календаря', 4.5, 'R-37'],
-  ['--color-negative', 'color-mix(in srgb, var(--color-text-strong) 6%, var(--color-surface))', 'дельта в выбранной строке календаря', 4.5],
-  ['--color-text-strong', 'color-mix(in srgb, var(--color-negative) var(--tone-wash), var(--color-surface-sunken))', 'цитата у верхнего края карточки прямой речи', 4.5],
+  ['--color-text-tertiary', rowSelected, 'подпись разреза в выбранной строке календаря', 4.5, 'R-37'],
+  ['--color-negative', rowSelected, 'дельта в выбранной строке календаря', 4.5],
+  ['--color-negative', `color-mix(in srgb, var(--color-negative) var(--tone-tint), ${rowHover})`, 'красный тег на подложке тона в наведённой строке календаря', 4.5],
+  ['--color-negative', `color-mix(in srgb, var(--color-negative) var(--tone-tint), ${rowSelected})`, 'красный тег на подложке тона в выбранной строке календаря', 4.5],
+  ['--color-text-strong', quoteTop, 'цитата у верхнего края карточки прямой речи', 4.5],
   ['--color-text-tertiary', 'color-mix(in srgb, var(--color-bg) var(--header-opacity), color-mix(in srgb, var(--color-text-strong) 20%, var(--color-surface)))', 'служебная строка шапки над светлым содержимым при прокрутке', 4.5, 'R-37'],
   ['--color-on-accent', '--color-positive', 'плашка значения перекрестья выше коридора', 4.5],
   ['--color-on-accent', '--color-negative', 'плашка значения перекрестья ниже коридора', 4.5],
   ['--color-on-accent', '--color-neutral', 'плашка значения перекрестья в коридоре', 4.5],
   ['--color-on-accent', '--chart-pill-date', 'плашка даты перекрестья', 4.5],
   ['--color-border', '--color-bg', 'positive control: заведомый FAIL', 4.5],
+  /* Прежняя подложка строки J-08 (белый 6 %) опускала красный тег ниже AA — пара обязана это ловить */
+  ['--color-negative', 'color-mix(in srgb, var(--color-negative) var(--tone-tint), color-mix(in srgb, var(--color-text-strong) 6%, var(--color-surface)))', 'positive control: красный тег на светлой подложке строки', 4.5],
   /* Без смешения с фоном белый 10 % считался бы чистым белым и прошёл */
   ['rgba(255, 255, 255, 0.1)', '--color-bg', 'positive control: прозрачность смешивается с фоном', 4.5],
   ['rgba(255, 255, 255, 0.1)', '--color-bg', 'positive control: исключение ниже пола', 4.5, 'R-37'],

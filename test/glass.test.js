@@ -216,7 +216,12 @@ const token = (tokens, name) => tokens.match(new RegExp(`${name}:\\s*([^;]+);`))
 const px = (value) => Number(value.match(/^(\d+(?:\.\d+)?)px$/)?.[1] ?? NaN);
 const percent = (value) => Number(value.match(/^(\d+(?:\.\d+)?)%$/)?.[1] ?? NaN);
 /* Глубина уровня — радиус размытия его крупнейшей отброшенной тени */
-const deepestBlur = (shadow) => Math.max(...[...shadow.matchAll(/(?<![\w.-])-?\d+(?:px)?\s+-?\d+(?:px)?\s+(\d+)px/g)].map(([, blur]) => Number(blur)));
+const deepestBlur = (shadow) => {
+  const blurs = [...shadow.matchAll(/(?<![\w.-])-?\d+(?:px)?\s+-?\d+(?:px)?\s+(\d+)px/g)].map(([, blur]) => Number(blur));
+  /* Тень, целиком ушедшая в var(), сравнилась бы как -Infinity и прошла молча */
+  if (!blurs.length) throw new Error(`в тени нет литерального слоя: ${shadow}`);
+  return Math.max(...blurs);
+};
 
 function glassParameters(tokens) {
   const [, blur, saturate] = token(tokens, '--glass-blur').match(/^blur\((\d+)px\)\s+saturate\((\d+)%\)$/) ?? [];
@@ -252,6 +257,19 @@ const RAISED = [
   ['site/css/blocks/dynamics.css', '.chart-toggle'],
   ['site/css/components/focus-chip.css', '.focus-chip'],
   ['site/css/blocks/verbatim.css', '.verbatim-detail__more'],
+  ['site/css/blocks/insights.css', '.insight-search__reset'],
+];
+/* Наведение приподнятого контрола — светлее той же подложки; hover и раскрытие фильтра — одно правило */
+const RAISED_HOVER = [
+  ['site/css/shell.css', ".filters__control:hover, .filters__control[aria-expanded='true']"],
+  ['site/css/shell.css', ".filters__control--period:hover, .filters__control--period[aria-expanded='true']"],
+  ['site/css/shell.css', '.filters__item--chip:hover'],
+  ['site/css/shell.css', ".card__period--control:hover, .card__period--control[aria-expanded='true']"],
+  ['site/css/shell.css', '.card__action:hover, .card__action:focus-visible'],
+  ['site/css/blocks/dynamics.css', '.chart-toggle:hover'],
+  ['site/css/components/focus-chip.css', '.focus-chip:hover, .focus-chip:focus-visible'],
+  ['site/css/blocks/verbatim.css', '.verbatim-detail__more:hover, .verbatim-detail__more:focus-visible'],
+  ['site/css/blocks/insights.css', '.insight-search__reset:hover'],
 ];
 const ROWS = [
   ['site/css/blocks/insights.css', '.insight-row:hover, .insight-row:focus-visible'],
@@ -261,6 +279,7 @@ const ROWS = [
 const sunkenControls = (source) => [
   ...RAISED.filter(([path, selector]) => !/background:\s*var\(--control-raised\)/.test(ruleBody(source(path), selector))),
   ...ROWS.filter(([path, selector]) => !/background:\s*var\(--row-hover\)/.test(ruleBody(source(path), selector))),
+  ...RAISED_HOVER.filter(([path, selector]) => !/background:\s*var\(--control-raised-hover\)/.test(ruleBody(source(path), selector))),
 ].map(([, selector]) => selector);
 
 /* Пунктир — за перекрестьем, прошлым периодом и пропуском; сетка сплошная */
@@ -309,4 +328,61 @@ test('J-08 сетка графика — сплошная тонкая лини�
 
 test('J-08 positive control: пунктирная сетка ловится', () => {
   assert.equal(dashedGrid(DYNAMICS_CSS.replace('stroke: var(--chart-grid);', 'stroke: var(--chart-grid);\n  stroke-dasharray: 1px 4px;')), true);
+});
+
+test('J-08 positive control: тень уровня, целиком ушедшая в var(), не проходит молча', () => {
+  assert.throws(() => elevation(TOKENS.replace(/--glass-shadow:[^;]+;/, '--glass-shadow: var(--glass-highlight), var(--shadow-contact), var(--shadow-deep);')), /литерального слоя/);
+});
+
+test('J-08 positive control: hover фильтра отдельно от раскрытия или без светлой подложки ловится', () => {
+  const split = (path) => (path === 'site/css/shell.css'
+    ? read(path).replace(".filters__control:hover,\n.filters__control[aria-expanded='true'] {", ".filters__control:hover {\n}\n\n.filters__control[aria-expanded='true'] {")
+    : read(path));
+  assert.deepEqual(sunkenControls(split), [".filters__control:hover, .filters__control[aria-expanded='true']"]);
+  const flat = (path) => (path === 'site/css/blocks/insights.css' ? read(path).replace(/(\.insight-search__reset:hover \{[^}]*?)background: var\(--control-raised-hover\);/, '$1') : read(path));
+  assert.deepEqual(sunkenControls(flat), ['.insight-search__reset:hover']);
+});
+
+/* Контраст по токенам (D-28): красный тег — тон долей --tone-tint поверх подложки строки, белой долей --row-*-strength над карточкой */
+const rgb = (hex) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16));
+const mixRgb = (a, b, share) => a.map((channel, index) => channel * share + b[index] * (1 - share));
+const luminance = (color) => {
+  const linear = color.map((channel) => (channel / 255 <= 0.04045 ? channel / 255 / 12.92 : ((channel / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+};
+const contrast = (a, b) => {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light + 0.05) / (dark + 0.05);
+};
+function redTagOnRows(tokens) {
+  const negative = rgb(token(tokens, '--color-negative'));
+  const surface = rgb(token(tokens, '--color-surface'));
+  const tint = percent(token(tokens, '--tone-tint')) / 100;
+  return ['--row-hover-strength', '--row-selected-strength'].map((name) => {
+    const row = mixRgb([255, 255, 255], surface, percent(token(tokens, name)) / 100);
+    return [name, contrast(negative, mixRgb(negative, row, tint))];
+  }).filter(([, ratio]) => ratio < 4.5).map(([name]) => name);
+}
+
+test('J-08 красный тег на подложке тона проходит AA и в наведённой, и в выбранной строке', () => {
+  assert.match(token(TOKENS, '--row-hover'), /var\(--row-hover-strength\)/);
+  assert.match(token(TOKENS, '--row-selected'), /var\(--row-selected-strength\)/);
+  assert.deepEqual(redTagOnRows(TOKENS), []);
+});
+
+test('J-08 positive control: прежняя подложка строки 6 % опускает красный тег ниже AA', () => {
+  assert.deepEqual(redTagOnRows(TOKENS.replace(/--row-selected-strength:[^;]+;/, '--row-selected-strength: 6%;')), ['--row-selected-strength']);
+});
+
+/* Наведение карточки прямой речи растягивает заливку тона, а не кладёт вторую под неё: у верха тон удвоился бы */
+const doubledQuoteWash = (css) => declarations(ruleBody(css, '.verbatim-card:hover, .verbatim-card:focus-visible'))
+  .some(([property]) => /^background(-color|-image)?$/.test(property));
+
+test('J-08 наведённая карточка прямой речи не удваивает заливку тона', () => {
+  assert.equal(doubledQuoteWash(read('site/css/blocks/verbatim.css')), false);
+});
+
+test('J-08 positive control: вторая заливка тона при наведении ловится', () => {
+  const css = read('site/css/blocks/verbatim.css').replace('  --quote-wash-end: 100%;', '  --quote-wash-end: 100%;\n  background-color: color-mix(in srgb, var(--tone) var(--tone-wash), var(--color-surface-sunken));');
+  assert.equal(doubledQuoteWash(css), true);
 });

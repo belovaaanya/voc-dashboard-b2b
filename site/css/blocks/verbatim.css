@@ -17,15 +17,17 @@
   border: var(--hairline) solid color-mix(in srgb, var(--tone) var(--verbatim-rim), transparent);
   border-radius: var(--radius-card-nested);
   /* Тон проступает у верхнего края и гаснет к низу: рамка тише, карточка не выглядит залитой (J-08) */
-  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) var(--tone-wash), transparent), transparent 60%), var(--color-surface-sunken);
+  --quote-wash-end: 60%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) var(--tone-wash), transparent), transparent var(--quote-wash-end)), var(--color-surface-sunken);
   box-shadow: var(--card-edge);
-  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+  transition: border-color var(--motion-fast) var(--ease-standard);
 }
 
+/* Наведение растягивает ту же заливку тона на всю карточку, а не кладёт вторую: у верхнего края тон не удваивается (D-28) */
 .verbatim-card:hover,
 .verbatim-card:focus-visible {
+  --quote-wash-end: 100%;
   border-color: var(--tone);
-  background-color: color-mix(in srgb, var(--tone) var(--tone-wash), var(--color-surface-sunken));
   outline: none;
 }
 
