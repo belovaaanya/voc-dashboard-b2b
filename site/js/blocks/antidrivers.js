@@ -10,6 +10,7 @@ import {
   highlightFor,
   highlightHeatmap,
   highlightModes,
+  isBlankCell,
   rankAntidrivers,
   rankCategories,
 } from '../antidrivers.js';
@@ -20,7 +21,7 @@ import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, fo
 import { focusChip } from '../components/focus-chip.js';
 import { focusedContext } from '../focus.js';
 import { planForSlice } from '../plan.js';
-import { roundDelta } from '../round.js';
+import { roundDelta, roundImpact, roundShare } from '../round.js';
 import { segmented } from '../components/segmented.js';
 import { recommendedScale } from '../timeseries.js';
 
@@ -38,7 +39,6 @@ const HIGHLIGHT_LABELS = {
 };
 
 const isCategoryCut = () => selectedAntidriverDimension === CATEGORY_CUT.key;
-const formatCategoryDamage = (value) => formatNumber(value, 3);
 
 function controls(block, context, dimensions, comparison) {
   const wrap = element('span', 'antidriver-controls');
@@ -67,7 +67,6 @@ function highlightCaption(highlight) {
     if (highlight.value > 0) return { line: `Дельта к плану ${shown}`, spoken: `выше плана на ${distance}` };
     return { line: 'В плане', spoken: 'в плане' };
   }
-  if (isCategoryCut()) return { line: null, spoken: null };
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE && highlight.value !== null) {
     const shown = formatImpact(highlight.value);
     return { line: `Damage ${shown}`, spoken: `damage ${shown}` };
@@ -87,28 +86,43 @@ function showTooltip(tooltip, view, cell, lines) {
   tooltip.style.setProperty('--tooltip-y', `${box.top - frame.top}px`);
 }
 
-function heatmapCell(context, row, column, cell, highlight, tooltip, view) {
+const counted = (count, forms) => `${formatCount(count)} ${plural(count, forms)}`;
+
+function elementCellFacts(cell, highlight) {
+  const value = formatVoc(cell.voc);
+  const caption = cell.voc === null ? { line: null, spoken: null } : highlightCaption(highlight);
+  /* Оценка с упоминанием элемента считается один раз: группа дедуплицирована по voc_ccode (D-09) */
+  const ratings = `${counted(cell.mentions, ['оценка', 'оценки', 'оценок'])} с упоминанием`;
+  return { value, lines: [`VOC ${value}`, ratings, caption.line], spoken: [`VOC ${value}`, ratings, caption.spoken] };
+}
+
+/* У `ДКО` VOC категории не выводится: в ячейке — число жалоб, доля или damage по режиму (J-06) */
+function categoryCellFacts(cell) {
+  if (cell.share === null) return { value: formatCount(null), lines: ['Нет жалоб с категорией'], spoken: ['нет жалоб с категорией'] };
+  const complaints = counted(cell.complaints, ['жалоба', 'жалобы', 'жалоб']);
+  const share = formatShare(roundShare(cell.share * 100));
+  const damage = formatNumber(roundImpact(cell.damage), 3);
+  const reference = `VOC среза ${formatVoc(cell.sliceVoc)}`;
+  const shown = { [HIGHLIGHT_SHARE]: share, [HIGHLIGHT_DAMAGE]: damage }[selectedHeatmapHighlight] ?? formatCount(cell.complaints);
+  return {
+    value: shown,
+    lines: [complaints, `Доля ${share}`, `Damage ${damage}`, reference],
+    spoken: [complaints, `доля ${share}`, `damage ${damage}`, reference],
+  };
+}
+
+function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, view) {
   const label = context.label(selectedAntidriverDimension, row.key);
   const interval = column.from === column.to ? formatDate(column.from) : formatDateRange(column.from, column.to);
-  const value = formatVoc(cell.voc);
-  const tone = cell.voc === null ? 'empty' : highlight.tone;
+  const facts = heatmap.byCategory ? categoryCellFacts(cell) : elementCellFacts(cell, highlight);
+  const tone = isBlankCell(heatmap, cell) ? 'empty' : highlight.tone;
   const node = element('span', tone ? `heatmap-cell heatmap-cell--${tone}` : 'heatmap-cell');
   if (highlight.tone) node.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
-  node.append(element('span', 'heatmap-cell__value', value));
-  const caption = cell.voc === null ? { line: null, spoken: null } : highlightCaption(highlight);
-
-  /* Оценка с упоминанием элемента считается один раз: группа дедуплицирована по voc_ccode (D-09) */
-  const counted = `${formatCount(cell.mentions)} ${plural(cell.mentions, ['оценка', 'оценки', 'оценок'])}`;
-  const ratings = isCategoryCut() ? counted : `${counted} с упоминанием`;
-  /* У `ДКО` доля и damage — в подсказке при любом режиме: это и есть смысл разреза (R-48) */
-  const share = isCategoryCut() && cell.voc !== null ? formatShare(cell.share * 100) : null;
-  const damage = share && formatCategoryDamage(cell.damage);
-  const category = share ? [`Доля ${share}`, `Damage ${damage}`] : [];
-  const facts = [`VOC ${value}`, ratings, share && `доля ${share}`, share && `damage ${damage}`, caption.spoken].filter(Boolean);
+  node.append(element('span', 'heatmap-cell__value', facts.value));
   node.setAttribute('tabindex', '0');
   node.setAttribute('role', 'img');
-  node.setAttribute('aria-label', `${label}, ${interval}: ${facts.join(', ')}`);
-  const lines = [`${label} · ${interval}`, `VOC ${value}`, ratings, ...category, caption.line].filter(Boolean);
+  node.setAttribute('aria-label', `${label}, ${interval}: ${facts.spoken.filter(Boolean).join(', ')}`);
+  const lines = [`${label} · ${interval}`, ...facts.lines].filter(Boolean);
   const show = () => showTooltip(tooltip, view, node, lines);
   const hide = () => {
     tooltip.hidden = true;
@@ -132,19 +146,24 @@ function heatmapLegend(items, note) {
   return legend;
 }
 
-function legendFor(columnPlans) {
+function categoryLegend() {
   if (selectedHeatmapHighlight === HIGHLIGHT_SHARE) {
     return heatmapLegend(
       [legendItem('Доля', 'heat-bad')],
-      'доля оценок категории среди оценок с категорией за интервал; чем больше доля, тем краснее',
+      'доля жалоб категории среди жалоб с любой категорией за интервал; чем больше доля, тем краснее',
     );
   }
-  if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE && isCategoryCut()) {
+  if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
     return heatmapLegend(
       [legendItem('Damage', 'heat-bad')],
-      'доля категории × (5 − VOC категории) за интервал; чем больше damage, тем краснее',
+      'доля × (VOC среза − VOC жалоб категории) за интервал; чем больше damage, тем краснее, ноль и ниже не подсвечены',
     );
   }
+  return heatmapLegend([], 'число жалоб категории за интервал: уникальные оценки с этой категорией негатива');
+}
+
+function legendFor(columnPlans) {
+  if (isCategoryCut()) return categoryLegend();
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
     return heatmapLegend(
       [legendItem('Damage', 'heat-bad')],
@@ -219,7 +238,7 @@ function heatmapView(context, heatmap, rerender) {
     tr.append(title);
     row.cells.forEach((cell, index) => {
       const td = element('td');
-      td.append(heatmapCell(context, row, heatmap.columns[index], cell, highlights[rowIndex][index], tooltip, view));
+      td.append(heatmapCell(context, heatmap, row, heatmap.columns[index], cell, highlights[rowIndex][index], tooltip, view));
       tr.append(td);
     });
     body.append(tr);

@@ -184,7 +184,7 @@ test('ANTI-5 impact SHOULD keep an explicit sign outside color', () => {
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} ≠ ${expected}`);
 const rated = (appealDate, mark, category) => rating({ appeal_date: appealDate, mark, category });
 
-/* 01.05: A — 1 и 3, B — 4, без категории — 5; 02.05: A — 5; 03.05: только без категории */
+/* 01.05: A — 1 и 3, B — 4, без категории — 5, VOC среза 3,25; 02.05: A — 5; 03.05: только без категории */
 const categoryRows = () => [
   rated('2026-05-01', 1, 'A'),
   rated('2026-05-01', 3, 'A'),
@@ -196,6 +196,20 @@ const categoryRows = () => [
 const categoryHeatmap = () =>
   buildCategoryHeatmap(categoryRows(), { from: '2026-05-01', to: '2026-05-03' }, 'day', ['A', 'B']);
 
+test('ANTI-15 ДКО cell SHOULD count unique complaints of the category, not its VOC (J-06)', () => {
+  const [a, b] = categoryHeatmap().rows.map(({ cells }) => cells);
+
+  assert.deepEqual(a.map(({ complaints }) => complaints), [2, 1, 0]);
+  assert.deepEqual(b.map(({ complaints }) => complaints), [1, 0, 0]);
+  assert.ok(a.every((cell) => !('voc' in cell)), 'VOC категории в ячейке нет');
+  assert.deepEqual(a.map(({ sliceVoc }) => sliceVoc), [3.25, 5, 2], 'VOC среза — по всем оценкам интервала');
+
+  const twice = rating({ voc_ccode: 'DUP', appeal_date: '2026-05-01', mark: 1, category: 'A' });
+  const deduplicated = buildCategoryHeatmap([twice, { ...twice }], { from: '2026-05-01', to: '2026-05-01' }, 'day', ['A']);
+  assert.equal(deduplicated.rows[0].cells[0].complaints, 1, 'оценка с одним voc_ccode — одна жалоба');
+  assert.equal(deduplicated.rows[0].cells[0].share, 1);
+});
+
 test('ANTI-15 ДКО share SHOULD count only ratings with a category in the interval (R-48)', () => {
   const [a, b] = categoryHeatmap().rows.map(({ cells }) => cells);
 
@@ -204,42 +218,41 @@ test('ANTI-15 ДКО share SHOULD count only ratings with a category in the inte
   assert.equal(a[1].share, 1);
   assert.equal(b[1].share, 0);
   assert.equal(a[2].share, null, 'интервал без оценок с категорией — доли нет');
-  assert.deepEqual(a.map(({ voc, mentions }) => ({ voc, mentions })), [
-    { voc: 2, mentions: 2 },
-    { voc: 5, mentions: 1 },
-    { voc: null, mentions: 0 },
-  ]);
-  assert.deepEqual(b.map(({ voc }) => voc), [4, null, null]);
 });
 
-test('ANTI-15 ДКО damage SHOULD be share × (5 − category VOC) in the interval (R-48)', () => {
+test('ANTI-15 ДКО damage SHOULD be share × (slice VOC − category VOC) in the interval (J-06)', () => {
   const [a, b] = categoryHeatmap().rows.map(({ cells }) => cells);
 
-  near(a[0].damage, (2 / 3) * (5 - 2));
-  near(b[0].damage, (1 / 3) * (5 - 4));
-  assert.equal(a[1].damage, 0);
+  near(a[0].damage, (2 / 3) * (3.25 - 2));
+  near(b[0].damage, (1 / 3) * (3.25 - 4));
+  assert.ok(b[0].damage < 0, 'категория с VOC выше среза VOC не снижает');
+  assert.equal(a[1].damage, 0, 'единственная категория интервала совпадает со срезом');
+  assert.equal(b[1].damage, 0, 'нет жалоб — нет урона');
   assert.equal(a[2].damage, null);
 });
 
 test('ANTI-15 ДКО rows SHOULD be ranked by damage over the whole period, top five', () => {
+  /* VOC среза 29 / 9: частая мягкая категория уступает редкой тяжёлой, а по (5 − VOC) была бы первой */
   const rows = [
-    ...Array.from({ length: 5 }, () => rated('2026-05-01', 4, 'Частая')),
+    ...Array.from({ length: 6 }, () => rated('2026-05-01', 3, 'Частая')),
     rated('2026-05-01', 1, 'Тяжёлая'),
-    rated('2026-05-02', 1, 'Тяжёлая'),
-    rated('2026-05-02', 1, null),
+    rated('2026-05-02', 5, 'Мягкая'),
+    rated('2026-05-02', 5, null),
   ];
   const ranked = rankCategories(rows);
 
-  assert.deepEqual(ranked.map(({ key }) => key), ['Тяжёлая', 'Частая'], 'по damage, а не по числу оценок');
-  near(ranked[0].damage, (2 / 7) * 4);
-  near(ranked[1].damage, (5 / 7) * 1);
+  assert.deepEqual(ranked.map(({ key }) => key), ['Тяжёлая', 'Частая', 'Мягкая']);
+  near(ranked[0].damage, 5 / 18);
+  near(ranked[1].damage, 1 / 6);
+  near(ranked[2].damage, -2 / 9);
+  assert.deepEqual(ranked.map(({ complaints }) => complaints), [1, 6, 1]);
 
   const many = ['К1', 'К2', 'К3', 'К4', 'К5', 'К6'].map((key, index) => rated('2026-05-01', 1 + (index % 4), key));
   assert.equal(rankCategories(many).length, 5);
   assert.deepEqual(rankCategories([rated('2026-05-01', 1, null)]), []);
 });
 
-test('ANTI-15 ДКО share and damage highlights SHOULD grow redder with the value and leave zero unlit', () => {
+test('ANTI-15 ДКО share and damage highlights SHOULD grow redder with the value and leave non-positive unlit', () => {
   const heatmap = categoryHeatmap();
   const share = highlightHeatmap(heatmap, HIGHLIGHT_SHARE);
   const damage = highlightHeatmap(heatmap, HIGHLIGHT_DAMAGE);
@@ -249,9 +262,10 @@ test('ANTI-15 ДКО share and damage highlights SHOULD grow redder with the val
   near(share[0][0].strength, 66.7 / 100);
   assert.ok(share[1][0].strength < share[0][0].strength);
 
-  assert.deepEqual(damage.map((row) => row.map(({ tone }) => tone)), [['bad', null, null], ['bad', null, null]]);
+  assert.deepEqual(damage.map((row) => row.map(({ tone }) => tone)), [['bad', null, null], [null, null, null]]);
   assert.equal(damage[0][0].strength, 1);
-  near(damage[1][0].strength, 0.333 / 2);
+  assert.equal(damage[1][0].value, -0.25, 'отрицательный damage не подсвечен, но значение есть');
+  assert.deepEqual(highlightHeatmap(heatmap, HIGHLIGHT_NONE).flat().map(({ tone }) => tone), Array(6).fill(null));
 });
 
 test('ANTI-16 highlight modes SHOULD depend on the cut and fall back to no highlight (R-48)', () => {
