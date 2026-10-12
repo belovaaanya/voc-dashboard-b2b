@@ -9,7 +9,7 @@ const CSS = read('site/css/blocks/conclusion.css');
 
 function assertSummaryRenderer(main) {
   assert.match(main, /import \{ renderConclusion \} from '\.\/blocks\/conclusion\.js';/);
-  assert.match(main, /id: 'summary'.*modifier: 'card--summary card--fill'.*render: renderConclusion/);
+  assert.match(main, /id: 'summary'.*modifier: 'card--summary'.*render: renderConclusion/);
 }
 
 function assertFigmaAccentComposition(source, css) {
