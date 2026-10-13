@@ -226,12 +226,12 @@ body {
   display: flex;
 }
 
+/* Период блока — текст с иконкой без плашки, как в макете (J-15, Figma 3207:3295); плашка появляется при наведении */
 .card__period--control {
   padding: var(--space-1) var(--space-2);
-  border: var(--divider-width) solid var(--color-control-border);
+  border: var(--divider-width) solid transparent;
   border-radius: var(--radius-pill);
-  background: var(--control-raised);
-  box-shadow: var(--control-raised-edge);
+  background: none;
   cursor: pointer;
   transition: border-color var(--motion-fast) var(--ease-standard);
 }
@@ -427,10 +427,10 @@ body {
   min-width: 0;
   /* Поле со всех сторон как зазор сверху: крайние контролы и чип прижаты к краям панели одинаково (R-35, J-05) */
   padding: var(--space-1);
-  border: var(--hairline) solid var(--color-card-border);
+  /* Дорожка фильтров — как у переключателей, а не карточка (J-15, Figma 3204:2691) */
+  border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-pill);
-  background: var(--card-surface);
-  box-shadow: var(--card-shadow);
+  background: var(--control-surface);
 }
 
 .filters__item {
@@ -473,19 +473,10 @@ body {
   white-space: nowrap;
 }
 
-/* Период — главный элемент шапки (requirements 2.1) */
+/* Период — главный элемент шапки (requirements 2.1): белый текст с иконкой без плашки, как в макете (J-15, Figma 3204:2692) */
 .filters__control--period {
   max-width: none;
-  border: var(--divider-width) solid var(--color-border-strong);
-  background: var(--control-raised);
-  box-shadow: var(--control-raised-edge);
   color: var(--color-text-strong);
-}
-
-.filters__control--period:hover,
-.filters__control--period[aria-expanded='true'] {
-  background: var(--control-raised-hover);
-  box-shadow: var(--control-raised-edge);
 }
 
 .filters__control[data-active='true'] {
@@ -555,12 +546,13 @@ body {
   color: var(--color-text-secondary);
 }
 
-/* Разделитель декоративный: без содержимого и без имени в a11y-дереве (V-04) */
+/* Разделитель декоративный: без содержимого и без имени в a11y-дереве (V-04); точка, как в макете (J-15) */
 .filters__divider {
   flex: 0 0 auto;
-  width: var(--divider-width);
-  height: var(--space-4);
-  background: var(--color-border-strong);
+  width: var(--filter-dot-size);
+  height: var(--filter-dot-size);
+  border-radius: var(--radius-pill);
+  background: var(--color-text-tertiary);
 }
 
 .control-popover {
@@ -788,8 +780,7 @@ body {
     background: var(--color-bg);
   }
 
-  .card,
-  .filters {
+  .card {
     background: var(--card-surface-solid);
   }
 }

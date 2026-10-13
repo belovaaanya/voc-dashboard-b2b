@@ -122,7 +122,11 @@
   color: var(--color-text-strong);
 }
 
-/* Ячейка — pill с рамкой цвета тона и заливкой, темнеющей книзу (Figma 3204:3046): один вид во всех режимах подсветки */
+/*
+  Ячейка — pill макета (J-15, Figma 3204:3046): без подсветки — нейтральная с диагональным тоном; подсвеченная —
+  рамка тона и радиальный градиент от прозрачного центра к цвету тона. Интенсивность J-13 — радиус градиента:
+  слабая подсветка лишь окрашивает край, самая сильная подходит к тексту
+*/
 .heatmap-cell {
   display: inline-grid;
   vertical-align: middle;
@@ -130,39 +134,44 @@
   min-height: var(--space-8);
   place-content: center;
   justify-items: center;
-  border: var(--hairline) solid var(--cell-rim, var(--color-border));
+  border: var(--hairline) solid var(--cell-rim, var(--heat-cell-rim));
   border-radius: var(--radius-pill);
-  background-image: linear-gradient(transparent, color-mix(in srgb, var(--color-bg) var(--tone-glow), transparent));
-  /* Кромка сверху — как у карточек и контролов (J-08) */
-  box-shadow: var(--card-edge);
+  background: var(--heat-cell-surface);
   color: var(--color-text-strong);
   font: var(--type-caption);
   transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 
+.heatmap-cell--bad,
+.heatmap-cell--good {
+  /* Сила 25 % → радиус слабой ячейки макета, 100 % → самой сильной (78 % × 105 % pill) */
+  --pill-rx: calc(267% - 1.89 * var(--heat-strength, 0%));
+  --pill-ry: calc(405% - 3 * var(--heat-strength, 0%));
+  --cell-rim: color-mix(in srgb, var(--tone) var(--tone-rim), transparent);
+  background: var(--tone-pill);
+}
+
 .heatmap-cell--bad {
-  --cell-rim: color-mix(in srgb, var(--color-negative) var(--tone-rim), transparent);
-  background-color: color-mix(in srgb, var(--color-heat-bad-max) var(--heat-strength, 0%), var(--color-scale-bad));
+  --tone: var(--color-negative);
+}
+
+.heatmap-cell--good {
+  --tone: var(--color-positive);
 }
 
 /* «В плане» — нейтральная серая ячейка, как в макете: цветом выделено только то, что вне коридора (R-16) */
 .heatmap-cell--neutral {
   --cell-rim: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), var(--color-heat-neutral));
-  background-color: var(--color-heat-neutral);
-}
-
-.heatmap-cell--good {
-  --cell-rim: color-mix(in srgb, var(--color-positive) var(--tone-rim), transparent);
-  background-color: color-mix(in srgb, var(--color-heat-good-max) var(--heat-strength, 0%), var(--color-scale-good));
+  background: var(--heat-cell-surface), var(--color-heat-neutral);
 }
 
 /* J-13: ниже Q75 знак остаётся в рамке, цветной заливки нет. */
 .heatmap-cell--muted {
-  background-color: transparent;
+  background: var(--heat-cell-surface);
 }
 
 .heatmap-cell--empty {
-  background-color: var(--color-surface-sunken);
+  background: var(--color-surface-sunken);
   color: var(--color-text-tertiary);
 }
 
@@ -170,7 +179,7 @@
 .heatmap-cell:hover {
   --cell-ring: var(--color-text-strong);
   border-color: var(--cell-ring);
-  box-shadow: var(--card-edge), 0 0 0 var(--hairline) var(--cell-ring), 0 0 var(--space-3) calc(-1 * var(--space-1)) var(--cell-ring);
+  box-shadow: 0 0 0 var(--hairline) var(--cell-ring), 0 0 var(--space-3) calc(-1 * var(--space-1)) var(--cell-ring);
 }
 
 .heatmap-cell--bad:hover {

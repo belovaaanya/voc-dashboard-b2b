@@ -123,12 +123,12 @@ test('R-50 шапка — стекло на псевдоэлементе, сам
   assert.equal(headerClipsPopovers(SHELL.replace('#header {', '#header {\n  backdrop-filter: var(--glass-blur);')), true);
 });
 
-test('R-50 карточка — полупрозрачная поверхность с кромкой над подсветкой страницы; развёрнутая — плотная', () => {
+test('R-50 карточка — полупрозрачная поверхность над подсветкой страницы, градиент макета (J-15); развёрнутая — плотная', () => {
   assert.match(ruleBody(SHELL, 'body'), /background:\s*var\(--page-ambient\),\s*var\(--color-bg\)/);
   assert.match(ruleBody(SHELL, '.card'), /background:\s*var\(--card-surface\)/);
   assert.match(ruleBody(SHELL, '.card'), /box-shadow:\s*var\(--card-shadow\)/);
   assert.match(ruleBody(SHELL, '.card.is-expanded'), /background:\s*var\(--card-surface-solid\)/);
-  assert.match(TOKENS, /--card-fill:\s*color-mix\([^;]*transparent\)/, 'заливка карточки полупрозрачная');
+  assert.match(TOKENS, /--card-fill:\s*radial-gradient\([^;]*transparent\)/, 'заливка карточки — полупрозрачный радиальный градиент');
 });
 
 const terminalChart = (source, css) => {
@@ -140,8 +140,8 @@ const terminalChart = (source, css) => {
   assert.match(source, /plotGroup\.append\(series, crosshair\.layer, marks\)/);
   assert.match(source, /crosshair\.show\(bucket, point\)/);
   assert.match(source, /crosshair\.hide\(\)/);
-  assert.match(css, /\.chart-line--below\s*\{[^}]*filter:\s*drop-shadow\([^;]*var\(--chart-glow-negative\)/s);
-  assert.match(css, /\.chart-line--above\s*\{[^}]*filter:\s*drop-shadow\([^;]*var\(--chart-glow-positive\)/s);
+  assert.match(source, /'chart-line chart-line--glow', stroked\(ids\.zones\)/);
+  assert.match(css, /\.chart-line--glow\s*\{[^}]*filter:\s*blur\(var\(--chart-glow-radius\)\)/s);
   assert.match(css, /\.chart-gradient--depth \.chart-gradient__strong\s*\{[^}]*stop-opacity:\s*var\(--chart-depth-opacity\)/s);
 };
 
@@ -151,7 +151,7 @@ test('R-50 график: заливка под линией, свечение ц
 
 test('R-50 positive control: график без перекрестья или без свечения ловится', () => {
   assert.throws(() => terminalChart(DYNAMICS.replace('crosshair.show(bucket, point)', ''), DYNAMICS_CSS));
-  assert.throws(() => terminalChart(DYNAMICS, DYNAMICS_CSS.replace(/filter: drop-shadow\([^;]*--chart-glow-negative\)\);/, '')));
+  assert.throws(() => terminalChart(DYNAMICS, DYNAMICS_CSS.replace(/filter: blur\(var\(--chart-glow-radius\)\);/, '')));
 });
 
 /* Растворяется только нижнее поле шапки: маска короче поля и не заходит на строку текста над ним */
@@ -231,14 +231,16 @@ function glassParameters(tokens) {
   assert.match(token(tokens, '--header-fill'), /var\(--header-opacity\)/);
 }
 
+/* У карточки макета кромки нет — её контур несёт рамка (J-15); у окна кромка остаётся */
 function elevation(tokens) {
   const card = token(tokens, '--card-shadow');
   const glass = token(tokens, '--glass-shadow');
-  for (const [name, shadow, edge] of [['--card-shadow', card, '--card-edge'], ['--glass-shadow', glass, '--glass-highlight']]) {
-    assert.match(shadow, new RegExp(`^var\\(${edge}\\),\\s*var\\(--shadow-contact\\)`), `${name}: кромка и контактная тень`);
+  assert.match(glass, /^var\(--glass-highlight\),\s*var\(--shadow-contact\)/, '--glass-shadow: кромка и контактная тень');
+  for (const name of ['--card-shadow', '--card-shadow-hover']) {
+    assert.match(token(tokens, name), /^var\(--shadow-contact\)/, `${name}: контактная тень`);
+    assert.doesNotMatch(token(tokens, name), /--card-edge/, `${name}: кромка карточки вне макета`);
   }
   assert.ok(deepestBlur(glass) > deepestBlur(card), 'стекло окна не глубже карточки');
-  assert.match(token(tokens, '--card-shadow-hover'), /^var\(--card-edge-hover\),\s*var\(--shadow-contact\)/);
 }
 
 function radii(tokens, shell, dynamics, antidrivers) {
@@ -249,10 +251,9 @@ function radii(tokens, shell, dynamics, antidrivers) {
   assert.match(ruleBody(antidrivers, '.heatmap-tooltip'), /border-radius:\s*var\(--radius-tooltip\)/);
 }
 
+/* Период шапки и блока — текст без плашки, как в макете (J-15): подложка у них только при наведении */
 const RAISED = [
-  ['site/css/shell.css', '.filters__control--period'],
   ['site/css/shell.css', '.filters__item--chip'],
-  ['site/css/shell.css', '.card__period--control'],
   ['site/css/shell.css', '.card__action'],
   ['site/css/blocks/dynamics.css', '.chart-toggle'],
   ['site/css/components/focus-chip.css', '.focus-chip'],
@@ -262,7 +263,6 @@ const RAISED = [
 /* Наведение приподнятого контрола — светлее той же подложки; hover и раскрытие фильтра — одно правило */
 const RAISED_HOVER = [
   ['site/css/shell.css', ".filters__control:hover, .filters__control[aria-expanded='true']"],
-  ['site/css/shell.css', ".filters__control--period:hover, .filters__control--period[aria-expanded='true']"],
   ['site/css/shell.css', '.filters__item--chip:hover'],
   ['site/css/shell.css', ".card__period--control:hover, .card__period--control[aria-expanded='true']"],
   ['site/css/shell.css', '.card__action:hover, .card__action:focus-visible'],
@@ -301,6 +301,7 @@ test('J-08 два уровня высоты: кромка, контактная 
 test('J-08 positive control: тень окна мельче карточки или без контактной тени ловится', () => {
   assert.throws(() => elevation(TOKENS.replace(/--glass-shadow:[^;]+;/, '--glass-shadow: var(--glass-highlight), var(--shadow-contact), 0 4px 8px rgba(0, 0, 0, 0.5);')));
   assert.throws(() => elevation(TOKENS.replace(/--card-shadow:[^;]+;/, '--card-shadow: var(--card-edge), 0 16px 40px -24px rgba(0, 0, 0, 0.72);')));
+  assert.throws(() => elevation(TOKENS.replace(/--card-shadow:[^;]+;/, '--card-shadow: var(--shadow-contact), var(--card-edge), 0 16px 40px -24px rgba(0, 0, 0, 0.72);')));
 });
 
 test('J-08 радиусы убывают внутрь: карточка, окно, подсказка, контрол', () => {
@@ -400,4 +401,19 @@ test('J-08 наведённая карточка прямой речи не уд
 test('J-08 positive control: вторая заливка тона при наведении ловится', () => {
   const css = read('site/css/blocks/verbatim.css').replace('  --quote-wash-end: 100%;', '  --quote-wash-end: 100%;\n  background-color: color-mix(in srgb, var(--tone) var(--tone-wash), var(--color-surface-sunken));');
   assert.equal(doubledQuoteWash(css), true);
+});
+
+/* J-15: период шапки и блока — белый текст с иконкой без подложки, подложка появляется при наведении */
+const platedPeriods = (shell) => ['.filters__control--period', '.card__period--control']
+  .filter((selector) => /background:\s*var\(--control-raised\)|box-shadow:\s*var\(--control-raised-edge\)/.test(ruleBody(shell, selector)));
+
+test('J-15 период шапки и блока без плашки, как в макете', () => {
+  assert.deepEqual(platedPeriods(SHELL), []);
+  assert.match(ruleBody(SHELL, ".card__period--control:hover, .card__period--control[aria-expanded='true']"), /background:\s*var\(--control-raised-hover\)/);
+});
+
+test('J-15 positive control: период на приподнятой плашке ловится', () => {
+  const plated = SHELL.replace(/(\.filters__control--period \{[^}]*?)color:/, '$1background: var(--control-raised);\n  color:');
+  assert.notEqual(plated, SHELL);
+  assert.deepEqual(platedPeriods(plated), ['.filters__control--period']);
 });

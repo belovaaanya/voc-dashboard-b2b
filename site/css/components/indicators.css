@@ -25,9 +25,9 @@
   --tone: var(--color-purple);
 }
 
-/* Тоны подсветки heatmap: точка легенды того же цвета, что ячейка (D-45, D-46) */
+/* Тоны подсветки heatmap: точка легенды того же цвета, что рамка и край ячейки (D-45, D-46, J-15) */
 .tone--heat-bad {
-  --tone: var(--color-heat-bad-max);
+  --tone: var(--color-negative);
 }
 
 .tone--heat-neutral {
@@ -35,7 +35,7 @@
 }
 
 .tone--heat-good {
-  --tone: var(--color-heat-good-max);
+  --tone: var(--color-positive);
 }
 
 .tone--muted {
@@ -115,6 +115,12 @@
   white-space: nowrap;
 }
 
+/* Градиент pill тона считается на самом элементе: на :root ещё нет его --tone */
+.badge,
+.heatmap-cell {
+  --tone-pill: radial-gradient(ellipse var(--pill-rx, var(--tone-pill-rx)) var(--pill-ry, var(--tone-pill-ry)) at 50% 50%, transparent, color-mix(in srgb, var(--tone) 50%, transparent) 50%, var(--tone));
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
@@ -123,7 +129,7 @@
   padding: 0 var(--space-4);
   border: var(--hairline) solid color-mix(in srgb, var(--tone) var(--tone-rim), transparent);
   border-radius: var(--radius-pill);
-  background: radial-gradient(ellipse closest-side, transparent 40%, color-mix(in srgb, var(--tone) var(--tone-glow), transparent));
+  background: var(--tone-pill);
   color: var(--tone);
   height: var(--space-6);
   font: var(--type-caption-strong);

@@ -58,12 +58,6 @@
   /* Текст на акцентной заливке: белое на #FF376B даёт 3.49:1 и AA не проходит */
   --color-on-accent: #0B0B0D;
 
-  /* Тёмные концы шкалы heatmap: «в плане» — нейтральная серая ячейка, без своего тона (D-27) */
-  --color-scale-good: #164C37;
-  --color-scale-bad: #2F0A19;
-  /* Самая сильная подсветка heatmap; слабее — смесь со стопом шкалы (D-45, D-46) */
-  --color-heat-bad-max: #781A36;
-  --color-heat-good-max: #1E7E57;
   /* «В плане» — серая нейтральная ячейка макета (R-16): отличима от ячейки без подсветки */
   --color-heat-neutral: #2A2B30;
 
@@ -111,23 +105,24 @@
 
   /* Поверхность карточки и её шапки — wireframe (V-32, Figma 3204:2724, 3204:2866) */
   --color-card-border: rgba(61, 63, 67, 0.5);
-  /* Карточка — стекло без размытия (R-50, V-35): полупрозрачная поверхность над подсветкой страницы, светлая кромка сверху */
-  --card-fill: color-mix(in srgb, var(--color-surface) var(--card-fill-opacity), transparent);
+  /*
+    Поверхность карточки — макет (J-15, Figma 3204:2724): радиальный градиент от тёмного центра к краю; заливка
+    полупрозрачная над подсветкой страницы (R-50), в плотном варианте — те же тона без прозрачности
+  */
+  --card-gradient-shape: ellipse 62% 72% at 55% 46%;
   --card-fill-opacity: 88%;
-  /* Блик короче шапки карточки: ниже неё поверхность ровная, и плотные липкие ячейки таблиц не выделяются заплаткой */
-  --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 96px);
-  --card-surface: var(--card-sheen), var(--card-fill);
-  --card-surface-solid: var(--card-sheen), var(--color-surface);
+  --card-fill: radial-gradient(var(--card-gradient-shape), color-mix(in srgb, var(--color-bg) var(--card-fill-opacity), transparent), color-mix(in srgb, var(--color-surface) var(--card-fill-opacity), transparent));
+  --card-surface: var(--card-fill);
+  --card-surface-solid: radial-gradient(var(--card-gradient-shape), var(--color-bg), var(--color-surface));
   --card-edge: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --card-edge-hover: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 
   /*
-    Высота поверхностей (R-50, J-08): у каждого уровня светлая кромка сверху, контактная тень и мягкая
-    отброшенная; чем выше уровень, тем глубже отброшенная тень. Уровень 1 — карточка, 2 — стекло окон
+    Высота поверхностей (R-50, J-08, J-15): контактная тень и мягкая отброшенная, у окна — ещё светлая кромка сверху;
+    чем выше уровень, тем глубже отброшенная тень. Уровень 1 — карточка, 2 — стекло окон
   */
   --shadow-contact: 0 1px 2px rgba(0, 0, 0, 0.32);
-  --card-shadow: var(--card-edge), var(--shadow-contact), 0 16px 40px -24px rgba(0, 0, 0, 0.72);
-  --card-shadow-hover: var(--card-edge-hover), var(--shadow-contact), 0 20px 44px -24px rgba(0, 0, 0, 0.84);
+  --card-shadow: var(--shadow-contact), 0 16px 40px -24px rgba(0, 0, 0, 0.72);
+  --card-shadow-hover: var(--shadow-contact), 0 20px 44px -24px rgba(0, 0, 0, 0.84);
 
   /* Подсветка страницы: мягкие пятна тонов дашборда, под стеклом карточек они дают глубину, а не цвет */
   --page-ambient:
@@ -154,12 +149,12 @@
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015) 32%, rgba(255, 255, 255, 0) 64%);
 
   /*
-    Контролы на карточке (J-08): поля и дорожки переключателей углублены, кнопки, чипы и выбранный таб —
-    приподняты светлой подложкой с кромкой сверху
+    Кнопки, чипы и выбранный таб — макет (J-15, Figma 2601:766, 3204:3034): тёмная подложка в рамке белого 10 %
+    с тенью внутрь; наведение светлее подложки
   */
-  --control-raised: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035));
-  --control-raised-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.055));
-  --control-raised-edge: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --control-raised: linear-gradient(149deg, rgba(20, 22, 27, 0.5), rgba(32, 33, 40, 0.5));
+  --control-raised-hover: linear-gradient(149deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035));
+  --control-raised-edge: var(--shadow-inset);
   /*
     Наведённая и выбранная строка — едва светлее карточки, состояние несёт рамка строки: светлее подложка
     опустила бы красный тег на подложке тона ниже AA (D-28)
@@ -195,8 +190,9 @@
 
   /* Сегментный переключатель (C-03, Figma 3204:2881, 3204:2686) */
   --control-surface: linear-gradient(178deg, rgba(26, 28, 34, 0.5) 37%, rgba(13, 15, 19, 0.5) 80%);
-  /* Выбранный таб приподнят над дорожкой, а не провален в неё (J-08) */
-  --tab-active-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.06));
+  --tab-active-surface: var(--control-raised);
+  /* Выбранный канал — карточка в карточке: тёмный центр, край светлее поверхности (Figma 3204:2687) */
+  --tab-channel-active: radial-gradient(ellipse 60% 90% at 55% 46%, var(--color-bg), #191A1E);
   /* Рамка выбора почти заполняет переключатель: узкий зазор у края, таб не уже макетного */
   --tab-height: 24px;
   --tab-min-width: 64px;
@@ -208,11 +204,21 @@
   --tone-wash: 6%;
   --tone-rim: 40%;
   --tone-glow: 40%;
+  /*
+    Pill тона — макет (J-15, Figma 3204:2734, 3204:3046): прозрачный центр, к краю цвет тона; чем меньше радиус
+    эллипса, тем ближе к тексту подходит цвет. Радиус в долях ширины и высоты pill; градиент — в indicators.css
+  */
+  --tone-pill-rx: 87%;
+  --tone-pill-ry: 181%;
+  /* Нейтральная ячейка heatmap макета: едва заметный тон по диагонали (Figma 2601:551) */
+  --heat-cell-rim: rgba(49, 49, 61, 0.5);
+  --heat-cell-surface: linear-gradient(251deg, rgba(49, 49, 61, 0.2) 58%, rgba(49, 49, 61, 0));
   /* Рамка карточки прямой речи тише общей кромки тона: пять карточек подряд не сливаются в красную полосу */
   --verbatim-rim: 28%;
   --badge-min-width: 104px;
   /* Сжатый фильтр шапки не уже кода сегмента с крестиком: многоточие получают длинные значения */
   --filter-min-width: 72px;
+  --filter-dot-size: 2px;
   --status-dot-size: 10px;
   --status-dot-size-sm: 6px;
   --legend-marker-size: 20px;
@@ -247,8 +253,6 @@
   --chart-glow-radius: 4px;
   /* Свечение линии слабее свечения индикаторов: шире и тише, линия не расплывается */
   --chart-glow-strength: 28%;
-  --chart-glow-positive: color-mix(in srgb, var(--color-positive) var(--chart-glow-strength), transparent);
-  --chart-glow-negative: color-mix(in srgb, var(--color-negative) var(--chart-glow-strength), transparent);
   --chart-pill-date: var(--color-text-secondary);
   --heatmap-row-title-width: 160px;
   --heatmap-cell-width: 80px;

@@ -83,11 +83,10 @@ const PAIRS = [
   ['--color-text-secondary', '--color-surface-sunken', 'пометка малой выборки в выбранной карточке', 4.5],
   ['--color-positive', '--color-surface-sunken', 'положительная дельта в выбранной карточке', 4.5],
   ['--color-negative', '--color-surface-sunken', 'отрицательная дельта в выбранной карточке', 4.5],
-  ['--color-text-strong', '--color-scale-bad', 'VOC в ячейке heatmap, слабая подсветка', 4.5],
-  ['--color-text-strong', '--color-heat-bad-max', 'VOC в ячейке heatmap, самая красная', 4.5],
+  /* Край числа в самой сильной ячейке (J-15) — около 0,3 радиуса эллипса: стоп 50 % тона на середине даёт там 30 % тона */
+  ['--color-text-strong', 'color-mix(in srgb, var(--color-negative) 30%, var(--color-surface))', 'VOC в ячейке heatmap, самая красная', 4.5],
   ['--color-text-strong', '--color-heat-neutral', 'VOC в ячейке heatmap, в плане', 4.5],
-  ['--color-text-strong', '--color-scale-good', 'VOC в ячейке heatmap, слабая подсветка', 4.5],
-  ['--color-text-strong', '--color-heat-good-max', 'VOC в ячейке heatmap, самая зелёная', 4.5],
+  ['--color-text-strong', 'color-mix(in srgb, var(--color-positive) 30%, var(--color-surface))', 'VOC в ячейке heatmap, самая зелёная', 4.5],
   /* Угол рамки значения в --value-gradient: (230.47 − 100) / (230.47 − 43.37) ≈ 70% белого поверх фона */
   ['color-mix(in srgb, var(--color-text-strong) 70%, var(--color-surface))', '--color-surface', 'низ цифр крупного значения с градиентом', 3],
   ['--color-text-strong', '--glass-fill-solid', 'заголовок popover и подсказки на стекле (R-50)', 4.5],

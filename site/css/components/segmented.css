@@ -98,3 +98,9 @@
 .segmented--lg .segmented__tab[aria-selected='true'] {
   font: var(--type-text-strong);
 }
+
+.segmented--lg .segmented__tab[aria-selected='true']::before {
+  border-color: var(--color-card-border);
+  background: var(--tab-channel-active);
+  box-shadow: none;
+}

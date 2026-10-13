@@ -8,6 +8,21 @@ const MAIN = read('site/js/main.js');
 const DYNAMICS = read('site/js/blocks/dynamics.js');
 const CSS = read('site/css/blocks/dynamics.css');
 const HTML = read('site/index.html');
+/* J-15: линия с планом — один путь с вертикальным градиентом красный → серый → зелёный, а не участки со сменой тона скачком */
+function zonedLine(source, css) {
+  assert.match(source, /'chart-line chart-line--zones', stroked\(ids\.zones\)/);
+  assert.match(source, /gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: plot\.height/);
+  assert.doesNotMatch(source, /chart-line--(above|in-plan|below)/);
+  for (const [zone, tone] of [['above', 'positive'], ['in-plan', 'neutral'], ['below', 'negative']]) {
+    assert.match(css, new RegExp(`\\.chart-zones__stop--${zone}\\s*\\{[^}]*stop-color:\\s*var\\(--color-${tone}\\)`, 's'));
+  }
+}
+
+test('J-15 positive control: линия участками с clip-масками или без серого в коридоре ловится', () => {
+  assert.throws(() => zonedLine(DYNAMICS.replace("'chart-line chart-line--zones', stroked(ids.zones)", "'chart-line chart-line--above', clipped(ids.above)"), CSS));
+  assert.throws(() => zonedLine(DYNAMICS, CSS.replace(/(\.chart-zones__stop--in-plan \{[^}]*?)var\(--color-neutral\)/, '$1var(--color-positive)')));
+});
+
 const previousLineIsDotted = (css) => assert.match(css, /\.chart-line--previous\s*\{[^}]*stroke-dasharray/s);
 
 test('DYN-1 Dynamics VOC SHOULD be a registered block renderer', () => {
@@ -27,9 +42,7 @@ test('DYN-4/DYN-5 chart SHOULD use clipped own-SVG paths and a dotted previous l
   assert.match(DYNAMICS, /clipPath/);
   assert.match(DYNAMICS, /'chart-series', \{ 'clip-path'/);
   assert.match(DYNAMICS, /'chart-marks', \{ 'clip-path'/);
-  assert.match(DYNAMICS, /chart-line--above/);
-  assert.match(DYNAMICS, /chart-line--in-plan/);
-  assert.match(DYNAMICS, /chart-line--below/);
+  zonedLine(DYNAMICS, CSS);
   previousLineIsDotted(CSS);
   assert.equal(/chart\.js|d3|highcharts|echarts/i.test(HTML), false);
 });

@@ -1,4 +1,5 @@
 import { EMPTY } from '../block.js';
+import { antidriverSheets, downloadAction, exportFileName } from '../export.js';
 import {
   buildCategoryHeatmap,
   buildHeatmap,
@@ -327,6 +328,8 @@ function paginatedView(block, context, heatmap, total, page, rerender) {
   return view;
 }
 
+const focusParameters = (context) => (context.state.focus ? [['Выбранная дата', formatDate(context.state.focus)]] : []);
+
 export function renderAntidrivers(block, context) {
   block.setTitle('Антидрайверы');
   const period = { ...context.period, picker: context.periodControl };
@@ -342,21 +345,31 @@ export function renderAntidrivers(block, context) {
   const dimension = dimensions.find(({ key }) => key === selectedAntidriverDimension);
 
   const page = pageFor(block, context);
+  const scale = selectedHeatmapScale ?? (recommendedScale(viewContext.period) === 'quarter' ? 'month' : recommendedScale(viewContext.period));
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
-  block.setHead({ period, controls: controls(block, context, dimensions) });
+  const head = (heatmap = null) => block.setHead({
+    period,
+    controls: controls(block, context, dimensions),
+    actions: heatmap ? downloadAction(
+      () => exportFileName('Антидрайверы', viewContext),
+      () => antidriverSheets(viewContext, heatmap, { cut: dimension.title, cutKey: dimension.key, scale, extra: focusParameters(context) }),
+    ) : null,
+  });
   if (viewContext.slice.length === 0) {
+    head();
     block.setState(EMPTY);
     return;
   }
-  const scale = selectedHeatmapScale ?? (recommendedScale(viewContext.period) === 'quarter' ? 'month' : recommendedScale(viewContext.period));
   const rerender = () => renderAntidrivers(block, context);
   if (isCategoryCut()) {
     const categories = rankCategories(viewContext.slice, Infinity, viewContext.reference);
     if (categories.length === 0) {
+      head();
       block.setContent(noCategories());
       return;
     }
     const heatmap = buildCategoryHeatmap(viewContext.slice, viewContext.period, scale, categories.map(({ key }) => key), viewContext.reference);
+    head(heatmap);
     block.setContent(paginatedView(block, viewContext, heatmap, categories.length, page, rerender));
     return;
   }
@@ -364,11 +377,13 @@ export function renderAntidrivers(block, context) {
   const project = (row) => dimension.values(row, viewContext.reference);
   const ranked = frequentElements(viewContext.slice, project, viewContext.label, dimension.key);
   if (ranked.length === 0) {
+    head();
     block.setContent(noElements());
     return;
   }
 
   /* J-11: наиболее частотные элементы текущего периода, сначала десять. */
   const heatmap = buildHeatmap(viewContext.slice, viewContext.period, scale, project, ranked.map(({ key }) => key));
+  head(heatmap);
   block.setContent(paginatedView(block, viewContext, heatmap, ranked.length, page, rerender));
 }

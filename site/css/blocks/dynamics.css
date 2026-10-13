@@ -149,20 +149,28 @@
   stroke-width: calc(var(--divider-width) * 2);
 }
 
-.chart-line--above {
-  stroke: var(--color-positive);
-  filter: drop-shadow(0 0 var(--chart-glow-radius) var(--chart-glow-positive));
-}
-
 .chart-line--default,
-.chart-line--in-plan,
 .chart-line--previous {
   stroke: var(--color-neutral);
 }
 
-.chart-line--below {
-  stroke: var(--color-negative);
-  filter: drop-shadow(0 0 var(--chart-glow-radius) var(--chart-glow-negative));
+.chart-zones__stop--above {
+  stop-color: var(--color-positive);
+}
+
+.chart-zones__stop--in-plan {
+  stop-color: var(--color-neutral);
+}
+
+.chart-zones__stop--below {
+  stop-color: var(--color-negative);
+}
+
+/* Свечение — та же линия тем же градиентом, размытая и приглушённая: светится своим тоном каждый участок */
+.chart-line--glow {
+  opacity: var(--chart-glow-strength);
+  filter: blur(var(--chart-glow-radius));
+  stroke-width: var(--chart-glow-radius);
 }
 
 .chart-line--previous {

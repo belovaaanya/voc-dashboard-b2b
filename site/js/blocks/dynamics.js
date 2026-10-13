@@ -4,6 +4,7 @@ import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
 import { formatCount, formatDate, formatDateRange, formatVoc } from '../format.js';
+import { downloadAction, dynamicsSheets, exportFileName } from '../export.js';
 import { planForSlice } from '../plan.js';
 import { roundVoc } from '../round.js';
 import { SCALE_OPTIONS, buildTimeSeries, recommendedScale } from '../timeseries.js';
@@ -14,6 +15,8 @@ const MARGIN = { top: 26, right: 12, bottom: 28, left: 44 };
 const POINT_RADIUS = 3;
 /* Запас клипа под маркер с обводкой и под обводку линии на границе шкалы; ряды по x обрезаны точно (B-02, V-05) */
 const PLOT_BLEED = POINT_RADIUS * 2;
+/* Высота перехода тона линии у края коридора: серый в коридоре переходит в зелёный и красный за ней (J-15) */
+const ZONE_FADE = 28;
 const LABEL_OFFSET = POINT_RADIUS + 4;
 const LABEL_GAP = 2;
 const LINE_SAMPLE = 3;
@@ -190,6 +193,17 @@ function appendPathGroup(group, paths, className, attributes = {}) {
 
 const clipped = (id) => ({ 'clip-path': `url(#${id})` });
 const filled = (id) => ({ fill: `url(#${id})` });
+const stroked = (id) => ({ stroke: `url(#${id})` });
+
+/* Тон линии меняется плавно по высоте, а не скачком на границе (J-15, Figma 3204:2951): красный → серый в коридоре → зелёный */
+function appendZoneGradient(defs, id, plot, top, bottom) {
+  const offset = (y) => Math.min(1, Math.max(0, y / plot.height));
+  const gradient = svgNode('linearGradient', 'chart-zones', { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: plot.height });
+  for (const [y, zone] of [[top - ZONE_FADE, 'above'], [top, 'in-plan'], [bottom, 'in-plan'], [bottom + ZONE_FADE, 'below']]) {
+    gradient.append(svgNode('stop', `chart-zones__stop chart-zones__stop--${zone}`, { offset: offset(y) }));
+  }
+  defs.append(gradient);
+}
 
 /* Заливка под линией до низа области, как у графиков терминалов (R-50): нейтральная, гаснет к оси; тон зоны несут линия и заливка у коридора */
 function appendDepth(group, defs, points, plot, id, highest) {
@@ -214,17 +228,16 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   group.append(svgNode('rect', 'chart-plan-band', { x: 0, y: top, width: plot.width, height: bottom - top }));
 
   appendClip(defs, ids.above, plot, { y: -PLOT_BLEED, height: top + PLOT_BLEED });
-  appendClip(defs, ids.inPlan, plot, { y: top, height: bottom - top });
   appendClip(defs, ids.below, plot, { y: bottom, height: plot.height - bottom + PLOT_BLEED });
+  appendZoneGradient(defs, ids.zones, plot, top, bottom);
   appendGradient(defs, ids.fillAbove, 'positive', { strong: Math.min(highest, top), clear: top });
   appendGradient(defs, ids.fillBelow, 'negative', { strong: Math.max(lowest, bottom), clear: bottom });
 
   appendPathGroup(group, areaPaths(points, top), 'chart-area', { ...clipped(ids.above), ...filled(ids.fillAbove) });
   appendPathGroup(group, areaPaths(points, bottom), 'chart-area', { ...clipped(ids.below), ...filled(ids.fillBelow) });
   const lines = linePaths(points);
-  appendPathGroup(group, lines, 'chart-line chart-line--above', clipped(ids.above));
-  appendPathGroup(group, lines, 'chart-line chart-line--in-plan', clipped(ids.inPlan));
-  appendPathGroup(group, lines, 'chart-line chart-line--below', clipped(ids.below));
+  appendPathGroup(group, lines, 'chart-line chart-line--glow', stroked(ids.zones));
+  appendPathGroup(group, lines, 'chart-line chart-line--zones', stroked(ids.zones));
 }
 
 /* Подсказка встаёт над точкой и не закрывает её; не помещается над — встаёт под */
@@ -460,7 +473,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
-  const ids = Object.fromEntries(['series', 'marks', 'above', 'inPlan', 'below', 'fillAbove', 'fillBelow', 'volume', 'depth'].map((name) => [name, `${prefix}-${name}`]));
+  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'fillAbove', 'fillBelow', 'volume', 'depth'].map((name) => [name, `${prefix}-${name}`]));
   const bled = { y: -PLOT_BLEED, height: plot.height + PLOT_BLEED * 2 };
   appendClip(defs, ids.series, plot, bled);
   appendClip(defs, ids.marks, plot, { y: -MARGIN.top, height: plot.height + MARGIN.top + PLOT_BLEED, sideBleed: PLOT_BLEED });
@@ -514,7 +527,7 @@ function renderChart(block, context, scale, plan) {
   tooltip.hidden = true;
   stage.append(tooltip);
   chart.append(stage);
-  return { chart, draw: () => observeStage(stage, (size) => drawChart(block, context, stage, tooltip, model, size)) };
+  return { chart, model, draw: () => observeStage(stage, (size) => drawChart(block, context, stage, tooltip, model, size)) };
 }
 
 export function renderDynamics(block, context) {
@@ -534,8 +547,9 @@ export function renderDynamics(block, context) {
     to: context.period.to,
     filters: context.state.filters,
   });
-  block.setHead({ period, controls: scaleTabs(block, context, scale), actions: expandAction(block, context) });
-  const { chart, draw } = renderChart(block, context, scale, plan);
+  const { chart, draw, model } = renderChart(block, context, scale, plan);
+  const download = downloadAction(() => exportFileName('Динамика VOC', context), () => dynamicsSheets(context, model, scale));
+  block.setHead({ period, controls: scaleTabs(block, context, scale), actions: [expandAction(block, context), download] });
   block.setContent(chart);
   draw();
 }

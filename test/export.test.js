@@ -1,0 +1,124 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { antidriverSheets, dynamicsSheets, exportFileName, parameterSheet } from '../site/js/export.js';
+import { formatDateRange } from '../site/js/format.js';
+import { buildXlsx } from '../site/js/xlsx.js';
+
+const root = new URL('../', import.meta.url);
+const read = (file) => readFileSync(new URL(file, root), 'utf8');
+const LABELS = { channel: { ABM: 'АБМ' }, trigger: { pay: 'Платежи', stmt: 'Выписка' }, segment: { mmb: 'ММБ' }, category: { slow: 'Медленно' } };
+const context = (filters = {}, focus = null) => ({
+  state: { channel: 'ABM', filters, focus },
+  period: { from: '2026-05-01', to: '2026-05-03' },
+  label: (dimension, code) => LABELS[dimension]?.[code] ?? code,
+});
+const days = ['2026-05-01', '2026-05-02', '2026-05-03'].map((day) => ({ from: day, to: day }));
+const values = (sheet) => sheet.rows.slice(1);
+
+test('J-15 параметры: блок, канал, период и применённые фильтры подписями', () => {
+  const sheet = parameterSheet(context({ segment: ['mmb'], trigger: ['pay', 'stmt'] }), 'Антидрайверы', [['Разрез', 'Триггеры']]);
+  assert.deepEqual(sheet.rows, [
+    ['Параметр', 'Значение'],
+    ['Блок', 'Антидрайверы'],
+    ['Канал', 'АБМ'],
+    ['Период', formatDateRange('2026-05-01', '2026-05-03')],
+    ['Сегменты', 'ММБ'],
+    ['Триггеры', 'Платежи; Выписка'],
+    ['Разрез', 'Триггеры'],
+  ]);
+  assert.deepEqual(parameterSheet(context(), 'Динамика VOC').rows.at(-1), ['Фильтры', 'Без фильтров']);
+});
+
+test('J-15 динамика: интервал, VOC, оценки, прошлый период, план и зона на каждый интервал', () => {
+  const model = {
+    current: days.map((day, index) => ({ ...day, voc: [4.5, 4.8, null][index], count: [10, 12, 0][index] })),
+    previous: days.map((day, index) => ({ ...day, voc: [4.6, null, 4.9][index] })),
+    plan: { min: 4.6, max: 4.7 },
+  };
+  const [parameters, sheet] = dynamicsSheets(context(), model, 'day');
+  assert.deepEqual(parameters.rows.at(-1), ['Гранулярность', 'Дни']);
+  assert.deepEqual(sheet.rows[0], ['Начало', 'Конец', 'VOC', 'Оценок', 'VOC прошлого периода', 'План от', 'План до', 'Зона']);
+  assert.deepEqual(values(sheet).map((row) => row.slice(2)), [
+    [4.5, 10, 4.6, 4.6, 4.7, 'Ниже плана'],
+    [4.8, 12, null, 4.6, 4.7, 'Выше плана'],
+    [null, 0, 4.9, 4.6, 4.7, null],
+  ]);
+  const [, unplanned] = dynamicsSheets(context(), { ...model, plan: null }, 'week');
+  assert.deepEqual(values(unplanned)[0].slice(5), [null, null, null]);
+});
+
+test('J-15 антидрайверы: все строки разреза, а не только раскрытые, VOC, оценки и damage', () => {
+  const rows = ['pay', 'stmt'].map((key, row) => ({
+    key,
+    cells: days.map((_, index) => (index === 2 ? { voc: null, mentions: 0, damage: 0 } : { voc: 4.123 + row, mentions: 3 + index, damage: -0.01234 })),
+  }));
+  const sheets = antidriverSheets(context({}, '2026-05-02'), { columns: days, rows }, {
+    cut: 'Триггеры', cutKey: 'trigger', scale: 'day', extra: [['Выбранная дата', '02.05.26']],
+  });
+  assert.deepEqual(sheets.map(({ name }) => name), ['Параметры', 'VOC', 'Оценки', 'Damage']);
+  assert.deepEqual(sheets[0].rows.slice(-3), [['Разрез', 'Триггеры'], ['Гранулярность', 'Дни'], ['Выбранная дата', '02.05.26']]);
+  assert.deepEqual(sheets[1].rows[0], ['Элемент', '01.05.26', '02.05.26', '03.05.26']);
+  assert.deepEqual(values(sheets[1]), [['Платежи', 4.12, 4.12, null], ['Выписка', 5.12, 5.12, null]]);
+  assert.deepEqual(values(sheets[2])[0], ['Платежи', 3, 4, 0]);
+  assert.deepEqual(values(sheets[3])[0], ['Платежи', -0.012, -0.012, null]);
+});
+
+test('J-15 ДКО: жалобы, доля в процентах, damage и VOC среза по интервалам', () => {
+  const heatmap = {
+    byCategory: true,
+    columns: days,
+    rows: [{ key: 'slow', cells: [
+      { complaints: 2, share: 0.4, damage: 0.1234, sliceVoc: 4.456 },
+      { complaints: 0, share: 0, damage: 0, sliceVoc: 4.9 },
+      { complaints: 0, share: null, damage: null, sliceVoc: null },
+    ] }],
+  };
+  const sheets = antidriverSheets(context(), heatmap, { cut: 'ДКО', cutKey: 'category', scale: 'day' });
+  assert.deepEqual(sheets.map(({ name }) => name), ['Параметры', 'Жалобы', 'Доля, %', 'Damage', 'VOC среза']);
+  assert.deepEqual(values(sheets[1]), [['Медленно', 2, 0, 0]]);
+  assert.deepEqual(values(sheets[2]), [['Медленно', 40, 0, null]]);
+  assert.deepEqual(values(sheets[3]), [['Медленно', 0.123, 0, null]]);
+  assert.deepEqual(values(sheets[4]), [['01.05.26', 4.46], ['02.05.26', 4.9], ['03.05.26', null]]);
+});
+
+test('J-15 имя файла: блок, канал и период без недопустимых символов', () => {
+  assert.equal(exportFileName('Динамика VOC', context()), 'Динамика VOC АБМ 2026-05-01 — 2026-05-03');
+  assert.doesNotMatch(exportFileName('A/B', { ...context(), label: () => 'x:y' }), /[/:]/);
+});
+
+/* Кнопка — у блоков с «⋯» в макете: «Динамика VOC» после «Развернуть», «Антидрайверы» — единственное действие */
+const downloadOffences = (dynamics, antidrivers) => [
+  !/actions: \[expandAction\(block, context\), download\]/.test(dynamics) && 'динамика',
+  !/actions: heatmap \? downloadAction\(/.test(antidrivers) && 'антидрайверы',
+].filter(Boolean);
+
+test('J-15 «Динамика VOC» и «Антидрайверы» выводят кнопку скачивания Excel', () => {
+  assert.deepEqual(downloadOffences(read('site/js/blocks/dynamics.js'), read('site/js/blocks/antidrivers.js')), []);
+  assert.match(read('site/js/icons.js'), /download: \[/);
+});
+
+test('J-15 positive control: блок без кнопки скачивания ловится', () => {
+  const dynamics = read('site/js/blocks/dynamics.js').replace('actions: [expandAction(block, context), download]', 'actions: expandAction(block, context)');
+  assert.deepEqual(downloadOffences(dynamics, read('site/js/blocks/antidrivers.js')), ['динамика']);
+});
+
+const PYTHON = new URL('../.venv/bin/python3', import.meta.url).pathname;
+
+test('J-15 выгрузка открывается openpyxl с листами и значениями', { skip: !existsSync(PYTHON) && 'нет .venv с openpyxl' }, () => {
+  const model = { current: days.map((day) => ({ ...day, voc: 4.5, count: 1 })), previous: [], plan: null };
+  const dir = mkdtempSync(path.join(tmpdir(), 'voc-export-'));
+  try {
+    const file = path.join(dir, 'book.xlsx');
+    writeFileSync(file, buildXlsx(dynamicsSheets(context(), model, 'day')));
+    const script = 'import sys, openpyxl\nbook = openpyxl.load_workbook(sys.argv[1])\nprint(book.sheetnames)\nprint(book["Динамика VOC"]["C2"].value, book["Параметры"]["B3"].value)';
+    const output = execFileSync(PYTHON, ['-I', '-c', script, file], { encoding: 'utf8' });
+    assert.match(output, /\['Параметры', 'Динамика VOC'\]/);
+    assert.match(output, /4\.5 АБМ/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
