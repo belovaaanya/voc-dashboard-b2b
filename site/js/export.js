@@ -62,7 +62,7 @@ export function dynamicsSheets(context, { current, previous, plan }, scale) {
 const matrix = (name, heatmap, rowLabel, value) => ({
   name,
   rows: [
-    ['Элемент', ...heatmap.columns.map(formatInterval)],
+    [heatmap.byCategory ? 'Категория' : 'Элемент', ...heatmap.columns.map(formatInterval)],
     ...heatmap.rows.map((row) => [rowLabel(row.key), ...row.cells.map(value)]),
   ],
 });

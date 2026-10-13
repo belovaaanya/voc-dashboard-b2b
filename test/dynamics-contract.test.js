@@ -105,3 +105,28 @@ test('DYN-12 уход мыши возвращает подсказку и вер
 test('DYN-12 positive control: hide, гасящий подсказку при фокусе на другой точке, ловится', () => {
   assert.throws(() => leaveReturnsToFocus(DYNAMICS.replace(/const focused = reveals\.get\(document\.activeElement\);\s*if \(focused\) \{\s*focused\(\);\s*return;\s*\}/, 'if (document.activeElement === circle) return;')));
 });
+
+/* J-15: зелёный сверху, серый в коридоре, красный снизу; переход по центру границы, тон полностью набран в ZONE_FADE / 2 от неё */
+function zoneOrder(stops, top, bottom, height) {
+  assert.deepEqual(stops.map(({ zone }) => zone), ['above', 'in-plan', 'in-plan', 'below']);
+  stops.reduce((previous, { offset }) => (assert.ok(offset >= previous && offset <= 1, `offset ${offset}`), offset), 0);
+  assert.ok(stops[0].offset < top / height && stops[1].offset > top / height, 'переход зелёного по центру верхней границы');
+  assert.ok(stops[2].offset < bottom / height && stops[3].offset > bottom / height, 'переход красного по центру нижней границы');
+  assert.ok((top - stops[0].offset * height) <= 8 && (stops[3].offset * height - bottom) <= 8, 'тон зоны набран рядом с границей');
+}
+
+test('J-15 стопы линии: порядок зон, монотонность и переход у самой границы коридора', async () => {
+  const { zoneStops } = await import('../site/js/blocks/dynamics.js');
+  zoneOrder(zoneStops(80, 120, 200), 80, 120, 200);
+  zoneOrder(zoneStops(80, 84, 200), 80, 84, 200);
+  assert.deepEqual(zoneStops(-50, 300, 200).map(({ offset }) => offset), [0, 0, 1, 1], 'коридор шире области — стопы на краях');
+  assert.ok(zoneStops(10, 20, 0).every(({ offset }) => offset === 0), 'нулевая высота без NaN');
+});
+
+test('J-15 positive control: перевёрнутые зоны и переход за коридором ловятся', async () => {
+  const { zoneStops } = await import('../site/js/blocks/dynamics.js');
+  const inverted = zoneStops(80, 120, 200).map((stop, index, all) => ({ ...stop, zone: all[all.length - 1 - index].zone }));
+  assert.throws(() => zoneOrder(inverted, 80, 120, 200));
+  const outside = [{ offset: 52 / 200, zone: 'above' }, { offset: 80 / 200, zone: 'in-plan' }, { offset: 120 / 200, zone: 'in-plan' }, { offset: 148 / 200, zone: 'below' }];
+  assert.throws(() => zoneOrder(outside, 80, 120, 200));
+});

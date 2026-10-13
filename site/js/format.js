@@ -118,7 +118,6 @@ export function formatDateRange(from, to) {
   return `${formatDate(from)} - ${formatDate(to)}`;
 }
 
-/** Интервал ряда: день — одной датой, длиннее — диапазоном. */
 export function formatInterval({ from, to }) {
   return from === to ? formatDate(from) : formatDateRange(from, to);
 }

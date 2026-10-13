@@ -83,6 +83,9 @@ const PAIRS = [
   ['--color-text-secondary', '--color-surface-sunken', 'пометка малой выборки в выбранной карточке', 4.5],
   ['--color-positive', '--color-surface-sunken', 'положительная дельта в выбранной карточке', 4.5],
   ['--color-negative', '--color-surface-sunken', 'отрицательная дельта в выбранной карточке', 4.5],
+  /* Крайние буквы бейджа (J-15, V-40) — около 0,4 радиуса эллипса: при крае --tone-glow за ними около 16 % тона */
+  ['--color-negative', 'color-mix(in srgb, var(--color-negative) 16%, var(--color-surface))', 'бейдж «Ниже плана»', 4.5],
+  ['--color-positive', 'color-mix(in srgb, var(--color-positive) 16%, var(--color-surface))', 'бейдж «Выше плана»', 4.5],
   /* Край числа в самой сильной ячейке (J-15) — около 0,3 радиуса эллипса: стоп 50 % тона на середине даёт там 30 % тона */
   ['--color-text-strong', 'color-mix(in srgb, var(--color-negative) 30%, var(--color-surface))', 'VOC в ячейке heatmap, самая красная', 4.5],
   ['--color-text-strong', '--color-heat-neutral', 'VOC в ячейке heatmap, в плане', 4.5],

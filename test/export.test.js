@@ -79,6 +79,7 @@ test('J-15 ДКО: жалобы, доля в процентах, damage и VOC �
   };
   const sheets = antidriverSheets(context(), heatmap, { cut: 'ДКО', cutKey: 'category', scale: 'day' });
   assert.deepEqual(sheets.map(({ name }) => name), ['Параметры', 'Жалобы', 'Доля, %', 'Damage', 'VOC среза']);
+  assert.equal(sheets[1].rows[0][0], 'Категория');
   assert.deepEqual(values(sheets[1]), [['Медленно', 2, 0, null]]);
   assert.deepEqual(values(sheets[2]), [['Медленно', 40, 0, null]]);
   assert.deepEqual(values(sheets[3]), [['Медленно', 0.123, 0, null]]);
@@ -90,20 +91,46 @@ test('J-15 имя файла: блок, канал и период без нед
   assert.doesNotMatch(exportFileName('A/B', { ...context(), label: () => 'x:y' }), /[/:]/);
 });
 
-/* Кнопка — у блоков с «⋯» в макете: «Динамика VOC» после «Развернуть», «Антидрайверы» — единственное действие */
+/* Кнопка — у блоков с «⋯» в макете: «Динамика VOC» после «Развернуть», «Антидрайверы» — единственное действие; выгрузка — полной карты */
 const downloadOffences = (dynamics, antidrivers) => [
   !/actions: \[expandAction\(block, context\), download\]/.test(dynamics) && 'динамика',
   !/actions: heatmap \? downloadAction\(/.test(antidrivers) && 'антидрайверы',
+  !/antidriverSheets\(viewContext, heatmap, \{/.test(antidrivers) && 'выгрузка антидрайверов',
+  (antidrivers.match(/^\s*head\(heatmap\);$/gm) ?? []).length !== 2 && 'полная карта в выгрузке',
 ].filter(Boolean);
 
-test('J-15 «Динамика VOC» и «Антидрайверы» выводят кнопку скачивания Excel', () => {
-  assert.deepEqual(downloadOffences(read('site/js/blocks/dynamics.js'), read('site/js/blocks/antidrivers.js')), []);
+/* Градиент pill (J-15) существует только на элементе с классом tone-pill: без класса бейдж и ячейки теряют тон молча */
+const pillOffences = (badge, antidrivers) => [
+  !/`badge tone-pill /.test(badge) && 'бейдж',
+  !/`heatmap-cell tone-pill heatmap-cell--\$\{tone\}`/.test(antidrivers) && 'ячейка с тоном',
+  !/'heatmap-cell tone-pill'\)/.test(antidrivers) && 'ячейка без тона',
+].filter(Boolean);
+
+const DYNAMICS_SOURCE = read('site/js/blocks/dynamics.js');
+const ANTIDRIVERS_SOURCE = read('site/js/blocks/antidrivers.js');
+const BADGE_SOURCE = read('site/js/components/badge.js');
+
+test('J-15 «Динамика VOC» и «Антидрайверы» выводят кнопку скачивания Excel, антидрайверы выгружают все строки', () => {
+  assert.deepEqual(downloadOffences(DYNAMICS_SOURCE, ANTIDRIVERS_SOURCE), []);
   assert.match(read('site/js/icons.js'), /download: \[/);
 });
 
-test('J-15 positive control: блок без кнопки скачивания ловится', () => {
-  const dynamics = read('site/js/blocks/dynamics.js').replace('actions: [expandAction(block, context), download]', 'actions: expandAction(block, context)');
-  assert.deepEqual(downloadOffences(dynamics, read('site/js/blocks/antidrivers.js')), ['динамика']);
+test('J-15 positive control: блок без кнопки или выгрузка раскрытых строк ловятся', () => {
+  const dynamics = DYNAMICS_SOURCE.replace('actions: [expandAction(block, context), download]', 'actions: expandAction(block, context)');
+  assert.deepEqual(downloadOffences(dynamics, ANTIDRIVERS_SOURCE), ['динамика']);
+  const noButton = ANTIDRIVERS_SOURCE.replace('actions: heatmap ? downloadAction(', 'actions: null && downloadAction(');
+  assert.deepEqual(downloadOffences(DYNAMICS_SOURCE, noButton), ['антидрайверы']);
+  const paged = ANTIDRIVERS_SOURCE.replace(/^(\s*)head\(heatmap\);$/m, '$1head({ ...heatmap, rows: heatmap.rows.slice(0, page.limit) });');
+  assert.notEqual(paged, ANTIDRIVERS_SOURCE);
+  assert.deepEqual(downloadOffences(DYNAMICS_SOURCE, paged), ['полная карта в выгрузке']);
+});
+
+test('J-15 бейдж и ячейки heatmap несут класс tone-pill', () => {
+  assert.deepEqual(pillOffences(BADGE_SOURCE, ANTIDRIVERS_SOURCE), []);
+});
+
+test('J-15 positive control: без класса tone-pill бейдж и ячейка ловятся', () => {
+  assert.deepEqual(pillOffences(BADGE_SOURCE.replace('badge tone-pill ', 'badge '), ANTIDRIVERS_SOURCE.replaceAll('heatmap-cell tone-pill', 'heatmap-cell')), ['бейдж', 'ячейка с тоном', 'ячейка без тона']);
 });
 
 const PYTHON = new URL('../.venv/bin/python3', import.meta.url).pathname;

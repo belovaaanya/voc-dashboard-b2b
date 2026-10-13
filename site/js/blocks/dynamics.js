@@ -15,8 +15,8 @@ const MARGIN = { top: 26, right: 12, bottom: 28, left: 44 };
 const POINT_RADIUS = 3;
 /* Запас клипа под маркер с обводкой и под обводку линии на границе шкалы; ряды по x обрезаны точно (B-02, V-05) */
 const PLOT_BLEED = POINT_RADIUS * 2;
-/* Высота перехода тона линии у края коридора: серый в коридоре переходит в зелёный и красный за ней (J-15) */
-const ZONE_FADE = 28;
+/* Переход тона линии — по центру границы коридора (J-15): точка у границы не стоит на сером участке */
+const ZONE_FADE = 16;
 const LABEL_OFFSET = POINT_RADIUS + 4;
 const LABEL_GAP = 2;
 const LINE_SAMPLE = 3;
@@ -192,11 +192,18 @@ const filled = (id) => ({ fill: `url(#${id})` });
 const stroked = (id) => ({ stroke: `url(#${id})` });
 
 /* Тон линии меняется плавно по высоте, а не скачком на границе (J-15, Figma 3204:2951): красный → серый в коридоре → зелёный */
+export function zoneStops(top, bottom, height) {
+  const half = ZONE_FADE / 2;
+  const inner = Math.min(half, (bottom - top) / 2);
+  const offset = (y) => (height > 0 ? Math.min(1, Math.max(0, y / height)) : 0);
+  return [[top - half, 'above'], [top + inner, 'in-plan'], [bottom - inner, 'in-plan'], [bottom + half, 'below']]
+    .map(([y, zone]) => ({ offset: offset(y), zone }));
+}
+
 function appendZoneGradient(defs, id, plot, top, bottom) {
-  const offset = (y) => (plot.height > 0 ? Math.min(1, Math.max(0, y / plot.height)) : 0);
   const gradient = svgNode('linearGradient', 'chart-zones', { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: plot.height });
-  for (const [y, zone] of [[top - ZONE_FADE, 'above'], [top, 'in-plan'], [bottom, 'in-plan'], [bottom + ZONE_FADE, 'below']]) {
-    gradient.append(svgNode('stop', `chart-zones__stop chart-zones__stop--${zone}`, { offset: offset(y) }));
+  for (const { offset, zone } of zoneStops(top, bottom, plot.height)) {
+    gradient.append(svgNode('stop', `chart-zones__stop chart-zones__stop--${zone}`, { offset }));
   }
   defs.append(gradient);
 }
