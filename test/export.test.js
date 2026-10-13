@@ -79,7 +79,7 @@ test('J-15 ДКО: жалобы, доля в процентах, damage и VOC �
   };
   const sheets = antidriverSheets(context(), heatmap, { cut: 'ДКО', cutKey: 'category', scale: 'day' });
   assert.deepEqual(sheets.map(({ name }) => name), ['Параметры', 'Жалобы', 'Доля, %', 'Damage', 'VOC среза']);
-  assert.deepEqual(values(sheets[1]), [['Медленно', 2, 0, 0]]);
+  assert.deepEqual(values(sheets[1]), [['Медленно', 2, 0, null]]);
   assert.deepEqual(values(sheets[2]), [['Медленно', 40, 0, null]]);
   assert.deepEqual(values(sheets[3]), [['Медленно', 0.123, 0, null]]);
   assert.deepEqual(values(sheets[4]), [['01.05.26', 4.46], ['02.05.26', 4.9], ['03.05.26', null]]);

@@ -1,10 +1,7 @@
-/*
-  Выгрузка блока в Excel (J-15): те же разрез, период, гранулярность и фильтры, что на экране.
-  Первый лист — параметры выгрузки, дальше — данные блока; числа округлены как в подписях.
-*/
+/* Выгрузка блока в Excel (J-15): разрез, период и фильтры — как на экране, первым листом — параметры */
 
 import { CHANNEL_DIMENSION, DIMENSIONS } from './dimensions.js';
-import { formatDate, formatDateRange } from './format.js';
+import { formatDate, formatDateRange, formatInterval } from './format.js';
 import { roundImpact, roundShare, roundVoc } from './round.js';
 import { SCALE_OPTIONS } from './timeseries.js';
 import { downloadXlsx, safeFileName } from './xlsx.js';
@@ -12,7 +9,6 @@ import { downloadXlsx, safeFileName } from './xlsx.js';
 export const DOWNLOAD_LABEL = 'Скачать Excel';
 
 const scaleLabel = (scale) => SCALE_OPTIONS.find(({ value }) => value === scale)?.label ?? scale;
-const intervalLabel = ({ from, to }) => (from === to ? formatDate(from) : formatDateRange(from, to));
 
 function filterRows(context) {
   const filters = context.state.filters ?? {};
@@ -66,7 +62,7 @@ export function dynamicsSheets(context, { current, previous, plan }, scale) {
 const matrix = (name, heatmap, rowLabel, value) => ({
   name,
   rows: [
-    ['Элемент', ...heatmap.columns.map(intervalLabel)],
+    ['Элемент', ...heatmap.columns.map(formatInterval)],
     ...heatmap.rows.map((row) => [rowLabel(row.key), ...row.cells.map(value)]),
   ],
 });
@@ -78,12 +74,12 @@ export function antidriverSheets(context, heatmap, { cut, cutKey, scale, extra =
   if (heatmap.byCategory) {
     return [
       parameters,
-      matrix('Жалобы', heatmap, label, (cell) => cell.complaints),
+      matrix('Жалобы', heatmap, label, (cell) => (cell.share === null ? null : cell.complaints)),
       matrix('Доля, %', heatmap, label, (cell) => (cell.share === null ? null : roundShare(cell.share * 100))),
       matrix('Damage', heatmap, label, (cell) => roundImpact(cell.damage)),
       {
         name: 'VOC среза',
-        rows: [['Интервал', 'VOC среза'], ...heatmap.columns.map((column, index) => [intervalLabel(column), roundVoc(heatmap.rows[0]?.cells[index].sliceVoc ?? null)])],
+        rows: [['Интервал', 'VOC среза'], ...heatmap.columns.map((column, index) => [formatInterval(column), roundVoc(heatmap.rows[0]?.cells[index].sliceVoc ?? null)])],
       },
     ];
   }

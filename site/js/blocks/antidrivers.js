@@ -18,7 +18,7 @@ import {
 import { legendItem, legendList } from '../components/legend.js';
 import { DIMENSIONS } from '../dimensions.js';
 import { element, withOverflowTitle } from '../dom.js';
-import { formatCount, formatDate, formatDateRange, formatDelta, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../format.js';
+import { formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../format.js';
 import { focusChip } from '../components/focus-chip.js';
 import { focusedContext } from '../focus.js';
 import { planForSlice } from '../plan.js';
@@ -132,10 +132,10 @@ function categoryCellFacts(cell) {
 
 function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, view) {
   const label = context.label(selectedAntidriverDimension, row.key);
-  const interval = column.from === column.to ? formatDate(column.from) : formatDateRange(column.from, column.to);
+  const interval = formatInterval(column);
   const facts = heatmap.byCategory ? categoryCellFacts(cell) : elementCellFacts(cell, highlight);
   const tone = isBlankCell(heatmap, cell) ? 'empty' : highlight.tone;
-  const node = element('span', tone ? `heatmap-cell heatmap-cell--${tone}` : 'heatmap-cell');
+  const node = element('span', tone ? `heatmap-cell tone-pill heatmap-cell--${tone}` : 'heatmap-cell tone-pill');
   if (highlight.muted) node.classList.add('heatmap-cell--muted');
   if (highlight.tone) node.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
   node.append(element('span', 'heatmap-cell__value', facts.value));

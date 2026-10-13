@@ -105,10 +105,7 @@
 
   /* Поверхность карточки и её шапки — wireframe (V-32, Figma 3204:2724, 3204:2866) */
   --color-card-border: rgba(61, 63, 67, 0.5);
-  /*
-    Поверхность карточки — макет (J-15, Figma 3204:2724): радиальный градиент от тёмного центра к краю; заливка
-    полупрозрачная над подсветкой страницы (R-50), в плотном варианте — те же тона без прозрачности
-  */
+  /* Карточка — радиальный градиент макета от тёмного центра (J-15, Figma 3204:2724), полупрозрачный над подсветкой (R-50) */
   --card-gradient-shape: ellipse 62% 72% at 55% 46%;
   --card-fill-opacity: 88%;
   --card-fill: radial-gradient(var(--card-gradient-shape), color-mix(in srgb, var(--color-bg) var(--card-fill-opacity), transparent), color-mix(in srgb, var(--color-surface) var(--card-fill-opacity), transparent));
@@ -116,10 +113,7 @@
   --card-surface-solid: radial-gradient(var(--card-gradient-shape), var(--color-bg), var(--color-surface));
   --card-edge: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
-  /*
-    Высота поверхностей (R-50, J-08, J-15): контактная тень и мягкая отброшенная, у окна — ещё светлая кромка сверху;
-    чем выше уровень, тем глубже отброшенная тень. Уровень 1 — карточка, 2 — стекло окон
-  */
+  /* Два уровня высоты (R-50, J-08): 1 — карточка без кромки (J-15), 2 — стекло окон с кромкой и тенью глубже */
   --shadow-contact: 0 1px 2px rgba(0, 0, 0, 0.32);
   --card-shadow: var(--shadow-contact), 0 16px 40px -24px rgba(0, 0, 0, 0.72);
   --card-shadow-hover: var(--shadow-contact), 0 20px 44px -24px rgba(0, 0, 0, 0.84);
@@ -148,10 +142,7 @@
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015) 32%, rgba(255, 255, 255, 0) 64%);
 
-  /*
-    Кнопки, чипы и выбранный таб — макет (J-15, Figma 2601:766, 3204:3034): тёмная подложка в рамке белого 10 %
-    с тенью внутрь; наведение светлее подложки
-  */
+  /* Кнопки, чипы и выбранный таб — тёмная подложка макета с тенью внутрь (J-15, Figma 2601:766, 3204:3034) */
   --control-raised: linear-gradient(149deg, rgba(20, 22, 27, 0.5), rgba(32, 33, 40, 0.5));
   --control-raised-hover: linear-gradient(149deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035));
   --control-raised-edge: var(--shadow-inset);
@@ -204,10 +195,7 @@
   --tone-wash: 6%;
   --tone-rim: 40%;
   --tone-glow: 40%;
-  /*
-    Pill тона — макет (J-15, Figma 3204:2734, 3204:3046): прозрачный центр, к краю цвет тона; чем меньше радиус
-    эллипса, тем ближе к тексту подходит цвет. Радиус в долях ширины и высоты pill; градиент — в indicators.css
-  */
+  /* Pill тона (J-15, Figma 3204:2734): прозрачный центр, тон к краю; радиусы — доли ширины и высоты, градиент — в indicators.css */
   --tone-pill-rx: 87%;
   --tone-pill-ry: 181%;
   /* Нейтральная ячейка heatmap макета: едва заметный тон по диагонали (Figma 2601:551) */
@@ -256,6 +244,9 @@
   --chart-pill-date: var(--color-text-secondary);
   --heatmap-row-title-width: 160px;
   --heatmap-cell-width: 80px;
+  /* Липкие подписи строк — тон левой части градиента карточки (J-15): плоский --color-surface читался бы полосой */
+  --heatmap-sticky-share: 60%;
+  --heatmap-sticky-fill: color-mix(in srgb, var(--color-surface) var(--heatmap-sticky-share), var(--color-bg));
   --verbatim-card-height: 141px;
 
   /* Прочее */

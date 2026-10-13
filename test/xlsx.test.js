@@ -133,7 +133,8 @@ test('safeFileName заменяет запрещённые символы и р�
   assert.equal(safeFileName(null), '');
 });
 
-test('downloadXlsx создаёт ссылку, кликает и освобождает URL', async () => {
+test('downloadXlsx создаёт ссылку, кликает и освобождает URL не сразу', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const calls = [];
   const link = { style: {}, click: () => calls.push('click'), remove: () => calls.push('remove') };
   const doc = { createElement: (tag) => (calls.push(tag), link), body: { append: () => calls.push('append') } };
@@ -145,8 +146,9 @@ test('downloadXlsx создаёт ссылку, кликает и освобож
     assert.deepEqual(calls, ['a', 'append', 'click', 'remove']);
     assert.equal(link.download, 'отчёт.xlsx');
     assert.match(link.href, /^blob:/);
-    assert.equal(revoked.length, 0);
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    t.mock.timers.tick(1000);
+    assert.equal(revoked.length, 0, 'URL жив, пока браузер читает Blob');
+    t.mock.timers.tick(60_000);
     assert.deepEqual(revoked, [link.href]);
     downloadXlsx('a.XLSX', sheets, doc);
     assert.equal(link.download, 'a.XLSX');

@@ -3,5 +3,5 @@
 import { element } from '../dom.js';
 
 export function badge(text, tone) {
-  return element('span', `badge tone--${tone}`, text);
+  return element('span', `badge tone-pill tone--${tone}`, text);
 }

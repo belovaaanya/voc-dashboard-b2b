@@ -115,9 +115,8 @@
   white-space: nowrap;
 }
 
-/* Градиент pill тона считается на самом элементе: на :root ещё нет его --tone */
-.badge,
-.heatmap-cell {
+/* Pill тона (J-15): градиент считается на самом элементе — на :root ещё нет его --tone */
+.tone-pill {
   --tone-pill: radial-gradient(ellipse var(--pill-rx, var(--tone-pill-rx)) var(--pill-ry, var(--tone-pill-ry)) at 50% 50%, transparent, color-mix(in srgb, var(--tone) 50%, transparent) 50%, var(--tone));
 }
 

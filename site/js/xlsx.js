@@ -10,6 +10,7 @@ const MIN_WIDTH = 8;
 const MAX_WIDTH = 60;
 const MAX_SHEET_NAME = 31;
 const FALLBACK_SHEET_NAME = 'Лист1';
+const REVOKE_DELAY_MS = 30_000;
 
 const ILLEGAL_XML = /[^\t\n\r -퟿-�\u{10000}-\u{10FFFF}]/gu;
 const XML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
@@ -176,5 +177,6 @@ export function downloadXlsx(fileName, sheets, doc = document) {
   doc.body.append(link);
   link.click();
   link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  /* Safari и Firefox читают Blob после click асинхронно: ранний отзыв URL срывает скачивание */
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }

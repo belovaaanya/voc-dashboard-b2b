@@ -3,7 +3,7 @@ import { areaPaths, chartDomain, countAxis, curveSamples, gapPaths, hitColumns, 
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
-import { formatCount, formatDate, formatDateRange, formatVoc } from '../format.js';
+import { formatCount, formatDate, formatDateRange, formatInterval, formatVoc } from '../format.js';
 import { downloadAction, dynamicsSheets, exportFileName } from '../export.js';
 import { planForSlice } from '../plan.js';
 import { roundVoc } from '../round.js';
@@ -125,10 +125,6 @@ function appendGrid(svg, domain, plot, xs) {
   svg.append(grid);
 }
 
-function bucketLabel(bucket) {
-  return bucket.from === bucket.to ? formatDate(bucket.from) : formatDateRange(bucket.from, bucket.to);
-}
-
 const edgeAnchor = (index, length) => (index === 0 ? 'start' : index === length - 1 ? 'end' : 'middle');
 
 function appendXAxis(svg, series, points, frame, indices) {
@@ -197,7 +193,7 @@ const stroked = (id) => ({ stroke: `url(#${id})` });
 
 /* Тон линии меняется плавно по высоте, а не скачком на границе (J-15, Figma 3204:2951): красный → серый в коридоре → зелёный */
 function appendZoneGradient(defs, id, plot, top, bottom) {
-  const offset = (y) => Math.min(1, Math.max(0, y / plot.height));
+  const offset = (y) => (plot.height > 0 ? Math.min(1, Math.max(0, y / plot.height)) : 0);
   const gradient = svgNode('linearGradient', 'chart-zones', { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: plot.height });
   for (const [y, zone] of [[top - ZONE_FADE, 'above'], [top, 'in-plan'], [bottom, 'in-plan'], [bottom + ZONE_FADE, 'below']]) {
     gradient.append(svgNode('stop', `chart-zones__stop chart-zones__stop--${zone}`, { offset: offset(y) }));
@@ -242,7 +238,7 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
 
 /* Подсказка встаёт над точкой и не закрывает её; не помещается над — встаёт под */
 function showTooltip(tooltip, bucket, point, plot) {
-  tooltip.textContent = `${bucketLabel(bucket)} · VOC ${formatVoc(bucket.voc)} · ${formatCount(bucket.count)} оценок`;
+  tooltip.textContent = `${formatInterval(bucket)} · VOC ${formatVoc(bucket.voc)} · ${formatCount(bucket.count)} оценок`;
   tooltip.style.setProperty('--tooltip-x', `${plot.x + point.x}px`);
   tooltip.style.setProperty('--tooltip-y', `${plot.y + point.y}px`);
   tooltip.classList.remove('chart-tooltip--below');
@@ -372,7 +368,7 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     const selected = context.state.focus >= bucket.from && context.state.focus <= bucket.to;
     circle.classList.toggle('is-selected', selected);
     circle.setAttribute('aria-pressed', String(selected));
-    circle.setAttribute('aria-label', `${bucketLabel(bucket)}: VOC ${formatVoc(bucket.voc)}, ${formatCount(bucket.count)} оценок`);
+    circle.setAttribute('aria-label', `${formatInterval(bucket)}: VOC ${formatVoc(bucket.voc)}, ${formatCount(bucket.count)} оценок`);
     const reveal = () => {
       for (const other of group.querySelectorAll('.is-hovered')) other.classList.remove('is-hovered');
       circle.classList.add('is-hovered');
