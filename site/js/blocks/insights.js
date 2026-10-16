@@ -12,6 +12,7 @@ import {
 import { selectionDays } from '../chart-selection.js';
 import { EMPTY } from '../block.js';
 import { calendarAnomalies, detectIncidents } from '../calendar-analysis.js';
+import { accidentColor } from '../incident-events.js';
 import { eventDetail, sameDetailEvent } from '../detail-event.js';
 import {
   ANOMALY_EVENT,
@@ -29,7 +30,7 @@ import { focusChip } from '../components/focus-chip.js';
 import { statusDot } from '../components/status-dot.js';
 import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
-import { formatCount, formatDate, formatDayRange, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
+import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
 import { CRITICAL, attachAgentAnswers, describeAnomaly } from '../insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
 import { roundDelta, roundFrequency, roundVoc } from '../round.js';
@@ -114,14 +115,17 @@ function effectCaption(effect) {
 }
 
 /** Строка раскатки или аварии (R-45): тип по правилу, во второй строке — фича или эффект с описанием. */
-function channelEventText(event) {
+function channelEventText(event, context) {
   const { label: title, color } = eventType(event);
   const scope = event.channel === null ? ['все каналы'] : [];
   const parts = event.kind === ROLLOUT_EVENT
-    ? [event.feature ?? 'Фича без названия', `${formatCount(event.users)}${NBSP}${plural(event.users, ['пин', 'пина', 'пинов'])}`,
+    ? [event.feature ?? 'Фича без названия', ...(Number.isFinite(event.users) ? [`${formatCount(event.users)}${NBSP}${plural(event.users, ['пин', 'пина', 'пинов'])}`] : []),
       ...(event.app_version ? [`Версия ${event.app_version}`] : []), ...(event.os ? [`ОС: ${event.os}`] : []), ...scope]
-    : [effectCaption(event.effect), ...(event.product ? [`Продукт: ${event.product}`] : []), ...(event.description ? [event.description] : []), ...scope];
-  const date = formatDate(event.date);
+    : [effectCaption(event.effect),
+      ...(Number.isFinite(event.duration_seconds) ? [`Длительность: ${formatDuration(event.duration_seconds)}`] : []),
+      `Канал аварии: ${event.channel ?? 'все каналы'}${event.channel && context?.state?.channel && event.channel !== context.state.channel ? ' (другой канал)' : ''}`,
+      ...(event.product ? [`Продукт: ${event.product}`] : []), ...(event.description ? [event.description] : [])];
+  const date = event.started_at ? `${formatEventTime(event.started_at)} – ${formatEventTime(event.ended_at)}` : formatDate(event.date);
   return {
     date,
     title,
@@ -146,7 +150,7 @@ export function eventText(event, context) {
     const window = `Ниже нижней границы плана более чем на 0,05; триггер входит в топ-15 по числу оценок за период. План последнего дня: ${formatVoc(roundVoc(event.plan.min))}.`;
     return { date, title, color, detail, value, delta: null, window, sentence: `${date}. ${title}. ${detail}. ${value}. ${window}` };
   }
-  return event.kind === ROLLOUT_EVENT || event.kind === INCIDENT_EVENT ? channelEventText(event) : insightText(event, context);
+  return event.kind === ROLLOUT_EVENT || event.kind === INCIDENT_EVENT ? channelEventText(event, context) : insightText(event, context);
 }
 
 /* Окно первых дней периода лежит до его начала, поэтому срез берётся по всей истории (`D-47`) */
@@ -231,6 +235,7 @@ function eventRow(block, context, event, index) {
   const selected = context.state.detailEvent ? sameEvent : selectionDays(context.state).some((day) => coversDay(event, day));
   const row = element('button', `insight-row insight-row--${event.tone}`);
   row.type = 'button';
+  if (event.kind === INCIDENT_EVENT) row.style.setProperty('--accident-tone', accidentColor(event.effect));
   /* Клик по серии выбирает её последний день (R-44) */
   row.setAttribute('data-focus-date', event.date);
   row.setAttribute('data-insight-index', String(index));
@@ -287,7 +292,7 @@ export function noDayEventsText(context, tab = 'anomalies') {
   const { focus } = context.state;
   const title = `Нет событий за ${formatDate(focus)}`;
   if (focus < context.period.from || focus > context.period.to) return [title, 'События ищутся в периоде дашборда, а выбранный день лежит вне его.'];
-  if (tab === 'events') return [title, 'В этот день нет раскаток или аварий выбранного канала.'];
+  if (tab === 'events') return [title, 'В этот день нет раскаток выбранного канала и аварий всех каналов.'];
   if (tab === 'incidents') return [title, isWorkingDay(focus) ? 'Нет серии ниже плана, соответствующей правилам инцидента.' : 'Инциденты считаются только по рабочим дням; выбранный день — выходной.'];
   const history = context.rows.length ? historyOf(context) : [];
   if (!history.some(({ appeal_date }) => appeal_date === focus)) return [title, 'За выбранный день нет оценок, поэтому снижение VOC не рассчитывается.'];
@@ -315,7 +320,7 @@ export function eventsOfFocus(events, focus) {
 
 function noAnomalies(context, tab) {
   const [title, detail] = tab === 'events'
-    ? ['Событий нет', 'За период нет раскаток или аварий выбранного канала.']
+    ? ['Событий нет', 'За период нет раскаток выбранного канала и аварий всех каналов.']
     : tab === 'incidents'
       ? ['Инцидентов нет', 'Нет триггеров из топ-15 с VOC ниже плана более чем на 0,05 в течение 3 рабочих дней подряд.']
       : noAnomaliesText(context);

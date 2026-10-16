@@ -102,6 +102,7 @@ ROLLOUT_COLUMNS = ["канал", "дата", "пользователей", "фи
 ROLLOUT_OPTIONAL_COLUMNS = ["версия приложения", "ос"]
 INCIDENTS_SHEET = "incidents"
 INCIDENT_COLUMNS = ["канал", "дата", "эффект", "описание"]
+INCIDENT_INTERVAL_COLUMNS = ["канал", "дата начала", "дата конца", "эффект", "описание"]
 INCIDENT_OPTIONAL_COLUMNS = ["продукт"]
 
 OPERATION_SEPARATOR = ";"
@@ -194,6 +195,8 @@ class IncidentRow:
     effect: object
     description: str | None
     product: str | None = None
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
 
 
 @dataclass
@@ -262,6 +265,28 @@ def as_channel(value: object) -> str:
     return CHANNEL_ALIASES.get(text, text)
 
 
+def as_datetime(value: object) -> datetime | None:
+    """Время источника без перевода часового пояса, включая ISO с offset."""
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=None)
+    if isinstance(value, date):
+        return datetime.combine(value, datetime.min.time())
+    text = as_text(value)
+    if text is None:
+        return None
+    text = " ".join(text.split())
+    try:
+        return datetime.fromisoformat(text).replace(tzinfo=None)
+    except ValueError:
+        pass
+    for pattern in ("%d.%m.%Y %H:%M:%S.%f", "%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M"):
+        try:
+            return datetime.strptime(text, pattern)
+        except ValueError:
+            pass
+    return None
+
+
 def as_role(value: object) -> str | None:
     text = as_text(value)
     return ROLE_ALIASES.get(text.upper(), text) if text else None
@@ -288,6 +313,25 @@ def incident_effect(value: object) -> float | None:
     if not _is_number(value) or not 0 <= value <= 100:
         return None
     return float(value) if value <= 1 else value / 100
+
+
+def incident_problems(row: IncidentRow) -> list[str]:
+    """Общий безопасный контракт аварии для проверки и конвертера."""
+    codes = []
+    if not isinstance(row.date, date):
+        codes.append("incident-invalid-date")
+    if incident_effect(row.effect) is None:
+        codes.append("incident-invalid-effect")
+    if row.started_at is not None or row.ended_at is not None:
+        if not isinstance(row.started_at, datetime) or not isinstance(row.ended_at, datetime):
+            codes.append("incident-invalid-interval")
+        elif row.started_at.tzinfo is not None or row.ended_at.tzinfo is not None:
+            codes.append("incident-invalid-interval")
+        elif row.ended_at < row.started_at:
+            codes.append("incident-end-before-start")
+        elif row.date != row.started_at.date():
+            codes.append("incident-date-mismatch")
+    return [f"incidents:{row.row}: {code}" for code in codes]
 
 
 def _header(sheet) -> list[str | None]:
@@ -380,8 +424,7 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
             _require_header(name, header, ROLLOUT_COLUMNS)
             events[name].extend(RolloutRow(number, *cells) for number, cells in _read_events(sheet, ROLLOUT_OPTIONAL_COLUMNS))
         elif name == INCIDENTS_SHEET:
-            _require_header(name, header, INCIDENT_COLUMNS)
-            events[name].extend(IncidentRow(number, *cells) for number, cells in _read_events(sheet, INCIDENT_OPTIONAL_COLUMNS))
+            events[name].extend(_read_incidents(sheet, header))
         elif name.startswith(DICTIONARY_SHEET_PREFIX):
             _require_header(name, header, DICTIONARY_COLUMNS)
             channel = name[len(DICTIONARY_SHEET_PREFIX):].strip()
@@ -537,3 +580,35 @@ def _read_events(sheet, optional_columns):
         extra = tuple(as_text(row[positions[key]]) if key in positions and positions[key] < len(row) else None
                       for key in optional_columns)
         yield number, (channel, as_date(cells[1]), cells[2], as_text(cells[3]), *extra)
+
+
+def _read_incidents(sheet, header):
+    """Аварии J-22: новые интервалы по именам, прежняя дата совместима."""
+    known = set(INCIDENT_COLUMNS + INCIDENT_INTERVAL_COLUMNS + INCIDENT_OPTIONAL_COLUMNS)
+    positions = {}
+    for index, written in enumerate(header):
+        key = written.casefold() if written else None
+        key = "дата конца" if key == "дата завершения" else key
+        if key not in known:
+            continue
+        if key in positions:
+            raise SchemaError("incidents:1: event-duplicate-column")
+        positions[key] = index
+    interval = bool({"дата начала", "дата конца"}.intersection(positions))
+    required = INCIDENT_INTERVAL_COLUMNS if interval else INCIDENT_COLUMNS
+    if set(required) - positions.keys():
+        raise SchemaError("incidents:1: event-missing-column")
+    if interval and "дата" in positions:
+        raise SchemaError("incidents:1: event-conflicting-date-columns")
+    for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+        if row is None or all(cell is None for cell in row):
+            continue
+        cells = {key: row[index] if index < len(row) else None for key, index in positions.items()}
+        start = as_datetime(cells.get("дата начала")) if interval else None
+        end = as_datetime(cells.get("дата конца")) if interval else None
+        yield IncidentRow(
+            row=number, channel=as_channel(cells["канал"]) or None,
+            date=start.date() if start else (None if interval else as_date(cells["дата"])),
+            effect=cells["эффект"], description=as_text(cells["описание"]),
+            product=as_text(cells.get("продукт")), started_at=start, ended_at=end,
+        )

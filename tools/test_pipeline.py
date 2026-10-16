@@ -219,8 +219,17 @@ def break_incident_date(extract):
     extract.incidents[0] = replace(extract.incidents[0], date=None)
 
 
-def break_incident_channel(extract):
-    extract.incidents[0] = replace(extract.incidents[0], channel="НЕТ-КАНАЛА")
+def break_incident_missing_start(extract):
+    extract.incidents[0] = replace(extract.incidents[0], started_at=None, ended_at=datetime(2026, 5, 21, 10))
+
+
+def break_incident_missing_end(extract):
+    extract.incidents[0] = replace(extract.incidents[0], started_at=datetime(2026, 5, 21, 10), ended_at=None)
+
+
+def break_incident_reversed_interval(extract):
+    extract.incidents[0] = replace(extract.incidents[0], started_at=datetime(2026, 5, 21, 10),
+                                   ended_at=datetime(2026, 5, 21, 9))
 
 
 def break_incident_effect_over(extract):
@@ -435,7 +444,9 @@ CASES = [
     ("rollout-rows", break_rollout_users_fraction),
     ("rollout-rows", break_rollout_users_text),
     ("incident-rows", break_incident_date),
-    ("incident-rows", break_incident_channel),
+    ("incident-rows", break_incident_missing_start),
+    ("incident-rows", break_incident_missing_end),
+    ("incident-rows", break_incident_reversed_interval),
     ("incident-rows", break_incident_effect_over),
     ("incident-rows", break_incident_effect_negative),
     ("incident-rows", break_incident_effect_text),
@@ -541,13 +552,15 @@ def check_event_values(run: Run, extract: vs.Extract) -> None:
     )
     accepted = replace(
         extract,
-        rollouts=[replace(row, channel=None) for row in extract.rollouts],
+        rollouts=[replace(row, channel=None, users=None) for row in extract.rollouts],
         incidents=[replace(row, channel=None, effect=12) for row in extract.incidents],
     )
     run.expect(
         not cd.check_rollout_rows(accepted) and not cd.check_incident_rows(accepted),
-        "пустой канал — событие всех каналов, эффект в процентах проходит проверку",
+        "пустой канал — событие всех каналов, неизвестные пины и эффект в процентах проходят проверку",
     )
+    external = replace(extract, incidents=[replace(row, channel="Внешний канал") for row in extract.incidents])
+    run.expect(not cd.check_incident_rows(external), "аварии каналов без оценок проходят проверку (J-22)")
     empty = replace(extract, rollouts=[], incidents=[])
     run.expect(
         not cd.check_rollout_rows(empty) and not cd.check_incident_rows(empty),
@@ -863,7 +876,7 @@ def main() -> int:
         (vs.ROLLOUTS_SHEET, "пользователей", "10k", "users"),
         (vs.INCIDENTS_SHEET, "эффект", 150, "effect"),
         (vs.INCIDENTS_SHEET, "дата", "31.02.2026", "дата"),
-        (vs.INCIDENTS_SHEET, "канал", "SYNTH-CHANNEL", "канал"),
+        (vs.ROLLOUTS_SHEET, "канал", "SYNTH-CHANNEL", "канал"),
     ):
         broken_event = workspace / f"broken-{sheet_name}-{code}.xlsx"
         workbook = load_workbook(sample)
@@ -880,6 +893,44 @@ def main() -> int:
             f"{sheet_name}: «{column}» с недопустимым значением роняет конвертер и check_data, safe-report без значения",
             (built.stderr + checked_event.stdout)[-300:],
         )
+
+    for index, (start, end, valid) in enumerate((
+        (datetime(2026, 5, 21, 23, 59, 50), datetime(2026, 5, 22, 0, 0, 15), True),
+        (None, datetime(2026, 5, 22, 0, 0, 15), False),
+        (datetime(2026, 5, 21, 23, 59, 50), None, False),
+        (None, None, False),
+        (datetime(2026, 5, 22, 0, 0, 15), datetime(2026, 5, 21, 23, 59, 50), False),
+    )):
+        interval_source = workspace / f"interval-incident-{index}.xlsx"
+        workbook = load_workbook(sample)
+        del workbook[vs.INCIDENTS_SHEET]
+        sheet = workbook.create_sheet(vs.INCIDENTS_SHEET)
+        sheet.append(vs.INCIDENT_INTERVAL_COLUMNS)
+        sheet.append(["SENSITIVE-EXTERNAL-CHANNEL", start, end, 12, "SENSITIVE-DESCRIPTION"])
+        workbook.save(interval_source)
+        workbook.close()
+        interval_out = workspace / f"interval-site-{index}"
+        built = run_tool("xlsx_to_json.py", "--source", str(interval_source), "--out", str(interval_out))
+        checked_event = run_tool("check_data.py", "--source", str(interval_source), "--safe-report")
+        if valid:
+            reference_files = list(interval_out.glob("reference*.json"))
+            interval_rows = json.loads(reference_files[0].read_text())["incidents"] if reference_files else []
+            run.expect(
+                built.returncode == 0 and checked_event.returncode == 0 and len(interval_rows) == 1
+                and interval_rows[0]["date"] == "2026-05-21"
+                and interval_rows[0]["started_at"] == "2026-05-21T23:59:50"
+                and interval_rows[0]["ended_at"] == "2026-05-22T00:00:15"
+                and interval_rows[0]["duration_seconds"] == 25,
+                "интервал аварии внешнего канала сохраняет время и длительность через полночь (J-22)",
+            )
+        else:
+            run.expect(
+                built.returncode != 0 and checked_event.returncode != 0
+                and "incidents:2:" in built.stderr and "ОШИБКА  incident-rows" in checked_event.stdout
+                and "Traceback" not in built.stderr
+                and "SENSITIVE" not in built.stderr + checked_event.stdout,
+                f"сломанный интервал аварии {index} роняет конвертер и check_data без исходных значений",
+            )
 
     renamed_event = workspace / "renamed-event-column.xlsx"
     workbook = load_workbook(sample)

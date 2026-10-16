@@ -138,3 +138,24 @@ export function formatBuildTime(isoTimestamp) {
   const date = `${pad(parsed.getDate())}.${pad(parsed.getMonth() + 1)}.${String(parsed.getFullYear()).slice(2)}`;
   return `${date}, ${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
 }
+
+/** Время книги — wall clock: не зависит от часового пояса браузера. */
+export function formatEventTime(iso) {
+  const time = /T(\d{2}:\d{2})(?::(\d{2})(\.\d+)?)?/.exec(iso ?? '');
+  if (!time) return formatDate(iso);
+  const seconds = time[2] && (time[2] !== '00' || time[3]) ? `:${time[2]}${time[3] ?? ''}` : '';
+  return `${formatDate(iso)} ${time[1]}${seconds}`;
+}
+
+export function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '—';
+  const parts = [];
+  let rest = Math.round(seconds * 1_000_000) / 1_000_000;
+  for (const [size, unit] of [[86400, 'д'], [3600, 'ч'], [60, 'мин']]) {
+    const count = Math.floor(rest / size);
+    if (count) parts.push(`${formatCount(count)}${NBSP}${unit}`);
+    rest = Math.round((rest - count * size) * 1_000_000) / 1_000_000;
+  }
+  if (rest || !parts.length) parts.push(`${(Number.isInteger(rest) ? formatNumber(rest) : formatNumber(rest, 6).replace(/0+$/, ''))}${NBSP}с`);
+  return parts.join(NBSP);
+}

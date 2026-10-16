@@ -87,7 +87,9 @@
 }
 
 .insight-row__date {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--color-text-secondary);
   font: var(--type-caption);
 }

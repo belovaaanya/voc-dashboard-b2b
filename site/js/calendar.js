@@ -2,6 +2,7 @@
 
 import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, isWorkingDay, workingDays } from './anomalies.js';
 import { plural } from './format.js';
+import { accidentId, incidentSpan } from './incident-events.js';
 import { COMPLAINT_SUBJECT, CRITICAL, NEGATIVE, NEUTRAL, POSITIVE, anomalySubject } from './insights.js';
 
 export const ANOMALY_EVENT = 'anomaly';
@@ -34,10 +35,10 @@ export function compactCount(value) {
 /** Тип события по правилу заказчика (R-43, R-51): подпись тега и цвет; у роста числа оценок типа нет — `null`. */
 export function eventType(event) {
   if (event.kind === SUSTAINED_EVENT) return { label: 'Инцидент', color: RED };
-  if (event.kind === INCIDENT_EVENT) return { label: 'Авария', color: RED };
+  if (event.kind === INCIDENT_EVENT) return { label: 'Авария', color: 'accident' };
   if (event.kind === ROLLOUT_EVENT) return { label: 'Раскатка', color: GREEN };
   if (event.calendar) {
-    const color = { above: 'mint', in: 'yellow', below: 'hot-orange' }[event.planStatus] ?? ORANGE;
+    const color = { above: 'mint', in: 'yellow', below: RED }[event.planStatus] ?? ORANGE;
     return { label: event.planStatus === 'below' ? 'Снижение VOC ниже плана' : 'Снижение VOC', color };
   }
   if (event.metric === VOC_METRIC) {
@@ -110,7 +111,7 @@ function belowPlanRun(members) {
   return earliest ? last.streak - earliest.streak + 1 : 0;
 }
 
-/** Раскатки и аварии канала или всех каналов в периоде (R-45): события канала, фильтры среза их не сужают. */
+/** J-22: раскатки текущего/всех каналов; аварии любых каналов, пересекающие период. */
 export function channelEvents(reference, { channel, period }) {
   const inScope = (item) => (item.channel === null || item.channel === channel) && item.date >= period.from && item.date <= period.to;
   const rollouts = (reference?.rollouts ?? []).filter(inScope).map((item) => ({
@@ -118,11 +119,17 @@ export function channelEvents(reference, { channel, period }) {
     users: item.users, feature: item.feature ?? null, tone: NEUTRAL, severity: null,
     app_version: item.app_version ?? null, os: item.os ?? null,
   }));
-  const incidents = (reference?.incidents ?? []).filter(inScope).map((item) => ({
-    kind: INCIDENT_EVENT, date: item.date, from: item.date, days: [item.date], channel: item.channel,
-    effect: item.effect, description: item.description ?? null, tone: NEGATIVE, severity: CRITICAL,
-    product: item.product ?? null,
-  }));
+  const incidents = (reference?.incidents ?? []).flatMap((item) => {
+    const span = incidentSpan(item);
+    if (!span || span.to < period.from || span.from > period.to) return [];
+    return [{
+      ...span, kind: INCIDENT_EVENT, id: accidentId(item),
+      /* Focus остаётся внутри периода; детализация получает все фактические дни. */
+      date: span.to > period.to ? period.to : span.to, channel: item.channel,
+      effect: item.effect, description: item.description ?? null, tone: NEGATIVE, severity: CRITICAL,
+      product: item.product ?? null,
+    }];
+  });
   return [...incidents, ...rollouts];
 }
 
@@ -157,6 +164,7 @@ export function sortEvents(events, mode = 'chronology') {
   if (mode === 'chronology') {
     return copy.sort((left, right) =>
       right.date.localeCompare(left.date) || KIND_ORDER[left.kind] - KIND_ORDER[right.kind] ||
+      (left.kind === INCIDENT_EVENT ? String(right.ended_at ?? '').localeCompare(String(left.ended_at ?? '')) : 0) ||
       (left.kind === ANOMALY_EVENT ? compareAnomalies(left, right) : withinRank(left, right)));
   }
   throw new Error(`Режим сортировки не поддерживается: ${mode}`);

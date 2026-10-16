@@ -5,7 +5,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import date
+from dataclasses import replace
+from datetime import date, datetime
 from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
@@ -179,6 +180,36 @@ class ImportTest(unittest.TestCase):
             {"channel": None, "date": "2026-08-01", "effect": 0.3, "description": None},
         ])
 
+    def test_rollout_users_can_be_unknown_but_not_invalid(self):
+        self.workbook()
+        extract = self.add_event_sheets(rollouts=[["АБМ", "2026-08-01", None, None]])
+        self.assertEqual(cd.check_rollout_rows(extract), [])
+        converter.reject_unrepresentable(extract)
+        self.assertIsNone(converter.build_reference(extract, set())["rollouts"][0]["users"])
+        for bad in (0, -1, "10k", 2.5, True):
+            invalid = replace(extract, rollouts=[replace(extract.rollouts[0], users=bad)])
+            self.assertTrue(cd.check_rollout_rows(invalid))
+            with self.assertRaises(converter.ConversionError):
+                converter.reject_unrepresentable(invalid)
+
+    def test_local_explicit_skip_negative_incident_effects(self):
+        self.workbook()
+        self.add_event_sheets(incidents=[["Внешний", "2026-08-01", -0.5, "PRIVATE"],
+                                        ["АБМ", "2026-08-01", 0.5, None]])
+        out = Path(self.workspace.name) / "site"
+        command = [sys.executable, str(Path(converter.__file__)), "--source", str(self.source), "--out", str(out)]
+        strict = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(strict.returncode, 0)
+        skipped = subprocess.run([*command, "--local", "--skip-negative-incident-effects"], capture_output=True, text=True)
+        self.assertEqual(skipped.returncode, 0, skipped.stderr)
+        self.assertIn("import-skipped-negative-incident-effects", skipped.stdout)
+        self.assertNotIn("PRIVATE", skipped.stdout + skipped.stderr)
+        manifest = json.loads((out / "manifest.json").read_text())
+        ref = next(f["name"] for f in manifest["files"] if f["role"] == "reference")
+        self.assertEqual(len(json.loads((out / ref).read_text())["incidents"]), 1)
+        forbidden = subprocess.run([*command, "--skip-negative-incident-effects"], capture_output=True, text=True)
+        self.assertNotEqual(forbidden.returncode, 0)
+
     def test_event_sheets_are_optional(self):
         reference = converter.build_reference(self.workbook(), set())
         self.assertEqual((reference["rollouts"], reference["incidents"]), ([], []))
@@ -222,7 +253,6 @@ class ImportTest(unittest.TestCase):
             ("incident", ["АБМ", None, 0.1, None]),
             ("incident", ["АБМ", "01.08.2026", 101, None]),
             ("incident", ["АБМ", "01.08.2026", "12%", None]),
-            ("incident", ["Другой канал", "01.08.2026", 0.1, None]),
         ]
         for kind, row in cases:
             with self.subTest(kind=kind, row=row):
@@ -233,6 +263,85 @@ class ImportTest(unittest.TestCase):
                 if row[0] == "АБМ":
                     with self.assertRaises(converter.ConversionError):
                         converter.reject_unrepresentable(extract)
+
+    def interval_incidents(self, rows, headers=None):
+        self.workbook()
+        workbook = load_workbook(self.source)
+        sheet = workbook.create_sheet(vs.INCIDENTS_SHEET)
+        sheet.append(headers or ["канал", "дата начала", "дата конца", "эффект", "описание", "продукт"])
+        for row in rows:
+            sheet.append(row)
+        workbook.save(self.source)
+        workbook.close()
+        return vs.load(self.source)
+
+    def test_incident_intervals_preserve_cross_midnight_and_subminute_duration(self):
+        # Потеря времени или округление до минут должны ломать эту проверку.
+        extract = self.interval_incidents([
+            ["Внешний канал", datetime(2026, 8, 1, 23, 59, 50), datetime(2026, 8, 2, 0, 0, 15), 12, "Сбой", "Платежи"],
+            [None, "02.08.2026 10:00:00", "02.08.2026 10:00:07", 0.1, None, None],
+            ["АБМ", "2026-08-02T11:10:00", "2026-08-02T11:10:00", 0, None, None],
+            ["АБМ", "2026-08-02T23:59:59.500+03:00", "2026-08-03T00:00:00+03:00", 0.1, None, None],
+            [None, "03.08.2026 10:00", "03.08.2026 10:00:00.125", 0.1, None, None],
+        ])
+        self.assertEqual(cd.check_incident_rows(extract), [])
+        converter.reject_unrepresentable(extract)
+        incidents = converter.build_reference(extract, set())["incidents"]
+        self.assertEqual(incidents[0], {
+            "channel": "Внешний канал", "date": "2026-08-01", "effect": 0.12,
+            "description": "Сбой", "product": "Платежи", "started_at": "2026-08-01T23:59:50",
+            "ended_at": "2026-08-02T00:00:15", "duration_seconds": 25,
+        })
+        self.assertEqual([row["duration_seconds"] for row in incidents], [25, 7, 0, 0.5, 0.125])
+        self.assertEqual(incidents[3]["started_at"], "2026-08-02T23:59:59.500000")
+        self.assertEqual(incidents[3]["date"], "2026-08-02")
+        self.assertEqual(extract.incidents[0].started_at, datetime(2026, 8, 1, 23, 59, 50))
+
+    def test_interval_headers_use_names_casefold_and_end_alias(self):
+        extract = self.interval_incidents(
+            [["Сбой", "2026-08-02T10:02:03", "АБМ", 0.2, "2026-08-02T10:00:00"]],
+            ["ОПИСАНИЕ", "ДАТА ЗАВЕРШЕНИЯ", "КАНАЛ", "ЭФФЕКТ", "ДАТА НАЧАЛА"],
+        )
+        converter.reject_unrepresentable(extract)
+        self.assertEqual(converter.build_reference(extract, set())["incidents"][0]["duration_seconds"], 123)
+
+    def test_invalid_interval_rows_fail_validation_and_conversion_without_values(self):
+        for start, end in [(None, None), (None, "2026-08-02T10:00:00"),
+                           ("2026-08-02T10:00:00", None),
+                           ("SENSITIVE-BAD-TIME", "2026-08-02T10:00:00"),
+                           ("2026-08-02T10:00:00", "SENSITIVE-BAD-TIME"),
+                           ("2026-08-02T10:00:00", "2026-08-02T09:59:59")]:
+            with self.subTest(start=start, end=end):
+                extract = self.interval_incidents([["SENSITIVE-CHANNEL", start, end, 0.1, None]])
+                problems = cd.check_incident_rows(extract)
+                self.assertTrue(problems)
+                self.assertNotIn("SENSITIVE", " ".join(problems))
+                with self.assertRaises(converter.ConversionError) as raised:
+                    converter.reject_unrepresentable(extract)
+                self.assertNotIn("SENSITIVE", str(raised.exception))
+                self.assertIn("incidents:2:", str(raised.exception))
+
+    def test_invalid_interval_headers_fail_without_disclosing_names(self):
+        for headers, code in [
+            (["канал", "дата начала", "эффект", "описание"], "event-missing-column"),
+            (["канал", "дата конца", "эффект", "описание"], "event-missing-column"),
+            (["канал", "дата начала", "дата конца", "дата завершения", "эффект", "описание"], "event-duplicate-column"),
+            (["канал", "КАНАЛ", "дата начала", "дата конца", "эффект", "описание"], "event-duplicate-column"),
+        ]:
+            with self.subTest(headers=headers):
+                with self.assertRaisesRegex(vs.SchemaError, code):
+                    self.interval_incidents([], headers + ["SENSITIVE-HEADER"])
+
+    def test_external_incident_channel_allowed_but_rollout_channel_rejected(self):
+        self.workbook()
+        extract = self.add_event_sheets(incidents=[["Внешний канал", "2026-08-01", 0.1, None]])
+        self.assertEqual(cd.check_incident_rows(extract), [])
+        converter.reject_unrepresentable(extract)
+        self.workbook()
+        extract = self.add_event_sheets(rollouts=[["Внешний канал", "2026-08-01", 100, None]])
+        self.assertTrue(cd.check_rollout_rows(extract))
+        with self.assertRaises(converter.ConversionError):
+            converter.reject_unrepresentable(extract)
 
     def test_event_sheet_with_wrong_header_fails_parsing(self):
         self.workbook()

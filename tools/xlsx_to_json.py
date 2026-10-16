@@ -24,8 +24,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from voc_schema import (
-    INCIDENTS_SHEET, INSIGHTS_SHEET, MARKS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
-    incident_effect, load, rollout_users,
+    INSIGHTS_SHEET, MARKS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
+    incident_effect, incident_problems, load, rollout_users,
 )
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
@@ -66,15 +66,14 @@ def reject_unrepresentable(extract: Extract) -> None:
         if answer.date is None:
             problems.append(f"{where}: пустая или нечитаемая date")
     channels = {rating.channel for rating in extract.ratings}
-    for sheet, rows, value_of, name in ((ROLLOUTS_SHEET, extract.rollouts, rollout_users, "users"),
-                                        (INCIDENTS_SHEET, extract.incidents, incident_effect, "effect")):
-        for row in rows:
-            if row.date is None:
-                problems.append(f"{sheet}:{row.row}: пустая или нечитаемая дата")
-            if value_of(getattr(row, name)) is None:
-                problems.append(f"{sheet}:{row.row}: недопустимый {name}")
-            if row.channel is not None and row.channel not in channels:
-                problems.append(f"{sheet}:{row.row}: канал без оценок")
+    for row in extract.rollouts:
+        if row.date is None:
+            problems.append(f"{ROLLOUTS_SHEET}:{row.row}: пустая или нечитаемая дата")
+        if row.users is not None and rollout_users(row.users) is None:
+            problems.append(f"{ROLLOUTS_SHEET}:{row.row}: недопустимый users")
+        if row.channel is not None and row.channel not in channels:
+            problems.append(f"{ROLLOUTS_SHEET}:{row.row}: канал без оценок")
+    problems.extend(problem for row in extract.incidents for problem in incident_problems(row))
     if problems:
         raise ConversionError(
             f"строк, которые нельзя сконвертировать: {len(problems)}\n"
@@ -180,7 +179,10 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
     ]
     incidents = [
         {"channel": row.channel, "date": row.date.isoformat(), "effect": incident_effect(row.effect),
-         "description": row.description, **({"product": row.product} if row.product else {})}
+         "description": row.description, **({"product": row.product} if row.product else {}),
+         **({"started_at": row.started_at.isoformat(), "ended_at": row.ended_at.isoformat(),
+             "duration_seconds": (row.ended_at - row.started_at).total_seconds()}
+            if row.started_at is not None and row.ended_at is not None else {})}
         for row in extract.incidents
     ]
     return {
@@ -253,6 +255,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--local", action="store_true", help="импорт реальной книги с сохранением нескольких меток одной оценки")
+    parser.add_argument("--skip-negative-incident-effects", action="store_true", help="только --local: явно исключить аварии с отрицательным эффектом")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument(
         "--allow-unmapped",
@@ -261,9 +264,17 @@ def main() -> int:
     )
     parser.add_argument("--max-gzip-mb", type=float, default=DEFAULT_MAX_GZIP_MB)
     arguments = parser.parse_args()
+    if arguments.skip_negative_incident_effects and not arguments.local:
+        parser.error("--skip-negative-incident-effects requires --local")
 
     try:
         extract = load(arguments.source, local=arguments.local)
+        if arguments.skip_negative_incident_effects:
+            excluded = [row for row in extract.incidents
+                        if isinstance(row.effect, (int, float)) and not isinstance(row.effect, bool) and row.effect < 0]
+            extract.incidents = [row for row in extract.incidents if row not in excluded]
+            if excluded:
+                print(f"ПРЕДУПРЕЖДЕНИЕ  import-skipped-negative-incident-effects: {len(excluded)}")
         reject_unrepresentable(extract)
     except SchemaError as error:
         print(f"выгрузка не соответствует docs/data-model.md §3: {error}", file=sys.stderr)

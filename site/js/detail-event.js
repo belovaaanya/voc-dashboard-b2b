@@ -12,7 +12,8 @@ export function normalizeDetailEvent(value) {
     || typeof value.channel !== 'string' || !value.channel.trim()) return null;
   const days = normalizedDays(Array.isArray(value.days) ? value.days : []);
   return days.length ? { channel: value.channel, dimension: value.dimension, key: value.key, days,
-    ...(KINDS.has(value.kind) ? { kind: value.kind } : {}) } : null;
+    ...(KINDS.has(value.kind) ? { kind: value.kind } : {}),
+    ...(/^[a-f0-9]{16}$/.test(value.id ?? '') ? { id: value.id } : {}) } : null;
 }
 
 export function eventDetail(event, channel) {
@@ -20,7 +21,7 @@ export function eventDetail(event, channel) {
   let key = event.key ?? channel;
   if (event.kind === 'rollout' && event.os) { dimension = 'os'; key = osName(event.os); }
   if (event.kind === 'incident' && event.product) { dimension = 'product'; key = event.product; }
-  return normalizeDetailEvent({ channel, dimension, key, days: event.days ?? [event.date], kind: event.kind });
+  return normalizeDetailEvent({ channel, dimension, key, days: event.days ?? [event.date], kind: event.kind, id: event.id });
 }
 
 export function sameDetailEvent(left, right) {

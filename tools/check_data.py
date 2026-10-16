@@ -29,7 +29,7 @@ from pathlib import Path
 
 from voc_schema import (
     DEVICE_OS, INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, SEGMENTS, Extract, SchemaError,
-    incident_effect, load, rollout_users,
+    incident_effect, incident_problems, load, rollout_users,
 )
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
@@ -267,7 +267,7 @@ def check_insight_rows(extract: Extract) -> list[str]:
     return problems
 
 
-def event_problems(sheet: str, rows, extract: Extract, value_of, value_name: str, expected: str) -> list[str]:
+def event_problems(sheet: str, rows, extract: Extract, value_of, value_name: str, expected: str, *, allow_empty=False) -> list[str]:
     problems = []
     for row in rows:
         where = f"{sheet}:{row.row}"
@@ -276,19 +276,19 @@ def event_problems(sheet: str, rows, extract: Extract, value_of, value_name: str
         if row.channel is not None and row.channel not in extract.channels:
             problems.append(f"{where}: канал «{row.channel}» не встречается в оценках")
         raw = getattr(row, value_name)
-        if value_of(raw) is None:
+        if value_of(raw) is None and not (allow_empty and raw is None):
             problems.append(f"{where}: {value_name} = {raw!r}, ожидалось {expected}")
     return problems
 
 
 def check_rollout_rows(extract: Extract) -> list[str]:
-    """Раскатка без даты, канала из оценок или числа пользователей не ляжет ни на один день календаря (R-39)."""
-    return event_problems("rollouts", extract.rollouts, extract, rollout_users, "users", "целое больше нуля")
+    """Раскатка требует дату и допустимый канал; неизвестное число пинов разрешено (J-22)."""
+    return event_problems("rollouts", extract.rollouts, extract, rollout_users, "users", "целое больше нуля или пусто", allow_empty=True)
 
 
 def check_incident_rows(extract: Extract) -> list[str]:
-    """Эффект аварии — доля `0…1` или проценты до 100; иное число нельзя привести к доле без догадки (R-39)."""
-    return event_problems("incidents", extract.incidents, extract, incident_effect, "effect", "доля 0…1 или проценты до 100")
+    """Авария любого канала: корректная дата, эффект и интервал J-22."""
+    return [problem for row in extract.incidents for problem in incident_problems(row)]
 
 
 # --- обещания сэмпла (data-model §9) ----------------------------------------
@@ -803,8 +803,8 @@ SAFE_HINTS = {
     "labels": "Проверьте измерения и коды в labels; пары должны быть уникальными.",
     "insight-rows": "Проверьте структуру и ключи ответов в insights.",
     "device-os": "device_os должен быть пустым, and / Android или ios / iOS.",
-    "rollout-rows": "Проверьте в rollouts канал, дату и целое положительное число пользователей.",
-    "incident-rows": "Проверьте в incidents канал, дату и эффект: доля 0–1 или проценты до 100.",
+    "rollout-rows": "Проверьте в rollouts канал и дату; заполненные пины должны быть целым положительным числом.",
+    "incident-rows": "Проверьте в incidents даты начала и конца (конец не раньше начала) и эффект: доля 0–1 или проценты до 100.",
 }
 
 

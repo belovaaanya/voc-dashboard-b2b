@@ -39,7 +39,7 @@ export function readState(search = window.location.search) {
   const local = {};
   const detailEvent = normalizeDetailEvent({
     channel: params.get('detail-channel'), dimension: params.get('detail-dimension'), key: params.get('detail-key'),
-    kind: params.get('detail-kind'),
+    kind: params.get('detail-kind'), id: params.get('detail-id'),
     days: (params.get('detail-days') ?? '').split(','),
   });
   for (const id of LOCAL_PERIOD_BLOCKS) {
@@ -77,6 +77,7 @@ export function toSearch(state) {
     params.set('detail-key', detailEvent.key);
     params.set('detail-days', detailEvent.days.join(','));
     if (detailEvent.kind) params.set('detail-kind', detailEvent.kind);
+    if (detailEvent.id) params.set('detail-id', detailEvent.id);
   }
   const days = normalizedDays(state.days);
   if (days.length) params.set('days', days.join(','));

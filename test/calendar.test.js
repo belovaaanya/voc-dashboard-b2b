@@ -44,7 +44,7 @@ test('R-43 event type SHOULD follow the customer rule with its colour', () => {
     assert.equal(type({ metric: 'frequency', dimension, direction: 'above', deviation: 3 }), null, `${dimension}: рост числа оценок — не событие (R-51)`);
   }
   assert.deepEqual(eventType({ kind: 'rollout', users: 10000 }), { label: 'Раскатка', color: GREEN });
-  assert.deepEqual(eventType({ kind: 'incident', effect: 0.12 }), { label: 'Авария', color: RED });
+  assert.deepEqual(eventType({ kind: 'incident', effect: 0.12 }), { label: 'Авария', color: 'accident' });
 });
 
 test('R-43 rollout users SHOULD read compactly in the tag', () => {
@@ -122,8 +122,8 @@ test('R-45 rollouts and incidents of the channel or of all channels SHOULD becom
   const text = (kind, date) => eventText(events.find((event) => event.kind === kind && event.date === date), plain);
   assert.deepEqual([text('rollout', '2026-05-14').title, text('rollout', '2026-05-14').detail], ['Раскатка', 'Новый экран платежей · 10 000 пинов']);
   assert.equal(text('rollout', '2026-05-20').detail, 'Фича без названия · 950 пинов · все каналы');
-  assert.deepEqual([text('incident', '2026-05-21').title, text('incident', '2026-05-21').detail], ['Авария', '-12 % эффекта · Сбой входа']);
-  assert.equal(text('incident', '2026-05-02').detail, '-5,5 % эффекта · все каналы');
+  assert.deepEqual([text('incident', '2026-05-21').title, text('incident', '2026-05-21').detail], ['Авария', '-12 % эффекта · Канал аварии: АБМ · Сбой входа']);
+  assert.equal(text('incident', '2026-05-02').detail, '-5,5 % эффекта · Канал аварии: все каналы');
   assert.deepEqual(channelEvents({}, { channel: 'АБМ', period: PERIOD }), [], 'без листов событий нет');
 });
 
@@ -228,10 +228,10 @@ test('R-45 rollouts and incidents of the channel SHOULD be calendar rows unaffec
   block.element.querySelectorAll('[role="tab"]').find((tab) => tab.textContent === 'События').dispatch('click');
   const labels = block.element.querySelectorAll('.insight-row').map((row) => row.attributes['aria-label']);
   assert.ok(labels.some((text) => /^06\.05\.26\. Раскатка\. Платежи 2\.0/.test(text)), labels.join('\n'));
-  assert.ok(labels.some((text) => /^06\.05\.26\. Авария\. -12 % эффекта, все каналы/.test(text)));
-  assert.ok(labels.every((text) => !/-50/.test(text)), 'авария другого канала не попадает');
+  assert.ok(labels.some((text) => /^06\.05\.26\. Авария\. -12 % эффекта, Канал аварии: все каналы/.test(text)));
+  assert.ok(labels.some((text) => /-50.*Канал аварии: НИБ \(другой канал\)/.test(text)), 'авария другого канала попадает с явной пометкой (J-22)');
   assert.doesNotMatch(readableText(block.element), /Сделано с AI/);
-  assert.equal(calendarEventsOf(context).filter(({ kind }) => kind === 'rollout' || kind === 'incident').length, 2);
+  assert.equal(calendarEventsOf(context).filter(({ kind }) => kind === 'rollout' || kind === 'incident').length, 3);
 });
 
 /* Ровный VOC и втрое больше оценок 05.05: из коридора выходит только объём разрезов */
