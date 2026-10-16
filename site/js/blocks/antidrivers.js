@@ -231,9 +231,6 @@ function heatmapView(context, heatmap, rerender, calibration) {
   }), highlightTabs);
   const legend = legendFor(columnPlans);
   if (legend) toolbar.append(legend);
-  if (selectedHeatmapHighlight !== HIGHLIGHT_NONE) {
-    toolbar.append(element('p', 'heatmap-legend__note', 'Заливка от Q75 до Q95; слабые значения — без заливки, знак — в рамке. Менее 4 значений одного знака — шкала до максимума.'));
-  }
   view.append(toolbar);
 
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
@@ -308,6 +305,7 @@ function paginatedView(block, context, heatmap, total, page, rerender) {
   status.setAttribute('role', 'status');
   status.setAttribute('tabindex', '-1');
   footer.append(status);
+  const buttons = element('div', 'heatmap-pagination__actions');
   if (page.limit < total) {
     const more = element('button', 'heatmap-more', 'Показать ещё');
     more.type = 'button';
@@ -322,8 +320,24 @@ function paginatedView(block, context, heatmap, total, page, rerender) {
       /* Клавиатура должна видеть новый фокус; указатель сохраняет позицию чтения добавленных строк. */
       (host?.querySelector('.heatmap-more') ?? host?.querySelector('.heatmap-pagination__status'))?.focus({ preventScroll: event.detail !== 0 });
     });
-    footer.append(more);
+    buttons.append(more);
   }
+  if (page.limit > PAGE_SIZE) {
+    const hide = element('button', 'heatmap-collapse', 'Скрыть');
+    hide.type = 'button';
+    hide.setAttribute('aria-controls', 'antidrivers-heatmap');
+    hide.setAttribute('aria-label', 'Скрыть дополнительные строки антидрайверов');
+    hide.addEventListener('click', () => {
+      const scrollLeft = view.querySelector('.heatmap-scroll').scrollLeft;
+      page.limit = PAGE_SIZE;
+      rerender();
+      const scroll = block.element.querySelector('.heatmap-scroll');
+      if (scroll) scroll.scrollLeft = scrollLeft;
+      block.element.querySelector('.heatmap-more')?.focus();
+    });
+    buttons.append(hide);
+  }
+  if (buttons.children.length) footer.append(buttons);
   view.append(footer);
   return view;
 }

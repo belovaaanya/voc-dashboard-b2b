@@ -45,7 +45,8 @@ function groupByCut(rows, valuesOf) {
   return groups;
 }
 
-function representativeQuote(rows, items, mode) {
+function quoteOptions(rows, items, mode) {
+  const seen = new Set();
   return rows
     .map((row) => ({ id: row.voc_ccode, date: row.appeal_date, rating: row.mark, segment: row.segment || null, comment: commentFor(items, row) }))
     .filter(({ comment }) => comment)
@@ -54,7 +55,20 @@ function representativeQuote(rows, items, mode) {
         || left.rating - right.rating
         || left.comment.length - right.comment.length
         || left.id.localeCompare(right.id)
-      : left.rating - right.rating || left.comment.length - right.comment.length || left.id.localeCompare(right.id))[0] ?? null;
+      : left.rating - right.rating || left.comment.length - right.comment.length || left.id.localeCompare(right.id))
+    .filter(({ comment }) => {
+      if (seen.has(comment)) return false;
+      seen.add(comment);
+      return true;
+    })
+    .map(({ comment, segment }) => ({ quote: comment, quoteSegment: segment }));
+}
+
+/** Случайная другая цитата того же значения разреза; одинаковые тексты не считаются сменой. */
+export function nextProblemQuote(card, currentQuote, random = Math.random) {
+  const alternatives = card.quoteOptions.filter(({ quote }) => quote !== currentQuote);
+  return alternatives.length ? alternatives[Math.floor(random() * alternatives.length)]
+    : { quote: card.quote, quoteSegment: card.quoteSegment };
 }
 
 const nextDay = (iso) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
@@ -116,7 +130,8 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
     const currentShare = (rows.length / current.length) * 100;
     /* Без прошлого периода изменения доли нет — не «выросла с нуля» */
     const previousShare = previous.length ? (previousCount / previous.length) * 100 : null;
-    const quote = representativeQuote(rows, items, mode);
+    const options = quoteOptions(rows, items, mode);
+    const quote = options[0];
     return {
       key,
       count: rows.length,
@@ -124,8 +139,9 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       previousShare,
       shareDelta: previousShare === null ? null : currentShare - previousShare,
       lastSeen: rows.reduce((latest, row) => row.appeal_date > latest ? row.appeal_date : latest, ''),
-      quote: quote?.comment ?? null,
-      quoteSegment: quote?.segment ?? null,
+      quote: quote?.quote ?? null,
+      quoteSegment: quote?.quoteSegment ?? null,
+      quoteOptions: options,
       ...trendFor(rows, period),
     };
   }).filter(({ quote }) => quote);

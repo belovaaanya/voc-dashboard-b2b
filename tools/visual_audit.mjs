@@ -414,9 +414,7 @@ async function chartHover(browser) {
   })()`);
   if (!target) return null;
   const state = `(() => ({
-    guide: document.querySelector('.card--dynamics .chart-crosshair')?.getAttribute('visibility') === 'visible',
-    crosshair: Boolean(document.querySelector('.card--dynamics .chart-crosshair .chart-guide--level')
-      && document.querySelector('.card--dynamics .chart-crosshair__pill:not(.chart-crosshair__pill--date) .chart-crosshair__label')?.textContent.trim()),
+    crosshair: Boolean(document.querySelector('.card--dynamics .chart-crosshair, .card--dynamics .chart-guide')),
     tooltip: !document.querySelector('.card--dynamics .chart-tooltip')?.hidden,
     hovered: [...document.querySelectorAll('.card--dynamics .chart-point')].findIndex((node) => node.classList.contains('is-hovered')),
   }))()`;

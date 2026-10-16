@@ -193,11 +193,10 @@ export function findings(measure, { expectContent = true } = {}) {
   if (hover) {
     const { over, away } = hover;
     const misses = [
-      !over.guide && 'нет вертикали',
-      !over.crosshair && 'нет горизонтали перекрестья или плашки значения на оси',
+      over.crosshair && 'перекрестье или плашки на осях возвращены',
       !over.tooltip && 'нет подсказки',
       over.hovered !== hover.index && `выделена точка ${over.hovered}, а не ${hover.index}`,
-      (away.guide || away.tooltip || away.hovered >= 0) && 'после ухода мыши выбор не погас',
+      (away.crosshair || away.tooltip || away.hovered >= 0) && 'после ухода мыши выбор не погас',
     ].filter(Boolean);
     if (misses.length) found.push({ check: 'chart-hover', block: 'Динамика VOC', detail: misses.join(', ') });
   }
@@ -246,6 +245,9 @@ export function auditStates(period, channel) {
   return [
     { name: 'default', query: '' },
     { name: 'small-sample', query: custom(period.from, period.to, `&segment=${encodeURIComponent('КИБ')}`) },
+    { name: 'selected-days', query: '?days=2026-05-19,2026-05-21' },
+    { name: 'timeline-local', query: '?dynamics-preset=custom&dynamics-from=2026-04-01&dynamics-to=2026-04-30' },
+    { name: 'verbatim-more', query: '', clicks: [{ text: 'Показать ещё', within: '.card--verbatim' }] },
     { name: 'filtered', query: `?segment=${encodeURIComponent('ММБ')}` },
     /* Значение фильтра без кода длиннее контрола: шапка обязана остаться одной строкой (E-01) */
     { name: 'long-filter', query: `?trigger=${encodeURIComponent('Экспорт выписки из раздела')}` },

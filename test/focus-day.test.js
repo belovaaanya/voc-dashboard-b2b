@@ -87,7 +87,7 @@ test('R-41 a selected day without events SHOULD say so and offer a reset', () =>
   assert.equal(block.element.querySelectorAll('.insight-row').length, 0);
   block.element.querySelector('.insight-search__reset').dispatch('click');
   assert.equal(context.calls.at(-1).focus, null);
-  assert.match(rendered(renderInsights, '2026-04-28').text, /вне его/, 'день графика со своим периодом — вне периода дашборда');
+  assert.doesNotMatch(rendered(renderInsights, '2026-04-28').text, /вне его/, 'день графика вне global period включён в контекст событий');
 });
 
 const quotes = (block) => block.element.querySelectorAll('.verbatim-card').map((card) => card.title);

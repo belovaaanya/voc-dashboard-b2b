@@ -30,7 +30,7 @@ function cleanPage(overrides = {}) {
     cardTexts: [{ block: 'VOC Средний бизнес', lines: [{ owner: 0, text: '4,87', rect: rect(16, 60, 93, 48) }, { owner: 1, text: '4 207 оценок', rect: rect(121, 90, 60, 17) }] }],
     rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 440 }] }],
     boundedRows: [{ name: 'main', natural: 1300, bottom: 1300 }],
-    hover: { index: 3, over: { guide: true, crosshair: true, tooltip: true, hovered: 3 }, away: { guide: false, tooltip: false, hovered: -1 } },
+    hover: { index: 3, over: { crosshair: false, tooltip: true, hovered: 3 }, away: { crosshair: false, tooltip: false, hovered: -1 } },
     textStyles: [],
     ...overrides,
   };
@@ -84,12 +84,12 @@ test('каждая проверка ловит свой дефект', () => {
     ['text-overlap', { cardTexts: [{ block: 'VOC Средний бизнес', lines: [{ owner: 0, text: '4,87', rect: rect(16, 60, 93, 48) }, { owner: 1, text: '4 207 оценок', rect: rect(100, 90, 60, 17) }] }] }],
     ['row-bottoms', { rows: [{ name: 'metrics + rail-top', columns: [{ host: 'metrics', bottom: 440 }, { host: 'rail-top', bottom: 473 }] }] }],
     ['row-driver', { boundedRows: [{ name: 'main', natural: 1300, bottom: 1516 }] }],
-    ['chart-hover', { hover: { index: 3, over: { guide: false, tooltip: true, hovered: 3 }, away: { guide: false, tooltip: false, hovered: -1 } } }],
-    ['chart-hover', { hover: { index: 3, over: { guide: true, tooltip: true, hovered: 3 }, away: { guide: true, tooltip: false, hovered: -1 } } }],
-    ['chart-hover', { hover: { index: 3, over: { guide: true, tooltip: false, hovered: 3 }, away: { guide: false, tooltip: false, hovered: -1 } } }],
-    ['chart-hover', { hover: { index: 3, over: { guide: true, tooltip: true, hovered: 2 }, away: { guide: false, tooltip: false, hovered: -1 } } }],
-    ['chart-hover', { hover: { index: 3, over: { guide: true, tooltip: true, hovered: 3 }, away: { guide: false, tooltip: false, hovered: 3 } } }],
-    ['chart-hover', { hover: { index: 3, over: { guide: true, crosshair: false, tooltip: true, hovered: 3 }, away: { guide: false, tooltip: false, hovered: -1 } } }],
+    ['chart-hover', { hover: { index: 3, over: { crosshair: true, tooltip: true, hovered: 3 }, away: { crosshair: false, tooltip: false, hovered: -1 } } }],
+    ['chart-hover', { hover: { index: 3, over: { crosshair: false, tooltip: true, hovered: 3 }, away: { crosshair: true, tooltip: false, hovered: -1 } } }],
+    ['chart-hover', { hover: { index: 3, over: { crosshair: false, tooltip: false, hovered: 3 }, away: { crosshair: false, tooltip: false, hovered: -1 } } }],
+    ['chart-hover', { hover: { index: 3, over: { crosshair: false, tooltip: true, hovered: 2 }, away: { crosshair: false, tooltip: false, hovered: -1 } } }],
+    ['chart-hover', { hover: { index: 3, over: { crosshair: false, tooltip: true, hovered: 3 }, away: { crosshair: false, tooltip: false, hovered: 3 } } }],
+    ['chart-hover', { hover: { index: 3, over: { crosshair: true, tooltip: true, hovered: 3 }, away: { crosshair: false, tooltip: false, hovered: -1 } } }],
   ];
   for (const [check, broken] of cases) {
     assert.deepEqual(checks(cleanPage(broken)), [check], check);

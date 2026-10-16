@@ -19,7 +19,7 @@ test('J-13 plan thresholds separate signs and retain in-plan, absent and missing
   const [cells]=highlightHeatmap(heatmap,HIGHLIGHT_PLAN,plans);
   assert.deepEqual(cells.map(x=>x.tone),['bad','bad','bad','bad','neutral','good','good','neutral',null,null]);
   assert.equal(cells[0].muted,true);
-  assert.equal(cells[3].strength,1);
+  assert.ok(cells[3].strength > cells[2].strength);
   assert.equal(cells[6].strength,1,'positive scale not dominated by negative deviations');
 });
 test('J-13 small and uniform samples avoid an artificial distinction; zero and negative DKO stay unlit',()=>{
@@ -39,4 +39,50 @@ test('J-13 calibration over all rows keeps visible colours stable when showing m
   const first=highlightHeatmap(ten,HIGHLIGHT_DAMAGE,[],full);
   assert.deepEqual(highlightHeatmap(twenty,HIGHLIGHT_DAMAGE,[],full).slice(0,10),first);
   assert.deepEqual(highlightHeatmap(full,HIGHLIGHT_DAMAGE).slice(0,10),first);
+});
+
+const planMap = values => ({ columns: values.map(() => ({})), rows: [{ key: 'A', cells: values.map(voc => ({ voc, damage: 0 })) }] });
+const planHighlights = (values, corridor = { min: 4.68, max: 4.72 }) =>
+  highlightHeatmap(planMap(values), HIGHLIGHT_PLAN, values.map(() => corridor))[0];
+
+test('plan saturation anchors keep VOC below 4 and above 4.85 vivid even in a mostly extreme map', () => {
+  const values = [1, 2, 3, 3.99, 4.2, 4.67, 4.73, 4.86, 4.9, 4.95, 5];
+  const cells = planHighlights(values);
+  for (const i of [0, 1, 2, 3, 7, 8, 9, 10]) {
+    assert.equal(cells[i].strength, 1, `VOC ${values[i]} reaches saturation`);
+    assert.equal(cells[i].muted, false);
+  }
+  assert.ok(cells[5].strength < 0.5);
+  assert.ok(cells[6].strength < 0.5);
+});
+
+test('plan uniform and sparse deviations close to the corridor never become maximally bright', () => {
+  for (const values of [[4.67], [4.73], Array(10).fill(4.67), Array(10).fill(4.73)]) {
+    const cells = planHighlights(values);
+    assert.ok(cells.every(cell => cell.strength > 0 && cell.strength < 0.5));
+    assert.ok(cells.every(cell => cell.strength === cells[0].strength));
+  }
+});
+
+test('plan colours stay monotonic, round equal values alike and calibrate across hidden rows', () => {
+  const values = [4.67, 4.65, 4.5, 4.2, 4, 3.5, 4.73, 4.75, 4.8, 4.85, 4.9, 5, 4.734];
+  const full = planMap(values);
+  const plans = values.map(() => ({ min: 4.68, max: 4.72 }));
+  const cells = highlightHeatmap(full, HIGHLIGHT_PLAN, plans)[0];
+  for (const range of [[0, 6], [6, 12]]) {
+    for (let i = range[0] + 1; i < range[1]; i++) assert.ok(cells[i].strength >= cells[i - 1].strength);
+  }
+  assert.deepEqual(cells[6], cells[12]);
+  const hiddenRows = { columns: [{}], rows: values.map((voc, i) => ({ key: String(i), cells: [{ voc, damage: 0 }] })) };
+  const ten = { ...hiddenRows, rows: hiddenRows.rows.slice(0, 10) };
+  const onePlan = [{ min: 4.68, max: 4.72 }];
+  assert.deepEqual(highlightHeatmap(ten, HIGHLIGHT_PLAN, onePlan, hiddenRows), highlightHeatmap(hiddenRows, HIGHLIGHT_PLAN, onePlan).slice(0, 10));
+});
+
+test('plan equal displayed deviations across different corridors cannot split at the quantile cutoff', () => {
+  const heatmap = planMap([4.5, 4.3, 4.5, 4.3]);
+  const plans = [{ min: 4.6, max: 4.7 }, { min: 4.4, max: 4.8 }, { min: 4.6, max: 4.7 }, { min: 4.4, max: 4.8 }];
+  const [cells] = highlightHeatmap(heatmap, HIGHLIGHT_PLAN, plans);
+  assert.deepEqual(cells.map(({ value }) => value), [-0.1, -0.1, -0.1, -0.1]);
+  assert.ok(cells.every(cell => cell.muted === cells[0].muted && cell.strength === cells[0].strength));
 });

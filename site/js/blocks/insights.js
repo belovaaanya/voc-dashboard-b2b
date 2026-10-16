@@ -11,6 +11,7 @@ import {
   measureEvents,
   workingDays,
 } from '../anomalies.js';
+import { selectionDays } from '../chart-selection.js';
 import { EMPTY } from '../block.js';
 import {
   ANOMALY_EVENT,
@@ -205,7 +206,7 @@ function sortControls(block, context) {
 
 function eventRow(block, context, event, index) {
   const text = eventText(event, context);
-  const selected = Boolean(context.state.focus) && coversDay(event, context.state.focus);
+  const selected = selectionDays(context.state).some((day) => coversDay(event, day));
   const row = element('button', `insight-row insight-row--${event.tone}`);
   row.type = 'button';
   /* Клик по серии выбирает её последний день (R-44) */
@@ -239,7 +240,7 @@ function eventRow(block, context, event, index) {
   }
   row.append(detail);
   row.addEventListener('click', () => {
-    context.setState({ ...context.state, focus: selected ? null : event.date });
+    context.setState({ ...context.state, focus: selected ? null : event.date, days: [] });
     /* Индекс — в полном списке: выбор даты сужает список, а строка остаётся той же */
     const again = block.element.querySelector(`[data-focus-date="${event.date}"][data-insight-index="${index}"]`);
     again?.focus({ preventScroll: true });
@@ -276,7 +277,7 @@ function noDayEvents(context) {
   state.setAttribute('role', 'status');
   const reset = element('button', 'insight-search__reset', 'Сбросить дату');
   reset.type = 'button';
-  reset.addEventListener('click', () => context.setState({ ...context.state, focus: null }));
+  reset.addEventListener('click', () => context.setState({ ...context.state, focus: null, days: [] }));
   state.append(element('p', 'state__title', title), element('p', 'state__detail', detail), reset);
   return state;
 }
@@ -284,7 +285,8 @@ function noDayEvents(context) {
 /** При выбранной дате календарь показывает её события и серии, которые её покрывают (R-41, R-44); индекс строки — в полном списке. */
 export function eventsOfFocus(events, focus) {
   const indexed = events.map((event, index) => ({ event, index }));
-  return focus ? indexed.filter(({ event }) => coversDay(event, focus)) : indexed;
+  const days = Array.isArray(focus) ? focus : focus ? [focus] : [];
+  return days.length ? indexed.filter(({ event }) => days.some((day) => coversDay(event, day))) : indexed;
 }
 
 function noAnomalies(context) {
@@ -333,9 +335,36 @@ function nothingFound(onReset) {
   return state;
 }
 
+/* Выбор в local period графика может лежать вне общего периода. */
+export function eventSelectionContext(context) {
+  const days = selectionDays(context.state);
+  if (!days.length) return context;
+  const from = days[0] < context.period.from ? days[0] : context.period.from;
+  const to = days.at(-1) > context.period.to ? days.at(-1) : context.period.to;
+  if (from === context.period.from && to === context.period.to) return context;
+  const selected = context.select({ from, to });
+  return { ...context, period: selected.period, slice: selected.rows };
+}
+
+function daysChip(context) {
+  const days = selectionDays(context.state);
+  const reset = element('button', 'focus-chip', `Дни: ${days.length} ×`);
+  reset.type = 'button';
+  reset.setAttribute('aria-label', `Сбросить выбранные дни: ${days.map(formatDate).join(', ')}`);
+  reset.title = days.map(formatDate).join(', ');
+  reset.addEventListener('click', () => context.setState({ ...context.state, focus: null, days: [] }));
+  return reset;
+}
+
 export function renderInsights(block, context) {
   block.setTitle('Календарь событий');
-  if (context.slice.length === 0) {
+  if (!context.rows.length) {
+    block.setHead();
+    block.setState(EMPTY);
+    return;
+  }
+  context = eventSelectionContext(context);
+  if (context.slice.length === 0 && !selectionDays(context.state).length) {
     block.setHead();
     block.setState(EMPTY);
     return;
@@ -343,18 +372,24 @@ export function renderInsights(block, context) {
 
   const all = sortEvents(calendarEventsOf(context), selectedInsightSort);
   const { focus } = context.state;
-  const ofDay = eventsOfFocus(all, focus);
+  const days = selectionDays(context.state);
+  const ofDay = eventsOfFocus(all, days);
   const content = element('div', 'insights');
   const toolbar = element('div', 'insights__toolbar');
   /* Ввод перестраивает только список: поле поиска не теряет фокус и курсор */
   const listHost = element('div', 'insights__results');
   /* Тип события — по правилу, без комментария агента: пометки «Сделано с AI» в календаре нет (R-43, D-33) */
-  block.setHead({ controls: focus ? focusChip(context) : null });
+  block.setHead({ controls: context.state.days?.length ? daysChip(context) : focus ? focusChip(context) : null });
   const fill = () => {
     const matched = new Set(searchInsights(ofDay.map(({ event }) => event), searchQuery, context));
     const found = ofDay.filter(({ event }) => matched.has(event));
-    if (focus && ofDay.length === 0) {
-      listHost.replaceChildren(noDayEvents(context));
+    if (days.length && ofDay.length === 0) {
+      if (context.state.days?.length) {
+        const empty = element('div', 'insight-unavailable');
+        empty.setAttribute('role', 'status');
+        empty.append(element('p', 'state__title', 'За выбранные дни событий нет'), daysChip(context));
+        listHost.replaceChildren(empty);
+      } else listHost.replaceChildren(noDayEvents(context));
       return;
     }
     if (all.length === 0) {

@@ -132,26 +132,19 @@ test('R-50 карточка — полупрозрачная поверхнос�
 });
 
 const terminalChart = (source, css) => {
-  assert.match(source, /function appendDepth\(/);
-  assert.match(source, /appendDepth\(group, defs, points, plot, ids\.depth, highest\)/);
-  assert.match(source, /'chart-area chart-area--depth'/);
-  assert.match(source, /svgNode\('g', 'chart-crosshair'/);
-  assert.match(source, /'chart-guide chart-guide--level'/);
-  assert.match(source, /plotGroup\.append\(series, crosshair\.layer, marks\)/);
-  assert.match(source, /crosshair\.show\(bucket, point\)/);
-  assert.match(source, /crosshair\.hide\(\)/);
+  assert.doesNotMatch(source, /appendDepth|chart-crosshair|chart-guide|chart-gradient--depth/);
   assert.match(source, /'chart-line chart-line--glow', stroked\(ids\.zones\)/);
   assert.match(css, /\.chart-line--glow\s*\{[^}]*filter:\s*blur\(var\(--chart-glow-radius\)\)/s);
-  assert.match(css, /\.chart-gradient--depth \.chart-gradient__strong\s*\{[^}]*stop-opacity:\s*var\(--chart-depth-opacity\)/s);
+  assert.match(css, /\.chart-grid line\s*\{[^}]*stroke-dasharray/s);
 };
 
-test('R-50 график: заливка под линией, свечение цветной линии и перекрестье с плашками на осях', () => {
+test('J-18 график без серой заливки и перекрестья, с пунктирной сеткой и свечением линии', () => {
   terminalChart(DYNAMICS, DYNAMICS_CSS);
 });
 
-test('R-50 positive control: график без перекрестья или без свечения ловится', () => {
-  assert.throws(() => terminalChart(DYNAMICS.replace('crosshair.show(bucket, point)', ''), DYNAMICS_CSS));
-  assert.throws(() => terminalChart(DYNAMICS, DYNAMICS_CSS.replace(/filter: blur\(var\(--chart-glow-radius\)\);/, '')));
+test('J-18 positive control: возвращённое перекрестье и сплошная сетка ловятся', () => {
+  assert.throws(() => terminalChart(DYNAMICS + "\nconst old = 'chart-crosshair';", DYNAMICS_CSS));
+  assert.throws(() => terminalChart(DYNAMICS, DYNAMICS_CSS.replace(/(\.chart-grid line \{[^}]*?)stroke-dasharray:[^;]+;/s, '$1')));
 });
 
 /* Растворяется только нижнее поле шапки: маска короче поля и не заходит на строку текста над ним */
@@ -283,7 +276,7 @@ const sunkenControls = (source) => [
 ].map(([, selector]) => selector);
 
 /* Пунктир — за перекрестьем, прошлым периодом и пропуском; сетка сплошная */
-const dashedGrid = (css) => /stroke-dasharray/.test(ruleBody(css, '.chart-grid line')) || !/stroke:\s*var\(--chart-grid\)/.test(ruleBody(css, '.chart-grid line'));
+const dashedGrid = (css) => !/stroke-dasharray/.test(ruleBody(css, '.chart-grid line')) || !/stroke:\s*var\(--chart-grid\)/.test(ruleBody(css, '.chart-grid line'));
 
 test('J-08 стекло размыто умеренно, шапка плотнее окон', () => {
   glassParameters(TOKENS);
@@ -323,12 +316,12 @@ test('J-08 positive control: провал вместо приподнятой к
   assert.deepEqual(sunkenControls(broken), ['.focus-chip', '.insight-row:hover, .insight-row:focus-visible']);
 });
 
-test('J-08 сетка графика — сплошная тонкая линия своего токена', () => {
+test('J-18 сетка графика — пунктирная тонкая линия своего токена', () => {
   assert.equal(dashedGrid(DYNAMICS_CSS), false);
 });
 
-test('J-08 positive control: пунктирная сетка ловится', () => {
-  assert.equal(dashedGrid(DYNAMICS_CSS.replace('stroke: var(--chart-grid);', 'stroke: var(--chart-grid);\n  stroke-dasharray: 1px 4px;')), true);
+test('J-18 positive control: сплошная сетка ловится', () => {
+  assert.equal(dashedGrid(DYNAMICS_CSS.replace('stroke-dasharray: 2 4;', '')), true);
 });
 
 test('J-08 positive control: тень уровня, целиком ушедшая в var(), не проходит молча', () => {

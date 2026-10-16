@@ -12,8 +12,9 @@ const CSS = read('site/css/blocks/insights.css');
 
 function assertLinkedSelection(main, dynamics, antidrivers, focus = FOCUS) {
   assert.match(main, /focus/);
-  assert.match(dynamics, /state\.focus/);
-  assert.match(dynamics, /context\.setState\(\{ \.\.\.context\.state, focus \}\)/);
+  assert.match(dynamics, /selectionDays\(context\.state\)/);
+  assert.match(dynamics, /context\.setState/);
+  assert.match(dynamics, /context\.state, focus, days: \[\]/);
   assert.match(antidrivers, /state\.focus/);
   assert.match(focus, /select\(\{\s*from:\s*focus,\s*to:\s*focus\s*\}\)/s);
   assert.match(antidrivers, /focusedContext\(context\)/);
@@ -27,7 +28,7 @@ test('INS-5 Insights SHOULD be registered as a real renderer', () => {
 test('INS-6 graph, antidrivers and insights SHOULD share one URL-backed focused date', () => {
   assertLinkedSelection(MAIN, DYNAMICS, ANTIDRIVERS);
   const source = read('site/js/blocks/insights.js');
-  assert.match(source, /state\.focus/);
+  assert.match(source, /selectionDays\(context\.state\)/);
   assert.match(source, /setState/);
   assert.match(source, /aria-pressed/);
 });
@@ -43,10 +44,10 @@ test('INS-7 rows SHOULD show date, rule type, slice and value without the agent 
   assert.match(source, /formatDate/);
   assert.match(source, /eventText/);
   assert.match(source, /aria-pressed/);
-  assert.match(source, /block\.setHead\(\{ controls: focus \? focusChip\(context\) : null \}\)/);
+  assert.match(source, /context\.state\.days\?\.length \? daysChip\(context\) : focus \? focusChip\(context\)/);
   assert.doesNotMatch(source, /ai:/, 'календарь не ставит пометку «Сделано с AI» (R-43)');
   assert.doesNotMatch(source, /sparkle|insight-row__comment/, 'строки комментария агента в календаре нет (R-43)');
-  assert.match(source, /slice\.length === 0\) \{\s*block\.setHead\(\);/, 'пустой срез гасит шапку');
+  assert.match(source, /slice\.length === 0 && !selectionDays\(context\.state\)\.length\) \{\s*block\.setHead\(\);/, 'пустой срез гасит шапку');
   assert.match(source, /insight-row--\$\{event\.tone\}/, 'класс строки — тон, а не то, что считает трек');
   assert.match(CSS, /\.insight-row:hover/);
   assert.match(CSS, /\.insight-row:focus-visible/);

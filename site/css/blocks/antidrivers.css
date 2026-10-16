@@ -104,7 +104,8 @@
   font: var(--type-caption);
 }
 
-.heatmap-more {
+.heatmap-more,
+.heatmap-collapse {
   padding: var(--space-2) var(--space-4);
   border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-pill);
@@ -116,7 +117,9 @@
 }
 
 .heatmap-more:hover,
-.heatmap-more:focus-visible {
+.heatmap-more:focus-visible,
+.heatmap-collapse:hover,
+.heatmap-collapse:focus-visible {
   border-color: var(--color-border-strong);
   background: var(--control-raised-hover);
   color: var(--color-text-strong);
@@ -155,11 +158,7 @@
   --tone: var(--color-positive);
 }
 
-/* «В плане» — нейтральная серая ячейка, как в макете: цветом выделено только то, что вне коридора (R-16) */
-.heatmap-cell--neutral {
-  --cell-rim: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), var(--color-heat-neutral));
-  background: var(--heat-cell-surface), var(--color-heat-neutral);
-}
+/* «В плане» использует базовую поверхность и рамку «Без подсветки». */
 
 /* J-13: ниже Q75 знак остаётся в рамке, цветной заливки нет. */
 .heatmap-cell--muted {
@@ -223,3 +222,5 @@
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
 }
+
+.heatmap-pagination__actions { display: flex; gap: var(--space-2); }

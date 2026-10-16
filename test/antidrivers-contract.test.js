@@ -7,12 +7,12 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
 const CSS = read('site/css/blocks/antidrivers.css');
 
-/* «План»: красный ниже, зелёный выше, в коридоре — серая нейтральная ячейка без своего тона (R-16); тон — pill градиента с радиусом по силе (J-15) */
+/* «План»: красный ниже, зелёный выше, в коридоре — базовая нейтральная поверхность; тон — pill градиента с радиусом по силе (J-15) */
 function assertPlanPalette(css) {
   assert.match(css, /\.heatmap-cell--bad\s*\{[^}]*--tone:\s*var\(--color-negative\)/s);
   assert.match(css, /\.heatmap-cell--good\s*\{[^}]*--tone:\s*var\(--color-positive\)/s);
   assert.match(css, /\.heatmap-cell--bad,\s*\.heatmap-cell--good\s*\{[^}]*--pill-rx:[^;]*var\(--heat-strength[^}]*background:\s*var\(--tone-pill\)/s);
-  assert.match(css, /\.heatmap-cell--neutral\s*\{[^}]*background:[^;]*var\(--color-heat-neutral\)/s);
+  assert.doesNotMatch(css, /\.heatmap-cell--neutral\s*\{[^}]*background:|\.heatmap-cell--neutral\s*\{[^}]*--cell-rim:/s);
   assert.doesNotMatch(css, /--color-scale-mid|heatmap-cell--mid/);
 }
 
@@ -121,8 +121,8 @@ test('ANTI-9 heatmap SHOULD use the plan palette and real overflow', () => {
   assert.match(CSS, /\.heatmap-scroll\s*\{[^}]*overflow-x:\s*auto/s);
 });
 
-test('ANTI-9 positive control: guard MUST reject an amber middle stop and a flat fill without intensity', () => {
-  const broken = CSS.replace('.heatmap-cell--neutral {', '.heatmap-cell--mid {');
+test('ANTI-9 positive control: guard MUST reject a separate in-plan fill and a flat fill without intensity', () => {
+  const broken = `${CSS} .heatmap-cell--neutral { background: var(--color-heat-neutral); }`;
   assert.notEqual(broken, CSS);
   assert.throws(() => assertPlanPalette(broken));
   const flat = CSS.replace(/--pill-rx:[^;]+;/, '');

@@ -1,5 +1,6 @@
-import { EMPTY } from '../block.js';
-import { areaPaths, chartDomain, countAxis, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, pillStart, placeLabels, plotPoints, xLabelIndices } from '../chart-geometry.js';
+import { chartTimeline } from '../components/chart-timeline.js';
+import { dateRange, selectionDays, toggleDays } from '../chart-selection.js';
+import { areaPaths, chartDomain, countAxis, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
@@ -28,11 +29,6 @@ const COUNT_CHAR_WIDTH = 7;
 const COUNT_AXIS_GAP = 8;
 /* Столбики занимают нижнюю треть: выше идёт линия VOC, и они не спорят с ней */
 const VOLUME_SHARE = 0.34;
-/* Плашки перекрестья у осей: высота — строка роли оси с полями, ширина даты — под `дд.мм.гг` */
-const PILL_HEIGHT = 18;
-const PILL_GAP = 4;
-const DATE_PILL_WIDTH = 56;
-
 let selectedScale = null;
 let showCounts = true;
 let chartSequence = 0;
@@ -208,26 +204,17 @@ function appendZoneGradient(defs, id, plot, top, bottom) {
   defs.append(gradient);
 }
 
-/* Заливка под линией до низа области, как у графиков терминалов (R-50): нейтральная, гаснет к оси; тон зоны несут линия и заливка у коридора */
-function appendDepth(group, defs, points, plot, id, highest) {
-  appendGradient(defs, id, 'depth', { strong: highest, clear: plot.height });
-  appendPathGroup(group, areaPaths(points, plot.height), 'chart-area chart-area--depth', filled(id));
-}
-
 function appendSeries(group, defs, points, plan, domain, ids, plot) {
   const ys = points.filter(({ y }) => y !== null).map(({ y }) => y);
   const [highest, lowest] = [Math.min(...ys), Math.max(...ys)];
   appendPathGroup(group, gapPaths(points), 'chart-line chart-line--gap');
   if (!plan) {
-    appendGradient(defs, ids.fillAbove, 'depth', { strong: highest, clear: plot.height });
-    appendPathGroup(group, areaPaths(points, plot.height), 'chart-area', filled(ids.fillAbove));
     appendPathGroup(group, linePaths(points), 'chart-line chart-line--default');
     return;
   }
 
   const top = yPosition(plan.max, domain, plot);
   const bottom = yPosition(plan.min, domain, plot);
-  appendDepth(group, defs, points, plot, ids.depth, highest);
   group.append(svgNode('rect', 'chart-plan-band', { x: 0, y: top, width: plot.width, height: bottom - top }));
 
   appendClip(defs, ids.above, plot, { y: -PLOT_BLEED, height: top + PLOT_BLEED });
@@ -311,54 +298,55 @@ function placePointLabels(group, series, points, plan, plot) {
   });
 }
 
-function crosshairPill(className) {
-  const node = svgNode('g', className);
-  const rect = svgNode('rect', 'chart-crosshair__plate', { height: PILL_HEIGHT, rx: PILL_HEIGHT / 2 });
-  const label = svgText('chart-crosshair__label', '', { 'dominant-baseline': 'middle', 'text-anchor': 'middle' });
-  node.append(rect, label);
-  const place = (x, y, width, text) => {
-    rect.setAttribute('x', x);
-    rect.setAttribute('y', y);
-    rect.setAttribute('width', width);
-    label.setAttribute('x', x + width / 2);
-    label.setAttribute('y', y + PILL_HEIGHT / 2);
-    label.textContent = text;
+/* Диапазон дней — самостоятельный выбор для событий, не новый общий период. */
+function attachDayBrush(svg, plotGroup, context, series, points, plot, interaction) {
+  if (!series.length) return;
+  const brush = svgNode('rect', 'chart-day-brush', { y: 0, height: plot.height, visibility: 'hidden' });
+  plotGroup.prepend(brush);
+  const columns = hitColumns(points, plot.width);
+  const indexAt = (event) => {
+    const x = event.clientX - svg.getBoundingClientRect().left - plot.x;
+    return Math.max(0, Math.min(series.length - 1, Math.round(x / Math.max(1, plot.width) * (series.length - 1))));
   };
-  return { node, place };
+  let drag = null;
+  svg.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    const box = svg.getBoundingClientRect();
+    const x = event.clientX - box.left, y = event.clientY - box.top;
+    if (x < plot.x || x > plot.x + plot.width || y < 0 || y > plot.y + plot.height) return;
+    event.preventDefault();
+    drag = { start: indexAt(event), x: event.clientX, added: event.ctrlKey || event.metaKey };
+    svg.setPointerCapture(event.pointerId);
+  });
+  svg.addEventListener('pointermove', (event) => {
+    if (!drag || Math.abs(event.clientX - drag.x) < 4) return;
+    const index = indexAt(event), left = Math.min(index, drag.start), right = Math.max(index, drag.start);
+    brush.setAttribute('x', columns[left].left);
+    brush.setAttribute('width', columns[right].right - columns[left].left);
+    brush.setAttribute('visibility', 'visible');
+    interaction.suppressClick = true;
+  });
+  svg.addEventListener('pointerup', (event) => {
+    if (!drag) return;
+    const from = Math.min(drag.start, indexAt(event)), to = Math.max(drag.start, indexAt(event));
+    if (interaction.suppressClick) {
+      const days = dateRange(series[from].from, series[to].to);
+      context.setState({ ...context.state, focus: null, days: drag.added ? [...new Set([...selectionDays(context.state), ...days])].sort() : days });
+    } else interaction.select?.(from, event);
+    drag = null;
+    brush.setAttribute('visibility', 'hidden');
+  });
+  svg.addEventListener('pointercancel', () => { drag = null; interaction.suppressClick = false; brush.setAttribute('visibility', 'hidden'); });
 }
 
-/* Перекрестье интервала (R-50): пунктир по вертикали и горизонтали, значение и дата — плашками на осях */
-function crosshairLayer(frame, plan) {
-  const { plot } = frame;
-  const layer = svgNode('g', 'chart-crosshair', { visibility: 'hidden', 'aria-hidden': 'true' });
-  const guide = svgNode('line', 'chart-guide', { y1: -MARGIN.top, y2: plot.height });
-  const level = svgNode('line', 'chart-guide chart-guide--level', { x1: 0, x2: plot.width });
-  const value = crosshairPill('chart-crosshair__pill');
-  const date = crosshairPill('chart-crosshair__pill chart-crosshair__pill--date');
-  layer.append(guide, level, value.node, date.node);
-  return {
-    layer,
-    show(bucket, point) {
-      guide.setAttribute('x1', point.x);
-      guide.setAttribute('x2', point.x);
-      level.setAttribute('y1', point.y);
-      level.setAttribute('y2', point.y);
-      value.node.setAttribute('class', `chart-crosshair__pill chart-crosshair__pill--${pointTone(bucket.voc, plan)}`);
-      const valueWidth = MARGIN.left - PILL_GAP;
-      value.place(-plot.x, pillStart(point.y, PILL_HEIGHT, -plot.y, plot.height + PILL_HEIGHT / 2), valueWidth, formatVoc(bucket.voc));
-      date.place(pillStart(point.x, DATE_PILL_WIDTH, -plot.x, frame.width - plot.x), plot.height + MARGIN.bottom - PILL_HEIGHT - 1, DATE_PILL_WIDTH, formatDate(bucket.from));
-      layer.setAttribute('visibility', 'visible');
-    },
-    hide: () => layer.setAttribute('visibility', 'hidden'),
-  };
-}
-
-function appendPoints(block, marks, series, points, tooltip, plan, context, plot, crosshair) {
+function appendPoints(block, marks, series, points, tooltip, plan, context, plot, interaction) {
   const hits = svgNode('g', 'chart-point-hits', { 'aria-hidden': 'true' });
   const group = svgNode('g', 'chart-points');
   /* Мишень — столбец во всю высоту до середины шага к соседям: интервал выбирается наведением на его вертикаль, а не только на кружок */
   const columns = hitColumns(points, plot.width);
   const reveals = new Map();
+  const selections = new Map();
+  interaction.select = (index, event) => selections.get(index)?.(event);
   series.forEach((bucket, index) => {
     const point = points[index];
     if (point.y === null) return;
@@ -372,14 +360,13 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     circle.setAttribute('tabindex', '0');
     circle.setAttribute('role', 'button');
     circle.setAttribute('data-focus-date', bucket.from);
-    const selected = context.state.focus >= bucket.from && context.state.focus <= bucket.to;
+    const selected = selectionDays(context.state).some((day) => day >= bucket.from && day <= bucket.to);
     circle.classList.toggle('is-selected', selected);
     circle.setAttribute('aria-pressed', String(selected));
     circle.setAttribute('aria-label', `${formatInterval(bucket)}: VOC ${formatVoc(bucket.voc)}, ${formatCount(bucket.count)} оценок`);
     const reveal = () => {
       for (const other of group.querySelectorAll('.is-hovered')) other.classList.remove('is-hovered');
       circle.classList.add('is-hovered');
-      crosshair.show(bucket, point);
       showTooltip(tooltip, bucket, point, plot);
     };
     /* Подсказка и вертикаль общие: уход мыши возвращает их точке в фокусе (клавиатура или клик), а не гасит */
@@ -391,29 +378,32 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
         return;
       }
       tooltip.hidden = true;
-      crosshair.hide();
     };
     reveals.set(circle, reveal);
-    const select = () => {
+    const select = (event) => {
+      if (interaction.suppressClick) return;
+      const days = dateRange(bucket.from, bucket.to);
+      const added = event.ctrlKey || event.metaKey;
       const focus = selected ? null : bucket.from;
-      context.setState({ ...context.state, focus });
+      context.setState(added
+        ? { ...context.state, focus: null, days: toggleDays(selectionDays(context.state), days) }
+        : { ...context.state, focus, days: [] });
       block.element.querySelector(`[data-focus-date="${bucket.from}"]`)?.focus();
     };
+    selections.set(index, select);
     for (const target of [circle, hit]) {
       target.addEventListener('mouseenter', reveal);
       target.addEventListener('mouseleave', hide);
-      target.addEventListener('click', select);
     }
     circle.addEventListener('focus', reveal);
     circle.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();
-      select();
+      select(event);
     });
     circle.addEventListener('blur', () => {
       circle.classList.remove('is-hovered');
       tooltip.hidden = true;
-      crosshair.hide();
     });
     hits.append(hit);
     group.append(circle);
@@ -476,7 +466,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
-  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'fillAbove', 'fillBelow', 'volume', 'depth'].map((name) => [name, `${prefix}-${name}`]));
+  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'fillAbove', 'fillBelow', 'volume'].map((name) => [name, `${prefix}-${name}`]));
   const bled = { y: -PLOT_BLEED, height: plot.height + PLOT_BLEED * 2 };
   appendClip(defs, ids.series, plot, bled);
   appendClip(defs, ids.marks, plot, { y: -MARGIN.top, height: plot.height + MARGIN.top + PLOT_BLEED, sideBleed: PLOT_BLEED });
@@ -491,9 +481,10 @@ function drawChart(block, context, stage, tooltip, model, size) {
   appendSeries(series, defs, currentPoints, plan, domain, ids, plot);
   const labels = svgNode('g', 'chart-point-labels', { 'aria-hidden': 'true' });
   marks.append(labels);
-  const crosshair = crosshairLayer(frame, plan);
-  appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot, crosshair);
-  plotGroup.append(series, crosshair.layer, marks);
+  const interaction = { suppressClick: false };
+  appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot, interaction);
+  plotGroup.append(series, marks);
+  attachDayBrush(svg, plotGroup, context, current, currentPoints, plot, interaction);
   svg.append(defs, plotGroup);
 
   /* Перерисовка по размеру сцены не сбрасывает фокус с точки, а подсказка не остаётся у её старого места */
@@ -529,20 +520,19 @@ function renderChart(block, context, scale, plan) {
   const tooltip = element('div', 'chart-tooltip glass');
   tooltip.hidden = true;
   stage.append(tooltip);
-  chart.append(stage);
-  return { chart, model, draw: () => observeStage(stage, (size) => drawChart(block, context, stage, tooltip, model, size)) };
+  if (context.slice.length) chart.append(stage);
+  else chart.append(element('p', 'state__detail', 'Нет оценок за выбранный период графика. Выберите другой период на таймлайне.'));
+  const timeline = chartTimeline(context);
+  chart.append(timeline.node);
+  return { chart, model, draw: () => {
+    if (context.slice.length) observeStage(stage, (size) => drawChart(block, context, stage, tooltip, model, size));
+    timeline.draw();
+  } };
 }
 
 export function renderDynamics(block, context) {
   block.setTitle('Динамика VOC');
-  const period = { ...context.period, picker: context.periodControl };
-  /* Выбор периода остаётся и у пустого блока: иначе из пустого local period не выйти */
-  if (context.slice.length === 0) {
-    block.setHead({ period });
-    block.setState(EMPTY);
-    return;
-  }
-
+  const period = { ...context.period };
   const scale = selectedScale ?? recommendedScale(context.period);
   const plan = planForSlice(context.reference?.plan, {
     channel: context.state.channel,

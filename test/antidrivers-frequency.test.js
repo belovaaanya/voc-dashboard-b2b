@@ -149,3 +149,28 @@ test('J-13 renderer keeps the same visible colours when more rows are added', ()
   assert.deepEqual(appearance(),before);
   assert.equal(names(block).length,20);
 });
+
+test('J-19 collapse returns to ten rows after partial or complete expansion and preserves horizontal position', () => {
+ const {block}=render();
+ const hide=()=>block.element.querySelector('.heatmap-collapse');
+ assert.equal(hide(),null);
+ more(block).dispatch('click');
+ assert.ok(hide());
+ block.element.querySelector('.heatmap-scroll').scrollLeft=73;
+ hide().dispatch('click',{detail:0});
+ assert.equal(names(block).length,10);
+ assert.equal(hide(),null);
+ assert.equal(block.element.querySelector('.heatmap-scroll').scrollLeft,73);
+ assert.equal(document.activeElement,more(block));
+ more(block).dispatch('click');more(block).dispatch('click');
+ assert.equal(more(block),null);assert.ok(hide());
+ hide().dispatch('click');assert.equal(names(block).length,10);assert.ok(more(block));
+});
+
+test('J-19 technical scale paragraphs are absent in both highlighted modes',()=>{
+ const {block}=render();
+ for(const mode of ['Damage','План']) {
+  selectTab(block,'Подсветка тепловой карты',mode);
+  assert.doesNotMatch(block.element.textContent,/Заливка от Q75|Интенсивность по распределению|Менее 4 значений/);
+ }
+});

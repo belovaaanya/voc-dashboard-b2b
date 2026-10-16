@@ -62,11 +62,17 @@
   visibility: hidden;
 }
 
-/* Рамка значения — по цифрам: градиент макета отсчитан от угла цифр, а не карточки */
+/* Поле под весь диапазон 1,00–5,00: четыре числовых разряда с трекингом.
+   Градиент отсчитывается от поля значения, а не от карточки (J-17). */
 .metric__value--big {
   align-self: flex-start;
   font: var(--type-display);
   letter-spacing: var(--tracking-display);
+  inline-size: calc(4ch + 4 * var(--tracking-display));
+  white-space: nowrap;
+  /* Отрицательный трекинг сокращает и последний advance: сохраняем край
+     последней цифры внутри background-clip: text (J-16, V-41). */
+  padding-inline-end: calc(-1 * var(--tracking-display));
 }
 
 /* Градиент цифр из макета (Figma 3204:2733): низ цифр проходит контраст крупного текста (D-28); без обрезки по тексту — плоский цвет, а не прямоугольник градиента */
@@ -101,6 +107,8 @@
 
 .metric__row > .metric__value {
   flex: none;
+  inline-size: calc(4ch + 4 * var(--tracking-value));
+  white-space: nowrap;
 }
 
 /* Объём не переносится по словам («6 240 / оценок», B-09): не помещаясь целиком, он уходит над значением и держит правый край */

@@ -29,6 +29,7 @@ import { hasRole, loadRatings, loadReference, loadSource, loadVerbatim as loadVe
 import { defaultPeriod } from './period.js';
 import { createSelector } from './selection.js';
 import { revealDashboard, snapshotCards } from './motion.js';
+import { normalizedDays } from './chart-selection.js';
 import { LOCAL_PERIOD_BLOCKS, focusInPeriod, onStateChange, readState, syncState, toSearch, withFilter, writeState } from './url-state.js';
 import { validateVerbatim } from './verbatim.js';
 
@@ -145,6 +146,7 @@ function main() {
           from: period.from,
           to: period.to,
           focus: focusInPeriod(requested.focus, period, ...Object.values(localPeriods)),
+          ...(requested.days ? { days: normalizedDays(requested.days).filter((day) => focusInPeriod(day, period, ...Object.values(localPeriods))) } : {}),
           local: Object.fromEntries(Object.entries(localPeriods).map(([id, { preset, from, to }]) => [id, { preset, from, to }])),
         };
         /* Достроенное по умолчанию состояние дописывается в URL: пересланная ссылка обязана быть полной (D-31) */
@@ -189,10 +191,10 @@ function main() {
           source: source.source,
           dataError: source.dataError,
           rowsInSlice: context.slice.length,
-          onChannelChange: (channel) => setState({ ...state, channel }),
+          onChannelChange: (channel) => setState({ ...state, channel, days: [] }),
           /* Новый общий период снимает local period блоков: иначе блок молча остаётся на старом */
           onPeriodChange: (nextPeriod) =>
-            setState({ ...state, preset: nextPeriod.preset, from: nextPeriod.from, to: nextPeriod.to, local: {} }),
+            setState({ ...state, preset: nextPeriod.preset, from: nextPeriod.from, to: nextPeriod.to, local: {}, days: [] }),
           onFilterChange: (dimension, values) =>
             setState({ ...state, filters: withFilter(state.filters, dimension, values) }),
         });
@@ -204,8 +206,8 @@ function main() {
           const periodControl = {
             manifestPeriod: source.manifest.period,
             local: Boolean(local),
-            onChange: (next) => setState({ ...state, local: { ...state.local, [id]: { preset: next.preset, from: next.from, to: next.to } } }),
-            onReset: local ? () => setState({ ...state, local: Object.fromEntries(Object.entries(state.local).filter(([key]) => key !== id)) }) : null,
+            onChange: (next) => setState({ ...state, ...(id === 'dynamics' ? { days: [], focus: null } : {}), local: { ...state.local, [id]: { preset: next.preset, from: next.from, to: next.to } } }),
+            onReset: local ? () => setState({ ...state, ...(id === 'dynamics' ? { days: [], focus: null } : {}), local: Object.fromEntries(Object.entries(state.local).filter(([key]) => key !== id)) }) : null,
           };
           if (!local) return { ...context, periodControl };
           const localSelect = createSelector({ rows, state, period: local, dimensions, reference });

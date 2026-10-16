@@ -1,5 +1,15 @@
 /* ── Прямая речь (D-05, D-17–D-19, D-44, V-23) ─────────────────── */
 
+.verbatim-problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.verbatim-card[role='button'] {
+  cursor: pointer;
+}
+
 .verbatim-cards {
   display: grid;
   grid-template-columns: repeat(5, minmax(161px, 1fr));
@@ -306,4 +316,10 @@
   border-color: var(--color-border-strong);
   background: var(--control-raised-hover);
   color: var(--color-text-strong);
+}
+
+.verbatim-problems__actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
 }

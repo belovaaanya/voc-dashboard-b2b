@@ -7,10 +7,22 @@ import { element, withFullLabel } from '../dom.js';
 import { focusedContext } from '../focus.js';
 import { formatBucket, formatCount, formatDate, formatDateRange, formatShare, plural } from '../format.js';
 import { segmented } from '../components/segmented.js';
-import { buildProblemCards } from '../verbatim.js';
+import { buildProblemCards, nextProblemQuote } from '../verbatim.js';
 
 let selectedMode = 'frequent';
 let selectedCut = 'problem';
+const PAGE_SIZE = 5;
+const viewStates = new WeakMap();
+
+function viewState(block, context) {
+  const key = JSON.stringify([context.state.channel, context.period, context.state.filters, context.state.focus, selectedCut, selectedMode]);
+  let state = viewStates.get(block);
+  if (state?.key !== key) {
+    state = { key, shown: PAGE_SIZE, quotes: new Map() };
+    viewStates.set(block, state);
+  }
+  return state;
+}
 
 /* Тег карточки — значение выбранного разреза; ДКО — категория основного негатива оценки (R-38, R-49) */
 export const CUT_OPTIONS = [
@@ -86,15 +98,17 @@ const spokenSegment = (item, label) => {
 };
 
 /* За выбранный день тренд из одной точки не строится: под итогом жалоб дня строки тренда нет (R-41) */
-function problemCard(item, { day = false, label = (dimension, code) => code } = {}) {
+function problemCard(item, { day = false, label = (dimension, code) => code, onQuote } = {}) {
   const trend = shareTrend(item.shareDelta, day);
   const card = element('article', `verbatim-card tone--${trend.tone}`);
   const shownTrend = day ? null : trendRow(item, trend.tone);
   card.setAttribute('tabindex', '0');
-  card.setAttribute(
+  const interactive = item.quoteOptions?.length > 1;
+  const updateLabel = () => card.setAttribute(
     'aria-label',
-    `${item.key}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за ${day ? 'день' : 'период'}. Цитата: ${item.quote} — ${spokenSegment(item, label)}.${shownTrend ? ` ${shownTrend.spoken}.` : ''}`,
+    `${item.key}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за ${day ? 'день' : 'период'}. Цитата: ${item.quote} — ${spokenSegment(item, label)}.${shownTrend ? ` ${shownTrend.spoken}.` : ''}${interactive ? ' Показать другую цитату.' : ''}`,
   );
+  updateLabel();
   card.title = item.quote;
 
   const head = element('div', 'verbatim-card__head');
@@ -107,10 +121,31 @@ function problemCard(item, { day = false, label = (dimension, code) => code } = 
   head.append(share);
 
   const quote = element('blockquote', 'verbatim-card__quote', `“${item.quote}”`);
+  const source = quoteSource(item, label);
+  if (interactive) {
+    card.setAttribute('role', 'button');
+    quote.setAttribute('aria-live', 'polite');
+    const rotate = () => {
+      const chosen = nextProblemQuote(item, item.quote);
+      item = { ...item, ...chosen };
+      quote.textContent = `“${item.quote}”`;
+      source.replaceChildren(...quoteSource(item, label).childNodes);
+      card.title = item.quote;
+      updateLabel();
+      onQuote?.(chosen);
+    };
+    card.addEventListener('click', rotate);
+    card.addEventListener('keydown', (event) => {
+      if ((event.key !== 'Enter' && event.key !== ' ') || event.altKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      rotate();
+    });
+  }
   const total = element('div', 'verbatim-card__count');
   total.append(element('span', null, day ? 'Жалоб за день' : 'Жалоб за период'), element('strong', null, formatCount(item.count)));
   /* Сначала итог жалоб, под ним их ход по интервалам: подпись тренда читается продолжением итога */
-  card.append(head, quote, quoteSource(item, label), total, ...(shownTrend ? [shownTrend.row] : []));
+  card.append(head, quote, source, total, ...(shownTrend ? [shownTrend.row] : []));
   return card;
 }
 
@@ -143,6 +178,7 @@ function dayComparison(view) {
 }
 
 export function renderVerbatimCards(block, context) {
+  const state = viewState(block, context);
   block.setHead();
   if (context.slice.length === 0 && !context.state.focus) {
     block.setState(EMPTY);
@@ -174,7 +210,7 @@ export function renderVerbatimCards(block, context) {
     view.period,
     context.verbatim.data,
     selectedMode,
-    { cut: selectedCut, reference: context.reference },
+    { cut: selectedCut, limit: Infinity, reference: context.reference },
   );
   /* Табы остаются и у пустого режима или разреза: иначе из него не вернуться */
   if (!cards.length) {
@@ -189,7 +225,49 @@ export function renderVerbatimCards(block, context) {
   }
 
   const list = element('div', 'verbatim-cards');
-  for (const item of cards) list.append(problemCard(item, { day, label: context.label }));
+  const content = element('div', 'verbatim-problems');
+  content.append(list);
+  const appendCards = (from, to) => {
+    for (const item of cards.slice(from, to)) {
+      const saved = state.quotes.get(item.key);
+      const current = saved && item.quoteOptions.find(({ quote, quoteSegment }) => quote === saved.quote && quoteSegment === saved.quoteSegment);
+      if (saved && !current) state.quotes.delete(item.key);
+      list.append(problemCard({ ...item, ...current }, {
+        day, label: context.label, onQuote: (quote) => state.quotes.set(item.key, quote),
+      }));
+    }
+  };
+  appendCards(0, state.shown);
+  const buttons = element('div', 'verbatim-problems__actions');
+  const updateButtons = () => {
+    buttons.replaceChildren();
+    if (state.shown < cards.length) {
+      const more = element('button', 'verbatim-detail__more verbatim-problems__more', 'Показать ещё');
+      more.type = 'button';
+      more.addEventListener('click', () => {
+        const firstNew = list.children.length;
+        state.shown += PAGE_SIZE;
+        appendCards(firstNew, state.shown);
+        updateButtons();
+        list.children[firstNew]?.focus();
+      });
+      buttons.append(more);
+    }
+    if (state.shown > PAGE_SIZE) {
+      const hide = element('button', 'verbatim-detail__more verbatim-problems__collapse', 'Скрыть');
+      hide.type = 'button';
+      hide.setAttribute('aria-label', 'Скрыть дополнительные карточки топа проблем');
+      hide.addEventListener('click', () => {
+        state.shown = PAGE_SIZE;
+        [...list.children].slice(PAGE_SIZE).forEach((card) => card.remove());
+        updateButtons();
+        buttons.querySelector('.verbatim-problems__more')?.focus();
+      });
+      buttons.append(hide);
+    }
+  };
+  updateButtons();
+  if (buttons.children.length) content.append(buttons);
   head({ ai: true });
-  block.setContent(list);
+  block.setContent(content);
 }

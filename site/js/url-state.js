@@ -3,6 +3,7 @@
   URL единственный источник состояния (D-31).
 */
 
+import { normalizedDays } from './chart-selection.js';
 import { DIMENSIONS } from './dimensions.js';
 import { PRESETS } from './period.js';
 
@@ -47,6 +48,7 @@ export function readState(search = window.location.search) {
     from: readDate(params, PARAM_FROM),
     to: readDate(params, PARAM_TO),
     focus: readDate(params, PARAM_FOCUS),
+    ...(params.has('days') ? { days: normalizedDays(params.get('days').split(',')) } : {}),
     filters,
     local,
   };
@@ -59,6 +61,8 @@ export function toSearch(state) {
   if (state.from) params.set(PARAM_FROM, state.from);
   if (state.to) params.set(PARAM_TO, state.to);
   if (state.focus) params.set(PARAM_FOCUS, state.focus);
+  const days = normalizedDays(state.days);
+  if (days.length) params.set('days', days.join(','));
   for (const id of LOCAL_PERIOD_BLOCKS) {
     const local = state.local?.[id];
     if (!local?.from || !local?.to) continue;

@@ -70,6 +70,7 @@
 
 .chart-grid line {
   stroke: var(--chart-grid);
+  stroke-dasharray: 2 4;
   stroke-width: var(--divider-width);
 }
 
@@ -126,15 +127,6 @@
 .chart-gradient__clear {
   stop-color: var(--chart-fill);
   stop-opacity: 0;
-}
-
-/* Заливка под линией (R-50) — нейтральная и бледнее заливки у коридора */
-.chart-gradient--depth {
-  --chart-fill: var(--color-neutral);
-}
-
-.chart-gradient--depth .chart-gradient__strong {
-  stop-opacity: var(--chart-depth-opacity);
 }
 
 /* Своя доля объёма у верха столбика: столбик гаснет к оси (R-12) */
@@ -205,46 +197,6 @@
   cursor: pointer;
 }
 
-/* Перекрестье наведённого интервала — под точками и подписями, мышь не ловит (R-50) */
-.chart-crosshair {
-  pointer-events: none;
-}
-
-.chart-guide {
-  stroke: var(--color-text-tertiary);
-  stroke-width: var(--divider-width);
-  stroke-dasharray: var(--space-1) var(--space-1);
-}
-
-/* Плашка значения — цвета зоны точки, как подпись значения; даты — нейтральная */
-.chart-crosshair__pill {
-  --pill: var(--color-neutral);
-}
-
-.chart-crosshair__pill--above {
-  --pill: var(--color-positive);
-}
-
-.chart-crosshair__pill--below {
-  --pill: var(--color-negative);
-}
-
-.chart-crosshair__pill--date {
-  --pill: var(--chart-pill-date);
-}
-
-/* Ореол цвета карточки отделяет плашку от подписей оси, на которые она легла */
-.chart-crosshair__plate {
-  fill: var(--pill);
-  stroke: var(--color-surface);
-  stroke-width: calc(var(--divider-width) * 2);
-}
-
-.chart-crosshair__label {
-  fill: var(--color-on-accent);
-  font: var(--type-axis);
-}
-
 /* Ореол цвета фона: подпись экстремума, которой пришлось лечь на линию, читается поверх неё */
 .chart-point-label {
   font: var(--type-axis);
@@ -300,3 +252,16 @@
   inset-block-start: calc(var(--tooltip-y) + var(--space-2));
   transform: none;
 }
+
+.chart-svg, .chart-timeline__svg { touch-action: none; user-select: none; }
+.chart-day-brush { fill: var(--row-selected); stroke: var(--color-border-strong); pointer-events: none; }
+.chart-timeline { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.chart-timeline__toolbar { display: flex; align-items: center; gap: var(--space-2); justify-content: space-between; }
+.chart-timeline__caption { color: var(--color-text-tertiary); font: var(--type-caption); }
+.chart-timeline__toolbar .chart-toggle { margin-inline-end: 0; }
+.chart-timeline__stage { height: 64px; min-width: 0; }
+.chart-timeline__svg { display: block; cursor: crosshair; }
+.chart-timeline__preview { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1; pointer-events: none; }
+.chart-timeline__window { fill: var(--row-selected); stroke: var(--color-border-strong); cursor: grab; }
+.chart-timeline__handle { fill: var(--color-text-secondary); cursor: ew-resize; }
+.chart-timeline__handle:focus-visible { outline: none; stroke: var(--color-text-strong); stroke-width: 2; }

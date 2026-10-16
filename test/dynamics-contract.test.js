@@ -82,10 +82,10 @@ test('DYN-10 series legend SHOULD stay in the right-hand Figma group', () => {
 /* Интервал выбирается наведением на его вертикаль, а не только на кружок точки */
 const hoversByColumn = (source) => {
   assert.match(source, /svgNode\('rect', 'chart-point-hit', \{ x: left, y: -MARGIN\.top, width: right - left, height: plot\.height \+ MARGIN\.top \}\)/);
-  assert.match(source, /svgNode\('line', 'chart-guide'/);
+  assert.doesNotMatch(source, /chart-crosshair|chart-guide/);
 };
 
-test('DYN-11 мишень точки — столбец во всю высоту графика с вертикалью наведения', () => {
+test('DYN-11 мишень точки — столбец во всю высоту графика с компактной подсказкой', () => {
   hoversByColumn(DYNAMICS);
 });
 
@@ -98,7 +98,7 @@ const leaveReturnsToFocus = (source) => {
   assert.match(source, /const focused = reveals\.get\(document\.activeElement\);\s*if \(focused\) \{\s*focused\(\);/);
 };
 
-test('DYN-12 уход мыши возвращает подсказку и вертикаль точке с фокусом', () => {
+test('DYN-12 уход мыши возвращает подсказку точке с фокусом', () => {
   leaveReturnsToFocus(DYNAMICS);
 });
 

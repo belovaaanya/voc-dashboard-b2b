@@ -111,8 +111,8 @@ export function damageOf(group, intervalSize) {
 /** Отклонение от ближайшей границы коридора по показанным значениям (`D-22`); внутри коридора — ноль. */
 export function planDeviation(value, plan) {
   const status = planStatus(value, plan);
-  if (status === BELOW_PLAN) return roundVoc(value) - roundVoc(plan.min);
-  if (status === ABOVE_PLAN) return roundVoc(value) - roundVoc(plan.max);
+  if (status === BELOW_PLAN) return roundVoc(roundVoc(value) - roundVoc(plan.min));
+  if (status === ABOVE_PLAN) return roundVoc(roundVoc(value) - roundVoc(plan.max));
   return status === null ? null : 0;
 }
 
@@ -138,6 +138,29 @@ function colourScale(values) {
   };
 }
 
+/** План: квантили ограничены расстоянием до насыщенных VOC 4,00 / 4,85. */
+function planColourScale(values, anchor) {
+  const sorted = values.filter(value => value > 0).sort((a, b) => a - b);
+  if (!sorted.length) return () => ({ strength: 0, muted: false });
+  const lower = sorted.length < 4 ? 0 : Math.min(quantile(sorted, HEATMAP_CUTOFF_QUANTILE), anchor * 0.5);
+  const upperQuantile = sorted.length < 4 ? sorted.at(-1) : quantile(sorted, HEATMAP_CAP_QUANTILE);
+  const upper = Math.min(anchor, Math.max(anchor * 0.5, lower + anchor * 0.25, upperQuantile));
+  return magnitude => {
+    if (magnitude < lower) return { strength: 0, muted: true };
+    const ratio = Math.min(1, Math.max(0, (magnitude - lower) / (upper - lower)));
+    return { strength: lower === 0 ? ratio : 0.25 + 0.75 * ratio, muted: false };
+  };
+}
+
+function planAnchor(columnPlans, negative) {
+  const distances = columnPlans.flatMap(plan => {
+    if (!Number.isFinite(plan?.min) || !Number.isFinite(plan?.max)) return [];
+    return [Math.max(0.01, negative ? roundVoc(plan.min) - 4 : 4.85 - roundVoc(plan.max))];
+  });
+  // Один anchor на знак: одинаковое показанное отклонение имеет одинаковый цвет во всех колонках.
+  return distances.length ? Math.min(...distances) : 1;
+}
+
 function highlightValues(heatmap, mode, columnPlans) {
   return heatmap.rows.map(({ cells }) => cells.map((cell, index) => {
     if (isBlankCell(heatmap, cell)) return null;
@@ -148,13 +171,17 @@ function highlightValues(heatmap, mode, columnPlans) {
   }));
 }
 
-/** J-13: Q75 cutoff / Q95 cap, separately per sign; calibration includes hidden rows. */
+/** Q75 / Q95 separately per sign; plan bounds saturation; calibration includes hidden rows. */
 export function highlightHeatmap(heatmap, mode, columnPlans = [], calibration = heatmap) {
   const measured = highlightValues(heatmap, mode, columnPlans);
   const values = highlightValues(calibration, mode, columnPlans).flat().filter(value => value !== null);
   const positiveIsBad = mode === HIGHLIGHT_SHARE || (mode === HIGHLIGHT_DAMAGE && heatmap.byCategory);
-  const negative = colourScale(values.map(value => -value));
-  const positive = colourScale(values);
+  const negative = mode === HIGHLIGHT_PLAN
+    ? planColourScale(values.map(value => -value), planAnchor(columnPlans, true))
+    : colourScale(values.map(value => -value));
+  const positive = mode === HIGHLIGHT_PLAN
+    ? planColourScale(values, planAnchor(columnPlans, false))
+    : colourScale(values);
   return measured.map(row => row.map(value => {
     if (value === null) return { tone: null, strength: 0, muted: false, value: null };
     if (positiveIsBad) {
