@@ -47,13 +47,13 @@ test('INS-7 rows SHOULD show date, rule type, slice and value without the agent 
   assert.match(source, /context\.state\.days\?\.length \? daysChip\(context\) : focus \? focusChip\(context\)/);
   assert.doesNotMatch(source, /ai:/, 'календарь не ставит пометку «Сделано с AI» (R-43)');
   assert.doesNotMatch(source, /sparkle|insight-row__comment/, 'строки комментария агента в календаре нет (R-43)');
-  assert.match(source, /slice\.length === 0 && !selectionDays\(context\.state\)\.length\) \{\s*block\.setHead\(\);/, 'пустой срез гасит шапку');
+  assert.match(source, /content\.append\(tabControls\(block, context\)/, 'три вкладки доступны и в пустом срезе');
   assert.match(source, /insight-row--\$\{event\.tone\}/, 'класс строки — тон, а не то, что считает трек');
   assert.match(CSS, /\.insight-row:hover/);
   assert.match(CSS, /\.insight-row:focus-visible/);
   assert.match(source, /statusDot\(text\.color, 'row'\)/, 'цвет точки — цвет типа события (R-43, C-04)');
   assert.match(source, /tag\(text\.title, text\.color\)/, 'тип события — тег своего цвета (R-43, C-04)');
-  assert.match(source, /delta\(\{[^}]*tone: text\.deltaTone/, 'дельта к прошлому дню — тоном своего знака (R-27)');
+  assert.doesNotMatch(source, /insight-row__delta/, 'J-20: дельты к прошлому дню в строке нет');
 });
 
 test('INS-8 anomalies MUST remain a kind inside Insights, not a separate block (D-16)', () => {

@@ -5,6 +5,7 @@
 
 import { normalizedDays } from './chart-selection.js';
 import { DIMENSIONS } from './dimensions.js';
+import { normalizeDetailEvent } from './detail-event.js';
 import { PRESETS } from './period.js';
 
 const PARAM_CHANNEL = 'channel';
@@ -36,6 +37,11 @@ export function readState(search = window.location.search) {
     if (values.length) filters[dimension.key] = values;
   }
   const local = {};
+  const detailEvent = normalizeDetailEvent({
+    channel: params.get('detail-channel'), dimension: params.get('detail-dimension'), key: params.get('detail-key'),
+    kind: params.get('detail-kind'),
+    days: (params.get('detail-days') ?? '').split(','),
+  });
   for (const id of LOCAL_PERIOD_BLOCKS) {
     const localPreset = params.get(`${id}-${PARAM_PRESET}`);
     const from = readDate(params, `${id}-${PARAM_FROM}`);
@@ -48,6 +54,8 @@ export function readState(search = window.location.search) {
     from: readDate(params, PARAM_FROM),
     to: readDate(params, PARAM_TO),
     focus: readDate(params, PARAM_FOCUS),
+    ...(params.get('cashback') === '0' ? { includeCashback: false } : {}),
+    ...(detailEvent ? { detailEvent } : {}),
     ...(params.has('days') ? { days: normalizedDays(params.get('days').split(',')) } : {}),
     filters,
     local,
@@ -61,6 +69,15 @@ export function toSearch(state) {
   if (state.from) params.set(PARAM_FROM, state.from);
   if (state.to) params.set(PARAM_TO, state.to);
   if (state.focus) params.set(PARAM_FOCUS, state.focus);
+  if (state.includeCashback === false) params.set('cashback', '0');
+  const detailEvent = normalizeDetailEvent(state.detailEvent);
+  if (detailEvent) {
+    params.set('detail-channel', detailEvent.channel);
+    params.set('detail-dimension', detailEvent.dimension);
+    params.set('detail-key', detailEvent.key);
+    params.set('detail-days', detailEvent.days.join(','));
+    if (detailEvent.kind) params.set('detail-kind', detailEvent.kind);
+  }
   const days = normalizedDays(state.days);
   if (days.length) params.set('days', days.join(','));
   for (const id of LOCAL_PERIOD_BLOCKS) {

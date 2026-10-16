@@ -99,8 +99,10 @@ INSIGHT_IMPORTANCE = ["high", "medium", "low"]
 # События календаря (R-39): пустой канал — событие всех каналов.
 ROLLOUTS_SHEET = "rollouts"
 ROLLOUT_COLUMNS = ["канал", "дата", "пользователей", "фича"]
+ROLLOUT_OPTIONAL_COLUMNS = ["версия приложения", "ос"]
 INCIDENTS_SHEET = "incidents"
 INCIDENT_COLUMNS = ["канал", "дата", "эффект", "описание"]
+INCIDENT_OPTIONAL_COLUMNS = ["продукт"]
 
 OPERATION_SEPARATOR = ";"
 
@@ -180,6 +182,8 @@ class RolloutRow:
     date: date | None
     users: object
     feature: str | None
+    app_version: str | None = None
+    os: str | None = None
 
 
 @dataclass(frozen=True)
@@ -189,6 +193,7 @@ class IncidentRow:
     date: date | None
     effect: object
     description: str | None
+    product: str | None = None
 
 
 @dataclass
@@ -373,10 +378,10 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
             insights.extend(_read_insights(sheet))
         elif name == ROLLOUTS_SHEET:
             _require_header(name, header, ROLLOUT_COLUMNS)
-            events[name].extend(RolloutRow(number, *cells) for number, cells in _read_events(sheet))
+            events[name].extend(RolloutRow(number, *cells) for number, cells in _read_events(sheet, ROLLOUT_OPTIONAL_COLUMNS))
         elif name == INCIDENTS_SHEET:
             _require_header(name, header, INCIDENT_COLUMNS)
-            events[name].extend(IncidentRow(number, *cells) for number, cells in _read_events(sheet))
+            events[name].extend(IncidentRow(number, *cells) for number, cells in _read_events(sheet, INCIDENT_OPTIONAL_COLUMNS))
         elif name.startswith(DICTIONARY_SHEET_PREFIX):
             _require_header(name, header, DICTIONARY_COLUMNS)
             channel = name[len(DICTIONARY_SHEET_PREFIX):].strip()
@@ -513,11 +518,22 @@ def _read_insights(sheet):
         )
 
 
-def _read_events(sheet):
-    """Строки раскаток и аварий: канал, дата, число как есть, необязательный текст."""
+def _read_events(sheet, optional_columns):
+    """Первые четыре поля прежние; необязательные атрибуты J-20 — по имени."""
+    header = _header(sheet)
+    positions = {}
+    for index, name in enumerate(header[4:], start=4):
+        key = name.casefold() if name else None
+        if key not in optional_columns:
+            continue
+        if key in positions:
+            raise SchemaError("event-duplicate-column: повтор необязательной колонки события")
+        positions[key] = index
     for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
         if row is None or all(cell is None for cell in row):
             continue
         cells = list(row) + [None] * (4 - len(row))
         channel = as_channel(cells[0]) or None
-        yield number, (channel, as_date(cells[1]), cells[2], as_text(cells[3]))
+        extra = tuple(as_text(row[positions[key]]) if key in positions and positions[key] < len(row) else None
+                      for key in optional_columns)
+        yield number, (channel, as_date(cells[1]), cells[2], as_text(cells[3]), *extra)

@@ -25,6 +25,14 @@
   --tone: var(--color-purple);
 }
 
+/* Палитра J-20 общая для трёх вкладок, область действия — календарь. */
+.insights .tone--positive { --tone: #2DDA93; }
+.insights .tone--mint { --tone: #85E294; }
+.insights .tone--yellow { --tone: #DBED99; }
+.insights .tone--orange { --tone: #FF933C; }
+.insights .tone--hot-orange { --tone: #FF5300; }
+.insights .tone--negative { --tone: #FF376B; }
+
 /* Тоны подсветки heatmap: точка легенды того же цвета, что рамка и край ячейки (D-45, D-46, J-15) */
 .tone--heat-bad {
   --tone: var(--color-negative);

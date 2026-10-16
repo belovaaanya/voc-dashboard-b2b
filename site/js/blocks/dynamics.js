@@ -331,7 +331,7 @@ function attachDayBrush(svg, plotGroup, context, series, points, plot, interacti
     const from = Math.min(drag.start, indexAt(event)), to = Math.max(drag.start, indexAt(event));
     if (interaction.suppressClick) {
       const days = dateRange(series[from].from, series[to].to);
-      context.setState({ ...context.state, focus: null, days: drag.added ? [...new Set([...selectionDays(context.state), ...days])].sort() : days });
+      context.setState({ ...context.state, focus: null, detailEvent: null, days: drag.added ? [...new Set([...selectionDays(context.state), ...days])].sort() : days });
     } else interaction.select?.(from, event);
     drag = null;
     brush.setAttribute('visibility', 'hidden');
@@ -386,8 +386,8 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
       const added = event.ctrlKey || event.metaKey;
       const focus = selected ? null : bucket.from;
       context.setState(added
-        ? { ...context.state, focus: null, days: toggleDays(selectionDays(context.state), days) }
-        : { ...context.state, focus, days: [] });
+        ? { ...context.state, focus: null, detailEvent: null, days: toggleDays(selectionDays(context.state), days) }
+        : { ...context.state, focus, days: [], detailEvent: null });
       block.element.querySelector(`[data-focus-date="${bucket.from}"]`)?.focus();
     };
     selections.set(index, select);

@@ -1,9 +1,11 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
 import { focusChip } from '../components/focus-chip.js';
+import { detailEventChip } from '../components/detail-event-chip.js';
+import { triggerChoices } from '../components/trigger-choices.js';
 import { tag } from '../components/tag.js';
 import { toggleSelectedValue } from '../controls.js';
 import { element, withFullLabel } from '../dom.js';
-import { focusedRows } from '../focus.js';
+import { detailRows } from '../detail-event.js';
 import { formatCount, formatDate } from '../format.js';
 import { icon } from '../icons.js';
 import { bindPopover } from '../popover.js';
@@ -19,31 +21,33 @@ const PAGE_SIZE = 20;
 let tableQuery = '';
 let tableFilters = {};
 
-const joined = (values) => values.length ? values.join(' · ') : NONE;
+const joined = (values = []) => values.length ? values.join(' · ') : NONE;
 
-/* Порядок и состав — D-17; `filter` — ключ фильтра по значению из verbatim.js */
+/* Порядок и состав — J-21; `filter` — ключ фильтра по значению из verbatim.js. */
 const COLUMNS = [
   { key: 'date', label: 'Дата', text: (row) => formatDate(row.date) },
   { key: 'segment', label: 'Сегмент', filter: 'segment', text: (row) => row.segment ?? NONE },
-  { key: 'triggers', label: 'Триггер', filter: 'triggers', text: (row) => joined(row.triggers) },
-  { key: 'cps', label: 'КП', filter: 'cps', text: (row) => joined(row.cps) },
-  { key: 'domain', label: 'ФО', filter: 'domain', text: (row) => row.domain ?? NONE },
   { key: 'role', label: 'Роль', filter: 'role', text: (row) => row.role ?? NONE },
-  { key: 'categoryGroup', label: 'Группа негатива', filter: 'categoryGroup', text: (row) => row.categoryGroup ?? NONE },
-  { key: 'category', label: 'Категория негатива', filter: 'category', text: (row) => row.category ?? NONE },
+  { key: 'cps', label: 'Дирекция', filter: 'cps', text: (row) => joined(row.cps) },
+  { key: 'products', label: 'Продукт', filter: 'products', text: (row) => joined(row.products) },
+  { key: 'triggers', label: 'Триггер', filter: 'triggers', text: (row) => joined(row.triggers) },
+  { key: 'categoryGroup', label: 'ДКО: группа негатива', filter: 'categoryGroup', text: (row) => row.categoryGroup ?? NONE },
+  { key: 'category', label: 'ДКО: категория негатива', filter: 'category', text: (row) => row.category ?? NONE },
   { key: 'os', label: 'ОС', filter: 'os', text: (row) => row.os ?? NONE },
   { key: 'appVersion', label: 'Версия приложения', filter: 'appVersion', text: (row) => row.appVersion ?? NONE },
   { key: 'rating', label: 'Оценка', filter: 'rating', text: (row) => String(row.rating) },
   { key: 'comment', label: 'Комментарий', text: (row) => row.comment ?? NONE },
-  { key: 'expertise', label: 'Экспертиза ОСЛК', text: (row) => row.expertise ?? NONE },
+  { key: 'expertise', label: 'Экспертиза УИУКО', text: (row) => row.expertise ?? NONE },
+  { key: 'domain', label: 'ФО', filter: 'domain', text: (row) => row.domain ?? NONE },
+  { key: 'problemType', label: 'Тип проблемы', filter: 'problemType', text: (row) => row.problemType ?? NONE },
+  { key: 'problem', label: 'Проблема', filter: 'problem', text: (row) => row.problem ?? NONE },
 ];
 
 export const COLUMN_LABELS = COLUMNS.map(({ label }) => label);
 
-/* Столбец, пустой во всей выборке (ОС и версия вне АБМ), не показывается: ему нечего сказать */
-export function visibleColumns(rows) {
-  return COLUMNS.filter((column) => !column.filter || column.key === 'rating'
-    || verbatimFilterOptions(rows, column.filter).length > 0);
+/* J-21: пустые столбцы сохраняются; только версия приложения зависит от выбранного канала. */
+export function visibleColumns(rows, channel = rows.find((row) => row.channel)?.channel) {
+  return COLUMNS.filter((column) => column.key !== 'appVersion' || channel === 'АБМ');
 }
 
 /* Popover живёт вне scroll-контейнера таблицы, иначе его обрезает overflow: встаёт под своим заголовком, не выходя за карточку и окно */
@@ -75,7 +79,7 @@ function keepFocusAround(panel, trigger) {
 }
 
 /* Заголовок колонки — сам фильтр (как фильтры шапки): подпись, число выбранных и стрелка; выбор — чекбоксами */
-function filterHeader(column, options, host, onChange) {
+function filterHeader(column, options, host, onChange, context) {
   const selected = tableFilters[column.filter] ?? [];
   let draft = [...selected];
   const trigger = element('button', 'verbatim-head__trigger');
@@ -91,9 +95,12 @@ function filterHeader(column, options, host, onChange) {
   panel.id = `verbatim-filter-${column.filter}`;
   panel.setAttribute('aria-label', `Фильтр: ${column.label}`);
   panel.append(element('h2', 'control-popover__title', column.label));
-  const choices = element('fieldset', 'control-popover__choices');
-  choices.append(element('legend', 'visually-hidden', column.label));
-  for (const [index, value] of options.entries()) {
+  const choices = column.filter === 'triggers' ? triggerChoices({
+    options, selected, label: context.label, reference: context.reference, channel: context.state.channel ?? context.slice[0]?.channel,
+    onChange: (values) => { draft = values; },
+  }) : element('fieldset', 'control-popover__choices');
+  if (column.filter !== 'triggers') choices.append(element('legend', 'visually-hidden', column.label));
+  for (const [index, value] of (column.filter === 'triggers' ? [] : options).entries()) {
     const option = element('label', 'control-popover__option');
     const input = element('input', 'control-popover__checkbox');
     input.type = 'checkbox';
@@ -135,7 +142,7 @@ function filterHeader(column, options, host, onChange) {
   return { cell, panel, trigger, close };
 }
 
-function tableHead(columns, rows, host, onFilter) {
+function tableHead(columns, rows, host, onFilter, context) {
   const head = element('thead');
   const titles = element('tr');
   const panels = [];
@@ -144,7 +151,7 @@ function tableHead(columns, rows, host, onFilter) {
   for (const column of columns) {
     const th = element('th', `verbatim-table__col--${column.key}`);
     if (column.filter) {
-      const { cell, panel, trigger, close } = filterHeader(column, verbatimFilterOptions(rows, column.filter), host, onFilter);
+      const { cell, panel, trigger, close } = filterHeader(column, verbatimFilterOptions(rows, column.filter), host, onFilter, context);
       th.append(cell);
       panels.push(panel);
       closers.push(close);
@@ -191,8 +198,10 @@ export function tableCounter(shown, total) {
 }
 
 /* Выбор, которого нет в новой выборке (сменили канал или период), снимается: иначе таблица пуста без видимой причины */
-function keepReachableFilters(rows) {
+function keepReachableFilters(rows, columns) {
+  const visible = new Set(columns.map(({ filter }) => filter).filter(Boolean));
   tableFilters = Object.fromEntries(Object.entries(tableFilters)
+    .filter(([key]) => visible.has(key))
     .map(([key, values]) => [key, values.filter((value) => verbatimFilterOptions(rows, key).includes(value))])
     .filter(([, values]) => values.length));
 }
@@ -201,13 +210,13 @@ function keepReachableFilters(rows) {
 /* Выбранная дата сужает таблицу до своего дня (R-41); global period в шапке не меняется */
 export function renderVerbatimTable(block, context) {
   const { focus } = context.state;
-  const chip = focus ? focusChip(context) : null;
+  const chip = detailEventChip(context) ?? (focus ? focusChip(context) : null);
   block.setHead({ controls: chip });
   if (context.slice.length === 0 && !focus) {
     block.setState(EMPTY);
     return;
   }
-  const rows = focusedRows(context);
+  const rows = detailRows(context);
   if (context.verbatim.status === 'idle') context.requestVerbatim();
   if (context.verbatim.status === 'idle' || context.verbatim.status === 'loading') {
     block.setState(LOADING);
@@ -220,11 +229,12 @@ export function renderVerbatimTable(block, context) {
 
   const allRows = buildVerbatimRows(rows, context.verbatim.data, context.reference);
   if (!allRows.length) {
-    block.setContent(element('p', 'state__title', focus ? `За ${formatDate(focus)} нет комментариев и экспертизы` : 'В выбранном срезе нет комментариев и экспертизы'));
+    block.setContent(element('p', 'state__title', context.state.detailEvent ? 'По выбранному событию нет комментариев и экспертизы'
+      : focus ? `За ${formatDate(focus)} нет комментариев и экспертизы` : 'В выбранном срезе нет комментариев и экспертизы'));
     return;
   }
-  keepReachableFilters(allRows);
-  const columns = visibleColumns(allRows);
+  const columns = visibleColumns(allRows, context.state.channel);
+  keepReachableFilters(allRows, columns);
   const { search, input } = searchControl();
   block.setHead({ controls: [chip, search].filter(Boolean) });
 
@@ -249,7 +259,7 @@ export function renderVerbatimTable(block, context) {
       shown = PAGE_SIZE;
       paintHead().get(key)?.focus();
       paint();
-    });
+    }, context);
     table.replaceChildren(head, body);
     popovers.replaceChildren(...panels);
     closeAll = () => closers.forEach((close) => close());

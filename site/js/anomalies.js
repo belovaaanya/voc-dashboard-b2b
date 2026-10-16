@@ -135,12 +135,16 @@ export function detectAnomalies({
   dataEnd = latestDate(rows),
   tracks = ANOMALY_TRACKS,
   window,
+  includeWeekends = false,
 }) {
   const end = dataEnd < period.to ? dataEnd : period.to;
   const dated = rows.filter(({ appeal_date: date }) => date <= end);
   if (dated.length === 0 || end < period.from) return [];
 
-  const days = workingDays(earliestDate(dated), end);
+  /* J-20: opt-in только для выходных календаря; таблица агента сохраняет рабочие дни. */
+  const days = includeWeekends
+    ? buildTimeSeries([], { from: earliestDate(dated), to: end }, 'day').map(({ from }) => from)
+    : workingDays(earliestDate(dated), end);
   const rowsByDay = new Map(days.map((day) => [day, []]));
   for (const row of dated) rowsByDay.get(row.appeal_date)?.push(row);
   const rowIndex = new Map(dated.map((row, index) => [row, index]));

@@ -15,6 +15,10 @@ import { SOURCE_FIXTURE } from './loader.js';
 import { bindPopover } from './popover.js';
 import { periodPicker } from './components/period-picker.js';
 import { segmented } from './components/segmented.js';
+import { triggerChoices } from './components/trigger-choices.js';
+
+/* J-21: композиция шапки не меняет полный набор измерений расчётов и URL. */
+const HEADER_DIMENSIONS = ['segment', 'role', 'cp', 'product', 'trigger', 'os'];
 
 export function renderChannels(channels, state, label, onChange) {
   return segmented({
@@ -63,7 +67,7 @@ function periodControl(period, manifestPeriod, onChange) {
   });
 }
 
-function filterControl(dimension, state, label, onChange) {
+function filterControl(dimension, state, label, onChange, reference) {
   const item = element('div', 'filters__item');
   const selected = state.filters?.[dimension.key] ?? [];
   let draft = [...selected];
@@ -79,21 +83,30 @@ function filterControl(dimension, state, label, onChange) {
   panel.setAttribute('aria-label', `Фильтр: ${dimension.title}`);
   panel.append(element('h2', 'control-popover__title', dimension.title));
 
-  const choices = element('fieldset', 'control-popover__choices');
-  const legend = element('legend', 'visually-hidden', dimension.title);
-  choices.append(legend);
-  for (const [index, value] of dimension.options.entries()) {
-    const option = element('label', 'control-popover__option');
-    const input = element('input', 'control-popover__checkbox');
-    input.type = 'checkbox';
-    input.value = value;
-    input.checked = selected.includes(value);
-    input.id = `filter-${dimension.key}-${index}`;
-    input.addEventListener('change', () => {
-      draft = toggleSelectedValue(draft, value);
-    });
-    option.append(input, element('span', null, label(dimension.key, value)));
-    choices.append(option);
+  const choices = dimension.key === 'trigger' ? triggerChoices({
+    options: dimension.options,
+    selected,
+    label,
+    reference,
+    channel: state.channel,
+    onChange: (values) => { draft = values; },
+  }) : element('fieldset', 'control-popover__choices');
+  if (dimension.key !== 'trigger') {
+    const legend = element('legend', 'visually-hidden', dimension.title);
+    choices.append(legend);
+    for (const [index, value] of dimension.options.entries()) {
+      const option = element('label', 'control-popover__option');
+      const input = element('input', 'control-popover__checkbox');
+      input.type = 'checkbox';
+      input.value = value;
+      input.checked = selected.includes(value);
+      input.id = `filter-${dimension.key}-${index}`;
+      input.addEventListener('change', () => {
+        draft = toggleSelectedValue(draft, value);
+      });
+      option.append(input, element('span', null, label(dimension.key, value)));
+      choices.append(option);
+    }
   }
   panel.append(choices);
 
@@ -104,11 +117,11 @@ function filterControl(dimension, state, label, onChange) {
   apply.type = 'button';
   let close;
   reset.addEventListener('click', () => {
-    close();
+    close(true);
     onChange(dimension.key, []);
   });
   apply.addEventListener('click', () => {
-    close();
+    close(true);
     onChange(dimension.key, draft);
   });
   actions.append(reset, apply);
@@ -134,13 +147,15 @@ function filterControl(dimension, state, label, onChange) {
   return item;
 }
 
-function renderFilters(dimensions, state, label, period, manifestPeriod, onPeriodChange, onFilterChange) {
+function renderFilters(dimensions, state, label, period, manifestPeriod, onPeriodChange, onFilterChange, reference) {
   const bar = element('div', 'filters');
   bar.append(periodControl(period, manifestPeriod, onPeriodChange));
 
-  for (const dimension of dimensions) {
+  for (const key of HEADER_DIMENSIONS) {
+    const dimension = dimensions.find((candidate) => candidate.key === key);
+    if (!dimension) continue;
     bar.append(renderDivider());
-    bar.append(filterControl(dimension, state, label, onFilterChange));
+    bar.append(filterControl(dimension, state, label, onFilterChange, reference));
   }
   return bar;
 }
@@ -172,6 +187,8 @@ export function renderHeader(host, context) {
     onChannelChange,
     onPeriodChange,
     onFilterChange,
+    reference,
+    onCashbackChange,
   } = context;
 
   const head = element('header', 'shell-head');
@@ -180,11 +197,19 @@ export function renderHeader(host, context) {
   bar.append(renderChannels(channels, state, label, onChannelChange));
   /* Период — тот же разрешённый период, по которому считают карточки: иначе шапка и цифры расходятся */
   bar.append(
-    renderFilters(dimensions, state, label, period, manifest.period, onPeriodChange, onFilterChange),
+    renderFilters(dimensions, state, label, period, manifest.period, onPeriodChange, onFilterChange, reference),
   );
   head.append(bar);
 
   const meta = element('div', 'shell-head__meta');
+  const cashbackLabel = element('label', 'shell-head__cashback');
+  const cashback = element('input', 'control-popover__checkbox');
+  cashback.type = 'checkbox';
+  cashback.dataset.action = 'cashback';
+  cashback.checked = state.includeCashback !== false;
+  cashback.addEventListener('change', () => onCashbackChange?.(cashback.checked));
+  cashbackLabel.append(cashback, element('span', null, 'С кэшбеком'));
+  meta.append(cashbackLabel);
   meta.append(renderSource(source, dataError));
   /* Дата актуальности — из манифеста (D-35) */
   meta.append(element('span', null, `Данные актуальны на ${formatBuildTime(manifest.generated_at)}`));
@@ -200,8 +225,10 @@ export function renderHeader(host, context) {
   /* Перерисовка шапки не выбрасывает фокус клавиатуры в начало страницы: он остаётся на фильтре, который менялся */
   const focused = host.contains(document.activeElement) ? document.activeElement : null;
   const focusedDimension = focused?.dataset.dimension ?? focused?.dataset.clears;
+  const focusedCashback = focused?.dataset.action === 'cashback';
   host.replaceChildren(head);
-  if (focusedDimension) {
+  if (focusedCashback) cashback.focus();
+  else if (focusedDimension) {
     [...head.querySelectorAll('.filters__control')].find((control) => control.dataset.dimension === focusedDimension)?.focus();
   }
 }

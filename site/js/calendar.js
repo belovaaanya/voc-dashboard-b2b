@@ -7,6 +7,8 @@ import { COMPLAINT_SUBJECT, CRITICAL, NEGATIVE, NEUTRAL, POSITIVE, anomalySubjec
 export const ANOMALY_EVENT = 'anomaly';
 export const ROLLOUT_EVENT = 'rollout';
 export const INCIDENT_EVENT = 'incident';
+/* Аварии из incidents и расчётные инциденты — разные виды. */
+export const SUSTAINED_EVENT = 'sustained-incident';
 
 /* Цвет события — тон точки и тега; красный и зелёный — тоны негатива и позитива каркаса */
 export const RED = 'negative';
@@ -31,8 +33,13 @@ export function compactCount(value) {
 
 /** Тип события по правилу заказчика (R-43, R-51): подпись тега и цвет; у роста числа оценок типа нет — `null`. */
 export function eventType(event) {
+  if (event.kind === SUSTAINED_EVENT) return { label: 'Инцидент', color: RED };
   if (event.kind === INCIDENT_EVENT) return { label: 'Авария', color: RED };
-  if (event.kind === ROLLOUT_EVENT) return { label: `Раскатка фичи ${compactCount(event.users)}`, color: PURPLE };
+  if (event.kind === ROLLOUT_EVENT) return { label: 'Раскатка', color: GREEN };
+  if (event.calendar) {
+    const color = { above: 'mint', in: 'yellow', below: 'hot-orange' }[event.planStatus] ?? ORANGE;
+    return { label: event.planStatus === 'below' ? 'Снижение VOC ниже плана' : 'Снижение VOC', color };
+  }
   if (event.metric === VOC_METRIC) {
     if (event.direction === ABOVE) return { label: 'Рост VOC', color: GREEN };
     if (event.severity !== CRITICAL) return { label: 'Снижение VOC', color: ORANGE };
@@ -109,10 +116,12 @@ export function channelEvents(reference, { channel, period }) {
   const rollouts = (reference?.rollouts ?? []).filter(inScope).map((item) => ({
     kind: ROLLOUT_EVENT, date: item.date, from: item.date, days: [item.date], channel: item.channel,
     users: item.users, feature: item.feature ?? null, tone: NEUTRAL, severity: null,
+    app_version: item.app_version ?? null, os: item.os ?? null,
   }));
   const incidents = (reference?.incidents ?? []).filter(inScope).map((item) => ({
     kind: INCIDENT_EVENT, date: item.date, from: item.date, days: [item.date], channel: item.channel,
     effect: item.effect, description: item.description ?? null, tone: NEGATIVE, severity: CRITICAL,
+    product: item.product ?? null,
   }));
   return [...incidents, ...rollouts];
 }
@@ -135,10 +144,12 @@ function withinRank(left, right) {
   return Math.abs(right.deviation ?? 0) - Math.abs(left.deviation ?? 0) || compareAnomalies(left, right);
 }
 
-const KIND_ORDER = { [INCIDENT_EVENT]: 0, [ROLLOUT_EVENT]: 1, [ANOMALY_EVENT]: 2 };
+const KIND_ORDER = { [INCIDENT_EVENT]: 0, [ROLLOUT_EVENT]: 1, [ANOMALY_EVENT]: 2, [SUSTAINED_EVENT]: 3 };
 
-export function sortEvents(events, mode = 'influence') {
+export function sortEvents(events, mode = 'chronology') {
   const copy = [...events];
+  if (mode === 'duration') return copy.sort((left, right) =>
+    right.streak - left.streak || right.date.localeCompare(left.date) || String(left.key).localeCompare(String(right.key), 'ru'));
   if (mode === 'influence') {
     return copy.sort((left, right) =>
       influenceRank(left) - influenceRank(right) || withinRank(left, right) || right.date.localeCompare(left.date));

@@ -53,8 +53,8 @@ export const DIMENSIONS = [
   },
   {
     key: 'cp',
-    title: 'КП',
-    allCaption: 'Все КП',
+    title: 'Дирекции',
+    allCaption: 'Все дирекции',
     values: (row, reference) => viaReference(row, reference, 'kp'),
   },
   {
@@ -77,8 +77,8 @@ export const DIMENSIONS = [
   },
   {
     key: 'os',
-    title: 'ОС',
-    allCaption: 'Все ОС',
+    title: 'Опер.система',
+    allCaption: 'Все опер.системы',
     values: (row) => [osName(row.device_os)],
   },
 ];

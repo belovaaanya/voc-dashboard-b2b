@@ -280,9 +280,9 @@ test('INS-8 repeated renders of one slice SHOULD reuse the computed list, a new 
   assert.notEqual(insightsOf(contextFor({}, [...exportRows])), first, 'другая выгрузка — другой кэш');
 });
 
-test('INS-9 empty list SHOULD say why: weekends only, too little history, or a calm period', () => {
+test('INS-9 empty list SHOULD distinguish no ratings, too little history, or a calm period', () => {
   const titleFor = (slicePeriod, rows = exportRows) => noAnomaliesText(contextFor({}, rows, slicePeriod))[0];
-  assert.equal(titleFor(customPeriod('2026-05-02', '2026-05-03')), 'Нет рабочих дней в выгрузке');
+  assert.equal(titleFor(customPeriod('2026-05-02', '2026-05-03')), 'Нет оценок в периоде');
   assert.equal(titleFor(customPeriod('2026-04-17', '2026-04-20')), 'Мало истории', 'окно первых дней выгрузки ещё пусто');
 
   const calm = history.flatMap((date) => [rating({ appeal_date: date, mark: 5 }), rating({ appeal_date: date, mark: 4, segment: 'СБ' })]);

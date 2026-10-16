@@ -60,7 +60,7 @@ test('J-11 highlighting keeps expanded rows; changing period, filter, cut or foc
   more(block).dispatch('click');
   selectTab(block, 'Подсветка тепловой карты', 'Damage');
   assert.equal(names(block).length, 20);
-  for (const cut of ['Продукты', 'КП', 'ДКО']) {
+  for (const cut of ['Продукты', 'Дирекции', 'ДКО']) {
     selectTab(block, 'Разрез антидрайверов', cut);
     assert.equal(names(block).length, 10);
     more(block).dispatch('click');

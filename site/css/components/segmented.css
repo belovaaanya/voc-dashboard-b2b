@@ -14,6 +14,17 @@
   background: var(--control-surface);
 }
 
+/* J-20: три вкладки заполняют ширину рейла календаря. */
+.segmented.insights__tabs {
+  align-self: stretch;
+  width: auto;
+}
+
+.insights__tabs .segmented__tab {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .segmented__tab {
   display: inline-flex;
   flex-direction: column;

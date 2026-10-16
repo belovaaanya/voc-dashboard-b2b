@@ -1,0 +1,75 @@
+/** J-20: календарный поток отделён от таблицы аномалий и входа LLM. */
+import {
+  ANOMALY_TRACKS, BELOW, VOC_METRIC, MIN_EVENT_RATINGS,
+  detectAnomalies, distinctAnomalies, earliestDate, latestDate, isWorkingDay, measureEvents, workingDays,
+} from './anomalies.js';
+import { breakdown, UNLABELLED } from './breakdown.js';
+import { ANOMALY_EVENT, SUSTAINED_EVENT, collapseSeries, sortEvents } from './calendar.js';
+import { CRITICAL, NEGATIVE, describeAnomaly } from './insights.js';
+import { planFor, BELOW_PLAN } from './plan.js';
+
+const VOC_TRACKS = ANOMALY_TRACKS.filter(({ metric }) => metric === VOC_METRIC);
+export const INCIDENT_MIN_DAYS = 3;
+export const INCIDENT_PLAN_GAP = 0.05;
+export const INCIDENT_TOP_TRIGGERS = 15;
+
+/** Будни сравниваются с рабочими датами, выходные — с календарными; пропуски не расширяют окно. */
+export function calendarAnomalies({ rows, reference, period, channel, filters = {}, dataEnd = latestDate(rows), minimumRatings = MIN_EVENT_RATINGS }) {
+  if (!rows.length) return [];
+  const historyPeriod = { from: earliestDate(rows), to: period.to };
+  const detect = (includeWeekends) => measureEvents({
+    anomalies: distinctAnomalies(detectAnomalies({
+      rows, reference, period: historyPeriod, channel, filters, dataEnd, tracks: VOC_TRACKS, includeWeekends,
+    })).filter(({ date, direction }) => direction === BELOW && isWorkingDay(date) !== includeWeekends),
+    rows, period, reference, minimumRatings,
+  }).map((anomaly) => ({ ...describeAnomaly(anomaly), calendar: true, windowKind: includeWeekends ? 'calendar' : 'working' }));
+  const weekdays = collapseSeries(detect(false), period);
+  // У выходного другое окно; не соединяем его с серией по рабочим окнам.
+  const weekends = detect(true).filter(({ date }) => date >= period.from).map((anomaly) => ({
+    ...anomaly, kind: ANOMALY_EVENT, from: anomaly.date, days: [anomaly.date], streak: 1,
+    belowPlanDays: anomaly.planStatus === BELOW_PLAN ? 1 : 0, startsBeforePeriod: false,
+  }));
+  return sortEvents([...weekdays, ...weekends]);
+}
+
+/** Top15 фиксируется по всему выбранному периоду, не по отдельному дню или истории серии. */
+export function detectIncidents({ rows, reference, period, rankingPeriod = period, channel, dataEnd = latestDate(rows) }) {
+  if (!rows.length) return [];
+  const project = (row) => row.operations ?? [];
+  const ranked = breakdown(rows.filter(({ appeal_date }) => appeal_date >= rankingPeriod.from && appeal_date <= rankingPeriod.to), project)
+    .filter(({ key }) => key !== UNLABELLED)
+    .sort((a, b) => b.mentions - a.mentions || String(a.key).localeCompare(String(b.key), 'ru'))
+    .slice(0, INCIDENT_TOP_TRIGGERS);
+  const end = dataEnd < period.to ? dataEnd : period.to;
+  const days = workingDays(earliestDate(rows), end);
+  const byDay = new Map(days.map((date) => [date, []]));
+  for (const row of rows) byDay.get(row.appeal_date)?.push(row);
+  const groups = new Map(days.map((date) => [date, new Map(breakdown(byDay.get(date), project).map((group) => [group.key, group]))]));
+  const plans = new Map(days.map((date) => [date, planFor(reference?.plan, { channel, from: date, to: date })]));
+  const events = [];
+  for (const { key, mentions: periodRatings } of ranked) {
+    let run = [];
+    const flush = () => {
+      if (run.length >= INCIDENT_MIN_DAYS && run.at(-1).date >= period.from) {
+        const last = run.at(-1);
+        events.push({
+          kind: SUSTAINED_EVENT, channel, dimension: 'trigger', key, metric: VOC_METRIC, direction: BELOW,
+          from: run[0].date, date: last.date, days: run.map(({ date }) => date), streak: run.length,
+          startsBeforePeriod: run[0].date < period.from, periodRatings,
+          value: last.group.voc, dayVoc: last.group.voc, ratings: last.group.mentions,
+          plan: last.plan, planStatus: BELOW_PLAN, planGap: last.plan.min - last.group.voc,
+          tone: NEGATIVE, severity: CRITICAL,
+        });
+      }
+      run = [];
+    };
+    for (const date of days) {
+      const group = groups.get(date).get(key);
+      const plan = plans.get(date);
+      if (group && plan && plan.min - group.voc > INCIDENT_PLAN_GAP + 1e-9) run.push({ date, group, plan });
+      else flush();
+    }
+    flush();
+  }
+  return sortEvents(events, 'duration');
+}

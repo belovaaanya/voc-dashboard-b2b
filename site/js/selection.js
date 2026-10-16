@@ -1,4 +1,5 @@
 import { customPeriod, previousPeriod } from './period.js';
+import { dashboardRows } from './cashback.js';
 
 function matchesFilters(row, state, dimensions, reference) {
   for (const dimension of dimensions) {
@@ -32,10 +33,11 @@ export function createSelector({ rows, state, period: globalPeriod, dimensions, 
     const period = selectedPeriod(overrides, globalPeriod);
     const previous = previousPeriod(period);
     const selectedState = { ...state, ...overrides, from: period.from, to: period.to };
+    const eligible = dashboardRows(rows, selectedState, reference);
 
     return {
-      rows: sliceRows(rows, selectedState, period, dimensions, reference),
-      previous: sliceRows(rows, selectedState, previous, dimensions, reference),
+      rows: sliceRows(eligible, selectedState, period, dimensions, reference),
+      previous: sliceRows(eligible, selectedState, previous, dimensions, reference),
       period,
       previousPeriod: previous,
     };

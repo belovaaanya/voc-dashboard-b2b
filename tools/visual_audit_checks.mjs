@@ -244,6 +244,8 @@ export function auditStates(period, channel) {
   const custom = (from, to, extra = '') => `?channel=${encodeURIComponent(channel)}&preset=custom&from=${from}&to=${to}${extra}`;
   return [
     { name: 'default', query: '' },
+    { name: 'calendar-events', query: '', clicks: [{ text: 'События', within: '.card--insights' }] },
+    { name: 'calendar-incidents', query: '', clicks: [{ text: 'Инциденты', within: '.card--insights' }] },
     { name: 'small-sample', query: custom(period.from, period.to, `&segment=${encodeURIComponent('КИБ')}`) },
     { name: 'selected-days', query: '?days=2026-05-19,2026-05-21' },
     { name: 'timeline-local', query: '?dynamics-preset=custom&dynamics-from=2026-04-01&dynamics-to=2026-04-30' },

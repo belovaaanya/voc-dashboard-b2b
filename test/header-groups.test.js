@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeElement, installFakeDocument } from './fake-dom.js';
+import { DIMENSIONS, channelDimensions } from '../site/js/dimensions.js';
+import { renderHeader } from '../site/js/header.js';
+
+installFakeDocument();
+const period = { from: '2026-05-01', to: '2026-05-31' };
+const reference = { operations: { A: { one: { product: 'Product A', kp: 'Direction' }, two: { product: 'Product A', kp: 'Direction' } } } };
+const rows = [{ channel: 'A', segment: 'S', role: 'R', operations: ['one', 'two'], domain: 'Domain', device_os: 'ios' }];
+const label = (dimension, value) => `${dimension}:${value}`;
+function render(overrides = {}, host = new FakeElement('div')) {
+  const context = {
+    channels: ['A'], dimensions: channelDimensions(rows, 'A', reference), state: { channel: 'A', filters: {} },
+    period, label, reference, manifest: { period, generated_at: '2026-06-01T00:00:00Z' },
+    source: 'data', rowsInSlice: 1, onChannelChange() {}, onPeriodChange() {}, onFilterChange() {}, ...overrides,
+  };
+  renderHeader(host, context);
+  return { host, context };
+}
+
+test('J-21 header orders supported filters independently and hides domain without removing its data contract', () => {
+  const { host } = render();
+  assert.deepEqual(host.querySelectorAll('.filters__control').map((node) => node.dataset.dimension).filter(Boolean), ['segment', 'role', 'cp', 'product', 'trigger', 'os']);
+  assert.ok(channelDimensions(rows, 'A', reference).some(({ key }) => key === 'domain'));
+  assert.ok(DIMENSIONS.some(({ key }) => key === 'domain'));
+  assert.equal(host.querySelector('#filter-cp-popover').querySelector('.control-popover__title').textContent, 'Дирекции');
+  assert.equal(host.querySelector('#filter-os-popover').querySelector('.control-popover__title').textContent, 'Опер.система');
+  assert.ok(host.textContent.includes('Все дирекции'));
+  assert.ok(host.textContent.includes('Все опер.системы'));
+});
+
+test('J-21 header cashback checkbox defaults on, reports native state and retains focus after rerender', () => {
+  const changes = [];
+  const { host, context } = render({ onCashbackChange: (checked) => changes.push(checked) });
+  const checkbox = host.querySelectorAll('.control-popover__checkbox').find((node) => node.dataset.action === 'cashback');
+  assert.ok(checkbox, 'cashback native checkbox must be present');
+  assert.equal(checkbox.type, 'checkbox');
+  assert.equal(checkbox.checked, true);
+  assert.equal(checkbox.parentElement.textContent, 'С кэшбеком');
+  assert.ok(host.querySelector('.shell-head__meta').contains(checkbox));
+  checkbox.focus();
+  checkbox.checked = false;
+  checkbox.dispatch('change');
+  assert.deepEqual(changes, [false]);
+  renderHeader(host, { ...context, state: { ...context.state, includeCashback: false } });
+  assert.equal(document.activeElement.dataset.action, 'cashback');
+  assert.equal(document.activeElement.checked, false);
+  assert.ok(host.contains(document.activeElement));
+});
+
+test('J-21 trigger product selection stays a draft until Apply; Escape and Reset preserve existing popover behavior', () => {
+  const changes = [];
+  const { host } = render({ onFilterChange: (...args) => changes.push(args) });
+  const panel = host.querySelector('#filter-trigger-popover');
+  const product = panel.querySelector('.trigger-choices__product-checkbox');
+  assert.ok(product, 'trigger filter should use grouped choices');
+  const trigger = host.querySelectorAll('.filters__control').find((node) => node.dataset.dimension === 'trigger');
+  trigger.dispatch('click');
+  product.checked = true;
+  product.dispatch('change');
+  assert.deepEqual(changes, []);
+  panel.parentElement.dispatch('keydown', { key: 'Escape', stopPropagation() {} });
+  assert.equal(panel.hidden, true);
+  assert.equal(document.activeElement, trigger);
+  assert.deepEqual(changes, []);
+  trigger.dispatch('click');
+  panel.querySelector('.control-popover__apply').dispatch('click');
+  assert.deepEqual(changes, [['trigger', ['one', 'two']]]);
+  trigger.dispatch('click');
+  panel.querySelector('.control-popover__reset').dispatch('click');
+  assert.deepEqual(changes, [['trigger', ['one', 'two']], ['trigger', []]]);
+  assert.equal(panel.hidden, true);
+});
+
+for (const action of ['apply', 'reset']) {
+  test(`J-21 header ${action} returns keyboard focus to its filter after synchronous rerender`, () => {
+    const host = new FakeElement('div');
+    const { context } = render({
+      state: { channel: 'A', filters: { trigger: ['one'] } },
+      onFilterChange(key, values) {
+        context.state = { ...context.state, filters: { ...context.state.filters, [key]: values } };
+        renderHeader(host, context);
+      },
+    }, host);
+    const trigger = host.querySelectorAll('.filters__control').find((node) => node.dataset.dimension === 'trigger');
+    trigger.dispatch('click');
+    const panel = host.querySelector('#filter-trigger-popover');
+    if (action === 'apply') {
+      const product = panel.querySelector('.trigger-choices__product-checkbox');
+      product.checked = true;
+      product.dispatch('change');
+    }
+    const button = panel.querySelector(`.control-popover__${action}`);
+    button.focus();
+    button.dispatch('click');
+    assert.ok(host.contains(document.activeElement), 'focus must remain in the new header');
+    assert.equal(document.activeElement.dataset.dimension, 'trigger');
+    assert.notEqual(document.activeElement, trigger, 'rerender must replace the old filter button');
+    assert.equal(host.querySelector('#filter-trigger-popover').hidden, true);
+    assert.deepEqual(context.state.filters.trigger, action === 'apply' ? ['one', 'two'] : []);
+  });
+}

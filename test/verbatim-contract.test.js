@@ -11,8 +11,9 @@ const MAIN = read('site/js/main.js');
 const HTML = read('site/index.html');
 const CSS = read('site/css/blocks/verbatim.css');
 
-const D17_COLUMNS = ['Дата', 'Сегмент', 'Триггер', 'КП', 'ФО', 'Роль', 'Группа негатива', 'Категория негатива',
-  'ОС', 'Версия приложения', 'Оценка', 'Комментарий', 'Экспертиза ОСЛК'];
+const D17_COLUMNS = ['Дата', 'Сегмент', 'Роль', 'Дирекция', 'Продукт', 'Триггер', 'ДКО: группа негатива',
+  'ДКО: категория негатива', 'ОС', 'Версия приложения', 'Оценка', 'Комментарий', 'Экспертиза УИУКО',
+  'ФО', 'Тип проблемы', 'Проблема'];
 
 function assertDetailColumns(labels) {
   assert.deepEqual(labels, D17_COLUMNS);
@@ -78,10 +79,17 @@ test('VB-4 positive control: a source-less or returned column MUST fail D-17 gua
   assert.throws(() => assertDetailColumns(['Дата', 'Канал', ...COLUMN_LABELS.slice(1)]));
 });
 
-test('VB-4 a column empty in the whole slice SHOULD be hidden, the rating column never', () => {
-  const row = { segment: 'ММБ', triggers: ['Вход'], cps: [], domain: null, role: null, categoryGroup: null, category: null, os: null, appVersion: null, rating: 5 };
-  assert.deepEqual(visibleColumns([row]).map(({ label }) => label), ['Дата', 'Сегмент', 'Триггер', 'Оценка', 'Комментарий', 'Экспертиза ОСЛК']);
-  assert.equal(visibleColumns([row, { ...row, os: 'iOS', appVersion: '5.12.0' }]).length, 8, 'positive control: АБМ показывает ОС и версию');
+test('J-21 все колонки остаются при пустых данных; версия приложения видна только в АБМ', () => {
+  const row = { channel: 'АБМ', segment: null, triggers: [], cps: [], domain: null, role: null, categoryGroup: null, category: null, os: null, appVersion: null, rating: 5 };
+  const labels = (rows, channel) => visibleColumns(rows, channel).map(({ label }) => label);
+  assert.deepEqual(labels([row], 'АБМ'), D17_COLUMNS);
+  assert.deepEqual(labels([], 'АБМ'), D17_COLUMNS);
+  const nib = D17_COLUMNS.filter((label) => label !== 'Версия приложения');
+  assert.deepEqual(labels([], 'НИБ'), nib);
+  assert.deepEqual(labels([{ ...row, channel: 'НИБ', os: 'iOS', appVersion: '5.12.0' }], 'НИБ'), nib);
+  assert.deepEqual(labels([row]), D17_COLUMNS, 'legacy-вызов определяет канал по строке');
+  assert.deepEqual(labels([{ ...row, channel: 'НИБ' }]), nib);
+  assert.deepEqual(labels([row], 'НИБ'), nib, 'явный канал важнее канала строки');
 });
 
 test('VB-6 cards and table SHOULD preserve the measured Figma composition', () => {
@@ -102,6 +110,27 @@ test('E-12 категория негатива в строке детализа�
   const cells = tableRow(item, (key, code) => code).children;
   assert.deepEqual(cells[7].children.map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
   assert.equal(cells[3].textContent, '—', 'пустой КП — прочерк, а не пустая ячейка');
+  assert.equal(cells[4].textContent, '—', 'пустой продукт — явный прочерк');
+  assert.equal(cells[14].textContent, '—');
+  assert.equal(cells[15].textContent, '—');
+});
+
+test('J-21 экспертиза отображает переносы, комментарий сохраняет буквальные escape-последовательности', () => {
+  installFakeDocument();
+  const item = {
+    date: '2026-05-31', triggers: [], cps: [], products: ['П1', 'П2'], rating: 3,
+    comment: String.raw`Слова клиента\n1. Не менять`, expertise: 'Экспертиза\n1. Первый\n2. Второй',
+    domain: 'ФО1 · ФО2', problemType: 'Тип1 · Тип2', problem: 'Проблема1 · Проблема2',
+  };
+  const cells = tableRow(item, (key, code) => code).children;
+  assert.equal(cells[4].textContent, 'П1 · П2');
+  assert.equal(cells[11].textContent, item.comment);
+  assert.equal(cells[12].textContent, item.expertise);
+  assert.equal(cells[13].textContent, item.domain);
+  assert.equal(cells[14].textContent, item.problemType);
+  assert.equal(cells[15].textContent, item.problem);
+  assert.match(CSS, /\.verbatim-table__text--expertise\s*\{[^}]*white-space:\s*pre-line/s);
+  assert.doesNotMatch(CSS, /\.verbatim-table__text--comment\s*\{[^}]*white-space:\s*pre-line/s);
 });
 
 test('E-11 скелет не откликается на наведение и без подсказки; доля — число цвета текста со стрелкой тона', () => {

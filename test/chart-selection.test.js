@@ -26,10 +26,11 @@ test('таймлайн: включительные сутки и движени�
  assert.deepEqual(clampWindow({from:'2026-08-01',to:'2026-10-01'},bounds),bounds);
 });
 test('таймлайн меняет только период dynamics, сохраняя общий и antidrivers', () => {
- const state={from:'2026-09-01',to:'2026-09-30',focus:'2026-09-05',days:['2026-09-07'],local:{antidrivers:{from:'2026-08-01',to:'2026-08-31'}}};
+ const state={from:'2026-09-01',to:'2026-09-30',focus:'2026-09-05',days:['2026-09-07'],detailEvent:{key:'old'},local:{antidrivers:{from:'2026-08-01',to:'2026-08-31'}}};
  const next=localChartPeriod(state,{from:'2026-07-01',to:'2026-07-15'});
  assert.equal(next.from,state.from); assert.equal(next.to,state.to);
  assert.deepEqual(next.local.antidrivers,state.local.antidrivers);
  assert.deepEqual(next.local.dynamics,{preset:'custom',from:'2026-07-01',to:'2026-07-15'});
  assert.equal(next.focus,null); assert.deepEqual(next.days,[]);
+ assert.equal(next.detailEvent,null,'новое окно графика снимает фильтр старого события');
 });

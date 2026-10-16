@@ -10,6 +10,6 @@ export function focusChip(context, detail) {
   clear.dataset.action = 'focus-clear';
   clear.setAttribute('aria-label', [`Сбросить выбранную дату ${date}`, detail].filter(Boolean).join('. '));
   if (detail) clear.title = detail;
-  clear.addEventListener('click', () => context.setState({ ...context.state, focus: null }));
+  clear.addEventListener('click', () => context.setState({ ...context.state, focus: null, detailEvent: null }));
   return clear;
 }

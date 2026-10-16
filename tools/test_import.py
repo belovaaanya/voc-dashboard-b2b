@@ -183,6 +183,36 @@ class ImportTest(unittest.TestCase):
         reference = converter.build_reference(self.workbook(), set())
         self.assertEqual((reference["rollouts"], reference["incidents"]), ([], []))
 
+    def test_optional_calendar_event_columns_are_read_by_name(self):
+        self.workbook()
+        workbook = load_workbook(self.source)
+        rollouts = workbook.create_sheet(vs.ROLLOUTS_SHEET)
+        rollouts.append(vs.ROLLOUT_COLUMNS + ["ОС", "версия приложения"])
+        rollouts.append(["АБМ", "2026-08-01", 120, None, "Android", "12.3.0"])
+        rollouts.append(["АБМ", "2026-08-02", 10, None, None, None])
+        incidents = workbook.create_sheet(vs.INCIDENTS_SHEET)
+        incidents.append(vs.INCIDENT_COLUMNS + ["продукт"])
+        incidents.append(["АБМ", "2026-08-01", 0.12, "Сбой", "Платежи"])
+        workbook.save(self.source)
+        workbook.close()
+        reference = converter.build_reference(vs.load(self.source), set())
+        self.assertEqual(reference["rollouts"][0].get("app_version"), "12.3.0")
+        self.assertEqual(reference["rollouts"][0].get("os"), "Android")
+        self.assertNotIn("app_version", reference["rollouts"][1])
+        self.assertNotIn("os", reference["rollouts"][1])
+        self.assertEqual(reference["incidents"][0].get("product"), "Платежи")
+
+    def test_duplicate_optional_event_column_is_rejected(self):
+        self.workbook()
+        workbook = load_workbook(self.source)
+        sheet = workbook.create_sheet(vs.ROLLOUTS_SHEET)
+        sheet.append(vs.ROLLOUT_COLUMNS + ["ОС", "ос"])
+        sheet.append(["АБМ", "2026-08-01", 120, None, "Android", "iOS"])
+        workbook.save(self.source)
+        workbook.close()
+        with self.assertRaisesRegex(vs.SchemaError, "event-duplicate-column"):
+            vs.load(self.source)
+
     def test_invalid_event_rows_are_rejected(self):
         cases = [
             ("rollout", ["АБМ", "31.02.2026", 100, None]),

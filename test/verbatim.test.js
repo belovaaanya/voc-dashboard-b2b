@@ -101,11 +101,17 @@ test('VB-5 detail rows SHOULD keep a rating with a comment or an expertise and j
   assert.deepEqual(joined.map(({ vocCcode }) => vocCcode), ['A', 'B'], 'C — только пробелы, D — нет записи');
   assert.deepEqual(joined[0], {
     vocCcode: 'A',
+    channel: 'АБМ',
     date: '2026-05-01',
     segment: 'ММБ',
     triggers: ['Оплата', 'Подписание'],
     cps: ['КП Платежи'],
+    products: [],
     domain: 'Платежи',
+    problemTypes: [],
+    problemType: null,
+    problems: [],
+    problem: null,
     role: null,
     categoryGroup: 'Технические проблемы',
     category: 'Ошибка при выполнении операции',
@@ -119,6 +125,51 @@ test('VB-5 detail rows SHOULD keep a rating with a comment or an expertise and j
   assert.equal(joined[1].expertise, 'Экспертиза: вход');
   assert.deepEqual(joined[1].cps, [], 'у НИБ в справочнике нет триггера — КП пуст, а не чужой');
   assert.equal(joined[1].os, null);
+});
+
+test('J-21 детализация сохраняет все метки и продукты, убирая только дубли в пределах оценки', async () => {
+  const { filterVerbatimRows, verbatimFilterOptions } = await import('../site/js/verbatim.js');
+  const reference = { operations: {
+    АБМ: { Вход: { kp: 'Д1', product: 'П1' }, Подпись: { kp: 'Д1', product: 'П1' }, Оплата: { kp: 'Д2', product: 'П2' } },
+    НИБ: { Вход: { kp: 'Д3', product: 'П3' } },
+  } };
+  const annotations = [
+    { domain: 'ФО1', problem_type: 'Тип1', problem: 'Проблема1' },
+    { domain: 'ФО2', problem_type: 'Тип2', problem: 'Проблема2' },
+    { domain: 'ФО1', problem_type: 'Тип2', problem: 'Проблема3' },
+  ];
+  const rows = buildVerbatimRows([
+    rating({ voc_ccode: 'A', operations: ['Вход', 'Подпись', 'Оплата'], ...annotations[0], annotations }),
+    rating({ voc_ccode: 'B', channel: 'НИБ', operations: ['Вход'], domain: null }),
+  ], detailText(detail('A', { client_comment: 'Синтетический комментарий.' }), detail('B', { client_comment: 'Другой текст.' })), reference);
+  assert.deepEqual(rows[0].cps, ['Д1', 'Д2']);
+  assert.deepEqual(rows[0].products, ['П1', 'П2']);
+  assert.deepEqual(rows[1].products, ['П3'], 'справочник всегда использует канал факта');
+  assert.deepEqual(rows[0].domains, ['ФО1', 'ФО2']);
+  assert.deepEqual(rows[0].problemTypes, ['Тип1', 'Тип2']);
+  assert.deepEqual(rows[0].problems, ['Проблема1', 'Проблема2', 'Проблема3']);
+  assert.equal(rows[0].problemType, 'Тип1 · Тип2');
+  assert.equal(rows[0].problem, 'Проблема1 · Проблема2 · Проблема3');
+  assert.deepEqual(verbatimFilterOptions(rows, 'products'), ['П1', 'П2', 'П3']);
+  assert.deepEqual(verbatimFilterOptions(rows, 'problemType'), ['Тип1', 'Тип2']);
+  assert.deepEqual(verbatimFilterOptions(rows, 'problem'), ['Проблема1', 'Проблема2', 'Проблема3']);
+  assert.deepEqual(filterVerbatimRows(rows, { products: ['П2'], problemType: ['Тип2'], problem: ['Проблема3'], domain: ['ФО2'] }), [rows[0]]);
+  assert.deepEqual(filterVerbatimRows(rows, { products: ['П3'], problemType: ['Тип2'] }), []);
+  assert.deepEqual(searchVerbatimRows(rows, 'проблема3'), [rows[0]]);
+});
+
+test('J-21 нормализация экспертизы восстанавливает literal escapes и отдельные пункты 1–4', async () => {
+  const { normalizeExpertise } = await import('../site/js/verbatim.js');
+  assert.equal(typeof normalizeExpertise, 'function');
+  assert.equal(normalizeExpertise(String.raw`Обзор\n1. Первый\r\n2. Второй\r3. Третий 4. Четвёртый`), 'Обзор\n1. Первый\n2. Второй\n3. Третий\n4. Четвёртый');
+  assert.equal(normalizeExpertise('1. Первый\n2. Второй\r\n3. Третий\r4. Четвёртый'), '1. Первый\n2. Второй\n3. Третий\n4. Четвёртый');
+  assert.equal(normalizeExpertise('Обзор 1. Первый 2. Второй 3. Третий 4. Четвёртый'), 'Обзор\n1. Первый\n2. Второй\n3. Третий\n4. Четвёртый');
+  assert.equal(normalizeExpertise('Версия 11.2 и значение 3.14'), 'Версия 11.2 и значение 3.14');
+  assert.equal(normalizeExpertise(null), null);
+  const comment = String.raw`Комментарий\n1. Первый 2. Второй`;
+  const [row] = buildVerbatimRows([rating({ voc_ccode: 'A' })], detailText(detail('A', { client_comment: comment, oslk_expertise_name: comment })));
+  assert.equal(row.comment, comment);
+  assert.equal(row.expertise, 'Комментарий\n1. Первый\n2. Второй');
 });
 
 test('VB-4 value filters SHOULD combine values of a column by OR, columns by AND, and match any of several triggers', async () => {

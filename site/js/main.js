@@ -24,6 +24,8 @@ import { tally } from './blocks/tally.js';
 import { channelDimensions, channelsOf, metricSegments, servableFilters } from './dimensions.js';
 import { periodFromState } from './controls.js';
 import { renderHeader } from './header.js';
+import { dashboardRows } from './cashback.js';
+import { normalizeDetailEvent } from './detail-event.js';
 import { createLabels } from './labels.js';
 import { hasRole, loadRatings, loadReference, loadSource, loadVerbatim as loadVerbatimFile } from './loader.js';
 import { defaultPeriod } from './period.js';
@@ -137,10 +139,13 @@ function main() {
         const period = periodFromState(requested, fallbackPeriod, source.manifest.period);
         const localPeriods = resolveLocalPeriods(requested, source.manifest.period);
         const channel = requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null;
-        const dimensions = channelDimensions(rows, channel, reference);
+        const eligible = dashboardRows(rows, requested, reference);
+        const dimensions = channelDimensions(eligible, channel, reference);
+        /* ФО остаётся в детализации, но больше не имеет скрытого global filter (J-21). */
+        const { domain: removedDomain, ...requestedFilters } = requested.filters ?? {};
         const state = {
           ...requested,
-          filters: servableFilters(requested.filters, dimensions),
+          filters: servableFilters(requestedFilters, dimensions),
           channel,
           preset: period.preset,
           from: period.from,
@@ -149,11 +154,14 @@ function main() {
           ...(requested.days ? { days: normalizedDays(requested.days).filter((day) => focusInPeriod(day, period, ...Object.values(localPeriods))) } : {}),
           local: Object.fromEntries(Object.entries(localPeriods).map(([id, { preset, from, to }]) => [id, { preset, from, to }])),
         };
+        const detail = normalizeDetailEvent(requested.detailEvent);
+        if (Object.hasOwn(requested, 'detailEvent')) state.detailEvent = detail && detail.channel === channel
+          && state.focus && detail.days.includes(state.focus) ? detail : null;
         /* Достроенное по умолчанию состояние дописывается в URL: пересланная ссылка обязана быть полной (D-31) */
         const currentLocation = window.location.search || window.location.pathname;
         if (toSearch(state) !== currentLocation) syncState(state);
 
-        const select = createSelector({ rows, state, period, dimensions, reference });
+        const select = createSelector({ rows: eligible, state, period, dimensions, reference });
         const current = select();
 
         /* Изменённые действием карточки мягко проявляются, нетронутые не мигают (D-56); popstate и догрузка — без движения */
@@ -165,7 +173,7 @@ function main() {
         };
 
         const context = {
-          rows,
+          rows: eligible,
           slice: current.rows,
           previousSlice: current.previous,
           state,
@@ -187,16 +195,18 @@ function main() {
           state,
           period,
           label,
+          reference,
           manifest: source.manifest,
           source: source.source,
           dataError: source.dataError,
           rowsInSlice: context.slice.length,
-          onChannelChange: (channel) => setState({ ...state, channel, days: [] }),
+          onChannelChange: (channel) => setState({ ...state, channel, days: [], detailEvent: null }),
           /* Новый общий период снимает local period блоков: иначе блок молча остаётся на старом */
           onPeriodChange: (nextPeriod) =>
-            setState({ ...state, preset: nextPeriod.preset, from: nextPeriod.from, to: nextPeriod.to, local: {}, days: [] }),
+            setState({ ...state, preset: nextPeriod.preset, from: nextPeriod.from, to: nextPeriod.to, local: {}, days: [], detailEvent: null }),
           onFilterChange: (dimension, values) =>
-            setState({ ...state, filters: withFilter(state.filters, dimension, values) }),
+            setState({ ...state, filters: withFilter(state.filters, dimension, values), detailEvent: null }),
+          onCashbackChange: (includeCashback) => setState({ ...state, includeCashback, detailEvent: null }),
         });
 
         /* Блок со своим периодом получает контекст того же среза, но со своим периодом и своим select */
@@ -206,11 +216,11 @@ function main() {
           const periodControl = {
             manifestPeriod: source.manifest.period,
             local: Boolean(local),
-            onChange: (next) => setState({ ...state, ...(id === 'dynamics' ? { days: [], focus: null } : {}), local: { ...state.local, [id]: { preset: next.preset, from: next.from, to: next.to } } }),
-            onReset: local ? () => setState({ ...state, ...(id === 'dynamics' ? { days: [], focus: null } : {}), local: Object.fromEntries(Object.entries(state.local).filter(([key]) => key !== id)) }) : null,
+            onChange: (next) => setState({ ...state, ...(id === 'dynamics' ? { days: [], focus: null, detailEvent: null } : {}), local: { ...state.local, [id]: { preset: next.preset, from: next.from, to: next.to } } }),
+            onReset: local ? () => setState({ ...state, ...(id === 'dynamics' ? { days: [], focus: null, detailEvent: null } : {}), local: Object.fromEntries(Object.entries(state.local).filter(([key]) => key !== id)) }) : null,
           };
           if (!local) return { ...context, periodControl };
-          const localSelect = createSelector({ rows, state, period: local, dimensions, reference });
+          const localSelect = createSelector({ rows: eligible, state, period: local, dimensions, reference });
           const localSlice = localSelect();
           return {
             ...context,

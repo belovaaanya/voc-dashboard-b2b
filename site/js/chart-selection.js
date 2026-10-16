@@ -25,5 +25,5 @@ export function clampWindow(period, bounds) {
  return {from:dateAt(bounds.from,start),to:dateAt(bounds.from,start+length)};
 }
 export function localChartPeriod(state, period) {
- return {...state,focus:null,days:[],local:{...state.local,dynamics:{preset:'custom',from:period.from,to:period.to}}};
+ return {...state,focus:null,days:[],detailEvent:null,local:{...state.local,dynamics:{preset:'custom',from:period.from,to:period.to}}};
 }

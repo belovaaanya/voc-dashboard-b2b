@@ -20,7 +20,7 @@ const rows = () => [
 ];
 
 test('R-40 ОС SHOULD project device_os as Android / iOS and keep unknown text as is', () => {
-  assert.deepEqual([OS.title, OS.allCaption], ['ОС', 'Все ОС']);
+  assert.deepEqual([OS.title, OS.allCaption], ['Опер.система', 'Все опер.системы']);
   assert.deepEqual(['and', 'ios', ' Desktop OS ', '', null, undefined].map(osName), ['Android', 'iOS', 'Desktop OS', null, null, null]);
   const options = channelDimensions(rows(), 'АБМ', null).find(({ key }) => key === 'os').options;
   assert.deepEqual(options, ['Android', 'Desktop OS', 'iOS']);

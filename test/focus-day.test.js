@@ -83,7 +83,7 @@ test('R-41 «Календарь событий» SHOULD show only the events of 
 test('R-41 a selected day without events SHOULD say so and offer a reset', () => {
   const { text, block, context } = rendered(renderInsights, '2026-05-03');
   assert.match(text, /Нет событий за 03\.05\.26/);
-  assert.match(text, /выходной/);
+  assert.match(text, /нет оценок/);
   assert.equal(block.element.querySelectorAll('.insight-row').length, 0);
   block.element.querySelector('.insight-search__reset').dispatch('click');
   assert.equal(context.calls.at(-1).focus, null);

@@ -67,8 +67,8 @@ function render(slice, withReference = reference, extra = {}) {
 test('D-57 фильтр в заголовке сужает строки, помечает колонку и возвращает фокус на неё; КП — через справочник', () => {
   const table = render(ABM);
   assert.equal(table.rows(), 3);
-  assert.ok(table.headers().includes('КП'));
-  assert.ok(!render(ABM, null).headers().includes('КП'), 'positive control: без справочника колонка КП скрыта');
+  assert.ok(table.headers().includes('Дирекция'));
+  assert.ok(render(ABM, null).headers().includes('Дирекция'), 'J-21: пустая дирекция сохраняет колонку');
 
   assert.equal(table.trigger('os').dataset.active, 'false');
   table.choose('os', ['Android']);
@@ -89,7 +89,7 @@ test('D-57 смена канала снимает недостижимый вы�
   assert.ok(abm.headers().includes('ОС'));
 
   const nib = render(NIB);
-  assert.ok(!nib.headers().includes('ОС') && !nib.headers().includes('Версия приложения'));
+  assert.ok(nib.headers().includes('ОС') && !nib.headers().includes('Версия приложения'));
   assert.equal(nib.trigger('segment').dataset.active, 'true', 'достижимый выбор сохраняется');
   assert.equal(nib.rows(), 1);
 
@@ -142,6 +142,19 @@ test('D-57 после смены выборки остаются только д
 });
 
 const rect = (left, width, top = 0, height = 20) => ({ getBoundingClientRect: () => ({ left, width, top, bottom: top + height, right: left + width }) });
+
+test('J-21 hidden appVersion filter is removed outside ABM even when NIB has populated versions', () => {
+  const abm = render(ABM);
+  abm.reset.dispatch('click');
+  abm.choose('appVersion', ['5.12.0']);
+  assert.equal(abm.rows(), 2, 'positive control: фильтр версии применён');
+  const nib = render(NIB, reference, {state:{channel:'НИБ'}, verbatim:{status:'ready', data:{items:{
+    N1:{client_comment:'Текст.', app_version:'5.12.0'}, N2:{client_comment:'Текст.', app_version:'5.11.2'},
+  }}}});
+  assert.ok(!nib.headers().includes('Версия приложения'));
+  assert.equal(nib.rows(), 2, 'скрытый фильтр больше не сужает таблицу');
+  assert.equal(nib.reset.hidden, true);
+});
 
 test('D-57 popover не выходит за карточку и окно', () => {
   const host = rect(100, 1000);

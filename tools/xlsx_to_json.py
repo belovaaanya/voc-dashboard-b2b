@@ -174,12 +174,13 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
         for row in extract.insights
     ]
     rollouts = [
-        {"channel": row.channel, "date": row.date.isoformat(), "users": rollout_users(row.users), "feature": row.feature}
+        {"channel": row.channel, "date": row.date.isoformat(), "users": rollout_users(row.users), "feature": row.feature,
+         **({"app_version": row.app_version} if row.app_version else {}), **({"os": row.os} if row.os else {})}
         for row in extract.rollouts
     ]
     incidents = [
         {"channel": row.channel, "date": row.date.isoformat(), "effect": incident_effect(row.effect),
-         "description": row.description}
+         "description": row.description, **({"product": row.product} if row.product else {})}
         for row in extract.incidents
     ]
     return {

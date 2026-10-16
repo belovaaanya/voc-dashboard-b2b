@@ -43,7 +43,7 @@ test('R-43 event type SHOULD follow the customer rule with its colour', () => {
     assert.deepEqual(type({ metric: 'frequency', dimension, direction: 'below', value: 0 }), { label: 'Снижение кол-ва оценок', color: YELLOW }, `${dimension}: оценки пропали`);
     assert.equal(type({ metric: 'frequency', dimension, direction: 'above', deviation: 3 }), null, `${dimension}: рост числа оценок — не событие (R-51)`);
   }
-  assert.deepEqual(eventType({ kind: 'rollout', users: 10000 }), { label: 'Раскатка фичи 10k', color: PURPLE });
+  assert.deepEqual(eventType({ kind: 'rollout', users: 10000 }), { label: 'Раскатка', color: GREEN });
   assert.deepEqual(eventType({ kind: 'incident', effect: 0.12 }), { label: 'Авария', color: RED });
 });
 
@@ -120,8 +120,8 @@ test('R-45 rollouts and incidents of the channel or of all channels SHOULD becom
   ]);
   const plain = { label: (dimension, key) => key, state: { filters: {} } };
   const text = (kind, date) => eventText(events.find((event) => event.kind === kind && event.date === date), plain);
-  assert.deepEqual([text('rollout', '2026-05-14').title, text('rollout', '2026-05-14').detail], ['Раскатка фичи 10k', 'Новый экран платежей · 10 000 пользователей']);
-  assert.equal(text('rollout', '2026-05-20').detail, 'Фича без названия · 950 пользователей · все каналы');
+  assert.deepEqual([text('rollout', '2026-05-14').title, text('rollout', '2026-05-14').detail], ['Раскатка', 'Новый экран платежей · 10 000 пинов']);
+  assert.equal(text('rollout', '2026-05-20').detail, 'Фича без названия · 950 пинов · все каналы');
   assert.deepEqual([text('incident', '2026-05-21').title, text('incident', '2026-05-21').detail], ['Авария', '-12 % эффекта · Сбой входа']);
   assert.equal(text('incident', '2026-05-02').detail, '-5,5 % эффекта · все каналы');
   assert.deepEqual(channelEvents({}, { channel: 'АБМ', period: PERIOD }), [], 'без листов событий нет');
@@ -185,18 +185,24 @@ test('R-44 block SHOULD show a series as one row with its range; the per-day lis
   const { labels, rows } = render();
   const series = labels.filter((text) => text.startsWith('05.05–07.05.26'));
   assert.equal(series.length, 1, labels.join('\n'));
-  assert.match(series[0], /Снижение ниже плана 3\u00a0рабочих дня/);
+  assert.match(series[0], /Снижение VOC ниже плана.*3\u00a0рабочих дня подряд/);
   const row = rows.find((item) => item.attributes['aria-label'] === series[0]);
   assert.equal(row.attributes['data-focus-date'], '2026-05-07', 'клик выбирает последний день серии');
 });
 
-test('R-44 a selected day inside a series SHOULD show the series row, pressed; a click on it SHOULD clear the date', () => {
-  const { rows, labels, context } = render({ focus: '2026-05-06' });
+test('J-21 a focused series click selects the full detail event; a repeated event click clears it', () => {
+  const { rows, labels, context, block } = render({ focus: '2026-05-06' });
   const index = labels.findIndex((text) => text.startsWith('05.05–07.05.26'));
   assert.ok(index >= 0, labels.join('\n'));
   assert.equal(rows[index].attributes['aria-pressed'], 'true');
   rows[index].dispatch('click');
+  assert.equal(context.calls.at(-1).focus, '2026-05-07');
+  assert.deepEqual(context.calls.at(-1).detailEvent.days, DROP);
+  context.state.detailEvent = context.calls.at(-1).detailEvent;
+  renderInsights(block, context);
+  block.element.querySelectorAll('.insight-row').find((row) => row.attributes['aria-label'].startsWith('05.05–07.05.26')).dispatch('click');
   assert.equal(context.calls.at(-1).focus, null);
+  assert.equal(context.calls.at(-1).detailEvent, null);
 
   const free = render();
   const seriesRow = free.rows.find((item) => item.attributes['aria-label'].startsWith('05.05–07.05.26'));
@@ -208,22 +214,24 @@ test('R-44 a series begun before the period SHOULD count its earlier days and sa
   const { labels } = render({ from: '2026-05-06' });
   const series = labels.find((text) => text.startsWith('05.05–07.05.26'));
   assert.ok(series, labels.join('\n'));
-  assert.match(series, /Снижение ниже плана 3\u00a0рабочих дня/);
+  assert.match(series, /Снижение VOC ниже плана.*3\u00a0рабочих дня подряд/);
   assert.match(series, /началась до периода/);
 
   const april = { ...REFERENCE, plan: [{ ...REFERENCE.plan[0], period_from: '2026-05-06' }] };
   const mixed = render({ from: '2026-05-06', reference: april, rows: [...ROWS] }).labels.find((text) => text.startsWith('05.05–07.05.26'));
-  assert.match(mixed, /Снижение ниже плана 2\u00a0рабочих дня/, 'день до плана не считается днём ниже плана');
+  assert.match(mixed, /Снижение VOC ниже плана/, 'положение относительно плана последнего дня');
   assert.match(mixed, /3\u00a0рабочих дня подряд/);
 });
 
 test('R-45 rollouts and incidents of the channel SHOULD be calendar rows unaffected by slice filters; no AI mark in the calendar', () => {
-  const { labels, block } = render({ filters: { segment: ['ММБ'] } });
-  assert.ok(labels.some((text) => /^06\.05\.26\. Раскатка фичи 2\.5k\. Платежи 2\.0/.test(text)), labels.join('\n'));
+  const { block, context } = render({ filters: { segment: ['ММБ'] } });
+  block.element.querySelectorAll('[role="tab"]').find((tab) => tab.textContent === 'События').dispatch('click');
+  const labels = block.element.querySelectorAll('.insight-row').map((row) => row.attributes['aria-label']);
+  assert.ok(labels.some((text) => /^06\.05\.26\. Раскатка\. Платежи 2\.0/.test(text)), labels.join('\n'));
   assert.ok(labels.some((text) => /^06\.05\.26\. Авария\. -12 % эффекта, все каналы/.test(text)));
   assert.ok(labels.every((text) => !/-50/.test(text)), 'авария другого канала не попадает');
   assert.doesNotMatch(readableText(block.element), /Сделано с AI/);
-  assert.equal(calendarEventsOf(contextFor({ focus: '2026-05-06' })).filter(({ kind }) => kind !== 'anomaly').length, 2);
+  assert.equal(calendarEventsOf(context).filter(({ kind }) => kind === 'rollout' || kind === 'incident').length, 2);
 });
 
 /* Ровный VOC и втрое больше оценок 05.05: из коридора выходит только объём разрезов */
@@ -233,7 +241,7 @@ const VOLUME_ROWS = [
 ];
 const QUIET = { plan: [], insights: [] };
 
-test('R-51 a rise in the number of ratings SHOULD stay out of the calendar, and the empty state SHOULD say only volume rose', () => {
+test('J-20 a rise in the number of ratings stays in the agent table and out of calendar anomalies', () => {
   const context = contextFor({ from: '2026-05-05', rows: VOLUME_ROWS, reference: QUIET });
   const insights = insightsOf(context);
   assert.ok(insights.length > 0 && insights.every(isVolumeRise), 'positive control: рост объёма найден и попал в дневной список вывода и таблицы агента');
@@ -241,26 +249,24 @@ test('R-51 a rise in the number of ratings SHOULD stay out of the calendar, and 
   assert.equal(render({ from: '2026-05-05', rows: VOLUME_ROWS, reference: QUIET }).rows.length, 0);
   const [title, detail] = noAnomaliesText(context);
   assert.equal(title, 'Аномалий нет');
-  assert.match(detail, /только рост числа оценок/);
+  assert.match(detail, /VOC не снизился/);
   const [, dayDetail] = noDayEventsText({ ...context, state: { ...context.state, focus: '2026-05-05' } });
-  assert.match(dayDetail, /^В этот день из коридора вышел только рост числа оценок/);
+  assert.match(dayDetail, /^В этот день нет снижений VOC/);
 
   const evenRows = [...VOLUME_ROWS.filter(({ appeal_date }) => appeal_date !== '2026-05-05'),
     rating({ appeal_date: '2026-05-05', mark: 5 }), rating({ appeal_date: '2026-05-05', mark: 5 })];
   const calm = contextFor({ from: '2026-05-05', rows: evenRows, reference: QUIET });
   assert.deepEqual(insightsOf(calm), []);
-  assert.match(noAnomaliesText(calm)[1], /^Ни один разрез не вышел/, 'без роста объёма — прежняя причина');
+  assert.match(noAnomaliesText(calm)[1], /^Ни в одном разрезе VOC не снизился/);
 });
 
-test('R-51 a complaint rise on the same day SHOULD be a calendar row «Рост жалоб» while the volume rise stays hidden', () => {
+test('J-20 complaint frequency changes remain in the daily analysis and are excluded from calendar anomalies', () => {
   const rows = [...VOLUME_ROWS, rating({ appeal_date: '2026-05-05', mark: 5, problem: 'Выписка', problem_type: 'Ошибка' })];
   const context = contextFor({ from: '2026-05-05', rows, reference: QUIET });
   const events = calendarEventsOf(context);
   assert.ok(insightsOf(context).some(isVolumeRise), 'positive control: рост объёма есть в дневном списке');
-  assert.ok(events.length > 0);
-  assert.ok(events.every((event) => !isVolumeRise(event)), events.map(({ dimension }) => dimension).join());
-  assert.ok(events.some(({ dimension }) => dimension === 'problem'));
+  assert.ok(insightsOf(context).some(({ dimension }) => dimension === 'problem'), 'частотность жалоб осталась в таблице агента');
+  assert.deepEqual(events, []);
   const { labels } = render({ from: '2026-05-05', rows, reference: QUIET });
-  assert.ok(labels.some((text) => /Рост жалоб\. Проблема: Выписка/.test(text)), labels.join('\n'));
-  assert.ok(labels.every((text) => !/Рост кол-ва оценок|Рост негатива/.test(text)), labels.join('\n'));
+  assert.equal(labels.length, 0);
 });

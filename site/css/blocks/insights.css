@@ -24,13 +24,13 @@
   scrollbar-gutter: stable;
 }
 
-/* Точка, дата с тегом и дельта — первой строкой; разрез со значением — под ними (Figma 3204:3055) */
+/* J-20: дельта к прошлому дню удалена; ширина отдана дате, типу и разрезу. */
 .insight-row {
   display: grid;
   grid-template-areas:
-    'dot headline delta'
-    '. detail detail';
-  grid-template-columns: auto minmax(0, 1fr) auto;
+    'dot headline'
+    '. detail';
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: var(--space-1) var(--space-2);
   /* Список прокручивается, а не сжимает строки до min-height (D-55) */
@@ -82,17 +82,14 @@
 }
 
 .insight-row__type {
-  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .insight-row__date {
   flex: 0 0 auto;
   color: var(--color-text-secondary);
   font: var(--type-caption);
-}
-
-.insight-row__delta {
-  grid-area: delta;
 }
 
 .insight-row__value {
@@ -102,6 +99,7 @@
 
 .insight-row__detail {
   grid-area: detail;
+  flex-wrap: wrap;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
 }
@@ -124,7 +122,7 @@
   text-align: center;
 }
 
-/* Сортировка и поиск — одной строкой над списком; поле — в оформлении контролов шапки (R-26) */
+/* Вкладки и поиск занимают собственные строки, включая узкий рейл. */
 .insights__toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -176,9 +174,4 @@
 .insight-search__reset:hover {
   border-color: var(--color-text-strong);
   background: var(--control-raised-hover);
-}
-
-.insight-row__delta--none {
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
 }

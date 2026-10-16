@@ -149,30 +149,50 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   return cards.sort(cardOrder(mode)).slice(0, limit);
 }
 
-/* КП выводится из триггеров через справочник канала, как фильтр шапки (data-model §3.2) */
-function cpsOf(row, reference) {
+/* Дирекция и продукт выводятся из триггеров через справочник канала (data-model §3.2). */
+function operationValues(row, reference, field) {
   const mapping = reference?.operations?.[row.channel] ?? {};
-  return [...new Set((row.operations ?? []).map((trigger) => mapping[trigger]?.kp).filter(Boolean))];
+  return [...new Set((row.operations ?? []).map((trigger) => mapping[trigger]?.[field]).filter(Boolean))];
 }
 
-/* Строка детализации — оценка с комментарием клиента или экспертизой ОСЛК (D-05) */
+/* J-21: escape-переносы и пункты списка восстанавливаются только в экспертизе. */
+export function normalizeExpertise(value) {
+  const text = textOf(value);
+  if (!text) return null;
+  return text
+    .replace(/\\r\\n|\\n|\\r/g, '\n')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]*(?<![\d.])([1-4]\.)(?=\s|[^\d\s])/g, (match, marker, offset, source) =>
+      offset === 0 || source[offset - 1] === '\n' ? marker : `\n${marker}`)
+    .trim() || null;
+}
+
+/* Строка детализации — оценка с комментарием клиента или экспертизой УИУКО (D-05, J-21). */
 export function buildVerbatimRows(rows, verbatim, reference = null) {
   const items = validateVerbatim(verbatim);
   return rows
     .map((row) => {
       const item = items[row.voc_ccode];
       const comment = textOf(item?.client_comment);
-      const expertise = textOf(item?.oslk_expertise_name);
+      const expertise = normalizeExpertise(item?.oslk_expertise_name);
       if (!comment && !expertise) return null;
       const domains = annotationValues(row, 'domain');
+      const problemTypes = annotationValues(row, 'problem_type');
+      const problems = annotationValues(row, 'problem');
       return {
         vocCcode: row.voc_ccode,
+        channel: row.channel,
         date: row.appeal_date,
         segment: row.segment || null,
         triggers: row.operations ?? [],
-        cps: cpsOf(row, reference),
+        cps: operationValues(row, reference, 'kp'),
+        products: operationValues(row, reference, 'product'),
         domain: domains.join(' · ') || null,
         ...(domains.length > 1 ? { domains } : {}),
+        problemTypes,
+        problemType: problemTypes.join(' · ') || null,
+        problems,
+        problem: problems.join(' · ') || null,
         role: row.role || null,
         categoryGroup: textOf(item.category_group),
         category: textOf(item.category),
@@ -192,7 +212,10 @@ export const VERBATIM_FILTERS = [
   { key: 'segment', values: (row) => [row.segment] },
   { key: 'triggers', values: (row) => row.triggers },
   { key: 'cps', values: (row) => row.cps },
+  { key: 'products', values: (row) => row.products ?? [] },
   { key: 'domain', values: (row) => row.domains ?? [row.domain] },
+  { key: 'problemType', values: (row) => row.problemTypes ?? [row.problemType] },
+  { key: 'problem', values: (row) => row.problems ?? [row.problem] },
   { key: 'role', values: (row) => [row.role] },
   { key: 'categoryGroup', values: (row) => [row.categoryGroup] },
   { key: 'category', values: (row) => [row.category] },
