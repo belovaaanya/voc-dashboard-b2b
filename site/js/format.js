@@ -159,3 +159,13 @@ export function formatDuration(seconds) {
   if (rest || !parts.length) parts.push(`${(Number.isInteger(rest) ? formatNumber(rest) : formatNumber(rest, 6).replace(/0+$/, ''))}${NBSP}с`);
   return parts.join(NBSP);
 }
+
+/** J-25: короткая длительность для тега аварии; от часа минуты не выводятся. */
+export function formatCompactDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return null;
+  if (seconds === 0) return `0${NBSP}мин`;
+  if (seconds < 60) return `<1${NBSP}мин`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}${NBSP}мин`;
+  const days = Math.floor(seconds / 86400), hours = Math.floor((seconds % 86400) / 3600);
+  return [days ? `${days}${NBSP}д` : null, hours ? `${hours}${NBSP}ч` : null].filter(Boolean).join(NBSP);
+}

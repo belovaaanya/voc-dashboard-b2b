@@ -43,7 +43,7 @@ const BLOCKS = [
   { id: 'voc-segment-2', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric', render: vocSegment(1) },
   { id: 'voc-segment-3', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric', render: vocSegment(2) },
   { id: 'ratings-count', title: 'Оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('count') },
-  { id: 'low-ratings', title: 'Низких оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('lowCount') },
+  { id: 'low-ratings', title: '% негатива с обратной связью', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('negativeFeedbackShare') },
   { id: 'share-5', title: 'Доля 5★', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('share5') },
   { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion },
   { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution card--fill', render: renderDistribution },

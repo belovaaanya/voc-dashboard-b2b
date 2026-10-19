@@ -23,6 +23,13 @@ export function lowRatingCount(ratings) {
   return ratings.filter(({ mark }) => mark <= LOW_MARK_MAX).length;
 }
 
+/** Доля оценок 1–3 с ОС среди оценок 1–3; признак вычислен при импорте без текстов в факте. */
+export function negativeFeedbackShare(ratings) {
+  const negative = ratings.filter(({ mark }) => mark >= 1 && mark <= 3);
+  if (negative.length === 0 || negative.some(({ has_feedback }) => typeof has_feedback !== 'boolean')) return null;
+  return negative.filter(({ has_feedback }) => has_feedback === true).length * 100 / negative.length;
+}
+
 export function markDistribution(ratings) {
   const total = ratings.length;
 
@@ -85,6 +92,7 @@ export function summarize(ratings) {
     voc: voc(ratings),
     count: total,
     lowCount: lowRatingCount(ratings),
+    negativeFeedbackShare: negativeFeedbackShare(ratings),
     share5: total === 0 ? null : (fives * 100) / total,
   };
 }

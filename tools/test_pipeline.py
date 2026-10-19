@@ -728,6 +728,14 @@ def main() -> int:
     verbatim = json.loads((out / by_role["verbatim"]["name"]).read_text())
     reference = json.loads((out / by_role["reference"]["name"]).read_text())
 
+    run.expect(
+        all(type(row.get("has_feedback")) is bool for row in ratings),
+        "каждый факт ratings содержит Boolean has_feedback без lazy-зависимости",
+    )
+    run.expect(
+        all("client_comment" not in row and "oslk_expertise_name" not in row for row in ratings),
+        "тексты ОС не попадают в ratings",
+    )
     run.expect(all("answer_date" not in row for row in ratings), "ANSWER_DATE не попадает (D-06)")
     run.expect(
         any(len(row["operations"]) > 1 for row in ratings),

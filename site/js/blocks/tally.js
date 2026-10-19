@@ -1,5 +1,5 @@
 /*
-  Вторая строка метрик: `Оценок`, `Низких оценок`, `Доля 5★` (D-15).
+  Вторая строка метрик: `Оценок`, `% негатива с обратной связью`, `Доля 5★` (D-15).
 
   По уточнению заказчика: заголовок без кольца,
   справа — дельта со стрелкой, крупное значение слева внизу (`V-10a`, `V-25`).
@@ -18,7 +18,7 @@ import { DELTA_SHAPES, GROWTH, leadNode, valueNode } from './metric-card.js';
 
 const TALLIES = {
   count: { read: (summary) => summary.count, format: formatCount, shape: DELTA_SHAPES.count, growth: GROWTH.volume },
-  lowCount: { read: (summary) => summary.lowCount, format: formatCount, shape: DELTA_SHAPES.count, growth: GROWTH.bad },
+  negativeFeedbackShare: { read: (summary) => summary.negativeFeedbackShare, format: formatShare, shape: DELTA_SHAPES.share, growth: GROWTH.good },
   share5: { read: (summary) => summary.share5, format: formatShare, shape: DELTA_SHAPES.share, growth: GROWTH.good },
 };
 

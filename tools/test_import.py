@@ -115,6 +115,38 @@ class ImportTest(unittest.TestCase):
         values[-1] = "UNKNOWN"
         self.assertEqual(converter.build_ratings(self.workbook(values=values))[0]["role"], "UNKNOWN")
 
+    def test_feedback_flag_uses_text_presence_and_excludes_unresolved_expertise(self):
+        cases = [
+            (None, None, False),
+            ("  \t", " \n", False),
+            ("Синтетический комментарий", None, True),
+            (None, "Синтетическая экспертиза", True),
+            (None, "Выявить причину снижения не удалось", False),
+            (None, "  ВЫЯВИТЬ\nпричину\tснижения  не\u00a0удалось!!!  ", False),
+            (None, "Итог: выявить причину снижения не удалось. Дополнительная проверка завершена.", False),
+            ("  ", "выявить причину снижения не удалось…", False),
+            ("Комментарий есть", "выявить причину снижения не удалось.", True),
+            (None, "Выявить причину снижения удалось", True),
+        ]
+        for comment, expertise, expected in cases:
+            with self.subTest(comment=comment, expertise=expertise):
+                values = list(VALUES)
+                values[HEADERS.index("result_client_comment")] = comment
+                values[HEADERS.index("result_oslk_expertise_name")] = expertise
+                extract = self.workbook(values=values)
+                self.assertIs(extract.ratings[0].has_feedback, expected)
+                fact = converter.build_ratings(extract)[0]
+                self.assertIs(fact["has_feedback"], expected)
+                self.assertNotIn("client_comment", fact)
+                self.assertNotIn("oslk_expertise_name", fact)
+
+    def test_feedback_flag_in_legacy_headers_and_mark_three(self):
+        values = [VALUES[1], date(2026, 8, 1), None, "АБМ", "СБ", VALUES[5], 3,
+                  None, "Экспертиза синтетической причины", None, None, None]
+        fact = converter.build_ratings(self.workbook(vs.CORE_RATING_COLUMNS, values))[0]
+        self.assertEqual(fact["mark"], 3)
+        self.assertIs(fact["has_feedback"], True)
+
     def test_all_unanswered_export_has_clear_error(self):
         values = list(VALUES)
         values[6] = None

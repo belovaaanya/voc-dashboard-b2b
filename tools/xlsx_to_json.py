@@ -93,6 +93,7 @@ def build_ratings(extract: Extract) -> list[dict]:
             "channel": rating.channel,
             "segment": rating.segment,
             "mark": rating.mark,
+            "has_feedback": rating.has_feedback,
             "domain": rating.domain,
             "role": rating.role,
             "device_os": rating.device_os,

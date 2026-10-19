@@ -43,6 +43,6 @@ export function renderDistribution(block, context) {
 
   block.setHead({ note: `${formatCount(context.slice.length)} оценок` });
   const chart = element('div', 'distribution');
-  for (const bucket of distributionForDisplay(context.slice)) chart.append(distributionRow(bucket));
+  for (const bucket of distributionForDisplay(context.slice).reverse()) chart.append(distributionRow(bucket));
   block.setContent(chart);
 }

@@ -120,3 +120,24 @@ test('groupBy SHOULD order groups by ru collation, not by code unit', () => {
     ['аванс', 'Банк', 'Ёмкость', 'Яблоко'],
   );
 });
+
+
+test('negative feedback share uses only marks 1–3 as denominator and accepts feedback at mark 3', () => {
+  const rows = [
+    rating({ mark: 1, has_feedback: true }),
+    rating({ mark: 2, has_feedback: false }),
+    rating({ mark: 3, has_feedback: true }),
+    rating({ mark: 4, has_feedback: true }),
+    rating({ mark: 5, has_feedback: true }),
+  ];
+  assert.equal(summarize(rows).negativeFeedbackShare, 200 / 3);
+  assert.equal(summarize([rating({ mark: 3, has_feedback: true })]).negativeFeedbackShare, 100);
+});
+
+test('negative feedback share distinguishes zero feedback from an absent negative denominator', () => {
+  assert.equal(summarize([rating({ mark: 1, has_feedback: false })]).negativeFeedbackShare, 0);
+  assert.equal(summarize([rating({ mark: 3 })]).negativeFeedbackShare, null, 'legacy facts without flag do not supply feedback information');
+  assert.equal(summarize([rating({ mark: 1, has_feedback: true }), rating({ mark: 2 })]).negativeFeedbackShare, null, 'partial feedback coverage cannot invent a zero for the missing flag');
+  assert.equal(summarize([rating({ mark: 4 }), rating({ mark: 5 })]).negativeFeedbackShare, null);
+  assert.equal(summarize([]).negativeFeedbackShare, null);
+});

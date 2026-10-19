@@ -22,9 +22,13 @@ export function incidentSpan(item) {
     duration_seconds: Number(end - start) / 1_000_000 };
 }
 
-/** Шкала доли потери: 0% — светлый, 25% — оранжевый, от 50% — красный. */
-export function accidentColor(effect) {
-  const value = Number.isFinite(effect) ? Math.max(0, Math.min(0.5, effect)) : 0.5;
+/** J-25: доля затронутых × часы; 0 / 1 / 24 эквивалентных часа → светлый / оранжевый / красный.
+ * Без длительности сохраняется прежняя шкала доли, без вымышленного времени. */
+export function accidentColor(effect, durationSeconds) {
+  const fraction = Number.isFinite(effect) ? Math.max(0, Math.min(1, effect)) : 1;
+  const exposure = Number.isFinite(durationSeconds) && durationSeconds >= 0 ? fraction * durationSeconds / 3600 : null;
+  const value = exposure === null ? Math.min(0.5, fraction)
+    : exposure <= 1 ? exposure * 0.25 : 0.25 + Math.min(23, exposure - 1) * 0.25 / 23;
   const stops = [[219, 237, 153], [255, 147, 60], [255, 55, 107]];
   const index = value < 0.25 ? 0 : 1;
   const weight = (value - index * 0.25) / 0.25;

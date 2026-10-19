@@ -12,9 +12,9 @@
 
 .verbatim-cards {
   display: grid;
-  grid-template-columns: repeat(5, minmax(161px, 1fr));
+  grid-template-columns: repeat(var(--problem-columns, 4), minmax(0, 1fr));
   gap: var(--space-2);
-  overflow-x: auto;
+  overflow-x: visible;
 }
 
 .verbatim-card {
@@ -41,7 +41,6 @@
   outline: none;
 }
 
-.verbatim-card__trend,
 .verbatim-card__count {
   display: flex;
   align-items: center;
@@ -77,7 +76,7 @@
   min-height: 2lh;
   margin: 0;
   color: var(--color-text-strong);
-  font: var(--type-caption-strong);
+  font: var(--type-quote);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -89,7 +88,6 @@
   font: var(--type-caption);
 }
 
-.verbatim-card__trend,
 .verbatim-card__count {
   color: var(--color-text-secondary);
   font: var(--type-caption);
@@ -330,4 +328,26 @@
   display: flex;
   justify-content: center;
   gap: var(--space-2);
+}
+
+.verbatim-card__rating {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.verbatim-card__star {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-text-tertiary);
+  fill: none;
+}
+
+.verbatim-card__star:not(.verbatim-card__star--filled) path {
+  fill: none;
+  stroke: currentColor;
+}
+
+.verbatim-card__star--filled {
+  color: var(--color-text-secondary);
 }

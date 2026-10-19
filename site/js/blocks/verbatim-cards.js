@@ -1,25 +1,63 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
 import { delta } from '../components/delta.js';
 import { focusChip } from '../components/focus-chip.js';
-import { sparkline } from '../components/sparkline.js';
+import { icon } from '../icons.js';
 import { tag } from '../components/tag.js';
 import { element, withFullLabel } from '../dom.js';
 import { focusedContext } from '../focus.js';
-import { formatBucket, formatCount, formatDate, formatDateRange, formatShare, plural } from '../format.js';
+import { formatCount, formatDate, formatDateRange, formatShare, plural } from '../format.js';
 import { segmented } from '../components/segmented.js';
 import { buildProblemCards, nextProblemQuote } from '../verbatim.js';
 
 let selectedMode = 'frequent';
 let selectedCut = 'problem';
-const PAGE_SIZE = 5;
+const WIDE_ROW = 960;
+const layouts = new WeakMap();
+
+const pageSizeOf = (block) => {
+  const width = block.element?.querySelector('.card__body')?.getBoundingClientRect().width ?? 0;
+  return width > 0 && width < WIDE_ROW ? 3 : 4;
+};
+
+/* ResizeObserver смотрит только переход 3↔4: высота и смена цитаты не вызывают render. */
+function watchLayout(block, context, columns) {
+  if (!block.element || typeof ResizeObserver === 'undefined') return;
+  let layout = layouts.get(block);
+  if (!layout) {
+    layout = { context, columns };
+    layout.observer = new ResizeObserver(() => {
+      if (pageSizeOf(block) === layout.columns) return;
+      const active = document.activeElement;
+      const inside = block.element.contains(active);
+      const key = inside ? active?.dataset?.problemKey : null;
+      const label = inside ? active?.dataset?.label : null;
+      const wasMore = inside && active?.classList.contains('verbatim-problems__more');
+      const wasHide = inside && active?.classList.contains('verbatim-problems__collapse');
+      renderVerbatimCards(block, layout.context);
+      const nodes = [...block.element.querySelectorAll('.verbatim-card')];
+      if (key) (nodes.find((node) => node.dataset.problemKey === key) ?? nodes.at(-1))?.focus();
+      else if (label) [...block.element.querySelectorAll('.segmented__tab')].find((tab) => tab.dataset.label === label)?.focus();
+      else if (wasMore || wasHide) (block.element.querySelector(wasMore ? '.verbatim-problems__more' : '.verbatim-problems__collapse')
+        ?? block.element.querySelector('.verbatim-problems__more') ?? nodes[0])?.focus();
+    });
+    layouts.set(block, layout);
+    layout.observer.observe(block.element.querySelector('.card__body'));
+  }
+  layout.context = context;
+  layout.columns = columns;
+}
 const viewStates = new WeakMap();
 
-function viewState(block, context) {
+function viewState(block, context, pageSize) {
   const key = JSON.stringify([context.state.channel, context.period, context.state.filters, context.state.focus, selectedCut, selectedMode]);
   let state = viewStates.get(block);
   if (state?.key !== key) {
-    state = { key, shown: PAGE_SIZE, quotes: new Map() };
+    state = { key, shown: pageSize, pageSize, quotes: new Map() };
     viewStates.set(block, state);
+  }
+  if (state.pageSize !== pageSize) {
+    state.shown = Math.ceil(state.shown / state.pageSize) * pageSize;
+    state.pageSize = pageSize;
   }
   return state;
 }
@@ -67,17 +105,15 @@ export function shareTrend(shareDelta, day = false) {
 }
 
 const complaints = (count) => `${formatCount(count)} ${plural(count, ['жалоба', 'жалобы', 'жалоб'])}`;
-const TREND_CAPTION = { week: 'По неделям', month: 'По месяцам', quarter: 'По кварталам' };
-
-/* Тренд — число жалоб по интервалам; значения точек — в подсказке строки, по одной точке линии не строится (R-21) */
-function trendRow(item, tone) {
-  const row = element('div', 'verbatim-card__trend');
-  const bucket = ({ from, to, partial }) => (partial ? formatDateRange(from, to) : formatBucket(from, item.trendScale));
-  const values = item.trend.map((point) => `${bucket(point)} — ${formatCount(point.count)}`).join(', ');
-  row.title = values;
-  row.append(element('span', null, TREND_CAPTION[item.trendScale]));
-  if (item.trend.length > 1) row.append(sparkline(item.trend.map(({ count }) => count), { tone }));
-  return { row, spoken: `Жалоб ${TREND_CAPTION[item.trendScale].toLowerCase()}: ${values}` };
+/* Оценка именно цитируемого отзыва: пять звёзд, заполнено по mark. */
+function quoteStars(item) {
+  const stars = element('span', 'verbatim-card__rating');
+  stars.setAttribute('role', 'img');
+  stars.setAttribute('aria-label', `Оценка отзыва: ${item.quoteRating} из 5`);
+  for (let index = 1; index <= 5; index += 1) {
+    stars.append(icon('star', `verbatim-card__star${index <= item.quoteRating ? ' verbatim-card__star--filled' : ''}`));
+  }
+  return stars;
 }
 
 const NO_SEGMENT = 'без сегмента';
@@ -87,7 +123,9 @@ function quoteSource(item, label) {
   const source = element('p', 'verbatim-card__source');
   const code = element('span', null, item.quoteSegment ?? NO_SEGMENT);
   if (item.quoteSegment) withFullLabel(code, label('segment', item.quoteSegment));
-  source.append('— ', code);
+  const date = element('time', 'verbatim-card__date', formatDate(item.quoteDate));
+  if (item.quoteDate) date.setAttribute('datetime', item.quoteDate);
+  source.append(date, ' · ', code);
   return source;
 }
 
@@ -97,22 +135,22 @@ const spokenSegment = (item, label) => {
   return full && full !== item.quoteSegment ? `сегмент ${item.quoteSegment} — ${full}` : `сегмент ${item.quoteSegment}`;
 };
 
-/* За выбранный день тренд из одной точки не строится: под итогом жалоб дня строки тренда нет (R-41) */
+/* J-23: вместо графика — оценка цитируемого отзыва и его метаданные. */
 function problemCard(item, { day = false, label = (dimension, code) => code, onQuote } = {}) {
   const trend = shareTrend(item.shareDelta, day);
   const card = element('article', `verbatim-card tone--${trend.tone}`);
-  const shownTrend = day ? null : trendRow(item, trend.tone);
+  card.dataset.problemKey = item.key;
   card.setAttribute('tabindex', '0');
   const interactive = item.quoteOptions?.length > 1;
   const updateLabel = () => card.setAttribute(
     'aria-label',
-    `${item.key}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за ${day ? 'день' : 'период'}. Цитата: ${item.quote} — ${spokenSegment(item, label)}.${shownTrend ? ` ${shownTrend.spoken}.` : ''}${interactive ? ' Показать другую цитату.' : ''}`,
+    `${item.key}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за ${day ? 'день' : 'период'}. Оценка отзыва: ${item.quoteRating} из 5, ${formatDate(item.quoteDate)}. Цитата: ${item.quote} — ${spokenSegment(item, label)}.${interactive ? ' Показать другую цитату.' : ''}`,
   );
   updateLabel();
   card.title = item.quote;
 
   const head = element('div', 'verbatim-card__head');
-  head.append(tag(item.key, trend.tone, { truncate: true }));
+  head.append(tag(item.key, trend.tone));
   const share = element('span', 'verbatim-card__share');
   share.append(
     delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone, caption: trend.label, plain: true, triangle: true }),
@@ -122,6 +160,7 @@ function problemCard(item, { day = false, label = (dimension, code) => code, onQ
 
   const quote = element('blockquote', 'verbatim-card__quote', `“${item.quote}”`);
   const source = quoteSource(item, label);
+  const stars = quoteStars(item);
   if (interactive) {
     card.setAttribute('role', 'button');
     quote.setAttribute('aria-live', 'polite');
@@ -130,6 +169,9 @@ function problemCard(item, { day = false, label = (dimension, code) => code, onQ
       item = { ...item, ...chosen };
       quote.textContent = `“${item.quote}”`;
       source.replaceChildren(...quoteSource(item, label).childNodes);
+      const updatedStars = quoteStars(item);
+      stars.replaceChildren(...updatedStars.childNodes);
+      stars.setAttribute('aria-label', updatedStars.getAttribute('aria-label'));
       card.title = item.quote;
       updateLabel();
       onQuote?.(chosen);
@@ -144,18 +186,17 @@ function problemCard(item, { day = false, label = (dimension, code) => code, onQ
   }
   const total = element('div', 'verbatim-card__count');
   total.append(element('span', null, day ? 'Жалоб за день' : 'Жалоб за период'), element('strong', null, formatCount(item.count)));
-  /* Сначала итог жалоб, под ним их ход по интервалам: подпись тренда читается продолжением итога */
-  card.append(head, quote, source, total, ...(shownTrend ? [shownTrend.row] : []));
+  card.append(head, stars, quote, source, total);
   return card;
 }
 
-const SKELETON_ITEM = { key: '\u00a0', quoteSegment: '\u00a0', currentShare: 0, shareDelta: 0, count: 0, quote: '\u00a0', trendScale: 'month', trend: [{ count: 0 }, { count: 0 }] };
-const SKELETON_CARDS = 5;
+const SKELETON_ITEM = { key: '\u00a0', quoteSegment: '\u00a0', quoteDate: '2026-01-01', quoteRating: 3, currentShare: 0, shareDelta: 0, count: 0, quote: '\u00a0', trendScale: 'month', trend: [{ count: 0 }, { count: 0 }] };
 
-function skeletonCards() {
+function skeletonCards(columns) {
   const list = element('div', 'verbatim-cards');
   list.setAttribute('aria-hidden', 'true');
-  for (let index = 0; index < SKELETON_CARDS; index += 1) {
+  list.style.setProperty('--problem-columns', String(columns));
+  for (let index = 0; index < columns; index += 1) {
     const card = problemCard(SKELETON_ITEM);
     card.classList.add('verbatim-card--skeleton');
     card.removeAttribute('tabindex');
@@ -178,7 +219,9 @@ function dayComparison(view) {
 }
 
 export function renderVerbatimCards(block, context) {
-  const state = viewState(block, context);
+  const pageSize = pageSizeOf(block);
+  watchLayout(block, context, pageSize);
+  const state = viewState(block, context, pageSize);
   block.setHead();
   if (context.slice.length === 0 && !context.state.focus) {
     block.setState(EMPTY);
@@ -196,7 +239,7 @@ export function renderVerbatimCards(block, context) {
   if (context.verbatim.status === 'idle') context.requestVerbatim();
   if (context.verbatim.status === 'idle' || context.verbatim.status === 'loading') {
     head();
-    block.setState(LOADING, skeletonCards());
+    block.setState(LOADING, skeletonCards(pageSize));
     return;
   }
   if (context.verbatim.status === 'error') {
@@ -225,6 +268,7 @@ export function renderVerbatimCards(block, context) {
   }
 
   const list = element('div', 'verbatim-cards');
+  list.style.setProperty('--problem-columns', String(pageSize));
   const content = element('div', 'verbatim-problems');
   content.append(list);
   const appendCards = (from, to) => {
@@ -246,20 +290,20 @@ export function renderVerbatimCards(block, context) {
       more.type = 'button';
       more.addEventListener('click', () => {
         const firstNew = list.children.length;
-        state.shown += PAGE_SIZE;
+        state.shown += pageSize;
         appendCards(firstNew, state.shown);
         updateButtons();
         list.children[firstNew]?.focus();
       });
       buttons.append(more);
     }
-    if (state.shown > PAGE_SIZE) {
+    if (state.shown > pageSize) {
       const hide = element('button', 'verbatim-detail__more verbatim-problems__collapse', 'Скрыть');
       hide.type = 'button';
       hide.setAttribute('aria-label', 'Скрыть дополнительные карточки топа проблем');
       hide.addEventListener('click', () => {
-        state.shown = PAGE_SIZE;
-        [...list.children].slice(PAGE_SIZE).forEach((card) => card.remove());
+        state.shown = pageSize;
+        [...list.children].slice(pageSize).forEach((card) => card.remove());
         updateButtons();
         buttons.querySelector('.verbatim-problems__more')?.focus();
       });

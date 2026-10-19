@@ -12,9 +12,9 @@ installFakeDocument();
 const { LOADING, createBlock } = await import('../site/js/block.js');
 const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
 
-const CARD_ROWS = ['verbatim-card__head', 'verbatim-card__quote', 'verbatim-card__source', 'verbatim-card__count', 'verbatim-card__trend'];
+const CARD_ROWS = ['verbatim-card__head', 'verbatim-card__rating', 'verbatim-card__quote', 'verbatim-card__source', 'verbatim-card__count'];
 
-test('скелет загрузки: табы в шапке и пять карточек тех же строк, скрытых от screen reader', () => {
+test('скелет загрузки: табы в шапке и четыре карточки тех же строк, скрытых от screen reader', () => {
   const calls = [];
   const block = { setHead: (head) => calls.push(['head', head]), setState: (...args) => calls.push(['state', ...args]), setContent() {} };
   renderVerbatimCards(block, { slice: [{}], state: {}, verbatim: { status: 'loading' }, requestVerbatim() {} });
@@ -26,7 +26,7 @@ test('скелет загрузки: табы в шапке и пять карт
   assert.equal(skeleton.attributes['aria-hidden'], 'true');
   assert.deepEqual(
     skeleton.children.map((card) => [card.classList.contains('verbatim-card--skeleton'), card.attributes.tabindex, card.children.map((row) => row.attributes.class)]),
-    Array.from({ length: 5 }, () => [true, undefined, CARD_ROWS]),
+    Array.from({ length: 4 }, () => [true, undefined, CARD_ROWS]),
   );
 });
 

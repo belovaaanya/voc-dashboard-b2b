@@ -61,14 +61,14 @@ function quoteOptions(rows, items, mode) {
       seen.add(comment);
       return true;
     })
-    .map(({ comment, segment }) => ({ quote: comment, quoteSegment: segment }));
+    .map(({ comment, segment, date, rating }) => ({ quote: comment, quoteSegment: segment, quoteDate: date, quoteRating: rating }));
 }
 
 /** Случайная другая цитата того же значения разреза; одинаковые тексты не считаются сменой. */
 export function nextProblemQuote(card, currentQuote, random = Math.random) {
   const alternatives = card.quoteOptions.filter(({ quote }) => quote !== currentQuote);
   return alternatives.length ? alternatives[Math.floor(random() * alternatives.length)]
-    : { quote: card.quote, quoteSegment: card.quoteSegment };
+    : { quote: card.quote, quoteSegment: card.quoteSegment, quoteDate: card.quoteDate, quoteRating: card.quoteRating };
 }
 
 const nextDay = (iso) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
@@ -141,6 +141,8 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       lastSeen: rows.reduce((latest, row) => row.appeal_date > latest ? row.appeal_date : latest, ''),
       quote: quote?.quote ?? null,
       quoteSegment: quote?.quoteSegment ?? null,
+      quoteDate: quote?.quoteDate ?? null,
+      quoteRating: quote?.quoteRating ?? null,
       quoteOptions: options,
       ...trendFor(rows, period),
     };

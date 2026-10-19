@@ -26,8 +26,8 @@ test('random quote excludes repeated text, keeps the cut pool and segment, and h
   const texts = { items: { ...data.items, dup: { client_comment: data.items.P0.client_comment } } };
   const [card] = verbatim.buildProblemCards([], current, period, texts);
   assert.equal(card.quote, 'Синтетическая цитата P0');
-  assert.deepEqual(verbatim.nextProblemQuote(card, card.quote, () => 0), { quote: 'Синтетическая цитата other', quoteSegment: 'КИБ' });
-  assert.deepEqual(verbatim.nextProblemQuote(card, 'Синтетическая цитата other', () => 0.99), { quote: 'Синтетическая цитата P0', quoteSegment: 'ММБ' });
+  assert.deepEqual(verbatim.nextProblemQuote(card, card.quote, () => 0), { quote: 'Синтетическая цитата other', quoteSegment: 'КИБ', quoteDate: '2026-05-01', quoteRating: 3 });
+  assert.deepEqual(verbatim.nextProblemQuote(card, 'Синтетическая цитата other', () => 0.99), { quote: 'Синтетическая цитата P0', quoteSegment: 'ММБ', quoteDate: '2026-05-01', quoteRating: 1 });
   const [singleton] = verbatim.buildProblemCards([], [rows[1]], period, data);
   assert.equal(verbatim.nextProblemQuote(singleton, singleton.quote).quote, singleton.quote);
   for (const cut of ['domain', 'category']) {
@@ -62,22 +62,22 @@ test('random selection reaches either remaining unique text and excludes comment
   const current = [rows[0], rows.at(-1), rating({ voc_ccode: 'third', mark: 4, problem: 'Тема 00', segment: 'СКБ' })];
   const texts = { items: { ...data.items, third: { client_comment: 'Третья синтетическая цитата' }, hidden: { client_comment: 'Вне среза' } } };
   const [card] = verbatim.buildProblemCards([], current, period, texts);
-  assert.deepEqual(verbatim.nextProblemQuote(card, card.quote, () => 0), { quote: 'Синтетическая цитата other', quoteSegment: 'КИБ' });
-  assert.deepEqual(verbatim.nextProblemQuote(card, card.quote, () => 0.99), { quote: 'Третья синтетическая цитата', quoteSegment: 'СКБ' });
+  assert.deepEqual(verbatim.nextProblemQuote(card, card.quote, () => 0), { quote: 'Синтетическая цитата other', quoteSegment: 'КИБ', quoteDate: '2026-05-01', quoteRating: 3 });
+  assert.deepEqual(verbatim.nextProblemQuote(card, card.quote, () => 0.99), { quote: 'Третья синтетическая цитата', quoteSegment: 'СКБ', quoteDate: '2026-05-01', quoteRating: 4 });
   const [filtered] = verbatim.buildProblemCards([], [rows[0]], period, texts);
   assert.equal(verbatim.nextProblemQuote(filtered, filtered.quote, () => 0.99).quote, 'Синтетическая цитата P0');
 });
 
-test('show more adds five then remainder, preserves rotated quote, and focuses new cards', () => {
+test('J-23 show more adds four then remainder, preserves rotated quote, and focuses new cards', () => {
   const block = createBlock({ title: 'Топ проблем' });
   const ctx = context();
   renderVerbatimCards(block, ctx);
-  assert.equal(cards(block).length, 5);
+  assert.equal(cards(block).length, 4);
   cards(block)[0].dispatch('click');
   more(block).dispatch('click');
-  assert.equal(cards(block).length, 10);
+  assert.equal(cards(block).length, 8);
   assert.equal(cards(block)[0].title, 'Синтетическая цитата other');
-  assert.equal(document.activeElement, cards(block)[5]);
+  assert.equal(document.activeElement, cards(block)[4]);
   more(block).dispatch('click');
   assert.equal(cards(block).length, 12);
   assert.equal(more(block), null);
@@ -101,21 +101,21 @@ test('same scope refresh cannot retain a quote whose source left the current poo
 test('slice, cut and mode changes reset expansion and quote choice including empty transitions', () => {
   const block = createBlock({ title: 'Топ проблем' });
   let ctx = context();
-  const expanded = () => { more(block).dispatch('click'); assert.equal(cards(block).length, 10); };
+  const expanded = () => { more(block).dispatch('click'); assert.equal(cards(block).length, 8); };
   renderVerbatimCards(block, ctx);
   expanded();
   tab(block, 'ФО').dispatch('click');
-  assert.equal(cards(block).length, 5);
+  assert.equal(cards(block).length, 4);
   expanded();
   tab(block, 'Новые').dispatch('click');
-  assert.equal(cards(block).length, 5);
+  assert.equal(cards(block).length, 4);
   tab(block, 'Проблематика').dispatch('click');
   tab(block, 'Частотные').dispatch('click');
   for (const state of [{ channel: 'НИБ' }, { filters: { segment: ['ММБ'] } }, { focus: '2026-05-01' }]) {
     expanded();
     ctx = { ...ctx, state: { ...ctx.state, ...state } };
     renderVerbatimCards(block, ctx);
-    assert.equal(cards(block).length, 5);
+    assert.equal(cards(block).length, 4);
   }
   ctx = context();
   renderVerbatimCards(block, ctx);
@@ -123,19 +123,19 @@ test('slice, cut and mode changes reset expansion and quote choice including emp
   expanded();
   renderVerbatimCards(block, { ...ctx, slice: [], period: { from: '2026-06-01', to: '2026-06-30' } });
   renderVerbatimCards(block, ctx);
-  assert.equal(cards(block).length, 5);
+  assert.equal(cards(block).length, 4);
   assert.equal(cards(block)[0].title, 'Синтетическая цитата P0');
 });
 
-test('J-19 collapse restores five cards after partial or full expansion, retains quote and resets button focus',()=>{
+test('J-19 collapse restores the initial row of four cards after partial or full expansion, retains quote and resets button focus',()=>{
  const block=createBlock({title:'Топ проблем'});renderVerbatimCards(block,context());
  const hide=()=>block.element.querySelector('.verbatim-problems__collapse');
  assert.equal(hide(),null);
  cards(block)[0].dispatch('click');const quote=cards(block)[0].title;
  more(block).dispatch('click');assert.ok(hide());
- hide().dispatch('click');assert.equal(cards(block).length,5);assert.equal(hide(),null);
+ hide().dispatch('click');assert.equal(cards(block).length,4);assert.equal(hide(),null);
  assert.equal(cards(block)[0].title,quote);assert.equal(document.activeElement,more(block));
  more(block).dispatch('click');more(block).dispatch('click');
  assert.equal(more(block),null);assert.ok(hide());
- hide().dispatch('click');assert.equal(cards(block).length,5);assert.ok(more(block));
+ hide().dispatch('click');assert.equal(cards(block).length,4);assert.ok(more(block));
 });

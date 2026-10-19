@@ -1,7 +1,7 @@
 /** События «Календаря событий» (R-43 – R-45); методика — `docs/calc-core.md`, «События календаря». */
 
 import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, isWorkingDay, workingDays } from './anomalies.js';
-import { plural } from './format.js';
+import { formatCompactDuration, plural } from './format.js';
 import { accidentId, incidentSpan } from './incident-events.js';
 import { COMPLAINT_SUBJECT, CRITICAL, NEGATIVE, NEUTRAL, POSITIVE, anomalySubject } from './insights.js';
 
@@ -34,9 +34,12 @@ export function compactCount(value) {
 
 /** Тип события по правилу заказчика (R-43, R-51): подпись тега и цвет; у роста числа оценок типа нет — `null`. */
 export function eventType(event) {
-  if (event.kind === SUSTAINED_EVENT) return { label: 'Инцидент', color: RED };
-  if (event.kind === INCIDENT_EVENT) return { label: 'Авария', color: 'accident' };
-  if (event.kind === ROLLOUT_EVENT) return { label: 'Раскатка', color: GREEN };
+  if (event.kind === SUSTAINED_EVENT) return { label: `Инцидент ${event.streak}\u00a0дн`, color: RED };
+  if (event.kind === INCIDENT_EVENT) {
+    const duration = formatCompactDuration(event.duration_seconds);
+    return { label: duration ? `Авария ${duration}` : 'Авария', color: 'accident' };
+  }
+  if (event.kind === ROLLOUT_EVENT) return { label: 'Раскатка', color: 'neutral' };
   if (event.calendar) {
     const color = { above: 'mint', in: 'yellow', below: RED }[event.planStatus] ?? ORANGE;
     return { label: event.planStatus === 'below' ? 'Снижение VOC ниже плана' : 'Снижение VOC', color };

@@ -108,10 +108,10 @@ export function insightText(insight, { label, state }) {
   };
 }
 
-/* Доля эффекта аварии — процентами, до десятых: «-12 % эффекта» */
+/* J-25: эффект — доля затронутых пользователей, а не падение VOC. */
 function effectCaption(effect) {
   const percent = Math.round(effect * 1000) / 10;
-  return `${formatNumber(-percent, Number.isInteger(percent) ? 0 : 1)}${NBSP}% эффекта`;
+  return `Затронуто: ${formatNumber(percent, Number.isInteger(percent) ? 0 : 1)}${NBSP}% пользователей`;
 }
 
 /** Строка раскатки или аварии (R-45): тип по правилу, во второй строке — фича или эффект с описанием. */
@@ -122,7 +122,6 @@ function channelEventText(event, context) {
     ? [event.feature ?? 'Фича без названия', ...(Number.isFinite(event.users) ? [`${formatCount(event.users)}${NBSP}${plural(event.users, ['пин', 'пина', 'пинов'])}`] : []),
       ...(event.app_version ? [`Версия ${event.app_version}`] : []), ...(event.os ? [`ОС: ${event.os}`] : []), ...scope]
     : [effectCaption(event.effect),
-      ...(Number.isFinite(event.duration_seconds) ? [`Длительность: ${formatDuration(event.duration_seconds)}`] : []),
       `Канал аварии: ${event.channel ?? 'все каналы'}${event.channel && context?.state?.channel && event.channel !== context.state.channel ? ' (другой канал)' : ''}`,
       ...(event.product ? [`Продукт: ${event.product}`] : []), ...(event.description ? [event.description] : [])];
   const date = event.started_at ? `${formatEventTime(event.started_at)} – ${formatEventTime(event.ended_at)}` : formatDate(event.date);
@@ -135,7 +134,7 @@ function channelEventText(event, context) {
     value: null,
     delta: null,
     deltaTone: 'neutral',
-    window: event.kind === ROLLOUT_EVENT ? 'Раскатка фичи из листа rollouts' : 'Авария из листа incidents',
+    window: event.kind === ROLLOUT_EVENT ? 'Раскатка фичи из листа rollouts' : `Авария из листа incidents${Number.isFinite(event.duration_seconds) ? `. Длительность: ${formatDuration(event.duration_seconds)}` : ''}`,
     sentence: `${date}. ${title}. ${parts.join(', ')}.`,
   };
 }
@@ -144,10 +143,10 @@ export function eventText(event, context) {
   if (event.kind === SUSTAINED_EVENT) {
     const { label: title, color } = eventType(event);
     const date = formatDayRange(event.from, event.date);
-    const detail = [`Триггер: ${context.label('trigger', event.key)}`, `${workingDaysCaption(event.streak)} подряд`,
+    const detail = [`Триггер: ${context.label('trigger', event.key)}`,
       ...(event.startsBeforePeriod ? ['начался до периода'] : []), formatRatings(event.ratings)].join(' · ');
     const value = `VOC ${formatVoc(roundVoc(event.value))}`;
-    const window = `Ниже нижней границы плана более чем на 0,05; триггер входит в топ-15 по числу оценок за период. План последнего дня: ${formatVoc(roundVoc(event.plan.min))}.`;
+    const window = `Продолжительность: ${workingDaysCaption(event.streak)}. Ниже нижней границы плана более чем на 0,05; триггер входит в топ-15 по числу оценок за период. План последнего дня: ${formatVoc(roundVoc(event.plan.min))}.`;
     return { date, title, color, detail, value, delta: null, window, sentence: `${date}. ${title}. ${detail}. ${value}. ${window}` };
   }
   return event.kind === ROLLOUT_EVENT || event.kind === INCIDENT_EVENT ? channelEventText(event, context) : insightText(event, context);
@@ -235,7 +234,7 @@ function eventRow(block, context, event, index) {
   const selected = context.state.detailEvent ? sameEvent : selectionDays(context.state).some((day) => coversDay(event, day));
   const row = element('button', `insight-row insight-row--${event.tone}`);
   row.type = 'button';
-  if (event.kind === INCIDENT_EVENT) row.style.setProperty('--accident-tone', accidentColor(event.effect));
+  if (event.kind === INCIDENT_EVENT) row.style.setProperty('--accident-tone', accidentColor(event.effect, event.duration_seconds));
   /* Клик по серии выбирает её последний день (R-44) */
   row.setAttribute('data-focus-date', event.date);
   row.setAttribute('data-insight-index', String(index));

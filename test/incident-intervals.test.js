@@ -29,18 +29,19 @@ test('J-22 zero-length and sub-minute accidents are not lost; old single dates r
   const [event] = events([point]);
   assert.deepEqual(event.days, ['2026-05-02']);
   const context = { state: { channel: 'АБМ' } };
-  assert.match(eventText(event, context).detail, /Длительность: 0 с/);
+  assert.equal(eventText(event, context).title, 'Авария 0 мин');
   const short = events([accident({ started_at: '2026-05-02T12:00:00', ended_at: '2026-05-02T12:00:30', duration_seconds: 30 })])[0];
-  assert.match(eventText(short, context).detail, /Длительность: 30 с/);
+  assert.equal(eventText(short, context).title, 'Авария <1 мин');
   assert.equal(events([{ channel: 'Внешний', date: '2026-05-02', effect: 0.1 }]).length, 1);
 });
 
 test('J-22 accident text shows source wall clock, full duration and an explicit foreign channel', () => {
   const text = eventText(events([accident()])[0], { state: { channel: 'АБМ' } });
   assert.equal(text.date, '01.05.26 23:30 – 04.05.26 00:00');
-  assert.match(text.detail, /Длительность: 2 д 30 мин/);
+  assert.equal(text.title, 'Авария 2 д');
+  assert.match(text.window, /Длительность: 2 д 30 мин/);
   assert.match(text.detail, /Канал аварии: Другой канал \(другой канал\)/);
-  assert.match(text.detail, /-50 % эффекта/);
+  assert.match(text.detail, /Затронуто: 50 % пользователей/);
   assert.doesNotMatch(text.sentence, /undefined|NaN/);
 });
 

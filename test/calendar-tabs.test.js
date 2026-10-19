@@ -40,7 +40,7 @@ test('J-20 calendar separates anomalies, external events and incidents; no delta
   assert.match(events[1].attributes['aria-label'], /07.05.26.*12.*Платежи.*Сбой отправки/);
   choose('Инциденты');
   assert.equal(block.element.querySelectorAll('.insight-row').length, 1);
-  assert.match(text(), /4 рабочих дня/);
+  assert.match(text(), /Инцидент 4 дн/);
   assert.doesNotMatch(text(), /Раскатка|Авария/);
 });
 

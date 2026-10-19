@@ -140,6 +140,14 @@ class Rating:
     annotations: tuple[tuple[str | None, str | None, str | None], ...] = ()
 
     @property
+    def has_feedback(self) -> bool:
+        """ОС есть по тексту клиента или содержательной экспертизе, независимо от оценки."""
+        if self.client_comment and self.client_comment.strip():
+            return True
+        expertise = " ".join((self.oslk_expertise_name or "").casefold().split())
+        return bool(expertise) and "выявить причину снижения не удалось" not in expertise
+
+    @property
     def operations(self) -> list[str]:
         return split_operations(self.operation_name)
 

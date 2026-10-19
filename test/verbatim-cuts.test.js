@@ -82,7 +82,7 @@ test('R-49 тег карточки — значение выбранного р�
   const groups = block.element.querySelectorAll('.segmented').map((group) => group.attributes['aria-label']);
   assert.deepEqual(groups, ['Разрез топа проблем', 'Вид прямой речи']);
   assert.deepEqual(tags(block), ['Проблема 1', 'Проблема 2', 'Проблема 3']);
-  assert.ok(tagNodes(block).every((node) => node.classList.contains('tag--truncate')), 'тег в одну строку');
+  assert.ok(tagNodes(block).every((node) => !node.classList.contains('tag--truncate')), 'J-23: название переносится целиком');
 
   try {
     cutTab(block, 'ФО').dispatch('click');
@@ -102,7 +102,7 @@ test('R-49 под цитатой — код сегмента её оценки, 
   const [first] = block.element.querySelectorAll('.verbatim-card');
   const source = first.querySelector('.verbatim-card__source');
   const shown = source.querySelectorAll('span').find((node) => node.title);
-  assert.deepEqual([source.textContent.startsWith('— КИБ'), shown.title, readableText(source)], [true, 'Крупный бизнес', '— КИБ — Крупный бизнес']);
+  assert.deepEqual([source.textContent.startsWith('01.05.26 · КИБ'), shown.title, readableText(source)], [true, 'Крупный бизнес', '01.05.26 · КИБ — Крупный бизнес']);
   assert.match(first.attributes['aria-label'], /Цитата: Комментарий M — сегмент КИБ — Крупный бизнес\./);
 });
 
