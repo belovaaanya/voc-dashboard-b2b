@@ -1,0 +1,41 @@
+#!/bin/sh
+# Защита от коммита реальных выгрузок (docs/data-model.md §8).
+# Подключение: git config core.hooksPath .githooks (start.sh делает это сам).
+# Содержимое книг не читается: проверяются только пути и размер blob в индексе.
+#
+# Всегда блокируется: файлы из data/local/ и .xlsx больше MAX_BYTES
+# (синтетика весит ~1,5 МБ). Прочие .xlsx — только с явным подтверждением,
+# что это синтетика из tools/make_sample_data.py:
+#   ALLOW_XLSX_COMMIT=1 git commit ...
+
+MAX_BYTES=5000000
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+hard=$(printf '%s\n' "$staged" | while IFS= read -r f; do
+  case "$f" in
+    (data/local/*) echo "  $f — каталог реальных выгрузок" ;;
+    (*.xlsx|*.XLSX)
+      size=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
+      [ "$size" -gt "$MAX_BYTES" ] && echo "  $f — $size байт, больше $MAX_BYTES"
+      ;;
+  esac
+done)
+
+if [ -n "$hard" ]; then
+  echo "pre-commit: коммит запрещён, похоже на реальную выгрузку:" >&2
+  echo "$hard" >&2
+  echo "Убрать из индекса: git restore --staged <файл>" >&2
+  exit 1
+fi
+
+books=$(printf '%s\n' "$staged" | grep -i '\.xlsx$')
+if [ -n "$books" ] && [ "$ALLOW_XLSX_COMMIT" != "1" ]; then
+  echo "pre-commit: в коммите есть .xlsx:" >&2
+  echo "$books" | sed 's/^/  /' >&2
+  echo "В git только синтетика. Если это она — ALLOW_XLSX_COMMIT=1 git commit ..." >&2
+  echo "Убрать из индекса: git restore --staged <файл>" >&2
+  exit 1
+fi
+exit 0

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Локальный build и просмотр без вопросов; книга всегда из data/ проекта.
+# Локальный build и просмотр без вопросов. Книга — реальная выгрузка из
+# data/local/ (вне git), без неё — синтетика data/voc-dashboard.xlsx.
 set -Eeuo pipefail
 
 STEP="Переход в папку проекта"
@@ -9,10 +10,25 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 STEP="Проверка окружения"
 command -v python3 >/dev/null || { printf 'Ошибка: нужен python3.\n' >&2; exit 1; }
 command -v node >/dev/null || { printf 'Ошибка: нужен Node.js.\n' >&2; exit 1; }
-if [[ ! -f data/voc-dashboard.xlsx ]]; then
-  printf 'Ошибка: source-missing — нет data/voc-dashboard.xlsx в папке проекта.\n' >&2
+if [[ -f data/local/voc-dashboard.xlsx ]]; then
+  SOURCE=data/local/voc-dashboard.xlsx
+  SOURCE_KIND="локальная выгрузка"
+elif [[ -f data/voc-dashboard.xlsx ]]; then
+  SOURCE=data/voc-dashboard.xlsx
+  SOURCE_KIND="синтетика"
+else
+  printf 'Ошибка: source-missing — нет data/local/voc-dashboard.xlsx и data/voc-dashboard.xlsx в папке проекта.\n' >&2
   exit 1
 fi
+
+# Хук против коммита выгрузок: подключается один раз, если не задан свой.
+if [[ -f .githooks/pre-commit ]] && command -v git >/dev/null \
+   && [[ "$(git rev-parse --show-toplevel 2>/dev/null)" == "$(pwd -P)" ]] \
+   && [[ -z "$(git config --get core.hooksPath || true)" ]]; then
+  git config core.hooksPath .githooks
+  printf 'Git: подключён хук .githooks/pre-commit — защита от коммита выгрузок.\n'
+fi
+printf 'Книга: %s (%s).\n' "$SOURCE" "$SOURCE_KIND"
 
 STEP="Подготовка Python"
 printf '%s…\n' "$STEP"
@@ -28,11 +44,11 @@ fi
 
 STEP="Проверка книги"
 printf '%s…\n' "$STEP"
-python3 tools/check_data.py --source data/voc-dashboard.xlsx --local --safe-report
+python3 tools/check_data.py --source "$SOURCE" --local --safe-report
 
 STEP="Сборка JSON для сайта"
 printf '%s…\n' "$STEP"
-python3 tools/xlsx_to_json.py --source data/voc-dashboard.xlsx --local --out site/data >/dev/null 2>&1
+python3 tools/xlsx_to_json.py --source "$SOURCE" --local --out site/data >/dev/null 2>&1
 
 STEP="Расчёт таблицы аномалий"
 printf '%s…\n' "$STEP"

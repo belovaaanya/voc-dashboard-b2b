@@ -166,6 +166,50 @@ exit 0
                 self.assertNotIn(PRIVATE, result.stdout + result.stderr)
                 self.env[variable] = "0"
 
+    def test_local_book_takes_priority_over_synthetic(self):
+        (self.root / "data/local").mkdir()
+        (self.root / "data/local/voc-dashboard.xlsx").touch()
+        result = self.launch()
+        self.assertEqual(result.returncode, 0)
+        trace = self.trace.read_text()
+        self.assertIn("--source data/local/voc-dashboard.xlsx --local --safe-report", trace)
+        self.assertIn("--source data/local/voc-dashboard.xlsx --local --out site/data", trace)
+        self.assertNotIn("--source data/voc-dashboard.xlsx", trace)
+        self.assertIn("локальная выгрузка", result.stdout)
+        # Positive control: без локальной книги снова синтетика.
+        (self.root / "data/local/voc-dashboard.xlsx").unlink()
+        self.trace.unlink()
+        result = self.launch()
+        self.assertIn("--source data/voc-dashboard.xlsx --local --safe-report", self.trace.read_text())
+        self.assertIn("синтетика", result.stdout)
+
+    def test_local_book_alone_is_enough(self):
+        (self.root / "data/voc-dashboard.xlsx").unlink()
+        (self.root / "data/local").mkdir()
+        (self.root / "data/local/voc-dashboard.xlsx").touch()
+        result = self.launch()
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("--source data/local/voc-dashboard.xlsx", self.trace.read_text())
+
+    def test_hook_path_is_set_once_in_git_checkout(self):
+        def git(*args):
+            return subprocess.run(["git", "-C", str(self.root), *args],
+                                  capture_output=True, text=True, check=False)
+        git("init", "-q")
+        # Без .githooks/pre-commit хук не подключается.
+        self.launch()
+        self.assertEqual(git("config", "--get", "core.hooksPath").stdout.strip(), "")
+        (self.root / ".githooks").mkdir()
+        (self.root / ".githooks/pre-commit").touch()
+        result = self.launch()
+        self.assertEqual(git("config", "--get", "core.hooksPath").stdout.strip(), ".githooks")
+        self.assertIn("подключён хук", result.stdout)
+        # Свой hooksPath пользователя не перезаписывается.
+        git("config", "core.hooksPath", "custom-hooks")
+        result = self.launch()
+        self.assertEqual(git("config", "--get", "core.hooksPath").stdout.strip(), "custom-hooks")
+        self.assertNotIn("подключён хук", result.stdout)
+
     def test_missing_book_stops_before_environment_changes(self):
         (self.root / "data/voc-dashboard.xlsx").unlink()
         result = self.launch()
