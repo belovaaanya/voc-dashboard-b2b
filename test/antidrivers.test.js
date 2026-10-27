@@ -160,7 +160,7 @@ test('ANTI-4 no-highlight mode SHOULD light nothing', () => {
 
 test('ANTI-5 impact SHOULD keep an explicit sign outside color', () => {
   assert.equal(formatImpact(0.002), '+0,002');
-  assert.equal(formatImpact(-0.002), '-0,002');
+  assert.equal(formatImpact(-0.002), '−0,002');
   assert.equal(formatImpact(0), '0,000');
 });
 

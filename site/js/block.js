@@ -7,7 +7,7 @@
 */
 
 import { element, withFullLabel } from './dom.js';
-import { formatDateRange } from './format.js';
+import { bindShortWords, formatDateRange } from './format.js';
 import { icon, withStars } from './icons.js';
 import { periodPicker } from './components/period-picker.js';
 
@@ -41,7 +41,7 @@ function renderState(state, detail) {
   }
 
   const texts = TEXTS[state];
-  wrap.append(element('p', 'state__title', texts.title));
+  wrap.append(element('p', 'state__title', bindShortWords(texts.title)));
   const detailText = detail || texts.detail;
   if (detailText) wrap.append(element('p', 'state__detail', detailText));
   return wrap;
@@ -136,7 +136,7 @@ export function createBlock({ id, title, modifier }) {
 
   const head = element('div', 'card__head');
   const heading = element('h2', 'card__title');
-  heading.append(...withStars(title));
+  heading.append(...withStars(bindShortWords(title)));
   const tools = element('div', 'card__tools');
   const marker = element('span', 'card__marker');
   head.append(marker, heading, tools);

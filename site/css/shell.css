@@ -170,7 +170,11 @@ body {
   display: none;
 }
 
-/* Заголовок тянется на высоту слотов и стоит по их центру; перенос растёт вниз */
+/*
+  Заголовок тянется на высоту слотов и стоит по их центру; перенос растёт вниз.
+  Строки выравниваются по длине, слово рвётся только если не помещается целиком
+  в сжатую слотами шапку — без автопереносов (docs/typography.md §5)
+*/
 .card__title {
   display: flex;
   align-self: stretch;
@@ -180,7 +184,8 @@ body {
   color: var(--color-text-secondary);
   font: var(--type-title);
   letter-spacing: var(--tracking-title);
-  hyphens: auto;
+  text-wrap: balance;
+  overflow-wrap: break-word;
 }
 
 .card__tools {
@@ -330,6 +335,7 @@ body {
 .state__title {
   color: var(--color-text-secondary);
   font: var(--type-text-strong);
+  text-wrap: balance;
 }
 
 .state__detail {

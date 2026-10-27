@@ -87,7 +87,7 @@ test('J-06 ДКО share and damage modes SHOULD put the mode value into the cell
   assert.match(share.legend, /среди жалоб с любой категорией/);
 
   const damage = renderCategory({ segment: ['ММБ'] }, 'Damage');
-  assert.deepEqual([value(damage.cell('A', 0)), value(damage.cell('B', 0)), value(damage.cell('A', 1))], ['0,833', '-0,250', '0,000']);
+  assert.deepEqual([value(damage.cell('A', 0)), value(damage.cell('B', 0)), value(damage.cell('A', 1))], ['0,833', '−0,250', '0,000']);
   assert.match(damage.cell('A', 0).attributes.class, /heatmap-cell--bad/);
   assert.doesNotMatch(damage.cell('B', 0).attributes.class, /heatmap-cell--/, 'категория выше VOC среза не подсвечена');
   assert.match(damage.legend, /VOC среза − VOC жалоб категории/);

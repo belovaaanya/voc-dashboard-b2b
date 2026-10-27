@@ -125,10 +125,10 @@ test('INS-4 row text SHOULD say date, rule type, slice and value in the customer
     comment: null,
     detail: `Канал целиком · 3${NBSP}рабочих дня подряд · 4${NBSP}оценки`,
     value: 'VOC 4,25',
-    delta: '-0,30',
+    delta: '−0,30',
     deltaTone: 'negative',
-    window: 'VOC -0,53 к среднему за 10 рабочих дней',
-    sentence: `01.05.26. Снижение VOC ниже плана. Канал целиком, 3${NBSP}рабочих дня подряд, 4${NBSP}оценки. VOC 4,25, -0,30 к 30.04.26; VOC -0,53 к среднему за 10 рабочих дней`,
+    window: 'VOC −0,53 к среднему за 10 рабочих дней',
+    sentence: `01.05.26. Снижение VOC ниже плана. Канал целиком, 3${NBSP}рабочих дня подряд, 4${NBSP}оценки. VOC 4,25, −0,30 к 30.04.26; VOC −0,53 к среднему за 10 рабочих дней`,
   });
   const first = insightText(describeAnomaly(anomaly()), plain);
   assert.deepEqual([first.value, first.delta], ['VOC 4,25', null], 'без предыдущего дня дельты нет, а не ноль');

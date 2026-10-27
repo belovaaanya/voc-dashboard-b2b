@@ -105,6 +105,10 @@ export function shareTrend(shareDelta, day = false) {
 }
 
 const complaints = (count) => `${formatCount(count)} ${plural(count, ['жалоба', 'жалобы', 'жалоб'])}`;
+
+/* Цитата — в «ёлочках», кавычки внутри неё — „лапки“ (docs/ui-texts.md §10) */
+export const quoted = (text) => `«${String(text).replaceAll('«', '„').replaceAll('»', '“')}»`;
+
 /* Оценка именно цитируемого отзыва: пять звёзд, заполнено по mark. */
 function quoteStars(item) {
   const stars = element('span', 'verbatim-card__rating');
@@ -158,7 +162,7 @@ function problemCard(item, { day = false, label = (dimension, code) => code, onQ
   );
   head.append(share);
 
-  const quote = element('blockquote', 'verbatim-card__quote', `“${item.quote}”`);
+  const quote = element('blockquote', 'verbatim-card__quote', quoted(item.quote));
   const source = quoteSource(item, label);
   const stars = quoteStars(item);
   if (interactive) {
@@ -167,7 +171,7 @@ function problemCard(item, { day = false, label = (dimension, code) => code, onQ
     const rotate = () => {
       const chosen = nextProblemQuote(item, item.quote);
       item = { ...item, ...chosen };
-      quote.textContent = `“${item.quote}”`;
+      quote.textContent = quoted(item.quote);
       source.replaceChildren(...quoteSource(item, label).childNodes);
       const updatedStars = quoteStars(item);
       stars.replaceChildren(...updatedStars.childNodes);

@@ -5,6 +5,8 @@
 
 const NBSP = ' ';
 
+const MINUS = '−';
+
 const formatters = new Map();
 
 function formatter(digits) {
@@ -25,9 +27,10 @@ function withNbsp(text) {
   return text.replace(/[\s  ]/g, NBSP);
 }
 
+/* ru-RU в Intl ставит дефис-минус U+002D, в тексте нужен знак минус U+2212 (docs/ui-texts.md §9) */
 export function formatNumber(value, digits = 0) {
   if (!Number.isFinite(value)) return '—';
-  return withNbsp(formatter(digits).format(value));
+  return withNbsp(formatter(digits).format(value)).replace(/^-/, MINUS);
 }
 
 export function formatVoc(value) {
@@ -58,6 +61,15 @@ export function formatImpact(value) {
 export function formatSigned(value, digits) {
   if (!Number.isFinite(value)) return '—';
   return `${value > 0 ? '+' : ''}${formatNumber(value, digits)}`;
+}
+
+/*
+  Предлог или союз из одной-двух букв не остаётся в конце строки статичного
+  заголовка: пробел после него неразрывный (docs/typography.md §5).
+  Вторая буква строчная — коды «ФО», «ОС» к следующему слову не привязываются
+*/
+export function bindShortWords(text) {
+  return String(text).replace(/(?<![А-Яа-яЁё])([А-ЯЁа-яё][а-яё]?) (?=\S)/g, `$1${NBSP}`);
 }
 
 export function formatCount(value) {
@@ -113,9 +125,10 @@ export function formatBucket(from, scale) {
   return `неделя с ${formatDate(from)}`;
 }
 
+/* Диапазон — короткое тире без пробелов, как у дней серии ниже (docs/ui-texts.md §9) */
 export function formatDateRange(from, to) {
   if (!from && !to) return '—';
-  return `${formatDate(from)} - ${formatDate(to)}`;
+  return `${formatDate(from)}–${formatDate(to)}`;
 }
 
 export function formatInterval({ from, to }) {

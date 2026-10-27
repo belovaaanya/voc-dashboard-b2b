@@ -58,6 +58,8 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/decisions.md](docs/decisions.md) | **перед вёрсткой любого блока** — решения `D-xx` по вопросам без ответа заказчика |
 | [docs/design-validation.md](docs/design-validation.md) | **перед вёрсткой любого блока** — расхождения макета `V-xx` |
 | [docs/design-spec.md](docs/design-spec.md) | замеры сетки и блоков, палитра |
+| [docs/ui-texts.md](docs/ui-texts.md) | **перед правкой любого текста интерфейса** — словарь, заголовки, кнопки, статусы, пустые состояния, выводы LLM, числа |
+| [docs/typography.md](docs/typography.md) | **перед вёрсткой текста** — шкала ролей `--type-*`, цвет текста, иерархия в карточке, переносы |
 | [docs/data-model.md](docs/data-model.md) | структура выгрузки, расчёты, подводные камни |
 | [docs/ui-shell.md](docs/ui-shell.md) | каркас: токены, сетка, загрузка, состояния, URL; **контракт блока — перед новым блоком** |
 | [docs/controls-period-filters.md](docs/controls-period-filters.md) | контролы периода и фильтров, local period и accessibility |

@@ -330,7 +330,8 @@ function noAnomalies(context, tab) {
 }
 
 /* «ммб» находит «ММБ», «платежи» — «Платёж висит»: без регистра и различия е/ё */
-const normalized = (text) => text.toLocaleLowerCase('ru').replaceAll('ё', 'е');
+/* Знак минус U+2212 (J-36) ищется и обычным дефисом с клавиатуры */
+const normalized = (text) => text.toLocaleLowerCase('ru').replaceAll('ё', 'е').replaceAll('−', '-');
 
 /** Поиск по событиям (R-26): дата, тип, разрез, фича или описание аварии; каждое слово запроса должно найтись. */
 export function searchInsights(events, query, context) {

@@ -11,6 +11,6 @@ test('FMT-1 counts SHOULD agree with the noun in Russian', () => {
   assert.equal(formatRatings(1234), '1 234 оценки', 'число и слово не разрываются переносом');
 });
 
-test('FMT-2 signed numbers SHOULD carry a plus for growth, the locale minus for a fall and no sign at zero', () => {
-  assert.deepEqual([2.46, -0.25, 0, Number.NaN].map((value) => formatSigned(value, 1)), ['+2,5', '-0,3', '0,0', '—']);
+test('FMT-2 signed numbers SHOULD carry a plus for growth, the minus sign U+2212 for a fall and no sign at zero', () => {
+  assert.deepEqual([2.46, -0.25, 0, Number.NaN].map((value) => formatSigned(value, 1)), ['+2,5', '−0,3', '0,0', '—']);
 });

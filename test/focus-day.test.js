@@ -103,7 +103,7 @@ test('R-41 «Топ проблем» SHOULD count complaints of the selected day
   assert.match(readableText(cards[0]), /Жалоб за день/);
   assert.equal(cards[0].querySelector('.verbatim-card__trend'), null, 'тренд из одной точки не строится');
   assert.ok(cards[0].classList.contains('tone--negative'), 'доли проблемы в окне не было — рост доли');
-  assert.match(chip.attributes['aria-label'], /рабочими днями 21\.04\.26 - 04\.05\.26/);
+  assert.match(chip.attributes['aria-label'], /рабочими днями 21\.04\.26–04\.05\.26/);
 });
 
 const tableDates = (block) => block.element.querySelector('.verbatim-table').children[1].children.map((row) => readableText(row.children[0]));

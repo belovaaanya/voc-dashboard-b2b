@@ -100,7 +100,7 @@ export function planDotNode(value, plan) {
 
 export function planCaptionNode(plan) {
   if (!plan) return null;
-  return element('span', 'metric__meta', `План: ${formatVoc(plan.min)} - ${formatVoc(plan.max)}`);
+  return element('span', 'metric__meta', `План: ${formatVoc(plan.min)}–${formatVoc(plan.max)}`);
 }
 
 export function countNode(count) {

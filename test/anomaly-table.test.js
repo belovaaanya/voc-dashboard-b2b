@@ -83,7 +83,7 @@ test('AT-3 summary SHOULD read as a sentence with labels, units, sigma sign, str
   assert.equal(
     voc.summary,
     'Мобильный банк, канал целиком, 01.05.26: VOC 4,25 ниже коридора 4,45–5,00 ' +
-      `(среднее за 10 рабочих дней 4,78; -0,53, -2,3σ); ниже плана 4,50–4,90; 4${NBSP}оценки за день`,
+      `(среднее за 10 рабочих дней 4,78; −0,53, −2,3σ); ниже плана 4,50–4,90; 4${NBSP}оценки за день`,
   );
 
   const frequency = find('АБМ', 'frequency', 'problem', '2026-05-01');
@@ -99,7 +99,7 @@ test('AT-3 summary SHOULD read as a sentence with labels, units, sigma sign, str
 
   const flat = table.find((entry) => entry.channel === 'АБМ' && entry.metric === 'voc' && entry.item === 'КИБ' && entry.date === '2026-05-01');
   assert.equal(flat.window_days, 3);
-  assert.match(flat.summary, /сегмент «КИБ», 01\.05\.26: VOC 4,00 ниже коридора 5,00–5,00 \(среднее за 3 рабочих дня 5,00; -1,00, разброса в окне не было\)/);
+  assert.match(flat.summary, /сегмент «КИБ», 01\.05\.26: VOC 4,00 ниже коридора 5,00–5,00 \(среднее за 3 рабочих дня 5,00; −1,00, разброса в окне не было\)/);
 });
 
 test('R-42 table SHOULD carry OS and main negative category rows, each named in the summary', () => {
