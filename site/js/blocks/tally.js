@@ -13,6 +13,7 @@
 import { EMPTY } from '../block.js';
 import { element } from '../dom.js';
 import { formatCount, formatShare } from '../format.js';
+import { comparedPeriod } from '../period.js';
 import { deltaOf, summarize } from '../metrics.js';
 import { DELTA_SHAPES, GROWTH, leadNode, valueNode } from './metric-card.js';
 
@@ -41,7 +42,7 @@ function render(block, context, spec) {
   const delta = previousSlice.length === 0 ? null : deltaOf(value, spec.read(summarize(previousSlice)));
 
   const layout = element('div', 'metric metric--tally');
-  layout.append(leadNode(delta, { shape: spec.shape, growth: spec.growth }), valueNode(spec.format(value)));
+  layout.append(leadNode(delta, { shape: spec.shape, growth: spec.growth, base: comparedPeriod(context.previousPeriod, context.rows) }), valueNode(spec.format(value)));
 
   block.setContent(layout);
 }

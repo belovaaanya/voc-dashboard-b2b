@@ -169,3 +169,14 @@ export function defaultPeriod({ to, current } = {}) {
   }
   return period;
 }
+
+/**
+ * J-37: подпись базы сравнения не шире данных. Прошлый период, начатый до
+ * первой оценки, сравнивается только с днями, где оценки есть, — так его и
+ * подписываем. Без строк период возвращается как есть.
+ */
+export function comparedPeriod(period, rows) {
+  if (!period || !rows?.length) return period;
+  const first = rows.reduce((min, { appeal_date: date }) => (date && (min === '' || date < min) ? date : min), '');
+  return first && period.from < first && first <= period.to ? { ...period, from: first } : period;
+}

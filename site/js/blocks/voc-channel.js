@@ -15,6 +15,7 @@ import { EMPTY } from '../block.js';
 import { CHANNEL_DIMENSION } from '../dimensions.js';
 import { appendAll, element } from '../dom.js';
 import { formatVoc } from '../format.js';
+import { comparedPeriod } from '../period.js';
 import { voc, vocDelta } from '../metrics.js';
 import { planForSlice } from '../plan.js';
 import {
@@ -68,5 +69,5 @@ export function renderVocChannel(block, context) {
   */
   const aside = plan ? appendAll(element('div', 'metric__aside'), planCaptionNode(plan)) : null;
   const layout = element('div', 'metric metric--big');
-  block.setContent(appendAll(layout, leadNode(vocDelta(slice, previousSlice), { large: true }), sufficiencyNode(slice), aside, valueNode(formatVoc(value), 'metric__value--big')));
+  block.setContent(appendAll(layout, leadNode(vocDelta(slice, previousSlice), { large: true, base: comparedPeriod(context.previousPeriod, context.rows) }), sufficiencyNode(slice), aside, valueNode(formatVoc(value), 'metric__value--big')));
 }

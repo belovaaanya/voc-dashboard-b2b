@@ -10,7 +10,7 @@ export function chartTimeline(context) {
  const node=element('div','chart-timeline');
  const toolbar=element('div','chart-timeline__toolbar');
  const caption=element('span','chart-timeline__caption','Вся история · выделите период');
- const reset=element('button','chart-toggle','Общий период');
+ const reset=element('button','chart-toggle','Вернуть общий период');
  reset.type='button'; reset.disabled=!context.periodControl?.local;
  reset.addEventListener('click',()=>context.periodControl?.onReset?.());
  toolbar.append(caption,reset);node.append(toolbar);

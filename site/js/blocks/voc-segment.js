@@ -15,6 +15,7 @@
 import { EMPTY } from '../block.js';
 import { appendAll, element } from '../dom.js';
 import { formatVoc } from '../format.js';
+import { comparedPeriod } from '../period.js';
 import { voc, vocDelta } from '../metrics.js';
 import { withFilter } from '../url-state.js';
 import { planFor } from '../plan.js';
@@ -80,7 +81,7 @@ function render(block, context, index) {
 
   /* Пометка выборки — под дельтой, а не под значением: значение стоит на общей нижней линии строки (B-08) */
   const warning = sufficiencyNode(rows);
-  appendAll(toggle, leadNode(delta), warning, bottom);
+  appendAll(toggle, leadNode(delta, { base: comparedPeriod(context.previousPeriod, context.rows) }), warning, bottom);
   /* aria-label кнопки заменяет её текст: пометку выборки screen reader иначе не услышит */
   if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.title.toLowerCase()}`);
 

@@ -62,6 +62,19 @@
   visibility: hidden;
 }
 
+/* J-37: дельта и её база сравнения — колонкой у правого края */
+.metric__lead--based {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.metric__base {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  white-space: nowrap;
+}
+
 /* Поле под весь диапазон 1,00–5,00: четыре числовых разряда с трекингом.
    Градиент отсчитывается от поля значения, а не от карточки (J-17). */
 .metric__value--big {

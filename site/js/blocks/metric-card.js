@@ -15,6 +15,7 @@ import {
   formatDelta,
   formatDeltaCount,
   formatDeltaShare,
+  formatDayRange,
   formatVoc,
 } from '../format.js';
 import { trendOf } from '../metrics.js';
@@ -65,12 +66,32 @@ export function deltaNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.goo
 }
 
 /** Слот дельты под шапкой есть всегда: без сравнения он пуст, но держит высоту — композиция карточки не перестраивается (B-07). */
-export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, large = false } = {}) {
+export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, large = false, base = null } = {}) {
+  if (base) return basedLead(value, { shape, growth, large, base });
   const node = deltaNode(value, { shape, growth, className: 'metric__lead', large });
   if (node) return node;
   const empty = delta({ text: '\u00a0', direction: 'flat', large, className: 'metric__lead metric__lead--empty' });
   empty.setAttribute('aria-hidden', 'true');
   return empty;
+}
+
+/*
+  J-37: под дельтой — база сравнения «к 01.04–30.04.26» (docs/ui-texts.md §9):
+  иначе неясно, к чему изменение. Пустой слот держит и строку базы — высота та же (B-07)
+*/
+function basedLead(value, { shape, growth, large, base }) {
+  const node = deltaNode(value, { shape, growth, large });
+  const slot = element('span', node ? 'metric__lead metric__lead--based' : 'metric__lead metric__lead--based metric__lead--empty');
+  if (!node) {
+    slot.setAttribute('aria-hidden', 'true');
+    slot.append(delta({ text: ' ', direction: 'flat', large }), element('span', 'metric__base', ' '));
+    return slot;
+  }
+  /* Скрытая запятая отделяет базу от подписи дельты для screen reader: иначе «…периодук 01.04» */
+  const caption = element('span', 'metric__base');
+  caption.append(element('span', 'visually-hidden', ', '), `к ${formatDayRange(base.from, base.to)}`);
+  slot.append(node, caption);
+  return slot;
 }
 
 /** Точка тренда в шапке — из макета (`V-24`), только у карточки с дельтой того же направления. */

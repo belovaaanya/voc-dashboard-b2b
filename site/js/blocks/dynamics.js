@@ -4,7 +4,8 @@ import { areaPaths, chartDomain, countAxis, curveSamples, gapPaths, hitColumns, 
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
-import { formatCount, formatDate, formatDateRange, formatInterval, formatVoc } from '../format.js';
+import { formatCount, formatDate, formatDateRange, formatDayRange, formatInterval, formatVoc } from '../format.js';
+import { comparedPeriod } from '../period.js';
 import { downloadAction, dynamicsSheets, exportFileName } from '../export.js';
 import { planForSlice } from '../plan.js';
 import { roundVoc } from '../round.js';
@@ -412,6 +413,7 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
 }
 
 function chartLegend(block, context, plan, hasPrevious) {
+  const compared = comparedPeriod(context.previousPeriod, context.rows);
   const legend = element('div', 'chart-legend');
   const counts = element('button', 'chart-toggle', `Оценки: ${formatCount(context.slice.length)}`);
   counts.type = 'button';
@@ -423,7 +425,8 @@ function chartLegend(block, context, plan, hasPrevious) {
   legend.append(counts, legendList([
     plan ? legendItem('VOC', null, 'zones') : legendItem('VOC', 'neutral', 'line'),
     plan && legendItem('План', 'plan', 'band'),
-    hasPrevious && legendItem('Прошлый период', 'neutral', 'dash'),
+    /* J-37: даты прошлого периода в скобках — иначе их не пересчитать в голове */
+    hasPrevious && legendItem(`Прошлый период (${formatDayRange(compared.from, compared.to)})`, 'neutral', 'dash'),
   ].filter(Boolean)));
   return legend;
 }
