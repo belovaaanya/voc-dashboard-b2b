@@ -29,7 +29,9 @@ test('SUM-4 positive control: missing renderer MUST fail the registry guard', ()
 test('SUM-5 renderer SHOULD use shared period contribution and actual comparison slices', () => {
   const source = read('site/js/blocks/conclusion.js');
   assert.match(source, /buildConclusion/);
-  assert.match(source, /DIMENSIONS/);
+  /* Проекция по триггерам — одна на LLM-payload и расчётный вывод */
+  assert.match(source, /conclusionFactors\(context\)/);
+  assert.match(read('site/js/llm-conclusion.js'), /conclusionFactors[\s\S]*TRIGGER\.values[\s\S]*export function buildConclusionPayload/);
   assert.match(source, /context\.label/);
   assert.match(source, /formatImpact/);
   assert.match(source, /context\.previousSlice/);

@@ -49,10 +49,12 @@ const BLOCKS = [
   { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution card--fill', render: renderDistribution },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },
   { id: 'antidrivers', title: 'Антидрайверы', host: 'main', modifier: 'card--antidrivers', render: renderAntidrivers },
-  { id: 'verbatim-cards', title: 'Топ проблем', host: 'main', modifier: 'card--verbatim', render: renderVerbatimCards },
+  { id: 'verbatim-cards', title: 'Топ проблем', host: 'main', modifier: 'card--verbatim', render: renderVerbatimCards, verbatim: true },
   { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights },
-  { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable },
+  { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable, verbatim: true },
 ];
+
+const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
 
 /* Шапка закреплена: прокрутка к фокусу оставляет цель под ней, если не отступить на её высоту */
 /* Local period из URL правится руками: вывернутый диапазон гасит только его, а не весь дашборд */
@@ -131,11 +133,12 @@ function main() {
           .catch((error) => {
             verbatim = { status: 'error', data: null, error: error.message };
           })
-          .finally(() => renderSafely(readState()));
+          /* Тексты нужны только текстовым блокам: остальные уже отрисованы на том же состоянии */
+          .finally(() => renderSafely(readState(), TEXT_BLOCKS));
         return verbatimPromise;
       }
 
-      function render(requested) {
+      function render(requested, only = BLOCKS) {
         const period = periodFromState(requested, fallbackPeriod, source.manifest.period);
         const localPeriods = resolveLocalPeriods(requested, source.manifest.period);
         const channel = requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null;
@@ -189,7 +192,7 @@ function main() {
           requestVerbatim,
         };
 
-        renderHeader(hosts.header, {
+        if (only === BLOCKS) renderHeader(hosts.header, {
           channels,
           dimensions,
           state,
@@ -233,7 +236,7 @@ function main() {
           };
         };
 
-        for (const spec of BLOCKS) {
+        for (const spec of only) {
           const block = blocks.get(spec.id);
           if (spec.render) spec.render(block, contextFor(spec.id));
           else block.setState(context.slice.length ? READY : EMPTY, context.slice.length ? NEXT_SLICE : undefined);
@@ -245,16 +248,16 @@ function main() {
         приходит и после загрузки — на popstate. Ядро на нём падает намеренно,
         и падение обязано стать состоянием ошибки, а не необработанным исключением
       */
-      function renderSafely(state) {
+      function renderSafely(state, only) {
         try {
-          render(state);
+          render(state, only);
         } catch (error) {
           setAll(ERROR, error.message);
         }
       }
 
       renderSafely(readState());
-      onStateChange(renderSafely);
+      onStateChange((state) => renderSafely(state));
     })
     .catch((error) => {
       /* Шапка тоже строится из данных, поэтому при их отсутствии несёт только диагностику */

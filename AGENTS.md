@@ -43,6 +43,9 @@ python3 tools/xlsx_to_json.py
 node --test
 ```
 
+Правка расчётов или `main.js` — замер `node tools/perf_bench.mjs` до и после
+([ui-shell — Скорость](docs/ui-shell.md#скорость)).
+
 `test_import.py` проверяет оба формата колонок, их перестановку и значения.
 `test_pipeline.py` проверяет сборку и намеренно нарушает каждый инвариант.
 Для UI-изменений дополнительно нужны проверки дизайна из `docs/slice-gate.md`.

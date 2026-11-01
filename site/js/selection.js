@@ -1,5 +1,7 @@
 import { customPeriod, previousPeriod } from './period.js';
 import { dashboardRows } from './cashback.js';
+import { DIMENSIONS } from './dimensions.js';
+import { recentCache } from './recent.js';
 
 function matchesFilters(row, state, dimensions, reference) {
   for (const dimension of dimensions) {
@@ -11,7 +13,19 @@ function matchesFilters(row, state, dimensions, reference) {
   return true;
 }
 
+/* Тот же срез — тот же массив: кэши блоков по срезу переживают перерисовку */
+const slices = recentCache(4 * 8);
+const canonical = (dimension) => DIMENSIONS.find(({ key }) => key === dimension.key)?.values === dimension.values;
+
 function sliceRows(rows, state, period, dimensions, reference) {
+  const compute = () => filterRows(rows, state, period, dimensions, reference);
+  if (!dimensions.every(canonical)) return compute();
+  const filters = dimensions.map(({ key }) => [key, state.filters?.[key] ?? []]);
+  const key = JSON.stringify([state.channel ?? null, period.from, period.to, filters]);
+  return slices(rows, key, () => ({ reference, rows: compute() }), (cached) => cached.reference === reference).rows;
+}
+
+function filterRows(rows, state, period, dimensions, reference) {
   return rows.filter(
     (row) =>
       (!state.channel || row.channel === state.channel) &&

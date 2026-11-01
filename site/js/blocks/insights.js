@@ -35,6 +35,7 @@ import { CRITICAL, attachAgentAnswers, describeAnomaly } from '../insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
 import { roundDelta, roundFrequency, roundVoc } from '../round.js';
 import { segmented } from '../components/segmented.js';
+import { recentCache } from '../recent.js';
 
 const NBSP = ' ';
 
@@ -53,8 +54,8 @@ const PLAN_CAPTION = { [BELOW_PLAN]: 'ниже плана', [IN_PLAN]: 'в пл�
 
 const selectedTabs = new WeakMap();
 let searchQuery = '';
-const analysisByRows = new WeakMap();
-const calendarByRows = new WeakMap();
+const analysisCache = recentCache();
+const calendarCache = recentCache();
 const TABS = [
   { value: 'anomalies', label: 'Аномалии' },
   { value: 'events', label: 'События' },
@@ -164,27 +165,23 @@ function analysisOf(context) {
   /* Порог малого разреза приходит в контексте только из тестов: фикстуры там меньше ста оценок */
   const minimumRatings = context.minimumEventRatings ?? MIN_EVENT_RATINGS;
   const key = JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, minimumRatings]);
-  const cached = analysisByRows.get(rows);
-  if (cached?.key === key) return cached;
-
-  const history = historyOf(context);
-  const dataEnd = latestDate(rows);
-  /* События малых разрезов не показываются, у остальных — VOC дня и дельта к прошлому рабочему дню (R-25, R-27) */
-  const run = (days) => measureEvents({
-    anomalies: distinctAnomalies(detectAnomalies({ rows: history, reference, period: days, channel: state.channel, filters: state.filters, dataEnd })),
-    rows: history,
-    period,
-    reference,
-    minimumRatings,
-  }).map(describeAnomaly);
-  const insights = run(period);
-  const analysis = {
-    key,
-    /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */
-    insights: hasFilters(state.filters) ? insights : attachAgentAnswers(insights, reference?.insights, context.label),
-  };
-  analysisByRows.set(rows, analysis);
-  return analysis;
+  return analysisCache(rows, key, () => {
+    const history = historyOf(context);
+    const dataEnd = latestDate(rows);
+    /* События малых разрезов не показываются, у остальных — VOC дня и дельта к прошлому рабочему дню (R-25, R-27) */
+    const insights = measureEvents({
+      anomalies: distinctAnomalies(detectAnomalies({ rows: history, reference, period, channel: state.channel, filters: state.filters, dataEnd })),
+      rows: history,
+      period,
+      reference,
+      minimumRatings,
+    }).map(describeAnomaly);
+    return {
+      reference,
+      /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */
+      insights: hasFilters(state.filters) ? insights : attachAgentAnswers(insights, reference?.insights, context.label),
+    };
+  }, (cached) => cached.reference === reference);
 }
 
 /** Аномалии периода по дню на строку — вход «Главного вывода» и таблицы агента; с ответами агента без фильтров (`D-51`). */
@@ -198,13 +195,11 @@ export function calendarEventsOf(context) {
   const rankingPeriod = context.rankingPeriod ?? period;
   const minimumRatings = context.minimumEventRatings ?? MIN_EVENT_RATINGS;
   const key = JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, rankingPeriod.from, rankingPeriod.to, minimumRatings]);
-  const cached = calendarByRows.get(rows);
-  if (cached?.key === key && cached.reference === reference) return cached.events;
-  const history = rows.length ? historyOf(context) : [];
-  const params = { rows: history, reference, period, rankingPeriod, channel: state.channel, filters: state.filters, dataEnd: latestDate(rows), minimumRatings };
-  const events = [...calendarAnomalies(params), ...channelEvents(reference, params), ...detectIncidents(params)];
-  calendarByRows.set(rows, { key, reference, events });
-  return events;
+  return calendarCache(rows, key, () => {
+    const history = rows.length ? historyOf(context) : [];
+    const params = { rows: history, reference, period, rankingPeriod, channel: state.channel, filters: state.filters, dataEnd: latestDate(rows), minimumRatings };
+    return { reference, events: [...calendarAnomalies(params), ...channelEvents(reference, params), ...detectIncidents(params)] };
+  }, (cached) => cached.reference === reference).events;
 }
 
 function tabControls(block, context) {

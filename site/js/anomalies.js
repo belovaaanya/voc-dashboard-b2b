@@ -152,11 +152,14 @@ export function detectAnomalies({
 
   const anomalies = [];
   const label = createLabels(reference);
+  const daily = dailyGroups(rows, end, includeWeekends, reference);
   for (const track of tracks) {
-    const project = (row) => track.project(row, reference);
-    const groupsByDay = days.map((day) => new Map(breakdown(rowsByDay.get(day), project).map((group) => [group.key, group])));
-    const membersByDay = days.map((day) => membersOf(rowsByDay.get(day), project, rowIndex));
-    const keys = new Set(groupsByDay.flatMap((groups) => [...groups.keys()]));
+    const { groupsByDay, membersByDay, keys: allKeys } = daily(track.project, () => {
+      const project = (row) => track.project(row, reference);
+      return { groupsByDay: days.map((day) => new Map(breakdown(rowsByDay.get(day), project).map((group) => [group.key, group]))),
+        membersByDay: days.map((day) => membersOf(rowsByDay.get(day), project, rowIndex)) };
+    });
+    const keys = new Set(allKeys);
     keys.delete(UNLABELLED);
     for (const key of keys) if (ignoredCauseKey(track.dimension, key, label)) keys.delete(key);
 
@@ -185,6 +188,27 @@ export function detectAnomalies({
   return markDuplicates(anomalies).sort(compareAnomalies);
 }
 
+/*
+  Дневные группы зависят только от оценок, последнего дня, набора дней и проекции: VOC и частотность
+  одного разреза, таблица аномалий и календарь на той же истории считают их один раз
+*/
+const dailyByRows = new WeakMap();
+
+function dailyGroups(rows, end, includeWeekends, reference) {
+  if (!dailyByRows.has(rows)) dailyByRows.set(rows, new Map());
+  const byEnd = dailyByRows.get(rows);
+  const id = `${end}|${includeWeekends}`;
+  if (byEnd.get(id)?.reference !== reference) byEnd.set(id, { reference, byProject: new Map() });
+  const { byProject } = byEnd.get(id);
+  return (project, compute) => {
+    if (!byProject.has(project)) {
+      const groups = compute();
+      byProject.set(project, { ...groups, keys: new Set(groups.groupsByDay.flatMap((day) => [...day.keys()])) });
+    }
+    return byProject.get(project);
+  };
+}
+
 /** Событие на разрезе, где за период меньше стольких оценок, не показывается (R-25). */
 export const MIN_EVENT_RATINGS = 100;
 
@@ -193,21 +217,25 @@ export const MIN_EVENT_RATINGS = 100;
  * события и в предыдущий рабочий день, когда у разреза были оценки. События малых разрезов отбрасываются.
  */
 export function measureEvents({ anomalies, rows, period, reference = null, minimumRatings = MIN_EVENT_RATINGS }) {
-  const daysBySlice = new Map();
-  const daysOf = ({ dimension, key }) => {
-    const id = JSON.stringify([dimension, key]);
-    if (!daysBySlice.has(id)) {
+  /* Один проход по оценкам на разрез, а не на каждый ключ: событий много, оценок — десятки тысяч */
+  const slicesByDimension = new Map();
+  const slicesOf = (dimension) => {
+    if (!slicesByDimension.has(dimension)) {
       const { project } = ANOMALY_TRACKS.find((track) => track.dimension === dimension);
-      const days = new Map();
+      const slices = new Map();
       for (const row of rows) {
-        if (!project(row, reference).includes(key)) continue;
-        if (!days.has(row.appeal_date)) days.set(row.appeal_date, []);
-        days.get(row.appeal_date).push(row);
+        for (const key of new Set(project(row, reference))) {
+          if (!slices.has(key)) slices.set(key, new Map());
+          const days = slices.get(key);
+          if (!days.has(row.appeal_date)) days.set(row.appeal_date, []);
+          days.get(row.appeal_date).push(row);
+        }
       }
-      daysBySlice.set(id, { days, dates: [...days.keys()].sort() });
+      slicesByDimension.set(dimension, new Map([...slices].map(([key, days]) => [key, { days, dates: [...days.keys()].sort() }])));
     }
-    return daysBySlice.get(id);
+    return slicesByDimension.get(dimension);
   };
+  const daysOf = ({ dimension, key }) => slicesOf(dimension).get(key) ?? { days: new Map(), dates: [] };
 
   return anomalies.flatMap((anomaly) => {
     const { days, dates } = daysOf(anomaly);
