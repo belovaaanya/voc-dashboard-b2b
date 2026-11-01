@@ -106,10 +106,18 @@ async function measureOnce(options) {
 
   const started = performance.now();
   await import(pathToFileURL(path.join(SITE, 'js', 'main.js')));
-  /* Прямая речь догружается после первой отрисовки: готово, когда не осталось скелетов */
-  for (let attempt = 0; attempt < 30000 && pending(); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 1));
+  /* paint — показан график, load — готово всё, включая отложенные блоки и прямую речь */
+  const painted = () => {
+    const chart = document.body.querySelector('.card--dynamics');
+    return Boolean(chart) && !chart.querySelector('.state--loading');
+  };
+  let paint = null;
+  for (let attempt = 0; attempt < 30000 && pending(); attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    if (paint === null && painted()) paint = performance.now() - started;
+  }
   if (pending()) throw new Error('дашборд не дошёл до отрисовки');
-  const timings = { load: performance.now() - started };
+  const timings = { paint: paint ?? performance.now() - started, load: performance.now() - started };
 
   for (const [name, query] of SCENARIOS) {
     const start = performance.now();

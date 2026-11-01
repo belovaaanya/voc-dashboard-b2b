@@ -113,13 +113,14 @@ test('PERF-7 perf bench SHOULD measure every scenario on the fixture without err
   const result = spawnSync(process.execPath, ['tools/perf_bench.mjs', '--runs', '1', '--json', '--fixture'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   const timings = JSON.parse(result.stdout);
-  assert.deepEqual(Object.keys(timings), ['load', 'channel', 'channel-back', 'period', 'filter', 'focus', 'repeat']);
+  assert.deepEqual(Object.keys(timings), ['paint', 'load', 'channel', 'channel-back', 'period', 'filter', 'focus', 'repeat']);
   for (const [name, ms] of Object.entries(timings)) assert.ok(Number.isFinite(ms) && ms >= 0, name);
 });
 
 test('PERF-8 every block that reads context.verbatim SHOULD be re-rendered when the texts arrive', () => {
   const main = readFileSync('site/js/main.js', 'utf8');
-  assert.match(main, /\.finally\(\(\) => renderSafely\(readState\(\), failed \? BLOCKS : TEXT_BLOCKS\)\)/);
+  assert.match(main, /\.finally\(\(\) => renderRest\(TEXT_BLOCKS\)\)/);
+  assert.match(main, /function renderRest\(only\) \{\s+if \(failed\) renderSafely\(readState\(\)\);\s+else renderSafely\(readState\(\), only, false\);/);
   assert.match(main, /const TEXT_BLOCKS = BLOCKS\.filter\(\(spec\) => spec\.verbatim\)/);
   const readers = [...main.matchAll(/import \{ (render\w+) \} from '\.\/blocks\/([\w-]+)\.js'/g)]
     .filter(([, , file]) => /context\.verbatim|\{[^}]*\bverbatim\b[^}]*\}\s*=\s*context\b/.test(readFileSync(`site/js/blocks/${file}.js`, 'utf8')))
@@ -157,4 +158,54 @@ test('PERF-10 recentSources SHOULD bound both sources and keys per source', () =
   value(b, 'x');
   value(c, 'x');
   assert.notEqual(value(a, 'z'), kept, 'старейший источник вытеснен целиком');
+});
+
+test('PERF-11 index.html SHOULD preload exactly the module graph of the entry scripts', async () => {
+  const { moduleGraph, withPreloads } = await import('../tools/module_preload.mjs');
+  const check = spawnSync(process.execPath, ['tools/module_preload.mjs', '--check'], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+
+  const page = readFileSync('site/index.html', 'utf8');
+  const modules = moduleGraph();
+  assert.ok(modules.includes('js/loader.js') && modules.includes('js/blocks/insights.js'), 'positive control: граф найден');
+  assert.ok(!modules.includes('js/main.js') && !modules.includes('js/boot.js'), 'точки входа грузят теги script');
+  for (const file of modules) assert.ok(page.includes(`<link rel="modulepreload" href="${file}">`), file);
+  assert.match(page, /<script type="module" src="js\/boot\.js" async><\/script>\s*<script type="module" src="js\/main\.js"><\/script>/);
+
+  /* Positive control: новый импорт, динамический импорт и удалённый модуль меняют блок */
+  const sources = {
+    'js/main.js': "import { a } from './a.js';\nimport {\n  b,\n} from './blocks/b.js';\nconst lazy = () => import('./lazy.js');",
+    'js/boot.js': "import './a.js';",
+    'js/a.js': "export const a = 1; // import { x } from './comment.js' не в начале строки",
+    'js/blocks/b.js': "import { a } from '../a.js';\nexport const b = 2;",
+    'js/lazy.js': '',
+  };
+  assert.deepEqual(moduleGraph((file) => sources[file], ['js/main.js', 'js/boot.js']), ['js/a.js', 'js/blocks/b.js', 'js/lazy.js']);
+  assert.notEqual(withPreloads(page, [...modules, 'js/new.js']), page);
+  assert.notEqual(withPreloads(page, modules.slice(1)), page);
+  assert.throws(() => withPreloads('<head></head>', modules), /маркеров/);
+});
+
+test('PERF-12 startLoading SHOULD fetch the opening files once and share the result with main.js', async () => {
+  const requested = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    requested.push(String(url));
+    let body = null;
+    try { body = readFileSync(`site/${url}`.replace('site/data/', 'site/__missing__/'), 'utf8'); } catch { /* 404 */ }
+    return { ok: body !== null, status: body === null ? 404 : 200, json: async () => JSON.parse(body) };
+  };
+  try {
+    const { startLoading } = await import('../site/js/loader.js');
+    const first = startLoading();
+    assert.equal(startLoading(), first);
+    const { source, rows, reference } = await first;
+    assert.equal(source.source, 'fixture');
+    assert.ok(Array.isArray(rows) && rows.length > 0);
+    assert.ok(Array.isArray(reference.rollouts));
+    assert.equal(requested.filter((url) => url.endsWith('manifest.json')).length, 2, 'data/ и fallback на фикстуру — по разу');
+    assert.ok(!requested.some((url) => url.includes('verbatim')), 'тексты при открытии не грузятся');
+  } finally {
+    globalThis.fetch = original;
+  }
 });

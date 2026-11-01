@@ -96,6 +96,24 @@ export async function loadReference(source) {
   return normalizeReference(await fetchJson(url, 'default'), url);
 }
 
+let opening = null;
+
+/** Данные открытия страницы: манифест, затем ratings и reference параллельно; один запуск на страницу. */
+export function startLoading() {
+  if (!opening) {
+    opening = loadSource().then(async (source) => {
+      const [rows, reference] = await Promise.all([
+        loadRatings(source),
+        hasRole(source, 'reference') ? loadReference(source) : Promise.resolve(null),
+      ]);
+      return { source, rows, reference };
+    });
+    /* Ошибку обрабатывает main.js; до его подписки она не должна считаться необработанной */
+    opening.catch(() => {});
+  }
+  return opening;
+}
+
 /* Тексты грузятся по требованию, а не при открытии страницы (data-model §7) */
 export function loadVerbatim(source) {
   return fetchJson(fileUrl(source, 'verbatim'), 'default');

@@ -27,7 +27,7 @@ import { renderHeader } from './header.js';
 import { dashboardRows } from './cashback.js';
 import { normalizeDetailEvent } from './detail-event.js';
 import { createLabels } from './labels.js';
-import { hasRole, loadRatings, loadReference, loadSource, loadVerbatim as loadVerbatimFile } from './loader.js';
+import { loadVerbatim as loadVerbatimFile, startLoading } from './loader.js';
 import { defaultPeriod } from './period.js';
 import { createSelector } from './selection.js';
 import { revealDashboard, snapshotCards } from './motion.js';
@@ -45,16 +45,25 @@ const BLOCKS = [
   { id: 'ratings-count', title: 'Оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('count') },
   { id: 'low-ratings', title: '% негатива с обратной связью', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('negativeFeedbackShare') },
   { id: 'share-5', title: 'Доля 5★', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('share5') },
-  { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion },
+  { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion, afterPaint: true },
   { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution card--fill', render: renderDistribution },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },
   { id: 'antidrivers', title: 'Антидрайверы', host: 'main', modifier: 'card--antidrivers', render: renderAntidrivers },
   { id: 'verbatim-cards', title: 'Топ проблем', host: 'main', modifier: 'card--verbatim', render: renderVerbatimCards, verbatim: true },
-  { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights },
+  { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, afterPaint: true },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable, verbatim: true },
 ];
 
 const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
+/* Аномалии по всей истории — самый долгий расчёт открытия: страница показывается до него */
+const FIRST_PAINT_BLOCKS = BLOCKS.filter((spec) => !spec.afterPaint);
+const AFTER_PAINT_BLOCKS = BLOCKS.filter((spec) => spec.afterPaint);
+
+/* rAF срабатывает до кадра, таймер из него — уже после отрисовки */
+function afterPaint(callback) {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(callback, 0));
+  else setTimeout(callback, 0);
+}
 
 /* Шапка закреплена: прокрутка к фокусу оставляет цель под ней, если не отступить на её высоту */
 /* Local period из URL правится руками: вывернутый диапазон гасит только его, а не весь дашборд */
@@ -104,13 +113,9 @@ function main() {
 
   setAll(LOADING);
 
-  loadSource()
-    .then(async (source) => {
-      /* reference грузится вместе с ratings: без него нет ни подписей, ни разрезов КП/Продукты */
-      const [rows, reference] = await Promise.all([
-        loadRatings(source),
-        hasRole(source, 'reference') ? loadReference(source) : Promise.resolve(null),
-      ]);
+  /* Загрузку обычно уже запустил boot.js; reference идёт вместе с ratings: без него нет подписей и разрезов КП/Продукты */
+  startLoading()
+    .then(({ source, rows, reference }) => {
       if (!Array.isArray(rows)) throw new Error('ratings: ожидался массив объектов (data-model §7)');
 
       const label = createLabels(reference);
@@ -134,12 +139,11 @@ function main() {
           .catch((error) => {
             verbatim = { status: 'error', data: null, error: error.message };
           })
-          /* Тексты нужны только текстовым блокам; после ошибки — всем, чтобы не смешать ошибку с содержимым */
-          .finally(() => renderSafely(readState(), failed ? BLOCKS : TEXT_BLOCKS));
+          .finally(() => renderRest(TEXT_BLOCKS));
         return verbatimPromise;
       }
 
-      function render(requested, only = BLOCKS) {
+      function render(requested, only, withHeader) {
         const period = periodFromState(requested, fallbackPeriod, source.manifest.period);
         const localPeriods = resolveLocalPeriods(requested, source.manifest.period);
         const channel = requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null;
@@ -193,7 +197,7 @@ function main() {
           requestVerbatim,
         };
 
-        if (only === BLOCKS) renderHeader(hosts.header, {
+        if (withHeader) renderHeader(hosts.header, {
           channels,
           dimensions,
           state,
@@ -249,9 +253,9 @@ function main() {
         приходит и после загрузки — на popstate. Ядро на нём падает намеренно,
         и падение обязано стать состоянием ошибки, а не необработанным исключением
       */
-      function renderSafely(state, only = BLOCKS) {
+      function renderSafely(state, only = BLOCKS, withHeader = true) {
         try {
-          render(state, only);
+          render(state, only, withHeader);
           failed = false;
         } catch (error) {
           failed = true;
@@ -259,7 +263,14 @@ function main() {
         }
       }
 
-      renderSafely(readState());
+      /* Догрузка перерисовывает только свои блоки; после ошибки — все, чтобы не смешать ошибку с содержимым */
+      function renderRest(only) {
+        if (failed) renderSafely(readState());
+        else renderSafely(readState(), only, false);
+      }
+
+      renderSafely(readState(), FIRST_PAINT_BLOCKS);
+      afterPaint(() => renderRest(AFTER_PAINT_BLOCKS));
       onStateChange((state) => renderSafely(state));
     })
     .catch((error) => {
