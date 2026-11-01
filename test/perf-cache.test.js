@@ -8,7 +8,7 @@ import { ANOMALY_TRACKS, detectAnomalies, measureEvents } from '../site/js/anoma
 import { DIMENSIONS, channelDimensions } from '../site/js/dimensions.js';
 import { createLabels } from '../site/js/labels.js';
 import { customPeriod } from '../site/js/period.js';
-import { recentCache } from '../site/js/recent.js';
+import { recentCache, recentSources } from '../site/js/recent.js';
 import { createSelector } from '../site/js/selection.js';
 import { rating } from './helpers/ratings.js';
 
@@ -142,4 +142,19 @@ test('PERF-9 conclusion factors SHOULD accept a missing previous slice and reuse
   const factors = conclusionFactors({ slice, previousSlice, reference: null, label });
   assert.equal(conclusionFactors({ slice, previousSlice, reference: null, label }), factors);
   assert.notEqual(conclusionFactors({ slice, previousSlice, reference: {}, label }), factors);
+});
+
+test('PERF-10 recentSources SHOULD bound both sources and keys per source', () => {
+  const cache = recentSources(2, 2);
+  const [a, b, c] = [{}, {}, {}];
+  let computed = 0;
+  const value = (source, key) => cache(source, key, () => (computed += 1));
+  const first = value(a, 'x');
+  value(a, 'y');
+  value(a, 'z');
+  assert.notEqual(value(a, 'x'), first, 'старейший ключ источника вытеснен');
+  const kept = value(a, 'z');
+  value(b, 'x');
+  value(c, 'x');
+  assert.notEqual(value(a, 'z'), kept, 'старейший источник вытеснен целиком');
 });

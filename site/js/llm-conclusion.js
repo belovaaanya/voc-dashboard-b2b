@@ -76,7 +76,8 @@ function filtersOf({ state, label }) {
 }
 
 export function buildConclusionPayload(context) {
-  const { slice, previousSlice = [], period, state, label, reference } = context;
+  const { slice, period, state, label, reference } = context;
+  const previousSlice = context.previousSlice ?? NO_PREVIOUS;
   const project = (row) => TRIGGER.values(row, reference);
   const decomposition = conclusionFactors({ slice, previousSlice, reference, label });
   const byName = row => {
