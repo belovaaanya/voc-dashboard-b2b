@@ -119,10 +119,10 @@ test('PERF-7 perf bench SHOULD measure every scenario on the fixture without err
 
 test('PERF-8 every block that reads context.verbatim SHOULD be re-rendered when the texts arrive', () => {
   const main = readFileSync('site/js/main.js', 'utf8');
-  assert.match(main, /\.finally\(\(\) => renderSafely\(readState\(\), TEXT_BLOCKS\)\)/);
+  assert.match(main, /\.finally\(\(\) => renderSafely\(readState\(\), failed \? BLOCKS : TEXT_BLOCKS\)\)/);
   assert.match(main, /const TEXT_BLOCKS = BLOCKS\.filter\(\(spec\) => spec\.verbatim\)/);
   const readers = [...main.matchAll(/import \{ (render\w+) \} from '\.\/blocks\/([\w-]+)\.js'/g)]
-    .filter(([, , file]) => readFileSync(`site/js/blocks/${file}.js`, 'utf8').includes('context.verbatim'))
+    .filter(([, , file]) => /context\.verbatim|\{[^}]*\bverbatim\b[^}]*\}\s*=\s*context\b/.test(readFileSync(`site/js/blocks/${file}.js`, 'utf8')))
     .map(([, render]) => render);
   assert.ok(readers.length >= 2, 'positive control: текстовые блоки найдены');
   for (const render of readers) {
@@ -130,4 +130,16 @@ test('PERF-8 every block that reads context.verbatim SHOULD be re-rendered when 
   }
   const marked = [...main.matchAll(/render: (\w+), verbatim: true/g)].map(([, render]) => render);
   assert.deepEqual(marked.sort(), readers.sort(), 'лишняя пометка перерисовывает блок без нужды');
+});
+
+test('PERF-9 conclusion factors SHOULD accept a missing previous slice and reuse one result per slice pair', async () => {
+  const { conclusionFactors } = await import('../site/js/llm-conclusion.js');
+  const slice = [rating({ mark: 4 })];
+  const previousSlice = [rating({ mark: 5 })];
+  const label = createLabels(null);
+  assert.doesNotThrow(() => conclusionFactors({ slice, previousSlice: null, reference: null, label }));
+  assert.equal(conclusionFactors({ slice, previousSlice: undefined, reference: null, label }).previousVoc, null);
+  const factors = conclusionFactors({ slice, previousSlice, reference: null, label });
+  assert.equal(conclusionFactors({ slice, previousSlice, reference: null, label }), factors);
+  assert.notEqual(conclusionFactors({ slice, previousSlice, reference: {}, label }), factors);
 });

@@ -119,6 +119,7 @@ function main() {
       /* Период по умолчанию — из манифеста, а не из часов машины (D-41) */
       const fallbackPeriod = defaultPeriod(source.manifest.period);
       let verbatim = { status: 'idle', data: null, error: null };
+      let failed = false;
       let verbatimPromise = null;
 
       function requestVerbatim() {
@@ -133,8 +134,8 @@ function main() {
           .catch((error) => {
             verbatim = { status: 'error', data: null, error: error.message };
           })
-          /* Тексты нужны только текстовым блокам: остальные уже отрисованы на том же состоянии */
-          .finally(() => renderSafely(readState(), TEXT_BLOCKS));
+          /* Тексты нужны только текстовым блокам; после ошибки — всем, чтобы не смешать ошибку с содержимым */
+          .finally(() => renderSafely(readState(), failed ? BLOCKS : TEXT_BLOCKS));
         return verbatimPromise;
       }
 
@@ -248,10 +249,12 @@ function main() {
         приходит и после загрузки — на popstate. Ядро на нём падает намеренно,
         и падение обязано стать состоянием ошибки, а не необработанным исключением
       */
-      function renderSafely(state, only) {
+      function renderSafely(state, only = BLOCKS) {
         try {
           render(state, only);
+          failed = false;
         } catch (error) {
+          failed = true;
           setAll(ERROR, error.message);
         }
       }

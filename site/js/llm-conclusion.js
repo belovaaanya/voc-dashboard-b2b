@@ -24,15 +24,17 @@ const FILTER_VALUE_LIMIT = 50;
 
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
 const factorsBySlice = new WeakMap();
+const NO_PREVIOUS = Object.freeze([]);
 
 /** Факторы J-12 по триггерам: один расчёт на пару срезов для LLM-payload и расчётного вывода. */
-export function conclusionFactors({ slice, previousSlice = [], reference, label }) {
+export function conclusionFactors({ slice, previousSlice, reference, label }) {
+  const previous = previousSlice ?? NO_PREVIOUS;
   if (!factorsBySlice.has(slice)) factorsBySlice.set(slice, new WeakMap());
   const byPrevious = factorsBySlice.get(slice);
-  const saved = byPrevious.get(previousSlice);
+  const saved = byPrevious.get(previous);
   if (saved?.reference === reference && saved.label === label) return saved.factors;
-  const factors = periodFactors(previousSlice, slice, (row) => TRIGGER.values(row, reference), label);
-  byPrevious.set(previousSlice, { reference, label, factors });
+  const factors = periodFactors(previous, slice, (row) => TRIGGER.values(row, reference), label);
+  byPrevious.set(previous, { reference, label, factors });
   return factors;
 }
 

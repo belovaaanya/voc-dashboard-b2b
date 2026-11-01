@@ -1,6 +1,6 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
 import { ABOVE, BELOW } from '../anomalies.js';
-import { buildConclusion } from '../conclusions.js';
+import { conclusionGroups } from '../conclusions.js';
 import { element } from '../dom.js';
 import { icon } from '../icons.js';
 import { formatCount, formatDate, formatImpact, formatVoc } from '../format.js';
@@ -64,7 +64,7 @@ function summaryRow(group, context) {
 }
 
 function renderComputed(block, context, { llmNote = false } = {}) {
-  const conclusion = buildConclusion(context.slice, context.previousSlice ?? [], null, context.label, 1, conclusionFactors(context));
+  const conclusion = conclusionGroups(conclusionFactors(context));
   const list = element('div', 'summary-list');
   for (const group of conclusion.groups) list.append(summaryRow(group, context));
   if (!conclusion.groups.length) {

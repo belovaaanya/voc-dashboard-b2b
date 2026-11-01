@@ -1,10 +1,4 @@
-/*
-  Замер скорости расчётов дашборда: main.js на минимальном DOM в Node, данные из site/data.
-  Меряет только JS (загрузка, разбор, расчёты, построение узлов), без layout браузера.
-  Печатает время, без значений из данных. Контракт — docs/ui-shell.md#скорость.
-
-  node tools/perf_bench.mjs [--runs 3] [--json] [--fixture]
-*/
+/* Замер JS дашборда без layout браузера, только время — docs/ui-shell.md#скорость */
 
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';

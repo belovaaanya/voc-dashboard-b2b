@@ -19,3 +19,18 @@ export function recentCache(limit = RECENT_SLICES) {
     return value;
   };
 }
+
+/* Тяжёлые индексы держатся строго для нескольких последних источников, а не на всё время вкладки */
+export function recentSources(limit) {
+  const sources = new Map();
+  return (source, key, compute, isValid = () => true) => {
+    const entries = sources.get(source) ?? new Map();
+    sources.delete(source);
+    sources.set(source, entries);
+    if (sources.size > limit) sources.delete(sources.keys().next().value);
+    if (entries.has(key) && isValid(entries.get(key))) return entries.get(key);
+    const value = compute();
+    entries.set(key, value);
+    return value;
+  };
+}
