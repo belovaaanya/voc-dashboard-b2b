@@ -11,7 +11,8 @@ const ENTRIES = ['js/main.js', 'js/boot.js'];
 const START = '<!-- modulepreload: node tools/module_preload.mjs --write -->';
 const END = '<!-- /modulepreload -->';
 
-const IMPORT = /(?:^|[;\n])\s*(?:import|export)\s+(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/g;
+/* Между import/export и from — только имена, фигурные скобки, запятые и `*`: тело функции сюда не попадает */
+const IMPORT = /(?:^|[;\n])\s*(?:import|export)\s+(?:[\w$*\s{},]+?\s*from\s*)?['"]([^'"]+)['"]/g;
 const DYNAMIC = /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
 
 /** Модули сайта, достижимые из точек входа, кроме самих точек входа — их грузят теги script. */

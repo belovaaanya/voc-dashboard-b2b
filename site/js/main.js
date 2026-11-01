@@ -16,7 +16,7 @@ import { renderDynamics } from './blocks/dynamics.js';
 import { renderAntidrivers } from './blocks/antidrivers.js';
 import { renderInsights } from './blocks/insights.js';
 import { renderDistribution } from './blocks/distribution.js';
-import { renderConclusion } from './blocks/conclusion.js';
+import { conclusionSkeleton, renderConclusion } from './blocks/conclusion.js';
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
 import { vocSegment } from './blocks/voc-segment.js';
@@ -45,7 +45,7 @@ const BLOCKS = [
   { id: 'ratings-count', title: 'Оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('count') },
   { id: 'low-ratings', title: '% негатива с обратной связью', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('negativeFeedbackShare') },
   { id: 'share-5', title: 'Доля 5★', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('share5') },
-  { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion, afterPaint: true },
+  { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion, afterPaint: true, skeleton: conclusionSkeleton },
   { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution card--fill', render: renderDistribution },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },
   { id: 'antidrivers', title: 'Антидрайверы', host: 'main', modifier: 'card--antidrivers', render: renderAntidrivers },
@@ -59,9 +59,10 @@ const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
 const FIRST_PAINT_BLOCKS = BLOCKS.filter((spec) => !spec.afterPaint);
 const AFTER_PAINT_BLOCKS = BLOCKS.filter((spec) => spec.afterPaint);
 
-/* rAF срабатывает до кадра, таймер из него — уже после отрисовки */
+/* rAF срабатывает до кадра, таймер из него — уже после отрисовки; в скрытой вкладке rAF стоит, кадра нет */
 function afterPaint(callback) {
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(callback, 0));
+  const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  if (typeof requestAnimationFrame === 'function' && !hidden) requestAnimationFrame(() => setTimeout(callback, 0));
   else setTimeout(callback, 0);
 }
 
@@ -111,9 +112,13 @@ function main() {
     }
   };
 
-  setAll(LOADING);
+  /* Скелет своей композиции держит высоту колонки и до данных, и до отложенного кадра */
+  for (const spec of BLOCKS) {
+    blocks.get(spec.id).setHead();
+    blocks.get(spec.id).setState(LOADING, spec.skeleton?.());
+  }
 
-  /* Загрузку обычно уже запустил boot.js; reference идёт вместе с ratings: без него нет подписей и разрезов КП/Продукты */
+  /* Загрузку обычно уже запустил boot.js */
   startLoading()
     .then(({ source, rows, reference }) => {
       if (!Array.isArray(rows)) throw new Error('ratings: ожидался массив объектов (data-model §7)');
@@ -263,10 +268,9 @@ function main() {
         }
       }
 
-      /* Догрузка перерисовывает только свои блоки; после ошибки — все, чтобы не смешать ошибку с содержимым */
+      /* Догрузка перерисовывает только свои блоки; после ошибки того же состояния все уже в ошибке — не смешиваем с содержимым */
       function renderRest(only) {
-        if (failed) renderSafely(readState());
-        else renderSafely(readState(), only, false);
+        if (!failed) renderSafely(readState(), only, false);
       }
 
       renderSafely(readState(), FIRST_PAINT_BLOCKS);

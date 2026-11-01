@@ -120,7 +120,7 @@ test('PERF-7 perf bench SHOULD measure every scenario on the fixture without err
 test('PERF-8 every block that reads context.verbatim SHOULD be re-rendered when the texts arrive', () => {
   const main = readFileSync('site/js/main.js', 'utf8');
   assert.match(main, /\.finally\(\(\) => renderRest\(TEXT_BLOCKS\)\)/);
-  assert.match(main, /function renderRest\(only\) \{\s+if \(failed\) renderSafely\(readState\(\)\);\s+else renderSafely\(readState\(\), only, false\);/);
+  assert.match(main, /function renderRest\(only\) \{\s+if \(!failed\) renderSafely\(readState\(\), only, false\);\s+\}/);
   assert.match(main, /const TEXT_BLOCKS = BLOCKS\.filter\(\(spec\) => spec\.verbatim\)/);
   const readers = [...main.matchAll(/import \{ (render\w+) \} from '\.\/blocks\/([\w-]+)\.js'/g)]
     .filter(([, , file]) => /context\.verbatim|\{[^}]*\bverbatim\b[^}]*\}\s*=\s*context\b/.test(readFileSync(`site/js/blocks/${file}.js`, 'utf8')))
@@ -170,13 +170,14 @@ test('PERF-11 index.html SHOULD preload exactly the module graph of the entry sc
   assert.ok(modules.includes('js/loader.js') && modules.includes('js/blocks/insights.js'), 'positive control: граф найден');
   assert.ok(!modules.includes('js/main.js') && !modules.includes('js/boot.js'), 'точки входа грузят теги script');
   for (const file of modules) assert.ok(page.includes(`<link rel="modulepreload" href="${file}">`), file);
-  assert.match(page, /<script type="module" src="js\/boot\.js" async><\/script>\s*<script type="module" src="js\/main\.js"><\/script>/);
+  assert.ok(page.indexOf('<script type="module" src="js/boot.js" async></script>') < page.indexOf('</head>'), 'загрузка данных стартует из head');
+  assert.match(page, /<script type="module" src="js\/main\.js"><\/script>\s*<\/body>/);
 
   /* Positive control: новый импорт, динамический импорт и удалённый модуль меняют блок */
   const sources = {
     'js/main.js': "import { a } from './a.js';\nimport {\n  b,\n} from './blocks/b.js';\nconst lazy = () => import('./lazy.js');",
     'js/boot.js': "import './a.js';",
-    'js/a.js': "export const a = 1; // import { x } from './comment.js' не в начале строки",
+    'js/a.js': "export const a = 1; // import { x } from './comment.js' не в начале строки\nexport function f() {\n  // moved from './old.js'\n  return \"from './string.js'\";\n}\nexport * from './blocks/b.js';\nexport { a as c } from './a.js';",
     'js/blocks/b.js': "import { a } from '../a.js';\nexport const b = 2;",
     'js/lazy.js': '',
   };

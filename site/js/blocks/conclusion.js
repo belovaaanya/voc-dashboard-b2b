@@ -115,7 +115,7 @@ function renderLlm(block, answer, context) {
 }
 
 /* Скелет — две строки той же композиции: загрузка не меняет высоту карточки */
-function skeleton() {
+export function conclusionSkeleton() {
   const list = element('div', 'summary-list summary-list--skeleton');
   list.setAttribute('aria-hidden', 'true');
   for (const direction of [BELOW, ABOVE]) {
@@ -172,7 +172,7 @@ export function renderConclusion(block, context) {
   const request = { key, controller: new AbortController(), context };
   const { signal } = request.controller;
   requests.set(block, request);
-  block.setState(LOADING, skeleton());
+  block.setState(LOADING, conclusionSkeleton());
   client.fetchConclusion(payload, { signal })
     .then((answer) => {
       if (!isConclusion(answer, payload)) throw new Error('llm-evidence');

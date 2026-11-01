@@ -8,7 +8,7 @@ const MAIN = read('site/js/main.js');
 const CSS = read('site/css/blocks/conclusion.css');
 
 function assertSummaryRenderer(main) {
-  assert.match(main, /import \{ renderConclusion \} from '\.\/blocks\/conclusion\.js';/);
+  assert.match(main, /import \{ (?:[\w]+, )*renderConclusion(?:, [\w]+)* \} from '\.\/blocks\/conclusion\.js';/);
   assert.match(main, /id: 'summary'.*modifier: 'card--summary'.*render: renderConclusion/);
 }
 
