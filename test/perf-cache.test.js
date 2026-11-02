@@ -120,7 +120,7 @@ test('PERF-7 perf bench SHOULD measure every scenario on the fixture without err
 test('PERF-8 every block that reads context.verbatim SHOULD be re-rendered when the texts arrive', () => {
   const main = readFileSync('site/js/main.js', 'utf8');
   assert.match(main, /\.finally\(\(\) => renderRest\(TEXT_BLOCKS\)\)/);
-  assert.match(main, /function renderRest\(only\) \{\s+if \(!failed\) renderSafely\(readState\(\), only, false\);\s+\}/);
+  assert.match(main, /function renderRest\(only\) \{\s+if \(!failed\) renderSafely\(readState\(\), only, false, false\);\s+\}/);
   assert.match(main, /const TEXT_BLOCKS = BLOCKS\.filter\(\(spec\) => spec\.verbatim\)/);
   const readers = [...main.matchAll(/import \{ (render\w+) \} from '\.\/blocks\/([\w-]+)\.js'/g)]
     .filter(([, , file]) => /context\.verbatim|\{[^}]*\bverbatim\b[^}]*\}\s*=\s*context\b/.test(readFileSync(`site/js/blocks/${file}.js`, 'utf8')))
@@ -209,4 +209,24 @@ test('PERF-12 startLoading SHOULD fetch the opening files once and share the res
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('PERF-13 analysisReady SHOULD turn true only after both anomaly and calendar caches hold the slice', async () => {
+  const { analysisReady, calendarEventsOf, insightsOf } = await import('../site/js/blocks/insights.js');
+  const rows = fixture('ratings');
+  const reference = fixture('reference');
+  const channel = rows[0].channel;
+  const dates = rows.map((row) => row.appeal_date).sort();
+  const period = customPeriod(dates[0], dates.at(-1));
+  const state = { channel, filters: {} };
+  const select = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference });
+  const context = { rows, state, period, reference, label: createLabels(reference), select, slice: select().rows, minimumEventRatings: 0 };
+
+  assert.equal(analysisReady(context), false);
+  insightsOf(context);
+  assert.equal(analysisReady(context), false, 'календарь ещё не посчитан');
+  calendarEventsOf(context);
+  assert.equal(analysisReady(context), true);
+  assert.equal(analysisReady({ ...context, state: { ...state, filters: { segment: ['ММБ'] } } }), false, 'другой срез — не в кэше');
+  assert.equal(analysisReady({ ...context, reference: { ...reference } }), false, 'другой справочник — не в кэше');
 });

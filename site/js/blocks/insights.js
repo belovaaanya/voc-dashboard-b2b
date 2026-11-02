@@ -160,12 +160,30 @@ function historyOf(context) {
   return context.select({ from, to: context.period.to }).rows;
 }
 
+/* Порог малого разреза приходит в контексте только из тестов: фикстуры там меньше ста оценок */
+const minimumOf = (context) => context.minimumEventRatings ?? MIN_EVENT_RATINGS;
+const sameReference = (reference) => (cached) => cached.reference === reference;
+
+function analysisKey({ state, period, ...context }) {
+  return JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, minimumOf(context)]);
+}
+
+function calendarKey({ state, period, ...context }) {
+  const rankingPeriod = context.rankingPeriod ?? period;
+  return JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, rankingPeriod.from, rankingPeriod.to, minimumOf(context)]);
+}
+
+/** Аномалии и события календаря среза уже посчитаны: «Главный вывод» и календарь нарисуются без долгого расчёта. */
+export function analysisReady(context) {
+  const calendar = eventSelectionContext(context);
+  return analysisCache.has(context.rows, analysisKey(context), sameReference(context.reference))
+    && (!calendar.rows.length || calendarCache.has(calendar.rows, calendarKey(calendar), sameReference(calendar.reference)));
+}
+
 function analysisOf(context) {
   const { rows, state, period, reference } = context;
-  /* Порог малого разреза приходит в контексте только из тестов: фикстуры там меньше ста оценок */
-  const minimumRatings = context.minimumEventRatings ?? MIN_EVENT_RATINGS;
-  const key = JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, minimumRatings]);
-  return analysisCache(rows, key, () => {
+  const minimumRatings = minimumOf(context);
+  return analysisCache(rows, analysisKey(context), () => {
     const history = historyOf(context);
     const dataEnd = latestDate(rows);
     /* События малых разрезов не показываются, у остальных — VOC дня и дельта к прошлому рабочему дню (R-25, R-27) */
@@ -181,7 +199,7 @@ function analysisOf(context) {
       /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */
       insights: hasFilters(state.filters) ? insights : attachAgentAnswers(insights, reference?.insights, context.label),
     };
-  }, (cached) => cached.reference === reference);
+  }, sameReference(reference));
 }
 
 /** Аномалии периода по дню на строку — вход «Главного вывода» и таблицы агента; с ответами агента без фильтров (`D-51`). */
@@ -193,13 +211,12 @@ export function insightsOf(context) {
 export function calendarEventsOf(context) {
   const { rows, state, period, reference } = context;
   const rankingPeriod = context.rankingPeriod ?? period;
-  const minimumRatings = context.minimumEventRatings ?? MIN_EVENT_RATINGS;
-  const key = JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, rankingPeriod.from, rankingPeriod.to, minimumRatings]);
-  return calendarCache(rows, key, () => {
+  const minimumRatings = minimumOf(context);
+  return calendarCache(rows, calendarKey(context), () => {
     const history = rows.length ? historyOf(context) : [];
     const params = { rows: history, reference, period, rankingPeriod, channel: state.channel, filters: state.filters, dataEnd: latestDate(rows), minimumRatings };
     return { reference, events: [...calendarAnomalies(params), ...channelEvents(reference, params), ...detectIncidents(params)] };
-  }, (cached) => cached.reference === reference).events;
+  }, sameReference(reference)).events;
 }
 
 function tabControls(block, context) {

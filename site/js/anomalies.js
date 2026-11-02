@@ -169,7 +169,7 @@ export function detectAnomalies({
           ...verdict,
           ratings: track.metric === VOC_METRIC ? groupsByDay[index].get(key).mentions : rowsByDay.get(date).length,
           ...planOf(reference, { track, channel, key, date, filters }, verdict.value),
-          members: membersByDay.slice(Math.max(0, index - span), index + 1).map((members) => members.get(key) ?? '').join('|'),
+          members: membersByDay.slice(Math.max(0, index - span), index + 1).map((members) => members.get(key) ?? NO_MEMBERS),
         });
       });
     }
@@ -259,16 +259,30 @@ export function measureEvents({ anomalies, rows, period, reference = null, minim
   });
 }
 
-/** Номера оценок каждого ключа за день: по ним строки разных разрезов сравниваются как наборы оценок. */
+const NO_MEMBERS = Object.freeze({ indexes: Object.freeze([]), hash: '' });
+
+/**
+ * Номера оценок каждого ключа за день: по ним строки разных разрезов сравниваются как наборы оценок.
+ * Хэш — только поиск кандидата в `markDuplicates`, совпадение подтверждается номерами.
+ */
 function membersOf(rows, project, rowIndex) {
   const members = new Map();
   for (const row of rows) {
+    const index = rowIndex.get(row);
     for (const key of new Set(project(row))) {
-      if (!members.has(key)) members.set(key, []);
-      members.get(key).push(rowIndex.get(row));
+      let entry = members.get(key);
+      if (!entry) members.set(key, (entry = { indexes: [], first: 0x811c9dc5, second: 7 }));
+      entry.indexes.push(index);
+      entry.first = Math.imul(entry.first ^ index, 0x01000193);
+      entry.second = (Math.imul(entry.second, 31) + index) | 0;
     }
   }
-  return new Map([...members].map(([key, indexes]) => [key, indexes.join(',')]));
+  return new Map([...members].map(([key, { indexes, first, second }]) => [key, { indexes, hash: `${indexes.length}.${first >>> 0}.${second >>> 0}` }]));
+}
+
+function sameMembers(left, right) {
+  return left.length === right.length && left.every((day, index) => day === right[index]
+    || (day.indexes.length === right[index].indexes.length && day.indexes.every((value, at) => value === right[index].indexes[at])));
 }
 
 /* При равных наборах оценок остаётся разрез левее: канал, затем более узкий из пары */
@@ -283,10 +297,13 @@ function markDuplicates(anomalies) {
   const kept = new Map();
   const rank = ({ dimension }) => KEEP_ORDER.indexOf(dimension);
   const signature = ({ date, metric, dimension, streak, members }) =>
-    `${date}|${metric}|${COMPLAINT_DIMENSIONS.has(dimension)}|${streak}|${members}`;
+    `${date}|${metric}|${COMPLAINT_DIMENSIONS.has(dimension)}|${streak}|${members.map(({ hash }) => hash).join('|')}`;
   for (const anomaly of [...anomalies].sort((left, right) => rank(left) - rank(right))) {
-    const original = kept.get(signature(anomaly));
-    if (!original) kept.set(signature(anomaly), anomaly);
+    const id = signature(anomaly);
+    if (!kept.has(id)) kept.set(id, []);
+    const candidates = kept.get(id);
+    const original = candidates.find((candidate) => sameMembers(candidate.members, anomaly.members));
+    if (!original) candidates.push(anomaly);
     const repeats = original && original.dimension !== anomaly.dimension &&
       (anomaly.planStatus === null || anomaly.planStatus === original.planStatus);
     anomaly.duplicateOf = repeats ? { dimension: original.dimension, key: original.key } : null;

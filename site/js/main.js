@@ -14,7 +14,7 @@ import { EMPTY, ERROR, LOADING, READY, createBlock } from './block.js';
 import { renderVocChannel } from './blocks/voc-channel.js';
 import { renderDynamics } from './blocks/dynamics.js';
 import { renderAntidrivers } from './blocks/antidrivers.js';
-import { renderInsights } from './blocks/insights.js';
+import { analysisReady, renderInsights } from './blocks/insights.js';
 import { renderDistribution } from './blocks/distribution.js';
 import { conclusionSkeleton, renderConclusion } from './blocks/conclusion.js';
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
@@ -45,19 +45,16 @@ const BLOCKS = [
   { id: 'ratings-count', title: 'Оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('count') },
   { id: 'low-ratings', title: '% негатива с обратной связью', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('negativeFeedbackShare') },
   { id: 'share-5', title: 'Доля 5★', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('share5') },
-  { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion, afterPaint: true, skeleton: conclusionSkeleton },
+  { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion, ready: analysisReady, skeleton: conclusionSkeleton },
   { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution card--fill', render: renderDistribution },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },
   { id: 'antidrivers', title: 'Антидрайверы', host: 'main', modifier: 'card--antidrivers', render: renderAntidrivers },
   { id: 'verbatim-cards', title: 'Топ проблем', host: 'main', modifier: 'card--verbatim', render: renderVerbatimCards, verbatim: true },
-  { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, afterPaint: true },
+  { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, ready: analysisReady },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable, verbatim: true },
 ];
 
 const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
-/* Аномалии по всей истории — самый долгий расчёт открытия: страница показывается до него */
-const FIRST_PAINT_BLOCKS = BLOCKS.filter((spec) => !spec.afterPaint);
-const AFTER_PAINT_BLOCKS = BLOCKS.filter((spec) => spec.afterPaint);
 
 /* rAF срабатывает до кадра, таймер из него — уже после отрисовки; в скрытой вкладке rAF стоит, кадра нет */
 function afterPaint(callback) {
@@ -148,7 +145,8 @@ function main() {
         return verbatimPromise;
       }
 
-      function render(requested, only, withHeader) {
+      /* Блок с `ready`, чей долгий расчёт не в кэше, получает скелет и рисуется следующим кадром — остальная страница не ждёт */
+      function render(requested, only, withHeader, mayDefer) {
         const period = periodFromState(requested, fallbackPeriod, source.manifest.period);
         const localPeriods = resolveLocalPeriods(requested, source.manifest.period);
         const channel = requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null;
@@ -246,11 +244,17 @@ function main() {
           };
         };
 
+        const deferred = [];
         for (const spec of only) {
           const block = blocks.get(spec.id);
-          if (spec.render) spec.render(block, contextFor(spec.id));
+          const blockContext = contextFor(spec.id);
+          if (mayDefer && spec.ready && !spec.ready(blockContext)) {
+            block.setState(LOADING, spec.skeleton?.());
+            deferred.push(spec);
+          } else if (spec.render) spec.render(block, blockContext);
           else block.setState(context.slice.length ? READY : EMPTY, context.slice.length ? NEXT_SLICE : undefined);
         }
+        return deferred;
       }
 
       /*
@@ -258,10 +262,11 @@ function main() {
         приходит и после загрузки — на popstate. Ядро на нём падает намеренно,
         и падение обязано стать состоянием ошибки, а не необработанным исключением
       */
-      function renderSafely(state, only = BLOCKS, withHeader = true) {
+      function renderSafely(state, only = BLOCKS, withHeader = true, mayDefer = true) {
         try {
-          render(state, only, withHeader);
+          const deferred = render(state, only, withHeader, mayDefer);
           failed = false;
+          if (deferred.length) afterPaint(() => renderRest(deferred));
         } catch (error) {
           failed = true;
           setAll(ERROR, error.message);
@@ -270,11 +275,10 @@ function main() {
 
       /* Догрузка перерисовывает только свои блоки; после ошибки того же состояния все уже в ошибке — не смешиваем с содержимым */
       function renderRest(only) {
-        if (!failed) renderSafely(readState(), only, false);
+        if (!failed) renderSafely(readState(), only, false, false);
       }
 
-      renderSafely(readState(), FIRST_PAINT_BLOCKS);
-      afterPaint(() => renderRest(AFTER_PAINT_BLOCKS));
+      renderSafely(readState());
       onStateChange((state) => renderSafely(state));
     })
     .catch((error) => {

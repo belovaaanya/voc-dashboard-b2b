@@ -37,9 +37,7 @@ export function frequentElements(ratings, project, label, dimension = 'trigger')
 
 export function buildHeatmap(ratings, period, scale, project, keys) {
   const columns = buildTimeSeries(ratings, period, scale).map(({ from, to }) => ({ from, to }));
-  const columnRatings = columns.map(({ from, to }) =>
-    ratings.filter(({ appeal_date: date }) => date >= from && date <= to),
-  );
+  const columnRatings = ratingsByColumn(ratings, columns);
   const groupsByColumn = columnRatings.map((rows) => new Map(breakdown(rows, project).map((group) => [group.key, group])));
 
   const rows = keys.filter(key => !ignoredCauseKey('trigger', key)).map((key) => ({
@@ -55,6 +53,26 @@ export function buildHeatmap(ratings, period, scale, project, keys) {
   }));
 
   return { columns, rows };
+}
+
+/* Один проход вместо фильтра на столбец: столбцы идут подряд по датам и не пересекаются */
+function ratingsByColumn(ratings, columns) {
+  const grouped = columns.map(() => []);
+  for (const rating of ratings) {
+    const date = rating.appeal_date;
+    let low = 0;
+    let high = columns.length - 1;
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      if (date < columns[middle].from) high = middle - 1;
+      else if (date > columns[middle].to) low = middle + 1;
+      else {
+        grouped[middle].push(rating);
+        break;
+      }
+    }
+  }
+  return grouped;
 }
 
 const uniqueCount = (ratings) => new Set(ratings.map(({ voc_ccode: id }) => id)).size;

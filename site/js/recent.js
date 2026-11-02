@@ -17,10 +17,16 @@ function remember(entries, key, compute, isValid, limit) {
 
 export function recentCache(limit = RECENT_SLICES) {
   const bySource = new WeakMap();
-  return (source, key, compute, isValid = () => true) => {
+  const cache = (source, key, compute, isValid = () => true) => {
     if (!bySource.has(source)) bySource.set(source, new Map());
     return remember(bySource.get(source), key, compute, isValid, limit);
   };
+  /* Проверка без расчёта и без сдвига в очереди вытеснения */
+  cache.has = (source, key, isValid = () => true) => {
+    const entries = bySource.get(source);
+    return Boolean(entries?.has(key) && isValid(entries.get(key)));
+  };
+  return cache;
 }
 
 /* Тяжёлые индексы держатся строго для нескольких последних источников, а не на всё время вкладки */
