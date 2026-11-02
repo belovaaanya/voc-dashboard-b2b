@@ -113,20 +113,22 @@ test('PERF-7 perf bench SHOULD measure every scenario on the fixture without err
   const result = spawnSync(process.execPath, ['tools/perf_bench.mjs', '--runs', '1', '--json', '--fixture'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   const timings = JSON.parse(result.stdout);
-  assert.deepEqual(Object.keys(timings), ['paint', 'load', 'channel', 'channel-back', 'period', 'filter', 'focus', 'repeat']);
+  const steps = ['channel', 'channel-back', 'period', 'filter', 'focus', 'repeat'];
+  assert.deepEqual(Object.keys(timings), ['paint', 'load', ...steps.flatMap((step) => [step, `${step}-full`])]);
+  for (const step of steps) assert.ok(timings[`${step}-full`] >= timings[step], step);
   for (const [name, ms] of Object.entries(timings)) assert.ok(Number.isFinite(ms) && ms >= 0, name);
 });
 
 test('PERF-8 every block that reads context.verbatim SHOULD be re-rendered when the texts arrive', () => {
   const main = readFileSync('site/js/main.js', 'utf8');
   assert.match(main, /\.finally\(\(\) => renderRest\(TEXT_BLOCKS\)\)/);
-  assert.match(main, /function renderRest\(only, reveal = false\) \{\s+if \(failed\) return;/);
+  assert.match(main, /function renderRest\(only, reveal = null\) \{\s+if \(failed\) return;[\s\S]*?renderSafely\(readState\(\), \{ only, withHeader: false, mayDefer: false \}\);/);
   assert.match(main, /const TEXT_BLOCKS = BLOCKS\.filter\(\(spec\) => spec\.verbatim\)/);
   const readers = [...main.matchAll(/import \{ ([\w, ]+) \} from '\.\/blocks\/([\w-]+)\.js'/g)]
-    .map(([, names, file]) => [null, names.split(', ').find((name) => /^render[A-Z]/.test(name)), file])
-    .filter(([, render]) => render)
-    .filter(([, , file]) => /context\.verbatim|\{[^}]*\bverbatim\b[^}]*\}\s*=\s*context\b/.test(readFileSync(`site/js/blocks/${file}.js`, 'utf8')))
-    .map(([, render]) => render);
+    .map(([, names, file]) => ({ render: names.split(', ').find((name) => /^render[A-Z]/.test(name)), file }))
+    .filter(({ render }) => render)
+    .filter(({ file }) => /context\.verbatim|\{[^}]*\bverbatim\b[^}]*\}\s*=\s*context\b/.test(readFileSync(`site/js/blocks/${file}.js`, 'utf8')))
+    .map(({ render }) => render);
   assert.ok(readers.length >= 2, 'positive control: текстовые блоки найдены');
   for (const render of readers) {
     assert.match(main, new RegExp(`render: ${render}, verbatim: true \\}`), `${render} не перерисуется после загрузки текстов`);

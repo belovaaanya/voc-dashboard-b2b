@@ -119,13 +119,14 @@ async function measureOnce(options) {
   if (pending()) throw new Error('дашборд не дошёл до отрисовки');
   const timings = { paint: paint ?? performance.now() - started, load: performance.now() - started };
 
-  /* Время — до обновления страницы; отложенный кадр дожидается до следующего шага, его ошибки тоже считаются */
+  /* `<шаг>` — до обновления страницы, `<шаг>-full` — с отложенным кадром; его ошибки тоже считаются */
   for (const [name, query] of SCENARIOS) {
     const start = performance.now();
     go(query);
     timings[name] = performance.now() - start;
     for (let attempt = 0; attempt < 30000 && pending(); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 1));
     if (pending()) throw new Error(`${name}: отложенные блоки не дорисовались`);
+    timings[`${name}-full`] = performance.now() - start;
     if (errors()) throw new Error(`${name}: блоков в состоянии ошибки: ${errors()}`);
   }
   if (errors()) throw new Error(`блоков в состоянии ошибки: ${errors()}`);

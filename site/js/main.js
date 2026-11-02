@@ -185,8 +185,9 @@ function main() {
         const setState = (next) => {
           const before = snapshotCards();
           writeState(next);
-          renderSafely(next, { reveal: true });
-          revealDashboard(before);
+          const deferred = renderSafely(next, { reveal: { acted: before.acted } });
+          /* Скелет отложенной карточки не проявляется: проявится её содержимое следующим кадром */
+          revealDashboard(before, [...document.querySelectorAll('.card__body')].filter((body) => !deferred.has(body)));
         };
 
         const context = {
@@ -268,21 +269,32 @@ function main() {
         приходит и после загрузки — на popstate. Ядро на нём падает намеренно,
         и падение обязано стать состоянием ошибки, а не необработанным исключением
       */
-      function renderSafely(state, { only = BLOCKS, withHeader = true, mayDefer = true, reveal = false } = {}) {
+      /* Отложенный кадр устаревает, если до него прошла новая полная отрисовка: она запланировала свой */
+      let generation = 0;
+      const bodyOf = (spec) => blocks.get(spec.id).element.querySelector('.card__body');
+
+      /* Возвращает тела отложенных карточек; `reveal` — действие пользователя, его карточка не проявляется (D-56) */
+      function renderSafely(state, { only = BLOCKS, withHeader = true, mayDefer = true, reveal = null } = {}) {
         try {
+          if (mayDefer) generation += 1;
           const deferred = render(state, { only, withHeader, mayDefer });
           failed = false;
-          if (deferred.length) afterPaint(() => renderRest(deferred, reveal));
+          const scheduled = generation;
+          if (deferred.length) afterPaint(() => {
+            if (scheduled === generation) renderRest(deferred, reveal);
+          });
+          return new Set(deferred.map(bodyOf).filter(Boolean));
         } catch (error) {
           failed = true;
           setAll(ERROR, error.message);
+          return new Set();
         }
       }
 
       /* Догрузка перерисовывает только свои блоки; после ошибки того же состояния все уже в ошибке — не смешиваем с содержимым */
-      function renderRest(only, reveal = false) {
+      function renderRest(only, reveal = null) {
         if (failed) return;
-        const bodies = only.map((spec) => blocks.get(spec.id).element.querySelector('.card__body')).filter(Boolean);
+        const bodies = only.map(bodyOf).filter((body) => body && body !== reveal?.acted);
         const before = reveal ? snapshotCards(bodies) : null;
         renderSafely(readState(), { only, withHeader: false, mayDefer: false });
         if (before) revealDashboard(before, bodies);

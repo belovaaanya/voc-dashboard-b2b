@@ -136,9 +136,12 @@ function cancelRequest(block) {
   requests.delete(block);
 }
 
-/** Скелет до расчёта: ответ LLM прошлого среза не должен лечь поверх нового. */
+/**
+ * Скелет до расчёта. Запрос прошлого среза отвязывается, а не отменяется: его ответ ложится
+ * в кэш клиента для возврата к срезу, но не поверх нового.
+ */
 export function conclusionPlaceholder(block) {
-  cancelRequest(block);
+  requests.delete(block);
   block.setHead();
   block.setState(LOADING, skeleton());
 }
@@ -183,10 +186,10 @@ export function renderConclusion(block, context) {
   client.fetchConclusion(payload, { signal })
     .then((answer) => {
       if (!isConclusion(answer, payload)) throw new Error('llm-evidence');
-      if (!signal.aborted) renderLlm(block, answer, request.context);
+      if (!signal.aborted && requests.get(block) === request) renderLlm(block, answer, request.context);
     })
     .catch(() => {
-      if (signal.aborted) return;
+      if (signal.aborted || requests.get(block) !== request) return;
       try {
         renderComputed(block, request.context, { llmNote: true });
       } catch (error) {
