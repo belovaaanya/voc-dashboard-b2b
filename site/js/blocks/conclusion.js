@@ -115,7 +115,7 @@ function renderLlm(block, answer, context) {
 }
 
 /* Скелет — две строки той же композиции: загрузка не меняет высоту карточки */
-export function conclusionSkeleton() {
+function skeleton() {
   const list = element('div', 'summary-list summary-list--skeleton');
   list.setAttribute('aria-hidden', 'true');
   for (const direction of [BELOW, ABOVE]) {
@@ -134,6 +134,13 @@ const requests = new WeakMap();
 function cancelRequest(block) {
   requests.get(block)?.controller.abort();
   requests.delete(block);
+}
+
+/** Скелет до расчёта: ответ LLM прошлого среза не должен лечь поверх нового. */
+export function conclusionPlaceholder(block) {
+  cancelRequest(block);
+  block.setHead();
+  block.setState(LOADING, skeleton());
 }
 
 export function renderConclusion(block, context) {
@@ -172,7 +179,7 @@ export function renderConclusion(block, context) {
   const request = { key, controller: new AbortController(), context };
   const { signal } = request.controller;
   requests.set(block, request);
-  block.setState(LOADING, conclusionSkeleton());
+  block.setState(LOADING, skeleton());
   client.fetchConclusion(payload, { signal })
     .then((answer) => {
       if (!isConclusion(answer, payload)) throw new Error('llm-evidence');

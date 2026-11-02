@@ -60,6 +60,7 @@ function ratingsByColumn(ratings, columns) {
   const grouped = columns.map(() => []);
   for (const rating of ratings) {
     const date = rating.appeal_date;
+    if (typeof date !== 'string') continue;
     let low = 0;
     let high = columns.length - 1;
     while (low <= high) {

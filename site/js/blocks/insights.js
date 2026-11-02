@@ -173,11 +173,16 @@ function calendarKey({ state, period, ...context }) {
   return JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, rankingPeriod.from, rankingPeriod.to, minimumOf(context)]);
 }
 
-/** Аномалии и события календаря среза уже посчитаны: «Главный вывод» и календарь нарисуются без долгого расчёта. */
-export function analysisReady(context) {
+/** Аномалии среза уже посчитаны или не нужны (пустой срез): «Главный вывод» нарисуется без долгого расчёта. */
+export function conclusionReady(context) {
+  return !context.slice.length || analysisCache.has(context.rows, analysisKey(context), sameReference(context.reference));
+}
+
+/** События календаря среза уже посчитаны или не нужны: календарь нарисуется без долгого расчёта. */
+export function calendarReady(context) {
+  if (!context.rows.length) return true;
   const calendar = eventSelectionContext(context);
-  return analysisCache.has(context.rows, analysisKey(context), sameReference(context.reference))
-    && (!calendar.rows.length || calendarCache.has(calendar.rows, calendarKey(calendar), sameReference(calendar.reference)));
+  return calendarCache.has(calendar.rows, calendarKey(calendar), sameReference(calendar.reference));
 }
 
 function analysisOf(context) {

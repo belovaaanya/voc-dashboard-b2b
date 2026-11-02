@@ -80,6 +80,6 @@ export function snapshotCards(bodies = document.querySelectorAll('.card__body'),
 export const changedCards = (bodies, before, active) =>
   [...bodies].filter((body) => before.html.get(body) !== body.innerHTML && body !== before.acted && !body.contains(active));
 
-export function revealDashboard(before) {
-  reveal(changedCards(document.querySelectorAll('.card__body'), before, document.activeElement), DASHBOARD_FROM);
+export function revealDashboard(before, bodies = document.querySelectorAll('.card__body')) {
+  reveal(changedCards(bodies, before, document.activeElement), DASHBOARD_FROM);
 }

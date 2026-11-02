@@ -14,9 +14,9 @@ import { EMPTY, ERROR, LOADING, READY, createBlock } from './block.js';
 import { renderVocChannel } from './blocks/voc-channel.js';
 import { renderDynamics } from './blocks/dynamics.js';
 import { renderAntidrivers } from './blocks/antidrivers.js';
-import { analysisReady, renderInsights } from './blocks/insights.js';
+import { calendarReady, conclusionReady, renderInsights } from './blocks/insights.js';
 import { renderDistribution } from './blocks/distribution.js';
-import { conclusionSkeleton, renderConclusion } from './blocks/conclusion.js';
+import { conclusionPlaceholder, renderConclusion } from './blocks/conclusion.js';
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
 import { vocSegment } from './blocks/voc-segment.js';
@@ -45,16 +45,26 @@ const BLOCKS = [
   { id: 'ratings-count', title: 'Оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('count') },
   { id: 'low-ratings', title: '% негатива с обратной связью', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('negativeFeedbackShare') },
   { id: 'share-5', title: 'Доля 5★', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('share5') },
-  { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion, ready: analysisReady, skeleton: conclusionSkeleton },
+  { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder },
   { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution card--fill', render: renderDistribution },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },
   { id: 'antidrivers', title: 'Антидрайверы', host: 'main', modifier: 'card--antidrivers', render: renderAntidrivers },
   { id: 'verbatim-cards', title: 'Топ проблем', host: 'main', modifier: 'card--verbatim', render: renderVerbatimCards, verbatim: true },
-  { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, ready: analysisReady },
+  { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, ready: calendarReady },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable, verbatim: true },
 ];
 
 const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
+
+/* Скелет своей композиции держит высоту колонки; без своего — общий */
+function showPlaceholder(spec, block) {
+  if (spec.placeholder) {
+    spec.placeholder(block);
+    return;
+  }
+  block.setHead();
+  block.setState(LOADING);
+}
 
 /* rAF срабатывает до кадра, таймер из него — уже после отрисовки; в скрытой вкладке rAF стоит, кадра нет */
 function afterPaint(callback) {
@@ -109,11 +119,7 @@ function main() {
     }
   };
 
-  /* Скелет своей композиции держит высоту колонки и до данных, и до отложенного кадра */
-  for (const spec of BLOCKS) {
-    blocks.get(spec.id).setHead();
-    blocks.get(spec.id).setState(LOADING, spec.skeleton?.());
-  }
+  for (const spec of BLOCKS) showPlaceholder(spec, blocks.get(spec.id));
 
   /* Загрузку обычно уже запустил boot.js */
   startLoading()
@@ -146,7 +152,7 @@ function main() {
       }
 
       /* Блок с `ready`, чей долгий расчёт не в кэше, получает скелет и рисуется следующим кадром — остальная страница не ждёт */
-      function render(requested, only, withHeader, mayDefer) {
+      function render(requested, { only, withHeader, mayDefer }) {
         const period = periodFromState(requested, fallbackPeriod, source.manifest.period);
         const localPeriods = resolveLocalPeriods(requested, source.manifest.period);
         const channel = requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null;
@@ -179,7 +185,7 @@ function main() {
         const setState = (next) => {
           const before = snapshotCards();
           writeState(next);
-          renderSafely(next);
+          renderSafely(next, { reveal: true });
           revealDashboard(before);
         };
 
@@ -249,7 +255,7 @@ function main() {
           const block = blocks.get(spec.id);
           const blockContext = contextFor(spec.id);
           if (mayDefer && spec.ready && !spec.ready(blockContext)) {
-            block.setState(LOADING, spec.skeleton?.());
+            showPlaceholder(spec, block);
             deferred.push(spec);
           } else if (spec.render) spec.render(block, blockContext);
           else block.setState(context.slice.length ? READY : EMPTY, context.slice.length ? NEXT_SLICE : undefined);
@@ -262,11 +268,11 @@ function main() {
         приходит и после загрузки — на popstate. Ядро на нём падает намеренно,
         и падение обязано стать состоянием ошибки, а не необработанным исключением
       */
-      function renderSafely(state, only = BLOCKS, withHeader = true, mayDefer = true) {
+      function renderSafely(state, { only = BLOCKS, withHeader = true, mayDefer = true, reveal = false } = {}) {
         try {
-          const deferred = render(state, only, withHeader, mayDefer);
+          const deferred = render(state, { only, withHeader, mayDefer });
           failed = false;
-          if (deferred.length) afterPaint(() => renderRest(deferred));
+          if (deferred.length) afterPaint(() => renderRest(deferred, reveal));
         } catch (error) {
           failed = true;
           setAll(ERROR, error.message);
@@ -274,8 +280,12 @@ function main() {
       }
 
       /* Догрузка перерисовывает только свои блоки; после ошибки того же состояния все уже в ошибке — не смешиваем с содержимым */
-      function renderRest(only) {
-        if (!failed) renderSafely(readState(), only, false, false);
+      function renderRest(only, reveal = false) {
+        if (failed) return;
+        const bodies = only.map((spec) => blocks.get(spec.id).element.querySelector('.card__body')).filter(Boolean);
+        const before = reveal ? snapshotCards(bodies) : null;
+        renderSafely(readState(), { only, withHeader: false, mayDefer: false });
+        if (before) revealDashboard(before, bodies);
       }
 
       renderSafely(readState());

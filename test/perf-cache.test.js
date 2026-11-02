@@ -120,9 +120,11 @@ test('PERF-7 perf bench SHOULD measure every scenario on the fixture without err
 test('PERF-8 every block that reads context.verbatim SHOULD be re-rendered when the texts arrive', () => {
   const main = readFileSync('site/js/main.js', 'utf8');
   assert.match(main, /\.finally\(\(\) => renderRest\(TEXT_BLOCKS\)\)/);
-  assert.match(main, /function renderRest\(only\) \{\s+if \(!failed\) renderSafely\(readState\(\), only, false, false\);\s+\}/);
+  assert.match(main, /function renderRest\(only, reveal = false\) \{\s+if \(failed\) return;/);
   assert.match(main, /const TEXT_BLOCKS = BLOCKS\.filter\(\(spec\) => spec\.verbatim\)/);
-  const readers = [...main.matchAll(/import \{ (render\w+) \} from '\.\/blocks\/([\w-]+)\.js'/g)]
+  const readers = [...main.matchAll(/import \{ ([\w, ]+) \} from '\.\/blocks\/([\w-]+)\.js'/g)]
+    .map(([, names, file]) => [null, names.split(', ').find((name) => /^render[A-Z]/.test(name)), file])
+    .filter(([, render]) => render)
     .filter(([, , file]) => /context\.verbatim|\{[^}]*\bverbatim\b[^}]*\}\s*=\s*context\b/.test(readFileSync(`site/js/blocks/${file}.js`, 'utf8')))
     .map(([, render]) => render);
   assert.ok(readers.length >= 2, 'positive control: текстовые блоки найдены');
@@ -211,8 +213,8 @@ test('PERF-12 startLoading SHOULD fetch the opening files once and share the res
   }
 });
 
-test('PERF-13 analysisReady SHOULD turn true only after both anomaly and calendar caches hold the slice', async () => {
-  const { analysisReady, calendarEventsOf, insightsOf } = await import('../site/js/blocks/insights.js');
+test('PERF-13 readiness SHOULD follow the own cache of each block and treat an empty slice as ready', async () => {
+  const { calendarEventsOf, calendarReady, conclusionReady, insightsOf } = await import('../site/js/blocks/insights.js');
   const rows = fixture('ratings');
   const reference = fixture('reference');
   const channel = rows[0].channel;
@@ -222,11 +224,15 @@ test('PERF-13 analysisReady SHOULD turn true only after both anomaly and calenda
   const select = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference });
   const context = { rows, state, period, reference, label: createLabels(reference), select, slice: select().rows, minimumEventRatings: 0 };
 
-  assert.equal(analysisReady(context), false);
+  assert.equal(conclusionReady(context), false);
+  assert.equal(calendarReady(context), false);
   insightsOf(context);
-  assert.equal(analysisReady(context), false, 'календарь ещё не посчитан');
+  assert.equal(conclusionReady(context), true);
+  assert.equal(calendarReady(context), false, 'календарь ждёт только свой кэш');
   calendarEventsOf(context);
-  assert.equal(analysisReady(context), true);
-  assert.equal(analysisReady({ ...context, state: { ...state, filters: { segment: ['ММБ'] } } }), false, 'другой срез — не в кэше');
-  assert.equal(analysisReady({ ...context, reference: { ...reference } }), false, 'другой справочник — не в кэше');
+  assert.equal(calendarReady(context), true);
+  assert.equal(conclusionReady({ ...context, state: { ...state, filters: { segment: ['ММБ'] } } }), false, 'другой срез — не в кэше');
+  assert.equal(conclusionReady({ ...context, reference: { ...reference } }), false, 'другой справочник — не в кэше');
+  assert.equal(conclusionReady({ ...context, state: { ...state, filters: { segment: ['нет'] } }, slice: [] }), true, 'пустой срез расчёта не ждёт');
+  assert.equal(calendarReady({ ...context, rows: [] }), true);
 });
