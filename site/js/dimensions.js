@@ -15,6 +15,7 @@
 */
 
 import { annotationValues } from './annotations.js';
+import { recentCache } from './recent.js';
 
 function viaReference(row, reference, field) {
   const mapping = reference?.operations?.[row.channel];
@@ -97,8 +98,13 @@ export function availableDimensions(rows, reference) {
 }
 
 /* Шапка — по оценкам выбранного канала за всю выгрузку: фильтр ОС у `НИБ` нечем заполнить (R-40) */
+const byChannel = recentCache();
+
 export function channelDimensions(rows, channel, reference) {
-  return availableDimensions(rows.filter((row) => !channel || row.channel === channel), reference);
+  return byChannel(rows, channel ?? null, () => ({
+    reference,
+    dimensions: availableDimensions(rows.filter((row) => !channel || row.channel === channel), reference),
+  }), (cached) => cached.reference === reference).dimensions;
 }
 
 /* Значение без чекбокса в списке канала снять из UI нельзя: иначе оно молча сужало бы срез и убирало коридор плана */

@@ -76,7 +76,7 @@ globalThis.document?.addEventListener?.('click', (event) => {
   стало бы телом группы, и блок, где было действие, проявлялся бы вопреки D-56, а при смене
   фильтра прозрачность группы и вложенного блока перемножалась бы
 */
-const CARD_BODIES = '.card__body:not(.card--group > .card__body)';
+export const CARD_BODIES = '.card__body:not(.card--group > .card__body)';
 
 /** Снимок карточек до действия; `acted` — карточка, где оно случилось: клик ещё в обработке или фокус клавиатуры. */
 export function snapshotCards(bodies = document.querySelectorAll(CARD_BODIES), origin = clicked ?? document.activeElement) {
@@ -87,6 +87,6 @@ export function snapshotCards(bodies = document.querySelectorAll(CARD_BODIES), o
 export const changedCards = (bodies, before, active) =>
   [...bodies].filter((body) => before.html.get(body) !== body.innerHTML && body !== before.acted && !body.contains(active));
 
-export function revealDashboard(before) {
-  reveal(changedCards(document.querySelectorAll(CARD_BODIES), before, document.activeElement), DASHBOARD_FROM);
+export function revealDashboard(before, bodies = document.querySelectorAll(CARD_BODIES)) {
+  reveal(changedCards(bodies, before, document.activeElement), DASHBOARD_FROM);
 }

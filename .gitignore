@@ -11,8 +11,9 @@ venv/
 node_modules/
 dist/
 
-# worktrees и локальный launch-конфиг сессий
-.claude/
+# worktrees и локальный launch-конфиг сессий; skills проекта — в git
+.claude/*
+!.claude/skills/
 
 # настройки LLM-шлюза с токеном, заполняются локально
 .env

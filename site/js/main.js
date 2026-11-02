@@ -14,9 +14,9 @@ import { EMPTY, ERROR, LOADING, READY, createBlock } from './block.js';
 import { renderVocChannel } from './blocks/voc-channel.js';
 import { renderDynamics } from './blocks/dynamics.js';
 import { renderAntidrivers } from './blocks/antidrivers.js';
-import { renderInsights } from './blocks/insights.js';
+import { calendarReady, conclusionReady, renderInsights } from './blocks/insights.js';
 import { renderDistribution } from './blocks/distribution.js';
-import { renderConclusion } from './blocks/conclusion.js';
+import { conclusionPlaceholder, renderConclusion } from './blocks/conclusion.js';
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
 import { vocSegment } from './blocks/voc-segment.js';
@@ -27,10 +27,10 @@ import { renderHeader } from './header.js';
 import { dashboardRows } from './cashback.js';
 import { normalizeDetailEvent } from './detail-event.js';
 import { createLabels } from './labels.js';
-import { hasRole, loadRatings, loadReference, loadSource, loadVerbatim as loadVerbatimFile } from './loader.js';
+import { loadVerbatim as loadVerbatimFile, startLoading } from './loader.js';
 import { defaultPeriod } from './period.js';
 import { createSelector } from './selection.js';
-import { revealDashboard, snapshotCards } from './motion.js';
+import { CARD_BODIES, revealDashboard, snapshotCards } from './motion.js';
 import { normalizedDays } from './chart-selection.js';
 import { LOCAL_PERIOD_BLOCKS, focusInPeriod, onStateChange, readState, syncState, toSearch, withFilter, writeState } from './url-state.js';
 import { validateVerbatim } from './verbatim.js';
@@ -45,13 +45,13 @@ const BLOCKS = [
   { id: 'ratings-count', title: 'Оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('count') },
   { id: 'low-ratings', title: '% негатива с обратной связью', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('negativeFeedbackShare') },
   { id: 'share-5', title: 'Доля 5★', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('share5') },
-  { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion },
+  { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder },
   { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution card--fill', render: renderDistribution },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },
   { id: 'antidrivers', title: 'Антидрайверы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers },
-  { id: 'verbatim-cards', title: 'Топ проблем', host: 'full', modifier: 'card--verbatim', render: renderVerbatimCards },
-  { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights },
-  { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable },
+  { id: 'verbatim-cards', title: 'Топ проблем', host: 'full', modifier: 'card--verbatim', render: renderVerbatimCards, verbatim: true },
+  { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, ready: calendarReady },
+  { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable, verbatim: true },
 ];
 
 /* J-40: блок аналитики — одна карточка с общим периодом `dynamics` для графика, календаря и антидрайверов */
@@ -60,6 +60,25 @@ const ANALYSIS_BLOCKS = ['dynamics', 'insights', 'antidrivers'];
 const SHARED_PERIOD = 'dynamics';
 /* Колонки внутри карточек-групп: заголовок блока там — h3 под заголовком группы */
 const GROUPED_HOSTS = ['main', 'rail-main', 'drivers', 'full'];
+
+const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
+
+/* Скелет своей композиции держит высоту колонки; без своего — общий */
+function showPlaceholder(spec, block) {
+  if (spec.placeholder) {
+    spec.placeholder(block);
+    return;
+  }
+  block.setHead();
+  block.setState(LOADING);
+}
+
+/* rAF срабатывает до кадра, таймер из него — уже после отрисовки; в скрытой вкладке rAF стоит, кадра нет */
+function afterPaint(callback) {
+  const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  if (typeof requestAnimationFrame === 'function' && !hidden) requestAnimationFrame(() => setTimeout(callback, 0));
+  else setTimeout(callback, 0);
+}
 
 /* Шапка закреплена: прокрутка к фокусу оставляет цель под ней, если не отступить на её высоту */
 /* Local period из URL правится руками: вывернутый диапазон гасит только его, а не весь дашборд */
@@ -115,15 +134,11 @@ function main() {
     }
   };
 
-  setAll(LOADING);
+  for (const spec of BLOCKS) showPlaceholder(spec, blocks.get(spec.id));
 
-  loadSource()
-    .then(async (source) => {
-      /* reference грузится вместе с ratings: без него нет ни подписей, ни разрезов КП/Продукты */
-      const [rows, reference] = await Promise.all([
-        loadRatings(source),
-        hasRole(source, 'reference') ? loadReference(source) : Promise.resolve(null),
-      ]);
+  /* Загрузку обычно уже запустил boot.js */
+  startLoading()
+    .then(({ source, rows, reference }) => {
       if (!Array.isArray(rows)) throw new Error('ratings: ожидался массив объектов (data-model §7)');
 
       const label = createLabels(reference);
@@ -132,6 +147,7 @@ function main() {
       /* Период по умолчанию — из манифеста, а не из часов машины (D-41) */
       const fallbackPeriod = defaultPeriod(source.manifest.period);
       let verbatim = { status: 'idle', data: null, error: null };
+      let failed = false;
       let verbatimPromise = null;
 
       function requestVerbatim() {
@@ -146,11 +162,12 @@ function main() {
           .catch((error) => {
             verbatim = { status: 'error', data: null, error: error.message };
           })
-          .finally(() => renderSafely(readState()));
+          .finally(() => renderRest(TEXT_BLOCKS));
         return verbatimPromise;
       }
 
-      function render(requested) {
+      /* Блок с `ready`, чей долгий расчёт не в кэше, получает скелет и рисуется следующим кадром — остальная страница не ждёт */
+      function render(requested, { only, withHeader, mayDefer }) {
         const period = periodFromState(requested, fallbackPeriod, source.manifest.period);
         const localPeriods = resolveLocalPeriods(requested, source.manifest.period);
         const channel = requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null;
@@ -183,8 +200,9 @@ function main() {
         const setState = (next) => {
           const before = snapshotCards();
           writeState(next);
-          renderSafely(next);
-          revealDashboard(before);
+          const deferred = renderSafely(next, { reveal: { acted: before.acted } });
+          /* Скелет отложенной карточки не проявляется: проявится её содержимое следующим кадром */
+          revealDashboard(before, [...document.querySelectorAll(CARD_BODIES)].filter((body) => !deferred.has(body)));
         };
 
         const context = {
@@ -204,7 +222,7 @@ function main() {
           requestVerbatim,
         };
 
-        renderHeader(hosts.header, {
+        if (withHeader) renderHeader(hosts.header, {
           channels,
           dimensions,
           state,
@@ -258,11 +276,17 @@ function main() {
         };
         analysis.setHead({ period: { ...analysisContext.period, picker: analysisContext.periodControl } });
 
-        for (const spec of BLOCKS) {
+        const deferred = [];
+        for (const spec of only) {
           const block = blocks.get(spec.id);
-          if (spec.render) spec.render(block, contextFor(spec.id));
+          const blockContext = contextFor(spec.id);
+          if (mayDefer && spec.ready && !spec.ready(blockContext)) {
+            showPlaceholder(spec, block);
+            deferred.push(spec);
+          } else if (spec.render) spec.render(block, blockContext);
           else block.setState(context.slice.length ? READY : EMPTY, context.slice.length ? NEXT_SLICE : undefined);
         }
+        return deferred;
       }
 
       /*
@@ -270,16 +294,39 @@ function main() {
         приходит и после загрузки — на popstate. Ядро на нём падает намеренно,
         и падение обязано стать состоянием ошибки, а не необработанным исключением
       */
-      function renderSafely(state) {
+      /* Отложенный кадр устаревает, если до него прошла новая полная отрисовка: она запланировала свой */
+      let generation = 0;
+      const bodyOf = (spec) => blocks.get(spec.id).element.querySelector('.card__body');
+
+      /* Возвращает тела отложенных карточек; `reveal` — действие пользователя, его карточка не проявляется (D-56) */
+      function renderSafely(state, { only = BLOCKS, withHeader = true, mayDefer = true, reveal = null } = {}) {
         try {
-          render(state);
+          if (mayDefer) generation += 1;
+          const deferred = render(state, { only, withHeader, mayDefer });
+          failed = false;
+          const scheduled = generation;
+          if (deferred.length) afterPaint(() => {
+            if (scheduled === generation) renderRest(deferred, reveal);
+          });
+          return new Set(deferred.map(bodyOf).filter(Boolean));
         } catch (error) {
+          failed = true;
           setAll(ERROR, error.message);
+          return new Set();
         }
       }
 
+      /* Догрузка перерисовывает только свои блоки; после ошибки того же состояния все уже в ошибке — не смешиваем с содержимым */
+      function renderRest(only, reveal = null) {
+        if (failed) return;
+        const bodies = only.map(bodyOf).filter((body) => body && body !== reveal?.acted);
+        const before = reveal ? snapshotCards(bodies) : null;
+        renderSafely(readState(), { only, withHeader: false, mayDefer: false });
+        if (before) revealDashboard(before, bodies);
+      }
+
       renderSafely(readState());
-      onStateChange(renderSafely);
+      onStateChange((state) => renderSafely(state));
     })
     .catch((error) => {
       /* Шапка тоже строится из данных, поэтому при их отсутствии несёт только диагностику */

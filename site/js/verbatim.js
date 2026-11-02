@@ -183,44 +183,55 @@ export function normalizeExpertise(value) {
     .trim() || null;
 }
 
+/* Строка детализации на оценку не зависит от среза: одна на оценку, тексты и справочник */
+const detailByRow = new WeakMap();
+
 /* Строка детализации — оценка с комментарием клиента или экспертизой УИУКО (D-05, J-21). */
 export function buildVerbatimRows(rows, verbatim, reference = null) {
   const items = validateVerbatim(verbatim);
   return rows
     .map((row) => {
-      const item = items[row.voc_ccode];
-      const comment = textOf(item?.client_comment);
-      const expertise = normalizeExpertise(item?.oslk_expertise_name);
-      if (!comment && !expertise) return null;
-      const domains = annotationValues(row, 'domain');
-      const problemTypes = annotationValues(row, 'problem_type');
-      const problems = annotationValues(row, 'problem');
-      return {
-        vocCcode: row.voc_ccode,
-        channel: row.channel,
-        date: row.appeal_date,
-        segment: row.segment || null,
-        triggers: row.operations ?? [],
-        cps: operationValues(row, reference, 'kp'),
-        products: operationValues(row, reference, 'product'),
-        domain: domains.join(' · ') || null,
-        ...(domains.length > 1 ? { domains } : {}),
-        problemTypes,
-        problemType: problemTypes.join(' · ') || null,
-        problems,
-        problem: problems.join(' · ') || null,
-        role: row.role || null,
-        categoryGroup: textOf(item.category_group),
-        category: textOf(item.category),
-        os: osName(item.device_os),
-        appVersion: textOf(item.app_version),
-        rating: row.mark,
-        comment,
-        expertise,
-      };
+      const saved = detailByRow.get(row);
+      if (saved?.items === items && saved.reference === reference) return saved.detail;
+      const detail = detailRow(row, items, reference);
+      detailByRow.set(row, { items, reference, detail });
+      return detail;
     })
     .filter(Boolean)
     .sort((left, right) => right.date.localeCompare(left.date) || left.vocCcode.localeCompare(right.vocCcode));
+}
+
+function detailRow(row, items, reference) {
+  const item = items[row.voc_ccode];
+  const comment = textOf(item?.client_comment);
+  const expertise = normalizeExpertise(item?.oslk_expertise_name);
+  if (!comment && !expertise) return null;
+  const domains = annotationValues(row, 'domain');
+  const problemTypes = annotationValues(row, 'problem_type');
+  const problems = annotationValues(row, 'problem');
+  return {
+    vocCcode: row.voc_ccode,
+    channel: row.channel,
+    date: row.appeal_date,
+    segment: row.segment || null,
+    triggers: row.operations ?? [],
+    cps: operationValues(row, reference, 'kp'),
+    products: operationValues(row, reference, 'product'),
+    domain: domains.join(' · ') || null,
+    ...(domains.length > 1 ? { domains } : {}),
+    problemTypes,
+    problemType: problemTypes.join(' · ') || null,
+    problems,
+    problem: problems.join(' · ') || null,
+    role: row.role || null,
+    categoryGroup: textOf(item.category_group),
+    category: textOf(item.category),
+    os: osName(item.device_os),
+    appVersion: textOf(item.app_version),
+    rating: row.mark,
+    comment,
+    expertise,
+  };
 }
 
 /* Столбцы с фильтром по значению: у триггера и КП значений в строке может быть несколько */

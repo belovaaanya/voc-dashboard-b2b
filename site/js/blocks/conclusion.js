@@ -1,15 +1,13 @@
 import { EMPTY, ERROR, LOADING } from '../block.js';
 import { ABOVE, BELOW } from '../anomalies.js';
-import { buildConclusion, periodFactors } from '../conclusions.js';
-import { DIMENSIONS } from '../dimensions.js';
+import { conclusionGroups } from '../conclusions.js';
 import { element } from '../dom.js';
 import { icon } from '../icons.js';
 import { formatCount, formatDate, formatImpact, formatVoc } from '../format.js';
 import { closeHoverTooltip, hoverTooltip } from '../components/hover-tooltip.js';
 import { roundImpact } from '../round.js';
-import { buildConclusionPayload, conclusionKey, isConclusion, llm } from '../llm-conclusion.js';
+import { buildConclusionPayload, conclusionFactors, conclusionKey, isConclusion, llm } from '../llm-conclusion.js';
 
-const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
 
 function directionIcon(name) {
   const box = element('span', 'summary-row__icon');
@@ -66,8 +64,7 @@ function summaryRow(group, context) {
 }
 
 function renderComputed(block, context, { llmNote = false } = {}) {
-  const project = (row) => TRIGGER.values(row, context.reference);
-  const conclusion = buildConclusion(context.slice, context.previousSlice ?? [], project, context.label);
+  const conclusion = conclusionGroups(conclusionFactors(context));
   const list = element('div', 'summary-list');
   for (const group of conclusion.groups) list.append(summaryRow(group, context));
   if (!conclusion.groups.length) {
@@ -107,8 +104,7 @@ function llmRow({ caption, direction, tone, factor, evidence, context }) {
 }
 
 function renderLlm(block, answer, context) {
-  const project = row => TRIGGER.values(row, context.reference);
-  const evidence = periodFactors(context.previousSlice ?? [], context.slice, project, context.label);
+  const evidence = conclusionFactors(context);
   const list = element('div', 'summary-list');
   if (answer.antidriver) list.append(llmRow({ caption: 'Ключевой антидрайвер', direction: BELOW, tone: 'negative', factor: answer.antidriver,
     evidence: evidence.negative.find(factor => factor.name === answer.antidriver.name), context }));
@@ -138,6 +134,16 @@ const requests = new WeakMap();
 function cancelRequest(block) {
   requests.get(block)?.controller.abort();
   requests.delete(block);
+}
+
+/**
+ * Скелет до расчёта. Запрос прошлого среза отвязывается, а не отменяется: его ответ ложится
+ * в кэш клиента для возврата к срезу, но не поверх нового.
+ */
+export function conclusionPlaceholder(block) {
+  requests.delete(block);
+  block.setHead();
+  block.setState(LOADING, skeleton());
 }
 
 export function renderConclusion(block, context) {
@@ -180,10 +186,10 @@ export function renderConclusion(block, context) {
   client.fetchConclusion(payload, { signal })
     .then((answer) => {
       if (!isConclusion(answer, payload)) throw new Error('llm-evidence');
-      if (!signal.aborted) renderLlm(block, answer, request.context);
+      if (!signal.aborted && requests.get(block) === request) renderLlm(block, answer, request.context);
     })
     .catch(() => {
-      if (signal.aborted) return;
+      if (signal.aborted || requests.get(block) !== request) return;
       try {
         renderComputed(block, request.context, { llmNote: true });
       } catch (error) {

@@ -34,6 +34,7 @@ import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTim
 import { CRITICAL, attachAgentAnswers, describeAnomaly } from '../insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
 import { roundDelta, roundFrequency, roundVoc } from '../round.js';
+import { recentCache } from '../recent.js';
 
 const NBSP = ' ';
 
@@ -55,8 +56,8 @@ const selectedKinds = new WeakMap();
 /* Один live-region на блок переживает перерисовку: смена состава ленты после чипа слышна screen reader */
 const feedStatus = new WeakMap();
 let searchQuery = '';
-const analysisByRows = new WeakMap();
-const calendarByRows = new WeakMap();
+const analysisCache = recentCache();
+const calendarCache = recentCache();
 /* J-48: «Аномалии» переименованы в «Критическое снижение» — так снижения называют пользователи */
 const KINDS = [
   { value: ANOMALY_EVENT, label: 'Критическое снижение' },
@@ -163,32 +164,51 @@ function historyOf(context) {
   return context.select({ from, to: context.period.to }).rows;
 }
 
+/* Порог малого разреза приходит в контексте только из тестов: фикстуры там меньше ста оценок */
+const minimumOf = (context) => context.minimumEventRatings ?? MIN_EVENT_RATINGS;
+const sameReference = (reference) => (cached) => cached.reference === reference;
+
+function analysisKey({ state, period, ...context }) {
+  return JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, minimumOf(context)]);
+}
+
+function calendarKey({ state, period, ...context }) {
+  const rankingPeriod = context.rankingPeriod ?? period;
+  return JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, rankingPeriod.from, rankingPeriod.to, minimumOf(context)]);
+}
+
+/** Аномалии среза уже посчитаны или не нужны (пустой срез): «Главный вывод» нарисуется без долгого расчёта. */
+export function conclusionReady(context) {
+  return !context.slice.length || analysisCache.has(context.rows, analysisKey(context), sameReference(context.reference));
+}
+
+/** События календаря среза уже посчитаны или не нужны: календарь нарисуется без долгого расчёта. */
+export function calendarReady(context) {
+  if (!context.rows.length) return true;
+  const calendar = eventSelectionContext(context);
+  return calendarCache.has(calendar.rows, calendarKey(calendar), sameReference(calendar.reference));
+}
+
 function analysisOf(context) {
   const { rows, state, period, reference } = context;
-  /* Порог малого разреза приходит в контексте только из тестов: фикстуры там меньше ста оценок */
-  const minimumRatings = context.minimumEventRatings ?? MIN_EVENT_RATINGS;
-  const key = JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, minimumRatings]);
-  const cached = analysisByRows.get(rows);
-  if (cached?.key === key) return cached;
-
-  const history = historyOf(context);
-  const dataEnd = latestDate(rows);
-  /* События малых разрезов не показываются, у остальных — VOC дня и дельта к прошлому рабочему дню (R-25, R-27) */
-  const run = (days) => measureEvents({
-    anomalies: distinctAnomalies(detectAnomalies({ rows: history, reference, period: days, channel: state.channel, filters: state.filters, dataEnd })),
-    rows: history,
-    period,
-    reference,
-    minimumRatings,
-  }).map(describeAnomaly);
-  const insights = run(period);
-  const analysis = {
-    key,
-    /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */
-    insights: hasFilters(state.filters) ? insights : attachAgentAnswers(insights, reference?.insights, context.label),
-  };
-  analysisByRows.set(rows, analysis);
-  return analysis;
+  const minimumRatings = minimumOf(context);
+  return analysisCache(rows, analysisKey(context), () => {
+    const history = historyOf(context);
+    const dataEnd = latestDate(rows);
+    /* События малых разрезов не показываются, у остальных — VOC дня и дельта к прошлому рабочему дню (R-25, R-27) */
+    const insights = measureEvents({
+      anomalies: distinctAnomalies(detectAnomalies({ rows: history, reference, period, channel: state.channel, filters: state.filters, dataEnd })),
+      rows: history,
+      period,
+      reference,
+      minimumRatings,
+    }).map(describeAnomaly);
+    return {
+      reference,
+      /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */
+      insights: hasFilters(state.filters) ? insights : attachAgentAnswers(insights, reference?.insights, context.label),
+    };
+  }, sameReference(reference));
 }
 
 /** Аномалии периода по дню на строку — вход «Главного вывода» и таблицы агента; с ответами агента без фильтров (`D-51`). */
@@ -200,15 +220,12 @@ export function insightsOf(context) {
 export function calendarEventsOf(context) {
   const { rows, state, period, reference } = context;
   const rankingPeriod = context.rankingPeriod ?? period;
-  const minimumRatings = context.minimumEventRatings ?? MIN_EVENT_RATINGS;
-  const key = JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, rankingPeriod.from, rankingPeriod.to, minimumRatings]);
-  const cached = calendarByRows.get(rows);
-  if (cached?.key === key && cached.reference === reference) return cached.events;
-  const history = rows.length ? historyOf(context) : [];
-  const params = { rows: history, reference, period, rankingPeriod, channel: state.channel, filters: state.filters, dataEnd: latestDate(rows), minimumRatings };
-  const events = [...calendarAnomalies(params), ...channelEvents(reference, params), ...detectIncidents(params)];
-  calendarByRows.set(rows, { key, reference, events });
-  return events;
+  const minimumRatings = minimumOf(context);
+  return calendarCache(rows, calendarKey(context), () => {
+    const history = rows.length ? historyOf(context) : [];
+    const params = { rows: history, reference, period, rankingPeriod, channel: state.channel, filters: state.filters, dataEnd: latestDate(rows), minimumRatings };
+    return { reference, events: [...calendarAnomalies(params), ...channelEvents(reference, params), ...detectIncidents(params)] };
+  }, sameReference(reference)).events;
 }
 
 function kindChips(block, context, counts) {

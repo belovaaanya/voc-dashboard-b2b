@@ -41,8 +41,12 @@ export function periodFactors(previous, current, project, label = (_dimension, k
 }
 
 export function buildConclusion(current, previous, project, label, limit = 1) {
+  return conclusionGroups(periodFactors(previous, current, project, label), limit);
+}
+
+/** Строки вывода из готовых факторов `periodFactors`. */
+export function conclusionGroups(result, limit = 1) {
   const capacity = Math.max(1, Math.min(3, Math.trunc(limit) || 1));
-  const result = periodFactors(previous, current, project, label);
   const groups = [
     { direction: ABOVE, tone: 'positive', items: result.positive.slice(0, capacity).map(factor => ({ factor })) },
     { direction: BELOW, tone: 'negative', items: result.negative.slice(0, capacity).map(factor => ({ factor })) },

@@ -66,7 +66,7 @@ test('переезд рамки и проявление подключены к 
   const segmented = read('site/js/components/segmented.js');
   assert.match(segmented, /const next = selectedTab\(host, label\);\s*slideSelection\(from, next\);/);
   assert.match(segmented, /revealAround\(body, next\?\.closest\('\.segmented'\)\)/);
-  assert.match(read('site/js/main.js'), /const before = snapshotCards\(\);\s*writeState\(next\);\s*renderSafely\(next\);\s*revealDashboard\(before\);/);
+  assert.match(read('site/js/main.js'), /const before = snapshotCards\(\);\s*writeState\(next\);\s*const deferred = renderSafely\(next, \{ reveal: \{ acted: before\.acted \} \}\);[\s\S]*?revealDashboard\(before, [^;]*!deferred\.has\(body\)\)\);/);
   assert.match(read('site/css/components/segmented.css'), /\.segmented__tab\[aria-selected='true'\]::before\s*\{[^}]*border:[^}]*background:/);
 });
 

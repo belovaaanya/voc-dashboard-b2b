@@ -8,7 +8,7 @@ const MAIN = read('site/js/main.js');
 const CSS = read('site/css/blocks/conclusion.css');
 
 function assertSummaryRenderer(main) {
-  assert.match(main, /import \{ renderConclusion \} from '\.\/blocks\/conclusion\.js';/);
+  assert.match(main, /import \{ (?:[\w]+, )*renderConclusion(?:, [\w]+)* \} from '\.\/blocks\/conclusion\.js';/);
   assert.match(main, /id: 'summary'.*modifier: 'card--summary'.*render: renderConclusion/);
 }
 
@@ -28,11 +28,11 @@ test('SUM-4 positive control: missing renderer MUST fail the registry guard', ()
 
 test('SUM-5 renderer SHOULD use shared period contribution and actual comparison slices', () => {
   const source = read('site/js/blocks/conclusion.js');
-  assert.match(source, /buildConclusion/);
-  assert.match(source, /DIMENSIONS/);
-  assert.match(source, /context\.label/);
+  /* Проекция по триггерам — одна на LLM-payload и расчётный вывод */
+  assert.match(source, /conclusionGroups\(conclusionFactors\(context\)\)/);
+  assert.match(read('site/js/llm-conclusion.js'), /conclusionFactors[\s\S]*TRIGGER\.values[\s\S]*export function buildConclusionPayload/);
   assert.match(source, /formatImpact/);
-  assert.match(source, /context\.previousSlice/);
+  assert.match(read('site/js/llm-conclusion.js'), /function conclusionFactors\(\{ slice, previousSlice, reference, label \}\)[\s\S]*periodFactors\(previous, slice, .*, label\)/);
   assert.doesNotMatch(source, /insightsOf|damageOf/);
   assert.doesNotMatch(source, /\.filter\(|\.reduce\(|\.mark\b|toFixed|Intl\.|toLocaleString/);
   assert.doesNotMatch(source, /АЗОН|Лояльност|Выписк|Платеж/);

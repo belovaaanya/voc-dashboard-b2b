@@ -21,7 +21,7 @@ function assertLinkedSelection(main, dynamics, antidrivers, focus = FOCUS) {
 }
 
 test('INS-5 Insights SHOULD be registered as a real renderer', () => {
-  assert.match(MAIN, /import \{ renderInsights \} from '\.\/blocks\/insights\.js';/);
+  assert.match(MAIN, /import \{ (?:\w+, )*renderInsights(?:, \w+)* \} from '\.\/blocks\/insights\.js';/);
   assert.match(MAIN, /id: 'insights'.*modifier: 'card--insights\b.*render: renderInsights/);
 });
 

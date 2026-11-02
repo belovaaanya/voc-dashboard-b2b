@@ -23,6 +23,20 @@ const DRIVER_LIMIT = 3;
 const FILTER_VALUE_LIMIT = 50;
 
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
+const factorsBySlice = new WeakMap();
+const NO_PREVIOUS = Object.freeze([]);
+
+/** Факторы J-12 по триггерам: один расчёт на пару срезов для LLM-payload и расчётного вывода. */
+export function conclusionFactors({ slice, previousSlice, reference, label }) {
+  const previous = previousSlice ?? NO_PREVIOUS;
+  if (!factorsBySlice.has(slice)) factorsBySlice.set(slice, new WeakMap());
+  const byPrevious = factorsBySlice.get(slice);
+  const saved = byPrevious.get(previous);
+  if (saved?.reference === reference && saved.label === label) return saved.factors;
+  const factors = periodFactors(previous, slice, (row) => TRIGGER.values(row, reference), label);
+  byPrevious.set(previous, { reference, label, factors });
+  return factors;
+}
 
 const rounded = (value) => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 1000) / 1000 : null);
 const textOrNull = (value) => (typeof value === 'string' && value ? value : null);
@@ -62,9 +76,10 @@ function filtersOf({ state, label }) {
 }
 
 export function buildConclusionPayload(context) {
-  const { slice, previousSlice = [], period, state, label, reference } = context;
+  const { slice, period, state, label, reference } = context;
+  const previousSlice = context.previousSlice ?? NO_PREVIOUS;
   const project = (row) => TRIGGER.values(row, reference);
-  const decomposition = periodFactors(previousSlice, slice, project, label);
+  const decomposition = conclusionFactors({ slice, previousSlice, reference, label });
   const byName = row => {
     const keys = project(row);
     return [...new Set((keys.length ? keys : [UNLABELLED]).map(key =>
