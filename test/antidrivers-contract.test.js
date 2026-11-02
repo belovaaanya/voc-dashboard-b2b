@@ -31,11 +31,11 @@ test('J-11 renderer SHOULD use frequency, dimension and timeseries contracts', (
   assert.doesNotMatch(source, /\.mark\b|toFixed|Intl\.|toLocaleString/);
 });
 
-/* Разрезы по перечню заказчика: `Триггеры`, `Продукты`, `КП`, затем `ДКО`; `ФО` и `Роли` нет (R-31, R-48) */
+/* Разрезы по перечню заказчика: `Триггеры`, `Продукты`, затем `ДКО`; дирекция скрыта (J-31) */
 function cutOffences(source) {
   const configuredKeys = source.match(/DIMENSION_KEYS\s*=\s*\[([^\]]+)\]/)?.[1] ?? '';
   const offences = [];
-  if (configuredKeys.replace(/\s/g, '') !== "'trigger','product','cp'") offences.push('order');
+  if (configuredKeys.replace(/\s/g, '') !== "'trigger','product'") offences.push('order');
   if (/domain|ФО|role|Роли/i.test(configuredKeys)) offences.push('extra cut');
   if (!/\.\.\.DIMENSION_KEYS\.map\([^\n]*\.filter\(Boolean\),\s*CATEGORY_CUT,\s*\]/.test(source)) offences.push('ДКО last');
   return offences;
@@ -48,10 +48,13 @@ test('ANTI-7 only supported antidriver dimensions SHOULD be exposed in order (R-
 
 test('ANTI-7 positive control: ФО back in the cuts and a reordered list are caught', () => {
   const source = read('site/js/blocks/antidrivers.js');
-  const withDomain = source.replace("'trigger', 'product', 'cp']", "'trigger', 'product', 'cp', 'domain']");
+  const withDomain = source.replace("'trigger', 'product']", "'trigger', 'product', 'domain']");
   assert.notEqual(withDomain, source);
   assert.deepEqual(cutOffences(withDomain), ['order', 'extra cut']);
-  assert.deepEqual(cutOffences(source.replace("'trigger', 'product', 'cp']", "'product', 'trigger', 'cp']")), ['order']);
+  assert.deepEqual(cutOffences(source.replace("'trigger', 'product']", "'product', 'trigger']")), ['order']);
+  const withDirection = source.replace("'trigger', 'product']", "'trigger', 'product', 'cp']");
+  assert.notEqual(withDirection, source);
+  assert.deepEqual(cutOffences(withDirection), ['order']);
   const categoryFirst = source.replace(/(\[\s*)(\.\.\.DIMENSION_KEYS[^\n]*\n)(\s*)CATEGORY_CUT,/, '$1CATEGORY_CUT,\n$3$2');
   assert.notEqual(categoryFirst, source);
   assert.deepEqual(cutOffences(categoryFirst), ['ДКО last']);
@@ -137,10 +140,11 @@ test('ANTI-10 heatmap MUST be the only view: no ranking toggle (R-14)', () => {
   assert.equal(/chart\.js|d3|highcharts|echarts/i.test(read('site/index.html')), false);
 });
 
-test('ANTI-11 heatmap SHOULD offer the cut\'s highlight modes with no highlight by default', () => {
+test('ANTI-11 heatmap SHOULD offer the cut\'s highlight modes, «План» by default and no «Без подсветки» (J-38)', () => {
   const source = read('site/js/blocks/antidrivers.js');
-  assert.match(source, /selectedHeatmapHighlight = HIGHLIGHT_NONE/);
-  for (const [mode, label] of [['NONE', 'Без подсветки'], ['PLAN', 'План'], ['SHARE', 'Доля'], ['DAMAGE', 'Damage']]) {
+  assert.match(source, /selectedHeatmapHighlight = HIGHLIGHT_PLAN/);
+  assert.doesNotMatch(source, /Без подсветки/);
+  for (const [mode, label] of [['PLAN', 'План'], ['FREQUENCY', 'Частотность'], ['SHARE', 'Доля'], ['DAMAGE', 'Урон']]) {
     assert.match(source, new RegExp(`\\[HIGHLIGHT_${mode}\\]: '${label}'`));
   }
   assert.match(source, /options: highlightModes\(selectedAntidriverDimension\)/);
@@ -160,7 +164,7 @@ const cellCarriesOnlyVoc = (source) => {
   assert.match(source, /`VOC \$\{value\}`/);
   assert.match(source, /counted\(cell\.mentions, \['оценка', 'оценки', 'оценок'\]\)/);
   assert.match(source, /`Дельта к плану \$\{shown\}`/);
-  assert.match(source, /`Damage \$\{shown\}`/);
+  assert.match(source, /`Урон \$\{shown\}`/);
   assert.match(source, /ниже плана на/);
   assert.match(source, /выше плана на/);
   assert.match(source, /'aria-label', `\$\{label\}, \$\{interval\}: \$\{facts\.spoken\.filter\(Boolean\)\.join/);

@@ -6,12 +6,14 @@ import {
   buildHeatmap,
   CATEGORY_CUT,
   HIGHLIGHT_DAMAGE,
+  HIGHLIGHT_FREQUENCY,
   HIGHLIGHT_NONE,
   HIGHLIGHT_PLAN,
   HIGHLIGHT_SHARE,
   highlightFor,
   highlightHeatmap,
   highlightModes,
+  isBlankCell,
   planDeviation,
   frequentElements,
   rankCategories,
@@ -19,6 +21,7 @@ import {
 import { UNLABELLED } from '../site/js/breakdown.js';
 import { formatImpact } from '../site/js/format.js';
 import { rating } from './helpers/ratings.js';
+import { categoryValues } from '../site/js/analytical-causes.js';
 
 const byOperations = (row) => row.operations;
 const on = (appealDate, mark, operations) => rating({ appeal_date: appealDate, mark, operations });
@@ -179,6 +182,53 @@ const categoryRows = () => [
 const categoryHeatmap = () =>
   buildCategoryHeatmap(categoryRows(), { from: '2026-05-01', to: '2026-05-03' }, 'day', ['A', 'B']);
 
+test('J-33 DKO excludes refusal categories from ranking, denominators and forced heatmap rows', () => {
+  const refused = 'Клиент отказался говорить';
+  const reference = { labels: { category: { REF: '  КЛИЕНТ  ОТКАЗАЛСЯ ГОВОРИТЬ ' } } };
+  const rows = [rated('2026-05-01', 1, 'A'), rated('2026-05-01', 5, 'B'),
+    rated('2026-05-01', 1, refused), rated('2026-05-01', 2, 'REF'), rated('2026-05-01', 5, null)];
+  assert.deepEqual(rankCategories(rows, 10, reference).map(row => row.key).sort(), ['A', 'B']);
+  for (const scale of ['day', 'week', 'month']) {
+    const heatmap = buildCategoryHeatmap(rows, { from: '2026-05-01', to: '2026-05-01' }, scale, ['A', 'B', refused, 'REF'], reference);
+    assert.deepEqual(heatmap.rows.map(row => row.key), ['A', 'B']);
+    const [a, b] = heatmap.rows.map(row => row.cells[0]);
+    assert.deepEqual([a.complaints, b.complaints], [1, 1]);
+    near(a.share, 0.5); near(b.share, 0.5);
+    near(a.sliceVoc, 2.8); near(b.sliceVoc, 2.8);
+    near(a.damage, 0.9); near(b.damage, -1.1);
+  }
+  assert.deepEqual(CATEGORY_CUT.values(rated('2026-05-01', 1, 'Клиент отказался говорить о продукте'), reference), ['Клиент отказался говорить о продукте']);
+  assert.deepEqual(categoryValues(rows[2], reference), [refused], 'other blocks retain the original category projection');
+});
+
+test('J-33 an interval containing only refused categories has no DKO denominator', () => {
+  const rows = [rated('2026-05-01', 2, 'клиент отказался говорить')];
+  assert.deepEqual(rankCategories(rows), []);
+  const heatmap = buildCategoryHeatmap(rows, { from: '2026-05-01', to: '2026-05-01' }, 'day', ['A', 'клиент отказался говорить']);
+  assert.deepEqual(heatmap.rows.map(row => row.key), ['A']);
+  assert.deepEqual(heatmap.rows[0].cells[0], { complaints: 0, share: null, damage: null, sliceVoc: 2 });
+  assert.equal(isBlankCell(heatmap, heatmap.rows[0].cells[0]), true);
+});
+
+test('J-34 DKO uses its substituted category while other category projections stay unchanged', () => {
+  const rows = [
+    { ...rated('2026-05-01', 1, 'Исходная A'), dko_category: 'Группа' },
+    { ...rated('2026-05-01', 3, 'Исходная B'), dko_category: 'Группа' },
+    { ...rated('2026-05-01', 5, 'Исходная C'), dko_category: null },
+    { ...rated('2026-05-01', 1, 'Исходная D'), dko_category: 'Клиент отказался говорить' },
+    rated('2026-05-01', 5, 'Legacy'),
+  ];
+  assert.deepEqual(rankCategories(rows).map(row => row.key), ['Группа', 'Legacy']);
+  const heatmap = buildCategoryHeatmap(rows, { from: '2026-05-01', to: '2026-05-01' }, 'day', ['Группа', 'Legacy']);
+  const cell = heatmap.rows[0].cells[0];
+  assert.equal(cell.complaints, 2);
+  near(cell.share, 2 / 3);
+  near(cell.sliceVoc, 3);
+  near(cell.damage, 2 / 3);
+  assert.deepEqual(categoryValues(rows[0]), ['Исходная A']);
+  assert.deepEqual(CATEGORY_CUT.values(rows[2]), [], 'explicit empty substituted group does not fall back');
+});
+
 test('ANTI-15 ДКО cell SHOULD count unique complaints of the category, not its VOC (J-06)', () => {
   const [a, b] = categoryHeatmap().rows.map(({ cells }) => cells);
 
@@ -251,11 +301,12 @@ test('ANTI-15 ДКО share and damage highlights SHOULD grow redder with the val
   assert.deepEqual(highlightHeatmap(heatmap, HIGHLIGHT_NONE).flat().map(({ tone }) => tone), Array(6).fill(null));
 });
 
-test('ANTI-16 highlight modes SHOULD depend on the cut and fall back to no highlight (R-48)', () => {
-  assert.deepEqual(highlightModes('trigger'), [HIGHLIGHT_NONE, HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE]);
-  assert.deepEqual(highlightModes(CATEGORY_CUT.key), [HIGHLIGHT_NONE, HIGHLIGHT_SHARE, HIGHLIGHT_DAMAGE]);
-  assert.equal(highlightFor(CATEGORY_CUT.key, HIGHLIGHT_PLAN), HIGHLIGHT_NONE);
-  assert.equal(highlightFor('product', HIGHLIGHT_SHARE), HIGHLIGHT_NONE);
+test('ANTI-16 highlight modes SHOULD depend on the cut and fall back to the cut default (R-48, J-38)', () => {
+  assert.deepEqual(highlightModes('trigger'), [HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE]);
+  assert.deepEqual(highlightModes(CATEGORY_CUT.key), [HIGHLIGHT_FREQUENCY, HIGHLIGHT_SHARE, HIGHLIGHT_DAMAGE]);
+  assert.equal(highlightFor(CATEGORY_CUT.key, HIGHLIGHT_PLAN), HIGHLIGHT_FREQUENCY);
+  assert.equal(highlightFor('product', HIGHLIGHT_SHARE), HIGHLIGHT_PLAN);
+  assert.equal(highlightFor('trigger', HIGHLIGHT_NONE), HIGHLIGHT_PLAN, 'старое «Без подсветки» из памяти блока сбрасывается на «План»');
   assert.equal(highlightFor(CATEGORY_CUT.key, HIGHLIGHT_DAMAGE), HIGHLIGHT_DAMAGE);
   assert.equal(highlightFor('cp', HIGHLIGHT_PLAN), HIGHLIGHT_PLAN);
 });

@@ -64,11 +64,12 @@ function render(slice, withReference = reference, extra = {}) {
   return { ...view, headers, rows, trigger, panel, choose, reset: view.content.querySelector('.verbatim-detail__reset') };
 }
 
-test('D-57 фильтр в заголовке сужает строки, помечает колонку и возвращает фокус на неё; КП — через справочник', () => {
+test('D-57 фильтр в заголовке сужает строки и возвращает фокус; J-26 дирекция скрыта с данными и без', () => {
   const table = render(ABM);
   assert.equal(table.rows(), 3);
-  assert.ok(table.headers().includes('Дирекция'));
-  assert.ok(render(ABM, null).headers().includes('Дирекция'), 'J-21: пустая дирекция сохраняет колонку');
+  assert.ok(!table.headers().includes('Дирекция'));
+  assert.ok(!render(ABM, null).headers().includes('Дирекция'));
+  assert.equal(table.trigger('cps'), undefined);
 
   assert.equal(table.trigger('os').dataset.active, 'false');
   table.choose('os', ['Android']);

@@ -1,7 +1,6 @@
 /** J-21: отдельный фильтр события меняет только детализацию, не общий срез. */
 import { normalizedDays } from './chart-selection.js';
 import { DIMENSIONS, osName } from './dimensions.js';
-import { focusedRows } from './focus.js';
 
 const cuts = new Map(DIMENSIONS.map((dimension) => [dimension.key, dimension]));
 const ALLOWED = new Set(['channel', 'segment', 'trigger', 'product', 'os']);
@@ -31,7 +30,8 @@ export function sameDetailEvent(left, right) {
 
 export function detailRows(context) {
   const selected = normalizeDetailEvent(context.state.detailEvent);
-  if (!selected || (context.state.channel && context.state.channel !== selected.channel)) return focusedRows(context);
+  /* J-49: день с графика детализацию не сужает; событие календаря передаёт свои дни (J-21) */
+  if (!selected || (context.state.channel && context.state.channel !== selected.channel)) return context.slice;
   const days = new Set(selected.days);
   const rows = context.select({ from: selected.days[0], to: selected.days.at(-1) }).rows;
   return rows.filter((row) => row.channel === selected.channel && days.has(row.appeal_date)

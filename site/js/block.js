@@ -20,6 +20,8 @@ const TEXTS = {
   [LOADING]: { title: 'Загружаем данные…', detail: '' },
   [EMPTY]: {
     title: 'Нет данных за выбранный период',
+    /* J-39: узкой карточке метрики — одна короткая строка, пояснение в подсказке */
+    compactTitle: 'Нет данных за период',
     detail: 'Измените период или снимите часть фильтров.',
   },
   [ERROR]: {
@@ -28,7 +30,7 @@ const TEXTS = {
   },
 };
 
-function renderState(state, detail) {
+function renderState(state, detail, compact = false) {
   const wrap = element('div', `state state--${state}`);
   wrap.setAttribute('role', 'status');
 
@@ -41,10 +43,31 @@ function renderState(state, detail) {
   }
 
   const texts = TEXTS[state];
-  wrap.append(element('p', 'state__title', bindShortWords(texts.title)));
   const detailText = detail || texts.detail;
-  if (detailText) wrap.append(element('p', 'state__detail', detailText));
+  /* J-39: компактное состояние — одна строка; пояснение мышью в подсказке, screen reader — скрытым текстом */
+  /*
+    Своя причина пустого блока («Сегмента нет в выгрузке») — сама строка: общий текст «нет данных за период»
+    её бы исказил. Ошибка оставляет свой заголовок, а техническую причину уносит в подсказку
+  */
+  if (compact) {
+    const ownLine = state === EMPTY && detail;
+    const hint = ownLine ? '' : detailText;
+    wrap.classList.add('state--compact');
+    wrap.append(element('p', 'state__title', bindShortWords(ownLine || texts.compactTitle || texts.title)));
+    if (hint) {
+      wrap.setAttribute('title', hint);
+      wrap.append(element('span', 'visually-hidden', ` ${hint}`));
+    }
+    return wrap;
+  }
+  wrap.append(stateText('title', texts.title));
+  if (detailText) wrap.append(stateText('detail', detailText));
   return wrap;
+}
+
+/* J-43: строка служебного состояния — без висячего предлога, как заголовок (typography §5) */
+export function stateText(kind, text) {
+  return element('p', `state__${kind}`, bindShortWords(text));
 }
 
 /* Генерированное содержимое помечается, посчитанное — нет (D-33) */
@@ -64,7 +87,7 @@ function periodNode({ from, to, title }) {
 }
 
 /* Период блока со своим выбором (local period): тот же контрол, что в шапке дашборда */
-function periodPickerNode(id, scope, { from, to, preset, title, picker }) {
+function periodPickerNode(id, scope, { from, to, preset, title, picker }, registerPreview) {
   const node = periodPicker({
     id: `${id}-period-popover`,
     period: { from, to, preset },
@@ -76,6 +99,7 @@ function periodPickerNode(id, scope, { from, to, preset, title, picker }) {
     triggerClass: picker.local ? 'card__period card__period--control card__period--local' : 'card__period card__period--control',
     iconClass: 'card__icon',
     align: 'end',
+    onPreviewReady: registerPreview,
   });
   const trigger = node.querySelector('button');
   /* Выбранный период перерисовывает шапку: setHead вернёт фокус на кнопку по data-action */
@@ -119,10 +143,12 @@ function makePageInert(card) {
   };
 }
 
-export function createBlock({ id, title, modifier }) {
+/** `level` — уровень заголовка: блок внутри карточки-группы — `h3` под её `h2` (J-40, J-41). */
+export function createBlock({ id, title, modifier, compact = false, level = 2 }) {
   const card = element('section', modifier ? `card ${modifier}` : 'card');
   let collapseOnEscape = null;
   let restorePage = null;
+  let updatePeriodPreview = null;
 
   /* Свернуть можно и Escape: onCollapse перерисовывает блок, чтобы кнопка в шапке сменилась */
   function setExpanded(expanded, onCollapse) {
@@ -135,7 +161,7 @@ export function createBlock({ id, title, modifier }) {
   }
 
   const head = element('div', 'card__head');
-  const heading = element('h2', 'card__title');
+  const heading = element(`h${level}`, 'card__title');
   heading.append(...withStars(bindShortWords(title)));
   const tools = element('div', 'card__tools');
   const marker = element('span', 'card__marker');
@@ -150,15 +176,17 @@ export function createBlock({ id, title, modifier }) {
       heading.replaceChildren(...withStars(text));
       withFullLabel(heading, full);
     },
+    previewPeriod(next) { updatePeriodPreview?.(next); },
     isExpanded: () => card.classList.contains('is-expanded'),
     setExpanded,
     /* Вызов без аргументов гасит прошлую шапку; порядок слотов — как в шапке макета (Figma 3204:2866) */
     setHead({ marker: lead, note, period, controls, actions, ai } = {}) {
+      updatePeriodPreview = null;
       const focusedAction = tools.contains(document.activeElement) ? document.activeElement.dataset.action : undefined;
       marker.replaceChildren(...listOf(lead));
       tools.replaceChildren(
         ...listOf(note).map((content) => (content instanceof Node ? content : element('span', 'card__note', content))),
-        ...(period ? [period.picker ? periodPickerNode(id, title, period) : periodNode(period)] : []),
+        ...(period ? [period.picker ? periodPickerNode(id, title, period, (preview) => { updatePeriodPreview = preview; }) : periodNode(period)] : []),
         ...listOf(controls),
         ...listOf(actions).map(actionNode),
         ...(ai ? [aiNode()] : []),
@@ -169,7 +197,7 @@ export function createBlock({ id, title, modifier }) {
     setState(state, detail) {
       if (card.classList.contains('is-expanded')) setExpanded(false);
       body.replaceChildren(
-        state === READY ? element('p', 'placeholder', detail) : renderState(state, detail),
+        state === READY ? element('p', 'placeholder', detail) : renderState(state, detail, compact),
       );
     },
     setContent(node) {

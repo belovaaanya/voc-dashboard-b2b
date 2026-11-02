@@ -269,11 +269,11 @@ export function auditStates(period, channel) {
     { name: 'verbatim-category', query: '', clicks: [{ text: 'ДКО', within: '.card--verbatim' }] },
     { name: 'heatmap-none', query: '' },
     { name: 'heatmap-plan', query: '', clicks: ['План'] },
-    { name: 'heatmap-damage', query: '', clicks: ['Damage'] },
+    { name: 'heatmap-damage', query: '', clicks: ['Урон'] },
     /* Разрез ДКО: без подсветки — число жалоб, затем доля и damage (R-48, J-06) */
     { name: 'heatmap-category', query: '', clicks: ['ДКО'] },
     { name: 'heatmap-category-share', query: '', clicks: ['ДКО', 'Доля'] },
-    { name: 'heatmap-category-damage', query: '', clicks: ['ДКО', 'Damage'] },
+    { name: 'heatmap-category-damage', query: '', clicks: ['ДКО', 'Урон'] },
     /* Подписи дат с прижатыми краями на шкалах крупнее дня (R-28) */
     { name: 'dynamics-weeks', query: custom(period.from, period.to), clicks: ['Недели'] },
     { name: 'dynamics-months', query: custom(period.from, period.to), clicks: ['Месяцы'] },

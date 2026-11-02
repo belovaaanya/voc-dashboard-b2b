@@ -5,12 +5,6 @@
 
 import { anomalyWindow, earliestDate, isWorkingDay } from './anomalies.js';
 
-/** Оценки одного выбранного дня; без даты — срез блока как есть. */
-export function focusedRows(context) {
-  const focus = context.state.focus;
-  return focus ? context.select({ from: focus, to: focus }).rows : context.slice;
-}
-
 /** Выбранный день сравнивается с окном своего коридора, как строка «Календаря событий» (`D-50`). */
 export function focusedContext(context) {
   const focus = context.state.focus;

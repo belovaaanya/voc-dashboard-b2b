@@ -82,7 +82,7 @@ test('R-41 «Календарь событий» SHOULD show only the events of 
 
 test('R-41 a selected day without events SHOULD say so and offer a reset', () => {
   const { text, block, context } = rendered(renderInsights, '2026-05-03');
-  assert.match(text, /Нет событий за 03\.05\.26/);
+  assert.match(text, /Нет\sсобытий\sза\s03\.05\.26/);
   assert.match(text, /нет оценок/);
   assert.equal(block.element.querySelectorAll('.insight-row').length, 0);
   block.element.querySelector('.insight-search__reset').dispatch('click');
@@ -92,26 +92,19 @@ test('R-41 a selected day without events SHOULD say so and offer a reset', () =>
 
 const quotes = (block) => block.element.querySelectorAll('.verbatim-card').map((card) => card.title);
 
-test('R-41 «Топ проблем» SHOULD count complaints of the selected day only and compare the share with the working days before it', () => {
-  const period = quotes(rendered(renderVerbatimCards, null).block);
-  assert.ok(period.includes(`Комментарий D-${DROP_DAYS[0]}-1`), 'positive control: без даты карточка первого дня видна');
-
-  const { block, chip } = rendered(renderVerbatimCards, DROP_DAYS[1]);
-  const cards = block.element.querySelectorAll('.verbatim-card');
-  assert.deepEqual(quotes(block), [`Комментарий D-${DROP_DAYS[1]}-1`]);
-  assert.match(cards[0].attributes['aria-label'], /2 жалобы за день/);
-  assert.match(readableText(cards[0]), /Жалоб за день/);
-  assert.equal(cards[0].querySelector('.verbatim-card__trend'), null, 'тренд из одной точки не строится');
-  assert.ok(cards[0].classList.contains('tone--negative'), 'доли проблемы в окне не было — рост доли');
-  assert.match(chip.attributes['aria-label'], /рабочими днями 21\.04\.26–04\.05\.26/);
+test('J-49 «Топ проблем» ignores the day selected on the chart: complaints stay for the period, no date chip', () => {
+  const period = rendered(renderVerbatimCards, null);
+  const day = rendered(renderVerbatimCards, DROP_DAYS[1]);
+  assert.ok(quotes(period.block).includes(`Комментарий D-${DROP_DAYS[0]}-1`), 'positive control: карточка первого дня видна');
+  assert.deepEqual(quotes(day.block), quotes(period.block));
+  assert.equal(day.chip, null);
+  assert.match(day.text, /Жалоб за период/);
 });
-
 const tableDates = (block) => block.element.querySelector('.verbatim-table').children[1].children.map((row) => readableText(row.children[0]));
-
-test('R-41 «Прямая речь: детализация» SHOULD list feedback of the selected day only', () => {
-  assert.ok(tableDates(rendered(renderVerbatimTable, null).block).length > 2, 'positive control: без даты строк больше');
+test('J-49 «Прямая речь: детализация» ignores the day selected on the chart', () => {
+  const period = tableDates(rendered(renderVerbatimTable, null).block);
+  assert.ok(period.length > 2, 'positive control: строк больше одного дня');
   const { block, chip } = rendered(renderVerbatimTable, DROP_DAYS[0]);
-  assert.deepEqual(tableDates(block), ['01.05.26', '01.05.26']);
-  assert.ok(chip);
-  assert.match(rendered(renderVerbatimTable, '2026-05-02').text, /За 02\.05\.26 нет комментариев и экспертизы/);
+  assert.deepEqual(tableDates(block), period);
+  assert.equal(chip, null);
 });

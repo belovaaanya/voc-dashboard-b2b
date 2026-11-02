@@ -10,7 +10,7 @@ installFakeDocument();
 const { createBlock } = await import('../site/js/block.js');
 const { renderVerbatimCards, shareTrend } = await import('../site/js/blocks/verbatim-cards.js');
 const { delta } = await import('../site/js/components/delta.js');
-const { buildProblemCards, PROBLEM_CUTS } = await import('../site/js/verbatim.js');
+const { buildProblemCards, buildVerbatimRows, PROBLEM_CUTS } = await import('../site/js/verbatim.js');
 
 const PERIOD = { from: '2026-05-01', to: '2026-05-31', preset: 'month', complete: true };
 const MULTI = [
@@ -32,6 +32,44 @@ const VERBATIM = { items: Object.fromEntries([...CURRENT, ...PREVIOUS].map(({ vo
 
 const projection = (cut) => buildProblemCards(PREVIOUS, CURRENT, PERIOD, VERBATIM, 'frequent', { cut })
   .map(({ key, count, currentShare }) => [key, count, currentShare]);
+
+test('J-27 top cards omit undefined problem/category only in their own cut, retaining all ratings in the denominator', () => {
+  const rows = [
+    rating({ voc_ccode: 'empty', problem: '  ПРОБЛЕМА   НЕ ОПРЕДЕЛЕНА ', category: 'Нет категории' }),
+    rating({ voc_ccode: 'mixed', annotations: [{ problem: 'Проблема не определена' }, { problem: 'Проблема 1' }], category: 'Категория А' }),
+    rating({ voc_ccode: 'coded', problem: 'P0', category: 'C0' }),
+    rating({ voc_ccode: 'valid', problem: 'Проблема не определена приложением', category: 'Нет категории клиента' }),
+  ];
+  const reference = { labels: { problem: { P0: 'Проблема не определена' }, category: { C0: 'нет категории' } } };
+  const verbatim = { items: Object.fromEntries(rows.map(row => [row.voc_ccode, { client_comment: 'Тестовая цитата' }])) };
+  for (const mode of ['frequent', 'emerging']) {
+    const cards = cut => buildProblemCards(rows, rows, PERIOD, verbatim, mode, { cut, reference, limit: 20 });
+    assert.deepEqual(cards('problem').map(card => card.key).sort(), ['Проблема 1', 'Проблема не определена приложением']);
+    assert.deepEqual(cards('category').map(card => card.key).sort(), ['Категория А', 'Нет категории клиента']);
+    assert.ok([...cards('problem'), ...cards('category')].every(card => card.currentShare === 25 && card.previousShare === 25));
+    assert.ok(cards('domain').some(card => card.key === 'Платежи'), 'ФО сохраняется: исключение относится только к указанным разрезам');
+  }
+});
+
+test('J-32 DLP block is hidden in all top cuts without removing facts or other labels', () => {
+  const blocked = { problem: 'DLP-блок', domain: 'DLP-блок' };
+  const rows = [
+    rating({ voc_ccode: 'direct', annotations: [blocked], category: ' DLP-БЛОК ' }),
+    rating({ voc_ccode: 'mixed', annotations: [blocked, { problem: 'Обычная проблема', domain: 'Обычный ФО' }], category: 'Обычная категория' }),
+    rating({ voc_ccode: 'coded', annotations: [{ problem: 'D0', domain: 'D0' }], category: 'D0' }),
+    rating({ voc_ccode: 'near', annotations: [{ problem: 'Ошибка dlp-блок', domain: 'ФО dlp-блок' }], category: 'Категория dlp-блок' }),
+  ];
+  const reference = { labels: Object.fromEntries(['problem', 'domain', 'category'].map(cut => [cut, { D0: 'dlp‑блок' }])) };
+  const verbatim = { items: Object.fromEntries(rows.map(r => [r.voc_ccode, { client_comment: 'Синтетический отзыв' }])) };
+  for (const mode of ['frequent', 'emerging']) for (const cut of ['problem', 'domain', 'category']) {
+    const cards = buildProblemCards(rows, rows, PERIOD, verbatim, mode, { cut, reference, limit: 20 });
+    assert.equal(cards.length, 2, `${mode}/${cut}`);
+    assert.ok(cards.every(card => !['D0', 'DLP-блок', ' DLP-БЛОК '].includes(card.key)));
+    assert.ok(cards.every(card => card.currentShare === 25 && card.previousShare === 25));
+  }
+  assert.equal(buildVerbatimRows(rows, verbatim, reference).length, 4);
+  assert.ok(buildVerbatimRows(rows, verbatim, reference).find(r => r.vocCcode === 'direct').problems.includes('DLP-блок'));
+});
 
 test('R-49 разрез «Проблематика»: каждая проблема меток D-58 получает оценку один раз, доля — от всех оценок среза', () => {
   assert.deepEqual(projection('problem'), [['Проблема 1', 2, 50], ['Проблема 2', 1, 25], ['Проблема 3', 1, 25]]);
@@ -102,7 +140,7 @@ test('R-49 под цитатой — код сегмента её оценки, 
   const [first] = block.element.querySelectorAll('.verbatim-card');
   const source = first.querySelector('.verbatim-card__source');
   const shown = source.querySelectorAll('span').find((node) => node.title);
-  assert.deepEqual([source.textContent.startsWith('01.05.26 · КИБ'), shown.title, readableText(source)], [true, 'Крупный бизнес', '01.05.26 · КИБ — Крупный бизнес']);
+  assert.deepEqual([source.textContent.startsWith('01.05.26 · КИБ'), shown.title, readableText(source).startsWith('01.05.26 · КИБ — Крупный бизнес')], [true, 'Крупный бизнес', true]);
   assert.match(first.attributes['aria-label'], /Цитата: Комментарий M — сегмент КИБ — Крупный бизнес\./);
 });
 
@@ -119,6 +157,18 @@ test('R-49 тренд доли — треугольник тона: рост д�
   assert.deepEqual(shape(null).slice(0, 1), ['tone--neutral']);
   const arrow = delta({ text: '1 %', direction: 'up', plain: true }).children.find((child) => child.tag === 'svg');
   assert.equal(arrow.children[0].attributes.fill, 'none', 'positive control: без triangle — контурная стрелка');
+});
+
+test('J-29 near-zero share changes use neutral gray inclusively, preserving direction', () => {
+  for (const value of [-0.1, -0.01, 0, 0.01, 0.1, 20.1 - 20, 20 - 20.1]) {
+    const trend = shareTrend(value);
+    assert.equal(trend.tone, 'neutral', `gray for ${value}`);
+    assert.equal(trend.direction, value > 0 ? 'up' : value < 0 ? 'down' : 'flat');
+  }
+  assert.equal(shareTrend(0.100001).tone, 'negative');
+  assert.equal(shareTrend(-0.100001).tone, 'positive');
+  assert.equal(shareTrend(null).tone, 'neutral');
+  assert.equal(shareTrend(-0.05).label, 'доля снизилась');
 });
 
 test('R-49 карточка рисует долю треугольником с подписью направления', () => {

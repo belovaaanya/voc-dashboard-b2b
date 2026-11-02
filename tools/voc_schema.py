@@ -49,16 +49,24 @@ PREFERRED_RATING_COLUMNS = {
     name: RATING_ALIASES[name]
     for name in ("CLIENT_COMMENT", "OSLK_EXPERTISE_NAME", "problem", ROLE_COLUMN)
 }
+# J-30: пары нового НИБ; канал задаётся листом, экспертиза — обработанным полем.
+NIB_RATING_PAIRS = {
+    "CHANNEL_NAME": ("channelname", "channel_name"),
+    "OSLK_EXPERTISE_NAME": ("oslk_expertise_name", "expertise_name"),
+}
+NIB_COLUMN_NAMES = {preferred: name for name, (_, preferred) in NIB_RATING_PAIRS.items()}
 COLUMN_NAMES = {name.casefold(): name for name in RATING_COLUMNS + [ROLE_COLUMN]}
 COLUMN_NAMES.update({alias.casefold(): name for name, alias in RATING_ALIASES.items()})
 COLUMN_NAMES["тип проблемы"] = "problem_type"
+COLUMN_NAMES.update({name: name for name in ("oslk_negative_category", "oslk_categorygroup")})
 CHANNEL_ALIASES = {
     "ЮЛ: Мобильное приложение (АБМ)": "АБМ", "ЮЛ: Интернет-банк": "НИБ",
 }
+# Подписи ролей — с прописной, как все подписи из справочников (J-43)
 ROLE_ALIASES = {
-    "БУХГАЛТЕР": "бухгалтер", "ACCOUNTANT": "бухгалтер",
+    "БУХГАЛТЕР": "Бухгалтер", "ACCOUNTANT": "Бухгалтер",
     "LPR": "Альфа-Босс", "ALFA_BOSS": "Альфа-Босс", "АЛЬФА-БОСС": "Альфа-Босс",
-    "ENTREPRENEUR": "предприниматель", "ПРЕДПРИНИМАТЕЛЬ": "предприниматель",
+    "ENTREPRENEUR": "Предприниматель", "ПРЕДПРИНИМАТЕЛЬ": "Предприниматель",
 }
 
 # Платформа мобильного приложения: заполнена только у канала АБМ.
@@ -136,6 +144,7 @@ class Rating:
     device_os: str | None = None
     app_version: str | None = None
     role: str | None = None
+    dko_category: str | None = None
     # Несколько строк разметки одного факта.
     annotations: tuple[tuple[str | None, str | None, str | None], ...] = ()
 
@@ -452,6 +461,8 @@ def _rating_positions(sheet_name, header) -> dict[str, int]:
     candidates = {}
     for index, written in enumerate(header):
         canonical = COLUMN_NAMES.get(written.casefold()) if written else None
+        if canonical is None and sheet_name == "НИБ" and written:
+            canonical = NIB_COLUMN_NAMES.get(written.casefold())
         if canonical is None:
             continue
         candidates.setdefault(canonical, []).append(index)
@@ -462,6 +473,10 @@ def _rating_positions(sheet_name, header) -> dict[str, int]:
             continue
         preferred = PREFERRED_RATING_COLUMNS.get(canonical)
         names = {header[index].casefold() for index in indices}
+        nib_pair = NIB_RATING_PAIRS.get(canonical) if sheet_name == "НИБ" else None
+        if len(indices) == 2 and nib_pair and names == set(nib_pair):
+            positions[canonical] = next(index for index in indices if header[index].casefold() == nib_pair[1])
+            continue
         if len(indices) == 2 and preferred and names == {canonical.casefold(), preferred.casefold()}:
             positions[canonical] = next(index for index in indices if header[index].casefold() == preferred.casefold())
             continue
@@ -475,6 +490,13 @@ def _rating_positions(sheet_name, header) -> dict[str, int]:
     return positions
 
 
+def _dko_category(cells):
+    raw = as_text(cells.get("oslk_negative_category"))
+    if raw and " ".join(raw.split()).casefold() == "нет категории":
+        return as_text(cells.get("oslk_categorygroup"))
+    return as_text(cells.get("categoryname_main_name"))
+
+
 def _read_ratings(sheet, positions):
     for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
         if row is None or all(cell is None for cell in row):
@@ -486,7 +508,7 @@ def _read_ratings(sheet, positions):
             voc_ccode=as_text(cells["VOC_CCODE"]) or "",
             appeal_date=as_date(cells["APPEAL_DATE"]),
             answer_date=as_date(cells["ANSWER_DATE"]),
-            channel=as_channel(cells["CHANNEL_NAME"]),
+            channel="НИБ" if sheet.title == "НИБ" else as_channel(cells["CHANNEL_NAME"]),
             segment=as_text(cells["CLIENTSEGMENT_CCODE"]) or "",
             operation_name=as_text(cells["OPERATION_NAME"]) or "",
             mark=None if as_text(cells["MARK1_VALUE"]) is None else cells["MARK1_VALUE"],
@@ -500,6 +522,7 @@ def _read_ratings(sheet, positions):
             device_os=as_device_os(cells.get("device_os")),
             app_version=as_text(cells.get("app_os_version")),
             role=as_role(cells.get(ROLE_COLUMN)),
+            dko_category=_dko_category(cells),
         )
 
 

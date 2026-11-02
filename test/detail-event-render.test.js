@@ -26,7 +26,7 @@ test('J-21 clicking an event filters detail rows by the entire series and its tr
   };
   const count = () => table.element.querySelector('.verbatim-table').children.find((node) => node.tag === 'tbody').children.length;
   draw();
-  assert.equal(count(),2,'positive control: дата графика без выбора события показывает оба триггера');
+  assert.equal(count(),8,'J-49: дата графика без выбора события детализацию не сужает');
   const row = calendar.element.querySelectorAll('.insight-row').find((row) => /Триггер: A/.test(row.attributes['aria-label']));
   assert.ok(row);
   row.dispatch('click');

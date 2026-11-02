@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="css/components/sparkline.css">
 <link rel="stylesheet" href="css/components/focus-chip.css">
 <link rel="stylesheet" href="css/components/trigger-choices.css">
+<link rel="stylesheet" href="css/components/copy-button.css">
 <link rel="stylesheet" href="css/blocks/metrics.css">
 <link rel="stylesheet" href="css/blocks/distribution.css">
 <link rel="stylesheet" href="css/blocks/conclusion.css">
@@ -31,12 +32,23 @@
       <div class="column column--bounded" id="rail-top"></div>
     </div>
 
-    <div class="page-row">
-      <div class="column" id="main"></div>
-      <div class="column column--bounded" id="rail-main"></div>
+    <!-- J-40, J-49: блок аналитики — одна карточка с общим периодом; слева график и антидрайверы под ним,
+         справа события на всю высоту группы; main.js оборачивает слот в карточку группы -->
+    <div class="group-slot" id="analysis">
+      <div class="group-row">
+        <div class="column group-stack">
+          <div class="column" id="main"></div>
+          <div class="column group-section" id="drivers"></div>
+        </div>
+        <div class="column column--bounded" id="rail-main"></div>
+      </div>
     </div>
 
-    <div class="column" id="full"></div>
+    <!-- J-41: прямая речь — топ проблем и детализация одной карточкой -->
+    <section class="card card--group" id="verbatim" aria-labelledby="verbatim-title">
+      <h2 class="visually-hidden" id="verbatim-title">Прямая речь</h2>
+      <div class="column" id="full"></div>
+    </section>
   </div>
 
   <script type="module" src="js/main.js"></script>

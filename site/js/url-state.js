@@ -14,8 +14,12 @@ const PARAM_FROM = 'from';
 const PARAM_TO = 'to';
 const PARAM_FOCUS = 'focus';
 
-/* Блоки со своим периодом: параметры `<блок>-preset`, `<блок>-from`, `<блок>-to` рядом с общим периодом */
-export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'antidrivers'];
+/*
+  Блоки со своим периодом: параметры `<блок>-preset`, `<блок>-from`, `<блок>-to` рядом с общим периодом.
+  J-40: период `dynamics` — общий для блока аналитики (график, календарь, антидрайверы); свой период
+  антидрайверов снят, старые параметры `antidrivers-*` игнорируются
+*/
+export const LOCAL_PERIOD_BLOCKS = ['dynamics'];
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_PRESETS = new Set([...PRESETS, 'custom']);

@@ -76,7 +76,7 @@ export function antidriverSheets(context, heatmap, { cut, cutKey, scale, extra =
       parameters,
       matrix('Жалобы', heatmap, label, (cell) => (cell.share === null ? null : cell.complaints)),
       matrix('Доля, %', heatmap, label, (cell) => (cell.share === null ? null : roundShare(cell.share * 100))),
-      matrix('Damage', heatmap, label, (cell) => roundImpact(cell.damage)),
+      matrix('Урон', heatmap, label, (cell) => roundImpact(cell.damage)),
       {
         name: 'VOC среза',
         rows: [['Интервал', 'VOC среза'], ...heatmap.columns.map((column, index) => [formatInterval(column), roundVoc(heatmap.rows[0]?.cells[index].sliceVoc ?? null)])],
@@ -87,7 +87,7 @@ export function antidriverSheets(context, heatmap, { cut, cutKey, scale, extra =
     parameters,
     matrix('VOC', heatmap, label, (cell) => roundVoc(cell.voc)),
     matrix('Оценки', heatmap, label, (cell) => cell.mentions),
-    matrix('Damage', heatmap, label, (cell) => (cell.voc === null ? null : roundImpact(cell.damage))),
+    matrix('Урон', heatmap, label, (cell) => (cell.voc === null ? null : roundImpact(cell.damage))),
   ];
 }
 

@@ -14,17 +14,6 @@
   background: var(--control-surface);
 }
 
-/* J-20: три вкладки заполняют ширину рейла календаря. */
-.segmented.insights__tabs {
-  align-self: stretch;
-  width: auto;
-}
-
-.insights__tabs .segmented__tab {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
 .segmented__tab {
   display: inline-flex;
   flex-direction: column;
@@ -110,8 +99,9 @@
   font: var(--type-text-strong);
 }
 
+/* J-45: выбранный канал светлее соседей и с яркой рамкой — как выбор в остальных переключателях; тёмная подложка макета читалась как невыбранная (V-54) */
 .segmented--lg .segmented__tab[aria-selected='true']::before {
-  border-color: var(--color-card-border);
-  background: var(--tab-channel-active);
-  box-shadow: none;
+  border-color: var(--color-border-strong);
+  background: var(--tab-active-surface);
+  box-shadow: var(--control-raised-edge);
 }

@@ -4,6 +4,7 @@ import { areaPaths, chartDomain, countAxis, curveSamples, gapPaths, hitColumns, 
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
+import { stateText } from '../block.js';
 import { formatCount, formatDate, formatDateRange, formatDayRange, formatInterval, formatVoc } from '../format.js';
 import { comparedPeriod } from '../period.js';
 import { downloadAction, dynamicsSheets, exportFileName } from '../export.js';
@@ -232,8 +233,16 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
 }
 
 /* Подсказка встаёт над точкой и не закрывает её; не помещается над — встаёт под */
-function showTooltip(tooltip, bucket, point, plot) {
-  tooltip.textContent = `${formatInterval(bucket)} · VOC ${formatVoc(bucket.voc)} · ${formatCount(bucket.count)} оценок`;
+/* J-47: вторая строка подсказки говорит, что даст клик: точку можно выбрать, выбранную — снять */
+/* J-49: выбор дня меняет только группу аналитики — события и антидрайверы */
+export const POINT_HINT = 'Клик покажет события и антидрайверы этой точки';
+export const SELECTED_POINT_HINT = 'Клик снимет выбор';
+
+function showTooltip(tooltip, bucket, point, plot, selected = false) {
+  tooltip.replaceChildren(
+    element('span', 'chart-tooltip__value', `${formatInterval(bucket)} · VOC ${formatVoc(bucket.voc)} · ${formatCount(bucket.count)} оценок`),
+    element('span', 'chart-tooltip__hint', selected ? SELECTED_POINT_HINT : POINT_HINT),
+  );
   tooltip.style.setProperty('--tooltip-x', `${plot.x + point.x}px`);
   tooltip.style.setProperty('--tooltip-y', `${plot.y + point.y}px`);
   tooltip.classList.remove('chart-tooltip--below');
@@ -340,6 +349,20 @@ function attachDayBrush(svg, plotGroup, context, series, points, plot, interacti
   svg.addEventListener('pointercancel', () => { drag = null; interaction.suppressClick = false; brush.setAttribute('visibility', 'hidden'); });
 }
 
+/* J-46: выбранный день — полоса во всю высоту под линией: выбор виден издалека, а не только по белой точке */
+function selectedColumns(series, points, plot, state) {
+  const group = svgNode('g', 'chart-selected-columns', { 'aria-hidden': 'true' });
+  const days = selectionDays(state);
+  if (!days.length) return group;
+  const columns = hitColumns(points, plot.width);
+  series.forEach((bucket, index) => {
+    if (points[index].y === null || !days.some((day) => day >= bucket.from && day <= bucket.to)) return;
+    const { left, right } = columns[index];
+    group.append(svgNode('rect', 'chart-selected-column', { x: left, y: 0, width: right - left, height: plot.height }));
+  });
+  return group;
+}
+
 function appendPoints(block, marks, series, points, tooltip, plan, context, plot, interaction) {
   const hits = svgNode('g', 'chart-point-hits', { 'aria-hidden': 'true' });
   const group = svgNode('g', 'chart-points');
@@ -368,7 +391,7 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     const reveal = () => {
       for (const other of group.querySelectorAll('.is-hovered')) other.classList.remove('is-hovered');
       circle.classList.add('is-hovered');
-      showTooltip(tooltip, bucket, point, plot);
+      showTooltip(tooltip, bucket, point, plot, selected);
     };
     /* Подсказка и вертикаль общие: уход мыши возвращает их точке в фокусе (клавиатура или клик), а не гасит */
     const hide = () => {
@@ -486,7 +509,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
   marks.append(labels);
   const interaction = { suppressClick: false };
   appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot, interaction);
-  plotGroup.append(series, marks);
+  plotGroup.append(selectedColumns(current, currentPoints, plot, context.state), series, marks);
   attachDayBrush(svg, plotGroup, context, current, currentPoints, plot, interaction);
   svg.append(defs, plotGroup);
 
@@ -524,8 +547,9 @@ function renderChart(block, context, scale, plan) {
   tooltip.hidden = true;
   stage.append(tooltip);
   if (context.slice.length) chart.append(stage);
-  else chart.append(element('p', 'state__detail', 'Нет оценок за выбранный период графика. Выберите другой период на таймлайне.'));
-  const timeline = chartTimeline(context);
+  else chart.append(stateText('detail', 'Нет оценок за выбранный период графика. Выберите другой период на таймлайне.'));
+  /* Протягивание таймлайна показывает даты в выборе периода — в шапке группы, если период общий (J-40) */
+  const timeline = chartTimeline(context, { onPreview: (range) => (context.previewPeriod ?? block.previewPeriod)?.(range) });
   chart.append(timeline.node);
   return { chart, model, draw: () => {
     if (context.slice.length) observeStage(stage, (size) => drawChart(block, context, stage, tooltip, model, size));
@@ -535,7 +559,8 @@ function renderChart(block, context, scale, plan) {
 
 export function renderDynamics(block, context) {
   block.setTitle('Динамика VOC');
-  const period = { ...context.period };
+  /* J-40: общий период блока аналитики выбирается в шапке группы, а не графика */
+  const period = context.periodControl?.shared ? null : { ...context.period, ...(context.periodControl ? { picker: context.periodControl } : {}) };
   const scale = selectedScale ?? recommendedScale(context.period);
   const plan = planForSlice(context.reference?.plan, {
     channel: context.state.channel,
@@ -545,7 +570,7 @@ export function renderDynamics(block, context) {
   });
   const { chart, draw, model } = renderChart(block, context, scale, plan);
   const download = downloadAction(() => exportFileName('Динамика VOC', context), () => dynamicsSheets(context, model, scale));
-  block.setHead({ period, controls: scaleTabs(block, context, scale), actions: [expandAction(block, context), download] });
+  block.setHead({ ...(period ? { period } : {}), controls: scaleTabs(block, context, scale), actions: [expandAction(block, context), download] });
   block.setContent(chart);
   draw();
 }

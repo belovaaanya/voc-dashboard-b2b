@@ -131,3 +131,16 @@ test('C-01 positive control: шрифт из JS в любых кавычках �
   ];
   for (const source of lawful) assert.doesNotMatch(source, JS_TYPE, source);
 });
+
+test('J-52 числа — Styrene A, заголовки — Styrene B из установленных шрифтов, текст — Manrope; файлов Styrene в публичном репозитории нет', () => {
+  for (const role of ['display', 'value', 'value-sm']) assert.match(TOKENS, new RegExp(`--type-${role}: [^;]*var\\(--font-numbers\\);`), role);
+  assert.match(TOKENS, /--type-title: [^;]*var\(--font-headings\);/);
+  for (const role of ['text', 'caption', 'quote', 'axis']) assert.match(TOKENS, new RegExp(`--type-${role}: [^;]*var\\(--font-sans\\);`), role);
+  assert.match(TOKENS, /--font-numbers: "Styrene Numbers", var\(--font-sans\);/, 'без Styrene — Manrope');
+  assert.match(TOKENS, /--font-headings: "Styrene Headings", var\(--font-sans\);/);
+  const styrene = [...TOKENS.matchAll(/@font-face\s*\{[^}]*"Styrene [^}]*\}/g)].map(([rule]) => rule);
+  assert.equal(styrene.length, 2);
+  for (const rule of styrene) assert.doesNotMatch(rule, /url\(/, 'только local(): файл шрифта не выкладывается');
+  const files = readdirSync(new URL('./', root), { recursive: true }).filter((file) => !file.startsWith('.git') && !file.startsWith('node_modules') && /styrene/i.test(file));
+  assert.deepEqual(files, []);
+});

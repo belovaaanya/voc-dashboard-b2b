@@ -111,12 +111,15 @@ test('slice, cut and mode changes reset expansion and quote choice including emp
   assert.equal(cards(block).length, 4);
   tab(block, 'Проблематика').dispatch('click');
   tab(block, 'Частотные').dispatch('click');
-  for (const state of [{ channel: 'НИБ' }, { filters: { segment: ['ММБ'] } }, { focus: '2026-05-01' }]) {
+  for (const state of [{ channel: 'НИБ' }, { filters: { segment: ['ММБ'] } }]) {
     expanded();
     ctx = { ...ctx, state: { ...ctx.state, ...state } };
     renderVerbatimCards(block, ctx);
     assert.equal(cards(block).length, 4);
   }
+  expanded();
+  renderVerbatimCards(block, { ...ctx, state: { ...ctx.state, focus: '2026-05-01' } });
+  assert.equal(cards(block).length, 8, 'J-49: день графика блок не меняет и раскрытие не сбрасывает');
   ctx = context();
   renderVerbatimCards(block, ctx);
   cards(block)[0].dispatch('click');

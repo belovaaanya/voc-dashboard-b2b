@@ -71,8 +71,15 @@ globalThis.document?.addEventListener?.('click', (event) => {
   setTimeout(() => { clicked = null; });
 }, true);
 
+/*
+  J-40: тело карточки-группы не карточка блока — оно содержит тела вложенных блоков. Иначе `acted`
+  стало бы телом группы, и блок, где было действие, проявлялся бы вопреки D-56, а при смене
+  фильтра прозрачность группы и вложенного блока перемножалась бы
+*/
+const CARD_BODIES = '.card__body:not(.card--group > .card__body)';
+
 /** Снимок карточек до действия; `acted` — карточка, где оно случилось: клик ещё в обработке или фокус клавиатуры. */
-export function snapshotCards(bodies = document.querySelectorAll('.card__body'), origin = clicked ?? document.activeElement) {
+export function snapshotCards(bodies = document.querySelectorAll(CARD_BODIES), origin = clicked ?? document.activeElement) {
   return { html: new Map([...bodies].map((body) => [body, body.innerHTML])), acted: [...bodies].find((body) => body.contains(origin)) };
 }
 
@@ -81,5 +88,5 @@ export const changedCards = (bodies, before, active) =>
   [...bodies].filter((body) => before.html.get(body) !== body.innerHTML && body !== before.acted && !body.contains(active));
 
 export function revealDashboard(before) {
-  reveal(changedCards(document.querySelectorAll('.card__body'), before, document.activeElement), DASHBOARD_FROM);
+  reveal(changedCards(document.querySelectorAll(CARD_BODIES), before, document.activeElement), DASHBOARD_FROM);
 }

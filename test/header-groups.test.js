@@ -19,15 +19,17 @@ function render(overrides = {}, host = new FakeElement('div')) {
   return { host, context };
 }
 
-test('J-21 header orders supported filters independently and hides domain without removing its data contract', () => {
+test('J-26 header hides direction and domain while preserving both data dimensions', () => {
   const { host } = render();
-  assert.deepEqual(host.querySelectorAll('.filters__control').map((node) => node.dataset.dimension).filter(Boolean), ['segment', 'role', 'cp', 'product', 'trigger', 'os']);
+  assert.deepEqual(host.querySelectorAll('.filters__control').map((node) => node.dataset.dimension).filter(Boolean), ['segment', 'role', 'product', 'trigger', 'os']);
   assert.ok(channelDimensions(rows, 'A', reference).some(({ key }) => key === 'domain'));
   assert.ok(DIMENSIONS.some(({ key }) => key === 'domain'));
-  assert.equal(host.querySelector('#filter-cp-popover').querySelector('.control-popover__title').textContent, 'Дирекции');
-  assert.equal(host.querySelector('#filter-os-popover').querySelector('.control-popover__title').textContent, 'Опер.система');
-  assert.ok(host.textContent.includes('Все дирекции'));
-  assert.ok(host.textContent.includes('Все опер.системы'));
+  assert.equal(host.querySelector('#filter-cp-popover'), null);
+  assert.deepEqual(channelDimensions(rows, 'A', reference).find(({ key }) => key === 'cp').options, ['Direction']);
+  assert.equal(DIMENSIONS.find(({ key }) => key === 'cp').title, 'Дирекции');
+  assert.equal(host.querySelector('#filter-os-popover').querySelector('.control-popover__title').textContent, 'Опер. система');
+  assert.ok(!host.textContent.includes('Все дирекции'));
+  assert.ok(host.textContent.includes('Все опер. системы'));
 });
 
 test('J-21 header cashback checkbox defaults on, reports native state and retains focus after rerender', () => {

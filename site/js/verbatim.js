@@ -2,6 +2,7 @@ import { buildTimeSeries, sparklineScale } from './timeseries.js';
 import { annotationValues } from './annotations.js';
 import { complaintAnnotations, complaintValues, categoryValues } from './analytical-causes.js';
 import { osName } from './dimensions.js';
+import { createLabels } from './labels.js';
 
 export function validateVerbatim(verbatim) {
   if (!verbatim || typeof verbatim !== 'object' || Array.isArray(verbatim)) {
@@ -32,6 +33,11 @@ export const PROBLEM_CUTS = {
   domain: complaintDomains,
   category: categoryValues,
 };
+
+/* J-27: скрываем служебные категории только в соответствующем разрезе топа. */
+const emptyTopLabels = { problem: 'проблема не определена', category: 'нет категории' };
+const normalizedTopLabel = value => String(value ?? '').trim().replace(/\s+/gu, ' ').replace(/[‐‑‒–—−]/gu, '-').toLocaleLowerCase('ru');
+const hiddenTopLabels = new Set(['dlp-блок']);
 
 function groupByCut(rows, valuesOf) {
   const groups = new Map();
@@ -119,7 +125,13 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   const items = validateVerbatim(verbatim);
   const cutValues = PROBLEM_CUTS[cut];
   if (!cutValues) throw new Error(`Неизвестный разрез топа проблем: ${cut}`);
-  const valuesOf = (row) => cutValues(row, reference);
+  const label = createLabels(reference);
+  const omitted = emptyTopLabels[cut];
+  const valuesOf = (row) => cutValues(row, reference).filter(value =>
+    [value, label(cut, value)].every(text => {
+      const normalized = normalizedTopLabel(text);
+      return !hiddenTopLabels.has(normalized) && (!omitted || normalized !== omitted);
+    }));
   if (!current.length) return [];
 
   const previousGroups = groupByCut(previous, valuesOf);
@@ -135,6 +147,8 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
     return {
       key,
       count: rows.length,
+      /* J-51: частотность прошлого периода рядом с текущей; без прошлого периода — null */
+      previousCount: previous.length ? previousCount : null,
       currentShare,
       previousShare,
       shareDelta: previousShare === null ? null : currentShare - previousShare,

@@ -1,11 +1,11 @@
-import { EMPTY } from '../block.js';
+import { EMPTY, stateText } from '../block.js';
 import { antidriverSheets, downloadAction, exportFileName } from '../export.js';
 import {
   buildCategoryHeatmap,
   buildHeatmap,
   CATEGORY_CUT,
   HIGHLIGHT_DAMAGE,
-  HIGHLIGHT_NONE,
+  HIGHLIGHT_FREQUENCY,
   HIGHLIGHT_PLAN,
   HIGHLIGHT_SHARE,
   highlightFor,
@@ -18,7 +18,7 @@ import {
 import { legendItem, legendList } from '../components/legend.js';
 import { DIMENSIONS } from '../dimensions.js';
 import { element, withOverflowTitle } from '../dom.js';
-import { formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../format.js';
+import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../format.js';
 import { focusChip } from '../components/focus-chip.js';
 import { focusedContext } from '../focus.js';
 import { planForSlice } from '../plan.js';
@@ -26,11 +26,12 @@ import { roundDelta, roundImpact, roundShare } from '../round.js';
 import { segmented } from '../components/segmented.js';
 import { recommendedScale, SCALE_OPTIONS } from '../timeseries.js';
 
-/* Порядок разрезов — по перечню заказчика (R-48); `ДКО` — последним */
-const DIMENSION_KEYS = ['trigger', 'product', 'cp'];
+/* J-31: дирекция скрыта; `ДКО` — последним. */
+const DIMENSION_KEYS = ['trigger', 'product'];
 
 let selectedAntidriverDimension = DIMENSION_KEYS[0];
-let selectedHeatmapHighlight = HIGHLIGHT_NONE;
+/* J-38: по умолчанию — первый режим разреза: «План» у триггеров и продуктов, «Частотность» у ДКО */
+let selectedHeatmapHighlight = HIGHLIGHT_PLAN;
 let selectedHeatmapScale = null;
 const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
 
@@ -51,10 +52,10 @@ function pageFor(block, context) {
 }
 
 const HIGHLIGHT_LABELS = {
-  [HIGHLIGHT_NONE]: 'Без подсветки',
+  [HIGHLIGHT_FREQUENCY]: 'Частотность',
   [HIGHLIGHT_PLAN]: 'План',
   [HIGHLIGHT_SHARE]: 'Доля',
-  [HIGHLIGHT_DAMAGE]: 'Damage',
+  [HIGHLIGHT_DAMAGE]: 'Урон',
 };
 
 const isCategoryCut = () => selectedAntidriverDimension === CATEGORY_CUT.key;
@@ -65,7 +66,7 @@ function controls(block, context, dimensions) {
   wrap.append(
     segmented({
       label: 'Разрез антидрайверов',
-      options: dimensions.map(({ key, title }) => ({ value: key, label: title })),
+      options: dimensions.map(({ key, title, fullTitle }) => ({ value: key, label: title, title: fullTitle })),
       selected: selectedAntidriverDimension,
       onSelect: (value) => {
         selectedAntidriverDimension = value;
@@ -88,7 +89,7 @@ function highlightCaption(highlight) {
   }
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE && highlight.value !== null) {
     const shown = formatImpact(highlight.value);
-    return { line: `Damage ${shown}`, spoken: `damage ${shown}` };
+    return { line: `Урон ${shown}`, spoken: `урон ${shown}` };
   }
   return { line: null, spoken: null };
 }
@@ -115,7 +116,7 @@ function elementCellFacts(cell, highlight) {
   return { value, lines: [`VOC ${value}`, ratings, caption.line], spoken: [`VOC ${value}`, ratings, caption.spoken] };
 }
 
-/* У `ДКО` VOC категории не выводится: в ячейке — число жалоб, доля или damage по режиму (J-06) */
+/* У `ДКО` VOC категории не выводится: в ячейке — число жалоб, доля или урон по режиму (J-06) */
 function categoryCellFacts(cell) {
   if (cell.share === null) return { value: formatCount(null), lines: ['Нет жалоб с категорией'], spoken: ['нет жалоб с категорией'] };
   const complaints = counted(cell.complaints, ['жалоба', 'жалобы', 'жалоб']);
@@ -125,8 +126,8 @@ function categoryCellFacts(cell) {
   const shown = { [HIGHLIGHT_SHARE]: share, [HIGHLIGHT_DAMAGE]: damage }[selectedHeatmapHighlight] ?? formatCount(cell.complaints);
   return {
     value: shown,
-    lines: [complaints, `Доля ${share}`, `Damage ${damage}`, reference],
-    spoken: [complaints, `доля ${share}`, `damage ${damage}`, reference],
+    lines: [complaints, `Доля ${share}`, `Урон ${damage}`, reference],
+    spoken: [complaints, `доля ${share}`, `урон ${damage}`, reference],
   };
 }
 
@@ -162,7 +163,7 @@ function sameCorridor(plans) {
 function heatmapLegend(items, note) {
   const legend = element('div', 'heatmap-legend');
   if (items.length) legend.append(legendList(items));
-  legend.append(element('p', 'heatmap-legend__note', note));
+  legend.append(element('p', 'heatmap-legend__note', bindShortWords(note)));
   return legend;
 }
 
@@ -175,19 +176,22 @@ function categoryLegend() {
   }
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
     return heatmapLegend(
-      [legendItem('Damage', 'heat-bad')],
-      'доля × (VOC среза − VOC жалоб категории) за интервал; чем больше damage, тем краснее, ноль и ниже не подсвечены',
+      [legendItem('Урон', 'heat-bad')],
+      'доля × (VOC среза − VOC жалоб категории) за интервал; чем больше урон, тем краснее, ноль и ниже не подсвечены',
     );
   }
-  return heatmapLegend([], 'число жалоб категории за интервал: уникальные оценки с этой категорией негатива');
+  return heatmapLegend(
+    [legendItem('Частотность', 'heat-bad')],
+    'число жалоб категории за интервал: уникальные оценки с этой категорией негатива; чем больше жалоб, тем краснее, ноль не подсвечен',
+  );
 }
 
 function legendFor(columnPlans) {
   if (isCategoryCut()) return categoryLegend();
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
     return heatmapLegend(
-      [legendItem('Damage', 'heat-bad')],
-      'на сколько VOC интервала ниже, чем если бы все оценки элемента были 5; чем больше damage, тем краснее',
+      [legendItem('Урон', 'heat-bad')],
+      'на сколько VOC интервала ниже, чем если бы все оценки элемента были 5; чем больше урон, тем краснее',
     );
   }
   if (selectedHeatmapHighlight !== HIGHLIGHT_PLAN) return null;
@@ -281,8 +285,8 @@ function noCategories() {
   const state = element('div', 'antidriver-unavailable');
   state.setAttribute('role', 'status');
   state.append(
-    element('p', 'state__title', 'Нет категорий негатива'),
-    element('p', 'state__detail', 'У оценок периода не указана категория основного негатива.'),
+    stateText('title', 'Нет категорий негатива'),
+    stateText('detail', 'У оценок периода не указана категория основного негатива.'),
   );
   return state;
 }
@@ -291,8 +295,8 @@ function noElements() {
   const state = element('div', 'antidriver-unavailable');
   state.setAttribute('role', 'status');
   state.append(
-    element('p', 'state__title', 'Нет элементов для анализа'),
-    element('p', 'state__detail', 'В выбранном разрезе нет учитываемых элементов.'),
+    stateText('title', 'Нет элементов для анализа'),
+    stateText('detail', 'В выбранном разрезе нет учитываемых элементов.'),
   );
   return state;
 }
@@ -346,7 +350,8 @@ const focusParameters = (context) => (context.state.focus ? [['Выбранна�
 
 export function renderAntidrivers(block, context) {
   block.setTitle('Антидрайверы');
-  const period = { ...context.period, picker: context.periodControl };
+  /* J-40: период общий с графиком и календарём — выбирается в шапке группы */
+  const period = context.periodControl?.shared ? null : { ...context.period, picker: context.periodControl };
   const viewContext = focusedContext(context);
   const dimensions = [
     ...DIMENSION_KEYS.map((key) => DIMENSIONS.find((dimension) => dimension.key === key)).filter(Boolean),
@@ -362,7 +367,7 @@ export function renderAntidrivers(block, context) {
   const scale = selectedHeatmapScale ?? (recommendedScale(viewContext.period) === 'quarter' ? 'month' : recommendedScale(viewContext.period));
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
   const head = (heatmap = null) => block.setHead({
-    period,
+    ...(period ? { period } : {}),
     controls: controls(block, context, dimensions),
     actions: heatmap ? downloadAction(
       () => exportFileName('Антидрайверы', viewContext),

@@ -38,21 +38,28 @@ import { validateVerbatim } from './verbatim.js';
 const NEXT_SLICE = 'Блок появится в следующем слайсе — здесь только каркас.';
 
 const BLOCKS = [
-  { id: 'voc-channel', title: 'VOC канала', host: 'metrics', modifier: 'card--metric card--metric-big', render: renderVocChannel },
-  { id: 'voc-segment-1', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric', render: vocSegment(0) },
-  { id: 'voc-segment-2', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric', render: vocSegment(1) },
-  { id: 'voc-segment-3', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric', render: vocSegment(2) },
-  { id: 'ratings-count', title: 'Оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('count') },
-  { id: 'low-ratings', title: '% негатива с обратной связью', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('negativeFeedbackShare') },
-  { id: 'share-5', title: 'Доля 5★', host: 'metrics', modifier: 'card--metric card--metric-tally', render: tally('share5') },
+  { id: 'voc-channel', title: 'VOC канала', host: 'metrics', modifier: 'card--metric card--metric-big', compact: true, render: renderVocChannel },
+  { id: 'voc-segment-1', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric', compact: true, render: vocSegment(0) },
+  { id: 'voc-segment-2', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric', compact: true, render: vocSegment(1) },
+  { id: 'voc-segment-3', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric', compact: true, render: vocSegment(2) },
+  { id: 'ratings-count', title: 'Оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('count') },
+  { id: 'low-ratings', title: '% негатива с обратной связью', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('negativeFeedbackShare') },
+  { id: 'share-5', title: 'Доля 5★', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('share5') },
   { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion },
   { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution card--fill', render: renderDistribution },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },
-  { id: 'antidrivers', title: 'Антидрайверы', host: 'main', modifier: 'card--antidrivers', render: renderAntidrivers },
-  { id: 'verbatim-cards', title: 'Топ проблем', host: 'main', modifier: 'card--verbatim', render: renderVerbatimCards },
+  { id: 'antidrivers', title: 'Антидрайверы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers },
+  { id: 'verbatim-cards', title: 'Топ проблем', host: 'full', modifier: 'card--verbatim', render: renderVerbatimCards },
   { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable },
 ];
+
+/* J-40: блок аналитики — одна карточка с общим периодом `dynamics` для графика, календаря и антидрайверов */
+const ANALYSIS_TITLE = 'Динамика, события и антидрайверы';
+const ANALYSIS_BLOCKS = ['dynamics', 'insights', 'antidrivers'];
+const SHARED_PERIOD = 'dynamics';
+/* Колонки внутри карточек-групп: заголовок блока там — h3 под заголовком группы */
+const GROUPED_HOSTS = ['main', 'rail-main', 'drivers', 'full'];
 
 /* Шапка закреплена: прокрутка к фокусу оставляет цель под ней, если не отступить на её высоту */
 /* Local period из URL правится руками: вывернутый диапазон гасит только его, а не весь дашборд */
@@ -82,18 +89,26 @@ function main() {
     'rail-top': document.getElementById('rail-top'),
       main: document.getElementById('main'),
       'rail-main': document.getElementById('rail-main'),
+      drivers: document.getElementById('drivers'),
       full: document.getElementById('full'),
   };
   keepScrollClearOfHeader(hosts.header);
 
+  /* J-40: график, календарь и антидрайверы — одна карточка; её шапка несёт общий период трёх блоков */
+  const analysis = createBlock({ id: 'analysis', title: ANALYSIS_TITLE, modifier: 'card--group card--analysis' });
+  const analysisSlot = document.getElementById('analysis');
+  analysis.element.querySelector('.card__body').append(...analysisSlot.children);
+  analysisSlot.replaceWith(analysis.element);
+
   const blocks = new Map();
   for (const spec of BLOCKS) {
-    const block = createBlock(spec);
+    const block = createBlock({ ...spec, level: GROUPED_HOSTS.includes(spec.host) ? 3 : 2 });
     blocks.set(spec.id, block);
     hosts[spec.host].append(block.element);
   }
 
   const setAll = (state, detail) => {
+    analysis.setHead();
     for (const block of blocks.values()) {
       block.setHead();
       block.setState(state, detail);
@@ -113,7 +128,7 @@ function main() {
 
       const label = createLabels(reference);
       const channels = channelsOf(rows);
-      const segments = metricSegments(rows);
+      const segments = metricSegments();
       /* Период по умолчанию — из манифеста, а не из часов машины (D-41) */
       const fallbackPeriod = defaultPeriod(source.manifest.period);
       let verbatim = { status: 'idle', data: null, error: null };
@@ -141,8 +156,8 @@ function main() {
         const channel = requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null;
         const eligible = dashboardRows(rows, requested, reference);
         const dimensions = channelDimensions(eligible, channel, reference);
-        /* ФО остаётся в детализации, но больше не имеет скрытого global filter (J-21). */
-        const { domain: removedDomain, ...requestedFilters } = requested.filters ?? {};
+        /* J-21/J-26: ФО и дирекция скрыты в панели, прежние global filters снимаются. */
+        const { domain: removedDomain, cp: removedDirection, ...requestedFilters } = requested.filters ?? {};
         const state = {
           ...requested,
           filters: servableFilters(requestedFilters, dimensions),
@@ -210,8 +225,7 @@ function main() {
         });
 
         /* Блок со своим периодом получает контекст того же среза, но со своим периодом и своим select */
-        const contextFor = (id) => {
-          if (!LOCAL_PERIOD_BLOCKS.includes(id)) return context;
+        const localContext = (id) => {
           const local = localPeriods[id] ?? null;
           const periodControl = {
             manifestPeriod: source.manifest.period,
@@ -232,6 +246,17 @@ function main() {
             periodControl,
           };
         };
+        /* J-40: у трёх блоков аналитики один период — `dynamics`, его выбор в шапке группы */
+        const analysisContext = {
+          ...localContext(SHARED_PERIOD),
+          previewPeriod: (range) => analysis.previewPeriod(range),
+        };
+        analysisContext.periodControl = { ...analysisContext.periodControl, shared: true };
+        const contextFor = (id) => {
+          if (ANALYSIS_BLOCKS.includes(id)) return analysisContext;
+          return LOCAL_PERIOD_BLOCKS.includes(id) ? localContext(id) : context;
+        };
+        analysis.setHead({ period: { ...analysisContext.period, picker: analysisContext.periodControl } });
 
         for (const spec of BLOCKS) {
           const block = blocks.get(spec.id);

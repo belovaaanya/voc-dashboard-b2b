@@ -231,6 +231,13 @@
   fill: var(--color-text-strong);
   stroke: currentColor;
   stroke-width: calc(var(--divider-width) * 2);
+  /* J-46: выбранная точка крупнее соседних */
+  r: var(--chart-point-selected-radius);
+}
+
+.chart-selected-column {
+  fill: var(--chart-selected-fill);
+  pointer-events: none;
 }
 
 .chart-tooltip {
@@ -246,6 +253,16 @@
   font: var(--type-caption);
   width: max-content;
   pointer-events: none;
+}
+
+/* J-47: значение и подсказка действия — двумя строками, подсказка тише */
+.chart-tooltip__value,
+.chart-tooltip__hint {
+  display: block;
+}
+
+.chart-tooltip__hint {
+  color: var(--color-text-tertiary);
 }
 
 .chart-tooltip--below {

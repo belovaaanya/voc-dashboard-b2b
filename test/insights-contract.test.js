@@ -47,7 +47,7 @@ test('INS-7 rows SHOULD show date, rule type, slice and value without the agent 
   assert.match(source, /context\.state\.days\?\.length \? daysChip\(context\) : focus \? focusChip\(context\)/);
   assert.doesNotMatch(source, /ai:/, 'календарь не ставит пометку «Сделано с AI» (R-43)');
   assert.doesNotMatch(source, /sparkle|insight-row__comment/, 'строки комментария агента в календаре нет (R-43)');
-  assert.match(source, /content\.append\(tabControls\(block, context\)/, 'три вкладки доступны и в пустом срезе');
+  assert.match(source, /content\.append\(kindChips\(block, context, counts\)/, 'J-50: чипы типов доступны и в пустом срезе');
   assert.match(source, /insight-row--\$\{event\.tone\}/, 'класс строки — тон, а не то, что считает трек');
   assert.match(CSS, /\.insight-row:hover/);
   assert.match(CSS, /\.insight-row:focus-visible/);

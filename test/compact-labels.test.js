@@ -63,7 +63,10 @@ test('подпись фильтра: значение без кода — пол
 });
 
 test('табы каналов: код на табе, полная подпись канала', () => {
-  const [coded, plain] = renderChannels(['АБМ', 'НИБ'], { channel: 'АБМ' }, label, () => {}).children;
+  const wrap = renderChannels(['АБМ', 'НИБ'], { channel: 'АБМ' }, label, () => {});
+  /* J-45: видимая подпись «Канал» скрыта от screen reader — имя группе даёт aria-label */
+  assert.equal(readableText(wrap.children[0]), '');
+  const [coded, plain] = wrap.querySelector('.segmented').children;
   assertCoded(coded, 'АБМ', 'Мобильный банк для бизнеса');
   assert.deepEqual([readableText(plain), titled(plain)], ['НИБ', []]);
 });

@@ -16,7 +16,8 @@ const listed = (dir, pattern) => readdirSync(new URL(dir, root), { recursive: tr
 
 const COMPONENT = 'site/js/components/segmented.js';
 const COMPONENT_STYLES = 'site/css/components/segmented.css';
-const TAB_USERS = ['site/js/header.js', 'site/js/blocks/dynamics.js', 'site/js/blocks/antidrivers.js', 'site/js/blocks/insights.js', 'site/js/blocks/verbatim-cards.js'];
+/* J-50: календарь событий — лента с чипами-фильтрами, вкладок у него нет */
+const TAB_USERS = ['site/js/header.js', 'site/js/blocks/dynamics.js', 'site/js/blocks/antidrivers.js', 'site/js/blocks/verbatim-cards.js'];
 const SCRIPTS = [...listed('site/js/', /\.m?js$/), ...listed('site/', /\.html$/)].filter((path) => path !== COMPONENT);
 const STYLES = [...listed('site/css/', /\.css$/), ...listed('site/', /\.html$/)].filter((path) => path !== COMPONENT_STYLES);
 
@@ -35,7 +36,7 @@ test('C-03 выбранный таб и сам переключатель сти
   for (const path of STYLES) assert.equal(ownTabStyles(read(path)), false, path);
 });
 
-test('C-03 все пять мест с табами собирают их через segmented()', () => {
+test('C-03 все четыре места с табами собирают их через segmented()', () => {
   for (const path of TAB_USERS) assert.match(read(path), /segmented\(\{/, path);
 });
 

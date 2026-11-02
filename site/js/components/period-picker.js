@@ -22,12 +22,13 @@ function dateField(name, labelText, value) {
  * `scope` и `onReset` — только у local period: имя блока в подписях и возврат к общему периоду.
  * `align: 'end'` раскрывает popover влево — для контрола у правого края карточки.
  */
-export function periodPicker({ id, period, manifestPeriod, onChange, onReset = null, scope = null, itemClass, triggerClass, iconClass, align = 'start' }) {
+export function periodPicker({ id, period, manifestPeriod, onChange, onReset = null, scope = null, itemClass, triggerClass, iconClass, align = 'start', onPreviewReady }) {
   const item = element('div', itemClass);
   const range = formatDateRange(period.from, period.to);
   const trigger = element('button', triggerClass);
   trigger.type = 'button';
-  trigger.append(element('span', 'filters__control-label', range), icon('calendar', iconClass));
+  const rangeLabel = element('span', 'filters__control-label', range);
+  trigger.append(rangeLabel, icon('calendar', iconClass));
   trigger.setAttribute('aria-label', `${scope ? `Период блока «${scope}»` : 'Период'}: ${range}`);
 
   const panel = element('div', align === 'end' ? 'control-popover glass control-popover--period control-popover--end' : 'control-popover glass control-popover--period');
@@ -56,6 +57,17 @@ export function periodPicker({ id, period, manifestPeriod, onChange, onReset = n
   const fields = element('div', 'control-popover__fields');
   const from = dateField('from', 'Начало', period.from);
   const to = dateField('to', 'Конец', period.to);
+  /* Preview таймлайна меняет представление и draft календаря, не URL и расчёт. */
+  onPreviewReady?.((next) => {
+    const label = formatDateRange(next.from, next.to);
+    rangeLabel.textContent = label;
+    trigger.setAttribute('aria-label', `${scope ? `Период блока «${scope}»` : 'Период'}: ${label}`);
+    from.input.value = next.from;
+    to.input.value = next.to;
+    [...presets.children].forEach((button, index) => {
+      button.setAttribute('aria-pressed', String(next.preset === PERIOD_PRESETS[index].value));
+    });
+  });
   fields.append(from.label, to.label);
   form.append(fields);
 

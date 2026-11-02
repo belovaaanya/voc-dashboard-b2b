@@ -183,7 +183,8 @@ test('R-44 block SHOULD show a series as one row with its range; the per-day lis
   assert.deepEqual(vocDays.map(({ date }) => date), [...DROP].reverse(), 'positive control: по дню на строку для вывода и таблицы агента');
 
   const { labels, rows } = render();
-  const series = labels.filter((text) => text.startsWith('05.05–07.05.26'));
+  /* J-50: в общей ленте у тех же дат есть и инцидент — серия снижений берётся по типу */
+  const series = labels.filter((text) => text.startsWith('05.05–07.05.26') && /Снижение VOC/.test(text));
   assert.equal(series.length, 1, labels.join('\n'));
   assert.match(series[0], /Снижение VOC ниже плана.*3\u00a0рабочих дня подряд/);
   const row = rows.find((item) => item.attributes['aria-label'] === series[0]);
@@ -225,7 +226,7 @@ test('R-44 a series begun before the period SHOULD count its earlier days and sa
 
 test('R-45 rollouts and incidents of the channel SHOULD be calendar rows unaffected by slice filters; no AI mark in the calendar', () => {
   const { block, context } = render({ filters: { segment: ['ММБ'] } });
-  block.element.querySelectorAll('[role="tab"]').find((tab) => tab.textContent === 'События').dispatch('click');
+  /* J-50: раскатки и аварии — в общей ленте без переключения */
   const labels = block.element.querySelectorAll('.insight-row').map((row) => row.attributes['aria-label']);
   assert.ok(labels.some((text) => /^06\.05\.26\. Раскатка\. Платежи 2\.0/.test(text)), labels.join('\n'));
   assert.ok(labels.some((text) => /^06\.05\.26\. Авария\. Затронуто: 12 % пользователей, Канал аварии: все каналы/.test(text)));
@@ -248,10 +249,10 @@ test('J-20 a rise in the number of ratings stays in the agent table and out of c
   assert.deepEqual(calendarEventsOf(context), []);
   assert.equal(render({ from: '2026-05-05', rows: VOLUME_ROWS, reference: QUIET }).rows.length, 0);
   const [title, detail] = noAnomaliesText(context);
-  assert.equal(title, 'Аномалий нет');
+  assert.equal(title, 'Критических снижений нет');
   assert.match(detail, /VOC не снизился/);
   const [, dayDetail] = noDayEventsText({ ...context, state: { ...context.state, focus: '2026-05-05' } });
-  assert.match(dayDetail, /^В этот день нет снижений VOC/);
+  assert.match(dayDetail, /^В этот день VOC не снижался ниже коридора.*раскаток и аварий нет/);
 
   const evenRows = [...VOLUME_ROWS.filter(({ appeal_date }) => appeal_date !== '2026-05-05'),
     rating({ appeal_date: '2026-05-05', mark: 5 }), rating({ appeal_date: '2026-05-05', mark: 5 })];

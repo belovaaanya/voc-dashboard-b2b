@@ -26,7 +26,7 @@ const rows = Array.from({ length: 25 }, (_, i) => Array.from({ length: 26 - i },
 const names = block => block.element.querySelectorAll('.heatmap__row-label').map(node => node.children[0].textContent);
 const more = block => block.element.querySelector('.heatmap-more');
 const selectTab = (block, label, name) => block.element.querySelectorAll('.segmented')
-  .find(group => group.getAttribute('aria-label') === label).children.find(tab => tab.textContent === name).dispatch('click');
+  .find(group => group.getAttribute('aria-label') === label).children.find(tab => tab.dataset.label === name).dispatch('click');
 function render(ctx = context(rows)) {
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   renderAntidrivers(block, ctx);
@@ -58,9 +58,9 @@ test('J-11 show more adds ten rows, retains ordering, restores focus and disappe
 test('J-11 highlighting keeps expanded rows; changing period, filter, cut or focused day resets the batch', () => {
   const { block, ctx } = render();
   more(block).dispatch('click');
-  selectTab(block, 'Подсветка тепловой карты', 'Damage');
+  selectTab(block, 'Подсветка тепловой карты', 'Урон');
   assert.equal(names(block).length, 20);
-  for (const cut of ['Продукты', 'Дирекции', 'ДКО']) {
+  for (const cut of ['Продукты', 'ДКО']) {
     selectTab(block, 'Разрез антидрайверов', cut);
     assert.equal(names(block).length, 10);
     more(block).dispatch('click');
@@ -124,7 +124,7 @@ test('J-11 selecting a cut under focus keeps expansion on unrelated rerenders', 
 test('J-13 days, calendar weeks and months regroup columns while keeping expanded rows and highlight', () => {
   const {block}=render(context(rows,{to:'2026-06-03'}));
   more(block).dispatch('click');
-  selectTab(block,'Подсветка тепловой карты','Damage');
+  selectTab(block,'Подсветка тепловой карты','Урон');
   const columns=()=>block.element.querySelectorAll('.heatmap__date').length;
   assert.equal(columns(),34);
   selectTab(block,'Гранулярность антидрайверов','Недели');
@@ -141,7 +141,7 @@ test('J-13 days, calendar weeks and months regroup columns while keeping expande
 test('J-13 renderer keeps the same visible colours when more rows are added', () => {
   const coloured=rows.map(row=>({...row,mark:4}));
   const {block}=render(context(coloured));
-  selectTab(block,'Подсветка тепловой карты','Damage');
+  selectTab(block,'Подсветка тепловой карты','Урон');
   const appearance=()=>block.element.querySelector('.heatmap').children[1].children.slice(0,10)
     .map(row=>row.querySelectorAll('.heatmap-cell').map(cell=>[cell.getAttribute('class'),cell.style.getPropertyValue('--heat-strength')]));
   const before=appearance();
@@ -169,7 +169,7 @@ test('J-19 collapse returns to ten rows after partial or complete expansion and 
 
 test('J-19 technical scale paragraphs are absent in both highlighted modes',()=>{
  const {block}=render();
- for(const mode of ['Damage','План']) {
+ for(const mode of ['Урон','План']) {
   selectTab(block,'Подсветка тепловой карты',mode);
   assert.doesNotMatch(block.element.textContent,/Заливка от Q75|Интенсивность по распределению|Менее 4 значений/);
  }

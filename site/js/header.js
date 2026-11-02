@@ -6,28 +6,35 @@
   (D-01), подписи — через справочник с fallback на код (D-02).
 */
 
-import { formatBuildTime, formatCount, formatDateRange } from './format.js';
+import { bindShortWords, formatBuildTime, formatCount, formatDateRange } from './format.js';
 import { toggleSelectedValue } from './controls.js';
 import { CHANNEL_DIMENSION } from './dimensions.js';
 import { element, withFullLabel, withOverflowTitle } from './dom.js';
 import { icon } from './icons.js';
 import { SOURCE_FIXTURE } from './loader.js';
+import { methodologyItems } from './methodology.js';
 import { bindPopover } from './popover.js';
 import { periodPicker } from './components/period-picker.js';
+import { copyButton } from './components/copy-button.js';
 import { segmented } from './components/segmented.js';
 import { triggerChoices } from './components/trigger-choices.js';
 
-/* J-21: композиция шапки не меняет полный набор измерений расчётов и URL. */
-const HEADER_DIMENSIONS = ['segment', 'role', 'cp', 'product', 'trigger', 'os'];
+/* J-26: дирекции скрыты в шапке; полный набор измерений расчётов сохраняется. */
+const HEADER_DIMENSIONS = ['segment', 'role', 'product', 'trigger', 'os'];
 
+/* J-45: подпись «Канал» видна, а не только в имени переключателя — сразу понятно, что выбран канал и что его можно сменить */
 export function renderChannels(channels, state, label, onChange) {
-  return segmented({
+  const wrap = element('div', 'channel-switch');
+  const caption = element('span', 'channel-switch__label', 'Канал');
+  caption.setAttribute('aria-hidden', 'true');
+  wrap.append(caption, segmented({
     label: 'Канал',
     options: channels.map((channel) => ({ value: channel, label: channel, title: label(CHANNEL_DIMENSION, channel) })),
     selected: state.channel,
     onSelect: onChange,
     size: 'lg',
-  });
+  }));
+  return wrap;
 }
 
 /*
@@ -173,6 +180,40 @@ function renderSource(source, dataError) {
   return note;
 }
 
+/* J-43: «Как считается» — методика в popover у служебной строки шапки, рядом с источником данных */
+function methodControl() {
+  const item = element('div', 'shell-head__action');
+  const trigger = element('button', 'chart-toggle', 'Как считается');
+  trigger.type = 'button';
+  trigger.dataset.action = 'methodology';
+  const panel = element('div', 'control-popover glass method-popover');
+  panel.id = 'method-popover';
+  panel.setAttribute('aria-label', 'Как считается');
+  panel.append(element('h2', 'control-popover__title', 'Как считается'));
+  const list = element('dl', 'method-popover__list');
+  for (const [term, text] of methodologyItems()) {
+    list.append(element('dt', 'method-popover__term', term), element('dd', 'method-popover__text', bindShortWords(text)));
+  }
+  panel.append(list);
+  item.append(trigger, panel);
+  bindPopover(item, trigger, panel);
+  return item;
+}
+
+/* J-44: ссылка на срез — текущий адрес: канал, период, фильтры и выбор уже живут в URL (url-state.js) */
+export function copyLinkControl(copy) {
+  const item = copyButton({
+    label: 'Скопировать ссылку на срез',
+    done: 'Ссылка скопирована',
+    className: 'chart-toggle',
+    text: () => location.href,
+    ...(copy ? { copy } : {}),
+  });
+  item.classList.add('shell-head__action');
+  item.querySelector('.chart-toggle').dataset.action = 'copy-link';
+  return item;
+}
+
 export function renderHeader(host, context) {
   const {
     channels,
@@ -220,6 +261,7 @@ export function renderHeader(host, context) {
       `Выгрузка: ${formatDateRange(manifest.period?.from, manifest.period?.to)}, оценок в срезе: ${formatCount(rowsInSlice)}`,
     ),
   );
+  meta.append(methodControl(), copyLinkControl());
   head.append(meta);
 
   /* Перерисовка шапки не выбрасывает фокус клавиатуры в начало страницы: он остаётся на фильтре, который менялся */

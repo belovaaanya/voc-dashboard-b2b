@@ -1,12 +1,12 @@
-import { EMPTY, ERROR, LOADING } from '../block.js';
-import { focusChip } from '../components/focus-chip.js';
+import { EMPTY, ERROR, LOADING, stateText } from '../block.js';
 import { detailEventChip } from '../components/detail-event-chip.js';
 import { triggerChoices } from '../components/trigger-choices.js';
 import { tag } from '../components/tag.js';
 import { toggleSelectedValue } from '../controls.js';
 import { element, withFullLabel } from '../dom.js';
+import { copyButton } from '../components/copy-button.js';
 import { detailRows } from '../detail-event.js';
-import { formatCount, formatDate } from '../format.js';
+import { formatCount, formatDate, quoted } from '../format.js';
 import { icon } from '../icons.js';
 import { bindPopover } from '../popover.js';
 import {
@@ -31,23 +31,23 @@ const COLUMNS = [
   { key: 'cps', label: 'Дирекция', filter: 'cps', text: (row) => joined(row.cps) },
   { key: 'products', label: 'Продукт', filter: 'products', text: (row) => joined(row.products) },
   { key: 'triggers', label: 'Триггер', filter: 'triggers', text: (row) => joined(row.triggers) },
-  { key: 'categoryGroup', label: 'ДКО: группа негатива', filter: 'categoryGroup', text: (row) => row.categoryGroup ?? NONE },
-  { key: 'category', label: 'ДКО: категория негатива', filter: 'category', text: (row) => row.category ?? NONE },
-  { key: 'os', label: 'ОС', filter: 'os', text: (row) => row.os ?? NONE },
+  { key: 'categoryGroup', label: 'ДКО: группа негатива', full: 'Группа категорий основного негатива', filter: 'categoryGroup', text: (row) => row.categoryGroup ?? NONE },
+  { key: 'category', label: 'ДКО: категория негатива', full: 'Категория основного негатива', filter: 'category', text: (row) => row.category ?? NONE },
+  { key: 'os', label: 'ОС', full: 'Операционная система', filter: 'os', text: (row) => row.os ?? NONE },
   { key: 'appVersion', label: 'Версия приложения', filter: 'appVersion', text: (row) => row.appVersion ?? NONE },
   { key: 'rating', label: 'Оценка', filter: 'rating', text: (row) => String(row.rating) },
   { key: 'comment', label: 'Комментарий', text: (row) => row.comment ?? NONE },
-  { key: 'expertise', label: 'Экспертиза УИУКО', text: (row) => row.expertise ?? NONE },
-  { key: 'domain', label: 'ФО', filter: 'domain', text: (row) => row.domain ?? NONE },
+  { key: 'expertise', label: 'Экспертиза УИУКО', full: 'Разбор обращения сотрудником банка, не слова клиента', text: (row) => row.expertise ?? NONE },
+  { key: 'domain', label: 'ФО', full: 'Функциональная область', filter: 'domain', text: (row) => row.domain ?? NONE },
   { key: 'problemType', label: 'Тип проблемы', filter: 'problemType', text: (row) => row.problemType ?? NONE },
   { key: 'problem', label: 'Проблема', filter: 'problem', text: (row) => row.problem ?? NONE },
 ];
 
 export const COLUMN_LABELS = COLUMNS.map(({ label }) => label);
 
-/* J-21: пустые столбцы сохраняются; только версия приложения зависит от выбранного канала. */
+/* J-26: дирекция скрыта, остальные пустые столбцы сохраняются; версия только у АБМ. */
 export function visibleColumns(rows, channel = rows.find((row) => row.channel)?.channel) {
-  return COLUMNS.filter((column) => column.key !== 'appVersion' || channel === 'АБМ');
+  return COLUMNS.filter((column) => column.key !== 'cps' && (column.key !== 'appVersion' || channel === 'АБМ'));
 }
 
 /* Popover живёт вне scroll-контейнера таблицы, иначе его обрезает overflow: встаёт под своим заголовком, не выходя за карточку и окно */
@@ -86,7 +86,10 @@ function filterHeader(column, options, host, onChange, context) {
   trigger.type = 'button';
   trigger.dataset.filter = column.filter;
   trigger.dataset.active = String(selected.length > 0);
-  trigger.setAttribute('aria-label', `Фильтр: ${column.label}${selected.length ? `, выбрано ${formatCount(selected.length)}` : ''}`);
+  /* J-43: сокращение в заголовке — расшифровка в подсказке и в имени кнопки */
+  const named = column.full ? `${column.label} — ${column.full}` : column.label;
+  if (column.full) trigger.title = named;
+  trigger.setAttribute('aria-label', `Фильтр: ${named}${selected.length ? `, выбрано ${formatCount(selected.length)}` : ''}`);
   trigger.append(element('span', 'verbatim-head__label', column.label));
   if (selected.length) trigger.append(element('span', 'verbatim-head__count', formatCount(selected.length)));
   trigger.append(icon('chevron-down', 'verbatim-head__icon'));
@@ -156,11 +159,29 @@ function tableHead(columns, rows, host, onFilter, context) {
       panels.push(panel);
       closers.push(close);
       triggers.set(column.filter, trigger);
-    } else th.textContent = column.label;
+    } else th.append(withFullLabel(element('span', null, column.label), column.full));
     titles.append(th);
   }
   head.append(titles);
   return { head, panels, triggers, closers };
+}
+
+/*
+  J-44: отзыв с контекстом для письма или чата — цитата, затем признаки строки через « · »
+  (ui-texts §10). Пустые признаки не копируются; экспертиза — отдельной строкой, это не слова клиента
+*/
+export function reviewText(item, label, columns = COLUMNS) {
+  const value = (column) => {
+    const text = column.text(item);
+    return column.key === 'segment' && item.segment ? `${text} (${label('segment', item.segment)})` : text;
+  };
+  const context = columns
+    .filter(({ key }) => key !== 'comment' && key !== 'expertise')
+    .map((column) => [column.label, value(column)])
+    .filter(([, text]) => text && text !== NONE)
+    .map(([name, text]) => `${name}: ${text}`);
+  const expertise = columns.some(({ key }) => key === 'expertise') && item.expertise ? `Экспертиза УИУКО: ${item.expertise}` : null;
+  return [item.comment ? quoted(item.comment) : null, context.join(' · '), expertise].filter(Boolean).join('\n');
 }
 
 export function tableRow(item, label, columns = COLUMNS) {
@@ -176,6 +197,15 @@ export function tableRow(item, label, columns = COLUMNS) {
     if (column.key === 'comment' || column.key === 'expertise') {
       cell.className = `verbatim-table__text verbatim-table__text--${column.key}`;
       cell.title = text;
+    }
+    if (column.key === 'comment') {
+      cell.append(copyButton({
+        /* Имя называет строку: screen reader не слышит двадцать одинаковых кнопок */
+        label: `Скопировать отзыв с контекстом: ${[formatDate(item.date), item.segment].filter(Boolean).join(', ')}`,
+        className: 'verbatim-table__copy',
+        iconName: 'copy',
+        text: () => reviewText(item, label, columns),
+      }));
     }
   }
   return row;
@@ -207,12 +237,11 @@ function keepReachableFilters(rows, columns) {
 }
 
 /* Поиск появляется вместе с данными: введённое во время загрузки потерялось бы при перерисовке */
-/* Выбранная дата сужает таблицу до своего дня (R-41); global period в шапке не меняется */
+/* J-49: день с графика таблицу не сужает; событие календаря — сужает до своих дней (J-21) */
 export function renderVerbatimTable(block, context) {
-  const { focus } = context.state;
-  const chip = detailEventChip(context) ?? (focus ? focusChip(context) : null);
-  block.setHead({ controls: chip });
-  if (context.slice.length === 0 && !focus) {
+  const { detailEvent } = context.state;
+  block.setHead({ controls: detailEventChip(context) });
+  if (context.slice.length === 0 && !detailEvent) {
     block.setState(EMPTY);
     return;
   }
@@ -229,14 +258,14 @@ export function renderVerbatimTable(block, context) {
 
   const allRows = buildVerbatimRows(rows, context.verbatim.data, context.reference);
   if (!allRows.length) {
-    block.setContent(element('p', 'state__title', context.state.detailEvent ? 'По выбранному событию нет комментариев и экспертизы'
-      : focus ? `За ${formatDate(focus)} нет комментариев и экспертизы` : 'В выбранном срезе нет комментариев и экспертизы'));
+    block.setContent(stateText('title', detailEvent ? 'По выбранному событию нет комментариев и экспертизы'
+      : 'В выбранном срезе нет комментариев и экспертизы'));
     return;
   }
   const columns = visibleColumns(allRows, context.state.channel);
   keepReachableFilters(allRows, columns);
   const { search, input } = searchControl();
-  block.setHead({ controls: [chip, search].filter(Boolean) });
+  block.setHead({ controls: [detailEventChip(context), search].filter(Boolean) });
 
   const wrap = element('div', 'verbatim-detail');
   const bar = element('div', 'verbatim-detail__bar');

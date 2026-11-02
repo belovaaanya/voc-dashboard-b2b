@@ -145,9 +145,8 @@
   white-space: nowrap;
 }
 
-/* J-23: название переносится целиком; коротким названиям отведены те же две строки. */
+/* J-29: заливка тега следует фактическому числу строк, без пустой второй строки. */
 .verbatim-card__head > .tag {
-  min-height: 2lh;
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;

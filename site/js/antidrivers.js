@@ -10,20 +10,36 @@ export const HIGHLIGHT_NONE = 'none';
 export const HIGHLIGHT_PLAN = 'plan';
 export const HIGHLIGHT_DAMAGE = 'damage';
 export const HIGHLIGHT_SHARE = 'share';
+/** J-38: частотность ДКО — число жалоб категории, подсвечена как доля и damage. */
+export const HIGHLIGHT_FREQUENCY = 'frequency';
+
+/* J-33: исключение только для расчётов ДКО антидрайверов, по ключу и подписи. */
+function refusedCategory(key, label) {
+  return [key, label('category', key)].some(value => typeof value === 'string'
+    && value.trim().replace(/\s+/gu, ' ').toLocaleLowerCase('ru') === 'клиент отказался говорить');
+}
+
+function antidriverCategoryValues(row, reference) {
+  const label = createLabels(reference);
+  const category = Object.hasOwn(row, 'dko_category') ? row.dko_category : row.category;
+  return categoryValues({ category }, reference).filter(key => !refusedCategory(key, label));
+}
 
 /* `ДКО` — категория основного негатива факта (`R-38`, `R-48`): не фильтр шапки, поэтому не в `DIMENSIONS` */
-export const CATEGORY_CUT = { key: 'category', title: 'ДКО', values: categoryValues };
+export const CATEGORY_CUT = { key: 'category', title: 'ДКО', fullTitle: 'Категория основного негатива', values: antidriverCategoryValues };
 
-const ELEMENT_MODES = [HIGHLIGHT_NONE, HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE];
-const CATEGORY_MODES = [HIGHLIGHT_NONE, HIGHLIGHT_SHARE, HIGHLIGHT_DAMAGE];
+/* J-38: режима «Без подсветки» нет ни в одном разрезе; первый режим разреза — по умолчанию */
+const ELEMENT_MODES = [HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE];
+const CATEGORY_MODES = [HIGHLIGHT_FREQUENCY, HIGHLIGHT_SHARE, HIGHLIGHT_DAMAGE];
 
 export function highlightModes(cutKey) {
   return cutKey === CATEGORY_CUT.key ? CATEGORY_MODES : ELEMENT_MODES;
 }
 
-/** Режим, которого у разреза нет, сбрасывается на «Без подсветки» (`R-48`). */
+/** Режим, которого у разреза нет, сбрасывается на первый режим разреза (`R-48`, `J-38`). */
 export function highlightFor(cutKey, mode) {
-  return highlightModes(cutKey).includes(mode) ? mode : HIGHLIGHT_NONE;
+  const modes = highlightModes(cutKey);
+  return modes.includes(mode) ? mode : modes[0];
 }
 
 const TOP_MARK = MARKS.at(-1);
@@ -61,7 +77,7 @@ const uniqueCount = (ratings) => new Set(ratings.map(({ voc_ccode: id }) => id))
 
 /** Жалобы категории, доля среди жалоб с категорией и damage — на сколько категория тянет вниз VOC среза (`R-48`, `J-06`). */
 function categoryGroups(ratings, reference) {
-  const categorised = ratings.filter(row => categoryValues(row, reference).length > 0);
+  const categorised = ratings.filter(row => CATEGORY_CUT.values(row, reference).length > 0);
   const total = uniqueCount(categorised);
   const sliceVoc = voc(ratings);
   const groups = breakdown(categorised, row => CATEGORY_CUT.values(row, reference)).map((group) => {
@@ -85,7 +101,8 @@ export function buildCategoryHeatmap(ratings, period, scale, keys, reference = n
     return { total, sliceVoc, groups: new Map(groups.map((group) => [group.key, group])) };
   });
 
-  const rows = keys.filter(key => !ignoredCauseKey('category', key, createLabels(reference))).map((key) => ({
+  const label = createLabels(reference);
+  const rows = keys.filter(key => !ignoredCauseKey('category', key, label) && !refusedCategory(key, label)).map((key) => ({
     key,
     cells: byColumn.map(({ total, sliceVoc, groups }) => {
       if (total === 0) return { complaints: 0, share: null, damage: null, sliceVoc };
@@ -167,6 +184,7 @@ function highlightValues(heatmap, mode, columnPlans) {
     if (mode === HIGHLIGHT_PLAN) return planDeviation(cell.voc, columnPlans[index]);
     if (mode === HIGHLIGHT_DAMAGE) return roundImpact(cell.damage);
     if (mode === HIGHLIGHT_SHARE) return roundShare(cell.share * 100);
+    if (mode === HIGHLIGHT_FREQUENCY) return cell.complaints ?? null;
     return null;
   }));
 }
@@ -175,7 +193,7 @@ function highlightValues(heatmap, mode, columnPlans) {
 export function highlightHeatmap(heatmap, mode, columnPlans = [], calibration = heatmap) {
   const measured = highlightValues(heatmap, mode, columnPlans);
   const values = highlightValues(calibration, mode, columnPlans).flat().filter(value => value !== null);
-  const positiveIsBad = mode === HIGHLIGHT_SHARE || (mode === HIGHLIGHT_DAMAGE && heatmap.byCategory);
+  const positiveIsBad = mode === HIGHLIGHT_SHARE || mode === HIGHLIGHT_FREQUENCY || (mode === HIGHLIGHT_DAMAGE && heatmap.byCategory);
   const negative = mode === HIGHLIGHT_PLAN
     ? planColourScale(values.map(value => -value), planAnchor(columnPlans, true))
     : colourScale(values.map(value => -value));

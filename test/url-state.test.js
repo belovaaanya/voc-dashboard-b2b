@@ -80,8 +80,10 @@ test('INS-1 calendar-impossible focus SHOULD be rejected before it reaches local
 test('R-11 a block period SHOULD need both bounds and ignore unknown blocks', () => {
   assert.deepEqual(readState('?dynamics-from=2026-01-01').local, {});
   assert.deepEqual(readState('?verbatim-from=2026-01-01&verbatim-to=2026-01-31').local, {});
-  assert.deepEqual(readState('?antidrivers-from=2026-01-01&antidrivers-to=2026-01-31').local, {
-    antidrivers: { preset: null, from: '2026-01-01', to: '2026-01-31' },
+  /* J-40: у антидрайверов нет своего периода — их старые параметры игнорируются */
+  assert.deepEqual(readState('?antidrivers-from=2026-01-01&antidrivers-to=2026-01-31').local, {});
+  assert.deepEqual(readState('?dynamics-from=2026-01-01&dynamics-to=2026-01-31').local, {
+    dynamics: { preset: null, from: '2026-01-01', to: '2026-01-31' },
   });
 });
 

@@ -43,6 +43,8 @@ test('VB-2 frequent cards SHOULD rank problems by current share and keep a verba
   assert.equal(cards[0].quote, 'Платёж завис без объяснения причины.');
   assert.equal(cards[0].quoteSegment, 'ММБ', 'сегмент цитируемой оценки (R-49)');
   assert.equal(cards[0].count, 2);
+  assert.equal(cards[0].previousCount, 1, 'J-51: частотность прошлого периода рядом с текущей');
+  assert.equal(buildProblemCards([], current, period, text, 'frequent')[0].previousCount, null, 'без прошлого периода — не «было 0»');
   assert.equal(cards[0].trendScale, 'week');
   assert.deepEqual(cards[0].trend.map(({ count }) => count), [2]);
   assert.equal('impact' in cards[0], false, 'влияние на VOC не считается (R-20)');

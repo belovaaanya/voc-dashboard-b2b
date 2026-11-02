@@ -10,7 +10,7 @@ import {
   measureEvents,
 } from '../anomalies.js';
 import { selectionDays } from '../chart-selection.js';
-import { EMPTY } from '../block.js';
+import { EMPTY, stateText } from '../block.js';
 import { calendarAnomalies, detectIncidents } from '../calendar-analysis.js';
 import { accidentColor } from '../incident-events.js';
 import { eventDetail, sameDetailEvent } from '../detail-event.js';
@@ -26,7 +26,7 @@ import {
   workingDaysCaption,
 } from '../calendar.js';
 import { signTone } from '../components/delta.js';
-import { focusChip } from '../components/focus-chip.js';
+import { chipContent, focusChip } from '../components/focus-chip.js';
 import { statusDot } from '../components/status-dot.js';
 import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
@@ -34,7 +34,6 @@ import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTim
 import { CRITICAL, attachAgentAnswers, describeAnomaly } from '../insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
 import { roundDelta, roundFrequency, roundVoc } from '../round.js';
-import { segmented } from '../components/segmented.js';
 
 const NBSP = ' ';
 
@@ -51,14 +50,19 @@ export const DIMENSION_CAPTION = {
 
 const PLAN_CAPTION = { [BELOW_PLAN]: 'ниже плана', [IN_PLAN]: 'в плане', [ABOVE_PLAN]: 'выше плана' };
 
-const selectedTabs = new WeakMap();
+/* J-50: одна лента всех событий; чипы сужают её до выбранных типов, без выбора — всё сразу */
+const selectedKinds = new WeakMap();
+/* Один live-region на блок переживает перерисовку: смена состава ленты после чипа слышна screen reader */
+const feedStatus = new WeakMap();
 let searchQuery = '';
 const analysisByRows = new WeakMap();
 const calendarByRows = new WeakMap();
-const TABS = [
-  { value: 'anomalies', label: 'Аномалии' },
-  { value: 'events', label: 'События' },
-  { value: 'incidents', label: 'Инциденты' },
+/* J-48: «Аномалии» переименованы в «Критическое снижение» — так снижения называют пользователи */
+const KINDS = [
+  { value: ANOMALY_EVENT, label: 'Критическое снижение' },
+  { value: INCIDENT_EVENT, label: 'Авария' },
+  { value: ROLLOUT_EVENT, label: 'Раскатка' },
+  { value: SUSTAINED_EVENT, label: 'Инцидент' },
 ];
 
 const hasFilters = (filters) => Object.values(filters ?? {}).some((values) => values?.length);
@@ -207,23 +211,36 @@ export function calendarEventsOf(context) {
   return events;
 }
 
-function tabControls(block, context) {
-  const group = segmented({
-    label: 'Вкладки календаря событий',
-    options: TABS,
-    selected: selectedTabs.get(block) ?? 'anomalies',
-    onSelect: (value) => {
-      selectedTabs.set(block, value);
-      /* Другой порядок — другой список: читать его с начала */
+function kindChips(block, context, counts) {
+  const chosen = selectedKinds.get(block) ?? new Set();
+  const group = element('div', 'insight-kinds');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Типы событий');
+  for (const { value, label } of KINDS) {
+    const pressed = chosen.has(value);
+    const count = counts.get(value) ?? 0;
+    const chip = element('button', 'insight-kind');
+    chip.type = 'button';
+    chip.dataset.kind = value;
+    chip.setAttribute('aria-pressed', String(pressed));
+    /* Тип без событий выбрать нельзя; выбранный остаётся доступным, чтобы его снять */
+    chip.disabled = !pressed && count === 0;
+    chip.append(element('span', 'insight-kind__label', label), element('span', 'insight-kind__count', formatCount(count)));
+    chip.setAttribute('aria-label', `${label}, ${formatCount(count)} ${plural(count, ['событие', 'события', 'событий'])}`);
+    chip.addEventListener('click', () => {
+      const next = new Set(chosen);
+      if (pressed) next.delete(value);
+      else next.add(value);
+      selectedKinds.set(block, next);
+      /* Другой состав — другой список: читать его с начала */
       block.element.querySelector('.insight-list')?.scrollTo?.(0, 0);
       renderInsights(block, context);
-    },
-  });
-  group.classList.add('insights__tabs');
-  group.querySelectorAll('.segmented__tab').forEach((tab, index) => {
-    tab.id = `calendar-tab-${TABS[index].value}`;
-    tab.setAttribute('aria-controls', 'calendar-results');
-  });
+      /* Снятый тип без событий становится недоступным: фокус — на первый доступный чип, а не на body */
+      const again = block.element.querySelector(`.insight-kind[data-kind="${value}"]`);
+      (again && !again.disabled ? again : [...block.element.querySelectorAll('.insight-kind')].find((node) => !node.disabled))?.focus?.();
+    });
+    group.append(chip);
+  }
   return group;
 }
 
@@ -270,6 +287,8 @@ function eventRow(block, context, event, index) {
   return row;
 }
 
+const NO_DROPS = 'Критических снижений нет';
+
 /** J-20: выходные участвуют; отсутствие VOC и истории объясняется отдельно. */
 export function noAnomaliesText(context) {
   const history = context.rows.length ? historyOf(context) : [];
@@ -277,7 +296,7 @@ export function noAnomaliesText(context) {
   const current = dates.filter((date) => date >= context.period.from && date <= context.period.to);
   if (!current.length) return ['Нет оценок в периоде', 'Для поиска снижений VOC нужны оценки в выбранном периоде.'];
   if (!current.some((date) => hasWindowHistory(date, dates))) return ['Мало истории', 'Для сравнения нужны хотя бы два дня с оценками в предыдущем окне.'];
-  return ['Аномалий нет', 'Ни в одном разрезе VOC не снизился ниже коридора: для будней — 10 рабочих дней, для выходных — 10 календарных.'];
+  return [NO_DROPS, 'Ни в одном разрезе VOC не снизился ниже коридора: для будней — 10 рабочих дней, для выходных — 10 календарных.'];
 }
 
 function hasWindowHistory(date, dates) {
@@ -286,27 +305,27 @@ function hasWindowHistory(date, dates) {
   return dates.filter((day) => day >= start && day < date && (!working || isWorkingDay(day))).length >= 2;
 }
 
-/** Выбранный день без событий (R-41): почему пусто — выходной, день вне периода или ровный день. */
-export function noDayEventsText(context, tab = 'anomalies') {
+/** Выбранный день без событий (R-41): почему пусто — выходной, день вне периода или ровный день. Лента общая (J-50). */
+export function noDayEventsText(context) {
   const { focus } = context.state;
   const title = `Нет событий за ${formatDate(focus)}`;
-  if (focus < context.period.from || focus > context.period.to) return [title, 'События ищутся в периоде дашборда, а выбранный день лежит вне его.'];
-  if (tab === 'events') return [title, 'В этот день нет раскаток выбранного канала и аварий всех каналов.'];
-  if (tab === 'incidents') return [title, isWorkingDay(focus) ? 'Нет серии ниже плана, соответствующей правилам инцидента.' : 'Инциденты считаются только по рабочим дням; выбранный день — выходной.'];
+  if (focus < context.period.from || focus > context.period.to) return [title, 'События ищутся в периоде блока, а выбранный день лежит вне его.'];
   const history = context.rows.length ? historyOf(context) : [];
-  if (!history.some(({ appeal_date }) => appeal_date === focus)) return [title, 'За выбранный день нет оценок, поэтому снижение VOC не рассчитывается.'];
-  if (!hasWindowHistory(focus, [...new Set(history.map(({ appeal_date }) => appeal_date))])) return [title, 'Мало истории: в предыдущем окне нет двух дней с оценками.'];
-  return [title, isWorkingDay(focus) ? 'В этот день нет снижений VOC ниже коридора предыдущих 10 рабочих дней.' : 'В этот день нет снижений VOC ниже коридора предыдущих 10 календарных дней.'];
+  if (!history.some(({ appeal_date }) => appeal_date === focus)) return [title, 'За выбранный день нет оценок, раскаток и аварий.'];
+  if (!hasWindowHistory(focus, [...new Set(history.map(({ appeal_date }) => appeal_date))])) return [title, 'Раскаток и аварий нет; для поиска снижений VOC мало истории — в предыдущем окне нет двух дней с оценками.'];
+  return [title, isWorkingDay(focus)
+    ? 'В этот день VOC не снижался ниже коридора предыдущих 10 рабочих дней, раскаток и аварий нет.'
+    : 'В этот день VOC не снижался ниже коридора предыдущих 10 календарных дней, раскаток и аварий нет.'];
 }
 
-function noDayEvents(context, tab) {
-  const [title, detail] = noDayEventsText(context, tab);
+function noDayEvents(context) {
+  const [title, detail] = noDayEventsText(context);
   const state = element('div', 'insight-unavailable');
   state.setAttribute('role', 'status');
   const reset = element('button', 'insight-search__reset', 'Сбросить дату');
   reset.type = 'button';
   reset.addEventListener('click', () => context.setState({ ...context.state, focus: null, days: [], detailEvent: null }));
-  state.append(element('p', 'state__title', title), element('p', 'state__detail', detail), reset);
+  state.append(stateText('title', title), stateText('detail', detail), reset);
   return state;
 }
 
@@ -317,15 +336,19 @@ export function eventsOfFocus(events, focus) {
   return days.length ? indexed.filter(({ event }) => days.some((day) => coversDay(event, day))) : indexed;
 }
 
-function noAnomalies(context, tab) {
-  const [title, detail] = tab === 'events'
-    ? ['Событий нет', 'За период нет раскаток выбранного канала и аварий всех каналов.']
-    : tab === 'incidents'
-      ? ['Инцидентов нет', 'Нет триггеров из топ-15 с VOC ниже плана более чем на 0,05 в течение 3 рабочих дней подряд.']
-      : noAnomaliesText(context);
+/** Пустая лента за период: причина та же, что у снижений VOC (нет оценок, мало истории), иначе — событий нет ни одного типа. */
+export function noEventsText(context) {
+  const [title, detail] = noAnomaliesText(context);
+  return title === NO_DROPS
+    ? ['Событий нет', 'За период VOC не снижался ниже коридора; раскаток, аварий и инцидентов нет.']
+    : [title, detail];
+}
+
+function noEvents(context) {
+  const [title, detail] = noEventsText(context);
   const state = element('div', 'insight-unavailable');
   state.setAttribute('role', 'status');
-  state.append(element('p', 'state__title', title), element('p', 'state__detail', detail));
+  state.append(stateText('title', title), stateText('detail', detail));
   return state;
 }
 
@@ -348,7 +371,7 @@ export function searchInsights(events, query, context) {
 function searchField(onInput) {
   const field = element('input', 'insight-search');
   field.type = 'search';
-  field.placeholder = 'Поиск: ммб, платежи…';
+  field.placeholder = 'Поиск: ММБ, платежи…';
   field.setAttribute('aria-label', 'Поиск по событиям');
   field.value = searchQuery;
   field.addEventListener('input', () => {
@@ -358,13 +381,23 @@ function searchField(onInput) {
   return field;
 }
 
+function noChosenKinds(onReset) {
+  const state = element('div', 'insight-unavailable');
+  state.setAttribute('role', 'status');
+  const reset = element('button', 'insight-search__reset', 'Показать все события');
+  reset.type = 'button';
+  reset.addEventListener('click', onReset);
+  state.append(stateText('title', 'Нет событий выбранных типов'), stateText('detail', 'Снимите выбор типа или выберите другой.'), reset);
+  return state;
+}
+
 function nothingFound(onReset) {
   const state = element('div', 'insight-unavailable');
   state.setAttribute('role', 'status');
   const reset = element('button', 'insight-search__reset', 'Сбросить поиск');
   reset.type = 'button';
   reset.addEventListener('click', onReset);
-  state.append(element('p', 'state__title', 'Ничего не найдено'), element('p', 'state__detail', `По запросу «${searchQuery.trim()}» событий нет.`), reset);
+  state.append(stateText('title', 'Ничего не найдено'), stateText('detail', `По запросу «${searchQuery.trim()}» событий нет.`), reset);
   return state;
 }
 
@@ -381,7 +414,8 @@ export function eventSelectionContext(context) {
 
 function daysChip(context) {
   const days = selectionDays(context.state);
-  const reset = element('button', 'focus-chip', `Дни: ${days.length} ×`);
+  const reset = element('button', 'focus-chip');
+  reset.append(...chipContent('Дни', formatCount(days.length)));
   reset.type = 'button';
   reset.setAttribute('aria-label', `Сбросить выбранные дни: ${days.map(formatDate).join(', ')}`);
   reset.title = days.map(formatDate).join(', ');
@@ -397,36 +431,48 @@ export function renderInsights(block, context) {
     return;
   }
   context = eventSelectionContext(context);
-  const tab = selectedTabs.get(block) ?? 'anomalies';
-  const belongs = (event) => tab === 'anomalies' ? event.kind === ANOMALY_EVENT
-    : tab === 'incidents' ? event.kind === SUSTAINED_EVENT : event.kind === ROLLOUT_EVENT || event.kind === INCIDENT_EVENT;
-  const all = sortEvents(calendarEventsOf(context).filter(belongs), tab === 'incidents' ? 'duration' : 'chronology');
+  /* Лента — от свежей даты; серия и инцидент стоят по последнему дню (J-50) */
+  const all = sortEvents(calendarEventsOf(context), 'chronology');
   const { focus } = context.state;
   const days = selectionDays(context.state);
-  const ofDay = eventsOfFocus(all, days);
+  const inDays = eventsOfFocus(all, days);
+  const counts = new Map(KINDS.map(({ value }) => [value, inDays.filter(({ event }) => event.kind === value).length]));
+  const chosen = selectedKinds.get(block) ?? new Set();
+  const ofDay = chosen.size ? inDays.filter(({ event }) => chosen.has(event.kind)) : inDays;
   const content = element('div', 'insights');
   const toolbar = element('div', 'insights__toolbar');
   /* Ввод перестраивает только список: поле поиска не теряет фокус и курсор */
   const listHost = element('div', 'insights__results');
-  listHost.id = 'calendar-results';
-  listHost.setAttribute('role', 'tabpanel');
-  listHost.setAttribute('aria-labelledby', `calendar-tab-${tab}`);
   /* Тип события — по правилу, без комментария агента: пометки «Сделано с AI» в календаре нет (R-43, D-33) */
   block.setHead({ controls: context.state.days?.length ? daysChip(context) : focus ? focusChip(context) : null });
+  let status = feedStatus.get(block);
+  if (!status) {
+    status = element('span', 'visually-hidden');
+    status.setAttribute('role', 'status');
+    feedStatus.set(block, status);
+  }
   const fill = () => {
     const matched = new Set(searchInsights(ofDay.map(({ event }) => event), searchQuery, context));
     const found = ofDay.filter(({ event }) => matched.has(event));
+    status.textContent = `В ленте ${formatCount(found.length)} ${plural(found.length, ['событие', 'события', 'событий'])}`;
+    if (chosen.size && inDays.length && ofDay.length === 0) {
+      listHost.replaceChildren(noChosenKinds(() => {
+        selectedKinds.set(block, new Set());
+        renderInsights(block, context);
+      }));
+      return;
+    }
     if (days.length && ofDay.length === 0) {
       if (context.state.days?.length) {
         const empty = element('div', 'insight-unavailable');
         empty.setAttribute('role', 'status');
-        empty.append(element('p', 'state__title', 'За выбранные дни событий нет'), daysChip(context));
+        empty.append(stateText('title', 'За выбранные дни событий нет'), daysChip(context));
         listHost.replaceChildren(empty);
-      } else listHost.replaceChildren(noDayEvents(context, tab));
+      } else listHost.replaceChildren(noDayEvents(context));
       return;
     }
     if (all.length === 0) {
-      listHost.replaceChildren(noAnomalies(context, tab));
+      listHost.replaceChildren(noEvents(context));
       return;
     }
     if (found.length === 0) {
@@ -442,7 +488,7 @@ export function renderInsights(block, context) {
     listHost.replaceChildren(list);
   };
   toolbar.append(searchField(fill));
-  content.append(tabControls(block, context), toolbar, listHost);
+  content.append(kindChips(block, context, counts), status, toolbar, listHost);
   /* Список прокручивается внутри карточки (D-55): перерисовка сохраняет прокрутку; выросший список браузер может поджать к концу */
   const scrolled = block.element.querySelector('.insight-list')?.scrollTop ?? 0;
   fill();

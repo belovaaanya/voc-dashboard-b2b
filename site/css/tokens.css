@@ -22,6 +22,24 @@
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
 
+/*
+  J-52: Styrene, как в макете (V-33): A LC — крупные числа, B LC — заголовки. Шрифт коммерческий, репозиторий
+  публичный: файлов в нём нет, начертания берутся из установленных на компьютере (local()).
+  Где Styrene не установлен (и в Safari, который не отдаёт странице пользовательские шрифты), —
+  Manrope, как раньше
+*/
+@font-face {
+  font-family: "Styrene Numbers";
+  src: local("Styrene A LC Light"), local("StyreneALC-Light");
+  font-weight: 300;
+}
+
+@font-face {
+  font-family: "Styrene Headings";
+  src: local("Styrene B LC Regular"), local("StyreneBLC-Regular");
+  font-weight: 400;
+}
+
 /* Ширина Manrope и Arial на тексте дашборда совпадает: запасной гарнитуре нужны только вертикальные метрики */
 @font-face {
   font-family: "Manrope Fallback";
@@ -88,11 +106,14 @@
 
   /* Типографика: роль — начертание, размер и интерлиньяж вместе (C-01, D-48); мельче 12 px только оси (V-33) */
   --font-sans: "Manrope", "Manrope Fallback", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  /* J-52: крупные числа — Styrene A, заголовки — Styrene B, текст, календарь и комментарии — Manrope */
+  --font-numbers: "Styrene Numbers", var(--font-sans);
+  --font-headings: "Styrene Headings", var(--font-sans);
 
-  --type-display: 300 96px/1 var(--font-sans);
-  --type-value: 300 48px/1 var(--font-sans);
-  --type-value-sm: 300 28px/1.1 var(--font-sans);
-  --type-title: 400 14px/1.4 var(--font-sans);
+  --type-display: 300 96px/1 var(--font-numbers);
+  --type-value: 300 48px/1 var(--font-numbers);
+  --type-value-sm: 300 28px/1.1 var(--font-numbers);
+  --type-title: 400 14px/1.4 var(--font-headings);
   --type-text: 400 14px/1.4 var(--font-sans);
   --type-text-strong: 500 14px/1.4 var(--font-sans);
   --type-caption: 400 12px/1.4 var(--font-sans);
@@ -118,6 +139,9 @@
   --shadow-contact: 0 1px 2px rgba(0, 0, 0, 0.32);
   --card-shadow: var(--shadow-contact), 0 16px 40px -24px rgba(0, 0, 0, 0.72);
   --card-shadow-hover: var(--shadow-contact), 0 20px 44px -24px rgba(0, 0, 0, 0.84);
+  /* J-42: наведённая кликабельная карточка заметно светлее — рамка и лёгкий подсвет; выбранная остаётся тёмной с яркой рамкой */
+  --card-hover-edge: rgba(255, 255, 255, 0.24);
+  --card-hover-wash: linear-gradient(rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.045));
 
   /* Подсветка страницы: мягкие пятна тонов дашборда, под стеклом карточек они дают глубину, а не цвет */
   --page-ambient:
@@ -183,8 +207,6 @@
   /* Сегментный переключатель (C-03, Figma 3204:2881, 3204:2686) */
   --control-surface: linear-gradient(178deg, rgba(26, 28, 34, 0.5) 37%, rgba(13, 15, 19, 0.5) 80%);
   --tab-active-surface: var(--control-raised);
-  /* Выбранный канал — карточка в карточке: тёмный центр, край светлее поверхности (Figma 3204:2687) */
-  --tab-channel-active: radial-gradient(ellipse 60% 90% at 55% 46%, var(--color-bg), #191A1E);
   /* Рамка выбора почти заполняет переключатель: узкий зазор у края, таб не уже макетного */
   --tab-height: 24px;
   --tab-min-width: 64px;
@@ -219,6 +241,7 @@
   /* Радиусы */
   --radius-card: 20px;
   --radius-card-nested: 8px;
+  --radius-problem-card: 12px;
   --radius-control: 10px;
   /* Окно и подсказка скруглены меньше карточки и больше контролов внутри: радиусы вложенных слоёв убывают */
   --radius-popover: 16px;
@@ -231,6 +254,11 @@
   /* График VOC — замеры Figma node 3204:2865 */
   --chart-plot-height: 222px;
   --chart-tooltip-max: 220px;
+  /* J-46: выбранная точка крупнее обычной (радиус 3 в dynamics.js) — выбор виден без поиска */
+  --chart-point-selected-radius: 5px;
+  /* Полоса выбранного дня ярче выбранной строки: на графике её ищут издалека, под линией и столбиками */
+  --chart-selected-strength: 8%;
+  --chart-selected-fill: color-mix(in srgb, var(--color-text-strong) var(--chart-selected-strength), transparent);
   --chart-fill-opacity: 0.4;
   --chart-volume-opacity: 0.32;
   --chart-previous-opacity: 0.72;

@@ -67,7 +67,7 @@ class ImportTest(unittest.TestCase):
         for code, check in cd.EXTRACT_CHECKS:
             self.assertEqual(check(extract), [], code)
         fact = converter.build_ratings(extract)[0]
-        self.assertEqual(fact["role"], "бухгалтер")
+        self.assertEqual(fact["role"], "Бухгалтер")
         self.assertEqual((fact["device_os"], fact["category"]), ("and", "Категория"))
         detail = converter.build_verbatim(extract)["items"]["VOC-1"]
         self.assertEqual(detail["device_os"], "and")
@@ -94,9 +94,9 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(cd.check_channel_sheets(extract), [])
 
     def test_role_aliases(self):
-        for raw, expected in [("БУХГАЛТЕР", "бухгалтер"), ("ACCOUNTANT", "бухгалтер"),
+        for raw, expected in [("БУХГАЛТЕР", "Бухгалтер"), ("ACCOUNTANT", "Бухгалтер"),
                               ("LPR", "Альфа-Босс"), ("ALFA_BOSS", "Альфа-Босс"),
-                              ("ENTREPRENEUR", "предприниматель"), (None, None)]:
+                              ("ENTREPRENEUR", "Предприниматель"), (None, None)]:
             with self.subTest(raw=raw):
                 values = list(VALUES)
                 values[-1] = raw
@@ -108,7 +108,7 @@ class ImportTest(unittest.TestCase):
         extract = self.workbook(headers=headers)
         fact = converter.build_ratings(extract)[0]
         self.assertEqual(converter.build_verbatim(extract)["items"]["VOC-1"]["app_version"], "12.3.0")
-        self.assertEqual(fact["role"], "бухгалтер")
+        self.assertEqual(fact["role"], "Бухгалтер")
 
     def test_unknown_legacy_role_is_preserved(self):
         values = list(VALUES)
@@ -443,6 +443,81 @@ class ImportTest(unittest.TestCase):
                 with self.assertRaises(converter.ConversionError):
                     converter.reject_unrepresentable(extract)
 
+    def test_nib_processed_channel_and_expertise_take_precedence(self):
+        headers = HEADERS + ['channel_name', 'oslk_expertise_name', 'expertise_name']
+        values = VALUES + ['НИБ', 'Исходная экспертиза', 'Обработанная экспертиза']
+        # Новый НИБ содержит исходную экспертизу вместо result_oslk_expertise_name.
+        index = headers.index('result_oslk_expertise_name')
+        del headers[index]
+        del values[index]
+        for reverse in (False, True):
+            with self.subTest(reverse=reverse):
+                columns = list(reversed(headers)) if reverse else headers
+                cells = list(reversed(values)) if reverse else values
+                rating = self.workbook([c.upper() for c in columns], cells, channel='НИБ').ratings[0]
+                self.assertEqual(rating.channel, 'НИБ')
+                self.assertEqual(rating.oslk_expertise_name, 'Обработанная экспертиза')
+        for name in ('channel_name', 'expertise_name'):
+            with self.subTest(blank=name):
+                cells = list(values)
+                cells[headers.index(name)] = None
+                rating = self.workbook(headers, cells, channel='НИБ').ratings[0]
+                self.assertEqual(rating.channel if name == 'channel_name' else rating.oslk_expertise_name, 'НИБ' if name == 'channel_name' else None)
+        for empty in ('', '  '):
+            cells = list(values)
+            cells[headers.index('channel_name')] = empty
+            self.assertEqual(self.workbook(headers, cells, channel='НИБ').ratings[0].channel, 'НИБ')
+        for written in ('Другое обозначение', 'АБМ'):
+            cells = list(values)
+            cells[headers.index('channel_name')] = written
+            self.assertEqual(self.workbook(headers, cells, channel='НИБ').ratings[0].channel, 'НИБ')
+        for duplicate in ('channel_name', 'expertise_name'):
+            with self.subTest(duplicate=duplicate):
+                with self.assertRaises(vs.SchemaError):
+                    self.workbook(headers + [duplicate.upper()], values + ['Повтор'], channel='НИБ')
+        processed_headers = [name for name in headers if name not in ('channelname', 'oslk_expertise_name')]
+        processed_values = [value for name, value in zip(headers, values) if name in processed_headers]
+        processed = self.workbook(processed_headers, processed_values, channel='НИБ').ratings[0]
+        self.assertEqual((processed.channel, processed.oslk_expertise_name), ('НИБ', 'Обработанная экспертиза'))
+        with self.assertRaises(vs.SchemaError):
+            self.workbook(headers + ['result_oslk_expertise_name'], values + ['Третий источник'], channel='НИБ')
+        with self.assertRaises(vs.SchemaError):
+            self.workbook(headers, values, channel='АБМ')
+
+    def test_nib_sheet_channel_keeps_nib_plan_even_with_other_written_channel(self):
+        values = list(VALUES)
+        values[0] = 'Другое обозначение'
+        self.assertEqual(self.workbook(values=values, channel='НИБ').ratings[0].channel, 'НИБ')
+        book = load_workbook(self.source)
+        plan = book.create_sheet('plan')
+        plan.append(vs.PLAN_COLUMNS)
+        plan.append(['НИБ', None, date(2026, 8, 1), date(2026, 8, 31), 4.7, 4.8])
+        book.save(self.source)
+        book.close()
+        extract = vs.load(self.source, local=True)
+        self.assertEqual([row.channel for row in extract.plan], ['НИБ'])
+
+    def test_dko_group_substitution_is_scoped_and_preserves_main_category(self):
+        for raw, group, expected in [
+            ('Нет категории', 'Группа ОСЛК', 'Группа ОСЛК'),
+            ('  НЕТ  КАТЕГОРИИ ', 'Группа ОСЛК', 'Группа ОСЛК'),
+            ('Другая категория ОСЛК', 'Группа ОСЛК', 'Категория'),
+            (None, 'Группа ОСЛК', 'Категория'),
+            ('Нет категории', None, None),
+            ('Нет категории', 'Клиент отказался говорить', 'Клиент отказался говорить'),
+        ]:
+            with self.subTest(raw=raw, group=group):
+                headers = HEADERS + ['OSLK_NEGATIVE_CATEGORY', 'OSLK_CATEGORYGROUP']
+                values = VALUES + [raw, group]
+                rating = self.workbook(list(reversed(headers)), list(reversed(values))).ratings[0]
+                self.assertEqual(rating.dko_category, expected)
+                self.assertEqual(rating.category, 'Категория')
+                fact = converter.build_ratings(vs.load(self.source))[0]
+                self.assertEqual(fact['dko_category'], expected)
+                self.assertEqual(fact['category'], 'Категория')
+                self.assertEqual(converter.build_verbatim(vs.load(self.source))['items']['VOC-1']['category'], 'Категория')
+        self.assertEqual(self.workbook().ratings[0].dko_category, 'Категория')
+
     def test_ambiguous_headers_are_rejected(self):
         for duplicate in ("vocid", "VOC_CCODE"):
             with self.subTest(duplicate=duplicate):
@@ -464,7 +539,7 @@ class ImportTest(unittest.TestCase):
                 self.assertEqual(rating.client_comment, VALUES[7])
                 self.assertEqual(rating.oslk_expertise_name, VALUES[8])
                 self.assertEqual(rating.problem, VALUES[11])
-                self.assertEqual(rating.role, "бухгалтер")
+                self.assertEqual(rating.role, "Бухгалтер")
                 self.assertEqual(rating.mark, 5)
                 for code, check in cd.EXTRACT_CHECKS:
                     self.assertEqual(check(extract), [], code)
@@ -501,7 +576,7 @@ class ImportTest(unittest.TestCase):
         read_role = lambda role: json.loads((out / next(f["name"] for f in manifest["files"] if f["role"] == role)).read_text())
         self.assertEqual(manifest["period"]["current"], "2026-08")
         fact = read_role("ratings")[0]
-        self.assertEqual((fact["mark"], fact["problem"], fact["role"]), (5, VALUES[11], "бухгалтер"))
+        self.assertEqual((fact["mark"], fact["problem"], fact["role"]), (5, VALUES[11], "Бухгалтер"))
         detail = read_role("verbatim")["items"]["VOC-1"]
         self.assertEqual((detail["client_comment"], detail["oslk_expertise_name"]), (VALUES[7], VALUES[8]))
 

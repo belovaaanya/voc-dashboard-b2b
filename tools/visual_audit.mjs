@@ -159,9 +159,10 @@ function collect() {
   /* Видимый текст: скрытая для глаз полная подпись кода (D-53) в отчёт и в поиск таба не попадает */
   const shown = (node) => [...node.childNodes].map((child) => (child.nodeType === 3 ? child.textContent : child.closest?.('.visually-hidden') ? '' : shown(child))).join('');
   const text = (node) => shown(node).trim().replace(/\s+/g, ' ').slice(0, 60);
+  /* J-40, J-41: блок — ближайшая карточка блока, а не группа вокруг неё; шапка группы — сама группа */
   const blockOf = (node) => {
-    const card = node.closest('.card');
-    const title = card?.querySelector('.card__title');
+    const card = node.closest('.card:not(.card--group)') ?? node.closest('.card');
+    const title = card?.querySelector(':scope > .card__head .card__title');
     if (card) return (title && text(title)) || card.className;
     return node.closest('#header') ? 'Шапка' : 'страница';
   };
@@ -288,12 +289,14 @@ function collect() {
       if (!owners.has(owner)) owners.set(owner, owners.size);
       return owners.get(owner);
     };
-    const lines = [...card.querySelectorAll('.card__tools > *')].filter(visible)
+    /* Текст вложенного блока принадлежит ему, а не группе: иначе строка пересекалась бы сама с собой */
+    const own = (node) => node.closest('.card') === card;
+    const lines = [...card.querySelectorAll('.card__tools > *')].filter((slot) => own(slot) && visible(slot))
       .map((slot) => ({ owner: ownerId(slot), text: text(slot) || slot.className, rect: box(slot) }));
     const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const owner = node.parentElement;
-      if (!node.textContent.trim() || !visible(owner) || owner.closest('.visually-hidden, svg')) continue;
+      if (!node.textContent.trim() || !own(owner) || !visible(owner) || owner.closest('.visually-hidden, svg')) continue;
       const lineHeight = Number.parseFloat(getComputedStyle(owner).lineHeight);
       const range = document.createRange();
       range.selectNodeContents(node);
@@ -306,7 +309,9 @@ function collect() {
     return { block: blockOf(card), lines };
   });
 
-  const rows = [...document.querySelectorAll('.page-row')].map((row) => ({
+  /* J-40: строка «график | календарь» — в карточке группы, у неё те же правила строки */
+  const ROWS = '.page-row, .group-row';
+  const rows = [...document.querySelectorAll(ROWS)].map((row) => ({
     name: [...row.children].map((column) => column.id).join(' + '),
     columns: [...row.children].filter((column) => column.children.length).map((column) => ({
       host: column.id,
@@ -316,9 +321,9 @@ function collect() {
 
   /* Колонка column--bounded не задаёт высоту строки (D-55): строка кончается там, где кончилась бы соседняя колонка без растягивания карточек */
   const growthOff = document.createElement('style');
-  growthOff.textContent = '.page-row > .column > .card { flex-grow: 0 !important; } .page-row > .metrics-grid { align-items: start !important; align-content: start !important; }';
+  growthOff.textContent = '.page-row > .column > .card, .group-row > .column > .card { flex-grow: 0 !important; } .page-row > .metrics-grid { align-items: start !important; align-content: start !important; }';
   /* J-14: минимум верхнего рейла участвует в строке метрик; D-55 ограничивает только основную строку. */
-  const boundedRows = [...document.querySelectorAll('.page-row')].filter(row => !row.querySelector('#rail-top')).map((row) => {
+  const boundedRows = [...document.querySelectorAll(ROWS)].filter(row => !row.querySelector('#rail-top')).map((row) => {
     const lead = row.firstElementChild;
     document.head.append(growthOff);
     const natural = Math.max(...[...lead.children].filter(visible).map((child) => box(child).bottom));

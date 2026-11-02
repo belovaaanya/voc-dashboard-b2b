@@ -72,6 +72,9 @@ export function bindShortWords(text) {
   return String(text).replace(/(?<![А-Яа-яЁё])([А-ЯЁа-яё][а-яё]?) (?=\S)/g, `$1${NBSP}`);
 }
 
+/* Цитата — в «ёлочках», кавычки внутри неё — „лапки“ (docs/ui-texts.md §10) */
+export const quoted = (text) => `«${String(text).replaceAll('«', '„').replaceAll('»', '“')}»`;
+
 export function formatCount(value) {
   return formatNumber(value, 0);
 }

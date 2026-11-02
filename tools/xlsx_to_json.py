@@ -98,6 +98,7 @@ def build_ratings(extract: Extract) -> list[dict]:
             "role": rating.role,
             "device_os": rating.device_os,
             "category": rating.category,
+            "dko_category": rating.dko_category,
             "problem_type": rating.problem_type,
             "problem": rating.problem,
             "operations": rating.operations,

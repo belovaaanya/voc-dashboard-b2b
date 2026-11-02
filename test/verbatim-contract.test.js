@@ -79,15 +79,18 @@ test('VB-4 positive control: a source-less or returned column MUST fail D-17 gua
   assert.throws(() => assertDetailColumns(['Дата', 'Канал', ...COLUMN_LABELS.slice(1)]));
 });
 
-test('J-21 все колонки остаются при пустых данных; версия приложения видна только в АБМ', () => {
+test('J-26 дирекция скрыта; остальные пустые колонки сохраняются, версия приложения только в АБМ', () => {
   const row = { channel: 'АБМ', segment: null, triggers: [], cps: [], domain: null, role: null, categoryGroup: null, category: null, os: null, appVersion: null, rating: 5 };
   const labels = (rows, channel) => visibleColumns(rows, channel).map(({ label }) => label);
-  assert.deepEqual(labels([row], 'АБМ'), D17_COLUMNS);
-  assert.deepEqual(labels([], 'АБМ'), D17_COLUMNS);
-  const nib = D17_COLUMNS.filter((label) => label !== 'Версия приложения');
+  const abm = D17_COLUMNS.filter((label) => label !== 'Дирекция');
+  assert.equal(abm.length, 15);
+  assert.deepEqual(labels([row], 'АБМ'), abm);
+  assert.deepEqual(labels([], 'АБМ'), abm);
+  const nib = abm.filter((label) => label !== 'Версия приложения');
+  assert.equal(nib.length, 14);
   assert.deepEqual(labels([], 'НИБ'), nib);
   assert.deepEqual(labels([{ ...row, channel: 'НИБ', os: 'iOS', appVersion: '5.12.0' }], 'НИБ'), nib);
-  assert.deepEqual(labels([row]), D17_COLUMNS, 'legacy-вызов определяет канал по строке');
+  assert.deepEqual(labels([row]), abm, 'legacy-вызов определяет канал по строке');
   assert.deepEqual(labels([{ ...row, channel: 'НИБ' }]), nib);
   assert.deepEqual(labels([row], 'НИБ'), nib, 'явный канал важнее канала строки');
 });

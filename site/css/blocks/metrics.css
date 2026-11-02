@@ -169,10 +169,23 @@
   cursor: pointer;
 }
 
-/* Реакция на всю карточку, а не только на её содержимое: кликом читается вся плитка */
-.card:has(.metric__toggle:hover) {
-  border-color: var(--color-border-strong);
+/*
+  Реакция на всю карточку, а не только на её содержимое: кликом читается вся плитка.
+  J-42: наведение заметно — рамка светлее и подсвет поверх поверхности; клавиатурный фокус — так же
+*/
+.card:has(.metric__toggle:hover),
+.card:has(.metric__toggle:focus-visible) {
+  border-color: var(--card-hover-edge);
+  background: var(--card-hover-wash), var(--card-surface);
   box-shadow: var(--card-shadow-hover);
+}
+
+/* Подсвет не возвращает полупрозрачную поверхность там, где просили без прозрачности */
+@media (prefers-reduced-transparency: reduce) {
+  .card:has(.metric__toggle:hover),
+  .card:has(.metric__toggle:focus-visible) {
+    background: var(--card-hover-wash), var(--card-surface-solid);
+  }
 }
 
 /*

@@ -22,7 +22,7 @@ test('J-12 summary uses global period comparison, independent of focus; filter r
   const all=render(context());
   assert.match(all.content.textContent,/Рост VOC: A/);
   assert.match(all.content.textContent,/Снижение VOC: B/);
-  assert.doesNotMatch(all.content.textContent,/Ущерб|Аномалий нет/);
+  assert.doesNotMatch(all.content.textContent,/Ущерб|Критических снижений нет/);
   assert.match(all.content.children[0].getAttribute('aria-description'),/05.05.26–05.05.26 к 04.05.26–04.05.26/);
   assert.match(all.content.children[0].getAttribute('aria-description'),/Вклад в ΔVOC:/);
   assert.match(all.content.children[0].getAttribute('aria-description'), /Оценок: 1 \(было 1\)/);

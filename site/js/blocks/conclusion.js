@@ -79,8 +79,8 @@ function renderComputed(block, context, { llmNote = false } = {}) {
   block.setContent(list);
 }
 
-export const LLM_FALLBACK_NOTE = 'LLM недоступна — расчётный вывод';
-export const LLM_FALLBACK_LABEL = 'Расчётный';
+export const LLM_FALLBACK_NOTE = 'LLM недоступна — вывод посчитан по правилу';
+export const LLM_FALLBACK_LABEL = 'Посчитано по правилу';
 
 function sourceNote() {
   const note = element('span', 'summary-source', LLM_FALLBACK_LABEL);

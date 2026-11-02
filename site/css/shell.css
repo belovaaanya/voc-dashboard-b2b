@@ -238,13 +238,12 @@ body {
   border-radius: var(--radius-pill);
   background: none;
   cursor: pointer;
-  transition: border-color var(--motion-fast) var(--ease-standard);
+  transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .card__period--control:hover,
 .card__period--control[aria-expanded='true'] {
-  border-color: var(--color-text-strong);
-  background: var(--control-raised-hover);
+  border-color: transparent;
 }
 
 /* Свой период блока отличается от общего не только цветом: подпись подчёркнута, как применённый фильтр (D-26) */
@@ -314,6 +313,52 @@ body {
   overflow: hidden;
 }
 
+/*
+  J-40, J-41: группа блоков — одна карточка. Блоки внутри — секции без своей поверхности:
+  рамка, фон и тень у группы, у секций — шапка и содержимое; секции делит линия, а не зазор
+  карточек. Развёрнутый блок снова получает поверхность слоя (D-32)
+*/
+.card--group {
+  gap: var(--space-6);
+}
+
+.card--group .card:not(.is-expanded) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.card--group .column {
+  gap: var(--space-6);
+}
+
+.card--group .column > .card + .card:not(.is-expanded),
+.card--group .group-section > .card:first-child:not(.is-expanded) {
+  padding-top: var(--space-6);
+  border-top: var(--hairline) solid var(--color-card-border);
+}
+
+/*
+  Строка «график и антидрайверы | календарь»: текст календаря начинается там же, где текст
+  карточек правого рейла выше, текст графика кончается там же, где у метрик; линия — посередине
+  зазора. Высоту строки задают график с антидрайверами (J-49), календарь тянется на всю высоту
+  группы и прокручивается в своей колонке (D-55)
+*/
+.group-row {
+  --group-rail: calc(var(--rail-width) - 2 * var(--card-padding));
+  --group-gap: calc(var(--gap-section) + 2 * var(--card-padding));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--group-rail);
+  column-gap: var(--group-gap);
+  align-items: stretch;
+  background-image: linear-gradient(var(--color-card-border), var(--color-card-border));
+  background-repeat: no-repeat;
+  background-size: var(--hairline) 100%;
+  background-position: calc(100% - var(--group-rail) - var(--group-gap) / 2) 0;
+}
+
 .card__body {
   display: flex;
   flex-direction: column;
@@ -350,6 +395,17 @@ body {
 
 .state--shaped {
   padding: 0;
+}
+
+/* J-39: в узкой карточке метрики — одна строка подписи у нижнего края, пояснение в подсказке */
+.state--compact {
+  padding: 0;
+  cursor: help;
+}
+
+.state--compact .state__title {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
 }
 
 .state__skeleton {
@@ -413,6 +469,18 @@ body {
   flex-shrink: 0;
 }
 
+/* J-45: подпись переключателя каналов — вровень с ним, тише значения */
+.channel-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.channel-switch__label {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+}
+
 .shell-head__meta {
   display: flex;
   flex-wrap: wrap;
@@ -420,6 +488,42 @@ body {
   gap: var(--space-2) var(--space-4);
   color: var(--color-text-tertiary);
   font: var(--type-caption);
+}
+
+/* J-43, J-44: действия служебной строки — та же кнопка-пилюля, что «Вернуть общий период»; popover — у своей кнопки */
+.shell-head__action {
+  position: relative;
+  display: inline-flex;
+}
+
+.shell-head__action .chart-toggle {
+  margin-inline-end: 0;
+}
+
+/* Кнопка стоит в конце строки: popover раскрывается влево от её правого края и не уходит за страницу на 1200.
+   Двойной класс — правило стоит выше общего .control-popover и иначе проиграло бы ему порядком */
+.control-popover.method-popover {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  width: calc(var(--space-10) * 11);
+}
+
+.method-popover__list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+
+.method-popover__term {
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+}
+
+.method-popover__text {
+  margin: 0;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
 }
 
 /* Панель — по содержимому, как в макете (design-spec §2), а не до правого края */
@@ -467,7 +571,9 @@ body {
 
 /* Открытый фильтр под курсором не меняется: hover и раскрытие — одно правило */
 .filters__control:hover,
-.filters__control[aria-expanded='true'] {
+.filters__control[aria-expanded='true'],
+.card__period--control:hover,
+.card__period--control[aria-expanded='true'] {
   background: var(--control-raised-hover);
   color: var(--color-text-strong);
   box-shadow: inset 0 0 0 var(--divider-width) var(--color-border-strong);

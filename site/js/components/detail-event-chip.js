@@ -1,11 +1,13 @@
 import { element } from '../dom.js';
+import { chipContent } from './focus-chip.js';
 import { formatDayRange } from '../format.js';
 import { normalizeDetailEvent } from '../detail-event.js';
 
 export function detailEventChip(context) {
   const event = normalizeDetailEvent(context.state.detailEvent);
   if (!event) return null;
-  const chip = element('button', 'focus-chip', `Событие: ${formatDayRange(event.days[0], event.days.at(-1))} ×`);
+  const chip = element('button', 'focus-chip');
+  chip.append(...chipContent('Событие', formatDayRange(event.days[0], event.days.at(-1))));
   chip.type = 'button';
   chip.dataset.action = 'detail-event-clear';
   chip.setAttribute('data-action', 'detail-event-clear');

@@ -38,6 +38,10 @@ const rules = (css) => [...stripComments(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .map(([, selector, body]) => [selector.trim().replace(/\s+/g, ' '), body]);
 const declarations = (body) => [...body.matchAll(/([\w-]+)\s*:\s*([^;]+)(?:;|$)/g)].map(([, property, value]) => [property.trim(), value.trim()]);
 const ruleBody = (css, selector) => rules(css).filter(([sel]) => sel === selector).map(([, body]) => body).join(';');
+/* J-28: hover и expanded могут жить в общем правиле нескольких контролов. */
+const groupedRuleBody = (css, selector) => rules(css)
+  .filter(([sel]) => selector.split(',').every(part => sel.split(',').map(item => item.trim()).includes(part.trim())))
+  .map(([, body]) => body).join(';');
 const block = (css, at) => {
   const start = stripComments(css).indexOf(at);
   if (start < 0) return '';
@@ -272,7 +276,7 @@ const ROWS = [
 const sunkenControls = (source) => [
   ...RAISED.filter(([path, selector]) => !/background:\s*var\(--control-raised\)/.test(ruleBody(source(path), selector))),
   ...ROWS.filter(([path, selector]) => !/background:\s*var\(--row-hover\)/.test(ruleBody(source(path), selector))),
-  ...RAISED_HOVER.filter(([path, selector]) => !/background:\s*var\(--control-raised-hover\)/.test(ruleBody(source(path), selector))),
+  ...RAISED_HOVER.filter(([path, selector]) => !/background:\s*var\(--control-raised-hover\)/.test(groupedRuleBody(source(path), selector))),
 ].map(([, selector]) => selector);
 
 /* Пунктир — за перекрестьем, прошлым периодом и пропуском; сетка сплошная */
@@ -330,8 +334,9 @@ test('J-08 positive control: тень уровня, целиком ушедша�
 
 test('J-08 positive control: hover фильтра отдельно от раскрытия или без светлой подложки ловится', () => {
   const split = (path) => (path === 'site/css/shell.css'
-    ? read(path).replace(".filters__control:hover,\n.filters__control[aria-expanded='true'] {", ".filters__control:hover {\n}\n\n.filters__control[aria-expanded='true'] {")
+    ? read(path).replace(".filters__control:hover,\n.filters__control[aria-expanded='true'],", ".filters__control:hover {\n}\n\n.filters__control[aria-expanded='true'],")
     : read(path));
+  assert.notEqual(split('site/css/shell.css'), SHELL, 'positive control changes the shared hover rule');
   assert.deepEqual(sunkenControls(split), [".filters__control:hover, .filters__control[aria-expanded='true']"]);
   const flat = (path) => (path === 'site/css/blocks/insights.css' ? read(path).replace(/(\.insight-search__reset:hover \{[^}]*?)background: var\(--control-raised-hover\);/, '$1') : read(path));
   assert.deepEqual(sunkenControls(flat), ['.insight-search__reset:hover']);
@@ -402,7 +407,7 @@ const platedPeriods = (shell) => ['.filters__control--period', '.card__period--c
 
 test('J-15 период шапки и блока без плашки, как в макете', () => {
   assert.deepEqual(platedPeriods(SHELL), []);
-  assert.match(ruleBody(SHELL, ".card__period--control:hover, .card__period--control[aria-expanded='true']"), /background:\s*var\(--control-raised-hover\)/);
+  assert.match(groupedRuleBody(SHELL, ".card__period--control:hover, .card__period--control[aria-expanded='true']"), /background:\s*var\(--control-raised-hover\)/);
 });
 
 test('J-15 positive control: период на приподнятой плашке ловится', () => {

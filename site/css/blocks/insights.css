@@ -12,6 +12,58 @@
   min-height: 0;
 }
 
+/*
+  J-50: чипы типов над лентой — переключатели, а не вкладки: без выбора видно всё,
+  выбранный чип — яркая рамка и подложка, как выбранная строка. Узкий рейл переносит чипы
+*/
+.insight-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.insight-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: var(--divider-width) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.insight-kind__count {
+  color: var(--color-text-tertiary);
+}
+
+.insight-kind:hover,
+.insight-kind:focus-visible {
+  background: var(--control-raised-hover);
+  color: var(--color-text-strong);
+}
+
+.insight-kind[aria-pressed='true'] {
+  border-color: var(--color-border-strong);
+  background: var(--tab-active-surface);
+  color: var(--color-text-strong);
+}
+
+.insight-kind[aria-pressed='true'] .insight-kind__count {
+  color: var(--color-text-secondary);
+}
+
+.insight-kind:disabled {
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text-tertiary);
+  cursor: default;
+}
+
 /* Высоту строки задаёт левая колонка (D-55): список, не влезающий в неё, прокручивается сам */
 .insight-list {
   display: flex;

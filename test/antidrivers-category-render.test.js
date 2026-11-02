@@ -50,9 +50,9 @@ function contextFor(filters) {
 
 const tab = (block, label, text) =>
   block.element.querySelectorAll('.segmented').find((group) => group.attributes['aria-label'] === label)
-    ?.children.find((node) => node.textContent === text);
+    ?.children.find((node) => node.dataset.label === text);
 
-function renderCategory(filters, mode = 'Без подсветки') {
+function renderCategory(filters, mode = 'Частотность') {
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   renderAntidrivers(block, contextFor(filters));
   tab(block, 'Разрез антидрайверов', 'ДКО').dispatch('click');
@@ -68,7 +68,7 @@ function renderCategory(filters, mode = 'Без подсветки') {
 const value = (node) => node.textContent;
 const label = (node) => node.attributes['aria-label'].replaceAll(' ', ' ');
 
-test('J-06 ДКО without highlight SHOULD show complaint counts narrowed by the header filters', () => {
+test('J-06/J-38 ДКО «Частотность» SHOULD show complaint counts narrowed by the header filters and redden the most frequent', () => {
   const all = renderCategory({});
   assert.equal(value(all.cell('A', 0)), '4', 'positive control: без фильтра — жалобы обоих сегментов');
 
@@ -76,17 +76,19 @@ test('J-06 ДКО without highlight SHOULD show complaint counts narrowed by the
   assert.deepEqual(rows, ['A', 'B'], 'порядок по жалобам за период среза (J-11)');
   assert.deepEqual([0, 1].map((column) => value(cell('A', column))), ['2', '1']);
   assert.deepEqual([0, 1].map((column) => value(cell('B', column))), ['1', '0']);
-  assert.match(legend, /число жалоб категории/);
-  assert.equal(label(cell('A', 0)), 'A, 01.05.26: 2 жалобы, доля 66,7 %, damage 0,833, VOC среза 3,25');
+  assert.match(legend, /число жалоб категории.*чем больше жалоб, тем краснее/);
+  assert.match(cell('A', 0).attributes.class, /heatmap-cell--bad/, 'больше жалоб — красная ячейка');
+  assert.doesNotMatch(cell('B', 1).attributes.class, /heatmap-cell--(bad|good)/, 'ноль жалоб не подсвечен');
+  assert.equal(label(cell('A', 0)), 'A, 01.05.26: 2 жалобы, доля 66,7 %, урон 0,833, VOC среза 3,25');
   assert.doesNotMatch(label(cell('A', 0)), /VOC 2,00|VOC категории/, 'VOC категории не выводится');
 });
 
 test('J-06 ДКО share and damage modes SHOULD put the mode value into the cell', () => {
   const share = renderCategory({ segment: ['ММБ'] }, 'Доля');
   assert.deepEqual([value(share.cell('A', 0)), value(share.cell('B', 1))].map((text) => text.replaceAll(' ', ' ')), ['66,7 %', '0,0 %']);
-  assert.match(share.legend, /среди жалоб с любой категорией/);
+  assert.match(share.legend, /среди жалоб с\sлюбой категорией/);
 
-  const damage = renderCategory({ segment: ['ММБ'] }, 'Damage');
+  const damage = renderCategory({ segment: ['ММБ'] }, 'Урон');
   assert.deepEqual([value(damage.cell('A', 0)), value(damage.cell('B', 0)), value(damage.cell('A', 1))], ['0,833', '−0,250', '0,000']);
   assert.match(damage.cell('A', 0).attributes.class, /heatmap-cell--bad/);
   assert.doesNotMatch(damage.cell('B', 0).attributes.class, /heatmap-cell--/, 'категория выше VOC среза не подсвечена');

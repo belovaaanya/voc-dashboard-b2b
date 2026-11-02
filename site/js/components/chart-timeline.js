@@ -6,7 +6,7 @@ import { earliestDate, latestDate } from '../anomalies.js';
 import { clampWindow, dateAt, dayIndex, localChartPeriod } from '../chart-selection.js';
 
 /* Обзор всегда берёт историю канала и фильтров, независимо от периода графика. */
-export function chartTimeline(context) {
+export function chartTimeline(context, { onPreview } = {}) {
  const node=element('div','chart-timeline');
  const toolbar=element('div','chart-timeline__toolbar');
  const caption=element('span','chart-timeline__caption','Вся история · выделите период');
@@ -26,8 +26,11 @@ export function chartTimeline(context) {
  let current=clampWindow(context.period,bounds);
  let activeEdge=null;
  let paintedWidth=0;
+ let cancelActiveDrag=null;
  function paint(force=false) {
   const width=Math.round(stage.clientWidth); if(!width || (!force && width===paintedWidth))return;
+  /* Repaint заменяет SVG/capture: незавершённый preview возвращаем к периоду расчёта. */
+  cancelActiveDrag?.();
   paintedWidth=width;
   const focused=stage.contains(document.activeElement) ? document.activeElement.getAttribute('data-edge') : null;
   const inner=Math.max(1,width-20);
@@ -60,6 +63,13 @@ export function chartTimeline(context) {
   caption.textContent=`Вся история · ${formatDateRange(current.from,current.to)}`;
   const at=(event)=>Math.max(0,Math.min(last,Math.round((event.clientX-svg.getBoundingClientRect().left-10)/inner*last)));
   let drag=null;
+  const cancelThisDrag=()=>{
+   if(!drag)return false;
+   current=drag.initial;drag=null;
+   onPreview?.({...context.period});
+   return true;
+  };
+  cancelActiveDrag=cancelThisDrag;
   svg.addEventListener('pointerdown',(event)=>{
    if(event.button!==0)return;event.preventDefault();
    activeEdge=event.target.getAttribute('data-edge');
@@ -72,12 +82,20 @@ export function chartTimeline(context) {
    else if(activeEdge==='window')current=clampWindow({from:dateAt(drag.initial.from,index-drag.start),to:dateAt(drag.initial.to,index-drag.start)},bounds);
    else current={from:dateAt(bounds.from,Math.min(index,drag.start)),to:dateAt(bounds.from,Math.max(index,drag.start))};
    window.setAttribute('x',x(current.from));window.setAttribute('width',Math.max(2,x(current.to)-x(current.from)));
-   for(const handle of svg.querySelectorAll('.chart-timeline__handle'))handle.setAttribute('x',x(current[handle.getAttribute('data-edge')])-5);
+   for(const handle of svg.querySelectorAll('.chart-timeline__handle')) {
+    const edge=handle.getAttribute('data-edge');
+    handle.setAttribute('x',x(current[edge])-5);
+    handle.setAttribute('aria-valuenow',dayIndex(current[edge],bounds.from));
+    handle.setAttribute('aria-valuetext',formatDate(current[edge]));
+   }
+   onPreview?.({...current,preset:'custom'});
    caption.textContent=`Вся история · ${formatDateRange(current.from,current.to)}`;
   };
   svg.addEventListener('pointermove',update);
   svg.addEventListener('pointerup',(event)=>{if(!drag)return;update(event);drag=null;commit(current);});
-  svg.addEventListener('pointercancel',()=>{if(!drag)return;current=drag.initial;drag=null;paint(true);});
+  const cancel=()=>{if(cancelThisDrag())paint(true);};
+  svg.addEventListener('pointercancel',cancel);
+  svg.addEventListener('lostpointercapture',()=>{if(drag)cancel();});
   stage.replaceChildren(svg);
   if(focused) svg.querySelector(`[data-edge="${focused}"]`)?.focus();
  }

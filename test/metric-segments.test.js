@@ -11,15 +11,16 @@ test('other segments cannot displace the three tiles or disappear from totals an
     rating({ segment: 'ММБ' }), rating({ segment: 'СБ' }),
   ];
   const before = structuredClone(rows);
-  assert.deepEqual(metricSegments(rows), ['СКБ', 'ММБ', 'КИБ']);
+  assert.deepEqual(metricSegments(), ['ММБ', 'СКБ', 'КИБ'], 'J-42: порядок фиксированный, не по объёму');
   assert.ok(availableDimensions(rows).find((d) => d.key === 'segment').options.includes('нет пина'));
   assert.equal(voc(rows), 35 / 15);
   assert.deepEqual(rows, before);
   const oldTiles = [...new Set(rows.map((r) => r.segment))].slice(0, 3);
-  assert.notDeepEqual(oldTiles, metricSegments(rows), 'positive control: choosing unrestricted segments displaces valid tiles');
+  assert.notDeepEqual(oldTiles, metricSegments(), 'positive control: choosing unrestricted segments displaces valid tiles');
 });
 
-test('empty or missing segments retain the three named tile slots', () => {
-  assert.deepEqual(metricSegments([]), ['ММБ', 'СКБ', 'КИБ']);
-  assert.deepEqual(metricSegments([rating({ segment: 'КИБ' })]), ['КИБ', 'ММБ', 'СКБ']);
+test('tile order is a fresh copy: a caller cannot reorder later renders', () => {
+  const first = metricSegments();
+  first.reverse();
+  assert.deepEqual(metricSegments(), ['ММБ', 'СКБ', 'КИБ']);
 });
