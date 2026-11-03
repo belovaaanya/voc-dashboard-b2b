@@ -161,10 +161,13 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(len(self.csv_files()), len(before))
 
     def test_sheet_names_are_exact(self):
-        """Схема узнаёт служебные листы по точному имени: «PLAN» — не план, а неизвестный лист оценок."""
-        with self.assertRaises(ImportFailed) as failure:
-            self.store.import_sheets([self.stage("PLAN.csv", self.paths["plan"].read_bytes())])
-        self.assertEqual(failure.exception.errors[0]["code"], "schema")
+        """Служебный лист с другим регистром — подсказка про имя файла, а не «нет колонок» листа оценок."""
+        for name, expected in (("PLAN.csv", "plan.csv"), ("справочник АБМ.csv", "Справочник АБМ.csv")):
+            with self.subTest(name=name), self.assertRaises(ImportFailed) as failure:
+                SheetStore.check_names([name])
+            self.assertEqual(failure.exception.errors[0]["code"], "sheet-name")
+            self.assertIn(f"«{expected}»", failure.exception.errors[0]["hint"])
+        SheetStore.check_names(["plan.csv", "Справочник АБМ.csv", "АБМ.csv"])
         self.assertNotIn("PLAN", [entry["name"] for entry in self.store.sheets()])
 
     def test_broken_sheet_keeps_previous_dashboard(self):

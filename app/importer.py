@@ -23,11 +23,16 @@ from pathlib import Path
 
 from check_data import SAFE_HINTS, extract_checks, import_warnings
 from csv_workbook import CsvWorkbook, sheet_name
-from voc_schema import SchemaError, read_extract
+from voc_schema import (
+    DICTIONARY_SHEET_PREFIX, INCIDENTS_SHEET, INSIGHTS_SHEET, LABELS_SHEET, PLAN_SHEET, ROLLOUTS_SHEET,
+    SchemaError, read_extract,
+)
 from xlsx_to_json import ConversionError, find_unmapped, reject_unrepresentable, write_data
 
 SOURCE_NAME = "CSV по листам"
 INDEX = "index.json"
+# Служебные листы схема узнаёт по точному имени; иначе лист читается как лист оценок.
+SERVICE_SHEETS = (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET)
 
 # Подсказки предупреждений — тот же тон, что SAFE_HINTS: без значений ячеек.
 WARNING_HINTS = {
@@ -99,6 +104,23 @@ class SheetStore:
             raise ImportFailed([_error("not-csv", "Выберите файлы .csv: один файл — один лист, имя файла — имя листа.")])
         if len(set(titles)) != len(titles):
             raise ImportFailed([_error("duplicate-sheet", "Два файла дают один лист: имена файлов должны различаться.")])
+        # «PLAN.csv» иначе дал бы «нет обязательных колонок» листа оценок — причина была бы не видна.
+        misnamed = [_error("sheet-name", f"Файл «{name}»: переименуйте в «{expected}.csv» — имя файла должно "
+                                         "совпадать с названием листа буква в букву.")
+                    for name, title in zip(names, titles) if (expected := SheetStore.expected_name(title))]
+        if misnamed:
+            raise ImportFailed(misnamed)
+
+    @staticmethod
+    def expected_name(title: str) -> str | None:
+        """Правильное имя служебного листа, если `title` отличается от него только регистром."""
+        for service in SERVICE_SHEETS:
+            if title != service and title.casefold() == service.casefold():
+                return service
+        prefix = DICTIONARY_SHEET_PREFIX
+        if title.casefold().startswith(prefix.casefold()) and not title.startswith(prefix):
+            return prefix + title[len(prefix):]
+        return None
 
     def stage(self, name: str, chunks) -> dict:
         """Пишет пришедший файл под служебным именем; в индекс он попадёт только после сборки."""
