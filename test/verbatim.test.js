@@ -45,8 +45,7 @@ test('VB-2 frequent cards SHOULD rank problems by current share and keep a verba
   assert.equal(cards[0].count, 2);
   assert.equal(cards[0].previousCount, 1, 'J-51: частотность прошлого периода рядом с текущей');
   assert.equal(buildProblemCards([], current, period, text, 'frequent')[0].previousCount, null, 'без прошлого периода — не «было 0»');
-  assert.equal(cards[0].trendScale, 'week');
-  assert.deepEqual(cards[0].trend.map(({ count }) => count), [2]);
+  assert.equal('trend' in cards[0], false, 'J-64: ряда для мини-графика нет');
   assert.equal('impact' in cards[0], false, 'влияние на VOC не считается (R-20)');
 });
 
@@ -229,23 +228,6 @@ test('VB-1 malformed verbatim payload SHOULD fail loudly instead of looking empt
   assert.throws(() => buildProblemCards([], [], period, { items: [] }, 'frequent'), /verbatim/);
 });
 
-test('R-21 problem trend SHOULD count complaints by month and switch to quarters on long periods', async () => {
-  const { problemTrendScale } = await import('../site/js/verbatim.js');
-  assert.equal(problemTrendScale({ from: '2026-05-01', to: '2026-05-31' }), 'week', 'один месяц — одна точка, поэтому недели');
-  assert.equal(problemTrendScale({ from: '2026-04-01', to: '2026-05-31' }), 'month');
-  assert.equal(problemTrendScale({ from: '2025-06-01', to: '2026-05-31' }), 'month');
-  assert.equal(problemTrendScale({ from: '2021-06-01', to: '2026-05-31' }), 'quarter');
-  assert.equal(problemTrendScale({ from: '2026-04-15', to: '2026-05-14' }), 'week', 'две половинки месяцев — не два месяца');
-  assert.equal(problemTrendScale({ from: '2026-04-30', to: '2026-05-01' }), 'week');
-  const rows = [
-    row('A', '2026-04-03', 'Платёж завис', 1),
-    row('B', '2026-05-02', 'Платёж завис', 2),
-    row('C', '2026-05-04', 'Платёж завис', 2),
-  ];
-  const [card] = buildProblemCards([], rows, { from: '2026-04-01', to: '2026-05-31' }, verbatim(['A', 'Текст.'], ['B', 'Текст.'], ['C', 'Текст.']), 'frequent');
-  assert.deepEqual(card.trend.map(({ from, count }) => [from, count]), [['2026-04-01', 1], ['2026-05-01', 2]]);
-});
-
 test('R-22 problem cards SHOULD show only the top five problems', () => {
   const problems = ['П1', 'П2', 'П3', 'П4', 'П5', 'П6', 'П7'];
   const rows = problems.map((problem, index) => row(`R${index}`, '2026-05-01', problem, 2));
@@ -255,13 +237,10 @@ test('R-22 problem cards SHOULD show only the top five problems', () => {
   assert.equal(buildProblemCards([], rows, period, text, 'frequent', { limit: 7 }).length, 7, 'positive control: проблем больше пяти');
 });
 
-test('R-21 partial edge buckets SHOULD be marked, and no previous period SHOULD leave the share change unknown', async () => {
+test('R-21 no previous period SHOULD leave the share change unknown', async () => {
   const { shareTrend } = await import('../site/js/blocks/verbatim-cards.js');
   const rows = [row('A', '2026-05-01', 'Платёж завис', 1), row('B', '2026-05-05', 'Платёж завис', 2)];
   const [card] = buildProblemCards([], rows, { from: '2026-05-01', to: '2026-05-31' }, verbatim(['A', 'Текст.'], ['B', 'Текст.']), 'frequent');
-  assert.deepEqual(card.trend.map(({ from, partial }) => [from, partial]), [
-    ['2026-05-01', true], ['2026-05-04', false], ['2026-05-11', false], ['2026-05-18', false], ['2026-05-25', false],
-  ]);
   assert.equal(card.shareDelta, null, 'без прошлого периода доля не «выросла с нуля»');
   assert.equal(shareTrend(card.shareDelta).tone, 'neutral');
 });

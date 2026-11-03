@@ -25,9 +25,11 @@ test('J-23 quote stars, date and segment follow the same review on mouse and key
   assert.equal(card.querySelectorAll('.verbatim-card__star').length, 5);
   assert.match(card.querySelector('.verbatim-card__source').textContent, /01.05.26.*ММБ/);
   assert.match(card.getAttribute('aria-label'), /1 из 5.*01.05.26/);
-  /* J-51: динамика жалоб вернулась в карточку — sparkline без отдельного имени, ряд в aria-label */
-  assert.ok(card.querySelector('.verbatim-card__trend'));
-  assert.match(card.getAttribute('aria-label'), /Динамика жалоб по (неделям|месяцам): /);
+  /* J-64: мини-графика жалоб нет ни в карточке, ни в её доступном имени; частотность осталась */
+  assert.equal(card.querySelector('.verbatim-card__trend'), null);
+  assert.equal(card.querySelector('svg.sparkline'), null);
+  assert.doesNotMatch(card.getAttribute('aria-label'), /Динамика жалоб/);
+  assert.match(card.querySelector('.verbatim-card__frequency').textContent, /Жалоб за период/);
   assert.match(card.querySelector('.verbatim-card__reviews').textContent, /^\d+\s(комментарий|комментария|комментариев)$/);
   assert.equal(card.querySelector('.tag--truncate'), null);
   card.focus();card.dispatch('click');

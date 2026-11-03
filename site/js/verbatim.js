@@ -1,4 +1,3 @@
-import { buildTimeSeries, sparklineScale } from './timeseries.js';
 import { annotationValues } from './annotations.js';
 import { complaintAnnotations, complaintValues, categoryValues } from './analytical-causes.js';
 import { osName } from './dimensions.js';
@@ -77,37 +76,6 @@ export function nextProblemQuote(card, currentQuote, random = Math.random) {
     : { quote: card.quote, quoteSegment: card.quoteSegment, quoteDate: card.quoteDate, quoteRating: card.quoteRating };
 }
 
-const nextDay = (iso) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
-
-/** Начинается ли с этой даты целый интервал шкалы: неделя — с понедельника, месяц — с 1-го, квартал — с 1-го месяца квартала. */
-function opensBucket(iso, scale) {
-  const date = new Date(`${iso}T00:00:00Z`);
-  if (scale === 'week') return date.getUTCDay() === 1;
-  if (scale === 'month') return date.getUTCDate() === 1;
-  return date.getUTCDate() === 1 && date.getUTCMonth() % 3 === 0;
-}
-
-const isWhole = ({ from, to }, scale) => opensBucket(from, scale) && opensBucket(nextDay(to), scale);
-
-/**
- * Тренд жалоб — по месяцам (R-21). Меньше двух целых месяцев дали бы одну-две обрезанные точки —
- * тогда по неделям; длинный период — шагом D-52, чтобы линия не стала «пилой».
- */
-export function problemTrendScale(period) {
-  const wholeMonths = buildTimeSeries([], period, 'month').filter((bucket) => isWhole(bucket, 'month')).length;
-  if (wholeMonths < 2) return 'week';
-  const scale = sparklineScale(period);
-  return scale === 'day' || scale === 'week' ? 'month' : scale;
-}
-
-/* Обрезанный краем периода интервал помечен: в жалобах он всегда выглядит провалом */
-function trendFor(groupRows, period) {
-  const scale = problemTrendScale(period);
-  const trend = buildTimeSeries(groupRows, period, scale)
-    .map(({ from, to, count }) => ({ from, to, count, partial: !isWhole({ from, to }, scale) }));
-  return { trendScale: scale, trend };
-}
-
 function cardOrder(mode) {
   if (mode === 'frequent') {
     return (left, right) => right.currentShare - left.currentShare || left.key.localeCompare(right.key, 'ru');
@@ -158,7 +126,6 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       quoteDate: quote?.quoteDate ?? null,
       quoteRating: quote?.quoteRating ?? null,
       quoteOptions: options,
-      ...trendFor(rows, period),
     };
   }).filter(({ quote }) => quote);
 

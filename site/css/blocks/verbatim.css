@@ -108,7 +108,7 @@
   font: var(--type-caption-strong);
 }
 
-/* J-51: частотность за период к прошлому и динамика жалоб — в одной строке итога */
+/* J-51: частотность за период к прошлому — строка итога; мини-графика нет (J-64) */
 .verbatim-card__frequency {
   display: inline-flex;
   flex-wrap: wrap;

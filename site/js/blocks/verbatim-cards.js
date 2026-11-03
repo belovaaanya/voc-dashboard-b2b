@@ -5,7 +5,6 @@ import { tag } from '../components/tag.js';
 import { element, withFullLabel } from '../dom.js';
 import { formatCount, formatDate, formatShare, plural, quoted } from '../format.js';
 import { segmented } from '../components/segmented.js';
-import { sparkline } from '../components/sparkline.js';
 import { buildProblemCards, nextProblemQuote } from '../verbatim.js';
 
 let selectedMode = 'frequent';
@@ -108,30 +107,6 @@ export function shareTrend(shareDelta) {
 const complaints = (count) => `${formatCount(count)} ${plural(count, ['жалоба', 'жалобы', 'жалоб'])}`;
 /* Разные тексты комментариев, которые листает клик, — не число жалоб: пустые и повторы не считаются */
 const comments = (count) => `${formatCount(count)} ${plural(count, ['комментарий', 'комментария', 'комментариев'])}`;
-const TREND_SCALE = { day: 'по дням', week: 'по неделям', month: 'по месяцам', quarter: 'по кварталам' };
-
-/* Обрезанный краем периода интервал в жалобах всегда выглядит провалом: при двух целых точках он не рисуется */
-const trendBuckets = (item) => {
-  const whole = (item.trend ?? []).filter(({ partial }) => !partial);
-  return whole.length > 1 ? whole : item.trend ?? [];
-};
-
-/* J-51: динамика жалоб за период — sparkline шага `problemTrendScale`; без двух точек форму не показать */
-function trendLine(item, tone) {
-  const values = trendBuckets(item).map(({ count }) => count);
-  if (values.length < 2) return null;
-  const trend = sparkline(values, { tone, domain: { min: 0, max: Math.max(1, ...values) } });
-  trend.classList.add('verbatim-card__trend');
-  return trend;
-}
-
-const spokenTrend = (item) => {
-  const buckets = trendBuckets(item);
-  return buckets.length > 1
-    ? ` Динамика жалоб${TREND_SCALE[item.trendScale] ? ` ${TREND_SCALE[item.trendScale]}` : ''}: ${buckets.map(({ count }) => formatCount(count)).join(', ')}.`
-    : '';
-};
-
 /* Цитата — `quoted` из format.js: та же, что при копировании отзыва из детализации (J-44) */
 export { quoted };
 
@@ -167,7 +142,7 @@ const spokenSegment = (item, label) => {
 
 /*
   J-23: оценка цитируемого отзыва и его метаданные. J-51: карточка — вход в отзывы проблемы
-  (клик листает их комментарии, их число видно), частотность за период к прошлому и динамика жалоб
+  (клик листает их комментарии, их число видно) и частотность за период к прошлому; J-64 — без мини-графика
 */
 function problemCard(item, { label = (dimension, code) => code, onQuote } = {}) {
   const trend = shareTrend(item.shareDelta);
@@ -177,7 +152,7 @@ function problemCard(item, { label = (dimension, code) => code, onQuote } = {}) 
   const interactive = item.quoteOptions?.length > 1;
   const updateLabel = () => card.setAttribute(
     'aria-label',
-    `${item.key}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за период${Number.isFinite(item.previousCount) ? `, было ${formatCount(item.previousCount)}` : ''}.${spokenTrend(item)} ${comments(item.quoteOptions?.length ?? 1)}. Оценка отзыва: ${item.quoteRating} из 5, ${formatDate(item.quoteDate)}. Цитата: ${item.quote} — ${spokenSegment(item, label)}.${interactive ? ' Показать другую цитату.' : ''}`,
+    `${item.key}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за период${Number.isFinite(item.previousCount) ? `, было ${formatCount(item.previousCount)}` : ''}. ${comments(item.quoteOptions?.length ?? 1)}. Оценка отзыва: ${item.quoteRating} из 5, ${formatDate(item.quoteDate)}. Цитата: ${item.quote} — ${spokenSegment(item, label)}.${interactive ? ' Показать другую цитату.' : ''}`,
   );
   updateLabel();
   card.title = item.quote;
@@ -224,17 +199,13 @@ function problemCard(item, { label = (dimension, code) => code, onQuote } = {}) 
   const frequency = element('span', 'verbatim-card__frequency');
   frequency.append(element('span', null, 'Жалоб за период'), element('strong', null, formatCount(item.count)));
   if (Number.isFinite(item.previousCount)) frequency.append(element('small', null, `было ${formatCount(item.previousCount)}`));
+  /* J-64: мини-графика жалоб нет — рост красным и спад зелёным читались как противоречие */
   total.append(frequency);
-  const line = trendLine(item, trend.tone);
-  if (line) {
-    line.setAttribute('aria-hidden', 'true');
-    total.append(line);
-  }
   card.append(head, stars, quote, source, total);
   return card;
 }
 
-const SKELETON_ITEM = { key: '\u00a0', quoteSegment: '\u00a0', quoteDate: '2026-01-01', quoteRating: 3, currentShare: 0, shareDelta: 0, count: 0, quote: '\u00a0', trendScale: 'month', trend: [{ count: 0 }, { count: 0 }] };
+const SKELETON_ITEM = { key: '\u00a0', quoteSegment: '\u00a0', quoteDate: '2026-01-01', quoteRating: 3, currentShare: 0, shareDelta: 0, count: 0, quote: '\u00a0' };
 
 function skeletonCards(columns) {
   const list = element('div', 'verbatim-cards');
