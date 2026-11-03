@@ -143,11 +143,12 @@
   margin-block-end: var(--space-2);
 }
 
+/* J-74: пояснение уходит под пункты легенды своей строкой — между ними 4, как у связанной пары (ui-system §2): с нулём строки слипались */
 .heatmap-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 var(--space-3);
+  gap: var(--space-1) var(--space-3);
 }
 
 .heatmap-legend__note {

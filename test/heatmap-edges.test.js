@@ -139,3 +139,8 @@ test('J-68 сохранённая ширина показывается по т�
   assert.equal(render(garbage, 1000).width(), '');
   store.clear();
 });
+
+test('J-74 легенда и её пояснение — связанная пара с зазором 4, без слипания строк', () => {
+  assert.match(body('.heatmap-legend'), /gap:var\(--space-1\)var\(--space-3\)/);
+  assert.doesNotMatch(body('.heatmap-legend'), /gap:0/, 'нулевой зазор между строками легенды');
+});
