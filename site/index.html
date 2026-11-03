@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Дашборд VOC для PO B2B</title>
+<!-- J-69: тема — до первой отрисовки, иначе светлая страница мигает тёмной; ключ — THEME_KEY в js/theme.js -->
+<script>try { if (localStorage.getItem('voc.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (error) { /* без хранилища — тёмная */ }</script>
 <script type="module" src="js/boot.js" async></script>
 <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
@@ -86,6 +88,7 @@
 <link rel="modulepreload" href="js/round.js">
 <link rel="modulepreload" href="js/selection.js">
 <link rel="modulepreload" href="js/sufficiency.js">
+<link rel="modulepreload" href="js/theme.js">
 <link rel="modulepreload" href="js/timeseries.js">
 <link rel="modulepreload" href="js/url-state.js">
 <link rel="modulepreload" href="js/verbatim.js">

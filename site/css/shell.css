@@ -12,6 +12,8 @@
 }
 
 html {
+  /* J-69: нативные контролы и полосы прокрутки следуют теме */
+  color-scheme: var(--color-scheme);
   background: var(--color-bg);
   scroll-padding-top: var(--header-height, 0px);
 }
@@ -397,7 +399,7 @@ body {
 
 /* Состояние ошибки несёт текст и знак, а не только цвет (D-26) */
 .state--error .state__title {
-  color: var(--color-negative);
+  color: var(--color-negative-ink);
 }
 
 .state--shaped {
@@ -474,6 +476,35 @@ body {
 
 .shell-head__bar > :first-child {
   flex-shrink: 0;
+}
+
+/* J-69: переключатель темы — круглая кнопка у правого края строки шапки, вид как у кнопок действий */
+.theme-toggle {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  margin-inline-start: auto;
+  padding: 0;
+  border: var(--divider-width) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+  border-color: var(--color-border-strong);
+  background: var(--control-raised-hover);
+  color: var(--color-text-strong);
+}
+
+.theme-toggle__icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
 
 /* J-45: подпись переключателя каналов — вровень с ним, тише значения */
@@ -797,7 +828,7 @@ body {
   border-radius: var(--radius-control);
   background: var(--glass-control);
   color: var(--color-text-secondary);
-  color-scheme: dark;
+  color-scheme: var(--color-scheme);
   font: inherit;
   cursor: pointer;
 }
@@ -864,7 +895,7 @@ body {
 
 .control-popover__error {
   margin: 0;
-  color: var(--color-negative);
+  color: var(--color-negative-ink);
   font: var(--type-caption);
 }
 
@@ -875,8 +906,8 @@ body {
   border: var(--divider-width) solid var(--glass-edge);
   background: var(--glass-sheen), var(--glass-fill);
   box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: var(--glass-blur) brightness(55%);
-  backdrop-filter: var(--glass-blur) brightness(55%);
+  -webkit-backdrop-filter: var(--glass-blur) brightness(var(--glass-backdrop-brightness));
+  backdrop-filter: var(--glass-blur) brightness(var(--glass-backdrop-brightness));
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -924,7 +955,7 @@ body {
 }
 
 .source-note--demo {
-  color: var(--color-negative);
+  color: var(--color-negative-ink);
 }
 
 .source-note__mark {

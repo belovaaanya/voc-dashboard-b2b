@@ -93,7 +93,7 @@ test('R-50 .glass — размытие, светлая кромка, блик и
 test('R-50 positive control: стекло без запасного тона или без отказа от размытия ловится', () => {
   assert.throws(() => glassContract(SHELL.replace('@supports not ((backdrop-filter', '@supports not ((filter')));
   assert.throws(() => glassContract(SHELL.replace('@media (prefers-reduced-transparency: reduce)', '@media print')));
-  assert.throws(() => glassContract(SHELL.replace(/(\.glass \{[^}]*?)\s*backdrop-filter: var\(--glass-blur\)(?: brightness\(55%\))?;/, '$1')));
+  assert.throws(() => glassContract(SHELL.replace(/(\.glass \{[^}]*?)\s*backdrop-filter: var\(--glass-blur\)(?: brightness\((?:[^()]|\([^()]*\))*\))?;/, '$1')));
 });
 
 test('R-50 каждое всплывающее окно — popover контролов, подсказки графика и heatmap — носит класс glass', () => {
@@ -137,7 +137,7 @@ test('R-50 карточка — полупрозрачная поверхнос�
 
 const terminalChart = (source, css) => {
   assert.doesNotMatch(source, /appendDepth|chart-crosshair|chart-guide|chart-gradient--depth/);
-  assert.match(source, /'chart-line chart-line--glow', stroked\(ids\.zones\)/);
+  assert.match(source, /'chart-line chart-line--glow', stroked\(ids\.glow\)/);
   assert.match(css, /\.chart-line--glow\s*\{[^}]*filter:\s*blur\(var\(--chart-glow-radius\)\)/s);
   assert.match(css, /\.chart-grid line\s*\{[^}]*stroke-dasharray/s);
 };
@@ -354,8 +354,11 @@ const contrast = (a, b) => {
   return (light + 0.05) / (dark + 0.05);
 };
 
+/* J-69: яркость фона под стеклом — токен темы `--glass-backdrop-brightness`; литерал в .glass тоже читается */
 function popupContrast(tokens, shell) {
-  const brightness = Number(ruleBody(shell, '.glass').match(/brightness\((\d+)%\)/)?.[1] ?? 100) / 100;
+  const written = ruleBody(shell, '.glass').match(/brightness\(([^;]*?)\);/)?.[1] ?? '100%';
+  const value = written.startsWith('var(') ? token(tokens, written.slice(4, -1)) : written;
+  const brightness = Number(value.replace('%', '')) / 100;
   const behind = [255, 255, 255].map(value => value * brightness);
   const base = mixRgb(rgb(token(tokens, '--glass-tint')), behind, percent(token(tokens, '--glass-opacity')) / 100);
   // Самый светлый блик стекла: белый с alpha 0.06 поверх заливки.
@@ -365,7 +368,7 @@ function popupContrast(tokens, shell) {
 test('J-14 transparent popup preserves AA for secondary text over the brightest background', () => {
   assert.ok(percent(token(TOKENS, '--glass-opacity')) <= 70, 'окно должно просвечивать');
   assert.ok(popupContrast(TOKENS, SHELL) >= 4.5);
-  assert.ok(popupContrast(TOKENS, SHELL.replace(/brightness\(55%\)/g, 'brightness(100%)')) < 4.5,
+  assert.ok(popupContrast(TOKENS.replace(/--glass-backdrop-brightness:\s*55%/, '--glass-backdrop-brightness: 100%'), SHELL) < 4.5,
     'positive control: прозрачность без затемнения фона ухудшает читаемость');
 });
 function redTagOnRows(tokens) {

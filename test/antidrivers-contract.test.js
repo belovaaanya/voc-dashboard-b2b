@@ -102,8 +102,9 @@ function ringOffences(css) {
   return [
     [/\.heatmap-cell--bad:hover\s*\{[^}]*--cell-ring:\s*var\(--color-negative\)/, 'red hover'],
     [/\.heatmap-cell--good:hover\s*\{[^}]*--cell-ring:\s*var\(--color-positive\)/, 'green hover'],
-    [/\.heatmap-cell--bad:focus-visible\s*\{[^}]*outline-color:\s*var\(--color-negative\)/, 'red focus'],
-    [/\.heatmap-cell--good:focus-visible\s*\{[^}]*outline-color:\s*var\(--color-positive\)/, 'green focus'],
+    /* J-69: кольцо фокуса — цветом текста тона: в тёмной теме это тот же тон, в светлой — тёмнее, иначе на белом не видно */
+    [/\.heatmap-cell--bad:focus-visible\s*\{[^}]*outline-color:\s*var\(--color-negative-ink\)/, 'red focus'],
+    [/\.heatmap-cell--good:focus-visible\s*\{[^}]*outline-color:\s*var\(--color-positive-ink\)/, 'green focus'],
   ].filter(([pattern]) => !pattern.test(css)).map(([, name]) => name);
 }
 
@@ -116,7 +117,7 @@ test('ANTI-8 heatmap SHOULD expose keyboard, hover and tooltip states', () => {
 
 test('ANTI-8 positive control: an inert cell and a white ring are caught', () => {
   assert.equal(interactionOffences("element('span', 'heatmap-cell')").length, 7);
-  assert.deepEqual(ringOffences(CSS.replaceAll('var(--color-negative)', 'var(--color-text-strong)')), ['red hover', 'red focus']);
+  assert.deepEqual(ringOffences(CSS.replaceAll('var(--color-negative)', 'var(--color-text-strong)').replaceAll('var(--color-negative-ink)', 'var(--color-text-strong)')), ['red hover', 'red focus']);
 });
 
 test('ANTI-9 heatmap SHOULD use the plan palette and real overflow', () => {

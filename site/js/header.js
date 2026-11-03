@@ -7,6 +7,7 @@
 */
 
 import { bindShortWords, formatBuildTime, formatCount, formatDateRange, formatDayRange } from './format.js';
+import { themeToggle } from './theme.js';
 import { toggleSelectedValue } from './controls.js';
 import { CHANNEL_DIMENSION } from './dimensions.js';
 import { element, withFullLabel, withOverflowTitle } from './dom.js';
@@ -248,6 +249,8 @@ export function renderHeader(host, context) {
   bar.append(
     renderPeriod(period, manifest.period, onPeriodChange),
     renderFilters(dimensions, state, label, onFilterChange, reference),
+    /* J-69: переключатель темы — справа в строке шапки */
+    themeToggle(),
   );
   head.append(bar);
 

@@ -232,7 +232,7 @@
 }
 
 .heatmap-cell--empty {
-  background: var(--color-surface-sunken);
+  background: var(--heat-cell-empty);
   color: var(--color-text-tertiary);
 }
 
@@ -253,11 +253,12 @@
 
 /* Кольцо фокуса — общее каркаса; на красной и зелёной ячейке — цвета тона, иначе зелёное кольцо на зелёной ячейке не видно */
 .heatmap-cell--bad:focus-visible {
-  outline-color: var(--color-negative);
+  outline-color: var(--color-negative-ink);
 }
 
+/* J-69: цвет текста тона — чистый зелёный светлой темы кольцом на белом не виден; в тёмной ink равен тону */
 .heatmap-cell--good:focus-visible {
-  outline-color: var(--color-positive);
+  outline-color: var(--color-positive-ink);
 }
 
 /* Подсказка ячейки: VOC интервала, оценки и отклонение режима подсветки (R-18) */

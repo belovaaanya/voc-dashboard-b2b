@@ -116,5 +116,6 @@ test('C-04 delta plain: число цвета текста, тоном толь�
   assert.doesNotMatch(delta({ text: '+0,04', direction: 'up' }).attributes.class, /delta--plain/);
   const css = readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8');
   assert.match(css, /\.delta--plain\s*\{[^}]*color:\s*var\(--color-text-strong\)/);
-  assert.match(css, /\.delta--plain \.delta__arrow\s*\{[^}]*color:\s*var\(--tone\)/);
+  /* J-70: стрелка — знак тона, цвет как у текста тона (ink): чистый зелёный светлой темы на белом знаком не читается */
+  assert.match(css, /\.delta--plain \.delta__arrow\s*\{[^}]*color:\s*var\(--tone-ink, var\(--tone\)\)/);
 });

@@ -1,12 +1,22 @@
 /* ── Индикаторы: дельта, точка статуса, тег, бейдж (C-04) ───────────── */
 
-/* Тон задаёт цвет любого индикатора; смысл дублирован текстом, знаком или стрелкой (D-26) */
+/*
+  Тон задаёт цвет любого индикатора; смысл дублирован текстом, знаком или стрелкой (D-26).
+  J-70: текст индикатора — `--tone-ink`. Каждый тон объявляет его сам: иначе тег оранжевого
+  тона внутри красной карточки унаследовал бы красный цвет текста
+*/
+[class*='tone--'] {
+  --tone-ink: var(--tone);
+}
+
 .tone--positive {
   --tone: var(--color-positive);
+  --tone-ink: var(--color-positive-ink);
 }
 
 .tone--negative {
   --tone: var(--color-negative);
+  --tone-ink: var(--color-negative-ink);
 }
 
 .tone--neutral {
@@ -33,6 +43,26 @@
 .insights .tone--accident { --tone: var(--accident-tone, #FF376B); }
 .insights .tone--negative { --tone: #FF376B; }
 
+/*
+  J-69, J-70: в светлой теме точки и заливки календаря — те же чистые цвета, что в тёмной
+  (зелёный и красный — тоны референса); текст тегов — тот же оттенок темнее, иначе светлые
+  мятный и жёлтый на белом не читаются (D-28)
+*/
+:root[data-theme='light'] .insights .tone--positive { --tone: var(--color-positive); }
+:root[data-theme='light'] .insights .tone--negative { --tone: var(--color-negative); }
+/* Точки — знак при подписанном теге (D-26): светлые мятный и жёлтый в светлой теме плотнее */
+:root[data-theme='light'] .insights .tone--mint { --tone: #2FBF71; --tone-ink: #00704B; }
+/* J-71: жёлтый тёмным текстом становится оливковым — тег светлой темы: чистый жёлтый фон плотнее и тёмный текст */
+:root[data-theme='light'] .insights .tone--yellow { --tone: #F2A900; --tone-tint: 32%; --tone-ink: var(--color-text-strong); }
+:root[data-theme='light'] .insights .tone--orange { --tone-ink: #B84A00; }
+/* Цвет аварии считает J-25 по светлой шкале (от светло-жёлтого к красному): в светлой теме тяжесть несёт заливка тега, текст — тёмный */
+:root[data-theme='light'] .insights .tone--accident {
+  /* Светлое начало шкалы J-25 на белом не видно: тон сдвинут к янтарному, тяжесть остаётся различимой */
+  --tone: color-mix(in srgb, var(--accident-tone, #FF2468) 70%, #E07800);
+  --tone-tint: 28%;
+  --tone-ink: var(--color-text-strong);
+}
+
 /* Тоны подсветки heatmap: точка легенды того же цвета, что рамка и край ячейки (D-45, D-46, J-15) */
 .tone--heat-bad {
   --tone: var(--color-negative);
@@ -58,7 +88,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--tone);
+  color: var(--tone-ink, var(--tone));
   font: var(--type-caption-strong);
   white-space: nowrap;
 }
@@ -74,7 +104,7 @@
 }
 
 .delta--plain .delta__arrow {
-  color: var(--tone);
+  color: var(--tone-ink, var(--tone));
 }
 
 .delta--lg .delta__arrow {
@@ -110,7 +140,7 @@
   padding: 0 var(--space-1);
   border-radius: var(--radius-tag);
   background: color-mix(in srgb, var(--tone) var(--tone-tint), transparent);
-  color: var(--tone);
+  color: var(--tone-ink, var(--tone));
   font: var(--type-caption-strong);
   overflow-wrap: anywhere;
 }
@@ -139,7 +169,7 @@
   /* Текст бейджа — цвет тона на его же градиенте: край приглушён до --tone-glow, иначе AA не проходит (D-28, V-40) */
   --pill-edge: var(--tone-glow);
   background: var(--tone-pill);
-  color: var(--tone);
+  color: var(--tone-ink, var(--tone));
   height: var(--space-6);
   font: var(--type-caption-strong);
   white-space: nowrap;

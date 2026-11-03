@@ -1,0 +1,173 @@
+/**
+ * J-69: светлая тема — второй режим семантических токенов. Переключатель справа в
+ * строке шапки; выбор — в localStorage; ранний скрипт ставит тему до отрисовки.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { FakeElement, installFakeDocument } from './fake-dom.js';
+
+installFakeDocument();
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+globalThis.document.documentElement = new FakeElement('html');
+const { themeToggle, currentTheme, THEME_KEY, LIGHT } = await import('../site/js/theme.js');
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const TOKENS = read('site/css/tokens.css');
+const block = (selector) => TOKENS.slice(TOKENS.indexOf(`${selector} {`), TOKENS.indexOf('\n}', TOKENS.indexOf(`${selector} {`)));
+const DARK = block(':root');
+const LIGHT_MODE = block(":root[data-theme='light']");
+const names = (text) => [...text.matchAll(/^\s*(--[\w-]+):/gm)].map(([, name]) => name);
+const value = (text, name) => text.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const lum = (c) => {
+  const l = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+};
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const percent = (text) => Number(String(text).replace('%', ''));
+const mix = (a, b, share) => a.map((v, i) => v * share + b[i] * (1 - share));
+const color = (text) => {
+  const rgba = text.match(/rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/);
+  return rgba ? { rgb: rgba.slice(1, 4).map(Number), alpha: Number(rgba[4]) } : { rgb: rgb(text), alpha: 1 };
+};
+
+test('J-69 светлый режим переопределяет только существующие токены и все цвета текста, поверхностей и тонов', () => {
+  const dark = new Set(names(DARK));
+  for (const name of names(LIGHT_MODE)) assert.ok(dark.has(name), `${name} есть в тёмной теме — светлая меняет значение, а не вводит токен`);
+  for (const name of ['--color-bg', '--color-surface', '--color-text-strong', '--color-text-secondary', '--color-text-tertiary',
+    '--color-positive', '--color-negative', '--color-on-accent', '--glass-tint', '--card-fill', '--color-scheme', '--glass-backdrop-brightness']) {
+    assert.ok(value(LIGHT_MODE, name), `${name} задан в светлой теме`);
+  }
+  assert.equal(value(DARK, '--color-scheme'), 'dark');
+  assert.equal(value(LIGHT_MODE, '--color-scheme'), 'light');
+});
+
+test('J-69 контраст светлой темы (D-28): текст и тона на белой карточке и сером фоне', () => {
+  for (const background of [value(LIGHT_MODE, '--color-surface'), value(LIGHT_MODE, '--color-bg')]) {
+    const bg = rgb(background);
+    const level = (name) => { const c = color(value(LIGHT_MODE, name)); return ratio(mix(c.rgb, bg, c.alpha), bg); };
+    assert.ok(level('--color-text-strong') >= 7, 'основной текст');
+    assert.ok(level('--color-text-secondary') >= 7, 'обычный текст');
+    assert.ok(level('--color-text-tertiary') >= 4.5, 'второстепенный текст светлой темы проходит AA');
+    /* J-70: текст тона — ink; чистые тона референса идут в заливки и свечение, текстом не бывают */
+    for (const tone of ['--color-positive-ink', '--color-negative-ink', '--color-neutral', '--color-orange', '--color-yellow', '--color-purple']) {
+      assert.ok(level(tone) >= 4.5, `${tone} на ${background}`);
+    }
+  }
+  assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-on-accent')), rgb(value(LIGHT_MODE, '--color-text-strong'))) >= 7, 'текст на выбранной тёмной заливке');
+  assert.ok(ratio(rgb(value(DARK, '--color-positive')), [255, 255, 255]) < 4.5, 'positive control: тёмный зелёный на белом не прошёл бы');
+  assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-positive')), [255, 255, 255]) < 4.5, 'positive control: чистый зелёный референса текстом не проходит — поэтому ink');
+});
+
+test('J-69 галочка выбранного checkbox — цвета текста на заливке в обеих темах', () => {
+  for (const mode of [DARK, LIGHT_MODE]) {
+    const stroke = value(mode, '--icon-check').match(/stroke='%23([0-9A-F]{6})'/i)?.[1];
+    assert.equal(`#${stroke}`.toUpperCase(), value(mode, '--color-on-accent').toUpperCase());
+  }
+});
+
+test('J-69 стекло и нативные контролы следуют теме', () => {
+  const shell = read('site/css/shell.css');
+  assert.match(shell, /backdrop-filter: var\(--glass-blur\) brightness\(var\(--glass-backdrop-brightness\)\);/);
+  assert.match(shell, /html \{[^}]*color-scheme: var\(--color-scheme\);/);
+  assert.doesNotMatch(shell, /color-scheme: dark/, 'поле даты не залипает в тёмной схеме');
+});
+
+test('J-69 ранний скрипт в <head> ставит тему до стилей тем же ключом', () => {
+  const html = read('site/index.html');
+  const script = html.indexOf(`localStorage.getItem('${THEME_KEY}') === 'light'`);
+  assert.ok(script > 0);
+  assert.ok(script < html.indexOf('css/tokens.css'), 'до подключения стилей — без вспышки тёмной темы');
+});
+
+test('J-69 кнопка темы: переключает, помнит выбор, называет состояние', () => {
+  store.clear();
+  delete document.documentElement.dataset.theme;
+  const button = themeToggle();
+  assert.equal(button.getAttribute('aria-label'), 'Светлая тема');
+  assert.equal(button.getAttribute('aria-pressed'), 'false');
+  assert.equal(button.title, 'Включить светлую тему');
+  button.dispatch('click');
+  assert.equal(currentTheme(), LIGHT);
+  assert.equal(document.documentElement.dataset.theme, 'light');
+  assert.equal(store.get(THEME_KEY), 'light');
+  assert.equal(button.getAttribute('aria-pressed'), 'true');
+  assert.equal(button.title, 'Включить тёмную тему');
+  assert.equal(themeToggle().getAttribute('aria-pressed'), 'true', 'перерисованная шапка видит включённую тему');
+  button.dispatch('click');
+  assert.equal(document.documentElement.dataset.theme, undefined);
+  assert.equal(store.has(THEME_KEY), false, 'тёмная — по умолчанию, запись снята');
+});
+
+test('J-69 кнопка — справа в строке шапки, последней', () => {
+  const header = read('site/js/header.js');
+  assert.match(header, /renderFilters\(dimensions, state, label, onFilterChange, reference\),\s*\/\*[^*]*\*\/\s*themeToggle\(\),\s*\);/);
+  assert.match(read('site/css/shell.css'), /\.theme-toggle \{[^}]*margin-inline-start: auto;/);
+});
+
+test('J-70 светлые тона — чистые цвета референса; текст индикаторов — ink, а не тон', () => {
+  assert.equal(value(LIGHT_MODE, '--color-negative'), '#FF2468');
+  assert.equal(value(LIGHT_MODE, '--color-positive'), '#00CC88');
+  assert.equal(value(DARK, '--color-positive-ink'), 'var(--color-positive)', 'в тёмной теме текст тона совпадает с тоном');
+  const indicators = read('site/css/components/indicators.css');
+  assert.match(indicators, /\[class\*='tone--'\] \{\s*--tone-ink: var\(--tone\);/, 'каждый тон объявляет свой ink — без наследования от родителя');
+  assert.match(indicators, /\.tone--negative \{\s*--tone: var\(--color-negative\);\s*--tone-ink: var\(--color-negative-ink\);/);
+  for (const path of ['site/css/components/indicators.css', 'site/css/blocks/conclusion.css']) {
+    assert.doesNotMatch(read(path), /^\s*color: var\(--tone\);/m, `${path}: текст через ink`);
+  }
+  assert.doesNotMatch(read('site/css/shell.css'), /^\s*color: var\(--color-negative\);/m, 'текст ошибок — ink');
+});
+
+test('J-71, J-72 светлая тема без серой мути: линия в коридоре светлая, плитки почти белые, жёлтый тег — тёмный текст на жёлтом', () => {
+  assert.equal(value(DARK, '--chart-line-neutral'), 'var(--color-neutral)', 'тёмная тема без изменений');
+  assert.equal(value(LIGHT_MODE, '--chart-line-neutral'), '#A9ADB6', 'J-72: светлая линия в коридоре');
+  assert.match(value(LIGHT_MODE, '--heat-cell-surface'), /#FFFFFF/);
+  const empty = rgb(value(LIGHT_MODE, '--heat-cell-empty'));
+  assert.ok(empty.every((channel) => channel >= 245), 'пустая плитка почти белая');
+  const indicators = read('site/css/components/indicators.css');
+  assert.match(indicators, /:root\[data-theme='light'\] \.insights \.tone--yellow \{ --tone: #F2A900; --tone-tint: 32%; --tone-ink: var\(--color-text-strong\); \}/);
+  const yellowTag = mix(rgb('#F2A900'), [255, 255, 255], 0.32);
+  assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-text-strong')), yellowTag) >= 7, 'текст на жёлтом теге');
+});
+
+test('J-72 свечение линии — только у зелёного и красного участков', () => {
+  const dynamics = read('site/js/blocks/dynamics.js');
+  assert.match(dynamics, /appendZoneGradient\(defs, ids\.glow, plot, top, bottom, ' chart-zones--glow'\)/);
+  assert.match(dynamics, /'chart-line chart-line--glow', stroked\(ids\.glow\)/);
+  assert.match(dynamics, /'chart-line chart-line--zones', stroked\(ids\.zones\)/, 'сама линия — прежним градиентом с серым коридором');
+  assert.match(read('site/css/blocks/dynamics.css'), /\.chart-zones--glow \.chart-zones__stop--in-plan \{\s*stop-opacity: 0;/);
+});
+
+test('J-73 плитки «Топ проблем» в светлой теме без серой подложки', () => {
+  assert.equal(value(DARK, '--problem-card-surface'), 'var(--color-surface-sunken)', 'тёмная тема без изменений');
+  assert.equal(value(LIGHT_MODE, '--problem-card-surface'), '#FFFFFF');
+  assert.match(read('site/css/blocks/verbatim.css'), /\.verbatim-card \{[^}]*transparent var\(--quote-wash-end\)\), var\(--problem-card-surface\);/);
+});
+
+test('J-69 ревью: текст тона и второстепенный проходят AA на подложках, где стоят на деле', () => {
+  const white = [255, 255, 255];
+  const sunken = rgb(value(LIGHT_MODE, '--color-surface-sunken'));
+  const tint = percent(value(DARK, '--tone-tint'));
+  const glow = percent(value(LIGHT_MODE, '--tone-glow'));
+  for (const [tone, ink] of [['--color-negative', '--color-negative-ink'], ['--color-positive', '--color-positive-ink'], ['--color-orange', '--color-orange']]) {
+    const fill = rgb(value(LIGHT_MODE, tone));
+    const text = rgb(value(LIGHT_MODE, ink));
+    assert.ok(ratio(text, sunken) >= 4.5, `${ink} на выбранной карточке`);
+    assert.ok(ratio(text, mix(fill, white, tint / 100)) >= 4.5, `${ink} на теге`);
+    assert.ok(ratio(text, mix(fill, white, glow / 100)) >= 4.5, `${ink} на краю бейджа`);
+  }
+  const tertiary = color(value(LIGHT_MODE, '--color-text-tertiary'));
+  assert.ok(ratio(mix(tertiary.rgb, sunken, tertiary.alpha), sunken) >= 4.5, 'второстепенный текст на выбранной карточке');
+  assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-negative-ink')), mix(rgb(value(LIGHT_MODE, '--color-negative')), white, 0.4)) < 4.5,
+    'positive control: прежний край бейджа 40 % не прошёл бы');
+});
+
+test('J-69 ревью: ореол подписи — цвет поверхности, кольцо фокуса зелёной ячейки — ink', () => {
+  assert.equal(value(LIGHT_MODE, '--label-halo-color'), 'var(--color-surface)');
+  assert.match(read('site/css/blocks/dynamics.css'), /\.chart-point-label \{[^}]*stroke: var\(--label-halo-color\);/);
+  assert.match(read('site/css/blocks/antidrivers.css'), /\.heatmap-cell--good:focus-visible \{\s*outline-color: var\(--color-positive-ink\);/);
+});

@@ -42,7 +42,7 @@
   height: var(--space-8);
   place-items: center;
   border-radius: var(--radius-control);
-  color: var(--tone);
+  color: var(--tone-ink, var(--tone));
   background: color-mix(in srgb, var(--tone) var(--tone-tint), transparent);
 }
 
@@ -54,7 +54,7 @@
 }
 
 .summary-row__factors {
-  color: var(--tone);
+  color: var(--tone-ink, var(--tone));
 }
 
 .summary-group {
@@ -75,7 +75,7 @@
 }
 
 .summary-row__lead {
-  color: var(--tone);
+  color: var(--tone-ink, var(--tone));
 }
 
 .summary-note {

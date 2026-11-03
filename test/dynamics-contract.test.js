@@ -13,14 +13,15 @@ function zonedLine(source, css) {
   assert.match(source, /'chart-line chart-line--zones', stroked\(ids\.zones\)/);
   assert.match(source, /gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: plot\.height/);
   assert.doesNotMatch(source, /chart-line--(above|in-plan|below)/);
-  for (const [zone, tone] of [['above', 'positive'], ['in-plan', 'neutral'], ['below', 'negative']]) {
-    assert.match(css, new RegExp(`\\.chart-zones__stop--${zone}\\s*\\{[^}]*stop-color:\\s*var\\(--color-${tone}\\)`, 's'));
+  /* J-71: коридор — свой токен линии, в тёмной теме это `--color-neutral`, в светлой почти чёрный */
+  for (const [zone, tone] of [['above', 'color-positive'], ['in-plan', 'chart-line-neutral'], ['below', 'color-negative']]) {
+    assert.match(css, new RegExp(`\\.chart-zones__stop--${zone}\\s*\\{[^}]*stop-color:\\s*var\\(--${tone}\\)`, 's'));
   }
 }
 
 test('J-15 positive control: линия участками с clip-масками или без серого в коридоре ловится', () => {
   assert.throws(() => zonedLine(DYNAMICS.replace("'chart-line chart-line--zones', stroked(ids.zones)", "'chart-line chart-line--above', clipped(ids.above)"), CSS));
-  assert.throws(() => zonedLine(DYNAMICS, CSS.replace(/(\.chart-zones__stop--in-plan \{[^}]*?)var\(--color-neutral\)/, '$1var(--color-positive)')));
+  assert.throws(() => zonedLine(DYNAMICS, CSS.replace(/(\.chart-zones__stop--in-plan \{[^}]*?)var\(--chart-line-neutral\)/, '$1var(--color-positive)')));
 });
 
 const previousLineIsDotted = (css) => assert.match(css, /\.chart-line--previous\s*\{[^}]*stroke-dasharray/s);

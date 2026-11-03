@@ -14,8 +14,9 @@ function assertSummaryRenderer(main) {
 
 function assertFigmaAccentComposition(source, css) {
   assert.match(source, /summary-row__factors/);
-  assert.match(css, /\.summary-row__icon[^}]*color:\s*var\(--tone\)[^}]*color-mix\([^;]*var\(--tone-tint\)/s);
-  assert.match(css, /\.summary-row__factors[^}]*color:\s*var\(--tone\)/s);
+  /* J-70: текст и знак тона — `--tone-ink` (в тёмной теме он равен тону), заливка — доля самого тона */
+  assert.match(css, /\.summary-row__icon[^}]*color:\s*var\(--tone-ink, var\(--tone\)\)[^}]*color-mix\([^;]*var\(--tone-tint\)/s);
+  assert.match(css, /\.summary-row__factors[^}]*color:\s*var\(--tone-ink, var\(--tone\)\)/s);
 }
 
 test('SUM-4 summary placeholder SHOULD be replaced by a registered renderer', () => {

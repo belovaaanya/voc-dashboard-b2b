@@ -67,6 +67,12 @@
   --color-positive: #2DDA93;
   --color-positive-fill: #29C083;
   --color-negative: #FF376B;
+  /*
+    J-70: цвет текста тона — дельты, теги, бейджи, ошибки. В тёмной теме совпадает с тоном;
+    в светлой тон — чистый цвет заливок и свечения, а текст того же оттенка темнее для AA (D-28)
+  */
+  --color-positive-ink: var(--color-positive);
+  --color-negative-ink: var(--color-negative);
   --color-neutral: #A4A4A5;
   /* Цвета типов событий календаря (R-43, R-51): оранжевый — снижение VOC и рост жалоб, жёлтый — спад числа оценок, фиолетовый — раскатка */
   --color-orange: #FF8A3D;
@@ -235,6 +241,8 @@
   --heat-cell-surface: linear-gradient(251deg, rgba(49, 49, 61, 0.2) 58%, rgba(49, 49, 61, 0));
   /* Рамка карточки прямой речи тише общей кромки тона: пять карточек подряд не сливаются в красную полосу */
   --verbatim-rim: 28%;
+  /* J-73: основа плитки «Топ проблем» под заливкой тона; в светлой теме — белая, без серой подложки */
+  --problem-card-surface: var(--color-surface-sunken);
   --badge-min-width: 104px;
   /* Сжатый фильтр шапки не уже кода сегмента с крестиком: многоточие получают длинные значения */
   --filter-min-width: 72px;
@@ -280,10 +288,18 @@
   /* Свечение линии слабее свечения индикаторов: шире и тише, линия не расплывается */
   --chart-glow-strength: 28%;
   --chart-pill-date: var(--color-text-secondary);
+  /*
+    J-71, J-72: линия VOC в коридоре плана и её точки. Тон линии плавно переходит в зелёный и красный (J-15):
+    средне-серый в таком переходе даёт мутный оливковый, поэтому в светлой теме линия светло-серая —
+    в смеси с тоном получается мятный и розовый
+  */
+  --chart-line-neutral: var(--color-neutral);
   --heatmap-row-title-width: 160px;
   /* J-68: стык подписей с плитками и правый край — затуханием; пределы ширины колонки — в antidrivers.js */
   --heatmap-fade: 24px;
   --heatmap-cell-width: 80px;
+  /* J-71: пустая плитка heatmap (интервал без оценок) */
+  --heat-cell-empty: var(--color-surface-sunken);
   /* Липкие подписи строк — тон левой части градиента карточки (J-15): плоский --color-surface читался бы полосой */
   --heatmap-sticky-share: 60%;
   --heatmap-sticky-fill: color-mix(in srgb, var(--color-surface) var(--heatmap-sticky-share), var(--color-bg));
@@ -296,4 +312,100 @@
   --focus-ring: 2px;
   --divider-width: 1px;
   --label-halo: 3px;
+  /* Ореол подписи экстремума на графике — цвет поверхности под графиком (J-69: в светлой теме карточка белая, а фон страницы серый) */
+  --label-halo-color: var(--color-bg);
+
+  /* J-69: тема страницы для нативных контролов (календарь даты, полосы прокрутки) и яркость фона под стеклом */
+  --color-scheme: dark;
+  --glass-backdrop-brightness: 55%;
+}
+
+/*
+  J-69: светлая тема — второй режим тех же семантических токенов, как режимы переменных
+  в Figma: блоки и компоненты не знают о теме, меняются только значения цветов, теней и
+  подложек. Размеры, шрифты и доли тона общие. Контраст текста на #FFFFFF и #F3F4F6
+  проверен по D-28 — и на подложках, где текст стоит на деле: выбранная карточка
+  (#ECEEF1), тег (12 % тона), край бейджа (18 % тона). Текст тона и второстепенный —
+  от 4,5 на любой из них; проверяет test/theme.test.js
+*/
+:root[data-theme='light'] {
+  --color-scheme: light;
+
+  --color-bg: #F3F4F6;
+  --color-surface: #FFFFFF;
+  --color-surface-sunken: #ECEEF1;
+  --color-border: #E3E5E9;
+  --color-border-strong: #CBCED5;
+
+  --color-text-strong: #16171A;
+  --color-text-secondary: #454850;
+  --color-text-tertiary: rgba(22, 23, 26, 0.63);
+
+  /*
+    J-70: чистые тона референса автора 03.11 — заливки, свечение, плитки heatmap, линии графика;
+    мелкий текст — те же оттенки без серой примеси, темнее: #FF2468 и #00CC88 на белом дают 3,7 и 2,1
+  */
+  --color-positive: #00CC88;
+  --color-positive-fill: #00CC88;
+  --color-negative: #FF2468;
+  --color-positive-ink: #00704B;
+  --color-negative-ink: #C80045;
+  --color-neutral: #696C74;
+  --color-orange: #A64808;
+  --color-yellow: #8A6500;
+  --color-purple: #6F45D6;
+
+  /* Заливка выбранного — тёмная (текст основного цвета), текст и галочка на ней — белые */
+  --color-on-accent: #FFFFFF;
+  --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.5 3.6' fill='none' stroke='%23FFFFFF' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  --color-heat-neutral: #EEF0F3;
+  --color-plan-band: rgba(22, 23, 26, 0.06);
+
+  /* Карточка — белая, к краю чуть серее: та же форма градиента, что в тёмной теме */
+  --color-card-border: rgba(22, 23, 26, 0.08);
+  --card-fill: radial-gradient(var(--card-gradient-shape), rgba(255, 255, 255, 0.92), rgba(250, 251, 252, 0.88));
+  --card-surface-solid: radial-gradient(var(--card-gradient-shape), #FFFFFF, #FAFBFC);
+  --card-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --shadow-contact: 0 1px 2px rgba(17, 24, 39, 0.06);
+  --card-shadow: var(--shadow-contact), 0 16px 40px -24px rgba(17, 24, 39, 0.18);
+  --card-shadow-hover: var(--shadow-contact), 0 20px 44px -22px rgba(17, 24, 39, 0.26);
+  --card-hover-edge: rgba(22, 23, 26, 0.22);
+  --card-hover-wash: linear-gradient(rgba(22, 23, 26, 0.025), rgba(22, 23, 26, 0.025));
+
+  --page-ambient:
+    radial-gradient(960px 680px at 10% 16%, rgba(255, 255, 255, 0.9), transparent 70%),
+    radial-gradient(880px 760px at 94% 30%, rgba(111, 69, 214, 0.06), transparent 70%),
+    radial-gradient(1040px 800px at 32% 60%, rgba(209, 29, 82, 0.035), transparent 70%),
+    radial-gradient(960px 720px at 84% 88%, rgba(11, 127, 82, 0.04), transparent 70%);
+
+  /* Стекло — светлое: фон под окном светлеет, а не темнеет */
+  --glass-tint: #FFFFFF;
+  --glass-opacity: 78%;
+  --glass-backdrop-brightness: 104%;
+  --glass-edge: rgba(22, 23, 26, 0.1);
+  --glass-control: rgba(22, 23, 26, 0.04);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.2) 32%, rgba(255, 255, 255, 0) 64%);
+  --glass-shadow: var(--glass-highlight), var(--shadow-contact), 0 8px 24px -8px rgba(17, 24, 39, 0.14), 0 24px 56px -16px rgba(17, 24, 39, 0.18);
+
+  --control-raised: linear-gradient(149deg, rgba(255, 255, 255, 0.95), rgba(243, 244, 246, 0.95));
+  --control-raised-hover: linear-gradient(149deg, rgba(22, 23, 26, 0.06), rgba(22, 23, 26, 0.035));
+  --color-control-border: rgba(22, 23, 26, 0.12);
+  --ai-badge-surface: radial-gradient(circle at 42% 46%, rgba(111, 69, 214, 0.12), rgba(255, 255, 255, 0) 70%);
+  --shadow-inset: inset 0 1px 2px rgba(17, 24, 39, 0.08);
+  --control-surface: linear-gradient(178deg, rgba(236, 238, 241, 0.9) 37%, rgba(229, 231, 235, 0.9) 80%);
+
+  --plan-wash-neutral: linear-gradient(160deg, rgba(22, 23, 26, 0.03), transparent 55%);
+  /* J-71: нейтральные и пустые плитки — почти белые: серая заливка на белой карточке грязнит */
+  --heat-cell-rim: rgba(22, 23, 26, 0.1);
+  --heat-cell-surface: linear-gradient(251deg, #FFFFFF 58%, #F8F9FA);
+  --heat-cell-empty: #FAFBFC;
+  --problem-card-surface: #FFFFFF;
+  --label-halo-color: var(--color-surface);
+  /* Край бейджа тона тише: текст тона на нём проходит AA (V-40) */
+  --tone-glow: 18%;
+  --chart-grid: rgba(22, 23, 26, 0.08);
+  --chart-line-neutral: #A9ADB6;
 }

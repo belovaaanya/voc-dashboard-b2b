@@ -143,7 +143,7 @@
 
 .chart-line--default,
 .chart-line--previous {
-  stroke: var(--color-neutral);
+  stroke: var(--chart-line-neutral);
 }
 
 .chart-zones__stop--above {
@@ -151,11 +151,16 @@
 }
 
 .chart-zones__stop--in-plan {
-  stop-color: var(--color-neutral);
+  stop-color: var(--chart-line-neutral);
 }
 
 .chart-zones__stop--below {
   stop-color: var(--color-negative);
+}
+
+/* J-72: линия в коридоре не светится — свечение несёт смысл тона, у нейтрального его нет */
+.chart-zones--glow .chart-zones__stop--in-plan {
+  stop-opacity: 0;
 }
 
 /* Свечение — та же линия тем же градиентом, размытая и приглушённая: светится своим тоном каждый участок */
@@ -173,13 +178,13 @@
 
 /* Мост через пропуск — точками, чтобы не спутать с пунктиром прошлого периода (D-54) */
 .chart-line--gap {
-  stroke: var(--color-neutral);
+  stroke: var(--chart-line-neutral);
   stroke-dasharray: 0 var(--space-2);
 }
 
 /* Точка — мелкая, цвета своей зоны, как в макете; мишень для мыши — прозрачный столбец интервала */
 .chart-point {
-  color: var(--color-neutral);
+  color: var(--chart-line-neutral);
   fill: currentColor;
   cursor: pointer;
 }
@@ -201,7 +206,7 @@
 .chart-point-label {
   font: var(--type-axis);
   paint-order: stroke;
-  stroke: var(--color-bg);
+  stroke: var(--label-halo-color);
   stroke-width: var(--label-halo);
   stroke-linejoin: round;
   pointer-events: none;

@@ -198,8 +198,9 @@ export function zoneStops(top, bottom, height) {
     .map(([y, zone]) => ({ offset: offset(y), zone }));
 }
 
-function appendZoneGradient(defs, id, plot, top, bottom) {
-  const gradient = svgNode('linearGradient', 'chart-zones', { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: plot.height });
+/* J-72: у свечения свой градиент той же разметки — в коридоре он прозрачный: светятся только зелёный и красный участки */
+function appendZoneGradient(defs, id, plot, top, bottom, modifier = '') {
+  const gradient = svgNode('linearGradient', `chart-zones${modifier}`, { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: plot.height });
   for (const { offset, zone } of zoneStops(top, bottom, plot.height)) {
     gradient.append(svgNode('stop', `chart-zones__stop chart-zones__stop--${zone}`, { offset }));
   }
@@ -222,13 +223,14 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   appendClip(defs, ids.above, plot, { y: -PLOT_BLEED, height: top + PLOT_BLEED });
   appendClip(defs, ids.below, plot, { y: bottom, height: plot.height - bottom + PLOT_BLEED });
   appendZoneGradient(defs, ids.zones, plot, top, bottom);
+  appendZoneGradient(defs, ids.glow, plot, top, bottom, ' chart-zones--glow');
   appendGradient(defs, ids.fillAbove, 'positive', { strong: Math.min(highest, top), clear: top });
   appendGradient(defs, ids.fillBelow, 'negative', { strong: Math.max(lowest, bottom), clear: bottom });
 
   appendPathGroup(group, areaPaths(points, top), 'chart-area', { ...clipped(ids.above), ...filled(ids.fillAbove) });
   appendPathGroup(group, areaPaths(points, bottom), 'chart-area', { ...clipped(ids.below), ...filled(ids.fillBelow) });
   const lines = linePaths(points);
-  appendPathGroup(group, lines, 'chart-line chart-line--glow', stroked(ids.zones));
+  appendPathGroup(group, lines, 'chart-line chart-line--glow', stroked(ids.glow));
   appendPathGroup(group, lines, 'chart-line chart-line--zones', stroked(ids.zones));
 }
 
@@ -492,7 +494,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
-  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'fillAbove', 'fillBelow', 'volume'].map((name) => [name, `${prefix}-${name}`]));
+  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'glow', 'fillAbove', 'fillBelow', 'volume'].map((name) => [name, `${prefix}-${name}`]));
   const bled = { y: -PLOT_BLEED, height: plot.height + PLOT_BLEED * 2 };
   appendClip(defs, ids.series, plot, bled);
   appendClip(defs, ids.marks, plot, { y: -MARGIN.top, height: plot.height + MARGIN.top + PLOT_BLEED, sideBleed: PLOT_BLEED });
