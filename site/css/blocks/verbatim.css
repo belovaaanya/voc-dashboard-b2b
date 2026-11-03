@@ -23,7 +23,8 @@
   min-height: var(--verbatim-card-height);
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-2);
+  /* J-63: поле не меньше радиуса плитки — текст не заходит в скруглённый угол */
+  padding: var(--space-3);
   border: var(--hairline) solid color-mix(in srgb, var(--tone) var(--verbatim-rim), transparent);
   border-radius: var(--radius-problem-card);
   /* Тон проступает у верхнего края и гаснет к низу: рамка тише, карточка не выглядит залитой (J-08) */

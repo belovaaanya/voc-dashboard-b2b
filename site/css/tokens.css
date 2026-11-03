@@ -241,9 +241,9 @@
 
   /* Радиусы */
   --radius-card: 20px;
-  --radius-card-nested: 8px;
   --radius-problem-card: 12px;
-  --radius-control: 10px;
+  /* Строки, подложки, поля внутри карточки и окна — один уровень вложенности, один радиус (J-63: было 10) */
+  --radius-control: 8px;
   /* Окно и подсказка скруглены меньше карточки и больше контролов внутри: радиусы вложенных слоёв убывают */
   --radius-popover: 16px;
   --radius-tooltip: 12px;
@@ -278,6 +278,9 @@
   --heatmap-sticky-share: 60%;
   --heatmap-sticky-fill: color-mix(in srgb, var(--color-surface) var(--heatmap-sticky-share), var(--color-bg));
   --verbatim-card-height: 141px;
+
+  /* Недоступный контрол — весь элемент тише, без своих цветов текста и фона (ui-system §4) */
+  --disabled-opacity: 0.3;
 
   /* Прочее */
   --focus-ring: 2px;

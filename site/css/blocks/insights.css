@@ -62,13 +62,6 @@
   font: var(--type-caption);
 }
 
-.insight-kind:disabled {
-  background: transparent;
-  box-shadow: none;
-  color: var(--color-text-tertiary);
-  cursor: default;
-}
-
 /* Высоту строки задаёт левая колонка (D-55): список, не влезающий в неё, прокручивается сам */
 .insight-list {
   display: flex;

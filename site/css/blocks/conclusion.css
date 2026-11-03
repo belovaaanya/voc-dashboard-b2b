@@ -22,6 +22,8 @@
   gap: var(--space-3);
   min-width: 0;
   min-height: var(--space-8);
+  /* J-63: рамка наведения не касается иконки и текста — поле как у строки ленты событий */
+  padding: var(--space-1) var(--space-2);
   border: var(--divider-width) solid transparent;
   border-radius: var(--radius-control);
 }
@@ -84,6 +86,13 @@
 
 .summary-insight--llm {
   margin: 0;
+}
+
+/* J-63: источник в шапке — подсказка, как подпись шапки `card__note`, а не текст вывода */
+.summary-source {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  white-space: nowrap;
 }
 
 /* Источник вывода — служебная подпись, тише текста вывода (R-46) */

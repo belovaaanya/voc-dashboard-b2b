@@ -123,8 +123,9 @@ Styrene A LC, заголовки блоков (`--type-title`) — Styrene B LC,
   контрол несёт тень внутрь `--control-raised-edge`, наведённая ячейка heatmap —
   свечение тона.
 - **Радиусы убывают внутрь**: карточка `--radius-card`, окно `--radius-popover`,
-  подсказка `--radius-tooltip`, строки и поля `--radius-control`, вложенные
-  карточки `--radius-card-nested`; кнопки, чипы и табы — `--radius-pill`.
+  подсказка и вложенная карточка `--radius-tooltip`, `--radius-problem-card`,
+  строки, подложки и поля `--radius-control` (`8`, `J-63`); кнопки, чипы
+  и табы — `--radius-pill`.
 - **Контролы на карточке** (`J-08`, `J-15` — по макету): поля и дорожки
   переключателей — `--control-surface` в рамке `--color-control-border`; кнопки,
   чипы фильтров, выбранная дата и сброс поиска — тёмная подложка `--control-raised`
