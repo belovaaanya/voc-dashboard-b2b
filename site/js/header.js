@@ -18,6 +18,7 @@ import { bindPopover } from './popover.js';
 import { periodPicker } from './components/period-picker.js';
 import { copyButton } from './components/copy-button.js';
 import { dataImportControl } from './data-import.js';
+import { appUpdateControl } from './app-update.js';
 import { segmented } from './components/segmented.js';
 import { triggerChoices } from './components/trigger-choices.js';
 
@@ -243,6 +244,9 @@ export function renderHeader(host, context) {
   } = context;
 
   const head = element('header', 'shell-head');
+  /* Новая версия приложения — строкой над шапкой: в строке фильтров на 1280 места нет, а появляется она редко */
+  const appUpdate = appUpdateControl();
+  if (appUpdate) head.append(appUpdate);
 
   const bar = element('div', 'shell-head__bar');
   bar.append(renderChannels(channels, state, label, onChannelChange));

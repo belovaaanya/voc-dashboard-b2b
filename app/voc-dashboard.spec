@@ -7,7 +7,9 @@ from pathlib import Path
 ROOT = Path(SPECPATH).parent
 SITE = ROOT / "site"
 # site/data — результат локальной сборки, в нём может лежать реальная выгрузка: в приложение он не попадает.
+# download.html — страница скачивания для Pages, приложению она не нужна.
 EXCLUDED = {SITE / "data"}
+EXCLUDED_FILES = {SITE / "download.html"}
 
 
 def site_files():
@@ -22,13 +24,15 @@ def site_files():
 datas = [
     (str(path), str(path.parent.relative_to(ROOT)))
     for path in sorted(site_files())
-    if path.is_file() and not any(parent in EXCLUDED for parent in path.parents)
+    if path.is_file() and path not in EXCLUDED_FILES and not any(parent in EXCLUDED for parent in path.parents)
 ]
 
 analysis = Analysis(
     [str(ROOT / "app" / "voc_desktop.py")],
     pathex=[str(ROOT / "tools"), str(ROOT / "app")],
     datas=datas,
+    # build_config пишет workflow перед сборкой; без него отзывы выключены.
+    hiddenimports=["truststore", "build_config"],
     excludes=["openpyxl", "tkinter"],
 )
 pyz = PYZ(analysis.pure)

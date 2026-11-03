@@ -9,8 +9,9 @@ __pycache__/
 .venv-app/
 venv/
 
-# сборка PyInstaller десктопного приложения
+# сборка PyInstaller десктопного приложения; build_config.py пишет workflow
 build/
+app/build_config.py
 
 node_modules/
 dist/

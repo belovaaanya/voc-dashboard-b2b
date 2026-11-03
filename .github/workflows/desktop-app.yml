@@ -2,6 +2,8 @@ name: Desktop app
 
 # Сборка десктопного приложения (docs/desktop-app.md): Windows .exe и macOS .app.
 # Данных в сборке нет — продакт загружает CSV сам; site/data в checkout отсутствует.
+# Тег desktop-vX.Y.Z — релиз: версия X.Y.Z в сборке и архивы в GitHub Releases, откуда
+# их берут страница скачивания и автообновление. Запуск кнопкой — dev-сборка в artifacts.
 on:
   workflow_dispatch:
   push:
@@ -16,6 +18,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -27,6 +30,25 @@ jobs:
 
       # Импорт CSV обязан собирать тот же JSON, что xlsx: проверяется до сборки приложения
       - run: python tools/test_csv_import.py
+      - run: python app/test_app_services.py
+
+      # Версия из тега и адрес приёмника отзывов (переменная репозитория FEEDBACK_URL) — только в сборку, не в git
+      - name: Версия и настройки сборки
+        shell: python
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          FEEDBACK_URL: ${{ vars.FEEDBACK_URL }}
+        run: |
+          import os, re
+          tag = os.environ["TAG"]
+          match = re.fullmatch(r"desktop-v(\d+\.\d+\.\d+)", tag)
+          if tag and not match:
+              raise SystemExit(f"тег {tag!r}: ожидается desktop-vX.Y.Z")
+          if match:
+              with open("app/version.py", "w", encoding="utf-8") as file:
+                  file.write(f'VERSION = "{match.group(1)}"\n')
+          with open("app/build_config.py", "w", encoding="utf-8") as file:
+              file.write(f"FEEDBACK_URL = {os.environ['FEEDBACK_URL']!r}\n")
 
       - run: pyinstaller --noconfirm app/voc-dashboard.spec
 
@@ -43,3 +65,29 @@ jobs:
           name: VOC-Dashboard-${{ runner.os }}
           path: dist/VOC-Dashboard-*.zip
           retention-days: 30
+
+  # Релиз — только когда собраны обе ОС: автообновление не должно найти релиз без своего архива
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Релиз GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        # Повторный запуск того же тега заменяет архивы, а не падает на существующем релизе
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/VOC-Dashboard-macOS.zip dist/VOC-Dashboard-Windows.zip --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/VOC-Dashboard-macOS.zip dist/VOC-Dashboard-Windows.zip \
+              --repo "$GITHUB_REPOSITORY" --title "VOC Dashboard ${TAG#desktop-v}" --generate-notes --latest
+          fi

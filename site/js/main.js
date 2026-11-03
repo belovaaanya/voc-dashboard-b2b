@@ -24,6 +24,7 @@ import { tally } from './blocks/tally.js';
 import { channelDimensions, channelsOf, metricSegments, servableFilters } from './dimensions.js';
 import { periodFromState } from './controls.js';
 import { renderHeader } from './header.js';
+import { mountFeedback } from './feedback.js';
 import { dashboardRows } from './cashback.js';
 import { normalizeDetailEvent } from './detail-event.js';
 import { createLabels } from './labels.js';
@@ -329,6 +330,8 @@ function main() {
 
       renderSafely(readState());
       onStateChange((state) => renderSafely(state));
+      /* Обратная связь — только в десктопном приложении; страница не ждёт ответа приложения */
+      mountFeedback(document.querySelector('.page'), source.manifest);
     })
     .catch((error) => {
       /* Шапка тоже строится из данных, поэтому при их отсутствии несёт только диагностику */

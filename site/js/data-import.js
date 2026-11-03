@@ -1,7 +1,8 @@
 /*
-  Загрузка CSV в десктопном приложении (docs/desktop-app.md). Кнопка появляется,
-  только если сервер страницы отвечает на `api/data` — это делает лишь сервер
-  приложения; на Pages и в `start.sh` шапка прежняя.
+  Загрузка CSV в десктопном приложении (docs/desktop-app.md): с компьютера или
+  вложениями страницы Confluence. Кнопка появляется, только если сервер страницы
+  отвечает на `api/data` — это делает лишь сервер приложения; на Pages и в
+  `start.sh` шапка прежняя.
 
   Узел один на страницу: шапка перерисовывается на каждый фильтр, а открытое окно
   загрузки и идущая сборка не должны сбрасываться.
@@ -10,30 +11,21 @@
 import { element } from './dom.js';
 import { formatBuildTime } from './format.js';
 import { bindPopover } from './popover.js';
+import { appState, isLocalHost, postJson, request } from './desktop.js';
+
+export { isLocalHost };
 
 const API_DATA = 'api/data';
 const API_IMPORT = 'api/data/import';
 const API_REMOVE = 'api/data/remove';
-const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost']);
+const API_CONFLUENCE = 'api/data/confluence';
 const CONFIRM_MS = 4000;
 
 let control = null;
 
-export function isLocalHost(hostname) {
-  return LOCAL_HOSTS.has(hostname);
-}
-
 /* Имена и размеры файлов тела запроса: имена кириллические, поэтому заголовок — в URI-кодировке */
 export function importHeader(files) {
   return encodeURIComponent(JSON.stringify(files.map((file) => ({ name: file.name, size: file.size }))));
-}
-
-async function request(url, options) {
-  const response = await fetch(url, { cache: 'no-store', ...options });
-  const body = await response.json().catch(() => ({}));
-  if (response.status === 422 && Array.isArray(body.errors)) return { failed: true, errors: body.errors };
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  return body;
 }
 
 /* Новый период выгрузки выбирается по умолчанию только в адресе без параметров (README, «Данные») */
@@ -87,6 +79,20 @@ function renderStatus(status, { text, items = [], action = null }) {
   if (action) status.append(action);
 }
 
+function field(label, input) {
+  const wrap = element('label', 'control-popover__field');
+  wrap.append(element('span', 'control-popover__field-label', label), input);
+  return wrap;
+}
+
+function textInput(type, autocomplete) {
+  const input = element('input', 'data-import__input');
+  input.type = type;
+  input.autocomplete = autocomplete;
+  input.spellcheck = false;
+  return input;
+}
+
 function buildControl() {
   const item = element('div', 'shell-head__action data-import__item');
   item.hidden = true;
@@ -98,8 +104,7 @@ function buildControl() {
   panel.id = 'data-import-popover';
   panel.setAttribute('aria-label', 'Обновить данные');
   panel.append(element('h2', 'control-popover__title', 'Обновить данные'));
-  panel.append(element('p', 'data-import__lead',
-    'Выберите CSV листов выгрузки: имя файла — имя листа. Лист с тем же именем заменится, остальные останутся.'));
+  panel.append(element('p', 'data-import__lead', 'Лист с тем же именем заменится, остальные останутся.'));
 
   const list = element('ul', 'data-import__sheets');
   list.setAttribute('aria-label', 'Загруженные листы');
@@ -116,8 +121,44 @@ function buildControl() {
   const pick = element('button', 'control-popover__apply', 'Выбрать CSV');
   pick.type = 'button';
   pick.addEventListener('click', () => input.click());
-  const actions = element('div', 'control-popover__actions');
-  actions.append(pick, input);
+  const fromDisk = element('section', 'data-import__source');
+  fromDisk.append(
+    element('h3', 'control-popover__subtitle', 'С компьютера'),
+    element('p', 'data-import__note', 'CSV листов выгрузки: имя файла — имя листа, буква в букву.'),
+  );
+  const diskActions = element('div', 'control-popover__actions');
+  diskActions.append(pick, input);
+  fromDisk.append(diskActions);
+
+  /* Confluence: ссылка, почта и токен помнятся в приложении; токен в окно не возвращается */
+  const pageUrl = textInput('url', 'url');
+  pageUrl.placeholder = 'https://confluence…/pages/viewpage.action?pageId=…';
+  const login = textInput('email', 'username');
+  const token = textInput('password', 'current-password');
+  const fetchPage = element('button', 'control-popover__apply', 'Загрузить из Confluence');
+  fetchPage.type = 'button';
+  const fromWiki = element('section', 'data-import__source');
+  fromWiki.hidden = true;
+  fromWiki.append(
+    element('h3', 'control-popover__subtitle', 'Из Confluence'),
+    element('p', 'data-import__note', 'Загрузятся все вложения .csv страницы. Нужен включённый VPN.'),
+    field('Ссылка на страницу', pageUrl),
+    field('Почта', login),
+    field('Токен', token),
+  );
+  const wikiActions = element('div', 'control-popover__actions');
+  wikiActions.append(fetchPage);
+  fromWiki.append(wikiActions);
+  const version = element('p', 'data-import__version');
+  version.hidden = true;
+
+  const showConfluence = (settings) => {
+    if (!settings) return;
+    pageUrl.value = settings.url ?? '';
+    login.value = settings.login ?? '';
+    token.value = '';
+    token.placeholder = settings.has_token ? 'Сохранён — введите, чтобы заменить' : '';
+  };
 
   /* Последний известный список: после отказа строки рисуются заново и «Точно убрать» не остаётся взведённым */
   let sheets = [];
@@ -128,6 +169,7 @@ function buildControl() {
 
   const busy = (on) => {
     pick.disabled = on;
+    fetchPage.disabled = on;
     panel.setAttribute('aria-busy', String(on));
     for (const button of list.querySelectorAll('button')) button.disabled = on;
   };
@@ -139,6 +181,7 @@ function buildControl() {
       return;
     }
     showSheets(result.sheets ?? []);
+    showConfluence(result.confluence);
     if (!result.warnings?.length) {
       reloadClean();
       return;
@@ -182,7 +225,15 @@ function buildControl() {
     }));
   });
 
-  panel.append(list, actions, status);
+  fetchPage.addEventListener('click', async () => {
+    await run('Загружаем вложения из Confluence…', 'Данные обновлены.', () => postJson(API_CONFLUENCE, {
+      url: pageUrl.value,
+      login: login.value,
+      token: token.value || null,
+    }));
+  });
+
+  panel.append(list, fromDisk, fromWiki, status, version);
   item.append(trigger, panel);
   bindPopover(item, trigger, panel);
   /* У правого края окно раскрывается влево; если слева ему не хватает места — вправо */
@@ -197,6 +248,14 @@ function buildControl() {
     showSheets(body.sheets);
     item.hidden = false;
   }).catch(() => {});
+  /* Прежняя сборка приложения не знает `api/app`: тогда раздела Confluence нет, загрузка с компьютера работает */
+  appState().then((state) => {
+    if (!state) return;
+    showConfluence(state.confluence);
+    fromWiki.hidden = false;
+    version.textContent = `Версия приложения: ${state.version}`;
+    version.hidden = false;
+  });
   return item;
 }
 

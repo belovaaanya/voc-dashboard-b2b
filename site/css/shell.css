@@ -575,6 +575,113 @@ body {
   color: var(--color-text-strong);
 }
 
+/* Новая версия приложения — строка над шапкой (docs/desktop-app.md, «Обновления») */
+.app-update {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: var(--divider-width) solid var(--color-control-border);
+  border-radius: var(--radius-control);
+  background: var(--control-raised);
+  color: var(--color-text-strong);
+  font: var(--type-caption);
+}
+
+.app-update[hidden] {
+  display: none;
+}
+
+.app-update__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.app-update__install {
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-3);
+  border: var(--divider-width) solid var(--color-text-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-text-strong);
+  color: var(--color-on-accent);
+  font: var(--type-caption-strong);
+  cursor: pointer;
+}
+
+/* Подвал: обратная связь из приложения */
+.page-footer {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-4) var(--space-8);
+}
+
+.feedback {
+  position: absolute;
+  z-index: 10;
+  bottom: calc(100% - var(--space-2));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: calc(var(--space-10) * 11);
+  padding: var(--space-4);
+  border-radius: var(--radius-popover);
+  font: var(--type-caption);
+}
+
+.feedback[hidden] {
+  display: none;
+}
+
+.feedback__comment,
+.data-import__input {
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-2);
+  border: var(--divider-width) solid var(--glass-edge);
+  border-radius: var(--radius-control);
+  background: var(--glass-control);
+  color: var(--color-text-strong);
+  font: var(--type-caption);
+}
+
+.feedback__comment {
+  resize: vertical;
+}
+
+.feedback__preview summary {
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.feedback__preview-list {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.feedback__preview-note,
+.feedback__status,
+.data-import__note,
+.data-import__version {
+  margin: 0;
+  color: var(--color-text-tertiary);
+}
+
+.data-import__source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--hairline) solid var(--glass-edge);
+}
+
+.data-import__source[hidden],
+.data-import__version[hidden] {
+  display: none;
+}
+
 /* Popover раскрывается влево от правого края кнопки, как «Как считается» */
 .control-popover.data-import {
   inset-inline-start: auto;
@@ -603,7 +710,7 @@ body {
 }
 
 .data-import__sheets {
-  max-height: calc(var(--space-10) * 6);
+  max-height: calc(var(--space-10) * 4);
   overflow-y: auto;
 }
 
