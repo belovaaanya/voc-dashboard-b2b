@@ -538,6 +538,134 @@ body {
   margin-inline-end: 0;
 }
 
+.shell-head__action[hidden] {
+  display: none;
+}
+
+/* J-75: загрузка CSV в десктопном приложении — справа в строке шапки, перед темой; вид кнопки темы с подписью */
+.shell-head__bar > .data-import__item {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+.data-import__item:not([hidden]) + .theme-toggle {
+  margin-inline-start: 0;
+}
+
+.data-import__trigger {
+  display: inline-flex;
+  align-items: center;
+  height: var(--space-8);
+  padding: 0 var(--space-3);
+  border: var(--divider-width) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.data-import__trigger:hover,
+.data-import__trigger:focus-visible,
+.data-import__trigger[aria-expanded='true'] {
+  border-color: var(--color-border-strong);
+  background: var(--control-raised-hover);
+  color: var(--color-text-strong);
+}
+
+/* Popover раскрывается влево от правого края кнопки, как «Как считается» */
+.control-popover.data-import {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  width: calc(var(--space-10) * 9);
+}
+
+.control-popover.data-import--start {
+  inset-inline: 0 auto;
+}
+
+.data-import__lead,
+.data-import__status-text {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.data-import__sheets,
+.data-import__issues {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.data-import__sheets {
+  max-height: calc(var(--space-10) * 6);
+  overflow-y: auto;
+}
+
+.data-import__sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--glass-control);
+}
+
+.data-import__name {
+  overflow: hidden;
+  color: var(--color-text-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-import__time,
+.data-import__empty {
+  color: var(--color-text-tertiary);
+}
+
+.data-import__remove {
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.data-import__remove:hover,
+.data-import__remove[data-confirm='true'] {
+  color: var(--color-negative-ink);
+}
+
+.data-import__issues {
+  padding-inline-start: var(--space-4);
+  list-style: disc;
+  color: var(--color-text-secondary);
+}
+
+.data-import__status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.data-import__status[hidden] {
+  display: none;
+}
+
+/* Прозрачность недоступного — общее правило :disabled (J-63); здесь только курсор идущей сборки */
+.data-import :disabled {
+  cursor: progress;
+}
+
 /* Кнопка стоит в конце строки: popover раскрывается влево от её правого края и не уходит за страницу на 1200.
    Двойной класс — правило стоит выше общего .control-popover и иначе проиграло бы ему порядком */
 .control-popover.method-popover {

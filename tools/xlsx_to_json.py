@@ -18,6 +18,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import re
 import sys
 from datetime import date, datetime, timedelta, timezone
@@ -253,6 +254,47 @@ def clean_stale(directory: Path, roles: list[str], keep: set[str]) -> list[str]:
     return removed
 
 
+def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, source_name: str, *, local=False):
+    """JSON сайта и манифест в `out`; прежние версии своих файлов удаляются. Общий для CLI и приложения."""
+    out.mkdir(parents=True, exist_ok=True)
+    ratings = build_ratings(extract)
+    verbatim = build_verbatim(extract)
+    reference = build_reference(extract, unmapped)
+
+    files = [
+        write_hashed(out, "ratings", ratings),
+        write_hashed(out, "verbatim", verbatim),
+        write_hashed(out, "reference", reference),
+    ]
+    assert [file["role"] for file in files] == ROLES
+    files[0]["rows"] = len(ratings)
+    files[1]["rows"] = len(verbatim["items"])
+    files[2]["rows"] = sum(len(mapping) for mapping in reference["operations"].values())
+
+    dates = sorted(rating.appeal_date for rating in extract.ratings if rating.mark is not None)
+    manifest = {
+        "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "source": source_name,
+        "period": {
+            "from": dates[0].isoformat(),
+            "to": dates[-1].isoformat(),
+            **default_periods(dates[-1]),
+        },
+        "channels": extract.channels,
+        **({"import_profile": "local", "import_warnings": extract.import_warnings} if local else {}),
+        "unmapped_operations": [
+            {"channel": channel, "operation": trigger} for channel, trigger in sorted(unmapped)
+        ],
+        "files": files,
+    }
+    # manifest.json без хэша в имени: по нему страница узнаёт имена остальных
+    # файлов и дату актуальности данных (D-35, D-36).
+    # Через временный файл: страница не прочтёт манифест, записанный наполовину.
+    (out / "manifest.json.tmp").write_bytes(dump(manifest))
+    os.replace(out / "manifest.json.tmp", out / "manifest.json")
+    return files, clean_stale(out, ROLES, {file["name"] for file in files})
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
@@ -305,46 +347,11 @@ def main() -> int:
     if not any(rating.role for rating in extract.ratings):
         print(f"роль: в листах оценок нет значений {ROLE_COLUMN} — фильтр «Роли» скрыт (R-31)")
 
-    arguments.out.mkdir(parents=True, exist_ok=True)
-    ratings = build_ratings(extract)
-    verbatim = build_verbatim(extract)
     try:
-        reference = build_reference(extract, unmapped)
+        files, stale = write_data(extract, unmapped, arguments.out, arguments.source.name, local=arguments.local)
     except ConversionError as error:
         print(str(error), file=sys.stderr)
         return 1
-
-    files = [
-        write_hashed(arguments.out, "ratings", ratings),
-        write_hashed(arguments.out, "verbatim", verbatim),
-        write_hashed(arguments.out, "reference", reference),
-    ]
-    assert [file["role"] for file in files] == ROLES
-    files[0]["rows"] = len(ratings)
-    files[1]["rows"] = len(verbatim["items"])
-    files[2]["rows"] = sum(len(mapping) for mapping in reference["operations"].values())
-
-    dates = sorted(rating.appeal_date for rating in extract.ratings if rating.mark is not None)
-    manifest = {
-        "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-        "source": arguments.source.name,
-        "period": {
-            "from": dates[0].isoformat(),
-            "to": dates[-1].isoformat(),
-            **default_periods(dates[-1]),
-        },
-        "channels": extract.channels,
-        **({"import_profile": "local", "import_warnings": extract.import_warnings} if arguments.local else {}),
-        "unmapped_operations": [
-            {"channel": channel, "operation": trigger} for channel, trigger in sorted(unmapped)
-        ],
-        "files": files,
-    }
-    # manifest.json без хэша в имени: по нему страница узнаёт имена остальных
-    # файлов и дату актуальности данных (D-35, D-36).
-    (arguments.out / "manifest.json").write_bytes(dump(manifest))
-
-    stale = clean_stale(arguments.out, ROLES, {file["name"] for file in files})
     if stale:
         print(f"удалены прежние версии: {', '.join(stale)}")
 

@@ -23,6 +23,7 @@
 | [docs/data-model.md](docs/data-model.md) | Структура выгрузки, что из чего считается, подводные камни |
 | [docs/ui-shell.md](docs/ui-shell.md) | Каркас UI: токены, сетка, слой загрузки, служебные состояния, состояние в URL |
 | [docs/anomaly-table.md](docs/anomaly-table.md) | Таблица дневных аномалий VOC и частотности на вход агенту инсайтов |
+| [docs/desktop-app.md](docs/desktop-app.md) | Десктопное приложение: загрузка CSV по листам, сборка для macOS и Windows |
 | [docs/figma-sources.md](docs/figma-sources.md) | Node ID, доступы, как перечитать макет |
 | [docs/slice-gate.md](docs/slice-gate.md) | Проверка в конце каждого слайса |
 | [AGENTS.md](AGENTS.md) | Общие правила для Codex, Claude Code и других агентов |
@@ -146,6 +147,20 @@ node tools/visual_audit.mjs         # снимки и проверки вёрс�
 В `data/` попадает **только синтетика**: репозиторий публичный, а `xlsx`
 версионируется — реальная выгрузка, попавшая в историю, необратима
 ([data-model §8](docs/data-model.md#8-репозиторий-публичный)).
+
+---
+
+## Десктопное приложение
+
+Для продакта без Python и терминала: окно с дашбордом и кнопка «Обновить
+данные», которая принимает CSV по листам книги (имя файла — имя листа) и
+пересобирает дашборд тем же конвейером. Данных в сборке нет. Сборка — workflow
+**Desktop app** (Windows и macOS) или локально `pyinstaller app/voc-dashboard.spec`;
+подробно — [docs/desktop-app.md](docs/desktop-app.md).
+
+```bash
+python3 app/voc_desktop.py --browser   # то же приложение в браузере, без сборки
+```
 
 ---
 

@@ -105,7 +105,8 @@ test('J-69 кнопка темы: переключает, помнит выбо�
 
 test('J-69 кнопка — справа в строке шапки, последней', () => {
   const header = read('site/js/header.js');
-  assert.match(header, /renderFilters\(dimensions, state, label, onFilterChange, reference\),\s*\/\*[^*]*\*\/\s*themeToggle\(\),\s*\);/);
+  /* J-75: перед темой может стоять «Обновить данные» десктопного приложения — тема всё равно последняя */
+  assert.match(header, /renderFilters\(dimensions, state, label, onFilterChange, reference\),\s*\);\s*(?:\/\*[^*]*\*\/\s*)?const dataImport = dataImportControl\(\);\s*if \(dataImport\) bar\.append\(dataImport\);\s*\/\*[^*]*\*\/\s*bar\.append\(themeToggle\(\)\);/);
   assert.match(read('site/css/shell.css'), /\.theme-toggle \{[^}]*margin-inline-start: auto;/);
 });
 

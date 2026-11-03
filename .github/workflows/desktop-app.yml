@@ -1,0 +1,45 @@
+name: Desktop app
+
+# Сборка десктопного приложения (docs/desktop-app.md): Windows .exe и macOS .app.
+# Данных в сборке нет — продакт загружает CSV сам; site/data в checkout отсутствует.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['desktop-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - run: pip install -r tools/requirements.txt -r app/requirements.txt
+
+      # Импорт CSV обязан собирать тот же JSON, что xlsx: проверяется до сборки приложения
+      - run: python tools/test_csv_import.py
+
+      - run: pyinstaller --noconfirm app/voc-dashboard.spec
+
+      - name: Упаковка macOS
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent "dist/VOC Dashboard.app" "dist/VOC-Dashboard-macOS.zip"
+
+      - name: Упаковка Windows
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path "dist/VOC Dashboard.exe" -DestinationPath "dist/VOC-Dashboard-Windows.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VOC-Dashboard-${{ runner.os }}
+          path: dist/VOC-Dashboard-*.zip
+          retention-days: 30

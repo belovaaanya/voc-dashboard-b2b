@@ -838,6 +838,26 @@ def run(extract: Extract, checks: list[tuple[str, object]], *, safe_report=False
     return failed
 
 
+def import_warnings(extract: Extract, *, local=False) -> list[str]:
+    """Коды предупреждений импорта; в профиле `--local` они не роняют сборку."""
+    codes = list(extract.import_warnings)
+    if local:
+        for code, check in (("import-extra-segment", lambda e: any(r.segment not in SEGMENTS + ["", "нет пина"] for r in e.ratings)),
+                            ("import-extra-os", check_device_os), ("import-unmapped", check_dictionary_join)):
+            if check(extract):
+                codes.append(code)
+    return codes
+
+
+def extract_checks(*, local=False) -> list[tuple[str, object]]:
+    """Блокирующие проверки выгрузки; профиль `--local` переводит разрезы из данных в предупреждения."""
+    if not local:
+        return EXTRACT_CHECKS
+    return [(code, (lambda e: check_required_fields(e, local=True)) if code == "required-fields"
+             else (lambda e: check_plan_rows(e, local=True)) if code == "plan-rows" else check)
+            for code, check in EXTRACT_CHECKS if code not in {"unmapped-trigger", "device-os"}]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
@@ -876,17 +896,9 @@ def main() -> int:
         print(f"{arguments.source}: {len(extract.ratings)} оценок, каналы {extract.channels}")
 
     print("\n-- выгрузка --")
-    checks = EXTRACT_CHECKS
-    for code in extract.import_warnings:
+    for code in import_warnings(extract, local=arguments.local):
         print(f"ПРЕДУПРЕЖДЕНИЕ  {code}")
-    if arguments.local:
-        for code, check in (("import-extra-segment", lambda e: any(r.segment not in SEGMENTS + ["", "нет пина"] for r in e.ratings)),
-                            ("import-extra-os", check_device_os), ("import-unmapped", check_dictionary_join)):
-            if check(extract):
-                print(f"ПРЕДУПРЕЖДЕНИЕ  {code}")
-        checks = [(code, (lambda e: check_required_fields(e, local=True)) if code == "required-fields"
-                   else (lambda e: check_plan_rows(e, local=True)) if code == "plan-rows" else check)
-                  for code, check in EXTRACT_CHECKS if code not in {"unmapped-trigger", "device-os"}]
+    checks = extract_checks(local=arguments.local)
     failed = run(extract, checks, safe_report=arguments.safe_report)
     if arguments.sample:
         print("\n-- сэмпл (data-model §9) --")

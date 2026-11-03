@@ -17,6 +17,7 @@ import { methodologyItems } from './methodology.js';
 import { bindPopover } from './popover.js';
 import { periodPicker } from './components/period-picker.js';
 import { copyButton } from './components/copy-button.js';
+import { dataImportControl } from './data-import.js';
 import { segmented } from './components/segmented.js';
 import { triggerChoices } from './components/trigger-choices.js';
 
@@ -249,9 +250,13 @@ export function renderHeader(host, context) {
   bar.append(
     renderPeriod(period, manifest.period, onPeriodChange),
     renderFilters(dimensions, state, label, onFilterChange, reference),
-    /* J-69: переключатель темы — справа в строке шапки */
-    themeToggle(),
   );
+  /* J-75: загрузка CSV — только в десктопном приложении, справа в строке шапки перед темой:
+     в служебной строке места нет, она переносилась бы на вторую строку */
+  const dataImport = dataImportControl();
+  if (dataImport) bar.append(dataImport);
+  /* J-69: переключатель темы — справа в строке шапки */
+  bar.append(themeToggle());
   head.append(bar);
 
   const meta = element('div', 'shell-head__meta');

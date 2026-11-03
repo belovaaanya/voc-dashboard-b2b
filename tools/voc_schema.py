@@ -269,7 +269,7 @@ def as_date(value: object) -> date | None:
             return parsed.date() if isinstance(parsed, datetime) else parsed
         except ValueError:
             pass
-    for pattern in ("%d.%m.%Y %H:%M:%S", "%d.%m.%Y"):
+    for pattern in ("%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M", "%d.%m.%Y"):
         try:
             return datetime.strptime(" ".join(text.split()), pattern).date()
         except ValueError:
@@ -296,7 +296,8 @@ def as_datetime(value: object) -> datetime | None:
         return datetime.fromisoformat(text).replace(tzinfo=None)
     except ValueError:
         pass
-    for pattern in ("%d.%m.%Y %H:%M:%S.%f", "%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M"):
+    # Дата без времени — полночь, как ячейка-дата xlsx (CSV пишет её `дд.мм.гггг`).
+    for pattern in ("%d.%m.%Y %H:%M:%S.%f", "%d.%m.%Y %H:%M:%S", "%d.%m.%Y %H:%M", "%d.%m.%Y"):
         try:
             return datetime.strptime(text, pattern)
         except ValueError:
@@ -361,6 +362,14 @@ def load(path: str | Path, *, local=False) -> Extract:
     from openpyxl import load_workbook
 
     workbook = load_workbook(path, read_only=True, data_only=True)
+    try:
+        return read_extract(workbook, local=local)
+    finally:
+        workbook.close()
+
+
+def read_extract(workbook, *, local=False) -> Extract:
+    """Книга — всё, у чего есть `worksheets` с `title` и `iter_rows` как у openpyxl (xlsx или CSV по листам)."""
     ratings: list[Rating] = []
     dictionaries: dict[str, dict[str, tuple[str, str]]] = {}
     plan: list[PlanRow] = []
@@ -368,10 +377,7 @@ def load(path: str | Path, *, local=False) -> Extract:
     insights: list[InsightRow] = []
     events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: []}
 
-    try:
-        _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events)
-    finally:
-        workbook.close()
+    _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events)
     if not ratings:
         raise SchemaError("в выгрузке нет ни одного листа оценок")
     extract = Extract(ratings, dictionaries, plan, labels, insights,
@@ -529,10 +535,11 @@ def _read_ratings(sheet, positions):
 def _read_dictionary(sheet) -> dict[str, tuple[str, str]]:
     mapping: dict[str, tuple[str, str]] = {}
     for row in sheet.iter_rows(min_row=2, values_only=True):
-        trigger = as_text(row[0]) if row else None
+        cells = list(row or ()) + [None] * (len(DICTIONARY_COLUMNS) - len(row or ()))
+        trigger = as_text(cells[0])
         if trigger is None:
             continue
-        mapping[trigger] = (as_text(row[1]) or "", as_text(row[2]) or "")
+        mapping[trigger] = (as_text(cells[1]) or "", as_text(cells[2]) or "")
     return mapping
 
 

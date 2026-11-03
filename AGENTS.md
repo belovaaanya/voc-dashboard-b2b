@@ -38,6 +38,7 @@
 ```sh
 python3 tools/test_import.py
 python3 tools/test_pipeline.py
+python3 tools/test_csv_import.py
 python3 tools/check_data.py --sample
 python3 tools/xlsx_to_json.py
 node --test
@@ -81,6 +82,7 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/change-log.md](docs/change-log.md) | **перед правкой по просьбе заказчика** — журнал «было → стало»: не противоречит ли просьба прежней правке |
 | [docs/figma-sources.md](docs/figma-sources.md) | node ID, как перечитать макет |
 | [docs/calc-core.md](docs/calc-core.md) | **перед правкой чисел** — модули расчётов, инварианты, методика вклада |
+| [docs/desktop-app.md](docs/desktop-app.md) | десктопное приложение: загрузка CSV по листам, хранилище, сборка `.app` / `.exe` |
 | [docs/slice-gate.md](docs/slice-gate.md) | проверка в конце слайса |
 
 ## Макет — источник композиции, не значений

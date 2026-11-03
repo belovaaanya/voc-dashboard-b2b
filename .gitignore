@@ -6,7 +6,11 @@ site/data/
 __pycache__/
 *.py[cod]
 .venv/
+.venv-app/
 venv/
+
+# сборка PyInstaller десктопного приложения
+build/
 
 node_modules/
 dist/
