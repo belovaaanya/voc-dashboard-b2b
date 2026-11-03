@@ -119,11 +119,21 @@ git tag desktop-v1.1.0 && git push origin desktop-v1.1.0
 ```
 
 Workflow записывает `X.Y.Z` в `app/version.py` сборки, собирает обе ОС и
-публикует релиз GitHub с архивами `VOC-Dashboard-macOS.zip` и
-`VOC-Dashboard-Windows.zip`. Релиз создаётся, только когда собраны обе ОС:
-иначе автообновление нашло бы релиз без своего архива. Если GitHub не дал
-машину macOS (бывает: «capacity constraints»), задачу перезапускают кнопкой
-**Re-run failed jobs**.
+публикует релиз с архивами `VOC-Dashboard-macOS.zip` и
+`VOC-Dashboard-Windows.zip` в **открытом** репозитории
+[`belovaaanya/voc-dashboard-releases`](https://github.com/belovaaanya/voc-dashboard-releases):
+этот репозиторий закрыт, а скачивать и обновляться продакт должен без входа в
+GitHub. В открытый репозиторий попадают только архивы и страница скачивания.
+Для записи туда нужен секрет `RELEASES_TOKEN` (Settings → Secrets and variables
+→ Actions → Secrets): fine-grained токен с доступом только к
+`voc-dashboard-releases`, право Contents: Read and write.
+
+Релиз создаётся, только когда собраны обе ОС: иначе автообновление нашло бы
+релиз без своего архива. Если GitHub не дал машину macOS (бывает: «capacity
+constraints»), задачу перезапускают кнопкой **Re-run failed jobs**; не помогло —
+macOS собирают локально из тега (раздел «Сборка», `app/version.py` = `X.Y.Z`) и
+загружают в релиз: `gh release upload desktop-vX.Y.Z VOC-Dashboard-macOS.zip
+--repo belovaaanya/voc-dashboard-releases`.
 
 `app/updater.py`: приложение при запуске и раз в 6 часов смотрит последний
 релиз (`api.github.com/.../releases/latest`, хранилище сертификатов ОС — для
@@ -140,13 +150,13 @@ SHA-256 из релиза, приложение заменяется на мес
 
 ## Страница скачивания
 
-[`site/download.html`](../site/download.html) публикуется вместе с дашбордом:
-`https://belovaaanya.github.io/voc-dashboard-b2b/download.html`. Страница
-определяет ОС посетителя и ставит основной кнопкой архив для неё
-(`releases/latest/download/...` — всегда последний релиз), второй — для другой
-ОС; ниже — шаги установки и номер последней версии. В приложение страница не
-входит. Нужно, чтобы в настройках репозитория был включён GitHub Pages
-(Settings → Pages → Source: GitHub Actions).
+**https://belovaaanya.github.io/voc-dashboard-releases/** — Pages открытого
+репозитория релизов. Источник — [`release-site/`](../release-site/): страница
+самостоятельная (свои стили, шрифт Manrope), кода и стилей дашборда в ней нет.
+Workflow копирует `release-site/` в открытый репозиторий вместе с каждым
+релизом. Страница определяет ОС посетителя и ставит основной кнопкой архив для
+неё (`releases/latest/download/...` — всегда последний релиз), второй — для
+другой ОС; ниже — шаги установки и номер последней версии.
 
 ## Confluence
 

@@ -1,4 +1,4 @@
-"""Обновление приложения из релизов публичного GitHub (docs/desktop-app.md, «Обновления»).
+"""Обновление приложения из релизов открытого репозитория (docs/desktop-app.md, «Релиз и обновления»).
 
 Релиз — тег `desktop-vX.Y.Z` с архивами `VOC-Dashboard-macOS.zip` и
 `VOC-Dashboard-Windows.zip`. Приложение раз в несколько часов смотрит последний
@@ -26,7 +26,8 @@ from urllib.request import Request, urlopen
 
 from version import VERSION
 
-REPOSITORY = "belovaaanya/voc-dashboard-b2b"
+# Релизы — в отдельном открытом репозитории: код дашборда закрыт, а скачивать и обновляться нужно без входа в GitHub.
+REPOSITORY = "belovaaanya/voc-dashboard-releases"
 # VOC_UPDATE_URL — только для проверки обновления на заглушке релиза; по умолчанию GitHub.
 LATEST_URL = os.environ.get("VOC_UPDATE_URL") or f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 TAG = re.compile(r"desktop-v(\d+)\.(\d+)\.(\d+)")

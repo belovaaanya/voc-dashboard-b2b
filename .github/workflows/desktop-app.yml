@@ -2,8 +2,9 @@ name: Desktop app
 
 # Сборка десктопного приложения (docs/desktop-app.md): Windows .exe и macOS .app.
 # Данных в сборке нет — продакт загружает CSV сам; site/data в checkout отсутствует.
-# Тег desktop-vX.Y.Z — релиз: версия X.Y.Z в сборке и архивы в GitHub Releases, откуда
-# их берут страница скачивания и автообновление. Запуск кнопкой — dev-сборка в artifacts.
+# Тег desktop-vX.Y.Z — релиз: версия X.Y.Z в сборке, архивы — в релизах открытого репозитория
+# belovaaanya/voc-dashboard-releases, откуда их берут страница скачивания и автообновление
+# (этот репозиторий закрыт). Запуск кнопкой — dev-сборка в artifacts.
 on:
   workflow_dispatch:
   push:
@@ -67,27 +68,47 @@ jobs:
           retention-days: 30
 
   # Релиз — только когда собраны обе ОС: автообновление не должно найти релиз без своего архива
+  # Публикация в другой репозиторий — секретом RELEASES_TOKEN: fine-grained токен с Contents: Read and write
+  # только на voc-dashboard-releases. Встроенный github.token туда не пишет.
   release:
     if: github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    env:
+      RELEASES: belovaaanya/voc-dashboard-releases
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
-      - name: Релиз GitHub
+      - name: Релиз в открытом репозитории
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           TAG: ${{ github.ref_name }}
-        # Повторный запуск того же тега заменяет архивы, а не падает на существующем релизе
+        # Повторный запуск того же тега заменяет архивы, а не падает на существующем релизе.
+        # --target нужен открытому репозиторию: тега с кодом в нём нет, релиз ставится на его main.
         run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/VOC-Dashboard-macOS.zip dist/VOC-Dashboard-Windows.zip --repo "$GITHUB_REPOSITORY" --clobber
+          test -n "$GH_TOKEN" || { echo "нет секрета RELEASES_TOKEN — см. docs/desktop-app.md"; exit 1; }
+          if gh release view "$TAG" --repo "$RELEASES" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/VOC-Dashboard-macOS.zip dist/VOC-Dashboard-Windows.zip --repo "$RELEASES" --clobber
           else
             gh release create "$TAG" dist/VOC-Dashboard-macOS.zip dist/VOC-Dashboard-Windows.zip \
-              --repo "$GITHUB_REPOSITORY" --title "VOC Dashboard ${TAG#desktop-v}" --generate-notes --latest
+              --repo "$RELEASES" --target main --title "VOC Dashboard ${TAG#desktop-v}" \
+              --notes "Сборка из ${GITHUB_SHA::7}. Скачать: https://belovaaanya.github.io/voc-dashboard-releases/" --latest
           fi
+
+      # Страница скачивания живёт в release-site/ этого репозитория и копируется в открытый вместе с релизом
+      - name: Страница скачивания
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          git clone -q "https://x-access-token:${GH_TOKEN}@github.com/${RELEASES}.git" public
+          cp -R release-site/. public/
+          cd public
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || { git commit -q -m "Страница скачивания из ${GITHUB_SHA::7}"; git push -q; }
