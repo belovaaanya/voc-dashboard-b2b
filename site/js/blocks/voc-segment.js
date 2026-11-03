@@ -2,8 +2,8 @@
   Сегментная карточка: VOC сегмента, дельта, объём — и фильтр по сегменту
   по клику (P0 №7, D-31).
 
-  Композиция (J-65): заголовок и кольцо плана в шапке; внизу число с дельтой
-  рядом и одна строка подписи — объём и пометка выборки.
+  Композиция (J-65, J-66): заголовок и кольцо плана в шапке; внизу число с
+  дельтой рядом, под ним объём и строка пометки выборки.
   Планового бейджа в малой карточке нет — в макете коридор показан только у
   карточки канала. Геометрия наша (V-01…V-03).
 
@@ -24,6 +24,12 @@ const SEGMENT = 'segment';
 
 /* Клик перерисовывает дашборд и пересоздаёт кнопку: фокус клавиатуры возвращается на карточку того же сегмента */
 let refocusCode = null;
+
+function emptyWarning() {
+  const line = element('span', 'metric__warning metric__warning--empty', '\u00a0');
+  line.setAttribute('aria-hidden', 'true');
+  return line;
+}
 
 /** Реестр держит по строке на карточку, а сегмент карточки — её порядковый номер в данных. */
 export function vocSegment(index) {
@@ -76,9 +82,9 @@ function render(block, context, index) {
     });
   });
 
-  /* Строка подписи есть у всех трёх карточек: числа стоят на общей линии (B-08) */
+  /* J-66: строка пометки есть у всех трёх карточек (пустая скрыта) — подписи одной высоты, числа на общей линии (B-08) */
   const warning = sufficiencyNode(rows);
-  appendAll(toggle, figureNode(formatVoc(voc(rows)), leadNode(delta)), metaRowNode(countNode(rows.length), warning));
+  appendAll(toggle, figureNode(formatVoc(voc(rows)), leadNode(delta)), metaRowNode(countNode(rows.length), warning ?? emptyWarning()));
   /* aria-label кнопки заменяет её текст: пометку выборки screen reader иначе не услышит */
   if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.title.toLowerCase()}`);
 

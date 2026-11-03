@@ -61,7 +61,20 @@ test('J-65 малая выборка: число с дельтой, под ни�
 test('J-65 без предыдущего периода слот дельты рядом с числом остаётся пустым (B-07)', () => {
   const [figure, caption] = renderSegment(ratingsWithMarks(Array(420).fill(5)), []);
   assert.deepEqual(figure, ['metric__figure', 'metric__value', 'metric__lead']);
-  assert.deepEqual(caption, ['metric__caption', 'metric__meta']);
+  assert.deepEqual(caption, ['metric__caption', 'metric__meta', 'metric__warning']);
+});
+
+test('J-66 строка пометки есть и без малой выборки — пустая и скрытая: подписи трёх сегментов одной высоты (B-08)', async () => {
+  let content = null;
+  const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+  vocSegment(0)(block, { segments: ['ММБ'], state: { filters: {} }, label: (key, code) => code, select: () => ({ rows: ratingsWithMarks(Array(420).fill(5)), previous: [] }), setState() {} });
+  const warning = content.querySelector('.metric__warning');
+  assert.ok(classes(warning).includes('metric__warning--empty'));
+  assert.equal(warning.attributes['aria-hidden'], 'true');
+  assert.doesNotMatch(content.getAttribute('aria-label'), /Мало оценок/, 'скрытая строка не озвучивается');
+  const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(css, /\.metric--segment\s*\{[^}]*justify-content:\s*flex-end/, 'содержимое сегмента прижато к низу');
+  assert.match(css, /\.metric__warning--empty\s*\{[^}]*visibility:\s*hidden/);
 });
 
 test('большая карточка: объём оценок не дублируется со счётчиком ниже', async () => {
