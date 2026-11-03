@@ -17,13 +17,21 @@ import { appendAll, element } from '../dom.js';
 import { formatVoc } from '../format.js';
 import { voc, vocDelta } from '../metrics.js';
 import { withFilter } from '../url-state.js';
-import { planFor } from '../plan.js';
+import { planFor, planGlow } from '../plan.js';
 import { countNode, figureNode, leadNode, metaRowNode, sufficiencyNode, planDotNode } from './metric-card.js';
 
 const SEGMENT = 'segment';
 
 /* Клик перерисовывает дашборд и пересоздаёт кнопку: фокус клавиатуры возвращается на карточку того же сегмента */
 let refocusCode = null;
+
+/* J-67: свечение по плану — атрибут карточки; без плана атрибута нет (D-04) */
+function setGlow(block, glow) {
+  const card = block.element;
+  if (!card?.dataset) return;
+  if (glow) card.dataset.planGlow = glow;
+  else delete card.dataset.planGlow;
+}
 
 function emptyWarning() {
   const line = element('span', 'metric__warning metric__warning--empty', '\u00a0');
@@ -41,6 +49,8 @@ function render(block, context, index) {
   const code = segments[index];
 
   block.setHead();
+  /* Свечение живёт на самой карточке и обязано гаснуть вместе с содержимым */
+  setGlow(block, null);
   if (!code) {
     block.setState(EMPTY, 'Сегмента нет в выгрузке.');
     return;
@@ -60,6 +70,7 @@ function render(block, context, index) {
     from: context.period?.from, to: context.period?.to, filters: state.filters,
   });
   block.setHead({ note: planDotNode(voc(rows), plan) });
+  setGlow(block, planGlow(voc(rows), plan));
 
   /* Выбрана — когда фильтр равен ровно этому сегменту: при двух выбранных ни одна карточка не «нажата» */
   const chosen = state.filters?.[SEGMENT] ?? [];

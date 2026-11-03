@@ -21,7 +21,7 @@ import {
   formatVoc,
 } from '../format.js';
 import { trendOf } from '../metrics.js';
-import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN, planStatus } from '../plan.js';
+import { ABOVE_PLAN, BELOW_PLAN, GLOW_ABOVE_STRONG, GLOW_BELOW_STRONG, IN_PLAN, planGlow, planStatus } from '../plan.js';
 import { roundCount, roundDelta, roundShare } from '../round.js';
 import { sampleSufficiency } from '../sufficiency.js';
 
@@ -105,15 +105,22 @@ export function badgeNode(value, plan) {
   return badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone);
 }
 
+/* J-67: сила отклонения — словом, а не только плотностью свечения (D-26) */
+const STRONG_CAPTION = {
+  [GLOW_BELOW_STRONG]: 'Сильно ниже плана',
+  [GLOW_ABOVE_STRONG]: 'Сильно выше плана',
+};
+
 /** J-14: кольцо сегмента показывает выполнение плана, дельта остаётся отдельным сигналом. */
 export function planDotNode(value, plan) {
   const status = planStatus(value, plan);
   if (!status) return null;
+  const caption = STRONG_CAPTION[planGlow(value, plan)] ?? PLAN_BADGE[status].caption;
   const dot = statusDot(PLAN_BADGE[status].tone);
-  dot.title = PLAN_BADGE[status].caption;
+  dot.title = caption;
   dot.removeAttribute('aria-hidden');
   dot.setAttribute('role', 'img');
-  dot.setAttribute('aria-label', PLAN_BADGE[status].caption);
+  dot.setAttribute('aria-label', caption);
   return dot;
 }
 

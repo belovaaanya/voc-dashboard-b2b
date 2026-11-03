@@ -54,3 +54,28 @@ export function planStatus(value, plan) {
   if (shown < min) return BELOW_PLAN;
   return shown > max ? ABOVE_PLAN : IN_PLAN;
 }
+
+export const GLOW_IN = 'in';
+export const GLOW_ABOVE = 'above';
+export const GLOW_ABOVE_STRONG = 'above-strong';
+export const GLOW_BELOW = 'below';
+export const GLOW_BELOW_STRONG = 'below-strong';
+
+/**
+ * J-67: уровень свечения карточки сегмента. «Сильно» — отклонение за границу
+ * коридора больше его ширины: VOC < min − (max − min) или VOC > max + (max − min).
+ * Сравнение — по тем же округлённым значениям и включительным границам, что и
+ * `planStatus` (`D-22`). Коридор из одного числа ширины не имеет — «сильных»
+ * уровней у него нет, иначе любое отклонение выглядело бы сильным.
+ */
+export function planGlow(value, plan) {
+  const status = planStatus(value, plan);
+  if (!status) return null;
+  if (status === IN_PLAN) return GLOW_IN;
+  const shown = roundVoc(value);
+  const min = roundVoc(plan.min);
+  const max = roundVoc(plan.max);
+  const width = roundVoc(max - min);
+  if (status === BELOW_PLAN) return width > 0 && roundVoc(min - shown) > width ? GLOW_BELOW_STRONG : GLOW_BELOW;
+  return width > 0 && roundVoc(shown - max) > width ? GLOW_ABOVE_STRONG : GLOW_ABOVE;
+}

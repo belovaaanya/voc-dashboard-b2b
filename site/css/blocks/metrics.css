@@ -171,6 +171,47 @@
   font: var(--type-value-sm);
 }
 
+/*
+  ── Свечение сегмента по плану (J-67) ────────────────────────────────
+  В плане и просто выше — нейтральная текстура; ниже — мягкое красно-розовое
+  свечение краёв; сильно ниже — плотнее; сильно выше — зелёное. Статус и его силу
+  называет кольцо в шапке (подсказка и доступное имя). Пока в карточке служебное
+  состояние — загрузка, пусто, ошибка, — свечения нет: оно описывает число, а не
+  его отсутствие. `:not(:has(.state))` даёт правилам ту же специфичность, что у
+  наведения и выбора ниже (0,3,0): они объявлены позже и поэтому перекрывают свечение
+*/
+.card--metric-segment[data-plan-glow='in']:not(:has(.state)),
+.card--metric-segment[data-plan-glow='above']:not(:has(.state)) {
+  background: var(--plan-wash-neutral), var(--card-surface);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .card--metric-segment[data-plan-glow='in']:not(:has(.state)),
+  .card--metric-segment[data-plan-glow='above']:not(:has(.state)) {
+    background: var(--plan-wash-neutral), var(--card-surface-solid);
+  }
+}
+
+.card--metric-segment[data-plan-glow='below'],
+.card--metric-segment[data-plan-glow='below-strong'] {
+  --tone: var(--color-negative);
+}
+
+.card--metric-segment[data-plan-glow='above-strong'] {
+  --tone: var(--color-positive);
+}
+
+.card--metric-segment[data-plan-glow='below']:not(:has(.state)) {
+  border-color: color-mix(in srgb, var(--tone) var(--plan-glow-rim-soft), transparent);
+  box-shadow: inset 0 0 var(--plan-glow-blur) color-mix(in srgb, var(--tone) var(--plan-glow-soft), transparent), var(--card-shadow);
+}
+
+.card--metric-segment[data-plan-glow='below-strong']:not(:has(.state)),
+.card--metric-segment[data-plan-glow='above-strong']:not(:has(.state)) {
+  border-color: color-mix(in srgb, var(--tone) var(--plan-glow-rim-strong), transparent);
+  box-shadow: inset 0 0 var(--plan-glow-blur) color-mix(in srgb, var(--tone) var(--plan-glow-strong), transparent), var(--card-shadow);
+}
+
 /* ── Кликабельная карточка (P0 №7, D-31, V-26) ─────────────────────── */
 
 .metric__toggle {

@@ -219,6 +219,14 @@
   --tone-wash: 6%;
   --tone-rim: 40%;
   --tone-glow: 40%;
+  /* J-67: свечение карточки сегмента по плану — доли тона, а не новые цвета; сильное отклонение светится плотнее */
+  --plan-glow-blur: 32px;
+  --plan-glow-soft: 18%;
+  --plan-glow-strong: 34%;
+  --plan-glow-rim-soft: 32%;
+  --plan-glow-rim-strong: 56%;
+  /* В плане — нейтральная стеклянная текстура: мягкий светлый градиент поверх поверхности (белый 5 %, не цвет тона) */
+  --plan-wash-neutral: linear-gradient(160deg, rgba(255, 255, 255, 0.05), transparent 55%);
   /* Pill тона (J-15, Figma 3204:2734): прозрачный центр, тон к краю; радиусы — доли ширины и высоты, градиент — в indicators.css */
   --tone-pill-rx: 87%;
   --tone-pill-ry: 181%;

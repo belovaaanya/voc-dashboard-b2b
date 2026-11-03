@@ -1,0 +1,87 @@
+/**
+ * J-67: свечение карточек сегментов по плану. «Сильно» — отклонение за границу
+ * коридора больше его ширины; сравнение по округлённым значениям, границы включительно (D-22).
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { FakeElement, installFakeDocument } from './fake-dom.js';
+import { ratingsWithMarks } from './helpers/ratings.js';
+
+installFakeDocument();
+const { planGlow } = await import('../site/js/plan.js');
+const { vocSegment } = await import('../site/js/blocks/voc-segment.js');
+
+const PLAN = { min: 4.80, max: 4.90 };
+
+test('J-67 уровни: в плане, ниже, сильно ниже, выше, сильно выше', () => {
+  assert.equal(planGlow(4.85, PLAN), 'in');
+  assert.equal(planGlow(4.80, PLAN), 'in', 'граница включительно');
+  assert.equal(planGlow(4.90, PLAN), 'in');
+  assert.equal(planGlow(4.79, PLAN), 'below');
+  assert.equal(planGlow(4.70, PLAN), 'below', 'ровно на ширину ниже — ещё не «сильно»');
+  assert.equal(planGlow(4.69, PLAN), 'below-strong');
+  assert.equal(planGlow(4.91, PLAN), 'above');
+  assert.equal(planGlow(5.00, PLAN), 'above', 'ровно на ширину выше — ещё не «сильно»');
+  assert.equal(planGlow(5.01, { min: 4.80, max: 4.90 }), 'above-strong');
+});
+
+test('J-67 сравнение — по показанному значению (D-22): 4,694 показывается как 4,69', () => {
+  assert.equal(planGlow(4.694, PLAN), 'below-strong');
+  assert.equal(planGlow(4.696, PLAN), 'below', '4,70 на экране — не «сильно ниже»');
+});
+
+test('J-67 коридор из одного числа — без «сильных» уровней; без плана — без свечения (D-04)', () => {
+  assert.equal(planGlow(3.00, { min: 4.8, max: 4.8 }), 'below');
+  assert.equal(planGlow(5.00, { min: 4.8, max: 4.8 }), 'above');
+  assert.equal(planGlow(4.5, null), null);
+  assert.equal(planGlow(null, PLAN), null);
+});
+
+function renderCard(marks, reference) {
+  const card = new FakeElement('article');
+  const block = { element: card, setHead() {}, setState() {}, setTitle() {}, setContent() {} };
+  const context = {
+    segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' },
+    reference, label: (_d, code) => code, select: () => ({ rows: ratingsWithMarks(marks), previous: [] }), setState() {},
+  };
+  vocSegment(0)(block, context);
+  return { card, block, context };
+}
+
+const reference = { plan: [{ channel: 'АБМ', segment: null, period_from: '2026-05-01', period_to: '2026-05-31', min: 4, max: 4.5 }] };
+
+test('J-67 карточка сегмента ставит уровень на себя и гасит его, когда плана или данных нет', () => {
+  assert.equal(renderCard([3], reference).card.dataset.planGlow, 'below-strong', 'VOC 3,00 при коридоре 4,00–4,50');
+  assert.equal(renderCard([4], reference).card.dataset.planGlow, 'in');
+  const { card, block, context } = renderCard([5], reference);
+  assert.equal(card.dataset.planGlow, 'above');
+  vocSegment(0)(block, { ...context, reference: {} });
+  assert.equal(card.dataset.planGlow, undefined, 'плана нет — свечение снято');
+  vocSegment(0)(block, { ...context, select: () => ({ rows: [], previous: [] }) });
+  assert.equal(card.dataset.planGlow, undefined, 'нет данных — свечение снято');
+});
+
+test('J-67 свечение гаснет при служебном состоянии; наведение и выбор той же специфичности и объявлены позже', () => {
+  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  const section = css.slice(css.indexOf('── Свечение сегмента по плану'), css.indexOf('/* ── Кликабельная карточка'));
+  const visual = section.match(/^\.card--metric-segment\[data-plan-glow=[^{]*\{[^}]*(?:background|box-shadow)/gm) ?? [];
+  assert.ok(visual.length >= 3, 'positive control: правила свечения найдены');
+  for (const rule of visual) assert.match(rule, /:not\(:has\(\.state\)\)/, 'без служебного состояния: ошибка не светится планом');
+  const glow = css.indexOf("[data-plan-glow='below']:not(:has(.state))");
+  assert.ok(css.indexOf('.card:has(.metric__toggle:hover)') > glow, 'наведение — после свечения (одна специфичность 0,3,0)');
+  assert.ok(css.indexOf(".card:has(.metric__toggle[aria-pressed='true'])") > glow, 'выбор — после свечения');
+  assert.match(section, /prefers-reduced-transparency[\s\S]*--card-surface-solid/, 'без прозрачности — плотная поверхность');
+  assert.doesNotMatch(section, /#[0-9a-f]{3,6}\b|rgba?\(/i, 'в правилах свечения нет литералов цвета');
+});
+
+test('J-67 сила отклонения названа словом в кольце (D-26)', async () => {
+  const { planDotNode } = await import('../site/js/blocks/metric-card.js');
+  assert.equal(planDotNode(4.69, PLAN).getAttribute('aria-label'), 'Сильно ниже плана');
+  assert.equal(planDotNode(4.75, PLAN).getAttribute('aria-label'), 'Ниже плана');
+  assert.equal(planDotNode(5.01, PLAN).getAttribute('aria-label'), 'Сильно выше плана');
+  assert.equal(planDotNode(4.95, PLAN).getAttribute('aria-label'), 'Выше плана');
+  assert.equal(planDotNode(4.85, PLAN).title, 'В плане');
+});
