@@ -1,23 +1,23 @@
 /**
  * J-37: с чем сравниваем — видно на экране (docs/ui-texts.md §2, §9):
- * база сравнения под дельтой карточки, даты прошлого периода в легенде графика,
- * кнопка возврата периода называет действие (§5).
+ * даты прошлого периода в легенде графика, кнопка возврата периода называет действие (§5).
+ * J-65: база дельт карточек метрик — одна строка шапки, а не подпись под каждой дельтой.
  */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { installFakeDocument, readableText } from './fake-dom.js';
+import { FakeElement, installFakeDocument, readableText } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
-const { leadNode } = await import('../site/js/blocks/metric-card.js');
 const { tally } = await import('../site/js/blocks/tally.js');
 const { chartTimeline } = await import('../site/js/components/chart-timeline.js');
+const { comparedPeriod, metricsBase } = await import('../site/js/period.js');
+const { renderHeader } = await import('../site/js/header.js');
 const { renderVocChannel } = await import('../site/js/blocks/voc-channel.js');
 const { vocSegment } = await import('../site/js/blocks/voc-segment.js');
-const { comparedPeriod } = await import('../site/js/period.js');
 const { DIMENSIONS } = await import('../site/js/dimensions.js');
 
 const root = new URL('../', import.meta.url);
@@ -26,52 +26,56 @@ const classes = (node) => node.attributes.class.split(' ');
 const text = (node) => readableText(node).replace(/\s/g, ' ').trim();
 const APRIL = { from: '2026-04-01', to: '2026-04-30' };
 
-test('CMP-1 дельта с базой: под числом — «к 01.04–30.04.26», слот один', () => {
-  const lead = leadNode(0.09, { base: APRIL });
-  assert.ok(classes(lead).includes('metric__lead') && classes(lead).includes('metric__lead--based'));
-  assert.equal(lead.querySelector('.metric__base').textContent.replace(/^, /, ''), 'к 01.04–30.04.26');
-  assert.match(text(lead), /^\+0,09, рост к предыдущему периоду, к 01\.04–30\.04\.26$/, 'screen reader не склеивает подпись дельты и базу');
-});
-
-test('CMP-1 без сравнения слот с базой пуст, скрыт от screen reader и держит строку базы (B-07)', () => {
-  const empty = leadNode(null, { base: APRIL });
-  assert.ok(classes(empty).includes('metric__lead--empty'));
-  assert.equal(empty.attributes['aria-hidden'], 'true');
-  assert.equal(text(empty), '');
-  assert.ok(empty.querySelector('.metric__base'), 'строка базы занимает место и в пустом слоте');
-});
-
-test('CMP-1 positive control: без базы прежняя дельта без подписи', () => {
-  const lead = leadNode(0.09);
-  assert.equal(lead.querySelector('.metric__base'), null);
-  assert.ok(classes(lead).includes('metric__lead'));
-});
-
-test('CMP-2 плитка второй строки подписывает базу прошлым периодом из контекста', () => {
-  let content;
-  tally('count')({ setHead() {}, setState() {}, setContent(value) { content = value; } }, {
-    slice: [rating(), rating()], previousSlice: [rating()], previousPeriod: APRIL, state: {}, verbatim: { status: 'idle' },
+function renderHeaderMeta(comparedTo) {
+  const host = new FakeElement('div');
+  const period = { from: '2026-05-01', to: '2026-05-31' };
+  renderHeader(host, {
+    channels: ['АБМ'], dimensions: [], state: { channel: 'АБМ', filters: {} }, period, label: (_d, k) => k, reference: {},
+    manifest: { period, generated_at: '2026-06-01T00:00:00Z' }, source: 'data', rowsInSlice: 2, comparedTo,
+    onChannelChange() {}, onPeriodChange() {}, onFilterChange() {},
   });
-  assert.match(text(content.querySelector('.metric__base')), /к 01\.04–30\.04\.26$/);
+  return host.querySelector('.shell-head__compared');
+}
+
+test('CMP-1 J-65: база дельт — одна строка шапки, предлог не висит', () => {
+  const line = renderHeaderMeta(APRIL);
+  assert.ok(line, 'positive control: база передана — строка есть');
+  assert.equal(line.textContent.replace(/\s/g, ' '), 'Изменения в карточках метрик — к 01.04–30.04.26');
+  assert.match(line.textContent, /к\u00a001\.04/, '«к» не отрывается от дат при переносе');
+  assert.equal(renderHeaderMeta(null), null, 'нет базы — нет строки');
 });
 
-test('CMP-2 VOC канала и сегменты подписывают базу прошлого периода', () => {
-  const rows = [rating({ appeal_date: '2026-03-15' }), rating({ appeal_date: '2026-05-10' })];
+test('CMP-2 J-65: база — по оценкам канала за прошлый период, а не по срезу сегмента (D-43)', () => {
+  const channelRows = [rating({ appeal_date: '2026-04-10', segment: 'ММБ' }), rating({ appeal_date: '2026-05-10', segment: 'КИБ' })];
+  assert.deepEqual(metricsBase(APRIL, channelRows), { ...APRIL, from: '2026-04-10' }, 'КИБ без прошлых оценок, но у канала они есть — база остаётся, не шире данных');
+  assert.equal(metricsBase(APRIL, [rating({ appeal_date: '2026-05-10' })]), null, 'у канала нет прошлых оценок — нет и дельт, нет и базы');
+  assert.equal(metricsBase(null, channelRows), null);
+  assert.match(read('site/js/main.js'), /comparedTo: metricsBase\(context\.previousPeriod, context\.rows\)/);
+});
+
+test('CMP-2 J-65: карточки не подписывают базу сами, дельта при этом есть', () => {
+  const rows = [rating({ appeal_date: '2026-04-15' }), rating({ appeal_date: '2026-05-10' })];
   let content;
   const block = { setTitle() {}, setHead() {}, setState() {}, setContent(value) { content = value; } };
+  const cards = [];
   renderVocChannel(block, {
     slice: [rating(), rating()], previousSlice: [rating({ mark: 4 })], state: { channel: 'АБМ', filters: {} },
-    period: { from: '2026-05-01', to: '2026-05-31' }, previousPeriod: APRIL, reference: {}, label: (_d, k) => k,
-    dimensions: DIMENSIONS, rows,
+    period: { from: '2026-05-01', to: '2026-05-31' }, previousPeriod: APRIL, reference: {}, label: (_d, k) => k, dimensions: DIMENSIONS, rows,
   });
-  assert.match(text(content.querySelector('.metric__base')), /к 01\.04–30\.04\.26$/);
-
+  cards.push(content);
   vocSegment(0)(block, {
     segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' },
     previousPeriod: APRIL, rows, reference: {}, label: (_d, k) => k, setState() {},
     select: () => ({ rows: [rating(), rating()], previous: [rating({ mark: 4 })] }),
   });
-  assert.match(text(content.querySelector('.metric__base')), /к 01\.04–30\.04\.26$/);
+  cards.push(content);
+  tally('count')(block, { slice: [rating(), rating()], previousSlice: [rating()], previousPeriod: APRIL, rows, state: {} });
+  cards.push(content);
+  for (const card of cards) {
+    assert.ok(card.querySelector('.metric__lead:not(.metric__lead--empty)') ?? card.querySelector('.metric__lead'), 'positive control: дельта есть');
+    assert.doesNotMatch(text(card), /к 01\.04/, 'базы в карточке нет');
+    assert.equal(card.querySelector('.metric__base'), null);
+  }
 });
 
 test('CMP-3 база не шире данных: прошлый период начат до первой оценки — подпись с первой оценки', () => {

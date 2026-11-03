@@ -28,51 +28,62 @@
   font: var(--type-caption);
 }
 
-/* Коридор в большой карточке в строку, объём в малой переносится — как в макете */
-.metric--big .metric__meta {
+/*
+  J-65: число и его дельта — одной строкой, базовой линией по числу; не помещаясь,
+  дельта уходит под число. Порядок чтения — название, число, дельта, подпись
+*/
+.metric__figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.metric__lead--empty,
+.metric__caption--empty {
+  visibility: hidden;
+}
+
+/* Строка подписи под числом: объём или дельта с коридором — через точку */
+.metric__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+}
+
+/* Части подписи не рвутся по словам («6 240 / оценок», B-09) */
+.metric__caption > * {
   white-space: nowrap;
 }
 
-/* Пометка недостаточной выборки несёт текст и величину интервала, а не только цвет (D-25, D-26); стоит под дельтой, а не под значением (B-08) */
+/*
+  Пометка выборки — текстом, а не цветом (D-25, D-26): светлее объёма и всегда
+  своей строкой — перенос посреди строки подписи поставил бы точку в начало строки
+*/
 .metric__warning {
-  align-self: flex-end;
-  padding-inline-start: var(--space-2);
-  border-inline-start: var(--space-1) solid var(--color-border-strong);
+  flex-basis: 100%;
   color: var(--color-text-secondary);
-  font: var(--type-caption);
+}
+
+.metric__caption > * + .metric__meta::before {
+  /* Без поддержки alt-текста строка с «/ ''» отбрасывается целиком — тогда работает первая */
+  content: '·';
+  content: '·' / '';
+  margin-inline-end: var(--space-2);
+  color: var(--color-text-tertiary);
 }
 
 /* ── Большая карточка (design-spec §3.1) ───────────────────────────── */
 
 .metric--big {
   flex: 1 1 auto;
+  justify-content: flex-end;
   gap: var(--space-2);
-}
-
-.metric--big > .metric__value {
-  margin-top: auto;
-}
-
-/* Дельта стоит под бейджем отдельной строкой, а не рядом со значением */
-.metric__lead {
-  align-self: flex-end;
-}
-
-.metric__lead--empty {
-  visibility: hidden;
-}
-
-/* J-37: дельта и её база сравнения — колонкой у правого края */
-.metric__lead--based {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.metric__base {
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-  white-space: nowrap;
 }
 
 /* Поле под весь диапазон 1,00–5,00: четыре числовых разряда с трекингом.
@@ -102,57 +113,57 @@
 
 /* ── Малая карточка (design-spec §3.2) ─────────────────────────────── */
 
+/*
+  J-65: сегменты читаются сверху — число сразу под однострочным заголовком-кодом,
+  поэтому числа трёх карточек стоят на одной линии при любой длине подписи (B-08)
+*/
 .metric--segment {
   flex: 1 1 auto;
+  justify-content: flex-start;
   gap: var(--space-2);
 }
 
-/* Значение и подписи — нижней строкой; не помещаясь рядом, подписи уходят над значением, а не под него: значение остаётся на общей нижней линии (B-08) */
-.metric__row {
-  display: flex;
-  flex-wrap: wrap-reverse;
-  /* При wrap-reverse начало поперечной оси — внизу: так низ объёма стоит на низу значения */
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-width: 0;
-  margin-top: auto;
+/* Модификатор, а не :has — пустая карточка сегмента держит ту же верхнюю линию, что и полная */
+.card--metric-segment .card__body {
+  justify-content: flex-start;
 }
 
-.metric__row > .metric__value {
+/* Поле числа под весь диапазон 1,00–5,00: дельты трёх карточек стоят на одном отступе (J-17) */
+.metric--segment .metric__figure > .metric__value {
   flex: none;
   inline-size: calc(4ch + 4 * var(--tracking-value));
   white-space: nowrap;
 }
 
-/* Объём не переносится по словам («6 240 / оценок», B-09): не помещаясь целиком, он уходит над значением и держит правый край */
-.metric__row > .metric__meta {
-  flex: 1 0 auto;
-  text-align: end;
-  white-space: nowrap;
-}
-
-/* Коридор и объём большой карточки — колонкой у правого края, под дельтой */
-.metric__aside {
-  display: flex;
-  flex-direction: column;
-  align-self: flex-end;
-  align-items: flex-end;
-  gap: var(--space-1);
-  text-align: end;
-}
-
 /* ── Вторая строка метрик (V-10a, V-25) ────────────────────────────── */
 
-/* Дельта справа, значение слева внизу — по уточнению заказчика, как у VOC-сегментов */
 .metric--tally {
   flex: 1 1 auto;
-}
-
-.metric--tally > .metric__value {
-  margin-top: auto;
+  justify-content: flex-end;
 }
 
 .metric--tally .metric__value {
+  font: var(--type-value-sm);
+}
+
+/*
+  J-65: пустая карточка держит анатомию соседних — «—» на месте числа, строка
+  «Нет данных за период» на месте подписи; прочерк декоративный, его не озвучивают
+*/
+.card--metric .state--empty.state--compact::before {
+  content: '—';
+  content: '—' / '';
+  display: block;
+  margin-block-end: var(--space-2);
+  color: var(--color-text-tertiary);
+  font: var(--type-value);
+}
+
+.card--metric-big .state--empty.state--compact::before {
+  font: var(--type-display);
+}
+
+.card--metric-tally .state--empty.state--compact::before {
   font: var(--type-value-sm);
 }
 

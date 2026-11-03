@@ -28,7 +28,7 @@ import { dashboardRows } from './cashback.js';
 import { normalizeDetailEvent } from './detail-event.js';
 import { createLabels } from './labels.js';
 import { loadVerbatim as loadVerbatimFile, startLoading } from './loader.js';
-import { defaultPeriod } from './period.js';
+import { defaultPeriod, metricsBase } from './period.js';
 import { createSelector } from './selection.js';
 import { CARD_BODIES, revealDashboard, snapshotCards } from './motion.js';
 import { normalizedDays } from './chart-selection.js';
@@ -39,9 +39,9 @@ const NEXT_SLICE = 'Блок появится в следующем слайсе
 
 const BLOCKS = [
   { id: 'voc-channel', title: 'VOC канала', host: 'metrics', modifier: 'card--metric card--metric-big', compact: true, render: renderVocChannel },
-  { id: 'voc-segment-1', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric', compact: true, render: vocSegment(0) },
-  { id: 'voc-segment-2', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric', compact: true, render: vocSegment(1) },
-  { id: 'voc-segment-3', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric', compact: true, render: vocSegment(2) },
+  { id: 'voc-segment-1', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric card--metric-segment', compact: true, render: vocSegment(0) },
+  { id: 'voc-segment-2', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric card--metric-segment', compact: true, render: vocSegment(1) },
+  { id: 'voc-segment-3', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric card--metric-segment', compact: true, render: vocSegment(2) },
   { id: 'ratings-count', title: 'Оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('count') },
   { id: 'low-ratings', title: '% негатива с обратной связью', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('negativeFeedbackShare') },
   { id: 'share-5', title: 'Доля 5★', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('share5') },
@@ -233,6 +233,8 @@ function main() {
           source: source.source,
           dataError: source.dataError,
           rowsInSlice: context.slice.length,
+          /* J-65: база дельт карточек метрик — одна строка шапки вместо подписи в каждой карточке */
+          comparedTo: metricsBase(context.previousPeriod, context.rows),
           onChannelChange: (channel) => setState({ ...state, channel, days: [], detailEvent: null }),
           /* Новый общий период снимает local period блоков: иначе блок молча остаётся на старом */
           onPeriodChange: (nextPeriod) =>

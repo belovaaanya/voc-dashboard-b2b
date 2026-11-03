@@ -1,8 +1,8 @@
 /*
   Вторая строка метрик: `Оценок`, `% негатива с обратной связью`, `Доля 5★` (D-15).
 
-  По уточнению заказчика: заголовок без кольца,
-  справа — дельта со стрелкой, крупное значение слева внизу (`V-10a`, `V-25`).
+  По уточнению заказчика: заголовок без кольца (`V-10a`, `V-25`). J-65: внизу
+  число и дельта рядом с ним, как у VOC-сегментов.
   В wireframe этой строки нет, а её скрытый слой источником геометрии не
   является.
 
@@ -13,9 +13,8 @@
 import { EMPTY } from '../block.js';
 import { element } from '../dom.js';
 import { formatCount, formatShare } from '../format.js';
-import { comparedPeriod } from '../period.js';
 import { deltaOf, summarize } from '../metrics.js';
-import { DELTA_SHAPES, GROWTH, leadNode, valueNode } from './metric-card.js';
+import { DELTA_SHAPES, GROWTH, figureNode, leadNode } from './metric-card.js';
 
 const TALLIES = {
   count: { read: (summary) => summary.count, format: formatCount, shape: DELTA_SHAPES.count, growth: GROWTH.volume },
@@ -42,7 +41,7 @@ function render(block, context, spec) {
   const delta = previousSlice.length === 0 ? null : deltaOf(value, spec.read(summarize(previousSlice)));
 
   const layout = element('div', 'metric metric--tally');
-  layout.append(leadNode(delta, { shape: spec.shape, growth: spec.growth, base: comparedPeriod(context.previousPeriod, context.rows) }), valueNode(spec.format(value)));
+  layout.append(figureNode(spec.format(value), leadNode(delta, { shape: spec.shape, growth: spec.growth })));
 
   block.setContent(layout);
 }

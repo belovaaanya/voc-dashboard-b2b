@@ -1,6 +1,6 @@
 /**
- * Композиция сегментной карточки (E-03): слот дельты есть и без сравнения, пометка выборки
- * стоит под дельтой, значение и объём — последней строкой, на общей нижней линии.
+ * Композиция карточек метрик (E-03, J-65): название → число с дельтой рядом → одна строка
+ * подписи (объём, пометка выборки). Слот дельты есть и без сравнения.
  */
 
 import { test } from 'node:test';
@@ -47,15 +47,21 @@ function renderSegment(rows, previous) {
   const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
   const context = { segments: ['КИБ'], state: { filters: {} }, label: (key, code) => code, select: () => ({ rows, previous }), setState() {} };
   vocSegment(0)(block, context);
-  return content.children.map((child) => classes(child).find((name) => name.startsWith('metric__')));
+  const shape = (node) => [classes(node).find((name) => name.startsWith('metric__')), ...node.children.map((child) => classes(child).find((name) => name.startsWith('metric__')))];
+  return content.children.map(shape);
 }
 
-test('малая выборка: дельта, под ней пометка, значение и объём — последней строкой (B-08)', () => {
-  assert.deepEqual(renderSegment(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5])), ['metric__lead', 'metric__warning', 'metric__row']);
+test('J-65 малая выборка: число с дельтой, под ним объём и пометка одной подписью', () => {
+  assert.deepEqual(renderSegment(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5])), [
+    ['metric__figure', 'metric__value', 'metric__lead'],
+    ['metric__caption', 'metric__meta', 'metric__warning'],
+  ]);
 });
 
-test('без предыдущего периода слот дельты остаётся, строка значения — та же последняя', () => {
-  assert.deepEqual(renderSegment(ratingsWithMarks(Array(420).fill(5)), []), ['metric__lead', 'metric__row']);
+test('J-65 без предыдущего периода слот дельты рядом с числом остаётся пустым (B-07)', () => {
+  const [figure, caption] = renderSegment(ratingsWithMarks(Array(420).fill(5)), []);
+  assert.deepEqual(figure, ['metric__figure', 'metric__value', 'metric__lead']);
+  assert.deepEqual(caption, ['metric__caption', 'metric__meta']);
 });
 
 test('большая карточка: объём оценок не дублируется со счётчиком ниже', async () => {
@@ -66,11 +72,12 @@ test('большая карточка: объём оценок не дублир
     renderVocChannel(block, { slice, previousSlice, state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' }, reference: null, label: (key, code) => code, dimensions: [] });
     return content.children.map((child) => classes(child).find((name) => name.startsWith('metric__')));
   };
-  assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__lead', 'metric__warning', 'metric__value']);
-  assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__lead', 'metric__value']);
+  /* J-65: число, под ним строка — дельта, коридор, пометка; без сравнения дельты нет, строка остаётся пустой */
+  assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__value', 'metric__caption']);
+  assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__value', 'metric__caption'], 'пустая строка держит высоту — число не прыгает (B-07)');
 });
 
-test('J-14 вторая строка: без кольца, дельта перед значением', async () => {
+test('J-14 вторая строка: без кольца; J-65 — дельта рядом с числом', async () => {
   const { tally } = await import('../site/js/blocks/tally.js');
   const heads = [];
   let content;
@@ -79,9 +86,11 @@ test('J-14 вторая строка: без кольца, дельта пере
   const { marker, note } = heads.at(-1);
   assert.equal(marker, undefined);
   assert.equal(note, undefined);
-  assert.ok(classes(content.children[0]).includes('metric__lead'));
-  assert.match(readableText(content.children[0]), /^\+16,7/);
-  assert.ok(classes(content.children[1]).includes('metric__value'));
+  const [figure] = content.children;
+  assert.ok(classes(figure).includes('metric__figure'));
+  assert.ok(classes(figure.children[0]).includes('metric__value'));
+  assert.ok(classes(figure.children[1]).includes('metric__lead'));
+  assert.match(readableText(figure.children[1]), /^\+16,7/);
 });
 
 test('слот marker шапки: точка перед заголовком, вызов setHead без аргументов её гасит', async () => {
@@ -102,7 +111,7 @@ test('пометка выборки — «Мало оценок» без вел�
   assert.equal(warning.textContent, 'Мало\u00a0оценок');
   assert.match(warning.title, /420/);
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
-  assert.match(css, /\.metric__row > \.metric__meta\s*\{[^}]*white-space:\s*nowrap/);
+  assert.match(css, /\.metric__caption > \*\s*\{[^}]*white-space:\s*nowrap/);
 });
 
 test('сегмент в имени кнопки фильтра: три карточки различимы', async () => {
@@ -113,4 +122,19 @@ test('сегмент в имени кнопки фильтра: три карт�
   }
   const small = '. Мало оценок: меньше 420 оценок за период';
   assert.deepEqual(names, [`Отфильтровать дашборд по сегменту ММБ — Малый и микробизнес${small}`, `Отфильтровать дашборд по сегменту СБ${small}`]);
+});
+
+test('J-65 пустая карточка метрики держит анатомию: «—» на месте числа, не озвучивается', async () => {
+  const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.card--metric \.state--empty\.state--compact::before\s*\{([^}]*)\}/);
+  assert.ok(rule, 'прочерк задан для пустого состояния карточек метрик');
+  assert.match(rule[1], /content:\s*'—'\s*\/\s*''/, 'альтернативный текст пуст — screen reader читает только «Нет данных за период»');
+  assert.doesNotMatch(css, /\.state--error[^{]*::before/, 'ошибка не притворяется пустым значением');
+});
+
+test('J-65 прочерк и разделитель — с запасным content для браузеров без alt-текста', async () => {
+  const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  for (const glyph of ['—', '·']) {
+    assert.match(css, new RegExp(`content: '${glyph}';\\s*content: '${glyph}' / '';`), `${glyph}: сначала простой content, затем с alt-текстом`);
+  }
 });

@@ -2,9 +2,8 @@
   Большая карточка: VOC текущего среза, объём, дельта к предыдущему
   аналогичному периоду и плановый коридор канала.
 
-  Композиция — `MetricCell/Big` из wireframe (design-spec §3.1): заголовок и
-  бейдж в шапке, дельта под бейджем справа, крупное значение слева внизу,
-  коридор — справа от него. Геометрия наша (V-01…V-03).
+  Композиция (J-65): заголовок и бейдж в шапке; внизу крупное значение, под
+  ним строкой — дельта, коридор плана и пометка выборки. Геометрия наша (V-01…V-03).
 
   Заголовок ставит сама карточка: он обязан называть тот же срез, который
   показан числом. «VOC канала» над значением одного сегмента — то же
@@ -15,12 +14,12 @@ import { EMPTY } from '../block.js';
 import { CHANNEL_DIMENSION } from '../dimensions.js';
 import { appendAll, element } from '../dom.js';
 import { formatVoc } from '../format.js';
-import { comparedPeriod } from '../period.js';
 import { voc, vocDelta } from '../metrics.js';
 import { planForSlice } from '../plan.js';
 import {
   badgeNode,
-  leadNode,
+  deltaNode,
+  metaRowNode,
   planCaptionNode,
   sufficiencyNode,
   valueNode,
@@ -39,6 +38,12 @@ export function titleOf(state, dimensions, label) {
   ].filter(Boolean).join(', ');
   const full = named.map(([key, code]) => label(key, code)).filter((name, index) => name !== named[index][1]);
   return { text, full: full.join(', ') };
+}
+
+function emptyCaption() {
+  const row = element('span', 'metric__caption metric__caption--empty', '\u00a0');
+  row.setAttribute('aria-hidden', 'true');
+  return row;
 }
 
 export function renderVocChannel(block, context) {
@@ -63,11 +68,9 @@ export function renderVocChannel(block, context) {
 
   block.setHead({ note: badgeNode(value, plan) });
 
-  /*
-    Правая колонка — дельта, пометка выборки и коридор — сверху, значение — слева внизу (§3.1).
-    Карточка высотой в две строки метрик: колонки не делят одну строку и не переносятся на узкой странице
-  */
-  const aside = plan ? appendAll(element('div', 'metric__aside'), planCaptionNode(plan)) : null;
+  /* J-65: значение и его подпись — одной группой у низа карточки; дельта первой в строке под числом; без сравнения её нет, а пустая строка держит высоту — число не прыгает (B-07) */
+  const caption = metaRowNode(deltaNode(vocDelta(slice, previousSlice), { className: 'metric__lead', large: true }), planCaptionNode(plan), sufficiencyNode(slice))
+    ?? emptyCaption();
   const layout = element('div', 'metric metric--big');
-  block.setContent(appendAll(layout, leadNode(vocDelta(slice, previousSlice), { large: true, base: comparedPeriod(context.previousPeriod, context.rows) }), sufficiencyNode(slice), aside, valueNode(formatVoc(value), 'metric__value--big')));
+  block.setContent(appendAll(layout, valueNode(formatVoc(value), 'metric__value--big'), caption));
 }

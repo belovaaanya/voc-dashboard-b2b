@@ -2,8 +2,8 @@
   Сегментная карточка: VOC сегмента, дельта, объём — и фильтр по сегменту
   по клику (P0 №7, D-31).
 
-  Композиция — `MetricCell/Small` из wireframe (design-spec §3.2): заголовок и
-  кольцо плана в шапке, дельта справа сверху, значение слева и объём справа внизу.
+  Композиция (J-65): заголовок и кольцо плана в шапке; внизу число с дельтой
+  рядом и одна строка подписи — объём и пометка выборки.
   Планового бейджа в малой карточке нет — в макете коридор показан только у
   карточки канала. Геометрия наша (V-01…V-03).
 
@@ -15,11 +15,10 @@
 import { EMPTY } from '../block.js';
 import { appendAll, element } from '../dom.js';
 import { formatVoc } from '../format.js';
-import { comparedPeriod } from '../period.js';
 import { voc, vocDelta } from '../metrics.js';
 import { withFilter } from '../url-state.js';
 import { planFor } from '../plan.js';
-import { countNode, leadNode, sufficiencyNode, planDotNode, valueNode } from './metric-card.js';
+import { countNode, figureNode, leadNode, metaRowNode, sufficiencyNode, planDotNode } from './metric-card.js';
 
 const SEGMENT = 'segment';
 
@@ -77,11 +76,9 @@ function render(block, context, index) {
     });
   });
 
-  const bottom = appendAll(element('span', 'metric__row'), valueNode(formatVoc(voc(rows))), countNode(rows.length));
-
-  /* Пометка выборки — под дельтой, а не под значением: значение стоит на общей нижней линии строки (B-08) */
+  /* Строка подписи есть у всех трёх карточек: числа стоят на общей линии (B-08) */
   const warning = sufficiencyNode(rows);
-  appendAll(toggle, leadNode(delta, { base: comparedPeriod(context.previousPeriod, context.rows) }), warning, bottom);
+  appendAll(toggle, figureNode(formatVoc(voc(rows)), leadNode(delta)), metaRowNode(countNode(rows.length), warning));
   /* aria-label кнопки заменяет её текст: пометку выборки screen reader иначе не услышит */
   if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.title.toLowerCase()}`);
 

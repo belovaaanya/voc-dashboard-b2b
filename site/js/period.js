@@ -188,6 +188,15 @@ export function defaultPeriod({ to, current } = {}) {
  * первой оценки, сравнивается только с днями, где оценки есть, — так его и
  * подписываем. Без строк период возвращается как есть.
  */
+/**
+ * J-65: база дельт карточек метрик — по оценкам канала за прошлый период, а не по срезу
+ * с фильтром сегмента: сегментные карточки сравнивают без этого фильтра (D-43)
+ */
+export function metricsBase(period, rows) {
+  if (!period || !rows?.some(({ appeal_date: date }) => date >= period.from && date <= period.to)) return null;
+  return comparedPeriod(period, rows);
+}
+
 export function comparedPeriod(period, rows) {
   if (!period || !rows?.length) return period;
   const first = rows.reduce((min, { appeal_date: date }) => (date && (min === '' || date < min) ? date : min), '');

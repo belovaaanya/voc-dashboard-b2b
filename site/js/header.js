@@ -6,7 +6,7 @@
   (D-01), подписи — через справочник с fallback на код (D-02).
 */
 
-import { bindShortWords, formatBuildTime, formatCount, formatDateRange } from './format.js';
+import { bindShortWords, formatBuildTime, formatCount, formatDateRange, formatDayRange } from './format.js';
 import { toggleSelectedValue } from './controls.js';
 import { CHANNEL_DIMENSION } from './dimensions.js';
 import { element, withFullLabel, withOverflowTitle } from './dom.js';
@@ -232,6 +232,7 @@ export function renderHeader(host, context) {
     source,
     dataError,
     rowsInSlice,
+    comparedTo = null,
     onChannelChange,
     onPeriodChange,
     onFilterChange,
@@ -269,6 +270,8 @@ export function renderHeader(host, context) {
       `Выгрузка: ${formatDateRange(manifest.period?.from, manifest.period?.to)}, оценок в срезе: ${formatCount(rowsInSlice)}`,
     ),
   );
+  /* J-65: база дельт всех карточек метрик — одной строкой здесь, а не под каждой дельтой (было J-37) */
+  if (comparedTo) meta.append(element('span', 'shell-head__compared', bindShortWords(`Изменения в карточках метрик — к ${formatDayRange(comparedTo.from, comparedTo.to)}`)));
   meta.append(methodControl(), copyLinkControl());
   head.append(meta);
 
