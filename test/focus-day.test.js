@@ -74,7 +74,7 @@ test('R-41 «Календарь событий» SHOULD show only the events of 
   const day = eventDates(block);
   assert.ok(day.length > 0);
   assert.deepEqual([...new Set(day)], [DROP_DAYS[1]]);
-  assert.ok(block.element.querySelectorAll('.insight-row').every((row) => row.attributes['aria-pressed'] === 'true'));
+  assert.ok(block.element.querySelectorAll('.insight-row').every((row) => row.attributes['aria-pressed'] === 'false'), 'J-60: дни выбранной даты не обводятся');
   assert.match(chip.textContent, /05\.05\.26/);
   chip.dispatch('click');
   assert.equal(context.calls.at(-1).focus, null, 'кнопка в шапке сбрасывает дату');

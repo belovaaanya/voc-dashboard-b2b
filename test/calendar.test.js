@@ -195,12 +195,14 @@ test('J-21 a focused series click selects the full detail event; a repeated even
   const { rows, labels, context, block } = render({ focus: '2026-05-06' });
   const index = labels.findIndex((text) => text.startsWith('05.05–07.05.26'));
   assert.ok(index >= 0, labels.join('\n'));
-  assert.equal(rows[index].attributes['aria-pressed'], 'true');
+  assert.equal(rows[index].attributes['aria-pressed'], 'false', 'J-60: выбранный день не делает строки нажатыми');
   rows[index].dispatch('click');
   assert.equal(context.calls.at(-1).focus, '2026-05-07');
   assert.deepEqual(context.calls.at(-1).detailEvent.days, DROP);
   context.state.detailEvent = context.calls.at(-1).detailEvent;
   renderInsights(block, context);
+  const pressed = block.element.querySelectorAll('.insight-row').filter((row) => row.attributes['aria-pressed'] === 'true');
+  assert.deepEqual(pressed.map((row) => row.attributes['aria-label'].slice(0, 14)), ['05.05–07.05.26'], 'J-60: нажата только строка события из детализации');
   block.element.querySelectorAll('.insight-row').find((row) => row.attributes['aria-label'].startsWith('05.05–07.05.26')).dispatch('click');
   assert.equal(context.calls.at(-1).focus, null);
   assert.equal(context.calls.at(-1).detailEvent, null);

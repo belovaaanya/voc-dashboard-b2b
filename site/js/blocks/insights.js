@@ -265,7 +265,8 @@ function eventRow(block, context, event, index) {
   const text = eventText(event, context);
   const detailEvent = eventDetail(event, context.state.channel);
   const sameEvent = sameDetailEvent(context.state.detailEvent, detailEvent);
-  const selected = context.state.detailEvent ? sameEvent : selectionDays(context.state).some((day) => coversDay(event, day));
+  /* J-60: выбранный день сужает ленту, но строки не обводит — нажатой остаётся только строка события из детализации */
+  const selected = Boolean(context.state.detailEvent) && sameEvent;
   const row = element('button', `insight-row insight-row--${event.tone}`);
   row.type = 'button';
   if (event.kind === INCIDENT_EVENT) row.style.setProperty('--accident-tone', accidentColor(event.effect, event.duration_seconds));

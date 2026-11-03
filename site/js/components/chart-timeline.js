@@ -20,6 +20,8 @@ export function chartTimeline(context, { onPreview } = {}) {
  const bounds={from:earliestDate(rows),to:latestDate(rows)};
  const history=buildTimeSeries(rows,bounds,recommendedScale(bounds));
  const stage=element('div','chart-timeline__stage');node.append(stage);
+ /* J-57: дата под курсором при наведении и выбираемый диапазон при перетаскивании — рядом с курсором */
+ const tip=element('div','chart-tooltip chart-timeline__tip glass');tip.hidden=true;tip.setAttribute('aria-hidden','true');
  const domain=chartDomain(history,[],null);
  const last=dayIndex(bounds.to,bounds.from);
  const commit=(range)=>context.setState(localChartPeriod(context.state,range));
@@ -62,10 +64,15 @@ export function chartTimeline(context, { onPreview } = {}) {
   }
   caption.textContent=`Вся история · ${formatDateRange(current.from,current.to)}`;
   const at=(event)=>Math.max(0,Math.min(last,Math.round((event.clientX-svg.getBoundingClientRect().left-10)/inner*last)));
+  const showTip=(event,text)=>{
+   tip.textContent=text;tip.hidden=false;
+   tip.style.setProperty('--tooltip-x',`${Math.round(event.clientX-svg.getBoundingClientRect().left)}px`);
+   tip.style.setProperty('--tooltip-y','0px');
+  };
   let drag=null;
   const cancelThisDrag=()=>{
    if(!drag)return false;
-   current=drag.initial;drag=null;
+   current=drag.initial;drag=null;tip.hidden=true;
    onPreview?.({...context.period});
    return true;
   };
@@ -90,13 +97,15 @@ export function chartTimeline(context, { onPreview } = {}) {
    }
    onPreview?.({...current,preset:'custom'});
    caption.textContent=`Вся история · ${formatDateRange(current.from,current.to)}`;
+   showTip(event,formatDateRange(current.from,current.to));
   };
-  svg.addEventListener('pointermove',update);
-  svg.addEventListener('pointerup',(event)=>{if(!drag)return;update(event);drag=null;commit(current);});
+  svg.addEventListener('pointermove',(event)=>{if(drag)update(event);else showTip(event,formatDate(dateAt(bounds.from,at(event))));});
+  svg.addEventListener('pointerleave',()=>{if(!drag)tip.hidden=true;});
+  svg.addEventListener('pointerup',(event)=>{if(!drag)return;update(event);drag=null;tip.hidden=true;commit(current);});
   const cancel=()=>{if(cancelThisDrag())paint(true);};
   svg.addEventListener('pointercancel',cancel);
   svg.addEventListener('lostpointercapture',()=>{if(drag)cancel();});
-  stage.replaceChildren(svg);
+  stage.replaceChildren(svg,tip);
   if(focused) svg.querySelector(`[data-edge="${focused}"]`)?.focus();
  }
  return {node,draw:()=>{const observer=new ResizeObserver(()=>stage.isConnected?paint():observer.disconnect());observer.observe(stage);paint();if(document.fonts?.status==='loading')document.fonts.ready.then(()=>stage.isConnected&&paint(true));}};

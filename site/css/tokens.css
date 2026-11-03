@@ -123,7 +123,8 @@
 
   --tracking-display: -8px;
   --tracking-value: -2px;
-  --tracking-title: 0.02em;
+  /* J-59: заголовки блоков плотнее — разрядка +0,02em читалась как широкий набор */
+  --tracking-title: -0.01em;
 
   /* Поверхность карточки и её шапки — wireframe (V-32, Figma 3204:2724, 3204:2866) */
   --color-card-border: rgba(61, 63, 67, 0.5);
