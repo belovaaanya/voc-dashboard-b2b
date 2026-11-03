@@ -9,6 +9,9 @@ const MS_IN_DAY = 86400000;
 
 export const PRESETS = [
   'month',
+  'previous-month',
+  'quarter',
+  'previous-quarter',
   'half-year',
   'calendar-year',
   'days-365',
@@ -20,6 +23,10 @@ const ROLLING_DAYS = { 'days-365': 365 };
 /** Границы календарного периода preset'а, внутрь которого попадает `date`. */
 const CALENDAR_BOUNDS = {
   month: (year, month) => [[year, month, 1], [year, month + 1, 0]],
+  /* J-61: прошлый месяц и квартал — полный блок перед тем, в который попадает дата */
+  'previous-month': (year, month) => [[year, month - 1, 1], [year, month, 0]],
+  quarter: (year, month) => [[year, month - (month % 3), 1], [year, month - (month % 3) + 3, 0]],
+  'previous-quarter': (year, month) => [[year, month - (month % 3) - 3, 1], [year, month - (month % 3), 0]],
   'half-year': (year, month) =>
     month < 6 ? [[year, 0, 1], [year, 6, 0]] : [[year, 6, 1], [year, 12, 0]],
   'calendar-year': (year) => [[year, 0, 1], [year, 12, 0]],
@@ -32,6 +39,9 @@ const CALENDAR_BOUNDS = {
  */
 const CALENDAR_STEP = {
   month: { months: 1 },
+  'previous-month': { months: 1 },
+  quarter: { months: 3 },
+  'previous-quarter': { months: 3 },
   'half-year': { months: 6 },
   'calendar-year': { months: 12 },
   'years-5': { months: 12 },
@@ -112,6 +122,8 @@ function precedingRange(period) {
   };
 }
 
+const BLOCK_OF = { 'previous-month': 'month', 'previous-quarter': 'quarter' };
+
 function shiftCalendarBlock(preset, from, months) {
   const start = parse(from);
   const shifted = fromParts([
@@ -119,7 +131,8 @@ function shiftCalendarBlock(preset, from, months) {
     start.getUTCMonth() - months,
     1,
   ]);
-  const [previousStart, previousEnd] = CALENDAR_BOUNDS[preset](
+  /* Прошлый месяц/квартал сдвигается как свой блок: bounds «предыдущего» от сдвинутой даты ушли бы на шаг дальше */
+  const [previousStart, previousEnd] = CALENDAR_BOUNDS[BLOCK_OF[preset] ?? preset](
     shifted.getUTCFullYear(),
     shifted.getUTCMonth(),
   ).map(fromParts);

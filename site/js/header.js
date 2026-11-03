@@ -154,16 +154,23 @@ function filterControl(dimension, state, label, onChange, reference) {
   return item;
 }
 
-function renderFilters(dimensions, state, label, period, manifestPeriod, onPeriodChange, onFilterChange, reference) {
-  const bar = element('div', 'filters');
-  bar.append(periodControl(period, manifestPeriod, onPeriodChange));
+/* J-61: период — своя группа шапки, отдельно от фильтров разрезов: он задаёт время, а не срез */
+function renderPeriod(period, manifestPeriod, onPeriodChange) {
+  const group = element('div', 'filters filters--period');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Период');
+  group.append(periodControl(period, manifestPeriod, onPeriodChange));
+  return group;
+}
 
-  for (const key of HEADER_DIMENSIONS) {
-    const dimension = dimensions.find((candidate) => candidate.key === key);
-    if (!dimension) continue;
-    bar.append(renderDivider());
+function renderFilters(dimensions, state, label, onFilterChange, reference) {
+  const bar = element('div', 'filters');
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Фильтры среза');
+  HEADER_DIMENSIONS.map((key) => dimensions.find((candidate) => candidate.key === key)).filter(Boolean).forEach((dimension, index) => {
+    if (index) bar.append(renderDivider());
     bar.append(filterControl(dimension, state, label, onFilterChange, reference));
-  }
+  });
   return bar;
 }
 
@@ -238,7 +245,8 @@ export function renderHeader(host, context) {
   bar.append(renderChannels(channels, state, label, onChannelChange));
   /* Период — тот же разрешённый период, по которому считают карточки: иначе шапка и цифры расходятся */
   bar.append(
-    renderFilters(dimensions, state, label, period, manifest.period, onPeriodChange, onFilterChange, reference),
+    renderPeriod(period, manifest.period, onPeriodChange),
+    renderFilters(dimensions, state, label, onFilterChange, reference),
   );
   head.append(bar);
 

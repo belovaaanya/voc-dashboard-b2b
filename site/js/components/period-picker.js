@@ -1,6 +1,6 @@
 /* Выбор периода: одна сборка для шапки дашборда и local period блока — preset, свой диапазон, сброс к общему */
 
-import { PERIOD_PRESETS, periodForPreset, validateCustomPeriod } from '../controls.js';
+import { PERIOD_PRESETS, periodForPreset, presetLabel, presetName, validateCustomPeriod } from '../controls.js';
 import { element } from '../dom.js';
 import { formatDateRange } from '../format.js';
 import { icon } from '../icons.js';
@@ -44,8 +44,10 @@ export function periodPicker({ id, period, manifestPeriod, onChange, onReset = n
 
   const presets = element('div', 'control-popover__presets');
   for (const preset of PERIOD_PRESETS) {
-    const button = element('button', 'control-popover__preset', preset.label);
+    const button = element('button', 'control-popover__preset', presetLabel(preset.value, manifestPeriod));
     button.type = 'button';
+    button.setAttribute('aria-label', presetName(preset.value, manifestPeriod));
+    button.title = preset.kind;
     button.setAttribute('aria-pressed', String(period.preset === preset.value));
     button.addEventListener('click', () => choose(periodForPreset(preset.value, manifestPeriod)));
     presets.append(button);

@@ -7,22 +7,21 @@ import {
   periodForPreset,
   validateCustomPeriod,
   toggleSelectedValue,
+  presetLabel,
+  presetName,
 } from '../site/js/controls.js';
 import { DIMENSIONS } from '../site/js/dimensions.js';
 import { defaultPeriod, previousPeriod } from '../site/js/period.js';
 import { readState, toSearch } from '../site/js/url-state.js';
 
-test('AC-1 period controls SHOULD expose the five presets from requirements 2.1', () => {
-  assert.deepEqual(
-    PERIOD_PRESETS.map(({ value, label }) => [value, label]),
-    [
-      ['month', 'Месяц'],
-      ['half-year', 'Полгода'],
-      ['calendar-year', 'Год'],
-      ['days-365', '365 дней'],
-      ['years-5', '5 лет'],
-    ],
-  );
+test('J-61 period shortcuts SHOULD be the current and previous quarter and month, named by the period itself', () => {
+  assert.deepEqual(PERIOD_PRESETS.map(({ value }) => value), ['quarter', 'previous-quarter', 'month', 'previous-month']);
+  const may = { to: '2026-05-31' };
+  assert.deepEqual(PERIOD_PRESETS.map(({ value }) => presetLabel(value, may)), ['Q2’26', 'Q1’26', 'Май', 'Апрель']);
+  const january = { to: '2027-01-15' };
+  assert.deepEqual(PERIOD_PRESETS.map(({ value }) => presetLabel(value, january)), ['Q1’27', 'Q4’26', 'Январь', 'Декабрь’26'], 'прошлый год подписан годом');
+  assert.equal(presetName('previous-month', january), 'Прошлый месяц: декабрь 2026');
+  assert.equal(presetName('quarter', may), 'Текущий квартал: Q2 2026');
 });
 
 test('AC-1 preset SHOULD be anchored to the last export date (D-41)', () => {

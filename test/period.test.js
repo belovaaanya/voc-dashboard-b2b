@@ -48,6 +48,8 @@ test('AC-3 previousPeriod WHEN partial month SHOULD align by day count', () => {
 test('AC-4 previousPeriod WHEN partial period SHOULD have the same day span for every preset', () => {
   for (const preset of PRESETS) {
     const current = resolvePreset(preset, '2026-05-10');
+    /* Прошлый месяц и квартал всегда полные: их сравнивают с целым блоком перед ними */
+    if (current.complete && preset.startsWith('previous-')) continue;
     const previous = previousPeriod(current);
 
     assert.equal(
@@ -112,12 +114,25 @@ test('dayCount SHOULD count both ends of the range', () => {
 });
 
 test('resolvePreset WHEN preset is unknown SHOULD throw instead of guessing', () => {
-  assert.throws(() => resolvePreset('quarter', '2026-05-10'), /quarter/);
+  assert.throws(() => resolvePreset('week', '2026-05-10'), /week/);
 });
 
-test('PRESETS SHOULD list the five presets from requirements 2.1', () => {
+test('J-61 quarter and previous month/quarter SHOULD resolve to calendar blocks and compare with the block before', () => {
+  assert.deepEqual(range(resolvePreset('quarter', '2026-05-10')), { from: '2026-04-01', to: '2026-05-10' });
+  assert.deepEqual(range(previousPeriod(resolvePreset('quarter', '2026-05-10'))), { from: '2026-01-01', to: '2026-02-09' });
+  assert.deepEqual(range(resolvePreset('previous-quarter', '2026-05-10')), { from: '2026-01-01', to: '2026-03-31' });
+  assert.deepEqual(range(previousPeriod(resolvePreset('previous-quarter', '2026-05-10'))), { from: '2025-10-01', to: '2025-12-31' });
+  assert.deepEqual(range(resolvePreset('previous-month', '2026-01-15')), { from: '2025-12-01', to: '2025-12-31' });
+  assert.deepEqual(range(previousPeriod(resolvePreset('previous-month', '2026-01-15'))), { from: '2025-11-01', to: '2025-11-30' });
+  assert.equal(resolvePreset('previous-month', '2026-05-10').complete, true);
+});
+
+test('PRESETS SHOULD keep old presets for links and add the J-61 shortcuts', () => {
   assert.deepEqual(PRESETS, [
     'month',
+    'previous-month',
+    'quarter',
+    'previous-quarter',
     'half-year',
     'calendar-year',
     'days-365',

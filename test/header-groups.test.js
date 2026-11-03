@@ -103,3 +103,18 @@ for (const action of ['apply', 'reset']) {
     assert.deepEqual(context.state.filters.trigger, action === 'apply' ? ['one', 'two'] : []);
   });
 }
+
+test('J-61 the period SHOULD be its own header group, apart from the slice filters, with dated shortcuts', () => {
+  const { host } = render();
+  const groups = host.querySelectorAll('.filters');
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].getAttribute('aria-label'), 'Период');
+  assert.ok(groups[0].querySelector('.filters__control--period'));
+  assert.equal(groups[0].querySelectorAll('.filters__divider').length, 0);
+  assert.equal(groups[1].getAttribute('aria-label'), 'Фильтры среза');
+  assert.equal(groups[1].querySelector('.filters__control--period'), null);
+  assert.equal(groups[1].children[0].attributes.class, 'filters__item', 'фильтры начинаются с контрола, без точки-разделителя');
+  const shortcuts = groups[0].querySelectorAll('.control-popover__preset');
+  assert.deepEqual(shortcuts.map((node) => node.textContent), ['Q2’26', 'Q1’26', 'Май', 'Апрель']);
+  assert.equal(shortcuts[3].getAttribute('aria-label'), 'Прошлый месяц: апрель 2026');
+});

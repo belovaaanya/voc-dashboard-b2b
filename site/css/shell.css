@@ -543,6 +543,11 @@ body {
   background: var(--control-surface);
 }
 
+/* J-61: период — своя дорожка перед фильтрами среза; не сжимается, сжимаются подписи фильтров */
+.filters--period {
+  flex-shrink: 0;
+}
+
 .filters__item {
   position: relative;
   display: flex;
