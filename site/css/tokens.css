@@ -281,6 +281,8 @@
   --chart-glow-strength: 28%;
   --chart-pill-date: var(--color-text-secondary);
   --heatmap-row-title-width: 160px;
+  /* J-68: стык подписей с плитками и правый край — затуханием; пределы ширины колонки — в antidrivers.js */
+  --heatmap-fade: 24px;
   --heatmap-cell-width: 80px;
   /* Липкие подписи строк — тон левой части градиента карточки (J-15): плоский --color-surface читался бы полосой */
   --heatmap-sticky-share: 60%;

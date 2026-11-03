@@ -38,6 +38,111 @@ const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
 const PAGE_SIZE = 10;
 const pagination = new WeakMap();
 
+/*
+  J-68: ширина колонки подписей тянется ручкой и живёт, пока открыта страница;
+  между визитами — в localStorage как удобство зрителя (без него — ширина по умолчанию).
+  Хранится желаемая ширина; показывается она с поправкой на текущую ширину карты
+*/
+const TITLE_WIDTH_KEY = 'voc.antidrivers.titleWidth';
+export const TITLE_WIDTH_MIN = 160;
+export const TITLE_WIDTH_MAX = 480;
+const TITLE_WIDTH_STEP = 16;
+let titleWidth = readTitleWidth();
+
+function readTitleWidth() {
+  try {
+    const stored = Number(globalThis.localStorage?.getItem(TITLE_WIDTH_KEY));
+    return Number.isFinite(stored) && stored >= TITLE_WIDTH_MIN ? Math.min(stored, TITLE_WIDTH_MAX) : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeTitleWidth(width) {
+  try {
+    if (width === null) globalThis.localStorage?.removeItem(TITLE_WIDTH_KEY);
+    else globalThis.localStorage?.setItem(TITLE_WIDTH_KEY, String(width));
+  } catch {
+    /* Хранилище недоступно (приватное окно) — ширина живёт до перезагрузки */
+  }
+}
+
+/** Ширина в пределах: не уже исходной, не шире половины карты и не больше максимума. */
+export function clampTitleWidth(width, frameWidth) {
+  const ceiling = Math.max(TITLE_WIDTH_MIN, Math.min(TITLE_WIDTH_MAX, frameWidth > 0 ? Math.floor(frameWidth / 2) : TITLE_WIDTH_MAX));
+  return Math.round(Math.min(ceiling, Math.max(TITLE_WIDTH_MIN, width)));
+}
+
+/** Показанная ширина и предел ручки — по текущей ширине карты: на узком экране подписи не закрывают плитки. */
+function applyTitleWidth(view, resizer, width, frameWidth) {
+  const shown = width === null ? null : clampTitleWidth(width, frameWidth);
+  /* Пустое значение снимает свойство: ширина возвращается к токену */
+  view.style.setProperty('--heatmap-row-title-width', shown === null ? '' : `${shown}px`);
+  const now = shown ?? TITLE_WIDTH_MIN;
+  resizer.setAttribute('aria-valuenow', String(now));
+  resizer.setAttribute('aria-valuemax', String(clampTitleWidth(Infinity, frameWidth)));
+  resizer.setAttribute('aria-valuetext', `${now} пикселей`);
+}
+
+/* Ручка — separator с клавишами: стрелки меняют ширину, Home возвращает исходную, End — наибольшую; двойной клик — исходную */
+function titleResizer(view, frame, onResize) {
+  const resizer = element('div', 'heatmap-resizer');
+  resizer.setAttribute('role', 'separator');
+  resizer.setAttribute('aria-orientation', 'vertical');
+  resizer.setAttribute('aria-label', 'Ширина колонки названий');
+  resizer.setAttribute('aria-valuemin', String(TITLE_WIDTH_MIN));
+  resizer.setAttribute('tabindex', '0');
+  resizer.title = 'Потяните, чтобы увидеть названия длиннее. Двойной клик — исходная ширина';
+  const frameWidth = () => frame.getBoundingClientRect?.().width ?? 0;
+  const fit = () => applyTitleWidth(view, resizer, titleWidth, frameWidth());
+  const set = (width) => {
+    titleWidth = width === null ? null : clampTitleWidth(width, frameWidth());
+    fit();
+    onResize();
+  };
+  resizer.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = clampTitleWidth(titleWidth ?? TITLE_WIDTH_MIN, frameWidth());
+    resizer.setPointerCapture?.(event.pointerId);
+    resizer.dataset.dragging = '';
+    const move = (moveEvent) => set(startWidth + moveEvent.clientX - startX);
+    /* lostpointercapture приходит и после pointerup, и при потере захвата — например, если карта перерисовалась посреди перетаскивания */
+    const stop = () => {
+      delete resizer.dataset.dragging;
+      resizer.removeEventListener('pointermove', move);
+      resizer.removeEventListener('lostpointercapture', stop);
+      if (resizer.hasPointerCapture?.(event.pointerId)) resizer.releasePointerCapture(event.pointerId);
+      storeTitleWidth(titleWidth);
+    };
+    resizer.addEventListener('pointermove', move);
+    resizer.addEventListener('lostpointercapture', stop);
+  });
+  resizer.addEventListener('dblclick', () => {
+    set(null);
+    storeTitleWidth(null);
+  });
+  resizer.addEventListener('keydown', (event) => {
+    const current = clampTitleWidth(titleWidth ?? TITLE_WIDTH_MIN, frameWidth());
+    const next = { ArrowRight: current + TITLE_WIDTH_STEP, ArrowLeft: current - TITLE_WIDTH_STEP, Home: null, End: TITLE_WIDTH_MAX }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    set(next);
+    storeTitleWidth(titleWidth);
+  });
+  resizer.fit = fit;
+  fit();
+  return resizer;
+}
+
+/* J-68: «справа есть ещё колонки» — правый край плиток затухает; у конца прокрутки обрыва нет */
+export function markOverflow(scroll) {
+  const more = scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 1;
+  if (more) scroll.dataset.moreEnd = '';
+  else delete scroll.dataset.moreEnd;
+}
+
 /* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с десяти строк (J-11). */
 function pageFor(block, context) {
   const filters = Object.entries(context.state.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))
@@ -245,6 +350,7 @@ function heatmapView(context, heatmap, rerender, calibration) {
   const scroll = element('div', 'heatmap-scroll scroll-area');
   /* Фокус на скрытой колонке прокручивает карту к ней: подсказка переезжает к ячейке, а гаснет только без фокуса */
   scroll.addEventListener('scroll', () => {
+    markOverflow(scroll);
     const focused = scroll.contains(document.activeElement) ? document.activeElement : null;
     if (focused?.classList.contains('heatmap-cell')) focused.dispatchEvent(new Event('focus'));
     else tooltip.hidden = true;
@@ -277,7 +383,23 @@ function heatmapView(context, heatmap, rerender, calibration) {
   });
   table.append(head, body);
   scroll.append(table);
-  view.append(scroll, tooltip);
+  const frame = element('div', 'heatmap-frame');
+  const resizer = titleResizer(view, frame, () => markOverflow(scroll));
+  frame.append(scroll, resizer);
+  view.append(frame, tooltip);
+  /*
+    Ширину прокрутки и рамки знает только отрисованная карта: подгонка — после кадра и при смене
+    размера. Наблюдатель отключается, когда перерисовка унесла карту со страницы
+  */
+  const refit = () => {
+    resizer.fit();
+    markOverflow(scroll);
+  };
+  globalThis.requestAnimationFrame?.(refit);
+  if (globalThis.ResizeObserver) {
+    const observer = new ResizeObserver(() => (scroll.isConnected ? refit() : observer.disconnect()));
+    observer.observe(scroll);
+  }
   return view;
 }
 

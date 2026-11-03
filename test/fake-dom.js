@@ -101,6 +101,8 @@ export class FakeElement {
 
   addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
 
+  removeEventListener(type, listener) { this.listeners[type] = (this.listeners[type] ?? []).filter((item) => item !== listener); }
+
   dispatch(type, init = {}) {
     const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
     for (const listener of this.listeners[type] ?? []) listener(event);

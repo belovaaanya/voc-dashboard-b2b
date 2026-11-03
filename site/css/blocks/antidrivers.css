@@ -23,6 +23,12 @@
   text-align: center;
 }
 
+/* Рамка карты: внутри — прокрутка и ручка ширины колонки подписей (J-68) */
+.heatmap-frame {
+  position: relative;
+  min-width: 0;
+}
+
 /* Полоса прокрутки — общая scroll-area из каркаса (B-13) */
 .heatmap-scroll {
   max-width: 100%;
@@ -30,36 +36,96 @@
   padding-block-end: var(--space-2);
 }
 
+/*
+  J-68: справа есть ещё колонки — плитки у края затухают, а не обрываются. Наложение
+  тоном липкой колонки, как и стык слева; полоса прокрутки под ним не гаснет. Маска на
+  области прокрутки с липкой колонкой в Chrome гасила всю карту, поэтому — наложение
+*/
+.heatmap-frame:has(> .heatmap-scroll[data-more-end])::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset-block: 0 calc(var(--scrollbar-size) + var(--space-2));
+  inset-inline-end: 0;
+  width: var(--heatmap-fade);
+  background: linear-gradient(to right, transparent, var(--heatmap-sticky-fill));
+  pointer-events: none;
+}
+
+/*
+  J-68: без border-spacing — промежутки между плитками дают поля ячеек. Иначе в
+  щели между строками липкой колонки просвечивали плитки, уехавшие под подписи
+*/
 .heatmap {
   width: max-content;
-  border-spacing: 2px;
+  border-spacing: 0;
 }
 
 .heatmap th,
 .heatmap td {
-  padding: 0;
+  padding: 1px;
 }
 
-.heatmap__row-title {
+/* Липкая колонка подписей: плотная до своего правого поля, дальше — затухание поверх уехавших под неё плиток.
+   Селектор с th — тяжелее общего поля ячеек `.heatmap th` */
+.heatmap th.heatmap__row-title {
   position: sticky;
   z-index: 1;
   inset-inline-start: 0;
   width: var(--heatmap-row-title-width);
   min-width: var(--heatmap-row-title-width);
-  padding-inline-end: var(--space-3);
-  background: var(--heatmap-sticky-fill);
+  max-width: var(--heatmap-row-title-width);
+  padding-inline-end: var(--heatmap-fade);
+  background: linear-gradient(to right, var(--heatmap-sticky-fill) calc(100% - var(--heatmap-fade)), transparent);
   color: var(--color-text-secondary);
   font: var(--type-caption);
   text-align: start;
 }
 
+/* В режиме высокой контрастности градиента нет — подписи на плотном фоне системы, плитки под ними не просвечивают */
+@media (forced-colors: active) {
+  .heatmap th.heatmap__row-title {
+    background: Canvas;
+  }
+}
+
 /* Подпись строки — в одну строку с многоточием, полная — в подсказке (R-47) */
 .heatmap__row-label {
   display: block;
-  max-width: calc(var(--heatmap-row-title-width) - var(--space-3));
+  max-width: calc(var(--heatmap-row-title-width) - var(--heatmap-fade));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* J-68: ручка ширины колонки подписей — на всю высоту карты у правого края колонки */
+.heatmap-resizer {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0 var(--space-2);
+  inset-inline-start: calc(var(--heatmap-row-title-width) - var(--heatmap-fade) / 2 - var(--space-2));
+  width: var(--space-4);
+  border-radius: var(--radius-pill);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.heatmap-resizer::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(50% - var(--hairline));
+  width: calc(2 * var(--hairline));
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.heatmap-resizer:hover::after,
+.heatmap-resizer:focus-visible::after,
+.heatmap-resizer[data-dragging]::after {
+  opacity: 1;
 }
 
 .heatmap__date {
