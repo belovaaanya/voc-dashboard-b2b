@@ -94,42 +94,6 @@ export function previousPeriod(period) {
   return { preset: period.preset, ...shiftCalendarBlock(period.preset, period.from, step.months), complete: true };
 }
 
-const BLOCK_MONTHS = { month: 1, 'previous-month': 1, quarter: 3, 'previous-quarter': 3 };
-
-/* Вид периода — по шорткату (неполный текущий месяц остаётся месяцем), для диапазона — по его датам */
-function calendarScale({ preset, from, to }) {
-  const months = BLOCK_MONTHS[preset];
-  if (months) return months === 1 ? 'month' : 'quarter';
-  if (from === to) return 'day';
-  const start = parse(from);
-  if (start.getUTCDay() === 1 && dayCount({ from, to }) === 7) return 'week';
-  if (start.getUTCDate() !== 1) return null;
-  const blockEnd = (count) => iso(fromParts([start.getUTCFullYear(), start.getUTCMonth() + count, 0]));
-  if (to === blockEnd(1)) return 'month';
-  return start.getUTCMonth() % 3 === 0 && to === blockEnd(3) ? 'quarter' : null;
-}
-
-function blockBefore(from, scale, count) {
-  const start = parse(from);
-  if (scale === 'day' || scale === 'week') {
-    const days = scale === 'day' ? 1 : 7;
-    return { from: iso(shiftDays(start, -days * count)), to: iso(shiftDays(start, -days * (count - 1) - 1)) };
-  }
-  const months = scale === 'month' ? 1 : 3;
-  const [year, month] = [start.getUTCFullYear(), start.getUTCMonth() - months * count];
-  return { from: iso(fromParts([year, month, 1])), to: iso(fromParts([year, month + months, 0])) };
-}
-
-/**
- * J-100: выбранный период и два предыдущих такого же вида, от старого к новому: октябрь → август,
- * сентябрь, октябрь. Предыдущие — полные блоки, выбранный — как есть (J-85). Произвольный диапазон — `null`.
- */
-export function trendPeriods(period) {
-  const scale = calendarScale(period);
-  if (!scale) return null;
-  return { scale, periods: [blockBefore(period.from, scale, 2), blockBefore(period.from, scale, 1), { from: period.from, to: period.to }] };
-}
-
 export function dayCount({ from, to }) {
   return Math.round((parse(to).getTime() - parse(from).getTime()) / MS_IN_DAY) + 1;
 }

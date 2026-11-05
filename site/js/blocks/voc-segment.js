@@ -19,7 +19,6 @@ import { voc, vocDelta } from '../metrics.js';
 import { withFilter } from '../url-state.js';
 import { planFor, planGlow } from '../plan.js';
 import { countNode, figureNode, leadNode, metaRowNode, sufficiencyNode, planDotNode } from './metric-card.js';
-import { trendDescription, trendNode, trendSeries } from './voc-trend.js';
 
 const SEGMENT = 'segment';
 
@@ -93,13 +92,6 @@ function render(block, context, index) {
   appendAll(toggle, figureNode(formatVoc(voc(rows)), leadNode(delta)), metaRowNode(countNode(rows.length), warning));
   /* aria-label кнопки заменяет её текст: пометку выборки screen reader иначе не услышит */
   if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.dataset.threshold.toLowerCase()}`);
-
-  const dimension = context.dimensions?.find(({ key }) => key === SEGMENT);
-  const trend = dimension && trendSeries(context, withFilter(state.filters, SEGMENT, []), (row) => dimension.values(row, context.reference).includes(code));
-  if (trend) {
-    toggle.append(trendNode(trend));
-    toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. ${trendDescription(trend)}`);
-  }
 
   block.setContent(toggle);
   if (refocusCode === code) {

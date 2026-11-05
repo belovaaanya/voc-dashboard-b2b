@@ -7,19 +7,6 @@
   overflow: visible;
 }
 
-.sparkline--lg {
-  width: var(--sparkline-width-lg);
-  height: var(--sparkline-height-lg);
-}
-
-/* Тренд узкой плитки сегмента (J-100): поместиться в строке дельты */
-@container metric-segment (max-width: 179px) {
-  .sparkline {
-    width: var(--sparkline-width-sm);
-    height: var(--sparkline-height-sm);
-  }
-}
-
 .sparkline__area {
   stroke: none;
 }

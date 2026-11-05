@@ -20,7 +20,6 @@ import { formatVoc } from '../format.js';
 import { voc, vocDelta } from '../metrics.js';
 import { planForSlice } from '../plan.js';
 import { withFilter } from '../url-state.js';
-import { trendNode, trendSeries } from './voc-trend.js';
 import {
   badgeNode,
   countNode,
@@ -87,7 +86,5 @@ export function renderVocChannel(block, context) {
     ?? emptyCaption();
   const layout = element('div', 'metric metric--big');
   appendAll(layout, valueNode(formatVoc(value), 'metric__value--big'), caption);
-  const trend = trendSeries(context, state.filters);
-  if (trend) layout.append(trendNode(trend, { focusable: true, large: true }));
   block.setContent(layout);
 }

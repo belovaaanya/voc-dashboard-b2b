@@ -268,12 +268,6 @@
   --legend-marker-size: 20px;
   --sparkline-width: 91px;
   --sparkline-height: 28px;
-  /* J-100: тренд карточки канала — та же пропорция, карточка крупнее */
-  --sparkline-width-lg: 130px;
-  --sparkline-height-lg: 40px;
-  /* Узкая плитка сегмента: линия в строке дельты */
-  --sparkline-width-sm: 64px;
-  --sparkline-height-sm: 20px;
   --sparkline-stroke: 1.5px;
   --sparkline-fill-opacity: 0.24;
 

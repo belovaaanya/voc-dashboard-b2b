@@ -81,34 +81,6 @@
   color: var(--color-text-tertiary);
 }
 
-/*
-  J-100: тренд VOC — в правом верхнем углу содержимого, под кольцом или бейджем шапки, в стороне
-  от числа. Точка отсчёта — само содержимое: у тела карточки на время проявления есть transform
-*/
-.metric--big,
-.metric--segment {
-  position: relative;
-}
-
-.metric__trend {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  display: flex;
-}
-
-/* Узкая плитка переносит дельту под число, и над числом линии негде встать: она уходит в строку дельты, к правому краю; над ней одна строка подписи и зазор */
-.metric--segment {
-  container: metric-segment / inline-size;
-}
-
-@container metric-segment (max-width: 179px) {
-  .metric__trend {
-    inset-block: auto calc(1lh + var(--space-2));
-    font: var(--type-caption);
-  }
-}
-
 /* ── Большая карточка (design-spec §3.1) ───────────────────────────── */
 
 .metric--big {
