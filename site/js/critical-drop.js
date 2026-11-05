@@ -136,6 +136,17 @@ function ordinaryDays(samples, verdicts, first, index) {
 }
 
 /**
+ * Опирается ли день `index` на окно, достаточное для вердикта: те же условия, что в
+ * `dropVerdicts` и `isCritical`. Иначе «Мало истории» и вердикт разреза разойдутся.
+ */
+export function hasDropWindow(samples, index, window = ANOMALY_WINDOW_DAYS) {
+  if (!samples[index]) return false;
+  const history = samples.slice(Math.max(0, index - window), index).filter(Boolean);
+  return history.length >= ANOMALY_MIN_WINDOW_VALUES
+    && history.reduce((ratings, { n }) => ratings + n, 0) >= CRITICAL_DROP_MIN_WINDOW_RATINGS;
+}
+
+/**
  * `samples` — `markSample` подряд идущих дней, `null` — оценок нет. Форма вердикта та же, что у
  * `bandVerdicts`, без границ коридора: коридора здесь нет. `mean` — средняя всех оценок окна.
  */

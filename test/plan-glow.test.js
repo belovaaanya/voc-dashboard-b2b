@@ -78,7 +78,23 @@ test('J-89 свечение угла у кольца: тон кольца, по�
   assert.match(tokens, /--plan-glow-shape:[^;]*at 100% 0;/, 'источник — правый верхний угол, где кольцо');
   assert.match(section, /z-index:\s*-1/, 'свечение под содержимым');
   assert.doesNotMatch(section, /^\s*(background|box-shadow|border-color):[^;]*var\(--card-/m, 'фон и рамку карточки держат наведение и выбор');
-  assert.doesNotMatch(section, /#[0-9a-f]{4,6}\b|rgba?\(/i, 'в правилах свечения нет литералов цвета');
+  const rule = (selector) => section.match(new RegExp(`(?<!,)\\n${selector.replace(/[.[\]():]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+  const root = rule('.card--metric-segment[data-plan-glow]:not(:has(.state))');
+  assert.match(root, /isolation:\s*isolate/, 'слои с z-index -1 не уходят под фон карточки и соседние блоки');
+  assert.match(root, /position:\s*relative/, 'слои привязаны к карточке');
+  const layers = rule('.card--metric-segment[data-plan-glow]:not(:has(.state))::before,\n.card--metric-segment[data-plan-glow]:not(:has(.state))::after');
+  assert.match(layers, /pointer-events:\s*none/, 'свечение не перехватывает клик по карточке');
+  assert.match(layers, /border-radius:\s*inherit/, 'углы слоёв — как у карточки');
+  const rim = rule('.card--metric-segment[data-plan-glow]:not(:has(.state))::after');
+  assert.match(rim, /-webkit-mask-composite:\s*xor/, 'WebKit вырезает середину рамки');
+  assert.match(rim, /(^|\s)mask:[^;]*content-box exclude/, 'остальные браузеры вырезают середину рамки');
+  assert.match(rim, /-webkit-mask:[^;]*content-box/, 'без маски рамка залила бы всю карточку');
+  /* Единственное исключение — непрозрачная заливка маски: она задаёт форму, а не цвет */
+  const masks = section.match(/^\s*(?:-webkit-)?mask:[^;]*;/gm) ?? [];
+  assert.equal(masks.length, 2, 'positive control: обе строки маски найдены');
+  for (const mask of masks) assert.deepEqual([...new Set(mask.match(/#[0-9a-f]+/gi))], ['#000'], 'в маске только непрозрачная форма');
+  const withoutMasks = masks.reduce((text, mask) => text.replace(mask, ''), section);
+  assert.doesNotMatch(withoutMasks, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i, 'в правилах свечения нет литералов цвета');
 });
 
 test('J-67 сила отклонения названа словом в кольце (D-26)', async () => {

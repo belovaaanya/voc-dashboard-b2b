@@ -1,11 +1,11 @@
 /** J-20: календарный поток отделён от таблицы аномалий и входа LLM. */
 import {
   ANOMALY_TRACKS, BELOW, VOC_METRIC, MIN_EVENT_RATINGS,
-  detectAnomalies, distinctAnomalies, earliestDate, latestDate, isWorkingDay, measureEvents, workingDays,
+  detectAnomalies, distinctAnomalies, earliestDate, latestDate, isWorkingDay, measureEvents, sampledSeries, workingDays,
 } from './anomalies.js';
 import { breakdown, UNLABELLED } from './breakdown.js';
 import { ANOMALY_EVENT, SUSTAINED_EVENT, collapseSeries, sortEvents } from './calendar.js';
-import { dropVerdicts } from './critical-drop.js';
+import { dropVerdicts, hasDropWindow } from './critical-drop.js';
 import { CRITICAL, NEGATIVE, describeAnomaly } from './insights.js';
 import { planFor, BELOW_PLAN } from './plan.js';
 
@@ -31,6 +31,21 @@ export function calendarAnomalies({ rows, reference, period, channel, filters = 
     belowPlanDays: anomaly.planStatus === BELOW_PLAN ? 1 : 0, startsBeforePeriod: false,
   }));
   return sortEvents([...weekdays, ...weekends]);
+}
+
+/**
+ * Оценил ли календарь хоть один разрез хоть в один день периода: окно своё у каждого разреза, поэтому
+ * весь срез за него не отвечает. Будни и выходные — каждый в своём окне, как в `calendarAnomalies`.
+ * `day` сужает проверку до дня, а конец истории остаётся от периода: тот же кэш, что у календаря.
+ */
+export function hasEvaluatedSlice({ rows, reference, period, day = null, dataEnd = latestDate(rows) }) {
+  if (!rows.length) return false;
+  const end = dataEnd < period.to ? dataEnd : period.to;
+  return [false, true].some((includeWeekends) => {
+    const { days, series } = sampledSeries({ rows, reference, end, tracks: VOC_TRACKS, includeWeekends });
+    const inPeriod = days.flatMap((date, index) => (date >= period.from && (day === null || date === day) && isWorkingDay(date) !== includeWeekends ? [index] : []));
+    return series.some((samples) => inPeriod.some((index) => hasDropWindow(samples, index)));
+  });
 }
 
 /** Top15 фиксируется по всему выбранному периоду, не по отдельному дню или истории серии. */

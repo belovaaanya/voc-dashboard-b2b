@@ -433,6 +433,34 @@ test('R-27 event SHOULD carry the day VOC of its slice and the delta to the prev
   assert.deepEqual([first.previousDay, first.vocDelta], [null, null]);
 });
 
+test('J-93 повтор VOC_CCODE не расходится со значением события: dayVoc, дельта и оценки периода — по одной оценке на код', async () => {
+  const { calendarAnomalies } = await import('../site/js/calendar-analysis.js');
+  const fives = (appeal_date, length, id) => Array.from({ length }, (_, index) => rating({ voc_ccode: `${id}-${index}`, appeal_date, mark: 5, operations: ['A'] }));
+  const repeated = (appeal_date, id, mark) => Array.from({ length: 30 }, (_, index) => rating({ voc_ccode: `${id}-${index}`, appeal_date, mark, operations: ['A'] }));
+  const rows = [
+    ...fives('2026-05-04', 75, 'W1'), ...fives('2026-05-05', 75, 'W2'),
+    ...repeated('2026-05-06', 'R', 2), ...repeated('2026-05-06', 'R', 5),
+  ];
+  const events = calendarAnomalies({ rows, reference: null, period: customPeriod('2026-05-01', '2026-05-31'), channel: 'АБМ', minimumRatings: 0 });
+  const event = events.find(({ dimension }) => dimension === 'channel');
+  assert.ok(event, 'positive control: снижение найдено');
+  assert.deepEqual([event.value, event.ratings, event.dayVoc], [2, 30, 2], 'показанный VOC дня — тот же, по которому принято решение');
+  assert.equal(event.periodRatings, 180, '150 + 30, а не 210 строк');
+  assert.equal(event.vocDelta, 2 - 5);
+});
+
+test('J-93 порог оценок периода и прошлый день считаются без повторов кода', async () => {
+  const { measureEvents } = await import('../site/js/anomalies.js');
+  const at = (id, date, mark) => rating({ voc_ccode: id, appeal_date: date, segment: 'ММБ', mark });
+  const rows = [at('A', '2026-05-01', 5), at('A', '2026-05-01', 1), at('B', '2026-05-04', 3), at('B', '2026-05-04', 5)];
+  const event = anomaly({ dimension: 'segment', key: 'ММБ', date: '2026-05-04' });
+  const period = customPeriod('2026-05-01', '2026-05-31');
+  assert.deepEqual(measureEvents({ anomalies: [event], rows, period, minimumRatings: 3 }), [], 'четыре строки, два кода — порог 3 не пройден');
+  const [measured] = measureEvents({ anomalies: [event], rows, period, minimumRatings: 2 });
+  assert.equal(measured.periodRatings, 2, 'positive control: на пороге событие остаётся');
+  assert.deepEqual([measured.dayVoc, measured.vocDelta], [3, -2], 'первая запись кода побеждает и в дне события, и в прошлом дне');
+});
+
 test('R-26 search SHOULD find events by slice code, label and words regardless of case and ё', async () => {
   const { searchInsights } = await import('../site/js/blocks/insights.js');
   const labels = createLabels({ labels: { segment: { ММБ: 'Малый и микробизнес' } } });

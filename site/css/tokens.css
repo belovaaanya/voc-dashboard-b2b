@@ -249,7 +249,8 @@
   --plan-days-ring: 124px;
   /* J-90: красная дуга гаснет к низу кольца — та же доля тона, что у рамки бейджа */
   --plan-days-below-end: color-mix(in srgb, var(--color-negative) var(--tone-rim), transparent);
-  --plan-days-in-start: color-mix(in srgb, var(--color-neutral) var(--tone-tint), transparent);
+  /* Единственная короткая дуга стоит у верхней точки, в начале градиента: начало — та же доля тона, что у метки легенды, иначе дуги не видно */
+  --plan-days-in-start: color-mix(in srgb, var(--color-neutral) var(--tone-rim), transparent);
   --plan-days-in-end: color-mix(in srgb, var(--color-neutral) var(--tone-ring-end), transparent);
   --plan-days-in-mark: color-mix(in srgb, var(--color-neutral) var(--tone-rim), transparent);
   /* Сжатый фильтр шапки не уже кода сегмента с крестиком: многоточие получают длинные значения */

@@ -7,7 +7,7 @@ import { breakdown, UNLABELLED } from './breakdown.js';
 import { complaintValues, categoryValues, ignoredCauseKey } from './analytical-causes.js';
 import { createLabels } from './labels.js';
 import { DIMENSIONS, osName } from './dimensions.js';
-import { MARKS, voc } from './metrics.js';
+import { MARKS } from './metrics.js';
 import { planFor, planForSlice, planStatus } from './plan.js';
 import { roundVoc } from './round.js';
 import { recentSources } from './recent.js';
@@ -152,11 +152,8 @@ export function detectAnomalies({
   for (const track of tracks) {
     const { groupsByDay, membersByDay, keys: allKeys } = dailyGroups(history, track.project, reference);
     const samplesByDay = verdictsOf ? dailySamples(history, track.project, reference) : null;
-    const keys = new Set(allKeys);
-    keys.delete(UNLABELLED);
-    for (const key of keys) if (ignoredCauseKey(track.dimension, key, label)) keys.delete(key);
 
-    for (const key of keys) {
+    for (const key of evaluatedKeys(track, allKeys, label)) {
       const verdicts = verdictsOf
         ? verdictsOf(samplesByDay.map((samples) => samples.get(key) ?? null), { window })
         : bandVerdicts(groupsByDay.map((groups) => valueOf(track.metric, groups.get(key))), { window, ...track.range });
@@ -180,6 +177,27 @@ export function detectAnomalies({
   }
 
   return markDuplicates(anomalies).sort(compareAnomalies);
+}
+
+/* Ключи, которым считается вердикт: без пустой разметки и без причин, исключённых из анализа */
+function evaluatedKeys({ dimension }, allKeys, label) {
+  return [...allKeys].filter((key) => key !== UNLABELLED && !ignoredCauseKey(dimension, key, label));
+}
+
+/**
+ * Оценки дней по каждому ключу каждого разреза — ровно то, что получает `verdictsOf`:
+ * по ним тексты блока объясняют пустой календарь теми же числами, что и вердикт (`D-62`).
+ */
+export function sampledSeries({ rows, reference = null, end, tracks, includeWeekends = false }) {
+  const history = dailyHistory(rows, end, includeWeekends, reference);
+  if (history.days === null) return { days: [], series: [] };
+  const label = createLabels(reference);
+  const series = tracks.flatMap((track) => {
+    const { keys } = dailyGroups(history, track.project, reference);
+    const samplesByDay = dailySamples(history, track.project, reference);
+    return evaluatedKeys(track, keys, label).map((key) => samplesByDay.map((samples) => samples.get(key) ?? null));
+  });
+  return { days: history.days, series };
 }
 
 /*
@@ -270,20 +288,39 @@ export function measureEvents({ anomalies, rows, period, reference = null, minim
           days.get(row.appeal_date).push(row);
         }
       }
-      slicesByDimension.set(dimension, new Map([...slices].map(([key, days]) => [key, { days, dates: [...days.keys()].sort() }])));
+      slicesByDimension.set(dimension, new Map([...slices].map(([key, days]) => [key, { days, dates: [...days.keys()].sort(), vocByDay: new Map() }])));
     }
     return slicesByDimension.get(dimension);
   };
-  const daysOf = ({ dimension, key }) => slicesOf(dimension).get(key) ?? { days: new Map(), dates: [] };
+  const daysOf = ({ dimension, key }) => slicesOf(dimension).get(key) ?? { days: new Map(), dates: [], vocByDay: new Map() };
+  /* Повтор `VOC_CCODE` считается одной оценкой, первая запись побеждает: те же числа, что у `value` и `ratings` события */
+  const dayVocOf = ({ days, vocByDay }, key, date) => {
+    if (!vocByDay.has(date)) vocByDay.set(date, breakdown(days.get(date), () => [key])[0].voc);
+    return vocByDay.get(date);
+  };
+  /* Событий одного разреза много, оценок — десятки тысяч: разрез за период считается один раз */
+  const periodRatingsByKey = new Map();
+  const periodRatingsOf = ({ dimension, key }, { days, dates }) => {
+    const id = `${dimension}\u0000${key}`;
+    if (!periodRatingsByKey.has(id)) {
+      const codes = new Set();
+      for (const date of dates) {
+        if (date < period.from || date > period.to) continue;
+        for (const { voc_ccode: code } of days.get(date)) codes.add(code);
+      }
+      periodRatingsByKey.set(id, codes.size);
+    }
+    return periodRatingsByKey.get(id);
+  };
 
   return anomalies.flatMap((anomaly) => {
-    const { days, dates } = daysOf(anomaly);
-    const periodRatings = dates.filter((date) => date >= period.from && date <= period.to)
-      .reduce((sum, date) => sum + days.get(date).length, 0);
+    const slice = daysOf(anomaly);
+    const { days, dates } = slice;
+    const periodRatings = periodRatingsOf(anomaly, slice);
     if (periodRatings < minimumRatings) return [];
     const previousDay = dates.filter((date) => date < anomaly.date && isWorkingDay(date)).at(-1) ?? null;
-    const dayVoc = days.has(anomaly.date) ? voc(days.get(anomaly.date)) : null;
-    const previousVoc = previousDay ? voc(days.get(previousDay)) : null;
+    const dayVoc = days.has(anomaly.date) ? dayVocOf(slice, anomaly.key, anomaly.date) : null;
+    const previousVoc = previousDay ? dayVocOf(slice, anomaly.key, previousDay) : null;
     return [{
       ...anomaly,
       periodRatings,

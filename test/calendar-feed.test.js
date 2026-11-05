@@ -7,7 +7,8 @@ import { DIMENSIONS } from '../site/js/dimensions.js';
 installFakeDocument();
 const { createBlock } = await import('../site/js/block.js');
 const { renderInsights, eventText } = await import('../site/js/blocks/insights.js');
-const { noAnomaliesText } = await import('../site/js/blocks/insights.js');
+const { noAnomaliesText, noDayEventsText } = await import('../site/js/blocks/insights.js');
+const { hasEvaluatedSlice } = await import('../site/js/calendar-analysis.js');
 
 const reference = {
   plan: [{ channel: 'АБМ', segment: null, period_from: '2026-01-01', period_to: '2026-12-31', min: 4.7, max: 4.9 }],
@@ -90,6 +91,44 @@ test('J-20 sparse old history cannot qualify as a valid ten-day window', () => {
   const sparse = ['2025-01-01', '2025-02-01', '2026-05-08'].map((appeal_date) => rating({ appeal_date }));
   const candidate = { ...context, rows: sparse, select: createSelector({ rows: sparse, state: context.state, period: context.period, dimensions: DIMENSIONS, reference }) };
   assert.equal(noAnomaliesText(candidate)[0], 'Мало истории');
+});
+
+test('J-93 порог 30 оценок окна считается без повторов VOC_CCODE: как в вердикте разреза', () => {
+  const { context } = setup();
+  /* 15 кодов в день, каждый записан дважды: в окне 60 строк, но только 30 оценок на третий день */
+  const dayRows = (appeal_date, codes) => Array.from({ length: codes }, (_, index) => [rating({ voc_ccode: `${appeal_date}-${index}`, appeal_date }), rating({ voc_ccode: `${appeal_date}-${index}`, appeal_date })]).flat();
+  const candidate = (source) => ({ ...context, rows: source, state: { ...context.state, focus: '2026-05-06' }, period: { from: '2026-05-06', to: '2026-05-06' }, select: createSelector({ rows: source, state: context.state, period: { from: '2026-05-06', to: '2026-05-06' }, dimensions: DIMENSIONS, reference }) });
+  const enough = candidate([...dayRows('2026-05-04', 15), ...dayRows('2026-05-05', 15), ...dayRows('2026-05-06', 5)]);
+  assert.equal(noAnomaliesText(enough)[0], 'Критических снижений нет', 'positive control: 30 разных кодов — окно оценено');
+  const short = candidate([...dayRows('2026-05-04', 15), ...dayRows('2026-05-05', 14), ...dayRows('2026-05-06', 5)]);
+  assert.equal(noAnomaliesText(short)[0], 'Мало истории', '58 строк, но 29 оценок: вердикта не было');
+  assert.match(noDayEventsText(short)[1], /мало истории/);
+  assert.doesNotMatch(noDayEventsText(enough)[1], /мало истории/);
+});
+
+test('J-93 окно проверяется по разрезам: весь срез за разрез не отвечает', () => {
+  const part = (id, appeal_date, length) => Array.from({ length }, (_, index) => rating({
+    voc_ccode: `${id}-${appeal_date}-${index}`, appeal_date, channel: id, segment: id, operations: [id], device_os: id,
+  }));
+  const rowsOf = (length) => ['2026-05-04', '2026-05-05'].flatMap((date) => [...part('А', date, length), ...part('Б', date, length)]).concat(part('А', '2026-05-06', 2));
+  const period = { from: '2026-05-06', to: '2026-05-06' };
+  assert.equal(hasEvaluatedSlice({ rows: rowsOf(10), period }), false, 'всего 40 оценок, но в каждом разрезе по 20');
+  assert.equal(hasEvaluatedSlice({ rows: rowsOf(15), period }), true, 'positive control: 30 оценок у своего разреза');
+  const quiet = [...part('А', '2026-05-04', 15), ...part('А', '2026-05-05', 15), ...part('Б', '2026-05-06', 2)];
+  assert.equal(hasEvaluatedSlice({ rows: quiet, period }), false, 'разрез с окном не оценивается в день, когда у него нет оценок');
+
+  const month = { from: '2026-05-01', to: '2026-05-31' };
+  const twoDays = [...part('А', '2026-05-04', 15), ...part('А', '2026-05-05', 15), ...part('А', '2026-05-06', 2), ...part('А', '2026-05-01', 1)];
+  assert.equal(hasEvaluatedSlice({ rows: twoDays, period: month, day: '2026-05-06' }), true, 'день с окном внутри периода');
+  assert.equal(hasEvaluatedSlice({ rows: twoDays, period: month, day: '2026-05-01' }), false, 'день сужает проверку: соседний день окна не даёт');
+  assert.equal(hasEvaluatedSlice({ rows: twoDays, period: month }), true, 'positive control: период в целом оценён');
+});
+
+test('J-93 окно будня — рабочие дни, окно выходного — календарные (как в календаре)', () => {
+  const part = (appeal_date, length) => Array.from({ length }, () => rating({ appeal_date }));
+  const weekendOnly = [...part('2026-05-02', 15), ...part('2026-05-03', 15), ...part('2026-05-04', 2)];
+  assert.equal(hasEvaluatedSlice({ rows: weekendOnly, period: { from: '2026-05-04', to: '2026-05-04' } }), false, 'будень не опирается на выходные');
+  assert.equal(hasEvaluatedSlice({ rows: [...weekendOnly, ...part('2026-05-09', 2)], period: { from: '2026-05-09', to: '2026-05-09' } }), true, 'выходной опирается на календарные дни');
 });
 
 test('J-20 a period before the first rating keeps the kind chips available without an inverted history range', () => {

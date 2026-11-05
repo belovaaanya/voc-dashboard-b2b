@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { markSample } from '../site/js/anomalies.js';
 import {
   CRITICAL_DROP_ALPHA, CRITICAL_DROP_MIN_WINDOW_RATINGS, CRITICAL_DROP_Z, dropTail, dropVerdicts,
+  hasDropWindow,
 } from '../site/js/critical-drop.js';
 
 /* marks({ 5: 95, 4: 5 }) — день из 95 пятёрок и 5 четвёрок */
@@ -273,4 +274,18 @@ test('D-62 окно — предыдущие дни: сам день и дни �
   assert.equal(old.mean, 5);
   assert.equal(old.windowValues, 10);
   assert.equal(dropVerdicts([...fives, low])[10].mean, 5);
+});
+
+test('J-93 hasDropWindow совпадает с вердиктом: 30 оценок в двух днях, день без оценок окна не имеет', () => {
+  const drop = day({ 1: 40 });
+  const calm = (ratings) => day({ 5: ratings });
+  assert.equal(verdictOf([calm(15), calm(14)], drop).direction, null, 'без окна снижения нет даже при резком падении');
+  assert.equal(hasDropWindow([calm(15), calm(14), drop], 2), false);
+  assert.equal(verdictOf([calm(15), calm(15)], drop).direction, 'below', 'positive control: при 30 оценках то же падение отмечено');
+  assert.equal(hasDropWindow([calm(15), calm(15), drop], 2), true);
+  assert.equal(hasDropWindow([calm(40), drop], 1), false, 'один день окна — мало');
+  assert.equal(hasDropWindow([calm(15), calm(15), null], 2), false, 'день без оценок не оценивается');
+  const beyond = [calm(30), ...Array.from({ length: 10 }, () => calm(1)), drop];
+  assert.equal(hasDropWindow(beyond, 11), false, 'день за пределами десяти дней окна не считается');
+  assert.equal(hasDropWindow(beyond, 11, 11), true, 'positive control: шире окно — есть опора');
 });
