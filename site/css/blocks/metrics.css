@@ -177,10 +177,15 @@
 .plan-days__gradient-start--below { stop-color: var(--color-negative); }
 .plan-days__gradient-end--below { stop-color: var(--plan-days-below-end); }
 
-/* Числа в ряд у низа карточки: на одной линии с соседней плиткой. Узкая плитка переносит подпись, а не число */
+/*
+  Числа в ряд у низа карточки: на одной линии с соседней плиткой. Узкая плитка переносит
+  подпись, а не число; длинные числа, которым тесно в ряду (период больше 100 дней на
+  узком экране), уходят на следующую строку и не наезжают друг на друга
+*/
 .plan-days__legend {
   display: flex;
   flex: 1 1 auto;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-3);
   min-width: 0;
@@ -195,7 +200,7 @@
   flex: 1 1 0;
   flex-direction: column;
   gap: var(--space-1);
-  min-width: 0;
+  min-width: min-content;
 }
 
 .plan-days__figure {

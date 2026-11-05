@@ -49,3 +49,11 @@ test('J-90 красная дуга: сверху цвет подписи «Ан�
   assert.match(tokens, /--plan-days-below-end:\s*color-mix\(in srgb, var\(--color-negative\) var\(--tone-rim\), transparent\)/);
   assert.doesNotMatch(css, /\.plan-days__arc--below\s*\{[^}]*stroke:/, 'stroke в CSS сильнее атрибута и убрал бы градиент');
 });
+
+test('J-87 длинные числа плитки уходят на новую строку, а не наезжают друг на друга', () => {
+  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  const legend = css.match(/\.plan-days__legend \{[^}]*\}/)?.[0] ?? '';
+  const item = css.match(/\.plan-days__item \{[^}]*\}/)?.[0] ?? '';
+  assert.match(legend, /flex-wrap:\s*wrap/, 'ряд чисел переносится');
+  assert.match(item, /min-width:\s*min-content/, 'колонка не уже своего числа');
+});
