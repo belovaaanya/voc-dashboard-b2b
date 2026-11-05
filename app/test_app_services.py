@@ -11,6 +11,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -26,6 +27,19 @@ from feedback import Feedback, clean  # noqa: E402
 from importer import ImportFailed  # noqa: E402
 
 CSV_DIR = None
+
+
+def unlink_when_released(path, timeout=5.0, pause=0.02):
+    """Клиент получает ответ раньше, чем поток сервера закрывает файл, а Windows не удаляет открытый файл."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            path.unlink()
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(pause)
 
 
 def release(tag="desktop-v1.4.0", body=b"zip", platform_asset="VOC-Dashboard-macOS.zip"):
@@ -524,8 +538,26 @@ class ServerTest(unittest.TestCase):
         data = self.dir / "data"
         data.mkdir(parents=True, exist_ok=True)
         (data / "manifest.json").write_text('{"files": []}')
-        self.addCleanup((data / "manifest.json").unlink)
+        self.addCleanup(unlink_when_released, data / "manifest.json")
         self.assertEqual(self.call("/data/manifest.json"), (200, {"files": []}))
+
+    def test_unlink_waits_for_the_server_to_release_the_file(self):
+        class Busy:
+            def __init__(self, failures):
+                self.failures = failures
+                self.removed = False
+
+            def unlink(self):
+                if self.failures:
+                    self.failures -= 1
+                    raise PermissionError("файл занят")
+                self.removed = True
+
+        released = Busy(3)
+        unlink_when_released(released, pause=0)
+        self.assertTrue(released.removed, "дождался, пока файл освободится")
+        with self.assertRaises(PermissionError, msg="занятый навсегда файл — ошибка, а не зависание"):
+            unlink_when_released(Busy(10**9), timeout=0.01, pause=0)
 
     def test_cookie_header_keeps_only_confluence_host(self):
         from http.cookies import SimpleCookie
