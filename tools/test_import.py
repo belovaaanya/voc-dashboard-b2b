@@ -516,6 +516,33 @@ class ImportTest(unittest.TestCase):
                 self.assertEqual(converter.build_verbatim(vs.load(self.source))['items']['VOC-1']['category'], 'Категория')
         self.assertEqual(self.workbook().ratings[0].dko_category, 'Категория')
 
+    def test_dko_excludes_technical_groups_and_keeps_similar_names(self):
+        group_index = HEADERS.index('categorygroup_main_name')
+        extra_headers = HEADERS + ['OSLK_NEGATIVE_CATEGORY', 'OSLK_CATEGORYGROUP']
+        for main_group, raw, oslk_group, expected in [
+            ('Технические категории - оценка не исключается', None, None, None),
+            ('  ТЕХНИЧЕСКИЕ   категории - оценка исключается ', None, None, None),
+            ('Технические категории - оценка исключается', 'Нет категории', 'Группа ОСЛК', None),
+            ('Группа', 'Нет категории', 'Технические категории - оценка исключается', None),
+            ('Группа', 'Другая категория ОСЛК', 'Технические категории - оценка исключается', 'Категория'),
+            ('Группа', 'Нет категории', 'Группа ОСЛК', 'Группа ОСЛК'),
+            ('Технические категории', None, None, 'Категория'),
+            ('Технические категории банка', None, None, 'Категория'),
+            ('Технические проблемы', None, None, 'Категория'),
+            ('Не технические категории - оценка исключается', None, None, 'Категория'),
+            (None, None, None, 'Категория'),
+        ]:
+            with self.subTest(main_group=main_group, oslk_group=oslk_group):
+                values = list(VALUES) + [raw, oslk_group]
+                values[group_index] = main_group
+                extract = self.workbook(extra_headers, values)
+                self.assertEqual(extract.ratings[0].dko_category, expected)
+                self.assertEqual(extract.ratings[0].category, 'Категория')
+                self.assertEqual(extract.ratings[0].mark, VALUES[HEADERS.index('mark1')])
+                fact = converter.build_ratings(extract)[0]
+                self.assertEqual(fact['dko_category'], expected)
+                self.assertEqual(fact['category'], 'Категория')
+
     def test_ambiguous_headers_are_rejected(self):
         for duplicate in ("vocid", "VOC_CCODE"):
             with self.subTest(duplicate=duplicate):

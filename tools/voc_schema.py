@@ -677,10 +677,24 @@ def _rating_positions(sheet_name, header) -> dict[str, int]:
     return positions
 
 
+TECHNICAL_GROUPS = frozenset({
+    "технические категории - оценка не исключается",
+    "технические категории - оценка исключается",
+})
+
+
+def _technical_group(value) -> bool:
+    text = as_text(value)
+    return bool(text) and " ".join(text.split()).casefold() in TECHNICAL_GROUPS
+
+
 def _dko_category(cells):
+    if _technical_group(cells.get("categorygroup_main_name")):
+        return None
     raw = as_text(cells.get("oslk_negative_category"))
     if raw and " ".join(raw.split()).casefold() == "нет категории":
-        return as_text(cells.get("oslk_categorygroup"))
+        group = cells.get("oslk_categorygroup")
+        return None if _technical_group(group) else as_text(group)
     return as_text(cells.get("categoryname_main_name"))
 
 
