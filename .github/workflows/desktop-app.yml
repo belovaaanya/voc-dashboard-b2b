@@ -55,7 +55,10 @@ jobs:
 
       - name: Упаковка macOS
         if: runner.os == 'macOS'
-        run: ditto -c -k --keepParent "dist/VOC Dashboard.app" "dist/VOC-Dashboard-macOS.zip"
+        # DMG — для первой установки со страницы скачивания, zip — для автообновления (app/updater.py)
+        run: |
+          ditto -c -k --keepParent "dist/VOC Dashboard.app" "dist/VOC-Dashboard-macOS.zip"
+          app/make_dmg.sh "dist/VOC Dashboard.app" "dist/VOC-Dashboard-macOS.dmg"
 
       - name: Упаковка Windows
         if: runner.os == 'Windows'
@@ -64,7 +67,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: VOC-Dashboard-${{ runner.os }}
-          path: dist/VOC-Dashboard-*.zip
+          path: |
+            dist/VOC-Dashboard-*.zip
+            dist/VOC-Dashboard-*.dmg
           retention-days: 30
 
   # Релиз — только когда собраны обе ОС: автообновление не должно найти релиз без своего архива
@@ -93,9 +98,9 @@ jobs:
         run: |
           test -n "$GH_TOKEN" || { echo "нет секрета RELEASES_TOKEN — см. docs/desktop-app.md"; exit 1; }
           if gh release view "$TAG" --repo "$RELEASES" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/VOC-Dashboard-macOS.zip dist/VOC-Dashboard-Windows.zip --repo "$RELEASES" --clobber
+            gh release upload "$TAG" dist/VOC-Dashboard-macOS.dmg dist/VOC-Dashboard-macOS.zip dist/VOC-Dashboard-Windows.zip --repo "$RELEASES" --clobber
           else
-            gh release create "$TAG" dist/VOC-Dashboard-macOS.zip dist/VOC-Dashboard-Windows.zip \
+            gh release create "$TAG" dist/VOC-Dashboard-macOS.dmg dist/VOC-Dashboard-macOS.zip dist/VOC-Dashboard-Windows.zip \
               --repo "$RELEASES" --target main --title "VOC Dashboard ${TAG#desktop-v}" \
               --notes "Сборка из ${GITHUB_SHA::7}. Скачать: https://belovaaanya.github.io/voc-dashboard-releases/" --latest
           fi

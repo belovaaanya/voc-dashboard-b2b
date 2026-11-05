@@ -99,7 +99,7 @@ python3 -m venv .venv-app && .venv-app/bin/pip install -r app/requirements.txt
 .venv-app/bin/pyinstaller --noconfirm app/voc-dashboard.spec
 ```
 
-Результат — `dist/VOC Dashboard.app`. В сборку идут файлы `site/` из git и
+Результат — `dist/VOC Dashboard.app`; DMG из него — `app/make_dmg.sh`. В сборку идут файлы `site/` из git и
 новые неигнорируемые, кроме `site/data/`: игнорируемое (локальные сборки,
 выгрузки) в приложение не попадает. Порог объёма gzip (`D-37`) приложение не
 проверяет — он предупреждение для Pages, а данные приложения в сеть не уходят. Windows собирается только на Windows:
@@ -119,7 +119,8 @@ git tag desktop-v1.1.0 && git push origin desktop-v1.1.0
 ```
 
 Workflow записывает `X.Y.Z` в `app/version.py` сборки, собирает обе ОС и
-публикует релиз с архивами `VOC-Dashboard-macOS.zip` и
+публикует релиз с файлами `VOC-Dashboard-macOS.dmg` (первая установка со страницы
+скачивания), `VOC-Dashboard-macOS.zip` (автообновление) и
 `VOC-Dashboard-Windows.zip` в **открытом** репозитории
 [`belovaaanya/voc-dashboard-releases`](https://github.com/belovaaanya/voc-dashboard-releases):
 этот репозиторий закрыт, а скачивать и обновляться продакт должен без входа в
@@ -131,9 +132,10 @@ GitHub. В открытый репозиторий попадают только
 Релиз создаётся, только когда собраны обе ОС: иначе автообновление нашло бы
 релиз без своего архива. Если GitHub не дал машину macOS (бывает: «capacity
 constraints»), задачу перезапускают кнопкой **Re-run failed jobs**; не помогло —
-macOS собирают локально из тега (раздел «Сборка», `app/version.py` = `X.Y.Z`) и
-загружают в релиз: `gh release upload desktop-vX.Y.Z VOC-Dashboard-macOS.zip
---repo belovaaanya/voc-dashboard-releases`.
+macOS собирают локально из тега (раздел «Сборка», `app/version.py` = `X.Y.Z`),
+делают DMG (`app/make_dmg.sh "dist/VOC Dashboard.app" VOC-Dashboard-macOS.dmg`) и
+загружают оба файла: `gh release upload desktop-vX.Y.Z VOC-Dashboard-macOS.dmg
+VOC-Dashboard-macOS.zip --repo belovaaanya/voc-dashboard-releases`.
 
 `app/updater.py`: приложение при запуске и раз в 6 часов смотрит последний
 релиз (`api.github.com/.../releases/latest`, хранилище сертификатов ОС — для
@@ -155,8 +157,10 @@ SHA-256 из релиза, приложение заменяется на мес
 самостоятельная (свои стили, шрифт Manrope), кода и стилей дашборда в ней нет.
 Workflow копирует `release-site/` в открытый репозиторий вместе с каждым
 релизом. Страница определяет ОС посетителя и ставит основной кнопкой архив для
-неё (`releases/latest/download/...` — всегда последний релиз), второй — для
-другой ОС; ниже — шаги установки и номер последней версии.
+неё (`releases/latest/download/...` — всегда последний релиз): на macOS — DMG, на
+Windows — zip; вторая ссылка — для другой ОС. Ниже — шаги установки: тусклые, при
+наведении на кнопку ярче, после нажатия «Скачать» остаются яркими и показывают шаги
+выбранной ОС.
 
 ## Confluence
 
@@ -211,12 +215,17 @@ Workflow копирует `release-site/` в открытый репозитор
 
 ## Первый запуск у продакта
 
-Приложение не подписано сертификатом разработчика.
+Приложение не подписано сертификатом разработчика и не заверено у Apple
+(подпись ad-hoc): предупреждение системы от формата файла не зависит, DMG только
+упрощает установку. Убрать его может подпись Developer ID с нотаризацией
+(Apple Developer Program, 99 $ в год).
 
-- **macOS:** распаковать архив, перетащить `VOC Dashboard.app` в «Программы».
-  Первый запуск — правый клик → «Открыть» → «Открыть»; на macOS 15 и новее —
+- **macOS:** открыть DMG, перетащить `VOC Dashboard.app` на ярлык «Программы».
+  Первый запуск — предупреждение «Файл не был открыт»: нажать «Готово», затем
   «Системные настройки» → «Конфиденциальность и безопасность» → «Всё равно
-  открыть». Сборка — под Apple Silicon.
+  открыть». Правый клик → «Открыть» на новых macOS такое приложение не
+  открывает. Кнопки нет — в Терминале `xattr -dr com.apple.quarantine
+  "/Applications/VOC Dashboard.app"`. Сборка — под Apple Silicon.
 - **Windows:** распаковать архив, запустить `VOC Dashboard.exe`; SmartScreen —
   «Подробнее» → «Выполнить в любом случае». Нужен WebView2 Runtime — он есть в
   Windows 10 и 11 с обновлениями. Корпоративная политика может запрещать
