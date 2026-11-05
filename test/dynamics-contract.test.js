@@ -74,6 +74,14 @@ test('DYN-9 points SHOULD expose hover and keyboard tooltip interactions', () =>
   assert.match(DYNAMICS, /chart-point-label/);
 });
 
+test('J-104 tooltip SHOULD stand at the date axis beside the point, flipping left without room', () => {
+  const body = DYNAMICS.slice(DYNAMICS.indexOf('function showTooltip'), DYNAMICS.indexOf('function pointTone'));
+  assert.match(body, /'--tooltip-y', `\$\{plot\.y \+ plot\.height\}px`/);
+  assert.doesNotMatch(body, /plot\.y \+ point\.y/, 'по высоте подсказка от точки не зависит');
+  assert.match(body, /toggle\('chart-tooltip--left', tooltip\.getBoundingClientRect\(\)\.right > stage\.right\)/);
+  assert.match(CSS, /\.chart-tooltip--left\s*\{[^}]*translate\(-100%, -100%\)/s);
+});
+
 test('DYN-10 series legend SHOULD stay in the right-hand Figma group', () => {
   assert.match(CSS, /\.chart-legend\s*\{[^}]*justify-content:\s*flex-end/s);
   assert.match(CSS, /\.chart-toggle\s*\{[^}]*margin-inline-end:\s*auto/s);

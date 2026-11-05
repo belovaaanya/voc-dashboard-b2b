@@ -181,19 +181,11 @@
   inset-inline-end: 0;
   height: calc(100% + var(--space-6) + var(--space-3));
   aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(var(--plan-days-arcs));
+  /* Тонкое кольцо: 1 px на сглаживание краёв */
+  mask: radial-gradient(closest-side, transparent calc(var(--plan-days-ring-inner) - 1px), var(--color-text-strong) var(--plan-days-ring-inner), var(--color-text-strong) calc(100% - 1px), transparent 100%);
 }
-
-.plan-days__arc {
-  fill: none;
-  stroke-width: 1.8;
-}
-
-.plan-days__arc--above { stroke: var(--color-positive); }
-
-.plan-days__gradient-start--in { stop-color: var(--plan-days-in-start); }
-.plan-days__gradient-end--in { stop-color: var(--plan-days-in-end); }
-.plan-days__gradient-start--below { stop-color: var(--color-negative); }
-.plan-days__gradient-end--below { stop-color: var(--plan-days-below-end); }
 
 /*
   Числа в ряд у низа карточки: на одной линии с соседней плиткой. Узкая плитка переносит

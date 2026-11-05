@@ -5,7 +5,7 @@
 */
 
 import { EMPTY } from '../block.js';
-import { element, svgNode } from '../dom.js';
+import { element } from '../dom.js';
 import { formatCount } from '../format.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN, planDays } from '../plan.js';
 
@@ -14,48 +14,28 @@ const PARTS = [
   { status: ABOVE_PLAN, caption: 'Выше плана' },
   { status: IN_PLAN, caption: 'В плане' },
 ];
-const CENTER = 18;
-/* J-96: кольцо тонкое и касается края области рисования: поле до края карточки равно отступу, заданному в CSS */
-const STROKE = 1.8;
-const RADIUS = CENTER - STROKE / 2;
-/* Начало кольца — сверху; pathLength считает дуги в процентах */
-const FROM_TOP = 25;
-const GRADIENTS = { [BELOW_PLAN]: 'plan-days-below', [IN_PLAN]: 'plan-days-in' };
+const CSS_STOP = (name, at) => `var(--plan-days-${name}) ${at}%`;
 
 /*
-  Шкала градиента — вся высота кольца, поэтому тон не зависит от длины дуги. Серая часть
-  плотнее к низу, сверху — плотность метки легенды; J-90: красная сверху цвета подписи «Антидрайвер» (`--color-negative`), к низу полупрозрачная
+  Каждая дуга — от насыщенного начала к прозрачному концу по ходу часовой стрелки (J-106).
+  У SVG-обводки нет градиента вдоль окружности, поэтому кольцо — конический градиент
+  с маской. Границы дуг — резкие: начало следующей стоит в той же точке, что конец прошлой
 */
-function gradientsNode() {
-  const defs = svgNode('defs');
-  for (const [status, id] of Object.entries(GRADIENTS)) {
-    const gradient = svgNode('linearGradient', 'plan-days__gradient', {
-      id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: CENTER - RADIUS, y2: CENTER + RADIUS,
-    });
-    gradient.append(
-      svgNode('stop', `plan-days__gradient-start plan-days__gradient-start--${status}`, { offset: 0 }),
-      svgNode('stop', `plan-days__gradient-end plan-days__gradient-end--${status}`, { offset: 1 }),
-    );
-    defs.append(gradient);
-  }
-  return defs;
+export function ringSectors(days) {
+  let passed = 0;
+  return PARTS.filter(({ status }) => days[status] > 0).map(({ status }) => {
+    const from = passed;
+    passed = status === PARTS.findLast((part) => days[part.status] > 0).status ? 100 : passed + (days[status] * 100) / days.total;
+    return { status, from, to: passed };
+  });
 }
 
 function ringNode(days) {
-  const ring = svgNode('svg', 'plan-days__ring', { viewBox: '0 0 36 36', 'aria-hidden': 'true' });
-  ring.append(gradientsNode());
-  let passed = 0;
-  for (const { status } of PARTS) {
-    if (days[status] === 0) continue;
-    const share = (days[status] * 100) / days.total;
-    ring.append(svgNode('circle', `plan-days__arc plan-days__arc--${status}`, {
-      cx: CENTER, cy: CENTER, r: RADIUS, pathLength: 100,
-      'stroke-dasharray': `${share} ${100 - share}`,
-      'stroke-dashoffset': FROM_TOP - passed,
-      ...(GRADIENTS[status] ? { stroke: `url(#${GRADIENTS[status]})` } : {}),
-    }));
-    passed += share;
-  }
+  const ring = element('div', 'plan-days__ring');
+  ring.setAttribute('aria-hidden', 'true');
+  ring.style.setProperty('--plan-days-arcs', ringSectors(days)
+    .flatMap(({ status, from, to }) => [CSS_STOP(`${status}-start`, from), CSS_STOP(`${status}-end`, to)])
+    .join(', '));
   return ring;
 }
 

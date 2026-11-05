@@ -59,6 +59,9 @@ const BLOCKS = [
 const ANALYSIS_TITLE = 'Динамика, события и антидрайверы';
 const ANALYSIS_BLOCKS = ['dynamics', 'insights', 'antidrivers'];
 const SHARED_PERIOD = 'dynamics';
+const VERBATIM_TITLE = 'Прямая речь';
+const VERBATIM_BLOCKS = ['verbatim-cards', 'verbatim-table'];
+const VERBATIM_PERIOD = 'verbatim';
 /* Колонки внутри карточек-групп: заголовок блока там — h3 под заголовком группы */
 const GROUPED_HOSTS = ['main', 'rail-main', 'drivers', 'full'];
 
@@ -102,6 +105,14 @@ function keepScrollClearOfHeader(header) {
   new ResizeObserver(sync).observe(header);
 }
 
+function groupFromSlot(spec) {
+  const group = createBlock(spec);
+  const slot = document.getElementById(spec.id);
+  group.element.querySelector('.card__body').append(...slot.children);
+  slot.replaceWith(group.element);
+  return group;
+}
+
 function main() {
   const hosts = {
     header: document.getElementById('header'),
@@ -115,10 +126,9 @@ function main() {
   keepScrollClearOfHeader(hosts.header);
 
   /* J-40: график, календарь и антидрайверы — одна карточка; её шапка несёт общий период трёх блоков */
-  const analysis = createBlock({ id: 'analysis', title: ANALYSIS_TITLE, modifier: 'card--group card--analysis' });
-  const analysisSlot = document.getElementById('analysis');
-  analysis.element.querySelector('.card__body').append(...analysisSlot.children);
-  analysisSlot.replaceWith(analysis.element);
+  const analysis = groupFromSlot({ id: 'analysis', title: ANALYSIS_TITLE, modifier: 'card--group card--analysis' });
+  /* J-105: у прямой речи свой период в шапке группы; выбор дня на графике её не сужает (J-49) */
+  const verbatimGroup = groupFromSlot({ id: 'verbatim', title: VERBATIM_TITLE, modifier: 'card--group card--verbatim-group' });
 
   const blocks = new Map();
   for (const spec of BLOCKS) {
@@ -129,6 +139,7 @@ function main() {
 
   const setAll = (state, detail) => {
     analysis.setHead();
+    verbatimGroup.setHead();
     for (const block of blocks.values()) {
       block.setHead();
       block.setState(state, detail);
@@ -178,6 +189,8 @@ function main() {
       function render(requested, { only, withHeader, mayDefer }) {
         const period = periodFromState(requested, fallbackPeriod, source.manifest.period);
         const localPeriods = resolveLocalPeriods(requested, source.manifest.period);
+        /* Выбранный день живёт в группе аналитики: период прямой речи его не продлевает */
+        const focusPeriods = localPeriods[SHARED_PERIOD] ? [localPeriods[SHARED_PERIOD]] : [];
         const channel = requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null;
         const eligible = dashboardRows(rows, requested, reference);
         const dimensions = channelDimensions(eligible, channel, reference);
@@ -190,8 +203,8 @@ function main() {
           preset: period.preset,
           from: period.from,
           to: period.to,
-          focus: focusInPeriod(requested.focus, period, ...Object.values(localPeriods)),
-          ...(requested.days ? { days: normalizedDays(requested.days).filter((day) => focusInPeriod(day, period, ...Object.values(localPeriods))) } : {}),
+          focus: focusInPeriod(requested.focus, period, ...focusPeriods),
+          ...(requested.days ? { days: normalizedDays(requested.days).filter((day) => focusInPeriod(day, period, ...focusPeriods)) } : {}),
           local: Object.fromEntries(Object.entries(localPeriods).map(([id, { preset, from, to }]) => [id, { preset, from, to }])),
         };
         const detail = normalizeDetailEvent(requested.detailEvent);
@@ -255,11 +268,13 @@ function main() {
         /* Блок со своим периодом получает контекст того же среза, но со своим периодом и своим select */
         const localContext = (id) => {
           const local = localPeriods[id] ?? null;
+          /* Период группы снимает событие из календаря, иначе таблица осталась бы на его днях */
+          const selectionReset = id === SHARED_PERIOD ? { days: [], focus: null, detailEvent: null } : { detailEvent: null };
           const periodControl = {
             manifestPeriod: source.manifest.period,
             local: Boolean(local),
-            onChange: (next) => setState({ ...state, ...(id === 'dynamics' ? { days: [], focus: null, detailEvent: null } : {}), local: { ...state.local, [id]: { preset: next.preset, from: next.from, to: next.to } } }),
-            onReset: local ? () => setState({ ...state, ...(id === 'dynamics' ? { days: [], focus: null, detailEvent: null } : {}), local: Object.fromEntries(Object.entries(state.local).filter(([key]) => key !== id)) }) : null,
+            onChange: (next) => setState({ ...state, ...selectionReset, local: { ...state.local, [id]: { preset: next.preset, from: next.from, to: next.to } } }),
+            onReset: local ? () => setState({ ...state, ...selectionReset, local: Object.fromEntries(Object.entries(state.local).filter(([key]) => key !== id)) }) : null,
           };
           if (!local) return { ...context, periodControl };
           const localSelect = createSelector({ rows: eligible, state, period: local, dimensions, reference });
@@ -280,11 +295,18 @@ function main() {
           previewPeriod: (range) => analysis.previewPeriod(range),
         };
         analysisContext.periodControl = { ...analysisContext.periodControl, shared: true };
+        const verbatimContext = localContext(VERBATIM_PERIOD);
+        verbatimContext.periodControl = { ...verbatimContext.periodControl, shared: true };
         const contextFor = (id) => {
           if (ANALYSIS_BLOCKS.includes(id)) return analysisContext;
+          if (VERBATIM_BLOCKS.includes(id)) return verbatimContext;
           return LOCAL_PERIOD_BLOCKS.includes(id) ? localContext(id) : context;
         };
-        analysis.setHead({ period: { ...analysisContext.period, picker: analysisContext.periodControl } });
+        /* Догрузка блоков шапки групп не меняет: перерисовка закрыла бы открытый выбор периода */
+        if (withHeader) {
+          analysis.setHead({ period: { ...analysisContext.period, picker: analysisContext.periodControl } });
+          verbatimGroup.setHead({ period: { ...verbatimContext.period, picker: verbatimContext.periodControl } });
+        }
 
         const deferred = [];
         for (const spec of only) {

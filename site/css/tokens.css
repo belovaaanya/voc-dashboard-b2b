@@ -224,7 +224,7 @@
   --tone-tint: 12%;
   --tone-wash: 6%;
   --tone-rim: 40%;
-  --tone-ring-end: 55%;
+  --tone-ring-end: 8%;
   --tone-glow: 40%;
   /* J-89: угол карточки сегмента у кольца светится тоном плана — доли тона, а не новые цвета; сильное отклонение плотнее */
   --plan-glow-shape: ellipse 60% 70% at 100% 0;
@@ -251,10 +251,13 @@
   --problem-card-surface: var(--color-surface-sunken);
   --badge-min-width: 104px;
   --plan-days-ring: 124px;
-  /* J-90: красная дуга гаснет к низу кольца — та же доля тона, что у рамки бейджа */
-  --plan-days-below-end: color-mix(in srgb, var(--color-negative) var(--tone-rim), transparent);
-  /* Единственная короткая дуга стоит у верхней точки, в начале градиента: начало — та же доля тона, что у метки легенды, иначе дуги не видно */
-  --plan-days-in-start: color-mix(in srgb, var(--color-neutral) var(--tone-rim), transparent);
+  /* J-106: каждая дуга кольца от насыщенного начала к почти прозрачному концу */
+  --plan-days-ring-inner: 90%;
+  --plan-days-below-start: var(--color-negative);
+  --plan-days-below-end: color-mix(in srgb, var(--color-negative) var(--tone-ring-end), transparent);
+  --plan-days-above-start: var(--color-positive);
+  --plan-days-above-end: color-mix(in srgb, var(--color-positive) var(--tone-ring-end), transparent);
+  --plan-days-in-start: var(--color-neutral);
   --plan-days-in-end: color-mix(in srgb, var(--color-neutral) var(--tone-ring-end), transparent);
   --plan-days-in-mark: color-mix(in srgb, var(--color-neutral) var(--tone-rim), transparent);
   /* Сжатый фильтр шапки не уже кода сегмента с крестиком: многоточие получают длинные значения */

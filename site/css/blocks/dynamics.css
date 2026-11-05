@@ -279,7 +279,7 @@
 .chart-tooltip {
   position: absolute;
   z-index: 2;
-  inset-inline-start: min(calc(var(--tooltip-x) + var(--space-2)), calc(100% - var(--chart-tooltip-max)));
+  inset-inline-start: calc(var(--tooltip-x) + var(--space-2));
   inset-block-start: calc(var(--tooltip-y) - var(--space-2));
   transform: translateY(-100%);
   max-width: var(--chart-tooltip-max);
@@ -301,9 +301,9 @@
   color: var(--color-text-tertiary);
 }
 
-.chart-tooltip--below {
-  inset-block-start: calc(var(--tooltip-y) + var(--space-2));
-  transform: none;
+.chart-tooltip--left {
+  inset-inline-start: calc(var(--tooltip-x) - var(--space-2));
+  transform: translate(-100%, -100%);
 }
 
 .chart-svg, .chart-timeline__svg { touch-action: none; user-select: none; }

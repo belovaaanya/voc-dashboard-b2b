@@ -17,9 +17,10 @@ const PARAM_FOCUS = 'focus';
 /*
   Блоки со своим периодом: параметры `<блок>-preset`, `<блок>-from`, `<блок>-to` рядом с общим периодом.
   J-40: период `dynamics` — общий для блока аналитики (график, календарь, антидрайверы); свой период
-  антидрайверов снят, старые параметры `antidrivers-*` игнорируются
+  антидрайверов снят, старые параметры `antidrivers-*` игнорируются.
+  J-105: период `verbatim` — общий для «Топ проблем» и таблицы детализации
 */
-export const LOCAL_PERIOD_BLOCKS = ['dynamics'];
+export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'verbatim'];
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const VALID_PRESETS = new Set([...PRESETS, 'custom']);

@@ -185,7 +185,9 @@ export function createBlock({ id, title, modifier, compact = false, level = 2 })
     /* Вызов без аргументов гасит прошлую шапку; порядок слотов — как в шапке макета (Figma 3204:2866) */
     setHead({ marker: lead, note, period, controls, actions, ai } = {}) {
       updatePeriodPreview = null;
-      const focusedAction = tools.contains(document.activeElement) ? document.activeElement.dataset.action : undefined;
+      const active = document.activeElement;
+      /* Кнопки панели периода своего action не имеют: после выбора фокус возвращается на её триггер */
+      const focusedAction = tools.contains(active) ? (active.closest?.('.card__period-picker') ? 'period' : active.dataset.action) : undefined;
       marker.replaceChildren(...listOf(lead));
       tools.replaceChildren(
         ...listOf(note).map((content) => (content instanceof Node ? content : element('span', 'card__note', content))),

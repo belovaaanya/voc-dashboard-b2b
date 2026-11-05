@@ -245,7 +245,7 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   appendPathGroup(group, lines, 'chart-line chart-line--zones', stroked(ids.zones));
 }
 
-/* Подсказка встаёт над точкой и не закрывает её; не помещается над — встаёт под */
+/* J-104: подсказка стоит у оси дат сбоку от точки: справа, а без места — слева; точку и её столбик не закрывает */
 /* J-47: вторая строка подсказки говорит, что даст клик: точку можно выбрать, выбранную — снять */
 /* J-49: выбор дня меняет только группу аналитики — события и антидрайверы */
 export const POINT_HINT = 'Клик покажет события и антидрайверы этой точки';
@@ -265,11 +265,11 @@ function showTooltip(tooltip, bucket, point, plot, selected = false, damageMode 
     element('span', 'chart-tooltip__hint', selected ? SELECTED_POINT_HINT : POINT_HINT),
   );
   tooltip.style.setProperty('--tooltip-x', `${plot.x + point.x}px`);
-  tooltip.style.setProperty('--tooltip-y', `${plot.y + point.y}px`);
-  tooltip.classList.remove('chart-tooltip--below');
+  tooltip.style.setProperty('--tooltip-y', `${plot.y + plot.height}px`);
+  tooltip.classList.remove('chart-tooltip--left');
   tooltip.hidden = false;
-  const room = tooltip.getBoundingClientRect().top - tooltip.parentElement.getBoundingClientRect().top;
-  tooltip.classList.toggle('chart-tooltip--below', room < 0);
+  const stage = tooltip.parentElement.getBoundingClientRect();
+  tooltip.classList.toggle('chart-tooltip--left', tooltip.getBoundingClientRect().right > stage.right);
 }
 
 function pointTone(value, plan) {
