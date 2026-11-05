@@ -2,7 +2,7 @@
 
 import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, isWorkingDay, workingDays } from './anomalies.js';
 import { formatCompactDuration, plural } from './format.js';
-import { accidentId, incidentSpan } from './incident-events.js';
+import { accidentId, incidentSpan, isRetailIncident } from './incident-events.js';
 import { COMPLAINT_SUBJECT, CRITICAL, NEGATIVE, NEUTRAL, POSITIVE, anomalySubject } from './insights.js';
 
 export const ANOMALY_EVENT = 'anomaly';
@@ -123,6 +123,7 @@ export function channelEvents(reference, { channel, period }) {
     app_version: item.app_version ?? null, os: item.os ?? null,
   }));
   const incidents = (reference?.incidents ?? []).flatMap((item) => {
+    if (isRetailIncident(item)) return [];
     const span = incidentSpan(item);
     if (!span || span.to < period.from || span.from > period.to) return [];
     return [{

@@ -8,6 +8,13 @@ function wallTime(iso) {
   return Number.isFinite(seconds) ? BigInt(seconds) * 1000n + BigInt((match[2] ?? '').padEnd(6, '0')) : null;
 }
 
+/* J-108: Альфа-Мобайл — канал физических лиц: его аварии дашборд юрлиц не показывает. Альфа-Бизнес Мобайл — другой канал */
+const RETAIL_CHANNEL = 'альфа мобайл';
+
+export function isRetailIncident({ channel }) {
+  return (channel ?? '').trim().replace(/[\s\-–—]+/g, ' ').toLowerCase() === RETAIL_CHANNEL;
+}
+
 export function incidentSpan(item) {
   if (!item.started_at && !item.ended_at) return { from: item.date, to: item.date, days: [item.date] };
   const start = wallTime(item.started_at), end = wallTime(item.ended_at);

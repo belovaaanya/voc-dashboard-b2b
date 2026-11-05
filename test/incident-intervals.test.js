@@ -86,3 +86,13 @@ test('J-22 unavailable rollout pins do not render a false zero or a placeholder'
   assert.doesNotMatch(text.detail, /пин|undefined|null|NaN/);
   assert.match(text.detail, /Версия 1.2.*Android/);
 });
+
+test('J-108 аварии Альфа-Мобайл не показываются, остальные каналы и Альфа-Бизнес Мобайл остаются', () => {
+  const item = (channel) => ({ channel, date: '2026-05-02', effect: 0.1 });
+  for (const channel of ['Альфа-Мобайл', 'альфа-мобайл', ' Альфа Мобайл ', 'АЛЬФА–МОБАЙЛ']) {
+    assert.deepEqual(events([item(channel)]), [], `${channel}: авария физлиц скрыта`);
+  }
+  for (const channel of ['Альфа-Бизнес Мобайл', 'АБМ', 'НИБ', 'Альфа-Мобайл Плюс', null]) {
+    assert.equal(events([item(channel)]).length, 1, `${channel}: positive control — авария видна`);
+  }
+});
