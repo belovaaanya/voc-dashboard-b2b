@@ -79,7 +79,7 @@ function shiftDay(isoDate, step) {
   return date.toISOString().slice(0, 10);
 }
 
-/** Серия `D-47` одной строкой (R-44): узнаётся по началу «дата − (streak − 1)», поэтому скрытый день-копия её не рвёт. */
+/** Серия снижений одной строкой (R-44): узнаётся по началу «дата − (streak − 1)», поэтому скрытый день-копия её не рвёт. */
 export function collapseSeries(anomalies, period) {
   const indexOf = workingIndexer(anomalies.map(({ date }) => date));
   const runs = new Map();

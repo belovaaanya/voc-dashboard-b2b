@@ -5,6 +5,7 @@ import {
 } from './anomalies.js';
 import { breakdown, UNLABELLED } from './breakdown.js';
 import { ANOMALY_EVENT, SUSTAINED_EVENT, collapseSeries, sortEvents } from './calendar.js';
+import { dropVerdicts } from './critical-drop.js';
 import { CRITICAL, NEGATIVE, describeAnomaly } from './insights.js';
 import { planFor, BELOW_PLAN } from './plan.js';
 
@@ -19,7 +20,7 @@ export function calendarAnomalies({ rows, reference, period, channel, filters = 
   const historyPeriod = { from: earliestDate(rows), to: period.to };
   const detect = (includeWeekends) => measureEvents({
     anomalies: distinctAnomalies(detectAnomalies({
-      rows, reference, period: historyPeriod, channel, filters, dataEnd, tracks: VOC_TRACKS, includeWeekends,
+      rows, reference, period: historyPeriod, channel, filters, dataEnd, tracks: VOC_TRACKS, includeWeekends, verdictsOf: dropVerdicts,
     })).filter(({ date, direction }) => direction === BELOW && isWorkingDay(date) !== includeWeekends),
     rows, period, reference, minimumRatings,
   }).map((anomaly) => ({ ...describeAnomaly(anomaly), calendar: true, windowKind: includeWeekends ? 'calendar' : 'working' }));

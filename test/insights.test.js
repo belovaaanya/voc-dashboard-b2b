@@ -288,7 +288,9 @@ test('INS-9 empty list SHOULD distinguish no ratings, too little history, or a c
   const calm = history.flatMap((date) => [rating({ appeal_date: date, mark: 5 }), rating({ appeal_date: date, mark: 4, segment: 'СБ' })]);
   const calmPeriod = customPeriod('2026-04-29', '2026-04-30');
   assert.deepEqual(insightsOf(contextFor({}, calm, calmPeriod)), []);
-  assert.equal(titleFor(calmPeriod, calm), 'Критических снижений нет');
+  assert.equal(titleFor(calmPeriod, calm), 'Мало истории', 'D-62: два дня есть, а 30 оценок в окне нет');
+  const enough = calm.flatMap((row) => [row, ...Array.from({ length: 3 }, () => rating({ appeal_date: row.appeal_date, mark: row.mark, segment: row.segment }))]);
+  assert.equal(titleFor(calmPeriod, enough), 'Критических снижений нет', 'positive control: при 30 оценках окно уже оценено');
 });
 
 test('INS-10 focused antidrivers SHOULD compare the day with the working days of its band, not the same day last month (D-50)', () => {

@@ -12,6 +12,7 @@ import {
 import { selectionDays } from '../chart-selection.js';
 import { EMPTY, stateText } from '../block.js';
 import { calendarAnomalies, detectIncidents } from '../calendar-analysis.js';
+import { CRITICAL_DROP_MIN_WINDOW_RATINGS } from '../critical-drop.js';
 import { accidentColor } from '../incident-events.js';
 import { eventDetail, sameDetailEvent } from '../detail-event.js';
 import {
@@ -313,14 +314,15 @@ export function noAnomaliesText(context) {
   const dates = [...new Set(history.map(({ appeal_date }) => appeal_date))];
   const current = dates.filter((date) => date >= context.period.from && date <= context.period.to);
   if (!current.length) return ['Нет оценок в периоде', 'Для поиска снижений VOC нужны оценки в выбранном периоде.'];
-  if (!current.some((date) => hasWindowHistory(date, dates))) return ['Мало истории', 'Для сравнения нужны хотя бы два дня с оценками в предыдущем окне.'];
-  return [NO_DROPS, 'Ни в одном разрезе VOC не снизился ниже коридора: для будней — 10 рабочих дней, для выходных — 10 календарных.'];
+  if (!current.some((date) => hasWindowHistory(date, history))) return ['Мало истории', `Для сравнения нужны хотя бы два дня и ${CRITICAL_DROP_MIN_WINDOW_RATINGS} оценок в предыдущем окне.`];
+  return [NO_DROPS, 'Ни в одном разрезе VOC не упал значимо: будни сравниваются с 10 рабочими днями, выходные — с 10 календарными.'];
 }
 
-function hasWindowHistory(date, dates) {
+function hasWindowHistory(date, history) {
   const working = isWorkingDay(date);
   const start = working ? anomalyWindow(date).from : new Date(Date.parse(`${date}T00:00:00Z`) - 10 * 86400000).toISOString().slice(0, 10);
-  return dates.filter((day) => day >= start && day < date && (!working || isWorkingDay(day))).length >= 2;
+  const inWindow = history.filter(({ appeal_date: day }) => day >= start && day < date && (!working || isWorkingDay(day)));
+  return new Set(inWindow.map(({ appeal_date: day }) => day)).size >= 2 && inWindow.length >= CRITICAL_DROP_MIN_WINDOW_RATINGS;
 }
 
 /** Выбранный день без событий (R-41): почему пусто — выходной, день вне периода или ровный день. Лента общая (J-50). */
@@ -330,10 +332,10 @@ export function noDayEventsText(context) {
   if (focus < context.period.from || focus > context.period.to) return [title, 'События ищутся в периоде блока, а выбранный день лежит вне его.'];
   const history = context.rows.length ? historyOf(context) : [];
   if (!history.some(({ appeal_date }) => appeal_date === focus)) return [title, 'За выбранный день нет оценок, раскаток и аварий.'];
-  if (!hasWindowHistory(focus, [...new Set(history.map(({ appeal_date }) => appeal_date))])) return [title, 'Раскаток и аварий нет; для поиска снижений VOC мало истории — в предыдущем окне нет двух дней с оценками.'];
+  if (!hasWindowHistory(focus, history)) return [title, `Раскаток и аварий нет; для поиска снижений VOC мало истории — в предыдущем окне нужны два дня и ${CRITICAL_DROP_MIN_WINDOW_RATINGS} оценок.`];
   return [title, isWorkingDay(focus)
-    ? 'В этот день VOC не снижался ниже коридора предыдущих 10 рабочих дней, раскаток и аварий нет.'
-    : 'В этот день VOC не снижался ниже коридора предыдущих 10 календарных дней, раскаток и аварий нет.'];
+    ? 'В этот день VOC не упал значимо к предыдущим 10 рабочим дням, раскаток и аварий нет.'
+    : 'В этот день VOC не упал значимо к предыдущим 10 календарным дням, раскаток и аварий нет.'];
 }
 
 function noDayEvents(context) {
@@ -358,7 +360,7 @@ export function eventsOfFocus(events, focus) {
 export function noEventsText(context) {
   const [title, detail] = noAnomaliesText(context);
   return title === NO_DROPS
-    ? ['Событий нет', 'За период VOC не снижался ниже коридора; раскаток, аварий и инцидентов нет.']
+    ? ['Событий нет', 'За период VOC значимо не падал; раскаток, аварий и инцидентов нет.']
     : [title, detail];
 }
 

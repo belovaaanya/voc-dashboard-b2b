@@ -14,10 +14,11 @@ const args = (rows, extra = {}) => ({ rows, reference, period, channel: 'АБМ'
 test('J-20 weekends use the preceding ten calendar dates; weekdays retain working-day windows', async () => {
   const { calendarAnomalies } = await import('../site/js/calendar-analysis.js');
   // Старые низкие будни вне календарного окна должны влиять только на рабочее окно.
+  const many = (days, mark) => Array.from({ length: 20 }, () => rowsFor(days, mark)).flat();
   const rows = [
-    ...rowsFor(['2026-04-24', '2026-04-27', '2026-04-28'], 1),
-    ...rowsFor(['2026-04-30', '2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'], 5),
-    ...rowsFor(['2026-05-09', '2026-05-11'], 4),
+    ...many(['2026-04-24', '2026-04-27', '2026-04-28'], 1),
+    ...many(['2026-04-30', '2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'], 5),
+    ...many(['2026-05-09', '2026-05-11'], 4),
   ];
   const events = calendarAnomalies(args(rows));
   const weekend = events.find((event) => event.date === '2026-05-09');
@@ -29,6 +30,33 @@ test('J-20 weekends use the preceding ten calendar dates; weekdays retain workin
   assert.ok(!events.some((event) => event.date === '2026-05-11'), 'низкие будни расширяют рабочее окно понедельника');
   assert.ok(detectAnomalies(args(rows)).every(({ date }) => date !== '2026-05-09'), 'старый контракт таблицы по-прежнему исключает выходные');
   assert.ok(events.every(({ metric, direction }) => metric === 'voc' && direction === 'below'));
+});
+
+test('D-62 календарь не считает снижением одну четвёрку, а таблица агента сохраняет коридор D-47', async () => {
+  const { calendarAnomalies } = await import('../site/js/calendar-analysis.js');
+  const days = ['2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'];
+  const fives = Array.from({ length: 10 }, () => rowsFor(days, 5)).flat();
+  const target = '2026-05-11';
+  const quiet = [...fives, ...Array.from({ length: 33 }, () => rating({ appeal_date: target, mark: 5, operations: ['A'] })), rating({ appeal_date: target, mark: 4, operations: ['A'] })];
+  assert.deepEqual(calendarAnomalies(args(quiet)), [], 'одна четвёрка на 34 оценки');
+  assert.ok(detectAnomalies(args(quiet)).some(({ date, metric, direction }) => date === target && metric === 'voc' && direction === 'below'), 'D-47 по-прежнему видит выход из коридора');
+
+  const fell = [...fives, ...Array.from({ length: 30 }, () => rating({ appeal_date: target, mark: 2, operations: ['A'] }))];
+  const events = calendarAnomalies(args(fell));
+  assert.ok(events.some(({ date }) => date === target), 'positive control: настоящее падение осталось');
+  assert.ok(events.every(({ low, high }) => low === undefined && high === undefined), 'границ коридора у события нет');
+});
+
+test('D-62 повтор кода считается как в breakdown: одна оценка на разрез, первая запись побеждает', async () => {
+  const { calendarAnomalies } = await import('../site/js/calendar-analysis.js');
+  const days = ['2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'];
+  const fives = Array.from({ length: 10 }, () => rowsFor(days, 5)).flat();
+  const first = Array.from({ length: 30 }, (_, index) => rating({ appeal_date: '2026-05-11', mark: 2, operations: ['A'], voc_ccode: `DUP-${index}` }));
+  const repeat = first.map((row) => ({ ...row, mark: 5 }));
+  const [event] = calendarAnomalies(args([...fives, ...first, ...repeat])).filter(({ date }) => date === '2026-05-11');
+  assert.ok(event, 'первая запись — двойка: снижение есть');
+  assert.equal(event.value, 2);
+  assert.equal(event.ratings, 30);
 });
 
 test('J-20 incidents require >0.05 below the daily plan for at least three working days', async () => {

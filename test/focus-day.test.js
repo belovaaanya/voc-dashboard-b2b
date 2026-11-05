@@ -24,6 +24,11 @@ const ROWS = [
   ...HISTORY.flatMap((date, index) => [
     rating({ appeal_date: date, mark: index % 2 ? 4 : 5, voc_ccode: `H-${date}-1`, problem: 'Вход' }),
     rating({ appeal_date: date, mark: 5, voc_ccode: `H-${date}-2` }),
+    /* D-62: снижению нужны оценки окна; те же средние дня, в период эти оценки не входят */
+    ...Array.from({ length: 25 }, (_, copy) => [
+      rating({ appeal_date: date, mark: index % 2 ? 4 : 5, voc_ccode: `H-${date}-a${copy}` }),
+      rating({ appeal_date: date, mark: 5, voc_ccode: `H-${date}-b${copy}` }),
+    ]).flat(),
   ]),
   ...DROP_DAYS.flatMap((date) => [
     rating({ appeal_date: date, mark: 1, voc_ccode: `D-${date}-1`, problem: date === DROP_DAYS[0] ? 'Платёж висит' : 'Выписка пустая' }),

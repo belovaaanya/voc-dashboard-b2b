@@ -144,11 +144,11 @@ test('R-45 influence SHOULD put incidents first, then below-plan, negative, posi
   assert.throws(() => sortEvents([], 'random'), /Режим сортировки/);
 });
 
-/* Ровная история апреля и три дня единиц со вторника 05.05: одна серия VOC канала */
+/* Ровная история апреля и три дня единиц со вторника 05.05: одна серия VOC канала. Дни из одних пятёрок повторены: средние те же, а окну `D-62` хватает оценок */
 const HISTORY = ['2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24', '2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30', '2026-05-01', '2026-05-04'];
 const DROP = ['2026-05-05', '2026-05-06', '2026-05-07'];
 const ROWS = [
-  ...HISTORY.flatMap((date, index) => [rating({ appeal_date: date, mark: index % 2 ? 4 : 5 }), rating({ appeal_date: date, mark: 5 })]),
+  ...HISTORY.flatMap((date, index) => Array.from({ length: index % 2 ? 1 : 25 }, () => [rating({ appeal_date: date, mark: index % 2 ? 4 : 5 }), rating({ appeal_date: date, mark: 5 })]).flat()),
   ...DROP.flatMap((date) => [rating({ appeal_date: date, mark: 1 }), rating({ appeal_date: date, mark: 1 })]),
   rating({ appeal_date: '2026-05-08', mark: 5 }), rating({ appeal_date: '2026-05-08', mark: 4 }),
 ];
@@ -239,8 +239,8 @@ test('R-45 rollouts and incidents of the channel SHOULD be calendar rows unaffec
 
 /* Ровный VOC и втрое больше оценок 05.05: из коридора выходит только объём разрезов */
 const VOLUME_ROWS = [
-  ...HISTORY.flatMap((date) => [rating({ appeal_date: date, mark: 5 }), rating({ appeal_date: date, mark: 5 })]),
-  ...Array.from({ length: 6 }, () => rating({ appeal_date: '2026-05-05', mark: 5 })),
+  ...HISTORY.flatMap((date) => Array.from({ length: 4 }, () => rating({ appeal_date: date, mark: 5 }))),
+  ...Array.from({ length: 12 }, () => rating({ appeal_date: '2026-05-05', mark: 5 })),
 ];
 const QUIET = { plan: [], insights: [] };
 
@@ -252,15 +252,15 @@ test('J-20 a rise in the number of ratings stays in the agent table and out of c
   assert.equal(render({ from: '2026-05-05', rows: VOLUME_ROWS, reference: QUIET }).rows.length, 0);
   const [title, detail] = noAnomaliesText(context);
   assert.equal(title, 'Критических снижений нет');
-  assert.match(detail, /VOC не снизился/);
+  assert.match(detail, /VOC не упал значимо/);
   const [, dayDetail] = noDayEventsText({ ...context, state: { ...context.state, focus: '2026-05-05' } });
-  assert.match(dayDetail, /^В этот день VOC не снижался ниже коридора.*раскаток и аварий нет/);
+  assert.match(dayDetail, /^В этот день VOC не упал значимо.*раскаток и аварий нет/);
 
   const evenRows = [...VOLUME_ROWS.filter(({ appeal_date }) => appeal_date !== '2026-05-05'),
-    rating({ appeal_date: '2026-05-05', mark: 5 }), rating({ appeal_date: '2026-05-05', mark: 5 })];
+    ...Array.from({ length: 4 }, () => rating({ appeal_date: '2026-05-05', mark: 5 }))];
   const calm = contextFor({ from: '2026-05-05', rows: evenRows, reference: QUIET });
   assert.deepEqual(insightsOf(calm), []);
-  assert.match(noAnomaliesText(calm)[1], /^Ни в одном разрезе VOC не снизился/);
+  assert.match(noAnomaliesText(calm)[1], /^Ни в одном разрезе VOC не упал значимо/);
 });
 
 test('J-20 complaint frequency changes remain in the daily analysis and are excluded from calendar anomalies', () => {

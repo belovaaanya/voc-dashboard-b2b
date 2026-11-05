@@ -141,45 +141,74 @@
 
 /* ── Вторая строка метрик (V-10a, V-25) ────────────────────────────── */
 
-/* J-85: кольцо дней и подписи к нему; цвета частей — те же, что у статусов плана */
+/*
+  J-87: подписи слева, кольцо справа на всю высоту карточки, вровень с заголовком.
+  На самой узкой карточке (1200) заголовок и подписи до кольца не доходят
+*/
+.card--metric-plan-days {
+  position: relative;
+}
+
 .plan-days {
   display: flex;
   flex: 1 1 auto;
-  align-items: center;
-  gap: var(--space-4);
+  align-items: flex-end;
   min-width: 0;
 }
 
 .plan-days__ring {
-  flex: none;
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--space-6);
   width: var(--plan-days-ring);
   height: var(--plan-days-ring);
+  transform: translateY(-50%);
 }
 
 .plan-days__arc {
   fill: none;
-  stroke-width: 6;
+  stroke-width: 3.6;
 }
 
 .plan-days__arc--below { stroke: var(--color-negative); }
-.plan-days__arc--in { stroke: var(--color-neutral); }
 .plan-days__arc--above { stroke: var(--color-positive); }
 
+.plan-days__gradient-start { stop-color: var(--plan-days-in-start); }
+.plan-days__gradient-end { stop-color: var(--plan-days-in-end); }
+
+/* Числа в ряд у низа карточки: на одной линии с соседней плиткой. Узкая плитка переносит подпись, а не число */
 .plan-days__legend {
   display: flex;
   flex: 1 1 auto;
-  flex-direction: column;
-  gap: var(--space-1);
+  align-items: flex-start;
+  gap: var(--space-3);
   min-width: 0;
   margin: 0;
+  margin-inline-end: calc(var(--plan-days-ring) + var(--space-6));
   padding: 0;
   list-style: none;
 }
 
 .plan-days__item {
   display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.plan-days__figure {
+  display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
+}
+
+.plan-days__count {
+  color: var(--color-text-strong);
+  font: var(--type-value-sm);
+}
+
+.plan-days__caption {
   color: var(--color-text-secondary);
   font: var(--type-caption);
 }
@@ -192,15 +221,8 @@
 }
 
 .plan-days__swatch--below { background: var(--color-negative); }
-.plan-days__swatch--in { background: var(--color-neutral); }
 .plan-days__swatch--above { background: var(--color-positive); }
-
-.plan-days__count {
-  margin-inline-start: auto;
-  color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-  font-variant-numeric: tabular-nums;
-}
+.plan-days__swatch--in { background: var(--plan-days-in-mark); }
 
 .metric--tally {
   flex: 1 1 auto;

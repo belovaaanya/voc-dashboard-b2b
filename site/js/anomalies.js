@@ -126,6 +126,7 @@ export function bandVerdicts(
  * `rows` — оценки канала без обрезки по датам: окно первых дней лежит до периода.
  * `dataEnd` — последний день всей выгрузки: после него нули частотности выдуманы.
  * `filters` — фильтры, которыми сужены `rows`: от них зависит, какой план описывает срез (`D-42`).
+ * `verdictsOf` — другое правило по оценкам дней вместо коридора (`D-62`, только календарь).
  */
 export function detectAnomalies({
   rows,
@@ -137,6 +138,7 @@ export function detectAnomalies({
   tracks = ANOMALY_TRACKS,
   window,
   includeWeekends = false,
+  verdictsOf = null,
 }) {
   const end = dataEnd < period.to ? dataEnd : period.to;
   if (end < period.from) return [];
@@ -149,13 +151,15 @@ export function detectAnomalies({
   const label = createLabels(reference);
   for (const track of tracks) {
     const { groupsByDay, membersByDay, keys: allKeys } = dailyGroups(history, track.project, reference);
+    const samplesByDay = verdictsOf ? dailySamples(history, track.project, reference) : null;
     const keys = new Set(allKeys);
     keys.delete(UNLABELLED);
     for (const key of keys) if (ignoredCauseKey(track.dimension, key, label)) keys.delete(key);
 
     for (const key of keys) {
-      const values = groupsByDay.map((groups) => valueOf(track.metric, groups.get(key)));
-      const verdicts = bandVerdicts(values, { window, ...track.range });
+      const verdicts = verdictsOf
+        ? verdictsOf(samplesByDay.map((samples) => samples.get(key) ?? null), { window })
+        : bandVerdicts(groupsByDay.map((groups) => valueOf(track.metric, groups.get(key))), { window, ...track.range });
 
       days.forEach((date, index) => {
         const verdict = verdicts[index];
@@ -195,7 +199,7 @@ function dailyHistory(rows, end, includeWeekends, reference) {
       : workingDays(earliestDate(dated), end);
     const rowsByDay = new Map(days.map((day) => [day, []]));
     for (const row of dated) rowsByDay.get(row.appeal_date)?.push(row);
-    return { reference, days, rowsByDay, rowIndex: new Map(dated.map((row, index) => [row, index])), byProject: new Map() };
+    return { reference, days, rowsByDay, rowIndex: new Map(dated.map((row, index) => [row, index])), byProject: new Map(), samplesByProject: new Map() };
   }, (cached) => cached.reference === reference);
 }
 
@@ -210,6 +214,37 @@ function dailyGroups({ days, rowsByDay, rowIndex, byProject }, trackProject, ref
     });
   }
   return byProject.get(trackProject);
+}
+
+/* Оценки разреза по дням для правила `D-62`: одна оценка на разрез, как в `breakdown`; первая запись кода побеждает */
+function dailySamples({ days, rowsByDay, samplesByProject }, trackProject, reference) {
+  if (!samplesByProject.has(trackProject)) {
+    samplesByProject.set(trackProject, days.map((day) => {
+      const marks = new Map();
+      for (const row of rowsByDay.get(day)) {
+        for (const key of new Set(trackProject(row, reference) ?? [])) {
+          if (!marks.has(key)) marks.set(key, new Map());
+          const codes = marks.get(key);
+          if (!codes.has(row.voc_ccode)) codes.set(row.voc_ccode, row.mark);
+        }
+      }
+      return new Map([...marks].map(([key, codes]) => [key, markSample(codes.values())]));
+    }));
+  }
+  return samplesByProject.get(trackProject);
+}
+
+/** Оценки дня: сколько каких, сколько всего и VOC (`D-62`). */
+export function markSample(marks) {
+  const counts = Object.fromEntries(MARKS.map((mark) => [mark, 0]));
+  let sum = 0;
+  let n = 0;
+  for (const mark of marks) {
+    counts[mark] += 1;
+    sum += mark;
+    n += 1;
+  }
+  return { counts, n, mean: n === 0 ? null : sum / n };
 }
 
 /** Событие на разрезе, где за период меньше стольких оценок, не показывается (R-25). */

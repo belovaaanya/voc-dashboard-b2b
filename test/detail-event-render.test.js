@@ -10,8 +10,10 @@ const { renderInsights } = await import('../site/js/blocks/insights.js');
 const { renderVerbatimTable } = await import('../site/js/blocks/verbatim-table.js');
 const history = ['2026-04-20','2026-04-21','2026-04-22','2026-04-23','2026-04-24','2026-04-27','2026-04-28','2026-04-29','2026-04-30','2026-05-01'];
 const days = ['2026-05-04','2026-05-05','2026-05-06'];
-const rows = [...history,...days].flatMap((appeal_date) => ['A','B'].map((trigger) =>
-  rating({ appeal_date, mark: days.includes(appeal_date) && trigger === 'A' ? 1 : 5, operations: [trigger] })));
+/* D-62: снижению нужны оценки окна; дни до периода повторены, в детализацию периода они не попадают */
+const repeats = (appeal_date) => appeal_date < '2026-05-01' ? 50 : 1;
+const rows = [...history,...days].flatMap((appeal_date) => ['A','B'].flatMap((trigger) =>
+  Array.from({ length: repeats(appeal_date) }, () => rating({ appeal_date, mark: days.includes(appeal_date) && trigger === 'A' ? 1 : 5, operations: [trigger] }))));
 const data = { items: Object.fromEntries(rows.map(({ voc_ccode }) => [voc_ccode, {client_comment:'Тестовый текст'}])) };
 test('J-21 clicking an event filters detail rows by the entire series and its trigger, with an independent reset', () => {
   const calendar = createBlock({ id:'insights', title:'Календарь событий' });

@@ -1,0 +1,61 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installFakeDocument, FakeElement } from './fake-dom.js';
+import { createBlock } from '../site/js/block.js';
+import { chartTimeline } from '../site/js/components/chart-timeline.js';
+import { formatDateRange } from '../site/js/format.js';
+installFakeDocument();globalThis.Node=FakeElement;
+const period={preset:'custom',from:'2026-05-05',to:'2026-05-20'};
+const bounds={from:'2026-05-01',to:'2026-05-31'};
+const dates=Array.from({length:31},(_,i)=>`2026-05-${String(i+1).padStart(2,'0')}`);
+const rows=dates.map(appeal_date=>({appeal_date,mark:4}));
+
+test('J-26 graph period preview updates the calendar label and inputs without committing a filter',()=>{
+ const changes=[],block=createBlock({id:'dynamics',title:'Динамика VOC'});
+ block.setHead({period:{...period,picker:{manifestPeriod:bounds,local:false,onChange:p=>changes.push(p)}}});
+ assert.equal(typeof block.previewPeriod,'function');
+ const preview={preset:'custom',from:'2026-05-11',to:'2026-05-20'};
+ block.previewPeriod(preview);
+ assert.equal(block.element.querySelector('.filters__control-label').textContent,formatDateRange(preview.from,preview.to));
+ const inputs=block.element.querySelectorAll('.control-popover__date');
+ assert.deepEqual(inputs.map(n=>n.value),[preview.from,preview.to]);
+ assert.deepEqual(changes,[]);
+ block.element.querySelector('.control-popover__custom').dispatch('submit');
+ assert.deepEqual(changes,[{...preview,complete:true}]);
+ block.previewPeriod({...period,preset:'month'});
+ assert.equal(block.element.querySelectorAll('.control-popover__preset').filter(n=>n.getAttribute('aria-pressed')==='true').length,1);
+});
+
+test('J-26 timeline previews dates during drag, restores on cancel and commits only on release',()=>{
+ globalThis.ResizeObserver=class{observe(){}disconnect(){}};
+ const changes=[],previews=[];
+ const ctx={rows,period,state:{channel:'АБМ',from:bounds.from,to:bounds.to,local:{}},select:()=>({rows}),setState:p=>changes.push(p),periodControl:{local:true}};
+ const timeline=chartTimeline(ctx,{onPreview:p=>previews.push({...p})});
+ const stage=timeline.node.querySelector('.chart-timeline__stage');stage.clientWidth=500;
+ timeline.draw();
+ const drag=()=>{
+  const svg=stage.querySelector('.chart-timeline__svg');svg.setPointerCapture=()=>{};
+  const handle=svg.querySelectorAll('.chart-timeline__handle')[0];
+  svg.dispatch('pointerdown',{button:0,target:handle,clientX:74,pointerId:1});
+  svg.dispatch('pointermove',{clientX:170});
+  return svg;
+ };
+ let svg=drag();
+ assert.deepEqual(previews.at(-1),{preset:'custom',from:'2026-05-11',to:'2026-05-20'});
+ assert.equal(changes.length,0);
+ svg.dispatch('pointercancel');
+ assert.deepEqual(previews.at(-1),period);
+ assert.equal(changes.length,0);
+ svg=drag();stage.clientWidth=600;timeline.draw();
+ assert.deepEqual(previews.at(-1),period,'resize rolls back an unfinished drag');
+ assert.equal(changes.length,0);
+ stage.clientWidth=500;timeline.draw();
+ svg=drag();svg.dispatch('lostpointercapture');
+ assert.deepEqual(previews.at(-1),period,'lost pointer capture rolls back the preview');
+ assert.equal(changes.length,0);
+ svg=drag();svg.dispatch('pointerup',{clientX:170});
+ assert.equal(changes.length,1);
+ assert.deepEqual(changes[0].local.dynamics,{preset:'custom',from:'2026-05-11',to:'2026-05-20'});
+ assert.equal(changes[0].from,bounds.from);
+ assert.equal(changes[0].to,bounds.to);
+});

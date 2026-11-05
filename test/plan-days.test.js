@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN, planDays } from '../site/js/plan.js';
 import { rating } from './helpers/ratings.js';
+import { installFakeDocument } from './fake-dom.js';
 
 const PLANS = [{ channel: 'АБМ', segment: null, period_from: '2026-05-01', period_to: '2026-05-31', min: 4, max: 4.5 }];
 const day = (date, ...marks) => marks.map((mark) => rating({ appeal_date: date, mark }));
@@ -19,4 +20,19 @@ test('J-85 день без оценок или без записи плана н
   assert.equal(days[ABOVE_PLAN], 1);
   assert.equal(planDays(day('2026-05-01', 5), [], 'АБМ').total, 0, 'positive control: без плана дней нет');
   assert.equal(planDays(day('2026-05-01', 5), PLANS, 'НИБ').total, 0, 'план другого канала не применяется');
+});
+
+test('J-87 плитка: числа с подписями в порядке референса, затем кольцо; дуги идут в том же порядке', async () => {
+  installFakeDocument();
+  const { renderPlanDays } = await import('../site/js/blocks/plan-days.js');
+  let content;
+  const block = { setHead() {}, setState() { throw new Error('state'); }, setContent(node) { content = node; } };
+  const slice = [...day('2026-05-01', 3), ...day('2026-05-02', 3), ...day('2026-05-03', 5), ...day('2026-05-04', 4)];
+  renderPlanDays(block, { slice, state: { channel: 'АБМ' }, reference: { plan: PLANS } });
+  const [legend, ring] = content.children;
+  assert.deepEqual(legend.children.map((item) => [item.children[0].textContent, item.children[1].textContent]), [['2', 'Ниже плана'], ['1', 'Выше плана'], ['1', 'В плане']]);
+  const arcs = ring.children.filter((node) => node.getAttribute('class')?.startsWith('plan-days__arc'));
+  assert.deepEqual(arcs.map((arc) => arc.getAttribute('class').split('--')[1]), ['below', 'above', 'in']);
+  assert.equal(arcs[2].getAttribute('stroke'), 'url(#plan-days-in)', 'серая часть — с градиентом');
+  assert.equal(arcs[0].getAttribute('stroke'), null);
 });
