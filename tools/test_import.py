@@ -24,7 +24,7 @@ HEADERS = [
 ]
 VALUES = [
     "ЮЛ: Мобильное приложение (АБМ)", "VOC-1", "01.08.2026  00:13:02",
-    "02.09.2026 10:00:00", "СКБ", "Платёж; Выписка; Платёж", 5,
+    "02.09.2026 10:00:00", "СБ", "Платёж; Выписка; Платёж", 5,
     "Комментарий клиента", "Экспертиза УИУКО", "Платежи", "Ошибка",
     "Не проходит платёж", "Группа", "Категория", "Android", "12.3.0", "ACCOUNTANT",
 ]
@@ -58,7 +58,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(rating.voc_ccode, "VOC-1")
         self.assertEqual(rating.appeal_date, date(2026, 8, 1))
         self.assertEqual(rating.channel, "АБМ")
-        self.assertEqual(rating.segment, "СКБ")
+        self.assertEqual(rating.segment, "СБ")
         self.assertEqual(rating.operations, ["Платёж", "Выписка"])
         self.assertEqual(rating.mark, 5)
         self.assertEqual(rating.client_comment, "Комментарий клиента")
@@ -95,7 +95,7 @@ class ImportTest(unittest.TestCase):
 
     def test_role_aliases(self):
         for raw, expected in [("БУХГАЛТЕР", "Бухгалтер"), ("ACCOUNTANT", "Бухгалтер"),
-                              ("LPR", "Альфа-Босс"), ("ALFA_BOSS", "Альфа-Босс"),
+                              ("LPR", "Альфа-Босс"), ("ALFA_BOSS", "Альфа-Босс"), ("ALFA_STANDARD", "Фин.эксперт"),
                               ("ENTREPRENEUR", "Предприниматель"), (None, None)]:
             with self.subTest(raw=raw):
                 values = list(VALUES)
@@ -224,23 +224,21 @@ class ImportTest(unittest.TestCase):
             with self.assertRaises(converter.ConversionError):
                 converter.reject_unrepresentable(invalid)
 
-    def test_local_explicit_skip_negative_incident_effects(self):
+    def test_negative_incident_effect_is_zero_in_every_profile(self):
         self.workbook()
         self.add_event_sheets(incidents=[["Внешний", "2026-08-01", -0.5, "PRIVATE"],
                                         ["АБМ", "2026-08-01", 0.5, None]])
-        out = Path(self.workspace.name) / "site"
-        command = [sys.executable, str(Path(converter.__file__)), "--source", str(self.source), "--out", str(out)]
-        strict = subprocess.run(command, capture_output=True, text=True)
-        self.assertNotEqual(strict.returncode, 0)
-        skipped = subprocess.run([*command, "--local", "--skip-negative-incident-effects"], capture_output=True, text=True)
-        self.assertEqual(skipped.returncode, 0, skipped.stderr)
-        self.assertIn("import-skipped-negative-incident-effects", skipped.stdout)
-        self.assertNotIn("PRIVATE", skipped.stdout + skipped.stderr)
-        manifest = json.loads((out / "manifest.json").read_text())
-        ref = next(f["name"] for f in manifest["files"] if f["role"] == "reference")
-        self.assertEqual(len(json.loads((out / ref).read_text())["incidents"]), 1)
-        forbidden = subprocess.run([*command, "--skip-negative-incident-effects"], capture_output=True, text=True)
-        self.assertNotEqual(forbidden.returncode, 0)
+        for profile in ([], ["--local"]):
+            with self.subTest(profile=profile):
+                out = Path(self.workspace.name) / f"site{len(profile)}"
+                command = [sys.executable, str(Path(converter.__file__)), "--source", str(self.source), "--out", str(out), *profile]
+                built = subprocess.run(command, capture_output=True, text=True)
+                self.assertEqual(built.returncode, 0, built.stderr)
+                self.assertNotIn("PRIVATE", built.stdout + built.stderr)
+                manifest = json.loads((out / "manifest.json").read_text())
+                ref = next(f["name"] for f in manifest["files"] if f["role"] == "reference")
+                incidents = json.loads((out / ref).read_text())["incidents"]
+                self.assertCountEqual([incident["effect"] for incident in incidents], [0.0, 0.5])
 
     def test_event_sheets_are_optional(self):
         reference = converter.build_reference(self.workbook(), set())
@@ -401,7 +399,7 @@ class ImportTest(unittest.TestCase):
         unanswered[1] = "VOC-unanswered"
         unanswered[2] = "01.10.2026 00:00:00"
         unanswered[6] = None
-        for segment in (None, "нет пина", "ММБ", "СКБ", "КИБ"):
+        for segment in (None, "нет пина", "ММБ", "СБ", "КИБ"):
             with self.subTest(segment=segment):
                 values = list(VALUES)
                 values[4] = segment

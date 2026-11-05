@@ -2,13 +2,15 @@
 
 Каталог данных приложения:
 
-- `sheets/index.json` — листы в порядке загрузки: имя, файл, время обновления;
+- `sheets/index.json` — листы и фрагменты в порядке загрузки: имя, файл, время обновления;
 - `sheets/*.csv` — файлы как пришли, под служебными именами;
 - `data/` — JSON сайта, тот же контракт, что у `tools/xlsx_to_json.py`.
 
-Загрузка заменяет листы с тем же именем, остальные остаются. Новый набор
+Служебный лист с тем же именем заменяется, лист оценок дополняется фрагментом:
+при совпадении `VOC_CCODE` верна новая загрузка. Остальные листы остаются. Новый набор
 сначала проходит те же проверки, что `start.sh` (профиль `--local`), и только
 потом попадает в `data/` и индекс: сломанный файл не портит прежний дашборд.
+Сломанный лист отклоняется один, исправные из той же загрузки принимаются.
 """
 
 from __future__ import annotations
@@ -22,21 +24,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from check_data import SAFE_HINTS, extract_checks, import_warnings
-from csv_workbook import CsvWorkbook, sheet_name
+from csv_workbook import FRAGMENT_SEPARATOR, CsvWorkbook, fragment_label, sheet_name
 from voc_schema import (
-    DICTIONARY_SHEET_PREFIX, INCIDENTS_SHEET, INSIGHTS_SHEET, LABELS_SHEET, PLAN_SHEET, ROLLOUTS_SHEET,
-    SchemaError, read_extract,
+    DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, INCIDENTS_SHEET, INSIGHTS_SHEET, LABELS_SHEET, PLAN_SHEET, ROLLOUTS_SHEET,
+    SchemaError, is_rating_sheet, read_extract,
 )
 from xlsx_to_json import ConversionError, find_unmapped, reject_unrepresentable, write_data
 
 SOURCE_NAME = "CSV по листам"
 INDEX = "index.json"
 # Служебные листы схема узнаёт по точному имени; иначе лист читается как лист оценок.
-SERVICE_SHEETS = (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET)
+SERVICE_SHEETS = (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, DICTIONARY_SHEET)
 
 # Подсказки предупреждений — тот же тон, что SAFE_HINTS: без значений ячеек.
 WARNING_HINTS = {
+    "import-fragments-overlap": "Часть оценок есть в нескольких загрузках листа — взята самая новая версия.",
     "import-deduplicated": "Повторы оценок объединены: факт и текст у повторов совпадали.",
+    "import-conflicts-resolved": "У повторов части оценок расходятся разрезы или тексты — взята одна из версий.",
     "import-multiple-annotations": "У части оценок несколько меток проблем — учтены все.",
     "import-unused-plan": "Строки плана для каналов без оценок пропущены.",
     "import-extra-segment": "Есть сегменты вне справочника — показаны как есть.",
@@ -55,6 +59,51 @@ class ImportFailed(Exception):
 
 def _error(code: str, hint: str) -> dict:
     return {"code": code, "hint": hint}
+
+
+def _file_name(entry: dict) -> str:
+    if entry.get("source"):
+        return entry["source"]
+    return f"{entry['name']}{FRAGMENT_SEPARATOR}{entry['label']}.csv" if entry.get("label") else f"{entry['name']}.csv"
+
+
+def _rename(name: str, expected: str) -> dict:
+    return _error("sheet-name", f"Файл «{name}»: переименуйте в «{expected}» — имя файла должно "
+                                "совпадать с названием листа буква в букву.")
+
+
+def _groups(staged: list[dict]) -> list[list[dict]]:
+    """Принимаются вместе: части одного листа и лист со своим справочником из той же загрузки.
+    Оценки идут первыми: служебные листы проверяются уже на них."""
+    groups: dict[str, list[dict]] = {}
+    ratings = {entry["name"] for entry in staged if is_rating_sheet(entry["name"])}
+    for entry in staged:
+        channel = entry["name"].removeprefix(DICTIONARY_SHEET_PREFIX).strip()
+        groups.setdefault(channel if channel in ratings else entry["name"], []).append(entry)
+    return sorted(groups.values(), key=lambda group: not any(is_rating_sheet(entry["name"]) for entry in group))
+
+
+def _is_dictionary(name: str) -> bool:
+    return name == DICTIONARY_SHEET or name.startswith(DICTIONARY_SHEET_PREFIX)
+
+
+def _has_ratings(entries: list[dict]) -> bool:
+    return any(is_rating_sheet(entry["name"]) for entry in entries)
+
+
+def _explain(group: list[dict], errors: list[dict], refused: list[str] = ()) -> list[dict]:
+    """Подсказки проверок не называют лист, а отказов теперь может быть несколько.
+    Служебный лист мог не пройти только из-за строк канала, чей лист уже отклонён: сам файл тогда исправен."""
+    name = next((entry["name"] for entry in group if is_rating_sheet(entry["name"])), group[0]["name"])
+    tail = ""
+    if refused and not _has_ratings(group):
+        sheets = ", ".join(f"«{sheet}»" for sheet in dict.fromkeys(refused))
+        tail = f" Возможно, причина в отклонённом листе {sheets}: загрузите их вместе."
+    return [{**error, "hint": _named(name, error["hint"]) + tail} for error in errors]
+
+
+def _named(name: str, hint: str) -> str:
+    return hint[0].upper() + hint[1:] if "лист «" in hint.casefold() else f"Лист «{name}»: {hint}"
 
 
 def _now() -> str:
@@ -81,7 +130,13 @@ class SheetStore:
         return [entry for entry in entries if (self.sheets_dir / entry["file"]).is_file()]
 
     def describe(self) -> dict:
-        return {"sheets": [{"name": entry["name"], "updated_at": entry["updated_at"]} for entry in self.sheets()]}
+        """Одна строка на лист: фрагменты оценок убираются только вместе."""
+        sheets: dict[str, dict] = {}
+        for entry in self.sheets():
+            sheet = sheets.setdefault(entry["name"], {"name": entry["name"], "updated_at": entry["updated_at"], "fragments": 0})
+            sheet["updated_at"] = max(sheet["updated_at"], entry["updated_at"])
+            sheet["fragments"] += 1
+        return {"sheets": list(sheets.values())}
 
     def _write_index(self, entries: list[dict]) -> None:
         temporary = self.sheets_dir / f"{INDEX}.tmp"
@@ -102,14 +157,10 @@ class SheetStore:
         titles = [sheet_name(name) for name in names]
         if not names or any(not name.casefold().endswith(".csv") or not title for name, title in zip(names, titles)):
             raise ImportFailed([_error("not-csv", "Выберите файлы .csv: один файл — один лист, имя файла — имя листа.")])
-        if len(set(titles)) != len(titles):
+        # Части одного листа оценок различаются меткой; служебный лист только один.
+        keys = [(title, fragment_label(name) if is_rating_sheet(title) else "") for name, title in zip(names, titles)]
+        if len(set(keys)) != len(keys):
             raise ImportFailed([_error("duplicate-sheet", "Два файла дают один лист: имена файлов должны различаться.")])
-        # «PLAN.csv» иначе дал бы «нет обязательных колонок» листа оценок — причина была бы не видна.
-        misnamed = [_error("sheet-name", f"Файл «{name}»: переименуйте в «{expected}.csv» — имя файла должно "
-                                         "совпадать с названием листа буква в букву.")
-                    for name, title in zip(names, titles) if (expected := SheetStore.expected_name(title))]
-        if misnamed:
-            raise ImportFailed(misnamed)
 
     @staticmethod
     def expected_name(title: str) -> str | None:
@@ -135,7 +186,7 @@ class SheetStore:
         except BaseException:
             self.discard([{"file": file}])
             raise
-        return {"name": sheet_name(name), "file": file, "updated_at": _now()}
+        return {"name": sheet_name(name), "label": fragment_label(name), "file": file, "updated_at": _now(), "source": name}
 
     def discard(self, staged: list[dict]) -> None:
         for entry in staged:
@@ -146,27 +197,21 @@ class SheetStore:
         with self._lock:
             self._pending.difference_update(entry["file"] for entry in staged)
 
-    def import_sheets(self, staged: list[dict]) -> dict:
-        """Лист с тем же именем заменяется, новый добавляется в конец.
+    def import_sheets(self, staged: list[dict], *, versioned=False) -> dict:
+        """Принимает исправные листы; `rejected` и `rejected_files` — отклонённые, по ним данные прежние.
 
-        Имена сравниваются точно: схема узнаёт `plan`, `labels` и справочники по точному имени листа,
-        и «PLAN.csv» должен упасть как неизвестный лист, а не подменить план.
+        Ни один лист не принят — `ImportFailed`, как и раньше: дашборд и индекс не меняются.
+        `versioned` — источник с версиями файлов (Confluence): см. `_merged`.
         """
         try:
-            self.check_names([f"{entry['name']}.csv" for entry in staged])
+            self.check_names([_file_name(entry) for entry in staged])
         except ImportFailed:
             self.discard(staged)
             raise
         with self._lock:
-            entries = self.sheets()
-            for entry in staged:
-                same = next((index for index, current in enumerate(entries) if current["name"] == entry["name"]), None)
-                if same is None:
-                    entries.append(entry)
-                else:
-                    entries[same] = entry
             try:
-                warnings = self._rebuild(entries)
+                entries, extract, errors, files = self._settle(staged, versioned)
+                warnings, entries = self._publish(extract, entries)
             except BaseException:
                 self._pending.difference_update(entry["file"] for entry in staged)
                 for entry in staged:
@@ -175,13 +220,107 @@ class SheetStore:
             self._pending.difference_update(entry["file"] for entry in staged)
             self._write_index(entries)
             self._drop_unused(entries)
-        return {**self.describe(), "warnings": warnings}
+        return {**self.describe(), "warnings": warnings, "rejected": errors, "rejected_files": files}
+
+    def _settle(self, staged: list[dict], versioned: bool) -> tuple[list[dict], object, list[dict], list[str]]:
+        """Сначала весь набор: обычно он собирается, и разбор один. Отказ — листы по одному поверх прежних."""
+        previous = self.sheets()
+        errors, files, valid = [], [], []
+        for entry in staged:
+            if expected := self.expected_name(entry["name"]):
+                # «PLAN.csv» иначе дал бы «нет обязательных колонок» листа оценок — причина была бы не видна.
+                errors.append(_rename(_file_name(entry), _file_name({**entry, "name": expected, "source": None})))
+                files.append(_file_name(entry))
+            else:
+                valid.append(entry)
+        if not valid:
+            raise ImportFailed(errors)
+        groups = _groups(valid)
+        merged = self._merged(previous, valid, versioned)
+        try:
+            return merged, self._build(merged), errors, files
+        except ImportFailed as failure:
+            whole = failure.errors
+        if len(groups) == 1:
+            raise ImportFailed(errors + _explain(groups[0], whole))
+
+        # Каждый лист проверен в наборе с принятыми: иначе не проверить связи между листами.
+        accepted, extract = previous, None
+        # Справочник без своего листа нужен всем листам оценок, поэтому встаёт первым. На пустом наборе
+        # его не на чем проверить: его ошибку покажет сборка первого же листа, она называет справочник.
+        shared = [entry for group in groups for entry in group if all(_is_dictionary(item["name"]) for item in group)]
+        for entry in shared:
+            candidate = self._merged(accepted, [entry], versioned)
+            if not _has_ratings(previous):
+                accepted = candidate
+                continue
+            try:
+                accepted, extract = candidate, self._build(candidate)
+            except ImportFailed as failure:
+                errors.extend(_explain([entry], failure.errors))
+                files.append(_file_name(entry))
+        refused: list[str] = []
+        for group in groups:
+            if all(_is_dictionary(entry["name"]) for entry in group):
+                continue
+            names = [_file_name(entry) for entry in group]
+            # Без оценок служебный лист не проверить: ошибка «нет оценок» не про него.
+            if not _has_ratings([*accepted, *group]):
+                files.extend(names)
+                continue
+            candidate = self._merged(accepted, group, versioned)
+            try:
+                accepted, extract = candidate, self._build(candidate)
+            except ImportFailed as failure:
+                errors.extend(_explain(group, failure.errors, refused))
+                files.extend(names)
+                refused.extend(entry["name"] for entry in group if is_rating_sheet(entry["name"]))
+        errors = list({error["hint"]: error for error in errors}.values())
+        if extract is None:
+            raise ImportFailed(errors or whole)
+        return accepted, extract, errors, files
+
+    def _merged(self, entries: list[dict], staged: list[dict], versioned: bool) -> list[dict]:
+        """Новый лист — в конец; служебный с тем же именем заменяется; фрагмент оценок — сразу за своим листом,
+        чтобы порядок каналов не зависел от порядка догрузок. Внутри одной загрузки старше меньшая метка.
+
+        `versioned` — новая версия заменяет свою часть листа, а новизну частей задаёт метка, как в каталоге
+        `start.sh`. Иначе правка октября перекрыла бы ноябрь.
+
+        Имена сравниваются точно: схема узнаёт `plan`, `labels` и справочники по точному имени листа,
+        и «PLAN.csv» должен упасть как неизвестный лист, а не подменить план.
+        """
+        entries = list(entries)
+        for entry in sorted(staged, key=lambda item: item.get("label", "")):
+            same = [index for index, current in enumerate(entries) if current["name"] == entry["name"]]
+            if not same:
+                entries.append(entry)
+            elif is_rating_sheet(entry["name"]) and versioned:
+                self._place_version(entries, same, entry)
+            elif is_rating_sheet(entry["name"]):
+                entries.insert(same[-1] + 1, entry)
+            else:
+                entries[same[-1]] = entry
+        return entries
+
+    @staticmethod
+    def _place_version(entries: list[dict], same: list[int], entry: dict) -> None:
+        label = entry.get("label", "")
+        for index in same:
+            current = entries[index].get("label", "")
+            if current == label:
+                entries[index] = entry
+                return
+            if current > label:
+                entries.insert(index, entry)
+                return
+        entries.insert(same[-1] + 1, entry)
 
     def remove_sheet(self, name: str) -> dict:
         with self._lock:
             entries = [entry for entry in self.sheets() if entry["name"] != name]
             if entries:
-                warnings = self._rebuild(entries)
+                warnings, entries = self._rebuild(entries)
             else:
                 # Без листов дашборду нечего показывать: страница покажет пустой дашборд.
                 warnings = []
@@ -193,7 +332,11 @@ class SheetStore:
 
     # ── сборка ─────────────────────────────────────────────────────────
 
-    def _rebuild(self, entries: list[dict]) -> list[dict]:
+    def _rebuild(self, entries: list[dict]) -> tuple[list[dict], list[dict]]:
+        return self._publish(self._build(entries), entries)
+
+    def _build(self, entries: list[dict]):
+        """Разбор и проверки без записи: отказ не трогает `data/`."""
         try:
             workbook = CsvWorkbook([(entry["name"], self.sheets_dir / entry["file"]) for entry in entries])
             extract = read_extract(workbook, local=True)
@@ -220,7 +363,15 @@ class SheetStore:
         # После проверок, как в start.sh: у нарушенного инварианта подсказка понятнее, чем у отказа конвертера.
         try:
             reject_unrepresentable(extract)
+        except ConversionError as error:
+            raise ImportFailed([_error("schema", str(error).split("\n", 1)[0])]) from None
+        return extract
+
+    def _publish(self, extract, entries: list[dict]) -> tuple[list[dict], list[dict]]:
+        """Предупреждения и листы без фрагментов, полностью заменённых новыми: лишние копии данных не копятся."""
+        try:
             write_data(extract, find_unmapped(extract), self.data_dir, SOURCE_NAME, local=True)
         except ConversionError as error:
             raise ImportFailed([_error("schema", str(error).split("\n", 1)[0])]) from None
-        return [_error(code, WARNING_HINTS.get(code, code)) for code in dict.fromkeys(import_warnings(extract, local=True))]
+        warnings = [_error(code, WARNING_HINTS.get(code, code)) for code in dict.fromkeys(import_warnings(extract, local=True))]
+        return warnings, [entry for position, entry in enumerate(entries) if position not in extract.dropped_fragments]

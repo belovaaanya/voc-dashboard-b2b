@@ -80,6 +80,20 @@ export function buildTimeSeries(ratings, period, scale = 'day') {
   }));
 }
 
+/**
+ * J-86: урон интервала — насколько VOC периода ниже того, каким он стал бы, если все
+ * оценки интервала заменить пятёрками. Знак как у урона heatmap (D-46): VOC − VOC с пятёрками, не больше нуля.
+ * В ряду VOC интервала неокруглённый: округлённый исказил бы сумму оценок.
+ */
+export function withDamage(series) {
+  const total = series.reduce((sum, { count }) => sum + count, 0);
+  const marks = series.reduce((sum, { voc: value, count }) => sum + (count ? value * count : 0), 0);
+  return series.map((point) => {
+    const damage = point.count ? ((point.voc - 5) * point.count) / total : null;
+    return { ...point, damage, vocWithFives: point.count ? marks / total - damage : null };
+  });
+}
+
 export function recommendedScale(period) {
   const days = Math.round((parseIso(period.to) - parseIso(period.from)) / DAY_MS) + 1;
   if (days <= 92) return 'day';

@@ -1,25 +1,19 @@
 /*
-  Вторая строка метрик: `Оценок`, `% негатива с обратной связью`, `Доля 5★` (D-15).
+  Плитка второй строки метрик: `Доля оценок 1–3` (J-85; до него здесь были
+  `Оценок`, `% негатива с обратной связью`, `Доля 5★`, D-15, J-24).
 
   По уточнению заказчика: заголовок без кольца (`V-10a`, `V-25`). J-65: внизу
   число и дельта рядом с ним, как у VOC-сегментов.
-  В wireframe этой строки нет, а её скрытый слой источником геометрии не
-  является.
-
-  `Стабильность`, `Конверсия в опрос` и `Покрытие` из того же варианта здесь
-  отсутствуют намеренно: источника в выгрузке у них нет.
 */
 
 import { EMPTY } from '../block.js';
 import { element } from '../dom.js';
-import { formatCount, formatShare } from '../format.js';
+import { formatShare } from '../format.js';
 import { deltaOf, summarize } from '../metrics.js';
 import { DELTA_SHAPES, GROWTH, figureNode, leadNode } from './metric-card.js';
 
 const TALLIES = {
-  count: { read: (summary) => summary.count, format: formatCount, shape: DELTA_SHAPES.count, growth: GROWTH.volume },
-  negativeFeedbackShare: { read: (summary) => summary.negativeFeedbackShare, format: formatShare, shape: DELTA_SHAPES.share, growth: GROWTH.good },
-  share5: { read: (summary) => summary.share5, format: formatShare, shape: DELTA_SHAPES.share, growth: GROWTH.good },
+  shareLow: { read: (summary) => summary.shareLow, format: formatShare, shape: DELTA_SHAPES.share, growth: GROWTH.bad },
 };
 
 /** Реестр держит по строке на карточку, а показатель карточки — ключ из `TALLIES`. */

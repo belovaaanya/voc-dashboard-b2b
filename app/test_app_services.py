@@ -265,6 +265,27 @@ class ConfluenceTest(unittest.TestCase):
         client.sync()
         self.assertEqual(store.attempts, attempts + 1)
 
+    def test_rejected_attachment_is_retried_and_accepted_one_stays_loaded(self):
+        answers = {"listing": self.attachments(a=1, b=1)}
+        routes = {self.USER: self.user_route(), self.LISTING: lambda _: answers["listing"],
+                  f"{self.BASE}/download/a.csv": lambda _: FakeResponse(b"A", "text/csv"),
+                  f"{self.BASE}/download/b.csv": lambda _: FakeResponse(b"B", "text/csv")}
+        client, store = self.synced(routes, FakeSession(self.SECRET), PartialStore("b.csv"))
+        revision = client.describe()["revision"]
+        client.sync()
+        self.assertEqual((client.describe()["state"], client.describe()["hints"]), ("ok", ["Лист «b»: нет колонки"]))
+        self.assertEqual(client.describe()["revision"], revision + 1, "принятые листы показываются сразу")
+        attempts = store.attempts
+        answers["listing"] = self.attachments(a=1, b=1)
+        client.sync()
+        self.assertEqual(store.attempts, attempts, "тот же набор не качается заново")
+        self.assertEqual(client.describe()["hints"], ["Лист «b»: нет колонки"], "причина остаётся видна")
+        store.refused = ""
+        answers["listing"] = self.attachments(a=1, b=2)
+        client.sync()
+        self.assertEqual(store.imported[-1], [("b.csv", b"B")], "новая версия отклонённого проверяется, принятое не качается")
+        self.assertEqual(client.describe()["hints"], [])
+
     def test_failures_name_the_cause(self):
         for answer, state in ((HTTPError(self.LISTING, 403, "denied", {}, None), "denied"),
                               (FakeResponse(b"<html>login</html>", "text/html"), "login")):
@@ -379,12 +400,26 @@ class FakeStore:
     def discard(self, staged):
         pass
 
-    def import_sheets(self, staged):
+    def import_sheets(self, staged, *, versioned=False):
         self.attempts += 1
         if self.fail:
             raise self.fail
         self.imported.append(staged)
         return {"warnings": []}
+
+
+class PartialStore(FakeStore):
+    """Хранилище, отклоняющее один файл, как `SheetStore` при сломанном листе."""
+
+    def __init__(self, refused):
+        super().__init__()
+        self.refused = refused
+
+    def import_sheets(self, staged, *, versioned=False):
+        result = super().import_sheets(staged, versioned=versioned)
+        if not any(name == self.refused for name, _ in staged):
+            return result
+        return {**result, "rejected": [{"code": "schema", "hint": "Лист «b»: нет колонки"}], "rejected_files": [self.refused]}
 
 
 class FeedbackTest(unittest.TestCase):

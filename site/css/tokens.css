@@ -244,6 +244,7 @@
   /* J-73: основа плитки «Топ проблем» под заливкой тона; в светлой теме — белая, без серой подложки */
   --problem-card-surface: var(--color-surface-sunken);
   --badge-min-width: 104px;
+  --plan-days-ring: 72px;
   /* Сжатый фильтр шапки не уже кода сегмента с крестиком: многоточие получают длинные значения */
   --filter-min-width: 72px;
   --filter-dot-size: 2px;
@@ -278,6 +279,8 @@
   --chart-selected-fill: color-mix(in srgb, var(--color-text-strong) var(--chart-selected-strength), transparent);
   --chart-fill-opacity: 0.4;
   --chart-volume-opacity: 0.32;
+  --chart-voc-overlay-opacity: 0.5;
+  --chart-damage-opacity: 0.8;
   --chart-previous-opacity: 0.72;
   --chart-grid-minor-opacity: 0.4;
   /* Сетка — сплошная тонкая линия: пунктир остаётся за перекрестьем, прошлым периодом и пропуском (J-08) */

@@ -201,6 +201,15 @@ export function countAxis(maxCount, steps = 2) {
   return { max: step * steps, ticks: Array.from({ length: steps + 1 }, (_, index) => index * step) };
 }
 
+/* J-86: шкала урона — в баллах VOC, шаг «круглый» и не мельче показанной сотой */
+export function damageAxis(maxDamage, steps = 2) {
+  const need = Math.max(Number(maxDamage) || 0, 0.01) / steps;
+  const power = 10 ** Math.floor(Math.log10(need));
+  const step = [1, 2, 2.5, 5, 10].map((factor) => factor * power).find((candidate) => candidate >= need * (1 - 1e-9));
+  const shown = Math.max(Math.ceil(step * 100 - 1e-9) / 100, 0.01);
+  return { max: shown * steps, ticks: Array.from({ length: steps + 1 }, (_, index) => index * shown) };
+}
+
 /*
   Подписи дат — каждая k-я точка с шагом не уже подписи и зазора. Крайние прижаты к краю области и
   выступают внутрь на всю ширину, поэтому до соседа им нужно полторы подписи; последняя точка подписана всегда.

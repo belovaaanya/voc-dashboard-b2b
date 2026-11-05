@@ -6,6 +6,7 @@
  * сегментные карточки: разъехавшись, они дали бы разный бейдж на одном числе.
  */
 
+import { voc } from './metrics.js';
 import { roundVoc } from './round.js';
 
 export const IN_PLAN = 'in';
@@ -53,6 +54,27 @@ export function planStatus(value, plan) {
 
   if (shown < min) return BELOW_PLAN;
   return shown > max ? ABOVE_PLAN : IN_PLAN;
+}
+
+/**
+ * J-85: сколько дней среза VOC дня был ниже, в коридоре и выше плана — по тому же
+ * правилу, что бейдж. День без оценок или без плана не считается ни в какую сторону.
+ */
+export function planDays(ratings, plans, channel) {
+  const byDay = new Map();
+  for (const rating of ratings) {
+    const day = byDay.get(rating.appeal_date);
+    if (day) day.push(rating);
+    else byDay.set(rating.appeal_date, [rating]);
+  }
+  const days = { [BELOW_PLAN]: 0, [IN_PLAN]: 0, [ABOVE_PLAN]: 0, total: 0 };
+  for (const [date, rows] of byDay) {
+    const status = planStatus(voc(rows), planFor(plans, { channel, from: date, to: date }));
+    if (!status) continue;
+    days[status] += 1;
+    days.total += 1;
+  }
+  return days;
 }
 
 export const GLOW_IN = 'in';

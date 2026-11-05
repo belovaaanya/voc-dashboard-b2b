@@ -90,22 +90,8 @@ export function previousPeriod(period) {
   const step = CALENDAR_STEP[period.preset];
   if (!step) return precedingRange(period);
 
-  const previous = shiftCalendarBlock(period.preset, period.from, step.months);
-  if (period.complete) {
-    return { preset: period.preset, ...previous, complete: true };
-  }
-
-  // D-24: неполный период сравнивается с началом предыдущего, а не с ним целиком.
-  const alignedTo = shiftDays(parse(previous.from), dayCount(period) - 1);
-  const end = parse(previous.to);
-  const coversWholeBlock = alignedTo.getTime() >= end.getTime();
-
-  return {
-    preset: period.preset,
-    from: previous.from,
-    to: iso(coversWholeBlock ? end : alignedTo),
-    complete: coversWholeBlock,
-  };
+  // J-85 (отменяет D-24): неполный период сравнивается с предыдущим целиком.
+  return { preset: period.preset, ...shiftCalendarBlock(period.preset, period.from, step.months), complete: true };
 }
 
 export function dayCount({ from, to }) {

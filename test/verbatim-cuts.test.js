@@ -21,7 +21,7 @@ const MULTI = [
 const CURRENT = [
   rating({ voc_ccode: 'M', mark: 1, segment: 'КИБ', domain: 'ФО 1', problem: 'Проблема 1', category: 'Категория А', annotations: MULTI }),
   rating({ voc_ccode: 'A', mark: 2, segment: 'ММБ', domain: 'ФО 1', problem: 'Проблема 1', category: 'Категория А' }),
-  rating({ voc_ccode: 'B', mark: 3, segment: 'СКБ', domain: 'ФО 3', problem: null, category: null }),
+  rating({ voc_ccode: 'B', mark: 3, segment: 'СБ', domain: 'ФО 3', problem: null, category: null }),
   rating({ voc_ccode: 'C', mark: 5, segment: 'ММБ', domain: 'ФО 3', problem: null, category: '  ' }),
 ];
 const PREVIOUS = [

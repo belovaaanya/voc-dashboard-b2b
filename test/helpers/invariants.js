@@ -119,20 +119,6 @@ export function assertNeutralElementHasNoImpact(decomposition, key, tolerance = 
   }
 }
 
-/** `D-24`: неполный период сравнивается с началом предыдущего календарного. */
-export function assertPartialPeriodAligns(previousOf, period, calendarStart) {
-  const previous = previousOf(period);
-
-  if (previous.from !== calendarStart) {
-    throw new Error(`Предыдущий период начался ${previous.from}, а не ${calendarStart}`);
-  }
-  if (dayCount(previous) !== dayCount(period)) {
-    throw new Error(
-      `Длины сравниваемых диапазонов ${dayCount(previous)} и ${dayCount(period)}`,
-    );
-  }
-}
-
 /** `D-21`: на вывод уходит ровно столько знаков, сколько решено. */
 export function assertDisplayDigits(roundOf, digits, sample = 1.23456789) {
   const rounded = roundOf(sample);

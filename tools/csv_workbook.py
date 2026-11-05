@@ -6,6 +6,11 @@
 
 CSV из Excel в русской локали — `;` и cp1251, «CSV UTF-8» — с BOM, «Юникод-текст» —
 UTF-16 с табуляцией. Кодировка и разделитель определяются по файлу.
+
+Часть листа оценок — `АБМ__2026-11.csv`: всё после `__` — метка фрагмента. В каталоге
+порядок меток — порядок от старого к новому, поэтому в метке удобна дата ISO.
+
+Номер перед именем (`02 НИБ.csv`, как у пронумерованных листов выгрузки) в имя листа не входит.
 """
 
 from __future__ import annotations
@@ -15,13 +20,18 @@ import re
 import unicodedata
 from pathlib import Path
 
+from voc_schema import is_rating_sheet
+
 DELIMITERS = (";", ",", "\t")
 SUFFIX = ".csv"
+FRAGMENT_SEPARATOR = "__"
 
 # Без ведущих нулей: `str(int)` обязан вернуть исходный текст, иначе код «007» стал бы «7».
 INTEGER = re.compile(r"[+-]?(?:0|[1-9]\d*)")
 DECIMAL = re.compile(r"[+-]?\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|[+-]?\d+[.,]\d+")
 PERCENT = re.compile(r"(.+?)\s*%")
+# До трёх цифр: год в начале имени номером не считается.
+NUMBER_PREFIX = re.compile(r"^\d{1,3}[\s._-]+(?=\S)")
 
 
 class CsvNumber(float):
@@ -32,16 +42,41 @@ class CsvNumber(float):
         number.text = text
         return number
 
+    def __getnewargs__(self) -> tuple[float, str]:
+        """Без этого pickle вызовет `__new__` без текста, и кэш разбора CSV не загрузится."""
+        return float(self), self.text
+
     def __str__(self) -> str:
         return self.text
 
 
-def sheet_name(file_name: str) -> str:
-    """Имя листа — имя файла без `.csv`; NFC, потому что macOS отдаёт имена файлов в NFD."""
+def _split_name(file_name: str) -> tuple[str, str]:
+    """NFC, потому что macOS отдаёт имена файлов в NFD."""
     name = unicodedata.normalize("NFC", Path(file_name).name)
     if name.casefold().endswith(SUFFIX):
         name = name[: -len(SUFFIX)]
-    return name.strip()
+    title, _, label = name.partition(FRAGMENT_SEPARATOR)
+    return NUMBER_PREFIX.sub("", title.strip()), label.strip()
+
+
+def sheet_name(file_name: str) -> str:
+    """Имя листа — имя файла без `.csv` и метки фрагмента."""
+    return _split_name(file_name)[0]
+
+
+def fragment_label(file_name: str) -> str:
+    return _split_name(file_name)[1]
+
+
+def directory_sheets(folder: Path) -> list[tuple[str, Path]]:
+    """Листы каталога: фрагменты оценок от старого к новому, от служебного листа — последний."""
+    files = [path for path in Path(folder).iterdir()
+             if path.is_file() and path.suffix.casefold() == SUFFIX and not path.name.startswith((".", "~$"))]
+    sheets: dict[str, list[Path]] = {}
+    for path in sorted(files, key=lambda path: (*_split_name(path.name), path.name)):
+        sheets.setdefault(sheet_name(path.name), []).append(path)
+    return [(title, path) for title, paths in sheets.items()
+            for path in (paths if is_rating_sheet(title) else paths[-1:])]
 
 
 def _decimal(text: str) -> float | None:
@@ -110,6 +145,10 @@ class CsvWorkbook:
 
     def __init__(self, files: list[tuple[str, Path]]):
         self.worksheets = [CsvSheet(title, Path(path)) for title, path in files]
+
+    @classmethod
+    def from_directory(cls, folder: Path) -> "CsvWorkbook":
+        return cls(directory_sheets(folder))
 
     def close(self) -> None:
         pass

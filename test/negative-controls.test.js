@@ -25,7 +25,6 @@ import {
   assertMentionsAreUniqueRatings,
   assertNeutralElementHasNoImpact,
   assertNoNaN,
-  assertPartialPeriodAligns,
   assertReconcilesToSliceVoc,
   assertWeightSumsToRatingCount,
 } from './helpers/invariants.js';
@@ -262,16 +261,6 @@ test('positive control D-10: сумма вкладов не ловит поте�
     () => assertNeutralElementHasNoImpact(broken, 'Нейтраль'),
     /у элемента среднего уровня/,
     'сломанная методика сходится в сумме — поймать её может только отдельный инвариант',
-  );
-});
-
-test('positive control D-24: инвариант ловит скользящий период вместо календарного', () => {
-  const period = resolvePreset('month', '2026-05-10');
-
-  assertPartialPeriodAligns(previousPeriod, period, '2026-04-01');
-  assert.throws(
-    () => assertPartialPeriodAligns(previousPeriodRolling30, period, '2026-04-01'),
-    /Предыдущий период начался 2026-04-10/,
   );
 });
 

@@ -39,24 +39,19 @@ test('AC-2 previousPeriod WHEN complete calendar month SHOULD return the whole p
   assert.deepEqual(range(previous), { from: '2026-04-01', to: '2026-04-30' });
 });
 
-test('AC-3 previousPeriod WHEN partial month SHOULD align by day count', () => {
+test('AC-3 previousPeriod WHEN partial month SHOULD take the whole previous month (J-85)', () => {
   const previous = previousPeriod(resolvePreset('month', '2026-05-10'));
 
-  assert.deepEqual(range(previous), { from: '2026-04-01', to: '2026-04-10' });
+  assert.deepEqual(range(previous), { from: '2026-04-01', to: '2026-04-30' });
 });
 
-test('AC-4 previousPeriod WHEN partial period SHOULD have the same day span for every preset', () => {
+test('AC-4 previousPeriod WHEN partial period SHOULD be complete for every preset (J-85)', () => {
   for (const preset of PRESETS) {
     const current = resolvePreset(preset, '2026-05-10');
-    /* Прошлый месяц и квартал всегда полные: их сравнивают с целым блоком перед ними */
-    if (current.complete && preset.startsWith('previous-')) continue;
     const previous = previousPeriod(current);
 
-    assert.equal(
-      dayCount(previous),
-      dayCount(current),
-      `${preset}: длины сравниваемых диапазонов равны`,
-    );
+    assert.equal(previous.complete, true, `${preset}: прошлый период полный`);
+    assert.ok(dayCount(previous) >= (current.complete ? 28 : dayCount(current)) || !current.complete, `${preset}: полный блок`);
   }
 });
 
@@ -119,7 +114,7 @@ test('resolvePreset WHEN preset is unknown SHOULD throw instead of guessing', ()
 
 test('J-61 quarter and previous month/quarter SHOULD resolve to calendar blocks and compare with the block before', () => {
   assert.deepEqual(range(resolvePreset('quarter', '2026-05-10')), { from: '2026-04-01', to: '2026-05-10' });
-  assert.deepEqual(range(previousPeriod(resolvePreset('quarter', '2026-05-10'))), { from: '2026-01-01', to: '2026-02-09' });
+  assert.deepEqual(range(previousPeriod(resolvePreset('quarter', '2026-05-10'))), { from: '2026-01-01', to: '2026-03-31' });
   assert.deepEqual(range(resolvePreset('previous-quarter', '2026-05-10')), { from: '2026-01-01', to: '2026-03-31' });
   assert.deepEqual(range(previousPeriod(resolvePreset('previous-quarter', '2026-05-10'))), { from: '2025-10-01', to: '2025-12-31' });
   assert.deepEqual(range(resolvePreset('previous-month', '2026-01-15')), { from: '2025-12-01', to: '2025-12-31' });
@@ -167,12 +162,12 @@ test('previousPeriod SHOULD return a period that can be asked for its own previo
   assert.deepEqual(range(previousPeriod(april)), { from: '2026-03-01', to: '2026-03-31' });
 });
 
-test('previousPeriod WHEN the current period is partial SHOULD keep the alignment while chaining', () => {
+test('previousPeriod WHEN the current period is partial SHOULD chain through whole months (J-85)', () => {
   const may = resolvePreset('month', '2026-05-10');
   const april = previousPeriod(may);
 
-  assert.equal(april.complete, false);
-  assert.deepEqual(range(previousPeriod(april)), { from: '2026-03-01', to: '2026-03-10' });
+  assert.equal(april.complete, true);
+  assert.deepEqual(range(previousPeriod(april)), { from: '2026-03-01', to: '2026-03-31' });
 });
 
 test('resolvePreset WHEN the day does not exist in that month SHOULD throw instead of rolling over', () => {

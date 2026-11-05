@@ -87,11 +87,15 @@ export function groupBy(ratings, select) {
 export function summarize(ratings) {
   const total = ratings.length;
   const fives = ratings.filter(({ mark }) => mark === 5).length;
+  const lowCount = lowRatingCount(ratings);
+  /* J-85: плитка считает оценки 1–3, а `lowCount` — 1–2 (data-model, разбивка оценок) */
+  const oneToThree = ratings.filter(({ mark }) => mark >= 1 && mark <= 3).length;
 
   return {
     voc: voc(ratings),
     count: total,
-    lowCount: lowRatingCount(ratings),
+    lowCount,
+    shareLow: total === 0 ? null : (oneToThree * 100) / total,
     negativeFeedbackShare: negativeFeedbackShare(ratings),
     share5: total === 0 ? null : (fives * 100) / total,
   };

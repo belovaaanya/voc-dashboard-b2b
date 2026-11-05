@@ -1,16 +1,16 @@
 import { chartTimeline } from '../components/chart-timeline.js';
 import { dateRange, selectionDays, toggleDays } from '../chart-selection.js';
-import { areaPaths, chartDomain, countAxis, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../chart-geometry.js';
+import { areaPaths, chartDomain, countAxis, curveSamples, damageAxis, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
 import { stateText } from '../block.js';
-import { formatCount, formatDate, formatDateRange, formatDayRange, formatInterval, formatVoc } from '../format.js';
+import { formatCount, formatDate, formatDateRange, formatDayRange, formatDelta, formatInterval, formatVoc } from '../format.js';
 import { comparedPeriod } from '../period.js';
 import { downloadAction, dynamicsSheets, exportFileName } from '../export.js';
 import { planForSlice } from '../plan.js';
 import { roundVoc } from '../round.js';
-import { SCALE_OPTIONS, buildTimeSeries, recommendedScale } from '../timeseries.js';
+import { SCALE_OPTIONS, buildTimeSeries, recommendedScale, withDamage } from '../timeseries.js';
 
 /* График рисуется в пикселях сцены, а не в растянутом viewBox: иначе на узкой странице текст мельче роли (B-17) */
 /* Сверху — место под подпись значения у точки на верхней границе шкалы (B-03) */
@@ -31,8 +31,14 @@ const COUNT_CHAR_WIDTH = 7;
 const COUNT_AXIS_GAP = 8;
 /* Столбики занимают нижнюю треть: выше идёт линия VOC, и они не спорят с ней */
 const VOLUME_SHARE = 0.34;
+/* J-86: столбики урона — главный ряд режима, а линия VOC поверх них — фон */
+const DAMAGE_SHARE = 0.6;
+const DAMAGE_CAPTION = 'Урон';
+const MODE_VOC = 'voc';
+const MODE_DAMAGE = 'damage';
+const MODE_OPTIONS = [{ value: MODE_VOC, label: 'Средний VOC' }, { value: MODE_DAMAGE, label: 'Урон' }];
 let selectedScale = null;
-let showCounts = true;
+let selectedMode = MODE_VOC;
 let chartSequence = 0;
 
 function svgText(className, text, attributes) {
@@ -70,16 +76,20 @@ function expandAction(block, context) {
 }
 
 function shownSeries(ratings, period, scale) {
-  return buildTimeSeries(ratings, period, scale).map((point) => ({
+  return withDamage(buildTimeSeries(ratings, period, scale)).map((point) => ({
     ...point,
     voc: roundVoc(point.voc),
   }));
 }
 
-const countAxisWidth = (axis) => Math.max(COUNT_CAPTION.length, formatCount(axis.max).length) * COUNT_CHAR_WIDTH + COUNT_AXIS_GAP;
+/* Правая шкала столбиков: оценки или, в режиме урона, урон со знаком минус */
+const COUNT_BARS = { caption: COUNT_CAPTION, share: VOLUME_SHARE, tone: 'volume', format: formatCount, value: ({ count }) => count };
+const DAMAGE_BARS = { caption: DAMAGE_CAPTION, share: DAMAGE_SHARE, tone: 'damage', format: (tick) => formatDelta(tick ? -tick : 0), value: ({ damage }) => (damage === null ? 0 : -damage) };
 
-function frameFor({ width, height }, counts) {
-  const right = counts ? countAxisWidth(counts) : MARGIN.right;
+const barsAxisWidth = (bars) => Math.max(bars.spec.caption.length, bars.spec.format(bars.axis.max).length) * COUNT_CHAR_WIDTH + COUNT_AXIS_GAP;
+
+function frameFor({ width, height }, bars) {
+  const right = bars ? barsAxisWidth(bars) : MARGIN.right;
   return {
     width,
     height,
@@ -138,36 +148,37 @@ function appendXAxis(svg, series, points, frame, indices) {
 }
 
 /* Столбик объёма гаснет к оси (R-12): градиент в долях своего столбика, поэтому один на все */
-function appendVolumeGradient(defs, id) {
-  const gradient = svgNode('linearGradient', 'chart-gradient chart-gradient--volume', { id, x1: 0, x2: 0, y1: 0, y2: 1 });
+function appendBarGradient(defs, id, tone) {
+  const gradient = svgNode('linearGradient', `chart-gradient chart-gradient--${tone}`, { id, x1: 0, x2: 0, y1: 0, y2: 1 });
   gradient.append(svgNode('stop', 'chart-gradient__strong', { offset: 0 }), svgNode('stop', 'chart-gradient__clear', { offset: 1 }));
   defs.append(gradient);
 }
 
-const countY = (count, axis, plot) => plot.height - (count / axis.max) * plot.height * VOLUME_SHARE;
+const barY = (value, { axis, spec }, plot) => plot.height - (value / axis.max) * plot.height * spec.share;
 
 /* Подписи шкалы оценок — справа от области, у верха столбиков: по ним читается высота столбика */
-function appendCountAxis(svg, axis, frame) {
+function appendBarsAxis(svg, bars, frame) {
   const { plot } = frame;
   const labels = svgNode('g', 'chart-axis chart-axis--count');
-  for (const tick of axis.ticks) {
-    labels.append(svgText('chart-axis-label chart-axis-label--count', formatCount(tick), {
-      x: frame.width, y: plot.y + countY(tick, axis, plot), 'dominant-baseline': 'middle',
+  for (const tick of bars.axis.ticks) {
+    labels.append(svgText('chart-axis-label chart-axis-label--count', bars.spec.format(tick), {
+      x: frame.width, y: plot.y + barY(tick, bars, plot), 'dominant-baseline': 'middle',
     }));
   }
-  labels.append(svgText('chart-axis-label chart-axis-label--count', COUNT_CAPTION, {
-    x: frame.width, y: plot.y + countY(axis.max, axis, plot) - 14, 'dominant-baseline': 'middle',
+  labels.append(svgText('chart-axis-label chart-axis-label--count', bars.spec.caption, {
+    x: frame.width, y: plot.y + barY(bars.axis.max, bars, plot) - 14, 'dominant-baseline': 'middle',
   }));
   svg.append(labels);
 }
 
-function appendBars(group, series, points, plot, fillId, axis) {
+function appendBars(group, series, points, plot, fillId, chartBars) {
   /* Столбик в четверть шага между точками: столбики фона, а не главный ряд (R-30) */
   const width = Math.max(2, Math.min(7, (plot.width / Math.max(series.length, 1)) * 0.25));
   const bars = svgNode('g', 'chart-bars', filled(fillId));
   series.forEach((bucket, index) => {
-    if (!bucket.count) return;
-    const height = plot.height - countY(bucket.count, axis, plot);
+    const value = chartBars.spec.value(bucket);
+    if (!value) return;
+    const height = plot.height - barY(value, chartBars, plot);
     bars.append(svgNode('rect', 'chart-bar', {
       x: points[index].x - width / 2,
       y: plot.height - height,
@@ -240,9 +251,17 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
 export const POINT_HINT = 'Клик покажет события и антидрайверы этой точки';
 export const SELECTED_POINT_HINT = 'Клик снимет выбор';
 
-function showTooltip(tooltip, bucket, point, plot, selected = false) {
+function tooltipLines(bucket, damageMode) {
+  if (!damageMode) return [element('span', 'chart-tooltip__value', `${formatInterval(bucket)} · VOC ${formatVoc(bucket.voc)} · ${formatCount(bucket.count)} оценок`)];
+  return [
+    element('span', 'chart-tooltip__value', `${formatInterval(bucket)} · Урон ${formatDelta(roundVoc(bucket.damage))} · ${formatCount(bucket.count)} оценок`),
+    element('span', 'chart-tooltip__hint', `С пятёрками в этом интервале VOC периода — ${formatVoc(bucket.vocWithFives)}`),
+  ];
+}
+
+function showTooltip(tooltip, bucket, point, plot, selected = false, damageMode = false) {
   tooltip.replaceChildren(
-    element('span', 'chart-tooltip__value', `${formatInterval(bucket)} · VOC ${formatVoc(bucket.voc)} · ${formatCount(bucket.count)} оценок`),
+    ...tooltipLines(bucket, damageMode),
     element('span', 'chart-tooltip__hint', selected ? SELECTED_POINT_HINT : POINT_HINT),
   );
   tooltip.style.setProperty('--tooltip-x', `${plot.x + point.x}px`);
@@ -365,7 +384,7 @@ function selectedColumns(series, points, plot, state) {
   return group;
 }
 
-function appendPoints(block, marks, series, points, tooltip, plan, context, plot, interaction) {
+function appendPoints(block, marks, series, points, tooltip, plan, context, plot, interaction, damageMode) {
   const hits = svgNode('g', 'chart-point-hits', { 'aria-hidden': 'true' });
   const group = svgNode('g', 'chart-points');
   /* Мишень — столбец во всю высоту до середины шага к соседям: интервал выбирается наведением на его вертикаль, а не только на кружок */
@@ -389,11 +408,11 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     const selected = selectionDays(context.state).some((day) => day >= bucket.from && day <= bucket.to);
     circle.classList.toggle('is-selected', selected);
     circle.setAttribute('aria-pressed', String(selected));
-    circle.setAttribute('aria-label', `${formatInterval(bucket)}: VOC ${formatVoc(bucket.voc)}, ${formatCount(bucket.count)} оценок`);
+    circle.setAttribute('aria-label', `${formatInterval(bucket)}: VOC ${formatVoc(bucket.voc)}, ${damageMode ? `урон ${formatDelta(roundVoc(bucket.damage))}, ` : ''}${formatCount(bucket.count)} оценок`);
     const reveal = () => {
       for (const other of group.querySelectorAll('.is-hovered')) other.classList.remove('is-hovered');
       circle.classList.add('is-hovered');
-      showTooltip(tooltip, bucket, point, plot, selected);
+      showTooltip(tooltip, bucket, point, plot, selected, damageMode);
     };
     /* Подсказка и вертикаль общие: уход мыши возвращает их точке в фокусе (клавиатура или клик), а не гасит */
     const hide = () => {
@@ -437,28 +456,36 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
   marks.append(hits, group);
 }
 
-function chartLegend(block, context, plan, hasPrevious) {
+function chartLegend(block, context, { plan, hasPrevious, previous }) {
   const compared = comparedPeriod(context.previousPeriod, context.rows);
   const legend = element('div', 'chart-legend');
-  const counts = element('button', 'chart-toggle', `Оценки: ${formatCount(context.slice.length)}`);
-  counts.type = 'button';
-  counts.setAttribute('aria-pressed', String(showCounts));
-  counts.addEventListener('click', () => {
-    showCounts = !showCounts;
-    renderDynamics(block, context);
-  });
-  legend.append(counts, legendList([
-    plan ? legendItem('VOC', null, 'zones') : legendItem('VOC', 'neutral', 'line'),
-    plan && legendItem('План', 'plan', 'band'),
-    /* J-37: даты прошлого периода в скобках — иначе их не пересчитать в голове */
-    hasPrevious && legendItem(`Прошлый период (${formatDayRange(compared.from, compared.to)})`, 'neutral', 'dash'),
-  ].filter(Boolean)));
+  const lead = element('div', 'chart-legend__lead');
+  lead.append(segmented({
+    label: 'Показатель графика',
+    options: MODE_OPTIONS,
+    selected: selectedMode,
+    onSelect: (value) => {
+      selectedMode = value;
+      renderDynamics(block, context);
+    },
+  }), element('span', 'chart-legend__count', `Оценки: ${formatCount(context.slice.length)}`));
+  /* J-85: прошлый период шире неполного текущего, на графике видна только его часть — её и подписываем */
+  const shownTo = [previous.at(-1)?.to ?? compared.to, compared.to].sort()[0];
+  legend.append(lead, legendList(selectedMode === MODE_DAMAGE
+    ? [legendItem(DAMAGE_CAPTION, 'negative', 'bar'), legendItem('VOC', 'neutral', 'line')]
+    : [
+      plan ? legendItem('VOC', null, 'zones') : legendItem('VOC', 'neutral', 'line'),
+      plan && legendItem('План', 'plan', 'band'),
+      /* J-37: даты прошлого периода в скобках — иначе их не пересчитать в голове */
+      hasPrevious && legendItem(`Прошлый период (${formatDayRange(compared.from, shownTo)})`, 'neutral', 'dash'),
+    ].filter(Boolean)));
   return legend;
 }
 
 function chartModel(context, scale, plan) {
   const current = shownSeries(context.slice, context.period, scale);
-  const previous = shownSeries(context.previousSlice, context.previousPeriod, scale);
+  /* J-85: сравнение карточек идёт с полным прошлым периодом, а на графике интервалы идут встык: лишний хвост сжал бы ось времени */
+  const previous = shownSeries(context.previousSlice, context.previousPeriod, scale).slice(0, current.length);
   const shownPlan = plan ? { ...plan, min: roundVoc(plan.min), max: roundVoc(plan.max) } : null;
   return {
     current,
@@ -469,12 +496,23 @@ function chartModel(context, scale, plan) {
   };
 }
 
+/* J-86: в режиме урона столбики вместо оценок, поверх — серая линия VOC без плана и прошлого периода */
+function chartBars(current, damageMode) {
+  const spec = damageMode ? DAMAGE_BARS : COUNT_BARS;
+  const peak = Math.max(0, ...current.map(spec.value));
+  if (peak <= 0) return null;
+  return { spec, axis: damageMode ? damageAxis(peak) : countAxis(peak) };
+}
+
 function drawChart(block, context, stage, tooltip, model, size) {
-  const maxCount = Math.max(0, ...model.current.map(({ count }) => count));
-  const counts = showCounts && maxCount > 0 ? countAxis(maxCount) : null;
-  const frame = frameFor(size, counts);
+  const damageMode = selectedMode === MODE_DAMAGE;
+  const { current, previous } = model;
+  const bars = chartBars(current, damageMode);
+  const frame = frameFor(size, bars);
   const { plot } = frame;
-  const { current, previous, hasPrevious, plan, domain } = model;
+  const plan = damageMode ? null : model.plan;
+  const hasPrevious = !damageMode && model.hasPrevious;
+  const domain = damageMode ? chartDomain(current, [], null) : model.domain;
   const currentPoints = plotPoints(current, { width: plot.width, height: plot.height, ...domain });
   const previousPoints = plotPoints(previous, { width: plot.width, height: plot.height, ...domain });
 
@@ -490,7 +528,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
   const dated = xLabelIndices(plot.width, current.length, DATE_LABEL_WIDTH);
   appendGrid(svg, domain, plot, dated.map((index) => currentPoints[index].x));
   appendXAxis(svg, current, currentPoints, frame, dated);
-  if (counts) appendCountAxis(svg, counts, frame);
+  if (bars) appendBarsAxis(svg, bars, frame);
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
@@ -501,16 +539,16 @@ function drawChart(block, context, stage, tooltip, model, size) {
   const plotGroup = svgNode('g', 'chart-plot', { transform: `translate(${plot.x} ${plot.y})` });
   const series = svgNode('g', 'chart-series', { 'clip-path': `url(#${ids.series})` });
   const marks = svgNode('g', 'chart-marks', { 'clip-path': `url(#${ids.marks})` });
-  if (counts) {
-    appendVolumeGradient(defs, ids.volume);
-    appendBars(series, current, currentPoints, plot, ids.volume, counts);
+  if (bars) {
+    appendBarGradient(defs, ids.volume, bars.spec.tone);
+    appendBars(series, current, currentPoints, plot, ids.volume, bars);
   }
   if (hasPrevious) appendPathGroup(series, linePaths(previousPoints), 'chart-line chart-line--previous');
   appendSeries(series, defs, currentPoints, plan, domain, ids, plot);
   const labels = svgNode('g', 'chart-point-labels', { 'aria-hidden': 'true' });
   marks.append(labels);
   const interaction = { suppressClick: false };
-  appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot, interaction);
+  appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot, interaction, damageMode);
   plotGroup.append(selectedColumns(current, currentPoints, plot, context.state), series, marks);
   attachDayBrush(svg, plotGroup, context, current, currentPoints, plot, interaction);
   svg.append(defs, plotGroup);
@@ -520,7 +558,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
   tooltip.hidden = true;
   stage.querySelector('.chart-svg')?.remove();
   stage.prepend(svg);
-  placePointLabels(labels, current, currentPoints, plan, plot);
+  if (!damageMode) placePointLabels(labels, current, currentPoints, plan, plot);
   if (focused) svg.querySelector(`[data-focus-date="${focused}"]`)?.focus();
 }
 
@@ -542,8 +580,8 @@ export function observeStage(stage, draw) {
 
 function renderChart(block, context, scale, plan) {
   const model = chartModel(context, scale, plan);
-  const chart = element('div', 'chart');
-  chart.append(chartLegend(block, context, model.plan, model.hasPrevious));
+  const chart = element('div', selectedMode === MODE_DAMAGE ? 'chart chart--damage' : 'chart');
+  chart.append(chartLegend(block, context, model));
   const stage = element('div', 'chart-stage');
   const tooltip = element('div', 'chart-tooltip glass');
   tooltip.hidden = true;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Локальный build и просмотр без вопросов. Книга — реальная выгрузка из
-# data/local/ (вне git), без неё — синтетика data/voc-dashboard.xlsx.
+# Локальный build и просмотр без вопросов. Источник — CSV-фрагменты data/local/csv/,
+# иначе книга data/local/voc-dashboard.xlsx (обе вне git), иначе синтетика data/voc-dashboard.xlsx.
 set -Eeuo pipefail
 
 STEP="Переход в папку проекта"
@@ -10,7 +10,10 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 STEP="Проверка окружения"
 command -v python3 >/dev/null || { printf 'Ошибка: нужен python3.\n' >&2; exit 1; }
 command -v node >/dev/null || { printf 'Ошибка: нужен Node.js.\n' >&2; exit 1; }
-if [[ -f data/local/voc-dashboard.xlsx ]]; then
+if [[ -n "$(find data/local/csv -maxdepth 1 -type f -iname '*.csv' ! -name '.*' ! -name '~$*' -print 2>/dev/null || true)" ]]; then
+  SOURCE=data/local/csv
+  SOURCE_KIND="локальные CSV-фрагменты"
+elif [[ -f data/local/voc-dashboard.xlsx ]]; then
   SOURCE=data/local/voc-dashboard.xlsx
   SOURCE_KIND="локальная выгрузка"
 elif [[ -f data/voc-dashboard.xlsx ]]; then
@@ -44,11 +47,13 @@ fi
 
 STEP="Проверка книги"
 printf '%s…\n' "$STEP"
-python3 tools/check_data.py --source "$SOURCE" --local --safe-report
+# Кэш разбора в каталоге вне git: книгу читает только первый шаг первого запуска.
+CACHE_DIR=data/local/.cache
+python3 tools/check_data.py --source "$SOURCE" --local --safe-report --cache-dir "$CACHE_DIR"
 
 STEP="Сборка JSON для сайта"
 printf '%s…\n' "$STEP"
-python3 tools/xlsx_to_json.py --source "$SOURCE" --local --out site/data >/dev/null 2>&1
+python3 tools/xlsx_to_json.py --source "$SOURCE" --local --out site/data --cache-dir "$CACHE_DIR" >/dev/null 2>&1
 
 STEP="Расчёт таблицы аномалий"
 printf '%s…\n' "$STEP"

@@ -20,6 +20,7 @@ import { conclusionPlaceholder, renderConclusion } from './blocks/conclusion.js'
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
 import { vocSegment } from './blocks/voc-segment.js';
+import { renderPlanDays } from './blocks/plan-days.js';
 import { tally } from './blocks/tally.js';
 import { channelDimensions, channelsOf, metricSegments, servableFilters } from './dimensions.js';
 import { periodFromState } from './controls.js';
@@ -43,9 +44,8 @@ const BLOCKS = [
   { id: 'voc-segment-1', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric card--metric-segment', compact: true, render: vocSegment(0) },
   { id: 'voc-segment-2', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric card--metric-segment', compact: true, render: vocSegment(1) },
   { id: 'voc-segment-3', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric card--metric-segment', compact: true, render: vocSegment(2) },
-  { id: 'ratings-count', title: 'Оценок', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('count') },
-  { id: 'low-ratings', title: '% негатива с обратной связью', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('negativeFeedbackShare') },
-  { id: 'share-5', title: 'Доля 5★', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('share5') },
+  { id: 'plan-days', title: 'Дни относительно плана', host: 'metrics', modifier: 'card--metric card--metric-plan-days', compact: true, render: renderPlanDays },
+  { id: 'share-low', title: 'Доля оценок 1–3', host: 'metrics', modifier: 'card--metric card--metric-tally', compact: true, render: tally('shareLow') },
   { id: 'summary', title: 'Главный вывод', host: 'rail-top', modifier: 'card--summary', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder },
   { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution card--fill', render: renderDistribution },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },

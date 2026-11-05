@@ -274,9 +274,12 @@ class Confluence:
             if not any(error["code"] in STATES for error in failure.errors):
                 self._update(rejected=current)
             raise
-        self._update(versions=current, rejected=None)
+        # Отклонённое вложение не считается загруженным: следующая новая версия пройдёт проверку заново.
+        refused = set(result.get("rejected_files", []))
+        self._update(versions={title: known.get(title) if title in refused else version for title, version in current.items()},
+                     rejected=current if refused else None)
         self.revision += 1
-        return {"state": "ok", "hints": [], "warnings": result.get("warnings", [])}
+        return {"state": "ok", "hints": [error["hint"] for error in result.get("rejected", [])], "warnings": result.get("warnings", [])}
 
     def _import(self, changed: list[tuple[str, str]]) -> dict:
         self.store.check_names([title for title, _ in changed])
@@ -287,7 +290,7 @@ class Confluence:
         except BaseException:
             self.store.discard(staged)
             raise
-        return self.store.import_sheets(staged)
+        return self.store.import_sheets(staged, versioned=True)
 
     # ── сессия ──────────────────────────────────────────────────────────
 

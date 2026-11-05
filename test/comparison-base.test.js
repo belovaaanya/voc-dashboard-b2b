@@ -69,7 +69,7 @@ test('CMP-2 J-65: карточки не подписывают базу сами
     select: () => ({ rows: [rating(), rating()], previous: [rating({ mark: 4 })] }),
   });
   cards.push(content);
-  tally('count')(block, { slice: [rating(), rating()], previousSlice: [rating()], previousPeriod: APRIL, rows, state: {} });
+  tally('shareLow')(block, { slice: [rating(), rating()], previousSlice: [rating()], previousPeriod: APRIL, rows, state: {} });
   cards.push(content);
   for (const card of cards) {
     assert.ok(card.querySelector('.metric__lead:not(.metric__lead--empty)') ?? card.querySelector('.metric__lead'), 'positive control: дельта есть');
@@ -90,7 +90,7 @@ test('CMP-3 база не шире данных: прошлый период н�
 test('CMP-3 легенда графика называет даты прошлого периода, обрезанные по данным', () => {
   const source = read('site/js/blocks/dynamics.js');
   assert.match(source, /const compared = comparedPeriod\(context\.previousPeriod, context\.rows\);/);
-  assert.match(source, /legendItem\(`Прошлый период \(\$\{formatDayRange\(compared\.from, compared\.to\)\}\)`/);
+  assert.match(source, /legendItem\(`Прошлый период \(\$\{formatDayRange\(compared\.from, shownTo\)\}\)`/);
 });
 
 test('CMP-4 кнопка таймлайна называет действие: «Вернуть общий период»', () => {

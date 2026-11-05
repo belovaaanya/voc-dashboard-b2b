@@ -59,11 +59,11 @@ test('card click and Enter/Space rotate quote in place without changing statisti
 });
 
 test('random selection reaches either remaining unique text and excludes comments outside the passed slice', () => {
-  const current = [rows[0], rows.at(-1), rating({ voc_ccode: 'third', mark: 4, problem: 'Тема 00', segment: 'СКБ' })];
+  const current = [rows[0], rows.at(-1), rating({ voc_ccode: 'third', mark: 4, problem: 'Тема 00', segment: 'СБ' })];
   const texts = { items: { ...data.items, third: { client_comment: 'Третья синтетическая цитата' }, hidden: { client_comment: 'Вне среза' } } };
   const [card] = verbatim.buildProblemCards([], current, period, texts);
   assert.deepEqual(verbatim.nextProblemQuote(card, card.quote, () => 0), { quote: 'Синтетическая цитата other', quoteSegment: 'КИБ', quoteDate: '2026-05-01', quoteRating: 3 });
-  assert.deepEqual(verbatim.nextProblemQuote(card, card.quote, () => 0.99), { quote: 'Третья синтетическая цитата', quoteSegment: 'СКБ', quoteDate: '2026-05-01', quoteRating: 4 });
+  assert.deepEqual(verbatim.nextProblemQuote(card, card.quote, () => 0.99), { quote: 'Третья синтетическая цитата', quoteSegment: 'СБ', quoteDate: '2026-05-01', quoteRating: 4 });
   const [filtered] = verbatim.buildProblemCards([], [rows[0]], period, texts);
   assert.equal(verbatim.nextProblemQuote(filtered, filtered.quote, () => 0.99).quote, 'Синтетическая цитата P0');
 });

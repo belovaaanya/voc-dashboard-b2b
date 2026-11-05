@@ -6,6 +6,13 @@
 
 from __future__ import annotations
 
+import gc
+import hashlib
+import os
+import pickle
+import re
+import sys
+import tempfile
 from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime
 from pathlib import Path
@@ -66,6 +73,7 @@ CHANNEL_ALIASES = {
 ROLE_ALIASES = {
     "БУХГАЛТЕР": "Бухгалтер", "ACCOUNTANT": "Бухгалтер",
     "LPR": "Альфа-Босс", "ALFA_BOSS": "Альфа-Босс", "АЛЬФА-БОСС": "Альфа-Босс",
+    "ALFA_STANDARD": "Фин.эксперт",
     "ENTREPRENEUR": "Предприниматель", "ПРЕДПРИНИМАТЕЛЬ": "Предприниматель",
 }
 
@@ -74,6 +82,10 @@ DEVICE_OS = ["and", "ios"]
 
 DICTIONARY_SHEET_PREFIX = "Справочник "
 DICTIONARY_COLUMNS = ["триггер", "КП", "продукт"]
+# Общий справочник каналов: канал — колонкой, КП в нём нет.
+DICTIONARY_SHEET = "Справочник"
+DICTIONARY_CHANNEL_COLUMNS = ("channelname", "channel")
+DICTIONARY_CHANNEL_CODES = {"nib": "НИБ", "abm": "АБМ"}
 
 PLAN_SHEET = "plan"
 PLAN_COLUMNS = ["канал", "сегмент", "период с", "период по", "min", "max"]
@@ -112,10 +124,20 @@ INCIDENTS_SHEET = "incidents"
 INCIDENT_COLUMNS = ["канал", "дата", "эффект", "описание"]
 INCIDENT_INTERVAL_COLUMNS = ["канал", "дата начала", "дата конца", "эффект", "описание"]
 INCIDENT_OPTIONAL_COLUMNS = ["продукт"]
+# Колонки выгрузки аварий; остальные её колонки не читаются.
+INCIDENT_ALIASES = {
+    "brief_name": "канал", "brief_description": "описание", "real_beginning": "дата начала",
+    "real_end": "дата конца", "процент_влияния": "эффект",
+}
+# Аварии каналов АМ на дашборде не показываются. Обе раскладки: буквы выглядят одинаково.
+HIDDEN_INCIDENT_CHANNEL = re.compile(r"\s*[АA][МM]")
 
 OPERATION_SEPARATOR = ";"
 
-SEGMENTS = ["ММБ", "СБ", "СКБ", "КИБ"]
+SEGMENTS = ["ММБ", "СБ", "КИБ"]
+NO_SEGMENT = "Без сегмента"
+# J-85: один сегмент называется СБ; «нет пина» в выгрузке — оценки без сегмента.
+SEGMENT_ALIASES = {"скб": "СБ", "нет пина": NO_SEGMENT}
 MARKS = [1, 2, 3, 4, 5]
 
 
@@ -226,6 +248,9 @@ class Extract:
     import_warnings: list[str] = field(default_factory=list)
     rollouts: list[RolloutRow] = field(default_factory=list)
     incidents: list[IncidentRow] = field(default_factory=list)
+    resolved_conflicts: int = 0
+    # Позиции листов-фрагментов, у которых более новые заменили все заполненные оценки.
+    dropped_fragments: list[int] = field(default_factory=list)
 
     @property
     def channels(self) -> list[str]:
@@ -234,6 +259,11 @@ class Extract:
             if rating.channel not in seen:
                 seen.append(rating.channel)
         return seen
+
+
+def is_rating_sheet(name: str) -> bool:
+    return name not in (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, DICTIONARY_SHEET) \
+        and not name.startswith(DICTIONARY_SHEET_PREFIX)
 
 
 def split_operations(value: object) -> list[str]:
@@ -305,6 +335,11 @@ def as_datetime(value: object) -> datetime | None:
     return None
 
 
+def as_segment(value: object) -> str | None:
+    text = as_text(value)
+    return SEGMENT_ALIASES.get(text.casefold(), text) if text else None
+
+
 def as_role(value: object) -> str | None:
     text = as_text(value)
     return ROLE_ALIASES.get(text.upper(), text) if text else None
@@ -327,9 +362,11 @@ def rollout_users(value: object) -> int | None:
 
 
 def incident_effect(value: object) -> float | None:
-    """Эффект аварии как доля: `0…1` — уже доля, `>1…100` — проценты; иначе None."""
-    if not _is_number(value) or not 0 <= value <= 100:
+    """Эффект аварии как доля: `0…1` — уже доля, `>1…100` — проценты, отрицательный — ноль; иначе None."""
+    if not _is_number(value) or value > 100:
         return None
+    if value < 0:
+        return 0.0
     return float(value) if value <= 1 else value / 100
 
 
@@ -358,14 +395,109 @@ def _header(sheet) -> list[str | None]:
     return []
 
 
-def load(path: str | Path, *, local=False) -> Extract:
-    from openpyxl import load_workbook
+def load(path: str | Path, *, local=False, cache_dir: str | Path | None = None) -> Extract:
+    """Разбор книги; с `cache_dir` один разбор на книгу, а не на каждый запуск скрипта.
 
-    workbook = load_workbook(path, read_only=True, data_only=True)
+    Сборщик мусора на время разбора выключен: миллионы новых объектов запускают
+    его впустую (циклов здесь нет), без него разбор на 20% быстрее.
+    """
+    key = _cache_key(path, local) if cache_dir else None
+    collecting = gc.isenabled()
+    gc.disable()
     try:
-        return read_extract(workbook, local=local)
+        cached = _read_cache(cache_dir, key) if key else None
+        if cached is not None:
+            return cached
+        workbook = _open_workbook(path)
+        try:
+            extract = read_extract(workbook, local=local)
+        finally:
+            workbook.close()
+    except Exception:
+        if cache_dir:
+            _drop_cache(cache_dir)
+        raise
     finally:
-        workbook.close()
+        if collecting:
+            gc.enable()
+    # Книгу подменили во время разбора: результат не под её ключом.
+    if key and _cache_key(path, local) == key:
+        _write_cache(cache_dir, key, extract)
+    return extract
+
+
+def _open_workbook(path: str | Path):
+    """Файл — книга xlsx, каталог — CSV по листам и фрагментам."""
+    if Path(path).is_dir():
+        from csv_workbook import CsvWorkbook
+        return CsvWorkbook.from_directory(path)
+    from openpyxl import load_workbook
+    return load_workbook(path, read_only=True, data_only=True)
+
+
+# Кэш разобранной книги: в файле значения ячеек, каталог обязан быть вне git (data/local/).
+# Один файл на каталог: новая книга вытесняет прежнюю копию, а не копится рядом с ней.
+# Только успешный разбор: отказ повторяется при каждом запуске с тем же кодом ошибки,
+# а прежняя копия удаляется: пустую или удалённую книгу кэш не должен переживать.
+CACHE_FILE = "extract.pickle"
+
+
+def _drop_cache(cache_dir: str | Path) -> None:
+    try:
+        (Path(cache_dir) / CACHE_FILE).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def _cache_key(path: str | Path, local: bool) -> str | None:
+    """Содержимое книги, профиль и всё, от чего зависит результат разбора; нечитаемый файл — без кэша."""
+    from openpyxl import __version__ as openpyxl_version
+
+    digest = hashlib.sha256(repr((sys.version_info[:3], openpyxl_version, local)).encode())
+    digest.update(Path(__file__).read_bytes())
+    digest.update(Path(__file__).with_name("csv_workbook.py").read_bytes())
+    try:
+        folder = Path(path).is_dir()
+        for item in sorted(item for item in Path(path).iterdir() if item.is_file()) if folder else [Path(path)]:
+            # Имя фрагмента задаёт порядок «новее — старее», поэтому входит в ключ.
+            digest.update(item.name.encode() if folder else b"")
+            with item.open("rb") as source:
+                while block := source.read(1 << 20):
+                    digest.update(block)
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
+def _read_cache(cache_dir: str | Path, key: str) -> Extract | None:
+    """Битый или чужой файл кэша — обычный промах: книга разбирается заново."""
+    try:
+        with open(Path(cache_dir) / CACHE_FILE, "rb") as file:
+            if pickle.load(file) != key:
+                return None
+            extract = pickle.load(file)
+    except Exception:  # noqa: BLE001 — unpickling битого файла бросает что угодно
+        return None
+    return extract if isinstance(extract, Extract) else None
+
+
+def _write_cache(cache_dir: str | Path, key: str, extract: Extract) -> None:
+    """Запись через временный файл с правами 0600; сбой записи не мешает сборке."""
+    temporary = None
+    try:
+        folder = Path(cache_dir)
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        descriptor, temporary = tempfile.mkstemp(dir=folder, prefix=f"{CACHE_FILE}.")
+        with os.fdopen(descriptor, "wb") as file:
+            pickle.dump(key, file, protocol=pickle.HIGHEST_PROTOCOL)
+            pickle.dump(extract, file, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(temporary, folder / CACHE_FILE)
+    except Exception:  # noqa: BLE001 — кэш только ускоряет, без него результат тот же
+        pass
+    finally:
+        # В том числе при Ctrl+C: во временном файле те же значения ячеек.
+        if temporary:
+            Path(temporary).unlink(missing_ok=True)
 
 
 def read_extract(workbook, *, local=False) -> Extract:
@@ -377,12 +509,24 @@ def read_extract(workbook, *, local=False) -> Extract:
     insights: list[InsightRow] = []
     events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: []}
 
-    _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events)
+    dropped, overlap = _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events)
     if not ratings:
         raise SchemaError("в выгрузке нет ни одного листа оценок")
     extract = Extract(ratings, dictionaries, plan, labels, insights,
-                      rollouts=events[ROLLOUTS_SHEET], incidents=events[INCIDENTS_SHEET])
+                      import_warnings=["import-fragments-overlap"] if overlap else [],
+                      rollouts=events[ROLLOUTS_SHEET], incidents=events[INCIDENTS_SHEET],
+                      dropped_fragments=dropped)
     return prepare_import(extract, local=local)
+
+
+# Расхождение здесь — сломанная выгрузка, а не повтор с другим разрезом: такой код не исключается.
+FACT_CORE_FIELDS = {"sheet", "channel", "appeal_date", "mark", "operation_name"}
+
+
+def _pick_version(rows: list[Rating]) -> Rating:
+    """Случайная версия без случайности между сборками: одна книга даёт одни и те же метрики."""
+    digest = hashlib.sha256(rows[0].voc_ccode.encode()).digest()
+    return rows[int.from_bytes(digest[:8], "big") % len(rows)]
 
 
 def prepare_local(extract: Extract) -> Extract:
@@ -394,6 +538,9 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
 
     Числа, идентичность факта и тексты обязаны совпадать. Конфликт этих полей
     нельзя разрешить порядком строк; исходную книгу функция не изменяет.
+    В профиле local у кода, где расходятся только разрезы и тексты, берётся одна
+    версия, псевдослучайная, но стабильная между сборками, и считается в
+    `resolved_conflicts`; расхождение ядра факта блокирует всегда.
     """
     groups: dict[str, list[Rating]] = {}
     for rating in extract.ratings:
@@ -405,11 +552,15 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
                if item.name not in {"row", "domain", "problem_type", "problem", "annotations", "answer_date"}]
     ratings = []
     notices = list(extract.import_warnings)
+    resolved = extract.resolved_conflicts
     for rows in groups.values():
         first = rows[0]
-        if any(type(row.mark) is not type(first.mark)
-               or any(getattr(row, name) != getattr(first, name) for name in compare) for row in rows[1:]):
+        differing = {name for row in rows[1:] for name in compare if getattr(row, name) != getattr(first, name)}
+        if any(type(row.mark) is not type(first.mark) for row in rows[1:]) or differing & FACT_CORE_FIELDS or (differing and not local):
             raise SchemaError("duplicate-fact-conflict: повтор VOC_CCODE содержит разные факты или тексты")
+        if differing:
+            resolved += 1
+            first = _pick_version(rows)
         annotations = tuple(dict.fromkeys(
             annotation for row in rows
             for annotation in (row.annotations or ((row.domain, row.problem_type, row.problem),))
@@ -422,16 +573,36 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
         # Скаляры совместимы со старым JSON; расчёты читают все annotations.
         primary = annotations[0] if annotations else (None, None, None)
         ratings.append(replace(first, domain=primary[0], problem_type=primary[1], problem=primary[2], annotations=annotations))
+    if resolved and "import-conflicts-resolved" not in notices:
+        notices.append("import-conflicts-resolved")
     channels = {rating.channel for rating in ratings}
     plan = [row for row in extract.plan if not local or row.channel in channels]
     if len(plan) != len(extract.plan):
         notices.append("import-unused-plan")
     return Extract(ratings, extract.dictionaries, plan, extract.labels, extract.insights, notices,
-                   extract.rollouts, extract.incidents)
+                   extract.rollouts, extract.incidents, resolved, extract.dropped_fragments)
+
+
+def _replace_older(fragments: list[tuple[int, list[Rating]]], rows: list[Rating]) -> bool:
+    """Заполненная оценка нового фрагмента заменяет все строки этого кода в прежних, и только она.
+
+    Пустая оценка фактом не считается и заполненную не затирает. Строка без кода не сопоставима
+    ни с чем и остаётся: её отклонит проверка обязательных полей.
+    """
+    fresh = {row.voc_ccode for row in rows if row.voc_ccode and row.mark is not None}
+    overlap = False
+    for _, earlier in fragments:
+        overlap = overlap or any(row.mark is not None and row.voc_ccode in fresh for row in earlier)
+        earlier[:] = [row for row in earlier if row.voc_ccode not in fresh]
+    return overlap
 
 
 def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events):
-    for sheet in workbook.worksheets:
+    """Несколько листов оценок с одним именем — фрагменты от старого к новому (в xlsx имена уникальны)."""
+    fragments: dict[str, list[tuple[int, list[Rating]]]] = {}
+    overlap = False
+    shared: dict[str, dict[str, tuple[str, str]]] = {}
+    for position, sheet in enumerate(workbook.worksheets):
         header = _header(sheet)
         name = sheet.title
         if name == PLAN_SHEET:
@@ -448,18 +619,28 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
             events[name].extend(RolloutRow(number, *cells) for number, cells in _read_events(sheet, ROLLOUT_OPTIONAL_COLUMNS))
         elif name == INCIDENTS_SHEET:
             events[name].extend(_read_incidents(sheet, header))
-        elif name.startswith(DICTIONARY_SHEET_PREFIX):
-            _require_header(name, header, DICTIONARY_COLUMNS)
-            channel = name[len(DICTIONARY_SHEET_PREFIX):].strip()
-            dictionaries[channel] = _read_dictionary(sheet)
+        elif name == DICTIONARY_SHEET or name.startswith(DICTIONARY_SHEET_PREFIX):
+            _read_dictionary_sheet(sheet, header, dictionaries, shared)
         else:
-            ratings.extend(_read_ratings(sheet, _rating_positions(name, header)))
+            rows = list(_read_ratings(sheet, _rating_positions(name, header)))
+            overlap = _replace_older(fragments.setdefault(name, []), rows) or overlap
+            fragments[name].append((position, rows))
+    # Общий справочник главнее отдельного: отдельный мог остаться от прежних загрузок.
+    dictionaries.update(shared)
+    dropped = []
+    for group in fragments.values():
+        for position, rows in group:
+            ratings.extend(rows)
+            if position != group[-1][0] and all(row.mark is None for row in rows):
+                dropped.append(position)
+    return dropped, overlap
 
 
 def _require_header(sheet_name: str, header: list[str | None], expected: list[str]) -> None:
     if header[: len(expected)] != expected:
         raise SchemaError(
-            f"лист «{sheet_name}»: колонки {header[: len(expected)]}, ожидались {expected}"
+            # Без самой шапки: в первой строке файла могут оказаться данные.
+            f"лист «{sheet_name}»: нужны колонки {expected}"
         )
 
 
@@ -515,7 +696,7 @@ def _read_ratings(sheet, positions):
             appeal_date=as_date(cells["APPEAL_DATE"]),
             answer_date=as_date(cells["ANSWER_DATE"]),
             channel="НИБ" if sheet.title == "НИБ" else as_channel(cells["CHANNEL_NAME"]),
-            segment=as_text(cells["CLIENTSEGMENT_CCODE"]) or "",
+            segment=as_segment(cells["CLIENTSEGMENT_CCODE"]) or "",
             operation_name=as_text(cells["OPERATION_NAME"]) or "",
             mark=None if as_text(cells["MARK1_VALUE"]) is None else cells["MARK1_VALUE"],
             client_comment=as_text(cells["CLIENT_COMMENT"]),
@@ -543,6 +724,37 @@ def _read_dictionary(sheet) -> dict[str, tuple[str, str]]:
     return mapping
 
 
+def _read_dictionary_sheet(sheet, header, dictionaries, shared) -> None:
+    """Общий формат узнаётся по колонкам (`channelname` или `channel`, `product`, `operation`), прежний — по шапке."""
+    name = sheet.title
+    positions: dict[str, int] = {}
+    for index, written in enumerate(header):
+        key = written.casefold() if written else None
+        if key in DICTIONARY_CHANNEL_COLUMNS or key in ("product", "operation"):
+            key = "channel" if key in DICTIONARY_CHANNEL_COLUMNS else key
+            if key in positions:
+                raise SchemaError(f"лист «{name}»: повтор колонки {written!r}")
+            positions[key] = index
+    channel = name[len(DICTIONARY_SHEET_PREFIX):].strip()
+    if not {"product", "operation"} <= positions.keys() or (not channel and "channel" not in positions):
+        if not channel:
+            raise SchemaError(f"лист «{name}»: нужны колонки channelname или channel, product, operation")
+        _require_header(name, header, DICTIONARY_COLUMNS)
+        dictionaries[channel] = _read_dictionary(sheet)
+        return
+    target = shared if "channel" in positions else dictionaries
+    if "channel" not in positions:
+        dictionaries.setdefault(channel, {})
+    for row in sheet.iter_rows(min_row=2, values_only=True):
+        cells = list(row or ()) + [None] * len(header)
+        operation = as_text(cells[positions["operation"]])
+        written = as_text(cells[positions["channel"]]) if "channel" in positions else channel
+        if operation is None or not written:
+            continue
+        owner = DICTIONARY_CHANNEL_CODES.get(written.casefold(), as_channel(written))
+        target.setdefault(owner, {})[operation] = ("", as_text(cells[positions["product"]]) or "")
+
+
 def _read_plan(sheet):
     for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
         if row is None or all(cell is None for cell in row):
@@ -551,7 +763,7 @@ def _read_plan(sheet):
         yield PlanRow(
             row=number,
             channel=as_channel(cells[0]),
-            segment=as_text(cells[1]),
+            segment=as_segment(cells[1]),
             period_from=as_date(cells[2]),
             period_to=as_date(cells[3]),
             minimum=cells[4],
@@ -560,6 +772,13 @@ def _read_plan(sheet):
 
 
 def _read_labels(sheet):
+    """Подпись написанного кода главнее подписи кода, сведённого к нему (`СКБ` → `СБ`): иначе их двое на один код."""
+    rows = list(_label_rows(sheet))
+    exact = {row.code for row, aliased in rows if row.dimension == "segment" and not aliased}
+    return [row for row, aliased in rows if not (aliased and row.code in exact)]
+
+
+def _label_rows(sheet):
     for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
         if row is None or all(cell is None for cell in row):
             continue
@@ -573,12 +792,9 @@ def _read_labels(sheet):
                 f"{written!r}. Известные: {known}. Опечатка здесь молча лишила бы "
                 f"интерфейс подписей, поэтому разбор остановлен (D-39)"
             )
-        yield LabelRow(
-            row=number,
-            dimension=dimension,
-            code=as_text(cells[1]) or "",
-            label=as_text(cells[2]),
-        )
+        written_code = as_text(cells[1]) or ""
+        code = (as_segment(written_code) or "") if dimension == "segment" else written_code
+        yield LabelRow(row=number, dimension=dimension, code=code, label=as_text(cells[2])), code != written_code
 
 
 def _read_insights(sheet):
@@ -592,7 +808,7 @@ def _read_insights(sheet):
             channel=as_text(cells[1]) or "",
             metric=as_text(cells[2]) or "",
             dimension=as_text(cells[3]) or "",
-            item=as_text(cells[4]) or "",
+            item=(as_segment(cells[4]) if as_text(cells[3]) == "segment" else as_text(cells[4])) or "",
             value=cells[5],
             comment=as_text(cells[6]),
             importance=as_text(cells[7]),
@@ -626,7 +842,7 @@ def _read_incidents(sheet, header):
     positions = {}
     for index, written in enumerate(header):
         key = written.casefold() if written else None
-        key = "дата конца" if key == "дата завершения" else key
+        key = "дата конца" if key == "дата завершения" else INCIDENT_ALIASES.get(key, key)
         if key not in known:
             continue
         if key in positions:
@@ -642,6 +858,8 @@ def _read_incidents(sheet, header):
         if row is None or all(cell is None for cell in row):
             continue
         cells = {key: row[index] if index < len(row) else None for key, index in positions.items()}
+        if HIDDEN_INCIDENT_CHANNEL.match(as_text(cells["канал"]) or ""):
+            continue
         start = as_datetime(cells.get("дата начала")) if interval else None
         end = as_datetime(cells.get("дата конца")) if interval else None
         yield IncidentRow(

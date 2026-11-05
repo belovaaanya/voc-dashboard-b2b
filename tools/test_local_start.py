@@ -39,7 +39,7 @@ class SafeReportTest(unittest.TestCase):
         sheet = book.active
         sheet.title = "АБМ"
         sheet.append(vs.RATING_COLUMNS)
-        row = [PRIVATE, "2026-08-01", None, "АБМ", "СКБ", "Триггер", 5,
+        row = [PRIVATE, "2026-08-01", None, "АБМ", "СБ", "Триггер", 5,
                PRIVATE, PRIVATE, None, None, None, None, None, "and", "1"]
         if broken:
             row[5] = PRIVATE
@@ -174,6 +174,7 @@ exit 0
         trace = self.trace.read_text()
         self.assertIn("--source data/local/voc-dashboard.xlsx --local --safe-report", trace)
         self.assertIn("--source data/local/voc-dashboard.xlsx --local --out site/data", trace)
+        self.assertEqual(trace.count("--cache-dir data/local/.cache"), 2)
         self.assertNotIn("--source data/voc-dashboard.xlsx", trace)
         self.assertIn("локальная выгрузка", result.stdout)
         # Positive control: без локальной книги снова синтетика.
@@ -182,6 +183,25 @@ exit 0
         result = self.launch()
         self.assertIn("--source data/voc-dashboard.xlsx --local --safe-report", self.trace.read_text())
         self.assertIn("синтетика", result.stdout)
+
+    def test_csv_fragments_take_priority_over_book(self):
+        (self.root / "data/local/csv").mkdir(parents=True)
+        (self.root / "data/local/voc-dashboard.xlsx").touch()
+        # Каталог без CSV источником не считается.
+        (self.root / "data/local/csv/заметка.txt").touch()
+        (self.root / "data/local/csv/~$АБМ.csv").touch()
+        (self.root / "data/local/csv/.АБМ.csv").touch()
+        self.launch()
+        self.assertIn("--source data/local/voc-dashboard.xlsx", self.trace.read_text())
+        self.trace.unlink()
+        (self.root / "data/local/csv/АБМ__2026-11.CSV").touch()
+        result = self.launch()
+        self.assertEqual(result.returncode, 0)
+        trace = self.trace.read_text()
+        self.assertIn("--source data/local/csv --local --safe-report --cache-dir data/local/.cache", trace)
+        self.assertIn("--source data/local/csv --local --out site/data --cache-dir data/local/.cache", trace)
+        self.assertNotIn("voc-dashboard.xlsx", trace)
+        self.assertIn("CSV-фрагменты", result.stdout)
 
     def test_local_book_alone_is_enough(self):
         (self.root / "data/voc-dashboard.xlsx").unlink()

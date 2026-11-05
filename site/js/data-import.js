@@ -78,7 +78,8 @@ function renderSheets(list, sheets, onRemove) {
     const row = element('li', 'data-import__sheet');
     const name = element('span', 'data-import__name', sheet.name);
     name.title = sheet.name;
-    const time = element('span', 'data-import__time', formatBuildTime(sheet.updated_at));
+    const fragments = sheet.fragments > 1 ? ` · частей: ${sheet.fragments}` : '';
+    const time = element('span', 'data-import__time', formatBuildTime(sheet.updated_at) + fragments);
     const remove = element('button', 'data-import__remove', 'Убрать');
     remove.type = 'button';
     remove.setAttribute('aria-label', `Убрать лист «${sheet.name}»`);
@@ -102,17 +103,32 @@ function renderSheets(list, sheets, onRemove) {
   }));
 }
 
-function renderStatus(status, { text, items = [], action = null }) {
+function renderStatus(status, { text, items = [], more = null, action = null }) {
   status.replaceChildren();
   status.hidden = !text;
   if (!text) return;
-  status.append(element('p', 'data-import__status-text', text));
-  if (items.length) {
+  for (const part of [{ text, items }, more]) {
+    if (!part) continue;
+    status.append(element('p', 'data-import__status-text', part.text));
+    if (!part.items.length) continue;
     const list = element('ul', 'data-import__issues');
-    for (const item of items) list.append(element('li', null, item.hint ?? item.code));
+    for (const item of part.items) list.append(element('li', null, item.hint ?? item.code));
     status.append(list);
   }
   if (action) status.append(action);
+}
+
+/* Итог успешной сборки для окна; null — сообщать нечего, страница открывается сразу */
+export function importOutcome({ rejected = [], warnings = [] }, done) {
+  const notice = 'Обратите внимание:';
+  if (rejected.length) {
+    return {
+      text: 'Дашборд обновлён, кроме этих листов — исправьте их и загрузите снова:',
+      items: rejected,
+      more: warnings.length ? { text: notice, items: warnings } : null,
+    };
+  }
+  return warnings.length ? { text: `${done} ${notice}`, items: warnings } : null;
 }
 
 /* Строка состояния Confluence: подсказка отказа важнее общего текста */
@@ -136,7 +152,7 @@ function buildControl() {
   panel.id = 'data-import-popover';
   panel.setAttribute('aria-label', 'Обновить данные');
   panel.append(element('h2', 'control-popover__title', 'Обновить данные'));
-  panel.append(element('p', 'data-import__lead', 'Лист с тем же именем заменится, остальные останутся.'));
+  panel.append(element('p', 'data-import__lead', 'Оценки дополнят загруженные: если код уже есть, верна новая версия. Справочник и план заменятся.'));
 
   const list = element('ul', 'data-import__sheets');
   list.setAttribute('aria-label', 'Загруженные листы');
@@ -156,7 +172,7 @@ function buildControl() {
   const fromDisk = element('section', 'data-import__source');
   fromDisk.append(
     element('h3', 'control-popover__subtitle', 'С компьютера'),
-    element('p', 'data-import__note', 'CSV листов выгрузки: имя файла — имя листа, буква в букву.'),
+    element('p', 'data-import__note', 'CSV листов выгрузки: имя файла — имя листа, буква в букву. Части одного листа: АБМ__2026-10.csv, АБМ__2026-11.csv. Общий справочник каналов: Справочник.csv.'),
   );
   const diskActions = element('div', 'control-popover__actions');
   diskActions.append(pick, input);
@@ -223,14 +239,15 @@ function buildControl() {
       return;
     }
     showSheets(result.sheets ?? []);
-    if (!result.warnings?.length) {
+    const outcome = importOutcome(result, done);
+    if (!outcome) {
       reloadClean();
       return;
     }
     const open = element('button', 'control-popover__reset', 'Открыть дашборд');
     open.type = 'button';
     open.addEventListener('click', reloadClean);
-    renderStatus(status, { text: `${done} Обратите внимание:`, items: result.warnings, action: open });
+    renderStatus(status, { ...outcome, action: open });
   };
 
   const run = async (text, done, send) => {
@@ -276,7 +293,7 @@ function buildControl() {
     showConfluence(state);
     const arrived = previous !== null && state.revision > previous;
     if (arrived && awaiting && !panel.hidden) {
-      settle({ sheets: state.sheets, warnings: state.warnings }, 'Данные обновлены.');
+      settle({ sheets: state.sheets, warnings: state.warnings, rejected: state.hints?.map((hint) => ({ hint })) }, 'Данные обновлены.');
     } else if (arrived && (awaiting || !sheets.length)) {
       /* Окно закрыто (вход из строки над шапкой) или дашборд пуст: показывать предупреждения негде, они останутся в окне */
       reloadClean();

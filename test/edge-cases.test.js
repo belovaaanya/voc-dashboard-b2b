@@ -106,7 +106,7 @@ test('AC-23 period WHEN today is the first day of the month SHOULD give a one-da
   const previous = previousPeriod(period);
   assert.deepEqual({ from: previous.from, to: previous.to }, {
     from: '2026-04-01',
-    to: '2026-04-01',
+    to: '2026-04-30',
   });
 });
 

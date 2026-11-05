@@ -107,6 +107,27 @@
   --chart-fill: var(--color-neutral);
 }
 
+/* J-86: столбики урона — форма столбиков оценок, градиент красный */
+.chart-gradient--damage {
+  --chart-fill: var(--color-negative);
+}
+
+.chart--damage .chart-line--default,
+.chart--damage .chart-point {
+  opacity: var(--chart-voc-overlay-opacity);
+}
+
+.chart-legend__lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-inline-end: auto;
+}
+
+.chart-legend__count {
+  color: var(--color-text-secondary);
+}
+
 .chart-area {
   stroke: none;
 }
@@ -132,6 +153,11 @@
 /* Своя доля объёма у верха столбика: столбик гаснет к оси (R-12) */
 .chart-gradient--volume .chart-gradient__strong {
   stop-opacity: var(--chart-volume-opacity);
+}
+
+/* Столбики урона — главный ряд режима: плотнее столбиков оценок */
+.chart-gradient--damage .chart-gradient__strong {
+  stop-opacity: var(--chart-damage-opacity);
 }
 
 .chart-line {

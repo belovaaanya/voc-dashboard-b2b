@@ -281,7 +281,8 @@ def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, sour
             **default_periods(dates[-1]),
         },
         "channels": extract.channels,
-        **({"import_profile": "local", "import_warnings": extract.import_warnings} if local else {}),
+        **({"import_profile": "local", "import_warnings": extract.import_warnings,
+            "import_resolved_conflicts": extract.resolved_conflicts} if local else {}),
         "unmapped_operations": [
             {"channel": channel, "operation": trigger} for channel, trigger in sorted(unmapped)
         ],
@@ -299,7 +300,6 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--local", action="store_true", help="импорт реальной книги с сохранением нескольких меток одной оценки")
-    parser.add_argument("--skip-negative-incident-effects", action="store_true", help="только --local: явно исключить аварии с отрицательным эффектом")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument(
         "--allow-unmapped",
@@ -307,18 +307,11 @@ def main() -> int:
         help=f"несопоставленные триггеры не роняют сборку, а попадают в группу «{UNMAPPED_LABEL}» (D-12)",
     )
     parser.add_argument("--max-gzip-mb", type=float, default=DEFAULT_MAX_GZIP_MB)
+    parser.add_argument("--cache-dir", type=Path, help="кэш разобранной книги; в нём значения ячеек, каталог только вне git")
     arguments = parser.parse_args()
-    if arguments.skip_negative_incident_effects and not arguments.local:
-        parser.error("--skip-negative-incident-effects requires --local")
 
     try:
-        extract = load(arguments.source, local=arguments.local)
-        if arguments.skip_negative_incident_effects:
-            excluded = [row for row in extract.incidents
-                        if isinstance(row.effect, (int, float)) and not isinstance(row.effect, bool) and row.effect < 0]
-            extract.incidents = [row for row in extract.incidents if row not in excluded]
-            if excluded:
-                print(f"ПРЕДУПРЕЖДЕНИЕ  import-skipped-negative-incident-effects: {len(excluded)}")
+        extract = load(arguments.source, local=arguments.local, cache_dir=arguments.cache_dir)
         reject_unrepresentable(extract)
     except SchemaError as error:
         print(f"выгрузка не соответствует docs/data-model.md §3: {error}", file=sys.stderr)

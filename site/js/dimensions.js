@@ -39,11 +39,15 @@ export function osName(code) {
 /* Канал не входит в DIMENSIONS: он выше фильтров, но подпись берёт так же (D-02) */
 export const CHANNEL_DIMENSION = 'channel';
 
+/* J-85: оценки без сегмента — не сегмент наравне с другими, в списке фильтра они внизу */
+const NO_SEGMENT = 'Без сегмента';
+
 export const DIMENSIONS = [
   {
     key: 'segment',
     title: 'Сегменты',
     allCaption: 'Все сегменты',
+    last: NO_SEGMENT,
     values: (row) => [row.segment],
   },
   {
@@ -93,7 +97,8 @@ export function availableDimensions(rows, reference) {
         if (value) values.add(value);
       }
     }
-    return { ...dimension, options: [...values].sort((a, b) => a.localeCompare(b, 'ru')) };
+    const options = [...values].sort((a, b) => a.localeCompare(b, 'ru'));
+    return { ...dimension, options: dimension.last && values.has(dimension.last) ? [...options.filter((value) => value !== dimension.last), dimension.last] : options };
   }).filter((dimension) => dimension.options.length > 0);
 }
 
@@ -130,9 +135,9 @@ export function channelsOf(rows) {
 
 /*
   D-59: три плитки, остальные сегменты остаются в данных и фильтрах.
-  J-42: порядок фиксированный — ММБ, СКБ, КИБ, а не по объёму оценок
+  J-42: порядок фиксированный — ММБ, СБ, КИБ, а не по объёму оценок
 */
-const METRIC_SEGMENTS = ['ММБ', 'СКБ', 'КИБ'];
+const METRIC_SEGMENTS = ['ММБ', 'СБ', 'КИБ'];
 
 export function metricSegments() {
   return [...METRIC_SEGMENTS];

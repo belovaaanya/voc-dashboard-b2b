@@ -35,20 +35,20 @@ test('J-15 параметры: блок, канал, период и приме�
 
 test('J-15 динамика: интервал, VOC, оценки, прошлый период, план и зона на каждый интервал', () => {
   const model = {
-    current: days.map((day, index) => ({ ...day, voc: [4.5, 4.8, null][index], count: [10, 12, 0][index] })),
+    current: days.map((day, index) => ({ ...day, voc: [4.5, 4.8, null][index], count: [10, 12, 0][index], damage: [-0.226, -0.054, null][index] })),
     previous: days.map((day, index) => ({ ...day, voc: [4.6, null, 4.9][index] })),
     plan: { min: 4.6, max: 4.7 },
   };
   const [parameters, sheet] = dynamicsSheets(context(), model, 'day');
   assert.deepEqual(parameters.rows.at(-1), ['Гранулярность', 'Дни']);
-  assert.deepEqual(sheet.rows[0], ['Начало', 'Конец', 'VOC', 'Оценок', 'VOC прошлого периода', 'План от', 'План до', 'Зона']);
+  assert.deepEqual(sheet.rows[0], ['Начало', 'Конец', 'VOC', 'Оценок', 'VOC прошлого периода', 'План от', 'План до', 'Зона', 'Урон']);
   assert.deepEqual(values(sheet).map((row) => row.slice(2)), [
-    [4.5, 10, 4.6, 4.6, 4.7, 'Ниже плана'],
-    [4.8, 12, null, 4.6, 4.7, 'Выше плана'],
-    [null, 0, 4.9, 4.6, 4.7, null],
+    [4.5, 10, 4.6, 4.6, 4.7, 'Ниже плана', -0.23],
+    [4.8, 12, null, 4.6, 4.7, 'Выше плана', -0.05],
+    [null, 0, 4.9, 4.6, 4.7, null, null],
   ]);
   const [, unplanned] = dynamicsSheets(context(), { ...model, plan: null }, 'week');
-  assert.deepEqual(values(unplanned)[0].slice(5), [null, null, null]);
+  assert.deepEqual(values(unplanned)[0].slice(5, 8), [null, null, null]);
 });
 
 test('J-15 антидрайверы: все строки разреза, а не только раскрытые, VOC, оценки и damage', () => {

@@ -75,13 +75,13 @@ test('AC-7 defaultPeriod WHEN the export ends on a month boundary SHOULD give th
   );
 });
 
-test('AC-7 defaultPeriod WHEN the export ends mid-month SHOULD align the comparison by day count (D-24)', () => {
+test('AC-7 defaultPeriod WHEN the export ends mid-month SHOULD compare with the whole previous month (J-85)', () => {
   const period = defaultPeriod({ from: '2026-04-01', to: '2026-05-10', current: '2026-05' });
 
   assert.equal(period.complete, false);
   assert.deepEqual(
     { from: previousPeriod(period).from, to: previousPeriod(period).to },
-    { from: '2026-04-01', to: '2026-04-10' },
+    { from: '2026-04-01', to: '2026-04-30' },
   );
 });
 

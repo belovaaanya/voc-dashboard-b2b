@@ -95,7 +95,7 @@ test('J-14 вторая строка: без кольца; J-65 — дельта
   const heads = [];
   let content;
   const block = { setHead: (head = {}) => heads.push(head), setState() {}, setContent(node) { content = node; } };
-  tally('share5')(block, { slice: ratingsWithMarks([5, 5, 4]), previousSlice: ratingsWithMarks([5, 4]) });
+  tally('shareLow')(block, { slice: ratingsWithMarks([5, 5, 1]), previousSlice: ratingsWithMarks([5, 4]) });
   const { marker, note } = heads.at(-1);
   assert.equal(marker, undefined);
   assert.equal(note, undefined);
@@ -103,7 +103,7 @@ test('J-14 вторая строка: без кольца; J-65 — дельта
   assert.ok(classes(figure).includes('metric__figure'));
   assert.ok(classes(figure.children[0]).includes('metric__value'));
   assert.ok(classes(figure.children[1]).includes('metric__lead'));
-  assert.match(readableText(figure.children[1]), /^\+16,7/);
+  assert.match(readableText(figure.children[1]), /^\+33,3/);
 });
 
 test('слот marker шапки: точка перед заголовком, вызов setHead без аргументов её гасит', async () => {

@@ -1,5 +1,5 @@
 /*
-  Большая карточка: VOC текущего среза, объём, дельта к предыдущему
+  Большая карточка: VOC текущего среза, объём всех оценок среза (J-85), дельта к предыдущему
   аналогичному периоду и плановый коридор канала.
 
   Композиция (J-65): заголовок и бейдж в шапке; внизу крупное значение, под
@@ -18,6 +18,7 @@ import { voc, vocDelta } from '../metrics.js';
 import { planForSlice } from '../plan.js';
 import {
   badgeNode,
+  countNode,
   deltaNode,
   metaRowNode,
   planCaptionNode,
@@ -69,7 +70,7 @@ export function renderVocChannel(block, context) {
   block.setHead({ note: badgeNode(value, plan) });
 
   /* J-65: значение и его подпись — одной группой у низа карточки; дельта первой в строке под числом; без сравнения её нет, а пустая строка держит высоту — число не прыгает (B-07) */
-  const caption = metaRowNode(deltaNode(vocDelta(slice, previousSlice), { className: 'metric__lead', large: true }), planCaptionNode(plan), sufficiencyNode(slice))
+  const caption = metaRowNode(deltaNode(vocDelta(slice, previousSlice), { className: 'metric__lead', large: true }), planCaptionNode(plan), countNode(slice.length), sufficiencyNode(slice))
     ?? emptyCaption();
   const layout = element('div', 'metric metric--big');
   block.setContent(appendAll(layout, valueNode(formatVoc(value), 'metric__value--big'), caption));

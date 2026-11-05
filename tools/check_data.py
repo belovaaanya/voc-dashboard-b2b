@@ -28,7 +28,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from voc_schema import (
-    DEVICE_OS, INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, SEGMENTS, Extract, SchemaError,
+    DEVICE_OS, INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, NO_SEGMENT, SEGMENTS, Extract, SchemaError,
     incident_effect, incident_problems, load, rollout_users,
 )
 
@@ -133,7 +133,7 @@ def check_required_fields(extract: Extract, *, local=False) -> list[str]:
             problems.append(f"{where}: пустой или нечитаемый APPEAL_DATE")
         if not rating.channel:
             problems.append(f"{where}: пустой CHANNEL_NAME")
-        if not local and rating.segment not in SEGMENTS + ["", "нет пина"]:
+        if not local and rating.segment not in SEGMENTS + ["", NO_SEGMENT]:
             problems.append(f"{where}: CLIENTSEGMENT_CCODE = «{rating.segment}»")
         if not rating.operations:
             problems.append(f"{where}: пустой OPERATION_NAME")
@@ -842,7 +842,7 @@ def import_warnings(extract: Extract, *, local=False) -> list[str]:
     """Коды предупреждений импорта; в профиле `--local` они не роняют сборку."""
     codes = list(extract.import_warnings)
     if local:
-        for code, check in (("import-extra-segment", lambda e: any(r.segment not in SEGMENTS + ["", "нет пина"] for r in e.ratings)),
+        for code, check in (("import-extra-segment", lambda e: any(r.segment not in SEGMENTS + ["", NO_SEGMENT] for r in e.ratings)),
                             ("import-extra-os", check_device_os), ("import-unmapped", check_dictionary_join)):
             if check(extract):
                 codes.append(code)
@@ -871,6 +871,7 @@ def main() -> int:
         action="store_true",
         help="дополнительно проверить обещания синтетического сэмпла (data-model §9)",
     )
+    parser.add_argument("--cache-dir", type=Path, help="кэш разобранной книги; в нём значения ячеек, каталог только вне git")
     arguments = parser.parse_args()
     if arguments.local and arguments.sample:
         parser.error("--local и --sample взаимоисключающие")
@@ -879,7 +880,7 @@ def main() -> int:
         with warnings.catch_warnings():
             if arguments.safe_report:
                 warnings.simplefilter("ignore")
-            extract = load(arguments.source, local=arguments.local)
+            extract = load(arguments.source, local=arguments.local, cache_dir=arguments.cache_dir)
     except SchemaError as error:
         print("ОШИБКА  schema")
         print("        Проверьте листы, обязательные колонки и наличие строк оценок."
@@ -898,6 +899,8 @@ def main() -> int:
     print("\n-- выгрузка --")
     for code in import_warnings(extract, local=arguments.local):
         print(f"ПРЕДУПРЕЖДЕНИЕ  {code}")
+    if extract.resolved_conflicts:
+        print(f"        кодов с выбранной версией: {extract.resolved_conflicts}")
     checks = extract_checks(local=arguments.local)
     failed = run(extract, checks, safe_report=arguments.safe_report)
     if arguments.sample:

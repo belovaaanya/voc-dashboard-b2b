@@ -4,12 +4,16 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
+import gc
 import io
 import json
+import os
+import pickle
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from urllib.error import HTTPError, URLError
 
 from openpyxl import Workbook
@@ -56,14 +60,33 @@ class LocalImportTest(unittest.TestCase):
     def test_conflicting_core_and_text_are_rejected_without_values(self):
         first = fact()
         for key, value in (("mark", 5), ("appeal_date", date(2026, 8, 2)),
-                           ("channel", "НИБ"), ("segment", "Другой сегмент"),
-                           ("operation_name", "Другая операция"), ("client_comment", "PRIVATE"),
-                           ("device_os", "PRIVATE"), ("category", "PRIVATE")):
+                           ("channel", "НИБ"), ("operation_name", "Другая операция")):
             with self.subTest(field=key):
                 source = vs.Extract([first, replace(first, **{key: value})], {}, [], [])
-                with self.assertRaisesRegex(vs.SchemaError, "duplicate-fact-conflict") as error:
+                with self.assertRaisesRegex(vs.SchemaError, "duplicate-fact-conflict"):
                     vs.prepare_local(source)
+
+    def test_local_picks_one_stable_version_for_conflicting_dimensions_and_text(self):
+        first = fact()
+        other = replace(first, voc_ccode="другой-код")
+        for key, value in (("segment", "Другой сегмент"), ("role", "Другая роль"),
+                           ("client_comment", "PRIVATE"), ("device_os", "PRIVATE"), ("category", "PRIVATE")):
+            with self.subTest(field=key):
+                source = vs.Extract([first, replace(first, **{key: value}), other], {}, [], [])
+                imported = vs.prepare_local(source)
+                self.assertEqual([rating.voc_ccode for rating in imported.ratings], [first.voc_ccode, "другой-код"])
+                self.assertIn(getattr(imported.ratings[0], key), (getattr(first, key), value))
+                self.assertEqual(imported.resolved_conflicts, 1)
+                self.assertIn("import-conflicts-resolved", imported.import_warnings)
+                self.assertEqual(vs.prepare_local(source).ratings, imported.ratings)
+                with self.assertRaisesRegex(vs.SchemaError, "duplicate-fact-conflict") as error:
+                    vs.prepare_import(source)
                 self.assertNotIn("PRIVATE", str(error.exception))
+
+    def test_version_choice_reaches_both_versions(self):
+        rows = [replace(fact(), voc_ccode=f"code-{index}") for index in range(20)]
+        picked = {vs._pick_version([row, replace(row, segment="Другой сегмент")]).segment for row in rows}
+        self.assertEqual(picked, {rows[0].segment, "Другой сегмент"})
 
     def test_empty_marks_do_not_create_facts_and_empty_book_is_rejected(self):
         first = fact()
@@ -132,6 +155,200 @@ class LocalImportTest(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertEqual(len(rows[0]["annotations"]), 2)
             self.assertNotEqual(run("check_data.py", "--local", "--sample").returncode, 0)
+
+
+class ParseCacheTest(unittest.TestCase):
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory(prefix="voc-parse-cache-")
+        self.addCleanup(workspace.cleanup)
+        self.root = Path(workspace.name)
+        self.source = self.root / "book.xlsx"
+        self.cache = self.root / "cache"
+        self.save_book("Комментарий 1")
+
+    def save_book(self, comment):
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "АБМ"
+        sheet.append(vs.RATING_COLUMNS)
+        sheet.append(["code-1", "2026-08-01", None, "АБМ", "Сегмент", "Операция", 5, comment, None,
+                      "ФО", "Тип", "Проблема", None, None, "and", None])
+        book.create_sheet("Справочник АБМ").append(vs.DICTIONARY_COLUMNS)
+        book.save(self.source)
+        book.close()
+
+    def load(self, **options):
+        """Результат и число разборов книги: кэш проверяется по факту чтения, а не по файлу."""
+        with patch.object(vs, "read_extract", side_effect=vs.read_extract) as parsed:
+            extract = vs.load(self.source, **{"local": True, "cache_dir": self.cache, **options})
+        return extract, parsed.call_count
+
+    def test_second_load_does_not_parse_and_equals_first(self):
+        plain = vs.load(self.source, local=True)
+        first, parsed = self.load()
+        self.assertEqual(parsed, 1)
+        second, parsed = self.load()
+        self.assertEqual(parsed, 0)
+        self.assertEqual(second, first)
+        self.assertEqual(second, plain)
+        self.assertIs(type(second.ratings[0].mark), int)
+
+    def test_changed_book_is_parsed_again_and_replaces_old_copy(self):
+        self.load()
+        self.save_book("Комментарий 2")
+        extract, parsed = self.load()
+        self.assertEqual(parsed, 1)
+        self.assertEqual(extract.ratings[0].client_comment, "Комментарий 2")
+        self.assertEqual([path.name for path in self.cache.iterdir()], [vs.CACHE_FILE])
+        self.assertEqual(self.load()[1], 0)
+
+    def test_same_time_with_other_content_is_not_a_hit(self):
+        self.load()
+        stat = self.source.stat()
+        self.save_book("Комментарий 2")
+        os.utime(self.source, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+        extract, parsed = self.load()
+        self.assertEqual((extract.ratings[0].client_comment, parsed), ("Комментарий 2", 1))
+
+    def test_profile_and_parser_code_invalidate(self):
+        self.load()
+        self.assertEqual(self.load(local=False)[1], 1)
+        self.assertEqual(self.load(local=True)[1], 1)
+        real_read = Path.read_bytes
+        def other_code(path):
+            return b"other parser" if Path(path).name == "voc_schema.py" else real_read(path)
+        with patch.object(Path, "read_bytes", other_code):
+            self.assertEqual(self.load()[1], 1)
+
+    def test_broken_cache_is_a_miss_and_gets_rewritten(self):
+        expected, _ = self.load()
+        for broken in (b"", b"not a pickle", pickle.dumps("wrong-key")):
+            with self.subTest(body=broken[:12]):
+                (self.cache / vs.CACHE_FILE).write_bytes(broken)
+                extract, parsed = self.load()
+                self.assertEqual((extract, parsed), (expected, 1))
+                self.assertEqual(self.load()[1], 0)
+        key = vs._cache_key(self.source, True)
+        (self.cache / vs.CACHE_FILE).write_bytes(pickle.dumps(key) + pickle.dumps("not an extract"))
+        self.assertEqual(self.load(), (expected, 1))
+
+    def test_failed_cache_write_keeps_result(self):
+        self.cache.write_text("файл на месте каталога")
+        extract, parsed = self.load()
+        self.assertEqual((len(extract.ratings), parsed), (1, 1))
+        self.assertEqual(self.cache.read_text(), "файл на месте каталога")
+
+    def test_cache_file_is_private_and_failure_is_not_cached(self):
+        self.load()
+        self.assertEqual((self.cache / vs.CACHE_FILE).stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.cache.stat().st_mode & 0o777, 0o700)
+        self.source.write_text("не книга")
+        for _ in range(2):
+            with self.assertRaises(zipfile.BadZipFile):
+                vs.load(self.source, local=True, cache_dir=self.cache)
+
+    def test_old_copy_does_not_outlive_emptied_or_deleted_book(self):
+        self.load()
+        book = Workbook()
+        book.active.title = "plan"
+        book.active.append(vs.PLAN_COLUMNS)
+        book.save(self.source)
+        book.close()
+        with self.assertRaises(vs.SchemaError):
+            vs.load(self.source, local=True, cache_dir=self.cache)
+        self.assertEqual(list(self.cache.iterdir()), [])
+        self.save_book("Комментарий 1")
+        self.load()
+        self.source.unlink()
+        with self.assertRaises(FileNotFoundError):
+            vs.load(self.source, local=True)
+        with self.assertRaises(FileNotFoundError):
+            vs.load(self.source, local=True, cache_dir=self.cache)
+        self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_interrupted_write_leaves_no_private_copy(self):
+        for error in (KeyboardInterrupt, OSError):
+            with self.subTest(error=error.__name__), patch.object(vs.pickle, "dump", side_effect=error):
+                try:
+                    self.load()
+                except KeyboardInterrupt:
+                    pass
+                self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_failed_replace_keeps_old_copy_whole(self):
+        self.load()
+        before = (self.cache / vs.CACHE_FILE).read_bytes()
+        self.save_book("Комментарий 2")
+        with patch.object(vs.os, "replace", side_effect=OSError):
+            self.assertEqual(self.load()[1], 1)
+        self.assertEqual((self.cache / vs.CACHE_FILE).read_bytes(), before)
+        self.assertEqual([path.name for path in self.cache.iterdir()], [vs.CACHE_FILE])
+
+    def test_book_swapped_during_parse_is_not_stored_under_old_key(self):
+        def swap(workbook, *, local):
+            extract = parse(workbook, local=local)
+            self.save_book("Комментарий 2")
+            return extract
+        parse = vs.read_extract
+        with patch.object(vs, "read_extract", side_effect=swap):
+            vs.load(self.source, local=True, cache_dir=self.cache)
+        self.assertFalse((self.cache / vs.CACHE_FILE).exists())
+        self.assertEqual(self.load()[0].ratings[0].client_comment, "Комментарий 2")
+
+    def test_runtime_versions_invalidate(self):
+        before = vs._cache_key(self.source, True)
+        with patch.object(vs.sys, "version_info", (0, 0, 0)):
+            self.assertNotEqual(vs._cache_key(self.source, True), before)
+        with patch("openpyxl.__version__", "0"):
+            self.assertNotEqual(vs._cache_key(self.source, True), before)
+
+    def test_both_cli_steps_read_the_cache(self):
+        """Метка в кэше видна в выводе: шаг взял данные из кэша, а не прочитал книгу."""
+        extract = vs.load(self.source, local=True)
+        extract.ratings[0] = replace(extract.ratings[0], segment="ИЗ-КЭША", client_comment="ИЗ-КЭША")
+        extract.ratings.append(replace(extract.ratings[0], voc_ccode="только-в-кэше"))
+        vs._write_cache(self.cache, vs._cache_key(self.source, True), extract)
+        out = self.root / "json"
+        built = subprocess.run([sys.executable, str(ROOT / "tools/xlsx_to_json.py"), "--source", str(self.source),
+                                "--local", "--out", str(out), "--cache-dir", str(self.cache)], capture_output=True, text=True)
+        self.assertEqual(built.returncode, 0, built.stderr)
+        self.assertIn("ИЗ-КЭША", "".join(path.read_text(encoding="utf-8") for path in out.glob("ratings.*.json")))
+        def check(*args):
+            return subprocess.run([sys.executable, str(ROOT / "tools/check_data.py"), "--source", str(self.source),
+                                   "--local", *args], capture_output=True, text=True).stdout
+        self.assertIn(": 1 оценок", check())
+        self.assertIn(": 2 оценок", check("--cache-dir", str(self.cache)))
+
+    def test_gc_state_is_restored(self):
+        self.load()
+        self.assertTrue(gc.isenabled())
+        self.source.write_text("не книга")
+        with self.assertRaises(zipfile.BadZipFile):
+            vs.load(self.source, local=True)
+        self.assertTrue(gc.isenabled())
+
+    def test_cli_steps_give_same_result_as_without_cache(self):
+        def run(script, *args):
+            return subprocess.run([sys.executable, str(ROOT / "tools" / script), "--source", str(self.source),
+                                   "--local", *args], capture_output=True, text=True)
+        def files(folder):
+            return {path.name: path.read_bytes() for path in folder.iterdir() if path.name != "manifest.json"}
+        cached = ("--cache-dir", str(self.cache))
+        plain_check = run("check_data.py", "--safe-report")
+        self.assertEqual(plain_check.returncode, 0, plain_check.stderr)
+        first_check = run("check_data.py", "--safe-report", *cached)
+        written = (self.cache / vs.CACHE_FILE).stat().st_mtime_ns
+        second_check = run("check_data.py", "--safe-report", *cached)
+        self.assertEqual((first_check.stdout, second_check.stdout), (plain_check.stdout, plain_check.stdout))
+        self.assertEqual(run("xlsx_to_json.py", "--out", str(self.root / "plain")).returncode, 0)
+        self.assertEqual(run("xlsx_to_json.py", "--out", str(self.root / "cached"), *cached).returncode, 0)
+        self.assertEqual((self.cache / vs.CACHE_FILE).stat().st_mtime_ns, written)
+        self.assertEqual(files(self.root / "cached"), files(self.root / "plain"))
+
+    def test_start_script_cache_is_ignored_by_git(self):
+        result = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", f"data/local/.cache/{vs.CACHE_FILE}"])
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("CACHE_DIR=data/local/.cache", (ROOT / "start.sh").read_text(encoding="utf-8"))
 
 
 class ExistingServerTest(unittest.TestCase):

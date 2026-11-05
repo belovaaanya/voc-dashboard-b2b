@@ -141,6 +141,67 @@
 
 /* ── Вторая строка метрик (V-10a, V-25) ────────────────────────────── */
 
+/* J-85: кольцо дней и подписи к нему; цвета частей — те же, что у статусов плана */
+.plan-days {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.plan-days__ring {
+  flex: none;
+  width: var(--plan-days-ring);
+  height: var(--plan-days-ring);
+}
+
+.plan-days__arc {
+  fill: none;
+  stroke-width: 6;
+}
+
+.plan-days__arc--below { stroke: var(--color-negative); }
+.plan-days__arc--in { stroke: var(--color-neutral); }
+.plan-days__arc--above { stroke: var(--color-positive); }
+
+.plan-days__legend {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-days__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+}
+
+.plan-days__swatch {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+}
+
+.plan-days__swatch--below { background: var(--color-negative); }
+.plan-days__swatch--in { background: var(--color-neutral); }
+.plan-days__swatch--above { background: var(--color-positive); }
+
+.plan-days__count {
+  margin-inline-start: auto;
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+  font-variant-numeric: tabular-nums;
+}
+
 .metric--tally {
   flex: 1 1 auto;
   justify-content: flex-end;

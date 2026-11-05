@@ -49,12 +49,13 @@ export function dynamicsSheets(context, { current, previous, plan }, scale) {
     plan?.min ?? null,
     plan?.max ?? null,
     zoneOf(bucket.voc, plan),
+    roundVoc(bucket.damage),
   ]);
   return [
     parameterSheet(context, 'Динамика VOC', [['Гранулярность', scaleLabel(scale)]]),
     {
       name: 'Динамика VOC',
-      rows: [['Начало', 'Конец', 'VOC', 'Оценок', 'VOC прошлого периода', 'План от', 'План до', 'Зона'], ...rows],
+      rows: [['Начало', 'Конец', 'VOC', 'Оценок', 'VOC прошлого периода', 'План от', 'План до', 'Зона', 'Урон'], ...rows],
     },
   ];
 }

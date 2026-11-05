@@ -2,7 +2,7 @@
 
 import { element } from '../dom.js';
 
-const SHAPES = ['dot', 'line', 'zones', 'dash', 'band'];
+const SHAPES = ['dot', 'line', 'zones', 'dash', 'band', 'bar'];
 
 /** `zones` — линия VOC, меняющая цвет по коридору плана: тон у неё свой, по зонам. */
 export function legendItem(label, tone, shape = 'dot') {

@@ -54,9 +54,8 @@ test('DYN-5 positive control: a solid previous line MUST fail the visual contrac
   assert.throws(() => previousLineIsDotted(broken));
 });
 
-test('DYN-6 count layer SHOULD be a real pressed toggle with hover feedback', () => {
-  assert.match(DYNAMICS, /setAttribute\('aria-pressed'/);
-  assert.match(DYNAMICS, /showCounts = !showCounts/);
+test('DYN-6 count layer SHOULD always be shown, without a toggle (J-86)', () => {
+  assert.doesNotMatch(DYNAMICS, /showCounts/);
   assert.match(DYNAMICS, /chart-bars/);
   assert.match(CSS, /\.chart-toggle:hover/);
 });

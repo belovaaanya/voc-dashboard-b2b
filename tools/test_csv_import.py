@@ -8,14 +8,18 @@ import unicodedata
 import unittest
 from datetime import date, datetime
 from pathlib import Path
+from unittest.mock import patch
 
 from openpyxl import load_workbook
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "app"))
 
+import csv_workbook  # noqa: E402
 from csv_workbook import CsvNumber, CsvWorkbook, cell, sheet_name  # noqa: E402
+from confluence import Confluence  # noqa: E402
 from importer import ImportFailed, SheetStore  # noqa: E402
+import voc_schema as vs  # noqa: E402
 from voc_schema import load  # noqa: E402
 from xlsx_to_json import find_unmapped, write_data  # noqa: E402
 
@@ -125,6 +129,458 @@ class SampleEquivalenceTest(unittest.TestCase):
                     self.assertEqual(site_payload(store.data_dir), expected)
 
 
+def fragment_rows(*rows):
+    """Лист оценок из строк (код, оценка, комментарий, проблема) — только синтетика."""
+    header = ";".join(vs.RATING_COLUMNS)
+    body = [f"{code};2026-08-01;;АБМ;СБ;Операция;{mark};{comment};;ФО;Тип;{problem};;;and;1"
+            for code, mark, comment, problem in rows]
+    return ("\n".join([header, *body]) + "\n").encode("utf-8")
+
+
+DICTIONARY = ";".join(vs.DICTIONARY_COLUMNS).encode() + "\nОперация;КП;Продукт\n".encode()
+
+
+class PartialImportTest(unittest.TestCase):
+    """Сломанный лист отклоняется один: исправные принимаются, по нему данные прежние."""
+
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.store = SheetStore(Path(workspace.name) / "store")
+        self.good = (("Справочник АБМ.csv", DICTIONARY), ("АБМ.csv", fragment_rows(("a", 5, "x", "П"))))
+        self.broken_header = "x;y\n1;2\n".encode()
+
+    def load(self, *files):
+        return self.store.import_sheets([self.store.stage(name, [body]) for name, body in files])
+
+    def names(self):
+        return [sheet["name"] for sheet in self.store.describe()["sheets"]]
+
+    def built(self):
+        return json.loads((self.store.data_dir / "manifest.json").read_text(encoding="utf-8"))
+
+    def stored(self):
+        return sorted(path.name for path in self.store.sheets_dir.glob("*.csv"))
+
+    def test_valid_upload_rejects_nothing(self):
+        result = self.load(*self.good)
+        self.assertEqual((result["rejected"], result["rejected_files"]), ([], []))
+
+    def test_broken_sheet_does_not_block_valid_ones(self):
+        result = self.load(*self.good, ("НИБ.csv", self.broken_header))
+        self.assertCountEqual(self.names(), ["Справочник АБМ", "АБМ"])
+        self.assertEqual(result["rejected_files"], ["НИБ.csv"])
+        self.assertEqual([error["code"] for error in result["rejected"]], ["schema"])
+        self.assertIn("«НИБ»", result["rejected"][0]["hint"])
+        self.assertTrue(self.built()["files"], "исправные листы дошли до дашборда")
+        self.assertEqual(len(self.stored()), 2, "файл отклонённого листа не остаётся в хранилище")
+
+    def test_rejected_sheet_keeps_previous_version(self):
+        self.load(*self.good)
+        before = self.stored()
+        plan = ";".join(vs.PLAN_COLUMNS).encode() + b"\n"
+        result = self.load(("АБМ.csv", self.broken_header), ("plan.csv", plan))
+        self.assertEqual(result["rejected_files"], ["АБМ.csv"])
+        self.assertIn("plan", self.names())
+        self.assertEqual(sorted(set(before) - set(self.stored())), [], "прежний лист оценок на месте")
+
+    def test_check_failure_names_its_sheet(self):
+        """Подсказка проверки не называет лист сама: без имени список отказов не прочитать."""
+        result = self.load(*self.good, ("Справочник НИБ.csv", DICTIONARY), ("НИБ.csv", fragment_rows(("b", 9, "x", "П"))))
+        self.assertCountEqual(result["rejected_files"], ["Справочник НИБ.csv", "НИБ.csv"])
+        self.assertIn("mark-range", [error["code"] for error in result["rejected"]])
+        self.assertTrue(result["rejected"][0]["hint"].startswith("Лист «НИБ»:"))
+        self.assertNotIn("НИБ", self.names())
+
+    def test_broken_dictionary_takes_its_ratings_along(self):
+        """Лист нельзя принять без справочника из той же загрузки, а справочник без листа — наоборот."""
+        result = self.load(*self.good, ("Справочник НИБ.csv", self.broken_header), ("НИБ.csv", fragment_rows(("b", 5, "x", "П"))))
+        self.assertCountEqual(result["rejected_files"], ["Справочник НИБ.csv", "НИБ.csv"])
+        self.assertCountEqual(self.names(), ["Справочник АБМ", "АБМ"])
+
+    def test_broken_fragment_rejects_whole_sheet(self):
+        """Без одной части в данных была бы дыра, незаметная по списку листов."""
+        result = self.load(*self.good[:1], ("АБМ__1.csv", fragment_rows(("a", 5, "x", "П"))), ("АБМ__2.csv", self.broken_header),
+                           ("Справочник НИБ.csv", DICTIONARY), ("НИБ.csv", fragment_rows(("b", 5, "x", "П"))))
+        self.assertCountEqual(result["rejected_files"], ["Справочник АБМ.csv", "АБМ__1.csv", "АБМ__2.csv"])
+        self.assertCountEqual(self.names(), ["Справочник НИБ", "НИБ"])
+
+    def test_misnamed_file_does_not_block_valid_ones(self):
+        result = self.load(*self.good, ("PLAN.csv", b"x\n"))
+        self.assertEqual(result["rejected_files"], ["PLAN.csv"])
+        self.assertEqual(result["rejected"][0]["code"], "sheet-name")
+        self.assertIn("«plan.csv»", result["rejected"][0]["hint"])
+        self.assertIn("АБМ", self.names())
+
+    def test_numbered_files_are_sheets(self):
+        """Номер листа выгрузки в имени файла не мешает узнать лист, справочник и пару колонок НИБ."""
+        header = ";".join(name if name != "CHANNEL_NAME" else "channelname" for name in vs.RATING_COLUMNS) + ";channel_name"
+        nib = f"{header}\nb;2026-08-01;;НИБ;СБ;Операция;5;x;;ФО;Тип;П;;;and;1;НИБ\n".encode()
+        result = self.load(("01 АБМ.csv", self.good[1][1]), ("02 НИБ.csv", nib),
+                           ("03 Справочник АБМ.csv", DICTIONARY), ("04 Справочник НИБ.csv", DICTIONARY))
+        self.assertEqual(result["rejected"], [])
+        self.assertCountEqual(self.names(), ["АБМ", "НИБ", "Справочник АБМ", "Справочник НИБ"])
+
+    def test_year_in_name_is_not_a_number_prefix(self):
+        with self.assertRaises(ImportFailed) as failure:
+            self.load(("2026 НИБ.csv", self.broken_header))
+        self.assertEqual(failure.exception.errors[0]["code"], "schema")
+
+    def test_nothing_accepted_keeps_everything_and_lists_all_causes(self):
+        with self.assertRaises(ImportFailed) as failure:
+            self.load(("АБМ.csv", self.broken_header), ("НИБ.csv", self.broken_header))
+        hints = " ".join(error["hint"] for error in failure.exception.errors)
+        self.assertIn("«АБМ»", hints)
+        self.assertIn("«НИБ»", hints, "причина видна сразу по всем листам, а не по первому")
+        self.assertEqual((self.names(), self.stored()), ([], []))
+        self.assertFalse((self.store.data_dir / "manifest.json").exists())
+
+    def test_service_sheets_without_ratings_report_one_cause(self):
+        plan = ";".join(vs.PLAN_COLUMNS).encode() + b"\n"
+        with self.assertRaises(ImportFailed) as failure:
+            self.load(("plan.csv", plan), ("Справочник АБМ.csv", DICTIONARY))
+        self.assertEqual(len(failure.exception.errors), 1)
+        self.assertIn("нет ни одного листа оценок", failure.exception.errors[0]["hint"])
+
+    def test_service_sheet_depending_on_rejected_sheet_is_rejected_too(self):
+        """Раскатка канала, чей лист отклонён, связь не прошла: она в списке, загружать её снова вместе с ним."""
+        rollouts = ";".join(vs.ROLLOUT_COLUMNS).encode() + "\nНИБ;2026-08-01\n".encode()
+        result = self.load(*self.good, ("НИБ.csv", self.broken_header), ("rollouts.csv", rollouts))
+        self.assertCountEqual(result["rejected_files"], ["rollouts.csv", "НИБ.csv"])
+        self.assertIn("АБМ", self.names())
+        self.assertIn("загрузите их вместе", result["rejected"][-1]["hint"])
+
+
+class SharedDictionaryTest(unittest.TestCase):
+    """Один справочник на НИБ и АБМ: канал в колонке, КП нет."""
+
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.store = SheetStore(Path(workspace.name) / "store")
+        self.abm = ("АБМ.csv", fragment_rows(("a", 5, "x", "П")))
+        self.nib = ("НИБ.csv", fragment_rows(("b", 5, "x", "П")))
+
+    def load(self, *files):
+        return self.store.import_sheets([self.store.stage(name, [body]) for name, body in files])
+
+    def operations(self):
+        manifest = json.loads((self.store.data_dir / "manifest.json").read_text(encoding="utf-8"))
+        name = next(file["name"] for file in manifest["files"] if file["role"] == "reference")
+        return json.loads((self.store.data_dir / name).read_text(encoding="utf-8"))["operations"]
+
+    def test_channel_column_splits_dictionary(self):
+        for column in ("channelname", "channel", "CHANNEL"):
+            with self.subTest(column=column):
+                self.setUp()
+                body = f"product;{column};operation\nПродукт Б;ABM;Операция\nПродукт Н;NIB;Операция\n".encode()
+                self.assertEqual(self.load(self.abm, self.nib, ("Справочник.csv", body))["rejected"], [])
+                self.assertEqual(self.operations()["АБМ"]["Операция"], {"kp": "", "product": "Продукт Б"})
+                self.assertEqual(self.operations()["НИБ"]["Операция"], {"kp": "", "product": "Продукт Н"})
+
+    def test_numbered_name_and_any_dictionary_name_with_channel_column(self):
+        for name in ("03 Справочник.csv", "Справочник НИБ и АБМ.csv"):
+            with self.subTest(name=name):
+                self.setUp()
+                body = "channel;product;operation\nABM;П;Операция\nNIB;П;Операция\n".encode()
+                self.assertEqual(self.load(self.abm, self.nib, (name, body))["rejected"], [])
+
+    def test_shared_dictionary_wins_over_stale_separate_one(self):
+        self.load(self.abm, ("Справочник АБМ.csv", DICTIONARY))
+        self.load(("Справочник.csv", "channel;product;operation\nABM;Новый;Операция\n".encode()))
+        self.assertEqual(self.operations()["АБМ"]["Операция"]["product"], "Новый")
+
+    def test_shared_dictionary_serves_valid_sheets_when_one_is_broken(self):
+        body = "channel;product;operation\nABM;П;Операция\nNIB;П;Операция\n".encode()
+        result = self.load(("НИБ.csv", b"x;y\n"), self.abm, ("Справочник.csv", body))
+        self.assertEqual(result["rejected_files"], ["НИБ.csv"])
+        self.assertIn("АБМ", self.operations())
+
+    def test_columns_of_ratings_are_not_asked_from_dictionary(self):
+        with self.assertRaises(ImportFailed) as failure:
+            self.load(self.abm, ("Справочник.csv", "channel;product\nABM;П\n".encode()))
+        hint = failure.exception.errors[0]["hint"]
+        self.assertIn("operation", hint)
+        self.assertNotIn("VOC_CCODE", hint)
+
+    def test_dictionaries_are_checked_one_by_one(self):
+        self.load(self.abm, ("Справочник АБМ.csv", DICTIONARY))
+        separate = "product;operation\nОтдельный;Операция\n".encode()
+        result = self.load(("Справочник.csv", b"x;y\n"), ("Справочник АБМ.csv", separate))
+        self.assertEqual(result["rejected_files"], ["Справочник.csv"])
+        self.assertEqual(self.operations()["АБМ"]["Операция"]["product"], "Отдельный")
+
+    def test_header_only_separate_dictionary_counts_as_channel_dictionary(self):
+        result = self.load(self.abm, ("Справочник АБМ.csv", b"product;operation\n"))
+        self.assertEqual(result["rejected"], [])
+
+    def test_header_error_shows_no_cell_values(self):
+        self.load(self.abm, ("Справочник АБМ.csv", DICTIONARY))
+        with self.assertRaises(ImportFailed) as failure:
+            self.load(("plan.csv", "секрет;значение\n".encode()))
+        self.assertNotIn("секрет", failure.exception.errors[0]["hint"])
+
+
+class SegmentNamesTest(unittest.TestCase):
+    """J-85: `СКБ` и `СБ` — один сегмент, `нет пина` — оценки без сегмента."""
+
+    def rows(self, segment):
+        return fragment_rows(("a", 5, "x", "П")).replace("СБ".encode(), segment.encode())
+
+    def test_aliases(self):
+        self.assertEqual(vs.as_segment("СКБ"), "СБ")
+        self.assertEqual(vs.as_segment("нет пина"), "Без сегмента")
+        self.assertEqual(vs.as_segment("Нет Пина"), "Без сегмента")
+        self.assertEqual(vs.as_segment("ММБ"), "ММБ")
+        self.assertIsNone(vs.as_segment(None))
+
+    def test_written_label_wins_over_aliased_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = SheetStore(Path(folder))
+            labels = ";".join(vs.LABELS_COLUMNS) + "\nсегмент;СКБ;Старая\nсегмент;СБ;Новая\n"
+            result = store.import_sheets([store.stage(name, [body]) for name, body in (
+                ("АБМ.csv", fragment_rows(("a", 5, "x", "П"))), ("Справочник АБМ.csv", DICTIONARY), ("labels.csv", labels.encode()))])
+            self.assertEqual(result["rejected"], [], "два написания одного сегмента не дают повтор подписи")
+
+
+class IncidentExportTest(unittest.TestCase):
+    """Колонки выгрузки аварий и скрытие каналов АМ."""
+
+    HEADER = "BRIEF_NAME;brief_description;description;real_beginning;real_end;Процент_влияния;functional_impact;chn_BRIEF_NAME;event_type"
+
+    def rows(self, *channels):
+        return "\n".join([self.HEADER, *(f"{channel};Кратко;Длинно;2026-08-01 10:00;2026-08-01 11:00;12;Ф;К;Т" for channel in channels)]).encode() + b"\n"
+
+    def incidents(self, body):
+        with tempfile.TemporaryDirectory() as folder:
+            store = SheetStore(Path(folder))
+            store.import_sheets([store.stage(name, [content]) for name, content in (
+                ("АБМ.csv", fragment_rows(("a", 5, "x", "П"))), ("Справочник АБМ.csv", DICTIONARY), ("incidents.csv", body))])
+            manifest = json.loads((store.data_dir / "manifest.json").read_text(encoding="utf-8"))
+            name = next(file["name"] for file in manifest["files"] if file["role"] == "reference")
+            return json.loads((store.data_dir / name).read_text(encoding="utf-8"))["incidents"]
+
+    def test_export_columns_are_read(self):
+        [incident] = self.incidents(self.rows("НИБ"))
+        self.assertEqual((incident["channel"], incident["description"], incident["effect"]), ("НИБ", "Кратко", 0.12))
+        self.assertEqual(incident["started_at"], "2026-08-01T10:00:00")
+
+    def test_am_channels_are_hidden(self):
+        """Кириллица, латиница и смесь раскладок; АБМ начинается с других букв и остаётся."""
+        shown = self.incidents(self.rows("АМ", "АМ Дебет", "AM", "AMS", "АM", "АБМ", "НИБ", "ам"))
+        self.assertEqual([incident["channel"] for incident in shown], ["АБМ", "НИБ", "ам"])
+
+    def test_broken_hidden_row_does_not_block(self):
+        body = self.rows("НИБ") + "АМ;Кратко;;битая дата;;xx;;;\n".encode()
+        self.assertEqual(len(self.incidents(body)), 1)
+
+
+class FragmentTest(unittest.TestCase):
+    """Новый фрагмент заменяет строки совпавшего VOC_CCODE; разбор и хранилище — один контракт."""
+
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.root = Path(workspace.name)
+        self.folder = self.root / "csv"
+        self.folder.mkdir()
+        self.put("Справочник АБМ.csv", DICTIONARY)
+
+    def put(self, name, body):
+        (self.folder / name).write_bytes(body)
+
+    def load(self, **options):
+        return vs.load(self.folder, local=True, **options)
+
+    def comments(self, extract):
+        return {rating.voc_ccode: rating.client_comment for rating in extract.ratings}
+
+    def test_new_fragment_wins_for_code_and_keeps_the_rest(self):
+        self.put("АБМ__2026-10.csv", fragment_rows(("a", 1, "старый", "П1"), ("a", 1, "старый", "П2"), ("b", 2, "b-старый", "П3")))
+        self.put("АБМ__2026-11.csv", fragment_rows(("a", 5, "новый", "П4"), ("c", 4, "c-новый", "П5")))
+        extract = self.load()
+        self.assertEqual(self.comments(extract), {"a": "новый", "b": "b-старый", "c": "c-новый"})
+        fact = next(rating for rating in extract.ratings if rating.voc_ccode == "a")
+        self.assertEqual(fact.mark, 5)
+        # Метки старой версии уходят вместе с ней, а не объединяются с новой.
+        self.assertEqual([annotation[2] for annotation in fact.annotations], ["П4"])
+        self.assertIn("import-fragments-overlap", extract.import_warnings)
+        self.assertEqual(extract.resolved_conflicts, 0)
+        self.assertEqual(extract.dropped_fragments, [])
+
+    def test_newest_wins_across_a_gap_in_the_chain(self):
+        self.put("АБМ__1.csv", fragment_rows(("a", 1, "первая", "П")))
+        self.put("АБМ__2.csv", fragment_rows(("b", 2, "вторая", "П")))
+        self.put("АБМ__3.csv", fragment_rows(("a", 5, "третья", "П")))
+        self.assertEqual(self.comments(self.load()), {"a": "третья", "b": "вторая"})
+
+    def test_conflict_with_old_mark_no_longer_blocks_but_inside_one_file_still_does(self):
+        self.put("АБМ__1.csv", fragment_rows(("a", 1, "x", "П")))
+        self.put("АБМ__2.csv", fragment_rows(("a", 5, "x", "П")))
+        self.assertEqual(self.load().ratings[0].mark, 5)
+        self.put("АБМ__2.csv", fragment_rows(("a", 5, "x", "П"), ("a", 4, "x", "П")))
+        with self.assertRaisesRegex(vs.SchemaError, "duplicate-fact-conflict"):
+            self.load()
+
+    def test_blank_mark_does_not_erase_filled_one(self):
+        self.put("АБМ__1.csv", fragment_rows(("a", 3, "заполненная", "П")))
+        self.put("АБМ__2.csv", fragment_rows(("a", "", "пустая", "П"), ("b", 5, "b", "П")))
+        extract = self.load()
+        self.assertEqual(self.comments(extract), {"a": "заполненная", "b": "b"})
+        self.assertNotIn("import-fragments-overlap", extract.import_warnings)
+
+    def test_other_sheet_is_not_an_overlap(self):
+        self.put("АБМ.csv", fragment_rows(("a", 3, "x", "П")))
+        self.put("Другой.csv", fragment_rows(("a", 3, "x", "П")))
+        with self.assertRaisesRegex(vs.SchemaError, "duplicate-fact-conflict"):
+            self.load()
+
+    def test_fully_replaced_fragment_is_reported(self):
+        self.put("АБМ__1.csv", fragment_rows(("a", 1, "x", "П"), ("b", "", "пустая", "П")))
+        self.put("АБМ__2.csv", fragment_rows(("a", 5, "y", "П")))
+        sheets = csv_workbook.directory_sheets(self.folder)
+        extract = self.load()
+        self.assertEqual([sheets[position][1].name for position in extract.dropped_fragments], ["АБМ__1.csv"])
+
+    def test_newest_fragment_is_never_reported_as_replaced(self):
+        self.put("АБМ__1.csv", fragment_rows(("a", 1, "x", "П")))
+        self.put("АБМ__2.csv", fragment_rows(("b", "", "пустая", "П")))
+        self.assertEqual(self.load().dropped_fragments, [])
+
+    def test_directory_order_ignores_service_duplicates_and_noise(self):
+        self.put("Справочник АБМ__старый.csv", DICTIONARY)
+        self.put("АБМ__2.csv", fragment_rows(("a", 5, "x", "П")))
+        self.put("АБМ__10.csv", fragment_rows(("b", 5, "x", "П")))
+        self.put("~$АБМ.csv", b"")
+        self.put("заметка.txt", b"")
+        names = [path.name for _, path in csv_workbook.directory_sheets(self.folder)]
+        self.assertEqual(names, ["АБМ__10.csv", "АБМ__2.csv", "Справочник АБМ__старый.csv"])
+
+    def test_cache_key_follows_fragments(self):
+        cache = self.root / "cache"
+        self.put("АБМ__1.csv", fragment_rows(("a", 1, "первая", "П")))
+        self.put("АБМ__2.csv", fragment_rows(("a", 5, "вторая", "П")))
+        def parsed():
+            with patch.object(vs, "read_extract", side_effect=vs.read_extract) as parse:
+                return self.comments(self.load(cache_dir=cache)), parse.call_count
+        self.assertEqual(parsed(), ({"a": "вторая"}, 1))
+        self.assertEqual(parsed(), ({"a": "вторая"}, 0))
+        # Те же байты с другими метками — другой порядок и другой результат.
+        (self.folder / "АБМ__1.csv").rename(self.folder / "АБМ__3.csv")
+        self.assertEqual(parsed(), ({"a": "первая"}, 1))
+        self.put("АБМ__4.csv", fragment_rows(("a", 2, "четвёртая", "П")))
+        self.assertEqual(parsed(), ({"a": "четвёртая"}, 1))
+        (self.folder / "АБМ__4.csv").unlink()
+        self.assertEqual(parsed(), ({"a": "первая"}, 1))
+
+    def test_cache_hit_keeps_decimal_cells(self):
+        cache = self.root / "cache"
+        self.put("АБМ.csv", fragment_rows(("a", 5, "x", "П")))
+        self.put("plan.csv", ";".join(vs.PLAN_COLUMNS).encode() + "\nАБМ;;2026-08-01;2026-08-31;4,25;4,85\n".encode())
+        first = self.load(cache_dir=cache)
+        with patch.object(vs, "read_extract", side_effect=AssertionError("книга разобрана повторно")):
+            second = self.load(cache_dir=cache)
+        self.assertEqual(second, first)
+        self.assertIsInstance(second.plan[0].maximum, CsvNumber)
+        self.assertEqual((float(second.plan[0].maximum), str(second.plan[0].maximum)), (4.85, "4,85"))
+
+    # ── хранилище приложения ───────────────────────────────────────────
+
+    def store_with(self, *files):
+        store = SheetStore(self.root / "store")
+        result = store.import_sheets([store.stage(name, [body]) for name, body in (("Справочник АБМ.csv", DICTIONARY), *files)])
+        return store, result
+
+    def ratings(self, store):
+        manifest = json.loads((store.data_dir / "manifest.json").read_text(encoding="utf-8"))
+        name = next(file["name"] for file in manifest["files"] if file["role"] == "ratings")
+        return {row["voc_ccode"]: row["mark"] for row in json.loads((store.data_dir / name).read_text(encoding="utf-8"))}
+
+    def test_store_appends_and_new_upload_wins_regardless_of_label(self):
+        store, _ = self.store_with(("АБМ__2026-11.csv", fragment_rows(("a", 1, "x", "П"), ("b", 2, "x", "П"))))
+        result = store.import_sheets([store.stage("АБМ__2026-01.csv", [fragment_rows(("a", 5, "x", "П"))])])
+        self.assertEqual(self.ratings(store), {"a": 5, "b": 2})
+        self.assertIn("import-fragments-overlap", [warning["code"] for warning in result["warnings"]])
+        sheet = next(sheet for sheet in result["sheets"] if sheet["name"] == "АБМ")
+        self.assertEqual(sheet["fragments"], 2)
+        self.assertEqual(len(result["sheets"]), 2)
+
+    def test_repeat_of_whole_file_leaves_one_copy(self):
+        body = fragment_rows(("a", 1, "x", "П"), ("b", 2, "x", "П"))
+        store, _ = self.store_with(("АБМ.csv", body))
+        before = len(list(store.sheets_dir.glob("*.csv")))
+        for _ in range(3):
+            result = store.import_sheets([store.stage("АБМ.csv", [body])])
+        self.assertEqual(next(sheet for sheet in result["sheets"] if sheet["name"] == "АБМ")["fragments"], 1)
+        self.assertEqual(len(list(store.sheets_dir.glob("*.csv"))), before)
+        self.assertEqual(self.ratings(store), {"a": 1, "b": 2})
+
+    def test_store_drops_exactly_the_replaced_fragment(self):
+        store, _ = self.store_with(("АБМ__1.csv", fragment_rows(("a", 1, "x", "П"))),
+                                   ("АБМ__2.csv", fragment_rows(("b", 2, "x", "П"))))
+        store.import_sheets([store.stage("АБМ__3.csv", [fragment_rows(("a", 5, "x", "П"))])])
+        self.assertEqual([entry["label"] for entry in store.sheets() if entry["name"] == "АБМ"], ["2", "3"])
+        self.assertEqual(len(list(store.sheets_dir.glob("*.csv"))), 3)
+        self.assertEqual(self.ratings(store), {"a": 5, "b": 2})
+
+    def confluence_sync(self, store, *files):
+        client = Confluence(self.root, store=store, fixed_url="https://wiki.invalid/page")
+        bodies = dict(files)
+        with patch.object(client, "_stream", side_effect=lambda name: [bodies[name]]):
+            return client._import([(name, name) for name in bodies])
+
+    def test_confluence_version_replaces_its_own_part(self):
+        store = SheetStore(self.root / "store")
+        self.confluence_sync(store, ("Справочник АБМ.csv", DICTIONARY), ("АБМ.csv", fragment_rows(("a", 1, "x", "П"), ("b", 2, "x", "П"))))
+        self.confluence_sync(store, ("АБМ.csv", fragment_rows(("a", 5, "x", "П"))))
+        self.assertEqual(self.ratings(store), {"a": 5})
+        self.assertEqual(len([entry for entry in store.sheets() if entry["name"] == "АБМ"]), 1)
+
+    def test_confluence_label_decides_which_part_is_newer(self):
+        store = SheetStore(self.root / "store")
+        self.confluence_sync(store, ("Справочник АБМ.csv", DICTIONARY), ("АБМ__2026-10.csv", fragment_rows(("a", 1, "октябрь", "П"))),
+                             ("АБМ__2026-11.csv", fragment_rows(("a", 5, "ноябрь", "П"))))
+        # Правка октября и догрузка задним числом не перекрывают ноябрь.
+        self.confluence_sync(store, ("АБМ__2026-10.csv", fragment_rows(("a", 2, "октябрь", "П"), ("b", 3, "x", "П"))))
+        self.confluence_sync(store, ("АБМ__2026-09.csv", fragment_rows(("a", 4, "сентябрь", "П"))))
+        self.assertEqual(self.ratings(store), {"a": 5, "b": 3})
+        self.assertEqual([entry["label"] for entry in store.sheets() if entry["name"] == "АБМ"], ["2026-10", "2026-11"])
+
+    def test_one_upload_orders_fragments_by_label_and_rejects_same_label(self):
+        store = SheetStore(self.root / "store")
+        store.import_sheets([store.stage(name, [body]) for name, body in (
+            ("АБМ__2.csv", fragment_rows(("a", 5, "x", "П"))), ("Справочник АБМ.csv", DICTIONARY),
+            ("АБМ__1.csv", fragment_rows(("a", 1, "x", "П"), ("b", 1, "x", "П"))))])
+        self.assertEqual(self.ratings(store), {"a": 5, "b": 1})
+        with self.assertRaises(ImportFailed):
+            SheetStore.check_names(["АБМ__1.csv", "АБМ__1.CSV"])
+        with self.assertRaises(ImportFailed):
+            SheetStore.check_names(["plan__1.csv", "plan__2.csv"])
+
+    def test_channel_order_survives_fragments(self):
+        other = fragment_rows(("n", 3, "x", "П")).replace("АБМ".encode(), "НИБ".encode())
+        store = SheetStore(self.root / "store")
+        store.import_sheets([store.stage(name, [body]) for name, body in (
+            ("АБМ.csv", fragment_rows(("a", 1, "x", "П"))), ("НИБ.csv", other),
+            ("Справочник АБМ.csv", DICTIONARY), ("Справочник НИБ.csv", DICTIONARY))])
+        store.import_sheets([store.stage("АБМ.csv", [fragment_rows(("a", 5, "x", "П"))])])
+        manifest = json.loads((store.data_dir / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["channels"], ["АБМ", "НИБ"])
+
+    def test_broken_fragment_keeps_dashboard_and_remove_takes_all_parts(self):
+        store, _ = self.store_with(("АБМ__1.csv", fragment_rows(("a", 1, "x", "П"), ("b", 2, "x", "П"))),
+                                   ("АБМ__2.csv", fragment_rows(("a", 5, "x", "П"))))
+        before = store.sheets()
+        with self.assertRaises(ImportFailed):
+            store.import_sheets([store.stage("АБМ__3.csv", [fragment_rows(("a", 9, "x", "П"))])])
+        self.assertEqual((store.sheets(), self.ratings(store)), (before, {"a": 5, "b": 2}))
+        other = fragment_rows(("z", 4, "x", "П")).replace("АБМ".encode(), "НИБ".encode())
+        store.import_sheets([store.stage("НИБ.csv", [other]), store.stage("Справочник НИБ.csv", [DICTIONARY])])
+        result = store.remove_sheet("АБМ")
+        self.assertNotIn("АБМ", [sheet["name"] for sheet in result["sheets"]])
+        self.assertEqual(self.ratings(store), {"z": 4})
+
+
 class StoreTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -164,7 +620,7 @@ class StoreTest(unittest.TestCase):
         """Служебный лист с другим регистром — подсказка про имя файла, а не «нет колонок» листа оценок."""
         for name, expected in (("PLAN.csv", "plan.csv"), ("справочник АБМ.csv", "Справочник АБМ.csv")):
             with self.subTest(name=name), self.assertRaises(ImportFailed) as failure:
-                SheetStore.check_names([name])
+                self.store.import_sheets([self.store.stage(name, [b"x\n"])])
             self.assertEqual(failure.exception.errors[0]["code"], "sheet-name")
             self.assertIn(f"«{expected}»", failure.exception.errors[0]["hint"])
         SheetStore.check_names(["plan.csv", "Справочник АБМ.csv", "АБМ.csv"])

@@ -236,10 +236,6 @@ def break_incident_effect_over(extract):
     extract.incidents[0] = replace(extract.incidents[0], effect=150)
 
 
-def break_incident_effect_negative(extract):
-    extract.incidents[0] = replace(extract.incidents[0], effect=-0.1)
-
-
 def break_incident_effect_text(extract):
     extract.incidents[0] = replace(extract.incidents[0], effect="12%")
 
@@ -448,7 +444,6 @@ CASES = [
     ("incident-rows", break_incident_missing_end),
     ("incident-rows", break_incident_reversed_interval),
     ("incident-rows", break_incident_effect_over),
-    ("incident-rows", break_incident_effect_negative),
     ("incident-rows", break_incident_effect_text),
     ("voc-anchor", break_voc_anchor_mean),
     ("voc-anchor", break_voc_anchor_count),
@@ -542,8 +537,8 @@ def check_share_digits(run: Run, extract: vs.Extract) -> None:
 def check_event_values(run: Run, extract: vs.Extract) -> None:
     """Корректные формы раскаток и аварий проходят: эффект долей и процентами, пустой канал (R-39)."""
     run.expect(
-        [vs.incident_effect(value) for value in (0, 0.12, 1, 12, 100, 12.5)] == [0.0, 0.12, 1.0, 0.12, 1.0, 0.125],
-        "эффект аварии: доля 0…1 остаётся долей, проценты >1…100 приводятся к доле",
+        [vs.incident_effect(value) for value in (0, 0.12, 1, 12, 100, 12.5, -0.1, -150)] == [0.0, 0.12, 1.0, 0.12, 1.0, 0.125, 0.0, 0.0],
+        "эффект аварии: доля 0…1 остаётся долей, проценты >1…100 приводятся к доле, отрицательный — ноль",
     )
     run.expect(
         [vs.rollout_users(value) for value in (1, 10000, 10000.0)] == [1, 10000, 10000]

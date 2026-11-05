@@ -50,6 +50,14 @@
   background: repeating-linear-gradient(90deg, var(--tone) 0 var(--space-1), transparent var(--space-1) var(--space-2));
 }
 
+/* Столбик урона (J-86): форма столбика графика, тот же тон */
+.legend-item__bar {
+  width: var(--space-1);
+  height: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(var(--tone), transparent);
+}
+
 .legend-item__band {
   width: var(--space-4);
   height: var(--space-2);
