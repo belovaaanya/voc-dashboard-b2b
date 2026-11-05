@@ -226,7 +226,7 @@ class ConfluenceTest(unittest.TestCase):
         self.assertEqual(store.imported, [[("АБМ.csv", b"a;b\n")]])
         state = client.describe()
         self.assertEqual((state["state"], state["revision"], state["enabled"]), ("ok", 1, True))
-        self.assertNotIn("secret", (self.dir / "confluence.json").read_text())
+        self.assertNotIn("secret", (self.dir / "confluence.json").read_text(encoding="utf-8"))
         self.assertNotIn("secret", json.dumps(state))
 
     def test_only_changed_attachments_are_downloaded(self):
@@ -309,7 +309,7 @@ class ConfluenceTest(unittest.TestCase):
         (self.dir / "confluence.json").write_text(json.dumps({"url": self.PAGE, "login": "me@bank", "token": "secret", "enabled": True}))
         client = Confluence(self.dir, fixed_url="")
         self.assertEqual(client.settings(), {"url": self.PAGE, "enabled": True})
-        self.assertNotIn("secret", (self.dir / "confluence.json").read_text())
+        self.assertNotIn("secret", (self.dir / "confluence.json").read_text(encoding="utf-8"))
 
     def test_off_without_a_link(self):
         client = Confluence(self.dir, fixed_url="")
