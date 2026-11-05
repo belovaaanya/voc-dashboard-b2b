@@ -14,7 +14,7 @@ function matchesFilters(row, state, dimensions, reference) {
 }
 
 /* Тот же срез — тот же массив: кэши блоков по срезу переживают перерисовку */
-const slices = recentCache(4 * 8);
+const slices = recentCache(4 * 12);
 const canonical = (dimension) => DIMENSIONS.find(({ key }) => key === dimension.key)?.values === dimension.values;
 
 function sliceRows(rows, state, period, dimensions, reference) {
@@ -43,7 +43,7 @@ function selectedPeriod(overrides, globalPeriod) {
 }
 
 export function createSelector({ rows, state, period: globalPeriod, dimensions, reference }) {
-  return (overrides = {}) => {
+  const select = (overrides = {}) => {
     const period = selectedPeriod(overrides, globalPeriod);
     const previous = previousPeriod(period);
     const selectedState = { ...state, ...overrides, from: period.from, to: period.to };
@@ -56,4 +56,10 @@ export function createSelector({ rows, state, period: globalPeriod, dimensions, 
       previousPeriod: previous,
     };
   };
+  /* J-100: только оценки окна, без прошлого периода: тренд карточек не платит за лишний проход */
+  select.range = ({ from, to, filters = state.filters }) => {
+    const selectedState = { ...state, filters, from, to };
+    return sliceRows(dashboardRows(rows, selectedState, reference), selectedState, { from, to }, dimensions, reference);
+  };
+  return select;
 }

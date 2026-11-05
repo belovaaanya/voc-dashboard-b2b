@@ -36,8 +36,8 @@
 
 @font-face {
   font-family: "Styrene Headings";
-  src: local("Styrene B LC Regular"), local("StyreneBLC-Regular");
-  font-weight: 400;
+  src: local("Styrene B LC Light"), local("StyreneBLC-Light");
+  font-weight: 300;
 }
 
 /* Ширина Manrope и Arial на тексте дашборда совпадает: запасной гарнитуре нужны только вертикальные метрики */
@@ -119,7 +119,7 @@
   --type-display: 300 96px/1 var(--font-numbers);
   --type-value: 300 48px/1 var(--font-numbers);
   --type-value-sm: 300 28px/1.1 var(--font-numbers);
-  --type-title: 400 14px/1.4 var(--font-headings);
+  --type-title: 300 14px/1.4 var(--font-headings);
   --type-text: 400 14px/1.4 var(--font-sans);
   --type-text-strong: 500 14px/1.4 var(--font-sans);
   --type-caption: 400 12px/1.4 var(--font-sans);
@@ -233,6 +233,10 @@
   --plan-glow-strong: 40%;
   --plan-glow-rim-soft: 60%;
   --plan-glow-rim-strong: 90%;
+  /* J-101: наведённая цветная карточка — тот же тон плотнее и шире, а не белая рамка */
+  --plan-glow-hover: 56%;
+  --plan-glow-rim-hover: 100%;
+  --plan-glow-shape-hover: ellipse 90% 110% at 100% 0;
   /* В плане — нейтральная стеклянная текстура: мягкий светлый градиент поверх поверхности (белый 5 %, не цвет тона) */
   --plan-wash-neutral: linear-gradient(160deg, rgba(255, 255, 255, 0.05), transparent 55%);
   /* Pill тона (J-15, Figma 3204:2734): прозрачный центр, тон к краю; радиусы — доли ширины и высоты, градиент — в indicators.css */
@@ -261,6 +265,12 @@
   --legend-marker-size: 20px;
   --sparkline-width: 91px;
   --sparkline-height: 28px;
+  /* J-100: тренд карточки канала — та же пропорция, карточка крупнее */
+  --sparkline-width-lg: 130px;
+  --sparkline-height-lg: 40px;
+  /* Узкая плитка сегмента: линия в строке дельты */
+  --sparkline-width-sm: 64px;
+  --sparkline-height-sm: 20px;
   --sparkline-stroke: 1.5px;
   --sparkline-fill-opacity: 0.24;
 

@@ -8,6 +8,9 @@
   Заголовок ставит сама карточка: он обязан называть тот же срез, который
   показан числом. «VOC канала» над значением одного сегмента — то же
   противоречие интерфейса самому себе, от которого защищает D-22.
+
+  J-95: выбран один сегмент — карточка, как и соседние сегменты, считает срез без
+  него и серая (metrics.css): клик по сегменту не меняет число канала.
 */
 
 import { EMPTY } from '../block.js';
@@ -16,6 +19,8 @@ import { appendAll, element } from '../dom.js';
 import { formatVoc } from '../format.js';
 import { voc, vocDelta } from '../metrics.js';
 import { planForSlice } from '../plan.js';
+import { withFilter } from '../url-state.js';
+import { trendNode, trendSeries } from './voc-trend.js';
 import {
   badgeNode,
   countNode,
@@ -47,8 +52,16 @@ function emptyCaption() {
   return row;
 }
 
+/** J-95: один выбранный сегмент не сужает карточку канала; два и больше — срез фильтра, сегмент-кнопки при этом не нажаты. */
+function channelView({ slice, previousSlice, state, select }) {
+  if (state.filters?.segment?.length !== 1) return { rows: slice, previous: previousSlice, state };
+  const filters = withFilter(state.filters, 'segment', []);
+  return { ...select({ filters }), state: { ...state, filters } };
+}
+
 export function renderVocChannel(block, context) {
-  const { slice, previousSlice, state, period, reference, label, dimensions } = context;
+  const { period, reference, label, dimensions } = context;
+  const { rows: slice, previous: previousSlice, state } = channelView(context);
 
   const title = titleOf(state, dimensions, label);
   block.setTitle(title.text, title.full);
@@ -70,8 +83,11 @@ export function renderVocChannel(block, context) {
   block.setHead({ note: badgeNode(value, plan) });
 
   /* J-65: значение и его подпись — одной группой у низа карточки; дельта первой в строке под числом; без сравнения её нет, а пустая строка держит высоту — число не прыгает (B-07) */
-  const caption = metaRowNode(deltaNode(vocDelta(slice, previousSlice), { className: 'metric__lead', large: true }), planCaptionNode(plan), countNode(slice.length), sufficiencyNode(slice))
+  const caption = metaRowNode(deltaNode(vocDelta(slice, previousSlice), { className: 'metric__lead', large: true }), planCaptionNode(plan), countNode(slice.length), sufficiencyNode(slice, { focusable: true }))
     ?? emptyCaption();
   const layout = element('div', 'metric metric--big');
-  block.setContent(appendAll(layout, valueNode(formatVoc(value), 'metric__value--big'), caption));
+  appendAll(layout, valueNode(formatVoc(value), 'metric__value--big'), caption);
+  const trend = trendSeries(context, state.filters);
+  if (trend) layout.append(trendNode(trend, { focusable: true, large: true }));
+  block.setContent(layout);
 }

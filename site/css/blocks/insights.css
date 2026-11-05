@@ -47,18 +47,18 @@
   color: var(--color-text-strong);
 }
 
-/* J-58: выбранный чип — светлая заливка и тёмный текст, а не только рамка: отличим от соседних с первого взгляда */
+/* J-98: выбранный чип — как выбранный таб: подложка, рамка и акцентный текст, без белой заливки (была J-58) */
 .insight-kind[aria-pressed='true'],
 .insight-kind[aria-pressed='true']:hover,
 .insight-kind[aria-pressed='true']:focus-visible {
-  border-color: var(--color-text-strong);
-  background: var(--color-text-strong);
-  color: var(--color-on-accent);
+  border-color: var(--color-border-strong);
+  background: var(--tab-active-surface);
+  color: var(--color-text-strong);
   font: var(--type-caption-strong);
 }
 
 .insight-kind[aria-pressed='true'] .insight-kind__count {
-  color: var(--color-on-accent);
+  color: var(--color-text-secondary);
   font: var(--type-caption);
 }
 

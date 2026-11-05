@@ -97,6 +97,15 @@ test('J-89 свечение угла у кольца: тон кольца, по�
   assert.doesNotMatch(withoutMasks, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i, 'в правилах свечения нет литералов цвета');
 });
 
+test('J-101 наведение на цветную карточку — в её тоне, в плане — обычное', () => {
+  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  const rule = css.match(/\.card--metric-segment\[data-plan-glow\]:not\(\[data-plan-glow='in'\]\):not\(:has\(\.state\)\):has\(\.metric__toggle:hover, \.metric__toggle:focus-visible\)\s*\{([^}]*)\}/);
+  assert.ok(rule, 'правило наведения найдено и исключает «в плане» и служебное состояние');
+  assert.match(rule[1], /--plan-glow:\s*var\(--plan-glow-hover\)/);
+  assert.match(rule[1], /border-color:\s*color-mix\(in srgb, var\(--plan-tone\)/, 'рамка тона, а не белая');
+  assert.doesNotMatch(rule[1], /background/, 'серый подсвет фона остаётся от общего правила');
+});
+
 test('J-67 сила отклонения названа словом в кольце (D-26)', async () => {
   const { planDotNode } = await import('../site/js/blocks/metric-card.js');
   assert.equal(planDotNode(4.69, PLAN).getAttribute('aria-label'), 'Сильно ниже плана');

@@ -201,13 +201,19 @@ export function countAxis(maxCount, steps = 2) {
   return { max: step * steps, ticks: Array.from({ length: steps + 1 }, (_, index) => index * step) };
 }
 
-/* J-86: шкала урона — в баллах VOC, шаг «круглый» и не мельче показанной сотой */
+/*
+  J-86: шаг шкалы урона — в баллах VOC, «круглый» и не мельче показанной сотой.
+  J-97: верх шкалы — сам максимум, а не следующий круглый шаг: разница столбиков занимает всю высоту.
+  Основание остаётся нулём, высоты столбиков пропорциональны урону. Отметки — круглые значения не выше максимума
+*/
 export function damageAxis(maxDamage, steps = 2) {
-  const need = Math.max(Number(maxDamage) || 0, 0.01) / steps;
+  const peak = Math.max(Number(maxDamage) || 0, 0.01);
+  const need = peak / steps;
   const power = 10 ** Math.floor(Math.log10(need));
   const step = [1, 2, 2.5, 5, 10].map((factor) => factor * power).find((candidate) => candidate >= need * (1 - 1e-9));
   const shown = Math.max(Math.ceil(step * 100 - 1e-9) / 100, 0.01);
-  return { max: shown * steps, ticks: Array.from({ length: steps + 1 }, (_, index) => index * shown) };
+  const ticks = Array.from({ length: steps + 1 }, (_, index) => index * shown).filter((tick) => tick <= peak + 1e-9);
+  return { max: peak, ticks };
 }
 
 /*

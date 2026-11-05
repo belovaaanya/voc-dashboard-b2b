@@ -251,6 +251,11 @@
   fill: var(--color-negative);
 }
 
+/* J-97: в режиме урона линия VOC — фон: её значения серые, плана и его тонов нет */
+.chart--damage .chart-point-label--default {
+  fill: var(--color-neutral);
+}
+
 .chart-point.is-hovered,
 .chart-point:focus-visible {
   stroke: var(--color-text-strong);

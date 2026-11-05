@@ -11,8 +11,10 @@
 
 import { badge } from '../components/badge.js';
 import { delta } from '../components/delta.js';
+import { hoverTooltip } from '../components/hover-tooltip.js';
 import { statusDot } from '../components/status-dot.js';
 import { element } from '../dom.js';
+import { icon } from '../icons.js';
 import {
   formatCount,
   formatDelta,
@@ -133,18 +135,23 @@ export function countNode(count) {
   return element('span', 'metric__meta', `${formatCount(count)} ${pluralRatings(count)}`);
 }
 
-/** Пометка недостаточной выборки (D-25): объём оценок уже стоит в карточке, порог — в подсказке. */
-export function sufficiencyNode(ratings) {
+/**
+ * Пометка недостаточной выборки (D-25): серая иконка, слова и порог — в подсказке (J-94).
+ * Внутри кнопки карточки иконка не получает фокус: кнопка сама называет пометку в доступном имени.
+ */
+export function sufficiencyNode(ratings, { focusable = false } = {}) {
   const sample = sampleSufficiency(ratings);
   if (sample.n === 0 || sample.sufficient) return null;
 
-  const warning = element('span', 'metric__warning', nowrap('Мало оценок'));
-  warning.title = `Меньше ${formatCount(sample.minimumRatings)} оценок за период`;
+  const threshold = `Меньше ${formatCount(sample.minimumRatings)} оценок за период`;
+  const warning = element('span', 'metric__warning');
+  warning.dataset.threshold = threshold;
+  warning.setAttribute('role', 'img');
+  warning.setAttribute('aria-label', 'Мало оценок');
+  if (focusable) warning.setAttribute('tabindex', '0');
+  warning.append(icon('alert', 'metric__warning-icon'));
+  hoverTooltip(warning, ['Мало оценок', threshold]);
   return warning;
-}
-
-function nowrap(text) {
-  return text.replaceAll(' ', '\u00a0');
 }
 
 /* Согласование числительного: «1 оценка», «2 оценки», «5 оценок» */

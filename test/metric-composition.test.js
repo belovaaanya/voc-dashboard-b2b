@@ -61,20 +61,18 @@ test('J-65 малая выборка: число с дельтой, под ни�
 test('J-65 без предыдущего периода слот дельты рядом с числом остаётся пустым (B-07)', () => {
   const [figure, caption] = renderSegment(ratingsWithMarks(Array(420).fill(5)), []);
   assert.deepEqual(figure, ['metric__figure', 'metric__value', 'metric__lead']);
-  assert.deepEqual(caption, ['metric__caption', 'metric__meta', 'metric__warning']);
+  assert.deepEqual(caption, ['metric__caption', 'metric__meta']);
 });
 
-test('J-66 строка пометки есть и без малой выборки — пустая и скрытая: подписи трёх сегментов одной высоты (B-08)', async () => {
+test('J-94 без малой выборки пометки нет; подпись всегда в одну строку, содержимое у нижнего края (B-08)', async () => {
   let content = null;
   const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
   vocSegment(0)(block, { segments: ['ММБ'], state: { filters: {} }, label: (key, code) => code, select: () => ({ rows: ratingsWithMarks(Array(420).fill(5)), previous: [] }), setState() {} });
-  const warning = content.querySelector('.metric__warning');
-  assert.ok(classes(warning).includes('metric__warning--empty'));
-  assert.equal(warning.attributes['aria-hidden'], 'true');
-  assert.doesNotMatch(content.getAttribute('aria-label'), /Мало оценок/, 'скрытая строка не озвучивается');
+  assert.equal(content.querySelector('.metric__warning'), null);
+  assert.doesNotMatch(content.getAttribute('aria-label'), /Мало оценок/, 'нет пометки — нечего озвучивать');
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.match(css, /\.metric--segment\s*\{[^}]*justify-content:\s*flex-end/, 'содержимое сегмента прижато к низу');
-  assert.match(css, /\.metric__warning--empty\s*\{[^}]*visibility:\s*hidden/);
+  assert.doesNotMatch(css, /metric__warning--empty|flex-basis:\s*100%/, 'пометка не занимает отдельную строку: иначе содержимое отрывается от низа');
 });
 
 test('большая карточка: объём оценок не дублируется со счётчиком ниже', async () => {
@@ -118,11 +116,15 @@ test('слот marker шапки: точка перед заголовком, в
   assert.equal(marker.children.length, 0);
 });
 
-test('пометка выборки — «Мало оценок» без величины, объём — без переноса', async () => {
+test('J-94 пометка выборки — иконка с именем и подсказкой; фокус своя только вне кнопки; объём — без переноса', async () => {
   const { sufficiencyNode } = await import('../site/js/blocks/metric-card.js');
   const warning = sufficiencyNode(ratingsWithMarks([5, 4, 5]));
-  assert.equal(warning.textContent, 'Мало\u00a0оценок');
-  assert.match(warning.title, /420/);
+  assert.equal(warning.getAttribute('aria-label'), 'Мало оценок');
+  assert.equal(warning.getAttribute('role'), 'img');
+  assert.equal(warning.getAttribute('aria-description'), 'Мало оценок\nМеньше 420 оценок за период');
+  assert.equal(warning.textContent, '', 'видимого текста нет');
+  assert.equal(warning.getAttribute('tabindex'), null, 'внутри кнопки карточки фокуса нет');
+  assert.equal(sufficiencyNode(ratingsWithMarks([5, 4, 5]), { focusable: true }).getAttribute('tabindex'), '0');
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.match(css, /\.metric__caption > \*\s*\{[^}]*white-space:\s*nowrap/);
 });

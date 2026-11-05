@@ -15,7 +15,9 @@ const PARTS = [
   { status: IN_PLAN, caption: 'В плане' },
 ];
 const CENTER = 18;
-const RADIUS = 15;
+/* J-96: кольцо тонкое и касается края области рисования: поле до края карточки равно отступу, заданному в CSS */
+const STROKE = 1.8;
+const RADIUS = CENTER - STROKE / 2;
 /* Начало кольца — сверху; pathLength считает дуги в процентах */
 const FROM_TOP = 25;
 const GRADIENTS = { [BELOW_PLAN]: 'plan-days-below', [IN_PLAN]: 'plan-days-in' };

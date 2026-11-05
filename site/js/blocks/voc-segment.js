@@ -2,8 +2,8 @@
   Сегментная карточка: VOC сегмента, дельта, объём — и фильтр по сегменту
   по клику (P0 №7, D-31).
 
-  Композиция (J-65, J-66): заголовок и кольцо плана в шапке; внизу число с
-  дельтой рядом, под ним объём и строка пометки выборки.
+  Композиция (J-65, J-94): заголовок и кольцо плана в шапке; внизу число с
+  дельтой рядом, под ним объём и иконка пометки выборки.
   Планового бейджа в малой карточке нет — в макете коридор показан только у
   карточки канала. Геометрия наша (V-01…V-03).
 
@@ -19,6 +19,7 @@ import { voc, vocDelta } from '../metrics.js';
 import { withFilter } from '../url-state.js';
 import { planFor, planGlow } from '../plan.js';
 import { countNode, figureNode, leadNode, metaRowNode, sufficiencyNode, planDotNode } from './metric-card.js';
+import { trendDescription, trendNode, trendSeries } from './voc-trend.js';
 
 const SEGMENT = 'segment';
 
@@ -31,12 +32,6 @@ function setGlow(block, glow) {
   if (!card?.dataset) return;
   if (glow) card.dataset.planGlow = glow;
   else delete card.dataset.planGlow;
-}
-
-function emptyWarning() {
-  const line = element('span', 'metric__warning metric__warning--empty', '\u00a0');
-  line.setAttribute('aria-hidden', 'true');
-  return line;
 }
 
 /** Реестр держит по строке на карточку, а сегмент карточки — её порядковый номер в данных. */
@@ -93,11 +88,18 @@ function render(block, context, index) {
     });
   });
 
-  /* J-66: строка пометки есть у всех трёх карточек (пустая скрыта) — подписи одной высоты, числа на общей линии (B-08) */
+  /* J-94: пометка — иконка в строке объёма, отдельной строки нет: содержимое стоит у нижнего края, числа на общей линии (B-08) */
   const warning = sufficiencyNode(rows);
-  appendAll(toggle, figureNode(formatVoc(voc(rows)), leadNode(delta)), metaRowNode(countNode(rows.length), warning ?? emptyWarning()));
+  appendAll(toggle, figureNode(formatVoc(voc(rows)), leadNode(delta)), metaRowNode(countNode(rows.length), warning));
   /* aria-label кнопки заменяет её текст: пометку выборки screen reader иначе не услышит */
-  if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.title.toLowerCase()}`);
+  if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.dataset.threshold.toLowerCase()}`);
+
+  const dimension = context.dimensions?.find(({ key }) => key === SEGMENT);
+  const trend = dimension && trendSeries(context, withFilter(state.filters, SEGMENT, []), (row) => dimension.values(row, context.reference).includes(code));
+  if (trend) {
+    toggle.append(trendNode(trend));
+    toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. ${trendDescription(trend)}`);
+  }
 
   block.setContent(toggle);
   if (refocusCode === code) {

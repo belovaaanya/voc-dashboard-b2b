@@ -57,11 +57,12 @@ test('J-57 the tip SHOULD survive a repaint and stay out of the accessible name'
   assert.ok(stage.children.includes(tip()));
 });
 
-test('J-58/J-59 selected event chips are inverted and block titles are tighter', () => {
+test('J-98/J-59 selected event chips are calm like a selected tab and block titles are tighter', () => {
   const insights = readFileSync('site/css/blocks/insights.css', 'utf8');
   const pressed = insights.match(/\.insight-kind\[aria-pressed='true'\][^{]*\{([^}]*)\}/)[1];
-  assert.match(pressed, /background:\s*var\(--color-text-strong\)/);
-  assert.match(pressed, /color:\s*var\(--color-on-accent\)/);
+  assert.match(pressed, /background:\s*var\(--tab-active-surface\)/);
+  assert.match(pressed, /border-color:\s*var\(--color-border-strong\)/);
+  assert.doesNotMatch(pressed, /--color-on-accent/, 'белой заливки с тёмным текстом нет');
   const tracking = readFileSync('site/css/tokens.css', 'utf8').match(/--tracking-title:\s*([^;]+);/)[1];
   assert.ok(parseFloat(tracking) < 0.02, `разрядка заголовков ${tracking}`);
 });

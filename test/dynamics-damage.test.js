@@ -19,11 +19,14 @@ test('J-86 урон — VOC периода минус VOC с пятёрками 
   assert.deepEqual([empty.damage, empty.vocWithFives], [null, null], 'пустой интервал — нет урона, а не ноль');
 });
 
-test('J-86 шкала урона покрывает максимум и не мельче сотой', () => {
-  for (const peak of [0.001, 0.01, 0.033, 0.27, 1.4]) {
+test('J-86, J-97 шкала урона: верх — сам максимум, отметки круглые, не мельче сотой и не выше верха', () => {
+  for (const peak of [0.01, 0.014, 0.033, 0.27, 1.4]) {
     const { max, ticks } = damageAxis(peak);
-    assert.ok(max >= peak, `шкала ${max} покрывает ${peak}`);
-    assert.equal(ticks.length, 3);
+    assert.equal(max, peak, `верх шкалы — максимум ${peak}: самый высокий столбик занимает всю высоту`);
+    assert.equal(ticks[0], 0, 'основание — ноль');
+    assert.ok(ticks.length >= 2);
     assert.ok(ticks[1] >= 0.01);
+    assert.ok(ticks.at(-1) <= max + 1e-9, `отметка ${ticks.at(-1)} не выше верха ${max}`);
   }
+  assert.equal(damageAxis(0.001).max, 0.01, 'меньше сотой шкала не становится: иначе пустяк выглядел бы как большой урон');
 });

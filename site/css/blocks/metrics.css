@@ -61,13 +61,16 @@
   white-space: nowrap;
 }
 
-/*
-  Пометка выборки — текстом, а не цветом (D-25, D-26): светлее объёма и всегда
-  своей строкой — перенос посреди строки подписи поставил бы точку в начало строки
-*/
+/* J-94: пометка выборки — серая иконка в строке объёма; слова и порог — в подсказке, цвет смысла не несёт (D-25, D-26) */
 .metric__warning {
-  flex-basis: 100%;
-  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-self: center;
+  color: var(--color-neutral);
+}
+
+.metric__warning-icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
 }
 
 .metric__caption > * + .metric__meta::before {
@@ -76,6 +79,34 @@
   content: '·' / '';
   margin-inline-end: var(--space-2);
   color: var(--color-text-tertiary);
+}
+
+/*
+  J-100: тренд VOC — в правом верхнем углу содержимого, под кольцом или бейджем шапки, в стороне
+  от числа. Точка отсчёта — само содержимое: у тела карточки на время проявления есть transform
+*/
+.metric--big,
+.metric--segment {
+  position: relative;
+}
+
+.metric__trend {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+}
+
+/* Узкая плитка переносит дельту под число, и над числом линии негде встать: она уходит в строку дельты, к правому краю; над ней одна строка подписи и зазор */
+.metric--segment {
+  container: metric-segment / inline-size;
+}
+
+@container metric-segment (max-width: 179px) {
+  .metric__trend {
+    inset-block: auto calc(1lh + var(--space-2));
+    font: var(--type-caption);
+  }
 }
 
 /* ── Большая карточка (design-spec §3.1) ───────────────────────────── */
@@ -113,23 +144,11 @@
 
 /* ── Малая карточка (design-spec §3.2) ─────────────────────────────── */
 
-/*
-  J-66: содержимое сегмента прижато к низу. Строка «Мало оценок» есть у всех трёх
-  карточек — пустая скрыта, — поэтому подписи одной высоты и числа стоят на одной линии (B-08)
-*/
+/* J-66, J-94: содержимое сегмента прижато к нижнему краю; числа на одной линии — у подписей одна строка (B-08) */
 .metric--segment {
   flex: 1 1 auto;
   justify-content: flex-end;
   gap: var(--space-2);
-}
-
-.metric__warning--empty {
-  visibility: hidden;
-}
-
-/* Пустая карточка сегмента — та же линия: под строкой состояния место второй строки подписи */
-.card--metric-segment .state--empty.state--compact .state__title {
-  margin-block-end: 1lh;
 }
 
 /* Поле числа под весь диапазон 1,00–5,00: дельты трёх карточек стоят на одном отступе (J-17) */
@@ -143,13 +162,13 @@
 
 /*
   J-87: подписи слева, кольцо справа на всю высоту карточки, вровень с заголовком.
-  На самой узкой карточке (1200) заголовок и подписи до кольца не доходят
+  На самой узкой карточке (1200) заголовок и подписи до кольца не доходят.
+  J-96: поле кольца сверху, справа и снизу одно — поле карточки: кольцо стоит у нижнего правого
+  угла содержимого и выше него на шапку (строка --space-6 и зазор --space-3). Точка отсчёта — само
+  содержимое: у тела карточки на время проявления есть transform, от него кольцо меняло бы размер
 */
-.card--metric-plan-days {
-  position: relative;
-}
-
 .plan-days {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   align-items: flex-end;
@@ -158,16 +177,15 @@
 
 .plan-days__ring {
   position: absolute;
-  inset-block-start: 50%;
-  inset-inline-end: var(--space-6);
-  width: var(--plan-days-ring);
-  height: var(--plan-days-ring);
-  transform: translateY(-50%);
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  height: calc(100% + var(--space-6) + var(--space-3));
+  aspect-ratio: 1;
 }
 
 .plan-days__arc {
   fill: none;
-  stroke-width: 3.6;
+  stroke-width: 1.8;
 }
 
 .plan-days__arc--above { stroke: var(--color-positive); }
@@ -206,7 +224,7 @@
 .plan-days__figure {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .plan-days__count {
@@ -237,6 +255,11 @@
 
 .metric--tally .metric__value {
   font: var(--type-value-sm);
+}
+
+/* J-96: дельта у правого края плитки; не поместившись, уходит под число */
+.metric--tally .metric__figure {
+  justify-content: space-between;
 }
 
 /*
@@ -272,6 +295,8 @@
   --plan-tone: var(--color-positive);
   --plan-glow: var(--plan-glow-soft);
   --plan-glow-rim: var(--plan-glow-rim-soft);
+  --plan-shape: var(--plan-glow-shape);
+  --plan-rim-shape: var(--plan-glow-rim-shape);
   position: relative;
   isolation: isolate;
 }
@@ -298,17 +323,29 @@
 
 .card--metric-segment[data-plan-glow]:not(:has(.state))::before {
   inset: 0;
-  background: radial-gradient(var(--plan-glow-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow), transparent), transparent);
+  background: radial-gradient(var(--plan-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow), transparent), transparent);
 }
 
 /* Рамка тона гаснет от угла: кольцо-маска поверх обычной рамки карточки */
 .card--metric-segment[data-plan-glow]:not(:has(.state))::after {
   inset: calc(-1 * var(--hairline));
   padding: var(--hairline);
-  background: radial-gradient(var(--plan-glow-rim-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim), transparent), transparent);
+  background: radial-gradient(var(--plan-rim-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim), transparent), transparent);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/*
+  J-101: наведение и фокус на цветной карточке — в её тоне: свечение плотнее и шире, рамка тона;
+  серый подсвет наведения остаётся фоном карточки. В плане цвета нет — наведение обычное, белое
+*/
+.card--metric-segment[data-plan-glow]:not([data-plan-glow='in']):not(:has(.state)):has(.metric__toggle:hover, .metric__toggle:focus-visible) {
+  --plan-glow: var(--plan-glow-hover);
+  --plan-glow-rim: var(--plan-glow-rim-hover);
+  --plan-shape: var(--plan-glow-shape-hover);
+  --plan-rim-shape: var(--plan-glow-shape-hover);
+  border-color: color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim-soft), transparent);
 }
 
 /* В плане — без цвета: текстура вместо свечения, рамка карточки обычная */
@@ -373,5 +410,15 @@
 }
 
 .metrics-grid:has(.metric__toggle[aria-pressed='true']) .metric__toggle[aria-pressed='false']:not(:hover, :focus-visible) .metric__value {
+  color: var(--color-text-tertiary);
+}
+
+/* J-95: карточка канала при выбранном сегменте — как невыбранные сегменты: не кнопка, поэтому наведение её не проявляет */
+.metrics-grid:has(.metric__toggle[aria-pressed='true']) .card--metric-big {
+  filter: grayscale(1);
+}
+
+.metrics-grid:has(.metric__toggle[aria-pressed='true']) .card--metric-big .metric__value--big {
+  background: none;
   color: var(--color-text-tertiary);
 }

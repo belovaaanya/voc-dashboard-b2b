@@ -8,6 +8,9 @@
 /* Высоту верхней строки задают плитки метрик (D-55): длинный вывод прокручивается в своей карточке */
 .column--bounded > .card--summary .card__body {
   overflow-y: auto;
+  /* Поле прокрутки вмещает рамку наведения строки: иначе её срезал бы край области */
+  margin-inline: calc(-1 * (var(--space-2) + var(--divider-width)));
+  padding-inline: calc(var(--space-2) + var(--divider-width));
 }
 
 .summary-list {
@@ -22,7 +25,8 @@
   gap: var(--space-3);
   min-width: 0;
   min-height: var(--space-8);
-  /* J-63: рамка наведения не касается иконки и текста — поле как у строки ленты событий */
+  /* J-63: рамка наведения не касается иконки и текста; J-96: рамка выступает в поле карточки, иконка стоит по левому краю заголовка */
+  margin-inline: calc(-1 * (var(--space-2) + var(--divider-width)));
   padding: var(--space-1) var(--space-2);
   border: var(--divider-width) solid transparent;
   border-radius: var(--radius-control);

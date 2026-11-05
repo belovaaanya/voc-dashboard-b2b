@@ -244,7 +244,7 @@ function kindChips(block, context, counts) {
     chip.disabled = !pressed && count === 0;
     chip.append(element('span', 'insight-kind__label', label), element('span', 'insight-kind__count', formatCount(count)));
     chip.setAttribute('aria-label', `${label}, ${formatCount(count)} ${plural(count, ['событие', 'события', 'событий'])}`);
-    chip.addEventListener('click', () => {
+    chip.addEventListener('click', (event) => {
       const next = new Set(chosen);
       if (pressed) next.delete(value);
       else next.add(value);
@@ -252,6 +252,8 @@ function kindChips(block, context, counts) {
       /* Другой состав — другой список: читать его с начала */
       block.element.querySelector('.insight-list')?.scrollTo?.(0, 0);
       renderInsights(block, context);
+      /* J-98: фокус возвращается только клавиатуре (detail 0): после клика мышью кольцо фокуса на чипе читалось как жирная обводка */
+      if (event?.detail > 0) return;
       /* Снятый тип без событий становится недоступным: фокус — на первый доступный чип, а не на body */
       const again = block.element.querySelector(`.insight-kind[data-kind="${value}"]`);
       (again && !again.disabled ? again : [...block.element.querySelectorAll('.insight-kind')].find((node) => !node.disabled))?.focus?.();

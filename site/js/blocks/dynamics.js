@@ -31,8 +31,8 @@ const COUNT_CHAR_WIDTH = 7;
 const COUNT_AXIS_GAP = 8;
 /* Столбики занимают нижнюю треть: выше идёт линия VOC, и они не спорят с ней */
 const VOLUME_SHARE = 0.34;
-/* J-86: столбики урона — главный ряд режима, а линия VOC поверх них — фон */
-const DAMAGE_SHARE = 0.6;
+/* J-86, J-97: столбики урона — главный ряд режима: самый высокий занимает большую часть области, линия VOC поверх них — фон */
+const DAMAGE_SHARE = 0.8;
 const DAMAGE_CAPTION = 'Урон';
 const MODE_VOC = 'voc';
 const MODE_DAMAGE = 'damage';
@@ -558,7 +558,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
   tooltip.hidden = true;
   stage.querySelector('.chart-svg')?.remove();
   stage.prepend(svg);
-  if (!damageMode) placePointLabels(labels, current, currentPoints, plan, plot);
+  placePointLabels(labels, current, currentPoints, plan, plot);
   if (focused) svg.querySelector(`[data-focus-date="${focused}"]`)?.focus();
 }
 
