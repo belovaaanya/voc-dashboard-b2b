@@ -185,6 +185,32 @@ SHA-256 из релиза, приложение заменяется на мес
 
 Первая версия с обновлением ставится вручную — прежние сборки обновляться не умеют.
 
+### Когда релиз готов
+
+Push тега ещё не релиз. Релиз закончен, только когда выполнено всё:
+
+1. Workflow `Desktop app` собрал обе ОС, и релиз `desktop-vX.Y.Z` создан в
+   `voc-dashboard-releases`. Не дала машину macOS — собрать локально (см. выше).
+2. На [странице скачивания](https://belovaaanya.github.io/voc-dashboard-releases/)
+   показана «Версия X.Y.Z», а кнопки ведут на файлы этого релиза.
+3. Веб-дашборд обновлён: [артефакт](https://claude.ai/artifact/XjhB3hNjPvnXQ6ZF9zmiMr)
+   опубликован из того же коммита.
+
+Номер на странице вручную не меняется: страница читает последний релиз через API
+GitHub. Старый номер значит, что релиз не создан, а не что страницу забыли обновить.
+
+Сейчас две части этой цепочки не автоматические (проверено 05.11.2026):
+
+- **Секрета `RELEASES_TOKEN` нет**, поэтому задача `release` падает, хотя обе ОС
+  собраны. Релиз создают вручную из файлов сборки: `gh run download <id>`, затем
+  `gh release create desktop-vX.Y.Z VOC-Dashboard-macOS.dmg VOC-Dashboard-macOS.zip
+  VOC-Dashboard-Windows.zip --repo belovaaanya/voc-dashboard-releases --target main --latest`.
+  Правки `release-site/` при этом тоже переносятся в открытый репозиторий вручную.
+- **GitHub Pages в этом репозитории выключен**: он закрытый, workflow
+  `Deploy to GitHub Pages` падает на `configure-pages`, адрес из README отдаёт 404.
+  Веб-дашборд — артефакт. Его собирают из коммита на синтетике, отдельно от рабочей
+  копии: в `site/data/` после `start.sh` лежат реальные данные, публиковать их нельзя.
+
 ## Страница скачивания
 
 **https://belovaaanya.github.io/voc-dashboard-releases/** — Pages открытого
