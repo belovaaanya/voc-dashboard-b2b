@@ -6,15 +6,26 @@ import { rating } from './helpers/ratings.js';
 import { readState, toSearch } from '../site/js/url-state.js';
 
 const rows = [
-  rating({ voc_ccode: 'cash', operations: ['Выбор категории кэшбека'] }),
-  rating({ voc_ccode: 'mixed', operations: ['ВЫБОР  КАТЕГОРИИ КЭШБЕКА', 'Платёж'] }),
-  rating({ voc_ccode: 'old', appeal_date: '2026-04-05', operations: ['Выбор категории кэшбека'] }),
+  rating({ voc_ccode: 'cash', operations: ['Подтверждение категорий кэшбека'] }),
+  rating({ voc_ccode: 'mixed', operations: ['ПОДТВЕРЖДЕНИЕ  КАТЕГОРИЙ КЭШБЕКА', 'Платёж'] }),
+  rating({ voc_ccode: 'old', appeal_date: '2026-04-05', operations: ['Клиент подтвердил категории кэшбека (АБМ)'] }),
   rating({ voc_ccode: 'payment', operations: ['Платёж'] }),
   rating({ voc_ccode: 'payment-old', appeal_date: '2026-04-05', operations: ['Платёж'] }),
   rating({ voc_ccode: 'alias', operations: ['CASH-CODE'] }),
 ];
-const reference = { labels: { trigger: { 'CASH-CODE': 'Выбор категории кэшбека' } } };
+const reference = { labels: { trigger: { 'CASH-CODE': 'Подтверждение категорий кэшбека' } } };
 const period = { from: '2026-05-01', to: '2026-05-31' };
+test('J-103 галочка исключает оба названия из выгрузки, но не похожие триггеры', () => {
+  const kept = (operation) => createSelector({
+    rows: [rating({ operations: [operation] })], state: { includeCashback: false }, period, dimensions: DIMENSIONS,
+  })().rows.length;
+  assert.equal(kept('Подтверждение категорий кэшбека'), 0, 'НИБ');
+  assert.equal(kept('Клиент подтвердил категории кэшбека (АБМ)'), 0, 'АБМ');
+  assert.equal(kept('Клиент подтвердил категории кэшбека'), 1, 'название АБМ — целиком, со скобкой');
+  assert.equal(kept('Подтверждение категорий кэшбека повторно'), 1, 'совпадение точное, а не по части названия');
+  assert.equal(kept('Выбор категории кэшбека'), 1, 'прежнее название больше не исключается');
+  assert.equal(kept('Выбор кэшбека'), 1, 'другое действие со словом «кэшбек» остаётся');
+});
 test('J-21 disabling cashback removes whole ratings in current, previous and local periods', () => {
   const select = createSelector({ rows, state: { channel: 'АБМ', includeCashback: false }, period, dimensions: DIMENSIONS, reference });
   assert.deepEqual(select().rows.map(({ voc_ccode }) => voc_ccode), ['payment']);

@@ -1,6 +1,10 @@
-/** J-21: исключается целый факт, если хотя бы один триггер — выбор категории кэшбека. */
+/** J-21, J-103: исключается целый факт, если хотя бы один триггер — подтверждение категорий кэшбека. */
 const normalized = (value) => String(value ?? '').trim().toLocaleLowerCase('ru').replaceAll('ё', 'е').replace(/\s+/g, ' ');
-const CASHBACK_TRIGGER = normalized('Выбор категории кэшбека');
+/* Названия из выгрузки: в каждом канале своё. Похожие триггеры намеренно не входят */
+const CASHBACK_TRIGGERS = new Set([
+  'Подтверждение категорий кэшбека', // НИБ
+  'Клиент подтвердил категории кэшбека (АБМ)',
+].map(normalized));
 const cache = new WeakMap();
 
 export function dashboardRows(rows, state, reference) {
@@ -8,7 +12,7 @@ export function dashboardRows(rows, state, reference) {
   const saved = cache.get(rows);
   if (saved && saved.reference === reference) return saved.rows;
   const filtered = rows.filter((row) => !(row.operations ?? []).some((key) =>
-    normalized(key) === CASHBACK_TRIGGER || normalized(reference?.labels?.trigger?.[key]) === CASHBACK_TRIGGER));
+    CASHBACK_TRIGGERS.has(normalized(key)) || CASHBACK_TRIGGERS.has(normalized(reference?.labels?.trigger?.[key]))));
   cache.set(rows, { reference, rows: filtered });
   return filtered;
 }
