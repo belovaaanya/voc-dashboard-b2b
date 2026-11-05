@@ -1,7 +1,8 @@
 /*
   J-100: мини-тренд VOC карточек канала и сегментов — три периода подряд: выбранный и два
   предыдущих такого же вида. Без чисел на карточке: форма читается сразу, значения — в подсказке.
-  Период без вида (произвольный диапазон) тренда не имеет: сравнивать не с чем.
+  Период без вида (произвольный диапазон) тренда не имеет: сравнивать не с чем. J-102: тренд — только
+  при оценках во всех трёх периодах: две точки повторяют дельту рядом.
   Цвет — последний шаг ряда, как у дельты рядом (рост зелёный, снижение красное, без изменения серый):
   линия и дельта одной карточки не спорят; округление как на экране (D-22).
 */
@@ -18,7 +19,7 @@ const TITLES = { day: 'VOC за три дня', week: 'VOC за три неде�
 
 /**
  * Срез всего окна один на карточки канала и сегментов (кэш выборки): `filters` без сегмента, сегмент
- * отбирает `matches` по уже узкому срезу. Меньше двух периодов с оценками — тренда нет.
+ * отбирает `matches` по уже узкому срезу.
  */
 export function trendSeries(context, filters, matches = null) {
   const trail = context.select?.range && trendPeriods(context.period);
@@ -29,18 +30,17 @@ export function trendSeries(context, filters, matches = null) {
     const ratings = rows.filter(({ appeal_date: date }) => date >= from && date <= to);
     return { label: trail.scale === 'day' ? formatDate(from) : formatBucket(from, trail.scale), value: voc(ratings), count: ratings.length };
   });
-  if (points.filter(({ value }) => value !== null).length < 2) return null;
+  if (points.some(({ value }) => value === null)) return null;
   return { title: TITLES[trail.scale], points };
 }
 
 function trendTone(points) {
-  const shown = points.filter(({ value }) => value !== null).map(({ value }) => roundVoc(value));
-  const change = shown.at(-1) - shown.at(-2);
+  const change = roundVoc(points.at(-1).value) - roundVoc(points.at(-2).value);
   if (change > 0) return 'positive';
   return change < 0 ? 'negative' : 'neutral';
 }
 
-const pointLine = ({ label, value, count }) => (value === null ? `${label}: нет оценок` : `${label}: ${formatVoc(value)}, ${formatRatings(count)}`);
+const pointLine = ({ label, value, count }) => `${label}: ${formatVoc(value)}, ${formatRatings(count)}`;
 
 /** Текст ряда для доступного имени кнопки сегмента: внутри кнопки у тренда нет своего фокуса. */
 export function trendDescription({ title, points }) {

@@ -38,14 +38,21 @@ const context = (rows, period = customPeriod('2026-10-01', '2026-10-31')) => ({
   period, select: createSelector({ rows, state: { channel: 'АБМ', filters: {} }, period, dimensions: [SEGMENT], reference: {} }),
 });
 
-test('J-100 ряд считается по оценкам своего периода и среза; период без оценок — пропуск', () => {
-  const rows = [rating('2026-08-10', 5), rating('2026-08-11', 3), rating('2026-10-01', 2), rating('2026-10-02', 5, 'СБ'), rating('2026-07-31', 1)];
+test('J-100 ряд считается по оценкам своего периода и среза', () => {
+  const rows = [rating('2026-08-10', 5), rating('2026-08-11', 3), rating('2026-09-05', 4), rating('2026-10-01', 2), rating('2026-10-02', 5, 'СБ'), rating('2026-07-31', 1)];
   const all = trendSeries(context(rows), {});
   assert.equal(all.title, 'VOC за три месяца');
-  assert.deepEqual(all.points.map(({ label, value, count }) => [label, value, count]), [['авг 26', 4, 2], ['сен 26', null, 0], ['окт 26', 3.5, 2]]);
-  assert.equal(trendSeries(context(rows), {}, (row) => row.segment === 'СБ'), null, 'у сегмента один период с оценками — тренда нет');
+  assert.deepEqual(all.points.map(({ label, value, count }) => [label, value, count]), [['авг 26', 4, 2], ['сен 26', 4, 1], ['окт 26', 3.5, 2]]);
   assert.deepEqual(trendSeries(context(rows), {}, (row) => row.segment === 'ММБ').points.at(-1).value, 2, 'сегмент отбирается из среза окна');
   assert.equal(trendSeries(context(rows, customPeriod('2026-10-02', '2026-10-20')), {}), null, 'произвольный диапазон');
+});
+
+test('J-102 тренд только при оценках во всех трёх периодах; positive control: третий период возвращает его', () => {
+  const two = [rating('2026-08-10', 5), rating('2026-10-01', 2)];
+  assert.equal(trendSeries(context(two), {}), null, 'пропущен средний период');
+  assert.equal(trendSeries(context([rating('2026-09-10', 5), rating('2026-10-01', 2)]), {}), null, 'пропущен первый период');
+  assert.equal(trendSeries(context([rating('2026-08-10', 5), rating('2026-09-01', 2)]), {}), null, 'пропущен выбранный период');
+  assert.equal(trendSeries(context([...two, rating('2026-09-15', 4)]), {}).points.length, 3);
 });
 
 test('J-100 цвет — последний шаг, как у дельты; значения — в подсказке и доступном имени, на карточке чисел нет', () => {
@@ -54,9 +61,8 @@ test('J-100 цвет — последний шаг, как у дельты; зн
   assert.match(tone([4.5, 4.9, 4.7]), /tone--negative/, 'итог выше начала, но последний шаг вниз');
   assert.match(tone([4.7, 4.1, 4.5]), /tone--positive/, 'итог ниже начала, но последний шаг вверх');
   assert.match(tone([4.1, 4.701, 4.699]), /tone--neutral/, 'на экране 4,70 и 4,70 — без изменения');
-  assert.match(tone([4.5, null, 4.7]), /tone--positive/, 'период без оценок пропускается');
-  const sample = node([4.5, null, 4.7]);
+  const sample = node([4.5, 4.6, 4.7]);
   assert.ok(sample instanceof FakeElement);
-  assert.match(sample.getAttribute('aria-label'), /VOC за три месяца: п0: 4,50, 5\sоценок; п1: нет оценок; п2: 4,70, 5\sоценок/);
+  assert.match(sample.getAttribute('aria-label'), /VOC за три месяца: п0: 4,50, 5\sоценок; п1: 4,60, 5\sоценок; п2: 4,70, 5\sоценок/);
   assert.equal(sample.textContent.trim(), '', 'чисел на карточке нет');
 });
