@@ -8,13 +8,13 @@ import { MARKS } from './metrics.js';
 
 /** Падение случайно, если такое или большее встречается чаще одного дня из ста. */
 export const CRITICAL_DROP_ALPHA = 0.01;
-/** Одностороннее нормальное значение для той же вероятности: дни от `EXACT_RATINGS` оценок. */
+/** Одностороннее нормальное значение для той же вероятности: падение сверяется с ним при любом объёме дня. */
 export const CRITICAL_DROP_Z = 2.326;
 /** Падение к среднему окна, меньше которого снижение не показывается, каким бы значимым ни было. */
 export const CRITICAL_DROP_MIN = 0.1;
 /** Меньше оценок в окне — распределение окна не на что опереть. */
 export const CRITICAL_DROP_MIN_WINDOW_RATINGS = 30;
-/** До стольких оценок дня включительно вероятность считается точно: у малых дней нормальное приближение врёт. */
+/** До стольких оценок дня включительно вероятность дополнительно считается точно: у малых дней нормальное приближение врёт. */
 export const CRITICAL_DROP_EXACT_RATINGS = 300;
 
 const EPSILON = 1e-9;
@@ -60,29 +60,46 @@ function windowOf(history) {
   }
   const mean = sum / ratings;
   const spread = MARKS.reduce((total, mark) => total + counts[mark] * (mark - mean) ** 2, 0) / Math.max(1, ratings - 1);
-  return { counts, ratings, mean, variance: spread > 0 ? spread : smoothedVariance(counts, ratings) };
+  return { counts, ratings, mean, variance: Math.max(spread, smoothedVariance(counts, ratings)) };
 }
 
-/* Окно без разброса: дисперсия по сглаженным долям, иначе большой день не с чем сравнить */
+/* Дисперсия по сглаженным долям — нижняя граница: малое окно без редких оценок занижает разброс, а без разброса большой день не с чем сравнить */
 function smoothedVariance(counts, ratings) {
   const shares = smoothedShares(counts, ratings);
   const meanLoss = shares.reduce((total, { loss, share }) => total + loss * share, 0);
   return shares.reduce((total, { loss, share }) => total + share * (loss - meanLoss) ** 2, 0);
 }
 
-/** Стандартная ошибка разности с поправкой на разброс дней окна сверх случайного: не меньше чисто случайной. */
-function adjustedError(day, history, base) {
-  const scores = history.map(({ mean, n }) => (mean - base.mean) / Math.sqrt(base.variance / n));
-  const center = scores.reduce((total, score) => total + score, 0) / scores.length;
-  const spread = Math.sqrt(scores.reduce((total, score) => total + (score - center) ** 2, 0) / (scores.length - 1));
-  return Math.sqrt(base.variance / day.n + base.variance / base.ratings) * Math.max(1, spread);
+/**
+ * Разброс дней окна сверх случайного (метод моментов). Дни, уже отмеченные снижением, в оценку не
+ * входят: иначе первые дни аварии выдают себя за обычный разброс и прячут следующие.
+ */
+function betweenDayVariance(ordinary, base) {
+  if (ordinary.length < 2) return 0;
+  const weights = ordinary.map(({ n }) => n / base.variance);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  const center = ordinary.reduce((sum, { mean }, index) => sum + weights[index] * mean, 0) / total;
+  const excess = ordinary.reduce((sum, { mean }, index) => sum + weights[index] * (mean - center) ** 2, 0) - (ordinary.length - 1);
+  const scale = total - weights.reduce((sum, weight) => sum + weight ** 2, 0) / total;
+  return scale > 0 ? Math.max(0, excess / scale) : 0;
 }
 
-function isCritical(day, history, base, drop) {
-  if (base.ratings < CRITICAL_DROP_MIN_WINDOW_RATINGS || drop < CRITICAL_DROP_MIN - EPSILON) return false;
-  if (day.n > CRITICAL_DROP_EXACT_RATINGS) return drop / adjustedError(day, history, base) > CRITICAL_DROP_Z;
+/** Стандартная ошибка разности: случайность дня, случайность окна и обычный разброс дней. */
+function errorOf(day, base, between) {
+  return Math.sqrt(base.variance / day.n + base.variance / base.ratings + between);
+}
+
+/* Малый день должен быть значим и без своей самой низкой оценки: одна оценка не делает снижение */
+function isUnlikelyWithoutWorst(day, base) {
   const lost = MARKS.reduce((total, mark) => total + (TOP_MARK - mark) * day.counts[mark], 0);
-  return dropTail(base.counts, base.ratings, day.n, lost) < CRITICAL_DROP_ALPHA;
+  const worst = TOP_MARK - MARKS.find((mark) => day.counts[mark] > 0);
+  return dropTail(base.counts, base.ratings, day.n - 1, lost - worst) < CRITICAL_DROP_ALPHA;
+}
+
+function isCritical(day, base, between, drop) {
+  if (base.ratings < CRITICAL_DROP_MIN_WINDOW_RATINGS || drop < CRITICAL_DROP_MIN - EPSILON) return false;
+  if (drop / errorOf(day, base, between) <= CRITICAL_DROP_Z) return false;
+  return day.n > CRITICAL_DROP_EXACT_RATINGS || isUnlikelyWithoutWorst(day, base);
 }
 
 /**
@@ -92,21 +109,23 @@ function isCritical(day, history, base, drop) {
 export function dropVerdicts(samples, { window = ANOMALY_WINDOW_DAYS } = {}) {
   const verdicts = [];
   samples.forEach((day, index) => {
-    const history = samples.slice(Math.max(0, index - window), index).filter(Boolean);
+    const first = Math.max(0, index - window);
+    const history = samples.slice(first, index).filter(Boolean);
     if (!day || history.length < ANOMALY_MIN_WINDOW_VALUES) {
       verdicts.push(null);
       return;
     }
     const base = windowOf(history);
     const drop = base.mean - day.mean;
-    const direction = isCritical(day, history, base, drop) ? BELOW : null;
+    const ordinary = samples.slice(first, index).filter((sample, offset) => sample && !verdicts[first + offset]?.direction);
+    const between = betweenDayVariance(ordinary, base);
+    const direction = isCritical(day, base, between, drop) ? BELOW : null;
     const previous = verdicts[index - 1];
-    const error = Math.sqrt(base.variance / day.n + base.variance / base.ratings);
     verdicts.push({
       value: day.mean,
       mean: base.mean,
       delta: -drop,
-      deviation: -drop / error,
+      deviation: -drop / errorOf(day, base, between),
       direction,
       streak: direction ? (previous?.direction === direction ? previous.streak + 1 : 1) : 0,
       windowValues: history.length,

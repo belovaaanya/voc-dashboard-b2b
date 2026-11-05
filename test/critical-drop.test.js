@@ -10,6 +10,10 @@ const marks = (spec) => Object.entries(spec).flatMap(([mark, count]) => Array(co
 const day = (spec) => markSample(marks(spec));
 const window = (spec, length = 10) => Array.from({ length }, () => day(spec));
 const verdictOf = (history, last) => dropVerdicts([...history, last]).at(-1);
+const windowCounts = (history) => history.reduce((pool, sample) => {
+  for (const mark of [1, 2, 3, 4, 5]) pool.counts[mark] += sample.counts[mark];
+  return pool;
+}, { counts: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } });
 
 test('D-62 точная вероятность совпадает с полным перебором', () => {
   const counts = { 1: 2, 2: 1, 3: 3, 4: 4, 5: 90 };
@@ -109,17 +113,60 @@ test('D-62 порог большого дня проверен с двух ст�
   assert.equal(fours(112), 'below', 'z чуть выше 2,326');
 });
 
-test('D-62 переключение на нормальное приближение — после 300 оценок дня', () => {
-  /* Окно мало: точный счёт считает его распределение известным, приближение учитывает его ошибку */
+test('J-92 на границе 300 и 301 оценки дня правило не скачет', () => {
+  /* Малое окно: на обеих сторонах границы его неопределённость учитывается одинаково */
   const history = window({ 5: 18, 4: 1, 2: 1 });
-  assert.equal(verdictOf(history, day({ 5: 201, 4: 99 })).direction, 'below', '300 оценок — точный счёт');
-  assert.equal(verdictOf(history, day({ 5: 202, 4: 99 })).direction, null, '301 оценка — приближение');
+  assert.equal(verdictOf(history, day({ 5: 201, 4: 99 })).direction, null, '300 оценок');
+  assert.equal(verdictOf(history, day({ 5: 202, 4: 99 })).direction, null, '301 оценка');
+  const fall = (extra) => day({ 5: 100 + extra, 3: 100, 1: 100 });
+  assert.equal(verdictOf(history, fall(0)).direction, 'below', 'positive control: 300 оценок, настоящее падение');
+  assert.equal(verdictOf(history, fall(1)).direction, 'below', 'positive control: 301 оценка, настоящее падение');
 });
 
-test('D-62 окно почти без разброса: редкая оценка на очень малом дне всё ещё может сработать', () => {
-  /* Известное ограничение, записано в docs/blocks-insights.md: тест не даёт ему измениться незаметно */
-  assert.equal(verdictOf(window({ 5: 50 }), day({ 5: 1, 4: 1 })).direction, 'below');
-  assert.equal(verdictOf(window({ 5: 88, 4: 5, 3: 3, 2: 2, 1: 2 }), day({ 5: 1, 4: 1 })).direction, null, 'при обычном разбросе — нет');
+test('J-92 снижение не держится на одной оценке', () => {
+  const fives = window({ 5: 50 });
+  assert.equal(verdictOf(fives, day({ 1: 1 })).direction, null, 'день из одной единицы');
+  assert.equal(verdictOf(fives, day({ 5: 1, 4: 1 })).direction, null, 'одна четвёрка на дне из двух оценок');
+  assert.equal(verdictOf(window({ 5: 500 }), day({ 5: 1, 4: 1 })).direction, null, 'и на большом окне из пятёрок');
+  assert.equal(verdictOf(window({ 5: 45, 4: 3, 3: 1, 2: 1 }), day({ 1: 1 })).direction, null, 'и на обычном окне');
+  assert.equal(verdictOf(window({ 5: 500 }), day({ 5: 1, 1: 2 })).direction, 'below', 'positive control: две низкие оценки уже не случайность');
+});
+
+test('J-92 порог вероятности малого дня проверен с двух сторон и строгий', () => {
+  const history = window({ 5: 88, 4: 5, 3: 3, 2: 2, 1: 2 });
+  const { counts } = windowCounts(history);
+  /* Без самой низкой оценки остаётся 39 оценок и lost − 4 потерянных баллов */
+  let lost = 1;
+  while (dropTail(counts, 1000, 39, lost) >= CRITICAL_DROP_ALPHA) lost += 1;
+  const threshold = lost + 4;
+  const withLost = (points) => day({ 5: 40 - 1 - (points - 4), 4: points - 4, 1: 1 });
+  assert.equal(verdictOf(history, withLost(threshold)).direction, 'below', `потеряно ${threshold}: вероятность ниже порога`);
+  assert.equal(verdictOf(history, withLost(threshold - 1)).direction, null, `потеряно ${threshold - 1}: уже выше порога`);
+});
+
+test('J-92 длинное падение на большом разрезе не обрывается: отмеченные дни не считаются обычным разбросом', () => {
+  for (const scale of [1, 3, 10, 30]) {
+    const flat = { 5: 88 * scale, 4: 5 * scale, 3: 3 * scale, 2: 2 * scale, 1: 2 * scale };
+    const crash = { 5: 60 * scale, 4: 10 * scale, 3: 10 * scale, 2: 10 * scale, 1: 10 * scale };
+    const verdicts = dropVerdicts([...window(flat), ...window(crash, 6)]).slice(10);
+    assert.deepEqual(verdicts.map(({ streak }) => streak), [1, 2, 3, 4, 5, 6], `${100 * scale} оценок в день`);
+  }
+});
+
+test('J-92 база окна сползает: уровень, державшийся всё окно, снижением не остаётся', () => {
+  const flat = { 5: 880, 4: 50, 3: 30, 2: 20, 1: 20 };
+  const crash = { 5: 600, 4: 100, 3: 100, 2: 100, 1: 100 };
+  const verdicts = dropVerdicts([...window(flat), ...window(crash, 12)]).slice(10);
+  assert.equal(verdicts[0].direction, 'below');
+  assert.equal(verdicts.at(-1).direction, null, 'новый уровень стал обычным: окно целиком на нём');
+});
+
+test('J-92 обычный разброс дней поднимает порог и малого дня, большой день упирается в него', () => {
+  const unstable = Array.from({ length: 10 }, (_, index) => day(index % 2 ? { 5: 290, 4: 10 } : { 5: 240, 4: 60 }));
+  const stable = window({ 5: 265, 4: 35 });
+  const fall = day({ 5: 220, 4: 80 });
+  assert.equal(verdictOf(stable, fall).direction, 'below', 'positive control: на ровном окне значимо');
+  assert.equal(verdictOf(unstable, fall).direction, null, '300 оценок: такой день бывает и без событий');
 });
 
 test('D-62 серия, пропуск и нехватка истории', () => {

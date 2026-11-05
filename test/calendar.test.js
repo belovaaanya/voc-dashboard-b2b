@@ -149,7 +149,7 @@ const HISTORY = ['2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24', '2026-0
 const DROP = ['2026-05-05', '2026-05-06', '2026-05-07'];
 const ROWS = [
   ...HISTORY.flatMap((date, index) => Array.from({ length: index % 2 ? 1 : 25 }, () => [rating({ appeal_date: date, mark: index % 2 ? 4 : 5 }), rating({ appeal_date: date, mark: 5 })]).flat()),
-  ...DROP.flatMap((date) => [rating({ appeal_date: date, mark: 1 }), rating({ appeal_date: date, mark: 1 })]),
+  ...DROP.flatMap((date) => Array.from({ length: 4 }, () => rating({ appeal_date: date, mark: 1 }))),
   rating({ appeal_date: '2026-05-08', mark: 5 }), rating({ appeal_date: '2026-05-08', mark: 4 }),
 ];
 const REFERENCE = {
