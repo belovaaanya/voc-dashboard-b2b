@@ -71,8 +71,8 @@ function smoothedVariance(counts, ratings) {
 }
 
 /**
- * Разброс дней окна сверх случайного (метод моментов). Дни, уже отмеченные снижением, в оценку не
- * входят: иначе первые дни аварии выдают себя за обычный разброс и прячут следующие.
+ * Разброс дней окна сверх случайного (метод моментов). Идущая сейчас серия снижения в оценку не
+ * входит: иначе первые дни аварии выдают себя за обычный разброс и прячут следующие.
  */
 function betweenDayVariance(ordinary, base) {
   if (ordinary.length < 2) return 0;
@@ -102,6 +102,20 @@ function isCritical(day, base, between, drop) {
   return day.n > CRITICAL_DROP_EXACT_RATINGS || isUnlikelyWithoutWorst(day, base);
 }
 
+/*
+  Начало идущей сейчас серии отмеченных дней; дни без оценок её не обрывают. Исключается только она:
+  прошлая просадка — например, каждый понедельник — и есть обычный разброс этого разреза
+*/
+function currentSeriesStart(samples, verdicts, first, index) {
+  let start = index;
+  for (let day = index - 1; day >= first; day -= 1) {
+    if (!samples[day]) continue;
+    if (!verdicts[day]?.direction) break;
+    start = day;
+  }
+  return start;
+}
+
 /**
  * `samples` — `markSample` подряд идущих дней, `null` — оценок нет. Форма вердикта та же, что у
  * `bandVerdicts`, без границ коридора: коридора здесь нет. `mean` — средняя всех оценок окна.
@@ -117,7 +131,7 @@ export function dropVerdicts(samples, { window = ANOMALY_WINDOW_DAYS } = {}) {
     }
     const base = windowOf(history);
     const drop = base.mean - day.mean;
-    const ordinary = samples.slice(first, index).filter((sample, offset) => sample && !verdicts[first + offset]?.direction);
+    const ordinary = samples.slice(first, currentSeriesStart(samples, verdicts, first, index)).filter(Boolean);
     const between = betweenDayVariance(ordinary, base);
     const direction = isCritical(day, base, between, drop) ? BELOW : null;
     const previous = verdicts[index - 1];

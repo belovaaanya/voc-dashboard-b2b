@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { markSample } from '../site/js/anomalies.js';
 import {
-  CRITICAL_DROP_ALPHA, CRITICAL_DROP_MIN_WINDOW_RATINGS, dropTail, dropVerdicts,
+  CRITICAL_DROP_ALPHA, CRITICAL_DROP_MIN_WINDOW_RATINGS, CRITICAL_DROP_Z, dropTail, dropVerdicts,
 } from '../site/js/critical-drop.js';
 
 /* marks({ 5: 95, 4: 5 }) — день из 95 пятёрок и 5 четвёрок */
@@ -132,7 +132,8 @@ test('J-92 снижение не держится на одной оценке',
   assert.equal(verdictOf(window({ 5: 500 }), day({ 5: 1, 1: 2 })).direction, 'below', 'positive control: две низкие оценки уже не случайность');
 });
 
-test('J-92 порог вероятности малого дня проверен с двух сторон и строгий', () => {
+test('J-92 порог вероятности малого дня проверен с двух сторон', () => {
+  assert.equal(CRITICAL_DROP_ALPHA, 0.01, 'порог закреплён числом: ниже он берётся из этой константы');
   const history = window({ 5: 88, 4: 5, 3: 3, 2: 2, 1: 2 });
   const { counts } = windowCounts(history);
   /* Без самой низкой оценки остаётся 39 оценок и lost − 4 потерянных баллов */
@@ -144,7 +145,7 @@ test('J-92 порог вероятности малого дня провере�
   assert.equal(verdictOf(history, withLost(threshold - 1)).direction, null, `потеряно ${threshold - 1}: уже выше порога`);
 });
 
-test('J-92 длинное падение на большом разрезе не обрывается: отмеченные дни не считаются обычным разбросом', () => {
+test('J-92 длинное падение на большом разрезе не обрывается: идущая серия не считается обычным разбросом', () => {
   for (const scale of [1, 3, 10, 30]) {
     const flat = { 5: 88 * scale, 4: 5 * scale, 3: 3 * scale, 2: 2 * scale, 1: 2 * scale };
     const crash = { 5: 60 * scale, 4: 10 * scale, 3: 10 * scale, 2: 10 * scale, 1: 10 * scale };
@@ -167,6 +168,82 @@ test('J-92 обычный разброс дней поднимает порог 
   const fall = day({ 5: 220, 4: 80 });
   assert.equal(verdictOf(stable, fall).direction, 'below', 'positive control: на ровном окне значимо');
   assert.equal(verdictOf(unstable, fall).direction, null, '300 оценок: такой день бывает и без событий');
+});
+
+test('J-92 повторяющаяся просадка — обычный разброс разреза и не зависит от дня начала ряда', () => {
+  const high = { 5: 800, 4: 200 };
+  const low = { 5: 500, 4: 500 };
+  for (const phase of [0, 1, 2, 3, 4]) {
+    const series = Array.from({ length: 40 }, (_, index) => day((index + phase) % 5 === 0 ? low : high));
+    const flagged = dropVerdicts(series).slice(20).filter((verdict) => verdict?.direction).length;
+    assert.equal(flagged, 0, `каждый пятый день ниже, сдвиг ${phase}`);
+  }
+  const saw = Array.from({ length: 30 }, (_, index) => day(index < 2 || index % 2 === 0 ? high : low));
+  assert.equal(dropVerdicts(saw).slice(14).filter((verdict) => verdict?.direction).length, 0, 'пила с двух верхних дней');
+});
+
+test('J-92 пропуск дня не обрывает исключение идущей серии из разброса', () => {
+  const flat = { 5: 880, 4: 50, 3: 30, 2: 20, 1: 20 };
+  const crash = { 5: 600, 4: 100, 3: 100, 2: 100, 1: 100 };
+  const verdicts = dropVerdicts([...window(flat), day(crash), day(crash), null, day(crash), day(crash)]);
+  assert.equal(verdicts[12], null);
+  assert.equal(verdicts[13].direction, 'below');
+  assert.equal(verdicts[14].direction, 'below', 'дни до пропуска не стали обычным разбросом');
+  assert.equal(verdicts[13].streak, 1, 'серия для показа пропуском обрывается');
+});
+
+test('J-92 разброс дней считается методом моментов: Q, C и k − 1 закреплены независимым расчётом', () => {
+  const history = Array.from({ length: 10 }, (_, index) => day(index % 3 === 0 ? { 5: 700, 4: 300 } : index % 3 === 1 ? { 5: 850, 4: 150 } : { 5: 400, 4: 100 }));
+  const last = day({ 5: 300, 4: 200 });
+  const verdict = verdictOf(history, last);
+  const counts = windowCounts(history).counts;
+  const ratings = Object.values(counts).reduce((total, count) => total + count, 0);
+  const mean = Object.entries(counts).reduce((total, [mark, count]) => total + mark * count, 0) / ratings;
+  const sample = Object.entries(counts).reduce((total, [mark, count]) => total + count * (mark - mean) ** 2, 0) / (ratings - 1);
+  const shares = Object.entries(counts).map(([mark, count]) => [Number(mark), (count + 0.5) / (ratings + 2.5)]);
+  const smoothedMean = shares.reduce((total, [mark, share]) => total + mark * share, 0);
+  const sigma = Math.max(sample, shares.reduce((total, [mark, share]) => total + share * (mark - smoothedMean) ** 2, 0));
+  const weights = history.map(({ n }) => n / sigma);
+  const sumW = weights.reduce((a, b) => a + b, 0);
+  const center = history.reduce((total, { mean: value }, index) => total + weights[index] * value, 0) / sumW;
+  const q = history.reduce((total, { mean: value }, index) => total + weights[index] * (value - center) ** 2, 0);
+  const c = sumW - weights.reduce((a, b) => a + b * b, 0) / sumW;
+  const tau = Math.max(0, (q - (history.length - 1)) / c);
+  assert.ok(tau > 0, 'positive control: разброс есть');
+  const expected = (last.mean - mean) / Math.sqrt(sigma / last.n + sigma / ratings + tau);
+  assert.ok(Math.abs(verdict.deviation - expected) < 1e-9, `${verdict.deviation} против ${expected}`);
+});
+
+test('J-92 порог z стоит ровно на 2,326', () => {
+  const history = window({ 5: 9, 4: 1 });
+  const results = [];
+  for (let lost = 500; lost < 4500; lost += 4) {
+    const verdict = verdictOf(history, day({ 5: 5000 - lost, 4: lost }));
+    if (verdict.delta <= -0.1) results.push(verdict);
+  }
+  const below = results.filter((verdict) => verdict.direction);
+  assert.ok(below.length > 0 && below.length < results.length, 'positive control: обе стороны порога пройдены');
+  for (const verdict of results) assert.equal(Boolean(verdict.direction), verdict.deviation < -CRITICAL_DROP_Z);
+  const edge = Math.max(...below.map((verdict) => verdict.deviation));
+  const other = Math.min(...results.filter((verdict) => !verdict.direction).map((verdict) => verdict.deviation));
+  assert.ok(edge < -2.32 && other > -2.33, `граница между ${edge} и ${other}`);
+});
+
+test('J-92 дисперсия малого окна не ниже сглаженной', () => {
+  const small = [day({ 5: 19, 4: 1 }), day({ 5: 19, 4: 1 })];
+  assert.equal(verdictOf(small, day({ 5: 2550, 4: 450 })).direction, null, 'окно из 40 оценок не отличает 15 % четвёрок от случая');
+  assert.equal(verdictOf(small, day({ 5: 1500, 1: 1500 })).direction, 'below', 'positive control');
+});
+
+test('J-92 точная вероятность работает ровно до 300 оценок дня', () => {
+  /* Оценки дня скошены: по средней и σ день значим, а точный счёт такой день считает обычным */
+  const history = window({ 5: 96, 4: 1, 1: 3 });
+  const skew = (extra) => day({ 5: 300 - 34 - 10 + extra, 4: 34, 1: 10 });
+  const at300 = verdictOf(history, skew(0));
+  const at301 = verdictOf(history, skew(1));
+  assert.ok(at300.deviation < -CRITICAL_DROP_Z && at301.deviation < -CRITICAL_DROP_Z, `оба дня проходят z: ${at300.deviation}, ${at301.deviation}`);
+  assert.equal(at300.direction, null, '300 оценок: решает точный счёт');
+  assert.equal(at301.direction, 'below', '301 оценка: только z');
 });
 
 test('D-62 серия, пропуск и нехватка истории', () => {
