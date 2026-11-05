@@ -246,6 +246,15 @@ test('J-92 точная вероятность работает ровно до 
   assert.equal(at301.direction, 'below', '301 оценка: только z');
 });
 
+test('J-92 рецидив в пределах окна после серии от трёх дней отмечается', () => {
+  const flat = { 5: 880, 4: 50, 3: 30, 2: 20, 1: 20 };
+  const crash = { 5: 600, 4: 100, 3: 100, 2: 100, 1: 100 };
+  const verdicts = dropVerdicts([...window(flat), ...window(crash, 3), ...window(flat, 2), ...window(crash, 3)]).slice(10);
+  assert.deepEqual(verdicts.slice(0, 3).map(({ streak }) => streak), [1, 2, 3], 'первая авария');
+  assert.deepEqual(verdicts.slice(3, 5).map(({ direction }) => direction), [null, null], 'пауза');
+  assert.deepEqual(verdicts.slice(5).map(({ streak }) => streak), [1, 2, 3], 'вторая авария');
+});
+
 test('D-62 серия, пропуск и нехватка истории', () => {
   const history = window({ 5: 88, 4: 5, 3: 3, 2: 2, 1: 2 });
   const fall = day({ 5: 60, 4: 10, 3: 10, 2: 10, 1: 10 });

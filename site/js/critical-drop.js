@@ -17,6 +17,9 @@ export const CRITICAL_DROP_MIN_WINDOW_RATINGS = 30;
 /** До стольких оценок дня включительно вероятность дополнительно считается точно: у малых дней нормальное приближение врёт. */
 export const CRITICAL_DROP_EXACT_RATINGS = 300;
 
+/** Серия отмеченных дней от такой длины — событие, а не обычный разброс разреза. */
+export const CRITICAL_DROP_EVENT_DAYS = 3;
+
 const EPSILON = 1e-9;
 const TOP_MARK = MARKS.at(-1);
 /* Сглаживание Джеффриса: окно из одних пятёрок не делает другие оценки невозможными */
@@ -102,10 +105,7 @@ function isCritical(day, base, between, drop) {
   return day.n > CRITICAL_DROP_EXACT_RATINGS || isUnlikelyWithoutWorst(day, base);
 }
 
-/*
-  Начало идущей сейчас серии отмеченных дней; дни без оценок её не обрывают. Исключается только она:
-  прошлая просадка — например, каждый понедельник — и есть обычный разброс этого разреза
-*/
+/* Начало идущей сейчас серии отмеченных дней; дни без оценок её не обрывают */
 function currentSeriesStart(samples, verdicts, first, index) {
   let start = index;
   for (let day = index - 1; day >= first; day -= 1) {
@@ -114,6 +114,25 @@ function currentSeriesStart(samples, verdicts, first, index) {
     start = day;
   }
   return start;
+}
+
+function isLongSeriesDay(verdicts, day) {
+  if (!verdicts[day]?.direction) return false;
+  let from = day;
+  let to = day;
+  while (verdicts[from - 1]?.direction) from -= 1;
+  while (verdicts[to + 1]?.direction) to += 1;
+  return to - from + 1 >= CRITICAL_DROP_EVENT_DAYS;
+}
+
+/*
+  Дни окна для оценки обычного разброса. Идущая серия не входит: первые дни аварии спрятали бы
+  следующие. Прошедшая серия от `CRITICAL_DROP_EVENT_DAYS` дней — событие и тоже не входит, иначе
+  спрячет рецидив. Короткая просадка — например, каждый понедельник — и есть обычный разброс разреза
+*/
+function ordinaryDays(samples, verdicts, first, index) {
+  const start = currentSeriesStart(samples, verdicts, first, index);
+  return samples.slice(first, start).filter((sample, offset) => sample && !isLongSeriesDay(verdicts, first + offset));
 }
 
 /**
@@ -131,7 +150,7 @@ export function dropVerdicts(samples, { window = ANOMALY_WINDOW_DAYS } = {}) {
     }
     const base = windowOf(history);
     const drop = base.mean - day.mean;
-    const ordinary = samples.slice(first, currentSeriesStart(samples, verdicts, first, index)).filter(Boolean);
+    const ordinary = ordinaryDays(samples, verdicts, first, index);
     const between = betweenDayVariance(ordinary, base);
     const direction = isCritical(day, base, between, drop) ? BELOW : null;
     const previous = verdicts[index - 1];
