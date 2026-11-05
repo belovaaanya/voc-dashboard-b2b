@@ -79,7 +79,7 @@ test('J-06/J-38 ДКО «Частотность» SHOULD show complaint counts n
   assert.match(legend, /число жалоб категории.*чем больше жалоб, тем краснее/);
   assert.match(cell('A', 0).attributes.class, /heatmap-cell--bad/, 'больше жалоб — красная ячейка');
   assert.doesNotMatch(cell('B', 1).attributes.class, /heatmap-cell--(bad|good)/, 'ноль жалоб не подсвечен');
-  assert.equal(label(cell('A', 0)), 'A, 01.05.26: 2 жалобы, доля 66,7 %, урон 0,833, VOC среза 3,25');
+  assert.equal(label(cell('A', 0)), 'A, 01.05.26: 2 жалобы, доля 66,7 %, урон 1,500, VOC среза 3,25');
   assert.doesNotMatch(label(cell('A', 0)), /VOC 2,00|VOC категории/, 'VOC категории не выводится');
 });
 
@@ -89,8 +89,8 @@ test('J-06 ДКО share and damage modes SHOULD put the mode value into the cell
   assert.match(share.legend, /среди жалоб с\sлюбой категорией/);
 
   const damage = renderCategory({ segment: ['ММБ'] }, 'Урон');
-  assert.deepEqual([value(damage.cell('A', 0)), value(damage.cell('B', 0)), value(damage.cell('A', 1))], ['0,833', '−0,250', '0,000']);
+  assert.deepEqual([value(damage.cell('A', 0)), value(damage.cell('B', 0)), value(damage.cell('A', 1))], ['1,500', '0,250', '0,000']);
   assert.match(damage.cell('A', 0).attributes.class, /heatmap-cell--bad/);
-  assert.doesNotMatch(damage.cell('B', 0).attributes.class, /heatmap-cell--/, 'категория выше VOC среза не подсвечена');
-  assert.match(damage.legend, /VOC среза − VOC жалоб категории/);
+  assert.doesNotMatch(damage.cell('A', 1).attributes.class, /heatmap-cell--/, 'нулевой урон не подсвечен');
+  assert.match(damage.legend, /\(5 − VOC среза\) × доля категории/);
 });

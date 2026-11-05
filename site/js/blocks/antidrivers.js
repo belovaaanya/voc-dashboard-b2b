@@ -282,7 +282,7 @@ function categoryLegend() {
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
     return heatmapLegend(
       [legendItem('Урон', 'heat-bad')],
-      'доля × (VOC среза − VOC жалоб категории) за интервал; чем больше урон, тем краснее, ноль и ниже не подсвечены',
+      '(5 − VOC среза) × доля категории в сумме (5 − оценка) всех жалоб за интервал; чем больше урон, тем краснее, ноль не подсвечен',
     );
   }
   return heatmapLegend(

@@ -195,7 +195,7 @@ test('J-33 DKO excludes refusal categories from ranking, denominators and forced
     assert.deepEqual([a.complaints, b.complaints], [1, 1]);
     near(a.share, 0.5); near(b.share, 0.5);
     near(a.sliceVoc, 2.8); near(b.sliceVoc, 2.8);
-    near(a.damage, 0.9); near(b.damage, -1.1);
+    near(a.damage, 2.2); near(b.damage, 0);
   }
   assert.deepEqual(CATEGORY_CUT.values(rated('2026-05-01', 1, 'Клиент отказался говорить о продукте'), reference), ['Клиент отказался говорить о продукте']);
   assert.deepEqual(categoryValues(rows[2], reference), [refused], 'other blocks retain the original category projection');
@@ -224,7 +224,7 @@ test('J-34 DKO uses its substituted category while other category projections st
   assert.equal(cell.complaints, 2);
   near(cell.share, 2 / 3);
   near(cell.sliceVoc, 3);
-  near(cell.damage, 2 / 3);
+  near(cell.damage, 2);
   assert.deepEqual(categoryValues(rows[0]), ['Исходная A']);
   assert.deepEqual(CATEGORY_CUT.values(rows[2]), [], 'explicit empty substituted group does not fall back');
 });
@@ -253,15 +253,39 @@ test('ANTI-15 ДКО share SHOULD count only ratings with a category in the inte
   assert.equal(a[2].share, null, 'интервал без оценок с категорией — доли нет');
 });
 
-test('ANTI-15 ДКО damage SHOULD be share × (slice VOC − category VOC) in the interval (J-06)', () => {
+test('ANTI-15 ДКО damage SHOULD split the gap 5 − slice VOC by the loss of each category (J-110)', () => {
   const [a, b] = categoryHeatmap().rows.map(({ cells }) => cells);
 
-  near(a[0].damage, (2 / 3) * (3.25 - 2));
-  near(b[0].damage, (1 / 3) * (3.25 - 4));
-  assert.ok(b[0].damage < 0, 'категория с VOC выше среза VOC не снижает');
-  assert.equal(a[1].damage, 0, 'единственная категория интервала совпадает со срезом');
+  near(a[0].damage, (5 - 3.25) * 6 / 7);
+  near(b[0].damage, (5 - 3.25) * 1 / 7);
+  near(a[0].damage + b[0].damage, 5 - 3.25);
+  assert.ok(a[0].damage > b[0].damage, 'positive control: разные потери дают разный урон');
+  assert.equal(a[1].damage, 0, 'все жалобы интервала с оценкой 5: потерь нет, деления на ноль нет');
   assert.equal(b[1].damage, 0, 'нет жалоб — нет урона');
   assert.equal(a[2].damage, null);
+});
+
+test('J-110 ДКО damage SHOULD NOT count excluded complaints in the loss but keep them in slice VOC', () => {
+  const rows = [
+    rated('2026-05-01', 1, 'A'),
+    rated('2026-05-01', 3, 'B'),
+    rated('2026-05-01', 1, 'Не дозвонились'),
+    { ...rated('2026-05-01', 1, 'Техническая'), dko_category: null },
+    rated('2026-05-01', 5, null),
+  ];
+  const [a, b] = buildCategoryHeatmap(rows, { from: '2026-05-01', to: '2026-05-01' }, 'day', ['A', 'B']).rows.map(({ cells }) => cells[0]);
+  const gap = 5 - 11 / 5;
+  near(a.damage, gap * 4 / 6);
+  near(b.damage, gap * 2 / 6);
+  near(a.damage + b.damage, gap);
+});
+
+test('J-110 ДКО damage SHOULD be zero when complaints have no loss even if uncategorised ratings do', () => {
+  const rows = [rated('2026-05-01', 5, 'A'), rated('2026-05-01', 1, null)];
+  const [cell] = buildCategoryHeatmap(rows, { from: '2026-05-01', to: '2026-05-01' }, 'day', ['A']).rows[0].cells;
+  assert.equal(cell.sliceVoc, 3, 'positive control: разрыв до 5 есть');
+  assert.equal(cell.damage, 0);
+  assert.equal(cell.share, 1);
 });
 
 test('J-11 ДКО rows SHOULD be ranked by complaint frequency over the whole period, top ten', () => {
@@ -275,9 +299,9 @@ test('J-11 ДКО rows SHOULD be ranked by complaint frequency over the whole pe
   const ranked = rankCategories(rows);
 
   assert.deepEqual(ranked.map(({ key }) => key), ['Частая', 'Мягкая', 'Тяжёлая']);
-  near(ranked[0].damage, 1 / 6);
-  near(ranked[1].damage, -2 / 9);
-  near(ranked[2].damage, 5 / 18);
+  near(ranked[0].damage, 4 / 3);
+  assert.equal(ranked[1].damage, 0);
+  near(ranked[2].damage, 4 / 9);
   assert.deepEqual(ranked.map(({ complaints }) => complaints), [6, 1, 1]);
 
   const many = ['К1', 'К2', 'К3', 'К4', 'К5', 'К6'].map((key, index) => rated('2026-05-01', 1 + (index % 4), key));
@@ -285,7 +309,7 @@ test('J-11 ДКО rows SHOULD be ranked by complaint frequency over the whole pe
   assert.deepEqual(rankCategories([rated('2026-05-01', 1, null)]), []);
 });
 
-test('ANTI-15 ДКО share and damage highlights SHOULD grow redder with the value and leave non-positive unlit', () => {
+test('ANTI-15 ДКО share and damage highlights SHOULD grow redder with the value and leave zero unlit', () => {
   const heatmap = categoryHeatmap();
   const share = highlightHeatmap(heatmap, HIGHLIGHT_SHARE);
   const damage = highlightHeatmap(heatmap, HIGHLIGHT_DAMAGE);
@@ -295,9 +319,10 @@ test('ANTI-15 ДКО share and damage highlights SHOULD grow redder with the val
   near(share[0][0].strength, 66.7 / 100);
   assert.ok(share[1][0].strength < share[0][0].strength);
 
-  assert.deepEqual(damage.map((row) => row.map(({ tone }) => tone)), [['bad', null, null], [null, null, null]]);
+  assert.deepEqual(damage.map((row) => row.map(({ tone }) => tone)), [['bad', null, null], ['bad', null, null]]);
   assert.equal(damage[0][0].strength, 1);
-  assert.equal(damage[1][0].value, -0.25, 'отрицательный damage не подсвечен, но значение есть');
+  assert.equal(damage[1][0].value, 0.25);
+  assert.ok(damage[1][0].strength < damage[0][0].strength, 'меньший урон светится слабее');
   assert.deepEqual(highlightHeatmap(heatmap, HIGHLIGHT_NONE).flat().map(({ tone }) => tone), Array(6).fill(null));
 });
 

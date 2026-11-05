@@ -47,7 +47,7 @@ test('ignored category is absent from ranking, heatmap and cards, with all score
   assert.equal(ranked.length, 1);
   assert.equal(ranked[0].key, 'Ошибка');
   assert.equal(ranked[0].share, 1);
-  assert.equal(ranked[0].damage, -1, 'slice VOC still includes ignored-category score: 2 − 3');
+  assert.equal(ranked[0].damage, 3, 'slice VOC still includes ignored-category score: 5 − 2, the whole gap');
   const heatmap = buildCategoryHeatmap(rows, { from: '2026-05-01', to: '2026-05-01' }, 'day', ['Ошибка']);
   assert.equal(heatmap.rows[0].cells[0].sliceVoc, 2);
   const texts = { items: Object.fromEntries(rows.map(row => [row.voc_ccode, { client_comment: 'Синтетический текст' }])) };

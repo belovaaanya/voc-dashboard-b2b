@@ -94,15 +94,20 @@ function ratingsByColumn(ratings, columns) {
 
 const uniqueCount = (ratings) => new Set(ratings.map(({ voc_ccode: id }) => id)).size;
 
-/** Жалобы категории, доля среди жалоб с категорией и damage — на сколько категория тянет вниз VOC среза (`R-48`, `J-06`). */
+/** Жалобы категории, доля среди жалоб с категорией и урон — часть разрыва `5 − VOC среза` по потерям категории (`R-48`, `J-110`). */
 function categoryGroups(ratings, reference) {
   const categorised = ratings.filter(row => CATEGORY_CUT.values(row, reference).length > 0);
   const total = uniqueCount(categorised);
   const sliceVoc = voc(ratings);
-  const groups = breakdown(categorised, row => CATEGORY_CUT.values(row, reference)).map((group) => {
-    const share = group.mentions / total;
-    return { key: group.key, complaints: group.mentions, share, damage: share * (sliceVoc - group.voc) };
-  });
+  const found = breakdown(categorised, row => CATEGORY_CUT.values(row, reference));
+  const lossOf = group => group.mentions * (TOP_MARK - group.voc);
+  const totalLoss = found.reduce((sum, group) => sum + lossOf(group), 0);
+  const groups = found.map(group => ({
+    key: group.key,
+    complaints: group.mentions,
+    share: group.mentions / total,
+    damage: totalLoss > 0 ? (TOP_MARK - sliceVoc) * lossOf(group) / totalLoss : 0,
+  }));
   return { total, sliceVoc, groups };
 }
 

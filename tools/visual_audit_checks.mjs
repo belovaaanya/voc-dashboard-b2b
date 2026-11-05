@@ -270,7 +270,7 @@ export function auditStates(period, channel) {
     { name: 'heatmap-none', query: '' },
     { name: 'heatmap-plan', query: '', clicks: ['План'] },
     { name: 'heatmap-damage', query: '', clicks: ['Урон'] },
-    /* Разрез ДКО: без подсветки — число жалоб, затем доля и damage (R-48, J-06) */
+    /* Разрез ДКО: без подсветки — число жалоб, затем доля и damage (R-48, J-110) */
     { name: 'heatmap-category', query: '', clicks: ['ДКО'] },
     { name: 'heatmap-category-share', query: '', clicks: ['ДКО', 'Доля'] },
     { name: 'heatmap-category-damage', query: '', clicks: ['ДКО', 'Урон'] },
