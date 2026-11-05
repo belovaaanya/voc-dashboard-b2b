@@ -1,5 +1,5 @@
 /**
- * J-67: свечение карточек сегментов по плану. «Сильно» — отклонение за границу
+ * J-67, J-89: свечение карточек сегментов по плану. «Сильно» — отклонение за границу
  * коридора больше его ширины; сравнение по округлённым значениям, границы включительно (D-22).
  */
 
@@ -64,17 +64,21 @@ test('J-67 карточка сегмента ставит уровень на с
   assert.equal(card.dataset.planGlow, undefined, 'нет данных — свечение снято');
 });
 
-test('J-67 свечение гаснет при служебном состоянии; наведение и выбор той же специфичности и объявлены позже', () => {
+test('J-89 свечение угла у кольца: тон кольца, под содержимым, гаснет при служебном состоянии', () => {
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  const tokens = readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
   const section = css.slice(css.indexOf('── Свечение сегмента по плану'), css.indexOf('/* ── Кликабельная карточка'));
-  const visual = section.match(/^\.card--metric-segment\[data-plan-glow=[^{]*\{[^}]*(?:background|box-shadow)/gm) ?? [];
-  assert.ok(visual.length >= 3, 'positive control: правила свечения найдены');
-  for (const rule of visual) assert.match(rule, /:not\(:has\(\.state\)\)/, 'без служебного состояния: ошибка не светится планом');
-  const glow = css.indexOf("[data-plan-glow='below']:not(:has(.state))");
-  assert.ok(css.indexOf('.card:has(.metric__toggle:hover)') > glow, 'наведение — после свечения (одна специфичность 0,3,0)');
-  assert.ok(css.indexOf(".card:has(.metric__toggle[aria-pressed='true'])") > glow, 'выбор — после свечения');
-  assert.match(section, /prefers-reduced-transparency[\s\S]*--card-surface-solid/, 'без прозрачности — плотная поверхность');
-  assert.doesNotMatch(section, /#[0-9a-f]{3,6}\b|rgba?\(/i, 'в правилах свечения нет литералов цвета');
+  const selectors = section.match(/^\.card--metric-segment\[data-plan-glow[^{,\n]*/gm) ?? [];
+  assert.ok(selectors.length >= 6, 'positive control: правила свечения найдены');
+  for (const selector of selectors) assert.match(selector, /:not\(:has\(\.state\)\)/, 'без служебного состояния: ошибка не светится планом');
+  assert.match(section, /--plan-tone:\s*var\(--color-positive\)/, 'выше плана — зелёный');
+  assert.match(section, /\[data-plan-glow='in'\][^{]*::before\s*\{\s*background:\s*var\(--plan-wash-neutral\)/, 'в плане — нейтральная текстура, без цвета');
+  assert.match(section, /\[data-plan-glow='in'\][^{]*::after\s*\{\s*content:\s*none/, 'в плане — без рамки тона');
+  assert.match(section, /\[data-plan-glow='below-strong'\][^{]*\{\s*--plan-tone:\s*var\(--color-negative\)/, 'ниже плана — красный');
+  assert.match(tokens, /--plan-glow-shape:[^;]*at 100% 0;/, 'источник — правый верхний угол, где кольцо');
+  assert.match(section, /z-index:\s*-1/, 'свечение под содержимым');
+  assert.doesNotMatch(section, /^\s*(background|box-shadow|border-color):[^;]*var\(--card-/m, 'фон и рамку карточки держат наведение и выбор');
+  assert.doesNotMatch(section, /#[0-9a-f]{4,6}\b|rgba?\(/i, 'в правилах свечения нет литералов цвета');
 });
 
 test('J-67 сила отклонения названа словом в кольце (D-26)', async () => {

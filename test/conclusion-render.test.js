@@ -20,8 +20,8 @@ function render(ctx){
 }
 test('J-12 summary uses global period comparison, independent of focus; filter recomputes both sides',()=>{
   const all=render(context());
-  assert.match(all.content.textContent,/Рост VOC: A/);
-  assert.match(all.content.textContent,/Снижение VOC: B/);
+  assert.match(all.content.textContent,/Драйвер: A/);
+  assert.match(all.content.textContent,/Антидрайвер: B/);
   assert.doesNotMatch(all.content.textContent,/Ущерб|Критических снижений нет/);
   assert.match(all.content.children[0].getAttribute('aria-description'),/05.05.26–05.05.26 к 04.05.26–04.05.26/);
   assert.match(all.content.children[0].getAttribute('aria-description'),/Вклад в ΔVOC:/);
@@ -30,8 +30,8 @@ test('J-12 summary uses global period comparison, independent of focus; filter r
   assert.match(all.content.children[0].getAttribute('aria-description'), /Вклад в ΔVOC: \+0,500/);
   assert.match(all.content.children[0].getAttribute('aria-description'), /Эффект оценок: \+0,500; структуры: 0,000/);
   const filtered=render(context({segment:['A']}));
-  assert.match(filtered.content.textContent,/Рост VOC: A/);
-  assert.doesNotMatch(filtered.content.textContent,/Снижение VOC|B/);
+  assert.match(filtered.content.textContent,/Драйвер: A/);
+  assert.doesNotMatch(filtered.content.textContent,/Антидрайвер|B/);
   assert.match(filtered.content.children[0].getAttribute('aria-description'), /выбранный срез канала АБМ/);
   assert.equal(all.head.ai,false);
 });
@@ -47,12 +47,12 @@ test('J-12 one key cause per direction, positive green ↗, negative red ↘, ac
   const result=render(context());
   const groups=result.content.children;
   assert.equal(groups.length,2);
-  assert.deepEqual(groups.map(g=>g.getAttribute('aria-label')),['Рост','Снижение']);
+  assert.deepEqual(groups.map(g=>g.getAttribute('aria-label')),['Драйвер','Антидрайвер']);
   assert.deepEqual(groups.map(g=>g.getAttribute('class')),['summary-row tone--positive','summary-row tone--negative']);
   for(const group of groups){
     assert.equal(group.getAttribute('tabindex'),'0');
     assert.equal(group.querySelectorAll('.summary-insight').length,1);
     const paths=group.querySelector('.summary-row__icon').children[0].children.map(p=>p.getAttribute('d'));
-    assert.deepEqual(paths,group.getAttribute('aria-label')==='Рост'?['M4.5 11.5 11.5 4.5','M6 4.5h5.5V10']:['M4.5 4.5 11.5 11.5','M11.5 6v5.5H6']);
+    assert.deepEqual(paths,group.getAttribute('aria-label')==='Драйвер'?['M4.5 11.5 11.5 4.5','M6 4.5h5.5V10']:['M4.5 4.5 11.5 11.5','M11.5 6v5.5H6']);
   }
 });

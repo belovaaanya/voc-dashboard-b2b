@@ -200,7 +200,7 @@ test('LLM-5 block SHOULD fall back to the computed conclusion with a note on err
   const failed = blockStub();
   renderConclusion(failed.block, context(history(), { llm: stubClient({ fetchConclusion: () => Promise.reject(new Error('llm-502')) }) }));
   await tick();
-  assert.match(failed.content.textContent, /Снижение VOC: ММБ/);
+  assert.match(failed.content.textContent, /Антидрайвер: ММБ/);
   assert.equal(failed.head.note.textContent, LLM_FALLBACK_LABEL);
   assert.equal(failed.head.note.title, LLM_FALLBACK_NOTE, 'источник — в шапке с подсказкой (J-07)');
   assert.doesNotMatch(failed.content.textContent, new RegExp(LLM_FALLBACK_NOTE));
@@ -208,7 +208,7 @@ test('LLM-5 block SHOULD fall back to the computed conclusion with a note on err
   const offline = blockStub();
   renderConclusion(offline.block, context(history(), { llm: stubClient({ availability: false, fetchConclusion: () => assert.fail('no request') }) }));
   assert.deepEqual(offline.states, []);
-  assert.match(offline.content.textContent, /Снижение VOC: ММБ/);
+  assert.match(offline.content.textContent, /Антидрайвер: ММБ/);
   assert.equal(offline.head.note.title, LLM_FALLBACK_NOTE);
 });
 
@@ -323,7 +323,7 @@ test('J-12 LLM guard rejects invented, reversed and duplicate directions', () =>
   const result=blockStub();
   renderConclusion(result.block,context(history(),{llm:stubClient({cached:duplicated})}));
   assert.equal(result.head.ai,false);
-  assert.match(result.content.textContent,/Снижение VOC: ММБ/);
+  assert.match(result.content.textContent,/Антидрайвер: ММБ/);
 });
 test('J-12 LLM can render a driver alone, and needs no request without comparison', () => {
   const rows=[rating({appeal_date:'2026-05-04',mark:4,operations:['A']})];

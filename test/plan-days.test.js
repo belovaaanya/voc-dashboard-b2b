@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN, planDays } from '../site/js/plan.js';
 import { rating } from './helpers/ratings.js';
 import { installFakeDocument } from './fake-dom.js';
@@ -34,5 +35,17 @@ test('J-87 плитка: числа с подписями в порядке ре
   const arcs = ring.children.filter((node) => node.getAttribute('class')?.startsWith('plan-days__arc'));
   assert.deepEqual(arcs.map((arc) => arc.getAttribute('class').split('--')[1]), ['below', 'above', 'in']);
   assert.equal(arcs[2].getAttribute('stroke'), 'url(#plan-days-in)', 'серая часть — с градиентом');
-  assert.equal(arcs[0].getAttribute('stroke'), null);
+  assert.equal(arcs[0].getAttribute('stroke'), 'url(#plan-days-below)', 'J-90: красная часть — с градиентом');
+  assert.equal(arcs[1].getAttribute('stroke'), null, 'зелёная — сплошная');
+  const stops = ring.children[0].children.flatMap((gradient) => gradient.children.map((stop) => stop.getAttribute('class')));
+  assert.ok(stops.includes('plan-days__gradient-start plan-days__gradient-start--below'), 'positive control: стоп красной дуги есть');
+});
+
+test('J-90 красная дуга: сверху цвет подписи «Антидрайвер», к низу полупрозрачная; CSS не перекрывает градиент', () => {
+  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  const tokens = readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
+  assert.match(css, /\.plan-days__gradient-start--below\s*\{\s*stop-color:\s*var\(--color-negative\)/);
+  assert.match(css, /\.plan-days__gradient-end--below\s*\{\s*stop-color:\s*var\(--plan-days-below-end\)/);
+  assert.match(tokens, /--plan-days-below-end:\s*color-mix\(in srgb, var\(--color-negative\) var\(--tone-rim\), transparent\)/);
+  assert.doesNotMatch(css, /\.plan-days__arc--below\s*\{[^}]*stroke:/, 'stroke в CSS сильнее атрибута и убрал бы градиент');
 });

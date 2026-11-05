@@ -170,11 +170,12 @@
   stroke-width: 3.6;
 }
 
-.plan-days__arc--below { stroke: var(--color-negative); }
 .plan-days__arc--above { stroke: var(--color-positive); }
 
-.plan-days__gradient-start { stop-color: var(--plan-days-in-start); }
-.plan-days__gradient-end { stop-color: var(--plan-days-in-end); }
+.plan-days__gradient-start--in { stop-color: var(--plan-days-in-start); }
+.plan-days__gradient-end--in { stop-color: var(--plan-days-in-end); }
+.plan-days__gradient-start--below { stop-color: var(--color-negative); }
+.plan-days__gradient-end--below { stop-color: var(--plan-days-below-end); }
 
 /* Числа в ряд у низа карточки: на одной линии с соседней плиткой. Узкая плитка переносит подпись, а не число */
 .plan-days__legend {
@@ -255,44 +256,63 @@
 }
 
 /*
-  ── Свечение сегмента по плану (J-67) ────────────────────────────────
-  В плане и просто выше — нейтральная текстура; ниже — мягкое красно-розовое
-  свечение краёв; сильно ниже — плотнее; сильно выше — зелёное. Статус и его силу
-  называет кольцо в шапке (подсказка и доступное имя). Пока в карточке служебное
-  состояние — загрузка, пусто, ошибка, — свечения нет: оно описывает число, а не
-  его отсутствие. `:not(:has(.state))` даёт правилам ту же специфичность, что у
-  наведения и выбора ниже (0,3,0): они объявлены позже и поэтому перекрывают свечение
+  ── Свечение сегмента по плану (J-67, J-89) ──────────────────────────
+  Правый верхний угол — там, где кольцо статуса, — светится: ниже плана красным, выше
+  зелёным; сильное отклонение плотнее. В плане цвета нет — нейтральная текстура. Статус и
+  его силу называет кольцо (подсказка и доступное имя). Пока в карточке служебное состояние — загрузка, пусто,
+  ошибка, — свечения нет: оно описывает число, а не его отсутствие. Свечение — слои под
+  содержимым, а не фон карточки: наведение и выбор меняют фон и рамку, статус остаётся виден
 */
-.card--metric-segment[data-plan-glow='in']:not(:has(.state)),
-.card--metric-segment[data-plan-glow='above']:not(:has(.state)) {
-  background: var(--plan-wash-neutral), var(--card-surface);
+.card--metric-segment[data-plan-glow]:not(:has(.state)) {
+  --plan-tone: var(--color-positive);
+  --plan-glow: var(--plan-glow-soft);
+  --plan-glow-rim: var(--plan-glow-rim-soft);
+  position: relative;
+  isolation: isolate;
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .card--metric-segment[data-plan-glow='in']:not(:has(.state)),
-  .card--metric-segment[data-plan-glow='above']:not(:has(.state)) {
-    background: var(--plan-wash-neutral), var(--card-surface-solid);
-  }
-}
-
-.card--metric-segment[data-plan-glow='below'],
-.card--metric-segment[data-plan-glow='below-strong'] {
-  --tone: var(--color-negative);
-}
-
-.card--metric-segment[data-plan-glow='above-strong'] {
-  --tone: var(--color-positive);
-}
-
-.card--metric-segment[data-plan-glow='below']:not(:has(.state)) {
-  border-color: color-mix(in srgb, var(--tone) var(--plan-glow-rim-soft), transparent);
-  box-shadow: inset 0 0 var(--plan-glow-blur) color-mix(in srgb, var(--tone) var(--plan-glow-soft), transparent), var(--card-shadow);
+.card--metric-segment[data-plan-glow='below']:not(:has(.state)),
+.card--metric-segment[data-plan-glow='below-strong']:not(:has(.state)) {
+  --plan-tone: var(--color-negative);
 }
 
 .card--metric-segment[data-plan-glow='below-strong']:not(:has(.state)),
 .card--metric-segment[data-plan-glow='above-strong']:not(:has(.state)) {
-  border-color: color-mix(in srgb, var(--tone) var(--plan-glow-rim-strong), transparent);
-  box-shadow: inset 0 0 var(--plan-glow-blur) color-mix(in srgb, var(--tone) var(--plan-glow-strong), transparent), var(--card-shadow);
+  --plan-glow: var(--plan-glow-strong);
+  --plan-glow-rim: var(--plan-glow-rim-strong);
+}
+
+.card--metric-segment[data-plan-glow]:not(:has(.state))::before,
+.card--metric-segment[data-plan-glow]:not(:has(.state))::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.card--metric-segment[data-plan-glow]:not(:has(.state))::before {
+  inset: 0;
+  background: radial-gradient(var(--plan-glow-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow), transparent), transparent);
+}
+
+/* Рамка тона гаснет от угла: кольцо-маска поверх обычной рамки карточки */
+.card--metric-segment[data-plan-glow]:not(:has(.state))::after {
+  inset: calc(-1 * var(--hairline));
+  padding: var(--hairline);
+  background: radial-gradient(var(--plan-glow-rim-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim), transparent), transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* В плане — без цвета: текстура вместо свечения, рамка карточки обычная */
+.card--metric-segment[data-plan-glow='in']:not(:has(.state))::before {
+  background: var(--plan-wash-neutral);
+}
+
+.card--metric-segment[data-plan-glow='in']:not(:has(.state))::after {
+  content: none;
 }
 
 /* ── Кликабельная карточка (P0 №7, D-31, V-26) ─────────────────────── */

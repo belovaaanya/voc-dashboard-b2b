@@ -18,22 +18,30 @@ const CENTER = 18;
 const RADIUS = 15;
 /* Начало кольца — сверху; pathLength считает дуги в процентах */
 const FROM_TOP = 25;
-const IN_PLAN_GRADIENT = 'plan-days-in';
+const GRADIENTS = { [BELOW_PLAN]: 'plan-days-below', [IN_PLAN]: 'plan-days-in' };
 
-/* Серая часть светлеет сверху вниз; шкала — вся высота кольца, поэтому тон не зависит от длины дуги */
-function gradientNode() {
+/*
+  Шкала градиента — вся высота кольца, поэтому тон не зависит от длины дуги. Серая часть
+  светлеет сверху вниз; J-90: красная сверху цвета подписи «Антидрайвер» (`--color-negative`), к низу полупрозрачная
+*/
+function gradientsNode() {
   const defs = svgNode('defs');
-  const gradient = svgNode('linearGradient', 'plan-days__gradient', {
-    id: IN_PLAN_GRADIENT, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: CENTER - RADIUS, y2: CENTER + RADIUS,
-  });
-  gradient.append(svgNode('stop', 'plan-days__gradient-start', { offset: 0 }), svgNode('stop', 'plan-days__gradient-end', { offset: 1 }));
-  defs.append(gradient);
+  for (const [status, id] of Object.entries(GRADIENTS)) {
+    const gradient = svgNode('linearGradient', 'plan-days__gradient', {
+      id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: CENTER - RADIUS, y2: CENTER + RADIUS,
+    });
+    gradient.append(
+      svgNode('stop', `plan-days__gradient-start plan-days__gradient-start--${status}`, { offset: 0 }),
+      svgNode('stop', `plan-days__gradient-end plan-days__gradient-end--${status}`, { offset: 1 }),
+    );
+    defs.append(gradient);
+  }
   return defs;
 }
 
 function ringNode(days) {
   const ring = svgNode('svg', 'plan-days__ring', { viewBox: '0 0 36 36', 'aria-hidden': 'true' });
-  ring.append(gradientNode());
+  ring.append(gradientsNode());
   let passed = 0;
   for (const { status } of PARTS) {
     if (days[status] === 0) continue;
@@ -42,7 +50,7 @@ function ringNode(days) {
       cx: CENTER, cy: CENTER, r: RADIUS, pathLength: 100,
       'stroke-dasharray': `${share} ${100 - share}`,
       'stroke-dashoffset': FROM_TOP - passed,
-      ...(status === IN_PLAN ? { stroke: `url(#${IN_PLAN_GRADIENT})` } : {}),
+      ...(GRADIENTS[status] ? { stroke: `url(#${GRADIENTS[status]})` } : {}),
     }));
     passed += share;
   }

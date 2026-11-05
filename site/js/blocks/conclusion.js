@@ -18,7 +18,7 @@ function directionIcon(name) {
 
 /*
   Строка — 3–10 слов без прокрутки (J-07): тип по знаку итогового вклада (J-12) и причина. Тип
-  начинается с «Рост» / «Снижение», поэтому отдельной подписи группы нет; числа и дата — в подсказке
+  называет себя («Драйвер» / «Антидрайвер», J-91), поэтому отдельной подписи группы нет; числа и дата — в подсказке
 */
 function causeInsight(lead, subject) {
   const item = element('li', 'summary-insight');
@@ -27,7 +27,7 @@ function causeInsight(lead, subject) {
 }
 
 function factorInsight(direction, factor, context) {
-  const item = causeInsight(direction === ABOVE ? 'Рост VOC' : 'Снижение VOC', factor.name);
+  const item = causeInsight(direction === ABOVE ? 'Драйвер' : 'Антидрайвер', factor.name);
   item.title = factorLines(factor, context).join('\n');
   return item;
 }
@@ -47,7 +47,7 @@ function factorLines(factor, context) {
 
 function summaryRow(group, context) {
   const { direction, tone, items } = group;
-  const caption = direction === ABOVE ? 'Рост' : 'Снижение';
+  const caption = direction === ABOVE ? 'Драйвер' : 'Антидрайвер';
   const row = element('div', `summary-row tone--${tone}`);
   row.setAttribute('tabindex', '0');
   row.setAttribute('role', 'group');

@@ -226,12 +226,13 @@
   --tone-rim: 40%;
   --tone-ring-end: 55%;
   --tone-glow: 40%;
-  /* J-67: свечение карточки сегмента по плану — доли тона, а не новые цвета; сильное отклонение светится плотнее */
-  --plan-glow-blur: 32px;
-  --plan-glow-soft: 18%;
-  --plan-glow-strong: 34%;
-  --plan-glow-rim-soft: 32%;
-  --plan-glow-rim-strong: 56%;
+  /* J-89: угол карточки сегмента у кольца светится тоном плана — доли тона, а не новые цвета; сильное отклонение плотнее */
+  --plan-glow-shape: ellipse 60% 70% at 100% 0;
+  --plan-glow-rim-shape: ellipse 60% 80% at 100% 0;
+  --plan-glow-soft: 22%;
+  --plan-glow-strong: 40%;
+  --plan-glow-rim-soft: 60%;
+  --plan-glow-rim-strong: 90%;
   /* В плане — нейтральная стеклянная текстура: мягкий светлый градиент поверх поверхности (белый 5 %, не цвет тона) */
   --plan-wash-neutral: linear-gradient(160deg, rgba(255, 255, 255, 0.05), transparent 55%);
   /* Pill тона (J-15, Figma 3204:2734): прозрачный центр, тон к краю; радиусы — доли ширины и высоты, градиент — в indicators.css */
@@ -246,6 +247,8 @@
   --problem-card-surface: var(--color-surface-sunken);
   --badge-min-width: 104px;
   --plan-days-ring: 124px;
+  /* J-90: красная дуга гаснет к низу кольца — та же доля тона, что у рамки бейджа */
+  --plan-days-below-end: color-mix(in srgb, var(--color-negative) var(--tone-rim), transparent);
   --plan-days-in-start: color-mix(in srgb, var(--color-neutral) var(--tone-tint), transparent);
   --plan-days-in-end: color-mix(in srgb, var(--color-neutral) var(--tone-ring-end), transparent);
   --plan-days-in-mark: color-mix(in srgb, var(--color-neutral) var(--tone-rim), transparent);
