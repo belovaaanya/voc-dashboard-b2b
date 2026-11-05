@@ -1,7 +1,7 @@
 """Обновление приложения из релизов открытого репозитория (docs/desktop-app.md, «Релиз и обновления»).
 
 Релиз — тег `desktop-vX.Y.Z` с архивами `VOC-Dashboard-macOS.zip` и
-`VOC-Dashboard-Windows.zip`. Приложение раз в несколько часов смотрит последний
+`VOC-Dashboard-Windows.zip`. Приложение при запуске и раз в 12 часов смотрит последний
 релиз; новее своей версии — окно показывает «Доступна новая версия». По кнопке
 архив скачивается, сверяется с SHA-256 из релиза, приложение заменяется на
 месте и перезапускается. Данные приложения лежат отдельно и обновлением не
@@ -34,7 +34,7 @@ TAG = re.compile(r"desktop-v(\d+)\.(\d+)\.(\d+)")
 ASSETS = {"darwin": "VOC-Dashboard-macOS.zip", "win32": "VOC-Dashboard-Windows.zip"}
 APP_BUNDLE = "VOC Dashboard.app"
 APP_EXE = "VOC Dashboard.exe"
-CHECK_EVERY_S = 6 * 3600
+CHECK_EVERY_S = 12 * 3600
 TIMEOUT_S = 20
 
 
@@ -219,7 +219,7 @@ def launch(path: Path) -> None:
     """Запуск новой версии отдельным процессом: прежний сразу после этого закрывается."""
     if sys.platform == "darwin":
         # `open` запускает через launchd без окружения родителя: переопределения каталога и адресов передаются явно.
-        env = [arg for key in ("VOC_APP_DATA", "VOC_UPDATE_URL", "VOC_FEEDBACK_URL") if os.environ.get(key)
+        env = [arg for key in ("VOC_APP_DATA", "VOC_UPDATE_URL", "VOC_FEEDBACK_URL", "VOC_CONFLUENCE_URL") if os.environ.get(key)
                for arg in ("--env", f"{key}={os.environ[key]}")]
         subprocess.Popen(["open", "-n", *env, str(path)])
     else:

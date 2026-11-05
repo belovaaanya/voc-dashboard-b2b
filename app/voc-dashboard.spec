@@ -6,8 +6,9 @@ from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
 SITE = ROOT / "site"
-# site/data — результат локальной сборки, в нём может лежать реальная выгрузка: в приложение он не попадает.
-EXCLUDED = {SITE / "data"}
+# site/data — локальная сборка, в ней может лежать реальная выгрузка; site/fixture — синтетика, site/dev — страница
+# разработки. В приложении нет никаких данных: без загруженных листов дашборд пуст (docs/desktop-app.md).
+EXCLUDED = {SITE / "data", SITE / "fixture", SITE / "dev"}
 
 
 def site_files():
@@ -29,20 +30,21 @@ analysis = Analysis(
     [str(ROOT / "app" / "voc_desktop.py")],
     pathex=[str(ROOT / "tools"), str(ROOT / "app")],
     datas=datas,
-    # build_config пишет workflow перед сборкой; без него отзывы выключены.
+    # build_config пишет workflow перед сборкой; без него выключены отзывы и загрузка из Confluence.
     hiddenimports=["truststore", "build_config"],
     excludes=["openpyxl", "tkinter"],
 )
 pyz = PYZ(analysis.pure)
 
 if sys.platform == "darwin":
-    exe = EXE(pyz, analysis.scripts, [], exclude_binaries=True, name="VOC Dashboard", console=False)
+    exe = EXE(pyz, analysis.scripts, [], exclude_binaries=True, name="VOC Dashboard", console=False, icon=str(ROOT / "app" / "icon.icns"))
     collected = COLLECT(exe, analysis.binaries, analysis.datas, name="VOC Dashboard")
     app = BUNDLE(
         collected,
         name="VOC Dashboard.app",
+        icon=str(ROOT / "app" / "icon.icns"),
         bundle_identifier="io.github.belovaaanya.voc-dashboard",
         info_plist={"NSHighResolutionCapable": True, "LSMinimumSystemVersion": "11.0"},
     )
 else:
-    exe = EXE(pyz, analysis.scripts, analysis.binaries, analysis.datas, [], name="VOC Dashboard", console=False)
+    exe = EXE(pyz, analysis.scripts, analysis.binaries, analysis.datas, [], name="VOC Dashboard", console=False, icon=str(ROOT / "app" / "icon.ico"))

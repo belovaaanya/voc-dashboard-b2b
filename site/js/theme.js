@@ -33,23 +33,36 @@ export function applyTheme(theme) {
   }
 }
 
-/* Кнопка называет действие, а нажатое состояние — включённую светлую тему */
-function describe(button) {
-  const light = currentTheme() === LIGHT;
-  button.setAttribute('aria-pressed', String(light));
-  button.title = light ? 'Включить тёмную тему' : 'Включить светлую тему';
-  button.replaceChildren(icon(light ? 'moon' : 'sun', 'theme-toggle__icon'));
-}
+const OPTIONS = [
+  { theme: LIGHT, name: 'sun', label: 'Светлая тема' },
+  { theme: DARK, name: 'moon', label: 'Тёмная тема' },
+];
 
+/* Два варианта рядом: выбранный — на подложке, оба видны сразу, нажатое состояние у каждого своё */
 export function themeToggle() {
-  const button = element('button', 'theme-toggle');
-  button.type = 'button';
-  button.dataset.action = 'theme';
-  button.setAttribute('aria-label', 'Светлая тема');
-  describe(button);
-  button.addEventListener('click', () => {
-    applyTheme(currentTheme() === LIGHT ? DARK : LIGHT);
-    describe(button);
+  const group = element('div', 'theme-toggle');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Тема');
+  const buttons = OPTIONS.map(({ theme, name, label }) => {
+    const button = element('button', 'theme-toggle__option');
+    button.type = 'button';
+    button.dataset.action = 'theme';
+    button.dataset.theme = theme;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.append(icon(name, 'theme-toggle__icon'));
+    return button;
   });
-  return button;
+  const sync = () => {
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.theme === currentTheme()));
+  };
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      applyTheme(button.dataset.theme);
+      sync();
+    });
+  }
+  sync();
+  group.append(...buttons);
+  return group;
 }

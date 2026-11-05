@@ -84,21 +84,24 @@ test('J-69 ранний скрипт в <head> ставит тему до сти
   assert.ok(script < html.indexOf('css/tokens.css'), 'до подключения стилей — без вспышки тёмной темы');
 });
 
-test('J-69 кнопка темы: переключает, помнит выбор, называет состояние', () => {
+test('J-78 переключатель темы: два варианта, помнит выбор, нажат включённый', () => {
   store.clear();
   delete document.documentElement.dataset.theme;
-  const button = themeToggle();
-  assert.equal(button.getAttribute('aria-label'), 'Светлая тема');
-  assert.equal(button.getAttribute('aria-pressed'), 'false');
-  assert.equal(button.title, 'Включить светлую тему');
-  button.dispatch('click');
+  const group = themeToggle();
+  const [sun, moon] = group.children;
+  assert.equal(group.getAttribute('role'), 'group');
+  assert.equal(sun.getAttribute('aria-label'), 'Светлая тема');
+  assert.equal(moon.getAttribute('aria-label'), 'Тёмная тема');
+  assert.equal(sun.getAttribute('aria-pressed'), 'false');
+  assert.equal(moon.getAttribute('aria-pressed'), 'true', 'тёмная — по умолчанию');
+  sun.dispatch('click');
   assert.equal(currentTheme(), LIGHT);
   assert.equal(document.documentElement.dataset.theme, 'light');
   assert.equal(store.get(THEME_KEY), 'light');
-  assert.equal(button.getAttribute('aria-pressed'), 'true');
-  assert.equal(button.title, 'Включить тёмную тему');
-  assert.equal(themeToggle().getAttribute('aria-pressed'), 'true', 'перерисованная шапка видит включённую тему');
-  button.dispatch('click');
+  assert.equal(sun.getAttribute('aria-pressed'), 'true');
+  assert.equal(moon.getAttribute('aria-pressed'), 'false');
+  assert.equal(themeToggle().children[0].getAttribute('aria-pressed'), 'true', 'перерисованная шапка видит включённую тему');
+  moon.dispatch('click');
   assert.equal(document.documentElement.dataset.theme, undefined);
   assert.equal(store.has(THEME_KEY), false, 'тёмная — по умолчанию, запись снята');
 });

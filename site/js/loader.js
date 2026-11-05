@@ -10,6 +10,7 @@ const FIXTURE_DIR = 'fixture/';
 
 export const SOURCE_DATA = 'data';
 export const SOURCE_FIXTURE = 'fixture';
+export const SOURCE_EMPTY = 'empty';
 
 async function fetchJson(url, cache) {
   const response = await fetch(url, { cache });
@@ -28,6 +29,8 @@ function assertManifest(manifest, url) {
   if (!Array.isArray(manifest.files)) {
     throw new Error(`${url}: в манифесте нет массива files`);
   }
+  /* Десктопное приложение без загруженных листов: пустой дашборд, а не фикстура и не ошибка */
+  if (manifest.empty === true) return manifest;
   if (!manifest.files.some((file) => file?.role === 'ratings')) {
     throw new Error(`${url}: в files нет записи с role "ratings"`);
   }
@@ -50,7 +53,8 @@ async function loadManifestFrom(dir) {
 */
 export async function loadSource() {
   try {
-    return { source: SOURCE_DATA, dir: DATA_DIR, manifest: await loadManifestFrom(DATA_DIR) };
+    const manifest = await loadManifestFrom(DATA_DIR);
+    return { source: manifest.empty === true ? SOURCE_EMPTY : SOURCE_DATA, dir: DATA_DIR, manifest };
   } catch (dataError) {
     const manifest = await loadManifestFrom(FIXTURE_DIR).catch((fixtureError) => {
       throw new Error(
@@ -102,6 +106,7 @@ let opening = null;
 export function startLoading() {
   if (!opening) {
     opening = loadSource().then(async (source) => {
+      if (source.source === SOURCE_EMPTY) return { source, rows: [], reference: null };
       const [rows, reference] = await Promise.all([
         loadRatings(source),
         hasRole(source, 'reference') ? loadReference(source) : Promise.resolve(null),

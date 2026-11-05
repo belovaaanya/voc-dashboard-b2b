@@ -13,6 +13,7 @@ import { periodPicker } from './components/period-picker.js';
 
 export const LOADING = 'loading';
 export const EMPTY = 'empty';
+export const NO_DATA = 'no-data';
 export const ERROR = 'error';
 export const READY = 'ready';
 
@@ -24,6 +25,8 @@ const TEXTS = {
     compactTitle: 'Нет данных за период',
     detail: 'Измените период или снимите часть фильтров.',
   },
+  /* Десктопное приложение, листов ещё нет: следующий шаг один на всю страницу — в шапке, а не в каждой карточке */
+  [NO_DATA]: { title: 'Данные не загружены', compactTitle: 'Нет данных', detail: '' },
   [ERROR]: {
     title: 'Данные не загрузились',
     detail: '',

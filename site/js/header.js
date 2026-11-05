@@ -17,7 +17,7 @@ import { methodologyItems } from './methodology.js';
 import { bindPopover } from './popover.js';
 import { periodPicker } from './components/period-picker.js';
 import { copyButton } from './components/copy-button.js';
-import { dataImportControl } from './data-import.js';
+import { dataImportControl, dataNoticeControl } from './data-import.js';
 import { appUpdateControl } from './app-update.js';
 import { segmented } from './components/segmented.js';
 import { triggerChoices } from './components/trigger-choices.js';
@@ -224,6 +224,24 @@ export function copyLinkControl(copy) {
   return item;
 }
 
+/* Десктопное приложение без листов: фильтровать нечего, в шапке только источник данных, тема и следующий шаг */
+export function renderEmptyHeader(host) {
+  const head = element('header', 'shell-head');
+  const appUpdate = appUpdateControl();
+  if (appUpdate) head.append(appUpdate);
+  const notice = dataNoticeControl();
+  if (notice) head.append(notice);
+  const bar = element('div', 'shell-head__bar');
+  const dataImport = dataImportControl();
+  if (dataImport) bar.append(dataImport);
+  bar.append(themeToggle());
+  head.append(bar);
+  const meta = element('div', 'shell-head__meta');
+  meta.append(element('span', null, 'Данные не загружены. Нажмите «Обновить данные».'));
+  head.append(meta);
+  host.replaceChildren(head);
+}
+
 export function renderHeader(host, context) {
   const {
     channels,
@@ -247,6 +265,9 @@ export function renderHeader(host, context) {
   /* Новая версия приложения — строкой над шапкой: в строке фильтров на 1280 места нет, а появляется она редко */
   const appUpdate = appUpdateControl();
   if (appUpdate) head.append(appUpdate);
+  /* Confluence: новые данные или нужен вход — той же строкой */
+  const dataNotice = dataNoticeControl();
+  if (dataNotice) head.append(dataNotice);
 
   const bar = element('div', 'shell-head__bar');
   bar.append(renderChannels(channels, state, label, onChannelChange));

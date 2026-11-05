@@ -10,7 +10,7 @@
   места следующих слайсов.
 */
 
-import { EMPTY, ERROR, LOADING, READY, createBlock } from './block.js';
+import { EMPTY, ERROR, LOADING, NO_DATA, READY, createBlock } from './block.js';
 import { renderVocChannel } from './blocks/voc-channel.js';
 import { renderDynamics } from './blocks/dynamics.js';
 import { renderAntidrivers } from './blocks/antidrivers.js';
@@ -23,12 +23,12 @@ import { vocSegment } from './blocks/voc-segment.js';
 import { tally } from './blocks/tally.js';
 import { channelDimensions, channelsOf, metricSegments, servableFilters } from './dimensions.js';
 import { periodFromState } from './controls.js';
-import { renderHeader } from './header.js';
+import { renderEmptyHeader, renderHeader } from './header.js';
 import { mountFeedback } from './feedback.js';
 import { dashboardRows } from './cashback.js';
 import { normalizeDetailEvent } from './detail-event.js';
 import { createLabels } from './labels.js';
-import { loadVerbatim as loadVerbatimFile, startLoading } from './loader.js';
+import { SOURCE_EMPTY, loadVerbatim as loadVerbatimFile, startLoading } from './loader.js';
 import { defaultPeriod, metricsBase } from './period.js';
 import { createSelector } from './selection.js';
 import { CARD_BODIES, revealDashboard, snapshotCards } from './motion.js';
@@ -141,6 +141,13 @@ function main() {
   startLoading()
     .then(({ source, rows, reference }) => {
       if (!Array.isArray(rows)) throw new Error('ratings: ожидался массив объектов (data-model §7)');
+      /* Приложение без листов: пустой дашборд с кнопкой «Обновить данные»; считать и фильтровать нечего */
+      if (source.source === SOURCE_EMPTY) {
+        renderEmptyHeader(hosts.header);
+        setAll(NO_DATA);
+        mountFeedback(document.querySelector('.page'), source.manifest);
+        return;
+      }
 
       const label = createLabels(reference);
       const channels = channelsOf(rows);

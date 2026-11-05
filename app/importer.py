@@ -183,7 +183,7 @@ class SheetStore:
             if entries:
                 warnings = self._rebuild(entries)
             else:
-                # Без листов дашборду нечего показывать: страница откроет демо-данные с пометкой.
+                # Без листов дашборду нечего показывать: страница покажет пустой дашборд.
                 warnings = []
                 for path in self.data_dir.glob("*.json"):
                     path.unlink()

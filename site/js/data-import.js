@@ -1,6 +1,7 @@
 /*
   Загрузка CSV в десктопном приложении (docs/desktop-app.md): с компьютера или
-  вложениями страницы Confluence. Кнопка появляется, только если сервер страницы
+  вложениями страницы Confluence, если ссылка задана в сборке, — в фоне, по галочке, с
+  сессией Confluence из окна приложения; логин и токен окно не спрашивает. Кнопка появляется, только если сервер страницы
   отвечает на `api/data` — это делает лишь сервер приложения; на Pages и в
   `start.sh` шапка прежняя.
 
@@ -19,9 +20,44 @@ const API_DATA = 'api/data';
 const API_IMPORT = 'api/data/import';
 const API_REMOVE = 'api/data/remove';
 const API_CONFLUENCE = 'api/data/confluence';
+const API_CONFLUENCE_SYNC = 'api/data/confluence/sync';
 const CONFIRM_MS = 4000;
+const POLL_BUSY_MS = 2_000;
+const POLL_IDLE_MS = 30_000;
 
 let control = null;
+let notice = null;
+
+/* Строка над шапкой: появилось новое из Confluence или нужен вход. Узел один, как у обновления приложения */
+function noticeNode() {
+  if (notice) return notice;
+  const item = element('div', 'app-update');
+  item.hidden = true;
+  item.setAttribute('role', 'status');
+  const text = element('span', 'app-update__text');
+  const action = element('button', 'app-update__install');
+  action.type = 'button';
+  action.dataset.action = 'data-notice';
+  item.append(text, action);
+  let onAction = null;
+  action.addEventListener('click', () => onAction?.());
+  notice = {
+    item,
+    kind: null,
+    show(kind, message, label, callback) {
+      this.kind = kind;
+      text.textContent = message;
+      action.textContent = label;
+      onAction = callback;
+      item.hidden = false;
+    },
+    hide() {
+      this.kind = null;
+      item.hidden = true;
+    },
+  };
+  return notice;
+}
 
 /* Имена и размеры файлов тела запроса: имена кириллические, поэтому заголовок — в URI-кодировке */
 export function importHeader(files) {
@@ -35,7 +71,7 @@ function reloadClean() {
 
 function renderSheets(list, sheets, onRemove) {
   if (!sheets.length) {
-    list.replaceChildren(element('li', 'data-import__empty', 'Листы не загружены — показаны демо-данные'));
+    list.replaceChildren(element('li', 'data-import__empty', 'Листы не загружены'));
     return;
   }
   list.replaceChildren(...sheets.map((sheet) => {
@@ -79,18 +115,14 @@ function renderStatus(status, { text, items = [], action = null }) {
   if (action) status.append(action);
 }
 
-function field(label, input) {
-  const wrap = element('label', 'control-popover__field');
-  wrap.append(element('span', 'control-popover__field-label', label), input);
-  return wrap;
-}
-
-function textInput(type, autocomplete) {
-  const input = element('input', 'data-import__input');
-  input.type = type;
-  input.autocomplete = autocomplete;
-  input.spellcheck = false;
-  return input;
+/* Строка состояния Confluence: подсказка отказа важнее общего текста */
+export function confluenceStatus(state) {
+  if (state?.state === 'checking') return 'Проверяем Confluence…';
+  if (state?.hints?.length) return state.hints.join(' ');
+  if (state?.state === 'ok' && state.checked_at) {
+    return [`Проверено ${formatBuildTime(state.checked_at)}`, ...(state.warnings ?? []).map((item) => item.hint)].join('. ');
+  }
+  return '';
 }
 
 function buildControl() {
@@ -130,21 +162,24 @@ function buildControl() {
   diskActions.append(pick, input);
   fromDisk.append(diskActions);
 
-  /* Confluence: ссылка, почта и токен помнятся в приложении; токен в окно не возвращается */
-  const pageUrl = textInput('url', 'url');
-  pageUrl.placeholder = 'https://confluence…/pages/viewpage.action?pageId=…';
-  const login = textInput('email', 'username');
-  const token = textInput('password', 'current-password');
-  const fetchPage = element('button', 'control-popover__apply', 'Загрузить из Confluence');
+  /* Confluence: вход — на сайте Confluence в окне приложения; раздел есть, только если ссылка задана в сборке */
+  const auto = element('input', 'control-popover__checkbox');
+  auto.type = 'checkbox';
+  auto.dataset.action = 'confluence-auto';
+  const autoLabel = element('label', 'data-import__auto');
+  autoLabel.append(auto, element('span', null, 'Загружать автоматически'));
+  const wikiStatus = element('p', 'data-import__note');
+  wikiStatus.hidden = true;
+  const fetchPage = element('button', 'control-popover__apply', 'Загрузить сейчас');
   fetchPage.type = 'button';
+  fetchPage.dataset.action = 'confluence-sync';
   const fromWiki = element('section', 'data-import__source');
   fromWiki.hidden = true;
   fromWiki.append(
     element('h3', 'control-popover__subtitle', 'Из Confluence'),
-    element('p', 'data-import__note', 'Загрузятся все вложения .csv страницы. Нужен включённый VPN.'),
-    field('Ссылка на страницу', pageUrl),
-    field('Почта', login),
-    field('Токен', token),
+    element('p', 'data-import__note', 'Вложения .csv страницы: при запуске и каждые 12 часов, только изменившиеся. Нужен VPN.'),
+    autoLabel,
+    wikiStatus,
   );
   const wikiActions = element('div', 'control-popover__actions');
   wikiActions.append(fetchPage);
@@ -152,12 +187,17 @@ function buildControl() {
   const version = element('p', 'data-import__version');
   version.hidden = true;
 
+  let importing = false;
   const showConfluence = (settings) => {
     if (!settings) return;
-    pageUrl.value = settings.url ?? '';
-    login.value = settings.login ?? '';
-    token.value = '';
-    token.placeholder = settings.has_token ? 'Сохранён — введите, чтобы заменить' : '';
+    auto.checked = Boolean(settings.enabled);
+    const checking = settings.state === 'checking';
+    auto.disabled = checking || importing;
+    fetchPage.disabled = checking || importing;
+    fetchPage.textContent = settings.state === 'login' ? 'Войти в Confluence' : 'Загрузить сейчас';
+    const text = confluenceStatus(settings);
+    wikiStatus.textContent = text;
+    wikiStatus.hidden = !text;
   };
 
   /* Последний известный список: после отказа строки рисуются заново и «Точно убрать» не остаётся взведённым */
@@ -168,8 +208,10 @@ function buildControl() {
   };
 
   const busy = (on) => {
+    importing = on;
     pick.disabled = on;
     fetchPage.disabled = on;
+    auto.disabled = on;
     panel.setAttribute('aria-busy', String(on));
     for (const button of list.querySelectorAll('button')) button.disabled = on;
   };
@@ -181,7 +223,6 @@ function buildControl() {
       return;
     }
     showSheets(result.sheets ?? []);
-    showConfluence(result.confluence);
     if (!result.warnings?.length) {
       reloadClean();
       return;
@@ -225,12 +266,67 @@ function buildControl() {
     }));
   });
 
-  fetchPage.addEventListener('click', async () => {
-    await run('Загружаем вложения из Confluence…', 'Данные обновлены.', () => postJson(API_CONFLUENCE, {
-      url: pageUrl.value,
-      login: login.value,
-      token: token.value || null,
-    }));
+  /* Итог Confluence приходит не ответом на запрос, а опросом: работа идёт в потоке приложения */
+  let revision = null;
+  let awaiting = false;
+  let timer = null;
+  const applyConfluence = (state) => {
+    const previous = revision;
+    revision = state.revision;
+    showConfluence(state);
+    const arrived = previous !== null && state.revision > previous;
+    if (arrived && awaiting && !panel.hidden) {
+      settle({ sheets: state.sheets, warnings: state.warnings }, 'Данные обновлены.');
+    } else if (arrived && (awaiting || !sheets.length)) {
+      /* Окно закрыто (вход из строки над шапкой) или дашборд пуст: показывать предупреждения негде, они останутся в окне */
+      reloadClean();
+    } else if (arrived) {
+      showSheets(state.sheets ?? []);
+      noticeNode().show('new-data', 'В Confluence появились новые данные', 'Показать', reloadClean);
+    } else if (state.state === 'login' && state.enabled) {
+      noticeNode().show('login', 'Войдите в Confluence, чтобы данные обновлялись', 'Войти', syncNow);
+    } else if (state.state !== 'checking' && noticeNode().kind === 'login') {
+      noticeNode().hide();
+    }
+    if (state.state !== 'checking') awaiting = false;
+  };
+  /* Новый опрос отменяет идущий: устаревший ответ не должен снять `awaiting` и продолжить вторую цепочку таймеров */
+  let pollId = 0;
+  const poll = async () => {
+    clearTimeout(timer);
+    const id = ++pollId;
+    const state = await request(API_CONFLUENCE).catch(() => null);
+    if (id !== pollId) return;
+    if (state) applyConfluence(state);
+    timer = setTimeout(poll, state?.state === 'checking' ? POLL_BUSY_MS : POLL_IDLE_MS);
+  };
+  const send = async (url, body) => {
+    wikiStatus.hidden = true;
+    const result = await postJson(url, body).catch(() => null);
+    if (!result) {
+      renderStatus(status, { text: 'Не удалось связаться с приложением. Перезапустите его и повторите.' });
+      return;
+    }
+    if (result.failed) {
+      awaiting = false;
+      auto.checked = false;
+      renderStatus(status, { text: 'Настройки Confluence не сохранены:', items: result.errors });
+      return;
+    }
+    renderStatus(status, { text: '' });
+    /* Строка «новые данные» остаётся: проверка её не отменяет */
+    if (noticeNode().kind === 'login') noticeNode().hide();
+    applyConfluence(result);
+    poll();
+  };
+  function syncNow() {
+    awaiting = true;
+    return send(API_CONFLUENCE_SYNC);
+  }
+  fetchPage.addEventListener('click', syncNow);
+  auto.addEventListener('change', () => {
+    awaiting = auto.checked;
+    send(API_CONFLUENCE, { enabled: auto.checked });
   });
 
   panel.append(list, fromDisk, fromWiki, status, version);
@@ -248,15 +344,23 @@ function buildControl() {
     showSheets(body.sheets);
     item.hidden = false;
   }).catch(() => {});
-  /* Прежняя сборка приложения не знает `api/app`: тогда раздела Confluence нет, загрузка с компьютера работает */
+  /* Прежняя сборка не знает `api/app`, а без ссылки в сборке Confluence выключен: загрузка с компьютера работает */
   appState().then((state) => {
     if (!state) return;
-    showConfluence(state.confluence);
-    fromWiki.hidden = false;
+    if (state.confluence?.available) {
+      fromWiki.hidden = false;
+      poll();
+    }
     version.textContent = `Версия приложения: ${state.version}`;
     version.hidden = false;
   });
   return item;
+}
+
+/** Строка «новые данные / нужен вход» над шапкой или null вне локального сервера. */
+export function dataNoticeControl() {
+  if (!isLocalHost(globalThis.location?.hostname)) return null;
+  return noticeNode().item;
 }
 
 /** Кнопка «Обновить данные» для шапки или null вне локального сервера. */

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "app"), str(ROOT / "tools")]
 
 import updater  # noqa: E402
-from confluence import Confluence, auth_header, parse_page_url  # noqa: E402
+from confluence import Confluence, parse_page_url  # noqa: E402
 from feedback import Feedback, clean  # noqa: E402
 from importer import ImportFailed  # noqa: E402
 
@@ -127,8 +127,9 @@ class FakeResponse:
     def __init__(self, body, content_type="application/json"):
         self.body, self.headers = body, {"Content-Type": content_type}
 
-    def read(self):
-        return self.body
+    def read(self, size=-1):
+        body, self.body = (self.body, b"") if size < 0 else (self.body[:size], self.body[size:])
+        return body
 
     def __enter__(self):
         return self
@@ -175,65 +176,160 @@ class ConfluenceTest(unittest.TestCase):
         self.assertEqual(download_url(self.BASE, "/download/a.csv"), f"{self.BASE}/download/a.csv")
         self.assertEqual(download_url(self.BASE, "https://files.test/a.csv"), "https://files.test/a.csv")
 
-    def test_auth_modes(self):
-        self.assertTrue(auth_header("me@bank", "t").startswith("Basic "))
-        self.assertEqual(auth_header("", "t"), "Bearer t")
+    PAGE = f"{BASE}/pages/viewpage.action?pageId=42"
+    LISTING = f"{BASE}/rest/api/content/42/child/attachment?expand=version&limit=200"
+    USER = f"{BASE}/rest/api/user/current"
+    SECRET = "JSESSIONID=secret"
 
-    def test_downloads_only_csv_attachments(self):
-        listing = {"results": [
-            {"title": "АБМ.csv", "_links": {"download": "/download/attachments/42/a.csv"}},
-            {"title": "схема.png", "_links": {"download": "/download/attachments/42/s.png"}},
-        ]}
-        client = self.client({
-            f"{self.BASE}/rest/api/content/42/child/attachment?limit=200": FakeResponse(json.dumps(listing).encode()),
-            f"{self.BASE}/download/attachments/42/a.csv": FakeResponse(b"a;b\n", "text/csv"),
-        })
-        client.save(f"{self.BASE}/pages/viewpage.action?pageId=42", "me@bank", "secret")
-        self.assertEqual(client.attachments(), [("АБМ.csv", b"a;b\n")])
-        self.assertTrue(all(request.get_header("Authorization").startswith("Basic ") for request in self.requests))
-        self.assertEqual(client.describe(), {"url": f"{self.BASE}/pages/viewpage.action?pageId=42", "login": "me@bank", "has_token": True})
-        if sys.platform != "win32":  # на Windows права — ACL профиля, а не биты режима
-            self.assertEqual(oct((self.dir / "confluence.json").stat().st_mode & 0o777), "0o600")
+    def attachments(self, **versions):
+        return FakeResponse(json.dumps({"results": [
+            {"id": name, "title": f"{name}.csv", "version": {"number": number}, "_links": {"download": f"/download/{name}.csv"}}
+            for name, number in versions.items()
+        ] + [{"id": "s", "title": "схема.png", "_links": {"download": "/download/s.png"}}]}).encode())
+
+    def synced(self, routes, session=None, store=None):
+        """Клиент с подменённой сетью: ответ на адрес — объект или функция от запроса (ответ повторяется)."""
+        def opener(request: Request):
+            self.requests.append(request)
+            answer = routes.get(request.full_url)
+            if callable(answer):
+                answer = answer(request)
+            if answer is None:
+                raise HTTPError(request.full_url, 404, "nf", {}, None)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        store = store or FakeStore()
+        client = Confluence(self.dir, opener=opener, session=session, store=store, fixed_url=self.PAGE)
+        client.configure(True)
+        return client, store
+
+    def user_route(self):
+        return lambda request: FakeResponse(json.dumps(
+            {"type": "known" if request.get_header("Cookie") == self.SECRET else "anonymous"}).encode())
+
+    def test_background_check_without_session_asks_for_login(self):
+        session = FakeSession(None)
+        client, store = self.synced({self.USER: self.user_route()}, session)
+        client.sync()
+        self.assertEqual(session.calls, [False], "фоновая проверка не показывает окно входа")
+        self.assertEqual(client.describe()["state"], "login")
+        self.assertEqual(store.imported, [])
+
+    def test_login_downloads_csv_and_never_stores_the_session(self):
+        routes = {self.USER: self.user_route(), self.LISTING: lambda _: self.attachments(АБМ=1),
+                  f"{self.BASE}/download/АБМ.csv": lambda _: FakeResponse(b"a;b\n", "text/csv")}
+        session = FakeSession(self.SECRET)
+        client, store = self.synced(routes, session)
+        client.sync(interactive=True)
+        self.assertEqual(session.calls, [True])
+        self.assertEqual(store.imported, [[("АБМ.csv", b"a;b\n")]])
+        state = client.describe()
+        self.assertEqual((state["state"], state["revision"], state["enabled"]), ("ok", 1, True))
+        self.assertNotIn("secret", (self.dir / "confluence.json").read_text())
+        self.assertNotIn("secret", json.dumps(state))
+
+    def test_only_changed_attachments_are_downloaded(self):
+        answers = {"listing": self.attachments(a=1, b=1)}
+        routes = {self.USER: self.user_route(), self.LISTING: lambda _: answers["listing"],
+                  f"{self.BASE}/download/a.csv": lambda _: FakeResponse(b"A", "text/csv"),
+                  f"{self.BASE}/download/b.csv": lambda _: FakeResponse(b"B", "text/csv")}
+        client, store = self.synced(routes, FakeSession(self.SECRET))
+        client.sync()
+        self.assertEqual(store.imported, [[("a.csv", b"A"), ("b.csv", b"B")]])
+        answers["listing"] = self.attachments(a=1, b=1)
+        client.sync()
+        self.assertEqual(len(store.imported), 1, "без изменений нечего качать")
+        self.assertEqual(client.revision, 1, "страница дашборда не предлагает «новые данные»")
+        answers["listing"] = self.attachments(a=1, b=2)
+        client.sync()
+        self.assertEqual(store.imported[-1], [("b.csv", b"B")])
+        answers["listing"] = self.attachments(a=1, b=2)
+        client.sync(force=True)
+        self.assertEqual(store.imported[-1], [("a.csv", b"A"), ("b.csv", b"B")], "«Загрузить сейчас» — все вложения")
+
+    def test_rejected_set_is_not_downloaded_again_until_it_changes(self):
+        answers = {"listing": self.attachments(a=1)}
+        routes = {self.USER: self.user_route(), self.LISTING: lambda _: answers["listing"],
+                  f"{self.BASE}/download/a.csv": lambda _: FakeResponse(b"A", "text/csv")}
+        store = FakeStore(fail=ImportFailed([{"code": "schema", "hint": "Нет колонки"}]))
+        client, store = self.synced(routes, FakeSession(self.SECRET), store)
+        client.sync()
+        self.assertEqual((client.describe()["state"], client.describe()["hints"]), ("invalid", ["Нет колонки"]))
+        attempts = store.attempts
+        answers["listing"] = self.attachments(a=1)
+        client.sync()
+        self.assertEqual(store.attempts, attempts)
+        self.assertEqual(client.describe()["state"], "invalid", "причина остаётся видна")
+        answers["listing"] = self.attachments(a=2)
+        client.sync()
+        self.assertEqual(store.attempts, attempts + 1)
 
     def test_failures_name_the_cause(self):
-        url = f"{self.BASE}/rest/api/content/42/child/attachment?limit=200"
-        cases = {
-            "confluence-offline": URLError("vpn"),
-            "confluence-auth": HTTPError(url, 401, "auth", {}, None),
-            "confluence-page": HTTPError(url, 403, "denied", {}, None),
-        }
-        for code, answer in cases.items():
-            with self.subTest(code=code):
-                client = self.client({url: answer})
-                client.save(f"{self.BASE}/pages/viewpage.action?pageId=42", "", "secret")
-                with self.assertRaises(ImportFailed) as failure:
-                    client.attachments()
-                self.assertEqual(failure.exception.errors[0]["code"], code)
-        client = self.client({url: FakeResponse(b"<html>login</html>", "text/html")})
-        client.save(f"{self.BASE}/pages/viewpage.action?pageId=42", "", "secret")
-        with self.assertRaises(ImportFailed) as failure:
-            client.attachments()
-        self.assertEqual(failure.exception.errors[0]["code"], "confluence-auth", "страница входа SSO — это не данные")
+        for answer, state in ((HTTPError(self.LISTING, 403, "denied", {}, None), "denied"),
+                              (FakeResponse(b"<html>login</html>", "text/html"), "login")):
+            with self.subTest(state=state):
+                client, _ = self.synced({self.USER: self.user_route(), self.LISTING: answer}, FakeSession(self.SECRET))
+                client.sync()
+                self.assertEqual(client.describe()["state"], state)
+                client._update(status={})
 
-    def test_token_kept_when_not_retyped(self):
-        client = self.client({})
-        client.save(f"{self.BASE}/pages/viewpage.action?pageId=1", "", "secret")
-        client.save(f"{self.BASE}/pages/viewpage.action?pageId=2", "me", None)
-        self.assertEqual(client.settings()["token"], "secret")
-        client.save("https://other.example.test/pages/viewpage.action?pageId=2", "me", None)
-        self.assertNotIn("token", client.settings(), "на другой Confluence сохранённый токен не уходит")
+    def test_offline_opens_no_window(self):
+        session = FakeSession(self.SECRET)
+        client, _ = self.synced({self.USER: URLError("vpn")}, session)
+        client.sync(interactive=True)
+        self.assertEqual((client.describe()["state"], session.calls), ("offline", []))
 
-    def test_foreign_hosts_never_get_the_token(self):
-        listing = {"_links": {"base": "http://evil.test/confluence"}, "results": [
-            {"title": "АБМ.csv", "_links": {"download": "https://evil.test/a.csv"}}]}
-        client = self.client({f"{self.BASE}/rest/api/content/42/child/attachment?limit=200": FakeResponse(json.dumps(listing).encode())})
-        client.save(f"{self.BASE}/pages/viewpage.action?pageId=42", "me", "secret")
+    def test_anonymous_session_is_not_a_login(self):
+        session = FakeSession("JSESSIONID=anon")
+        client, _ = self.synced({self.USER: self.user_route()}, session)
+        client._cookie = "JSESSIONID=anon"
+        client.sync()
+        self.assertEqual(session.calls, [False], "куки анонимного посетителя — ещё не вход")
+
+    def test_no_window_outside_the_app(self):
+        client, _ = self.synced({self.USER: self.user_route()})
+        client.sync(interactive=True)
+        self.assertEqual(client.describe()["hints"], ["Вход в Confluence работает только в окне приложения."])
+
+    def test_proxy_refusal_before_login_is_not_a_login(self):
+        session = FakeSession(self.SECRET)
+        client, _ = self.synced({self.USER: HTTPError(self.USER, 403, "denied", {}, None)}, session)
+        client.sync(interactive=True)
+        self.assertEqual((client.describe()["state"], session.calls), ("login", [True]))
+
+    def test_failed_settings_write_does_not_stick_on_checking(self):
+        client, _ = self.synced({self.USER: self.user_route()}, FakeSession(None))
+        client._update = lambda **fields: (_ for _ in ()).throw(PermissionError("locked"))
+        with self.assertRaises(PermissionError):
+            client.sync()
+        self.assertNotEqual(client.describe()["state"], "checking")
+
+    def test_old_credentials_are_erased(self):
+        (self.dir / "confluence.json").write_text(json.dumps({"url": self.PAGE, "login": "me@bank", "token": "secret", "enabled": True}))
+        client = Confluence(self.dir, fixed_url="")
+        self.assertEqual(client.settings(), {"url": self.PAGE, "enabled": True})
+        self.assertNotIn("secret", (self.dir / "confluence.json").read_text())
+
+    def test_off_without_a_link(self):
+        client = Confluence(self.dir, fixed_url="")
+        self.assertFalse(client.describe()["available"])
         with self.assertRaises(ImportFailed):
-            client.attachments()
+            client.configure(True)
+        self.assertTrue(Confluence(self.dir, fixed_url=self.PAGE).describe()["available"])
+
+    def test_foreign_hosts_never_get_the_session(self):
+        listing = {"_links": {"base": "http://evil.test/confluence"}, "results": [
+            {"id": "a", "title": "АБМ.csv", "_links": {"download": "https://evil.test/a.csv"}}]}
+        client, store = self.synced({self.USER: self.user_route(), self.LISTING: lambda _: FakeResponse(json.dumps(listing).encode())},
+                                    FakeSession(self.SECRET))
+        client.sync()
+        self.assertEqual(client.describe()["state"], "denied")
+        self.assertEqual(store.imported, [])
         self.assertTrue(all(request.full_url.startswith(self.BASE) for request in self.requests))
 
-    def test_redirect_does_not_carry_token(self):
-        """Настоящий urllib: перенаправление на вход SSO — отказ, а не запрос с Authorization на чужой хост."""
+    def test_redirect_to_another_host_does_not_carry_the_session(self):
+        """Настоящий urllib: перенаправление на вход SSO — отказ, а не запрос с куками на чужой хост."""
         import http.server
         seen = []
 
@@ -242,24 +338,53 @@ class ConfluenceTest(unittest.TestCase):
                 pass
 
             def do_GET(self):
-                seen.append((self.path, self.headers.get("Authorization")))
-                if self.path.startswith("/rest/"):
-                    self.send_response(302)
-                    self.send_header("Location", f"http://127.0.0.1:{self.server.server_address[1]}/sso/login")
-                    self.end_headers()
-                else:
-                    self.send_response(200)
-                    self.end_headers()
+                seen.append((self.server.server_address[1], self.path, self.headers.get("Cookie")))
+                self.send_response(302)
+                self.send_header("Location", f"http://localhost:{self.server.server_address[1]}/sso/login")
+                self.end_headers()
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        client = Confluence(self.dir)
-        client.save(f"http://127.0.0.1:{server.server_address[1]}/pages/viewpage.action?pageId=42", "", "secret")
-        with self.assertRaises(ImportFailed) as failure:
-            client.attachments()
-        self.assertEqual(failure.exception.errors[0]["code"], "confluence-auth")
-        self.assertEqual([path for path, _ in seen if path.startswith("/sso")], [], "по перенаправлению запроса нет")
+        session = FakeSession(None)
+        client = Confluence(self.dir, session=session, store=FakeStore(),
+                            fixed_url=f"http://127.0.0.1:{server.server_address[1]}/pages/viewpage.action?pageId=42")
+        client._cookie = self.SECRET
+        client.sync()
+        self.assertEqual(client.describe()["state"], "login")
+        self.assertEqual([path for _, path, _ in seen if path.startswith("/sso")], [], "по перенаправлению запроса нет")
+
+
+class FakeSession:
+    """Окно входа: `cookie` — сессия после окна; проверка `check` — настоящая."""
+
+    def __init__(self, cookie):
+        self.cookie, self.calls = cookie, []
+
+    def cookies(self, url, check, interactive):
+        self.calls.append(interactive)
+        return self.cookie if self.cookie and check(self.cookie) else None
+
+
+class FakeStore:
+    def __init__(self, fail=None):
+        self.fail, self.imported, self.attempts = fail, [], 0
+
+    def check_names(self, names):
+        pass
+
+    def stage(self, name, chunks):
+        return (name, b"".join(chunks))
+
+    def discard(self, staged):
+        pass
+
+    def import_sheets(self, staged):
+        self.attempts += 1
+        if self.fail:
+            raise self.fail
+        self.imported.append(staged)
+        return {"warnings": []}
 
 
 class FeedbackTest(unittest.TestCase):
@@ -344,7 +469,8 @@ class ServerTest(unittest.TestCase):
     def test_app_state_and_feedback(self):
         status, state = self.call("/api/app")
         self.assertEqual(status, 200)
-        self.assertEqual((state["version"], state["feedback"], state["confluence"]["has_token"]), (updater.VERSION, True, False))
+        self.assertEqual((state["version"], state["feedback"], state["confluence"]["enabled"]), (updater.VERSION, True, False))
+        self.assertFalse({"login", "token", "has_token"} & state["confluence"].keys())
         self.assertEqual(self.call("/api/feedback", {"comment": "работает"}), (200, {"sent": True, "pending": 0}))
         self.assertEqual(self.call("/api/feedback", {"comment": ""})[0], 400)
 
@@ -352,9 +478,47 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("/api/feedback", {"comment": "x"}, {"Origin": "https://evil.test"})[0], 403)
         self.assertEqual(self.call("/api/data/confluence", {"url": "x"}, {"Origin": "https://evil.test"})[0], 403)
 
-    def test_confluence_bad_link_is_a_hint(self):
-        status, body = self.call("/api/data/confluence", {"url": "not a link", "login": "", "token": "t"})
-        self.assertEqual((status, body["errors"][0]["code"]), (422, "confluence-link"))
+    def test_confluence_is_off_without_a_link(self):
+        self.assertFalse(self.call("/api/app")[1]["confluence"]["available"])
+        for route, body in (("/api/data/confluence", {"enabled": True}), ("/api/data/confluence/sync", {})):
+            status, answer = self.call(route, body)
+            self.assertEqual((status, answer["errors"][0]["code"]), (422, "confluence-settings"))
+
+    def test_empty_data_answers_with_empty_manifest(self):
+        self.assertEqual(self.call("/data/manifest.json"), (200, {"empty": True, "files": []}))
+        data = self.dir / "data"
+        data.mkdir(parents=True, exist_ok=True)
+        (data / "manifest.json").write_text('{"files": []}')
+        self.addCleanup((data / "manifest.json").unlink)
+        self.assertEqual(self.call("/data/manifest.json"), (200, {"files": []}))
+
+    def test_cookie_header_keeps_only_confluence_host(self):
+        from http.cookies import SimpleCookie
+        import voc_desktop
+
+        def cookie(name, domain):
+            jar = SimpleCookie()
+            jar[name] = "v"
+            jar[name]["domain"] = domain
+            return jar
+        cookies = [cookie("own", "confluence.bank.test"), cookie("parent", ".bank.test"), cookie("sso", "sso.bank.test"),
+                   cookie("alien", "notbank.test"), cookie("blank", "")]
+        self.assertEqual(voc_desktop.cookie_header(cookies, "https://confluence.bank.test/pages/x"), "own=v; parent=v")
+
+    def test_stuck_cookie_read_gives_up(self):
+        import voc_desktop
+
+        class Stuck:
+            def get_cookies(self):
+                threading.Event().wait(60)
+        original, voc_desktop.COOKIES_WAIT_S = voc_desktop.COOKIES_WAIT_S, 0.05
+        self.addCleanup(setattr, voc_desktop, "COOKIES_WAIT_S", original)
+        self.assertEqual(voc_desktop.read_cookies(Stuck(), "https://confluence.bank.test/"), "")
+
+    def test_bundle_has_no_data(self):
+        spec = (Path(__file__).parent / "voc-dashboard.spec").read_text(encoding="utf-8")
+        for name in ("data", "fixture", "dev"):
+            self.assertIn(f'SITE / "{name}"', spec)
 
     def test_update_install_outside_bundle(self):
         status, body = self.call("/api/app/update/install", {})

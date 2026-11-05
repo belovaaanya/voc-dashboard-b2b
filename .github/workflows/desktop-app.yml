@@ -33,12 +33,13 @@ jobs:
       - run: python tools/test_csv_import.py
       - run: python app/test_app_services.py
 
-      # Версия из тега и адрес приёмника отзывов (переменная репозитория FEEDBACK_URL) — только в сборку, не в git
+      # Версия из тега, адрес приёмника отзывов и ссылка на Confluence (переменные репозитория) — только в сборку, не в git
       - name: Версия и настройки сборки
         shell: python
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           FEEDBACK_URL: ${{ vars.FEEDBACK_URL }}
+          CONFLUENCE_URL: ${{ vars.CONFLUENCE_URL }}
         run: |
           import os, re
           tag = os.environ["TAG"]
@@ -50,6 +51,7 @@ jobs:
                   file.write(f'VERSION = "{match.group(1)}"\n')
           with open("app/build_config.py", "w", encoding="utf-8") as file:
               file.write(f"FEEDBACK_URL = {os.environ['FEEDBACK_URL']!r}\n")
+              file.write(f"CONFLUENCE_URL = {os.environ['CONFLUENCE_URL']!r}\n")
 
       - run: pyinstaller --noconfirm app/voc-dashboard.spec
 

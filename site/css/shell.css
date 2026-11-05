@@ -478,27 +478,39 @@ body {
   flex-shrink: 0;
 }
 
-/* J-69: переключатель темы — круглая кнопка у правого края строки шапки, вид как у кнопок действий */
+/* J-78: переключатель темы — два варианта на общей подложке у правого края строки шапки, выбранный приподнят */
 .theme-toggle {
-  display: inline-grid;
+  display: inline-flex;
   flex-shrink: 0;
-  place-items: center;
-  width: var(--space-8);
+  gap: var(--hairline);
   height: var(--space-8);
   margin-inline-start: auto;
-  padding: 0;
+  padding: calc(var(--space-1) / 2);
   border: var(--divider-width) solid var(--color-control-border);
   border-radius: var(--radius-pill);
-  background: var(--control-raised);
-  box-shadow: var(--control-raised-edge);
-  color: var(--color-text-secondary);
+  background: var(--glass-control);
+}
+
+.theme-toggle__option {
+  display: inline-grid;
+  place-items: center;
+  width: calc(var(--space-8) - var(--space-1));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-tertiary);
   cursor: pointer;
 }
 
-.theme-toggle:hover,
-.theme-toggle:focus-visible {
-  border-color: var(--color-border-strong);
-  background: var(--control-raised-hover);
+.theme-toggle__option:hover,
+.theme-toggle__option:focus-visible {
+  color: var(--color-text-strong);
+}
+
+.theme-toggle__option[aria-pressed='true'] {
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
   color: var(--color-text-strong);
 }
 
@@ -634,8 +646,7 @@ body {
   display: none;
 }
 
-.feedback__comment,
-.data-import__input {
+.feedback__comment {
   width: 100%;
   min-width: 0;
   padding: var(--space-2);
@@ -659,6 +670,18 @@ body {
   margin: var(--space-2) 0 0;
   padding-inline-start: var(--space-4);
   color: var(--color-text-secondary);
+}
+
+.data-import__auto {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-text-strong);
+  cursor: pointer;
+}
+
+.data-import__note[hidden] {
+  display: none;
 }
 
 .feedback__preview-note,
