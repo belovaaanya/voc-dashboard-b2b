@@ -23,10 +23,19 @@ test('итог загрузки: отклонённые листы важнее 
   const warnings = [{ code: 'import-unmapped', hint: 'Есть операции без пары' }];
   assert.equal(importOutcome({}, 'Готово.'), null);
   assert.equal(importOutcome({ rejected: [], warnings: [] }, 'Готово.'), null);
-  assert.deepEqual(importOutcome({ warnings }, 'Готово.'), { text: 'Готово. Обратите внимание:', items: warnings });
+  assert.deepEqual(importOutcome({ warnings }, 'Готово.'), { text: 'Готово. Можно не исправлять:', items: warnings });
   const partial = importOutcome({ rejected, warnings }, 'Готово.');
-  assert.match(partial.text, /кроме этих листов/);
+  assert.match(partial.text, /кроме этих файлов/);
   assert.deepEqual(partial.items, rejected);
   assert.deepEqual(partial.more.items, warnings);
   assert.equal(importOutcome({ rejected }, 'Готово.').more, null);
+});
+
+test('итог загрузки: справочник без оценок сохранён, страницу открывать незачем', () => {
+  const waiting = importOutcome({ waiting_for_ratings: true }, 'Готово.');
+  assert.match(waiting.text, /^Сохранено\. Загрузите файлы с оценками/);
+  assert.equal(waiting.waiting, true);
+  assert.equal(waiting.more, null);
+  const partly = importOutcome({ waiting_for_ratings: true, rejected: [{ hint: 'x' }] }, 'Готово.');
+  assert.deepEqual(partly.more.items, [{ hint: 'x' }]);
 });

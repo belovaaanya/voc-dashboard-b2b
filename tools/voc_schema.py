@@ -519,6 +519,12 @@ def read_extract(workbook, *, local=False) -> Extract:
     return prepare_import(extract, local=local)
 
 
+def read_service_sheets(workbook) -> None:
+    """Только формат листов: связи с оценками проверит сборка, когда оценки появятся."""
+    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: []}
+    _read_workbook(workbook, [], {}, [], [], [], events)
+
+
 # Расхождение здесь — сломанная выгрузка, а не повтор с другим разрезом: такой код не исключается.
 FACT_CORE_FIELDS = {"sheet", "channel", "appeal_date", "mark", "operation_name"}
 

@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "app"))
 import csv_workbook  # noqa: E402
 from csv_workbook import CsvNumber, CsvWorkbook, cell, sheet_name  # noqa: E402
 from confluence import Confluence  # noqa: E402
+from import_messages import UNKNOWN, schema_message  # noqa: E402
 from importer import ImportFailed, SheetStore  # noqa: E402
 import voc_schema as vs  # noqa: E402
 from voc_schema import load  # noqa: E402
@@ -189,7 +190,7 @@ class PartialImportTest(unittest.TestCase):
         result = self.load(*self.good, ("Справочник НИБ.csv", DICTIONARY), ("НИБ.csv", fragment_rows(("b", 9, "x", "П"))))
         self.assertCountEqual(result["rejected_files"], ["Справочник НИБ.csv", "НИБ.csv"])
         self.assertIn("mark-range", [error["code"] for error in result["rejected"]])
-        self.assertTrue(result["rejected"][0]["hint"].startswith("Лист «НИБ»:"))
+        self.assertTrue(result["rejected"][0]["hint"].startswith("Файл «НИБ», строка 2:"))
         self.assertNotIn("НИБ", self.names())
 
     def test_broken_dictionary_takes_its_ratings_along(self):
@@ -237,10 +238,69 @@ class PartialImportTest(unittest.TestCase):
 
     def test_service_sheets_without_ratings_report_one_cause(self):
         plan = ";".join(vs.PLAN_COLUMNS).encode() + b"\n"
+        result = self.load(("plan.csv", plan), ("Справочник АБМ.csv", DICTIONARY))
+        self.assertTrue(result["waiting_for_ratings"], "служебные листы ждут оценки, а не отклоняются")
+        self.assertCountEqual(self.names(), ["plan", "Справочник АБМ"])
+        self.assertFalse((self.store.data_dir / "manifest.json").exists(), "собирать пока нечего")
+        rated = self.load(self.good[1])
+        self.assertFalse(rated["waiting_for_ratings"])
+        self.assertTrue(self.built()["files"], "с оценками дашборд собирается из сохранённого справочника")
+
+    def test_broken_dictionary_alone_is_rejected_with_plain_reason(self):
         with self.assertRaises(ImportFailed) as failure:
-            self.load(("plan.csv", plan), ("Справочник АБМ.csv", DICTIONARY))
-        self.assertEqual(len(failure.exception.errors), 1)
-        self.assertIn("нет ни одного листа оценок", failure.exception.errors[0]["hint"])
+            self.load(("Справочник АБМ.csv", "секрет;значение\n".encode()))
+        hint = failure.exception.errors[0]["hint"]
+        self.assertIn("«Справочник АБМ»", hint)
+        self.assertIn("В первой строке должны быть", hint)
+        self.assertNotIn("секрет", hint)
+        self.assertEqual((self.names(), self.stored()), ([], []))
+
+    def test_valid_dictionary_is_kept_next_to_broken_one(self):
+        result = self.load(("Справочник АБМ.csv", DICTIONARY), ("Справочник НИБ.csv", b"x;y\n"))
+        self.assertEqual(result["rejected_files"], ["Справочник НИБ.csv"])
+        self.assertEqual(self.names(), ["Справочник АБМ"])
+
+    def test_service_sheets_can_be_removed_without_ratings(self):
+        self.load(*self.good)
+        self.assertEqual(self.store.remove_sheet("АБМ")["sheets"][0]["name"], "Справочник АБМ")
+        self.assertFalse((self.store.data_dir / "manifest.json").exists(), "без оценок дашборд пуст")
+        self.assertEqual(self.store.remove_sheet("Справочник АБМ")["sheets"], [])
+
+    def test_messages_are_plain(self):
+        """Строка, причина и действие; без кодов, названий колонок выгрузки и значений ячеек."""
+        rollouts = ";".join(vs.ROLLOUT_COLUMNS).encode() + "\nСекретный;2026-08-01\n".encode()
+        result = self.load(*self.good, ("rollouts.csv", rollouts))
+        self.assertEqual(result["rejected"][0]["hint"], "Файл «rollouts», строка 2: такого канала нет в оценках. Укажите АБМ или оставьте ячейку пустой — тогда событие будет для всех каналов.")
+        self.assertNotIn("Секретный", result["rejected"][0]["hint"])
+        many = fragment_rows(*[(f"b{i}", 9, "x", "П") for i in range(5)])
+        with self.assertRaises(ImportFailed) as failure:
+            self.load(("Справочник НИБ.csv", DICTIONARY), ("НИБ.csv", many))
+        hints = " ".join(error["hint"] for error in failure.exception.errors)
+        self.assertIn("строки 2, 3, 4 и ещё 2", hints)
+        for technical in ("MARK1", "mark1", "CHANNEL_NAME", "[", "event-", "docs/"):
+            self.assertNotIn(technical, hints)
+
+    def test_every_schema_message_is_translated(self):
+        for text, expected in (
+            ("лист «НИБ»: нет обязательных колонок ['A', 'B', 'C', 'D', 'E']", "не похож на лист оценок"),
+            ("лист «НИБ»: нет обязательных колонок ['A']", "не хватает колонок: A"),
+            ("лист «НИБ»: повтор колонки 'CHANNEL_NAME' ('channel_name')", "«channel_name» встречается дважды"),
+            ("лист «plan»: нужны колонки ['a', 'b']", "должны быть: a, b"),
+            ("лист 'labels', строка 5: неизвестное измерение 'секрет'. Известные: x", "строка 5"),
+            ("в выгрузке нет ни одного листа оценок", "Нет файлов с оценками"),
+            ("no-filled-ratings: в выгрузке нет заполненных оценок", "ни одной заполненной оценки"),
+            ("duplicate-fact-conflict: повтор", "Один код оценки"),
+            ("incidents:1: event-missing-column", "не хватает колонок"),
+            ("incidents:1: event-conflicting-date-columns", "дата начала"),
+            ("incidents:1: event-duplicate-column", "«incidents»"),
+            ("event-duplicate-column: повтор", "«rollouts»"),
+            ("строк, которые нельзя сконвертировать: 3", "не удалось прочитать"),
+        ):
+            with self.subTest(text=text):
+                message = schema_message(text)
+                self.assertIn(expected, message)
+                self.assertNotIn("секрет", message)
+        self.assertEqual(schema_message("новая незнакомая ошибка"), UNKNOWN, "positive control: незнакомое не пересказывается наугад")
 
     def test_service_sheet_depending_on_rejected_sheet_is_rejected_too(self):
         """Раскатка канала, чей лист отклонён, связь не прошла: она в списке, загружать её снова вместе с ним."""

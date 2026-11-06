@@ -23,12 +23,13 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from check_data import SAFE_HINTS, extract_checks, import_warnings
+from check_data import extract_checks, import_warnings
 from csv_workbook import FRAGMENT_SEPARATOR, CsvWorkbook, fragment_label, sheet_name
 from voc_schema import (
     DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, INCIDENTS_SHEET, INSIGHTS_SHEET, LABELS_SHEET, PLAN_SHEET, ROLLOUTS_SHEET,
-    SchemaError, is_rating_sheet, read_extract,
+    SchemaError, is_rating_sheet, read_extract, read_service_sheets,
 )
+from import_messages import NOT_CSV, READ_ENCODING, READ_TABLE, SAME_SHEET, check_messages, schema_message
 from xlsx_to_json import ConversionError, find_unmapped, reject_unrepresentable, write_data
 
 SOURCE_NAME = "CSV по листам"
@@ -38,14 +39,14 @@ SERVICE_SHEETS = (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCI
 
 # Подсказки предупреждений — тот же тон, что SAFE_HINTS: без значений ячеек.
 WARNING_HINTS = {
-    "import-fragments-overlap": "Часть оценок есть в нескольких загрузках листа — взята самая новая версия.",
-    "import-deduplicated": "Повторы оценок объединены: факт и текст у повторов совпадали.",
-    "import-conflicts-resolved": "У повторов части оценок расходятся разрезы или тексты — взята одна из версий.",
-    "import-multiple-annotations": "У части оценок несколько меток проблем — учтены все.",
-    "import-unused-plan": "Строки плана для каналов без оценок пропущены.",
-    "import-extra-segment": "Есть сегменты вне справочника — показаны как есть.",
-    "import-extra-os": "Есть значения device_os кроме and и ios — показаны как есть.",
-    "import-unmapped": "Есть операции без пары в справочнике — показаны в группе «Без сопоставления».",
+    "import-fragments-overlap": "Часть оценок уже была загружена — оставлена более новая версия.",
+    "import-deduplicated": "Одинаковые строки с оценками посчитаны один раз.",
+    "import-conflicts-resolved": "У части оценок строки различались: сегмент или текст. Для каждой взята одна версия.",
+    "import-multiple-annotations": "У некоторых оценок несколько проблем — учтены все.",
+    "import-unused-plan": "План для каналов без оценок пропущен.",
+    "import-extra-segment": "Есть незнакомые сегменты — показаны как есть.",
+    "import-extra-os": "Есть необычные значения операционной системы — показаны как есть.",
+    "import-unmapped": "Часть операций не нашлась в справочнике — они в группе «Без сопоставления». Чтобы их разнести, дополните справочник.",
 }
 
 
@@ -68,8 +69,7 @@ def _file_name(entry: dict) -> str:
 
 
 def _rename(name: str, expected: str) -> dict:
-    return _error("sheet-name", f"Файл «{name}»: переименуйте в «{expected}» — имя файла должно "
-                                "совпадать с названием листа буква в букву.")
+    return _error("sheet-name", f"Файл «{name}»: переименуйте в «{expected}» и загрузите снова.")
 
 
 def _groups(staged: list[dict]) -> list[list[dict]]:
@@ -98,12 +98,12 @@ def _explain(group: list[dict], errors: list[dict], refused: list[str] = ()) -> 
     tail = ""
     if refused and not _has_ratings(group):
         sheets = ", ".join(f"«{sheet}»" for sheet in dict.fromkeys(refused))
-        tail = f" Возможно, причина в отклонённом листе {sheets}: загрузите их вместе."
+        tail = f" Возможно, дело в отклонённом файле {sheets}: загрузите их вместе."
     return [{**error, "hint": _named(name, error["hint"]) + tail} for error in errors]
 
 
 def _named(name: str, hint: str) -> str:
-    return hint[0].upper() + hint[1:] if "лист «" in hint.casefold() else f"Лист «{name}»: {hint}"
+    return hint if "файл" in hint.casefold() and "«" in hint else f"Файл «{name}»: {hint}"
 
 
 def _now() -> str:
@@ -156,11 +156,11 @@ class SheetStore:
         """До чтения тела запроса: отказ на втором файле не должен оборвать соединение посреди загрузки."""
         titles = [sheet_name(name) for name in names]
         if not names or any(not name.casefold().endswith(".csv") or not title for name, title in zip(names, titles)):
-            raise ImportFailed([_error("not-csv", "Выберите файлы .csv: один файл — один лист, имя файла — имя листа.")])
+            raise ImportFailed([_error("not-csv", NOT_CSV)])
         # Части одного листа оценок различаются меткой; служебный лист только один.
         keys = [(title, fragment_label(name) if is_rating_sheet(title) else "") for name, title in zip(names, titles)]
         if len(set(keys)) != len(keys):
-            raise ImportFailed([_error("duplicate-sheet", "Два файла дают один лист: имена файлов должны различаться.")])
+            raise ImportFailed([_error("duplicate-sheet", SAME_SHEET)])
 
     @staticmethod
     def expected_name(title: str) -> str | None:
@@ -211,7 +211,8 @@ class SheetStore:
         with self._lock:
             try:
                 entries, extract, errors, files = self._settle(staged, versioned)
-                warnings, entries = self._publish(extract, entries)
+                # Служебные листы ждут оценки: собирать пока нечего, прежних данных тоже нет.
+                warnings, entries = ([], entries) if extract is None else self._publish(extract, entries)
             except BaseException:
                 self._pending.difference_update(entry["file"] for entry in staged)
                 for entry in staged:
@@ -220,7 +221,7 @@ class SheetStore:
             self._pending.difference_update(entry["file"] for entry in staged)
             self._write_index(entries)
             self._drop_unused(entries)
-        return {**self.describe(), "warnings": warnings, "rejected": errors, "rejected_files": files}
+        return {**self.describe(), "warnings": warnings, "rejected": errors, "rejected_files": files, "waiting_for_ratings": extract is None}
 
     def _settle(self, staged: list[dict], versioned: bool) -> tuple[list[dict], object, list[dict], list[str]]:
         """Сначала весь набор: обычно он собирается, и разбор один. Отказ — листы по одному поверх прежних."""
@@ -235,6 +236,8 @@ class SheetStore:
                 valid.append(entry)
         if not valid:
             raise ImportFailed(errors)
+        if not _has_ratings([*previous, *valid]):
+            return self._keep_service_sheets(previous, valid, versioned, errors, files)
         groups = _groups(valid)
         merged = self._merged(previous, valid, versioned)
         try:
@@ -280,6 +283,20 @@ class SheetStore:
             raise ImportFailed(errors or whole)
         return accepted, extract, errors, files
 
+    def _keep_service_sheets(self, previous, valid, versioned, errors, files):
+        """Справочник можно загрузить раньше оценок. Формат проверяется сразу, связи с оценками — при их загрузке."""
+        kept = []
+        for entry in valid:
+            try:
+                self._read([entry], read_service_sheets)
+                kept.append(entry)
+            except ImportFailed as failure:
+                errors.extend(_explain([entry], failure.errors))
+                files.append(_file_name(entry))
+        if not kept:
+            raise ImportFailed(errors)
+        return self._merged(previous, kept, versioned), None, errors, files
+
     def _merged(self, entries: list[dict], staged: list[dict], versioned: bool) -> list[dict]:
         """Новый лист — в конец; служебный с тем же именем заменяется; фрагмент оценок — сразу за своим листом,
         чтобы порядок каналов не зависел от порядка догрузок. Внутри одной загрузки старше меньшая метка.
@@ -319,10 +336,10 @@ class SheetStore:
     def remove_sheet(self, name: str) -> dict:
         with self._lock:
             entries = [entry for entry in self.sheets() if entry["name"] != name]
-            if entries:
+            if _has_ratings(entries):
                 warnings, entries = self._rebuild(entries)
             else:
-                # Без листов дашборду нечего показывать: страница покажет пустой дашборд.
+                # Без оценок дашборду нечего показывать: страница покажет пустой дашборд, служебные листы ждут оценки.
                 warnings = []
                 for path in self.data_dir.glob("*.json"):
                     path.unlink()
@@ -337,17 +354,7 @@ class SheetStore:
 
     def _build(self, entries: list[dict]):
         """Разбор и проверки без записи: отказ не трогает `data/`."""
-        try:
-            workbook = CsvWorkbook([(entry["name"], self.sheets_dir / entry["file"]) for entry in entries])
-            extract = read_extract(workbook, local=True)
-        except SchemaError as error:
-            # Текст ошибки разбора называет лист и колонки — продакту он нужнее кода.
-            raise ImportFailed([_error("schema", str(error).split("\n", 1)[0])]) from None
-        except UnicodeDecodeError:
-            raise ImportFailed([_error("encoding", "Сохраните листы как CSV в UTF-8 или Windows-1251.")]) from None
-        except (csv.Error, ValueError, IndexError, TypeError):
-            # Битая строка CSV (NUL, кавычки, слишком длинная ячейка) — без текста ячеек в сообщении.
-            raise ImportFailed([_error("csv-read", "Файл не читается как таблица CSV: пересохраните лист из Excel.")]) from None
+        extract = self._read(entries, lambda workbook: read_extract(workbook, local=True))
 
         failed = []
         for code, check in extract_checks(local=True):
@@ -356,7 +363,7 @@ class SheetStore:
             except Exception:  # noqa: BLE001 — провал проверки, как в check_data.run
                 problems = [code]
             if problems:
-                failed.append(_error(code, SAFE_HINTS.get(code, "Нарушен инвариант выгрузки; см. docs/data-model.md.")))
+                failed.extend(_error(code, message) for message in check_messages(code, problems, list(extract.channels)))
         if failed:
             raise ImportFailed(failed)
 
@@ -364,14 +371,25 @@ class SheetStore:
         try:
             reject_unrepresentable(extract)
         except ConversionError as error:
-            raise ImportFailed([_error("schema", str(error).split("\n", 1)[0])]) from None
+            raise ImportFailed([_error("schema", schema_message(str(error).split("\n", 1)[0]))]) from None
         return extract
+
+    def _read(self, entries: list[dict], read):
+        try:
+            return read(CsvWorkbook([(entry["name"], self.sheets_dir / entry["file"]) for entry in entries]))
+        except SchemaError as error:
+            raise ImportFailed([_error("schema", schema_message(str(error).split("\n", 1)[0]))]) from None
+        except UnicodeDecodeError:
+            raise ImportFailed([_error("encoding", READ_ENCODING)]) from None
+        except (csv.Error, ValueError, IndexError, TypeError):
+            # Битая строка CSV (NUL, кавычки, слишком длинная ячейка) — без текста ячеек в сообщении.
+            raise ImportFailed([_error("csv-read", READ_TABLE)]) from None
 
     def _publish(self, extract, entries: list[dict]) -> tuple[list[dict], list[dict]]:
         """Предупреждения и листы без фрагментов, полностью заменённых новыми: лишние копии данных не копятся."""
         try:
             write_data(extract, find_unmapped(extract), self.data_dir, SOURCE_NAME, local=True)
         except ConversionError as error:
-            raise ImportFailed([_error("schema", str(error).split("\n", 1)[0])]) from None
+            raise ImportFailed([_error("schema", schema_message(str(error).split("\n", 1)[0]))]) from None
         warnings = [_error(code, WARNING_HINTS.get(code, code)) for code in dict.fromkeys(import_warnings(extract, local=True))]
         return warnings, [entry for position, entry in enumerate(entries) if position not in extract.dropped_fragments]

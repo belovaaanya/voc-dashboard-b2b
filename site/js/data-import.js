@@ -119,11 +119,18 @@ function renderStatus(status, { text, items = [], more = null, action = null }) 
 }
 
 /* Итог успешной сборки для окна; null — сообщать нечего, страница открывается сразу */
-export function importOutcome({ rejected = [], warnings = [] }, done) {
-  const notice = 'Обратите внимание:';
+export function importOutcome({ rejected = [], warnings = [], waiting_for_ratings: waiting = false }, done) {
+  const notice = 'Можно не исправлять:';
+  if (waiting) {
+    return {
+      text: 'Сохранено. Загрузите файлы с оценками: дашборд соберётся вместе с ними.',
+      more: rejected.length ? { text: 'Эти файлы не сохранены — исправьте их и загрузите снова:', items: rejected } : null,
+      waiting: true,
+    };
+  }
   if (rejected.length) {
     return {
-      text: 'Дашборд обновлён, кроме этих листов — исправьте их и загрузите снова:',
+      text: 'Дашборд обновлён, кроме этих файлов — исправьте их и загрузите снова:',
       items: rejected,
       more: warnings.length ? { text: notice, items: warnings } : null,
     };
@@ -235,13 +242,18 @@ function buildControl() {
   const settle = (result, done) => {
     if (result.failed) {
       showSheets(sheets);
-      renderStatus(status, { text: 'Дашборд не обновлён — прежние данные на месте:', items: result.errors });
+      /* Пока листов нет, «прежних данных» тоже нет */
+      renderStatus(status, { text: sheets.length ? 'Дашборд не обновлён — прежние данные на месте:' : 'Файлы не загружены:', items: result.errors });
       return;
     }
     showSheets(result.sheets ?? []);
     const outcome = importOutcome(result, done);
     if (!outcome) {
       reloadClean();
+      return;
+    }
+    if (outcome.waiting) {
+      renderStatus(status, outcome);
       return;
     }
     const open = element('button', 'control-popover__reset', 'Открыть дашборд');
