@@ -81,7 +81,8 @@
 
   /* J-122: включённый переключатель — стеклянная ручка #6773FF по референсу автора: центр тона, светлый край, ободок, свечение */
   --toggle-tone: #6773FF;
-  --toggle-tone-edge: #C6CBFF;
+  /* J-124: в тёмной теме градиент ручки уходит в прозрачный тон, а не в светлый: светлый край выглядел белым ободком */
+  --toggle-tone-edge: rgba(103, 115, 255, 0);
   /* Ободок в тёмной теме — светлый тон, а не белый: белый контур выбивается из тёмной шапки */
   --toggle-rim: rgba(198, 203, 255, 0.4);
   --toggle-glow: rgba(103, 115, 255, 0.55);
@@ -347,6 +348,7 @@
   --mini-bars-bar: 4px;
   --mini-bars-radius: 2px;
   --mini-bars-fill: color-mix(in srgb, var(--color-negative) calc(var(--chart-damage-opacity) * 100%), transparent);
+  --mini-bars-fill-positive: color-mix(in srgb, var(--color-positive) calc(var(--chart-damage-opacity) * 100%), transparent);
   /* J-120: доля сектором — размер строчного значка, остаток круга бледным нейтральным */
   --share-pie-size: 14px;
   --share-pie-track: color-mix(in srgb, var(--color-neutral) var(--tone-tint), transparent);
@@ -403,7 +405,10 @@
   --color-purple: #6F45D6;
 
   /* J-122: в светлой теме ручка та же, дорожка и свечение мягче, выключенная ручка — белая */
-  --toggle-rim: #FFFFFF;
+  /* J-124: без светлого ободка у включённой ручки — на светлой дорожке он читался белой обводкой */
+  --toggle-rim: transparent;
+  /* Светлая тема: градиент ручки к светлому краю тона, как в референсе J-122 */
+  --toggle-tone-edge: #C6CBFF;
   --toggle-glow: rgba(103, 115, 255, 0.45);
   --toggle-track-on: rgba(103, 115, 255, 0.12);
   /* Светлая тема: без второго кольца тона вокруг ручки — белый ободок и мягкая тень, как в референсе */

@@ -1,8 +1,8 @@
 /*
   J-115: боковое меню — разделы дашборда, данные выгрузки и методика. Сворачивается до иконок:
   подписи уходят в подсказку и доступное имя, данные выгрузки — в подсказку иконки. Свёрнутость —
-  удобство зрителя в localStorage: без хранилища меню развёрнуто. Ранний скрипт в index.html ставит
-  атрибут до первой отрисовки, чтобы страница не прыгала.
+  удобство зрителя в localStorage. J-124: по умолчанию меню свёрнуто, запоминается только развёрнутое;
+  без хранилища — свёрнуто. Ранний скрипт в index.html ставит атрибут до первой отрисовки, чтобы страница не прыгала.
 
   Пункт раздела один — «VOC клиентский»: других страниц пока нет, пустые пункты не показываются.
 */
@@ -16,6 +16,7 @@ import { bindPopover } from './popover.js';
 
 export const NAV_KEY = 'voc.nav';
 const COLLAPSED = 'collapsed';
+const EXPANDED = 'expanded';
 const SECTIONS = [{ id: 'voc', label: 'VOC клиентский', icon: 'grid', current: true }];
 
 const root = () => globalThis.document?.documentElement ?? null;
@@ -31,8 +32,8 @@ export function setNavCollapsed(collapsed) {
     else delete html.dataset.nav;
   }
   try {
-    if (collapsed) globalThis.localStorage?.setItem(NAV_KEY, COLLAPSED);
-    else globalThis.localStorage?.removeItem(NAV_KEY);
+    if (collapsed) globalThis.localStorage?.removeItem(NAV_KEY);
+    else globalThis.localStorage?.setItem(NAV_KEY, EXPANDED);
   } catch {
     /* Хранилище недоступно — состояние живёт до перезагрузки */
   }

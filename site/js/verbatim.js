@@ -40,9 +40,15 @@ const pairParts = (key) => {
   const [group, name] = key.split(PAIR);
   return { group, name };
 };
+/*
+  J-123: метка с типом проблемы «позитив» — похвала, а не жалоба: её проблема стоит в отдельной группе «Позитив»,
+  а не под своей ФО, иначе похвала смешалась бы с жалобами ФО и подняла её частотность
+*/
+export const POSITIVE_GROUP = 'Позитив';
+const isPositive = (annotation) => textOf(annotation.problem_type)?.toLocaleLowerCase('ru') === 'позитив';
 const domainProblems = (row, reference) => [...new Set(complaintAnnotations(row, reference)
   .filter((annotation) => textOf(annotation.problem))
-  .map((annotation) => pairKey(textOf(annotation.domain) ?? NO_DOMAIN, textOf(annotation.problem))))];
+  .map((annotation) => pairKey(isPositive(annotation) ? POSITIVE_GROUP : textOf(annotation.domain) ?? NO_DOMAIN, textOf(annotation.problem))))];
 const categoryPairs = (row, reference) => categoryValues(row, reference)
   .map((category) => pairKey(textOf(row.category_group) ?? NO_CATEGORY_GROUP, category));
 
@@ -89,9 +95,14 @@ function cardOrder(mode) {
   throw new Error(`Неизвестный вид прямой речи: ${mode}`);
 }
 
+/* J-123: код ОС — через osName, без учёта регистра: данные, собранные до J-112, хранят `And` как есть */
 function osCounts(rows) {
   const counts = { ios: 0, and: 0 };
-  for (const row of rows) if (Object.hasOwn(counts, row.device_os)) counts[row.device_os] += 1;
+  for (const row of rows) {
+    const os = osName(row.device_os);
+    if (os === 'iOS') counts.ios += 1;
+    else if (os === 'Android') counts.and += 1;
+  }
   return counts;
 }
 
@@ -141,7 +152,7 @@ function peakOf(rows, weekdays) {
 
 function feedOf(rows, items, reference) {
   return rows
-    .map((row) => ({ id: row.voc_ccode, date: row.appeal_date, rating: row.mark, segment: row.segment || null, comment: commentFor(items, row),
+    .map((row) => ({ id: row.voc_ccode, date: row.appeal_date, rating: row.mark, segment: segmentOf(row), comment: commentFor(items, row),
       products: operationValues(row, reference, 'product'), triggers: row.operations ?? [],
       /* J-114: ОС и версия приложения — сразу у цитаты; версия есть только у АБМ, у других каналов поле пустое */
       os: row.device_os ? osName(row.device_os) : null, version: textOf(items[row.voc_ccode]?.app_version) }))
@@ -150,9 +161,12 @@ function feedOf(rows, items, reference) {
 }
 
 /* Без сегмента — отдельной строкой в конце: «нет пина» не теряется и не смешивается с сегментом */
+/* J-123: значение «Без сегмента» из выгрузки (J-85) и пустой сегмент — одна колонка, а не две */
+const segmentOf = (row) => (!row.segment || row.segment === 'Без сегмента' ? null : row.segment);
+
 function segmentCounts(rows) {
   const counts = new Map();
-  for (const row of rows) counts.set(row.segment || null, (counts.get(row.segment || null) ?? 0) + 1);
+  for (const row of rows) counts.set(segmentOf(row), (counts.get(segmentOf(row)) ?? 0) + 1);
   return [...counts].map(([code, count]) => ({ code, count }))
     .sort((left, right) => (left.code === null) - (right.code === null) || right.count - left.count || String(left.code).localeCompare(String(right.code), 'ru'));
 }
@@ -201,6 +215,7 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       key,
       /* Пара — группа и значение отдельно; у ФО и проблематики — ещё под их именами (J-119) */
       ...(pair ? pairParts(key) : {}),
+      ...(cut === 'domainProblem' && pairParts(key).group === POSITIVE_GROUP ? { positive: true } : {}),
       ...(cut === 'domainProblem' ? { domain: pairParts(key).group, problem: pairParts(key).name } : {}),
       count: rows.length,
       /* J-51: частотность прошлого периода рядом с текущей; без прошлого периода — null */

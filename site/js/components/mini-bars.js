@@ -9,8 +9,9 @@ import { element } from '../dom.js';
 /* Ненулевой столбик не ниже этой доли: иначе одна жалоба рядом с пиком не видна */
 const MIN_SHARE = 8;
 
-export function miniBars(values, { peak = Math.max(1, ...values), titles = [], label }) {
-  const chart = element('div', 'mini-bars');
+export function miniBars(values, { peak = Math.max(1, ...values), titles = [], label, tone = 'negative' }) {
+  /* Тон — смысл ряда: жалобы красным, позитив зелёным (J-123) */
+  const chart = element('div', `mini-bars mini-bars--${tone}`);
   chart.setAttribute('role', 'img');
   if (label) chart.setAttribute('aria-label', label);
   values.forEach((value, index) => {

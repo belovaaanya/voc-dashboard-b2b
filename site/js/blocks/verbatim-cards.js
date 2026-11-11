@@ -8,7 +8,7 @@ import { metricSegments } from '../dimensions.js';
 import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
 import { buildTimeSeries } from '../timeseries.js';
-import { NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, buildProblemCards } from '../verbatim.js';
+import { NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards } from '../verbatim.js';
 
 let selectedMode = 'frequent';
 let selectedCut = 'domainProblem';
@@ -80,12 +80,14 @@ function modeTabs(block, context) {
 }
 
 /* J-29: ±0,1 п. п. — нейтральный тон, направление и точные доли сохраняются. */
-export function shareTrend(shareDelta) {
+/* J-123: у позитива рост доли — хорошо: тоны меняются местами, направление и подпись те же */
+export function shareTrend(shareDelta, { positive = false } = {}) {
   if (shareDelta === null) return { direction: 'flat', tone: 'neutral', label: 'нет данных прошлого периода' };
   /* Разность долей на границе может отличаться на погрешность float. */
   const neutral = Math.abs(shareDelta) <= 0.1 + 1e-12;
-  if (shareDelta > 0) return { direction: 'up', tone: neutral ? 'neutral' : 'negative', label: 'доля выросла' };
-  if (shareDelta < 0) return { direction: 'down', tone: neutral ? 'neutral' : 'positive', label: 'доля снизилась' };
+  const [rise, fall] = positive ? ['positive', 'negative'] : ['negative', 'positive'];
+  if (shareDelta > 0) return { direction: 'up', tone: neutral ? 'neutral' : rise, label: 'доля выросла' };
+  if (shareDelta < 0) return { direction: 'down', tone: neutral ? 'neutral' : fall, label: 'доля снизилась' };
   return { direction: 'flat', tone: 'neutral', label: 'доля без изменения' };
 }
 
@@ -116,7 +118,7 @@ function segmentCode(code, label) {
 
 const CHANNEL_WITH_OS = 'АБМ';
 const SCALE_TABS = [{ value: 'week', label: 'Недели' }, { value: 'month', label: 'Месяцы' }];
-const segmentKey = (code) => code ?? '';
+const segmentKey = (code) => (!code || code === 'Без сегмента' ? '' : code);
 
 function scaleTabs(block, context) {
   return segmented({
@@ -159,6 +161,8 @@ function sparkCell(item, columns) {
   const values = columns.buckets.map((bucket) => bucketCount(item, bucket));
   cell.append(miniBars(values, {
     peak: columns.peak,
+    /* J-123: позитив — зелёным, жалобы — красным, как столбики урона */
+    tone: item.positive ? 'positive' : 'negative',
     titles: columns.buckets.map((bucket, index) => `${bucketCaption(bucket)}: ${complaints(values[index])}`),
     label: `Жалобы ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}: ${columns.buckets
       .map((bucket, index) => `${bucketCaption(bucket)} — ${formatCount(values[index])}`).join(', ')}`,
@@ -168,11 +172,11 @@ function sparkCell(item, columns) {
 const valueShare = (found) => (found ? `${found.value} · ${formatShare(found.share)}` : '—');
 
 /* J-120: частая версия — номер и сектор её доли среди жалоб проблемы; процент — в подсказке */
-function versionCell(found) {
+function versionCell(found, positive = false) {
   if (!found) return textCell('—');
   const cell = element('td', 'problem-table__version');
   const body = element('span', 'problem-table__version-body');
-  body.append(element('span', null, found.value), sharePie(found.share, { label: `Версия ${found.value}: ${formatShare(found.share)} жалоб проблемы` }));
+  body.append(element('span', null, found.value), sharePie(found.share, { tone: positive ? 'positive' : 'negative', label: `Версия ${found.value}: ${formatShare(found.share)} ${positive ? 'отзывов' : 'жалоб проблемы'}` }));
   cell.append(body);
   return cell;
 }
@@ -191,8 +195,8 @@ function textCell(text, className = 'problem-table__text') {
   с долей в жалобах проблемы, когда жалоб больше обычного и частотность по неделям или месяцам
 */
 function problemRow(item, { label, columns, selected, onSelect, domainCell = null }) {
-  const trend = shareTrend(item.shareDelta);
-  const row = element('tr', `problem-table__row${selected ? ' is-selected' : ''}`);
+  const trend = shareTrend(item.shareDelta, { positive: item.positive });
+  const row = element('tr', `problem-table__row${selected ? ' is-selected' : ''}${item.positive ? ' problem-table__row--positive' : ''}`);
   row.dataset.problemKey = item.key;
   const head = element('th', 'problem-table__problem');
   head.setAttribute('scope', 'row');
@@ -217,7 +221,7 @@ function problemRow(item, { label, columns, selected, onSelect, domainCell = nul
   if (domainCell) row.append(domainCell);
   /* J-120: частотность — сразу за числом жалоб: динамика читается рядом с итогом */
   row.append(head, total, sparkCell(item, columns), ...columns.segments.map((code) => countCell(bySegment.get(segmentKey(code)))));
-  if (columns.os) row.append(countCell(item.os.ios), countCell(item.os.and), versionCell(item.version));
+  if (columns.os) row.append(countCell(item.os.ios), countCell(item.os.and), versionCell(item.version, item.positive));
   row.append(textCell(valueShare(item.trigger)), textCell(item.peak.label, `problem-table__peak problem-table__peak--${item.peak.kind}`));
   row.addEventListener('click', onSelect);
   return row;
@@ -281,7 +285,9 @@ function domainGroups(cards) {
     : (left, right) => left.first - right.first;
   const none = grouping().none;
   return [...byDomain.values()]
-    .sort((left, right) => (left.domain === none) - (right.domain === none) || rank(left, right))
+    /* «Без ФО» / «Без группы» — после групп жалоб, «Позитив» — последней: это не жалобы (J-123) */
+    .sort((left, right) => (left.domain === POSITIVE_GROUP) - (right.domain === POSITIVE_GROUP)
+      || (left.domain === none) - (right.domain === none) || rank(left, right))
     .map(({ domain, items, rows, feed }) => ({
       domain, items, count: rows.size,
       /* Группа в ленте — как значение: ключ, название и комментарии */

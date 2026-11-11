@@ -9,3 +9,7 @@
   background: conic-gradient(var(--mini-bars-fill) 0 var(--share), var(--share-pie-track) 0);
   vertical-align: middle;
 }
+
+.share-pie--positive {
+  background: conic-gradient(var(--mini-bars-fill-positive) 0 var(--share), var(--share-pie-track) 0);
+}

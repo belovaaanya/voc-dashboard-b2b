@@ -299,3 +299,34 @@ test('J-121 клик по ФО тоже раскрывает проблемы и
   assert.deepEqual(names(block).slice(0, 5), ['П1', 'П2', 'П3', 'П4', 'П5']);
   assert.equal(block.element.querySelectorAll('.verbatim-feed__quote').length, 15, 'все 15 жалоб ФО А с текстом');
 });
+
+/* J-123: позитив — отдельной зелёной группой в конце; «Без сегмента» и пустой сегмент — одна колонка; `And` — Android */
+const PRAISE = [
+  ...['П1', 'П1', 'П2'].map((problem, index) => rating({ voc_ccode: `C${index}`, mark: 1, domain: 'ФО А', problem, problem_type: 'тех.проблема', device_os: index ? 'And' : 'ios', segment: index ? 'Без сегмента' : null })),
+  ...['Хвалят скорость', 'Хвалят скорость'].map((problem, index) => rating({ voc_ccode: `G${index}`, mark: 5, domain: 'ФО А', problem, problem_type: 'Позитив' })),
+];
+const PRAISE_TEXTS = { items: Object.fromEntries(PRAISE.map((row) => [row.voc_ccode, { client_comment: `Отзыв ${row.voc_ccode}` }])) };
+
+test('J-123 позитив — группа «Позитив» последней, столбики и сектор зелёные, рост доли — хорошо', () => {
+  const cards = buildProblemCards([], PRAISE, PERIOD, PRAISE_TEXTS, 'frequent', { cut: 'domainProblem', limit: Infinity });
+  const praise = cards.find(({ name }) => name === 'Хвалят скорость');
+  assert.equal(praise.group, 'Позитив', 'похвала — не под своей ФО');
+  assert.equal(praise.positive, true);
+  assert.ok(cards.filter(({ group }) => group === 'ФО А').every(({ positive }) => !positive));
+  assert.deepEqual([shareTrend(1, { positive: true }).tone, shareTrend(1).tone], ['positive', 'negative']);
+
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, { ...contextFor(), rows: PRAISE, slice: PRAISE, previousSlice: [], verbatim: { status: 'ready', data: PRAISE_TEXTS, error: null } });
+  assert.deepEqual(block.element.querySelectorAll('.problem-table__domain-name').map(readableText), ['ФО А', 'Позитив']);
+  const row = block.element.querySelectorAll('.problem-table__row').find((node) => node.classList.contains('problem-table__row--positive'));
+  assert.ok(row, 'строка позитива помечена');
+  assert.match(row.querySelector('.mini-bars').attributes.class, /mini-bars--positive/);
+  const complaint = block.element.querySelectorAll('.problem-table__row').find((node) => !node.classList.contains('problem-table__row--positive'));
+  assert.match(complaint.querySelector('.mini-bars').attributes.class, /mini-bars--negative/, 'positive control: жалобы — красные');
+
+  const heads = block.element.querySelectorAll('.problem-table__head').map(readableText);
+  assert.equal(heads.filter((text) => /^Без сегм/.test(text)).length, 1, 'одна колонка «без сегмента»');
+  const cells = complaint.children;
+  const at = (title) => readableText(cells[heads.indexOf(title)]);
+  assert.deepEqual([at('iOS'), at('Android')], ['1', '1'], '`And` считается как Android');
+});
