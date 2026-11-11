@@ -733,37 +733,54 @@ body {
   opacity: 0;
 }
 
+/* J-122: дорожка 52×28, ручка — стеклянный круг 22×22 со смещением 3 px от края */
 .filters__switch-track {
   position: relative;
   flex: none;
-  width: calc(var(--space-6) + var(--space-2));
-  height: var(--space-4);
+  width: 52px;
+  height: 28px;
   border: var(--hairline) solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-surface-sunken);
-  transition: background var(--motion-fast) var(--ease-standard);
+  transition: background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
 }
 
 .filters__switch-track::after {
   content: '';
   position: absolute;
   inset-block-start: 50%;
-  inset-inline-start: 2px;
-  width: calc(var(--space-4) - 6px);
-  height: calc(var(--space-4) - 6px);
+  inset-inline-start: 3px;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--color-border-strong);
   border-radius: 50%;
-  background: var(--color-text-tertiary);
+  background: var(--toggle-knob-off);
   transform: translateY(-50%);
-  transition: inset-inline-start var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard);
+  transition:
+    inset-inline-start var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .filters__switch-input:checked + .filters__switch-track {
-  background: var(--color-text-strong);
+  border-color: var(--toggle-track-border);
+  background: var(--toggle-track-on);
 }
 
 .filters__switch-input:checked + .filters__switch-track::after {
-  inset-inline-start: calc(100% - var(--space-4) + 4px);
-  background: var(--color-bg);
+  inset-inline-start: calc(100% - 22px - 3px);
+  border-color: var(--toggle-rim);
+  background: radial-gradient(circle at 50% 50%, var(--toggle-tone) 0%, var(--toggle-tone) 30%, var(--toggle-tone-edge) 100%);
+  box-shadow: 0 0 0 1px var(--toggle-ring), 0 1px 8px var(--toggle-glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filters__switch-track,
+  .filters__switch-track::after {
+    transition: none;
+  }
 }
 
 .filters__switch-input:focus-visible + .filters__switch-track {

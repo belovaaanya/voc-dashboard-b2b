@@ -79,6 +79,17 @@
   --color-yellow: #F2C94C;
   --color-purple: #B18CFF;
 
+  /* J-122: включённый переключатель — стеклянная ручка #6773FF по референсу автора: центр тона, светлый край, ободок, свечение */
+  --toggle-tone: #6773FF;
+  --toggle-tone-edge: #C6CBFF;
+  /* Ободок в тёмной теме — светлый тон, а не белый: белый контур выбивается из тёмной шапки */
+  --toggle-rim: rgba(198, 203, 255, 0.4);
+  --toggle-glow: rgba(103, 115, 255, 0.55);
+  --toggle-track-on: rgba(103, 115, 255, 0.22);
+  --toggle-track-border: #6773FF;
+  --toggle-ring: #6773FF;
+  --toggle-knob-off: linear-gradient(180deg, #3A3B41, #26272C);
+
   /* Текст на акцентной заливке: белое на #FF376B даёт 3.49:1 и AA не проходит */
   --color-on-accent: #0B0B0D;
 
@@ -390,6 +401,15 @@
   --color-orange: #A64808;
   --color-yellow: #8A6500;
   --color-purple: #6F45D6;
+
+  /* J-122: в светлой теме ручка та же, дорожка и свечение мягче, выключенная ручка — белая */
+  --toggle-rim: #FFFFFF;
+  --toggle-glow: rgba(103, 115, 255, 0.45);
+  --toggle-track-on: rgba(103, 115, 255, 0.12);
+  /* Светлая тема: без второго кольца тона вокруг ручки — белый ободок и мягкая тень, как в референсе */
+  --toggle-track-border: rgba(103, 115, 255, 0.35);
+  --toggle-ring: transparent;
+  --toggle-knob-off: linear-gradient(180deg, #FFFFFF, #E9EBEF);
 
   /* Заливка выбранного — тёмная (текст основного цвета), текст и галочка на ней — белые */
   --color-on-accent: #FFFFFF;
