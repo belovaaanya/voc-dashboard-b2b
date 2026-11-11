@@ -179,7 +179,8 @@ function buildControl() {
   const fromDisk = element('section', 'data-import__source');
   fromDisk.append(
     element('h3', 'control-popover__subtitle', 'С компьютера'),
-    element('p', 'data-import__note', 'CSV листов выгрузки: имя файла — имя листа, буква в букву. Части одного листа: АБМ__2026-10.csv, АБМ__2026-11.csv. Общий справочник каналов: Справочник.csv.'),
+    /* J-126: главное — выбрать все файлы разом и как назвать часть листа; иначе ошибка про канал и справочник непонятна */
+    element('p', 'data-import__note', 'Выберите сразу все CSV из папки выгрузки (⌘A в окне выбора): оценки проверяются вместе со справочником своего канала. Имя файла — имя листа, буква в букву: АБМ.csv, НИБ.csv, plan.csv, Справочник АБМ.csv. Часть листа — через два подчёркивания: НИБ__переразметка.csv.'),
   );
   const diskActions = element('div', 'control-popover__actions');
   diskActions.append(pick, input);

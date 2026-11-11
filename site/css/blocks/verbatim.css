@@ -61,11 +61,11 @@
   gap: var(--space-3);
 }
 
+/* J-125: служебная строка над названием, а не рядом — название занимает всю ширину ленты */
 .verbatim-feed__title {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: var(--space-1);
   margin: 0;
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
@@ -74,7 +74,6 @@
 .verbatim-feed__title small {
   color: var(--color-text-tertiary);
   font: var(--type-caption);
-  white-space: nowrap;
 }
 
 .verbatim-feed__list {

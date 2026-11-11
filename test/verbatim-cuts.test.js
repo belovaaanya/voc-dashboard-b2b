@@ -280,7 +280,7 @@ test('J-121 ДКО — группа негатива с тремя частым�
     assert.equal(group().getAttribute('aria-expanded'), 'true');
     assert.equal(quotes().length, 7, 'в ленте — все комментарии группы');
     assert.deepEqual(quotes()[0], '«Отзыв G6»', 'свежие сверху');
-    assert.match(readableText(block.element.querySelector('.verbatim-feed__title')), /^Группа 1\s*Группа негатива целиком · 7 комментариев/);
+    assert.match(readableText(block.element.querySelector('.verbatim-feed__title')), /^Группа негатива целиком · 7 комментариев\s*Группа 1$/);
     assert.ok(nameNodes(block).every((node) => node.getAttribute('aria-pressed') === 'false'), 'значение не выбрано, пока выбрана группа');
     assert.equal(document.activeElement, group());
     group().dispatch('click');
@@ -329,4 +329,13 @@ test('J-123 позитив — группа «Позитив» последне�
   const cells = complaint.children;
   const at = (title) => readableText(cells[heads.indexOf(title)]);
   assert.deepEqual([at('iOS'), at('Android')], ['1', '1'], '`And` считается как Android');
+});
+
+test('J-125 заголовок ленты — служебная строка сверху, название проблемы под ней', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, contextFor());
+  const title = block.element.querySelector('.verbatim-feed__title');
+  assert.deepEqual(title.children.map((node) => (node.tagName ?? node.tag).toLowerCase()), ['small', 'span'], 'служебная строка — первой');
+  assert.match(readableText(title.children[0]), /комментари/);
+  assert.equal(readableText(title.children[1]), readableText(block.element.querySelector('.problem-table__name[aria-pressed="true"]')), 'название — выбранной проблемы');
 });

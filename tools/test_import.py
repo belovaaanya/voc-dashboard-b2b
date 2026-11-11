@@ -99,6 +99,13 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(extract.ratings[0].channel, "НИБ")
         self.assertEqual(cd.check_channel_sheets(extract), [])
 
+    def test_channel_alias_ignores_case(self):
+        """J-126: выгрузка пишет «ЮЛ: Интернет-Банк» с прописной — канал тот же."""
+        for raw in ("ЮЛ: Интернет-Банк", "ЮЛ: интернет-банк", "ЮЛ: Интернет-банк"):
+            with self.subTest(raw=raw):
+                self.assertEqual(vs.as_channel(raw), "НИБ")
+        self.assertEqual(vs.as_channel("Другой канал"), "Другой канал", "незнакомый канал — как есть")
+
     def test_role_aliases(self):
         for raw, expected in [("БУХГАЛТЕР", "Бухгалтер"), ("ACCOUNTANT", "Бухгалтер"),
                               ("LPR", "Альфа-Босс"), ("ALFA_BOSS", "Альфа-Босс"), ("ALFA_STANDARD", "Фин.эксперт"),

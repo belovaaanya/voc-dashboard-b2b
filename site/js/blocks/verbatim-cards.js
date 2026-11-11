@@ -351,8 +351,9 @@ function feedPanel(item, state, label) {
   const panel = element('section', 'verbatim-feed');
   panel.setAttribute('id', FEED_ID);
   panel.setAttribute('aria-label', `Комментарии: ${nameOf(item)}`);
+  /* J-125: сверху служебная строка «группа · N комментариев», под ней название на всю ширину ленты — длинная проблема не дробится узким столбиком */
   const title = element('p', 'verbatim-feed__title');
-  title.append(element('span', null, nameOf(item)), element('small', null, [item.isGroup ? `${grouping().groupHead} целиком` : item.group, comments(item.feed.length)].filter(Boolean).join(' · ')));
+  title.append(element('small', null, [item.isGroup ? `${grouping().groupHead} целиком` : item.group, comments(item.feed.length)].filter(Boolean).join(' · ')), element('span', null, nameOf(item)));
   const list = element('div', 'verbatim-feed__list');
   const paint = () => {
     list.replaceChildren(...item.feed.slice(0, state.feedShown).map((entry) => feedEntry(entry, label)));

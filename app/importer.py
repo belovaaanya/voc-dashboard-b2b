@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import os
 import threading
 import uuid
@@ -26,13 +27,15 @@ from pathlib import Path
 from check_data import extract_checks, import_warnings
 from csv_workbook import FRAGMENT_SEPARATOR, CsvWorkbook, fragment_label, sheet_name
 from voc_schema import (
-    DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, INCIDENTS_SHEET, INSIGHTS_SHEET, LABELS_SHEET, PLAN_SHEET, ROLLOUTS_SHEET,
+    CHANNEL_ALIASES, DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, INCIDENTS_SHEET, INSIGHTS_SHEET, LABELS_SHEET, PLAN_SHEET, ROLLOUTS_SHEET,
     SchemaError, is_rating_sheet, read_extract, read_service_sheets,
 )
 from import_messages import NOT_CSV, READ_ENCODING, READ_TABLE, SAME_SHEET, check_messages, schema_message
 from xlsx_to_json import ConversionError, find_unmapped, reject_unrepresentable, write_data
 
 SOURCE_NAME = "CSV по листам"
+# Лист оценок канала с меткой через тире, двоеточие или пробел вместо `__` (J-126)
+PART_NAME = re.compile(rf"^({'|'.join(sorted(set(CHANNEL_ALIASES.values())))})\s*(?:[—–:-]\s*|\s+)(\S.*)$")
 INDEX = "index.json"
 # Служебные листы схема узнаёт по точному имени; иначе лист читается как лист оценок.
 SERVICE_SHEETS = (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, DICTIONARY_SHEET)
@@ -68,8 +71,13 @@ def _file_name(entry: dict) -> str:
     return f"{entry['name']}{FRAGMENT_SEPARATOR}{entry['label']}.csv" if entry.get("label") else f"{entry['name']}.csv"
 
 
-def _rename(name: str, expected: str) -> dict:
-    return _error("sheet-name", f"Файл «{name}»: переименуйте в «{expected}» и загрузите снова.")
+def _rename(name: str, expected: str, why: str = "") -> dict:
+    return _error("sheet-name", f"Файл «{name}»: переименуйте в «{expected}» и загрузите снова{why}.")
+
+
+# J-126: почему часть листа переименовывается — иначе правка имени выглядит произвольной
+PART_WHY = " — часть листа канала называется через два подчёркивания"
+
 
 
 def _groups(staged: list[dict]) -> list[list[dict]]:
@@ -164,7 +172,15 @@ class SheetStore:
 
     @staticmethod
     def expected_name(title: str) -> str | None:
-        """Правильное имя служебного листа, если `title` отличается от него только регистром."""
+        """Правильное имя служебного листа, если `title` отличается от него только регистром.
+
+        J-126: «НИБ — переразметка.csv» — часть листа канала, названная через тире или пробел: без `__`
+        она читалась бы отдельным листом с каналом из колонки выгрузки, и ошибка говорила бы про канал и
+        справочник, а не про имя файла. Подсказка — то же имя с разделителем частей.
+        """
+        part = PART_NAME.match(title)
+        if part:
+            return f"{part.group(1)}{FRAGMENT_SEPARATOR}{part.group(2).strip()}"
         for service in SERVICE_SHEETS:
             if title != service and title.casefold() == service.casefold():
                 return service
@@ -230,7 +246,8 @@ class SheetStore:
         for entry in staged:
             if expected := self.expected_name(entry["name"]):
                 # «PLAN.csv» иначе дал бы «нет обязательных колонок» листа оценок — причина была бы не видна.
-                errors.append(_rename(_file_name(entry), _file_name({**entry, "name": expected, "source": None})))
+                why = PART_WHY if PART_NAME.match(entry["name"]) else ""
+                errors.append(_rename(_file_name(entry), _file_name({**entry, "name": expected, "source": None}), why))
                 files.append(_file_name(entry))
             else:
                 valid.append(entry)

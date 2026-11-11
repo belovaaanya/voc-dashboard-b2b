@@ -213,6 +213,18 @@ class PartialImportTest(unittest.TestCase):
         self.assertIn("«plan.csv»", result["rejected"][0]["hint"])
         self.assertIn("АБМ", self.names())
 
+    def test_part_named_with_dash_gets_rename_hint(self):
+        """J-126: «НИБ — переразметка.csv» — подсказка про имя части листа, а не «другой канал» и «нет справочника»."""
+        result = self.load(*self.good, ("Справочник НИБ.csv", DICTIONARY), ("НИБ — переразметка.csv", fragment_rows(("b", 5, "x", "П"))))
+        self.assertEqual(result["rejected_files"], ["НИБ — переразметка.csv"])
+        self.assertEqual(result["rejected"][0]["code"], "sheet-name")
+        self.assertIn("«НИБ__переразметка.csv»", result["rejected"][0]["hint"])
+        self.assertIn("два подчёркивания", result["rejected"][0]["hint"])
+        self.assertIn("АБМ", self.names(), "positive control: исправные файлы приняты")
+        result = self.load(("НИБ__переразметка.csv", fragment_rows(("b", 5, "x", "П"))))
+        self.assertEqual(result["rejected"], [], "под подсказанным именем файл принимается")
+        self.assertIn("НИБ", self.names())
+
     def test_numbered_files_are_sheets(self):
         """Номер листа выгрузки в имени файла не мешает узнать лист, справочник и пару колонок НИБ."""
         header = ";".join(name if name != "CHANNEL_NAME" else "channelname" for name in vs.RATING_COLUMNS) + ";channel_name"

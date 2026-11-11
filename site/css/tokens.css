@@ -79,16 +79,18 @@
   --color-yellow: #F2C94C;
   --color-purple: #B18CFF;
 
-  /* J-122: включённый переключатель — стеклянная ручка #6773FF по референсу автора: центр тона, светлый край, ободок, свечение */
-  --toggle-tone: #6773FF;
-  /* J-124: в тёмной теме градиент ручки уходит в прозрачный тон, а не в светлый: светлый край выглядел белым ободком */
-  --toggle-tone-edge: rgba(103, 115, 255, 0);
-  /* Ободок в тёмной теме — светлый тон, а не белый: белый контур выбивается из тёмной шапки */
-  --toggle-rim: rgba(198, 203, 255, 0.4);
-  --toggle-glow: rgba(103, 115, 255, 0.55);
-  --toggle-track-on: rgba(103, 115, 255, 0.22);
-  --toggle-track-border: #6773FF;
-  --toggle-ring: #6773FF;
+  /*
+    J-125: переключатель чёрно-белый, без фиолетового тона J-122: включённая ручка — цвет основного текста темы
+    (в тёмной белая, в светлой почти чёрная) с мягким краем, дорожка — лёгкая заливка тем же цветом. Токены ссылаются
+    на цвета темы, поэтому одни на обе темы
+  */
+  --toggle-tone: var(--color-text-strong);
+  --toggle-tone-edge: color-mix(in srgb, var(--color-text-strong) var(--tone-rim), transparent);
+  --toggle-rim: transparent;
+  --toggle-glow: transparent;
+  --toggle-track-on: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), transparent);
+  --toggle-track-border: color-mix(in srgb, var(--color-text-strong) var(--tone-rim), transparent);
+  --toggle-ring: transparent;
   --toggle-knob-off: linear-gradient(180deg, #3A3B41, #26272C);
 
   /* Текст на акцентной заливке: белое на #FF376B даёт 3.49:1 и AA не проходит */
@@ -404,16 +406,7 @@
   --color-yellow: #8A6500;
   --color-purple: #6F45D6;
 
-  /* J-122: в светлой теме ручка та же, дорожка и свечение мягче, выключенная ручка — белая */
-  /* J-124: без светлого ободка у включённой ручки — на светлой дорожке он читался белой обводкой */
-  --toggle-rim: transparent;
-  /* Светлая тема: градиент ручки к светлому краю тона, как в референсе J-122 */
-  --toggle-tone-edge: #C6CBFF;
-  --toggle-glow: rgba(103, 115, 255, 0.45);
-  --toggle-track-on: rgba(103, 115, 255, 0.12);
-  /* Светлая тема: без второго кольца тона вокруг ручки — белый ободок и мягкая тень, как в референсе */
-  --toggle-track-border: rgba(103, 115, 255, 0.35);
-  --toggle-ring: transparent;
+  /* J-122, J-125: в светлой теме выключенная ручка — белая; цвета включённой — общие токены от цвета текста темы */
   --toggle-knob-off: linear-gradient(180deg, #FFFFFF, #E9EBEF);
 
   /* Заливка выбранного — тёмная (текст основного цвета), текст и галочка на ней — белые */

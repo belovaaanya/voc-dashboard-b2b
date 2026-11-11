@@ -307,9 +307,13 @@ def as_date(value: object) -> date | None:
     return None
 
 
+# J-126: название канала из выгрузки — без учёта регистра: «ЮЛ: Интернет-Банк» и «ЮЛ: Интернет-банк» один канал
+_CHANNEL_ALIASES_FOLDED = {name.casefold(): channel for name, channel in CHANNEL_ALIASES.items()}
+
+
 def as_channel(value: object) -> str:
     text = as_text(value) or ""
-    return CHANNEL_ALIASES.get(text, text)
+    return _CHANNEL_ALIASES_FOLDED.get(text.casefold(), text)
 
 
 def as_datetime(value: object) -> datetime | None:
