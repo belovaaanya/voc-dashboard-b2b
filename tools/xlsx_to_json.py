@@ -106,6 +106,8 @@ def build_ratings(extract: Extract) -> list[dict]:
             "problem_type": rating.problem_type,
             "problem": rating.problem,
             "operations": rating.operations,
+            # Разрез версий антидрайверов (J-112): пустая версия не занимает место в первой загрузке.
+            **({"app_version": rating.app_version} if rating.app_version else {}),
             **({"annotations": [dict(zip(("domain", "problem_type", "problem"), annotation))
                                 for annotation in rating.annotations]} if len(rating.annotations) > 1 else {}),
         }

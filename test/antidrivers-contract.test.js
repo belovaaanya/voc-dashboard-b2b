@@ -92,7 +92,7 @@ function interactionOffences(source) {
     ['leave hides', "addEventListener('pointerleave', hide)"],
     ['blur hides', "addEventListener('blur', hide)"],
     ['scroll follows focus', "scroll.addEventListener('scroll'"],
-    ['hidden corner title', "corner.append(element('span', 'visually-hidden', 'Элемент'))"],
+    ['hidden corner title', "corner.append(element('span', 'visually-hidden', isVersionCut() ? 'Версия' : 'Элемент'))"],
   ];
   return required.filter(([, token]) => !source.includes(token)).map(([name]) => name);
 }

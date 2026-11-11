@@ -60,16 +60,16 @@ export function dynamicsSheets(context, { current, previous, plan }, scale) {
   ];
 }
 
-const matrix = (name, heatmap, rowLabel, value) => ({
+const matrix = (name, heatmap, rowLabel, value, rowTitle = 'Элемент') => ({
   name,
   rows: [
-    [heatmap.byCategory ? 'Категория' : 'Элемент', ...heatmap.columns.map(formatInterval)],
+    [heatmap.byCategory ? 'Категория' : rowTitle, ...heatmap.columns.map(formatInterval)],
     ...heatmap.rows.map((row) => [rowLabel(row.key), ...row.cells.map(value)]),
   ],
 });
 
 /* Все строки разреза, а не только раскрытые на экране: «Показать ещё» — про чтение, не про состав выгрузки */
-export function antidriverSheets(context, heatmap, { cut, cutKey, scale, extra = [] }) {
+export function antidriverSheets(context, heatmap, { cut, cutKey, scale, rowTitle, extra = [] }) {
   const label = (key) => context.label(cutKey, key);
   const parameters = parameterSheet(context, 'Антидрайверы', [['Разрез', cut], ['Гранулярность', scaleLabel(scale)], ...extra]);
   if (heatmap.byCategory) {
@@ -86,9 +86,9 @@ export function antidriverSheets(context, heatmap, { cut, cutKey, scale, extra =
   }
   return [
     parameters,
-    matrix('VOC', heatmap, label, (cell) => roundVoc(cell.voc)),
-    matrix('Оценки', heatmap, label, (cell) => cell.mentions),
-    matrix('Урон', heatmap, label, (cell) => (cell.voc === null ? null : roundImpact(cell.damage))),
+    matrix('VOC', heatmap, label, (cell) => roundVoc(cell.voc), rowTitle),
+    matrix('Оценки', heatmap, label, (cell) => cell.mentions, rowTitle),
+    matrix('Урон', heatmap, label, (cell) => (cell.voc === null ? null : roundImpact(cell.damage)), rowTitle),
   ];
 }
 

@@ -22,6 +22,7 @@ const rows = () => [
 test('R-40 ОС SHOULD project device_os as Android / iOS and keep unknown text as is', () => {
   assert.deepEqual([OS.title, OS.allCaption], ['Опер. система', 'Все опер. системы']);
   assert.deepEqual(['and', 'ios', ' Desktop OS ', '', null, undefined].map(osName), ['Android', 'iOS', 'Desktop OS', null, null, null]);
+  assert.deepEqual(['And', 'AND', 'android', 'IOS', 'constructor'].map(osName), ['Android', 'Android', 'Android', 'iOS', 'constructor'], 'J-112: регистр кода не делит ОС на два значения фильтра');
   const options = channelDimensions(rows(), 'АБМ', null).find(({ key }) => key === 'os').options;
   assert.deepEqual(options, ['Android', 'Desktop OS', 'iOS']);
 });
@@ -31,6 +32,13 @@ test('R-40 ОС filter SHOULD be hidden for a channel without OS values (НИБ)
   assert.equal(channelDimensions(rows(), 'АБМ', null).some(({ key }) => key === 'os'), true);
   const filters = { os: ['Android'], segment: ['ММБ'] };
   assert.deepEqual(servableFilters(filters, channelDimensions(rows(), 'НИБ', null)), { segment: ['ММБ'] });
+});
+
+test('J-118 ОС filter SHOULD stay hidden for НИБ even when its ratings carry device_os', () => {
+  const withNibOs = [...rows(), rating({ channel: 'НИБ', device_os: 'Windows', mark: 4 }), rating({ channel: 'НИБ', device_os: 'ios', mark: 5 })];
+  assert.equal(channelDimensions(withNibOs, 'АБМ', null).some(({ key }) => key === 'os'), true, 'positive control: АБМ keeps the filter');
+  assert.equal(channelDimensions(withNibOs, 'НИБ', null).some(({ key }) => key === 'os'), false);
+  assert.deepEqual(servableFilters({ os: ['iOS'] }, channelDimensions(withNibOs, 'НИБ', null)), {}, 'os из ссылки на НИБ снимается');
 });
 
 test('R-40 ОС filter SHOULD narrow the slice with OR inside the dimension and round-trip the URL', () => {
