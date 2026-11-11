@@ -109,7 +109,7 @@ test('J-78 переключатель темы: два варианта, пом�
 test('J-69 кнопка — справа в строке шапки, последней', () => {
   const header = read('site/js/header.js');
   /* J-75: перед темой может стоять «Обновить данные» десктопного приложения — тема всё равно последняя */
-  assert.match(header, /renderFilters\(dimensions, state, label, onFilterChange, reference\),\s*\);\s*(?:\/\*[^*]*\*\/\s*)?const dataImport = dataImportControl\(\);\s*if \(dataImport\) bar\.append\(dataImport\);\s*\/\*[^*]*\*\/\s*bar\.append\(themeToggle\(\)\);/);
+  assert.match(header, /renderFilters\(dimensions, state, label, onFilterChange, reference, onCashbackChange\),\s*\);\s*(?:\/\*[^*]*\*\/\s*)?const dataImport = dataImportControl\(\);\s*if \(dataImport\) bar\.append\(dataImport\);\s*\/\*[^*]*\*\/\s*bar\.append\(themeToggle\(\)\);/);
   assert.match(read('site/css/shell.css'), /\.theme-toggle \{[^}]*margin-inline-start: auto;/);
 });
 
@@ -146,10 +146,12 @@ test('J-72 свечение линии — только у зелёного и �
   assert.match(read('site/css/blocks/dynamics.css'), /\.chart-zones--glow \.chart-zones__stop--in-plan \{\s*stop-opacity: 0;/);
 });
 
-test('J-73 плитки «Топ проблем» в светлой теме без серой подложки', () => {
-  assert.equal(value(DARK, '--problem-card-surface'), 'var(--color-surface-sunken)', 'тёмная тема без изменений');
-  assert.equal(value(LIGHT_MODE, '--problem-card-surface'), '#FFFFFF');
-  assert.match(read('site/css/blocks/verbatim.css'), /\.verbatim-card \{[^}]*transparent var\(--quote-wash-end\)\), var\(--problem-card-surface\);/);
+test('J-73, J-114 таблица «Топ проблем» без серой подложки: строки на поверхности карточки в обеих темах', () => {
+  const css = read('site/css/blocks/verbatim.css');
+  const problemRules = [...css.matchAll(/([^{}]*\.problem-table[^{}]*)\{([^}]*)\}/g)];
+  assert.ok(problemRules.length > 0, 'positive control: правила таблицы найдены');
+  assert.deepEqual(problemRules.filter(([, , body]) => /--color-surface-sunken|--problem-card-surface/.test(body)).map(([, selector]) => selector.trim()), []);
+  assert.match(css, /\.problem-table \.problem-table__problem,\s*\.problem-table thead th:first-child \{[^}]*background: var\(--color-surface\);/, 'липкая колонка — цветом карточки');
 });
 
 test('J-69 ревью: текст тона и второстепенный проходят AA на подложках, где стоят на деле', () => {

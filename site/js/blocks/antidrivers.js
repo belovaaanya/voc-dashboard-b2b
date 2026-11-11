@@ -165,20 +165,35 @@ const HIGHLIGHT_LABELS = {
 
 const isCategoryCut = () => selectedAntidriverDimension === CATEGORY_CUT.key;
 
-function controls(block, context, dimensions) {
+/* J-117: гранулярность — справа в шапке, как у динамики; разрез — в строке под шапкой рядом с режимом подсветки */
+function scaleTabs(context, rerender) {
+  return segmented({
+    label: 'Гранулярность антидрайверов',
+    options: SCALE_CHOICES,
+    selected: selectedHeatmapScale ?? (recommendedScale(context.period) === 'quarter' ? 'month' : recommendedScale(context.period)),
+    onSelect: value => {
+      selectedHeatmapScale = value;
+      rerender();
+    },
+  });
+}
+
+function controls(block, context, viewContext) {
   const wrap = element('span', 'antidriver-controls');
   if (context.state.focus) wrap.append(focusChip(context));
-  wrap.append(
-    segmented({
-      label: 'Разрез антидрайверов',
-      options: dimensions.map(({ key, title, fullTitle }) => ({ value: key, label: title, title: fullTitle })),
-      selected: selectedAntidriverDimension,
-      onSelect: (value) => {
-        selectedAntidriverDimension = value;
-        renderAntidrivers(block, context);
-      },
-    }),
-  );
+  wrap.append(scaleTabs(viewContext, () => renderAntidrivers(block, context)));
+  return wrap;
+}
+
+let cutTabs = () => null;
+
+/* Разрез остаётся и у пустого результата: иначе из пустого разреза не вернуться */
+function withCut(node) {
+  const wrap = element('div', 'antidriver-empty');
+  const toolbar = element('div', 'heatmap-toolbar');
+  const tabs = cutTabs();
+  if (tabs) toolbar.append(tabs);
+  wrap.append(toolbar, node);
   return wrap;
 }
 
@@ -329,15 +344,7 @@ function heatmapView(context, heatmap, rerender, calibration) {
       rerender();
     },
   });
-  toolbar.append(segmented({
-    label: 'Гранулярность антидрайверов',
-    options: SCALE_CHOICES,
-    selected: selectedHeatmapScale ?? (recommendedScale(context.period) === 'quarter' ? 'month' : recommendedScale(context.period)),
-    onSelect: value => {
-      selectedHeatmapScale = value;
-      rerender();
-    },
-  }), highlightTabs);
+  toolbar.append(...[cutTabs(), highlightTabs].filter(Boolean));
   const legend = legendFor(columnPlans);
   if (legend) toolbar.append(legend);
   view.append(toolbar);
@@ -485,12 +492,21 @@ export function renderAntidrivers(block, context) {
   selectedHeatmapHighlight = highlightFor(selectedAntidriverDimension, selectedHeatmapHighlight);
   const dimension = dimensions.find(({ key }) => key === selectedAntidriverDimension);
 
+  cutTabs = () => segmented({
+    label: 'Разрез антидрайверов',
+    options: dimensions.map(({ key, title, fullTitle }) => ({ value: key, label: title, title: fullTitle })),
+    selected: selectedAntidriverDimension,
+    onSelect: (value) => {
+      selectedAntidriverDimension = value;
+      renderAntidrivers(block, context);
+    },
+  });
   const page = pageFor(block, context);
   const scale = selectedHeatmapScale ?? (recommendedScale(viewContext.period) === 'quarter' ? 'month' : recommendedScale(viewContext.period));
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
   const head = (heatmap = null) => block.setHead({
     ...(period ? { period } : {}),
-    controls: controls(block, context, dimensions),
+    controls: controls(block, context, viewContext),
     actions: heatmap ? downloadAction(
       () => exportFileName('Антидрайверы', viewContext),
       () => antidriverSheets(viewContext, heatmap, { cut: dimension.title, cutKey: dimension.key, scale, extra: focusParameters(context) }),
@@ -506,7 +522,7 @@ export function renderAntidrivers(block, context) {
     const categories = rankCategories(viewContext.slice, Infinity, viewContext.reference);
     if (categories.length === 0) {
       head();
-      block.setContent(noCategories());
+      block.setContent(withCut(noCategories()));
       return;
     }
     const heatmap = buildCategoryHeatmap(viewContext.slice, viewContext.period, scale, categories.map(({ key }) => key), viewContext.reference);
@@ -519,7 +535,7 @@ export function renderAntidrivers(block, context) {
   const ranked = frequentElements(viewContext.slice, project, viewContext.label, dimension.key);
   if (ranked.length === 0) {
     head();
-    block.setContent(noElements());
+    block.setContent(withCut(noElements()));
     return;
   }
 

@@ -1,71 +1,56 @@
 import { EMPTY, ERROR, LOADING, stateText } from '../block.js';
 import { delta } from '../components/delta.js';
 import { icon } from '../icons.js';
-import { tag } from '../components/tag.js';
 import { element, withFullLabel } from '../dom.js';
-import { formatCount, formatDate, formatShare, plural, quoted } from '../format.js';
+import { formatBucket, formatCount, formatDate, formatInterval, formatNumber, formatShare, plural, quoted } from '../format.js';
+import { miniBars } from '../components/mini-bars.js';
+import { metricSegments } from '../dimensions.js';
 import { segmented } from '../components/segmented.js';
-import { buildProblemCards, nextProblemQuote } from '../verbatim.js';
+import { sharePie } from '../components/share-pie.js';
+import { buildTimeSeries } from '../timeseries.js';
+import { NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, buildProblemCards } from '../verbatim.js';
 
 let selectedMode = 'frequent';
-let selectedCut = 'problem';
-const WIDE_ROW = 960;
-const layouts = new WeakMap();
-
-const pageSizeOf = (block) => {
-  const width = block.element?.querySelector('.card__body')?.getBoundingClientRect().width ?? 0;
-  return width > 0 && width < WIDE_ROW ? 3 : 4;
-};
-
-/* ResizeObserver смотрит только переход 3↔4: высота и смена цитаты не вызывают render. */
-function watchLayout(block, context, columns) {
-  if (!block.element || typeof ResizeObserver === 'undefined') return;
-  let layout = layouts.get(block);
-  if (!layout) {
-    layout = { context, columns };
-    layout.observer = new ResizeObserver(() => {
-      if (pageSizeOf(block) === layout.columns) return;
-      const active = document.activeElement;
-      const inside = block.element.contains(active);
-      const key = inside ? active?.dataset?.problemKey : null;
-      const label = inside ? active?.dataset?.label : null;
-      const wasMore = inside && active?.classList.contains('verbatim-problems__more');
-      const wasHide = inside && active?.classList.contains('verbatim-problems__collapse');
-      renderVerbatimCards(block, layout.context);
-      const nodes = [...block.element.querySelectorAll('.verbatim-card')];
-      if (key) (nodes.find((node) => node.dataset.problemKey === key) ?? nodes.at(-1))?.focus();
-      else if (label) [...block.element.querySelectorAll('.segmented__tab')].find((tab) => tab.dataset.label === label)?.focus();
-      else if (wasMore || wasHide) (block.element.querySelector(wasMore ? '.verbatim-problems__more' : '.verbatim-problems__collapse')
-        ?? block.element.querySelector('.verbatim-problems__more') ?? nodes[0])?.focus();
-    });
-    layouts.set(block, layout);
-    layout.observer.observe(block.element.querySelector('.card__body'));
-  }
-  layout.context = context;
-  layout.columns = columns;
-}
+let selectedCut = 'domainProblem';
+/* J-114: шаг частотности — недели или месяцы; дней нет */
+let selectedScale = 'week';
+/* J-113, J-114: таблица топ-5 проблем слева и лента комментариев выбранной справа; «Показать ещё» добавляет по столько же */
+const PROBLEM_PAGE = 5;
+/* J-119: у каждой группы (ФО или группы негатива) сначала три частых значения, остальные — по кнопке или клику по группе */
+const DOMAIN_TOP = 3;
+const FEED_PAGE = 20;
+const FEED_ID = 'verbatim-problem-feed';
 const viewStates = new WeakMap();
 
-function viewState(block, context, pageSize) {
-  const key = JSON.stringify([context.state.channel, context.period, context.state.filters, selectedCut, selectedMode]);
+function viewState(block, context) {
+  const key = JSON.stringify([context.state.channel, context.period, context.state.filters, context.state.includeCashback !== false, selectedCut, selectedMode]);
   let state = viewStates.get(block);
   if (state?.key !== key) {
-    state = { key, shown: pageSize, pageSize, quotes: new Map() };
+    state = { key, shown: PROBLEM_PAGE, selected: null, feedShown: FEED_PAGE, expanded: new Set() };
     viewStates.set(block, state);
-  }
-  if (state.pageSize !== pageSize) {
-    state.shown = Math.ceil(state.shown / state.pageSize) * pageSize;
-    state.pageSize = pageSize;
   }
   return state;
 }
 
-/* Тег карточки — значение выбранного разреза; ДКО — категория основного негатива оценки (R-38, R-49) */
+/*
+  J-119: ФО и проблематика — одна вкладка: колонка ФО и колонка её проблем.
+  J-121: ДКО — так же: группа негатива `categorygroup_main_name` и категории `categoryname_main_name` под ней (R-38, R-49)
+*/
 export const CUT_OPTIONS = [
-  { value: 'problem', label: 'Проблематика', empty: 'с проблематикой' },
-  { value: 'domain', label: 'ФО', title: 'Функциональная область', empty: 'с функциональной областью' },
-  { value: 'category', label: 'ДКО', title: 'Категория основного негатива', empty: 'с категорией негатива' },
+  { value: 'domainProblem', label: 'ФО и проблематика', title: 'Функциональная область и проблематика', empty: 'с проблематикой' },
+  { value: 'categoryPair', label: 'ДКО', title: 'Группа и категория основного негатива', empty: 'с категорией негатива' },
 ];
+const GROUPINGS = {
+  domainProblem: { groupHead: 'ФО', groupTitle: 'Функциональная область', nameHead: 'Проблематика', none: NO_DOMAIN,
+    unit: 'ФО', names: ['проблема', 'проблемы', 'проблем'], namesAccusative: ['проблему', 'проблемы', 'проблем'] },
+  categoryPair: { groupHead: 'Группа негатива', groupTitle: 'Группа категорий основного негатива', nameHead: 'Категория', nameTitle: 'Категория основного негатива', none: NO_CATEGORY_GROUP,
+    unit: 'группы', names: ['категория', 'категории', 'категорий'], namesAccusative: ['категорию', 'категории', 'категорий'] },
+};
+const grouping = () => GROUPINGS[selectedCut];
+const nameOf = (item) => item.name ?? item.key;
+/* Ключ выбранной группы — отдельный префикс: не совпадёт с ключом пары */
+const GROUP_KEY = '\u001e';
+const groupKey = (group) => `${GROUP_KEY}${group}`;
 
 function cutTabs(block, context) {
   return segmented({
@@ -105,120 +90,312 @@ export function shareTrend(shareDelta) {
 }
 
 const complaints = (count) => `${formatCount(count)} ${plural(count, ['жалоба', 'жалобы', 'жалоб'])}`;
-/* Разные тексты комментариев, которые листает клик, — не число жалоб: пустые и повторы не считаются */
 const comments = (count) => `${formatCount(count)} ${plural(count, ['комментарий', 'комментария', 'комментариев'])}`;
 /* Цитата — `quoted` из format.js: та же, что при копировании отзыва из детализации (J-44) */
 export { quoted };
 
-/* Оценка именно цитируемого отзыва: пять звёзд, заполнено по mark. */
-function quoteStars(item) {
+const NO_SEGMENT = 'без сегмента';
+
+/* Оценка отзыва: пять звёзд, заполнено по оценке. */
+function reviewStars(rating) {
   const stars = element('span', 'verbatim-card__rating');
   stars.setAttribute('role', 'img');
-  stars.setAttribute('aria-label', `Оценка отзыва: ${item.quoteRating} из 5`);
+  stars.setAttribute('aria-label', `Оценка отзыва: ${rating} из 5`);
   for (let index = 1; index <= 5; index += 1) {
-    stars.append(icon('star', `verbatim-card__star${index <= item.quoteRating ? ' verbatim-card__star--filled' : ''}`));
+    stars.append(icon('star', `verbatim-card__star${index <= rating ? ' verbatim-card__star--filled' : ''}`));
   }
   return stars;
 }
 
-const NO_SEGMENT = 'без сегмента';
-
-/* Сегмент цитируемой оценки — кодом, полная подпись в подсказке (D-53) */
-function quoteSource(item, label) {
-  const source = element('p', 'verbatim-card__source');
-  const code = element('span', null, item.quoteSegment ?? NO_SEGMENT);
-  if (item.quoteSegment) withFullLabel(code, label('segment', item.quoteSegment));
-  const date = element('time', 'verbatim-card__date', formatDate(item.quoteDate));
-  if (item.quoteDate) date.setAttribute('datetime', item.quoteDate);
-  source.append(date, ' · ', code);
-  return source;
+/* Сегмент — кодом, полная подпись в подсказке (D-53) */
+function segmentCode(code, label) {
+  const node = element('span', null, code ?? NO_SEGMENT);
+  if (code) withFullLabel(node, label('segment', code));
+  return node;
 }
 
-const spokenSegment = (item, label) => {
-  if (!item.quoteSegment) return NO_SEGMENT;
-  const full = label('segment', item.quoteSegment);
-  return full && full !== item.quoteSegment ? `сегмент ${item.quoteSegment} — ${full}` : `сегмент ${item.quoteSegment}`;
-};
+const CHANNEL_WITH_OS = 'АБМ';
+const SCALE_TABS = [{ value: 'week', label: 'Недели' }, { value: 'month', label: 'Месяцы' }];
+const segmentKey = (code) => code ?? '';
+
+function scaleTabs(block, context) {
+  return segmented({
+    label: 'Шаг частотности проблем',
+    options: SCALE_TABS,
+    selected: selectedScale,
+    onSelect: (value) => {
+      selectedScale = value;
+      renderVerbatimCards(block, context);
+    },
+  });
+}
 
 /*
-  J-23: оценка цитируемого отзыва и его метаданные. J-51: карточка — вход в отзывы проблемы
-  (клик листает их комментарии, их число видно) и частотность за период к прошлому; J-64 — без мини-графика
+  Колонки сегментов — по всем проблемам среза. J-120: порядок как у карточек метрик (J-42) — ММБ, СБ, КИБ;
+  прочие сегменты — за ними по убыванию жалоб, «без сегмента» последней
 */
-function problemCard(item, { label = (dimension, code) => code, onQuote } = {}) {
-  const trend = shareTrend(item.shareDelta);
-  const card = element('article', `verbatim-card tone--${trend.tone}`);
-  card.dataset.problemKey = item.key;
-  card.setAttribute('tabindex', '0');
-  const interactive = item.quoteOptions?.length > 1;
-  const updateLabel = () => card.setAttribute(
-    'aria-label',
-    `${item.key}. ${formatShare(item.currentShare)}, ${trend.label}. ${complaints(item.count)} за период${Number.isFinite(item.previousCount) ? `, было ${formatCount(item.previousCount)}` : ''}. ${comments(item.quoteOptions?.length ?? 1)}. Оценка отзыва: ${item.quoteRating} из 5, ${formatDate(item.quoteDate)}. Цитата: ${item.quote} — ${spokenSegment(item, label)}.${interactive ? ' Показать другую цитату.' : ''}`,
-  );
-  updateLabel();
-  card.title = item.quote;
+const SEGMENT_ORDER = metricSegments();
+const segmentRank = (key) => (SEGMENT_ORDER.includes(key) ? SEGMENT_ORDER.indexOf(key) : SEGMENT_ORDER.length);
 
-  const head = element('div', 'verbatim-card__head');
-  head.append(tag(item.key, trend.tone));
-  const share = element('span', 'verbatim-card__share');
-  share.append(
-    delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone, caption: trend.label, plain: true, triangle: true }),
-    element('small', null, 'Доля с обратной связью'),
-  );
-  head.append(share);
-
-  const quote = element('blockquote', 'verbatim-card__quote', quoted(item.quote));
-  const source = quoteSource(item, label);
-  const reviewCount = element('span', 'verbatim-card__reviews', comments(item.quoteOptions?.length ?? 1));
-  if (interactive) reviewCount.title = 'Клик по карточке покажет другой комментарий';
-  const stars = quoteStars(item);
-  if (interactive) {
-    card.setAttribute('role', 'button');
-    quote.setAttribute('aria-live', 'polite');
-    const rotate = () => {
-      const chosen = nextProblemQuote(item, item.quote);
-      item = { ...item, ...chosen };
-      quote.textContent = quoted(item.quote);
-      source.replaceChildren(...quoteSource(item, label).childNodes, reviewCount);
-      const updatedStars = quoteStars(item);
-      stars.replaceChildren(...updatedStars.childNodes);
-      stars.setAttribute('aria-label', updatedStars.getAttribute('aria-label'));
-      card.title = item.quote;
-      updateLabel();
-      onQuote?.(chosen);
-    };
-    card.addEventListener('click', rotate);
-    card.addEventListener('keydown', (event) => {
-      if ((event.key !== 'Enter' && event.key !== ' ') || event.altKey || event.ctrlKey || event.metaKey) return;
-      event.preventDefault();
-      if (event.repeat) return;
-      rotate();
-    });
-  }
-  source.append(reviewCount);
-  const total = element('div', 'verbatim-card__count');
-  const frequency = element('span', 'verbatim-card__frequency');
-  frequency.append(element('span', null, 'Жалоб за период'), element('strong', null, formatCount(item.count)));
-  if (Number.isFinite(item.previousCount)) frequency.append(element('small', null, `было ${formatCount(item.previousCount)}`));
-  /* J-64: мини-графика жалоб нет — рост красным и спад зелёным читались как противоречие */
-  total.append(frequency);
-  card.append(head, stars, quote, source, total);
-  return card;
+function segmentColumns(cards) {
+  const totals = new Map();
+  for (const card of cards) for (const { code, count } of card.segments) totals.set(segmentKey(code), (totals.get(segmentKey(code)) ?? 0) + count);
+  return [...totals].sort((left, right) => (left[0] === '') - (right[0] === '') || segmentRank(left[0]) - segmentRank(right[0])
+    || right[1] - left[1] || left[0].localeCompare(right[0], 'ru'))
+    .map(([key]) => key || null);
 }
 
-const SKELETON_ITEM = { key: '\u00a0', quoteSegment: '\u00a0', quoteDate: '2026-01-01', quoteRating: 3, currentShare: 0, shareDelta: 0, count: 0, quote: '\u00a0' };
+const countCell = (value) => element('td', 'problem-table__count', value ? formatCount(value) : '—');
 
-function skeletonCards(columns) {
-  const list = element('div', 'verbatim-cards');
-  list.setAttribute('aria-hidden', 'true');
-  list.style.setProperty('--problem-columns', String(columns));
-  for (let index = 0; index < columns; index += 1) {
-    const card = problemCard(SKELETON_ITEM);
-    card.classList.add('verbatim-card--skeleton');
-    card.removeAttribute('tabindex');
-    card.removeAttribute('title');
-    list.append(card);
+/*
+  J-120: частотность — мини-график в одной ячейке: столбик на шаг периода, вид столбиков урона динамики VOC
+  (красный градиент, гаснет к оси). Шкала общая для видимых строк — высоты сравнимы между проблемами
+*/
+const bucketCount = (item, { from, to }) => item.rows.filter(({ appeal_date: date }) => date >= from && date <= to).length;
+const bucketCaption = (bucket) => (selectedScale === 'month' ? formatBucket(bucket.from, 'month') : formatInterval(bucket));
+
+function sparkCell(item, columns) {
+  const cell = element('td', 'problem-table__spark');
+  const values = columns.buckets.map((bucket) => bucketCount(item, bucket));
+  cell.append(miniBars(values, {
+    peak: columns.peak,
+    titles: columns.buckets.map((bucket, index) => `${bucketCaption(bucket)}: ${complaints(values[index])}`),
+    label: `Жалобы ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}: ${columns.buckets
+      .map((bucket, index) => `${bucketCaption(bucket)} — ${formatCount(values[index])}`).join(', ')}`,
+  }));
+  return cell;
+}
+const valueShare = (found) => (found ? `${found.value} · ${formatShare(found.share)}` : '—');
+
+/* J-120: частая версия — номер и сектор её доли среди жалоб проблемы; процент — в подсказке */
+function versionCell(found) {
+  if (!found) return textCell('—');
+  const cell = element('td', 'problem-table__version');
+  const body = element('span', 'problem-table__version-body');
+  body.append(element('span', null, found.value), sharePie(found.share, { label: `Версия ${found.value}: ${formatShare(found.share)} жалоб проблемы` }));
+  cell.append(body);
+  return cell;
+}
+
+function textCell(text, className = 'problem-table__text') {
+  const cell = element('td', className);
+  const value = element('span', null, text);
+  if (text !== '—') value.title = text;
+  cell.append(value);
+  return cell;
+}
+
+/*
+  J-114: строка таблицы — проблема разреза. Первая колонка — кнопка выбора (лента справа, D-26: выбор — подложкой строки и жирным названием);
+  дальше жалобы с долей и треугольником (J-29), сегменты, iOS / Android и частая версия у АБМ, частый триггер
+  с долей в жалобах проблемы, когда жалоб больше обычного и частотность по неделям или месяцам
+*/
+function problemRow(item, { label, columns, selected, onSelect, domainCell = null }) {
+  const trend = shareTrend(item.shareDelta);
+  const row = element('tr', `problem-table__row${selected ? ' is-selected' : ''}`);
+  row.dataset.problemKey = item.key;
+  const head = element('th', 'problem-table__problem');
+  head.setAttribute('scope', 'row');
+  const button = element('button', 'problem-table__name');
+  button.type = 'button';
+  button.dataset.problemKey = item.key;
+  button.setAttribute('aria-pressed', String(selected));
+  button.setAttribute('aria-controls', FEED_ID);
+  button.setAttribute('aria-label', `${item.group ? `${item.group}: ` : ''}${nameOf(item)}. ${complaints(item.count)} за период${Number.isFinite(item.previousCount) ? `, было ${formatCount(item.previousCount)}` : ''}, ${formatShare(item.currentShare)}, ${trend.label}. ${comments(item.feed.length)}. Показать комментарии`);
+  button.append(nameOf(item));
+  head.append(button);
+
+  const total = element('td', 'problem-table__total');
+  const totalBody = element('div', 'problem-table__total-body');
+  const frequency = element('span', 'verbatim-card__frequency');
+  frequency.append(element('strong', null, formatCount(item.count)));
+  if (Number.isFinite(item.previousCount)) frequency.append(element('small', null, `было ${formatCount(item.previousCount)}`));
+  total.append(totalBody);
+  totalBody.append(frequency, delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone, caption: trend.label, plain: true, triangle: true }));
+
+  const bySegment = new Map(item.segments.map(({ code, count }) => [segmentKey(code), count]));
+  if (domainCell) row.append(domainCell);
+  /* J-120: частотность — сразу за числом жалоб: динамика читается рядом с итогом */
+  row.append(head, total, sparkCell(item, columns), ...columns.segments.map((code) => countCell(bySegment.get(segmentKey(code)))));
+  if (columns.os) row.append(countCell(item.os.ios), countCell(item.os.and), versionCell(item.version));
+  row.append(textCell(valueShare(item.trigger)), textCell(item.peak.label, `problem-table__peak problem-table__peak--${item.peak.kind}`));
+  row.addEventListener('click', onSelect);
+  return row;
+}
+
+function tableHead(context, columns) {
+  const head = element('thead');
+  const row = element('tr');
+  const th = (text, title) => {
+    const cell = element('th', 'problem-table__head', text);
+    cell.setAttribute('scope', 'col');
+    if (title) cell.title = title;
+    return cell;
+  };
+  const { groupHead, groupTitle, nameHead, nameTitle } = grouping();
+  row.append(th(groupHead, groupTitle), th(nameHead, nameTitle));
+  row.append(th('Жалоб', 'Жалоб за период, было — за прошлый; доля — от всех оценок среза'));
+  row.append(th('Частотность', `Жалобы ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}: столбик на шаг, высота — от максимума среди строк таблицы`));
+  for (const code of columns.segments) {
+    const cell = th(code ?? 'Без сегм.', code ? context.label('segment', code) : 'Без сегмента');
+    row.append(cell);
   }
-  return list;
+  if (columns.os) row.append(th('iOS'), th('Android'), th('Частая версия', 'Версия приложения, у которой больше всего жалоб, и её доля'));
+  row.append(th('Частый триггер', 'Триггер, у которого больше всего жалоб, и его доля'),
+    th('Когда чаще', `Доля жалоб в день недели против среза: от ${PEAK_RULE.minComplaints} жалоб, перекос от ${formatNumber(PEAK_RULE.ratio, 1)} раза`));
+  head.append(row);
+  return head;
+}
+
+function feedEntry(entry, label) {
+  const node = element('article', 'verbatim-feed__item');
+  const text = element('p', 'verbatim-feed__quote', quoted(entry.comment));
+  const source = element('p', 'verbatim-feed__source');
+  const date = element('time', null, formatDate(entry.date));
+  date.setAttribute('datetime', entry.date);
+  source.append(date, ' · ', segmentCode(entry.segment, label));
+  const device = [entry.os, entry.version && `версия ${entry.version}`].filter(Boolean).join(' ');
+  for (const part of [device, entry.products.join(', '), entry.triggers.join(', ')].filter(Boolean)) source.append(' · ', part);
+  node.append(reviewStars(entry.rating), text, source);
+  return node;
+}
+
+/*
+  J-119: группы ФО собираются из уже посчитанных строк, без второго расчёта карточек. Число жалоб ФО — уникальные
+  оценки её проблем. «Частотные» — ФО по числу жалоб, «Новые» — по самой новой проблеме ФО; «Без ФО» — в конце
+*/
+/* J-121: лента группы — комментарии всех её значений, каждая оценка один раз, свежие сверху, как у значения */
+const feedOrder = (left, right) => right.date.localeCompare(left.date) || left.rating - right.rating || left.id.localeCompare(right.id);
+
+function domainGroups(cards) {
+  const byDomain = new Map();
+  cards.forEach((item, index) => {
+    if (!byDomain.has(item.group)) byDomain.set(item.group, { domain: item.group, items: [], rows: new Set(), feed: new Map(), first: index });
+    const group = byDomain.get(item.group);
+    group.items.push(item);
+    for (const row of item.rows) group.rows.add(row);
+    for (const entry of item.feed) group.feed.set(entry.id, entry);
+  });
+  const rank = selectedMode === 'frequent'
+    ? (left, right) => right.rows.size - left.rows.size || left.first - right.first
+    : (left, right) => left.first - right.first;
+  const none = grouping().none;
+  return [...byDomain.values()]
+    .sort((left, right) => (left.domain === none) - (right.domain === none) || rank(left, right))
+    .map(({ domain, items, rows, feed }) => ({
+      domain, items, count: rows.size,
+      /* Группа в ленте — как значение: ключ, название и комментарии */
+      entry: { key: groupKey(domain), name: domain, group: null, isGroup: true, feed: [...feed.values()].sort(feedOrder) },
+    }));
+}
+
+/*
+  Ячейка группы — на всю высоту группы; число жалоб — уникальные оценки, а не сумма значений.
+  J-121: группа — кнопка: клик раскрывает все её значения и показывает в ленте комментарии всей группы,
+  повторный клик сворачивает и возвращает выбор первому значению; выбор — подложкой и жирным (D-26)
+*/
+function domainHead(group, { rowSpan, selected, expandable, onSelect }) {
+  const cell = element('th', `problem-table__domain${selected ? ' is-selected' : ''}`);
+  cell.setAttribute('scope', 'rowgroup');
+  cell.rowSpan = rowSpan;
+  const button = element('button', 'problem-table__group');
+  button.type = 'button';
+  button.dataset.domain = group.domain;
+  button.setAttribute('aria-pressed', String(selected));
+  button.setAttribute('aria-controls', FEED_ID);
+  if (expandable) button.setAttribute('aria-expanded', String(selected));
+  button.setAttribute('aria-label', `${group.domain}. ${complaints(group.count)}, ${comments(group.entry.feed.length)}. ${selected ? 'Свернуть' : 'Показать все значения и комментарии группы'}`);
+  button.append(element('span', 'problem-table__domain-name', group.domain));
+  if (Number.isFinite(group.count)) button.append(element('small', 'problem-table__domain-count', complaints(group.count)));
+  button.addEventListener('click', (event) => {
+    event.stopPropagation?.();
+    onSelect();
+  });
+  cell.append(button);
+  return cell;
+}
+
+function toggleRow(group, { open, hidden, colSpan, onToggle }) {
+  const row = element('tr', 'problem-table__toggle-row');
+  const head = element('th', 'problem-table__problem');
+  head.setAttribute('scope', 'row');
+  const { names, namesAccusative, groupHead } = grouping();
+  const button = element('button', 'problem-table__toggle', open ? 'Свернуть' : `Ещё ${formatCount(hidden)} ${plural(hidden, names)}`);
+  button.type = 'button';
+  button.dataset.domain = group.domain;
+  button.setAttribute('aria-expanded', String(open));
+  button.setAttribute('aria-label', open ? `Свернуть: ${groupHead} ${group.domain}` : `Показать ещё ${formatCount(hidden)} ${plural(hidden, namesAccusative)}: ${groupHead} ${group.domain}`);
+  button.addEventListener('click', onToggle);
+  head.append(button);
+  const rest = element('td');
+  rest.colSpan = colSpan;
+  row.append(head, rest);
+  return row;
+}
+
+function moreButton(className, text, onClick, ariaLabel) {
+  const button = element('button', `verbatim-detail__more ${className}`, text);
+  button.type = 'button';
+  if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function feedPanel(item, state, label) {
+  const panel = element('section', 'verbatim-feed');
+  panel.setAttribute('id', FEED_ID);
+  panel.setAttribute('aria-label', `Комментарии: ${nameOf(item)}`);
+  const title = element('p', 'verbatim-feed__title');
+  title.append(element('span', null, nameOf(item)), element('small', null, [item.isGroup ? `${grouping().groupHead} целиком` : item.group, comments(item.feed.length)].filter(Boolean).join(' · ')));
+  const list = element('div', 'verbatim-feed__list');
+  const paint = () => {
+    list.replaceChildren(...item.feed.slice(0, state.feedShown).map((entry) => feedEntry(entry, label)));
+    actions.replaceChildren();
+    if (state.feedShown < item.feed.length) {
+      actions.append(moreButton('verbatim-feed__more', 'Показать ещё', () => {
+        const firstNew = state.feedShown;
+        state.feedShown += FEED_PAGE;
+        paint();
+        list.children[firstNew]?.setAttribute('tabindex', '-1');
+        list.children[firstNew]?.focus();
+      }, `Показать ещё комментарии: ${nameOf(item)}`));
+    }
+    if (state.feedShown > FEED_PAGE) {
+      actions.append(moreButton('verbatim-feed__collapse', 'Скрыть', () => {
+        state.feedShown = FEED_PAGE;
+        paint();
+        actions.querySelector('.verbatim-feed__more')?.focus();
+      }, `Скрыть дополнительные комментарии: ${nameOf(item)}`));
+    }
+  };
+  const actions = element('div', 'verbatim-problems__actions');
+  paint();
+  panel.append(title, list, actions);
+  return panel;
+}
+
+const SKELETON_ENTRY = { comment: '\u00a0', date: '2026-01-01', rating: 3, segment: '\u00a0', products: [], triggers: [] };
+
+/* Скелет — та же раскладка со скрытым содержимым: лента и таблица из пяти строк */
+function skeleton() {
+  const content = element('div', 'verbatim-problems');
+  content.setAttribute('aria-hidden', 'true');
+  const feed = element('section', 'verbatim-feed verbatim-feed--skeleton');
+  const entries = element('div', 'verbatim-feed__list');
+  for (let index = 0; index < 3; index += 1) entries.append(feedEntry(SKELETON_ENTRY, (dimension, code) => code));
+  feed.append(element('p', 'verbatim-feed__title', '\u00a0'), entries);
+  const table = element('table', 'problem-table problem-table--skeleton');
+  const body = element('tbody');
+  for (let index = 0; index < PROBLEM_PAGE; index += 1) {
+    const row = element('tr', 'problem-table__row');
+    row.append(element('td', null, '\u00a0'));
+    body.append(row);
+  }
+  table.append(body);
+  const column = element('div', 'verbatim-problems__list');
+  column.append(table);
+  content.append(column, feed);
+  return content;
 }
 
 function unavailable(message, detail) {
@@ -229,20 +406,19 @@ function unavailable(message, detail) {
 }
 
 export function renderVerbatimCards(block, context) {
-  const pageSize = pageSizeOf(block);
-  watchLayout(block, context, pageSize);
-  const state = viewState(block, context, pageSize);
+  const state = viewState(block, context);
   block.setHead();
   /* J-49: выбранный на графике день меняет только группу аналитики, прямая речь — за период */
   if (context.slice.length === 0) {
     block.setState(EMPTY);
     return;
   }
-  const head = (extra = {}) => block.setHead({ controls: [cutTabs(block, context), modeTabs(block, context)], ...extra });
+  /* Гранулярность — справа, как у остальных блоков; разрез и вид — рядом */
+  const head = (extra = {}) => block.setHead({ controls: [cutTabs(block, context), modeTabs(block, context), scaleTabs(block, context)], ...extra });
   if (context.verbatim.status === 'idle') context.requestVerbatim();
   if (context.verbatim.status === 'idle' || context.verbatim.status === 'loading') {
     head();
-    block.setState(LOADING, skeletonCards(pageSize));
+    block.setState(LOADING, skeleton());
     return;
   }
   if (context.verbatim.status === 'error') {
@@ -269,51 +445,126 @@ export function renderVerbatimCards(block, context) {
     return;
   }
 
-  const list = element('div', 'verbatim-cards');
-  list.style.setProperty('--problem-columns', String(pageSize));
+  /*
+    J-119, J-121: строки сгруппированы — ФО и её проблемы или группа негатива и её категории; порядок групп тем же
+    видом, «Без ФО» / «Без группы» — последней. «Показать ещё» под таблицей добавляет группы, кнопка в группе
+    или клик по группе раскрывает её значения
+  */
+  const groups = domainGroups(cards);
+  const groupItems = (group) => (!state.expanded.has(group.domain) ? group.items.slice(0, DOMAIN_TOP) : group.items);
+  const visibleGroups = () => groups.slice(0, state.shown);
+  const visible = () => visibleGroups().flatMap(groupItems);
+  const firstItem = () => groups[0].items[0];
+  /* Выбранная проблема или группа остаётся видимой: скрытая списком она уступает выбор первой */
+  const keepSelection = () => {
+    if (visible().some(({ key }) => key === state.selected)) return false;
+    if (visibleGroups().some(({ entry }) => entry.key === state.selected)) return false;
+    state.selected = firstItem().key;
+    state.feedShown = FEED_PAGE;
+    return true;
+  };
+  keepSelection();
+
   const content = element('div', 'verbatim-problems');
-  content.append(list);
-  const appendCards = (from, to) => {
-    for (const item of cards.slice(from, to)) {
-      const saved = state.quotes.get(item.key);
-      const current = saved && item.quoteOptions.find(({ quote, quoteSegment }) => quote === saved.quote && quoteSegment === saved.quoteSegment);
-      if (saved && !current) state.quotes.delete(item.key);
-      list.append(problemCard({ ...item, ...current }, {
-        label: context.label, onQuote: (quote) => state.quotes.set(item.key, quote),
-      }));
-    }
+  const column = element('div', 'verbatim-problems__list');
+  const scroll = element('div', 'problem-table-scroll');
+  const table = element('table', 'problem-table');
+  table.classList.add('problem-table--grouped');
+  const columns = {
+    segments: segmentColumns(cards),
+    os: context.state.channel === CHANNEL_WITH_OS,
+    buckets: buildTimeSeries([], context.period, selectedScale),
   };
-  appendCards(0, state.shown);
+  const body = element('tbody');
+  table.append(tableHead(context, columns), body);
+  /* Шкала подсветки — по видимым строкам: раскрытие списка её пересчитывает */
+  const peakOf = () => Math.max(1, ...visible().flatMap((item) => columns.buckets.map((bucket) => bucketCount(item, bucket))));
+  scroll.append(table);
   const buttons = element('div', 'verbatim-problems__actions');
-  const updateButtons = () => {
-    buttons.replaceChildren();
-    if (state.shown < cards.length) {
-      const more = element('button', 'verbatim-detail__more verbatim-problems__more', 'Показать ещё');
-      more.type = 'button';
-      more.addEventListener('click', () => {
-        const firstNew = list.children.length;
-        state.shown += pageSize;
-        appendCards(firstNew, state.shown);
-        updateButtons();
-        list.children[firstNew]?.focus();
-      });
-      buttons.append(more);
+  /* Слот ленты: выбор проблемы меняет только его содержимое, таблица и фокус остаются */
+  const feedSlot = element('div', 'verbatim-problems__feed');
+  const byKey = (key) => cards.find((item) => item.key === key) ?? groups.find(({ entry }) => entry.key === key)?.entry;
+  const showFeed = (item) => feedSlot.replaceChildren(feedPanel(item, state, context.label));
+  showFeed(byKey(state.selected));
+
+  const select = (item) => {
+    if (state.selected === item.key) return;
+    state.selected = item.key;
+    state.feedShown = FEED_PAGE;
+    showFeed(item);
+    paint(item.key);
+  };
+  const buttonOf = (key) => [...body.querySelectorAll('.problem-table__name')].find((node) => node.dataset.problemKey === key);
+  const toggleOf = (domain) => [...body.querySelectorAll('.problem-table__toggle')].find((node) => node.dataset.domain === domain);
+  const groupButtonOf = (domain) => [...body.querySelectorAll('.problem-table__group')].find((node) => node.dataset.domain === domain);
+  /* Клик по группе: выбрать её и раскрыть; повторный — свернуть и вернуть выбор первому значению */
+  const selectGroup = (group) => {
+    const selectedNow = state.selected === group.entry.key;
+    if (selectedNow) {
+      state.expanded.delete(group.domain);
+      state.selected = group.items[0].key;
+    } else {
+      state.expanded.add(group.domain);
+      state.selected = group.entry.key;
     }
-    if (state.shown > pageSize) {
-      const hide = element('button', 'verbatim-detail__more verbatim-problems__collapse', 'Скрыть');
-      hide.type = 'button';
-      hide.setAttribute('aria-label', 'Скрыть дополнительные карточки топа проблем');
-      hide.addEventListener('click', () => {
-        state.shown = pageSize;
-        [...list.children].slice(pageSize).forEach((card) => card.remove());
-        updateButtons();
+    state.feedShown = FEED_PAGE;
+    showFeed(byKey(state.selected));
+    paint();
+    groupButtonOf(group.domain)?.focus();
+  };
+  const columnCount = () => 3 + columns.segments.length + (columns.os ? 3 : 0) + 2 + 1;
+
+  const groupRows = (group) => {
+    const items = groupItems(group);
+    const hidden = group.items.length - DOMAIN_TOP;
+    const toggle = hidden > 0;
+    const domainCell = domainHead(group, {
+      rowSpan: items.length + (toggle ? 1 : 0), selected: state.selected === group.entry.key, expandable: toggle, onSelect: () => selectGroup(group),
+    });
+    const rows = items.map((item, index) => problemRow(item, {
+      label: context.label, columns, selected: item.key === state.selected, onSelect: () => select(item),
+      domainCell: index === 0 ? domainCell : null,
+    }));
+    if (toggle) {
+      const open = state.expanded.has(group.domain);
+      rows.push(toggleRow(group, { open, hidden, colSpan: columnCount() - 2, onToggle: () => {
+        if (open) state.expanded.delete(group.domain);
+        else state.expanded.add(group.domain);
+        if (keepSelection()) showFeed(byKey(state.selected));
+        const firstNew = open ? null : group.items[DOMAIN_TOP]?.key;
+        paint(firstNew);
+        if (!firstNew) toggleOf(group.domain)?.focus();
+      } }));
+    }
+    return rows;
+  };
+
+  const paint = (focusKey = null) => {
+    columns.peak = peakOf();
+    body.replaceChildren(...visibleGroups().flatMap(groupRows));
+    if (focusKey) buttonOf(focusKey)?.focus();
+    buttons.replaceChildren();
+    const { unit } = grouping();
+    if (state.shown < groups.length) {
+      buttons.append(moreButton('verbatim-problems__more', 'Показать ещё', () => {
+        const firstNew = state.shown;
+        state.shown += PROBLEM_PAGE;
+        paint();
+        buttonOf(groups[firstNew]?.items[0]?.key)?.focus();
+      }, `Показать ещё ${unit}`));
+    }
+    if (state.shown > PROBLEM_PAGE) {
+      buttons.append(moreButton('verbatim-problems__collapse', 'Скрыть', () => {
+        state.shown = PROBLEM_PAGE;
+        if (keepSelection()) showFeed(byKey(state.selected));
+        paint();
         buttons.querySelector('.verbatim-problems__more')?.focus();
-      });
-      buttons.append(hide);
+      }, `Скрыть дополнительные ${unit}`));
     }
   };
-  updateButtons();
-  if (buttons.children.length) content.append(buttons);
+  paint();
+  column.append(scroll, buttons);
+  content.append(column, feedSlot);
   head({ ai: true });
   block.setContent(content);
 }

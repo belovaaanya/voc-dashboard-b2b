@@ -12,9 +12,7 @@ installFakeDocument();
 const { LOADING, createBlock } = await import('../site/js/block.js');
 const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
 
-const CARD_ROWS = ['verbatim-card__head', 'verbatim-card__rating', 'verbatim-card__quote', 'verbatim-card__source', 'verbatim-card__count'];
-
-test('скелет загрузки: табы в шапке и четыре карточки тех же строк, скрытых от screen reader', () => {
+test('скелет загрузки: табы в шапке, таблица из пяти строк и лента тех же частей, скрытые от screen reader', () => {
   const calls = [];
   const block = { setHead: (head) => calls.push(['head', head]), setState: (...args) => calls.push(['state', ...args]), setContent() {} };
   renderVerbatimCards(block, { slice: [{}], state: {}, verbatim: { status: 'loading' }, requestVerbatim() {} });
@@ -24,10 +22,17 @@ test('скелет загрузки: табы в шапке и четыре ка
   assert.equal(state, LOADING);
   assert.ok(head?.controls, 'табы и при загрузке: высота шапки та же, что после');
   assert.equal(skeleton.attributes['aria-hidden'], 'true');
-  assert.deepEqual(
-    skeleton.children.map((card) => [card.classList.contains('verbatim-card--skeleton'), card.attributes.tabindex, card.children.map((row) => row.attributes.class)]),
-    Array.from({ length: 4 }, () => [true, undefined, CARD_ROWS]),
-  );
+  assert.ok(skeleton.classList.contains('verbatim-problems'), 'та же сетка, что у загруженного блока');
+  const [column, feed] = skeleton.children;
+  const [table] = column.children;
+  assert.ok(table.classList.contains('problem-table--skeleton'));
+  const [body] = table.children;
+  assert.deepEqual(body.children.map((row) => row.attributes.class), Array.from({ length: 5 }, () => 'problem-table__row'));
+  const nodes = (node) => [node, ...(node.children ?? []).flatMap(nodes)];
+  assert.deepEqual(nodes(skeleton).filter((node) => node.tag === 'button' || node.attributes?.tabindex !== undefined), [], 'в скелете нечего нажать или сфокусировать');
+  assert.ok(feed.classList.contains('verbatim-feed--skeleton'));
+  assert.deepEqual(feed.querySelector('.verbatim-feed__list').children.map((entry) => entry.children.map((part) => part.attributes.class)),
+    Array.from({ length: 3 }, () => ['verbatim-card__rating', 'verbatim-feed__quote', 'verbatim-feed__source']), 'комментарии ленты — тех же частей');
 });
 
 test('setState(LOADING, скелет) кладёт скелет блока без отступов состояния и сохраняет текст для screen reader', () => {

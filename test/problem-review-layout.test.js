@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { FakeElement, installFakeDocument } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
 import { createBlock } from '../site/js/block.js';
@@ -16,45 +17,47 @@ function context() {
     state: { channel: 'АБМ', filters: {}, focus: null }, label: (_, key) => key,
     verbatim: { status: 'ready', data: { items: { A: { client_comment: 'Первый отзыв' }, B: { client_comment: 'Другой отзыв' } } } } };
 }
-test('J-23 quote stars, date and segment follow the same review on mouse and keyboard rotation', () => {
+test('J-113, J-114 строка проблемы — жалобы, число комментариев и жалобы по сегментам столбцами; звёзды и дата — у комментария ленты', () => {
   const block = createBlock({ title: 'Топ проблем' });
   problems.renderVerbatimCards(block, context());
-  const card = block.element.querySelector('.verbatim-card');
-  const stars = () => card.querySelectorAll('.verbatim-card__star--filled').length;
-  assert.equal(stars(), 1);
-  assert.equal(card.querySelectorAll('.verbatim-card__star').length, 5);
-  assert.match(card.querySelector('.verbatim-card__source').textContent, /01.05.26.*ММБ/);
-  assert.match(card.getAttribute('aria-label'), /1 из 5.*01.05.26/);
-  /* J-64: мини-графика жалоб нет ни в карточке, ни в её доступном имени; частотность осталась */
-  assert.equal(card.querySelector('.verbatim-card__trend'), null);
-  assert.equal(card.querySelector('svg.sparkline'), null);
-  assert.doesNotMatch(card.getAttribute('aria-label'), /Динамика жалоб/);
-  assert.match(card.querySelector('.verbatim-card__frequency').textContent, /Жалоб за период/);
-  assert.match(card.querySelector('.verbatim-card__reviews').textContent, /^\d+\s(комментарий|комментария|комментариев)$/);
-  assert.equal(card.querySelector('.tag--truncate'), null);
-  card.focus();card.dispatch('click');
-  assert.equal(stars(), 4);
-  assert.match(card.querySelector('.verbatim-card__source').textContent, /02.05.26.*КИБ/);
-  assert.match(card.getAttribute('aria-label'), /4 из 5.*02.05.26/);
-  card.dispatch('keydown', { key: 'Enter' });
-  assert.equal(stars(), 1);
-  assert.equal(document.activeElement, card);
+  const table = block.element.querySelector('.problem-table');
+  const head = table.querySelector('thead').children[0].children.map((cell) => cell.textContent);
+  const row = table.querySelector('.problem-table__row');
+  const name = row.querySelector('.problem-table__name');
+  /* J-64: мини-графика жалоб нет ни в строке, ни в её доступном имени */
+  assert.equal(row.querySelector('svg.sparkline'), null);
+  assert.doesNotMatch(name.getAttribute('aria-label'), /Динамика жалоб/);
+  assert.match(name.getAttribute('aria-label'), /2 жалобы за период/);
+  assert.match(name.getAttribute('aria-label'), /\. 2 комментария\. Показать комментарии$/);
+  assert.equal(row.querySelector('.verbatim-card__frequency strong').textContent, '2');
+  const bySegment = Object.fromEntries(['КИБ', 'ММБ'].map((code) => [code, row.children[head.indexOf(code)].textContent]));
+  assert.deepEqual(bySegment, { КИБ: '1', ММБ: '1' }, 'жалобы по сегментам — столбцами таблицы');
+  assert.equal(row.querySelector('.verbatim-feed__quote'), null, 'цитата — в ленте, а не в строке');
+  const entries = block.element.querySelectorAll('.verbatim-feed__item');
+  assert.deepEqual(entries.map((entry) => entry.querySelectorAll('.verbatim-card__star--filled').length), [4, 1], 'свежий отзыв первым');
+  assert.match(entries[1].querySelector('.verbatim-feed__source').textContent, /01.05.26 · ММБ/);
 });
-test('J-23 a narrow problem block shows three cards in a row, a wide one four; pagination keeps whole rows', () => {
-  const many = Array.from({ length: 11 }, (_, i) => rating({ voc_ccode: `T${i}`, problem: `Тема ${i}` }));
-  const ctx = { ...context(), rows: many, slice: many, verbatim: { status: 'ready', data: { items: Object.fromEntries(many.map(r => [r.voc_ccode, { client_comment: 'Синтетический отзыв' }])) } } };
-  for (const [width, columns] of [[1000, 4], [800, 3]]) {
-    const block = createBlock({ title: 'Топ проблем' });
-    block.element.querySelector('.card__body').getBoundingClientRect = () => ({ width });
-    problems.renderVerbatimCards(block, ctx);
-    const cards = () => block.element.querySelectorAll('.verbatim-card');
-    assert.equal(cards().length, columns);
-    block.element.querySelector('.verbatim-problems__more').dispatch('click');
-    assert.equal(cards().length, columns * 2);
-    block.element.querySelector('.verbatim-problems__collapse').dispatch('click');
-    assert.equal(cards().length, columns);
+
+test('J-113, J-114 раскладка: таблица и лента в два столбца, лента по высоте таблицы, на узком блоке — под таблицей', () => {
+  const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
+  const rule = (selector) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.>]/g, (char) => `\\${char}`)} \\{([^}]*)\\}`))?.[1] ?? '';
+  assert.match(rule('.verbatim-problems'), /grid-template-columns:\s*minmax\(0, 1fr\) calc\(var\(--rail-width\)/);
+  assert.match(rule('.verbatim-problems'), /align-items:\s*stretch/, 'колонка ленты тянется на высоту таблицы');
+  assert.match(rule('.verbatim-problems__feed'), /position:\s*relative/);
+  const feed = rule('.verbatim-problems__feed > .verbatim-feed');
+  assert.match(feed, /position:\s*absolute/, 'лента не растягивает строку сетки');
+  assert.match(feed, /inset:\s*0/);
+  assert.match(feed, /overflow-y:\s*auto/, 'лишние комментарии прокручиваются внутри колонки');
+  assert.match(css, /\.card--verbatim \.card__body \{\s*container: verbatim-problems \/ inline-size;/, 'контейнер — предок сетки');
+  assert.doesNotMatch(css, /\.verbatim-problems \{[^}]*container:/s, 'positive control: сетка себя не запрашивает');
+  assert.match(css, /@container verbatim-problems \(max-width: 760px\)\s*\{\s*\.verbatim-problems \{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
+  assert.match(rule(".problem-table__name\\[aria-pressed='true'\\]"), /font:\s*var\(--type-caption-strong\)/, 'выбор отличается начертанием, а не только цветом');
+  for (const cell of ['th', 'td']) {
+    assert.match(css, new RegExp(`\\.problem-table__row\\.is-selected (?:th,\\s*\\.problem-table__row\\.is-selected )?${cell} \\{[^}]*background:[^;]*var\\(--row-selected\\)`), `и подложкой строки: ${cell}`);
   }
+  assert.doesNotMatch(css, /\.verbatim-card(\[aria-pressed|:hover|--skeleton)/, 'карточек проблем больше нет');
 });
+
 test('J-23 distribution renders five at the top and one at the bottom, with their own shares', () => {
   const block = createBlock({ title: 'Распределение оценок' });
   renderDistribution(block, { slice: [rating({ mark: 1 }), rating({ mark: 5 }), rating({ mark: 5 })] });

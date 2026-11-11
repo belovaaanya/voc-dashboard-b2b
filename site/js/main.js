@@ -25,6 +25,7 @@ import { tally } from './blocks/tally.js';
 import { channelDimensions, channelsOf, metricSegments, servableFilters } from './dimensions.js';
 import { periodFromState } from './controls.js';
 import { renderEmptyHeader, renderHeader } from './header.js';
+import { renderSideNav } from './side-nav.js';
 import { mountFeedback } from './feedback.js';
 import { dashboardRows } from './cashback.js';
 import { normalizeDetailEvent } from './detail-event.js';
@@ -118,6 +119,7 @@ function main() {
     header: document.getElementById('header'),
     metrics: document.getElementById('metrics'),
     'rail-top': document.getElementById('rail-top'),
+    nav: document.getElementById('side-nav'),
       main: document.getElementById('main'),
       'rail-main': document.getElementById('rail-main'),
       drivers: document.getElementById('drivers'),
@@ -155,6 +157,7 @@ function main() {
       /* Приложение без листов: пустой дашборд с кнопкой «Обновить данные»; считать и фильтровать нечего */
       if (source.source === SOURCE_EMPTY) {
         renderEmptyHeader(hosts.header);
+        renderSideNav(hosts.nav, null);
         setAll(NO_DATA);
         mountFeedback(document.querySelector('.page'), source.manifest);
         return;
@@ -243,6 +246,7 @@ function main() {
           requestVerbatim,
         };
 
+        if (withHeader) renderSideNav(hosts.nav, { manifest: source.manifest, source: source.source, dataError: source.dataError, rowsInSlice: context.slice.length });
         if (withHeader) renderHeader(hosts.header, {
           channels,
           dimensions,

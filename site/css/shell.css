@@ -21,7 +21,7 @@ html {
 body {
   margin: 0;
   /* Ниже --content-min страница скроллится по горизонтали, сетка не ломается (D-29) */
-  min-width: var(--content-min);
+  min-width: calc(var(--content-min) + var(--nav-current, var(--nav-width)));
   padding: var(--space-10) var(--page-gutter);
   background: var(--page-ambient), var(--color-bg);
   color: var(--color-text-secondary);
@@ -56,10 +56,179 @@ body {
   Колонка контента — в полях .page, а сама .page во всю ширину body: о её край
   обрезается полоса стекла шапки, без vw и без горизонтального скролла (R-50)
 */
+/* J-115: меню слева, страница — остаток ширины; свёрнутое меню отдаёт место странице */
+.app {
+  display: grid;
+  grid-template-columns: var(--nav-current, var(--nav-width)) minmax(0, 1fr);
+  gap: var(--gap-section);
+  align-items: start;
+}
+
+:root {
+  --nav-current: var(--nav-width);
+}
+
+:root[data-nav='collapsed'] {
+  --nav-current: var(--nav-width-collapsed);
+}
+
+.side-nav {
+  position: sticky;
+  top: var(--space-10);
+  display: flex;
+  min-width: 0;
+  height: calc(100vh - 2 * var(--space-10));
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.side-nav__brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--space-10);
+  padding-inline-start: var(--space-3);
+}
+
+.side-nav__logo {
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+  white-space: nowrap;
+}
+
+.side-nav__logo .side-nav__label {
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+}
+
+.side-nav__toggle,
+.side-nav__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border: var(--hairline) solid transparent;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-secondary);
+  font: var(--type-text);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.side-nav__toggle {
+  flex: none;
+  padding: var(--space-2);
+}
+
+.side-nav__link {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+}
+
+.side-nav__toggle:hover,
+.side-nav__link:hover {
+  background: var(--control-raised-hover);
+  color: var(--color-text-strong);
+}
+
+/* Текущий раздел — плашкой и рамкой, а не только цветом (D-26) */
+.side-nav__link[aria-current='page'] {
+  border-color: var(--color-border-strong);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
+  color: var(--color-text-strong);
+}
+
+.side-nav__icon {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.side-nav__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.side-nav__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-start: auto;
+}
+
+.side-nav__method {
+  position: relative;
+}
+
+.side-nav__data {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--hairline) solid var(--color-card-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+}
+
+.side-nav__data-icon {
+  display: none;
+}
+
+.side-nav__data-body {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Свёрнутое меню: только иконки; подписи остаются для screen reader, название — в подсказке */
+:root[data-nav='collapsed'] .side-nav__brand {
+  flex-direction: column;
+  padding-inline-start: 0;
+}
+
+:root[data-nav='collapsed'] .side-nav__label,
+:root[data-nav='collapsed'] .side-nav__data-body {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:root[data-nav='collapsed'] .side-nav__link {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+:root[data-nav='collapsed'] .side-nav__data {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+:root[data-nav='collapsed'] .side-nav__data-icon {
+  display: block;
+}
+
 .page {
   margin-inline: calc(-1 * var(--page-gutter));
   padding-inline: max(var(--page-gutter), (100% + 2 * var(--page-gutter) - var(--content-max)) / 2);
   overflow-x: clip;
+}
+
+/* Рядом с меню страница начинается у его края: отрицательное поле слева заходило бы под меню */
+.app > .page {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
   display: flex;
   flex-direction: column;
   gap: var(--gap-section);
@@ -544,6 +713,64 @@ body {
   font: var(--type-caption);
 }
 
+/* J-115: «С кэшбеком» — переключатель в строке фильтров; состояние — положением ручки и подписью, не только цветом (D-26) */
+.filters__switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-2);
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filters__switch-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.filters__switch-track {
+  position: relative;
+  flex: none;
+  width: calc(var(--space-6) + var(--space-2));
+  height: var(--space-4);
+  border: var(--hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+
+.filters__switch-track::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 2px;
+  width: calc(var(--space-4) - 6px);
+  height: calc(var(--space-4) - 6px);
+  border-radius: 50%;
+  background: var(--color-text-tertiary);
+  transform: translateY(-50%);
+  transition: inset-inline-start var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard);
+}
+
+.filters__switch-input:checked + .filters__switch-track {
+  background: var(--color-text-strong);
+}
+
+.filters__switch-input:checked + .filters__switch-track::after {
+  inset-inline-start: calc(100% - var(--space-4) + 4px);
+  background: var(--color-bg);
+}
+
+.filters__switch-input:focus-visible + .filters__switch-track {
+  outline: var(--focus-ring) solid var(--color-text-strong);
+  outline-offset: 2px;
+}
+
 /* J-43, J-44: действия служебной строки — та же кнопка-пилюля, что «Вернуть общий период»; popover — у своей кнопки */
 .shell-head__action {
   position: relative;
@@ -800,12 +1027,15 @@ body {
   cursor: progress;
 }
 
-/* Кнопка стоит в конце строки: popover раскрывается влево от её правого края и не уходит за страницу на 1200.
-   Двойной класс — правило стоит выше общего .control-popover и иначе проиграло бы ему порядком */
+/* J-115: кнопка стоит внизу закреплённого бокового меню — popover раскрывается вверх и вправо, на страницу,
+   и не выходит за экран снизу. Двойной класс — правило стоит выше общего .control-popover и иначе проиграло бы ему порядком */
 .control-popover.method-popover {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
+  top: auto;
+  bottom: 0;
+  inset-inline-start: calc(100% + var(--space-2));
   width: calc(var(--space-10) * 11);
+  max-height: calc(100vh - var(--space-8));
+  overflow-y: auto;
 }
 
 .method-popover__list {

@@ -6,14 +6,12 @@
   (D-01), подписи — через справочник с fallback на код (D-02).
 */
 
-import { bindShortWords, formatBuildTime, formatCount, formatDateRange, formatDayRange } from './format.js';
+import { bindShortWords, formatCount, formatDayRange } from './format.js';
 import { themeToggle } from './theme.js';
 import { toggleSelectedValue } from './controls.js';
 import { CHANNEL_DIMENSION } from './dimensions.js';
 import { element, withFullLabel, withOverflowTitle } from './dom.js';
 import { icon } from './icons.js';
-import { SOURCE_FIXTURE } from './loader.js';
-import { methodologyItems } from './methodology.js';
 import { bindPopover } from './popover.js';
 import { periodPicker } from './components/period-picker.js';
 import { copyButton } from './components/copy-button.js';
@@ -166,7 +164,22 @@ function renderPeriod(period, manifestPeriod, onPeriodChange) {
   return group;
 }
 
-function renderFilters(dimensions, state, label, onFilterChange, reference) {
+/* J-115: «С кэшбеком» — переключатель в строке фильтров: он сужает все расчёты, как фильтр (J-21, J-103) */
+function cashbackSwitch(state, onCashbackChange) {
+  const item = element('label', 'filters__item filters__switch');
+  const input = element('input', 'filters__switch-input');
+  input.type = 'checkbox';
+  input.setAttribute('role', 'switch');
+  input.dataset.action = 'cashback';
+  input.checked = state.includeCashback !== false;
+  input.addEventListener('change', () => onCashbackChange?.(input.checked));
+  const track = element('span', 'filters__switch-track');
+  track.setAttribute('aria-hidden', 'true');
+  item.append(input, track, element('span', 'filters__switch-label', 'С кэшбеком'));
+  return item;
+}
+
+function renderFilters(dimensions, state, label, onFilterChange, reference, onCashbackChange) {
   const bar = element('div', 'filters');
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', 'Фильтры среза');
@@ -174,40 +187,8 @@ function renderFilters(dimensions, state, label, onFilterChange, reference) {
     if (index) bar.append(renderDivider());
     bar.append(filterControl(dimension, state, label, onFilterChange, reference));
   });
+  bar.append(renderDivider(), cashbackSwitch(state, onCashbackChange));
   return bar;
-}
-
-function renderSource(source, dataError) {
-  if (source !== SOURCE_FIXTURE) {
-    return element('span', 'source-note', 'Данные выгрузки');
-  }
-  /* Явная пометка: молчаливый fallback маскирует сломанный pipeline */
-  const note = element('span', 'source-note source-note--demo');
-  note.append(element('span', 'source-note__mark', 'Демо-данные'));
-  note.append(
-    element('span', null, dataError ? 'выгрузка недоступна, показана фикстура' : 'показана фикстура'),
-  );
-  return note;
-}
-
-/* J-43: «Как считается» — методика в popover у служебной строки шапки, рядом с источником данных */
-function methodControl() {
-  const item = element('div', 'shell-head__action');
-  const trigger = element('button', 'chart-toggle', 'Как считается');
-  trigger.type = 'button';
-  trigger.dataset.action = 'methodology';
-  const panel = element('div', 'control-popover glass method-popover');
-  panel.id = 'method-popover';
-  panel.setAttribute('aria-label', 'Как считается');
-  panel.append(element('h2', 'control-popover__title', 'Как считается'));
-  const list = element('dl', 'method-popover__list');
-  for (const [term, text] of methodologyItems()) {
-    list.append(element('dt', 'method-popover__term', term), element('dd', 'method-popover__text', bindShortWords(text)));
-  }
-  panel.append(list);
-  item.append(trigger, panel);
-  bindPopover(item, trigger, panel);
-  return item;
 }
 
 /* J-44: ссылка на срез — текущий адрес: канал, период, фильтры и выбор уже живут в URL (url-state.js) */
@@ -250,9 +231,6 @@ export function renderHeader(host, context) {
     period,
     label,
     manifest,
-    source,
-    dataError,
-    rowsInSlice,
     comparedTo = null,
     onChannelChange,
     onPeriodChange,
@@ -274,38 +252,20 @@ export function renderHeader(host, context) {
   /* Период — тот же разрешённый период, по которому считают карточки: иначе шапка и цифры расходятся */
   bar.append(
     renderPeriod(period, manifest.period, onPeriodChange),
-    renderFilters(dimensions, state, label, onFilterChange, reference),
+    renderFilters(dimensions, state, label, onFilterChange, reference, onCashbackChange),
   );
   /* J-75: загрузка CSV — только в десктопном приложении, справа в строке шапки перед темой:
      в служебной строке места нет, она переносилась бы на вторую строку */
   const dataImport = dataImportControl();
   if (dataImport) bar.append(dataImport);
-  /* J-69: переключатель темы — справа в строке шапки */
+  /* J-115: тема — справа в строке шапки; данные выгрузки и методика — в боковом меню */
   bar.append(themeToggle());
   head.append(bar);
 
+  /* J-65: база дельт всех карточек метрик — одной строкой под фильтрами, а не под каждой дельтой (было J-37); ссылка на срез — справа в той же строке */
   const meta = element('div', 'shell-head__meta');
-  const cashbackLabel = element('label', 'shell-head__cashback');
-  const cashback = element('input', 'control-popover__checkbox');
-  cashback.type = 'checkbox';
-  cashback.dataset.action = 'cashback';
-  cashback.checked = state.includeCashback !== false;
-  cashback.addEventListener('change', () => onCashbackChange?.(cashback.checked));
-  cashbackLabel.append(cashback, element('span', null, 'С кэшбеком'));
-  meta.append(cashbackLabel);
-  meta.append(renderSource(source, dataError));
-  /* Дата актуальности — из манифеста (D-35) */
-  meta.append(element('span', null, `Данные актуальны на ${formatBuildTime(manifest.generated_at)}`));
-  meta.append(
-    element(
-      'span',
-      null,
-      `Выгрузка: ${formatDateRange(manifest.period?.from, manifest.period?.to)}, оценок в срезе: ${formatCount(rowsInSlice)}`,
-    ),
-  );
-  /* J-65: база дельт всех карточек метрик — одной строкой здесь, а не под каждой дельтой (было J-37) */
   if (comparedTo) meta.append(element('span', 'shell-head__compared', bindShortWords(`Изменения в карточках метрик — к ${formatDayRange(comparedTo.from, comparedTo.to)}`)));
-  meta.append(methodControl(), copyLinkControl());
+  meta.append(copyLinkControl());
   head.append(meta);
 
   /* Перерисовка шапки не выбрасывает фокус клавиатуры в начало страницы: он остаётся на фильтре, который менялся */
@@ -313,7 +273,7 @@ export function renderHeader(host, context) {
   const focusedDimension = focused?.dataset.dimension ?? focused?.dataset.clears;
   const focusedCashback = focused?.dataset.action === 'cashback';
   host.replaceChildren(head);
-  if (focusedCashback) cashback.focus();
+  if (focusedCashback) head.querySelector('[data-action="cashback"]')?.focus();
   else if (focusedDimension) {
     [...head.querySelectorAll('.filters__control')].find((control) => control.dataset.dimension === focusedDimension)?.focus();
   }

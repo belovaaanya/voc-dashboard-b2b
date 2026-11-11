@@ -1,109 +1,123 @@
 /* ── Прямая речь (D-05, D-17–D-19, D-44, V-23) ─────────────────── */
 
+/* Контейнер — тело блока: запрос смотрит на предка, сам элемент себя не запрашивает */
+.card--verbatim .card__body {
+  container: verbatim-problems / inline-size;
+}
+
 .verbatim-problems {
+  display: grid;
+  /* J-114: таблица проблем слева, лента справа — шириной и по линии колонки календаря событий выше */
+  grid-template-columns: minmax(0, 1fr) calc(var(--rail-width) - 2 * var(--card-padding));
+  gap: calc(var(--gap-section) + 2 * var(--card-padding));
+  align-items: stretch;
+}
+
+/* Узкий блок — лента под таблицей, а не рядом */
+@container verbatim-problems (max-width: 760px) {
+  .verbatim-problems {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+}
+
+/* J-114: колонка цитат по высоте — как таблица слева; лишнее прокручивается внутри колонки */
+.verbatim-problems__feed {
+  position: relative;
+  min-width: 0;
+  min-height: calc(var(--space-10) * 6);
+}
+
+.verbatim-problems__feed > .verbatim-feed {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+}
+
+.verbatim-problems__list {
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: var(--space-3);
 }
 
-.verbatim-card[role='button'] {
-  cursor: pointer;
+
+
+
+/* Фокус — общее кольцо каркаса, отличное от рамки выбора: выбранная строка с фокусом видна (WCAG 2.4.7) */
+.problem-table__name:focus-visible,
+.verbatim-feed__item:focus-visible {
+  outline: var(--focus-ring) solid var(--color-text-strong);
+  outline-offset: 2px;
 }
 
-.verbatim-cards {
-  display: grid;
-  grid-template-columns: repeat(var(--problem-columns, 4), minmax(0, 1fr));
-  gap: var(--space-2);
-  overflow-x: visible;
-}
 
-.verbatim-card {
+
+/* Лента комментариев выбранной проблемы: свежие сверху, полный текст без обрезки */
+.verbatim-feed {
   display: flex;
   min-width: 0;
-  min-height: var(--verbatim-card-height);
   flex-direction: column;
-  gap: var(--space-2);
-  /* J-63: поле не меньше радиуса плитки — текст не заходит в скруглённый угол */
-  padding: var(--space-3);
-  border: var(--hairline) solid color-mix(in srgb, var(--tone) var(--verbatim-rim), transparent);
-  border-radius: var(--radius-problem-card);
-  /* Тон проступает у верхнего края и гаснет к низу: рамка тише, карточка не выглядит залитой (J-08) */
-  --quote-wash-end: 60%;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) var(--tone-wash), transparent), transparent var(--quote-wash-end)), var(--problem-card-surface);
-  box-shadow: var(--card-edge);
-  transition: border-color var(--motion-fast) var(--ease-standard);
+  gap: var(--space-3);
 }
 
-/* Наведение растягивает ту же заливку тона на всю карточку, а не кладёт вторую: у верхнего края тон не удваивается (D-28) */
-.verbatim-card:hover,
-.verbatim-card:focus-visible {
-  --quote-wash-end: 100%;
-  border-color: var(--tone);
-  outline: none;
-}
-
-.verbatim-card__count {
+.verbatim-feed__title {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-/* Тег разреза — своей строкой во всю ширину карточки, под ним доля: рядом с долей длинное значение резалось до слога (R-49) */
-.verbatim-card__head {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-}
-
-.verbatim-card__share {
-  display: flex;
-  align-self: stretch;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+}
+
+.verbatim-feed__title small {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
   white-space: nowrap;
 }
 
-.verbatim-card__share small {
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
+.verbatim-feed__list {
+  display: flex;
+  flex-direction: column;
 }
 
-.verbatim-card__quote {
-  display: -webkit-box;
-  overflow: hidden;
-  min-height: 2lh;
+.verbatim-feed__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  border-block-start: var(--hairline) solid var(--color-card-border);
+}
+
+.verbatim-feed__item:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.verbatim-feed__quote {
   margin: 0;
   color: var(--color-text-strong);
   font: var(--type-quote);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
-/* Подпись цитаты — сегмент оценки, из которой она взята (R-49, D-53); в конце строки — сколько комментариев листает клик (J-51) */
-.verbatim-card__source {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-1);
+.verbatim-feed__source {
   margin: 0;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
 }
 
-.verbatim-card__reviews {
-  margin-inline-start: auto;
-  white-space: nowrap;
+.verbatim-feed--skeleton {
+  visibility: hidden;
 }
 
-.verbatim-card__count {
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-}
 
-.verbatim-card__count strong {
+
+
+
+
+
+.verbatim-card__frequency strong {
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
 }
@@ -121,16 +135,8 @@
   font: var(--type-caption);
 }
 
-/* Скелет — те же карточки со скрытым содержимым: высота строки совпадает с загруженной по построению */
-/* Скелет не откликается на наведение: рамка тона при hover читалась бы как готовая карточка */
-.verbatim-card--skeleton {
-  border-color: transparent;
-  pointer-events: none;
-}
+/* Скелет — те же строки со скрытым содержимым: высота совпадает с загруженной по построению */
 
-.verbatim-card--skeleton > * {
-  visibility: hidden;
-}
 
 .verbatim-unavailable {
   display: grid;
@@ -372,4 +378,217 @@
 
 .verbatim-card__star--filled {
   color: var(--color-text-secondary);
+}
+
+/* ── J-114: таблица проблем — строка на проблему, колонки разрезов и шагов периода ── */
+
+.problem-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  padding-block-end: var(--space-2);
+}
+
+.problem-table {
+  width: max-content;
+  min-width: 100%;
+  border-spacing: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+}
+
+.problem-table th,
+.problem-table td {
+  padding: var(--space-1) var(--space-2);
+  border-block-end: var(--hairline) solid var(--color-card-border);
+  text-align: end;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.problem-table__head {
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
+}
+
+/* Первая колонка — подпись проблемы: прилипает при прокрутке, текст переносится по словам */
+/* Длинная проблема переносится по словам внутри липкой колонки: специфичность выше общего nowrap ячеек */
+.problem-table .problem-table__problem,
+.problem-table thead th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  width: var(--problem-list-min);
+  min-width: var(--problem-list-min);
+  max-width: var(--problem-list-min);
+  background: var(--color-surface);
+  text-align: start;
+  white-space: normal;
+}
+
+.problem-table__name {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-strong);
+  font: var(--type-caption);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Выбранная проблема — жирнее и подложкой строки, а не только цветом (D-26) */
+.problem-table__name[aria-pressed='true'] {
+  font: var(--type-caption-strong);
+}
+
+.problem-table__row {
+  cursor: pointer;
+}
+
+.problem-table__row.is-selected td {
+  background: var(--row-selected);
+}
+
+/* Закреплённая ячейка выбранной строки — подложка поверх непрозрачной поверхности: иначе под ней просвечивают прокрученные столбцы */
+.problem-table__row.is-selected th {
+  background: linear-gradient(var(--row-selected), var(--row-selected)), var(--color-surface);
+}
+
+/* J-120: жалобы, «было» и доля — одной строкой; обёртка внутри ячейки: ячейка с display: flex перестаёт быть ячейкой */
+.problem-table__total-body {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.problem-table__count {
+  color: var(--color-text-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.problem-table__text span {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.problem-table__peak {
+  color: var(--color-text-strong);
+}
+
+.problem-table__peak--none,
+.problem-table__peak--few {
+  color: var(--color-text-tertiary);
+}
+
+/* ── J-119: «ФО и проблематика» — ФО слева на всю группу, её проблемы рядом; обе колонки прилипают ── */
+
+.problem-table--grouped .problem-table__domain,
+.problem-table--grouped thead th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  width: var(--problem-domain-width);
+  min-width: var(--problem-domain-width);
+  max-width: var(--problem-domain-width);
+  background: var(--color-surface);
+  text-align: start;
+  vertical-align: top;
+  white-space: normal;
+}
+
+.problem-table--grouped .problem-table__problem,
+.problem-table--grouped thead th:nth-child(2) {
+  position: sticky;
+  inset-inline-start: var(--problem-domain-width);
+  z-index: 1;
+  width: var(--problem-name-grouped);
+  min-width: var(--problem-name-grouped);
+  max-width: var(--problem-name-grouped);
+  background: var(--color-surface);
+  text-align: start;
+  white-space: normal;
+}
+
+/* Ячейка группы — общая для её строк: подложка выбранной строки на неё не ложится */
+.problem-table__row.is-selected .problem-table__domain {
+  background: var(--color-surface);
+}
+
+/* J-121: группа — кнопка; выбранная — подложкой ячейки, как выбранная строка; название группы жирное всегда (D-26) */
+.problem-table .problem-table__domain.is-selected {
+  background: linear-gradient(var(--row-selected), var(--row-selected)), var(--color-surface);
+}
+
+.problem-table__group {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.problem-table__group:hover .problem-table__domain-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.problem-table__group:focus-visible {
+  outline: var(--focus-ring) solid var(--color-text-strong);
+  outline-offset: 2px;
+}
+
+.problem-table__domain-name {
+  display: block;
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+}
+
+.problem-table__domain-count {
+  display: block;
+  margin-block-start: var(--space-1);
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+}
+
+.problem-table__toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  cursor: pointer;
+}
+
+.problem-table__toggle:hover {
+  color: var(--color-text-strong);
+}
+
+.problem-table__toggle:focus-visible {
+  outline: var(--focus-ring) solid var(--color-text-strong);
+  outline-offset: 2px;
+}
+
+.problem-table--skeleton {
+  visibility: hidden;
+}
+
+/* J-120: частая версия — номер и сектор доли в одну строку */
+.problem-table__version-body {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-strong);
+}
+
+/* J-120: частотность — компонент mini-bars рядом с числом жалоб, ячейка только выравнивает его */
+.problem-table__spark .mini-bars {
+  margin-inline-start: var(--space-2);
 }

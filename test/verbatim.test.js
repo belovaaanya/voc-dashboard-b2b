@@ -40,8 +40,8 @@ test('VB-2 frequent cards SHOULD rank problems by current share and keep a verba
 
   assert.deepEqual(cards.map(({ key }) => key), ['Платёж завис', 'Не приходит код']);
   assert.ok(Math.abs(cards[0].currentShare - 200 / 3) < Number.EPSILON * 100);
-  assert.equal(cards[0].quote, 'Платёж завис без объяснения причины.');
-  assert.equal(cards[0].quoteSegment, 'ММБ', 'сегмент цитируемой оценки (R-49)');
+  assert.deepEqual(cards[0].feed.map(({ comment }) => comment), ['Платёж всё ещё обрабатывается.', 'Платёж завис без объяснения причины.'], 'J-113: свежие сверху');
+  assert.equal(cards[0].feed[1].segment, 'ММБ', 'сегмент оценки комментария (R-49)');
   assert.equal(cards[0].count, 2);
   assert.equal(cards[0].previousCount, 1, 'J-51: частотность прошлого периода рядом с текущей');
   assert.equal(buildProblemCards([], current, period, text, 'frequent')[0].previousCount, null, 'без прошлого периода — не «было 0»');
@@ -244,3 +244,19 @@ test('R-21 no previous period SHOULD leave the share change unknown', async () =
   assert.equal(card.shareDelta, null, 'без прошлого периода доля не «выросла с нуля»');
   assert.equal(shareTrend(card.shareDelta).tone, 'neutral');
 });
+
+test('J-113 лента проблемы — все её комментарии от свежих к старым с продуктом и триггером; жалобы по сегментам, без сегмента последним', () => {
+  const rows = [
+    row('F1', '2026-05-02', 'Тема', 3), row('F2', '2026-05-05', 'Тема', 1), row('F3', '2026-05-05', 'Тема', 2),
+    { ...row('F4', '2026-05-03', 'Тема', 2), segment: '' }, row('F5', '2026-05-04', 'Тема', 2),
+  ];
+  const text = verbatim(['F1', 'Первый'], ['F2', 'Второй'], ['F3', 'Третий'], ['F4', 'Четвёртый']);
+  const reference = { operations: { АБМ: { [rows[0].operations[0]]: { product: 'Платежи', kp: 'КП' } } } };
+  const [card] = buildProblemCards([], rows, period, text, 'frequent', { reference });
+  assert.deepEqual(card.feed.map(({ id }) => id), ['F2', 'F3', 'F4', 'F1'], 'без текста не входит; в день — сначала низкая оценка');
+  assert.deepEqual(card.feed[0].products, ['Платежи']);
+  assert.deepEqual(card.feed[0].triggers, rows[1].operations);
+  assert.deepEqual(card.segments.at(-1), { code: null, count: 1 });
+  assert.equal(card.segments.reduce((sum, { count }) => sum + count, 0), rows.length, 'жалобы по сегментам — все оценки проблемы');
+});
+

@@ -109,6 +109,9 @@
   --content-min: 1200px;
   --page-gutter: var(--space-6);
   --rail-width: 344px;
+  /* J-115: боковое меню — развёрнутое с подписями и свёрнутое до иконок */
+  --nav-width: 232px;
+  --nav-width-collapsed: 64px;
 
   /* Типографика: роль — начертание, размер и интерлиньяж вместе (C-01, D-48); мельче 12 px только оси (V-33) */
   --font-sans: "Manrope", "Manrope Fallback", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
@@ -322,6 +325,21 @@
   --heatmap-sticky-share: 60%;
   --heatmap-sticky-fill: color-mix(in srgb, var(--color-surface) var(--heatmap-sticky-share), var(--color-bg));
   --verbatim-card-height: 141px;
+  /* J-113: список проблем не уже строки с тегом, долей и сегментами */
+  --problem-list-min: 320px;
+  /* J-119: колонка ФО и колонка проблемы под ней — обе прилипают при прокрутке шагов */
+  --problem-domain-width: 112px;
+  /* J-120: мини-график столбиками — цвет и плотность столбиков урона динамики */
+  /* J-120: столбики узкие, промежуток шире столбика — ряд читается по шагам */
+  --mini-bars-height: 24px;
+  --mini-bars-gap: 4px;
+  --mini-bars-bar: 4px;
+  --mini-bars-radius: 2px;
+  --mini-bars-fill: color-mix(in srgb, var(--color-negative) calc(var(--chart-damage-opacity) * 100%), transparent);
+  /* J-120: доля сектором — размер строчного значка, остаток круга бледным нейтральным */
+  --share-pie-size: 14px;
+  --share-pie-track: color-mix(in srgb, var(--color-neutral) var(--tone-tint), transparent);
+  --problem-name-grouped: 280px;
 
   /* Недоступный контрол — весь элемент тише, без своих цветов текста и фона (ui-system §4) */
   --disabled-opacity: 0.3;

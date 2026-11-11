@@ -32,15 +32,19 @@ test('J-26 header hides direction and domain while preserving both data dimensio
   assert.ok(host.textContent.includes('Все опер. системы'));
 });
 
-test('J-21 header cashback checkbox defaults on, reports native state and retains focus after rerender', () => {
+test('J-21, J-115 переключатель «С кэшбеком» в строке фильтров: включён по умолчанию, сообщает состояние и держит фокус', () => {
   const changes = [];
   const { host, context } = render({ onCashbackChange: (checked) => changes.push(checked) });
-  const checkbox = host.querySelectorAll('.control-popover__checkbox').find((node) => node.dataset.action === 'cashback');
-  assert.ok(checkbox, 'cashback native checkbox must be present');
+  const checkbox = host.querySelectorAll('.filters__switch-input').find((node) => node.dataset.action === 'cashback');
+  assert.ok(checkbox, 'cashback native switch must be present');
   assert.equal(checkbox.type, 'checkbox');
+  assert.equal(checkbox.getAttribute('role'), 'switch');
   assert.equal(checkbox.checked, true);
   assert.equal(checkbox.parentElement.textContent, 'С кэшбеком');
-  assert.ok(host.querySelector('.shell-head__meta').contains(checkbox));
+  const filters = host.querySelectorAll('.filters').find((node) => node.getAttribute('aria-label') === 'Фильтры среза');
+  assert.ok(filters.contains(checkbox), 'переключатель — в группе фильтров среза');
+  assert.equal(filters.children.at(-1), checkbox.parentElement, 'переключатель — в конце строки фильтров');
+  assert.ok(checkbox.parentElement.querySelector('.filters__switch-track'), 'дорожка переключателя рядом с подписью');
   checkbox.focus();
   checkbox.checked = false;
   checkbox.dispatch('change');

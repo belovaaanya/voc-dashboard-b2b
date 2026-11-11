@@ -24,10 +24,12 @@ function assertFigmaComposition(source, css) {
   assert.match(source, /Новые/);
   assert.match(source, /ai: true/);
   assert.match(source, /segmented\(\{\s*label: 'Вид прямой речи'/);
-  assert.match(css, /\.verbatim-cards[^}]*grid-template-columns:\s*repeat\(var\(--problem-columns,\s*4\),\s*minmax\(0,/s);
-  assert.match(css, /\.verbatim-card[^}]*min-height:\s*var\(--verbatim-card-height\)/s);
-  assert.match(css, /\.verbatim-card:hover/);
-  assert.match(css, /\.verbatim-card:focus-visible/);
+  /* J-113, J-114: таблица проблем слева и лента комментариев справа заменили ряд карточек (J-23, R-22) */
+  assert.match(css, /\.verbatim-problems \{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) calc\(var\(--rail-width\) - 2 \* var\(--card-padding\)\)/s);
+  assert.match(source, /PROBLEM_PAGE = 5/);
+  assert.match(source, /FEED_PAGE = 20/);
+  assert.match(source, /element\('table', 'problem-table'\)/);
+  assert.match(css, /\.problem-table__name:focus-visible/);
   assert.doesNotMatch(css, /\.card--verbatim-table[^}]*min-height/s, 'C-06: высота таблицы — по содержимому');
 }
 
@@ -99,9 +101,13 @@ test('VB-6 cards and table SHOULD preserve the measured Figma composition', () =
   assertFigmaComposition(read('site/js/blocks/verbatim-cards.js'), CSS);
 });
 
-test('J-23 positive control: a fixed five-card row MUST fail the accepted composition guard', () => {
+test('J-113 positive control: a row of cards instead of the table and feed MUST fail the composition guard', () => {
   const source = read('site/js/blocks/verbatim-cards.js');
-  assert.throws(() => assertFigmaComposition(source, CSS.replace('repeat(var(--problem-columns, 4),', 'repeat(5,')));
+  const cardsRow = CSS.replace('minmax(0, 1fr) calc(var(--rail-width) - 2 * var(--card-padding))', 'repeat(4, minmax(0, 1fr))');
+  assert.notEqual(cardsRow, CSS);
+  assert.throws(() => assertFigmaComposition(source, cardsRow));
+  assert.throws(() => assertFigmaComposition(source.replace('FEED_PAGE = 20', 'FEED_PAGE = 5'), CSS));
+  assert.throws(() => assertFigmaComposition(source.replace('PROBLEM_PAGE = 5', 'PROBLEM_PAGE = 4'), CSS));
 });
 
 test('E-12 категория негатива в строке детализации — тег C-04 нейтрального тона', () => {
@@ -136,9 +142,10 @@ test('J-21 экспертиза отображает переносы, комм�
   assert.doesNotMatch(CSS, /\.verbatim-table__text--comment\s*\{[^}]*white-space:\s*pre-line/s);
 });
 
-test('E-11 скелет не откликается на наведение и без подсказки; доля — число цвета текста со стрелкой тона', () => {
-  assert.match(CSS, /\.verbatim-card--skeleton\s*\{[^}]*pointer-events:\s*none/);
+test('E-11 скелет скрыт и не откликается на наведение; доля — число цвета текста со стрелкой тона', () => {
+  assert.match(CSS, /\.problem-table--skeleton\s*\{[^}]*visibility:\s*hidden/);
+  assert.match(CSS, /\.verbatim-feed--skeleton\s*\{[^}]*visibility:\s*hidden/);
   const cards = read('site/js/blocks/verbatim-cards.js');
-  assert.match(cards, /card\.removeAttribute\('title'\);/);
+  assert.match(cards, /element\('table', 'problem-table problem-table--skeleton'\)/);
   assert.match(cards, /delta\(\{[^}]*plain: true[^}]*\}\)/);
 });

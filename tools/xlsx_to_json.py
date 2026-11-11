@@ -99,6 +99,9 @@ def build_ratings(extract: Extract) -> list[dict]:
             "role": rating.role,
             "device_os": rating.device_os,
             "category": rating.category,
+            # J-121: группа негатива — у факта оценки, чтобы «Топ проблем» группировал ДКО и по жалобам без текста;
+            # пустая группа не занимает место в первой загрузке.
+            **({"category_group": rating.category_group} if rating.category_group else {}),
             "dko_category": rating.dko_category,
             "problem_type": rating.problem_type,
             "problem": rating.problem,

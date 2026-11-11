@@ -755,6 +755,7 @@ def main() -> int:
     run.expect(
         all(
             ratings_row["device_os"] == item["device_os"] and ratings_row["category"] == item["category"]
+            and ratings_row.get("category_group") == item["category_group"]
             for ratings_row in ratings
             for item in [verbatim["items"].get(ratings_row["voc_ccode"])]
             if item

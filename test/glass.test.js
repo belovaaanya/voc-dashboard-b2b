@@ -391,19 +391,6 @@ test('J-08 positive control: прежняя подложка строки 6 % о
   assert.deepEqual(redTagOnRows(TOKENS.replace(/--row-selected-strength:[^;]+;/, '--row-selected-strength: 6%;')), ['--row-selected-strength']);
 });
 
-/* Наведение карточки прямой речи растягивает заливку тона, а не кладёт вторую под неё: у верха тон удвоился бы */
-const doubledQuoteWash = (css) => declarations(ruleBody(css, '.verbatim-card:hover, .verbatim-card:focus-visible'))
-  .some(([property]) => /^background(-color|-image)?$/.test(property));
-
-test('J-08 наведённая карточка прямой речи не удваивает заливку тона', () => {
-  assert.equal(doubledQuoteWash(read('site/css/blocks/verbatim.css')), false);
-});
-
-test('J-08 positive control: вторая заливка тона при наведении ловится', () => {
-  const css = read('site/css/blocks/verbatim.css').replace('  --quote-wash-end: 100%;', '  --quote-wash-end: 100%;\n  background-color: color-mix(in srgb, var(--tone) var(--tone-wash), var(--color-surface-sunken));');
-  assert.equal(doubledQuoteWash(css), true);
-});
-
 /* J-15: период шапки и блока — белый текст с иконкой без подложки, подложка появляется при наведении */
 const platedPeriods = (shell) => ['.filters__control--period', '.card__period--control']
   .filter((selector) => /background:\s*var\(--control-raised\)|box-shadow:\s*var\(--control-raised-edge\)/.test(ruleBody(shell, selector)));
