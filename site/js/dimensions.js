@@ -5,7 +5,7 @@
 
   `Роли` — из необязательной колонки `role_name`: без неё измерение пусто и
   фильтр не выводится (D-13, R-31). `ФО` — это `domain`. `ОС` — `device_os`
-  факта оценки (R-38, R-40): у `НИБ` её нет, и фильтр там не выводится.
+  факта оценки (R-38, R-40): фильтр только у `АБМ`, у `НИБ` его нет (J-118).
   `Сценарии` и `Триггеры` — одно измерение под именем «Триггеры» (D-14, V-21).
 
   `КП` и `Продукты` выводятся из триггера через справочник по паре
@@ -38,6 +38,9 @@ export function osName(code) {
 
 /* Канал не входит в DIMENSIONS: он выше фильтров, но подпись берёт так же (D-02) */
 export const CHANNEL_DIMENSION = 'channel';
+
+/* Мобильный канал: только у него есть ОС устройства (J-118) */
+export const MOBILE_CHANNEL = 'АБМ';
 
 /* J-85: оценки без сегмента — не сегмент наравне с другими, в списке фильтра они внизу */
 const NO_SEGMENT = 'Без сегмента';
@@ -84,6 +87,8 @@ export const DIMENSIONS = [
     key: 'os',
     title: 'Опер. система',
     allCaption: 'Все опер. системы',
+    /* J-118: ОС — только у мобильного канала; device_os других каналов в выгрузке фильтра не открывает */
+    channels: [MOBILE_CHANNEL],
     values: (row) => [osName(row.device_os)],
   },
 ];
@@ -102,13 +107,14 @@ export function availableDimensions(rows, reference) {
   }).filter((dimension) => dimension.options.length > 0);
 }
 
-/* Шапка — по оценкам выбранного канала за всю выгрузку: фильтр ОС у `НИБ` нечем заполнить (R-40) */
+/* Шапка — по оценкам выбранного канала за всю выгрузку; фильтр ОС — только у `АБМ`, даже если у `НИБ` в выгрузке есть device_os (R-40, J-118) */
 const byChannel = recentCache();
 
 export function channelDimensions(rows, channel, reference) {
   return byChannel(rows, channel ?? null, () => ({
     reference,
-    dimensions: availableDimensions(rows.filter((row) => !channel || row.channel === channel), reference),
+    dimensions: availableDimensions(rows.filter((row) => !channel || row.channel === channel), reference)
+      .filter((dimension) => !channel || !dimension.channels || dimension.channels.includes(channel)),
   }), (cached) => cached.reference === reference).dimensions;
 }
 

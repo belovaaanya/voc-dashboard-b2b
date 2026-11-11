@@ -6,12 +6,12 @@ import { renderHeader } from '../site/js/header.js';
 
 installFakeDocument();
 const period = { from: '2026-05-01', to: '2026-05-31' };
-const reference = { operations: { A: { one: { product: 'Product A', kp: 'Direction' }, two: { product: 'Product A', kp: 'Direction' } } } };
-const rows = [{ channel: 'A', segment: 'S', role: 'R', operations: ['one', 'two'], domain: 'Domain', device_os: 'ios' }];
+const reference = { operations: { 'АБМ': { one: { product: 'Product A', kp: 'Direction' }, two: { product: 'Product A', kp: 'Direction' } } } };
+const rows = [{ channel: 'АБМ', segment: 'S', role: 'R', operations: ['one', 'two'], domain: 'Domain', device_os: 'ios' }];
 const label = (dimension, value) => `${dimension}:${value}`;
 function render(overrides = {}, host = new FakeElement('div')) {
   const context = {
-    channels: ['A'], dimensions: channelDimensions(rows, 'A', reference), state: { channel: 'A', filters: {} },
+    channels: ['АБМ'], dimensions: channelDimensions(rows, 'АБМ', reference), state: { channel: 'АБМ', filters: {} },
     period, label, reference, manifest: { period, generated_at: '2026-06-01T00:00:00Z' },
     source: 'data', rowsInSlice: 1, onChannelChange() {}, onPeriodChange() {}, onFilterChange() {}, ...overrides,
   };
@@ -22,10 +22,10 @@ function render(overrides = {}, host = new FakeElement('div')) {
 test('J-26 header hides direction and domain while preserving both data dimensions', () => {
   const { host } = render();
   assert.deepEqual(host.querySelectorAll('.filters__control').map((node) => node.dataset.dimension).filter(Boolean), ['segment', 'role', 'product', 'trigger', 'os']);
-  assert.ok(channelDimensions(rows, 'A', reference).some(({ key }) => key === 'domain'));
+  assert.ok(channelDimensions(rows, 'АБМ', reference).some(({ key }) => key === 'domain'));
   assert.ok(DIMENSIONS.some(({ key }) => key === 'domain'));
   assert.equal(host.querySelector('#filter-cp-popover'), null);
-  assert.deepEqual(channelDimensions(rows, 'A', reference).find(({ key }) => key === 'cp').options, ['Direction']);
+  assert.deepEqual(channelDimensions(rows, 'АБМ', reference).find(({ key }) => key === 'cp').options, ['Direction']);
   assert.equal(DIMENSIONS.find(({ key }) => key === 'cp').title, 'Дирекции');
   assert.equal(host.querySelector('#filter-os-popover').querySelector('.control-popover__title').textContent, 'Опер. система');
   assert.ok(!host.textContent.includes('Все дирекции'));
@@ -79,7 +79,7 @@ for (const action of ['apply', 'reset']) {
   test(`J-21 header ${action} returns keyboard focus to its filter after synchronous rerender`, () => {
     const host = new FakeElement('div');
     const { context } = render({
-      state: { channel: 'A', filters: { trigger: ['one'] } },
+      state: { channel: 'АБМ', filters: { trigger: ['one'] } },
       onFilterChange(key, values) {
         context.state = { ...context.state, filters: { ...context.state.filters, [key]: values } };
         renderHeader(host, context);

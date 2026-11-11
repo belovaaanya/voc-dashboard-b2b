@@ -34,6 +34,13 @@ test('R-40 ОС filter SHOULD be hidden for a channel without OS values (НИБ)
   assert.deepEqual(servableFilters(filters, channelDimensions(rows(), 'НИБ', null)), { segment: ['ММБ'] });
 });
 
+test('J-118 ОС filter SHOULD stay hidden for НИБ even when its ratings carry device_os', () => {
+  const withNibOs = [...rows(), rating({ channel: 'НИБ', device_os: 'Windows', mark: 4 }), rating({ channel: 'НИБ', device_os: 'ios', mark: 5 })];
+  assert.equal(channelDimensions(withNibOs, 'АБМ', null).some(({ key }) => key === 'os'), true, 'positive control: АБМ keeps the filter');
+  assert.equal(channelDimensions(withNibOs, 'НИБ', null).some(({ key }) => key === 'os'), false);
+  assert.deepEqual(servableFilters({ os: ['iOS'] }, channelDimensions(withNibOs, 'НИБ', null)), {}, 'os из ссылки на НИБ снимается');
+});
+
 test('R-40 ОС filter SHOULD narrow the slice with OR inside the dimension and round-trip the URL', () => {
   const state = { channel: 'АБМ', filters: { os: ['Android', 'iOS'] } };
   const dimensions = channelDimensions(rows(), 'АБМ', null);
