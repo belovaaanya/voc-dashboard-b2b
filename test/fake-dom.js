@@ -1,11 +1,17 @@
 /* Минимальный DOM для поведенческих тестов: ровно то, что трогают компоненты, — без jsdom в зависимостях */
+/* data-* — и атрибутом, и через dataset, как в DOM: селектор `[data-action="…"]` видит оба способа записи */
+const attribute = (node, name) => node.attributes[name]
+  ?? (name.startsWith('data-') ? node.dataset?.[name.slice(5).replace(/-(\w)/g, (_, letter) => letter.toUpperCase())] : undefined);
 const matches = (node, selector) => selector.split(',').some((part) => {
   const classes = [...part.matchAll(/\.([\w-]+)/g)].map(([, name]) => name);
   const ids = [...part.matchAll(/#([\w-]+)/g)].map(([, name]) => name);
   const attributes = [...part.matchAll(/\[([\w-]+)="([^"]*)"\]/g)];
+  /* `[data-x]` без значения — наличие атрибута */
+  const present = [...part.matchAll(/\[([\w-]+)\]/g)].map(([, name]) => name);
   const own = (node.attributes.class ?? '').split(' ');
   return classes.every((name) => own.includes(name)) && ids.every((id) => node.attributes.id === id)
-    && attributes.every(([, name, value]) => node.attributes[name] === value);
+    && attributes.every(([, name, value]) => attribute(node, name) === value)
+    && present.every((name) => attribute(node, name) !== undefined);
 });
 
 class FakeText {
@@ -53,6 +59,8 @@ export class FakeElement {
   setAttribute(name, value) { this.attributes[name] = String(value); }
 
   getAttribute(name) { return this.attributes[name] ?? null; }
+
+  removeAttribute(name) { delete this.attributes[name]; }
 
   append(...nodes) {
     for (const node of nodes) {

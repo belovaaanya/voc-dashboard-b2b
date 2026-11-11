@@ -95,15 +95,19 @@ test('R-41 a selected day without events SHOULD say so and offer a reset', () =>
   assert.doesNotMatch(rendered(renderInsights, '2026-04-28').text, /вне его/, 'день графика вне global period включён в контекст событий');
 });
 
-const quotes = (block) => block.element.querySelectorAll('.verbatim-card').map((card) => card.title);
+const quotes = (block) => block.element.querySelectorAll('.verbatim-feed__quote').map((node) => node.textContent.replace(/[«»]/g, ''));
 
 test('J-49 «Топ проблем» ignores the day selected on the chart: complaints stay for the period, no date chip', () => {
   const period = rendered(renderVerbatimCards, null);
   const day = rendered(renderVerbatimCards, DROP_DAYS[1]);
-  assert.ok(quotes(period.block).includes(`Комментарий D-${DROP_DAYS[0]}-1`), 'positive control: карточка первого дня видна');
+  assert.ok(quotes(period.block).some((text) => text.startsWith('Комментарий D-')), 'positive control: лента выбранной проблемы не пуста');
+  const keys = (block) => block.element.querySelectorAll('.problem-table__name').map((button) => button.dataset.problemKey);
+  assert.ok(keys(period.block).length > 0, 'positive control: таблица проблем не пуста');
+  assert.deepEqual(keys(day.block), keys(period.block), 'список проблем тот же');
   assert.deepEqual(quotes(day.block), quotes(period.block));
   assert.equal(day.chip, null);
-  assert.match(day.text, /Жалоб за период/);
+  assert.equal(day.text, period.text, 'числа жалоб и частотность — за период');
+  assert.doesNotMatch(day.text, /за 05\.05\.26/, 'шапка блока не называет день графика');
 });
 const tableDates = (block) => block.element.querySelector('.verbatim-table').children[1].children.map((row) => readableText(row.children[0]));
 test('J-49 «Прямая речь: детализация» ignores the day selected on the chart', () => {

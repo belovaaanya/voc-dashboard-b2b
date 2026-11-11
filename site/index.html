@@ -6,6 +6,8 @@
 <title>Дашборд VOC для PO B2B</title>
 <!-- J-69: тема — до первой отрисовки, иначе светлая страница мигает тёмной; ключ — THEME_KEY в js/theme.js -->
 <script>try { if (localStorage.getItem('voc.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (error) { /* без хранилища — тёмная */ }</script>
+<!-- J-115: свёрнутое боковое меню — до первой отрисовки, иначе страница прыгнет; ключ — NAV_KEY в js/side-nav.js -->
+<script>try { if (localStorage.getItem('voc.nav') === 'collapsed') document.documentElement.dataset.nav = 'collapsed'; } catch (error) { /* без хранилища — развёрнуто */ }</script>
 <script type="module" src="js/boot.js" async></script>
 <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,6 +17,8 @@
 <link rel="stylesheet" href="css/components/indicators.css">
 <link rel="stylesheet" href="css/components/legend.css">
 <link rel="stylesheet" href="css/components/sparkline.css">
+<link rel="stylesheet" href="css/components/mini-bars.css">
+<link rel="stylesheet" href="css/components/share-pie.css">
 <link rel="stylesheet" href="css/components/focus-chip.css">
 <link rel="stylesheet" href="css/components/trigger-choices.css">
 <link rel="stylesheet" href="css/components/copy-button.css">
@@ -58,8 +62,10 @@
 <link rel="modulepreload" href="js/components/focus-chip.js">
 <link rel="modulepreload" href="js/components/hover-tooltip.js">
 <link rel="modulepreload" href="js/components/legend.js">
+<link rel="modulepreload" href="js/components/mini-bars.js">
 <link rel="modulepreload" href="js/components/period-picker.js">
 <link rel="modulepreload" href="js/components/segmented.js">
+<link rel="modulepreload" href="js/components/share-pie.js">
 <link rel="modulepreload" href="js/components/status-dot.js">
 <link rel="modulepreload" href="js/components/tag.js">
 <link rel="modulepreload" href="js/components/trigger-choices.js">
@@ -93,6 +99,7 @@
 <link rel="modulepreload" href="js/recent.js">
 <link rel="modulepreload" href="js/round.js">
 <link rel="modulepreload" href="js/selection.js">
+<link rel="modulepreload" href="js/side-nav.js">
 <link rel="modulepreload" href="js/sufficiency.js">
 <link rel="modulepreload" href="js/theme.js">
 <link rel="modulepreload" href="js/timeseries.js">
@@ -102,6 +109,9 @@
 <!-- /modulepreload -->
 </head>
 <body>
+  <div class="app">
+  <!-- J-115: боковое меню — страницы дашборда, данные выгрузки и методика; сворачивается до иконок -->
+  <nav class="side-nav" id="side-nav" aria-label="Разделы дашборда"></nav>
   <div class="page">
     <div id="header"></div>
 
@@ -126,6 +136,7 @@
     <div class="group-slot" id="verbatim">
       <div class="column" id="full"></div>
     </div>
+  </div>
   </div>
 
   <script type="module" src="js/main.js"></script>

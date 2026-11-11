@@ -158,7 +158,8 @@ test('состояния аудита строятся от периода вы�
   assert.deepEqual(byName['heatmap-plan'].clicks, ['План']);
   assert.deepEqual(byName['heatmap-category'].clicks, ['ДКО']);
   assert.deepEqual(byName['heatmap-category-share'].clicks, ['ДКО', 'Доля']);
-  assert.deepEqual(['verbatim-domain', 'verbatim-category'].map((name) => byName[name].clicks[0].within), ['.card--verbatim', '.card--verbatim'], 'клик в своей карточке (R-49)');
+  assert.equal(byName['verbatim-category'].clicks[0].within, '.card--verbatim', 'клик в своей карточке (R-49)');
+  assert.equal(byName['verbatim-domain'], undefined, 'J-119: вкладки ФО нет — «ФО и проблематика» снимается состоянием по умолчанию');
 });
 
 test('аргументы: неизвестная проверка и неизвестный флаг — ошибка', () => {

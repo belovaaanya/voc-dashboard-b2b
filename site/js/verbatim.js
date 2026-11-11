@@ -27,14 +27,41 @@ const complaintDomains = (row, reference) => [...new Set(complaintAnnotations(ro
   .map((annotation) => textOf(annotation.domain))
   .filter(Boolean))];
 
+/*
+  J-119: разрез «ФО и проблематика» — пара (ФО, проблема) из одной метки: проблема в таблице стоит под своей ФО.
+  Проблема без ФО — под «Без ФО». Ключ пары — текст из двух частей с невидимым разделителем, части — в полях карточки
+*/
+export const NO_DOMAIN = 'Без ФО';
+/* J-121: ДКО — тем же видом: группа негатива `category_group` и категории под ней; без группы — «Без группы» */
+export const NO_CATEGORY_GROUP = 'Без группы';
+const PAIR = '\u001f';
+export const pairKey = (group, name) => `${group}${PAIR}${name}`;
+const pairParts = (key) => {
+  const [group, name] = key.split(PAIR);
+  return { group, name };
+};
+const domainProblems = (row, reference) => [...new Set(complaintAnnotations(row, reference)
+  .filter((annotation) => textOf(annotation.problem))
+  .map((annotation) => pairKey(textOf(annotation.domain) ?? NO_DOMAIN, textOf(annotation.problem))))];
+const categoryPairs = (row, reference) => categoryValues(row, reference)
+  .map((category) => pairKey(textOf(row.category_group) ?? NO_CATEGORY_GROUP, category));
+
+/* Разрезы-пары: какая часть — группа, какая — значение; проверка скрытых подписей идёт по своим измерениям */
+export const PAIR_CUTS = {
+  domainProblem: { group: 'domain', name: 'problem' },
+  categoryPair: { group: 'category_group', name: 'category' },
+};
+
 export const PROBLEM_CUTS = {
   problem: (row, reference) => complaintValues(row, 'problem', reference),
   domain: complaintDomains,
+  domainProblem: domainProblems,
   category: categoryValues,
+  categoryPair: categoryPairs,
 };
 
 /* J-27: скрываем служебные категории только в соответствующем разрезе топа. */
-const emptyTopLabels = { problem: 'проблема не определена', category: 'нет категории' };
+const emptyTopLabels = { problem: 'проблема не определена', domainProblem: 'проблема не определена', category: 'нет категории', categoryPair: 'нет категории' };
 const normalizedTopLabel = value => String(value ?? '').trim().replace(/\s+/gu, ' ').replace(/[‐‑‒–—−]/gu, '-').toLocaleLowerCase('ru');
 const hiddenTopLabels = new Set(['dlp-блок']);
 
@@ -50,32 +77,6 @@ function groupByCut(rows, valuesOf) {
   return groups;
 }
 
-function quoteOptions(rows, items, mode) {
-  const seen = new Set();
-  return rows
-    .map((row) => ({ id: row.voc_ccode, date: row.appeal_date, rating: row.mark, segment: row.segment || null, comment: commentFor(items, row) }))
-    .filter(({ comment }) => comment)
-    .sort((left, right) => mode === 'emerging'
-      ? right.date.localeCompare(left.date)
-        || left.rating - right.rating
-        || left.comment.length - right.comment.length
-        || left.id.localeCompare(right.id)
-      : left.rating - right.rating || left.comment.length - right.comment.length || left.id.localeCompare(right.id))
-    .filter(({ comment }) => {
-      if (seen.has(comment)) return false;
-      seen.add(comment);
-      return true;
-    })
-    .map(({ comment, segment, date, rating }) => ({ quote: comment, quoteSegment: segment, quoteDate: date, quoteRating: rating }));
-}
-
-/** Случайная другая цитата того же значения разреза; одинаковые тексты не считаются сменой. */
-export function nextProblemQuote(card, currentQuote, random = Math.random) {
-  const alternatives = card.quoteOptions.filter(({ quote }) => quote !== currentQuote);
-  return alternatives.length ? alternatives[Math.floor(random() * alternatives.length)]
-    : { quote: card.quote, quoteSegment: card.quoteSegment, quoteDate: card.quoteDate, quoteRating: card.quoteRating };
-}
-
 function cardOrder(mode) {
   if (mode === 'frequent') {
     return (left, right) => right.currentShare - left.currentShare || left.key.localeCompare(right.key, 'ru');
@@ -88,6 +89,74 @@ function cardOrder(mode) {
   throw new Error(`Неизвестный вид прямой речи: ${mode}`);
 }
 
+function osCounts(rows) {
+  const counts = { ios: 0, and: 0 };
+  for (const row of rows) if (Object.hasOwn(counts, row.device_os)) counts[row.device_os] += 1;
+  return counts;
+}
+
+/* Частое значение и его доля в жалобах проблемы; без значений — null */
+function mostFrequent(values, total) {
+  const counts = new Map();
+  for (const value of values) if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+  const [value, count] = [...counts].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'ru'))[0] ?? [];
+  return value ? { value, share: (count / total) * 100 } : null;
+}
+
+const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
+const WEEKEND = new Set([0, 6]);
+const WEEKDAY_NAMES = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+/* J-114: «когда чаще» — допущение без требования заказчика: от 20 жалоб, перекос в 1,5 раза и от 5 жалоб в дне */
+export const PEAK_RULE = { minComplaints: 20, ratio: 1.5, minInGroup: 5 };
+
+function weekdayCounts(rows) {
+  const counts = Array(7).fill(0);
+  for (const row of rows) counts[weekdayOf(row.appeal_date)] += 1;
+  return counts;
+}
+
+/**
+ * Когда у проблемы жалоб больше обычного: доля жалоб среди всех оценок дня недели против той же доли
+ * по всему срезу. Объём оценок в разные дни разный, поэтому сравнивается доля, а не число жалоб.
+ */
+function peakOf(rows, weekdays) {
+  if (rows.length < PEAK_RULE.minComplaints) return { kind: 'few', label: 'мало жалоб' };
+  const complaints = weekdayCounts(rows);
+  const total = weekdays.reduce((sum, value) => sum + value, 0);
+  const base = rows.length / total;
+  const rate = (days) => {
+    const hits = days.reduce((sum, day) => sum + complaints[day], 0);
+    const all = days.reduce((sum, day) => sum + weekdays[day], 0);
+    return { hits, ratio: all ? hits / all / base : 0 };
+  };
+  const weekend = rate([0, 6]);
+  const workdays = rate([1, 2, 3, 4, 5]);
+  if (weekend.hits >= PEAK_RULE.minInGroup && weekend.ratio >= PEAK_RULE.ratio) return { kind: 'weekend', label: 'чаще в выходные' };
+  const [day, best] = [0, 1, 2, 3, 4, 5, 6].map((day) => [day, rate([day])])
+    .sort((left, right) => right[1].ratio - left[1].ratio || left[0] - right[0])[0];
+  if (best.hits >= PEAK_RULE.minInGroup && best.ratio >= PEAK_RULE.ratio) return { kind: 'weekday', label: `чаще по ${WEEKDAY_NAMES[day]}` };
+  if (workdays.hits >= PEAK_RULE.minInGroup && weekend.ratio <= 1 / PEAK_RULE.ratio && !WEEKEND.has(day)) return { kind: 'workdays', label: 'чаще в будни' };
+  return { kind: 'none', label: 'нет закономерности' };
+}
+
+function feedOf(rows, items, reference) {
+  return rows
+    .map((row) => ({ id: row.voc_ccode, date: row.appeal_date, rating: row.mark, segment: row.segment || null, comment: commentFor(items, row),
+      products: operationValues(row, reference, 'product'), triggers: row.operations ?? [],
+      /* J-114: ОС и версия приложения — сразу у цитаты; версия есть только у АБМ, у других каналов поле пустое */
+      os: row.device_os ? osName(row.device_os) : null, version: textOf(items[row.voc_ccode]?.app_version) }))
+    .filter(({ comment }) => comment)
+    .sort((left, right) => right.date.localeCompare(left.date) || left.rating - right.rating || left.id.localeCompare(right.id));
+}
+
+/* Без сегмента — отдельной строкой в конце: «нет пина» не теряется и не смешивается с сегментом */
+function segmentCounts(rows) {
+  const counts = new Map();
+  for (const row of rows) counts.set(row.segment || null, (counts.get(row.segment || null) ?? 0) + 1);
+  return [...counts].map(([code, count]) => ({ code, count }))
+    .sort((left, right) => (left.code === null) - (right.code === null) || right.count - left.count || String(left.code).localeCompare(String(right.code), 'ru'));
+}
+
 /** Карточки выбранного разреза: доля — от всех оценок среза, у любого разреза (R-49). */
 export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null } = {}) {
   const items = validateVerbatim(verbatim);
@@ -95,13 +164,22 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   if (!cutValues) throw new Error(`Неизвестный разрез топа проблем: ${cut}`);
   const label = createLabels(reference);
   const omitted = emptyTopLabels[cut];
-  const valuesOf = (row) => cutValues(row, reference).filter(value =>
-    [value, label(cut, value)].every(text => {
-      const normalized = normalizedTopLabel(text);
-      return !hiddenTopLabels.has(normalized) && (!omitted || normalized !== omitted);
-    }));
+  const allowed = (text, emptyLabel) => {
+    const normalized = normalizedTopLabel(text);
+    return !hiddenTopLabels.has(normalized) && (!emptyLabel || normalized !== emptyLabel);
+  };
+  /* J-119, J-121: у пары значение проверяется как в своём разрезе, группа — как в своём (скрытая метка прячет пару, J-32) */
+  const pair = PAIR_CUTS[cut];
+  const shown = (value) => {
+    if (!pair) return [value, label(cut, value)].every((text) => allowed(text, omitted));
+    const { group, name } = pairParts(value);
+    return [name, label(pair.name, name)].every((text) => allowed(text, omitted))
+      && [group, label(pair.group, group)].every((text) => allowed(text, null));
+  };
+  const valuesOf = (row) => cutValues(row, reference).filter(shown);
   if (!current.length) return [];
 
+  const weekdays = weekdayCounts(current);
   const previousGroups = groupByCut(previous, valuesOf);
   const currentGroups = groupByCut(current, valuesOf);
 
@@ -110,10 +188,20 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
     const currentShare = (rows.length / current.length) * 100;
     /* Без прошлого периода изменения доли нет — не «выросла с нуля» */
     const previousShare = previous.length ? (previousCount / previous.length) * 100 : null;
-    const options = quoteOptions(rows, items, mode);
-    const quote = options[0];
     return {
+      /* J-113: лента комментариев проблемы — каждая оценка с текстом, свежие сверху; жалобы по сегментам */
+      feed: feedOf(rows, items, reference),
+      segments: segmentCounts(rows),
+      /* J-114: разрезы строки таблицы — ОС, частая версия и триггер с долей в жалобах проблемы, когда чаще */
+      os: osCounts(rows),
+      version: mostFrequent(rows.map((row) => textOf(items[row.voc_ccode]?.app_version)), rows.length),
+      trigger: mostFrequent(rows.flatMap((row) => [...new Set(row.operations ?? [])]), rows.length),
+      peak: peakOf(rows, weekdays),
+      rows,
       key,
+      /* Пара — группа и значение отдельно; у ФО и проблематики — ещё под их именами (J-119) */
+      ...(pair ? pairParts(key) : {}),
+      ...(cut === 'domainProblem' ? { domain: pairParts(key).group, problem: pairParts(key).name } : {}),
       count: rows.length,
       /* J-51: частотность прошлого периода рядом с текущей; без прошлого периода — null */
       previousCount: previous.length ? previousCount : null,
@@ -121,13 +209,8 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       previousShare,
       shareDelta: previousShare === null ? null : currentShare - previousShare,
       lastSeen: rows.reduce((latest, row) => row.appeal_date > latest ? row.appeal_date : latest, ''),
-      quote: quote?.quote ?? null,
-      quoteSegment: quote?.quoteSegment ?? null,
-      quoteDate: quote?.quoteDate ?? null,
-      quoteRating: quote?.quoteRating ?? null,
-      quoteOptions: options,
     };
-  }).filter(({ quote }) => quote);
+  }).filter(({ feed }) => feed.length);
 
   return cards.sort(cardOrder(mode)).slice(0, limit);
 }
