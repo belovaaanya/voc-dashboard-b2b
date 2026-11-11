@@ -347,7 +347,7 @@ def as_role(value: object) -> str | None:
 
 def as_device_os(value: object) -> str | None:
     text = as_text(value)
-    return {"android": "and", "ios": "ios"}.get(text.casefold(), text) if text else None
+    return {"android": "and", "and": "and", "ios": "ios"}.get(text.casefold(), text) if text else None
 
 
 def _is_number(value: object) -> bool:

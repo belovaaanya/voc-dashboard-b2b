@@ -69,12 +69,18 @@ class ImportTest(unittest.TestCase):
         fact = converter.build_ratings(extract)[0]
         self.assertEqual(fact["role"], "Бухгалтер")
         self.assertEqual((fact["device_os"], fact["category"]), ("and", "Категория"))
+        self.assertEqual(fact["app_version"], "12.3.0")
         detail = converter.build_verbatim(extract)["items"]["VOC-1"]
         self.assertEqual(detail["device_os"], "and")
         self.assertEqual(detail["app_version"], "12.3.0")
         self.assertEqual(detail["category_group"], "Группа")
         self.assertEqual(detail["category"], "Категория")
         self.assertNotIn("answer_date", fact)
+
+    def test_device_os_ignores_case(self):
+        for raw, expected in (("And", "and"), ("AND", "and"), ("android", "and"), ("IOS", "ios"), ("Win", "Win"), (None, None)):
+            with self.subTest(raw=raw):
+                self.assertEqual(vs.as_device_os(raw), expected)
 
     def test_legacy_headers_can_be_reordered_and_mixed(self):
         values = [VALUES[1], date(2026, 8, 1), None, "АБМ", "СБ", VALUES[5], 4,
@@ -108,6 +114,7 @@ class ImportTest(unittest.TestCase):
         extract = self.workbook(headers=headers)
         fact = converter.build_ratings(extract)[0]
         self.assertEqual(converter.build_verbatim(extract)["items"]["VOC-1"]["app_version"], "12.3.0")
+        self.assertEqual(fact["app_version"], "12.3.0")
         self.assertEqual(fact["role"], "Бухгалтер")
 
     def test_unknown_legacy_role_is_preserved(self):

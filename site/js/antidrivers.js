@@ -28,6 +28,59 @@ function antidriverCategoryValues(row, reference) {
 /* `ДКО` — категория основного негатива факта (`R-38`, `R-48`): не фильтр шапки, поэтому не в `DIMENSIONS` */
 export const CATEGORY_CUT = { key: 'category', title: 'ДКО', fullTitle: 'Категория основного негатива', values: antidriverCategoryValues };
 
+/*
+  J-112: разрез версий приложения — только у АБМ, хотя версии бывают и у НИБ. Номера версий
+  iOS и Android независимы, поэтому разрез всегда по одной ОС: общей строки версии нет
+*/
+export const VERSION_CHANNEL = 'АБМ';
+export const VERSION_CUT = { key: 'app_version', title: 'Версии', fullTitle: 'Версии приложения' };
+export const OS_IOS = 'ios';
+export const OS_ANDROID = 'and';
+export const NO_VERSION = 'Без версии';
+
+const VERSION_OS = new Map([['ios', OS_IOS], ['and', OS_ANDROID], ['android', OS_ANDROID]]);
+const VERSION_OS_ORDER = [OS_IOS, OS_ANDROID];
+
+const textOf = (value) => (typeof value === 'string' ? value.trim() : '');
+
+/** Код ОС без учёта регистра: выгрузка пишет его по-разному, а другая ОС не входит ни в iOS, ни в Android. */
+export function versionOs(row) {
+  return VERSION_OS.get(textOf(row.device_os).toLowerCase()) ?? null;
+}
+
+/* В старой сборке без поля поиск идёт по всем оценкам канала: ответ один на массив оценок, а блок перерисовывается часто */
+const versionsFound = new WeakMap();
+
+export function offersVersions(rows, channel) {
+  if (channel !== VERSION_CHANNEL) return false;
+  if (!versionsFound.has(rows)) versionsFound.set(rows, rows.some((row) => row.channel === channel && textOf(row.app_version)));
+  return versionsFound.get(rows);
+}
+
+/** ОС, которые есть в срезе: фильтр шапки сужает выбор, а не спорит с ним. */
+export function versionOsChoices(rows) {
+  const found = new Set();
+  for (const row of rows) {
+    const os = versionOs(row);
+    if (os) found.add(os);
+    if (found.size === VERSION_OS_ORDER.length) break;
+  }
+  return VERSION_OS_ORDER.filter((os) => found.has(os));
+}
+
+/**
+ * Строка версии: схлопывание убирает последнюю часть номера у версий из трёх и более частей.
+ * `12.3` остаётся собой и попадает в одну строку с `12.3.0`, а не уходит в `12`.
+ */
+export function versionKey(version, collapsed = false) {
+  const text = textOf(version);
+  if (!text) return NO_VERSION;
+  const parts = text.split('.');
+  return collapsed && parts.length > 2 ? parts.slice(0, -1).join('.') : text;
+}
+
+export const versionProjection = (collapsed) => (row) => [versionKey(row.app_version, collapsed)];
+
 /* J-38: режима «Без подсветки» нет ни в одном разрезе; первый режим разреза — по умолчанию */
 const ELEMENT_MODES = [HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE];
 const CATEGORY_MODES = [HIGHLIGHT_FREQUENCY, HIGHLIGHT_SHARE, HIGHLIGHT_DAMAGE];

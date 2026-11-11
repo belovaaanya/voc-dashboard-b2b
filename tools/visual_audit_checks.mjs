@@ -270,6 +270,9 @@ export function auditStates(period, channel) {
     { name: 'heatmap-none', query: '' },
     { name: 'heatmap-plan', query: '', clicks: ['План'] },
     { name: 'heatmap-damage', query: '', clicks: ['Урон'] },
+    /* J-112: два переключателя в строке инструментов карты не должны наезжать на подсветку и легенду на минимальной ширине */
+    { name: 'heatmap-versions', query: '', clicks: ['Версии'] },
+    { name: 'heatmap-versions-collapsed', query: '', clicks: ['Версии', 'Без последней цифры'] },
     /* Разрез ДКО: без подсветки — число жалоб, затем доля и damage (R-48, J-110) */
     { name: 'heatmap-category', query: '', clicks: ['ДКО'] },
     { name: 'heatmap-category-share', query: '', clicks: ['ДКО', 'Доля'] },

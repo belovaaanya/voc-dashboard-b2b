@@ -762,6 +762,18 @@ def main() -> int:
         "device_os и категория в ratings совпадают с lazy-файлом verbatim (R-38)",
     )
     run.expect(
+        any(row.get("app_version") for row in ratings)
+        and not any("app_version" in row and not row["app_version"] for row in ratings)
+        and any("app_version" not in row for row in ratings)
+        and all(
+            ratings_row.get("app_version") == item["app_version"]
+            for ratings_row in ratings
+            for item in [verbatim["items"].get(ratings_row["voc_ccode"])]
+            if item
+        ),
+        "ratings несёт непустую версию и совпадает с verbatim; пустая версия ключа не занимает (J-112)",
+    )
+    run.expect(
         reference["rollouts"]
         and all(set(row) == {"channel", "date", "users", "feature"} for row in reference["rollouts"])
         and any(row["channel"] == cd.ANCHOR_CHANNEL and row["users"] == 10000 for row in reference["rollouts"])

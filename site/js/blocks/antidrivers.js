@@ -13,10 +13,16 @@ import {
   highlightModes,
   isBlankCell,
   frequentElements,
+  offersVersions,
+  OS_IOS,
   rankCategories,
+  VERSION_CUT,
+  versionOs,
+  versionOsChoices,
+  versionProjection,
 } from '../antidrivers.js';
 import { legendItem, legendList } from '../components/legend.js';
-import { DIMENSIONS } from '../dimensions.js';
+import { DIMENSIONS, osName } from '../dimensions.js';
 import { element, withOverflowTitle } from '../dom.js';
 import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../format.js';
 import { focusChip } from '../components/focus-chip.js';
@@ -33,6 +39,9 @@ let selectedAntidriverDimension = DIMENSION_KEYS[0];
 /* J-38: по умолчанию — первый режим разреза: «План» у триггеров и продуктов, «Частотность» у ДКО */
 let selectedHeatmapHighlight = HIGHLIGHT_PLAN;
 let selectedHeatmapScale = null;
+/* J-112: как разрез, живут до закрытия страницы и в URL не пишутся */
+let selectedVersionOs = OS_IOS;
+let selectedVersionCollapse = false;
 const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
 
 const PAGE_SIZE = 10;
@@ -144,11 +153,11 @@ export function markOverflow(scroll) {
 }
 
 /* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с десяти строк (J-11). */
-function pageFor(block, context) {
+function pageFor(block, context, variant) {
   const filters = Object.entries(context.state.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))
     .map(([key, values]) => [key, [...values].sort()]);
   const key = JSON.stringify([context.state.channel, context.period.from, context.period.to,
-    context.state.focus, selectedAntidriverDimension, filters]);
+    context.state.focus, selectedAntidriverDimension, filters, variant]);
   const previous = pagination.get(block);
   if (previous?.key === key && previous.rows === context.rows && previous.reference === context.reference) return previous;
   const page = { key, rows: context.rows, reference: context.reference, limit: PAGE_SIZE };
@@ -164,6 +173,37 @@ const HIGHLIGHT_LABELS = {
 };
 
 const isCategoryCut = () => selectedAntidriverDimension === CATEGORY_CUT.key;
+const isVersionCut = () => selectedAntidriverDimension === VERSION_CUT.key;
+
+const COLLAPSE_LABELS = { full: 'Все версии', collapsed: 'Без последней цифры' };
+const collapseValue = () => (selectedVersionCollapse ? 'collapsed' : 'full');
+
+/* Переключатели разреза версий: ОС всегда одна, фильтр шапки оставляет только свои значения */
+function versionControls(choices, os, rerender) {
+  return [
+    segmented({
+      label: 'Операционная система версий',
+      options: choices.map((value) => ({ value, label: osName(value) })),
+      selected: os,
+      onSelect: (value) => {
+        selectedVersionOs = value;
+        rerender();
+      },
+    }),
+    segmented({
+      label: 'Схлопывание версий',
+      options: [
+        { value: 'full', label: COLLAPSE_LABELS.full },
+        { value: 'collapsed', label: COLLAPSE_LABELS.collapsed, title: '12.3.0 и 12.3.1 — одной строкой 12.3' },
+      ],
+      selected: collapseValue(),
+      onSelect: (value) => {
+        selectedVersionCollapse = value === 'collapsed';
+        rerender();
+      },
+    }),
+  ];
+}
 
 function controls(block, context, dimensions) {
   const wrap = element('span', 'antidriver-controls');
@@ -311,7 +351,7 @@ function legendFor(columnPlans) {
   );
 }
 
-function heatmapView(context, heatmap, rerender, calibration) {
+function heatmapView(context, heatmap, rerender, calibration, lead) {
   const view = element('div', 'antidriver-heatmap');
   view.id = 'antidrivers-heatmap';
   const columnPlans = heatmap.columns.map(({ from, to }) =>
@@ -329,7 +369,7 @@ function heatmapView(context, heatmap, rerender, calibration) {
       rerender();
     },
   });
-  toolbar.append(segmented({
+  toolbar.append(...lead, segmented({
     label: 'Гранулярность антидрайверов',
     options: SCALE_CHOICES,
     selected: selectedHeatmapScale ?? (recommendedScale(context.period) === 'quarter' ? 'month' : recommendedScale(context.period)),
@@ -360,7 +400,7 @@ function heatmapView(context, heatmap, rerender, calibration) {
   const headRow = element('tr');
   /* Колонка подписей без заголовка, как в макете; имя колонки — для screen reader */
   const corner = element('th', 'heatmap__row-title');
-  corner.append(element('span', 'visually-hidden', 'Элемент'));
+  corner.append(element('span', 'visually-hidden', isVersionCut() ? 'Версия' : 'Элемент'));
   headRow.append(corner);
   for (const column of heatmap.columns) {
     headRow.append(element('th', 'heatmap__date', formatDate(column.from)));
@@ -413,6 +453,16 @@ function noCategories() {
   return state;
 }
 
+function noVersionOs() {
+  const state = element('div', 'antidriver-unavailable');
+  state.setAttribute('role', 'status');
+  state.append(
+    stateText('title', 'Нет оценок iOS и Android'),
+    stateText('detail', 'Версии показываются только для iOS и Android, а в срезе таких оценок нет.'),
+  );
+  return state;
+}
+
 function noElements() {
   const state = element('div', 'antidriver-unavailable');
   state.setAttribute('role', 'status');
@@ -423,9 +473,9 @@ function noElements() {
   return state;
 }
 
-function paginatedView(block, context, heatmap, total, page, rerender) {
+function paginatedView(block, context, heatmap, total, page, rerender, lead = []) {
   const visible = { ...heatmap, rows: heatmap.rows.slice(0, page.limit) };
-  const view = heatmapView(context, visible, rerender, heatmap);
+  const view = heatmapView(context, visible, rerender, heatmap, lead);
   const footer = element('div', 'heatmap-pagination');
   const status = element('p', 'heatmap-pagination__status', `По частотности · Показано ${formatCount(visible.rows.length)} из ${formatCount(total)}`);
   status.setAttribute('role', 'status');
@@ -479,21 +529,35 @@ export function renderAntidrivers(block, context) {
     ...DIMENSION_KEYS.map((key) => DIMENSIONS.find((dimension) => dimension.key === key)).filter(Boolean),
     CATEGORY_CUT,
   ];
+  if (offersVersions(context.rows, context.state.channel)) dimensions.push(VERSION_CUT);
   if (!dimensions.some(({ key }) => key === selectedAntidriverDimension)) {
     selectedAntidriverDimension = dimensions[0].key;
   }
   selectedHeatmapHighlight = highlightFor(selectedAntidriverDimension, selectedHeatmapHighlight);
   const dimension = dimensions.find(({ key }) => key === selectedAntidriverDimension);
 
-  const page = pageFor(block, context);
+  const osChoices = isVersionCut() ? versionOsChoices(viewContext.slice) : [];
+  /* Выбор не перезаписывается: снятый фильтр шапки возвращает прежнюю ОС */
+  const os = osChoices.includes(selectedVersionOs) ? selectedVersionOs : osChoices[0] ?? null;
+  const page = pageFor(block, context, isVersionCut() ? [os, selectedVersionCollapse] : null);
   const scale = selectedHeatmapScale ?? (recommendedScale(viewContext.period) === 'quarter' ? 'month' : recommendedScale(viewContext.period));
+  const isVersion = isVersionCut();
+  const versionParameters = isVersion && os
+    ? [['ОС версий', osName(os)], ['Версии', COLLAPSE_LABELS[collapseValue()]]]
+    : [];
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
   const head = (heatmap = null) => block.setHead({
     ...(period ? { period } : {}),
     controls: controls(block, context, dimensions),
     actions: heatmap ? downloadAction(
       () => exportFileName('Антидрайверы', viewContext),
-      () => antidriverSheets(viewContext, heatmap, { cut: dimension.title, cutKey: dimension.key, scale, extra: focusParameters(context) }),
+      () => antidriverSheets(viewContext, heatmap, {
+        cut: dimension.title,
+        cutKey: dimension.key,
+        scale,
+        ...(isVersion ? { rowTitle: 'Версия' } : {}),
+        extra: [...versionParameters, ...focusParameters(context)],
+      }),
     ) : null,
   });
   if (viewContext.slice.length === 0) {
@@ -515,8 +579,15 @@ export function renderAntidrivers(block, context) {
     return;
   }
 
-  const project = (row) => dimension.values(row, viewContext.reference);
-  const ranked = frequentElements(viewContext.slice, project, viewContext.label, dimension.key);
+  if (isVersion && !os) {
+    head();
+    block.setContent(noVersionOs());
+    return;
+  }
+  /* J-112: у версий и частотность, и знаменатель урона — внутри выбранной ОС */
+  const slice = isVersion ? viewContext.slice.filter((row) => versionOs(row) === os) : viewContext.slice;
+  const project = isVersion ? versionProjection(selectedVersionCollapse) : (row) => dimension.values(row, viewContext.reference);
+  const ranked = frequentElements(slice, project, viewContext.label, dimension.key);
   if (ranked.length === 0) {
     head();
     block.setContent(noElements());
@@ -524,7 +595,7 @@ export function renderAntidrivers(block, context) {
   }
 
   /* J-11: наиболее частотные элементы текущего периода, сначала десять. */
-  const heatmap = buildHeatmap(viewContext.slice, viewContext.period, scale, project, ranked.map(({ key }) => key));
+  const heatmap = buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key));
   head(heatmap);
-  block.setContent(paginatedView(block, viewContext, heatmap, ranked.length, page, rerender));
+  block.setContent(paginatedView(block, viewContext, heatmap, ranked.length, page, rerender, isVersion ? versionControls(osChoices, os, rerender) : []));
 }

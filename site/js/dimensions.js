@@ -28,12 +28,12 @@ function viaReference(row, reference, field) {
   return [...values];
 }
 
-/* Коды выгрузки — подписями, неизвестная ОС локальной выгрузки — исходным текстом (D-58) */
-const OS_NAMES = { and: 'Android', ios: 'iOS' };
+/* Коды выгрузки — подписями без учёта регистра (J-112), неизвестная ОС локальной выгрузки — исходным текстом (D-58) */
+const OS_NAMES = new Map([['and', 'Android'], ['android', 'Android'], ['ios', 'iOS']]);
 
 export function osName(code) {
   const text = typeof code === 'string' ? code.trim() : '';
-  return text ? OS_NAMES[text] ?? text : null;
+  return text ? OS_NAMES.get(text.toLowerCase()) ?? text : null;
 }
 
 /* Канал не входит в DIMENSIONS: он выше фильтров, но подпись берёт так же (D-02) */
