@@ -34,8 +34,8 @@ from import_messages import NOT_CSV, READ_ENCODING, READ_TABLE, SAME_SHEET, chec
 from xlsx_to_json import ConversionError, find_unmapped, reject_unrepresentable, write_data
 
 SOURCE_NAME = "CSV по листам"
-# Лист оценок канала с меткой через тире, двоеточие или пробел вместо `__` (J-126)
-PART_NAME = re.compile(rf"^({'|'.join(sorted(set(CHANNEL_ALIASES.values())))})\s*(?:[—–:-]\s*|\s+)(\S.*)$")
+# Лист оценок канала с меткой через тире, двоеточие, пробел (J-126) или одно подчёркивание (J-127) вместо `__`
+PART_NAME = re.compile(rf"^({'|'.join(sorted(set(CHANNEL_ALIASES.values())))})\s*(?:[—–:_-]\s*|\s+)(\S.*)$")
 INDEX = "index.json"
 # Служебные листы схема узнаёт по точному имени; иначе лист читается как лист оценок.
 SERVICE_SHEETS = (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, DICTIONARY_SHEET)

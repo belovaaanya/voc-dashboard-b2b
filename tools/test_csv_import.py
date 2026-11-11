@@ -225,6 +225,25 @@ class PartialImportTest(unittest.TestCase):
         self.assertEqual(result["rejected"], [], "под подсказанным именем файл принимается")
         self.assertIn("НИБ", self.names())
 
+    def test_part_named_with_single_underscore_gets_rename_hint(self):
+        """J-127: «НИБ_Ноябрь.csv» — одно подчёркивание вместо двух: подсказка про имя, а не «другой канал»."""
+        result = self.load(*self.good, ("Справочник НИБ.csv", DICTIONARY), ("НИБ_Ноябрь_по_1109.csv", fragment_rows(("b", 5, "x", "П"))))
+        self.assertEqual(result["rejected_files"], ["НИБ_Ноябрь_по_1109.csv"])
+        self.assertEqual(result["rejected"][0]["code"], "sheet-name")
+        self.assertIn("«НИБ__Ноябрь_по_1109.csv»", result["rejected"][0]["hint"])
+        self.assertIn("АБМ", self.names(), "positive control: исправные файлы приняты")
+
+    def test_integer_mark_written_as_decimal_is_accepted(self):
+        """J-127: CSV из скрипта пишет оценку «5.0» или «4,0» — это целая оценка; «4,5» по-прежнему отклоняется."""
+        result = self.load(*self.good, ("АБМ__ноябрь.csv", fragment_rows(("c", "5.0", "x", "П"), ("d", "4,0", "y", "П"))))
+        self.assertEqual(result["rejected"], [])
+        self.assertIn("АБМ", self.names())
+        self.assertIs(type(vs.as_mark(5.0)), int)
+        self.assertEqual((vs.as_mark(5.0), vs.as_mark(4.5), vs.as_mark(None)), (5, 4.5, None))
+        with self.assertRaises(ImportFailed, msg="positive control: дробная оценка не проходит") as failure:
+            self.load(("АБМ__дробь.csv", fragment_rows(("e", "4,5", "z", "П"))))
+        self.assertIn("mark-range", str(failure.exception))
+
     def test_numbered_files_are_sheets(self):
         """Номер листа выгрузки в имени файла не мешает узнать лист, справочник и пару колонок НИБ."""
         header = ";".join(name if name != "CHANNEL_NAME" else "channelname" for name in vs.RATING_COLUMNS) + ";channel_name"

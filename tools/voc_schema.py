@@ -354,6 +354,20 @@ def as_device_os(value: object) -> str | None:
     return {"android": "and", "and": "and", "ios": "ios"}.get(text.casefold(), text) if text else None
 
 
+def as_mark(value: object) -> object:
+    """Оценка как есть, но целое в дробной записи — целым (J-127).
+
+    CSV, сохранённый скриптом или pandas, пишет оценку «5.0»: значение то же, а проверка
+    `mark-range` ждёт целое и отклонила бы каждую строку. Дробная оценка вроде «4,5» не
+    округляется — она остаётся числом и по-прежнему не проходит проверку.
+    """
+    if as_text(value) is None:
+        return None
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
 def _is_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
@@ -722,7 +736,7 @@ def _read_ratings(sheet, positions):
             channel="НИБ" if sheet.title == "НИБ" else as_channel(cells["CHANNEL_NAME"]),
             segment=as_segment(cells["CLIENTSEGMENT_CCODE"]) or "",
             operation_name=as_text(cells["OPERATION_NAME"]) or "",
-            mark=None if as_text(cells["MARK1_VALUE"]) is None else cells["MARK1_VALUE"],
+            mark=as_mark(cells["MARK1_VALUE"]),
             client_comment=as_text(cells["CLIENT_COMMENT"]),
             oslk_expertise_name=as_text(cells["OSLK_EXPERTISE_NAME"]),
             domain=as_text(cells["domain"]),
