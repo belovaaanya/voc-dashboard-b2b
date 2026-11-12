@@ -127,7 +127,7 @@ export function buildHeatmap(ratings, period, scale, project, keys) {
       return {
         voc: group?.voc ?? null,
         mentions: group?.mentions ?? 0,
-        damage: damageOf(group, columnRatings[index].length),
+        damage: elementDamage(group, columnRatings[index].length),
         ...influenceOf(group, columnRatings[index].length, columnVoc[index]),
       };
     }),
@@ -209,7 +209,7 @@ export function isBlankCell(heatmap, cell) {
 }
 
 /** `D-46`: VOC интервала минус VOC с оценками элемента, поднятыми до высшей; `voc_ccode` уникален. */
-export function damageOf(group, intervalSize) {
+export function elementDamage(group, intervalSize) {
   if (intervalSize === 0) return null;
   return group ? (group.mentions * (group.voc - TOP_MARK)) / intervalSize : 0;
 }

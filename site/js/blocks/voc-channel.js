@@ -76,7 +76,6 @@ export function renderVocChannel(block, context) {
     channel: state.channel,
     from: period.from,
     to: period.to,
-    filters: state.filters,
   });
 
   block.setHead({ note: badgeNode(value, plan) });

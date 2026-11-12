@@ -356,7 +356,7 @@ function heatmapView(context, sections, rerender, lead) {
   view.id = 'antidrivers-heatmap';
   const { columns } = sections[0].heatmap;
   const columnPlans = columns.map(({ from, to }) =>
-    planFor(context.reference?.plan, { channel: context.state.channel, from, to, filters: context.state.filters }),
+    planFor(context.reference?.plan, { channel: context.state.channel, from, to }),
   );
 
   const toolbar = element('div', 'heatmap-toolbar');

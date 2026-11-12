@@ -1,9 +1,6 @@
-/**
- * Вход и проверка ответа LLM для «Главного вывода» (`R-46`): только агрегаты и подписи справочника —
- * ни комментариев клиентов, ни текста агента. Сеть — в `io/llm-conclusion.js`.
- */
+/** Вход LLM «Главного вывода» (`R-46`): только агрегаты и подписи справочника, без комментариев клиентов и текста агента. */
 
-import { damageOf } from './antidrivers.js';
+import { elementDamage } from './antidrivers.js';
 import { periodFactors } from './conclusions.js';
 import { DIMENSIONS, DIMENSION_CAPTION } from './dimensions.js';
 import { sortInsights } from './insights.js';
@@ -71,7 +68,7 @@ function filtersOf({ state, label }) {
 function antidriverOf({ name, impact, voc, ratings }, sliceSize) {
   return {
     name,
-    damage: voc === null ? null : roundImpact(damageOf({ mentions: ratings, voc }, sliceSize)),
+    damage: voc === null ? null : roundImpact(elementDamage({ mentions: ratings, voc }, sliceSize)),
     contribution: roundImpact(impact),
     voc: roundImpact(voc),
     ratings,

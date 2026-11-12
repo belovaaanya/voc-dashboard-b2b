@@ -34,7 +34,7 @@ test('SUM-5 renderer SHOULD use shared period contribution and actual comparison
   assert.match(read('site/js/core/conclusion-payload.js'), /conclusionFactors[\s\S]*TRIGGER\.values[\s\S]*export function conclusionPayload[\s\S]*conclusionFactors\(context\)/);
   assert.match(source, /formatImpact/);
   assert.match(read('site/js/core/conclusion-payload.js'), /function conclusionFactors\(\{ slice, previousSlice, reference, label \}\)[\s\S]*periodFactors\(previous, slice, .*, label\)/);
-  assert.doesNotMatch(source, /insightsOf|damageOf/);
+  assert.doesNotMatch(source, /insightsOf|damageOf|elementDamage/);
   assert.doesNotMatch(source, /\.filter\(|\.reduce\(|\.mark\b|toFixed|Intl\.|toLocaleString/);
   assert.doesNotMatch(source, /АЗОН|Лояльност|Выписк|Платеж/);
 });

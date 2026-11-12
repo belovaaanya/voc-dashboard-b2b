@@ -603,7 +603,6 @@ export function renderDynamics(block, context) {
     channel: context.state.channel,
     from: context.period.from,
     to: context.period.to,
-    filters: context.state.filters,
   });
   const { chart, draw, model } = renderChart(block, context, scale, plan);
   const download = downloadAction(() => exportFileName('Динамика VOC', context), () => dynamicsSheets(context, model, scale));

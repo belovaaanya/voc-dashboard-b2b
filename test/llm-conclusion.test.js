@@ -382,3 +382,24 @@ test('J-180 shared in-flight request SHOULD survive one caller aborting and stop
   await assert.rejects(d, /abort/);
   assert.equal(posts[1].signal.aborted, true, 'positive control: the last abort cancels the paid request');
 });
+
+test('J-180 caller without a signal SHOULD keep the shared request alive until the timeout', async () => {
+  const posts = [];
+  const { impl } = fakeFetch((url, options) => {
+    if (!options.method) return { body: { available: true } };
+    return new Promise((_done, fail) => {
+      posts.push({ signal: options.signal });
+      options.signal.addEventListener('abort', () => fail(new Error('aborted')));
+    });
+  });
+  const client = createLlmClient(impl, { timeoutMs: 60 });
+  const withSignal = new AbortController();
+  const plain = client.fetchConclusion({ a: 3 });
+  const aborted = client.fetchConclusion({ a: 3 }, { signal: withSignal.signal });
+  await new Promise(done => setTimeout(done, 10));
+  withSignal.abort();
+  await assert.rejects(aborted, /abort/);
+  assert.equal(posts[0].signal.aborted, false, 'the signal-less caller still holds the request');
+  await assert.rejects(plain);
+  assert.equal(posts[0].signal.aborted, true, 'the timeout ends it');
+});

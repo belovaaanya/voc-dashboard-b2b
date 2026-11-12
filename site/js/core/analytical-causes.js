@@ -4,7 +4,14 @@ import { createLabels, normalizeLabel } from './labels.js';
 /* Строки оценок неизменяемы, а проекции читаются на каждом расчёте аномалий: считаем их один раз на строку */
 const byRow = new WeakMap();
 
-const isIgnoredCause = (value) => typeof value === 'string' && normalizeLabel(value) === 'не дозвонились';
+/* Подписи и коды — закрытый набор справочника, а проверка идёт до шести раз на оценку: вердикт помнится по строке */
+const verdicts = new Map();
+
+function isIgnoredCause(value) {
+  if (typeof value !== 'string') return false;
+  if (!verdicts.has(value)) verdicts.set(value, normalizeLabel(value) === 'не дозвонились');
+  return verdicts.get(value);
+}
 
 export function ignoredCauseKey(dimension, key, label = (_dimension, value) => value) {
   return isIgnoredCause(key) || isIgnoredCause(label(dimension, key));
