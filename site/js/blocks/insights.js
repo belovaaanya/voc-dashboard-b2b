@@ -23,6 +23,7 @@ import {
 import { signTone } from '../components/delta.js';
 import { chipContent, focusChip } from '../components/focus-chip.js';
 import { statusDot } from '../components/status-dot.js';
+import { searchField } from '../components/search-field.js';
 import { statusPanel } from '../components/status-panel.js';
 import { tag } from '../components/tag.js';
 import { element } from '../ui/dom.js';
@@ -350,17 +351,15 @@ export function searchInsights(events, query, context) {
   });
 }
 
-function searchField(block, onInput) {
-  const field = element('input', 'insight-search');
-  field.type = 'search';
-  field.placeholder = 'Поиск: ММБ, платежи…';
-  field.setAttribute('aria-label', 'Поиск по событиям');
-  field.value = searchQueries.get(block) ?? '';
-  field.addEventListener('input', () => {
-    searchQueries.set(block, field.value);
-    onInput();
-  });
-  return field;
+function eventSearch(block, onInput) {
+  return searchField({
+    className: 'insight-search-field', inputClass: 'insight-search', label: 'Поиск по событиям', placeholder: 'Поиск: ММБ, платежи…',
+    value: searchQueries.get(block) ?? '',
+    onInput: (value) => {
+      searchQueries.set(block, value);
+      onInput();
+    },
+  }).field;
 }
 
 function noChosenKinds(onReset) {
@@ -451,7 +450,7 @@ export function renderInsights(block, context) {
     found.forEach(({ event, index }) => list.append(eventRow(block, context, event, index)));
     listHost.replaceChildren(list);
   };
-  toolbar.append(searchField(block, fill));
+  toolbar.append(eventSearch(block, fill));
   content.append(kindChips(block, context, counts), status, toolbar, listHost);
   /* Список прокручивается внутри карточки (D-55): перерисовка сохраняет прокрутку; выросший список браузер может поджать к концу */
   const scrolled = block.element.querySelector('.insight-list')?.scrollTop ?? 0;

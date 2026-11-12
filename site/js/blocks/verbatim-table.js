@@ -11,6 +11,7 @@ import { formatCount, formatDate, quoted } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { filterPopover } from '../components/filter-popover.js';
 import { pagingButtons } from '../components/paging.js';
+import { searchField } from '../components/search-field.js';
 import { stateText } from '../components/status-panel.js';
 import {
   buildVerbatimRows,
@@ -190,18 +191,6 @@ export function tableRow(item, label, columns = COLUMNS) {
   return row;
 }
 
-function searchControl() {
-  const search = element('label', 'verbatim-search');
-  search.append(element('span', 'visually-hidden', 'Поиск по прямой речи'));
-  const input = element('input', 'verbatim-search__input');
-  input.type = 'search';
-  input.placeholder = 'Поиск…';
-  input.value = tableQuery;
-  input.setAttribute('aria-label', 'Поиск по прямой речи');
-  search.append(input);
-  return { search, input };
-}
-
 export function tableCounter(shown, total) {
   return `Показано ${formatCount(Math.min(shown, total))} из ${formatCount(total)}`;
 }
@@ -245,7 +234,14 @@ export function renderVerbatimTable(block, context) {
   }
   const columns = visibleColumns(allRows, context.state.channel);
   keepReachableFilters(allRows, columns);
-  const { search, input } = searchControl();
+  const { field: search, input } = searchField({
+    className: 'verbatim-search', inputClass: 'verbatim-search__input', label: 'Поиск по прямой речи', placeholder: 'Поиск…', value: tableQuery,
+    onInput: (value) => {
+      tableQuery = value;
+      shown = PAGE_SIZE;
+      paint();
+    },
+  });
   block.setHead({ controls: [...chips(), search] });
 
   const wrap = element('div', 'verbatim-detail');
@@ -300,11 +296,6 @@ export function renderVerbatimTable(block, context) {
     }
   }
 
-  input.addEventListener('input', () => {
-    tableQuery = input.value;
-    shown = PAGE_SIZE;
-    paint();
-  });
   reset.addEventListener('click', () => {
     tableFilters = {};
     shown = PAGE_SIZE;

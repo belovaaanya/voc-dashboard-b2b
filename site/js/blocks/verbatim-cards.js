@@ -11,6 +11,7 @@ import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
 import { sideToggle } from '../components/side-toggle.js';
 import { pagingButtons } from '../components/paging.js';
+import { searchField } from '../components/search-field.js';
 import { statusPanel } from '../components/status-panel.js';
 import { buildTimeSeries } from '../core/timeseries.js';
 import { FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
@@ -621,21 +622,19 @@ export function renderVerbatimCards(block, context) {
   showFeed();
   paint();
   /* J-130: поиск — над таблицей: сужает список значений по названию и группе, лента остаётся */
-  const search = element('label', 'verbatim-search problem-search');
-  search.append(element('span', 'visually-hidden', 'Поиск по проблематике'));
-  const input = element('input', 'verbatim-search__input');
-  input.type = 'search';
-  input.placeholder = selectedCut === 'categoryPair' ? 'Поиск по категории…' : 'Поиск по проблематике…';
-  input.value = problemQuery;
-  input.setAttribute('aria-label', selectedCut === 'categoryPair' ? 'Поиск по категории и группе' : 'Поиск по проблематике и ФО');
-  input.addEventListener('input', () => {
-    problemQuery = input.value;
-    state.shown = PROBLEM_PAGE;
-    keepSelection();
-    showFeed();
-    paint();
+  const { field: search } = searchField({
+    className: 'verbatim-search problem-search', inputClass: 'verbatim-search__input',
+    label: selectedCut === 'categoryPair' ? 'Поиск по категории и группе' : 'Поиск по проблематике и ФО',
+    placeholder: selectedCut === 'categoryPair' ? 'Поиск по категории…' : 'Поиск по проблематике…',
+    value: problemQuery,
+    onInput: (value) => {
+      problemQuery = value;
+      state.shown = PROBLEM_PAGE;
+      keepSelection();
+      showFeed();
+      paint();
+    },
   });
-  search.append(input);
   /*
     J-136: разрез, числа и шаг — в строке поиска, а не в шапке блока: лента справа начинается от шапки и занимает всю
     высоту. Кнопка, которая прячет ленту и отдаёт её место таблице, — в шапке над лентой

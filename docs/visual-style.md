@@ -178,6 +178,7 @@
 | порции списка: «Показать ещё» / «Скрыть» | `pagingButtons` (фокус на новый узел; клавиатура прокручивает к нему, указатель — нет; `J-182`) | `js/components/paging.js` |
 | выбор продуктов и триггеров | `triggerChoices` | `js/components/trigger-choices.js` |
 | фильтр с checkbox-списком: шапка, колонка таблицы | `filterPopover` (заголовок, draft, «Сбросить» / «Применить», `J-182`) | `js/components/filter-popover.js` |
+| поиск в блоке | `searchField` (имя — скрытым текстом label, без `aria-label`; placeholder — пример запроса; `J-182`) | `js/components/search-field.js` |
 | подсказка при наведении | `hoverTooltip` (стекло) | `js/components/hover-tooltip.js` |
 | иконка | `icon(name, class)` | `js/ui/icons.js` |
 

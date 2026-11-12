@@ -259,8 +259,14 @@
   min-height: 0;
 }
 
-.insight-search {
+.insight-search-field {
+  display: flex;
   flex: 1 1 calc(var(--space-10) * 3);
+  min-width: 0;
+}
+
+.insight-search {
+  flex: 1 1 auto;
   min-width: 0;
   min-height: var(--tab-height);
   padding: var(--space-1) var(--space-3);
