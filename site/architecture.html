@@ -100,19 +100,20 @@
   <section aria-labelledby="flow-title">
     <h2 id="flow-title">Путь данных</h2>
     <div class="panel">
-      <svg viewBox="0 0 716 636" role="group" aria-labelledby="flow-svg-title">
+      <svg viewBox="0 0 764 636" role="group" aria-labelledby="flow-svg-title">
         <desc id="flow-svg-title">Выгрузка xlsx или CSV проходит проверку и конвертер в JSON; страница загружает JSON, строит срез по состоянию из URL и передаёт один контекст всем блокам; «Главный вывод» запрашивает LLM через сервер страницы, а приложение принимает CSV и пересобирает JSON тем же конвейером.</desc>
         <defs>
           <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker>
           <marker id="head-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow arrow--on" d="M0 0L10 5L0 10z"/></marker>
         </defs>
 
-        <rect class="zone" x="8" y="8" width="700" height="188" rx="12"/>
+        <rect class="zone" x="8" y="8" width="748" height="188" rx="12"/>
+        <rect class="zone" x="8" y="212" width="748" height="196" rx="12"/>
+        <rect class="zone" x="8" y="424" width="748" height="204" rx="12"/>
+        <g transform="translate(32 0)">
         <text class="muted" x="40" y="30">Build — start.sh, CI или импорт в приложении</text>
-        <rect class="zone" x="8" y="212" width="700" height="196" rx="12"/>
         <text class="muted" x="40" y="234">Страница — браузер или окно приложения</text>
         <text class="muted" x="144" y="358">setState → URL</text>
-        <rect class="zone" x="8" y="424" width="700" height="204" rx="12"/>
         <text class="muted" x="40" y="446">Сервер страницы — local_server.py из start.sh или voc_desktop.py в приложении</text>
 
         <g class="node" role="button" tabindex="0" data-title="Выгрузка отзывов" data-tip="Исходная книга Excel с оценками и отзывами клиентов — с неё начинается сборка. В приложении вместо книги можно загрузить CSV её листов.">
@@ -221,8 +222,9 @@
           <path class="wire" d="M512 488H468" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Импорт → конвейер сборки" data-tip="Загруженные в приложении CSV проходят тот же путь, что и книга: проверка, конвертер, новые JSON-файлы.">
-          <path class="hit" d="M512 584H20V68H36"/>
-          <path class="wire wire--back" d="M512 584H20V68H36" marker-end="url(#head)"/>
+          <path class="hit" d="M512 584H8V68H36"/>
+          <path class="wire wire--back" d="M512 584H8V68H36" marker-end="url(#head)"/>
+        </g>
         </g>
       </svg>
     </div>
