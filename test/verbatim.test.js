@@ -67,6 +67,7 @@ test('VB-3 emerging cards SHOULD rank by latest mention, then by current share (
     ['C2', 'Старая проблема снова мешает работе.'],
     ['C3', 'Старая проблема всё ещё заметна.'],
     ['C4', 'Эта проблема встречается реже.'],
+    ...['P1', 'P2', 'P3', 'P4'].map((id) => [id, 'Отзыв прошлого периода.']),
   );
 
   const cards = buildProblemCards(previous, current, period, text, 'emerging');
@@ -263,3 +264,29 @@ test('J-113 лента проблемы — все её комментарии �
   assert.equal(card.segments.reduce((sum, { count }) => sum + count, 0), rows.length, 'жалобы по сегментам — все оценки проблемы');
 });
 
+
+test('J-133 доля топа — от кейсов с обратной связью и выявленной проблемой: без недозвонов, «без категории» и «Невозможно выделить проблему»', () => {
+  const current = [
+    row('hit', '2026-05-01', 'Платёж завис'),
+    row('expert', '2026-05-01', 'Не приходит код'),
+    row('noanswer', '2026-05-01', 'Платёж завис'),
+    row('refused', '2026-05-01', null),
+    row('silent', '2026-05-01', 'Платёж завис'),
+    row('vague', '2026-05-01', 'Невозможно выделить проблему', 1, 'без категории'),
+    row('praise', '2026-05-01', 'Всё нравится', 5, 'Без категории'),
+  ];
+  const text = detailText(
+    detail('hit', { client_comment: 'Платёж висит второй день.' }),
+    detail('expert', { oslk_expertise_name: '1. Причина оценки: код не приходит.' }),
+    detail('noanswer', { client_comment: ' ', oslk_expertise_name: 'Выяснить причину снижения не удалось, клиент не отвечает на звонки' }),
+    detail('refused', { oslk_expertise_name: 'Выявить причину снижения не удалось, клиент отказался от ОС.' }),
+    detail('vague', { client_comment: 'Плохо.' }),
+    detail('praise', { client_comment: 'Всё отлично.' }),
+  );
+  const cards = buildProblemCards([], current, period, text, 'frequent', { limit: 10 });
+  /* База — hit и expert: noanswer и refused — недозвон или отказ, silent — без текста, vague и praise — проблема не выявлена */
+  assert.deepEqual(cards.map(({ key, count, currentShare }) => [key, count, currentShare]), [
+    ['Платёж завис', 3, 50], ['Всё нравится', 1, 0], ['Невозможно выделить проблему', 1, 0],
+  ], 'жалоб — все оценки с меткой, доля — только кейсы базы; «Не приходит код» без комментария клиента — без карточки, но в базе');
+  assert.equal(buildProblemCards([], [current[5]], period, text)[0].currentShare, null, 'база пуста — доли нет, а не 100 %');
+});

@@ -278,7 +278,7 @@ function tableHead(context, columns) {
   };
   const { groupHead, groupTitle, nameHead, nameTitle } = grouping();
   row.append(th(nameHead, nameTitle), th(groupHead, groupTitle));
-  row.append(th('Жалоб', 'Жалоб за период, было — за прошлый; доля — от всех оценок среза'));
+  row.append(th('Жалоб', 'Жалоб за период, было — за прошлый; доля — от кейсов с обратной связью, где проблема выявлена: без недозвонов, «без категории» и «Невозможно выделить проблему»'));
   if (isShare()) row.append(th('Доля негатива', SHARE_TITLE));
   for (const bucket of columns.buckets) row.append(th(headCaption(bucket), `${isShare() ? 'Доля негатива' : 'Жалоб'} за ${bucketCaption(bucket)}`));
   for (const code of columns.segments) row.append(th(code, context.label('segment', code)));

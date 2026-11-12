@@ -33,7 +33,7 @@ const VERBATIM = { items: Object.fromEntries([...CURRENT, ...PREVIOUS].map(({ vo
 const projection = (cut) => buildProblemCards(PREVIOUS, CURRENT, PERIOD, VERBATIM, 'frequent', { cut })
   .map(({ key, count, currentShare }) => [key, count, currentShare]);
 
-test('J-27 top cards omit undefined problem/category only in their own cut, retaining all ratings in the denominator', () => {
+test('J-27, J-133 top cards omit undefined problem/category only in their own cut; share base — feedback cases with an identified value', () => {
   const rows = [
     rating({ voc_ccode: 'empty', problem: '  ПРОБЛЕМА   НЕ ОПРЕДЕЛЕНА ', category: 'Нет категории' }),
     rating({ voc_ccode: 'mixed', annotations: [{ problem: 'Проблема не определена' }, { problem: 'Проблема 1' }], category: 'Категория А' }),
@@ -46,7 +46,8 @@ test('J-27 top cards omit undefined problem/category only in their own cut, reta
     const cards = cut => buildProblemCards(rows, rows, PERIOD, verbatim, mode, { cut, reference, limit: 20 });
     assert.deepEqual(cards('problem').map(card => card.key).sort(), ['Проблема 1', 'Проблема не определена приложением']);
     assert.deepEqual(cards('category').map(card => card.key).sort(), ['Категория А', 'Нет категории клиента']);
-    assert.ok([...cards('problem'), ...cards('category')].every(card => card.currentShare === 25 && card.previousShare === 25));
+    /* J-133: «empty» и «coded» — без выявленной проблемы и без категории, в базу не входят: 1 из 2 */
+    assert.ok([...cards('problem'), ...cards('category')].every(card => card.currentShare === 50 && card.previousShare === 50));
     assert.ok(cards('domain').some(card => card.key === 'Платежи'), 'ФО сохраняется: исключение относится только к указанным разрезам');
   }
 });
@@ -65,26 +66,28 @@ test('J-32 DLP block is hidden in all top cuts without removing facts or other l
     const cards = buildProblemCards(rows, rows, PERIOD, verbatim, mode, { cut, reference, limit: 20 });
     assert.equal(cards.length, 2, `${mode}/${cut}`);
     assert.ok(cards.every(card => !['D0', 'DLP-блок', ' DLP-БЛОК '].includes(card.key)));
-    assert.ok(cards.every(card => card.currentShare === 25 && card.previousShare === 25));
+    /* J-133: оценки только с DLP-меткой — без выявленной проблемы и вне базы доли: 1 из 2 */
+    assert.ok(cards.every(card => card.currentShare === 50 && card.previousShare === 50));
   }
   assert.equal(buildVerbatimRows(rows, verbatim, reference).length, 4);
   assert.ok(buildVerbatimRows(rows, verbatim, reference).find(r => r.vocCcode === 'direct').problems.includes('DLP-блок'));
 });
 
-test('R-49 разрез «Проблематика»: каждая проблема меток D-58 получает оценку один раз, доля — от всех оценок среза', () => {
-  assert.deepEqual(projection('problem'), [['Проблема 1', 2, 50], ['Проблема 2', 1, 25], ['Проблема 3', 1, 25]]);
+test('R-49, J-133 разрез «Проблематика»: каждая проблема меток D-58 получает оценку один раз, доля — от кейсов с ОС и выявленной проблемой', () => {
+  /* B и C — без проблемы: вне базы, база — 2 */
+  assert.deepEqual(projection('problem'), [['Проблема 1', 2, 100], ['Проблема 2', 1, 50], ['Проблема 3', 1, 50]]);
 });
 
 test('R-49 разрез «ФО»: две метки одной ФО у оценки считаются один раз', () => {
-  assert.deepEqual(projection('domain'), [['ФО 1', 2, 50], ['ФО 2', 1, 25]], 'ФО 3 — только у оценок без проблемы');
+  assert.deepEqual(projection('domain'), [['ФО 1', 2, 100], ['ФО 2', 1, 50]], 'ФО 3 — только у оценок без проблемы');
   const doubled = { ...PROBLEM_CUTS, domain: (row) => (row.annotations ?? [row]).map(({ domain }) => domain) };
   assert.deepEqual(doubled.domain(CURRENT[0]), ['ФО 1', 'ФО 2', 'ФО 2'], 'positive control: без дедупликации ФО 2 попала бы дважды');
 });
 
-test('R-49 разрез «ДКО»: оценки без категории негатива не входят, но остаются в знаменателе доли', () => {
-  assert.deepEqual(projection('category'), [['Категория А', 2, 50]]);
+test('R-49, J-133 разрез «ДКО»: оценки без категории негатива не входят ни в строки, ни в базу доли', () => {
+  assert.deepEqual(projection('category'), [['Категория А', 2, 100]]);
   const [card] = buildProblemCards(PREVIOUS, CURRENT, PERIOD, VERBATIM, 'frequent', { cut: 'category' });
-  assert.equal(card.previousShare, 100, 'прошлый период — тоже от всех его оценок');
+  assert.equal(card.previousShare, 100, 'прошлый период — от той же базы своего периода');
   assert.throws(() => buildProblemCards(PREVIOUS, CURRENT, PERIOD, VERBATIM, 'frequent', { cut: 'role' }), /разрез/);
 });
 
@@ -148,7 +151,7 @@ test('R-49, J-128 название строки — значение разре�
     assert.deepEqual(names(block), ['Категория А']);
     assert.deepEqual(heads(), ['Категория', 'Группа негатива'], 'J-121: ДКО — категория и её группа негатива');
     assert.deepEqual(sideNames(block), ['Все группы', 'Без группы'], 'категория без группы — под «Без группы»');
-    assert.match(nameNodes(block)[0].attributes['aria-label'], /^Без группы: Категория А\. 2 жалобы за период, было 2, 50,0\s%, доля снизилась\./);
+    assert.match(nameNodes(block)[0].attributes['aria-label'], /^Без группы: Категория А\. 2 жалобы за период, было 2, 100,0\s%, доля без изменения\./);
   } finally {
     cutTab(block, 'ФО и проблематика').dispatch('click');
   }

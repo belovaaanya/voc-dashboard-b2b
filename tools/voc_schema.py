@@ -145,6 +145,10 @@ class SchemaError(Exception):
     """Выгрузка не соответствует docs/data-model.md §3."""
 
 
+# J-134: недозвон или отказ без комментария — не обратная связь. В выгрузке пишут и «выявить», и «выяснить»
+NO_REASON_EXPERTISE = re.compile(r"(выявить|выяснить) причину снижения не удалось")
+
+
 @dataclass(frozen=True)
 class Rating:
     sheet: str
@@ -176,7 +180,7 @@ class Rating:
         if self.client_comment and self.client_comment.strip():
             return True
         expertise = " ".join((self.oslk_expertise_name or "").casefold().split())
-        return bool(expertise) and "выявить причину снижения не удалось" not in expertise
+        return bool(expertise) and not NO_REASON_EXPERTISE.search(expertise)
 
     @property
     def operations(self) -> list[str]:
