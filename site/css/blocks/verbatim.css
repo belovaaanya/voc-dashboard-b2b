@@ -576,3 +576,15 @@
   color: var(--color-text-tertiary);
   font: var(--type-axis);
 }
+
+/* J-130: поиск по проблематике — над таблицей топа, не шире колонки названия */
+.problem-search {
+  width: 100%;
+  max-width: var(--problem-search-width);
+}
+
+.problem-table .problem-table__empty {
+  padding-block: var(--space-4);
+  color: var(--color-text-tertiary);
+  text-align: start;
+}

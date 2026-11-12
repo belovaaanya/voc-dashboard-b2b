@@ -343,6 +343,10 @@
   --problem-groups-width: 168px;
   /* J-128: закреплённая колонка названия в плоской таблице — уже: рядом список групп и лента */
   --problem-name-flat: 240px;
+  /* J-130: поле поиска по проблематике над таблицей топа */
+  --problem-search-width: 320px;
+  /* J-130: колонка изменения доли в распределении оценок: «+12,3 п. п.» и треугольник */
+  --distribution-change-width: 88px;
   /* J-120: красный сектора частой версии — цвет столбиков урона динамики (мини-график снят в J-128) */
   --mini-bars-fill: color-mix(in srgb, var(--color-negative) calc(var(--chart-damage-opacity) * 100%), transparent);
   --mini-bars-fill-positive: color-mix(in srgb, var(--color-positive) calc(var(--chart-damage-opacity) * 100%), transparent);

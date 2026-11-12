@@ -345,3 +345,25 @@ test('J-125 заголовок ленты — служебная строка с
   assert.match(readableText(title.children[0]), /комментари/);
   assert.equal(readableText(title.children[1]), readableText(block.element.querySelector('.problem-table__name[aria-pressed="true"]')), 'название — выбранной проблемы');
 });
+
+test('J-130 поиск по проблематике сужает таблицу по вхождению в название и группу; пустой результат — строкой, список групп остаётся', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, { ...contextFor(), rows: GROUPED, slice: GROUPED, previousSlice: [], verbatim: { status: 'ready', data: GROUPED_TEXTS, error: null } });
+  const input = block.element.querySelector('.verbatim-search__input');
+  const type = (text) => { input.value = text; input.dispatch('input'); };
+  try {
+    const all = names(block);
+    type('п1');
+    assert.deepEqual(names(block), ['П1'], 'без учёта регистра');
+    type('фо б');
+    assert.deepEqual(names(block), ['Б1', 'Б2'], 'и по названию группы');
+    type('нет такого');
+    assert.deepEqual(names(block), []);
+    assert.match(readableText(block.element.querySelector('.problem-table__empty')), /Нет проблем по поиску/);
+    assert.ok(sideNames(block).length > 1, 'список групп остаётся');
+    type('');
+    assert.deepEqual(names(block), all, 'positive control: пустой поиск возвращает всё');
+  } finally {
+    type('');
+  }
+});

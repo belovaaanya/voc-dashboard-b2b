@@ -22,6 +22,12 @@ let selectedMetric = 'count';
 let selectedScale = 'week';
 /* J-128: плоский список значений по убыванию жалоб, по десять; группы — списком слева */
 const PROBLEM_PAGE = 10;
+/* J-130: поиск по названию значения и его группы — вхождением строки, как в таблице детализации (D-57); до закрытия страницы */
+let problemQuery = '';
+export const matchesProblemQuery = (item, query) => {
+  const needle = String(query ?? '').trim().toLocaleLowerCase('ru');
+  return !needle || `${item.name ?? item.key} ${item.group ?? ''}`.toLocaleLowerCase('ru').includes(needle);
+};
 const FEED_PAGE = 20;
 const FEED_ID = 'verbatim-problem-feed';
 const viewStates = new WeakMap();
@@ -451,7 +457,8 @@ export function renderVerbatimCards(block, context) {
   const all = { count: new Set(complaintCards.flatMap((item) => item.rows)).size };
   const base = cards.negative?.base ?? null;
   /* «Все» — жалобы без похвалы: позитив виден, только когда выбрана его группа (J-123) */
-  const items = () => (state.side === null ? complaintCards : groups.find(({ name }) => name === state.side).items);
+  const listed = () => (state.side === null ? complaintCards : groups.find(({ name }) => name === state.side).items);
+  const items = () => listed().filter((item) => matchesProblemQuery(item, problemQuery));
   const groupOf = () => groups.find(({ name }) => name === state.side) ?? null;
   const visible = () => items().slice(0, state.shown);
   const byKey = (key) => cards.find((item) => item.key === key) ?? groups.find(({ entry }) => entry.key === key)?.entry ?? null;
@@ -512,6 +519,13 @@ export function renderVerbatimCards(block, context) {
     body.replaceChildren(...visible().map((item) => problemRow(item, {
       columns, base, selected: item.key === state.selected, onSelect: () => select(item),
     })));
+    if (!visible().length) {
+      const row = element('tr');
+      const cell = element('td', 'problem-table__empty', 'Нет проблем по поиску');
+      cell.colSpan = table.children[0]?.children[0]?.children.length ?? 1;
+      row.append(cell);
+      body.append(row);
+    }
     if (focusKey) buttonOf(focusKey)?.focus();
     buttons.replaceChildren();
     const { unit } = grouping();
@@ -536,7 +550,23 @@ export function renderVerbatimCards(block, context) {
   showFeed();
   paintSide();
   paint();
-  column.append(scroll, buttons);
+  /* J-130: поиск — над таблицей: сужает список значений, список групп слева и лента остаются */
+  const search = element('label', 'verbatim-search problem-search');
+  search.append(element('span', 'visually-hidden', 'Поиск по проблематике'));
+  const input = element('input', 'verbatim-search__input');
+  input.type = 'search';
+  input.placeholder = selectedCut === 'categoryPair' ? 'Поиск по категории…' : 'Поиск по проблематике…';
+  input.value = problemQuery;
+  input.setAttribute('aria-label', selectedCut === 'categoryPair' ? 'Поиск по категории и группе' : 'Поиск по проблематике и ФО');
+  input.addEventListener('input', () => {
+    problemQuery = input.value;
+    state.shown = PROBLEM_PAGE;
+    keepSelection();
+    showFeed();
+    paint();
+  });
+  search.append(input);
+  column.append(search, scroll, buttons);
   content.append(sideSlot, column, feedSlot);
   head({ ai: true });
   block.setContent(content);
