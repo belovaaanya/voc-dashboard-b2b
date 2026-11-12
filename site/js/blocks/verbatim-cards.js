@@ -542,10 +542,7 @@ function emptyProblemRow(table) {
   return row;
 }
 
-/*
-  Таблица проблем порциями и лента выбранной. Выбор меняет только слот ленты: таблица и фокус остаются.
-  `refilter` — после смены поиска: первая порция, выбор остаётся видимым
-*/
+/* Выбор проблемы меняет только слот ленты: таблица и фокус остаются */
 function problemTable(context, state, { cards, ordered, columns, base }) {
   const items = () => ordered().filter((item) => matchesProblemQuery(item, problemQuery));
   const visible = () => items().slice(0, state.shown);

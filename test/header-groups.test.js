@@ -28,6 +28,7 @@ test('J-26 header hides direction and domain while preserving both data dimensio
   assert.deepEqual(channelDimensions(rows, 'АБМ', reference).find(({ key }) => key === 'cp').options, ['Direction']);
   assert.equal(DIMENSIONS.find(({ key }) => key === 'cp').title, 'Дирекции');
   assert.equal(host.querySelector('#filter-os-popover').querySelector('.control-popover__title').textContent, 'Опер. система');
+  assert.ok(host.querySelector('#filter-os-0'), 'чекбоксы фильтра — `filter-<ключ>-<i>`, как до J-182');
   assert.ok(!host.textContent.includes('Все дирекции'));
   assert.ok(host.textContent.includes('Все опер. системы'));
 });
