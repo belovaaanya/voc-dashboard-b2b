@@ -61,7 +61,7 @@ const categoryPairs = (row, reference) => CATEGORY_CUT.values(row, reference)
   .map((category) => pairKey(textOf(row.category_group) ?? NO_CATEGORY_GROUP, category));
 
 /* Разрезы-пары: какая часть — группа, какая — значение; проверка скрытых подписей идёт по своим измерениям */
-export const PAIR_CUTS = {
+const PAIR_CUTS = {
   domainProblem: { group: 'domain', name: 'problem' },
   categoryPair: { group: 'category_group', name: 'category' },
 };
@@ -94,7 +94,7 @@ const UNIDENTIFIED_DOMAIN = 'без категории';
 const feedbackByRow = new WeakMap();
 const identifiedByRow = new WeakMap();
 
-export function isFeedbackCase(row, items) {
+function isFeedbackCase(row, items) {
   const saved = feedbackByRow.get(row);
   if (saved?.items === items) return saved.value;
   const item = items[row.voc_ccode];
@@ -104,7 +104,7 @@ export function isFeedbackCase(row, items) {
   return value;
 }
 
-export function hasIdentifiedProblem(row, reference = null) {
+function hasIdentifiedProblem(row, reference = null) {
   const saved = identifiedByRow.get(row);
   if (saved?.reference === reference) return saved.value;
   const value = identifiedProblem(row, reference);
@@ -125,7 +125,7 @@ function identifiedProblem(row, reference) {
 }
 
 const CATEGORY_CUTS = new Set(['category', 'categoryPair']);
-export const shareBase = (rows, items, identified) => rows.filter((row) => isFeedbackCase(row, items) && identified(row));
+const shareBase = (rows, items, identified) => rows.filter((row) => isFeedbackCase(row, items) && identified(row));
 
 function groupByCut(rows, valuesOf) {
   const groups = new Map();
@@ -456,7 +456,7 @@ function detailRow(row, items, reference) {
 }
 
 /* Столбцы с фильтром по значению: у триггера и КП значений в строке может быть несколько */
-export const VERBATIM_FILTERS = [
+const VERBATIM_FILTERS = [
   { key: 'segment', values: (row) => [row.segment] },
   { key: 'triggers', values: (row) => row.triggers },
   { key: 'cps', values: (row) => row.cps },

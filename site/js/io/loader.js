@@ -8,7 +8,7 @@
 const DATA_DIR = 'data/';
 const FIXTURE_DIR = 'fixture/';
 
-export const SOURCE_DATA = 'data';
+const SOURCE_DATA = 'data';
 export const SOURCE_FIXTURE = 'fixture';
 export const SOURCE_EMPTY = 'empty';
 
@@ -51,7 +51,7 @@ async function loadManifestFrom(dir) {
   Порядок источников: сначала настоящие данные, при их отсутствии — фикстура.
   Fallback обязан быть видимым, поэтому вызывающий получает и source, и причину.
 */
-export async function loadSource() {
+async function loadSource() {
   try {
     const manifest = await loadManifestFrom(DATA_DIR);
     return { source: manifest.empty === true ? SOURCE_EMPTY : SOURCE_DATA, dir: DATA_DIR, manifest };
@@ -74,11 +74,11 @@ function fileUrl(source, role) {
   return source.dir + entry.name;
 }
 
-export function hasRole(source, role) {
+function hasRole(source, role) {
   return source.manifest.files.some((file) => file?.role === role);
 }
 
-export function loadRatings(source) {
+function loadRatings(source) {
   return fetchJson(fileUrl(source, 'ratings'), 'default');
 }
 

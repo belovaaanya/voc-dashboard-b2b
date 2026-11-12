@@ -235,8 +235,8 @@ export function planDeviation(value, plan) {
   return status === null ? null : 0;
 }
 
-export const HEATMAP_CUTOFF_QUANTILE = 0.75;
-export const HEATMAP_CAP_QUANTILE = 0.95;
+const HEATMAP_CUTOFF_QUANTILE = 0.75;
+const HEATMAP_CAP_QUANTILE = 0.95;
 
 function quantile(sorted, p) {
   const index = (sorted.length - 1) * p;

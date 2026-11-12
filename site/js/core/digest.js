@@ -16,10 +16,10 @@ import { negativeBase, negativeShare } from './verbatim.js';
 import { buildTimeSeries } from './timeseries.js';
 
 /* Перекрёстная группа ДКО «Сбои / тех. проблемы» — урон стабильности (`categorygroup_cross_name`) */
-export const STABILITY_CROSS = 'сбои / тех. проблемы';
+const STABILITY_CROSS = 'сбои / тех. проблемы';
 /* Динамика — полгода, таблицы — квартал до выбранного месяца включительно */
-export const TREND_MONTHS = 6;
-export const TABLE_MONTHS = 3;
+const TREND_MONTHS = 6;
+const TABLE_MONTHS = 3;
 /* Вывод сегмента называет категории, доля негатива которых сдвинулась хотя бы на 1 п. п. */
 const NOTE_SHIFT = 0.01;
 const TOPIC_MIN_COMPLAINTS = 5;

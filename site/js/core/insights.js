@@ -21,7 +21,7 @@ export const MINOR = 'minor';
 export const UNMEASURED = 'unmeasured';
 
 /** С какого отклонения в σ изменение резкое, а не незначительное (`D-49`). */
-export const SHARP_DEVIATION = 2;
+const SHARP_DEVIATION = 2;
 
 /** Спад частотности разреза — оценки пропадают, рост — просто больше обращений (`D-49`). */
 const TONES = {
@@ -41,7 +41,7 @@ export function isVolumeRise(anomaly) {
   return anomalySubject(anomaly) === VOLUME_SUBJECT && anomaly.direction === ABOVE;
 }
 
-export function anomalySeverity({ metric, direction, value, deviation, planStatus }) {
+function anomalySeverity({ metric, direction, value, deviation, planStatus }) {
   if (metric === VOC_METRIC && direction === BELOW && planStatus === BELOW_PLAN) return CRITICAL;
   if (metric !== VOC_METRIC && value === 0) return VANISHED;
   if (deviation === null) return UNMEASURED;

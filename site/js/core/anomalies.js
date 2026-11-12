@@ -20,7 +20,7 @@ export const ANOMALY_BAND_WIDTH = Math.SQRT2;
 export const ANOMALY_MIN_WINDOW_VALUES = 2;
 
 export const VOC_METRIC = 'voc';
-export const FREQUENCY_METRIC = 'frequency';
+const FREQUENCY_METRIC = 'frequency';
 export const BELOW = 'below';
 export const ABOVE = 'above';
 

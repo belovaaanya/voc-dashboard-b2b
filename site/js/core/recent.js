@@ -1,5 +1,5 @@
 /* Несколько последних срезов на источник: возврат к открытому срезу (назад, снятый фильтр) не пересчитывается */
-export const RECENT_SLICES = 8;
+const RECENT_SLICES = 8;
 
 function remember(entries, key, compute, isValid, limit) {
   if (entries.has(key) && isValid(entries.get(key))) {

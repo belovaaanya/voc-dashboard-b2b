@@ -8,7 +8,7 @@ import { DIMENSIONS } from '../core/dimensions.js';
 import { versionRowKey } from '../core/antidrivers.js';
 import { isIsoDate } from '../core/dates.js';
 
-export const DRIVER_CUTS = ['trigger', 'product', 'app_version'];
+const DRIVER_CUTS = ['trigger', 'product', 'app_version'];
 const cuts = new Map(DIMENSIONS.map((dimension) => [dimension.key, dimension]));
 
 export function normalizeDriver(value) {
