@@ -22,26 +22,21 @@ function dateField(name, labelText, value) {
  * `scope` и `onReset` — только у local period: имя блока в подписях и возврат к общему периоду.
  * `align: 'end'` раскрывает popover влево — для контрола у правого края карточки.
  */
-export function periodPicker({ id, period, manifestPeriod, onChange, onReset = null, scope = null, itemClass, triggerClass, iconClass, align = 'start', onPreviewReady }) {
-  const item = element('div', itemClass);
-  const range = formatDateRange(period.from, period.to);
+function periodTrigger(period, scope, triggerClass, iconClass) {
   const trigger = element('button', triggerClass);
   trigger.type = 'button';
-  const rangeLabel = element('span', 'filters__control-label', range);
+  const rangeLabel = element('span', 'filters__control-label');
   trigger.append(rangeLabel, icon('calendar', iconClass));
-  trigger.setAttribute('aria-label', `${scope ? `Период блока «${scope}»` : 'Период'}: ${range}`);
-
-  const panel = element('div', align === 'end' ? 'control-popover glass control-popover--period control-popover--end' : 'control-popover glass control-popover--period');
-  panel.id = id;
-  panel.setAttribute('aria-label', scope ? `Выбор периода блока «${scope}»` : 'Выбор периода');
-  panel.append(element('h2', 'control-popover__title', 'Период'));
-
-  let close;
-  const choose = (next) => {
-    close();
-    onChange(next);
+  const show = ({ from, to }) => {
+    const range = formatDateRange(from, to);
+    rangeLabel.textContent = range;
+    trigger.setAttribute('aria-label', `${scope ? `Период блока «${scope}»` : 'Период'}: ${range}`);
   };
+  show(period);
+  return { trigger, show };
+}
 
+function presetButtons(period, manifestPeriod, choose) {
   const presets = element('div', 'control-popover__presets');
   for (const preset of PERIOD_PRESETS) {
     const button = element('button', 'control-popover__preset', presetLabel(preset.value, manifestPeriod));
@@ -52,32 +47,22 @@ export function periodPicker({ id, period, manifestPeriod, onChange, onReset = n
     button.addEventListener('click', () => choose(periodForPreset(preset.value, manifestPeriod)));
     presets.append(button);
   }
-  panel.append(presets);
+  return presets;
+}
 
+/* Свой диапазон: даты, ошибка проверки и «Применить»; «Как у дашборда» — только у local period */
+function customRangeForm(period, { choose, onReset, close }) {
   const form = element('form', 'control-popover__custom');
   form.append(element('h3', 'control-popover__subtitle', 'Свой диапазон'));
   const fields = element('div', 'control-popover__fields');
   const from = dateField('from', 'Начало', period.from);
   const to = dateField('to', 'Конец', period.to);
-  /* Preview таймлайна меняет представление и draft календаря, не URL и расчёт. */
-  onPreviewReady?.((next) => {
-    const label = formatDateRange(next.from, next.to);
-    rangeLabel.textContent = label;
-    trigger.setAttribute('aria-label', `${scope ? `Период блока «${scope}»` : 'Период'}: ${label}`);
-    from.input.value = next.from;
-    to.input.value = next.to;
-    [...presets.children].forEach((button, index) => {
-      button.setAttribute('aria-pressed', String(next.preset === PERIOD_PRESETS[index].value));
-    });
-  });
   fields.append(from.label, to.label);
   form.append(fields);
-
   const error = element('p', 'control-popover__error');
   error.setAttribute('role', 'alert');
   error.hidden = true;
   form.append(error);
-
   const actions = element('div', 'control-popover__actions');
   if (onReset) {
     const reset = element('button', 'control-popover__reset', 'Как у дашборда');
@@ -104,8 +89,34 @@ export function periodPicker({ id, period, manifestPeriod, onChange, onReset = n
       error.hidden = true;
     });
   }
-  panel.append(form);
+  return { form, from: from.input, to: to.input };
+}
 
+export function periodPicker({ id, period, manifestPeriod, onChange, onReset = null, scope = null, itemClass, triggerClass, iconClass, align = 'start', onPreviewReady }) {
+  const item = element('div', itemClass);
+  const { trigger, show } = periodTrigger(period, scope, triggerClass, iconClass);
+  const panel = element('div', align === 'end' ? 'control-popover glass control-popover--period control-popover--end' : 'control-popover glass control-popover--period');
+  panel.id = id;
+  panel.setAttribute('aria-label', scope ? `Выбор периода блока «${scope}»` : 'Выбор периода');
+  panel.append(element('h2', 'control-popover__title', 'Период'));
+
+  let close;
+  const choose = (next) => {
+    close();
+    onChange(next);
+  };
+  const presets = presetButtons(period, manifestPeriod, choose);
+  const custom = customRangeForm(period, { choose, onReset, close: () => close() });
+  /* Preview таймлайна меняет представление и draft календаря, не URL и расчёт. */
+  onPreviewReady?.((next) => {
+    show(next);
+    custom.from.value = next.from;
+    custom.to.value = next.to;
+    [...presets.children].forEach((button, index) => {
+      button.setAttribute('aria-pressed', String(next.preset === PERIOD_PRESETS[index].value));
+    });
+  });
+  panel.append(presets, custom.form);
   item.append(trigger, panel);
   close = bindPopover(item, trigger, panel);
   return item;
