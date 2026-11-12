@@ -1,6 +1,7 @@
 /** События «Календаря событий» (R-43 – R-45); методика — `docs/calc-core.md`, «События календаря». */
 
 import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, isWorkingDay, workingDays } from './anomalies.js';
+import { numberedVersionKey } from './antidrivers.js';
 import { earliestDate, shiftDay } from './dates.js';
 import { formatCompactDuration, plural } from './format.js';
 import { accidentId, incidentSpan, isRetailIncident } from './incident-events.js';
@@ -142,14 +143,8 @@ export function channelEvents(reference, { channel, period }) {
 */
 const NEW_SLICE_CUTS = [
   { dimension: 'trigger', values: (row) => [...new Set(row.operations ?? [])] },
-  { dimension: 'app_version', values: (row) => (versionKeyOf(row) ? [versionKeyOf(row)] : []) },
+  { dimension: 'app_version', values: (row) => { const key = numberedVersionKey(row); return key ? [key] : []; } },
 ];
-const OS_NAMES = new Map([['ios', 'iOS'], ['and', 'Android'], ['android', 'Android']]);
-function versionKeyOf(row) {
-  const os = OS_NAMES.get(String(row.device_os ?? '').trim().toLowerCase());
-  const version = String(row.app_version ?? '').trim();
-  return os && version ? `${os} ${version}` : null;
-}
 
 export function detectNewSlices({ rows, period }) {
   const start = earliestDate(rows);

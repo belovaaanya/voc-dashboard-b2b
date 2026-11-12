@@ -1,5 +1,6 @@
 import { breakdown } from './breakdown.js';
 import { categoryValues, ignoredCauseKey } from './analytical-causes.js';
+import { OS_ANDROID, OS_IOS, osCode, osName } from './dimensions.js';
 import { createLabels } from './labels.js';
 import { MARKS, voc } from './metrics.js';
 import { ABOVE_PLAN, BELOW_PLAN, planStatus } from './plan.js';
@@ -38,18 +39,15 @@ export const CATEGORY_CUT = { key: 'category', title: 'ДКО', fullTitle: 'Ка
 */
 export const VERSION_CHANNEL = 'АБМ';
 export const VERSION_CUT = { key: 'app_version', title: 'Версии', fullTitle: 'Версии приложения' };
-export const OS_IOS = 'ios';
-export const OS_ANDROID = 'and';
 export const NO_VERSION = 'Без версии';
 
-const VERSION_OS = new Map([['ios', OS_IOS], ['and', OS_ANDROID], ['android', OS_ANDROID]]);
 const VERSION_OS_ORDER = [OS_IOS, OS_ANDROID];
 
 const textOf = (value) => (typeof value === 'string' ? value.trim() : '');
 
 /** Код ОС без учёта регистра: выгрузка пишет его по-разному, а другая ОС не входит ни в iOS, ни в Android. */
 export function versionOs(row) {
-  return VERSION_OS.get(textOf(row.device_os).toLowerCase()) ?? null;
+  return osCode(row.device_os);
 }
 
 /* В старой сборке без поля поиск идёт по всем оценкам канала: ответ один на массив оценок, а блок перерисовывается часто */
@@ -75,6 +73,22 @@ export function versionOsChoices(rows) {
 /** Строка версии — номер как есть. J-135: схлопывания «без последней цифры» больше нет. */
 export function versionKey(version) {
   return textOf(version) || NO_VERSION;
+}
+
+/* J-128: строка версии — платформа и номер вместе: номера iOS и Android независимы и не склеиваются */
+export function versionRowKey(row) {
+  const os = versionOs(row);
+  return os ? `${osName(os)} ${versionKey(row.app_version)}` : null;
+}
+
+export function splitVersionKey(key) {
+  const space = key.indexOf(' ');
+  return space > 0 ? { os: key.slice(0, space), version: key.slice(space + 1) } : { os: null, version: key };
+}
+
+/** «Новый срез» календаря — только версия с номером: «Без версии» новой версией не бывает. */
+export function numberedVersionKey(row) {
+  return textOf(row.app_version) ? versionRowKey(row) : null;
 }
 
 /* J-38: режима «Без подсветки» нет ни в одном разрезе; первый режим разреза — по умолчанию */

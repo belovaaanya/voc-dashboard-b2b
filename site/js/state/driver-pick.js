@@ -4,8 +4,8 @@
   Это не фильтр шапки: график, календарь и сами антидрайверы его не учитывают. Живёт в URL (D-31),
   смена канала его снимает.
 */
-import { DIMENSIONS, osName } from '../core/dimensions.js';
-import { versionKey, versionOs } from '../core/antidrivers.js';
+import { DIMENSIONS } from '../core/dimensions.js';
+import { versionRowKey } from '../core/antidrivers.js';
 import { isIsoDate } from '../core/dates.js';
 
 export const DRIVER_CUTS = ['trigger', 'product', 'app_version'];
@@ -19,17 +19,6 @@ export function normalizeDriver(value) {
     driver.to = value.to;
   }
   return driver;
-}
-
-/* J-128: строка версии — платформа и номер вместе: номера iOS и Android независимы и не склеиваются */
-export function versionRowKey(row) {
-  const os = versionOs(row);
-  return os ? `${osName(os)} ${versionKey(row.app_version)}` : null;
-}
-
-export function splitVersionKey(key) {
-  const space = key.indexOf(' ');
-  return space > 0 ? { os: key.slice(0, space), version: key.slice(space + 1) } : { os: null, version: key };
 }
 
 /** Оценка с выбранным элементом; у ячейки — ещё и внутри её интервала. */

@@ -12,11 +12,13 @@ import {
   isBlankCell,
   frequentElements,
   offersVersions,
+  splitVersionKey,
+  versionRowKey,
   VERSION_CUT,
   versionOs,
   versionOsChoices,
 } from '../core/antidrivers.js';
-import { normalizeDriver, splitVersionKey, versionRowKey } from '../state/driver-pick.js';
+import { normalizeDriver } from '../state/driver-pick.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { DIMENSIONS, osName } from '../core/dimensions.js';
 import { element, withOverflowTitle } from '../ui/dom.js';

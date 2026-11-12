@@ -29,11 +29,19 @@ function viaReference(row, reference, field) {
 }
 
 /* Коды выгрузки — подписями без учёта регистра (J-112), неизвестная ОС локальной выгрузки — исходным текстом (D-58) */
-const OS_NAMES = new Map([['and', 'Android'], ['android', 'Android'], ['ios', 'iOS']]);
+export const OS_IOS = 'ios';
+export const OS_ANDROID = 'and';
+const OS_CODES = new Map([['ios', OS_IOS], ['and', OS_ANDROID], ['android', OS_ANDROID]]);
+const OS_TITLES = new Map([[OS_IOS, 'iOS'], [OS_ANDROID, 'Android']]);
+
+/** Код iOS или Android; другая ОС — `null`. */
+export function osCode(value) {
+  return typeof value === 'string' ? OS_CODES.get(value.trim().toLowerCase()) ?? null : null;
+}
 
 export function osName(code) {
   const text = typeof code === 'string' ? code.trim() : '';
-  return text ? OS_NAMES.get(text.toLowerCase()) ?? text : null;
+  return text ? OS_TITLES.get(osCode(text)) ?? text : null;
 }
 
 /* Подпись измерения в тексте события; «Триггер», а не «операция»: так измерение называется в шапке (`D-14`) */
