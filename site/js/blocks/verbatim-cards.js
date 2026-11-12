@@ -11,7 +11,7 @@ import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
 import { sideToggle } from '../components/side-toggle.js';
 import { buildTimeSeries } from '../core/timeseries.js';
-import { FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, negativeShare } from '../core/verbatim.js';
+import { FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -202,8 +202,11 @@ function segmentColumns(cards) {
 }
 
 const formatNegative = (value) => formatShare(value * 100);
-/* В пунктах VOC — доля × (5 − VOC среза): на сколько вырос бы VOC без этих жалоб */
-const pointsCaption = (share, base) => (share === null || !base ? '' : `VOC без этих жалоб — выше примерно на ${formatNumber(roundImpact(share * base.gap), 3)}`);
+/* В пунктах VOC — урон доли: на сколько вырос бы VOC без этих жалоб */
+const pointsCaption = (share, base) => {
+  const damage = damageOf(share, base);
+  return damage === null ? '' : `VOC без этих жалоб — выше примерно на ${formatNumber(roundImpact(damage), 3)}`;
+};
 /* J-128: пустое значение — серым прочерком, а не цветом числа */
 function valueCell(text, className = 'problem-table__count') {
   return text === null ? element('td', `${className} problem-table__none`, '—') : element('td', className, text);
@@ -226,7 +229,7 @@ export function stepValue(bucket, positive, gap, metric = selectedDynamics) {
   /* J-150: в режиме «Урон и жалобы» значение шага для подсветки и сравнения — урон */
   if (metric === 'both') return stepValue(bucket, positive, gap, 'damage');
   if (positive || bucket.negativeShare === null) return null;
-  return metric === 'share' ? bucket.negativeShare : bucket.negativeShare * gap;
+  return metric === 'share' ? bucket.negativeShare : damageOf(bucket.negativeShare, { gap });
 }
 const stepText = (value, metric = selectedDynamics) => {
   if (value === null) return null;
@@ -288,7 +291,7 @@ function problemRow(item, { columns, selected, onSelect, base }) {
   button.setAttribute('aria-pressed', String(selected));
   button.setAttribute('aria-controls', FEED_ID);
   const few = item.count < FEW_COMPLAINTS;
-  const damage = item.negativeShare === null || !base ? null : item.negativeShare * base.gap;
+  const damage = damageOf(item.negativeShare, base);
   const shareText = damage === null ? '' : `, урон ${formatImpact(-roundImpact(damage))}`;
   /* J-132: значения нет в прошлом периоде — «было —» без стрелки, а не «было 0» с ростом */
   const absent = item.previousCount === 0;
@@ -540,9 +543,9 @@ export function renderVerbatimCards(block, context) {
   const byGroup = (left, right) => (groupRank.get(left.group) ?? 0) - (groupRank.get(right.group) ?? 0);
   const base = cards.negative?.base ?? null;
   /* J-142: порядок — по главной метрике разреза: у ДКО — по урону, у ФО и проблематики — по жалобам */
-  const damageOf = (item) => (item.negativeShare === null || !base ? -1 : item.negativeShare * base.gap);
+  const rankDamage = (item) => damageOf(item.negativeShare, base) ?? -1;
   const complaintCards = cards.filter((item) => !item.positive);
-  if (selectedCut === 'categoryPair') complaintCards.sort((left, right) => damageOf(right) - damageOf(left) || right.count - left.count);
+  if (selectedCut === 'categoryPair') complaintCards.sort((left, right) => rankDamage(right) - rankDamage(left) || right.count - left.count);
   const praise = cards.filter((item) => item.positive);
   /* Похвала — после жалоб: без списка групп слева иначе её не найти */
   const ordered = () => (selectedOrder === 'group'
