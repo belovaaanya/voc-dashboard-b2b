@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { installFakeDocument, readableText } from './fake-dom.js';
 
 installFakeDocument();
-const { stateText } = await import('../site/js/shell/block.js');
+const { stateText } = await import('../site/js/components/status-panel.js');
 const { methodologyItems } = await import('../site/js/core/methodology.js');
 const { MINIMUM_RATINGS } = await import('../site/js/core/sufficiency.js');
 const { MIN_EVENT_RATINGS } = await import('../site/js/core/anomalies.js');

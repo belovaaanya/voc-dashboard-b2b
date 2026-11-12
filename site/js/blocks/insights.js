@@ -4,7 +4,7 @@ import {
 } from '../core/anomalies.js';
 import { latestDate } from '../core/dates.js';
 import { selectionDays } from '../state/chart-selection.js';
-import { EMPTY, stateText } from '../shell/block.js';
+import { EMPTY } from '../shell/block.js';
 import { calendarAnomalies, hasEvaluatedSlice } from '../core/calendar-analysis.js';
 import { CRITICAL_DROP_MIN_WINDOW_RATINGS } from '../core/critical-drop.js';
 import { accidentColor } from '../core/incident-events.js';
@@ -23,6 +23,7 @@ import {
 import { signTone } from '../components/delta.js';
 import { chipContent, focusChip } from '../components/focus-chip.js';
 import { statusDot } from '../components/status-dot.js';
+import { statusPanel } from '../components/status-panel.js';
 import { tag } from '../components/tag.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -302,15 +303,15 @@ export function noDayEventsText(context) {
     : 'В этот день VOC не упал значимо к предыдущим 10 календарным дням, раскаток и аварий нет.'];
 }
 
+const resetAction = (text, onClick) => ({ className: 'insight-search__reset', text, onClick });
+
 function noDayEvents(context) {
   const [title, detail] = noDayEventsText(context);
-  const state = element('div', 'insight-unavailable');
-  state.setAttribute('role', 'status');
-  const reset = element('button', 'insight-search__reset', 'Сбросить дату');
-  reset.type = 'button';
-  reset.addEventListener('click', () => context.setState({ ...context.state, focus: null, days: [], detailEvent: null }));
-  state.append(stateText('title', title), stateText('detail', detail), reset);
-  return state;
+  return statusPanel('insight-unavailable', {
+    title,
+    detail,
+    action: resetAction('Сбросить дату', () => context.setState({ ...context.state, focus: null, days: [], detailEvent: null })),
+  });
 }
 
 /** При выбранной дате календарь показывает её события и серии, которые её покрывают (R-41, R-44); индекс строки — в полном списке. */
@@ -330,10 +331,7 @@ export function noEventsText(context) {
 
 function noEvents(context) {
   const [title, detail] = noEventsText(context);
-  const state = element('div', 'insight-unavailable');
-  state.setAttribute('role', 'status');
-  state.append(stateText('title', title), stateText('detail', detail));
-  return state;
+  return statusPanel('insight-unavailable', { title, detail });
 }
 
 /* «ммб» находит «ММБ», «платежи» — «Платёж висит»: без регистра и различия е/ё */
@@ -366,23 +364,19 @@ function searchField(block, onInput) {
 }
 
 function noChosenKinds(onReset) {
-  const state = element('div', 'insight-unavailable');
-  state.setAttribute('role', 'status');
-  const reset = element('button', 'insight-search__reset', 'Показать все события');
-  reset.type = 'button';
-  reset.addEventListener('click', onReset);
-  state.append(stateText('title', 'Нет событий выбранных типов'), stateText('detail', 'Снимите выбор типа или выберите другой.'), reset);
-  return state;
+  return statusPanel('insight-unavailable', {
+    title: 'Нет событий выбранных типов',
+    detail: 'Снимите выбор типа или выберите другой.',
+    action: resetAction('Показать все события', onReset),
+  });
 }
 
 function nothingFound(query, onReset) {
-  const state = element('div', 'insight-unavailable');
-  state.setAttribute('role', 'status');
-  const reset = element('button', 'insight-search__reset', 'Сбросить поиск');
-  reset.type = 'button';
-  reset.addEventListener('click', onReset);
-  state.append(stateText('title', 'Ничего не найдено'), stateText('detail', `По запросу ${quoted(query.trim())} событий нет.`), reset);
-  return state;
+  return statusPanel('insight-unavailable', {
+    title: 'Ничего не найдено',
+    detail: `По запросу ${quoted(query.trim())} событий нет.`,
+    action: resetAction('Сбросить поиск', onReset),
+  });
 }
 
 function daysChip(context) {
@@ -437,10 +431,7 @@ export function renderInsights(block, context) {
     }
     if (days.length && ofDay.length === 0) {
       if (context.state.days?.length) {
-        const empty = element('div', 'insight-unavailable');
-        empty.setAttribute('role', 'status');
-        empty.append(stateText('title', 'За выбранные дни событий нет'), daysChip(context));
-        listHost.replaceChildren(empty);
+        listHost.replaceChildren(statusPanel('insight-unavailable', { title: 'За выбранные дни событий нет', extra: [daysChip(context)] }));
       } else listHost.replaceChildren(noDayEvents(context));
       return;
     }

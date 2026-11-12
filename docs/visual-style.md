@@ -164,6 +164,7 @@
 | --- | --- | --- |
 | шапка карточки: заголовок, период, табы, действия, метка AI | `setHead` / `createBlock` | `js/shell/block.js` |
 | служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` |
+| пусто внутри блока и почему, с действием, которое снимает причину | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`) | `js/components/status-panel.js` |
 | переключатель вариантов (табы, разрезы, гранулярность, каналы) | `segmented` `sm` / `lg` | `js/components/segmented.js` |
 | изменение числа | `delta` (стрелка или треугольник, тон по смыслу роста) | `js/components/delta.js` |
 | статус в шапке | `statusDot` | `js/components/status-dot.js` |

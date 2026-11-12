@@ -4,8 +4,8 @@ import { dateRange, selectionDays, toggleDays } from '../state/chart-selection.j
 import { areaPaths, chartDomain, planZoneStops, countAxis, curveSamples, damageAxis, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../core/chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
+import { stateText } from '../components/status-panel.js';
 import { element, svgNode } from '../ui/dom.js';
-import { stateText } from '../shell/block.js';
 import { formatCount, formatDate, formatDateRange, formatDayRange, formatDelta, formatInterval, formatRatings, formatVoc } from '../core/format.js';
 import { comparedPeriod } from '../core/period.js';
 import { dynamicsSheets, exportFileName } from '../core/export.js';

@@ -1,4 +1,4 @@
-import { EMPTY, ERROR, LOADING, stateText } from '../shell/block.js';
+import { EMPTY, ERROR, LOADING } from '../shell/block.js';
 import { delta } from '../components/delta.js';
 import { driverChip } from '../components/driver-chip.js';
 import { icon } from '../ui/icons.js';
@@ -10,6 +10,7 @@ import { roundImpact } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
 import { sideToggle } from '../components/side-toggle.js';
+import { statusPanel } from '../components/status-panel.js';
 import { buildTimeSeries } from '../core/timeseries.js';
 import { FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
 
@@ -489,12 +490,7 @@ function skeleton() {
   return content;
 }
 
-function unavailable(message, detail) {
-  const state = element('div', 'verbatim-unavailable');
-  state.setAttribute('role', 'status');
-  state.append(stateText('title', message), stateText('detail', detail));
-  return state;
-}
+const unavailable = (title, detail) => statusPanel('verbatim-unavailable', { title, detail });
 
 export function renderVerbatimCards(block, context) {
   /* J-146: перерисовка (переключатели, выбор) не сбрасывает горизонтальную прокрутку таблицы */

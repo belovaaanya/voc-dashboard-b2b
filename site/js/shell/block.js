@@ -10,6 +10,7 @@ import { element, withFullLabel } from '../ui/dom.js';
 import { bindShortWords, formatDateRange } from '../core/format.js';
 import { icon, withStars } from '../ui/icons.js';
 import { periodPicker } from '../components/period-picker.js';
+import { stateText } from '../components/status-panel.js';
 
 export const LOADING = 'loading';
 export const EMPTY = 'empty';
@@ -66,11 +67,6 @@ function renderState(state, detail, compact = false) {
   wrap.append(stateText('title', texts.title));
   if (detailText) wrap.append(stateText('detail', detailText));
   return wrap;
-}
-
-/* J-43: строка служебного состояния — без висячего предлога, как заголовок (typography §5) */
-export function stateText(kind, text) {
-  return element('p', `state__${kind}`, bindShortWords(text));
 }
 
 /* Генерированное содержимое помечается, посчитанное — нет (D-33) */

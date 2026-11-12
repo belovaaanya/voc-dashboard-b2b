@@ -1,4 +1,4 @@
-import { EMPTY, stateText } from '../shell/block.js';
+import { EMPTY } from '../shell/block.js';
 import { antidriverSheets, exportFileName } from '../core/export.js';
 import { downloadAction } from '../ui/download.js';
 import {
@@ -28,6 +28,7 @@ import { withFilter } from '../state/url-state.js';
 import { planFor } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
+import { statusPanel } from '../components/status-panel.js';
 import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
 
 /* J-31: дирекция скрыта. J-128: `ДКО` переехал в «Топ проблем» — у всех разрезов одни режимы «План» и «Урон» */
@@ -476,23 +477,17 @@ function heatmapView(context, sections, rerender, cutTabs, lead) {
 }
 
 function noVersionOs() {
-  const state = element('div', 'antidriver-unavailable');
-  state.setAttribute('role', 'status');
-  state.append(
-    stateText('title', 'Нет оценок iOS и Android'),
-    stateText('detail', 'Версии показываются только для iOS и Android, а в срезе таких оценок нет.'),
-  );
-  return state;
+  return statusPanel('antidriver-unavailable', {
+    title: 'Нет оценок iOS и Android',
+    detail: 'Версии показываются только для iOS и Android, а в срезе таких оценок нет.',
+  });
 }
 
 function noElements() {
-  const state = element('div', 'antidriver-unavailable');
-  state.setAttribute('role', 'status');
-  state.append(
-    stateText('title', 'Нет элементов для анализа'),
-    stateText('detail', 'В выбранном разрезе нет учитываемых элементов.'),
-  );
-  return state;
+  return statusPanel('antidriver-unavailable', {
+    title: 'Нет элементов для анализа',
+    detail: 'В выбранном разрезе нет учитываемых элементов.',
+  });
 }
 
 /* Кнопки «Показать ещё» и «Скрыть» порции строк; горизонтальная прокрутка карты сохраняется */

@@ -1,0 +1,39 @@
+/** J-182: одна панель «здесь пусто и почему» на календарь событий, антидрайверы и прямую речь (components/status-panel.js). */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { installFakeDocument } from './fake-dom.js';
+import { statusPanel } from '../site/js/components/status-panel.js';
+
+installFakeDocument();
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('SP-1 role=status, заголовок и пояснение; без пояснения — только заголовок', () => {
+  const panel = statusPanel('verbatim-unavailable', { title: 'Нет данных', detail: 'Измените период.' });
+  assert.equal(panel.getAttribute('role'), 'status');
+  assert.equal(panel.attributes.class, 'verbatim-unavailable');
+  assert.equal(panel.querySelector('.state__title').textContent, 'Нет данных');
+  assert.equal(panel.querySelector('.state__detail').textContent, 'Измените период.');
+  assert.equal(statusPanel('x', { title: 'T' }).querySelector('.state__detail'), null);
+});
+
+test('SP-2 действие — кнопка type=button после текста; свои узлы идут последними', () => {
+  let clicks = 0;
+  const chip = document.createElement('span');
+  const panel = statusPanel('insight-unavailable', { title: 'T', detail: 'D', action: { className: 'insight-search__reset', text: 'Сбросить', onClick: () => { clicks += 1; } }, extra: [chip] });
+  const button = panel.querySelector('.insight-search__reset');
+  assert.equal(button.type, 'button');
+  assert.equal(button.textContent, 'Сбросить');
+  button.dispatch('click');
+  assert.equal(clicks, 1);
+  assert.equal(panel.lastElementChild, chip);
+});
+
+test('SP-3 панель собирается в одном модуле: в блоках нет своих role=status с state__title', () => {
+  for (const path of ['site/js/blocks/insights.js', 'site/js/blocks/antidrivers.js', 'site/js/blocks/verbatim-cards.js']) {
+    const source = read(path);
+    assert.match(source, /statusPanel\(/, path);
+    assert.doesNotMatch(source, /element\('div', '(insight|antidriver|verbatim)-unavailable'\)/, path);
+  }
+  assert.match(read('site/js/components/status-panel.js'), /setAttribute\('role', 'status'\)/, 'positive control');
+});

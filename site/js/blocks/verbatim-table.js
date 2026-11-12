@@ -1,4 +1,4 @@
-import { EMPTY, ERROR, LOADING, stateText } from '../shell/block.js';
+import { EMPTY, ERROR, LOADING } from '../shell/block.js';
 import { detailEventChip } from '../components/detail-event-chip.js';
 import { driverChip } from '../components/driver-chip.js';
 import { driverRows } from '../state/driver-pick.js';
@@ -10,6 +10,7 @@ import { detailRows } from '../state/detail-event.js';
 import { formatCount, formatDate, quoted } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { filterPopover } from '../components/filter-popover.js';
+import { stateText } from '../components/status-panel.js';
 import {
   buildVerbatimRows,
   filterVerbatimRows,
