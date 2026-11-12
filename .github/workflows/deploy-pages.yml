@@ -1,6 +1,6 @@
 name: Deploy to GitHub Pages
 
-# Pages публикуется только из main и только после зелёных check и guards.
+# Pages публикуется только из main после зелёных check и guards и только при vars.PAGES_ENABLED == 'true'.
 on:
   push:
     branches: [main]
@@ -98,7 +98,7 @@ jobs:
 
   build:
     needs: [check, guards]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -124,7 +124,7 @@ jobs:
   # Отдельный job: шаг deploy в том же job, что и загрузка, не находил только что загруженный артефакт
   deploy:
     needs: [check, guards, build]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.PAGES_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write

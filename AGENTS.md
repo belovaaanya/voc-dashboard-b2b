@@ -53,7 +53,8 @@ Job `check` workflow `deploy-pages.yml` на каждом pull request и push �
 `docs/change-log.md` (`tools/check_docs_touch.py`). Без смены поведения метка
 `[no-doc]` ставится только в сообщении коммита: описание pull request не
 считается, после merge-коммита в `main` его нет. Pages публикуется только из
-`main` и только после зелёных `check` и `guards`. Новая проверка добавляется
+`main`, только после зелёных `check` и `guards` и только если переменная репозитория
+`PAGES_ENABLED` равна `true` (пока Pages выключен, `build` и `deploy` пропускаются). Новая проверка добавляется
 сюда и в `check`.
 
 Правка расчётов или `main.js` — замер `node tools/perf_bench.mjs` до и после
