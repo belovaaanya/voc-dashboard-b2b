@@ -27,7 +27,7 @@ function recordFor(plans, channel, segment, from, to) {
   ) ?? null;
 }
 
-/* План ведётся на канал; параметры segment и filters не меняют выбор записи (J-14). */
+/* План ведётся на канал: сегмент и фильтры выбор записи не меняют (J-14) */
 export function planFor(plans, { channel, from, to } = {}) {
   if (!Array.isArray(plans) || !channel || !from || !to) return null;
   return recordFor(plans, channel, null, from, to);

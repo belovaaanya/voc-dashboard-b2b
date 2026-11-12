@@ -117,7 +117,6 @@ function afterPaint(callback) {
   else setTimeout(callback, 0);
 }
 
-/* Шапка закреплена: прокрутка к фокусу оставляет цель под ней, если не отступить на её высоту */
 /* Local period из URL правится руками: вывернутый диапазон гасит только его, а не весь дашборд */
 function resolveLocalPeriods(requested, manifestPeriod) {
   const periods = {};
@@ -133,6 +132,7 @@ function resolveLocalPeriods(requested, manifestPeriod) {
   return periods;
 }
 
+/* Шапка закреплена: прокрутка к фокусу оставляет цель под ней, если не отступить на её высоту */
 function keepScrollClearOfHeader(header) {
   const sync = () => document.documentElement.style.setProperty('--header-height', `${header.offsetHeight}px`);
   new ResizeObserver(sync).observe(header);
@@ -176,16 +176,16 @@ function main() {
     metrics: document.getElementById('metrics'),
     'rail-top': document.getElementById('rail-top'),
     nav: document.getElementById('side-nav'),
-      main: document.getElementById('main'),
-      'rail-main': document.getElementById('rail-main'),
-      drivers: document.getElementById('drivers'),
-      problems: document.getElementById('problems'),
-      full: document.getElementById('full'),
-      'digest-top': document.getElementById('digest-top'),
-      'digest-segments': document.getElementById('digest-segments'),
-      'digest-dko': document.getElementById('digest-dko'),
-      'digest-side': document.getElementById('digest-side'),
-      roles: document.getElementById('roles'),
+    main: document.getElementById('main'),
+    'rail-main': document.getElementById('rail-main'),
+    drivers: document.getElementById('drivers'),
+    problems: document.getElementById('problems'),
+    full: document.getElementById('full'),
+    'digest-top': document.getElementById('digest-top'),
+    'digest-segments': document.getElementById('digest-segments'),
+    'digest-dko': document.getElementById('digest-dko'),
+    'digest-side': document.getElementById('digest-side'),
+    roles: document.getElementById('roles'),
   };
   keepScrollClearOfHeader(hosts.header);
 

@@ -59,10 +59,7 @@ function render(block, context, index) {
   }
 
   const delta = vocDelta(rows, previous);
-  const plan = planFor(context.reference?.plan, {
-    channel: state.channel, segment: code,
-    from: context.period?.from, to: context.period?.to, filters: state.filters,
-  });
+  const plan = planFor(context.reference?.plan, { channel: state.channel, from: context.period?.from, to: context.period?.to });
   block.setHead({ note: planDotNode(voc(rows), plan) });
   setGlow(block, planGlow(voc(rows), plan));
 
