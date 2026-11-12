@@ -14,7 +14,6 @@ const cuts = new Map(DIMENSIONS.map((dimension) => [dimension.key, dimension]));
 export function normalizeDriver(value) {
   if (!value || !DRIVER_CUTS.includes(value.cut) || typeof value.key !== 'string' || !value.key.trim()) return null;
   const driver = { cut: value.cut, key: value.key };
-  if (value.cut === 'app_version' && (value.collapsed === true || value.collapsed === '1')) driver.collapsed = true;
   if (ISO_DATE.test(value.from ?? '') && ISO_DATE.test(value.to ?? '') && value.from <= value.to) {
     driver.from = value.from;
     driver.to = value.to;
@@ -23,9 +22,9 @@ export function normalizeDriver(value) {
 }
 
 /* J-128: строка версии — платформа и номер вместе: номера iOS и Android независимы и не склеиваются */
-export function versionRowKey(row, collapsed = false) {
+export function versionRowKey(row) {
   const os = versionOs(row);
-  return os ? `${osName(os)} ${versionKey(row.app_version, collapsed)}` : null;
+  return os ? `${osName(os)} ${versionKey(row.app_version)}` : null;
 }
 
 export function splitVersionKey(key) {
@@ -42,7 +41,7 @@ export function sameDriver(left, right) {
 /** Оценка с выбранным элементом; у ячейки — ещё и внутри её интервала. */
 export function driverMatches(row, driver, reference) {
   if (driver.from && (row.appeal_date < driver.from || row.appeal_date > driver.to)) return false;
-  if (driver.cut === 'app_version') return versionRowKey(row, driver.collapsed) === driver.key;
+  if (driver.cut === 'app_version') return versionRowKey(row) === driver.key;
   return cuts.get(driver.cut).values(row, reference).includes(driver.key);
 }
 

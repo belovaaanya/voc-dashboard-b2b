@@ -290,3 +290,25 @@ test('J-133 доля топа — от кейсов с обратной связ
   ], 'жалоб — все оценки с меткой, доля — только кейсы базы; «Не приходит код» без комментария клиента — без карточки, но в базе');
   assert.equal(buildProblemCards([], [current[5]], period, text)[0].currentShare, null, 'база пуста — доли нет, а не 100 %');
 });
+
+test('J-140 «Когда чаще» SHOULD find a date spike and a part of the month, not only weekdays', () => {
+  const june = { from: '2026-06-01', to: '2026-06-30' };
+  const days = Array.from({ length: 30 }, (_, index) => `2026-06-${String(index + 1).padStart(2, '0')}`);
+  /* Фон: по 10 оценок в день без проблемы */
+  const background = days.flatMap((date) => Array.from({ length: 10 }, (_, index) => row(`B${date}${index}`, date, null)));
+  /* Пик: 15 жалоб 10.06 и по одной в другие дни начала месяца */
+  const spike = [
+    ...Array.from({ length: 15 }, (_, index) => row(`S${index}`, '2026-06-10', 'Платёж завис', 1)),
+    ...days.slice(0, 9).map((date) => row(`E${date}`, date, 'Платёж завис', 1)),
+  ];
+  /* Цикл: по 2 жалобы каждый день конца месяца */
+  const cycle = days.slice(20).flatMap((date) => [0, 1].map((index) => row(`C${date}${index}`, date, 'Код не приходит', 2)));
+  const rows = [...background, ...spike, ...cycle];
+  const text = verbatim(...rows.filter(({ problem }) => problem).map(({ voc_ccode: id }) => [id, 'Отзыв']));
+  const cards = buildProblemCards([], rows, june, text, 'frequent', { limit: 10 });
+  const peak = (key) => cards.find((card) => card.key === key).peak;
+  assert.match(peak('Платёж завис').label, /пик 10\.06/);
+  assert.match(peak('Платёж завис').title, /в [\d,]+ раза выше обычной/);
+  assert.match(peak('Код не приходит').label, /чаще в конце месяца/);
+  assert.doesNotMatch(peak('Код не приходит').label, /пик/, 'ровный поток без всплеска даты');
+});

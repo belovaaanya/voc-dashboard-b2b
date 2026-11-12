@@ -8,8 +8,8 @@
 
 .distribution-row {
   display: grid;
-  /* J-130: оценка, полоса, число с долей, изменение доли */
-  grid-template-columns: var(--space-6) minmax(0, 1fr) auto var(--distribution-change-width);
+  /* J-130: оценка, полоса, число, доля. J-137: колонки изменения доли нет. J-145: ширина числа и доли общая для строк — колонки ровные */
+  grid-template-columns: var(--space-6) minmax(0, 1fr) var(--distribution-count-width) var(--distribution-percent-width);
   align-items: center;
   gap: var(--space-2);
   min-height: var(--space-4);
@@ -77,13 +77,14 @@
   justify-content: space-between;
 }
 
-/* J-130: изменение доли к прошлому периоду — справа, числа по правому краю */
-.distribution-row__change {
-  justify-self: end;
+/* J-137: доля в скобках — тише числа оценок */
+.distribution-row__percent {
+  color: var(--color-text-tertiary);
   font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.distribution-row__change--none {
-  color: var(--color-text-tertiary);
+.distribution-row__share {
+  font-variant-numeric: tabular-nums;
 }

@@ -59,7 +59,7 @@ test('J-15 антидрайверы: все строки разреза, а не
   const sheets = antidriverSheets(context({}, '2026-05-02'), { columns: days, rows }, {
     cut: 'Триггеры', cutKey: 'trigger', scale: 'day', extra: [['Выбранная дата', '02.05.26']],
   });
-  assert.deepEqual(sheets.map(({ name }) => name), ['Параметры', 'VOC', 'Оценки', 'Урон']);
+  assert.deepEqual(sheets.map(({ name }) => name), ['Параметры', 'VOC', 'Оценки', 'Урон', 'Влияние']);
   assert.deepEqual(sheets[0].rows.slice(-3), [['Разрез', 'Триггеры'], ['Гранулярность', 'Дни'], ['Выбранная дата', '02.05.26']]);
   assert.deepEqual(sheets[1].rows[0], ['Элемент', '01.05.26', '02.05.26', '03.05.26']);
   assert.deepEqual(values(sheets[1]), [['Платежи', 4.12, 4.12, null], ['Выписка', 5.12, 5.12, null]]);

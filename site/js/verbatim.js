@@ -4,6 +4,7 @@ import { osName } from './dimensions.js';
 import { createLabels } from './labels.js';
 import { CATEGORY_CUT } from './antidrivers.js';
 import { voc } from './metrics.js';
+import { formatNumber } from './format.js';
 
 export function validateVerbatim(verbatim) {
   if (!verbatim || typeof verbatim !== 'object' || Array.isArray(verbatim)) {
@@ -172,7 +173,7 @@ const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
 const WEEKEND = new Set([0, 6]);
 const WEEKDAY_NAMES = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 /* J-114: «когда чаще» — допущение без требования заказчика: от 20 жалоб, перекос в 1,5 раза и от 5 жалоб в дне */
-export const PEAK_RULE = { minComplaints: 20, ratio: 1.5, minInGroup: 5 };
+export const PEAK_RULE = { minComplaints: 20, ratio: 1.5, minInGroup: 5, dateRatio: 2 };
 
 function weekdayCounts(rows) {
   const counts = Array(7).fill(0);
@@ -180,28 +181,70 @@ function weekdayCounts(rows) {
   return counts;
 }
 
+/* J-140: оценки и жалобы по датам и по частям месяца — для пика в конкретные числа и цикличности внутри месяца */
+function dateCounts(rows) {
+  const counts = new Map();
+  for (const row of rows) counts.set(row.appeal_date, (counts.get(row.appeal_date) ?? 0) + 1);
+  return counts;
+}
+const MONTH_PARTS = [
+  { label: 'в начале месяца', title: '1–10 число', test: (day) => day <= 10 },
+  { label: 'в середине месяца', title: '11–20 число', test: (day) => day > 10 && day <= 20 },
+  { label: 'в конце месяца', title: 'с 21 числа', test: (day) => day > 20 },
+];
+const monthPartOf = (date) => MONTH_PARTS.findIndex(({ test }) => test(Number(date.slice(8, 10))));
+const dayMonth = (date) => `${date.slice(8, 10)}.${date.slice(5, 7)}`;
+
 /**
- * Когда у проблемы жалоб больше обычного: доля жалоб среди всех оценок дня недели против той же доли
- * по всему срезу. Объём оценок в разные дни разный, поэтому сравнивается доля, а не число жалоб.
+ * Когда у проблемы жалоб больше обычного: доля жалоб среди всех оценок дня, дня недели или части месяца против той
+ * же доли по всему срезу. Объём оценок в разные дни разный, поэтому сравнивается доля, а не число жалоб.
+ * J-140: кроме дней недели — пик в конкретную дату (скученность: доля в 2 раза выше обычной) и часть месяца
+ * (начало, середина, конец — цикличность по числам). Показываются до двух самых сильных закономерностей.
+ * Времени оценки в выгрузке нет, поэтому времени суток здесь нет
  */
-function peakOf(rows, weekdays) {
+function peakOf(rows, { weekdays, dates }) {
   if (rows.length < PEAK_RULE.minComplaints) return { kind: 'few', label: 'мало жалоб' };
-  const complaints = weekdayCounts(rows);
   const total = weekdays.reduce((sum, value) => sum + value, 0);
   const base = rows.length / total;
-  const rate = (days) => {
-    const hits = days.reduce((sum, day) => sum + complaints[day], 0);
-    const all = days.reduce((sum, day) => sum + weekdays[day], 0);
-    return { hits, ratio: all ? hits / all / base : 0 };
-  };
-  const weekend = rate([0, 6]);
-  const workdays = rate([1, 2, 3, 4, 5]);
-  if (weekend.hits >= PEAK_RULE.minInGroup && weekend.ratio >= PEAK_RULE.ratio) return { kind: 'weekend', label: 'чаще в выходные' };
-  const [day, best] = [0, 1, 2, 3, 4, 5, 6].map((day) => [day, rate([day])])
+  const complaints = weekdayCounts(rows);
+  const rate = (hits, all) => ({ hits, ratio: all ? hits / all / base : 0 });
+  const sum = (list, days) => days.reduce((acc, day) => acc + list[day], 0);
+  const found = [];
+
+  const weekend = rate(sum(complaints, [0, 6]), sum(weekdays, [0, 6]));
+  const workdays = rate(sum(complaints, [1, 2, 3, 4, 5]), sum(weekdays, [1, 2, 3, 4, 5]));
+  const [day, best] = [0, 1, 2, 3, 4, 5, 6].map((index) => [index, rate(complaints[index], weekdays[index])])
     .sort((left, right) => right[1].ratio - left[1].ratio || left[0] - right[0])[0];
-  if (best.hits >= PEAK_RULE.minInGroup && best.ratio >= PEAK_RULE.ratio) return { kind: 'weekday', label: `чаще по ${WEEKDAY_NAMES[day]}` };
-  if (workdays.hits >= PEAK_RULE.minInGroup && weekend.ratio <= 1 / PEAK_RULE.ratio && !WEEKEND.has(day)) return { kind: 'workdays', label: 'чаще в будни' };
-  return { kind: 'none', label: 'нет закономерности' };
+  if (weekend.hits >= PEAK_RULE.minInGroup && weekend.ratio >= PEAK_RULE.ratio) found.push({ kind: 'weekend', label: 'чаще в выходные', ratio: weekend.ratio });
+  else if (best.hits >= PEAK_RULE.minInGroup && best.ratio >= PEAK_RULE.ratio) found.push({ kind: 'weekday', label: `чаще по ${WEEKDAY_NAMES[day]}`, ratio: best.ratio });
+  else if (workdays.hits >= PEAK_RULE.minInGroup && weekend.ratio <= 1 / PEAK_RULE.ratio && !WEEKEND.has(day)) found.push({ kind: 'workdays', label: 'чаще в будни', ratio: workdays.ratio });
+
+  const byDate = dateCounts(rows);
+  const spike = [...byDate].map(([date, hits]) => [date, rate(hits, dates.get(date) ?? 0)])
+    .sort((left, right) => right[1].ratio - left[1].ratio || right[1].hits - left[1].hits || left[0].localeCompare(right[0]))[0];
+  if (spike && spike[1].hits >= PEAK_RULE.minInGroup && spike[1].ratio >= PEAK_RULE.dateRatio) {
+    found.push({ kind: 'date', label: `пик ${dayMonth(spike[0])}`, ratio: spike[1].ratio });
+  }
+
+  const partHits = [0, 0, 0];
+  const partAll = [0, 0, 0];
+  for (const row of rows) partHits[monthPartOf(row.appeal_date)] += 1;
+  for (const [date, count] of dates) partAll[monthPartOf(date)] += count;
+  const part = [0, 1, 2].map((index) => [index, rate(partHits[index], partAll[index])])
+    .sort((left, right) => right[1].ratio - left[1].ratio || left[0] - right[0])[0];
+  /* Часть месяца, в которой весь пик — один день, — это пик даты, а не цикличность */
+  const partIsSpike = spike && monthPartOf(spike[0]) === part[0] && spike[1].hits >= part[1].hits * 0.8;
+  if (part[1].hits >= PEAK_RULE.minInGroup && part[1].ratio >= PEAK_RULE.ratio && !partIsSpike) {
+    found.push({ kind: 'month', label: `чаще ${MONTH_PARTS[part[0]].label}`, ratio: part[1].ratio, title: MONTH_PARTS[part[0]].title });
+  }
+
+  if (!found.length) return { kind: 'none', label: 'нет закономерности' };
+  const top = found.sort((left, right) => right.ratio - left.ratio).slice(0, 2);
+  return {
+    kind: top[0].kind,
+    label: top.map(({ label }) => label).join(' · '),
+    title: top.map(({ label, ratio, title }) => `${label}${title ? ` (${title})` : ''}: доля жалоб в ${formatNumber(ratio, 1)} раза выше обычной`).join('; '),
+  };
 }
 
 function feedOf(rows, items, reference) {
@@ -283,6 +326,7 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   if (!current.length) return [];
 
   const weekdays = weekdayCounts(current);
+  const dates = dateCounts(current);
   /* J-133: доля — от кейсов с обратной связью и выявленной проблемой, а не от всех оценок среза */
   const identified = CATEGORY_CUTS.has(cut) ? (row) => valuesOf(row).length > 0 : (row) => hasIdentifiedProblem(row, reference);
   const currentBaseRows = new Set(shareBase(current, items, identified));
@@ -314,7 +358,7 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       os: osCounts(rows),
       version: mostFrequent(rows.map((row) => textOf(items[row.voc_ccode]?.app_version)), rows.length),
       trigger: mostFrequent(rows.flatMap((row) => [...new Set(row.operations ?? [])]), rows.length),
-      peak: peakOf(rows, weekdays),
+      peak: peakOf(rows, { weekdays, dates }),
       rows,
       key,
       /* Пара — группа и значение отдельно; у ФО и проблематики — ещё под их именами (J-119) */

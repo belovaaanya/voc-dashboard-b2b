@@ -110,9 +110,9 @@ test('смена среза и разреза сбрасывает раскры�
   assert.deepEqual(pressed(block), [problemOf(cards(block)[0].dataset.problemKey)]);
   tab(block, 'ФО и проблематика').dispatch('click');
   expanded();
-  tab(block, 'Доля негатива').dispatch('click');
-  assert.equal(cards(block).length, 12, 'режим чисел раскрытие не сбрасывает');
-  tab(block, 'Частотность').dispatch('click');
+  tab(block, 'Доля').dispatch('click');
+  assert.equal(cards(block).length, 12, 'J-142: динамика раскрытие не сбрасывает');
+  tab(block, 'Жалобы').dispatch('click');
   for (const state of [{ channel: 'НИБ' }, { filters: { segment: ['ММБ'] } }, { driver: { cut: 'trigger', key: 'Отправка платежа' } }]) {
     ctx = { ...ctx, state: { ...ctx.state, ...state } };
     renderVerbatimCards(block, ctx);
@@ -147,9 +147,10 @@ test('J-128 частотность — числом в колонке на ка�
   const block = createBlock({ title: 'Топ проблем' });
   renderVerbatimCards(block, { ...context(), rows: heat, slice: heat, verbatim: { status: 'ready', data: texts } });
   const table = block.element.querySelector('.problem-table');
-  const head = table.querySelector('thead').children[0].children.map((cell) => cell.textContent);
-  const first = head.indexOf('Жалоб') + 1;
-  const steps = head.slice(first, head.indexOf('ММБ'));
+  const head = table.querySelector('thead').children.at(-1).children.map((cell) => cell.textContent);
+  /* J-142: динамика — правой частью таблицы, после «Когда чаще» */
+  const first = head.indexOf('Когда чаще') + 1;
+  const steps = head.slice(first);
   assert.ok(steps.length > 1 && steps.every((text) => /^\d{2}(\.\d{2})?–\d{2}\.\d{2}$|^\d{2}\.\d{2}$/.test(text)), 'J-131: колонка на шаг, подпись без года');
   const cells = (row) => row.children.slice(first, first + steps.length).map(readableText);
   const [hot, low] = rowsOf(block);

@@ -12,7 +12,7 @@ installFakeDocument();
 const { LOADING, createBlock } = await import('../site/js/block.js');
 const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
 
-test('скелет загрузки: табы в шапке, список групп, таблица из десяти строк и лента тех же частей, скрытые от screen reader', () => {
+test('скелет загрузки: табы в шапке, таблица из десяти строк и лента тех же частей, скрытые от screen reader', () => {
   const calls = [];
   const block = { setHead: (head) => calls.push(['head', head]), setState: (...args) => calls.push(['state', ...args]), setContent() {} };
   renderVerbatimCards(block, { slice: [{}], state: {}, verbatim: { status: 'loading' }, requestVerbatim() {} });
@@ -23,8 +23,8 @@ test('скелет загрузки: табы в шапке, список гру
   assert.ok(head?.controls, 'табы и при загрузке: высота шапки та же, что после');
   assert.equal(skeleton.attributes['aria-hidden'], 'true');
   assert.ok(skeleton.classList.contains('verbatim-problems'), 'та же сетка, что у загруженного блока');
-  const [groups, column, feed] = skeleton.children;
-  assert.ok(groups.classList.contains('problem-groups'), 'J-128: место списка групп слева');
+  const [column, feed] = skeleton.children;
+  assert.equal(skeleton.children.length, 2, 'J-139: списка групп слева нет');
   const [table] = column.children;
   assert.ok(table.classList.contains('problem-table--skeleton'));
   const [body] = table.children;

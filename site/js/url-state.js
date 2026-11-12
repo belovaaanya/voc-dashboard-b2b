@@ -50,7 +50,7 @@ export function readState(search = window.location.search) {
   });
   /* J-128: выбранный антидрайвер — строка или ячейка карты */
   const driver = normalizeDriver({
-    cut: params.get('driver-cut'), key: params.get('driver-key'), collapsed: params.get('driver-collapsed'),
+    cut: params.get('driver-cut'), key: params.get('driver-key'),
     from: params.get('driver-from'), to: params.get('driver-to'),
   });
   for (const id of LOCAL_PERIOD_BLOCKS) {
@@ -95,7 +95,6 @@ export function toSearch(state) {
   if (driver) {
     params.set('driver-cut', driver.cut);
     params.set('driver-key', driver.key);
-    if (driver.collapsed) params.set('driver-collapsed', '1');
     if (driver.from) {
       params.set('driver-from', driver.from);
       params.set('driver-to', driver.to);

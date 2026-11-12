@@ -6,17 +6,48 @@
 }
 
 .verbatim-problems {
+  --feed-width: calc(var(--rail-width) - 2 * var(--card-padding));
+  --feed-gap: calc(var(--gap-section) + 2 * var(--card-padding));
+  position: relative;
+  --side-toggle-at: calc(100% - var(--feed-width) - var(--feed-gap) / 2);
+  --side-toggle-reserve: calc(var(--space-10) * 2 + var(--space-4));
+  /* J-146: линия между таблицей и лентой — посередине зазора, как у календаря событий */
+  background-image: linear-gradient(var(--color-card-border), var(--color-card-border));
+  background-repeat: no-repeat;
+  background-size: var(--hairline) 100%;
+  background-position: calc(100% - var(--feed-width) - var(--feed-gap) / 2) 0;
   display: grid;
   /* J-114: лента справа — шириной и по линии колонки календаря событий выше. J-128: слева — список групп */
-  grid-template-columns: var(--problem-groups-width) minmax(0, 1fr) calc(var(--rail-width) - 2 * var(--card-padding));
+  /* J-139: списка групп слева нет — таблица и лента */
+  grid-template-columns: minmax(0, 1fr) calc(var(--rail-width) - 2 * var(--card-padding));
   gap: calc(var(--gap-section) + 2 * var(--card-padding));
   align-items: stretch;
+}
+
+/* J-136: лента скрыта — таблица забирает её место */
+.verbatim-problems--no-feed {
+  grid-template-columns: minmax(0, 1fr);
+  /* Свёрнутая лента — кнопка «Отзывы» у правого края (J-148): линия — у левого края полосы под неё */
+  background-position: calc(100% - var(--side-toggle-reserve) + var(--space-4)) 0;
+}
+
+
+.verbatim-problems__feed[hidden] {
+  display: none;
 }
 
 /* Узкий блок — лента под таблицей, а не рядом */
 @container verbatim-problems (max-width: 1100px) {
   .verbatim-problems {
-    grid-template-columns: var(--problem-groups-width) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    background-image: none;
+  }
+
+  /* Лента под таблицей: кнопка — обычной строкой перед ней, без линии раздела */
+  .verbatim-problems > .side-toggle {
+    position: static;
+    justify-self: end;
+    transform: none;
   }
 
   .verbatim-problems__feed {
@@ -24,21 +55,12 @@
   }
 }
 
-@container verbatim-problems (max-width: 760px) {
-  .verbatim-problems {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .problem-groups {
-    flex-flow: row wrap;
-  }
-}
 
 /* J-114: колонка цитат по высоте — как таблица слева; лишнее прокручивается внутри колонки */
 .verbatim-problems__feed {
   position: relative;
   min-width: 0;
-  min-height: calc(var(--space-10) * 6);
+  min-height: calc(var(--space-10) * 10);
 }
 
 .verbatim-problems__feed > .verbatim-feed {
@@ -411,8 +433,8 @@
 
 .problem-table th,
 .problem-table td {
-  /* J-131: строка таблицы — 8 сверху и снизу: двухстрочные названия не слипаются с соседними */
-  padding: var(--space-2);
+  /* J-131: строка таблицы — 8 сверху и снизу. J-141: 16 — таблица воздушнее, строки не слипаются */
+  padding: var(--space-4) var(--space-2);
   border-block-end: var(--hairline) solid var(--color-card-border);
   text-align: end;
   vertical-align: middle;
@@ -512,57 +534,6 @@
 
 
 
-/* ── J-128: список групп слева — «Все» и ФО или группы негатива; клик сужает таблицу и ленту ── */
-
-.verbatim-problems__groups {
-  min-width: 0;
-}
-
-.problem-groups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.problem-groups__item {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-  text-align: start;
-  cursor: pointer;
-}
-
-.problem-groups__item:hover {
-  background: var(--row-selected);
-  color: var(--color-text-strong);
-}
-
-.problem-groups__item:focus-visible {
-  outline: var(--focus-ring) solid var(--color-text-strong);
-  outline-offset: -2px;
-}
-
-/* Выбранная группа — подложкой и жирным названием, а не только цветом (D-26) */
-.problem-groups__item[aria-pressed='true'] {
-  background: var(--row-selected);
-  color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-}
-
-.problem-groups__value {
-  flex: none;
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-  font-variant-numeric: tabular-nums;
-}
-
 /* J-128: пустое значение в таблице — серым прочерком, а не цветом числа */
 .problem-table .problem-table__none {
   color: var(--color-text-tertiary);
@@ -572,11 +543,35 @@
   max-width: 160px;
 }
 
-/* J-129: «мало жалоб» — тихая подпись под долей негатива: значение есть, но неустойчиво */
-.problem-table__few {
+/* J-139: группа — текст, по левому краю: короткие и обрезанные названия стоят в одну линию */
+.problem-table .problem-table__group-name {
+  text-align: start;
+}
+
+/* J-139: период «было» — второй строкой в шапке «Жалоб» */
+.problem-table__head-note {
   display: block;
   color: var(--color-text-tertiary);
   font: var(--type-axis);
+  white-space: nowrap;
+}
+
+/* J-136: без сравнения треугольник невидим, но держит место — доли строк в одну колонку */
+.delta--no-arrow .delta__arrow {
+  visibility: hidden;
+}
+
+/* J-136: поиск, разрез, числа, шаг и кнопка ленты — одной строкой над таблицей; кнопка ленты — справа */
+.problem-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.problem-toolbar .problem-search {
+  flex: 1 1 calc(var(--problem-search-width) / 2);
+  min-width: calc(var(--problem-search-width) / 2);
 }
 
 /* J-130: поиск по проблематике — над таблицей топа, не шире колонки названия */
@@ -589,4 +584,51 @@
   padding-block: var(--space-4);
   color: var(--color-text-tertiary);
   text-align: start;
+}
+
+/*
+  J-142: две части таблицы — итог «За период» и «Динамика» по шагам. Подпись частей — строкой над шапкой;
+  граница частей — линия слева от первого шага
+*/
+.problem-table .problem-table__part {
+  padding-block: 0 var(--space-1);
+  border-block-end: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  text-align: start;
+}
+
+.problem-table .problem-table__part--lead {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--color-surface);
+}
+
+.problem-table .problem-table__step--first,
+.problem-table .problem-table__part--steps {
+  border-inline-start: var(--hairline) solid var(--color-card-border);
+  padding-inline-start: var(--space-3);
+}
+
+/* Шаг подсвечен тоном негатива по силе значения (--step-heat из блока), как плитки антидрайверов */
+.problem-table .problem-table__step {
+  background: color-mix(in srgb, var(--color-negative) calc(var(--step-heat, 0%) * 0.28), transparent);
+  background-clip: padding-box;
+}
+
+.problem-table__row.is-selected .problem-table__step {
+  background: color-mix(in srgb, var(--color-negative) calc(var(--step-heat, 0%) * 0.28), var(--row-selected));
+}
+
+/* J-150: шаг «Урон и жалобы» — урон крупно, число жалоб строкой ниже, тише */
+.problem-table__step--both .problem-table__step-main,
+.problem-table__step--both .problem-table__step-sub {
+  display: block;
+  white-space: nowrap;
+}
+
+.problem-table__step-sub {
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
 }

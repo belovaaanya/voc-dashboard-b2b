@@ -26,6 +26,7 @@ import { channelDimensions, channelsOf, metricSegments, servableFilters } from '
 import { periodFromState } from './controls.js';
 import { renderEmptyHeader, renderHeader } from './header.js';
 import { renderSideNav } from './side-nav.js';
+import { sideToggle } from './components/side-toggle.js';
 import { mountFeedback } from './feedback.js';
 import { dashboardRows } from './cashback.js';
 import { normalizeDetailEvent } from './detail-event.js';
@@ -109,6 +110,30 @@ function resolveLocalPeriods(requested, manifestPeriod) {
 function keepScrollClearOfHeader(header) {
   const sync = () => document.documentElement.style.setProperty('--header-height', `${header.offsetHeight}px`);
   new ResizeObserver(sync).observe(header);
+}
+
+/*
+  J-136: календарь событий справа можно скрыть, чтобы динамика и антидрайверы шли во всю ширину группы; кнопка — в
+  шапке группы, выбор живёт до закрытия страницы. Графики сами перерисовываются по новой ширине (ResizeObserver)
+*/
+let eventsHidden = false;
+/* J-148: кнопка календаря — та же, что у ленты отзывов: на линии раздела группы, свёрнутый — «События» у правого края */
+function eventsToggle(row) {
+  const paint = () => {
+    row.classList.toggle('group-row--no-rail', eventsHidden);
+    row.classList.toggle('side-toggle-host--collapsed', eventsHidden);
+    row.querySelector('#rail-main').hidden = eventsHidden;
+  };
+  paint();
+  return sideToggle({
+    label: 'События',
+    controls: 'rail-main',
+    isHidden: () => eventsHidden,
+    onToggle: () => {
+      eventsHidden = !eventsHidden;
+      paint();
+    },
+  });
 }
 
 function groupFromSlot(spec) {
@@ -319,7 +344,10 @@ function main() {
         };
         /* Догрузка блоков шапки групп не меняет: перерисовка закрыла бы открытый выбор периода */
         if (withHeader) {
+          const analysisRow = analysis.element.querySelector('.group-row');
           analysis.setHead({ period: { ...analysisContext.period, picker: analysisContext.periodControl } });
+          /* Кнопка календаря — в строке группы, у линии раздела; одна на строку */
+          if (analysisRow?.querySelector('#rail-main') && !analysisRow.querySelector(':scope > .side-toggle')) analysisRow.append(eventsToggle(analysisRow));
           verbatimGroup.setHead({ period: { ...verbatimContext.period, picker: verbatimContext.periodControl } });
         }
 

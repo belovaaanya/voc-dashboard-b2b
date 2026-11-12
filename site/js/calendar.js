@@ -10,6 +10,8 @@ export const ROLLOUT_EVENT = 'rollout';
 export const INCIDENT_EVENT = 'incident';
 /* Аварии из incidents и расчётные инциденты — разные виды. */
 export const SUSTAINED_EVENT = 'sustained-incident';
+/* J-138: новый срез — впервые пришли оценки по триггеру или версии приложения */
+export const NEW_SLICE_EVENT = 'new-slice';
 
 /* Цвет события — тон точки и тега; красный и зелёный — тоны негатива и позитива каркаса */
 export const RED = 'negative';
@@ -40,6 +42,7 @@ export function eventType(event) {
     return { label: duration ? `Авария ${duration}` : 'Авария', color: 'accident' };
   }
   if (event.kind === ROLLOUT_EVENT) return { label: 'Раскатка', color: 'neutral' };
+  if (event.kind === NEW_SLICE_EVENT) return { label: 'Новый срез', color: PURPLE };
   if (event.calendar) {
     const color = { above: 'mint', in: 'yellow', below: RED }[event.planStatus] ?? ORANGE;
     return { label: event.planStatus === 'below' ? 'Снижение VOC ниже плана' : 'Снижение VOC', color };
@@ -137,6 +140,53 @@ export function channelEvents(reference, { channel, period }) {
   return [...incidents, ...rollouts];
 }
 
+/*
+  J-138: новый срез — значение триггера или версии приложения (платформа и номер, J-128), которого не было ни в одной
+  оценке среза до периода, а в периоде появилось. Дата — первый день с ним. Срез — фильтры шапки по всей истории.
+  Если первый день значения — первый день всей истории среза, новым его не назвать: раньше данных просто нет
+*/
+const NEW_SLICE_CUTS = [
+  { dimension: 'trigger', values: (row) => [...new Set(row.operations ?? [])] },
+  { dimension: 'app_version', values: (row) => (versionKeyOf(row) ? [versionKeyOf(row)] : []) },
+];
+const OS_NAMES = new Map([['ios', 'iOS'], ['and', 'Android'], ['android', 'Android']]);
+function versionKeyOf(row) {
+  const os = OS_NAMES.get(String(row.device_os ?? '').trim().toLowerCase());
+  const version = String(row.app_version ?? '').trim();
+  return os && version ? `${os} ${version}` : null;
+}
+
+export function detectNewSlices({ rows, period }) {
+  let start = null;
+  for (const row of rows) if (typeof row.appeal_date === 'string' && (start === null || row.appeal_date < start)) start = row.appeal_date;
+  if (start === null) return [];
+  const events = [];
+  for (const { dimension, values } of NEW_SLICE_CUTS) {
+    const seen = new Map();
+    for (const row of rows) {
+      const date = row.appeal_date;
+      if (typeof date !== 'string' || date > period.to) continue;
+      for (const key of values(row)) {
+        const found = seen.get(key) ?? { first: date, ids: new Set(), sum: 0 };
+        if (date < found.first) found.first = date;
+        if (date >= period.from && !found.ids.has(row.voc_ccode)) {
+          found.ids.add(row.voc_ccode);
+          found.sum += row.mark;
+        }
+        seen.set(key, found);
+      }
+    }
+    for (const [key, { first, ids, sum }] of seen) {
+      if (first <= start || first < period.from || !ids.size) continue;
+      events.push({
+        kind: NEW_SLICE_EVENT, dimension, key, date: first, from: first, days: [first],
+        ratings: ids.size, value: sum / ids.size, tone: NEUTRAL, severity: null,
+      });
+    }
+  }
+  return events;
+}
+
 export function coversDay(event, focus) {
   return event.days.includes(focus);
 }
@@ -145,6 +195,7 @@ export function coversDay(event, focus) {
 function influenceRank(event) {
   if (event.kind === INCIDENT_EVENT) return 0;
   if (event.kind === ROLLOUT_EVENT) return 4;
+  if (event.kind === NEW_SLICE_EVENT) return 5;
   if (event.severity === CRITICAL) return 1;
   return { [NEGATIVE]: 2, [POSITIVE]: 3, [NEUTRAL]: 5 }[event.tone];
 }
@@ -152,10 +203,11 @@ function influenceRank(event) {
 function withinRank(left, right) {
   if (left.kind === INCIDENT_EVENT) return right.effect - left.effect;
   if (left.kind === ROLLOUT_EVENT) return right.users - left.users;
+  if (left.kind === NEW_SLICE_EVENT) return right.ratings - left.ratings || String(left.key).localeCompare(String(right.key), 'ru');
   return Math.abs(right.deviation ?? 0) - Math.abs(left.deviation ?? 0) || compareAnomalies(left, right);
 }
 
-const KIND_ORDER = { [INCIDENT_EVENT]: 0, [ROLLOUT_EVENT]: 1, [ANOMALY_EVENT]: 2, [SUSTAINED_EVENT]: 3 };
+const KIND_ORDER = { [INCIDENT_EVENT]: 0, [ROLLOUT_EVENT]: 1, [ANOMALY_EVENT]: 2, [SUSTAINED_EVENT]: 3, [NEW_SLICE_EVENT]: 4 };
 
 export function sortEvents(events, mode = 'chronology') {
   const copy = [...events];

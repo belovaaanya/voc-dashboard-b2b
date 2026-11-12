@@ -327,11 +327,41 @@ test('ANTI-15 ДКО share and damage highlights SHOULD grow redder with the val
 });
 
 test('ANTI-16 highlight modes SHOULD depend on the cut and fall back to the cut default (R-48, J-38)', () => {
-  assert.deepEqual(highlightModes('trigger'), [HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE]);
+  assert.deepEqual(highlightModes('trigger'), [HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE, 'influence'], 'J-135: третий режим — «Влияние»');
   assert.deepEqual(highlightModes(CATEGORY_CUT.key), [HIGHLIGHT_FREQUENCY, HIGHLIGHT_SHARE, HIGHLIGHT_DAMAGE]);
   assert.equal(highlightFor(CATEGORY_CUT.key, HIGHLIGHT_PLAN), HIGHLIGHT_FREQUENCY);
   assert.equal(highlightFor('product', HIGHLIGHT_SHARE), HIGHLIGHT_PLAN);
   assert.equal(highlightFor('trigger', HIGHLIGHT_NONE), HIGHLIGHT_PLAN, 'старое «Без подсветки» из памяти блока сбрасывается на «План»');
   assert.equal(highlightFor(CATEGORY_CUT.key, HIGHLIGHT_DAMAGE), HIGHLIGHT_DAMAGE);
   assert.equal(highlightFor('cp', HIGHLIGHT_PLAN), HIGHLIGHT_PLAN);
+});
+
+test('J-135 influence SHOULD be the interval VOC minus the VOC without the element, colour by sign, near zero grey', async () => {
+  const { HIGHLIGHT_INFLUENCE, INFLUENCE_NEUTRAL, influenceOf } = await import('../site/js/antidrivers.js');
+  const day = { from: '2026-05-01', to: '2026-05-01' };
+  const rows = [
+    on('2026-05-01', 1, ['A']),
+    on('2026-05-01', 2, ['A', 'B']),
+    on('2026-05-01', 5, ['B']),
+    on('2026-05-01', 5, ['C']),
+    on('2026-05-01', 5, []),
+  ];
+  const heatmap = buildHeatmap(rows, day, 'day', byOperations, ['A', 'B', 'C']);
+  const [a, b, c] = heatmap.rows.map(({ cells }) => cells[0]);
+  /* VOC дня 18 / 5 = 3,6. Без A (1 и 2) — 5; без B (2 и 5) — 11 / 3; без C — 13 / 4 */
+  assert.ok(Math.abs(a.influence - (3.6 - 5)) < 1e-12, 'без A VOC выше — влияние отрицательное');
+  assert.ok(Math.abs(a.vocWithout - 5) < 1e-12);
+  assert.ok(Math.abs(b.influence - (3.6 - 11 / 3)) < 1e-12, 'оценка с двумя элементами уходит целиком');
+  assert.ok(Math.abs(c.influence - (3.6 - 13 / 4)) < 1e-12, 'без C VOC ниже — влияние положительное');
+  assert.deepEqual(influenceOf({ mentions: 3, voc: 4 }, 3, 4), { influence: null, vocWithout: null }, 'все оценки с элементом — сравнивать не с чем');
+  assert.deepEqual(influenceOf(undefined, 5, 3.6), { influence: null, vocWithout: null });
+
+  const [[toneA], [toneB], [toneC]] = highlightHeatmap(heatmap, HIGHLIGHT_INFLUENCE);
+  assert.equal(toneA.tone, 'bad');
+  assert.equal(toneB.tone, 'bad');
+  assert.equal(toneC.tone, 'good');
+  assert.ok(toneA.strength >= toneB.strength, 'сильнее влияние — сильнее цвет');
+  const near = { columns: heatmap.columns, rows: [{ key: 'D', cells: [{ voc: 3.6, mentions: 1, damage: 0, influence: INFLUENCE_NEUTRAL / 2, vocWithout: 3.6 }] }] };
+  const [[toneD]] = highlightHeatmap(near, HIGHLIGHT_INFLUENCE);
+  assert.deepEqual([toneD.tone, toneD.value], ['neutral', 0], 'около нуля — серым');
 });
