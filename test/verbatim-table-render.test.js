@@ -169,12 +169,13 @@ test('J-181 «Показать ещё» на последней порции п�
   const many = Array.from({ length: 25 }, (_, index) => rating({ voc_ccode: `M${index}`, segment: 'СБ', operations: ['Вход'] }));
   const texts = { items: Object.fromEntries(many.map(({ voc_ccode: id }) => [id, { client_comment: 'Текст.' }])) };
   const view = render(many, reference, { verbatim: { status: 'ready', data: texts } });
-  const more = view.content.querySelector('.verbatim-detail__more');
+  const more = () => view.content.querySelector('.verbatim-detail__more');
   const status = view.content.querySelector('.verbatim-detail__status');
-  assert.equal(more.hidden, false, 'positive control: 25 строк — больше одной порции');
-  more.focus();
-  more.dispatch('click');
-  assert.equal(more.hidden, true);
+  assert.ok(more(), 'positive control: 25 строк — больше одной порции');
+  more().focus();
+  more().dispatch('click');
+  assert.equal(more(), null);
+  assert.equal(view.content.querySelector('.verbatim-detail__paging').hidden, true, 'пустой ряд кнопок не держит отступ');
   assert.equal(document.activeElement, status);
   assert.equal(status.getAttribute('tabindex'), '-1', 'счётчик принимает фокус, но не встаёт в порядок Tab');
 });

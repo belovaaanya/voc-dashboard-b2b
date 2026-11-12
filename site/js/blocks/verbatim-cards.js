@@ -10,6 +10,7 @@ import { roundImpact } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
 import { sideToggle } from '../components/side-toggle.js';
+import { pagingButtons } from '../components/paging.js';
 import { statusPanel } from '../components/status-panel.js';
 import { buildTimeSeries } from '../core/timeseries.js';
 import { FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
@@ -424,14 +425,6 @@ function sideGroups(cards) {
     }));
 }
 
-function moreButton(className, text, onClick, ariaLabel) {
-  const button = element('button', `verbatim-detail__more ${className}`, text);
-  button.type = 'button';
-  if (ariaLabel) button.setAttribute('aria-label', ariaLabel);
-  button.addEventListener('click', onClick);
-  return button;
-}
-
 function feedPanel(item, state, label) {
   const panel = element('section', 'verbatim-feed');
   panel.setAttribute('id', FEED_ID);
@@ -442,23 +435,23 @@ function feedPanel(item, state, label) {
   const list = element('div', 'verbatim-feed__list');
   const paint = () => {
     list.replaceChildren(...item.feed.slice(0, state.feedShown).map((entry) => feedEntry(entry, label)));
-    actions.replaceChildren();
-    if (state.feedShown < item.feed.length) {
-      actions.append(moreButton('verbatim-feed__more', 'Показать ещё', () => {
+    actions.replaceChildren(...pagingButtons({
+      shown: state.feedShown, total: item.feed.length, page: FEED_PAGE,
+      moreClass: 'verbatim-detail__more verbatim-feed__more', collapseClass: 'verbatim-detail__more verbatim-feed__collapse',
+      moreLabel: `Показать ещё комментарии: ${nameOf(item)}`, collapseLabel: `Скрыть дополнительные комментарии: ${nameOf(item)}`,
+      onMore: () => {
         const firstNew = state.feedShown;
         state.feedShown += FEED_PAGE;
         paint();
         list.children[firstNew]?.setAttribute('tabindex', '-1');
-        list.children[firstNew]?.focus();
-      }, `Показать ещё комментарии: ${nameOf(item)}`));
-    }
-    if (state.feedShown > FEED_PAGE) {
-      actions.append(moreButton('verbatim-feed__collapse', 'Скрыть', () => {
+        return list.children[firstNew];
+      },
+      onCollapse: () => {
         state.feedShown = FEED_PAGE;
         paint();
-        actions.querySelector('.verbatim-feed__more')?.focus();
-      }, `Скрыть дополнительные комментарии: ${nameOf(item)}`));
-    }
+        return actions.querySelector('.verbatim-feed__more');
+      },
+    }));
   };
   const actions = element('div', 'verbatim-problems__actions');
   paint();
@@ -605,25 +598,25 @@ export function renderVerbatimCards(block, context) {
       body.append(row);
     }
     if (focusKey) buttonOf(focusKey)?.focus();
-    buttons.replaceChildren();
     const { unit } = grouping();
-    if (state.shown < items().length) {
-      buttons.append(moreButton('verbatim-problems__more', 'Показать ещё', () => {
+    buttons.replaceChildren(...pagingButtons({
+      shown: state.shown, total: items().length, page: PROBLEM_PAGE,
+      moreClass: 'verbatim-detail__more verbatim-problems__more', collapseClass: 'verbatim-detail__more verbatim-problems__collapse',
+      moreLabel: `Показать ещё ${unit}`, collapseLabel: `Скрыть дополнительные ${unit}`,
+      onMore: () => {
         const firstNew = state.shown;
         state.shown += PROBLEM_PAGE;
         paint();
-        buttonOf(items()[firstNew]?.key)?.focus();
-      }, `Показать ещё ${unit}`));
-    }
-    if (state.shown > PROBLEM_PAGE) {
-      buttons.append(moreButton('verbatim-problems__collapse', 'Скрыть', () => {
+        return buttonOf(items()[firstNew]?.key);
+      },
+      onCollapse: () => {
         state.shown = PROBLEM_PAGE;
         keepSelection();
         showFeed();
         paint();
-        buttons.querySelector('.verbatim-problems__more')?.focus();
-      }, `Скрыть дополнительные ${unit}`));
-    }
+        return buttons.querySelector('.verbatim-problems__more');
+      },
+    }));
   };
   showFeed();
   paint();

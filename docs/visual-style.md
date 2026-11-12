@@ -175,6 +175,7 @@
 | выбранная дата или событие с крестиком | `focusChip`, `detailEventChip`; содержимое любого чипа выбора — `chipContent(подпись, значение)` (`J-46`) | `js/components/focus-chip.js`, `detail-event-chip.js` |
 | скопировать ссылку или текст | `copyButton` (текстом или иконкой, итог в live-region, `J-44`) | `js/components/copy-button.js` |
 | период блока | `periodPicker` | `js/components/period-picker.js` |
+| порции списка: «Показать ещё» / «Скрыть» | `pagingButtons` (фокус на новый узел; клавиатура прокручивает к нему, указатель — нет; `J-182`) | `js/components/paging.js` |
 | выбор продуктов и триггеров | `triggerChoices` | `js/components/trigger-choices.js` |
 | фильтр с checkbox-списком: шапка, колонка таблицы | `filterPopover` (заголовок, draft, «Сбросить» / «Применить», `J-182`) | `js/components/filter-popover.js` |
 | подсказка при наведении | `hoverTooltip` (стекло) | `js/components/hover-tooltip.js` |

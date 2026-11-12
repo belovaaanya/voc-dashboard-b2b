@@ -387,7 +387,8 @@
   color: var(--color-text-strong);
 }
 
-.verbatim-problems__actions {
+.verbatim-problems__actions,
+.verbatim-detail__paging {
   display: flex;
   justify-content: center;
   gap: var(--space-2);

@@ -10,6 +10,7 @@ import { detailRows } from '../state/detail-event.js';
 import { formatCount, formatDate, quoted } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { filterPopover } from '../components/filter-popover.js';
+import { pagingButtons } from '../components/paging.js';
 import { stateText } from '../components/status-panel.js';
 import {
   buildVerbatimRows,
@@ -258,8 +259,7 @@ export function renderVerbatimTable(block, context) {
   const scroll = element('div', 'verbatim-table-scroll');
   const table = element('table', 'verbatim-table');
   const body = element('tbody');
-  const more = element('button', 'verbatim-detail__more', 'Показать ещё');
-  more.type = 'button';
+  const paging = element('div', 'verbatim-detail__paging');
   let shown = PAGE_SIZE;
   let closeAll = () => {};
 
@@ -281,7 +281,16 @@ export function renderVerbatimTable(block, context) {
     body.replaceChildren(...found.slice(0, shown).map((item) => tableRow(item, context.label, columns)));
     status.textContent = tableCounter(shown, found.length);
     reset.hidden = !Object.values(tableFilters).some((values) => values.length);
-    more.hidden = shown >= found.length;
+    /* Последняя порция прячет кнопку под фокусом: фокус — на счётчик строк, как у антидрайверов */
+    paging.replaceChildren(...pagingButtons({
+      shown, total: found.length, page: PAGE_SIZE, collapsible: false, moreClass: 'verbatim-detail__more',
+      onMore: () => {
+        shown += PAGE_SIZE;
+        paint();
+        return paging.querySelector('.verbatim-detail__more') ?? status;
+      },
+    }));
+    paging.hidden = !paging.children.length;
     if (!found.length) {
       const row = element('tr');
       const cell = element('td', 'verbatim-table__empty', 'Нет строк по поиску и фильтрам');
@@ -303,16 +312,10 @@ export function renderVerbatimTable(block, context) {
     paint();
     input.focus();
   });
-  /* Последняя порция прячет кнопку под фокусом: фокус — на счётчик строк, как у антидрайверов, а не в начало страницы */
-  more.addEventListener('click', () => {
-    shown += PAGE_SIZE;
-    paint();
-    if (more.hidden) status.focus();
-  });
   scroll.append(table);
   /* Горизонтальная прокрутка уводит заголовок из-под открытого popover — он закрывается */
   scroll.addEventListener('scroll', () => closeAll());
-  wrap.append(bar, popovers, scroll, more);
+  wrap.append(bar, popovers, scroll, paging);
   paintHead();
   paint();
   block.setContent(wrap);

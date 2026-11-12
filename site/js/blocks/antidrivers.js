@@ -28,6 +28,7 @@ import { withFilter } from '../state/url-state.js';
 import { planFor } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
+import { pagingButtons } from '../components/paging.js';
 import { statusPanel } from '../components/status-panel.js';
 import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
 
@@ -490,39 +491,29 @@ function noElements() {
   });
 }
 
-/* Кнопки «Показать ещё» и «Скрыть» порции строк; горизонтальная прокрутка карты сохраняется */
+/* Кнопки порции строк; горизонтальная прокрутка карты сохраняется */
 function moreButtons(block, viewOf, { limit, total, setLimit, rerender, label = '', key = '' }) {
   const buttons = element('div', 'heatmap-pagination__actions');
-  const keepScroll = (change, focus) => {
+  const keepScroll = (change) => {
     const scrollLeft = viewOf()?.querySelector('.heatmap-scroll')?.scrollLeft ?? 0;
     change();
     rerender();
     const host = block.element;
     const scroll = host?.querySelector('.heatmap-scroll');
     if (scroll) scroll.scrollLeft = scrollLeft;
-    focus(host);
+    return host;
   };
-  if (limit < total) {
-    const more = element('button', 'heatmap-more', 'Показать ещё');
-    more.type = 'button';
-    more.dataset.section = key;
-    more.setAttribute('aria-controls', 'antidrivers-heatmap');
-    if (label) more.setAttribute('aria-label', `Показать ещё версии ${label}`);
-    more.addEventListener('click', (event) => keepScroll(() => setLimit(limit + PAGE_SIZE), (host) => {
-      /* Клавиатура должна видеть новый фокус; указатель сохраняет позицию чтения добавленных строк. */
-      (host?.querySelector(`.heatmap-more[data-section="${key}"]`) ?? host?.querySelector('.heatmap-pagination__status'))?.focus({ preventScroll: event.detail !== 0 });
-    }));
-    buttons.append(more);
-  }
-  if (limit > PAGE_SIZE) {
-    const hide = element('button', 'heatmap-collapse', 'Скрыть');
-    hide.type = 'button';
-    hide.dataset.section = key;
-    hide.setAttribute('aria-controls', 'antidrivers-heatmap');
-    hide.setAttribute('aria-label', label ? `Скрыть дополнительные версии ${label}` : 'Скрыть дополнительные строки антидрайверов');
-    hide.addEventListener('click', () => keepScroll(() => setLimit(PAGE_SIZE), (host) => host?.querySelector(`.heatmap-more[data-section="${key}"]`)?.focus()));
-    buttons.append(hide);
-  }
+  const moreOf = (host) => host?.querySelector(`.heatmap-more[data-section="${key}"]`);
+  buttons.append(...pagingButtons({
+    shown: limit, total, page: PAGE_SIZE, moreClass: 'heatmap-more', collapseClass: 'heatmap-collapse', controls: 'antidrivers-heatmap', section: key,
+    moreLabel: label ? `Показать ещё версии ${label}` : '',
+    collapseLabel: label ? `Скрыть дополнительные версии ${label}` : 'Скрыть дополнительные строки антидрайверов',
+    onMore: () => {
+      const host = keepScroll(() => setLimit(limit + PAGE_SIZE));
+      return moreOf(host) ?? host?.querySelector('.heatmap-pagination__status');
+    },
+    onCollapse: () => moreOf(keepScroll(() => setLimit(PAGE_SIZE))),
+  }));
   return buttons;
 }
 
