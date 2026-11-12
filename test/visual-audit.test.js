@@ -160,6 +160,9 @@ test('состояния аудита строятся от периода вы�
   assert.deepEqual(byName['heatmap-category-share'].clicks, ['ДКО', 'Доля']);
   assert.equal(byName['verbatim-category'].clicks[0].within, '.card--verbatim', 'клик в своей карточке (R-49)');
   assert.equal(byName['verbatim-domain'], undefined, 'J-119: вкладки ФО нет — «ФО и проблематика» снимается состоянием по умолчанию');
+  /* J-181: состояния снятых контролов давали аудиту ненайденный клик — прогон падал с кодом 2 */
+  for (const name of ['calendar-events', 'calendar-incidents', 'heatmap-versions-collapsed']) assert.equal(byName[name], undefined, name);
+  assert.ok(byName['heatmap-versions'], 'positive control: разрез «Версии» снимается');
 });
 
 test('аргументы: неизвестная проверка и неизвестный флаг — ошибка', () => {

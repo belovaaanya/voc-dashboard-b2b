@@ -244,8 +244,7 @@ export function auditStates(period, channel) {
   const custom = (from, to, extra = '') => `?channel=${encodeURIComponent(channel)}&preset=custom&from=${from}&to=${to}${extra}`;
   return [
     { name: 'default', query: '' },
-    { name: 'calendar-events', query: '', clicks: [{ text: 'События', within: '.card--insights' }] },
-    { name: 'calendar-incidents', query: '', clicks: [{ text: 'Инциденты', within: '.card--insights' }] },
+    /* J-50: вкладок календаря нет — одна лента всех типов снимается состоянием по умолчанию */
     { name: 'small-sample', query: custom(period.from, period.to, `&segment=${encodeURIComponent('КИБ')}`) },
     { name: 'selected-days', query: '?days=2026-05-19,2026-05-21' },
     { name: 'timeline-local', query: '?dynamics-preset=custom&dynamics-from=2026-04-01&dynamics-to=2026-04-30' },
@@ -272,7 +271,6 @@ export function auditStates(period, channel) {
     { name: 'heatmap-damage', query: '', clicks: ['Урон'] },
     /* J-112: два переключателя в строке инструментов карты не должны наезжать на подсветку и легенду на минимальной ширине */
     { name: 'heatmap-versions', query: '', clicks: ['Версии'] },
-    { name: 'heatmap-versions-collapsed', query: '', clicks: ['Версии', 'Без последней цифры'] },
     /* Разрез ДКО: без подсветки — число жалоб, затем доля и damage (R-48, J-110) */
     { name: 'heatmap-category', query: '', clicks: ['ДКО'] },
     { name: 'heatmap-category-share', query: '', clicks: ['ДКО', 'Доля'] },
