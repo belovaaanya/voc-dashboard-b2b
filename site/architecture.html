@@ -22,20 +22,20 @@
     margin: 0;
     background: var(--color-bg);
     color: var(--color-text-strong);
-    font: 400 15px/1.55 "Manrope", system-ui, sans-serif;
+    font: var(--type-text);
     padding-block: 32px 64px;
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
   main { max-width: 1120px; margin: 0 auto; display: grid; gap: 40px; }
   a { color: inherit; }
-  .back { font-size: 13px; color: var(--color-text-secondary); text-decoration: none; }
+  .back { font: var(--type-caption); color: var(--color-text-secondary); text-decoration: none; }
   .back:hover, .back:focus-visible { color: var(--color-text-strong); text-decoration: underline; }
   header { display: grid; gap: 8px; }
-  h1 { margin: 0; font-size: 32px; font-weight: 300; line-height: 1.15; text-wrap: balance; }
-  h2 { margin: 0; font-size: 20px; font-weight: 500; text-wrap: balance; }
+  h1 { margin: 0; font: var(--type-page-title); text-wrap: balance; }
+  h2 { margin: 0; font: var(--type-text-strong); text-wrap: balance; }
   p { margin: 0; max-width: 68ch; color: var(--color-text-secondary); }
-  code { font: 500 0.92em ui-monospace, "SF Mono", Menlo, monospace; color: var(--color-text-strong); }
+  code { font: var(--type-text-strong); color: var(--color-text-strong); }
   section { display: grid; gap: 16px; }
   .panel {
     background: var(--color-surface);
@@ -45,8 +45,8 @@
     overflow-x: auto;
   }
   svg { display: block; min-width: 900px; width: 100%; height: auto; }
-  svg text { font-family: "Manrope", system-ui, sans-serif; fill: var(--color-text-strong); }
-  svg .muted { fill: var(--color-text-tertiary); font-size: 12px; }
+  svg text { font: var(--type-text-strong); fill: var(--color-text-strong); }
+  svg .muted { fill: var(--color-text-tertiary); font: var(--type-caption); }
   svg .box { fill: var(--color-surface-sunken); stroke: var(--color-border-strong); }
   svg .box--accent { stroke: var(--arch-core); stroke-width: 1.5; }
   svg .box--llm { stroke: var(--arch-io); stroke-dasharray: 5 4; }
@@ -67,19 +67,18 @@
     border-left: 4px solid var(--layer, var(--arch-ui));
     border-radius: 12px;
   }
-  .layer__name { font: 600 14px ui-monospace, "SF Mono", Menlo, monospace; }
-  .layer__what { color: var(--color-text-secondary); font-size: 14px; min-width: 0; }
-  .layer__deps { font-size: 13px; color: var(--color-text-tertiary); min-width: 0; }
-  .layer__deps b { font-weight: 500; color: var(--color-text-secondary); }
+  .layer__name { font: var(--type-text-strong); }
+  .layer__what { color: var(--color-text-secondary); font: var(--type-text); min-width: 0; }
+  .layer__deps { font: var(--type-caption); color: var(--color-text-tertiary); min-width: 0; }
+  .layer__deps b { font: var(--type-caption-strong); color: var(--color-text-secondary); }
   .layer--core { --layer: var(--arch-core); }
   .layer--state { --layer: var(--arch-state); }
   .layer--io { --layer: var(--arch-io); }
   .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
   .rule { padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; display: grid; gap: 6px; align-content: start; }
-  .rule h3 { margin: 0; font-size: 15px; font-weight: 600; }
-  .rule p { font-size: 14px; }
+  .rule h3 { margin: 0; font: var(--type-text-strong); }
+  .rule p { font: var(--type-text); }
   @media (max-width: 640px) {
-    h1 { font-size: 26px; }
     .layer { grid-template-columns: 1fr; gap: 4px; }
   }
 </style>
@@ -104,16 +103,16 @@
         <rect class="zone" x="8" y="8" width="1044" height="96" rx="12"/>
         <text class="muted" x="24" y="30">Build — локально и в deploy-workflow</text>
         <rect class="box" x="24" y="42" width="190" height="48" rx="8"/>
-        <text x="40" y="64" font-size="14" font-weight="600">data/*.xlsx</text>
+        <text x="40" y="64">data/*.xlsx</text>
         <text class="muted" x="40" y="81">source of truth</text>
         <rect class="box" x="284" y="42" width="190" height="48" rx="8"/>
-        <text x="300" y="64" font-size="14" font-weight="600">check_data.py</text>
+        <text x="300" y="64">check_data.py</text>
         <text class="muted" x="300" y="81">инварианты выгрузки</text>
         <rect class="box" x="544" y="42" width="190" height="48" rx="8"/>
-        <text x="560" y="64" font-size="14" font-weight="600">xlsx_to_json.py</text>
+        <text x="560" y="64">xlsx_to_json.py</text>
         <text class="muted" x="560" y="81">конвертер</text>
         <rect class="box" x="804" y="42" width="232" height="48" rx="8"/>
-        <text x="820" y="64" font-size="14" font-weight="600">site/data/*.json</text>
+        <text x="820" y="64">site/data/*.json</text>
         <text class="muted" x="820" y="81">manifest + файлы с хэшем</text>
         <path class="wire" d="M214 66H280" marker-end="url(#head)"/>
         <path class="wire" d="M474 66H540" marker-end="url(#head)"/>
@@ -122,22 +121,22 @@
         <rect class="zone" x="8" y="124" width="1044" height="268" rx="12"/>
         <text class="muted" x="24" y="146">Браузер — GitHub Pages или десктопное приложение</text>
         <rect class="box" x="804" y="160" width="232" height="56" rx="8"/>
-        <text x="820" y="184" font-size="14" font-weight="600">io/loader.js</text>
+        <text x="820" y="184">io/loader.js</text>
         <text class="muted" x="820" y="202">старт загрузки из boot.js</text>
         <path class="wire" d="M920 90V156" marker-end="url(#head)"/>
 
         <rect class="box" x="24" y="160" width="190" height="56" rx="8"/>
-        <text x="40" y="184" font-size="14" font-weight="600">URL</text>
+        <text x="40" y="184">URL</text>
         <text class="muted" x="40" y="202">state/url-state.js</text>
 
         <rect class="box box--accent" x="284" y="160" width="450" height="56" rx="8"/>
-        <text x="300" y="184" font-size="14" font-weight="600">main.js + state/selection.js</text>
+        <text x="300" y="184">main.js + state/selection.js</text>
         <text class="muted" x="300" y="202">состояние → срез и период → один контекст на отрисовку</text>
         <path class="wire" d="M214 188H280" marker-end="url(#head)"/>
         <path class="wire" d="M804 188H738" marker-end="url(#head)"/>
 
         <rect class="box" x="284" y="260" width="450" height="56" rx="8"/>
-        <text x="300" y="284" font-size="14" font-weight="600">blocks/*: render(block, context)</text>
+        <text x="300" y="284">blocks/*: render(block, context)</text>
         <text class="muted" x="300" y="302">считают ядром core/, рисуют ui/ и components/</text>
         <path class="wire" d="M509 216V256" marker-end="url(#head)"/>
         <path class="wire wire--back" d="M284 296H119V220" marker-end="url(#head)"/>
@@ -145,11 +144,11 @@
         <text class="muted" x="128" y="304">и перерисовка</text>
 
         <rect class="box box--llm" x="804" y="260" width="232" height="56" rx="8"/>
-        <text x="820" y="284" font-size="14" font-weight="600">io/llm-conclusion.js</text>
+        <text x="820" y="284">io/llm-conclusion.js</text>
         <text class="muted" x="820" y="302">только агрегаты среза</text>
         <path class="wire" d="M734 288H800" marker-end="url(#head)"/>
         <rect class="box box--llm" x="804" y="332" width="232" height="48" rx="8"/>
-        <text x="820" y="352" font-size="13" font-weight="600">local_server.py → шлюз LLM</text>
+        <text x="820" y="352">local_server.py → шлюз LLM</text>
         <text class="muted" x="820" y="370">токен не уходит в браузер</text>
         <path class="wire" d="M920 316V328" marker-end="url(#head)"/>
       </svg>
