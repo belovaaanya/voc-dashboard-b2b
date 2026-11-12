@@ -37,7 +37,7 @@
     padding: 20px;
     overflow-x: auto;
   }
-  svg { display: block; min-width: 640px; width: 100%; max-width: 820px; height: auto; margin-inline: auto; }
+  svg { display: block; min-width: 600px; width: 100%; max-width: 820px; height: auto; margin-inline: auto; }
   svg text { font: var(--type-text-strong); fill: var(--color-text-strong); }
   svg .muted { fill: var(--color-text-tertiary); font: var(--type-caption); }
   svg .box { fill: var(--color-surface-sunken); stroke: var(--color-border-strong); }
@@ -51,6 +51,7 @@
   svg .hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; }
   svg .node:hover .box, svg .node:focus-visible .box, svg .node.is-active .box { stroke: var(--color-text-strong); stroke-width: 2; }
   svg .link:hover .wire, svg .link:focus-visible .wire, svg .link.is-active .wire { stroke: var(--color-text-strong); stroke-width: 2.5; }
+  .tip[hidden] { display: none; }
   .tip {
     position: fixed; z-index: 10; max-width: min(300px, calc(100vw - 32px));
     display: grid; gap: 4px; padding: 12px 14px;
@@ -92,7 +93,7 @@
   <header>
     <a class="back" href="./">← К дашборду</a>
     <h1>Каркас дашборда VOC</h1>
-    <p>Статическая страница без backend: аналитик правит <code>xlsx</code>, build превращает его в JSON, браузер считает срез и рисует блоки. Ниже — путь данных и слои кода, в которые укладывается каждый модуль.</p>
+    <p>Статическая страница: на GitHub Pages без backend, локально и в приложении рядом работает небольшой сервер. Аналитик правит <code>xlsx</code>, build превращает его в JSON, браузер считает срез и рисует блоки. Ниже — путь данных и слои кода, в которые укладывается каждый модуль.</p>
   </header>
 
   <section aria-labelledby="flow-title">
@@ -112,114 +113,118 @@
         <rect class="zone" x="8" y="376" width="664" height="176" rx="12"/>
         <text class="muted" x="24" y="396">Сервер страницы — local_server.py из start.sh или voc_desktop.py в приложении</text>
 
-        <g class="node" tabindex="0" data-title="Выгрузка отзывов" data-tip="Исходная книга Excel с оценками и отзывами клиентов — единственный источник данных. В приложении вместо книги можно загрузить CSV её листов.">
+        <g class="node" role="button" tabindex="0" data-title="Выгрузка отзывов" data-tip="Исходная книга Excel с оценками и отзывами клиентов — с неё начинается сборка. В приложении вместо книги можно загрузить CSV её листов.">
           <rect class="box" x="24" y="40" width="196" height="48" rx="8"/>
           <text x="40" y="62">data/*.xlsx</text>
           <text class="muted" x="40" y="79">или CSV листов книги</text>
         </g>
-        <g class="node" tabindex="0" data-title="Проверка выгрузки" data-tip="Сверяет листы, колонки и значения с ожидаемыми. Если выгрузка сломана, сборка останавливается с понятной ошибкой, и дашборд не показывает неверные цифры.">
+        <g class="node" role="button" tabindex="0" data-title="Проверка выгрузки" data-tip="Сверяет листы, колонки и значения с ожидаемыми. Если выгрузка сломана, сборка останавливается с понятной ошибкой, и дашборд не показывает неверные цифры.">
           <rect class="box" x="242" y="40" width="196" height="48" rx="8"/>
           <text x="258" y="62">check_data.py</text>
           <text class="muted" x="258" y="79">инварианты выгрузки</text>
         </g>
-        <g class="node" tabindex="0" data-title="Конвертер в JSON" data-tip="Превращает книгу в компактные JSON-файлы, которые быстро читает браузер. Тексты отзывов лежат отдельным файлом и грузятся только там, где нужны.">
+        <g class="node" role="button" tabindex="0" data-title="Конвертер в JSON" data-tip="Превращает книгу в компактные JSON-файлы, которые быстро читает браузер. Тексты отзывов лежат отдельным файлом и грузятся только там, где нужны.">
           <rect class="box" x="460" y="40" width="196" height="48" rx="8"/>
           <text x="476" y="62">xlsx_to_json.py</text>
           <text class="muted" x="476" y="79">конвертер</text>
         </g>
-        <g class="node" tabindex="0" data-title="Данные для страницы" data-tip="Готовые файлы данных. В имени каждого — хэш содержимого, а manifest.json перечисляет актуальные: после новой выгрузки браузер не покажет старые данные из кэша.">
+        <g class="node" role="button" tabindex="0" data-title="Данные для страницы" data-tip="Готовые файлы данных. В имени каждого — хэш содержимого, а manifest.json перечисляет актуальные: после новой выгрузки браузер не покажет старые данные из кэша.">
           <rect class="box" x="460" y="104" width="196" height="48" rx="8"/>
           <text x="476" y="126">site/data/*.json</text>
           <text class="muted" x="476" y="143">manifest + файлы с хэшем</text>
         </g>
-        <g class="node" tabindex="0" data-title="Адрес страницы" data-tip="Всё, что выбрано на экране — период, фильтры, точка на графике, — записано в адресе. Ссылка открывает у коллеги тот же экран.">
+        <g class="node" role="button" tabindex="0" data-title="Адрес страницы" data-tip="Всё, что выбрано на экране — период, фильтры, точка на графике, — записано в адресе. Ссылка открывает у коллеги тот же экран.">
           <rect class="box" x="24" y="220" width="196" height="56" rx="8"/>
           <text x="40" y="244">URL</text>
           <text class="muted" x="40" y="262">state/url-state.js</text>
         </g>
-        <g class="node" tabindex="0" data-title="Сборщик страницы" data-tip="Главный модуль: читает выбор из адреса, отбирает нужные данные (срез) и раздаёт всем блокам один общий набор. Поэтому цифры в разных блоках не расходятся.">
+        <g class="node" role="button" tabindex="0" data-title="Сборщик страницы" data-tip="Главный модуль: читает выбор из адреса, отбирает нужные данные (срез) и раздаёт всем блокам один общий набор. Поэтому цифры в разных блоках не расходятся.">
           <rect class="box box--main" x="242" y="220" width="196" height="56" rx="8"/>
           <text x="258" y="244">main.js</text>
           <text class="muted" x="258" y="262">срез → один контекст</text>
         </g>
-        <g class="node" tabindex="0" data-title="Загрузчик данных" data-tip="Начинает скачивать данные ещё до того, как собрана страница, и проверяет manifest: если файла нет или он не той формы, показывает ошибку, а не пустой дашборд.">
+        <g class="node" role="button" tabindex="0" data-title="Загрузчик данных" data-tip="Начинает скачивать данные ещё до того, как собрана страница, и проверяет manifest. Если данных нет, показывает учебную фикстуру с пометкой об этом; если файл не той формы — ошибку.">
           <rect class="box" x="460" y="220" width="196" height="56" rx="8"/>
           <text x="476" y="244">io/loader.js</text>
           <text class="muted" x="476" y="262">старт загрузки из boot.js</text>
         </g>
-        <g class="node" tabindex="0" data-title="Блоки дашборда" data-tip="Метрики, график, антидрайверы, календарь, отзывы, дайджест. Каждый блок рисует себя из общего набора данных и берёт числа только из расчётного ядра.">
+        <g class="node" role="button" tabindex="0" data-title="Блоки дашборда" data-tip="Метрики, график, антидрайверы, календарь, отзывы, дайджест. Каждый блок рисует себя из общего набора данных и берёт числа только из расчётного ядра.">
           <rect class="box" x="242" y="296" width="196" height="48" rx="8"/>
           <text x="258" y="318">blocks/*</text>
           <text class="muted" x="258" y="335">render(block, context)</text>
         </g>
-        <g class="node" tabindex="0" data-title="Запрос «Главного вывода»" data-tip="Собирает сводные цифры среза и просит языковую модель написать вывод. Отправляются только агрегаты — без текстов отзывов и персональных данных.">
+        <g class="node" role="button" tabindex="0" data-title="Запрос «Главного вывода»" data-tip="Собирает сводные цифры среза и просит языковую модель написать вывод. Отправляются только агрегаты — без текстов отзывов и персональных данных.">
           <rect class="box" x="460" y="296" width="196" height="48" rx="8"/>
           <text x="476" y="318">io/llm-conclusion.js</text>
           <text class="muted" x="476" y="335">«Главный вывод», агрегаты</text>
         </g>
-        <g class="node" tabindex="0" data-title="Посредник к LLM" data-tip="Небольшой сервер рядом со страницей принимает запрос вывода, добавляет секретный токен и пересылает запрос в шлюз банка.">
+        <g class="node" role="button" tabindex="0" data-title="Посредник к LLM" data-tip="Небольшой сервер рядом со страницей принимает запрос вывода, добавляет секретный токен и пересылает запрос в шлюз банка.">
           <rect class="box" x="460" y="412" width="196" height="56" rx="8"/>
           <text x="476" y="436">api/conclusion</text>
           <text class="muted" x="476" y="454">llm_gateway.py</text>
         </g>
-        <g class="node" tabindex="0" data-title="Шлюз LLM банка" data-tip="Внутренний сервис банка с языковой моделью; находится за пределами репозитория. Токен доступа хранится только на сервере и в браузер не попадает.">
+        <g class="node" role="button" tabindex="0" data-title="Шлюз LLM банка" data-tip="Внутренний сервис банка с языковой моделью; находится за пределами репозитория. Токен доступа хранится только на сервере и в браузер не попадает.">
           <rect class="box box--outside" x="242" y="412" width="196" height="56" rx="8"/>
           <text x="258" y="436">шлюз LLM банка</text>
           <text class="muted" x="258" y="454">токен не уходит в браузер</text>
         </g>
-        <g class="node" tabindex="0" data-title="Импорт в приложении" data-tip="Есть только в настольном приложении: принимает CSV листов и пересобирает данные тем же конвейером — проверка и конвертер, — что и при обычной сборке.">
+        <g class="node" role="button" tabindex="0" data-title="Импорт в приложении" data-tip="Есть только в настольном приложении: кнопка импорта на странице отправляет сюда CSV листов, и данные пересобираются тем же конвейером — проверка и конвертер, — что и при обычной сборке.">
           <rect class="box" x="460" y="484" width="196" height="56" rx="8"/>
           <text x="476" y="508">api/data</text>
           <text class="muted" x="476" y="526">только приложение: CSV → JSON</text>
         </g>
 
-        <g class="link" tabindex="0" data-title="Выгрузка → проверка" data-tip="Сначала выгрузку проверяют, и только потом она идёт дальше.">
+        <g class="link" role="button" tabindex="0" data-title="Выгрузка → проверка" data-tip="Сначала выгрузку проверяют, и только потом она идёт дальше.">
           <path class="hit" d="M220 64H238"/>
           <path class="wire" d="M220 64H238" marker-end="url(#head)"/>
         </g>
-        <g class="link" tabindex="0" data-title="Проверка → конвертер" data-tip="Проверенная выгрузка уходит в конвертер.">
+        <g class="link" role="button" tabindex="0" data-title="Проверка → конвертер" data-tip="Проверенная выгрузка уходит в конвертер.">
           <path class="hit" d="M438 64H456"/>
           <path class="wire" d="M438 64H456" marker-end="url(#head)"/>
         </g>
-        <g class="link" tabindex="0" data-title="Конвертер → данные" data-tip="Конвертер записывает JSON-файлы и manifest в папку страницы.">
+        <g class="link" role="button" tabindex="0" data-title="Конвертер → данные" data-tip="Конвертер записывает JSON-файлы и manifest в папку страницы.">
           <path class="hit" d="M558 88V100"/>
           <path class="wire" d="M558 88V100" marker-end="url(#head)"/>
         </g>
-        <g class="link" tabindex="0" data-title="Данные → загрузчик" data-tip="Браузер скачивает JSON-файлы, которые перечислены в manifest.">
+        <g class="link" role="button" tabindex="0" data-title="Данные → загрузчик" data-tip="Браузер скачивает JSON-файлы, которые перечислены в manifest.">
           <path class="hit" d="M558 152V216"/>
           <path class="wire" d="M558 152V216" marker-end="url(#head)"/>
         </g>
-        <g class="link" tabindex="0" data-title="Адрес → сборщик" data-tip="Сборщик читает из адреса, что сейчас выбрано на экране.">
+        <g class="link" role="button" tabindex="0" data-title="Адрес → сборщик" data-tip="Сборщик читает из адреса, что сейчас выбрано на экране.">
           <path class="hit" d="M220 248H238"/>
           <path class="wire" d="M220 248H238" marker-end="url(#head)"/>
         </g>
-        <g class="link" tabindex="0" data-title="Загрузчик → сборщик" data-tip="Скачанные данные передаются сборщику страницы.">
+        <g class="link" role="button" tabindex="0" data-title="Загрузчик → сборщик" data-tip="Скачанные данные передаются сборщику страницы.">
           <path class="hit" d="M460 248H442"/>
           <path class="wire" d="M460 248H442" marker-end="url(#head)"/>
         </g>
-        <g class="link" tabindex="0" data-title="Сборщик → блоки" data-tip="Все блоки получают один и тот же набор данных и рисуются заново.">
+        <g class="link" role="button" tabindex="0" data-title="Сборщик → блоки" data-tip="Все блоки получают один и тот же набор данных и рисуются заново.">
           <path class="hit" d="M340 276V292"/>
           <path class="wire" d="M340 276V292" marker-end="url(#head)"/>
         </g>
-        <g class="link" tabindex="0" data-title="Действие пользователя → адрес" data-tip="Клик в блоке записывает новый выбор в адрес, и страница перерисовывается из него.">
+        <g class="link" role="button" tabindex="0" data-title="Действие пользователя → адрес" data-tip="Клик в блоке записывает новый выбор в адрес, и страница перерисовывается из него.">
           <path class="hit" d="M242 320H122V280"/>
           <path class="wire wire--back" d="M242 320H122V280" marker-end="url(#head)"/>
         </g>
-        <g class="link" tabindex="0" data-title="Блоки → «Главный вывод»" data-tip="Блок «Главный вывод» передаёт сводные цифры среза на запрос к модели.">
+        <g class="link" role="button" tabindex="0" data-title="Блоки → «Главный вывод»" data-tip="Блок «Главный вывод» передаёт срез, а запрос сам собирает из него сводные цифры.">
           <path class="hit" d="M438 320H456"/>
           <path class="wire" d="M438 320H456" marker-end="url(#head)"/>
         </g>
-        <g class="link" tabindex="0" data-title="Запрос → сервер страницы" data-tip="Запрос вывода уходит на сервер страницы, а не напрямую в шлюз.">
+        <g class="link" role="button" tabindex="0" data-title="Запрос → сервер страницы" data-tip="Запрос вывода уходит на сервер страницы, а не напрямую в шлюз.">
           <path class="hit" d="M558 344V408"/>
           <path class="wire" d="M558 344V408" marker-end="url(#head)"/>
         </g>
-        <g class="link" tabindex="0" data-title="Сервер → шлюз LLM" data-tip="Сервер добавляет токен и отправляет запрос во внутренний шлюз банка.">
+        <g class="link" role="button" tabindex="0" data-title="Сервер → шлюз LLM" data-tip="Сервер добавляет токен и отправляет запрос во внутренний шлюз банка.">
           <path class="hit" d="M460 440H442"/>
           <path class="wire" d="M460 440H442" marker-end="url(#head)"/>
         </g>
+        <g class="link" role="button" tabindex="0" data-title="Импорт → конвейер сборки" data-tip="Загруженные в приложении CSV проходят тот же путь, что и книга: проверка, конвертер, новые JSON-файлы.">
+          <path class="hit" d="M460 512H16V64H20"/>
+          <path class="wire wire--back" d="M460 512H16V64H20" marker-end="url(#head)"/>
+        </g>
       </svg>
     </div>
-    <p class="legend">Рамкой выделена точка сборки — <code>main.js</code>; пунктир — за пределами репозитория. Обратная стрелка — действие пользователя: запись в URL и перерисовка. Наведите курсор или нажмите на блок или стрелку — появится пояснение.</p>
+    <p class="legend">Рамкой выделена точка сборки — <code>main.js</code>; пунктир — за пределами репозитория. Пунктирные стрелки — обратный путь: действие пользователя пишет в URL и перерисовывает страницу, импорт в приложении пересобирает данные. Наведите курсор или нажмите на блок или стрелку — появится пояснение.</p>
     <div class="tip" id="tip" role="tooltip" hidden><b class="tip__title"></b><span class="tip__text"></span></div>
   </section>
 
@@ -285,7 +290,10 @@
       show(target);
     });
     target.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch' && !pinned) hide(); });
-    target.addEventListener('focus', () => { if (!pinned) show(target); });
+    target.addEventListener('focus', () => {
+      if (pinned && active !== target) pinned = false;
+      if (!pinned) show(target);
+    });
     target.addEventListener('blur', () => { if (!pinned) hide(); });
     target.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -301,7 +309,7 @@
   }
   document.addEventListener('click', () => { if (pinned) hide(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); });
-  addEventListener('scroll', hide, { passive: true, capture: true });
+  addEventListener('scroll', hide, { passive: true });
   addEventListener('resize', hide);
 </script>
 </body>
