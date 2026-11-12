@@ -356,14 +356,7 @@ function legendFor(columnPlans) {
   J-149: карта — одна или несколько секций строк. У разреза «Версии» секции — платформы: подзаголовок «iOS» /
   «Android», свои строки по частотности, своя подсветка и своё «Показать ещё»; колонки общие
 */
-function heatmapView(context, sections, rerender, cutTabs, lead) {
-  const view = element('div', 'antidriver-heatmap');
-  view.id = 'antidrivers-heatmap';
-  const { columns } = sections[0].heatmap;
-  const columnPlans = columns.map(({ from, to }) =>
-    planFor(context.reference?.plan, { channel: context.state.channel, from, to }),
-  );
-
+function heatmapToolbar(columnPlans, rerender, cutTabs, lead) {
   const toolbar = element('div', 'heatmap-toolbar');
   const highlightTabs = segmented({
     label: 'Подсветка тепловой карты',
@@ -378,13 +371,86 @@ function heatmapView(context, sections, rerender, cutTabs, lead) {
   toolbar.append(...[cutTabs, ...lead, highlightTabs].filter(Boolean));
   const legend = legendFor(columnPlans);
   if (legend) toolbar.append(legend);
-  view.append(toolbar);
+  return toolbar;
+}
 
-  /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
-  const tooltip = element('div', 'heatmap-tooltip glass');
-  tooltip.setAttribute('aria-hidden', 'true');
-  tooltip.hidden = true;
+function heatmapHead(columns) {
+  const head = element('thead');
+  const headRow = element('tr');
+  /* Колонка подписей без заголовка, как в макете; имя колонки — для screen reader */
+  const corner = element('th', 'heatmap__row-title');
+  corner.append(element('span', 'visually-hidden', isVersionCut() ? 'Версия' : 'Элемент'));
+  headRow.append(corner);
+  for (const column of columns) headRow.append(element('th', 'heatmap__date', formatDate(column.from)));
+  head.append(headRow);
+  return head;
+}
 
+/* Строка на всю ширину карты: заголовок секции или её кнопки порции */
+function spanningRow(rowClass, cell, span) {
+  const tr = element('tr', rowClass);
+  cell.colSpan = span;
+  tr.append(cell);
+  return tr;
+}
+
+function sectionTitleRow(section, span) {
+  const th = element('th', 'heatmap__section-title');
+  th.setAttribute('scope', 'rowgroup');
+  th.append(element('span', null, section.title), element('span', 'heatmap__section-count', section.caption));
+  return spanningRow('heatmap__section', th, span);
+}
+
+/* J-128: подпись — кнопка выбора строки за весь период; у версии — платформа меткой и номер */
+function rowPickButton(context, row, driver) {
+  const pick = pickOf(row.key);
+  const wholeRow = samePick(driver, pick);
+  const button = element('button', 'heatmap__row-pick');
+  button.type = 'button';
+  button.setAttribute('aria-pressed', String(wholeRow));
+  /* J-149: платформа — в подзаголовке секции, у строки — номер версии */
+  if (isVersionCut()) button.append(withOverflowTitle(element('span', 'heatmap__row-label', splitVersionKey(row.key).version)));
+  else button.append(withOverflowTitle(element('span', 'heatmap__row-label', rowLabel(context, row.key))));
+  button.setAttribute('aria-label', `${rowLabel(context, row.key)}. ${wholeRow ? 'Снять выбор' : 'Показать проблемы и комментарии'}`);
+  button.dataset.pickKey = row.key;
+  button.addEventListener('click', () => togglePick(context, pick, button));
+  return button;
+}
+
+function heatmapRow(context, heatmap, row, highlights, { tooltip, view }) {
+  const driver = normalizeDriver(context.state.driver);
+  const rowPicked = Boolean(driver && driver.cut === selectedAntidriverDimension && driver.key === row.key);
+  const tr = element('tr', rowPicked ? 'is-picked' : null);
+  /* Подпись в одну строку с многоточием, полная — в подсказке; имя строки не меняется (R-47) */
+  const title = element('th', 'heatmap__row-title');
+  title.append(rowPickButton(context, row, driver));
+  tr.append(title);
+  row.cells.forEach((cell, index) => {
+    const td = element('td');
+    td.append(heatmapCell(context, heatmap, row, heatmap.columns[index], cell, highlights[index], tooltip, view));
+    tr.append(td);
+  });
+  return tr;
+}
+
+function heatmapBody(context, sections, columnPlans, overlay) {
+  const body = element('tbody');
+  const span = sections[0].heatmap.columns.length + 1;
+  for (const section of sections) {
+    const { heatmap } = section;
+    const highlights = highlightHeatmap(heatmap, selectedHeatmapHighlight, columnPlans, section.calibration);
+    if (section.title) body.append(sectionTitleRow(section, span));
+    heatmap.rows.forEach((row, rowIndex) => body.append(heatmapRow(context, heatmap, row, highlights[rowIndex], overlay)));
+    if (section.actions) {
+      const td = element('td');
+      td.append(section.actions);
+      body.append(spanningRow('heatmap__section-actions', td, span));
+    }
+  }
+  return body;
+}
+
+function heatmapScroll(tooltip) {
   const scroll = element('div', 'heatmap-scroll scroll-area');
   /* Фокус на скрытой колонке прокручивает карту к ней: подсказка переезжает к ячейке, а гаснет только без фокуса */
   scroll.addEventListener('scroll', () => {
@@ -393,78 +459,14 @@ function heatmapView(context, sections, rerender, cutTabs, lead) {
     if (focused?.classList.contains('heatmap-cell')) focused.dispatchEvent(new Event('focus'));
     else tooltip.hidden = true;
   });
-  const table = element('table', 'heatmap');
-  const head = element('thead');
-  const headRow = element('tr');
-  /* Колонка подписей без заголовка, как в макете; имя колонки — для screen reader */
-  const corner = element('th', 'heatmap__row-title');
-  corner.append(element('span', 'visually-hidden', isVersionCut() ? 'Версия' : 'Элемент'));
-  headRow.append(corner);
-  for (const column of columns) {
-    headRow.append(element('th', 'heatmap__date', formatDate(column.from)));
-  }
-  head.append(headRow);
+  return scroll;
+}
 
-  const body = element('tbody');
-  const span = columns.length + 1;
-  for (const section of sections) {
-  const { heatmap } = section;
-  const highlights = highlightHeatmap(heatmap, selectedHeatmapHighlight, columnPlans, section.calibration);
-  if (section.title) {
-    const tr = element('tr', 'heatmap__section');
-    const th = element('th', 'heatmap__section-title');
-    th.setAttribute('scope', 'rowgroup');
-    th.colSpan = span;
-    th.append(element('span', null, section.title), element('span', 'heatmap__section-count', section.caption));
-    tr.append(th);
-    body.append(tr);
-  }
-  heatmap.rows.forEach((row, rowIndex) => {
-    const driver = normalizeDriver(context.state.driver);
-    const rowPicked = Boolean(driver && driver.cut === selectedAntidriverDimension && driver.key === row.key);
-    const tr = element('tr', rowPicked ? 'is-picked' : null);
-    /* Подпись в одну строку с многоточием, полная — в подсказке; имя строки не меняется (R-47) */
-    const title = element('th', 'heatmap__row-title');
-    /* J-128: подпись — кнопка выбора строки за весь период; у версии — платформа меткой и номер */
-    const pick = pickOf(row.key);
-    const wholeRow = samePick(driver, pick);
-    const button = element('button', 'heatmap__row-pick');
-    button.type = 'button';
-    button.setAttribute('aria-pressed', String(wholeRow));
-    /* J-149: платформа — в подзаголовке секции, у строки — номер версии */
-    if (isVersionCut()) button.append(withOverflowTitle(element('span', 'heatmap__row-label', splitVersionKey(row.key).version)));
-    else button.append(withOverflowTitle(element('span', 'heatmap__row-label', rowLabel(context, row.key))));
-    button.setAttribute('aria-label', `${rowLabel(context, row.key)}. ${wholeRow ? 'Снять выбор' : 'Показать проблемы и комментарии'}`);
-    button.dataset.pickKey = row.key;
-    button.addEventListener('click', () => togglePick(context, pick, button));
-    title.append(button);
-    tr.append(title);
-    row.cells.forEach((cell, index) => {
-      const td = element('td');
-      td.append(heatmapCell(context, heatmap, row, heatmap.columns[index], cell, highlights[rowIndex][index], tooltip, view));
-      tr.append(td);
-    });
-    body.append(tr);
-  });
-  if (section.actions) {
-    const tr = element('tr', 'heatmap__section-actions');
-    const td = element('td');
-    td.colSpan = span;
-    td.append(section.actions);
-    tr.append(td);
-    body.append(tr);
-  }
-  }
-  table.append(head, body);
-  scroll.append(table);
-  const frame = element('div', 'heatmap-frame');
-  const resizer = titleResizer(view, frame, () => markOverflow(scroll));
-  frame.append(scroll, resizer);
-  view.append(frame, tooltip);
-  /*
-    Ширину прокрутки и рамки знает только отрисованная карта: подгонка — после кадра и при смене
-    размера. Наблюдатель отключается, когда перерисовка унесла карту со страницы
-  */
+/*
+  Ширину прокрутки и рамки знает только отрисованная карта: подгонка — после кадра и при смене
+  размера. Наблюдатель отключается, когда перерисовка унесла карту со страницы
+*/
+function fitAfterPaint(scroll, resizer) {
   const refit = () => {
     resizer.fit();
     markOverflow(scroll);
@@ -474,6 +476,29 @@ function heatmapView(context, sections, rerender, cutTabs, lead) {
     const observer = new ResizeObserver(() => (scroll.isConnected ? refit() : observer.disconnect()));
     observer.observe(scroll);
   }
+}
+
+function heatmapView(context, sections, rerender, cutTabs, lead) {
+  const view = element('div', 'antidriver-heatmap');
+  view.id = 'antidrivers-heatmap';
+  const { columns } = sections[0].heatmap;
+  const columnPlans = columns.map(({ from, to }) =>
+    planFor(context.reference?.plan, { channel: context.state.channel, from, to }),
+  );
+  view.append(heatmapToolbar(columnPlans, rerender, cutTabs, lead));
+  /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
+  const tooltip = element('div', 'heatmap-tooltip glass');
+  tooltip.setAttribute('aria-hidden', 'true');
+  tooltip.hidden = true;
+  const scroll = heatmapScroll(tooltip);
+  const table = element('table', 'heatmap');
+  table.append(heatmapHead(columns), heatmapBody(context, sections, columnPlans, { tooltip, view }));
+  scroll.append(table);
+  const frame = element('div', 'heatmap-frame');
+  const resizer = titleResizer(view, frame, () => markOverflow(scroll));
+  frame.append(scroll, resizer);
+  view.append(frame, tooltip);
+  fitAfterPaint(scroll, resizer);
   return view;
 }
 
