@@ -114,26 +114,27 @@ const cutTab = (block, label) => block.element.querySelectorAll('.segmented__tab
 const nameNodes = (block) => block.element.querySelectorAll('.problem-table__name');
 const names = (block) => nameNodes(block).map(readableText);
 
-test('R-49 название строки — значение выбранного разреза, переключатель разреза в шапке рядом с видами', () => {
+const sideNames = (block) => block.element.querySelectorAll('.problem-groups__item').map((node) => readableText(node.querySelector('.problem-groups__name')));
+const sideButton = (block, name) => block.element.querySelectorAll('.problem-groups__item').find((node) => readableText(node.querySelector('.problem-groups__name')) === name);
+
+test('R-49, J-128 название строки — значение разреза, группа — колонкой и списком слева; переключатели разреза, чисел и шага в шапке', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const groups = block.element.querySelectorAll('.segmented').map((group) => group.attributes['aria-label']);
-  assert.deepEqual(groups, ['Разрез топа проблем', 'Вид прямой речи', 'Шаг частотности проблем']);
+  assert.deepEqual(groups, ['Разрез топа проблем', 'Числа топа проблем', 'Шаг частотности проблем']);
   assert.deepEqual(names(block), ['Проблема 1', 'Проблема 2', 'Проблема 3']);
   assert.ok(nameNodes(block).every((node) => node.attributes.class === 'problem-table__name'), 'J-114: название — простой текст, без тега и тона');
   assert.equal(block.element.querySelector('.problem-table').querySelectorAll('.tag').length, 0, 'тегов в таблице нет');
-  const firstHead = () => readableText(block.element.querySelector('.problem-table__head'));
   const heads = () => block.element.querySelectorAll('.problem-table__head').slice(0, 2).map(readableText);
-  assert.deepEqual(heads(), ['ФО', 'Проблематика'], 'J-119: ФО и проблематика — две колонки одной вкладки');
-  assert.deepEqual(block.element.querySelectorAll('.problem-table__domain-name').map(readableText), ['ФО 1', 'ФО 2'], 'проблемы — под своей ФО');
+  assert.deepEqual(heads(), ['Проблематика', 'ФО'], 'J-128: значение первым, группа — колонкой рядом');
+  assert.deepEqual(sideNames(block), ['Все ФО', 'ФО 1', 'ФО 2'], 'группы — списком слева');
   assert.equal(cutTab(block, 'ФО'), undefined, 'отдельной вкладки ФО нет');
-  assert.equal(cutTab(block, 'Проблематика'), undefined, 'отдельной вкладки проблематики нет');
 
   try {
     cutTab(block, 'ДКО').dispatch('click');
     assert.deepEqual(names(block), ['Категория А']);
-    assert.deepEqual(heads(), ['Группа негатива', 'Категория'], 'J-121: ДКО — группа негатива и категория под ней');
-    assert.deepEqual(block.element.querySelectorAll('.problem-table__domain-name').map(readableText), ['Без группы'], 'категория без группы — под «Без группы»');
+    assert.deepEqual(heads(), ['Категория', 'Группа негатива'], 'J-121: ДКО — категория и её группа негатива');
+    assert.deepEqual(sideNames(block), ['Все группы', 'Без группы'], 'категория без группы — под «Без группы»');
     assert.match(nameNodes(block)[0].attributes['aria-label'], /^Без группы: Категория А\. 2 жалобы за период, было 2, 50,0\s%, доля снизилась\./);
   } finally {
     cutTab(block, 'ФО и проблематика').dispatch('click');
@@ -217,29 +218,29 @@ test('J-119 разрез domainProblem — пара ФО и проблемы; б
   assert.ok(cards.every(({ key, domain, problem }) => key.startsWith(domain) && key.endsWith(problem)));
 });
 
-test('J-119 по умолчанию у ФО три частые проблемы, «Ещё N» раскрывает остальные, «Свернуть» возвращает три; «Без ФО» — последней', () => {
+test('J-128 таблица — один список по убыванию жалоб; клик по ФО слева — её проблемы и лента всей ФО, повторный — снова все', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, { ...contextFor(), rows: GROUPED, slice: GROUPED, previousSlice: [], verbatim: { status: 'ready', data: GROUPED_TEXTS, error: null } });
-  const domains = () => block.element.querySelectorAll('.problem-table__domain-name').map(readableText);
-  const toggle = () => block.element.querySelectorAll('.problem-table__toggle').find((node) => node.dataset.domain === 'ФО А');
-  assert.deepEqual(domains(), ['ФО А', 'ФО Б', 'Без ФО']);
-  assert.deepEqual(names(block), ['П1', 'П2', 'П3', 'Б1', 'Б2', 'Без области']);
-  assert.equal(readableText(toggle()), 'Ещё 2 проблемы');
-  assert.equal(toggle().getAttribute('aria-expanded'), 'false');
-  assert.equal(block.element.querySelectorAll('.problem-table__toggle').length, 1, 'у ФО с тремя и меньше проблемами кнопки нет');
-  toggle().dispatch('click');
-  assert.deepEqual(names(block), ['П1', 'П2', 'П3', 'П4', 'П5', 'Б1', 'Б2', 'Без области']);
-  assert.equal(document.activeElement, nameNodes(block)[3], 'фокус — на первой раскрытой проблеме');
-  click(nameNodes(block)[4]);
-  toggle().dispatch('click');
-  assert.deepEqual(names(block), ['П1', 'П2', 'П3', 'Б1', 'Б2', 'Без области']);
-  assert.equal(readableText(toggle()), 'Ещё 2 проблемы');
-  const pressedNow = nameNodes(block).filter((node) => node.getAttribute('aria-pressed') === 'true').map(readableText);
-  assert.deepEqual(pressedNow, ['П1'], 'скрытая выбранная проблема уступает выбор первой');
-  assert.equal(document.activeElement, toggle());
+  const cards = buildProblemCards([], GROUPED, PERIOD, GROUPED_TEXTS, 'frequent', { cut: 'domainProblem', limit: Infinity });
+  const expected = [...cards].sort((left, right) => right.count - left.count).map(({ name }) => name);
+  assert.deepEqual(names(block), expected.slice(0, 10), 'плоский список, по убыванию жалоб');
+  assert.equal(sideNames(block).at(-1), 'Без ФО', '«Без ФО» — последней из групп жалоб');
+  assert.equal(nameNodes(block)[0].getAttribute('aria-pressed'), 'true', 'первая проблема выбрана сразу');
+  sideButton(block, 'ФО А').dispatch('click');
+  assert.deepEqual(names(block), ['П1', 'П2', 'П3', 'П4', 'П5'], 'только проблемы ФО');
+  assert.equal(sideButton(block, 'ФО А').getAttribute('aria-pressed'), 'true');
+  assert.ok(nameNodes(block).every((node) => node.getAttribute('aria-pressed') === 'false'), 'значение не выбрано — лента всей ФО');
+  assert.equal(block.element.querySelectorAll('.verbatim-feed__quote').length, 15, 'все 15 жалоб ФО А с текстом');
+  assert.match(readableText(block.element.querySelector('.verbatim-feed__title')), /^ФО целиком/);
+  click(nameNodes(block)[1]);
+  assert.equal(nameNodes(block)[1].getAttribute('aria-pressed'), 'true', 'клик по проблеме внутри ФО выбирает её');
+  click(nameNodes(block)[1]);
+  assert.match(readableText(block.element.querySelector('.verbatim-feed__title')), /^ФО целиком/, 'повторный клик — снова лента ФО');
+  sideButton(block, 'ФО А').dispatch('click');
+  assert.deepEqual(names(block), expected.slice(0, 10), 'повторный клик по ФО возвращает все');
 });
 
-test('J-120 колонки сегментов — ММБ, СБ, КИБ как у карточек метрик, прочие за ними, «без сегмента» последней', () => {
+test('J-120, J-128 колонки сегментов — ММБ, СБ, КИБ как у карточек метрик, прочие за ними; «без сегмента» колонки нет', () => {
   const mixed = [
     ...Array.from({ length: 5 }, (_, index) => rating({ voc_ccode: `K${index}`, mark: 1, segment: 'КИБ', domain: 'ФО', problem: 'П' })),
     ...Array.from({ length: 3 }, (_, index) => rating({ voc_ccode: `X${index}`, mark: 1, segment: 'ДРУГОЙ', domain: 'ФО', problem: 'П' })),
@@ -251,8 +252,10 @@ test('J-120 колонки сегментов — ММБ, СБ, КИБ как у
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, { ...contextFor(), rows: mixed, slice: mixed, previousSlice: [], verbatim: { status: 'ready', data: texts, error: null } });
   const heads = block.element.querySelectorAll('.problem-table__head').map(readableText);
-  const start = heads.indexOf('Частотность') + 1;
-  assert.deepEqual(heads.slice(start, start + 5), ['ММБ', 'СБ', 'КИБ', 'ДРУГОЙ', 'Без сегм.'], 'КИБ с большинством жалоб — всё равно третьим');
+  const start = heads.indexOf('ММБ');
+  assert.deepEqual(heads.slice(start, start + 4), ['ММБ', 'СБ', 'КИБ', 'ДРУГОЙ'], 'КИБ с большинством жалоб — всё равно третьим');
+  assert.ok(!heads.some((text) => /^Без сегм/.test(text)), 'J-128: колонки «без сегмента» нет');
+  assert.equal(readableText(block.element.querySelector('.verbatim-card__frequency').children[0]), '11', 'оценка без сегмента — в общем числе жалоб');
 });
 
 /* J-121: ДКО — группа негатива и категории; клик по группе раскрывает её и показывает в ленте все её комментарии */
@@ -262,42 +265,48 @@ const NEGATIVE = [
 ];
 const NEGATIVE_TEXTS = { items: Object.fromEntries(NEGATIVE.map((row) => [row.voc_ccode, { client_comment: `Отзыв ${row.voc_ccode}` }])) };
 
-test('J-121 ДКО — группа негатива с тремя частыми категориями; клик по группе раскрывает все и фильтрует ленту, повторный — сворачивает', () => {
+test('J-121, J-128 ДКО — группы негатива списком слева; клик по группе — её категории и лента всей группы', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   const ctx = { ...contextFor(), rows: NEGATIVE, slice: NEGATIVE, previousSlice: [], verbatim: { status: 'ready', data: NEGATIVE_TEXTS, error: null } };
   renderVerbatimCards(block, ctx);
   try {
     cutTab(block, 'ДКО').dispatch('click');
-    const group = () => block.element.querySelectorAll('.problem-table__group').find((node) => node.dataset.domain === 'Группа 1');
     const quotes = () => block.element.querySelectorAll('.verbatim-feed__quote').map((node) => node.textContent);
-    assert.deepEqual(block.element.querySelectorAll('.problem-table__domain-name').map(readableText), ['Группа 1', 'Группа 2']);
-    assert.deepEqual(names(block), ['К1', 'К2', 'К3', 'Л1']);
+    assert.deepEqual(sideNames(block), ['Все группы', 'Группа 1', 'Группа 2']);
+    assert.deepEqual(names(block), ['К1', 'К2', 'К3', 'К4', 'Л1'], 'по убыванию жалоб, при равенстве — по ключу');
     assert.deepEqual(quotes(), ['«Отзыв G2»', '«Отзыв G1»', '«Отзыв G0»'], 'positive control: сначала лента первой категории');
-    assert.equal(group().getAttribute('aria-pressed'), 'false');
-    group().dispatch('click');
-    assert.deepEqual(names(block), ['К1', 'К2', 'К3', 'К4', 'Л1'], 'клик по группе раскрывает все категории');
-    assert.equal(group().getAttribute('aria-pressed'), 'true');
-    assert.equal(group().getAttribute('aria-expanded'), 'true');
+    sideButton(block, 'Группа 1').dispatch('click');
+    assert.deepEqual(names(block), ['К1', 'К2', 'К3', 'К4']);
     assert.equal(quotes().length, 7, 'в ленте — все комментарии группы');
     assert.deepEqual(quotes()[0], '«Отзыв G6»', 'свежие сверху');
     assert.match(readableText(block.element.querySelector('.verbatim-feed__title')), /^Группа негатива целиком · 7 комментариев\s*Группа 1$/);
-    assert.ok(nameNodes(block).every((node) => node.getAttribute('aria-pressed') === 'false'), 'значение не выбрано, пока выбрана группа');
-    assert.equal(document.activeElement, group());
-    group().dispatch('click');
-    assert.deepEqual(names(block), ['К1', 'К2', 'К3', 'Л1'], 'повторный клик сворачивает');
-    assert.equal(nameNodes(block)[0].getAttribute('aria-pressed'), 'true', 'выбор — у первой категории группы');
+    assert.equal(document.activeElement, sideButton(block, 'Группа 1'));
+    sideButton(block, 'Группа 1').dispatch('click');
+    assert.deepEqual(names(block), ['К1', 'К2', 'К3', 'К4', 'Л1'], 'повторный клик снимает группу');
   } finally {
     cutTab(block, 'ФО и проблематика').dispatch('click');
   }
 });
 
-test('J-121 клик по ФО тоже раскрывает проблемы и показывает комментарии всей ФО', () => {
+test('J-129 «Доля негатива» — колонка доли, доля по шагам и группам, у «Все» — покрытие; при малом числе жалоб — подпись', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, { ...contextFor(), rows: GROUPED, slice: GROUPED, previousSlice: [], verbatim: { status: 'ready', data: GROUPED_TEXTS, error: null } });
-  const group = block.element.querySelectorAll('.problem-table__group').find((node) => node.dataset.domain === 'ФО А');
-  group.dispatch('click');
-  assert.deepEqual(names(block).slice(0, 5), ['П1', 'П2', 'П3', 'П4', 'П5']);
-  assert.equal(block.element.querySelectorAll('.verbatim-feed__quote').length, 15, 'все 15 жалоб ФО А с текстом');
+  const mode = (label) => block.element.querySelectorAll('.segmented__tab').find((tab) => tab.dataset.label === label);
+  assert.ok(!block.element.querySelectorAll('.problem-table__head').map(readableText).includes('Доля негатива'), 'positive control: в «Частотности» колонки доли нет');
+  try {
+    mode('Доля негатива').dispatch('click');
+    const heads = block.element.querySelectorAll('.problem-table__head').map(readableText);
+    assert.equal(heads[3], 'Доля негатива', 'доля — сразу за жалобами');
+    const share = block.element.querySelector('.problem-table__share');
+    assert.match(readableText(share), /^\d+,\d\s%/);
+    assert.match(share.title, /VOC без этих жалоб — выше примерно на/);
+    assert.match(readableText(share), /мало жалоб/, 'пять жалоб — меньше порога');
+    const values = block.element.querySelectorAll('.problem-groups__value').map(readableText);
+    assert.match(values[0], /разм\.$/, '«Все» — покрытие разметкой');
+    assert.ok(values.slice(1).every((text) => /%$/.test(text)), 'у групп — доля');
+  } finally {
+    mode('Частотность').dispatch('click');
+  }
 });
 
 /* J-123: позитив — отдельной зелёной группой в конце; «Без сегмента» и пустой сегмент — одна колонка; `And` — Android */
@@ -307,7 +316,7 @@ const PRAISE = [
 ];
 const PRAISE_TEXTS = { items: Object.fromEntries(PRAISE.map((row) => [row.voc_ccode, { client_comment: `Отзыв ${row.voc_ccode}` }])) };
 
-test('J-123 позитив — группа «Позитив» последней, столбики и сектор зелёные, рост доли — хорошо', () => {
+test('J-123, J-128 позитив — группа «Позитив» последней в списке слева, рост доли — хорошо', () => {
   const cards = buildProblemCards([], PRAISE, PERIOD, PRAISE_TEXTS, 'frequent', { cut: 'domainProblem', limit: Infinity });
   const praise = cards.find(({ name }) => name === 'Хвалят скорость');
   assert.equal(praise.group, 'Позитив', 'похвала — не под своей ФО');
@@ -317,18 +326,15 @@ test('J-123 позитив — группа «Позитив» последне�
 
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, { ...contextFor(), rows: PRAISE, slice: PRAISE, previousSlice: [], verbatim: { status: 'ready', data: PRAISE_TEXTS, error: null } });
-  assert.deepEqual(block.element.querySelectorAll('.problem-table__domain-name').map(readableText), ['ФО А', 'Позитив']);
-  const row = block.element.querySelectorAll('.problem-table__row').find((node) => node.classList.contains('problem-table__row--positive'));
-  assert.ok(row, 'строка позитива помечена');
-  assert.match(row.querySelector('.mini-bars').attributes.class, /mini-bars--positive/);
-  const complaint = block.element.querySelectorAll('.problem-table__row').find((node) => !node.classList.contains('problem-table__row--positive'));
-  assert.match(complaint.querySelector('.mini-bars').attributes.class, /mini-bars--negative/, 'positive control: жалобы — красные');
-
+  assert.deepEqual(sideNames(block), ['Все ФО', 'ФО А', 'Позитив'], 'J-128: «Позитив» — последней в списке групп');
+  assert.ok(!names(block).includes('Хвалят скорость'), 'в «Все ФО» — только жалобы');
   const heads = block.element.querySelectorAll('.problem-table__head').map(readableText);
-  assert.equal(heads.filter((text) => /^Без сегм/.test(text)).length, 1, 'одна колонка «без сегмента»');
-  const cells = complaint.children;
-  const at = (title) => readableText(cells[heads.indexOf(title)]);
+  assert.ok(!heads.some((text) => /^Без сегм/.test(text)), 'J-128: колонки «без сегмента» нет');
+  const complaint = block.element.querySelector('.problem-table__row');
+  const at = (title) => readableText(complaint.children[heads.indexOf(title)]);
   assert.deepEqual([at('iOS'), at('Android')], ['1', '1'], '`And` считается как Android');
+  sideButton(block, 'Позитив').dispatch('click');
+  assert.ok(block.element.querySelectorAll('.problem-table__row').some((node) => node.classList.contains('problem-table__row--positive')), 'строка позитива помечена');
 });
 
 test('J-125 заголовок ленты — служебная строка сверху, название проблемы под ней', () => {

@@ -38,10 +38,10 @@ test('J-113, J-114 строка проблемы — жалобы, число к
   assert.match(entries[1].querySelector('.verbatim-feed__source').textContent, /01.05.26 · ММБ/);
 });
 
-test('J-113, J-114 раскладка: таблица и лента в два столбца, лента по высоте таблицы, на узком блоке — под таблицей', () => {
+test('J-113, J-114, J-128 раскладка: список групп, таблица и лента в три столбца, лента по высоте таблицы, на узком блоке — под таблицей', () => {
   const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
   const rule = (selector) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.>]/g, (char) => `\\${char}`)} \\{([^}]*)\\}`))?.[1] ?? '';
-  assert.match(rule('.verbatim-problems'), /grid-template-columns:\s*minmax\(0, 1fr\) calc\(var\(--rail-width\)/);
+  assert.match(rule('.verbatim-problems'), /grid-template-columns:\s*var\(--problem-groups-width\) minmax\(0, 1fr\) calc\(var\(--rail-width\)/);
   assert.match(rule('.verbatim-problems'), /align-items:\s*stretch/, 'колонка ленты тянется на высоту таблицы');
   assert.match(rule('.verbatim-problems__feed'), /position:\s*relative/);
   const feed = rule('.verbatim-problems__feed > .verbatim-feed');

@@ -1,5 +1,7 @@
 import { EMPTY, ERROR, LOADING, stateText } from '../block.js';
 import { detailEventChip } from '../components/detail-event-chip.js';
+import { driverChip } from '../components/driver-chip.js';
+import { driverRows } from '../driver-pick.js';
 import { triggerChoices } from '../components/trigger-choices.js';
 import { tag } from '../components/tag.js';
 import { toggleSelectedValue } from '../controls.js';
@@ -239,13 +241,15 @@ function keepReachableFilters(rows, columns) {
 /* Поиск появляется вместе с данными: введённое во время загрузки потерялось бы при перерисовке */
 /* J-49: день с графика таблицу не сужает; событие календаря — сужает до своих дней (J-21) */
 export function renderVerbatimTable(block, context) {
-  const { detailEvent } = context.state;
-  block.setHead({ controls: detailEventChip(context) });
+  const { detailEvent, driver } = context.state;
+  const chips = () => [detailEventChip(context), driverChip(context)].filter(Boolean);
+  block.setHead({ controls: chips() });
   if (context.slice.length === 0 && !detailEvent) {
     block.setState(EMPTY);
     return;
   }
-  const rows = detailRows(context);
+  /* J-128: выбор в антидрайверах сужает таблицу так же, как «Топ проблем»; чип в шапке снимает его */
+  const rows = driverRows(detailRows(context), driver, context.reference);
   if (context.verbatim.status === 'idle') context.requestVerbatim();
   if (context.verbatim.status === 'idle' || context.verbatim.status === 'loading') {
     block.setState(LOADING);
@@ -258,14 +262,14 @@ export function renderVerbatimTable(block, context) {
 
   const allRows = buildVerbatimRows(rows, context.verbatim.data, context.reference);
   if (!allRows.length) {
-    block.setContent(stateText('title', detailEvent ? 'По выбранному событию нет комментариев и экспертизы'
+    block.setContent(stateText('title', detailEvent || driver ? 'По выбранному событию или антидрайверу нет комментариев и экспертизы'
       : 'В выбранном срезе нет комментариев и экспертизы'));
     return;
   }
   const columns = visibleColumns(allRows, context.state.channel);
   keepReachableFilters(allRows, columns);
   const { search, input } = searchControl();
-  block.setHead({ controls: [detailEventChip(context), search].filter(Boolean) });
+  block.setHead({ controls: [...chips(), search] });
 
   const wrap = element('div', 'verbatim-detail');
   const bar = element('div', 'verbatim-detail__bar');

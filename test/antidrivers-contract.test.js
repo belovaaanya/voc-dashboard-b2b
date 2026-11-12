@@ -31,19 +31,19 @@ test('J-11 renderer SHOULD use frequency, dimension and timeseries contracts', (
   assert.doesNotMatch(source, /\.mark\b|toFixed|Intl\.|toLocaleString/);
 });
 
-/* Разрезы по перечню заказчика: `Триггеры`, `Продукты`, затем `ДКО`; дирекция скрыта (J-31) */
+/* Разрезы по перечню заказчика: `Триггеры`, `Продукты`; дирекция скрыта (J-31); `ДКО` переехал в «Топ проблем» (J-128) */
 function cutOffences(source) {
   const configuredKeys = source.match(/DIMENSION_KEYS\s*=\s*\[([^\]]+)\]/)?.[1] ?? '';
   const offences = [];
   if (configuredKeys.replace(/\s/g, '') !== "'trigger','product'") offences.push('order');
   if (/domain|ФО|role|Роли/i.test(configuredKeys)) offences.push('extra cut');
-  if (!/\.\.\.DIMENSION_KEYS\.map\([^\n]*\.filter\(Boolean\),\s*CATEGORY_CUT,\s*\]/.test(source)) offences.push('ДКО last');
+  if (/CATEGORY_CUT/.test(source)) offences.push('ДКО back');
   return offences;
 }
 
 test('ANTI-7 only supported antidriver dimensions SHOULD be exposed in order (R-48)', () => {
   assert.deepEqual(cutOffences(read('site/js/blocks/antidrivers.js')), []);
-  assert.match(read('site/js/antidrivers.js'), /CATEGORY_CUT = \{ key: 'category', title: 'ДКО'/);
+  assert.match(read('site/js/verbatim.js'), /CATEGORY_CUT\.values\(row, reference\)/, 'ДКО топа — тем же расчётом, что был у антидрайверов');
 });
 
 test('ANTI-7 positive control: ФО back in the cuts and a reordered list are caught', () => {
@@ -55,9 +55,7 @@ test('ANTI-7 positive control: ФО back in the cuts and a reordered list are ca
   const withDirection = source.replace("'trigger', 'product']", "'trigger', 'product', 'cp']");
   assert.notEqual(withDirection, source);
   assert.deepEqual(cutOffences(withDirection), ['order']);
-  const categoryFirst = source.replace(/(\[\s*)(\.\.\.DIMENSION_KEYS[^\n]*\n)(\s*)CATEGORY_CUT,/, '$1CATEGORY_CUT,\n$3$2');
-  assert.notEqual(categoryFirst, source);
-  assert.deepEqual(cutOffences(categoryFirst), ['ДКО last']);
+  assert.deepEqual(cutOffences(`${source}\nconst cuts = [...dimensions, CATEGORY_CUT];`), ['ДКО back']);
 });
 
 /* Подпись строки — одна строка с многоточием, полная — в подсказке, имя строки то же (R-47) */
@@ -80,13 +78,14 @@ test('ANTI-14 row label SHOULD stay on one line with an ellipsis and the full na
 test('ANTI-14 positive control: a wrapping label and a label without tooltip are caught', () => {
   const source = read('site/js/blocks/antidrivers.js');
   assert.deepEqual(labelOffences(source, CSS.replace('white-space: nowrap;', 'white-space: normal;')), ['nowrap']);
-  assert.deepEqual(labelOffences(source.replace('withOverflowTitle(element', '(element'), CSS), ['tooltip']);
+  assert.deepEqual(labelOffences(source.replaceAll('withOverflowTitle(element', '(element'), CSS), ['tooltip']);
 });
 
 /* Ячейка доступна с клавиатуры, подсказка открывается наведением и фокусом и гаснет без них (R-18) */
 function interactionOffences(source) {
   const required = [
-    ['keyboard', "node.setAttribute('tabindex', '0')"],
+    /* J-128: ячейка — кнопка выбора: фокус с клавиатуры и Enter / Space без своего tabindex */
+    ['keyboard', "const node = element('button', tone ?"],
     ['hover shows', "addEventListener('pointerenter', show)"],
     ['focus shows', "addEventListener('focus', show)"],
     ['leave hides', "addEventListener('pointerleave', hide)"],
@@ -145,7 +144,9 @@ test('ANTI-11 heatmap SHOULD offer the cut\'s highlight modes, «План» by d
   const source = read('site/js/blocks/antidrivers.js');
   assert.match(source, /selectedHeatmapHighlight = HIGHLIGHT_PLAN/);
   assert.doesNotMatch(source, /Без подсветки/);
-  for (const [mode, label] of [['PLAN', 'План'], ['FREQUENCY', 'Частотность'], ['SHARE', 'Доля'], ['DAMAGE', 'Урон']]) {
+  /* J-128: без ДКО у всех разрезов одни режимы — «План» и «Урон» */
+  assert.doesNotMatch(source, /HIGHLIGHT_FREQUENCY|HIGHLIGHT_SHARE/);
+  for (const [mode, label] of [['PLAN', 'План'], ['DAMAGE', 'Урон']]) {
     assert.match(source, new RegExp(`\\[HIGHLIGHT_${mode}\\]: '${label}'`));
   }
   assert.match(source, /options: highlightModes\(selectedAntidriverDimension\)/);

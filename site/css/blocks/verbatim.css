@@ -7,18 +7,31 @@
 
 .verbatim-problems {
   display: grid;
-  /* J-114: таблица проблем слева, лента справа — шириной и по линии колонки календаря событий выше */
-  grid-template-columns: minmax(0, 1fr) calc(var(--rail-width) - 2 * var(--card-padding));
+  /* J-114: лента справа — шириной и по линии колонки календаря событий выше. J-128: слева — список групп */
+  grid-template-columns: var(--problem-groups-width) minmax(0, 1fr) calc(var(--rail-width) - 2 * var(--card-padding));
   gap: calc(var(--gap-section) + 2 * var(--card-padding));
   align-items: stretch;
 }
 
 /* Узкий блок — лента под таблицей, а не рядом */
+@container verbatim-problems (max-width: 1100px) {
+  .verbatim-problems {
+    grid-template-columns: var(--problem-groups-width) minmax(0, 1fr);
+  }
+
+  .verbatim-problems__feed {
+    grid-column: 1 / -1;
+  }
+}
+
 @container verbatim-problems (max-width: 760px) {
   .verbatim-problems {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .problem-groups {
+    flex-flow: row wrap;
+  }
 }
 
 /* J-114: колонка цитат по высоте — как таблица слева; лишнее прокручивается внутри колонки */
@@ -416,9 +429,9 @@
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  width: var(--problem-list-min);
-  min-width: var(--problem-list-min);
-  max-width: var(--problem-list-min);
+  width: var(--problem-name-flat);
+  min-width: var(--problem-name-flat);
+  max-width: var(--problem-name-flat);
   background: var(--color-surface);
   text-align: start;
   white-space: normal;
@@ -483,98 +496,6 @@
   color: var(--color-text-tertiary);
 }
 
-/* ── J-119: «ФО и проблематика» — ФО слева на всю группу, её проблемы рядом; обе колонки прилипают ── */
-
-.problem-table--grouped .problem-table__domain,
-.problem-table--grouped thead th:first-child {
-  position: sticky;
-  inset-inline-start: 0;
-  z-index: 1;
-  width: var(--problem-domain-width);
-  min-width: var(--problem-domain-width);
-  max-width: var(--problem-domain-width);
-  background: var(--color-surface);
-  text-align: start;
-  vertical-align: top;
-  white-space: normal;
-}
-
-.problem-table--grouped .problem-table__problem,
-.problem-table--grouped thead th:nth-child(2) {
-  position: sticky;
-  inset-inline-start: var(--problem-domain-width);
-  z-index: 1;
-  width: var(--problem-name-grouped);
-  min-width: var(--problem-name-grouped);
-  max-width: var(--problem-name-grouped);
-  background: var(--color-surface);
-  text-align: start;
-  white-space: normal;
-}
-
-/* Ячейка группы — общая для её строк: подложка выбранной строки на неё не ложится */
-.problem-table__row.is-selected .problem-table__domain {
-  background: var(--color-surface);
-}
-
-/* J-121: группа — кнопка; выбранная — подложкой ячейки, как выбранная строка; название группы жирное всегда (D-26) */
-.problem-table .problem-table__domain.is-selected {
-  background: linear-gradient(var(--row-selected), var(--row-selected)), var(--color-surface);
-}
-
-.problem-table__group {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.problem-table__group:hover .problem-table__domain-name {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.problem-table__group:focus-visible {
-  outline: var(--focus-ring) solid var(--color-text-strong);
-  outline-offset: 2px;
-}
-
-.problem-table__domain-name {
-  display: block;
-  color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-}
-
-.problem-table__domain-count {
-  display: block;
-  margin-block-start: var(--space-1);
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-}
-
-.problem-table__toggle {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-  cursor: pointer;
-}
-
-.problem-table__toggle:hover {
-  color: var(--color-text-strong);
-}
-
-.problem-table__toggle:focus-visible {
-  outline: var(--focus-ring) solid var(--color-text-strong);
-  outline-offset: 2px;
-}
-
 .problem-table--skeleton {
   visibility: hidden;
 }
@@ -587,7 +508,71 @@
   color: var(--color-text-strong);
 }
 
-/* J-120: частотность — компонент mini-bars рядом с числом жалоб, ячейка только выравнивает его */
-.problem-table__spark .mini-bars {
-  margin-inline-start: var(--space-2);
+
+
+/* ── J-128: список групп слева — «Все» и ФО или группы негатива; клик сужает таблицу и ленту ── */
+
+.verbatim-problems__groups {
+  min-width: 0;
+}
+
+.problem-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.problem-groups__item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  text-align: start;
+  cursor: pointer;
+}
+
+.problem-groups__item:hover {
+  background: var(--row-selected);
+  color: var(--color-text-strong);
+}
+
+.problem-groups__item:focus-visible {
+  outline: var(--focus-ring) solid var(--color-text-strong);
+  outline-offset: -2px;
+}
+
+/* Выбранная группа — подложкой и жирным названием, а не только цветом (D-26) */
+.problem-groups__item[aria-pressed='true'] {
+  background: var(--row-selected);
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+}
+
+.problem-groups__value {
+  flex: none;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* J-128: пустое значение в таблице — серым прочерком, а не цветом числа */
+.problem-table .problem-table__none {
+  color: var(--color-text-tertiary);
+}
+
+.problem-table__group-name span {
+  max-width: 160px;
+}
+
+/* J-129: «мало жалоб» — тихая подпись под долей негатива: значение есть, но неустойчиво */
+.problem-table__few {
+  display: block;
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
 }

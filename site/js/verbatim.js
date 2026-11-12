@@ -2,6 +2,8 @@ import { annotationValues } from './annotations.js';
 import { complaintAnnotations, complaintValues, categoryValues } from './analytical-causes.js';
 import { osName } from './dimensions.js';
 import { createLabels } from './labels.js';
+import { CATEGORY_CUT } from './antidrivers.js';
+import { voc } from './metrics.js';
 
 export function validateVerbatim(verbatim) {
   if (!verbatim || typeof verbatim !== 'object' || Array.isArray(verbatim)) {
@@ -49,7 +51,11 @@ const isPositive = (annotation) => textOf(annotation.problem_type)?.toLocaleLowe
 const domainProblems = (row, reference) => [...new Set(complaintAnnotations(row, reference)
   .filter((annotation) => textOf(annotation.problem))
   .map((annotation) => pairKey(isPositive(annotation) ? POSITIVE_GROUP : textOf(annotation.domain) ?? NO_DOMAIN, textOf(annotation.problem))))];
-const categoryPairs = (row, reference) => categoryValues(row, reference)
+/*
+  J-128: ДКО топа считается как ДКО антидрайверов: `dko_category` с подстановкой группы (J-33), без «Клиент отказался
+  говорить» (J-34) и технических категорий (J-109) — иначе цифры двух блоков разошлись бы
+*/
+const categoryPairs = (row, reference) => CATEGORY_CUT.values(row, reference)
   .map((category) => pairKey(textOf(row.category_group) ?? NO_CATEGORY_GROUP, category));
 
 /* Разрезы-пары: какая часть — группа, какая — значение; проверка скрытых подписей идёт по своим измерениям */
@@ -171,8 +177,43 @@ function segmentCounts(rows) {
     .sort((left, right) => (left.code === null) - (right.code === null) || right.count - left.count || String(left.code).localeCompare(String(right.code), 'ru'));
 }
 
+const TOP_MARK = 5;
+
+/**
+ * J-129: доля негатива — какая часть негатива (оценки 1–4) приходится на значение, если растянуть размеченные отзывы
+ * на весь негатив: потери уникальных оценок со значением / потери всех размеченных оценок 1–4, потери — 5 − оценка.
+ * Оценка с несколькими значениями целиком входит в каждое, поэтому сумма долей может быть больше 100 %, как у триггеров.
+ * Похвала (J-123) и скрытые метки (J-27, J-32) — не размеченный негатив. В пунктах VOC — доля × (5 − VOC среза).
+ * Покрытие — доля оценок 1–4 среза, у которых есть показанная метка: чем оно меньше, тем грубее растягивание.
+ */
+export function negativeBase(rows, valuesOf, excluded = () => false) {
+  let labeledLoss = 0;
+  let negatives = 0;
+  let labeled = 0;
+  for (const row of rows) {
+    const loss = TOP_MARK - row.mark;
+    if (!(loss > 0)) continue;
+    negatives += 1;
+    if (!valuesOf(row).some((value) => !excluded(value))) continue;
+    labeled += 1;
+    labeledLoss += loss;
+  }
+  return { labeledLoss, gap: rows.length ? TOP_MARK - voc(rows) : 0, negatives, labeled, coverage: negatives ? labeled / negatives : null };
+}
+
+/** Доля негатива набора оценок против базы; каждая оценка — один раз, даже если стоит в наборе дважды. */
+export function negativeShare(rows, base) {
+  if (!(base.labeledLoss > 0)) return null;
+  let loss = 0;
+  for (const row of new Set(rows)) if (row.mark < TOP_MARK) loss += TOP_MARK - row.mark;
+  return loss / base.labeledLoss;
+}
+
+/* J-129: при малом числе жалоб доля скачет от периода к периоду — строка помечается, значение остаётся */
+export const FEW_COMPLAINTS = 10;
+
 /** Карточки выбранного разреза: доля — от всех оценок среза, у любого разреза (R-49). */
-export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null } = {}) {
+export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null, buckets = [] } = {}) {
   const items = validateVerbatim(verbatim);
   const cutValues = PROBLEM_CUTS[cut];
   if (!cutValues) throw new Error(`Неизвестный разрез топа проблем: ${cut}`);
@@ -196,6 +237,10 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   const weekdays = weekdayCounts(current);
   const previousGroups = groupByCut(previous, valuesOf);
   const currentGroups = groupByCut(current, valuesOf);
+  /* J-128: урон за период и за каждый шаг — по всем оценкам этого отрезка среза */
+  const positiveKey = (key) => (cut === 'domainProblem' && pairParts(key).group === POSITIVE_GROUP);
+  const base = negativeBase(current, valuesOf, positiveKey);
+  const bucketBases = buckets.map(({ from, to }) => negativeBase(current.filter(({ appeal_date: date }) => date >= from && date <= to), valuesOf, positiveKey));
 
   const cards = [...currentGroups.entries()].map(([key, rows]) => {
     const previousCount = previousGroups.get(key)?.length ?? 0;
@@ -218,6 +263,11 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       ...(cut === 'domainProblem' && pairParts(key).group === POSITIVE_GROUP ? { positive: true } : {}),
       ...(cut === 'domainProblem' ? { domain: pairParts(key).group, problem: pairParts(key).name } : {}),
       count: rows.length,
+      negativeShare: positiveKey(key) ? null : negativeShare(rows, base),
+      buckets: buckets.map(({ from, to }, index) => {
+        const inBucket = rows.filter(({ appeal_date: date }) => date >= from && date <= to);
+        return { count: inBucket.length, negativeShare: positiveKey(key) || !inBucket.length ? null : negativeShare(inBucket, bucketBases[index]) };
+      }),
       /* J-51: частотность прошлого периода рядом с текущей; без прошлого периода — null */
       previousCount: previous.length ? previousCount : null,
       currentShare,
@@ -227,7 +277,10 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
     };
   }).filter(({ feed }) => feed.length);
 
-  return cards.sort(cardOrder(mode)).slice(0, limit);
+  const top = cards.sort(cardOrder(mode)).slice(0, limit);
+  /* J-129: база доли негатива — для групп и покрытия в блоке; неперечислимым полем массива: список карточек остаётся списком */
+  Object.defineProperty(top, 'negative', { value: { base, buckets: bucketBases } });
+  return top;
 }
 
 /* Дирекция и продукт выводятся из триггеров через справочник канала (data-model §3.2). */

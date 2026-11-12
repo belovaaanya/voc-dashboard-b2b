@@ -66,15 +66,20 @@ function contextFor(filters = {}, channel = 'АБМ', rows = ROWS, focus = null,
 const group = (block, label) => block.element.querySelectorAll('.segmented').find((node) => node.attributes['aria-label'] === label);
 const tabs = (block, label) => group(block, label)?.children.map((node) => node.dataset.label);
 const click = (block, label, text) => group(block, label).children.find((node) => node.dataset.label === text).dispatch('click');
-/* Подпись строки хранит и видимый текст, и подсказку (R-47), поэтому ключ — из имени ячейки */
-const shown = (block) => [...new Set(block.element.querySelectorAll('.heatmap-cell').map((node) => node.attributes['aria-label'].split(', ')[0]))];
+/*
+  Подпись строки хранит и видимый текст, и подсказку (R-47), поэтому ключ — из имени ячейки.
+  J-128: ключ строки — «платформа номер»; при одной ОС проверки ниже сравнивают номер, платформу — отдельный тест
+*/
+const withOs = (block) => [...new Set(block.element.querySelectorAll('.heatmap-cell').map((node) => node.attributes['aria-label'].split(', ')[0]))];
+const stripOs = (key) => key.replace(/^(iOS|Android) /, '');
+const shown = (block) => withOs(block).map(stripOs);
 const download = (block) => block.element.querySelectorAll('.card__action').find((node) => node.dataset.action === 'download') ?? null;
 const cellLabel = (block, key) => block.element.querySelectorAll('.heatmap-cell')
-  .map((node) => node.attributes['aria-label'].replaceAll(' ', ' '))
+  .map((node) => stripOs(node.attributes['aria-label'].replaceAll(' ', ' ')))
   .find((text) => text.startsWith(`${key},`));
 
 const CUT = 'Разрез антидрайверов';
-const OS = 'Операционная система версий';
+const OS = 'Платформа версий';
 const COLLAPSE = 'Схлопывание версий';
 
 function openVersions(context = contextFor()) {
@@ -138,9 +143,10 @@ test('J-112 АБМ SHOULD add «Версии» last, and other cuts SHOULD not g
   assert.equal(group(block, OS), undefined, 'в первом разрезе переключателя ОС нет');
   assert.equal(group(block, COLLAPSE), undefined);
   click(block, CUT, 'Версии');
-  assert.deepEqual(tabs(block, OS), ['iOS', 'Android']);
+  assert.deepEqual(tabs(block, OS), ['iOS и Android', 'iOS', 'Android']);
   assert.deepEqual(tabs(block, COLLAPSE), ['Все версии', 'Без последней цифры']);
-  click(block, CUT, 'ДКО');
+  assert.deepEqual(cuts, ['Триггеры', 'Продукты', 'Версии'], 'J-128: ДКО в антидрайверах больше нет');
+  click(block, CUT, 'Продукты');
   assert.equal(group(block, OS), undefined);
 });
 
@@ -221,7 +227,7 @@ test('J-112 the selected day SHOULD narrow the switch and keep the preference', 
   ];
   const block = openVersions(contextFor({}, 'АБМ', rows, null, two));
   reset(block);
-  assert.deepEqual(tabs(block, OS), ['iOS', 'Android'], 'positive control: за период обе ОС');
+  assert.deepEqual(tabs(block, OS), ['iOS и Android', 'iOS', 'Android'], 'positive control: за период обе ОС');
   renderAntidrivers(block, contextFor({}, 'АБМ', rows, '2026-05-02', two));
   assert.deepEqual(tabs(block, OS), ['Android'], 'в выбранный день только Android');
   assert.deepEqual(shown(block).sort(), ['2.0.0', '2.1.0']);
@@ -301,4 +307,20 @@ test('J-112 the download SHOULD match the screen: OS, collapse and version rows'
   assert.equal(text.includes('7.1.0'), false, 'строки схлопнуты, как на экране');
   assert.equal(text.includes('12.3'), false, 'другой ОС в книге нет');
   reset(block);
+});
+
+test('J-128 «iOS и Android» SHOULD list both platforms with the platform in the row key', () => {
+  const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
+  renderAntidrivers(block, contextFor());
+  click(block, CUT, 'Версии');
+  click(block, OS, 'iOS и Android');
+  const keys = withOs(block);
+  assert.ok(keys.includes('iOS 12.3.0') && keys.includes('Android 7.1.0'), 'обе платформы в одном списке');
+  assert.ok(keys.every((key) => /^(iOS|Android) /.test(key)), 'у каждой строки — её платформа');
+  assert.ok(!keys.some((key) => key.includes('99.0.0') || key.includes('98.0.0')), 'другая ОС и оценка без ОС не входят');
+  const labels = block.element.querySelectorAll('.heatmap__os').map((node) => node.textContent);
+  assert.ok(labels.includes('iOS') && labels.includes('Android'), 'платформа — меткой у строки');
+  click(block, OS, 'Android');
+  assert.ok(withOs(block).every((key) => key.startsWith('Android ')), 'positive control: одна ОС сужает список');
+  click(block, OS, 'iOS');
 });

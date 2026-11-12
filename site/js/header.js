@@ -179,7 +179,16 @@ function cashbackSwitch(state, onCashbackChange) {
   return item;
 }
 
-function renderFilters(dimensions, state, label, onFilterChange, reference, onCashbackChange) {
+/* J-128: «Сбросить фильтры» — только когда выбран хотя бы один фильтр среза; канал, период, кэшбек и выбор в блоках не трогает */
+function resetFilters(onFiltersReset) {
+  const reset = element('button', 'filters__reset', 'Сбросить фильтры');
+  reset.type = 'button';
+  reset.dataset.action = 'filters-reset';
+  reset.addEventListener('click', () => onFiltersReset?.());
+  return reset;
+}
+
+function renderFilters(dimensions, state, label, onFilterChange, reference, onCashbackChange, onFiltersReset) {
   const bar = element('div', 'filters');
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', 'Фильтры среза');
@@ -188,6 +197,8 @@ function renderFilters(dimensions, state, label, onFilterChange, reference, onCa
     bar.append(filterControl(dimension, state, label, onFilterChange, reference));
   });
   bar.append(renderDivider(), cashbackSwitch(state, onCashbackChange));
+  const shown = HEADER_DIMENSIONS.filter((key) => dimensions.some((candidate) => candidate.key === key));
+  if (shown.some((key) => state.filters?.[key]?.length)) bar.append(resetFilters(onFiltersReset));
   return bar;
 }
 
@@ -237,6 +248,7 @@ export function renderHeader(host, context) {
     onFilterChange,
     reference,
     onCashbackChange,
+    onFiltersReset,
   } = context;
 
   const head = element('header', 'shell-head');
@@ -252,7 +264,7 @@ export function renderHeader(host, context) {
   /* Период — тот же разрешённый период, по которому считают карточки: иначе шапка и цифры расходятся */
   bar.append(
     renderPeriod(period, manifest.period, onPeriodChange),
-    renderFilters(dimensions, state, label, onFilterChange, reference, onCashbackChange),
+    renderFilters(dimensions, state, label, onFilterChange, reference, onCashbackChange, onFiltersReset),
   );
   /* J-75: загрузка CSV — только в десктопном приложении, справа в строке шапки перед темой:
      в служебной строке места нет, она переносилась бы на вторую строку */
@@ -272,8 +284,11 @@ export function renderHeader(host, context) {
   const focused = host.contains(document.activeElement) ? document.activeElement : null;
   const focusedDimension = focused?.dataset.dimension ?? focused?.dataset.clears;
   const focusedCashback = focused?.dataset.action === 'cashback';
+  const focusedReset = focused?.dataset.action === 'filters-reset';
   host.replaceChildren(head);
-  if (focusedCashback) head.querySelector('[data-action="cashback"]')?.focus();
+  /* После сброса кнопки нет: фокус — на первый фильтр, а не в начало страницы */
+  if (focusedReset) head.querySelector('.filters:not(.filters--period) .filters__control')?.focus();
+  else if (focusedCashback) head.querySelector('[data-action="cashback"]')?.focus();
   else if (focusedDimension) {
     [...head.querySelectorAll('.filters__control')].find((control) => control.dataset.dimension === focusedDimension)?.focus();
   }

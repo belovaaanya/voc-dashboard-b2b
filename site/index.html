@@ -17,7 +17,6 @@
 <link rel="stylesheet" href="css/components/indicators.css">
 <link rel="stylesheet" href="css/components/legend.css">
 <link rel="stylesheet" href="css/components/sparkline.css">
-<link rel="stylesheet" href="css/components/mini-bars.css">
 <link rel="stylesheet" href="css/components/share-pie.css">
 <link rel="stylesheet" href="css/components/focus-chip.css">
 <link rel="stylesheet" href="css/components/trigger-choices.css">
@@ -59,10 +58,10 @@
 <link rel="modulepreload" href="js/components/copy-button.js">
 <link rel="modulepreload" href="js/components/delta.js">
 <link rel="modulepreload" href="js/components/detail-event-chip.js">
+<link rel="modulepreload" href="js/components/driver-chip.js">
 <link rel="modulepreload" href="js/components/focus-chip.js">
 <link rel="modulepreload" href="js/components/hover-tooltip.js">
 <link rel="modulepreload" href="js/components/legend.js">
-<link rel="modulepreload" href="js/components/mini-bars.js">
 <link rel="modulepreload" href="js/components/period-picker.js">
 <link rel="modulepreload" href="js/components/segmented.js">
 <link rel="modulepreload" href="js/components/share-pie.js">
@@ -78,6 +77,7 @@
 <link rel="modulepreload" href="js/dimensions.js">
 <link rel="modulepreload" href="js/distribution.js">
 <link rel="modulepreload" href="js/dom.js">
+<link rel="modulepreload" href="js/driver-pick.js">
 <link rel="modulepreload" href="js/export.js">
 <link rel="modulepreload" href="js/feedback.js">
 <link rel="modulepreload" href="js/focus.js">
@@ -130,9 +130,11 @@
         </div>
         <div class="column column--bounded" id="rail-main"></div>
       </div>
+      <!-- J-128: топ проблем с лентой — под графиком и календарём; лента шириной календаря -->
+      <div class="column group-section" id="problems"></div>
     </div>
 
-    <!-- J-41: прямая речь — топ проблем и детализация одной карточкой -->
+    <!-- J-128: прямая речь — таблица детализации отдельной карточкой внизу (было J-41: вместе с топом проблем) -->
     <div class="group-slot" id="verbatim">
       <div class="column" id="full"></div>
     </div>
