@@ -51,6 +51,19 @@ test('J-15 динамика: интервал, VOC, оценки, прошлый
   assert.deepEqual(values(unplanned)[0].slice(5, 8), [null, null, null]);
 });
 
+test('J-180 динамика: зона и VOC — как на экране, по округлённому значению (D-22)', () => {
+  const model = {
+    current: [{ ...days[0], voc: 4.4951, count: 5, damage: -0.1234 }, { ...days[1], voc: 4.80491, count: 5, damage: 0 }],
+    previous: [{ ...days[0], voc: 4.71666 }],
+    plan: { min: 4.5, max: 4.8 },
+  };
+  const [, sheet] = dynamicsSheets(context(), model, 'day');
+  assert.deepEqual(values(sheet).map((row) => [row[2], row[4], row[7]]), [
+    [4.5, 4.72, 'В плане'],
+    [4.8, null, 'В плане'],
+  ]);
+});
+
 test('J-15 антидрайверы: все строки разреза, а не только раскрытые, VOC, оценки и damage', () => {
   const rows = ['pay', 'stmt'].map((key, row) => ({
     key,

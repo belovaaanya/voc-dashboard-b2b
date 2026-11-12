@@ -44,6 +44,16 @@ test('J-43 «Как считается» берёт пороги из модул
   for (const text of items.values()) assert.ok(!/ - |\d-\d/.test(text), `тире, а не дефис: ${text}`);
 });
 
+test('J-180 «Дельта» в «Как считается» описывает сравнение J-85, а не D-24', async () => {
+  const { previousPeriod, resolvePreset } = await import('../site/js/core/period.js');
+  const partial = resolvePreset('month', '2026-05-10');
+  assert.deepEqual([previousPeriod(partial).from, previousPeriod(partial).to], ['2026-04-01', '2026-04-30'], 'positive control: неполный май сравнивается со всем апрелем');
+  const delta = new Map(methodologyItems()).get('Дельта');
+  assert.doesNotMatch(delta, /той же длины/);
+  assert.match(delta, /с предыдущим целиком, даже если текущий ещё не закончился/);
+  assert.match(delta, /365 дней и выбранные даты — с тем же числом дней перед ними/);
+});
+
 test('J-44 кнопка копирования показывает итог и возвращает подпись; ошибка буфера не молчит', async () => {
   const copied = [];
   const ok = copyButton({ label: 'Скопировать ссылку на срез', className: 'chart-toggle', text: () => 'https://example.test/?channel=АБМ', copy: async (text) => copied.push(text) });

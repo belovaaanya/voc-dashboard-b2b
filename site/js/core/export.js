@@ -2,6 +2,7 @@
 
 import { CHANNEL_DIMENSION, DIMENSIONS } from './dimensions.js';
 import { formatDate, formatDateRange, formatInterval } from './format.js';
+import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN, planStatus } from './plan.js';
 import { roundImpact, roundShare, roundVoc } from './round.js';
 import { SCALE_OPTIONS } from './timeseries.js';
 import { downloadXlsx, safeFileName } from './xlsx.js';
@@ -31,21 +32,17 @@ export function parameterSheet(context, block, extra = []) {
   };
 }
 
-const zoneOf = (voc, plan) => {
-  if (voc === null || !plan) return null;
-  if (voc > plan.max) return 'Выше плана';
-  if (voc < plan.min) return 'Ниже плана';
-  return 'В плане';
-};
+const ZONE_LABELS = { [BELOW_PLAN]: 'Ниже плана', [IN_PLAN]: 'В плане', [ABOVE_PLAN]: 'Выше плана' };
+const zoneOf = (voc, plan) => ZONE_LABELS[planStatus(voc, plan)] ?? null;
 
 /* Прошлый период — та же сетка интервалов со сдвигом: строка N сравнивается с N-м интервалом прошлого */
 export function dynamicsSheets(context, { current, previous, plan }, scale) {
   const rows = current.map((bucket, index) => [
     formatDate(bucket.from),
     formatDate(bucket.to),
-    bucket.voc,
+    roundVoc(bucket.voc),
     bucket.count,
-    previous[index]?.voc ?? null,
+    roundVoc(previous[index]?.voc ?? null),
     plan?.min ?? null,
     plan?.max ?? null,
     zoneOf(bucket.voc, plan),

@@ -69,3 +69,14 @@ test('excluded labels behind codes follow the same policy in anomalies, factors,
     assert.deepEqual(buildProblemCards([], rows, period, texts, 'frequent', { cut, reference }), []);
   }
 });
+
+test('J-180: excluded trigger never becomes an incident, by raw key or by label; other triggers still do', async () => {
+  const { detectIncidents } = await import('../site/js/core/calendar-analysis.js');
+  const plan = { channel: 'АБМ', segment: null, period_from: '2026-01-01', period_to: '2026-12-31', min: 4.7, max: 4.9 };
+  const days = ['2026-05-07', '2026-05-08', '2026-05-11'];
+  const rowsOf = (operation) => days.map(appeal_date => rating({ appeal_date, mark: 4, operations: [operation] }));
+  const args = (rows, labels = {}) => ({ rows, reference: { plan: [plan], labels }, period: { from: '2026-05-01', to: '2026-05-31' }, channel: 'АБМ' });
+  assert.deepEqual(detectIncidents(args(rowsOf('A'))).map(({ key }) => key), ['A'], 'positive control: an ordinary trigger is an incident');
+  assert.deepEqual(detectIncidents(args([...rowsOf(ignored), ...rowsOf('A')])).map(({ key }) => key), ['A']);
+  assert.deepEqual(detectIncidents(args([...rowsOf('T'), ...rowsOf('A')], { trigger: { T: 'Не дозвонились' } })).map(({ key }) => key), ['A']);
+});

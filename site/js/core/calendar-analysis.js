@@ -3,10 +3,12 @@ import {
   ANOMALY_TRACKS, BELOW, VOC_METRIC, MIN_EVENT_RATINGS,
   detectAnomalies, distinctAnomalies, earliestDate, latestDate, isWorkingDay, measureEvents, sampledSeries, workingDays,
 } from './anomalies.js';
+import { ignoredCauseKey } from './analytical-causes.js';
 import { breakdown, UNLABELLED } from './breakdown.js';
 import { ANOMALY_EVENT, SUSTAINED_EVENT, collapseSeries, sortEvents } from './calendar.js';
 import { dropVerdicts, hasDropWindow } from './critical-drop.js';
 import { CRITICAL, NEGATIVE, describeAnomaly } from './insights.js';
+import { createLabels } from './labels.js';
 import { planFor, BELOW_PLAN } from './plan.js';
 
 const VOC_TRACKS = ANOMALY_TRACKS.filter(({ metric }) => metric === VOC_METRIC);
@@ -52,8 +54,9 @@ export function hasEvaluatedSlice({ rows, reference, period, day = null, dataEnd
 export function detectIncidents({ rows, reference, period, rankingPeriod = period, channel, dataEnd = latestDate(rows) }) {
   if (!rows.length) return [];
   const project = (row) => row.operations ?? [];
+  const label = createLabels(reference);
   const ranked = breakdown(rows.filter(({ appeal_date }) => appeal_date >= rankingPeriod.from && appeal_date <= rankingPeriod.to), project)
-    .filter(({ key }) => key !== UNLABELLED)
+    .filter(({ key }) => key !== UNLABELLED && !ignoredCauseKey('trigger', key, label))
     .sort((a, b) => b.mentions - a.mentions || String(a.key).localeCompare(String(b.key), 'ru'))
     .slice(0, INCIDENT_TOP_TRIGGERS);
   const end = dataEnd < period.to ? dataEnd : period.to;
