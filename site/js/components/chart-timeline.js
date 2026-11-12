@@ -98,8 +98,8 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
       handle.addEventListener('keyup', (event) => {
         if (STEP_KEYS.has(event.key)) commit(edge);
       });
-      /* Chromium шлёт blur и при удалении ручки, пока она ещё в DOM: перерисовка, а не уход с ручки, выбор не пишет */
-      handle.addEventListener('blur', () => queueMicrotask(() => stage.isConnected && commit()));
+      /* Chromium шлёт blur и при удалении ручки, пока она ещё в DOM: ручку убрала перерисовка — выбор не пишется */
+      handle.addEventListener('blur', () => queueMicrotask(() => handle.isConnected && commit()));
       svg.append(handle);
       return handle;
     });

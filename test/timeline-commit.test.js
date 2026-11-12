@@ -116,6 +116,23 @@ test('J-182 blur при удалении шкалы перерисовкой н�
   assert.deepEqual(changes, [], 'чужая перерисовка не фиксирует выбор');
 });
 
+test('J-182 своя перерисовка шкалы (resize) не фиксирует удержанную стрелку: commit — по keyup на новой ручке', async () => {
+  const { timeline, handle, changes } = drawn();
+  const stage = timeline.node.querySelector('.chart-timeline__stage');
+  const current = () => stage.querySelector('.chart-timeline__handle[data-edge="to"]');
+  handle('to').focus();
+  handle('to').dispatch('keydown', { key: 'ArrowLeft', shiftKey: true });
+  handle('to').dispatch('blur');
+  Object.assign(stage, { clientWidth: 600 });
+  timeline.draw();
+  await settled();
+  assert.notEqual(current(), handle('to'), 'positive control: SVG заменён, stage остался');
+  assert.deepEqual(changes, [], 'blur заменённой ручки выбор не пишет');
+  assert.equal(document.activeElement, current());
+  current().dispatch('keyup', { key: 'ArrowLeft' });
+  assert.deepEqual(changes.map((next) => next.local.dynamics), [{ preset: 'custom', from: '2026-05-05', to: '2026-05-13' }]);
+});
+
 test('J-182 refocus после commit — у своего блока: шкала другого блока фокус не забирает', () => {
   const owner = {};
   const other = {};
