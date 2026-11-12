@@ -16,6 +16,8 @@
 Источники дизайна — Figma nodes `3030:3269` и `3030:3298`; offline-fallback —
 [`variant-voc-2-0.png`](design/reference/variant-voc-2-0.png) (`D-19`).
 
+Отрисовка — `site/js/blocks/verbatim-cards.js` (топ проблем) и `site/js/blocks/verbatim-table.js` (таблица детализации).
+
 ## Данные и загрузка
 
 `ratings` остаётся источником периода, фильтров, оценки и разметки проблемы.

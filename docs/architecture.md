@@ -119,6 +119,14 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `blocks/verbatim-table.js` | `tableFilters` | фильтры колонок таблицы детализации |
 | `blocks/voc-segment.js` | `refocusCode` | сегмент, карточке которого вернуть фокус после перерисовки |
 
+### Покрытие документацией
+
+`test/docs-coverage.test.js` проверяет обратную сторону документации: код без
+описания валит `node --test`. Модуль `blocks/` назван в своём `docs/blocks-*.md`,
+модуль `components/` и `state/` — в таблице слоёв выше или в
+[ui-shell](ui-shell.md), поле контекста блока из `main.js` — строкой таблицы
+[контракта блока](ui-shell.md#объект-контекста).
+
 ## Сборка и проверки
 
 - `site/` публикуется как есть, bundler нет ([README — Стек](../README.md#стек)).
