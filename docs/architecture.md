@@ -52,7 +52,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | Слой | Что лежит | Вправе импортировать |
 | --- | --- | --- |
 | `core/` | расчёты ([calc-core](calc-core.md)), `format.js` (`D-20`), `dates.js` — разбор и сдвиг ISO-дат, справочники измерений и подписей, листы и сборка `xlsx`, вход LLM `conclusion-payload` | только `core/` |
-| `state/` | `url-state`, `selection`, `controls`, выбор дней и событий, `focus` — срез выбранной даты, `event-analysis` — события среза с кэшем | `core/` |
+| `state/` | `url-state`, `resolve-state` — полное состояние из запрошенного в URL, без DOM; `selection`, `controls`, выбор дней и событий, `focus` — срез выбранной даты, `event-analysis` — события среза с кэшем | `core/` |
 | `io/` | `loader` — единственный модуль, который ходит за данными; `llm-conclusion` — запрос к LLM; `desktop` | `core/`, `state/` |
 | `ui/` | `dom`, `icons`, `popover`, `motion`, `download` — скачивание `xlsx` | `core/` |
 | `components/` | виджеты без знания о блоках | `core/`, `state/`, `ui/` |

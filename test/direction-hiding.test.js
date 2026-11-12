@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { channelDimensions, DIMENSIONS, servableFilters } from '../site/js/core/dimensions.js';
 import { readState, toSearch } from '../site/js/state/url-state.js';
 import { createSelector } from '../site/js/state/selection.js';
+import { resolveState } from '../site/js/state/resolve-state.js';
 import { buildVerbatimRows, filterVerbatimRows, verbatimFilterOptions } from '../site/js/core/verbatim.js';
 import { visibleColumns } from '../site/js/blocks/verbatim-table.js';
 import { rating } from './helpers/ratings.js';
@@ -17,11 +18,10 @@ const rows = [
   rating({ voc_ccode: 'B', segment: 'S', operations: ['B'] }),
 ];
 
-/* Выполняем настоящий участок main без bootstrap/fetch пользовательских файлов. */
+/* Нормализация фильтров — настоящая resolveState, без bootstrap/fetch пользовательских файлов */
 function normalizeRequestedFilters(requested) {
-  const declaration = read('site/js/main.js').match(/const\s+\{[^;]+\.\.\.requestedFilters\s*\}\s*=\s*requested\.filters\s*\?\?\s*\{\};/);
-  assert.ok(declaration, 'main exposes the filter normalization declaration');
-  return new Function('requested', `${declaration[0]}\nreturn requestedFilters;`)(requested);
+  const manifestPeriod = { from: '2026-05-01', to: '2026-05-31' };
+  return resolveState({ channel: 'АБМ', ...requested }, { rows, reference, channels: ['АБМ'], fallbackPeriod: period, manifestPeriod }).state.filters;
 }
 
 /* Модульный tableFilters нельзя восстановить через новый скрытый UI. Исполняем
@@ -39,7 +39,7 @@ test('J-26 old global cp URL is normalized away while visible filters survive', 
   const requested = readState('?channel=АБМ&cp=D1&domain=Платежи&segment=S');
   const dimensions = channelDimensions(rows, 'АБМ', reference);
   assert.deepEqual(servableFilters(requested.filters, dimensions), { segment: ['S'], cp: ['D1'], domain: ['Платежи'] }, 'positive control: valid legacy direction really narrows data');
-  const state = { ...requested, filters: servableFilters(normalizeRequestedFilters(requested), dimensions) };
+  const state = { ...requested, filters: normalizeRequestedFilters(requested) };
   assert.deepEqual(state.filters, { segment: ['S'] });
   assert.ok(!new URLSearchParams(toSearch(state)).has('cp'));
   assert.equal(createSelector({ rows, state, period, dimensions: DIMENSIONS, reference })().rows.length, 2);

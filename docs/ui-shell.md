@@ -29,7 +29,7 @@ site/
 ├── js/boot.js            ранний старт загрузки данных, без зависимостей дашборда
 ├── js/main.js            сборка, реестр блоков и построение контекста
 ├── js/core/              чистые функции: расчёты, format.js, recent.js (кэши, см. «Скорость»), сборка xlsx
-├── js/state/             url-state.js, controls.js, selection.js (единый global/local select), выбор на графике, события среза
+├── js/state/             url-state.js, resolve-state.js (состояние из URL), controls.js, selection.js (единый global/local select), выбор на графике, события среза
 ├── js/io/                loader.js — единственный модуль загрузки данных; LLM; мост десктопа
 ├── js/ui/                dom.js (element(), appendAll()), icons.js, popover.js, motion.js
 ├── js/components/        общие компоненты: переключатель (C-03), выбор периода, индикаторы, легенда, sparkline (C-04, C-05)
@@ -504,7 +504,7 @@ URL — единственный источник состояния, читае
 поэтому ссылка полна и без явных параметров.
 
 `focus` хранит только выбранную дату, а не local period блока. При разрешении
-состояния дата вне global period и вне периодов блоков удаляется через
+состояния (`resolveState` в `state/resolve-state.js` — чистая функция, её тест без DOM) дата вне global period и вне периодов блоков удаляется через
 `replaceState`. График и
 инсайты меняют `focus`, а антидрайверы и календарь строят по нему однодневный
 срез через `context.select` (`site/js/state/focus.js`), не меняя границы в шапке
