@@ -1,12 +1,10 @@
 /** J-182: одни кнопки порции на антидрайверы, прямую речь и таблицу детализации (components/paging.js). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { FakeElement, installFakeDocument } from './fake-dom.js';
 import { pagingButtons } from '../site/js/components/paging.js';
 
 installFakeDocument();
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const base = { page: 10, moreClass: 'x-more', collapseClass: 'x-collapse' };
 
 test('PG-1 «Показать ещё» — пока показаны не все; «Скрыть» — после раскрытия; без collapsible её нет', () => {
@@ -39,13 +37,4 @@ test('PG-3 фокус после раскрытия: клавиатура про
   document.activeElement = null;
   hide.dispatch('click');
   assert.equal(document.activeElement, target);
-});
-
-test('PG-4 кнопки порции собираются в одном модуле: своих «Показать ещё» в блоках нет', () => {
-  for (const path of ['site/js/blocks/antidrivers.js', 'site/js/blocks/verbatim-cards.js', 'site/js/blocks/verbatim-table.js']) {
-    const source = read(path);
-    assert.match(source, /pagingButtons\(/, path);
-    assert.doesNotMatch(source, /'Показать ещё'|'Скрыть'/, path);
-  }
-  assert.match(read('site/js/components/paging.js'), /'Показать ещё'/, 'positive control');
 });

@@ -1,13 +1,10 @@
-/*
-  Popover фильтра (controls-period-filters — Фильтры): заголовок, checkbox-список или свой список выбора, draft и
-  «Сбросить» / «Применить». Один на фильтры шапки и фильтры колонок таблицы детализации
-*/
+/* Popover фильтра с draft и «Сбросить» / «Применить» — controls-period-filters, «Фильтры» */
 
 import { toggleSelectedValue } from '../state/controls.js';
 import { element } from '../ui/dom.js';
 import { bindPopover } from '../ui/popover.js';
 
-function checkboxList({ id, title, options, selected, optionLabel, onToggle }) {
+function checkboxList({ optionId, title, options, selected, optionLabel, onToggle }) {
   const list = element('fieldset', 'control-popover__choices');
   list.append(element('legend', 'visually-hidden', title));
   for (const [index, value] of options.entries()) {
@@ -16,7 +13,7 @@ function checkboxList({ id, title, options, selected, optionLabel, onToggle }) {
     input.type = 'checkbox';
     input.value = value;
     input.checked = selected.includes(value);
-    input.id = `${id}-${index}`;
+    input.id = `${optionId}-${index}`;
     input.addEventListener('change', () => onToggle(value));
     option.append(input, element('span', null, optionLabel(value)));
     list.append(option);
@@ -31,13 +28,9 @@ function actionButton(className, text, onClick) {
   return button;
 }
 
-/**
-  Привязывает popover к `trigger` внутри `item`. `inline: false` — panel вставляет вызывающий, вне `item` (таблица
-  с горизонтальной прокруткой). `choices(onChange)` — свой список вместо чекбоксов (триггеры, D-14).
-  `returnFocus` — вернуть фокус на триггер после «Применить» / «Сбросить»; иначе вызывающий ставит его сам.
-*/
+/* `inline: false` — panel вне `item` (таблица с прокруткой); без `returnFocus` фокус ставит вызывающий */
 export function filterPopover({
-  item, trigger, id, title, options = [], selected = [], optionLabel = (value) => value, choices = null,
+  item, trigger, id, optionId = id, title, options = [], selected = [], optionLabel = (value) => value, choices = null,
   className = '', inline = true, returnFocus = false, onApply, onReset,
 }) {
   let draft = [...selected];
@@ -47,7 +40,7 @@ export function filterPopover({
   panel.append(element('h2', 'control-popover__title', title));
   panel.append(choices
     ? choices((values) => { draft = values; })
-    : checkboxList({ id, title, options, selected, optionLabel, onToggle: (value) => { draft = toggleSelectedValue(draft, value); } }));
+    : checkboxList({ optionId, title, options, selected, optionLabel, onToggle: (value) => { draft = toggleSelectedValue(draft, value); } }));
 
   const actions = element('div', 'control-popover__actions');
   let close = () => {};

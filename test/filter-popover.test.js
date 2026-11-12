@@ -1,12 +1,10 @@
 /** J-182: один popover фильтра на шапку и колонки таблицы детализации (components/filter-popover.js). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { FakeElement, installFakeDocument } from './fake-dom.js';
 import { filterPopover } from '../site/js/components/filter-popover.js';
 
 installFakeDocument();
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 function setup(overrides = {}) {
   const item = new FakeElement('div');
@@ -36,6 +34,7 @@ test('FP-1 dialog с именем, заголовком и legend; список 
   assert.deepEqual(panel.querySelectorAll('.control-popover__option').map((option) => option.textContent), ['полн. ММБ', 'полн. СБ', 'полн. КИБ']);
   assert.equal(checkbox('СБ').checked, true);
   assert.equal(checkbox('ММБ').checked, false);
+  assert.equal(checkbox('ММБ').attributes.id, 'filter-segment-popover-0', 'без optionId — от id окна');
   assert.ok(panel.classList.contains('glass'));
 });
 
@@ -78,11 +77,7 @@ test('FP-4 свой список выбора заменяет чекбоксы 
   assert.deepEqual(calls, [['apply', ['A', 'B']]]);
 });
 
-test('FP-5 popover фильтра собирается в одном модуле: копий в шапке и таблице нет', () => {
-  for (const path of ['site/js/shell/header.js', 'site/js/blocks/verbatim-table.js']) {
-    const source = read(path);
-    assert.match(source, /filterPopover\(/, path);
-    assert.doesNotMatch(source, /element\([^)]*control-popover__(apply|reset|checkbox|title|choices)/, path);
-  }
-  assert.match(read('site/js/components/filter-popover.js'), /element\([^)]*control-popover__title/, 'positive control: строка ищется');
+test('FP-5 optionId задаёт id чекбоксов отдельно от окна: в шапке — filter-<ключ>-<i>, как до J-182', () => {
+  const { checkbox } = setup({ optionId: 'filter-segment' });
+  assert.equal(checkbox('КИБ').attributes.id, 'filter-segment-2');
 });

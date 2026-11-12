@@ -1,7 +1,4 @@
-/*
-  Порции списка: «Показать ещё» и «Скрыть» (blocks-antidrivers — Частотность). Одни на карту антидрайверов,
-  проблемы и ленту прямой речи и таблицу детализации
-*/
+/* Порции списка «Показать ещё» / «Скрыть» — правило фокуса в blocks-antidrivers, «Частотность» */
 
 import { element } from '../ui/dom.js';
 
@@ -15,12 +12,7 @@ function pagingButton(className, text, { ariaLabel, controls, section }, onClick
   return button;
 }
 
-/**
-  Кнопки порции для `shown` из `total`: «Показать ещё», пока показаны не все, «Скрыть» — когда раскрыто больше
-  первой порции (`collapsible`). `onMore` / `onCollapse` перерисовывают и возвращают узел для фокуса.
-  После раскрытия клавиатурой фокус прокручивается в видимую область, после клика указателем — нет: позиция
-  чтения добавленных строк сохраняется.
-*/
+/* `onMore` / `onCollapse` перерисовывают и возвращают узел для фокуса; клик указателем не прокручивает к нему */
 export function pagingButtons({
   shown, total, page, collapsible = true, moreClass, collapseClass, moreLabel = '', collapseLabel = '', controls = '', section = null,
   onMore, onCollapse = () => null,

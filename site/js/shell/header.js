@@ -90,6 +90,7 @@ function filterControl(dimension, state, label, onChange, reference) {
     item,
     trigger,
     id: `filter-${dimension.key}-popover`,
+    optionId: `filter-${dimension.key}`,
     title: dimension.title,
     options: dimension.options,
     selected,

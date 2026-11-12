@@ -1,11 +1,7 @@
-/*
-  Поле поиска блока: label с именем для screen reader и input type=search. Имя одно — скрытым текстом label,
-  без aria-label поверх: он перекрывал бы label, и два имени расходились. Placeholder — пример запроса, не имя
-*/
+/* Имя поля — только скрытый текст label: aria-label перекрыл бы его, и два имени разошлись (J-182) */
 
 import { element } from '../ui/dom.js';
 
-/** `onInput(value)` — на каждый ввод; поле возвращается вместе с input, чтобы вызывающий ставил в него фокус. */
 export function searchField({ className, inputClass, label, placeholder, value = '', onInput }) {
   const field = element('label', className);
   const input = element('input', inputClass);

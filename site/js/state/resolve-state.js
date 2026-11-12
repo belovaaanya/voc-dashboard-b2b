@@ -1,7 +1,4 @@
-/*
-  Разрешение состояния из URL (D-31): запрошенное состояние → полное, по которому считают блоки. Чистая функция без
-  DOM и истории браузера: запись в URL остаётся за main.js
-*/
+/* Полное состояние из запрошенного в URL (D-31), без DOM: запись в URL остаётся за main.js */
 
 import { dashboardRows } from '../core/cashback.js';
 import { VERSION_CHANNEL } from '../core/antidrivers.js';
@@ -42,11 +39,7 @@ function resolvedDetailEvent(requested, channel, focus) {
   return detail && detail.channel === channel && focus && detail.days.includes(focus) ? detail : null;
 }
 
-/**
-  Полное состояние экрана из запрошенного: канал из данных, период из URL или манифеста (D-41), фильтры без
-  скрытых измерений и значений чужого канала (J-21, J-26), день и дни внутри периодов, выбор в блоках.
-  `period` бросает на вывернутом общем периоде намеренно — каркас превращает это в состояние ошибки.
-*/
+/* Бросает на вывернутом общем периоде намеренно: каркас показывает состояние ошибки (D-41) */
 export function resolveState(requested, { rows, reference, channels, fallbackPeriod, manifestPeriod }) {
   const period = periodFromState(requested, fallbackPeriod, manifestPeriod);
   const localPeriods = resolveLocalPeriods(requested, manifestPeriod);
