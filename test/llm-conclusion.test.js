@@ -167,13 +167,13 @@ test('LLM-3 client SHOULD treat a missing server (Pages 404), a network error an
 test('LLM-4 block SHOULD render the LLM answer with AI marker, 45° arrows and two tones', () => {
   const result = blockStub();
   renderConclusion(result.block, context(history(), { llm: stubClient({ cached: ANSWER }) }));
-  const rows = result.content.children.filter(child => child.getAttribute('role') === 'group');
+  const rows = [...result.content.children].filter(child => child.getAttribute('role') === 'group');
   assert.equal(result.head.ai, true);
   assert.deepEqual(rows.map(row => row.getAttribute('aria-label')), ['Ключевой антидрайвер', 'Ключевой драйвер']);
   assert.deepEqual(rows.map(row => row.getAttribute('class')), ['summary-row tone--negative', 'summary-row tone--positive']);
   assert.equal(rows[0].textContent, 'Ключевой антидрайвер: ММБ — Наибольший ущерб VOC за период');
   assert.equal(rows[0].querySelector('.summary-row__factors').textContent, 'ММБ');
-  assert.deepEqual(rows.map(row => row.querySelector('.summary-row__icon').children[0].children.map(path => path.getAttribute('d'))),
+  assert.deepEqual(rows.map(row => [...row.querySelector('.summary-row__icon').children[0].children].map(path => path.getAttribute('d'))),
     [['M4.5 4.5 11.5 11.5', 'M11.5 6v5.5H6'], ['M4.5 11.5 11.5 4.5', 'M6 4.5h5.5V10']]);
   assert.doesNotMatch(result.content.textContent, /VOC снизился из-за ММБ/, 'summary не выводится: одна причина без прокрутки (J-07)');
   assert.doesNotMatch(result.content.textContent, new RegExp(LLM_FALLBACK_NOTE));
@@ -182,7 +182,7 @@ test('LLM-4 block SHOULD render the LLM answer with AI marker, 45° arrows and t
 test('LLM-4 block SHOULD hide the driver row when the model returns null', () => {
   const result = blockStub();
   renderConclusion(result.block, context(history(5), { llm: stubClient({ cached: { ...ANSWER, driver: null } }) }));
-  const labels = result.content.children.map(child => child.getAttribute('aria-label')).filter(Boolean);
+  const labels = [...result.content.children].map(child => child.getAttribute('aria-label')).filter(Boolean);
   assert.deepEqual(labels, ['Ключевой антидрайвер']);
 });
 
@@ -333,7 +333,7 @@ test('J-12 LLM can render a driver alone, and needs no request without compariso
   const result=blockStub();
   renderConclusion(result.block,context(rows,{previous,llm:stubClient({cached:answer})}));
   assert.equal(result.head.ai,true);
-  assert.deepEqual(result.content.children.map(node=>node.getAttribute('aria-label')),['Ключевой драйвер']);
+  assert.deepEqual([...result.content.children].map(node=>node.getAttribute('aria-label')),['Ключевой драйвер']);
   const unavailable=blockStub();
   renderConclusion(unavailable.block,context(rows,{previous:[],llm:stubClient({fetchConclusion:()=>assert.fail('no comparison request')})}));
   assert.match(unavailable.content.textContent,/Нет данных предыдущего периода/);

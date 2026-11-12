@@ -138,5 +138,5 @@ test('D-53 таб с кодом: подсказка на коде, скрыто�
   const [code, hidden] = coded.children;
   assert.deepEqual([coded.title, code.title, code.textContent, code.attributes['aria-hidden']], [undefined, 'Мобильный банк для бизнеса', 'АБМ', 'true']);
   assert.deepEqual([hidden.attributes.class, hidden.textContent], ['visually-hidden', 'АБМ — Мобильный банк для бизнеса']);
-  assert.deepEqual([same, plain].map((tab) => [tab.textContent, tab.children.length, tab.title]), [['X', 1, undefined], ['Y', 1, undefined]]);
+  assert.deepEqual([same, plain].map((tab) => [tab.textContent, tab.childNodes.length, tab.title]), [['X', 1, undefined], ['Y', 1, undefined]]);
 });

@@ -21,7 +21,7 @@ test('J-113, J-114 строка проблемы — жалобы, число к
   const block = createBlock({ title: 'Топ проблем' });
   problems.renderVerbatimCards(block, context());
   const table = block.element.querySelector('.problem-table');
-  const head = table.querySelector('thead').children.at(-1).children.map((cell) => cell.textContent);
+  const head = [...table.querySelector('thead').lastElementChild.children].map((cell) => cell.textContent);
   const row = table.querySelector('.problem-table__row');
   const name = row.querySelector('.problem-table__name');
   /* J-64: мини-графика жалоб нет ни в строке, ни в её доступном имени */

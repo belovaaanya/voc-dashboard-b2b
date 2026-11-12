@@ -45,14 +45,14 @@ test('J-12 no previous period, unchanged values and empty slice have distinct ho
 });
 test('J-12 one key cause per direction, positive green ↗, negative red ↘, accessible groups',()=>{
   const result=render(context());
-  const groups=result.content.children;
+  const groups=[...result.content.children];
   assert.equal(groups.length,2);
   assert.deepEqual(groups.map(g=>g.getAttribute('aria-label')),['Драйвер','Антидрайвер']);
   assert.deepEqual(groups.map(g=>g.getAttribute('class')),['summary-row tone--positive','summary-row tone--negative']);
   for(const group of groups){
     assert.equal(group.getAttribute('tabindex'),'0');
     assert.equal(group.querySelectorAll('.summary-insight').length,1);
-    const paths=group.querySelector('.summary-row__icon').children[0].children.map(p=>p.getAttribute('d'));
+    const paths=[...group.querySelector('.summary-row__icon').children[0].children].map(p=>p.getAttribute('d'));
     assert.deepEqual(paths,group.getAttribute('aria-label')==='Драйвер'?['M4.5 11.5 11.5 4.5','M6 4.5h5.5V10']:['M4.5 4.5 11.5 11.5','M11.5 6v5.5H6']);
   }
 });

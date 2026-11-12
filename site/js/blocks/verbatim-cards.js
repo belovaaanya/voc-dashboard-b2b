@@ -601,7 +601,7 @@ export function renderVerbatimCards(block, context) {
     if (!visible().length) {
       const row = element('tr');
       const cell = element('td', 'problem-table__empty', 'Нет проблем по поиску');
-      cell.colSpan = table.children[0]?.children.at(-1)?.children.length ?? 1;
+      cell.colSpan = table.tHead?.lastElementChild?.cells.length ?? 1;
       row.append(cell);
       body.append(row);
     }

@@ -172,7 +172,7 @@ test('R-49, J-113 у комментария ленты — код сегмент
   const source = block.element.querySelectorAll('.verbatim-feed__source').find((node) => node.textContent.includes('КИБ'));
   const shown = source.querySelectorAll('span').find((node) => node.title);
   assert.deepEqual([source.textContent.startsWith('01.05.26 · КИБ'), shown.title, readableText(source).startsWith('01.05.26 · КИБ — Крупный бизнес')], [true, 'Крупный бизнес', true]);
-  const head = block.element.querySelector('.problem-table').querySelector('thead').children.at(-1).children;
+  const head = [...block.element.querySelector('.problem-table').querySelector('thead').lastElementChild.children];
   const column = (code) => head.findIndex((cell) => cell.textContent === code);
   assert.equal(head[column('КИБ')].title, 'Крупный бизнес', 'полная подпись сегмента — в подсказке заголовка');
   const [first] = block.element.querySelectorAll('.problem-table__row');
@@ -184,14 +184,14 @@ test('R-49 тренд доли — треугольник тона: рост д�
   const shape = (shareDelta) => {
     const trend = shareTrend(shareDelta);
     const node = delta({ text: '1 %', direction: trend.direction, tone: trend.tone, caption: trend.label, plain: true, triangle: true });
-    const svg = node.children.find((child) => child.tag === 'svg');
+    const svg = [...node.children].find((child) => child.tag === 'svg');
     return [node.attributes.class.match(/tone--\w+/)[0], svg.children[0].attributes.fill, svg.children[0].attributes.d, readableText(node)];
   };
   assert.deepEqual(shape(2), ['tone--negative', 'currentColor', 'M8 4.5 12 11H4Z', '1 %, доля выросла']);
   assert.deepEqual(shape(-2), ['tone--positive', 'currentColor', 'M8 11.5 4 5h8Z', '1 %, доля снизилась']);
   assert.deepEqual(shape(0).slice(0, 1), ['tone--neutral']);
   assert.deepEqual(shape(null).slice(0, 1), ['tone--neutral']);
-  const arrow = delta({ text: '1 %', direction: 'up', plain: true }).children.find((child) => child.tag === 'svg');
+  const arrow = [...delta({ text: '1 %', direction: 'up', plain: true }).children].find((child) => child.tag === 'svg');
   assert.equal(arrow.children[0].attributes.fill, 'none', 'positive control: без triangle — контурная стрелка');
 });
 
@@ -211,7 +211,7 @@ test('R-49 строка рисует долю треугольником с по
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const share = block.element.querySelector('.problem-table__total').querySelector('.delta');
-  const svg = share.children.find((child) => child.tag === 'svg');
+  const svg = [...share.children].find((child) => child.tag === 'svg');
   assert.equal(svg.children[0].attributes.fill, 'currentColor');
   assert.match(readableText(share), /, доля (выросла|снизилась|без изменения)/);
 });
@@ -315,7 +315,7 @@ test('J-142 итог за период — жалобы с долей и уро�
   renderVerbatimCards(block, { ...contextFor(), rows: GROUPED, slice: GROUPED, previousSlice: [], verbatim: { status: 'ready', data: GROUPED_TEXTS, error: null } });
   const tab = (label) => block.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
   const selected = () => block.element.querySelectorAll('.segmented__tab').filter((node) => node.getAttribute('aria-selected') === 'true').map((node) => node.dataset.label);
-  const headRow = () => block.element.querySelector('.problem-table').querySelector('thead').children.at(-1).children;
+  const headRow = () => [...block.element.querySelector('.problem-table').querySelector('thead').lastElementChild.children];
   const heads = () => headRow().map(readableText);
   const steps = () => block.element.querySelector('.problem-table__row').querySelectorAll('.problem-table__step').map(readableText);
   assert.ok(selected().includes('Жалобы'), 'у ФО и проблематики динамика — жалобы');
@@ -328,7 +328,7 @@ test('J-142 итог за период — жалобы с долей и уро�
   assert.match(damage.title, /меньше 10 жалоб — доля неустойчива/);
   assert.equal(heads().indexOf('Когда чаще') + 1, headRow().findIndex((node) => node.classList.contains('problem-table__step--first')), 'шаги — после итога');
   assert.ok(steps().every((text) => /^\d+$|^—$/.test(text)));
-  const parts = block.element.querySelector('.problem-table').querySelector('thead').children[0].children.map(readableText);
+  const parts = [...block.element.querySelector('.problem-table').querySelector('thead').children[0].children].map(readableText);
   assert.deepEqual(parts.slice(1), ['За период', 'Динамика · жалобы по неделям']);
   try {
     tab('Урон').dispatch('click');
@@ -377,7 +377,7 @@ test('J-125 заголовок ленты — служебная строка с
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const title = block.element.querySelector('.verbatim-feed__title');
-  assert.deepEqual(title.children.map((node) => (node.tagName ?? node.tag).toLowerCase()), ['small', 'span'], 'служебная строка — первой');
+  assert.deepEqual([...title.children].map((node) => (node.tagName ?? node.tag).toLowerCase()), ['small', 'span'], 'служебная строка — первой');
   assert.match(readableText(title.children[0]), /комментари/);
   assert.equal(readableText(title.children[1]), readableText(block.element.querySelector('.problem-table__name[aria-pressed="true"]')), 'название — выбранной проблемы');
 });
@@ -398,6 +398,26 @@ test('J-130 поиск по проблематике сужает таблицу
     assert.match(readableText(block.element.querySelector('.problem-table__empty')), /Нет проблем по поиску/);
     type('');
     assert.deepEqual(names(block), all, 'positive control: пустой поиск возвращает всё');
+  } finally {
+    type('');
+  }
+});
+
+test('J-181 поиск без совпадений переживает следующую отрисовку: пустая строка на все колонки, блок не падает', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  const context = () => ({ ...contextFor(), rows: GROUPED, slice: GROUPED, previousSlice: [], verbatim: { status: 'ready', data: GROUPED_TEXTS, error: null } });
+  renderVerbatimCards(block, context());
+  const input = () => block.element.querySelector('.verbatim-search__input');
+  const type = (text) => { input().value = text; input().dispatch('input'); };
+  const columns = () => block.element.querySelector('.problem-table').tHead.lastElementChild.children.length;
+  try {
+    type('нет такого');
+    /* Запрос живёт до закрытия страницы (J-130): смена канала или фильтра рисует блок уже с пустым результатом */
+    assert.doesNotThrow(() => renderVerbatimCards(block, context()));
+    const empty = block.element.querySelector('.problem-table__empty');
+    assert.ok(empty, 'строка «Нет проблем по поиску»');
+    assert.equal(empty.colSpan, columns(), 'пустая строка — на все колонки таблицы');
+    assert.ok(columns() > 1, 'positive control: у таблицы больше одной колонки');
   } finally {
     type('');
   }

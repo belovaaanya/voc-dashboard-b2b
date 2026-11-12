@@ -47,8 +47,8 @@ function renderSegment(rows, previous) {
   const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
   const context = { segments: ['КИБ'], state: { filters: {} }, label: (key, code) => code, select: () => ({ rows, previous }), setState() {} };
   vocSegment(0)(block, context);
-  const shape = (node) => [classes(node).find((name) => name.startsWith('metric__')), ...node.children.map((child) => classes(child).find((name) => name.startsWith('metric__')))];
-  return content.children.map(shape);
+  const shape = (node) => [classes(node).find((name) => name.startsWith('metric__')), ...[...node.children].map((child) => classes(child).find((name) => name.startsWith('metric__')))];
+  return [...content.children].map(shape);
 }
 
 test('J-65 малая выборка: число с дельтой, под ним объём и пометка одной подписью', () => {
@@ -81,7 +81,7 @@ test('большая карточка: объём оценок не дублир
     let content = null;
     const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
     renderVocChannel(block, { slice, previousSlice, state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' }, reference: null, label: (key, code) => code, dimensions: [] });
-    return content.children.map((child) => classes(child).find((name) => name.startsWith('metric__')));
+    return [...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__')));
   };
   /* J-65: число, под ним строка — дельта, коридор, пометка; без сравнения дельты нет, строка остаётся пустой */
   assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__value', 'metric__caption']);

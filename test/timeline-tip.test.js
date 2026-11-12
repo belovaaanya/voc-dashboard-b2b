@@ -54,7 +54,7 @@ test('J-57 the tip SHOULD survive a repaint and stay out of the accessible name'
   const { stage, tip } = drawn();
   assert.equal(tip().getAttribute('aria-hidden'), 'true', 'даты читают слайдеры через aria-valuetext');
   assert.match(tip().attributes.class, /chart-tooltip/);
-  assert.ok(stage.children.includes(tip()));
+  assert.ok([...stage.children].includes(tip()));
 });
 
 test('J-98/J-59 selected event chips are calm like a selected tab and block titles are tighter', () => {

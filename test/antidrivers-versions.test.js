@@ -63,8 +63,8 @@ function contextFor(filters = {}, channel = 'АБМ', rows = ROWS, focus = null,
 }
 
 const group = (block, label) => block.element.querySelectorAll('.segmented').find((node) => node.attributes['aria-label'] === label);
-const tabs = (block, label) => group(block, label)?.children.map((node) => node.dataset.label);
-const click = (block, label, text) => group(block, label).children.find((node) => node.dataset.label === text).dispatch('click');
+const tabs = (block, label) => [...(group(block, label)?.children ?? [])].map((node) => node.dataset.label);
+const click = (block, label, text) => [...group(block, label).children].find((node) => node.dataset.label === text).dispatch('click');
 /*
   Подпись строки хранит и видимый текст, и подсказку (R-47), поэтому ключ — из имени ячейки.
   J-128: ключ строки — «платформа номер»; при одной ОС проверки ниже сравнивают номер, платформу — отдельный тест
@@ -226,7 +226,7 @@ test('J-112 НИБ SHOULD have no versions and SHOULD fall back to the first cut
   renderAntidrivers(block, contextFor({}, 'НИБ'));
   assert.equal(tabs(block, CUT).includes('Версии'), false);
   assert.equal(osList(block), undefined);
-  assert.equal(group(block, CUT).children.find((node) => node.getAttribute('aria-selected') === 'true').dataset.label, 'Триггеры');
+  assert.equal([...group(block, CUT).children].find((node) => node.getAttribute('aria-selected') === 'true').dataset.label, 'Триггеры');
   assert.equal(shown(block).includes('55.0.0'), false);
 
   renderAntidrivers(block, contextFor());

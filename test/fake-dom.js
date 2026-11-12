@@ -14,10 +14,25 @@ const matches = (node, selector) => selector.split(',').some((part) => {
     && present.every((name) => attribute(node, name) !== undefined);
 });
 
+/* `children` как HTMLCollection: индекс, length, item() и перебор, без методов массива — `.at`, `.map` в DOM нет */
+function htmlCollection(nodes) {
+  const collection = Object.create(null);
+  nodes.forEach((node, index) => { collection[index] = node; });
+  return Object.freeze(Object.assign(collection, {
+    length: nodes.length,
+    item: (index) => nodes[index] ?? null,
+    [Symbol.iterator]: () => nodes[Symbol.iterator](),
+  }));
+}
+
 class FakeText {
   constructor(text) {
-    Object.assign(this, { textContent: text, children: [], attributes: {}, parentElement: null });
+    Object.assign(this, { textContent: text, nodes: [], attributes: {}, parentElement: null });
   }
+
+  get children() { return htmlCollection([]); }
+
+  get childNodes() { return []; }
 
   querySelectorAll() { return []; }
 }
@@ -25,18 +40,29 @@ class FakeText {
 export class FakeElement {
   constructor(tag) {
     const properties = {};
-    Object.assign(this, { tag, children: [], attributes: {}, listeners: {}, dataset: {}, parentElement: null });
+    Object.assign(this, { tag, nodes: [], attributes: {}, listeners: {}, dataset: {}, parentElement: null });
     this.style = { setProperty: (name, value) => { properties[name] = value; }, getPropertyValue: (name) => properties[name] ?? '' };
   }
 
   getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
 
   /* Текст — дочерний узел, как в DOM: обёртка содержимого переносит и его */
-  get textContent() { return this.children.map((child) => child.textContent).join(''); }
+  get textContent() { return this.nodes.map((child) => child.textContent).join(''); }
 
   set textContent(value) { this.replaceChildren(...(value ? [String(value)] : [])); }
 
-  get childNodes() { return [...this.children]; }
+  get childNodes() { return [...this.nodes]; }
+
+  /* Только элементы, без текстовых узлов — как в DOM */
+  get children() { return htmlCollection(this.nodes.filter((node) => node instanceof FakeElement)); }
+
+  get firstElementChild() { return this.children[0] ?? null; }
+
+  get lastElementChild() { return this.children[this.children.length - 1] ?? null; }
+
+  get tHead() { return this.tag === 'table' ? [...this.children].find((child) => child.tag === 'thead') ?? null : undefined; }
+
+  get cells() { return this.tag === 'tr' ? htmlCollection([...this.children].filter((child) => ['td', 'th'].includes(child.tag))) : undefined; }
 
   get classList() {
     const names = () => (this.attributes.class ?? '').split(' ').filter(Boolean);
@@ -65,9 +91,9 @@ export class FakeElement {
   append(...nodes) {
     for (const node of nodes) {
       const child = typeof node === 'string' ? new FakeText(node) : node;
-      if (child.parentElement) child.parentElement.children = child.parentElement.children.filter((other) => other !== child);
+      if (child.parentElement) child.parentElement.nodes = child.parentElement.nodes.filter((other) => other !== child);
       child.parentElement = this;
-      this.children.push(child);
+      this.nodes.push(child);
     }
   }
 
@@ -79,13 +105,13 @@ export class FakeElement {
   removeAttribute(name) { delete this.attributes[name]; }
 
   remove() {
-    if (this.parentElement) this.parentElement.children = this.parentElement.children.filter(child => child !== this);
+    if (this.parentElement) this.parentElement.nodes = this.parentElement.nodes.filter((child) => child !== this);
     this.parentElement = null;
   }
 
   replaceChildren(...nodes) {
-    for (const node of this.children) node.parentElement = null;
-    this.children = [];
+    for (const node of this.nodes) node.parentElement = null;
+    this.nodes = [];
     this.append(...nodes);
   }
 
@@ -102,7 +128,7 @@ export class FakeElement {
   }
 
   querySelectorAll(selector) {
-    return this.children.flatMap((child) => [...(matches(child, selector) ? [child] : []), ...child.querySelectorAll(selector)]);
+    return this.nodes.flatMap((child) => [...(matches(child, selector) ? [child] : []), ...child.querySelectorAll(selector)]);
   }
 
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
@@ -138,5 +164,5 @@ export function installFakeDocument() {
 /** Текст узла со всеми потомками, как его прочтёт screen reader без aria-hidden. */
 export function readableText(node) {
   if (node.attributes['aria-hidden'] === 'true') return '';
-  return node instanceof FakeText ? node.textContent : node.children.map(readableText).join('');
+  return node instanceof FakeText ? node.textContent : node.nodes.map(readableText).join('');
 }

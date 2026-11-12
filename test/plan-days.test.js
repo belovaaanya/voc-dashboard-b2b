@@ -31,7 +31,7 @@ test('J-87 плитка: числа с подписями в порядке ре
   const slice = [...day('2026-05-01', 3), ...day('2026-05-02', 3), ...day('2026-05-03', 5), ...day('2026-05-04', 4)];
   renderPlanDays(block, { slice, state: { channel: 'АБМ' }, reference: { plan: PLANS } });
   const [legend, ring] = content.children;
-  assert.deepEqual(legend.children.map((item) => [item.children[0].textContent, item.children[1].textContent]), [['2', 'Ниже плана'], ['1', 'Выше плана'], ['1', 'В плане']]);
+  assert.deepEqual([...legend.children].map((item) => [item.children[0].textContent, item.children[1].textContent]), [['2', 'Ниже плана'], ['1', 'Выше плана'], ['1', 'В плане']]);
   const arcs = ring.style.getPropertyValue('--plan-days-arcs');
   assert.deepEqual([...arcs.matchAll(/--plan-days-(\w+)-start/g)].map((match) => match[1]), ['below', 'above', 'in']);
   assert.equal(ring.getAttribute('aria-hidden'), 'true');

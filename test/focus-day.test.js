@@ -109,7 +109,7 @@ test('J-49 «Топ проблем» ignores the day selected on the chart: comp
   assert.equal(day.text, period.text, 'числа жалоб и частотность — за период');
   assert.doesNotMatch(day.text, /за 05\.05\.26/, 'шапка блока не называет день графика');
 });
-const tableDates = (block) => block.element.querySelector('.verbatim-table').children[1].children.map((row) => readableText(row.children[0]));
+const tableDates = (block) => [...block.element.querySelector('.verbatim-table').children[1].children].map((row) => readableText(row.children[0]));
 test('J-49 «Прямая речь: детализация» ignores the day selected on the chart', () => {
   const period = tableDates(rendered(renderVerbatimTable, null).block);
   assert.ok(period.length > 2, 'positive control: строк больше одного дня');

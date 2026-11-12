@@ -45,10 +45,10 @@ function render(slice, withReference = reference, extra = {}) {
     verbatim: { status: 'ready', data }, requestVerbatim() {}, ...extra,
   });
   const table = () => view.content.querySelector('.verbatim-table');
-  const headers = () => table().children[0].children[0].children.map((th) => th.textContent.replace(/\d+$/, ''));
-  const rows = () => table().children[1].children.filter((row) => !row.querySelector('.verbatim-table__empty')).length;
+  const headers = () => [...table().children[0].children[0].children].map((th) => th.textContent.replace(/\d+$/, ''));
+  const rows = () => [...table().children[1].children].filter((row) => !row.querySelector('.verbatim-table__empty')).length;
   const trigger = (key) => view.content.querySelectorAll('.verbatim-head__trigger').find((node) => node.dataset.filter === key);
-  const panel = (key) => view.content.querySelector('.verbatim-detail__popovers').children.find((node) => node.attributes.id === `verbatim-filter-${key}`);
+  const panel = (key) => [...view.content.querySelector('.verbatim-detail__popovers').children].find((node) => node.attributes.id === `verbatim-filter-${key}`);
   /* Как пользователь: открыть заголовок, отметить значения, «Применить» */
   const choose = (key, values) => {
     trigger(key).dispatch('click');

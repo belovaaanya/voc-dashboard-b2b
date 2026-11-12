@@ -24,10 +24,10 @@ const TRIGGERS = { key: 'trigger', title: 'Триггеры', allCaption: 'Вс�
 /* Что видно глазами: всё, кроме скрытого для screen reader текста */
 const visibleText = (node) => {
   if (!node.tag) return node.textContent;
-  return node.attributes.class === 'visually-hidden' ? '' : node.children.map(visibleText).join('');
+  return node.attributes.class === 'visually-hidden' ? '' : node.childNodes.map(visibleText).join('');
 };
-const titled = (node) => [...(node.title ? [node.title] : []), ...(node.children ?? []).flatMap(titled)];
-const titledNodes = (node) => [...(node.title ? [node] : []), ...(node.children ?? []).flatMap(titledNodes)];
+const titled = (node) => [...(node.title ? [node.title] : []), ...(node.childNodes ?? []).flatMap(titled)];
+const titledNodes = (node) => [...(node.title ? [node] : []), ...(node.childNodes ?? []).flatMap(titledNodes)];
 
 function assertCoded(node, code, full) {
   assert.equal(visibleText(node), code);
@@ -113,7 +113,7 @@ test('таблица детализации: сегмент кодом, оста
     date: '2026-05-31', segment: 'ММБ', triggers: ['Вход'], cps: ['КП Доступ'], domain: 'Доступ', role: 'Бухгалтер', categoryGroup: 'Сервис',
     category: 'Долго', os: 'iOS', appVersion: '5.12.0', rating: 5, comment: 'Удобно.', expertise: null,
   };
-  const cells = tableRow(item, label).children;
+  const cells = [...tableRow(item, label).children];
   assertCoded(cells[1], 'ММБ', 'Малый и микробизнес');
   assert.deepEqual(cells.slice(2, 11).flatMap(titled), []);
 });
@@ -140,7 +140,7 @@ test('R-34 выбранный фильтр шапки — чип со значе
   const { renderHeader } = await import('../site/js/shell/header.js');
   const changes = [];
   const host = new (await import('./fake-dom.js')).FakeElement('div');
-  host.replaceChildren = function (...nodes) { this.children = nodes; };
+  host.replaceChildren = function (...nodes) { this.nodes = nodes; };
   renderHeader(host, {
     channels: ['АБМ'], state: { channel: 'АБМ', filters: { segment: ['ММБ'] } },
     dimensions: [
@@ -150,7 +150,7 @@ test('R-34 выбранный фильтр шапки — чип со значе
     period: { from: '2026-05-01', to: '2026-05-31' }, label, manifest: { period: { from: '2026-04-01', to: '2026-05-31' }, generated_at: '2026-06-01T00:00:00Z' },
     source: 'data', rowsInSlice: 10, onChannelChange() {}, onPeriodChange() {}, onFilterChange: (key, values) => changes.push([key, values]),
   });
-  const items = host.querySelectorAll('.filters__item').filter((item) => item.children.some((child) => child.dataset?.dimension));
+  const items = host.querySelectorAll('.filters__item').filter((item) => [...item.children].some((child) => child.dataset?.dimension));
   const [segment, trigger] = items;
   assert.ok(segment.classList.contains('filters__item--chip'));
   assert.equal(trigger.classList.contains('filters__item--chip'), false, 'positive control: невыбранный фильтр без чипа');
@@ -159,7 +159,7 @@ test('R-34 выбранный фильтр шапки — чип со значе
   assert.equal(clear.getAttribute('aria-label'), 'Снять фильтр «Сегменты»');
   clear.dispatch('click');
   assert.deepEqual(changes, [['segment', []]]);
-  const tail = segment.children.slice(-1)[0];
+  const tail = [...segment.children].slice(-1)[0];
   assert.equal(tail, clear, 'крестик после панели: Tab от открытого триггера идёт в его dialog');
 });
 

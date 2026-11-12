@@ -28,11 +28,11 @@ test('скелет загрузки: табы в шапке, таблица из
   const [table] = column.children;
   assert.ok(table.classList.contains('problem-table--skeleton'));
   const [body] = table.children;
-  assert.deepEqual(body.children.map((row) => row.attributes.class), Array.from({ length: 10 }, () => 'problem-table__row'));
-  const nodes = (node) => [node, ...(node.children ?? []).flatMap(nodes)];
+  assert.deepEqual([...body.children].map((row) => row.attributes.class), Array.from({ length: 10 }, () => 'problem-table__row'));
+  const nodes = (node) => [node, ...(node.childNodes ?? []).flatMap(nodes)];
   assert.deepEqual(nodes(skeleton).filter((node) => node.tag === 'button' || node.attributes?.tabindex !== undefined), [], 'в скелете нечего нажать или сфокусировать');
   assert.ok(feed.classList.contains('verbatim-feed--skeleton'));
-  assert.deepEqual(feed.querySelector('.verbatim-feed__list').children.map((entry) => entry.children.map((part) => part.attributes.class)),
+  assert.deepEqual([...feed.querySelector('.verbatim-feed__list').children].map((entry) => [...entry.children].map((part) => part.attributes.class)),
     Array.from({ length: 3 }, () => ['verbatim-card__rating', 'verbatim-feed__quote', 'verbatim-feed__source']), 'комментарии ленты — тех же частей');
 });
 

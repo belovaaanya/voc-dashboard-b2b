@@ -147,16 +147,16 @@ test('J-128 частотность — числом в колонке на ка�
   const block = createBlock({ title: 'Топ проблем' });
   renderVerbatimCards(block, { ...context(), rows: heat, slice: heat, verbatim: { status: 'ready', data: texts } });
   const table = block.element.querySelector('.problem-table');
-  const head = table.querySelector('thead').children.at(-1).children.map((cell) => cell.textContent);
+  const head = [...table.querySelector('thead').lastElementChild.children].map((cell) => cell.textContent);
   /* J-142: динамика — правой частью таблицы, после «Когда чаще» */
   const first = head.indexOf('Когда чаще') + 1;
   const steps = head.slice(first);
   assert.ok(steps.length > 1 && steps.every((text) => /^\d{2}(\.\d{2})?–\d{2}\.\d{2}$|^\d{2}\.\d{2}$/.test(text)), 'J-131: колонка на шаг, подпись без года');
-  const cells = (row) => row.children.slice(first, first + steps.length).map(readableText);
+  const cells = (row) => [...row.children].slice(first, first + steps.length).map(readableText);
   const [hot, low] = rowsOf(block);
   assert.equal(cells(hot)[0], '4', 'число жалоб шага');
   assert.ok(cells(low).includes('—'), 'positive control: у второй темы есть пустой шаг');
-  const empty = low.children.slice(first, first + steps.length).find((cell) => readableText(cell) === '—');
+  const empty = [...low.children].slice(first, first + steps.length).find((cell) => readableText(cell) === '—');
   assert.match(empty.attributes.class, /problem-table__none/, 'прочерк — серым');
   assert.equal(table.querySelectorAll('.mini-bars').length, 0, 'мини-графиков больше нет');
 });

@@ -25,8 +25,8 @@ const rows = Array.from({ length: 25 }, (_, i) => Array.from({ length: 26 - i },
 }))).flat();
 const names = block => block.element.querySelectorAll('.heatmap__row-label').map(node => node.children[0].textContent);
 const more = block => block.element.querySelector('.heatmap-more');
-const selectTab = (block, label, name) => block.element.querySelectorAll('.segmented')
-  .find(group => group.getAttribute('aria-label') === label).children.find(tab => tab.dataset.label === name).dispatch('click');
+const selectTab = (block, label, name) => [...block.element.querySelectorAll('.segmented')
+  .find(group => group.getAttribute('aria-label') === label).children].find(tab => tab.dataset.label === name).dispatch('click');
 function render(ctx = context(rows)) {
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   renderAntidrivers(block, ctx);
@@ -142,7 +142,7 @@ test('J-13 renderer keeps the same visible colours when more rows are added', ()
   const coloured=rows.map(row=>({...row,mark:4}));
   const {block}=render(context(coloured));
   selectTab(block,'Подсветка тепловой карты','Урон');
-  const appearance=()=>block.element.querySelector('.heatmap').children[1].children.slice(0,10)
+  const appearance=()=>[...block.element.querySelector('.heatmap').children[1].children].slice(0,10)
     .map(row=>row.querySelectorAll('.heatmap-cell').map(cell=>[cell.getAttribute('class'),cell.style.getPropertyValue('--heat-strength')]));
   const before=appearance();
   more(block).dispatch('click');

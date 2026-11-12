@@ -43,7 +43,7 @@ test('J-21, J-115 переключатель «С кэшбеком» в стро
   assert.equal(checkbox.parentElement.textContent, 'С кэшбеком');
   const filters = host.querySelectorAll('.filters').find((node) => node.getAttribute('aria-label') === 'Фильтры среза');
   assert.ok(filters.contains(checkbox), 'переключатель — в группе фильтров среза');
-  assert.equal(filters.children.at(-1), checkbox.parentElement, 'переключатель — в конце строки фильтров');
+  assert.equal([...filters.children].at(-1), checkbox.parentElement, 'переключатель — в конце строки фильтров');
   assert.ok(checkbox.parentElement.querySelector('.filters__switch-track'), 'дорожка переключателя рядом с подписью');
   checkbox.focus();
   checkbox.checked = false;

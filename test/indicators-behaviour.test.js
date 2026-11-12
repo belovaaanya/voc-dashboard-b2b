@@ -24,10 +24,10 @@ const toneOf = (node) => classes(node).find((name) => name.startsWith('tone--'))
 test('C-04 дельта: тон из направления или явный, стрелка скрыта, направление названо словом', () => {
   const up = delta({ text: '+0,09', direction: 'up', caption: 'рост к предыдущему периоду' });
   assert.deepEqual([classes(up)[0], toneOf(up)], ['delta', 'tone--positive']);
-  assert.equal(up.children.find((child) => child.tag === 'svg').attributes['aria-hidden'], 'true');
+  assert.equal([...up.children].find((child) => child.tag === 'svg').attributes['aria-hidden'], 'true');
   assert.equal(readableText(up), '+0,09, рост к предыдущему периоду');
   assert.equal(toneOf(delta({ text: '1,5 %', direction: 'up', tone: 'negative' })), 'tone--negative');
-  assert.equal(delta({ text: '-0,17', tone: 'negative', arrow: false }).children.some((child) => child.tag === 'svg'), false);
+  assert.equal([...delta({ text: '-0,17', tone: 'negative', arrow: false }).children].some((child) => child.tag === 'svg'), false);
 });
 
 test('C-04 тон вклада по знаку: неизвестный и нулевой вклад — нейтральный', () => {
@@ -73,7 +73,7 @@ test('C-05 легенда: форма индикатора повторяет о
 
 test('C-05 sparkline: линия — по участкам без пропусков, каждая точка ряда — кружком, пропуск — без кружка', () => {
   const svg = sparkline([4.8, null, 4.7, 4.9], { tone: 'negative' });
-  assert.deepEqual(svg.children.map((child) => child.tag), ['defs', 'path', 'path', 'circle', 'circle', 'circle']);
+  assert.deepEqual([...svg.children].map((child) => child.tag), ['defs', 'path', 'path', 'circle', 'circle', 'circle']);
   assert.equal(toneOf(svg), 'tone--negative');
 });
 

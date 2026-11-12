@@ -62,9 +62,9 @@ async function installBrowser({ fixture }) {
     replaceWith(node) {
       const parent = this.parentElement;
       if (!parent) return;
-      const index = parent.children.indexOf(this);
+      const index = parent.nodes.indexOf(this);
       node.remove?.();
-      parent.children.splice(index, 1, node);
+      parent.nodes.splice(index, 1, node);
       node.parentElement = parent;
       this.parentElement = null;
     },

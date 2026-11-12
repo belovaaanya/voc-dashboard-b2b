@@ -121,7 +121,7 @@ test('E-12 категория негатива в строке детализа�
     category: 'Выписки', os: null, appVersion: null, rating: 5, comment: 'Удобно', expertise: null,
   };
   const cells = tableRow(item, (key, code) => code).children;
-  assert.deepEqual(cells[7].children.map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
+  assert.deepEqual([...cells[7].children].map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
   assert.equal(cells[3].textContent, '—', 'пустой КП — прочерк, а не пустая ячейка');
   assert.equal(cells[4].textContent, '—', 'пустой продукт — явный прочерк');
   assert.equal(cells[14].textContent, '—');

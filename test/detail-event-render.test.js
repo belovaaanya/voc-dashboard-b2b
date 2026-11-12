@@ -26,7 +26,7 @@ test('J-21 clicking an event filters detail rows by the entire series and its tr
       verbatim:{status:'ready',data},setState(next){state=next;draw()}};
     renderInsights(calendar,context);renderVerbatimTable(table,context);
   };
-  const count = () => table.element.querySelector('.verbatim-table').children.find((node) => node.tag === 'tbody').children.length;
+  const count = () => [...table.element.querySelector('.verbatim-table').children].find((node) => node.tag === 'tbody').children.length;
   draw();
   assert.equal(count(),20,'J-49: дата графика без выбора события детализацию не сужает');
   const row = calendar.element.querySelectorAll('.insight-row').find((row) => /Триггер: A/.test(row.attributes['aria-label']));
