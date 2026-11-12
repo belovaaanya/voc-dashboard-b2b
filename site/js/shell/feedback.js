@@ -93,12 +93,7 @@ function preview(context) {
   return details;
 }
 
-function buildFooter(manifest) {
-  const footer = element('footer', 'page-footer');
-  const open = element('button', 'data-import__trigger', 'Оставить обратную связь');
-  open.type = 'button';
-  open.dataset.action = 'feedback';
-
+function feedbackDialog() {
   const dialog = element('div', 'feedback glass');
   dialog.id = 'feedback-dialog';
   dialog.setAttribute('role', 'dialog');
@@ -124,6 +119,38 @@ function buildFooter(manifest) {
   buttons.append(send, cancel);
   const previewSlot = element('div');
   dialog.append(element('h2', 'control-popover__title', 'Обратная связь'), comment, contactField, previewSlot, buttons, status);
+  return { dialog, comment, contact, status, send, cancel, previewSlot };
+}
+
+/* Пустой комментарий не уходит; без сети отзыв ждёт в приложении */
+async function sendFeedback({ comment, contact, status, send }, context) {
+  if (!comment.value.trim()) {
+    status.textContent = 'Напишите комментарий.';
+    comment.focus();
+    return;
+  }
+  send.disabled = true;
+  status.textContent = 'Отправляем…';
+  try {
+    const result = await postJson(API_FEEDBACK, { comment: comment.value, contact: contact.value, context });
+    status.textContent = result.sent
+      ? 'Спасибо! Отзыв отправлен.'
+      : 'Нет связи — отзыв сохранён в приложении и уйдёт, когда сеть появится.';
+    comment.value = '';
+  } catch {
+    status.textContent = 'Не удалось отправить отзыв. Проверьте текст и повторите.';
+  } finally {
+    send.disabled = false;
+  }
+}
+
+function buildFooter(manifest) {
+  const footer = element('footer', 'page-footer');
+  const open = element('button', 'data-import__trigger', 'Оставить обратную связь');
+  open.type = 'button';
+  open.dataset.action = 'feedback';
+  const ui = feedbackDialog();
+  const { dialog } = ui;
 
   let sheets = [];
   const close = () => {
@@ -139,43 +166,20 @@ function buildFooter(manifest) {
       return;
     }
     sheets = (await request('api/data').catch(() => ({}))).sheets ?? [];
-    previewSlot.replaceChildren(preview(feedbackContext(manifest, sheets)));
-    status.textContent = '';
+    ui.previewSlot.replaceChildren(preview(feedbackContext(manifest, sheets)));
+    ui.status.textContent = '';
     dialog.hidden = false;
     open.setAttribute('aria-expanded', 'true');
-    comment.focus();
+    ui.comment.focus();
   });
-  cancel.addEventListener('click', close);
+  ui.cancel.addEventListener('click', close);
   dialog.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       event.stopPropagation();
       close();
     }
   });
-  send.addEventListener('click', async () => {
-    if (!comment.value.trim()) {
-      status.textContent = 'Напишите комментарий.';
-      comment.focus();
-      return;
-    }
-    send.disabled = true;
-    status.textContent = 'Отправляем…';
-    try {
-      const result = await postJson(API_FEEDBACK, {
-        comment: comment.value,
-        contact: contact.value,
-        context: feedbackContext(manifest, sheets),
-      });
-      status.textContent = result.sent
-        ? 'Спасибо! Отзыв отправлен.'
-        : 'Нет связи — отзыв сохранён в приложении и уйдёт, когда сеть появится.';
-      comment.value = '';
-    } catch {
-      status.textContent = 'Не удалось отправить отзыв. Проверьте текст и повторите.';
-    } finally {
-      send.disabled = false;
-    }
-  });
+  ui.send.addEventListener('click', () => sendFeedback(ui, feedbackContext(manifest, sheets)));
 
   footer.append(open, dialog);
   return footer;
