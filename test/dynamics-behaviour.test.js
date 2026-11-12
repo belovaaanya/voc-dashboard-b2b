@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { observeStage } = await import('../site/js/blocks/dynamics.js');
+const { observeStage } = await import('../site/js/components/stage-observer.js');
 
 function setup(fonts) {
   const observers = [];

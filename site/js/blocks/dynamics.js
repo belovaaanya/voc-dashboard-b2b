@@ -1,4 +1,5 @@
 import { chartTimeline } from '../components/chart-timeline.js';
+import { observeStage } from '../components/stage-observer.js';
 import { dateRange, selectionDays, toggleDays } from '../state/chart-selection.js';
 import { areaPaths, chartDomain, planZoneStops, countAxis, curveSamples, damageAxis, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../core/chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
@@ -557,22 +558,6 @@ function drawChart(block, context, stage, tooltip, model, size) {
   stage.prepend(svg);
   placePointLabels(labels, current, currentPoints, plan, plot);
   if (focused) svg.querySelector(`[data-focus-date="${focused}"]`)?.focus();
-}
-
-/* Размер сцены известен только в документе: график рисуется после вставки, при смене размера и после загрузки шрифта — им мерены подписи */
-export function observeStage(stage, draw) {
-  let drawn = '';
-  const redraw = (force = false) => {
-    const size = { width: Math.round(stage.clientWidth), height: Math.round(stage.clientHeight) };
-    const key = `${size.width}x${size.height}`;
-    if (!size.width || !size.height || (key === drawn && !force)) return;
-    drawn = key;
-    draw(size);
-  };
-  const observer = new ResizeObserver(() => (stage.isConnected ? redraw() : observer.disconnect()));
-  observer.observe(stage);
-  redraw();
-  if (document.fonts?.status === 'loading') document.fonts.ready.then(() => stage.isConnected && redraw(true));
 }
 
 function renderChart(block, context, scale, plan) {

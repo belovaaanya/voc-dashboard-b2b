@@ -31,7 +31,7 @@ test('J-26 timeline previews dates during drag, restores on cancel and commits o
  const changes=[],previews=[];
  const ctx={rows,period,state:{channel:'АБМ',from:bounds.from,to:bounds.to,local:{}},select:()=>({rows}),setState:p=>changes.push(p),periodControl:{local:true}};
  const timeline=chartTimeline(ctx,{onPreview:p=>previews.push({...p})});
- const stage=timeline.node.querySelector('.chart-timeline__stage');stage.clientWidth=500;
+ const stage=timeline.node.querySelector('.chart-timeline__stage');stage.clientWidth=500;stage.clientHeight=64;
  timeline.draw();
  const drag=()=>{
   const svg=stage.querySelector('.chart-timeline__svg');svg.setPointerCapture=()=>{};

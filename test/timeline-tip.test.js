@@ -20,6 +20,7 @@ function drawn() {
   const timeline = chartTimeline(context);
   const stage = timeline.node.querySelector('.chart-timeline__stage');
   stage.clientWidth = 500;
+  stage.clientHeight = 64;
   timeline.draw();
   const svg = stage.querySelector('.chart-timeline__svg');
   svg.setPointerCapture = () => {};
