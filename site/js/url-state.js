@@ -24,6 +24,10 @@ const PARAM_FOCUS = 'focus';
 export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'verbatim'];
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/* J-151: страницы дашборда — пункты меню; главная («VOC ЦК») в URL не пишется */
+export const PAGES = ['voc', 'roles', 'digest', 'feedback'];
+export const DEFAULT_PAGE = 'voc';
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const VALID_PRESETS = new Set([...PRESETS, 'custom']);
 
 function readDate(params, name) {
@@ -69,6 +73,10 @@ export function readState(search = window.location.search) {
     ...(detailEvent ? { detailEvent } : {}),
     ...(driver ? { driver } : {}),
     ...(params.has('days') ? { days: normalizedDays(params.get('days').split(',')) } : {}),
+    /* J-151: страница, месяц и тема детализации дайджеста */
+    page: PAGES.includes(params.get('page')) ? params.get('page') : DEFAULT_PAGE,
+    ...(MONTH.test(params.get('month') ?? '') ? { month: params.get('month') } : {}),
+    ...(params.get('topic') ? { topic: params.get('topic') } : {}),
     filters,
     local,
   };
@@ -76,7 +84,10 @@ export function readState(search = window.location.search) {
 
 export function toSearch(state) {
   const params = new URLSearchParams();
+  if (state.page && state.page !== DEFAULT_PAGE && PAGES.includes(state.page)) params.set('page', state.page);
   if (state.channel) params.set(PARAM_CHANNEL, state.channel);
+  if (state.month && MONTH.test(state.month)) params.set('month', state.month);
+  if (state.topic) params.set('topic', state.topic);
   if (VALID_PRESETS.has(state.preset)) params.set(PARAM_PRESET, state.preset);
   if (state.from) params.set(PARAM_FROM, state.from);
   if (state.to) params.set(PARAM_TO, state.to);

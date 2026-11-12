@@ -236,3 +236,16 @@ export function xLabelIndices(width, length, labelWidth, gap = 16) {
 export function pillStart(center, size, min, max) {
   return Math.min(Math.max(center - size / 2, min), max - size);
 }
+
+/*
+  Тон линии относительно коридора плана меняется плавно по высоте, а не скачком на границе (J-15, Figma 3204:2951):
+  зелёный выше → серый в коридоре → красный ниже. `fade` — ширина перехода в единицах области построения.
+  Общий для графика динамики и широкой линии дайджеста (J-160)
+*/
+export function planZoneStops(top, bottom, height, fade) {
+  const half = fade / 2;
+  const inner = Math.min(half, (bottom - top) / 2);
+  const offset = (y) => (height > 0 ? Math.min(1, Math.max(0, y / height)) : 0);
+  return [[top - half, 'above'], [top + inner, 'in-plan'], [bottom - inner, 'in-plan'], [bottom + half, 'below']]
+    .map(([y, zone]) => ({ offset: offset(y), zone }));
+}

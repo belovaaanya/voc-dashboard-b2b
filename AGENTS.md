@@ -83,6 +83,7 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/change-log.md](docs/change-log.md) | **перед правкой по просьбе заказчика** — журнал «было → стало»: не противоречит ли просьба прежней правке |
 | [docs/figma-sources.md](docs/figma-sources.md) | node ID, как перечитать макет |
 | [docs/calc-core.md](docs/calc-core.md) | **перед правкой чисел** — модули расчётов, инварианты, методика вклада |
+| [docs/blocks-digest.md](docs/blocks-digest.md) | страницы меню и VOC-дайджест: месяц, сегменты, ДКО, стабильность, детализация |
 | [docs/desktop-app.md](docs/desktop-app.md) | десктопное приложение: загрузка CSV и из Confluence, релизы и обновления, обратная связь, страница скачивания |
 | [docs/slice-gate.md](docs/slice-gate.md) | проверка в конце слайса |
 

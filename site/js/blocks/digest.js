@@ -1,0 +1,355 @@
+/*
+  J-151: VOC-дайджест — месяц канала по макету заказчика, собранный из готовых частей дашборда: число со стрелкой
+  динамики и кольцом плана — как в карточках метрик, линия полугода — sparkline, доли и урон по месяцам — пилюли
+  тепловой карты антидрайверов. Расчёт — `../digest.js`. Месяц и тема детализации живут в URL (`month`, `topic`).
+*/
+import { EMPTY } from '../block.js';
+import { segmented } from '../components/segmented.js';
+import { sparkline } from '../components/sparkline.js';
+import { buildDigest, buildRoles, buildTopic, defaultMonth, monthsOf } from '../digest.js';
+import { element } from '../dom.js';
+import { icon } from '../icons.js';
+import { formatCount, formatImpact, formatNumber, formatShare, formatVoc } from '../format.js';
+import { roundImpact, roundVoc } from '../round.js';
+import { DELTA_SHAPES, GROWTH, countNode, figureNode, leadNode, metaRowNode, planCaptionNode, planDotNode } from './metric-card.js';
+
+const MONTH_FULL = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const MONTH_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const monthIndex = (month) => Number(month.slice(5, 7)) - 1;
+export const monthTitle = (month) => `${MONTH_FULL[monthIndex(month)]} ${month.slice(0, 4)}`;
+const monthShort = (month) => `${MONTH_SHORT[monthIndex(month)]} ${month.slice(2, 4)}`;
+const percent = (share) => (share === null || share === undefined ? '—' : formatShare(share * 100));
+const vocText = (value) => (value === null ? '—' : formatVoc(roundVoc(value)));
+
+/* Дайджест месяца считается один раз на отрисовку страницы: шесть блоков читают один результат */
+const cache = new WeakMap();
+function digestOf(context) {
+  const rows = context.channelRows;
+  const month = selectedMonth(context);
+  const key = JSON.stringify([context.state.channel, month]);
+  const saved = cache.get(rows);
+  if (saved?.key === key && saved.reference === context.reference) return saved.digest;
+  const digest = month ? buildDigest({ rows, month, reference: context.reference, channel: context.state.channel, notes: context.digestNotes?.[month] ?? {} }) : null;
+  cache.set(rows, { key, reference: context.reference, digest });
+  return digest;
+}
+
+export function selectedMonth(context) {
+  const months = monthsOf(context.channelRows);
+  return months.includes(context.state.month) ? context.state.month : defaultMonth(context.channelRows);
+}
+
+function picker(label, options, selected, onChange) {
+  const wrap = element('label', 'digest-select');
+  wrap.append(element('span', 'visually-hidden', label));
+  const select = element('select', 'digest-select__input');
+  for (const { value, text } of options) {
+    const option = element('option', null, text);
+    option.value = value;
+    option.selected = value === selected;
+    select.append(option);
+  }
+  select.addEventListener('change', () => onChange(select.value));
+  wrap.append(select);
+  return wrap;
+}
+
+const monthPicker = (context) => picker('Месяц дайджеста',
+  monthsOf(context.channelRows).slice().reverse().map((month) => ({ value: month, text: monthTitle(month) })),
+  selectedMonth(context), (month) => context.setState({ ...context.state, month, topic: undefined }));
+
+/* Линия полугода — sparkline карточек: VOC с поправкой; подпись — первый и последний месяц */
+function trendNode(points) {
+  const wrap = element('div', 'digest-trend');
+  wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, label: vocText }),
+    element('span', 'digest-caption', `${monthShort(points[0].month)} — ${monthShort(points.at(-1).month)}`));
+  return wrap;
+}
+
+/* J-153: линия сегмента — недели, целиком покрывающие месяц, с коридором плана канала полосой */
+const dayMonth = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+function weeklyNode(points, plan, { fill = false } = {}) {
+  const wrap = element('div', fill ? 'digest-trend digest-trend--fill' : 'digest-trend');
+  const band = plan ? { min: plan.min, max: plan.max } : null;
+  /* J-165: у плитки роли под точками — даты начала недель, план — в подписи колонки */
+  if (fill) {
+    wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, fill, label: vocText, band, axis: points.map(({ from }) => dayMonth(from)) }));
+    return wrap;
+  }
+  wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, label: vocText, band }),
+    element('span', 'digest-caption', `недели ${dayMonth(points[0].from)} — ${dayMonth(points.at(-1).to)}${plan ? ` · план ${formatVoc(plan.min)}–${formatVoc(plan.max)}` : ''}`));
+  return wrap;
+}
+
+/* J-153: антидрайверы ДКО — доля негатива или урон; живёт до закрытия страницы */
+let dkoMetric = 'share';
+
+/* Пилюля тепловой карты антидрайверов: чем сильнее значение, тем краснее (шкала — максимум своей таблицы) */
+function heatPill(text, strength) {
+  const pill = element('span', strength > 0 ? 'heatmap-cell tone-pill heatmap-cell--bad digest-pill' : 'heatmap-cell tone-pill digest-pill');
+  if (strength > 0) pill.style.setProperty('--heat-strength', `${Math.round(Math.min(1, strength) * 100)}%`);
+  pill.append(element('span', 'heatmap-cell__value', text));
+  return pill;
+}
+
+function monthTable(months, rows) {
+  const table = element('table', 'digest-table');
+  const head = element('tr');
+  head.append(element('th', 'digest-table__name'), ...months.map((month) => element('th', null, MONTH_SHORT[monthIndex(month)])));
+  const thead = element('thead');
+  thead.append(head);
+  const body = element('tbody');
+  for (const { name, cells, className } of rows) {
+    const row = element('tr', className ?? null);
+    row.append(element('th', 'digest-table__name', name));
+    for (const cell of cells) {
+      const td = element('td');
+      td.append(cell);
+      row.append(td);
+    }
+    body.append(row);
+  }
+  table.append(thead, body);
+  return table;
+}
+
+function unavailable(block) {
+  block.setHead();
+  block.setState(EMPTY);
+}
+
+export function renderDigestSummary(block, context) {
+  const digest = digestOf(context);
+  const name = context.label('channel', context.state.channel);
+  block.setTitle(digest ? `${name} · ${monthTitle(digest.month)}` : name);
+  if (!digest) return unavailable(block);
+  block.setHead({ marker: planDotNode(digest.voc.voc, digest.voc.plan), controls: [monthPicker(context)] });
+  const content = element('div', 'digest-summary');
+
+  const main = element('div', 'metric digest-summary__voc');
+  main.append(figureNode(vocText(digest.voc.voc), leadNode(digest.voc.delta, { large: true }), 'metric__value--big'),
+    metaRowNode(element('span', 'metric__meta', `${vocText(digest.voc.raw)} без учёта поправки на кэшбек`), planCaptionNode(digest.voc.plan)));
+
+  const count = element('div', 'metric digest-summary__count');
+  count.append(figureNode(formatCount(digest.count.value), leadNode(digest.count.delta, { shape: DELTA_SHAPES.count, growth: GROWTH.volume })),
+    metaRowNode(element('span', 'metric__meta', `оценок · ${digest.count.months.map(({ month, count: value }) => `${MONTH_SHORT[monthIndex(month)]} ${formatCount(value)}`).join(' · ')}`)));
+
+  content.append(main, trendNode(digest.trend), count);
+  block.setContent(content);
+}
+
+export const digestSegment = (index) => (block, context) => {
+  const digest = digestOf(context);
+  const segment = digest?.segments[index];
+  block.setTitle(segment ? `VOC ${segment.code}` : 'Сегмент');
+  if (!segment || !segment.count) return unavailable(block);
+  block.setHead();
+  const content = element('div', 'digest-segment');
+  const numbers = element('div', 'metric digest-segment__numbers');
+  numbers.append(figureNode(vocText(segment.voc), leadNode(segment.delta)),
+    metaRowNode(countNode(segment.count), leadNode(segment.countDelta, { shape: DELTA_SHAPES.count, growth: GROWTH.volume })),
+    ...(segment.raw !== null && roundVoc(segment.raw) !== roundVoc(segment.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(segment.raw)} без поправки`))] : []));
+  /* J-152: тезисов у сегментов пока нет — по просьбе заказчика; вывод считается и вернётся с архивом формулировок */
+  const story = element('div', 'digest-segment__story');
+  story.append(weeklyNode(segment.weekly, digest.voc.plan));
+  content.append(numbers, story);
+  block.setContent(content);
+};
+
+export function renderDigestDko(block, context) {
+  const digest = digestOf(context);
+  block.setTitle('ДКО: антидрайверы');
+  if (!digest?.groups.length) return unavailable(block);
+  const damage = dkoMetric === 'damage';
+  block.setHead({ controls: [segmented({
+    label: 'Числа антидрайверов дайджеста',
+    options: [{ value: 'damage', label: 'Урон', title: 'На сколько VOC был бы выше без этих жалоб, в пунктах VOC' }, { value: 'share', label: 'Доля', title: 'Доля негатива' }],
+    selected: dkoMetric,
+    onSelect: (value) => {
+      dkoMetric = value;
+      renderDigestDko(block, context);
+    },
+  })] });
+  /* Подсветка — по силе показанного числа: шкала — максимум таблицы по модулю */
+  const valuesOf = (category) => (damage ? category.damages : category.shares);
+  const peak = Math.max(0, ...digest.groups.flatMap(({ categories }) => categories.flatMap((category) => valuesOf(category).filter((value) => value !== null).map(Math.abs))));
+  const text = (value) => (value === null ? '—' : damage ? formatImpact(roundImpact(value)) : percent(value));
+  const content = element('div', 'digest-dko');
+  for (const group of digest.groups) {
+    const section = element('section', 'digest-dko__group');
+    section.append(element('h4', 'digest-dko__title', `${damage ? formatImpact(roundImpact(group.damage)) : `${formatNumber(group.share * 100, 0)} %`} — ${group.name}`),
+      monthTable(digest.months.table, group.categories.map((category) => ({
+        name: category.name,
+        cells: valuesOf(category).map((value) => heatPill(text(value), value !== null && peak ? Math.abs(value) / peak : 0)),
+      }))));
+    content.append(section);
+  }
+  block.setContent(content);
+}
+
+export function renderDigestStability(block, context) {
+  const digest = digestOf(context);
+  block.setTitle('ДКО: стабильность');
+  const points = digest?.stability ?? [];
+  if (!points.some(({ damage }) => damage !== null)) return unavailable(block);
+  const [previous, current] = points.slice(-2).map(({ damage }) => (damage === null ? null : roundImpact(damage)));
+  const shift = current === null || previous === null ? null : current - previous;
+  block.setHead({ note: shift === null ? null : leadNode(shift, { shape: { round: roundImpact, format: formatImpact } }) });
+  const month = MONTH_FULL[monthIndex(digest.month)].toLowerCase();
+  const headline = shift === null ? 'Урон сбоев и технических проблем по месяцам'
+    : shift > 0 ? `В ${month} — снижение негативного влияния стабильности на VOC`
+      : shift < 0 ? `В ${month} — рост негативного влияния стабильности на VOC` : 'Влияние стабильности на VOC без изменений';
+  /* J-152: урон по месяцам — серыми столбиками, как на слайде заказчика: высота — модуль урона, число — под столбиком */
+  const peak = Math.max(0.0001, ...points.map(({ damage }) => Math.abs(damage ?? 0)));
+  const bars = element('div', 'digest-bars');
+  for (const { month, damage } of points) {
+    const item = element('div', 'digest-bars__item');
+    const bar = element('span', 'digest-bars__bar');
+    bar.style.setProperty('--bar', String(Math.round((Math.abs(damage ?? 0) / peak) * 100) / 100));
+    item.append(bar, element('span', 'digest-bars__value', damage === null ? '—' : formatImpact(roundImpact(damage))),
+      element('span', 'digest-bars__month', monthShort(month)));
+    bars.append(item);
+  }
+  const content = element('div', 'digest-stability');
+  content.append(element('p', 'digest-headline', headline), bars,
+    element('p', 'digest-caption', 'Урон группы «Сбои / тех. проблемы» по формуле ДКО, в пунктах VOC'));
+  block.setContent(content);
+}
+
+export function renderDigestTopic(block, context) {
+  const digest = digestOf(context);
+  block.setTitle('Детализация');
+  const topic = digest?.topics.includes(context.state.topic) ? context.state.topic : digest?.defaultTopic;
+  if (!topic) return unavailable(block);
+  block.setHead({ controls: [picker('Тема детализации', digest.topics.map((name) => ({ value: name, text: name })), topic,
+    (value) => context.setState({ ...context.state, topic: value }))] });
+  const detail = buildTopic({ rows: context.channelRows, month: digest.month, reference: context.reference, topic });
+  const peak = Math.max(0.0001, ...detail.shares.map(({ share }) => share ?? 0));
+  const content = element('div', 'digest-topic');
+  content.append(element('p', 'digest-headline', `${topic}: доля негатива`),
+    monthTable(detail.shares.map(({ month }) => month), [{ name: 'Доля', cells: detail.shares.map(({ share }) => heatPill(percent(share), (share ?? 0) / peak)) }]),
+    monthTable(detail.months, [
+      ...detail.problems.map((problem) => ({ name: problem.name, cells: problem.counts.map((count) => element('span', null, count ? formatCount(count) : '')) })),
+      { name: 'Всего жалоб', className: 'digest-table__total', cells: detail.totals.map((count) => element('span', null, formatCount(count))) },
+    ]));
+  block.setContent(content);
+}
+
+/* J-151: «VOC ролей» — страница в работе; макет заказчика — карточки ролей с VOC, оценками и динамикой */
+/*
+  J-161, J-162: VOC ролей — шапка страницы (канал, месяц, база чисел) и карточка-строка на роль: портрет и VOC с
+  дельтой, затем оценки с дельтой, затем линия по неделям месяца с коридором плана, затем топ проблем. Части — те же, что у
+  сегментов дайджеста. Слотов ролей — `ROLE_SLOTS`, лишние скрыты. Портреты придут от заказчика — пока круг с иконкой
+*/
+/* J-166: портреты ролей от заказчика; роль без портрета — круг с иконкой */
+const ROLE_PORTRAITS = {
+  'Альфа-Босс': 'img/roles/alfa-boss.webp',
+  'Фин.эксперт': 'img/roles/fin-expert.webp',
+  'Предприниматель': 'img/roles/predprinimatel.webp',
+  'Бухгалтер': 'img/roles/buhgalter.webp',
+};
+
+const rolesCache = new WeakMap();
+/* J-168: месяц ролей — месяц конца периода шапки: своего выбора месяца у страницы нет */
+/* J-174: из фильтров шапки страница ролей учитывает только ОС (iOS / Android у АБМ) */
+const osRowsCache = new WeakMap();
+function roleRows(context) {
+  const selected = context.state.filters?.os ?? [];
+  const dimension = context.dimensions?.find(({ key }) => key === 'os');
+  if (!selected.length || !dimension) return context.channelRows;
+  const key = selected.join('|');
+  const saved = osRowsCache.get(context.channelRows);
+  if (saved?.key === key) return saved.rows;
+  const rows = context.channelRows.filter((row) => dimension.values(row, context.reference).some((value) => selected.includes(value)));
+  osRowsCache.set(context.channelRows, { key, rows });
+  return rows;
+}
+
+function rolesOf(context) {
+  const rows = roleRows(context);
+  const month = context.period?.to?.slice(0, 7) ?? selectedMonth(context);
+  if (!month) return null;
+  const key = JSON.stringify([context.state.channel, month]);
+  const saved = rolesCache.get(rows);
+  if (saved?.key === key && saved.reference === context.reference) return saved.roles;
+  const roles = buildRoles({ rows, month, reference: context.reference, channel: context.state.channel });
+  rolesCache.set(rows, { key, reference: context.reference, roles });
+  return roles;
+}
+
+export function renderRoles(block, context) {
+  const data = rolesOf(context);
+  const os = context.dimensions?.some(({ key }) => key === 'os') ? context.state.filters?.os ?? [] : [];
+  const name = [context.label('channel', context.state.channel), ...(os.length ? [os.join(', ')] : [])].join(' · ');
+  block.setTitle(data ? `VOC ролей · ${name} · ${monthTitle(data.month)}` : `VOC ролей · ${name}`);
+  if (!data?.roles.length) return unavailable(block);
+  block.setHead();
+  block.setContent(element('p', 'digest-caption roles-caption',
+    `Дельты — к прошлому месяцу · недели ${dayMonth(data.weeks.from)} — ${dayMonth(data.weeks.to)}${data.plan ? ` · план ${formatVoc(data.plan.min)}–${formatVoc(data.plan.max)}` : ''}`));
+}
+
+function roleColumn(caption, ...children) {
+  return roleColumnOf(caption ? 'role-card__column' : 'role-card__column role-card__column--center', caption, ...children);
+}
+
+function roleColumnOf(className, caption, ...children) {
+  const column = element('div', className);
+  if (caption) column.append(element('span', 'role-card__caption', caption));
+  column.append(...children);
+  return column;
+}
+
+/* J-172: дельты нет, потому что в прошлом месяце нет оценок, — тире с пояснением, а не пустое место */
+function roleLead(value, hasPrevious, options) {
+  if (hasPrevious) return leadNode(value, options);
+  const dash = element('span', 'metric__lead metric__meta', '—');
+  dash.title = 'В прошлом месяце оценок нет — сравнить не с чем';
+  return dash;
+}
+
+function problemList(problems) {
+  if (!problems.length) return element('p', 'role-card__none', 'Жалоб с проблемой нет');
+  const list = element('ol', 'role-card__problems');
+  for (const { name, count, delta } of problems) {
+    const item = element('li', 'role-card__problem');
+    const value = element('span', 'role-card__problem-count');
+    value.append(element('span', null, formatCount(count)), roleLead(delta, delta !== null, { shape: DELTA_SHAPES.count, growth: GROWTH.bad }));
+    item.append(element('span', 'role-card__problem-name', name), value);
+    list.append(item);
+  }
+  return list;
+}
+
+export const digestRole = (index) => (block, context) => {
+  const data = rolesOf(context);
+  const role = data?.roles[index];
+  block.element.hidden = !role;
+  if (!role) return;
+  block.setTitle(role.role);
+  /* J-169: портрет роли — небольшим кругом перед её названием (слот метки шапки) */
+  const avatar = element('span', 'role-card__avatar');
+  const portrait = ROLE_PORTRAITS[role.role];
+  if (portrait) {
+    avatar.classList.add('role-card__avatar--portrait');
+    /* Портрет — оформление: роль уже названа заголовком карточки */
+    const image = element('img', 'role-card__portrait');
+    Object.assign(image, { src: portrait, alt: '', loading: 'lazy', decoding: 'async', width: 400, height: 400 });
+    avatar.append(image);
+  } else avatar.append(icon('users', 'role-card__avatar-icon'));
+  block.setHead({ marker: avatar });
+  if (!role.count) {
+    block.setContent(element('p', 'role-card__none', 'Нет оценок за месяц'));
+    return;
+  }
+  const content = element('div', 'role-card');
+  /* J-163, J-165: VOC — крупным числом (72 px, дельта справа не заходит на линию); оценки — мелкой строкой у низа плитки, вровень с датами недель */
+  const vocFigure = element('div', 'metric');
+  const hasPrevious = role.countDelta !== null;
+  vocFigure.append(figureNode(vocText(role.voc), roleLead(role.delta, hasPrevious)),
+    metaRowNode(countNode(role.count), roleLead(role.countDelta, hasPrevious, { shape: DELTA_SHAPES.count, growth: GROWTH.volume })),
+    ...(role.raw !== null && roundVoc(role.raw) !== roundVoc(role.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(role.raw)} без поправки`))] : []));
+  /* J-172: у VOC нет подписи колонки — число с оценками стоит по центру плитки */
+  content.append(roleColumn(null, vocFigure),
+    roleColumn(`По неделям${data.plan ? ` · план ${formatVoc(data.plan.min)}–${formatVoc(data.plan.max)}` : ''}`, weeklyNode(role.weekly, data.plan, { fill: true })), roleColumnOf('role-card__column role-card__column--problems', 'Топ проблем, жалоб', problemList(role.problems)));
+  block.setContent(content);
+};

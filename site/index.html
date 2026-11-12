@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="css/blocks/antidrivers.css">
 <link rel="stylesheet" href="css/blocks/insights.css">
 <link rel="stylesheet" href="css/blocks/verbatim.css">
+<link rel="stylesheet" href="css/blocks/digest.css">
 <!-- modulepreload: node tools/module_preload.mjs --write -->
 <link rel="modulepreload" href="js/analytical-causes.js">
 <link rel="modulepreload" href="js/annotations.js">
@@ -38,6 +39,7 @@
 <link rel="modulepreload" href="js/block.js">
 <link rel="modulepreload" href="js/blocks/antidrivers.js">
 <link rel="modulepreload" href="js/blocks/conclusion.js">
+<link rel="modulepreload" href="js/blocks/digest.js">
 <link rel="modulepreload" href="js/blocks/distribution.js">
 <link rel="modulepreload" href="js/blocks/dynamics.js">
 <link rel="modulepreload" href="js/blocks/insights.js">
@@ -67,6 +69,7 @@
 <link rel="modulepreload" href="js/components/segmented.js">
 <link rel="modulepreload" href="js/components/share-pie.js">
 <link rel="modulepreload" href="js/components/side-toggle.js">
+<link rel="modulepreload" href="js/components/sparkline.js">
 <link rel="modulepreload" href="js/components/status-dot.js">
 <link rel="modulepreload" href="js/components/tag.js">
 <link rel="modulepreload" href="js/components/trigger-choices.js">
@@ -76,6 +79,7 @@
 <link rel="modulepreload" href="js/data-import.js">
 <link rel="modulepreload" href="js/desktop.js">
 <link rel="modulepreload" href="js/detail-event.js">
+<link rel="modulepreload" href="js/digest.js">
 <link rel="modulepreload" href="js/dimensions.js">
 <link rel="modulepreload" href="js/distribution.js">
 <link rel="modulepreload" href="js/dom.js">
@@ -117,6 +121,8 @@
   <div class="page">
     <div id="header"></div>
 
+    <!-- J-151: страницы дашборда — пункты меню; видна одна, main.js скрывает остальные и не считает их блоки -->
+    <div class="page-view" id="page-voc" data-page="voc">
     <div class="page-row">
       <div class="metrics-grid" id="metrics"></div>
       <div class="column column--bounded" id="rail-top"></div>
@@ -136,9 +142,27 @@
       <div class="column group-section" id="problems"></div>
     </div>
 
-    <!-- J-128: прямая речь — таблица детализации отдельной карточкой внизу (было J-41: вместе с топом проблем) -->
+    </div>
+
+    <!-- J-151: «Обратная связь» — таблица прямой речи (с J-128 была отдельной карточкой внизу главной) -->
+    <div class="page-view" id="page-feedback" data-page="feedback" hidden>
     <div class="group-slot" id="verbatim">
       <div class="column" id="full"></div>
+    </div>
+    </div>
+
+    <!-- J-151, J-154: «VOC-дайджест» — строки одной высоты: итог месяца; три сегмента; антидрайверы ДКО на всю ширину;
+         стабильность и детализация рядом (треть и две трети) -->
+    <div class="page-view digest" id="page-digest" data-page="digest" hidden>
+      <div class="digest__top" id="digest-top"></div>
+      <div class="digest__segments" id="digest-segments"></div>
+      <div class="digest__dko" id="digest-dko"></div>
+      <div class="digest__pair" id="digest-side"></div>
+    </div>
+
+    <!-- J-151: «VOC ролей» — страница в работе -->
+    <div class="page-view" id="page-roles" data-page="roles" hidden>
+      <div class="column" id="roles"></div>
     </div>
   </div>
   </div>

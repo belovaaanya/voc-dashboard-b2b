@@ -1,6 +1,6 @@
 import { chartTimeline } from '../components/chart-timeline.js';
 import { dateRange, selectionDays, toggleDays } from '../chart-selection.js';
-import { areaPaths, chartDomain, countAxis, curveSamples, damageAxis, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../chart-geometry.js';
+import { areaPaths, chartDomain, planZoneStops, countAxis, curveSamples, damageAxis, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { element, svgNode } from '../dom.js';
@@ -200,13 +200,9 @@ const clipped = (id) => ({ 'clip-path': `url(#${id})` });
 const filled = (id) => ({ fill: `url(#${id})` });
 const stroked = (id) => ({ stroke: `url(#${id})` });
 
-/* Тон линии меняется плавно по высоте, а не скачком на границе (J-15, Figma 3204:2951): красный → серый в коридоре → зелёный */
+/* Тон линии меняется плавно по высоте (J-15) — расчёт стопов общий с широкой линией дайджеста, в chart-geometry */
 export function zoneStops(top, bottom, height) {
-  const half = ZONE_FADE / 2;
-  const inner = Math.min(half, (bottom - top) / 2);
-  const offset = (y) => (height > 0 ? Math.min(1, Math.max(0, y / height)) : 0);
-  return [[top - half, 'above'], [top + inner, 'in-plan'], [bottom - inner, 'in-plan'], [bottom + half, 'below']]
-    .map(([y, zone]) => ({ offset: offset(y), zone }));
+  return planZoneStops(top, bottom, height, ZONE_FADE);
 }
 
 /* J-72: у свечения свой градиент той же разметки — в коридоре он прозрачный: светятся только зелёный и красный участки */

@@ -188,16 +188,19 @@ function resetFilters(onFiltersReset) {
   return reset;
 }
 
-function renderFilters(dimensions, state, label, onFilterChange, reference, onCashbackChange, onFiltersReset) {
+/* J-174: `keys` — какие фильтры показать; страница ролей показывает только ОС (у АБМ) и без кэшбека */
+function renderFilters(dimensions, state, label, onFilterChange, reference, onCashbackChange, onFiltersReset, { keys = HEADER_DIMENSIONS, cashback = true } = {}) {
   const bar = element('div', 'filters');
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', 'Фильтры среза');
-  HEADER_DIMENSIONS.map((key) => dimensions.find((candidate) => candidate.key === key)).filter(Boolean).forEach((dimension, index) => {
+  const controls = keys.map((key) => dimensions.find((candidate) => candidate.key === key)).filter(Boolean);
+  if (!controls.length && !cashback) return null;
+  controls.forEach((dimension, index) => {
     if (index) bar.append(renderDivider());
     bar.append(filterControl(dimension, state, label, onFilterChange, reference));
   });
-  bar.append(renderDivider(), cashbackSwitch(state, onCashbackChange));
-  const shown = HEADER_DIMENSIONS.filter((key) => dimensions.some((candidate) => candidate.key === key));
+  if (cashback) bar.append(renderDivider(), cashbackSwitch(state, onCashbackChange));
+  const shown = keys.filter((key) => dimensions.some((candidate) => candidate.key === key));
   if (shown.some((key) => state.filters?.[key]?.length)) bar.append(resetFilters(onFiltersReset));
   return bar;
 }
@@ -249,6 +252,7 @@ export function renderHeader(host, context) {
     reference,
     onCashbackChange,
     onFiltersReset,
+    slim = false,
   } = context;
 
   const head = element('header', 'shell-head');
@@ -262,10 +266,13 @@ export function renderHeader(host, context) {
   const bar = element('div', 'shell-head__bar');
   bar.append(renderChannels(channels, state, label, onChannelChange));
   /* Период — тот же разрешённый период, по которому считают карточки: иначе шапка и цифры расходятся */
-  bar.append(
-    renderPeriod(period, manifest.period, onPeriodChange),
-    renderFilters(dimensions, state, label, onFilterChange, reference, onCashbackChange, onFiltersReset),
-  );
+  bar.append(renderPeriod(period, manifest.period, onPeriodChange));
+  if (!slim) bar.append(renderFilters(dimensions, state, label, onFilterChange, reference, onCashbackChange, onFiltersReset));
+  else {
+    /* J-174: на странице ролей из фильтров — только ОС, она есть лишь у АБМ */
+    const osFilter = renderFilters(dimensions, state, label, onFilterChange, reference, onCashbackChange, onFiltersReset, { keys: ['os'], cashback: false });
+    if (osFilter) bar.append(osFilter);
+  }
   /* J-75: загрузка CSV — только в десктопном приложении, справа в строке шапки перед темой:
      в служебной строке места нет, она переносилась бы на вторую строку */
   const dataImport = dataImportControl();
@@ -276,9 +283,9 @@ export function renderHeader(host, context) {
 
   /* J-65: база дельт всех карточек метрик — одной строкой под фильтрами, а не под каждой дельтой (было J-37); ссылка на срез — справа в той же строке */
   const meta = element('div', 'shell-head__meta');
-  if (comparedTo) meta.append(element('span', 'shell-head__compared', bindShortWords(`Изменения в карточках метрик — к ${formatDayRange(comparedTo.from, comparedTo.to)}`)));
+  if (comparedTo && !slim) meta.append(element('span', 'shell-head__compared', bindShortWords(`Изменения в карточках метрик — к ${formatDayRange(comparedTo.from, comparedTo.to)}`)));
   meta.append(copyLinkControl());
-  head.append(meta);
+  if (!slim) head.append(meta);
 
   /* Перерисовка шапки не выбрасывает фокус клавиатуры в начало страницы: он остаётся на фильтре, который менялся */
   const focused = host.contains(document.activeElement) ? document.activeElement : null;
