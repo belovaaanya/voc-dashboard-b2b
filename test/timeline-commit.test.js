@@ -79,3 +79,26 @@ test('J-181 после commit фокус — на той же ручке нов�
   assert.ok(redrawn, 'commit перерисовал таймлайн');
   assert.equal(document.activeElement, redrawn.handle('to'));
 });
+
+test('J-181 commit без перерисовки шкалы не уводит фокус с другого контрола при следующей отрисовке', () => {
+  const { press } = drawn();
+  press('to', 'ArrowLeft');
+  const tab = document.createElement('button');
+  document.body.append(tab);
+  tab.focus();
+  const later = drawn({ preset: 'custom', from: '2026-05-05', to: '2026-05-19' });
+  assert.equal(document.activeElement, tab, 'фокус остаётся на контроле, куда ушёл пользователь');
+  assert.notEqual(later.handle('to'), document.activeElement);
+});
+
+test('J-181 refocus после commit достаётся только шкале того же периода', () => {
+  const { press } = drawn();
+  press('to', 'ArrowLeft');
+  document.activeElement = document.body;
+  drawn({ preset: 'custom', from: '2026-05-01', to: '2026-05-31' });
+  assert.equal(document.activeElement, document.body);
+  drawn().press('to', 'ArrowLeft');
+  document.activeElement = document.body;
+  const same = drawn({ preset: 'custom', from: '2026-05-05', to: '2026-05-19' });
+  assert.equal(document.activeElement, same.handle('to'), 'positive control: шкала периода из commit получает фокус');
+});

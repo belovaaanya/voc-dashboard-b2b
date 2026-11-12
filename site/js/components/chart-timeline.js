@@ -13,9 +13,10 @@ const HANDLE_WIDTH = 10;
 const SHIFT_STEP = 7;
 const STEP_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End']);
 /* Commit перерисовывает дашборд и с ним таймлайн: ручку, с которой шёл выбор, фокусирует уже новая шкала */
-let edgeToRefocus = null;
+let refocus = null;
 
 const sameRange = (a, b) => a.from === b.from && a.to === b.to;
+const focusLost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
 
 function emptyTimeline(node, caption) {
   caption.textContent = 'Нет данных для таймлайна';
@@ -63,7 +64,7 @@ export function chartTimeline(context, { onPreview } = {}) {
       return;
     }
     settled = true;
-    edgeToRefocus = focusEdge;
+    refocus = focusEdge ? { edge: focusEdge, range: current } : null;
     context.setState(localChartPeriod(context.state, current));
   };
 
@@ -71,8 +72,10 @@ export function chartTimeline(context, { onPreview } = {}) {
     if (!width) return;
     /* Repaint заменяет SVG/capture: незавершённый preview возвращаем к периоду расчёта. */
     cancelActiveDrag?.();
-    const focused = stage.contains(document.activeElement) ? document.activeElement.getAttribute('data-edge') : edgeToRefocus;
-    edgeToRefocus = null;
+    /* Отложенный refocus не перехватывает фокус, ушедший на другой контрол, и не достаётся шкале другого периода */
+    const pending = refocus && focusLost() && sameRange(refocus.range, committed) ? refocus.edge : null;
+    const focused = stage.contains(document.activeElement) ? document.activeElement.getAttribute('data-edge') : pending;
+    refocus = null;
     const inner = Math.max(1, width - 2 * INSET);
     const x = (date) => INSET + (last ? dayIndex(date, bounds.from) / last * inner : inner / 2);
     const svg = svgNode('svg', 'chart-timeline__svg', {
