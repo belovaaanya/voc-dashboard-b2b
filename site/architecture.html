@@ -249,7 +249,7 @@
   </section>
 </main>
 <script>
-  // Подсказки схемы: hover — пока курсор над узлом, focus — с клавиатуры, нажатие закрепляет до клика мимо или Escape
+  // Подсказки схемы: hover показывает всегда, focus — с клавиатуры, нажатие закрепляет до клика мимо, Escape или hover другого узла
   const tip = document.getElementById('tip');
   const targets = document.querySelectorAll('svg [data-tip]');
   let active = null;
@@ -279,8 +279,12 @@
     tip.hidden = true;
   }
   for (const target of targets) {
-    target.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse' && !pinned) show(target); });
-    target.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse' && !pinned) hide(); });
+    target.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'touch') return;
+      pinned = false;
+      show(target);
+    });
+    target.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch' && !pinned) hide(); });
     target.addEventListener('focus', () => { if (!pinned) show(target); });
     target.addEventListener('blur', () => { if (!pinned) hide(); });
     target.addEventListener('click', (event) => {
