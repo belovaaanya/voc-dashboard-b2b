@@ -138,6 +138,14 @@ Identity задана **локально в репозитории** (`Anna Belo
 `commit.gpgsign=false` — GPG-ключа для неё на машине нет). Это намеренно, чтобы
 не менять глобальный конфиг машины: не «исправлять» и не переносить в `--global`.
 
+Хуки подключаются один раз: `git config core.hooksPath .githooks` (`start.sh`
+делает это сам; `test/repo-hooks.test.js` падает, если хук не подключён).
+`pre-commit` проверяет email автора, гоняет `tools/check_repo_data.py --staged`
+(CSV, `data/local/`, `site/data/`, книги кроме синтетики — по путям и размерам),
+`node --test` и быстрые Python-тесты. Упавший хук чинить, а не обходить:
+`--no-verify`, `-n`, `git add -f` и смену `core.hooksPath` хук агента из
+`.claude/settings.json` запрещает, `ALLOW_XLSX_COMMIT` больше нет.
+
 ## Правила
 
 - **В конце каждого слайса** — гейт из [docs/slice-gate.md](docs/slice-gate.md): независимый code review **и** сверка дизайна. Не один раз перед PR.
