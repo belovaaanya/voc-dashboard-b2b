@@ -487,8 +487,178 @@ function skeleton() {
 
 const unavailable = (title, detail) => statusPanel('verbatim-unavailable', { title, detail });
 
+/* Тексты прямой речи грузятся отдельно: до них — скелетон, при ошибке — состояние ошибки */
+function waitingForTexts(block, context, head) {
+  if (context.verbatim.status === 'idle') context.requestVerbatim();
+  if (context.verbatim.status === 'idle' || context.verbatim.status === 'loading') {
+    head();
+    block.setState(LOADING, skeleton());
+    return true;
+  }
+  if (context.verbatim.status === 'error') {
+    block.setState(ERROR, context.verbatim.error);
+    return true;
+  }
+  return false;
+}
+
+/* J-139: группа строки — её место в сортировке по группам; «Позитив» и «Без ФО» / «Без группы» — после жалоб (J-123) */
+function problemOrder(cards) {
+  const groupRank = new Map(sideGroups(cards).map(({ name }, index) => [name, index]));
+  const byGroup = (left, right) => (groupRank.get(left.group) ?? 0) - (groupRank.get(right.group) ?? 0);
+  const base = cards.negative?.base ?? null;
+  /* J-142: порядок — по главной метрике разреза: у ДКО — по урону, у ФО и проблематики — по жалобам */
+  const rankDamage = (item) => damageOf(item.negativeShare, base) ?? -1;
+  const complaintCards = cards.filter((item) => !item.positive);
+  if (selectedCut === 'categoryPair') complaintCards.sort((left, right) => rankDamage(right) - rankDamage(left) || right.count - left.count);
+  const praise = cards.filter((item) => item.positive);
+  /* Похвала — после жалоб: без списка групп слева иначе её не найти */
+  const ordered = () => (selectedOrder === 'group'
+    ? [...complaintCards].sort(byGroup).concat(praise)
+    : complaintCards.concat(praise));
+  return { base, complaintCards, ordered };
+}
+
+function problemColumns(context, { cards, complaintCards, buckets, previous, base }) {
+  const columns = {
+    segments: segmentColumns(cards),
+    os: context.state.channel === CHANNEL_WITH_OS,
+    buckets,
+    previousPeriod: previous.length ? context.previousPeriod ?? null : null,
+    coverage: base?.coverage ?? null,
+    bucketGaps: buckets.map((_, index) => cards.negative?.buckets?.[index]?.gap ?? 0),
+  };
+  /* Шкала подсветки шагов — по всем жалобам списка, а не по показанным: «Показать ещё» цвета не меняет */
+  columns.heatMax = Math.max(0, ...complaintCards.flatMap((item) => item.buckets
+    .map((bucket, index) => stepValue(bucket, false, columns.bucketGaps[index]) ?? 0)));
+  return columns;
+}
+
+function emptyProblemRow(table) {
+  const row = element('tr');
+  const cell = element('td', 'problem-table__empty', 'Нет проблем по поиску');
+  cell.colSpan = table.tHead?.lastElementChild?.cells.length ?? 1;
+  row.append(cell);
+  return row;
+}
+
+/*
+  Таблица проблем порциями и лента выбранной. Выбор меняет только слот ленты: таблица и фокус остаются.
+  `refilter` — после смены поиска: первая порция, выбор остаётся видимым
+*/
+function problemTable(context, state, { cards, ordered, columns, base }) {
+  const items = () => ordered().filter((item) => matchesProblemQuery(item, problemQuery));
+  const visible = () => items().slice(0, state.shown);
+  /* Выбор остаётся видимым: иначе — первое показанное значение */
+  const keepSelection = () => {
+    if (visible().some(({ key }) => key === state.selected)) return;
+    state.selected = visible()[0]?.key ?? null;
+    state.feedShown = FEED_PAGE;
+  };
+  keepSelection();
+  const scroll = element('div', 'problem-table-scroll');
+  const table = element('table', 'problem-table');
+  const body = element('tbody');
+  table.append(tableHead(context, columns), body);
+  scroll.append(table);
+  const buttons = element('div', 'verbatim-problems__actions');
+  const feedSlot = element('div', 'verbatim-problems__feed');
+  const showFeed = () => {
+    const item = cards.find(({ key }) => key === state.selected);
+    feedSlot.replaceChildren(item ? feedPanel(item, state, context.label) : element('div'));
+  };
+  const buttonOf = (key) => [...body.querySelectorAll('.problem-table__name')].find((node) => node.dataset.problemKey === key);
+  const select = (item) => {
+    if (state.selected === item.key) return;
+    state.selected = item.key;
+    state.feedShown = FEED_PAGE;
+    showFeed();
+    paint(item.key);
+  };
+  const refilter = () => {
+    state.shown = PROBLEM_PAGE;
+    keepSelection();
+    showFeed();
+    paint();
+  };
+  const paint = (focusKey = null) => {
+    body.replaceChildren(...visible().map((item) => problemRow(item, {
+      columns, base, selected: item.key === state.selected, onSelect: () => select(item),
+    })));
+    if (!visible().length) body.append(emptyProblemRow(table));
+    if (focusKey) buttonOf(focusKey)?.focus();
+    const { unit } = grouping();
+    buttons.replaceChildren(...pagingButtons({
+      shown: state.shown, total: items().length, page: PROBLEM_PAGE,
+      moreClass: 'verbatim-detail__more verbatim-problems__more', collapseClass: 'verbatim-detail__more verbatim-problems__collapse',
+      moreLabel: `Показать ещё ${unit}`, collapseLabel: `Скрыть дополнительные ${unit}`,
+      onMore: () => {
+        const firstNew = state.shown;
+        state.shown += PROBLEM_PAGE;
+        paint();
+        return buttonOf(items()[firstNew]?.key);
+      },
+      onCollapse: () => {
+        refilter();
+        return buttons.querySelector('.verbatim-problems__more');
+      },
+    }));
+  };
+  showFeed();
+  paint();
+  return { scroll, buttons, feedSlot, refilter };
+}
+
+/* J-130: поиск — над таблицей: сужает список значений по названию и группе, лента остаётся */
+function problemSearch(onChange) {
+  return searchField({
+    className: 'verbatim-search problem-search', inputClass: 'verbatim-search__input',
+    label: selectedCut === 'categoryPair' ? 'Поиск по категории и группе' : 'Поиск по проблематике и ФО',
+    placeholder: selectedCut === 'categoryPair' ? 'Поиск по категории…' : 'Поиск по проблематике…',
+    value: problemQuery,
+    onInput: (value) => {
+      problemQuery = value;
+      onChange();
+    },
+  }).field;
+}
+
+/* J-146, J-148: кнопка ленты — на линии раздела таблицы и ленты, общий компонент с календарём событий */
+function feedToggle(content, feedSlot) {
+  const apply = () => {
+    content.classList.toggle('verbatim-problems--no-feed', feedHidden);
+    content.classList.toggle('side-toggle-host--collapsed', feedHidden);
+    feedSlot.hidden = feedHidden;
+  };
+  const toggle = sideToggle({
+    label: 'Отзывы',
+    controls: FEED_ID,
+    isHidden: () => feedHidden,
+    onToggle: () => {
+      feedHidden = !feedHidden;
+      apply();
+    },
+  });
+  if (feedHidden) apply();
+  return toggle;
+}
+
+/* J-146: перерисовка не сбрасывает горизонтальную прокрутку; после выбора шага первый шаг — в видимой области */
+function restoreTableScroll(block, scrolledLeft) {
+  const tableScroll = block.element?.querySelector?.('.problem-table-scroll');
+  if (!tableScroll) return;
+  tableScroll.scrollLeft = scrolledLeft;
+  if (!revealSteps) return;
+  revealSteps = false;
+  /* Первый шаг — сразу за липкой колонкой названий; если шаги и так видны, прокрутка не меняется */
+  const first = tableScroll.querySelector('.problem-table__step--first');
+  const sticky = tableScroll.querySelector('.problem-table__problem')?.offsetWidth ?? 0;
+  if (first && first.offsetLeft - tableScroll.scrollLeft > tableScroll.clientWidth - first.offsetWidth * 2) {
+    tableScroll.scrollTo?.({ left: Math.max(0, first.offsetLeft - sticky), behavior: 'smooth' });
+  }
+}
+
 export function renderVerbatimCards(block, context) {
-  /* J-146: перерисовка (переключатели, выбор) не сбрасывает горизонтальную прокрутку таблицы */
   const scrolledLeft = block.element?.querySelector?.('.problem-table-scroll')?.scrollLeft ?? 0;
   const state = viewState(block, context);
   block.setHead();
@@ -505,16 +675,7 @@ export function renderVerbatimCards(block, context) {
     else block.setState(EMPTY);
     return;
   }
-  if (context.verbatim.status === 'idle') context.requestVerbatim();
-  if (context.verbatim.status === 'idle' || context.verbatim.status === 'loading') {
-    head();
-    block.setState(LOADING, skeleton());
-    return;
-  }
-  if (context.verbatim.status === 'error') {
-    block.setState(ERROR, context.verbatim.error);
-    return;
-  }
+  if (waitingForTexts(block, context, head)) return;
 
   const buckets = buildTimeSeries([], driver?.from ? { from: driver.from, to: driver.to } : context.period, selectedScale)
     .map(({ from, to }) => ({ from, to }));
@@ -528,151 +689,21 @@ export function renderVerbatimCards(block, context) {
     return;
   }
 
-  /* J-139: группа строки — её место в сортировке по группам; «Позитив» и «Без ФО» / «Без группы» — после жалоб (J-123) */
-  const groups = sideGroups(cards);
-  const groupRank = new Map(groups.map(({ name }, index) => [name, index]));
-  const byGroup = (left, right) => (groupRank.get(left.group) ?? 0) - (groupRank.get(right.group) ?? 0);
-  const base = cards.negative?.base ?? null;
-  /* J-142: порядок — по главной метрике разреза: у ДКО — по урону, у ФО и проблематики — по жалобам */
-  const rankDamage = (item) => damageOf(item.negativeShare, base) ?? -1;
-  const complaintCards = cards.filter((item) => !item.positive);
-  if (selectedCut === 'categoryPair') complaintCards.sort((left, right) => rankDamage(right) - rankDamage(left) || right.count - left.count);
-  const praise = cards.filter((item) => item.positive);
-  /* Похвала — после жалоб: без списка групп слева иначе её не найти */
-  const ordered = () => (selectedOrder === 'group'
-    ? [...complaintCards].sort(byGroup).concat(praise)
-    : complaintCards.concat(praise));
-  const items = () => ordered().filter((item) => matchesProblemQuery(item, problemQuery));
-  const visible = () => items().slice(0, state.shown);
-  const byKey = (key) => cards.find((item) => item.key === key) ?? null;
-  /* Выбор остаётся видимым: иначе — первое показанное значение */
-  const keepSelection = () => {
-    if (visible().some(({ key }) => key === state.selected)) return;
-    state.selected = visible()[0]?.key ?? null;
-    state.feedShown = FEED_PAGE;
-  };
-  keepSelection();
-
-  const content = element('div', 'verbatim-problems');
-  const column = element('div', 'verbatim-problems__list');
-  const scroll = element('div', 'problem-table-scroll');
-  const table = element('table', 'problem-table');
-  const columns = {
-    segments: segmentColumns(cards),
-    os: context.state.channel === CHANNEL_WITH_OS,
-    buckets,
-    previousPeriod: previous.length ? context.previousPeriod ?? null : null,
-    coverage: base?.coverage ?? null,
-    bucketGaps: buckets.map((_, index) => cards.negative?.buckets?.[index]?.gap ?? 0),
-  };
-  /* Шкала подсветки шагов — по всем жалобам списка, а не по показанным: «Показать ещё» цвета не меняет */
-  columns.heatMax = Math.max(0, ...complaintCards.flatMap((item) => item.buckets
-    .map((bucket, index) => stepValue(bucket, false, columns.bucketGaps[index]) ?? 0)));
-  const body = element('tbody');
-  table.append(tableHead(context, columns), body);
-  scroll.append(table);
-  const buttons = element('div', 'verbatim-problems__actions');
-  /* Слот ленты: выбор проблемы меняет только его содержимое, таблица и фокус остаются */
-  const feedSlot = element('div', 'verbatim-problems__feed');
-  const showFeed = () => {
-    const item = byKey(state.selected);
-    feedSlot.replaceChildren(item ? feedPanel(item, state, context.label) : element('div'));
-  };
-  const buttonOf = (key) => [...body.querySelectorAll('.problem-table__name')].find((node) => node.dataset.problemKey === key);
-
-  const select = (item) => {
-    if (state.selected === item.key) return;
-    state.selected = item.key;
-    state.feedShown = FEED_PAGE;
-    showFeed();
-    paint(item.key);
-  };
-
-  const paint = (focusKey = null) => {
-    body.replaceChildren(...visible().map((item) => problemRow(item, {
-      columns, base, selected: item.key === state.selected, onSelect: () => select(item),
-    })));
-    if (!visible().length) {
-      const row = element('tr');
-      const cell = element('td', 'problem-table__empty', 'Нет проблем по поиску');
-      cell.colSpan = table.tHead?.lastElementChild?.cells.length ?? 1;
-      row.append(cell);
-      body.append(row);
-    }
-    if (focusKey) buttonOf(focusKey)?.focus();
-    const { unit } = grouping();
-    buttons.replaceChildren(...pagingButtons({
-      shown: state.shown, total: items().length, page: PROBLEM_PAGE,
-      moreClass: 'verbatim-detail__more verbatim-problems__more', collapseClass: 'verbatim-detail__more verbatim-problems__collapse',
-      moreLabel: `Показать ещё ${unit}`, collapseLabel: `Скрыть дополнительные ${unit}`,
-      onMore: () => {
-        const firstNew = state.shown;
-        state.shown += PROBLEM_PAGE;
-        paint();
-        return buttonOf(items()[firstNew]?.key);
-      },
-      onCollapse: () => {
-        state.shown = PROBLEM_PAGE;
-        keepSelection();
-        showFeed();
-        paint();
-        return buttons.querySelector('.verbatim-problems__more');
-      },
-    }));
-  };
-  showFeed();
-  paint();
-  /* J-130: поиск — над таблицей: сужает список значений по названию и группе, лента остаётся */
-  const { field: search } = searchField({
-    className: 'verbatim-search problem-search', inputClass: 'verbatim-search__input',
-    label: selectedCut === 'categoryPair' ? 'Поиск по категории и группе' : 'Поиск по проблематике и ФО',
-    placeholder: selectedCut === 'categoryPair' ? 'Поиск по категории…' : 'Поиск по проблематике…',
-    value: problemQuery,
-    onInput: (value) => {
-      problemQuery = value;
-      state.shown = PROBLEM_PAGE;
-      keepSelection();
-      showFeed();
-      paint();
-    },
-  });
+  const { base, complaintCards, ordered } = problemOrder(cards);
+  const columns = problemColumns(context, { cards, complaintCards, buckets, previous, base });
+  const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base });
   /*
     J-136: разрез, числа и шаг — в строке поиска, а не в шапке блока: лента справа начинается от шапки и занимает всю
     высоту. Кнопка, которая прячет ленту и отдаёт её место таблице, — в шапке над лентой
   */
   const toolbar = element('div', 'problem-toolbar');
-  /* J-146, J-148: кнопка ленты — на линии раздела таблицы и ленты, общий компонент с календарём событий */
-  const toggle = sideToggle({
-    label: 'Отзывы',
-    controls: FEED_ID,
-    isHidden: () => feedHidden,
-    onToggle: () => {
-      feedHidden = !feedHidden;
-      content.classList.toggle('verbatim-problems--no-feed', feedHidden);
-      content.classList.toggle('side-toggle-host--collapsed', feedHidden);
-      feedSlot.hidden = feedHidden;
-    },
-  });
-  toolbar.append(search, cutTabs(block, context), orderTabs(block, context), dynamicsTabs(block, context), stepTabs(block, context));
+  toolbar.append(problemSearch(refilter), cutTabs(block, context), orderTabs(block, context), dynamicsTabs(block, context), stepTabs(block, context));
+  const column = element('div', 'verbatim-problems__list');
   column.append(toolbar, scroll, buttons);
-  if (feedHidden) {
-    content.classList.add('verbatim-problems--no-feed', 'side-toggle-host--collapsed');
-    feedSlot.hidden = true;
-  }
-  content.append(column, feedSlot, toggle);
+  const content = element('div', 'verbatim-problems');
+  content.append(column, feedSlot, feedToggle(content, feedSlot));
   /* J-147: метки «Сделано с AI» у «Топ проблем» пока нет — по просьбе заказчика; лента отзывов начинается от заголовка */
   head({ controls: [driverChip(context)].filter(Boolean) });
   block.setContent(content);
-  const tableScroll = block.element?.querySelector?.('.problem-table-scroll');
-  if (!tableScroll) return;
-  tableScroll.scrollLeft = scrolledLeft;
-  if (revealSteps) {
-    revealSteps = false;
-    /* Первый шаг — сразу за липкой колонкой названий; если шаги и так видны, прокрутка не меняется */
-    const first = tableScroll.querySelector('.problem-table__step--first');
-    const sticky = tableScroll.querySelector('.problem-table__problem')?.offsetWidth ?? 0;
-    if (first && first.offsetLeft - tableScroll.scrollLeft > tableScroll.clientWidth - first.offsetWidth * 2) {
-      tableScroll.scrollTo?.({ left: Math.max(0, first.offsetLeft - sticky), behavior: 'smooth' });
-    }
-  }
+  restoreTableScroll(block, scrolledLeft);
 }
