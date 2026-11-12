@@ -5,7 +5,7 @@
  * дашборд сравнивает календарные сутки, а не моменты времени.
  */
 
-const MS_IN_DAY = 86400000;
+import { addDays, dayCount, earliestDate, isoDate, parseIso } from './dates.js';
 
 export const PRESETS = [
   'month',
@@ -47,30 +47,30 @@ const CALENDAR_STEP = {
   'years-5': { months: 12 },
 };
 
+/** Календарный блок preset'а целиком, без обрезки по сегодня: месяц, квартал, полугодие, год. */
+export function calendarRange(preset, date) {
+  const bounds = CALENDAR_BOUNDS[preset];
+  if (!bounds) throw new Error(`Неизвестный preset периода: ${preset}`);
+  const day = parseIso(date);
+  const [start, end] = bounds(day.getUTCFullYear(), day.getUTCMonth()).map(fromParts);
+  return { from: isoDate(start), to: isoDate(end) };
+}
+
 export function resolvePreset(preset, today) {
   const rollingDays = ROLLING_DAYS[preset];
   if (rollingDays) {
     return {
       preset,
-      from: iso(shiftDays(parse(today), 1 - rollingDays)),
+      from: isoDate(addDays(parseIso(today), 1 - rollingDays)),
       to: normalize(today),
       complete: true,
     };
   }
 
-  const bounds = CALENDAR_BOUNDS[preset];
-  if (!bounds) throw new Error(`Неизвестный preset периода: ${preset}`);
+  const { from, to } = calendarRange(preset, today);
+  const complete = today >= to;
 
-  const date = parse(today);
-  const [start, end] = bounds(date.getUTCFullYear(), date.getUTCMonth()).map(fromParts);
-  const complete = date.getTime() >= end.getTime();
-
-  return {
-    preset,
-    from: iso(start),
-    to: iso(complete ? end : date),
-    complete,
-  };
+  return { preset, from, to: complete ? to : today, complete };
 }
 
 export function customPeriod(from, to) {
@@ -94,16 +94,12 @@ export function previousPeriod(period) {
   return { preset: period.preset, ...shiftCalendarBlock(period.preset, period.from, step.months), complete: true };
 }
 
-export function dayCount({ from, to }) {
-  return Math.round((parse(to).getTime() - parse(from).getTime()) / MS_IN_DAY) + 1;
-}
-
 function precedingRange(period) {
-  const to = shiftDays(parse(period.from), -1);
+  const to = addDays(parseIso(period.from), -1);
   return {
     preset: period.preset,
-    from: iso(shiftDays(to, 1 - dayCount(period))),
-    to: iso(to),
+    from: isoDate(addDays(to, 1 - dayCount(period))),
+    to: isoDate(to),
     complete: true,
   };
 }
@@ -111,7 +107,7 @@ function precedingRange(period) {
 const BLOCK_OF = { 'previous-month': 'month', 'previous-quarter': 'quarter' };
 
 function shiftCalendarBlock(preset, from, months) {
-  const start = parse(from);
+  const start = parseIso(from);
   const shifted = fromParts([
     start.getUTCFullYear(),
     start.getUTCMonth() - months,
@@ -123,32 +119,15 @@ function shiftCalendarBlock(preset, from, months) {
     shifted.getUTCMonth(),
   ).map(fromParts);
 
-  return { from: iso(previousStart), to: iso(previousEnd) };
-}
-
-function parse(value) {
-  const date = new Date(`${value}T00:00:00Z`);
-  // `Date` докручивает 30 февраля до марта, поэтому мало проверить разбор.
-  if (Number.isNaN(date.getTime()) || iso(date) !== value) {
-    throw new Error(`Не дата: ${value}`);
-  }
-  return date;
+  return { from: isoDate(previousStart), to: isoDate(previousEnd) };
 }
 
 function fromParts([year, month, day]) {
   return new Date(Date.UTC(year, month, day));
 }
 
-function shiftDays(date, days) {
-  return new Date(date.getTime() + days * MS_IN_DAY);
-}
-
-function iso(date) {
-  return date.toISOString().slice(0, 10);
-}
-
 function normalize(value) {
-  return iso(parse(value));
+  return isoDate(parseIso(value));
 }
 
 /**
@@ -184,6 +163,6 @@ export function metricsBase(period, rows) {
 
 export function comparedPeriod(period, rows) {
   if (!period || !rows?.length) return period;
-  const first = rows.reduce((min, { appeal_date: date }) => (date && (min === '' || date < min) ? date : min), '');
+  const first = earliestDate(rows);
   return first && period.from < first && first <= period.to ? { ...period, from: first } : period;
 }

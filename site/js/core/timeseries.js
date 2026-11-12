@@ -1,6 +1,6 @@
+import { addDays, dayCount, isoDate, parseIso } from './dates.js';
 import { voc } from './metrics.js';
-
-const DAY_MS = 86400000;
+import { calendarRange } from './period.js';
 
 export const SCALE_OPTIONS = [
   { value: 'day', label: 'Дни' },
@@ -11,31 +11,14 @@ export const SCALE_OPTIONS = [
 
 const SCALES = new Set(SCALE_OPTIONS.map(({ value }) => value));
 
-function parseIso(value) {
-  const date = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(date.getTime()) || iso(date) !== value) throw new Error(`Не дата: ${value}`);
-  return date;
-}
-
-function iso(date) {
-  return date.toISOString().slice(0, 10);
-}
-
-function shiftDays(date, days) {
-  return new Date(date.getTime() + days * DAY_MS);
-}
-
 function minDate(left, right) {
   return left.getTime() <= right.getTime() ? left : right;
 }
 
 function naturalBucketEnd(start, scale) {
   if (scale === 'day') return start;
-  if (scale === 'week') return shiftDays(start, (7 - start.getUTCDay()) % 7);
-  if (scale === 'month') return new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
-
-  const quarterStart = Math.floor(start.getUTCMonth() / 3) * 3;
-  return new Date(Date.UTC(start.getUTCFullYear(), quarterStart + 3, 0));
+  if (scale === 'week') return addDays(start, (7 - start.getUTCDay()) % 7);
+  return parseIso(calendarRange(scale, isoDate(start)).to);
 }
 
 function bucketsFor(period, scale) {
@@ -48,8 +31,8 @@ function bucketsFor(period, scale) {
   let cursor = first;
   while (cursor <= last) {
     const end = minDate(naturalBucketEnd(cursor, scale), last);
-    buckets.push({ from: iso(cursor), to: iso(end), ratings: [] });
-    cursor = shiftDays(end, 1);
+    buckets.push({ from: isoDate(cursor), to: isoDate(end), ratings: [] });
+    cursor = addDays(end, 1);
   }
   return buckets;
 }
@@ -62,8 +45,8 @@ export function buildTimeSeries(ratings, period, scale = 'day') {
     let cursor = parseIso(bucket.from);
     const end = parseIso(bucket.to);
     while (cursor <= end) {
-      bucketByDate.set(iso(cursor), index);
-      cursor = shiftDays(cursor, 1);
+      bucketByDate.set(isoDate(cursor), index);
+      cursor = addDays(cursor, 1);
     }
   });
 
@@ -95,7 +78,7 @@ export function withDamage(series) {
 }
 
 export function recommendedScale(period) {
-  const days = Math.round((parseIso(period.to) - parseIso(period.from)) / DAY_MS) + 1;
+  const days = dayCount(period);
   if (days <= 92) return 'day';
   if (days <= 366) return 'week';
   if (days <= 1096) return 'month';

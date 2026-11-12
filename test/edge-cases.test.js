@@ -6,7 +6,8 @@ import { breakdown, UNLABELLED } from '../site/js/core/breakdown.js';
 import { decomposeVocChange } from '../site/js/core/impact.js';
 import { sampleSufficiency } from '../site/js/core/sufficiency.js';
 import { roundVoc, roundShares } from '../site/js/core/round.js';
-import { customPeriod, previousPeriod, resolvePreset, dayCount } from '../site/js/core/period.js';
+import { customPeriod, previousPeriod, resolvePreset } from '../site/js/core/period.js';
+import { dayCount } from '../site/js/core/dates.js';
 import { rating, ratingsWithMarks } from './helpers/ratings.js';
 import { assertNoNaN, assertReconcilesToSliceVoc } from './helpers/invariants.js';
 

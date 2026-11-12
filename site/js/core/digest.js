@@ -6,8 +6,10 @@
 import { complaintValues } from './analytical-causes.js';
 import { CATEGORY_CUT } from './antidrivers.js';
 import { dashboardRows } from './cashback.js';
+import { latestDate, shiftDay, weekdayOf } from './dates.js';
 import { metricSegments } from './dimensions.js';
 import { voc } from './metrics.js';
+import { calendarRange } from './period.js';
 import { planFor } from './plan.js';
 import { negativeBase, negativeShare } from './verbatim.js';
 import { buildTimeSeries } from './timeseries.js';
@@ -33,11 +35,7 @@ export function shiftMonth(month, delta) {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
-export function monthRange(month) {
-  const [year, number] = month.split('-').map(Number);
-  const last = new Date(Date.UTC(year, number, 0)).getUTCDate();
-  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
-}
+const monthRange = (month) => calendarRange('month', `${month}-01`);
 
 /** Месяцы, в которых есть оценки канала, по возрастанию. */
 export function monthsOf(rows) {
@@ -50,10 +48,8 @@ export function monthsOf(rows) {
 export function defaultMonth(rows) {
   const months = monthsOf(rows);
   if (!months.length) return null;
-  let latest = '';
-  for (const { appeal_date: date } of rows) if (typeof date === 'string' && date > latest) latest = date;
   const last = months.at(-1);
-  return latest >= monthRange(last).to || months.length === 1 ? last : months.at(-2);
+  return latestDate(rows) >= monthRange(last).to || months.length === 1 ? last : months.at(-2);
 }
 
 const inMonth = (rows, month) => {
@@ -117,11 +113,7 @@ function weekBucketsOf(rows, weeks) {
 /* J-153: недели, целиком покрывающие месяц: с понедельника не позже 1-го до воскресенья не раньше последнего дня */
 export function monthWeeks(month) {
   const { from, to } = monthRange(month);
-  const day = (iso) => new Date(`${iso}T00:00:00Z`);
-  const shift = (date, days) => new Date(date.getTime() + days * 86400000).toISOString().slice(0, 10);
-  const start = day(from);
-  const end = day(to);
-  return { from: shift(start, -((start.getUTCDay() + 6) % 7)), to: shift(end, (7 - end.getUTCDay()) % 7) };
+  return { from: shiftDay(from, -((weekdayOf(from) + 6) % 7)), to: shiftDay(to, (7 - weekdayOf(to)) % 7) };
 }
 
 /** Урон перекрёстной группы «Сбои / тех. проблемы» по формуле ДКО: её доля потерь размеченного негатива × (5 − VOC). */

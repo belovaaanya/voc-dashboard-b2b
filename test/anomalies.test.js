@@ -10,10 +10,9 @@ import {
   bandVerdicts,
   compareAnomalies,
   detectAnomalies,
-  earliestDate,
   isWorkingDay,
-  latestDate,
 } from '../site/js/core/anomalies.js';
+import { earliestDate, latestDate } from '../site/js/core/dates.js';
 import { customPeriod } from '../site/js/core/period.js';
 import { rating } from './helpers/ratings.js';
 

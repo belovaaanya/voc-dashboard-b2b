@@ -1,8 +1,8 @@
 import {
   VOC_METRIC,
   isWorkingDay,
-  latestDate,
 } from '../core/anomalies.js';
+import { latestDate } from '../core/dates.js';
 import { selectionDays } from '../state/chart-selection.js';
 import { EMPTY, stateText } from '../shell/block.js';
 import { calendarAnomalies, hasEvaluatedSlice } from '../core/calendar-analysis.js';

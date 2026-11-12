@@ -96,3 +96,10 @@ test('J-128 driver pick SHOULD normalize and survive the URL', () => {
   assert.deepEqual(readState(search).driver, driver);
   assert.equal(readState(toSearch({ channel: 'АБМ', filters: {} })).driver, undefined, 'positive control: без выбора параметров нет');
 });
+
+test('J-180 driver interval accepts only calendar dates: 30 February does not enter state', () => {
+  assert.deepEqual(normalizeDriver({ cut: 'trigger', key: 'A', from: '2026-02-01', to: '2026-02-28' }),
+    { cut: 'trigger', key: 'A', from: '2026-02-01', to: '2026-02-28' }, 'positive control: real dates are kept');
+  assert.deepEqual(normalizeDriver({ cut: 'trigger', key: 'A', from: '2026-02-01', to: '2026-02-30' }), { cut: 'trigger', key: 'A' });
+  assert.deepEqual(normalizeDriver({ cut: 'trigger', key: 'A', from: '2026-13-01', to: '2026-13-02' }), { cut: 'trigger', key: 'A' });
+});

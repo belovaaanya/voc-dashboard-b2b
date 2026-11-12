@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 /** Модули этого слайса перечислены явно: соседние файлы в `site/js/core/` — чужие. */
 const CALC_MODULES = [
   'period.js',
+  'dates.js',
   'metrics.js',
   'breakdown.js',
   'impact.js',

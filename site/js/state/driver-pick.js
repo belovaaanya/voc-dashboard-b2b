@@ -6,15 +6,15 @@
 */
 import { DIMENSIONS, osName } from '../core/dimensions.js';
 import { versionKey, versionOs } from '../core/antidrivers.js';
+import { isIsoDate } from '../core/dates.js';
 
 export const DRIVER_CUTS = ['trigger', 'product', 'app_version'];
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const cuts = new Map(DIMENSIONS.map((dimension) => [dimension.key, dimension]));
 
 export function normalizeDriver(value) {
   if (!value || !DRIVER_CUTS.includes(value.cut) || typeof value.key !== 'string' || !value.key.trim()) return null;
   const driver = { cut: value.cut, key: value.key };
-  if (ISO_DATE.test(value.from ?? '') && ISO_DATE.test(value.to ?? '') && value.from <= value.to) {
+  if (isIsoDate(value.from) && isIsoDate(value.to) && value.from <= value.to) {
     driver.from = value.from;
     driver.to = value.to;
   }
@@ -30,12 +30,6 @@ export function versionRowKey(row) {
 export function splitVersionKey(key) {
   const space = key.indexOf(' ');
   return space > 0 ? { os: key.slice(0, space), version: key.slice(space + 1) } : { os: null, version: key };
-}
-
-export function sameDriver(left, right) {
-  const a = normalizeDriver(left);
-  const b = normalizeDriver(right);
-  return Boolean(a && b && JSON.stringify(a) === JSON.stringify(b));
 }
 
 /** Оценка с выбранным элементом; у ячейки — ещё и внутри её интервала. */

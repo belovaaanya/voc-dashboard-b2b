@@ -6,8 +6,8 @@ import {
   resolvePreset,
   previousPeriod,
   customPeriod,
-  dayCount,
 } from '../site/js/core/period.js';
+import { dayCount } from '../site/js/core/dates.js';
 
 const range = ({ from, to }) => ({ from, to });
 

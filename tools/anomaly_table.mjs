@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, distinctAnomalies, latestDate, measureEvents, tableValue } from '../site/js/core/anomalies.js';
+import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, distinctAnomalies, measureEvents, tableValue } from '../site/js/core/anomalies.js';
+import { latestDate } from '../site/js/core/dates.js';
 import { channelsOf } from '../site/js/core/dimensions.js';
 import { formatDate, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../site/js/core/format.js';
 import { createLabels } from '../site/js/core/labels.js';

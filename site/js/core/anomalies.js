@@ -4,6 +4,7 @@
  */
 
 import { breakdown, UNLABELLED } from './breakdown.js';
+import { earliestDate, latestDate, shiftDay, weekdayOf } from './dates.js';
 import { complaintValues, categoryValues, ignoredCauseKey } from './analytical-causes.js';
 import { createLabels } from './labels.js';
 import { DIMENSIONS, osName } from './dimensions.js';
@@ -53,7 +54,7 @@ export const ANOMALY_TRACKS = [
 
 /** Праздники не учитываются: производственного календаря в выгрузке нет. */
 export function isWorkingDay(isoDate) {
-  const weekday = new Date(`${isoDate}T00:00:00Z`).getUTCDay();
+  const weekday = weekdayOf(isoDate);
   return weekday >= 1 && weekday <= 5;
 }
 
@@ -64,16 +65,10 @@ export function workingDays(from, to) {
     .filter(isWorkingDay);
 }
 
-function dayBefore(isoDate) {
-  const date = new Date(`${isoDate}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() - 1);
-  return date.toISOString().slice(0, 10);
-}
-
 /** Рабочие дни окна, с которым сравнивается день: те же, что у коридора `D-47`. */
 export function anomalyWindow(date, window = ANOMALY_WINDOW_DAYS) {
   const days = [];
-  for (let day = dayBefore(date); days.length < window; day = dayBefore(day)) {
+  for (let day = shiftDay(date, -1); days.length < window; day = shiftDay(day, -1)) {
     if (isWorkingDay(day)) days.unshift(day);
   }
   return { from: days[0], to: days.at(-1) };
@@ -409,14 +404,6 @@ export function anomalyCoverage({ rows, period, dataEnd = latestDate(rows) }) {
 /** Значение строки таблицы аномалий: VOC — как на дашборде (`D-21`), частотность — целое число оценок. */
 export function tableValue({ metric, value }) {
   return metric === VOC_METRIC ? roundVoc(value) : value;
-}
-
-export function latestDate(rows) {
-  return rows.reduce((max, { appeal_date: date }) => (date > max ? date : max), '');
-}
-
-export function earliestDate(rows) {
-  return rows.reduce((min, { appeal_date: date }) => (min === '' || date < min ? date : min), '');
 }
 
 /** Рабочий день без оценок разреза: для VOC значения нет, для частотности это ноль — «оценки пропали». */

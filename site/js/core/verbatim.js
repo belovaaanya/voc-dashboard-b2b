@@ -1,5 +1,6 @@
 import { annotationValues } from './annotations.js';
 import { complaintAnnotations, complaintValues, categoryValues } from './analytical-causes.js';
+import { latestDate, weekdayOf } from './dates.js';
 import { osName } from './dimensions.js';
 import { createLabels } from './labels.js';
 import { CATEGORY_CUT } from './antidrivers.js';
@@ -169,7 +170,6 @@ function mostFrequent(values, total) {
   return value ? { value, share: (count / total) * 100 } : null;
 }
 
-const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
 const WEEKEND = new Set([0, 6]);
 const WEEKDAY_NAMES = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 /* J-114: «когда чаще» — допущение без требования заказчика: от 20 жалоб, перекос в 1,5 раза и от 5 жалоб в дне */
@@ -376,7 +376,7 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       currentShare,
       previousShare,
       shareDelta: previousShare === null || currentShare === null ? null : currentShare - previousShare,
-      lastSeen: rows.reduce((latest, row) => row.appeal_date > latest ? row.appeal_date : latest, ''),
+      lastSeen: latestDate(rows),
     };
   }).filter(({ feed }) => feed.length);
 

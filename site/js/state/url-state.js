@@ -8,6 +8,7 @@ import { DIMENSIONS } from '../core/dimensions.js';
 import { normalizeDetailEvent } from './detail-event.js';
 import { normalizeDriver } from './driver-pick.js';
 import { PRESETS } from '../core/period.js';
+import { isIsoDate } from '../core/dates.js';
 
 const PARAM_CHANNEL = 'channel';
 const PARAM_PRESET = 'preset';
@@ -23,7 +24,6 @@ const PARAM_FOCUS = 'focus';
 */
 export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'verbatim'];
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /* J-151: страницы дашборда — пункты меню; главная («VOC ЦК») в URL не пишется */
 export const PAGES = ['voc', 'roles', 'digest', 'feedback'];
 export const DEFAULT_PAGE = 'voc';
@@ -32,9 +32,7 @@ const VALID_PRESETS = new Set([...PRESETS, 'custom']);
 
 function readDate(params, name) {
   const value = params.get(name);
-  if (!value || !ISO_DATE.test(value)) return null;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : null;
+  return isIsoDate(value) ? value : null;
 }
 
 export function readState(search = window.location.search) {

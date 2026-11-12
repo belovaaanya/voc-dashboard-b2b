@@ -7,7 +7,7 @@
  */
 
 import { voc } from '../../site/js/core/metrics.js';
-import { dayCount } from '../../site/js/core/period.js';
+import { dayCount } from '../../site/js/core/dates.js';
 
 const TOLERANCE = 1e-12;
 

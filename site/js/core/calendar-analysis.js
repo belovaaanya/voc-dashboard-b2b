@@ -1,8 +1,9 @@
 /** J-20: календарный поток отделён от таблицы аномалий и входа LLM. */
 import {
   ANOMALY_TRACKS, BELOW, VOC_METRIC, MIN_EVENT_RATINGS,
-  detectAnomalies, distinctAnomalies, earliestDate, latestDate, isWorkingDay, measureEvents, sampledSeries, workingDays,
+  detectAnomalies, distinctAnomalies, isWorkingDay, measureEvents, sampledSeries, workingDays,
 } from './anomalies.js';
+import { earliestDate, latestDate } from './dates.js';
 import { ignoredCauseKey } from './analytical-causes.js';
 import { breakdown, UNLABELLED } from './breakdown.js';
 import { ANOMALY_EVENT, SUSTAINED_EVENT, collapseSeries, sortEvents } from './calendar.js';

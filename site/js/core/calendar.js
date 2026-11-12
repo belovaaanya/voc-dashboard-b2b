@@ -1,6 +1,7 @@
 /** События «Календаря событий» (R-43 – R-45); методика — `docs/calc-core.md`, «События календаря». */
 
 import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, isWorkingDay, workingDays } from './anomalies.js';
+import { earliestDate, shiftDay } from './dates.js';
 import { formatCompactDuration, plural } from './format.js';
 import { accidentId, incidentSpan, isRetailIncident } from './incident-events.js';
 import { COMPLAINT_SUBJECT, CRITICAL, NEGATIVE, NEUTRAL, POSITIVE, anomalySubject } from './insights.js';
@@ -74,12 +75,6 @@ function workingDaysBack(date, count) {
     if (isWorkingDay(day)) days.unshift(day);
   }
   return days;
-}
-
-function shiftDay(isoDate, step) {
-  const date = new Date(`${isoDate}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + step);
-  return date.toISOString().slice(0, 10);
 }
 
 /** Серия снижений одной строкой (R-44): узнаётся по началу «дата − (streak − 1)», поэтому скрытый день-копия её не рвёт. */
@@ -157,9 +152,8 @@ function versionKeyOf(row) {
 }
 
 export function detectNewSlices({ rows, period }) {
-  let start = null;
-  for (const row of rows) if (typeof row.appeal_date === 'string' && (start === null || row.appeal_date < start)) start = row.appeal_date;
-  if (start === null) return [];
+  const start = earliestDate(rows);
+  if (!start) return [];
   const events = [];
   for (const { dimension, values } of NEW_SLICE_CUTS) {
     const seen = new Map();

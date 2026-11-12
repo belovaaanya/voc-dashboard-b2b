@@ -1,12 +1,10 @@
 /* Дни графика фильтруют события; окно таймлайна меняет только local period. */
-const DAY = 86400000;
-const time = (date) => Date.parse(`${date}T00:00:00Z`);
+import { daysBetween, isIsoDate, shiftDay } from '../core/dates.js';
 export function normalizedDays(days = []) {
- return [...new Set(days.filter((date) => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
-  && Number.isFinite(time(date)) && new Date(time(date)).toISOString().slice(0,10) === date))].sort();
+ return [...new Set(days.filter(isIsoDate))].sort();
 }
-export const dayIndex = (date, from) => Math.round((time(date) - time(from)) / DAY);
-export const dateAt = (from, index) => new Date(time(from) + Math.round(index) * DAY).toISOString().slice(0,10);
+export const dayIndex = (date, from) => daysBetween(from, date);
+export const dateAt = (from, index) => shiftDay(from, Math.round(index));
 export function dateRange(from, to) {
  if (from > to) [from,to] = [to,from];
  return Array.from({length:dayIndex(to,from)+1}, (_,i) => dateAt(from,i));

@@ -1,5 +1,5 @@
 /** Интервалы аварий J-22. UTC служит только арифметике: время источника не сдвигается. */
-const DAY = 86_400_000;
+import { daysBetween, shiftDay } from './dates.js';
 
 function wallTime(iso) {
   const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?$/.exec(iso ?? '');
@@ -19,12 +19,12 @@ export function incidentSpan(item) {
   if (!item.started_at && !item.ended_at) return { from: item.date, to: item.date, days: [item.date] };
   const start = wallTime(item.started_at), end = wallTime(item.ended_at);
   if (start === null || end === null || end < start) return null;
-  const first = Date.parse(`${item.started_at.slice(0, 10)}T00:00:00Z`) / DAY;
-  let last = Date.parse(`${item.ended_at.slice(0, 10)}T00:00:00Z`) / DAY;
+  const first = item.started_at.slice(0, 10);
+  let last = item.ended_at.slice(0, 10);
   /* Конечная полночь завершает прошлый день; точечная авария остаётся на своей дате.
      Микросекунды сравниваем точно: Date.parse округляет их до миллисекунд. */
-  if (/T00:00:00(?:\.0+)?$/.test(item.ended_at) && end > start) last -= 1;
-  const days = Array.from({ length: last - first + 1 }, (_, index) => new Date((first + index) * DAY).toISOString().slice(0, 10));
+  if (/T00:00:00(?:\.0+)?$/.test(item.ended_at) && end > start) last = shiftDay(last, -1);
+  const days = Array.from({ length: daysBetween(first, last) + 1 }, (_, index) => shiftDay(first, index));
   return { from: days[0], to: days.at(-1), days, started_at: item.started_at, ended_at: item.ended_at,
     duration_seconds: Number(end - start) / 1_000_000 };
 }

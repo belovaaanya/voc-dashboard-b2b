@@ -2,7 +2,8 @@
   События среза для «Календаря событий», «Главного вывода» и LLM: расчёт ядром поверх контекста и кэш.
   Вынесено из блока календаря, чтобы вывод и LLM не зависели от модуля отрисовки (J-178).
 */
-import { MIN_EVENT_RATINGS, detectAnomalies, distinctAnomalies, earliestDate, latestDate, measureEvents } from '../core/anomalies.js';
+import { MIN_EVENT_RATINGS, detectAnomalies, distinctAnomalies, measureEvents } from '../core/anomalies.js';
+import { earliestDate, latestDate } from '../core/dates.js';
 import { calendarAnomalies, detectIncidents } from '../core/calendar-analysis.js';
 import { channelEvents, detectNewSlices } from '../core/calendar.js';
 import { selectionDays } from './chart-selection.js';
