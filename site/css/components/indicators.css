@@ -36,29 +36,27 @@
 }
 
 /* Палитра J-20 общая для трёх вкладок, область действия — календарь. */
-.insights .tone--positive { --tone: #2DDA93; }
-.insights .tone--mint { --tone: #85E294; }
-.insights .tone--yellow { --tone: #DBED99; }
-.insights .tone--orange { --tone: #FF933C; }
-.insights .tone--accident { --tone: var(--accident-tone, #FF376B); }
-.insights .tone--negative { --tone: #FF376B; }
+.insights .tone--positive { --tone: var(--color-positive); }
+.insights .tone--mint { --tone: var(--calendar-mint); }
+.insights .tone--yellow { --tone: var(--calendar-yellow); }
+.insights .tone--orange { --tone: var(--calendar-orange); }
+.insights .tone--accident { --tone: var(--accident-tone, var(--color-negative)); }
+.insights .tone--negative { --tone: var(--color-negative); }
 
 /*
   J-69, J-70: в светлой теме точки и заливки календаря — те же чистые цвета, что в тёмной
   (зелёный и красный — тоны референса); текст тегов — тот же оттенок темнее, иначе светлые
   мятный и жёлтый на белом не читаются (D-28)
 */
-:root[data-theme='light'] .insights .tone--positive { --tone: var(--color-positive); }
-:root[data-theme='light'] .insights .tone--negative { --tone: var(--color-negative); }
 /* Точки — знак при подписанном теге (D-26): светлые мятный и жёлтый в светлой теме плотнее */
-:root[data-theme='light'] .insights .tone--mint { --tone: #2FBF71; --tone-ink: #00704B; }
+:root[data-theme='light'] .insights .tone--mint { --tone-ink: var(--calendar-mint-ink); }
 /* J-71: жёлтый тёмным текстом становится оливковым — тег светлой темы: чистый жёлтый фон плотнее и тёмный текст */
-:root[data-theme='light'] .insights .tone--yellow { --tone: #F2A900; --tone-tint: 32%; --tone-ink: var(--color-text-strong); }
-:root[data-theme='light'] .insights .tone--orange { --tone-ink: #B84A00; }
+:root[data-theme='light'] .insights .tone--yellow { --tone-tint: 32%; --tone-ink: var(--color-text-strong); }
+:root[data-theme='light'] .insights .tone--orange { --tone-ink: var(--calendar-orange-ink); }
 /* Цвет аварии считает J-25 по светлой шкале (от светло-жёлтого к красному): в светлой теме тяжесть несёт заливка тега, текст — тёмный */
 :root[data-theme='light'] .insights .tone--accident {
   /* Светлое начало шкалы J-25 на белом не видно: тон сдвинут к янтарному, тяжесть остаётся различимой */
-  --tone: color-mix(in srgb, var(--accident-tone, #FF2468) 70%, #E07800);
+  --tone: color-mix(in srgb, var(--accident-tone, var(--color-negative)) 70%, var(--calendar-accident-amber));
   --tone-tint: 28%;
   --tone-ink: var(--color-text-strong);
 }

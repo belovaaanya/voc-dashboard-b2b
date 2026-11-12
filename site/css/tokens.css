@@ -85,6 +85,13 @@
   --color-orange: #FF8A3D;
   --color-yellow: #F2C94C;
   --color-purple: #B18CFF;
+  /* Палитра календаря J-20: мятный, жёлтый и оранжевый тегов и точек ленты */
+  --calendar-mint: #85E294;
+  --calendar-yellow: #DBED99;
+  --calendar-orange: #FF933C;
+  --calendar-mint-ink: var(--calendar-mint);
+  --calendar-orange-ink: var(--calendar-orange);
+  --calendar-accident-amber: #E07800;
 
   /*
     J-125: переключатель чёрно-белый, без фиолетового тона J-122: включённая ручка — цвет основного текста темы
@@ -417,6 +424,12 @@
   --color-orange: #A64808;
   --color-yellow: #8A6500;
   --color-purple: #6F45D6;
+  /* J-69, J-71: в светлой теме мятный и жёлтый плотнее, текст мятного и оранжевого — темнее; аварию сдвигает к янтарному */
+  --calendar-mint: #2FBF71;
+  --calendar-mint-ink: #00704B;
+  --calendar-yellow: #F2A900;
+  --calendar-orange-ink: #B84A00;
+  --calendar-accident-amber: #E07800;
 
   /* J-122, J-125: в светлой теме выключенная ручка — белая; цвета включённой — общие токены от цвета текста темы */
   --toggle-knob-off: linear-gradient(180deg, #FFFFFF, #E9EBEF);

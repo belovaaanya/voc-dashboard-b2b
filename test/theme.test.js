@@ -134,8 +134,10 @@ test('J-71, J-72 светлая тема без серой мути: линия 
   const empty = rgb(value(LIGHT_MODE, '--heat-cell-empty'));
   assert.ok(empty.every((channel) => channel >= 245), 'пустая плитка почти белая');
   const indicators = read('site/css/components/indicators.css');
-  assert.match(indicators, /:root\[data-theme='light'\] \.insights \.tone--yellow \{ --tone: #F2A900; --tone-tint: 32%; --tone-ink: var\(--color-text-strong\); \}/);
-  const yellowTag = mix(rgb('#F2A900'), [255, 255, 255], 0.32);
+  assert.match(indicators, /\.insights \.tone--yellow \{ --tone: var\(--calendar-yellow\); \}/);
+  assert.match(indicators, /:root\[data-theme='light'\] \.insights \.tone--yellow \{ --tone-tint: 32%; --tone-ink: var\(--color-text-strong\); \}/);
+  assert.equal(value(LIGHT_MODE, '--calendar-yellow'), '#F2A900');
+  const yellowTag = mix(rgb(value(LIGHT_MODE, '--calendar-yellow')), [255, 255, 255], 0.32);
   assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-text-strong')), yellowTag) >= 7, 'текст на жёлтом теге');
 });
 
