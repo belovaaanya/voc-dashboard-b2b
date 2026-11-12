@@ -21,13 +21,14 @@ function assertDetailColumns(labels) {
 
 function assertFigmaComposition(source, css) {
   /* J-128, J-129: виды «Частотные / Новые» заменены числами «Частотность / Доля негатива»; порядок — всегда по числу жалоб */
-  assert.match(source, /'Частотность'/);
-  assert.match(source, /'Доля негатива'/);
+  /* J-142: итог за период — всё сразу; переключатель меняет только динамику шагов */
+  assert.match(source, /label: 'Жалобы'/);
+  assert.match(source, /label: 'Урон'/);
   assert.doesNotMatch(source, /'Новые'/);
-  assert.match(source, /ai: true/);
-  assert.match(source, /segmented\(\{\s*label: 'Числа топа проблем'/);
-  /* J-113, J-114: таблица проблем и лента комментариев справа заменили ряд карточек (J-23, R-22); J-128: слева — список групп */
-  assert.match(css, /\.verbatim-problems \{[^}]*grid-template-columns:\s*var\(--problem-groups-width\) minmax\(0, 1fr\) calc\(var\(--rail-width\) - 2 \* var\(--card-padding\)\)/s);
+  assert.doesNotMatch(source, /ai: true/, 'J-147: метки «Сделано с AI» у «Топ проблем» пока нет');
+  assert.match(source, /segmented\(\{\s*label: 'Динамика топа проблем'/);
+  /* J-113, J-114: таблица проблем и лента комментариев справа заменили ряд карточек (J-23, R-22); J-139: списка групп слева нет */
+  assert.match(css, /\.verbatim-problems \{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) calc\(var\(--rail-width\) - 2 \* var\(--card-padding\)\)/s);
   assert.match(source, /PROBLEM_PAGE = 10/);
   assert.match(source, /FEED_PAGE = 20/);
   assert.match(source, /element\('table', 'problem-table'\)/);
@@ -51,7 +52,8 @@ test('VB-2/VB-4 renderers SHOULD use the shared verbatim core and shared formatt
   assert.match(cards, /buildProblemCards/);
   assert.match(cards, /formatShare/);
   assert.match(cards, /formatCount/);
-  assert.doesNotMatch(cards, /formatImpact|Влияние на VOC/, 'влияние на VOC в карточках не показывается (R-20)');
+  assert.doesNotMatch(cards, /Влияние на VOC/, 'влияние на VOC в карточках не показывается (R-20)');
+  assert.match(cards, /th\('Урон'/, 'J-139: урон в пунктах VOC — колонкой в режиме «Доля негатива»');
   assert.match(table, /buildVerbatimRows/);
   assert.match(table, /searchVerbatimRows/);
   assert.match(table, /formatDate/);
@@ -105,7 +107,7 @@ test('VB-6 cards and table SHOULD preserve the measured Figma composition', () =
 
 test('J-113 positive control: a row of cards instead of the table and feed MUST fail the composition guard', () => {
   const source = read('site/js/blocks/verbatim-cards.js');
-  const cardsRow = CSS.replace('var(--problem-groups-width) minmax(0, 1fr) calc(var(--rail-width) - 2 * var(--card-padding))', 'repeat(4, minmax(0, 1fr))');
+  const cardsRow = CSS.replace('minmax(0, 1fr) calc(var(--rail-width) - 2 * var(--card-padding))', 'repeat(4, minmax(0, 1fr))');
   assert.notEqual(cardsRow, CSS);
   assert.throws(() => assertFigmaComposition(source, cardsRow));
   assert.throws(() => assertFigmaComposition(source.replace('FEED_PAGE = 20', 'FEED_PAGE = 5'), CSS));

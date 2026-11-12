@@ -79,7 +79,8 @@ test('J-128 driver pick SHOULD match rows by trigger, product, platform version 
   assert.ok(driverMatches(ios, { cut: 'product', key: 'Платежи' }, reference));
   assert.ok(driverMatches(ios, { cut: 'app_version', key: 'iOS 12.3.1' }, reference));
   assert.ok(!driverMatches(android, { cut: 'app_version', key: 'iOS 12.3.1' }, reference), 'тот же номер другой платформы — другая строка');
-  assert.ok(driverMatches(android, { cut: 'app_version', key: 'Android 12.3', collapsed: true }, reference));
+  assert.ok(driverMatches(android, { cut: 'app_version', key: 'Android 12.3.1' }, reference));
+  assert.ok(!driverMatches(android, { cut: 'app_version', key: 'Android 12.3', collapsed: true }, reference), 'J-135: схлопывания версий нет');
   const cell = { cut: 'trigger', key: 'Отправка платежа', from: '2026-05-01', to: '2026-05-07' };
   assert.deepEqual(driverRows([ios, android], cell, reference), [ios], 'ячейка — только свой интервал');
   assert.deepEqual(driverRows([ios, android], null, reference), [ios, android]);
@@ -90,7 +91,7 @@ test('J-128 driver pick SHOULD normalize and survive the URL', () => {
   assert.equal(normalizeDriver({ cut: 'trigger', key: ' ' }), null);
   assert.deepEqual(normalizeDriver({ cut: 'trigger', key: 'A', from: '2026-05-07', to: '2026-05-01' }), { cut: 'trigger', key: 'A' }, 'вывернутый интервал снимается');
   globalThis.window ??= { location: { pathname: '/', search: '' } };
-  const driver = { cut: 'app_version', key: 'iOS 12.3', collapsed: true, from: '2026-05-01', to: '2026-05-07' };
+  const driver = { cut: 'app_version', key: 'iOS 12.3.0', from: '2026-05-01', to: '2026-05-07' };
   const search = toSearch({ channel: 'АБМ', filters: {}, driver });
   assert.deepEqual(readState(search).driver, driver);
   assert.equal(readState(toSearch({ channel: 'АБМ', filters: {} })).driver, undefined, 'positive control: без выбора параметров нет');

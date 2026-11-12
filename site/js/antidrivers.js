@@ -9,6 +9,10 @@ import { buildTimeSeries } from './timeseries.js';
 export const HIGHLIGHT_NONE = 'none';
 export const HIGHLIGHT_PLAN = 'plan';
 export const HIGHLIGHT_DAMAGE = 'damage';
+/** J-135: влияние — насколько VOC интервала выше, чем без оценок с элементом. */
+export const HIGHLIGHT_INFLUENCE = 'influence';
+/* Влияние меньше этого по модулю — около нуля: VOC без элемента на экране (два знака) почти не меняется, ячейка серая */
+export const INFLUENCE_NEUTRAL = 0.005;
 export const HIGHLIGHT_SHARE = 'share';
 /** J-38: частотность ДКО — число жалоб категории, подсвечена как доля и damage. */
 export const HIGHLIGHT_FREQUENCY = 'frequency';
@@ -68,21 +72,13 @@ export function versionOsChoices(rows) {
   return VERSION_OS_ORDER.filter((os) => found.has(os));
 }
 
-/**
- * Строка версии: схлопывание убирает последнюю часть номера у версий из трёх и более частей.
- * `12.3` остаётся собой и попадает в одну строку с `12.3.0`, а не уходит в `12`.
- */
-export function versionKey(version, collapsed = false) {
-  const text = textOf(version);
-  if (!text) return NO_VERSION;
-  const parts = text.split('.');
-  return collapsed && parts.length > 2 ? parts.slice(0, -1).join('.') : text;
+/** Строка версии — номер как есть. J-135: схлопывания «без последней цифры» больше нет. */
+export function versionKey(version) {
+  return textOf(version) || NO_VERSION;
 }
 
-export const versionProjection = (collapsed) => (row) => [versionKey(row.app_version, collapsed)];
-
 /* J-38: режима «Без подсветки» нет ни в одном разрезе; первый режим разреза — по умолчанию */
-const ELEMENT_MODES = [HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE];
+const ELEMENT_MODES = [HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE, HIGHLIGHT_INFLUENCE];
 const CATEGORY_MODES = [HIGHLIGHT_FREQUENCY, HIGHLIGHT_SHARE, HIGHLIGHT_DAMAGE];
 
 export function highlightModes(cutKey) {
@@ -109,6 +105,7 @@ export function buildHeatmap(ratings, period, scale, project, keys) {
   const columnRatings = ratingsByColumn(ratings, columns);
   const groupsByColumn = columnRatings.map((rows) => new Map(breakdown(rows, project).map((group) => [group.key, group])));
 
+  const columnVoc = columnRatings.map((rows) => voc(rows));
   const rows = keys.filter(key => !ignoredCauseKey('trigger', key)).map((key) => ({
     key,
     cells: groupsByColumn.map((groups, index) => {
@@ -117,6 +114,7 @@ export function buildHeatmap(ratings, period, scale, project, keys) {
         voc: group?.voc ?? null,
         mentions: group?.mentions ?? 0,
         damage: damageOf(group, columnRatings[index].length),
+        ...influenceOf(group, columnRatings[index].length, columnVoc[index]),
       };
     }),
   }));
@@ -202,6 +200,19 @@ export function damageOf(group, intervalSize) {
   return group ? (group.mentions * (group.voc - TOP_MARK)) / intervalSize : 0;
 }
 
+/**
+ * J-135: влияние — VOC интервала минус VOC того же интервала без оценок с элементом (оценка с несколькими
+ * элементами уходит целиком). Без элемента VOC ниже — влияние положительное, выше — отрицательное.
+ * Алгебраически m · (VOC элемента − VOC интервала) / (N − m); все оценки интервала с элементом — сравнивать не с чем.
+ */
+export function influenceOf(group, intervalSize, intervalVoc) {
+  if (!group || intervalSize === 0) return { influence: null, vocWithout: null };
+  const rest = intervalSize - group.mentions;
+  if (rest <= 0) return { influence: null, vocWithout: null };
+  const vocWithout = (intervalVoc * intervalSize - group.voc * group.mentions) / rest;
+  return { influence: intervalVoc - vocWithout, vocWithout };
+}
+
 /** Отклонение от ближайшей границы коридора по показанным значениям (`D-22`); внутри коридора — ноль. */
 export function planDeviation(value, plan) {
   const status = planStatus(value, plan);
@@ -260,6 +271,10 @@ function highlightValues(heatmap, mode, columnPlans) {
     if (isBlankCell(heatmap, cell)) return null;
     if (mode === HIGHLIGHT_PLAN) return planDeviation(cell.voc, columnPlans[index]);
     if (mode === HIGHLIGHT_DAMAGE) return roundImpact(cell.damage);
+    if (mode === HIGHLIGHT_INFLUENCE) {
+      if (cell.influence === null || cell.influence === undefined) return null;
+      return Math.abs(cell.influence) < INFLUENCE_NEUTRAL ? 0 : roundImpact(cell.influence);
+    }
     if (mode === HIGHLIGHT_SHARE) return roundShare(cell.share * 100);
     if (mode === HIGHLIGHT_FREQUENCY) return cell.complaints ?? null;
     return null;
@@ -285,6 +300,6 @@ export function highlightHeatmap(heatmap, mode, columnPlans = [], calibration = 
     }
     if (value < 0) return { tone: 'bad', ...negative(-value), value };
     if (value > 0) return { tone: 'good', ...positive(value), value };
-    return { tone: mode === HIGHLIGHT_PLAN ? 'neutral' : null, strength: 0, muted: false, value };
+    return { tone: mode === HIGHLIGHT_PLAN || mode === HIGHLIGHT_INFLUENCE ? 'neutral' : null, strength: 0, muted: false, value };
   }));
 }

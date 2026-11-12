@@ -352,6 +352,11 @@ body {
   display: none;
 }
 
+/* J-143: пояснение у заголовка — в его строке; пустой слот места не занимает */
+.card__help:empty {
+  display: none;
+}
+
 /*
   Заголовок тянется на высоту слотов и стоит по их центру; перенос растёт вниз.
   Строки выравниваются по длине, слово рвётся только если не помещается целиком
@@ -531,6 +536,10 @@ body {
 .group-row {
   --group-rail: calc(var(--rail-width) - 2 * var(--card-padding));
   --group-gap: calc(var(--gap-section) + 2 * var(--card-padding));
+  /* J-148: кнопка календаря — на линии раздела, как у ленты отзывов */
+  --side-toggle-at: calc(100% - var(--group-rail) - var(--group-gap) / 2);
+  --side-toggle-reserve: calc(var(--space-10) * 2 + var(--space-6));
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--group-rail);
   column-gap: var(--group-gap);
@@ -539,6 +548,16 @@ body {
   background-repeat: no-repeat;
   background-size: var(--hairline) 100%;
   background-position: calc(100% - var(--group-rail) - var(--group-gap) / 2) 0;
+}
+
+/* J-136, J-148: календарь скрыт — график и антидрайверы во всю ширину; линия — у полосы кнопки «События» справа */
+.group-row--no-rail {
+  grid-template-columns: minmax(0, 1fr);
+  background-position: calc(100% - var(--side-toggle-reserve) + var(--space-4)) 0;
+}
+
+.group-row--no-rail > #rail-main {
+  display: none;
 }
 
 .card__body {

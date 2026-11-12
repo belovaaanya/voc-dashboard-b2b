@@ -17,9 +17,11 @@ import { eventDetail, sameDetailEvent } from '../detail-event.js';
 import {
   ANOMALY_EVENT,
   INCIDENT_EVENT,
+  NEW_SLICE_EVENT,
   ROLLOUT_EVENT,
   SUSTAINED_EVENT,
   channelEvents,
+  detectNewSlices,
   coversDay,
   eventType,
   sortEvents,
@@ -30,6 +32,8 @@ import { chipContent, focusChip } from '../components/focus-chip.js';
 import { statusDot } from '../components/status-dot.js';
 import { tag } from '../components/tag.js';
 import { element } from '../dom.js';
+import { icon } from '../icons.js';
+import { bindPopover } from '../popover.js';
 import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
 import { CRITICAL, attachAgentAnswers, describeAnomaly } from '../insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
@@ -58,13 +62,25 @@ const feedStatus = new WeakMap();
 let searchQuery = '';
 const analysisCache = recentCache();
 const calendarCache = recentCache();
-/* J-48: «Аномалии» переименованы в «Критическое снижение» — так снижения называют пользователи */
-const KINDS = [
-  { value: ANOMALY_EVENT, label: 'Критическое снижение' },
-  { value: INCIDENT_EVENT, label: 'Авария' },
-  { value: ROLLOUT_EVENT, label: 'Раскатка' },
-  { value: SUSTAINED_EVENT, label: 'Инцидент' },
+/*
+  J-48: «Аномалии» переименованы в «Критическое снижение» — так снижения называют пользователи.
+  J-138: у каждого типа — пояснение, что считается событием. J-143: пояснения — не в чипах, а в окне по значку «i» у
+  заголовка блока, у каждого типа — его цветные метки из ленты (`tags`)
+*/
+export const KINDS = [
+  { value: ANOMALY_EVENT, label: 'Критическое снижение', tags: [{ label: 'Снижение VOC ниже плана', color: 'negative' }, { label: 'Снижение VOC', color: 'orange' }],
+    hint: 'VOC за день по каналу, сегменту, триггеру, продукту или ОС ниже средней за предыдущие 10 дней на 0,1 и больше, и при таком числе оценок это почти не бывает случайно (вероятность меньше 1 %). Нужно не меньше 100 оценок разреза за период' },
+  { value: INCIDENT_EVENT, label: 'Авария', tags: [{ label: 'Авария', color: 'negative' }],
+    hint: 'Сбой из листа аварий: начало, конец и доля затронутых пользователей. Показываются аварии всех каналов — авария соседнего канала тоже может сдвинуть VOC' },
+  { value: ROLLOUT_EVENT, label: 'Раскатка', tags: [{ label: 'Раскатка', color: 'neutral' }],
+    hint: 'Выпуск фичи из листа раскаток: дата, название, число пинов, версия приложения и ОС' },
+  { value: SUSTAINED_EVENT, label: 'Инцидент', tags: [{ label: 'Инцидент 3\u00a0дн', color: 'negative' }],
+    hint: 'Триггер из топ-15 по числу оценок три рабочих дня подряд и дольше держит VOC ниже нижней границы плана больше чем на 0,05' },
+  { value: NEW_SLICE_EVENT, label: 'Новый срез', tags: [{ label: 'Новый срез', color: 'purple' }],
+    hint: 'Начали приходить оценки по триггеру или версии приложения, которых раньше в выгрузке не было. Дата — первый день с такими оценками' },
 ];
+
+const NEW_SLICE_CAPTION = { trigger: 'Новый триггер', app_version: 'Новая версия приложения' };
 
 const hasFilters = (filters) => Object.values(filters ?? {}).some((values) => values?.length);
 
@@ -144,7 +160,19 @@ function channelEventText(event, context) {
   };
 }
 
+/* J-138: новый срез — что появилось, сколько оценок с ним в периоде и их VOC */
+function newSliceText(event, context) {
+  const { label: title, color } = eventType(event);
+  const date = formatDate(event.date);
+  const name = event.dimension === 'trigger' ? context.label('trigger', event.key) : event.key;
+  const detail = [`${NEW_SLICE_CAPTION[event.dimension]}: ${name}`, formatRatings(event.ratings)].join(' · ');
+  const value = `VOC ${formatVoc(roundVoc(event.value))}`;
+  const window = `Первые оценки — ${date}; раньше в выгрузке ${event.dimension === 'trigger' ? 'этого триггера' : 'этой версии'} не было. Оценки и VOC — с первого дня до конца периода`;
+  return { date, title, color, comment: null, detail, value, delta: null, deltaTone: 'neutral', window, sentence: `${date}. ${title}. ${detail}. ${value}. ${window}` };
+}
+
 export function eventText(event, context) {
+  if (event.kind === NEW_SLICE_EVENT) return newSliceText(event, context);
   if (event.kind === SUSTAINED_EVENT) {
     const { label: title, color } = eventType(event);
     const date = formatDayRange(event.from, event.date);
@@ -224,8 +252,36 @@ export function calendarEventsOf(context) {
   return calendarCache(rows, calendarKey(context), () => {
     const history = rows.length ? historyOf(context) : [];
     const params = { rows: history, reference, period, rankingPeriod, channel: state.channel, filters: state.filters, dataEnd: latestDate(rows), minimumRatings };
-    return { reference, events: [...calendarAnomalies(params), ...channelEvents(reference, params), ...detectIncidents(params)] };
+    return { reference, events: [...calendarAnomalies(params), ...channelEvents(reference, params), ...detectIncidents(params), ...detectNewSlices(params)] };
   }, sameReference(reference)).events;
+}
+
+/*
+  J-143: значок «i» у заголовка — окно «Типы событий»: у каждого типа его метки цветом, как в ленте, и коротко —
+  что считается событием. Окно — общий popover каркаса: Escape и клик вне закрывают
+*/
+function kindsHelp() {
+  const item = element('span', 'insight-help');
+  const trigger = element('button', 'insight-help__trigger');
+  trigger.type = 'button';
+  trigger.setAttribute('aria-label', 'Что значат типы событий');
+  trigger.title = 'Что значат типы событий';
+  trigger.append(icon('info', 'insight-help__icon'));
+  const panel = element('div', 'control-popover glass insight-help__panel');
+  panel.id = 'insight-kinds-help';
+  panel.setAttribute('aria-label', 'Типы событий');
+  panel.append(element('h2', 'control-popover__title', 'Типы событий'));
+  const list = element('dl', 'insight-help__list');
+  for (const { label, hint, tags } of KINDS) {
+    const term = element('dt', 'insight-help__term');
+    term.append(...tags.map(({ label: text, color }) => tag(text, color)));
+    term.setAttribute('aria-label', label);
+    list.append(term, element('dd', 'insight-help__text', hint));
+  }
+  panel.append(list);
+  item.append(trigger, panel);
+  bindPopover(item, trigger, panel);
+  return item;
 }
 
 function kindChips(block, context, counts) {
@@ -463,7 +519,7 @@ export function renderInsights(block, context) {
   /* Ввод перестраивает только список: поле поиска не теряет фокус и курсор */
   const listHost = element('div', 'insights__results');
   /* Тип события — по правилу, без комментария агента: пометки «Сделано с AI» в календаре нет (R-43, D-33) */
-  block.setHead({ controls: context.state.days?.length ? daysChip(context) : focus ? focusChip(context) : null });
+  block.setHead({ help: kindsHelp(), controls: context.state.days?.length ? daysChip(context) : focus ? focusChip(context) : null });
   let status = feedStatus.get(block);
   if (!status) {
     status = element('span', 'visually-hidden');

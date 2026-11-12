@@ -144,10 +144,10 @@ test('ANTI-11 heatmap SHOULD offer the cut\'s highlight modes, «План» by d
   const source = read('site/js/blocks/antidrivers.js');
   assert.match(source, /selectedHeatmapHighlight = HIGHLIGHT_PLAN/);
   assert.doesNotMatch(source, /Без подсветки/);
-  /* J-128: без ДКО у всех разрезов одни режимы — «План» и «Урон» */
+  /* J-128: без ДКО у всех разрезов одни режимы; J-135: «План», «Урон» и «Влияние» */
   assert.doesNotMatch(source, /HIGHLIGHT_FREQUENCY|HIGHLIGHT_SHARE/);
-  for (const [mode, label] of [['PLAN', 'План'], ['DAMAGE', 'Урон']]) {
-    assert.match(source, new RegExp(`\\[HIGHLIGHT_${mode}\\]: '${label}'`));
+  for (const [mode, label] of [['PLAN', 'План'], ['DAMAGE', 'Урон'], ['INFLUENCE', 'Влияние']]) {
+    assert.match(source, new RegExp(`\\[HIGHLIGHT_${mode}\\]: \\{\\s*label: '${label}'`));
   }
   assert.match(source, /options: highlightModes\(selectedAntidriverDimension\)/);
   assert.match(source, /selectedHeatmapHighlight = highlightFor\(selectedAntidriverDimension, selectedHeatmapHighlight\)/);

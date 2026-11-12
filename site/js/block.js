@@ -168,6 +168,9 @@ export function createBlock({ id, title, modifier, compact = false, level = 2 })
   heading.append(...withStars(bindShortWords(title)));
   const tools = element('div', 'card__tools');
   const marker = element('span', 'card__marker');
+  /* J-143: слот пояснения — сразу за текстом заголовка (значок «i» с окном); пустой не занимает места */
+  const help = element('span', 'card__help');
+  heading.append(help);
   head.append(marker, heading, tools);
 
   const body = element('div', 'card__body');
@@ -176,19 +179,20 @@ export function createBlock({ id, title, modifier, compact = false, level = 2 })
   return {
     element: card,
     setTitle(text, full) {
-      heading.replaceChildren(...withStars(text));
+      heading.replaceChildren(...withStars(text), help);
       withFullLabel(heading, full);
     },
     previewPeriod(next) { updatePeriodPreview?.(next); },
     isExpanded: () => card.classList.contains('is-expanded'),
     setExpanded,
     /* Вызов без аргументов гасит прошлую шапку; порядок слотов — как в шапке макета (Figma 3204:2866) */
-    setHead({ marker: lead, note, period, controls, actions, ai } = {}) {
+    setHead({ marker: lead, help: explain, note, period, controls, actions, ai } = {}) {
       updatePeriodPreview = null;
       const active = document.activeElement;
       /* Кнопки панели периода своего action не имеют: после выбора фокус возвращается на её триггер */
       const focusedAction = tools.contains(active) ? (active.closest?.('.card__period-picker') ? 'period' : active.dataset.action) : undefined;
       marker.replaceChildren(...listOf(lead));
+      help.replaceChildren(...listOf(explain));
       tools.replaceChildren(
         ...listOf(note).map((content) => (content instanceof Node ? content : element('span', 'card__note', content))),
         ...(period ? [period.picker ? periodPickerNode(id, title, period, (preview) => { updatePeriodPreview = preview; }) : periodNode(period)] : []),

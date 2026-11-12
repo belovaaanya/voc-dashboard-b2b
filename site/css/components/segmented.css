@@ -42,6 +42,41 @@
   font: var(--type-caption-strong);
 }
 
+/* J-135: подпись и значки смысла в одну строку; ширина под жирное — у подписи (::after), значки добавляются к ней */
+.segmented__row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.segmented__tab:has(.segmented__row)::after {
+  padding-inline-end: calc(var(--icon-size) + var(--space-1));
+}
+
+.segmented__icons {
+  display: inline-flex;
+  align-items: center;
+}
+
+.segmented__icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex: 0 0 auto;
+}
+
+/* Треугольник занимает половину своего квадрата 16 × 16: два значка стоят вплотную */
+.segmented__icon + .segmented__icon {
+  margin-inline-start: calc(-1 * var(--space-1));
+}
+
+.segmented__icon--negative {
+  color: var(--color-negative);
+}
+
+.segmented__icon--positive {
+  color: var(--color-positive);
+}
+
 /* Каналы — карточка из табов во всю высоту, без внутренних отступов (Figma 3204:2686) */
 .segmented--lg {
   height: var(--tab-height-lg);

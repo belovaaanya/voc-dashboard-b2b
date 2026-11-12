@@ -1,6 +1,7 @@
 /* Сегментный переключатель (C-03): одна сборка на все табы дашборда — каналы, масштаб, виды, сортировки */
 
 import { element, withFullLabel } from '../dom.js';
+import { icon } from '../icons.js';
 import { revealAround, slideSelection } from '../motion.js';
 
 const STEPS = { ArrowRight: 1, ArrowLeft: -1 };
@@ -49,7 +50,20 @@ export function segmented({ label, options, selected, onSelect, size = 'sm' }) {
   };
 
   options.forEach((option, index) => {
-    const tab = withFullLabel(element('button', 'segmented__tab', option.label), option.title);
+    /*
+      J-135: значки смысла после подписи (треугольники урона и влияния) — в одной строке с ней; таб — колонка ради
+      ширины под жирное начертание, поэтому подпись и значки в своей строке. Имя таба — по-прежнему подпись
+    */
+    const content = option.icons?.length ? element('span', 'segmented__row', option.label) : option.label;
+    if (option.icons?.length) {
+      const marks = element('span', 'segmented__icons');
+      marks.setAttribute('aria-hidden', 'true');
+      for (const { name, tone } of option.icons) marks.append(icon(name, `segmented__icon${tone ? ` segmented__icon--${tone}` : ''}`));
+      content.append(marks);
+    }
+    const button = typeof content === 'string' ? element('button', 'segmented__tab', content) : element('button', 'segmented__tab');
+    if (typeof content !== 'string') button.append(content);
+    const tab = withFullLabel(button, option.title);
     tab.type = 'button';
     tab.dataset.label = option.label;
     tab.tabIndex = option.value === focusable ? 0 : -1;

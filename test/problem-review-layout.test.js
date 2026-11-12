@@ -21,7 +21,7 @@ test('J-113, J-114 строка проблемы — жалобы, число к
   const block = createBlock({ title: 'Топ проблем' });
   problems.renderVerbatimCards(block, context());
   const table = block.element.querySelector('.problem-table');
-  const head = table.querySelector('thead').children[0].children.map((cell) => cell.textContent);
+  const head = table.querySelector('thead').children.at(-1).children.map((cell) => cell.textContent);
   const row = table.querySelector('.problem-table__row');
   const name = row.querySelector('.problem-table__name');
   /* J-64: мини-графика жалоб нет ни в строке, ни в её доступном имени */
@@ -38,10 +38,11 @@ test('J-113, J-114 строка проблемы — жалобы, число к
   assert.match(entries[1].querySelector('.verbatim-feed__source').textContent, /01.05.26 · ММБ/);
 });
 
-test('J-113, J-114, J-128 раскладка: список групп, таблица и лента в три столбца, лента по высоте таблицы, на узком блоке — под таблицей', () => {
+test('J-113, J-114, J-139 раскладка: таблица и лента в два столбца, лента по высоте таблицы, на узком блоке — под таблицей', () => {
   const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
   const rule = (selector) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.>]/g, (char) => `\\${char}`)} \\{([^}]*)\\}`))?.[1] ?? '';
-  assert.match(rule('.verbatim-problems'), /grid-template-columns:\s*var\(--problem-groups-width\) minmax\(0, 1fr\) calc\(var\(--rail-width\)/);
+  assert.match(rule('.verbatim-problems'), /grid-template-columns:\s*minmax\(0, 1fr\) calc\(var\(--rail-width\)/);
+  assert.doesNotMatch(css, /problem-groups/, 'J-139: списка групп слева нет');
   assert.match(rule('.verbatim-problems'), /align-items:\s*stretch/, 'колонка ленты тянется на высоту таблицы');
   assert.match(rule('.verbatim-problems__feed'), /position:\s*relative/);
   const feed = rule('.verbatim-problems__feed > .verbatim-feed');
@@ -50,7 +51,7 @@ test('J-113, J-114, J-128 раскладка: список групп, табл�
   assert.match(feed, /overflow-y:\s*auto/, 'лишние комментарии прокручиваются внутри колонки');
   assert.match(css, /\.card--verbatim \.card__body \{\s*container: verbatim-problems \/ inline-size;/, 'контейнер — предок сетки');
   assert.doesNotMatch(css, /\.verbatim-problems \{[^}]*container:/s, 'positive control: сетка себя не запрашивает');
-  assert.match(css, /@container verbatim-problems \(max-width: 760px\)\s*\{\s*\.verbatim-problems \{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
+  assert.match(css, /@container verbatim-problems \(max-width: 1100px\)\s*\{\s*\.verbatim-problems \{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
   assert.match(rule(".problem-table__name\\[aria-pressed='true'\\]"), /font:\s*var\(--type-caption-strong\)/, 'выбор отличается начертанием, а не только цветом');
   for (const cell of ['th', 'td']) {
     assert.match(css, new RegExp(`\\.problem-table__row\\.is-selected (?:th,\\s*\\.problem-table__row\\.is-selected )?${cell} \\{[^}]*background:[^;]*var\\(--row-selected\\)`), `и подложкой строки: ${cell}`);
@@ -67,20 +68,13 @@ test('J-23 distribution renders five at the top and one at the bottom, with thei
   assert.match(items[4].getAttribute('aria-label'), /33,3/);
 });
 
-test('J-130 строка распределения — число, доля в скобках и изменение доли к прошлому периоду с тоном по смыслу оценки', async () => {
+test('J-130, J-137 строка распределения — число и доля в скобках, тише числа; изменения доли нет', async () => {
   const marks = (list) => list.map((mark) => rating({ mark }));
   const block = createBlock({ title: 'Распределение оценок' });
-  /* Сейчас: 5 — 3 из 4 (75 %), 1 — 1 из 4 (25 %); раньше: 5 — 1 из 2 (50 %), 1 — 1 из 2 (50 %) */
   renderDistribution(block, { slice: marks([5, 5, 5, 1]), previousSlice: marks([5, 1]) });
   const rows = block.element.querySelectorAll('.distribution-row');
-  const share = (index) => readableText(rows[index].querySelector('.distribution-row__share'));
-  const change = (index) => rows[index].querySelector('.distribution-row__change');
-  assert.match(share(0), /^3 \(75,0\s%\)$/);
-  assert.match(readableText(change(0)), /\+25,0 п\. п\./);
-  assert.match(change(0).attributes.class, /tone--positive/, 'рост пятёрок — хорошо');
-  assert.match(change(4).attributes.class, /tone--positive/, 'снижение единиц — хорошо');
-  assert.match(change(2).attributes.class, /tone--neutral/, 'без изменения — нейтрально');
-  assert.match(rows[0].getAttribute('aria-label'), /к прошлому периоду/);
-  renderDistribution(block, { slice: marks([5, 1]), previousSlice: [] });
-  assert.equal(readableText(block.element.querySelectorAll('.distribution-row__change')[0]), '—', 'без прошлого периода — прочерк');
+  assert.equal(readableText(rows[0].querySelector('.distribution-row__share')), '3', 'J-145: число — своей колонкой');
+  assert.match(readableText(rows[0].querySelector('.distribution-row__percent')), /^\(75,0\s%\)$/, 'доля — отдельным тихим элементом');
+  assert.equal(block.element.querySelector('.distribution-row__change'), null, 'J-137: колонки изменения нет');
+  assert.doesNotMatch(rows[0].getAttribute('aria-label'), /к прошлому периоду/);
 });

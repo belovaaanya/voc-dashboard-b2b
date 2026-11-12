@@ -3,24 +3,35 @@ import { delta } from '../components/delta.js';
 import { driverChip } from '../components/driver-chip.js';
 import { icon } from '../icons.js';
 import { element, withFullLabel } from '../dom.js';
-import { formatBucket, formatCount, formatDate, formatInterval, formatNumber, formatShare, plural, quoted } from '../format.js';
+import { formatBucket, formatCount, formatDate, formatImpact, formatInterval, formatNumber, formatShare, plural, quoted } from '../format.js';
 import { metricSegments } from '../dimensions.js';
 import { driverRows, normalizeDriver } from '../driver-pick.js';
 import { roundImpact } from '../round.js';
 import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
+import { sideToggle } from '../components/side-toggle.js';
 import { buildTimeSeries } from '../timeseries.js';
 import { FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, negativeShare } from '../verbatim.js';
 
 let selectedCut = 'domainProblem';
 /*
-  J-128: режим чисел — частотность (жалобы) или J-129 доля негатива: часть потерь размеченного негатива (оценки 1–4),
-  растянутая на весь негатив; порядок строк всегда по числу жалоб
+  J-142: итог за период показывает всё сразу — жалобы с «было» и долей, урон; переключатель «Динамика» меняет только
+  колонки шагов: жалобы, доля негатива или урон. По умолчанию — главная метрика разреза: у ФО и проблематики —
+  жалобы, у ДКО — урон; смена разреза возвращает умолчание. Порядок строк — по той же главной метрике разреза
 */
-let selectedMetric = 'count';
+/* J-150: у ДКО по умолчанию в шаге сразу урон и жалобы — их смотрят вместе, переключаться неудобно */
+const DYNAMICS_DEFAULT = { domainProblem: 'count', categoryPair: 'both' };
+let selectedDynamics = DYNAMICS_DEFAULT.domainProblem;
+/* J-146: после смены динамики таблица сама прокручивается к шагам — иначе смена не видна за правым краем */
+let revealSteps = false;
 /* J-114: шаг частотности — недели или месяцы; дней нет */
 let selectedScale = 'week';
-/* J-128: плоский список значений по убыванию жалоб, по десять; группы — списком слева */
+/*
+  J-139: списка групп слева нет — две колонки, таблица и отзывы. Вместо него — сортировка: по частотности значений
+  (проблематики, категории) или по частотности их групп (ФО, группы негатива ДКО), внутри группы — по значениям
+*/
+let selectedOrder = 'value';
+/* J-128: плоский список значений по убыванию жалоб, по десять */
 const PROBLEM_PAGE = 10;
 /* J-130: поиск по названию значения и его группы — вхождением строки, как в таблице детализации (D-57); до закрытия страницы */
 let problemQuery = '';
@@ -29,6 +40,8 @@ export const matchesProblemQuery = (item, query) => {
   return !needle || `${item.name ?? item.key} ${item.group ?? ''}`.toLocaleLowerCase('ru').includes(needle);
 };
 const FEED_PAGE = 20;
+/* J-136: ленту отзывов справа можно скрыть, чтобы смотреть таблицу во всю ширину; живёт до закрытия страницы */
+let feedHidden = false;
 const FEED_ID = 'verbatim-problem-feed';
 const viewStates = new WeakMap();
 
@@ -62,7 +75,6 @@ const nameOf = (item) => item.name ?? item.key;
 /* Ключ выбранной группы — отдельный префикс: не совпадёт с ключом пары */
 const GROUP_KEY = '\u001e';
 const groupKey = (group) => `${GROUP_KEY}${group}`;
-const isShare = () => selectedMetric === 'share';
 
 function cutTabs(block, context) {
   return segmented({
@@ -71,6 +83,7 @@ function cutTabs(block, context) {
     selected: selectedCut,
     onSelect: (value) => {
       selectedCut = value;
+      selectedDynamics = DYNAMICS_DEFAULT[value];
       renderVerbatimCards(block, context);
     },
   });
@@ -78,16 +91,41 @@ function cutTabs(block, context) {
 
 const SHARE_TITLE = 'Доля значения в потерях (5 − оценка) размеченных оценок 1–4: размеченные отзывы растянуты на весь негатив. Оценка с несколькими проблемами входит в каждую';
 
-function metricTabs(block, context) {
+const DAMAGE_TITLE = 'На сколько VOC был бы выше без этих жалоб, в пунктах VOC: доля негатива × (5 − VOC)';
+const DYNAMICS = {
+  count: { label: 'Жалобы', title: 'Число жалоб за шаг', of: 'Жалоб' },
+  share: { label: 'Доля', title: `Доля негатива за шаг. ${SHARE_TITLE}`, of: 'Доля негатива' },
+  damage: { label: 'Урон', title: `Урон за шаг. ${DAMAGE_TITLE}`, of: 'Урон' },
+  both: { label: 'Урон и жалобы', title: `Урон за шаг крупно, число жалоб под ним; подсветка — по урону. ${DAMAGE_TITLE}`, of: 'Урон и жалобы' },
+};
+
+/* J-142: что показывают колонки шагов; итог за период от выбора не зависит */
+function dynamicsTabs(block, context) {
   return segmented({
-    label: 'Числа топа проблем',
-    options: [
-      { value: 'count', label: 'Частотность', title: 'Число жалоб' },
-      { value: 'share', label: 'Доля негатива', title: SHARE_TITLE },
-    ],
-    selected: selectedMetric,
+    label: 'Динамика топа проблем',
+    options: Object.entries(DYNAMICS).map(([value, { label, title }]) => ({ value, label, title })),
+    selected: selectedDynamics,
     onSelect: (value) => {
-      selectedMetric = value;
+      selectedDynamics = value;
+      revealSteps = true;
+      renderVerbatimCards(block, context);
+    },
+  });
+}
+
+/* J-139: сортировка — по частотности значений или их групп; подпись группы — по разрезу */
+function orderTabs(block, context) {
+  const group = selectedCut === 'categoryPair' ? 'По группам' : 'По ФО';
+  const value = selectedCut === 'categoryPair' ? 'По категориям' : 'По проблемам';
+  return segmented({
+    label: 'Сортировка топа проблем',
+    options: [
+      { value: 'value', label: value, title: `${grouping().nameTitle ?? grouping().nameHead}: по числу жалоб` },
+      { value: 'group', label: group, title: `${grouping().groupTitle}: сначала частые, внутри — по числу жалоб` },
+    ],
+    selected: selectedOrder,
+    onSelect: (next) => {
+      selectedOrder = next;
       renderVerbatimCards(block, context);
     },
   });
@@ -182,12 +220,37 @@ export function shortBucket({ from, to }) {
   return `${dayMonth(from)}–${dayMonth(to)}`;
 }
 const headCaption = (bucket) => (selectedScale === 'month' ? formatBucket(bucket.from, 'month') : shortBucket(bucket));
-/* J-128: частотность — числом в колонке на шаг; J-129: в режиме «Доля негатива» — доля шага */
-function bucketCell(bucket, positive) {
-  if (isShare()) return valueCell(positive || bucket.negativeShare === null ? null : formatNegative(bucket.negativeShare));
-  return countCell(bucket.count);
+/* J-142: значение шага по выбранной динамике; урон — доля негатива шага × разрыв VOC шага */
+export function stepValue(bucket, positive, gap, metric = selectedDynamics) {
+  if (metric === 'count') return bucket.count || null;
+  /* J-150: в режиме «Урон и жалобы» значение шага для подсветки и сравнения — урон */
+  if (metric === 'both') return stepValue(bucket, positive, gap, 'damage');
+  if (positive || bucket.negativeShare === null) return null;
+  return metric === 'share' ? bucket.negativeShare : bucket.negativeShare * gap;
 }
-const valueShare = (found) => (found ? `${found.value} · ${formatShare(found.share)}` : '—');
+const stepText = (value, metric = selectedDynamics) => {
+  if (value === null) return null;
+  if (metric === 'count') return formatCount(value);
+  return metric === 'share' ? formatNegative(value) : formatImpact(-roundImpact(value));
+};
+/* J-142: шаг подсвечен тоном негатива по силе: чем больше жалоб, доли или урона, тем краснее — как карта антидрайверов */
+function bucketCell(bucket, positive, gap, heatMax) {
+  const value = stepValue(bucket, positive, gap);
+  let cell;
+  if (selectedDynamics === 'both') {
+    /* J-150: урон крупно, жалобы шага под ним тише; у похвалы урона нет — только жалобы */
+    const damage = stepText(value, 'damage');
+    const count = bucket.count ? formatCount(bucket.count) : null;
+    if (damage === null && count === null) cell = valueCell(null, 'problem-table__count problem-table__step');
+    else {
+      cell = element('td', 'problem-table__count problem-table__step problem-table__step--both');
+      cell.append(element('span', damage === null ? 'problem-table__step-main problem-table__none' : 'problem-table__step-main', damage ?? '—'),
+        element('small', 'problem-table__step-sub', count === null ? 'нет жалоб' : complaints(bucket.count)));
+    }
+  } else cell = valueCell(stepText(value), 'problem-table__count problem-table__step');
+  if (value !== null && heatMax > 0) cell.style.setProperty('--step-heat', `${Math.round(Math.min(1, value / heatMax) * 100)}%`);
+  return cell;
+}
 
 /* J-120: частая версия — номер и сектор её доли среди жалоб проблемы; процент — в подсказке */
 function versionCell(found, positive = false) {
@@ -225,7 +288,8 @@ function problemRow(item, { columns, selected, onSelect, base }) {
   button.setAttribute('aria-pressed', String(selected));
   button.setAttribute('aria-controls', FEED_ID);
   const few = item.count < FEW_COMPLAINTS;
-  const shareText = isShare() && item.negativeShare !== null ? `, доля негатива ${formatNegative(item.negativeShare)}${few ? ', мало жалоб' : ''}` : '';
+  const damage = item.negativeShare === null || !base ? null : item.negativeShare * base.gap;
+  const shareText = damage === null ? '' : `, урон ${formatImpact(-roundImpact(damage))}`;
   /* J-132: значения нет в прошлом периоде — «было —» без стрелки, а не «было 0» с ростом */
   const absent = item.previousCount === 0;
   const was = !Number.isFinite(item.previousCount) ? '' : absent ? ', в прошлом периоде не было' : `, было ${formatCount(item.previousCount)}`;
@@ -243,26 +307,33 @@ function problemRow(item, { columns, selected, onSelect, base }) {
     frequency.append(previous);
   }
   total.append(totalBody);
+  /* J-136: без сравнения треугольник невидим, но место за ним остаётся — доли строк стоят в одну колонку */
+  const arrowless = absent ? 'delta--no-arrow' : undefined;
   totalBody.append(frequency, delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone, caption: absent ? 'в прошлом периоде не было' : trend.label,
-    plain: true, triangle: true, arrow: !absent }));
+    plain: true, triangle: true, className: arrowless }));
 
   const bySegment = new Map(item.segments.map(({ code, count }) => [segmentKey(code), count]));
   row.append(head, textCell(item.group ?? '—', 'problem-table__text problem-table__group-name'), total);
-  if (isShare()) {
-    if (item.negativeShare === null) row.append(valueCell(null, 'problem-table__count problem-table__share'));
-    else {
-      /* J-129: при малом числе жалоб доля неустойчива — тихая подпись рядом, значение остаётся */
-      const cell = element('td', 'problem-table__count problem-table__share');
-      cell.append(element('span', null, formatNegative(item.negativeShare)));
-      if (few) cell.append(element('small', 'problem-table__few', 'мало жалоб'));
-      cell.title = [pointsCaption(item.negativeShare, base), few ? `меньше ${FEW_COMPLAINTS} жалоб — доля неустойчива` : ''].filter(Boolean).join('. ');
-      row.append(cell);
-    }
-  }
-  row.append(...item.buckets.map((bucket) => bucketCell(bucket, item.positive)));
+  /*
+    J-139, J-142: урон за период — в пунктах VOC со знаком минус, как у антидрайверов; доля негатива — в подсказке.
+    J-129: при малом числе жалоб доля неустойчива — предупреждение в подсказке, подписи нет (J-136)
+  */
+  const damageCell = valueCell(damage === null ? null : formatImpact(-roundImpact(damage)), 'problem-table__count problem-table__damage');
+  if (damage !== null) damageCell.title = [`Доля негатива ${formatNegative(item.negativeShare)}`, pointsCaption(item.negativeShare, base),
+    few ? `меньше ${FEW_COMPLAINTS} жалоб — доля неустойчива` : ''].filter(Boolean).join('. ');
+  row.append(damageCell);
   row.append(...columns.segments.map((code) => countCell(bySegment.get(code))));
   if (columns.os) row.append(countCell(item.os.ios), countCell(item.os.and), versionCell(item.version, item.positive));
-  row.append(textCell(valueShare(item.trigger)), textCell(item.peak.label, `problem-table__peak problem-table__peak--${item.peak.kind}`));
+  /* J-140: «Когда чаще» — до двух закономерностей; во сколько раз доля жалоб выше обычной — в подсказке */
+  const peak = textCell(item.peak.label, `problem-table__peak problem-table__peak--${item.peak.kind}`);
+  if (item.peak.title) peak.querySelector('span').title = `${item.peak.label}. ${item.peak.title}`;
+  row.append(peak);
+  /* J-142: динамика — после итога за период, правой частью таблицы */
+  item.buckets.forEach((bucket, index) => {
+    const cell = bucketCell(bucket, item.positive, columns.bucketGaps[index], columns.heatMax);
+    if (index === 0) cell.classList.add('problem-table__step--first');
+    row.append(cell);
+  });
   row.addEventListener('click', onSelect);
   return row;
 }
@@ -277,14 +348,35 @@ function tableHead(context, columns) {
     return cell;
   };
   const { groupHead, groupTitle, nameHead, nameTitle } = grouping();
+  /* J-142: строка над шапкой — две части таблицы: итог «За период» и «Динамика»; разделитель — у первого шага */
+  const parts = element('tr', 'problem-table__parts');
+  const part = (text, span, className) => {
+    const cell = element('th', `problem-table__part${className ? ` ${className}` : ''}`, text);
+    cell.setAttribute('scope', 'colgroup');
+    cell.colSpan = span;
+    return cell;
+  };
+  const summarySpan = 2 + 2 + columns.segments.length + (columns.os ? 3 : 0) + 1;
+  parts.append(part('', 2, 'problem-table__part--lead'), part('За период', summarySpan - 2),
+    part(`Динамика · ${DYNAMICS[selectedDynamics].label.toLowerCase()} ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}`, columns.buckets.length, 'problem-table__part--steps'));
+  head.append(parts);
   row.append(th(nameHead, nameTitle), th(groupHead, groupTitle));
-  row.append(th('Жалоб', 'Жалоб за период, было — за прошлый; доля — от кейсов с обратной связью, где проблема выявлена: без недозвонов, «без категории» и «Невозможно выделить проблему»'));
-  if (isShare()) row.append(th('Доля негатива', SHARE_TITLE));
-  for (const bucket of columns.buckets) row.append(th(headCaption(bucket), `${isShare() ? 'Доля негатива' : 'Жалоб'} за ${bucketCaption(bucket)}`));
+  /* J-139: «было» — за какой период, прямо в шапке колонки: число без даты читали как непонятное */
+  const was = columns.previousPeriod ? `было — ${formatInterval(columns.previousPeriod)}` : null;
+  const total = th('Жалоб', `Жалоб за период${was ? `; ${was}` : ''}; доля — от кейсов с обратной связью, где проблема выявлена: без недозвонов, «без категории» и «Невозможно выделить проблему»`);
+  if (was) total.append(element('small', 'problem-table__head-note', was));
+  row.append(total);
+  const coverage = columns.coverage === null ? '' : `. Размечено ${formatNegative(columns.coverage)} оценок 1–4`;
+  row.append(th('Урон', `${DAMAGE_TITLE}${coverage}`));
   for (const code of columns.segments) row.append(th(code, context.label('segment', code)));
   if (columns.os) row.append(th('iOS'), th('Android'), th('Частая версия', 'Версия приложения, у которой больше всего жалоб, и её доля'));
-  row.append(th('Частый триггер', 'Триггер, у которого больше всего жалоб, и его доля'),
-    th('Когда чаще', `Доля жалоб в день недели против среза: от ${PEAK_RULE.minComplaints} жалоб, перекос от ${formatNumber(PEAK_RULE.ratio, 1)} раза`));
+  /* J-139: колонки «Частый триггер» нет — по просьбе заказчика */
+  row.append(th('Когда чаще', `Доля жалоб в день недели, часть месяца или конкретную дату против среза: от ${PEAK_RULE.minComplaints} жалоб, перекос от ${formatNumber(PEAK_RULE.ratio, 1)} раза, у даты — от ${formatNumber(PEAK_RULE.dateRatio, 1)} раза. Времени оценки в выгрузке нет`));
+  columns.buckets.forEach((bucket, index) => {
+    const cell = th(headCaption(bucket), `${DYNAMICS[selectedDynamics].of} за ${bucketCaption(bucket)}`);
+    if (index === 0) cell.classList.add('problem-table__step--first');
+    row.append(cell);
+  });
   head.append(row);
   return head;
 }
@@ -326,35 +418,6 @@ function sideGroups(cards) {
       name, items, rows, count: rows.size, positive: name === POSITIVE_GROUP,
       entry: { key: groupKey(name), name, group: null, isGroup: true, feed: [...feed.values()].sort(feedOrder) },
     }));
-}
-
-/*
-  J-128: список групп слева — «Все» и группы; число справа — жалобы или доля негатива по режиму; выбор — подложкой и
-  жирным (D-26). J-129: у «Все» в режиме доли — покрытие: какая часть оценок 1–4 размечена
-*/
-function sideList(groups, all, state, onSelect, base) {
-  const nav = element('nav', 'problem-groups');
-  nav.setAttribute('aria-label', grouping().groupTitle);
-  const button = (name, value, key) => {
-    const node = element('button', 'problem-groups__item');
-    node.type = 'button';
-    node.dataset.group = key ?? '';
-    const pressed = state.side === key;
-    node.setAttribute('aria-pressed', String(pressed));
-    node.setAttribute('aria-controls', FEED_ID);
-    node.append(element('span', 'problem-groups__name', name), element('span', 'problem-groups__value', value));
-    const unit = !isShare() ? '' : key === null ? ' негатива размечено' : ' негатива';
-    node.setAttribute('aria-label', `${name}: ${value}${unit}. ${key === null ? 'Показать все' : 'Показать значения и комментарии группы'}`);
-    if (isShare()) node.title = key === null ? 'Размечено оценок 1–4: чем меньше, тем грубее растягивание на весь негатив' : SHARE_TITLE;
-    node.addEventListener('click', () => onSelect(key));
-    return node;
-  };
-  const shareOf = (group) => (group.positive || !base ? null : negativeShare([...group.rows], base));
-  const shown = (count, share) => (isShare() ? (share === null ? '—' : formatNegative(share)) : formatCount(count));
-  const coverage = base?.coverage ?? null;
-  nav.append(button(grouping().all, isShare() ? (coverage === null ? '—' : `${formatNegative(coverage)} разм.`) : formatCount(all.count), null));
-  for (const group of groups) nav.append(button(group.name, shown(group.count, shareOf(group)), group.name));
-  return nav;
 }
 
 function moreButton(className, text, onClick, ariaLabel) {
@@ -419,7 +482,7 @@ function skeleton() {
   table.append(body);
   const column = element('div', 'verbatim-problems__list');
   column.append(table);
-  content.append(element('nav', 'problem-groups'), column, feed);
+  content.append(column, feed);
   return content;
 }
 
@@ -431,6 +494,8 @@ function unavailable(message, detail) {
 }
 
 export function renderVerbatimCards(block, context) {
+  /* J-146: перерисовка (переключатели, выбор) не сбрасывает горизонтальную прокрутку таблицы */
+  const scrolledLeft = block.element?.querySelector?.('.problem-table-scroll')?.scrollLeft ?? 0;
   const state = viewState(block, context);
   block.setHead();
   const driver = normalizeDriver(context.state.driver);
@@ -438,7 +503,7 @@ export function renderVerbatimCards(block, context) {
   const current = driverRows(context.slice, driver, context.reference);
   /* У ячейки свой интервал: прошлого периода для сравнения доли у неё нет */
   const previous = driver?.from ? [] : driverRows(context.previousSlice, driver, context.reference);
-  const controls = () => [driverChip(context), cutTabs(block, context), metricTabs(block, context), scaleTabs(block, context)].filter(Boolean);
+  const controls = () => [driverChip(context), cutTabs(block, context), dynamicsTabs(block, context), scaleTabs(block, context)].filter(Boolean);
   const head = (extra = {}) => block.setHead({ controls: controls(), ...extra });
   if (current.length === 0) {
     head();
@@ -469,28 +534,32 @@ export function renderVerbatimCards(block, context) {
     return;
   }
 
+  /* J-139: группа строки — её место в сортировке по группам; «Позитив» и «Без ФО» / «Без группы» — после жалоб (J-123) */
   const groups = sideGroups(cards);
-  if (state.side !== null && !groups.some(({ name }) => name === state.side)) state.side = null;
-  const complaintCards = cards.filter((item) => !item.positive);
-  const all = { count: new Set(complaintCards.flatMap((item) => item.rows)).size };
+  const groupRank = new Map(groups.map(({ name }, index) => [name, index]));
+  const byGroup = (left, right) => (groupRank.get(left.group) ?? 0) - (groupRank.get(right.group) ?? 0);
   const base = cards.negative?.base ?? null;
-  /* «Все» — жалобы без похвалы: позитив виден, только когда выбрана его группа (J-123) */
-  const listed = () => (state.side === null ? complaintCards : groups.find(({ name }) => name === state.side).items);
-  const items = () => listed().filter((item) => matchesProblemQuery(item, problemQuery));
-  const groupOf = () => groups.find(({ name }) => name === state.side) ?? null;
+  /* J-142: порядок — по главной метрике разреза: у ДКО — по урону, у ФО и проблематики — по жалобам */
+  const damageOf = (item) => (item.negativeShare === null || !base ? -1 : item.negativeShare * base.gap);
+  const complaintCards = cards.filter((item) => !item.positive);
+  if (selectedCut === 'categoryPair') complaintCards.sort((left, right) => damageOf(right) - damageOf(left) || right.count - left.count);
+  const praise = cards.filter((item) => item.positive);
+  /* Похвала — после жалоб: без списка групп слева иначе её не найти */
+  const ordered = () => (selectedOrder === 'group'
+    ? [...complaintCards].sort(byGroup).concat(praise)
+    : complaintCards.concat(praise));
+  const items = () => ordered().filter((item) => matchesProblemQuery(item, problemQuery));
   const visible = () => items().slice(0, state.shown);
-  const byKey = (key) => cards.find((item) => item.key === key) ?? groups.find(({ entry }) => entry.key === key)?.entry ?? null;
-  /* Выбор остаётся видимым: без группы — первое значение; в группе без выбранного значения — лента всей группы */
+  const byKey = (key) => cards.find((item) => item.key === key) ?? null;
+  /* Выбор остаётся видимым: иначе — первое показанное значение */
   const keepSelection = () => {
     if (visible().some(({ key }) => key === state.selected)) return;
-    if (groupOf() && state.selected === groupOf().entry.key) return;
-    state.selected = groupOf() ? groupOf().entry.key : visible()[0]?.key ?? null;
+    state.selected = visible()[0]?.key ?? null;
     state.feedShown = FEED_PAGE;
   };
   keepSelection();
 
   const content = element('div', 'verbatim-problems');
-  const sideSlot = element('div', 'verbatim-problems__groups');
   const column = element('div', 'verbatim-problems__list');
   const scroll = element('div', 'problem-table-scroll');
   const table = element('table', 'problem-table');
@@ -498,7 +567,13 @@ export function renderVerbatimCards(block, context) {
     segments: segmentColumns(cards),
     os: context.state.channel === CHANNEL_WITH_OS,
     buckets,
+    previousPeriod: previous.length ? context.previousPeriod ?? null : null,
+    coverage: base?.coverage ?? null,
+    bucketGaps: buckets.map((_, index) => cards.negative?.buckets?.[index]?.gap ?? 0),
   };
+  /* Шкала подсветки шагов — по всем жалобам списка, а не по показанным: «Показать ещё» цвета не меняет */
+  columns.heatMax = Math.max(0, ...complaintCards.flatMap((item) => item.buckets
+    .map((bucket, index) => stepValue(bucket, false, columns.bucketGaps[index]) ?? 0)));
   const body = element('tbody');
   table.append(tableHead(context, columns), body);
   scroll.append(table);
@@ -511,27 +586,13 @@ export function renderVerbatimCards(block, context) {
   };
   const buttonOf = (key) => [...body.querySelectorAll('.problem-table__name')].find((node) => node.dataset.problemKey === key);
 
-  /* Повторный клик по выбранному значению внутри группы возвращает ленту всей группы */
   const select = (item) => {
-    if (state.selected === item.key) {
-      if (!groupOf()) return;
-      state.selected = groupOf().entry.key;
-    } else state.selected = item.key;
+    if (state.selected === item.key) return;
+    state.selected = item.key;
     state.feedShown = FEED_PAGE;
     showFeed();
     paint(item.key);
   };
-  const selectGroup = (name) => {
-    state.side = state.side === name ? null : name;
-    state.shown = PROBLEM_PAGE;
-    state.selected = null;
-    keepSelection();
-    showFeed();
-    paintSide();
-    paint();
-    [...sideSlot.querySelectorAll('.problem-groups__item')].find((node) => node.dataset.group === (state.side ?? ''))?.focus();
-  };
-  const paintSide = () => sideSlot.replaceChildren(sideList(groups, all, state, selectGroup, base));
 
   const paint = (focusKey = null) => {
     body.replaceChildren(...visible().map((item) => problemRow(item, {
@@ -540,7 +601,7 @@ export function renderVerbatimCards(block, context) {
     if (!visible().length) {
       const row = element('tr');
       const cell = element('td', 'problem-table__empty', 'Нет проблем по поиску');
-      cell.colSpan = table.children[0]?.children[0]?.children.length ?? 1;
+      cell.colSpan = table.children[0]?.children.at(-1)?.children.length ?? 1;
       row.append(cell);
       body.append(row);
     }
@@ -566,9 +627,8 @@ export function renderVerbatimCards(block, context) {
     }
   };
   showFeed();
-  paintSide();
   paint();
-  /* J-130: поиск — над таблицей: сужает список значений, список групп слева и лента остаются */
+  /* J-130: поиск — над таблицей: сужает список значений по названию и группе, лента остаётся */
   const search = element('label', 'verbatim-search problem-search');
   search.append(element('span', 'visually-hidden', 'Поиск по проблематике'));
   const input = element('input', 'verbatim-search__input');
@@ -584,8 +644,43 @@ export function renderVerbatimCards(block, context) {
     paint();
   });
   search.append(input);
-  column.append(search, scroll, buttons);
-  content.append(sideSlot, column, feedSlot);
-  head({ ai: true });
+  /*
+    J-136: разрез, числа и шаг — в строке поиска, а не в шапке блока: лента справа начинается от шапки и занимает всю
+    высоту. Кнопка, которая прячет ленту и отдаёт её место таблице, — в шапке над лентой
+  */
+  const toolbar = element('div', 'problem-toolbar');
+  /* J-146, J-148: кнопка ленты — на линии раздела таблицы и ленты, общий компонент с календарём событий */
+  const toggle = sideToggle({
+    label: 'Отзывы',
+    controls: FEED_ID,
+    isHidden: () => feedHidden,
+    onToggle: () => {
+      feedHidden = !feedHidden;
+      content.classList.toggle('verbatim-problems--no-feed', feedHidden);
+      content.classList.toggle('side-toggle-host--collapsed', feedHidden);
+      feedSlot.hidden = feedHidden;
+    },
+  });
+  toolbar.append(search, cutTabs(block, context), orderTabs(block, context), dynamicsTabs(block, context), scaleTabs(block, context));
+  column.append(toolbar, scroll, buttons);
+  if (feedHidden) {
+    content.classList.add('verbatim-problems--no-feed', 'side-toggle-host--collapsed');
+    feedSlot.hidden = true;
+  }
+  content.append(column, feedSlot, toggle);
+  /* J-147: метки «Сделано с AI» у «Топ проблем» пока нет — по просьбе заказчика; лента отзывов начинается от заголовка */
+  head({ controls: [driverChip(context)].filter(Boolean) });
   block.setContent(content);
+  const tableScroll = block.element?.querySelector?.('.problem-table-scroll');
+  if (!tableScroll) return;
+  tableScroll.scrollLeft = scrolledLeft;
+  if (revealSteps) {
+    revealSteps = false;
+    /* Первый шаг — сразу за липкой колонкой названий; если шаги и так видны, прокрутка не меняется */
+    const first = tableScroll.querySelector('.problem-table__step--first');
+    const sticky = tableScroll.querySelector('.problem-table__problem')?.offsetWidth ?? 0;
+    if (first && first.offsetLeft - tableScroll.scrollLeft > tableScroll.clientWidth - first.offsetWidth * 2) {
+      tableScroll.scrollTo?.({ left: Math.max(0, first.offsetLeft - sticky), behavior: 'smooth' });
+    }
+  }
 }

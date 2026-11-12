@@ -89,6 +89,8 @@ export function antidriverSheets(context, heatmap, { cut, cutKey, scale, rowTitl
     matrix('VOC', heatmap, label, (cell) => roundVoc(cell.voc), rowTitle),
     matrix('Оценки', heatmap, label, (cell) => cell.mentions, rowTitle),
     matrix('Урон', heatmap, label, (cell) => (cell.voc === null ? null : roundImpact(cell.damage)), rowTitle),
+    /* J-135: VOC интервала минус VOC без оценок с элементом; пусто — элемента нет или без него оценок не остаётся */
+    matrix('Влияние', heatmap, label, (cell) => (cell.influence === null || cell.influence === undefined ? null : roundImpact(cell.influence)), rowTitle),
   ];
 }
 

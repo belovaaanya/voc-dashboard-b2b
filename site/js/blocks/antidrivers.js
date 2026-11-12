@@ -3,6 +3,7 @@ import { antidriverSheets, downloadAction, exportFileName } from '../export.js';
 import {
   buildHeatmap,
   HIGHLIGHT_DAMAGE,
+  HIGHLIGHT_INFLUENCE,
   HIGHLIGHT_PLAN,
   highlightFor,
   highlightHeatmap,
@@ -32,10 +33,6 @@ const DIMENSION_KEYS = ['trigger', 'product'];
 let selectedAntidriverDimension = DIMENSION_KEYS[0];
 let selectedHeatmapHighlight = HIGHLIGHT_PLAN;
 let selectedHeatmapScale = null;
-/* J-112: как разрез, живут до закрытия страницы и в URL не пишутся. J-128: по умолчанию — обе платформы */
-export const BOTH_OS = 'both';
-let selectedVersionOs = BOTH_OS;
-let selectedVersionCollapse = false;
 const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
 
 const PAGE_SIZE = 10;
@@ -159,45 +156,18 @@ function pageFor(block, context, variant) {
   return page;
 }
 
-const HIGHLIGHT_LABELS = {
-  [HIGHLIGHT_PLAN]: 'План',
-  [HIGHLIGHT_DAMAGE]: 'Урон',
+/* J-135: у «Урона» — красный треугольник вниз, у «Влияния» — зелёный вверх и красный вниз: значки повторяют цвета карты */
+const HIGHLIGHT_OPTIONS = {
+  [HIGHLIGHT_PLAN]: { label: 'План' },
+  [HIGHLIGHT_DAMAGE]: { label: 'Урон', icons: [{ name: 'triangle-down', tone: 'negative' }] },
+  [HIGHLIGHT_INFLUENCE]: {
+    label: 'Влияние',
+    title: 'Как изменится VOC без оценок с элементом',
+    icons: [{ name: 'triangle-up', tone: 'positive' }, { name: 'triangle-down', tone: 'negative' }],
+  },
 };
 
 const isVersionCut = () => selectedAntidriverDimension === VERSION_CUT.key;
-
-const COLLAPSE_LABELS = { full: 'Все версии', collapsed: 'Без последней цифры' };
-const collapseValue = () => (selectedVersionCollapse ? 'collapsed' : 'full');
-
-/*
-  Переключатели разреза версий. J-128: «iOS и Android» — обе платформы списком, у строки подписана её платформа,
-  одинаковые номера разных платформ остаются разными строками; фильтр шапки оставляет только свои ОС
-*/
-function versionControls(choices, os, rerender) {
-  return [
-    segmented({
-      label: 'Платформа версий',
-      options: choices.map((value) => ({ value, label: value === BOTH_OS ? 'iOS и Android' : osName(value) })),
-      selected: os,
-      onSelect: (value) => {
-        selectedVersionOs = value;
-        rerender();
-      },
-    }),
-    segmented({
-      label: 'Схлопывание версий',
-      options: [
-        { value: 'full', label: COLLAPSE_LABELS.full },
-        { value: 'collapsed', label: COLLAPSE_LABELS.collapsed, title: '12.3.0 и 12.3.1 — одной строкой 12.3' },
-      ],
-      selected: collapseValue(),
-      onSelect: (value) => {
-        selectedVersionCollapse = value === 'collapsed';
-        rerender();
-      },
-    }),
-  ];
-}
 
 /* J-117: гранулярность — справа в шапке, как у динамики; разрез — в строке под шапкой рядом с режимом подсветки */
 function scaleTabs(context, rerender) {
@@ -232,7 +202,7 @@ function withCut(node) {
 }
 
 /* Отклонение режима подсветки — строкой подсказки, а не в ячейке: в ячейке только VOC (R-18) */
-function highlightCaption(highlight) {
+function highlightCaption(highlight, cell) {
   if (selectedHeatmapHighlight === HIGHLIGHT_PLAN) {
     if (highlight.value === null) return { line: 'Плана нет', spoken: 'плана нет' };
     const shown = formatDelta(roundDelta(highlight.value));
@@ -244,6 +214,13 @@ function highlightCaption(highlight) {
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE && highlight.value !== null) {
     const shown = formatImpact(highlight.value);
     return { line: `Урон ${shown}`, spoken: `урон ${shown}` };
+  }
+  if (selectedHeatmapHighlight === HIGHLIGHT_INFLUENCE) {
+    if (highlight.value === null) return { line: 'Влияние не считается: все оценки интервала с элементом', spoken: 'влияние не считается' };
+    const shown = formatImpact(highlight.value);
+    const without = `без элемента VOC ${formatVoc(cell.vocWithout)}`;
+    if (highlight.value === 0) return { line: `Влияние около нуля, ${without}`, spoken: `влияние около нуля, ${without}` };
+    return { line: `Влияние ${shown}, ${without}`, spoken: `влияние ${shown}, ${without}` };
   }
   return { line: null, spoken: null };
 }
@@ -264,7 +241,7 @@ const counted = (count, forms) => `${formatCount(count)} ${plural(count, forms)}
 
 function elementCellFacts(cell, highlight) {
   const value = formatVoc(cell.voc);
-  const caption = cell.voc === null ? { line: null, spoken: null } : highlightCaption(highlight);
+  const caption = cell.voc === null ? { line: null, spoken: null } : highlightCaption(highlight, cell);
   /* Оценка с упоминанием элемента считается один раз: группа дедуплицирована по voc_ccode (D-09) */
   const ratings = `${counted(cell.mentions, ['оценка', 'оценки', 'оценок'])} с упоминанием`;
   return { value, lines: [`VOC ${value}`, ratings, caption.line], spoken: [`VOC ${value}`, ratings, caption.spoken] };
@@ -275,7 +252,6 @@ const rowLabel = (context, key) => context.label(selectedAntidriverDimension, ke
 function pickOf(key, column = null) {
   return {
     cut: selectedAntidriverDimension, key,
-    ...(isVersionCut() && selectedVersionCollapse ? { collapsed: true } : {}),
     ...(column ? { from: column.from, to: column.to } : {}),
   };
 }
@@ -335,11 +311,21 @@ function sameCorridor(plans) {
 function heatmapLegend(items, note) {
   const legend = element('div', 'heatmap-legend');
   if (items.length) legend.append(legendList(items));
-  legend.append(element('p', 'heatmap-legend__note', bindShortWords(note)));
+  /* J-144: пояснение — одной строкой, полное — в подсказке: смена режима не меняет высоту и страница не прыгает */
+  const text = element('p', 'heatmap-legend__note', bindShortWords(note));
+  text.title = note;
+  legend.append(text);
   return legend;
 }
 
 function legendFor(columnPlans) {
+  if (selectedHeatmapHighlight === HIGHLIGHT_INFLUENCE) {
+    /* J-144: тянет вверх — драйвер, вниз — антидрайвер; «около нуля» не подписывается — серая ячейка понятна и так */
+    return heatmapLegend(
+      [legendItem('Драйвер', 'heat-good'), legendItem('Антидрайвер', 'heat-bad')],
+      'VOC интервала минус VOC без оценок с элементом; меньше 0,005 по модулю — серым',
+    );
+  }
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
     return heatmapLegend(
       [legendItem('Урон', 'heat-bad')],
@@ -358,18 +344,22 @@ function legendFor(columnPlans) {
   );
 }
 
-function heatmapView(context, heatmap, rerender, calibration, lead) {
+/*
+  J-149: карта — одна или несколько секций строк. У разреза «Версии» секции — платформы: подзаголовок «iOS» /
+  «Android», свои строки по частотности, своя подсветка и своё «Показать ещё»; колонки общие
+*/
+function heatmapView(context, sections, rerender, lead) {
   const view = element('div', 'antidriver-heatmap');
   view.id = 'antidrivers-heatmap';
-  const columnPlans = heatmap.columns.map(({ from, to }) =>
+  const { columns } = sections[0].heatmap;
+  const columnPlans = columns.map(({ from, to }) =>
     planForSlice(context.reference?.plan, { channel: context.state.channel, from, to, filters: context.state.filters }),
   );
-  const highlights = highlightHeatmap(heatmap, selectedHeatmapHighlight, columnPlans, calibration);
 
   const toolbar = element('div', 'heatmap-toolbar');
   const highlightTabs = segmented({
     label: 'Подсветка тепловой карты',
-    options: highlightModes(selectedAntidriverDimension).map((value) => ({ value, label: HIGHLIGHT_LABELS[value] })),
+    options: highlightModes(selectedAntidriverDimension).map((value) => ({ value, ...HIGHLIGHT_OPTIONS[value] })),
     selected: selectedHeatmapHighlight,
     onSelect: (value) => {
       selectedHeatmapHighlight = value;
@@ -402,16 +392,28 @@ function heatmapView(context, heatmap, rerender, calibration, lead) {
   const corner = element('th', 'heatmap__row-title');
   corner.append(element('span', 'visually-hidden', isVersionCut() ? 'Версия' : 'Элемент'));
   headRow.append(corner);
-  for (const column of heatmap.columns) {
+  for (const column of columns) {
     headRow.append(element('th', 'heatmap__date', formatDate(column.from)));
   }
   head.append(headRow);
 
   const body = element('tbody');
+  const span = columns.length + 1;
+  for (const section of sections) {
+  const { heatmap } = section;
+  const highlights = highlightHeatmap(heatmap, selectedHeatmapHighlight, columnPlans, section.calibration);
+  if (section.title) {
+    const tr = element('tr', 'heatmap__section');
+    const th = element('th', 'heatmap__section-title');
+    th.setAttribute('scope', 'rowgroup');
+    th.colSpan = span;
+    th.append(element('span', null, section.title), element('span', 'heatmap__section-count', section.caption));
+    tr.append(th);
+    body.append(tr);
+  }
   heatmap.rows.forEach((row, rowIndex) => {
     const driver = normalizeDriver(context.state.driver);
-    const rowPicked = Boolean(driver && driver.cut === selectedAntidriverDimension && driver.key === row.key
-      && Boolean(driver.collapsed) === (isVersionCut() && selectedVersionCollapse));
+    const rowPicked = Boolean(driver && driver.cut === selectedAntidriverDimension && driver.key === row.key);
     const tr = element('tr', rowPicked ? 'is-picked' : null);
     /* Подпись в одну строку с многоточием, полная — в подсказке; имя строки не меняется (R-47) */
     const title = element('th', 'heatmap__row-title');
@@ -421,10 +423,9 @@ function heatmapView(context, heatmap, rerender, calibration, lead) {
     const button = element('button', 'heatmap__row-pick');
     button.type = 'button';
     button.setAttribute('aria-pressed', String(wholeRow));
-    if (isVersionCut()) {
-      const { os, version } = splitVersionKey(row.key);
-      button.append(element('span', 'heatmap__os', os), withOverflowTitle(element('span', 'heatmap__row-label', version)));
-    } else button.append(withOverflowTitle(element('span', 'heatmap__row-label', rowLabel(context, row.key))));
+    /* J-149: платформа — в подзаголовке секции, у строки — номер версии */
+    if (isVersionCut()) button.append(withOverflowTitle(element('span', 'heatmap__row-label', splitVersionKey(row.key).version)));
+    else button.append(withOverflowTitle(element('span', 'heatmap__row-label', rowLabel(context, row.key))));
     button.setAttribute('aria-label', `${rowLabel(context, row.key)}. ${wholeRow ? 'Снять выбор' : 'Показать проблемы и комментарии'}`);
     button.dataset.pickKey = row.key;
     button.addEventListener('click', () => togglePick(context, pick, button));
@@ -437,6 +438,15 @@ function heatmapView(context, heatmap, rerender, calibration, lead) {
     });
     body.append(tr);
   });
+  if (section.actions) {
+    const tr = element('tr', 'heatmap__section-actions');
+    const td = element('td');
+    td.colSpan = span;
+    td.append(section.actions);
+    tr.append(td);
+    body.append(tr);
+  }
+  }
   table.append(head, body);
   scroll.append(table);
   const frame = element('div', 'heatmap-frame');
@@ -479,47 +489,74 @@ function noElements() {
   return state;
 }
 
-function paginatedView(block, context, heatmap, total, page, rerender, lead = []) {
-  const visible = { ...heatmap, rows: heatmap.rows.slice(0, page.limit) };
-  const view = heatmapView(context, visible, rerender, heatmap, lead);
+/* Кнопки «Показать ещё» и «Скрыть» порции строк; горизонтальная прокрутка карты сохраняется */
+function moreButtons(block, viewOf, { limit, total, setLimit, rerender, label = '', key = '' }) {
+  const buttons = element('div', 'heatmap-pagination__actions');
+  const keepScroll = (change, focus) => {
+    const scrollLeft = viewOf()?.querySelector('.heatmap-scroll')?.scrollLeft ?? 0;
+    change();
+    rerender();
+    const host = block.element;
+    const scroll = host?.querySelector('.heatmap-scroll');
+    if (scroll) scroll.scrollLeft = scrollLeft;
+    focus(host);
+  };
+  if (limit < total) {
+    const more = element('button', 'heatmap-more', 'Показать ещё');
+    more.type = 'button';
+    more.dataset.section = key;
+    more.setAttribute('aria-controls', 'antidrivers-heatmap');
+    if (label) more.setAttribute('aria-label', `Показать ещё версии ${label}`);
+    more.addEventListener('click', (event) => keepScroll(() => setLimit(limit + PAGE_SIZE), (host) => {
+      /* Клавиатура должна видеть новый фокус; указатель сохраняет позицию чтения добавленных строк. */
+      (host?.querySelector(`.heatmap-more[data-section="${key}"]`) ?? host?.querySelector('.heatmap-pagination__status'))?.focus({ preventScroll: event.detail !== 0 });
+    }));
+    buttons.append(more);
+  }
+  if (limit > PAGE_SIZE) {
+    const hide = element('button', 'heatmap-collapse', 'Скрыть');
+    hide.type = 'button';
+    hide.dataset.section = key;
+    hide.setAttribute('aria-controls', 'antidrivers-heatmap');
+    hide.setAttribute('aria-label', label ? `Скрыть дополнительные версии ${label}` : 'Скрыть дополнительные строки антидрайверов');
+    hide.addEventListener('click', () => keepScroll(() => setLimit(PAGE_SIZE), (host) => host?.querySelector(`.heatmap-more[data-section="${key}"]`)?.focus()));
+    buttons.append(hide);
+  }
+  return buttons;
+}
+
+/*
+  J-11: строки — порциями по десять. J-149: у версий — порции в каждой секции платформы, кнопки — строкой под секцией;
+  итог показанного — в подвале карты
+*/
+function paginatedView(block, context, parts, page, rerender, lead = []) {
+  const sectioned = parts.length > 1 || Boolean(parts[0].title);
+  page.limits ??= {};
+  const limitOf = (key) => page.limits[key] ?? page.limit;
+  let view = null;
+  const viewOf = () => view;
+  const sections = parts.map((part) => {
+    const actions = sectioned ? moreButtons(block, viewOf, { limit: limitOf(part.key), total: part.total, label: part.title, key: part.key, rerender,
+      setLimit: (limit) => { page.limits[part.key] = limit; } }) : null;
+    return {
+      ...part,
+      heatmap: { ...part.heatmap, rows: part.heatmap.rows.slice(0, limitOf(part.key)) },
+      calibration: part.heatmap,
+      /* Строка кнопок — сразу за строками своей секции */
+      actions: actions?.children.length ? actions : null,
+    };
+  });
+  view = heatmapView(context, sections, rerender, lead);
   const footer = element('div', 'heatmap-pagination');
-  const status = element('p', 'heatmap-pagination__status', `По частотности · Показано ${formatCount(visible.rows.length)} из ${formatCount(total)}`);
+  const shown = sections.map((section) => `${section.title ? `${section.title}: ` : ''}${formatCount(section.heatmap.rows.length)} из ${formatCount(section.total)}`);
+  const status = element('p', 'heatmap-pagination__status', `По частотности · ${sectioned ? shown.join(' · ') : `Показано ${shown[0]}`}`);
   status.setAttribute('role', 'status');
   status.setAttribute('tabindex', '-1');
   footer.append(status);
-  const buttons = element('div', 'heatmap-pagination__actions');
-  if (page.limit < total) {
-    const more = element('button', 'heatmap-more', 'Показать ещё');
-    more.type = 'button';
-    more.setAttribute('aria-controls', 'antidrivers-heatmap');
-    more.addEventListener('click', (event) => {
-      const scrollLeft = view.querySelector('.heatmap-scroll').scrollLeft;
-      page.limit += PAGE_SIZE;
-      rerender();
-      const host = block.element;
-      const scroll = host?.querySelector('.heatmap-scroll');
-      if (scroll) scroll.scrollLeft = scrollLeft;
-      /* Клавиатура должна видеть новый фокус; указатель сохраняет позицию чтения добавленных строк. */
-      (host?.querySelector('.heatmap-more') ?? host?.querySelector('.heatmap-pagination__status'))?.focus({ preventScroll: event.detail !== 0 });
-    });
-    buttons.append(more);
+  if (!sectioned) {
+    const buttons = moreButtons(block, viewOf, { limit: page.limit, total: parts[0].total, rerender, setLimit: (limit) => { page.limit = limit; } });
+    if (buttons.children.length) footer.append(buttons);
   }
-  if (page.limit > PAGE_SIZE) {
-    const hide = element('button', 'heatmap-collapse', 'Скрыть');
-    hide.type = 'button';
-    hide.setAttribute('aria-controls', 'antidrivers-heatmap');
-    hide.setAttribute('aria-label', 'Скрыть дополнительные строки антидрайверов');
-    hide.addEventListener('click', () => {
-      const scrollLeft = view.querySelector('.heatmap-scroll').scrollLeft;
-      page.limit = PAGE_SIZE;
-      rerender();
-      const scroll = block.element.querySelector('.heatmap-scroll');
-      if (scroll) scroll.scrollLeft = scrollLeft;
-      block.element.querySelector('.heatmap-more')?.focus();
-    });
-    buttons.append(hide);
-  }
-  if (buttons.children.length) footer.append(buttons);
   view.append(footer);
   return view;
 }
@@ -548,16 +585,12 @@ export function renderAntidrivers(block, context) {
       renderAntidrivers(block, context);
     },
   });
+  /* J-149: платформы — секциями; сузить до одной — фильтром «Опер. системы» шапки */
   const found = isVersionCut() ? versionOsChoices(viewContext.slice) : [];
-  const osChoices = found.length > 1 ? [BOTH_OS, ...found] : found;
-  /* Выбор не перезаписывается: снятый фильтр шапки возвращает прежнюю ОС */
-  const os = osChoices.includes(selectedVersionOs) ? selectedVersionOs : osChoices[0] ?? null;
-  const page = pageFor(block, context, isVersionCut() ? [os, selectedVersionCollapse] : null);
+  const page = pageFor(block, context, isVersionCut() ? found : null);
   const scale = selectedHeatmapScale ?? (recommendedScale(viewContext.period) === 'quarter' ? 'month' : recommendedScale(viewContext.period));
   const isVersion = isVersionCut();
-  const versionParameters = isVersion && os
-    ? [['ОС версий', os === BOTH_OS ? 'iOS и Android' : osName(os)], ['Версии', COLLAPSE_LABELS[collapseValue()]]]
-    : [];
+  const versionParameters = isVersion && found.length ? [['ОС версий', found.map(osName).join(', ')]] : [];
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
   const head = (heatmap = null) => block.setHead({
     ...(period ? { period } : {}),
@@ -579,25 +612,37 @@ export function renderAntidrivers(block, context) {
     return;
   }
   const rerender = () => renderAntidrivers(block, context);
-  if (isVersion && !os) {
+  if (isVersion && !found.length) {
     head();
     block.setContent(noVersionOs());
     return;
   }
-  /* J-112: у версий и частотность, и знаменатель урона — внутри выбранной ОС; J-128: у «iOS и Android» — внутри обеих */
-  const slice = isVersion ? viewContext.slice.filter((row) => (os === BOTH_OS ? versionOs(row) !== null : versionOs(row) === os)) : viewContext.slice;
   const project = isVersion
-    ? (row) => [versionRowKey(row, selectedVersionCollapse)]
+    ? (row) => [versionRowKey(row)]
     : (row) => dimension.values(row, viewContext.reference);
-  const ranked = frequentElements(slice, project, viewContext.label, dimension.key);
-  if (ranked.length === 0) {
+  /*
+    J-112, J-149: у версий секция на платформу — частотность, урон и влияние считаются внутри своей ОС: номера версий
+    платформ независимы, и знаменатель другой платформы их бы смешал. Остальные разрезы — одна секция без заголовка
+  */
+  const parts = (isVersion ? found : [null]).map((os) => {
+    const slice = os ? viewContext.slice.filter((row) => versionOs(row) === os) : viewContext.slice;
+    const ranked = frequentElements(slice, project, viewContext.label, dimension.key);
+    return {
+      key: os ?? '',
+      title: os ? osName(os) : null,
+      caption: os ? `${formatCount(ranked.length)} ${plural(ranked.length, ['версия', 'версии', 'версий'])}` : null,
+      total: ranked.length,
+      /* J-11: наиболее частотные элементы текущего периода, сначала десять. */
+      heatmap: buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key)),
+    };
+  }).filter(({ total }) => total > 0);
+  if (parts.length === 0) {
     head();
     block.setContent(withCut(noElements()));
     return;
   }
-
-  /* J-11: наиболее частотные элементы текущего периода, сначала десять. */
-  const heatmap = buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key));
+  /* Выгрузка — все строки всех секций, а не раскрытые; ключ строки версии несёт платформу */
+  const heatmap = { columns: parts[0].heatmap.columns, rows: parts.flatMap((part) => part.heatmap.rows) };
   head(heatmap);
-  block.setContent(paginatedView(block, viewContext, heatmap, ranked.length, page, rerender, isVersion ? versionControls(osChoices, os, rerender) : []));
+  block.setContent(paginatedView(block, viewContext, parts, page, rerender));
 }

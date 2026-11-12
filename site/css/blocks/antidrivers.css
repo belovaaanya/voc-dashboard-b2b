@@ -146,15 +146,21 @@
 /* J-74: пояснение уходит под пункты легенды своей строкой — между ними 4, как у связанной пары (ui-system §2): с нулём строки слипались */
 .heatmap-legend {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
+  min-width: 0;
 }
 
+/* J-144: пояснение в одну строку с многоточием — высота легенды одна во всех режимах, страница не прыгает */
 .heatmap-legend__note {
+  flex: 1 1 0;
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .heatmap-pagination {
@@ -356,4 +362,29 @@
   border-radius: var(--radius-tag);
   color: var(--color-text-tertiary);
   font: var(--type-axis);
+}
+
+
+/* J-149: секция платформы у разреза «Версии» — подзаголовок строкой во всю ширину карты, кнопки порции — под строками */
+.heatmap .heatmap__section-title {
+  position: sticky;
+  inset-inline-start: 0;
+  padding: var(--space-4) var(--space-2) var(--space-2);
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+  text-align: start;
+}
+
+.heatmap__section:first-child .heatmap__section-title {
+  padding-block-start: var(--space-1);
+}
+
+.heatmap__section-count {
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+}
+
+.heatmap__section-actions td {
+  padding-block: var(--space-2);
 }
