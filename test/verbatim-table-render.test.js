@@ -2,6 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { installFakeDocument } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
@@ -176,6 +177,9 @@ test('J-181 «Показать ещё» на последней порции п�
   more().dispatch('click');
   assert.equal(more(), null);
   assert.equal(view.content.querySelector('.verbatim-detail__paging').hidden, true, 'пустой ряд кнопок не держит отступ');
+  /* display:flex у ряда перебивает [hidden] браузера — нужно своё правило */
+  const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
+  assert.match(css, /\.verbatim-detail__paging\[hidden\]\s*\{[^}]*display:\s*none/);
   assert.equal(document.activeElement, status);
   assert.equal(status.getAttribute('tabindex'), '-1', 'счётчик принимает фокус, но не встаёт в порядок Tab');
 });

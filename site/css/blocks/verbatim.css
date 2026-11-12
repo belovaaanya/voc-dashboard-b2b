@@ -32,7 +32,8 @@
 }
 
 
-.verbatim-problems__feed[hidden] {
+.verbatim-problems__feed[hidden],
+.verbatim-detail__paging[hidden] {
   display: none;
 }
 
