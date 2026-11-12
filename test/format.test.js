@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { formatRatings, formatSigned, plural } from '../site/js/core/format.js';
+import { formatRatings, formatSigned, monthName, plural } from '../site/js/core/format.js';
 
 test('FMT-1 counts SHOULD agree with the noun in Russian', () => {
   const forms = ['оценка', 'оценки', 'оценок'];
@@ -20,4 +20,11 @@ test('J-180 общие подписи блоков экспортируются 
   for (const name of ['plural', 'formatRatings', 'formatDateRange', 'quoted']) assert.equal(typeof format[name], 'function', name);
   assert.equal(format.MONTHS.length, 12);
   assert.equal(format.MONTHS[0], 'янв');
+});
+
+test('J-182 monthName: месяц словом из месяца и дня, вне диапазона — прочерк', () => {
+  assert.equal(monthName('2026-05'), 'май');
+  assert.equal(monthName('2026-12-31'), 'декабрь');
+  assert.equal(monthName('2026-01-01'), 'январь');
+  assert.equal(monthName('2026-13'), '—');
 });

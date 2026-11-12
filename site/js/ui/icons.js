@@ -1,5 +1,6 @@
 /* Иконки интерфейса: линия цветом текста, сетка 16 — как контурные иконки макета (Figma 3204:2866) */
 
+import { plural } from '../core/format.js';
 import { element, svgNode } from './dom.js';
 
 const PATHS = {
@@ -56,6 +57,13 @@ export function icon(name, className = null) {
 
 /* Звезда в подписи («Доля 5★») — иконка: в подмножестве Manrope её нет; screen reader читает слово */
 export function withStars(text) {
-  return text.split('★').flatMap((part, index) => (index === 0 ? [part] : [icon('star', 'icon-inline'), element('span', 'visually-hidden', ' звёзд'), part]))
+  const parts = text.split('★');
+  return parts.flatMap((part, index) => (index === 0 ? [part] : [icon('star', 'icon-inline'), element('span', 'visually-hidden', ` ${starsWord(parts[index - 1])}`), part]))
     .filter((node) => node !== '');
+}
+
+/* Слово — по числу перед звездой, как у остальных подписей J-181: «1 звезда», «2 звезды», «5 звёзд» */
+function starsWord(before) {
+  const count = before.match(/(\d+)\s*$/)?.[1];
+  return count === undefined ? 'звёзд' : plural(Number(count), ['звезда', 'звезды', 'звёзд']);
 }

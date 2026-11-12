@@ -116,6 +116,13 @@ export function formatDate(iso) {
 }
 
 export const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const MONTHS_FULL = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+
+/** Месяц словом в именительном падеже: `2026-05` и `2026-05-31` — «май». */
+export function monthName(iso) {
+  const month = Number(String(iso).slice(5, 7));
+  return MONTHS_FULL[month - 1] ?? '—';
+}
 
 /** Интервал тренда одной подписью: месяц — «май 26», квартал — «II кв. 26», неделя — «неделя с 04.05.26». */
 export function formatBucket(from, scale) {

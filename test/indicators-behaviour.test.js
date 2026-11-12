@@ -57,6 +57,14 @@ test('C-04 звезда — иконка, скрытая от screen reader, а 
   assert.match(read('site/js/blocks/distribution.js'), /node\.append\(\.\.\.withStars\(text\)\)/);
 });
 
+test('J-182 слово после звезды склоняется по числу перед ней', () => {
+  assert.equal(withStars('1★')[2].textContent, ' звезда');
+  assert.equal(withStars('Оценки 2★ и 4★')[2].textContent, ' звезды');
+  assert.equal(withStars('Оценки 2★ и 4★')[5].textContent, ' звезды');
+  assert.equal(withStars('Доля 11★')[2].textContent, ' звёзд');
+  assert.equal(withStars('★')[1].textContent, ' звёзд');
+});
+
 test('C-04 иконка декоративна: aria-hidden и вне порядка фокуса', () => {
   const arrow = icon('trend-up');
   assert.deepEqual([arrow.attributes['aria-hidden'], arrow.attributes.focusable], ['true', 'false']);

@@ -9,13 +9,13 @@ import { sparkline } from '../components/sparkline.js';
 import { buildDigest, buildRoles, buildTopic, defaultMonth, monthsOf } from '../core/digest.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { MONTHS, formatBucket, formatCount, formatImpact, formatShare, formatVoc, plural } from '../core/format.js';
+import { MONTHS, formatBucket, monthName, formatCount, formatImpact, formatShare, formatVoc, plural } from '../core/format.js';
 import { roundImpact, roundVoc } from '../core/round.js';
 import { DELTA_SHAPES, GROWTH, countNode, figureNode, leadNode, metaRowNode, planCaptionNode, planDotNode } from './metric-card.js';
 
-const MONTH_FULL = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 const monthIndex = (month) => Number(month.slice(5, 7)) - 1;
-export const monthTitle = (month) => `${MONTH_FULL[monthIndex(month)]} ${month.slice(0, 4)}`;
+export const monthTitle = (month) => `${capitalized(monthName(month))} ${month.slice(0, 4)}`;
+const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const monthShort = (month) => formatBucket(`${month}-01`, 'month');
 const percent = (share) => (share === null || share === undefined ? '—' : formatShare(share * 100));
 const vocText = (value) => (value === null ? '—' : formatVoc(roundVoc(value)));
@@ -211,7 +211,7 @@ export function renderDigestStability(block, context) {
   const [previous, current] = points.slice(-2).map(({ damage }) => (damage === null ? null : roundImpact(damage)));
   const shift = current === null || previous === null ? null : current - previous;
   block.setHead({ note: shift === null ? null : leadNode(shift, { shape: { round: roundImpact, format: formatImpact } }) });
-  const month = MONTH_FULL[monthIndex(digest.month)].toLowerCase();
+  const month = monthName(digest.month);
   const headline = shift === null ? 'Урон сбоев и технических проблем по месяцам'
     : shift > 0 ? `В ${month} — снижение негативного влияния стабильности на VOC`
       : shift < 0 ? `В ${month} — рост негативного влияния стабильности на VOC` : 'Влияние стабильности на VOC без изменений';
