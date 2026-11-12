@@ -36,6 +36,8 @@ test('new_block: заготовка demo проходит guard\'ы контра
     assert.match(readFileSync(join(copy, 'site/js/main.js'), 'utf8'), /^ {2}\{ id: 'demo', title: 'Демо', host: 'full', modifier: 'card--demo', render: renderDemo, page: 'feedback' \},$/m);
     assert.match(readFileSync(join(copy, 'site/index.html'), 'utf8'), /<link rel="stylesheet" href="css\/blocks\/demo\.css">\n[\s\S]*<link rel="modulepreload" href="js\/blocks\/demo\.js">/);
 
+    assert.match(readFileSync(join(copy, 'docs/ui-shell.md'), 'utf8'), /^\| `demo` \| `full` \| \[blocks-demo\]\(blocks-demo\.md\) \|$/m);
+
     const guards = run(copy, ['--test', ...GUARDS.map((name) => `test/${name}.test.js`), 'test/demo.test.js']);
     assert.equal(guards.status, 0, guards.stdout.split('\n').filter((line) => /^✖|Error|^\s+[+-] /.test(line)).join('\n'));
     assert.match(guards.stdout, /✔ demo: /, 'тест заготовки запускался');

@@ -251,6 +251,32 @@ Styrene A LC, заголовки блоков (`--type-title`) — Styrene B LC,
 Правка существующих строк не нужна: две ветки, добавившие разные блоки,
 расходятся разве что соседними строками `<link>`, и при слиянии остаются обе.
 
+#### Блоки реестра
+
+По строке на `id` из `BLOCKS`; `-N` — нумерованные слоты одной карточки. Таблицу
+с реестром сверяет `test/docs-coverage.test.js` в обе стороны.
+
+| `id` | `host` | Документ |
+| --- | --- | --- |
+| `voc-channel` | `metrics` | [blocks-metrics](blocks-metrics.md) |
+| `voc-segment-N` | `metrics` | [blocks-metrics](blocks-metrics.md) |
+| `plan-days` | `metrics` | [blocks-metrics](blocks-metrics.md) |
+| `share-low` | `metrics` | [blocks-metrics](blocks-metrics.md) |
+| `summary` | `rail-top` | [blocks-conclusion](blocks-conclusion.md) |
+| `distribution` | `rail-top` | [blocks-distribution](blocks-distribution.md) |
+| `dynamics` | `main` | [blocks-dynamics](blocks-dynamics.md) |
+| `antidrivers` | `drivers` | [blocks-antidrivers](blocks-antidrivers.md) |
+| `verbatim-cards` | `problems` | [blocks-verbatim](blocks-verbatim.md) |
+| `insights` | `rail-main` | [blocks-insights](blocks-insights.md) |
+| `verbatim-table` | `full` | [blocks-verbatim](blocks-verbatim.md) |
+| `digest-summary` | `digest-top` | [blocks-digest](blocks-digest.md) |
+| `digest-segment-N` | `digest-segments` | [blocks-digest](blocks-digest.md) |
+| `digest-dko` | `digest-dko` | [blocks-digest](blocks-digest.md) |
+| `digest-stability` | `digest-side` | [blocks-digest](blocks-digest.md) |
+| `digest-topic` | `digest-side` | [blocks-digest](blocks-digest.md) |
+| `roles` | `roles` | [blocks-digest](blocks-digest.md) |
+| `role-N` | `roles` | [blocks-digest](blocks-digest.md) |
+
 ### Объект контекста
 
 `main.js` строит контекст **один раз на отрисовку** и передаёт **ту же ссылку**

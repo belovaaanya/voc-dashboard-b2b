@@ -2,7 +2,7 @@
 /**
  * Заготовка нового блока, которая сразу проходит контракт и покрытие документацией:
  *   node tools/new_block.mjs <id> [--title "Название"] [--host <id колонки>]
- * Создаёт модуль, стили, документ и тест блока, подключает стили и строку реестра,
+ * Создаёт модуль, стили, документ и тест блока, подключает стили, строку реестра и её строку в ui-shell.md,
  * обновляет modulepreload и печатает шаблон строки журнала правок.
  */
 
@@ -132,10 +132,17 @@ writeFileSync(at('site/js/main.js'), [
   MAIN.slice(rowEnd),
 ].join(''));
 
+const SHELL_DOC = read('docs/ui-shell.md');
+const tableStart = SHELL_DOC.indexOf('#### Блоки реестра');
+const lastDocRow = [...SHELL_DOC.slice(tableStart).matchAll(/^\| `[\w-]+` \| `[\w-]+` \| .*\|\n/gm)].at(-1);
+if (tableStart === -1 || !lastDocRow) fail('нет таблицы «Блоки реестра» в docs/ui-shell.md');
+const docRowEnd = tableStart + lastDocRow.index + lastDocRow[0].length;
+writeFileSync(at('docs/ui-shell.md'), `${SHELL_DOC.slice(0, docRowEnd)}| \`${id}\` | \`${host}\` | [blocks-${id}](blocks-${id}.md) |\n${SHELL_DOC.slice(docRowEnd)}`);
+
 execFileSync(process.execPath, [at('tools/module_preload.mjs'), '--write'], { stdio: 'inherit' });
 
 const today = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-console.log(`Создано: ${Object.values(files).join(', ')}; изменены site/index.html и site/js/main.js.
+console.log(`Создано: ${Object.values(files).join(', ')}; изменены site/index.html, site/js/main.js и docs/ui-shell.md.
 Строка журнала правок — сверху таблицы docs/change-log.md, с новым J-id:
 
 | \`J-xx\` | ${today} | ${title} | Новый блок ${id} ([blocks-${id}](blocks-${id}.md)) | блока не было | ничего |`);

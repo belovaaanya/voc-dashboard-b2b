@@ -125,14 +125,16 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 описания валит `node --test`. Модуль `blocks/` назван в своём `docs/blocks-*.md`,
 модуль `components/` и `state/` — в таблице слоёв выше или в
 [ui-shell](ui-shell.md), поле контекста блока из `main.js` — строкой таблицы
-[контракта блока](ui-shell.md#объект-контекста).
+[контракта блока](ui-shell.md#объект-контекста), запись `BLOCKS` — строкой
+[«Блоков реестра»](ui-shell.md#блоки-реестра) и наоборот.
 
 ### Новый блок
 
 `node tools/new_block.mjs <id> [--title "Название"] [--host <колонка>]` создаёт
 `site/js/blocks/<id>.js` с `render(block, context)`, `site/css/blocks/<id>.css`
 и `<link>` на него в `index.html`, `docs/blocks-<id>.md`, `test/<id>.test.js`
-и строку реестра `BLOCKS` с импортом в `main.js`. Колонка по умолчанию —
+строку реестра `BLOCKS` с импортом в `main.js` и её строку в
+[«Блоках реестра»](ui-shell.md#блоки-реестра). Колонка по умолчанию —
 `full`; страница записи берётся из `page-view`, где лежит колонка. Затем
 скрипт обновляет `modulepreload` и печатает шаблон строки журнала правок.
 `test/new-block.test.js` запускает его в копии репозитория и прогоняет на
