@@ -573,7 +573,7 @@ function renderChart(block, context, scale, plan) {
   if (context.slice.length) chart.append(stage);
   else chart.append(stateText('detail', 'Нет оценок за выбранный период графика. Выберите другой период на таймлайне.'));
   /* Протягивание таймлайна показывает даты в выборе периода — в шапке группы, если период общий (J-40) */
-  const timeline = chartTimeline(context, { onPreview: (range) => (context.previewPeriod ?? block.previewPeriod)?.(range) });
+  const timeline = chartTimeline(context, { owner: block, onPreview: (range) => (context.previewPeriod ?? block.previewPeriod)?.(range) });
   chart.append(timeline.node);
   return { chart, model, draw: () => {
     if (context.slice.length) observeStage(stage, (size) => drawChart(block, context, stage, tooltip, model, size));

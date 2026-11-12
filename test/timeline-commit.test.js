@@ -63,11 +63,14 @@ test('J-181 удержанная стрелка двигает ручку и п�
   assert.equal(changes[0].focus, null, 'positive control: новый период сбрасывает выбранный день');
 });
 
-test('J-181 уход с ручки фиксирует шаги стрелками один раз', () => {
+const settled = () => new Promise((resolve) => { queueMicrotask(resolve); });
+
+test('J-181 уход с ручки фиксирует шаги стрелками один раз', async () => {
   const { handle, changes } = drawn();
   handle('to').dispatch('keydown', { key: 'ArrowLeft', shiftKey: true });
   handle('to').dispatch('blur');
   handle('to').dispatch('blur');
+  await settled();
   assert.equal(changes.length, 1, 'после commit шкала заменена — второй blur не пишет');
   assert.deepEqual(changes[0].local.dynamics, { preset: 'custom', from: '2026-05-05', to: '2026-05-13' });
 });
@@ -101,4 +104,36 @@ test('J-181 refocus после commit достаётся только шкале
   document.activeElement = document.body;
   const same = drawn({ preset: 'custom', from: '2026-05-05', to: '2026-05-19' });
   assert.equal(document.activeElement, same.handle('to'), 'positive control: шкала периода из commit получает фокус');
+});
+
+test('J-182 blur при удалении шкалы перерисовкой не пишет незафиксированный шаг стрелкой', async () => {
+  const { timeline, handle, changes } = drawn();
+  handle('to').dispatch('keydown', { key: 'ArrowLeft', shiftKey: true });
+  /* Chromium шлёт blur до удаления узла: в момент события ручка ещё в DOM */
+  handle('to').dispatch('blur');
+  timeline.node.remove();
+  await settled();
+  assert.deepEqual(changes, [], 'чужая перерисовка не фиксирует выбор');
+});
+
+test('J-182 refocus после commit — у своего блока: шкала другого блока фокус не забирает', () => {
+  const owner = {};
+  const other = {};
+  const draw = (period, who) => {
+    const context = { rows, period, state: STATE, select: () => ({ rows }), periodControl: { local: true }, setState: () => {} };
+    const timeline = chartTimeline(context, { owner: who });
+    document.body.append(timeline.node);
+    const stage = timeline.node.querySelector('.chart-timeline__stage');
+    Object.assign(stage, { clientWidth: 500, clientHeight: 64 });
+    timeline.draw();
+    return (edge) => stage.querySelector(`.chart-timeline__handle[data-edge="${edge}"]`);
+  };
+  const first = draw({ preset: 'custom', from: '2026-05-05', to: '2026-05-20' }, owner);
+  first('to').dispatch('keydown', { key: 'ArrowLeft' });
+  first('to').dispatch('keyup', { key: 'ArrowLeft' });
+  document.activeElement = document.body;
+  draw({ preset: 'custom', from: '2026-05-05', to: '2026-05-19' }, other);
+  assert.equal(document.activeElement, document.body, 'шкала другого блока');
+  const mine = draw({ preset: 'custom', from: '2026-05-05', to: '2026-05-19' }, owner);
+  assert.equal(document.activeElement, mine('to'), 'positive control: шкала своего блока получает фокус');
 });

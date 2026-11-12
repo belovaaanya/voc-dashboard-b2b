@@ -12,8 +12,9 @@ const PREVIEW_HEIGHT = 34;
 const HANDLE_WIDTH = 10;
 const SHIFT_STEP = 7;
 const STEP_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End']);
-/* Commit перерисовывает дашборд и с ним таймлайн: ручку, с которой шёл выбор, фокусирует уже новая шкала */
-let refocus = null;
+/* Commit перерисовывает дашборд и с ним таймлайн: ручку, с которой шёл выбор, фокусирует уже новая шкала того же блока */
+const refocusByOwner = new WeakMap();
+const DEFAULT_OWNER = {};
 
 const sameRange = (a, b) => a.from === b.from && a.to === b.to;
 const focusLost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
@@ -24,7 +25,7 @@ function emptyTimeline(node, caption) {
 }
 
 /* Обзор всегда берёт историю канала и фильтров, независимо от периода графика. */
-export function chartTimeline(context, { onPreview } = {}) {
+export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}) {
   const node = element('div', 'chart-timeline');
   const toolbar = element('div', 'chart-timeline__toolbar');
   const caption = element('span', 'chart-timeline__caption', 'Вся история · выделите период');
@@ -64,7 +65,7 @@ export function chartTimeline(context, { onPreview } = {}) {
       return;
     }
     settled = true;
-    refocus = focusEdge ? { edge: focusEdge, range: current } : null;
+    refocusByOwner.set(owner, focusEdge ? { edge: focusEdge, range: current } : null);
     context.setState(localChartPeriod(context.state, current));
   };
 
@@ -73,9 +74,10 @@ export function chartTimeline(context, { onPreview } = {}) {
     /* Repaint заменяет SVG/capture: незавершённый preview возвращаем к периоду расчёта. */
     cancelActiveDrag?.();
     /* Отложенный refocus не перехватывает фокус, ушедший на другой контрол, и не достаётся шкале другого периода */
+    const refocus = refocusByOwner.get(owner);
     const pending = refocus && focusLost() && sameRange(refocus.range, committed) ? refocus.edge : null;
     const focused = stage.contains(document.activeElement) ? document.activeElement.getAttribute('data-edge') : pending;
-    refocus = null;
+    refocusByOwner.delete(owner);
     const inner = Math.max(1, width - 2 * INSET);
     const x = (date) => INSET + (last ? dayIndex(date, bounds.from) / last * inner : inner / 2);
     const svg = svgNode('svg', 'chart-timeline__svg', {
@@ -96,7 +98,8 @@ export function chartTimeline(context, { onPreview } = {}) {
       handle.addEventListener('keyup', (event) => {
         if (STEP_KEYS.has(event.key)) commit(edge);
       });
-      handle.addEventListener('blur', () => commit());
+      /* Chromium шлёт blur и при удалении ручки, пока она ещё в DOM: перерисовка, а не уход с ручки, выбор не пишет */
+      handle.addEventListener('blur', () => queueMicrotask(() => stage.isConnected && commit()));
       svg.append(handle);
       return handle;
     });
