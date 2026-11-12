@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { FakeElement, installFakeDocument, readableText } from './fake-dom.js';
 
 installFakeDocument();
-const { LOADING, createBlock } = await import('../site/js/block.js');
+const { LOADING, createBlock } = await import('../site/js/shell/block.js');
 const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
 
 test('скелет загрузки: табы в шапке, таблица из десяти строк и лента тех же частей, скрытые от screen reader', () => {

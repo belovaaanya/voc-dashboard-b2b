@@ -1,7 +1,7 @@
-import { customPeriod, previousPeriod } from './period.js';
-import { dashboardRows } from './cashback.js';
-import { DIMENSIONS } from './dimensions.js';
-import { recentCache } from './recent.js';
+import { customPeriod, previousPeriod } from '../core/period.js';
+import { dashboardRows } from '../core/cashback.js';
+import { DIMENSIONS } from '../core/dimensions.js';
+import { recentCache } from '../core/recent.js';
 
 function matchesFilters(row, state, dimensions, reference) {
   for (const dimension of dimensions) {

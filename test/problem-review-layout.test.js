@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FakeElement, installFakeDocument, readableText } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
-import { createBlock } from '../site/js/block.js';
+import { createBlock } from '../site/js/shell/block.js';
 import * as problems from '../site/js/blocks/verbatim-cards.js';
 import { renderDistribution } from '../site/js/blocks/distribution.js';
 installFakeDocument();

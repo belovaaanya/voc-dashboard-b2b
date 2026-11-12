@@ -7,12 +7,12 @@
   Пункт раздела один — «VOC клиентский»: других страниц пока нет, пустые пункты не показываются.
 */
 
-import { bindShortWords, formatBuildTime, formatCount, formatDateRange } from './format.js';
-import { element } from './dom.js';
-import { icon } from './icons.js';
-import { SOURCE_FIXTURE } from './loader.js';
-import { methodologyItems } from './methodology.js';
-import { bindPopover } from './popover.js';
+import { bindShortWords, formatBuildTime, formatCount, formatDateRange } from '../core/format.js';
+import { element } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
+import { SOURCE_FIXTURE } from '../io/loader.js';
+import { methodologyItems } from '../core/methodology.js';
+import { bindPopover } from '../ui/popover.js';
 
 export const NAV_KEY = 'voc.nav';
 const COLLAPSED = 'collapsed';

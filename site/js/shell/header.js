@@ -6,19 +6,19 @@
   (D-01), подписи — через справочник с fallback на код (D-02).
 */
 
-import { bindShortWords, formatCount, formatDayRange } from './format.js';
+import { bindShortWords, formatCount, formatDayRange } from '../core/format.js';
 import { themeToggle } from './theme.js';
-import { toggleSelectedValue } from './controls.js';
-import { CHANNEL_DIMENSION } from './dimensions.js';
-import { element, withFullLabel, withOverflowTitle } from './dom.js';
-import { icon } from './icons.js';
-import { bindPopover } from './popover.js';
-import { periodPicker } from './components/period-picker.js';
-import { copyButton } from './components/copy-button.js';
+import { toggleSelectedValue } from '../state/controls.js';
+import { CHANNEL_DIMENSION } from '../core/dimensions.js';
+import { element, withFullLabel, withOverflowTitle } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
+import { bindPopover } from '../ui/popover.js';
+import { periodPicker } from '../components/period-picker.js';
+import { copyButton } from '../components/copy-button.js';
 import { dataImportControl, dataNoticeControl } from './data-import.js';
 import { appUpdateControl } from './app-update.js';
-import { segmented } from './components/segmented.js';
-import { triggerChoices } from './components/trigger-choices.js';
+import { segmented } from '../components/segmented.js';
+import { triggerChoices } from '../components/trigger-choices.js';
 
 /* J-26: дирекции скрыты в шапке; полный набор измерений расчётов сохраняется. */
 const HEADER_DIMENSIONS = ['segment', 'role', 'product', 'trigger', 'os'];

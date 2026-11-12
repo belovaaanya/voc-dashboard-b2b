@@ -13,8 +13,8 @@ import {
   earliestDate,
   isWorkingDay,
   latestDate,
-} from '../site/js/anomalies.js';
-import { customPeriod } from '../site/js/period.js';
+} from '../site/js/core/anomalies.js';
+import { customPeriod } from '../site/js/core/period.js';
 import { rating } from './helpers/ratings.js';
 
 const close = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-9, `${label}: ${actual} ≠ ${expected}`);

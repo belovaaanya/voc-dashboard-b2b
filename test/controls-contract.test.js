@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
-const HEADER = read('site/js/header.js');
+const HEADER = read('site/js/shell/header.js');
 /* Контролы шапки собраны из общих модулей: popover и выбор периода живут вне header.js */
-const CONTROLS = [HEADER, read('site/js/popover.js'), read('site/js/components/period-picker.js')].join('\n');
+const CONTROLS = [HEADER, read('site/js/ui/popover.js'), read('site/js/components/period-picker.js')].join('\n');
 const SHELL_CSS = read('site/css/shell.css');
 
 function accessibilityOffences(source) {

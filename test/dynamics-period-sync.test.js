@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDocument, FakeElement } from './fake-dom.js';
-import { createBlock } from '../site/js/block.js';
+import { createBlock } from '../site/js/shell/block.js';
 import { chartTimeline } from '../site/js/components/chart-timeline.js';
-import { formatDateRange } from '../site/js/format.js';
+import { formatDateRange } from '../site/js/core/format.js';
 installFakeDocument();globalThis.Node=FakeElement;
 const period={preset:'custom',from:'2026-05-05',to:'2026-05-20'};
 const bounds={from:'2026-05-01',to:'2026-05-31'};

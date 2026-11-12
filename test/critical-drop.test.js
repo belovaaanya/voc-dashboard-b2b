@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { markSample } from '../site/js/anomalies.js';
+import { markSample } from '../site/js/core/anomalies.js';
 import {
   CRITICAL_DROP_ALPHA, CRITICAL_DROP_MIN_WINDOW_RATINGS, CRITICAL_DROP_Z, dropTail, dropVerdicts,
   hasDropWindow,
-} from '../site/js/critical-drop.js';
+} from '../site/js/core/critical-drop.js';
 
 /* marks({ 5: 95, 4: 5 }) — день из 95 пятёрок и 5 четвёрок */
 const marks = (spec) => Object.entries(spec).flatMap(([mark, count]) => Array(count).fill(Number(mark)));

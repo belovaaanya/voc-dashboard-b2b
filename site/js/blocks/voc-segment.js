@@ -12,12 +12,12 @@
   другой сегмент становится нечем.
 */
 
-import { EMPTY } from '../block.js';
-import { appendAll, element } from '../dom.js';
-import { formatVoc } from '../format.js';
-import { voc, vocDelta } from '../metrics.js';
-import { withFilter } from '../url-state.js';
-import { planFor, planGlow } from '../plan.js';
+import { EMPTY } from '../shell/block.js';
+import { appendAll, element } from '../ui/dom.js';
+import { formatVoc } from '../core/format.js';
+import { voc, vocDelta } from '../core/metrics.js';
+import { withFilter } from '../state/url-state.js';
+import { planFor, planGlow } from '../core/plan.js';
 import { countNode, figureNode, leadNode, metaRowNode, sufficiencyNode, planDotNode } from './metric-card.js';
 
 const SEGMENT = 'segment';

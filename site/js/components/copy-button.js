@@ -4,8 +4,8 @@
   через пару секунд кнопка возвращается к исходной подписи
 */
 
-import { element } from '../dom.js';
-import { icon } from '../icons.js';
+import { element } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
 
 export const COPY_DONE = 'Скопировано';
 export const COPY_FAILED = 'Не удалось скопировать';

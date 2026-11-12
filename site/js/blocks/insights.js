@@ -2,13 +2,13 @@ import {
   VOC_METRIC,
   isWorkingDay,
   latestDate,
-} from '../anomalies.js';
-import { selectionDays } from '../chart-selection.js';
-import { EMPTY, stateText } from '../block.js';
-import { calendarAnomalies, hasEvaluatedSlice } from '../calendar-analysis.js';
-import { CRITICAL_DROP_MIN_WINDOW_RATINGS } from '../critical-drop.js';
-import { accidentColor } from '../incident-events.js';
-import { eventDetail, sameDetailEvent } from '../detail-event.js';
+} from '../core/anomalies.js';
+import { selectionDays } from '../state/chart-selection.js';
+import { EMPTY, stateText } from '../shell/block.js';
+import { calendarAnomalies, hasEvaluatedSlice } from '../core/calendar-analysis.js';
+import { CRITICAL_DROP_MIN_WINDOW_RATINGS } from '../core/critical-drop.js';
+import { accidentColor } from '../core/incident-events.js';
+import { eventDetail, sameDetailEvent } from '../state/detail-event.js';
 import {
   ANOMALY_EVENT,
   INCIDENT_EVENT,
@@ -19,20 +19,20 @@ import {
   eventType,
   sortEvents,
   workingDaysCaption,
-} from '../calendar.js';
+} from '../core/calendar.js';
 import { signTone } from '../components/delta.js';
 import { chipContent, focusChip } from '../components/focus-chip.js';
 import { statusDot } from '../components/status-dot.js';
 import { tag } from '../components/tag.js';
-import { element } from '../dom.js';
-import { icon } from '../icons.js';
-import { bindPopover } from '../popover.js';
-import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
-import { CRITICAL } from '../insights.js';
-import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
-import { roundDelta, roundFrequency, roundVoc } from '../round.js';
-import { DIMENSION_CAPTION } from '../dimensions.js';
-import { calendarEventsOf, eventSelectionContext, hasFilters, historyOf } from '../event-analysis.js';
+import { element } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
+import { bindPopover } from '../ui/popover.js';
+import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../core/format.js';
+import { CRITICAL } from '../core/insights.js';
+import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../core/plan.js';
+import { roundDelta, roundFrequency, roundVoc } from '../core/round.js';
+import { DIMENSION_CAPTION } from '../core/dimensions.js';
+import { calendarEventsOf, eventSelectionContext, hasFilters, historyOf } from '../state/event-analysis.js';
 
 const NBSP = ' ';
 

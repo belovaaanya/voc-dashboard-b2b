@@ -6,10 +6,10 @@
   в grayscale (D-26).
 */
 
-import { element, withFullLabel } from './dom.js';
-import { bindShortWords, formatDateRange } from './format.js';
-import { icon, withStars } from './icons.js';
-import { periodPicker } from './components/period-picker.js';
+import { element, withFullLabel } from '../ui/dom.js';
+import { bindShortWords, formatDateRange } from '../core/format.js';
+import { icon, withStars } from '../ui/icons.js';
+import { periodPicker } from '../components/period-picker.js';
 
 export const LOADING = 'loading';
 export const EMPTY = 'empty';

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { eventsOfFocus } from '../site/js/blocks/insights.js';
-import { eventSelectionContext } from '../site/js/event-analysis.js';
+import { eventSelectionContext } from '../site/js/state/event-analysis.js';
 test('несколько дней находят одиночные события и пересекающиеся серии без дублей',()=>{
  const events=[{date:'2026-09-01',days:['2026-09-01']},{date:'2026-09-07',from:'2026-09-05',days:['2026-09-05','2026-09-07']},{date:'2026-09-08',days:['2026-09-08']}];
  assert.deepEqual(eventsOfFocus(events,['2026-09-05','2026-09-07']).map(({index})=>index),[1]);
@@ -25,7 +25,7 @@ test('пустая история оставляет доступный тайм
 
 test('пустая выгрузка с days в URL не запускает анализ событий с пустой датой', async()=>{
  const { installFakeDocument, readableText }=await import('./fake-dom.js');installFakeDocument();
- const { createBlock }=await import('../site/js/block.js');
+ const { createBlock }=await import('../site/js/shell/block.js');
  const { renderInsights }=await import('../site/js/blocks/insights.js');
  const block=createBlock({title:'Календарь событий'});
  renderInsights(block,{rows:[],slice:[],state:{days:['2026-09-01']},select(){throw new Error('select must not run');}});

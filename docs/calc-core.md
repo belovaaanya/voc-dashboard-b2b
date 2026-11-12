@@ -9,7 +9,7 @@ DOM, загрузку данных и форматирование строк я
 
 ## Исключённые причины (`J-10`)
 
-`site/js/analytical-causes.js` исключает причину «Не дозвонились» из аналитики.
+`site/js/core/analytical-causes.js` исключает причину «Не дозвонились» из аналитики.
 Проверяются исходный ключ и подпись из `reference.labels`. Сравнение точное
 после приведения регистра и пробелов; похожие формулировки
 не исключаются. Исходные оценки, тексты и разметка не меняются: VOC, число
@@ -41,23 +41,23 @@ VOC среза для damage по-прежнему учитывает все о�
 
 | Модуль | Отвечает за | Решения |
 | --- | --- | --- |
-| [`site/js/period.js`](../site/js/period.js) | preset → диапазон дат, «предыдущий аналогичный» | `D-23`, `D-24` |
-| [`site/js/metrics.js`](../site/js/metrics.js) | VOC, количество оценок, низкие, распределение, группировка | `D-07`, `D-15` |
-| [`site/js/breakdown.js`](../site/js/breakdown.js) | неаддитивные разрезы, «Без разметки» | `D-08`, `D-09`, `D-11`, `D-12` |
-| [`site/js/impact.js`](../site/js/impact.js) | вклад антидрайвера в изменение VOC | `D-10` |
-| [`site/js/plan.js`](../site/js/plan.js) | плановый коридор: какая запись описывает срез и как читается бейдж | `D-04`, `D-22`, `D-42` |
-| [`site/js/timeseries.js`](../site/js/timeseries.js) | интервалы day/week/month/quarter и VOC временного ряда | `D-07`, `D-23`, `D-24` |
-| [`site/js/chart-geometry.js`](../site/js/chart-geometry.js) | чистая геометрия SVG: шкала, точки, линии и разрывы | `V-05`, `V-06`, `V-12` |
-| [`site/js/antidrivers.js`](../site/js/antidrivers.js) | частотность элементов текущего периода, данные и подсветка heatmap, жалобы, доля и damage `ДКО` | `D-27`, `D-45`, `D-46`, `V-18`, `R-48`, `J-110`, `J-11` |
-| [`site/js/insights.js`](../site/js/insights.js) | тон и серьёзность аномалий; порядок и ответ агента для «Главного вывода» | `D-16`, `D-49`, `D-51` |
-| [`site/js/anomalies.js`](../site/js/anomalies.js) | дневные аномалии VOC и частотности против коридора предыдущих дней, окно выбранной даты | `D-16`, `D-47`, `D-49`, `D-50` |
-| [`site/js/critical-drop.js`](../site/js/critical-drop.js) | «Критическое снижение» календаря: день против оценок окна с учётом объёма | `D-62` |
-| [`site/js/distribution.js`](../site/js/distribution.js) | распределение 1–5 с согласованными долями для вывода | `D-21`, `D-40`, `V-22` |
-| [`site/js/calendar.js`](../site/js/calendar.js) | события календаря: тип и цвет по правилу, серии дней, раскатки и аварии, «Влияние» | `D-49`, `R-43` – `R-45` |
-| [`site/js/conclusions.js`](../site/js/conclusions.js) | итоговые вклады D-10 в двух направлениях главного вывода (`J-12`) | `D-46`, `D-47`, `V-16` |
-| [`site/js/verbatim.js`](../site/js/verbatim.js) | карточки проблем, join по `voc_ccode` и поиск в детализации | `D-05`, `D-10`, `D-17`, `D-44` |
-| [`site/js/sufficiency.js`](../site/js/sufficiency.js) | достаточность выборки | `D-25` |
-| [`site/js/round.js`](../site/js/round.js) | округление на выводе | `D-21` |
+| [`site/js/core/period.js`](../site/js/core/period.js) | preset → диапазон дат, «предыдущий аналогичный» | `D-23`, `D-24` |
+| [`site/js/core/metrics.js`](../site/js/core/metrics.js) | VOC, количество оценок, низкие, распределение, группировка | `D-07`, `D-15` |
+| [`site/js/core/breakdown.js`](../site/js/core/breakdown.js) | неаддитивные разрезы, «Без разметки» | `D-08`, `D-09`, `D-11`, `D-12` |
+| [`site/js/core/impact.js`](../site/js/core/impact.js) | вклад антидрайвера в изменение VOC | `D-10` |
+| [`site/js/core/plan.js`](../site/js/core/plan.js) | плановый коридор: какая запись описывает срез и как читается бейдж | `D-04`, `D-22`, `D-42` |
+| [`site/js/core/timeseries.js`](../site/js/core/timeseries.js) | интервалы day/week/month/quarter и VOC временного ряда | `D-07`, `D-23`, `D-24` |
+| [`site/js/core/chart-geometry.js`](../site/js/core/chart-geometry.js) | чистая геометрия SVG: шкала, точки, линии и разрывы | `V-05`, `V-06`, `V-12` |
+| [`site/js/core/antidrivers.js`](../site/js/core/antidrivers.js) | частотность элементов текущего периода, данные и подсветка heatmap, жалобы, доля и damage `ДКО` | `D-27`, `D-45`, `D-46`, `V-18`, `R-48`, `J-110`, `J-11` |
+| [`site/js/core/insights.js`](../site/js/core/insights.js) | тон и серьёзность аномалий; порядок и ответ агента для «Главного вывода» | `D-16`, `D-49`, `D-51` |
+| [`site/js/core/anomalies.js`](../site/js/core/anomalies.js) | дневные аномалии VOC и частотности против коридора предыдущих дней, окно выбранной даты | `D-16`, `D-47`, `D-49`, `D-50` |
+| [`site/js/core/critical-drop.js`](../site/js/core/critical-drop.js) | «Критическое снижение» календаря: день против оценок окна с учётом объёма | `D-62` |
+| [`site/js/core/distribution.js`](../site/js/core/distribution.js) | распределение 1–5 с согласованными долями для вывода | `D-21`, `D-40`, `V-22` |
+| [`site/js/core/calendar.js`](../site/js/core/calendar.js) | события календаря: тип и цвет по правилу, серии дней, раскатки и аварии, «Влияние» | `D-49`, `R-43` – `R-45` |
+| [`site/js/core/conclusions.js`](../site/js/core/conclusions.js) | итоговые вклады D-10 в двух направлениях главного вывода (`J-12`) | `D-46`, `D-47`, `V-16` |
+| [`site/js/core/verbatim.js`](../site/js/core/verbatim.js) | карточки проблем, join по `voc_ccode` и поиск в детализации | `D-05`, `D-10`, `D-17`, `D-44` |
+| [`site/js/core/sufficiency.js`](../site/js/core/sufficiency.js) | достаточность выборки | `D-25` |
+| [`site/js/core/round.js`](../site/js/core/round.js) | округление на выводе | `D-21` |
 
 Тесты — `test/*.test.js`, встроенный runner:
 
@@ -276,7 +276,7 @@ JSON. Фильтр ФО и частотность проблем использ�
 ## 5. Вклад антидрайвера (`D-10`)
 
 **Методика требует подписи аналитики** и потому живёт в одном файле целиком:
-замена — правка [`impact.js`](../site/js/impact.js), а не поиск слагаемых по
+замена — правка [`impact.js`](../site/js/core/impact.js), а не поиск слагаемых по
 дашборду.
 
 VOC периода раскладывается по элементам разреза как `Σ share × level`, где
@@ -356,7 +356,7 @@ damage и доли не меняются. Для режима «План» (`J-1
 
 ### Критическое снижение (`D-62`)
 
-Модуль `site/js/critical-drop.js`, все пороги — его константы. `dailySamples` в
+Модуль `site/js/core/critical-drop.js`, все пороги — его константы. `dailySamples` в
 `anomalies.js` даёт на каждый день разреза число оценок каждого балла по уникальным
 кодам, как `breakdown`. Окно — те же предыдущие дни, что у коридора, но
 объединённые в одно распределение: база `mean` — средняя всех оценок окна, а не
@@ -425,7 +425,7 @@ damage и доли не меняются. Для режима «План» (`J-1
 
 ### События календаря (`J-20`)
 
-Календарь имеет отдельный расчёт `site/js/calendar-analysis.js`; контракт
+Календарь имеет отдельный расчёт `site/js/core/calendar-analysis.js`; контракт
 вкладок, цветов и состояния — [blocks-insights](blocks-insights.md).
 `calendarAnomalies` берёт только снижения VOC пяти разрезов. Для будней
 использует обычный `detectAnomalies`, для выходных — opt-in `includeWeekends`

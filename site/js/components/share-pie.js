@@ -3,7 +3,7 @@
   Цвет — как у столбиков урона динамики VOC. Число доли — в подсказке и подписи для экранного диктора
 */
 
-import { element } from '../dom.js';
+import { element } from '../ui/dom.js';
 
 export function sharePie(share, { label, tone = 'negative' } = {}) {
   const pie = element('span', `share-pie share-pie--${tone}`);

@@ -7,15 +7,15 @@ import { readFileSync } from 'node:fs';
 import { installFakeDocument, readableText } from './fake-dom.js';
 
 installFakeDocument();
-const { stateText } = await import('../site/js/block.js');
-const { methodologyItems } = await import('../site/js/methodology.js');
-const { MINIMUM_RATINGS } = await import('../site/js/sufficiency.js');
-const { MIN_EVENT_RATINGS } = await import('../site/js/anomalies.js');
+const { stateText } = await import('../site/js/shell/block.js');
+const { methodologyItems } = await import('../site/js/core/methodology.js');
+const { MINIMUM_RATINGS } = await import('../site/js/core/sufficiency.js');
+const { MIN_EVENT_RATINGS } = await import('../site/js/core/anomalies.js');
 const { COPY_DONE, COPY_FAILED, copyButton } = await import('../site/js/components/copy-button.js');
 const { focusChip } = await import('../site/js/components/focus-chip.js');
-const { renderChannels } = await import('../site/js/header.js');
+const { renderChannels } = await import('../site/js/shell/header.js');
 const { reviewText, tableRow, visibleColumns } = await import('../site/js/blocks/verbatim-table.js');
-const { createLabels } = await import('../site/js/labels.js');
+const { createLabels } = await import('../site/js/core/labels.js');
 
 const NBSP = ' ';
 const settle = () => new Promise((resolve) => setImmediate(resolve));

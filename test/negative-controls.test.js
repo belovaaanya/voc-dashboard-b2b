@@ -10,11 +10,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { voc, ratingCount, LOW_MARK_MAX } from '../site/js/metrics.js';
-import { breakdown, UNLABELLED } from '../site/js/breakdown.js';
-import { decomposeVocChange } from '../site/js/impact.js';
-import { roundVoc } from '../site/js/round.js';
-import { previousPeriod, resolvePreset } from '../site/js/period.js';
+import { voc, ratingCount, LOW_MARK_MAX } from '../site/js/core/metrics.js';
+import { breakdown, UNLABELLED } from '../site/js/core/breakdown.js';
+import { decomposeVocChange } from '../site/js/core/impact.js';
+import { roundVoc } from '../site/js/core/round.js';
+import { previousPeriod, resolvePreset } from '../site/js/core/period.js';
 import { rating, ratingsWithMarks } from './helpers/ratings.js';
 import {
   assertAveragesRatings,

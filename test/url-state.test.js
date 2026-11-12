@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { focusInPeriod, readState, toSearch, withFilter } from '../site/js/url-state.js';
+import { focusInPeriod, readState, toSearch, withFilter } from '../site/js/state/url-state.js';
 
 const state = {
   channel: 'АБМ',

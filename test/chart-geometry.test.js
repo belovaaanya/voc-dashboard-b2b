@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { areaPaths, chartDomain, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, pillStart, placeLabels, plotPoints } from '../site/js/chart-geometry.js';
+import { areaPaths, chartDomain, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, pillStart, placeLabels, plotPoints } from '../site/js/core/chart-geometry.js';
 
 test('DYN-8 chart domain SHOULD include current, previous and plan values', () => {
   assert.deepEqual(
@@ -175,7 +175,7 @@ test('столбцы наведения стыкуются посередине 
 });
 
 test('R-28 шкала оценок: верх — круглое целое не ниже максимума, два шага', async () => {
-  const { countAxis } = await import('../site/js/chart-geometry.js');
+  const { countAxis } = await import('../site/js/core/chart-geometry.js');
   for (const [max, expected] of [[445, [0, 250, 500]], [980, [0, 500, 1000]], [10459, [0, 10000, 20000]], [3, [0, 2, 4]], [5, [0, 5, 10]], [0, [0, 1, 2]]]) {
     const axis = countAxis(max);
     assert.deepEqual(axis.ticks, expected, `max ${max}`);
@@ -197,7 +197,7 @@ function dateBoxes(width, length, indices) {
 const overlaps = (boxes) => boxes.slice(1).some(([left], at) => left < boxes[at][1]);
 
 test('R-28 подписи дат не слипаются ни на одной ширине и длине ряда, последняя точка подписана', async () => {
-  const { xLabelIndices } = await import('../site/js/chart-geometry.js');
+  const { xLabelIndices } = await import('../site/js/core/chart-geometry.js');
   for (let width = 300; width <= 1400; width += 7) {
     for (let length = 2; length <= 92; length += 1) {
       const indices = xLabelIndices(width, length, DATE_WIDTH);

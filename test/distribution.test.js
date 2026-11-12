@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { distributionForDisplay } from '../site/js/distribution.js';
-import { voc } from '../site/js/metrics.js';
-import { roundVoc } from '../site/js/round.js';
+import { distributionForDisplay } from '../site/js/core/distribution.js';
+import { voc } from '../site/js/core/metrics.js';
+import { roundVoc } from '../site/js/core/round.js';
 import { ratingsWithMarks } from './helpers/ratings.js';
 
 test('DIST-1 distribution SHOULD keep all five marks, counts and display shares', () => {

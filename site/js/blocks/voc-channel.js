@@ -13,13 +13,13 @@
   него и серая (metrics.css): клик по сегменту не меняет число канала.
 */
 
-import { EMPTY } from '../block.js';
-import { CHANNEL_DIMENSION } from '../dimensions.js';
-import { appendAll, element } from '../dom.js';
-import { formatVoc } from '../format.js';
-import { voc, vocDelta } from '../metrics.js';
-import { planForSlice } from '../plan.js';
-import { withFilter } from '../url-state.js';
+import { EMPTY } from '../shell/block.js';
+import { CHANNEL_DIMENSION } from '../core/dimensions.js';
+import { appendAll, element } from '../ui/dom.js';
+import { formatVoc } from '../core/format.js';
+import { voc, vocDelta } from '../core/metrics.js';
+import { planForSlice } from '../core/plan.js';
+import { withFilter } from '../state/url-state.js';
 import {
   badgeNode,
   countNode,

@@ -3,8 +3,8 @@
   Развёрнутая колонка — круглая кнопка со стрелкой вправо на линии; свёрнутая — кнопка с подписью колонки и стрелкой
   влево у правого края. Контейнер задаёт место линии свойством `--side-toggle-at` и класс свёрнутого вида.
 */
-import { element } from '../dom.js';
-import { icon } from '../icons.js';
+import { element } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
 
 export function sideToggle({ label, controls, isHidden, onToggle }) {
   const button = element('button', 'side-toggle');

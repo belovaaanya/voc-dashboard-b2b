@@ -8,7 +8,7 @@ import {
   planFor,
   planForSlice,
   planStatus,
-} from '../site/js/plan.js';
+} from '../site/js/core/plan.js';
 
 const MAY = { from: '2026-05-01', to: '2026-05-31' };
 

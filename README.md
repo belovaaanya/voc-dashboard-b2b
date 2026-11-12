@@ -21,6 +21,7 @@
 | [docs/design-validation.md](docs/design-validation.md) | Где макет нельзя воспроизводить и что делать вместо этого (`V-xx`) |
 | [docs/design-spec.md](docs/design-spec.md) | Замеры сетки и блоков, палитра |
 | [docs/data-model.md](docs/data-model.md) | Структура выгрузки, что из чего считается, подводные камни |
+| [docs/architecture.md](docs/architecture.md) | Каркас решения: поток данных, слои `site/js/` и правила зависимостей |
 | [docs/ui-shell.md](docs/ui-shell.md) | Каркас UI: токены, сетка, слой загрузки, служебные состояния, состояние в URL |
 | [docs/anomaly-table.md](docs/anomaly-table.md) | Таблица дневных аномалий VOC и частотности на вход агенту инсайтов |
 | [docs/desktop-app.md](docs/desktop-app.md) | Десктопное приложение: загрузка CSV по листам, сборка для macOS и Windows |
@@ -41,7 +42,8 @@
 ├── docs/                  требования, спека, модель данных
 │   └── design/reference/  экспорт макета 1:1 для сверки без Figma
 ├── site/                  то, что публикуется на Pages
-│   ├── css/, js/          токены, каркас, модули загрузки и форматирования
+│   ├── css/               токены, каркас, стили компонентов и блоков
+│   ├── js/                слои core, state, io, ui, components, shell, blocks — docs/architecture.md
 │   ├── dev/               самопроверка контраста токенов
 │   ├── fixture/           синтетические данные по контракту (в git)
 │   └── data/              JSON, генерируется из xlsx (не в git)

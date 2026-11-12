@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { dataImportControl, importHeader, importOutcome, isLocalHost } from '../site/js/data-import.js';
+import { dataImportControl, importHeader, importOutcome, isLocalHost } from '../site/js/shell/data-import.js';
 
 test('загрузка CSV: кнопка только у локального сервера, на Pages шапка прежняя', () => {
   assert.equal(isLocalHost('127.0.0.1'), true);

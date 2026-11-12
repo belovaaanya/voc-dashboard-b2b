@@ -32,14 +32,14 @@ test('DYN-1 Dynamics VOC SHOULD be a registered block renderer', () => {
 });
 
 test('DYN-3 renderer SHOULD consume core series and plan functions instead of rating marks', () => {
-  assert.match(DYNAMICS, /from '\.\.\/timeseries\.js'/);
-  assert.match(DYNAMICS, /from '\.\.\/chart-geometry\.js'/);
+  assert.match(DYNAMICS, /from '\.\.\/core\/timeseries\.js'/);
+  assert.match(DYNAMICS, /from '\.\.\/core\/chart-geometry\.js'/);
   assert.match(DYNAMICS, /planForSlice/);
   assert.doesNotMatch(DYNAMICS, /\.mark\b|toFixed|Intl\.|toLocaleString/);
 });
 
 test('DYN-4/DYN-5 chart SHOULD use clipped own-SVG paths and a dotted previous line', () => {
-  assert.match(DYNAMICS, /import \{ element, svgNode \} from '\.\.\/dom\.js'/);
+  assert.match(DYNAMICS, /import \{ element, svgNode \} from '\.\.\/ui\/dom\.js'/);
   assert.match(DYNAMICS, /clipPath/);
   assert.match(DYNAMICS, /'chart-series', \{ 'clip-path'/);
   assert.match(DYNAMICS, /'chart-marks', \{ 'clip-path'/);

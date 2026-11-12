@@ -4,8 +4,8 @@
   Это не фильтр шапки: график, календарь и сами антидрайверы его не учитывают. Живёт в URL (D-31),
   смена канала его снимает.
 */
-import { DIMENSIONS, osName } from './dimensions.js';
-import { versionKey, versionOs } from './antidrivers.js';
+import { DIMENSIONS, osName } from '../core/dimensions.js';
+import { versionKey, versionOs } from '../core/antidrivers.js';
 
 export const DRIVER_CUTS = ['trigger', 'product', 'app_version'];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

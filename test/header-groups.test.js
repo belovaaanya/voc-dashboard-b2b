@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeElement, installFakeDocument } from './fake-dom.js';
-import { DIMENSIONS, channelDimensions } from '../site/js/dimensions.js';
-import { renderHeader } from '../site/js/header.js';
+import { DIMENSIONS, channelDimensions } from '../site/js/core/dimensions.js';
+import { renderHeader } from '../site/js/shell/header.js';
 
 installFakeDocument();
 const period = { from: '2026-05-01', to: '2026-05-31' };

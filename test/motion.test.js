@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { installFakeDocument } from './fake-dom.js';
 
 installFakeDocument();
-const { changedCards, milliseconds, motionAllowed, reveal, revealAround, selectionOffsets, slideSelection, snapshotCards } = await import('../site/js/motion.js');
+const { changedCards, milliseconds, motionAllowed, reveal, revealAround, selectionOffsets, slideSelection, snapshotCards } = await import('../site/js/ui/motion.js');
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const SHELL = read('site/css/shell.css');

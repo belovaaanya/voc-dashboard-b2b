@@ -24,7 +24,7 @@ API_PATH = "/api/conclusion"
 MAX_BODY_BYTES = 64 * 1024
 
 TEXT, NUMBER, TEXTS = "text", "number", "texts"
-# Поля повторяют `buildConclusionPayload` в `site/js/llm-conclusion.js`; текст — только подписи и коды.
+# Поля повторяют `buildConclusionPayload` в `site/js/io/llm-conclusion.js`; текст — только подписи и коды.
 ITEM_FIELDS = {
     "voc": {"current": NUMBER, "previous": NUMBER, "ratings": NUMBER},
     "filters": {"dimension": TEXT, "values": TEXTS},

@@ -14,11 +14,11 @@ import { rating } from './helpers/ratings.js';
 installFakeDocument();
 const { tally } = await import('../site/js/blocks/tally.js');
 const { chartTimeline } = await import('../site/js/components/chart-timeline.js');
-const { comparedPeriod, metricsBase } = await import('../site/js/period.js');
-const { renderHeader } = await import('../site/js/header.js');
+const { comparedPeriod, metricsBase } = await import('../site/js/core/period.js');
+const { renderHeader } = await import('../site/js/shell/header.js');
 const { renderVocChannel } = await import('../site/js/blocks/voc-channel.js');
 const { vocSegment } = await import('../site/js/blocks/voc-segment.js');
-const { DIMENSIONS } = await import('../site/js/dimensions.js');
+const { DIMENSIONS } = await import('../site/js/core/dimensions.js');
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');

@@ -6,8 +6,8 @@
   чтобы светлая тема не мигала тёмной.
 */
 
-import { element } from './dom.js';
-import { icon } from './icons.js';
+import { element } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
 
 export const THEME_KEY = 'voc.theme';
 export const LIGHT = 'light';

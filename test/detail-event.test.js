@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eventDetail, normalizeDetailEvent, detailRows, sameDetailEvent } from '../site/js/detail-event.js';
-import { readState, toSearch } from '../site/js/url-state.js';
-import { createSelector } from '../site/js/selection.js';
-import { DIMENSIONS } from '../site/js/dimensions.js';
+import { eventDetail, normalizeDetailEvent, detailRows, sameDetailEvent } from '../site/js/state/detail-event.js';
+import { readState, toSearch } from '../site/js/state/url-state.js';
+import { createSelector } from '../site/js/state/selection.js';
+import { DIMENSIONS } from '../site/js/core/dimensions.js';
 import { rating } from './helpers/ratings.js';
 
 const event = { kind: 'anomaly', channel: 'АБМ', dimension: 'trigger', key: 'A', date: '2026-05-06', days: ['2026-05-04', '2026-05-05', '2026-05-06'] };

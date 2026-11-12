@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-import { complaintValues } from '../site/js/analytical-causes.js';
-import { ANOMALY_TRACKS, detectAnomalies, measureEvents } from '../site/js/anomalies.js';
-import { DIMENSIONS, channelDimensions } from '../site/js/dimensions.js';
-import { createLabels } from '../site/js/labels.js';
-import { customPeriod } from '../site/js/period.js';
-import { recentCache, recentSources } from '../site/js/recent.js';
-import { createSelector } from '../site/js/selection.js';
+import { complaintValues } from '../site/js/core/analytical-causes.js';
+import { ANOMALY_TRACKS, detectAnomalies, measureEvents } from '../site/js/core/anomalies.js';
+import { DIMENSIONS, channelDimensions } from '../site/js/core/dimensions.js';
+import { createLabels } from '../site/js/core/labels.js';
+import { customPeriod } from '../site/js/core/period.js';
+import { recentCache, recentSources } from '../site/js/core/recent.js';
+import { createSelector } from '../site/js/state/selection.js';
 import { rating } from './helpers/ratings.js';
 
 const fixture = (role) => {
@@ -138,7 +138,7 @@ test('PERF-8 every block that reads context.verbatim SHOULD be re-rendered when 
 });
 
 test('PERF-9 conclusion factors SHOULD accept a missing previous slice and reuse one result per slice pair', async () => {
-  const { conclusionFactors } = await import('../site/js/llm-conclusion.js');
+  const { conclusionFactors } = await import('../site/js/io/llm-conclusion.js');
   const slice = [rating({ mark: 4 })];
   const previousSlice = [rating({ mark: 5 })];
   const label = createLabels(null);
@@ -171,7 +171,7 @@ test('PERF-11 index.html SHOULD preload exactly the module graph of the entry sc
 
   const page = readFileSync('site/index.html', 'utf8');
   const modules = moduleGraph();
-  assert.ok(modules.includes('js/loader.js') && modules.includes('js/blocks/insights.js'), 'positive control: граф найден');
+  assert.ok(modules.includes('js/io/loader.js') && modules.includes('js/blocks/insights.js'), 'positive control: граф найден');
   assert.ok(!modules.includes('js/main.js') && !modules.includes('js/boot.js'), 'точки входа грузят теги script');
   for (const file of modules) assert.ok(page.includes(`<link rel="modulepreload" href="${file}">`), file);
   assert.ok(page.indexOf('<script type="module" src="js/boot.js" async></script>') < page.indexOf('</head>'), 'загрузка данных стартует из head');
@@ -201,7 +201,7 @@ test('PERF-12 startLoading SHOULD fetch the opening files once and share the res
     return { ok: body !== null, status: body === null ? 404 : 200, json: async () => JSON.parse(body) };
   };
   try {
-    const { startLoading } = await import('../site/js/loader.js');
+    const { startLoading } = await import('../site/js/io/loader.js');
     const first = startLoading();
     assert.equal(startLoading(), first);
     const { source, rows, reference } = await first;
@@ -216,7 +216,7 @@ test('PERF-12 startLoading SHOULD fetch the opening files once and share the res
 });
 
 test('PERF-13 readiness SHOULD follow the own cache of each block and treat an empty slice as ready', async () => {
-  const { calendarEventsOf, calendarReady, conclusionReady, insightsOf } = await import('../site/js/event-analysis.js');
+  const { calendarEventsOf, calendarReady, conclusionReady, insightsOf } = await import('../site/js/state/event-analysis.js');
   const rows = fixture('ratings');
   const reference = fixture('reference');
   const channel = rows[0].channel;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { normalizeReference } from '../site/js/loader.js';
+import { normalizeReference } from '../site/js/io/loader.js';
 
 test('R-39 reference without event sheets SHOULD expose empty rollouts and incidents', () => {
   const reference = normalizeReference({ channels: ['АБМ'], operations: {}, plan: [], labels: {} });

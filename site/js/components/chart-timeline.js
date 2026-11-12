@@ -1,9 +1,9 @@
-import { element, svgNode } from '../dom.js';
-import { formatDate, formatDateRange } from '../format.js';
-import { buildTimeSeries, recommendedScale } from '../timeseries.js';
-import { chartDomain, linePaths, plotPoints } from '../chart-geometry.js';
-import { earliestDate, latestDate } from '../anomalies.js';
-import { clampWindow, dateAt, dayIndex, localChartPeriod } from '../chart-selection.js';
+import { element, svgNode } from '../ui/dom.js';
+import { formatDate, formatDateRange } from '../core/format.js';
+import { buildTimeSeries, recommendedScale } from '../core/timeseries.js';
+import { chartDomain, linePaths, plotPoints } from '../core/chart-geometry.js';
+import { earliestDate, latestDate } from '../core/anomalies.js';
+import { clampWindow, dateAt, dayIndex, localChartPeriod } from '../state/chart-selection.js';
 
 /* Обзор всегда берёт историю канала и фильтров, независимо от периода графика. */
 export function chartTimeline(context, { onPreview } = {}) {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installFakeDocument, FakeElement } from './fake-dom.js';
 import { chartTimeline } from '../site/js/components/chart-timeline.js';
-import { formatDate, formatDateRange } from '../site/js/format.js';
+import { formatDate, formatDateRange } from '../site/js/core/format.js';
 
 installFakeDocument();
 globalThis.Node = FakeElement;

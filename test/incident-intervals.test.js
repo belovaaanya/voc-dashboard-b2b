@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { channelEvents, eventType, sortEvents } from '../site/js/calendar.js';
-import { eventDetail } from '../site/js/detail-event.js';
+import { channelEvents, eventType, sortEvents } from '../site/js/core/calendar.js';
+import { eventDetail } from '../site/js/state/detail-event.js';
 import { eventText } from '../site/js/blocks/insights.js';
 
 const period = { from: '2026-05-02', to: '2026-05-03' };
@@ -46,7 +46,7 @@ test('J-22 accident text shows source wall clock, full duration and an explicit 
 });
 
 test('J-22 effect colors reach saturated red at 50 percent, with no removed palette stop', async () => {
-  const { accidentColor } = await import('../site/js/incident-events.js');
+  const { accidentColor } = await import('../site/js/core/incident-events.js');
   assert.equal(accidentColor(0), '#DBED99');
   assert.equal(accidentColor(0.25), '#FF933C');
   assert.equal(accidentColor(0.5), '#FF376B');
@@ -63,17 +63,17 @@ test('J-22 same-day accident chronology uses its completion time', () => {
 });
 
 test('J-22 a microsecond after midnight belongs to the next day', async () => {
-  const { incidentSpan } = await import('../site/js/incident-events.js');
+  const { incidentSpan } = await import('../site/js/core/incident-events.js');
   const span = incidentSpan(accident({ started_at: '2026-05-01T23:59:59.999999', ended_at: '2026-05-02T00:00:00.000001' }));
   assert.deepEqual(span.days, ['2026-05-01', '2026-05-02']);
   assert.equal(span.duration_seconds, 0.000002);
-  const { formatDuration } = await import('../site/js/format.js');
+  const { formatDuration } = await import('../site/js/core/format.js');
   assert.equal(formatDuration(span.duration_seconds), '0,000002 с');
 });
 
 test('J-22 separate accidents with the same days retain distinct selection across reload', async () => {
-  const { sameDetailEvent } = await import('../site/js/detail-event.js');
-  const { readState, toSearch } = await import('../site/js/url-state.js');
+  const { sameDetailEvent } = await import('../site/js/state/detail-event.js');
+  const { readState, toSearch } = await import('../site/js/state/url-state.js');
   const [a, b] = events([accident(), accident({ channel: 'Второй канал' })]);
   const first = eventDetail(a, 'АБМ'), second = eventDetail(b, 'АБМ');
   assert.equal(sameDetailEvent(first, second), false);

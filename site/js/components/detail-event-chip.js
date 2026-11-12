@@ -1,7 +1,7 @@
-import { element } from '../dom.js';
+import { element } from '../ui/dom.js';
 import { chipContent } from './focus-chip.js';
-import { formatDayRange } from '../format.js';
-import { normalizeDetailEvent } from '../detail-event.js';
+import { formatDayRange } from '../core/format.js';
+import { normalizeDetailEvent } from '../state/detail-event.js';
 
 export function detailEventChip(context) {
   const event = normalizeDetailEvent(context.state.detailEvent);

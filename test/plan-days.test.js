@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN, planDays } from '../site/js/plan.js';
+import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN, planDays } from '../site/js/core/plan.js';
 import { rating } from './helpers/ratings.js';
 import { installFakeDocument } from './fake-dom.js';
 

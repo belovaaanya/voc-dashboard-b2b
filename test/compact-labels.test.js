@@ -9,9 +9,9 @@ import assert from 'node:assert/strict';
 import { installFakeDocument, readableText } from './fake-dom.js';
 
 installFakeDocument();
-const { element, withFullLabel } = await import('../site/js/dom.js');
-const { createBlock } = await import('../site/js/block.js');
-const { filterCaption, renderChannels } = await import('../site/js/header.js');
+const { element, withFullLabel } = await import('../site/js/ui/dom.js');
+const { createBlock } = await import('../site/js/shell/block.js');
+const { filterCaption, renderChannels } = await import('../site/js/shell/header.js');
 const { titleOf } = await import('../site/js/blocks/voc-channel.js');
 const { vocSegment } = await import('../site/js/blocks/voc-segment.js');
 const { tableRow } = await import('../site/js/blocks/verbatim-table.js');
@@ -120,7 +120,7 @@ test('таблица детализации: сегмент кодом, оста
 
 test('E-01 иконка периода в шапке — общая из icons.js', async () => {
   const { readFileSync } = await import('node:fs');
-  const header = readFileSync(new URL('../site/js/header.js', import.meta.url), 'utf8');
+  const header = readFileSync(new URL('../site/js/shell/header.js', import.meta.url), 'utf8');
   const picker = readFileSync(new URL('../site/js/components/period-picker.js', import.meta.url), 'utf8');
   assert.match(header, /iconClass: 'filters__calendar-icon'/);
   assert.match(picker, /icon\('calendar', iconClass\)/);
@@ -137,7 +137,7 @@ test('D-26 свой период блока подчёркнут на самой
 });
 
 test('R-34 выбранный фильтр шапки — чип со значением и крестиком, крестик снимает только свой фильтр', async () => {
-  const { renderHeader } = await import('../site/js/header.js');
+  const { renderHeader } = await import('../site/js/shell/header.js');
   const changes = [];
   const host = new (await import('./fake-dom.js')).FakeElement('div');
   host.replaceChildren = function (...nodes) { this.children = nodes; };
@@ -164,7 +164,7 @@ test('R-34 выбранный фильтр шапки — чип со значе
 });
 
 test('R-34 перерисовка шапки после крестика возвращает фокус на триггер того же фильтра', async () => {
-  const { renderHeader } = await import('../site/js/header.js');
+  const { renderHeader } = await import('../site/js/shell/header.js');
   const { FakeElement } = await import('./fake-dom.js');
   const host = new FakeElement('div');
   const context = (filters) => ({

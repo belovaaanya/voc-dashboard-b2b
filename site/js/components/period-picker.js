@@ -1,10 +1,10 @@
 /* Выбор периода: одна сборка для шапки дашборда и local period блока — preset, свой диапазон, сброс к общему */
 
-import { PERIOD_PRESETS, periodForPreset, presetLabel, presetName, validateCustomPeriod } from '../controls.js';
-import { element } from '../dom.js';
-import { formatDateRange } from '../format.js';
-import { icon } from '../icons.js';
-import { bindPopover } from '../popover.js';
+import { PERIOD_PRESETS, periodForPreset, presetLabel, presetName, validateCustomPeriod } from '../state/controls.js';
+import { element } from '../ui/dom.js';
+import { formatDateRange } from '../core/format.js';
+import { icon } from '../ui/icons.js';
+import { bindPopover } from '../ui/popover.js';
 
 function dateField(name, labelText, value) {
   const label = element('label', 'control-popover__field');

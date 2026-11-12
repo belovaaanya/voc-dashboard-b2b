@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dateRange, selectionDays, toggleDays, clampWindow, dayIndex, dateAt, localChartPeriod } from '../site/js/chart-selection.js';
-import { readState, toSearch } from '../site/js/url-state.js';
+import { dateRange, selectionDays, toggleDays, clampWindow, dayIndex, dateAt, localChartPeriod } from '../site/js/state/chart-selection.js';
+import { readState, toSearch } from '../site/js/state/url-state.js';
 
 test('диапазон дней включительный, обратное протягивание и високосный февраль', () => {
  assert.deepEqual(dateRange('2024-03-01','2024-02-28'), ['2024-02-28','2024-02-29','2024-03-01']);

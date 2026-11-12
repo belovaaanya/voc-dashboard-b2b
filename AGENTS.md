@@ -68,6 +68,7 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/ui-system.md](docs/ui-system.md) | **перед выбором любого отступа, радиуса, кегля** — базовые значения дашборда, иерархия отступов и скруглений по вложенности, кегль по назначению текста |
 | [docs/typography.md](docs/typography.md) | **перед вёрсткой текста** — шкала ролей `--type-*`, цвет текста, иерархия в карточке, переносы |
 | [docs/data-model.md](docs/data-model.md) | структура выгрузки, расчёты, подводные камни |
+| [docs/architecture.md](docs/architecture.md) | **перед новым модулем** — каркас решения: поток данных, слои `site/js/` и направление зависимостей |
 | [docs/ui-shell.md](docs/ui-shell.md) | каркас: токены, сетка, загрузка, состояния, URL; **контракт блока — перед новым блоком** |
 | [docs/controls-period-filters.md](docs/controls-period-filters.md) | контролы периода и фильтров, local period и accessibility |
 | [docs/blocks-metrics.md](docs/blocks-metrics.md) | карточки метрик: композиция, план, кликабельность |

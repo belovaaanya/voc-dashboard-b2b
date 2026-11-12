@@ -1,7 +1,7 @@
 /* Дельта (C-04, Figma 3204:2729): число и стрелка в цвете тона; направление названо и словом для screen reader (D-26) */
 
-import { element } from '../dom.js';
-import { icon } from '../icons.js';
+import { element } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
 
 const DIRECTIONS = {
   up: { icon: 'trend-up', triangle: 'triangle-up', tone: 'positive' },

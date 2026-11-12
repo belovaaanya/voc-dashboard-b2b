@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildConclusion, periodFactors } from '../site/js/conclusions.js';
+import { buildConclusion, periodFactors } from '../site/js/core/conclusions.js';
 import { rating } from './helpers/ratings.js';
 const project = row => row.operations;
 const rows = (mark, key, count = 1) => Array.from({length:count}, () => rating({mark,operations:[key]}));

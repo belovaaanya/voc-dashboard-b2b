@@ -6,8 +6,8 @@
  * падать. Инвариант, который никогда не падал, ничего не доказывает.
  */
 
-import { voc } from '../../site/js/metrics.js';
-import { dayCount } from '../../site/js/period.js';
+import { voc } from '../../site/js/core/metrics.js';
+import { dayCount } from '../../site/js/core/period.js';
 
 const TOLERANCE = 1e-12;
 

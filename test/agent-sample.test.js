@@ -5,12 +5,12 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { ANOMALY_TRACKS } from '../site/js/anomalies.js';
-import { calendarEventsOf, insightsOf } from '../site/js/event-analysis.js';
-import { DIMENSIONS, channelsOf } from '../site/js/dimensions.js';
-import { createLabels } from '../site/js/labels.js';
-import { defaultPeriod } from '../site/js/period.js';
-import { createSelector } from '../site/js/selection.js';
+import { ANOMALY_TRACKS } from '../site/js/core/anomalies.js';
+import { calendarEventsOf, insightsOf } from '../site/js/state/event-analysis.js';
+import { DIMENSIONS, channelsOf } from '../site/js/core/dimensions.js';
+import { createLabels } from '../site/js/core/labels.js';
+import { defaultPeriod } from '../site/js/core/period.js';
+import { createSelector } from '../site/js/state/selection.js';
 import { buildAnomalyTable } from '../tools/anomaly_table.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');

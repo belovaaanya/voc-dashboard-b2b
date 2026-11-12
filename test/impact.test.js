@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { decomposeVocChange } from '../site/js/impact.js';
-import { voc } from '../site/js/metrics.js';
+import { decomposeVocChange } from '../site/js/core/impact.js';
+import { voc } from '../site/js/core/metrics.js';
 import { rating } from './helpers/ratings.js';
 import {
   assertContributionsSumToDelta,

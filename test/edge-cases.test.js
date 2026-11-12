@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { voc, ratingCount, lowRatingCount, markDistribution, groupBy, summarize } from '../site/js/metrics.js';
-import { breakdown, UNLABELLED } from '../site/js/breakdown.js';
-import { decomposeVocChange } from '../site/js/impact.js';
-import { sampleSufficiency } from '../site/js/sufficiency.js';
-import { roundVoc, roundShares } from '../site/js/round.js';
-import { customPeriod, previousPeriod, resolvePreset, dayCount } from '../site/js/period.js';
+import { voc, ratingCount, lowRatingCount, markDistribution, groupBy, summarize } from '../site/js/core/metrics.js';
+import { breakdown, UNLABELLED } from '../site/js/core/breakdown.js';
+import { decomposeVocChange } from '../site/js/core/impact.js';
+import { sampleSufficiency } from '../site/js/core/sufficiency.js';
+import { roundVoc, roundShares } from '../site/js/core/round.js';
+import { customPeriod, previousPeriod, resolvePreset, dayCount } from '../site/js/core/period.js';
 import { rating, ratingsWithMarks } from './helpers/ratings.js';
 import { assertNoNaN, assertReconcilesToSliceVoc } from './helpers/invariants.js';
 

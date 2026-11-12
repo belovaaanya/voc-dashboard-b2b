@@ -4,12 +4,12 @@
  * ни текста агента; нет сервера (GitHub Pages) или настроек шлюза — блок остаётся расчётным.
  */
 
-import { damageOf } from './antidrivers.js';
-import { breakdown, UNLABELLED } from './breakdown.js';
-import { DIMENSIONS, DIMENSION_CAPTION } from './dimensions.js';
-import { periodFactors } from './conclusions.js';
-import { sortInsights } from './insights.js';
-import { insightsOf } from './event-analysis.js';
+import { damageOf } from '../core/antidrivers.js';
+import { breakdown, UNLABELLED } from '../core/breakdown.js';
+import { DIMENSIONS, DIMENSION_CAPTION } from '../core/dimensions.js';
+import { periodFactors } from '../core/conclusions.js';
+import { sortInsights } from '../core/insights.js';
+import { insightsOf } from '../state/event-analysis.js';
 
 /* Относительный путь: на Pages сайт живёт в подпапке, и проба там честно получает 404 */
 export const LLM_ENDPOINT = 'api/conclusion';

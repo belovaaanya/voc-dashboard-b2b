@@ -4,10 +4,10 @@
 */
 
 import { normalizedDays } from './chart-selection.js';
-import { DIMENSIONS } from './dimensions.js';
+import { DIMENSIONS } from '../core/dimensions.js';
 import { normalizeDetailEvent } from './detail-event.js';
 import { normalizeDriver } from './driver-pick.js';
-import { PRESETS } from './period.js';
+import { PRESETS } from '../core/period.js';
 
 const PARAM_CHANNEL = 'channel';
 const PARAM_PRESET = 'preset';

@@ -1,8 +1,8 @@
 /* Выбранная дата в шапке блока, который она сузила: текст даты и сброс одной кнопкой (`D-31`, `R-41`) */
 
-import { element } from '../dom.js';
-import { formatDate } from '../format.js';
-import { icon } from '../icons.js';
+import { element } from '../ui/dom.js';
+import { formatDate } from '../core/format.js';
+import { icon } from '../ui/icons.js';
 
 /*
   J-46: выбор заметен — значение крупнее и ярче подписи, сброс — иконкой закрытия, а не символом «×».

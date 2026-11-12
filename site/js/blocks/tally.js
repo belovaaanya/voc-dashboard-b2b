@@ -6,10 +6,10 @@
   число и дельта рядом с ним, как у VOC-сегментов.
 */
 
-import { EMPTY } from '../block.js';
-import { element } from '../dom.js';
-import { formatShare } from '../format.js';
-import { deltaOf, summarize } from '../metrics.js';
+import { EMPTY } from '../shell/block.js';
+import { element } from '../ui/dom.js';
+import { formatShare } from '../core/format.js';
+import { deltaOf, summarize } from '../core/metrics.js';
 import { DELTA_SHAPES, GROWTH, figureNode, leadNode } from './metric-card.js';
 
 const TALLIES = {

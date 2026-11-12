@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { buildXlsx, columnName, crc32, downloadXlsx, safeFileName } from '../site/js/xlsx.js';
+import { buildXlsx, columnName, crc32, downloadXlsx, safeFileName } from '../site/js/core/xlsx.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const decoder = new TextDecoder();

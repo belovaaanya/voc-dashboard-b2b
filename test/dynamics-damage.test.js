@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { damageAxis } from '../site/js/chart-geometry.js';
-import { withDamage } from '../site/js/timeseries.js';
+import { damageAxis } from '../site/js/core/chart-geometry.js';
+import { withDamage } from '../site/js/core/timeseries.js';
 
 const series = [
   { from: 'a', to: 'a', voc: 3, count: 2 },

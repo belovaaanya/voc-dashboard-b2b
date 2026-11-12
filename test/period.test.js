@@ -7,7 +7,7 @@ import {
   previousPeriod,
   customPeriod,
   dayCount,
-} from '../site/js/period.js';
+} from '../site/js/core/period.js';
 
 const range = ({ from, to }) => ({ from, to });
 

@@ -1,8 +1,8 @@
-import { EMPTY } from '../block.js';
-import { distributionForDisplay } from '../distribution.js';
-import { element } from '../dom.js';
-import { formatCount, formatShare } from '../format.js';
-import { withStars } from '../icons.js';
+import { EMPTY } from '../shell/block.js';
+import { distributionForDisplay } from '../core/distribution.js';
+import { element } from '../ui/dom.js';
+import { formatCount, formatShare } from '../core/format.js';
+import { withStars } from '../ui/icons.js';
 
 /*
   J-130: у строки — число оценок и в скобках доля. J-137: изменения доли к прошлому периоду нет — блок был перегружен;

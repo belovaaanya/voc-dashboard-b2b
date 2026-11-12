@@ -1,6 +1,6 @@
 /* Легенда (C-05, Figma 3204:2883): индикатор и подпись; форма индикатора повторяет отметку ряда, чтобы ключ читался и без цвета */
 
-import { element } from '../dom.js';
+import { element } from '../ui/dom.js';
 
 const SHAPES = ['dot', 'line', 'zones', 'dash', 'band', 'bar'];
 

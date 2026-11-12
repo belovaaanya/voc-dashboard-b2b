@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { COLUMNS, buildAnomalyTable, parseArgs, toCsv } from '../tools/anomaly_table.mjs';
-import { compareAnomalies, detectAnomalies, distinctAnomalies } from '../site/js/anomalies.js';
-import { customPeriod } from '../site/js/period.js';
+import { compareAnomalies, detectAnomalies, distinctAnomalies } from '../site/js/core/anomalies.js';
+import { customPeriod } from '../site/js/core/period.js';
 import { assertNoNaN } from './helpers/invariants.js';
 import { rating } from './helpers/ratings.js';
 

@@ -1,7 +1,7 @@
-import { element } from '../dom.js';
+import { element } from '../ui/dom.js';
 import { chipContent } from './focus-chip.js';
-import { formatDayRange } from '../format.js';
-import { normalizeDriver } from '../driver-pick.js';
+import { formatDayRange } from '../core/format.js';
+import { normalizeDriver } from '../state/driver-pick.js';
 
 const CUT_NAMES = { trigger: 'Триггер', product: 'Продукт', app_version: 'Версия' };
 

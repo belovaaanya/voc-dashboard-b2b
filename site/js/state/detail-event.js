@@ -1,6 +1,6 @@
 /** J-21: отдельный фильтр события меняет только детализацию, не общий срез. */
 import { normalizedDays } from './chart-selection.js';
-import { DIMENSIONS, osName } from './dimensions.js';
+import { DIMENSIONS, osName } from '../core/dimensions.js';
 
 const cuts = new Map(DIMENSIONS.map((dimension) => [dimension.key, dimension]));
 const ALLOWED = new Set(['channel', 'segment', 'trigger', 'product', 'os']);

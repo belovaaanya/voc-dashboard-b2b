@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Дашборд VOC для PO B2B</title>
-<!-- J-69: тема — до первой отрисовки, иначе светлая страница мигает тёмной; ключ — THEME_KEY в js/theme.js -->
+<!-- J-69: тема — до первой отрисовки, иначе светлая страница мигает тёмной; ключ — THEME_KEY в js/shell/theme.js -->
 <script>try { if (localStorage.getItem('voc.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (error) { /* без хранилища — тёмная */ }</script>
-<!-- J-115, J-124: боковое меню по умолчанию свёрнуто — до первой отрисовки, иначе страница прыгнет; развёрнутое помнит NAV_KEY в js/side-nav.js -->
+<!-- J-115, J-124: боковое меню по умолчанию свёрнуто — до первой отрисовки, иначе страница прыгнет; развёрнутое помнит NAV_KEY в js/shell/side-nav.js -->
 <script>try { if (localStorage.getItem('voc.nav') !== 'expanded') document.documentElement.dataset.nav = 'collapsed'; } catch (error) { document.documentElement.dataset.nav = 'collapsed'; }</script>
 <script type="module" src="js/boot.js" async></script>
 <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -31,12 +31,6 @@
 <link rel="stylesheet" href="css/blocks/verbatim.css">
 <link rel="stylesheet" href="css/blocks/digest.css">
 <!-- modulepreload: node tools/module_preload.mjs --write -->
-<link rel="modulepreload" href="js/analytical-causes.js">
-<link rel="modulepreload" href="js/annotations.js">
-<link rel="modulepreload" href="js/anomalies.js">
-<link rel="modulepreload" href="js/antidrivers.js">
-<link rel="modulepreload" href="js/app-update.js">
-<link rel="modulepreload" href="js/block.js">
 <link rel="modulepreload" href="js/blocks/antidrivers.js">
 <link rel="modulepreload" href="js/blocks/conclusion.js">
 <link rel="modulepreload" href="js/blocks/digest.js">
@@ -50,12 +44,6 @@
 <link rel="modulepreload" href="js/blocks/verbatim-table.js">
 <link rel="modulepreload" href="js/blocks/voc-channel.js">
 <link rel="modulepreload" href="js/blocks/voc-segment.js">
-<link rel="modulepreload" href="js/breakdown.js">
-<link rel="modulepreload" href="js/calendar-analysis.js">
-<link rel="modulepreload" href="js/calendar.js">
-<link rel="modulepreload" href="js/cashback.js">
-<link rel="modulepreload" href="js/chart-geometry.js">
-<link rel="modulepreload" href="js/chart-selection.js">
 <link rel="modulepreload" href="js/components/badge.js">
 <link rel="modulepreload" href="js/components/chart-timeline.js">
 <link rel="modulepreload" href="js/components/copy-button.js">
@@ -73,46 +61,58 @@
 <link rel="modulepreload" href="js/components/status-dot.js">
 <link rel="modulepreload" href="js/components/tag.js">
 <link rel="modulepreload" href="js/components/trigger-choices.js">
-<link rel="modulepreload" href="js/conclusions.js">
-<link rel="modulepreload" href="js/controls.js">
-<link rel="modulepreload" href="js/critical-drop.js">
-<link rel="modulepreload" href="js/data-import.js">
-<link rel="modulepreload" href="js/desktop.js">
-<link rel="modulepreload" href="js/detail-event.js">
-<link rel="modulepreload" href="js/digest.js">
-<link rel="modulepreload" href="js/dimensions.js">
-<link rel="modulepreload" href="js/distribution.js">
-<link rel="modulepreload" href="js/dom.js">
-<link rel="modulepreload" href="js/driver-pick.js">
-<link rel="modulepreload" href="js/event-analysis.js">
-<link rel="modulepreload" href="js/export.js">
-<link rel="modulepreload" href="js/feedback.js">
-<link rel="modulepreload" href="js/focus.js">
-<link rel="modulepreload" href="js/format.js">
-<link rel="modulepreload" href="js/header.js">
-<link rel="modulepreload" href="js/icons.js">
-<link rel="modulepreload" href="js/impact.js">
-<link rel="modulepreload" href="js/incident-events.js">
-<link rel="modulepreload" href="js/insights.js">
-<link rel="modulepreload" href="js/labels.js">
-<link rel="modulepreload" href="js/llm-conclusion.js">
-<link rel="modulepreload" href="js/loader.js">
-<link rel="modulepreload" href="js/methodology.js">
-<link rel="modulepreload" href="js/metrics.js">
-<link rel="modulepreload" href="js/motion.js">
-<link rel="modulepreload" href="js/period.js">
-<link rel="modulepreload" href="js/plan.js">
-<link rel="modulepreload" href="js/popover.js">
-<link rel="modulepreload" href="js/recent.js">
-<link rel="modulepreload" href="js/round.js">
-<link rel="modulepreload" href="js/selection.js">
-<link rel="modulepreload" href="js/side-nav.js">
-<link rel="modulepreload" href="js/sufficiency.js">
-<link rel="modulepreload" href="js/theme.js">
-<link rel="modulepreload" href="js/timeseries.js">
-<link rel="modulepreload" href="js/url-state.js">
-<link rel="modulepreload" href="js/verbatim.js">
-<link rel="modulepreload" href="js/xlsx.js">
+<link rel="modulepreload" href="js/core/analytical-causes.js">
+<link rel="modulepreload" href="js/core/annotations.js">
+<link rel="modulepreload" href="js/core/anomalies.js">
+<link rel="modulepreload" href="js/core/antidrivers.js">
+<link rel="modulepreload" href="js/core/breakdown.js">
+<link rel="modulepreload" href="js/core/calendar-analysis.js">
+<link rel="modulepreload" href="js/core/calendar.js">
+<link rel="modulepreload" href="js/core/cashback.js">
+<link rel="modulepreload" href="js/core/chart-geometry.js">
+<link rel="modulepreload" href="js/core/conclusions.js">
+<link rel="modulepreload" href="js/core/critical-drop.js">
+<link rel="modulepreload" href="js/core/digest.js">
+<link rel="modulepreload" href="js/core/dimensions.js">
+<link rel="modulepreload" href="js/core/distribution.js">
+<link rel="modulepreload" href="js/core/export.js">
+<link rel="modulepreload" href="js/core/focus.js">
+<link rel="modulepreload" href="js/core/format.js">
+<link rel="modulepreload" href="js/core/impact.js">
+<link rel="modulepreload" href="js/core/incident-events.js">
+<link rel="modulepreload" href="js/core/insights.js">
+<link rel="modulepreload" href="js/core/labels.js">
+<link rel="modulepreload" href="js/core/methodology.js">
+<link rel="modulepreload" href="js/core/metrics.js">
+<link rel="modulepreload" href="js/core/period.js">
+<link rel="modulepreload" href="js/core/plan.js">
+<link rel="modulepreload" href="js/core/recent.js">
+<link rel="modulepreload" href="js/core/round.js">
+<link rel="modulepreload" href="js/core/sufficiency.js">
+<link rel="modulepreload" href="js/core/timeseries.js">
+<link rel="modulepreload" href="js/core/verbatim.js">
+<link rel="modulepreload" href="js/core/xlsx.js">
+<link rel="modulepreload" href="js/io/desktop.js">
+<link rel="modulepreload" href="js/io/llm-conclusion.js">
+<link rel="modulepreload" href="js/io/loader.js">
+<link rel="modulepreload" href="js/shell/app-update.js">
+<link rel="modulepreload" href="js/shell/block.js">
+<link rel="modulepreload" href="js/shell/data-import.js">
+<link rel="modulepreload" href="js/shell/feedback.js">
+<link rel="modulepreload" href="js/shell/header.js">
+<link rel="modulepreload" href="js/shell/side-nav.js">
+<link rel="modulepreload" href="js/shell/theme.js">
+<link rel="modulepreload" href="js/state/chart-selection.js">
+<link rel="modulepreload" href="js/state/controls.js">
+<link rel="modulepreload" href="js/state/detail-event.js">
+<link rel="modulepreload" href="js/state/driver-pick.js">
+<link rel="modulepreload" href="js/state/event-analysis.js">
+<link rel="modulepreload" href="js/state/selection.js">
+<link rel="modulepreload" href="js/state/url-state.js">
+<link rel="modulepreload" href="js/ui/dom.js">
+<link rel="modulepreload" href="js/ui/icons.js">
+<link rel="modulepreload" href="js/ui/motion.js">
+<link rel="modulepreload" href="js/ui/popover.js">
 <!-- /modulepreload -->
 </head>
 <body>

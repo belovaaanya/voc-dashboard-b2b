@@ -6,8 +6,8 @@
   карточках и таблице есть комментарии клиентов, и в отзыв они уйти не должны.
 */
 
-import { element } from './dom.js';
-import { appState, isLocalHost, postJson, request } from './desktop.js';
+import { element } from '../ui/dom.js';
+import { appState, isLocalHost, postJson, request } from '../io/desktop.js';
 
 const API_FEEDBACK = 'api/feedback';
 const MAX_ACTIONS = 30;

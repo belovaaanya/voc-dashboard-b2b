@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { installFakeDocument, readableText } from './fake-dom.js';
 
 installFakeDocument();
-const BLOCK = await import('../site/js/block.js');
+const BLOCK = await import('../site/js/shell/block.js');
 const { createBlock, EMPTY } = BLOCK;
 
 const NBSP = ' ';
@@ -67,10 +67,10 @@ test('CST-4 блок внутри группы — h3 под заголовко�
 });
 
 test('CST-5 анимация D-56 берёт тело блока, а не тело группы вокруг него (J-40)', async () => {
-  const { snapshotCards } = await import('../site/js/motion.js');
+  const { snapshotCards } = await import('../site/js/ui/motion.js');
   const inner = { contains: (node) => node === 'click', innerHTML: 'a' };
   const group = { contains: (node) => node === 'click', innerHTML: 'b' };
   assert.equal(snapshotCards([inner], 'click').acted, inner);
   assert.equal(snapshotCards([group, inner], 'click').acted, group, 'positive control: порядок документа без фильтра дал бы группу');
-  assert.match(readFileSync(new URL('../site/js/motion.js', import.meta.url), 'utf8'), /CARD_BODIES = '\.card__body:not\(\.card--group > \.card__body\)'/);
+  assert.match(readFileSync(new URL('../site/js/ui/motion.js', import.meta.url), 'utf8'), /CARD_BODIES = '\.card__body:not\(\.card--group > \.card__body\)'/);
 });

@@ -17,11 +17,11 @@ import {
   planDeviation,
   frequentElements,
   rankCategories,
-} from '../site/js/antidrivers.js';
-import { UNLABELLED } from '../site/js/breakdown.js';
-import { formatImpact } from '../site/js/format.js';
+} from '../site/js/core/antidrivers.js';
+import { UNLABELLED } from '../site/js/core/breakdown.js';
+import { formatImpact } from '../site/js/core/format.js';
 import { rating } from './helpers/ratings.js';
-import { categoryValues } from '../site/js/analytical-causes.js';
+import { categoryValues } from '../site/js/core/analytical-causes.js';
 
 const byOperations = (row) => row.operations;
 const on = (appealDate, mark, operations) => rating({ appeal_date: appealDate, mark, operations });
@@ -337,7 +337,7 @@ test('ANTI-16 highlight modes SHOULD depend on the cut and fall back to the cut 
 });
 
 test('J-135 influence SHOULD be the interval VOC minus the VOC without the element, colour by sign, near zero grey', async () => {
-  const { HIGHLIGHT_INFLUENCE, INFLUENCE_NEUTRAL, influenceOf } = await import('../site/js/antidrivers.js');
+  const { HIGHLIGHT_INFLUENCE, INFLUENCE_NEUTRAL, influenceOf } = await import('../site/js/core/antidrivers.js');
   const day = { from: '2026-05-01', to: '2026-05-01' };
   const rows = [
     on('2026-05-01', 1, ['A']),

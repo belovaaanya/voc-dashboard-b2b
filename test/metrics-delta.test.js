@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { deltaOf, trendOf, vocDelta } from '../site/js/metrics.js';
-import { defaultPeriod, previousPeriod } from '../site/js/period.js';
+import { deltaOf, trendOf, vocDelta } from '../site/js/core/metrics.js';
+import { defaultPeriod, previousPeriod } from '../site/js/core/period.js';
 import { DELTA_SHAPES } from '../site/js/blocks/metric-card.js';
 import { ratingsWithMarks } from './helpers/ratings.js';
 

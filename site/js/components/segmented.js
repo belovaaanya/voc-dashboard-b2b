@@ -1,8 +1,8 @@
 /* Сегментный переключатель (C-03): одна сборка на все табы дашборда — каналы, масштаб, виды, сортировки */
 
-import { element, withFullLabel } from '../dom.js';
-import { icon } from '../icons.js';
-import { revealAround, slideSelection } from '../motion.js';
+import { element, withFullLabel } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
+import { revealAround, slideSelection } from '../ui/motion.js';
 
 const STEPS = { ArrowRight: 1, ArrowLeft: -1 };
 

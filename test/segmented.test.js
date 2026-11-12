@@ -17,7 +17,7 @@ const listed = (dir, pattern) => readdirSync(new URL(dir, root), { recursive: tr
 const COMPONENT = 'site/js/components/segmented.js';
 const COMPONENT_STYLES = 'site/css/components/segmented.css';
 /* J-50: календарь событий — лента с чипами-фильтрами, вкладок у него нет */
-const TAB_USERS = ['site/js/header.js', 'site/js/blocks/dynamics.js', 'site/js/blocks/antidrivers.js', 'site/js/blocks/verbatim-cards.js'];
+const TAB_USERS = ['site/js/shell/header.js', 'site/js/blocks/dynamics.js', 'site/js/blocks/antidrivers.js', 'site/js/blocks/verbatim-cards.js'];
 const SCRIPTS = [...listed('site/js/', /\.m?js$/), ...listed('site/', /\.html$/)].filter((path) => path !== COMPONENT);
 const STYLES = [...listed('site/css/', /\.css$/), ...listed('site/', /\.html$/)].filter((path) => path !== COMPONENT_STYLES);
 

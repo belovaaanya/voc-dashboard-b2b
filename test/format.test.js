@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { formatRatings, formatSigned, plural } from '../site/js/format.js';
+import { formatRatings, formatSigned, plural } from '../site/js/core/format.js';
 
 test('FMT-1 counts SHOULD agree with the noun in Russian', () => {
   const forms = ['оценка', 'оценки', 'оценок'];

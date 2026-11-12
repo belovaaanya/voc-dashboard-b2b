@@ -4,7 +4,7 @@ import { installFakeDocument, readableText } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
-const { createBlock } = await import('../site/js/block.js');
+const { createBlock } = await import('../site/js/shell/block.js');
 const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
 const period = { from: '2026-05-01', to: '2026-05-31' };
 const rows = Array.from({ length: 12 }, (_, index) => rating({ voc_ccode: `P${index}`, mark: 1, problem: `Тема ${String(index).padStart(2, '0')}`, domain: `ФО ${String(index).padStart(2, '0')}`, category: `ДКО ${index}`, category_group: `Группа ${String(index).padStart(2, '0')}` }));

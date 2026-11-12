@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { channelDimensions, DIMENSIONS, servableFilters } from '../site/js/dimensions.js';
-import { readState, toSearch } from '../site/js/url-state.js';
-import { createSelector } from '../site/js/selection.js';
-import { buildVerbatimRows, filterVerbatimRows, verbatimFilterOptions } from '../site/js/verbatim.js';
+import { channelDimensions, DIMENSIONS, servableFilters } from '../site/js/core/dimensions.js';
+import { readState, toSearch } from '../site/js/state/url-state.js';
+import { createSelector } from '../site/js/state/selection.js';
+import { buildVerbatimRows, filterVerbatimRows, verbatimFilterOptions } from '../site/js/core/verbatim.js';
 import { visibleColumns } from '../site/js/blocks/verbatim-table.js';
 import { rating } from './helpers/ratings.js';
 

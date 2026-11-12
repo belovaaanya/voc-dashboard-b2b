@@ -9,10 +9,10 @@
   загрузки и идущая сборка не должны сбрасываться.
 */
 
-import { element } from './dom.js';
-import { formatBuildTime } from './format.js';
-import { bindPopover } from './popover.js';
-import { appState, isLocalHost, postJson, request } from './desktop.js';
+import { element } from '../ui/dom.js';
+import { formatBuildTime } from '../core/format.js';
+import { bindPopover } from '../ui/popover.js';
+import { appState, isLocalHost, postJson, request } from '../io/desktop.js';
 
 export { isLocalHost };
 

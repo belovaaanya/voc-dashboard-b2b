@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { availableDimensions, metricSegments } from '../site/js/dimensions.js';
-import { summarize, voc } from '../site/js/metrics.js';
+import { availableDimensions, metricSegments } from '../site/js/core/dimensions.js';
+import { summarize, voc } from '../site/js/core/metrics.js';
 import { rating } from './helpers/ratings.js';
 
 test('other segments cannot displace the three tiles or disappear from totals and filters', () => {

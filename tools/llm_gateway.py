@@ -22,7 +22,7 @@ ENV_FILE = ROOT / ".env"
 DEFAULT_API_URL = ""
 
 REQUEST_TIMEOUT_SECONDS = 120
-# Ответ браузеру обязан прийти раньше таймаута `fetch` в `site/js/llm-conclusion.js`.
+# Ответ браузеру обязан прийти раньше таймаута `fetch` в `site/js/io/llm-conclusion.js`.
 TOTAL_BUDGET_SECONDS = 150
 MIN_ATTEMPT_SECONDS = 5
 

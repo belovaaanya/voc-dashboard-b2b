@@ -105,7 +105,7 @@ test('J-14 вторая строка: без кольца; J-65 — дельта
 });
 
 test('слот marker шапки: точка перед заголовком, вызов setHead без аргументов её гасит', async () => {
-  const { createBlock } = await import('../site/js/block.js');
+  const { createBlock } = await import('../site/js/shell/block.js');
   const { statusDot } = await import('../site/js/components/status-dot.js');
   const block = createBlock({ title: 'Доля 5' });
   const [marker, heading] = block.element.querySelector('.card__head').children;

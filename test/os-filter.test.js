@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { channelDimensions, DIMENSIONS, osName, servableFilters } from '../site/js/dimensions.js';
-import { planForSlice } from '../site/js/plan.js';
-import { createSelector } from '../site/js/selection.js';
-import { readState, toSearch } from '../site/js/url-state.js';
+import { channelDimensions, DIMENSIONS, osName, servableFilters } from '../site/js/core/dimensions.js';
+import { planForSlice } from '../site/js/core/plan.js';
+import { createSelector } from '../site/js/state/selection.js';
+import { readState, toSearch } from '../site/js/state/url-state.js';
 import { rating } from './helpers/ratings.js';
 
 const OS = DIMENSIONS.find(({ key }) => key === 'os');

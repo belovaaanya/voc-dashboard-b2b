@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDocument, readableText } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
-import { createSelector } from '../site/js/selection.js';
-import { DIMENSIONS } from '../site/js/dimensions.js';
+import { createSelector } from '../site/js/state/selection.js';
+import { DIMENSIONS } from '../site/js/core/dimensions.js';
 installFakeDocument();
-const { createBlock } = await import('../site/js/block.js');
+const { createBlock } = await import('../site/js/shell/block.js');
 const { renderInsights, eventText } = await import('../site/js/blocks/insights.js');
 const { noAnomaliesText, noDayEventsText } = await import('../site/js/blocks/insights.js');
-const { hasEvaluatedSlice } = await import('../site/js/calendar-analysis.js');
+const { hasEvaluatedSlice } = await import('../site/js/core/calendar-analysis.js');
 
 const reference = {
   plan: [{ channel: 'АБМ', segment: null, period_from: '2026-01-01', period_to: '2026-12-31', min: 4.7, max: 4.9 }],
@@ -152,7 +152,7 @@ test('J-50 chips name their count for screen readers and the feed size is announ
 });
 
 test('J-138 new slice SHOULD mark the first day of a trigger or app version unseen before the period, purple', async () => {
-  const { detectNewSlices, eventType, NEW_SLICE_EVENT } = await import('../site/js/calendar.js');
+  const { detectNewSlices, eventType, NEW_SLICE_EVENT } = await import('../site/js/core/calendar.js');
   const { rating } = await import('./helpers/ratings.js');
   const at = (date, mark, extra) => rating({ appeal_date: date, mark, ...extra });
   const history = [

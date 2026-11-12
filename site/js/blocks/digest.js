@@ -3,14 +3,14 @@
   динамики и кольцом плана — как в карточках метрик, линия полугода — sparkline, доли и урон по месяцам — пилюли
   тепловой карты антидрайверов. Расчёт — `../digest.js`. Месяц и тема детализации живут в URL (`month`, `topic`).
 */
-import { EMPTY } from '../block.js';
+import { EMPTY } from '../shell/block.js';
 import { segmented } from '../components/segmented.js';
 import { sparkline } from '../components/sparkline.js';
-import { buildDigest, buildRoles, buildTopic, defaultMonth, monthsOf } from '../digest.js';
-import { element } from '../dom.js';
-import { icon } from '../icons.js';
-import { formatCount, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../format.js';
-import { roundImpact, roundVoc } from '../round.js';
+import { buildDigest, buildRoles, buildTopic, defaultMonth, monthsOf } from '../core/digest.js';
+import { element } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
+import { formatCount, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
+import { roundImpact, roundVoc } from '../core/round.js';
 import { DELTA_SHAPES, GROWTH, countNode, figureNode, leadNode, metaRowNode, planCaptionNode, planDotNode } from './metric-card.js';
 
 const MONTH_FULL = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];

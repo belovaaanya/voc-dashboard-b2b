@@ -4,9 +4,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { antidriverSheets, dynamicsSheets, exportFileName, parameterSheet } from '../site/js/export.js';
-import { formatDateRange } from '../site/js/format.js';
-import { buildXlsx } from '../site/js/xlsx.js';
+import { antidriverSheets, dynamicsSheets, exportFileName, parameterSheet } from '../site/js/core/export.js';
+import { formatDateRange } from '../site/js/core/format.js';
+import { buildXlsx } from '../site/js/core/xlsx.js';
 
 const root = new URL('../', import.meta.url);
 const read = (file) => readFileSync(new URL(file, root), 'utf8');
@@ -113,7 +113,7 @@ const BADGE_SOURCE = read('site/js/components/badge.js');
 
 test('J-15 «Динамика VOC» и «Антидрайверы» выводят кнопку скачивания Excel, антидрайверы выгружают все строки', () => {
   assert.deepEqual(downloadOffences(DYNAMICS_SOURCE, ANTIDRIVERS_SOURCE), []);
-  assert.match(read('site/js/icons.js'), /download: \[/);
+  assert.match(read('site/js/ui/icons.js'), /download: \[/);
 });
 
 test('J-15 positive control: блок без кнопки или выгрузка раскрытых строк ловятся', () => {

@@ -1,16 +1,16 @@
 import { chartTimeline } from '../components/chart-timeline.js';
-import { dateRange, selectionDays, toggleDays } from '../chart-selection.js';
-import { areaPaths, chartDomain, planZoneStops, countAxis, curveSamples, damageAxis, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../chart-geometry.js';
+import { dateRange, selectionDays, toggleDays } from '../state/chart-selection.js';
+import { areaPaths, chartDomain, planZoneStops, countAxis, curveSamples, damageAxis, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../core/chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
-import { element, svgNode } from '../dom.js';
-import { stateText } from '../block.js';
-import { formatCount, formatDate, formatDateRange, formatDayRange, formatDelta, formatInterval, formatVoc } from '../format.js';
-import { comparedPeriod } from '../period.js';
-import { downloadAction, dynamicsSheets, exportFileName } from '../export.js';
-import { planForSlice } from '../plan.js';
-import { roundVoc } from '../round.js';
-import { SCALE_OPTIONS, buildTimeSeries, recommendedScale, withDamage } from '../timeseries.js';
+import { element, svgNode } from '../ui/dom.js';
+import { stateText } from '../shell/block.js';
+import { formatCount, formatDate, formatDateRange, formatDayRange, formatDelta, formatInterval, formatVoc } from '../core/format.js';
+import { comparedPeriod } from '../core/period.js';
+import { downloadAction, dynamicsSheets, exportFileName } from '../core/export.js';
+import { planForSlice } from '../core/plan.js';
+import { roundVoc } from '../core/round.js';
+import { SCALE_OPTIONS, buildTimeSeries, recommendedScale, withDamage } from '../core/timeseries.js';
 
 /* График рисуется в пикселях сцены, а не в растянутом viewBox: иначе на узкой странице текст мельче роли (B-17) */
 /* Сверху — место под подпись значения у точки на верхней границе шкалы (B-03) */

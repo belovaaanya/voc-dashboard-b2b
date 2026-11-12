@@ -43,7 +43,7 @@ function cutOffences(source) {
 
 test('ANTI-7 only supported antidriver dimensions SHOULD be exposed in order (R-48)', () => {
   assert.deepEqual(cutOffences(read('site/js/blocks/antidrivers.js')), []);
-  assert.match(read('site/js/verbatim.js'), /CATEGORY_CUT\.values\(row, reference\)/, 'ДКО топа — тем же расчётом, что был у антидрайверов');
+  assert.match(read('site/js/core/verbatim.js'), /CATEGORY_CUT\.values\(row, reference\)/, 'ДКО топа — тем же расчётом, что был у антидрайверов');
 });
 
 test('ANTI-7 positive control: ФО back in the cuts and a reordered list are caught', () => {

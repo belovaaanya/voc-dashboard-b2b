@@ -1,7 +1,7 @@
 /* Sparkline (C-05, Figma 3030:3263, 3030:3283): сглаженная линия цвета тона без осей и точки ряда на ней; шаг точек — D-52 */
 
-import { areaPaths, linePaths, planZoneStops, plotPoints } from '../chart-geometry.js';
-import { element, svgNode } from '../dom.js';
+import { areaPaths, linePaths, planZoneStops, plotPoints } from '../core/chart-geometry.js';
+import { element, svgNode } from '../ui/dom.js';
 
 const VIEWBOX = { width: 91, height: 28 };
 const DOT_RADIUS = 1.5;

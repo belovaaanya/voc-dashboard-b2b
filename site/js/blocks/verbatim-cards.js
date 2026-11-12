@@ -1,17 +1,17 @@
-import { EMPTY, ERROR, LOADING, stateText } from '../block.js';
+import { EMPTY, ERROR, LOADING, stateText } from '../shell/block.js';
 import { delta } from '../components/delta.js';
 import { driverChip } from '../components/driver-chip.js';
-import { icon } from '../icons.js';
-import { element, withFullLabel } from '../dom.js';
-import { formatBucket, formatCount, formatDate, formatImpact, formatInterval, formatNumber, formatShare, plural, quoted } from '../format.js';
-import { metricSegments } from '../dimensions.js';
-import { driverRows, normalizeDriver } from '../driver-pick.js';
-import { roundImpact } from '../round.js';
+import { icon } from '../ui/icons.js';
+import { element, withFullLabel } from '../ui/dom.js';
+import { formatBucket, formatCount, formatDate, formatImpact, formatInterval, formatNumber, formatShare, plural, quoted } from '../core/format.js';
+import { metricSegments } from '../core/dimensions.js';
+import { driverRows, normalizeDriver } from '../state/driver-pick.js';
+import { roundImpact } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
 import { sideToggle } from '../components/side-toggle.js';
-import { buildTimeSeries } from '../timeseries.js';
-import { FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, negativeShare } from '../verbatim.js';
+import { buildTimeSeries } from '../core/timeseries.js';
+import { FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, negativeShare } from '../core/verbatim.js';
 
 let selectedCut = 'domainProblem';
 /*

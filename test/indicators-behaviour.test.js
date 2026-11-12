@@ -7,14 +7,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { installFakeDocument, readableText } from './fake-dom.js';
-import { createBlock } from '../site/js/block.js';
+import { createBlock } from '../site/js/shell/block.js';
 import { DELTA_SHAPES, GROWTH, badgeNode, deltaNode, trendDotNode } from '../site/js/blocks/metric-card.js';
 import { shareTrend } from '../site/js/blocks/verbatim-cards.js';
 import { delta, signTone } from '../site/js/components/delta.js';
 import { legendItem, legendList } from '../site/js/components/legend.js';
 import { sparkline } from '../site/js/components/sparkline.js';
-import { icon, withStars } from '../site/js/icons.js';
-import { sparklineScale } from '../site/js/timeseries.js';
+import { icon, withStars } from '../site/js/ui/icons.js';
+import { sparklineScale } from '../site/js/core/timeseries.js';
 
 installFakeDocument();
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');

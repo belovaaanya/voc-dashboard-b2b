@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 
 import { rating } from './helpers/ratings.js';
 
-const { buildProblemCards, negativeBase, negativeShare, pairKey, POSITIVE_GROUP } = await import('../site/js/verbatim.js');
-const { driverMatches, driverRows, normalizeDriver } = await import('../site/js/driver-pick.js');
-const { readState, toSearch } = await import('../site/js/url-state.js').catch(() => ({}));
-const { customPeriod } = await import('../site/js/period.js');
+const { buildProblemCards, negativeBase, negativeShare, pairKey, POSITIVE_GROUP } = await import('../site/js/core/verbatim.js');
+const { driverMatches, driverRows, normalizeDriver } = await import('../site/js/state/driver-pick.js');
+const { readState, toSearch } = await import('../site/js/state/url-state.js').catch(() => ({}));
+const { customPeriod } = await import('../site/js/core/period.js');
 
 const PERIOD = customPeriod('2026-05-01', '2026-05-14');
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≈ ${expected}`);

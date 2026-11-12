@@ -1,22 +1,22 @@
-import { EMPTY, ERROR, LOADING, stateText } from '../block.js';
+import { EMPTY, ERROR, LOADING, stateText } from '../shell/block.js';
 import { detailEventChip } from '../components/detail-event-chip.js';
 import { driverChip } from '../components/driver-chip.js';
-import { driverRows } from '../driver-pick.js';
+import { driverRows } from '../state/driver-pick.js';
 import { triggerChoices } from '../components/trigger-choices.js';
 import { tag } from '../components/tag.js';
-import { toggleSelectedValue } from '../controls.js';
-import { element, withFullLabel } from '../dom.js';
+import { toggleSelectedValue } from '../state/controls.js';
+import { element, withFullLabel } from '../ui/dom.js';
 import { copyButton } from '../components/copy-button.js';
-import { detailRows } from '../detail-event.js';
-import { formatCount, formatDate, quoted } from '../format.js';
-import { icon } from '../icons.js';
-import { bindPopover } from '../popover.js';
+import { detailRows } from '../state/detail-event.js';
+import { formatCount, formatDate, quoted } from '../core/format.js';
+import { icon } from '../ui/icons.js';
+import { bindPopover } from '../ui/popover.js';
 import {
   buildVerbatimRows,
   filterVerbatimRows,
   searchVerbatimRows,
   verbatimFilterOptions,
-} from '../verbatim.js';
+} from '../core/verbatim.js';
 
 const NONE = '—';
 const PAGE_SIZE = 20;

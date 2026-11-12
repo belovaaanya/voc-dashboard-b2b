@@ -5,7 +5,7 @@ import {
   buildProblemCards,
   buildVerbatimRows,
   searchVerbatimRows,
-} from '../site/js/verbatim.js';
+} from '../site/js/core/verbatim.js';
 import { rating } from './helpers/ratings.js';
 
 const period = { from: '2026-05-01', to: '2026-05-02' };
@@ -133,7 +133,7 @@ test('VB-5 detail rows SHOULD keep a rating with a comment or an expertise and j
 });
 
 test('J-21 детализация сохраняет все метки и продукты, убирая только дубли в пределах оценки', async () => {
-  const { filterVerbatimRows, verbatimFilterOptions } = await import('../site/js/verbatim.js');
+  const { filterVerbatimRows, verbatimFilterOptions } = await import('../site/js/core/verbatim.js');
   const reference = { operations: {
     АБМ: { Вход: { kp: 'Д1', product: 'П1' }, Подпись: { kp: 'Д1', product: 'П1' }, Оплата: { kp: 'Д2', product: 'П2' } },
     НИБ: { Вход: { kp: 'Д3', product: 'П3' } },
@@ -164,7 +164,7 @@ test('J-21 детализация сохраняет все метки и про
 });
 
 test('J-21 нормализация экспертизы восстанавливает literal escapes и отдельные пункты 1–4', async () => {
-  const { normalizeExpertise } = await import('../site/js/verbatim.js');
+  const { normalizeExpertise } = await import('../site/js/core/verbatim.js');
   assert.equal(typeof normalizeExpertise, 'function');
   assert.equal(normalizeExpertise(String.raw`Обзор\n1. Первый\r\n2. Второй\r3. Третий 4. Четвёртый`), 'Обзор\n1. Первый\n2. Второй\n3. Третий\n4. Четвёртый');
   assert.equal(normalizeExpertise('1. Первый\n2. Второй\r\n3. Третий\r4. Четвёртый'), '1. Первый\n2. Второй\n3. Третий\n4. Четвёртый');
@@ -178,7 +178,7 @@ test('J-21 нормализация экспертизы восстанавли�
 });
 
 test('VB-4 value filters SHOULD combine values of a column by OR, columns by AND, and match any of several triggers', async () => {
-  const { filterVerbatimRows, verbatimFilterOptions } = await import('../site/js/verbatim.js');
+  const { filterVerbatimRows, verbatimFilterOptions } = await import('../site/js/core/verbatim.js');
   const rows = buildVerbatimRows(
     [
       rating({ voc_ccode: 'A', segment: 'ММБ', operations: ['Оплата', 'Вход'] }),

@@ -11,7 +11,7 @@ import { FakeElement, installFakeDocument } from './fake-dom.js';
 import { ratingsWithMarks } from './helpers/ratings.js';
 
 installFakeDocument();
-const { planGlow } = await import('../site/js/plan.js');
+const { planGlow } = await import('../site/js/core/plan.js');
 const { vocSegment } = await import('../site/js/blocks/voc-segment.js');
 
 const PLAN = { min: 4.80, max: 4.90 };

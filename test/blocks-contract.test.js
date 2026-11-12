@@ -56,7 +56,7 @@ test('AC-1 каждая запись реестра с рендерером сс
 test('AC-1 каркас не считает метрики сам: расчётные модули нужны блокам, а не main.js', () => {
   for (const module of ['sufficiency', 'plan', 'impact', 'breakdown']) {
     assert.equal(
-      new RegExp(`from '\\./${module}\\.js'`).test(MAIN),
+      new RegExp(`from '\\./core/${module}\\.js'`).test(MAIN),
       false,
       `main.js импортирует ${module}.js — расчёт уехал в каркас`,
     );
@@ -64,7 +64,7 @@ test('AC-1 каркас не считает метрики сам: расчёт�
 });
 
 test('AC-6 выборка global/local period живёт в selection.js, а не дублируется в каркасе', () => {
-  assert.match(MAIN, /import \{ createSelector \} from '\.\/selection\.js';/);
+  assert.match(MAIN, /import \{ createSelector \} from '\.\/state\/selection\.js';/);
   assert.doesNotMatch(MAIN, /function (matchesFilters|sliceRows)\b/);
 });
 

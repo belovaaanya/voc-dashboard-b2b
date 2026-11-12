@@ -13,19 +13,19 @@ import { badge } from '../components/badge.js';
 import { delta } from '../components/delta.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { statusDot } from '../components/status-dot.js';
-import { element } from '../dom.js';
-import { icon } from '../icons.js';
+import { element } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
 import {
   formatCount,
   formatDelta,
   formatDeltaCount,
   formatDeltaShare,
   formatVoc,
-} from '../format.js';
-import { trendOf } from '../metrics.js';
-import { ABOVE_PLAN, BELOW_PLAN, GLOW_ABOVE_STRONG, GLOW_BELOW_STRONG, IN_PLAN, planGlow, planStatus } from '../plan.js';
-import { roundCount, roundDelta, roundShare } from '../round.js';
-import { sampleSufficiency } from '../sufficiency.js';
+} from '../core/format.js';
+import { trendOf } from '../core/metrics.js';
+import { ABOVE_PLAN, BELOW_PLAN, GLOW_ABOVE_STRONG, GLOW_BELOW_STRONG, IN_PLAN, planGlow, planStatus } from '../core/plan.js';
+import { roundCount, roundDelta, roundShare } from '../core/round.js';
+import { sampleSufficiency } from '../core/sufficiency.js';
 
 /*
   Округление и формат дельты ходят парой: направление стрелки выводится из того

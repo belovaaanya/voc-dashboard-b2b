@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-/** Модули этого слайса перечислены явно: соседние файлы в `site/js/` — чужие. */
+/** Модули этого слайса перечислены явно: соседние файлы в `site/js/core/` — чужие. */
 const CALC_MODULES = [
   'period.js',
   'metrics.js',
@@ -21,7 +21,7 @@ const CALC_MODULES = [
 ];
 
 const sourceOf = (module) =>
-  readFileSync(new URL(`../site/js/${module}`, import.meta.url), 'utf8');
+  readFileSync(new URL(`../site/js/core/${module}`, import.meta.url), 'utf8');
 
 const FORMATTING = /toLocaleString|Intl\./;
 const METHODOLOGY = /markEffect|mixEffect/;

@@ -162,8 +162,8 @@
 
 | Задача | Компонент | Модуль |
 | --- | --- | --- |
-| шапка карточки: заголовок, период, табы, действия, метка AI | `setHead` / `createBlock` | `js/block.js` |
-| служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/block.js` |
+| шапка карточки: заголовок, период, табы, действия, метка AI | `setHead` / `createBlock` | `js/shell/block.js` |
+| служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` |
 | переключатель вариантов (табы, разрезы, гранулярность, каналы) | `segmented` `sm` / `lg` | `js/components/segmented.js` |
 | изменение числа | `delta` (стрелка или треугольник, тон по смыслу роста) | `js/components/delta.js` |
 | статус в шапке | `statusDot` | `js/components/status-dot.js` |
@@ -176,7 +176,7 @@
 | период блока | `periodPicker` | `js/components/period-picker.js` |
 | выбор продуктов и триггеров | `triggerChoices` | `js/components/trigger-choices.js` |
 | подсказка при наведении | `hoverTooltip` (стекло) | `js/components/hover-tooltip.js` |
-| иконка | `icon(name, class)` | `js/icons.js` |
+| иконка | `icon(name, class)` | `js/ui/icons.js` |
 
 - Иконки — только из `icons.js`, линией в размере `--icon-size` (`16`),
   крупные — `--icon-size-lg` (`22`), мелкие — `--icon-size-sm` (`12`). Символы

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ROLE_ORDER, buildDigest, buildRoles, buildTopic, defaultMonth, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/digest.js';
+import { ROLE_ORDER, buildDigest, buildRoles, buildTopic, defaultMonth, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });

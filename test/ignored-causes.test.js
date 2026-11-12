@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANOMALY_TRACKS, detectAnomalies } from '../site/js/anomalies.js';
-import { rankCategories, buildCategoryHeatmap } from '../site/js/antidrivers.js';
-import { buildProblemCards, buildVerbatimRows } from '../site/js/verbatim.js';
+import { ANOMALY_TRACKS, detectAnomalies } from '../site/js/core/anomalies.js';
+import { rankCategories, buildCategoryHeatmap } from '../site/js/core/antidrivers.js';
+import { buildProblemCards, buildVerbatimRows } from '../site/js/core/verbatim.js';
 import { buildAnomalyTable } from '../tools/anomaly_table.mjs';
-import { voc } from '../site/js/metrics.js';
-import { buildConclusion } from '../site/js/conclusions.js';
-import { createLabels } from '../site/js/labels.js';
+import { voc } from '../site/js/core/metrics.js';
+import { buildConclusion } from '../site/js/core/conclusions.js';
+import { createLabels } from '../site/js/core/labels.js';
 import { rating } from './helpers/ratings.js';
 
 const ignored = '  НЕ   ДОЗВОНИЛИСЬ  ';

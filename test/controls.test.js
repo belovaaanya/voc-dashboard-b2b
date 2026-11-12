@@ -9,10 +9,10 @@ import {
   toggleSelectedValue,
   presetLabel,
   presetName,
-} from '../site/js/controls.js';
-import { DIMENSIONS } from '../site/js/dimensions.js';
-import { defaultPeriod, previousPeriod } from '../site/js/period.js';
-import { readState, toSearch } from '../site/js/url-state.js';
+} from '../site/js/state/controls.js';
+import { DIMENSIONS } from '../site/js/core/dimensions.js';
+import { defaultPeriod, previousPeriod } from '../site/js/core/period.js';
+import { readState, toSearch } from '../site/js/state/url-state.js';
 
 test('J-61 period shortcuts SHOULD be the current and previous quarter and month, named by the period itself', () => {
   assert.deepEqual(PERIOD_PRESETS.map(({ value }) => value), ['quarter', 'previous-quarter', 'month', 'previous-month']);
@@ -97,14 +97,14 @@ test('AC-3 dimensions SHOULD call scenarios triggers, domains ФО and read role
 });
 
 test('R-31 export without roles SHOULD hide the role filter, with roles show it', async () => {
-  const { availableDimensions } = await import('../site/js/dimensions.js');
+  const { availableDimensions } = await import('../site/js/core/dimensions.js');
   const row = { segment: 'ММБ', operations: ['Вход'], domain: 'Доступ', role: null };
   assert.equal(availableDimensions([row], null).some(({ key }) => key === 'role'), false);
   assert.deepEqual(availableDimensions([{ ...row, role: 'Бухгалтер' }], null).find(({ key }) => key === 'role').options, ['Бухгалтер']);
 });
 
 test('R-31 a role filter from a link SHOULD be dropped when the export has no roles', async () => {
-  const { availableDimensions, servableFilters } = await import('../site/js/dimensions.js');
+  const { availableDimensions, servableFilters } = await import('../site/js/core/dimensions.js');
   const row = { segment: 'ММБ', operations: ['Вход'], domain: 'Доступ', role: null };
   const filters = { segment: ['ММБ'], role: ['Бухгалтер'] };
   assert.deepEqual(servableFilters(filters, availableDimensions([row], null)), { segment: ['ММБ'] });

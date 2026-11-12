@@ -1,7 +1,7 @@
 /* Общий список триггеров для шапки и фильтра колонки: продукт — только группа,
    в выбранные значения попадают сами доступные триггеры (J-21). */
-import { element } from '../dom.js';
-import { icon } from '../icons.js';
+import { element } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
 
 const UNGROUPED = 'Без продукта';
 let nextInstance = 0;

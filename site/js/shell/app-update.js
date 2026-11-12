@@ -4,8 +4,8 @@
   по кнопке просит установить. Узел один на страницу, как у «Обновить данные».
 */
 
-import { element } from './dom.js';
-import { isLocalHost, postJson, request } from './desktop.js';
+import { element } from '../ui/dom.js';
+import { isLocalHost, postJson, request } from '../io/desktop.js';
 
 const API_APP = 'api/app';
 const API_INSTALL = 'api/app/update/install';

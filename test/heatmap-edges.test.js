@@ -9,17 +9,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FakeElement, installFakeDocument } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
-import { createLabels } from '../site/js/labels.js';
-import { customPeriod } from '../site/js/period.js';
-import { DIMENSIONS } from '../site/js/dimensions.js';
-import { createSelector } from '../site/js/selection.js';
+import { createLabels } from '../site/js/core/labels.js';
+import { customPeriod } from '../site/js/core/period.js';
+import { DIMENSIONS } from '../site/js/core/dimensions.js';
+import { createSelector } from '../site/js/state/selection.js';
 
 installFakeDocument();
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
 globalThis.requestAnimationFrame = (callback) => callback();
 const KEY = 'voc.antidrivers.titleWidth';
-const { createBlock } = await import('../site/js/block.js');
+const { createBlock } = await import('../site/js/shell/block.js');
 const antidrivers = await import('../site/js/blocks/antidrivers.js');
 const { clampTitleWidth, markOverflow, TITLE_WIDTH_MAX, TITLE_WIDTH_MIN } = antidrivers;
 

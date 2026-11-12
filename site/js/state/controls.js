@@ -1,4 +1,4 @@
-import { customPeriod, resolvePreset } from './period.js';
+import { customPeriod, resolvePreset } from '../core/period.js';
 
 /*
   J-61: шорткаты периода — текущий и прошлый квартал, текущий и прошлый месяц. Подпись — сам период

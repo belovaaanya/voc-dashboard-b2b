@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { MINIMUM_RATINGS, sampleSufficiency } from '../site/js/sufficiency.js';
+import { MINIMUM_RATINGS, sampleSufficiency } from '../site/js/core/sufficiency.js';
 import { ratingsWithMarks } from './helpers/ratings.js';
 import { assertNoNaN } from './helpers/invariants.js';
 

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { roundVoc, roundDelta, roundDeviation, roundFrequency, roundImpact, roundShares } from '../site/js/round.js';
-import { voc, markDistribution } from '../site/js/metrics.js';
+import { roundVoc, roundDelta, roundDeviation, roundFrequency, roundImpact, roundShares } from '../site/js/core/round.js';
+import { voc, markDistribution } from '../site/js/core/metrics.js';
 import { ratingsWithMarks } from './helpers/ratings.js';
 
 test('AC-21 rounding SHOULD use the display digits of D-21', () => {

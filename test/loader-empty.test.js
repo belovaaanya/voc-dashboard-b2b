@@ -11,7 +11,7 @@ test('пустой манифест приложения: нет ни строк
     return { ok: true, status: 200, json: async () => ({ empty: true, files: [] }) };
   };
   try {
-    const { SOURCE_EMPTY, startLoading } = await import('../site/js/loader.js');
+    const { SOURCE_EMPTY, startLoading } = await import('../site/js/io/loader.js');
     const { source, rows, reference } = await startLoading();
     assert.equal(source.source, SOURCE_EMPTY);
     assert.deepEqual(rows, []);

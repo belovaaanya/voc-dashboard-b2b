@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SCALE_OPTIONS, buildTimeSeries, recommendedScale } from '../site/js/timeseries.js';
+import { SCALE_OPTIONS, buildTimeSeries, recommendedScale } from '../site/js/core/timeseries.js';
 
 const rating = (appealDate, mark, id) => ({
   voc_ccode: id ?? `${appealDate}-${mark}`,

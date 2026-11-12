@@ -7,19 +7,19 @@ import { installFakeDocument, readableText } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
-const { createBlock } = await import('../site/js/block.js');
+const { createBlock } = await import('../site/js/shell/block.js');
 const { eventText, noAnomaliesText, noDayEventsText, renderInsights } = await import('../site/js/blocks/insights.js');
-const { calendarEventsOf, insightsOf } = await import('../site/js/event-analysis.js');
+const { calendarEventsOf, insightsOf } = await import('../site/js/state/event-analysis.js');
 const {
   GREEN, ORANGE, PURPLE, RED, YELLOW,
   channelEvents, collapseSeries, compactCount, eventType, sortEvents,
-} = await import('../site/js/calendar.js');
-const { DIMENSIONS } = await import('../site/js/dimensions.js');
-const { formatDayRange } = await import('../site/js/format.js');
-const { describeAnomaly, isVolumeRise } = await import('../site/js/insights.js');
-const { createLabels } = await import('../site/js/labels.js');
-const { customPeriod } = await import('../site/js/period.js');
-const { createSelector } = await import('../site/js/selection.js');
+} = await import('../site/js/core/calendar.js');
+const { DIMENSIONS } = await import('../site/js/core/dimensions.js');
+const { formatDayRange } = await import('../site/js/core/format.js');
+const { describeAnomaly, isVolumeRise } = await import('../site/js/core/insights.js');
+const { createLabels } = await import('../site/js/core/labels.js');
+const { customPeriod } = await import('../site/js/core/period.js');
+const { createSelector } = await import('../site/js/state/selection.js');
 
 const anomaly = (overrides = {}) => describeAnomaly({
   date: '2026-05-05', channel: 'АБМ', metric: 'voc', dimension: 'channel', key: 'АБМ', value: 3, mean: 4.5, delta: -1.5,

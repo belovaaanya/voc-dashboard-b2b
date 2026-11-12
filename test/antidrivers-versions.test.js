@@ -13,15 +13,15 @@ const {
   versionKey,
   versionOs,
   versionOsChoices,
-} = await import('../site/js/antidrivers.js');
+} = await import('../site/js/core/antidrivers.js');
 
 installFakeDocument();
-const { createBlock } = await import('../site/js/block.js');
+const { createBlock } = await import('../site/js/shell/block.js');
 const { renderAntidrivers } = await import('../site/js/blocks/antidrivers.js');
-const { channelDimensions } = await import('../site/js/dimensions.js');
-const { createLabels } = await import('../site/js/labels.js');
-const { customPeriod } = await import('../site/js/period.js');
-const { createSelector } = await import('../site/js/selection.js');
+const { channelDimensions } = await import('../site/js/core/dimensions.js');
+const { createLabels } = await import('../site/js/core/labels.js');
+const { customPeriod } = await import('../site/js/core/period.js');
+const { createSelector } = await import('../site/js/state/selection.js');
 
 const PERIOD = customPeriod('2026-05-01', '2026-05-01');
 const fact = (os, version, mark, channel = 'АБМ') => rating({ device_os: os, app_version: version, mark, channel });

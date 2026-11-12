@@ -10,12 +10,12 @@
   места следующих слайсов.
 */
 
-import { EMPTY, ERROR, LOADING, NO_DATA, READY, createBlock } from './block.js';
+import { EMPTY, ERROR, LOADING, NO_DATA, READY, createBlock } from './shell/block.js';
 import { renderVocChannel } from './blocks/voc-channel.js';
 import { renderDynamics } from './blocks/dynamics.js';
 import { renderAntidrivers } from './blocks/antidrivers.js';
 import { renderInsights } from './blocks/insights.js';
-import { calendarReady, conclusionReady } from './event-analysis.js';
+import { calendarReady, conclusionReady } from './state/event-analysis.js';
 import { renderDistribution } from './blocks/distribution.js';
 import { conclusionPlaceholder, renderConclusion } from './blocks/conclusion.js';
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
@@ -24,25 +24,25 @@ import { digestSegment, renderDigestDko, renderDigestStability, renderDigestSumm
 import { vocSegment } from './blocks/voc-segment.js';
 import { renderPlanDays } from './blocks/plan-days.js';
 import { tally } from './blocks/tally.js';
-import { channelDimensions, channelsOf, metricSegments, servableFilters } from './dimensions.js';
-import { periodFromState } from './controls.js';
-import { renderEmptyHeader, renderHeader } from './header.js';
-import { renderSideNav } from './side-nav.js';
+import { channelDimensions, channelsOf, metricSegments, servableFilters } from './core/dimensions.js';
+import { periodFromState } from './state/controls.js';
+import { renderEmptyHeader, renderHeader } from './shell/header.js';
+import { renderSideNav } from './shell/side-nav.js';
 import { sideToggle } from './components/side-toggle.js';
-import { mountFeedback } from './feedback.js';
-import { dashboardRows } from './cashback.js';
-import { normalizeDetailEvent } from './detail-event.js';
-import { normalizeDriver } from './driver-pick.js';
-import { VERSION_CHANNEL } from './antidrivers.js';
-import { createLabels } from './labels.js';
-import { SOURCE_EMPTY, loadVerbatim as loadVerbatimFile, startLoading } from './loader.js';
-import { defaultPeriod, metricsBase } from './period.js';
-import { createSelector } from './selection.js';
-import { CARD_BODIES, revealDashboard, snapshotCards } from './motion.js';
-import { normalizedDays } from './chart-selection.js';
-import { ROLE_SLOTS } from './digest.js';
-import { DEFAULT_PAGE, PAGES, LOCAL_PERIOD_BLOCKS, focusInPeriod, onStateChange, readState, syncState, toSearch, withFilter, writeState } from './url-state.js';
-import { validateVerbatim } from './verbatim.js';
+import { mountFeedback } from './shell/feedback.js';
+import { dashboardRows } from './core/cashback.js';
+import { normalizeDetailEvent } from './state/detail-event.js';
+import { normalizeDriver } from './state/driver-pick.js';
+import { VERSION_CHANNEL } from './core/antidrivers.js';
+import { createLabels } from './core/labels.js';
+import { SOURCE_EMPTY, loadVerbatim as loadVerbatimFile, startLoading } from './io/loader.js';
+import { defaultPeriod, metricsBase } from './core/period.js';
+import { createSelector } from './state/selection.js';
+import { CARD_BODIES, revealDashboard, snapshotCards } from './ui/motion.js';
+import { normalizedDays } from './state/chart-selection.js';
+import { ROLE_SLOTS } from './core/digest.js';
+import { DEFAULT_PAGE, PAGES, LOCAL_PERIOD_BLOCKS, focusInPeriod, onStateChange, readState, syncState, toSearch, withFilter, writeState } from './state/url-state.js';
+import { validateVerbatim } from './core/verbatim.js';
 
 const NEXT_SLICE = 'Блок появится в следующем слайсе — здесь только каркас.';
 

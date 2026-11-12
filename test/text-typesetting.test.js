@@ -18,7 +18,7 @@ import {
   formatNumber,
   formatSigned,
   formatVoc,
-} from '../site/js/format.js';
+} from '../site/js/core/format.js';
 import { quoted } from '../site/js/blocks/verbatim-cards.js';
 
 const NBSP = ' ';

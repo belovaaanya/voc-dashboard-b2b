@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ABOVE, BELOW, detectAnomalies } from '../site/js/anomalies.js';
-import { focusedContext } from '../site/js/focus.js';
+import { ABOVE, BELOW, detectAnomalies } from '../site/js/core/anomalies.js';
+import { focusedContext } from '../site/js/core/focus.js';
 import { insightText, noAnomaliesText } from '../site/js/blocks/insights.js';
-import { insightsOf } from '../site/js/event-analysis.js';
-import { DIMENSIONS } from '../site/js/dimensions.js';
+import { insightsOf } from '../site/js/state/event-analysis.js';
+import { DIMENSIONS } from '../site/js/core/dimensions.js';
 import {
   COMPLAINT_SUBJECT,
   CRITICAL,
@@ -22,10 +22,10 @@ import {
   describeAnomaly,
   isVolumeRise,
   sortInsights,
-} from '../site/js/insights.js';
-import { createLabels } from '../site/js/labels.js';
-import { customPeriod } from '../site/js/period.js';
-import { createSelector } from '../site/js/selection.js';
+} from '../site/js/core/insights.js';
+import { createLabels } from '../site/js/core/labels.js';
+import { customPeriod } from '../site/js/core/period.js';
+import { createSelector } from '../site/js/state/selection.js';
 import { rating } from './helpers/ratings.js';
 
 const NBSP = ' ';
@@ -407,7 +407,7 @@ test('INS-15 block SHOULD use agent answers only without filters: they were give
 });
 
 test('R-25 events SHOULD drop slices with fewer ratings in the period than the threshold', async () => {
-  const { MIN_EVENT_RATINGS, measureEvents } = await import('../site/js/anomalies.js');
+  const { MIN_EVENT_RATINGS, measureEvents } = await import('../site/js/core/anomalies.js');
   assert.equal(MIN_EVENT_RATINGS, 100);
   const rows = Array.from({ length: 5 }, (_, index) => rating({ voc_ccode: `S${index}`, appeal_date: '2026-05-04', segment: 'СБ', mark: 4 }));
   const event = { ...anomaly({ dimension: 'segment', key: 'СБ', date: '2026-05-04' }) };
@@ -418,7 +418,7 @@ test('R-25 events SHOULD drop slices with fewer ratings in the period than the t
 });
 
 test('R-27 event SHOULD carry the day VOC of its slice and the delta to the previous working day with ratings', async () => {
-  const { measureEvents } = await import('../site/js/anomalies.js');
+  const { measureEvents } = await import('../site/js/core/anomalies.js');
   const at = (id, date, mark, segment = 'ММБ') => rating({ voc_ccode: id, appeal_date: date, segment, mark });
   const rows = [
     at('A', '2026-05-01', 5), at('B', '2026-05-01', 5),
@@ -435,7 +435,7 @@ test('R-27 event SHOULD carry the day VOC of its slice and the delta to the prev
 });
 
 test('J-93 повтор VOC_CCODE не расходится со значением события: dayVoc, дельта и оценки периода — по одной оценке на код', async () => {
-  const { calendarAnomalies } = await import('../site/js/calendar-analysis.js');
+  const { calendarAnomalies } = await import('../site/js/core/calendar-analysis.js');
   const fives = (appeal_date, length, id) => Array.from({ length }, (_, index) => rating({ voc_ccode: `${id}-${index}`, appeal_date, mark: 5, operations: ['A'] }));
   const repeated = (appeal_date, id, mark) => Array.from({ length: 30 }, (_, index) => rating({ voc_ccode: `${id}-${index}`, appeal_date, mark, operations: ['A'] }));
   const rows = [
@@ -451,7 +451,7 @@ test('J-93 повтор VOC_CCODE не расходится со значени�
 });
 
 test('J-93 порог оценок периода и прошлый день считаются без повторов кода', async () => {
-  const { measureEvents } = await import('../site/js/anomalies.js');
+  const { measureEvents } = await import('../site/js/core/anomalies.js');
   const at = (id, date, mark) => rating({ voc_ccode: id, appeal_date: date, segment: 'ММБ', mark });
   const rows = [at('A', '2026-05-01', 5), at('A', '2026-05-01', 1), at('B', '2026-05-04', 3), at('B', '2026-05-04', 5)];
   const event = anomaly({ dimension: 'segment', key: 'ММБ', date: '2026-05-04' });

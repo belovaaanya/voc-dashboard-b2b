@@ -1,5 +1,5 @@
-import { EMPTY, stateText } from '../block.js';
-import { antidriverSheets, downloadAction, exportFileName } from '../export.js';
+import { EMPTY, stateText } from '../shell/block.js';
+import { antidriverSheets, downloadAction, exportFileName } from '../core/export.js';
 import {
   buildHeatmap,
   HIGHLIGHT_DAMAGE,
@@ -14,18 +14,18 @@ import {
   VERSION_CUT,
   versionOs,
   versionOsChoices,
-} from '../antidrivers.js';
-import { normalizeDriver, splitVersionKey, versionRowKey } from '../driver-pick.js';
+} from '../core/antidrivers.js';
+import { normalizeDriver, splitVersionKey, versionRowKey } from '../state/driver-pick.js';
 import { legendItem, legendList } from '../components/legend.js';
-import { DIMENSIONS, osName } from '../dimensions.js';
-import { element, withOverflowTitle } from '../dom.js';
-import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../format.js';
+import { DIMENSIONS, osName } from '../core/dimensions.js';
+import { element, withOverflowTitle } from '../ui/dom.js';
+import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
 import { focusChip } from '../components/focus-chip.js';
-import { focusedContext } from '../focus.js';
-import { planForSlice } from '../plan.js';
-import { roundDelta, roundImpact, roundShare } from '../round.js';
+import { focusedContext } from '../core/focus.js';
+import { planForSlice } from '../core/plan.js';
+import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
-import { recommendedScale, SCALE_OPTIONS } from '../timeseries.js';
+import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
 
 /* J-31: дирекция скрыта. J-128: `ДКО` переехал в «Топ проблем» — у всех разрезов одни режимы «План» и «Урон» */
 const DIMENSION_KEYS = ['trigger', 'product'];

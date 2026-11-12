@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSelector } from '../site/js/selection.js';
-import { DIMENSIONS } from '../site/js/dimensions.js';
+import { createSelector } from '../site/js/state/selection.js';
+import { DIMENSIONS } from '../site/js/core/dimensions.js';
 import { rating } from './helpers/ratings.js';
-import { readState, toSearch } from '../site/js/url-state.js';
+import { readState, toSearch } from '../site/js/state/url-state.js';
 
 const rows = [
   rating({ voc_ccode: 'cash', operations: ['Подтверждение категорий кэшбека'] }),

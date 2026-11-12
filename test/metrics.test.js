@@ -8,7 +8,7 @@ import {
   markDistribution,
   groupBy,
   summarize,
-} from '../site/js/metrics.js';
+} from '../site/js/core/metrics.js';
 import { rating, ratingsWithMarks } from './helpers/ratings.js';
 
 /**

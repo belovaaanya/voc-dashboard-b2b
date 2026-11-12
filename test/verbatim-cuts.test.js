@@ -7,10 +7,10 @@ import { installFakeDocument, readableText } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
-const { createBlock } = await import('../site/js/block.js');
+const { createBlock } = await import('../site/js/shell/block.js');
 const { renderVerbatimCards, shareTrend } = await import('../site/js/blocks/verbatim-cards.js');
 const { delta } = await import('../site/js/components/delta.js');
-const { buildProblemCards, buildVerbatimRows, PROBLEM_CUTS } = await import('../site/js/verbatim.js');
+const { buildProblemCards, buildVerbatimRows, PROBLEM_CUTS } = await import('../site/js/core/verbatim.js');
 
 const PERIOD = { from: '2026-05-01', to: '2026-05-31', preset: 'month', complete: true };
 const MULTI = [

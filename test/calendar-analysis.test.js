@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as calendar from '../site/js/calendar.js';
-import { detectAnomalies } from '../site/js/anomalies.js';
+import * as calendar from '../site/js/core/calendar.js';
+import { detectAnomalies } from '../site/js/core/anomalies.js';
 import { rating } from './helpers/ratings.js';
 
 const plan = (min = 4.7, from = '2026-01-01', to = '2026-12-31') =>
@@ -12,7 +12,7 @@ const rowsFor = (days, mark = 4, operations = ['A']) => days.map((appeal_date) =
 const args = (rows, extra = {}) => ({ rows, reference, period, channel: 'АБМ', minimumRatings: 0, ...extra });
 
 test('J-20 weekends use the preceding ten calendar dates; weekdays retain working-day windows', async () => {
-  const { calendarAnomalies } = await import('../site/js/calendar-analysis.js');
+  const { calendarAnomalies } = await import('../site/js/core/calendar-analysis.js');
   // Старые низкие будни вне календарного окна должны влиять только на рабочее окно.
   const many = (days, mark) => Array.from({ length: 20 }, () => rowsFor(days, mark)).flat();
   const rows = [
@@ -33,7 +33,7 @@ test('J-20 weekends use the preceding ten calendar dates; weekdays retain workin
 });
 
 test('D-62 календарь не считает снижением одну четвёрку, а таблица агента сохраняет коридор D-47', async () => {
-  const { calendarAnomalies } = await import('../site/js/calendar-analysis.js');
+  const { calendarAnomalies } = await import('../site/js/core/calendar-analysis.js');
   const days = ['2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'];
   const fives = Array.from({ length: 10 }, () => rowsFor(days, 5)).flat();
   const target = '2026-05-11';
@@ -48,7 +48,7 @@ test('D-62 календарь не считает снижением одну ч
 });
 
 test('D-62 повтор кода считается как в breakdown: одна оценка на разрез, первая запись побеждает', async () => {
-  const { calendarAnomalies } = await import('../site/js/calendar-analysis.js');
+  const { calendarAnomalies } = await import('../site/js/core/calendar-analysis.js');
   const days = ['2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'];
   const fives = Array.from({ length: 10 }, () => rowsFor(days, 5)).flat();
   const first = Array.from({ length: 30 }, (_, index) => rating({ appeal_date: '2026-05-11', mark: 2, operations: ['A'], voc_ccode: `DUP-${index}` }));
@@ -60,7 +60,7 @@ test('D-62 повтор кода считается как в breakdown: одн�
 });
 
 test('J-20 incidents require >0.05 below the daily plan for at least three working days', async () => {
-  const { detectIncidents } = await import('../site/js/calendar-analysis.js');
+  const { detectIncidents } = await import('../site/js/core/calendar-analysis.js');
   const days = ['2026-05-07', '2026-05-08', '2026-05-11'];
   assert.equal(detectIncidents(args(rowsFor(days))).length, 1, 'выходные не рвут серию');
   const [event] = detectIncidents(args(rowsFor([...days, '2026-05-09'], 4)));
@@ -76,7 +76,7 @@ test('J-20 incidents require >0.05 below the daily plan for at least three worki
 });
 
 test('J-20 incident top15 uses unique period ratings, independent of history and daily order', async () => {
-  const { detectIncidents } = await import('../site/js/calendar-analysis.js');
+  const { detectIncidents } = await import('../site/js/core/calendar-analysis.js');
   const days = ['2026-05-04', '2026-05-05', '2026-05-06'];
   const rows = Array.from({ length: 16 }, (_, i) => rowsFor(days, 4, [`T${String(i).padStart(2, '0')}`])).flat();
   rows.push(...rowsFor(['2026-04-01', '2026-04-02', '2026-04-03'], 4, ['T15']));
@@ -90,7 +90,7 @@ test('J-20 incident top15 uses unique period ratings, independent of history and
 });
 
 test('J-20 incident series preserve their start before the period and use each day plan', async () => {
-  const { detectIncidents } = await import('../site/js/calendar-analysis.js');
+  const { detectIncidents } = await import('../site/js/core/calendar-analysis.js');
   const rows = rowsFor(['2026-04-29', '2026-04-30', '2026-05-01', '2026-05-04']);
   const [event] = detectIncidents(args(rows));
   assert.equal(event.streak, 4);

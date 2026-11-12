@@ -11,13 +11,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, distinctAnomalies, latestDate, measureEvents, tableValue } from '../site/js/anomalies.js';
-import { channelsOf } from '../site/js/dimensions.js';
-import { formatDate, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../site/js/format.js';
-import { createLabels } from '../site/js/labels.js';
-import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../site/js/plan.js';
-import { customPeriod, defaultPeriod } from '../site/js/period.js';
-import { roundDelta, roundDeviation, roundFrequency, roundVoc } from '../site/js/round.js';
+import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, detectAnomalies, distinctAnomalies, latestDate, measureEvents, tableValue } from '../site/js/core/anomalies.js';
+import { channelsOf } from '../site/js/core/dimensions.js';
+import { formatDate, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../site/js/core/format.js';
+import { createLabels } from '../site/js/core/labels.js';
+import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../site/js/core/plan.js';
+import { customPeriod, defaultPeriod } from '../site/js/core/period.js';
+import { roundDelta, roundDeviation, roundFrequency, roundVoc } from '../site/js/core/round.js';
 
 export const COLUMNS = [
   'date',

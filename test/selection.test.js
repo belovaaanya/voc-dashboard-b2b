@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createSelector } from '../site/js/selection.js';
-import { customPeriod } from '../site/js/period.js';
-import { DIMENSIONS } from '../site/js/dimensions.js';
+import { createSelector } from '../site/js/state/selection.js';
+import { customPeriod } from '../site/js/core/period.js';
+import { DIMENSIONS } from '../site/js/core/dimensions.js';
 import { rating } from './helpers/ratings.js';
 
 const rows = [

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accidentColor } from '../site/js/incident-events.js';
-import { eventType } from '../site/js/calendar.js';
+import { accidentColor } from '../site/js/core/incident-events.js';
+import { eventType } from '../site/js/core/calendar.js';
 import { eventText } from '../site/js/blocks/insights.js';
 
 test('J-25 accident color uses affected-user fraction times full duration', () => {

@@ -4,10 +4,10 @@
   их доли, поэтому цвет здесь не единственный носитель (D-26).
 */
 
-import { EMPTY } from '../block.js';
-import { element } from '../dom.js';
-import { formatCount } from '../format.js';
-import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN, planDays } from '../plan.js';
+import { EMPTY } from '../shell/block.js';
+import { element } from '../ui/dom.js';
+import { formatCount } from '../core/format.js';
+import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN, planDays } from '../core/plan.js';
 
 const PARTS = [
   { status: BELOW_PLAN, caption: 'Ниже плана' },

@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { annotationValues } from '../site/js/annotations.js';
-import { ANOMALY_TRACKS } from '../site/js/anomalies.js';
-import { breakdown } from '../site/js/breakdown.js';
-import { DIMENSIONS } from '../site/js/dimensions.js';
-import { createSelector } from '../site/js/selection.js';
-import { buildProblemCards, buildVerbatimRows, filterVerbatimRows, verbatimFilterOptions } from '../site/js/verbatim.js';
-import { voc } from '../site/js/metrics.js';
+import { annotationValues } from '../site/js/core/annotations.js';
+import { ANOMALY_TRACKS } from '../site/js/core/anomalies.js';
+import { breakdown } from '../site/js/core/breakdown.js';
+import { DIMENSIONS } from '../site/js/core/dimensions.js';
+import { createSelector } from '../site/js/state/selection.js';
+import { buildProblemCards, buildVerbatimRows, filterVerbatimRows, verbatimFilterOptions } from '../site/js/core/verbatim.js';
+import { voc } from '../site/js/core/metrics.js';
 import { rating } from './helpers/ratings.js';
 
 const annotations = [

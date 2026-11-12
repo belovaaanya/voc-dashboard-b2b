@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { breakdown, UNLABELLED } from '../site/js/breakdown.js';
-import { voc, ratingCount } from '../site/js/metrics.js';
+import { breakdown, UNLABELLED } from '../site/js/core/breakdown.js';
+import { voc, ratingCount } from '../site/js/core/metrics.js';
 import { rating } from './helpers/ratings.js';
 import { assertReconcilesToSliceVoc } from './helpers/invariants.js';
 

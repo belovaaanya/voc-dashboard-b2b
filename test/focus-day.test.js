@@ -7,14 +7,14 @@ import { installFakeDocument, readableText } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
-const { createBlock } = await import('../site/js/block.js');
+const { createBlock } = await import('../site/js/shell/block.js');
 const { renderInsights } = await import('../site/js/blocks/insights.js');
 const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
 const { renderVerbatimTable } = await import('../site/js/blocks/verbatim-table.js');
-const { DIMENSIONS } = await import('../site/js/dimensions.js');
-const { createLabels } = await import('../site/js/labels.js');
-const { customPeriod } = await import('../site/js/period.js');
-const { createSelector } = await import('../site/js/selection.js');
+const { DIMENSIONS } = await import('../site/js/core/dimensions.js');
+const { createLabels } = await import('../site/js/core/labels.js');
+const { customPeriod } = await import('../site/js/core/period.js');
+const { createSelector } = await import('../site/js/state/selection.js');
 
 const HISTORY = ['2026-04-20', '2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24', '2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30'];
 const PERIOD = customPeriod('2026-05-01', '2026-05-05');
