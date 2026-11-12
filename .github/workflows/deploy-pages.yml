@@ -1,22 +1,111 @@
 name: Deploy to GitHub Pages
 
+# Каждый pull request и push в main проходит все проверки AGENTS.md; Pages
+# публикуется только из main и только если check и guards зелёные.
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  # Список — AGENTS.md «Проверки»; новая проверка там добавляется и сюда.
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - run: pip install -r tools/requirements.txt -r app/requirements.txt
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: tools/test_*.py
+        run: |
+          for test in tools/test_*.py; do
+            echo "::group::$test"
+            python "$test"
+            echo "::endgroup::"
+          done
+
+      - run: python app/test_app_services.py
+
+      # Флаг --sample включает обещания data-model §9 — в data/ лежит только синтетика (§8).
+      - run: python tools/check_data.py --sample
+
+      - run: python tools/xlsx_to_json.py
+
+      - run: node --test
+
+  # Выгрузки и документация проверяются по путям: содержимое данных CI не читает.
+  guards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Диапазон изменений
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            range="$PR_BASE...$PR_HEAD"
+          elif [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$AFTER"
+          elif [ "$EVENT" = push ] && git cat-file -e "$AFTER^" 2>/dev/null; then
+            range="$AFTER^..$AFTER"
+          else
+            range=""
+          fi
+          echo "range=$range" >> "$GITHUB_OUTPUT"
+          echo "Диапазон: ${range:-нет, только дерево}"
+
+      - name: Выгрузки в дереве
+        run: python3 tools/check_repo_data.py --tree
+
+      # Выгрузка, удалённая следующим коммитом, всё равно осталась бы в истории.
+      - name: Выгрузки в коммитах диапазона
+        if: steps.range.outputs.range != ''
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+        run: python3 tools/check_repo_data.py --range "$RANGE"
+
+      - name: Документация к правкам core и blocks
+        if: steps.range.outputs.range != ''
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.txt"
+          python3 tools/check_docs_touch.py --range "$RANGE" --pr-body-file "$RUNNER_TEMP/pr-body.txt"
+
+  build:
+    needs: [check, guards]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
@@ -28,23 +117,7 @@ jobs:
 
       - run: pip install -r tools/requirements.txt
 
-      - run: python tools/test_import.py
-
-      # Непротиворечивость выгрузки проверяется до публикации: расхождение с
-      # ориентирами карточек дешевле поймать здесь, чем в браузере. Флаг
-      # --sample включает обещания data-model §9 — в data/ по правилу §8
-      # лежит только синтетика.
-      - run: python tools/check_data.py --sample
-
       - run: python tools/xlsx_to_json.py
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-
-      # Ответы агента в сэмпле копируют числа таблицы аномалий: правка генератора
-      # иначе молча оставит Pages без комментариев агента (D-51).
-      - run: node --test test/agent-sample.test.js
 
       - uses: actions/upload-pages-artifact@v5
         with:
@@ -52,8 +125,15 @@ jobs:
 
   # Отдельный job: шаг deploy в том же job, что и загрузка, не находил только что загруженный артефакт
   deploy:
-    needs: build
+    needs: [check, guards, build]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

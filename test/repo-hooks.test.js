@@ -29,7 +29,7 @@ test('J-179 core.hooksPath SHOULD point to .githooks in a local checkout', (t) =
 });
 
 test('J-179 hooks SHOULD be executable', () => {
-  for (const file of ['.githooks/pre-commit', '.githooks/agent-bash-guard.py', 'tools/check_repo_data.py']) {
+  for (const file of ['.githooks/pre-commit', '.githooks/agent-bash-guard.py', 'tools/check_repo_data.py', 'tools/check_docs_touch.py']) {
     accessSync(join(ROOT, file), constants.X_OK);
   }
 });
@@ -115,5 +115,39 @@ test('J-179 check_repo_data SHOULD fail an oversize synthetic book', () => {
   try {
     repo.put('data/voc-dashboard.xlsx', Buffer.alloc(5_000_001));
     assert.equal(repo.check('--staged'), 1);
+  } finally { rmSync(repo.dir, { recursive: true, force: true }); }
+});
+
+const DOCS_CHECK = join(ROOT, 'tools/check_docs_touch.py');
+
+test('J-179 check_docs_touch SHOULD require docs and change-log for core and blocks, or [no-doc]', () => {
+  const repo = sandboxRepo();
+  const git = (...args) => run('git', ['-C', repo.dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { env: SANDBOX_ENV });
+  const commit = (message, ...paths) => {
+    for (const path of paths) repo.put(path, `${message}\n`);
+    git('commit', '-q', '-m', message);
+    return git('rev-parse', 'HEAD').stdout.trim();
+  };
+  const check = (range, body) => {
+    const args = [DOCS_CHECK, '--range', range];
+    if (body !== undefined) {
+      writeFileSync(join(repo.dir, '.body'), body);
+      args.push('--pr-body-file', join(repo.dir, '.body'));
+    }
+    return run('python3', args, { cwd: repo.dir, env: SANDBOX_ENV }).status;
+  };
+  try {
+    const base = commit('base', 'README.md');
+    const core = commit('core', 'site/js/core/a.js');
+    assert.equal(check(`${base}..${core}`), 1, 'core без документации');
+    assert.equal(check(`${base}...${core}`, 'описание [no-doc]'), 0, '[no-doc] в описании PR');
+    const logOnly = commit('blocks', 'site/js/blocks/b.js', 'docs/change-log.md');
+    assert.equal(check(`${core}..${logOnly}`), 1, 'только change-log');
+    const full = commit('docs', 'site/js/core/a.js', 'docs/calc-core.md', 'docs/change-log.md');
+    assert.equal(check(`${logOnly}..${full}`), 0, 'документ и change-log');
+    const marked = commit('refactor\n\n[no-doc]', 'site/js/core/a.js');
+    assert.equal(check(`${full}..${marked}`), 0, '[no-doc] в коммите');
+    const other = commit('css', 'site/css/x.css');
+    assert.equal(check(`${marked}..${other}`), 0, 'вне core и blocks');
   } finally { rmSync(repo.dir, { recursive: true, force: true }); }
 });

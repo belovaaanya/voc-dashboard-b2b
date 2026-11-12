@@ -45,6 +45,14 @@ python3 tools/xlsx_to_json.py
 node --test
 ```
 
+Тот же список запускает job `check` workflow `deploy-pages.yml` на каждом pull
+request и push в `main`; job `guards` проверяет выгрузки
+(`tools/check_repo_data.py`) и то, что правка `site/js/core/` или
+`site/js/blocks/` пришла с документом в `docs/` и строкой в
+`docs/change-log.md` (`tools/check_docs_touch.py`; без смены поведения —
+`[no-doc]` в сообщении коммита). Pages публикуется только из `main` и только
+после зелёных `check` и `guards`. Новая проверка добавляется сюда и в `check`.
+
 Правка расчётов или `main.js` — замер `node tools/perf_bench.mjs` до и после
 ([ui-shell — Скорость](docs/ui-shell.md#скорость)).
 
