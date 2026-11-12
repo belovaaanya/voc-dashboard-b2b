@@ -16,5 +16,7 @@ export function dashboardRows(rows, state, reference) {
   const filtered = rows.filter((row) => !(row.operations ?? []).some((key) =>
     CASHBACK_TRIGGERS.has(normalized(key)) || CASHBACK_TRIGGERS.has(normalized(reference?.labels?.trigger?.[key]))));
   cache.set(rows, { reference, rows: filtered });
+  /* Шапка уже отфильтровала строки, а createSelector применяет правило ещё раз: повтор возвращает тот же массив */
+  cache.set(filtered, { reference, rows: filtered });
   return filtered;
 }

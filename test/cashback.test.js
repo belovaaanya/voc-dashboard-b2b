@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSelector } from '../site/js/state/selection.js';
+import { dashboardRows } from '../site/js/core/cashback.js';
 import { DIMENSIONS } from '../site/js/core/dimensions.js';
 import { rating } from './helpers/ratings.js';
 import { readState, toSearch } from '../site/js/state/url-state.js';
@@ -45,4 +46,14 @@ test('J-21 cashback exclusion also works without any reference dictionary', () =
   const select = createSelector({ rows: rows.slice(0, 4), state: { includeCashback:false }, period, dimensions:DIMENSIONS });
   assert.deepEqual(select().rows.map(({voc_ccode})=>voc_ccode), ['payment']);
   assert.deepEqual(createSelector({rows:[],state:{includeCashback:false},period,dimensions:DIMENSIONS})().rows, []);
+});
+
+test('J-180 срез из уже отфильтрованных строк не фильтруется второй раз: тот же массив, тот же результат', () => {
+  const state = { channel: 'АБМ', includeCashback: false };
+  const eligible = dashboardRows(rows, state, reference);
+  assert.notEqual(eligible, rows, 'positive control: the rule drops cashback rows');
+  assert.equal(dashboardRows(eligible, state, reference), eligible);
+  const fromRaw = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference })().rows;
+  const fromEligible = createSelector({ rows: eligible, state, period, dimensions: DIMENSIONS, reference })().rows;
+  assert.deepEqual(fromEligible.map(({ voc_ccode }) => voc_ccode), fromRaw.map(({ voc_ccode }) => voc_ccode));
 });
