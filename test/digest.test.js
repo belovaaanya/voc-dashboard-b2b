@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildDigest, buildTopic, defaultMonth, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/digest.js';
+import { ROLE_ORDER, buildDigest, buildRoles, buildTopic, defaultMonth, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
@@ -54,4 +54,31 @@ test('J-151 topic SHOULD give the category share by month and its problems with 
   assert.deepEqual(topic.problems, [{ name: 'Баннеры', counts: [0, 0, 2] }]);
   assert.deepEqual(topic.totals, [0, 0, 2]);
   assert.equal(topic.shares.at(-1).share, 1);
+});
+
+test('J-162 roles SHOULD follow the customer order and list the top problems of complaints', () => {
+  const at = (date, mark, role, extra = {}) => fact(date, mark, { role, ...extra });
+  const rows = [
+    at('2026-04-10', 5, 'Бухгалтер'),
+    at('2026-04-10', 2, 'Бухгалтер', { problem: 'Выписка' }),
+    at('2026-05-10', 4, 'Бухгалтер', { problem: 'Выписка' }),
+    at('2026-05-10', 3, 'Бухгалтер', { problem: 'Выписка' }),
+    at('2026-05-10', 1, 'Бухгалтер', { problem: 'Платёж' }),
+    at('2026-05-10', 5, 'Бухгалтер', { problem: 'Похвала не жалоба' }),
+    at('2026-05-11', 2, 'Предприниматель'),
+    at('2026-05-12', 5, 'Сотрудник'),
+    at('2026-05-12', 5, null),
+  ];
+  const { roles, weeks } = buildRoles({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
+  assert.deepEqual(weeks, { from: '2026-04-27', to: '2026-05-31' });
+  assert.deepEqual(roles.map(({ role }) => role), ['Предприниматель', 'Бухгалтер', 'Сотрудник'], 'сначала роли макета, затем остальные; без роли — нет');
+  assert.equal(ROLE_ORDER[0], 'Предприниматель');
+  const accountant = roles[1];
+  assert.equal(accountant.count, 4);
+  assert.equal(accountant.countDelta, 2);
+  assert.equal(accountant.weekly.length, 5, 'недели мая');
+  assert.deepEqual(accountant.problems, [{ name: 'Выписка', count: 2, delta: 1 }, { name: 'Платёж', count: 1, delta: 1 }], 'только жалобы 1–4, по числу');
+  const owner = roles[0];
+  assert.equal(owner.countDelta, null, 'J-172: в апреле у роли оценок нет — дельты нет, а не «+всё»');
+  assert.equal(owner.delta, null);
 });

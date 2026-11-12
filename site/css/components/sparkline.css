@@ -96,3 +96,45 @@
 .sparkline-labels__value--end {
   transform: translate(-100%, calc(-100% - var(--space-2)));
 }
+
+/* J-163: широкая линия на всю высоту контейнера — подписи и SVG тянутся вместе */
+.sparkline--fill {
+  height: 100%;
+  min-height: calc(var(--space-10) * 1.5);
+}
+
+.sparkline-labels--fill {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.sparkline-labels--fill > .sparkline-labels__plot {
+  flex: 1 1 auto;
+}
+
+/* J-165: подписи под точками — даты недель; крайние прижаты к краю, как подписи значений */
+.sparkline-labels__axis {
+  position: relative;
+  height: calc(var(--space-1) * 4);
+  margin-block-start: var(--space-2);
+}
+
+.sparkline-labels__tick {
+  position: absolute;
+  bottom: 0;
+  left: var(--x);
+  transform: translateX(-50%);
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sparkline-labels__tick--start {
+  transform: none;
+}
+
+.sparkline-labels__tick--end {
+  transform: translateX(-100%);
+}

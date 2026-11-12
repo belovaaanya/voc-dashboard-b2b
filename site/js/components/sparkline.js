@@ -27,10 +27,12 @@ function appendFill(svg, points) {
   J-157: `label` — подпись значения над каждой точкой широкой линии. Подписи — HTML поверх растянутого SVG:
   текст внутри SVG растянулся бы вместе с линией. Крайние подписи прижаты к краю, чтобы не срезаться
 */
-export function sparkline(values, { tone, domain, wide = false, band = null, label = null }) {
+/* J-163: `fill` — широкая линия на всю высоту контейнера (плитка роли), а не фиксированной высоты */
+/* J-165: `axis` — подписи под точками широкой линии (даты недель), по одной на значение */
+export function sparkline(values, { tone, domain, wide = false, fill = false, band = null, label = null, axis = null }) {
   const scale = domain ?? rangeOf(band ? [...values, band.min, band.max] : values);
   const points = plotPoints(values.map((voc) => ({ voc })), { ...VIEWBOX, ...scale });
-  const svg = svgNode('svg', `sparkline${wide ? ' sparkline--wide' : ''} tone--${tone}`, {
+  const svg = svgNode('svg', `sparkline${wide ? ' sparkline--wide' : ''}${wide && fill ? ' sparkline--fill' : ''} tone--${tone}`, {
     viewBox: `0 0 ${VIEWBOX.width} ${VIEWBOX.height}`, 'aria-hidden': 'true', focusable: 'false', ...(wide ? { preserveAspectRatio: 'none' } : {}),
   });
   if (band) {
@@ -64,8 +66,18 @@ export function sparkline(values, { tone, domain, wide = false, band = null, lab
     text.style.setProperty('--y', `${(y / VIEWBOX.height) * 100}%`);
     plot.append(text);
   });
-  const wrap = element('div', 'sparkline-labels');
+  const wrap = element('div', fill ? 'sparkline-labels sparkline-labels--fill' : 'sparkline-labels');
   wrap.append(plot);
+  if (axis) {
+    const row = element('div', 'sparkline-labels__axis');
+    points.forEach(({ x }, index) => {
+      const edge = index === 0 && points.length > 1 ? ' sparkline-labels__tick--start' : index === points.length - 1 && points.length > 1 ? ' sparkline-labels__tick--end' : '';
+      const tick = element('span', `sparkline-labels__tick${edge}`, axis[index] ?? '');
+      tick.style.setProperty('--x', `${(x / VIEWBOX.width) * 100}%`);
+      row.append(tick);
+    });
+    wrap.append(row);
+  }
   return wrap;
 }
 

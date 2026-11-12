@@ -398,6 +398,21 @@ body {
   overflow-wrap: break-word;
 }
 
+/* J-169: карточка с портретом в слоте метки (роль) — заголовок по центру портрета */
+.card--avatar-head .card__head {
+  align-items: center;
+}
+
+.card--avatar-head .card__marker {
+  margin-inline-end: 0;
+}
+
+/* J-168, J-170: карточка-шапка страницы — заголовок страницы крупнее и жирнее заголовка блока */
+.card--page-head .card__title {
+  color: var(--color-text-strong);
+  font: var(--type-page-title);
+}
+
 .card__tools {
   display: flex;
   flex: 1 1 auto;

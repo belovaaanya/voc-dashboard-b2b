@@ -19,7 +19,7 @@ import { renderDistribution } from './blocks/distribution.js';
 import { conclusionPlaceholder, renderConclusion } from './blocks/conclusion.js';
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
-import { digestSegment, renderDigestDko, renderDigestStability, renderDigestSummary, renderDigestTopic, renderRolesStub } from './blocks/digest.js';
+import { digestSegment, renderDigestDko, renderDigestStability, renderDigestSummary, renderDigestTopic, renderRoles, digestRole } from './blocks/digest.js';
 import { vocSegment } from './blocks/voc-segment.js';
 import { renderPlanDays } from './blocks/plan-days.js';
 import { tally } from './blocks/tally.js';
@@ -39,6 +39,7 @@ import { defaultPeriod, metricsBase } from './period.js';
 import { createSelector } from './selection.js';
 import { CARD_BODIES, revealDashboard, snapshotCards } from './motion.js';
 import { normalizedDays } from './chart-selection.js';
+import { ROLE_SLOTS } from './digest.js';
 import { DEFAULT_PAGE, PAGES, LOCAL_PERIOD_BLOCKS, focusInPeriod, onStateChange, readState, syncState, toSearch, withFilter, writeState } from './url-state.js';
 import { validateVerbatim } from './verbatim.js';
 
@@ -67,7 +68,9 @@ const BLOCKS = [
   { id: 'digest-dko', title: 'ДКО: антидрайверы', host: 'digest-dko', modifier: 'card--digest-dko', render: renderDigestDko, page: 'digest' },
   { id: 'digest-stability', title: 'ДКО: стабильность', host: 'digest-side', modifier: 'card--digest-stability', render: renderDigestStability, page: 'digest' },
   { id: 'digest-topic', title: 'Детализация', host: 'digest-side', modifier: 'card--digest-topic', render: renderDigestTopic, page: 'digest' },
-  { id: 'roles', title: 'VOC ролей', host: 'roles', modifier: 'card--roles', render: renderRolesStub, page: 'roles' },
+  { id: 'roles', title: 'VOC ролей', host: 'roles', modifier: 'card--roles card--page-head', render: renderRoles, page: 'roles' },
+  /* J-162: карточка-строка на роль; слотов — ROLE_SLOTS, лишние скрыты */
+  ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head', render: digestRole(index), page: 'roles' })),
 ];
 /* J-151: страница блока; без поля — главная «VOC ЦК» */
 const pageOf = (spec) => spec.page ?? 'voc';
@@ -320,6 +323,8 @@ function main() {
             globalThis.scrollTo?.({ top: 0 });
           } });
         if (withHeader) renderHeader(hosts.header, {
+          /* J-168: на странице ролей фильтры, кэшбек и база дельт не действуют — в шапке только канал и период */
+          slim: state.page === 'roles',
           channels,
           dimensions,
           state,

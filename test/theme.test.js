@@ -109,7 +109,8 @@ test('J-78 переключатель темы: два варианта, пом�
 test('J-69 кнопка — справа в строке шапки, последней', () => {
   const header = read('site/js/header.js');
   /* J-75: перед темой может стоять «Обновить данные» десктопного приложения — тема всё равно последняя */
-  assert.match(header, /renderFilters\(dimensions, state, label, onFilterChange, reference, onCashbackChange, onFiltersReset\),\s*\);\s*(?:\/\*[^*]*\*\/\s*)?const dataImport = dataImportControl\(\);\s*if \(dataImport\) bar\.append\(dataImport\);\s*\/\*[^*]*\*\/\s*bar\.append\(themeToggle\(\)\);/);
+  /* J-168: на странице ролей фильтров нет — строка фильтров добавляется условно, тема по-прежнему последняя */
+  assert.match(header, /if \(!slim\) bar\.append\(renderFilters\(dimensions, state, label, onFilterChange, reference, onCashbackChange, onFiltersReset\)\);\s*else \{[\s\S]*?if \(osFilter\) bar\.append\(osFilter\);\s*\}\s*(?:\/\*[^*]*\*\/\s*)?const dataImport = dataImportControl\(\);\s*if \(dataImport\) bar\.append\(dataImport\);\s*\/\*[^*]*\*\/\s*bar\.append\(themeToggle\(\)\);/);
   assert.match(read('site/css/shell.css'), /\.theme-toggle \{[^}]*margin-inline-start: auto;/);
 });
 

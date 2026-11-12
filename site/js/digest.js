@@ -106,6 +106,14 @@ function segmentNote(current, previous) {
   return parts.length ? `${parts.join('. ')}.` : 'Заметных сдвигов негатива нет.';
 }
 
+/* Границы недель — из общей нарезки временных рядов, оценки по неделям раскладываются здесь */
+function weekBucketsOf(rows, weeks) {
+  const inWeeks = rows.filter(({ appeal_date: date }) => date >= weeks.from && date <= weeks.to);
+  return buildTimeSeries([], weeks, 'week').map(({ from: weekFrom, to: weekTo }) => ({
+    from: weekFrom, to: weekTo, ratings: inWeeks.filter(({ appeal_date: date }) => date >= weekFrom && date <= weekTo),
+  }));
+}
+
 /* J-153: недели, целиком покрывающие месяц: с понедельника не позже 1-го до воскресенья не раньше последнего дня */
 export function monthWeeks(month) {
   const { from, to } = monthRange(month);
@@ -125,7 +133,7 @@ export function stabilityDamage(rows, reference) {
 
 /**
  * Дайджест месяца канала. `rows` — оценки канала до переключателя кэшбека: дайджест показывает VOC и с поправкой, и без.
- * `notes` — архив формулировок по сегментам (`segment → текст`): есть — берётся он, нет — вывод по данным.
+ * `notes` — архив формулировок по сегментам (`segment, затем текст`): есть — берётся он, нет — вывод по данным.
  */
 export function buildDigest({ rows, month, reference, channel, notes = {} }) {
   const trendMonths = Array.from({ length: TREND_MONTHS }, (_, index) => shiftMonth(month, index - TREND_MONTHS + 1));
@@ -139,11 +147,7 @@ export function buildDigest({ rows, month, reference, channel, notes = {} }) {
 
   /* J-153: линия сегмента — по неделям, целиком покрывающим месяц (5–6 точек), с коридором плана канала на месяц */
   const weeks = monthWeeks(month);
-  /* Границы недель — из общей нарезки временных рядов, оценки по неделям раскладываются здесь */
-  const inWeeks = rows.filter(({ appeal_date: date }) => date >= weeks.from && date <= weeks.to);
-  const weekBuckets = buildTimeSeries([], weeks, 'week').map(({ from: weekFrom, to: weekTo }) => ({
-    from: weekFrom, to: weekTo, ratings: inWeeks.filter(({ appeal_date: date }) => date >= weekFrom && date <= weekTo),
-  }));
+  const weekBuckets = weekBucketsOf(rows, weeks);
   const segments = metricSegments().map((code) => {
     const pick = (list) => list.filter((row) => segmentOf(row) === code);
     const weekly = weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...vocPair(pick(ratings), reference) }));
@@ -237,5 +241,57 @@ export function buildTopic({ rows, month, reference, topic }) {
       .sort((left, right) => right.counts.reduce((a, b) => a + b, 0) - left.counts.reduce((a, b) => a + b, 0) || left.name.localeCompare(right.name, 'ru'))
       .slice(0, 8),
     totals,
+  };
+}
+
+/*
+  J-161, J-162: VOC ролей — карточка-строка на роль клиента в канале шапки за месяц: VOC с поправкой на кэшбек и
+  дельтой к прошлому месяцу, оценки с дельтой, линия по неделям месяца с коридором плана канала и топ проблем
+  (`problem`) по числу жалоб. Порядок ролей — как в макете заказчика, роли вне списка — следом по числу оценок;
+  оценки без роли не показываются
+*/
+export const ROLE_ORDER = ['Предприниматель', 'Альфа-Босс', 'Бухгалтер', 'Фин.эксперт'];
+export const ROLE_SLOTS = 6;
+const ROLE_PROBLEMS = 5;
+
+export function buildRoles({ rows, month, reference, channel }) {
+  const previousMonth = shiftMonth(month, -1);
+  const current = inMonth(rows, month);
+  const previous = inMonth(rows, previousMonth);
+  const weeks = monthWeeks(month);
+  const weekBuckets = weekBucketsOf(rows, weeks);
+  const counts = new Map();
+  for (const row of rows) if (row.role) counts.set(row.role, (counts.get(row.role) ?? 0) + 1);
+  const roles = [...ROLE_ORDER.filter((role) => counts.has(role)),
+    ...[...counts.keys()].filter((role) => !ROLE_ORDER.includes(role)).sort((left, right) => counts.get(right) - counts.get(left))];
+  const { from, to } = monthRange(month);
+  const problemCounts = (list) => {
+    const found = new Map();
+    /* Жалоба — сниженная оценка 1–4 с размеченной проблемой */
+    for (const row of list.filter(({ mark }) => mark <= 4)) for (const problem of complaintValues(row, 'problem', reference)) found.set(problem, (found.get(problem) ?? 0) + 1);
+    return found;
+  };
+  return {
+    channel,
+    month,
+    weeks,
+    plan: planFor(reference?.plan, { channel, from, to }) ?? null,
+    roles: roles.map((role) => {
+      const pick = (list) => list.filter((row) => row.role === role);
+      const now = vocPair(pick(current), reference);
+      const was = vocPair(pick(previous), reference);
+      const problemsNow = problemCounts(pick(current));
+      const problemsBefore = problemCounts(pick(previous));
+      return {
+        role,
+        ...now,
+        delta: now.voc === null || was.voc === null ? null : now.voc - was.voc,
+        /* J-172: прошлый месяц без оценок — дельты нет, а не «+всё» от нуля */
+        countDelta: was.count ? now.count - was.count : null,
+        weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...vocPair(pick(ratings), reference) })),
+        problems: [...problemsNow].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'ru')).slice(0, ROLE_PROBLEMS)
+          .map(([name, count]) => ({ name, count, delta: was.count ? count - (problemsBefore.get(name) ?? 0) : null })),
+      };
+    }),
   };
 }

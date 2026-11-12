@@ -40,6 +40,13 @@
   font-weight: 300;
 }
 
+/* J-170, J-171: заголовок страницы (VOC ролей) — Styrene B Regular, плотнее Light; где его нет — Manrope 400 */
+@font-face {
+  font-family: "Styrene Headings";
+  src: local("Styrene B LC Regular"), local("StyreneBLC-Regular");
+  font-weight: 400;
+}
+
 /* Ширина Manrope и Arial на тексте дашборда совпадает: запасной гарнитуре нужны только вертикальные метрики */
 @font-face {
   font-family: "Manrope Fallback";
@@ -135,8 +142,12 @@
 
   --type-display: 300 96px/1 var(--font-numbers);
   --type-value: 300 48px/1 var(--font-numbers);
+  /* J-165: VOC карточки роли — между значением карточки (48) и итогом дайджеста (96) */
+  --type-value-lg: 300 72px/1 var(--font-numbers);
   --type-value-sm: 300 28px/1.1 var(--font-numbers);
   --type-title: 300 14px/1.4 var(--font-headings);
+  /* J-168: заголовок страницы в карточке-шапке (VOC ролей) — крупнее заголовка блока */
+  --type-page-title: 400 24px/1.3 var(--font-headings);
   --type-text: 400 14px/1.4 var(--font-sans);
   --type-text-strong: 500 14px/1.4 var(--font-sans);
   --type-caption: 400 12px/1.4 var(--font-sans);
@@ -146,6 +157,7 @@
 
   --tracking-display: -8px;
   --tracking-value: -2px;
+  --tracking-value-lg: -4px;
   /* J-59: заголовки блоков плотнее — разрядка +0,02em читалась как широкий набор */
   --tracking-title: -0.01em;
 
@@ -299,6 +311,8 @@
   --radius-action: 8px;
   --radius-tag: 4px;
   --radius-pill: 999px;
+  /* J-167: портрет роли уходит в прозрачность к левому нижнему углу, как на макете заказчика */
+  --portrait-fade: linear-gradient(to top right, transparent 8%, #000 62%);
   --scrollbar-size: 6px;
 
   /* График VOC — замеры Figma node 3204:2865 */

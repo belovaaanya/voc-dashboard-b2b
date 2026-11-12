@@ -6,8 +6,9 @@
 import { EMPTY } from '../block.js';
 import { segmented } from '../components/segmented.js';
 import { sparkline } from '../components/sparkline.js';
-import { buildDigest, buildTopic, defaultMonth, monthsOf } from '../digest.js';
+import { buildDigest, buildRoles, buildTopic, defaultMonth, monthsOf } from '../digest.js';
 import { element } from '../dom.js';
+import { icon } from '../icons.js';
 import { formatCount, formatImpact, formatNumber, formatShare, formatVoc } from '../format.js';
 import { roundImpact, roundVoc } from '../round.js';
 import { DELTA_SHAPES, GROWTH, countNode, figureNode, leadNode, metaRowNode, planCaptionNode, planDotNode } from './metric-card.js';
@@ -67,9 +68,15 @@ function trendNode(points) {
 
 /* J-153: линия сегмента — недели, целиком покрывающие месяц, с коридором плана канала полосой */
 const dayMonth = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
-function weeklyNode(points, plan) {
-  const wrap = element('div', 'digest-trend');
-  wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, label: vocText, band: plan ? { min: plan.min, max: plan.max } : null }),
+function weeklyNode(points, plan, { fill = false } = {}) {
+  const wrap = element('div', fill ? 'digest-trend digest-trend--fill' : 'digest-trend');
+  const band = plan ? { min: plan.min, max: plan.max } : null;
+  /* J-165: у плитки роли под точками — даты начала недель, план — в подписи колонки */
+  if (fill) {
+    wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, fill, label: vocText, band, axis: points.map(({ from }) => dayMonth(from)) }));
+    return wrap;
+  }
+  wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, label: vocText, band }),
     element('span', 'digest-caption', `недели ${dayMonth(points[0].from)} — ${dayMonth(points.at(-1).to)}${plan ? ` · план ${formatVoc(plan.min)}–${formatVoc(plan.max)}` : ''}`));
   return wrap;
 }
@@ -229,10 +236,120 @@ export function renderDigestTopic(block, context) {
 }
 
 /* J-151: «VOC ролей» — страница в работе; макет заказчика — карточки ролей с VOC, оценками и динамикой */
-export function renderRolesStub(block) {
-  block.setTitle('VOC ролей');
-  block.setHead();
-  const note = element('div', 'digest-stub');
-  note.append(element('p', 'state__title', 'Раздел в работе'), element('p', 'state__detail', 'Здесь будет VOC по ролям клиентов: средний VOC с динамикой, число оценок и график по неделям или месяцам.'));
-  block.setContent(note);
+/*
+  J-161, J-162: VOC ролей — шапка страницы (канал, месяц, база чисел) и карточка-строка на роль: портрет и VOC с
+  дельтой, затем оценки с дельтой, затем линия по неделям месяца с коридором плана, затем топ проблем. Части — те же, что у
+  сегментов дайджеста. Слотов ролей — `ROLE_SLOTS`, лишние скрыты. Портреты придут от заказчика — пока круг с иконкой
+*/
+/* J-166: портреты ролей от заказчика; роль без портрета — круг с иконкой */
+const ROLE_PORTRAITS = {
+  'Альфа-Босс': 'img/roles/alfa-boss.webp',
+  'Фин.эксперт': 'img/roles/fin-expert.webp',
+  'Предприниматель': 'img/roles/predprinimatel.webp',
+  'Бухгалтер': 'img/roles/buhgalter.webp',
+};
+
+const rolesCache = new WeakMap();
+/* J-168: месяц ролей — месяц конца периода шапки: своего выбора месяца у страницы нет */
+/* J-174: из фильтров шапки страница ролей учитывает только ОС (iOS / Android у АБМ) */
+const osRowsCache = new WeakMap();
+function roleRows(context) {
+  const selected = context.state.filters?.os ?? [];
+  const dimension = context.dimensions?.find(({ key }) => key === 'os');
+  if (!selected.length || !dimension) return context.channelRows;
+  const key = selected.join('|');
+  const saved = osRowsCache.get(context.channelRows);
+  if (saved?.key === key) return saved.rows;
+  const rows = context.channelRows.filter((row) => dimension.values(row, context.reference).some((value) => selected.includes(value)));
+  osRowsCache.set(context.channelRows, { key, rows });
+  return rows;
 }
+
+function rolesOf(context) {
+  const rows = roleRows(context);
+  const month = context.period?.to?.slice(0, 7) ?? selectedMonth(context);
+  if (!month) return null;
+  const key = JSON.stringify([context.state.channel, month]);
+  const saved = rolesCache.get(rows);
+  if (saved?.key === key && saved.reference === context.reference) return saved.roles;
+  const roles = buildRoles({ rows, month, reference: context.reference, channel: context.state.channel });
+  rolesCache.set(rows, { key, reference: context.reference, roles });
+  return roles;
+}
+
+export function renderRoles(block, context) {
+  const data = rolesOf(context);
+  const os = context.dimensions?.some(({ key }) => key === 'os') ? context.state.filters?.os ?? [] : [];
+  const name = [context.label('channel', context.state.channel), ...(os.length ? [os.join(', ')] : [])].join(' · ');
+  block.setTitle(data ? `VOC ролей · ${name} · ${monthTitle(data.month)}` : `VOC ролей · ${name}`);
+  if (!data?.roles.length) return unavailable(block);
+  block.setHead();
+  block.setContent(element('p', 'digest-caption roles-caption',
+    `Дельты — к прошлому месяцу · недели ${dayMonth(data.weeks.from)} — ${dayMonth(data.weeks.to)}${data.plan ? ` · план ${formatVoc(data.plan.min)}–${formatVoc(data.plan.max)}` : ''}`));
+}
+
+function roleColumn(caption, ...children) {
+  return roleColumnOf(caption ? 'role-card__column' : 'role-card__column role-card__column--center', caption, ...children);
+}
+
+function roleColumnOf(className, caption, ...children) {
+  const column = element('div', className);
+  if (caption) column.append(element('span', 'role-card__caption', caption));
+  column.append(...children);
+  return column;
+}
+
+/* J-172: дельты нет, потому что в прошлом месяце нет оценок, — тире с пояснением, а не пустое место */
+function roleLead(value, hasPrevious, options) {
+  if (hasPrevious) return leadNode(value, options);
+  const dash = element('span', 'metric__lead metric__meta', '—');
+  dash.title = 'В прошлом месяце оценок нет — сравнить не с чем';
+  return dash;
+}
+
+function problemList(problems) {
+  if (!problems.length) return element('p', 'role-card__none', 'Жалоб с проблемой нет');
+  const list = element('ol', 'role-card__problems');
+  for (const { name, count, delta } of problems) {
+    const item = element('li', 'role-card__problem');
+    const value = element('span', 'role-card__problem-count');
+    value.append(element('span', null, formatCount(count)), roleLead(delta, delta !== null, { shape: DELTA_SHAPES.count, growth: GROWTH.bad }));
+    item.append(element('span', 'role-card__problem-name', name), value);
+    list.append(item);
+  }
+  return list;
+}
+
+export const digestRole = (index) => (block, context) => {
+  const data = rolesOf(context);
+  const role = data?.roles[index];
+  block.element.hidden = !role;
+  if (!role) return;
+  block.setTitle(role.role);
+  /* J-169: портрет роли — небольшим кругом перед её названием (слот метки шапки) */
+  const avatar = element('span', 'role-card__avatar');
+  const portrait = ROLE_PORTRAITS[role.role];
+  if (portrait) {
+    avatar.classList.add('role-card__avatar--portrait');
+    /* Портрет — оформление: роль уже названа заголовком карточки */
+    const image = element('img', 'role-card__portrait');
+    Object.assign(image, { src: portrait, alt: '', loading: 'lazy', decoding: 'async', width: 400, height: 400 });
+    avatar.append(image);
+  } else avatar.append(icon('users', 'role-card__avatar-icon'));
+  block.setHead({ marker: avatar });
+  if (!role.count) {
+    block.setContent(element('p', 'role-card__none', 'Нет оценок за месяц'));
+    return;
+  }
+  const content = element('div', 'role-card');
+  /* J-163, J-165: VOC — крупным числом (72 px, дельта справа не заходит на линию); оценки — мелкой строкой у низа плитки, вровень с датами недель */
+  const vocFigure = element('div', 'metric');
+  const hasPrevious = role.countDelta !== null;
+  vocFigure.append(figureNode(vocText(role.voc), roleLead(role.delta, hasPrevious)),
+    metaRowNode(countNode(role.count), roleLead(role.countDelta, hasPrevious, { shape: DELTA_SHAPES.count, growth: GROWTH.volume })),
+    ...(role.raw !== null && roundVoc(role.raw) !== roundVoc(role.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(role.raw)} без поправки`))] : []));
+  /* J-172: у VOC нет подписи колонки — число с оценками стоит по центру плитки */
+  content.append(roleColumn(null, vocFigure),
+    roleColumn(`По неделям${data.plan ? ` · план ${formatVoc(data.plan.min)}–${formatVoc(data.plan.max)}` : ''}`, weeklyNode(role.weekly, data.plan, { fill: true })), roleColumnOf('role-card__column role-card__column--problems', 'Топ проблем, жалоб', problemList(role.problems)));
+  block.setContent(content);
+};
