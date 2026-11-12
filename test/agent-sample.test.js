@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { ANOMALY_TRACKS } from '../site/js/anomalies.js';
-import { calendarEventsOf, insightsOf } from '../site/js/blocks/insights.js';
+import { calendarEventsOf, insightsOf } from '../site/js/event-analysis.js';
 import { DIMENSIONS, channelsOf } from '../site/js/dimensions.js';
 import { createLabels } from '../site/js/labels.js';
 import { defaultPeriod } from '../site/js/period.js';

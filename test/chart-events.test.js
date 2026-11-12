@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eventsOfFocus, eventSelectionContext } from '../site/js/blocks/insights.js';
+import { eventsOfFocus } from '../site/js/blocks/insights.js';
+import { eventSelectionContext } from '../site/js/event-analysis.js';
 test('несколько дней находят одиночные события и пересекающиеся серии без дублей',()=>{
  const events=[{date:'2026-09-01',days:['2026-09-01']},{date:'2026-09-07',from:'2026-09-05',days:['2026-09-05','2026-09-07']},{date:'2026-09-08',days:['2026-09-08']}];
  assert.deepEqual(eventsOfFocus(events,['2026-09-05','2026-09-07']).map(({index})=>index),[1]);

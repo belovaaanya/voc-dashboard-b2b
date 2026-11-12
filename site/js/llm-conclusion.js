@@ -6,10 +6,10 @@
 
 import { damageOf } from './antidrivers.js';
 import { breakdown, UNLABELLED } from './breakdown.js';
-import { DIMENSIONS } from './dimensions.js';
+import { DIMENSIONS, DIMENSION_CAPTION } from './dimensions.js';
 import { periodFactors } from './conclusions.js';
 import { sortInsights } from './insights.js';
-import { DIMENSION_CAPTION, insightsOf } from './blocks/insights.js';
+import { insightsOf } from './event-analysis.js';
 
 /* Относительный путь: на Pages сайт живёт в подпапке, и проба там честно получает 404 */
 export const LLM_ENDPOINT = 'api/conclusion';

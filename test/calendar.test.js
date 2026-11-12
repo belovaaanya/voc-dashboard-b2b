@@ -8,7 +8,8 @@ import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
 const { createBlock } = await import('../site/js/block.js');
-const { calendarEventsOf, eventText, insightsOf, noAnomaliesText, noDayEventsText, renderInsights } = await import('../site/js/blocks/insights.js');
+const { eventText, noAnomaliesText, noDayEventsText, renderInsights } = await import('../site/js/blocks/insights.js');
+const { calendarEventsOf, insightsOf } = await import('../site/js/event-analysis.js');
 const {
   GREEN, ORANGE, PURPLE, RED, YELLOW,
   channelEvents, collapseSeries, compactCount, eventType, sortEvents,

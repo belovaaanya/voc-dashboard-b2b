@@ -216,7 +216,7 @@ test('PERF-12 startLoading SHOULD fetch the opening files once and share the res
 });
 
 test('PERF-13 readiness SHOULD follow the own cache of each block and treat an empty slice as ready', async () => {
-  const { calendarEventsOf, calendarReady, conclusionReady, insightsOf } = await import('../site/js/blocks/insights.js');
+  const { calendarEventsOf, calendarReady, conclusionReady, insightsOf } = await import('../site/js/event-analysis.js');
   const rows = fixture('ratings');
   const reference = fixture('reference');
   const channel = rows[0].channel;

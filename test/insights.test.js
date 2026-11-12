@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import { ABOVE, BELOW, detectAnomalies } from '../site/js/anomalies.js';
 import { focusedContext } from '../site/js/focus.js';
-import { insightText, insightsOf, noAnomaliesText } from '../site/js/blocks/insights.js';
+import { insightText, noAnomaliesText } from '../site/js/blocks/insights.js';
+import { insightsOf } from '../site/js/event-analysis.js';
 import { DIMENSIONS } from '../site/js/dimensions.js';
 import {
   COMPLAINT_SUBJECT,

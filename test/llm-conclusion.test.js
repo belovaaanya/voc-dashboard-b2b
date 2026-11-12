@@ -11,7 +11,7 @@ import { customPeriod } from '../site/js/period.js';
 import { tableValue } from '../site/js/anomalies.js';
 installFakeDocument();
 const { renderConclusion, LLM_FALLBACK_NOTE, LLM_FALLBACK_LABEL } = await import('../site/js/blocks/conclusion.js');
-const { insightsOf } = await import('../site/js/blocks/insights.js');
+const { insightsOf } = await import('../site/js/event-analysis.js');
 const { LLM_ENDPOINT, LLM_TIMEOUT_MS, anomalyForLlm, buildConclusionPayload, createLlmClient, isConclusion } = await import('../site/js/llm-conclusion.js');
 
 const CLIENT_TEXT = 'CLIENT-COMMENT-SENTINEL';

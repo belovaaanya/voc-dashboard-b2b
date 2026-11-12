@@ -1,16 +1,11 @@
 import {
   VOC_METRIC,
-  detectAnomalies,
-  distinctAnomalies,
-  earliestDate,
   isWorkingDay,
   latestDate,
-  MIN_EVENT_RATINGS,
-  measureEvents,
 } from '../anomalies.js';
 import { selectionDays } from '../chart-selection.js';
 import { EMPTY, stateText } from '../block.js';
-import { calendarAnomalies, detectIncidents, hasEvaluatedSlice } from '../calendar-analysis.js';
+import { calendarAnomalies, hasEvaluatedSlice } from '../calendar-analysis.js';
 import { CRITICAL_DROP_MIN_WINDOW_RATINGS } from '../critical-drop.js';
 import { accidentColor } from '../incident-events.js';
 import { eventDetail, sameDetailEvent } from '../detail-event.js';
@@ -20,8 +15,6 @@ import {
   NEW_SLICE_EVENT,
   ROLLOUT_EVENT,
   SUSTAINED_EVENT,
-  channelEvents,
-  detectNewSlices,
   coversDay,
   eventType,
   sortEvents,
@@ -35,23 +28,13 @@ import { element } from '../dom.js';
 import { icon } from '../icons.js';
 import { bindPopover } from '../popover.js';
 import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../format.js';
-import { CRITICAL, attachAgentAnswers, describeAnomaly } from '../insights.js';
+import { CRITICAL } from '../insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../plan.js';
 import { roundDelta, roundFrequency, roundVoc } from '../round.js';
-import { recentCache } from '../recent.js';
+import { DIMENSION_CAPTION } from '../dimensions.js';
+import { calendarEventsOf, eventSelectionContext, hasFilters, historyOf } from '../event-analysis.js';
 
 const NBSP = ' ';
-
-/* «Триггер», а не «операция»: так измерение называется в шапке (`D-14`) */
-export const DIMENSION_CAPTION = {
-  segment: 'Сегмент',
-  trigger: 'Триггер',
-  product: 'Продукт',
-  problem_type: 'Категория негатива',
-  problem: 'Проблема',
-  os: 'ОС',
-  category: 'Основной негатив',
-};
 
 const PLAN_CAPTION = { [BELOW_PLAN]: 'ниже плана', [IN_PLAN]: 'в плане', [ABOVE_PLAN]: 'выше плана' };
 
@@ -60,8 +43,6 @@ const selectedKinds = new WeakMap();
 /* Один live-region на блок переживает перерисовку: смена состава ленты после чипа слышна screen reader */
 const feedStatus = new WeakMap();
 let searchQuery = '';
-const analysisCache = recentCache();
-const calendarCache = recentCache();
 /*
   J-48: «Аномалии» переименованы в «Критическое снижение» — так снижения называют пользователи.
   J-138: у каждого типа — пояснение, что считается событием. J-143: пояснения — не в чипах, а в окне по значку «i» у
@@ -81,8 +62,6 @@ export const KINDS = [
 ];
 
 const NEW_SLICE_CAPTION = { trigger: 'Новый триггер', app_version: 'Новая версия приложения' };
-
-const hasFilters = (filters) => Object.values(filters ?? {}).some((values) => values?.length);
 
 /** Аномалия или серия словами (R-27, R-43, R-44); состав строки — `docs/blocks-insights.md`. */
 export function insightText(insight, { label, state }) {
@@ -183,77 +162,6 @@ export function eventText(event, context) {
     return { date, title, color, detail, value, delta: null, window, sentence: `${date}. ${title}. ${detail}. ${value}. ${window}` };
   }
   return event.kind === ROLLOUT_EVENT || event.kind === INCIDENT_EVENT ? channelEventText(event, context) : insightText(event, context);
-}
-
-/* Окно первых дней периода лежит до его начала, поэтому срез берётся по всей истории (`D-47`) */
-function historyOf(context) {
-  const from = earliestDate(context.rows);
-  if (!from || from > context.period.to) return [];
-  return context.select({ from, to: context.period.to }).rows;
-}
-
-/* Порог малого разреза приходит в контексте только из тестов: фикстуры там меньше ста оценок */
-const minimumOf = (context) => context.minimumEventRatings ?? MIN_EVENT_RATINGS;
-const sameReference = (reference) => (cached) => cached.reference === reference;
-
-function analysisKey({ state, period, ...context }) {
-  return JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, minimumOf(context)]);
-}
-
-function calendarKey({ state, period, ...context }) {
-  const rankingPeriod = context.rankingPeriod ?? period;
-  return JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, rankingPeriod.from, rankingPeriod.to, minimumOf(context)]);
-}
-
-/** Аномалии среза уже посчитаны или не нужны (пустой срез): «Главный вывод» нарисуется без долгого расчёта. */
-export function conclusionReady(context) {
-  return !context.slice.length || analysisCache.has(context.rows, analysisKey(context), sameReference(context.reference));
-}
-
-/** События календаря среза уже посчитаны или не нужны: календарь нарисуется без долгого расчёта. */
-export function calendarReady(context) {
-  if (!context.rows.length) return true;
-  const calendar = eventSelectionContext(context);
-  return calendarCache.has(calendar.rows, calendarKey(calendar), sameReference(calendar.reference));
-}
-
-function analysisOf(context) {
-  const { rows, state, period, reference } = context;
-  const minimumRatings = minimumOf(context);
-  return analysisCache(rows, analysisKey(context), () => {
-    const history = historyOf(context);
-    const dataEnd = latestDate(rows);
-    /* События малых разрезов не показываются, у остальных — VOC дня и дельта к прошлому рабочему дню (R-25, R-27) */
-    const insights = measureEvents({
-      anomalies: distinctAnomalies(detectAnomalies({ rows: history, reference, period, channel: state.channel, filters: state.filters, dataEnd })),
-      rows: history,
-      period,
-      reference,
-      minimumRatings,
-    }).map(describeAnomaly);
-    return {
-      reference,
-      /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */
-      insights: hasFilters(state.filters) ? insights : attachAgentAnswers(insights, reference?.insights, context.label),
-    };
-  }, sameReference(reference));
-}
-
-/** Аномалии периода по дню на строку — вход «Главного вывода» и таблицы агента; с ответами агента без фильтров (`D-51`). */
-export function insightsOf(context) {
-  return analysisOf(context).insights;
-}
-
-/** События календаря (R-43 – R-45): серии аномалий одной строкой, раскатки и аварии канала. */
-export function calendarEventsOf(context) {
-  const { rows, state, period, reference } = context;
-  const rankingPeriod = context.rankingPeriod ?? period;
-  const minimumRatings = minimumOf(context);
-  return calendarCache(rows, calendarKey(context), () => {
-    const history = rows.length ? historyOf(context) : [];
-    const params = { rows: history, reference, period, rankingPeriod, channel: state.channel, filters: state.filters, dataEnd: latestDate(rows), minimumRatings };
-    return { reference, events: [...calendarAnomalies(params), ...channelEvents(reference, params), ...detectIncidents(params), ...detectNewSlices(params)] };
-  }, sameReference(reference)).events;
 }
 
 /*
@@ -474,17 +382,6 @@ function nothingFound(onReset) {
   reset.addEventListener('click', onReset);
   state.append(stateText('title', 'Ничего не найдено'), stateText('detail', `По запросу «${searchQuery.trim()}» событий нет.`), reset);
   return state;
-}
-
-/* Выбор в local period графика может лежать вне общего периода. */
-export function eventSelectionContext(context) {
-  const days = selectionDays(context.state);
-  if (!days.length) return context;
-  const from = days[0] < context.period.from ? days[0] : context.period.from;
-  const to = days.at(-1) > context.period.to ? days.at(-1) : context.period.to;
-  if (from === context.period.from && to === context.period.to) return context;
-  const selected = context.select({ from, to });
-  return { ...context, period: selected.period, rankingPeriod: context.rankingPeriod ?? context.period, slice: selected.rows };
 }
 
 function daysChip(context) {

@@ -36,6 +36,17 @@ export function osName(code) {
   return text ? OS_NAMES.get(text.toLowerCase()) ?? text : null;
 }
 
+/* Подпись измерения в тексте события; «Триггер», а не «операция»: так измерение называется в шапке (`D-14`) */
+export const DIMENSION_CAPTION = {
+  segment: 'Сегмент',
+  trigger: 'Триггер',
+  product: 'Продукт',
+  problem_type: 'Категория негатива',
+  problem: 'Проблема',
+  os: 'ОС',
+  category: 'Основной негатив',
+};
+
 /* Канал не входит в DIMENSIONS: он выше фильтров, но подпись берёт так же (D-02) */
 export const CHANNEL_DIMENSION = 'channel';
 
