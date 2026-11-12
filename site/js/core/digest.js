@@ -126,9 +126,8 @@ export function stabilityDamage(rows, reference) {
 
 /**
  * Дайджест месяца канала. `rows` — оценки канала до переключателя кэшбека: дайджест показывает VOC и с поправкой, и без.
- * `notes` — архив формулировок по сегментам (`segment, затем текст`): есть — берётся он, нет — вывод по данным.
  */
-export function buildDigest({ rows, month, reference, channel, notes = {} }) {
+export function buildDigest({ rows, month, reference, channel }) {
   const trendMonths = Array.from({ length: TREND_MONTHS }, (_, index) => shiftMonth(month, index - TREND_MONTHS + 1));
   const tableMonths = trendMonths.slice(-TABLE_MONTHS);
   const byMonth = new Map(trendMonths.concat(shiftMonth(month, -TREND_MONTHS)).map((key) => [key, inMonth(rows, key)]));
@@ -139,7 +138,7 @@ export function buildDigest({ rows, month, reference, channel, notes = {} }) {
   const { from, to } = monthRange(month);
 
   const weeks = monthWeeks(month);
-  const segments = digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, reference, notes });
+  const segments = digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, reference });
   const sharesBy = new Map(tableMonths.map((key) => [key, categoryShares(byMonth.get(key), reference)]));
   const nowShares = sharesBy.get(month);
   const topics = digestTopics(nowShares, categoryShares(previous, reference));
@@ -162,7 +161,7 @@ export function buildDigest({ rows, month, reference, channel, notes = {} }) {
 }
 
 /* J-153: линия сегмента — по неделям, целиком покрывающим месяц (5–6 точек), с коридором плана канала на месяц */
-function digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, reference, notes }) {
+function digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, reference }) {
   const weekBuckets = weekBucketsOf(rows, weeks);
   return metricSegments().map((code) => {
     const pick = (list) => list.filter((row) => segmentOf(row) === code);
@@ -176,8 +175,7 @@ function digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, 
       countDelta: mine.count - was.count,
       trend: trendMonths.map((key) => ({ month: key, ...vocPair(pick(byMonth.get(key)), reference) })),
       weekly,
-      note: notes[code] ?? (mine.count ? segmentNote(categoryShares(pick(current), reference), categoryShares(pick(previous), reference)) : null),
-      noteSource: notes[code] ? 'archive' : 'data',
+      note: mine.count ? segmentNote(categoryShares(pick(current), reference), categoryShares(pick(previous), reference)) : null,
     };
   });
 }

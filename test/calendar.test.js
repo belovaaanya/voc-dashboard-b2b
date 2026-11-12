@@ -12,7 +12,7 @@ const { eventText, noAnomaliesText, noDayEventsText, renderInsights } = await im
 const { calendarEventsOf, insightsOf } = await import('../site/js/state/event-analysis.js');
 const {
   GREEN, ORANGE, PURPLE, RED, YELLOW,
-  channelEvents, collapseSeries, compactCount, eventType, sortEvents,
+  channelEvents, collapseSeries, eventType, sortEvents,
 } = await import('../site/js/core/calendar.js');
 const { DIMENSIONS } = await import('../site/js/core/dimensions.js');
 const { formatDayRange } = await import('../site/js/core/format.js');
@@ -46,11 +46,6 @@ test('R-43 event type SHOULD follow the customer rule with its colour', () => {
   }
   assert.deepEqual(eventType({ kind: 'rollout', users: 10000 }), { label: 'Раскатка', color: 'neutral' });
   assert.deepEqual(eventType({ kind: 'incident', effect: 0.12 }), { label: 'Авария', color: 'accident' });
-});
-
-test('R-43 rollout users SHOULD read compactly in the tag', () => {
-  assert.deepEqual([950, 1000, 2500, 10000, 15000, 1234, 999999, 1500000].map(compactCount),
-    ['950', '1k', '2.5k', '10k', '15k', '1.2k', '1M', '1.5M']);
 });
 
 const PERIOD = customPeriod('2026-05-01', '2026-05-29');

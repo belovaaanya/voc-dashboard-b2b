@@ -34,6 +34,7 @@ test('J-153 DKO groups SHOULD skip «Прочее» and keep the most frequent c
   const [category] = digest.groups[0].categories;
   assert.ok(category.damages.at(-1) < 0, 'урон — со знаком минус');
   assert.equal(digest.segments[0].weekly.length, 5, 'пять недель мая');
+  assert.ok(digest.segments.every((segment) => !('noteSource' in segment)), 'J-180: вывод сегмента только по данным, архива формулировок нет');
 });
 
 test('J-151 stability damage SHOULD use only the cross group «Сбои / тех. проблемы»', () => {

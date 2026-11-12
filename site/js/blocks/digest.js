@@ -29,7 +29,7 @@ function digestOf(context) {
   const key = JSON.stringify([context.state.channel, month]);
   const saved = cache.get(rows);
   if (saved?.key === key && saved.reference === context.reference) return saved.digest;
-  const digest = month ? buildDigest({ rows, month, reference: context.reference, channel: context.state.channel, notes: context.digestNotes?.[month] ?? {} }) : null;
+  const digest = month ? buildDigest({ rows, month, reference: context.reference, channel: context.state.channel }) : null;
   cache.set(rows, { key, reference: context.reference, digest });
   return digest;
 }

@@ -1,7 +1,7 @@
 import { annotationValues } from './annotations.js';
 import { complaintAnnotations, complaintValues, categoryValues } from './analytical-causes.js';
 import { latestDate, weekdayOf } from './dates.js';
-import { osName } from './dimensions.js';
+import { OS_ANDROID, OS_IOS, osCode, osName } from './dimensions.js';
 import { createLabels, normalizeLabel } from './labels.js';
 import { CATEGORY_CUT } from './antidrivers.js';
 import { voc } from './metrics.js';
@@ -151,13 +151,12 @@ function cardOrder(mode) {
   throw new Error(`Неизвестный вид прямой речи: ${mode}`);
 }
 
-/* J-123: код ОС — через osName, без учёта регистра: данные, собранные до J-112, хранят `And` как есть */
+/* J-123: код ОС без учёта регистра: данные, собранные до J-112, хранят `And` как есть */
 function osCounts(rows) {
-  const counts = { ios: 0, and: 0 };
+  const counts = { [OS_IOS]: 0, [OS_ANDROID]: 0 };
   for (const row of rows) {
-    const os = osName(row.device_os);
-    if (os === 'iOS') counts.ios += 1;
-    else if (os === 'Android') counts.and += 1;
+    const code = osCode(row.device_os);
+    if (code) counts[code] += 1;
   }
   return counts;
 }

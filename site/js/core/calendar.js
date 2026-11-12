@@ -28,13 +28,6 @@ export function workingDaysCaption(count) {
   return `${count}\u00a0${plural(count, WORKING_DAY_FORMS)}`;
 }
 
-/** Число пользователей раскатки в теге (R-43): 950, 2.5k, 10k, 1.2M. */
-export function compactCount(value) {
-  const short = (number, suffix) => `${Number((Math.round(number * 10) / 10).toFixed(1))}${suffix}`;
-  if (value >= 999_950) return short(value / 1_000_000, 'M');
-  if (value >= 1000) return short(value / 1000, 'k');
-  return String(value);
-}
 
 /** Тип события по правилу заказчика (R-43, R-51): подпись тега и цвет; у роста числа оценок типа нет — `null`. */
 export function eventType(event) {
