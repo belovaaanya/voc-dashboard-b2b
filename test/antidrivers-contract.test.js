@@ -154,9 +154,9 @@ test('ANTI-11 heatmap SHOULD offer the cut\'s highlight modes, «План» by d
   assert.match(source, /'Подсветка тепловой карты'/);
 });
 
-test('ANTI-12 plan highlight MUST take the corridor through planForSlice', () => {
+test('ANTI-12 plan highlight MUST take the corridor through planFor', () => {
   const source = read('site/js/blocks/antidrivers.js');
-  assert.match(source, /planForSlice\(context\.reference\?\.plan/);
+  assert.match(source, /planFor\(context\.reference\?\.plan/);
   assert.doesNotMatch(source, /reference\?\.plan\.find|plan\.min\s*[<>]/);
 });
 

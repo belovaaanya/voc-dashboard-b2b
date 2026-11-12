@@ -18,7 +18,7 @@ import { CHANNEL_DIMENSION } from '../core/dimensions.js';
 import { appendAll, element } from '../ui/dom.js';
 import { formatVoc } from '../core/format.js';
 import { voc, vocDelta } from '../core/metrics.js';
-import { planForSlice } from '../core/plan.js';
+import { planFor } from '../core/plan.js';
 import { withFilter } from '../state/url-state.js';
 import {
   badgeNode,
@@ -72,7 +72,7 @@ export function renderVocChannel(block, context) {
   }
 
   const value = voc(slice);
-  const plan = planForSlice(reference?.plan, {
+  const plan = planFor(reference?.plan, {
     channel: state.channel,
     from: period.from,
     to: period.to,

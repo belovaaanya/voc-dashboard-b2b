@@ -1,5 +1,6 @@
 /** Интервалы аварий J-22. UTC служит только арифметике: время источника не сдвигается. */
 import { daysBetween, shiftDay } from './dates.js';
+import { normalizeLabel } from './labels.js';
 
 function wallTime(iso) {
   const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?$/.exec(iso ?? '');
@@ -12,7 +13,7 @@ function wallTime(iso) {
 const RETAIL_CHANNEL = 'альфа мобайл';
 
 export function isRetailIncident({ channel }) {
-  return (channel ?? '').trim().replace(/[\s\-–—]+/g, ' ').toLowerCase() === RETAIL_CHANNEL;
+  return normalizeLabel(channel, { dashes: 'space' }) === RETAIL_CHANNEL;
 }
 
 export function incidentSpan(item) {

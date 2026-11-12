@@ -1,7 +1,7 @@
 import { breakdown } from './breakdown.js';
 import { categoryValues, ignoredCauseKey } from './analytical-causes.js';
 import { OS_ANDROID, OS_IOS, osCode, osName } from './dimensions.js';
-import { createLabels } from './labels.js';
+import { createLabels, normalizeLabel } from './labels.js';
 import { MARKS, voc } from './metrics.js';
 import { ABOVE_PLAN, BELOW_PLAN, planStatus } from './plan.js';
 import { roundImpact, roundShare, roundVoc } from './round.js';
@@ -21,7 +21,7 @@ export const HIGHLIGHT_FREQUENCY = 'frequency';
 /* J-33: исключение только для расчётов ДКО антидрайверов, по ключу и подписи. */
 function refusedCategory(key, label) {
   return [key, label('category', key)].some(value => typeof value === 'string'
-    && value.trim().replace(/\s+/gu, ' ').toLocaleLowerCase('ru') === 'клиент отказался говорить');
+    && normalizeLabel(value) === 'клиент отказался говорить');
 }
 
 function antidriverCategoryValues(row, reference) {

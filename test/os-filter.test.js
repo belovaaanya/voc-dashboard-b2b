@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { channelDimensions, DIMENSIONS, osName, servableFilters } from '../site/js/core/dimensions.js';
-import { planForSlice } from '../site/js/core/plan.js';
+import { planFor } from '../site/js/core/plan.js';
 import { createSelector } from '../site/js/state/selection.js';
 import { readState, toSearch } from '../site/js/state/url-state.js';
 import { rating } from './helpers/ratings.js';
@@ -50,8 +50,8 @@ test('R-40 ОС filter SHOULD narrow the slice with OR inside the dimension and 
 });
 
 test('R-40 ОС filter SHOULD retain the channel corridor (J-14)', () => {
-  assert.ok(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: {} }), 'positive control: the channel corridor exists');
-  assert.equal(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { os: ['iOS'] } }), PLANS[0]);
+  assert.ok(planFor(PLANS, { channel: 'АБМ', ...MAY, filters: {} }), 'positive control: the channel corridor exists');
+  assert.equal(planFor(PLANS, { channel: 'АБМ', ...MAY, filters: { os: ['iOS'] } }), PLANS[0]);
 });
 
 test('R-40 a selected value missing from the new channel SHOULD be dropped, not hidden from the popover', () => {

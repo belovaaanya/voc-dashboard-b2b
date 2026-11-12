@@ -9,7 +9,7 @@ import { formatCount, formatDate, formatDateRange, formatDayRange, formatDelta, 
 import { comparedPeriod } from '../core/period.js';
 import { dynamicsSheets, exportFileName } from '../core/export.js';
 import { downloadAction } from '../ui/download.js';
-import { planForSlice } from '../core/plan.js';
+import { planFor } from '../core/plan.js';
 import { roundVoc } from '../core/round.js';
 import { SCALE_OPTIONS, buildTimeSeries, recommendedScale, withDamage } from '../core/timeseries.js';
 
@@ -599,7 +599,7 @@ export function renderDynamics(block, context) {
   /* J-40: общий период блока аналитики выбирается в шапке группы, а не графика */
   const period = context.periodControl?.shared ? null : { ...context.period, ...(context.periodControl ? { picker: context.periodControl } : {}) };
   const scale = selectedScale ?? recommendedScale(context.period);
-  const plan = planForSlice(context.reference?.plan, {
+  const plan = planFor(context.reference?.plan, {
     channel: context.state.channel,
     from: context.period.from,
     to: context.period.to,

@@ -55,7 +55,7 @@ function analysisOf(context) {
     const dataEnd = latestDate(rows);
     /* События малых разрезов не показываются, у остальных — VOC дня и дельта к прошлому рабочему дню (R-25, R-27) */
     const insights = measureEvents({
-      anomalies: distinctAnomalies(detectAnomalies({ rows: history, reference, period, channel: state.channel, filters: state.filters, dataEnd })),
+      anomalies: distinctAnomalies(detectAnomalies({ rows: history, reference, period, channel: state.channel, dataEnd })),
       rows: history,
       period,
       reference,

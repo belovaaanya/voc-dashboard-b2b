@@ -1,15 +1,10 @@
 /** J-10: исключаем причину из аналитики, сохраняя исходные оценки и разметку. */
-import { createLabels } from './labels.js';
+import { createLabels, normalizeLabel } from './labels.js';
 
 /* Строки оценок неизменяемы, а проекции читаются на каждом расчёте аномалий: считаем их один раз на строку */
-const verdicts = new Map();
 const byRow = new WeakMap();
 
-export function isIgnoredCause(value) {
-  if (typeof value !== 'string') return false;
-  if (!verdicts.has(value)) verdicts.set(value, value.trim().replace(/\s+/gu, ' ').toLocaleLowerCase('ru') === 'не дозвонились');
-  return verdicts.get(value);
-}
+const isIgnoredCause = (value) => typeof value === 'string' && normalizeLabel(value) === 'не дозвонились';
 
 export function ignoredCauseKey(dimension, key, label = (_dimension, value) => value) {
   return isIgnoredCause(key) || isIgnoredCause(label(dimension, key));

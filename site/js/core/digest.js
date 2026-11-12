@@ -8,6 +8,7 @@ import { CATEGORY_CUT } from './antidrivers.js';
 import { dashboardRows } from './cashback.js';
 import { latestDate, shiftDay, weekdayOf } from './dates.js';
 import { metricSegments } from './dimensions.js';
+import { normalizeLabel } from './labels.js';
 import { voc } from './metrics.js';
 import { calendarRange } from './period.js';
 import { planFor } from './plan.js';
@@ -27,7 +28,6 @@ const GROUP_CATEGORIES = 3;
 const HIDDEN_GROUPS = new Set(['прочее']);
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
-const norm = (text) => String(text ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru');
 
 export function shiftMonth(month, delta) {
   const [year, number] = month.split('-').map(Number);
@@ -119,7 +119,7 @@ export function monthWeeks(month) {
 /** Урон перекрёстной группы «Сбои / тех. проблемы» по формуле ДКО: её доля потерь размеченного негатива × (5 − VOC). */
 export function stabilityDamage(rows, reference) {
   const base = negativeBase(rows, dkoValues(reference));
-  const share = negativeShare(rows.filter((row) => norm(row.category_cross) === STABILITY_CROSS), base);
+  const share = negativeShare(rows.filter((row) => normalizeLabel(row.category_cross) === STABILITY_CROSS), base);
   return share === null ? null : -share * base.gap;
 }
 
@@ -163,7 +163,7 @@ export function buildDigest({ rows, month, reference, channel, notes = {} }) {
     J-153: все группы негатива месяца, кроме «Прочего», по доле негатива; в группе — до трёх самых частых категорий
     (по числу жалоб), у каждой — доля и урон по трём месяцам: урон = доля × (5 − VOC месяца)
   */
-  const groups = [...nowShares.groups].filter(([name]) => !HIDDEN_GROUPS.has(norm(name)))
+  const groups = [...nowShares.groups].filter(([name]) => !HIDDEN_GROUPS.has(normalizeLabel(name)))
     .sort((left, right) => right[1] - left[1]).map(([name, share]) => ({
       name,
       share,

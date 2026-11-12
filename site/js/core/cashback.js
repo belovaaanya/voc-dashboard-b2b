@@ -1,5 +1,7 @@
 /** J-21, J-103: исключается целый факт, если хотя бы один триггер — подтверждение категорий кэшбека. */
-const normalized = (value) => String(value ?? '').trim().toLocaleLowerCase('ru').replaceAll('ё', 'е').replace(/\s+/g, ' ');
+import { normalizeLabel } from './labels.js';
+
+const normalized = (value) => normalizeLabel(value, { yo: true });
 /* Названия из выгрузки: в каждом канале своё. Похожие триггеры намеренно не входят */
 const CASHBACK_TRIGGERS = new Set([
   'Подтверждение категорий кэшбека', // НИБ

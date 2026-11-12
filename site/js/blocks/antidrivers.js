@@ -25,7 +25,7 @@ import { element, withOverflowTitle } from '../ui/dom.js';
 import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
 import { focusChip } from '../components/focus-chip.js';
 import { focusedContext } from '../state/focus.js';
-import { planForSlice } from '../core/plan.js';
+import { planFor } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
@@ -356,7 +356,7 @@ function heatmapView(context, sections, rerender, lead) {
   view.id = 'antidrivers-heatmap';
   const { columns } = sections[0].heatmap;
   const columnPlans = columns.map(({ from, to }) =>
-    planForSlice(context.reference?.plan, { channel: context.state.channel, from, to, filters: context.state.filters }),
+    planFor(context.reference?.plan, { channel: context.state.channel, from, to, filters: context.state.filters }),
   );
 
   const toolbar = element('div', 'heatmap-toolbar');

@@ -6,7 +6,6 @@ import {
   BELOW_PLAN,
   IN_PLAN,
   planFor,
-  planForSlice,
   planStatus,
 } from '../site/js/core/plan.js';
 
@@ -61,17 +60,17 @@ test('D-42 planFor WHEN only a segment filter is set SHOULD still find the corri
   assert.equal(plan.min, 4.85);
 });
 
-test('R-32 planForSlice WHEN selected segments share the channel corridor SHOULD keep it', () => {
-  const plan = planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['ММБ', 'КИБ'] } });
+test('R-32 planFor WHEN selected segments share the channel corridor SHOULD keep it', () => {
+  const plan = planFor(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['ММБ', 'КИБ'] } });
   assert.deepEqual([plan.min, plan.max], [4.85, 4.95]);
 });
 
-test('D-42 planForSlice WHEN selected segments have different legacy corridors SHOULD keep the channel corridor (J-14)', () => {
-  assert.equal(planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['ММБ', 'СБ'] } }), PLANS[0]);
+test('D-42 planFor WHEN selected segments have different legacy corridors SHOULD keep the channel corridor (J-14)', () => {
+  assert.equal(planFor(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['ММБ', 'СБ'] } }), PLANS[0]);
 });
 
-test('D-42 planForSlice WHEN one segment is selected SHOULD keep the channel corridor (J-14)', () => {
-  const plan = planForSlice(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['СБ'] } });
+test('D-42 planFor WHEN one segment is selected SHOULD keep the channel corridor (J-14)', () => {
+  const plan = planFor(PLANS, { channel: 'АБМ', ...MAY, filters: { segment: ['СБ'] } });
 
   assert.equal(plan.min, 4.85);
 });

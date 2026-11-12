@@ -9,7 +9,7 @@ import { complaintValues, categoryValues, ignoredCauseKey } from './analytical-c
 import { createLabels } from './labels.js';
 import { DIMENSIONS, osName } from './dimensions.js';
 import { MARKS } from './metrics.js';
-import { planFor, planForSlice, planStatus } from './plan.js';
+import { planFor, planStatus } from './plan.js';
 import { roundVoc } from './round.js';
 import { recentSources } from './recent.js';
 import { buildTimeSeries } from './timeseries.js';
@@ -120,7 +120,6 @@ export function bandVerdicts(
 /**
  * `rows` — оценки канала без обрезки по датам: окно первых дней лежит до периода.
  * `dataEnd` — последний день всей выгрузки: после него нули частотности выдуманы.
- * `filters` — фильтры, которыми сужены `rows`: от них зависит, какой план описывает срез (`D-42`).
  * `verdictsOf` — другое правило по оценкам дней вместо коридора (`D-62`, только календарь).
  */
 export function detectAnomalies({
@@ -128,7 +127,6 @@ export function detectAnomalies({
   reference = null,
   period,
   channel,
-  filters = {},
   dataEnd = latestDate(rows),
   tracks = ANOMALY_TRACKS,
   window,
@@ -164,7 +162,7 @@ export function detectAnomalies({
           key,
           ...verdict,
           ratings: track.metric === VOC_METRIC ? groupsByDay[index].get(key).mentions : rowsByDay.get(date).length,
-          ...planOf(reference, { track, channel, key, date, filters }, verdict.value),
+          ...planOf(reference, { track, channel, key, date }, verdict.value),
           members: membersByDay.slice(Math.max(0, index - span), index + 1).map((members) => members.get(key) ?? NO_MEMBERS),
         });
       });
@@ -414,13 +412,11 @@ function valueOf(metric, group) {
 
 /**
  * J-14: единый план канала применяется к VOC всех разрезов, но не к частотности.
- * Разрез «канал» под фильтрами — это весь срез, и план для него выбирается как для карточки канала (`D-42`).
+ * У разреза «канал» канал — сам ключ (`D-42`).
  */
-function planOf(reference, { track, channel, key, date, filters }, value) {
+function planOf(reference, { track, channel, key, date }, value) {
   if (track.metric !== VOC_METRIC) return { plan: null, planStatus: null };
-  const plan = track.dimension === 'channel'
-    ? planForSlice(reference?.plan, { channel: key, from: date, to: date, filters })
-    : planFor(reference?.plan, { channel, segment: key, from: date, to: date, filters });
+  const plan = planFor(reference?.plan, { channel: track.dimension === 'channel' ? key : channel, from: date, to: date });
   return { plan, planStatus: plan ? planStatus(value, plan) : null };
 }
 

@@ -34,7 +34,7 @@ test('DYN-1 Dynamics VOC SHOULD be a registered block renderer', () => {
 test('DYN-3 renderer SHOULD consume core series and plan functions instead of rating marks', () => {
   assert.match(DYNAMICS, /from '\.\.\/core\/timeseries\.js'/);
   assert.match(DYNAMICS, /from '\.\.\/core\/chart-geometry\.js'/);
-  assert.match(DYNAMICS, /planForSlice/);
+  assert.match(DYNAMICS, /planFor/);
   assert.doesNotMatch(DYNAMICS, /\.mark\b|toFixed|Intl\.|toLocaleString/);
 });
 

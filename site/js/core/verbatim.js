@@ -2,7 +2,7 @@ import { annotationValues } from './annotations.js';
 import { complaintAnnotations, complaintValues, categoryValues } from './analytical-causes.js';
 import { latestDate, weekdayOf } from './dates.js';
 import { osName } from './dimensions.js';
-import { createLabels } from './labels.js';
+import { createLabels, normalizeLabel } from './labels.js';
 import { CATEGORY_CUT } from './antidrivers.js';
 import { voc } from './metrics.js';
 import { formatNumber } from './format.js';
@@ -76,7 +76,7 @@ export const PROBLEM_CUTS = {
 
 /* J-27: скрываем служебные категории только в соответствующем разрезе топа. */
 const emptyTopLabels = { problem: 'проблема не определена', domainProblem: 'проблема не определена', category: 'нет категории', categoryPair: 'нет категории' };
-const normalizedTopLabel = value => String(value ?? '').trim().replace(/\s+/gu, ' ').replace(/[‐‑‒–—−]/gu, '-').toLocaleLowerCase('ru');
+const normalizedTopLabel = value => normalizeLabel(value, { dashes: 'hyphen' });
 const hiddenTopLabels = new Set(['dlp-блок']);
 
 /*
