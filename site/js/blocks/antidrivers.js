@@ -35,7 +35,13 @@ const DIMENSION_KEYS = ['trigger', 'product'];
 
 let selectedAntidriverDimension = DIMENSION_KEYS[0];
 let selectedHeatmapHighlight = HIGHLIGHT_PLAN;
+/* Ручной масштаб — для периода блока, в котором его выбрали; выбранный день его не сбрасывает */
 let selectedHeatmapScale = null;
+function heatmapScale(blockPeriod, viewPeriod) {
+  if (selectedHeatmapScale?.from === blockPeriod.from && selectedHeatmapScale?.to === blockPeriod.to) return selectedHeatmapScale.scale;
+  const recommended = recommendedScale(viewPeriod);
+  return recommended === 'quarter' ? 'month' : recommended;
+}
 const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
 
 const PAGE_SIZE = 10;
@@ -173,22 +179,22 @@ const HIGHLIGHT_OPTIONS = {
 const isVersionCut = () => selectedAntidriverDimension === VERSION_CUT.key;
 
 /* J-117: гранулярность — справа в шапке, как у динамики; разрез — в строке под шапкой рядом с режимом подсветки */
-function scaleTabs(context, rerender) {
+function scaleTabs(blockPeriod, scale, rerender) {
   return segmented({
     label: 'Гранулярность антидрайверов',
     options: SCALE_CHOICES,
-    selected: selectedHeatmapScale ?? (recommendedScale(context.period) === 'quarter' ? 'month' : recommendedScale(context.period)),
-    onSelect: value => {
-      selectedHeatmapScale = value;
+    selected: scale,
+    onSelect: (value) => {
+      selectedHeatmapScale = { scale: value, from: blockPeriod.from, to: blockPeriod.to };
       rerender();
     },
   });
 }
 
-function controls(block, context, viewContext) {
+function controls(block, context, scale) {
   const wrap = element('span', 'antidriver-controls');
   if (context.state.focus) wrap.append(focusChip(context));
-  wrap.append(scaleTabs(viewContext, () => renderAntidrivers(block, context)));
+  wrap.append(scaleTabs(context.period, scale, () => renderAntidrivers(block, context)));
   return wrap;
 }
 
@@ -588,13 +594,13 @@ export function renderAntidrivers(block, context) {
   /* J-149: платформы — секциями; сузить до одной — фильтром «Опер. системы» шапки */
   const found = isVersionCut() ? versionOsChoices(viewContext.slice) : [];
   const page = pageFor(block, context, isVersionCut() ? found : null);
-  const scale = selectedHeatmapScale ?? (recommendedScale(viewContext.period) === 'quarter' ? 'month' : recommendedScale(viewContext.period));
+  const scale = heatmapScale(context.period, viewContext.period);
   const isVersion = isVersionCut();
   const versionParameters = isVersion && found.length ? [['ОС версий', found.map(osName).join(', ')]] : [];
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
   const head = (heatmap = null) => block.setHead({
     ...(period ? { period } : {}),
-    controls: controls(block, context, viewContext),
+    controls: controls(block, context, scale),
     actions: heatmap ? downloadAction(
       () => exportFileName('Антидрайверы', viewContext),
       () => antidriverSheets(viewContext, heatmap, {

@@ -39,7 +39,9 @@ const DAMAGE_CAPTION = 'Урон';
 const MODE_VOC = 'voc';
 const MODE_DAMAGE = 'damage';
 const MODE_OPTIONS = [{ value: MODE_VOC, label: 'Средний VOC' }, { value: MODE_DAMAGE, label: 'Урон' }];
+/* Ручной масштаб — для периода, в котором его выбрали: новый период снова получает автоматический */
 let selectedScale = null;
+const scaleFor = (period) => (selectedScale?.from === period.from && selectedScale?.to === period.to ? selectedScale.scale : recommendedScale(period));
 let selectedMode = MODE_VOC;
 let chartSequence = 0;
 
@@ -55,7 +57,7 @@ function scaleTabs(block, context, scale) {
     options: SCALE_OPTIONS,
     selected: scale,
     onSelect: (value) => {
-      selectedScale = value;
+      selectedScale = { scale: value, from: context.period.from, to: context.period.to };
       renderDynamics(block, context);
     },
   });
@@ -583,7 +585,7 @@ export function renderDynamics(block, context) {
   block.setTitle('Динамика VOC');
   /* J-40: общий период блока аналитики выбирается в шапке группы, а не графика */
   const period = context.periodControl?.shared ? null : { ...context.period, ...(context.periodControl ? { picker: context.periodControl } : {}) };
-  const scale = selectedScale ?? recommendedScale(context.period);
+  const scale = scaleFor(context.period);
   const plan = planFor(context.reference?.plan, {
     channel: context.state.channel,
     from: context.period.from,

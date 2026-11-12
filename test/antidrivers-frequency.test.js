@@ -174,3 +174,19 @@ test('J-19 technical scale paragraphs are absent in both highlighted modes',()=>
   assert.doesNotMatch(block.element.textContent,/Заливка от Q75|Интенсивность по распределению|Менее 4 значений/);
  }
 });
+
+test('J-181 ручной масштаб помнится для своего периода: выбранный день его не сбрасывает, новый период снова автоматический', () => {
+  const columns = (block) => block.element.querySelectorAll('.heatmap__date').length;
+  const pressed = (block) => [...block.element.querySelectorAll('.segmented')
+    .find((group) => group.getAttribute('aria-label') === 'Гранулярность антидрайверов').children].find((tab) => tab.getAttribute('aria-checked') === 'true' || tab.getAttribute('aria-pressed') === 'true' || tab.getAttribute('aria-selected') === 'true')?.dataset.label;
+  const { block } = render(context(rows, { to: '2026-06-03' }));
+  selectTab(block, 'Гранулярность антидрайверов', 'Недели');
+  assert.equal(columns(block), 6);
+  renderAntidrivers(block, context(rows, { to: '2026-06-03', focus: '2026-05-01' }));
+  assert.equal(pressed(block), 'Недели', 'выбранный день периода блока не меняет');
+  renderAntidrivers(block, context(rows, { to: '2026-06-03' }));
+  assert.equal(columns(block), 6, 'positive control: тот же период — ручной масштаб');
+  renderAntidrivers(block, context(rows, { to: '2026-06-10' }));
+  assert.equal(pressed(block), 'Дни');
+  assert.equal(columns(block), 41, 'новый период — автоматический масштаб по его длине');
+});

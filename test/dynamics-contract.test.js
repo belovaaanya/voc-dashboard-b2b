@@ -138,3 +138,9 @@ test('J-15 positive control: перевёрнутые зоны и переход
   const outside = [{ offset: 52 / 200, zone: 'above' }, { offset: 80 / 200, zone: 'in-plan' }, { offset: 120 / 200, zone: 'in-plan' }, { offset: 148 / 200, zone: 'below' }];
   assert.throws(() => zoneOrder(outside, 80, 120, 200));
 });
+
+test('J-181 ручной масштаб графика помнится вместе с периодом и уступает автоматическому на новом', () => {
+  assert.match(DYNAMICS, /selectedScale = \{ scale: value, from: context\.period\.from, to: context\.period\.to \}/);
+  assert.match(DYNAMICS, /selectedScale\?\.from === period\.from && selectedScale\?\.to === period\.to \? selectedScale\.scale : recommendedScale\(period\)/);
+  assert.doesNotMatch(DYNAMICS, /selectedScale \?\?/);
+});
