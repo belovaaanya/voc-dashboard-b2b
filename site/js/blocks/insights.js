@@ -279,7 +279,7 @@ export function noAnomaliesText(context) {
   const dates = [...new Set(history.map(({ appeal_date }) => appeal_date))];
   const current = dates.filter((date) => date >= context.period.from && date <= context.period.to);
   if (!current.length) return ['Нет оценок в периоде', 'Для поиска снижений VOC нужны оценки в выбранном периоде.'];
-  if (!hasEvaluatedSlice(windowParams(context, history))) return ['Мало истории', `Для сравнения нужны хотя бы два дня и ${CRITICAL_DROP_MIN_WINDOW_RATINGS} оценок в предыдущем окне.`];
+  if (!hasEvaluatedSlice(windowParams(context, history))) return ['Мало истории', `Для сравнения нужны хотя бы два дня и ${formatRatings(CRITICAL_DROP_MIN_WINDOW_RATINGS)} в предыдущем окне.`];
   return [NO_DROPS, 'Ни в одном разрезе VOC не упал значимо: будни сравниваются с 10 рабочими днями, выходные — с 10 календарными.'];
 }
 
@@ -295,7 +295,7 @@ export function noDayEventsText(context) {
   if (focus < context.period.from || focus > context.period.to) return [title, 'События ищутся в периоде блока, а выбранный день лежит вне его.'];
   const history = context.rows.length ? historyOf(context) : [];
   if (!history.some(({ appeal_date }) => appeal_date === focus)) return [title, 'За выбранный день нет оценок, раскаток и аварий.'];
-  if (!hasEvaluatedSlice(windowParams(context, history, focus))) return [title, `Раскаток и аварий нет; для поиска снижений VOC мало истории — в предыдущем окне нужны два дня и ${CRITICAL_DROP_MIN_WINDOW_RATINGS} оценок.`];
+  if (!hasEvaluatedSlice(windowParams(context, history, focus))) return [title, `Раскаток и аварий нет; для поиска снижений VOC мало истории — в предыдущем окне нужны два дня и ${formatRatings(CRITICAL_DROP_MIN_WINDOW_RATINGS)}.`];
   return [title, isWorkingDay(focus)
     ? 'В этот день VOC не упал значимо к предыдущим 10 рабочим дням, раскаток и аварий нет.'
     : 'В этот день VOC не упал значимо к предыдущим 10 календарным дням, раскаток и аварий нет.'];

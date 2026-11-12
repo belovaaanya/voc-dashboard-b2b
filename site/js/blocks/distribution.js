@@ -1,7 +1,7 @@
 import { EMPTY } from '../shell/block.js';
 import { distributionForDisplay } from '../core/distribution.js';
 import { element } from '../ui/dom.js';
-import { formatCount, formatShare } from '../core/format.js';
+import { formatCount, formatRatings, formatShare, plural } from '../core/format.js';
 import { withStars } from '../ui/icons.js';
 
 /*
@@ -9,7 +9,7 @@ import { withStars } from '../ui/icons.js';
   доля в скобках тише числа
 */
 function ratingLabel(mark, count, share) {
-  return `${mark} звёзд: ${formatCount(count)} оценок, ${formatShare(share)}`;
+  return `${mark} ${plural(mark, ['звезда', 'звезды', 'звёзд'])}: ${formatRatings(count)}, ${formatShare(share)}`;
 }
 
 const appendStars = (node, text) => {
@@ -44,7 +44,7 @@ export function renderDistribution(block, context) {
     return;
   }
 
-  block.setHead({ note: `${formatCount(context.slice.length)} оценок` });
+  block.setHead({ note: formatRatings(context.slice.length) });
   const chart = element('div', 'distribution');
   for (const bucket of distributionForDisplay(context.slice).reverse()) chart.append(distributionRow(bucket));
   block.setContent(chart);
