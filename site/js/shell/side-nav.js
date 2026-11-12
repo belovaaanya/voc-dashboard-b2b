@@ -130,6 +130,15 @@ function methodControl() {
   return item;
 }
 
+/* Ссылка на страницу несёт текущий срез: в новой вкладке открывается тот же канал, период и фильтры */
+export function pageHref(search, page) {
+  const params = new URLSearchParams(search);
+  if (page === SECTIONS[0].id) params.delete('page');
+  else params.set('page', page);
+  const query = params.toString();
+  return query ? `?${query}` : '?';
+}
+
 export function renderSideNav(host, context) {
   if (!host) return;
   const focusedAction = host.contains(document.activeElement) ? document.activeElement.dataset?.action : null;
@@ -144,14 +153,16 @@ export function renderSideNav(host, context) {
     const item = element('li');
     const link = element('a', 'side-nav__link');
     /* Настоящая ссылка: открывается в новой вкладке; обычный клик переключает страницу без перезагрузки */
-    link.href = section.id === SECTIONS[0].id ? '?' : `?page=${section.id}`;
+    link.href = pageHref(globalThis.location?.search ?? '', section.id);
     link.dataset.navTitle = section.label;
     link.dataset.page = section.id;
+    link.dataset.action = `page-${section.id}`;
     if (section.id === page) link.setAttribute('aria-current', 'page');
     link.addEventListener('click', (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1) return;
+      /* Без обработчика (меню до загрузки данных) ссылка переходит сама */
+      if (!context?.onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1) return;
       event.preventDefault();
-      if (section.id !== page) context?.onNavigate?.(section.id);
+      if (section.id !== page) context.onNavigate(section.id);
     });
     const mark = section.version ? element('span', 'side-nav__icon side-nav__version', section.version) : icon(section.icon, 'side-nav__icon');
     if (section.version) mark.setAttribute('aria-hidden', 'true');
