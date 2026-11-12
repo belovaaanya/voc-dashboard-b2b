@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { splitSource } from './helpers/source-scan.js';
 
 const ROOT = fileURLToPath(new URL('../site/js/', import.meta.url));
 const ENTRIES = ['boot.js', 'main.js'];
@@ -25,13 +26,16 @@ const ALLOWED = {
 };
 const LAYERS = Object.keys(ALLOWED).filter((layer) => layer !== 'entry');
 
-/* Ядро — чистые функции: ни DOM, ни сети, ни хранилища браузера */
-/* `history` и `location` — только через window: в расчётах так зовут окно сравнения */
-const BROWSER_GLOBALS = /\b(document|window|globalThis|localStorage|sessionStorage|navigator)\s*\.|\bfetch\s*\(|\bnew\s+(Worker|XMLHttpRequest)\b/;
-const SPECIFIER = /(?:\bimport\s*(?:[^'"()]*?\bfrom\s*)?|\bexport\s*[^'"]*?\bfrom\s*|\bimport\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
+/* Ядро — чистые функции: ни DOM, ни сети, ни хранилища, ни таймеров браузера */
+/* `window` — только с точкой: в расчётах так зовут окно сравнения; `history` и `location` — по той же причине не проверяются */
+const BROWSER_GLOBALS = /\bdocument\b|\b(window|localStorage|sessionStorage|navigator)\s*\.|\bglobalThis\b|\bself\s*[.[]|\bfetch\s*\(|\bnew\s+(Worker|XMLHttpRequest)\b|\bBlob\b|\bURL\s*\.\s*(create|revoke)ObjectURL\b|\b(requestAnimationFrame|setTimeout|setInterval|queueMicrotask)\b/;
+
+/* Статический импорт и реэкспорт — с начала оператора, чтобы текст строки вроде 'api/data/import' не считался импортом */
+const STATIC_SPECIFIER = /(?:^|[;}])\s*(?:import\s*(?:[\w$*\s{},]+?\s*from\s*)?|export\s*[\w$*\s{},]+?\s*from\s*)(['"`])([^'"`]*)\1/g;
+const DYNAMIC_IMPORT = /(?<![\w$.])import\s*\(/g;
+const LITERAL_ARGUMENT = /^\s*(['"])([^'"`]+)\1\s*[,)]/;
 
 const layerOf = (file) => (file.includes('/') ? file.split('/')[0] : 'entry');
-const withoutComments = (source) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 function modules(dir = ROOT, prefix = '') {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory()
@@ -39,13 +43,29 @@ function modules(dir = ROOT, prefix = '') {
     : entry.name.endsWith('.js') ? [posix.join(prefix, entry.name)] : []));
 }
 
-/** Нарушения направления: импорт из слоя, которого нет в ALLOWED у слоя файла. */
+/** Specifier'ы модуля; `null` — динамический импорт, путь которого не литерал. */
+function specifiers(source) {
+  const { code, bare } = splitSource(source);
+  const found = [...bare.matchAll(STATIC_SPECIFIER)].map((match) => {
+    const start = match.index + match[0].length - match[2].length - 1;
+    return code.slice(start, start + match[2].length);
+  });
+  for (const { index, 0: head } of bare.matchAll(DYNAMIC_IMPORT)) {
+    found.push(code.slice(index + head.length).match(LITERAL_ARGUMENT)?.[2] ?? null);
+  }
+  return found;
+}
+
+/** Нарушения: путь не относительный или вычисляется, ведёт за site/js, импорт из слоя, которого нет в ALLOWED. */
 function layerViolations(file, source) {
   const layer = layerOf(file);
-  return [...withoutComments(source).matchAll(SPECIFIER)]
-    .map(([, specifier]) => posix.normalize(posix.join(posix.dirname(file), specifier)))
-    .filter((target) => layerOf(target) !== layer && !ALLOWED[layer].includes(layerOf(target)))
-    .map((target) => `${file} → ${target}`);
+  return specifiers(source).flatMap((specifier) => {
+    if (specifier === null) return [`${file} → вычисляемый import()`];
+    if (!/^\.{1,2}\//.test(specifier)) return [`${file} → ${specifier}: не относительный путь`];
+    const target = posix.normalize(posix.join(posix.dirname(file), specifier));
+    if (target.startsWith('../')) return [`${file} → ${specifier}: за пределами site/js`];
+    return layerOf(target) !== layer && !ALLOWED[layer].includes(layerOf(target)) ? [`${file} → ${target}`] : [];
+  });
 }
 
 const FILES = modules();
@@ -63,17 +83,28 @@ test('ARCH-2 зависимости идут только вниз по слоя
   assert.deepEqual(layerViolations('state/selection.js', "export { x } from '../shell/block.js';"), ['state/selection.js → shell/block.js']);
   assert.deepEqual(layerViolations('blocks/tally.js', "import { voc } from '../core/metrics.js';\nimport { card } from './metric-card.js';"), []);
   assert.deepEqual(layerViolations('core/metrics.js', "/* import { element } from '../ui/dom.js'; */"), [], 'закомментированный импорт не зависимость');
+  assert.deepEqual(layerViolations('shell/data-import.js', "const API = 'api/data/import';\nconst url = `import ${x} from 'y'`;"), [], 'текст строки не импорт');
+  assert.deepEqual(layerViolations('core/xlsx.js', "import JSZip from 'jszip';"), ['core/xlsx.js → jszip: не относительный путь']);
+  assert.deepEqual(layerViolations('ui/dom.js', "import { x } from 'https://cdn.example/x.js';"), ['ui/dom.js → https://cdn.example/x.js: не относительный путь']);
+  assert.deepEqual(layerViolations('io/loader.js', "const m = await import(`../blocks/${name}.js`);"), ['io/loader.js → вычисляемый import()']);
+  assert.deepEqual(layerViolations('io/loader.js', 'const m = await import(path);'), ['io/loader.js → вычисляемый import()']);
+  assert.deepEqual(layerViolations('core/a.js', "import {\n  x,\n  y,\n} from '../../tools/x.js';"), ['core/a.js → ../../tools/x.js: за пределами site/js']);
+  assert.deepEqual(layerViolations('core/a.js', "export * from './b.js';\nimport './c.js';\nconst m = await import('./d.js');"), []);
 
   const violations = FILES.flatMap((file) => layerViolations(file, sourceOf(file)));
   assert.deepEqual(violations, [], 'направление зависимостей — docs/architecture.md');
 });
 
 test('ARCH-3 ядро не трогает браузер', () => {
-  for (const sample of ['document.createElement("div")', 'window.location.search', 'await fetch(url)', 'localStorage.getItem(key)']) {
-    assert.ok(BROWSER_GLOBALS.test(sample), `positive control: ${sample}`);
+  const impureSource = (source) => BROWSER_GLOBALS.test(splitSource(source).bare);
+  for (const sample of ['document.createElement("div")', 'window.location.search', 'await fetch(url)', 'localStorage.getItem(key)',
+    'export function downloadXlsx(name, sheets, doc = document) {}', 'self.postMessage(x)', "globalThis['local' + 'Storage']", 'new Blob([bytes])',
+    'URL.createObjectURL(blob)', 'requestAnimationFrame(draw)', 'setTimeout(done, 10)', "const s = '/*'; document.title; // */"]) {
+    assert.ok(impureSource(sample), `positive control: ${sample}`);
   }
-  assert.equal(BROWSER_GLOBALS.test('const fetched = rows.filter(isWindow); history.length;'), false);
+  assert.equal(impureSource("const fetched = rows.filter(isWindow); history.length; anomalyWindow(date, window = 7); const note = 'document';"), false);
+  assert.equal(impureSource('/* document.title */ // setTimeout(x)'), false, 'комментарий не код');
 
-  const impure = FILES.filter((file) => layerOf(file) === 'core' && BROWSER_GLOBALS.test(withoutComments(sourceOf(file))));
+  const impure = FILES.filter((file) => layerOf(file) === 'core' && impureSource(sourceOf(file)));
   assert.deepEqual(impure, [], 'DOM, сеть и хранилище — в ui, io, shell или state');
 });

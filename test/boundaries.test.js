@@ -8,7 +8,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { codeOnly } from './helpers/source-scan.js';
 
 /** Модули этого слайса перечислены явно: соседние файлы в `site/js/core/` — чужие. */
 const CALC_MODULES = [
@@ -24,7 +25,10 @@ const CALC_MODULES = [
 const sourceOf = (module) =>
   readFileSync(new URL(`../site/js/core/${module}`, import.meta.url), 'utf8');
 
-const FORMATTING = /toLocaleString|Intl\./;
+const FORMATTING = /\btoLocale\w*String\b|\bIntl\s*\.|\.toFixed\s*\(|\.toPrecision\s*\(/;
+/* Ядро целиком, кроме самих функций вывода: формата (D-20) и округления (D-21) */
+const OUTPUT_MODULES = ['format.js', 'round.js'];
+const CORE_MODULES = readdirSync(new URL('../site/js/core/', import.meta.url)).filter((name) => name.endsWith('.js') && !OUTPUT_MODULES.includes(name));
 const METHODOLOGY = /markEffect|mixEffect/;
 const ANY_IMPORT = /import\s(?:[^;]*?from\s*)?'([^']+)'/g;
 const ALLOWED_IMPORTS = CALC_MODULES.map((module) => `./${module}`);
@@ -36,20 +40,15 @@ function foreignImports(source) {
     .filter((specifier) => !ALLOWED_IMPORTS.includes(specifier));
 }
 
-test('AC-22 calc modules SHOULD leave string formatting to D-20', () => {
-  for (const module of CALC_MODULES) {
-    assert.equal(
-      FORMATTING.test(sourceOf(module)),
-      false,
-      `${module}: форматирование строк — дело функции формата (D-20)`,
-    );
-  }
+test('AC-22 ядро SHOULD оставлять форматирование строк функции формата (D-20)', () => {
+  const formatting = CORE_MODULES.filter((module) => FORMATTING.test(codeOnly(sourceOf(module))));
+  assert.deepEqual(formatting, [], 'форматирование строк — дело core/format.js (D-20)');
+  assert.ok(CORE_MODULES.includes('calendar.js') && CORE_MODULES.length > CALC_MODULES.length, 'positive control: проверяется всё ядро');
 
-  assert.equal(
-    FORMATTING.test("value.toLocaleString('ru-RU')"),
-    true,
-    'positive control: матчер обязан находить форматирование',
-  );
+  for (const sample of ["value.toLocaleString('ru-RU')", 'new Intl.NumberFormat("ru")', 'Number((x / 10).toFixed(1))', 'date.toLocaleDateString()', 'x.toPrecision(3)']) {
+    assert.equal(FORMATTING.test(codeOnly(sample)), true, `positive control: ${sample}`);
+  }
+  assert.equal(FORMATTING.test(codeOnly("roundShare(x); const note = 'toFixed(1)'; // Intl.NumberFormat")), false, 'negative control: строка и комментарий');
 });
 
 test('AC-15 the impact methodology SHOULD live in impact.js only', () => {

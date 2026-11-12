@@ -13,6 +13,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { repoFiles, splitSource } from './helpers/source-scan.js';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -109,42 +110,80 @@ test('AC-19 вторая строка метрик — только считае
   }
 });
 
-/** Своё форматирование в блоке (`D-20`). */
+/* Отрисовка и состояние экрана — всё, что выше ядра; io/ форматирует только запрос, а не экран */
+const VIEW_LAYERS = ['blocks', 'components', 'shell', 'ui', 'state'];
+const VIEW_FILES = repoFiles('site/js').filter((path) => VIEW_LAYERS.includes(path.split('/')[2]) && path.endsWith('.js'));
+/* Не ядро: расчёт VOC и урона живёт только в core/ */
+const OUTSIDE_CORE = repoFiles('site/js').filter((path) => path.endsWith('.js') && !path.startsWith('site/js/core/'));
+
+/** Своё форматирование мимо format.js (`D-20`). */
 function formattingOffences(source) {
-  return ['toLocaleString', 'Intl.', 'toFixed'].filter((token) => source.includes(token));
+  const code = splitSource(source).bare;
+  return [['toLocaleString', /\btoLocale\w*String\b/], ['Intl.', /\bIntl\s*\./], ['toFixed', /\.toFixed\s*\(/]]
+    .filter(([, pattern]) => pattern.test(code)).map(([token]) => token);
 }
 
 /**
- * Расчёт, продублированный в блоке: обращение к `mark` и деление на длину
- * среза — те два способа, которыми VOC переписывают на месте.
+ * Расчёт, продублированный вне ядра: обращение к `mark` в любой форме, деление на длину
+ * среза и формула урона (`damageOf`, core/verbatim.js) — способы, которыми VOC переписывают на месте.
  */
 function arithmeticOffences(source) {
+  const { code, bare } = splitSource(source);
   const checks = [
-    ['обращение к mark', /\.mark\b/],
-    ['деление на длину среза', /\/\s*\w*([Rr]atings|rows|slice)\.length/],
+    ['обращение к mark', bare, /\.mark\b|\?\.\s*mark\b/],
+    /* Оценки из среза: аргумент reducer'а, цикл по срезу, разбор оценки; строка распределения для вывода — не расчёт */
+    ['деструктуризация mark', bare, /\(\s*\w+\s*,\s*\{[^{}]*\bmark\b|for\s*\(\s*(?:const|let|var)\s*\{[^{}]*\bmark\b[^{}]*\}\s*of\b|\{[^{}]*\bmark\b[^{}]*\}\s*=\s*\w*(?:[Rr]ating|[Rr]ow|[Ss]lice)\w*\s*[;,)\n]/],
+    ['mark по ключу', code, /\[\s*(['"`])mark\1\s*\]/],
+    ['деление на длину среза', bare, /\/\s*\w*([Rr]atings|rows|slice)\.length/],
+    ['формула урона', bare, /negativeShare\s*\*|\*\s*(?:\w+\.)?gap\b/],
   ];
-  return checks.filter(([, pattern]) => pattern.test(source)).map(([name]) => name);
+  return checks.filter(([, text, pattern]) => pattern.test(text)).map(([name]) => name);
 }
 
 /* Исходник, нарушающий обе границы: на нём обе проверки обязаны срабатывать */
 const OFFENDER = 'const value = rows.reduce((sum, r) => sum + r.mark, 0) / rows.length;\nvalue.toFixed(2);';
 
-test('AC-26 блоки не форматируют мимо format.js (D-20)', () => {
-  for (const file of BLOCK_FILES) {
-    assert.deepEqual(formattingOffences(read(`site/js/blocks/${file}`)), [], `${file} форматирует сам`);
-  }
+test('AC-26 отрисовка и состояние экрана не форматируют мимо format.js (D-20)', () => {
+  assert.ok(VIEW_FILES.includes('site/js/blocks/dynamics.js') && VIEW_FILES.includes('site/js/components/filter-popover.js'), 'positive control: обход рекурсивный');
+  const offenders = VIEW_FILES.filter((path) => formattingOffences(read(path)).length);
+  assert.deepEqual(offenders, [], 'форматирование — только core/format.js');
 });
 
-test('AC-27 блоки не считают VOC сами: ни деления на длину среза, ни суммы по mark', () => {
-  for (const file of BLOCK_FILES) {
-    assert.deepEqual(arithmeticOffences(read(`site/js/blocks/${file}`)), [], `${file} считает на месте`);
-  }
+test('AC-27 вне ядра не считают VOC и урон: ни mark, ни деления на длину среза, ни формулы урона', () => {
+  assert.ok(OUTSIDE_CORE.includes('site/js/state/selection.js') && OUTSIDE_CORE.includes('site/js/main.js'), 'positive control: обход рекурсивный');
+  const offenders = OUTSIDE_CORE.flatMap((path) => arithmeticOffences(read(path)).map((offence) => `${path}: ${offence}`));
+  assert.deepEqual(offenders, [], 'расчёт — только ядром (контракт блока, ui-shell.md)');
 });
 
 /* Positive control: обе проверки прогоняются тем же кодом по заведомо нарушающему исходнику */
 test('AC-26/AC-27 positive control: нарушающий исходник обязан быть пойман обеими проверками', () => {
   assert.deepEqual(formattingOffences(OFFENDER), ['toFixed']);
   assert.deepEqual(arithmeticOffences(OFFENDER), ['обращение к mark', 'деление на длину среза']);
+  assert.deepEqual(formattingOffences("new Intl.NumberFormat('ru-RU'); date.toLocaleDateString();"), ['toLocaleString', 'Intl.']);
+  for (const [sample, offence] of [
+    ['const total = slice.reduce((sum, { mark }) => sum + mark, 0);', 'деструктуризация mark'],
+    ['const { mark, count } = rating;', 'деструктуризация mark'],
+    ['for (const { mark: value } of rows) sum += value;', 'деструктуризация mark'],
+    ["const value = row['mark'];", 'mark по ключу'],
+    ['const damage = item.negativeShare * base.gap;', 'формула урона'],
+    ['return share * gap;', 'формула урона'],
+    ['const value = row?.mark;', 'обращение к mark'],
+  ]) assert.deepEqual(arithmeticOffences(sample), [offence], sample);
+});
+
+test('AC-26/AC-27 negative control: вызовы ядра, текст и комментарии не нарушают', () => {
+  const clean = [
+    "import { damageOf } from '../core/verbatim.js';",
+    'const damage = damageOf(item.negativeShare, base);',
+    "const label = `${formatVoc(voc(slice))} · ${formatRatings(slice.length)}`;",
+    "const title = 'Оценка mark и toFixed — в тексте';",
+    '/* row.mark / rows.length; value.toFixed(1) */',
+    'const marks = distributionForDisplay(slice); const markLabel = labelOf(marks);',
+    'function distributionRow({ mark, count, share }) { return `${mark}★`; }',
+    'panel.append(mark, body);',
+  ].join('\n');
+  assert.deepEqual(formattingOffences(clean), []);
+  assert.deepEqual(arithmeticOffences(clean), []);
 });
 
 function cssFiles(dir) {
