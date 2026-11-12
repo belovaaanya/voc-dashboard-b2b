@@ -47,6 +47,19 @@
   svg .wire--back { stroke-dasharray: 5 4; }
   svg .arrow { fill: var(--color-border-strong); }
   svg .zone { fill: none; stroke: var(--color-border); stroke-dasharray: 3 5; }
+  svg .node, svg .link { cursor: help; outline: none; }
+  svg .hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; }
+  svg .node:hover .box, svg .node:focus-visible .box, svg .node.is-active .box { stroke: var(--color-text-strong); stroke-width: 2; }
+  svg .link:hover .wire, svg .link:focus-visible .wire, svg .link.is-active .wire { stroke: var(--color-text-strong); stroke-width: 2.5; }
+  .tip {
+    position: fixed; z-index: 10; max-width: min(300px, calc(100vw - 32px));
+    display: grid; gap: 4px; padding: 12px 14px;
+    background: var(--color-surface); border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-tooltip); box-shadow: var(--card-shadow);
+    pointer-events: none;
+  }
+  .tip__title { font: var(--type-caption-strong); color: var(--color-text-strong); }
+  .tip__text { font: var(--type-caption); color: var(--color-text-secondary); }
   .legend { font: var(--type-caption); color: var(--color-text-tertiary); }
 
   .layers { display: grid; gap: 8px; min-width: 0; }
@@ -85,7 +98,7 @@
   <section aria-labelledby="flow-title">
     <h2 id="flow-title">Путь данных</h2>
     <div class="panel">
-      <svg viewBox="0 0 680 560" role="img" aria-labelledby="flow-svg-title">
+      <svg viewBox="0 0 680 560" role="group" aria-labelledby="flow-svg-title">
         <title id="flow-svg-title">Выгрузка xlsx или CSV проходит проверку и конвертер в JSON; страница загружает JSON, строит срез по состоянию из URL и передаёт один контекст всем блокам; «Главный вывод» запрашивает LLM через сервер страницы, а приложение принимает CSV и пересобирает JSON тем же конвейером.</title>
         <defs>
           <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker>
@@ -93,63 +106,121 @@
 
         <rect class="zone" x="8" y="8" width="664" height="160" rx="12"/>
         <text class="muted" x="24" y="28">Build — start.sh, CI или импорт в приложении</text>
-        <rect class="box" x="24" y="40" width="196" height="48" rx="8"/>
-        <text x="40" y="62">data/*.xlsx</text>
-        <text class="muted" x="40" y="79">или CSV листов книги</text>
-        <rect class="box" x="242" y="40" width="196" height="48" rx="8"/>
-        <text x="258" y="62">check_data.py</text>
-        <text class="muted" x="258" y="79">инварианты выгрузки</text>
-        <rect class="box" x="460" y="40" width="196" height="48" rx="8"/>
-        <text x="476" y="62">xlsx_to_json.py</text>
-        <text class="muted" x="476" y="79">конвертер</text>
-        <rect class="box" x="460" y="104" width="196" height="48" rx="8"/>
-        <text x="476" y="126">site/data/*.json</text>
-        <text class="muted" x="476" y="143">manifest + файлы с хэшем</text>
-        <path class="wire" d="M220 64H238" marker-end="url(#head)"/>
-        <path class="wire" d="M438 64H456" marker-end="url(#head)"/>
-        <path class="wire" d="M558 88V100" marker-end="url(#head)"/>
-
         <rect class="zone" x="8" y="184" width="664" height="176" rx="12"/>
         <text class="muted" x="24" y="204">Страница — браузер или окно приложения</text>
-        <rect class="box" x="24" y="220" width="196" height="56" rx="8"/>
-        <text x="40" y="244">URL</text>
-        <text class="muted" x="40" y="262">state/url-state.js</text>
-        <rect class="box box--main" x="242" y="220" width="196" height="56" rx="8"/>
-        <text x="258" y="244">main.js</text>
-        <text class="muted" x="258" y="262">срез → один контекст</text>
-        <rect class="box" x="460" y="220" width="196" height="56" rx="8"/>
-        <text x="476" y="244">io/loader.js</text>
-        <text class="muted" x="476" y="262">старт загрузки из boot.js</text>
-        <path class="wire" d="M558 152V216" marker-end="url(#head)"/>
-        <path class="wire" d="M220 248H238" marker-end="url(#head)"/>
-        <path class="wire" d="M460 248H442" marker-end="url(#head)"/>
-        <rect class="box" x="242" y="296" width="196" height="48" rx="8"/>
-        <text x="258" y="318">blocks/*</text>
-        <text class="muted" x="258" y="335">render(block, context)</text>
-        <path class="wire" d="M340 276V292" marker-end="url(#head)"/>
-        <path class="wire wire--back" d="M242 320H122V280" marker-end="url(#head)"/>
         <text class="muted" x="132" y="308">setState → URL</text>
-        <rect class="box" x="460" y="296" width="196" height="48" rx="8"/>
-        <text x="476" y="318">io/llm-conclusion.js</text>
-        <text class="muted" x="476" y="335">«Главный вывод», агрегаты</text>
-        <path class="wire" d="M438 320H456" marker-end="url(#head)"/>
-
         <rect class="zone" x="8" y="376" width="664" height="176" rx="12"/>
         <text class="muted" x="24" y="396">Сервер страницы — local_server.py из start.sh или voc_desktop.py в приложении</text>
-        <rect class="box" x="460" y="412" width="196" height="56" rx="8"/>
-        <text x="476" y="436">api/conclusion</text>
-        <text class="muted" x="476" y="454">llm_gateway.py</text>
-        <rect class="box box--outside" x="242" y="412" width="196" height="56" rx="8"/>
-        <text x="258" y="436">шлюз LLM банка</text>
-        <text class="muted" x="258" y="454">токен не уходит в браузер</text>
-        <path class="wire" d="M558 344V408" marker-end="url(#head)"/>
-        <path class="wire" d="M460 440H442" marker-end="url(#head)"/>
-        <rect class="box" x="460" y="484" width="196" height="56" rx="8"/>
-        <text x="476" y="508">api/data</text>
-        <text class="muted" x="476" y="526">только приложение: CSV → JSON</text>
+
+        <g class="node" tabindex="0" data-title="Выгрузка отзывов" data-tip="Исходная книга Excel с оценками и отзывами клиентов — единственный источник данных. В приложении вместо книги можно загрузить CSV её листов.">
+          <rect class="box" x="24" y="40" width="196" height="48" rx="8"/>
+          <text x="40" y="62">data/*.xlsx</text>
+          <text class="muted" x="40" y="79">или CSV листов книги</text>
+        </g>
+        <g class="node" tabindex="0" data-title="Проверка выгрузки" data-tip="Сверяет листы, колонки и значения с ожидаемыми. Если выгрузка сломана, сборка останавливается с понятной ошибкой, и дашборд не показывает неверные цифры.">
+          <rect class="box" x="242" y="40" width="196" height="48" rx="8"/>
+          <text x="258" y="62">check_data.py</text>
+          <text class="muted" x="258" y="79">инварианты выгрузки</text>
+        </g>
+        <g class="node" tabindex="0" data-title="Конвертер в JSON" data-tip="Превращает книгу в компактные JSON-файлы, которые быстро читает браузер. Тексты отзывов лежат отдельным файлом и грузятся только там, где нужны.">
+          <rect class="box" x="460" y="40" width="196" height="48" rx="8"/>
+          <text x="476" y="62">xlsx_to_json.py</text>
+          <text class="muted" x="476" y="79">конвертер</text>
+        </g>
+        <g class="node" tabindex="0" data-title="Данные для страницы" data-tip="Готовые файлы данных. В имени каждого — хэш содержимого, а manifest.json перечисляет актуальные: после новой выгрузки браузер не покажет старые данные из кэша.">
+          <rect class="box" x="460" y="104" width="196" height="48" rx="8"/>
+          <text x="476" y="126">site/data/*.json</text>
+          <text class="muted" x="476" y="143">manifest + файлы с хэшем</text>
+        </g>
+        <g class="node" tabindex="0" data-title="Адрес страницы" data-tip="Всё, что выбрано на экране — период, фильтры, точка на графике, — записано в адресе. Ссылка открывает у коллеги тот же экран.">
+          <rect class="box" x="24" y="220" width="196" height="56" rx="8"/>
+          <text x="40" y="244">URL</text>
+          <text class="muted" x="40" y="262">state/url-state.js</text>
+        </g>
+        <g class="node" tabindex="0" data-title="Сборщик страницы" data-tip="Главный модуль: читает выбор из адреса, отбирает нужные данные (срез) и раздаёт всем блокам один общий набор. Поэтому цифры в разных блоках не расходятся.">
+          <rect class="box box--main" x="242" y="220" width="196" height="56" rx="8"/>
+          <text x="258" y="244">main.js</text>
+          <text class="muted" x="258" y="262">срез → один контекст</text>
+        </g>
+        <g class="node" tabindex="0" data-title="Загрузчик данных" data-tip="Начинает скачивать данные ещё до того, как собрана страница, и проверяет manifest: если файла нет или он не той формы, показывает ошибку, а не пустой дашборд.">
+          <rect class="box" x="460" y="220" width="196" height="56" rx="8"/>
+          <text x="476" y="244">io/loader.js</text>
+          <text class="muted" x="476" y="262">старт загрузки из boot.js</text>
+        </g>
+        <g class="node" tabindex="0" data-title="Блоки дашборда" data-tip="Метрики, график, антидрайверы, календарь, отзывы, дайджест. Каждый блок рисует себя из общего набора данных и берёт числа только из расчётного ядра.">
+          <rect class="box" x="242" y="296" width="196" height="48" rx="8"/>
+          <text x="258" y="318">blocks/*</text>
+          <text class="muted" x="258" y="335">render(block, context)</text>
+        </g>
+        <g class="node" tabindex="0" data-title="Запрос «Главного вывода»" data-tip="Собирает сводные цифры среза и просит языковую модель написать вывод. Отправляются только агрегаты — без текстов отзывов и персональных данных.">
+          <rect class="box" x="460" y="296" width="196" height="48" rx="8"/>
+          <text x="476" y="318">io/llm-conclusion.js</text>
+          <text class="muted" x="476" y="335">«Главный вывод», агрегаты</text>
+        </g>
+        <g class="node" tabindex="0" data-title="Посредник к LLM" data-tip="Небольшой сервер рядом со страницей принимает запрос вывода, добавляет секретный токен и пересылает запрос в шлюз банка.">
+          <rect class="box" x="460" y="412" width="196" height="56" rx="8"/>
+          <text x="476" y="436">api/conclusion</text>
+          <text class="muted" x="476" y="454">llm_gateway.py</text>
+        </g>
+        <g class="node" tabindex="0" data-title="Шлюз LLM банка" data-tip="Внутренний сервис банка с языковой моделью; находится за пределами репозитория. Токен доступа хранится только на сервере и в браузер не попадает.">
+          <rect class="box box--outside" x="242" y="412" width="196" height="56" rx="8"/>
+          <text x="258" y="436">шлюз LLM банка</text>
+          <text class="muted" x="258" y="454">токен не уходит в браузер</text>
+        </g>
+        <g class="node" tabindex="0" data-title="Импорт в приложении" data-tip="Есть только в настольном приложении: принимает CSV листов и пересобирает данные тем же конвейером — проверка и конвертер, — что и при обычной сборке.">
+          <rect class="box" x="460" y="484" width="196" height="56" rx="8"/>
+          <text x="476" y="508">api/data</text>
+          <text class="muted" x="476" y="526">только приложение: CSV → JSON</text>
+        </g>
+
+        <g class="link" tabindex="0" data-title="Выгрузка → проверка" data-tip="Сначала выгрузку проверяют, и только потом она идёт дальше.">
+          <path class="hit" d="M220 64H238"/>
+          <path class="wire" d="M220 64H238" marker-end="url(#head)"/>
+        </g>
+        <g class="link" tabindex="0" data-title="Проверка → конвертер" data-tip="Проверенная выгрузка уходит в конвертер.">
+          <path class="hit" d="M438 64H456"/>
+          <path class="wire" d="M438 64H456" marker-end="url(#head)"/>
+        </g>
+        <g class="link" tabindex="0" data-title="Конвертер → данные" data-tip="Конвертер записывает JSON-файлы и manifest в папку страницы.">
+          <path class="hit" d="M558 88V100"/>
+          <path class="wire" d="M558 88V100" marker-end="url(#head)"/>
+        </g>
+        <g class="link" tabindex="0" data-title="Данные → загрузчик" data-tip="Браузер скачивает JSON-файлы, которые перечислены в manifest.">
+          <path class="hit" d="M558 152V216"/>
+          <path class="wire" d="M558 152V216" marker-end="url(#head)"/>
+        </g>
+        <g class="link" tabindex="0" data-title="Адрес → сборщик" data-tip="Сборщик читает из адреса, что сейчас выбрано на экране.">
+          <path class="hit" d="M220 248H238"/>
+          <path class="wire" d="M220 248H238" marker-end="url(#head)"/>
+        </g>
+        <g class="link" tabindex="0" data-title="Загрузчик → сборщик" data-tip="Скачанные данные передаются сборщику страницы.">
+          <path class="hit" d="M460 248H442"/>
+          <path class="wire" d="M460 248H442" marker-end="url(#head)"/>
+        </g>
+        <g class="link" tabindex="0" data-title="Сборщик → блоки" data-tip="Все блоки получают один и тот же набор данных и рисуются заново.">
+          <path class="hit" d="M340 276V292"/>
+          <path class="wire" d="M340 276V292" marker-end="url(#head)"/>
+        </g>
+        <g class="link" tabindex="0" data-title="Действие пользователя → адрес" data-tip="Клик в блоке записывает новый выбор в адрес, и страница перерисовывается из него.">
+          <path class="hit" d="M242 320H122V280"/>
+          <path class="wire wire--back" d="M242 320H122V280" marker-end="url(#head)"/>
+        </g>
+        <g class="link" tabindex="0" data-title="Блоки → «Главный вывод»" data-tip="Блок «Главный вывод» передаёт сводные цифры среза на запрос к модели.">
+          <path class="hit" d="M438 320H456"/>
+          <path class="wire" d="M438 320H456" marker-end="url(#head)"/>
+        </g>
+        <g class="link" tabindex="0" data-title="Запрос → сервер страницы" data-tip="Запрос вывода уходит на сервер страницы, а не напрямую в шлюз.">
+          <path class="hit" d="M558 344V408"/>
+          <path class="wire" d="M558 344V408" marker-end="url(#head)"/>
+        </g>
+        <g class="link" tabindex="0" data-title="Сервер → шлюз LLM" data-tip="Сервер добавляет токен и отправляет запрос во внутренний шлюз банка.">
+          <path class="hit" d="M460 440H442"/>
+          <path class="wire" d="M460 440H442" marker-end="url(#head)"/>
+        </g>
       </svg>
     </div>
-    <p class="legend">Рамкой выделена точка сборки — <code>main.js</code>; пунктир — за пределами репозитория. Обратная стрелка — действие пользователя: запись в URL и перерисовка.</p>
+    <p class="legend">Рамкой выделена точка сборки — <code>main.js</code>; пунктир — за пределами репозитория. Обратная стрелка — действие пользователя: запись в URL и перерисовка. Наведите курсор или нажмите на блок или стрелку — появится пояснение.</p>
+    <div class="tip" id="tip" role="tooltip" hidden><b class="tip__title"></b><span class="tip__text"></span></div>
   </section>
 
   <section aria-labelledby="layers-title">
@@ -177,5 +248,57 @@
     </div>
   </section>
 </main>
+<script>
+  // Подсказки схемы: hover — пока курсор над узлом, focus — с клавиатуры, нажатие закрепляет до клика мимо или Escape
+  const tip = document.getElementById('tip');
+  const targets = document.querySelectorAll('svg [data-tip]');
+  let active = null;
+  let pinned = false;
+  for (const target of targets) target.setAttribute('aria-label', `${target.dataset.title}. ${target.dataset.tip}`);
+  function show(target) {
+    if (active && active !== target) active.classList.remove('is-active');
+    active = target;
+    target.classList.add('is-active');
+    tip.querySelector('.tip__title').textContent = target.dataset.title;
+    tip.querySelector('.tip__text').textContent = target.dataset.tip;
+    tip.hidden = false;
+    const anchor = target.getBoundingClientRect();
+    const gap = 8;
+    const width = tip.offsetWidth;
+    const height = tip.offsetHeight;
+    const left = Math.min(Math.max(gap, anchor.left + anchor.width / 2 - width / 2), innerWidth - width - gap);
+    const below = anchor.bottom + gap;
+    const top = below + height <= innerHeight - gap ? below : Math.max(gap, anchor.top - height - gap);
+    tip.style.left = `${left}px`;
+    tip.style.top = `${top}px`;
+  }
+  function hide() {
+    active?.classList.remove('is-active');
+    active = null;
+    pinned = false;
+    tip.hidden = true;
+  }
+  for (const target of targets) {
+    target.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse' && !pinned) show(target); });
+    target.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse' && !pinned) hide(); });
+    target.addEventListener('focus', () => { if (!pinned) show(target); });
+    target.addEventListener('blur', () => { if (!pinned) hide(); });
+    target.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (pinned && active === target) return hide();
+      show(target);
+      pinned = true;
+    });
+    target.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      target.click();
+    });
+  }
+  document.addEventListener('click', () => { if (pinned) hide(); });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); });
+  addEventListener('scroll', hide, { passive: true, capture: true });
+  addEventListener('resize', hide);
+</script>
 </body>
 </html>
