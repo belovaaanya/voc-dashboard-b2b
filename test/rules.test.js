@@ -24,7 +24,18 @@ function documentedUiMemory() {
   const doc = readRepo(ARCHITECTURE);
   const section = doc.slice(doc.indexOf('### Память UI блоков'), doc.indexOf('\n## ', doc.indexOf('### Память UI блоков')));
   return Object.fromEntries([...section.matchAll(/^\| `(blocks\/[\w-]+\.js)` \| `([\w$]+)` \| (.+?) \|$/gm)]
-    .map(([, file, name, reason]) => [`site/js/${file}#${name}`, reason]));
+    .map(([, file, name, reason]) => [`site/js/${file}#${name}`, [1, reason]]));
+}
+
+/** Имена из списка объявления `a = 1, { b } = x`: всё слева от `=` в каждой части верхнего уровня. */
+function declaredNames(list) {
+  const parts = [''];
+  let depth = 0;
+  for (const char of list) {
+    depth += '{(['.includes(char) ? 1 : '})]'.includes(char) ? -1 : 0;
+    if (char === ',' && depth === 0) parts.push(''); else parts[parts.length - 1] += char;
+  }
+  return parts.flatMap((part) => [...part.split(/=(?!=)/)[0].matchAll(/[\w$]+/g)].map(([name]) => name));
 }
 
 const COUNTED_NOUN = 'оцен|звёзд|звезд|отзыв|комментари|дн(?:ей|я)(?![а-яё])|день|клиент|упоминани|жалоб|строк|проблем|событи|инцидент|операци';
@@ -38,7 +49,7 @@ const RULES = [
     files: ['site/js/**/*.js'],
     text: 'code',
     forbidden: /\b(?:innerHTML|outerHTML|insertAdjacentHTML)\b/,
-    allow: { 'site/js/ui/motion.js': 'читает innerHTML, чтобы сравнить тело карточки до и после перерисовки; не пишет' },
+    allow: { 'site/js/ui/motion.js': [2, 'читает innerHTML, чтобы сравнить тело карточки до и после перерисовки; не пишет'] },
     bad: 'row.innerHTML = `<b>${comment}</b>`;',
     good: "row.textContent = comment; row.append(element('b', 'name', title));",
   },
@@ -58,7 +69,7 @@ const RULES = [
     files: ['tools/**/*.{py,mjs,js}', 'app/**/*.{py,mjs,js}'],
     text: 'raw',
     forbidden: /anthropic|claude/i,
-    allow: { 'tools/test_local_start.py': 'проверяет, что провайдера нет в коде запуска' },
+    allow: { 'tools/test_local_start.py': [1, 'проверяет, что провайдера нет в коде запуска'] },
     bad: 'import anthropic\nclient = anthropic.Anthropic()',
     good: 'from llm_gateway import complete  # внутренний шлюз банка, OpenAI-совместимый',
   },
@@ -69,7 +80,7 @@ const RULES = [
     except: ['site/css/tokens.css'],
     text: 'css',
     forbidden: COLOUR,
-    allow: { 'site/css/blocks/metrics.css': 'маска рамки свечения: `#000` — альфа-канал маски, не цвет' },
+    allow: { 'site/css/blocks/metrics.css': [4, 'маска рамки свечения: `#000` — альфа-канал маски, не цвет'] },
     bad: '.x { color: #FF376B; } .y { background: rgba(0, 0, 0, 0.4); }',
     good: '.x { color: var(--color-negative); } #side-nav { color: color-mix(in srgb, var(--tone) 40%, transparent); }',
   },
@@ -89,12 +100,12 @@ const RULES = [
     files: STYLE_FILES,
     except: ['site/css/tokens.css'],
     text: 'css',
-    forbidden: /(?<![\w-])(?:scroll-)?(?:padding|margin|gap|row-gap|column-gap|border-radius|border-[\w-]+-radius)[\w-]*\s*:[^;{}]*?(?<![\w.-])-?(?:[1-9]\d*(?:\.\d+)?|0?\.\d+)px/,
+    forbidden: /(?<![\w-])(?:scroll-|grid-)?(?:padding|margin|gap|row-gap|column-gap|border-radius|border-[\w-]+-radius)[\w-]*\s*:[^;{}]*?(?<![\w.-])-?(?:[1-9]\d*(?:\.\d+)?|0?\.\d+)px/,
     allow: {
-      'site/css/blocks/antidrivers.css': 'ячейка heatmap: `padding: 1px` — волосяной зазор между ячейками, не шаг сетки',
-      'site/css/shell.css': '.visually-hidden: `margin: -1px` — стандартный приём скрытия для screen reader',
+      'site/css/blocks/antidrivers.css': [1, 'ячейка heatmap: `padding: 1px` — волосяной зазор между ячейками, не шаг сетки'],
+      'site/css/shell.css': [1, '.visually-hidden: `margin: -1px` — стандартный приём скрытия для screen reader'],
     },
-    bad: '.x { padding: 14px 16px; } .y { border-top-left-radius: 6px; }',
+    bad: '.x { padding: 14px 16px; } .y { border-top-left-radius: 6px; } .z { grid-gap: 8px; }',
     good: '.x { padding: var(--space-3); margin: 0; scroll-padding-top: var(--header-height, 0px); width: 12px; }',
   },
   {
@@ -104,9 +115,9 @@ const RULES = [
     text: 'code',
     forbidden: new RegExp(`\\$\\{\\s*(?:formatCount\\([^{}]*\\)|[\\w$]+(?:\\.[\\w$]+)*)\\s*\\}(?:\\s|\\u00a0)*(?:${COUNTED_NOUN})`, 'u'),
     allow: {
-      'site/js/blocks/metric-card.js': 'порог малой выборки: «Меньше N оценок» — после «меньше» родительный множественного верен при любом N',
-      'site/js/blocks/verbatim-cards.js': 'пороги-константы «меньше N жалоб», «от N жалоб»: форма верна для текущих значений FEW_COMPLAINTS и PEAK_RULE',
-      'site/js/core/methodology.js': 'порог «меньше N оценок» в «Как считается» — как в карточке метрики',
+      'site/js/blocks/metric-card.js': [1, 'порог малой выборки: «Меньше N оценок» — после «меньше» родительный множественного верен при любом N'],
+      'site/js/blocks/verbatim-cards.js': [2, 'пороги-константы «меньше N жалоб», «от N жалоб»: форма верна для текущих значений FEW_COMPLAINTS и PEAK_RULE'],
+      'site/js/core/methodology.js': [3, 'пороги «меньше N оценок» в «Как считается» — как в карточке метрики'],
     },
     bad: 'const note = `${formatCount(slice.length)} оценок`; const days = `${event.days.length} дней`;',
     good: 'const note = `${formatRatings(slice.length)} за период`; const share = `${formatShare(x)} оценок 1–4`; const d = `${plural(n, DAYS)}`;',
@@ -116,10 +127,10 @@ const RULES = [
     doc: 'docs/architecture.md#память-ui-блоков',
     files: ['site/js/blocks/*.js'],
     text: 'bare',
-    forbidden: /^(?:let|var)\s+([\w$]+)/gm,
-    keys: (path, text, pattern) => [...text.matchAll(pattern)].map(([, name]) => `${path}#${name}`),
+    forbidden: /^(?:export\s+)?(?:let|var)\s+([^;\n]*)/gm,
+    keys: (path, text, pattern) => [...text.matchAll(pattern)].flatMap(([, list]) => declaredNames(list)).map((name) => `${path}#${name}`),
     allow: documentedUiMemory(),
-    bad: "let selectedTab = 'all';\nexport function render(block, context) {}",
+    bad: "let selectedTab = 'all';\nexport let shown = 1;\nlet { cut } = DEFAULTS;\nexport function render(block, context) {}",
     good: "const PAGE = 20;\nexport function render(block, context) {\n  let shown = PAGE;\n}",
   },
 ];
@@ -130,13 +141,18 @@ const filesOf = (rule) => {
   return ALL_FILES.filter((path) => include.some((glob) => glob.test(path)) && !(rule.except ?? []).includes(path));
 };
 
-/** Ключи нарушений: файл целиком или `файл#имя`, если правило различает места. */
+/** Ключ на каждое вхождение: файл или `файл#имя`, если правило различает места. */
 function violations(rule, path, source) {
   const text = TEXT[rule.text](source, path);
-  if (rule.keys) return rule.keys(path, text, rule.forbidden);
-  rule.forbidden.lastIndex = 0;
-  return rule.forbidden.test(text) ? [path] : [];
+  const pattern = new RegExp(rule.forbidden.source, rule.forbidden.flags.replace('g', '') + 'g');
+  if (rule.keys) return rule.keys(path, text, pattern);
+  return [...text.matchAll(pattern)].map(() => path);
 }
+
+const tally = (keys) => keys.reduce((counts, key) => ({ ...counts, [key]: (counts[key] ?? 0) + 1 }), {});
+/** Сверх исключения — нарушение; меньше записанного — исключение устарело и сокращается. */
+const unexcused = (found, allow) => Object.entries(tally(found)).filter(([key, count]) => count > (allow[key]?.[0] ?? 0)).map(([key]) => key);
+const stale = (found, allow) => Object.entries(allow).filter(([key, [count]]) => (tally(found)[key] ?? 0) < count).map(([key]) => key);
 
 const sampleCaught = (rule, sample) => violations(rule, rule.text === 'css' ? 'sample.css' : 'sample.js', sample).length > 0;
 
@@ -152,7 +168,7 @@ test('RULES: у каждой строки — документ, образцы �
     assert.ok(headingSlugs(readRepo(path)).includes(anchor), `${rule.id}: в ${path} нет раздела #${anchor}`);
     assert.match(ruleTable, new RegExp(`\\| \`${rule.id}\` \\|`), `${rule.id}: нет строки в таблице «Правила исходников» ${ARCHITECTURE}`);
     assert.ok(filesOf(rule).length > 0, `${rule.id}: glob ${rule.files} не нашёл ни одного файла`);
-    for (const [key, reason] of Object.entries(rule.allow)) assert.ok(reason.trim().length > 10, `${rule.id}: исключение ${key} без причины`);
+    for (const [key, [count, reason]] of Object.entries(rule.allow)) assert.ok(count > 0 && reason.trim().length > 10, `${rule.id}: исключение ${key} без числа вхождений или причины`);
   }
 });
 
@@ -164,18 +180,21 @@ for (const rule of RULES) {
 
   test(`${rule.id}: в дереве нет нарушений вне исключений, исключения только сокращаются`, () => {
     const found = filesOf(rule).flatMap((path) => violations(rule, path, readRepo(path)));
-    assert.deepEqual(found.filter((key) => !(key in rule.allow)), [], `${rule.id}: нарушение — ${rule.doc}`);
-    assert.deepEqual(Object.keys(rule.allow).filter((key) => !found.includes(key)), [], `${rule.id}: исключение больше не нарушает — убрать его`);
+    assert.deepEqual(unexcused(found, rule.allow), [], `${rule.id}: нарушение — ${rule.doc}`);
+    assert.deepEqual(stale(found, rule.allow), [], `${rule.id}: исключение нарушает реже записанного — сократить его`);
   });
 }
 
 test('RULES positive control: исключение без нарушения и непокрытый файл ловятся', () => {
-  const rule = { ...RULES.find(({ id }) => id === 'html-sink'), allow: { 'site/js/ui/dom.js': 'исключение, которому нечего исключать' } };
+  const rule = RULES.find(({ id }) => id === 'html-sink');
   const found = ['site/js/ui/dom.js', 'site/js/ui/motion.js'].flatMap((path) => violations(rule, path, readRepo(path)));
-  assert.deepEqual(Object.keys(rule.allow).filter((key) => !found.includes(key)), ['site/js/ui/dom.js']);
-  assert.deepEqual(found.filter((key) => !(key in rule.allow)), ['site/js/ui/motion.js']);
+  assert.deepEqual(stale(found, { 'site/js/ui/dom.js': [1, 'нечего исключать'] }), ['site/js/ui/dom.js']);
+  assert.deepEqual(unexcused(found, {}), ['site/js/ui/motion.js']);
+  const extra = violations(rule, 'site/js/ui/motion.js', `${readRepo('site/js/ui/motion.js')}\nnode.innerHTML = comment;`);
+  assert.deepEqual(unexcused(extra, rule.allow), ['site/js/ui/motion.js'], 'новое вхождение в исключённом файле — нарушение');
   const letRule = RULES.find(({ id }) => id === 'blocks-module-let');
-  assert.deepEqual(violations(letRule, 'site/js/blocks/x.js', letRule.bad), ['site/js/blocks/x.js#selectedTab']);
+  assert.deepEqual(violations(letRule, 'site/js/blocks/x.js', letRule.bad), ['site/js/blocks/x.js#selectedTab', 'site/js/blocks/x.js#shown', 'site/js/blocks/x.js#cut']);
+  assert.deepEqual(violations(letRule, 'x.js', 'let a = 1, b = f(1, 2), { c } = d;'), ['x.js#a', 'x.js#b', 'x.js#c']);
 });
 
 test('RULES glob: `**`, `*` и `{a,b}`', () => {

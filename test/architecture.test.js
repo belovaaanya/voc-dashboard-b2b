@@ -28,10 +28,10 @@ const LAYERS = Object.keys(ALLOWED).filter((layer) => layer !== 'entry');
 
 /* Ядро — чистые функции: ни DOM, ни сети, ни хранилища, ни таймеров браузера */
 /* `window` — только с точкой: в расчётах так зовут окно сравнения; `history` и `location` — по той же причине не проверяются */
-const BROWSER_GLOBALS = /\bdocument\b|\b(window|localStorage|sessionStorage|navigator)\s*\.|\bglobalThis\b|\bself\s*[.[]|\bfetch\s*\(|\bnew\s+(Worker|XMLHttpRequest)\b|\bBlob\b|\bURL\s*\.\s*(create|revoke)ObjectURL\b|\b(requestAnimationFrame|setTimeout|setInterval|queueMicrotask)\b/;
+const BROWSER_GLOBALS = /\bdocument\b|\b(window|localStorage|sessionStorage|navigator)\s*[.[]|\bglobalThis\b|\bself\s*[.[]|\bfetch\s*\(|\bnew\s+(Worker|XMLHttpRequest)\b|\bBlob\b|\bURL\s*\.\s*(create|revoke)ObjectURL\b|\b(requestAnimationFrame|setTimeout|setInterval|queueMicrotask)\b/;
 
-/* Статический импорт и реэкспорт — с начала оператора, чтобы текст строки вроде 'api/data/import' не считался импортом */
-const STATIC_SPECIFIER = /(?:^|[;}])\s*(?:import\s*(?:[\w$*\s{},]+?\s*from\s*)?|export\s*[\w$*\s{},]+?\s*from\s*)(['"`])([^'"`]*)\1/g;
+/* Ищется по коду без строк: текст строки вроде 'api/data/import' импортом не считается */
+const STATIC_SPECIFIER = /(?<![\w$.])(?:import\s*(?:[\w$*\s{},]+?\s*from\s*)?|export\s*[\w$*\s{},]+?\s*from\s*)(['"`])([^'"`]*)\1/g;
 const DYNAMIC_IMPORT = /(?<![\w$.])import\s*\(/g;
 const LITERAL_ARGUMENT = /^\s*(['"])([^'"`]+)\1\s*[,)]/;
 
@@ -85,6 +85,7 @@ test('ARCH-2 зависимости идут только вниз по слоя
   assert.deepEqual(layerViolations('core/metrics.js', "/* import { element } from '../ui/dom.js'; */"), [], 'закомментированный импорт не зависимость');
   assert.deepEqual(layerViolations('shell/data-import.js', "const API = 'api/data/import';\nconst url = `import ${x} from 'y'`;"), [], 'текст строки не импорт');
   assert.deepEqual(layerViolations('core/xlsx.js', "import JSZip from 'jszip';"), ['core/xlsx.js → jszip: не относительный путь']);
+  assert.deepEqual(layerViolations('core/xlsx.js', "import a from './a.js'\nf()\nimport JSZip from 'jszip'"), ['core/xlsx.js → jszip: не относительный путь'], 'импорт без точки с запятой');
   assert.deepEqual(layerViolations('ui/dom.js', "import { x } from 'https://cdn.example/x.js';"), ['ui/dom.js → https://cdn.example/x.js: не относительный путь']);
   assert.deepEqual(layerViolations('io/loader.js', "const m = await import(`../blocks/${name}.js`);"), ['io/loader.js → вычисляемый import()']);
   assert.deepEqual(layerViolations('io/loader.js', 'const m = await import(path);'), ['io/loader.js → вычисляемый import()']);
@@ -99,10 +100,10 @@ test('ARCH-3 ядро не трогает браузер', () => {
   const impureSource = (source) => BROWSER_GLOBALS.test(splitSource(source).bare);
   for (const sample of ['document.createElement("div")', 'window.location.search', 'await fetch(url)', 'localStorage.getItem(key)',
     'export function downloadXlsx(name, sheets, doc = document) {}', 'self.postMessage(x)', "globalThis['local' + 'Storage']", 'new Blob([bytes])',
-    'URL.createObjectURL(blob)', 'requestAnimationFrame(draw)', 'setTimeout(done, 10)', "const s = '/*'; document.title; // */"]) {
+    'URL.createObjectURL(blob)', 'requestAnimationFrame(draw)', 'setTimeout(done, 10)', "const s = '/*'; document.title; // */", "window['localStorage']"]) {
     assert.ok(impureSource(sample), `positive control: ${sample}`);
   }
-  assert.equal(impureSource("const fetched = rows.filter(isWindow); history.length; anomalyWindow(date, window = 7); const note = 'document';"), false);
+  assert.equal(impureSource("const fetched = rows.filter(isWindow); history.length; anomalyWindow(date, window = 7); const span = window ?? 7; const note = 'document';"), false);
   assert.equal(impureSource('/* document.title */ // setTimeout(x)'), false, 'комментарий не код');
 
   const impure = FILES.filter((file) => layerOf(file) === 'core' && impureSource(sourceOf(file)));

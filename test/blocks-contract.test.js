@@ -119,23 +119,20 @@ const OUTSIDE_CORE = repoFiles('site/js').filter((path) => path.endsWith('.js') 
 /** Своё форматирование мимо format.js (`D-20`). */
 function formattingOffences(source) {
   const code = splitSource(source).bare;
-  return [['toLocaleString', /\btoLocale\w*String\b/], ['Intl.', /\bIntl\s*\./], ['toFixed', /\.toFixed\s*\(/]]
+  return [['toLocaleString', /\btoLocale\w*String\b/], ['Intl.', /\bIntl\s*\./], ['toFixed', /\.to(?:Fixed|Precision)\s*\(/]]
     .filter(([, pattern]) => pattern.test(code)).map(([token]) => token);
 }
 
-/**
- * Расчёт, продублированный вне ядра: обращение к `mark` в любой форме, деление на длину
- * среза и формула урона (`damageOf`, core/verbatim.js) — способы, которыми VOC переписывают на месте.
- */
+/** VOC и урон, пересчитанные вне ядра (`damageOf` — core/verbatim.js): `mark` в любой форме, деление на длину среза, формула урона. */
 function arithmeticOffences(source) {
   const { code, bare } = splitSource(source);
   const checks = [
     ['обращение к mark', bare, /\.mark\b|\?\.\s*mark\b/],
-    /* Оценки из среза: аргумент reducer'а, цикл по срезу, разбор оценки; строка распределения для вывода — не расчёт */
-    ['деструктуризация mark', bare, /\(\s*\w+\s*,\s*\{[^{}]*\bmark\b|for\s*\(\s*(?:const|let|var)\s*\{[^{}]*\bmark\b[^{}]*\}\s*of\b|\{[^{}]*\bmark\b[^{}]*\}\s*=\s*\w*(?:[Rr]ating|[Rr]ow|[Ss]lice)\w*\s*[;,)\n]/],
+    /* Колбэк метода массива, цикл и разбор переменной; параметр функции вывода (`distributionRow({ mark })`) — не расчёт */
+    ['деструктуризация mark', bare, /\.\w+\(\s*\(\s*(?:\w+\s*,\s*)?\{[^{}]*\bmark\b|for\s*\(\s*(?:const|let|var)\s*\{[^{}]*\bmark\b[^{}]*\}\s*of\b|\{[^{}]*\bmark\b[^{}]*\}\s*=\s*[\w$.]+\s*[;,)\n]/],
     ['mark по ключу', code, /\[\s*(['"`])mark\1\s*\]/],
     ['деление на длину среза', bare, /\/\s*\w*([Rr]atings|rows|slice)\.length/],
-    ['формула урона', bare, /negativeShare\s*\*|\*\s*(?:\w+\.)?gap\b/],
+    ['формула урона', bare, /negativeShare\s*\*|\*\s*(?:[\w$]+\??\.)*negativeShare\b|\bgap\s*\*|\*\s*(?:[\w$]+\??\.)*gap\b/],
   ];
   return checks.filter(([, text, pattern]) => pattern.test(text)).map(([name]) => name);
 }
@@ -160,6 +157,7 @@ test('AC-26/AC-27 positive control: нарушающий исходник обя
   assert.deepEqual(formattingOffences(OFFENDER), ['toFixed']);
   assert.deepEqual(arithmeticOffences(OFFENDER), ['обращение к mark', 'деление на длину среза']);
   assert.deepEqual(formattingOffences("new Intl.NumberFormat('ru-RU'); date.toLocaleDateString();"), ['toLocaleString', 'Intl.']);
+  assert.deepEqual(formattingOffences('x.toPrecision(3)'), ['toFixed']);
   for (const [sample, offence] of [
     ['const total = slice.reduce((sum, { mark }) => sum + mark, 0);', 'деструктуризация mark'],
     ['const { mark, count } = rating;', 'деструктуризация mark'],
@@ -167,6 +165,10 @@ test('AC-26/AC-27 positive control: нарушающий исходник обя
     ["const value = row['mark'];", 'mark по ключу'],
     ['const damage = item.negativeShare * base.gap;', 'формула урона'],
     ['return share * gap;', 'формула урона'],
+    ['const damage = base.gap * item.negativeShare;', 'формула урона'],
+    ['return share * base?.gap;', 'формула урона'],
+    ['const low = slice.filter(({ mark }) => mark <= 4).length;', 'деструктуризация mark'],
+    ['const { mark } = item;', 'деструктуризация mark'],
     ['const value = row?.mark;', 'обращение к mark'],
   ]) assert.deepEqual(arithmeticOffences(sample), [offence], sample);
 });

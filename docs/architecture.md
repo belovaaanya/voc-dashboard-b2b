@@ -64,7 +64,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 `test/architecture.test.js`: импорт вверх по слоям, путь импорта не
 относительный или вычисляемый (`import(` с шаблоном или переменной), модуль в корне `site/js/`
 кроме точек входа и обращение `core/` к `document` (и как значению по умолчанию),
-`window.`, `globalThis`, `self`, `fetch`, хранилищу, `Blob`, `URL.createObjectURL`
+`window.` и `window[`, `globalThis`, `self`, `fetch`, хранилищу, `Blob`, `URL.createObjectURL`
 или таймерам браузера валят `node --test`. Форматирование строк в `core/` вне
 `format.js` и `round.js` ловит `test/boundaries.test.js` (`AC-22`), расчёт и
 форматирование выше ядра — `test/blocks-contract.test.js` (`AC-26`, `AC-27`).
@@ -78,7 +78,8 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 
 Запреты, которые ловит `test/rules.test.js`, — по строке на правило. Строка
 теста несёт файлы, шаблон, образец нарушения и корректного кода; исключение —
-с причиной и только пока исключённый файл ещё нарушает. Новое правило — одна
+с причиной и числом вхождений в файле: новое вхождение в исключённом файле —
+нарушение, а исключение, которое нарушает реже записанного, сокращается. Новое правило — одна
 строка в `RULES` и одна строка здесь.
 
 | Правило | Что запрещено | Почему |
@@ -132,7 +133,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 
 `node tools/new_block.mjs <id> [--title "Название"] [--host <колонка>]` создаёт
 `site/js/blocks/<id>.js` с `render(block, context)`, `site/css/blocks/<id>.css`
-и `<link>` на него в `index.html`, `docs/blocks-<id>.md`, `test/<id>.test.js`
+и `<link>` на него в `index.html`, `docs/blocks-<id>.md`, `test/<id>.test.js`,
 строку реестра `BLOCKS` с импортом в `main.js` и её строку в
 [«Блоках реестра»](ui-shell.md#блоки-реестра). Колонка по умолчанию —
 `full`; страница записи берётся из `page-view`, где лежит колонка. Затем

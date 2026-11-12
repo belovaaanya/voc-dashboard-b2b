@@ -1,10 +1,6 @@
 #!/usr/bin/env node
-/**
- * Заготовка нового блока, которая сразу проходит контракт и покрытие документацией:
- *   node tools/new_block.mjs <id> [--title "Название"] [--host <id колонки>]
- * Создаёт модуль, стили, документ и тест блока, подключает стили, строку реестра и её строку в ui-shell.md,
- * обновляет modulepreload и печатает шаблон строки журнала правок.
- */
+/* Заготовка блока, сразу проходящая контракт и покрытие документацией — docs/architecture.md#новый-блок
+   node tools/new_block.mjs <id> [--title "Название"] [--host <id колонки>] */
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
