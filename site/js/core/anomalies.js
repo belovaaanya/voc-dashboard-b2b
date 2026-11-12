@@ -261,6 +261,30 @@ export function markSample(marks) {
 /** Событие на разрезе, где за период меньше стольких оценок, не показывается (R-25). */
 export const MIN_EVENT_RATINGS = 100;
 
+/** Оценки каждого ключа разреза по дням, с отсортированными датами. */
+function daySlices(rows, project, reference) {
+  const slices = new Map();
+  for (const row of rows) {
+    for (const key of new Set(project(row, reference))) {
+      if (!slices.has(key)) slices.set(key, new Map());
+      const days = slices.get(key);
+      if (!days.has(row.appeal_date)) days.set(row.appeal_date, []);
+      days.get(row.appeal_date).push(row);
+    }
+  }
+  return new Map([...slices].map(([key, days]) => [key, { days, dates: [...days.keys()].sort(), vocByDay: new Map() }]));
+}
+
+/** Число разных `VOC_CCODE` разреза внутри периода. */
+function periodRatingsIn({ days, dates }, period) {
+  const codes = new Set();
+  for (const date of dates) {
+    if (date < period.from || date > period.to) continue;
+    for (const { voc_ccode: code } of days.get(date)) codes.add(code);
+  }
+  return codes.size;
+}
+
 /**
  * Разрез события за период и за его день (R-25, R-27): оценок разреза за период, VOC разреза в день
  * события и в предыдущий рабочий день, когда у разреза были оценки. События малых разрезов отбрасываются.
@@ -272,16 +296,7 @@ export function measureEvents({ anomalies, rows, period, reference = null, minim
   const slicesOf = (dimension) => {
     if (!slicesByDimension.has(dimension)) {
       const { project } = ANOMALY_TRACKS.find((track) => track.dimension === dimension);
-      const slices = new Map();
-      for (const row of rows) {
-        for (const key of new Set(project(row, reference))) {
-          if (!slices.has(key)) slices.set(key, new Map());
-          const days = slices.get(key);
-          if (!days.has(row.appeal_date)) days.set(row.appeal_date, []);
-          days.get(row.appeal_date).push(row);
-        }
-      }
-      slicesByDimension.set(dimension, new Map([...slices].map(([key, days]) => [key, { days, dates: [...days.keys()].sort(), vocByDay: new Map() }])));
+      slicesByDimension.set(dimension, daySlices(rows, project, reference));
     }
     return slicesByDimension.get(dimension);
   };
@@ -293,16 +308,9 @@ export function measureEvents({ anomalies, rows, period, reference = null, minim
   };
   /* Событий одного разреза много, оценок — десятки тысяч: разрез за период считается один раз */
   const periodRatingsByKey = new Map();
-  const periodRatingsOf = ({ dimension, key }, { days, dates }) => {
+  const periodRatingsOf = ({ dimension, key }, slice) => {
     const id = `${dimension}\u0000${key}`;
-    if (!periodRatingsByKey.has(id)) {
-      const codes = new Set();
-      for (const date of dates) {
-        if (date < period.from || date > period.to) continue;
-        for (const { voc_ccode: code } of days.get(date)) codes.add(code);
-      }
-      periodRatingsByKey.set(id, codes.size);
-    }
+    if (!periodRatingsByKey.has(id)) periodRatingsByKey.set(id, periodRatingsIn(slice, period));
     return periodRatingsByKey.get(id);
   };
 

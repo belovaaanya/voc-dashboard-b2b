@@ -306,9 +306,8 @@ export function negativeShare(rows, base) {
 /* J-129: при малом числе жалоб доля скачет от периода к периоду — строка помечается, значение остаётся */
 export const FEW_COMPLAINTS = 10;
 
-/** Карточки выбранного разреза: доля — от кейсов с обратной связью и выявленной проблемой (J-133), у любого разреза (R-49); порядок — по числу жалоб. */
-export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null, buckets = [] } = {}) {
-  const items = validateVerbatim(verbatim);
+/** Значения разреза у оценки без служебных и скрытых меток (J-27, J-32). */
+function shownCutValues(cut, reference) {
   const cutValues = PROBLEM_CUTS[cut];
   if (!cutValues) throw new Error(`Неизвестный разрез топа проблем: ${cut}`);
   const label = createLabels(reference);
@@ -325,7 +324,14 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
     return [name, label(pair.name, name)].every((text) => allowed(text, omitted))
       && [group, label(pair.group, group)].every((text) => allowed(text, null));
   };
-  const valuesOf = (row) => cutValues(row, reference).filter(shown);
+  return (row) => cutValues(row, reference).filter(shown);
+}
+
+/** Карточки выбранного разреза: доля — от кейсов с обратной связью и выявленной проблемой (J-133), у любого разреза (R-49); порядок — по числу жалоб. */
+export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null, buckets = [] } = {}) {
+  const items = validateVerbatim(verbatim);
+  const pair = PAIR_CUTS[cut];
+  const valuesOf = shownCutValues(cut, reference);
   if (!current.length) return [];
 
   const weekdays = weekdayCounts(current);

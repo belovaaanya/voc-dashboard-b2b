@@ -138,10 +138,33 @@ export function buildDigest({ rows, month, reference, channel, notes = {} }) {
   const before = vocPair(previous, reference);
   const { from, to } = monthRange(month);
 
-  /* J-153: линия сегмента — по неделям, целиком покрывающим месяц (5–6 точек), с коридором плана канала на месяц */
   const weeks = monthWeeks(month);
+  const segments = digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, reference, notes });
+  const sharesBy = new Map(tableMonths.map((key) => [key, categoryShares(byMonth.get(key), reference)]));
+  const nowShares = sharesBy.get(month);
+  const topics = digestTopics(nowShares, categoryShares(previous, reference));
+
+  return {
+    channel,
+    month,
+    months: { trend: trendMonths, table: tableMonths },
+    voc: { ...now, delta: now.voc === null || before.voc === null ? null : now.voc - before.voc,
+      plan: planFor(reference?.plan, { channel, from, to }) ?? null },
+    weeks,
+    trend: trendMonths.map((key) => ({ month: key, ...vocPair(byMonth.get(key), reference) })),
+    count: { value: now.count, delta: now.count - before.count, months: tableMonths.map((key) => ({ month: key, count: byMonth.get(key).length })) },
+    segments,
+    groups: digestGroups(nowShares, sharesBy, tableMonths),
+    stability: trendMonths.map((key) => ({ month: key, damage: stabilityDamage(byMonth.get(key), reference) })),
+    topics: topics.map(({ name }) => name),
+    defaultTopic: topics[0]?.name ?? null,
+  };
+}
+
+/* J-153: линия сегмента — по неделям, целиком покрывающим месяц (5–6 точек), с коридором плана канала на месяц */
+function digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, reference, notes }) {
   const weekBuckets = weekBucketsOf(rows, weeks);
-  const segments = metricSegments().map((code) => {
+  return metricSegments().map((code) => {
     const pick = (list) => list.filter((row) => segmentOf(row) === code);
     const weekly = weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...vocPair(pick(ratings), reference) }));
     const mine = vocPair(pick(current), reference);
@@ -157,14 +180,14 @@ export function buildDigest({ rows, month, reference, channel, notes = {} }) {
       noteSource: notes[code] ? 'archive' : 'data',
     };
   });
+}
 
-  const sharesBy = new Map(tableMonths.map((key) => [key, categoryShares(byMonth.get(key), reference)]));
-  const nowShares = sharesBy.get(month);
-  /*
-    J-153: все группы негатива месяца, кроме «Прочего», по доле негатива; в группе — до трёх самых частых категорий
-    (по числу жалоб), у каждой — доля и урон по трём месяцам: урон = доля × (5 − VOC месяца)
-  */
-  const groups = [...nowShares.groups].filter(([name]) => !HIDDEN_GROUPS.has(normalizeLabel(name)))
+/*
+  J-153: все группы негатива месяца, кроме «Прочего», по доле негатива; в группе — до трёх самых частых категорий
+  (по числу жалоб), у каждой — доля и урон по трём месяцам: урон = доля × (5 − VOC месяца)
+*/
+function digestGroups(nowShares, sharesBy, tableMonths) {
+  return [...nowShares.groups].filter(([name]) => !HIDDEN_GROUPS.has(normalizeLabel(name)))
     .sort((left, right) => right[1] - left[1]).map(([name, share]) => ({
       name,
       share,
@@ -179,30 +202,13 @@ export function buildDigest({ rows, month, reference, channel, notes = {} }) {
           return { name: category, shares: values.map((value) => value?.share ?? null), damages: values.map((value) => value?.damage ?? null) };
         }),
     }));
+}
 
-  const stability = trendMonths.map((key) => ({ month: key, damage: stabilityDamage(byMonth.get(key), reference) }));
-
-  /* Тема детализации — кастомная аналитика месяца: по умолчанию категория с самым сильным ростом доли негатива */
-  const previousShares = categoryShares(previous, reference);
-  const topics = [...nowShares.categories].filter(([, item]) => item.count >= TOPIC_MIN_COMPLAINTS)
+/* Тема детализации — кастомная аналитика месяца: по умолчанию категория с самым сильным ростом доли негатива */
+function digestTopics(nowShares, previousShares) {
+  return [...nowShares.categories].filter(([, item]) => item.count >= TOPIC_MIN_COMPLAINTS)
     .map(([name, item]) => ({ name, growth: item.share - (previousShares.categories.get(name)?.share ?? 0), count: item.count }))
     .sort((left, right) => right.growth - left.growth || right.count - left.count);
-
-  return {
-    channel,
-    month,
-    months: { trend: trendMonths, table: tableMonths },
-    voc: { ...now, delta: now.voc === null || before.voc === null ? null : now.voc - before.voc,
-      plan: planFor(reference?.plan, { channel, from, to }) ?? null },
-    weeks,
-    trend: trendMonths.map((key) => ({ month: key, ...vocPair(byMonth.get(key), reference) })),
-    count: { value: now.count, delta: now.count - before.count, months: tableMonths.map((key) => ({ month: key, count: byMonth.get(key).length })) },
-    segments,
-    groups,
-    stability,
-    topics: topics.map(({ name }) => name),
-    defaultTopic: topics[0]?.name ?? null,
-  };
 }
 
 /** Детализация темы: доля негатива категории по полугоду и её проблемы по кварталу с числом жалоб. */
