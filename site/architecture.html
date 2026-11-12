@@ -9,14 +9,7 @@
 <script>try { if (localStorage.getItem('voc.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (error) { /* без хранилища — тёмная */ }</script>
 <link rel="stylesheet" href="css/tokens.css">
 <style>
-  /* Layout: одна колонка схем; цвета и шрифт — только токены дашборда из css/tokens.css */
-  :root {
-    --arch-core: var(--color-positive);
-    --arch-state: var(--color-purple);
-    --arch-io: var(--color-orange);
-    --arch-ui: var(--color-neutral);
-    --arch-line: var(--color-border-strong);
-  }
+  /* Цвета и шрифт — только токены дашборда из css/tokens.css; цвет не декор, схема нейтральная */
   html { color-scheme: var(--color-scheme, dark); }
   body {
     margin: 0;
@@ -44,16 +37,17 @@
     padding: 20px;
     overflow-x: auto;
   }
-  svg { display: block; min-width: 900px; width: 100%; height: auto; }
+  svg { display: block; min-width: 640px; width: 100%; max-width: 820px; height: auto; margin-inline: auto; }
   svg text { font: var(--type-text-strong); fill: var(--color-text-strong); }
   svg .muted { fill: var(--color-text-tertiary); font: var(--type-caption); }
   svg .box { fill: var(--color-surface-sunken); stroke: var(--color-border-strong); }
-  svg .box--accent { stroke: var(--arch-core); stroke-width: 1.5; }
-  svg .box--llm { stroke: var(--arch-io); stroke-dasharray: 5 4; }
-  svg .wire { stroke: var(--arch-line); stroke-width: 1.5; fill: none; }
+  svg .box--main { stroke: var(--color-text-secondary); stroke-width: 1.5; }
+  svg .box--outside { stroke-dasharray: 5 4; }
+  svg .wire { stroke: var(--color-border-strong); stroke-width: 1.5; fill: none; }
   svg .wire--back { stroke-dasharray: 5 4; }
-  svg .arrow { fill: var(--arch-line); }
+  svg .arrow { fill: var(--color-border-strong); }
   svg .zone { fill: none; stroke: var(--color-border); stroke-dasharray: 3 5; }
+  .legend { font: var(--type-caption); color: var(--color-text-tertiary); }
 
   .layers { display: grid; gap: 8px; min-width: 0; }
   .layer {
@@ -64,16 +58,13 @@
     padding: 14px 16px;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-left: 4px solid var(--layer, var(--arch-ui));
+    border-left: 4px solid var(--color-border-strong);
     border-radius: 12px;
   }
   .layer__name { font: var(--type-text-strong); }
   .layer__what { color: var(--color-text-secondary); font: var(--type-text); min-width: 0; }
   .layer__deps { font: var(--type-caption); color: var(--color-text-tertiary); min-width: 0; }
   .layer__deps b { font: var(--type-caption-strong); color: var(--color-text-secondary); }
-  .layer--core { --layer: var(--arch-core); }
-  .layer--state { --layer: var(--arch-state); }
-  .layer--io { --layer: var(--arch-io); }
   .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
   .rule { padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; display: grid; gap: 6px; align-content: start; }
   .rule h3 { margin: 0; font: var(--type-text-strong); }
@@ -94,79 +85,85 @@
   <section aria-labelledby="flow-title">
     <h2 id="flow-title">Путь данных</h2>
     <div class="panel">
-      <svg viewBox="0 0 1060 400" role="img" aria-labelledby="flow-svg-title">
-        <title id="flow-svg-title">Выгрузка xlsx проходит проверку и конвертер в JSON; браузер загружает JSON, строит срез по состоянию из URL и передаёт один контекст всем блокам; «Главный вывод» запрашивает LLM через локальный сервер.</title>
+      <svg viewBox="0 0 680 560" role="img" aria-labelledby="flow-svg-title">
+        <title id="flow-svg-title">Выгрузка xlsx или CSV проходит проверку и конвертер в JSON; страница загружает JSON, строит срез по состоянию из URL и передаёт один контекст всем блокам; «Главный вывод» запрашивает LLM через сервер страницы, а приложение принимает CSV и пересобирает JSON тем же конвейером.</title>
         <defs>
           <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker>
         </defs>
 
-        <rect class="zone" x="8" y="8" width="1044" height="96" rx="12"/>
-        <text class="muted" x="24" y="30">Build — локально и в deploy-workflow</text>
-        <rect class="box" x="24" y="42" width="190" height="48" rx="8"/>
-        <text x="40" y="64">data/*.xlsx</text>
-        <text class="muted" x="40" y="81">source of truth</text>
-        <rect class="box" x="284" y="42" width="190" height="48" rx="8"/>
-        <text x="300" y="64">check_data.py</text>
-        <text class="muted" x="300" y="81">инварианты выгрузки</text>
-        <rect class="box" x="544" y="42" width="190" height="48" rx="8"/>
-        <text x="560" y="64">xlsx_to_json.py</text>
-        <text class="muted" x="560" y="81">конвертер</text>
-        <rect class="box" x="804" y="42" width="232" height="48" rx="8"/>
-        <text x="820" y="64">site/data/*.json</text>
-        <text class="muted" x="820" y="81">manifest + файлы с хэшем</text>
-        <path class="wire" d="M214 66H280" marker-end="url(#head)"/>
-        <path class="wire" d="M474 66H540" marker-end="url(#head)"/>
-        <path class="wire" d="M734 66H800" marker-end="url(#head)"/>
+        <rect class="zone" x="8" y="8" width="664" height="160" rx="12"/>
+        <text class="muted" x="24" y="28">Build — start.sh, CI или импорт в приложении</text>
+        <rect class="box" x="24" y="40" width="196" height="48" rx="8"/>
+        <text x="40" y="62">data/*.xlsx</text>
+        <text class="muted" x="40" y="79">или CSV листов книги</text>
+        <rect class="box" x="242" y="40" width="196" height="48" rx="8"/>
+        <text x="258" y="62">check_data.py</text>
+        <text class="muted" x="258" y="79">инварианты выгрузки</text>
+        <rect class="box" x="460" y="40" width="196" height="48" rx="8"/>
+        <text x="476" y="62">xlsx_to_json.py</text>
+        <text class="muted" x="476" y="79">конвертер</text>
+        <rect class="box" x="460" y="104" width="196" height="48" rx="8"/>
+        <text x="476" y="126">site/data/*.json</text>
+        <text class="muted" x="476" y="143">manifest + файлы с хэшем</text>
+        <path class="wire" d="M220 64H238" marker-end="url(#head)"/>
+        <path class="wire" d="M438 64H456" marker-end="url(#head)"/>
+        <path class="wire" d="M558 88V100" marker-end="url(#head)"/>
 
-        <rect class="zone" x="8" y="124" width="1044" height="268" rx="12"/>
-        <text class="muted" x="24" y="146">Браузер — GitHub Pages или десктопное приложение</text>
-        <rect class="box" x="804" y="160" width="232" height="56" rx="8"/>
-        <text x="820" y="184">io/loader.js</text>
-        <text class="muted" x="820" y="202">старт загрузки из boot.js</text>
-        <path class="wire" d="M920 90V156" marker-end="url(#head)"/>
+        <rect class="zone" x="8" y="184" width="664" height="176" rx="12"/>
+        <text class="muted" x="24" y="204">Страница — браузер или окно приложения</text>
+        <rect class="box" x="24" y="220" width="196" height="56" rx="8"/>
+        <text x="40" y="244">URL</text>
+        <text class="muted" x="40" y="262">state/url-state.js</text>
+        <rect class="box box--main" x="242" y="220" width="196" height="56" rx="8"/>
+        <text x="258" y="244">main.js</text>
+        <text class="muted" x="258" y="262">срез → один контекст</text>
+        <rect class="box" x="460" y="220" width="196" height="56" rx="8"/>
+        <text x="476" y="244">io/loader.js</text>
+        <text class="muted" x="476" y="262">старт загрузки из boot.js</text>
+        <path class="wire" d="M558 152V216" marker-end="url(#head)"/>
+        <path class="wire" d="M220 248H238" marker-end="url(#head)"/>
+        <path class="wire" d="M460 248H442" marker-end="url(#head)"/>
+        <rect class="box" x="242" y="296" width="196" height="48" rx="8"/>
+        <text x="258" y="318">blocks/*</text>
+        <text class="muted" x="258" y="335">render(block, context)</text>
+        <path class="wire" d="M340 276V292" marker-end="url(#head)"/>
+        <path class="wire wire--back" d="M242 320H122V280" marker-end="url(#head)"/>
+        <text class="muted" x="132" y="308">setState → URL</text>
+        <rect class="box" x="460" y="296" width="196" height="48" rx="8"/>
+        <text x="476" y="318">io/llm-conclusion.js</text>
+        <text class="muted" x="476" y="335">«Главный вывод», агрегаты</text>
+        <path class="wire" d="M438 320H456" marker-end="url(#head)"/>
 
-        <rect class="box" x="24" y="160" width="190" height="56" rx="8"/>
-        <text x="40" y="184">URL</text>
-        <text class="muted" x="40" y="202">state/url-state.js</text>
-
-        <rect class="box box--accent" x="284" y="160" width="450" height="56" rx="8"/>
-        <text x="300" y="184">main.js + state/selection.js</text>
-        <text class="muted" x="300" y="202">состояние → срез и период → один контекст на отрисовку</text>
-        <path class="wire" d="M214 188H280" marker-end="url(#head)"/>
-        <path class="wire" d="M804 188H738" marker-end="url(#head)"/>
-
-        <rect class="box" x="284" y="260" width="450" height="56" rx="8"/>
-        <text x="300" y="284">blocks/*: render(block, context)</text>
-        <text class="muted" x="300" y="302">считают ядром core/, рисуют ui/ и components/</text>
-        <path class="wire" d="M509 216V256" marker-end="url(#head)"/>
-        <path class="wire wire--back" d="M284 296H119V220" marker-end="url(#head)"/>
-        <text class="muted" x="128" y="288">setState: запись в URL</text>
-        <text class="muted" x="128" y="304">и перерисовка</text>
-
-        <rect class="box box--llm" x="804" y="260" width="232" height="56" rx="8"/>
-        <text x="820" y="284">io/llm-conclusion.js</text>
-        <text class="muted" x="820" y="302">только агрегаты среза</text>
-        <path class="wire" d="M734 288H800" marker-end="url(#head)"/>
-        <rect class="box box--llm" x="804" y="332" width="232" height="48" rx="8"/>
-        <text x="820" y="352">local_server.py → шлюз LLM</text>
-        <text class="muted" x="820" y="370">токен не уходит в браузер</text>
-        <path class="wire" d="M920 316V328" marker-end="url(#head)"/>
+        <rect class="zone" x="8" y="376" width="664" height="176" rx="12"/>
+        <text class="muted" x="24" y="396">Сервер страницы — local_server.py из start.sh или voc_desktop.py в приложении</text>
+        <rect class="box" x="460" y="412" width="196" height="56" rx="8"/>
+        <text x="476" y="436">api/conclusion</text>
+        <text class="muted" x="476" y="454">llm_gateway.py</text>
+        <rect class="box box--outside" x="242" y="412" width="196" height="56" rx="8"/>
+        <text x="258" y="436">шлюз LLM банка</text>
+        <text class="muted" x="258" y="454">токен не уходит в браузер</text>
+        <path class="wire" d="M558 344V408" marker-end="url(#head)"/>
+        <path class="wire" d="M460 440H442" marker-end="url(#head)"/>
+        <rect class="box" x="460" y="484" width="196" height="56" rx="8"/>
+        <text x="476" y="508">api/data</text>
+        <text class="muted" x="476" y="526">только приложение: CSV → JSON</text>
       </svg>
     </div>
+    <p class="legend">Рамкой выделена точка сборки — <code>main.js</code>; пунктир — за пределами репозитория. Обратная стрелка — действие пользователя: запись в URL и перерисовка.</p>
   </section>
 
   <section aria-labelledby="layers-title">
     <h2 id="layers-title">Слои кода <code>site/js/</code></h2>
-    <p>Модуль импортирует только из своего слоя и слоёв ниже. Направление проверяет <code>test/architecture.test.js</code>: импорт вверх по слоям ломает <code>node --test</code>.</p>
+    <p>Модуль импортирует только из своего слоя и слоёв ниже. Направление проверяет <code>test/architecture.test.js</code>: импорт вверх по слоям роняет тесты.</p>
     <div class="layers">
       <div class="layer"><span class="layer__name">main.js · boot.js</span><span class="layer__what">Точки входа: реестр блоков, сборка контекста, ранний старт загрузки</span><span class="layer__deps"><b>импортирует:</b> всё</span></div>
       <div class="layer"><span class="layer__name">blocks/</span><span class="layer__what">По модулю на блок дашборда: метрики, график, антидрайверы, календарь, вывод, отзывы, дайджест</span><span class="layer__deps"><b>импортирует:</b> всё ниже</span></div>
       <div class="layer"><span class="layer__name">shell/</span><span class="layer__what">Каркас страницы: карточка блока и её состояния, шапка, боковое меню, тема, импорт выгрузки, обратная связь</span><span class="layer__deps"><b>импортирует:</b> components, ui, io, state, core</span></div>
       <div class="layer"><span class="layer__name">components/</span><span class="layer__what">Общие виджеты: переключатель, выбор периода, sparkline, чипы, подсказки</span><span class="layer__deps"><b>импортирует:</b> ui, state, core</span></div>
       <div class="layer"><span class="layer__name">ui/</span><span class="layer__what">Примитивы DOM: element(), иконки, popover, анимации</span><span class="layer__deps"><b>импортирует:</b> core</span></div>
-      <div class="layer layer--io"><span class="layer__name">io/</span><span class="layer__what">Сеть и среда: загрузка данных, запрос к LLM, мост десктопного приложения</span><span class="layer__deps"><b>импортирует:</b> state, core</span></div>
-      <div class="layer layer--state"><span class="layer__name">state/</span><span class="layer__what">Состояние экрана: URL, срез, период и фильтры, выбор на графике, события среза с кэшем</span><span class="layer__deps"><b>импортирует:</b> core</span></div>
-      <div class="layer layer--core"><span class="layer__name">core/</span><span class="layer__what">Чистые функции: VOC, план, вклад антидрайверов, аномалии, округление, форматирование, сборка xlsx</span><span class="layer__deps"><b>импортирует:</b> только core; без DOM и сети</span></div>
+      <div class="layer"><span class="layer__name">io/</span><span class="layer__what">Сеть и среда: загрузка данных, запрос к LLM, мост десктопного приложения</span><span class="layer__deps"><b>импортирует:</b> state, core</span></div>
+      <div class="layer"><span class="layer__name">state/</span><span class="layer__what">Состояние экрана: URL, срез, период и фильтры, выбор на графике, события среза с кэшем</span><span class="layer__deps"><b>импортирует:</b> core</span></div>
+      <div class="layer"><span class="layer__name">core/</span><span class="layer__what">Чистые функции: VOC, план, вклад антидрайверов, аномалии, округление, форматирование, сборка xlsx</span><span class="layer__deps"><b>импортирует:</b> только core; без DOM и сети</span></div>
     </div>
   </section>
 
