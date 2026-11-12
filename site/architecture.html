@@ -46,11 +46,12 @@
   svg .wire { stroke: var(--color-border-strong); stroke-width: 1.5; fill: none; }
   svg .wire--back { stroke-dasharray: 5 4; }
   svg .arrow { fill: var(--color-border-strong); }
+  svg .arrow--on { fill: var(--color-text-strong); }
   svg .zone { fill: none; stroke: var(--color-border); stroke-dasharray: 3 5; }
   svg .node, svg .link { cursor: help; outline: none; }
   svg .hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; }
   svg .node:hover .box, svg .node:focus-visible .box, svg .node.is-active .box { stroke: var(--color-text-strong); stroke-width: 2; }
-  svg .link:hover .wire, svg .link:focus-visible .wire, svg .link.is-active .wire { stroke: var(--color-text-strong); stroke-width: 2.5; }
+  svg .link:hover .wire, svg .link:focus-visible .wire, svg .link.is-active .wire { stroke: var(--color-text-strong); stroke-width: 2.5; marker-end: url(#head-on); }
   .tip[hidden] { display: none; }
   .tip {
     position: fixed; z-index: 10; max-width: min(300px, calc(100vw - 32px));
@@ -99,128 +100,129 @@
   <section aria-labelledby="flow-title">
     <h2 id="flow-title">Путь данных</h2>
     <div class="panel">
-      <svg viewBox="0 0 680 560" role="group" aria-labelledby="flow-svg-title">
+      <svg viewBox="0 0 716 636" role="group" aria-labelledby="flow-svg-title">
         <desc id="flow-svg-title">Выгрузка xlsx или CSV проходит проверку и конвертер в JSON; страница загружает JSON, строит срез по состоянию из URL и передаёт один контекст всем блокам; «Главный вывод» запрашивает LLM через сервер страницы, а приложение принимает CSV и пересобирает JSON тем же конвейером.</desc>
         <defs>
           <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="head-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow arrow--on" d="M0 0L10 5L0 10z"/></marker>
         </defs>
 
-        <rect class="zone" x="8" y="8" width="664" height="160" rx="12"/>
-        <text class="muted" x="24" y="28">Build — start.sh, CI или импорт в приложении</text>
-        <rect class="zone" x="8" y="184" width="664" height="176" rx="12"/>
-        <text class="muted" x="24" y="204">Страница — браузер или окно приложения</text>
-        <text class="muted" x="132" y="308">setState → URL</text>
-        <rect class="zone" x="8" y="376" width="664" height="176" rx="12"/>
-        <text class="muted" x="24" y="396">Сервер страницы — local_server.py из start.sh или voc_desktop.py в приложении</text>
+        <rect class="zone" x="8" y="8" width="700" height="188" rx="12"/>
+        <text class="muted" x="40" y="30">Build — start.sh, CI или импорт в приложении</text>
+        <rect class="zone" x="8" y="212" width="700" height="196" rx="12"/>
+        <text class="muted" x="40" y="234">Страница — браузер или окно приложения</text>
+        <text class="muted" x="144" y="358">setState → URL</text>
+        <rect class="zone" x="8" y="424" width="700" height="204" rx="12"/>
+        <text class="muted" x="40" y="446">Сервер страницы — local_server.py из start.sh или voc_desktop.py в приложении</text>
 
         <g class="node" role="button" tabindex="0" data-title="Выгрузка отзывов" data-tip="Исходная книга Excel с оценками и отзывами клиентов — с неё начинается сборка. В приложении вместо книги можно загрузить CSV её листов.">
-          <rect class="box" x="24" y="40" width="196" height="48" rx="8"/>
-          <text x="40" y="62">data/*.xlsx</text>
-          <text class="muted" x="40" y="79">или CSV листов книги</text>
+          <rect class="box" x="40" y="44" width="188" height="48" rx="8"/>
+          <text x="56" y="66">data/*.xlsx</text>
+          <text class="muted" x="56" y="83">или CSV листов книги</text>
         </g>
         <g class="node" role="button" tabindex="0" data-title="Проверка выгрузки" data-tip="Сверяет листы, колонки и значения с ожидаемыми. Если выгрузка сломана, сборка останавливается с понятной ошибкой, и дашборд не показывает неверные цифры.">
-          <rect class="box" x="242" y="40" width="196" height="48" rx="8"/>
-          <text x="258" y="62">check_data.py</text>
-          <text class="muted" x="258" y="79">инварианты выгрузки</text>
+          <rect class="box" x="276" y="44" width="188" height="48" rx="8"/>
+          <text x="292" y="66">check_data.py</text>
+          <text class="muted" x="292" y="83">инварианты выгрузки</text>
         </g>
         <g class="node" role="button" tabindex="0" data-title="Конвертер в JSON" data-tip="Превращает книгу в компактные JSON-файлы, которые быстро читает браузер. Тексты отзывов лежат отдельным файлом и грузятся только там, где нужны.">
-          <rect class="box" x="460" y="40" width="196" height="48" rx="8"/>
-          <text x="476" y="62">xlsx_to_json.py</text>
-          <text class="muted" x="476" y="79">конвертер</text>
+          <rect class="box" x="512" y="44" width="188" height="48" rx="8"/>
+          <text x="528" y="66">xlsx_to_json.py</text>
+          <text class="muted" x="528" y="83">конвертер</text>
         </g>
         <g class="node" role="button" tabindex="0" data-title="Данные для страницы" data-tip="Готовые файлы данных. В имени каждого — хэш содержимого, а manifest.json перечисляет актуальные: после новой выгрузки браузер не покажет старые данные из кэша.">
-          <rect class="box" x="460" y="104" width="196" height="48" rx="8"/>
-          <text x="476" y="126">site/data/*.json</text>
-          <text class="muted" x="476" y="143">manifest + файлы с хэшем</text>
+          <rect class="box" x="512" y="132" width="188" height="48" rx="8"/>
+          <text x="528" y="154">site/data/*.json</text>
+          <text class="muted" x="528" y="171">manifest + файлы с хэшем</text>
         </g>
         <g class="node" role="button" tabindex="0" data-title="Адрес страницы" data-tip="Всё, что выбрано на экране — период, фильтры, точка на графике, — записано в адресе. Ссылка открывает у коллеги тот же экран.">
-          <rect class="box" x="24" y="220" width="196" height="56" rx="8"/>
-          <text x="40" y="244">URL</text>
-          <text class="muted" x="40" y="262">state/url-state.js</text>
+          <rect class="box" x="40" y="248" width="188" height="56" rx="8"/>
+          <text x="56" y="272">URL</text>
+          <text class="muted" x="56" y="290">state/url-state.js</text>
         </g>
         <g class="node" role="button" tabindex="0" data-title="Сборщик страницы" data-tip="Главный модуль: читает выбор из адреса, отбирает нужные данные (срез) и раздаёт всем блокам один общий набор. Поэтому цифры в разных блоках не расходятся.">
-          <rect class="box box--main" x="242" y="220" width="196" height="56" rx="8"/>
-          <text x="258" y="244">main.js</text>
-          <text class="muted" x="258" y="262">срез → один контекст</text>
+          <rect class="box box--main" x="276" y="248" width="188" height="56" rx="8"/>
+          <text x="292" y="272">main.js</text>
+          <text class="muted" x="292" y="290">срез → один контекст</text>
         </g>
         <g class="node" role="button" tabindex="0" data-title="Загрузчик данных" data-tip="Начинает скачивать данные ещё до того, как собрана страница, и проверяет manifest. Если данных нет, показывает учебную фикстуру с пометкой об этом; если файл не той формы — ошибку.">
-          <rect class="box" x="460" y="220" width="196" height="56" rx="8"/>
-          <text x="476" y="244">io/loader.js</text>
-          <text class="muted" x="476" y="262">старт загрузки из boot.js</text>
+          <rect class="box" x="512" y="248" width="188" height="56" rx="8"/>
+          <text x="528" y="272">io/loader.js</text>
+          <text class="muted" x="528" y="290">старт загрузки из boot.js</text>
         </g>
         <g class="node" role="button" tabindex="0" data-title="Блоки дашборда" data-tip="Метрики, график, антидрайверы, календарь, отзывы, дайджест. Каждый блок рисует себя из общего набора данных и берёт числа только из расчётного ядра.">
-          <rect class="box" x="242" y="296" width="196" height="48" rx="8"/>
-          <text x="258" y="318">blocks/*</text>
-          <text class="muted" x="258" y="335">render(block, context)</text>
+          <rect class="box" x="276" y="344" width="188" height="48" rx="8"/>
+          <text x="292" y="366">blocks/*</text>
+          <text class="muted" x="292" y="383">render(block, context)</text>
         </g>
         <g class="node" role="button" tabindex="0" data-title="Запрос «Главного вывода»" data-tip="Собирает сводные цифры среза и просит языковую модель написать вывод. Отправляются только агрегаты — без текстов отзывов и персональных данных.">
-          <rect class="box" x="460" y="296" width="196" height="48" rx="8"/>
-          <text x="476" y="318">io/llm-conclusion.js</text>
-          <text class="muted" x="476" y="335">«Главный вывод», агрегаты</text>
+          <rect class="box" x="512" y="344" width="188" height="48" rx="8"/>
+          <text x="528" y="366">io/llm-conclusion.js</text>
+          <text class="muted" x="528" y="383">«Главный вывод», агрегаты</text>
         </g>
         <g class="node" role="button" tabindex="0" data-title="Посредник к LLM" data-tip="Небольшой сервер рядом со страницей принимает запрос вывода, добавляет секретный токен и пересылает запрос в шлюз банка.">
-          <rect class="box" x="460" y="412" width="196" height="56" rx="8"/>
-          <text x="476" y="436">api/conclusion</text>
-          <text class="muted" x="476" y="454">llm_gateway.py</text>
+          <rect class="box" x="512" y="460" width="188" height="56" rx="8"/>
+          <text x="528" y="484">api/conclusion</text>
+          <text class="muted" x="528" y="502">llm_gateway.py</text>
         </g>
         <g class="node" role="button" tabindex="0" data-title="Шлюз LLM банка" data-tip="Внутренний сервис банка с языковой моделью; находится за пределами репозитория. Токен доступа хранится только на сервере и в браузер не попадает.">
-          <rect class="box box--outside" x="242" y="412" width="196" height="56" rx="8"/>
-          <text x="258" y="436">шлюз LLM банка</text>
-          <text class="muted" x="258" y="454">токен не уходит в браузер</text>
+          <rect class="box box--outside" x="276" y="460" width="188" height="56" rx="8"/>
+          <text x="292" y="484">шлюз LLM банка</text>
+          <text class="muted" x="292" y="502">токен не уходит в браузер</text>
         </g>
         <g class="node" role="button" tabindex="0" data-title="Импорт в приложении" data-tip="Есть только в настольном приложении: кнопка импорта на странице отправляет сюда CSV листов, и данные пересобираются тем же конвейером — проверка и конвертер, — что и при обычной сборке.">
-          <rect class="box" x="460" y="484" width="196" height="56" rx="8"/>
-          <text x="476" y="508">api/data</text>
-          <text class="muted" x="476" y="526">только приложение: CSV → JSON</text>
+          <rect class="box" x="512" y="556" width="188" height="56" rx="8"/>
+          <text x="528" y="580">api/data</text>
+          <text class="muted" x="528" y="598">импорт CSV в приложении</text>
         </g>
 
         <g class="link" role="button" tabindex="0" data-title="Выгрузка → проверка" data-tip="Сначала выгрузку проверяют, и только потом она идёт дальше.">
-          <path class="hit" d="M220 64H238"/>
-          <path class="wire" d="M220 64H238" marker-end="url(#head)"/>
+          <path class="hit" d="M228 68H272"/>
+          <path class="wire" d="M228 68H272" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Проверка → конвертер" data-tip="Проверенная выгрузка уходит в конвертер.">
-          <path class="hit" d="M438 64H456"/>
-          <path class="wire" d="M438 64H456" marker-end="url(#head)"/>
+          <path class="hit" d="M464 68H508"/>
+          <path class="wire" d="M464 68H508" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Конвертер → данные" data-tip="Конвертер записывает JSON-файлы и manifest в папку страницы.">
-          <path class="hit" d="M558 88V100"/>
-          <path class="wire" d="M558 88V100" marker-end="url(#head)"/>
+          <path class="hit" d="M606 92V128"/>
+          <path class="wire" d="M606 92V128" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Данные → загрузчик" data-tip="Браузер скачивает JSON-файлы, которые перечислены в manifest.">
-          <path class="hit" d="M558 152V216"/>
-          <path class="wire" d="M558 152V216" marker-end="url(#head)"/>
+          <path class="hit" d="M606 180V244"/>
+          <path class="wire" d="M606 180V244" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Адрес → сборщик" data-tip="Сборщик читает из адреса, что сейчас выбрано на экране.">
-          <path class="hit" d="M220 248H238"/>
-          <path class="wire" d="M220 248H238" marker-end="url(#head)"/>
+          <path class="hit" d="M228 276H272"/>
+          <path class="wire" d="M228 276H272" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Загрузчик → сборщик" data-tip="Скачанные данные передаются сборщику страницы.">
-          <path class="hit" d="M460 248H442"/>
-          <path class="wire" d="M460 248H442" marker-end="url(#head)"/>
+          <path class="hit" d="M512 276H468"/>
+          <path class="wire" d="M512 276H468" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Сборщик → блоки" data-tip="Все блоки получают один и тот же набор данных и рисуются заново.">
-          <path class="hit" d="M340 276V292"/>
-          <path class="wire" d="M340 276V292" marker-end="url(#head)"/>
+          <path class="hit" d="M370 304V340"/>
+          <path class="wire" d="M370 304V340" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Действие пользователя → адрес" data-tip="Клик в блоке записывает новый выбор в адрес, и страница перерисовывается из него.">
-          <path class="hit" d="M242 320H122V280"/>
-          <path class="wire wire--back" d="M242 320H122V280" marker-end="url(#head)"/>
+          <path class="hit" d="M276 368H134V308"/>
+          <path class="wire wire--back" d="M276 368H134V308" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Блоки → «Главный вывод»" data-tip="Блок «Главный вывод» передаёт срез, а запрос сам собирает из него сводные цифры.">
-          <path class="hit" d="M438 320H456"/>
-          <path class="wire" d="M438 320H456" marker-end="url(#head)"/>
+          <path class="hit" d="M464 368H508"/>
+          <path class="wire" d="M464 368H508" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Запрос → сервер страницы" data-tip="Запрос вывода уходит на сервер страницы, а не напрямую в шлюз.">
-          <path class="hit" d="M558 344V408"/>
-          <path class="wire" d="M558 344V408" marker-end="url(#head)"/>
+          <path class="hit" d="M606 392V456"/>
+          <path class="wire" d="M606 392V456" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Сервер → шлюз LLM" data-tip="Сервер добавляет токен и отправляет запрос во внутренний шлюз банка.">
-          <path class="hit" d="M460 440H442"/>
-          <path class="wire" d="M460 440H442" marker-end="url(#head)"/>
+          <path class="hit" d="M512 488H468"/>
+          <path class="wire" d="M512 488H468" marker-end="url(#head)"/>
         </g>
         <g class="link" role="button" tabindex="0" data-title="Импорт → конвейер сборки" data-tip="Загруженные в приложении CSV проходят тот же путь, что и книга: проверка, конвертер, новые JSON-файлы.">
-          <path class="hit" d="M460 512H16V64H20"/>
-          <path class="wire wire--back" d="M460 512H16V64H20" marker-end="url(#head)"/>
+          <path class="hit" d="M512 584H20V68H36"/>
+          <path class="wire wire--back" d="M512 584H20V68H36" marker-end="url(#head)"/>
         </g>
       </svg>
     </div>
