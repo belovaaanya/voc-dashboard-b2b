@@ -292,6 +292,9 @@ export function negativeBase(rows, valuesOf, excluded = () => false) {
   return { labeledLoss, gap: rows.length ? TOP_MARK - voc(rows) : 0, negatives, labeled, coverage: negatives ? labeled / negatives : null };
 }
 
+/** J-110: урон жалоб — их доля потерь размеченного негатива × (5 − VOC среза); без доли или базы урона нет. */
+export const damageOf = (share, base) => (share === null || share === undefined || !base ? null : share * base.gap);
+
 /** Доля негатива набора оценок против базы; каждая оценка — один раз, даже если стоит в наборе дважды. */
 export function negativeShare(rows, base) {
   if (!(base.labeledLoss > 0)) return null;

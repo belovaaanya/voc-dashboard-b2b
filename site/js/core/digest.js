@@ -12,7 +12,7 @@ import { normalizeLabel } from './labels.js';
 import { voc } from './metrics.js';
 import { calendarRange } from './period.js';
 import { planFor } from './plan.js';
-import { negativeBase, negativeShare } from './verbatim.js';
+import { damageOf, negativeBase, negativeShare } from './verbatim.js';
 import { buildTimeSeries } from './timeseries.js';
 
 /* Перекрёстная группа ДКО «Сбои / тех. проблемы» — урон стабильности (`categorygroup_cross_name`) */
@@ -120,7 +120,8 @@ export function monthWeeks(month) {
 export function stabilityDamage(rows, reference) {
   const base = negativeBase(rows, dkoValues(reference));
   const share = negativeShare(rows.filter((row) => normalizeLabel(row.category_cross) === STABILITY_CROSS), base);
-  return share === null ? null : -share * base.gap;
+  const damage = damageOf(share, base);
+  return damage === null ? null : -damage;
 }
 
 /**
@@ -167,13 +168,13 @@ export function buildDigest({ rows, month, reference, channel, notes = {} }) {
     .sort((left, right) => right[1] - left[1]).map(([name, share]) => ({
       name,
       share,
-      damage: -share * nowShares.gap,
+      damage: -damageOf(share, nowShares),
       categories: [...nowShares.categories].filter(([, item]) => item.group === name)
         .sort((left, right) => right[1].count - left[1].count || right[1].share - left[1].share).slice(0, GROUP_CATEGORIES)
         .map(([category]) => {
           const values = tableMonths.map((key) => {
             const found = sharesBy.get(key).categories.get(category);
-            return found ? { share: found.share, damage: -found.share * sharesBy.get(key).gap } : null;
+            return found ? { share: found.share, damage: -damageOf(found.share, sharesBy.get(key)) } : null;
           });
           return { name: category, shares: values.map((value) => value?.share ?? null), damages: values.map((value) => value?.damage ?? null) };
         }),

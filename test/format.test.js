@@ -14,3 +14,10 @@ test('FMT-1 counts SHOULD agree with the noun in Russian', () => {
 test('FMT-2 signed numbers SHOULD carry a plus for growth, the minus sign U+2212 for a fall and no sign at zero', () => {
   assert.deepEqual([2.46, -0.25, 0, Number.NaN].map((value) => formatSigned(value, 1)), ['+2,5', '−0,3', '0,0', '—']);
 });
+
+test('J-180 общие подписи блоков экспортируются из core/format.js', async () => {
+  const format = await import('../site/js/core/format.js');
+  for (const name of ['plural', 'formatRatings', 'formatDateRange', 'quoted']) assert.equal(typeof format[name], 'function', name);
+  assert.equal(format.MONTHS.length, 12);
+  assert.equal(format.MONTHS[0], 'янв');
+});

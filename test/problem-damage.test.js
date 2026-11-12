@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { rating } from './helpers/ratings.js';
 
-const { buildProblemCards, negativeBase, negativeShare, pairKey, POSITIVE_GROUP } = await import('../site/js/core/verbatim.js');
+const { buildProblemCards, damageOf, negativeBase, negativeShare, pairKey, POSITIVE_GROUP } = await import('../site/js/core/verbatim.js');
 const { driverMatches, driverRows, normalizeDriver } = await import('../site/js/state/driver-pick.js');
 const { readState, toSearch } = await import('../site/js/state/url-state.js').catch(() => ({}));
 const { customPeriod } = await import('../site/js/core/period.js');
@@ -102,4 +102,13 @@ test('J-180 driver interval accepts only calendar dates: 30 February does not en
     { cut: 'trigger', key: 'A', from: '2026-02-01', to: '2026-02-28' }, 'positive control: real dates are kept');
   assert.deepEqual(normalizeDriver({ cut: 'trigger', key: 'A', from: '2026-02-01', to: '2026-02-30' }), { cut: 'trigger', key: 'A' });
   assert.deepEqual(normalizeDriver({ cut: 'trigger', key: 'A', from: '2026-13-01', to: '2026-13-02' }), { cut: 'trigger', key: 'A' });
+});
+
+test('J-180 damageOf: share of labelled negative × gap to five (J-110); no share or no base — no damage', () => {
+  const rows = [rating({ mark: 5 }), rating({ mark: 3 }), rating({ mark: 1 })];
+  const base = negativeBase(rows, () => ['x']);
+  assert.equal(base.gap, 2, 'positive control: VOC 3 is two marks below five');
+  assert.equal(damageOf(0.25, base), 0.5);
+  assert.equal(damageOf(null, base), null);
+  assert.equal(damageOf(0.25, null), null);
 });
