@@ -17,14 +17,17 @@
   vector-effect: non-scaling-stroke;
 }
 
-/* J-152: точка растянутой линии — круглый конец отрезка нулевой длины, толщина не растягивается */
-.sparkline__dot--round {
-  fill: none;
-  stroke: var(--tone);
-  /* J-155: точка — 6 px, тише линии; 8 px спорили с ней */
-  stroke-width: calc(var(--space-1) * 1.5);
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
+/* J-177: точка растянутой линии — HTML-кружок поверх SVG (см. sparkline.js), 6 px как с J-155 */
+.sparkline__marker {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: calc(var(--space-1) * 1.5);
+  height: calc(var(--space-1) * 1.5);
+  border-radius: var(--radius-pill);
+  background: var(--tone);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 .sparkline__area {
