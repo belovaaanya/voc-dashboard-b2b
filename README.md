@@ -67,7 +67,8 @@ bash start.sh
 реальную выгрузку из `data/local/voc-dashboard.xlsx` (каталог вне
 git), а без неё — синтетику `data/voc-dashboard.xlsx`. Реальную книгу класть
 только в `data/local/`, не поверх синтетики; хук `.githooks/pre-commit`,
-который скрипт подключает сам, не пустит её в коммит
+который скрипт подключает сам, не пустит её в коммит, как и CSV, `site/data/`
+и книги кроме синтетики (`tools/check_repo_data.py`; то же проверяет CI)
 ([data-model §8](docs/data-model.md#защита-от-случайного-коммита)). Затем скрипт готовит локальную `.venv`,
 проверяет книгу, собирает `site/data/` и `dist/anomalies/`, затем запускает
 `http://localhost:8000/` (остановка — `Ctrl+C`). Если сервер этого сайта уже
@@ -128,6 +129,7 @@ data/voc-dashboard.xlsx  ──tools/xlsx_to_json.py──▶  site/data/*.json
 
 ```
 pip install -r tools/requirements.txt
+git config core.hooksPath .githooks  # pre-commit: автор, выгрузки, быстрые тесты
 
 python3 tools/make_sample_data.py   # перегенерировать синтетику в data/
 python3 tools/check_data.py --sample  # инварианты выгрузки, падает при нарушении
@@ -191,9 +193,11 @@ python3 app/voc_desktop.py --browser   # то же приложение в бр�
 
 Опубликовано: **https://belovaaanya.github.io/voc-dashboard-b2b/**
 
-Содержимое `site/` публикуется при push в `main` —
+Содержимое `site/` публикуется при push в `main`, если зелёные `check` и `guards`
+и в репозитории задана переменная `PAGES_ENABLED` со значением `true` —
 [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml),
-source в настройках Pages — GitHub Actions.
+source в настройках Pages — GitHub Actions. Без переменной job `build` и `deploy`
+пропускаются, а `check` и `guards` идут на каждом pull request и push.
 
 Репозиторий публичный: на бесплатном плане Pages для private-репозитория
 недоступен, а публикация страницы была нужна.

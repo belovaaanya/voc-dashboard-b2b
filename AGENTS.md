@@ -45,6 +45,17 @@ python3 tools/xlsx_to_json.py
 node --test
 ```
 
+Job `check` workflow `deploy-pages.yml` на каждом pull request и push в `main`
+запускает этот список целиком, а из Python-тестов — все `tools/test_*.py`, не
+только перечисленные. Job `guards` проверяет выгрузки
+(`tools/check_repo_data.py`) и то, что правка `site/js/core/` или
+`site/js/blocks/` пришла с документом в `docs/` и строкой в
+`docs/change-log.md` (`tools/check_docs_touch.py`). Без смены поведения метка
+`[no-doc]` ставится только в сообщении коммита: описание pull request не
+считается, после merge-коммита в `main` его нет. Pages публикуется только из
+`main`, только после зелёных `check` и `guards` и только если переменная репозитория
+`PAGES_ENABLED` равна `true`. Новая проверка добавляется сюда и в `check`.
+
 Правка расчётов или `main.js` — замер `node tools/perf_bench.mjs` до и после
 ([ui-shell — Скорость](docs/ui-shell.md#скорость)).
 
@@ -137,6 +148,15 @@ Figma, данные — из файлов рядом с сайтом, backend н
 Identity задана **локально в репозитории** (`Anna Belova`,
 `commit.gpgsign=false` — GPG-ключа для неё на машине нет). Это намеренно, чтобы
 не менять глобальный конфиг машины: не «исправлять» и не переносить в `--global`.
+
+Хуки подключаются один раз: `git config core.hooksPath .githooks` (`start.sh`
+делает это сам; `test/repo-hooks.test.js` падает, если хук не подключён).
+`pre-commit` проверяет email автора, гоняет `tools/check_repo_data.py --staged`
+(CSV, `data/local/`, `site/data/`, книги кроме синтетики — по путям и размерам),
+`node --test` и быстрые Python-тесты. Упавший хук чинить, а не обходить:
+`--no-verify`, `-n`, `git add -f` и смену `core.hooksPath` хук агента из
+`.claude/settings.json` запрещает, `ALLOW_XLSX_COMMIT` больше нет. Хук агента смотрит только команды Bash: правку
+хуков через Edit/Write, `git rm` и перенаправление вывода в них он не ловит.
 
 ## Правила
 

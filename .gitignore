@@ -16,9 +16,10 @@ app/build_config.py
 node_modules/
 dist/
 
-# worktrees и локальный launch-конфиг сессий; skills проекта — в git
+# worktrees и локальный launch-конфиг сессий; skills и хуки агента проекта — в git
 .claude/*
 !.claude/skills/
+!.claude/settings.json
 
 # настройки LLM-шлюза с токеном, заполняются локально
 .env

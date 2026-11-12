@@ -24,12 +24,12 @@ else
   exit 1
 fi
 
-# Хук против коммита выгрузок: подключается один раз, если не задан свой.
+# pre-commit (автор, выгрузки, тесты): подключается один раз, если не задан свой hooksPath.
 if [[ -f .githooks/pre-commit ]] && command -v git >/dev/null \
    && [[ "$(git rev-parse --show-toplevel 2>/dev/null)" == "$(pwd -P)" ]] \
    && [[ -z "$(git config --get core.hooksPath || true)" ]]; then
   git config core.hooksPath .githooks
-  printf 'Git: подключён хук .githooks/pre-commit — защита от коммита выгрузок.\n'
+  printf 'Git: подключён хук .githooks/pre-commit — автор, выгрузки и тесты перед коммитом.\n'
 fi
 printf 'Книга: %s (%s).\n' "$SOURCE" "$SOURCE_KIND"
 
