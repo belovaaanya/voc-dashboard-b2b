@@ -150,7 +150,7 @@ test('J-128 частотность — числом в колонке на ка�
   const head = table.querySelector('thead').children[0].children.map((cell) => cell.textContent);
   const first = head.indexOf('Жалоб') + 1;
   const steps = head.slice(first, head.indexOf('ММБ'));
-  assert.ok(steps.length > 1 && steps.every((text) => /\d{2}\.\d{2}\.\d{2}/.test(text)), 'колонка на каждый шаг периода сразу за жалобами');
+  assert.ok(steps.length > 1 && steps.every((text) => /^\d{2}(\.\d{2})?–\d{2}\.\d{2}$|^\d{2}\.\d{2}$/.test(text)), 'J-131: колонка на шаг, подпись без года');
   const cells = (row) => row.children.slice(first, first + steps.length).map(readableText);
   const [hot, low] = rowsOf(block);
   assert.equal(cells(hot)[0], '4', 'число жалоб шага');
@@ -189,4 +189,11 @@ test('J-114 у комментария ленты — ОС и версия при
   renderVerbatimCards(block, { ...context(), rows: device, slice: device, verbatim: { status: 'ready', data: texts } });
   const sources = block.element.querySelectorAll('.verbatim-feed__source').map((node) => node.textContent);
   assert.deepEqual(sources, ['02.05.26 · ММБ · iOS версия 5.12.0 · Отправка платежа', '01.05.26 · ММБ · Отправка платежа']);
+});
+
+test('J-131 подпись шага — без года: в одном месяце «01–07.05», через месяц «28.04–04.05», один день — «31.05»', async () => {
+  const { shortBucket } = await import('../site/js/blocks/verbatim-cards.js');
+  assert.equal(shortBucket({ from: '2026-05-01', to: '2026-05-07' }), '01–07.05');
+  assert.equal(shortBucket({ from: '2026-04-28', to: '2026-05-04' }), '28.04–04.05');
+  assert.equal(shortBucket({ from: '2026-05-31', to: '2026-05-31' }), '31.05');
 });

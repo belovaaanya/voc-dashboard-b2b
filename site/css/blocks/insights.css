@@ -67,7 +67,8 @@
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  gap: var(--space-4);
+  /* J-131: событие — двухстрочный блок; между блоками заметно больше, чем между строками внутри (36 против 4) */
+  gap: var(--space-5);
   min-height: 0;
   overflow-y: auto;
   /* Место под полосу есть всегда: правый край строк не прыгает, когда список начинает прокручиваться */
@@ -87,7 +88,7 @@
   flex-shrink: 0;
   width: 100%;
   min-height: var(--space-10);
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-2);
   border: var(--divider-width) solid transparent;
   border-radius: var(--radius-control);
   background: transparent;

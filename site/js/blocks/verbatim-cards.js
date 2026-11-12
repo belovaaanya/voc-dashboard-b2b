@@ -172,6 +172,16 @@ function valueCell(text, className = 'problem-table__count') {
 }
 const countCell = (value) => valueCell(value ? formatCount(value) : null);
 const bucketCaption = (bucket) => (selectedScale === 'month' ? formatBucket(bucket.from, 'month') : formatInterval(bucket));
+/*
+  J-131: шапка шага — коротко, без года: «01–07.05», через границу месяца — «28.04–04.05»; год у периода блока уже есть.
+  Полный диапазон — в подсказке заголовка. Месяц — «май 26», как был
+*/
+const dayMonth = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+export function shortBucket({ from, to }) {
+  if (from.slice(0, 7) === to.slice(0, 7)) return from === to ? dayMonth(from) : `${from.slice(8, 10)}–${dayMonth(to)}`;
+  return `${dayMonth(from)}–${dayMonth(to)}`;
+}
+const headCaption = (bucket) => (selectedScale === 'month' ? formatBucket(bucket.from, 'month') : shortBucket(bucket));
 /* J-128: частотность — числом в колонке на шаг; J-129: в режиме «Доля негатива» — доля шага */
 function bucketCell(bucket, positive) {
   if (isShare()) return valueCell(positive || bucket.negativeShare === null ? null : formatNegative(bucket.negativeShare));
@@ -262,7 +272,7 @@ function tableHead(context, columns) {
   row.append(th(nameHead, nameTitle), th(groupHead, groupTitle));
   row.append(th('Жалоб', 'Жалоб за период, было — за прошлый; доля — от всех оценок среза'));
   if (isShare()) row.append(th('Доля негатива', SHARE_TITLE));
-  for (const bucket of columns.buckets) row.append(th(bucketCaption(bucket), isShare() ? 'Доля негатива за шаг' : 'Жалоб за шаг'));
+  for (const bucket of columns.buckets) row.append(th(headCaption(bucket), `${isShare() ? 'Доля негатива' : 'Жалоб'} за ${bucketCaption(bucket)}`));
   for (const code of columns.segments) row.append(th(code, context.label('segment', code)));
   if (columns.os) row.append(th('iOS'), th('Android'), th('Частая версия', 'Версия приложения, у которой больше всего жалоб, и её доля'));
   row.append(th('Частый триггер', 'Триггер, у которого больше всего жалоб, и его доля'),

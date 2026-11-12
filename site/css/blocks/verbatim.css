@@ -71,7 +71,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 /* J-125: служебная строка над названием, а не рядом — название занимает всю ширину ленты */
@@ -97,8 +97,9 @@
 .verbatim-feed__item {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding-block: var(--space-3);
+  /* J-131: звёзды, цитата и подпись — 8 внутри; между отзывами 20 + линия + 20, отзыв читается целиком */
+  gap: var(--space-2);
+  padding-block: var(--space-5);
   border-block-start: var(--hairline) solid var(--color-card-border);
 }
 
@@ -410,7 +411,8 @@
 
 .problem-table th,
 .problem-table td {
-  padding: var(--space-1) var(--space-2);
+  /* J-131: строка таблицы — 8 сверху и снизу: двухстрочные названия не слипаются с соседними */
+  padding: var(--space-2);
   border-block-end: var(--hairline) solid var(--color-card-border);
   text-align: end;
   vertical-align: middle;
