@@ -148,25 +148,23 @@ export function confluenceStatus(state) {
   return '';
 }
 
-function buildControl() {
-  const item = element('div', 'shell-head__action data-import__item');
-  item.hidden = true;
-  const trigger = element('button', 'data-import__trigger', 'Обновить данные');
-  trigger.type = 'button';
-  trigger.dataset.action = 'data-import';
-
+function importPanel() {
   const panel = element('div', 'control-popover glass data-import');
   panel.id = 'data-import-popover';
   panel.setAttribute('aria-label', 'Обновить данные');
   panel.append(element('h2', 'control-popover__title', 'Обновить данные'));
   panel.append(element('p', 'data-import__lead', 'Оценки дополнят загруженные: если код уже есть, верна новая версия. Справочник и план заменятся.'));
-
   const list = element('ul', 'data-import__sheets');
   list.setAttribute('aria-label', 'Загруженные листы');
   const status = element('div', 'data-import__status');
   status.setAttribute('role', 'status');
   status.hidden = true;
+  const version = element('p', 'data-import__version');
+  version.hidden = true;
+  return { panel, list, status, version };
+}
 
+function diskSource() {
   const input = element('input', 'visually-hidden');
   input.type = 'file';
   input.multiple = true;
@@ -176,17 +174,20 @@ function buildControl() {
   const pick = element('button', 'control-popover__apply', 'Выбрать CSV');
   pick.type = 'button';
   pick.addEventListener('click', () => input.click());
-  const fromDisk = element('section', 'data-import__source');
-  fromDisk.append(
+  const section = element('section', 'data-import__source');
+  section.append(
     element('h3', 'control-popover__subtitle', 'С компьютера'),
     /* J-126: главное — выбрать все файлы разом и как назвать часть листа; иначе ошибка про канал и справочник непонятна */
     element('p', 'data-import__note', 'Выберите сразу все CSV из папки выгрузки (⌘A в окне выбора): оценки проверяются вместе со справочником своего канала. Имя файла — имя листа, буква в букву: АБМ.csv, НИБ.csv, plan.csv, Справочник АБМ.csv. Часть листа — через два подчёркивания: НИБ__переразметка.csv.'),
   );
-  const diskActions = element('div', 'control-popover__actions');
-  diskActions.append(pick, input);
-  fromDisk.append(diskActions);
+  const actions = element('div', 'control-popover__actions');
+  actions.append(pick, input);
+  section.append(actions);
+  return { section, pick, input };
+}
 
-  /* Confluence: вход — на сайте Confluence в окне приложения; раздел есть, только если ссылка задана в сборке */
+/* Confluence: вход — на сайте Confluence в окне приложения; раздел есть, только если ссылка задана в сборке */
+function wikiSource() {
   const auto = element('input', 'control-popover__checkbox');
   auto.type = 'checkbox';
   auto.dataset.action = 'confluence-auto';
@@ -197,54 +198,53 @@ function buildControl() {
   const fetchPage = element('button', 'control-popover__apply', 'Загрузить сейчас');
   fetchPage.type = 'button';
   fetchPage.dataset.action = 'confluence-sync';
-  const fromWiki = element('section', 'data-import__source');
-  fromWiki.hidden = true;
-  fromWiki.append(
+  const section = element('section', 'data-import__source');
+  section.hidden = true;
+  section.append(
     element('h3', 'control-popover__subtitle', 'Из Confluence'),
     element('p', 'data-import__note', 'Вложения .csv страницы: при запуске и каждые 12 часов, только изменившиеся. Нужен VPN.'),
     autoLabel,
     wikiStatus,
   );
-  const wikiActions = element('div', 'control-popover__actions');
-  wikiActions.append(fetchPage);
-  fromWiki.append(wikiActions);
-  const version = element('p', 'data-import__version');
-  version.hidden = true;
+  const actions = element('div', 'control-popover__actions');
+  actions.append(fetchPage);
+  section.append(actions);
+  return { section, auto, wikiStatus, fetchPage };
+}
 
-  let importing = false;
-  const showConfluence = (settings) => {
-    if (!settings) return;
-    auto.checked = Boolean(settings.enabled);
-    const checking = settings.state === 'checking';
-    auto.disabled = checking || importing;
-    fetchPage.disabled = checking || importing;
-    fetchPage.textContent = settings.state === 'login' ? 'Войти в Confluence' : 'Загрузить сейчас';
-    const text = confluenceStatus(settings);
-    wikiStatus.textContent = text;
-    wikiStatus.hidden = !text;
-  };
+function showConfluence({ auto, wikiStatus, fetchPage }, settings, importing) {
+  if (!settings) return;
+  auto.checked = Boolean(settings.enabled);
+  const checking = settings.state === 'checking';
+  auto.disabled = checking || importing;
+  fetchPage.disabled = checking || importing;
+  fetchPage.textContent = settings.state === 'login' ? 'Войти в Confluence' : 'Загрузить сейчас';
+  const text = confluenceStatus(settings);
+  wikiStatus.textContent = text;
+  wikiStatus.hidden = !text;
+}
 
+/* Загрузка и удаление листов: занятость окна, итог в статусе, список листов */
+function sheetImporter({ panel, list, status, disk, wiki }) {
   /* Последний известный список: после отказа строки рисуются заново и «Точно убрать» не остаётся взведённым */
-  let sheets = [];
+  const session = { importing: false, sheets: [] };
   const showSheets = (next) => {
-    sheets = next;
-    renderSheets(list, sheets, remove);
+    session.sheets = next;
+    renderSheets(list, session.sheets, remove);
   };
-
   const busy = (on) => {
-    importing = on;
-    pick.disabled = on;
-    fetchPage.disabled = on;
-    auto.disabled = on;
+    session.importing = on;
+    disk.pick.disabled = on;
+    wiki.fetchPage.disabled = on;
+    wiki.auto.disabled = on;
     panel.setAttribute('aria-busy', String(on));
     for (const button of list.querySelectorAll('button')) button.disabled = on;
   };
-
   const settle = (result, done) => {
     if (result.failed) {
-      showSheets(sheets);
+      showSheets(session.sheets);
       /* Пока листов нет, «прежних данных» тоже нет */
-      renderStatus(status, { text: sheets.length ? 'Дашборд не обновлён — прежние данные на месте:' : 'Файлы не загружены:', items: result.errors });
+      renderStatus(status, { text: session.sheets.length ? 'Дашборд не обновлён — прежние данные на месте:' : 'Файлы не загружены:', items: result.errors });
       return;
     }
     showSheets(result.sheets ?? []);
@@ -262,20 +262,18 @@ function buildControl() {
     open.addEventListener('click', reloadClean);
     renderStatus(status, { ...outcome, action: open });
   };
-
   const run = async (text, done, send) => {
     busy(true);
     renderStatus(status, { text });
     try {
       settle(await send(), done);
     } catch {
-      showSheets(sheets);
+      showSheets(session.sheets);
       renderStatus(status, { text: 'Не удалось связаться с приложением. Перезапустите его и повторите.' });
     } finally {
       busy(false);
     }
   };
-
   async function remove(name) {
     await run('Пересобираем дашборд…', 'Лист убран.', () => request(API_REMOVE, {
       method: 'POST',
@@ -283,10 +281,9 @@ function buildControl() {
       body: JSON.stringify({ name }),
     }));
   }
-
-  input.addEventListener('change', async () => {
-    const files = [...input.files];
-    input.value = '';
+  disk.input.addEventListener('change', async () => {
+    const files = [...disk.input.files];
+    disk.input.value = '';
     if (!files.length) return;
     /* Blob склеивает файлы без чтения в память страницы; границы сервер берёт из заголовка */
     await run('Собираем дашборд…', 'Данные обновлены.', () => request(API_IMPORT, {
@@ -295,23 +292,26 @@ function buildControl() {
       body: new Blob(files),
     }));
   });
+  return { session, showSheets, settle };
+}
 
-  /* Итог Confluence приходит не ответом на запрос, а опросом: работа идёт в потоке приложения */
+/* Итог Confluence приходит не ответом на запрос, а опросом: работа идёт в потоке приложения */
+function confluenceSync({ panel, status, wiki }, importer) {
   let revision = null;
   let awaiting = false;
   let timer = null;
   const applyConfluence = (state) => {
     const previous = revision;
     revision = state.revision;
-    showConfluence(state);
+    showConfluence(wiki, state, importer.session.importing);
     const arrived = previous !== null && state.revision > previous;
     if (arrived && awaiting && !panel.hidden) {
-      settle({ sheets: state.sheets, warnings: state.warnings, rejected: state.hints?.map((hint) => ({ hint })) }, 'Данные обновлены.');
-    } else if (arrived && (awaiting || !sheets.length)) {
+      importer.settle({ sheets: state.sheets, warnings: state.warnings, rejected: state.hints?.map((hint) => ({ hint })) }, 'Данные обновлены.');
+    } else if (arrived && (awaiting || !importer.session.sheets.length)) {
       /* Окно закрыто (вход из строки над шапкой) или дашборд пуст: показывать предупреждения негде, они останутся в окне */
       reloadClean();
     } else if (arrived) {
-      showSheets(state.sheets ?? []);
+      importer.showSheets(state.sheets ?? []);
       noticeNode().show('new-data', 'В Confluence появились новые данные', 'Показать', reloadClean);
     } else if (state.state === 'login' && state.enabled) {
       noticeNode().show('login', 'Войдите в Confluence, чтобы данные обновлялись', 'Войти', syncNow);
@@ -331,7 +331,7 @@ function buildControl() {
     timer = setTimeout(poll, state?.state === 'checking' ? POLL_BUSY_MS : POLL_IDLE_MS);
   };
   const send = async (url, body) => {
-    wikiStatus.hidden = true;
+    wiki.wikiStatus.hidden = true;
     const result = await postJson(url, body).catch(() => null);
     if (!result) {
       renderStatus(status, { text: 'Не удалось связаться с приложением. Перезапустите его и повторите.' });
@@ -339,7 +339,7 @@ function buildControl() {
     }
     if (result.failed) {
       awaiting = false;
-      auto.checked = false;
+      wiki.auto.checked = false;
       renderStatus(status, { text: 'Настройки Confluence не сохранены:', items: result.errors });
       return;
     }
@@ -353,13 +353,25 @@ function buildControl() {
     awaiting = true;
     return send(API_CONFLUENCE_SYNC);
   }
-  fetchPage.addEventListener('click', syncNow);
-  auto.addEventListener('change', () => {
-    awaiting = auto.checked;
-    send(API_CONFLUENCE, { enabled: auto.checked });
+  wiki.fetchPage.addEventListener('click', syncNow);
+  wiki.auto.addEventListener('change', () => {
+    awaiting = wiki.auto.checked;
+    send(API_CONFLUENCE, { enabled: wiki.auto.checked });
   });
+  return { poll };
+}
 
-  panel.append(list, fromDisk, fromWiki, status, version);
+function buildControl() {
+  const item = element('div', 'shell-head__action data-import__item');
+  item.hidden = true;
+  const trigger = element('button', 'data-import__trigger', 'Обновить данные');
+  trigger.type = 'button';
+  trigger.dataset.action = 'data-import';
+  const ui = { ...importPanel(), disk: diskSource(), wiki: wikiSource() };
+  const importer = sheetImporter(ui);
+  const { poll } = confluenceSync(ui, importer);
+  const { panel } = ui;
+  panel.append(ui.list, ui.disk.section, ui.wiki.section, ui.status, ui.version);
   item.append(trigger, panel);
   bindPopover(item, trigger, panel);
   /* У правого края окно раскрывается влево; если слева ему не хватает места — вправо */
@@ -371,18 +383,18 @@ function buildControl() {
 
   request(API_DATA).then((body) => {
     if (!Array.isArray(body.sheets)) return;
-    showSheets(body.sheets);
+    importer.showSheets(body.sheets);
     item.hidden = false;
   }).catch(() => {});
   /* Прежняя сборка не знает `api/app`, а без ссылки в сборке Confluence выключен: загрузка с компьютера работает */
   appState().then((state) => {
     if (!state) return;
     if (state.confluence?.available) {
-      fromWiki.hidden = false;
+      ui.wiki.section.hidden = false;
       poll();
     }
-    version.textContent = `Версия приложения: ${state.version}`;
-    version.hidden = false;
+    ui.version.textContent = `Версия приложения: ${state.version}`;
+    ui.version.hidden = false;
   });
   return item;
 }
