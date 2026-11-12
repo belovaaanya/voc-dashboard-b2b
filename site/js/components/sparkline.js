@@ -1,7 +1,7 @@
 /* Sparkline (C-05, Figma 3030:3263, 3030:3283): сглаженная линия цвета тона без осей и точки ряда на ней; шаг точек — D-52 */
 
-import { areaPaths, linePaths, plotPoints } from '../chart-geometry.js';
-import { svgNode } from '../dom.js';
+import { areaPaths, linePaths, planZoneStops, plotPoints } from '../chart-geometry.js';
+import { element, svgNode } from '../dom.js';
 
 const VIEWBOX = { width: 91, height: 28 };
 const DOT_RADIUS = 1.5;
@@ -19,14 +19,77 @@ function appendFill(svg, points) {
 }
 
 /** Шкала по умолчанию — от минимума до максимума ряда: форма важнее абсолютного уровня. */
-export function sparkline(values, { tone, domain = rangeOf(values) }) {
-  const points = plotPoints(values.map((voc) => ({ voc })), { ...VIEWBOX, ...domain });
-  const svg = svgNode('svg', `sparkline tone--${tone}`, { viewBox: `0 0 ${VIEWBOX.width} ${VIEWBOX.height}`, 'aria-hidden': 'true', focusable: 'false' });
+/*
+  J-151: `wide` — линия на ширину колонки (дайджест): та же геометрия, растянута по ширине.
+  J-153: `band` — коридор плана полосой за линией; шкала тогда включает и его, чтобы план было видно рядом с точками
+*/
+/*
+  J-157: `label` — подпись значения над каждой точкой широкой линии. Подписи — HTML поверх растянутого SVG:
+  текст внутри SVG растянулся бы вместе с линией. Крайние подписи прижаты к краю, чтобы не срезаться
+*/
+export function sparkline(values, { tone, domain, wide = false, band = null, label = null }) {
+  const scale = domain ?? rangeOf(band ? [...values, band.min, band.max] : values);
+  const points = plotPoints(values.map((voc) => ({ voc })), { ...VIEWBOX, ...scale });
+  const svg = svgNode('svg', `sparkline${wide ? ' sparkline--wide' : ''} tone--${tone}`, {
+    viewBox: `0 0 ${VIEWBOX.width} ${VIEWBOX.height}`, 'aria-hidden': 'true', focusable: 'false', ...(wide ? { preserveAspectRatio: 'none' } : {}),
+  });
+  if (band) {
+    const y = (value) => VIEWBOX.height - ((value - scale.min) / (scale.max - scale.min)) * VIEWBOX.height;
+    svg.append(svgNode('rect', 'sparkline__band', { x: 0, y: y(band.max), width: VIEWBOX.width, height: Math.max(0.5, y(band.min) - y(band.max)) }));
+  }
   appendFill(svg, points);
   /* Точка без соседей — отрезок нулевой длины: её видно только кружком */
-  for (const d of linePaths(points).filter((path) => path.includes(' C '))) svg.append(svgNode('path', 'sparkline__line', { d }));
-  for (const { x, y } of points.filter(({ y }) => y !== null)) svg.append(svgNode('circle', 'sparkline__dot', { cx: x, cy: y, r: DOT_RADIUS }));
-  return svg;
+  const lines = linePaths(points).filter((path) => path.includes(' C '));
+  if (band) appendPlanLines(svg, lines, scale, band);
+  else for (const d of lines) svg.append(svgNode('path', 'sparkline__line', { d }));
+  /*
+    J-152: у растянутой линии кружок стал бы овалом — точка рисуется отрезком нулевой длины с круглым концом и
+    толщиной в пикселях экрана: она круглая при любом растяжении
+  */
+  /* J-156: с коридором плана точка ниже него — тоном негатива, выше — позитива, в коридоре — тоном линии */
+  const planTone = (value) => (!band || value === null ? '' : value < band.min ? ' tone--negative' : value > band.max ? ' tone--positive' : '');
+  points.forEach(({ x, y }, index) => {
+    if (y === null) return;
+    const tone = planTone(values[index]);
+    svg.append(wide ? svgNode('path', `sparkline__dot sparkline__dot--round${tone}`, { d: `M${x} ${y}h0` }) : svgNode('circle', `sparkline__dot${tone}`, { cx: x, cy: y, r: DOT_RADIUS }));
+  });
+  if (!wide || !label) return svg;
+  const plot = element('div', 'sparkline-labels__plot');
+  plot.append(svg);
+  points.forEach(({ x, y }, index) => {
+    if (y === null) return;
+    const edge = index === 0 && points.length > 1 ? ' sparkline-labels__value--start' : index === points.length - 1 && points.length > 1 ? ' sparkline-labels__value--end' : '';
+    const text = element('span', `sparkline-labels__value${edge}`, label(values[index]));
+    text.style.setProperty('--x', `${(x / VIEWBOX.width) * 100}%`);
+    text.style.setProperty('--y', `${(y / VIEWBOX.height) * 100}%`);
+    plot.append(text);
+  });
+  const wrap = element('div', 'sparkline-labels');
+  wrap.append(plot);
+  return wrap;
+}
+
+/*
+  J-160: с коридором плана линия красится, как на графике динамики, — тем же градиентом зон (`planZoneStops`,
+  стопы `chart-zones__stop`): зелёная выше коридора, серая в нём, красная ниже, с плавным переходом на границе
+*/
+const ZONE_FADE = VIEWBOX.height / 4;
+
+function appendPlanLines(svg, lines, scale, band) {
+  const y = (value) => VIEWBOX.height - ((value - scale.min) / (scale.max - scale.min)) * VIEWBOX.height;
+  const id = `sparkline-zones-${sequence += 1}`;
+  const gradient = svgNode('linearGradient', 'chart-zones', { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: 0, y2: VIEWBOX.height });
+  for (const { offset, zone } of planZoneStops(y(band.max), y(band.min), VIEWBOX.height, ZONE_FADE)) {
+    gradient.append(svgNode('stop', `chart-zones__stop chart-zones__stop--${zone}`, { offset }));
+  }
+  const defs = svgNode('defs');
+  defs.append(gradient);
+  svg.append(defs);
+  for (const d of lines) {
+    const path = svgNode('path', 'sparkline__line sparkline__line--zones', { d });
+    path.style.setProperty('--sparkline-zones', `url(#${id})`);
+    svg.append(path);
+  }
 }
 
 function rangeOf(values) {

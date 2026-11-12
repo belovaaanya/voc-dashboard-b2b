@@ -129,6 +129,17 @@ class ImportTest(unittest.TestCase):
         values[-1] = "UNKNOWN"
         self.assertEqual(converter.build_ratings(self.workbook(values=values))[0]["role"], "UNKNOWN")
 
+    def test_cross_group_is_optional_and_not_applicable_is_empty(self):
+        """J-151: categorygroup_cross_name — необязательная колонка; «Не применимо» — пусто."""
+        fact = converter.build_ratings(self.workbook())[0]
+        self.assertNotIn("category_cross", fact, "без колонки поля нет")
+        for written, expected in [("Сбои / тех. проблемы", "Сбои / тех. проблемы"), ("  Не  применимо ", None), (None, None)]:
+            with self.subTest(written=written):
+                extract = self.workbook(HEADERS + ["categorygroup_cross_name"], VALUES + [written])
+                self.assertEqual(extract.ratings[0].category_cross, expected)
+                fact = converter.build_ratings(extract)[0]
+                self.assertEqual(fact.get("category_cross"), expected)
+
     def test_feedback_flag_uses_text_presence_and_excludes_unresolved_expertise(self):
         cases = [
             (None, None, False),

@@ -14,6 +14,7 @@ const state = {
     trigger: ['Отправка платежа'],
     product: ['Платежи'],
   },
+  page: 'voc',
   local: {
     dynamics: { preset: 'calendar-year', from: '2026-01-01', to: '2026-04-30' },
   },
@@ -21,6 +22,14 @@ const state = {
 
 test('AC-5 URL state SHOULD round-trip channel, period, focus, multi-select filters and block periods (D-31)', () => {
   assert.deepEqual(readState(toSearch(state)), state);
+});
+
+test('J-151 page, digest month and topic SHOULD round-trip; the main page stays out of the URL', () => {
+  const digest = { ...state, page: 'digest', month: '2026-09', topic: 'Реклама / предложения в УКД' };
+  assert.deepEqual(readState(toSearch(digest)), digest);
+  assert.equal(new URLSearchParams(toSearch(state)).has('page'), false, 'главная — без параметра');
+  assert.equal(readState('?page=unknown').page, 'voc', 'неизвестная страница — главная');
+  assert.equal(readState('?month=2026-13').month, undefined, 'неверный месяц не читается');
 });
 
 test('AC-1 URL state SHOULD preserve a calendar preset instead of degrading it to custom', () => {
@@ -97,4 +106,18 @@ test('R-11 focus SHOULD survive inside any shown period, global or a block one',
 
   assert.equal(focusInPeriod('2026-03-02', global, dynamics), '2026-03-02');
   assert.equal(focusInPeriod('2026-03-02', global), null);
+});
+
+test('J-151 a hidden page SHOULD stay hidden even when its container sets its own display', async () => {
+  const { readFileSync } = await import('node:fs');
+  const shell = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
+  const digest = readFileSync(new URL('../site/css/blocks/digest.css', import.meta.url), 'utf8');
+  assert.match(digest, /\.digest \{[^}]*display:\s*flex/, 'positive control: у дайджеста свой display');
+  assert.match(shell, /\.page-view\[hidden\] \{\s*display:\s*none;/, 'скрытая страница — display: none сильнее класса контейнера');
+});
+
+test('J-153 a page view SHOULD keep the section gap between card rows', async () => {
+  const { readFileSync } = await import('node:fs');
+  const shell = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
+  assert.match(shell, /\.page-view \{[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--gap-section\)/, 'строки карточек внутри страницы — через зазор секций');
 });

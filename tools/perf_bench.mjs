@@ -47,6 +47,8 @@ async function installBrowser({ fixture }) {
   const analysis = host('analysis');
   ['main', 'drivers', 'rail-main', 'problems'].forEach((id) => host(id, analysis));
   host('full', host('verbatim'));
+  /* J-151: страницы дайджеста и ролей — свои слоты; на главной они скрыты и не считаются */
+  ['digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles'].forEach((id) => host(id));
   Object.assign(document, {
     getElementById: (id) => hosts[id] ?? null,
     documentElement: new FakeElement('html'),

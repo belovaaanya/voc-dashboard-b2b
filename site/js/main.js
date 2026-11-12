@@ -19,6 +19,7 @@ import { renderDistribution } from './blocks/distribution.js';
 import { conclusionPlaceholder, renderConclusion } from './blocks/conclusion.js';
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
+import { digestSegment, renderDigestDko, renderDigestStability, renderDigestSummary, renderDigestTopic, renderRolesStub } from './blocks/digest.js';
 import { vocSegment } from './blocks/voc-segment.js';
 import { renderPlanDays } from './blocks/plan-days.js';
 import { tally } from './blocks/tally.js';
@@ -38,7 +39,7 @@ import { defaultPeriod, metricsBase } from './period.js';
 import { createSelector } from './selection.js';
 import { CARD_BODIES, revealDashboard, snapshotCards } from './motion.js';
 import { normalizedDays } from './chart-selection.js';
-import { LOCAL_PERIOD_BLOCKS, focusInPeriod, onStateChange, readState, syncState, toSearch, withFilter, writeState } from './url-state.js';
+import { DEFAULT_PAGE, PAGES, LOCAL_PERIOD_BLOCKS, focusInPeriod, onStateChange, readState, syncState, toSearch, withFilter, writeState } from './url-state.js';
 import { validateVerbatim } from './verbatim.js';
 
 const NEXT_SLICE = 'Блок появится в следующем слайсе — здесь только каркас.';
@@ -56,8 +57,29 @@ const BLOCKS = [
   { id: 'antidrivers', title: 'Антидрайверы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers },
   { id: 'verbatim-cards', title: 'Топ проблем', host: 'problems', modifier: 'card--verbatim', render: renderVerbatimCards, verbatim: true },
   { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, ready: calendarReady },
-  { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable, verbatim: true },
+  /* J-151: таблица прямой речи — на странице «Обратная связь» */
+  { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', page: 'feedback', render: renderVerbatimTable, verbatim: true },
+  /* J-151: VOC-дайджест — месяц канала по макету */
+  { id: 'digest-summary', title: 'VOC-дайджест', host: 'digest-top', modifier: 'card--digest-summary', render: renderDigestSummary, page: 'digest' },
+  { id: 'digest-segment-1', title: 'Сегмент', host: 'digest-segments', modifier: 'card--digest-segment', render: digestSegment(0), page: 'digest' },
+  { id: 'digest-segment-2', title: 'Сегмент', host: 'digest-segments', modifier: 'card--digest-segment', render: digestSegment(1), page: 'digest' },
+  { id: 'digest-segment-3', title: 'Сегмент', host: 'digest-segments', modifier: 'card--digest-segment', render: digestSegment(2), page: 'digest' },
+  { id: 'digest-dko', title: 'ДКО: антидрайверы', host: 'digest-dko', modifier: 'card--digest-dko', render: renderDigestDko, page: 'digest' },
+  { id: 'digest-stability', title: 'ДКО: стабильность', host: 'digest-side', modifier: 'card--digest-stability', render: renderDigestStability, page: 'digest' },
+  { id: 'digest-topic', title: 'Детализация', host: 'digest-side', modifier: 'card--digest-topic', render: renderDigestTopic, page: 'digest' },
+  { id: 'roles', title: 'VOC ролей', host: 'roles', modifier: 'card--roles', render: renderRolesStub, page: 'roles' },
 ];
+/* J-151: страница блока; без поля — главная «VOC ЦК» */
+const pageOf = (spec) => spec.page ?? 'voc';
+/* Оценки канала до переключателя кэшбека: дайджест показывает VOC и с поправкой, и без */
+const channelRowsCache = new WeakMap();
+function channelRowsOf(rows, channel) {
+  const saved = channelRowsCache.get(rows);
+  if (saved?.channel === channel) return saved.rows;
+  const picked = rows.filter((row) => row.channel === channel);
+  channelRowsCache.set(rows, { channel, rows: picked });
+  return picked;
+}
 
 /*
   J-40: блок аналитики — одна карточка с общим периодом `dynamics` для графика, календаря и антидрайверов.
@@ -155,6 +177,11 @@ function main() {
       drivers: document.getElementById('drivers'),
       problems: document.getElementById('problems'),
       full: document.getElementById('full'),
+      'digest-top': document.getElementById('digest-top'),
+      'digest-segments': document.getElementById('digest-segments'),
+      'digest-dko': document.getElementById('digest-dko'),
+      'digest-side': document.getElementById('digest-side'),
+      roles: document.getElementById('roles'),
   };
   keepScrollClearOfHeader(hosts.header);
 
@@ -234,6 +261,8 @@ function main() {
           ...requested,
           filters: servableFilters(requestedFilters, dimensions),
           channel,
+          /* J-151: страница — из URL; без неё и с неизвестной — главная */
+          page: PAGES.includes(requested.page) ? requested.page : DEFAULT_PAGE,
           preset: period.preset,
           from: period.from,
           to: period.to,
@@ -279,9 +308,17 @@ function main() {
           setState,
           verbatim,
           requestVerbatim,
+          channelRows: channelRowsOf(rows, channel),
         };
+        /* J-151: видна одна страница; блоки других страниц не считаются */
+        for (const view of document.querySelectorAll('.page-view')) view.hidden = view.dataset.page !== state.page;
 
-        if (withHeader) renderSideNav(hosts.nav, { manifest: source.manifest, source: source.source, dataError: source.dataError, rowsInSlice: context.slice.length });
+        if (withHeader) renderSideNav(hosts.nav, { manifest: source.manifest, source: source.source, dataError: source.dataError, rowsInSlice: context.slice.length,
+          page: state.page,
+          onNavigate: (page) => {
+            setState({ ...state, page });
+            globalThis.scrollTo?.({ top: 0 });
+          } });
         if (withHeader) renderHeader(hosts.header, {
           channels,
           dimensions,
@@ -352,7 +389,15 @@ function main() {
         }
 
         const deferred = [];
-        for (const spec of only) {
+        /* J-151: карточки скрытых страниц не считаются и не висят в загрузке — пусты, пока страницу не откроют */
+        for (const spec of only.filter((item) => pageOf(item) !== state.page)) {
+          const block = blocks.get(spec.id);
+          if (block.element.querySelector('.state--loading')) {
+            block.setHead();
+            block.setContent(document.createElement('div'));
+          }
+        }
+        for (const spec of only.filter((item) => pageOf(item) === state.page)) {
           const block = blocks.get(spec.id);
           const blockContext = contextFor(spec.id);
           if (mayDefer && spec.ready && !spec.ready(blockContext)) {

@@ -17,7 +17,16 @@ import { bindPopover } from './popover.js';
 export const NAV_KEY = 'voc.nav';
 const COLLAPSED = 'collapsed';
 const EXPANDED = 'expanded';
-const SECTIONS = [{ id: 'voc', label: 'VOC клиентский', icon: 'grid', current: true }];
+/*
+  J-151: страницы — пункты меню. Главная — «VOC ЦК» со значком «1.0» вместо иконки; «VOC ролей» — пока заглушка,
+  «VOC-дайджест» — месячный дайджест канала, «Обратная связь» — таблица прямой речи. Страница живёт в URL (`page`)
+*/
+export const SECTIONS = [
+  { id: 'voc', label: 'VOC ЦК', version: '1.0' },
+  { id: 'roles', label: 'VOC ролей', icon: 'users' },
+  { id: 'digest', label: 'VOC-дайджест', icon: 'digest' },
+  { id: 'feedback', label: 'Обратная связь', icon: 'chat' },
+];
 
 const root = () => globalThis.document?.documentElement ?? null;
 
@@ -130,14 +139,23 @@ export function renderSideNav(host, context) {
   brand.append(logo, toggleButton(host));
 
   const list = element('ul', 'side-nav__list');
+  const page = context?.page ?? SECTIONS[0].id;
   for (const section of SECTIONS) {
     const item = element('li');
     const link = element('a', 'side-nav__link');
-    link.href = '#';
+    /* Настоящая ссылка: открывается в новой вкладке; обычный клик переключает страницу без перезагрузки */
+    link.href = section.id === SECTIONS[0].id ? '?' : `?page=${section.id}`;
     link.dataset.navTitle = section.label;
-    if (section.current) link.setAttribute('aria-current', 'page');
-    link.addEventListener('click', (event) => event.preventDefault());
-    link.append(icon(section.icon, 'side-nav__icon'), navLabel(section.label));
+    link.dataset.page = section.id;
+    if (section.id === page) link.setAttribute('aria-current', 'page');
+    link.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1) return;
+      event.preventDefault();
+      if (section.id !== page) context?.onNavigate?.(section.id);
+    });
+    const mark = section.version ? element('span', 'side-nav__icon side-nav__version', section.version) : icon(section.icon, 'side-nav__icon');
+    if (section.version) mark.setAttribute('aria-hidden', 'true');
+    link.append(mark, navLabel(section.label));
     item.append(link);
     list.append(item);
   }

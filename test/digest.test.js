@@ -1,0 +1,57 @@
+/** J-151–J-153: расчёт VOC-дайджеста — месяц, недели, группы ДКО, стабильность, детализация. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { buildDigest, buildTopic, defaultMonth, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/digest.js';
+import { rating } from './helpers/ratings.js';
+
+const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
+
+test('J-153 weeks SHOULD fully cover the month from Monday to Sunday', () => {
+  assert.deepEqual(monthWeeks('2026-05'), { from: '2026-04-27', to: '2026-05-31' }, 'май 2026: с пн 27.04 по вс 31.05');
+  assert.deepEqual(monthWeeks('2026-06'), { from: '2026-06-01', to: '2026-07-05' }, '1 июня — понедельник');
+  assert.equal(shiftMonth('2026-01', -1), '2025-12');
+});
+
+test('J-151 the default month SHOULD be the last complete one', () => {
+  const rows = [fact('2026-04-10', 5), fact('2026-05-31', 5), fact('2026-06-03', 5)];
+  assert.deepEqual(monthsOf(rows), ['2026-04', '2026-05', '2026-06']);
+  assert.equal(defaultMonth(rows), '2026-05', 'июнь не закончен');
+  assert.equal(defaultMonth([...rows, fact('2026-06-30', 5)]), '2026-06', 'данные до конца месяца — месяц полный');
+});
+
+test('J-153 DKO groups SHOULD skip «Прочее» and keep the most frequent categories inside each group', () => {
+  const dko = (date, mark, category, group) => fact(date, mark, { dko_category: category, category_group: group, has_feedback: true });
+  const rows = [
+    ...Array.from({ length: 5 }, () => dko('2026-05-05', 4, 'Частая', 'Группа А')),
+    dko('2026-05-05', 1, 'Редкая, но тяжёлая', 'Группа А'),
+    dko('2026-05-05', 1, 'Другое', 'Прочее'),
+    fact('2026-05-06', 5),
+  ];
+  const digest = buildDigest({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
+  assert.deepEqual(digest.groups.map(({ name }) => name), ['Группа А'], '«Прочее» не показывается');
+  assert.deepEqual(digest.groups[0].categories.map(({ name }) => name), ['Частая', 'Редкая, но тяжёлая'], 'по числу жалоб, а не по доле');
+  const [category] = digest.groups[0].categories;
+  assert.ok(category.damages.at(-1) < 0, 'урон — со знаком минус');
+  assert.equal(digest.segments[0].weekly.length, 5, 'пять недель мая');
+});
+
+test('J-151 stability damage SHOULD use only the cross group «Сбои / тех. проблемы»', () => {
+  const dko = (mark, cross) => fact('2026-05-05', mark, { dko_category: 'Категория', category_group: 'Группа', ...(cross ? { category_cross: cross } : {}) });
+  const rows = [dko(1, 'Сбои / тех. проблемы'), dko(3, null), fact('2026-05-05', 5)];
+  const damage = stabilityDamage(rows, null);
+  assert.ok(damage < 0);
+  assert.equal(stabilityDamage([dko(3, null), fact('2026-05-05', 5)], null), -0, 'без сбоев урона нет');
+});
+
+test('J-151 topic SHOULD give the category share by month and its problems with complaint counts', () => {
+  const rows = [
+    fact('2026-05-05', 2, { dko_category: 'Реклама', category_group: 'Г', problem: 'Баннеры' }),
+    fact('2026-05-06', 1, { dko_category: 'Реклама', category_group: 'Г', problem: 'Баннеры' }),
+    fact('2026-05-07', 5),
+  ];
+  const topic = buildTopic({ rows, month: '2026-05', reference: null, topic: 'Реклама' });
+  assert.deepEqual(topic.problems, [{ name: 'Баннеры', counts: [0, 0, 2] }]);
+  assert.deepEqual(topic.totals, [0, 0, 2]);
+  assert.equal(topic.shares.at(-1).share, 1);
+});

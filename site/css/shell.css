@@ -147,6 +147,29 @@ body {
   height: var(--icon-size);
 }
 
+/* J-151: страница — та же колонка с зазором секций, что у .page: обёртка не склеивает строки карточек */
+.page-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-section);
+  min-width: 0;
+}
+
+/* J-151: скрытая страница не видна, даже если её контейнер задаёт свой display (у дайджеста — flex) */
+.page-view[hidden] {
+  display: none;
+}
+
+/* J-151: значок главной — текст «1.0» в квадрате иконки, тем же цветом, что иконки пунктов */
+.side-nav__version {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: var(--icon-size);
+  font: var(--type-caption-strong);
+}
+
 .side-nav__list {
   display: flex;
   flex-direction: column;

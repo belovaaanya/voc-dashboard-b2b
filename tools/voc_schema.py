@@ -66,6 +66,8 @@ COLUMN_NAMES = {name.casefold(): name for name in RATING_COLUMNS + [ROLE_COLUMN]
 COLUMN_NAMES.update({alias.casefold(): name for name, alias in RATING_ALIASES.items()})
 COLUMN_NAMES["тип проблемы"] = "problem_type"
 COLUMN_NAMES.update({name: name for name in ("oslk_negative_category", "oslk_categorygroup")})
+# J-151: перекрёстная группа ДКО («Сбои / тех. проблемы», «Сashback»…) — необязательна, для «ДКО: стабильность» дайджеста
+COLUMN_NAMES.update({"categorygroup_cross_name": "categorygroup_cross_name"})
 CHANNEL_ALIASES = {
     "ЮЛ: Мобильное приложение (АБМ)": "АБМ", "ЮЛ: Интернет-банк": "НИБ",
 }
@@ -166,6 +168,8 @@ class Rating:
     problem_type: str | None
     problem: str | None
     category_group: str | None = None
+    # J-151: перекрёстная группа ДКО; «Не применимо» — пусто
+    category_cross: str | None = None
     category: str | None = None
     device_os: str | None = None
     app_version: str | None = None
@@ -726,6 +730,12 @@ def _dko_category(cells):
     return as_text(cells.get("categoryname_main_name"))
 
 
+def _cross_group(value):
+    """J-151: «Не применимо» — не группа, а отсутствие пересечения."""
+    text = as_text(value)
+    return None if not text or " ".join(text.split()).casefold() == "не применимо" else text
+
+
 def _read_ratings(sheet, positions):
     for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
         if row is None or all(cell is None for cell in row):
@@ -747,6 +757,7 @@ def _read_ratings(sheet, positions):
             problem_type=as_text(cells["problem_type"]),
             problem=as_text(cells["problem"]),
             category_group=as_text(cells.get("categorygroup_main_name")),
+            category_cross=_cross_group(cells.get("categorygroup_cross_name")),
             category=as_text(cells.get("categoryname_main_name")),
             device_os=as_device_os(cells.get("device_os")),
             app_version=as_text(cells.get("app_os_version")),
