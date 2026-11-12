@@ -1,5 +1,6 @@
 import { EMPTY, stateText } from '../shell/block.js';
-import { antidriverSheets, downloadAction, exportFileName } from '../core/export.js';
+import { antidriverSheets, exportFileName } from '../core/export.js';
+import { downloadAction } from '../ui/download.js';
 import {
   buildHeatmap,
   HIGHLIGHT_DAMAGE,
@@ -21,7 +22,7 @@ import { DIMENSIONS, osName } from '../core/dimensions.js';
 import { element, withOverflowTitle } from '../ui/dom.js';
 import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
 import { focusChip } from '../components/focus-chip.js';
-import { focusedContext } from '../core/focus.js';
+import { focusedContext } from '../state/focus.js';
 import { planForSlice } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';

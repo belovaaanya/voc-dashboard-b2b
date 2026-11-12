@@ -6,7 +6,8 @@ import { icon } from '../ui/icons.js';
 import { formatCount, formatDate, formatImpact, formatVoc } from '../core/format.js';
 import { closeHoverTooltip, hoverTooltip } from '../components/hover-tooltip.js';
 import { roundImpact } from '../core/round.js';
-import { buildConclusionPayload, conclusionFactors, conclusionKey, isConclusion, llm } from '../io/llm-conclusion.js';
+import { conclusionFactors, conclusionKey, isConclusion } from '../core/conclusion-payload.js';
+import { buildConclusionPayload, llm } from '../io/llm-conclusion.js';
 
 
 function directionIcon(name) {

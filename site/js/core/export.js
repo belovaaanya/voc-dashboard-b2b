@@ -5,9 +5,7 @@ import { formatDate, formatDateRange, formatInterval } from './format.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN, planStatus } from './plan.js';
 import { roundImpact, roundShare, roundVoc } from './round.js';
 import { SCALE_OPTIONS } from './timeseries.js';
-import { downloadXlsx, safeFileName } from './xlsx.js';
-
-export const DOWNLOAD_LABEL = 'Скачать Excel';
+import { safeFileName } from './xlsx.js';
 
 const scaleLabel = (scale) => SCALE_OPTIONS.find(({ value }) => value === scale)?.label ?? scale;
 
@@ -94,13 +92,4 @@ export function antidriverSheets(context, heatmap, { cut, cutKey, scale, rowTitl
 export function exportFileName(block, context) {
   const { from, to } = context.period;
   return safeFileName(`${block} ${context.label(CHANNEL_DIMENSION, context.state.channel)} ${from} — ${to}`);
-}
-
-export function downloadAction(fileName, sheets) {
-  return {
-    id: 'download',
-    label: DOWNLOAD_LABEL,
-    icon: 'download',
-    onClick: () => downloadXlsx(fileName(), sheets()),
-  };
 }

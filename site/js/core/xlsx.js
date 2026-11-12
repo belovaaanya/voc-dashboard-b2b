@@ -1,4 +1,3 @@
-const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -10,7 +9,6 @@ const MIN_WIDTH = 8;
 const MAX_WIDTH = 60;
 const MAX_SHEET_NAME = 31;
 const FALLBACK_SHEET_NAME = 'Лист1';
-const REVOKE_DELAY_MS = 30_000;
 
 const ILLEGAL_XML = /[^\t\n\r -퟿-�\u{10000}-\u{10FFFF}]/gu;
 const XML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
@@ -165,18 +163,4 @@ export function safeFileName(text) {
     .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_')
     .trim()
     .slice(0, 120);
-}
-
-export function downloadXlsx(fileName, sheets, doc = document) {
-  const blob = new Blob([buildXlsx(sheets)], { type: XLSX_MIME });
-  const url = URL.createObjectURL(blob);
-  const link = doc.createElement('a');
-  link.href = url;
-  link.download = /\.xlsx$/i.test(fileName) ? fileName : `${fileName}.xlsx`;
-  link.style.display = 'none';
-  doc.body.append(link);
-  link.click();
-  link.remove();
-  /* Safari и Firefox читают Blob после click асинхронно: ранний отзыв URL срывает скачивание */
-  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }

@@ -12,7 +12,8 @@ import { tableValue } from '../site/js/core/anomalies.js';
 installFakeDocument();
 const { renderConclusion, LLM_FALLBACK_NOTE, LLM_FALLBACK_LABEL } = await import('../site/js/blocks/conclusion.js');
 const { insightsOf } = await import('../site/js/state/event-analysis.js');
-const { LLM_ENDPOINT, LLM_TIMEOUT_MS, anomalyForLlm, buildConclusionPayload, createLlmClient, isConclusion } = await import('../site/js/io/llm-conclusion.js');
+const { LLM_ENDPOINT, LLM_TIMEOUT_MS, buildConclusionPayload, createLlmClient } = await import('../site/js/io/llm-conclusion.js');
+const { anomalyForLlm, isConclusion } = await import('../site/js/core/conclusion-payload.js');
 
 const CLIENT_TEXT = 'CLIENT-COMMENT-SENTINEL';
 const AGENT_TEXT = 'AGENT-COMMENT-SENTINEL';
@@ -347,4 +348,37 @@ test('J-12 unlabelled factor metadata uses its displayed label', () => {
   assert.equal(payload.antidrivers[0].name,'Не размечено');
   assert.equal(payload.antidrivers[0].ratings,1);
   assert.equal(payload.antidrivers[0].voc,1);
+});
+
+test('J-180 shared in-flight request SHOULD survive one caller aborting and stop only when every caller aborts', async () => {
+  const posts = [];
+  const { impl } = fakeFetch((url, options) => {
+    if (!options.method) return { body: { available: true } };
+    return new Promise((done, fail) => {
+      posts.push({ signal: options.signal, done: () => done({ body: ANSWER }) });
+      options.signal.addEventListener('abort', () => fail(new Error('aborted')));
+    });
+  });
+  const client = createLlmClient(impl);
+  const first = new AbortController();
+  const a = client.fetchConclusion({ a: 1 }, { signal: first.signal });
+  const b = client.fetchConclusion({ a: 1 }, { signal: new AbortController().signal });
+  await new Promise(done => setTimeout(done, 10));
+  assert.equal(posts.length, 1, 'one paid request for one payload');
+  first.abort();
+  await assert.rejects(a, /abort/);
+  assert.equal(posts[0].signal.aborted, false, 'the other caller still waits for the answer');
+  posts[0].done();
+  assert.deepEqual(await b, ANSWER);
+
+  const left = new AbortController();
+  const right = new AbortController();
+  const c = client.fetchConclusion({ a: 2 }, { signal: left.signal });
+  const d = client.fetchConclusion({ a: 2 }, { signal: right.signal });
+  await new Promise(done => setTimeout(done, 10));
+  left.abort();
+  right.abort();
+  await assert.rejects(c, /abort/);
+  await assert.rejects(d, /abort/);
+  assert.equal(posts[1].signal.aborted, true, 'positive control: the last abort cancels the paid request');
 });

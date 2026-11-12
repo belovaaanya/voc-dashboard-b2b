@@ -138,7 +138,7 @@ test('PERF-8 every block that reads context.verbatim SHOULD be re-rendered when 
 });
 
 test('PERF-9 conclusion factors SHOULD accept a missing previous slice and reuse one result per slice pair', async () => {
-  const { conclusionFactors } = await import('../site/js/io/llm-conclusion.js');
+  const { conclusionFactors } = await import('../site/js/core/conclusion-payload.js');
   const slice = [rating({ mark: 4 })];
   const previousSlice = [rating({ mark: 5 })];
   const label = createLabels(null);

@@ -3,7 +3,7 @@
  * через `context.select`, не меняя global period в шапке.
  */
 
-import { anomalyWindow, earliestDate, isWorkingDay } from './anomalies.js';
+import { anomalyWindow, earliestDate, isWorkingDay } from '../core/anomalies.js';
 
 /** Выбранный день сравнивается с окном своего коридора, как строка «Календаря событий» (`D-50`). */
 export function focusedContext(context) {

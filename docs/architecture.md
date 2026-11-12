@@ -51,10 +51,10 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 
 | Слой | Что лежит | Вправе импортировать |
 | --- | --- | --- |
-| `core/` | расчёты ([calc-core](calc-core.md)), `format.js` (`D-20`), справочники измерений и подписей, сборка `xlsx` | только `core/` |
-| `state/` | `url-state`, `selection`, `controls`, выбор дней и событий, `event-analysis` — события среза с кэшем | `core/` |
-| `io/` | `loader` — единственный модуль, который ходит за данными; `llm-conclusion`; `desktop` | `core/`, `state/` |
-| `ui/` | `dom`, `icons`, `popover`, `motion` | `core/` |
+| `core/` | расчёты ([calc-core](calc-core.md)), `format.js` (`D-20`), `dates.js` — разбор и сдвиг ISO-дат, справочники измерений и подписей, листы и сборка `xlsx`, вход LLM `conclusion-payload` | только `core/` |
+| `state/` | `url-state`, `selection`, `controls`, выбор дней и событий, `focus` — срез выбранной даты, `event-analysis` — события среза с кэшем | `core/` |
+| `io/` | `loader` — единственный модуль, который ходит за данными; `llm-conclusion` — запрос к LLM; `desktop` | `core/`, `state/` |
+| `ui/` | `dom`, `icons`, `popover`, `motion`, `download` — скачивание `xlsx` | `core/` |
 | `components/` | виджеты без знания о блоках | `core/`, `state/`, `ui/` |
 | `shell/` | `block` (карточка и служебные состояния), `header`, `side-nav`, `theme`, `data-import`, `feedback`, `app-update` | всё ниже, кроме `blocks/` |
 | `blocks/` | блоки дашборда; `metric-card` — общая карточка метрик | всё ниже |

@@ -31,9 +31,9 @@ test('SUM-5 renderer SHOULD use shared period contribution and actual comparison
   const source = read('site/js/blocks/conclusion.js');
   /* Проекция по триггерам — одна на LLM-payload и расчётный вывод */
   assert.match(source, /conclusionGroups\(conclusionFactors\(context\)\)/);
-  assert.match(read('site/js/io/llm-conclusion.js'), /conclusionFactors[\s\S]*TRIGGER\.values[\s\S]*export function buildConclusionPayload/);
+  assert.match(read('site/js/core/conclusion-payload.js'), /conclusionFactors[\s\S]*TRIGGER\.values[\s\S]*export function conclusionPayload[\s\S]*conclusionFactors\(context\)/);
   assert.match(source, /formatImpact/);
-  assert.match(read('site/js/io/llm-conclusion.js'), /function conclusionFactors\(\{ slice, previousSlice, reference, label \}\)[\s\S]*periodFactors\(previous, slice, .*, label\)/);
+  assert.match(read('site/js/core/conclusion-payload.js'), /function conclusionFactors\(\{ slice, previousSlice, reference, label \}\)[\s\S]*periodFactors\(previous, slice, .*, label\)/);
   assert.doesNotMatch(source, /insightsOf|damageOf/);
   assert.doesNotMatch(source, /\.filter\(|\.reduce\(|\.mark\b|toFixed|Intl\.|toLocaleString/);
   assert.doesNotMatch(source, /АЗОН|Лояльност|Выписк|Платеж/);
