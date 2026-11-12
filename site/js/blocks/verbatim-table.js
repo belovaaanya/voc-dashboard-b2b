@@ -274,6 +274,7 @@ export function renderVerbatimTable(block, context) {
   const wrap = element('div', 'verbatim-detail');
   const bar = element('div', 'verbatim-detail__bar');
   const status = element('p', 'verbatim-detail__status');
+  status.setAttribute('tabindex', '-1');
   const reset = element('button', 'verbatim-detail__reset', 'Сбросить фильтры');
   reset.type = 'button';
   bar.append(status, reset);
@@ -326,9 +327,11 @@ export function renderVerbatimTable(block, context) {
     paint();
     input.focus();
   });
+  /* Последняя порция прячет кнопку под фокусом: фокус — на счётчик строк, как у антидрайверов, а не в начало страницы */
   more.addEventListener('click', () => {
     shown += PAGE_SIZE;
     paint();
+    if (more.hidden) status.focus();
   });
   scroll.append(table);
   /* Горизонтальная прокрутка уводит заголовок из-под открытого popover — он закрывается */

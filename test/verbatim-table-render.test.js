@@ -164,3 +164,17 @@ test('D-57 popover не выходит за карточку и окно', () =>
   assert.equal(popoverOffset(rect(1000, 60), host, 280, 900).x, 520, 'окно уже карточки');
   assert.equal(popoverOffset(rect(1000, 60), host, 0, 2000).x, 900, 'positive control: без ширины panel прижатия нет');
 });
+
+test('J-181 «Показать ещё» на последней порции прячется — фокус переходит на счётчик строк, а не в начало страницы', () => {
+  const many = Array.from({ length: 25 }, (_, index) => rating({ voc_ccode: `M${index}`, segment: 'СБ', operations: ['Вход'] }));
+  const texts = { items: Object.fromEntries(many.map(({ voc_ccode: id }) => [id, { client_comment: 'Текст.' }])) };
+  const view = render(many, reference, { verbatim: { status: 'ready', data: texts } });
+  const more = view.content.querySelector('.verbatim-detail__more');
+  const status = view.content.querySelector('.verbatim-detail__status');
+  assert.equal(more.hidden, false, 'positive control: 25 строк — больше одной порции');
+  more.focus();
+  more.dispatch('click');
+  assert.equal(more.hidden, true);
+  assert.equal(document.activeElement, status);
+  assert.equal(status.getAttribute('tabindex'), '-1', 'счётчик принимает фокус, но не встаёт в порядок Tab');
+});
