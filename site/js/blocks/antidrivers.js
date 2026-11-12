@@ -15,7 +15,6 @@ import {
   splitVersionKey,
   versionRowKey,
   VERSION_CUT,
-  versionOs,
   versionOsChoices,
 } from '../core/antidrivers.js';
 import { normalizeDriver } from '../state/driver-pick.js';
@@ -25,6 +24,7 @@ import { element, withOverflowTitle } from '../ui/dom.js';
 import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
 import { focusChip } from '../components/focus-chip.js';
 import { focusedContext } from '../state/focus.js';
+import { withFilter } from '../state/url-state.js';
 import { planFor } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
@@ -628,7 +628,9 @@ export function renderAntidrivers(block, context) {
     платформ независимы, и знаменатель другой платформы их бы смешал. Остальные разрезы — одна секция без заголовка
   */
   const parts = (isVersion ? found : [null]).map((os) => {
-    const slice = os ? viewContext.slice.filter((row) => versionOs(row) === os) : viewContext.slice;
+    const slice = os
+      ? context.select({ from: viewContext.period.from, to: viewContext.period.to, filters: withFilter(context.state.filters, 'os', [osName(os)]) }).rows
+      : viewContext.slice;
     const ranked = frequentElements(slice, project, viewContext.label, dimension.key);
     return {
       key: os ?? '',
