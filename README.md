@@ -193,9 +193,11 @@ python3 app/voc_desktop.py --browser   # то же приложение в бр�
 
 Опубликовано: **https://belovaaanya.github.io/voc-dashboard-b2b/**
 
-Содержимое `site/` публикуется при push в `main` —
+Содержимое `site/` публикуется при push в `main`, если зелёные `check` и `guards`
+и в репозитории задана переменная `PAGES_ENABLED` со значением `true` —
 [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml),
-source в настройках Pages — GitHub Actions.
+source в настройках Pages — GitHub Actions. Без переменной job `build` и `deploy`
+пропускаются, а `check` и `guards` идут на каждом pull request и push.
 
 Репозиторий публичный: на бесплатном плане Pages для private-репозитория
 недоступен, а публикация страницы была нужна.

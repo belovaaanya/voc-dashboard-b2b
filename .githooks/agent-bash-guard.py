@@ -13,9 +13,12 @@ import sys
 
 SAFE_HOOKS_PATH = ".githooks"
 SEPARATORS = set(";&|()<>\n")
-WRAPPERS = {"env", "command", "exec", "sudo", "nohup", "time", "nice", "builtin", "xargs"}
+WRAPPERS = {"env", "command", "exec", "sudo", "nohup", "time", "nice", "builtin", "xargs", "timeout", "stdbuf", "watch"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 GIT_VALUE_OPTIONS = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
+CONFIG_PAIR_OPTIONS = {"-c", "--config-env"}
+MUTATING_CONFIG_FLAGS = {"--unset", "--unset-all", "--replace-all", "--add", "-e", "--edit",
+                         "--remove-section", "--rename-section"}
 READ_FLAGS = {"--get", "--get-all", "--get-regexp", "--list", "-l"}
 UNSAFE_SCOPES = {"--global", "--system", "--file", "-f", "--blob"}
 # опции git commit, чьё значение — текст или путь: во флаги не разбирается
@@ -40,7 +43,10 @@ def segments(command):
             else:
                 current.append(token)
     except ValueError:
-        yield command.split()
+        # незакрытая кавычка (heredoc, $'…'): проверяется каждый кусок между разделителями
+        for piece in re.split(r"[;&|\n]", command):
+            if piece.split():
+                yield piece.split()
         return
     if current:
         yield current
@@ -96,12 +102,18 @@ def hooks_path_reason(settings, pairs):
     """settings — аргументы git config или пары `ключ=значение` из `git -c`."""
     if not any("hookspath" in s.lower() for s in settings):
         return None
+    if pairs:
+        own = [s.partition("=")[2] for s in settings if "hookspath" in s.lower()]
+        return None if all(v == SAFE_HOOKS_PATH for v in own) else "смена core.hooksPath отключает pre-commit"
     if READ_FLAGS & set(settings):
         return None
     if UNSAFE_SCOPES & set(settings):
         return "смена core.hooksPath вне репозитория отключает pre-commit"
-    values = [s.split("=", 1)[-1] if pairs else s for s in settings]
-    if values and values[-1] == SAFE_HOOKS_PATH:
+    positional = [s for s in settings if not s.startswith("-")]
+    if not (MUTATING_CONFIG_FLAGS & set(settings)):
+        if len(positional) == 1 or positional[:1] == ["get"]:
+            return None
+    if positional and positional[-1] == SAFE_HOOKS_PATH and not (MUTATING_CONFIG_FLAGS & set(settings)):
         return None
     return "смена core.hooksPath отключает pre-commit"
 
@@ -109,7 +121,10 @@ def hooks_path_reason(settings, pairs):
 def git_reasons(words):
     options, i = [], 1
     while i < len(words) and words[i].startswith("-"):
-        if words[i] in GIT_VALUE_OPTIONS and i + 1 < len(words):
+        if words[i].startswith("--config-env="):
+            options.append(("--config-env", words[i].split("=", 1)[1]))
+            i += 1
+        elif words[i] in GIT_VALUE_OPTIONS and i + 1 < len(words):
             options.append((words[i], words[i + 1]))
             i += 2
         else:
@@ -119,7 +134,7 @@ def git_reasons(words):
     args = words[i + 1:]
     found = []
 
-    config_pairs = [value for flag, value in options if flag == "-c" and value]
+    config_pairs = [value for flag, value in options if flag in CONFIG_PAIR_OPTIONS and value]
     if any(value.lower().startswith("alias.") for value in config_pairs):
         found.append("алиас git скрывает флаги от проверки")
     reason = hooks_path_reason(config_pairs, pairs=True)
@@ -166,9 +181,11 @@ def segment_reasons(words):
         name = token.split("=", 1)[0]
         if is_assignment(token) and (name == "ALLOW_XLSX_COMMIT" or name.startswith("GIT_CONFIG")):
             found.append(f"{name} обходит guard выгрузок или конфиг хуков")
+    words = [w.lstrip("`") for w in words]
     i = 0
     while i < len(words) and (is_assignment(words[i]) or os.path.basename(words[i]) in WRAPPERS
-                              or (i > 0 and words[i].startswith("-"))):
+                              or (i > 0 and (words[i].startswith("-")
+                                             or re.fullmatch(r"\d+[smhd]?", words[i])))):
         i += 1
     rest = words[i:]
     if not rest:

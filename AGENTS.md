@@ -54,8 +54,7 @@ Job `check` workflow `deploy-pages.yml` на каждом pull request и push �
 `[no-doc]` ставится только в сообщении коммита: описание pull request не
 считается, после merge-коммита в `main` его нет. Pages публикуется только из
 `main`, только после зелёных `check` и `guards` и только если переменная репозитория
-`PAGES_ENABLED` равна `true` (пока Pages выключен, `build` и `deploy` пропускаются). Новая проверка добавляется
-сюда и в `check`.
+`PAGES_ENABLED` равна `true`. Новая проверка добавляется сюда и в `check`.
 
 Правка расчётов или `main.js` — замер `node tools/perf_bench.mjs` до и после
 ([ui-shell — Скорость](docs/ui-shell.md#скорость)).
@@ -156,7 +155,8 @@ Identity задана **локально в репозитории** (`Anna Belo
 (CSV, `data/local/`, `site/data/`, книги кроме синтетики — по путям и размерам),
 `node --test` и быстрые Python-тесты. Упавший хук чинить, а не обходить:
 `--no-verify`, `-n`, `git add -f` и смену `core.hooksPath` хук агента из
-`.claude/settings.json` запрещает, `ALLOW_XLSX_COMMIT` больше нет.
+`.claude/settings.json` запрещает, `ALLOW_XLSX_COMMIT` больше нет. Хук агента смотрит только команды Bash: правку
+хуков через Edit/Write, `git rm` и перенаправление вывода в них он не ловит.
 
 ## Правила
 

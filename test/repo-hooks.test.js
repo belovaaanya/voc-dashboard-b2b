@@ -70,6 +70,15 @@ test('J-179 agent guard SHOULD deny commands that bypass hooks or the data guard
     'git -c alias.ci=commit commit -m x',
     'chmod -x .githooks/pre-commit',
     'rm .githooks/pre-commit',
+    "echo $'it\\'s'; git commit --no-verify -m x",
+    "cat <<EOF\n'\nEOF\ngit commit --no-verify -m x",
+    'timeout 5 git commit -n -m x',
+    'nice -n 5 git commit --no-verify -m x',
+    '`git commit -n -m x`',
+    'watch git add -f data/local/a',
+    'git --config-env=core.hooksPath=HOOKS commit -m x',
+    'git -c core.hooksPath=.githooks -c core.hooksPath=/dev/null commit -m x',
+    'git config --unset-all core.hooksPath',
   ]) assert.equal(guard(command), 2, command);
 });
 
@@ -89,6 +98,10 @@ test('J-179 agent guard SHOULD allow ordinary commands that only mention a bypas
     'git config --worktree core.hooksPath .githooks',
     'git -c core.hooksPath=.githooks commit -m x',
     'chmod +x .githooks/pre-commit',
+    'git config core.hooksPath',
+    'git config get core.hooksPath',
+    'nice -n 5 git status',
+    'timeout 5 git log -1',
     'node --test',
   ]) assert.equal(guard(command), 0, command);
 });
@@ -113,6 +126,7 @@ test('J-179 check_repo_data SHOULD pass the synthetic book and fail each leak pa
   const planted = [
     'data/x.csv', 'data/local/a', 'site/data/a.json', 'data/copy.xlsx', 'report.CSV',
     'data/export.json', 'data/dump.zip', 'tools/a.xlsb', 'tools/a.ods', 'docs/a.tsv', 'docs/a.parquet', 'docs/a.zip',
+    'docs/a.7z', 'docs/a.gz', 'docs/a.tar', 'docs/a.rar',
   ];
   const clean = sandboxRepo();
   try {
@@ -163,7 +177,8 @@ test('J-179 check_repo_data SHOULD scan a history range and commits absent from 
     assert.equal(rangeStatus('--tree'), 0, 'дерево чистое');
     assert.equal(rangeStatus('--range', `${base}..${head}`), 1, 'утечка осталась в истории диапазона');
     git('update-ref', 'refs/remotes/origin/main', head);
-    assert.equal(rangeStatus('--new-commits', head), 1, 'origin/main сам не считается «другой веткой»');
+    git('update-ref', 'refs/remotes/origin/HEAD', head);
+    assert.equal(rangeStatus('--new-commits', head), 1, 'origin/main и origin/HEAD сами не считаются «другой веткой»');
     git('update-ref', 'refs/remotes/origin/other', head);
     assert.equal(rangeStatus('--new-commits', head), 0, 'коммиты уже есть в другой ветке');
   } finally { rmSync(repo.dir, { recursive: true, force: true }); }

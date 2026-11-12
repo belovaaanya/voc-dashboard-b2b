@@ -22,7 +22,7 @@ FORBIDDEN_DIRS = {
     "data/local/": "каталог реальных выгрузок",
     "site/data/": "артефакт сборки",
 }
-TABLE_SUFFIXES = (".csv", ".tsv", ".xls", ".xlsx", ".xlsm", ".xlsb", ".ods", ".parquet", ".zip")
+TABLE_SUFFIXES = (".csv", ".tsv", ".xls", ".xlsx", ".xlsm", ".xlsb", ".ods", ".parquet", ".zip", ".7z", ".gz", ".tar", ".rar")
 MAX_BLOB_BYTES = 5_000_000
 
 
@@ -118,7 +118,7 @@ def main(argv=None):
     elif args.range:
         entries = log_entries(args.range)
     else:
-        entries = log_entries(args.new_commits, "--not", "--exclude=origin/main",
+        entries = log_entries(args.new_commits, "--not", "--exclude=origin/main", "--exclude=origin/HEAD",
                               "--remotes=origin")
 
     found = find_violations(entries)
