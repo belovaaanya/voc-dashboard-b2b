@@ -42,7 +42,6 @@ export function daysBetween(from, to) {
   return Math.round((timeOf(to) - timeOf(from)) / MS_PER_DAY);
 }
 
-/** Число дней включительного диапазона. */
 export function dayCount({ from, to }) {
   return daysBetween(from, to) + 1;
 }

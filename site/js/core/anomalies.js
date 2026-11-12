@@ -261,7 +261,6 @@ export function markSample(marks) {
 /** Событие на разрезе, где за период меньше стольких оценок, не показывается (R-25). */
 export const MIN_EVENT_RATINGS = 100;
 
-/** Оценки каждого ключа разреза по дням, с отсортированными датами. */
 function daySlices(rows, project, reference) {
   const slices = new Map();
   for (const row of rows) {
@@ -275,7 +274,6 @@ function daySlices(rows, project, reference) {
   return new Map([...slices].map(([key, days]) => [key, { days, dates: [...days.keys()].sort(), vocByDay: new Map() }]));
 }
 
-/** Число разных `VOC_CCODE` разреза внутри периода. */
 function periodRatingsIn({ days, dates }, period) {
   const codes = new Set();
   for (const date of dates) {
