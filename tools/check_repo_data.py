@@ -5,22 +5,25 @@
   --staged         файлы индекса, добавленные или изменённые в коммите (pre-commit);
   --tree           все файлы индекса — в CI это всё дерево checkout;
   --range A..B     каждый файл, добавленный или изменённый в коммитах диапазона:
-                   выгрузка, удалённая следующим коммитом, всё равно осталась в истории.
+                   выгрузка, удалённая следующим коммитом, всё равно осталась в истории;
+  --new-commits R  то же для коммитов R, которых нет в других ветках origin (force-push).
 
 Код выхода 1 и список «путь — причина», если что-то нарушает правило data-model §8.
 """
 import argparse
+import posixpath
 import subprocess
 import sys
 
-SYNTHETIC_BOOKS = {"data/voc-dashboard.xlsx"}
-# Синтетика весит ~1,5 МБ; книга крупнее похожа на реальную выгрузку.
-MAX_BOOK_BYTES = 5_000_000
-BOOK_SUFFIXES = (".xlsx", ".xlsm", ".xls")
+# в data/ лежит только перечисленное: всё остальное (json, архив, любая выгрузка) — отказ
+ALLOWED_DATA = {"data/voc-dashboard.xlsx"}
+DATA_DIR = "data/"
 FORBIDDEN_DIRS = {
     "data/local/": "каталог реальных выгрузок",
     "site/data/": "артефакт сборки",
 }
+TABLE_SUFFIXES = (".csv", ".tsv", ".xls", ".xlsx", ".xlsm", ".xlsb", ".ods", ".parquet", ".zip")
+MAX_BLOB_BYTES = 5_000_000
 
 
 def git(*args):
@@ -61,10 +64,10 @@ def staged_entries():
     return index_entries({n.decode() for n in names.split(b"\0") if n})
 
 
-def range_entries(spec):
+def log_entries(*revs):
     # --raw -z: «:old new oldsha newsha status\0path\0» на каждый файл каждого коммита
     raw = git("log", "--raw", "-z", "--no-abbrev", "--no-renames",
-              "--diff-filter=ACM", "--format=", spec).split(b"\0")
+              "--diff-filter=ACM", "--format=", *revs).split(b"\0")
     entries, i = [], 0
     while i < len(raw):
         head = raw[i].strip(b"\n")
@@ -77,17 +80,15 @@ def range_entries(spec):
 
 
 def violation(path, size):
-    lower = path.lower()
     for prefix, reason in FORBIDDEN_DIRS.items():
         if path.startswith(prefix):
             return reason
-    if lower.endswith(".csv"):
-        return "CSV — формат реальных выгрузок, в git их нет"
-    if lower.endswith(BOOK_SUFFIXES):
-        if path not in SYNTHETIC_BOOKS:
-            return "книга вне пути синтетики " + ", ".join(sorted(SYNTHETIC_BOOKS))
-        if size > MAX_BOOK_BYTES:
-            return f"{size} байт, больше {MAX_BOOK_BYTES}"
+    if size > MAX_BLOB_BYTES:
+        return f"{size} байт, больше порога {MAX_BLOB_BYTES}"
+    if path.startswith(DATA_DIR) and path not in ALLOWED_DATA:
+        return "в data/ допустима только синтетика " + ", ".join(sorted(ALLOWED_DATA))
+    if path not in ALLOWED_DATA and posixpath.basename(path).lower().endswith(TABLE_SUFFIXES):
+        return "таблица или архив вне пути синтетики " + ", ".join(sorted(ALLOWED_DATA))
     return None
 
 
@@ -107,14 +108,18 @@ def main(argv=None):
     mode.add_argument("--staged", action="store_true")
     mode.add_argument("--tree", action="store_true")
     mode.add_argument("--range", metavar="A..B")
+    mode.add_argument("--new-commits", metavar="REV")
     args = parser.parse_args(argv)
 
     if args.staged:
         entries = staged_entries()
     elif args.tree:
         entries = index_entries()
+    elif args.range:
+        entries = log_entries(args.range)
     else:
-        entries = range_entries(args.range)
+        entries = log_entries(args.new_commits, "--not", "--exclude=origin/main",
+                              "--remotes=origin")
 
     found = find_violations(entries)
     if not found:

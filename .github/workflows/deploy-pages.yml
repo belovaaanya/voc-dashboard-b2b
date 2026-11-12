@@ -1,7 +1,6 @@
 name: Deploy to GitHub Pages
 
-# Каждый pull request и push в main проходит все проверки AGENTS.md; Pages
-# публикуется только из main и только если check и guards зелёные.
+# Pages публикуется только из main и только после зелёных check и guards.
 on:
   push:
     branches: [main]
@@ -50,7 +49,6 @@ jobs:
 
       - run: node --test
 
-  # Выгрузки и документация проверяются по путям: содержимое данных CI не читает.
   guards:
     runs-on: ubuntu-latest
     steps:
@@ -68,35 +66,35 @@ jobs:
           AFTER: ${{ github.sha }}
         run: |
           if [ "$EVENT" = pull_request ]; then
-            range="$PR_BASE...$PR_HEAD"
+            range="$PR_BASE..$PR_HEAD"
           elif [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             range="$BEFORE..$AFTER"
-          elif [ "$EVENT" = push ] && git cat-file -e "$AFTER^" 2>/dev/null; then
-            range="$AFTER^..$AFTER"
           else
             range=""
           fi
           echo "range=$range" >> "$GITHUB_OUTPUT"
-          echo "Диапазон: ${range:-нет, только дерево}"
+          echo "Диапазон: ${range:-нет, только дерево и новые коммиты}"
 
       - name: Выгрузки в дереве
         run: python3 tools/check_repo_data.py --tree
 
       # Выгрузка, удалённая следующим коммитом, всё равно осталась бы в истории.
       - name: Выгрузки в коммитах диапазона
-        if: steps.range.outputs.range != ''
         env:
           RANGE: ${{ steps.range.outputs.range }}
-        run: python3 tools/check_repo_data.py --range "$RANGE"
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ -n "$RANGE" ]; then
+            python3 tools/check_repo_data.py --range "$RANGE"
+          else
+            python3 tools/check_repo_data.py --new-commits "$AFTER"
+          fi
 
       - name: Документация к правкам core и blocks
         if: steps.range.outputs.range != ''
         env:
           RANGE: ${{ steps.range.outputs.range }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: |
-          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.txt"
-          python3 tools/check_docs_touch.py --range "$RANGE" --pr-body-file "$RUNNER_TEMP/pr-body.txt"
+        run: python3 tools/check_docs_touch.py --range "$RANGE"
 
   build:
     needs: [check, guards]

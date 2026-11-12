@@ -48,27 +48,47 @@ const guard = (command) => run('python3', [GUARD], {
 test('J-179 agent guard SHOULD deny commands that bypass hooks or the data guard', () => {
   for (const command of [
     'git commit --no-verify -m x',
+    'git commit --no-verif',
     'git commit -nm x',
     'git push --no-verify',
+    '/usr/bin/git commit -n -m x',
+    'zsh -c "git commit -n -m x"',
     'ALLOW_XLSX_COMMIT=1 git commit -m x',
     'git add -f site/data/a.json',
     'git add --force data/local/a',
+    'git add --forc data/local/a',
+    'git stage -f data/local/a',
     'cd repo && git add -fA .',
     'git -c core.hooksPath=/dev/null commit -m x',
+    'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m x',
+    'export GIT_CONFIG_COUNT=1',
     'git config core.hooksPath other',
+    'git config core.hooksPath "/x=.githooks"',
+    'git config --global core.hooksPath .githooks',
     'git config --unset core.hooksPath',
-    'zsh -c "git commit -n -m x"',
+    'git config alias.ci "commit -n"',
+    'git -c alias.ci=commit commit -m x',
+    'chmod -x .githooks/pre-commit',
+    'rm .githooks/pre-commit',
   ]) assert.equal(guard(command), 2, command);
 });
 
-test('J-179 agent guard SHOULD allow ordinary git commands', () => {
+test('J-179 agent guard SHOULD allow ordinary commands that only mention a bypass', () => {
   for (const command of [
     'git commit -m x',
     'git commit -am "fix -n flag"',
     'git commit -m "-n"',
+    'git commit -m "docs: never use --no-verify"',
+    'git commit -m "--no-verify"',
+    'grep -rn ALLOW_XLSX_COMMIT docs',
+    'echo "git commit -n" | wc -l',
     'git add -A',
+    'git config user.email x@y',
     'git config --get core.hooksPath',
     'git config core.hooksPath .githooks',
+    'git config --worktree core.hooksPath .githooks',
+    'git -c core.hooksPath=.githooks commit -m x',
+    'chmod +x .githooks/pre-commit',
     'node --test',
   ]) assert.equal(guard(command), 0, command);
 });
@@ -90,7 +110,10 @@ function sandboxRepo() {
 }
 
 test('J-179 check_repo_data SHOULD pass the synthetic book and fail each leak path', () => {
-  const planted = ['data/x.csv', 'data/local/a', 'site/data/a.json', 'data/copy.xlsx', 'report.CSV'];
+  const planted = [
+    'data/x.csv', 'data/local/a', 'site/data/a.json', 'data/copy.xlsx', 'report.CSV',
+    'data/export.json', 'data/dump.zip', 'tools/a.xlsb', 'tools/a.ods', 'docs/a.tsv', 'docs/a.parquet', 'docs/a.zip',
+  ];
   const clean = sandboxRepo();
   try {
     clean.put('data/voc-dashboard.xlsx');
@@ -110,11 +133,39 @@ test('J-179 check_repo_data SHOULD pass the synthetic book and fail each leak pa
   }
 });
 
-test('J-179 check_repo_data SHOULD fail an oversize synthetic book', () => {
+test('J-179 check_repo_data SHOULD fail an oversize blob anywhere and pass one under the cap', () => {
+  for (const [path, size, expected] of [
+    ['data/voc-dashboard.xlsx', 5_000_001, 1],
+    ['docs/big.png', 5_000_001, 1],
+    ['docs/big.png', 1_000_000, 0],
+  ]) {
+    const repo = sandboxRepo();
+    try {
+      repo.put(path, Buffer.alloc(size));
+      assert.equal(repo.check('--staged'), expected, `${path} ${size}`);
+    } finally { rmSync(repo.dir, { recursive: true, force: true }); }
+  }
+});
+
+test('J-179 check_repo_data SHOULD scan a history range and commits absent from other branches', () => {
   const repo = sandboxRepo();
+  const git = (...args) => run('git', ['-C', repo.dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { env: SANDBOX_ENV });
+  const rangeStatus = (...args) => run('python3', [DATA_CHECK, ...args], { cwd: repo.dir, env: SANDBOX_ENV }).status;
   try {
-    repo.put('data/voc-dashboard.xlsx', Buffer.alloc(5_000_001));
-    assert.equal(repo.check('--staged'), 1);
+    repo.put('README.md');
+    git('commit', '-q', '-m', 'base');
+    const base = git('rev-parse', 'HEAD').stdout.trim();
+    repo.put('data/leak.csv');
+    git('commit', '-q', '-m', 'leak');
+    git('rm', '-q', 'data/leak.csv');
+    git('commit', '-q', '-m', 'remove');
+    const head = git('rev-parse', 'HEAD').stdout.trim();
+    assert.equal(rangeStatus('--tree'), 0, 'дерево чистое');
+    assert.equal(rangeStatus('--range', `${base}..${head}`), 1, 'утечка осталась в истории диапазона');
+    git('update-ref', 'refs/remotes/origin/main', head);
+    assert.equal(rangeStatus('--new-commits', head), 1, 'origin/main сам не считается «другой веткой»');
+    git('update-ref', 'refs/remotes/origin/other', head);
+    assert.equal(rangeStatus('--new-commits', head), 0, 'коммиты уже есть в другой ветке');
   } finally { rmSync(repo.dir, { recursive: true, force: true }); }
 });
 
@@ -128,19 +179,12 @@ test('J-179 check_docs_touch SHOULD require docs and change-log for core and blo
     git('commit', '-q', '-m', message);
     return git('rev-parse', 'HEAD').stdout.trim();
   };
-  const check = (range, body) => {
-    const args = [DOCS_CHECK, '--range', range];
-    if (body !== undefined) {
-      writeFileSync(join(repo.dir, '.body'), body);
-      args.push('--pr-body-file', join(repo.dir, '.body'));
-    }
-    return run('python3', args, { cwd: repo.dir, env: SANDBOX_ENV }).status;
-  };
+  const check = (range) => run('python3', [DOCS_CHECK, '--range', range], { cwd: repo.dir, env: SANDBOX_ENV }).status;
   try {
     const base = commit('base', 'README.md');
     const core = commit('core', 'site/js/core/a.js');
     assert.equal(check(`${base}..${core}`), 1, 'core без документации');
-    assert.equal(check(`${base}...${core}`, 'описание [no-doc]'), 0, '[no-doc] в описании PR');
+    assert.equal(check(`${base}...${core}`), 1, 'три точки: тот же результат');
     const logOnly = commit('blocks', 'site/js/blocks/b.js', 'docs/change-log.md');
     assert.equal(check(`${core}..${logOnly}`), 1, 'только change-log');
     const full = commit('docs', 'site/js/core/a.js', 'docs/calc-core.md', 'docs/change-log.md');
@@ -149,5 +193,9 @@ test('J-179 check_docs_touch SHOULD require docs and change-log for core and blo
     assert.equal(check(`${full}..${marked}`), 0, '[no-doc] в коммите');
     const other = commit('css', 'site/css/x.css');
     assert.equal(check(`${marked}..${other}`), 0, 'вне core и blocks');
+    git('mv', 'site/js/core/a.js', 'site/js/state-a.js');
+    git('commit', '-q', '-m', 'move out of core');
+    const moved = git('rev-parse', 'HEAD').stdout.trim();
+    assert.equal(check(`${other}..${moved}`), 1, 'вынос файла из core виден без документации');
   } finally { rmSync(repo.dir, { recursive: true, force: true }); }
 });

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Правка расчётов или блоков приходит вместе с документацией (AGENTS.md, Правила).
+"""Правка расчётов или блоков приходит вместе с документацией (AGENTS.md, Проверки).
 
 Диапазон, который трогает site/js/core/ или site/js/blocks/, обязан трогать и
 docs/change-log.md, и ещё один документ в docs/. Исключение — метка [no-doc] в
-сообщении коммита диапазона или в тексте --pr-body (только для pull request).
+сообщении любого коммита диапазона: после merge-коммита в main остаются только
+сообщения коммитов, поэтому описание pull request метку не даёт.
 
-  python3 tools/check_docs_touch.py --range BASE..HEAD [--pr-body-file FILE]
+  python3 tools/check_docs_touch.py --range BASE..HEAD
 """
 import argparse
 import subprocess
@@ -20,12 +21,10 @@ def git(*args):
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
 
 
-def verdict(files, texts):
+def verdict(files, messages):
     """Пустая строка — порядок; иначе причина отказа."""
     watched = sorted(f for f in files if f.startswith(WATCHED))
-    if not watched:
-        return ""
-    if any(MARKER in text for text in texts):
+    if not watched or MARKER in messages:
         return ""
     docs = {f for f in files if f.startswith("docs/")}
     missing = []
@@ -42,17 +41,18 @@ def verdict(files, texts):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--range", required=True, metavar="BASE..HEAD")
-    parser.add_argument("--pr-body-file")
     args = parser.parse_args(argv)
 
-    files = [f for f in git("diff", "--name-only", args.range).splitlines() if f]
-    log_range = args.range.replace("...", "..")
-    texts = [git("log", "--format=%B", log_range)]
-    if args.pr_body_file:
-        with open(args.pr_body_file, encoding="utf-8") as body:
-            texts.append(body.read())
+    base, _, head = args.range.replace("...", "..").partition("..")
+    # от общего предка: ушедшая вперёд база не должна выглядеть как откат её правок
+    try:
+        start = git("merge-base", base, head).strip()
+    except subprocess.CalledProcessError:
+        start = base
+    files = [f for f in git("diff", "--name-only", "--no-renames", start, head).splitlines() if f]
+    messages = git("log", "--format=%B", f"{base}..{head}")
 
-    reason = verdict(files, texts)
+    reason = verdict(files, messages)
     if not reason:
         return 0
     print(f"check_docs_touch: {reason}.", file=sys.stderr)

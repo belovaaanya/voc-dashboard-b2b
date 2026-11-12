@@ -1,7 +1,5 @@
 #!/bin/sh
-# Подключение: git config core.hooksPath .githooks — делает start.sh, проверяет test/repo-hooks.test.js.
-# Порядок — от быстрого к медленному: автор, выгрузки в индексе, тесты.
-# Полный набор проверок AGENTS.md запускает CI до deploy; здесь — то, что укладывается в секунды.
+# Порядок — от быстрого к медленному; полный набор проверок запускает CI.
 
 AUTHOR_EMAIL=300493346+belovaaanya@users.noreply.github.com
 
