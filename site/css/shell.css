@@ -398,6 +398,13 @@ body {
   overflow-wrap: break-word;
 }
 
+/* J-176: карточка без подложки — верхняя карточка отчёта лежит прямо на фоне страницы, отступы прежние */
+.card--bare {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
 /* J-169: карточка с портретом в слоте метки (роль) — заголовок по центру портрета */
 .card--avatar-head .card__head {
   align-items: center;

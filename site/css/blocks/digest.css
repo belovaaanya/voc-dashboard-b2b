@@ -43,6 +43,23 @@
   }
 }
 
+/* J-176: число оценок и столбики месяцев рядом; столбики — по высоте числа */
+.digest-summary__count {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.digest-bars--count {
+  flex: none;
+}
+
+.digest-bars--count .digest-bars__item {
+  width: calc(var(--space-10) * 1.25);
+}
+
 .digest-trend {
   display: flex;
   flex-direction: column;

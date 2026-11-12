@@ -44,27 +44,32 @@ export function sparkline(values, { tone, domain, wide = false, fill = false, ba
   const lines = linePaths(points).filter((path) => path.includes(' C '));
   if (band) appendPlanLines(svg, lines, scale, band);
   else for (const d of lines) svg.append(svgNode('path', 'sparkline__line', { d }));
-  /*
-    J-152: у растянутой линии кружок стал бы овалом — точка рисуется отрезком нулевой длины с круглым концом и
-    толщиной в пикселях экрана: она круглая при любом растяжении
-  */
   /* J-156: с коридором плана точка ниже него — тоном негатива, выше — позитива, в коридоре — тоном линии */
   const planTone = (value) => (!band || value === null ? '' : value < band.min ? ' tone--negative' : value > band.max ? ' tone--positive' : '');
-  points.forEach(({ x, y }, index) => {
-    if (y === null) return;
-    const tone = planTone(values[index]);
-    svg.append(wide ? svgNode('path', `sparkline__dot sparkline__dot--round${tone}`, { d: `M${x} ${y}h0` }) : svgNode('circle', `sparkline__dot${tone}`, { cx: x, cy: y, r: DOT_RADIUS }));
-  });
-  if (!wide || !label) return svg;
+  if (!wide) {
+    points.forEach(({ x, y }, index) => {
+      if (y !== null) svg.append(svgNode('circle', `sparkline__dot${planTone(values[index])}`, { cx: x, cy: y, r: DOT_RADIUS }));
+    });
+    return svg;
+  }
+  /*
+    J-177: точки растянутой линии — HTML-кружки поверх SVG, как подписи. Точка из SVG (J-152: отрезок нулевой длины
+    с круглым концом и толщиной в пикселях экрана) в WebKit — окне десктопного приложения и Safari — растягивалась
+    в овал вместе с линией; HTML-кружок круглый в любом движке
+  */
   const plot = element('div', 'sparkline-labels__plot');
   plot.append(svg);
+  const at = (node, x, y) => {
+    node.style.setProperty('--x', `${(x / VIEWBOX.width) * 100}%`);
+    node.style.setProperty('--y', `${(y / VIEWBOX.height) * 100}%`);
+    return node;
+  };
   points.forEach(({ x, y }, index) => {
     if (y === null) return;
+    plot.append(at(element('span', `sparkline__marker${planTone(values[index]) || ` tone--${tone}`}`), x, y));
+    if (!label) return;
     const edge = index === 0 && points.length > 1 ? ' sparkline-labels__value--start' : index === points.length - 1 && points.length > 1 ? ' sparkline-labels__value--end' : '';
-    const text = element('span', `sparkline-labels__value${edge}`, label(values[index]));
-    text.style.setProperty('--x', `${(x / VIEWBOX.width) * 100}%`);
-    text.style.setProperty('--y', `${(y / VIEWBOX.height) * 100}%`);
-    plot.append(text);
+    plot.append(at(element('span', `sparkline-labels__value${edge}`, label(values[index])), x, y));
   });
   const wrap = element('div', fill ? 'sparkline-labels sparkline-labels--fill' : 'sparkline-labels');
   wrap.append(plot);

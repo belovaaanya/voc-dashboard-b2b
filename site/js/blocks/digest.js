@@ -9,7 +9,7 @@ import { sparkline } from '../components/sparkline.js';
 import { buildDigest, buildRoles, buildTopic, defaultMonth, monthsOf } from '../digest.js';
 import { element } from '../dom.js';
 import { icon } from '../icons.js';
-import { formatCount, formatImpact, formatNumber, formatShare, formatVoc } from '../format.js';
+import { formatCount, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../format.js';
 import { roundImpact, roundVoc } from '../round.js';
 import { DELTA_SHAPES, GROWTH, countNode, figureNode, leadNode, metaRowNode, planCaptionNode, planDotNode } from './metric-card.js';
 
@@ -34,8 +34,11 @@ function digestOf(context) {
   return digest;
 }
 
+/* J-176: месяц дайджеста — месяц конца периода шапки; своего выбора месяца у карточки нет */
 export function selectedMonth(context) {
   const months = monthsOf(context.channelRows);
+  const fromPeriod = context.period?.to?.slice(0, 7);
+  if (months.includes(fromPeriod)) return fromPeriod;
   return months.includes(context.state.month) ? context.state.month : defaultMonth(context.channelRows);
 }
 
@@ -54,9 +57,6 @@ function picker(label, options, selected, onChange) {
   return wrap;
 }
 
-const monthPicker = (context) => picker('Месяц дайджеста',
-  monthsOf(context.channelRows).slice().reverse().map((month) => ({ value: month, text: monthTitle(month) })),
-  selectedMonth(context), (month) => context.setState({ ...context.state, month, topic: undefined }));
 
 /* Линия полугода — sparkline карточек: VOC с поправкой; подпись — первый и последний месяц */
 function trendNode(points) {
@@ -123,16 +123,19 @@ export function renderDigestSummary(block, context) {
   const name = context.label('channel', context.state.channel);
   block.setTitle(digest ? `${name} · ${monthTitle(digest.month)}` : name);
   if (!digest) return unavailable(block);
-  block.setHead({ marker: planDotNode(digest.voc.voc, digest.voc.plan), controls: [monthPicker(context)] });
+  block.setHead({ marker: planDotNode(digest.voc.voc, digest.voc.plan) });
   const content = element('div', 'digest-summary');
 
   const main = element('div', 'metric digest-summary__voc');
   main.append(figureNode(vocText(digest.voc.voc), leadNode(digest.voc.delta, { large: true }), 'metric__value--big'),
     metaRowNode(element('span', 'metric__meta', `${vocText(digest.voc.raw)} без учёта поправки на кэшбек`), planCaptionNode(digest.voc.plan)));
 
-  const count = element('div', 'metric digest-summary__count');
-  count.append(figureNode(formatCount(digest.count.value), leadNode(digest.count.delta, { shape: DELTA_SHAPES.count, growth: GROWTH.volume })),
-    metaRowNode(element('span', 'metric__meta', `оценок · ${digest.count.months.map(({ month, count: value }) => `${MONTH_SHORT[monthIndex(month)]} ${formatCount(value)}`).join(' · ')}`)));
+  /* J-176: оценки по месяцам — столбиками справа от числа, как урон стабильности, а не подписью строкой */
+  const count = element('div', 'digest-summary__count');
+  const figure = element('div', 'metric');
+  figure.append(figureNode(formatCount(digest.count.value), leadNode(digest.count.delta, { shape: DELTA_SHAPES.count, growth: GROWTH.volume })),
+    metaRowNode(element('span', 'metric__meta', `${plural(digest.count.value, ['оценка', 'оценки', 'оценок'])} за месяц`)));
+  count.append(figure, barsNode(digest.count.months.map(({ month, count: value }) => ({ month, size: value, text: formatCount(value) })), ' digest-bars--count'));
 
   content.append(main, trendNode(digest.trend), count);
   block.setContent(content);
@@ -187,6 +190,20 @@ export function renderDigestDko(block, context) {
   block.setContent(content);
 }
 
+/* Серые столбики по месяцам (J-152): высота — доля от наибольшего, число и месяц — под столбиком */
+function barsNode(points, className = '') {
+  const peak = Math.max(0.0001, ...points.map(({ size }) => size));
+  const bars = element('div', `digest-bars${className}`);
+  for (const { month, size, text } of points) {
+    const item = element('div', 'digest-bars__item');
+    const bar = element('span', 'digest-bars__bar');
+    bar.style.setProperty('--bar', String(Math.round((size / peak) * 100) / 100));
+    item.append(bar, element('span', 'digest-bars__value', text), element('span', 'digest-bars__month', monthShort(month)));
+    bars.append(item);
+  }
+  return bars;
+}
+
 export function renderDigestStability(block, context) {
   const digest = digestOf(context);
   block.setTitle('ДКО: стабильность');
@@ -200,16 +217,7 @@ export function renderDigestStability(block, context) {
     : shift > 0 ? `В ${month} — снижение негативного влияния стабильности на VOC`
       : shift < 0 ? `В ${month} — рост негативного влияния стабильности на VOC` : 'Влияние стабильности на VOC без изменений';
   /* J-152: урон по месяцам — серыми столбиками, как на слайде заказчика: высота — модуль урона, число — под столбиком */
-  const peak = Math.max(0.0001, ...points.map(({ damage }) => Math.abs(damage ?? 0)));
-  const bars = element('div', 'digest-bars');
-  for (const { month, damage } of points) {
-    const item = element('div', 'digest-bars__item');
-    const bar = element('span', 'digest-bars__bar');
-    bar.style.setProperty('--bar', String(Math.round((Math.abs(damage ?? 0) / peak) * 100) / 100));
-    item.append(bar, element('span', 'digest-bars__value', damage === null ? '—' : formatImpact(roundImpact(damage))),
-      element('span', 'digest-bars__month', monthShort(month)));
-    bars.append(item);
-  }
+  const bars = barsNode(points.map(({ month, damage }) => ({ month, size: Math.abs(damage ?? 0), text: damage === null ? '—' : formatImpact(roundImpact(damage)) })));
   const content = element('div', 'digest-stability');
   content.append(element('p', 'digest-headline', headline), bars,
     element('p', 'digest-caption', 'Урон группы «Сбои / тех. проблемы» по формуле ДКО, в пунктах VOC'));
@@ -267,7 +275,7 @@ function roleRows(context) {
 
 function rolesOf(context) {
   const rows = roleRows(context);
-  const month = context.period?.to?.slice(0, 7) ?? selectedMonth(context);
+  const month = selectedMonth(context);
   if (!month) return null;
   const key = JSON.stringify([context.state.channel, month]);
   const saved = rolesCache.get(rows);
