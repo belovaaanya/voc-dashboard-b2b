@@ -175,6 +175,7 @@
 | скопировать ссылку или текст | `copyButton` (текстом или иконкой, итог в live-region, `J-44`) | `js/components/copy-button.js` |
 | период блока | `periodPicker` | `js/components/period-picker.js` |
 | выбор продуктов и триггеров | `triggerChoices` | `js/components/trigger-choices.js` |
+| фильтр с checkbox-списком: шапка, колонка таблицы | `filterPopover` (заголовок, draft, «Сбросить» / «Применить», `J-182`) | `js/components/filter-popover.js` |
 | подсказка при наведении | `hoverTooltip` (стекло) | `js/components/hover-tooltip.js` |
 | иконка | `icon(name, class)` | `js/ui/icons.js` |
 

@@ -8,17 +8,16 @@
 
 import { bindShortWords, formatCount, formatDayRange } from '../core/format.js';
 import { themeToggle } from './theme.js';
-import { toggleSelectedValue } from '../state/controls.js';
 import { CHANNEL_DIMENSION } from '../core/dimensions.js';
 import { element, withFullLabel, withOverflowTitle } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { bindPopover } from '../ui/popover.js';
 import { periodPicker } from '../components/period-picker.js';
 import { copyButton } from '../components/copy-button.js';
 import { dataImportControl, dataNoticeControl } from './data-import.js';
 import { appUpdateControl } from './app-update.js';
 import { segmented } from '../components/segmented.js';
 import { triggerChoices } from '../components/trigger-choices.js';
+import { filterPopover } from '../components/filter-popover.js';
 
 /* J-26: дирекции скрыты в шапке; полный набор измерений расчётов сохраняется. */
 const HEADER_DIMENSIONS = ['segment', 'role', 'product', 'trigger', 'os'];
@@ -78,7 +77,6 @@ function periodControl(period, manifestPeriod, onChange) {
 function filterControl(dimension, state, label, onChange, reference) {
   const item = element('div', 'filters__item');
   const selected = state.filters?.[dimension.key] ?? [];
-  let draft = [...selected];
 
   const trigger = element('button', 'filters__control');
   trigger.type = 'button';
@@ -86,58 +84,23 @@ function filterControl(dimension, state, label, onChange, reference) {
   trigger.dataset.active = String(selected.length > 0);
   trigger.append(filterCaption(dimension, state, label));
 
-  const panel = element('div', 'control-popover glass');
-  panel.id = `filter-${dimension.key}-popover`;
-  panel.setAttribute('aria-label', `Фильтр: ${dimension.title}`);
-  panel.append(element('h2', 'control-popover__title', dimension.title));
-
-  const choices = dimension.key === 'trigger' ? triggerChoices({
+  /* Крестик — после панели: с открытым списком Tab идёт от триггера в его dialog, а не на крестик */
+  item.append(trigger);
+  const { close } = filterPopover({
+    item,
+    trigger,
+    id: `filter-${dimension.key}-popover`,
+    title: dimension.title,
     options: dimension.options,
     selected,
-    label,
-    reference,
-    channel: state.channel,
-    onChange: (values) => { draft = values; },
-  }) : element('fieldset', 'control-popover__choices');
-  if (dimension.key !== 'trigger') {
-    const legend = element('legend', 'visually-hidden', dimension.title);
-    choices.append(legend);
-    for (const [index, value] of dimension.options.entries()) {
-      const option = element('label', 'control-popover__option');
-      const input = element('input', 'control-popover__checkbox');
-      input.type = 'checkbox';
-      input.value = value;
-      input.checked = selected.includes(value);
-      input.id = `filter-${dimension.key}-${index}`;
-      input.addEventListener('change', () => {
-        draft = toggleSelectedValue(draft, value);
-      });
-      option.append(input, element('span', null, label(dimension.key, value)));
-      choices.append(option);
-    }
-  }
-  panel.append(choices);
-
-  const actions = element('div', 'control-popover__actions');
-  const reset = element('button', 'control-popover__reset', 'Сбросить');
-  reset.type = 'button';
-  const apply = element('button', 'control-popover__apply', 'Применить');
-  apply.type = 'button';
-  let close;
-  reset.addEventListener('click', () => {
-    close(true);
-    onChange(dimension.key, []);
+    optionLabel: (value) => label(dimension.key, value),
+    choices: dimension.key === 'trigger'
+      ? (onDraft) => triggerChoices({ options: dimension.options, selected, label, reference, channel: state.channel, onChange: onDraft })
+      : null,
+    returnFocus: true,
+    onApply: (values) => onChange(dimension.key, values),
+    onReset: () => onChange(dimension.key, []),
   });
-  apply.addEventListener('click', () => {
-    close(true);
-    onChange(dimension.key, draft);
-  });
-  actions.append(reset, apply);
-  panel.append(actions);
-
-  /* Крестик — после панели: с открытым списком Tab идёт от триггера в его dialog, а не на крестик */
-  item.append(trigger, panel);
-  close = bindPopover(item, trigger, panel);
   /* Выбранный фильтр — чип со значением и крестиком (R-34): крестик снимает фильтр, не открывая список */
   if (selected.length) {
     item.classList.add('filters__item--chip');

@@ -4,13 +4,12 @@ import { driverChip } from '../components/driver-chip.js';
 import { driverRows } from '../state/driver-pick.js';
 import { triggerChoices } from '../components/trigger-choices.js';
 import { tag } from '../components/tag.js';
-import { toggleSelectedValue } from '../state/controls.js';
 import { element, withFullLabel } from '../ui/dom.js';
 import { copyButton } from '../components/copy-button.js';
 import { detailRows } from '../state/detail-event.js';
 import { formatCount, formatDate, quoted } from '../core/format.js';
 import { icon } from '../ui/icons.js';
-import { bindPopover } from '../ui/popover.js';
+import { filterPopover } from '../components/filter-popover.js';
 import {
   buildVerbatimRows,
   filterVerbatimRows,
@@ -83,7 +82,6 @@ function keepFocusAround(panel, trigger) {
 /* Заголовок колонки — сам фильтр (как фильтры шапки): подпись, число выбранных и стрелка; выбор — чекбоксами */
 function filterHeader(column, options, host, onChange, context) {
   const selected = tableFilters[column.filter] ?? [];
-  let draft = [...selected];
   const trigger = element('button', 'verbatim-head__trigger');
   trigger.type = 'button';
   trigger.dataset.filter = column.filter;
@@ -96,39 +94,24 @@ function filterHeader(column, options, host, onChange, context) {
   if (selected.length) trigger.append(element('span', 'verbatim-head__count', formatCount(selected.length)));
   trigger.append(icon('chevron-down', 'verbatim-head__icon'));
 
-  const panel = element('div', 'control-popover glass verbatim-popover');
-  panel.id = `verbatim-filter-${column.filter}`;
-  panel.setAttribute('aria-label', `Фильтр: ${column.label}`);
-  panel.append(element('h2', 'control-popover__title', column.label));
-  const choices = column.filter === 'triggers' ? triggerChoices({
-    options, selected, label: context.label, reference: context.reference, channel: context.state.channel ?? context.slice[0]?.channel,
-    onChange: (values) => { draft = values; },
-  }) : element('fieldset', 'control-popover__choices');
-  if (column.filter !== 'triggers') choices.append(element('legend', 'visually-hidden', column.label));
-  for (const [index, value] of (column.filter === 'triggers' ? [] : options).entries()) {
-    const option = element('label', 'control-popover__option');
-    const input = element('input', 'control-popover__checkbox');
-    input.type = 'checkbox';
-    input.value = value;
-    input.checked = selected.includes(value);
-    input.id = `${panel.id}-${index}`;
-    input.addEventListener('change', () => {
-      draft = toggleSelectedValue(draft, value);
-    });
-    option.append(input, element('span', null, value));
-    choices.append(option);
-  }
-  const actions = element('div', 'control-popover__actions');
-  const reset = element('button', 'control-popover__reset', 'Сбросить');
-  reset.type = 'button';
-  const apply = element('button', 'control-popover__apply', 'Применить');
-  apply.type = 'button';
-  actions.append(reset, apply);
-  panel.append(choices, actions);
-
   const cell = element('span', 'verbatim-head');
   cell.append(trigger);
-  const close = bindPopover(cell, trigger, panel);
+  /* Panel — вне ячейки: таблица прокручивается по горизонтали; фокус после выбора ставит перерисовка заголовка */
+  const { panel, close } = filterPopover({
+    item: cell,
+    trigger,
+    id: `verbatim-filter-${column.filter}`,
+    title: column.label,
+    options,
+    selected,
+    choices: column.filter === 'triggers'
+      ? (onDraft) => triggerChoices({ options, selected, label: context.label, reference: context.reference, channel: context.state.channel ?? context.slice[0]?.channel, onChange: onDraft })
+      : null,
+    className: 'verbatim-popover',
+    inline: false,
+    onApply: (values) => onChange(column.filter, values),
+    onReset: () => onChange(column.filter, []),
+  });
   /* После bindPopover: panel уже открыт и измеряется, у скрытого ширина 0 */
   trigger.addEventListener('click', () => {
     if (panel.hidden) return;
@@ -136,14 +119,6 @@ function filterHeader(column, options, host, onChange, context) {
     panel.querySelector(PANEL_FOCUSABLE)?.focus();
   });
   keepFocusAround(panel, trigger);
-  reset.addEventListener('click', () => {
-    close();
-    onChange(column.filter, []);
-  });
-  apply.addEventListener('click', () => {
-    close();
-    onChange(column.filter, draft);
-  });
   return { cell, panel, trigger, close };
 }
 
