@@ -32,7 +32,7 @@ site/
 ├── js/state/             url-state.js, resolve-state.js (состояние из URL), controls.js, selection.js (единый global/local select), выбор на графике, события среза
 ├── js/io/                loader.js — единственный модуль загрузки данных; LLM; мост десктопа
 ├── js/ui/                dom.js (element(), appendAll()), icons.js, popover.js, motion.js
-├── js/components/        общие компоненты: переключатель (C-03), выбор периода, индикаторы, легенда, sparkline (C-04, C-05)
+├── js/components/        общие компоненты: переключатель (C-03) и масштаб, выбор периода, фильтр, поиск, порции, панель пустого состояния, индикаторы, легенда, sparkline (C-04, C-05)
 ├── js/shell/             block.js (карточка и три служебных состояния), шапка, боковое меню, тема, импорт
 ├── js/blocks/            по модулю на блок, каждый экспортирует render(block, context)
 ├── dev/contrast.html     самопроверка контраста токенов

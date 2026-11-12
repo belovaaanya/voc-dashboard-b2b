@@ -39,7 +39,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
         │
      shell/                       каркас страницы: карточка блока, шапка, меню, тема, импорт, обратная связь
         │
-  components/                     общие виджеты: переключатель, выбор периода, sparkline, чипы
+  components/                     общие виджеты: переключатель, выбор периода, фильтр, поиск, порции, sparkline
         │
        ui/                        примитивы DOM: element(), иконки, popover, анимации
         │            io/          сеть и среда: загрузка данных, LLM, мост десктопа
@@ -55,7 +55,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `state/` | `url-state`, `resolve-state` — полное состояние из запрошенного в URL, без DOM; `selection`, `controls`, выбор дней и событий, `focus` — срез выбранной даты, `event-analysis` — события среза с кэшем | `core/` |
 | `io/` | `loader` — единственный модуль, который ходит за данными; `llm-conclusion` — запрос к LLM; `desktop` | `core/`, `state/` |
 | `ui/` | `dom`, `icons`, `popover`, `motion`, `download` — скачивание `xlsx` | `core/` |
-| `components/` | виджеты без знания о блоках | `core/`, `state/`, `ui/` |
+| `components/` | виджеты без знания о блоках: `segmented` и `scale-tabs`, `period-picker`, `filter-popover`, `search-field`, `paging`, `status-panel`, индикаторы, `sparkline` ([visual-style §6](visual-style.md)) | `core/`, `state/`, `ui/` |
 | `shell/` | `block` (карточка и служебные состояния), `header`, `side-nav`, `theme`, `data-import`, `feedback`, `app-update` | всё ниже, кроме `blocks/` |
 | `blocks/` | блоки дашборда; `metric-card` — общая карточка метрик | всё ниже |
 | корень | `main.js`, `boot.js` | всё |
