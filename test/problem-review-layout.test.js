@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FakeElement, installFakeDocument } from './fake-dom.js';
+import { FakeElement, installFakeDocument, readableText } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
 import { createBlock } from '../site/js/block.js';
 import * as problems from '../site/js/blocks/verbatim-cards.js';
@@ -38,10 +38,10 @@ test('J-113, J-114 строка проблемы — жалобы, число к
   assert.match(entries[1].querySelector('.verbatim-feed__source').textContent, /01.05.26 · ММБ/);
 });
 
-test('J-113, J-114 раскладка: таблица и лента в два столбца, лента по высоте таблицы, на узком блоке — под таблицей', () => {
+test('J-113, J-114, J-128 раскладка: список групп, таблица и лента в три столбца, лента по высоте таблицы, на узком блоке — под таблицей', () => {
   const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
   const rule = (selector) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.>]/g, (char) => `\\${char}`)} \\{([^}]*)\\}`))?.[1] ?? '';
-  assert.match(rule('.verbatim-problems'), /grid-template-columns:\s*minmax\(0, 1fr\) calc\(var\(--rail-width\)/);
+  assert.match(rule('.verbatim-problems'), /grid-template-columns:\s*var\(--problem-groups-width\) minmax\(0, 1fr\) calc\(var\(--rail-width\)/);
   assert.match(rule('.verbatim-problems'), /align-items:\s*stretch/, 'колонка ленты тянется на высоту таблицы');
   assert.match(rule('.verbatim-problems__feed'), /position:\s*relative/);
   const feed = rule('.verbatim-problems__feed > .verbatim-feed');
@@ -65,4 +65,22 @@ test('J-23 distribution renders five at the top and one at the bottom, with thei
   assert.deepEqual(items.map(n=>Number(n.attributes.class.match(/distribution-row--(\d)/)[1])), [5,4,3,2,1]);
   assert.match(items[0].getAttribute('aria-label'), /66,7/);
   assert.match(items[4].getAttribute('aria-label'), /33,3/);
+});
+
+test('J-130 строка распределения — число, доля в скобках и изменение доли к прошлому периоду с тоном по смыслу оценки', async () => {
+  const marks = (list) => list.map((mark) => rating({ mark }));
+  const block = createBlock({ title: 'Распределение оценок' });
+  /* Сейчас: 5 — 3 из 4 (75 %), 1 — 1 из 4 (25 %); раньше: 5 — 1 из 2 (50 %), 1 — 1 из 2 (50 %) */
+  renderDistribution(block, { slice: marks([5, 5, 5, 1]), previousSlice: marks([5, 1]) });
+  const rows = block.element.querySelectorAll('.distribution-row');
+  const share = (index) => readableText(rows[index].querySelector('.distribution-row__share'));
+  const change = (index) => rows[index].querySelector('.distribution-row__change');
+  assert.match(share(0), /^3 \(75,0\s%\)$/);
+  assert.match(readableText(change(0)), /\+25,0 п\. п\./);
+  assert.match(change(0).attributes.class, /tone--positive/, 'рост пятёрок — хорошо');
+  assert.match(change(4).attributes.class, /tone--positive/, 'снижение единиц — хорошо');
+  assert.match(change(2).attributes.class, /tone--neutral/, 'без изменения — нейтрально');
+  assert.match(rows[0].getAttribute('aria-label'), /к прошлому периоду/);
+  renderDistribution(block, { slice: marks([5, 1]), previousSlice: [] });
+  assert.equal(readableText(block.element.querySelectorAll('.distribution-row__change')[0]), '—', 'без прошлого периода — прочерк');
 });

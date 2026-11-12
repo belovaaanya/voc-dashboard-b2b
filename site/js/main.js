@@ -29,6 +29,8 @@ import { renderSideNav } from './side-nav.js';
 import { mountFeedback } from './feedback.js';
 import { dashboardRows } from './cashback.js';
 import { normalizeDetailEvent } from './detail-event.js';
+import { normalizeDriver } from './driver-pick.js';
+import { VERSION_CHANNEL } from './antidrivers.js';
 import { createLabels } from './labels.js';
 import { SOURCE_EMPTY, loadVerbatim as loadVerbatimFile, startLoading } from './loader.js';
 import { defaultPeriod, metricsBase } from './period.js';
@@ -51,20 +53,23 @@ const BLOCKS = [
   { id: 'distribution', title: 'Распределение оценок', host: 'rail-top', modifier: 'card--distribution card--fill', render: renderDistribution },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },
   { id: 'antidrivers', title: 'Антидрайверы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers },
-  { id: 'verbatim-cards', title: 'Топ проблем', host: 'full', modifier: 'card--verbatim', render: renderVerbatimCards, verbatim: true },
+  { id: 'verbatim-cards', title: 'Топ проблем', host: 'problems', modifier: 'card--verbatim', render: renderVerbatimCards, verbatim: true },
   { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, ready: calendarReady },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', render: renderVerbatimTable, verbatim: true },
 ];
 
-/* J-40: блок аналитики — одна карточка с общим периодом `dynamics` для графика, календаря и антидрайверов */
+/*
+  J-40: блок аналитики — одна карточка с общим периодом `dynamics` для графика, календаря и антидрайверов.
+  J-128: «Топ проблем» с лентой — в той же карточке под ними: выбор антидрайвера сужает его; день графика — нет (J-49)
+*/
 const ANALYSIS_TITLE = 'Динамика, события и антидрайверы';
-const ANALYSIS_BLOCKS = ['dynamics', 'insights', 'antidrivers'];
+const ANALYSIS_BLOCKS = ['dynamics', 'insights', 'antidrivers', 'verbatim-cards'];
 const SHARED_PERIOD = 'dynamics';
 const VERBATIM_TITLE = 'Прямая речь';
-const VERBATIM_BLOCKS = ['verbatim-cards', 'verbatim-table'];
+const VERBATIM_BLOCKS = ['verbatim-table'];
 const VERBATIM_PERIOD = 'verbatim';
 /* Колонки внутри карточек-групп: заголовок блока там — h3 под заголовком группы */
-const GROUPED_HOSTS = ['main', 'rail-main', 'drivers', 'full'];
+const GROUPED_HOSTS = ['main', 'rail-main', 'drivers', 'problems', 'full'];
 
 const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
 
@@ -123,6 +128,7 @@ function main() {
       main: document.getElementById('main'),
       'rail-main': document.getElementById('rail-main'),
       drivers: document.getElementById('drivers'),
+      problems: document.getElementById('problems'),
       full: document.getElementById('full'),
   };
   keepScrollClearOfHeader(hosts.header);
@@ -210,6 +216,10 @@ function main() {
           ...(requested.days ? { days: normalizedDays(requested.days).filter((day) => focusInPeriod(day, period, ...focusPeriods)) } : {}),
           local: Object.fromEntries(Object.entries(localPeriods).map(([id, { preset, from, to }]) => [id, { preset, from, to }])),
         };
+        /* J-128: версия — разрез только АБМ; выбор версии на другом канале снимается */
+        const driver = normalizeDriver(requested.driver);
+        if (driver && (driver.cut !== 'app_version' || channel === VERSION_CHANNEL)) state.driver = driver;
+        else delete state.driver;
         const detail = normalizeDetailEvent(requested.detailEvent);
         if (Object.hasOwn(requested, 'detailEvent')) state.detailEvent = detail && detail.channel === channel
           && state.focus && detail.days.includes(state.focus) ? detail : null;
@@ -260,20 +270,21 @@ function main() {
           rowsInSlice: context.slice.length,
           /* J-65: база дельт карточек метрик — одна строка шапки вместо подписи в каждой карточке */
           comparedTo: metricsBase(context.previousPeriod, context.rows),
-          onChannelChange: (channel) => setState({ ...state, channel, days: [], detailEvent: null }),
+          onChannelChange: (channel) => setState({ ...state, channel, days: [], detailEvent: null, driver: null }),
           /* Новый общий период снимает local period блоков: иначе блок молча остаётся на старом */
           onPeriodChange: (nextPeriod) =>
-            setState({ ...state, preset: nextPeriod.preset, from: nextPeriod.from, to: nextPeriod.to, local: {}, days: [], detailEvent: null }),
+            setState({ ...state, preset: nextPeriod.preset, from: nextPeriod.from, to: nextPeriod.to, local: {}, days: [], detailEvent: null, driver: null }),
           onFilterChange: (dimension, values) =>
             setState({ ...state, filters: withFilter(state.filters, dimension, values), detailEvent: null }),
           onCashbackChange: (includeCashback) => setState({ ...state, includeCashback, detailEvent: null }),
+          onFiltersReset: () => setState({ ...state, filters: {}, detailEvent: null }),
         });
 
         /* Блок со своим периодом получает контекст того же среза, но со своим периодом и своим select */
         const localContext = (id) => {
           const local = localPeriods[id] ?? null;
           /* Период группы снимает событие из календаря, иначе таблица осталась бы на его днях */
-          const selectionReset = id === SHARED_PERIOD ? { days: [], focus: null, detailEvent: null } : { detailEvent: null };
+          const selectionReset = id === SHARED_PERIOD ? { days: [], focus: null, detailEvent: null, driver: null } : { detailEvent: null };
           const periodControl = {
             manifestPeriod: source.manifest.period,
             local: Boolean(local),

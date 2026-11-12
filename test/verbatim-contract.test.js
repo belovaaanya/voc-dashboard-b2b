@@ -20,13 +20,15 @@ function assertDetailColumns(labels) {
 }
 
 function assertFigmaComposition(source, css) {
-  assert.match(source, /Частотные/);
-  assert.match(source, /Новые/);
+  /* J-128, J-129: виды «Частотные / Новые» заменены числами «Частотность / Доля негатива»; порядок — всегда по числу жалоб */
+  assert.match(source, /'Частотность'/);
+  assert.match(source, /'Доля негатива'/);
+  assert.doesNotMatch(source, /'Новые'/);
   assert.match(source, /ai: true/);
-  assert.match(source, /segmented\(\{\s*label: 'Вид прямой речи'/);
-  /* J-113, J-114: таблица проблем слева и лента комментариев справа заменили ряд карточек (J-23, R-22) */
-  assert.match(css, /\.verbatim-problems \{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) calc\(var\(--rail-width\) - 2 \* var\(--card-padding\)\)/s);
-  assert.match(source, /PROBLEM_PAGE = 5/);
+  assert.match(source, /segmented\(\{\s*label: 'Числа топа проблем'/);
+  /* J-113, J-114: таблица проблем и лента комментариев справа заменили ряд карточек (J-23, R-22); J-128: слева — список групп */
+  assert.match(css, /\.verbatim-problems \{[^}]*grid-template-columns:\s*var\(--problem-groups-width\) minmax\(0, 1fr\) calc\(var\(--rail-width\) - 2 \* var\(--card-padding\)\)/s);
+  assert.match(source, /PROBLEM_PAGE = 10/);
   assert.match(source, /FEED_PAGE = 20/);
   assert.match(source, /element\('table', 'problem-table'\)/);
   assert.match(css, /\.problem-table__name:focus-visible/);
@@ -103,11 +105,11 @@ test('VB-6 cards and table SHOULD preserve the measured Figma composition', () =
 
 test('J-113 positive control: a row of cards instead of the table and feed MUST fail the composition guard', () => {
   const source = read('site/js/blocks/verbatim-cards.js');
-  const cardsRow = CSS.replace('minmax(0, 1fr) calc(var(--rail-width) - 2 * var(--card-padding))', 'repeat(4, minmax(0, 1fr))');
+  const cardsRow = CSS.replace('var(--problem-groups-width) minmax(0, 1fr) calc(var(--rail-width) - 2 * var(--card-padding))', 'repeat(4, minmax(0, 1fr))');
   assert.notEqual(cardsRow, CSS);
   assert.throws(() => assertFigmaComposition(source, cardsRow));
   assert.throws(() => assertFigmaComposition(source.replace('FEED_PAGE = 20', 'FEED_PAGE = 5'), CSS));
-  assert.throws(() => assertFigmaComposition(source.replace('PROBLEM_PAGE = 5', 'PROBLEM_PAGE = 4'), CSS));
+  assert.throws(() => assertFigmaComposition(source.replace('PROBLEM_PAGE = 10', 'PROBLEM_PAGE = 4'), CSS));
 });
 
 test('E-12 категория негатива в строке детализации — тег C-04 нейтрального тона', () => {

@@ -1,26 +1,20 @@
 import { EMPTY, stateText } from '../block.js';
 import { antidriverSheets, downloadAction, exportFileName } from '../export.js';
 import {
-  buildCategoryHeatmap,
   buildHeatmap,
-  CATEGORY_CUT,
   HIGHLIGHT_DAMAGE,
-  HIGHLIGHT_FREQUENCY,
   HIGHLIGHT_PLAN,
-  HIGHLIGHT_SHARE,
   highlightFor,
   highlightHeatmap,
   highlightModes,
   isBlankCell,
   frequentElements,
   offersVersions,
-  OS_IOS,
-  rankCategories,
   VERSION_CUT,
   versionOs,
   versionOsChoices,
-  versionProjection,
 } from '../antidrivers.js';
+import { normalizeDriver, splitVersionKey, versionRowKey } from '../driver-pick.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { DIMENSIONS, osName } from '../dimensions.js';
 import { element, withOverflowTitle } from '../dom.js';
@@ -32,15 +26,15 @@ import { roundDelta, roundImpact, roundShare } from '../round.js';
 import { segmented } from '../components/segmented.js';
 import { recommendedScale, SCALE_OPTIONS } from '../timeseries.js';
 
-/* J-31: дирекция скрыта; `ДКО` — последним. */
+/* J-31: дирекция скрыта. J-128: `ДКО` переехал в «Топ проблем» — у всех разрезов одни режимы «План» и «Урон» */
 const DIMENSION_KEYS = ['trigger', 'product'];
 
 let selectedAntidriverDimension = DIMENSION_KEYS[0];
-/* J-38: по умолчанию — первый режим разреза: «План» у триггеров и продуктов, «Частотность» у ДКО */
 let selectedHeatmapHighlight = HIGHLIGHT_PLAN;
 let selectedHeatmapScale = null;
-/* J-112: как разрез, живут до закрытия страницы и в URL не пишутся */
-let selectedVersionOs = OS_IOS;
+/* J-112: как разрез, живут до закрытия страницы и в URL не пишутся. J-128: по умолчанию — обе платформы */
+export const BOTH_OS = 'both';
+let selectedVersionOs = BOTH_OS;
 let selectedVersionCollapse = false;
 const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
 
@@ -166,24 +160,24 @@ function pageFor(block, context, variant) {
 }
 
 const HIGHLIGHT_LABELS = {
-  [HIGHLIGHT_FREQUENCY]: 'Частотность',
   [HIGHLIGHT_PLAN]: 'План',
-  [HIGHLIGHT_SHARE]: 'Доля',
   [HIGHLIGHT_DAMAGE]: 'Урон',
 };
 
-const isCategoryCut = () => selectedAntidriverDimension === CATEGORY_CUT.key;
 const isVersionCut = () => selectedAntidriverDimension === VERSION_CUT.key;
 
 const COLLAPSE_LABELS = { full: 'Все версии', collapsed: 'Без последней цифры' };
 const collapseValue = () => (selectedVersionCollapse ? 'collapsed' : 'full');
 
-/* Переключатели разреза версий: ОС всегда одна, фильтр шапки оставляет только свои значения */
+/*
+  Переключатели разреза версий. J-128: «iOS и Android» — обе платформы списком, у строки подписана её платформа,
+  одинаковые номера разных платформ остаются разными строками; фильтр шапки оставляет только свои ОС
+*/
 function versionControls(choices, os, rerender) {
   return [
     segmented({
-      label: 'Операционная система версий',
-      options: choices.map((value) => ({ value, label: osName(value) })),
+      label: 'Платформа версий',
+      options: choices.map((value) => ({ value, label: value === BOTH_OS ? 'iOS и Android' : osName(value) })),
       selected: os,
       onSelect: (value) => {
         selectedVersionOs = value;
@@ -276,33 +270,51 @@ function elementCellFacts(cell, highlight) {
   return { value, lines: [`VOC ${value}`, ratings, caption.line], spoken: [`VOC ${value}`, ratings, caption.spoken] };
 }
 
-/* У `ДКО` VOC категории не выводится: в ячейке — число жалоб, доля или урон по режиму (J-06) */
-function categoryCellFacts(cell) {
-  if (cell.share === null) return { value: formatCount(null), lines: ['Нет жалоб с категорией'], spoken: ['нет жалоб с категорией'] };
-  const complaints = counted(cell.complaints, ['жалоба', 'жалобы', 'жалоб']);
-  const share = formatShare(roundShare(cell.share * 100));
-  const damage = formatNumber(roundImpact(cell.damage), 3);
-  const reference = `VOC среза ${formatVoc(cell.sliceVoc)}`;
-  const shown = { [HIGHLIGHT_SHARE]: share, [HIGHLIGHT_DAMAGE]: damage }[selectedHeatmapHighlight] ?? formatCount(cell.complaints);
+/* J-128: выбор антидрайвера — строка целиком или ячейка (строка × интервал); повторный клик снимает выбор */
+const rowLabel = (context, key) => context.label(selectedAntidriverDimension, key);
+function pickOf(key, column = null) {
   return {
-    value: shown,
-    lines: [complaints, `Доля ${share}`, `Урон ${damage}`, reference],
-    spoken: [complaints, `доля ${share}`, `урон ${damage}`, reference],
+    cut: selectedAntidriverDimension, key,
+    ...(isVersionCut() && selectedVersionCollapse ? { collapsed: true } : {}),
+    ...(column ? { from: column.from, to: column.to } : {}),
   };
+}
+const samePick = (left, right) => JSON.stringify(normalizeDriver(left)) === JSON.stringify(normalizeDriver(right));
+/*
+  Выбор перерисовывает весь дашборд: кнопки карты создаются заново. Фокус возвращается на ту же строку или ячейку,
+  горизонтальная прокрутка карты — на прежнюю позицию, иначе нажатая поздняя колонка уезжает за край
+*/
+function togglePick(context, pick, node) {
+  const card = node.closest?.('.card') ?? null;
+  const scrollLeft = card?.querySelector('.heatmap-scroll')?.scrollLeft ?? 0;
+  const { pickKey, pickColumn } = node.dataset;
+  const current = normalizeDriver(context.state.driver);
+  context.setState({ ...context.state, driver: current && samePick(current, pick) ? null : pick });
+  const scroll = card?.querySelector('.heatmap-scroll');
+  if (scroll) scroll.scrollLeft = scrollLeft;
+  const selector = pickColumn === undefined ? '.heatmap__row-pick' : '.heatmap-cell';
+  [...(card?.querySelectorAll(selector) ?? [])]
+    .find((candidate) => candidate.dataset.pickKey === pickKey && candidate.dataset.pickColumn === pickColumn)
+    ?.focus({ preventScroll: true });
 }
 
 function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, view) {
-  const label = context.label(selectedAntidriverDimension, row.key);
+  const label = rowLabel(context, row.key);
   const interval = formatInterval(column);
-  const facts = heatmap.byCategory ? categoryCellFacts(cell) : elementCellFacts(cell, highlight);
+  const facts = elementCellFacts(cell, highlight);
   const tone = isBlankCell(heatmap, cell) ? 'empty' : highlight.tone;
-  const node = element('span', tone ? `heatmap-cell tone-pill heatmap-cell--${tone}` : 'heatmap-cell tone-pill');
+  const node = element('button', tone ? `heatmap-cell tone-pill heatmap-cell--${tone}` : 'heatmap-cell tone-pill');
+  node.type = 'button';
   if (highlight.muted) node.classList.add('heatmap-cell--muted');
   if (highlight.tone) node.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
   node.append(element('span', 'heatmap-cell__value', facts.value));
-  node.setAttribute('tabindex', '0');
-  node.setAttribute('role', 'img');
-  node.setAttribute('aria-label', `${label}, ${interval}: ${facts.spoken.filter(Boolean).join(', ')}`);
+  const pick = pickOf(row.key, column);
+  const picked = samePick(context.state.driver, pick);
+  node.setAttribute('aria-pressed', String(picked));
+  node.setAttribute('aria-label', `${label}, ${interval}: ${facts.spoken.filter(Boolean).join(', ')}. ${picked ? 'Снять выбор' : 'Показать проблемы и комментарии за интервал'}`);
+  node.dataset.pickKey = row.key;
+  node.dataset.pickColumn = column.from;
+  node.addEventListener('click', () => togglePick(context, pick, node));
   const lines = [`${label} · ${interval}`, ...facts.lines].filter(Boolean);
   const show = () => showTooltip(tooltip, view, node, lines);
   const hide = () => {
@@ -327,27 +339,7 @@ function heatmapLegend(items, note) {
   return legend;
 }
 
-function categoryLegend() {
-  if (selectedHeatmapHighlight === HIGHLIGHT_SHARE) {
-    return heatmapLegend(
-      [legendItem('Доля', 'heat-bad')],
-      'доля жалоб категории среди жалоб с любой категорией за интервал; чем больше доля, тем краснее',
-    );
-  }
-  if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
-    return heatmapLegend(
-      [legendItem('Урон', 'heat-bad')],
-      '(5 − VOC среза) × доля категории в сумме (5 − оценка) всех жалоб за интервал; чем больше урон, тем краснее, ноль не подсвечен',
-    );
-  }
-  return heatmapLegend(
-    [legendItem('Частотность', 'heat-bad')],
-    'число жалоб категории за интервал: уникальные оценки с этой категорией негатива; чем больше жалоб, тем краснее, ноль не подсвечен',
-  );
-}
-
 function legendFor(columnPlans) {
-  if (isCategoryCut()) return categoryLegend();
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
     return heatmapLegend(
       [legendItem('Урон', 'heat-bad')],
@@ -417,10 +409,26 @@ function heatmapView(context, heatmap, rerender, calibration, lead) {
 
   const body = element('tbody');
   heatmap.rows.forEach((row, rowIndex) => {
-    const tr = element('tr');
+    const driver = normalizeDriver(context.state.driver);
+    const rowPicked = Boolean(driver && driver.cut === selectedAntidriverDimension && driver.key === row.key
+      && Boolean(driver.collapsed) === (isVersionCut() && selectedVersionCollapse));
+    const tr = element('tr', rowPicked ? 'is-picked' : null);
     /* Подпись в одну строку с многоточием, полная — в подсказке; имя строки не меняется (R-47) */
     const title = element('th', 'heatmap__row-title');
-    title.append(withOverflowTitle(element('span', 'heatmap__row-label', context.label(selectedAntidriverDimension, row.key))));
+    /* J-128: подпись — кнопка выбора строки за весь период; у версии — платформа меткой и номер */
+    const pick = pickOf(row.key);
+    const wholeRow = samePick(driver, pick);
+    const button = element('button', 'heatmap__row-pick');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(wholeRow));
+    if (isVersionCut()) {
+      const { os, version } = splitVersionKey(row.key);
+      button.append(element('span', 'heatmap__os', os), withOverflowTitle(element('span', 'heatmap__row-label', version)));
+    } else button.append(withOverflowTitle(element('span', 'heatmap__row-label', rowLabel(context, row.key))));
+    button.setAttribute('aria-label', `${rowLabel(context, row.key)}. ${wholeRow ? 'Снять выбор' : 'Показать проблемы и комментарии'}`);
+    button.dataset.pickKey = row.key;
+    button.addEventListener('click', () => togglePick(context, pick, button));
+    title.append(button);
     tr.append(title);
     row.cells.forEach((cell, index) => {
       const td = element('td');
@@ -449,16 +457,6 @@ function heatmapView(context, heatmap, rerender, calibration, lead) {
     observer.observe(scroll);
   }
   return view;
-}
-
-function noCategories() {
-  const state = element('div', 'antidriver-unavailable');
-  state.setAttribute('role', 'status');
-  state.append(
-    stateText('title', 'Нет категорий негатива'),
-    stateText('detail', 'У оценок периода не указана категория основного негатива.'),
-  );
-  return state;
 }
 
 function noVersionOs() {
@@ -533,10 +531,7 @@ export function renderAntidrivers(block, context) {
   /* J-40: период общий с графиком и календарём — выбирается в шапке группы */
   const period = context.periodControl?.shared ? null : { ...context.period, picker: context.periodControl };
   const viewContext = focusedContext(context);
-  const dimensions = [
-    ...DIMENSION_KEYS.map((key) => DIMENSIONS.find((dimension) => dimension.key === key)).filter(Boolean),
-    CATEGORY_CUT,
-  ];
+  const dimensions = DIMENSION_KEYS.map((key) => DIMENSIONS.find((dimension) => dimension.key === key)).filter(Boolean);
   if (offersVersions(context.rows, context.state.channel)) dimensions.push(VERSION_CUT);
   if (!dimensions.some(({ key }) => key === selectedAntidriverDimension)) {
     selectedAntidriverDimension = dimensions[0].key;
@@ -553,14 +548,15 @@ export function renderAntidrivers(block, context) {
       renderAntidrivers(block, context);
     },
   });
-  const osChoices = isVersionCut() ? versionOsChoices(viewContext.slice) : [];
+  const found = isVersionCut() ? versionOsChoices(viewContext.slice) : [];
+  const osChoices = found.length > 1 ? [BOTH_OS, ...found] : found;
   /* Выбор не перезаписывается: снятый фильтр шапки возвращает прежнюю ОС */
   const os = osChoices.includes(selectedVersionOs) ? selectedVersionOs : osChoices[0] ?? null;
   const page = pageFor(block, context, isVersionCut() ? [os, selectedVersionCollapse] : null);
   const scale = selectedHeatmapScale ?? (recommendedScale(viewContext.period) === 'quarter' ? 'month' : recommendedScale(viewContext.period));
   const isVersion = isVersionCut();
   const versionParameters = isVersion && os
-    ? [['ОС версий', osName(os)], ['Версии', COLLAPSE_LABELS[collapseValue()]]]
+    ? [['ОС версий', os === BOTH_OS ? 'iOS и Android' : osName(os)], ['Версии', COLLAPSE_LABELS[collapseValue()]]]
     : [];
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
   const head = (heatmap = null) => block.setHead({
@@ -583,27 +579,16 @@ export function renderAntidrivers(block, context) {
     return;
   }
   const rerender = () => renderAntidrivers(block, context);
-  if (isCategoryCut()) {
-    const categories = rankCategories(viewContext.slice, Infinity, viewContext.reference);
-    if (categories.length === 0) {
-      head();
-      block.setContent(withCut(noCategories()));
-      return;
-    }
-    const heatmap = buildCategoryHeatmap(viewContext.slice, viewContext.period, scale, categories.map(({ key }) => key), viewContext.reference);
-    head(heatmap);
-    block.setContent(paginatedView(block, viewContext, heatmap, categories.length, page, rerender));
-    return;
-  }
-
   if (isVersion && !os) {
     head();
     block.setContent(noVersionOs());
     return;
   }
-  /* J-112: у версий и частотность, и знаменатель урона — внутри выбранной ОС */
-  const slice = isVersion ? viewContext.slice.filter((row) => versionOs(row) === os) : viewContext.slice;
-  const project = isVersion ? versionProjection(selectedVersionCollapse) : (row) => dimension.values(row, viewContext.reference);
+  /* J-112: у версий и частотность, и знаменатель урона — внутри выбранной ОС; J-128: у «iOS и Android» — внутри обеих */
+  const slice = isVersion ? viewContext.slice.filter((row) => (os === BOTH_OS ? versionOs(row) !== null : versionOs(row) === os)) : viewContext.slice;
+  const project = isVersion
+    ? (row) => [versionRowKey(row, selectedVersionCollapse)]
+    : (row) => dimension.values(row, viewContext.reference);
   const ranked = frequentElements(slice, project, viewContext.label, dimension.key);
   if (ranked.length === 0) {
     head();

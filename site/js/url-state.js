@@ -6,6 +6,7 @@
 import { normalizedDays } from './chart-selection.js';
 import { DIMENSIONS } from './dimensions.js';
 import { normalizeDetailEvent } from './detail-event.js';
+import { normalizeDriver } from './driver-pick.js';
 import { PRESETS } from './period.js';
 
 const PARAM_CHANNEL = 'channel';
@@ -47,6 +48,11 @@ export function readState(search = window.location.search) {
     kind: params.get('detail-kind'), id: params.get('detail-id'),
     days: (params.get('detail-days') ?? '').split(','),
   });
+  /* J-128: выбранный антидрайвер — строка или ячейка карты */
+  const driver = normalizeDriver({
+    cut: params.get('driver-cut'), key: params.get('driver-key'), collapsed: params.get('driver-collapsed'),
+    from: params.get('driver-from'), to: params.get('driver-to'),
+  });
   for (const id of LOCAL_PERIOD_BLOCKS) {
     const localPreset = params.get(`${id}-${PARAM_PRESET}`);
     const from = readDate(params, `${id}-${PARAM_FROM}`);
@@ -61,6 +67,7 @@ export function readState(search = window.location.search) {
     focus: readDate(params, PARAM_FOCUS),
     ...(params.get('cashback') === '0' ? { includeCashback: false } : {}),
     ...(detailEvent ? { detailEvent } : {}),
+    ...(driver ? { driver } : {}),
     ...(params.has('days') ? { days: normalizedDays(params.get('days').split(',')) } : {}),
     filters,
     local,
@@ -83,6 +90,16 @@ export function toSearch(state) {
     params.set('detail-days', detailEvent.days.join(','));
     if (detailEvent.kind) params.set('detail-kind', detailEvent.kind);
     if (detailEvent.id) params.set('detail-id', detailEvent.id);
+  }
+  const driver = normalizeDriver(state.driver);
+  if (driver) {
+    params.set('driver-cut', driver.cut);
+    params.set('driver-key', driver.key);
+    if (driver.collapsed) params.set('driver-collapsed', '1');
+    if (driver.from) {
+      params.set('driver-from', driver.from);
+      params.set('driver-to', driver.to);
+    }
   }
   const days = normalizedDays(state.days);
   if (days.length) params.set('days', days.join(','));

@@ -32,8 +32,8 @@ const selectedRows = (block) => rowsOf(block).filter((row) => row.classList.cont
 test('J-113 первая проблема выбрана сразу, лента — её комментарии от свежих к старым со звёздами, датой и сегментом', () => {
   const block = createBlock({ title: 'Топ проблем' });
   renderVerbatimCards(block, context());
-  assert.equal(cards(block).length, 5, 'слева топ-5');
-  assert.equal(rowsOf(block).length, 5);
+  assert.equal(cards(block).length, 10, 'J-128: сначала десять значений');
+  assert.equal(rowsOf(block).length, 10);
   assert.deepEqual(pressed(block), ['Тема 00']);
   assert.deepEqual(selectedRows(block), ['Тема 00'], 'выбранная строка — с подложкой');
   assert.deepEqual(feedTexts(block), ['«Синтетическая цитата other»', '«Синтетическая цитата P0»']);
@@ -58,24 +58,21 @@ test('J-113 клик по строке выбирает проблему: лен
   assert.deepEqual(pressed(block), ['Тема 04'], 'клик по любой ячейке строки тоже выбирает');
 });
 
-test('J-113 «Показать ещё» добавляет пять, «Скрыть» возвращает пять; скрытая выбранная проблема уступает выбор первой', () => {
+test('J-128 «Показать ещё» добавляет десять, «Скрыть» возвращает десять; скрытая выбранная проблема уступает выбор первой', () => {
   const block = createBlock({ title: 'Топ проблем' });
   renderVerbatimCards(block, context());
   const hide = () => block.element.querySelector('.verbatim-problems__collapse');
   assert.equal(hide(), null);
   more(block).dispatch('click');
-  assert.equal(cards(block).length, 10);
-  assert.equal(document.activeElement, cards(block)[5]);
-  click(cards(block)[7]);
-  assert.deepEqual(pressed(block), ['Тема 07']);
-  more(block).dispatch('click');
   assert.equal(cards(block).length, 12);
+  assert.equal(document.activeElement, cards(block)[10]);
   assert.equal(more(block), null);
+  click(cards(block)[11]);
+  assert.deepEqual(pressed(block), ['Тема 11']);
   hide().dispatch('click');
-  assert.equal(cards(block).length, 5);
+  assert.equal(cards(block).length, 10);
   assert.deepEqual(pressed(block), ['Тема 00']);
   assert.deepEqual(feedTexts(block), ['«Синтетическая цитата other»', '«Синтетическая цитата P0»']);
-  assert.equal(document.activeElement, more(block));
 });
 
 test('J-113 лента показывает 20 комментариев и добавляет по 20, фокус — на первом новом; «Скрыть» возвращает 20', () => {
@@ -101,32 +98,31 @@ test('J-113 лента показывает 20 комментариев и до�
   assert.equal(document.activeElement, feedMore());
 });
 
-test('смена среза, разреза и вида сбрасывает раскрытие и выбор; день графика их не трогает (J-49)', () => {
+test('смена среза и разреза сбрасывает раскрытие и выбор; день графика и режим чисел их не трогают (J-49)', () => {
   const block = createBlock({ title: 'Топ проблем' });
   let ctx = context();
-  const expanded = () => { more(block).dispatch('click'); assert.equal(cards(block).length, 10); };
+  const expanded = () => { more(block).dispatch('click'); assert.equal(cards(block).length, 12); };
   renderVerbatimCards(block, ctx);
   expanded();
-  click(cards(block)[6]);
+  click(cards(block)[11]);
   tab(block, 'ДКО').dispatch('click');
-  assert.equal(cards(block).length, 5);
+  assert.equal(cards(block).length, 10);
   assert.deepEqual(pressed(block), [problemOf(cards(block)[0].dataset.problemKey)]);
-  expanded();
-  tab(block, 'Новые').dispatch('click');
-  assert.equal(cards(block).length, 5);
   tab(block, 'ФО и проблематика').dispatch('click');
-  tab(block, 'Частотные').dispatch('click');
-  for (const state of [{ channel: 'НИБ' }, { filters: { segment: ['ММБ'] } }]) {
-    expanded();
+  expanded();
+  tab(block, 'Доля негатива').dispatch('click');
+  assert.equal(cards(block).length, 12, 'режим чисел раскрытие не сбрасывает');
+  tab(block, 'Частотность').dispatch('click');
+  for (const state of [{ channel: 'НИБ' }, { filters: { segment: ['ММБ'] } }, { driver: { cut: 'trigger', key: 'Отправка платежа' } }]) {
     ctx = { ...ctx, state: { ...ctx.state, ...state } };
     renderVerbatimCards(block, ctx);
-    assert.equal(cards(block).length, 5);
+    assert.equal(cards(block).length, 10, `сброс: ${Object.keys(state)[0]}`);
+    expanded();
   }
-  expanded();
-  click(cards(block)[6]);
+  click(cards(block)[11]);
   renderVerbatimCards(block, { ...ctx, state: { ...ctx.state, focus: '2026-05-01' } });
-  assert.equal(cards(block).length, 10, 'J-49: день графика блок не меняет и раскрытие не сбрасывает');
-  assert.deepEqual(pressed(block), ['Тема 06'], 'и выбор проблемы тоже');
+  assert.equal(cards(block).length, 12, 'J-49: день графика блок не меняет и раскрытие не сбрасывает');
+  assert.deepEqual(pressed(block), ['Тема 11'], 'и выбор проблемы тоже');
 });
 
 test('перерисовка того же среза сохраняет выбор; проблема, которой больше нет, уступает выбор первой', () => {
@@ -141,7 +137,7 @@ test('перерисовка того же среза сохраняет выб�
   assert.deepEqual(pressed(block), ['Тема 00']);
 });
 
-test('J-120 частотность — мини-график столбиками в одной ячейке: высота — доля от максимума видимых строк, пустой шаг без столбика; плашек тепловой карты нет', () => {
+test('J-128 частотность — числом в колонке на каждый шаг, пустой шаг — серым прочерком', () => {
   const heat = [
     ...Array.from({ length: 4 }, (_, index) => rating({ voc_ccode: `H${index}`, mark: 1, problem: 'Тема H', appeal_date: '2026-05-01' })),
     rating({ voc_ccode: 'H4', mark: 1, problem: 'Тема H', appeal_date: '2026-05-20' }),
@@ -152,28 +148,16 @@ test('J-120 частотность — мини-график столбикам�
   renderVerbatimCards(block, { ...context(), rows: heat, slice: heat, verbatim: { status: 'ready', data: texts } });
   const table = block.element.querySelector('.problem-table');
   const head = table.querySelector('thead').children[0].children.map((cell) => cell.textContent);
-  assert.equal(head[head.indexOf('Жалоб') + 1], 'Частотность', 'J-120: одна колонка частотности — сразу за жалобами');
-  assert.equal(head.filter((text) => text === 'Частотность').length, 1);
-  const charts = rowsOf(block).map((row) => row.querySelectorAll('.mini-bars'));
-  const afterTotal = (row) => row.children[row.children.findIndex((cell) => cell.classList.contains('problem-table__total')) + 1];
-  assert.ok(rowsOf(block).every((row) => afterTotal(row).classList.contains('problem-table__spark')), 'ячейка графика — сразу за жалобами');
-  assert.ok(charts.every((found) => found.length === 1), 'график в каждой строке');
-  const bars = charts.map(([chart]) => chart.querySelectorAll('.mini-bars__bar'));
-  assert.ok(bars.every((row) => row.length === bars[0].length && row.length > 1), 'столбик на каждый шаг периода');
-  const values = bars.flat().map((bar) => Number(/^[^:]+: (\d+)/.exec(bar.title)[1]));
-  const max = Math.max(...values);
-  assert.equal(max, 4, 'positive control: четыре жалобы в первом шаге');
-  for (const [index, bar] of bars.flat().entries()) {
-    const value = values[index];
-    if (value) assert.equal(bar.style.getPropertyValue('--bar-height'), `${Math.max(8, Math.round((value / max) * 100))}%`);
-    else {
-      assert.match(bar.attributes.class, /mini-bars__bar--empty/);
-      assert.equal(bar.style.getPropertyValue('--bar-height'), '', 'пустой шаг без высоты');
-    }
-  }
-  assert.ok(values.includes(1) && values.includes(0), 'positive control: есть слабый и пустой шаги');
-  assert.match(charts[0][0].getAttribute('aria-label'), /^Жалобы по неделям: .+ — 4/, 'весь ряд — в подписи графика');
-  assert.equal(table.querySelectorAll('.heatmap-cell').length, 0, 'плашек тепловой карты в таблице нет');
+  const first = head.indexOf('Жалоб') + 1;
+  const steps = head.slice(first, head.indexOf('ММБ'));
+  assert.ok(steps.length > 1 && steps.every((text) => /^\d{2}(\.\d{2})?–\d{2}\.\d{2}$|^\d{2}\.\d{2}$/.test(text)), 'J-131: колонка на шаг, подпись без года');
+  const cells = (row) => row.children.slice(first, first + steps.length).map(readableText);
+  const [hot, low] = rowsOf(block);
+  assert.equal(cells(hot)[0], '4', 'число жалоб шага');
+  assert.ok(cells(low).includes('—'), 'positive control: у второй темы есть пустой шаг');
+  const empty = low.children.slice(first, first + steps.length).find((cell) => readableText(cell) === '—');
+  assert.match(empty.attributes.class, /problem-table__none/, 'прочерк — серым');
+  assert.equal(table.querySelectorAll('.mini-bars').length, 0, 'мини-графиков больше нет');
 });
 
 test('J-120 частая версия — номер и сектор её доли, процент в подсказке', () => {
@@ -205,4 +189,11 @@ test('J-114 у комментария ленты — ОС и версия при
   renderVerbatimCards(block, { ...context(), rows: device, slice: device, verbatim: { status: 'ready', data: texts } });
   const sources = block.element.querySelectorAll('.verbatim-feed__source').map((node) => node.textContent);
   assert.deepEqual(sources, ['02.05.26 · ММБ · iOS версия 5.12.0 · Отправка платежа', '01.05.26 · ММБ · Отправка платежа']);
+});
+
+test('J-131 подпись шага — без года: в одном месяце «01–07.05», через месяц «28.04–04.05», один день — «31.05»', async () => {
+  const { shortBucket } = await import('../site/js/blocks/verbatim-cards.js');
+  assert.equal(shortBucket({ from: '2026-05-01', to: '2026-05-07' }), '01–07.05');
+  assert.equal(shortBucket({ from: '2026-04-28', to: '2026-05-04' }), '28.04–04.05');
+  assert.equal(shortBucket({ from: '2026-05-31', to: '2026-05-31' }), '31.05');
 });

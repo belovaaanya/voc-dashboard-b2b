@@ -51,7 +51,7 @@ test('ignored category is absent from ranking, heatmap and cards, with all score
   const heatmap = buildCategoryHeatmap(rows, { from: '2026-05-01', to: '2026-05-01' }, 'day', ['Ошибка']);
   assert.equal(heatmap.rows[0].cells[0].sliceVoc, 2);
   const texts = { items: Object.fromEntries(rows.map(row => [row.voc_ccode, { client_comment: 'Синтетический текст' }])) };
-  assert.deepEqual(buildProblemCards([], rows, { from: '2026-05-01', to: '2026-05-31' }, texts, 'frequent', { cut: 'category' }).map(card => [card.key, card.currentShare]), [['Ошибка', 50]]);
+  assert.deepEqual(buildProblemCards([], rows, { from: '2026-05-01', to: '2026-05-31' }, texts, 'frequent', { cut: 'category' }).map(card => [card.key, card.currentShare]), [['Ошибка', 100]], 'J-133: оценка с исключённой категорией — вне базы доли');
 });
 
 test('excluded labels behind codes follow the same policy in anomalies, factors, categories and problem cards', () => {

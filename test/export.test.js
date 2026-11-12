@@ -96,7 +96,8 @@ const downloadOffences = (dynamics, antidrivers) => [
   !/actions: \[expandAction\(block, context\), download\]/.test(dynamics) && 'динамика',
   !/actions: heatmap \? downloadAction\(/.test(antidrivers) && 'антидрайверы',
   !/antidriverSheets\(viewContext, heatmap, \{/.test(antidrivers) && 'выгрузка антидрайверов',
-  (antidrivers.match(/^\s*head\(heatmap\);$/gm) ?? []).length !== 2 && 'полная карта в выгрузке',
+  /* J-128: без ДКО карта одна — разрез элементов */
+  (antidrivers.match(/^\s*head\(heatmap\);$/gm) ?? []).length !== 1 && 'полная карта в выгрузке',
 ].filter(Boolean);
 
 /* Градиент pill (J-15) существует только на элементе с классом tone-pill: без класса бейдж и ячейки теряют тон молча */

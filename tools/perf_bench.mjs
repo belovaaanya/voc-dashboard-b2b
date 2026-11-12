@@ -45,7 +45,7 @@ async function installBrowser({ fixture }) {
   ['side-nav', 'header', 'metrics', 'rail-top'].forEach((id) => host(id));
   /* J-40: график, антидрайверы и календарь — в слоте группы аналитики, main.js переносит их в карточку группы */
   const analysis = host('analysis');
-  ['main', 'drivers', 'rail-main'].forEach((id) => host(id, analysis));
+  ['main', 'drivers', 'rail-main', 'problems'].forEach((id) => host(id, analysis));
   host('full', host('verbatim'));
   Object.assign(document, {
     getElementById: (id) => hosts[id] ?? null,

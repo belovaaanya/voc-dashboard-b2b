@@ -292,3 +292,68 @@
 }
 
 .heatmap-pagination__actions { display: flex; gap: var(--space-2); }
+
+/* ── J-128: выбор антидрайвера — строка или ячейка сужает «Топ проблем» и детализацию ── */
+
+.heatmap-cell {
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Выбранная ячейка — рамкой цвета текста и жирным числом, а не только цветом (D-26) */
+.heatmap-cell[aria-pressed='true'] {
+  --cell-ring: var(--color-text-strong);
+  border-color: var(--cell-ring);
+  box-shadow: 0 0 0 var(--focus-ring) var(--cell-ring);
+  font: var(--type-caption-strong);
+}
+
+.heatmap__row-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--space-8);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.heatmap__row-pick .heatmap__row-label {
+  min-width: 0;
+}
+
+.heatmap__row-pick:hover {
+  color: var(--color-text-strong);
+}
+
+.heatmap__row-pick:focus-visible {
+  outline: var(--focus-ring) solid var(--color-text-strong);
+  outline-offset: -2px;
+}
+
+/* Выбранная строка — подложкой и жирной подписью */
+.heatmap__row-pick[aria-pressed='true'] {
+  background: var(--row-selected);
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+}
+
+.heatmap tr.is-picked th.heatmap__row-title {
+  color: var(--color-text-strong);
+}
+
+/* Платформа версии — тихой меткой перед номером: одинаковые номера iOS и Android различимы */
+.heatmap__os {
+  flex: none;
+  padding: 0 var(--space-1);
+  border: var(--hairline) solid var(--color-card-border);
+  border-radius: var(--radius-tag);
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
+}

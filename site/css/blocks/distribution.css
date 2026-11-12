@@ -8,7 +8,8 @@
 
 .distribution-row {
   display: grid;
-  grid-template-columns: var(--space-6) minmax(0, 1fr) 52px;
+  /* J-130: оценка, полоса, число с долей, изменение доли */
+  grid-template-columns: var(--space-6) minmax(0, 1fr) auto var(--distribution-change-width);
   align-items: center;
   gap: var(--space-2);
   min-height: var(--space-4);
@@ -74,4 +75,15 @@
 
 .card--distribution .distribution {
   justify-content: space-between;
+}
+
+/* J-130: изменение доли к прошлому периоду — справа, числа по правому краю */
+.distribution-row__change {
+  justify-self: end;
+  font: var(--type-caption);
+  white-space: nowrap;
+}
+
+.distribution-row__change--none {
+  color: var(--color-text-tertiary);
 }

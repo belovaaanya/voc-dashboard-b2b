@@ -1195,6 +1195,27 @@ body {
   height: var(--icon-size-sm);
 }
 
+/* J-128: «Сбросить фильтры» — текстовая кнопка в конце строки фильтров, видна только при выбранном фильтре */
+.filters__reset {
+  flex-shrink: 0;
+  min-height: var(--tab-height);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filters__reset:hover,
+.filters__reset:focus-visible {
+  background: var(--color-border-strong);
+  color: var(--color-text-strong);
+}
+
+
 /* Подчёркивание держится внутри подписи: она режет выступ ради многоточия, а без линии свой период различался бы только цветом (D-26) */
 .card__period--local .filters__control-label {
   text-decoration: underline;

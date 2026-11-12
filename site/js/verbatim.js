@@ -2,6 +2,8 @@ import { annotationValues } from './annotations.js';
 import { complaintAnnotations, complaintValues, categoryValues } from './analytical-causes.js';
 import { osName } from './dimensions.js';
 import { createLabels } from './labels.js';
+import { CATEGORY_CUT } from './antidrivers.js';
+import { voc } from './metrics.js';
 
 export function validateVerbatim(verbatim) {
   if (!verbatim || typeof verbatim !== 'object' || Array.isArray(verbatim)) {
@@ -49,7 +51,11 @@ const isPositive = (annotation) => textOf(annotation.problem_type)?.toLocaleLowe
 const domainProblems = (row, reference) => [...new Set(complaintAnnotations(row, reference)
   .filter((annotation) => textOf(annotation.problem))
   .map((annotation) => pairKey(isPositive(annotation) ? POSITIVE_GROUP : textOf(annotation.domain) ?? NO_DOMAIN, textOf(annotation.problem))))];
-const categoryPairs = (row, reference) => categoryValues(row, reference)
+/*
+  J-128: ДКО топа считается как ДКО антидрайверов: `dko_category` с подстановкой группы (J-33), без «Клиент отказался
+  говорить» (J-34) и технических категорий (J-109) — иначе цифры двух блоков разошлись бы
+*/
+const categoryPairs = (row, reference) => CATEGORY_CUT.values(row, reference)
   .map((category) => pairKey(textOf(row.category_group) ?? NO_CATEGORY_GROUP, category));
 
 /* Разрезы-пары: какая часть — группа, какая — значение; проверка скрытых подписей идёт по своим измерениям */
@@ -71,6 +77,54 @@ const emptyTopLabels = { problem: 'проблема не определена', 
 const normalizedTopLabel = value => String(value ?? '').trim().replace(/\s+/gu, ' ').replace(/[‐‑‒–—−]/gu, '-').toLocaleLowerCase('ru');
 const hiddenTopLabels = new Set(['dlp-блок']);
 
+/*
+  J-133: база доли топа — кейсы с обратной связью, в которых проблема выявлена. Обратная связь — комментарий клиента
+  или экспертиза; экспертиза «Выявить / выяснить причину снижения не удалось…» при пустом комментарии — недозвон или
+  отказ, а не обратная связь. Проблема не выявлена, если ни у одной метки оценки нет проблемы вне «Проблема не
+  определена» / «Невозможно выделить проблему» с ФО вне «без категории». В разрезах ДКО «выявлено» — у оценки есть
+  показанная категория негатива (без «Нет категории» и исключённых, J-27, J-34, J-109): ДКО ставит эксперт, а не модель
+*/
+const NO_REASON = /(выявить|выяснить) причину снижения не удалось/u;
+const UNIDENTIFIED_PROBLEMS = new Set(['проблема не определена', 'невозможно выделить проблему']);
+const UNIDENTIFIED_DOMAIN = 'без категории';
+
+/* Строки оценок неизменяемы, а база считается на каждой отрисовке: признаки — один раз на строку, тексты и справочник */
+const feedbackByRow = new WeakMap();
+const identifiedByRow = new WeakMap();
+
+export function isFeedbackCase(row, items) {
+  const saved = feedbackByRow.get(row);
+  if (saved?.items === items) return saved.value;
+  const item = items[row.voc_ccode];
+  const expertise = textOf(item?.oslk_expertise_name);
+  const value = Boolean(textOf(item?.client_comment)) || (Boolean(expertise) && !NO_REASON.test(normalizedTopLabel(expertise)));
+  feedbackByRow.set(row, { items, value });
+  return value;
+}
+
+export function hasIdentifiedProblem(row, reference = null) {
+  const saved = identifiedByRow.get(row);
+  if (saved?.reference === reference) return saved.value;
+  const value = identifiedProblem(row, reference);
+  identifiedByRow.set(row, { reference, value });
+  return value;
+}
+
+function identifiedProblem(row, reference) {
+  const label = createLabels(reference);
+  return complaintAnnotations(row, reference).some((annotation) => {
+    const problem = textOf(annotation.problem);
+    /* Скрытая метка (DLP-блок, J-32) — текст закрыт, проблема по нему не выявлена */
+    const unknown = (field, value, rejected) => [value, label(field, value)].some((text) => rejected(normalizedTopLabel(text)) || hiddenTopLabels.has(normalizedTopLabel(text)));
+    if (!problem || unknown('problem', problem, (text) => UNIDENTIFIED_PROBLEMS.has(text))) return false;
+    const domain = textOf(annotation.domain);
+    return !domain || !unknown('domain', domain, (text) => text === UNIDENTIFIED_DOMAIN);
+  });
+}
+
+const CATEGORY_CUTS = new Set(['category', 'categoryPair']);
+export const shareBase = (rows, items, identified) => rows.filter((row) => isFeedbackCase(row, items) && identified(row));
+
 function groupByCut(rows, valuesOf) {
   const groups = new Map();
   for (const row of rows) {
@@ -85,11 +139,11 @@ function groupByCut(rows, valuesOf) {
 
 function cardOrder(mode) {
   if (mode === 'frequent') {
-    return (left, right) => right.currentShare - left.currentShare || left.key.localeCompare(right.key, 'ru');
+    return (left, right) => right.count - left.count || left.key.localeCompare(right.key, 'ru');
   }
   if (mode === 'emerging') {
     return (left, right) => right.lastSeen.localeCompare(left.lastSeen)
-      || right.currentShare - left.currentShare
+      || right.count - left.count
       || left.key.localeCompare(right.key, 'ru');
   }
   throw new Error(`Неизвестный вид прямой речи: ${mode}`);
@@ -171,8 +225,43 @@ function segmentCounts(rows) {
     .sort((left, right) => (left.code === null) - (right.code === null) || right.count - left.count || String(left.code).localeCompare(String(right.code), 'ru'));
 }
 
-/** Карточки выбранного разреза: доля — от всех оценок среза, у любого разреза (R-49). */
-export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null } = {}) {
+const TOP_MARK = 5;
+
+/**
+ * J-129: доля негатива — какая часть негатива (оценки 1–4) приходится на значение, если растянуть размеченные отзывы
+ * на весь негатив: потери уникальных оценок со значением / потери всех размеченных оценок 1–4, потери — 5 − оценка.
+ * Оценка с несколькими значениями целиком входит в каждое, поэтому сумма долей может быть больше 100 %, как у триггеров.
+ * Похвала (J-123) и скрытые метки (J-27, J-32) — не размеченный негатив. В пунктах VOC — доля × (5 − VOC среза).
+ * Покрытие — доля оценок 1–4 среза, у которых есть показанная метка: чем оно меньше, тем грубее растягивание.
+ */
+export function negativeBase(rows, valuesOf, excluded = () => false) {
+  let labeledLoss = 0;
+  let negatives = 0;
+  let labeled = 0;
+  for (const row of rows) {
+    const loss = TOP_MARK - row.mark;
+    if (!(loss > 0)) continue;
+    negatives += 1;
+    if (!valuesOf(row).some((value) => !excluded(value))) continue;
+    labeled += 1;
+    labeledLoss += loss;
+  }
+  return { labeledLoss, gap: rows.length ? TOP_MARK - voc(rows) : 0, negatives, labeled, coverage: negatives ? labeled / negatives : null };
+}
+
+/** Доля негатива набора оценок против базы; каждая оценка — один раз, даже если стоит в наборе дважды. */
+export function negativeShare(rows, base) {
+  if (!(base.labeledLoss > 0)) return null;
+  let loss = 0;
+  for (const row of new Set(rows)) if (row.mark < TOP_MARK) loss += TOP_MARK - row.mark;
+  return loss / base.labeledLoss;
+}
+
+/* J-129: при малом числе жалоб доля скачет от периода к периоду — строка помечается, значение остаётся */
+export const FEW_COMPLAINTS = 10;
+
+/** Карточки выбранного разреза: доля — от кейсов с обратной связью и выявленной проблемой (J-133), у любого разреза (R-49); порядок — по числу жалоб. */
+export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null, buckets = [] } = {}) {
   const items = validateVerbatim(verbatim);
   const cutValues = PROBLEM_CUTS[cut];
   if (!cutValues) throw new Error(`Неизвестный разрез топа проблем: ${cut}`);
@@ -194,14 +283,29 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   if (!current.length) return [];
 
   const weekdays = weekdayCounts(current);
+  /* J-133: доля — от кейсов с обратной связью и выявленной проблемой, а не от всех оценок среза */
+  const identified = CATEGORY_CUTS.has(cut) ? (row) => valuesOf(row).length > 0 : (row) => hasIdentifiedProblem(row, reference);
+  const currentBaseRows = new Set(shareBase(current, items, identified));
+  const previousBaseRows = new Set(shareBase(previous, items, identified));
+  const currentBase = currentBaseRows.size;
+  const previousBase = previousBaseRows.size;
+  /* Числитель — те же кейсы базы: жалоба недозвона или без текста в «Жалоб» остаётся, в долю не входит */
+  const inBase = (rows, base) => rows.reduce((count, row) => count + (base.has(row) ? 1 : 0), 0);
   const previousGroups = groupByCut(previous, valuesOf);
   const currentGroups = groupByCut(current, valuesOf);
+  /* J-128: урон за период и за каждый шаг — по всем оценкам этого отрезка среза */
+  const positiveKey = (key) => (cut === 'domainProblem' && pairParts(key).group === POSITIVE_GROUP);
+  const base = negativeBase(current, valuesOf, positiveKey);
+  const bucketBases = buckets.map(({ from, to }) => negativeBase(current.filter(({ appeal_date: date }) => date >= from && date <= to), valuesOf, positiveKey));
 
   const cards = [...currentGroups.entries()].map(([key, rows]) => {
     const previousCount = previousGroups.get(key)?.length ?? 0;
-    const currentShare = (rows.length / current.length) * 100;
-    /* Без прошлого периода изменения доли нет — не «выросла с нуля» */
-    const previousShare = previous.length ? (previousCount / previous.length) * 100 : null;
+    const currentShare = currentBase ? (inBase(rows, currentBaseRows) / currentBase) * 100 : null;
+    /*
+      Без прошлого периода изменения доли нет — не «выросла с нуля». J-132: и без значения в прошлом периоде —
+      проблемы размечаются заново каждый месяц, «было 0» со стрелкой роста стояло бы почти у каждой строки
+    */
+    const previousShare = previousBase && previousCount ? (inBase(previousGroups.get(key), previousBaseRows) / previousBase) * 100 : null;
     return {
       /* J-113: лента комментариев проблемы — каждая оценка с текстом, свежие сверху; жалобы по сегментам */
       feed: feedOf(rows, items, reference),
@@ -218,16 +322,24 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       ...(cut === 'domainProblem' && pairParts(key).group === POSITIVE_GROUP ? { positive: true } : {}),
       ...(cut === 'domainProblem' ? { domain: pairParts(key).group, problem: pairParts(key).name } : {}),
       count: rows.length,
+      negativeShare: positiveKey(key) ? null : negativeShare(rows, base),
+      buckets: buckets.map(({ from, to }, index) => {
+        const inBucket = rows.filter(({ appeal_date: date }) => date >= from && date <= to);
+        return { count: inBucket.length, negativeShare: positiveKey(key) || !inBucket.length ? null : negativeShare(inBucket, bucketBases[index]) };
+      }),
       /* J-51: частотность прошлого периода рядом с текущей; без прошлого периода — null */
       previousCount: previous.length ? previousCount : null,
       currentShare,
       previousShare,
-      shareDelta: previousShare === null ? null : currentShare - previousShare,
+      shareDelta: previousShare === null || currentShare === null ? null : currentShare - previousShare,
       lastSeen: rows.reduce((latest, row) => row.appeal_date > latest ? row.appeal_date : latest, ''),
     };
   }).filter(({ feed }) => feed.length);
 
-  return cards.sort(cardOrder(mode)).slice(0, limit);
+  const top = cards.sort(cardOrder(mode)).slice(0, limit);
+  /* J-129: база доли негатива — для групп и покрытия в блоке; неперечислимым полем массива: список карточек остаётся списком */
+  Object.defineProperty(top, 'negative', { value: { base, buckets: bucketBases } });
+  return top;
 }
 
 /* Дирекция и продукт выводятся из триггеров через справочник канала (data-model §3.2). */
