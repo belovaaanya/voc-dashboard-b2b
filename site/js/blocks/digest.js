@@ -9,15 +9,14 @@ import { sparkline } from '../components/sparkline.js';
 import { buildDigest, buildRoles, buildTopic, defaultMonth, monthsOf } from '../core/digest.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { formatCount, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
+import { MONTHS, formatBucket, formatCount, formatImpact, formatShare, formatVoc, plural } from '../core/format.js';
 import { roundImpact, roundVoc } from '../core/round.js';
 import { DELTA_SHAPES, GROWTH, countNode, figureNode, leadNode, metaRowNode, planCaptionNode, planDotNode } from './metric-card.js';
 
 const MONTH_FULL = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-const MONTH_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const monthIndex = (month) => Number(month.slice(5, 7)) - 1;
 export const monthTitle = (month) => `${MONTH_FULL[monthIndex(month)]} ${month.slice(0, 4)}`;
-const monthShort = (month) => `${MONTH_SHORT[monthIndex(month)]} ${month.slice(2, 4)}`;
+const monthShort = (month) => formatBucket(`${month}-01`, 'month');
 const percent = (share) => (share === null || share === undefined ? '—' : formatShare(share * 100));
 const vocText = (value) => (value === null ? '—' : formatVoc(roundVoc(value)));
 
@@ -95,7 +94,7 @@ function heatPill(text, strength) {
 function monthTable(months, rows) {
   const table = element('table', 'digest-table');
   const head = element('tr');
-  head.append(element('th', 'digest-table__name'), ...months.map((month) => element('th', null, MONTH_SHORT[monthIndex(month)])));
+  head.append(element('th', 'digest-table__name'), ...months.map((month) => element('th', null, MONTHS[monthIndex(month)])));
   const thead = element('thead');
   thead.append(head);
   const body = element('tbody');
@@ -180,7 +179,7 @@ export function renderDigestDko(block, context) {
   const content = element('div', 'digest-dko');
   for (const group of digest.groups) {
     const section = element('section', 'digest-dko__group');
-    section.append(element('h4', 'digest-dko__title', `${damage ? formatImpact(roundImpact(group.damage)) : `${formatNumber(group.share * 100, 0)} %`} — ${group.name}`),
+    section.append(element('h4', 'digest-dko__title', `${damage ? formatImpact(roundImpact(group.damage)) : percent(group.share)} — ${group.name}`),
       monthTable(digest.months.table, group.categories.map((category) => ({
         name: category.name,
         cells: valuesOf(category).map((value) => heatPill(text(value), value !== null && peak ? Math.abs(value) / peak : 0)),

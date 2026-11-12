@@ -3,7 +3,7 @@ import { ABOVE, BELOW } from '../core/anomalies.js';
 import { conclusionGroups } from '../core/conclusions.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { formatCount, formatDate, formatImpact, formatVoc } from '../core/format.js';
+import { formatCount, formatDateRange, formatImpact, formatVoc } from '../core/format.js';
 import { closeHoverTooltip, hoverTooltip } from '../components/hover-tooltip.js';
 import { roundImpact } from '../core/round.js';
 import { conclusionFactors, conclusionKey, isConclusion } from '../core/conclusion-payload.js';
@@ -35,14 +35,14 @@ function factorInsight(direction, factor, context) {
 
 function factorLines(factor, context) {
   const before = context.previousPeriod;
-  const previous = before ? `${formatDate(before.from)}–${formatDate(before.to)}` : 'предыдущий аналогичный период';
+  const previous = before ? formatDateRange(before.from, before.to) : 'предыдущий аналогичный период';
   const scope = Object.values(context.state.filters ?? {}).some(values => values?.length) ? 'выбранный срез канала' : 'канал';
   return [factor.name,
     `Вклад в ΔVOC: ${formatImpact(roundImpact(factor.impact))} (${scope} ${context.state.channel ?? ''})`,
     `Оценок: ${formatCount(factor.ratings)} (было ${formatCount(factor.previousRatings)})`,
     `VOC параметра: ${formatVoc(factor.voc)} (было ${formatVoc(factor.previousVoc)})`,
     `Эффект оценок: ${formatImpact(roundImpact(factor.markEffect))}; структуры: ${formatImpact(roundImpact(factor.mixEffect))}`,
-    `${formatDate(context.period.from)}–${formatDate(context.period.to)} к ${previous}`,
+    `${formatDateRange(context.period.from, context.period.to)} к ${previous}`,
   ];
 }
 

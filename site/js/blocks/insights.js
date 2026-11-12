@@ -27,10 +27,10 @@ import { tag } from '../components/tag.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { bindPopover } from '../ui/popover.js';
-import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural } from '../core/format.js';
+import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural, quoted } from '../core/format.js';
 import { CRITICAL } from '../core/insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../core/plan.js';
-import { roundDelta, roundFrequency, roundVoc } from '../core/round.js';
+import { roundDelta, roundFrequency, roundShare, roundVoc } from '../core/round.js';
 import { DIMENSION_CAPTION } from '../core/dimensions.js';
 import { calendarEventsOf, eventSelectionContext, hasFilters, historyOf } from '../state/event-analysis.js';
 
@@ -110,7 +110,7 @@ export function insightText(insight, { label, state }) {
 
 /* J-25: эффект — доля затронутых пользователей, а не падение VOC. */
 function effectCaption(effect) {
-  const percent = Math.round(effect * 1000) / 10;
+  const percent = roundShare(effect * 100);
   return `Затронуто: ${formatNumber(percent, Number.isInteger(percent) ? 0 : 1)}${NBSP}% пользователей`;
 }
 
@@ -380,7 +380,7 @@ function nothingFound(onReset) {
   const reset = element('button', 'insight-search__reset', 'Сбросить поиск');
   reset.type = 'button';
   reset.addEventListener('click', onReset);
-  state.append(stateText('title', 'Ничего не найдено'), stateText('detail', `По запросу «${searchQuery.trim()}» событий нет.`), reset);
+  state.append(stateText('title', 'Ничего не найдено'), stateText('detail', `По запросу ${quoted(searchQuery.trim())} событий нет.`), reset);
   return state;
 }
 
