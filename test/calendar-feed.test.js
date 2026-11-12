@@ -209,3 +209,18 @@ test('J-148 кнопка календаря и ленты отзывов — о�
   assert.match(main, /sideToggle\(\{\s*label: 'События'/, 'календарь — тем же компонентом');
   assert.doesNotMatch(main, /Скрыть события/, 'кнопки в шапке группы нет');
 });
+
+test('J-181 запрос поиска живёт у своего блока, как выбор типов: перерисовка его сохраняет, другой блок его не видит', () => {
+  const first = setup();
+  const input = first.block.element.querySelector('.insight-search');
+  input.value = 'нет совпадений';
+  input.dispatch('input');
+  renderInsights(first.block, first.context);
+  assert.equal(first.block.element.querySelector('.insight-search').value, 'нет совпадений', 'positive control: запрос пережил перерисовку');
+  assert.match(first.text(), /Ничего\sне\sнайдено/);
+  const second = setup();
+  assert.equal(second.block.element.querySelector('.insight-search').value, '');
+  assert.ok(second.kinds().length > 0, 'запрос первого блока не сужает ленту второго');
+  first.block.element.querySelector('.insight-search__reset').dispatch('click');
+  assert.equal(first.block.element.querySelector('.insight-search').value, '');
+});

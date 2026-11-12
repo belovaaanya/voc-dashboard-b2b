@@ -42,7 +42,8 @@ const PLAN_CAPTION = { [BELOW_PLAN]: 'ниже плана', [IN_PLAN]: 'в пл�
 const selectedKinds = new WeakMap();
 /* Один live-region на блок переживает перерисовку: смена состава ленты после чипа слышна screen reader */
 const feedStatus = new WeakMap();
-let searchQuery = '';
+/* Запрос поиска — у своего блока, как выбор типов: перерисовка его не сбрасывает */
+const searchQueries = new WeakMap();
 /*
   J-48: «Аномалии» переименованы в «Критическое снижение» — так снижения называют пользователи.
   J-138: у каждого типа — пояснение, что считается событием. J-143: пояснения — не в чипах, а в окне по значку «i» у
@@ -351,14 +352,14 @@ export function searchInsights(events, query, context) {
   });
 }
 
-function searchField(onInput) {
+function searchField(block, onInput) {
   const field = element('input', 'insight-search');
   field.type = 'search';
   field.placeholder = 'Поиск: ММБ, платежи…';
   field.setAttribute('aria-label', 'Поиск по событиям');
-  field.value = searchQuery;
+  field.value = searchQueries.get(block) ?? '';
   field.addEventListener('input', () => {
-    searchQuery = field.value;
+    searchQueries.set(block, field.value);
     onInput();
   });
   return field;
@@ -374,13 +375,13 @@ function noChosenKinds(onReset) {
   return state;
 }
 
-function nothingFound(onReset) {
+function nothingFound(query, onReset) {
   const state = element('div', 'insight-unavailable');
   state.setAttribute('role', 'status');
   const reset = element('button', 'insight-search__reset', 'Сбросить поиск');
   reset.type = 'button';
   reset.addEventListener('click', onReset);
-  state.append(stateText('title', 'Ничего не найдено'), stateText('detail', `По запросу ${quoted(searchQuery.trim())} событий нет.`), reset);
+  state.append(stateText('title', 'Ничего не найдено'), stateText('detail', `По запросу ${quoted(query.trim())} событий нет.`), reset);
   return state;
 }
 
@@ -424,7 +425,7 @@ export function renderInsights(block, context) {
     feedStatus.set(block, status);
   }
   const fill = () => {
-    const matched = new Set(searchInsights(ofDay.map(({ event }) => event), searchQuery, context));
+    const matched = new Set(searchInsights(ofDay.map(({ event }) => event), searchQueries.get(block) ?? '', context));
     const found = ofDay.filter(({ event }) => matched.has(event));
     status.textContent = `В ленте ${formatCount(found.length)} ${plural(found.length, ['событие', 'события', 'событий'])}`;
     if (chosen.size && inDays.length && ofDay.length === 0) {
@@ -448,8 +449,8 @@ export function renderInsights(block, context) {
       return;
     }
     if (found.length === 0) {
-      listHost.replaceChildren(nothingFound(() => {
-        searchQuery = '';
+      listHost.replaceChildren(nothingFound(searchQueries.get(block) ?? '', () => {
+        searchQueries.delete(block);
         renderInsights(block, context);
         block.element.querySelector('.insight-search')?.focus();
       }));
@@ -459,7 +460,7 @@ export function renderInsights(block, context) {
     found.forEach(({ event, index }) => list.append(eventRow(block, context, event, index)));
     listHost.replaceChildren(list);
   };
-  toolbar.append(searchField(fill));
+  toolbar.append(searchField(block, fill));
   content.append(kindChips(block, context, counts), status, toolbar, listHost);
   /* Список прокручивается внутри карточки (D-55): перерисовка сохраняет прокрутку; выросший список браузер может поджать к концу */
   const scrolled = block.element.querySelector('.insight-list')?.scrollTop ?? 0;

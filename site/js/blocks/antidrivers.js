@@ -192,14 +192,11 @@ function controls(block, context, viewContext) {
   return wrap;
 }
 
-let cutTabs = () => null;
-
 /* Разрез остаётся и у пустого результата: иначе из пустого разреза не вернуться */
-function withCut(node) {
+function withCut(node, cutTabs) {
   const wrap = element('div', 'antidriver-empty');
   const toolbar = element('div', 'heatmap-toolbar');
-  const tabs = cutTabs();
-  if (tabs) toolbar.append(tabs);
+  toolbar.append(cutTabs);
   wrap.append(toolbar, node);
   return wrap;
 }
@@ -351,7 +348,7 @@ function legendFor(columnPlans) {
   J-149: карта — одна или несколько секций строк. У разреза «Версии» секции — платформы: подзаголовок «iOS» /
   «Android», свои строки по частотности, своя подсветка и своё «Показать ещё»; колонки общие
 */
-function heatmapView(context, sections, rerender, lead) {
+function heatmapView(context, sections, rerender, cutTabs, lead) {
   const view = element('div', 'antidriver-heatmap');
   view.id = 'antidrivers-heatmap';
   const { columns } = sections[0].heatmap;
@@ -370,7 +367,7 @@ function heatmapView(context, sections, rerender, lead) {
     },
   });
   /* J-117 + J-112: разрез, у разреза «Версии» — ОС и схлопывание, затем режим подсветки; гранулярность — в шапке блока */
-  toolbar.append(...[cutTabs(), ...lead, highlightTabs].filter(Boolean));
+  toolbar.append(...[cutTabs, ...lead, highlightTabs].filter(Boolean));
   const legend = legendFor(columnPlans);
   if (legend) toolbar.append(legend);
   view.append(toolbar);
@@ -532,7 +529,7 @@ function moreButtons(block, viewOf, { limit, total, setLimit, rerender, label = 
   J-11: строки — порциями по десять. J-149: у версий — порции в каждой секции платформы, кнопки — строкой под секцией;
   итог показанного — в подвале карты
 */
-function paginatedView(block, context, parts, page, rerender, lead = []) {
+function paginatedView(block, context, parts, page, rerender, cutTabs, lead = []) {
   const sectioned = parts.length > 1 || Boolean(parts[0].title);
   page.limits ??= {};
   const limitOf = (key) => page.limits[key] ?? page.limit;
@@ -549,7 +546,7 @@ function paginatedView(block, context, parts, page, rerender, lead = []) {
       actions: actions?.children.length ? actions : null,
     };
   });
-  view = heatmapView(context, sections, rerender, lead);
+  view = heatmapView(context, sections, rerender, cutTabs, lead);
   const footer = element('div', 'heatmap-pagination');
   const shown = sections.map((section) => `${section.title ? `${section.title}: ` : ''}${formatCount(section.heatmap.rows.length)} из ${formatCount(section.total)}`);
   const status = element('p', 'heatmap-pagination__status', `По частотности · ${sectioned ? shown.join(' · ') : `Показано ${shown[0]}`}`);
@@ -579,7 +576,7 @@ export function renderAntidrivers(block, context) {
   selectedHeatmapHighlight = highlightFor(selectedAntidriverDimension, selectedHeatmapHighlight);
   const dimension = dimensions.find(({ key }) => key === selectedAntidriverDimension);
 
-  cutTabs = () => segmented({
+  const cutTabs = segmented({
     label: 'Разрез антидрайверов',
     options: dimensions.map(({ key, title, fullTitle }) => ({ value: key, label: title, title: fullTitle })),
     selected: selectedAntidriverDimension,
@@ -643,11 +640,11 @@ export function renderAntidrivers(block, context) {
   }).filter(({ total }) => total > 0);
   if (parts.length === 0) {
     head();
-    block.setContent(withCut(noElements()));
+    block.setContent(withCut(noElements(), cutTabs));
     return;
   }
   /* Выгрузка — все строки всех секций, а не раскрытые; ключ строки версии несёт платформу */
   const heatmap = { columns: parts[0].heatmap.columns, rows: parts.flatMap((part) => part.heatmap.rows) };
   head(heatmap);
-  block.setContent(paginatedView(block, viewContext, parts, page, rerender));
+  block.setContent(paginatedView(block, viewContext, parts, page, rerender, cutTabs));
 }

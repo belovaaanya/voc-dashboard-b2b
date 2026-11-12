@@ -197,3 +197,11 @@ test('E-09 positive control: overlay-полоса и прямоугольные 
   assert.throws(() => heatmapLooksLikeFigma(source.replace(' scroll-area', ''), CSS, shell));
   assert.throws(() => heatmapLooksLikeFigma(source, CSS.replace(/(\.heatmap-cell\s*\{[^}]*)var\(--radius-pill\)/, '$1var(--radius-control)'), shell));
 });
+
+/* J-181: переключатель разреза передаётся аргументом, а не через модульную функцию, которую переписывает каждая отрисовка */
+const REBOUND_FUNCTION = /^let \w+ = (?:\([^)]*\)|\w+) =>/m;
+test('J-181 блоки не держат на уровне модуля функцию, переназначаемую при отрисовке', () => {
+  assert.doesNotMatch(read('site/js/blocks/antidrivers.js'), REBOUND_FUNCTION);
+  assert.doesNotMatch(read('site/js/blocks/insights.js'), /^let searchQuery\b/m, 'запрос поиска — у блока, как выбор типов');
+  assert.match('let cutTabs = () => null;', REBOUND_FUNCTION, 'positive control');
+});
