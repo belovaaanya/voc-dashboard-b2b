@@ -289,7 +289,12 @@
       pinned = false;
       show(target);
     });
-    target.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch' && !pinned) hide(); });
+    target.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'touch' || pinned) return;
+      const focused = document.activeElement;
+      if (focused !== target && focused?.dataset?.tip) show(focused);
+      else hide();
+    });
     target.addEventListener('focus', () => {
       if (pinned && active !== target) pinned = false;
       if (!pinned) show(target);
@@ -309,7 +314,7 @@
   }
   document.addEventListener('click', () => { if (pinned) hide(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); });
-  addEventListener('scroll', hide, { passive: true });
+  addEventListener('scroll', () => { if (active) show(active); }, { passive: true, capture: true });
   addEventListener('resize', hide);
 </script>
 </body>
