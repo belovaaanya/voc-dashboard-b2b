@@ -27,7 +27,7 @@ TIMEOUT_S = 20
 MAX_COMMENT = 4000
 MAX_TEXT = 300
 MAX_ACTIONS = 50
-# Ключи контекста повторяют `feedbackContext` в site/js/feedback.js; лишнее не уходит.
+# Ключи контекста повторяют `feedbackContext` в site/js/shell/feedback.js; лишнее не уходит.
 CONTEXT_KEYS = {"url_state", "data_period", "data_generated_at", "sheets", "actions", "viewport", "theme"}
 
 
