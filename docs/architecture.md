@@ -52,10 +52,10 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | Слой | Что лежит | Вправе импортировать |
 | --- | --- | --- |
 | `core/` | расчёты ([calc-core](calc-core.md)), `format.js` (`D-20`), `dates.js` — разбор и сдвиг ISO-дат, справочники измерений и подписей, листы и сборка `xlsx`, вход LLM `conclusion-payload` | только `core/` |
-| `state/` | `url-state`, `resolve-state` — полное состояние из запрошенного в URL, без DOM; `selection`, `controls`, выбор дней и событий, `focus` — срез выбранной даты, `event-analysis` — события среза с кэшем | `core/` |
+| `state/` | `url-state`, `resolve-state` — полное состояние из запрошенного в URL, без DOM; `selection`, `controls`, выбор дней и событий (`chart-selection`, `detail-event`), `driver-pick` — выбранный антидрайвер, `focus` — срез выбранной даты, `event-analysis` — события среза с кэшем | `core/` |
 | `io/` | `loader` — единственный модуль, который ходит за данными; `llm-conclusion` — запрос к LLM; `desktop` | `core/`, `state/` |
 | `ui/` | `dom`, `icons`, `popover`, `motion`, `download` — скачивание `xlsx` | `core/` |
-| `components/` | виджеты без знания о блоках: `segmented` и `scale-tabs`, `period-picker`, `filter-popover`, `search-field`, `paging`, `status-panel`, индикаторы, `sparkline` ([visual-style §6](visual-style.md)) | `core/`, `state/`, `ui/` |
+| `components/` | виджеты без знания о блоках: `segmented` и `scale-tabs`, `period-picker`, `filter-popover`, `search-field`, `paging`, `status-panel`, индикаторы (`badge`, `delta`, `tag`, `status-dot`, `legend`), `sparkline`, `share-pie`, `chart-timeline` — таймлайн выбора периода, `stage-observer` — перерисовка графика по размеру сцены, `hover-tooltip`, `copy-button`, `side-toggle`, `trigger-choices`; чипы выбора `focus-chip`, `driver-chip`, `detail-event-chip` ([visual-style §6](visual-style.md)) | `core/`, `state/`, `ui/` |
 | `shell/` | `block` (карточка и служебные состояния), `header`, `side-nav`, `theme`, `data-import`, `feedback`, `app-update` | всё ниже, кроме `blocks/` |
 | `blocks/` | блоки дашборда; `metric-card` — общая карточка метрик | всё ниже |
 | корень | `main.js`, `boot.js` | всё |
@@ -73,6 +73,51 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 Функция нужна двум слоям — она уезжает вниз, а не импортируется вверх: так
 расчёт событий переехал из блока календаря в `state/event-analysis.js`, когда
 его стали брать «Главный вывод» и LLM (`J-178`).
+
+### Правила исходников
+
+Запреты, которые ловит `test/rules.test.js`, — по строке на правило. Строка
+теста несёт файлы, шаблон, образец нарушения и корректного кода; исключение —
+с причиной и только пока исключённый файл ещё нарушает. Новое правило — одна
+строка в `RULES` и одна строка здесь.
+
+| Правило | Что запрещено | Почему |
+| --- | --- | --- |
+| `html-sink` | `innerHTML`, `outerHTML`, `insertAdjacentHTML` в `site/js/` | в DOM попадает текст клиентов: только `textContent` и `element()` |
+| `no-eval` | `eval`, `new Function` в `site/js/` и `tools/` | код из строки обходит проверки и guard'ы слоёв |
+| `llm-provider` | `anthropic`, `claude` в `tools/` и `app/` | LLM — внутренний шлюз банка ([blocks-conclusion — LLM](blocks-conclusion.md#llm)) |
+| `colour-literal-css` | hex, `rgb()`, `hsl()` и другие цвета литералом в стилях вне `tokens.css` | только токены ([visual-style §10](visual-style.md#10-чек-лист-перед-сдачей)) |
+| `colour-literal-js` | то же в `site/js/` | то же |
+| `raw-px` | `px` литералом в отступах и скруглениях вне `tokens.css`, включая стили страниц | шаг и радиусы — токены ([ui-system](ui-system.md#1-базовые-значения)) |
+| `plural` | число в шаблонной строке и существительное после него руками | согласование — `plural()` и `formatRatings()` ([ui-texts §9](ui-texts.md#9-числа-даты-единицы)) |
+| `blocks-module-let` | модульный `let` в `blocks/` вне таблицы ниже | состояние — в URL ([память UI](#память-ui-блоков)) |
+
+### Память UI блоков
+
+Состояние экрана живёт в URL ([ui-shell — Состояние в URL](ui-shell.md#состояние-в-url)).
+Модульный `let` в `blocks/` — только память интерфейса, которой нет места в
+ссылке: она живёт до закрытия страницы и не меняет срез. Каждый такой `let`
+записан здесь; `blocks-module-let` в `test/rules.test.js` падает и на
+незаписанный `let`, и на строку, у которой `let` уже нет.
+
+| Модуль | `let` | Что помнит |
+| --- | --- | --- |
+| `blocks/antidrivers.js` | `selectedAntidriverDimension` | выбранный разрез: триггер или продукт |
+| `blocks/antidrivers.js` | `selectedHeatmapHighlight` | режим подсветки heatmap: «План» или «Урон» |
+| `blocks/antidrivers.js` | `titleWidth` | ширину колонки названий, которую потянул пользователь |
+| `blocks/digest.js` | `dkoMetric` | метрику антидрайверов ДКО: доля негатива или урон (`J-153`) |
+| `blocks/dynamics.js` | `selectedMode` | режим графика: VOC или урон |
+| `blocks/dynamics.js` | `chartSequence` | счётчик отрисовок: id SVG-узлов графика не повторяются |
+| `blocks/verbatim-cards.js` | `selectedCut` | разрез «Топ проблем» |
+| `blocks/verbatim-cards.js` | `selectedDynamics` | что показывает «Динамика» (`J-142`, `J-150`) |
+| `blocks/verbatim-cards.js` | `revealSteps` | прокрутить таблицу к шагам после смены динамики (`J-146`) |
+| `blocks/verbatim-cards.js` | `selectedScale` | шаг частотности: недели или месяцы (`J-114`) |
+| `blocks/verbatim-cards.js` | `selectedOrder` | сортировку таблицы проблем (`J-139`) |
+| `blocks/verbatim-cards.js` | `problemQuery` | запрос поиска по проблемам (`J-130`) |
+| `blocks/verbatim-cards.js` | `feedHidden` | скрыта ли лента отзывов (`J-136`) |
+| `blocks/verbatim-table.js` | `tableQuery` | запрос поиска таблицы детализации |
+| `blocks/verbatim-table.js` | `tableFilters` | фильтры колонок таблицы детализации |
+| `blocks/voc-segment.js` | `refocusCode` | сегмент, карточке которого вернуть фокус после перерисовки |
 
 ## Сборка и проверки
 

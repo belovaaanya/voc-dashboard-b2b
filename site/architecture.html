@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Каркас дашборда VOC</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <!-- Тема — как у дашборда: тёмная, светлая по voc.theme (THEME_KEY в js/shell/theme.js) -->
 <script>try { if (localStorage.getItem('voc.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (error) { /* без хранилища — тёмная */ }</script>
 <link rel="stylesheet" href="css/tokens.css">
@@ -16,25 +15,25 @@
     background: var(--color-bg);
     color: var(--color-text-strong);
     font: var(--type-text);
-    padding-block: 32px 64px;
-    padding-left: max(16px, env(safe-area-inset-left, 0px));
-    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8) calc(var(--space-8) * 2);
+    padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
   }
-  main { max-width: 1120px; margin: 0 auto; display: grid; gap: 40px; }
+  main { max-width: 1120px; margin: 0 auto; display: grid; gap: var(--space-10); }
   a { color: inherit; }
   .back { font: var(--type-caption); color: var(--color-text-secondary); text-decoration: none; }
   .back:hover, .back:focus-visible { color: var(--color-text-strong); text-decoration: underline; }
-  header { display: grid; gap: 8px; }
+  header { display: grid; gap: var(--space-2); }
   h1 { margin: 0; font: var(--type-page-title); text-wrap: balance; }
   h2 { margin: 0; font: var(--type-text-strong); text-wrap: balance; }
   p { margin: 0; max-width: 68ch; color: var(--color-text-secondary); }
   code { font: var(--type-text-strong); color: var(--color-text-strong); }
-  section { display: grid; gap: 16px; }
+  section { display: grid; gap: var(--space-4); }
   .panel {
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-radius: 16px;
-    padding: 20px;
+    border-radius: var(--radius-card);
+    padding: var(--card-padding);
     overflow-x: auto;
   }
   svg { display: block; min-width: 600px; width: 100%; max-width: 820px; height: auto; margin-inline: auto; }
@@ -55,7 +54,7 @@
   .tip[hidden] { display: none; }
   .tip {
     position: fixed; z-index: 10; max-width: min(300px, calc(100vw - 32px));
-    display: grid; gap: 4px; padding: 12px 14px;
+    display: grid; gap: var(--space-1); padding: var(--space-3);
     background: var(--color-surface); border: 1px solid var(--color-border-strong);
     border-radius: var(--radius-tooltip); box-shadow: var(--card-shadow);
     pointer-events: none;
@@ -64,28 +63,28 @@
   .tip__text { font: var(--type-caption); color: var(--color-text-secondary); }
   .legend { font: var(--type-caption); color: var(--color-text-tertiary); }
 
-  .layers { display: grid; gap: 8px; min-width: 0; }
+  .layers { display: grid; gap: var(--space-2); min-width: 0; }
   .layer {
     display: grid;
     grid-template-columns: minmax(120px, 160px) minmax(0, 1fr) minmax(0, 240px);
-    gap: 16px;
+    gap: var(--space-4);
     align-items: baseline;
-    padding: 14px 16px;
+    padding: var(--space-3) var(--space-4);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-left: 4px solid var(--color-border-strong);
-    border-radius: 12px;
+    border-radius: var(--radius-problem-card);
   }
   .layer__name { font: var(--type-text-strong); }
   .layer__what { color: var(--color-text-secondary); font: var(--type-text); min-width: 0; }
   .layer__deps { font: var(--type-caption); color: var(--color-text-tertiary); min-width: 0; }
   .layer__deps b { font: var(--type-caption-strong); color: var(--color-text-secondary); }
-  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-  .rule { padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; display: grid; gap: 6px; align-content: start; }
+  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-3); }
+  .rule { padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-problem-card); display: grid; gap: var(--space-2); align-content: start; }
   .rule h3 { margin: 0; font: var(--type-text-strong); }
   .rule p { font: var(--type-text); }
   @media (max-width: 640px) {
-    .layer { grid-template-columns: 1fr; gap: 4px; }
+    .layer { grid-template-columns: 1fr; gap: var(--space-1); }
   }
 </style>
 </head>
