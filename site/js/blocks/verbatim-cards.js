@@ -226,7 +226,10 @@ function problemRow(item, { columns, selected, onSelect, base }) {
   button.setAttribute('aria-controls', FEED_ID);
   const few = item.count < FEW_COMPLAINTS;
   const shareText = isShare() && item.negativeShare !== null ? `, доля негатива ${formatNegative(item.negativeShare)}${few ? ', мало жалоб' : ''}` : '';
-  button.setAttribute('aria-label', `${item.group ? `${item.group}: ` : ''}${nameOf(item)}. ${complaints(item.count)} за период${Number.isFinite(item.previousCount) ? `, было ${formatCount(item.previousCount)}` : ''}, ${formatShare(item.currentShare)}, ${trend.label}${shareText}. ${comments(item.feed.length)}. Показать комментарии`);
+  /* J-132: значения нет в прошлом периоде — «было —» без стрелки, а не «было 0» с ростом */
+  const absent = item.previousCount === 0;
+  const was = !Number.isFinite(item.previousCount) ? '' : absent ? ', в прошлом периоде не было' : `, было ${formatCount(item.previousCount)}`;
+  button.setAttribute('aria-label', `${item.group ? `${item.group}: ` : ''}${nameOf(item)}. ${complaints(item.count)} за период${was}, ${formatShare(item.currentShare)}${absent ? '' : `, ${trend.label}`}${shareText}. ${comments(item.feed.length)}. Показать комментарии`);
   button.append(nameOf(item));
   head.append(button);
 
@@ -234,9 +237,14 @@ function problemRow(item, { columns, selected, onSelect, base }) {
   const totalBody = element('div', 'problem-table__total-body');
   const frequency = element('span', 'verbatim-card__frequency');
   frequency.append(element('strong', null, formatCount(item.count)));
-  if (Number.isFinite(item.previousCount)) frequency.append(element('small', null, `было ${formatCount(item.previousCount)}`));
+  if (Number.isFinite(item.previousCount)) {
+    const previous = element('small', null, `было ${absent ? '—' : formatCount(item.previousCount)}`);
+    if (absent) previous.title = 'В прошлом периоде этого значения не было';
+    frequency.append(previous);
+  }
   total.append(totalBody);
-  totalBody.append(frequency, delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone, caption: trend.label, plain: true, triangle: true }));
+  totalBody.append(frequency, delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone, caption: absent ? 'в прошлом периоде не было' : trend.label,
+    plain: true, triangle: true, arrow: !absent }));
 
   const bySegment = new Map(item.segments.map(({ code, count }) => [segmentKey(code), count]));
   row.append(head, textCell(item.group ?? '—', 'problem-table__text problem-table__group-name'), total);

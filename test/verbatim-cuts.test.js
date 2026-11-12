@@ -110,6 +110,19 @@ function contextFor() {
   };
 }
 
+test('J-132 значения нет в прошлом периоде — «было —» без треугольника, у остальных «было N» с треугольником', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, contextFor());
+  const rows = block.element.querySelectorAll('.problem-table__row');
+  const was = (row) => readableText(row.querySelector('.verbatim-card__frequency').children[1]);
+  const arrows = (row) => row.querySelector('.problem-table__total').querySelectorAll('.delta__arrow').length;
+  assert.equal(was(rows[0]), 'было 1');
+  assert.equal(arrows(rows[0]), 1);
+  assert.equal(was(rows[1]), 'было —', 'Проблемы 2 в прошлом периоде нет');
+  assert.equal(arrows(rows[1]), 0);
+  assert.match(rows[1].querySelector('.problem-table__name').attributes['aria-label'], /за период, в прошлом периоде не было, [\d,]+\s%\. /);
+});
+
 const cutTab = (block, label) => block.element.querySelectorAll('.segmented__tab').find((tab) => tab.dataset.label === label);
 const nameNodes = (block) => block.element.querySelectorAll('.problem-table__name');
 const names = (block) => nameNodes(block).map(readableText);

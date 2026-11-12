@@ -73,8 +73,11 @@ test('VB-3 emerging cards SHOULD rank by latest mention, then by current share (
 
   assert.deepEqual(cards.map(({ key }) => key), ['Новая тема', 'Старая проблема', 'Снижение']);
   assert.equal(cards[0].lastSeen, '2026-05-02');
-  assert.equal(cards[0].previousShare, 0);
-  assert.equal(cards[0].shareDelta, 25);
+  /* J-132: значения не было в прошлом периоде — сравнения нет, а не «рост с нуля»; число прошлого периода — 0 */
+  assert.equal(cards[0].previousCount, 0);
+  assert.equal(cards[0].previousShare, null);
+  assert.equal(cards[0].shareDelta, null);
+  assert.equal(cards[1].shareDelta, 50 - 50, 'значение из прошлого периода сравнивается как раньше');
 });
 
 const reference = { operations: { АБМ: { Оплата: { kp: 'КП Платежи' }, Подписание: { kp: 'КП Платежи' }, Вход: { kp: 'КП Доступ' } } } };

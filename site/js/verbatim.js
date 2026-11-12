@@ -245,8 +245,11 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   const cards = [...currentGroups.entries()].map(([key, rows]) => {
     const previousCount = previousGroups.get(key)?.length ?? 0;
     const currentShare = (rows.length / current.length) * 100;
-    /* Без прошлого периода изменения доли нет — не «выросла с нуля» */
-    const previousShare = previous.length ? (previousCount / previous.length) * 100 : null;
+    /*
+      Без прошлого периода изменения доли нет — не «выросла с нуля». J-132: и без значения в прошлом периоде —
+      проблемы размечаются заново каждый месяц, «было 0» со стрелкой роста стояло бы почти у каждой строки
+    */
+    const previousShare = previous.length && previousCount ? (previousCount / previous.length) * 100 : null;
     return {
       /* J-113: лента комментариев проблемы — каждая оценка с текстом, свежие сверху; жалобы по сегментам */
       feed: feedOf(rows, items, reference),
