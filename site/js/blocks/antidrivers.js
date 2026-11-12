@@ -29,6 +29,7 @@ import { planFor } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { pagingButtons } from '../components/paging.js';
+import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { statusPanel } from '../components/status-panel.js';
 import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
 
@@ -38,11 +39,10 @@ const DIMENSION_KEYS = ['trigger', 'product'];
 let selectedAntidriverDimension = DIMENSION_KEYS[0];
 let selectedHeatmapHighlight = HIGHLIGHT_PLAN;
 /* Ручной масштаб — для периода блока, в котором его выбрали; выбранный день его не сбрасывает */
-let selectedHeatmapScale = null;
+const heatmapScales = periodScaleMemory();
 function heatmapScale(blockPeriod, viewPeriod) {
-  if (selectedHeatmapScale?.from === blockPeriod.from && selectedHeatmapScale?.to === blockPeriod.to) return selectedHeatmapScale.scale;
   const recommended = recommendedScale(viewPeriod);
-  return recommended === 'quarter' ? 'month' : recommended;
+  return heatmapScales.scaleFor(blockPeriod, recommended === 'quarter' ? 'month' : recommended);
 }
 const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
 
@@ -181,13 +181,13 @@ const HIGHLIGHT_OPTIONS = {
 const isVersionCut = () => selectedAntidriverDimension === VERSION_CUT.key;
 
 /* J-117: гранулярность — справа в шапке, как у динамики; разрез — в строке под шапкой рядом с режимом подсветки */
-function scaleTabs(blockPeriod, scale, rerender) {
-  return segmented({
+function heatmapScaleTabs(blockPeriod, scale, rerender) {
+  return scaleTabs({
     label: 'Гранулярность антидрайверов',
     options: SCALE_CHOICES,
     selected: scale,
     onSelect: (value) => {
-      selectedHeatmapScale = { scale: value, from: blockPeriod.from, to: blockPeriod.to };
+      heatmapScales.choose(value, blockPeriod);
       rerender();
     },
   });
@@ -196,7 +196,7 @@ function scaleTabs(blockPeriod, scale, rerender) {
 function controls(block, context, scale) {
   const wrap = element('span', 'antidriver-controls');
   if (context.state.focus) wrap.append(focusChip(context));
-  wrap.append(scaleTabs(context.period, scale, () => renderAntidrivers(block, context)));
+  wrap.append(heatmapScaleTabs(context.period, scale, () => renderAntidrivers(block, context)));
   return wrap;
 }
 

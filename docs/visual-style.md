@@ -166,6 +166,7 @@
 | служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` |
 | пусто внутри блока и почему, с действием, которое снимает причину | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`) | `js/components/status-panel.js` |
 | переключатель вариантов (табы, разрезы, гранулярность, каналы) | `segmented` `sm` / `lg` | `js/components/segmented.js` |
+| масштаб графика: дни, недели, месяцы | `scaleTabs` на `segmented`; ручной масштаб помнится для периода — `periodScaleMemory` (`J-182`) | `js/components/scale-tabs.js` |
 | изменение числа | `delta` (стрелка или треугольник, тон по смыслу роста) | `js/components/delta.js` |
 | статус в шапке | `statusDot` | `js/components/status-dot.js` |
 | категория, тип события | `tag` | `js/components/tag.js` |

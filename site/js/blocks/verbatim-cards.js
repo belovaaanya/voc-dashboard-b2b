@@ -11,6 +11,7 @@ import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
 import { sideToggle } from '../components/side-toggle.js';
 import { pagingButtons } from '../components/paging.js';
+import { scaleTabs } from '../components/scale-tabs.js';
 import { searchField } from '../components/search-field.js';
 import { statusPanel } from '../components/status-panel.js';
 import { buildTimeSeries } from '../core/timeseries.js';
@@ -175,8 +176,8 @@ const CHANNEL_WITH_OS = 'АБМ';
 const SCALE_TABS = [{ value: 'week', label: 'Недели' }, { value: 'month', label: 'Месяцы' }];
 const segmentKey = (code) => (!code || code === 'Без сегмента' ? '' : code);
 
-function scaleTabs(block, context) {
-  return segmented({
+function stepTabs(block, context) {
+  return scaleTabs({
     label: 'Шаг частотности проблем',
     options: SCALE_TABS,
     selected: selectedScale,
@@ -496,7 +497,7 @@ export function renderVerbatimCards(block, context) {
   const current = driverRows(context.slice, driver, context.reference);
   /* У ячейки свой интервал: прошлого периода для сравнения доли у неё нет */
   const previous = driver?.from ? [] : driverRows(context.previousSlice, driver, context.reference);
-  const controls = () => [driverChip(context), cutTabs(block, context), dynamicsTabs(block, context), scaleTabs(block, context)].filter(Boolean);
+  const controls = () => [driverChip(context), cutTabs(block, context), dynamicsTabs(block, context), stepTabs(block, context)].filter(Boolean);
   const head = (extra = {}) => block.setHead({ controls: controls(), ...extra });
   if (current.length === 0) {
     head();
@@ -652,7 +653,7 @@ export function renderVerbatimCards(block, context) {
       feedSlot.hidden = feedHidden;
     },
   });
-  toolbar.append(search, cutTabs(block, context), orderTabs(block, context), dynamicsTabs(block, context), scaleTabs(block, context));
+  toolbar.append(search, cutTabs(block, context), orderTabs(block, context), dynamicsTabs(block, context), stepTabs(block, context));
   column.append(toolbar, scroll, buttons);
   if (feedHidden) {
     content.classList.add('verbatim-problems--no-feed', 'side-toggle-host--collapsed');

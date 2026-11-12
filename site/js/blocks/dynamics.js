@@ -4,6 +4,7 @@ import { dateRange, selectionDays, toggleDays } from '../state/chart-selection.j
 import { areaPaths, chartDomain, planZoneStops, countAxis, curveSamples, damageAxis, gapPaths, hitColumns, labelOrder, linePaths, placeLabels, plotPoints, xLabelIndices } from '../core/chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
+import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { stateText } from '../components/status-panel.js';
 import { element, svgNode } from '../ui/dom.js';
 import { formatCount, formatDate, formatDateRange, formatDayRange, formatDelta, formatInterval, formatRatings, formatVoc } from '../core/format.js';
@@ -12,7 +13,7 @@ import { dynamicsSheets, exportFileName } from '../core/export.js';
 import { downloadAction } from '../ui/download.js';
 import { planFor } from '../core/plan.js';
 import { roundVoc } from '../core/round.js';
-import { SCALE_OPTIONS, buildTimeSeries, recommendedScale, withDamage } from '../core/timeseries.js';
+import { buildTimeSeries, recommendedScale, withDamage } from '../core/timeseries.js';
 
 /* График рисуется в пикселях сцены, а не в растянутом viewBox: иначе на узкой странице текст мельче роли (B-17) */
 /* Сверху — место под подпись значения у точки на верхней границе шкалы (B-03) */
@@ -40,8 +41,8 @@ const MODE_VOC = 'voc';
 const MODE_DAMAGE = 'damage';
 const MODE_OPTIONS = [{ value: MODE_VOC, label: 'Средний VOC' }, { value: MODE_DAMAGE, label: 'Урон' }];
 /* Ручной масштаб — для периода, в котором его выбрали: новый период снова получает автоматический */
-let selectedScale = null;
-const scaleFor = (period) => (selectedScale?.from === period.from && selectedScale?.to === period.to ? selectedScale.scale : recommendedScale(period));
+const chartScale = periodScaleMemory();
+const scaleFor = (period) => chartScale.scaleFor(period, recommendedScale(period));
 let selectedMode = MODE_VOC;
 let chartSequence = 0;
 
@@ -51,13 +52,12 @@ function svgText(className, text, attributes) {
   return node;
 }
 
-function scaleTabs(block, context, scale) {
-  return segmented({
+function chartScaleTabs(block, context, scale) {
+  return scaleTabs({
     label: 'Масштаб графика',
-    options: SCALE_OPTIONS,
     selected: scale,
     onSelect: (value) => {
-      selectedScale = { scale: value, from: context.period.from, to: context.period.to };
+      chartScale.choose(value, context.period);
       renderDynamics(block, context);
     },
   });
@@ -593,7 +593,7 @@ export function renderDynamics(block, context) {
   });
   const { chart, draw, model } = renderChart(block, context, scale, plan);
   const download = downloadAction(() => exportFileName('Динамика VOC', context), () => dynamicsSheets(context, model, scale));
-  block.setHead({ ...(period ? { period } : {}), controls: scaleTabs(block, context, scale), actions: [expandAction(block, context), download] });
+  block.setHead({ ...(period ? { period } : {}), controls: chartScaleTabs(block, context, scale), actions: [expandAction(block, context), download] });
   block.setContent(chart);
   draw();
 }

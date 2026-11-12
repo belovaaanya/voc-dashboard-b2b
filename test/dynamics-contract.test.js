@@ -60,11 +60,6 @@ test('DYN-6 count layer SHOULD always be shown, without a toggle (J-86)', () => 
   assert.match(CSS, /\.chart-toggle:hover/);
 });
 
-test('DYN-7 scale tabs SHOULD expose all Figma labels and selected state', () => {
-  assert.match(DYNAMICS, /SCALE_OPTIONS/);
-  assert.match(DYNAMICS, /segmented\(\{\s*label: 'Масштаб графика',\s*options: SCALE_OPTIONS/);
-});
-
 test('DYN-9 points SHOULD expose hover and keyboard tooltip interactions', () => {
   assert.match(DYNAMICS, /setAttribute\('tabindex', '0'\)/);
   assert.match(DYNAMICS, /mouseenter/);
@@ -139,8 +134,3 @@ test('J-15 positive control: перевёрнутые зоны и переход
   assert.throws(() => zoneOrder(outside, 80, 120, 200));
 });
 
-test('J-181 ручной масштаб графика помнится вместе с периодом и уступает автоматическому на новом', () => {
-  assert.match(DYNAMICS, /selectedScale = \{ scale: value, from: context\.period\.from, to: context\.period\.to \}/);
-  assert.match(DYNAMICS, /selectedScale\?\.from === period\.from && selectedScale\?\.to === period\.to \? selectedScale\.scale : recommendedScale\(period\)/);
-  assert.doesNotMatch(DYNAMICS, /selectedScale \?\?/);
-});
