@@ -511,8 +511,9 @@ function roleTrend(role, data) {
 }
 
 /*
-  Плитка роли: слева шапка карточки — портрет и название роли (J-169, шапка одна на все карточки — C-02), под ней внизу
-  VOC с дельтой и оценки; через разделитель справа с самого верха — линия VOC с коридором плана и топ-3 проблем таблицей
+  Плитка роли: слева шапка карточки — название роли (шапка одна на все карточки — C-02), под ней крупный портрет и внизу
+  VOC с дельтой и оценки; через разделитель справа с самого верха — линия VOC с коридором плана и топ-3 проблем таблицей.
+  Портрет — в теле плитки, а не 40 px в шапке (J-169): заполняет левую колонку над числом
 */
 export const digestRole = (index) => (block, context) => {
   const data = rolesOf(context);
@@ -521,11 +522,12 @@ export const digestRole = (index) => (block, context) => {
   if (!role) return;
   roleTiles.set(index, { block, context });
   block.setTitle(role.role);
-  block.setHead({ marker: roleAvatar(role.role) });
+  block.setHead();
   const lead = element('div', 'role-card__lead');
+  lead.append(roleAvatar(role.role));
   const content = element('div', 'role-card');
   if (!role.count) {
-    /* Пустая роль — сразу под шапкой карточки: место надписи не зависит от высоты соседней плитки в строке */
+    /* Пустая роль — сразу под портретом: место надписи не зависит от высоты соседней плитки в строке */
     lead.classList.add('role-card__lead--empty');
     lead.append(element('p', 'role-card__none', 'Нет оценок за месяц'));
     content.append(lead);
