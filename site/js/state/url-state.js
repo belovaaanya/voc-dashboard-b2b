@@ -25,8 +25,16 @@ const PARAM_FOCUS = 'focus';
 export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'verbatim'];
 
 /* J-151: страницы дашборда — пункты меню; главная («VOC ЦК») в URL не пишется */
-export const PAGES = ['voc', 'roles', 'digest', 'feedback'];
+export const PAGES = ['voc', 'analyst', 'roles', 'digest', 'feedback'];
 export const DEFAULT_PAGE = 'voc';
+/*
+  «Для аналитика» — та же главная с теми же фильтрами и срезом, но блоки показывают продвинутые режимы и колонки.
+  Режим живёт в URL (`page=analyst`): ссылка на срез и ссылка пункта меню его сохраняют. Блок проверяет
+  `context.analyst`; что прятать на главной, решает он сам
+*/
+export const ANALYST_PAGE = 'analyst';
+/** Какой вид страницы показывать: у «Для аналитика» он общий с главной. */
+export const viewOf = (page) => (page === ANALYST_PAGE ? DEFAULT_PAGE : page);
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const VALID_PRESETS = new Set([...PRESETS, 'custom']);
 
