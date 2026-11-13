@@ -58,6 +58,8 @@ async function measureOnce(options) {
     const start = performance.now();
     go(query);
     timings[name] = performance.now() - start;
+    /* Отложенный кадр (rAF и таймер) наступает и без скелета: прежнее содержимое стоит до него (docs/ui-shell.md) */
+    for (let frame = 0; frame < 2; frame += 1) await new Promise((resolve) => setTimeout(resolve, 0));
     for (let attempt = 0; attempt < 30000 && pending(); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 1));
     if (pending()) throw new Error(`${name}: отложенные блоки не дорисовались`);
     timings[`${name}-full`] = performance.now() - start;
