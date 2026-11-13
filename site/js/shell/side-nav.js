@@ -13,6 +13,7 @@ import { icon } from '../ui/icons.js';
 import { SOURCE_FIXTURE } from '../io/loader.js';
 import { methodologyItems } from '../core/methodology.js';
 import { bindPopover, popoverPanel } from '../ui/popover.js';
+import { copyButton } from '../components/copy-button.js';
 
 export const NAV_KEY = 'voc.nav';
 const COLLAPSED = 'collapsed';
@@ -136,6 +137,26 @@ function methodControl() {
   return item;
 }
 
+/* J-44: ссылка на срез — текущий адрес со срезом; пункт меню на каждой странице, подпись — начало доступного имени */
+export function copyLinkControl(copy) {
+  const label = 'Скопировать ссылку на срез';
+  const item = copyButton({
+    label,
+    caption: 'Скопировать ссылку',
+    captionClass: 'side-nav__label',
+    iconName: 'link',
+    iconClass: 'side-nav__icon',
+    className: 'side-nav__link',
+    text: () => location.href,
+    ...(copy ? { copy } : {}),
+  });
+  item.classList.add('side-nav__copy');
+  const button = item.querySelector('.side-nav__link');
+  button.dataset.action = 'copy-link';
+  button.dataset.navTitle = label;
+  return item;
+}
+
 /* Ссылка на страницу несёт текущий срез: в новой вкладке открывается тот же канал, период и фильтры */
 export function pageHref(search, page) {
   const params = new URLSearchParams(search);
@@ -178,7 +199,7 @@ export function renderSideNav(host, context) {
   }
 
   const foot = element('div', 'side-nav__foot');
-  if (context) foot.append(dataPanel(context), methodControl());
+  if (context) foot.append(dataPanel(context), copyLinkControl(), methodControl());
   foot.append(toggleButton(host));
   host.replaceChildren(brand, list, foot);
   syncTitles(host);

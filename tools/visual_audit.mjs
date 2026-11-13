@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CHECKS, INTERACTIONS, auditStates, findings, selectFindings, textStyleCount, updateFindings } from './visual_audit_checks.mjs';
+import { CHECKS, INTERACTIONS, auditStates, findings, navReflowFindings, navShiftFindings, selectFindings, textStyleCount, updateFindings } from './visual_audit_checks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'site');
@@ -391,7 +391,14 @@ function collect() {
   const errors = [...document.querySelectorAll('.state--error')].map(blockOf);
   const summaryBody = document.querySelector('.card--summary .card__body');
   const summaryOverflow = summaryBody ? summaryBody.scrollHeight - summaryBody.clientHeight : 0;
-  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, boundedRows, summaryOverflow, textStyles };
+  const surface = document.querySelector('.workspace > .page');
+  const menu = document.querySelector('.side-nav');
+  /* Липкое меню едет с прокруткой: оба верха — без прокрутки, затем прокрутка возвращается */
+  const scrolled = scrollY;
+  scrollTo(0, 0);
+  const boardTop = surface && menu ? { board: surface.getBoundingClientRect().top, menu: menu.getBoundingClientRect().top } : null;
+  scrollTo(0, scrolled);
+  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, boundedRows, summaryOverflow, textStyles, boardTop };
 }
 
 async function auditState(browser, origin, state, width, out) {
@@ -500,9 +507,14 @@ const UPDATE_RECORDER = `(() => {
   const shown = (node) => [...node.childNodes].map((child) => (child.nodeType === 3 ? child.textContent : child.closest('.visually-hidden, .card__help') ? '' : shown(child))).join('');
   const name = (card) => { const title = card.querySelector(':scope > .card__head .card__title'); return (title && shown(title).trim().replace(/\\s+/g, ' ').slice(0, 40)) || card.className; };
   const bodyOf = (card) => card.querySelector(':scope > .card__body');
+  /* Панель рабочей области — в координатах документа: действие и смена страницы её не двигают */
+  const board = () => {
+    const rect = document.querySelector('.workspace > .page')?.getBoundingClientRect();
+    return rect ? { left: rect.left + scrollX, top: rect.top + scrollY } : null;
+  };
   window.__update = {
     start(keeps, anchor) {
-      const run = { skeleton: new Set(), dimmed: new Set(), minOpacity: 1, stopped: false, anchor, anchorTop: anchor?.getBoundingClientRect().top ?? null };
+      const run = { skeleton: new Set(), dimmed: new Set(), minOpacity: 1, stopped: false, anchor, anchorTop: anchor?.getBoundingClientRect().top ?? null, board: board() };
       run.before = new Map(cards().filter((card) => keeps.some((modifier) => card.classList.contains(modifier))).map((card) => [card, bodyOf(card).firstElementChild]));
       const frame = () => {
         if (run.stopped) return;
@@ -526,13 +538,83 @@ const UPDATE_RECORDER = `(() => {
       run.stopped = true;
       const recreated = [...run.before].filter(([card, first]) => bodyOf(card).firstElementChild !== first).map(([card]) => name(card));
       const shift = run.anchor?.isConnected && run.anchorTop !== null ? run.anchor.getBoundingClientRect().top - run.anchorTop : null;
-      return { skeleton: [...run.skeleton], dimmed: [...run.dimmed], minOpacity: Math.round(run.minOpacity * 100) / 100, recreated, shift };
+      const after = board();
+      const boardShift = run.board && after ? Math.max(Math.abs(after.left - run.board.left), Math.abs(after.top - run.board.top)) : null;
+      return { skeleton: [...run.skeleton], dimmed: [...run.dimmed], minOpacity: Math.round(run.minOpacity * 100) / 100, recreated, shift, boardShift };
     },
   };
   return true;
 })()`;
 
 const stepSelector = (step) => step.click ?? step.select ?? step.drag;
+
+/*
+  Кадры раскрытия и сворачивания бокового меню: число строк и ширина каждого видимого текста меню на каждом кадре
+  после нажатия, пока колонка меню меняет ширину. Текст — по номеру и классу: значения выгрузки в отчёт не идут
+*/
+const NAV_RECORDER = `(async () => {
+  const nav = document.querySelector('.side-nav');
+  const toggle = document.querySelector('[data-action="nav-toggle"]');
+  if (!nav || !toggle) return null;
+  const hidden = (node) => [node, node.parentElement].some((item) => getComputedStyle(item).position === 'absolute');
+  const texts = () => [...nav.querySelectorAll('.side-nav__label, .side-nav__logo strong, .side-nav__data-body > span')];
+  const layout = () => texts().map((node, index) => {
+    if (hidden(node)) return { key: index + ':' + node.className, hidden: true };
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const lines = new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size;
+    return { key: index + ':' + node.className, lines, width: Math.round(range.getBoundingClientRect().width) };
+  });
+  const record = () => new Promise((resolve) => {
+    const frames = [];
+    const start = performance.now();
+    const frame = () => {
+      frames.push({ navWidth: Math.round(nav.getBoundingClientRect().width), texts: layout() });
+      if (performance.now() - start < 600) requestAnimationFrame(frame);
+      else resolve(frames);
+    };
+    toggle.click();
+    requestAnimationFrame(frame);
+  });
+  const opening = document.documentElement.dataset.nav === 'collapsed';
+  const first = await record();
+  const second = await record();
+  return [{ phase: opening ? 'open' : 'close', frames: first }, { phase: opening ? 'close' : 'open', frames: second }];
+})()`;
+
+/*
+  Укорочение страницы у её низа: прокрутка до конца, таб «Топ проблем», после которого блок ниже, и верх меню на каждом
+  кадре. Удержание высоты (page-height.js) не даёт прокрутке прижаться, а липкое меню не должно уехать за низом .app
+*/
+const NAV_SHRINK_RECORDER = `(async () => {
+  const nav = document.querySelector('.side-nav');
+  const app = document.querySelector('.app');
+  const tabs = () => [...document.querySelectorAll('.card--verbatim .segmented__tab[aria-selected="false"]')];
+  if (!nav || !app || !tabs().length) return null;
+  /* Таб, после которого блок ниже, зависит от прошлых действий: перебираем, пока страница не станет короче */
+  let run = { shrink: 0, tops: [] };
+  for (let attempt = 0; attempt < 4 && run.shrink <= 1; attempt += 1) {
+    const tab = tabs()[attempt % tabs().length];
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const appBefore = app.getBoundingClientRect().height;
+    /* Первое значение — до нажатия: перерисовка синхронная, и сдвиг виден уже на первом кадре */
+    const tops = [nav.getBoundingClientRect().top];
+    const start = performance.now();
+    await new Promise((resolve) => {
+      const frame = () => {
+        tops.push(nav.getBoundingClientRect().top);
+        if (performance.now() - start < 900) requestAnimationFrame(frame);
+        else resolve();
+      };
+      tab.click();
+      requestAnimationFrame(frame);
+    });
+    run = { shrink: appBefore - app.getBoundingClientRect().height, tops };
+  }
+  window.scrollTo(0, 0);
+  return run;
+})()`;
 
 /* Контрол шага: видимый, прокручен к середине экрана; возвращает центр для клика мышью и якорь — его карточку */
 const stepTarget = (step) => `(() => {
@@ -595,6 +677,16 @@ async function auditInteractions(browser, origin, width, { out, frames }) {
   await browser.evaluate(READY);
   await sleep(500);
   const found = [];
+  const navRuns = await browser.evaluate(NAV_RECORDER);
+  if (!navRuns) found.push({ check: 'missing', block: 'Боковое меню', detail: 'нет меню или кнопки сворачивания' });
+  for (const run of navRuns ?? []) found.push(...navReflowFindings(run));
+  /* До действий B-19: с исходным табом «Топ проблем» следующий таб укорачивает страницу */
+  const shrink = await browser.evaluate(NAV_SHRINK_RECORDER);
+  found.push(...(shrink ? navShiftFindings(shrink) : [{ check: 'missing', block: 'Боковое меню', detail: 'нет меню или таба «Топ проблем»' }]));
+  await browser.send('Page.navigate', { url: `${origin}/` });
+  await sleep(300);
+  await browser.evaluate(READY);
+  await sleep(500);
   for (const interaction of INTERACTIONS) {
     await browser.evaluate(UPDATE_RECORDER);
     const steps = interaction.steps;
