@@ -719,3 +719,8 @@
   grid-area: 1 / 1;
 }
 
+/* Месяцы под сценой есть у обеих линий — так высота сцен и шкала совпадают; видны подписи только первой */
+.digest-platforms__chart > * + * .sparkline-labels__axis {
+  visibility: hidden;
+}
+

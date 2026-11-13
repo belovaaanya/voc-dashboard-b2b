@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ROLE_ORDER, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
+import { ROLE_ORDER, buildDigest, buildPlatforms, filledFrom, buildRoles, buildTriggers, defaultMonth, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
@@ -66,6 +66,13 @@ test('«iOS / Android» SHOULD give each OS VOC by month and the gap', () => {
   assert.deepEqual(detail.platforms.map(({ name }) => name), ['iOS', 'Android']);
   assert.equal(detail.gap, 2);
   assert.equal(detail.previousGap, 1);
+});
+
+test('half-year line SHOULD start at the first month with VOC in any series and keep inner gaps', () => {
+  assert.equal(filledFrom([null, null, 4.8, null, 4.9]), 2);
+  assert.equal(filledFrom([null, null, null, 4.7], [null, 4.6, null, 4.8]), 1, 'начало — по любому ряду');
+  assert.equal(filledFrom([4.8, null, 4.9]), 0);
+  assert.equal(filledFrom([null, null]), 0, 'без значений — весь ряд');
 });
 
 test('mobile segment SHOULD show marks 5…1 when ratings are below the «Мало оценок» threshold', () => {
