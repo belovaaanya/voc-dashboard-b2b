@@ -48,7 +48,7 @@ test('J-12 one key cause per direction, positive green ↗, negative red ↘, ac
   const groups=[...result.content.children];
   assert.equal(groups.length,2);
   assert.deepEqual(groups.map(g=>g.getAttribute('aria-label')),['Драйвер','Антидрайвер']);
-  assert.deepEqual(groups.map(g=>g.getAttribute('class')),['summary-row tone--positive','summary-row tone--negative']);
+  assert.deepEqual(groups.map(g=>g.getAttribute('class')),['summary-row hover-row tone--positive','summary-row hover-row tone--negative']);
   for(const group of groups){
     assert.equal(group.getAttribute('tabindex'),'0');
     assert.equal(group.querySelectorAll('.summary-insight').length,1);

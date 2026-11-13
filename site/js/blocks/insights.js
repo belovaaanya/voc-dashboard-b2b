@@ -25,7 +25,7 @@ import {
   workingDaysCaption,
 } from '../core/calendar.js';
 import { signTone } from '../components/delta.js';
-import { chipContent, focusChip } from '../components/focus-chip.js';
+import { focusChip, selectionChip } from '../components/focus-chip.js';
 import { statusDot } from '../components/status-dot.js';
 import { searchField } from '../components/search-field.js';
 import { statusPanel } from '../components/status-panel.js';
@@ -347,7 +347,7 @@ function eventRow(block, context, event, index) {
   const sameEvent = sameDetailEvent(context.state.detailEvent, detailEvent);
   /* J-60: выбранный день сужает ленту, но строки не обводит — нажатой остаётся только строка события из детализации */
   const selected = Boolean(context.state.detailEvent) && sameEvent;
-  const row = element('button', `insight-row insight-row--${event.tone}`);
+  const row = element('button', `insight-row hover-row insight-row--${event.tone}`);
   row.type = 'button';
   if (event.kind === INCIDENT_EVENT) row.style.setProperty('--accident-tone', accidentColor(event.effect, event.duration_seconds));
   /* Клик по серии выбирает её последний день (R-44) */
@@ -507,13 +507,14 @@ function nothingFound(query, onReset) {
 
 function daysChip(context) {
   const days = selectionDays(context.state);
-  const reset = element('button', 'focus-chip');
-  reset.append(...chipContent('Дни', formatCount(days.length)));
-  reset.type = 'button';
-  reset.setAttribute('aria-label', `Сбросить выбранные дни: ${days.map(formatDate).join(', ')}`);
-  reset.title = days.map(formatDate).join(', ');
-  reset.addEventListener('click', () => context.setState({ ...context.state, focus: null, days: [], detailEvent: null }));
-  return reset;
+  const dates = days.map(formatDate).join(', ');
+  return selectionChip({
+    caption: 'Дни',
+    value: formatCount(days.length),
+    label: `Сбросить выбранные дни: ${dates}`,
+    title: dates,
+    onClear: () => context.setState({ ...context.state, focus: null, days: [], detailEvent: null }),
+  });
 }
 
 export function renderInsights(block, context) {

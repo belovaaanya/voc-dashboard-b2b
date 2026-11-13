@@ -10,6 +10,7 @@
 */
 
 import { element } from '../ui/dom.js';
+import { noticeBar } from '../components/notice-bar.js';
 import { formatBuildTime } from '../core/format.js';
 import { bindPopover } from '../ui/popover.js';
 import { appState, isLocalHost, postJson, request } from '../io/desktop.js';
@@ -31,14 +32,7 @@ let notice = null;
 /* Строка над шапкой: появилось новое из Confluence или нужен вход. Узел один, как у обновления приложения */
 function noticeNode() {
   if (notice) return notice;
-  const item = element('div', 'app-update');
-  item.hidden = true;
-  item.setAttribute('role', 'status');
-  const text = element('span', 'app-update__text');
-  const action = element('button', 'app-update__install');
-  action.type = 'button';
-  action.dataset.action = 'data-notice';
-  item.append(text, action);
+  const { item, text, button: action } = noticeBar({ action: 'data-notice' });
   let onAction = null;
   action.addEventListener('click', () => onAction?.());
   notice = {

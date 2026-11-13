@@ -656,13 +656,6 @@ body::before {
   overflow: visible;
 }
 
-/* «Показать ещё» / «Скрыть» любого блока — высота контрола карточки, а не поле вокруг подписи: было 34 и 29 в соседних
-   блоках. Тег в селекторе — правило сильнее класса оформления блока (heatmap-more и др.) */
-button.paging-button {
-  height: var(--control-height);
-  padding-block: 0;
-}
-
 /* ── Служебные состояния (D-34) ────────────────────────────────────── */
 
 .state {
@@ -987,40 +980,6 @@ button.paging-button {
   border-color: var(--color-border-strong);
   background: var(--control-raised-hover);
   color: var(--color-text-strong);
-}
-
-/* Новая версия приложения — строка над шапкой (docs/desktop-app.md, «Обновления») */
-.app-update {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-2);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
-  border: var(--divider-width) solid var(--color-control-border);
-  border-radius: var(--radius-control);
-  background: var(--control-raised);
-  color: var(--color-text-strong);
-  font: var(--type-caption);
-}
-
-.app-update[hidden] {
-  display: none;
-}
-
-.app-update__text {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.app-update__install {
-  flex-shrink: 0;
-  padding: var(--space-1) var(--space-3);
-  border: var(--hairline) solid var(--color-text-strong);
-  border-radius: var(--radius-pill);
-  background: var(--color-text-strong);
-  color: var(--color-on-accent);
-  font: var(--type-caption-strong);
-  cursor: pointer;
 }
 
 /* Подвал: обратная связь из приложения */

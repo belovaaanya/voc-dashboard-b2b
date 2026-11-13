@@ -35,6 +35,12 @@
 | пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`), `stateText` | `js/components/status-panel.js` | `shell.css` `.state*` |
 | нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных» | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
 
+### Служебная строка
+
+| Задача | Компонент | Модуль | Стили |
+| --- | --- | --- | --- |
+| служебная строка над шапкой: новая версия приложения, обновление данных | `noticeBar({ action, label })` → `{ item, text, button }`; узел скрыт, `role="status"` | `js/components/notice-bar.js` | `notice-bar.css` |
+
 ### Выбор и ввод
 
 | Задача | Компонент | Модуль | Стили |
@@ -44,9 +50,9 @@
 | период блока и шапки | `periodPicker` | `js/components/period-picker.js` | `shell.css` `.control-popover*` |
 | фильтр с checkbox-списком: шапка, колонка таблицы | `filterPopover` (заголовок, draft, «Сбросить» / «Применить», `J-182`) | `js/components/filter-popover.js` | `shell.css` `.control-popover*` |
 | выбор продуктов и триггеров | `triggerChoices`, `triggerGroups` | `js/components/trigger-choices.js` | `trigger-choices.css` |
-| поиск в блоке | `searchField` (имя — скрытым текстом label, без `aria-label`; placeholder — пример запроса; `J-182`) | `js/components/search-field.js` | стили поля — у блока (`J-182`) |
-| выбранная дата, событие, антидрайвер с крестиком | `focusChip`, `detailEventChip`, `driverChip`; содержимое любого чипа выбора — `chipContent(подпись, значение)` (`J-46`) | `js/components/focus-chip.js`, `detail-event-chip.js`, `driver-chip.js` | `focus-chip.css` |
-| порции списка: «Показать ещё» / «Скрыть» | `pagingButtons` (фокус на новый узел; клавиатура прокручивает к нему, указатель — нет; `J-182`) | `js/components/paging.js` | стили кнопки — у блока |
+| поиск в блоке | `searchField` (имя — скрытым текстом label, без `aria-label`; placeholder — пример запроса; `J-182`) | `js/components/search-field.js` | `search-field.css`; у блока — только ширина поля |
+| выбранная дата, событие, антидрайвер, дни с крестиком | `focusChip`, `detailEventChip`, `driverChip`; любой другой чип выбора — `selectionChip({ caption, value, label, title?, action?, onClear })`, подсказка по умолчанию — `label` (`J-46`) | `js/components/focus-chip.js`, `detail-event-chip.js`, `driver-chip.js` | `focus-chip.css` |
+| порции списка: «Показать ещё» / «Скрыть» | `pagingButtons` (фокус на новый узел; клавиатура прокручивает к нему, указатель — нет; `J-182`) | `js/components/paging.js` | `paging.css` |
 | спрятать и вернуть боковую колонку (календарь событий, лента отзывов) | `sideToggle({ label, controls, isHidden, onToggle })`: круг со стрелкой в правом верхнем углу контейнера в обоих видах, одна стрелка поворачивается (вправо — спрятать, влево — вернуть); свёрнутая колонка — полоса у правого края с подписью под кругом; линию раздела не пересекает; зона нажатия не меньше `--space-8`, `aria-expanded`; геометрию проверяют `toggle-*` в `visual_audit` | `js/components/side-toggle.js` | `side-toggle.css` |
 | скопировать ссылку или текст | `copyButton` (текстом или иконкой, итог в live-region, `J-44`) | `js/components/copy-button.js` | `copy-button.css` |
 | кнопка-иконка действия карточки | слот `actions` шапки (`{ id, label, icon, onClick }`) | `js/shell/block.js` | `shell.css` `.card__action` |
@@ -80,16 +86,17 @@
 
 ### Общие классы каркаса
 
-Не модули, а классы `shell.css`, которые блок ставит, а не повторяет.
+Не модули, а общие классы (`shell.css` и стили без модуля в `css/components/`), которые блок ставит, а не повторяет.
 
 | Класс | Что |
 | --- | --- |
-| `:focus-visible` (глобально) | кольцо фокуса `--focus-ring`; блок его не повторяет и не гасит |
+| `:focus-visible` (глобально) | кольцо фокуса `--focus-ring`; блок его не повторяет и не гасит, а меняет только `outline-offset` и `outline-color` |
 | `.glass` | стекло всплывающих окон и подсказок (`R-50`) |
 | `.control-popover`, `--end` | окно контрола: поверхность, заголовок, опции; `--end` — по правому краю якоря |
 | `.visually-hidden` | текст только для screen reader |
 | `.scroll-area` | полоса прокрутки |
 | `tabular-nums` (глобально) | моноширинные цифры у любой роли (`C-01`) |
+| `.hover-row` (`hover-row.css`) | строка списка, которую можно выбрать: рамка и подложка `--row-hover` при наведении и фокусе; фокус — рамкой, без кольца |
 
 ## Инвентаризация
 
@@ -105,21 +112,20 @@
 
 | Копия | Где была | Стало | Правило |
 | --- | --- | --- | --- |
-| моноширинные цифры | свои `font-variant-numeric` в `distribution.css`, `metrics.css`, `verbatim.css`, `digest.css`, `sparkline.css` | глобальное правило `shell.css` | `tabular-nums-copy` |
+| моноширинные цифры | свои `font-variant-numeric` в `distribution.css`, `metrics.css`, `verbatim.css`, `digest.css`, `sparkline.css` | глобальное правило `shell.css` | `tabular-nums-copy`, в JS — `tabular-nums-script` |
 | кольцо фокуса | `verbatim.css` (строка «Топ проблем», лента), `insights.css` (кнопка справки), `antidrivers.css` (кнопка строки heatmap — оставлен только сдвиг внутрь) | глобальное `:focus-visible` | `focus-ring-copy`; погасить кольцо — `focus-ring-off` |
 | мёртвые стили | `.summary-note--source`, `.summary-unavailable`, `.digest-segment__note`, `.tone--muted`, `.verbatim-card__head > .tag` — классы никто не ставит | удалены | — |
 | подзаголовок дайджеста | `.digest-subhead` повторял `.digest-headline` | одно правило | — |
+| чип выбора | `daysChip` в `insights.js` собирал `button.focus-chip` сам; `focusChip`, `detailEventChip`, `driverChip` повторяли сборку кнопки | `selectionChip` | `selection-chip-copy` |
+| поле поиска | `.insight-search` (`insights.css`) и `.verbatim-search__input` (`verbatim.css`); во втором `:focus-visible` гасил кольцо, в первом не было внутренней тени | `search-field.css`: внутренняя тень у обоих, фокус — общее кольцо | `search-field-style-copy`, `search-field-input-copy` |
+| строка с наведением | рамка, `--row-hover` и фокус повторены в `insights.css`, `conclusion.css`, `distribution.css` | `.hover-row` | `row-hover-copy` |
+| служебная строка | `app-update.js` и `data-import.js` собирали строку `div.app-update` каждый сам, стили — в `shell.css` | `noticeBar`, `notice-bar.css` | `notice-bar-copy` |
+| «Показать ещё» / «Скрыть» | вид кнопки повторён в `antidrivers.css` (`.heatmap-more`) и `verbatim.css` (`.verbatim-detail__more`), высота — отдельным правилом в `shell.css` | `paging.css` | `paging-label-copy`, `paging-style-copy` |
 
 ### Осталось свести
 
 | Семейство | Копии | Как свести |
 | --- | --- | --- |
-| чип выбора | `daysChip` в `insights.js` собирает `button.focus-chip` сам; одна сборка кнопки в `focus-chip`, `detail-event-chip`, `driver-chip` | один `selectionChip` |
-| «Показать ещё» | общий класс `paging-button` в `shell.css`, вид повторён в `antidrivers.css` и `verbatim.css` | стили в `css/components/paging.css` |
-| поле поиска | `.insight-search` и `.verbatim-search__input`; во втором `:focus-visible` гасит кольцо | `css/components/search-field.css` |
-| строка с наведением | рамка, `--row-hover` и фокус повторены в `insights.css`, `conclusion.css`, `distribution.css` | общий класс каркаса |
-| служебная строка | `app-update` в `app-update.js` и `data-import.js` | общий компонент строки уведомления |
-| тихая подпись | `margin: 0`, `--color-text-tertiary`, `--type-caption` повторены в блоках и `shell.css` | общий класс текста |
 | окно контрола | `div.control-popover.glass > h2` собирают руками меню, «Как считается», справка календаря, импорт, настройки шапки, обратная связь, `filterPopover`, `periodPicker`; выравнивание `--end` повторено в `insights.css` и `shell.css` | `popoverPanel()` в `ui/popover.js`, модификатор `--end` |
 | подсказка на графике | `.chart-tooltip` и `.heatmap-tooltip`, позиционирование `--tooltip-x/y` в `dynamics.js`, `antidrivers.js`, `chart-timeline.js` | компонент подсказки сцены, стили в `components/` |
 | стили компонента в блоке | `hoverTooltip` — в `conclusion.css`, `chartTimeline` — в `dynamics.css`, `.delta--no-arrow` — в `verbatim.css` | в `css/components/` рядом с модулем |
@@ -139,6 +145,7 @@
 | ячейка heatmap и кнопки выбора строки | выбираемая ячейка таблицы, а не чип |
 | чипы видов событий календаря | фильтр-переключатель с точкой тона, а не выбор с крестиком |
 | шапки таблиц | у каждой таблицы своя роль колонок |
+| тихая подпись: `--color-text-tertiary` с `--type-caption` | это пара токенов роли текста, а не копия разметки: почти везде правило задаёт ещё раскладку элемента. Общий класс ничего не изменил бы на экране, а копию по шаблону не отличить от роли |
 | аватар роли, столбики, звёзды оценки | один потребитель на вид |
 | `title` у коротких подписей | полная подпись к коду (`D-53`) |
 | «Сбросить фильтры» в шапке и в таблице | кнопка контрола шапки и ссылка в строке счётчика: разный уровень, вид не меняется (просьба заказчика не трогать стиль) |

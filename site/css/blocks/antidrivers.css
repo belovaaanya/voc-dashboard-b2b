@@ -217,31 +217,6 @@
   font: var(--type-caption);
 }
 
-/* Высота контрола внутри карточки — общий токен «Общего» (PR #20); fallback до его слияния */
-.heatmap-more,
-.heatmap-collapse {
-  display: inline-flex;
-  align-items: center;
-  block-size: var(--control-height, 29px);
-  padding: 0 var(--space-4);
-  border: var(--hairline) solid var(--color-control-border);
-  border-radius: var(--radius-pill);
-  background: var(--control-raised);
-  box-shadow: var(--control-raised-edge);
-  color: var(--color-text-secondary);
-  font: var(--type-caption-strong);
-  cursor: pointer;
-}
-
-.heatmap-more:hover,
-.heatmap-more:focus-visible,
-.heatmap-collapse:hover,
-.heatmap-collapse:focus-visible {
-  border-color: var(--color-border-strong);
-  background: var(--control-raised-hover);
-  color: var(--color-text-strong);
-}
-
 /* Ячейка — pill макета (J-15, Figma 3204:3046); сила подсветки J-13 — радиус градиента: слабая окрашивает лишь край */
 .heatmap-cell {
   display: inline-grid;

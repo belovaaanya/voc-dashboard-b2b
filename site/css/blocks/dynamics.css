@@ -4,17 +4,6 @@
   flex: 1 1 auto;
 }
 
-.chart-toggle {
-  border: 0;
-  color: var(--color-text-secondary);
-  font: inherit;
-  cursor: pointer;
-}
-
-.chart-toggle:hover {
-  color: var(--color-text-strong);
-}
-
 .chart {
   display: flex;
   flex: 1 1 auto;
@@ -31,30 +20,6 @@
   min-height: var(--space-5);
   color: var(--color-text-tertiary);
   font: var(--type-caption);
-}
-
-.chart-toggle {
-  display: inline-flex;
-  align-items: center;
-  /* Ревью 13.11: одной высоты с остальными контролами страницы (J-192) */
-  height: var(--control-height);
-  margin-inline-end: auto;
-  padding: 0 var(--space-2);
-  border: var(--divider-width) solid var(--color-control-border);
-  border-radius: var(--radius-pill);
-  background: var(--control-raised);
-  box-shadow: var(--control-raised-edge);
-  font: var(--type-caption);
-  white-space: nowrap;
-}
-
-.chart-toggle:hover {
-  background: var(--control-raised-hover);
-}
-
-.chart-toggle[aria-pressed='true'] {
-  border-color: var(--color-border-strong);
-  color: var(--color-text-secondary);
 }
 
 .chart-stage {

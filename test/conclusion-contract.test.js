@@ -41,11 +41,10 @@ test('SUM-5 renderer SHOULD use shared period contribution and actual comparison
 
 test('SUM-6 Figma composition SHOULD expose AI marker, two signal tones and focus feedback', () => {
   const source = read('site/js/blocks/conclusion.js');
-  assert.match(source, /summary-row tone--\$\{tone\}/);
+  assert.match(source, /summary-row hover-row tone--\$\{tone\}/);
   assert.match(source, /tabindex/);
   assert.match(source, /aria-label/);
-  assert.match(CSS, /\.summary-row:hover/);
-  assert.match(CSS, /\.summary-row:focus-visible/);
+  assert.match(source, /summary-row hover-row/, 'наведение и фокус строки — общий hover-row (ui-library)');
   assert.match(CSS, /\.summary-row__icon[^}]*width:\s*var\(--space-8\)[^}]*height:\s*var\(--space-8\)/s);
   assertFigmaAccentComposition(source, CSS);
 });

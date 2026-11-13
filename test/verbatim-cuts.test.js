@@ -523,7 +523,8 @@ test('J-195: перерисовка по действию в блоке держ
 
 test('J-195: поиск — высотой контролов, между колонками таблицы 24', () => {
   const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
-  assert.match(css, /\.verbatim-search__input \{[^}]*height: var\(--control-height, 29px\)/);
+  const field = readFileSync(new URL('../site/css/components/search-field.css', import.meta.url), 'utf8');
+  assert.match(field, /\.search-field__input \{[^}]*height: var\(--control-height\)/);
   assert.match(css, /\.problem-table th,\n\.problem-table td \{[^}]*padding: var\(--space-4\) var\(--space-3\)/);
 });
 

@@ -254,9 +254,8 @@ function radii(tokens, shell, dynamics, antidrivers) {
 const RAISED = [
   ['site/css/shell.css', '.filters__item--chip'],
   ['site/css/shell.css', '.card__action'],
-  ['site/css/blocks/dynamics.css', '.chart-toggle'],
   ['site/css/components/focus-chip.css', '.focus-chip'],
-  ['site/css/blocks/verbatim.css', '.verbatim-detail__more'],
+  ['site/css/components/paging.css', '.paging-button'],
   ['site/css/blocks/insights.css', '.insight-search__reset'],
 ];
 /* Наведение приподнятого контрола — светлее той же подложки; hover и раскрытие фильтра — одно правило */
@@ -265,15 +264,12 @@ const RAISED_HOVER = [
   ['site/css/shell.css', '.filters__item--chip:hover'],
   ['site/css/shell.css', ".card__period--control:hover, .card__period--control[aria-expanded='true']"],
   ['site/css/shell.css', '.card__action:hover, .card__action:focus-visible'],
-  ['site/css/blocks/dynamics.css', '.chart-toggle:hover'],
   ['site/css/components/focus-chip.css', '.focus-chip:hover, .focus-chip:focus-visible'],
-  ['site/css/blocks/verbatim.css', '.verbatim-detail__more:hover, .verbatim-detail__more:focus-visible'],
+  ['site/css/components/paging.css', '.paging-button:hover, .paging-button:focus-visible'],
   ['site/css/blocks/insights.css', '.insight-search__reset:hover'],
 ];
 const ROWS = [
-  ['site/css/blocks/insights.css', '.insight-row:hover, .insight-row:focus-visible'],
-  ['site/css/blocks/conclusion.css', '.summary-row:hover, .summary-row:focus-visible'],
-  ['site/css/blocks/distribution.css', '.distribution-row:hover, .distribution-row:focus-visible'],
+  ['site/css/components/hover-row.css', '.hover-row:hover, .hover-row:focus-visible'],
 ];
 const sunkenControls = (source) => [
   ...RAISED.filter(([path, selector]) => !/background:\s*var\(--control-raised\)/.test(ruleBody(source(path), selector))),
@@ -317,9 +313,9 @@ test('J-08 кнопки и чипы на карточке приподняты, 
 });
 
 test('J-08 positive control: провал вместо приподнятой кнопки или строки ловится', () => {
-  const sabotage = { 'site/css/components/focus-chip.css': 'background: var(--control-raised);', 'site/css/blocks/insights.css': 'background: var(--row-hover);' };
+  const sabotage = { 'site/css/components/focus-chip.css': 'background: var(--control-raised);', 'site/css/components/hover-row.css': 'background: var(--row-hover);' };
   const broken = (path) => (sabotage[path] ? read(path).replace(sabotage[path], 'background: var(--color-surface-sunken);') : read(path));
-  assert.deepEqual(sunkenControls(broken), ['.focus-chip', '.insight-row:hover, .insight-row:focus-visible']);
+  assert.deepEqual(sunkenControls(broken), ['.focus-chip', '.hover-row:hover, .hover-row:focus-visible']);
 });
 
 test('J-18 сетка графика — пунктирная тонкая линия своего токена', () => {

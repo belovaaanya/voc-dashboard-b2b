@@ -24,3 +24,12 @@ test('SF-2 ввод отдаёт значение поля', () => {
   input.dispatch('input');
   assert.deepEqual(values, ['платежи']);
 });
+
+test('SF-3 общие классы вида всегда на месте, класс блока — только если задан', () => {
+  const own = searchField({ className: 'x-search', inputClass: 'x-input', label: 'L', placeholder: 'P', onInput: () => {} });
+  assert.equal(own.field.getAttribute('class'), 'search-field x-search');
+  assert.equal(own.input.getAttribute('class'), 'search-field__input x-input');
+  const bare = searchField({ label: 'L', placeholder: 'P', onInput: () => {} });
+  assert.equal(bare.field.getAttribute('class'), 'search-field');
+  assert.equal(bare.input.getAttribute('class'), 'search-field__input');
+});

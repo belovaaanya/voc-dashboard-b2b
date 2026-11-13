@@ -35,8 +35,7 @@ test('DIST-5 rows SHOULD expose data-backed hover and keyboard focus states', ()
   assert.match(source, /aria-label/);
   assert.match(source, /\.title\s*=/);
   assert.match(source, /--distribution-share/);
-  assert.match(CSS, /\.distribution-row:hover/);
-  assert.match(CSS, /\.distribution-row:focus-visible/);
+  assert.match(source, /distribution-row hover-row/, 'наведение и фокус строки — общий hover-row (ui-library)');
 });
 
 test('DIST-6 distribution SHOULD not add a chart dependency', () => {

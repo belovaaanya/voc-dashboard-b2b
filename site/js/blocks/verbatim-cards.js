@@ -647,7 +647,7 @@ function feedPanel(item, state, label) {
     list.replaceChildren(...item.feed.slice(0, state.feedShown).map((entry) => feedEntry(entry, label)));
     actions.replaceChildren(...pagingButtons({
       shown: state.feedShown, total: item.feed.length, page: FEED_PAGE,
-      moreClass: 'verbatim-detail__more verbatim-feed__more', collapseClass: 'verbatim-detail__more verbatim-feed__collapse',
+      moreClass: 'verbatim-feed__more', collapseClass: 'verbatim-feed__collapse',
       moreLabel: `Показать ещё комментарии: ${nameOf(item)}`, collapseLabel: `Скрыть дополнительные комментарии: ${nameOf(item)}`,
       onMore: () => {
         const firstNew = state.feedShown;
@@ -801,7 +801,7 @@ function problemTable(context, state, { cards, ordered, columns, base }) {
     const { unit } = grouping();
     buttons.replaceChildren(...pagingButtons({
       shown: state.shown, total: items().length, page: PROBLEM_PAGE,
-      moreClass: 'verbatim-detail__more verbatim-problems__more', collapseClass: 'verbatim-detail__more verbatim-problems__collapse',
+      moreClass: 'verbatim-problems__more', collapseClass: 'verbatim-problems__collapse',
       moreLabel: `Показать ещё ${unit}`, collapseLabel: `Скрыть дополнительные ${unit}`,
       onMore: () => {
         const firstNew = state.shown;
