@@ -1063,10 +1063,8 @@ body::before {
   display: none;
 }
 
-/* Popover раскрывается влево от правого края кнопки, как «Как считается» */
+/* Окно импорта шире; правым краем к кнопке — `align: 'end'` */
 .control-popover.data-import {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
   width: calc(var(--space-10) * 9);
 }
 
@@ -1333,9 +1331,8 @@ body::before {
   transform: rotate(180deg);
 }
 
-/* Настройки расчёта: popover под кнопкой, у правого края — кнопка стоит у края строки шапки */
+/* Настройки расчёта: правым краем к кнопке (`align: 'end'`) — кнопка стоит у края строки шапки */
 .control-popover.shell-head__settings-popover {
-  inset-inline: auto 0;
   width: calc(var(--space-10) * 7);
 }
 

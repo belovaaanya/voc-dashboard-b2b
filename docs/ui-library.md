@@ -18,7 +18,8 @@
    в каталоге ниже и правило в `test/rules.test.js`, которое ловит копию.
 4. Стили компонента живут рядом с ним. Блок задаёт только место компонента в
    своей сетке: отступ, колонку, ширину — не поверхность, рамку, шрифт и
-   состояния.
+   состояния; правило блока для компонента начинается с класса блока
+   (`.verbatim-problems > .side-toggle`), а не с класса компонента.
 
 Строку каталога для каждого модуля `js/components/` требует
 `test/rules.test.js`; копии, убранные при сведении, ловят его правила
@@ -72,16 +73,18 @@
 | ключ серии, подсветки | `legendItem`, `legendList` | `js/components/legend.js` | `legend.css` |
 | тренд в строке или карточке | `sparkline` | `js/components/sparkline.js` | `sparkline.css` |
 | доля кругом | `sharePie` | `js/components/share-pie.js` | `share-pie.css` |
+| значение по силе — ячейка тепловой карты | `heatCell({ tone, muted, strength, tag, className, content })`: pill тона, сила — свечением, `muted` — только рамка, `tag: 'button'` — выбираемая ячейка | `js/components/heat-cell.js` | `heat-cell.css` |
 
 ### Графики, прокрутка, подсказки
 
 | Задача | Компонент | Модуль | Стили |
 | --- | --- | --- | --- |
-| таймлайн выбора периода под графиком | `chartTimeline` | `js/components/chart-timeline.js` | `dynamics.css` `.chart-timeline*` |
+| таймлайн выбора периода под графиком | `chartTimeline` | `js/components/chart-timeline.js` | `chart-timeline.css` |
+| подсказка на графике: у точки сбоку, а без места справа — слева; над ячейкой по центру, у края — прижата | `chartTooltip({ centered, spoken })` — `spoken: true`, если в подсказке есть то, чего нет в имени метки, `showChartTooltip(tip, { x, y, content })`; строки — `chart-tooltip__value`, `__hint`, `__title` | `js/components/chart-tooltip.js` | `chart-tooltip.css` |
 | перерисовка графика по размеру сцены | `observeStage` | `js/components/stage-observer.js` | — |
 | широкая таблица или heatmap с затуханием краёв | `hScroll`, `scrollEdges` | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |
-| подсказка при наведении на строку или значение | `hoverTooltip`, `closeHoverTooltip` (стекло) | `js/components/hover-tooltip.js` | `conclusion.css` `.summary-tooltip` |
-| всплывающее окно: открыть, закрыть по Escape и клику мимо, одно за раз | `bindPopover` | `js/ui/popover.js` | `shell.css` `.control-popover*`, `.glass` |
+| подсказка при наведении на строку или значение | `hoverTooltip`, `closeHoverTooltip` (стекло) | `js/components/hover-tooltip.js` | `hover-tooltip.css` |
+| всплывающее окно: открыть, закрыть по Escape и клику мимо, одно за раз | `popoverPanel({ id, title, label, className, align })` — стекло, заголовок `h2` и имя для диктора, `align: 'end'` — правым краем к контролу; `bindPopover` — открытие и закрытие | `js/ui/popover.js` | `shell.css` `.control-popover*`, `.glass` |
 | иконка | `icon(name, class)` — только из `icons.js`, линией в размере `--icon-size` (`16`), крупные — `--icon-size-lg` (`22`), мелкие — `--icon-size-sm` (`12`); символы шрифта вместо иконок (стрелки, звёзды) не используются | `js/ui/icons.js` | — |
 
 ### Общие классы каркаса
@@ -121,15 +124,15 @@
 | строка с наведением | рамка, `--row-hover` и фокус повторены в `insights.css`, `conclusion.css`, `distribution.css` | `.hover-row` | `row-hover-copy` |
 | служебная строка | `app-update.js` и `data-import.js` собирали строку `div.app-update` каждый сам, стили — в `shell.css` | `noticeBar`, `notice-bar.css` | `notice-bar-copy` |
 | «Показать ещё» / «Скрыть» | вид кнопки повторён в `antidrivers.css` (`.heatmap-more`) и `verbatim.css` (`.verbatim-detail__more`), высота — отдельным правилом в `shell.css` | `paging.css` | `paging-label-copy`, `paging-style-copy` |
+| подсказка на графике | `.chart-tooltip` (`dynamics.css`) и `.heatmap-tooltip` (`antidrivers.css`) — одно окно двумя копиями; `--tooltip-x/y` и отражение влево ставили `dynamics.js`, `antidrivers.js`, `chart-timeline.js` каждый сам; подсказка таймлайна у правого края уходила за сцену | `chartTooltip`, `chart-tooltip.css`; подсказка таймлайна отражается влево, как у графика | `chart-tooltip-copy`, `chart-tooltip-style-copy` |
+| окно контрола | `div.control-popover.glass > h2` собирали руками справка календаря, «Как считается», импорт, настройки шапки, `filterPopover`, `periodPicker`; выравнивание правым краем повторено в `insights.css` и `shell.css` | `popoverPanel`, модификатор `--end` | `popover-panel-copy` |
+| ячейка тепловой карты | кнопку ячейки антидрайверов, `heatPill` дайджеста и шаг «Топ проблем» каждый собирал сам: классы `heatmap-cell tone-pill`, тон и `--heat-strength`; стили лежали в `antidrivers.css`, указатель-рука стоял и на пилюлях, которые не нажимаются | `heatCell`, `heat-cell.css`; рука и обводка при наведении — только у выбираемой ячейки-кнопки | `heat-cell-copy`, `component-style-in-block` |
+| стили компонента в блоке | `hoverTooltip` — в `conclusion.css`, `chartTimeline` — в `dynamics.css`, `.delta--no-arrow` — в `verbatim.css` | `hover-tooltip.css`, `chart-timeline.css`, `indicators.css` | `component-style-in-block` |
 
 ### Осталось свести
 
 | Семейство | Копии | Как свести |
 | --- | --- | --- |
-| окно контрола | `div.control-popover.glass > h2` собирают руками меню, «Как считается», справка календаря, импорт, настройки шапки, обратная связь, `filterPopover`, `periodPicker`; выравнивание `--end` повторено в `insights.css` и `shell.css` | `popoverPanel()` в `ui/popover.js`, модификатор `--end` |
-| подсказка на графике | `.chart-tooltip` и `.heatmap-tooltip`, позиционирование `--tooltip-x/y` в `dynamics.js`, `antidrivers.js`, `chart-timeline.js` | компонент подсказки сцены, стили в `components/` |
-| стили компонента в блоке | `hoverTooltip` — в `conclusion.css`, `chartTimeline` — в `dynamics.css`, `.delta--no-arrow` — в `verbatim.css` | в `css/components/` рядом с модулем |
-| ячейка heatmap | `heatPill` дайджеста копирует ячейку антидрайверов и её стили | общий компонент ячейки тона |
 | ключ легенды | `.plan-days__swatch` рисует точку сам (`C-05`) | `legendItem` |
 | значение и дельта | `figureNode` дайджеста и ролей рядом с `valueDelta` | `valueDelta` |
 | горизонтальная прокрутка | `.heatmap-scroll` = `.problem-table-scroll`; синхронизация краёв повторена в `antidrivers.js` | всё в `hScroll` |
@@ -142,6 +145,7 @@
 | Что | Почему не копия |
 | --- | --- |
 | группа темы (`theme.js`) | переключатель с `aria-pressed`, не табы: `segmented` — tablist |
+| окно обратной связи (`feedback.js`) | диалог по центру окна, а не окно у контрола: заголовок `control-popover__title` общий, панель и закрытие свои |
 | ячейка heatmap и кнопки выбора строки | выбираемая ячейка таблицы, а не чип |
 | чипы видов событий календаря | фильтр-переключатель с точкой тона, а не выбор с крестиком |
 | шапки таблиц | у каждой таблицы своя роль колонок |

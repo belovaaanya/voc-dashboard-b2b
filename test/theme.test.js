@@ -178,5 +178,5 @@ test('J-69 ревью: текст тона и второстепенный пр�
 test('J-69 ревью: ореол подписи — цвет поверхности, кольцо фокуса зелёной ячейки — ink', () => {
   assert.equal(value(LIGHT_MODE, '--label-halo-color'), 'var(--color-surface)');
   assert.match(read('site/css/blocks/dynamics.css'), /\.chart-point-label \{[^}]*stroke: var\(--label-halo-color\);/);
-  assert.match(read('site/css/blocks/antidrivers.css'), /\.heatmap-cell--good:focus-visible \{\s*outline-color: var\(--color-positive-ink\);/);
+  assert.match(read('site/css/components/heat-cell.css'), /\.heatmap-cell--good:focus-visible \{\s*outline-color: var\(--color-positive-ink\);/);
 });

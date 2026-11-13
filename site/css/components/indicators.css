@@ -111,6 +111,11 @@
   color: var(--tone-ink, var(--tone));
 }
 
+/* J-136: без сравнения треугольник невидим, но держит место — доли строк в одну колонку */
+.delta--no-arrow .delta__arrow {
+  visibility: hidden;
+}
+
 .delta--lg .delta__arrow {
   width: var(--icon-size-lg);
   height: var(--icon-size-lg);

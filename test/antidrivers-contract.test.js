@@ -6,6 +6,7 @@ const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
 const CSS = read('site/css/blocks/antidrivers.css');
+const CELL_CSS = read('site/css/components/heat-cell.css');
 
 /* «План»: красный ниже, зелёный выше, в коридоре — базовая нейтральная поверхность; тон — pill градиента с радиусом по силе (J-15) */
 function assertPlanPalette(css) {
@@ -85,7 +86,7 @@ test('ANTI-14 positive control: a wrapping label and a label without tooltip are
 function interactionOffences(source) {
   const required = [
     /* J-128: ячейка — кнопка выбора: фокус с клавиатуры и Enter / Space без своего tabindex */
-    ['keyboard', "const node = element('button', tone ?"],
+    ['keyboard', "const node = heatCell({ tag: 'button'"],
     ['hover shows', "addEventListener('pointerenter', show)"],
     ['focus shows', "addEventListener('focus', show)"],
     ['leave hides', "addEventListener('pointerleave', hide)"],
@@ -109,27 +110,27 @@ function ringOffences(css) {
 
 test('ANTI-8 heatmap SHOULD expose keyboard, hover and tooltip states', () => {
   assert.deepEqual(interactionOffences(read('site/js/blocks/antidrivers.js')), []);
-  assert.deepEqual(ringOffences(CSS), []);
-  assert.doesNotMatch(CSS, /\.heatmap-cell[^{]*\{[^}]*outline(-style|-width)?:\s*(none|0)\b/, 'фокус ячейки — кольцом каркаса');
+  assert.deepEqual(ringOffences(CELL_CSS), []);
+  assert.doesNotMatch(CSS + CELL_CSS, /\.heatmap-cell[^{]*\{[^}]*outline(-style|-width)?:\s*(none|0)\b/, 'фокус ячейки — кольцом каркаса');
   assert.match(read('site/css/shell.css'), /:focus-visible\s*\{[^}]*outline:\s*var\(--focus-ring\)/);
 });
 
 test('ANTI-8 positive control: an inert cell and a white ring are caught', () => {
   assert.equal(interactionOffences("element('span', 'heatmap-cell')").length, 7);
-  assert.deepEqual(ringOffences(CSS.replaceAll('var(--color-negative)', 'var(--color-text-strong)').replaceAll('var(--color-negative-ink)', 'var(--color-text-strong)')), ['red hover', 'red focus']);
+  assert.deepEqual(ringOffences(CELL_CSS.replaceAll('var(--color-negative)', 'var(--color-text-strong)').replaceAll('var(--color-negative-ink)', 'var(--color-text-strong)')), ['red hover', 'red focus']);
 });
 
 test('ANTI-9 heatmap SHOULD use the plan palette and real overflow', () => {
-  assertPlanPalette(CSS);
+  assertPlanPalette(CELL_CSS);
   assert.match(CSS, /\.heatmap-scroll\s*\{[^}]*overflow-x:\s*auto/s);
 });
 
 test('ANTI-9 positive control: guard MUST reject a separate in-plan fill and a flat fill without intensity', () => {
-  const broken = `${CSS} .heatmap-cell--neutral { background: var(--color-heat-neutral); }`;
-  assert.notEqual(broken, CSS);
+  const broken = `${CELL_CSS} .heatmap-cell--neutral { background: var(--color-heat-neutral); }`;
+  assert.notEqual(broken, CELL_CSS);
   assert.throws(() => assertPlanPalette(broken));
-  const flat = CSS.replace(/--pill-rx:[^;]+;/, '');
-  assert.notEqual(flat, CSS);
+  const flat = CELL_CSS.replace(/--pill-rx:[^;]+;/, '');
+  assert.notEqual(flat, CELL_CSS);
   assert.throws(() => assertPlanPalette(flat));
 });
 
@@ -189,14 +190,14 @@ const heatmapLooksLikeFigma = (source, css, shell) => {
 };
 
 test('E-09 heatmap: pill-ячейки и своя полоса прокрутки', () => {
-  heatmapLooksLikeFigma(read('site/js/blocks/antidrivers.js'), CSS, read('site/css/shell.css'));
+  heatmapLooksLikeFigma(read('site/js/blocks/antidrivers.js'), CELL_CSS, read('site/css/shell.css'));
 });
 
 test('E-09 positive control: overlay-полоса и прямоугольные ячейки ловятся', () => {
   const source = read('site/js/blocks/antidrivers.js');
   const shell = read('site/css/shell.css');
-  assert.throws(() => heatmapLooksLikeFigma(source.replace("hScroll(table, { className: 'heatmap-scroll' })", "element('div', 'heatmap-scroll')"), CSS, shell));
-  assert.throws(() => heatmapLooksLikeFigma(source, CSS.replace(/(\.heatmap-cell\s*\{[^}]*)var\(--radius-pill\)/, '$1var(--radius-control)'), shell));
+  assert.throws(() => heatmapLooksLikeFigma(source.replace("hScroll(table, { className: 'heatmap-scroll' })", "element('div', 'heatmap-scroll')"), CELL_CSS, shell));
+  assert.throws(() => heatmapLooksLikeFigma(source, CELL_CSS.replace(/(\.heatmap-cell\s*\{[^}]*)var\(--radius-pill\)/, '$1var(--radius-control)'), shell));
 });
 
 /* J-181: переключатель разреза передаётся аргументом, а не через модульную функцию, которую переписывает каждая отрисовка */
