@@ -324,8 +324,10 @@
   display: contents;
 }
 
+/* Подзаголовок страницы — подпись, а не подпись оси: --type-caption (аудит 13.11) */
 .roles-caption {
   margin: 0;
+  font: var(--type-caption);
 }
 
 .role-card__lead {
@@ -415,10 +417,11 @@
   font: var(--type-caption);
 }
 
+/* Роли текста — как в «Топ проблем» главной: заголовки колонок — роль оси, названия и числа — подпись основным цветом */
 .role-card__problems th {
   padding-block-end: var(--space-2);
   color: var(--color-text-tertiary);
-  font: var(--type-caption);
+  font: var(--type-axis);
   text-align: start;
 }
 
@@ -437,6 +440,10 @@
 
 .role-card__problem-name {
   overflow-wrap: anywhere;
+}
+
+.role-card__lead--empty {
+  justify-content: flex-start;
 }
 
 .role-card__none {
