@@ -137,11 +137,11 @@ Styrene A LC, заголовки блоков (`--type-title`) — Styrene B LC,
 Страница обычная скроллящаяся: высота артборда `1342` ограничением не является,
 блоки идут потоком и растут по содержимому. Вложенного вертикального скролла
 внутри карточек нет, кроме карточек колонок `column--bounded`: списка инсайтов и
-«Главного вывода» (scroll guard; высота верхней строки — `J-14`).
+«Главного вывода» (scroll guard; вывод не задаёт высоту строки шапки — `J-189`).
 
-Контентная колонка — `--content-max: 1400px`, обе контентные строки берут ширину
-правого рейла из одного токена `--rail-width`, поэтому правые края совпадают по
-построению, а колонки в сумме дают `1400` (`V-01`). Карточки растягиваются по
+Контентная колонка — `--content-max: 1400px`; сетка шапки идёт на всю её ширину,
+строки с правым рейлом берут его ширину из одного токена `--rail-width`, поэтому правые
+края совпадают по построению, а колонки в сумме дают `1400` (`V-01`). Карточки растягиваются по
 колонке и внутри одной колонки одной ширины (`V-03`).
 
 Строка кончается одной линией (`C-06`): колонки тянутся по самой высокой, а
@@ -154,9 +154,7 @@ Styrene A LC, заголовки блоков (`--type-title`) — Styrene B LC,
 `card--fill` на колонку строки и запрет растягивать карточку в стилях блока
 проверяет `test/blocks-contract.test.js`.
 
-Верхний `#rail-top` — исключение из `D-55`: size containment у него снят, и
-минимальная суммарная высота вывода, распределения и зазора между ними входит
-в высоту строки (`J-14`). Остальные колонки `column--bounded` своей высоты
+Колонки `column--bounded` своей высоты
 в строку не вносят: `contain: size` на
 колонке и нулевой базис прокручиваемого списка — каждый по отдельности уже
 держит строку, вместе они не зависят от тонкостей движка. Строку задаёт
@@ -244,9 +242,8 @@ anchoring (WebKit — окно приложения, Safari) укоротивш�
 | `voc-channel` | `metrics` | [blocks-metrics](blocks-metrics.md) |
 | `voc-segment-N` | `metrics` | [blocks-metrics](blocks-metrics.md) |
 | `plan-days` | `metrics` | [blocks-metrics](blocks-metrics.md) |
-| `share-low` | `metrics` | [blocks-metrics](blocks-metrics.md) |
-| `summary` | `rail-top` | [blocks-conclusion](blocks-conclusion.md) |
-| `distribution` | `rail-top` | [blocks-distribution](blocks-distribution.md) |
+| `distribution` | `metrics` | [blocks-distribution](blocks-distribution.md) |
+| `summary` | `metrics` | [blocks-conclusion](blocks-conclusion.md) |
 | `dynamics` | `main` | [blocks-dynamics](blocks-dynamics.md) |
 | `antidrivers` | `drivers` | [blocks-antidrivers](blocks-antidrivers.md) |
 | `verbatim-cards` | `problems` | [blocks-verbatim](blocks-verbatim.md) |

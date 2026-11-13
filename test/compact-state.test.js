@@ -46,7 +46,8 @@ test('CST-1 positive control: обычная карточка — заголов
 
 test('CST-2 компактны все карточки метрик и только они', () => {
   const rows = readFileSync(new URL('../site/js/main.js', import.meta.url), 'utf8').split('\n').filter((row) => /^\s*\{ id: '/.test(row));
-  for (const row of rows) assert.equal(row.includes('compact: true'), row.includes("host: 'metrics'"), row.trim().slice(0, 60));
+  /* J-189: в сетке шапки стоят и распределение с выводом — компактны только плитки card--metric */
+  for (const row of rows) assert.equal(row.includes('compact: true'), row.includes("'card--metric "), row.trim().slice(0, 60));
 });
 
 test('CST-3 ошибка в компактной карточке оставляет свой заголовок, причина — в подсказке', () => {

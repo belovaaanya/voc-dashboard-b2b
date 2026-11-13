@@ -151,7 +151,8 @@
   position: absolute;
   inset-block-end: 0;
   inset-inline-end: 0;
-  height: calc(100% + var(--space-6) + var(--space-3));
+  /* J-189: размер кольца — токен, под него же отступ легенды: плитка в трети ширины не даёт кольцу наехать на числа */
+  height: var(--plan-days-ring);
   aspect-ratio: 1;
   border-radius: 50%;
   background: conic-gradient(var(--plan-days-arcs));
@@ -160,16 +161,14 @@
 }
 
 /*
-  Числа в ряд у низа карточки: на одной линии с соседней плиткой. Узкая плитка переносит
-  подпись, а не число; длинные числа, которым тесно в ряду (период больше 100 дней на
-  узком экране), уходят на следующую строку и не наезжают друг на друга
+  J-189: плитка — треть ширины второй строки шапки, поэтому числа столбиком у низа карточки, подпись — в строку
+  с числом (до J-189 — три числа в ряд, подписи под ними, J-87). Порядок прежний: ниже → выше → в плане
 */
 .plan-days__legend {
   display: flex;
   flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
   margin: 0;
   margin-inline-end: calc(var(--plan-days-ring) + var(--space-6));
@@ -179,10 +178,9 @@
 
 .plan-days__item {
   display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: min-content;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .plan-days__figure {

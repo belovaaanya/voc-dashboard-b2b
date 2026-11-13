@@ -104,10 +104,13 @@ test('J-106 у всех дуг насыщенное начало и почти �
   assert.match(css, /mask:\s*radial-gradient/);
 });
 
-test('J-87 длинные числа плитки уходят на новую строку, а не наезжают друг на друга', () => {
+test('J-189 числа плитки — столбиком, подпись в строку с числом: в трети ширины не наезжают на кольцо', () => {
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   const legend = css.match(/\.plan-days__legend \{[^}]*\}/)?.[0] ?? '';
   const item = css.match(/\.plan-days__item \{[^}]*\}/)?.[0] ?? '';
-  assert.match(legend, /flex-wrap:\s*wrap/, 'ряд чисел переносится');
-  assert.match(item, /min-width:\s*min-content/, 'колонка не уже своего числа');
+  const ring = css.match(/\.plan-days__ring \{[^}]*\}/)?.[0] ?? '';
+  assert.match(legend, /flex-direction:\s*column/, 'числа столбиком');
+  assert.match(legend, /margin-inline-end:\s*calc\(var\(--plan-days-ring\)/, 'легенда отступает на кольцо');
+  assert.match(ring, /height:\s*var\(--plan-days-ring\)/, 'кольцо того же размера, что отступ');
+  assert.doesNotMatch(item, /flex-direction:\s*column/, 'подпись в строку с числом');
 });
