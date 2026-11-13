@@ -888,6 +888,18 @@ body {
   cursor: pointer;
 }
 
+/* J-203: ссылка на срез — квадратная кнопка высотой строки шапки, иконка размера иконок шапки */
+.shell-head__button--icon {
+  justify-content: center;
+  width: var(--control-height-lg);
+  padding: 0;
+}
+
+.shell-head__icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
 .data-import__trigger:hover,
 .data-import__trigger:focus-visible,
 .data-import__trigger[aria-expanded='true'],
