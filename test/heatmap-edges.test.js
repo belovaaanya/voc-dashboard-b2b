@@ -57,7 +57,7 @@ function reset() {
 
 test('J-68 строки без щелей: border-spacing 0, промежутки — полями ячеек', () => {
   assert.match(body('.heatmap'), /border-spacing:0/);
-  assert.match(body('.heatmap th, .heatmap td'), /padding:2px/, 'между плитками 4 px — ревью дизайна 13.11');
+  assert.match(body('.heatmap th, .heatmap td'), /padding:2px/, 'между плитками 4 px — J-193');
 });
 
 test('J-68 липкая колонка тяжелее `.heatmap th`: поле справа — зона затухания; в forced-colors — плотный фон', () => {
