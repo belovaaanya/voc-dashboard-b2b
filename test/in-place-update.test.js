@@ -1,0 +1,121 @@
+/*
+  Смена состояния обновляет страницу на месте: ни один блок не проходит через скелет загрузки,
+  а блок, чьи входы действие не меняет, сохраняет свои DOM-узлы — docs/ui-shell.md
+*/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeElement } from './fake-dom.js';
+import { startDashboard } from './helpers/dashboard-harness.js';
+
+const { document, go, search, settle } = await startDashboard();
+
+const BLOCKS = {
+  'voc-channel': 'card--metric-big',
+  'voc-segment': 'card--metric-segment',
+  'plan-days': 'card--metric-plan-days',
+  distribution: 'card--distribution',
+  summary: 'card--summary',
+  dynamics: 'card--dynamics',
+  antidrivers: 'card--antidrivers',
+  insights: 'card--insights',
+  'verbatim-cards': 'card--verbatim',
+};
+const METRICS = ['voc-channel', 'voc-segment', 'plan-days', 'distribution'];
+
+const cardsOf = (id) => document.body.querySelectorAll(`.${BLOCKS[id]}`);
+const bodyOf = (card) => card.children[1];
+const blockOf = (node) => Object.keys(BLOCKS).find((id) => node.closest(`.${BLOCKS[id]}`));
+
+/* Скелет ловится в момент вставки: следующим кадром его уже заменяет содержимое */
+const loadingSeen = new Set();
+const replaceChildren = FakeElement.prototype.replaceChildren;
+const append = FakeElement.prototype.append;
+const watch = (parent, nodes) => {
+  for (const node of nodes) {
+    if (!(node instanceof FakeElement)) continue;
+    const loading = node.classList.contains('state--loading') ? node : node.querySelector('.state--loading');
+    if (loading) loadingSeen.add(blockOf(parent) ?? 'unknown');
+  }
+};
+FakeElement.prototype.replaceChildren = function (...nodes) { replaceChildren.apply(this, nodes); watch(this, nodes); };
+FakeElement.prototype.append = function (...nodes) { append.apply(this, nodes); watch(this, nodes); };
+
+/* Мигание — содержимое карточки, приглушённое и проявляющееся заново; движение при этом разрешено (D-56) */
+globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+const dimmed = new Set();
+const animate = FakeElement.prototype.animate;
+FakeElement.prototype.animate = function (keyframes, options) {
+  const start = [keyframes].flat()[0]?.opacity;
+  if (start !== undefined && Number(start) < 1 && this.classList.contains('card__body')) dimmed.add(blockOf(this) ?? 'unknown');
+  return animate.call(this, keyframes, options);
+};
+
+async function act(action) {
+  const before = new Map(Object.keys(BLOCKS).flatMap((id) => cardsOf(id).map((card) => [card, { id, content: bodyOf(card).firstElementChild }])));
+  loadingSeen.clear();
+  dimmed.clear();
+  action();
+  await settle();
+  const kept = new Set(Object.keys(BLOCKS));
+  for (const [card, { id, content }] of before) if (bodyOf(card).firstElementChild !== content) kept.delete(id);
+  return { loading: [...loadingSeen], dimmed: [...dimmed], kept };
+}
+
+const click = (selector, index = 0) => () => {
+  const node = document.body.querySelectorAll(selector)[index];
+  assert.ok(node, `нет ${selector}`);
+  node.dispatch('click', { target: node, currentTarget: node, button: 0 });
+};
+
+/* До перехода каркаса на обновление на месте проверки падают: todo держит их видимыми, не роняя набор */
+const PENDING = { todo: 'обновление на месте ещё не реализовано' };
+
+const keepsAll = (kept, ids, action) => {
+  const lost = ids.filter((id) => !kept.has(id));
+  assert.deepEqual(lost, [], `${action}: блоки, чьи входы не менялись, пересоздали содержимое`);
+};
+
+/* Выбор события календаря и дня графика пишет в состояние `focus` (и `detailEvent`): в фикстуре нет событий, поэтому дата приходит по URL */
+const BASE = '?channel=АБМ&preset=month&from=2026-04-01&to=2026-04-12';
+
+test('выбранная дата: блоки, не зависящие от неё, остаются теми же узлами, скелетов нет', PENDING, async () => {
+  const { loading, kept } = await act(() => go(`${BASE}&focus=2026-04-08`));
+  assert.deepEqual(loading, [], 'скелет загрузки на выбор даты');
+  keepsAll(kept, [...METRICS, 'summary', 'verbatim-cards'], 'выбор даты');
+});
+
+test('снятие даты чипом — тот же путь, что клик в календаре: на месте', PENDING, async () => {
+  const { loading, kept } = await act(click('.focus-chip'));
+  assert.deepEqual(loading, []);
+  keepsAll(kept, [...METRICS, 'summary', 'verbatim-cards'], 'снятие даты');
+});
+
+test('антидрайвер в heatmap: меняются только он и «Топ проблем» (J-128)', PENDING, async () => {
+  const { loading, dimmed: faded, kept } = await act(click('.heatmap-cell', 2));
+  assert.deepEqual(loading, []);
+  assert.deepEqual(faded, [], 'содержимое карточек приглушилось и проявилось заново');
+  keepsAll(kept, [...METRICS, 'summary', 'insights'], 'выбор антидрайвера');
+});
+
+test('сегментная карточка: срез меняется, но без кадра скелета у отложенных блоков', PENDING, async () => {
+  const { loading, dimmed: faded } = await act(click('.metric__toggle'));
+  assert.deepEqual(faded, [], 'содержимое карточек приглушилось и проявилось заново');
+  assert.deepEqual(loading, [], 'скелет загрузки на смену сегмента');
+});
+
+test('смена канала и возврат: без кадра скелета', PENDING, async () => {
+  const there = await act(() => go('?channel=НИБ'));
+  assert.deepEqual(there.loading, [], 'скелет загрузки на смену канала');
+  const back = await act(() => go('?channel=АБМ'));
+  assert.deepEqual(back.loading, [], 'скелет загрузки на возврат канала');
+});
+
+/* Сохранённый блок держит обработчики прошлой отрисовки: его действие не должно откатывать то, что поменяли после */
+test('действие сохранённого блока не откатывает более новое состояние', async () => {
+  await act(() => go(BASE));
+  await act(() => go(`${BASE}&focus=2026-04-08`));
+  await act(click('.metric__toggle'));
+  const params = new URLSearchParams(search());
+  assert.equal(params.get('focus'), '2026-04-08', 'клик по карточке сегмента, отрисованной до выбора даты, снял дату');
+  assert.ok(params.get('segment'), 'фильтр сегмента применился');
+});
