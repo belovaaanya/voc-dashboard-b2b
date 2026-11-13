@@ -51,8 +51,8 @@ const BLOCKS = [
   { id: 'distribution', title: 'Распределение оценок', host: 'metrics', modifier: 'card--distribution', render: renderDistribution },
   { id: 'summary', title: 'Главный вывод', host: 'metrics', modifier: 'card--summary', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder, detach: detachConclusion },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },
-  { id: 'antidrivers', title: 'Антидрайверы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers },
-  { id: 'verbatim-cards', title: 'Топ проблем', host: 'problems', modifier: 'card--verbatim', render: renderVerbatimCards, verbatim: true },
+  { id: 'antidrivers', title: 'Антидрайверы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers, heavy: true },
+  { id: 'verbatim-cards', title: 'Топ проблем', host: 'problems', modifier: 'card--verbatim', heavy: true, render: renderVerbatimCards, verbatim: true },
   { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, ready: calendarReady },
   /* J-151: таблица прямой речи — на странице «Обратная связь» */
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', page: 'feedback', render: renderVerbatimTable, verbatim: true },
@@ -71,6 +71,8 @@ const BLOCKS = [
 ];
 /* J-151: страница блока; без поля — главная «VOC ЦК» */
 const pageOf = (spec) => spec.page ?? DEFAULT_PAGE;
+/* `heavy`: расчёт дольше кадра — на кадрах жеста таймлайна стоит прежнее содержимое, блок обновляется по отпусканию (docs/ui-shell.md#скорость) */
+const waitsForGesture = (spec, live) => live && spec.heavy;
 /* Оценки канала до переключателя кэшбека: дайджест показывает VOC и с поправкой, и без */
 const channelRowsCache = new WeakMap();
 function channelRowsOf(rows, channel) {
@@ -210,9 +212,10 @@ function showLoadError(hosts, cards, error) {
 }
 
 /* Достроенное по умолчанию состояние дописывается в URL: пересланная ссылка обязана быть полной (D-31) */
+const currentLocation = () => window.location.search || window.location.pathname;
+
 function keepUrlComplete(state) {
-  const currentLocation = window.location.search || window.location.pathname;
-  if (toSearch(state) !== currentLocation) syncState(state);
+  if (toSearch(state) !== currentLocation()) syncState(state);
 }
 
 /* Один контекст на отрисовку: все блоки получают одну ссылку на срез (контракт — docs/ui-shell.md) */
@@ -344,7 +347,7 @@ function paintGroupHeads({ analysis, verbatimGroup }, { analysisContext, verbati
 }
 
 /* Блок с теми же входами стоит; блок с `ready` не из кэша рисуется следующим кадром, скелет — только у первой отрисовки */
-function renderBlocks(blocks, { only, mayDefer, page }, contextFor, context, paint) {
+function renderBlocks(blocks, { only, mayDefer, page, live }, contextFor, context, paint) {
   const deferred = [];
   /* J-151: карточки скрытых страниц не считаются и не висят в загрузке — пусты, пока страницу не откроют */
   for (const spec of only.filter((item) => pageOf(item) !== page)) {
@@ -361,7 +364,7 @@ function renderBlocks(blocks, { only, mayDefer, page }, contextFor, context, pai
     if (paint.current(spec.id, context)) continue;
     const blockContext = contextFor(spec.id);
     const body = block.element.querySelector('.card__body');
-    if (mayDefer && spec.ready && !spec.ready(blockContext)) {
+    if (mayDefer && ((spec.ready && !spec.ready(blockContext)) || waitsForGesture(spec, live))) {
       if (paint.painted(spec.id)) {
         /* Прежнее содержимое до кадра — без действий: его обработчики помнят прошлый срез */
         if (body) body.inert = true;
@@ -404,7 +407,7 @@ function createPainter(latest) {
 }
 
 /* Отрисовка разрешённого состояния: контекст, страница, шапка и блоки; возвращает отложенные блоки */
-function paintPage(env, resolved, context, { only, withHeader, mayDefer }) {
+function paintPage(env, resolved, context, { only, withHeader, mayDefer, live }) {
   const { state } = context;
   const { paint } = env;
   /* J-151: видна одна страница; блоки других страниц не считаются. «Для аналитика» показывает вид главной */
@@ -416,7 +419,7 @@ function paintPage(env, resolved, context, { only, withHeader, mayDefer }) {
   }
   const groups = groupContexts(env, resolved, context);
   if (withHeader) paintGroupHeads(env.cards, groups, paint);
-  return renderBlocks(env.cards.blocks, { only, mayDefer, page: view }, groups.contextFor, context, paint);
+  return renderBlocks(env.cards.blocks, { only, mayDefer, page: view, live }, groups.contextFor, context, paint);
 }
 
 function startDashboard(env) {
@@ -464,11 +467,27 @@ function startDashboard(env) {
     releasePage();
   };
 
+  /*
+    Жест таймлайна (`gesture`: 'move' на кадре, 'end' на отпускании) — одна запись истории: первый кадр её добавляет,
+    следующие и отпускание заменяют, возврат к диапазону до жеста её снимает. Отложенные блоки ждут отпускания
+  */
+  let gestureFrom = null;
+  const writeGesture = (next, gesture) => {
+    if (gestureFrom === null || !gesture) {
+      gestureFrom = gesture === 'move' ? currentLocation() : null;
+      writeState(next);
+      return;
+    }
+    if (gesture === 'end' && toSearch(next) === gestureFrom) window.history.back();
+    else syncState(next);
+    if (gesture === 'end') gestureFrom = null;
+  };
+
   /* Новые данные встают на место прежних без проявления и скелета (D-56): движение — только у нажатого контрола */
-  const setState = (next) => {
+  const setState = (next, { gesture = null } = {}) => {
     holdPageHeight();
-    writeState(next);
-    renderSafely(next);
+    writeGesture(next, gesture);
+    renderSafely(next, { live: gesture === 'move' });
   };
 
   function render(requested, options) {
@@ -483,12 +502,13 @@ function startDashboard(env) {
     Период живёт в URL и правится руками (D-31), поэтому вывернутый диапазон приходит и после загрузки — на popstate.
     Ядро на нём падает намеренно, и падение обязано стать состоянием ошибки, а не необработанным исключением
   */
-  function renderSafely(state, { only = BLOCKS, withHeader = true, mayDefer = true } = {}) {
+  function renderSafely(state, { only = BLOCKS, withHeader = true, mayDefer = true, live = false } = {}) {
     try {
       if (mayDefer) generation += 1;
-      const deferred = render(state, { only, withHeader, mayDefer });
+      const deferred = render(state, { only, withHeader, mayDefer, live });
       failed = false;
       const scheduled = generation;
+      if (live) return;
       if (deferred.length) afterPaint(() => {
         if (scheduled !== generation) return;
         renderRest(deferred);
@@ -510,7 +530,10 @@ function startDashboard(env) {
   }
 
   renderSafely(readState());
-  onStateChange((state) => renderSafely(state));
+  onStateChange((state) => {
+    gestureFrom = null;
+    renderSafely(state);
+  });
 }
 
 function main() {

@@ -15,7 +15,11 @@ const SHIFT_STEP = 7;
 const STEP_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End']);
 /* Commit перерисовывает дашборд и с ним таймлайн: ручку, с которой шёл выбор, фокусирует уже новая шкала того же блока */
 const refocusByOwner = new WeakMap();
+/* Жест применяется на каждом кадре: перерисовка блока берёт ту же шкалу — drag, захват указателя и фокус ручки переживают её */
+const liveByOwner = new WeakMap();
 const DEFAULT_OWNER = {};
+const nextFrame = (callback) => (globalThis.requestAnimationFrame ?? ((run) => setTimeout(run, 16)))(callback);
+const cancelFrame = (id) => (globalThis.cancelAnimationFrame ?? clearTimeout)(id);
 
 const sameRange = (a, b) => a.from === b.from && a.to === b.to;
 const focusLost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
@@ -27,6 +31,10 @@ function emptyTimeline(node, caption) {
 
 /* Обзор всегда берёт историю канала и фильтров, независимо от периода графика. */
 export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}) {
+  const live = liveByOwner.get(owner);
+  if (live?.node.isConnected) return { node: live.node, draw: () => {} };
+  /* Шкалу жеста убрала чужая перерисовка: её жест не закончится, новая шкала начинает с периода расчёта */
+  live?.abandon();
   const node = element('div', 'chart-timeline');
   const toolbar = element('div', 'chart-timeline__toolbar');
   /*
@@ -72,19 +80,39 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
   let current = committed;
   let cancelActiveDrag = null;
   let width = 0;
-  /* После commit эта шкала уже заменена: blur её ручки при удалении из DOM не пишет второй раз */
-  let settled = false;
+  /* Жест — от первого шага до отпускания: период применяется не чаще кадра, в истории — одна запись (docs/blocks-dynamics.md) */
+  let gesture = null;
+  let instance = null;
 
+  const applyFrame = () => {
+    gesture.frame = 0;
+    if (sameRange(current, gesture.applied)) return;
+    gesture.applied = current;
+    /* Перерисовка переносит шкалу в новое тело блока: перенос снимает фокус с ручки — возвращаем его */
+    const focused = stage.contains(document.activeElement) ? document.activeElement : null;
+    context.setState(localChartPeriod(context.state, current), { gesture: 'move' });
+    if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+  };
+  const scheduleApply = () => {
+    /* Копия состояния до жеста: возврат к прежнему диапазону восстанавливает выбранный день, дни и детализацию */
+    gesture ??= { base: { ...context.state }, applied: committed, frame: 0 };
+    liveByOwner.set(owner, instance);
+    gesture.frame ||= nextFrame(applyFrame);
+  };
   /* Тот же диапазон — не новая запись в истории: commit сбросил бы выбранный день, дни и детализацию */
   const commit = (focusEdge = null) => {
-    if (settled) return;
+    if (!gesture) return;
+    const { base, applied, frame } = gesture;
+    gesture = null;
+    cancelFrame(frame);
+    liveByOwner.delete(owner);
+    const moved = !sameRange(applied, committed);
     if (sameRange(current, committed)) {
       onPreview?.({ ...context.period });
-      return;
+      if (!moved) return;
     }
-    settled = true;
     refocusByOwner.set(owner, focusEdge ? { edge: focusEdge, range: current } : null);
-    context.setState(localChartPeriod(context.state, current));
+    context.setState(sameRange(current, committed) ? base : localChartPeriod(context.state, current), { gesture: 'end' });
   };
 
   function paint() {
@@ -112,12 +140,12 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
         'aria-label': edge === 'from' ? 'Начало периода графика' : 'Конец периода графика', 'aria-valuemin': 0, 'aria-valuemax': last,
       });
       handle.addEventListener('keydown', (event) => stepByKey(event, edge));
-      /* Удержанная стрелка двигает ручку без записи в историю; выбор фиксируется, когда клавишу отпустили или ушли с ручки */
+      /* Удержанная стрелка применяет период на каждом кадре; запись в истории фиксируется, когда клавишу отпустили или ушли с ручки */
       handle.addEventListener('keyup', (event) => {
         if (STEP_KEYS.has(event.key)) commit(edge);
       });
-      /* Chromium шлёт blur и при удалении ручки, пока она ещё в DOM: ручку убрала перерисовка — выбор не пишется */
-      handle.addEventListener('blur', () => queueMicrotask(() => handle.isConnected && commit()));
+      /* Chromium шлёт blur и при удалении ручки, пока она ещё в DOM: ручку убрала или перенесла с фокусом перерисовка — выбор не пишется */
+      handle.addEventListener('blur', () => queueMicrotask(() => handle.isConnected && document.activeElement !== handle && commit()));
       svg.append(handle);
       return handle;
     });
@@ -143,6 +171,7 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
       current = { ...current, [edge]: dateAt(bounds.from, Math.max(min, Math.min(max, target))) };
       place();
       onPreview?.({ ...current, preset: 'custom' });
+      scheduleApply();
     }
 
     for (const [date, anchor] of [[bounds.from, 'start'], [bounds.to, 'end']]) {
@@ -160,12 +189,21 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
       tip.style.setProperty('--tooltip-y', '0px');
     };
     let drag = null;
+    /* Указатель слушает документ: перерисовка блока на каждом кадре переносит SVG, и захват указателя у узла может пропасть */
+    const follow = (on) => {
+      const method = on ? 'addEventListener' : 'removeEventListener';
+      document[method]('pointermove', move);
+      document[method]('pointerup', release);
+      document[method]('pointercancel', cancel);
+    };
     const cancelThisDrag = () => {
       if (!drag) return false;
+      follow(false);
       current = drag.initial;
       drag = null;
       tip.hidden = true;
       onPreview?.({ ...context.period });
+      commit();
       return true;
     };
     cancelActiveDrag = cancelThisDrag;
@@ -182,44 +220,51 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
       place();
       onPreview?.({ ...current, preset: 'custom' });
       showTip(event, formatDateRange(current.from, current.to));
+      scheduleApply();
     };
+    function move(event) {
+      if (drag) dragTo(event);
+    }
+    function release(event) {
+      if (!drag) return;
+      dragTo(event);
+      follow(false);
+      drag = null;
+      tip.hidden = true;
+      commit();
+    }
+    function cancel() {
+      if (cancelThisDrag()) paint();
+    }
 
     svg.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       event.preventDefault();
       drag = { edge: event.target.getAttribute('data-edge'), start: at(event), initial: { ...current } };
       svg.setPointerCapture(event.pointerId);
+      follow(true);
     });
     svg.addEventListener('pointermove', (event) => {
-      if (drag) dragTo(event);
-      else showTip(event, formatDate(dateAt(bounds.from, at(event))));
+      if (!drag) showTip(event, formatDate(dateAt(bounds.from, at(event))));
     });
     svg.addEventListener('pointerleave', () => {
       if (!drag) tip.hidden = true;
-    });
-    svg.addEventListener('pointerup', (event) => {
-      if (!drag) return;
-      dragTo(event);
-      drag = null;
-      tip.hidden = true;
-      commit();
-    });
-    const cancel = () => {
-      if (cancelThisDrag()) paint();
-    };
-    svg.addEventListener('pointercancel', cancel);
-    svg.addEventListener('lostpointercapture', () => {
-      if (drag) cancel();
     });
     stage.replaceChildren(svg, tip);
     if (focused) svg.querySelector(`[data-edge="${focused}"]`)?.focus();
   }
 
-  return {
+  instance = {
     node,
+    abandon: () => {
+      if (gesture) cancelFrame(gesture.frame);
+      gesture = null;
+      liveByOwner.delete(owner);
+    },
     draw: () => observeStage(stage, (size) => {
       width = size.width;
       paint();
     }),
   };
+  return instance;
 }

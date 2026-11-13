@@ -1,4 +1,4 @@
-/** J-181: таймлайн пишет период в URL только при изменении и один раз на отпущенную клавишу. */
+/** J-181: таймлайн пишет период только при изменении; жест применяется на каждом кадре, а запись в истории — одна на отпущенную клавишу или указатель. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDocument, FakeElement } from './fake-dom.js';
@@ -7,6 +7,15 @@ import { chartTimeline } from '../site/js/components/chart-timeline.js';
 installFakeDocument();
 globalThis.Node = FakeElement;
 globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+/* Кадры по команде: жест применяется не чаще кадра */
+let frames = [];
+globalThis.requestAnimationFrame = (callback) => frames.push(callback);
+globalThis.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
+const flush = () => {
+  const due = frames;
+  frames = [];
+  due.forEach((callback) => callback?.());
+};
 
 const dates = Array.from({ length: 31 }, (_, i) => `2026-05-${String(i + 1).padStart(2, '0')}`);
 const rows = dates.map((appeal_date) => ({ appeal_date, mark: 4 }));
@@ -14,10 +23,17 @@ const STATE = { channel: 'АБМ', from: dates[0], to: dates.at(-1), focus: '202
 
 function drawn(period = { preset: 'custom', from: '2026-05-05', to: '2026-05-20' }, { onCommit } = {}) {
   const changes = [];
+  const gestures = [];
   const previews = [];
+  frames = [];
   const context = {
     rows, period, state: STATE, select: () => ({ rows }), periodControl: { local: true },
-    setState: (next) => { changes.push(next); onCommit?.(next); },
+    setState: (next, { gesture = null } = {}) => {
+      gestures.push(gesture);
+      if (gesture === 'move') return;
+      changes.push(next);
+      onCommit?.(next);
+    },
   };
   const timeline = chartTimeline(context, { onPreview: (range) => previews.push(range) });
   document.body.append(timeline.node);
@@ -31,14 +47,15 @@ function drawn(period = { preset: 'custom', from: '2026-05-05', to: '2026-05-20'
     for (let i = 0; i < times; i += 1) handle(edge).dispatch('keydown', { key });
     handle(edge).dispatch('keyup', { key });
   };
-  return { timeline, svg, handle, press, changes, previews, period };
+  return { timeline, svg, handle, press, changes, gestures, previews, period };
 }
 
 test('J-181 клик по окну без перетаскивания — без записи в историю, выбранный день, дни и детализация остаются', () => {
   const { svg, changes, previews, period } = drawn();
   const selection = svg.querySelector('.chart-timeline__window');
   svg.dispatch('pointerdown', { button: 0, target: selection, clientX: 200, pointerId: 1 });
-  svg.dispatch('pointerup', { clientX: 200 });
+  document.dispatch('pointerup', { clientX: 200 });
+  flush();
   assert.equal(changes.length, 0, 'тот же период не пишется в URL и не сбрасывает focus, days, detailEvent');
   assert.deepEqual(previews.at(-1), period, 'подпись периода возвращается к периоду расчёта');
 });
@@ -50,17 +67,79 @@ test('J-181 стрелка в упор к границе истории — бе
   assert.equal(changes.length, 0);
 });
 
-test('J-181 удержанная стрелка двигает ручку и пишет одну запись, когда клавишу отпустили', () => {
-  const { handle, press, changes, previews } = drawn();
+test('J-181 удержанная стрелка применяет период на каждом кадре и пишет одну запись, когда клавишу отпустили', () => {
+  const { handle, press, changes, gestures, previews } = drawn();
   handle('from').dispatch('keydown', { key: 'ArrowRight' });
   handle('from').dispatch('keydown', { key: 'ArrowRight' });
-  assert.equal(changes.length, 0, 'повторы keydown только показывают выбор');
+  assert.deepEqual(gestures, [], 'до кадра период не применяется');
+  flush();
+  assert.deepEqual(gestures, ['move'], 'два шага за кадр — одно применение');
+  assert.equal(changes.length, 0, 'повторы keydown не пишут запись в историю');
   assert.deepEqual(previews.at(-1), { preset: 'custom', from: '2026-05-07', to: '2026-05-20' });
   assert.equal(handle('from').getAttribute('aria-valuetext'), '07.05.26');
   press('from', 'ArrowRight');
+  flush();
+  assert.deepEqual(gestures, ['move', 'end'], 'отпущенная клавиша закрывает жест, отложенный кадр отменён');
   assert.equal(changes.length, 1);
   assert.deepEqual(changes[0].local.dynamics, { preset: 'custom', from: '2026-05-08', to: '2026-05-20' });
   assert.equal(changes[0].focus, null, 'positive control: новый период сбрасывает выбранный день');
+});
+
+test('жест таймлайна: период применяется на кадрах drag, отпускание — одна запись', () => {
+  const { svg, handle, changes, gestures } = drawn();
+  svg.dispatch('pointerdown', { button: 0, target: handle('to'), clientX: 320, pointerId: 1 });
+  for (const clientX of [300, 280]) document.dispatch('pointermove', { clientX });
+  flush();
+  document.dispatch('pointermove', { clientX: 260 });
+  flush();
+  flush();
+  assert.deepEqual(gestures, ['move', 'move'], 'кадр без нового диапазона не применяет его повторно');
+  document.dispatch('pointerup', { clientX: 240 });
+  flush();
+  assert.deepEqual(gestures, ['move', 'move', 'end']);
+  assert.equal(changes.length, 1);
+  document.dispatch('pointermove', { clientX: 100 });
+  flush();
+  assert.equal(gestures.length, 3, 'после отпускания документ не ведёт шкалу');
+});
+
+test('жест таймлайна: возврат к прежнему диапазону восстанавливает состояние до жеста', () => {
+  const { svg, handle, changes, gestures } = drawn();
+  const from = handle('to').getAttribute('x');
+  const startX = Number(from) + 5;
+  svg.dispatch('pointerdown', { button: 0, target: handle('to'), clientX: startX, pointerId: 1 });
+  document.dispatch('pointermove', { clientX: startX - 60 });
+  flush();
+  document.dispatch('pointerup', { clientX: startX });
+  assert.deepEqual(gestures, ['move', 'end']);
+  assert.deepEqual(changes[0], STATE, 'восстановлено состояние до жеста — с выбранным днём, днями и детализацией');
+});
+
+test('жест таймлайна: pointercancel возвращает состояние до жеста', () => {
+  const { svg, handle, changes, gestures, previews, period } = drawn();
+  svg.dispatch('pointerdown', { button: 0, target: handle('to'), clientX: 320, pointerId: 1 });
+  document.dispatch('pointermove', { clientX: 200 });
+  flush();
+  document.dispatch('pointercancel');
+  assert.deepEqual(gestures, ['move', 'end']);
+  assert.deepEqual(changes[0], STATE);
+  assert.deepEqual(previews.at(-1), period);
+});
+
+test('жест таймлайна: перерисовка блока во время жеста отдаёт ту же шкалу', () => {
+  const owner = {};
+  const context = { rows, period: { preset: 'custom', from: '2026-05-05', to: '2026-05-20' }, state: STATE, select: () => ({ rows }), periodControl: { local: true }, setState: () => {} };
+  const first = chartTimeline(context, { owner });
+  document.body.append(first.node);
+  const stage = first.node.querySelector('.chart-timeline__stage');
+  Object.assign(stage, { clientWidth: 500, clientHeight: 64 });
+  first.draw();
+  const handle = stage.querySelector('.chart-timeline__handle[data-edge="to"]');
+  handle.dispatch('keydown', { key: 'ArrowLeft' });
+  const during = chartTimeline(context, { owner });
+  assert.equal(during.node, first.node, 'шкала, ручка и её фокус переживают перерисовку блока');
+  handle.dispatch('keyup', { key: 'ArrowLeft' });
+  assert.notEqual(chartTimeline(context, { owner }).node, first.node, 'positive control: после жеста — новая шкала');
 });
 
 const settled = () => new Promise((resolve) => { queueMicrotask(resolve); });
