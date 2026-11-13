@@ -85,6 +85,9 @@
   --color-orange: #FF8A3D;
   --color-yellow: #F2C94C;
   --color-purple: #B18CFF;
+  /* «Тонкий луч» конверсии: холодный край аудитории и тёплый край причины (стратегия VoC) */
+  --funnel-cool: #96BEFF;
+  --funnel-warm: #FFAA6E;
   /* Палитра календаря J-20: мятный, жёлтый и оранжевый тегов и точек ленты */
   --calendar-mint: #85E294;
   --calendar-yellow: #DBED99;
@@ -169,8 +172,12 @@
   --type-caption-strong: 500 12px/1.4 var(--font-sans);
   --type-quote: italic 500 12px/1.4 var(--font-sans);
   --type-axis: 400 11px/1.2 var(--font-sans);
+  /* Значения «Конверсии опроса» — тонкие, как в стратегии VoC: луч несёт форму, числа не спорят с ним */
+  --type-funnel-value: 200 18px/1 var(--font-sans);
 
   --tracking-display: -8px;
+  /* Подписи ступеней капсом — разрядка, иначе капс слипается */
+  --tracking-caps: 0.06em;
   /* Трекинг --type-display-fit — в em (−8 px при 96), число ужимается целиком */
   --tracking-display-fit: -0.083em;
   --tracking-value: -2px;
@@ -447,6 +454,8 @@
   --color-orange: #A64808;
   --color-yellow: #8A6500;
   --color-purple: #6F45D6;
+  --funnel-cool: #3D6FD9;
+  --funnel-warm: #C8641E;
   /* J-69, J-71: в светлой теме мятный и жёлтый плотнее, текст мятного и оранжевого — темнее; аварию сдвигает к янтарному */
   --calendar-mint: #2FBF71;
   --calendar-mint-ink: #00704B;
