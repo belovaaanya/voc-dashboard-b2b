@@ -478,11 +478,10 @@ export function renderRoles(block, context) {
       for (const [index, tile] of roleTiles) if (tile.block.element.isConnected) digestRole(index)(tile.block, tile.context);
     },
   })] });
-  /* Месяцы — с первого, где оценки есть хотя бы у одной роли: как линии плиток */
-  const first = data.months[filledFrom(...data.roles.map(({ monthly }) => monthly.map(({ voc }) => voc)))];
+  const start = roleStart(data);
   const span = roleScale === 'months'
-    ? `месяцы ${[...new Set([first, data.months.at(-1)])].map(monthShort).join(' — ')}`
-    : `недели ${dayMonth(data.weeks.from)} — ${dayMonth(data.weeks.to)}`;
+    ? `месяцы ${[...new Set([data.months[start], data.months.at(-1)])].map(monthShort).join(' — ')}`
+    : `недели ${dayMonth(data.roles[0].weekly[start].from)} — ${dayMonth(data.weeks.to)}`;
   block.setContent(element('p', 'digest-caption roles-caption', `Дельты — к прошлому месяцу · ${span}${planText(data.plan)}`));
 }
 
@@ -538,11 +537,14 @@ function roleAvatar(role) {
   return avatar;
 }
 
-/* Линия роли: недели месяца или месяцы полугода с первой точки с оценками; план — в подписи */
+const roleSeries = (role) => (roleScale === 'months' ? role.monthly : role.weekly);
+/* Плитки ролей — одной шкалой: линии и подпись страницы — с первой точки, где оценки есть хотя бы у одной роли */
+const roleStart = (data) => filledFrom(...data.roles.map((role) => roleSeries(role).map(({ voc }) => voc)));
+
+/* Линия роли: недели месяца или месяцы полугода с общей для плиток первой точки; план — в подписи */
 function roleTrend(role, data) {
   const months = roleScale === 'months';
-  const series = months ? role.monthly : role.weekly;
-  const points = series.slice(filledFrom(series.map(({ voc }) => voc)));
+  const points = roleSeries(role).slice(roleStart(data));
   const values = points.map(({ voc }) => voc);
   const band = data.plan ? { min: data.plan.min, max: data.plan.max } : null;
   const wrap = element('div', 'digest-trend digest-trend--fill');
