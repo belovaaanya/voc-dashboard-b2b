@@ -32,6 +32,7 @@ import { pagingButtons } from '../components/paging.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { statusPanel } from '../components/status-panel.js';
 import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
+import { dayCount } from '../core/dates.js';
 
 /* J-31: дирекция скрыта. J-128: `ДКО` переехал в «Топ проблем» — у всех разрезов одни режимы «План» и «Урон» */
 const DIMENSION_KEYS = ['trigger', 'product'];
@@ -326,18 +327,27 @@ function heatmapLegend(items, note) {
   return legend;
 }
 
-function legendFor(columnPlans) {
+/* Интервал колонки родительным падежом — «средний VOC дня / недели / месяца»; крайние неполные колонки уже, поэтому по самой широкой */
+function intervalOf(columns) {
+  const widest = Math.max(0, ...columns.map(dayCount));
+  if (widest <= 1) return 'дня';
+  return widest <= 7 ? 'недели' : 'месяца';
+}
+
+/* J-188: легенды «Влияния» и «Урона» говорят, что значит цвет, а не как он посчитан: расчёт — в подсказке ячейки и в «Как считается» */
+function legendFor(columnPlans, columns) {
+  const interval = intervalOf(columns);
   if (selectedHeatmapHighlight === HIGHLIGHT_INFLUENCE) {
     /* J-144: тянет вверх — драйвер, вниз — антидрайвер; «около нуля» не подписывается — серая ячейка понятна и так */
     return heatmapLegend(
       [legendItem('Драйвер', 'heat-good'), legendItem('Антидрайвер', 'heat-bad')],
-      'VOC интервала минус VOC без оценок с элементом; меньше 0,005 по модулю — серым',
+      `Зелёный тянет средний VOC ${interval} вверх, красный — вниз; серый почти не влияет`,
     );
   }
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
     return heatmapLegend(
       [legendItem('Урон', 'heat-bad')],
-      'на сколько VOC интервала ниже, чем если бы все оценки элемента были 5; чем больше урон, тем краснее',
+      `Сколько VOC ${interval} теряет из-за элемента. Стабильнее «Влияния», но копится и у частых элементов с оценками около среднего`,
     );
   }
   if (selectedHeatmapHighlight !== HIGHLIGHT_PLAN) return null;
@@ -356,7 +366,7 @@ function legendFor(columnPlans) {
   J-149: карта — одна или несколько секций строк. У разреза «Версии» секции — платформы: подзаголовок «iOS» /
   «Android», свои строки по частотности, своя подсветка и своё «Показать ещё»; колонки общие
 */
-function heatmapToolbar(columnPlans, rerender, cutTabs, lead) {
+function heatmapToolbar(columnPlans, columns, rerender, cutTabs, lead) {
   const toolbar = element('div', 'heatmap-toolbar');
   const highlightTabs = segmented({
     label: 'Подсветка тепловой карты',
@@ -369,7 +379,7 @@ function heatmapToolbar(columnPlans, rerender, cutTabs, lead) {
   });
   /* J-117 + J-112: разрез, у разреза «Версии» — ОС и схлопывание, затем режим подсветки; гранулярность — в шапке блока */
   toolbar.append(...[cutTabs, ...lead, highlightTabs].filter(Boolean));
-  const legend = legendFor(columnPlans);
+  const legend = legendFor(columnPlans, columns);
   if (legend) toolbar.append(legend);
   return toolbar;
 }
@@ -485,7 +495,7 @@ function heatmapView(context, sections, rerender, cutTabs, lead) {
   const columnPlans = columns.map(({ from, to }) =>
     planFor(context.reference?.plan, { channel: context.state.channel, from, to }),
   );
-  view.append(heatmapToolbar(columnPlans, rerender, cutTabs, lead));
+  view.append(heatmapToolbar(columnPlans, columns, rerender, cutTabs, lead));
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
   const tooltip = element('div', 'heatmap-tooltip glass');
   tooltip.setAttribute('aria-hidden', 'true');
