@@ -590,12 +590,6 @@ test('problem_id: период прежней разметки без ключа
   assert.deepEqual(aprilOnly.map(({ group, name }) => [group, name]).sort(), [['Платежи', 'Старая проблема'], ['Старая ФО', 'Нет нужных категорий кешбэка']], 'без ключа в срезе — прежнее поведение');
 });
 
-test('переключатели «Топ проблем» не проявляют блок заново: меняются только данные', () => {
-  const block = createBlock({ id: 'test', title: 'Топ проблем' });
-  renderVerbatimCards(block, contextFor());
-  assert.ok(block.element.querySelector('.verbatim-problems').getAttribute('data-steady') !== null, 'содержимое блока — неподвижный узел для revealAround');
-});
-
 test('неполный месяц: «было» — за те же дни прошлого месяца от его начала, подсказка с точными датами', () => {
   const may = [rating({ voc_ccode: 'C1', appeal_date: '2026-05-03', mark: 1, domain: 'ФО', problem: 'П' })];
   const april = [

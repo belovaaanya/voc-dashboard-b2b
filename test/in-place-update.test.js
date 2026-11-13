@@ -120,8 +120,8 @@ test('антидрайвер в heatmap: меняются только он и �
 });
 
 test('positive control: проявление узла данных внутри карточки ловится', async () => {
-  const { reveal } = await import('../site/js/ui/motion.js');
-  const { dimmed: faded } = await act(() => reveal([cardsOf('dynamics')[0].querySelector('.card__body').firstElementChild]));
+  const node = cardsOf('dynamics')[0].querySelector('.card__body').firstElementChild;
+  const { dimmed: faded } = await act(() => node.animate([{ opacity: 0 }, { opacity: 1 }], {}));
   assert.deepEqual(faded, ['dynamics']);
 });
 

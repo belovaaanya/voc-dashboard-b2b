@@ -305,22 +305,6 @@ test('J-180 one OS map and one version key: heatmap row, driver pick and calenda
   assert.deepEqual(detectReleases({ allRows: rows, period: { from: '2026-05-02', to: '2026-05-31' } }).map(({ key, status }) => [key, status]), [['iOS 1.1', 'no-date']]);
 });
 
-test('D-56 exception: switching color mode, cut or OS SHOULD not re-reveal the map — it is one data-steady node', () => {
-  const block = openVersions();
-  const steady = (node) => node?.getAttribute('data-steady') !== null && node?.getAttribute('data-steady') !== undefined;
-  const view = block.element.querySelector('.antidriver-heatmap');
-  assert.ok(steady(view), 'карта со строкой управления — неподвижный узел для revealAround');
-  for (const part of ['.heatmap-mode', '.heatmap-legend', '.heatmap-frame', '.heatmap-tooltip', '.heatmap-pagination']) {
-    assert.ok(view.querySelector(part), `${part} внутри неподвижной карты`);
-  }
-  click(block, 'Подсветка тепловой карты', 'Урон');
-  assert.ok(steady(block.element.querySelector('.antidriver-heatmap')), 'и после перестройки');
-  click(block, 'Подсветка тепловой карты', 'План');
-  renderAntidrivers(block, contextFor({ os: ['Win'] }));
-  assert.ok(steady(block.element.querySelector('.antidriver-unavailable')), 'пустой разрез тоже не проявляется');
-  renderAntidrivers(block, contextFor());
-});
-
 test('главная: у «Версий» переключатель ОС остаётся, переключателя цвета нет', () => {
   const block = openVersions({ ...contextFor(), analyst: false });
   assert.deepEqual(tabs(block, OS), ['Обе', 'Android', 'iOS']);

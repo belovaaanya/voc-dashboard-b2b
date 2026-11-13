@@ -2,7 +2,7 @@
 
 import { element, withFullLabel } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { revealAround, slideSelection } from '../ui/motion.js';
+import { slideSelection } from '../ui/motion.js';
 
 const STEPS = { ArrowRight: 1, ArrowLeft: -1 };
 
@@ -42,11 +42,8 @@ export function segmented({ label, options, selected, onSelect, size = 'sm' }) {
     onSelect(options[index].value);
     restoreFocus(host, label, origin);
     if (!host?.isConnected) return;
-    /* Рамка выбора переезжает к новому табу; своё содержимое карточки проявляется, а перестройку дашборда проявляет main.js (D-56) */
-    const next = selectedTab(host, label);
-    slideSelection(from, next);
-    const body = host.classList.contains('card') ? host.querySelector(':scope > .card__body') : null;
-    if (body) revealAround(body, next?.closest('.segmented'));
+    /* Движется только рамка выбора; содержимое встаёт на место без проявления (D-56) */
+    slideSelection(from, selectedTab(host, label));
   };
 
   options.forEach((option, index) => {
