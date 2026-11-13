@@ -68,26 +68,28 @@ test('J-68 липкая колонка тяжелее `.heatmap th`: поле с
   assert.match(css, /@media\(forced-colors:active\)\{\.heatmapth\.heatmap__row-title\{background:Canvas;\}\}/);
 });
 
-test('J-68 правый край затухает наложением, полоса прокрутки — нет; маски на прокрутке нет', () => {
-  const fade = body('.heatmap-frame:has(> .heatmap-scroll[data-more-end])::after');
+test('J-68 правый край затухает наложением, полоса прокрутки — нет; маска общего h-scroll снята', () => {
+  const fade = body(".heatmap-frame:has(> .heatmap-scroll[data-fade-end='true'])::after");
   assert.match(fade, /background:linear-gradient\(toright,transparent,var\(--heatmap-sticky-fill\)\)/);
   assert.match(fade, /inset-block:0calc\(var\(--scrollbar-size\)\+var\(--space-2\)\)/, 'наложение кончается над полосой прокрутки');
   assert.match(fade, /pointer-events:none/);
-  assert.doesNotMatch(css, /mask-image/, 'маска на области прокрутки гасила всю карту в Chrome');
+  /* Маска на области прокрутки с липкой колонкой гасила всю карту в Chrome: у карты она снята, края — те же data-fade-* */
+  assert.match(body('.heatmap-frame > .heatmap-scroll.h-scroll'), /mask-image:none/);
+  assert.deepEqual(css.match(/mask-image:[^;]+/g), ['mask-image:none', 'mask-image:none'], 'своей маски у карты нет');
 });
 
 test('J-68 «справа есть колонки» — по положению прокрутки', () => {
   const scroll = new FakeElement('div');
   Object.assign(scroll, { scrollLeft: 0, clientWidth: 500, scrollWidth: 2000 });
   markOverflow(scroll);
-  assert.equal(scroll.dataset.moreEnd, '');
+  assert.equal(scroll.dataset.fadeEnd, 'true');
   scroll.scrollLeft = 1500;
   markOverflow(scroll);
-  assert.equal(scroll.dataset.moreEnd, undefined, 'конец прокрутки — без затухания');
+  assert.equal(scroll.dataset.fadeEnd, 'false', 'конец прокрутки — без затухания');
   scroll.scrollWidth = 500;
   scroll.scrollLeft = 0;
   markOverflow(scroll);
-  assert.equal(scroll.dataset.moreEnd, undefined, 'всё помещается — без затухания');
+  assert.equal(scroll.dataset.fadeEnd, 'false', 'всё помещается — без затухания');
 });
 
 test('J-68 пределы ширины: не уже исходной, не шире половины карты и максимума', () => {

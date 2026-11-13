@@ -229,3 +229,14 @@ test('главная: цвет карты только «План», перек�
   assert.equal([...group(block).children].find((tab) => tab.getAttribute('aria-selected') === 'true').dataset.label, 'Урон', 'выбор аналитика помнится');
   selectTab(block, 'Подсветка тепловой карты', 'План');
 });
+
+test('аудит 13.11: интервал без оценок — общий прочерк emptyValue, прокрутка — общий hScroll', () => {
+  const { block } = render();
+  const empty = block.element.querySelectorAll('.heatmap-cell--empty');
+  assert.ok(empty.length > 0, 'positive control: 02.05 без оценок');
+  assert.ok(empty.every((cell) => cell.querySelector('.value-empty')?.textContent === '—'), 'прочерк — emptyValue');
+  const filled = block.element.querySelectorAll('.heatmap-cell').filter((cell) => !cell.classList.contains('heatmap-cell--empty'));
+  assert.ok(filled.length > 0 && filled.every((cell) => cell.querySelector('.value-empty') === null), 'у плиток с VOC прочерка нет');
+  const scroll = block.element.querySelector('.heatmap-scroll');
+  assert.ok(scroll.classList.contains('h-scroll') && scroll.classList.contains('scroll-area'));
+});

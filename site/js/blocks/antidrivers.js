@@ -32,6 +32,8 @@ import { planFor } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { pagingButtons } from '../components/paging.js';
+import { hScroll, scrollEdges } from '../components/h-scroll.js';
+import { emptyValue } from '../components/empty-value.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { statusPanel } from '../components/status-panel.js';
 import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
@@ -198,11 +200,14 @@ function titleResizer(view, frame, onResize) {
   return resizer;
 }
 
-/* J-68: «справа есть ещё колонки» — правый край плиток затухает; у конца прокрутки обрыва нет */
+/*
+  J-68: «справа есть ещё колонки» — правый край плиток затухает; у конца прокрутки обрыва нет. Края — общим правилом
+  `hScroll` (`scrollEdges`); пересчёт и при смене ширины колонки названий: тогда меняется таблица, а не сама прокрутка
+*/
 export function markOverflow(scroll) {
-  const more = scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 1;
-  if (more) scroll.dataset.moreEnd = '';
-  else delete scroll.dataset.moreEnd;
+  const { start, end } = scrollEdges(scroll);
+  scroll.dataset.fadeStart = String(start);
+  scroll.dataset.fadeEnd = String(end);
 }
 
 /* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с десяти строк (J-11, J-202: порция 20 из J-193 отменена). */
@@ -343,7 +348,10 @@ function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, vi
   node.type = 'button';
   if (highlight.muted) node.classList.add('heatmap-cell--muted');
   if (highlight.tone) node.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
-  node.append(element('span', 'heatmap-cell__value', facts.value));
+  /* Интервал без оценок — общий прочерк «нет значения» (emptyValue); имя ячейки для screen reader — у кнопки */
+  const value = element('span', 'heatmap-cell__value', cell.voc === null ? null : facts.value);
+  if (cell.voc === null) value.append(emptyValue());
+  node.append(value);
   const pick = pickOf(row.key, column);
   const picked = samePick(context.state.driver, pick);
   node.setAttribute('aria-pressed', String(picked));
@@ -509,8 +517,9 @@ function heatmapBody(context, { heatmap, calibration }, columnPlans, overlay) {
   return body;
 }
 
-function heatmapScroll(tooltip) {
-  const scroll = element('div', 'heatmap-scroll scroll-area');
+/* Прокрутка — общий `hScroll` (`scroll-area`, края по `scrollEdges`); затухание — наложением, см. antidrivers.css */
+function heatmapScroll(table, tooltip) {
+  const scroll = hScroll(table, { className: 'heatmap-scroll' });
   /* Фокус на скрытой колонке прокручивает карту к ней: подсказка переезжает к ячейке, а гаснет только без фокуса */
   scroll.addEventListener('scroll', () => {
     markOverflow(scroll);
@@ -554,10 +563,9 @@ function heatmapView(context, shown, rerender, cutTabs, lead) {
   const tooltip = element('div', 'heatmap-tooltip glass');
   tooltip.setAttribute('aria-hidden', 'true');
   tooltip.hidden = true;
-  const scroll = heatmapScroll(tooltip);
   const table = element('table', 'heatmap');
   table.append(heatmapHead(columns), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
-  scroll.append(table);
+  const scroll = heatmapScroll(table, tooltip);
   const frame = element('div', 'heatmap-frame');
   const resizer = titleResizer(view, frame, () => markOverflow(scroll));
   frame.append(scroll, resizer);
