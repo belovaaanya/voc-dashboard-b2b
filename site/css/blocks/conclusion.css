@@ -129,7 +129,7 @@
   border-radius: var(--radius-tooltip);
   color: var(--color-text-secondary);
   font: var(--type-caption);
-  /* Высота — по содержимому: в grid с `anywhere` Safari считал строки по ширине в один
+  /* J-196: высота — по содержимому: в grid с `anywhere` Safari считал строки по ширине в один
      символ и разносил их на всю высоту экрана; столбик и `break-word` этого не дают */
   overflow-wrap: break-word;
 }

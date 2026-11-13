@@ -106,7 +106,7 @@ test('J-106 у всех дуг насыщенное начало и почти �
   assert.match(css, /mask:\s*radial-gradient/);
 });
 
-test('J-189 строки плитки — столбиком: точка, подпись, число; числа одной колонкой справа', () => {
+test('J-198 строки плитки — столбиком: точка, подпись, число; числа одной колонкой справа', () => {
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   const legend = css.match(/\.plan-days__legend \{[^}]*\}/)?.[0] ?? '';
   const item = css.match(/\.plan-days__item \{[^}]*\}/)?.[0] ?? '';

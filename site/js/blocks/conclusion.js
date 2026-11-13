@@ -77,7 +77,7 @@ function renderComputed(block, context, { llmNote = false } = {}) {
   block.setContent(list);
 }
 
-/* Подпись говорит, чем вывод отличается от вывода LLM; подсказка — как он посчитан */
+/* J-196: подпись говорит, чем вывод отличается от вывода LLM; подсказка — как он посчитан */
 export const LLM_FALLBACK_NOTE = 'LLM недоступна — драйверы и антидрайверы выбраны по вкладу в изменение VOC, без текста модели';
 export const LLM_FALLBACK_LABEL = 'Вывод без LLM';
 

@@ -45,7 +45,7 @@ function legendNode(days) {
     const item = element('li', 'plan-days__item');
     const swatch = element('span', `plan-days__swatch plan-days__swatch--${status}`);
     swatch.setAttribute('aria-hidden', 'true');
-    /* Точка → подпись → число: числа одной колонкой справа, вровень по правому краю */
+    /* J-198: точка → подпись → число: числа одной колонкой справа, вровень по правому краю */
     item.append(swatch, element('span', 'plan-days__caption', caption), element('span', 'plan-days__count', formatCount(days[status])));
     legend.append(item);
   }
