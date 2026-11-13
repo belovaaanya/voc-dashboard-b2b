@@ -392,9 +392,12 @@ function collect() {
   const summaryBody = document.querySelector('.card--summary .card__body');
   const summaryOverflow = summaryBody ? summaryBody.scrollHeight - summaryBody.clientHeight : 0;
   const surface = document.querySelector('.workspace > .page');
-  /* Липкое меню едет с прокруткой: его место без прокрутки — верх .app, панель начинается там же */
-  const shell = document.querySelector('.app');
-  const boardTop = surface && shell ? { board: surface.getBoundingClientRect().top + scrollY, menu: shell.getBoundingClientRect().top + scrollY } : null;
+  const menu = document.querySelector('.side-nav');
+  /* Липкое меню едет с прокруткой: оба верха — без прокрутки, затем прокрутка возвращается */
+  const scrolled = scrollY;
+  scrollTo(0, 0);
+  const boardTop = surface && menu ? { board: surface.getBoundingClientRect().top, menu: menu.getBoundingClientRect().top } : null;
+  scrollTo(0, scrolled);
   return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, boundedRows, summaryOverflow, textStyles, boardTop };
 }
 

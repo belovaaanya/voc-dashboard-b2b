@@ -157,7 +157,6 @@ const HOST_IDS = ['header', 'metrics', 'main', 'rail-main', 'drivers', 'problems
 function pageHosts() {
   const hosts = Object.fromEntries(HOST_IDS.map((id) => [id, document.getElementById(id)]));
   hosts.nav = document.getElementById('side-nav');
-  /* Строка действий над панелью рабочей области: в ней ссылка на срез (макет дизайнера 11.11) */
   return hosts;
 }
 

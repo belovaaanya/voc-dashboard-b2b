@@ -96,8 +96,7 @@ body::before {
   display: flex;
   min-width: 0;
   height: calc(100vh - 2 * var(--space-10));
-  /* Липкость ограничена низом .app: укоротилась страница под удержанием высоты (page-height.js) — меню уехало бы
-     вверх. Отрицательное поле выводит меню из этой границы и не даёт ему задавать высоту строки сетки */
+  /* Липкость ограничена низом .app, а он поднимается под удержанием высоты (page-height.js): поле снимает границу */
   margin-block-end: -100vh;
   flex-direction: column;
   gap: var(--space-6);
@@ -148,13 +147,9 @@ body::before {
   padding-inline: var(--nav-item-inset) var(--space-3);
 }
 
-/*
-  Подписи и данные выгрузки свёрстаны под ширину развёрнутого меню с первого кадра: пока колонка меню растёт,
-  пункт и панель данных обрезают их краем, а не переносят строки заново на каждом кадре
-*/
+/* Текст меню свёрстан под ширину развёрнутого: растущая колонка открывает его краем, без переноса на каждом кадре */
 .side-nav__label {
   white-space: nowrap;
-  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 .side-nav__link:hover {
@@ -221,11 +216,6 @@ body::before {
   position: static;
 }
 
-/* Ссылка на срез — пункт меню во всю ширину, как соседние; обёртка компонента держит ещё live-region итога */
-.side-nav__copy {
-  display: flex;
-}
-
 .side-nav__data {
   display: flex;
   overflow: clip;
@@ -248,7 +238,6 @@ body::before {
   width: calc(var(--nav-width) - 2 * var(--nav-padding) - 2 * var(--space-3) - 2 * var(--hairline));
   flex-direction: column;
   gap: var(--space-1);
-  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 /* Свёрнутое меню: только иконки; подписи остаются для screen reader, название — в подсказке.
@@ -266,7 +255,6 @@ body::before {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-  opacity: 0;
 }
 
 :root[data-nav='collapsed'] .side-nav__data {
