@@ -14,6 +14,8 @@ import { pagingButtons } from '../components/paging.js';
 import { scaleTabs } from '../components/scale-tabs.js';
 import { searchField } from '../components/search-field.js';
 import { statusPanel } from '../components/status-panel.js';
+import { hScroll } from '../components/h-scroll.js';
+import { emptyValue } from '../components/empty-value.js';
 import { buildTimeSeries } from '../core/timeseries.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
@@ -255,8 +257,12 @@ const pointsCaption = (share, base) => {
   return damage === null ? '' : `VOC без этих жалоб — выше примерно на ${formatNumber(roundImpact(damage), 3)}`;
 };
 /* J-128: пустое значение — серым прочерком, а не цветом числа */
+/* Пустое значение — общий прочерк emptyValue (аудит 13.11): один вид на всех страницах */
 function valueCell(text, className = 'problem-table__count') {
-  return text === null ? element('td', `${className} problem-table__none`, '—') : element('td', className, text);
+  if (text !== null) return element('td', className, text);
+  const cell = element('td', `${className} problem-table__none`);
+  cell.append(emptyValue());
+  return cell;
 }
 const countCell = (value) => valueCell(value ? formatCount(value) : null);
 const bucketCaption = (bucket) => (selectedScale === 'month' ? formatBucket(bucket.from, 'month') : formatInterval(bucket));
@@ -293,7 +299,9 @@ function bucketCell(bucket, positive, gap, heatMax, metric) {
   if (metric === 'count' || (main === null && !bucket.count)) cell = valueCell(main, 'problem-table__count problem-table__step');
   else {
     cell = element('td', 'problem-table__count problem-table__step problem-table__step--with-count');
-    cell.append(element('span', main === null ? 'problem-table__step-main problem-table__none' : 'problem-table__step-main', main ?? '—'),
+    const value = element('span', main === null ? 'problem-table__step-main problem-table__none' : 'problem-table__step-main', main ?? '');
+    if (main === null) value.append(emptyValue());
+    cell.append(value,
       element('small', 'problem-table__step-sub', bucket.count ? complaints(bucket.count) : 'нет жалоб'));
   }
   if (value !== null && heatMax > 0) cell.style.setProperty('--step-heat', `${Math.round(Math.min(1, value / heatMax) * 100)}%`);
@@ -652,11 +660,11 @@ function problemTable(context, state, { cards, ordered, columns, base }) {
     state.feedShown = FEED_PAGE;
   };
   keepSelection();
-  const scroll = element('div', 'problem-table-scroll');
   const table = element('table', 'problem-table');
   const body = element('tbody');
   table.append(tableHead(context, columns), body);
-  scroll.append(table);
+  /* Аудит 13.11: таблица шире видимой — общая прокрутка с затуханием края (hScroll), колонка не режется посреди слова */
+  const scroll = hScroll(table, { className: 'problem-table-scroll', label: 'Таблица топа проблем' });
   const buttons = element('div', 'verbatim-problems__actions');
   const feedSlot = element('div', 'verbatim-problems__feed');
   const showFeed = () => {
