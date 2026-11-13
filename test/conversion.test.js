@@ -49,18 +49,18 @@ test('CONV-4 целый месяц — с 1-го по последний ден�
   assert.equal(isWholeMonth(null), false);
 });
 
-test('CONV-5 карточка: за целый месяц — «Конверсия опроса» со ступенями, за неполный — дни плана', async () => {
+test('CONV-5 карточка: у аналитика за целый месяц — «Конверсия опроса», за неполный — дни плана', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { renderPlanDays } = await import('../site/js/blocks/plan-days.js');
-  const render = (period) => {
+  const render = (period, analyst = true) => {
     const view = { titles: [] };
     const block = {
       element: { classList: { toggle: (name, on) => { view.conversion = on; } } },
       setTitle: (title) => view.titles.push(title), setHead: (head) => { view.head = head; }, setState: (state, text) => { view.state = text ?? state; },
       setContent: (node) => { view.content = node; },
     };
-    renderPlanDays(block, { slice: [rating({ mark: 5 }), rating({ mark: 2, has_feedback: true })], period, state: { channel: 'АБМ' }, reference: { plan: [] } });
+    renderPlanDays(block, { slice: [rating({ mark: 5 }), rating({ mark: 2, has_feedback: true })], period, state: { channel: 'АБМ' }, reference: { plan: [] }, analyst });
     return view;
   };
   const month = render({ from: '2026-05-01', to: '2026-05-31', complete: true });
@@ -90,4 +90,23 @@ test('CONV-7 признак обратной связи не вычислен �
   const steps = byKey(surveyConversion([rating({ mark: 2 }), rating({ mark: 5, has_feedback: true })]));
   assert.deepEqual(steps.feedback, { count: null, share: null });
   assert.equal(steps.negative.count, 1);
+});
+
+test('CONV-8 главная: конверсия за любой период — неполный месяц считается по срезу, в подписи — период', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { renderPlanDays } = await import('../site/js/blocks/plan-days.js');
+  const view = { titles: [] };
+  const block = {
+    element: { classList: { toggle: (name, on) => { view.conversion = on; } } },
+    setTitle: (title) => view.titles.push(title), setHead: (head) => { view.head = head; }, setState() {}, setContent: (node) => { view.content = node; },
+  };
+  const slice = [rating({ mark: 5, appeal_date: '2026-11-03' }), rating({ mark: 3, has_feedback: false, appeal_date: '2026-11-05' }), rating({ mark: 1, has_feedback: true, appeal_date: '2026-11-09' })];
+  renderPlanDays(block, { slice, rows: slice, period: { from: '2026-11-01', to: '2026-11-09', complete: false }, state: { channel: 'АБМ' }, reference: { plan: [] }, analyst: false });
+  assert.equal(view.conversion, true, 'на главной — конверсия и за неполный месяц');
+  assert.deepEqual(view.titles, ['Конверсия опроса']);
+  assert.equal(view.head.note, 'за 01.11–09.11.26, от оценивших', 'период назван: ступени — не за месяц');
+  const values = [...view.content.querySelectorAll('.conversion__value')].map((node) => node.textContent);
+  assert.deepEqual(values, ['3', '2', '1'], 'оценки, сниженные и с ОС — по срезу периода');
+  assert.match(view.content.querySelectorAll('.conversion__share')[4].textContent, /^33,3\s%$/);
 });

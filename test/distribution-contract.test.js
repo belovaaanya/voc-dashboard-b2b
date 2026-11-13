@@ -61,6 +61,6 @@ test('distribution card SHOULD show only in the analyst view and leave no hole i
   assert.equal(analyst.element.hidden, false, 'у аналитика — как раньше');
   assert.equal(analyst.content.children.length, 5);
   const shell = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
-  assert.match(shell, /\.metrics-grid:has\(> \.card--distribution\[hidden\]\) > \.card--summary\s*\{[^}]*grid-column:\s*span 2/, 'вывод берёт колонку распределения');
+  assert.match(shell, /\.metrics-grid:has\(> \.card--distribution\[hidden\]\) > \.card--metric-plan-days\s*\{[^}]*grid-column:\s*span 2/, 'конверсия берёт колонку распределения');
   assert.match(readFileSync(new URL('../site/css/blocks/distribution.css', import.meta.url), 'utf8'), /\.card--distribution\[hidden\]\s*\{[^}]*display:\s*none/);
 });

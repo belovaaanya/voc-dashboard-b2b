@@ -9,7 +9,7 @@ import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
 const { createBlock } = await import('../site/js/shell/block.js');
-const { renderVerbatimCards, shareTrend, keepPagePosition, VERSION_LEGEND, EXPERTISE_QUOTE } = await import('../site/js/blocks/verbatim-cards.js');
+const { renderVerbatimCards, shareTrend, keepPagePosition, clampNameWidth, NAME_WIDTH_MIN, NAME_WIDTH_MAX, VERSION_LEGEND, EXPERTISE_QUOTE } = await import('../site/js/blocks/verbatim-cards.js');
 const { delta } = await import('../site/js/components/delta.js');
 const { buildProblemCards, buildVerbatimRows, PROBLEM_CUTS } = await import('../site/js/core/verbatim.js');
 
@@ -350,7 +350,7 @@ test('J-142 итог за период — жалобы с долей и уро�
     assert.equal(heads()[4], 'Урон', 'итог от динамики не зависит');
     tab('Доля').dispatch('click');
     assert.ok(steps().some((text) => /%\d+ жалоб/.test(text)), 'доля по шагам, под ней — число жалоб');
-    assert.ok(block.element.querySelector('.problem-table__step').style.getPropertyValue('--step-heat') !== undefined);
+    assert.ok(block.element.querySelectorAll('.problem-step-pill').some((pill) => pill.style.getPropertyValue('--heat-strength')), 'сила доли — свечением пилюли');
     tab('ДКО').dispatch('click');
     assert.ok(selected().includes('Урон'), 'у ДКО по умолчанию — урон');
     tab('ФО и проблематика').dispatch('click');
@@ -465,7 +465,9 @@ test('ДКО: по умолчанию урон — крупно, жалобы ш
     assert.ok(both, 'шаг — двумя числами');
     assert.match(readableText(both.querySelector('.problem-table__step-main')), /^−\d,\d{3}$/, 'урон крупно');
     assert.match(readableText(both.querySelector('.problem-table__step-sub')), /^\d+ жалоб/, 'жалобы шага под ним');
-    assert.ok(both.style.getPropertyValue('--step-heat'), 'подсветка — по урону');
+    const pill = both.querySelector('.problem-step-pill');
+    assert.ok(pill.style.getPropertyValue('--heat-strength'), 'подсветка — по урону, свечением пилюли');
+    assert.equal(both.style.getPropertyValue('--step-heat') || '', '', 'сама ячейка таблицы без заливки');
   } finally {
     cutTab(block, 'ФО и проблематика').dispatch('click');
   }
@@ -647,4 +649,41 @@ test('главная: ДКО — по жалобам (урона не видно
   } finally {
     cutTab(block, 'ФО и проблематика')?.dispatch('click');
   }
+});
+
+test('шаг динамики — пилюля тепловой карты: тон по силе, похвала зелёная, пустой шаг — без тона с прочерком', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, contextFor());
+  const pills = block.element.querySelectorAll('.problem-step-pill');
+  assert.ok(pills.length > 0 && pills.every((pill) => pill.classList.contains('heatmap-cell') && pill.classList.contains('tone-pill')), 'общие классы ячейки тепловой карты');
+  const toned = pills.filter((pill) => pill.classList.contains('heatmap-cell--bad'));
+  assert.ok(toned.length > 0 && toned.every((pill) => /^\d+%$/.test(pill.style.getPropertyValue('--heat-strength'))), 'сила — процентом');
+  const empty = pills.filter((pill) => !pill.classList.contains('heatmap-cell--bad') && !pill.classList.contains('heatmap-cell--good'));
+  assert.ok(empty.every((pill) => readableText(pill) === '—'), 'пустой шаг — прочерк без тона');
+});
+
+test('колонка названий тянется ручкой: стрелки и End шире, Home и двойной клик — исходная; шапка группы — по левому краю', () => {
+  assert.equal(clampNameWidth(100), NAME_WIDTH_MIN, 'не уже исходной');
+  assert.equal(clampNameWidth(9999), NAME_WIDTH_MAX, 'не шире максимума');
+  assert.equal(clampNameWidth(9999, 700), 350, 'не шире половины видимой таблицы');
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, contextFor());
+  const table = block.element.querySelector('.problem-table');
+  const resizer = block.element.querySelector('.problem-table__resizer');
+  assert.equal(resizer.getAttribute('role'), 'separator');
+  const width = () => table.style.getPropertyValue('--problem-name-width');
+  const key = (name) => resizer.dispatch('keydown', { key: name, preventDefault() {} });
+  try {
+    assert.equal(width(), '', 'исходная ширина — токеном');
+    key('ArrowRight');
+    assert.equal(width(), `${NAME_WIDTH_MIN + 16}px`);
+    key('End');
+    assert.equal(width(), `${NAME_WIDTH_MAX}px`);
+    renderVerbatimCards(block, contextFor());
+    assert.equal(block.element.querySelector('.problem-table').style.getPropertyValue('--problem-name-width'), `${NAME_WIDTH_MAX}px`, 'ширина живёт между перерисовками');
+  } finally {
+    block.element.querySelector('.problem-table__resizer').dispatch('dblclick');
+  }
+  assert.equal(block.element.querySelector('.problem-table').style.getPropertyValue('--problem-name-width'), '', 'двойной клик — исходная ширина');
+  assert.ok(block.element.querySelector('.problem-table__group-head'), 'шапка группы — над значениями, по левому краю');
 });
