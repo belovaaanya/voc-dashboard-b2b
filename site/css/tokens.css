@@ -475,6 +475,11 @@
   --filter-edge: rgba(22, 23, 26, 0.16);
   --filter-highlight: rgba(255, 255, 255, 0.8);
   --filter-surface-solid: #FFFFFF;
+  /* Выбранный канал в светлой теме — тёмная плашка со светлым текстом: белая на почти белой дорожке не читалась */
+  --channel-selected: #25262C;
+  --channel-selected-text: #FFFFFF;
+  --channel-selected-edge: rgba(0, 0, 0, 0.2);
+  --channel-selected-shadow: rgba(17, 24, 39, 0.24);
   --nav-selected: linear-gradient(112deg, rgba(255, 255, 255, 0.6) 20%, rgba(255, 255, 255, 0.95));
   --nav-selected-edge: rgba(22, 23, 26, 0.1);
   --nav-selected-highlight: rgba(255, 255, 255, 0.9);
