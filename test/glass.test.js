@@ -255,7 +255,7 @@ const RAISED = [
   ['site/css/shell.css', '.filters__item--chip'],
   ['site/css/shell.css', '.card__action'],
   ['site/css/components/focus-chip.css', '.focus-chip'],
-  ['site/css/blocks/verbatim.css', '.verbatim-detail__more'],
+  ['site/css/components/paging.css', '.paging-button'],
   ['site/css/blocks/insights.css', '.insight-search__reset'],
 ];
 /* Наведение приподнятого контрола — светлее той же подложки; hover и раскрытие фильтра — одно правило */
@@ -265,7 +265,7 @@ const RAISED_HOVER = [
   ['site/css/shell.css', ".card__period--control:hover, .card__period--control[aria-expanded='true']"],
   ['site/css/shell.css', '.card__action:hover, .card__action:focus-visible'],
   ['site/css/components/focus-chip.css', '.focus-chip:hover, .focus-chip:focus-visible'],
-  ['site/css/blocks/verbatim.css', '.verbatim-detail__more:hover, .verbatim-detail__more:focus-visible'],
+  ['site/css/components/paging.css', '.paging-button:hover, .paging-button:focus-visible'],
   ['site/css/blocks/insights.css', '.insight-search__reset:hover'],
 ];
 const ROWS = [
