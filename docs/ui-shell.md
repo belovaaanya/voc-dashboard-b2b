@@ -119,7 +119,8 @@ Styrene A LC, заголовки блоков (`--type-title`) — Styrene B LC,
   появляется при наведении. Выбранный таб — `--tab-active-surface` (та же подложка
   кнопки) с белой рамкой `10 %` и акцентным начертанием; выбранный канал — по
   макету дизайнера 11.11 светлая плашка `--channel-selected` с тёмным текстом
-  `--type-caption-bold` (600) и тенью, перед переключателем — подпись «Канал»
+  `--type-caption-bold` (600) и тенью; в светлой теме — тёмная плашка со светлым
+текстом (белая на почти белой дорожке не читалась), перед переключателем — подпись «Канал»
   (`J-45`, `V-54`; до макета — подложка `--tab-active-surface` с рамкой). Наведённая и
   выбранная строка списка — `--row-hover` и `--row-selected`: едва светлее
   карточки, а не провал в ней; состояние несёт рамка строки. Светлее подложку не
@@ -300,8 +301,9 @@ anchoring (WebKit — окно приложения, Safari) укоротивш�
 | `digest-summary` | `digest-top` | [blocks-digest](blocks-digest.md) |
 | `digest-segment-N` | `digest-segments` | [blocks-digest](blocks-digest.md) |
 | `digest-dko` | `digest-dko` | [blocks-digest](blocks-digest.md) |
+| `digest-triggers` | `digest-side` | [blocks-digest](blocks-digest.md) |
 | `digest-stability` | `digest-side` | [blocks-digest](blocks-digest.md) |
-| `digest-topic` | `digest-side` | [blocks-digest](blocks-digest.md) |
+| `digest-os` | `digest-dko` | [blocks-digest](blocks-digest.md) |
 | `roles` | `roles` | [blocks-digest](blocks-digest.md) |
 | `role-N` | `roles` | [blocks-digest](blocks-digest.md) |
 

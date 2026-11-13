@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ROLE_ORDER, buildDigest, buildRoles, buildTopic, defaultMonth, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
+import { ROLE_ORDER, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
@@ -45,16 +45,37 @@ test('J-151 stability damage SHOULD use only the cross group «Сбои / тех
   assert.equal(stabilityDamage([dko(3, null), fact('2026-05-05', 5)], null), -0, 'без сбоев урона нет');
 });
 
-test('J-151 topic SHOULD give the category share by month and its problems with complaint counts', () => {
+test('triggers SHOULD list the strongest drivers and antidrivers of the month VOC change', () => {
+  const at = (date, mark, trigger) => fact(date, mark, { operations: [trigger] });
   const rows = [
-    fact('2026-05-05', 2, { dko_category: 'Реклама', category_group: 'Г', problem: 'Баннеры' }),
-    fact('2026-05-06', 1, { dko_category: 'Реклама', category_group: 'Г', problem: 'Баннеры' }),
-    fact('2026-05-07', 5),
+    ...Array.from({ length: 4 }, () => at('2026-04-10', 3, 'Платёж')), ...Array.from({ length: 4 }, () => at('2026-04-10', 5, 'Выписка')),
+    ...Array.from({ length: 4 }, () => at('2026-05-10', 5, 'Платёж')), ...Array.from({ length: 4 }, () => at('2026-05-10', 4, 'Выписка')),
   ];
-  const topic = buildTopic({ rows, month: '2026-05', reference: null, topic: 'Реклама' });
-  assert.deepEqual(topic.problems, [{ name: 'Баннеры', counts: [0, 0, 2] }]);
-  assert.deepEqual(topic.totals, [0, 0, 2]);
-  assert.equal(topic.shares.at(-1).share, 1);
+  const triggers = buildTriggers({ rows, month: '2026-05', reference: null, label: (_dimension, key) => key });
+  assert.deepEqual(triggers.drivers.map(({ name }) => name), ['Платёж']);
+  assert.deepEqual(triggers.antidrivers.map(({ name }) => name), ['Выписка']);
+  assert.ok(Math.abs(triggers.drivers[0].impact + triggers.antidrivers[0].impact - triggers.delta) < 1e-9, 'вклады складываются в изменение VOC');
+});
+
+test('«iOS / Android» SHOULD give each OS VOC by month and the gap', () => {
+  const rows = [
+    fact('2026-05-05', 5, { device_os: 'iOS' }), fact('2026-05-05', 4, { device_os: 'Android' }),
+    fact('2026-06-05', 5, { device_os: 'ios' }), fact('2026-06-05', 3, { device_os: 'AND' }),
+  ];
+  const detail = buildPlatforms({ rows, month: '2026-06', reference: null });
+  assert.deepEqual(detail.platforms.map(({ name }) => name), ['iOS', 'Android']);
+  assert.equal(detail.gap, 2);
+  assert.equal(detail.previousGap, 1);
+});
+
+test('mobile segment SHOULD show marks 5…1 when ratings are below the «Мало оценок» threshold', () => {
+  const rows = [fact('2026-05-05', 5, { segment: 'КИБ' }), fact('2026-05-06', 2, { segment: 'КИБ' })];
+  const mobile = buildDigest({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
+  const kib = mobile.segments.find(({ code }) => code === 'КИБ');
+  assert.deepEqual(kib.spread.map(({ score, count }) => [score, count]), [[5, 1], [4, 0], [3, 0], [2, 1], [1, 0]]);
+  assert.equal(kib.spread[0].share, 0.5);
+  const web = buildDigest({ rows, month: '2026-05', reference: null, channel: 'НИБ' });
+  assert.equal(web.segments.find(({ code }) => code === 'КИБ').spread, null, 'только мобильный канал');
 });
 
 test('J-162 roles SHOULD be the four customer roles in order and list the top-3 problems of complaints', () => {
