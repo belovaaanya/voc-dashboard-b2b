@@ -125,19 +125,15 @@ function keepScrollClearOfHeader(header) {
 let eventsHidden = false;
 /* J-148: кнопка календаря — та же, что у ленты отзывов: круг в правом верхнем углу строки группы, свёрнутый календарь — полоса «События» */
 function eventsToggle(row) {
-  const paint = () => {
-    row.classList.toggle('group-row--no-rail', eventsHidden);
-    row.classList.toggle('side-toggle-host--collapsed', eventsHidden);
-    row.querySelector('#rail-main').hidden = eventsHidden;
-  };
-  paint();
   return sideToggle({
     label: 'События',
     controls: 'rail-main',
+    host: row,
+    panel: row.querySelector('#rail-main'),
+    hostClass: 'group-row--no-rail',
     isHidden: () => eventsHidden,
     onToggle: () => {
       eventsHidden = !eventsHidden;
-      paint();
     },
   });
 }

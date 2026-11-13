@@ -836,22 +836,18 @@ function problemSearch(onChange) {
 
 /* J-146, J-148: кнопка ленты — круг в правом верхнем углу раскладки, общий компонент с календарём событий */
 function feedToggle(content, feedSlot) {
-  const apply = () => {
-    content.classList.toggle('verbatim-problems--no-feed', feedHidden);
-    content.classList.toggle('side-toggle-host--collapsed', feedHidden);
-    feedSlot.hidden = feedHidden;
-  };
-  const toggle = sideToggle({
+  return sideToggle({
     label: 'Отзывы',
     controls: FEED_ID,
+    host: content,
+    panel: feedSlot,
+    hostClass: 'verbatim-problems--no-feed',
     isHidden: () => feedHidden,
-    onToggle: () => keepPagePosition(content, () => {
+    onToggle: () => {
       feedHidden = !feedHidden;
-      apply();
-    }),
+    },
+    around: (change) => keepPagePosition(content, change),
   });
-  if (feedHidden) apply();
-  return toggle;
 }
 
 /* J-146: перерисовка не сбрасывает горизонтальную прокрутку; после выбора шага первый шаг — в видимой области */

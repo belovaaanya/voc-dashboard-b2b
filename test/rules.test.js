@@ -277,6 +277,17 @@ const RULES = [
     good: "const panel = popoverPanel({ id, title: 'Период', className: 'control-popover--period', align: 'end' }); document.querySelector('.control-popover:not([hidden])'); panel.append(element('div', 'control-popover__actions'));",
   },
   {
+    id: 'side-toggle-host-copy',
+    doc: 'docs/ui-library.md#выбор-и-ввод',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/side-toggle.js'],
+    text: 'code',
+    forbidden: /(?<![\w.\/-])side-toggle-host--collapsed(?![\w-])/,
+    allow: {},
+    bad: "row.classList.toggle('side-toggle-host--collapsed', eventsHidden); content.classList.add('side-toggle-host--collapsed');",
+    good: "sideToggle({ label: 'События', controls: 'rail-main', host: row, panel, hostClass: 'group-row--no-rail', isHidden, onToggle }); row.classList.toggle('group-row--no-rail', hidden);",
+  },
+  {
     id: 'legend-marker-copy',
     doc: 'docs/ui-library.md#индикаторы',
     files: ['site/js/**/*.js'],
