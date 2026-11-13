@@ -154,28 +154,34 @@ test('J-50 chips name their count for screen readers and the feed size is announ
   assert.equal(status.textContent, 'В ленте 1 событие');
 });
 
-test('J-138 new slice SHOULD mark the first day of a trigger or role unseen before the period, purple; versions are releases (J-191)', async () => {
+test('J-138 new slice SHOULD mark the day a new trigger or role got a flow of 5+ ratings; single ratings and placeholders are not slices', async () => {
   const { detectNewSlices, eventType, NEW_SLICE_EVENT } = await import('../site/js/core/calendar.js');
   const { rating } = await import('./helpers/ratings.js');
-  const at = (date, mark, extra) => rating({ appeal_date: date, mark, role: 'Директор', ...extra });
+  const at = (date, count, extra, mark = 4) => Array.from({ length: count }, () => rating({ appeal_date: date, mark, role: 'Директор', ...extra }));
   const history = [
-    at('2026-04-01', 5, { operations: ['Старый'], device_os: 'ios', app_version: '1.0.0' }),
-    at('2026-05-03', 4, { operations: ['Новый'], device_os: 'ios', app_version: '1.0.0' }),
-    at('2026-05-04', 2, { operations: ['Новый', 'Старый'], device_os: 'And', app_version: '1.0.0', role: 'Бухгалтер' }),
-    at('2026-05-05', 5, { operations: ['Ранний'], device_os: 'ios', app_version: '1.0.0' }),
-    at('2026-04-20', 5, { operations: ['Ранний'] }),
+    ...at('2026-04-01', 5, { operations: ['Старый'] }, 5),
+    ...at('2026-05-03', 1, { operations: ['Новый'] }),
+    ...at('2026-05-06', 6, { operations: ['Новый'] }, 2),
+    ...at('2026-05-07', 1, { operations: ['Новый'] }, 5),
+    ...at('2026-05-04', 5, { operations: ['Старый'], role: 'Бухгалтер' }),
+    ...at('2026-05-05', 1, { operations: ['Одиночный'] }),
+    ...at('2026-05-08', 2, { operations: ['Одиночный'] }),
+    ...at('2026-05-09', 7, { operations: ['Без сопоставления'] }),
+    ...at('2026-05-10', 8, { operations: ['Старый'], segment: 'Без сегмента' }),
   ];
   const events = detectNewSlices({ rows: history, reference: {}, period: { from: '2026-05-01', to: '2026-05-31' } });
-  const found = events.map(({ dimension, key, date, ratings, value }) => [dimension, key, date, ratings, value]).sort();
+  const found = events.map(({ dimension, key, date, ratings, dayRatings }) => [dimension, key, date, ratings, dayRatings]).sort();
   assert.deepEqual(found, [
-    ['role', 'Бухгалтер', '2026-05-04', 1, 2],
-    ['trigger', 'Новый', '2026-05-03', 2, 3],
-  ], 'iOS 1.0.0 и «Старый» были до периода; «Ранний» появился 20.04 — до периода; Android 1.0.0 — релиз, не новый срез');
+    ['role', 'Бухгалтер', '2026-05-04', 5, 5],
+    ['trigger', 'Новый', '2026-05-06', 7, 6],
+  ], 'дата — первый день от 5 оценок; «Одиночный» с 1–2 оценками в день — не срез; заглушки «Без сопоставления» и «Без сегмента» — не срезы');
+  assert.equal(events.find(({ key }) => key === 'Новый').value, (6 * 2 + 5) / 7, 'VOC — с дня потока до конца периода');
   assert.deepEqual(eventType(events[0]), { label: 'Новый срез', color: 'purple' });
   assert.equal(events[0].kind, NEW_SLICE_EVENT);
   const fresh = detectNewSlices({ rows: history.filter(({ appeal_date: date }) => date >= '2026-05-03'), reference: {}, period: { from: '2026-05-01', to: '2026-05-31' } });
-  assert.deepEqual(fresh.map(({ key }) => key).sort(), ['Бухгалтер', 'Ранний', 'Старый'],
-    'в первый день истории всё «новое» — такие значения не события; позже появившиеся — события');
+  assert.ok(!fresh.some(({ key }) => key === 'Новый'), 'значение из первого дня истории — не новое');
+  const scattered = detectNewSlices({ rows: [...at('2026-04-01', 5, { operations: ['Старый'] }), ...['2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'].flatMap((date) => at(date, 1, { operations: ['Редкий'] })), ...at('2026-05-11', 5, { operations: ['Редкий'] })], reference: {}, period: { from: '2026-05-01', to: '2026-05-31' } });
+  assert.deepEqual(scattered, [], 'до дня потока уже было 5 оценок — значение не новое');
 });
 
 test('J-143 kind rules SHOULD live in one popover by the block title, with each kind in its feed colours', () => {
