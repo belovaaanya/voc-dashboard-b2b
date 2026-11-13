@@ -209,6 +209,36 @@
   flex-direction: column;
 }
 
+/*
+  Плотная таблица ДКО (неделя 16–22.11): колонки месяцев шириной с пилюлю стоят вплотную справа от названий — зазор
+  4 px, как у тепловой карты главной; строки без вертикальных полей, между ними 2 px. Остаток ширины — у названий
+*/
+.digest-dko .digest-table {
+  border-spacing: var(--space-1) calc(var(--space-1) / 2);
+}
+
+.digest-dko .digest-table col:not(.digest-table__name-col) {
+  width: calc(var(--space-10) * 1.75);
+}
+
+.digest-dko .digest-table__name-col {
+  width: auto;
+}
+
+.digest-dko .digest-table td,
+.digest-dko .digest-table tbody tr:not(.digest-table__group) th {
+  padding-block: 0;
+}
+
+.digest-dko .digest-table thead th:not(.digest-table__name) {
+  text-align: center;
+}
+
+.digest-dko .digest-pill.heatmap-cell {
+  width: 100%;
+  padding-inline: var(--space-2);
+}
+
 .digest-table {
   width: 100%;
   /* J-153: ячейки месяцев — через 1 px */
