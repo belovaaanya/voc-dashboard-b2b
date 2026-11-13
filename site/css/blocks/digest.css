@@ -68,10 +68,10 @@
   }
 }
 
-/* Итог месяца: VOC с поправкой, линия полугода, оценки */
+/* Итог месяца: VOC с поправкой, линия полугода, оценки; колонка оценок — по содержимому: на 1200 число налезало на столбики */
 .digest-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
   gap: var(--space-6);
   align-items: end;
 }
