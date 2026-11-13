@@ -565,7 +565,12 @@ function skeleton() {
   return content;
 }
 
-const unavailable = (title, detail) => statusPanel('verbatim-unavailable', { title, detail });
+/* Пустой разрез — тоже без проявления: переключение туда и обратно меняет только содержимое (data-steady) */
+function unavailable(title, detail) {
+  const panel = statusPanel('verbatim-unavailable', { title, detail });
+  panel.setAttribute('data-steady', '');
+  return panel;
+}
 
 /* Тексты прямой речи грузятся отдельно: до них — скелетон, при ошибке — состояние ошибки */
 function waitingForTexts(block, context, head) {
@@ -779,6 +784,11 @@ export function renderVerbatimCards(block, context) {
   const column = element('div', 'verbatim-problems__list');
   column.append(toolbar, scroll, ...(columns.os ? [versionLegend()] : []), buttons);
   const content = element('div', 'verbatim-problems');
+  /*
+    Переключатели блока перестраивают его целиком, но проявление (D-56) здесь не нужно: поиск, табы и кнопки мигали
+    бы при каждом клике, а таблица и лента — с пустого кадра. Меняются только данные; выбор показывает рамка таба
+  */
+  content.setAttribute('data-steady', '');
   content.append(column, feedSlot, feedToggle(content, feedSlot));
   /* J-147: метки «Сделано с AI» у «Топ проблем» пока нет — по просьбе заказчика; лента отзывов начинается от заголовка */
   head({ controls: [driverChip(context)].filter(Boolean) });

@@ -51,12 +51,16 @@ export function reveal(nodes, from = 0) {
   }
 }
 
-/** Проявляет перестроенное содержимое вокруг `keep`: нажатый переключатель не гаснет под указателем. */
+/**
+ * Проявляет перестроенное содержимое вокруг `keep`: нажатый переключатель не гаснет под указателем.
+ * Узел с `data-steady` — управление блока (поиск, соседние переключатели, кнопки), а не содержимое: при перестройке
+ * оно стоит на месте, иначе каждый клик по табу заставлял мигать все соседние контролы
+ */
 export function revealAround(container, keep) {
   const rebuilt = [];
   const walk = (node) => {
     for (const child of node.children) {
-      if (child === keep) continue;
+      if (child === keep || child.hasAttribute?.('data-steady')) continue;
       if (keep && child.contains(keep)) walk(child);
       else rebuilt.push(child);
     }
