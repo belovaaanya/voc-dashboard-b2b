@@ -1,7 +1,4 @@
-/**
- * Документация покрывает код: модуль, поле контекста или блок без описания валит тест.
- * Обратная сторона AC-5 (blocks-contract): там документ → код, здесь код → документ.
- */
+/* Код → документ: модуль, поле контекста или блок без описания валит тест (обратная сторона AC-5). */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,10 +57,7 @@ function enclosingObject(text, at) {
   return [open, close + 1];
 }
 
-/**
- * Записи `BLOCKS` как `id → host`, разобранные по объекту на каждое поле `id:` (запись в несколько строк — тоже);
- * нумерованные слоты (`role-${…}`, `voc-segment-2`) — одна запись `-N`. `host` не литералом — ошибка.
- */
+/* Нумерованные слоты (`role-${…}`, `voc-segment-2`) — одна запись `-N`; `host` не литералом — ошибка. */
 function registryBlocks(source) {
   const from = source.indexOf('const BLOCKS = [');
   const { code, bare } = splitSource(source.slice(from, source.indexOf('\n];', from)));
