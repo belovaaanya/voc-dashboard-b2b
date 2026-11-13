@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CHECKS, INTERACTIONS, auditStates, findings, navReflowFindings, selectFindings, textStyleCount, updateFindings } from './visual_audit_checks.mjs';
+import { CHECKS, INTERACTIONS, auditStates, findings, navReflowFindings, navShiftFindings, selectFindings, textStyleCount, updateFindings } from './visual_audit_checks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'site');
@@ -566,6 +566,40 @@ const NAV_RECORDER = `(async () => {
   return [{ phase: opening ? 'open' : 'close', frames: first }, { phase: opening ? 'close' : 'open', frames: second }];
 })()`;
 
+/*
+  Укорочение страницы у её низа: прокрутка до конца, таб «Топ проблем», после которого блок ниже, и верх меню на каждом
+  кадре. Удержание высоты (page-height.js) не даёт прокрутке прижаться, а липкое меню не должно уехать за низом .app
+*/
+const NAV_SHRINK_RECORDER = `(async () => {
+  const nav = document.querySelector('.side-nav');
+  const app = document.querySelector('.app');
+  const tabs = () => [...document.querySelectorAll('.card--verbatim .segmented__tab[aria-selected="false"]')];
+  if (!nav || !app || !tabs().length) return null;
+  /* Таб, после которого блок ниже, зависит от прошлых действий: перебираем, пока страница не станет короче */
+  let run = { shrink: 0, tops: [] };
+  for (let attempt = 0; attempt < 4 && run.shrink <= 1; attempt += 1) {
+    const tab = tabs()[attempt % tabs().length];
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const appBefore = app.getBoundingClientRect().height;
+    /* Первое значение — до нажатия: перерисовка синхронная, и сдвиг виден уже на первом кадре */
+    const tops = [nav.getBoundingClientRect().top];
+    const start = performance.now();
+    await new Promise((resolve) => {
+      const frame = () => {
+        tops.push(nav.getBoundingClientRect().top);
+        if (performance.now() - start < 900) requestAnimationFrame(frame);
+        else resolve();
+      };
+      tab.click();
+      requestAnimationFrame(frame);
+    });
+    run = { shrink: appBefore - app.getBoundingClientRect().height, tops };
+  }
+  window.scrollTo(0, 0);
+  return run;
+})()`;
+
 /* Контрол шага: видимый, прокручен к середине экрана; возвращает центр для клика мышью и якорь — его карточку */
 const stepTarget = (step) => `(() => {
   const visible = [...document.querySelectorAll(${JSON.stringify(step.click ?? step.select)})].filter((node) => !node.closest('[hidden]') && node.getClientRects().length);
@@ -618,6 +652,13 @@ async function auditInteractions(browser, origin, width, { out, frames }) {
   const navRuns = await browser.evaluate(NAV_RECORDER);
   if (!navRuns) found.push({ check: 'missing', block: 'Боковое меню', detail: 'нет меню или кнопки сворачивания' });
   for (const run of navRuns ?? []) found.push(...navReflowFindings(run));
+  /* До действий B-19: с исходным табом «Топ проблем» следующий таб укорачивает страницу */
+  const shrink = await browser.evaluate(NAV_SHRINK_RECORDER);
+  found.push(...(shrink ? navShiftFindings(shrink) : [{ check: 'missing', block: 'Боковое меню', detail: 'нет меню или таба «Топ проблем»' }]));
+  await browser.send('Page.navigate', { url: `${origin}/` });
+  await sleep(300);
+  await browser.evaluate(READY);
+  await sleep(500);
   for (const interaction of INTERACTIONS) {
     await browser.evaluate(UPDATE_RECORDER);
     const steps = interaction.steps;

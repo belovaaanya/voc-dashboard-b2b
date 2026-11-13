@@ -29,6 +29,7 @@ export const CHECKS = {
   'update-recreated': { bug: 'B-19', title: 'действие пересоздало блок, чьи входы не менялись' },
   'update-scroll': { bug: 'B-19', title: 'нажатый контрол уехал из-под указателя' },
   'nav-reflow': { bug: null, title: 'текст бокового меню переносится заново, пока меню разворачивается или сворачивается' },
+  'nav-shift': { bug: null, title: 'боковое меню сдвинулось, когда страница у своего низа стала короче' },
   'chart-hover': { bug: null, title: 'наведение на вертикаль интервала не выбирает его, не показывает перекрестье с плашкой значения или не гаснет после ухода мыши' },
 };
 
@@ -387,4 +388,15 @@ export function navReflowFindings({ phase, frames }) {
   }
   return [...seen].filter(([, shapes]) => shapes.size > 1)
     .map(([key, shapes]) => ({ check: 'nav-reflow', block, detail: `${key}: строки/ширина ${[...shapes].join(', ')}` }));
+}
+
+/* Полпикселя — округление раскладки; без укорочения страницы запись ничего не доказывает */
+const NAV_SHIFT_TOLERANCE = 0.5;
+
+/** Верх липкого меню на кадрах после действия, укоротившего страницу у её низа: `shrink` — на сколько стала ниже `.app`. */
+export function navShiftFindings({ shrink, tops }) {
+  const block = 'Боковое меню: страница стала короче';
+  if (!(shrink > 1) || !tops.length) return [{ check: 'missing', block, detail: `страница не укоротилась (${Math.round(shrink)} px) — сдвиг не проверен` }];
+  const shift = Math.max(...tops) - Math.min(...tops);
+  return shift > NAV_SHIFT_TOLERANCE ? [{ check: 'nav-shift', block, detail: `верх меню сдвинулся на ${shift.toFixed(1)} px при укорочении на ${Math.round(shrink)} px` }] : [];
 }
