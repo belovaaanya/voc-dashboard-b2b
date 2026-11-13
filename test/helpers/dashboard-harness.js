@@ -7,7 +7,8 @@ import { FakeElement, installFakeDocument } from '../fake-dom.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SITE = path.join(ROOT, 'site');
 
-function installBrowser({ reference = (value) => value } = {}) {
+/** Минимальный браузер для main.js; `fixture` — без выгрузки `site/data`, `reference` правит справочник фикстуры. */
+export function installBrowser({ fixture = true, reference = (value) => value } = {}) {
   const document = installFakeDocument();
   const hosts = {};
   const host = (id, parent = document.body) => {
@@ -17,9 +18,11 @@ function installBrowser({ reference = (value) => value } = {}) {
     return hosts[id];
   };
   ['side-nav', 'header', 'metrics', 'rail-top'].forEach((id) => host(id));
+  /* J-40: график, антидрайверы и календарь — в слоте группы аналитики, main.js переносит их в карточку группы */
   const analysis = host('analysis');
   ['main', 'drivers', 'rail-main', 'problems'].forEach((id) => host(id, analysis));
   host('full', host('verbatim'));
+  /* J-151: страницы дайджеста и ролей — свои слоты */
   ['digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles'].forEach((id) => host(id));
   Object.assign(document, {
     getElementById: (id) => hosts[id] ?? null,
@@ -75,9 +78,10 @@ function installBrowser({ reference = (value) => value } = {}) {
     requestAnimationFrame: (callback) => setTimeout(() => callback(performance.now()), 0),
     cancelAnimationFrame: clearTimeout,
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
-    /* Только фикстура; LLM-шлюза нет — «Главный вывод» расчётный */
+    /* Без выгрузки загрузчик уходит на фикстуру; LLM-шлюза нет — «Главный вывод» расчётный */
     fetch: async (url) => {
-      const text = String(url).startsWith('data/') ? null : await readFile(path.join(SITE, String(url)), 'utf8').catch(() => null);
+      const text = fixture && String(url).startsWith('data/') ? null
+        : await readFile(path.join(SITE, String(url)), 'utf8').catch(() => null);
       const parse = () => (/\/reference\./.test(String(url)) ? reference(JSON.parse(text)) : JSON.parse(text));
       return { ok: text !== null, status: text === null ? 404 : 200, json: async () => parse() };
     },
