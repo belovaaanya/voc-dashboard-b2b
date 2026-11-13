@@ -32,6 +32,7 @@ export const CHECKS = {
 };
 
 const PIXEL = 1;
+const ANALYST = '?page=analyst';
 
 export function intersects(a, b) {
   return a.left < b.right - PIXEL / 2
@@ -299,14 +300,15 @@ export function auditStates(period, channel) {
     /* J-119: «ФО и проблематика» — вкладка по умолчанию, отдельный снимок не нужен */
     { name: 'verbatim-category', query: '', clicks: [{ text: 'ДКО', within: '.card--verbatim' }] },
     { name: 'heatmap-none', query: '' },
-    { name: 'heatmap-plan', query: '', clicks: ['План'] },
-    { name: 'heatmap-damage', query: '', clicks: ['Урон'] },
+    /* J-234: режимы цвета карты и «Доля / Урон» — в разделе «Для аналитика» */
+    { name: 'heatmap-plan', query: ANALYST, clicks: ['План'] },
+    { name: 'heatmap-damage', query: ANALYST, clicks: ['Урон'] },
     /* J-112: два переключателя в строке инструментов карты не должны наезжать на подсветку и легенду на минимальной ширине */
     { name: 'heatmap-versions', query: '', clicks: ['Версии'] },
     /* Разрез ДКО: без подсветки — число жалоб, затем доля и damage (R-48, J-110) */
     { name: 'heatmap-category', query: '', clicks: ['ДКО'] },
-    { name: 'heatmap-category-share', query: '', clicks: ['ДКО', 'Доля'] },
-    { name: 'heatmap-category-damage', query: '', clicks: ['ДКО', 'Урон'] },
+    { name: 'heatmap-category-share', query: ANALYST, clicks: ['ДКО', 'Доля'] },
+    { name: 'heatmap-category-damage', query: ANALYST, clicks: ['ДКО', 'Урон'] },
     /* Подписи дат с прижатыми краями на шкалах крупнее дня (R-28) */
     { name: 'dynamics-weeks', query: custom(period.from, period.to), clicks: ['Недели'] },
     { name: 'dynamics-months', query: custom(period.from, period.to), clicks: ['Месяцы'] },
