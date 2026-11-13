@@ -67,8 +67,8 @@ export function buildAnomalyTable({ rows, reference, period, dataEnd = latestDat
   return channelsOf(rows)
     .flatMap((channel) => {
       const channelRows = rows.filter((row) => row.channel === channel);
-      /* Агент видит те же события, что блок: малые разрезы отброшены (R-25) */
-      return measureEvents({ anomalies: distinctAnomalies(detectAnomalies({ rows: channelRows, reference, period, channel, dataEnd })), rows: channelRows, period, reference, minimumRatings });
+      /* Агент видит те же события, что блок: малые разрезы отброшены (R-25), праздник в будни — выходной */
+      return measureEvents({ anomalies: distinctAnomalies(detectAnomalies({ rows: channelRows, reference, period, channel, dataEnd, holidaysAsRest: true })), rows: channelRows, period, reference, minimumRatings, holidaysAsRest: true });
     })
     .sort(compareAnomalies)
     .map((anomaly) => tableRow(anomaly, label));

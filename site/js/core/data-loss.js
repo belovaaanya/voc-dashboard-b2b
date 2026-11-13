@@ -5,11 +5,11 @@
   По выходным оценок обычно меньше, поэтому будний день сравнивается с буднями, а выходной и праздник — с выходными
 */
 
-import { isWorkingDay } from './anomalies.js';
 import { numberedVersionKey, splitVersionKey } from './antidrivers.js';
 import { DATA_LOSS_EVENT, DATA_TONE } from './calendar.js';
 import { daysBetween, earliestDate, shiftDay } from './dates.js';
 import { DIMENSIONS } from './dimensions.js';
+import { isRestDay } from './rest-days.js';
 
 /* Окно — предыдущие дни того же типа (будни или выходные); дни уже идущей пропажи в него не входят */
 export const DATA_LOSS_WINDOW = 10;
@@ -42,27 +42,8 @@ export function poissonAtMost(k, mean) {
   return Math.min(1, total);
 }
 
-/*
-  Нерабочие праздники РФ по фиксированным датам: оценок в них как в выходной. Переносы выходных по годам не известны —
-  производственного календаря в выгрузке нет, поэтому перенесённый рабочий день считается обычным
-*/
-const HOLIDAYS = new Set(['01-01', '01-02', '01-03', '01-04', '01-05', '01-06', '01-07', '01-08', '02-23', '03-08', '05-01', '05-09', '06-12', '11-04']);
-/* Праздник на субботе или воскресенье переносится на следующий рабочий день (ст. 112 ТК РФ); январские — постановлением, их переносы не известны */
-const SHIFTED_HOLIDAYS = ['02-23', '03-08', '05-01', '05-09', '06-12', '11-04'];
-
-function shiftedHoliday(date) {
-  if (!isWorkingDay(date)) return false;
-  /* Будний день — перенесённый праздник, если перед ним подряд идут только выходные и праздники, среди которых праздник на выходном */
-  for (let day = shiftDay(date, -1); !isWorkingDay(day) || HOLIDAYS.has(day.slice(5)); day = shiftDay(day, -1)) {
-    if (!isWorkingDay(day) && SHIFTED_HOLIDAYS.includes(day.slice(5))) return true;
-  }
-  return false;
-}
-
-/** День отдыха — суббота, воскресенье, праздник или перенесённый с выходного праздник: его база — такие же дни, а не будни. */
-export function isRestDay(date) {
-  return !isWorkingDay(date) || HOLIDAYS.has(date.slice(5)) || shiftedHoliday(date);
-}
+/* Дни отдыха — общее правило с таблицей аномалий (`rest-days.js`); экспорт оставлен для прежних импортов */
+export { isRestDay };
 
 function calendarDays(from, to) {
   const days = [];
