@@ -287,35 +287,6 @@
   outline-color: var(--color-positive-ink);
 }
 
-/* Подсказка ячейки: VOC интервала, оценки и отклонение режима подсветки (R-18) */
-.heatmap-tooltip {
-  position: absolute;
-  z-index: 2;
-  inset-inline-start: var(--tooltip-x);
-  inset-block-start: calc(var(--tooltip-y) - var(--space-2));
-  display: grid;
-  gap: var(--space-1);
-  width: max-content;
-  max-width: var(--chart-tooltip-max);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-tooltip);
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-  pointer-events: none;
-  /* Свойство translate, а не transform: проявление карточки анимирует transform и сдвигало бы подсказку */
-  translate: -50% -100%;
-}
-
-.heatmap-tooltip[hidden] {
-  display: none;
-}
-
-.heatmap-tooltip__title {
-  margin-block-end: var(--space-1);
-  color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-}
-
 .heatmap-pagination__actions { display: flex; gap: var(--space-2); }
 
 /* ── J-128: выбор антидрайвера — строка или ячейка сужает «Топ проблем» и детализацию ── */

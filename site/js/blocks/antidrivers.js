@@ -21,6 +21,7 @@ import {
 import { normalizeDriver } from '../state/driver-pick.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
+import { chartTooltip, showChartTooltip } from '../components/chart-tooltip.js';
 import { icon } from '../ui/icons.js';
 import { DIMENSIONS, OS_ANDROID, OS_IOS, osName } from '../core/dimensions.js';
 import { element, withOverflowTitle } from '../ui/dom.js';
@@ -290,15 +291,13 @@ function highlightCaption(mode, highlight, cell) {
 }
 
 function showTooltip(tooltip, view, cell, lines) {
-  tooltip.replaceChildren(...lines.map((line, index) => element('span', index ? 'heatmap-tooltip__line' : 'heatmap-tooltip__title', line)));
-  tooltip.hidden = false;
   const box = cell.getBoundingClientRect();
   const frame = view.getBoundingClientRect();
-  /* Подсказка над центром ячейки, но не шире карты: у крайних колонок прижимается к краю */
-  const half = tooltip.offsetWidth / 2;
-  const center = box.left - frame.left + box.width / 2;
-  tooltip.style.setProperty('--tooltip-x', `${Math.min(Math.max(center, half), frame.width - half)}px`);
-  tooltip.style.setProperty('--tooltip-y', `${box.top - frame.top}px`);
+  showChartTooltip(tooltip, {
+    content: lines.map((line, index) => element('span', index ? 'chart-tooltip__line' : 'chart-tooltip__title', line)),
+    x: box.left - frame.left + box.width / 2,
+    y: box.top - frame.top,
+  });
 }
 
 const counted = (count, forms) => `${formatCount(count)} ${plural(count, forms)}`;
@@ -554,9 +553,7 @@ function heatmapView(context, shown, rerender, cutTabs, lead) {
   );
   view.append(heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead));
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
-  const tooltip = element('div', 'heatmap-tooltip glass');
-  tooltip.setAttribute('aria-hidden', 'true');
-  tooltip.hidden = true;
+  const tooltip = chartTooltip({ centered: true });
   const table = element('table', 'heatmap');
   table.append(heatmapHead(columns), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
   const scroll = heatmapScroll(table, tooltip);

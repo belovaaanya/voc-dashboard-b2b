@@ -39,6 +39,8 @@ const COLOUR = /#[0-9a-fA-F]{3,8}(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|ok
 const STYLE_FILES = ['site/**/*.css', 'site/*.html'];
 /* Страница архитектуры берёт только tokens.css: глобальных цифр и кольца shell.css на ней нет, свои — не копия */
 const SHELL_LESS_PAGE = 'site/architecture.html';
+/* Корни классов компонентов из css/components/: правило с таким корнем в стилях блока — копия или перекрытие компонента */
+const COMPONENT_CLASSES = 'summary-tooltip|chart-tooltip|chart-timeline|delta|value-delta|value-empty|focus-chip|paging-button|search-field|hover-row|notice-bar|segmented|legend-item|legend-list|sparkline|sparkline-labels|share-pie|copy-button|trigger-choices|badge|tag|status-dot|tone|tone-pill|side-toggle|h-scroll';
 
 const RULES = [
   {
@@ -156,7 +158,8 @@ const RULES = [
     forbidden: /(?<![\w-])outline(?:-width|-style)?\s*:\s*(?:none|0(?:px)?)(?![\w.-])/,
     allow: {
       'site/css/components/hover-row.css': [1, 'строка списка: фокус — рамка и подложка строки, как наведение (visual-style §7)'],
-      'site/css/blocks/dynamics.css': [2, 'точка графика и ручка таймлайна — SVG: фокус — обводка `stroke`, кольцо вокруг рамки элемента не совпадает с фигурой'],
+      'site/css/blocks/dynamics.css': [1, 'точка графика — SVG: фокус — обводка `stroke`, кольцо вокруг рамки элемента не совпадает с фигурой'],
+      'site/css/components/chart-timeline.css': [1, 'ручка таймлайна — SVG: фокус — обводка `stroke`, как у точки графика'],
       'site/architecture.html': [1, 'узлы и связи схемы — SVG без фокуса с клавиатуры: снимается рамка браузера при клике'],
     },
     bad: '.verbatim-search__input:focus-visible { outline: none; } .a:focus { outline: 0; } .b:focus-visible { outline-width: 0; } .c:focus-visible { outline-style: none; } .digest-x { outline: none; }',
@@ -243,6 +246,38 @@ const RULES = [
     },
     bad: '.heatmap-more, .heatmap-collapse { height: var(--control-height); } .verbatim-detail__more:hover { color: red; }',
     good: '.heatmap-pagination__actions { display: flex; } .verbatim-feed--collapsed { display: none; } .heatmap-more-note { margin: 0; }',
+  },
+  {
+    id: 'component-style-in-block',
+    doc: 'docs/ui-library.md#правила',
+    files: ['site/css/blocks/*.css'],
+    text: 'css',
+    forbidden: new RegExp(`(?:^|[,{}])\\s*\\.(?:${COMPONENT_CLASSES})(?:(?:__|--)[\\w-]+)?(?![\\w-])[^{};]*\\{`, 'm'),
+    allow: {},
+    bad: '.summary-tooltip__title { font: var(--type-caption-strong); } .delta--no-arrow .delta__arrow { visibility: hidden; } .x {} .chart-timeline__handle:focus-visible { stroke-width: 2; }',
+    good: '.verbatim-problems > .side-toggle { flex: none; } .conversion__step > .value-empty { color: inherit; } .side-toggle-host--collapsed.verbatim-problems { gap: 0; }',
+  },
+  {
+    id: 'chart-tooltip-copy',
+    doc: 'docs/ui-library.md#графики-прокрутка-подсказки',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/chart-tooltip.js'],
+    text: 'code',
+    forbidden: /--tooltip-[xy]\b|(?<![\w.\/-])(?:chart|heatmap)-tooltip(?:--[\w-]+)?(?![\w.-])/,
+    allow: {},
+    bad: "const tooltip = element('div', 'heatmap-tooltip glass'); tooltip.style.setProperty('--tooltip-x', `${x}px`); tooltip.classList.toggle('chart-tooltip--left', wide);",
+    good: "import { chartTooltip } from '../components/chart-tooltip.js'; const tip = chartTooltip({ centered: true }); element('span', 'chart-tooltip__hint', text);",
+  },
+  {
+    id: 'chart-tooltip-style-copy',
+    doc: 'docs/ui-library.md#графики-прокрутка-подсказки',
+    files: STYLE_FILES,
+    except: ['site/css/components/chart-tooltip.css'],
+    text: 'css',
+    forbidden: /var\(\s*--tooltip-[xy]\s*\)|(?<![\w-])\.(?:chart|heatmap)-tooltip(?:--[\w-]+)?(?![\w-])[^{};]*\{/,
+    allow: {},
+    bad: '.heatmap-tooltip { inset-inline-start: var(--tooltip-x); } .card .chart-tooltip--left { transform: none; }',
+    good: '.chart-timeline__tip { white-space: nowrap; } .chart-tooltip__hint { color: inherit; }',
   },
   {
     id: 'plural',
