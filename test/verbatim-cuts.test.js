@@ -586,3 +586,9 @@ test('problem_id: период прежней разметки без ключа
   const aprilOnly = buildProblemCards([], april, PERIOD, texts, 'frequent', { cut: 'domainProblem', limit: Infinity });
   assert.deepEqual(aprilOnly.map(({ group, name }) => [group, name]).sort(), [['Платежи', 'Старая проблема'], ['Старая ФО', 'Нет нужных категорий кешбэка']], 'без ключа в срезе — прежнее поведение');
 });
+
+test('переключатели «Топ проблем» не проявляют блок заново: меняются только данные', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, contextFor());
+  assert.ok(block.element.querySelector('.verbatim-problems').getAttribute('data-steady') !== null, 'содержимое блока — неподвижный узел для revealAround');
+});

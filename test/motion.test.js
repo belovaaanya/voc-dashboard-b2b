@@ -93,6 +93,14 @@ test('нажатый переключатель не гаснет: проявл�
     animated.length = 0;
     revealAround(body, null);
     assert.deepEqual(animated, ['toolbar', 'table']);
+    /* Узел с data-steady — управление или содержимое, которое не проявляется: ни сам, ни его потомки */
+    animated.length = 0;
+    const steady = (node) => ({ ...node, hasAttribute: (name) => name === 'data-steady' });
+    revealAround({ children: [steady(toolbar), table] }, tabs);
+    assert.deepEqual(animated, ['table'], 'соседи нажатого таба внутри неподвижного узла не мигают');
+    animated.length = 0;
+    revealAround({ children: [steady(toolbar), steady(table)] }, null);
+    assert.deepEqual(animated, [], 'неподвижный блок не проявляется вовсе');
   } finally {
     [globalThis.matchMedia, globalThis.getComputedStyle] = saved;
   }
