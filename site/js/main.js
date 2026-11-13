@@ -277,6 +277,10 @@ function renderPageHeader(env, context) {
   });
 }
 
+/* Чей `state.local` читает контекст группы — для входов, блокам не виден */
+const periodIds = new WeakMap();
+const periodOf = (context, id) => (periodIds.set(context, id), context);
+
 /* Блок со своим периодом получает контекст того же среза, но со своим периодом и своим select */
 function localContext(env, { localPeriods, eligible, dimensions }, context, id) {
   const { state, setState } = context;
@@ -291,10 +295,10 @@ function localContext(env, { localPeriods, eligible, dimensions }, context, id) 
     onChange: (next) => setState({ ...latest(), ...selectionReset, local: { ...latest().local, [id]: { preset: next.preset, from: next.from, to: next.to } } }),
     onReset: local ? () => setState({ ...latest(), ...selectionReset, local: Object.fromEntries(Object.entries(latest().local).filter(([key]) => key !== id)) }) : null,
   };
-  if (!local) return { ...context, periodControl };
+  if (!local) return periodOf({ ...context, periodControl }, id);
   const localSelect = createSelector({ rows: eligible, state, period: local, dimensions, reference: env.reference });
   const localSlice = localSelect();
-  return {
+  return periodOf({
     ...context,
     slice: localSlice.rows,
     previousSlice: localSlice.previous,
@@ -302,15 +306,15 @@ function localContext(env, { localPeriods, eligible, dimensions }, context, id) 
     previousPeriod: localSlice.previousPeriod,
     select: localSelect,
     periodControl,
-  };
+  }, id);
 }
 
 /* J-40: у трёх блоков аналитики один период — `dynamics`, его выбор в шапке группы; у прямой речи — свой */
 function groupContexts(env, resolved, context) {
-  const analysisContext = {
+  const analysisContext = periodOf({
     ...localContext(env, resolved, context, SHARED_PERIOD),
     previewPeriod: (range) => env.cards.analysis.previewPeriod(range),
-  };
+  }, SHARED_PERIOD);
   analysisContext.periodControl = { ...analysisContext.periodControl, shared: true };
   const verbatimContext = localContext(env, resolved, context, VERBATIM_PERIOD);
   verbatimContext.periodControl = { ...verbatimContext.periodControl, shared: true };
@@ -325,10 +329,10 @@ function groupContexts(env, resolved, context) {
 /* Догрузка блоков шапки групп не меняет: перерисовка закрыла бы открытый выбор периода */
 function paintGroupHeads({ analysis, verbatimGroup }, { analysisContext, verbatimContext }, paint) {
   const analysisRow = analysis.element.querySelector('.group-row');
-  paint('#analysis', analysisContext, (watched) => analysis.setHead({ period: { ...watched.period, picker: watched.periodControl } }), { local: true });
+  paint('#analysis', analysisContext, (watched) => analysis.setHead({ period: { ...watched.period, picker: watched.periodControl } }), { local: periodIds.get(analysisContext) });
   /* Кнопка календаря — в строке группы, одна на строку */
   if (analysisRow?.querySelector('#rail-main') && !analysisRow.querySelector(':scope > .side-toggle')) analysisRow.append(eventsToggle(analysisRow));
-  paint('#verbatim', verbatimContext, (watched) => verbatimGroup.setHead({ period: { ...watched.period, picker: watched.periodControl } }), { local: true });
+  paint('#verbatim', verbatimContext, (watched) => verbatimGroup.setHead({ period: { ...watched.period, picker: watched.periodControl } }), { local: periodIds.get(verbatimContext) });
 }
 
 /* Блок с теми же входами стоит; блок с `ready` не из кэша рисуется следующим кадром, скелет — только у первой отрисовки */
@@ -348,18 +352,22 @@ function renderBlocks(blocks, { only, mayDefer, page }, contextFor, context, pai
     /* Копии контекста делят с общим состояние и тексты — сверка входов не строит срез своего периода */
     if (paint.current(spec.id, context)) continue;
     const blockContext = contextFor(spec.id);
+    const body = block.element.querySelector('.card__body');
     if (mayDefer && spec.ready && !spec.ready(blockContext)) {
       if (paint.painted(spec.id)) {
+        /* Прежнее содержимое до кадра — без действий: его обработчики помнят прошлый срез */
+        if (body) body.inert = true;
         spec.detach?.(block);
         paint.expire(spec.id);
       } else showPlaceholder(spec, block);
       deferred.push(spec);
       continue;
     }
+    if (body?.inert) body.inert = false;
     paint.draw(spec.id, blockContext, (watched) => {
       if (spec.render) spec.render(block, watched);
       else block.setState(watched.slice.length ? READY : EMPTY, watched.slice.length ? NEXT_SLICE : undefined);
-    }, { local: blockContext !== context, texts: Boolean(spec.verbatim) });
+    }, { local: periodIds.get(blockContext), texts: Boolean(spec.verbatim) });
   }
   return deferred;
 }

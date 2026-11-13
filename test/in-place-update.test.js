@@ -113,6 +113,7 @@ test('дата по URL и снятие её чипом: на месте', async
 test('антидрайвер в heatmap: меняются только он и «Топ проблем» (J-128)', async () => {
   await act(() => go(BASE));
   const { loading, dimmed: faded, kept } = await act(click('.heatmap-cell', 2));
+  assert.ok(search().includes('driver-key='), 'клик выбрал антидрайвер');
   assert.deepEqual(loading, []);
   assert.deepEqual(faded, [], 'содержимое карточек приглушилось и проявилось заново');
   keepsAll(kept, [...METRICS, 'summary', 'insights'], 'выбор антидрайвера');
@@ -126,6 +127,7 @@ test('positive control: проявление узла данных внутри 
 
 test('сегментная карточка: срез меняется, но без кадра скелета у отложенных блоков', async () => {
   const { loading, dimmed: faded } = await act(click('.metric__toggle'));
+  assert.ok(search().includes('segment='), 'клик применил фильтр сегмента');
   assert.deepEqual(faded, [], 'содержимое карточек приглушилось и проявилось заново');
   assert.deepEqual(loading, [], 'скелет загрузки на смену сегмента');
 });
@@ -152,6 +154,8 @@ test('действие сохранённого блока не откатыва
 test('выбор события при фильтре сегмента не трогает карточки метрик', async () => {
   await act(() => go(BASE));
   await act(click('.metric__toggle'));
+  assert.ok(search().includes('segment='), 'клик применил фильтр сегмента');
   const { kept } = await act(click('.insight-row'));
+  assert.ok(search().includes('focus='), 'клик выбрал событие');
   keepsAll(kept, METRICS, 'выбор события после клика по карточке сегмента');
 });

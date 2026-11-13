@@ -349,7 +349,7 @@ export const INTERACTIONS = [
   { name: 'page-main', steps: [{ click: 'a.side-nav__link[data-page="voc"]' }], keeps: [] },
 ];
 
-/* Сдвиг нажатого контрола до 2 px — округление раскладки, не прыжок */
+/* Сдвиг нажатого контрола в пределах допуска — округление раскладки, не прыжок */
 const SCROLL_TOLERANCE = 2;
 
 /**

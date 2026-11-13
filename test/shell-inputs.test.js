@@ -18,13 +18,14 @@ test('прочитанный ключ состояния — вход; непр�
   assert.equal(sameInputs(inputs, contextOf({ ...STATE, channel: 'НИБ' })), false, 'positive control: канал прочитан');
 });
 
-test('срез и период — входы по ключам среза; у своего периода ещё и local', () => {
+test('срез и период — входы по ключам среза; у своего периода ещё и свой local', () => {
   const sliced = painted(contextOf(STATE), (context) => context.slice.length);
   assert.equal(sameInputs(sliced, contextOf({ ...STATE, focus: '2026-04-08' })), true);
   assert.equal(sameInputs(sliced, contextOf({ ...STATE, filters: { segment: ['ММБ'] } })), false);
   assert.equal(sameInputs(sliced, contextOf({ ...STATE, local: { dynamics: { from: 'a', to: 'b' } } })), true, 'общий период не зависит от local');
-  const local = painted(contextOf(STATE), (context) => context.period, { local: true });
+  const local = painted(contextOf(STATE), (context) => context.period, { local: 'dynamics' });
   assert.equal(sameInputs(local, contextOf({ ...STATE, local: { dynamics: { from: 'a', to: 'b' } } })), false);
+  assert.equal(sameInputs(local, contextOf({ ...STATE, local: { verbatim: { from: 'a', to: 'b' } } })), true, 'период другой группы');
 });
 
 test('перечисление состояния делает входом всё, включая появление ключа', () => {
@@ -41,6 +42,7 @@ test('тексты прямой речи — вход только у блока
   const loaded = contextOf(STATE, { verbatim: { status: 'ready' } });
   assert.equal(sameInputs(plain, loaded), true);
   assert.equal(sameInputs(texts, loaded), false);
+  assert.equal(sameInputs(texts, contextOf(STATE, { verbatim: { status: 'loading' } })), true, 'запрос текстов блоком — не изменение');
   assert.equal(sameInputs(null, contextOf(STATE)), false, 'без прошлой отрисовки рисуется');
   assert.equal(sameInputs(staleInputs(), contextOf(STATE)), false, 'просроченные входы не совпадают ни с чем');
 });
@@ -65,4 +67,13 @@ test('чтение после отрисовки записывает значе
   assert.equal(watch.context.state.focus, '2026-04-08');
   assert.equal(sameInputs(inputs, contextOf(latest)), true, 'прочитанное совпадает с текущим');
   assert.equal(sameInputs(inputs, contextOf(STATE)), false, 'positive control: возврат даты — изменение');
+});
+
+test('перечисление без копии после отрисовки не прячет следующее чтение', () => {
+  const watch = watchInputs(contextOf(STATE), { latest: () => STATE });
+  const inputs = watch.seal();
+  Object.keys(watch.context.state);
+  Object.hasOwn(watch.context.state, 'focus');
+  assert.equal(watch.context.state.focus, null);
+  assert.equal(sameInputs(inputs, contextOf({ ...STATE, focus: '2026-04-08' })), false, 'дата прочитана своей перерисовкой');
 });
