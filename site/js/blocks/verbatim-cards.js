@@ -308,7 +308,7 @@ function versionCell(found, os, positive = false) {
   const body = element('span', 'problem-table__version-body');
   const label = `${os} ${found.value}: ${formatShare(found.share)} ${positive ? 'отзывов' : 'жалоб'} проблемы с ${os}`;
   const pie = sharePie(found.share, { tone: positive ? 'positive' : 'negative', label });
-  /* Ревью 13.11: подсказка — на номере и круге вместе, одна: в маленький круг трудно попасть указателем */
+  /* J-195: подсказка — на номере и круге вместе, одна: в маленький круг трудно попасть указателем */
   pie.removeAttribute('title');
   body.append(element('span', null, found.value), pie);
   body.title = `${label}. Закрашенная часть круга — эта доля`;
@@ -316,7 +316,7 @@ function versionCell(found, os, positive = false) {
   return cell;
 }
 
-/* Ревью 13.11: круг у частой версии читали не все — легенда под таблицей, когда колонки версий есть */
+/* J-195: круг у частой версии читали не все — легенда под таблицей, когда колонки версий есть */
 export const VERSION_LEGEND = 'доля частой версии среди жалоб проблемы с этой ОС';
 function versionLegend() {
   const legend = element('p', 'problem-table__legend');
@@ -364,7 +364,7 @@ function problemRow(item, { columns, selected, onSelect, base }) {
   head.append(button);
 
   /*
-    Ревью 13.11: жалобы, «было» и доля — не одной строкой. Число жалоб крупно, «было N» — тише строкой под ним,
+    J-195: жалобы, «было» и доля — не одной строкой. Число жалоб крупно, «было N» — тише строкой под ним,
     период «было» — в подсказке; доля с треугольником — своей колонкой
   */
   const total = element('td', 'problem-table__count problem-table__total');
@@ -399,7 +399,7 @@ function problemRow(item, { columns, selected, onSelect, base }) {
   }
   /*
     J-140: «Когда чаще» — до двух закономерностей; во сколько раз доля жалоб выше обычной — в подсказке.
-    Ревью 13.11: каждая закономерность — своей строкой, колонка по левому краю и отделена от соседней
+    J-195: каждая закономерность — своей строкой, колонка по левому краю и отделена от соседней
   */
   const peak = element('td', `problem-table__peak problem-table__peak--${item.peak.kind}`);
   const lines = element('span', 'problem-table__peak-lines');
@@ -441,7 +441,7 @@ function tableHead(context, columns) {
     part(`Динамика · ${DYNAMICS[selectedDynamics].label.toLowerCase()} ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}`, columns.buckets.length, 'problem-table__part--steps'));
   head.append(parts);
   row.append(th(nameHead, nameTitle), th(groupHead, groupTitle));
-  /* J-139: «было» — за какой период. Ревью 13.11: период — в подсказке шапки и «было», а не второй строкой шапки */
+  /* J-139: «было» — за какой период. J-195: период — в подсказке шапки и «было», а не второй строкой шапки */
   const was = columns.previousPeriod ? `было — за ${formatInterval(columns.previousPeriod)}` : null;
   row.append(th('Жалоб', `Жалоб за период${was ? `; ${was}` : ''}`),
     th('Доля', 'Доля жалоб — от кейсов с обратной связью, где проблема выявлена: без недозвонов, «без категории» и «Невозможно выделить проблему». Треугольник — изменение доли к прошлому периоду'));

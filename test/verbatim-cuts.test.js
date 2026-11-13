@@ -149,7 +149,7 @@ test('R-49, J-139 название строки — значение разре�
   const heads = () => block.element.querySelectorAll('.problem-table__head').slice(0, 2).map(readableText);
   assert.deepEqual(heads(), ['Проблематика', 'ФО'], 'J-128: значение первым, группа — колонкой рядом');
   const total = block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).startsWith('Жалоб'));
-  assert.equal(readableText(total), 'Жалоб', 'ревью 13.11: шапка короткая, период «было» — не второй строкой');
+  assert.equal(readableText(total), 'Жалоб', 'J-195: шапка короткая, период «было» — не второй строкой');
   assert.match(total.title, /было — за 01\.04\.26\s*–\s*30\.04\.26/, 'J-139: период «было» — в подсказке шапки');
   assert.match(block.element.querySelector('.problem-table__was').title, /^Жалоб за 01\.04\.26\s*–\s*30\.04\.26$/, 'и в подсказке «было» строки');
   assert.ok(!block.element.querySelectorAll('.problem-table__head').map(readableText).includes('Частый триггер'), 'J-139: колонки частого триггера нет');
@@ -325,7 +325,7 @@ test('J-142 итог за период — жалобы с долей и уро�
   const heads = () => headRow().map(readableText);
   const steps = () => block.element.querySelector('.problem-table__row').querySelectorAll('.problem-table__step').map(readableText);
   assert.ok(selected().includes('Жалобы'), 'у ФО и проблематики динамика — жалобы');
-  assert.deepEqual(heads().slice(2, 5), ['Жалоб', 'Доля', 'Урон'], 'ревью 13.11: доля — своей колонкой; урон — за ней, в итоге за период всегда');
+  assert.deepEqual(heads().slice(2, 5), ['Жалоб', 'Доля', 'Урон'], 'J-195: доля — своей колонкой; урон — за ней, в итоге за период всегда');
   assert.ok(!heads().includes('Доля негатива'), 'отдельной колонки доли негатива нет — она в подсказке урона');
   assert.match(headRow()[4].title, /Размечено [\d,]+\s% оценок 1–4/, 'покрытие разметкой — в подсказке урона');
   const damage = block.element.querySelector('.problem-table__damage');
@@ -463,7 +463,7 @@ test('J-150 ДКО: в шаге динамики — урон крупно и ж
   }
 });
 
-test('ревью 13.11: «Когда чаще» — закономерность строкой, слева; круг версии объяснён легендой у АБМ', () => {
+test('J-195: «Когда чаще» — закономерность строкой, слева; круг версии объяснён легендой у АБМ', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const peak = block.element.querySelector('.problem-table__peak');
@@ -474,7 +474,7 @@ test('ревью 13.11: «Когда чаще» — закономерность
   assert.equal(block.element.querySelector('.problem-table__legend'), null, 'без колонок версий легенды нет');
 });
 
-test('ревью 13.11: перерисовка по действию в блоке держит блок на том же месте экрана', () => {
+test('J-195: перерисовка по действию в блоке держит блок на том же месте экрана', () => {
   let top = 500;
   const moves = [];
   const frames = [];
@@ -509,7 +509,7 @@ test('ревью 13.11: перерисовка по действию в блок
   assert.equal(root.style.minHeight, '', 'вложенные вызовы не оставляют высоту');
 });
 
-test('ревью 13.11: поиск — высотой контролов, между колонками таблицы 24', () => {
+test('J-195: поиск — высотой контролов, между колонками таблицы 24', () => {
   const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
   assert.match(css, /\.verbatim-search__input \{[^}]*height: var\(--control-height, 29px\)/);
   assert.match(css, /\.problem-table th,\n\.problem-table td \{[^}]*padding: var\(--space-4\) var\(--space-3\)/);

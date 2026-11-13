@@ -312,6 +312,6 @@ test('J-140 «Когда чаще» SHOULD find a date spike and a part of the m
   assert.match(peak('Код не приходит').label, /чаще в конце месяца/);
   assert.doesNotMatch(peak('Код не приходит').label, /пик/, 'ровный поток без всплеска даты');
   for (const key of ['Платёж завис', 'Код не приходит']) {
-    assert.equal(peak(key).lines.join(' · '), peak(key).label, 'ревью 13.11: строки закономерностей — те же, что в подписи');
+    assert.equal(peak(key).lines.join(' · '), peak(key).label, 'J-195: строки закономерностей — те же, что в подписи');
   }
 });
