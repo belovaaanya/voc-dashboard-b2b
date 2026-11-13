@@ -1,5 +1,10 @@
 /* ── Распределение оценок (P0 №8, D-40, V-22, V-31) ─────────────── */
 
+/* Только в разделе «Для аналитика»: на главной блок прячет карточку, атрибут hidden сильнее display карточки */
+.card--distribution[hidden] {
+  display: none;
+}
+
 .distribution {
   display: flex;
   flex-direction: column;
