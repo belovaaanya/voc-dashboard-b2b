@@ -169,14 +169,14 @@ test('J-112 rows SHOULD follow frequency, not version order', () => {
 
 test('J-149 «Показать ещё» SHOULD expand only its own platform section', () => {
   const rows = [
-    ...Array.from({ length: 12 }, (_, index) => fact('ios', `3.${index}.0`, 5)),
-    ...Array.from({ length: 12 }, (_, index) => fact('and', `4.${index}.0`, 5)),
+    ...Array.from({ length: 22 }, (_, index) => fact('ios', `3.${index}.0`, 5)),
+    ...Array.from({ length: 22 }, (_, index) => fact('and', `4.${index}.0`, 5)),
   ];
   const block = openVersions(contextFor({}, 'АБМ', rows));
-  assert.deepEqual([shownOf(block, 'iOS').length, shownOf(block, 'Android').length], [10, 10]);
+  assert.deepEqual([shownOf(block, 'iOS').length, shownOf(block, 'Android').length], [20, 20]);
   moreOf(block, 'ios').dispatch('click');
-  assert.deepEqual([shownOf(block, 'iOS').length, shownOf(block, 'Android').length], [12, 10], 'раскрыта только iOS');
-  assert.match(readable(block.element.querySelector('.heatmap-pagination__status')), /iOS: 12 из 12 · Android: 10 из 12/);
+  assert.deepEqual([shownOf(block, 'iOS').length, shownOf(block, 'Android').length], [22, 20], 'раскрыта только iOS');
+  assert.match(readable(block.element.querySelector('.heatmap-pagination__status')), /iOS: 22 из 22 · Android: 20 из 22/);
 });
 
 test('J-112, J-149 the selected day SHOULD keep only platforms with ratings that day', () => {
