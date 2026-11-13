@@ -11,6 +11,7 @@ import {
   compareAnomalies,
   detectAnomalies,
   isWorkingDay,
+  measureEvents,
 } from '../site/js/core/anomalies.js';
 import { earliestDate, latestDate } from '../site/js/core/dates.js';
 import { customPeriod } from '../site/js/core/period.js';
@@ -344,4 +345,30 @@ test('R-42 OS SHOULD be tracked for VOC and frequency under its header label, th
   assert.ok(found.every(({ key }) => key !== 'Без разметки'), 'оценка без ОС или категории разреза не образует');
   assert.deepEqual(of('voc', 'os', 'iOS').duplicateOf, { dimension: 'segment', key: 'СБ' }, 'iOS — те же оценки, что СБ: строка повторяет сегмент (D-49)');
   assert.equal(of('frequency', 'os', 'iOS').duplicateOf?.dimension, 'segment');
+});
+
+/*
+  Праздник в будний день — выходной таблицы аномалий: 1 мая 2026 — пятница, оценок нет, как в любой праздник.
+  Без правила этот ноль — провал частотности канала и расширенный коридор на 10 рабочих дней вперёд
+*/
+test('AN-HOL праздник в будни не даёт провала частотности и не входит в окно таблицы аномалий', () => {
+  const workdays = ['2026-04-16', '2026-04-17', '2026-04-20', '2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24', '2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30', '2026-05-04'];
+  const rows = workdays.flatMap((date) => [5, 5, 4, 5].map((mark) => rating({ appeal_date: date, mark })));
+  const period = customPeriod('2026-05-01', '2026-05-04');
+  const detect = (holidaysAsRest) => detectAnomalies({ rows, period, channel: 'АБМ', dataEnd: '2026-05-04', holidaysAsRest });
+  const holidayDrop = (anomalies) => anomalies.find(({ date, metric, dimension }) => date === '2026-05-01' && metric === 'frequency' && dimension === 'channel');
+
+  assert.ok(holidayDrop(detect(false)), 'positive control: без правила пустой праздник — провал частотности');
+  const table = detect(true);
+  assert.equal(holidayDrop(table), undefined, 'праздник — выходной: провала нет');
+  assert.equal(table.filter(({ date }) => date === '2026-05-04').length, 0, 'понедельник после праздника в обычном коридоре: праздник не расширил окно');
+
+  /* Дельта VOC события — к прошлому рабочему дню, а не к празднику с парой оценок */
+  const withHoliday = [...rows, rating({ appeal_date: '2026-05-01', mark: 1 }), ...[1, 1, 1].map(() => rating({ appeal_date: '2026-05-04', mark: 1 }))];
+  const [event] = measureEvents({
+    anomalies: detectAnomalies({ rows: withHoliday, period, channel: 'АБМ', dataEnd: '2026-05-04', holidaysAsRest: true })
+      .filter(({ date, metric, dimension }) => date === '2026-05-04' && metric === 'voc' && dimension === 'channel'),
+    rows: withHoliday, period, minimumRatings: 0, holidaysAsRest: true,
+  });
+  assert.equal(event?.previousDay, '2026-04-30', 'прошлый рабочий день — четверг, а не праздничная пятница');
 });
