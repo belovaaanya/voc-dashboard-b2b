@@ -58,6 +58,8 @@ function contextFor(filters = {}, channel = 'АБМ', rows = ROWS, focus = null,
     reference: null,
     label: createLabels(null),
     select,
+    /* Режимы цвета «Урон» и «Влияние» — только в разделе «Для аналитика» */
+    analyst: true,
     setState() {},
   };
 }
@@ -317,4 +319,11 @@ test('D-56 exception: switching color mode, cut or OS SHOULD not re-reveal the m
   renderAntidrivers(block, contextFor({ os: ['Win'] }));
   assert.ok(steady(block.element.querySelector('.antidriver-unavailable')), 'пустой разрез тоже не проявляется');
   renderAntidrivers(block, contextFor());
+});
+
+test('главная: у «Версий» переключатель ОС остаётся, переключателя цвета нет', () => {
+  const block = openVersions({ ...contextFor(), analyst: false });
+  assert.deepEqual(tabs(block, OS), ['Обе', 'Android', 'iOS']);
+  assert.equal(group(block, 'Подсветка тепловой карты'), undefined);
+  assert.equal(block.element.querySelector('.heatmap-mode'), null);
 });

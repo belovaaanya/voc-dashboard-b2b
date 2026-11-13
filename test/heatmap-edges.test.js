@@ -30,7 +30,8 @@ const tokens = squash(readFileSync(new URL('../site/css/tokens.css', import.meta
 const body = (selector) => css.match(new RegExp(`(?:^|\\}|\\*/)${squash(selector).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\{([^}]*)\\}`))?.[1] ?? '';
 
 const reference = { operations: { АБМ: { 'Триггер': { product: 'Продукт', kp: 'КП' } } } };
-function render(module = antidrivers, frameWidth = 1000) {
+/* По умолчанию — раздел «Для аналитика»: там у карты есть переключатель «Цвет:» */
+function render(module = antidrivers, frameWidth = 1000, analyst = true) {
   const restore = FakeElement.prototype.getBoundingClientRect;
   FakeElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: frameWidth, bottom: 0, width: frameWidth, height: 0 });
   try {
@@ -40,7 +41,7 @@ function render(module = antidrivers, frameWidth = 1000) {
     const select = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference });
     const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
     module.renderAntidrivers(block, { rows, state, period, reference, select, label: createLabels(reference), slice: select().rows,
-      previousSlice: select().previous, previousPeriod: select().previousPeriod, setState() {} });
+      previousSlice: select().previous, previousPeriod: select().previousPeriod, analyst, setState() {} });
     const resizer = block.element.querySelector('.heatmap-resizer');
     const view = block.element.querySelector('.antidriver-heatmap');
     return { block, resizer, width: () => view.style['--heatmap-row-title-width'] ?? view.style.getPropertyValue?.('--heatmap-row-title-width') };
