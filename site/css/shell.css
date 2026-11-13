@@ -60,7 +60,7 @@ body {
 .app {
   display: grid;
   grid-template-columns: var(--nav-current, var(--nav-width)) minmax(0, 1fr);
-  gap: var(--gap-section);
+  gap: var(--nav-gap);
   align-items: start;
 }
 
@@ -73,7 +73,8 @@ body {
 }
 
 /* J-186: слой над шапкой (15): sticky создаёт свой контекст наложения, и без z-index карточки и шапка, идущие позже
-   в DOM, рисовались поверх popover «Как считается». Развёрнутая карточка (20) выше */
+   в DOM, рисовались поверх popover «Как считается». Развёрнутая карточка (20) выше.
+   Меню — своя панель с поверхностью карточки: без неё пункты меню и фильтры шапки читались одной полосой */
 .side-nav {
   position: sticky;
   z-index: 16;
@@ -83,6 +84,11 @@ body {
   height: calc(100vh - 2 * var(--space-10));
   flex-direction: column;
   gap: var(--space-6);
+  padding: var(--nav-padding);
+  border: var(--hairline) solid var(--color-card-border);
+  border-radius: var(--radius-card);
+  background: var(--card-surface);
+  box-shadow: var(--card-shadow);
 }
 
 .side-nav__brand {
@@ -91,7 +97,7 @@ body {
   justify-content: space-between;
   gap: var(--space-2);
   min-height: var(--space-10);
-  padding-inline-start: var(--space-3);
+  padding-inline-start: var(--nav-item-inset);
 }
 
 .side-nav__logo {
@@ -105,7 +111,6 @@ body {
   font: var(--type-caption);
 }
 
-.side-nav__toggle,
 .side-nav__link {
   display: flex;
   align-items: center;
@@ -120,17 +125,12 @@ body {
   cursor: pointer;
 }
 
-.side-nav__toggle {
-  flex: none;
-  padding: var(--space-2);
-}
-
 .side-nav__link {
   width: 100%;
-  padding: var(--space-2) var(--space-3);
+  padding-block: var(--space-2);
+  padding-inline: var(--nav-item-inset) var(--space-3);
 }
 
-.side-nav__toggle:hover,
 .side-nav__link:hover {
   background: var(--control-raised-hover);
   color: var(--color-text-strong);
@@ -146,8 +146,8 @@ body {
 
 .side-nav__icon {
   flex: none;
-  width: var(--icon-size);
-  height: var(--icon-size);
+  width: var(--icon-size-nav);
+  height: var(--icon-size-nav);
 }
 
 /* J-151: страница — та же колонка с зазором секций, что у .page: обёртка не склеивает строки карточек */
@@ -169,7 +169,7 @@ body {
   align-items: center;
   justify-content: center;
   width: auto;
-  min-width: var(--icon-size);
+  min-width: var(--icon-size-nav);
   font: var(--type-caption-strong);
 }
 
@@ -189,8 +189,9 @@ body {
   margin-block-start: auto;
 }
 
+/* Popover методики привязан к панели меню, а не к пункту: низ — у низа меню, высота — до его верха (J-186) */
 .side-nav__method {
-  position: relative;
+  position: static;
 }
 
 .side-nav__data {
@@ -215,9 +216,10 @@ body {
   gap: var(--space-1);
 }
 
-/* Свёрнутое меню: только иконки; подписи остаются для screen reader, название — в подсказке */
+/* Свёрнутое меню: только иконки; подписи остаются для screen reader, название — в подсказке.
+   Иконки пунктов не сдвигаются: поле пункта то же, что в развёрнутом (--nav-item-inset) */
 :root[data-nav='collapsed'] .side-nav__brand {
-  flex-direction: column;
+  justify-content: center;
   padding-inline-start: 0;
 }
 
@@ -229,11 +231,6 @@ body {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-:root[data-nav='collapsed'] .side-nav__link {
-  justify-content: center;
-  padding-inline: 0;
 }
 
 :root[data-nav='collapsed'] .side-nav__data {
@@ -453,6 +450,7 @@ body {
 
 /* Период блока — текст с иконкой без плашки, как в макете (J-15, Figma 3207:3295); плашка появляется при наведении */
 .card__period--control {
+  min-height: var(--control-height);
   padding: var(--space-1) var(--space-2);
   border: var(--divider-width) solid transparent;
   border-radius: var(--radius-pill);
@@ -475,7 +473,8 @@ body {
   display: inline-grid;
   flex: 0 0 auto;
   width: var(--action-width);
-  height: var(--space-6);
+  /* Контролы карточки — одной высоты с сегментным переключателем рядом */
+  height: var(--control-height);
   padding: 0;
   place-items: center;
   border: var(--hairline) solid var(--color-control-border);
@@ -708,7 +707,8 @@ body {
   display: inline-flex;
   flex-shrink: 0;
   gap: var(--hairline);
-  height: var(--space-8);
+  /* Управление всей страницей — одной высоты с каналом и фильтрами шапки */
+  height: var(--control-height-lg);
   margin-inline-start: auto;
   padding: calc(var(--space-1) / 2);
   border: var(--divider-width) solid var(--color-control-border);
@@ -719,7 +719,7 @@ body {
 .theme-toggle__option {
   display: inline-grid;
   place-items: center;
-  width: calc(var(--space-8) - var(--space-1));
+  width: calc(var(--control-height-lg) - var(--space-2));
   padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
@@ -867,7 +867,7 @@ body {
 .data-import__trigger {
   display: inline-flex;
   align-items: center;
-  height: var(--space-8);
+  height: var(--control-height-lg);
   padding: 0 var(--space-3);
   border: var(--divider-width) solid var(--color-control-border);
   border-radius: var(--radius-pill);
@@ -1103,7 +1103,7 @@ body {
   bottom: 0;
   inset-inline-start: calc(100% + var(--space-2));
   width: calc(var(--space-10) * 11);
-  /* Низ popover — у низа меню (отступ --space-10 от края окна): высота оставляет такой же зазор сверху */
+  /* Низ popover — у низа панели меню (отступ --space-10 от края окна): высота оставляет такой же зазор сверху */
   max-height: calc(100vh - 2 * var(--space-10));
   overflow-y: auto;
 }
@@ -1135,6 +1135,8 @@ body {
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+  /* Дорожки шапки — одной высоты с переключателем канала: фильтры не разной величины в одной строке */
+  min-height: var(--control-height-lg);
   /* Поле со всех сторон как зазор сверху: крайние контролы и чип прижаты к краям панели одинаково (R-35, J-05) */
   padding: var(--space-1);
   /* Дорожка фильтров — как у переключателей, а не карточка (J-15, Figma 3204:2691) */
@@ -1164,6 +1166,8 @@ body {
   gap: var(--space-2);
   max-width: 22ch;
   min-width: 0;
+  /* Плашка наведения заполняет дорожку по высоте, как выбор в переключателе канала */
+  min-height: calc(var(--control-height-lg) - 2 * var(--space-1) - 2 * var(--hairline));
   padding: var(--space-1) var(--space-3);
   border: 0;
   border-radius: var(--radius-pill);
@@ -1518,7 +1522,8 @@ body {
     background: var(--color-bg);
   }
 
-  .card {
+  .card,
+  .side-nav {
     background: var(--card-surface-solid);
   }
 }

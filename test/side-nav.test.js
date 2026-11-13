@@ -34,3 +34,23 @@ test('J-181 фокус на пункте страницы переживает �
   renderSideNav(host, { ...context, page: 'digest' });
   assert.equal(document.activeElement, link(host, 'digest'));
 });
+
+test('кнопка сворачивания — последний пункт низа меню в обоих состояниях, подпись меняется по состоянию', () => {
+  /* Состояние меню живёт в data-nav корня документа: у фейкового документа корня нет — подставляем */
+  document.documentElement ??= document.createElement('html');
+  const host = document.createElement('nav');
+  document.body.append(host);
+  const context = { manifest, source: 'export', rowsInSlice: 1, page: 'voc', onNavigate() {} };
+  renderSideNav(host, context);
+  const toggle = () => host.querySelector('[data-action="nav-toggle"]');
+  const foot = () => host.querySelector('.side-nav__foot');
+  const state = () => ({ last: foot().lastElementChild === toggle(), inBrand: host.querySelector('.side-nav__brand').contains(toggle()), label: toggle().getAttribute('aria-label') });
+  const first = state();
+  toggle().dispatch('click', { button: 0 });
+  const second = state();
+  assert.deepEqual([first.last, first.inBrand, second.last, second.inBrand], [true, false, true, false]);
+  assert.notEqual(first.label, second.label, 'positive control: клик меняет состояние');
+  assert.deepEqual(new Set([first.label, second.label]), new Set(['Свернуть меню', 'Развернуть меню']));
+  renderSideNav(host, null);
+  assert.equal(foot().lastElementChild, toggle(), 'до загрузки данных кнопка тоже внизу');
+});
