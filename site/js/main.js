@@ -155,6 +155,8 @@ const HOST_IDS = ['header', 'metrics', 'main', 'rail-main', 'drivers', 'problems
 function pageHosts() {
   const hosts = Object.fromEntries(HOST_IDS.map((id) => [id, document.getElementById(id)]));
   hosts.nav = document.getElementById('side-nav');
+  /* Строка действий над панелью рабочей области: в ней ссылка на срез (макет дизайнера 11.11) */
+  hosts.toolbar = document.getElementById('workspace-toolbar');
   return hosts;
 }
 
@@ -247,6 +249,7 @@ function renderChrome(env, context) {
       if (!sameView) globalThis.scrollTo?.({ top: 0 });
     } });
   renderHeader(hosts.header, {
+    toolbar: hosts.toolbar,
     /* J-168: на странице ролей фильтры, кэшбек и база дельт не действуют — в шапке только канал и период */
     slim: state.page === 'roles',
     channels,

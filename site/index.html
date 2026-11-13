@@ -134,7 +134,10 @@
   <div class="app">
   <!-- J-115: боковое меню — страницы дашборда, данные выгрузки и методика; сворачивается до иконок -->
   <nav class="side-nav" id="side-nav" aria-label="Разделы дашборда"></nav>
-  <div class="page">
+  <!-- Рабочая область (макет дизайнера 11.11): строка действий и панель с шапкой и страницей -->
+  <main class="workspace">
+  <div class="workspace-toolbar" id="workspace-toolbar"></div>
+  <div class="page dashboard-surface">
     <div id="header"></div>
 
     <!-- J-151: страницы дашборда — пункты меню; видна одна, main.js скрывает остальные и не считает их блоки -->
@@ -179,6 +182,7 @@
       <div class="column" id="roles"></div>
     </div>
   </div>
+  </main>
   </div>
 
   <script type="module" src="js/main.js"></script>
