@@ -121,7 +121,7 @@ function keepScrollClearOfHeader(header) {
   шапке группы, выбор живёт до закрытия страницы. Графики сами перерисовываются по новой ширине (ResizeObserver)
 */
 let eventsHidden = false;
-/* J-148: кнопка календаря — та же, что у ленты отзывов: на линии раздела группы, свёрнутый — «События» у правого края */
+/* J-148: кнопка календаря — та же, что у ленты отзывов: круг в правом верхнем углу строки группы, свёрнутый календарь — полоса «События» */
 function eventsToggle(row) {
   const paint = () => {
     row.classList.toggle('group-row--no-rail', eventsHidden);
@@ -319,7 +319,7 @@ function groupContexts(env, resolved, context) {
 function paintGroupHeads({ analysis, verbatimGroup }, { analysisContext, verbatimContext }) {
   const analysisRow = analysis.element.querySelector('.group-row');
   analysis.setHead({ period: { ...analysisContext.period, picker: analysisContext.periodControl } });
-  /* Кнопка календаря — в строке группы, у линии раздела; одна на строку */
+  /* Кнопка календаря — в строке группы, одна на строку */
   if (analysisRow?.querySelector('#rail-main') && !analysisRow.querySelector(':scope > .side-toggle')) analysisRow.append(eventsToggle(analysisRow));
   verbatimGroup.setHead({ period: { ...verbatimContext.period, picker: verbatimContext.periodControl } });
 }
