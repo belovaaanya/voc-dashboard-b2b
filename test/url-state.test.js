@@ -121,3 +121,13 @@ test('J-153 a page view SHOULD keep the section gap between card rows', async ()
   const shell = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
   assert.match(shell, /\.page-view \{[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--gap-section\)/, 'строки карточек внутри страницы — через зазор секций');
 });
+
+test('«Для аналитика» SHOULD round-trip in the URL and share the main page view', async () => {
+  const { ANALYST_PAGE, viewOf } = await import('../site/js/state/url-state.js');
+  const analyst = { ...state, page: ANALYST_PAGE };
+  assert.equal(new URLSearchParams(toSearch(analyst)).get('page'), 'analyst', 'режим пишется в адрес — ссылка на срез его сохраняет');
+  assert.equal(readState(toSearch(analyst)).page, 'analyst');
+  assert.equal(viewOf('analyst'), 'voc', 'вид страницы — главная');
+  assert.equal(viewOf('digest'), 'digest', 'positive control: остальные страницы — свои');
+  assert.equal(viewOf('voc'), 'voc');
+});

@@ -54,3 +54,17 @@ test('J-192 кнопка сворачивания — последний пун�
   renderSideNav(host, null);
   assert.equal(foot().lastElementChild, toggle(), 'до загрузки данных кнопка тоже внизу');
 });
+
+test('пункт «Для аналитика» — ссылка на ту же главную в режиме аналитика, срез сохраняется', async () => {
+  const { readFileSync } = await import('node:fs');
+  const host = document.createElement('nav');
+  renderSideNav(host, { manifest, source: 'export', rowsInSlice: 1, page: 'analyst', onNavigate() {} });
+  const analyst = link(host, 'analyst');
+  assert.ok(analyst, 'positive control: пункт есть');
+  assert.equal(analyst.getAttribute('aria-current'), 'page');
+  assert.equal(link(host, 'voc').getAttribute('aria-current'), null, 'главная не отмечена в режиме аналитика');
+  assert.equal(pageHref('?channel=НИБ&segment=ММБ', 'analyst'), `?${new URLSearchParams({ channel: 'НИБ', segment: 'ММБ', page: 'analyst' })}`);
+  const main = readFileSync(new URL('../site/js/main.js', import.meta.url), 'utf8');
+  assert.match(main, /analyst: state\.page === ANALYST_PAGE/, 'блоки получают флаг режима в контексте');
+  assert.match(main, /const view = viewOf\(state\.page\);/, 'вид и блоки — главной');
+});

@@ -34,7 +34,7 @@ import { defaultPeriod, metricsBase } from './core/period.js';
 import { createSelector } from './state/selection.js';
 import { CARD_BODIES, revealDashboard, snapshotCards } from './ui/motion.js';
 import { ROLE_SLOTS } from './core/digest.js';
-import { LOCAL_PERIOD_BLOCKS, onStateChange, readState, syncState, toSearch, withFilter, writeState } from './state/url-state.js';
+import { ANALYST_PAGE, DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, onStateChange, readState, syncState, toSearch, viewOf, withFilter, writeState } from './state/url-state.js';
 import { SHARED_PERIOD, resolveState } from './state/resolve-state.js';
 import { validateVerbatim } from './core/verbatim.js';
 
@@ -67,7 +67,7 @@ const BLOCKS = [
   ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head', render: digestRole(index), page: 'roles' })),
 ];
 /* J-151: страница блока; без поля — главная «VOC ЦК» */
-const pageOf = (spec) => spec.page ?? 'voc';
+const pageOf = (spec) => spec.page ?? DEFAULT_PAGE;
 /* Оценки канала до переключателя кэшбека: дайджест показывает VOC и с поправкой, и без */
 const channelRowsCache = new WeakMap();
 function channelRowsOf(rows, channel) {
@@ -212,6 +212,8 @@ function sliceContext(env, { state, period, eligible, dimensions }, { setState, 
   const select = createSelector({ rows: eligible, state, period, dimensions, reference: env.reference });
   const current = select();
   const context = {
+    /* Режим «Для аналитика»: та же главная, блоки сами решают, что показать (docs/ui-shell.md) */
+    analyst: state.page === ANALYST_PAGE,
     rows: eligible,
     slice: current.rows,
     previousSlice: current.previous,
@@ -345,12 +347,13 @@ function renderBlocks(blocks, { only, mayDefer, page }, contextFor, context) {
 /* Отрисовка разрешённого состояния: контекст, страница, шапка и блоки; возвращает отложенные блоки */
 function paintPage(env, resolved, context, { only, withHeader, mayDefer }) {
   const { state } = context;
-  /* J-151: видна одна страница; блоки других страниц не считаются */
-  for (const view of document.querySelectorAll('.page-view')) view.hidden = view.dataset.page !== state.page;
+  /* J-151: видна одна страница; блоки других страниц не считаются. «Для аналитика» показывает вид главной */
+  const view = viewOf(state.page);
+  for (const node of document.querySelectorAll('.page-view')) node.hidden = node.dataset.page !== view;
   if (withHeader) renderChrome(env, context);
   const groups = groupContexts(env, resolved, context);
   if (withHeader) paintGroupHeads(env.cards, groups);
-  return renderBlocks(env.cards.blocks, { only, mayDefer, page: state.page }, groups.contextFor, context);
+  return renderBlocks(env.cards.blocks, { only, mayDefer, page: view }, groups.contextFor, context);
 }
 
 function startDashboard(env) {
