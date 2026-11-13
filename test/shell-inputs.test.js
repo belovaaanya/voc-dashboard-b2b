@@ -77,3 +77,9 @@ test('перечисление без копии после отрисовки �
   assert.equal(watch.context.state.focus, null);
   assert.equal(sameInputs(inputs, contextOf({ ...STATE, focus: '2026-04-08' })), false, 'дата прочитана своей перерисовкой');
 });
+
+test('режим аналитика — вход по странице', () => {
+  const inputs = painted(contextOf(STATE, { analyst: false }), (context) => context.analyst);
+  assert.equal(sameInputs(inputs, contextOf({ ...STATE, page: 'analyst' }, { analyst: true })), false);
+  assert.equal(sameInputs(inputs, contextOf({ ...STATE, focus: '2026-04-08' }, { analyst: false })), true);
+});

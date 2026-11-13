@@ -2,7 +2,7 @@
 
 const SLICE = ['channel', 'preset', 'from', 'to', 'filters', 'includeCashback'];
 const SLICED = new Set(['slice', 'previousSlice', 'select', 'period', 'previousPeriod', 'periodControl', 'previewPeriod']);
-const DERIVED = { rows: ['includeCashback'], dimensions: ['channel', 'includeCashback'], channelRows: ['channel'] };
+const DERIVED = { rows: ['includeCashback'], dimensions: ['channel', 'includeCashback'], channelRows: ['channel'], analyst: ['page'] };
 const KEY_SET = '#keys';
 const STALE = { values: new Map() };
 
