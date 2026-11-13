@@ -31,9 +31,11 @@ const select = (block, name) => [...tabs(block).children].find((tab) => tab.data
 
 test('DYN-7 табы масштаба: все подписи макета, выбранный отмечен', () => {
   const block = createBlock({ id: 'dynamics', title: 'Динамика VOC' });
-  renderDynamics(block, context('2026-04-01', '2026-05-30'));
-  assert.deepEqual([...tabs(block).children].map((tab) => tab.dataset.label), ['Дни', 'Недели', 'Месяцы', 'Кварталы']);
+  renderDynamics(block, { ...context('2026-04-01', '2026-05-30'), analyst: true });
+  assert.deepEqual([...tabs(block).children].map((tab) => tab.dataset.label), ['Дни', 'Недели', 'Месяцы', 'Кварталы'], 'в разделе аналитика — все');
   assert.ok(pressed(block));
+  renderDynamics(block, context('2026-04-01', '2026-05-30'));
+  assert.deepEqual([...tabs(block).children].map((tab) => tab.dataset.label), ['Дни', 'Недели', 'Месяцы'], 'на главной «Кварталов» нет');
 });
 
 test('J-181 ручной масштаб графика помнится вместе с периодом и уступает автоматическому на новом', () => {

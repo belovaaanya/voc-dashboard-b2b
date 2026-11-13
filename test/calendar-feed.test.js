@@ -21,11 +21,12 @@ const reference = {
 /* D-62: снижение считается по оценкам окна — первым шести дням хватает сорока одной пятёрки */
 const rows = ['2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30', '2026-05-01', '2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08']
   .flatMap((appeal_date, i) => Array.from({ length: i < 6 ? 41 : 3 }, () => rating({ appeal_date, mark: i < 6 ? 5 : 3, operations: ['A'] })));
-function setup(days = []) {
+function setup(days = [], { analyst = true } = {}) {
   const period = { from: '2026-05-01', to: '2026-05-08' };
   const state = { channel: 'АБМ', filters: {}, days, focus: null };
   const select = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference });
-  const context = { rows, state, period, reference, select, slice: select().rows, label: (dimension, key) => key, minimumEventRatings: 0, setState() {} };
+  /* Полный набор типов — в разделе «Для аналитика»; на главной — свой тест ниже */
+  const context = { rows, state, period, reference, select, slice: select().rows, label: (dimension, key) => key, minimumEventRatings: 0, setState() {}, analyst };
   const block = createBlock({ id: 'insights', title: 'Тест' });
   renderInsights(block, context);
   const chip = (label) => block.element.querySelectorAll('.insight-kind').find((node) => readableText(node.querySelector('.insight-kind__label')) === label);
@@ -239,4 +240,30 @@ test('J-181 запрос поиска живёт у своего блока, к�
   assert.ok(second.kinds().length > 0, 'запрос первого блока не сужает ленту второго');
   first.block.element.querySelector('.insight-search__reset').dispatch('click');
   assert.equal(first.block.element.querySelector('.insight-search').value, '');
+});
+
+test('J-228 главная: только снижение VOC, аварии, релизы и раскатки; выбор скрытого типа из раздела аналитика не применяется', () => {
+  /* Тот же блок: в разделе аналитика выбран скрытый на главной тип, затем страница — главная */
+  const full = setup();
+  full.choose('Инцидент');
+  renderInsights(full.block, { ...full.context, analyst: false });
+  assert.doesNotMatch(readableText(full.block.element), /Нет\sсобытий\sвыбранных\sтипов/, 'скрытый тип не сужает ленту главной');
+  assert.ok(full.kinds().length > 1, full.kinds().join(' / '));
+  const main = setup([], { analyst: false });
+  assert.deepEqual(main.block.element.querySelectorAll('.insight-kind__label').map(readableText), ['Крит. снижение VOC', 'Авария', 'Релизы АБМ', 'Раскатка АБМ']);
+  assert.ok(main.kinds().every((kind) => !/Инцидент|Провал оценок|Новый срез/.test(kind)), main.kinds().join(' / '));
+  assert.ok(main.kinds().some((kind) => /Снижение VOC/.test(kind)) && main.kinds().includes('Авария'), 'positive control: остальное на месте');
+  const help = main.block.element.querySelector('.insight-help__panel').querySelectorAll('.insight-help__term').map((node) => node.getAttribute('aria-label'));
+  assert.deepEqual(help, ['Крит. снижение VOC', 'Авария', 'Релизы АБМ', 'Раскатка АБМ'], 'окно типов — те же типы');
+});
+
+test('J-228 main: выбранное в разделе аналитика скрытое событие объясняется, а пустой период не перечисляет скрытые типы', async () => {
+  const { noEventsText } = await import('../site/js/blocks/insights.js');
+  const main = setup([], { analyst: false });
+  const state = { ...main.context.state, focus: '2026-05-02', detailEvent: { channel: 'АБМ', dimension: 'trigger', key: 'A', days: ['2026-05-02'], kind: 'data-loss' } };
+  renderInsights(main.block, { ...main.context, state });
+  assert.match(readableText(main.block.element), /в\sразделе\s«Для\sаналитика»/);
+  renderInsights(main.block, { ...main.context, state: { ...state, detailEvent: { ...state.detailEvent, kind: 'incident' } } });
+  assert.doesNotMatch(readableText(main.block.element), /в\sразделе\s«Для\sаналитика»/, 'positive control: тип главной — обычный текст');
+  assert.doesNotMatch(noEventsText({ ...main.context, analyst: false })[1] ?? '', /инцидент|провал/, 'пустой период главной не перечисляет скрытые типы');
 });

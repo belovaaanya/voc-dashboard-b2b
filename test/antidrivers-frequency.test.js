@@ -13,12 +13,13 @@ const { renderAntidrivers } = await import('../site/js/blocks/antidrivers.js');
 const reference = { operations: { АБМ: Object.fromEntries(Array.from({ length: 25 }, (_, i) =>
   [`Триггер ${i}`, { product: `Продукт ${i}`, kp: `КП ${i}` }])) } };
 
-function context(rows, { channel = 'АБМ', filters = {}, focus = null, from = '2026-05-01', to = '2026-05-02' } = {}) {
+/* Режимы цвета «Урон» и «Влияние» — только в разделе «Для аналитика»: по умолчанию тесты карты идут в нём */
+function context(rows, { channel = 'АБМ', filters = {}, focus = null, from = '2026-05-01', to = '2026-05-02', analyst = true } = {}) {
   const period = customPeriod(from, to);
   const state = { channel, filters, focus };
   const select = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference });
   return { rows, state, period, reference, select, label: createLabels(reference), slice: select().rows,
-    previousSlice: select().previous, previousPeriod: select().previousPeriod, setState() {} };
+    previousSlice: select().previous, previousPeriod: select().previousPeriod, analyst, setState() {} };
 }
 const rows = Array.from({ length: 25 }, (_, i) => Array.from({ length: 26 - i }, () => rating({
   mark: i === 24 ? 1 : 5, appeal_date: '2026-05-01', operations: [`Триггер ${i}`], category: `Категория ${i}`,
@@ -203,4 +204,39 @@ test('J-202 смена режима цвета и разреза сохраня�
   assert.equal(scroll().scrollLeft, 120, 'разрез');
   selectTab(block, 'Разрез антидрайверов', 'Триггеры');
   assert.equal(scroll().scrollLeft, 120);
+});
+
+test('главная: цвет карты только «План», переключателя «Цвет:» нет; «Урон» и «Влияние» — в разделе «Для аналитика»', () => {
+  const group = (block) => block.element.querySelectorAll('.segmented').find((node) => node.getAttribute('aria-label') === 'Подсветка тепловой карты');
+  const cellLabels = (block) => block.element.querySelectorAll('.heatmap-cell').map((node) => node.getAttribute('aria-label')).join(' | ');
+  const { block } = render(context(rows, { analyst: false }));
+  assert.equal(group(block), undefined, 'на главной переключателя цвета нет');
+  assert.equal(block.element.querySelector('.heatmap-mode'), null, 'и подписи «Цвет:»');
+  assert.ok(block.element.querySelector('.heatmap-legend'), 'легенда «Плана» остаётся');
+  assert.deepEqual(block.element.querySelectorAll('.segmented').map((node) => node.getAttribute('aria-label')), ['Гранулярность антидрайверов', 'Разрез антидрайверов'], 'гранулярность и разрезы — на главной');
+  assert.match(cellLabels(block), /плана нет/, 'ячейки — по «Плану»');
+
+  /* Выбор аналитика не протекает на главную и помнится до возврата в раздел */
+  renderAntidrivers(block, context(rows, { analyst: true }));
+  assert.deepEqual([...group(block).children].map((tab) => tab.dataset.label), ['План', 'Урон', 'Влияние'], 'positive control: в разделе аналитика режимы есть');
+  selectTab(block, 'Подсветка тепловой карты', 'Урон');
+  assert.match(cellLabels(block), /урон/);
+  renderAntidrivers(block, context(rows, { analyst: false }));
+  assert.doesNotMatch(cellLabels(block), /урон/, 'на главной «Урон» не применяется');
+  assert.match(cellLabels(block), /плана нет/);
+  assert.match(block.element.querySelector('.heatmap-legend').textContent, /нет планового коридора/, 'легенда — «Плана»');
+  renderAntidrivers(block, context(rows, { analyst: true }));
+  assert.equal([...group(block).children].find((tab) => tab.getAttribute('aria-selected') === 'true').dataset.label, 'Урон', 'выбор аналитика помнится');
+  selectTab(block, 'Подсветка тепловой карты', 'План');
+});
+
+test('аудит 13.11: интервал без оценок — общий прочерк emptyValue, прокрутка — общий hScroll', () => {
+  const { block } = render();
+  const empty = block.element.querySelectorAll('.heatmap-cell--empty');
+  assert.ok(empty.length > 0, 'positive control: 02.05 без оценок');
+  assert.ok(empty.every((cell) => cell.querySelector('.value-empty')?.textContent === '—'), 'прочерк — emptyValue');
+  const filled = block.element.querySelectorAll('.heatmap-cell').filter((cell) => !cell.classList.contains('heatmap-cell--empty'));
+  assert.ok(filled.length > 0 && filled.every((cell) => cell.querySelector('.value-empty') === null), 'у плиток с VOC прочерка нет');
+  const scroll = block.element.querySelector('.heatmap-scroll');
+  assert.ok(scroll.classList.contains('h-scroll') && scroll.classList.contains('scroll-area'));
 });

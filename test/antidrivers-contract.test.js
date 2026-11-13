@@ -182,7 +182,8 @@ test('ANTI-13 positive control: a deviation line inside the cell is caught', () 
 
 /* Overlay-полоса macOS не видна до прокрутки (B-13), а прямоугольная ячейка — не pill макета (E-09) */
 const heatmapLooksLikeFigma = (source, css, shell) => {
-  assert.match(source, /'heatmap-scroll scroll-area'/);
+  /* Прокрутка — общий hScroll: он и даёт класс scroll-area */
+  assert.match(source, /hScroll\(table, \{ className: 'heatmap-scroll' \}\)/);
   assert.match(shell, /\.scroll-area::-webkit-scrollbar\s*\{[^}]*height:\s*var\(--scrollbar-size\)/);
   assert.match(css, /\.heatmap-cell\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/);
 };
@@ -194,7 +195,7 @@ test('E-09 heatmap: pill-ячейки и своя полоса прокрутк�
 test('E-09 positive control: overlay-полоса и прямоугольные ячейки ловятся', () => {
   const source = read('site/js/blocks/antidrivers.js');
   const shell = read('site/css/shell.css');
-  assert.throws(() => heatmapLooksLikeFigma(source.replace(' scroll-area', ''), CSS, shell));
+  assert.throws(() => heatmapLooksLikeFigma(source.replace("hScroll(table, { className: 'heatmap-scroll' })", "element('div', 'heatmap-scroll')"), CSS, shell));
   assert.throws(() => heatmapLooksLikeFigma(source, CSS.replace(/(\.heatmap-cell\s*\{[^}]*)var\(--radius-pill\)/, '$1var(--radius-control)'), shell));
 });
 
