@@ -21,7 +21,7 @@ globalThis.requestAnimationFrame = (callback) => callback();
 const KEY = 'voc.antidrivers.titleWidth';
 const { createBlock } = await import('../site/js/shell/block.js');
 const antidrivers = await import('../site/js/blocks/antidrivers.js');
-const { clampTitleWidth, markOverflow, TITLE_WIDTH_MAX, TITLE_WIDTH_MIN } = antidrivers;
+const { clampTitleWidth, contentTitleWidth, markOverflow, TITLE_WIDTH_MAX, TITLE_WIDTH_MIN } = antidrivers;
 
 /* Правила CSS сравниваются без пробелов: проверка не зависит от переносов и отступов */
 const squash = (text) => text.replace(/\s+/g, '');
@@ -57,7 +57,7 @@ function reset() {
 
 test('J-68 строки без щелей: border-spacing 0, промежутки — полями ячеек', () => {
   assert.match(body('.heatmap'), /border-spacing:0/);
-  assert.match(body('.heatmap th, .heatmap td'), /padding:1px/);
+  assert.match(body('.heatmap th, .heatmap td'), /padding:2px/, 'между плитками 4 px — ревью дизайна 13.11');
 });
 
 test('J-68 липкая колонка тяжелее `.heatmap th`: поле справа — зона затухания; в forced-colors — плотный фон', () => {
@@ -140,7 +140,92 @@ test('J-68 сохранённая ширина показывается по т�
   store.clear();
 });
 
-test('J-74 легенда и её пояснение — связанная пара с зазором 4, без слипания строк', () => {
-  assert.match(body('.heatmap-legend'), /gap:var\(--space-1\)var\(--space-3\)/);
-  assert.doesNotMatch(body('.heatmap-legend'), /gap:0/, 'нулевой зазор между строками легенды');
+const selectTab = (block, label, name) => [...block.element.querySelectorAll('.segmented')
+  .find((group) => group.getAttribute('aria-label') === label).children].find((tab) => tab.dataset.label === name).dispatch('click');
+
+test('легенда: пункты цвета и значок «i», пояснение — в подсказке; без плана — строка состояния; перед режимами «Цвет:»', () => {
+  reset();
+  const { block } = render();
+  const legend = () => block.element.querySelector('.heatmap-legend');
+  assert.equal(legend().querySelector('.heatmap-legend__hint'), null, 'без плана пунктов и значка нет');
+  assert.match(legend().querySelector('.heatmap-legend__note').textContent, /нет планового коридора/);
+  assert.equal(block.element.querySelector('.heatmap-mode__label').textContent, 'Цвет:');
+  for (const [mode, text] of [['Урон', /теряет из-за элемента/], ['Влияние', /тянет средний VOC/]]) {
+    selectTab(block, 'Подсветка тепловой карты', mode);
+    const hint = legend().querySelector('.heatmap-legend__hint');
+    assert.equal(hint.getAttribute('aria-label'), `Что значит цвет: ${mode}`);
+    assert.equal(hint.getAttribute('tabindex'), '0');
+    assert.match(hint.getAttribute('aria-description'), text, 'пояснение доступно и без открытой подсказки');
+    assert.equal(legend().querySelector('.heatmap-legend__note'), null, 'текста пояснения в строке нет');
+  }
+  selectTab(block, 'Подсветка тепловой карты', 'План');
+  assert.match(body('.heatmap-legend'), /gap:var\(--space-1\)var\(--space-3\)/, 'J-74: зазор между пунктами не нулевой');
+});
+
+/* Подписи с заданной шириной текста: scrollWidth не меньше clientWidth, а clientWidth — от показанной ширины колонки */
+function stubLabels(block, textWidths) {
+  const view = block.element.querySelector('.antidriver-heatmap');
+  const shown = () => parseFloat(view.style['--heatmap-row-title-width'] ?? view.style.getPropertyValue?.('--heatmap-row-title-width')) || TITLE_WIDTH_MIN;
+  block.element.querySelectorAll('.heatmap__row-label').forEach((label, index) => {
+    Object.defineProperty(label, 'clientWidth', { configurable: true, get: () => Math.min(textWidths[index], shown() - 41) });
+    Object.defineProperty(label, 'scrollWidth', { configurable: true, get: () => textWidths[index] });
+  });
+}
+function withFrame(width, action) {
+  const restore = FakeElement.prototype.getBoundingClientRect;
+  FakeElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: width, bottom: 0, width, height: 0 });
+  try {
+    return action();
+  } finally {
+    FakeElement.prototype.getBoundingClientRect = restore;
+  }
+}
+
+test('ширина по названиям: длинное название расширяет колонку, Home после ручной ширины возвращает её, предел — половина карты', () => {
+  reset();
+  const { block, resizer, width } = render();
+  stubLabels(block, [200]);
+  withFrame(1000, () => resizer.fit());
+  assert.equal(width(), `${200 + 41 + 2}px`, 'под название с запасом 2 px');
+  withFrame(1000, () => resizer.dispatch('keydown', { key: 'End', preventDefault() {} }));
+  assert.equal(width(), '480px');
+  withFrame(1000, () => resizer.dispatch('keydown', { key: 'Home', preventDefault() {} }));
+  assert.equal(width(), '243px', 'Home — снова по названию, а не прежняя ручная ширина');
+  assert.equal(store.has(KEY), false);
+  withFrame(400, () => resizer.fit());
+  assert.equal(width(), '200px', 'на узкой карте — не шире половины');
+  stubLabels(block, [100]);
+  withFrame(1000, () => resizer.fit());
+  assert.equal(width(), '', 'короткие названия — исходная ширина');
+});
+
+test('клик по ручке с дрожью указателя не фиксирует ручную ширину', () => {
+  reset();
+  const { block, resizer, width } = render();
+  stubLabels(block, [200]);
+  withFrame(1000, () => {
+    resizer.fit();
+    resizer.dispatch('pointerdown', { button: 0, clientX: 100, pointerId: 1, preventDefault() {} });
+    resizer.dispatch('pointermove', { clientX: 101 });
+    resizer.dispatch('lostpointercapture', {});
+  });
+  assert.equal(store.has(KEY), false, 'positive control ниже: движение дальше порога сохраняет');
+  stubLabels(block, [100]);
+  withFrame(1000, () => resizer.fit());
+  assert.equal(width(), '', 'ширина осталась по названиям');
+  withFrame(1000, () => {
+    resizer.dispatch('pointerdown', { button: 0, clientX: 100, pointerId: 1, preventDefault() {} });
+    resizer.dispatch('pointermove', { clientX: 140 });
+    resizer.dispatch('lostpointercapture', {});
+  });
+  assert.equal(store.get(KEY), '200');
+  reset();
+});
+
+test('ширина колонки по умолчанию — под самое длинное название, с запасом на дробные пиксели', () => {
+  const label = (scrollWidth, clientWidth) => ({ scrollWidth, clientWidth });
+  assert.equal(contentTitleWidth([label(100, 100), label(120, 120)], TITLE_WIDTH_MIN), TITLE_WIDTH_MIN, 'всё влезает — исходная');
+  assert.equal(contentTitleWidth([label(163, 119), label(140, 119)], TITLE_WIDTH_MIN), TITLE_WIDTH_MIN + 44 + 2);
+  assert.equal(contentTitleWidth([], TITLE_WIDTH_MIN), TITLE_WIDTH_MIN, 'подписей нет — исходная');
+  assert.equal(clampTitleWidth(contentTitleWidth([label(900, 119)], TITLE_WIDTH_MIN), 2000), TITLE_WIDTH_MAX, 'не шире максимума ручки');
 });

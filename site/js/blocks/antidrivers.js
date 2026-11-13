@@ -19,6 +19,8 @@ import {
 } from '../core/antidrivers.js';
 import { normalizeDriver } from '../state/driver-pick.js';
 import { legendItem, legendList } from '../components/legend.js';
+import { hoverTooltip } from '../components/hover-tooltip.js';
+import { icon } from '../ui/icons.js';
 import { DIMENSIONS, osName } from '../core/dimensions.js';
 import { element, withOverflowTitle } from '../ui/dom.js';
 import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
@@ -47,7 +49,7 @@ function heatmapScale(blockPeriod, viewPeriod) {
 }
 const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 20;
 const pagination = new WeakMap();
 
 /*
@@ -59,6 +61,8 @@ const TITLE_WIDTH_KEY = 'voc.antidrivers.titleWidth';
 export const TITLE_WIDTH_MIN = 160;
 export const TITLE_WIDTH_MAX = 480;
 const TITLE_WIDTH_STEP = 16;
+const TITLE_WIDTH_SLACK = 2;
+const TITLE_DRAG_THRESHOLD = 3;
 let titleWidth = readTitleWidth();
 
 function readTitleWidth() {
@@ -85,18 +89,29 @@ export function clampTitleWidth(width, frameWidth) {
   return Math.round(Math.min(ceiling, Math.max(TITLE_WIDTH_MIN, width)));
 }
 
-/** Показанная ширина и предел ручки — по текущей ширине карты: на узком экране подписи не закрывают плитки. */
-function applyTitleWidth(view, resizer, width, frameWidth) {
-  const shown = width === null ? null : clampTitleWidth(width, frameWidth);
-  /* Пустое значение снимает свойство: ширина возвращается к токену */
-  view.style.setProperty('--heatmap-row-title-width', shown === null ? '' : `${shown}px`);
-  const now = shown ?? TITLE_WIDTH_MIN;
-  resizer.setAttribute('aria-valuenow', String(now));
-  resizer.setAttribute('aria-valuemax', String(clampTitleWidth(Infinity, frameWidth)));
-  resizer.setAttribute('aria-valuetext', `${now} пикселей`);
+/**
+  Ширина по умолчанию — под самое длинное название (ревью дизайна 13.11): к показанной ширине
+  добавляется наибольший срез подписи. Не уже исходной; предел — тот же, что у ручки
+*/
+export function contentTitleWidth(labels, shown) {
+  let overflow = 0;
+  for (const label of labels) overflow = Math.max(overflow, Math.ceil(label.scrollWidth - label.clientWidth) || 0);
+  /* scrollWidth округлён до целых: без запаса текст шире на долю пикселя и снова уходит в многоточие */
+  return Math.max(TITLE_WIDTH_MIN, overflow ? shown + overflow + TITLE_WIDTH_SLACK : shown);
 }
 
-/* Ручка — separator с клавишами: стрелки меняют ширину, Home возвращает исходную, End — наибольшую; двойной клик — исходную */
+/** Показанная ширина и предел ручки — по текущей ширине карты: на узком экране подписи не закрывают плитки. */
+function applyTitleWidth(view, resizer, width, frameWidth) {
+  const shown = clampTitleWidth(width, frameWidth);
+  /* Исходная ширина — токен: пустое значение снимает свойство */
+  view.style.setProperty('--heatmap-row-title-width', shown === TITLE_WIDTH_MIN ? '' : `${shown}px`);
+  resizer.setAttribute('aria-valuenow', String(shown));
+  resizer.setAttribute('aria-valuemax', String(clampTitleWidth(Infinity, frameWidth)));
+  resizer.setAttribute('aria-valuetext', `${shown} пикселей`);
+  return shown;
+}
+
+/* Ручка — separator с клавишами: стрелки меняют ширину, Home и двойной клик возвращают ширину по названиям, End — наибольшую */
 function titleResizer(view, frame, onResize) {
   const resizer = element('div', 'heatmap-resizer');
   resizer.setAttribute('role', 'separator');
@@ -104,9 +119,21 @@ function titleResizer(view, frame, onResize) {
   resizer.setAttribute('aria-label', 'Ширина колонки названий');
   resizer.setAttribute('aria-valuemin', String(TITLE_WIDTH_MIN));
   resizer.setAttribute('tabindex', '0');
-  resizer.title = 'Потяните, чтобы увидеть названия длиннее. Двойной клик — исходная ширина';
+  resizer.title = 'Потяните, чтобы увидеть названия длиннее. Двойной клик — по длине названий';
   const frameWidth = () => frame.getBoundingClientRect?.().width ?? 0;
-  const fit = () => applyTitleWidth(view, resizer, titleWidth, frameWidth());
+  /*
+    Без ручного выбора — ширина под самое длинное название: подписи меряются при исходной ширине, иначе после
+    широкой ручной ширины Home и двойной клик не сузили бы колонку обратно
+  */
+  let shown = TITLE_WIDTH_MIN;
+  const autoWidth = (width) => {
+    applyTitleWidth(view, resizer, TITLE_WIDTH_MIN, width);
+    return contentTitleWidth(view.querySelectorAll?.('.heatmap__row-label') ?? [], TITLE_WIDTH_MIN);
+  };
+  const fit = () => {
+    const width = frameWidth();
+    shown = applyTitleWidth(view, resizer, titleWidth ?? autoWidth(width), width);
+  };
   const set = (width) => {
     titleWidth = width === null ? null : clampTitleWidth(width, frameWidth());
     fit();
@@ -116,17 +143,24 @@ function titleResizer(view, frame, onResize) {
     if (event.button !== 0) return;
     event.preventDefault();
     const startX = event.clientX;
-    const startWidth = clampTitleWidth(titleWidth ?? TITLE_WIDTH_MIN, frameWidth());
+    const startWidth = shown;
     resizer.setPointerCapture?.(event.pointerId);
     resizer.dataset.dragging = '';
-    const move = (moveEvent) => set(startWidth + moveEvent.clientX - startX);
+    /* Дрожь указателя при клике по ручке не фиксирует ручную ширину: иначе ширина по названиям выключилась бы навсегда */
+    let moved = false;
+    const move = (moveEvent) => {
+      const shift = moveEvent.clientX - startX;
+      if (!moved && Math.abs(shift) < TITLE_DRAG_THRESHOLD) return;
+      moved = true;
+      set(startWidth + shift);
+    };
     /* lostpointercapture приходит и после pointerup, и при потере захвата — например, если карта перерисовалась посреди перетаскивания */
     const stop = () => {
       delete resizer.dataset.dragging;
       resizer.removeEventListener('pointermove', move);
       resizer.removeEventListener('lostpointercapture', stop);
       if (resizer.hasPointerCapture?.(event.pointerId)) resizer.releasePointerCapture(event.pointerId);
-      storeTitleWidth(titleWidth);
+      if (moved) storeTitleWidth(titleWidth);
     };
     resizer.addEventListener('pointermove', move);
     resizer.addEventListener('lostpointercapture', stop);
@@ -136,7 +170,7 @@ function titleResizer(view, frame, onResize) {
     storeTitleWidth(null);
   });
   resizer.addEventListener('keydown', (event) => {
-    const current = clampTitleWidth(titleWidth ?? TITLE_WIDTH_MIN, frameWidth());
+    const current = shown;
     const next = { ArrowRight: current + TITLE_WIDTH_STEP, ArrowLeft: current - TITLE_WIDTH_STEP, Home: null, End: TITLE_WIDTH_MAX }[event.key];
     if (next === undefined) return;
     event.preventDefault();
@@ -155,7 +189,7 @@ export function markOverflow(scroll) {
   else delete scroll.dataset.moreEnd;
 }
 
-/* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с десяти строк (J-11). */
+/* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с первой порции (J-11, порция 20 — ревью дизайна 13.11). */
 function pageFor(block, context, variant) {
   const filters = Object.entries(context.state.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))
     .map(([key, values]) => [key, [...values].sort()]);
@@ -317,13 +351,26 @@ function sameCorridor(plans) {
   return rest.every((plan) => plan.min === first.min && plan.max === first.max) ? first : null;
 }
 
-function heatmapLegend(items, note) {
+/*
+  Ревью дизайна 13.11: длинное пояснение легенды — в подсказке значка «i» рядом с пунктами, а не строкой текста.
+  Высота легенды одна во всех режимах, смена режима не сдвигает страницу (J-144). Без пунктов (нет плана) —
+  пояснение видно: это состояние, а не расшифровка цвета
+*/
+function heatmapLegend(items, note, title) {
   const legend = element('div', 'heatmap-legend');
-  if (items.length) legend.append(legendList(items));
-  /* J-144: пояснение — одной строкой, полное — в подсказке: смена режима не меняет высоту и страница не прыгает */
-  const text = element('p', 'heatmap-legend__note', bindShortWords(note));
-  text.title = note;
-  legend.append(text);
+  if (!items.length) {
+    const text = element('p', 'heatmap-legend__note', bindShortWords(note));
+    text.title = note;
+    legend.append(text);
+    return legend;
+  }
+  const hint = element('span', 'heatmap-legend__hint');
+  hint.setAttribute('role', 'img');
+  hint.setAttribute('aria-label', `Что значит цвет: ${title}`);
+  hint.setAttribute('tabindex', '0');
+  hint.append(icon('info', 'heatmap-legend__hint-icon'));
+  hoverTooltip(hint, [title, note]);
+  legend.append(legendList(items), hint);
   return legend;
 }
 
@@ -342,12 +389,14 @@ function legendFor(columnPlans, columns) {
     return heatmapLegend(
       [legendItem('Драйвер', 'heat-good'), legendItem('Антидрайвер', 'heat-bad')],
       `Зелёный тянет средний VOC ${interval} вверх, красный — вниз; серый почти не влияет`,
+    'Влияние',
     );
   }
   if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
     return heatmapLegend(
       [legendItem('Урон', 'heat-bad')],
       `Сколько VOC ${interval} теряет из-за элемента. Стабильнее «Влияния», но копится и у частых элементов с оценками около среднего`,
+    'Урон',
     );
   }
   if (selectedHeatmapHighlight !== HIGHLIGHT_PLAN) return null;
@@ -359,6 +408,7 @@ function legendFor(columnPlans, columns) {
   return heatmapLegend(
     [legendItem('Ниже плана', 'heat-bad'), legendItem('В плане', 'heat-neutral'), legendItem('Выше плана', 'heat-good')],
     `VOC элемента против ${target}: чем выше плана, тем зеленее; чем ниже плана, тем краснее${gaps}`,
+    'План',
   );
 }
 
@@ -377,8 +427,11 @@ function heatmapToolbar(columnPlans, columns, rerender, cutTabs, lead) {
       rerender();
     },
   });
+  /* Ревью дизайна 13.11: режимы — не сортировка, а цвет карты; подпись «Цвет:» говорит это прямо, порядок строк — частотность (J-11) */
+  const highlight = element('div', 'heatmap-mode');
+  highlight.append(element('span', 'heatmap-mode__label', 'Цвет:'), highlightTabs);
   /* J-117 + J-112: разрез, у разреза «Версии» — ОС и схлопывание, затем режим подсветки; гранулярность — в шапке блока */
-  toolbar.append(...[cutTabs, ...lead, highlightTabs].filter(Boolean));
+  toolbar.append(...[cutTabs, ...lead, highlight].filter(Boolean));
   const legend = legendFor(columnPlans, columns);
   if (legend) toolbar.append(legend);
   return toolbar;
@@ -553,7 +606,7 @@ function moreButtons(block, viewOf, { limit, total, setLimit, rerender, label = 
 }
 
 /*
-  J-11: строки — порциями по десять. J-149: у версий — порции в каждой секции платформы, кнопки — строкой под секцией;
+  J-11: строки — порциями по двадцать. J-149: у версий — порции в каждой секции платформы, кнопки — строкой под секцией;
   итог показанного — в подвале карты
 */
 function paginatedView(block, context, parts, page, rerender, cutTabs, lead = []) {
@@ -661,7 +714,7 @@ export function renderAntidrivers(block, context) {
       title: os ? osName(os) : null,
       caption: os ? `${formatCount(ranked.length)} ${plural(ranked.length, ['версия', 'версии', 'версий'])}` : null,
       total: ranked.length,
-      /* J-11: наиболее частотные элементы текущего периода, сначала десять. */
+      /* J-11: наиболее частотные элементы текущего периода, сначала двадцать. */
       heatmap: buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key)),
     };
   }).filter(({ total }) => total > 0);
