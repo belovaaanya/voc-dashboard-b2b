@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { INTERACTIONS, auditStates, findings, intersects, isOutside, navReflowFindings, selectFindings, textLineRows, textOverlaps, toggleFindings, updateFindings } from '../tools/visual_audit_checks.mjs';
+import { INTERACTIONS, auditStates, findings, intersects, isOutside, navReflowFindings, navShiftFindings, selectFindings, textLineRows, textOverlaps, toggleFindings, updateFindings } from '../tools/visual_audit_checks.mjs';
 import { parseArgs } from '../tools/visual_audit.mjs';
 
 const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
@@ -258,4 +258,11 @@ test('nav-reflow: текст меню одной формы на всех кад
   assert.deepEqual(navReflowFindings(reflow).map(({ check }) => check), ['nav-reflow']);
   const still = { phase: 'close', frames: [frame(64, 1, 99), frame(64, 1, 99)] };
   assert.deepEqual(navReflowFindings(still).map(({ check }) => check), ['missing']);
+});
+
+test('nav-shift: меню на месте проходит, сдвиг больше полпикселя и запись без укорочения ловятся', () => {
+  assert.deepEqual(navShiftFindings({ shrink: 313, tops: [40, 40, 39.7, 40] }), []);
+  /* Состояние до правки: липкое меню уезжало вверх на всё укорочение страницы */
+  assert.deepEqual(navShiftFindings({ shrink: 313, tops: [40, -273.3, -273.3] }).map(({ check }) => check), ['nav-shift']);
+  assert.deepEqual(navShiftFindings({ shrink: 0, tops: [40, 40] }).map(({ check }) => check), ['missing']);
 });
