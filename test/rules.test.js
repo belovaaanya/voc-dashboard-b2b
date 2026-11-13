@@ -105,6 +105,16 @@ const RULES = [
     good: '.x { padding: var(--space-3); margin: 0; scroll-padding-top: var(--header-height, 0px); width: 12px; }',
   },
   {
+    id: 'fixed-background',
+    doc: 'docs/ui-shell.md#скорость',
+    files: STYLE_FILES,
+    text: 'css',
+    forbidden: /(?<![\w-])(?:background(?:-attachment)?|--ambient-attachment)\s*:[^;{}]*(?<![\w./-])fixed(?![\w./-])/,
+    allow: { 'site/css/shell.css': [1, 'стекло шапки до первого выравнивания header-ambient.js: тот же вид, перерисовка только до запуска JS'] },
+    bad: '#header::before { background: var(--page-ambient), var(--header-fill); background-attachment: fixed; } .x { --ambient-attachment: fixed; }',
+    good: 'body::before { position: fixed; background: var(--page-ambient), var(--color-bg); } .x { background: var(--fixed-tone); } .y { background: url(icons/fixed.svg); }',
+  },
+  {
     id: 'plural',
     doc: 'docs/ui-texts.md#9-числа-даты-единицы',
     files: ['site/js/**/*.js'],

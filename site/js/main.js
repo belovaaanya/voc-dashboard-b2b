@@ -26,6 +26,7 @@ import { renderPlanDays } from './blocks/plan-days.js';
 import { channelsOf, metricSegments } from './core/dimensions.js';
 import { renderEmptyHeader, renderHeader } from './shell/header.js';
 import { renderSideNav } from './shell/side-nav.js';
+import { alignHeaderAmbient } from './shell/header-ambient.js';
 import { sideToggle } from './components/side-toggle.js';
 import { mountFeedback } from './shell/feedback.js';
 import { createLabels } from './core/labels.js';
@@ -454,6 +455,7 @@ function startDashboard(env) {
 function main() {
   const hosts = pageHosts();
   keepScrollClearOfHeader(hosts.header);
+  alignHeaderAmbient(hosts.header);
   const cards = mountCards(hosts);
 
   /* Загрузку обычно уже запустил boot.js */

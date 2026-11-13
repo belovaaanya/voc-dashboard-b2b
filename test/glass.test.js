@@ -128,7 +128,9 @@ test('R-50 шапка — стекло на псевдоэлементе, сам
 });
 
 test('R-50 карточка — полупрозрачная поверхность над подсветкой страницы, градиент макета (J-15); развёрнутая — плотная', () => {
-  assert.match(ruleBody(SHELL, 'body'), /background:\s*var\(--page-ambient\),\s*var\(--color-bg\)/);
+  assert.match(ruleBody(SHELL, 'body::before'), /background:\s*var\(--page-ambient\),\s*var\(--color-bg\)/);
+  assert.match(ruleBody(SHELL, 'body::before'), /position:\s*fixed/);
+  assert.doesNotMatch(ruleBody(SHELL, 'body'), /background/, 'фон body лёг бы поверх слоя подсветки');
   assert.match(ruleBody(SHELL, '.card'), /background:\s*var\(--card-surface\)/);
   assert.match(ruleBody(SHELL, '.card'), /box-shadow:\s*var\(--card-shadow\)/);
   assert.match(ruleBody(SHELL, '.card.is-expanded'), /background:\s*var\(--card-surface-solid\)/);
