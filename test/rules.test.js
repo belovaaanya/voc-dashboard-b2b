@@ -109,9 +109,9 @@ const RULES = [
     doc: 'docs/ui-shell.md#скорость',
     files: STYLE_FILES,
     text: 'css',
-    forbidden: /(?<![\w-])background(?:-attachment)?\s*:[^;{}]*(?<![\w./-])fixed(?![\w./-])/,
+    forbidden: /(?<![\w-])(?:background(?:-attachment)?|--ambient-attachment)\s*:[^;{}]*(?<![\w./-])fixed(?![\w./-])/,
     allow: { 'site/css/shell.css': [1, 'стекло шапки до первого выравнивания header-ambient.js: тот же вид, перерисовка только до запуска JS'] },
-    bad: '#header::before { background: var(--page-ambient), var(--header-fill); background-attachment: fixed; }',
+    bad: '#header::before { background: var(--page-ambient), var(--header-fill); background-attachment: fixed; } .x { --ambient-attachment: fixed; }',
     good: 'body::before { position: fixed; background: var(--page-ambient), var(--color-bg); } .x { background: var(--fixed-tone); } .y { background: url(icons/fixed.svg); }',
   },
   {

@@ -39,7 +39,7 @@ test('прокрутка до прилипания двигает пятна, п
   alignHeaderAmbient(page.header, page.win);
   assert.deepEqual(page.writes, [['--ambient-attachment', 'scroll'], ['--ambient-size', '1600px 1000px'], ['--ambient-position', '1288px -28px']]);
   assert.equal(page.listeners.scroll.options.passive, true);
-  assert.deepEqual(page.observed, [page.header, page.header.parentElement, page.win.document.body], 'сворачивание меню сдвигает шапку без resize окна');
+  assert.deepEqual(page.observed, [page.header, page.header.parentElement, page.win.document.body, page.win.document.documentElement], 'сворачивание меню сдвигает шапку без resize окна');
 
   page.writes.length = 0;
   page.box.top = 0;

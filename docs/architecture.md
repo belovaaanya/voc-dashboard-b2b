@@ -125,7 +125,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `colour-literal-css` | hex, `rgb()`, `hsl()` и другие цвета литералом в стилях вне `tokens.css` | только токены ([visual-style §10](visual-style.md#10-чек-лист-перед-сдачей)) |
 | `colour-literal-js` | то же в `site/js/` | то же |
 | `raw-px` | `px` литералом в отступах и скруглениях вне `tokens.css`, включая стили страниц | шаг и радиусы — токены ([ui-system](ui-system.md#1-базовые-значения)) |
-| `fixed-background` | `background-attachment: fixed` и `fixed` в `background` в стилях | перерисовка страницы на каждом кадре прокрутки: закреплённый за окном фон — слой `position: fixed` ([ui-shell — Скорость](ui-shell.md#скорость)) |
+| `fixed-background` | `background-attachment: fixed`, `fixed` в `background` и в `--ambient-attachment` в стилях | перерисовка страницы на каждом кадре прокрутки: закреплённый за окном фон — слой `position: fixed` ([ui-shell — Скорость](ui-shell.md#скорость)) |
 | `plural` | число в шаблонной строке и существительное после него руками | согласование — `plural()` и `formatRatings()` ([ui-texts §9](ui-texts.md#9-числа-даты-единицы)) |
 | `blocks-module-let` | модульный `let` в `blocks/` вне таблицы ниже | состояние — в URL ([память UI](#память-ui-блоков)) |
 
