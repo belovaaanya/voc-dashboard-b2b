@@ -34,6 +34,11 @@
 | служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` | `shell.css` `.state*` |
 | пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`), `stateText` | `js/components/status-panel.js` | `shell.css` `.state*` |
 | нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных» | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
+
+### Служебная строка
+
+| Задача | Компонент | Модуль | Стили |
+| --- | --- | --- | --- |
 | служебная строка над шапкой: новая версия приложения, обновление данных | `noticeBar({ action, label })` → `{ item, text, button }`; узел скрыт, `role="status"` | `js/components/notice-bar.js` | `notice-bar.css` |
 
 ### Выбор и ввод

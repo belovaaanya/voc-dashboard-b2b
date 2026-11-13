@@ -279,11 +279,11 @@ export function renderVerbatimTable(block, context) {
     reset.hidden = !Object.values(tableFilters).some((values) => values.length);
     /* Последняя порция прячет кнопку под фокусом: фокус — на счётчик строк, как у антидрайверов */
     paging.replaceChildren(...pagingButtons({
-      shown, total: found.length, page: PAGE_SIZE, collapsible: false, moreClass: 'verbatim-detail__more',
+      shown, total: found.length, page: PAGE_SIZE, collapsible: false,
       onMore: () => {
         shown += PAGE_SIZE;
         paint();
-        return paging.querySelector('.verbatim-detail__more') ?? status;
+        return paging.querySelector('.paging-button') ?? status;
       },
     }));
     paging.hidden = !paging.children.length;

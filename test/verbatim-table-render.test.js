@@ -170,7 +170,7 @@ test('J-181 «Показать ещё» на последней порции п�
   const many = Array.from({ length: 25 }, (_, index) => rating({ voc_ccode: `M${index}`, segment: 'СБ', operations: ['Вход'] }));
   const texts = { items: Object.fromEntries(many.map(({ voc_ccode: id }) => [id, { client_comment: 'Текст.' }])) };
   const view = render(many, reference, { verbatim: { status: 'ready', data: texts } });
-  const more = () => view.content.querySelector('.verbatim-detail__more');
+  const more = () => view.content.querySelector('.paging-button');
   const status = view.content.querySelector('.verbatim-detail__status');
   assert.ok(more(), 'positive control: 25 строк — больше одной порции');
   more().focus();
