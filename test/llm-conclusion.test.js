@@ -400,6 +400,8 @@ test('J-180 caller without a signal SHOULD keep the shared request alive until t
   withSignal.abort();
   await assert.rejects(aborted, /abort/);
   assert.equal(posts[0].signal.aborted, false, 'the signal-less caller still holds the request');
-  await assert.rejects(plain);
+  /* Таймер таймаута в клиенте unref: без своего таймера процесс теста кончается раньше, чем запрос дождётся таймаута */
+  const keepAlive = setTimeout(() => {}, 1000);
+  await assert.rejects(plain).finally(() => clearTimeout(keepAlive));
   assert.equal(posts[0].signal.aborted, true, 'the timeout ends it');
 });
