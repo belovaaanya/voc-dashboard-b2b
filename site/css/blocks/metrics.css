@@ -47,6 +47,28 @@
   min-width: 0;
 }
 
+/* Строка значения сегмента: число с дельтой слева, мини-тренд справа на всё оставшееся место */
+.metric__value-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Тренд берёт остаток строки: линия масштабируется в него целиком по ширине, высота — по пропорции линии */
+.metric__trend {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: calc(var(--space-10) * 3);
+}
+
+.metric__trend > svg {
+  width: 100%;
+  height: auto;
+}
+
 .metric__lead--empty,
 .metric__caption--empty {
   visibility: hidden;
@@ -414,4 +436,101 @@
 .metrics-grid:has(.metric__toggle[aria-pressed='true']) .card--metric-big .metric__value--big {
   background: none;
   color: var(--color-text-tertiary);
+}
+
+/*
+  ── Конверсия опроса (за целый месяц вместо дней плана) ─────────────────
+  Луч — фон всей ширины средней полосы, ступени — пять колонок поверх: подпись капсом сверху,
+  значение и доля снизу. Ширина полосы — из core/conversion.js, цвета — токены луча
+*/
+.conversion {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-rows: auto minmax(var(--space-8), 1fr) auto auto;
+  /* Доли колонок — те же, что COLUMNS в blocks/conversion.js: по ним стоят центры полосы */
+  grid-template-columns: 0.7fr 0.9fr 1.4fr 1fr 1fr;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.conversion__beam {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.conversion__steps {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Колонка каждой ступени задана явно: луч занимает средний ряд во всю ширину, автоплейсмент увёл бы ступени вбок */
+.conversion__step:nth-child(1) { grid-column: 1; }
+.conversion__step:nth-child(2) { grid-column: 2; }
+.conversion__step:nth-child(3) { grid-column: 3; }
+.conversion__step:nth-child(4) { grid-column: 4; }
+.conversion__step:nth-child(5) { grid-column: 5; }
+
+.conversion__step {
+  position: relative;
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  justify-items: center;
+  min-width: 0;
+  text-align: center;
+}
+
+.conversion__label {
+  grid-row: 1;
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.conversion__step > .visually-hidden {
+  grid-row: 1;
+}
+
+.conversion__value,
+.conversion__step > .value-empty {
+  grid-row: 3;
+  color: var(--color-text-strong);
+  font: var(--type-funnel-value);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.conversion__step > .value-empty {
+  color: var(--color-text-tertiary);
+}
+
+.conversion__share {
+  grid-row: 4;
+  min-height: 1lh;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Последняя ступень — понятная причина: подпись светлее, как в стратегии */
+.conversion__step--feedback .conversion__label {
+  color: var(--color-text-secondary);
+}
+
+.conversion__stop--cool { stop-color: var(--funnel-cool); }
+.conversion__stop--core { stop-color: var(--color-text-strong); }
+.conversion__stop--warm { stop-color: var(--funnel-warm); }
+
+.conversion__thread {
+  stroke: var(--color-text-strong);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 2px var(--color-text-strong)) drop-shadow(0 0 6px var(--funnel-cool)) drop-shadow(0 0 12px var(--funnel-warm));
 }

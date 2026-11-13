@@ -59,3 +59,16 @@ test('resize окна меняет плитку', () => {
   page.listeners.resize.listener();
   assert.deepEqual(page.writes, [['--ambient-size', '1280px 900px']]);
 });
+
+test('полоса шапки — только у прилипшей шапки: на месте шапка — часть панели рабочей области', async () => {
+  const page = fakePage();
+  const stuck = [];
+  page.header.toggleAttribute = (name, force) => stuck.push([name, force]);
+  alignHeaderAmbient(page.header, page.win);
+  assert.deepEqual(stuck.at(-1), ['data-stuck', false], 'на месте — без полосы');
+  page.box.top = 0;
+  page.listeners.scroll.listener();
+  assert.deepEqual(stuck.at(-1), ['data-stuck', true], 'прилипла — плотная полоса закрывает содержимое');
+  const shell = (await import('node:fs')).readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
+  assert.match(shell, /#header\[data-stuck\]::before \{\s*opacity: 1;/);
+});

@@ -24,6 +24,8 @@ export function alignHeaderAmbient(header, win = globalThis) {
     for (const [name, value] of Object.entries(next)) {
       if (written[name] !== value) header.style.setProperty(name, value);
     }
+    /* Прилипшая шапка получает плотную полосу: на месте она — часть панели рабочей области и своей полосы не рисует */
+    header.toggleAttribute?.('data-stuck', box.top <= 0);
     written = next;
   };
   const measure = () => {
