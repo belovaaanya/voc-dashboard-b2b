@@ -106,11 +106,24 @@ test('J-78 переключатель темы: два варианта, пом�
   assert.equal(store.has(THEME_KEY), false, 'тёмная — по умолчанию, запись снята');
 });
 
-test('J-69 кнопка — справа в строке шапки, последней', () => {
-  const header = read('site/js/shell/header.js');
+test('J-69 кнопка — справа в строке шапки, последней', async () => {
+  const { renderHeader } = await import('../site/js/shell/header.js');
+  const period = { from: '2026-05-01', to: '2026-05-31' };
+  const host = new FakeElement('div');
+  const context = {
+    channels: ['АБМ'], dimensions: [], state: { channel: 'АБМ', filters: {} }, period, label: (_d, k) => k, reference: {},
+    manifest: { period, generated_at: '2026-06-01T00:00:00Z' }, onChannelChange() {}, onPeriodChange() {}, onFilterChange() {},
+  };
+  const order = () => [...host.querySelector('.shell-head__bar').children].map((node) => node.attributes.class.split(' ').at(-1));
   /* J-75: перед темой может стоять «Обновить данные» десктопного приложения — тема всё равно последняя */
-  /* J-168: на странице ролей фильтров нет — строка фильтров добавляется условно, тема по-прежнему последняя */
-  assert.match(header, /if \(!slim\) \{\s*const filters = renderFilters\([^)]*\);\s*if \(filters\) bar\.append\(filters\);\s*\} else \{[\s\S]*?if \(osFilter\) bar\.append\(osFilter\);\s*\}\s*\/\*[^*]*\*\/\s*if \(!slim\) bar\.append\(settingsControl\(state, onCashbackChange\)\);\s*(?:\/\*[^*]*\*\/\s*)?const dataImport = dataImportControl\(\);\s*if \(dataImport\) bar\.append\(dataImport\);\s*\/\*[^*]*\*\/\s*bar\.append\(themeToggle\(\)\);/);
+  renderHeader(host, context);
+  assert.deepEqual(order().slice(-2), ['shell-head__settings', 'theme-toggle'], 'настройки — перед темой, тема последняя');
+  renderHeader(host, context);
+  assert.deepEqual(order().slice(-2), ['shell-head__settings', 'theme-toggle'], 'перерисовка вокруг оставленных настроек сохраняет порядок');
+  /* J-168: на странице ролей настроек нет — тема по-прежнему последняя */
+  renderHeader(host, { ...context, slim: true });
+  assert.equal(order().at(-1), 'theme-toggle');
+  assert.equal(host.querySelector('#settings-popover'), null);
   assert.match(read('site/css/shell.css'), /\.theme-toggle \{[^}]*margin-inline-start: auto;/);
 });
 
