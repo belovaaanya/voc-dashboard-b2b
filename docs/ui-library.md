@@ -36,7 +36,7 @@
 | шапка карточки: заголовок, период, табы, действия, метка AI | `setHead` / `createBlock` | `js/shell/block.js` | `shell.css` `.card__*` |
 | служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` | `shell.css` `.state*` |
 | пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния; пустая строка таблицы | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`; `look`: `quiet` — подпись третьего уровня в малом месте (портрет роли), `text` — строка текста в списке (вывод)), `stateText`, `emptyTableRow(columns, text, className)` | `js/components/status-panel.js` | `shell.css` `.state*` |
-| нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных» | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
+| нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных»; число карточки (`valueNode`, `pairNode`) без значения ставит его само | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
 
 ### Служебная строка
 
@@ -135,7 +135,7 @@
 | пусто в блоке | `conclusion.js`, `dynamics.js`, `digest.js` (`role-card__none`), `verbatim-table.js`, `main.js` — свой абзац; пустую строку таблицы собирали `verbatim-table.js` и `verbatim-cards.js` | `statusPanel`, `stateText`, `emptyTableRow` | `status-panel-copy` |
 | синхронизация боковой колонки | `main.js` и `verbatim-cards.js` сами ставили `side-toggle-host--collapsed` и `hidden` колонке | `sideToggle({ host, panel, hostClass, around })` | `side-toggle-host-copy` |
 | значение и дельта | `figureNode` (`metric__figure`) у плитки счётчика, итога, сегментов дайджеста и ролей рядом с `valueDelta` | `valueDelta`, вариант `wrap` — перенос дельты под число у плитки и итога | `value-delta-copy` |
-| нет значения | прочерк строкой в таблице детализации, в доле оценок дайджеста и в группе «Топ проблем» | `emptyValue` | `empty-value-copy` |
+| нет значения | прочерк строкой в таблице детализации, в доле оценок дайджеста, в группе «Топ проблем» и в числе карточек шапки, дайджеста и ролей | `emptyValue` | `empty-value-copy` |
 | подпись переключателя | подпись перед `segmented` в шапке (`channel-switch__label`), антидрайверах (`heatmap-mode__label`) и «Топ проблем» (`problem-order__label`) | вариант `caption` у `segmented` (`captionTone: 'secondary'` — подпись сортировки) | `segmented-caption-copy` |
 
 ### Оставлено намеренно

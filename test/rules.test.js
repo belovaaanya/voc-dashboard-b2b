@@ -344,7 +344,7 @@ const RULES = [
     forbidden: /append\((?:[^;]*?,)?\s*(?:element\(\s*['"`]span['"`][^;]*?|caption|label)\s*,\s*segmented\(|append\(\s*element\(\s*['"`]span['"`][^;]*?\)\s*,\s*\w*[Tt]abs\s*\)|(?<![\w-])(?:channel-switch|heatmap-mode|problem-order)__label(?![\w-])/,
     allow: {},
     bad: "wrap.append(caption, segmented({ label: 'Канал' })); control.append(element('span', 'problem-order__label', ORDER_LABEL), segmented({ label })); highlight.append(element('span', 'heatmap-mode__label', 'Цвет:'), tabs); field.append(element('span', 'os-switch__hint', 'ОС:'), osTabs);",
-    good: "return segmented({ label: 'Канал', caption: 'Канал', className: 'channel-switch', options, selected, onSelect }); toolbar.append(cutTabs, segmented({ label, options })); head.append(title, segmented({ label }));",
+    good: "return segmented({ label: 'Канал', caption: 'Канал', options, selected, onSelect }); toolbar.append(cutTabs, segmented({ label, options })); head.append(title, segmented({ label }));",
   },
   {
     id: 'h-scroll-style-copy',
