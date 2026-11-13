@@ -119,7 +119,9 @@ class LauncherTest(unittest.TestCase):
         (self.root / "data/voc-dashboard.xlsx").touch()
         shutil.copyfile(ROOT / "start.sh", self.root / "start.sh")
         self.trace = self.root / "trace"
-        self.env = {**os.environ, "VOC_START_TRACE": str(self.trace),
+        # GIT_* из pre-commit направили бы git песочницы в репозиторий проекта.
+        self.env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+                    "VOC_START_TRACE": str(self.trace),
                     "PATH": str(self.root / ".venv/bin") + os.pathsep + os.environ["PATH"],
                     "VOC_CHECK_EXIT": "0", "VOC_CONVERT_EXIT": "0", "VOC_NODE_EXIT": "0"}
         self.stub("python3", """case "$1" in
@@ -214,7 +216,7 @@ exit 0
     def test_hook_path_is_set_once_in_git_checkout(self):
         def git(*args):
             return subprocess.run(["git", "-C", str(self.root), *args],
-                                  capture_output=True, text=True, check=False)
+                                  capture_output=True, text=True, check=False, env=self.env)
         git("init", "-q")
         # Без .githooks/pre-commit хук не подключается.
         self.launch()

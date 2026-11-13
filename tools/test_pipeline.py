@@ -592,7 +592,6 @@ def section_program(sample: Path, workspace: Path, run: Run) -> None:
 
 def section_invariants(sample: Path, workspace: Path, run: Run) -> None:
     """Каждый инвариант молчит на корректной выгрузке и падает на намеренной поломке."""
-    base = vs.load(sample)
     print("\n== на корректной выгрузке молчат все ==")
     base = vs.load(sample)
     for code, check in cd.ALL_CHECKS.items():

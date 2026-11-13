@@ -13,8 +13,9 @@ on:
 permissions:
   contents: read
 
+# Ночной прогон — своя группа: иначе он вытеснил бы ждущий push в main вместе с его deploy.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' && 'nightly' || 'run' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

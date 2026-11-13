@@ -71,7 +71,7 @@ TRIGGERS = (
     ("release-site/", set()),
     ("*.md", set()),
     (".editorconfig", set()),
-    (".gitignore", set()),
+    (".gitignore", {APP}),
 )
 
 
@@ -130,9 +130,14 @@ def ensure_hooks() -> None:
     print("checks: подключён хук .githooks/pre-commit (core.hooksPath был пуст).")
 
 
+def without_git_env() -> dict[str, str]:
+    """Под pre-commit git передаёт GIT_DIR и GIT_INDEX_FILE: git песочницы теста писал бы в репозиторий."""
+    return {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+
+
 def run_one(check: Check) -> tuple[Check, int, float, str]:
     started = time.monotonic()
-    result = subprocess.run(check.command, cwd=ROOT, capture_output=True, text=True)
+    result = subprocess.run(check.command, cwd=ROOT, capture_output=True, text=True, env=without_git_env())
     return check, result.returncode, time.monotonic() - started, result.stdout + result.stderr
 
 
