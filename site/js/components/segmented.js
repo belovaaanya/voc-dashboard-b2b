@@ -38,6 +38,7 @@ function withCaption(group, { caption, captionTone, className }) {
 }
 
 /* Табы по образцу ARIA APG: в порядке Tab один выбранный таб, стрелки влево и вправо, Home и End сразу выбирают таб */
+/* `className` — у внешнего узла: у подписи с табами (`caption`), иначе у tablist */
 export function segmented({ label, options, selected, onSelect, size = 'sm', caption, captionTone, className }) {
   const group = element('div', ['segmented', size === 'lg' && 'segmented--lg', !caption && className].filter(Boolean).join(' '));
   group.setAttribute('role', 'tablist');
