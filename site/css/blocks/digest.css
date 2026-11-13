@@ -396,11 +396,17 @@
   height: var(--space-5);
 }
 
+/*
+  J-194: проблема · число жалоб · дельта — колонки одной сетки на весь список (subgrid): числа и дельты стоят столбцами,
+  прижаты вправо табличными цифрами, и короткая дельта («0») не сдвигает число своей строки
+*/
 .role-card__problems {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  /* Число и его дельта — 8 px, как раньше; до названия — 12 px (добавка — отступом названия) */
+  column-gap: var(--space-2);
   /* J-164, J-173: проблемы в несколько строк не слипаются — между ними шире, чем между строками одной */
-  gap: var(--space-4);
+  row-gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -408,21 +414,29 @@
 
 .role-card__problem {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-3);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
   color: var(--color-text-strong);
   font: var(--type-caption);
 }
 
 .role-card__problem-name {
+  padding-inline-end: var(--space-1);
   overflow-wrap: anywhere;
 }
 
-.role-card__problem-count {
-  display: inline-flex;
-  gap: var(--space-2);
-  align-items: baseline;
+/* Без subgrid (старый WebKit) строка держит свои три колонки: столбцы между строками не выровнены, но и не рассыпаются */
+@supports not (grid-template-columns: subgrid) {
+  .role-card__problem {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: var(--space-2);
+  }
+}
+
+.role-card__problem-count,
+.role-card__problem > .metric__lead {
+  justify-self: end;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

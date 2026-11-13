@@ -6,6 +6,7 @@
 import { EMPTY } from '../shell/block.js';
 import { segmented } from '../components/segmented.js';
 import { sparkline } from '../components/sparkline.js';
+import { chartDomain } from '../core/chart-geometry.js';
 import { buildDigest, buildRoles, buildTopic, defaultMonth, monthsOf } from '../core/digest.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -72,7 +73,11 @@ function weeklyNode(points, plan, { fill = false } = {}) {
   const band = plan ? { min: plan.min, max: plan.max } : null;
   /* J-165: у плитки роли под точками — даты начала недель, план — в подписи колонки */
   if (fill) {
-    wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, fill, label: vocText, band, axis: points.map(({ from }) => dayMonth(from)) }));
+    /*
+      J-194: шкала плитки роли — круглым шагом, как у графика динамики (chartDomain): по ряду от минимума до максимума
+      коридор плана занимал почти всю высоту и серой полосой становился фоном линии
+    */
+    wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, fill, label: vocText, band, domain: chartDomain(points, [], band), axis: points.map(({ from }) => dayMonth(from)) }));
     return wrap;
   }
   wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, label: vocText, band }),
@@ -319,9 +324,9 @@ function problemList(problems) {
   const list = element('ol', 'role-card__problems');
   for (const { name, count, delta } of problems) {
     const item = element('li', 'role-card__problem');
-    const value = element('span', 'role-card__problem-count');
-    value.append(element('span', null, formatCount(count)), roleLead(delta, delta !== null, { shape: DELTA_SHAPES.count, growth: GROWTH.bad }));
-    item.append(element('span', 'role-card__problem-name', name), value);
+    /* J-194: число жалоб и дельта — своими колонками общей сетки списка: короткая дельта («0») не сдвигает число */
+    item.append(element('span', 'role-card__problem-name', name), element('span', 'role-card__problem-count', formatCount(count)),
+      roleLead(delta, delta !== null, { shape: DELTA_SHAPES.count, growth: GROWTH.bad }));
     list.append(item);
   }
   return list;
