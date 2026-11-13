@@ -13,7 +13,7 @@ const rows = [
   rating({ voc_ccode: 'B', appeal_date: '2026-05-02', mark: 4, segment: 'КИБ', problem: 'Длинная формулировка проблемы, которая должна переноситься целиком' }),
 ];
 function context() {
-  return { rows, slice: rows, previousSlice: [], period: { from: '2026-05-01', to: '2026-05-31' },
+  return { analyst: true, rows, slice: rows, previousSlice: [], period: { from: '2026-05-01', to: '2026-05-31' },
     state: { channel: 'АБМ', filters: {}, focus: null }, label: (_, key) => key,
     verbatim: { status: 'ready', data: { items: { A: { client_comment: 'Первый отзыв' }, B: { client_comment: 'Другой отзыв' } } } } };
 }

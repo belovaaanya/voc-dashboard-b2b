@@ -107,6 +107,8 @@
 
 .delta--plain {
   color: var(--color-text-strong);
+  /* Число — величина, а не изменение: обычного веса, как соседние числа строки (аудит 13.11) */
+  font: var(--type-caption);
 }
 
 .delta--plain .delta__arrow {

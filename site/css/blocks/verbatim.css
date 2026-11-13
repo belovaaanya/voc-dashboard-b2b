@@ -191,12 +191,13 @@
 
 .problem-table__stack strong {
   color: var(--color-text-strong);
-  font: var(--type-caption-strong);
+  /* Аудит 13.11: числа строки — одного веса: жалобы и доля не жирнее урона, сегментов и шагов */
+  font: var(--type-caption);
 }
 
 .problem-table__was {
   color: var(--color-text-tertiary);
-  font: var(--type-axis);
+  font: var(--type-caption);
 }
 
 /* Скелет — те же строки со скрытым содержимым: высота совпадает с загруженной по построению */
@@ -454,6 +455,20 @@
   padding-block-end: var(--space-2);
 }
 
+/*
+  Левый край не затухает: там закреплённая колонка названий, маска погасила бы её. Продолжение слева видно по самой
+  колонке, справа — затуханием края hScroll
+*/
+.problem-table-scroll[data-fade-start='true'] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.problem-table-scroll[data-fade-start='true'][data-fade-end='true'] {
+  -webkit-mask-image: var(--h-scroll-mask-end);
+  mask-image: var(--h-scroll-mask-end);
+}
+
 .problem-table {
   width: max-content;
   min-width: 100%;
@@ -475,7 +490,8 @@
 
 .problem-table__head {
   color: var(--color-text-tertiary);
-  font: var(--type-axis);
+  /* Аудит 13.11: шапка таблицы — подпись, а не ось графика: роль --type-caption, как у остальных таблиц */
+  font: var(--type-caption);
 }
 
 /* Первая колонка — подпись проблемы: прилипает при прокрутке, текст переносится по словам */
@@ -502,6 +518,15 @@
   font: var(--type-caption);
   text-align: start;
   cursor: pointer;
+}
+
+/* Аудит 13.11: строки одной высоты — название не длиннее двух строк, полное — в подсказке */
+.problem-table__name-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 /* Выбранная проблема — жирнее и подложкой строки, а не только цветом (D-26) */
