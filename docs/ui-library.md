@@ -84,7 +84,7 @@
 
 | Класс | Что |
 | --- | --- |
-| `:focus-visible` (глобально) | кольцо фокуса `--focus-ring`; блок его не повторяет и не гасит |
+| `:focus-visible` (глобально) | кольцо фокуса `--focus-ring`; блок его не повторяет и не гасит, а меняет только `outline-offset` и `outline-color` |
 | `.glass` | стекло всплывающих окон и подсказок (`R-50`) |
 | `.control-popover`, `--end` | окно контрола: поверхность, заголовок, опции; `--end` — по правому краю якоря |
 | `.visually-hidden` | текст только для screen reader |
@@ -105,7 +105,7 @@
 
 | Копия | Где была | Стало | Правило |
 | --- | --- | --- | --- |
-| моноширинные цифры | свои `font-variant-numeric` в `distribution.css`, `metrics.css`, `verbatim.css`, `digest.css`, `sparkline.css` | глобальное правило `shell.css` | `tabular-nums-copy` |
+| моноширинные цифры | свои `font-variant-numeric` в `distribution.css`, `metrics.css`, `verbatim.css`, `digest.css`, `sparkline.css` | глобальное правило `shell.css` | `tabular-nums-copy`, в JS — `tabular-nums-script` |
 | кольцо фокуса | `verbatim.css` (строка «Топ проблем», лента), `insights.css` (кнопка справки), `antidrivers.css` (кнопка строки heatmap — оставлен только сдвиг внутрь) | глобальное `:focus-visible` | `focus-ring-copy`; погасить кольцо — `focus-ring-off` |
 | мёртвые стили | `.summary-note--source`, `.summary-unavailable`, `.digest-segment__note`, `.tone--muted`, `.verbatim-card__head > .tag` — классы никто не ставит | удалены | — |
 | подзаголовок дайджеста | `.digest-subhead` повторял `.digest-headline` | одно правило | — |

@@ -37,8 +37,6 @@ function declaredNames(list) {
 const COUNTED_NOUN = 'оцен|звёзд|звезд|отзыв|комментари|дн(?:ей|я)(?![а-яё])|день|клиент|упоминани|жалоб|строк|проблем|событи|инцидент|операци';
 const COLOUR = /#[0-9a-fA-F]{3,8}(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/;
 const STYLE_FILES = ['site/**/*.css', 'site/*.html'];
-/* Страница архитектуры берёт только tokens.css: глобальных правил shell.css на ней нет */
-const SHELL_LESS_PAGE = 'site/architecture.html';
 
 const RULES = [
   {
@@ -120,30 +118,40 @@ const RULES = [
     id: 'tabular-nums-copy',
     doc: 'docs/ui-library.md#общие-классы-каркаса',
     files: STYLE_FILES,
-    except: ['site/css/shell.css', SHELL_LESS_PAGE],
+    except: ['site/css/shell.css'],
     text: 'css',
-    forbidden: /(?<![\w-])font-variant-numeric\s*:/,
+    forbidden: /(?<![\w-])font-variant-numeric\s*:|(?<![\w-])font-variant\s*:[^;{}]*tabular-nums|(?<![\w-])font-feature-settings\s*:[^;{}]*tnum/,
     allow: {},
-    bad: '.digest-table td { font-variant-numeric: tabular-nums; }',
-    good: '.digest-table td { font: var(--type-caption); text-align: end; }',
+    bad: '.digest-table td { font-variant-numeric: tabular-nums; } .a { font-variant: small-caps tabular-nums; } .b { font-feature-settings: "tnum" 1; }',
+    good: '.digest-table td { font: var(--type-caption); text-align: end; } .a { font-variant: small-caps; } .b { font-feature-settings: "ss01"; }',
+  },
+  {
+    id: 'tabular-nums-script',
+    doc: 'docs/ui-library.md#общие-классы-каркаса',
+    files: ['site/js/**/*.js'],
+    text: 'code',
+    forbidden: /\bfont(?:VariantNumeric|FeatureSettings)\b|['"`]font-(?:variant-numeric|feature-settings)['"`]|font-variant[^'"`;]*tabular-nums/,
+    allow: {},
+    bad: "cell.style.fontVariantNumeric = 'tabular-nums'; row.style.setProperty('font-variant-numeric', 'tabular-nums');",
+    good: "cell.style.textAlign = 'end'; cell.className = 'digest-table__value';",
   },
   {
     id: 'focus-ring-copy',
     doc: 'docs/ui-library.md#общие-классы-каркаса',
     files: STYLE_FILES,
-    except: ['site/css/shell.css', SHELL_LESS_PAGE],
+    except: ['site/css/shell.css'],
     text: 'css',
-    forbidden: /(?<![\w-])outline(?:-width)?\s*:[^;{}]*var\(--focus-ring\)/,
+    forbidden: /(?<![\w-])outline(?:-width|-style)?\s*:(?!\s*(?:none|0(?:px)?)\s*(?:!important\s*)?(?:;|}|$))/,
     allow: {},
-    bad: '.verbatim-feed__item:focus-visible { outline: var(--focus-ring) solid var(--color-text-strong); outline-offset: 2px; }',
-    good: '.cell:focus-visible { box-shadow: 0 0 0 var(--focus-ring) var(--cell-ring); } .pick:focus-visible { outline-offset: -2px; }',
+    bad: '.verbatim-feed__item:focus-visible { outline: var(--focus-ring) solid var(--color-text-strong); } .a:focus-visible { outline: 2px solid var(--color-text-strong); } .b:focus-visible { outline-width: 3px; }',
+    good: '.cell:focus-visible { box-shadow: 0 0 0 var(--focus-ring) var(--cell-ring); } .pick:focus-visible { outline-offset: -2px; } .bad:focus-visible { outline-color: var(--color-negative-ink); } svg .node { outline: none; }',
   },
   {
     id: 'focus-ring-off',
     doc: 'docs/ui-library.md#общие-классы-каркаса',
     files: STYLE_FILES,
     text: 'css',
-    forbidden: /:focus-visible[^{}]*\{[^}]*?(?<![\w-])outline\s*:\s*(?:none|0)(?![\w.-])/,
+    forbidden: /:focus(?:-visible)?(?![\w-])[^{}]*\{[^}]*?(?<![\w-])outline(?:-width|-style)?\s*:\s*(?:none|0(?:px)?)(?![\w.-])/,
     allow: {
       'site/css/blocks/conclusion.css': [1, 'строка вывода: фокус — рамка и подложка строки, как наведение (visual-style §7)'],
       'site/css/blocks/distribution.css': [1, 'строка распределения: фокус — рамка и подложка строки, как наведение (visual-style §7)'],
@@ -151,8 +159,8 @@ const RULES = [
       'site/css/blocks/dynamics.css': [2, 'точка графика и ручка таймлайна — SVG: фокус — обводка `stroke`, кольцо вокруг рамки элемента не совпадает с фигурой'],
       'site/css/blocks/verbatim.css': [1, 'поле поиска «Топ проблем»: фокус только рамкой — сводится в общий стиль searchField (ui-library — Осталось свести)'],
     },
-    bad: '.verbatim-search__input:focus-visible { border-color: var(--color-border-strong); outline: none; }',
-    good: '.x:focus-visible { border-color: var(--color-border-strong); } .y:hover { outline: none; } .z:focus-visible { outline-offset: 0; }',
+    bad: '.verbatim-search__input:focus-visible { border-color: var(--color-border-strong); outline: none; } .a:focus { outline: 0; } .b:focus-visible { outline-width: 0; } .c:focus-visible { outline-style: none; }',
+    good: '.x:focus-visible { border-color: var(--color-border-strong); } .y:hover { outline: none; } .z:focus-visible { outline-offset: 0; } .w:focus-within { outline-color: red; }',
   },
   {
     id: 'plural',
