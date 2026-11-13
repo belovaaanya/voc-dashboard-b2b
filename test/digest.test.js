@@ -97,6 +97,22 @@ test('«iOS / Android» SHOULD plot from the first month with ratings: month axi
   assert.equal(ios.querySelectorAll('.sparkline-labels__value--below').length, 0);
 });
 
+test('segment and role lines SHOULD start at the first week with ratings', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { digestRole, digestSegment } = await import('../site/js/blocks/digest.js');
+  const rows = ['2026-05-12', '2026-05-20', '2026-05-26'].map((date) => fact(date, 5, { role: 'Предприниматель' }));
+  const context = { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
+  const ticks = (block) => block.element.querySelectorAll('.sparkline-labels__tick').map((node) => node.textContent);
+  const segment = createBlock({ title: 'Сегмент' });
+  digestSegment(0)(segment, context);
+  assert.deepEqual(ticks(segment), ['11.05', '18.05', '25.05'], 'недели 27.04 и 04.05 без оценок — не часть линии');
+  const role = createBlock({ title: 'Роль' });
+  digestRole(0)(role, context);
+  assert.deepEqual(ticks(role), ['11.05', '18.05', '25.05']);
+});
+
 test('mobile segment SHOULD show marks 5…1 when ratings are below the «Мало оценок» threshold', () => {
   const rows = [fact('2026-05-05', 5, { segment: 'КИБ' }), fact('2026-05-06', 2, { segment: 'КИБ' })];
   const mobile = buildDigest({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
