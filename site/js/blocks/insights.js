@@ -36,7 +36,7 @@ import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTim
 import { CRITICAL } from '../core/insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../core/plan.js';
 import { roundDelta, roundFrequency, roundShare, roundVoc } from '../core/round.js';
-import { DIMENSION_CAPTION } from '../core/dimensions.js';
+import { DIMENSION_CAPTION, osName } from '../core/dimensions.js';
 import { calendarEventsOf, eventSelectionContext, hasFilters, historyOf } from '../state/event-analysis.js';
 
 const NBSP = ' ';
@@ -50,6 +50,8 @@ const feedStatus = new WeakMap();
 /* Запрос поиска — у своего блока, как выбор типов: перерисовка его не сбрасывает */
 const searchQueries = new WeakMap();
 const DAY_FORMS = ['день', 'дня', 'дней'];
+/* Часть строки события, которая не рвётся: «1 234 оценки», «началась до периода» */
+const SHORT_PART = 24;
 const daysCaption = (count) => `${formatCount(count)}${NBSP}${plural(count, DAY_FORMS)}`;
 /* Порог задержки релиза словами: «3 дня» */
 function releaseLag() {
@@ -82,13 +84,18 @@ const NEW_SLICE_CAPTION = { trigger: 'Новый триггер', role: 'Нов�
 /* Подпись разреза пропажи данных: весь срез — как у снижения VOC, версия — ключом «iOS 15.1.1» */
 const LOSS_CAPTION = { ...DIMENSION_CAPTION, role: 'Роль', app_version: 'Версия' };
 
+/* Ревью 13.11: «iOS» и «Android» понятны без подписи «ОС:» — у остальных разрезов подпись остаётся */
+function sliceCaption(dimension, name) {
+  return dimension === 'os' ? name : `${DIMENSION_CAPTION[dimension]}: ${name}`;
+}
+
 /** Аномалия или серия словами (R-27, R-43, R-44); состав строки — `docs/blocks-insights.md`. */
 export function insightText(insight, { label, state }) {
   const isVoc = insight.metric === VOC_METRIC;
   const { label: title, color } = eventType(insight);
   const slice = insight.dimension === 'channel'
     ? (hasFilters(state.filters) ? 'Весь срез' : 'Канал целиком')
-    : `${DIMENSION_CAPTION[insight.dimension]}: ${label(insight.dimension, insight.key)}`;
+    : sliceCaption(insight.dimension, label(insight.dimension, insight.key));
 
   const notes = [];
   /* Серия ниже плана уже названа тегом: вторая строка число дней не повторяет */
@@ -139,7 +146,7 @@ function channelEventText(event, context) {
   const scope = event.channel === null ? ['все каналы'] : [];
   const parts = event.kind === ROLLOUT_EVENT
     ? [event.feature ?? 'Фича без названия', ...(Number.isFinite(event.users) ? [`${formatCount(event.users)}${NBSP}${plural(event.users, ['пин', 'пина', 'пинов'])}`] : []),
-      ...(event.app_version ? [`Версия ${event.app_version}`] : []), ...(event.os ? [`ОС: ${event.os}`] : []), ...scope]
+      ...(event.app_version ? [`Версия ${event.app_version}`] : []), ...(event.os ? [osName(event.os)] : []), ...scope]
     : [effectCaption(event.effect),
       `Канал аварии: ${event.channel ?? 'все каналы'}${event.channel && context?.state?.channel && event.channel !== context.state.channel ? ' (другой канал)' : ''}`,
       ...(event.product ? [`Продукт: ${event.product}`] : []), ...(event.description ? [event.description] : [])];
@@ -187,7 +194,8 @@ function dataLossText(event, context) {
   const date = event.streak > 1 ? formatDayRange(event.from, event.date) : formatDate(event.date);
   const slice = event.dimension === 'channel'
     ? (hasFilters(context.state?.filters) ? 'Весь срез' : 'Канал целиком')
-    : `${LOSS_CAPTION[event.dimension]}: ${event.dimension === 'app_version' || event.dimension === 'os' ? event.key : context.label(event.dimension, event.key)}`;
+    : event.dimension === 'os' ? event.key
+      : `${LOSS_CAPTION[event.dimension]}: ${event.dimension === 'app_version' ? event.key : context.label(event.dimension, event.key)}`;
   const before = formatNumber(Math.round(event.before));
   const after = event.full ? 'нет оценок' : `${formatNumber(Math.round(event.after))} в день`;
   const parts = [slice, `было ≈${before} в день, стало ${after}`, ...(event.startsBeforePeriod ? ['началась до периода'] : []), ...(event.ongoing ? ['продолжается'] : [])];
@@ -309,8 +317,16 @@ function eventRow(block, context, event, index) {
   const type = element('span', 'insight-row__type');
   type.append(tag(text.title, text.color));
   headline.append(element('span', 'insight-row__date', text.date), type);
+  /*
+    Ревью 13.11: у всех строк одна структура — текст слева, VOC справа в своей колонке. Части строки после первой
+    («103 оценки», «началась до периода») не рвутся: переносится только длинное имя разреза
+  */
   const detail = element('span', 'insight-row__detail');
-  detail.append(element('span', 'insight-row__slice', text.detail));
+  const [lead, ...rest] = text.detail.split(' · ');
+  const slice = element('span', 'insight-row__slice', lead);
+  /* Неразрывны только короткие части (число оценок, «началась до периода»); описание аварии переносится как текст */
+  for (const part of rest) slice.append(' ', part.length <= SHORT_PART ? element('span', 'insight-row__part', `· ${part}`) : `· ${part}`);
+  detail.append(slice);
   if (text.value !== null) {
     const value = element('span', 'insight-row__value', text.value);
     value.title = text.value === 'VOC —'

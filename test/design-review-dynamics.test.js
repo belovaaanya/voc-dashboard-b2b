@@ -1,0 +1,91 @@
+/** Ревью дизайнера 13.11: шапка «Динамики VOC» без дублей и одна структура строк ленты событий. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installFakeDocument, readableText } from './fake-dom.js';
+import { rating } from './helpers/ratings.js';
+import { createLabels } from '../site/js/core/labels.js';
+import { customPeriod } from '../site/js/core/period.js';
+import { DIMENSIONS } from '../site/js/core/dimensions.js';
+import { createSelector } from '../site/js/state/selection.js';
+
+installFakeDocument();
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+globalThis.requestAnimationFrame ??= () => 0;
+globalThis.cancelAnimationFrame ??= () => {};
+const { createBlock } = await import('../site/js/shell/block.js');
+const { renderDynamics } = await import('../site/js/blocks/dynamics.js');
+const { renderInsights, eventText } = await import('../site/js/blocks/insights.js');
+
+const reference = { operations: { АБМ: { A: { kp: 'D1' } } } };
+const rows = Array.from({ length: 60 }, (_, day) => rating({ appeal_date: `2026-${day < 31 ? '04' : '05'}-${String((day % 31) + 1).padStart(2, '0')}`, operations: ['A'] }));
+
+function context(periodControl = null) {
+  const period = customPeriod('2026-05-01', '2026-05-20');
+  const state = { channel: 'АБМ', filters: {} };
+  const select = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference });
+  return { rows, state, period, reference, select, label: createLabels(reference), slice: select().rows,
+    previousSlice: select().previous, previousPeriod: select().previousPeriod, setState() {}, plans: null, periodControl };
+}
+
+test('ревью 13.11: название графика не повторяет заголовок группы, а режим и число оценок — в шапке рядом с масштабом', () => {
+  const block = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
+  renderDynamics(block, context());
+  const title = block.element.querySelector('.card__title');
+  assert.match(title.attributes.class, /visually-hidden/, 'в сетке название видит только screen reader');
+  assert.equal(readableText(title), 'Динамика VOC');
+  const tools = block.element.querySelector('.card__tools');
+  assert.ok(tools.querySelector('.chart-legend__lead'), 'переключатель «Средний VOC / Урон» — в шапке');
+  assert.match(readableText(tools.querySelector('.chart-legend__count')), /^Оценки: /);
+  assert.equal(block.element.querySelector('.chart-legend .chart-legend__lead'), null, 'в строке легенды его больше нет');
+  assert.equal(readableText(block.element.querySelector('.chart-timeline__caption')), 'Вся история', 'даты — в периоде шапки группы, не над полосой');
+  assert.equal(block.element.querySelector('.chart-timeline__reset').hidden, true, 'общий период — возвращать нечего');
+
+  /* Развёрнутая карточка — слой поверх страницы; слой в fake DOM не нужен, проверяется только шапка */
+  const expanded = { ...block, isExpanded: () => true, setExpanded() {} };
+  renderDynamics(expanded, context({ local: true, shared: true }));
+  assert.doesNotMatch(block.element.querySelector('.card__title').attributes.class, /visually-hidden/, 'развёрнутая карточка называет себя');
+  assert.equal(block.element.querySelector('.chart-timeline__reset').hidden, false);
+  assert.ok(block.element.querySelector('.card__tools').querySelector('.card__period'), 'шапка группы закрыта слоем — период подписан в своей шапке');
+});
+
+test('ревью 13.11: строка ленты — имя разреза отдельно, части после него не рвутся, разрез ОС без «ОС:»', () => {
+  const event = { kind: 'anomaly', calendar: true, metric: 'voc', dimension: 'os', key: 'iOS', date: '2026-05-21', ratings: 171,
+    value: 4.71, dayVoc: 4.71, delta: -0.2, windowValues: 10, planStatus: 'below', severity: 'critical', streak: 1, direction: 'below' };
+  const text = eventText(event, { label: (dimension, key) => key, state: { filters: {} } });
+  assert.match(text.detail, /^iOS · 171 оценка$/);
+  assert.doesNotMatch(text.sentence, /ОС:/);
+  const trigger = eventText({ ...event, dimension: 'trigger', key: 'Экспорт выписки из раздела', ratings: 103 }, { label: (dimension, key) => key, state: { filters: {} } });
+  assert.match(trigger.detail, /^Триггер: Экспорт выписки из раздела · 103 оценки$/, 'positive control: у других разрезов подпись остаётся');
+});
+
+test('ревью 13.11: в ленте у строки с VOC текст и VOC — две колонки, «· N оценок» — неразрывная часть', () => {
+  const day = (appeal_date, count, mark) => Array.from({ length: count }, () => rating({ appeal_date, mark, operations: ['Экспорт выписки из раздела'] }));
+  const source = [...['2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30', '2026-05-01', '2026-05-04'].flatMap((date) => day(date, 41, 5)), ...day('2026-05-05', 20, 2)];
+  const period = { from: '2026-05-01', to: '2026-05-05' };
+  const state = { channel: 'АБМ', filters: {}, days: [], focus: null };
+  const select = createSelector({ rows: source, state, period, dimensions: DIMENSIONS, reference: {} });
+  const block = createBlock({ id: 'insights', title: 'Календарь событий' });
+  renderInsights(block, { rows: source, state, period, reference: {}, select, slice: select().rows, label: (dimension, key) => key, minimumEventRatings: 0, setState() {} });
+  const row = block.element.querySelectorAll('.insight-row').find((node) => node.querySelector('.insight-row__value'));
+  assert.ok(row, 'есть строка снижения с VOC');
+  const detail = row.querySelector('.insight-row__detail');
+  assert.deepEqual([...detail.children].map((node) => node.attributes.class), ['insight-row__slice', 'insight-row__value']);
+  const parts = row.querySelectorAll('.insight-row__part').map(readableText);
+  assert.ok(parts.some((part) => /^· \d+\s(оценк|оценок)/.test(part)), parts.join(' / '));
+});
+
+test('ревью 13.11: раскатка пишет ОС без «ОС:», длинное описание аварии переносится, а не держится одной строкой', () => {
+  const rollout = eventText({ kind: 'rollout', date: '2026-05-08', users: 40, channel: 'АБМ', feature: 'Новый экран', os: 'and' }, {});
+  assert.equal(rollout.detail, 'Новый экран · 40\u00a0пинов · Android');
+  const description = 'Сбой отправки платежей в мобильном приложении у части клиентов малого бизнеса';
+  const source = [rating({ appeal_date: '2026-05-05' })];
+  const period = { from: '2026-05-01', to: '2026-05-05' };
+  const state = { channel: 'АБМ', filters: {}, days: [], focus: null };
+  const select = createSelector({ rows: source, state, period, dimensions: DIMENSIONS, reference: {} });
+  const block = createBlock({ id: 'insights', title: 'Календарь событий' });
+  const incidents = [{ channel: 'АБМ', date: '2026-05-04', effect: 0.1, description }];
+  renderInsights(block, { rows: source, state, period, reference: { incidents }, select, slice: select().rows, label: (dimension, key) => key, minimumEventRatings: 0, setState() {} });
+  const parts = block.element.querySelectorAll('.insight-row__part').map(readableText);
+  assert.ok(parts.every((part) => !part.includes('Сбой')), parts.join(' / '));
+  assert.ok(parts.some((part) => /Затронуто/.test(part) === false), 'positive control: короткие части неразрывны');
+});
