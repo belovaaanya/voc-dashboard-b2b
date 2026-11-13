@@ -29,7 +29,8 @@ test('J-87 плитка: строки в порядке референса — �
   let content;
   const block = { setHead() {}, setState() { throw new Error('state'); }, setContent(node) { content = node; } };
   const slice = [...day('2026-05-01', 3), ...day('2026-05-02', 3), ...day('2026-05-03', 5), ...day('2026-05-04', 4)];
-  renderPlanDays(block, { slice, state: { channel: 'АБМ' }, reference: { plan: PLANS } });
+  /* Дни плана — в разделе «Для аналитика» за неполный месяц; на главной на их месте всегда конверсия */
+  renderPlanDays(block, { slice, state: { channel: 'АБМ' }, reference: { plan: PLANS }, analyst: true });
   const [legend, slot] = content.children;
   const [ring] = slot.children;
   assert.deepEqual([...legend.children].map((item) => [item.children[1].textContent, item.children[2].textContent]), [['Ниже плана', '2'], ['Выше плана', '1'], ['В плане', '1']]);
