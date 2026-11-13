@@ -35,6 +35,7 @@ import { segmented } from '../components/segmented.js';
 import { pagingButtons } from '../components/paging.js';
 import { hScroll, scrollEdges } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
+import { heatCell } from '../components/heat-cell.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { statusPanel } from '../components/status-panel.js';
 import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
@@ -342,14 +343,10 @@ function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, vi
   const interval = formatInterval(column);
   const facts = elementCellFacts(highlightOf(context), cell, highlight);
   const tone = isBlankCell(heatmap, cell) ? 'empty' : highlight.tone;
-  const node = element('button', tone ? `heatmap-cell tone-pill heatmap-cell--${tone}` : 'heatmap-cell tone-pill');
-  node.type = 'button';
-  if (highlight.muted) node.classList.add('heatmap-cell--muted');
-  if (highlight.tone) node.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
   /* Интервал без оценок — общий прочерк «нет значения» (emptyValue); имя ячейки для screen reader — у кнопки */
   const value = element('span', 'heatmap-cell__value', cell.voc === null ? null : facts.value);
   if (cell.voc === null) value.append(emptyValue());
-  node.append(value);
+  const node = heatCell({ tag: 'button', tone, muted: highlight.muted, strength: highlight.tone ? highlight.strength : null, content: value });
   const pick = pickOf(row.key, column);
   const picked = samePick(context.state.driver, pick);
   node.setAttribute('aria-pressed', String(picked));

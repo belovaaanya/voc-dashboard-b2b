@@ -73,6 +73,7 @@
 | ключ серии, подсветки | `legendItem`, `legendList` | `js/components/legend.js` | `legend.css` |
 | тренд в строке или карточке | `sparkline` | `js/components/sparkline.js` | `sparkline.css` |
 | доля кругом | `sharePie` | `js/components/share-pie.js` | `share-pie.css` |
+| значение по силе — ячейка тепловой карты | `heatCell({ tone, muted, strength, tag, className, content })`: pill тона, сила — свечением, `muted` — только рамка, `tag: 'button'` — выбираемая ячейка | `js/components/heat-cell.js` | `heat-cell.css` |
 
 ### Графики, прокрутка, подсказки
 
@@ -125,13 +126,13 @@
 | «Показать ещё» / «Скрыть» | вид кнопки повторён в `antidrivers.css` (`.heatmap-more`) и `verbatim.css` (`.verbatim-detail__more`), высота — отдельным правилом в `shell.css` | `paging.css` | `paging-label-copy`, `paging-style-copy` |
 | подсказка на графике | `.chart-tooltip` (`dynamics.css`) и `.heatmap-tooltip` (`antidrivers.css`) — одно окно двумя копиями; `--tooltip-x/y` и отражение влево ставили `dynamics.js`, `antidrivers.js`, `chart-timeline.js` каждый сам; подсказка таймлайна у правого края уходила за сцену | `chartTooltip`, `chart-tooltip.css`; подсказка таймлайна отражается влево, как у графика | `chart-tooltip-copy`, `chart-tooltip-style-copy` |
 | окно контрола | `div.control-popover.glass > h2` собирали руками справка календаря, «Как считается», импорт, настройки шапки, `filterPopover`, `periodPicker`; выравнивание правым краем повторено в `insights.css` и `shell.css` | `popoverPanel`, модификатор `--end` | `popover-panel-copy` |
+| ячейка тепловой карты | кнопку ячейки антидрайверов, `heatPill` дайджеста и шаг «Топ проблем» каждый собирал сам: классы `heatmap-cell tone-pill`, тон и `--heat-strength`; стили лежали в `antidrivers.css`, указатель-рука стоял и на пилюлях, которые не нажимаются | `heatCell`, `heat-cell.css`; рука — только у кнопки | `heat-cell-copy`, `component-style-in-block` |
 | стили компонента в блоке | `hoverTooltip` — в `conclusion.css`, `chartTimeline` — в `dynamics.css`, `.delta--no-arrow` — в `verbatim.css` | `hover-tooltip.css`, `chart-timeline.css`, `indicators.css` | `component-style-in-block` |
 
 ### Осталось свести
 
 | Семейство | Копии | Как свести |
 | --- | --- | --- |
-| ячейка heatmap | `heatPill` дайджеста копирует ячейку антидрайверов и её стили | общий компонент ячейки тона |
 | ключ легенды | `.plan-days__swatch` рисует точку сам (`C-05`) | `legendItem` |
 | значение и дельта | `figureNode` дайджеста и ролей рядом с `valueDelta` | `valueDelta` |
 | горизонтальная прокрутка | `.heatmap-scroll` = `.problem-table-scroll`; синхронизация краёв повторена в `antidrivers.js` | всё в `hScroll` |

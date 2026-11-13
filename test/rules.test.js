@@ -40,7 +40,7 @@ const STYLE_FILES = ['site/**/*.css', 'site/*.html'];
 /* Страница архитектуры берёт только tokens.css: глобальных цифр и кольца shell.css на ней нет, свои — не копия */
 const SHELL_LESS_PAGE = 'site/architecture.html';
 /* Корни классов компонентов из css/components/: правило с таким корнем в стилях блока — копия или перекрытие компонента */
-const COMPONENT_CLASSES = 'summary-tooltip|chart-tooltip|chart-timeline|delta|value-delta|value-empty|focus-chip|paging-button|search-field|hover-row|notice-bar|segmented|legend-item|legend-list|sparkline|sparkline-labels|share-pie|copy-button|trigger-choices|badge|tag|status-dot|tone|tone-pill|side-toggle|h-scroll';
+const COMPONENT_CLASSES = 'summary-tooltip|chart-tooltip|chart-timeline|heatmap-cell|delta|value-delta|value-empty|focus-chip|paging-button|search-field|hover-row|notice-bar|segmented|legend-item|legend-list|sparkline|sparkline-labels|share-pie|copy-button|trigger-choices|badge|tag|status-dot|tone|tone-pill|side-toggle|h-scroll';
 
 const RULES = [
   {
@@ -269,6 +269,19 @@ const RULES = [
     },
     bad: "const panel = element('div', 'control-popover glass data-import'); panel.append(element('h2', 'control-popover__title', 'Обновить данные')); element('div', 'x control-popover--end');",
     good: "const panel = popoverPanel({ id, title: 'Период', className: 'control-popover--period', align: 'end' }); document.querySelector('.control-popover:not([hidden])'); panel.append(element('div', 'control-popover__actions'));",
+  },
+  {
+    id: 'heat-cell-copy',
+    doc: 'docs/ui-library.md#индикаторы',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/heat-cell.js'],
+    text: 'code',
+    forbidden: /(?<![\w.\/-])heatmap-cell(?:--[\w-]+)?(?![\w.-])|['"`]--heat-strength['"`]/,
+    allow: {
+      'site/js/blocks/antidrivers.js': [1, 'после прокрутки карта узнаёт ячейку в фокусе по классу — чтение, не сборка'],
+    },
+    bad: "const pill = element('span', 'heatmap-cell tone-pill heatmap-cell--bad digest-pill'); pill.style.setProperty('--heat-strength', '40%');",
+    good: "const pill = heatCell({ tone: 'bad', strength: 0.4, className: 'digest-pill', content: element('span', 'heatmap-cell__value', text) }); table.querySelector('.heatmap-cell');",
   },
   {
     id: 'chart-tooltip-copy',
