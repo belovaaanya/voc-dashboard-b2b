@@ -9,8 +9,6 @@
   --feed-width: calc(var(--rail-width) - 2 * var(--card-padding));
   --feed-gap: calc(var(--gap-section) + 2 * var(--card-padding));
   position: relative;
-  --side-toggle-at: calc(100% - var(--feed-width) - var(--feed-gap) / 2);
-  --side-toggle-reserve: calc(var(--space-10) * 2 + var(--space-4));
   /* J-146: линия между таблицей и лентой — посередине зазора, как у календаря событий */
   background-image: linear-gradient(var(--color-card-border), var(--color-card-border));
   background-repeat: no-repeat;
@@ -27,7 +25,7 @@
 /* J-136: лента скрыта — таблица забирает её место */
 .verbatim-problems--no-feed {
   grid-template-columns: minmax(0, 1fr);
-  /* Свёрнутая лента — кнопка «Отзывы» у правого края (J-148): линия — у левого края полосы под неё */
+  /* Свёрнутая лента — полоса с кнопкой «Отзывы» у правого края (J-148): линия — левее круга, не через него */
   background-position: calc(100% - var(--side-toggle-reserve) + var(--space-4)) 0;
 }
 
@@ -37,18 +35,36 @@
   display: none;
 }
 
-/* Узкий блок — лента под таблицей, а не рядом */
-@container verbatim-problems (max-width: 1100px) {
+/* Узкий блок — лента под таблицей; на ширине страницы 1200 (D-29) она ещё рядом, как календарь событий выше */
+@container verbatim-problems (max-width: 960px) {
   .verbatim-problems {
     grid-template-columns: minmax(0, 1fr);
     background-image: none;
   }
 
-  /* Лента под таблицей: кнопка — обычной строкой перед ней, без линии раздела */
+  /* Лента под таблицей: кнопка — строкой над ней, подпись свёрнутой ленты — слева от круга */
   .verbatim-problems > .side-toggle {
     position: static;
+    order: 1;
+    width: auto;
+    flex-direction: row-reverse;
     justify-self: end;
-    transform: none;
+  }
+
+  .verbatim-problems > .side-toggle .side-toggle__label {
+    writing-mode: horizontal-tb;
+  }
+
+  .verbatim-problems__feed {
+    order: 2;
+  }
+
+  .verbatim-problems__feed > .verbatim-feed {
+    inset-block-start: 0;
+  }
+
+  .side-toggle-host--collapsed.verbatim-problems {
+    padding-inline-end: 0;
   }
 
   .verbatim-problems__feed {
@@ -67,6 +83,8 @@
 .verbatim-problems__feed > .verbatim-feed {
   position: absolute;
   inset: 0;
+  /* Верхняя строка колонки — под кнопку ленты: прокрученные комментарии не проходят под ней */
+  inset-block-start: calc(var(--control-height) + var(--space-3));
   overflow-y: auto;
 }
 
