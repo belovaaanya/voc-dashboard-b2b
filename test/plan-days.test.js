@@ -120,6 +120,7 @@ test('J-198 строки плитки — столбиком: точка, под
   assert.match(ring, /width:\s*100%/, 'кольцо во всю ячейку');
   assert.match(caption, /white-space:\s*nowrap/, 'подпись не переносится');
   assert.match(count, /justify-self:\s*end/, 'число прижато вправо');
-  assert.match(count, /tabular-nums/, 'цифры одной ширины');
+  const shell = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
+  assert.match(shell, /font-variant-numeric:\s*tabular-nums !important/, 'цифры одной ширины — глобальным правилом каркаса (tabular-nums-copy)');
   assert.doesNotMatch(count, /--type-value/, 'число не крупным кеглем значения');
 });

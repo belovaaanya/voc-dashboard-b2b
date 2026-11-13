@@ -236,7 +236,6 @@
   justify-self: end;
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
-  font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
@@ -503,7 +502,6 @@
   grid-row: 3;
   color: var(--color-text-strong);
   font: var(--type-funnel-value);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -516,7 +514,6 @@
   min-height: 1lh;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 

@@ -33,7 +33,7 @@ function assertFigmaComposition(source, css) {
   assert.match(source, /PROBLEM_PAGE = 10/);
   assert.match(source, /FEED_PAGE = 20/);
   assert.match(source, /element\('table', 'problem-table'\)/);
-  assert.match(css, /\.problem-table__name:focus-visible/);
+  assert.doesNotMatch(css, /\.problem-table__name:focus-visible[^}]*outline/s, 'фокус строки — общее кольцо каркаса, отличное от рамки выбора (WCAG 2.4.7)');
   assert.doesNotMatch(css, /\.card--verbatim-table[^}]*min-height/s, 'C-06: высота таблицы — по содержимому');
 }
 
