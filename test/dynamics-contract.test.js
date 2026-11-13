@@ -76,7 +76,8 @@ test('J-104 tooltip SHOULD stand at the date axis beside the point, flipping lef
   const body = DYNAMICS.slice(DYNAMICS.indexOf('function showTooltip'), DYNAMICS.indexOf('function pointTone'));
   assert.match(body, /showChartTooltip\(tooltip, \{[^}]*y: plot\.y \+ plot\.height,/s);
   assert.doesNotMatch(body, /plot\.y \+ point\.y/, 'по высоте подсказка от точки не зависит');
-  assert.match(TOOLTIP, /toggle\('chart-tooltip--left', tip\.getBoundingClientRect\(\)\.right > stage\.right\)/);
+  assert.match(TOOLTIP, /right: tip\.getBoundingClientRect\(\)\.right - stage\.left - x, stage: stage\.width/);
+  assert.match(TOOLTIP, /toggle\('chart-tooltip--left', x \+ extent\.right > extent\.stage\)/);
   assert.match(TOOLTIP_CSS, /\.chart-tooltip--left\s*\{[^}]*translate\(-100%, -100%\)/s);
 });
 
