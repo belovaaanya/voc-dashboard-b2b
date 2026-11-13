@@ -17,7 +17,7 @@ function header(comparedTo, slim = false) {
   return host;
 }
 
-test('ссылка на срез — в строке шапки перед темой, в строке базы дельт её нет', () => {
+test('J-200 ссылка на срез — в строке шапки перед темой, в строке базы дельт её нет', () => {
   const host = header({ from: '2026-04-01', to: '2026-04-30' });
   const bar = host.querySelector('.shell-head__bar');
   const link = host.querySelector('[data-action="copy-link"]');
@@ -30,7 +30,7 @@ test('ссылка на срез — в строке шапки перед те�
   assert.ok(linkIndex >= 0 && linkIndex < themeIndex, 'перед переключателем темы');
 });
 
-test('без базы дельт строки под шапкой нет; на странице ролей нет ни ссылки, ни базы (J-168)', () => {
+test('J-200 без базы дельт строки под шапкой нет; на странице ролей нет ни ссылки, ни базы (J-168)', () => {
   assert.equal(header(null).querySelector('.shell-head__meta'), null);
   assert.ok(header(null).querySelector('[data-action="copy-link"]'), 'positive control: без базы ссылка остаётся');
   const slim = header({ from: '2026-04-01', to: '2026-04-30' }, true);
