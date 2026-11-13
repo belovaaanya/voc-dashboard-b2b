@@ -72,3 +72,11 @@ test('J-189 positive control: missing size containment and scroll guards MUST fa
   assert.throws(() => summaryIsBounded(args[0].replace(/(\.metrics-grid > \.card--summary\s*\{[^}]*)contain:\s*size;/, '$1'), args[1], args[2]));
   assert.throws(() => summaryIsBounded(args[0], args[1].replace(/overflow-y:\s*auto;/, ''), args[2]));
 });
+
+/* Высота вывода фиксирована каркасом: две причины по две строки помещаются, строка шапки не скачет при смене фильтров */
+test('summary card height is fixed by the shell and both rule and LLM lines clamp at two lines', () => {
+  const rule = read('site/css/shell.css').match(/\.metrics-grid > \.card--summary \{[^}]*\}/)?.[0] ?? '';
+  assert.match(rule, /(?<![\w-])height:\s*calc\(var\(--space-10\) \* 4 \+ var\(--space-8\)\)/, 'фиксированная высота, а не минимум');
+  const clamp = read('site/css/blocks/conclusion.css').match(/\.summary-group \.summary-insight,\s*\.summary-insight--llm \{[^}]*\}/)?.[0] ?? '';
+  assert.match(clamp, /-webkit-line-clamp:\s*2/, 'строки правила и LLM — не больше двух, дальше многоточие');
+});

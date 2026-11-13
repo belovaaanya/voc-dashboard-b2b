@@ -121,6 +121,40 @@ function belowPlanRun(members) {
   return earliest ? last.streak - earliest.streak + 1 : 0;
 }
 
+/** Номер версии покомпонентно: «16.2» новее «13.15.3», суффикс сборки («16.2.0 (1234)») не мешает; без числа в начале — `null`. */
+export function versionParts(version) {
+  const match = String(version ?? '').trim().match(/^\d+(\.\d+)*/);
+  return match ? match[0].split('.').map(Number) : null;
+}
+
+/* Версия, с которой сравнивают: хотя бы столько оценок за всю историю или строка релиза — случайная оценка бета-сборки «99.0» не прячет релизы ОС */
+export const RELEASE_BASELINE_RATINGS = 5;
+
+export function compareVersions(left, right) {
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference) return difference;
+  }
+  return 0;
+}
+
+/*
+  J-191: версия без строки релиза — релиз, только если она новее всех версий своей ОС, у которых оценки были раньше.
+  Старая версия, впервые давшая оценку (у кого-то ещё стоит сборка 2023 года), — не релиз; нечисловой номер — тоже
+*/
+function newerThanSeen(key, first, versions, baseline) {
+  const { os, version } = splitVersionKey(key);
+  const parts = versionParts(version);
+  if (!parts) return false;
+  for (const [other, { first: otherFirst }] of versions) {
+    if (other === key || otherFirst >= first || !baseline.has(other)) continue;
+    const seen = splitVersionKey(other);
+    const seenParts = seen.os === os ? versionParts(seen.version) : null;
+    if (seenParts && compareVersions(parts, seenParts) <= 0) return false;
+  }
+  return true;
+}
+
 /* ОС ключа версии «iOS 15.1.1»: подписи ОС — одно слово (iOS, Android) */
 const versionOs = (key) => splitVersionKey(key).os;
 
@@ -247,9 +281,16 @@ export function detectReleases({ allRows = [], reference, period, channel, filte
       releaseDate: item.date, first, fromHistoryStart: Boolean(first) && first <= start, ratings: ids.size, sum, dataEnd,
     }));
   }
+  /* С чем сравнивать новую версию: версии с релизом в листе и версии с заметным числом оценок за всю историю */
+  const totals = new Map();
+  for (const row of rows) {
+    const key = numberedVersionKey(row);
+    if (key) (totals.get(key) ?? totals.set(key, new Set()).get(key)).add(row.voc_ccode);
+  }
+  const baseline = new Set([...matched, ...[...totals].filter(([, codes]) => codes.size >= RELEASE_BASELINE_RATINGS).map(([key]) => key)]);
   for (const [key, { first, ids, sum }] of versions) {
     const os = versionOs(key);
-    if (matched.has(key) || first <= start || !inPeriod(first) || !ids.size || !shown(os)) continue;
+    if (matched.has(key) || first <= start || !inPeriod(first) || !ids.size || !shown(os) || !newerThanSeen(key, first, versions, baseline)) continue;
     events.push(releaseEvent({ key, os, app_version: splitVersionKey(key).version, channel, releaseDate: null, first, ratings: ids.size, sum, dataEnd }));
   }
   return events;
