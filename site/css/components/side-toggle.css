@@ -21,7 +21,7 @@
   cursor: pointer;
 }
 
-/* Зона нажатия не меньше 32 px при круге высотой контрола */
+/* Зона нажатия не меньше `--space-8` при круге высотой контрола */
 .side-toggle::before {
   content: '';
   position: absolute;
@@ -73,12 +73,15 @@
 }
 
 /* Колонка карточек рядом с кнопкой (календарь событий): инструменты её шапки — чип даты — стоят левее круга */
-:has(> .side-toggle) > .column > .card:first-child > .card__head {
+.group-row:has(> .side-toggle) > .column > .card:first-child > .card__head {
   padding-inline-end: calc(var(--control-height) + var(--space-2));
 }
 
-/* Свёрнутая колонка: полоса под круг справа, линия — на `--space-4` левее круга; содержимое — ещё на `--space-4` левее */
-.side-toggle-host--collapsed {
+/*
+  Свёрнутая колонка: полоса под круг справа, линия — на `--space-4` левее круга; содержимое — ещё на `--space-4` левее.
+  Два уровня селектора: значение контейнера по умолчанию не перебивает этот резерв при любом порядке стилей
+*/
+.side-toggle-host--collapsed:has(> .side-toggle) {
   --side-toggle-reserve: calc(var(--control-height) + 2 * var(--space-4));
   padding-inline-end: var(--side-toggle-reserve);
 }

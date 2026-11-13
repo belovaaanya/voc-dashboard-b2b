@@ -136,6 +136,8 @@ function chartFindings(chart) {
   return found;
 }
 
+/* Каждая кнопка боковой колонки страницы по `aria-controls`: пропажа одной не прячется за другой */
+const SIDE_TOGGLES = [{ controls: 'rail-main', name: 'календарь событий' }, { controls: 'verbatim-problem-feed', name: 'лента отзывов' }];
 const CENTRE_TOLERANCE = 0.5;
 const centre = ({ left, top, right, bottom }) => ({ x: (left + right) / 2, y: (top + bottom) / 2 });
 const offset = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -171,7 +173,8 @@ function missingParts(measure, expectContent) {
   for (const group of measure.baselines) {
     if (group.items.length < 2) missing.push(group.name);
   }
-  if (!measure.toggles?.length) missing.push('кнопки боковых колонок');
+  const toggled = new Set((measure.toggles ?? []).map(({ controls }) => controls));
+  missing.push(...SIDE_TOGGLES.filter(({ controls }) => !toggled.has(controls)).map(({ name }) => `кнопка: ${name}`));
   if (!measure.rows.length) missing.push('строки страницы');
   if (!measure.boundedRows?.length) missing.push('строки страницы');
   return missing;

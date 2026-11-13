@@ -312,10 +312,11 @@ function collect() {
 
   /* J-40: строка «график | календарь» — в карточке группы, у неё те же правила строки */
   const ROWS = '.page-row, .group-row';
+  /* Кнопка боковой колонки — поверх строки, а не её колонка (J-148) */
+  const rowColumns = (row) => [...row.children].filter((column) => !column.matches('.side-toggle'));
   const rows = [...document.querySelectorAll(ROWS)].map((row) => ({
-    name: [...row.children].map((column) => column.id).join(' + '),
-    /* Кнопка боковой колонки — поверх строки, а не её колонка (J-148) */
-    columns: [...row.children].filter((column) => column.children.length && !column.matches('.side-toggle')).map((column) => ({
+    name: rowColumns(row).map((column) => column.id).join(' + '),
+    columns: rowColumns(row).filter((column) => column.children.length).map((column) => ({
       host: column.id,
       bottom: Math.max(...[...column.children].filter(visible).map((child) => box(child).bottom)),
     })),
@@ -445,10 +446,11 @@ function toggleGeometry() {
   return [...document.querySelectorAll('.side-toggle')].filter((node) => node.getBoundingClientRect().width > 0).map((button) => {
     const first = read(button);
     const block = `Кнопка «${button.getAttribute('aria-label')}»`;
+    const controls = button.getAttribute('aria-controls');
     button.click();
     const second = read(button);
     button.click();
-    return { block, states: [first, second] };
+    return { block, controls, states: [first, second] };
   });
 }
 

@@ -7,10 +7,11 @@ import { parseArgs } from '../tools/visual_audit.mjs';
 const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
 
 /* Круг 29 в правом верхнем углу в обоих видах, линия — левее круга; стрелка 7 × 3.5 по центру */
-function cleanToggle() {
+function cleanToggle(controls = 'verbatim-problem-feed') {
   const knob = rect(1361, 600, 29, 29);
   return {
-    block: 'Кнопка «Скрыть: отзывы»',
+    block: `Кнопка «${controls}»`,
+    controls,
     states: [
       { expanded: 'true', knob, glyph: rect(1373.75, 611, 3.5, 7), divider: rect(1058, 600, 0.5, 400) },
       { expanded: 'false', knob, glyph: rect(1373.75, 611, 3.5, 7), divider: rect(1345, 600, 0.5, 400) },
@@ -44,7 +45,7 @@ function cleanPage(overrides = {}) {
     boundedRows: [{ name: 'main', natural: 1300, bottom: 1300 }],
     hover: { index: 3, over: { crosshair: false, tooltip: true, hovered: 3 }, away: { crosshair: false, tooltip: false, hovered: -1 } },
     textStyles: [],
-    toggles: [cleanToggle()],
+    toggles: [cleanToggle('rail-main'), cleanToggle()],
     ...overrides,
   };
 }
@@ -210,6 +211,9 @@ test('B-18 кнопка боковой колонки: чистая проход
 });
 
 test('B-18 без кнопок боковых колонок страница с содержимым — missing, а не чистый отчёт', () => {
-  assert.deepEqual(checks(cleanPage({ toggles: [] })), ['missing']);
+  assert.deepEqual(checks(cleanPage({ toggles: [] })), ['missing', 'missing'], 'по находке на каждую пропавшую кнопку');
+  const [lost] = findings(cleanPage({ toggles: [cleanToggle('rail-main')] }));
+  assert.equal(lost.check, 'missing', 'пропажа одной кнопки не прячется за другой');
+  assert.match(lost.detail, /лента отзывов/);
   assert.deepEqual(checks(cleanPage({ toggles: [] }), { expectContent: false }), []);
 });

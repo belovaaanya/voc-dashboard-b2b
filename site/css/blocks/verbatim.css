@@ -35,7 +35,7 @@
   display: none;
 }
 
-/* Узкий блок — лента под таблицей; на ширине страницы 1200 (D-29) она ещё рядом, как календарь событий выше */
+/* Узкий блок — лента под таблицей; на минимальной ширине страницы (D-29) она ещё рядом, как календарь событий выше */
 @container verbatim-problems (max-width: 960px) {
   .verbatim-problems {
     grid-template-columns: minmax(0, 1fr);
@@ -43,8 +43,9 @@
   }
 
   /* Лента под таблицей: кнопка — строкой над ней, подпись свёрнутой ленты — слева от круга */
+  /* Не static: кнопка остаётся опорой своей зоны нажатия `::before` */
   .verbatim-problems > .side-toggle {
-    position: static;
+    position: relative;
     order: 1;
     width: auto;
     flex-direction: row-reverse;
@@ -170,6 +171,8 @@
 
 .verbatim-feed--skeleton {
   visibility: hidden;
+  /* Как у загруженной ленты: её верхняя строка — под кнопку ленты */
+  margin-block-start: calc(var(--control-height) + var(--space-3));
 }
 
 
