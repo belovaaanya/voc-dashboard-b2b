@@ -128,8 +128,9 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `colour-literal-js` | то же в `site/js/` | то же |
 | `raw-px` | `px` литералом в отступах и скруглениях вне `tokens.css`, включая стили страниц | шаг и радиусы — токены ([ui-system](ui-system.md#1-базовые-значения)) |
 | `fixed-background` | `background-attachment: fixed`, `fixed` в `background` и в `--ambient-attachment` в стилях | перерисовка страницы на каждом кадре прокрутки: закреплённый за окном фон — слой `position: fixed` ([ui-shell — Скорость](ui-shell.md#скорость)) |
-| `tabular-nums-copy` | `font-variant-numeric` в стилях вне `shell.css` | моноширинные цифры уже у любого элемента в каркасе (`C-01`); копия в блоке ничего не меняет, а при правке каркаса расходится ([ui-library](ui-library.md#общие-классы-каркаса)) |
-| `focus-ring-copy` | `outline` с `--focus-ring` в стилях вне `shell.css` | кольцо фокуса одно — глобальное `:focus-visible` каркаса; блок его не повторяет ([ui-library](ui-library.md#общие-классы-каркаса)) |
+| `tabular-nums-copy` | `font-variant-numeric` в стилях вне `shell.css` и страницы архитектуры (на ней нет `shell.css`) | моноширинные цифры уже у любого элемента в каркасе (`C-01`); копия в блоке ничего не меняет, а при правке каркаса расходится ([ui-library](ui-library.md#общие-классы-каркаса)) |
+| `focus-ring-copy` | `outline` с `--focus-ring` в стилях вне `shell.css` | кольцо фокуса одно — глобальное `:focus-visible` каркаса; блок его не повторяет, а меняет только `outline-offset` ([ui-library](ui-library.md#общие-классы-каркаса)) |
+| `focus-ring-off` | `outline: none` или `0` в правиле `:focus-visible` | без кольца фокус с клавиатуры не виден (WCAG 2.4.7); исключение — строка с рамкой и подложкой фокуса и фигура SVG с обводкой ([ui-library](ui-library.md#общие-классы-каркаса)) |
 | `plural` | число в шаблонной строке и существительное после него руками | согласование — `plural()` и `formatRatings()` ([ui-texts §9](ui-texts.md#9-числа-даты-единицы)) |
 | `blocks-module-let` | модульный `let` в `blocks/` вне таблицы ниже | состояние — в URL ([память UI](#память-ui-блоков)) |
 

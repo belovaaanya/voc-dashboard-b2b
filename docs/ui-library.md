@@ -93,19 +93,20 @@
 
 ## Инвентаризация
 
-Сверка 13.11.2026 по всем страницам: главная, аналитик (`?page=analyst` —
+Сверка по всем страницам: главная, аналитик (`?page=analyst` —
 режим главной без своей разметки), VOC-дайджест, VOC ролей, «Как считается»,
 меню; десктопное приложение показывает тот же `site/`. Искались разметка и
 стили в `js/blocks/`, `js/shell/`, страницах и `css/blocks/`, которые
-повторяют компонент каталога или друг друга. Строка уходит из таблицы, когда
-копия сведена и её ловит правило.
+повторяют компонент каталога или друг друга. Строка переходит из «Осталось
+свести» в «Сведено», когда копия убрана; повтор ловит правило из колонки
+«Правило», если копию можно узнать по шаблону.
 
 ### Сведено
 
 | Копия | Где была | Стало | Правило |
 | --- | --- | --- | --- |
-| моноширинные цифры | 12 правил `font-variant-numeric` в `distribution.css`, `metrics.css`, `verbatim.css`, `digest.css`, `sparkline.css` | глобальное правило `shell.css` | `tabular-nums-copy` |
-| кольцо фокуса | `verbatim.css` (строка «Топ проблем», лента), `insights.css` (кнопка справки) | глобальное `:focus-visible` | `focus-ring-copy` |
+| моноширинные цифры | свои `font-variant-numeric` в `distribution.css`, `metrics.css`, `verbatim.css`, `digest.css`, `sparkline.css` | глобальное правило `shell.css` | `tabular-nums-copy` |
+| кольцо фокуса | `verbatim.css` (строка «Топ проблем», лента), `insights.css` (кнопка справки), `antidrivers.css` (кнопка строки heatmap — оставлен только сдвиг внутрь) | глобальное `:focus-visible` | `focus-ring-copy`; погасить кольцо — `focus-ring-off` |
 | мёртвые стили | `.summary-note--source`, `.summary-unavailable`, `.digest-segment__note`, `.tone--muted`, `.verbatim-card__head > .tag` — классы никто не ставит | удалены | — |
 | подзаголовок дайджеста | `.digest-subhead` повторял `.digest-headline` | одно правило | — |
 
@@ -118,9 +119,10 @@
 | поле поиска | `.insight-search` и `.verbatim-search__input`; во втором `:focus-visible` гасит кольцо | `css/components/search-field.css` |
 | строка с наведением | рамка, `--row-hover` и фокус повторены в `insights.css`, `conclusion.css`, `distribution.css` | общий класс каркаса |
 | служебная строка | `app-update` в `app-update.js` и `data-import.js` | общий компонент строки уведомления |
-| тихая подпись | `margin: 0`, `--color-text-tertiary`, `--type-caption` — 7 копий в блоках и `shell.css` | общий класс текста |
-| окно контрола | `div.control-popover.glass > h2` собран руками в 7 местах; выравнивание `--end` повторено в `insights.css` и дважды в `shell.css` | `popoverPanel()` в `ui/popover.js`, модификатор `--end` |
-| подсказка на графике | `.chart-tooltip` и `.heatmap-tooltip`, позиционирование `--tooltip-x/y` в `dynamics.js`, `antidrivers.js`, `chart-timeline.js`; стили `hoverTooltip` лежат в `conclusion.css` | компонент подсказки сцены, стили в `components/` |
+| тихая подпись | `margin: 0`, `--color-text-tertiary`, `--type-caption` повторены в блоках и `shell.css` | общий класс текста |
+| окно контрола | `div.control-popover.glass > h2` собирают руками меню, «Как считается», справка календаря, импорт, настройки шапки, обратная связь, `filterPopover`, `periodPicker`; выравнивание `--end` повторено в `insights.css` и `shell.css` | `popoverPanel()` в `ui/popover.js`, модификатор `--end` |
+| подсказка на графике | `.chart-tooltip` и `.heatmap-tooltip`, позиционирование `--tooltip-x/y` в `dynamics.js`, `antidrivers.js`, `chart-timeline.js` | компонент подсказки сцены, стили в `components/` |
+| стили компонента в блоке | `hoverTooltip` — в `conclusion.css`, `chartTimeline` — в `dynamics.css`, `.delta--no-arrow` — в `verbatim.css` | в `css/components/` рядом с модулем |
 | ячейка heatmap | `heatPill` дайджеста копирует ячейку антидрайверов и её стили | общий компонент ячейки тона |
 | ключ легенды | `.plan-days__swatch` рисует точку сам (`C-05`) | `legendItem` |
 | значение и дельта | `figureNode` дайджеста и ролей рядом с `valueDelta` | `valueDelta` |
