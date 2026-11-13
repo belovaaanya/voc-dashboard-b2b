@@ -29,7 +29,7 @@ test('J-113, J-114 строка проблемы — жалобы, число к
   assert.doesNotMatch(name.getAttribute('aria-label'), /Динамика жалоб/);
   assert.match(name.getAttribute('aria-label'), /2 жалобы за период/);
   assert.match(name.getAttribute('aria-label'), /\. 2 комментария\. Показать комментарии$/);
-  assert.equal(row.querySelector('.verbatim-card__frequency strong').textContent, '2');
+  assert.equal(row.querySelector('.problem-table__stack strong').textContent, '2');
   const bySegment = Object.fromEntries(['КИБ', 'ММБ'].map((code) => [code, row.children[head.indexOf(code)].textContent]));
   assert.deepEqual(bySegment, { КИБ: '1', ММБ: '1' }, 'жалобы по сегментам — столбцами таблицы');
   assert.equal(row.querySelector('.verbatim-feed__quote'), null, 'цитата — в ленте, а не в строке');

@@ -250,6 +250,8 @@ function peakOf(rows, { weekdays, dates }) {
   return {
     kind: top[0].kind,
     label: top.map(({ label }) => label).join(' · '),
+    /* Закономерности по одной: таблица ставит каждую своей строкой, а не одной строкой через точку */
+    lines: top.map(({ label }) => label),
     title: top.map(({ label, ratio, title }) => `${label}${title ? ` (${title})` : ''}: доля жалоб в ${formatNumber(ratio, 1)} раза выше обычной`).join('; '),
   };
 }
