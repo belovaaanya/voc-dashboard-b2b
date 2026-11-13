@@ -28,6 +28,8 @@ export const CHECKS = {
   'update-dim': { bug: 'B-19', title: 'содержимое карточки приглушилось и проявилось заново — страница мигает' },
   'update-recreated': { bug: 'B-19', title: 'действие пересоздало блок, чьи входы не менялись' },
   'update-scroll': { bug: 'B-19', title: 'нажатый контрол уехал из-под указателя' },
+  'board-top': { bug: null, title: 'верх панели рабочей области не на уровне верха бокового меню' },
+  'board-shift': { bug: null, title: 'панель рабочей области сдвинулась от действия или смены страницы' },
   'nav-reflow': { bug: null, title: 'текст бокового меню переносится заново, пока меню разворачивается или сворачивается' },
   'nav-shift': { bug: null, title: 'боковое меню сдвинулось, когда страница у своего низа стала короче' },
   'chart-hover': { bug: null, title: 'наведение на вертикаль интервала не выбирает его, не показывает перекрестье с плашкой значения или не гаснет после ухода мыши' },
@@ -182,6 +184,7 @@ function missingParts(measure, expectContent) {
   }
   const toggled = new Set((measure.toggles ?? []).map(({ controls }) => controls));
   missing.push(...SIDE_TOGGLES.filter(({ controls }) => !toggled.has(controls)).map(({ name }) => `кнопка: ${name}`));
+  if (!measure.boardTop) missing.push('панель рабочей области и меню');
   if (!measure.rows.length) missing.push('строки страницы');
   if (!measure.boundedRows?.length) missing.push('строки страницы');
   return missing;
@@ -216,6 +219,10 @@ export function findings(measure, { expectContent = true } = {}) {
 
   const headerRows = textLineRows(measure.header);
   if (headerRows > 1) found.push({ check: 'header-rows', block: 'Шапка', detail: `строк текста: ${headerRows}` });
+  /* Панель начинается на уровне меню: строка над ней сдвигала её вниз, и на разных страницах — на разную высоту */
+  if (measure.boardTop && Math.abs(measure.boardTop.board - measure.boardTop.menu) > BOARD_TOLERANCE) {
+    found.push({ check: 'board-top', block: 'Рабочая область', detail: `панель ${Math.round(measure.boardTop.board)}, меню ${Math.round(measure.boardTop.menu)}` });
+  }
 
   for (const row of measure.rows) {
     const bottoms = row.columns.map(({ bottom }) => bottom);
@@ -352,6 +359,9 @@ export const INTERACTIONS = [
   { name: 'page-main', steps: [{ click: 'a.side-nav__link[data-page="voc"]' }], keeps: [] },
 ];
 
+/* Панель рабочей области стоит на месте: полпикселя — округление раскладки */
+const BOARD_TOLERANCE = 0.5;
+
 /* Сдвиг нажатого контрола в пределах допуска — округление раскладки, не прыжок */
 const SCROLL_TOLERANCE = 2;
 
@@ -368,6 +378,8 @@ export function updateFindings(record) {
   if (record.shift !== null && Math.abs(record.shift) > SCROLL_TOLERANCE) {
     found.push({ check: 'update-scroll', block: record.name, detail: `сдвиг ${Math.round(record.shift)} px` });
   }
+  if (record.boardShift === null) found.push({ check: 'missing', block: record.name, detail: 'нет панели рабочей области' });
+  else if (record.boardShift > BOARD_TOLERANCE) found.push({ check: 'board-shift', block: record.name, detail: `сдвиг ${record.boardShift.toFixed(1)} px` });
   return found;
 }
 
