@@ -6,6 +6,7 @@ import { chartDomain, linePaths, plotPoints } from '../core/chart-geometry.js';
 import { earliestDate, latestDate } from '../core/dates.js';
 import { clampWindow, dateAt, dayIndex, localChartPeriod } from '../state/chart-selection.js';
 import { observeStage } from './stage-observer.js';
+import { chartTooltip, showChartTooltip } from './chart-tooltip.js';
 
 const HEIGHT = 64;
 const INSET = 10;
@@ -71,9 +72,7 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
   const last = dayIndex(bounds.to, bounds.from);
   const stage = element('div', 'chart-timeline__stage');
   /* J-57: дата под курсором при наведении и выбираемый диапазон при перетаскивании — рядом с курсором */
-  const tip = element('div', 'chart-tooltip chart-timeline__tip glass');
-  tip.hidden = true;
-  tip.setAttribute('aria-hidden', 'true');
+  const tip = chartTooltip({ className: 'chart-timeline__tip' });
   node.append(stage);
 
   const committed = clampWindow(context.period, bounds);
@@ -183,10 +182,7 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
 
     const at = (event) => Math.max(0, Math.min(last, Math.round((event.clientX - svg.getBoundingClientRect().left - INSET) / inner * last)));
     const showTip = (event, text) => {
-      tip.textContent = text;
-      tip.hidden = false;
-      tip.style.setProperty('--tooltip-x', `${Math.round(event.clientX - svg.getBoundingClientRect().left)}px`);
-      tip.style.setProperty('--tooltip-y', '0px');
+      showChartTooltip(tip, { content: text, x: Math.round(event.clientX - svg.getBoundingClientRect().left), y: 0 });
     };
     let drag = null;
     /* Указатель слушает документ: перерисовка блока на каждом кадре переносит SVG, и захват указателя у узла может пропасть */

@@ -114,15 +114,15 @@ const downloadOffences = (dynamics, antidrivers) => [
 ].filter(Boolean);
 
 /* Градиент pill (J-15) существует только на элементе с классом tone-pill: без класса бейдж и ячейки теряют тон молча */
-const pillOffences = (badge, antidrivers) => [
+const pillOffences = (badge, cell) => [
   !/`badge tone-pill /.test(badge) && 'бейдж',
-  !/`heatmap-cell tone-pill heatmap-cell--\$\{tone\}`/.test(antidrivers) && 'ячейка с тоном',
-  !/'heatmap-cell tone-pill'\)/.test(antidrivers) && 'ячейка без тона',
+  !/'heatmap-cell tone-pill', tone && `heatmap-cell--\$\{tone\}`/.test(cell) && 'ячейка',
 ].filter(Boolean);
 
 const DYNAMICS_SOURCE = read('site/js/blocks/dynamics.js');
 const ANTIDRIVERS_SOURCE = read('site/js/blocks/antidrivers.js');
 const BADGE_SOURCE = read('site/js/components/badge.js');
+const HEAT_CELL_SOURCE = read('site/js/components/heat-cell.js');
 
 test('J-15 «Динамика VOC» и «Антидрайверы» выводят кнопку скачивания Excel, антидрайверы выгружают все строки', () => {
   assert.deepEqual(downloadOffences(DYNAMICS_SOURCE, ANTIDRIVERS_SOURCE), []);
@@ -140,11 +140,11 @@ test('J-15 positive control: блок без кнопки или выгрузк�
 });
 
 test('J-15 бейдж и ячейки heatmap несут класс tone-pill', () => {
-  assert.deepEqual(pillOffences(BADGE_SOURCE, ANTIDRIVERS_SOURCE), []);
+  assert.deepEqual(pillOffences(BADGE_SOURCE, HEAT_CELL_SOURCE), []);
 });
 
 test('J-15 positive control: без класса tone-pill бейдж и ячейка ловятся', () => {
-  assert.deepEqual(pillOffences(BADGE_SOURCE.replace('badge tone-pill ', 'badge '), ANTIDRIVERS_SOURCE.replaceAll('heatmap-cell tone-pill', 'heatmap-cell')), ['бейдж', 'ячейка с тоном', 'ячейка без тона']);
+  assert.deepEqual(pillOffences(BADGE_SOURCE.replace('badge tone-pill ', 'badge '), HEAT_CELL_SOURCE.replaceAll('heatmap-cell tone-pill', 'heatmap-cell')), ['бейдж', 'ячейка']);
 });
 
 const PYTHON = new URL('../.venv/bin/python3', import.meta.url).pathname;

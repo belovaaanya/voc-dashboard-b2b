@@ -39,6 +39,14 @@ const COLOUR = /#[0-9a-fA-F]{3,8}(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|ok
 const STYLE_FILES = ['site/**/*.css', 'site/*.html'];
 /* Страница архитектуры берёт только tokens.css: глобальных цифр и кольца shell.css на ней нет, свои — не копия */
 const SHELL_LESS_PAGE = 'site/architecture.html';
+/* Класс блока, который стиль компонента только находит (`.insights .tone--…`) или ставит контейнеру блока (`side-toggle-host`) */
+const COMPONENT_HOSTS = new Set(['insights', 'verbatim-table', 'group-row', 'side-toggle-host']);
+/* Корни компонентов — первый класс правил css/components/: правило блока с таким корнем — копия или перекрытие компонента */
+const COMPONENT_CLASSES = [...new Set(repoFiles('site/css/components').filter((path) => path.endsWith('.css'))
+  .flatMap((path) => [...cssOnly(readRepo(path)).matchAll(/(?:^|[{},])\s*\.([a-z][\w-]*)/g)].map(([, name]) => name.split(/__|--/)[0])))]
+  .filter((root) => !COMPONENT_HOSTS.has(root))
+  .sort((a, b) => b.length - a.length)
+  .join('|');
 
 const RULES = [
   {
@@ -156,7 +164,8 @@ const RULES = [
     forbidden: /(?<![\w-])outline(?:-width|-style)?\s*:\s*(?:none|0(?:px)?)(?![\w.-])/,
     allow: {
       'site/css/components/hover-row.css': [1, 'строка списка: фокус — рамка и подложка строки, как наведение (visual-style §7)'],
-      'site/css/blocks/dynamics.css': [2, 'точка графика и ручка таймлайна — SVG: фокус — обводка `stroke`, кольцо вокруг рамки элемента не совпадает с фигурой'],
+      'site/css/blocks/dynamics.css': [1, 'точка графика — SVG: фокус — обводка `stroke`, кольцо вокруг рамки элемента не совпадает с фигурой'],
+      'site/css/components/chart-timeline.css': [1, 'ручка таймлайна — SVG: фокус — обводка `stroke`, как у точки графика'],
       'site/architecture.html': [1, 'узлы и связи схемы — SVG без фокуса с клавиатуры: снимается рамка браузера при клике'],
     },
     bad: '.verbatim-search__input:focus-visible { outline: none; } .a:focus { outline: 0; } .b:focus-visible { outline-width: 0; } .c:focus-visible { outline-style: none; } .digest-x { outline: none; }',
@@ -243,6 +252,64 @@ const RULES = [
     },
     bad: '.heatmap-more, .heatmap-collapse { height: var(--control-height); } .verbatim-detail__more:hover { color: red; }',
     good: '.heatmap-pagination__actions { display: flex; } .verbatim-feed--collapsed { display: none; } .heatmap-more-note { margin: 0; }',
+  },
+  {
+    id: 'component-style-in-block',
+    doc: 'docs/ui-library.md#правила',
+    files: ['site/css/blocks/*.css'],
+    text: 'css',
+    forbidden: new RegExp(`(?:^|[,{}])\\s*(?:(?:[a-z][\\w-]*|:(?:is|where)\\()(?:\\[[^\\]]*\\])?\\s*[>+~]?\\s*)*\\.(?:${COMPONENT_CLASSES})(?:(?:__|--)[\\w-]+)?(?![\\w-])[^{};]*\\{`, 'm'),
+    allow: {},
+    bad: '.summary-tooltip__title { font: var(--type-caption-strong); } .delta--no-arrow .delta__arrow { visibility: hidden; } .x {} .chart-timeline__handle:focus-visible { stroke-width: 2; } td .heatmap-cell { background: red; } button.heatmap-cell { border: 0; } :is(.badge) { color: red; }',
+    good: '.verbatim-problems > .side-toggle { flex: none; } .conversion__step > .value-empty { color: inherit; } .side-toggle-host--collapsed.verbatim-problems { gap: 0; }',
+  },
+  {
+    id: 'popover-panel-copy',
+    doc: 'docs/ui-library.md#графики-прокрутка-подсказки',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/ui/popover.js'],
+    text: 'code',
+    forbidden: /(?<![\w.\/-])control-popover(?:--end)?(?![\w.-])|['"`]control-popover__title['"`]/,
+    allow: {
+      'site/js/shell/feedback.js': [1, 'обратная связь — диалог по центру окна, а не окно у контрола: заголовок общий, панель своя'],
+    },
+    bad: "const panel = element('div', 'control-popover glass data-import'); panel.append(element('h2', 'control-popover__title', 'Обновить данные')); element('div', 'x control-popover--end');",
+    good: "const panel = popoverPanel({ id, title: 'Период', className: 'control-popover--period', align: 'end' }); document.querySelector('.control-popover:not([hidden])'); panel.append(element('div', 'control-popover__actions'));",
+  },
+  {
+    id: 'heat-cell-copy',
+    doc: 'docs/ui-library.md#индикаторы',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/heat-cell.js'],
+    text: 'code',
+    forbidden: /(?<![\w.\/-])heatmap-cell(?:--[\w-]+)?(?![\w.-])|['"`]--heat-strength['"`]/,
+    allow: {
+      'site/js/blocks/antidrivers.js': [1, 'после прокрутки карта узнаёт ячейку в фокусе по классу — чтение, не сборка'],
+    },
+    bad: "const pill = element('span', 'heatmap-cell tone-pill heatmap-cell--bad digest-pill'); pill.style.setProperty('--heat-strength', '40%');",
+    good: "const pill = heatCell({ tone: 'bad', strength: 0.4, className: 'digest-pill', content: element('span', 'heatmap-cell__value', text) }); table.querySelector('.heatmap-cell');",
+  },
+  {
+    id: 'chart-tooltip-copy',
+    doc: 'docs/ui-library.md#графики-прокрутка-подсказки',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/chart-tooltip.js'],
+    text: 'code',
+    forbidden: /--tooltip-[xy]\b|(?<![\w.\/-])(?:chart|heatmap)-tooltip(?:--[\w-]+)?(?![\w.-])/,
+    allow: {},
+    bad: "const tooltip = element('div', 'heatmap-tooltip glass'); tooltip.style.setProperty('--tooltip-x', `${x}px`); tooltip.classList.toggle('chart-tooltip--left', wide);",
+    good: "import { chartTooltip } from '../components/chart-tooltip.js'; const tip = chartTooltip({ centered: true }); element('span', 'chart-tooltip__hint', text);",
+  },
+  {
+    id: 'chart-tooltip-style-copy',
+    doc: 'docs/ui-library.md#графики-прокрутка-подсказки',
+    files: STYLE_FILES,
+    except: ['site/css/components/chart-tooltip.css'],
+    text: 'css',
+    forbidden: /var\(\s*--tooltip-[xy]\s*\)|(?<![\w-])\.(?:chart|heatmap)-tooltip(?:--[\w-]+)?(?![\w-])[^{};]*\{/,
+    allow: {},
+    bad: '.heatmap-tooltip { inset-inline-start: var(--tooltip-x); } .card .chart-tooltip--left { transform: none; }',
+    good: '.chart-timeline__tip { white-space: nowrap; } .chart-tooltip__hint { color: inherit; }',
   },
   {
     id: 'plural',
