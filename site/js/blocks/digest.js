@@ -56,7 +56,7 @@ function trendNode(trend) {
   const points = trend.slice(filledFrom(trend.map(({ voc }) => voc)));
   const wrap = element('div', 'digest-trend');
   wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, label: vocText, glow: true }),
-    element('span', 'digest-caption', `${monthShort(points[0].month)} — ${monthShort(points.at(-1).month)}`));
+    element('span', 'digest-caption', [...new Set([points[0].month, points.at(-1).month])].map(monthShort).join(' — ')));
   return wrap;
 }
 
