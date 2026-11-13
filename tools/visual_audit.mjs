@@ -314,7 +314,8 @@ function collect() {
   const ROWS = '.page-row, .group-row';
   const rows = [...document.querySelectorAll(ROWS)].map((row) => ({
     name: [...row.children].map((column) => column.id).join(' + '),
-    columns: [...row.children].filter((column) => column.children.length).map((column) => ({
+    /* Кнопка боковой колонки — поверх строки, а не её колонка (J-148) */
+    columns: [...row.children].filter((column) => column.children.length && !column.matches('.side-toggle')).map((column) => ({
       host: column.id,
       bottom: Math.max(...[...column.children].filter(visible).map((child) => box(child).bottom)),
     })),
