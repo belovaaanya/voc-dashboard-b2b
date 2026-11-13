@@ -271,6 +271,7 @@ export function renderHeader(host, context) {
     onCashbackChange,
     onFiltersReset,
     slim = false,
+    toolbar = null,
   } = context;
 
   const head = element('header', 'shell-head');
@@ -293,9 +294,11 @@ export function renderHeader(host, context) {
     const osFilter = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys: ['os'], more: [] });
     if (osFilter) bar.append(osFilter);
   }
-  /* Ссылка на срез — справа в строке шапки: она про всю страницу, как переключатели над данными.
-     На странице ролей её нет (J-168): фильтры на страницу не действуют */
-  if (!slim) bar.append(copyLinkControl());
+  /* Ссылка на срез — про всю страницу, как переключатели над данными. С макетом дизайнера 11.11 — в строке действий
+     над панелью, без неё (тесты, пустое приложение) — справа в строке шапки. На странице ролей её нет (J-168) */
+  const link = slim ? null : copyLinkControl();
+  if (toolbar) toolbar.replaceChildren(...(link ? [link] : []));
+  else if (link) bar.append(link);
   /* Настройки расчёта: «С кэшбеком» — не фильтр среза, а правило подсчёта; на странице ролей не действует (J-168) */
   if (!slim) bar.append(settingsControl(state, onCashbackChange));
   /* J-75: загрузка CSV — только в десктопном приложении, справа в строке шапки перед темой:

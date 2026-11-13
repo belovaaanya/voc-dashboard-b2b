@@ -57,3 +57,19 @@ test('J-203 ссылка на срез — кнопка-иконка: дейст
   assert.notEqual(pathOf(), before, 'после копирования иконка другая');
   assert.equal(button.getAttribute('aria-label'), 'Скопировано');
 });
+
+test('со строкой действий над панелью ссылка на срез — в ней, а не в строке шапки', () => {
+  const toolbar = new FakeElement('div');
+  const host = new FakeElement('div');
+  const period = { from: '2026-05-01', to: '2026-05-31' };
+  const context = {
+    channels: ['АБМ'], dimensions: [], state: { channel: 'АБМ', filters: {} }, period, label: (_d, k) => k, reference: {},
+    manifest: { period, generated_at: '2026-06-01T00:00:00Z' }, source: 'data', rowsInSlice: 2, toolbar,
+    onChannelChange() {}, onPeriodChange() {}, onFilterChange() {},
+  };
+  renderHeader(host, context);
+  assert.ok(toolbar.querySelector('[data-action="copy-link"]'), 'ссылка — в строке действий');
+  assert.equal(host.querySelector('[data-action="copy-link"]'), null, 'positive control: в шапке её нет');
+  renderHeader(host, { ...context, slim: true });
+  assert.equal(toolbar.children.length, 0, 'на странице ролей строка действий пуста (J-168)');
+});

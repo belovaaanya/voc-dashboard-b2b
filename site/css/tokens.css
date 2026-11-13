@@ -126,8 +126,9 @@
   --space-8: 32px;
   --space-10: 40px;
 
-  /* Два уровня зазоров (R-35): между блоками страницы и между плитками метрик внутри группы */
-  --gap-section: var(--space-4);
+  /* Зазор между карточками — 8, как у дизайнера (правка пользователя 13.11, было 16): карточки на панели рабочей области
+     читаются одной сеткой. Между плитками внутри карточки — тот же шаг */
+  --gap-section: var(--space-2);
   --gap-tile: var(--space-2);
   /* Поле карточки — одно на все карточки */
   --card-padding: var(--space-5);
@@ -167,6 +168,8 @@
   --type-text-strong: 500 14px/1.4 var(--font-sans);
   --type-caption: 400 12px/1.4 var(--font-sans);
   --type-caption-strong: 500 12px/1.4 var(--font-sans);
+  /* Выбранный канал — светлая плашка: тёмный текст на ней жирнее, чтобы не тонуть (макет дизайнера 11.11) */
+  --type-caption-bold: 600 12px/1.4 var(--font-sans);
   --type-quote: italic 500 12px/1.4 var(--font-sans);
   --type-axis: 400 11px/1.2 var(--font-sans);
 
@@ -235,7 +238,8 @@
   /* Шапка при скролле — стекло тона страницы: на месте она не выделяется полосой, а нижний край растворяется */
   /* Шапка непрозрачна (аудит 13.11): с 90 % при прокрутке текст карточек просвечивал сквозь строку фильтров */
   --header-opacity: 100%;
-  --header-fill: color-mix(in srgb, var(--color-bg) var(--header-opacity), transparent);
+  /* Прилипшая шапка — тон панели рабочей области, под которой она лежит */
+  --header-fill: color-mix(in srgb, var(--workspace-solid) var(--header-opacity), transparent);
   /* Растворяется только нижнее поле шапки: строка под фильтрами остаётся на плотном стекле */
   --header-pad: var(--space-3);
   --header-fade: linear-gradient(to bottom, #000 calc(100% - var(--header-pad)), transparent);
@@ -278,6 +282,36 @@
   --switch-height: 20px;
   --switch-knob: 16px;
   --switch-inset: 2px;
+
+  /* Рабочая область (макет дизайнера 11.11): шапка и содержимое — на одной панели, над ней строка действий */
+  --workspace-pad: var(--space-6);
+  --workspace-radius: calc(var(--radius-card) + var(--space-1));
+  /* Панель не светлее карточек на ней (правка пользователя 13.11): с 6,5 % белого (≈ #1B1B1D) карточки ролей и
+     дайджеста читались темнее подложки; 2 % ≈ #101012 — на уровне поверхности карточек */
+  --workspace-fill: rgba(255, 255, 255, 0.02);
+  /* Плотный тон панели — тот же цвет, что полупрозрачная заливка поверх тона страницы: для прилипшей шапки и запасного вида */
+  --workspace-solid: #101012;
+  --workspace-edge: rgba(255, 255, 255, 0.06);
+  --workspace-highlight: rgba(255, 255, 255, 0.015);
+  --workspace-shadow: rgba(0, 0, 0, 0.6);
+  --workspace-toolbar-height: var(--space-8);
+  /* Управление в шапке — канал, период, фильтры — одной высоты и на одной поверхности */
+  --header-control-height: var(--control-height-lg);
+  --filter-surface: linear-gradient(180deg, rgba(13, 14, 17, 0.74), rgba(16, 17, 21, 0.88));
+  --filter-edge: rgba(255, 255, 255, 0.16);
+  --filter-highlight: rgba(255, 255, 255, 0.025);
+  /* Выбранный канал — светлая плашка с тёмным текстом, на 3 px от краёв дорожки: дорожка 2 px + рамка 1 px */
+  --channel-track-inset: 2px;
+  --channel-tab-height: calc(var(--header-control-height) - 2 * var(--channel-track-inset) - 2 * var(--divider-width));
+  --channel-selected: #FFFFFF;
+  --channel-selected-text: #17181C;
+  --channel-selected-edge: rgba(0, 0, 0, 0.06);
+  --channel-selected-shadow: rgba(0, 0, 0, 0.12);
+  /* Пункт меню на фоне страницы (макет дизайнера 11.11): текущий — мягкий блик слева направо и тонкая рамка */
+  --nav-selected: linear-gradient(112deg, rgba(255, 255, 255, 0.025) 20%, rgba(255, 255, 255, 0.09));
+  --nav-selected-edge: rgba(255, 255, 255, 0.12);
+  --nav-selected-highlight: rgba(255, 255, 255, 0.09);
+  --filter-surface-solid: #0F1013;
 
   /* Индикаторы, легенда и sparkline (C-04, C-05): доли цвета тона и размеры из макета */
   --tone-tint: 12%;
@@ -331,7 +365,8 @@
   --sparkline-fill-opacity: 0.24;
 
   /* Радиусы */
-  --radius-card: 20px;
+  /* Скругление карточки — 24 (правка пользователя 13.11, было 20); панель рабочей области на шаг больше — вложенное меньше */
+  --radius-card: 24px;
   --radius-problem-card: 12px;
   /* Строки, подложки, поля внутри карточки и окна — один уровень вложенности, один радиус (J-63: было 10) */
   --radius-control: 8px;
@@ -423,6 +458,19 @@
 */
 :root[data-theme='light'] {
   --color-scheme: light;
+
+  --workspace-fill: rgba(245, 246, 249, 0.97);
+  --workspace-solid: #F3F4F6;
+  --workspace-edge: rgba(255, 255, 255, 0.5);
+  --workspace-highlight: rgba(255, 255, 255, 0.7);
+  --workspace-shadow: rgba(17, 24, 39, 0.18);
+  --filter-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(248, 249, 251, 0.94));
+  --filter-edge: rgba(22, 23, 26, 0.16);
+  --filter-highlight: rgba(255, 255, 255, 0.8);
+  --filter-surface-solid: #FFFFFF;
+  --nav-selected: linear-gradient(112deg, rgba(255, 255, 255, 0.6) 20%, rgba(255, 255, 255, 0.95));
+  --nav-selected-edge: rgba(22, 23, 26, 0.1);
+  --nav-selected-highlight: rgba(255, 255, 255, 0.9);
 
   --color-bg: #F3F4F6;
   --color-surface: #FFFFFF;

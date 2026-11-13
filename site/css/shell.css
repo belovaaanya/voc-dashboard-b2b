@@ -74,6 +74,8 @@ body::before {
   grid-template-columns: var(--nav-current, var(--nav-width)) minmax(0, 1fr);
   gap: var(--nav-gap);
   align-items: start;
+  /* «Г» из меню и строки действий сужается и расширяется вместе с меню, панель подстраивается — без скачка */
+  transition: grid-template-columns var(--motion-base) var(--ease-standard);
 }
 
 :root {
@@ -86,7 +88,7 @@ body::before {
 
 /* J-186: слой над шапкой (15): sticky создаёт свой контекст наложения, и без z-index карточки и шапка, идущие позже
    в DOM, рисовались поверх popover «Как считается». Развёрнутая карточка (20) выше.
-   Меню — своя панель с поверхностью карточки: без неё пункты меню и фильтры шапки читались одной полосой */
+   От фильтров меню отделяет не своя подложка (J-192), а панель рабочей области: фильтры лежат на ней, меню — на фоне */
 .side-nav {
   position: sticky;
   z-index: 16;
@@ -97,10 +99,8 @@ body::before {
   flex-direction: column;
   gap: var(--space-6);
   padding: var(--nav-padding);
-  border: var(--hairline) solid var(--color-card-border);
-  border-radius: var(--radius-card);
-  background: var(--card-surface);
-  box-shadow: var(--card-shadow);
+  /* Макет дизайнера 11.11: меню — не карточка, а левая сторона «Г» на фоне страницы вместе со строкой действий над
+     панелью рабочей области; своей поверхности у него нет, выделена только панель с данными */
 }
 
 .side-nav__brand {
@@ -150,9 +150,10 @@ body::before {
 
 /* Текущий раздел — плашкой и рамкой, а не только цветом (D-26) */
 .side-nav__link[aria-current='page'] {
-  border-color: var(--color-border-strong);
-  background: var(--control-raised);
-  box-shadow: var(--control-raised-edge);
+  position: relative;
+  border-color: var(--nav-selected-edge);
+  background: var(--nav-selected);
+  box-shadow: inset 0 1px 0 var(--nav-selected-highlight);
   color: var(--color-text-strong);
 }
 
@@ -260,13 +261,44 @@ body::before {
   overflow-x: clip;
 }
 
-/* Рядом с меню страница начинается у его края: отрицательное поле слева заходило бы под меню */
-.app > .page {
-  margin-inline-start: 0;
-  padding-inline-start: 0;
+/*
+  Рабочая область (макет дизайнера 11.11): над панелью — строка действий, сама панель несёт шапку и страницу.
+  Панель — поверхность, а не стекло: backdrop-filter сделал бы её контейнером для position: fixed, и развёрнутая
+  карточка и подсказки встали бы от её края, а не от окна
+*/
+.workspace {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.workspace-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-height: var(--workspace-toolbar-height);
+  margin-block-end: var(--space-4);
+  padding-inline: var(--workspace-pad);
+}
+
+.workspace-toolbar:empty {
+  visibility: hidden;
+}
+
+.workspace > .page {
   display: flex;
   flex-direction: column;
   gap: var(--gap-section);
+  margin: 0;
+  padding: var(--workspace-pad);
+}
+
+.dashboard-surface {
+  border: var(--divider-width) solid var(--workspace-edge);
+  border-radius: var(--workspace-radius);
+  background: linear-gradient(145deg, var(--workspace-highlight), transparent 45%), var(--workspace-fill);
+  box-shadow: inset 0 1px 0 var(--workspace-highlight), 0 24px 80px -48px var(--workspace-shadow);
 }
 
 .column {
@@ -698,8 +730,9 @@ button.paging-button {
   position: sticky;
   z-index: 15;
   top: 0;
-  margin-block: calc(-1 * var(--header-pad));
-  padding-block: var(--header-pad);
+  /* Шапка начинается у верха панели: её поле — часть полосы, к которой прилипает шапка */
+  margin-block: calc(-1 * var(--workspace-pad)) calc(-1 * var(--header-pad));
+  padding-block: var(--workspace-pad) var(--header-pad);
 }
 
 /* Стекло шапки — на псевдоэлементе: backdrop-filter на самой шапке ограничил бы размытие её popover'ов её же содержимым */
@@ -721,7 +754,15 @@ button.paging-button {
   mask-image: var(--header-fade);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
+  /* На месте шапка — часть панели, своей полосы у неё нет: шва с панелью нет. Полоса появляется, когда шапка
+     прилипла и под ней едет содержимое (data-stuck — header-ambient.js) */
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
   pointer-events: none;
+}
+
+#header[data-stuck]::before {
+  opacity: 1;
 }
 
 .shell-head {
@@ -1200,13 +1241,14 @@ button.paging-button {
   gap: var(--space-2);
   min-width: 0;
   /* Дорожки шапки — одной высоты с переключателем канала: фильтры не разной величины в одной строке */
-  min-height: var(--control-height-lg);
+  height: var(--header-control-height);
   /* Поле со всех сторон как зазор сверху: крайние контролы и чип прижаты к краям панели одинаково (R-35, J-05) */
   padding: var(--space-1);
-  /* Дорожка фильтров — как у переключателей, а не карточка (J-15, Figma 3204:2691) */
-  border: var(--hairline) solid var(--color-control-border);
+  /* Макет дизайнера 11.11: канал, период и фильтры — pill на одной поверхности с рамкой 1 px */
+  border: var(--divider-width) solid var(--filter-edge);
   border-radius: var(--radius-pill);
-  background: var(--control-surface);
+  background: var(--filter-surface);
+  box-shadow: inset 0 1px 0 var(--filter-highlight);
 }
 
 /* J-61: период — своя дорожка перед фильтрами среза; не сжимается, сжимаются подписи фильтров */
@@ -1231,7 +1273,7 @@ button.paging-button {
   max-width: 22ch;
   min-width: 0;
   /* Плашка наведения заполняет дорожку по высоте, как выбор в переключателе канала */
-  min-height: calc(var(--control-height-lg) - 2 * var(--space-1) - 2 * var(--hairline));
+  min-height: calc(var(--header-control-height) - 2 * var(--space-1) - 2 * var(--divider-width));
   padding: var(--space-1) var(--space-3);
   border: 0;
   border-radius: var(--radius-pill);
@@ -1600,7 +1642,7 @@ button.paging-button {
   }
 
   #header::before {
-    background-color: var(--color-bg);
+    background-color: var(--workspace-solid);
   }
 }
 
@@ -1616,12 +1658,19 @@ button.paging-button {
   }
 
   #header::before {
-    background-color: var(--color-bg);
+    background-color: var(--workspace-solid);
   }
 
-  .card,
-  .side-nav {
+  .card {
     background: var(--card-surface-solid);
+  }
+
+  .dashboard-surface {
+    background: var(--workspace-solid);
+  }
+
+  .shell-head__bar > .filters {
+    background: var(--filter-surface-solid);
   }
 }
 

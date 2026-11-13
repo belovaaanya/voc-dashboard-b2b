@@ -156,7 +156,8 @@ test('J-18 positive control: возвращённое перекрестье и 
 /* Растворяется только нижнее поле шапки: маска короче поля и не заходит на строку текста над ним */
 function headerFadeContract(tokens, shell) {
   assert.match(tokens, /--header-fade:\s*linear-gradient\(to bottom, #000 calc\(100% - var\(--header-pad\)\), transparent\)/);
-  assert.match(ruleBody(shell, '#header'), /padding-block:\s*var\(--header-pad\)/);
+  /* Нижнее поле шапки — то, что растворяет маска; верхнее — поле панели рабочей области */
+  assert.match(ruleBody(shell, '#header'), /padding-block:\s*(?:var\(--[\w-]+\)\s+)?var\(--header-pad\);/);
   assert.match(ruleBody(shell, '#header::before'), /inset-block:\s*0;/);
   assert.match(ruleBody(shell, '#header::before'), /mask-image:\s*var\(--header-fade\)/);
 }
@@ -168,7 +169,7 @@ test('R-50 маска шапки растворяет только её нижн
 test('R-50 positive control: маска длиннее поля или полоса ниже шапки ловятся', () => {
   assert.throws(() => headerFadeContract(TOKENS.replace('calc(100% - var(--header-pad))', 'calc(100% - var(--space-6))'), SHELL));
   assert.throws(() => headerFadeContract(TOKENS, SHELL.replace(/(#header::before \{[^}]*?)inset-block: 0;/, '$1inset-block: 0 calc(-1 * var(--space-6));')));
-  assert.throws(() => headerFadeContract(TOKENS, SHELL.replace(/(#header \{[^}]*?)padding-block: var\(--header-pad\);/, '$1padding-block: var(--space-2);')));
+  assert.throws(() => headerFadeContract(TOKENS, SHELL.replace(/(#header \{[^}]*?)padding-block: var\(--workspace-pad\) var\(--header-pad\);/, '$1padding-block: var(--space-2);')));
 });
 
 /* vw включает классическую полосу прокрутки: полоса шириной в 100vw даёт горизонтальный скролл */
@@ -202,11 +203,10 @@ test('R-50 полупрозрачные поверхности карточки 
   for (const path of STYLES) assert.deepEqual(translucentWithoutSolid(read(path)), [], path);
 });
 
-test('R-50 positive control: переключатель каналов без плотного варианта ловится', () => {
-  const segmented = read('site/css/components/segmented.css');
-  const broken = segmented.replace('@media (prefers-reduced-transparency: reduce)', '@media print');
-  assert.notEqual(broken, segmented);
-  assert.deepEqual(translucentWithoutSolid(broken), ['.segmented--lg']);
+test('R-50 positive control: поверхность карточки без плотного варианта ловится', () => {
+  const css = '.x { background: var(--card-surface); }\n@media (prefers-reduced-transparency: reduce) { .y { background: var(--card-surface-solid); } }';
+  assert.deepEqual(translucentWithoutSolid(css), ['.x']);
+  assert.deepEqual(translucentWithoutSolid(css.replace('.y {', '.x {')), [], 'с плотным вариантом — чисто');
 });
 
 /* Параметры стекла J-08: умеренное размытие, два уровня высоты, радиусы убывают внутрь, контролы на карточке приподняты */
