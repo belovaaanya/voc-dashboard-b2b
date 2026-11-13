@@ -146,7 +146,7 @@ async function traced(browser, action) {
 
 const TWO_FRAMES = 'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))';
 
-/* --tab: таб нажат у низа страницы, затем прокрутка вверх и обратно ниже прежнего низа — удержание высоты после переключения (J-245) */
+/* --tab: таб нажат у низа страницы, затем прокрутка вверх и обратно ниже прежнего низа — удержание высоты после переключения (J-246) */
 async function switchTabAtBottom(browser, args, run) {
   const tab = args.tabs[run % args.tabs.length];
   await browser.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)');

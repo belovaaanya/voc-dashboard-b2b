@@ -141,7 +141,7 @@ test('D-53 таб с кодом: подсказка на коде, скрыто�
   assert.deepEqual([same, plain].map((tab) => [tab.textContent, tab.childNodes.length, tab.title]), [['X', 1, undefined], ['Y', 1, undefined]]);
 });
 
-test('J-245 таб держит высоту страницы, пока блок перерисовывается, и отпускает её на следующем кадре', async () => {
+test('J-246 таб держит высоту страницы, пока блок перерисовывается, и отпускает её на следующем кадре', async () => {
   installFakeDocument();
   const { segmented } = await import(`../${COMPONENT}`);
   const root = { style: { minHeight: '' }, scrollHeight: 3000, clientHeight: 1000 };

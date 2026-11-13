@@ -171,7 +171,7 @@ test('состояния аудита строятся от периода вы�
   assert.match(byName.empty.query, /from=2026-01-01&to=2026-01-31/);
   /* J-234: цвет карты и «Доля / Урон» — в разделе «Для аналитика»; клик в своей карточке, а не первый по тексту */
   assert.deepEqual(byName['heatmap-influence'], { name: 'heatmap-influence', query: '?page=analyst', clicks: [{ text: 'Влияние', within: '.card--antidrivers' }] });
-  /* Состояние снимает то, что в имени: клик по умолчанию и дубль главной — не снимки (J-245) */
+  /* Состояние снимает то, что в имени: клик по умолчанию и дубль главной — не снимки (J-246) */
   assert.deepEqual(byName.analyst, { name: 'analyst', query: '?page=analyst' });
   for (const name of ['heatmap-none', 'heatmap-plan']) assert.equal(byName[name], undefined, name);
   assert.deepEqual(byName['verbatim-category-damage'].clicks.map(({ text }) => text), ['ДКО'], 'J-150: у ДКО аналитика урон по умолчанию');
