@@ -79,10 +79,9 @@ export function readState(search = window.location.search) {
     ...(detailEvent ? { detailEvent } : {}),
     ...(driver ? { driver } : {}),
     ...(params.has('days') ? { days: normalizedDays(params.get('days').split(',')) } : {}),
-    /* J-151: страница, месяц и тема детализации дайджеста */
+    /* J-151: страница и месяц дайджеста; тема «Детализации» ушла вместе с карточкой */
     page: PAGES.includes(params.get('page')) ? params.get('page') : DEFAULT_PAGE,
     ...(MONTH.test(params.get('month') ?? '') ? { month: params.get('month') } : {}),
-    ...(params.get('topic') ? { topic: params.get('topic') } : {}),
     filters,
     local,
   };
@@ -93,7 +92,6 @@ export function toSearch(state) {
   if (state.page && state.page !== DEFAULT_PAGE && PAGES.includes(state.page)) params.set('page', state.page);
   if (state.channel) params.set(PARAM_CHANNEL, state.channel);
   if (state.month && MONTH.test(state.month)) params.set('month', state.month);
-  if (state.topic) params.set('topic', state.topic);
   if (VALID_PRESETS.has(state.preset)) params.set(PARAM_PRESET, state.preset);
   if (state.from) params.set(PARAM_FROM, state.from);
   if (state.to) params.set(PARAM_TO, state.to);

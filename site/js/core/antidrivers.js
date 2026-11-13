@@ -260,7 +260,8 @@ function quantile(sorted, p) {
   return sorted[low] + (sorted[Math.ceil(index)] - sorted[low]) * (index - low);
 }
 
-function colourScale(values) {
+/** Шкала подсветки тепловой карты: ниже Q75 — только рамка (`muted`), выше — сила 0,25…1 до Q95. Её же берёт VOC-дайджест. */
+export function colourScale(values) {
   const sorted = values.filter(value => value > 0).sort((a, b) => a - b);
   if (!sorted.length) return () => ({ strength: 0, muted: false });
   const lower = sorted.length < 4 ? 0 : quantile(sorted, HEATMAP_CUTOFF_QUANTILE);

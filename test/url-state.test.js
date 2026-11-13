@@ -24,9 +24,10 @@ test('AC-5 URL state SHOULD round-trip channel, period, focus, multi-select filt
   assert.deepEqual(readState(toSearch(state)), state);
 });
 
-test('J-151 page, digest month and topic SHOULD round-trip; the main page stays out of the URL', () => {
-  const digest = { ...state, page: 'digest', month: '2026-09', topic: 'Реклама / предложения в УКД' };
+test('J-151 page and digest month SHOULD round-trip; the main page stays out of the URL', () => {
+  const digest = { ...state, page: 'digest', month: '2026-09' };
   assert.deepEqual(readState(toSearch(digest)), digest);
+  assert.equal(readState('?page=digest&topic=Реклама').topic, undefined, 'темы «Детализации» больше нет — старая ссылка её не протаскивает');
   assert.equal(new URLSearchParams(toSearch(state)).has('page'), false, 'главная — без параметра');
   assert.equal(readState('?page=unknown').page, 'voc', 'неизвестная страница — главная');
   assert.equal(readState('?month=2026-13').month, undefined, 'неверный месяц не читается');
@@ -112,7 +113,7 @@ test('J-151 a hidden page SHOULD stay hidden even when its container sets its ow
   const { readFileSync } = await import('node:fs');
   const shell = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
   const digest = readFileSync(new URL('../site/css/blocks/digest.css', import.meta.url), 'utf8');
-  assert.match(digest, /\.digest \{[^}]*display:\s*flex/, 'positive control: у дайджеста свой display');
+  assert.match(digest, /\.digest \{[^}]*display:\s*(?:flex|grid)/, 'positive control: у дайджеста свой display');
   assert.match(shell, /\.page-view\[hidden\] \{\s*display:\s*none;/, 'скрытая страница — display: none сильнее класса контейнера');
 });
 
