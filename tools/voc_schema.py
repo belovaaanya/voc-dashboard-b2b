@@ -146,7 +146,8 @@ OPERATION_SEPARATOR = ";"
 SEGMENTS = ["ММБ", "СБ", "КИБ"]
 NO_SEGMENT = "Без сегмента"
 # J-85: один сегмент называется СБ; «нет пина» в выгрузке — оценки без сегмента.
-SEGMENT_ALIASES = {"скб": "СБ", "нет пина": NO_SEGMENT}
+# С выгрузки за ноябрь 2026 оценки без пина приходят как «N/A»; «#N/A» и «Н/Д» — то же пустое значение из Excel.
+SEGMENT_ALIASES = {"скб": "СБ", "нет пина": NO_SEGMENT, "n/a": NO_SEGMENT, "#n/a": NO_SEGMENT, "н/д": NO_SEGMENT, "#н/д": NO_SEGMENT}
 MARKS = [1, 2, 3, 4, 5]
 
 

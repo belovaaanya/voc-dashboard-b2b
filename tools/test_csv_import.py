@@ -422,6 +422,9 @@ class SegmentNamesTest(unittest.TestCase):
         self.assertEqual(vs.as_segment("СКБ"), "СБ")
         self.assertEqual(vs.as_segment("нет пина"), "Без сегмента")
         self.assertEqual(vs.as_segment("Нет Пина"), "Без сегмента")
+        for empty in ("N/A", "n/a", "#N/A", "Н/Д", "#Н/Д"):
+            self.assertEqual(vs.as_segment(empty), "Без сегмента", f"{empty}: оценка без пина, а не новый сегмент")
+        self.assertEqual(vs.as_segment("NA"), "NA", "positive control: прочие незнакомые сегменты не переименовываются")
         self.assertEqual(vs.as_segment("ММБ"), "ММБ")
         self.assertIsNone(vs.as_segment(None))
 
