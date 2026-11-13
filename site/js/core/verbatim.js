@@ -161,6 +161,14 @@ function osCounts(rows) {
   return counts;
 }
 
+function versionsByOs(rows, items) {
+  const of = (name) => {
+    const platform = rows.filter((row) => osName(row.device_os) === name);
+    return mostFrequent(platform.map((row) => textOf(items[row.voc_ccode]?.app_version)), platform.length);
+  };
+  return { ios: of('iOS'), and: of('Android') };
+}
+
 /* Частое значение и его доля в жалобах проблемы; без значений — null */
 function mostFrequent(values, total) {
   const counts = new Map();
@@ -364,7 +372,8 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       segments: segmentCounts(rows),
       /* J-114: разрезы строки таблицы — ОС, частая версия и триггер с долей в жалобах проблемы, когда чаще */
       os: osCounts(rows),
-      version: mostFrequent(rows.map((row) => textOf(items[row.voc_ccode]?.app_version)), rows.length),
+      /* J-190: частая версия — у каждой ОС своя, доля — от жалоб проблемы с этой ОС: номера версий iOS и Android не сравнимы */
+      versions: versionsByOs(rows, items),
       trigger: mostFrequent(rows.flatMap((row) => [...new Set(row.operations ?? [])]), rows.length),
       peak: peakOf(rows, { weekdays, dates }),
       rows,

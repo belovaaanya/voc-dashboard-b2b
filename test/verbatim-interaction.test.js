@@ -161,23 +161,30 @@ test('J-128 частотность — числом в колонке на ка�
   assert.equal(table.querySelectorAll('.mini-bars').length, 0, 'мини-графиков больше нет');
 });
 
-test('J-120 частая версия — номер и сектор её доли, процент в подсказке', () => {
+test('J-120, J-190 частая версия — у iOS и Android своя, доля от жалоб своей ОС, процент в подсказке', () => {
   const versioned = [
     rating({ voc_ccode: 'V1', mark: 1, problem: 'Тема V', device_os: 'ios' }),
     rating({ voc_ccode: 'V2', mark: 1, problem: 'Тема V', device_os: 'ios' }),
     rating({ voc_ccode: 'V3', mark: 1, problem: 'Тема V', device_os: 'ios' }),
     rating({ voc_ccode: 'V4', mark: 1, problem: 'Тема V', device_os: 'ios' }),
+    rating({ voc_ccode: 'A1', mark: 1, problem: 'Тема V', device_os: 'and' }),
+    rating({ voc_ccode: 'A2', mark: 1, problem: 'Тема V', device_os: 'and' }),
   ];
-  const versions = { V1: '5.12.0', V2: '5.12.0', V3: '5.12.0', V4: '5.11.2' };
+  const versions = { V1: '5.12.0', V2: '5.12.0', V3: '5.12.0', V4: '5.11.2', A1: '12.3.1', A2: '12.3.0' };
   const texts = { items: Object.fromEntries(versioned.map((row) => [row.voc_ccode, { client_comment: `Отзыв ${row.voc_ccode}`, app_version: versions[row.voc_ccode] }])) };
   const block = createBlock({ title: 'Топ проблем' });
   renderVerbatimCards(block, { ...context(), rows: versioned, slice: versioned, verbatim: { status: 'ready', data: texts } });
-  const cell = block.element.querySelector('.problem-table__version');
-  assert.equal(cell.querySelector('.problem-table__version-body').children[0].textContent, '5.12.0');
-  const pie = cell.querySelector('.share-pie');
+  const heads = [...new Set(block.element.querySelectorAll('.problem-table__head').map((node) => node.textContent))];
+  const ios = heads.indexOf('Версия iOS') - 1;
+  assert.deepEqual(heads.slice(ios, ios + 4), ['iOS', 'Версия iOS', 'Android', 'Версия Android']);
+  const [iosCell, androidCell] = block.element.querySelectorAll('.problem-table__version');
+  assert.equal(iosCell.querySelector('.problem-table__version-body').children[0].textContent, '5.12.0');
+  const pie = iosCell.querySelector('.share-pie');
+  /* 3 из 4 жалоб iOS, а не 3 из 6 всех жалоб проблемы */
   assert.equal(pie.style.getPropertyValue('--share'), '75%');
-  assert.match(pie.getAttribute('aria-label'), /^Версия 5\.12\.0: 75,0\s%/);
-  assert.doesNotMatch(cell.textContent, /%/, 'процента текстом в ячейке нет');
+  assert.match(pie.getAttribute('aria-label'), /^iOS 5\.12\.0: 75,0\s%/);
+  assert.equal(androidCell.querySelector('.share-pie').style.getPropertyValue('--share'), '50%');
+  assert.doesNotMatch(iosCell.textContent, /%/, 'процента текстом в ячейке нет');
 });
 
 test('J-114 у комментария ленты — ОС и версия приложения, когда они есть', () => {
