@@ -12,10 +12,13 @@ const CATEGORIES = [
 ];
 const PAGES = { voc: '', digest: '?page=digest', roles: '?page=roles' };
 const THEMES = ['dark', 'light'];
-/* Кадр дольше полутора интервалов vsync — пропущенный кадр для глаза */
+/* Во столько раз дольше медианного интервала — пропущенный кадр для глаза */
 const LONG_FRAME_FACTOR = 1.5;
 const LONG_TASK_MS = 50;
 const SCROLLED_Y = 900;
+/* Зависший Chrome (trace без tracingComplete) не должен держать замер бесконечно */
+const MEASURE_TIMEOUT_MS = 180_000;
+const VALUE_FLAGS = ['--page', '--theme', '--width', '--height', '--scale', '--runs', '--distance', '--speed', '--cpu', '--shots'];
 
 export function parseArgs(argv) {
   const args = { pages: ['voc'], themes: THEMES, width: 1600, height: 1000, scale: 2, runs: 2, distance: 6000, speed: 3000, cpu: 1, json: false, shots: null };
@@ -25,6 +28,7 @@ export function parseArgs(argv) {
       args.json = true;
       continue;
     }
+    if (value === undefined && VALUE_FLAGS.includes(argv[i])) throw new Error(`${argv[i]}: нет значения`);
     if (argv[i] === '--page') args.pages = value.split(',');
     else if (argv[i] === '--theme') args.themes = value.split(',');
     else if (argv[i] === '--width') args.width = Number(value);
@@ -51,37 +55,45 @@ const quantile = (values, q) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 };
+const median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+};
 const round = (value) => Math.round(value * 10) / 10;
 
-/* Поток рендерера страницы — тот CrRendererMain, где больше всего Paint: about:blank и служебные рендереры отбрасываются */
+/*
+  Рендерер страницы — тот, чей CrRendererMain дольше всех занят задачами: страница прокручивается и пишет кадры rAF,
+  about:blank и служебные рендереры простаивают. По Paint выбирать нельзя: у плавной прокрутки их нет
+*/
 function rendererThreads(events) {
   const names = new Map();
   for (const event of events) {
     if (event.ph === 'M' && event.name === 'thread_name') names.set(`${event.pid}:${event.tid}`, event.args.name);
   }
-  const paints = new Map();
+  const nameOf = (event) => names.get(`${event.pid}:${event.tid}`) ?? '';
+  const busy = new Map();
   for (const event of events) {
-    if (event.name === 'Paint' && names.get(`${event.pid}:${event.tid}`) === 'CrRendererMain') {
-      paints.set(event.pid, (paints.get(event.pid) ?? 0) + 1);
+    if (event.name === 'RunTask' && event.ph === 'X' && nameOf(event) === 'CrRendererMain') {
+      busy.set(event.pid, (busy.get(event.pid) ?? 0) + (event.dur ?? 0));
     }
   }
-  const [pid] = [...paints].sort((a, b) => b[1] - a[1])[0] ?? [];
-  return { pid, nameOf: (event) => names.get(`${event.pid}:${event.tid}`) ?? '' };
+  const [pid] = [...busy].sort((a, b) => b[1] - a[1])[0] ?? [];
+  if (pid === undefined) throw new Error('в trace нет главного потока рендерера');
+  return { pid, nameOf };
 }
 
 /* Сводка trace: только длительности по именам событий, без содержимого страницы */
 export function summarizeTrace(events) {
   const { pid, nameOf } = rendererThreads(events);
-  const total = (name, thread) => events
-    .filter((event) => event.pid === pid && event.name === name && event.ph === 'X' && (!thread || nameOf(event).startsWith(thread)))
-    .reduce((sum, event) => sum + (event.dur ?? 0) / 1000, 0);
+  const slices = (name, thread) => events
+    .filter((event) => event.pid === pid && event.name === name && event.ph === 'X' && (!thread || nameOf(event).startsWith(thread)));
+  const total = (name, thread) => slices(name, thread).reduce((sum, event) => sum + (event.dur ?? 0) / 1000, 0);
   const longTasks = events.filter((event) => event.pid === pid && event.name === 'RunTask' && event.ph === 'X'
     && nameOf(event) === 'CrRendererMain' && event.dur / 1000 > LONG_TASK_MS);
   /* Композиция и растр на GPU: размытие стекла и слои считаются здесь, а не в Paint */
   const gpuMs = events.filter((event) => event.name === 'GPUTask' && event.ph === 'X' && nameOf(event) === 'CrGpuMain')
     .reduce((sum, event) => sum + (event.dur ?? 0) / 1000, 0);
-  const frames = events.filter((event) => event.name === 'PipelineReporter' && event.ph === 'b' && event.args?.chrome_frame_reporter);
-  const states = frames.map((event) => event.args.chrome_frame_reporter.state);
   return {
     paintMs: round(total('Paint', 'CrRendererMain')),
     prePaintMs: round(total('PrePaint', 'CrRendererMain')),
@@ -89,16 +101,14 @@ export function summarizeTrace(events) {
     styleMs: round(total('UpdateLayoutTree', 'CrRendererMain')),
     rasterMs: round(total('RasterTask')),
     gpuMs: round(gpuMs),
-    paintCount: events.filter((event) => event.pid === pid && event.name === 'Paint' && event.ph === 'X').length,
+    paintCount: slices('Paint', 'CrRendererMain').length,
     longTasks: longTasks.length,
-    framesPresented: states.filter((state) => state?.startsWith('STATE_PRESENTED')).length,
-    framesDropped: states.filter((state) => state === 'STATE_DROPPED').length,
   };
 }
 
-/* Интервалы rAF за время прокрутки: p95 и число кадров дольше полутора интервалов vsync */
+/* Интервалы rAF за время прокрутки: p95 и число длинных кадров */
 export function summarizeFrames(intervals) {
-  const vsync = quantile(intervals, 0.5);
+  const vsync = intervals.length ? median(intervals) : 0;
   return {
     frames: intervals.length,
     frameP50: round(vsync),
@@ -146,8 +156,8 @@ async function scrollRun(browser, args) {
 }
 
 /* Медиана по прогонам: одиночный прогон шумит от фоновой нагрузки машины */
-function median(runs) {
-  return Object.fromEntries(Object.keys(runs[0]).map((key) => [key, quantile(runs.map((run) => run[key]), 0.5)]));
+function medianRun(runs) {
+  return Object.fromEntries(Object.keys(runs[0]).map((key) => [key, round(median(runs.map((run) => run[key])))]));
 }
 
 async function measure(browser, origin, page, theme, args) {
@@ -173,11 +183,14 @@ async function measure(browser, origin, page, theme, args) {
   await browser.send('Emulation.setCPUThrottlingRate', { rate: args.cpu });
   const runs = [];
   for (let run = 0; run < args.runs; run += 1) runs.push(await scrollRun(browser, args));
-  return { page, theme, ...median(runs) };
+  /* Страница короче окна не прокручивается: нули в замере тогда ничего не доказывают */
+  const scrollRange = await browser.evaluate('document.documentElement.scrollHeight - innerHeight');
+  return { page, theme, scrollRange, ...medianRun(runs) };
 }
 
 const COLUMNS = [
-  ['frameP95', 'p95 кадра, мс'], ['longFrames', 'длинных кадров'], ['framesDropped', 'пропущено'], ['paintMs', 'Paint, мс'],
+  ['scrollRange', 'ход прокрутки, px'],
+  ['frameP95', 'p95 кадра, мс'], ['longFrames', 'длинных кадров'], ['paintMs', 'Paint, мс'],
   ['paintCount', 'Paint, раз'], ['rasterMs', 'растр, мс'], ['gpuMs', 'GPU, мс'], ['longTasks', 'долгих задач'],
 ];
 
@@ -201,7 +214,11 @@ async function main() {
         /* Новый Chrome на каждый замер: кэш растра прошлой страницы не помогает следующей */
         const browser = await launchChrome({ live: true });
         try {
-          results.push(await measure(browser, origin, page, theme, args));
+          let timer;
+          const timeout = new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`${page} · ${theme}: замер не уложился в ${MEASURE_TIMEOUT_MS / 1000} с`)), MEASURE_TIMEOUT_MS);
+          });
+          results.push(await Promise.race([measure(browser, origin, page, theme, args), timeout]).finally(() => clearTimeout(timer)));
         } finally {
           await browser.close();
         }

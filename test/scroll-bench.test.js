@@ -11,6 +11,7 @@ test('аргументы: страницы, темы и числа провер�
   assert.throws(() => parseArgs(['--runs', '0']), /--runs/);
   assert.throws(() => parseArgs(['--cpu', '0']), /--cpu/);
   assert.throws(() => parseArgs(['--fast']), /Неизвестный аргумент/);
+  assert.throws(() => parseArgs(['--page']), /--page: нет значения/);
 });
 
 test('кадры: p95 и длинные кадры — дольше полутора медианных интервалов', () => {
@@ -23,22 +24,33 @@ test('кадры: p95 и длинные кадры — дольше полуто
 const thread = (pid, tid, name) => ({ ph: 'M', name: 'thread_name', pid, tid, args: { name } });
 const slice = (pid, tid, name, ms) => ({ ph: 'X', name, pid, tid, dur: ms * 1000 });
 
-test('trace: Paint и долгие задачи считаются в рендерере страницы, служебный рендерер не мешает', () => {
+test('trace: Paint и долгие задачи — в главном потоке рендерера страницы; служебный рендерер не мешает', () => {
   const events = [
     thread(1, 10, 'CrRendererMain'), thread(1, 11, 'CompositorTileWorker1'), thread(2, 20, 'CrRendererMain'), thread(4, 40, 'CrGpuMain'),
     slice(4, 40, 'GPUTask', 7),
     slice(1, 10, 'Paint', 2), slice(1, 10, 'Paint', 3), slice(1, 10, 'RunTask', 70), slice(1, 10, 'RunTask', 10),
     slice(1, 11, 'RasterTask', 4), slice(2, 20, 'Paint', 100),
-    { ph: 'b', name: 'PipelineReporter', pid: 3, args: { chrome_frame_reporter: { state: 'STATE_DROPPED' } } },
-    { ph: 'b', name: 'PipelineReporter', pid: 3, args: { chrome_frame_reporter: { state: 'STATE_PRESENTED_ALL' } } },
+    slice(1, 12, 'Paint', 9), thread(1, 12, 'Chrome_ChildIOThread'), slice(1, 10, 'Paint', 1),
   ];
-  events.push(slice(1, 10, 'Paint', 1));
   const summary = summarizeTrace(events);
   assert.equal(summary.paintCount, 3);
   assert.equal(summary.paintMs, 6);
   assert.equal(summary.rasterMs, 4);
   assert.equal(summary.gpuMs, 7);
   assert.equal(summary.longTasks, 1);
-  assert.equal(summary.framesDropped, 1);
-  assert.equal(summary.framesPresented, 1);
+});
+
+test('trace: прокрутка без Paint — рендерер находится по задачам, а не по перерисовкам', () => {
+  const events = [
+    thread(1, 10, 'CrRendererMain'), thread(2, 20, 'CrRendererMain'),
+    slice(1, 10, 'RunTask', 80), slice(1, 10, 'RunTask', 5), slice(2, 20, 'RunTask', 1), slice(2, 20, 'Paint', 1),
+  ];
+  const summary = summarizeTrace(events);
+  assert.equal(summary.paintCount, 0);
+  assert.equal(summary.longTasks, 1, 'долгая задача страницы без Paint не теряется');
+  assert.throws(() => summarizeTrace([thread(1, 10, 'CrRendererMain')]), /нет главного потока/);
+});
+
+test('кадры: медиана чётного числа интервалов — среднее двух средних', () => {
+  assert.equal(summarizeFrames([10, 20, 30, 40]).frameP50, 25);
 });

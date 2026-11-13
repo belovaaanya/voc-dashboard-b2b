@@ -6,6 +6,7 @@ import { alignHeaderAmbient, ambientOffset } from '../site/js/shell/header-ambie
 
 test('плитка пятен — размер окна, сдвиг — положение левого края полосы стекла и верха шапки в окне', () => {
   assert.deepEqual(ambientOffset({ windowWidth: 1600, windowHeight: 1000, headerLeft: 112, headerTop: 28, glassInset: 1400 }), {
+    '--ambient-attachment': 'scroll',
     '--ambient-size': '1600px 1000px',
     '--ambient-position': '1288px -28px',
   });
@@ -22,7 +23,7 @@ function fakePage({ glassLeft = '-1400px' } = {}) {
     style: { setProperty: (name, value) => writes.push([name, value]) },
   };
   const win = {
-    document: { documentElement: { clientWidth: 1600, clientHeight: 1000 } },
+    document: { documentElement: { clientWidth: 1600, clientHeight: 1000 }, body: { id: 'body' } },
     addEventListener: (type, listener, options) => { listeners[type] = { listener, options }; },
     getComputedStyle: (node, pseudo) => ({ left: pseudo === '::before' ? glassLeft : 'auto' }),
     ResizeObserver: class {
@@ -36,9 +37,9 @@ function fakePage({ glassLeft = '-1400px' } = {}) {
 test('прокрутка до прилипания двигает пятна, после прилипания — ни одной записи стиля', () => {
   const page = fakePage();
   alignHeaderAmbient(page.header, page.win);
-  assert.deepEqual(page.writes, [['--ambient-size', '1600px 1000px'], ['--ambient-position', '1288px -28px']]);
+  assert.deepEqual(page.writes, [['--ambient-attachment', 'scroll'], ['--ambient-size', '1600px 1000px'], ['--ambient-position', '1288px -28px']]);
   assert.equal(page.listeners.scroll.options.passive, true);
-  assert.deepEqual(page.observed, [page.header, page.header.parentElement], 'сворачивание меню сдвигает шапку без resize окна');
+  assert.deepEqual(page.observed, [page.header, page.header.parentElement, page.win.document.body], 'сворачивание меню сдвигает шапку без resize окна');
 
   page.writes.length = 0;
   page.box.top = 0;

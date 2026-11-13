@@ -2,6 +2,7 @@
 
 export function ambientOffset({ windowWidth, windowHeight, headerLeft, headerTop, glassInset }) {
   return {
+    '--ambient-attachment': 'scroll',
     '--ambient-size': `${windowWidth}px ${windowHeight}px`,
     '--ambient-position': `${glassInset - headerLeft}px ${-headerTop}px`,
   };
@@ -31,9 +32,10 @@ export function alignHeaderAmbient(header, win = globalThis) {
   };
   win.addEventListener('scroll', write, { passive: true });
   win.addEventListener('resize', measure);
-  /* Сворачивание меню сдвигает шапку без смены размера окна */
+  /* Сворачивание меню сдвигает шапку без смены размера окна: меняется ширина страницы или, уже --content-min, body */
   const observer = new win.ResizeObserver(measure);
   observer.observe(header);
   if (header.parentElement) observer.observe(header.parentElement);
+  observer.observe(win.document.body);
   measure();
 }

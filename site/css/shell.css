@@ -698,12 +698,13 @@ body::before {
   inset-block: 0;
   /* Полоса шире любой страницы, лишнее обрезает .page */
   inset-inline: calc(-1 * var(--content-max));
-  /* Пятна страницы поверх плотного тона, плиткой размером с окно в его координатах (header-ambient.js) */
+  /* Пятна страницы поверх плотного тона, плиткой размером с окно в его координатах (header-ambient.js); до JS — fixed */
   background-color: var(--header-fill);
   background-image: var(--page-ambient);
   background-position: var(--ambient-position, 0 0);
   background-size: var(--ambient-size, auto);
   background-repeat: no-repeat;
+  background-attachment: var(--ambient-attachment, fixed);
   -webkit-mask-image: var(--header-fade);
   mask-image: var(--header-fade);
   -webkit-backdrop-filter: var(--glass-blur);
