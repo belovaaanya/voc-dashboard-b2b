@@ -37,14 +37,32 @@ test('HS-3 перерисовка: прокрутка переходит на н
   assert.equal(rememberScroll(null, '.x-scroll')(), null);
 });
 
-test('HS-4 края следят за шириной и полосы, и содержимого: колонка названий меняет таблицу без прокрутки', () => {
+test('HS-4 края пересчитываются, когда меняется ширина содержимого без прокрутки; унесённая полоса не наблюдается', () => {
   const observed = [];
+  let notify = null;
+  let disconnected = false;
   const saved = globalThis.ResizeObserver;
-  globalThis.ResizeObserver = class { observe(node) { observed.push(node); } };
+  globalThis.ResizeObserver = class {
+    constructor(callback) { notify = callback; }
+    observe(node) { observed.push(node); }
+    disconnect() { disconnected = true; }
+  };
   try {
+    const root = document.createElement('div');
     const table = document.createElement('table');
     const track = hScroll(table);
+    root.append(track);
+    document.body.append(root);
     assert.deepEqual(observed, [track, table]);
+    Object.assign(track, { scrollLeft: 0, clientWidth: 500, scrollWidth: 500 });
+    notify();
+    assert.equal(track.dataset.fadeEnd, 'false');
+    track.scrollWidth = 900;
+    notify();
+    assert.equal(track.dataset.fadeEnd, 'true');
+    root.remove();
+    notify();
+    assert.ok(disconnected);
   } finally {
     globalThis.ResizeObserver = saved;
   }

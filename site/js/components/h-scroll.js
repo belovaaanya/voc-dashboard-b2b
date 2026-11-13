@@ -39,9 +39,14 @@ export function hScroll(content, { className, label, fade = 'both' } = {}) {
   track.append(content);
   const sync = () => markEdges(track);
   track.addEventListener('scroll', sync, { passive: true });
-  /* Ширина полосы и содержимого меняется без прокрутки (меню, данные, колонка названий): края пересчитываются */
+  /* Ширина полосы и содержимого меняется без прокрутки (меню, данные, колонка названий); перерисовка уносит полосу — наблюдение кончается */
   if (typeof ResizeObserver === 'function') {
-    const observer = new ResizeObserver(sync);
+    let shown = false;
+    const observer = new ResizeObserver(() => {
+      if (track.isConnected) shown = true;
+      else if (shown) return observer.disconnect();
+      sync();
+    });
     observer.observe(track);
     observer.observe(content);
   }

@@ -224,23 +224,24 @@
   padding-block-end: var(--space-2);
 }
 
-/* Маска срезала бы внешнее кольцо фокуса: у области прокрутки оно внутри */
+/* Маска погасила бы кольцо фокуса на затухающем крае: в фокусе её нет */
 .h-scroll[tabindex]:focus-visible {
-  outline-offset: calc(-1 * var(--focus-ring));
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 /* `--fade-end`: слева закреплённая колонка, маска погасила бы её; `--fade-none`: затухание рисует блок */
-.h-scroll[data-fade-start='true']:not(.h-scroll--fade-end, .h-scroll--fade-none) {
+.h-scroll:where([data-fade-start='true']:not(.h-scroll--fade-end, .h-scroll--fade-none)) {
   -webkit-mask-image: var(--h-scroll-mask-start);
   mask-image: var(--h-scroll-mask-start);
 }
 
-.h-scroll[data-fade-end='true']:not(.h-scroll--fade-none) {
+.h-scroll:where([data-fade-end='true']:not(.h-scroll--fade-none)) {
   -webkit-mask-image: var(--h-scroll-mask-end);
   mask-image: var(--h-scroll-mask-end);
 }
 
-.h-scroll[data-fade-start='true'][data-fade-end='true']:not(.h-scroll--fade-end, .h-scroll--fade-none) {
+.h-scroll:where([data-fade-start='true']):where([data-fade-end='true']:not(.h-scroll--fade-end, .h-scroll--fade-none)) {
   -webkit-mask-image: var(--h-scroll-mask-both);
   mask-image: var(--h-scroll-mask-both);
 }

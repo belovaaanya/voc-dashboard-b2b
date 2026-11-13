@@ -481,7 +481,7 @@ function roleLead(value, hasPrevious, options) {
 
 /* Топ-3 проблем роли — таблицей: название, жалоб, дельта; числа — столбцами вправо (J-194) */
 function problemTable(problems) {
-  if (!problems.length) return statusPanel('role-card__none', { title: 'Жалоб с проблемой нет', quiet: true });
+  if (!problems.length) return statusPanel('role-card__none', { title: 'Жалоб с проблемой нет', look: 'quiet' });
   const table = element('table', 'role-card__problems');
   table.append(element('caption', 'visually-hidden', 'Топ-3 проблем роли по числу жалоб'));
   const head = element('tr');
@@ -551,7 +551,7 @@ export const digestRole = (index) => (block, context) => {
   if (!role.count) {
     /* Пустая роль — сразу под портретом: место надписи не зависит от высоты соседней плитки в строке */
     lead.classList.add('role-card__lead--empty');
-    lead.append(statusPanel('role-card__none', { title: 'Нет оценок за месяц', quiet: true }));
+    lead.append(statusPanel('role-card__none', { title: 'Нет оценок за месяц', look: 'quiet' }));
     content.append(lead);
     block.setContent(content);
     return;

@@ -8,10 +8,13 @@ export function stateText(kind, text) {
   return element('p', `state__${kind}`, bindShortWords(text));
 }
 
-/** `quiet` — тихая подпись в малом месте (портрет роли, график): без отступов абзаца и без role=status — это не событие. */
-export function statusPanel(className, { title, detail = null, action = null, extra = [], quiet = false }) {
-  const panel = element('div', quiet ? `${className} state--quiet` : className);
-  if (!quiet) panel.setAttribute('role', 'status');
+const LOOKS = { quiet: 'state--quiet', text: 'state--text' };
+
+/** `look`: `quiet` — подпись третьего уровня в малом месте (портрет роли, график), `text` — строка текста в списке (вывод); оба без отступов абзаца. */
+export function statusPanel(className, { title, detail = null, action = null, extra = [], look = null }) {
+  if (look && !LOOKS[look]) throw new Error(`Нет вида состояния «${look}»`);
+  const panel = element('div', [className, LOOKS[look]].filter(Boolean).join(' '));
+  panel.setAttribute('role', 'status');
   panel.append(stateText('title', title));
   if (detail) panel.append(stateText('detail', detail));
   if (action) {

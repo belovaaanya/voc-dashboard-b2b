@@ -38,13 +38,19 @@ test('SP-3 панель собирается в одном модуле: в бл
   assert.match(read('site/js/components/status-panel.js'), /setAttribute\('role', 'status'\)/, 'positive control');
 });
 
-test('SP-Q тихая строка — модификатором state--quiet: подпись без отступов абзаца', () => {
-  const panel = statusPanel('role-card__none', { title: 'Нет оценок за месяц', quiet: true });
-  assert.equal(panel.attributes.class, 'role-card__none state--quiet');
-  assert.equal(panel.getAttribute('role'), null);
-  const shell = read('site/css/shell.css');
-  assert.match(shell, /\.state--quiet \.state__title\s*\{[^}]*margin:\s*0/);
-  assert.match(shell, /\.state--quiet \.state__title\s*\{[^}]*font:\s*var\(--type-caption\)/);
+test('SP-Q вид — модификатором: quiet — подпись третьего уровня, text — строка текста; оба без отступов абзаца и со статусом', () => {
+  const quiet = statusPanel('role-card__none', { title: 'Нет оценок за месяц', look: 'quiet' });
+  assert.equal(quiet.attributes.class, 'role-card__none state--quiet');
+  assert.equal(quiet.getAttribute('role'), 'status');
+  assert.equal(statusPanel('summary-note', { title: 'Нет факторов', look: 'text' }).attributes.class, 'summary-note state--text');
+  assert.throws(() => statusPanel('x', { title: 't', look: 'loud' }), /Нет вида состояния/);
+  const rule = (selector) => [...read('site/css/shell.css').matchAll(/([^{}]+)\{([^}]*)\}/g)]
+    .filter(([, head]) => head.split(',').some((part) => part.trim() === selector)).map(([, , body]) => body).join(';');
+  assert.match(rule('.state--quiet .state__title'), /margin:\s*0/);
+  assert.match(rule('.state--quiet .state__title'), /font:\s*var\(--type-caption\)/);
+  assert.match(rule('.state--text .state__title'), /margin:\s*0/);
+  assert.match(rule('.state--text .state__title'), /color:\s*var\(--color-text-secondary\)/);
+  assert.match(rule('.state--text .state__title'), /font:\s*var\(--type-text\)/);
 });
 
 test('SP-T пустая строка таблицы — во всю ширину, класс блока на ячейке', () => {

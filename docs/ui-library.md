@@ -35,7 +35,7 @@
 | --- | --- | --- | --- |
 | шапка карточки: заголовок, период, табы, действия, метка AI | `setHead` / `createBlock` | `js/shell/block.js` | `shell.css` `.card__*` |
 | служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` | `shell.css` `.state*` |
-| пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния; пустая строка таблицы | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`; `quiet` — тихая подпись в малом месте без role=status: портрет роли, график), `stateText`, `emptyTableRow(columns, text, className)` | `js/components/status-panel.js` | `shell.css` `.state*` |
+| пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния; пустая строка таблицы | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`; `look`: `quiet` — подпись третьего уровня в малом месте (портрет роли, график), `text` — строка текста в списке (вывод)), `stateText`, `emptyTableRow(columns, text, className)` | `js/components/status-panel.js` | `shell.css` `.state*` |
 | нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных» | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
 
 ### Служебная строка
