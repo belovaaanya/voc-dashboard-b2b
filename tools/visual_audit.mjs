@@ -163,7 +163,8 @@ function collect() {
   const blockOf = (node) => {
     const card = node.closest('.card:not(.card--group)') ?? node.closest('.card');
     const title = card?.querySelector(':scope > .card__head .card__title');
-    if (card) return (title && text(title)) || card.className;
+    /* Заголовок, скрытый для глаз (заголовок группы уже назвал блок), — всё равно имя блока в отчёте */
+    if (card) return (title && (text(title) || title.textContent.trim().slice(0, 60))) || card.className;
     return node.closest('#header') ? 'Шапка' : 'страница';
   };
   const visible = (node) => {

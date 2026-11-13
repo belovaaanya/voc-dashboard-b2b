@@ -93,8 +93,12 @@ test('CMP-3 легенда графика называет даты прошло
   assert.match(source, /legendItem\(`Прошлый период \(\$\{formatDayRange\(compared\.from, shownTo\)\}\)`/);
 });
 
-test('CMP-4 кнопка таймлайна называет действие: «Вернуть общий период»', () => {
-  const timeline = chartTimeline({ rows: [], periodControl: null, select() { throw new Error('select must not run'); } });
-  const button = timeline.node.querySelector('.chart-toggle');
-  assert.equal(text(button), 'Вернуть общий период');
+test('CMP-4 кнопка таймлайна называет действие: «Вернуть общий период» — иконка с именем, без своего окна её нет', () => {
+  const timeline = chartTimeline({ rows: [], periodControl: { local: true }, select() { throw new Error('select must not run'); } });
+  const button = timeline.node.querySelector('.chart-timeline__reset');
+  assert.equal(button.getAttribute('aria-label'), 'Вернуть общий период');
+  assert.equal(button.title, 'Вернуть общий период');
+  assert.equal(button.hidden, false);
+  const shared = chartTimeline({ rows: [], periodControl: { local: false }, select() { throw new Error('select must not run'); } });
+  assert.equal(shared.node.querySelector('.chart-timeline__reset').hidden, true, 'общий период — возвращать нечего');
 });
