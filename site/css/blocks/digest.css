@@ -118,6 +118,8 @@
   (под числом и база) слипаются в одну
 */
 .digest-summary__wrap {
+  /* Заголовок страницы → крупное число — уровень секции, а не 12 между заголовком и телом карточки */
+  margin-top: var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -192,15 +194,43 @@
   flex: 1 1 auto;
 }
 
-.digest-stability .digest-bars__bar {
-  height: auto;
-  min-height: var(--space-1);
-  flex: 0 1 calc(var(--space-10) * 4 * var(--bar, 0));
-}
-
+/*
+  Столбики стабильности стоят на дорожке (`track`), которая забирает остаток высоты: высота столбика — доля дорожки
+  (`--bar`), пунктир плана — на высоте `--plan` той же шкалы; соседние отрезки пунктира сливаются в одну линию-порог
+*/
 .digest-stability .digest-bars__item {
   justify-content: flex-end;
   align-self: stretch;
+}
+
+.digest-bars__track {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  align-items: flex-end;
+  align-self: stretch;
+  min-height: calc(var(--space-10) * 2);
+}
+
+.digest-stability .digest-bars__bar {
+  height: calc(100% * var(--bar, 0));
+}
+
+.digest-bars__plan {
+  position: absolute;
+  inset-inline: calc(var(--space-2) / -2);
+  bottom: calc(100% * var(--plan, 0));
+  border-top: var(--hairline) dashed var(--color-negative);
+}
+
+/* Столбик сильнее плана — тоном «ниже плана»; число под ним дублирует цвет */
+.digest-bars__item--below .digest-bars__bar {
+  background: linear-gradient(var(--color-negative), transparent);
+}
+
+.digest-bars__item--below .digest-bars__value {
+  color: var(--color-negative);
 }
 
 /* Антидрайверы ДКО — одна таблица: шапка месяцев сверху, группы — строками-подзаголовками */
@@ -414,7 +444,8 @@
 .digest-hbars {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  /* Строки триггеров — через 12: двухстрочное название не сливается со следующим */
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
