@@ -226,10 +226,6 @@
   font: var(--type-caption);
 }
 
-.verbatim-table-scroll {
-  overflow-x: auto;
-}
-
 .verbatim-table {
   width: 100%;
   min-width: 2604px;
@@ -396,26 +392,6 @@
 }
 
 /* ── J-114: таблица проблем — строка на проблему, колонки разрезов и шагов периода ── */
-
-.problem-table-scroll {
-  max-width: 100%;
-  overflow-x: auto;
-  padding-block-end: var(--space-2);
-}
-
-/*
-  Левый край не затухает: там закреплённая колонка названий, маска погасила бы её. Продолжение слева видно по самой
-  колонке, справа — затуханием края hScroll
-*/
-.problem-table-scroll[data-fade-start='true'] {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-
-.problem-table-scroll[data-fade-start='true'][data-fade-end='true'] {
-  -webkit-mask-image: var(--h-scroll-mask-end);
-  mask-image: var(--h-scroll-mask-end);
-}
 
 .problem-table {
   width: max-content;

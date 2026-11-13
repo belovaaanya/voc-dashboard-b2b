@@ -245,17 +245,6 @@
   white-space: nowrap;
 }
 
-.plan-days__swatch {
-  flex: none;
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: 50%;
-}
-
-.plan-days__swatch--below { background: var(--color-negative); }
-.plan-days__swatch--above { background: var(--color-positive); }
-.plan-days__swatch--in { background: var(--plan-days-in-mark); }
-
 /* «Нет плана на этот период» — заголовок служебного состояния, как у остальных карточек, а не подпись */
 .card--metric-plan-days .state--compact .state__title {
   color: var(--color-text-secondary);

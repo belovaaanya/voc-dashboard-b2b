@@ -21,12 +21,14 @@ globalThis.requestAnimationFrame = (callback) => callback();
 const KEY = 'voc.antidrivers.titleWidth';
 const { createBlock } = await import('../site/js/shell/block.js');
 const antidrivers = await import('../site/js/blocks/antidrivers.js');
-const { clampTitleWidth, contentTitleWidth, markOverflow, TITLE_WIDTH_MAX, TITLE_WIDTH_MIN } = antidrivers;
+const { clampTitleWidth, contentTitleWidth, TITLE_WIDTH_MAX, TITLE_WIDTH_MIN } = antidrivers;
+const { markEdges } = await import('../site/js/components/h-scroll.js');
 
 /* Правила CSS сравниваются без пробелов: проверка не зависит от переносов и отступов */
 const squash = (text) => text.replace(/\s+/g, '');
 const css = squash(readFileSync(new URL('../site/css/blocks/antidrivers.css', import.meta.url), 'utf8'));
 const tokens = squash(readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8'));
+const source = readFileSync(new URL('../site/js/blocks/antidrivers.js', import.meta.url), 'utf8');
 const body = (selector) => css.match(new RegExp(`(?:^|\\}|\\*/)${squash(selector).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\{([^}]*)\\}`))?.[1] ?? '';
 
 const reference = { operations: { АБМ: { 'Триггер': { product: 'Продукт', kp: 'КП' } } } };
@@ -73,22 +75,22 @@ test('J-68 правый край затухает наложением, поло
   assert.match(fade, /background:linear-gradient\(toright,transparent,var\(--heatmap-sticky-fill\)\)/);
   assert.match(fade, /inset-block:0calc\(var\(--scrollbar-size\)\+var\(--space-2\)\)/, 'наложение кончается над полосой прокрутки');
   assert.match(fade, /pointer-events:none/);
-  /* Маска на области прокрутки с липкой колонкой гасила всю карту в Chrome: у карты она снята, края — те же data-fade-* */
-  assert.match(body('.heatmap-frame > .heatmap-scroll.h-scroll'), /mask-image:none/);
-  assert.deepEqual(css.match(/mask-image:[^;]+/g), ['mask-image:none', 'mask-image:none'], 'своей маски у карты нет');
+  /* Маска на области прокрутки с липкой колонкой гасила всю карту в Chrome: карта берёт hScroll без маски, края — те же data-fade-* */
+  assert.match(source, /hScroll\(table, \{ className: 'heatmap-scroll', fade: 'none' \}\)/);
+  assert.equal(css.match(/mask-image/g), null, 'своей маски у карты нет');
 });
 
 test('J-68 «справа есть колонки» — по положению прокрутки', () => {
   const scroll = new FakeElement('div');
   Object.assign(scroll, { scrollLeft: 0, clientWidth: 500, scrollWidth: 2000 });
-  markOverflow(scroll);
+  markEdges(scroll);
   assert.equal(scroll.dataset.fadeEnd, 'true');
   scroll.scrollLeft = 1500;
-  markOverflow(scroll);
+  markEdges(scroll);
   assert.equal(scroll.dataset.fadeEnd, 'false', 'конец прокрутки — без затухания');
   scroll.scrollWidth = 500;
   scroll.scrollLeft = 0;
-  markOverflow(scroll);
+  markEdges(scroll);
   assert.equal(scroll.dataset.fadeEnd, 'false', 'всё помещается — без затухания');
 });
 

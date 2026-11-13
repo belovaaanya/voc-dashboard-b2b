@@ -11,7 +11,7 @@ import { createBlock } from '../site/js/shell/block.js';
 import { DELTA_SHAPES, GROWTH, badgeNode, deltaNode, trendDotNode } from '../site/js/blocks/metric-card.js';
 import { shareTrend } from '../site/js/blocks/verbatim-cards.js';
 import { delta, signTone } from '../site/js/components/delta.js';
-import { legendItem, legendList } from '../site/js/components/legend.js';
+import { legendItem, legendList, legendMarker } from '../site/js/components/legend.js';
 import { sparkline } from '../site/js/components/sparkline.js';
 import { icon, withStars } from '../site/js/ui/icons.js';
 import { sparklineScale } from '../site/js/core/timeseries.js';
@@ -77,6 +77,14 @@ test('C-05 легенда: форма индикатора повторяет о
   assert.deepEqual(classes(legendItem('VOC', null, 'zones').children[0].children[0]), ['legend-item__zones']);
   assert.equal(legendList([band]).attributes.role, 'list');
   assert.throws(() => legendItem('VOC', 'positive', 'arrow'));
+});
+
+test('C-05 знак ключа без подписи: крупная точка «Дней плана» — модификатором поля, тон — классом', () => {
+  const marker = legendMarker('plan-in', 'dot', { large: true });
+  assert.deepEqual(classes(marker), ['legend-item__marker', 'legend-item__marker--large']);
+  assert.equal(marker.attributes['aria-hidden'], 'true');
+  assert.deepEqual(classes(marker.children[0]), ['legend-item__dot', 'tone--plan-in']);
+  assert.deepEqual(classes(legendMarker('negative')), ['legend-item__marker']);
 });
 
 test('C-05 sparkline: линия — по участкам без пропусков, каждая точка ряда — кружком, пропуск — без кружка', () => {
