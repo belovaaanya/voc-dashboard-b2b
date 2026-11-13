@@ -57,7 +57,7 @@ test('J-151 topic SHOULD give the category share by month and its problems with 
   assert.equal(topic.shares.at(-1).share, 1);
 });
 
-test('J-162 roles SHOULD follow the customer order and list the top problems of complaints', () => {
+test('J-162 roles SHOULD be the four customer roles in order and list the top-3 problems of complaints', () => {
   const at = (date, mark, role, extra = {}) => fact(date, mark, { role, ...extra });
   const rows = [
     at('2026-04-10', 5, 'Бухгалтер'),
@@ -66,20 +66,29 @@ test('J-162 roles SHOULD follow the customer order and list the top problems of 
     at('2026-05-10', 3, 'Бухгалтер', { problem: 'Выписка' }),
     at('2026-05-10', 1, 'Бухгалтер', { problem: 'Платёж' }),
     at('2026-05-10', 5, 'Бухгалтер', { problem: 'Похвала не жалоба' }),
+    at('2026-05-10', 2, 'Бухгалтер', { problem: 'Баннеры' }),
+    at('2026-05-10', 2, 'Бухгалтер', { problem: 'Курс валют' }),
+    at('2026-01-15', 4, 'Бухгалтер'),
     at('2026-05-11', 2, 'Предприниматель'),
     at('2026-05-12', 5, 'Сотрудник'),
     at('2026-05-12', 5, null),
   ];
   const { roles, weeks } = buildRoles({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
   assert.deepEqual(weeks, { from: '2026-04-27', to: '2026-05-31' });
-  assert.deepEqual(roles.map(({ role }) => role), ['Предприниматель', 'Бухгалтер', 'Сотрудник'], 'сначала роли макета, затем остальные; без роли — нет');
-  assert.equal(ROLE_ORDER[0], 'Предприниматель');
-  const accountant = roles[1];
-  assert.equal(accountant.count, 4);
-  assert.equal(accountant.countDelta, 2);
+  assert.deepEqual(roles.map(({ role }) => role), ROLE_ORDER, 'четыре роли заказчика на своих местах, другие роли не показываются');
+  assert.deepEqual(ROLE_ORDER, ['Предприниматель', 'Альфа-Босс', 'Бухгалтер', 'Фин.эксперт'], 'по строкам 2×2: слева Предприниматель и Бухгалтер');
+  const accountant = roles[2];
+  assert.equal(accountant.count, 6);
+  assert.equal(accountant.countDelta, 4);
   assert.equal(accountant.weekly.length, 5, 'недели мая');
-  assert.deepEqual(accountant.problems, [{ name: 'Выписка', count: 2, delta: 1 }, { name: 'Платёж', count: 1, delta: 1 }], 'только жалобы 1–4, по числу');
+  assert.deepEqual(accountant.monthly.map(({ month }) => month), ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05'], 'полгода по выбранный месяц');
+  assert.deepEqual(accountant.monthly.map(({ count }) => count), [0, 1, 0, 0, 2, 6]);
+  assert.deepEqual(accountant.problems, [{ name: 'Выписка', count: 2, delta: 1 }, { name: 'Баннеры', count: 1, delta: 1 }, { name: 'Курс валют', count: 1, delta: 1 }],
+    'только жалобы 1–4, по числу, три первые');
+  assert.equal(roles[1].count, 0, 'роль без оценок остаётся на своём месте');
   const owner = roles[0];
   assert.equal(owner.countDelta, null, 'J-172: в апреле у роли оценок нет — дельты нет, а не «+всё»');
   assert.equal(owner.delta, null);
+  assert.deepEqual(buildRoles({ rows: [at('2026-05-12', 5, 'Сотрудник')], month: '2026-05', reference: null, channel: 'АБМ' }).roles, [],
+    'нет оценок четырёх ролей — плиток нет');
 });
