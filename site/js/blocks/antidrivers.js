@@ -21,6 +21,7 @@ import {
 import { normalizeDriver } from '../state/driver-pick.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
+import { chartTooltip, showChartTooltip } from '../components/chart-tooltip.js';
 import { icon } from '../ui/icons.js';
 import { DIMENSIONS, OS_ANDROID, OS_IOS, osName } from '../core/dimensions.js';
 import { element, withOverflowTitle } from '../ui/dom.js';
@@ -34,6 +35,7 @@ import { segmented } from '../components/segmented.js';
 import { pagingButtons } from '../components/paging.js';
 import { hScroll, scrollEdges } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
+import { heatCell } from '../components/heat-cell.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { statusPanel } from '../components/status-panel.js';
 import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
@@ -290,15 +292,13 @@ function highlightCaption(mode, highlight, cell) {
 }
 
 function showTooltip(tooltip, view, cell, lines) {
-  tooltip.replaceChildren(...lines.map((line, index) => element('span', index ? 'heatmap-tooltip__line' : 'heatmap-tooltip__title', line)));
-  tooltip.hidden = false;
   const box = cell.getBoundingClientRect();
   const frame = view.getBoundingClientRect();
-  /* Подсказка над центром ячейки, но не шире карты: у крайних колонок прижимается к краю */
-  const half = tooltip.offsetWidth / 2;
-  const center = box.left - frame.left + box.width / 2;
-  tooltip.style.setProperty('--tooltip-x', `${Math.min(Math.max(center, half), frame.width - half)}px`);
-  tooltip.style.setProperty('--tooltip-y', `${box.top - frame.top}px`);
+  showChartTooltip(tooltip, {
+    content: lines.map((line, index) => element('span', index ? 'chart-tooltip__line' : 'chart-tooltip__title', line)),
+    x: box.left - frame.left + box.width / 2,
+    y: box.top - frame.top,
+  });
 }
 
 const counted = (count, forms) => `${formatCount(count)} ${plural(count, forms)}`;
@@ -343,14 +343,10 @@ function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, vi
   const interval = formatInterval(column);
   const facts = elementCellFacts(highlightOf(context), cell, highlight);
   const tone = isBlankCell(heatmap, cell) ? 'empty' : highlight.tone;
-  const node = element('button', tone ? `heatmap-cell tone-pill heatmap-cell--${tone}` : 'heatmap-cell tone-pill');
-  node.type = 'button';
-  if (highlight.muted) node.classList.add('heatmap-cell--muted');
-  if (highlight.tone) node.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
   /* Интервал без оценок — общий прочерк «нет значения» (emptyValue); имя ячейки для screen reader — у кнопки */
   const value = element('span', 'heatmap-cell__value', cell.voc === null ? null : facts.value);
   if (cell.voc === null) value.append(emptyValue());
-  node.append(value);
+  const node = heatCell({ tag: 'button', tone, muted: highlight.muted, strength: highlight.tone ? highlight.strength : null, content: value });
   const pick = pickOf(row.key, column);
   const picked = samePick(context.state.driver, pick);
   node.setAttribute('aria-pressed', String(picked));
@@ -554,9 +550,7 @@ function heatmapView(context, shown, rerender, cutTabs, lead) {
   );
   view.append(heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead));
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
-  const tooltip = element('div', 'heatmap-tooltip glass');
-  tooltip.setAttribute('aria-hidden', 'true');
-  tooltip.hidden = true;
+  const tooltip = chartTooltip({ centered: true });
   const table = element('table', 'heatmap');
   table.append(heatmapHead(columns), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
   const scroll = heatmapScroll(table, tooltip);

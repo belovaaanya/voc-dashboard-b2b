@@ -7,6 +7,8 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const MAIN = read('site/js/main.js');
 const DYNAMICS = read('site/js/blocks/dynamics.js');
 const CSS = read('site/css/blocks/dynamics.css');
+const TOOLTIP = read('site/js/components/chart-tooltip.js');
+const TOOLTIP_CSS = read('site/css/components/chart-tooltip.css');
 const HTML = read('site/index.html');
 /* J-15: линия с планом — один путь с вертикальным градиентом красный → серый → зелёный, а не участки со сменой тона скачком */
 function zonedLine(source, css) {
@@ -66,15 +68,16 @@ test('DYN-9 points SHOULD expose hover and keyboard tooltip interactions', () =>
   assert.match(DYNAMICS, /focus/);
   assert.match(DYNAMICS, /aria-label/);
   assert.match(DYNAMICS, /chart-tooltip/);
+  assert.match(DYNAMICS, /chartTooltip\(\{ spoken: true \}\)/, 'урон с пятёрками есть только в подсказке — диктор её читает');
   assert.match(DYNAMICS, /chart-point-label/);
 });
 
 test('J-104 tooltip SHOULD stand at the date axis beside the point, flipping left without room', () => {
   const body = DYNAMICS.slice(DYNAMICS.indexOf('function showTooltip'), DYNAMICS.indexOf('function pointTone'));
-  assert.match(body, /'--tooltip-y', `\$\{plot\.y \+ plot\.height\}px`/);
+  assert.match(body, /showChartTooltip\(tooltip, \{[^}]*y: plot\.y \+ plot\.height,/s);
   assert.doesNotMatch(body, /plot\.y \+ point\.y/, 'по высоте подсказка от точки не зависит');
-  assert.match(body, /toggle\('chart-tooltip--left', tooltip\.getBoundingClientRect\(\)\.right > stage\.right\)/);
-  assert.match(CSS, /\.chart-tooltip--left\s*\{[^}]*translate\(-100%, -100%\)/s);
+  assert.match(TOOLTIP, /toggle\('chart-tooltip--left', tip\.getBoundingClientRect\(\)\.right > stage\.right\)/);
+  assert.match(TOOLTIP_CSS, /\.chart-tooltip--left\s*\{[^}]*translate\(-100%, -100%\)/s);
 });
 
 test('DYN-10 series legend SHOULD stay in the right-hand Figma group', () => {
