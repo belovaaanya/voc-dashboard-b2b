@@ -33,7 +33,6 @@ function baseRows(rows, state, dimensions, reference) {
     const picked = rows.filter((row) => (!state.channel || row.channel === state.channel) && matchesFilters(row, state, dimensions, reference));
     return { reference, rows: picked, sorted: picked.every((row, index) => !index || picked[index - 1].appeal_date <= row.appeal_date) };
   };
-  if (!dimensions.every(canonical)) return compute();
   const key = JSON.stringify([state.channel ?? null, dimensions.map(({ key: name }) => [name, state.filters?.[name] ?? []])]);
   return bases(rows, key, compute, (cached) => cached.reference === reference);
 }
@@ -52,6 +51,11 @@ function boundary(rows, date, after = false) {
 
 /* Порядок строк сохраняется: при дублях кода первая запись побеждает */
 function filterRows(rows, state, period, dimensions, reference) {
+  /* Измерения не из DIMENSIONS кэш обходят: один проход без отдельных строк канала */
+  if (!dimensions.every(canonical)) {
+    return rows.filter((row) => (!state.channel || row.channel === state.channel) && row.appeal_date >= period.from
+      && row.appeal_date <= period.to && matchesFilters(row, state, dimensions, reference));
+  }
   const base = baseRows(rows, state, dimensions, reference);
   if (base.sorted) return base.rows.slice(boundary(base.rows, period.from), boundary(base.rows, period.to, true));
   return base.rows.filter((row) => row.appeal_date >= period.from && row.appeal_date <= period.to);

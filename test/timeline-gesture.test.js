@@ -88,18 +88,21 @@ test('стрелка на ручке: период применяется кад
   assert.notEqual(antidrivers.children[0], antidriversContent, 'positive control: антидрайверы перерисованы новым периодом');
   assert.equal(insights.inert, false);
   assert.equal(document.activeElement, handle('to'), 'фокус на ручке новой шкалы');
+  assert.notEqual(card('card--dynamics').querySelector('.chart-timeline'), timeline, 'отпускание того же состояния, что последний кадр, рисует новую шкалу');
+  assert.equal(card('card--dynamics').querySelector('.chart-timeline__reset').disabled, false, '«Вернуть общий период» доступна после жеста');
 });
 
 test('жест, вернувшийся к прежнему диапазону, снимает свою запись', async () => {
   await settle();
   const before = { entries: index, search: search() };
-  handle('from').focus();
-  handle('from').dispatch('keydown', { key: 'ArrowRight' });
+  handle('to').focus();
+  handle('to').dispatch('keydown', { key: 'ArrowRight' });
   await frame();
   assert.equal(index, before.entries + 1, 'positive control: кадр добавил запись');
-  handle('from').dispatch('keydown', { key: 'ArrowLeft' });
-  handle('from').dispatch('keyup', { key: 'ArrowLeft' });
+  handle('to').dispatch('keydown', { key: 'ArrowLeft' });
+  handle('to').dispatch('keyup', { key: 'ArrowLeft' });
   await settle();
   assert.equal(index, before.entries, 'Back не ведёт на промежуточный диапазон');
   assert.equal(search(), before.search);
+  assert.notEqual(entries[before.entries + 1], before.search, 'снятая запись не переписана в копию прежней: Forward не стоит на месте');
 });

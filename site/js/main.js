@@ -379,6 +379,7 @@ function renderBlocks(blocks, { only, mayDefer, page, live }, contextFor, contex
       if (spec.render) spec.render(block, watched);
       else block.setState(watched.slice.length ? READY : EMPTY, watched.slice.length ? NEXT_SLICE : undefined);
     }, { local: periodIds.get(blockContext), texts: Boolean(spec.verbatim) });
+    if (live) paint.markLive(spec.id);
   }
   return deferred;
 }
@@ -386,6 +387,7 @@ function renderBlocks(blocks, { only, mayDefer, page, live }, contextFor, contex
 /* Части страницы рисуются заново, только если прочитанное прошлой отрисовкой изменилось (docs/ui-shell.md) */
 function createPainter(latest) {
   const inputs = new Map();
+  const drawnLive = new Set();
   const draw = (id, context, paintPart, options) => {
     inputs.delete(id);
     const watch = watchInputs(context, { ...options, latest });
@@ -401,6 +403,12 @@ function createPainter(latest) {
     painted: (id) => inputs.has(id),
     expire: (id) => inputs.set(id, staleInputs()),
     forget: (id) => inputs.delete(id),
+    markLive: (id) => drawnLive.add(id),
+    /* Нарисованное на кадре жеста держит шкалу жеста: отпускание того же состояния рисует его заново */
+    expireLive: () => {
+      for (const id of drawnLive) inputs.set(id, staleInputs());
+      drawnLive.clear();
+    },
     clear: () => inputs.clear(),
   });
   return paint;
@@ -467,27 +475,27 @@ function startDashboard(env) {
     releasePage();
   };
 
-  /*
-    Жест таймлайна (`gesture`: 'move' на кадре, 'end' на отпускании) — одна запись истории: первый кадр её добавляет,
-    следующие и отпускание заменяют, возврат к диапазону до жеста её снимает. Отложенные блоки ждут отпускания
-  */
+  /* Адрес до жеста таймлайна: жест — одна запись истории (docs/ui-shell.md, `setState`) */
   let gestureFrom = null;
+  /* Возвращает true, если запись жеста снята: состояние до жеста нарисует popstate */
   const writeGesture = (next, gesture) => {
     if (gestureFrom === null || !gesture) {
       gestureFrom = gesture === 'move' ? currentLocation() : null;
       writeState(next);
-      return;
+      return false;
     }
-    if (gesture === 'end' && toSearch(next) === gestureFrom) window.history.back();
+    const back = gesture === 'end' && toSearch(next) === gestureFrom;
+    if (back) window.history.back();
     else syncState(next);
     if (gesture === 'end') gestureFrom = null;
+    return back;
   };
 
   /* Новые данные встают на место прежних без проявления и скелета (D-56): движение — только у нажатого контрола */
   const setState = (next, { gesture = null } = {}) => {
     holdPageHeight();
-    writeGesture(next, gesture);
-    renderSafely(next, { live: gesture === 'move' });
+    if (gesture !== 'move') env.paint.expireLive();
+    if (!writeGesture(next, gesture)) renderSafely(next, { live: gesture === 'move' });
   };
 
   function render(requested, options) {

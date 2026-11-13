@@ -33,8 +33,8 @@ function emptyTimeline(node, caption) {
 /* Обзор всегда берёт историю канала и фильтров, независимо от периода графика. */
 export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}) {
   const live = liveByOwner.get(owner);
-  if (live?.node.isConnected) return { node: live.node, draw: () => {} };
-  /* Шкалу жеста убрала чужая перерисовка: её жест не закончится, новая шкала начинает с периода расчёта */
+  if (live?.node.isConnected && live.follows(context.period)) return { node: live.node, draw: () => {} };
+  /* Шкалу убрала чужая перерисовка или период сменил не жест (Back): новая шкала начинает с периода расчёта */
   live?.abandon();
   const node = element('div', 'chart-timeline');
   const toolbar = element('div', 'chart-timeline__toolbar');
@@ -78,6 +78,7 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
   const committed = clampWindow(context.period, bounds);
   let current = committed;
   let cancelActiveDrag = null;
+  let stopDrag = null;
   let width = 0;
   /* Жест — от первого шага до отпускания: период применяется не чаще кадра, в истории — одна запись (docs/blocks-dynamics.md) */
   let gesture = null;
@@ -87,6 +88,7 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
     gesture.frame = 0;
     if (sameRange(current, gesture.applied)) return;
     gesture.applied = current;
+    gesture.moved = true;
     /* Перерисовка переносит шкалу в новое тело блока: перенос снимает фокус с ручки — возвращаем его */
     const focused = stage.contains(document.activeElement) ? document.activeElement : null;
     context.setState(localChartPeriod(context.state, current), { gesture: 'move' });
@@ -94,18 +96,17 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
   };
   const scheduleApply = () => {
     /* Копия состояния до жеста: возврат к прежнему диапазону восстанавливает выбранный день, дни и детализацию */
-    gesture ??= { base: { ...context.state }, applied: committed, frame: 0 };
+    gesture ??= { base: { ...context.state }, applied: committed, moved: false, frame: 0 };
     liveByOwner.set(owner, instance);
     gesture.frame ||= nextFrame(applyFrame);
   };
   /* Тот же диапазон — не новая запись в истории: commit сбросил бы выбранный день, дни и детализацию */
   const commit = (focusEdge = null) => {
     if (!gesture) return;
-    const { base, applied, frame } = gesture;
+    const { base, moved, frame } = gesture;
     gesture = null;
     cancelFrame(frame);
     liveByOwner.delete(owner);
-    const moved = !sameRange(applied, committed);
     if (sameRange(current, committed)) {
       onPreview?.({ ...context.period });
       if (!moved) return;
@@ -144,7 +145,9 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
         if (STEP_KEYS.has(event.key)) commit(edge);
       });
       /* Chromium шлёт blur и при удалении ручки, пока она ещё в DOM: ручку убрала или перенесла с фокусом перерисовка — выбор не пишется */
-      handle.addEventListener('blur', () => queueMicrotask(() => handle.isConnected && document.activeElement !== handle && commit()));
+      handle.addEventListener('blur', () => queueMicrotask(() => {
+        if (handle.isConnected && (document.activeElement !== handle || document.hasFocus?.() === false)) commit();
+      }));
       svg.append(handle);
       return handle;
     });
@@ -192,17 +195,24 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
       document[method]('pointerup', release);
       document[method]('pointercancel', cancel);
     };
-    const cancelThisDrag = () => {
+    const cancelThisDrag = (deferCommit = false) => {
       if (!drag) return false;
       follow(false);
       current = drag.initial;
       drag = null;
       tip.hidden = true;
       onPreview?.({ ...context.period });
-      commit();
+      /* Из paint: перерисовка дашборда — после неё, а не посреди сборки шкалы */
+      if (deferCommit) queueMicrotask(() => commit());
+      else commit();
       return true;
     };
-    cancelActiveDrag = cancelThisDrag;
+    cancelActiveDrag = () => cancelThisDrag(true);
+    stopDrag = () => {
+      follow(false);
+      drag = null;
+      tip.hidden = true;
+    };
     const dragTo = (event) => {
       const index = at(event);
       const fromIndex = dayIndex(current.from, bounds.from);
@@ -218,25 +228,29 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
       showTip(event, formatDateRange(current.from, current.to));
       scheduleApply();
     };
+    const ours = (event) => drag && (event.pointerId === undefined || event.pointerId === drag.pointerId);
     function move(event) {
-      if (drag) dragTo(event);
+      if (!ours(event)) return;
+      /* Кнопку отпустили за окном браузера: pointerup туда не пришёл */
+      if (event.buttons === 0) release(event);
+      else dragTo(event);
     }
     function release(event) {
-      if (!drag) return;
+      if (!ours(event)) return;
       dragTo(event);
       follow(false);
       drag = null;
       tip.hidden = true;
       commit();
     }
-    function cancel() {
-      if (cancelThisDrag()) paint();
+    function cancel(event) {
+      if (ours(event ?? {}) && cancelThisDrag()) paint();
     }
 
     svg.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       event.preventDefault();
-      drag = { edge: event.target.getAttribute('data-edge'), start: at(event), initial: { ...current } };
+      drag = { edge: event.target.getAttribute('data-edge'), start: at(event), initial: { ...current }, pointerId: event.pointerId };
       svg.setPointerCapture(event.pointerId);
       follow(true);
     });
@@ -252,7 +266,9 @@ export function chartTimeline(context, { onPreview, owner = DEFAULT_OWNER } = {}
 
   instance = {
     node,
+    follows: (period) => Boolean(gesture) && sameRange(clampWindow(period, bounds), gesture.applied),
     abandon: () => {
+      stopDrag?.();
       if (gesture) cancelFrame(gesture.frame);
       gesture = null;
       liveByOwner.delete(owner);

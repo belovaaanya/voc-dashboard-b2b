@@ -233,3 +233,66 @@ test('J-182 refocus после commit — у своего блока: шкала
   const mine = draw({ preset: 'custom', from: '2026-05-05', to: '2026-05-19' }, owner);
   assert.equal(document.activeElement, mine('to'), 'positive control: шкала своего блока получает фокус');
 });
+
+test('жест таймлайна: возврат к прежнему диапазону после применённого кадра всё равно закрывает жест', () => {
+  const { svg, handle, changes, gestures } = drawn();
+  const startX = Number(handle('to').getAttribute('x')) + 5;
+  svg.dispatch('pointerdown', { button: 0, target: handle('to'), clientX: startX, pointerId: 1 });
+  document.dispatch('pointermove', { clientX: startX - 60, pointerId: 1, buttons: 1 });
+  flush();
+  document.dispatch('pointermove', { clientX: startX, pointerId: 1, buttons: 1 });
+  flush();
+  document.dispatch('pointerup', { clientX: startX, pointerId: 1 });
+  assert.deepEqual(gestures, ['move', 'move', 'end'], 'кадр, вернувший прежний диапазон, не отменяет запись жеста');
+  assert.deepEqual(changes[0], STATE);
+});
+
+test('жест таймлайна: другой указатель не ведёт шкалу, кнопка, отпущенная за окном, кончает drag', () => {
+  const { svg, handle, changes, gestures } = drawn();
+  svg.dispatch('pointerdown', { button: 0, target: handle('to'), clientX: 320, pointerId: 1 });
+  document.dispatch('pointermove', { clientX: 200, pointerId: 2, buttons: 1 });
+  document.dispatch('pointerup', { clientX: 200, pointerId: 2 });
+  flush();
+  assert.deepEqual(gestures, [], 'второй палец не меняет и не фиксирует диапазон');
+  document.dispatch('pointermove', { clientX: 280, pointerId: 1, buttons: 1 });
+  flush();
+  document.dispatch('pointermove', { clientX: 200, pointerId: 1, buttons: 0 });
+  assert.deepEqual(gestures, ['move', 'end'], 'движение без нажатой кнопки — отпускание');
+  document.dispatch('pointermove', { clientX: 100, pointerId: 1, buttons: 0 });
+  flush();
+  assert.equal(changes.length, 1);
+});
+
+test('жест таймлайна: уход из окна браузера с удержанной стрелкой фиксирует выбор', async () => {
+  const { handle, changes } = drawn();
+  handle('to').focus();
+  handle('to').dispatch('keydown', { key: 'ArrowLeft' });
+  document.hasFocus = () => false;
+  handle('to').dispatch('blur');
+  await settled();
+  delete document.hasFocus;
+  assert.equal(changes.length, 1, 'фокус остался на ручке, но окно его потеряло');
+});
+
+test('жест таймлайна: период, сменённый не жестом (Back), даёт новую шкалу и снимает drag старой', () => {
+  const owner = {};
+  const states = [];
+  const context = { rows, period: { preset: 'custom', from: '2026-05-05', to: '2026-05-20' }, state: STATE, select: () => ({ rows }), periodControl: { local: true }, setState: (next, options) => states.push(options?.gesture) };
+  const first = chartTimeline(context, { owner });
+  document.body.append(first.node);
+  const stage = first.node.querySelector('.chart-timeline__stage');
+  Object.assign(stage, { clientWidth: 500, clientHeight: 64 });
+  first.draw();
+  const svg = stage.querySelector('.chart-timeline__svg');
+  svg.setPointerCapture = () => {};
+  svg.dispatch('pointerdown', { button: 0, target: svg.querySelector('[data-edge="to"]'), clientX: 320, pointerId: 1 });
+  document.dispatch('pointermove', { clientX: 280, pointerId: 1, buttons: 1 });
+  assert.equal(chartTimeline(context, { owner }).node, first.node, 'positive control: до кадра период тот же — та же шкала');
+  const popped = chartTimeline({ ...context, period: { preset: 'custom', from: '2026-05-01', to: '2026-05-10' } }, { owner });
+  assert.notEqual(popped.node, first.node, 'Back во время жеста — новая шкала');
+  flush();
+  document.dispatch('pointermove', { clientX: 200, pointerId: 1, buttons: 1 });
+  document.dispatch('pointerup', { clientX: 200, pointerId: 1 });
+  flush();
+  assert.deepEqual(states, [], 'брошенная шкала больше не пишет состояние');
+});
