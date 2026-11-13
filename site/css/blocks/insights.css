@@ -175,8 +175,6 @@
   width: 100%;
   min-height: var(--space-10);
   padding: var(--space-2);
-  border: var(--divider-width) solid transparent;
-  border-radius: var(--radius-control);
   background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
@@ -184,12 +182,6 @@
   cursor: pointer;
 }
 
-.insight-row:hover,
-.insight-row:focus-visible {
-  border-color: var(--color-border-strong);
-  background: var(--row-hover);
-  outline: none;
-}
 
 /* J-60: выбранным остаётся только событие, переданное в детализацию; дни выбранной даты не обводятся, строку подсвечивает наведение */
 .insight-row[aria-pressed='true'] {

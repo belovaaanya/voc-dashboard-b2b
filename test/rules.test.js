@@ -153,9 +153,7 @@ const RULES = [
     text: 'css',
     forbidden: /:focus(?:-visible)?(?![\w-])[^{}]*\{[^}]*?(?<![\w-])outline(?:-width|-style)?\s*:\s*(?:none|0(?:px)?)(?![\w.-])/,
     allow: {
-      'site/css/blocks/conclusion.css': [1, 'строка вывода: фокус — рамка и подложка строки, как наведение (visual-style §7)'],
-      'site/css/blocks/distribution.css': [1, 'строка распределения: фокус — рамка и подложка строки, как наведение (visual-style §7)'],
-      'site/css/blocks/insights.css': [1, 'строка календаря: фокус — рамка и подложка строки, как наведение (visual-style §7)'],
+      'site/css/components/hover-row.css': [1, 'строка списка: фокус — рамка и подложка строки, как наведение (visual-style §7)'],
       'site/css/blocks/dynamics.css': [2, 'точка графика и ручка таймлайна — SVG: фокус — обводка `stroke`, кольцо вокруг рамки элемента не совпадает с фигурой'],
     },
     bad: '.verbatim-search__input:focus-visible { border-color: var(--color-border-strong); outline: none; } .a:focus { outline: 0; } .b:focus-visible { outline-width: 0; } .c:focus-visible { outline-style: none; }',
@@ -193,6 +191,20 @@ const RULES = [
     allow: {},
     bad: '.digest-search__input::placeholder { color: var(--color-text-tertiary); } input[type="search"] { height: 29px; }',
     good: '.digest-search { width: min(394px, 40%); } .placeholder { color: var(--color-text-tertiary); }',
+  },
+  {
+    id: 'row-hover-copy',
+    doc: 'docs/ui-library.md#общие-классы-каркаса',
+    files: STYLE_FILES,
+    except: ['site/css/components/hover-row.css', 'site/css/tokens.css'],
+    text: 'css',
+    forbidden: /var\(--row-hover\)/,
+    allow: {
+      'site/css/blocks/verbatim.css': [1, 'строка таблицы детализации: подложка у ячеек `td`, рамки у строки таблицы нет'],
+      'site/css/components/segmented.css': [1, 'таб под указателем — подложка внутри переключателя, не строка списка'],
+    },
+    bad: '.digest-row:hover, .digest-row:focus-visible { border-color: var(--color-border-strong); background: var(--row-hover); }',
+    good: ".digest-row { display: grid; } .digest-row[aria-pressed='true'] { background: var(--row-selected); }",
   },
   {
     id: 'paging-label-copy',

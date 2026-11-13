@@ -1,0 +1,13 @@
+/* Строка списка, которую можно выбрать (вывод, распределение, календарь): рамка и подложка при наведении и фокусе.
+   Фокус — та же рамка вместо кольца: кольцо вокруг строки во всю ширину карточки спорит с соседними строками */
+.hover-row {
+  border: var(--divider-width) solid transparent;
+  border-radius: var(--radius-control);
+}
+
+.hover-row:hover,
+.hover-row:focus-visible {
+  border-color: var(--color-border-strong);
+  background: var(--row-hover);
+  outline: none;
+}

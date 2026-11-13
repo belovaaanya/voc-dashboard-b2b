@@ -28,15 +28,6 @@
   /* J-63: рамка наведения не касается иконки и текста; J-96: рамка выступает в поле карточки, иконка стоит по левому краю заголовка */
   margin-inline: calc(-1 * (var(--space-2) + var(--divider-width)));
   padding: var(--space-1) var(--space-2);
-  border: var(--divider-width) solid transparent;
-  border-radius: var(--radius-control);
-}
-
-.summary-row:hover,
-.summary-row:focus-visible {
-  border-color: var(--color-border-strong);
-  background: var(--row-hover);
-  outline: none;
 }
 
 .summary-row__icon {

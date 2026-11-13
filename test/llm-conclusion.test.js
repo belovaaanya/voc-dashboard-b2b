@@ -170,7 +170,7 @@ test('LLM-4 block SHOULD render the LLM answer with AI marker, 45° arrows and t
   const rows = [...result.content.children].filter(child => child.getAttribute('role') === 'group');
   assert.equal(result.head.ai, true);
   assert.deepEqual(rows.map(row => row.getAttribute('aria-label')), ['Ключевой антидрайвер', 'Ключевой драйвер']);
-  assert.deepEqual(rows.map(row => row.getAttribute('class')), ['summary-row tone--negative', 'summary-row tone--positive']);
+  assert.deepEqual(rows.map(row => row.getAttribute('class')), ['summary-row hover-row tone--negative', 'summary-row hover-row tone--positive']);
   assert.equal(rows[0].textContent, 'Ключевой антидрайвер: ММБ — Наибольший ущерб VOC за период');
   assert.equal(rows[0].querySelector('.summary-row__factors').textContent, 'ММБ');
   assert.deepEqual(rows.map(row => [...row.querySelector('.summary-row__icon').children[0].children].map(path => path.getAttribute('d'))),

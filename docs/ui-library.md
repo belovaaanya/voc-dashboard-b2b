@@ -80,7 +80,7 @@
 
 ### Общие классы каркаса
 
-Не модули, а классы `shell.css`, которые блок ставит, а не повторяет.
+Не модули, а общие классы (`shell.css` и стили без модуля в `css/components/`), которые блок ставит, а не повторяет.
 
 | Класс | Что |
 | --- | --- |
@@ -90,6 +90,7 @@
 | `.visually-hidden` | текст только для screen reader |
 | `.scroll-area` | полоса прокрутки |
 | `tabular-nums` (глобально) | моноширинные цифры у любой роли (`C-01`) |
+| `.hover-row` (`hover-row.css`) | строка списка, которую можно выбрать: рамка и подложка `--row-hover` при наведении и фокусе; фокус — рамкой, без кольца |
 
 ## Инвентаризация
 
@@ -111,13 +112,13 @@
 | подзаголовок дайджеста | `.digest-subhead` повторял `.digest-headline` | одно правило | — |
 | чип выбора | `daysChip` в `insights.js` собирал `button.focus-chip` сам; `focusChip`, `detailEventChip`, `driverChip` повторяли сборку кнопки | `selectionChip` | `selection-chip-copy` |
 | поле поиска | `.insight-search` (`insights.css`) и `.verbatim-search__input` (`verbatim.css`); во втором `:focus-visible` гасил кольцо, в первом не было внутренней тени | `search-field.css`: внутренняя тень у обоих, фокус — общее кольцо | `search-field-style-copy`, `search-field-input-copy` |
+| строка с наведением | рамка, `--row-hover` и фокус повторены в `insights.css`, `conclusion.css`, `distribution.css` | `.hover-row` | `row-hover-copy` |
 | «Показать ещё» / «Скрыть» | вид кнопки повторён в `antidrivers.css` (`.heatmap-more`) и `verbatim.css` (`.verbatim-detail__more`), высота — отдельным правилом в `shell.css` | `paging.css` | `paging-label-copy`, `paging-style-copy` |
 
 ### Осталось свести
 
 | Семейство | Копии | Как свести |
 | --- | --- | --- |
-| строка с наведением | рамка, `--row-hover` и фокус повторены в `insights.css`, `conclusion.css`, `distribution.css` | общий класс каркаса |
 | служебная строка | `app-update` в `app-update.js` и `data-import.js` | общий компонент строки уведомления |
 | тихая подпись | `margin: 0`, `--color-text-tertiary`, `--type-caption` повторены в блоках и `shell.css` | общий класс текста |
 | окно контрола | `div.control-popover.glass > h2` собирают руками меню, «Как считается», справка календаря, импорт, настройки шапки, обратная связь, `filterPopover`, `periodPicker`; выравнивание `--end` повторено в `insights.css` и `shell.css` | `popoverPanel()` в `ui/popover.js`, модификатор `--end` |

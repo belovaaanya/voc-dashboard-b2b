@@ -347,7 +347,7 @@ function eventRow(block, context, event, index) {
   const sameEvent = sameDetailEvent(context.state.detailEvent, detailEvent);
   /* J-60: выбранный день сужает ленту, но строки не обводит — нажатой остаётся только строка события из детализации */
   const selected = Boolean(context.state.detailEvent) && sameEvent;
-  const row = element('button', `insight-row insight-row--${event.tone}`);
+  const row = element('button', `insight-row hover-row insight-row--${event.tone}`);
   row.type = 'button';
   if (event.kind === INCIDENT_EVENT) row.style.setProperty('--accident-tone', accidentColor(event.effect, event.duration_seconds));
   /* Клик по серии выбирает её последний день (R-44) */

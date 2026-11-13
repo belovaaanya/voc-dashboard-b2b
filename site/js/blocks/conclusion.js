@@ -49,7 +49,7 @@ function factorLines(factor, context) {
 function summaryRow(group, context) {
   const { direction, tone, items } = group;
   const caption = direction === ABOVE ? 'Драйвер' : 'Антидрайвер';
-  const row = element('div', `summary-row tone--${tone}`);
+  const row = element('div', `summary-row hover-row tone--${tone}`);
   row.setAttribute('tabindex', '0');
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', caption);
@@ -90,7 +90,7 @@ function sourceNote() {
 
 /* Строки LLM: антидрайвер — вниз и негатив, драйвер — вверх и позитив (Figma 3204:2849) */
 function llmRow({ caption, direction, tone, factor, evidence, context }) {
-  const row = element('div', `summary-row tone--${tone}`);
+  const row = element('div', `summary-row hover-row tone--${tone}`);
   row.setAttribute('tabindex', '0');
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', caption);
@@ -121,7 +121,7 @@ function skeleton() {
   const list = element('div', 'summary-list summary-list--skeleton');
   list.setAttribute('aria-hidden', 'true');
   for (const direction of [BELOW, ABOVE]) {
-    const row = element('div', 'summary-row');
+    const row = element('div', 'summary-row hover-row');
     const copy = element('div', 'summary-row__text');
     copy.append(element('div', 'state__skeleton'));
     row.append(directionIcon(direction === ABOVE ? 'trend-up' : 'trend-down'), copy);
