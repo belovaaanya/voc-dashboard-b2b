@@ -34,6 +34,7 @@
 | служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` | `shell.css` `.state*` |
 | пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`), `stateText` | `js/components/status-panel.js` | `shell.css` `.state*` |
 | нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных» | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
+| служебная строка над шапкой: новая версия приложения, обновление данных | `noticeBar({ action, label })` → `{ item, text, button }`; узел скрыт, `role="status"` | `js/components/notice-bar.js` | `notice-bar.css` |
 
 ### Выбор и ввод
 
@@ -113,13 +114,13 @@
 | чип выбора | `daysChip` в `insights.js` собирал `button.focus-chip` сам; `focusChip`, `detailEventChip`, `driverChip` повторяли сборку кнопки | `selectionChip` | `selection-chip-copy` |
 | поле поиска | `.insight-search` (`insights.css`) и `.verbatim-search__input` (`verbatim.css`); во втором `:focus-visible` гасил кольцо, в первом не было внутренней тени | `search-field.css`: внутренняя тень у обоих, фокус — общее кольцо | `search-field-style-copy`, `search-field-input-copy` |
 | строка с наведением | рамка, `--row-hover` и фокус повторены в `insights.css`, `conclusion.css`, `distribution.css` | `.hover-row` | `row-hover-copy` |
+| служебная строка | `app-update.js` и `data-import.js` собирали строку `div.app-update` каждый сам, стили — в `shell.css` | `noticeBar`, `notice-bar.css` | `notice-bar-copy` |
 | «Показать ещё» / «Скрыть» | вид кнопки повторён в `antidrivers.css` (`.heatmap-more`) и `verbatim.css` (`.verbatim-detail__more`), высота — отдельным правилом в `shell.css` | `paging.css` | `paging-label-copy`, `paging-style-copy` |
 
 ### Осталось свести
 
 | Семейство | Копии | Как свести |
 | --- | --- | --- |
-| служебная строка | `app-update` в `app-update.js` и `data-import.js` | общий компонент строки уведомления |
 | тихая подпись | `margin: 0`, `--color-text-tertiary`, `--type-caption` повторены в блоках и `shell.css` | общий класс текста |
 | окно контрола | `div.control-popover.glass > h2` собирают руками меню, «Как считается», справка календаря, импорт, настройки шапки, обратная связь, `filterPopover`, `periodPicker`; выравнивание `--end` повторено в `insights.css` и `shell.css` | `popoverPanel()` в `ui/popover.js`, модификатор `--end` |
 | подсказка на графике | `.chart-tooltip` и `.heatmap-tooltip`, позиционирование `--tooltip-x/y` в `dynamics.js`, `antidrivers.js`, `chart-timeline.js` | компонент подсказки сцены, стили в `components/` |

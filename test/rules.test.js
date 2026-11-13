@@ -207,6 +207,17 @@ const RULES = [
     good: ".digest-row { display: grid; } .digest-row[aria-pressed='true'] { background: var(--row-selected); }",
   },
   {
+    id: 'notice-bar-copy',
+    doc: 'docs/ui-library.md#каркас-карточки',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/notice-bar.js'],
+    text: 'code',
+    forbidden: /['"`]notice-bar(?:__[\w-]+)?['"`\s]|['"`]app-update__[\w-]+|element\(\s*['"`]\w+['"`]\s*,\s*['"`]app-update['"`]/,
+    allow: {},
+    bad: "const item = element('div', 'app-update'); item.append(element('span', 'notice-bar__text'));",
+    good: "const { item, text, button } = noticeBar({ action: 'data-notice' }); install.dataset.action = 'app-update';",
+  },
+  {
     id: 'paging-label-copy',
     doc: 'docs/ui-library.md#выбор-и-ввод',
     files: ['site/js/**/*.js'],
