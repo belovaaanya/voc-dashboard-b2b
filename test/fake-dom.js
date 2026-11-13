@@ -107,6 +107,18 @@ export class FakeElement {
 
   removeAttribute(name) { delete this.attributes[name]; }
 
+  before(...nodes) { this.insertSiblings(0, nodes); }
+
+  after(...nodes) { this.insertSiblings(1, nodes); }
+
+  insertSiblings(offset, nodes) {
+    const parent = this.parentElement;
+    const children = nodes.map((node) => (typeof node === 'string' ? new FakeText(node) : node));
+    for (const child of children) if (child.parentElement) child.parentElement.nodes = child.parentElement.nodes.filter((other) => other !== child);
+    parent.nodes.splice(parent.nodes.indexOf(this) + offset, 0, ...children);
+    for (const child of children) child.parentElement = parent;
+  }
+
   remove() {
     if (this.parentElement) this.parentElement.nodes = this.parentElement.nodes.filter((child) => child !== this);
     this.parentElement = null;
