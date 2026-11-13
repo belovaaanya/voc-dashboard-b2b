@@ -86,7 +86,8 @@ data/voc-dashboard.xlsx  ──tools/xlsx_to_json.py──▶  site/data/*.json
 
 ```
 pip install -r tools/requirements.txt
-git config core.hooksPath .githooks  # pre-commit: автор, выгрузки, быстрые тесты
+git config core.hooksPath .githooks  # pre-commit: автор, выгрузки, тесты задетых файлов
+python3 tools/checks.py --changed    # проверки по правкам ветки; --all — весь набор
 
 python3 tools/make_sample_data.py   # перегенерировать синтетику в data/
 python3 tools/check_data.py --sample  # инварианты выгрузки, падает при нарушении
@@ -98,7 +99,8 @@ node tools/visual_audit.mjs         # снимки и проверки вёрс�
 ```
 
 `check_data.py`, `xlsx_to_json.py` и `node --test test/agent-sample.test.js`
-запускаются в deploy-workflow до публикации: непротиворечивость выгрузки и
+запускаются в deploy-workflow до публикации, когда правка их задевает
+(`tools/checks.py`), и каждую ночь целиком: непротиворечивость выгрузки и
 ответов агента в сэмпле дешевле поймать там, чем в браузере.
 Флаг `--sample` добавляет проверки, осмысленные только для синтетики —
 ориентиры карточек и наличие ловушек.

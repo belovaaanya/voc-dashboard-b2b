@@ -1,5 +1,5 @@
 #!/bin/sh
-# Порядок — от быстрого к медленному; полный набор проверок запускает CI.
+# Порядок — от быстрого к медленному.
 
 AUTHOR_EMAIL=300493346+belovaaanya@users.noreply.github.com
 
@@ -18,15 +18,8 @@ PYTHON=python3
 # Выгрузки: только пути и размеры blob, содержимое книг не читается (docs/data-model.md §8).
 "$PYTHON" tools/check_repo_data.py --staged || exit 1
 
-run() {
-  log=$("$@" 2>&1) && return 0
-  printf '%s\n' "$log" | tail -40 >&2
-  echo "pre-commit: упало «$*» — коммит остановлен." >&2
+# Тесты — только те, что задевают файлы индекса (tools/checks.py); весь набор гоняет CI.
+"$PYTHON" tools/checks.py --staged || {
+  echo "pre-commit: проверки упали — коммит остановлен." >&2
   exit 1
 }
-
-run node --test
-run "$PYTHON" tools/test_import.py
-run "$PYTHON" tools/test_local_import.py
-run "$PYTHON" app/test_app_services.py
-exit 0
