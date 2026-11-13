@@ -509,7 +509,10 @@ const UPDATE_RECORDER = `(() => {
         for (const card of cards()) {
           const body = bodyOf(card);
           if (body.querySelector('.state--loading')) run.skeleton.add(name(card));
-          const opacity = Math.min(parseFloat(getComputedStyle(body).opacity), parseFloat(getComputedStyle(card).opacity));
+          /* Проявление бывает у тела, у карточки и у отдельных узлов данных внутри (D-56); призрак перехода не в счёт */
+          const faded = document.getAnimations().map((animation) => animation.effect?.target)
+            .filter((node) => node && card.contains(node) && !node.closest('[data-update-ghost]'));
+          const opacity = Math.min(...[body, card, ...faded].map((node) => parseFloat(getComputedStyle(node).opacity)));
           if (opacity < 0.99) run.dimmed.add(name(card));
           run.minOpacity = Math.min(run.minOpacity, opacity);
         }
