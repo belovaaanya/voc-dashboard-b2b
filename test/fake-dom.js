@@ -85,6 +85,7 @@ export class FakeElement {
   setAttribute(name, value) { this.attributes[name] = String(value); }
 
   getAttribute(name) { return this.attributes[name] ?? null; }
+  click() { return this.dispatch('click', { button: 0, detail: 1 }); }
   hasAttribute(name) { return attribute(this, name) !== undefined; }
   get tagName() { return this.tag.toUpperCase(); }
 

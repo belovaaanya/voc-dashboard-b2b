@@ -21,6 +21,8 @@
 
 .tone--neutral {
   --tone: var(--color-neutral);
+  /* Нейтральный текст (дельта объёма, «В плане») — обычный уровень текста, а не отдельный серый #A4A4A5 */
+  --tone-ink: var(--color-text-secondary);
 }
 
 /* Нейтральное без своего серого: второй серый текста. Бейдж «В плане» и рост числа оценок в шапке — не четвёртый серый карточки */
@@ -187,3 +189,42 @@
 
 /* J-191: проблема со сбором оценок — пропажа данных, релиз без оценок или с задержкой: жёлтый «спада числа оценок» */
 .insights .tone--data-loss { --tone: var(--color-yellow); }
+
+/* Значение и дельта — неразрывная пара: дельта справа в строке числа, не переносится под него (value-delta.js) */
+.value-delta {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.value-delta__delta {
+  flex: none;
+}
+
+/* Прочерк «нет значения» — второстепенный цвет на всех страницах (empty-value.js) */
+.value-empty {
+  color: var(--color-text-tertiary);
+}
+
+/* Горизонтальная прокрутка: затухает край, за которым ещё есть содержимое (h-scroll.js) */
+.h-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.h-scroll[data-fade-start='true'] {
+  -webkit-mask-image: var(--h-scroll-mask-start);
+  mask-image: var(--h-scroll-mask-start);
+}
+
+.h-scroll[data-fade-end='true'] {
+  -webkit-mask-image: var(--h-scroll-mask-end);
+  mask-image: var(--h-scroll-mask-end);
+}
+
+.h-scroll[data-fade-start='true'][data-fade-end='true'] {
+  -webkit-mask-image: var(--h-scroll-mask-both);
+  mask-image: var(--h-scroll-mask-both);
+}
