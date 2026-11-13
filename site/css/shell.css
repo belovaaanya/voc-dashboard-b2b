@@ -145,13 +145,9 @@ body::before {
   padding-inline: var(--nav-item-inset) var(--space-3);
 }
 
-/*
-  Подписи и данные выгрузки свёрстаны под ширину развёрнутого меню с первого кадра: пока колонка меню растёт,
-  пункт и панель данных обрезают их краем, а не переносят строки заново на каждом кадре
-*/
+/* Текст меню свёрстан под ширину развёрнутого: растущая колонка открывает его краем, без переноса на каждом кадре */
 .side-nav__label {
   white-space: nowrap;
-  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 .side-nav__link:hover {
@@ -240,7 +236,6 @@ body::before {
   width: calc(var(--nav-width) - 2 * var(--nav-padding) - 2 * var(--space-3) - 2 * var(--hairline));
   flex-direction: column;
   gap: var(--space-1);
-  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 /* Свёрнутое меню: только иконки; подписи остаются для screen reader, название — в подсказке.
@@ -258,7 +253,6 @@ body::before {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-  opacity: 0;
 }
 
 :root[data-nav='collapsed'] .side-nav__data {
