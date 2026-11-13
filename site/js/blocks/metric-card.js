@@ -45,6 +45,9 @@ export const GROWTH = {
   volume: { up: 'neutral', down: 'negative', flat: 'neutral' },
 };
 
+/* Объём оценок в шапке: рост — вторым серым текста, а не --color-neutral (четвёртый серый карточки) */
+const HEADER_VOLUME = { up: 'muted', down: 'negative', flat: 'muted' };
+
 const TREND_CAPTION = {
   up: 'рост к предыдущему периоду',
   down: 'падение к предыдущему периоду',
@@ -53,7 +56,7 @@ const TREND_CAPTION = {
 
 /* «В плане» — нейтральный: в коридоре нечему радоваться или тревожиться; цвет — у отклонений, слово называет любое состояние (D-26) */
 const PLAN_BADGE = {
-  [IN_PLAN]: { caption: 'В плане', tone: 'neutral' },
+  [IN_PLAN]: { caption: 'В плане', tone: 'muted' },
   [ABOVE_PLAN]: { caption: 'Выше плана', tone: 'positive' },
   [BELOW_PLAN]: { caption: 'Ниже плана', tone: 'negative' },
 };
@@ -146,7 +149,16 @@ export function countNode(count) {
 /** Дельта числа оценок — сразу после «N оценок»; без предыдущего периода её нет. Рост объёма нейтрален, спад — тревога (D-49). */
 export function countDeltaNode(count, previousCount) {
   if (!previousCount) return null;
-  return deltaNode(count - previousCount, { shape: DELTA_SHAPES.count, growth: GROWTH.volume, className: 'metric__count-delta' });
+  return deltaNode(count - previousCount, { shape: DELTA_SHAPES.count, growth: HEADER_VOLUME, className: 'metric__count-delta' });
+}
+
+/** «N оценок» с дельтой — один неразрывный узел: у карточки канала и сегментов одна анатомия, дельта не уходит на строку ниже. */
+export function countGroupNode(count, previousCount) {
+  const group = countNode(count);
+  group.classList.add('metric__count');
+  const change = countDeltaNode(count, previousCount);
+  if (change) group.append(change);
+  return group;
 }
 
 /**

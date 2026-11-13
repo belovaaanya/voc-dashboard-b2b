@@ -26,15 +26,17 @@
   outline: none;
 }
 
-.distribution-row__mark,
-.distribution-row__share {
+.distribution-row__mark {
   font: var(--type-caption);
   white-space: nowrap;
 }
 
+/* Число оценок — та же роль, что счётчик легенды «Дней относительно плана»: caption-strong, белый */
 .distribution-row__share {
-  color: var(--color-text-secondary);
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
   text-align: end;
+  white-space: nowrap;
 }
 
 .distribution-row__track {

@@ -57,6 +57,13 @@
   font: var(--type-caption);
 }
 
+/* «N оценок» и её дельта — один узел без переноса: дельта стоит сразу за числом у обеих карточек */
+.metric__count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
 /* Части подписи не рвутся по словам («6 240 / оценок», B-09) */
 .metric__caption > * {
   white-space: nowrap;
@@ -113,10 +120,6 @@
   padding-inline-end: calc(-1 * var(--tracking-display-fit));
 }
 
-/* Дельта VOC — на уровне верха цифр: у крупного кегля над цифрами есть поле строки */
-.metric--big .metric__lead {
-  margin-block-start: var(--space-2);
-}
 
 /* Градиент цифр из макета (Figma 3204:2733): низ цифр проходит контраст крупного текста (D-28); без обрезки по тексту — плоский цвет, а не прямоугольник градиента */
 @supports (background-clip: text) or (-webkit-background-clip: text) {
@@ -212,10 +215,11 @@
   align-items: center;
 }
 
+/* Счётчик легенды — та же роль, что число оценки в «Распределении»: caption-strong, белый */
 .plan-days__count {
   justify-self: end;
   color: var(--color-text-strong);
-  font: var(--type-text-strong);
+  font: var(--type-caption-strong);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
@@ -236,6 +240,12 @@
 .plan-days__swatch--below { background: var(--color-negative); }
 .plan-days__swatch--above { background: var(--color-positive); }
 .plan-days__swatch--in { background: var(--plan-days-in-mark); }
+
+/* «Нет плана на этот период» — заголовок служебного состояния, как у остальных карточек, а не подпись */
+.card--metric-plan-days .state--compact .state__title {
+  color: var(--color-text-secondary);
+  font: var(--type-text-strong);
+}
 
 .metric--tally {
   flex: 1 1 auto;

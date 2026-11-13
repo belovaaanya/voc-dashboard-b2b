@@ -23,6 +23,11 @@
   --tone: var(--color-neutral);
 }
 
+/* Нейтральное без своего серого: второй серый текста. Бейдж «В плане» и рост числа оценок в шапке — не четвёртый серый карточки */
+.tone--muted {
+  --tone: var(--color-text-secondary);
+}
+
 .tone--orange {
   --tone: var(--color-orange);
 }
