@@ -10,7 +10,7 @@ export function stateText(kind, text) {
 
 const LOOKS = { quiet: 'state--quiet', text: 'state--text' };
 
-/** `look`: `quiet` — подпись третьего уровня в малом месте (портрет роли, график), `text` — строка текста в списке (вывод); оба без отступов абзаца. */
+/** `look`: `quiet` — подпись третьего уровня в малом месте (портрет роли), `text` — строка текста в списке (вывод); оба без отступов абзаца. */
 export function statusPanel(className, { title, detail = null, action = null, extra = [], look = null }) {
   if (look && !LOOKS[look]) throw new Error(`Нет вида состояния «${look}»`);
   const panel = element('div', [className, LOOKS[look]].filter(Boolean).join(' '));

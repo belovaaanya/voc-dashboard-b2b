@@ -35,7 +35,7 @@
 | --- | --- | --- | --- |
 | шапка карточки: заголовок, период, табы, действия, метка AI | `setHead` / `createBlock` | `js/shell/block.js` | `shell.css` `.card__*` |
 | служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` | `shell.css` `.state*` |
-| пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния; пустая строка таблицы | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`; `look`: `quiet` — подпись третьего уровня в малом месте (портрет роли, график), `text` — строка текста в списке (вывод)), `stateText`, `emptyTableRow(columns, text, className)` | `js/components/status-panel.js` | `shell.css` `.state*` |
+| пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния; пустая строка таблицы | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`; `look`: `quiet` — подпись третьего уровня в малом месте (портрет роли), `text` — строка текста в списке (вывод)), `stateText`, `emptyTableRow(columns, text, className)` | `js/components/status-panel.js` | `shell.css` `.state*` |
 | нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных» | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
 
 ### Служебная строка
@@ -84,7 +84,7 @@
 | таймлайн выбора периода под графиком | `chartTimeline` | `js/components/chart-timeline.js` | `chart-timeline.css` |
 | подсказка на графике: у точки сбоку, а без места справа — слева; над ячейкой по центру, у края — прижата | `chartTooltip({ centered, spoken })` — `spoken: true`, если в подсказке есть то, чего нет в имени метки, `showChartTooltip(tip, { x, y, content })`; строки — `chart-tooltip__value`, `__hint`, `__title` | `js/components/chart-tooltip.js` | `chart-tooltip.css` |
 | перерисовка графика по размеру сцены | `observeStage` | `js/components/stage-observer.js` | — |
-| широкая таблица или heatmap с затуханием краёв | `hScroll(content, { className, label, fade })` — `fade: 'end'` у таблицы с закреплённой колонкой, `'none'` — затухание рисует блок; `scrollEdges`, `markEdges`, `rememberScroll` — прокрутка через перерисовку | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |
+| широкая таблица или heatmap с затуханием краёв | `hScroll(content, { className, label, fade })` — `fade: 'end'` у таблицы с закреплённой колонкой, `'none'` — затухание рисует блок; с `label` — область в порядке Tab с кольцом фокуса, в фокусе без маски; снизу место полосе (детализация, «Топ проблем», антидрайверы); `scrollEdges`, `markEdges`, `rememberScroll` — прокрутка через перерисовку | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |
 | подсказка при наведении на строку или значение | `hoverTooltip`, `closeHoverTooltip` (стекло) | `js/components/hover-tooltip.js` | `hover-tooltip.css` |
 | всплывающее окно: открыть, закрыть по Escape и клику мимо, одно за раз | `popoverPanel({ id, title, label, className, align })` — стекло, заголовок `h2` и имя для диктора, `align: 'end'` — правым краем к контролу; `bindPopover` — открытие и закрытие | `js/ui/popover.js` | `shell.css` `.control-popover*`, `.glass` |
 | иконка | `icon(name, class)` — только из `icons.js`, линией в размере `--icon-size` (`16`), крупные — `--icon-size-lg` (`22`), мелкие — `--icon-size-sm` (`12`); символы шрифта вместо иконок (стрелки, звёзды) не используются | `js/ui/icons.js` | — |

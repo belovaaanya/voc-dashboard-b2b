@@ -6,7 +6,7 @@ import { areaPaths, chartDomain, planZoneStops, countAxis, curveSamples, damageA
 import { legendItem, legendList } from '../components/legend.js';
 import { segmented } from '../components/segmented.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
-import { statusPanel } from '../components/status-panel.js';
+import { stateText } from '../components/status-panel.js';
 import { element, svgNode } from '../ui/dom.js';
 import { formatCount, formatDate, formatDateRange, formatDayRange, formatDelta, formatInterval, formatRatings, formatVoc } from '../core/format.js';
 import { comparedPeriod } from '../core/period.js';
@@ -595,7 +595,8 @@ function renderChart(block, context, scale, plan) {
   const tooltip = chartTooltip({ spoken: true });
   stage.append(tooltip);
   if (context.slice.length) chart.append(stage);
-  else chart.append(statusPanel('chart__empty', { title: 'Нет оценок за выбранный период графика. Выберите другой период на таймлайне.', look: 'quiet' }));
+  /* Строка пояснения с полями абзаца, без role=status: перерисовка графика не объявляет её заново */
+  else chart.append(stateText('detail', 'Нет оценок за выбранный период графика. Выберите другой период на таймлайне.'));
   /* Протягивание таймлайна показывает даты в выборе периода — в шапке группы, если период общий (J-40) */
   const timeline = chartTimeline(context, { owner: block, onPreview: (range) => (context.previewPeriod ?? block.previewPeriod)?.(range) });
   chart.append(timeline.node);
