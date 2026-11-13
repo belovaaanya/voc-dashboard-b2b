@@ -33,28 +33,35 @@
 
 ## Проверки
 
-Запускать из корня репозитория:
+Одна команда из корня репозитория выбирает проверки по изменённым путям и
+гоняет их параллельно:
 
 ```sh
-python3 tools/test_import.py
-python3 tools/test_pipeline.py
-python3 tools/test_csv_import.py
-python3 app/test_app_services.py   # нужен truststore из app/requirements.txt
-python3 tools/check_data.py --sample
-python3 tools/xlsx_to_json.py
-node --test
+python3 tools/checks.py --changed   # правки ветки от origin/main и рабочая копия
+python3 tools/checks.py --all       # весь набор
+python3 tools/checks.py --changed --list   # только показать выбор
 ```
 
-Job `check` workflow `deploy-pages.yml` на каждом pull request и push в `main`
-запускает этот список целиком, а из Python-тестов — все `tools/test_*.py`, не
-только перечисленные. Job `guards` проверяет выгрузки
+Любая правка запускает `node --test`; Python-тесты выгрузки (`tools/*.py`,
+`data/`) и приложения (`app/`, `start.sh`) — только когда задеты их файлы.
+Правка CI, хуков, `tools/checks.py`, requirements или пути вне известных папок
+запускает весь набор. `app/test_app_services.py` нужен `truststore` из
+`app/requirements-services.txt`. Набор и триггеры — только в `tools/checks.py`:
+новая проверка добавляется туда, `tools/test_checks.py` падает на
+незарегистрированном `test_*.py`.
+
+Перед коммитом проверки руками не повторять — `pre-commit` сам зовёт
+`checks.py --staged`. Перед передачей ветки диспетчеру — один
+`checks.py --changed`. Job `check` workflow `deploy-pages.yml` запускает
+`checks.py --changed` на pull request (от базы PR) и на push в `main` (от прошлой
+головы), а весь набор — по расписанию раз в сутки и по кнопке. Job `guards` проверяет выгрузки
 (`tools/check_repo_data.py`) и то, что правка `site/js/core/` или
 `site/js/blocks/` пришла с документом в `docs/` и строкой в
 `docs/change-log.md` (`tools/check_docs_touch.py`). Без смены поведения метка
 `[no-doc]` ставится только в сообщении коммита: описание pull request не
 считается, после merge-коммита в `main` его нет. Pages публикуется только из
 `main`, только после зелёных `check` и `guards` и только если переменная репозитория
-`PAGES_ENABLED` равна `true`. Новая проверка добавляется сюда и в `check`.
+`PAGES_ENABLED` равна `true`.
 
 Правка расчётов или `main.js` — замер `node tools/perf_bench.mjs` до и после
 ([ui-shell — Скорость](docs/ui-shell.md#скорость)).
@@ -141,10 +148,11 @@ Identity задана **локально в репозитории** (`Anna Belo
 не менять глобальный конфиг машины: не «исправлять» и не переносить в `--global`.
 
 Хуки подключаются один раз: `git config core.hooksPath .githooks` (`start.sh`
-делает это сам; `test/repo-hooks.test.js` падает, если хук не подключён).
+и первый запуск `tools/checks.py` делают это сами, в worktree — через
+`--worktree`; `test/repo-hooks.test.js` падает, если хук не подключён).
 `pre-commit` проверяет email автора, гоняет `tools/check_repo_data.py --staged`
-(CSV, `data/local/`, `site/data/`, книги кроме синтетики — по путям и размерам),
-`node --test` и быстрые Python-тесты. Упавший хук чинить, а не обходить:
+(CSV, `data/local/`, `site/data/`, книги кроме синтетики — по путям и размерам)
+и `tools/checks.py --staged` — проверки, которые задевают файлы индекса. Упавший хук чинить, а не обходить:
 `--no-verify`, `-n`, `git add -f` и смену `core.hooksPath` хук агента из
 `.claude/settings.json` запрещает, `ALLOW_XLSX_COMMIT` больше нет. Хук агента смотрит только команды Bash: правку
 хуков через Edit/Write, `git rm` и перенаправление вывода в них он не ловит.

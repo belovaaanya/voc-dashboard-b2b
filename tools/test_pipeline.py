@@ -12,16 +12,23 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
+import time
+import traceback
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 
 import check_data as cd
 import voc_schema as vs
+from openpyxl import load_workbook
 
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
@@ -563,28 +570,8 @@ def check_event_values(run: Run, extract: vs.Extract) -> None:
     )
 
 
-def main() -> int:
-    run = Run()
-    workspace = Path(tempfile.mkdtemp(prefix="voc-pipeline-"))
-    sample = workspace / "voc-dashboard.xlsx"
-    twin = workspace / "twin.xlsx"
-
-    print("== генератор ==")
-    first = run_tool("make_sample_data.py", "--out", str(sample))
-    run_tool("make_sample_data.py", "--out", str(twin))
-    run.expect(first.returncode == 0, "генератор проходит", first.stderr)
-    run.expect(
-        sample.read_bytes() == twin.read_bytes(),
-        "два прогона дают байт-в-байт одинаковый файл",
-    )
-    committed = ROOT / "data" / "voc-dashboard.xlsx"
-    if committed.exists():
-        run.expect(
-            committed.read_bytes() == sample.read_bytes(),
-            "закоммиченный xlsx совпадает со свежей генерацией",
-            "перегенерируйте data/voc-dashboard.xlsx",
-        )
-
+def section_program(sample: Path, workspace: Path, run: Run) -> None:
+    """Программа check_data печатает каждую проверку реестра."""
     print("\n== программа проверки ==")
     full = run_tool("check_data.py", "--source", str(sample), "--sample")
     run.expect(full.returncode == 0, "check_data проходит на корректной выгрузке", full.stdout[-600:])
@@ -602,6 +589,9 @@ def main() -> int:
         f"просочились: {leaked}",
     )
 
+
+def section_invariants(sample: Path, workspace: Path, run: Run) -> None:
+    """Каждый инвариант молчит на корректной выгрузке и падает на намеренной поломке."""
     print("\n== на корректной выгрузке молчат все ==")
     base = vs.load(sample)
     for code, check in cd.ALL_CHECKS.items():
@@ -639,8 +629,11 @@ def main() -> int:
     finally:
         del cd.check_never_registered
 
+
+def section_schema(sample: Path, workspace: Path, run: Run) -> None:
+    """Схема выгрузки: переименованные, удалённые и переставленные колонки."""
+    out = workspace / "site-data"
     print("\n== схема выгрузки ==")
-    from openpyxl import load_workbook
 
     renamed = workspace / "renamed-column.xlsx"
     workbook = load_workbook(sample)
@@ -712,8 +705,19 @@ def main() -> int:
         report.stderr[-300:],
     )
 
-    print("\n== конвертер ==")
+    broken_mark = run_tool("xlsx_to_json.py", "--source", str(text_mark), "--out", str(out))
+    run.expect(
+        broken_mark.returncode != 0 and "MARK1_VALUE" in broken_mark.stderr,
+        "конвертер сам отказывается писать нечисловую оценку",
+        broken_mark.stderr[-200:],
+    )
+
+
+def section_converter(sample: Path, workspace: Path, run: Run) -> None:
+    """Вывод конвертера на корректной выгрузке."""
     out = workspace / "site-data"
+    print("\n== конвертер ==")
+    base = vs.load(sample)
     convert = run_tool("xlsx_to_json.py", "--source", str(sample), "--out", str(out))
     run.expect(convert.returncode == 0, "конвертер проходит", convert.stderr)
 
@@ -843,13 +847,11 @@ def main() -> int:
     run.expect(not stale.exists(), "прежние версии своих файлов удаляются")
     run.expect(foreign.exists(), "чужой файл в каталоге вывода не трогается")
 
-    broken_mark = run_tool("xlsx_to_json.py", "--source", str(text_mark), "--out", str(out))
-    run.expect(
-        broken_mark.returncode != 0 and "MARK1_VALUE" in broken_mark.stderr,
-        "конвертер сам отказывается писать нечисловую оценку",
-        broken_mark.stderr[-200:],
-    )
 
+def section_refusals(sample: Path, workspace: Path, run: Run) -> None:
+    """Конвертер отказывается писать некорректные ответы агента; листы событий необязательны."""
+    print("\n== конвертер: отказы ==")
+    out = workspace / "site-data"
     dated_value = workspace / "dated-insight-value.xlsx"
     workbook = load_workbook(sample)
     workbook[vs.INSIGHTS_SHEET].cell(row=2, column=vs.INSIGHT_COLUMNS.index("value") + 1).value = datetime(2026, 4, 7)
@@ -888,6 +890,11 @@ def main() -> int:
         without_events.stderr[-300:],
     )
 
+
+def section_events(sample: Path, workspace: Path, run: Run) -> None:
+    """Недопустимые значения и колонки листов событий."""
+    print("\n== листы событий ==")
+    out = workspace / "site-data"
     for sheet_name, column, bad, code in (
         (vs.ROLLOUTS_SHEET, "пользователей", "10k", "users"),
         (vs.INCIDENTS_SHEET, "эффект", 150, "effect"),
@@ -910,6 +917,21 @@ def main() -> int:
             (built.stderr + checked_event.stdout)[-300:],
         )
 
+    renamed_event = workspace / "renamed-event-column.xlsx"
+    workbook = load_workbook(sample)
+    workbook[vs.ROLLOUTS_SHEET].cell(row=1, column=3).value = "users"
+    workbook.save(renamed_event)
+    renamed_check = run_tool("check_data.py", "--source", str(renamed_event))
+    run.expect(
+        renamed_check.returncode != 0 and "ОШИБКА  schema" in renamed_check.stdout,
+        "переименованная колонка листа rollouts ловится как schema: каждый лист опознан или разбор падает",
+        renamed_check.stdout[-300:],
+    )
+
+
+def section_intervals(sample: Path, workspace: Path, run: Run) -> None:
+    """Интервалы аварий внешнего канала."""
+    print("\n== интервалы аварий ==")
     for index, (start, end, valid) in enumerate((
         (datetime(2026, 5, 21, 23, 59, 50), datetime(2026, 5, 22, 0, 0, 15), True),
         (None, datetime(2026, 5, 22, 0, 0, 15), False),
@@ -948,17 +970,10 @@ def main() -> int:
                 f"сломанный интервал аварии {index} роняет конвертер и check_data без исходных значений",
             )
 
-    renamed_event = workspace / "renamed-event-column.xlsx"
-    workbook = load_workbook(sample)
-    workbook[vs.ROLLOUTS_SHEET].cell(row=1, column=3).value = "users"
-    workbook.save(renamed_event)
-    renamed_check = run_tool("check_data.py", "--source", str(renamed_event))
-    run.expect(
-        renamed_check.returncode != 0 and "ОШИБКА  schema" in renamed_check.stdout,
-        "переименованная колонка листа rollouts ловится как schema: каждый лист опознан или разбор падает",
-        renamed_check.stdout[-300:],
-    )
 
+def section_unmapped(sample: Path, workspace: Path, run: Run) -> None:
+    """Несопоставленный триггер (D-12)."""
+    out = workspace / "site-data"
     print("\n== несопоставленный триггер (D-12) ==")
     trimmed = workspace / "trimmed-dictionary.xlsx"
     workbook = load_workbook(sample)
@@ -993,6 +1008,10 @@ def main() -> int:
         checked.stdout[-300:],
     )
 
+
+def section_normalization(sample: Path, workspace: Path, run: Run) -> None:
+    """Нормализация измерений (D-39)."""
+    out = workspace / "site-data"
     print("\n== нормализация измерений (D-39) ==")
     typo = workspace / "typo-dimension.xlsx"
     workbook = load_workbook(sample)
@@ -1014,6 +1033,10 @@ def main() -> int:
         (checked_labels.stdout + checked_labels.stderr)[-300:],
     )
 
+
+def section_threshold(sample: Path, workspace: Path, run: Run) -> None:
+    """Порог объёма (D-37)."""
+    out = workspace / "site-data"
     print("\n== порог объёма (D-37) ==")
     over = run_tool(
         "xlsx_to_json.py", "--source", str(sample), "--out", str(out), "--max-gzip-mb", "0.01"
@@ -1025,6 +1048,56 @@ def main() -> int:
     )
     under = run_tool("xlsx_to_json.py", "--source", str(sample), "--out", str(out))
     run.expect("ВНИМАНИЕ" not in under.stderr, "в пределах порога предупреждения нет")
+
+
+SECTIONS = (section_program, section_invariants, section_schema, section_converter, section_refusals, section_events, section_intervals, section_unmapped, section_normalization, section_threshold)
+
+
+def run_section(name: str, sample: Path, workspace: Path) -> tuple[str, int]:
+    """Раздел в своём процессе: свой каталог, свой вывод; исключение — провал раздела, а не всего прогона."""
+    section = next(s for s in SECTIONS if s.__name__ == name)
+    run, buffer, started = Run(), io.StringIO(), time.monotonic()
+    folder = workspace / name
+    folder.mkdir()
+    with contextlib.redirect_stdout(buffer):
+        try:
+            section(sample, folder, run)
+        except Exception:  # noqa: BLE001
+            run.failed += 1
+            print(f"ПРОВАЛ  раздел {name} упал\n{traceback.format_exc()}")
+        print(f"        {name}: {time.monotonic() - started:.1f} с")
+    return buffer.getvalue(), run.failed
+
+
+def main() -> int:
+    run = Run()
+    workspace = Path(tempfile.mkdtemp(prefix="voc-pipeline-"))
+    sample = workspace / "voc-dashboard.xlsx"
+    twin = workspace / "twin.xlsx"
+
+    print("== генератор ==")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, _ = pool.map(lambda target: run_tool("make_sample_data.py", "--out", str(target)), (sample, twin))
+    run.expect(first.returncode == 0, "генератор проходит", first.stderr)
+    run.expect(
+        sample.read_bytes() == twin.read_bytes(),
+        "два прогона дают байт-в-байт одинаковый файл",
+    )
+    committed = ROOT / "data" / "voc-dashboard.xlsx"
+    if committed.exists():
+        run.expect(
+            committed.read_bytes() == sample.read_bytes(),
+            "закоммиченный xlsx совпадает со свежей генерацией",
+            "перегенерируйте data/voc-dashboard.xlsx",
+        )
+
+    # Разделы независимы: каждый грузит книгу и зовёт конвертер сам, поэтому идут параллельно.
+    with ProcessPoolExecutor(max_workers=min(len(SECTIONS), os.cpu_count() or 1)) as pool:
+        futures = [pool.submit(run_section, s.__name__, sample, workspace) for s in SECTIONS]
+        for future in futures:
+            output, failed = future.result()
+            print(output, end="")
+            run.failed += failed
 
     print()
     if run.failed:
