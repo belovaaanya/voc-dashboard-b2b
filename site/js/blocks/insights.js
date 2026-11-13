@@ -75,7 +75,7 @@ export const KINDS = [
   { value: ROLLOUT_EVENT, label: 'Раскатка', tags: [{ label: 'Раскатка', color: 'neutral' }],
     hint: 'Выпуск фичи без версии приложения из листа раскаток: дата, название, число пинов' },
   { value: SUSTAINED_EVENT, label: 'Инцидент', tags: [{ label: 'Инцидент 3\u00a0дн', color: 'negative' }],
-    hint: 'Триггер из топ-15 по числу оценок три рабочих дня подряд и дольше держит VOC ниже нижней границы плана больше чем на 0,05' },
+    hint: 'Триггер из топ-15 по числу оценок за всю выгрузку канала (список не зависит от периода и фильтров) три рабочих дня подряд и дольше держит VOC ниже нижней границы плана больше чем на 0,05' },
   { value: NEW_SLICE_EVENT, label: 'Новый срез', tags: [{ label: 'Новый срез', color: 'purple' }],
     hint: 'Начали приходить оценки по триггеру, роли, сегменту или продукту, которых раньше в выгрузке не было. Дата — первый день с такими оценками. Новые версии приложения — в «Релизах АБМ»' },
 ];
@@ -227,7 +227,7 @@ export function eventText(event, context) {
     const detail = [`Триггер: ${context.label('trigger', event.key)}`,
       ...(event.startsBeforePeriod ? ['начался до периода'] : []), formatRatings(event.ratings)].join(' · ');
     const value = `VOC ${formatVoc(roundVoc(event.value))}`;
-    const window = `Продолжительность: ${workingDaysCaption(event.streak)}. Ниже нижней границы плана более чем на 0,05; триггер входит в топ-15 по числу оценок за период. План последнего дня: ${formatVoc(roundVoc(event.plan.min))}.`;
+    const window = `Продолжительность: ${workingDaysCaption(event.streak)}. Ниже нижней границы плана более чем на 0,05; триггер входит в топ-15 по числу оценок за всю выгрузку канала. План последнего дня: ${formatVoc(roundVoc(event.plan.min))}.`;
     return { date, title, color, detail, value, delta: null, window, sentence: `${date}. ${title}. ${detail}. ${value}. ${window}` };
   }
   return event.kind === ROLLOUT_EVENT || event.kind === INCIDENT_EVENT ? channelEventText(event, context) : insightText(event, context);
