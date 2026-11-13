@@ -68,6 +68,8 @@ export class FakeElement {
     const names = () => (this.attributes.class ?? '').split(' ').filter(Boolean);
     const write = (list) => { this.attributes.class = list.join(' '); };
     return {
+      get length() { return names().length; },
+      [Symbol.iterator]: () => names()[Symbol.iterator](),
       contains: (name) => names().includes(name),
       add: (...added) => write([...new Set([...names(), ...added])]),
       remove: (...removed) => write(names().filter((name) => !removed.includes(name))),

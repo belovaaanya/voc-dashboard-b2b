@@ -45,7 +45,7 @@ const RULES = [
     files: ['site/js/**/*.js'],
     text: 'code',
     forbidden: /\b(?:innerHTML|outerHTML|insertAdjacentHTML)\b/,
-    allow: { 'site/js/ui/motion.js': [2, 'читает innerHTML, чтобы сравнить тело карточки до и после перерисовки; не пишет'] },
+    allow: {},
     bad: 'row.innerHTML = `<b>${comment}</b>`;',
     good: "row.textContent = comment; row.append(element('b', 'name', title));",
   },
@@ -193,11 +193,12 @@ for (const rule of RULES) {
 
 test('RULES positive control: исключение без нарушения и непокрытый файл ловятся', () => {
   const rule = RULES.find(({ id }) => id === 'html-sink');
-  const found = ['site/js/ui/dom.js', 'site/js/ui/motion.js'].flatMap((path) => violations(rule, path, readRepo(path)));
+  const sink = 'const before = body.innerHTML;';
+  const found = [...violations(rule, 'site/js/ui/dom.js', readRepo('site/js/ui/dom.js')), ...violations(rule, 'site/js/ui/x.js', sink)];
   assert.deepEqual(stale(found, { 'site/js/ui/dom.js': [1, 'нечего исключать'] }), ['site/js/ui/dom.js']);
-  assert.deepEqual(unexcused(found, {}), ['site/js/ui/motion.js']);
-  const extra = violations(rule, 'site/js/ui/motion.js', `${readRepo('site/js/ui/motion.js')}\nnode.innerHTML = comment;`);
-  assert.deepEqual(unexcused(extra, rule.allow), ['site/js/ui/motion.js'], 'новое вхождение в исключённом файле — нарушение');
+  assert.deepEqual(unexcused(found, {}), ['site/js/ui/x.js']);
+  const extra = violations(rule, 'site/js/ui/x.js', `${sink}\nnode.innerHTML = comment;`);
+  assert.deepEqual(unexcused(extra, { 'site/js/ui/x.js': [1, 'читает'] }), ['site/js/ui/x.js'], 'новое вхождение в исключённом файле — нарушение');
   const letRule = RULES.find(({ id }) => id === 'blocks-module-let');
   assert.deepEqual(violations(letRule, 'site/js/blocks/x.js', letRule.bad), ['site/js/blocks/x.js#selectedTab', 'site/js/blocks/x.js#shown', 'site/js/blocks/x.js#cut']);
   assert.deepEqual(violations(letRule, 'x.js', 'let a = 1, b = f(1, 2), { c } = d;'), ['x.js#a', 'x.js#b', 'x.js#c']);

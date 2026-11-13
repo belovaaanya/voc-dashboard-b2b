@@ -47,13 +47,16 @@ const watch = (parent, nodes) => {
 FakeElement.prototype.replaceChildren = function (...nodes) { replaceChildren.apply(this, nodes); watch(this, nodes); };
 FakeElement.prototype.append = function (...nodes) { append.apply(this, nodes); watch(this, nodes); };
 
-/* Мигание — содержимое карточки, приглушённое и проявляющееся заново; движение при этом разрешено (D-56) */
+/*
+  Мигание — узел карточки, приглушённый и проявляющийся заново; движение при этом разрешено (D-56).
+  Ловится любой узел, не только тело: проявление одних данных мимо фильтров (#59) тоже мигание
+*/
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 const dimmed = new Set();
 const animate = FakeElement.prototype.animate;
 FakeElement.prototype.animate = function (keyframes, options) {
   const start = [keyframes].flat()[0]?.opacity;
-  if (start !== undefined && Number(start) < 1 && this.classList.contains('card__body')) dimmed.add(blockOf(this) ?? 'unknown');
+  if (start !== undefined && Number(start) < 1) dimmed.add(blockOf(this) ?? this.className);
   return animate.call(this, keyframes, options);
 };
 
@@ -74,9 +77,6 @@ const click = (selector, index = 0) => () => {
   node.dispatch('click', { target: node, currentTarget: node, button: 0 });
 };
 
-/* До перехода каркаса на обновление на месте проверки падают: todo держит их видимыми, не роняя набор */
-const PENDING = { todo: 'обновление на месте ещё не реализовано' };
-
 const keepsAll = (kept, ids, action) => {
   const lost = ids.filter((id) => !kept.has(id));
   assert.deepEqual(lost, [], `${action}: блоки, чьи входы не менялись, пересоздали содержимое`);
@@ -86,7 +86,7 @@ const BASE = '?channel=АБМ&preset=month&from=2026-04-01&to=2026-04-12';
 /* Выбор события пишет `focus` и `detailEvent`: от даты зависят только блоки группы аналитики (J-49) */
 const DATE_FREE = [...METRICS, 'summary', 'verbatim-cards'];
 
-test('событие календаря: блоки, не зависящие от даты, остаются теми же узлами, скелетов нет', PENDING, async () => {
+test('событие календаря: блоки, не зависящие от даты, остаются теми же узлами, скелетов нет', async () => {
   const { loading, dimmed: faded, kept } = await act(click('.insight-row'));
   assert.ok(search().includes('focus='), 'клик выбрал событие');
   assert.deepEqual(loading, [], 'скелет загрузки на выбор события');
@@ -94,14 +94,14 @@ test('событие календаря: блоки, не зависящие о�
   keepsAll(kept, DATE_FREE, 'выбор события календаря');
 });
 
-test('повторный клик по событию снимает выбор на месте', PENDING, async () => {
+test('повторный клик по событию снимает выбор на месте', async () => {
   const { loading, kept } = await act(click('.insight-row[aria-pressed="true"]'));
   assert.ok(!search().includes('focus='), 'клик снял событие');
   assert.deepEqual(loading, []);
   keepsAll(kept, DATE_FREE, 'снятие события календаря');
 });
 
-test('дата по URL и снятие её чипом: на месте', PENDING, async () => {
+test('дата по URL и снятие её чипом: на месте', async () => {
   const there = await act(() => go(`${BASE}&focus=2026-04-08`));
   assert.deepEqual(there.loading, [], 'скелет загрузки на выбор даты');
   keepsAll(there.kept, DATE_FREE, 'выбор даты');
@@ -110,7 +110,7 @@ test('дата по URL и снятие её чипом: на месте', PENDI
   keepsAll(kept, DATE_FREE, 'снятие даты');
 });
 
-test('антидрайвер в heatmap: меняются только он и «Топ проблем» (J-128)', PENDING, async () => {
+test('антидрайвер в heatmap: меняются только он и «Топ проблем» (J-128)', async () => {
   await act(() => go(BASE));
   const { loading, dimmed: faded, kept } = await act(click('.heatmap-cell', 2));
   assert.deepEqual(loading, []);
@@ -118,15 +118,22 @@ test('антидрайвер в heatmap: меняются только он и �
   keepsAll(kept, [...METRICS, 'summary', 'insights'], 'выбор антидрайвера');
 });
 
-test('сегментная карточка: срез меняется, но без кадра скелета у отложенных блоков', PENDING, async () => {
+test('positive control: проявление узла данных внутри карточки ловится', async () => {
+  const { reveal } = await import('../site/js/ui/motion.js');
+  const { dimmed: faded } = await act(() => reveal([cardsOf('dynamics')[0].querySelector('.card__body').firstElementChild]));
+  assert.deepEqual(faded, ['dynamics']);
+});
+
+test('сегментная карточка: срез меняется, но без кадра скелета у отложенных блоков', async () => {
   const { loading, dimmed: faded } = await act(click('.metric__toggle'));
   assert.deepEqual(faded, [], 'содержимое карточек приглушилось и проявилось заново');
   assert.deepEqual(loading, [], 'скелет загрузки на смену сегмента');
 });
 
-test('смена канала и возврат: без кадра скелета', PENDING, async () => {
+test('смена канала и возврат: без кадра скелета', async () => {
   const there = await act(() => go('?channel=НИБ'));
   assert.deepEqual(there.loading, [], 'скелет загрузки на смену канала');
+  assert.deepEqual(there.dimmed, [], 'данные карточек проявились заново');
   const back = await act(() => go('?channel=АБМ'));
   assert.deepEqual(back.loading, [], 'скелет загрузки на возврат канала');
 });

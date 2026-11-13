@@ -17,7 +17,7 @@ import { renderAntidrivers } from './blocks/antidrivers.js';
 import { renderInsights } from './blocks/insights.js';
 import { calendarReady, conclusionReady } from './state/event-analysis.js';
 import { renderDistribution } from './blocks/distribution.js';
-import { conclusionPlaceholder, renderConclusion } from './blocks/conclusion.js';
+import { conclusionPlaceholder, detachConclusion, renderConclusion } from './blocks/conclusion.js';
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
 import { digestSegment, renderDigestDko, renderDigestStability, renderDigestSummary, renderDigestTopic, renderRoles, digestRole } from './blocks/digest.js';
@@ -33,7 +33,8 @@ import { createLabels } from './core/labels.js';
 import { SOURCE_EMPTY, loadVerbatim as loadVerbatimFile, startLoading } from './io/loader.js';
 import { defaultPeriod, metricsBase } from './core/period.js';
 import { createSelector } from './state/selection.js';
-import { CARD_BODIES, revealDashboard, snapshotCards } from './ui/motion.js';
+import { rebase, sameInputs, watchInputs } from './shell/inputs.js';
+import { keepScroll } from './shell/keep-scroll.js';
 import { ROLE_SLOTS } from './core/digest.js';
 import { ANALYST_PAGE, DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, onStateChange, readState, syncState, toSearch, viewOf, withFilter, writeState } from './state/url-state.js';
 import { SHARED_PERIOD, resolveState } from './state/resolve-state.js';
@@ -48,7 +49,7 @@ const BLOCKS = [
   { id: 'voc-segment-3', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric card--metric-segment', compact: true, render: vocSegment(2) },
   { id: 'plan-days', title: 'Дни относительно плана', host: 'metrics', modifier: 'card--metric card--metric-plan-days', compact: true, render: renderPlanDays },
   { id: 'distribution', title: 'Распределение оценок', host: 'metrics', modifier: 'card--distribution', render: renderDistribution },
-  { id: 'summary', title: 'Главный вывод', host: 'metrics', modifier: 'card--summary', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder },
+  { id: 'summary', title: 'Главный вывод', host: 'metrics', modifier: 'card--summary', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder, detach: detachConclusion },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill', render: renderDynamics },
   { id: 'antidrivers', title: 'Антидрайверы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers },
   { id: 'verbatim-cards', title: 'Топ проблем', host: 'problems', modifier: 'card--verbatim', render: renderVerbatimCards, verbatim: true },
@@ -235,9 +236,9 @@ function sliceContext(env, { state, period, eligible, dimensions }, { setState, 
 }
 
 /* Боковое меню и шапка страницы: их действия пишут состояние через тот же setState, что и блоки */
-function renderChrome(env, context) {
-  const { hosts, source, channels, label, reference } = env;
-  const { state, setState, period, dimensions } = context;
+function renderNav(env, context) {
+  const { hosts, source } = env;
+  const { state, setState } = context;
   renderSideNav(hosts.nav, { manifest: source.manifest, source: source.source, dataError: source.dataError, rowsInSlice: context.slice.length,
     page: state.page,
     onNavigate: (page) => {
@@ -246,6 +247,11 @@ function renderChrome(env, context) {
       /* Новая страница читается с начала; «VOC ЦК» ↔ «Для аналитика» — та же страница, прокрутка остаётся */
       if (!sameView) globalThis.scrollTo?.({ top: 0 });
     } });
+}
+
+function renderPageHeader(env, context) {
+  const { hosts, source, channels, label, reference } = env;
+  const { state, setState, period, dimensions } = context;
   renderHeader(hosts.header, {
     /* J-168: на странице ролей фильтры, кэшбек и база дельт не действуют — в шапке только канал и период */
     slim: state.page === 'roles',
@@ -316,21 +322,25 @@ function groupContexts(env, resolved, context) {
 }
 
 /* Догрузка блоков шапки групп не меняет: перерисовка закрыла бы открытый выбор периода */
-function paintGroupHeads({ analysis, verbatimGroup }, { analysisContext, verbatimContext }) {
+function paintGroupHeads({ analysis, verbatimGroup }, { analysisContext, verbatimContext }, paint) {
   const analysisRow = analysis.element.querySelector('.group-row');
-  analysis.setHead({ period: { ...analysisContext.period, picker: analysisContext.periodControl } });
+  paint('#analysis', analysisContext, (watched) => analysis.setHead({ period: { ...watched.period, picker: watched.periodControl } }), { local: true });
   /* Кнопка календаря — в строке группы, одна на строку */
   if (analysisRow?.querySelector('#rail-main') && !analysisRow.querySelector(':scope > .side-toggle')) analysisRow.append(eventsToggle(analysisRow));
-  verbatimGroup.setHead({ period: { ...verbatimContext.period, picker: verbatimContext.periodControl } });
+  paint('#verbatim', verbatimContext, (watched) => verbatimGroup.setHead({ period: { ...watched.period, picker: watched.periodControl } }), { local: true });
 }
 
-/* Блок с `ready`, чей долгий расчёт не в кэше, получает скелет и рисуется следующим кадром — остальная страница не ждёт */
-function renderBlocks(blocks, { only, mayDefer, page }, contextFor, context) {
+/*
+  Блок с неизменными входами не перерисовывается. Блок с `ready`, чей долгий расчёт не в кэше, рисуется следующим
+  кадром — остальная страница не ждёт; скелет при этом только у первой отрисовки, дальше до кадра стоит прежнее содержимое
+*/
+function renderBlocks(blocks, { only, mayDefer, page }, contextFor, context, paint) {
   const deferred = [];
   /* J-151: карточки скрытых страниц не считаются и не висят в загрузке — пусты, пока страницу не откроют */
   for (const spec of only.filter((item) => pageOf(item) !== page)) {
     const block = blocks.get(spec.id);
     if (block.element.querySelector('.state--loading')) {
+      paint.forget(spec.id);
       block.setHead();
       block.setContent(document.createElement('div'));
     }
@@ -338,25 +348,58 @@ function renderBlocks(blocks, { only, mayDefer, page }, contextFor, context) {
   for (const spec of only.filter((item) => pageOf(item) === page)) {
     const block = blocks.get(spec.id);
     const blockContext = contextFor(spec.id);
+    if (paint.current(spec.id, blockContext)) continue;
     if (mayDefer && spec.ready && !spec.ready(blockContext)) {
-      showPlaceholder(spec, block);
+      if (!paint.painted(spec.id)) showPlaceholder(spec, block);
+      else spec.detach?.(block);
       deferred.push(spec);
-    } else if (spec.render) spec.render(block, blockContext);
-    else block.setState(context.slice.length ? READY : EMPTY, context.slice.length ? NEXT_SLICE : undefined);
+      continue;
+    }
+    const body = block.element.querySelector('.card__body');
+    const restoreScroll = keepScroll(body);
+    paint(spec.id, blockContext, (watched) => {
+      if (spec.render) spec.render(block, watched);
+      else block.setState(watched.slice.length ? READY : EMPTY, watched.slice.length ? NEXT_SLICE : undefined);
+    }, { local: blockContext !== context, texts: Boolean(spec.verbatim) });
+    restoreScroll();
   }
   return deferred;
+}
+
+/*
+  Отрисовщик частей страницы со входами: `paint(id, context, draw)` рисует, только если прочитанное прошлой
+  отрисовкой изменилось. Части, нарисованные мимо него (скелет, ошибка, пустая страница), забываются
+*/
+function createPainter() {
+  const inputs = new Map();
+  const paint = (id, context, draw, options) => {
+    if (sameInputs(inputs.get(id), context)) return;
+    inputs.delete(id);
+    const watch = watchInputs(context, options);
+    draw(watch.context);
+    inputs.set(id, watch.inputs());
+  };
+  paint.current = (id, context) => sameInputs(inputs.get(id), context);
+  paint.painted = (id) => inputs.has(id);
+  paint.forget = (id) => inputs.delete(id);
+  paint.clear = () => inputs.clear();
+  return paint;
 }
 
 /* Отрисовка разрешённого состояния: контекст, страница, шапка и блоки; возвращает отложенные блоки */
 function paintPage(env, resolved, context, { only, withHeader, mayDefer }) {
   const { state } = context;
+  const { paint } = env;
   /* J-151: видна одна страница; блоки других страниц не считаются. «Для аналитика» показывает вид главной */
   const view = viewOf(state.page);
   for (const node of document.querySelectorAll('.page-view')) node.hidden = node.dataset.page !== view;
-  if (withHeader) renderChrome(env, context);
+  if (withHeader) {
+    paint('#nav', context, (watched) => renderNav(env, watched));
+    paint('#header', context, (watched) => renderPageHeader(env, watched));
+  }
   const groups = groupContexts(env, resolved, context);
-  if (withHeader) paintGroupHeads(env.cards, groups);
-  return renderBlocks(env.cards.blocks, { only, mayDefer, page: view }, groups.contextFor, context);
+  if (withHeader) paintGroupHeads(env.cards, groups, paint);
+  return renderBlocks(env.cards.blocks, { only, mayDefer, page: view }, groups.contextFor, context, paint);
 }
 
 function startDashboard(env) {
@@ -366,7 +409,9 @@ function startDashboard(env) {
   let verbatimPromise = null;
   /* Отложенный кадр устаревает, если до него прошла новая полная отрисовка: она запланировала свой */
   let generation = 0;
-  const bodyOf = (spec) => cards.blocks.get(spec.id).element.querySelector('.card__body');
+  /* Состояние последней полной отрисовки: к нему применяется действие блока, отрисованного раньше */
+  let current = null;
+  env.paint = createPainter();
 
   function requestVerbatim() {
     if (verbatim.status !== 'idle') return verbatimPromise;
@@ -401,29 +446,28 @@ function startDashboard(env) {
     document.documentElement.style.minHeight = '';
   };
 
-  /* Изменённые действием карточки мягко проявляются, нетронутые не мигают (D-56); popstate и догрузка — без движения */
-  const setState = (next) => {
+  /* Новые данные встают на место прежних без проявления и скелета (D-56): движение — только у нажатого контрола */
+  const setState = (next, base = current) => {
     holdPageHeight();
-    const before = snapshotCards();
-    writeState(next);
-    const deferred = renderSafely(next, { reveal: { acted: before.acted } });
-    /* Скелет отложенной карточки не проявляется: проявится её содержимое следующим кадром */
-    revealDashboard(before, [...document.querySelectorAll(CARD_BODIES)].filter((body) => !deferred.has(body)));
+    const target = current ? rebase(current, base, next) : next;
+    writeState(target);
+    renderSafely(target);
   };
 
   function render(requested, options) {
     const resolved = resolveState(requested, { rows, reference, channels: env.channels, fallbackPeriod: env.fallbackPeriod, manifestPeriod: source.manifest.period });
     keepUrlComplete(resolved.state);
-    const context = sliceContext(env, resolved, { setState, verbatim, requestVerbatim });
+    if (options.withHeader) current = resolved.state;
+    const bound = (next) => setState(next, resolved.state);
+    const context = sliceContext(env, resolved, { setState: bound, verbatim, requestVerbatim });
     return paintPage(env, resolved, context, options);
   }
 
   /*
     Период живёт в URL и правится руками (D-31), поэтому вывернутый диапазон приходит и после загрузки — на popstate.
-    Ядро на нём падает намеренно, и падение обязано стать состоянием ошибки, а не необработанным исключением.
-    Возвращает тела отложенных карточек; `reveal` — действие пользователя, его карточка не проявляется (D-56)
+    Ядро на нём падает намеренно, и падение обязано стать состоянием ошибки, а не необработанным исключением
   */
-  function renderSafely(state, { only = BLOCKS, withHeader = true, mayDefer = true, reveal = null } = {}) {
+  function renderSafely(state, { only = BLOCKS, withHeader = true, mayDefer = true } = {}) {
     try {
       if (mayDefer) generation += 1;
       const deferred = render(state, { only, withHeader, mayDefer });
@@ -431,26 +475,22 @@ function startDashboard(env) {
       const scheduled = generation;
       if (deferred.length) afterPaint(() => {
         if (scheduled !== generation) return;
-        renderRest(deferred, reveal);
+        renderRest(deferred);
         releasePageHeight();
       });
       else if (mayDefer) releasePageHeight();
-      return new Set(deferred.map(bodyOf).filter(Boolean));
     } catch (error) {
       failed = true;
       releasePageHeight();
+      env.paint.clear();
       cards.setAll(ERROR, error.message);
-      return new Set();
     }
   }
 
   /* Догрузка перерисовывает только свои блоки; после ошибки того же состояния все уже в ошибке — не смешиваем с содержимым */
-  function renderRest(only, reveal = null) {
+  function renderRest(only) {
     if (failed) return;
-    const bodies = only.map(bodyOf).filter((body) => body && body !== reveal?.acted);
-    const before = reveal ? snapshotCards(bodies) : null;
     renderSafely(readState(), { only, withHeader: false, mayDefer: false });
-    if (before) revealDashboard(before, bodies);
   }
 
   renderSafely(readState());
