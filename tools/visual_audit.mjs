@@ -39,7 +39,7 @@ export function parseArgs(argv) {
   return args;
 }
 
-function ensureData() {
+export function ensureData() {
   if (existsSync(path.join(SITE, 'data', 'manifest.json'))) return;
   const result = spawnSync('python3', [path.join(ROOT, 'tools', 'xlsx_to_json.py')], { encoding: 'utf8' });
   if (result.status !== 0) throw new Error(`Не собралась выгрузка site/data: ${result.stderr}`);
@@ -65,14 +65,18 @@ export function serveSite() {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function launchChrome({ scrollbars = false } = {}) {
+/* live — прокрутка и растр как у пользователя: без флагов детерминизма снимков (замер tools/scroll_bench.mjs) */
+export async function launchChrome({ scrollbars = false, live = false } = {}) {
   if (!existsSync(CHROME)) throw new Error(`Chrome не найден: ${CHROME}. Укажите CHROME_PATH.`);
   const profile = await mkdtemp(path.join(tmpdir(), 'visual-audit-'));
-  const chrome = spawn(CHROME, [
-    '--headless=new', '--disable-gpu', ...(scrollbars ? [] : ['--hide-scrollbars']), '--no-first-run', '--no-default-browser-check',
-    /* Детерминированный растр: снимки сравниваются попиксельно (slice-gate) */
-    '--force-color-profile=srgb', '--disable-lcd-text', '--font-render-hinting=none', '--disable-font-subpixel-positioning', '--disable-partial-raster',
+  /* Детерминированный растр: снимки сравниваются попиксельно (slice-gate) */
+  const deterministic = [
+    '--disable-gpu', '--font-render-hinting=none', '--disable-font-subpixel-positioning', '--disable-partial-raster',
     '--run-all-compositor-stages-before-draw', '--disable-threaded-animation', '--disable-threaded-scrolling',
+  ];
+  const chrome = spawn(CHROME, [
+    '--headless=new', ...(live ? [] : deterministic), ...(scrollbars ? [] : ['--hide-scrollbars']), '--no-first-run', '--no-default-browser-check',
+    '--force-color-profile=srgb', '--disable-lcd-text',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank',
   ], { stdio: 'ignore' });
   const exited = new Promise((resolve) => {
@@ -105,8 +109,11 @@ export async function launchChrome({ scrollbars = false } = {}) {
 
   let sequence = 0;
   const pending = new Map();
+  const listeners = new Map();
+  const on = (method, listener) => listeners.set(method, listener);
   socket.addEventListener('message', ({ data }) => {
     const message = JSON.parse(data);
+    if (message.method) listeners.get(message.method)?.(message.params);
     if (!pending.has(message.id)) return;
     pending.get(message.id)(message);
     pending.delete(message.id);
@@ -125,7 +132,7 @@ export async function launchChrome({ scrollbars = false } = {}) {
     socket.close();
     await stop();
   };
-  return { send, evaluate, close };
+  return { send, evaluate, close, on };
 }
 
 export const READY = `(async () => {

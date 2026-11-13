@@ -23,11 +23,21 @@ body {
   /* Ниже --content-min страница скроллится по горизонтали, сетка не ломается (D-29) */
   min-width: calc(var(--content-min) + var(--nav-current, var(--nav-width)));
   padding: var(--space-10) var(--page-gutter);
-  background: var(--page-ambient), var(--color-bg);
-  /* Пятна подсветки закреплены за окном: шапка повторяет их на своём стекле, и шва на её краях нет */
-  background-attachment: fixed;
   color: var(--color-text-secondary);
   font: var(--type-text);
+}
+
+/*
+  Пятна подсветки закреплены за окном отдельным слоем: background-attachment: fixed перерисовывал бы
+  всю страницу на каждом кадре прокрутки. Тон страницы — фон html, у body своего фона нет: он лёг бы поверх слоя
+*/
+body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: var(--page-ambient), var(--color-bg);
+  pointer-events: none;
 }
 
 /* Без движения по просьбе системы: смысл от анимаций не зависит (D-56) */
@@ -688,11 +698,12 @@ body {
   inset-block: 0;
   /* Полоса шире любой страницы, лишнее обрезает .page */
   inset-inline: calc(-1 * var(--content-max));
-  /* Стекло шапки несёт те же пятна страницы, закреплённые за окном: без прокрутки под ним те же пиксели,
-     что вокруг, — тёмной плашки с краем у меню и под строкой фильтров нет. При прокрутке плотный тон
-     по-прежнему закрывает содержимое под фильтрами */
-  background: var(--page-ambient), var(--header-fill);
-  background-attachment: fixed;
+  /* Пятна страницы поверх плотного тона, плиткой размером с окно в его координатах (header-ambient.js) */
+  background-color: var(--header-fill);
+  background-image: var(--page-ambient);
+  background-position: var(--ambient-position, 0 0);
+  background-size: var(--ambient-size, auto);
+  background-repeat: no-repeat;
   -webkit-mask-image: var(--header-fade);
   mask-image: var(--header-fade);
   -webkit-backdrop-filter: var(--glass-blur);
@@ -1541,8 +1552,7 @@ body {
   }
 
   #header::before {
-    background: var(--page-ambient), var(--color-bg);
-    background-attachment: fixed;
+    background-color: var(--color-bg);
   }
 }
 
@@ -1558,8 +1568,7 @@ body {
   }
 
   #header::before {
-    background: var(--page-ambient), var(--color-bg);
-    background-attachment: fixed;
+    background-color: var(--color-bg);
   }
 
   .card,
