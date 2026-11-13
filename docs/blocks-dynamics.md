@@ -5,6 +5,8 @@
 `3204:2865`; расхождения исходника учтены по `V-05`, `V-06`, `V-11`, `V-12`
 и `V-28`.
 
+Отрисовка — `site/js/blocks/dynamics.js`.
+
 ## Данные и расчёт
 
 - источник — `context.slice`, `context.previousSlice`, `context.period` и
