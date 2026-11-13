@@ -132,7 +132,15 @@ test('CONV-9 рамка луча с запасом: дальнее свечен�
     const reach = 3 * deviations[band.getAttribute('filter').match(/#([^)]+)/)[1]];
     assert.ok(Math.min(...ys) - reach >= top && Math.max(...ys) + reach <= top + height, `${band.getAttribute('filter')}: свечение внутри рамки`);
   }
-  const rule = cssOnly(readRepo('site/css/blocks/metrics.css')).match(/\.conversion__beam\s*\{([^}]*)\}/)[1];
-  assert.match(rule, new RegExp(`top:\\s*-${HEADROOM}%`), 'рамка в CSS поднята на HEADROOM');
-  assert.match(rule, new RegExp(`height:\\s*${100 + 2 * HEADROOM}%`), 'и выше строки на HEADROOM с каждой стороны: полоса в пикселях та же');
+  /* Запас рамки в CSS — та же доля строки, что в viewBox: полоса в пикселях та же, что без запаса */
+  const bandHeight = height - 2 * HEADROOM;
+  assert.equal(Number(view.content.style.getPropertyValue('--beam-headroom')), HEADROOM / bandHeight);
+  assert.equal(Number(view.content.style.getPropertyValue('--beam-ratio')), Number(svg.getAttribute('viewBox').split(' ')[2]) / bandHeight);
+  const css = cssOnly(readRepo('site/css/blocks/metrics.css')).replace(/\s+/g, ' ');
+  const rule = (selector) => css.match(new RegExp(`${selector.replace(/[.:]/g, '\\$&')} \\{([^}]*)\\}`))[1];
+  assert.match(rule('.conversion__beam'), /top: calc\(-100% \* var\(--beam-headroom\)\)/);
+  assert.match(rule('.conversion__beam'), /height: calc\(100% \* \(1 \+ 2 \* var\(--beam-headroom\)\)\)/);
+  assert.match(rule('.conversion__beam'), /pointer-events: none/, 'рамка шире карточки не перехватывает нажатия у заголовка и соседей');
+  assert.match(rule('.conversion__beam'), /-webkit-mask-composite: source-in;.*mask-composite: intersect/, 'по высоте свечение гаснет у строки: заголовок карточки не задет');
+  assert.match(rule('.conversion::before'), /aspect-ratio: var\(--beam-ratio\)/, 'строку задаёт пропорция полосы, а не рамка с запасом');
 });

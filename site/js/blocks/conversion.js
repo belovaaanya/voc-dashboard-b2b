@@ -19,7 +19,7 @@ const WIDE = { mau: 1, sent: 0.72 };
 const RATED = 0.46;
 const THREAD = 0.03;
 const VIEW = { width: 500, height: 100 };
-/* Запас над и под полосой в единицах VIEW: дальнее свечение (1,6 высоты и 3σ размытия) гаснет внутри рамки — metrics.css `.conversion__beam` */
+/* Запас рамки над и под полосой в единицах VIEW: в нём размытые слои гаснут, а не срезаются краем рамки */
 export const HEADROOM = 60;
 /* Доли ширины колонок ступеней — те же, что `grid-template-columns` у `.conversion` (metrics.css): у неизвестных
    ступеней только «—», «10 459» оценок шире; по ним же стоят центры полосы */
@@ -126,6 +126,8 @@ export function renderConversion(block, { slice, period, rows }) {
   }
   const steps = surveyConversion(slice);
   const layout = element('div', 'conversion');
+  layout.style.setProperty('--beam-ratio', VIEW.width / VIEW.height);
+  layout.style.setProperty('--beam-headroom', HEADROOM / VIEW.height);
   const list = element('ol', 'conversion__steps');
   list.setAttribute('role', 'list');
   list.append(...steps.map(stepNode));

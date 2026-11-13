@@ -454,27 +454,36 @@
   isolation: isolate;
 }
 
-/* Высота полосы — пропорция VIEW 500×100 из blocks/conversion.js: луч стоит вне потока и строку не задаёт */
+/* Строку полосы задаёт пропорция луча: сам луч стоит вне потока */
 .conversion::before {
   content: '';
   grid-row: 2;
   grid-column: 1 / -1;
-  aspect-ratio: 5 / 1;
+  aspect-ratio: var(--beam-ratio);
 }
 
-/* Края полосы и свечения гаснут к краям карточки, а не обрезаются её полем: маска затухания по ширине */
+/* Рамка луча — строка полосы и запас `--beam-headroom` (доля строки, из blocks/conversion.js) сверху и снизу.
+   Маска гасит свечение по ширине у краёв карточки, по высоте — за `--space-6` от строки: заголовок не задет */
 .conversion__beam {
+  --beam-ink: var(--color-text-strong);
+  --beam-row: calc(100% * var(--beam-headroom) / (1 + 2 * var(--beam-headroom)));
+  --beam-fade-x: linear-gradient(90deg, transparent, var(--beam-ink) var(--space-6), var(--beam-ink) calc(100% - var(--space-6)), transparent);
+  --beam-fade-y: linear-gradient(180deg, transparent max(0%, calc(var(--beam-row) - var(--space-6))), var(--beam-ink) var(--beam-row),
+    var(--beam-ink) calc(100% - var(--beam-row)), transparent min(100%, calc(100% - var(--beam-row) + var(--space-6))));
   grid-row: 2 / 3;
   grid-column: 1 / -1;
-  /* Рамка выше полосы на HEADROOM из blocks/conversion.js с каждой стороны: свечение гаснет само, без среза по высоте */
   position: absolute;
   z-index: -1;
-  top: -60%;
+  top: calc(-100% * var(--beam-headroom));
   left: 0;
   width: 100%;
-  height: 220%;
+  height: calc(100% * (1 + 2 * var(--beam-headroom)));
   overflow: visible;
-  mask-image: linear-gradient(90deg, transparent, var(--color-text-strong) var(--space-6), var(--color-text-strong) calc(100% - var(--space-6)), transparent);
+  pointer-events: none;
+  -webkit-mask-image: var(--beam-fade-x), var(--beam-fade-y);
+  -webkit-mask-composite: source-in;
+  mask-image: var(--beam-fade-x), var(--beam-fade-y);
+  mask-composite: intersect;
 }
 
 .conversion__steps {
