@@ -16,6 +16,7 @@ import { searchField } from '../components/search-field.js';
 import { statusPanel } from '../components/status-panel.js';
 import { hScroll } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
+import { heatCell } from '../components/heat-cell.js';
 import { buildTimeSeries } from '../core/timeseries.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
@@ -282,8 +283,8 @@ const stepText = (value, metric) => {
 };
 /* J-142: шаг подсвечен тоном негатива по силе: чем больше жалоб, доли или урона, тем краснее — как карта антидрайверов */
 /*
-  Шаг — пилюля тепловой карты антидрайверов (общие классы heatmap-cell / tone-pill, как в дайджесте): ячейка таблицы
-  без заливки, сила значения — свечением пилюли (--heat-strength), шкала — максимум списка. Похвала — зелёной пилюлей.
+  Шаг — пилюля тепловой карты (heatCell, как в антидрайверах и дайджесте): ячейка таблицы
+  без заливки, сила значения — свечением пилюли, шкала — максимум списка. Похвала — зелёной пилюлей.
   Доля и урон — значение крупно, число жалоб шага под ним тише: частотность видна в любом режиме; в «Частотности»
   значение и есть число жалоб — второй строки нет. Пустой шаг — пилюля без тона с прочерком
 */
@@ -294,9 +295,7 @@ function bucketCell(bucket, positive, gap, heatMax, metric) {
   const withCount = metric !== 'count';
   const cell = element('td', `problem-table__count problem-table__step${withCount ? ' problem-table__step--with-count' : ''}${main === null ? ' problem-table__none' : ''}`);
   const strength = value !== null && heatMax > 0 ? Math.min(1, value / heatMax) : 0;
-  const tone = strength > 0 ? (positive ? ' heatmap-cell--good' : ' heatmap-cell--bad') : '';
-  const pill = element('span', `heatmap-cell tone-pill problem-step-pill${tone}`);
-  if (strength > 0) pill.style.setProperty('--heat-strength', `${Math.round(strength * 100)}%`);
+  const pill = heatCell({ tone: strength > 0 ? (positive ? 'good' : 'bad') : null, strength: strength > 0 ? strength : null, className: 'problem-step-pill' });
   const shown = element('span', 'problem-table__step-main');
   if (main === null) shown.append(emptyValue());
   else shown.append(main);
