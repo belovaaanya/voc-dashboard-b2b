@@ -23,15 +23,17 @@ test('J-85 день без оценок или без записи плана н
   assert.equal(planDays(day('2026-05-01', 5), PLANS, 'НИБ').total, 0, 'план другого канала не применяется');
 });
 
-test('J-87 плитка: числа с подписями в порядке референса, затем кольцо; дуги идут в том же порядке', async () => {
+test('J-87 плитка: строки в порядке референса — точка, подпись, число; затем кольцо; дуги идут в том же порядке', async () => {
   installFakeDocument();
   const { renderPlanDays } = await import('../site/js/blocks/plan-days.js');
   let content;
   const block = { setHead() {}, setState() { throw new Error('state'); }, setContent(node) { content = node; } };
   const slice = [...day('2026-05-01', 3), ...day('2026-05-02', 3), ...day('2026-05-03', 5), ...day('2026-05-04', 4)];
   renderPlanDays(block, { slice, state: { channel: 'АБМ' }, reference: { plan: PLANS } });
-  const [legend, ring] = content.children;
-  assert.deepEqual([...legend.children].map((item) => [item.children[0].textContent, item.children[1].textContent]), [['2', 'Ниже плана'], ['1', 'Выше плана'], ['1', 'В плане']]);
+  const [legend, slot] = content.children;
+  const [ring] = slot.children;
+  assert.deepEqual([...legend.children].map((item) => [item.children[1].textContent, item.children[2].textContent]), [['Ниже плана', '2'], ['Выше плана', '1'], ['В плане', '1']]);
+  assert.ok([...legend.children].every((item) => item.children[0].classList.contains('plan-days__swatch')), 'первой стоит точка');
   const arcs = ring.style.getPropertyValue('--plan-days-arcs');
   assert.deepEqual([...arcs.matchAll(/--plan-days-(\w+)-start/g)].map((match) => match[1]), ['below', 'above', 'in']);
   assert.equal(ring.getAttribute('aria-hidden'), 'true');
@@ -104,13 +106,20 @@ test('J-106 у всех дуг насыщенное начало и почти �
   assert.match(css, /mask:\s*radial-gradient/);
 });
 
-test('J-189 числа плитки — столбиком, подпись в строку с числом: в трети ширины не наезжают на кольцо', () => {
+test('J-189 строки плитки — столбиком: точка, подпись, число; числа одной колонкой справа', () => {
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   const legend = css.match(/\.plan-days__legend \{[^}]*\}/)?.[0] ?? '';
   const item = css.match(/\.plan-days__item \{[^}]*\}/)?.[0] ?? '';
+  const count = css.match(/\.plan-days__count \{[^}]*\}/)?.[0] ?? '';
   const ring = css.match(/\.plan-days__ring \{[^}]*\}/)?.[0] ?? '';
-  assert.match(legend, /flex-direction:\s*column/, 'числа столбиком');
-  assert.match(legend, /margin-inline-end:\s*calc\(var\(--plan-days-ring\)/, 'легенда отступает на кольцо');
-  assert.match(ring, /height:\s*var\(--plan-days-ring\)/, 'кольцо того же размера, что отступ');
-  assert.doesNotMatch(item, /flex-direction:\s*column/, 'подпись в строку с числом');
+  const layout = css.match(/\.plan-days \{[^}]*\}/)?.[0] ?? '';
+  const caption = css.match(/\.plan-days__caption \{[^}]*\}/)?.[0] ?? '';
+  assert.match(legend, /display:\s*grid/, 'общие колонки для всех строк');
+  assert.match(item, /grid-template-columns:\s*subgrid/, 'строка берёт колонки легенды — числа вровень');
+  assert.match(layout, /grid-template-columns:\s*max-content minmax\(0, var\(--plan-days-ring\)\)/, 'легенда своей ширины, кольцо — остаток не больше токена');
+  assert.match(ring, /width:\s*100%/, 'кольцо во всю ячейку');
+  assert.match(caption, /white-space:\s*nowrap/, 'подпись не переносится');
+  assert.match(count, /justify-self:\s*end/, 'число прижато вправо');
+  assert.match(count, /tabular-nums/, 'цифры одной ширины');
+  assert.doesNotMatch(count, /--type-value/, 'число не крупным кеглем значения');
 });
