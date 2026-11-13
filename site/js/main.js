@@ -380,8 +380,26 @@ function startDashboard(env) {
     return verbatimPromise;
   }
 
+  /*
+    J-187: на время перерисовки страница держит прежнюю высоту. Скелет отложенной карточки ниже её содержимого:
+    без scroll anchoring (WebKit — окно приложения, Safari) укоротившаяся страница прижимала прокрутку вверх.
+    Удержание снимается после догрузки; новая перерисовка до неё продлевает текущее
+  */
+  let heightHeld = false;
+  const holdPageHeight = () => {
+    if (heightHeld) return;
+    heightHeld = true;
+    document.documentElement.style.minHeight = `${document.documentElement.scrollHeight}px`;
+  };
+  const releasePageHeight = () => {
+    if (!heightHeld) return;
+    heightHeld = false;
+    document.documentElement.style.minHeight = '';
+  };
+
   /* Изменённые действием карточки мягко проявляются, нетронутые не мигают (D-56); popstate и догрузка — без движения */
   const setState = (next) => {
+    holdPageHeight();
     const before = snapshotCards();
     writeState(next);
     const deferred = renderSafely(next, { reveal: { acted: before.acted } });
@@ -408,11 +426,15 @@ function startDashboard(env) {
       failed = false;
       const scheduled = generation;
       if (deferred.length) afterPaint(() => {
-        if (scheduled === generation) renderRest(deferred, reveal);
+        if (scheduled !== generation) return;
+        renderRest(deferred, reveal);
+        releasePageHeight();
       });
+      else if (mayDefer) releasePageHeight();
       return new Set(deferred.map(bodyOf).filter(Boolean));
     } catch (error) {
       failed = true;
+      releasePageHeight();
       cards.setAll(ERROR, error.message);
       return new Set();
     }
