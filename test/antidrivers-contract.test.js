@@ -122,7 +122,8 @@ test('ANTI-8 positive control: an inert cell and a white ring are caught', () =>
 
 test('ANTI-9 heatmap SHOULD use the plan palette and real overflow', () => {
   assertPlanPalette(CELL_CSS);
-  assert.match(CSS, /\.heatmap-scroll\s*\{[^}]*overflow-x:\s*auto/s);
+  assert.match(read('site/css/components/indicators.css'), /\.h-scroll\s*\{[^}]*overflow-x:\s*auto/s);
+  assert.match(read('site/js/blocks/antidrivers.js'), /hScroll\(table, \{ className: 'heatmap-scroll'/);
 });
 
 test('ANTI-9 positive control: guard MUST reject a separate in-plan fill and a flat fill without intensity', () => {
@@ -184,7 +185,7 @@ test('ANTI-13 positive control: a deviation line inside the cell is caught', () 
 /* Overlay-полоса macOS не видна до прокрутки (B-13), а прямоугольная ячейка — не pill макета (E-09) */
 const heatmapLooksLikeFigma = (source, css, shell) => {
   /* Прокрутка — общий hScroll: он и даёт класс scroll-area */
-  assert.match(source, /hScroll\(table, \{ className: 'heatmap-scroll' \}\)/);
+  assert.match(source, /hScroll\(table, \{ className: 'heatmap-scroll', fade: 'none' \}\)/);
   assert.match(shell, /\.scroll-area::-webkit-scrollbar\s*\{[^}]*height:\s*var\(--scrollbar-size\)/);
   assert.match(css, /\.heatmap-cell\s*\{[^}]*border-radius:\s*var\(--radius-pill\)/);
 };
@@ -196,7 +197,7 @@ test('E-09 heatmap: pill-ячейки и своя полоса прокрутк�
 test('E-09 positive control: overlay-полоса и прямоугольные ячейки ловятся', () => {
   const source = read('site/js/blocks/antidrivers.js');
   const shell = read('site/css/shell.css');
-  assert.throws(() => heatmapLooksLikeFigma(source.replace("hScroll(table, { className: 'heatmap-scroll' })", "element('div', 'heatmap-scroll')"), CELL_CSS, shell));
+  assert.throws(() => heatmapLooksLikeFigma(source.replace("hScroll(table, { className: 'heatmap-scroll', fade: 'none' })", "element('div', 'heatmap-scroll')"), CELL_CSS, shell));
   assert.throws(() => heatmapLooksLikeFigma(source, CELL_CSS.replace(/(\.heatmap-cell\s*\{[^}]*)var\(--radius-pill\)/, '$1var(--radius-control)'), shell));
 });
 

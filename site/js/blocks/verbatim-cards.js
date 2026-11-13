@@ -14,7 +14,7 @@ import { pagingButtons } from '../components/paging.js';
 import { scaleTabs } from '../components/scale-tabs.js';
 import { searchField } from '../components/search-field.js';
 import { statusPanel } from '../components/status-panel.js';
-import { hScroll } from '../components/h-scroll.js';
+import { hScroll, rememberScroll } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
 import { heatCell } from '../components/heat-cell.js';
 import { buildTimeSeries } from '../core/timeseries.js';
@@ -770,7 +770,7 @@ function problemTable(context, state, { cards, ordered, columns, base }) {
   columns.resizer = nameResizer(table);
   table.append(tableHead(context, columns), body);
   /* Аудит 13.11: таблица шире видимой — общая прокрутка с затуханием края (hScroll), колонка не режется посреди слова */
-  const scroll = hScroll(table, { className: 'problem-table-scroll', label: 'Таблица топа проблем' });
+  const scroll = hScroll(table, { className: 'problem-table-scroll', label: 'Таблица топа проблем', fade: 'end' });
   const buttons = element('div', 'verbatim-problems__actions');
   const feedSlot = element('div', 'verbatim-problems__feed');
   const showFeed = () => {
@@ -855,11 +855,9 @@ function feedToggle(content, feedSlot) {
 }
 
 /* J-146: перерисовка не сбрасывает горизонтальную прокрутку; после выбора шага первый шаг — в видимой области */
-function restoreTableScroll(block, scrolledLeft) {
-  const tableScroll = block.element?.querySelector?.('.problem-table-scroll');
-  if (!tableScroll) return;
-  tableScroll.scrollLeft = scrolledLeft;
-  if (!revealSteps) return;
+function restoreTableScroll(restoreScroll) {
+  const tableScroll = restoreScroll();
+  if (!tableScroll || !revealSteps) return;
   revealSteps = false;
   /* Первый шаг — сразу за липкой колонкой названий; если шаги и так видны, прокрутка не меняется */
   const first = tableScroll.querySelector('.problem-table__step--first');
@@ -870,7 +868,7 @@ function restoreTableScroll(block, scrolledLeft) {
 }
 
 export function renderVerbatimCards(block, context) {
-  const scrolledLeft = block.element?.querySelector?.('.problem-table-scroll')?.scrollLeft ?? 0;
+  const restoreScroll = rememberScroll(block.element, '.problem-table-scroll');
   const state = viewState(block, context);
   block.setHead();
   const driver = normalizeDriver(context.state.driver);
@@ -924,5 +922,5 @@ export function renderVerbatimCards(block, context) {
   /* J-147: метки «Сделано с AI» у «Топ проблем» пока нет — по просьбе заказчика; лента отзывов начинается от заголовка */
   head({ controls: [driverChip(context)].filter(Boolean) });
   block.setContent(content);
-  restoreTableScroll(block, scrolledLeft);
+  restoreTableScroll(restoreScroll);
 }

@@ -12,6 +12,7 @@ import { icon } from '../ui/icons.js';
 import { filterPopover } from '../components/filter-popover.js';
 import { pagingButtons } from '../components/paging.js';
 import { searchField } from '../components/search-field.js';
+import { hScroll } from '../components/h-scroll.js';
 import { stateText } from '../components/status-panel.js';
 import {
   buildVerbatimRows,
@@ -252,8 +253,8 @@ export function renderVerbatimTable(block, context) {
   reset.type = 'button';
   bar.append(status, reset);
   const popovers = element('div', 'verbatim-detail__popovers');
-  const scroll = element('div', 'verbatim-table-scroll');
   const table = element('table', 'verbatim-table');
+  const scroll = hScroll(table, { label: 'Таблица детализации' });
   const body = element('tbody');
   const paging = element('div', 'verbatim-detail__paging');
   let shown = PAGE_SIZE;
@@ -303,7 +304,6 @@ export function renderVerbatimTable(block, context) {
     paint();
     input.focus();
   });
-  scroll.append(table);
   /* Горизонтальная прокрутка уводит заголовок из-под открытого popover — он закрывается */
   scroll.addEventListener('scroll', () => closeAll());
   wrap.append(bar, popovers, scroll, paging);

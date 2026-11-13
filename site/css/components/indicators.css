@@ -211,23 +211,26 @@
   color: var(--color-text-tertiary);
 }
 
-/* Горизонтальная прокрутка: затухает край, за которым ещё есть содержимое (h-scroll.js) */
+/* Горизонтальная прокрутка: затухает край, за которым ещё есть содержимое (h-scroll.js); снизу — место полосе */
 .h-scroll {
+  max-width: 100%;
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  padding-block-end: var(--space-2);
 }
 
-.h-scroll[data-fade-start='true'] {
+/* `--fade-end`: слева закреплённая колонка, маска погасила бы её; `--fade-none`: затухание рисует блок */
+.h-scroll[data-fade-start='true']:not(.h-scroll--fade-end, .h-scroll--fade-none) {
   -webkit-mask-image: var(--h-scroll-mask-start);
   mask-image: var(--h-scroll-mask-start);
 }
 
-.h-scroll[data-fade-end='true'] {
+.h-scroll[data-fade-end='true']:not(.h-scroll--fade-none) {
   -webkit-mask-image: var(--h-scroll-mask-end);
   mask-image: var(--h-scroll-mask-end);
 }
 
-.h-scroll[data-fade-start='true'][data-fade-end='true'] {
+.h-scroll[data-fade-start='true'][data-fade-end='true']:not(.h-scroll--fade-end, .h-scroll--fade-none) {
   -webkit-mask-image: var(--h-scroll-mask-both);
   mask-image: var(--h-scroll-mask-both);
 }
