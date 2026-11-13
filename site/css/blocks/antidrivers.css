@@ -209,9 +209,13 @@
   font: var(--type-caption);
 }
 
+/* Высота контрола внутри карточки — общий токен «Общего» (PR #20); fallback до его слияния */
 .heatmap-more,
 .heatmap-collapse {
-  padding: var(--space-2) var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  block-size: var(--control-height, 29px);
+  padding: 0 var(--space-4);
   border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-pill);
   background: var(--control-raised);
