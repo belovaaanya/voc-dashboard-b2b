@@ -126,6 +126,9 @@ jobs:
 
       - run: python tools/xlsx_to_json.py
 
+      # Версия в URL модулей и стилей: Pages кэширует файлы, и после деплоя старый модуль смешался бы с новым
+      - run: node tools/stamp_assets.mjs site
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
