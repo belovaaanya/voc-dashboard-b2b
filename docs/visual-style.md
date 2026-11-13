@@ -179,6 +179,7 @@
 | выбор продуктов и триггеров | `triggerChoices` | `js/components/trigger-choices.js` |
 | фильтр с checkbox-списком: шапка, колонка таблицы | `filterPopover` (заголовок, draft, «Сбросить» / «Применить», `J-182`) | `js/components/filter-popover.js` |
 | поиск в блоке | `searchField` (имя — скрытым текстом label, без `aria-label`; placeholder — пример запроса; `J-182`) | `js/components/search-field.js` |
+| спрятать и вернуть боковую колонку (календарь событий, лента отзывов) | `sideToggle`: круг со стрелкой в правом верхнем углу контейнера в обоих видах, одна стрелка поворачивается (вправо — спрятать, влево — вернуть); свёрнутая колонка — полоса у правого края с подписью под кругом; линию раздела не пересекает; зона нажатия не меньше `32` px, `aria-expanded`; геометрию проверяют `toggle-*` в `visual_audit` | `js/components/side-toggle.js` |
 | подсказка при наведении | `hoverTooltip` (стекло) | `js/components/hover-tooltip.js` |
 | иконка | `icon(name, class)` | `js/ui/icons.js` |
 
