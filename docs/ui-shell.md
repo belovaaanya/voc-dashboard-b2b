@@ -164,7 +164,9 @@ Styrene A LC, заголовки блоков (`--type-title`) — Styrene B LC,
 строка действий `.workspace-toolbar` (`--workspace-toolbar-height`, 32) с ссылкой
 на срез и под ней панель `.page.dashboard-surface` с шапкой и страницей: поле
 `--workspace-pad` (24), радиус `--workspace-radius`, заливка `--workspace-fill` с
-бликом `--workspace-highlight` под 145°, рамка 1 px `--workspace-edge`, тень
+бликом `--workspace-highlight` под 145° — в тёмной теме 2 % белого, на уровне
+поверхности карточек: с 6,5 % из макета панель была светлее карточек, и они
+читались провалами в ней (правка пользователя 13.11), рамка 1 px `--workspace-edge`, тень
 `--workspace-shadow`. Панель — поверхность, а не стекло: `backdrop-filter`
 сделал бы её контейнером для `position: fixed`, и развёрнутая карточка и
 подсказки встали бы от её края. Шапка начинается у верха панели; пока она на
