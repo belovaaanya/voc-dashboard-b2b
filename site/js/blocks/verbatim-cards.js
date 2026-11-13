@@ -24,7 +24,8 @@ let selectedCut = 'domainProblem';
   жалобы, у ДКО — урон; смена разреза возвращает умолчание. Порядок строк — по той же главной метрике разреза
 */
 /* J-150: у ДКО по умолчанию в шаге сразу урон и жалобы — их смотрят вместе, переключаться неудобно */
-const DYNAMICS_DEFAULT = { domainProblem: 'count', categoryPair: 'both' };
+/* Режима «Урон и жалобы» больше нет: число жалоб — подписью в каждом шаге; у ДКО по умолчанию — урон */
+const DYNAMICS_DEFAULT = { domainProblem: 'count', categoryPair: 'damage' };
 let selectedDynamics = DYNAMICS_DEFAULT.domainProblem;
 /* J-146: после смены динамики таблица сама прокручивается к шагам — иначе смена не видна за правым краем */
 let revealSteps = false;
@@ -133,10 +134,9 @@ const SHARE_TITLE = 'Доля значения в потерях (5 − оцен
 
 const DAMAGE_TITLE = 'На сколько VOC был бы выше без этих жалоб, в пунктах VOC: доля негатива × (5 − VOC)';
 const DYNAMICS = {
-  count: { label: 'Жалобы', title: 'Число жалоб за шаг', of: 'Жалоб' },
-  share: { label: 'Доля', title: `Доля негатива за шаг. ${SHARE_TITLE}`, of: 'Доля негатива' },
-  damage: { label: 'Урон', title: `Урон за шаг. ${DAMAGE_TITLE}`, of: 'Урон' },
-  both: { label: 'Урон и жалобы', title: `Урон за шаг крупно, число жалоб под ним; подсветка — по урону. ${DAMAGE_TITLE}`, of: 'Урон и жалобы' },
+  count: { label: 'Частотность', title: 'Число жалоб за шаг', of: 'Жалоб' },
+  share: { label: 'Доля', title: `Доля негатива за шаг, под ней — число жалоб. ${SHARE_TITLE}`, of: 'Доля негатива' },
+  damage: { label: 'Урон', title: `Урон за шаг, под ним — число жалоб. ${DAMAGE_TITLE}`, of: 'Урон' },
 };
 
 /* J-142: что показывают колонки шагов; итог за период от выбора не зависит */
@@ -272,8 +272,6 @@ const headCaption = (bucket) => (selectedScale === 'month' ? formatBucket(bucket
 /* J-142: значение шага по выбранной динамике; урон — доля негатива шага × разрыв VOC шага */
 export function stepValue(bucket, positive, gap, metric = selectedDynamics) {
   if (metric === 'count') return bucket.count || null;
-  /* J-150: в режиме «Урон и жалобы» значение шага для подсветки и сравнения — урон */
-  if (metric === 'both') return stepValue(bucket, positive, gap, 'damage');
   if (positive || bucket.negativeShare === null) return null;
   return metric === 'share' ? bucket.negativeShare : damageOf(bucket.negativeShare, { gap });
 }
@@ -286,17 +284,17 @@ const stepText = (value, metric = selectedDynamics) => {
 function bucketCell(bucket, positive, gap, heatMax) {
   const value = stepValue(bucket, positive, gap);
   let cell;
-  if (selectedDynamics === 'both') {
-    /* J-150: урон крупно, жалобы шага под ним тише; у похвалы урона нет — только жалобы */
-    const damage = stepText(value, 'damage');
-    const count = bucket.count ? formatCount(bucket.count) : null;
-    if (damage === null && count === null) cell = valueCell(null, 'problem-table__count problem-table__step');
-    else {
-      cell = element('td', 'problem-table__count problem-table__step problem-table__step--both');
-      cell.append(element('span', damage === null ? 'problem-table__step-main problem-table__none' : 'problem-table__step-main', damage ?? '—'),
-        element('small', 'problem-table__step-sub', count === null ? 'нет жалоб' : complaints(bucket.count)));
-    }
-  } else cell = valueCell(stepText(value), 'problem-table__count problem-table__step');
+  const main = stepText(value);
+  /*
+    Доля и урон — значение крупно, число жалоб шага под ним тише: частотность видна в любом режиме. В «Частотности»
+    значение и есть число жалоб — второй строки нет. У похвалы доли и урона нет — прочерк и жалобы под ним
+  */
+  if (selectedDynamics === 'count' || (main === null && !bucket.count)) cell = valueCell(main, 'problem-table__count problem-table__step');
+  else {
+    cell = element('td', 'problem-table__count problem-table__step problem-table__step--with-count');
+    cell.append(element('span', main === null ? 'problem-table__step-main problem-table__none' : 'problem-table__step-main', main ?? '—'),
+      element('small', 'problem-table__step-sub', bucket.count ? complaints(bucket.count) : 'нет жалоб'));
+  }
   if (value !== null && heatMax > 0) cell.style.setProperty('--step-heat', `${Math.round(Math.min(1, value / heatMax) * 100)}%`);
   return cell;
 }
