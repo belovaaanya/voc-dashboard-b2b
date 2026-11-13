@@ -96,7 +96,7 @@ body::before {
   display: flex;
   min-width: 0;
   height: calc(100vh - 2 * var(--space-10));
-  /* Липкость ограничена низом .app, а он поднимается под удержанием высоты (page-height.js): поле снимает границу */
+  /* Липкость ограничена низом .app, а он поднимается под удержанием высоты (page-height.js): поле снимает границу; проверка nav-shift */
   margin-block-end: -100vh;
   flex-direction: column;
   gap: var(--space-6);
