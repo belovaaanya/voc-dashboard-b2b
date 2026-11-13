@@ -73,3 +73,19 @@ test('AC-4 select SHOULD keep filter overrides local to the requested cut', () =
   assert.deepEqual(filtered.previous.map((row) => row.segment), ['ММБ']);
   assert.deepEqual(select().previous.map((row) => row.segment), ['ММБ', 'СБ']);
 });
+
+test('срез периода: отсортированные и неотсортированные строки дают те же строки в исходном порядке', () => {
+  const days = ['2026-04-01', '2026-04-02', '2026-04-02', '2026-04-03', '2026-04-05', '2026-04-05', '2026-04-09'];
+  const sorted = days.map((appeal_date, index) => rating({ appeal_date, segment: index % 2 ? 'ММБ' : 'СБ' }));
+  const shuffled = [sorted[4], sorted[0], sorted[6], sorted[2], sorted[5], sorted[1], sorted[3]];
+  const naive = (list, from, to, segment) => list.filter((row) => row.appeal_date >= from && row.appeal_date <= to && (!segment || row.segment === segment));
+  for (const list of [sorted, shuffled]) {
+    for (const [from, to] of [['2026-04-02', '2026-04-05'], ['2026-04-04', '2026-04-04'], ['2026-03-01', '2026-04-01'], ['2026-04-06', '2026-05-01'], ['2026-03-01', '2026-12-31']]) {
+      for (const segment of [null, 'ММБ']) {
+        const state = { ...globalState, from, to, filters: segment ? { segment: [segment] } : {} };
+        const select = createSelector({ rows: list, state, period: customPeriod(from, to), dimensions: DIMENSIONS, reference: null });
+        assert.deepEqual(select().rows, naive(list, from, to, segment), `${list === sorted ? 'sorted' : 'shuffled'} ${from}–${to} ${segment}`);
+      }
+    }
+  }
+});
