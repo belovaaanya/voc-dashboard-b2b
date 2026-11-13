@@ -325,6 +325,9 @@ function versionLegend() {
   return legend;
 }
 
+export const PATTERN_HEAD = 'Есть ли закономерность?';
+const NO_PATTERN = new Set(['few', 'none']);
+
 function textCell(text, className = 'problem-table__text') {
   if (text === '—') return valueCell(null, className);
   const cell = element('td', className);
@@ -399,11 +402,16 @@ function problemRow(item, { columns, selected, onSelect, base }) {
     J-140: «Когда чаще» — до двух закономерностей; во сколько раз доля жалоб выше обычной — в подсказке.
     J-195: каждая закономерность — своей строкой, колонка по левому краю и отделена от соседней
   */
-  const peak = element('td', `problem-table__peak problem-table__peak--${item.peak.kind}`);
-  const lines = element('span', 'problem-table__peak-lines');
-  for (const line of item.peak.lines ?? [item.peak.label]) lines.append(element('span', null, line));
-  if (item.peak.title) lines.title = `${item.peak.label}. ${item.peak.title}`;
-  peak.append(lines);
+  /* Колонка «Есть ли закономерность?»: «мало жалоб» и «нет закономерности» — серым прочерком, причина — в подсказке */
+  const pattern = !NO_PATTERN.has(item.peak.kind);
+  const peak = pattern ? element('td', `problem-table__peak problem-table__peak--${item.peak.kind}`)
+    : valueCell(null, `problem-table__peak problem-table__peak--${item.peak.kind}`);
+  if (pattern) {
+    const lines = element('span', 'problem-table__peak-lines');
+    for (const line of item.peak.lines ?? [item.peak.label]) lines.append(element('span', null, line));
+    if (item.peak.title) lines.title = `${item.peak.label}. ${item.peak.title}`;
+    peak.append(lines);
+  } else peak.title = item.peak.kind === 'few' ? `Меньше ${complaints(PEAK_RULE.minComplaints)} — закономерность не ищется` : 'Закономерности нет';
   row.append(peak);
   /* J-142: динамика — после итога за период, правой частью таблицы */
   item.buckets.forEach((bucket, index) => {
@@ -451,7 +459,7 @@ function tableHead(context, columns) {
     row.append(th('iOS'), versionHead('iOS'), th('Android'), versionHead('Android'));
   }
   /* J-139: колонки «Частый триггер» нет — по просьбе заказчика */
-  const peakHead = th('Когда чаще', `Доля жалоб в день недели, часть месяца или конкретную дату против среза: от ${PEAK_RULE.minComplaints} жалоб, перекос от ${formatNumber(PEAK_RULE.ratio, 1)} раза, у даты — от ${formatNumber(PEAK_RULE.dateRatio, 1)} раза. Времени оценки в выгрузке нет`);
+  const peakHead = th(PATTERN_HEAD, `Доля жалоб в день недели, часть месяца или конкретную дату против среза: от ${PEAK_RULE.minComplaints} жалоб, перекос от ${formatNumber(PEAK_RULE.ratio, 1)} раза, у даты — от ${formatNumber(PEAK_RULE.dateRatio, 1)} раза. Времени оценки в выгрузке нет. Прочерк — меньше ${complaints(PEAK_RULE.minComplaints)} или закономерности нет`);
   peakHead.classList.add('problem-table__peak-head');
   row.append(peakHead);
   columns.buckets.forEach((bucket, index) => {
