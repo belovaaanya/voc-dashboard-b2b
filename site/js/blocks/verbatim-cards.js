@@ -15,6 +15,8 @@ import { scaleTabs } from '../components/scale-tabs.js';
 import { searchField } from '../components/search-field.js';
 import { statusPanel } from '../components/status-panel.js';
 import { buildTimeSeries } from '../core/timeseries.js';
+import { equalDaysPeriod } from '../core/period.js';
+import { earliestDate } from '../core/dates.js';
 import { FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
 
 let selectedCut = 'domainProblem';
@@ -604,12 +606,12 @@ function problemOrder(cards) {
   return { base, complaintCards, ordered };
 }
 
-function problemColumns(context, { cards, complaintCards, buckets, previous, base }) {
+function problemColumns(context, { cards, complaintCards, buckets, previous, compared, base }) {
   const columns = {
     segments: segmentColumns(cards),
     os: context.state.channel === CHANNEL_WITH_OS,
     buckets,
-    previousPeriod: previous.length ? context.previousPeriod ?? null : null,
+    previousPeriod: previous.length ? compared : null,
     coverage: base?.coverage ?? null,
     bucketGaps: buckets.map((_, index) => cards.negative?.buckets?.[index]?.gap ?? 0),
   };
@@ -749,7 +751,14 @@ export function renderVerbatimCards(block, context) {
   /* J-49: выбранный на графике день блок не сужает — только период группы. J-128: выбор антидрайвера — сужает */
   const current = driverRows(context.slice, driver, context.reference);
   /* У ячейки свой интервал: прошлого периода для сравнения доли у неё нет */
-  const previous = driver?.from ? [] : driverRows(context.previousSlice, driver, context.reference);
+  /*
+    «Было» и изменение доли — за равное число дней прошлого периода от его начала: неполный месяц не сравнивается
+    с полным (equalDaysPeriod). Окно раньше начала выгрузки — сравнения нет
+  */
+  const dataFrom = context.periodControl?.manifestPeriod?.from ?? (earliestDate(context.rows ?? []) || null);
+  const compared = driver?.from ? null : equalDaysPeriod(context.period, context.previousPeriod, dataFrom);
+  const previous = compared ? driverRows(context.previousSlice, driver, context.reference)
+    .filter(({ appeal_date: date }) => date >= compared.from && date <= compared.to) : [];
   const controls = () => [driverChip(context), cutTabs(block, context), dynamicsTabs(block, context), stepTabs(block, context)].filter(Boolean);
   const head = (extra = {}) => block.setHead({ controls: controls(), ...extra });
   if (current.length === 0) {
@@ -773,7 +782,7 @@ export function renderVerbatimCards(block, context) {
   }
 
   const { base, complaintCards, ordered } = problemOrder(cards);
-  const columns = problemColumns(context, { cards, complaintCards, buckets, previous, base });
+  const columns = problemColumns(context, { cards, complaintCards, buckets, previous, compared, base });
   const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base });
   /*
     J-136: разрез, числа и шаг — в строке поиска, а не в шапке блока: лента справа начинается от шапки и занимает всю
