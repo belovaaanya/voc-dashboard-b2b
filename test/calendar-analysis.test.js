@@ -75,18 +75,26 @@ test('J-20 incidents require >0.05 below the daily plan for at least three worki
   assert.equal(detectIncidents(args(rowsFor(days), { reference: { plan: [plan(4.7, '2026-05-08')] } })).length, 0, 'отсутствие плана разрывает серию');
 });
 
-test('J-20 incident top15 uses unique period ratings, independent of history and daily order', async () => {
+test('incident top15 is fixed by the whole channel export, unique ratings, independent of period, filters and daily order', async () => {
   const { detectIncidents } = await import('../site/js/core/calendar-analysis.js');
   const days = ['2026-05-04', '2026-05-05', '2026-05-06'];
   const rows = Array.from({ length: 16 }, (_, i) => rowsFor(days, 4, [`T${String(i).padStart(2, '0')}`])).flat();
-  rows.push(...rowsFor(['2026-04-01', '2026-04-02', '2026-04-03'], 4, ['T15']));
+  /* Апрельская история продвигает T15 и T01–T03 в топ: топ — по всей выгрузке, а не по периоду. Из равных по 3 оценки T13 — последний по ключу */
+  rows.push(...rowsFor(['2026-04-01', '2026-04-02', '2026-04-03'], 5, ['T15']));
   rows.push(...Array.from({ length: 12 }, () => rating({ appeal_date: '2026-05-09', mark: 5, operations: ['T14', 'T14'] })));
+  rows.push(...Array.from({ length: 3 }, (_, i) => rating({ appeal_date: '2026-04-10', mark: 5, operations: [`T${String(i + 1).padStart(2, '0')}`] })));
+  const keys = (events) => events.map(({ key }) => key).sort();
   const events = detectIncidents(args(rows));
   assert.equal(events.length, 15);
-  assert.ok(!events.some(({ key }) => key === 'T15'), 'история не продвигает шестнадцатый триггер');
-  assert.equal(events.find(({ key }) => key === 'T14').periodRatings, 15, 'повтор операции не удваивает частотность');
-  assert.deepEqual(detectIncidents(args([...rows].reverse())).map(({ key }) => key), events.map(({ key }) => key));
-  assert.deepEqual(detectIncidents(args(rows, { rankingPeriod: { from: '2026-06-01', to: '2026-06-02' } })), [], 'расширение выбранных дат не заменяет период top15');
+  assert.ok(events.some(({ key }) => key === 'T15') && !events.some(({ key }) => key === 'T13'), 'история продвигает T15, вытесняя T13');
+  assert.equal(events.find(({ key }) => key === 'T14').totalRatings, 15, 'повтор операции не удваивает частотность');
+  assert.deepEqual(keys(detectIncidents(args([...rows].reverse()))), keys(events));
+  /* Срез под фильтром — без T15: в топе он остаётся, но в срезе серий у него нет; T13 в топ не возвращается */
+  const sliced = rows.filter(({ operations }) => !operations.includes('T15'));
+  assert.deepEqual(keys(detectIncidents(args(sliced, { allRows: rows }))), keys(events).filter((key) => key !== 'T15'), 'фильтр шапки не меняет топ');
+  const otherChannel = rows.map((row) => ({ ...row }));
+  otherChannel.push(...Array.from({ length: 50 }, () => rating({ appeal_date: '2026-05-04', channel: 'НИБ', operations: ['T13'] })));
+  assert.deepEqual(keys(detectIncidents(args(rows, { allRows: otherChannel }))), keys(events), 'оценки другого канала в топ не входят');
 });
 
 test('J-20 incident series preserve their start before the period and use each day plan', async () => {
