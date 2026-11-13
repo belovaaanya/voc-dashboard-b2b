@@ -1,17 +1,16 @@
 /**
- * Движение (D-56): рамка выбора переезжает, перестроенное табом содержимое блока проявляется,
- * смена состояния дашборда не движется; при prefers-reduced-motion анимаций нет ни в CSS, ни в JS.
+ * Движение (D-56): рамка выбора переезжает, данные — ни табом, ни сменой состояния дашборда — не проявляются;
+ * при prefers-reduced-motion анимаций нет ни в CSS, ни в JS.
  */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { installFakeDocument } from './fake-dom.js';
+import { FakeElement, installFakeDocument } from './fake-dom.js';
 
 installFakeDocument();
-const motion = await import('../site/js/ui/motion.js');
-const { milliseconds, motionAllowed, selectionOffsets, slideSelection } = motion;
+const { milliseconds, motionAllowed, selectionOffsets, slideSelection } = await import('../site/js/ui/motion.js');
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const SHELL = read('site/css/shell.css');
@@ -65,8 +64,6 @@ test('positive control: снятое правило reduced-motion ловитс�
 test('переезд рамки подключён к табам; данные ни табом, ни сменой состояния дашборда не проявляются', () => {
   const segmented = read('site/js/components/segmented.js');
   assert.match(segmented, /slideSelection\(from, selectedTab\(host, label\)\);/);
-  /* Проявлять содержимое нечем: движение — только рамка выбора (D-56, B-19 в visual_audit) */
-  assert.deepEqual(Object.keys(motion).sort(), ['milliseconds', 'motionAllowed', 'selectionOffsets', 'slideSelection']);
   /* Смена состояния дашборда не проявляет карточки: каркас не импортирует движение вовсе (test/in-place-update.test.js) */
   assert.doesNotMatch(read('site/js/main.js'), /ui\/motion\.js/);
   assert.match(read('site/css/components/segmented.css'), /\.segmented__tab\[aria-selected='true'\]::before\s*\{[^}]*border:[^}]*background:/);
@@ -94,4 +91,39 @@ test('C-03 positive control: рамка над подписью или под ф
   assert.throws(() => frameLayered(SEGMENTED.replace('isolation: isolate;', '')));
   assert.throws(() => frameLayered(SEGMENTED.replace('z-index: -1;', 'z-index: 1;')));
   assert.throws(() => frameLayered(SEGMENTED.replace(/(\.segmented__tab\s*\{[^}]*)position:\s*relative;/, '$1')));
+});
+
+/* Таб внутри карточки перестраивает её содержимое: ничего, кроме рамки выбора, не анимируется */
+async function tabSwitchAnimations(rebuild) {
+  const { segmented } = await import('../site/js/components/segmented.js');
+  const card = Object.assign(new FakeElement('section'), { className: 'card' });
+  const body = Object.assign(new FakeElement('div'), { className: 'card__body' });
+  card.append(body);
+  document.body.append(card);
+  const calls = [];
+  const saved = [FakeElement.prototype.animate, globalThis.matchMedia, globalThis.getComputedStyle];
+  FakeElement.prototype.animate = function (keyframes, options) { calls.push(options?.pseudoElement ?? 'node'); };
+  globalThis.matchMedia = () => ({ matches: false });
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '220ms' });
+  try {
+    const draw = (selected) => body.replaceChildren(segmented({ label: 'Вид', options: [{ value: 'a', label: 'А' }, { value: 'b', label: 'Б' }], selected, onSelect: (value) => rebuild(body, () => draw(value)) }), new FakeElement('table'));
+    draw('a');
+    body.querySelectorAll('.segmented__tab')[1].dispatch('click');
+  } finally {
+    [FakeElement.prototype.animate, globalThis.matchMedia, globalThis.getComputedStyle] = saved;
+    card.remove();
+  }
+  return calls.filter((call) => call !== '::before');
+}
+
+test('таб внутри карточки меняет содержимое без проявления', async () => {
+  assert.deepEqual(await tabSwitchAnimations((body, redraw) => redraw()), []);
+});
+
+test('positive control: проявление содержимого при смене таба ловится', async () => {
+  const faded = await tabSwitchAnimations((body, redraw) => {
+    redraw();
+    body.lastElementChild.animate([{ opacity: 0 }, { opacity: 1 }], {});
+  });
+  assert.deepEqual(faded, ['node']);
 });

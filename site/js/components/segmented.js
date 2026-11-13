@@ -3,6 +3,7 @@
 import { element, withFullLabel } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { slideSelection } from '../ui/motion.js';
+import { holdDuring } from '../ui/page-height.js';
 
 const STEPS = { ArrowRight: 1, ArrowLeft: -1 };
 
@@ -39,11 +40,13 @@ export function segmented({ label, options, selected, onSelect, size = 'sm' }) {
     }
     const host = group.closest('.card, #header');
     const from = group.querySelector('[aria-selected="true"]')?.getBoundingClientRect?.();
-    onSelect(options[index].value);
-    restoreFocus(host, label, origin);
-    if (!host?.isConnected) return;
-    /* Движется только рамка выбора; содержимое встаёт на место без проявления (D-56) */
-    slideSelection(from, selectedTab(host, label));
+    holdDuring(group, () => {
+      onSelect(options[index].value);
+      restoreFocus(host, label, origin);
+      if (!host?.isConnected) return;
+      /* Движется только рамка выбора; содержимое встаёт на место без проявления (D-56) */
+      slideSelection(from, selectedTab(host, label));
+    });
   };
 
   options.forEach((option, index) => {

@@ -4,16 +4,16 @@ import assert from 'node:assert/strict';
 import { holdPageHeight, releasePageHeight } from '../site/js/ui/page-height.js';
 
 /* Окно у низа страницы: содержимое после перерисовки короче того, что видно */
-function pageAtBottom({ content, scrollY, innerHeight }) {
+function pageAtBottom({ content, scrollY, innerHeight, scrollbar = 0 }) {
   const listeners = new Set();
-  const root = { style: { minHeight: '' } };
+  const root = { style: { minHeight: '' }, clientHeight: innerHeight - scrollbar };
   Object.defineProperty(root, 'scrollHeight', { get: () => Math.max(content.height, Number.parseFloat(root.style.minHeight) || 0) });
   const body = { getBoundingClientRect: () => ({ bottom: content.height - view.scrollY }) };
   const view = {
     document: { documentElement: root, body }, scrollY, innerHeight,
     addEventListener: (type, listener) => listeners.add(listener),
     removeEventListener: (type, listener) => listeners.delete(listener),
-    scroll: (y) => { view.scrollY = Math.min(y, root.scrollHeight - innerHeight); listeners.forEach((listener) => listener()); },
+    scroll: (y) => { view.scrollY = Math.min(y, root.scrollHeight - root.clientHeight); listeners.forEach((listener) => listener({ type: 'scroll' })); },
   };
   return { root, view, listeners };
 }
@@ -57,4 +57,17 @@ test('новое удержание поверх хвоста возвращае
   content.height = 3200;
   releasePageHeight(view);
   assert.equal(root.style.minHeight, '', 'исходная высота — пустая');
+});
+
+test('горизонтальная полоса прокрутки не растит хвост: низ окна — clientHeight', () => {
+  const content = { height: 3000 };
+  const { root, view } = pageAtBottom({ content, scrollY: 2015, innerHeight: 1000, scrollbar: 15 });
+  holdPageHeight(view);
+  content.height = 2900;
+  releasePageHeight(view);
+  assert.equal(root.style.minHeight, '3000px');
+  view.scroll(5000);
+  view.scroll(5000);
+  assert.equal(root.style.minHeight, '3000px', 'прокрутка вниз упирается в прежний низ');
+  view.scroll(0);
 });

@@ -301,14 +301,13 @@ export function auditStates(period, channel) {
     { name: 'verbatim-category', query: '', clicks: [{ text: 'ДКО', within: '.card--verbatim' }] },
     { name: 'heatmap-none', query: '' },
     /* J-234: режимы цвета карты и «Доля / Урон» — в разделе «Для аналитика» */
-    { name: 'heatmap-plan', query: ANALYST, clicks: ['План'] },
-    { name: 'heatmap-damage', query: ANALYST, clicks: ['Урон'] },
+    { name: 'heatmap-plan', query: ANALYST, clicks: [{ text: 'План', within: '.card--antidrivers' }] },
+    { name: 'heatmap-damage', query: ANALYST, clicks: [{ text: 'Урон', within: '.card--antidrivers' }] },
     /* J-112: два переключателя в строке инструментов карты не должны наезжать на подсветку и легенду на минимальной ширине */
     { name: 'heatmap-versions', query: '', clicks: ['Версии'] },
-    /* Разрез ДКО: без подсветки — число жалоб, затем доля и damage (R-48, J-110) */
-    { name: 'heatmap-category', query: '', clicks: ['ДКО'] },
-    { name: 'heatmap-category-share', query: ANALYST, clicks: ['ДКО', 'Доля'] },
-    { name: 'heatmap-category-damage', query: ANALYST, clicks: ['ДКО', 'Урон'] },
+    /* Разрез ДКО «Топ проблем» (J-128: у карты его нет): число жалоб — verbatim-category, затем доля и урон (R-48, J-110) */
+    { name: 'verbatim-category-share', query: ANALYST, clicks: [{ text: 'ДКО', within: '.card--verbatim' }, { text: 'Доля', within: '.card--verbatim' }] },
+    { name: 'verbatim-category-damage', query: ANALYST, clicks: [{ text: 'ДКО', within: '.card--verbatim' }, { text: 'Урон', within: '.card--verbatim' }] },
     /* Подписи дат с прижатыми краями на шкалах крупнее дня (R-28) */
     { name: 'dynamics-weeks', query: custom(period.from, period.to), clicks: ['Недели'] },
     { name: 'dynamics-months', query: custom(period.from, period.to), clicks: ['Месяцы'] },
