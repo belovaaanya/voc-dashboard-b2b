@@ -49,7 +49,7 @@ function heatmapScale(blockPeriod, viewPeriod) {
 }
 const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 const pagination = new WeakMap();
 
 /*
@@ -189,7 +189,7 @@ export function markOverflow(scroll) {
   else delete scroll.dataset.moreEnd;
 }
 
-/* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с первой порции (J-11, порция 20 — J-193). */
+/* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с десяти строк (J-11; порция 20 из J-193 отменена). */
 function pageFor(block, context, variant) {
   const filters = Object.entries(context.state.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))
     .map(([key, values]) => [key, [...values].sort()]);
@@ -606,7 +606,7 @@ function moreButtons(block, viewOf, { limit, total, setLimit, rerender, label = 
 }
 
 /*
-  J-11: строки — порциями по двадцать. J-149: у версий — порции в каждой секции платформы, кнопки — строкой под секцией;
+  J-11: строки — порциями по десять. J-149: у версий — порции в каждой секции платформы, кнопки — строкой под секцией;
   итог показанного — в подвале карты
 */
 function paginatedView(block, context, parts, page, rerender, cutTabs, lead = []) {
@@ -714,7 +714,7 @@ export function renderAntidrivers(block, context) {
       title: os ? osName(os) : null,
       caption: os ? `${formatCount(ranked.length)} ${plural(ranked.length, ['версия', 'версии', 'версий'])}` : null,
       total: ranked.length,
-      /* J-11: наиболее частотные элементы текущего периода, сначала двадцать. */
+      /* J-11: наиболее частотные элементы текущего периода, сначала десять. */
       heatmap: buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key)),
     };
   }).filter(({ total }) => total > 0);
