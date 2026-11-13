@@ -286,31 +286,7 @@
 }
 
 .insight-search-field {
-  display: flex;
   flex: 1 1 calc(var(--space-10) * 3);
-  min-width: 0;
-}
-
-.insight-search {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: var(--control-height);
-  /* Аудит 13.11: поле — как поиск «Топ проблем» */
-  padding: 0 var(--space-4);
-  border: var(--hairline) solid var(--color-control-border);
-  border-radius: var(--radius-pill);
-  background: var(--control-surface);
-  color: var(--color-text-strong);
-  font: var(--type-caption);
-}
-
-.insight-search::placeholder {
-  color: var(--color-text-tertiary);
-}
-
-.insight-search:hover,
-.insight-search:focus-visible {
-  border-color: var(--color-border-strong);
 }
 
 .insight-search__reset {

@@ -3,8 +3,8 @@
 import { element } from '../ui/dom.js';
 
 export function searchField({ className, inputClass, label, placeholder, value = '', onInput }) {
-  const field = element('label', className);
-  const input = element('input', inputClass);
+  const field = element('label', `search-field ${className}`);
+  const input = element('input', `search-field__input ${inputClass}`);
   input.type = 'search';
   input.placeholder = placeholder;
   input.value = value;
