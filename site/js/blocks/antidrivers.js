@@ -49,7 +49,7 @@ function heatmapScale(blockPeriod, viewPeriod) {
 }
 const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 const pagination = new WeakMap();
 
 /*
@@ -189,7 +189,7 @@ export function markOverflow(scroll) {
   else delete scroll.dataset.moreEnd;
 }
 
-/* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с первой порции (J-11, порция 20 — J-193). */
+/* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с десяти строк (J-11, J-202: порция 20 из J-193 отменена). */
 function pageFor(block, context, variant) {
   const filters = Object.entries(context.state.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))
     .map(([key, values]) => [key, [...values].sort()]);
@@ -580,16 +580,11 @@ function noElements() {
 }
 
 /* Кнопки порции строк; горизонтальная прокрутка карты сохраняется */
-function moreButtons(block, viewOf, { limit, total, setLimit, rerender, label = '', key = '' }) {
+function moreButtons({ limit, total, setLimit, rerender, label = '', key = '' }) {
   const buttons = element('div', 'heatmap-pagination__actions');
   const keepScroll = (change) => {
-    const scrollLeft = viewOf()?.querySelector('.heatmap-scroll')?.scrollLeft ?? 0;
     change();
-    rerender();
-    const host = block.element;
-    const scroll = host?.querySelector('.heatmap-scroll');
-    if (scroll) scroll.scrollLeft = scrollLeft;
-    return host;
+    return rerender();
   };
   const moreOf = (host) => host?.querySelector(`.heatmap-more[data-section="${key}"]`);
   buttons.append(...pagingButtons({
@@ -606,17 +601,15 @@ function moreButtons(block, viewOf, { limit, total, setLimit, rerender, label = 
 }
 
 /*
-  J-11: строки — порциями по двадцать. J-149: у версий — порции в каждой секции платформы, кнопки — строкой под секцией;
+  J-11: строки — порциями по десять. J-149: у версий — порции в каждой секции платформы, кнопки — строкой под секцией;
   итог показанного — в подвале карты
 */
-function paginatedView(block, context, parts, page, rerender, cutTabs, lead = []) {
+function paginatedView(context, parts, page, rerender, cutTabs, lead = []) {
   const sectioned = parts.length > 1 || Boolean(parts[0].title);
   page.limits ??= {};
   const limitOf = (key) => page.limits[key] ?? page.limit;
-  let view = null;
-  const viewOf = () => view;
   const sections = parts.map((part) => {
-    const actions = sectioned ? moreButtons(block, viewOf, { limit: limitOf(part.key), total: part.total, label: part.title, key: part.key, rerender,
+    const actions = sectioned ? moreButtons({ limit: limitOf(part.key), total: part.total, label: part.title, key: part.key, rerender,
       setLimit: (limit) => { page.limits[part.key] = limit; } }) : null;
     return {
       ...part,
@@ -626,7 +619,7 @@ function paginatedView(block, context, parts, page, rerender, cutTabs, lead = []
       actions: actions?.children.length ? actions : null,
     };
   });
-  view = heatmapView(context, sections, rerender, cutTabs, lead);
+  const view = heatmapView(context, sections, rerender, cutTabs, lead);
   const footer = element('div', 'heatmap-pagination');
   const shown = sections.map((section) => `${section.title ? `${section.title}: ` : ''}${formatCount(section.heatmap.rows.length)} из ${formatCount(section.total)}`);
   const status = element('p', 'heatmap-pagination__status', `По частотности · ${sectioned ? shown.join(' · ') : `Показано ${shown[0]}`}`);
@@ -634,11 +627,23 @@ function paginatedView(block, context, parts, page, rerender, cutTabs, lead = []
   status.setAttribute('tabindex', '-1');
   footer.append(status);
   if (!sectioned) {
-    const buttons = moreButtons(block, viewOf, { limit: page.limit, total: parts[0].total, rerender, setLimit: (limit) => { page.limit = limit; } });
+    const buttons = moreButtons({ limit: page.limit, total: parts[0].total, rerender, setLimit: (limit) => { page.limit = limit; } });
     if (buttons.children.length) footer.append(buttons);
   }
   view.append(footer);
   return view;
+}
+
+/*
+  Режим цвета, разрез и платформы перерисовывают карту с теми же колонками: горизонтальная прокрутка остаётся на месте,
+  иначе смена «План / Урон / Влияние» уводила карту к первому дню. Масштаб меняет колонки — его перерисовка без этого
+*/
+function keepHeatmapScroll(block, render) {
+  const scrollLeft = block.element?.querySelector('.heatmap-scroll')?.scrollLeft ?? 0;
+  render();
+  const scroll = block.element?.querySelector('.heatmap-scroll');
+  if (scroll) scroll.scrollLeft = scrollLeft;
+  return block.element;
 }
 
 const focusParameters = (context) => (context.state.focus ? [['Выбранная дата', formatDate(context.state.focus)]] : []);
@@ -662,7 +667,7 @@ export function renderAntidrivers(block, context) {
     selected: selectedAntidriverDimension,
     onSelect: (value) => {
       selectedAntidriverDimension = value;
-      renderAntidrivers(block, context);
+      keepHeatmapScroll(block, () => renderAntidrivers(block, context));
     },
   });
   /* J-149: платформы — секциями; сузить до одной — фильтром «Опер. системы» шапки */
@@ -691,7 +696,7 @@ export function renderAntidrivers(block, context) {
     block.setState(EMPTY);
     return;
   }
-  const rerender = () => renderAntidrivers(block, context);
+  const rerender = () => keepHeatmapScroll(block, () => renderAntidrivers(block, context));
   if (isVersion && !found.length) {
     head();
     block.setContent(noVersionOs());
@@ -714,7 +719,7 @@ export function renderAntidrivers(block, context) {
       title: os ? osName(os) : null,
       caption: os ? `${formatCount(ranked.length)} ${plural(ranked.length, ['версия', 'версии', 'версий'])}` : null,
       total: ranked.length,
-      /* J-11: наиболее частотные элементы текущего периода, сначала двадцать. */
+      /* J-11: наиболее частотные элементы текущего периода, сначала десять. */
       heatmap: buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key)),
     };
   }).filter(({ total }) => total > 0);
@@ -726,5 +731,5 @@ export function renderAntidrivers(block, context) {
   /* Выгрузка — все строки всех секций, а не раскрытые; ключ строки версии несёт платформу */
   const heatmap = { columns: parts[0].heatmap.columns, rows: parts.flatMap((part) => part.heatmap.rows) };
   head(heatmap);
-  block.setContent(paginatedView(block, viewContext, parts, page, rerender, cutTabs));
+  block.setContent(paginatedView(viewContext, parts, page, rerender, cutTabs));
 }

@@ -10,7 +10,7 @@ installFakeDocument();
 const { createBlock } = await import('../site/js/shell/block.js');
 const { renderAntidrivers } = await import('../site/js/blocks/antidrivers.js');
 
-const reference = { operations: { АБМ: Object.fromEntries(Array.from({ length: 45 }, (_, i) =>
+const reference = { operations: { АБМ: Object.fromEntries(Array.from({ length: 25 }, (_, i) =>
   [`Триггер ${i}`, { product: `Продукт ${i}`, kp: `КП ${i}` }])) } };
 
 function context(rows, { channel = 'АБМ', filters = {}, focus = null, from = '2026-05-01', to = '2026-05-02' } = {}) {
@@ -20,8 +20,8 @@ function context(rows, { channel = 'АБМ', filters = {}, focus = null, from = 
   return { rows, state, period, reference, select, label: createLabels(reference), slice: select().rows,
     previousSlice: select().previous, previousPeriod: select().previousPeriod, setState() {} };
 }
-const rows = Array.from({ length: 45 }, (_, i) => Array.from({ length: 46 - i }, () => rating({
-  mark: i === 44 ? 1 : 5, appeal_date: '2026-05-01', operations: [`Триггер ${i}`], category: `Категория ${i}`,
+const rows = Array.from({ length: 25 }, (_, i) => Array.from({ length: 26 - i }, () => rating({
+  mark: i === 24 ? 1 : 5, appeal_date: '2026-05-01', operations: [`Триггер ${i}`], category: `Категория ${i}`,
 }))).flat();
 const names = block => block.element.querySelectorAll('.heatmap__row-label').map(node => node.children[0].textContent);
 const more = block => block.element.querySelector('.heatmap-more');
@@ -34,23 +34,23 @@ function render(ctx = context(rows)) {
   return { block, ctx };
 }
 
-test('J-11 shows twenty frequent elements without a previous period, independently of their marks', () => {
+test('J-11 shows ten frequent elements without a previous period, independently of their marks', () => {
   const { block, ctx } = render();
   assert.equal(ctx.previousSlice.length, 0);
-  assert.deepEqual(names(block), Array.from({ length: 20 }, (_, i) => `Триггер ${i}`));
+  assert.deepEqual(names(block), Array.from({ length: 10 }, (_, i) => `Триггер ${i}`));
   assert.ok(more(block));
-  assert.match(block.element.querySelector('.heatmap-pagination__status').textContent, /20 из 45/);
+  assert.match(block.element.querySelector('.heatmap-pagination__status').textContent, /10 из 25/);
   assert.doesNotMatch(block.element.textContent, /Нет данных предыдущего периода|Изменений нет/);
 });
 
-test('J-11 show more adds twenty rows, retains ordering, restores focus and disappears after the last batch', () => {
+test('J-11 show more adds ten rows, retains ordering, restores focus and disappears after the last batch', () => {
   const { block } = render();
   more(block).dispatch('click');
-  assert.equal(names(block).length, 40);
-  assert.deepEqual(names(block), Array.from({ length: 40 }, (_, i) => `Триггер ${i}`));
+  assert.equal(names(block).length, 20);
+  assert.deepEqual(names(block), Array.from({ length: 20 }, (_, i) => `Триггер ${i}`));
   assert.equal(document.activeElement, more(block));
   more(block).dispatch('click');
-  assert.equal(names(block).length, 45);
+  assert.equal(names(block).length, 25);
   assert.equal(more(block), null);
   assert.equal(document.activeElement, block.element.querySelector('.heatmap-pagination__status'));
 });
@@ -59,25 +59,25 @@ test('J-11 highlighting keeps expanded rows; changing period, filter, cut or foc
   const { block, ctx } = render();
   more(block).dispatch('click');
   selectTab(block, 'Подсветка тепловой карты', 'Урон');
-  assert.equal(names(block).length, 40);
+  assert.equal(names(block).length, 20);
   for (const cut of ['Продукты']) {
     selectTab(block, 'Разрез антидрайверов', cut);
-    assert.equal(names(block).length, 20);
+    assert.equal(names(block).length, 10);
     more(block).dispatch('click');
-    assert.equal(names(block).length, 40);
+    assert.equal(names(block).length, 20);
   }
   selectTab(block, 'Разрез антидрайверов', 'Триггеры');
   more(block).dispatch('click');
   for (const options of [{ from: '2026-05-01', to: '2026-05-03' }, { filters: { segment: ['ММБ'] } }, { focus: '2026-05-01' }]) {
     renderAntidrivers(block, context(rows, options));
-    assert.equal(names(block).length, 20);
+    assert.equal(names(block).length, 10);
     more(block).dispatch('click');
   }
   renderAntidrivers(block, ctx);
-  assert.equal(names(block).length, 20);
+  assert.equal(names(block).length, 10);
 });
 
-test('J-11 fewer than twenty elements have no more button; excluded causes never occupy a slot', () => {
+test('J-11 fewer than ten elements have no more button; excluded causes never occupy a slot', () => {
   const small = [rating({ operations: ['Не дозвонились', 'A', 'A', 'B'] }), rating({ operations: ['A'] })];
   const { block } = render(context(small));
   assert.deepEqual(names(block), ['A', 'B']);
@@ -93,22 +93,22 @@ test('J-11 pagination resets after an empty channel and a new source, with row m
   renderAntidrivers(block, context(rows, { channel: 'НИБ' }));
   assert.equal(more(block), null);
   renderAntidrivers(block, ctx);
-  assert.equal(names(block).length, 20);
+  assert.equal(names(block).length, 10);
   more(block).dispatch('click');
   renderAntidrivers(block, context([...rows]));
-  assert.equal(names(block).length, 20);
-  const narrowed = rows.map(row => ({ ...row, segment: row.operations[0] === 'Триггер 44' ? 'КИБ' : 'ММБ' }));
+  assert.equal(names(block).length, 10);
+  const narrowed = rows.map(row => ({ ...row, segment: row.operations[0] === 'Триггер 24' ? 'КИБ' : 'ММБ' }));
   renderAntidrivers(block, context(narrowed, { filters: { segment: ['КИБ'] } }));
-  assert.deepEqual(names(block), ['Триггер 44']);
+  assert.deepEqual(names(block), ['Триггер 24']);
   assert.equal(more(block), null);
 });
 
 test('J-11 changing block period while a focused day overrides it still resets pagination', () => {
   const { block } = render(context(rows, { focus: '2026-05-01' }));
   more(block).dispatch('click');
-  assert.equal(names(block).length, 40);
-  renderAntidrivers(block, context(rows, { focus: '2026-05-01', to: '2026-05-03' }));
   assert.equal(names(block).length, 20);
+  renderAntidrivers(block, context(rows, { focus: '2026-05-01', to: '2026-05-03' }));
+  assert.equal(names(block).length, 10);
 });
 
 test('J-11 selecting a cut under focus keeps expansion on unrelated rerenders', () => {
@@ -116,9 +116,9 @@ test('J-11 selecting a cut under focus keeps expansion on unrelated rerenders', 
   const { block } = render(ctx);
   selectTab(block, 'Разрез антидрайверов', 'Продукты');
   more(block).dispatch('click');
-  assert.equal(names(block).length, 40);
+  assert.equal(names(block).length, 20);
   renderAntidrivers(block, ctx);
-  assert.equal(names(block).length, 40);
+  assert.equal(names(block).length, 20);
 });
 
 test('J-13 days, calendar weeks and months regroup columns while keeping expanded rows and highlight', () => {
@@ -129,10 +129,10 @@ test('J-13 days, calendar weeks and months regroup columns while keeping expande
   assert.equal(columns(),34);
   selectTab(block,'Гранулярность антидрайверов','Недели');
   assert.equal(columns(),6);
-  assert.equal(names(block).length,40);
+  assert.equal(names(block).length,20);
   selectTab(block,'Гранулярность антидрайверов','Месяцы');
   assert.equal(columns(),2);
-  assert.equal(names(block).length,40);
+  assert.equal(names(block).length,20);
   selectTab(block,'Гранулярность антидрайверов','Дни');
   assert.equal(columns(),34);
 });
@@ -142,15 +142,15 @@ test('J-13 renderer keeps the same visible colours when more rows are added', ()
   const coloured=rows.map(row=>({...row,mark:4}));
   const {block}=render(context(coloured));
   selectTab(block,'Подсветка тепловой карты','Урон');
-  const appearance=()=>[...block.element.querySelector('.heatmap').children[1].children].slice(0,20)
+  const appearance=()=>[...block.element.querySelector('.heatmap').children[1].children].slice(0,10)
     .map(row=>row.querySelectorAll('.heatmap-cell').map(cell=>[cell.getAttribute('class'),cell.style.getPropertyValue('--heat-strength')]));
   const before=appearance();
   more(block).dispatch('click');
   assert.deepEqual(appearance(),before);
-  assert.equal(names(block).length,40);
+  assert.equal(names(block).length,20);
 });
 
-test('J-19 collapse returns to twenty rows after partial or complete expansion and preserves horizontal position', () => {
+test('J-19 collapse returns to ten rows after partial or complete expansion and preserves horizontal position', () => {
  const {block}=render();
  const hide=()=>block.element.querySelector('.heatmap-collapse');
  assert.equal(hide(),null);
@@ -158,13 +158,13 @@ test('J-19 collapse returns to twenty rows after partial or complete expansion a
  assert.ok(hide());
  block.element.querySelector('.heatmap-scroll').scrollLeft=73;
  hide().dispatch('click',{detail:0});
- assert.equal(names(block).length,20);
+ assert.equal(names(block).length,10);
  assert.equal(hide(),null);
  assert.equal(block.element.querySelector('.heatmap-scroll').scrollLeft,73);
  assert.equal(document.activeElement,more(block));
  more(block).dispatch('click');more(block).dispatch('click');
  assert.equal(more(block),null);assert.ok(hide());
- hide().dispatch('click');assert.equal(names(block).length,20);assert.ok(more(block));
+ hide().dispatch('click');assert.equal(names(block).length,10);assert.ok(more(block));
 });
 
 test('J-19 technical scale paragraphs are absent in both highlighted modes',()=>{
@@ -189,4 +189,18 @@ test('J-181 ручной масштаб помнится для своего п�
   renderAntidrivers(block, context(rows, { to: '2026-06-10' }));
   assert.equal(pressed(block), 'Дни');
   assert.equal(columns(block), 41, 'новый период — автоматический масштаб по его длине');
+});
+
+test('J-202 смена режима цвета и разреза сохраняет горизонтальную прокрутку карты', () => {
+  const { block } = render();
+  const scroll = () => block.element.querySelector('.heatmap-scroll');
+  scroll().scrollLeft = 120;
+  for (const mode of ['Урон', 'Влияние', 'План']) {
+    selectTab(block, 'Подсветка тепловой карты', mode);
+    assert.equal(scroll().scrollLeft, 120, `режим ${mode}`);
+  }
+  selectTab(block, 'Разрез антидрайверов', 'Продукты');
+  assert.equal(scroll().scrollLeft, 120, 'разрез');
+  selectTab(block, 'Разрез антидрайверов', 'Триггеры');
+  assert.equal(scroll().scrollLeft, 120);
 });
