@@ -79,12 +79,6 @@
   font: var(--type-text-strong);
 }
 
-.summary-note {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--type-text);
-}
-
 .summary-insight--llm {
   margin: 0;
 }

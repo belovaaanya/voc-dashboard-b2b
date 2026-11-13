@@ -22,8 +22,9 @@ test('HC-2 ниже порога — только рамка, без силы; �
   assert.deepEqual(heatCell().attributes.class.split(' '), ['heatmap-cell', 'tone-pill']);
 });
 
-test('HC-3 выбираемая ячейка — кнопка type=button', () => {
-  const cell = heatCell({ tag: 'button', tone: 'good', strength: 1 });
+test('HC-3 выбираемая ячейка — кнопка type=button, без флага — span', () => {
+  const cell = heatCell({ clickable: true, tone: 'good', strength: 1 });
   assert.equal(cell.tag, 'button');
   assert.equal(cell.type, 'button');
+  assert.equal(heatCell({ tone: 'bad' }).tag, 'span');
 });

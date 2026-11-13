@@ -28,6 +28,7 @@ import { renderEmptyHeader, renderHeader } from './shell/header.js';
 import { renderSideNav } from './shell/side-nav.js';
 import { alignHeaderAmbient } from './shell/header-ambient.js';
 import { sideToggle } from './components/side-toggle.js';
+import { statusPanel } from './components/status-panel.js';
 import { mountFeedback } from './shell/feedback.js';
 import { createLabels } from './core/labels.js';
 import { SOURCE_EMPTY, loadVerbatim as loadVerbatimFile, startLoading } from './io/loader.js';
@@ -125,19 +126,15 @@ function keepScrollClearOfHeader(header) {
 let eventsHidden = false;
 /* J-148: кнопка календаря — та же, что у ленты отзывов: круг в правом верхнем углу строки группы, свёрнутый календарь — полоса «События» */
 function eventsToggle(row) {
-  const paint = () => {
-    row.classList.toggle('group-row--no-rail', eventsHidden);
-    row.classList.toggle('side-toggle-host--collapsed', eventsHidden);
-    row.querySelector('#rail-main').hidden = eventsHidden;
-  };
-  paint();
   return sideToggle({
     label: 'События',
     controls: 'rail-main',
+    host: row,
+    panel: row.querySelector('#rail-main'),
+    hostClass: 'group-row--no-rail',
     isHidden: () => eventsHidden,
     onToggle: () => {
       eventsHidden = !eventsHidden;
-      paint();
     },
   });
 }
@@ -200,10 +197,7 @@ function showEmptyApp(hosts, cards, manifest) {
 
 /* Шапка тоже строится из данных, поэтому при их отсутствии несёт только диагностику */
 function showLoadError(hosts, cards, error) {
-  const notice = document.createElement('p');
-  notice.className = 'state__title';
-  notice.textContent = 'Данные не загрузились — дашборд показан без шапки';
-  hosts.header.replaceChildren(notice);
+  hosts.header.replaceChildren(statusPanel('shell-head__notice', { title: 'Данные не загрузились — дашборд показан без шапки' }));
   cards.setAll(ERROR, error.message);
 }
 

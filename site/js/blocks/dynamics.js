@@ -595,6 +595,7 @@ function renderChart(block, context, scale, plan) {
   const tooltip = chartTooltip({ spoken: true });
   stage.append(tooltip);
   if (context.slice.length) chart.append(stage);
+  /* Строка пояснения с полями абзаца, без role=status: перерисовка графика не объявляет её заново */
   else chart.append(stateText('detail', 'Нет оценок за выбранный период графика. Выберите другой период на таймлайне.'));
   /* Протягивание таймлайна показывает даты в выборе периода — в шапке группы, если период общий (J-40) */
   const timeline = chartTimeline(context, { owner: block, onPreview: (range) => (context.previewPeriod ?? block.previewPeriod)?.(range) });

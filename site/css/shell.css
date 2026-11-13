@@ -688,9 +688,21 @@ body::before {
   cursor: help;
 }
 
-.state--compact .state__title {
+.state--compact .state__title,
+.state--quiet .state__title {
   color: var(--color-text-tertiary);
   font: var(--type-caption);
+}
+
+.state--quiet .state__title,
+.state--text .state__title {
+  margin: 0;
+}
+
+.state--text .state__title {
+  color: var(--color-text-secondary);
+  font: var(--type-text);
+  text-wrap: wrap;
 }
 
 .state__skeleton {

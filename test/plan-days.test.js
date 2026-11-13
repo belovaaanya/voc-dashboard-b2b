@@ -34,7 +34,8 @@ test('J-87 плитка: строки в порядке референса — �
   const [legend, slot] = content.children;
   const [ring] = slot.children;
   assert.deepEqual([...legend.children].map((item) => [item.children[1].textContent, item.children[2].textContent]), [['Ниже плана', '2'], ['Выше плана', '1'], ['В плане', '1']]);
-  assert.ok([...legend.children].every((item) => item.children[0].classList.contains('plan-days__swatch')), 'первой стоит точка');
+  assert.ok([...legend.children].every((item) => item.children[0].classList.contains('legend-item__marker--large')), 'первой стоит точка ключа легенды');
+  assert.deepEqual([...legend.children].map((item) => item.children[0].children[0].attributes.class), ['legend-item__dot tone--negative', 'legend-item__dot tone--positive', 'legend-item__dot tone--plan-in']);
   const arcs = ring.style.getPropertyValue('--plan-days-arcs');
   assert.deepEqual([...arcs.matchAll(/--plan-days-(\w+)-start/g)].map((match) => match[1]), ['below', 'above', 'in']);
   assert.equal(ring.getAttribute('aria-hidden'), 'true');
