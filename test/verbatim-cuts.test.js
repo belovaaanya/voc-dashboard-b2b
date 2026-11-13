@@ -273,10 +273,11 @@ test('J-128, J-139 таблица — список по убыванию жал�
   assert.deepEqual(names(block).slice(0, 10), expected.slice(0, 10), 'возврат — снова по жалобам');
 });
 
-test('J-120, J-128 колонки сегментов — ММБ, СБ, КИБ как у карточек метрик, прочие за ними; «без сегмента» колонки нет', () => {
+test('J-120, J-128 колонки сегментов — только ММБ, СБ, КИБ как у карточек метрик; прочих и «без сегмента» колонок нет', () => {
   const mixed = [
     ...Array.from({ length: 5 }, (_, index) => rating({ voc_ccode: `K${index}`, mark: 1, segment: 'КИБ', domain: 'ФО', problem: 'П' })),
     ...Array.from({ length: 3 }, (_, index) => rating({ voc_ccode: `X${index}`, mark: 1, segment: 'ДРУГОЙ', domain: 'ФО', problem: 'П' })),
+    rating({ voc_ccode: 'NA0', mark: 1, segment: 'N/A', domain: 'ФО', problem: 'П' }),
     rating({ voc_ccode: 'S0', mark: 1, segment: 'СБ', domain: 'ФО', problem: 'П' }),
     rating({ voc_ccode: 'M0', mark: 1, segment: 'ММБ', domain: 'ФО', problem: 'П' }),
     rating({ voc_ccode: 'N0', mark: 1, segment: null, domain: 'ФО', problem: 'П' }),
@@ -286,9 +287,10 @@ test('J-120, J-128 колонки сегментов — ММБ, СБ, КИБ к
   renderVerbatimCards(block, { ...contextFor(), rows: mixed, slice: mixed, previousSlice: [], verbatim: { status: 'ready', data: texts, error: null } });
   const heads = block.element.querySelectorAll('.problem-table__head').map(readableText);
   const start = heads.indexOf('ММБ');
-  assert.deepEqual(heads.slice(start, start + 4), ['ММБ', 'СБ', 'КИБ', 'ДРУГОЙ'], 'КИБ с большинством жалоб — всё равно третьим');
+  assert.deepEqual(heads.slice(start, start + 4), ['ММБ', 'СБ', 'КИБ', 'iOS'], 'КИБ с большинством жалоб — всё равно третьим; прочих сегментов колонкой нет');
+  assert.ok(!heads.includes('ДРУГОЙ') && !heads.includes('N/A'), 'новые коды и N/A — не колонки');
   assert.ok(!heads.some((text) => /^Без сегм/.test(text)), 'J-128: колонки «без сегмента» нет');
-  assert.equal(readableText(block.element.querySelector('.problem-table__stack').children[0]), '11', 'оценка без сегмента — в общем числе жалоб');
+  assert.equal(readableText(block.element.querySelector('.problem-table__stack').children[0]), '12', 'оценки без сегмента, N/A и прочих сегментов — в общем числе жалоб');
 });
 
 /* J-121: ДКО — группа негатива и категории; клик по группе раскрывает её и показывает в ленте все её комментарии */
@@ -335,7 +337,7 @@ test('J-142 итог за период — жалобы с долей и уро�
   assert.match(readableText(damage), /^−\d,\d{3}$/);
   assert.match(damage.title, /Доля негатива [\d,]+\s%/);
   assert.match(damage.title, /меньше 10 жалоб — доля неустойчива/);
-  assert.equal(heads().indexOf('Когда чаще') + 1, headRow().findIndex((node) => node.classList.contains('problem-table__step--first')), 'шаги — после итога');
+  assert.equal(heads().indexOf('Есть ли закономерность?') + 1, headRow().findIndex((node) => node.classList.contains('problem-table__step--first')), 'шаги — после итога');
   assert.ok(steps().every((text) => /^\d+$|^—$/.test(text)));
   const parts = [...block.element.querySelector('.problem-table').querySelector('thead').children[0].children].map(readableText);
   assert.deepEqual(parts.slice(1), ['За период', 'Динамика · частотность по неделям']);
@@ -470,7 +472,9 @@ test('J-195: «Когда чаще» — закономерность строк
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const peak = block.element.querySelector('.problem-table__peak');
-  assert.equal(peak.querySelector('.problem-table__peak-lines').children.length, 1, 'мало жалоб — одна строка');
+  assert.equal(readableText(peak), '—', 'мало жалоб — серый прочерк, без подписи');
+  assert.ok(peak.classList.contains('problem-table__none'), 'прочерк серым');
+  assert.match(peak.title, /Меньше 20 жалоб/);
   assert.ok(block.element.querySelector('.problem-table__peak-head'), 'шапка «Когда чаще» выровнена с ячейками');
   assert.match(readableText(block.element.querySelector('.problem-table__legend')), new RegExp(VERSION_LEGEND));
   renderVerbatimCards(block, { ...contextFor(), state: { channel: 'НИБ', filters: {}, focus: null } });

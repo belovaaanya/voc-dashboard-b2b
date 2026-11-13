@@ -43,7 +43,7 @@ test('J-191 a trigger that stops getting ratings SHOULD become one data-loss row
     [['Платежи', '2026-05-20', '2026-05-29', 10, true, true]], 'дни идущей пропажи в окно не входят — серия не обрывается');
   assert.equal(loss[0].kind, DATA_LOSS_EVENT);
   assert.equal(loss[0].before, 9);
-  assert.deepEqual(eventType(loss[0]), { label: 'Пропажа данных 10 дн', color: 'data-loss' });
+  assert.deepEqual(eventType(loss[0]), { label: 'Провал оценок 10 дн', color: 'data-loss' });
   const text = eventText(loss[0], context);
   assert.equal(text.detail, 'Триггер: Платежи · было ≈9 в день, стало нет оценок · продолжается');
   assert.equal(text.date, '20.05–29.05.26');

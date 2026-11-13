@@ -50,13 +50,14 @@ function analysisOf(context) {
   return analysisCache(rows, analysisKey(context), () => {
     const history = historyOf(context);
     const dataEnd = latestDate(rows);
-    /* События малых разрезов не показываются, у остальных — VOC дня и дельта к прошлому рабочему дню (R-25, R-27) */
+    /* События малых разрезов не показываются, у остальных — VOC дня и дельта к прошлому рабочему дню (R-25, R-27); праздник в будни — выходной */
     const insights = measureEvents({
-      anomalies: distinctAnomalies(detectAnomalies({ rows: history, reference, period, channel: state.channel, dataEnd })),
+      anomalies: distinctAnomalies(detectAnomalies({ rows: history, reference, period, channel: state.channel, dataEnd, holidaysAsRest: true })),
       rows: history,
       period,
       reference,
       minimumRatings,
+      holidaysAsRest: true,
     }).map(describeAnomaly);
     return {
       reference,
