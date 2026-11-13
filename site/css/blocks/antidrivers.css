@@ -29,25 +29,12 @@
   min-width: 0;
 }
 
-/* Полоса прокрутки — общая scroll-area из каркаса (B-13) */
-.heatmap-scroll {
-  max-width: 100%;
-  overflow-x: auto;
-  padding-block-end: var(--space-2);
-}
-
 /*
   J-68: справа есть ещё колонки — плитки у края затухают, а не обрываются. Наложение
   тоном липкой колонки, как и стык слева; полоса прокрутки под ним не гаснет. Маска на
   области прокрутки с липкой колонкой в Chrome гасила всю карту, поэтому — наложение;
   левый край закрывает липкая колонка названий
 */
-/* Маску общего .h-scroll здесь не применяем: края те же (data-fade-*), затухание — наложением */
-.heatmap-frame > .heatmap-scroll.h-scroll {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-
 .heatmap-frame:has(> .heatmap-scroll[data-fade-end='true'])::after {
   content: '';
   position: absolute;

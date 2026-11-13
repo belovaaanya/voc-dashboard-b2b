@@ -19,7 +19,9 @@
 4. Стили компонента живут рядом с ним. Блок задаёт только место компонента в
    своей сетке: отступ, колонку, ширину — не поверхность, рамку, шрифт и
    состояния; правило блока для компонента начинается с класса блока
-   (`.verbatim-problems > .side-toggle`), а не с класса компонента.
+   (`.verbatim-problems > .side-toggle`, `.heatmap td .heatmap-cell`), а не с
+   класса компонента. Guard видит только начало селектора: что правило от класса
+   блока задаёт место, а не вид, проверяет review.
 
 Строку каталога для каждого модуля `js/components/` требует
 `test/rules.test.js`; копии, убранные при сведении, ловят его правила
@@ -33,7 +35,7 @@
 | --- | --- | --- | --- |
 | шапка карточки: заголовок, период, табы, действия, метка AI | `setHead` / `createBlock` | `js/shell/block.js` | `shell.css` `.card__*` |
 | служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` | `shell.css` `.state*` |
-| пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`), `stateText` | `js/components/status-panel.js` | `shell.css` `.state*` |
+| пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния; пустая строка таблицы | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`; `look`: `quiet` — подпись третьего уровня в малом месте (портрет роли), `text` — строка текста в списке (вывод)), `stateText`, `emptyTableRow(columns, text, className)` | `js/components/status-panel.js` | `shell.css` `.state*` |
 | нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных» | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
 
 ### Служебная строка
@@ -54,7 +56,7 @@
 | поиск в блоке | `searchField` (имя — скрытым текстом label, без `aria-label`; placeholder — пример запроса; `J-182`) | `js/components/search-field.js` | `search-field.css`; у блока — только ширина поля |
 | выбранная дата, событие, антидрайвер, дни с крестиком | `focusChip`, `detailEventChip`, `driverChip`; любой другой чип выбора — `selectionChip({ caption, value, label, title?, action?, onClear })`, подсказка по умолчанию — `label` (`J-46`) | `js/components/focus-chip.js`, `detail-event-chip.js`, `driver-chip.js` | `focus-chip.css` |
 | порции списка: «Показать ещё» / «Скрыть» | `pagingButtons` (фокус на новый узел; клавиатура прокручивает к нему, указатель — нет; `J-182`) | `js/components/paging.js` | `paging.css` |
-| спрятать и вернуть боковую колонку (календарь событий, лента отзывов) | `sideToggle({ label, controls, isHidden, onToggle })`: круг со стрелкой в правом верхнем углу контейнера в обоих видах, одна стрелка поворачивается (вправо — спрятать, влево — вернуть); свёрнутая колонка — полоса у правого края с подписью под кругом; линию раздела не пересекает; зона нажатия не меньше `--space-8`, `aria-expanded`; геометрию проверяют `toggle-*` в `visual_audit` | `js/components/side-toggle.js` | `side-toggle.css` |
+| спрятать и вернуть боковую колонку (календарь событий, лента отзывов) | `sideToggle({ label, controls, isHidden, onToggle, host, panel, hostClass, around })`: с `host` и `panel` сама ставит `side-toggle-host--collapsed` (и `hostClass` блока) и прячет колонку, `around` оборачивает переключение; круг со стрелкой в правом верхнем углу контейнера в обоих видах, одна стрелка поворачивается (вправо — спрятать, влево — вернуть); свёрнутая колонка — полоса у правого края с подписью под кругом; линию раздела не пересекает; зона нажатия не меньше `--space-8`, `aria-expanded`; геометрию проверяют `toggle-*` в `visual_audit` | `js/components/side-toggle.js` | `side-toggle.css` |
 | скопировать ссылку или текст | `copyButton` (текстом, иконкой или иконкой с видимой подписью `caption` — пункт меню «Скопировать ссылку»; итог в live-region, `J-44`) | `js/components/copy-button.js` | `copy-button.css` |
 | кнопка-иконка действия карточки | слот `actions` шапки (`{ id, label, icon, onClick }`) | `js/shell/block.js` | `shell.css` `.card__action` |
 
@@ -70,10 +72,10 @@
 | статус в шапке | `statusDot` | `js/components/status-dot.js` | `indicators.css` `.status-dot` |
 | категория, тип события | `tag` | `js/components/tag.js` | `indicators.css` `.tag` |
 | состояние плана | `badge` (pill с рамкой тона) | `js/components/badge.js` | `indicators.css` `.badge` |
-| ключ серии, подсветки | `legendItem`, `legendList` | `js/components/legend.js` | `legend.css` |
+| ключ серии, подсветки; знак ключа без подписи в своей сетке блока | `legendItem`, `legendList`, `legendMarker(tone, shape, { large })` — `large`: крупная точка без поля ключа («Дни плана») | `js/components/legend.js` | `legend.css` |
 | тренд в строке или карточке | `sparkline` | `js/components/sparkline.js` | `sparkline.css` |
 | доля кругом | `sharePie` | `js/components/share-pie.js` | `share-pie.css` |
-| значение по силе — ячейка тепловой карты | `heatCell({ tone, muted, strength, tag, className, content })`: pill тона, сила — свечением, `muted` — только рамка, `tag: 'button'` — выбираемая ячейка | `js/components/heat-cell.js` | `heat-cell.css` |
+| значение по силе — ячейка тепловой карты | `heatCell({ tone, muted, strength, clickable, className, content })`: pill тона, сила — свечением, `muted` — только рамка, `clickable` — выбираемая ячейка: кнопка, рука и обводка при наведении | `js/components/heat-cell.js` | `heat-cell.css` |
 
 ### Графики, прокрутка, подсказки
 
@@ -82,7 +84,7 @@
 | таймлайн выбора периода под графиком | `chartTimeline` | `js/components/chart-timeline.js` | `chart-timeline.css` |
 | подсказка на графике: у точки сбоку, а без места справа — слева; над ячейкой по центру, у края — прижата | `chartTooltip({ centered, spoken })` — `spoken: true`, если в подсказке есть то, чего нет в имени метки, `showChartTooltip(tip, { x, y, content })`; строки — `chart-tooltip__value`, `__hint`, `__title` | `js/components/chart-tooltip.js` | `chart-tooltip.css` |
 | перерисовка графика по размеру сцены | `observeStage` | `js/components/stage-observer.js` | — |
-| широкая таблица или heatmap с затуханием краёв | `hScroll`, `scrollEdges` | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |
+| широкая таблица или heatmap с затуханием краёв | `hScroll(content, { className, label, fade })` — `fade: 'end'` у таблицы с закреплённой колонкой, `'none'` — затухание рисует блок; с `label` — область в порядке Tab с кольцом фокуса, в фокусе без маски; снизу место полосе (детализация, «Топ проблем», антидрайверы); `scrollEdges`, `markEdges`, `rememberScroll` — прокрутка через перерисовку | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |
 | подсказка при наведении на строку или значение | `hoverTooltip`, `closeHoverTooltip` (стекло) | `js/components/hover-tooltip.js` | `hover-tooltip.css` |
 | всплывающее окно: открыть, закрыть по Escape и клику мимо, одно за раз | `popoverPanel({ id, title, label, className, align })` — стекло, заголовок `h2` и имя для диктора, `align: 'end'` — правым краем к контролу; `bindPopover` — открытие и закрытие | `js/ui/popover.js` | `shell.css` `.control-popover*`, `.glass` |
 | иконка | `icon(name, class)` — только из `icons.js`, линией в размере `--icon-size` (`16`), крупные — `--icon-size-lg` (`22`), мелкие — `--icon-size-sm` (`12`); символы шрифта вместо иконок (стрелки, звёзды) не используются | `js/ui/icons.js` | — |
@@ -128,16 +130,17 @@
 | окно контрола | `div.control-popover.glass > h2` собирали руками справка календаря, «Как считается», импорт, настройки шапки, `filterPopover`, `periodPicker`; выравнивание правым краем повторено в `insights.css` и `shell.css` | `popoverPanel`, модификатор `--end` | `popover-panel-copy` |
 | ячейка тепловой карты | кнопку ячейки антидрайверов, `heatPill` дайджеста и шаг «Топ проблем» каждый собирал сам: классы `heatmap-cell tone-pill`, тон и `--heat-strength`; стили лежали в `antidrivers.css`, указатель-рука стоял и на пилюлях, которые не нажимаются | `heatCell`, `heat-cell.css`; рука и обводка при наведении — только у выбираемой ячейки-кнопки | `heat-cell-copy`, `component-style-in-block` |
 | стили компонента в блоке | `hoverTooltip` — в `conclusion.css`, `chartTimeline` — в `dynamics.css`, `.delta--no-arrow` — в `verbatim.css` | `hover-tooltip.css`, `chart-timeline.css`, `indicators.css` | `component-style-in-block` |
+| ключ легенды | `.plan-days__swatch` рисовал точку сам, в `metrics.css` | `legendMarker(…, { large: true })`, тон `tone--plan-in` | `legend-marker-copy` |
+| горизонтальная прокрутка | `.heatmap-scroll` и `.problem-table-scroll` повторяли место полосы, маски и края; `antidrivers.js` и `verbatim-cards.js` сами ставили края и возвращали `scrollLeft`; детализация прокручивалась своим `overflow-x` без затухания | `hScroll` с `fade`, `markEdges`, `rememberScroll` | `h-scroll-style-copy`, `h-scroll-state-copy` |
+| пусто в блоке | `conclusion.js`, `dynamics.js`, `digest.js` (`role-card__none`), `verbatim-table.js`, `main.js` — свой абзац; пустую строку таблицы собирали `verbatim-table.js` и `verbatim-cards.js` | `statusPanel`, `stateText`, `emptyTableRow` | `status-panel-copy` |
+| синхронизация боковой колонки | `main.js` и `verbatim-cards.js` сами ставили `side-toggle-host--collapsed` и `hidden` колонке | `sideToggle({ host, panel, hostClass, around })` | `side-toggle-host-copy` |
 
 ### Осталось свести
 
 | Семейство | Копии | Как свести |
 | --- | --- | --- |
-| ключ легенды | `.plan-days__swatch` рисует точку сам (`C-05`) | `legendItem` |
 | значение и дельта | `figureNode` дайджеста и ролей рядом с `valueDelta` | `valueDelta` |
-| горизонтальная прокрутка | `.heatmap-scroll` = `.problem-table-scroll`; синхронизация краёв повторена в `antidrivers.js` | всё в `hScroll` |
 | нет значения | прочерк строкой в таблице детализации и ячейках дайджеста | `emptyValue` |
-| пусто в блоке | `conclusion.js`, `verbatim-table.js`, `dynamics.js`, `digest.js` (`role-card__none`), `main.js` — свой абзац вместо `statusPanel` / `setState`; пустая строка таблицы — в двух модулях прямой речи | `statusPanel`, общий хелпер строки |
 | подпись переключателя | подпись перед `segmented` в шапке, антидрайверах и «Топ проблем» | вариант `caption` у `segmented` |
 
 ### Оставлено намеренно

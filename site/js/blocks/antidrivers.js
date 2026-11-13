@@ -33,7 +33,7 @@ import { planFor } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { pagingButtons } from '../components/paging.js';
-import { hScroll, scrollEdges } from '../components/h-scroll.js';
+import { hScroll, rememberScroll } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
 import { heatCell } from '../components/heat-cell.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
@@ -132,7 +132,7 @@ function applyTitleWidth(view, resizer, width, frameWidth) {
 }
 
 /* Ручка — separator с клавишами: стрелки меняют ширину, Home и двойной клик возвращают ширину по названиям, End — наибольшую */
-function titleResizer(view, frame, onResize) {
+function titleResizer(view, frame) {
   const resizer = element('div', 'heatmap-resizer');
   resizer.setAttribute('role', 'separator');
   resizer.setAttribute('aria-orientation', 'vertical');
@@ -157,7 +157,6 @@ function titleResizer(view, frame, onResize) {
   const set = (width) => {
     titleWidth = width === null ? null : clampTitleWidth(width, frameWidth());
     fit();
-    onResize();
   };
   resizer.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
@@ -200,16 +199,6 @@ function titleResizer(view, frame, onResize) {
   resizer.fit = fit;
   fit();
   return resizer;
-}
-
-/*
-  J-68: «справа есть ещё колонки» — правый край плиток затухает; у конца прокрутки обрыва нет. Края — общим правилом
-  `hScroll` (`scrollEdges`); пересчёт и при смене ширины колонки названий: тогда меняется таблица, а не сама прокрутка
-*/
-export function markOverflow(scroll) {
-  const { start, end } = scrollEdges(scroll);
-  scroll.dataset.fadeStart = String(start);
-  scroll.dataset.fadeEnd = String(end);
 }
 
 /* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с десяти строк (J-11, J-202: порция 20 из J-193 отменена). */
@@ -326,12 +315,11 @@ const samePick = (left, right) => JSON.stringify(normalizeDriver(left)) === JSON
 */
 function togglePick(context, pick, node) {
   const card = node.closest?.('.card') ?? null;
-  const scrollLeft = card?.querySelector('.heatmap-scroll')?.scrollLeft ?? 0;
+  const restoreScroll = rememberScroll(card, '.heatmap-scroll');
   const { pickKey, pickColumn } = node.dataset;
   const current = normalizeDriver(context.state.driver);
   context.setState({ ...context.state, driver: current && samePick(current, pick) ? null : pick });
-  const scroll = card?.querySelector('.heatmap-scroll');
-  if (scroll) scroll.scrollLeft = scrollLeft;
+  restoreScroll();
   const selector = pickColumn === undefined ? '.heatmap__row-pick' : '.heatmap-cell';
   [...(card?.querySelectorAll(selector) ?? [])]
     .find((candidate) => candidate.dataset.pickKey === pickKey && candidate.dataset.pickColumn === pickColumn)
@@ -346,7 +334,7 @@ function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, vi
   /* Интервал без оценок — общий прочерк «нет значения» (emptyValue); имя ячейки для screen reader — у кнопки */
   const value = element('span', 'heatmap-cell__value', cell.voc === null ? null : facts.value);
   if (cell.voc === null) value.append(emptyValue());
-  const node = heatCell({ tag: 'button', tone, muted: highlight.muted, strength: highlight.tone ? highlight.strength : null, content: value });
+  const node = heatCell({ clickable: true, tone, muted: highlight.muted, strength: highlight.tone ? highlight.strength : null, content: value });
   const pick = pickOf(row.key, column);
   const picked = samePick(context.state.driver, pick);
   node.setAttribute('aria-pressed', String(picked));
@@ -512,12 +500,11 @@ function heatmapBody(context, { heatmap, calibration }, columnPlans, overlay) {
   return body;
 }
 
-/* Прокрутка — общий `hScroll` (`scroll-area`, края по `scrollEdges`); затухание — наложением, см. antidrivers.css */
+/* J-68: прокрутка — общий `hScroll`; края следят за шириной таблицы сам `hScroll`, затухание — наложением (antidrivers.css) */
 function heatmapScroll(table, tooltip) {
-  const scroll = hScroll(table, { className: 'heatmap-scroll' });
+  const scroll = hScroll(table, { className: 'heatmap-scroll', fade: 'none' });
   /* Фокус на скрытой колонке прокручивает карту к ней: подсказка переезжает к ячейке, а гаснет только без фокуса */
   scroll.addEventListener('scroll', () => {
-    markOverflow(scroll);
     const focused = scroll.contains(document.activeElement) ? document.activeElement : null;
     if (focused?.classList.contains('heatmap-cell')) focused.dispatchEvent(new Event('focus'));
     else tooltip.hidden = true;
@@ -530,10 +517,7 @@ function heatmapScroll(table, tooltip) {
   размера. Наблюдатель отключается, когда перерисовка унесла карту со страницы
 */
 function fitAfterPaint(scroll, resizer) {
-  const refit = () => {
-    resizer.fit();
-    markOverflow(scroll);
-  };
+  const refit = () => resizer.fit();
   globalThis.requestAnimationFrame?.(refit);
   if (globalThis.ResizeObserver) {
     const observer = new ResizeObserver(() => (scroll.isConnected ? refit() : observer.disconnect()));
@@ -555,7 +539,7 @@ function heatmapView(context, shown, rerender, cutTabs, lead) {
   table.append(heatmapHead(columns), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
   const scroll = heatmapScroll(table, tooltip);
   const frame = element('div', 'heatmap-frame');
-  const resizer = titleResizer(view, frame, () => markOverflow(scroll));
+  const resizer = titleResizer(view, frame);
   frame.append(scroll, resizer);
   view.append(frame, tooltip);
   fitAfterPaint(scroll, resizer);
@@ -621,10 +605,9 @@ function paginatedView(context, part, page, rerender, cutTabs, lead = []) {
   иначе смена «План / Урон / Влияние» уводила карту к первому дню. Масштаб меняет колонки — его перерисовка без этого
 */
 function keepHeatmapScroll(block, render) {
-  const scrollLeft = block.element?.querySelector('.heatmap-scroll')?.scrollLeft ?? 0;
+  const restoreScroll = rememberScroll(block.element, '.heatmap-scroll');
   render();
-  const scroll = block.element?.querySelector('.heatmap-scroll');
-  if (scroll) scroll.scrollLeft = scrollLeft;
+  restoreScroll();
   return block.element;
 }
 
