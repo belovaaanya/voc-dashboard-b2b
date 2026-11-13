@@ -1,10 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { auditStates, findings, intersects, isOutside, selectFindings, textLineRows, textOverlaps } from '../tools/visual_audit_checks.mjs';
+import { auditStates, findings, intersects, isOutside, selectFindings, textLineRows, textOverlaps, toggleFindings } from '../tools/visual_audit_checks.mjs';
 import { parseArgs } from '../tools/visual_audit.mjs';
 
 const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
+
+/* Круг 29 в правом верхнем углу в обоих видах, линия — левее круга; стрелка 7 × 3.5 по центру */
+function cleanToggle(controls = 'verbatim-problem-feed') {
+  const knob = rect(1361, 600, 29, 29);
+  return {
+    block: `Кнопка «${controls}»`,
+    controls,
+    states: [
+      { expanded: 'true', knob, glyph: rect(1373.75, 611, 3.5, 7), divider: rect(1058, 600, 0.5, 400) },
+      { expanded: 'false', knob, glyph: rect(1373.75, 611, 3.5, 7), divider: rect(1345, 600, 0.5, 400) },
+    ],
+  };
+}
 
 function cleanPage(overrides = {}) {
   return {
@@ -32,6 +45,7 @@ function cleanPage(overrides = {}) {
     boundedRows: [{ name: 'main', natural: 1300, bottom: 1300 }],
     hover: { index: 3, over: { crosshair: false, tooltip: true, hovered: 3 }, away: { crosshair: false, tooltip: false, hovered: -1 } },
     textStyles: [],
+    toggles: [cleanToggle('rail-main'), cleanToggle()],
     ...overrides,
   };
 }
@@ -169,4 +183,37 @@ test('аргументы: неизвестная проверка и неизв�
   assert.deepEqual(parseArgs(['--only', 'baseline,truncated']).only, ['baseline', 'truncated']);
   assert.throws(() => parseArgs(['--only', 'baselines']), /Неизвестная проверка/);
   assert.throws(() => parseArgs(['--verbose']), /Неизвестный аргумент/);
+});
+
+test('B-18 кнопка боковой колонки: чистая проходит, стрелка не по центру, сдвиг круга и линия через круг ловятся', () => {
+  assert.deepEqual(toggleFindings(cleanToggle()), []);
+  const toggle = cleanToggle();
+  /* Состояние до J-148-правки: стрелка у левого края кнопки шире своей иконки */
+  toggle.states[0].glyph = rect(1372.5, 611, 3.5, 7);
+  assert.deepEqual(toggleFindings(toggle).map(({ check }) => check), ['toggle-centre']);
+  /* Полпикселя — ещё центр, больше — уже нет */
+  toggle.states[0].glyph = rect(1374.25, 611, 3.5, 7);
+  assert.deepEqual(toggleFindings(toggle), []);
+  toggle.states[0].glyph = rect(1374.4, 611, 3.5, 7);
+  assert.deepEqual(toggleFindings(toggle).map(({ check }) => check), ['toggle-centre']);
+
+  const moved = cleanToggle();
+  moved.states[1].knob = rect(1297, 600, 29, 29);
+  moved.states[1].glyph = rect(1309.75, 611, 3.5, 7);
+  assert.deepEqual(toggleFindings(moved).map(({ check }) => check), ['toggle-jump']);
+
+  const crossed = cleanToggle();
+  crossed.states[0].divider = rect(1375, 600, 0.5, 400);
+  const [finding] = toggleFindings(crossed);
+  assert.equal(finding.check, 'toggle-divider');
+  assert.match(finding.detail, /развёрнута/);
+  assert.deepEqual(toggleFindings({ ...crossed, states: crossed.states.map((state) => ({ ...state, divider: null })) }), [], 'нет линии — нечего пересекать');
+});
+
+test('B-18 без кнопок боковых колонок страница с содержимым — missing, а не чистый отчёт', () => {
+  assert.deepEqual(checks(cleanPage({ toggles: [] })), ['missing', 'missing'], 'по находке на каждую пропавшую кнопку');
+  const [lost] = findings(cleanPage({ toggles: [cleanToggle('rail-main')] }));
+  assert.equal(lost.check, 'missing', 'пропажа одной кнопки не прячется за другой');
+  assert.match(lost.detail, /лента отзывов/);
+  assert.deepEqual(checks(cleanPage({ toggles: [] }), { expectContent: false }), []);
 });

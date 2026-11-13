@@ -312,9 +312,11 @@ function collect() {
 
   /* J-40: строка «график | календарь» — в карточке группы, у неё те же правила строки */
   const ROWS = '.page-row, .group-row';
+  /* Кнопка боковой колонки — поверх строки, а не её колонка (J-148) */
+  const rowColumns = (row) => [...row.children].filter((column) => !column.matches('.side-toggle'));
   const rows = [...document.querySelectorAll(ROWS)].map((row) => ({
-    name: [...row.children].map((column) => column.id).join(' + '),
-    columns: [...row.children].filter((column) => column.children.length).map((column) => ({
+    name: rowColumns(row).map((column) => column.id).join(' + '),
+    columns: rowColumns(row).filter((column) => column.children.length).map((column) => ({
       host: column.id,
       bottom: Math.max(...[...column.children].filter(visible).map((child) => box(child).bottom)),
     })),
@@ -404,7 +406,52 @@ async function auditState(browser, origin, state, width, out) {
 
   const measure = await browser.evaluate(`(${collect})()`);
   measure.hover = await chartHover(browser);
+  measure.toggles = await browser.evaluate(`(${toggleGeometry})()`);
   return { state: state.name, width, screenshot: path.relative(ROOT, file), findings: findings(measure, state), textStyles: textStyleCount(measure.textStyles) };
+}
+
+/*
+  Выполняется в странице: круг кнопки боковой колонки и стрелка в нём в обоих видах — кнопка нажимается дважды и
+  возвращает вид. Линия раздела — фон контейнера: её место считает проба с той же позицией фона
+*/
+function toggleGeometry() {
+  const box = (node) => {
+    const r = node.getBoundingClientRect();
+    return { left: r.left + scrollX, top: r.top + scrollY, right: r.right + scrollX, bottom: r.bottom + scrollY };
+  };
+  const union = (rects) => ({
+    left: Math.min(...rects.map(({ left }) => left)), top: Math.min(...rects.map(({ top }) => top)),
+    right: Math.max(...rects.map(({ right }) => right)), bottom: Math.max(...rects.map(({ bottom }) => bottom)),
+  });
+  const divider = (host) => {
+    const style = getComputedStyle(host);
+    if (style.backgroundImage === 'none') return null;
+    const width = Number.parseFloat(style.backgroundSize);
+    const span = host.clientWidth - width;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;top:0;bottom:0;width:0;';
+    /* Проценты позиции фона — от ширины контейнера без ширины картинки */
+    probe.style.left = style.backgroundPositionX.replace(/(-?[\d.]+)%/g, (match, value) => `${(Number(value) / 100) * span}px`);
+    host.append(probe);
+    const rect = box(probe);
+    probe.remove();
+    return { left: rect.left, right: rect.left + width, top: rect.top, bottom: rect.bottom };
+  };
+  const read = (button) => ({
+    expanded: button.getAttribute('aria-expanded'),
+    knob: box(button.querySelector('.side-toggle__knob') ?? button),
+    glyph: union([...button.querySelectorAll('svg path')].map(box)),
+    divider: divider(button.parentElement),
+  });
+  return [...document.querySelectorAll('.side-toggle')].filter((node) => node.getBoundingClientRect().width > 0).map((button) => {
+    const first = read(button);
+    const block = `Кнопка «${button.getAttribute('aria-label')}»`;
+    const controls = button.getAttribute('aria-controls');
+    button.click();
+    const second = read(button);
+    button.click();
+    return { block, controls, states: [first, second] };
+  });
 }
 
 /* Наведение настоящей мышью над точкой, в полосе подписей: интервал выбирается вертикалью, а уход мыши всё гасит */

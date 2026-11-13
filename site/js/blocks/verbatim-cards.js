@@ -701,7 +701,7 @@ function problemSearch(onChange) {
   }).field;
 }
 
-/* J-146, J-148: кнопка ленты — на линии раздела таблицы и ленты, общий компонент с календарём событий */
+/* J-146, J-148: кнопка ленты — круг в правом верхнем углу раскладки, общий компонент с календарём событий */
 function feedToggle(content, feedSlot) {
   const apply = () => {
     content.classList.toggle('verbatim-problems--no-feed', feedHidden);
@@ -772,7 +772,7 @@ export function renderVerbatimCards(block, context) {
   const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base });
   /*
     J-136: разрез, числа и шаг — в строке поиска, а не в шапке блока: лента справа начинается от шапки и занимает всю
-    высоту. Кнопка, которая прячет ленту и отдаёт её место таблице, — в шапке над лентой
+    высоту. Кнопка, которая прячет ленту и отдаёт её место таблице, — в верхней строке колонки ленты
   */
   const toolbar = element('div', 'problem-toolbar');
   toolbar.append(problemSearch(refilter), cutTabs(block, context), orderTabs(block, context), dynamicsTabs(block, context), stepTabs(block, context));

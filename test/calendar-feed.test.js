@@ -205,10 +205,11 @@ test('J-143 kind rules SHOULD live in one popover by the block title, with each 
   assert.equal(panel.hidden, true);
 });
 
-test('J-148 кнопка календаря и ленты отзывов — один компонент: на линии раздела, свёрнутый — подписью у правого края', async () => {
+test('J-148 кнопка календаря и ленты отзывов — один компонент: круг со стрелкой, свёрнутый — с подписью; стрелка поворачивается, а не подменяется', async () => {
   const { sideToggle } = await import('../site/js/components/side-toggle.js');
   let hidden = false;
   const button = sideToggle({ label: 'События', controls: 'rail-main', isHidden: () => hidden, onToggle: () => { hidden = !hidden; } });
+  const arrow = button.querySelector('.side-toggle__icon');
   assert.equal(button.getAttribute('aria-expanded'), 'true');
   assert.equal(readableText(button), '', 'развёрнутая — только стрелка');
   button.dispatch('click');
@@ -216,6 +217,10 @@ test('J-148 кнопка календаря и ленты отзывов — о�
   assert.ok(button.classList.contains('side-toggle--collapsed'));
   assert.equal(readableText(button), 'События');
   assert.equal(button.getAttribute('aria-label'), 'Показать: события');
+  assert.equal(button.querySelector('.side-toggle__icon'), arrow, 'та же стрелка: поворот, а не другой значок');
+  button.dispatch('click');
+  assert.equal(readableText(button), '');
+  assert.equal(button.querySelector('.side-toggle__icon'), arrow);
   const main = (await import('node:fs')).readFileSync(new URL('../site/js/main.js', import.meta.url), 'utf8');
   assert.match(main, /sideToggle\(\{\s*label: 'События'/, 'календарь — тем же компонентом');
   assert.doesNotMatch(main, /Скрыть события/, 'кнопки в шапке группы нет');
