@@ -48,7 +48,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 │   ├── js/core/              чистые функции: расчёты, format.js, recent.js (кэши, [ui-shell — Скорость](ui-shell.md#скорость)), сборка xlsx
 │   ├── js/state/             url-state.js, resolve-state.js (состояние из URL), controls.js, selection.js (единый global/local select), выбор на графике, события среза
 │   ├── js/io/                loader.js — единственный модуль загрузки данных; LLM; мост десктопа
-│   ├── js/ui/                dom.js (element(), appendAll()), icons.js, popover.js, motion.js
+│   ├── js/ui/                dom.js (element(), appendAll()), icons.js, popover.js, motion.js, page-height.js
 │   ├── js/components/        общие компоненты: переключатель и масштаб, выбор периода, фильтр, поиск, порции, панель пустого состояния, индикаторы, легенда, sparkline
 │   ├── js/shell/             block.js (карточка и три служебных состояния), шапка, боковое меню, тема, импорт
 │   ├── js/blocks/            по модулю на блок, каждый экспортирует render(block, context)
@@ -78,7 +78,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
         │
   components/                     общие виджеты: переключатель, выбор периода, фильтр, поиск, порции, sparkline
         │
-       ui/                        примитивы DOM: element(), иконки, popover, анимации
+       ui/                        примитивы DOM: element(), иконки, popover, анимации, удержание высоты страницы
         │            io/          сеть и среда: загрузка данных, LLM, мост десктопа
         │             │
         │          state/         состояние экрана: URL, срез, период и фильтры, выбор на графике
@@ -91,7 +91,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `core/` | расчёты ([calc-core](calc-core.md)), `format.js` (`D-20`), `dates.js` — разбор и сдвиг ISO-дат, справочники измерений и подписей, листы и сборка `xlsx`, вход LLM `conclusion-payload` | только `core/` |
 | `state/` | `url-state`, `resolve-state` — полное состояние из запрошенного в URL, без DOM; `selection`, `controls`, выбор дней и событий (`chart-selection`, `detail-event`), `driver-pick` — выбранный антидрайвер, `focus` — срез выбранной даты, `event-analysis` — события среза с кэшем | `core/` |
 | `io/` | `loader` — единственный модуль, который ходит за данными; `llm-conclusion` — запрос к LLM; `desktop` | `core/`, `state/` |
-| `ui/` | `dom`, `icons`, `popover`, `motion`, `download` — скачивание `xlsx` | `core/` |
+| `ui/` | `dom`, `icons`, `popover`, `motion`, `page-height` — удержание высоты страницы при перерисовке ([ui-shell](ui-shell.md)), `download` — скачивание `xlsx` | `core/` |
 | `components/` | виджеты без знания о блоках: `segmented` и `scale-tabs`, `period-picker`, `filter-popover`, `search-field`, `paging`, `status-panel`, индикаторы (`badge`, `delta`, `tag`, `status-dot`, `legend`), `sparkline`, `share-pie`, `chart-timeline` — таймлайн выбора периода, `stage-observer` — перерисовка графика по размеру сцены, `hover-tooltip`, `copy-button`, `side-toggle`, `trigger-choices`; `value-delta` — значение и дельта неразрывной парой, `empty-value` — прочерк «нет значения», `h-scroll` — горизонтальная прокрутка с затуханием краёв; чипы выбора `focus-chip`, `driver-chip`, `detail-event-chip` ([visual-style §6](visual-style.md)) | `core/`, `state/`, `ui/` |
 | `shell/` | `block` (карточка и служебные состояния), `header`, `header-ambient` — пятна подсветки на стекле шапки, `side-nav`, `theme`, `data-import`, `feedback`, `app-update` | всё ниже, кроме `blocks/` |
 | `blocks/` | блоки дашборда; `metric-card` — общая карточка метрик | всё ниже |
