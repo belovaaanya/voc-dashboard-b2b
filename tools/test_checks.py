@@ -1,6 +1,8 @@
 """Выбор проверок по путям (tools/checks.py): каждая группа, неизвестный путь и защита от дрейфа."""
+import os
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -32,6 +34,10 @@ class Selection(unittest.TestCase):
     def test_converter_runs_data_and_app(self):
         self.assertEqual(selected("tools/xlsx_to_json.py"), BASE | DATA | APP)
 
+    def test_gitignore_runs_app(self):
+        # test_llm_gateway и test_local_import проверяют, что токен и кэш реальных данных не попадут в git.
+        self.assertEqual(selected(".gitignore"), BASE | APP)
+
     def test_app_runs_app_but_not_pipeline(self):
         self.assertEqual(selected("app/importer.py"), BASE | APP)
         self.assertEqual(selected("start.sh"), BASE | APP)
@@ -54,6 +60,14 @@ class Selection(unittest.TestCase):
         self.assertFalse(checks.matches("tools/sub/a.py", "tools/*.py"))
         self.assertFalse(checks.matches("docs/README.md", "*.md"))
         self.assertTrue(checks.matches("docs/README.md", "docs/"))
+
+
+class ChildEnvironment(unittest.TestCase):
+    def test_hook_git_variables_do_not_reach_checks(self):
+        probe = checks.Check("probe", (sys.executable, "-c", "import os; print(os.environ.get('GIT_DIR', '-'))"), frozenset())
+        with mock.patch.dict(os.environ, {"GIT_DIR": "/repo/.git", "GIT_INDEX_FILE": "/repo/.git/index"}):
+            _, code, _, output = checks.run_one(probe)
+        self.assertEqual((code, output.strip()), (0, "-"))
 
 
 class Drift(unittest.TestCase):
