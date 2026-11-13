@@ -25,6 +25,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from voc_schema import (
+    ANNOTATION_FIELDS,
     INSIGHTS_SHEET, MARKS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
     incident_effect, incident_problems, load, rollout_users,
 )
@@ -86,6 +87,41 @@ def reject_unrepresentable(extract: Extract) -> None:
         raise ConversionError("в выгрузке нет заполненных оценок MARK1_VALUE / mark1")
 
 
+def problem_markup(fields: dict) -> dict:
+    """Ключ проблематики справочника, её название и область — только у разметки с `problem_id`.
+
+    Название и область пишутся, когда отличаются от `problem` и `domain`: обычно название проблематики и есть
+    `problem` (suggested_replacement), и первая загрузка не несёт его дважды. Цитата — в lazy `verbatim`.
+    """
+    if not fields.get("problem_id"):
+        return {}
+    return {
+        "problem_id": fields["problem_id"],
+        **({"problem_final": fields["problem_final"]} if fields.get("problem_final") and fields["problem_final"] != fields.get("problem") else {}),
+        **({"domain_final": fields["domain_final"]} if fields.get("domain_final") and fields["domain_final"] != fields.get("domain") else {}),
+    }
+
+
+def annotation_json(annotation: tuple) -> dict:
+    fields = dict(zip(ANNOTATION_FIELDS, annotation))
+    return {name: fields[name] for name in ("domain", "problem_type", "problem")} | problem_markup(fields)
+
+
+EXPERTISE_SOURCE = "экспертиза"
+
+
+def quotes_of(rating) -> dict:
+    """Цитата каждой проблематики факта: первая непустая строка разметки с этим `problem_id`; источник — только quote_source."""
+    quotes = {}
+    for annotation in rating.annotations or (rating.annotation,):
+        fields = dict(zip(ANNOTATION_FIELDS, annotation))
+        if not fields["problem_id"] or not fields["quote"] or fields["problem_id"] in quotes:
+            continue
+        expertise = " ".join((fields["quote_source"] or "").casefold().split()) == EXPERTISE_SOURCE
+        quotes[fields["problem_id"]] = {"text": fields["quote"], **({"expertise": True} if expertise else {})}
+    return quotes
+
+
 def build_ratings(extract: Extract) -> list[dict]:
     return [
         {
@@ -107,10 +143,12 @@ def build_ratings(extract: Extract) -> list[dict]:
             "dko_category": rating.dko_category,
             "problem_type": rating.problem_type,
             "problem": rating.problem,
+            # Ключ группировки «Топ проблем» по справочнику проблематик — только у новой разметки
+            **problem_markup(dict(zip(ANNOTATION_FIELDS, rating.annotation))),
             "operations": rating.operations,
             # Разрез версий антидрайверов (J-112): пустая версия не занимает место в первой загрузке.
             **({"app_version": rating.app_version} if rating.app_version else {}),
-            **({"annotations": [dict(zip(("domain", "problem_type", "problem"), annotation))
+            **({"annotations": [annotation_json(annotation)
                                 for annotation in rating.annotations]} if len(rating.annotations) > 1 else {}),
         }
         for rating in extract.ratings
@@ -133,6 +171,8 @@ def build_verbatim(extract: Extract) -> dict:
                 "category": rating.category,
                 "device_os": rating.device_os,
                 "app_version": rating.app_version,
+                # Цитата строки разметки по `problem_id`: лента «Топ проблем» показывает её, а не комментарий обращения
+                **({"quotes": quotes} if (quotes := quotes_of(rating)) else {}),
             }
     return {"items": items}
 

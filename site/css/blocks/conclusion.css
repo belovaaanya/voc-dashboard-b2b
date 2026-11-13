@@ -129,17 +129,21 @@
   border-radius: var(--radius-tooltip);
   color: var(--color-text-secondary);
   font: var(--type-caption);
-  overflow-wrap: anywhere;
+  /* J-196: высота — по содержимому: в grid с `anywhere` Safari считал строки по ширине в один
+     символ и разносил их на всю высоту экрана; столбик и `break-word` этого не дают */
+  overflow-wrap: break-word;
 }
 
 .summary-tooltip:popover-open {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-1);
 }
 
 .summary-tooltip--portal:not([hidden]) {
   z-index: 100;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-1);
 }
 
