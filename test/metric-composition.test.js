@@ -167,3 +167,22 @@ test('J-65 прочерк и разделитель — с запасным cont
     assert.match(css, new RegExp(`content: '${glyph}';\\s*content: '${glyph}' / '';`), `${glyph}: сначала простой content, затем с alt-текстом`);
   }
 });
+
+/* Мини-тренд VOC сегмента вернулся по решению пользователя (отменяет J-107): справа в строке значения */
+test('segment trend: VOC по шагам периода справа от числа; меньше двух шагов с оценками — без тренда', async () => {
+  const { trendNode } = await import('../site/js/blocks/metric-card.js');
+  const period = { from: '2026-05-01', to: '2026-05-31' };
+  const days = ['2026-05-04', '2026-05-12', '2026-05-20'].flatMap((appeal_date, index) => ratingsWithMarks([5, index + 2], { appeal_date }));
+  const trend = trendNode(days, period);
+  assert.ok(trend && classes(trend).includes('metric__trend'));
+  assert.match(trend.title, /по неделям/, 'месяц — шаг неделя: дней больше 16 точек, D-52');
+  assert.equal(trendNode(ratingsWithMarks([5, 4], { appeal_date: '2026-05-04' }), period), null, 'одна точка — не тренд');
+  assert.equal(trendNode(days, null), null);
+
+  let content = null;
+  const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+  vocSegment(0)(block, { segments: ['ММБ'], state: { filters: {} }, period, label: (key, code) => code, select: () => ({ rows: days, previous: [] }), setState() {} });
+  const [row] = content.children;
+  assert.ok(classes(row).includes('metric__value-row'));
+  assert.deepEqual([...row.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__trend'], 'число с дельтой слева, тренд справа');
+});

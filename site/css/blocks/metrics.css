@@ -47,6 +47,28 @@
   min-width: 0;
 }
 
+/* Строка значения сегмента: число с дельтой слева, мини-тренд справа на всё оставшееся место */
+.metric__value-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Тренд берёт остаток строки: линия масштабируется в него целиком по ширине, высота — по пропорции линии */
+.metric__trend {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: calc(var(--space-10) * 3);
+}
+
+.metric__trend > svg {
+  width: 100%;
+  height: auto;
+}
+
 .metric__lead--empty,
 .metric__caption--empty {
   visibility: hidden;
