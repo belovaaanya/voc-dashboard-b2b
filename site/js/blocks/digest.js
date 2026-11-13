@@ -74,7 +74,7 @@ function weeklyNode(points, plan, { fill = false } = {}) {
   /* J-165: у плитки роли под точками — даты начала недель, план — в подписи колонки */
   if (fill) {
     /*
-      Шкала плитки роли — круглым шагом, как у графика динамики (chartDomain): по ряду от минимума до максимума
+      J-194: шкала плитки роли — круглым шагом, как у графика динамики (chartDomain): по ряду от минимума до максимума
       коридор плана занимал почти всю высоту и серой полосой становился фоном линии
     */
     wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, fill, label: vocText, band, domain: chartDomain(points, [], band), axis: points.map(({ from }) => dayMonth(from)) }));
@@ -324,7 +324,7 @@ function problemList(problems) {
   const list = element('ol', 'role-card__problems');
   for (const { name, count, delta } of problems) {
     const item = element('li', 'role-card__problem');
-    /* Число жалоб и дельта — своими колонками общей сетки списка: короткая дельта («0») не сдвигает число */
+    /* J-194: число жалоб и дельта — своими колонками общей сетки списка: короткая дельта («0») не сдвигает число */
     item.append(element('span', 'role-card__problem-name', name), element('span', 'role-card__problem-count', formatCount(count)),
       roleLead(delta, delta !== null, { shape: DELTA_SHAPES.count, growth: GROWTH.bad }));
     list.append(item);
