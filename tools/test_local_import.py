@@ -57,6 +57,36 @@ class LocalImportTest(unittest.TestCase):
         reference = converter.build_reference(imported, converter.find_unmapped(imported))
         self.assertEqual(reference["operations"]["АБМ"]["Новая операция"]["product"], "Без сопоставления")
 
+    def test_markup_keeps_problem_id_and_quote_per_annotation(self):
+        """Разметка с problem_id: ключ и область — в ratings, цитата каждой проблематики — в verbatim по problem_id."""
+        first = replace(fact(problem_id="P1"), problem="Проблематика А", problem_final="Проблематика А", domain_final="ФО итог",
+                        quote="Цитата 1", quote_source="комментарий")
+        rows = [first,
+                # Вторая строка той же проблематики (другая формулировка, другая цитата) — та же метка проблематики
+                replace(first, row=3, problem="Другая формулировка", quote="Цитата 2"),
+                # Та же метка, другая цитата — не вторая метка и не «несколько проблем»
+                replace(first, row=6, quote="Цитата 3"),
+                replace(first, row=4, problem="Проблематика Б", problem_id="P2", problem_final="Проблематика Б",
+                        domain_final="ФО 1", quote="Фрагмент", quote_source=" Экспертиза "),
+                replace(first, row=5, voc_ccode="synthetic-2", problem_id=None, problem_final=None, domain_final=None,
+                        quote=None, quote_source=None)]
+        for local in (True, False):
+            imported = vs.prepare_import(vs.Extract(rows, {"АБМ": {}}, [], []), local=local)
+            self.assertEqual(imported.resolved_conflicts, 0, "цитата и формулировка — разметка, а не расхождение факта")
+            self.assertEqual(len(imported.ratings[0].annotations), 3)
+        ratings = converter.build_ratings(imported)
+        self.assertEqual(ratings[0]["problem_id"], "P1")
+        self.assertNotIn("problem_final", ratings[0], "название совпадает с problem — не дублируется")
+        self.assertEqual(ratings[0]["domain_final"], "ФО итог")
+        self.assertEqual([a.get("problem_id") for a in ratings[0]["annotations"]], ["P1", "P1", "P2"])
+        self.assertEqual(ratings[0]["annotations"][1]["problem_final"], "Проблематика А")
+        self.assertNotIn("domain_final", ratings[0]["annotations"][2], "область совпадает с domain")
+        self.assertNotIn("problem_id", ratings[1], "без problem_id — прежний вид")
+        self.assertNotIn("quote", ratings[0])
+        items = converter.build_verbatim(imported)["items"]
+        self.assertEqual(items["synthetic-1"]["quotes"], {"P1": {"text": "Цитата 1"}, "P2": {"text": "Фрагмент", "expertise": True}})
+        self.assertNotIn("quotes", items["synthetic-2"])
+
     def test_conflicting_core_and_text_are_rejected_without_values(self):
         first = fact()
         for key, value in (("mark", 5), ("appeal_date", date(2026, 8, 2)),
@@ -92,7 +122,7 @@ class LocalImportTest(unittest.TestCase):
         first = fact()
         blank = replace(first, mark=None, appeal_date=None, voc_ccode="")
         imported = vs.prepare_local(vs.Extract([first, blank], {"АБМ": {}}, [], []))
-        self.assertEqual(imported.ratings, [replace(first, annotations=((first.domain, first.problem_type, first.problem),))])
+        self.assertEqual(imported.ratings, [replace(first, annotations=(first.annotation,))])
         with self.assertRaisesRegex(vs.SchemaError, "no-filled-ratings"):
             vs.prepare_local(vs.Extract([blank], {}, [], []))
 

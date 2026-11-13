@@ -9,7 +9,7 @@ import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
 const { createBlock } = await import('../site/js/shell/block.js');
-const { renderVerbatimCards, shareTrend, keepPagePosition, VERSION_LEGEND } = await import('../site/js/blocks/verbatim-cards.js');
+const { renderVerbatimCards, shareTrend, keepPagePosition, VERSION_LEGEND, EXPERTISE_QUOTE } = await import('../site/js/blocks/verbatim-cards.js');
 const { delta } = await import('../site/js/components/delta.js');
 const { buildProblemCards, buildVerbatimRows, PROBLEM_CUTS } = await import('../site/js/core/verbatim.js');
 
@@ -513,4 +513,69 @@ test('J-195: поиск — высотой контролов, между кол
   const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
   assert.match(css, /\.verbatim-search__input \{[^}]*height: var\(--control-height, 29px\)/);
   assert.match(css, /\.problem-table th,\n\.problem-table td \{[^}]*padding: var\(--space-4\) var\(--space-3\)/);
+});
+
+/* Разметка со справочником проблематик: ключ problem_id, название problem_final, группа domain_final, цитата строки */
+const MARKED = [
+  /* Две строки разметки одной проблематики у одного обращения, разные формулировки и ФО разметчика */
+  rating({ voc_ccode: 'Q1', mark: 1, domain: 'ФО старая', problem: 'Кешбэк не начислен', problem_id: 'P1', domain_final: 'Лояльность',
+    annotations: [
+      { domain: 'ФО старая', problem: 'Кешбэк не начислен', problem_id: 'P1', problem_final: 'Нет нужных категорий кешбэка', domain_final: 'Лояльность' },
+      { domain: 'Лояльность', problem: 'Мало категорий', problem_id: 'P1', problem_final: 'Нет нужных категорий кешбэка' },
+      { domain: 'Платежи', problem: 'Платёж завис', problem_id: 'P2', problem_final: 'Платёж завис' },
+    ] }),
+  /* Жалоба только в экспертизе: комментария клиента нет, цитата — фрагмент экспертизы */
+  rating({ voc_ccode: 'Q2', mark: 2, domain: 'Другая ФО', problem: 'Категории кешбэка', problem_id: 'P1', problem_final: 'Нет нужных категорий кешбэка', domain_final: 'Лояльность' }),
+  /* Метка без problem_id (прежняя разметка): встаёт в проблематику с тем же названием */
+  rating({ voc_ccode: 'Q3', mark: 1, domain: 'Лояльность', problem: 'Нет нужных категорий кешбэка' }),
+];
+const MARKED_TEXTS = { items: {
+  Q1: { client_comment: 'Общий комментарий обращения', quotes: { P1: { text: 'Цитата про кешбэк' }, P2: { text: 'Цитата про платёж' } } },
+  Q2: { client_comment: null, oslk_expertise_name: 'Экспертиза', quotes: { P1: { text: 'Фрагмент про категории', expertise: true } } },
+  Q3: { client_comment: 'Без ключа' },
+} };
+
+test('problem_id: строка — проблематика справочника под итоговой ФО, обращение — один раз; метка без ключа — по названию', () => {
+  const cards = buildProblemCards([], MARKED, PERIOD, MARKED_TEXTS, 'frequent', { cut: 'domainProblem', limit: Infinity });
+  assert.deepEqual(cards.map(({ group, name, count, problemId }) => [group, name, count, problemId]),
+    [['Лояльность', 'Нет нужных категорий кешбэка', 3, 'P1'], ['Платежи', 'Платёж завис', 1, 'P2']]);
+  const cashback = cards[0];
+  assert.deepEqual(cashback.feed.map(({ id, comment, expertise }) => [id, comment, expertise ?? false]), [
+    ['Q1', 'Цитата про кешбэк', false],
+    ['Q3', 'Без ключа', false],
+    ['Q2', 'Фрагмент про категории', true],
+  ], 'цитата строки разметки, а не комментарий; обращение без комментария клиента — в ленте');
+  assert.equal(cards[1].feed[0].comment, 'Цитата про платёж', 'у второй проблематики того же обращения — своя цитата');
+
+  const legacy = MARKED.map(({ problem_id: _id, annotations, ...row }) => ({ ...row, ...(annotations ? { annotations: annotations.map(({ problem_id: _key, ...rest }) => rest) } : {}) }));
+  const old = buildProblemCards([], legacy, PERIOD, MARKED_TEXTS, 'frequent', { cut: 'domainProblem', limit: Infinity });
+  assert.ok(old.some(({ group, name }) => group === 'ФО старая' && name === 'Кешбэк не начислен'), 'без problem_id — прежнее поведение: problem и domain');
+  assert.ok(old.every(({ problemId }) => problemId === undefined));
+});
+
+test('problem_id: лента — только цитата и «Фрагмент экспертизы», формулировки разметчика нет', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, { ...contextFor(), rows: MARKED, slice: MARKED, previousSlice: [], verbatim: { status: 'ready', data: MARKED_TEXTS, error: null } });
+  assert.deepEqual(names(block), ['Нет нужных категорий кешбэка', 'Платёж завис']);
+  const entries = block.element.querySelectorAll('.verbatim-feed__item');
+  assert.deepEqual(entries.map((entry) => readableText(entry.querySelector('.verbatim-feed__quote'))), ['«Цитата про кешбэк»', '«Без ключа»', '«Фрагмент про категории»']);
+  assert.equal(readableText(entries[2].querySelector('.verbatim-feed__kind')), EXPERTISE_QUOTE);
+  assert.equal(entries[0].querySelector('.verbatim-feed__kind'), null, 'цитата из комментария — без пометки');
+  assert.ok(!entries.some((entry) => /Кешбэк не начислен|Мало категорий|Категории кешбэка/.test(readableText(entry))), 'свободная формулировка problem не выводится');
+});
+
+test('problem_id: период прежней разметки без ключа встаёт в проблематику по названию и сравнивается', () => {
+  const april = [
+    rating({ voc_ccode: 'A1', appeal_date: '2026-04-02', mark: 1, domain: 'Старая ФО', problem: 'Нет нужных категорий кешбэка' }),
+    rating({ voc_ccode: 'A2', appeal_date: '2026-04-03', mark: 1, domain: 'Платежи', problem: 'Старая проблема' }),
+  ];
+  const texts = { items: { ...MARKED_TEXTS.items, A1: { client_comment: 'Апрель' }, A2: { client_comment: 'Апрель' } } };
+  const cards = buildProblemCards(april, MARKED, PERIOD, texts, 'frequent', { cut: 'domainProblem', limit: Infinity });
+  assert.equal(cards[0].problemId, 'P1');
+  assert.equal(cards[0].previousCount, 1, 'апрель без ключа — в той же проблематике по названию, а не «не было»');
+  const mayWithApril = buildProblemCards([], [...MARKED, ...april], PERIOD, texts, 'frequent', { cut: 'domainProblem', limit: Infinity });
+  assert.equal(mayWithApril[0].count, 4, 'месяц прежней разметки в том же срезе — в той же строке, а не отдельной');
+  assert.ok(mayWithApril.some(({ name, problemId }) => name === 'Старая проблема' && problemId === undefined), 'без совпадения названия — прежней парой');
+  const aprilOnly = buildProblemCards([], april, PERIOD, texts, 'frequent', { cut: 'domainProblem', limit: Infinity });
+  assert.deepEqual(aprilOnly.map(({ group, name }) => [group, name]).sort(), [['Платежи', 'Старая проблема'], ['Старая ФО', 'Нет нужных категорий кешбэка']], 'без ключа в срезе — прежнее поведение');
 });

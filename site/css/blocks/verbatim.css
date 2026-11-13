@@ -137,6 +137,13 @@
   font: var(--type-quote);
 }
 
+/* «Фрагмент экспертизы» — тихая пометка источника цитаты */
+.verbatim-feed__kind {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+}
+
 .verbatim-feed__source {
   margin: 0;
   color: var(--color-text-tertiary);

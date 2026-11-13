@@ -465,16 +465,19 @@ function tableHead(context, columns) {
   return head;
 }
 
+/* Отзыв ленты: звёзды, пометка «Фрагмент экспертизы», если цитата разметки взята из экспертизы, а не из комментария клиента */
+export const EXPERTISE_QUOTE = 'Фрагмент экспертизы';
 function feedEntry(entry, label) {
   const node = element('article', 'verbatim-feed__item');
   const text = element('p', 'verbatim-feed__quote', quoted(entry.comment));
+  const badge = entry.expertise ? [element('p', 'verbatim-feed__kind', EXPERTISE_QUOTE)] : [];
   const source = element('p', 'verbatim-feed__source');
   const date = element('time', null, formatDate(entry.date));
   date.setAttribute('datetime', entry.date);
   source.append(date, ' · ', segmentCode(entry.segment, label));
   const device = [entry.os, entry.version && `версия ${entry.version}`].filter(Boolean).join(' ');
   for (const part of [device, entry.products.join(', '), entry.triggers.join(', ')].filter(Boolean)) source.append(' · ', part);
-  node.append(reviewStars(entry.rating), text, source);
+  node.append(reviewStars(entry.rating), ...badge, text, source);
   return node;
 }
 
