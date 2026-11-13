@@ -112,7 +112,7 @@ test('смена среза и разреза сбрасывает раскры�
   expanded();
   tab(block, 'Доля').dispatch('click');
   assert.equal(cards(block).length, 12, 'J-142: динамика раскрытие не сбрасывает');
-  tab(block, 'Жалобы').dispatch('click');
+  tab(block, 'Частотность').dispatch('click');
   for (const state of [{ channel: 'НИБ' }, { filters: { segment: ['ММБ'] } }, { driver: { cut: 'trigger', key: 'Отправка платежа' } }]) {
     ctx = { ...ctx, state: { ...ctx.state, ...state } };
     renderVerbatimCards(block, ctx);

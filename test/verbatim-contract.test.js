@@ -22,7 +22,8 @@ function assertDetailColumns(labels) {
 function assertFigmaComposition(source, css) {
   /* J-128, J-129: виды «Частотные / Новые» заменены числами «Частотность / Доля негатива»; порядок — всегда по числу жалоб */
   /* J-142: итог за период — всё сразу; переключатель меняет только динамику шагов */
-  assert.match(source, /label: 'Жалобы'/);
+  assert.match(source, /label: 'Частотность'/);
+  assert.doesNotMatch(source, /'Урон и жалобы'/, 'режима «Урон и жалобы» нет — число жалоб подписью в шаге');
   assert.match(source, /label: 'Урон'/);
   assert.doesNotMatch(source, /'Новые'/);
   assert.doesNotMatch(source, /ai: true/, 'J-147: метки «Сделано с AI» у «Топ проблем» пока нет');
