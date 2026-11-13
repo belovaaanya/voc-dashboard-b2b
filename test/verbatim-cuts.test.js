@@ -108,6 +108,7 @@ function contextFor() {
     state: { channel: 'АБМ', filters: {}, focus: null },
     period: PERIOD,
     previousPeriod: { from: '2026-04-01', to: '2026-04-30' },
+    periodControl: { manifestPeriod: { from: '2026-04-01', to: '2026-05-31' } },
     label: (dimension, code) => labels[dimension]?.[code] ?? code,
     verbatim: { status: 'ready', data: VERBATIM, error: null },
     requestVerbatim() {},
@@ -591,4 +592,23 @@ test('переключатели «Топ проблем» не проявляю
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   assert.ok(block.element.querySelector('.verbatim-problems').getAttribute('data-steady') !== null, 'содержимое блока — неподвижный узел для revealAround');
+});
+
+test('неполный месяц: «было» — за те же дни прошлого месяца от его начала, подсказка с точными датами', () => {
+  const may = [rating({ voc_ccode: 'C1', appeal_date: '2026-05-03', mark: 1, domain: 'ФО', problem: 'П' })];
+  const april = [
+    rating({ voc_ccode: 'P1', appeal_date: '2026-04-02', mark: 1, domain: 'ФО', problem: 'П' }),
+    rating({ voc_ccode: 'P2', appeal_date: '2026-04-20', mark: 1, domain: 'ФО', problem: 'П' }),
+  ];
+  const texts = { items: Object.fromEntries([...may, ...april].map((row) => [row.voc_ccode, { client_comment: 'Текст' }])) };
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  const ctx = { ...contextFor(), rows: [...april, ...may], slice: may, previousSlice: april, verbatim: { status: 'ready', data: texts, error: null },
+    period: { preset: 'month', from: '2026-05-01', to: '2026-05-09', complete: false }, previousPeriod: { preset: 'month', from: '2026-04-01', to: '2026-04-30', complete: true } };
+  renderVerbatimCards(block, ctx);
+  assert.equal(readableText(block.element.querySelector('.problem-table__was')), 'было 1', 'жалоба 20.04 — за окном 01.04–09.04');
+  assert.match(block.element.querySelector('.problem-table__was').title, /01\.04\.26\s*–\s*09\.04\.26/);
+  renderVerbatimCards(block, { ...ctx, period: { ...ctx.period, to: '2026-05-31', complete: true } });
+  assert.equal(readableText(block.element.querySelector('.problem-table__was')), 'было 2', 'positive control: полный месяц — с прошлым целиком');
+  renderVerbatimCards(block, { ...ctx, periodControl: { manifestPeriod: { from: '2026-04-02' } } });
+  assert.equal(block.element.querySelector('.problem-table__was'), null, 'окно раньше начала выгрузки — «было» нет');
 });
