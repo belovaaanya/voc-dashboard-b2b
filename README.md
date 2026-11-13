@@ -20,7 +20,7 @@ bash start.sh
 ```
 
 Скрипт берёт CSV-фрагменты из `data/local/csv/`
-([правило склейки](docs/data-model.md#фрагменты-листа-оценок-j-81)), без них —
+([правило склейки](docs/data-model.md#фрагменты-листа-оценок)), без них —
 реальную выгрузку из `data/local/voc-dashboard.xlsx` (каталог вне
 git), а без неё — синтетику `data/voc-dashboard.xlsx`. Реальную книгу класть
 только в `data/local/`, не поверх синтетики; хук `.githooks/pre-commit`,
