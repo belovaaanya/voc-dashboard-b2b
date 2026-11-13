@@ -25,7 +25,7 @@ import {
   workingDaysCaption,
 } from '../core/calendar.js';
 import { signTone } from '../components/delta.js';
-import { chipContent, focusChip } from '../components/focus-chip.js';
+import { focusChip, selectionChip } from '../components/focus-chip.js';
 import { statusDot } from '../components/status-dot.js';
 import { searchField } from '../components/search-field.js';
 import { statusPanel } from '../components/status-panel.js';
@@ -507,13 +507,14 @@ function nothingFound(query, onReset) {
 
 function daysChip(context) {
   const days = selectionDays(context.state);
-  const reset = element('button', 'focus-chip');
-  reset.append(...chipContent('Дни', formatCount(days.length)));
-  reset.type = 'button';
-  reset.setAttribute('aria-label', `Сбросить выбранные дни: ${days.map(formatDate).join(', ')}`);
-  reset.title = days.map(formatDate).join(', ');
-  reset.addEventListener('click', () => context.setState({ ...context.state, focus: null, days: [], detailEvent: null }));
-  return reset;
+  const dates = days.map(formatDate).join(', ');
+  return selectionChip({
+    caption: 'Дни',
+    value: formatCount(days.length),
+    label: `Сбросить выбранные дни: ${dates}`,
+    title: dates,
+    onClear: () => context.setState({ ...context.state, focus: null, days: [], detailEvent: null }),
+  });
 }
 
 export function renderInsights(block, context) {

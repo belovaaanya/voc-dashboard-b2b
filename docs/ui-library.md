@@ -45,7 +45,7 @@
 | фильтр с checkbox-списком: шапка, колонка таблицы | `filterPopover` (заголовок, draft, «Сбросить» / «Применить», `J-182`) | `js/components/filter-popover.js` | `shell.css` `.control-popover*` |
 | выбор продуктов и триггеров | `triggerChoices`, `triggerGroups` | `js/components/trigger-choices.js` | `trigger-choices.css` |
 | поиск в блоке | `searchField` (имя — скрытым текстом label, без `aria-label`; placeholder — пример запроса; `J-182`) | `js/components/search-field.js` | стили поля — у блока (`J-182`) |
-| выбранная дата, событие, антидрайвер с крестиком | `focusChip`, `detailEventChip`, `driverChip`; содержимое любого чипа выбора — `chipContent(подпись, значение)` (`J-46`) | `js/components/focus-chip.js`, `detail-event-chip.js`, `driver-chip.js` | `focus-chip.css` |
+| выбранная дата, событие, антидрайвер, дни с крестиком | `focusChip`, `detailEventChip`, `driverChip`; любой другой чип выбора — `selectionChip({ caption, value, label, title, action, onClear })` (`J-46`) | `js/components/focus-chip.js`, `detail-event-chip.js`, `driver-chip.js` | `focus-chip.css` |
 | порции списка: «Показать ещё» / «Скрыть» | `pagingButtons` (фокус на новый узел; клавиатура прокручивает к нему, указатель — нет; `J-182`) | `js/components/paging.js` | стили кнопки — у блока |
 | спрятать и вернуть боковую колонку (календарь событий, лента отзывов) | `sideToggle({ label, controls, isHidden, onToggle })`: круг со стрелкой в правом верхнем углу контейнера в обоих видах, одна стрелка поворачивается (вправо — спрятать, влево — вернуть); свёрнутая колонка — полоса у правого края с подписью под кругом; линию раздела не пересекает; зона нажатия не меньше `--space-8`, `aria-expanded`; геометрию проверяют `toggle-*` в `visual_audit` | `js/components/side-toggle.js` | `side-toggle.css` |
 | скопировать ссылку или текст | `copyButton` (текстом или иконкой, итог в live-region, `J-44`) | `js/components/copy-button.js` | `copy-button.css` |
@@ -109,12 +109,12 @@
 | кольцо фокуса | `verbatim.css` (строка «Топ проблем», лента), `insights.css` (кнопка справки), `antidrivers.css` (кнопка строки heatmap — оставлен только сдвиг внутрь) | глобальное `:focus-visible` | `focus-ring-copy`; погасить кольцо — `focus-ring-off` |
 | мёртвые стили | `.summary-note--source`, `.summary-unavailable`, `.digest-segment__note`, `.tone--muted`, `.verbatim-card__head > .tag` — классы никто не ставит | удалены | — |
 | подзаголовок дайджеста | `.digest-subhead` повторял `.digest-headline` | одно правило | — |
+| чип выбора | `daysChip` в `insights.js` собирал `button.focus-chip` сам; `focusChip`, `detailEventChip`, `driverChip` повторяли сборку кнопки | `selectionChip` | `selection-chip-copy` |
 
 ### Осталось свести
 
 | Семейство | Копии | Как свести |
 | --- | --- | --- |
-| чип выбора | `daysChip` в `insights.js` собирает `button.focus-chip` сам; одна сборка кнопки в `focus-chip`, `detail-event-chip`, `driver-chip` | один `selectionChip` |
 | «Показать ещё» | общий класс `paging-button` в `shell.css`, вид повторён в `antidrivers.css` и `verbatim.css` | стили в `css/components/paging.css` |
 | поле поиска | `.insight-search` и `.verbatim-search__input`; во втором `:focus-visible` гасит кольцо | `css/components/search-field.css` |
 | строка с наведением | рамка, `--row-hover` и фокус повторены в `insights.css`, `conclusion.css`, `distribution.css` | общий класс каркаса |

@@ -163,6 +163,17 @@ const RULES = [
     good: '.x:focus-visible { border-color: var(--color-border-strong); } .y:hover { outline: none; } .z:focus-visible { outline-offset: 0; } .w:focus-within { outline-color: red; }',
   },
   {
+    id: 'selection-chip-copy',
+    doc: 'docs/ui-library.md#выбор-и-ввод',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/focus-chip.js'],
+    text: 'code',
+    forbidden: /['"`]focus-chip(?:__[\w-]+)?['"`\s]/,
+    allow: {},
+    bad: "const reset = element('button', 'focus-chip'); reset.append(element('span', 'focus-chip__value', n));",
+    good: "return selectionChip({ caption: 'Дни', value: formatCount(n), label, title, onClear });",
+  },
+  {
     id: 'plural',
     doc: 'docs/ui-texts.md#9-числа-даты-единицы',
     files: ['site/js/**/*.js'],

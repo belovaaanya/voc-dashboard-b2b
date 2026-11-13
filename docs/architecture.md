@@ -132,6 +132,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `tabular-nums-script` | `fontVariantNumeric`, `fontFeatureSettings` или эти свойства строкой в JS | моноширинные цифры уже у любого элемента в каркасе (`C-01`); копия в блоке ничего не меняет, а при правке каркаса расходится ([ui-library](ui-library.md#общие-классы-каркаса)) |
 | `focus-ring-copy` | `outline`, `outline-width` или `outline-style` со значением кроме `none`/`0` в стилях вне `shell.css` | кольцо фокуса одно — глобальное `:focus-visible` каркаса; блок его не повторяет, а меняет только `outline-offset` и `outline-color` ([ui-library](ui-library.md#общие-классы-каркаса)) |
 | `focus-ring-off` | `outline`, `outline-width` или `outline-style` со значением `none` или `0` в правиле `:focus` или `:focus-visible` | без кольца фокус с клавиатуры не виден (WCAG 2.4.7); исключение — строка с рамкой и подложкой фокуса и фигура SVG с обводкой ([ui-library](ui-library.md#общие-классы-каркаса)) |
+| `selection-chip-copy` | класс `focus-chip` в JS вне `components/focus-chip.js` | чип выбора собирает один `selectionChip`: вид, подпись для экранного диктора и сброс одинаковы у всех чипов ([ui-library](ui-library.md#выбор-и-ввод)) |
 | `plural` | число в шаблонной строке и существительное после него руками | согласование — `plural()` и `formatRatings()` ([ui-texts §9](ui-texts.md#9-числа-даты-единицы)) |
 | `blocks-module-let` | модульный `let` в `blocks/` вне таблицы ниже | состояние — в URL ([память UI](#память-ui-блоков)) |
 
