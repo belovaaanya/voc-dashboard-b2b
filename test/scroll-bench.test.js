@@ -9,6 +9,7 @@ test('аргументы: страницы, темы и числа провер�
   assert.throws(() => parseArgs(['--page', 'nope']), /страница/);
   assert.throws(() => parseArgs(['--theme', 'sepia']), /тема/);
   assert.throws(() => parseArgs(['--runs', '0']), /--runs/);
+  assert.throws(() => parseArgs(['--cpu', '0']), /--cpu/);
   assert.throws(() => parseArgs(['--fast']), /Неизвестный аргумент/);
 });
 
@@ -24,7 +25,8 @@ const slice = (pid, tid, name, ms) => ({ ph: 'X', name, pid, tid, dur: ms * 1000
 
 test('trace: Paint и долгие задачи считаются в рендерере страницы, служебный рендерер не мешает', () => {
   const events = [
-    thread(1, 10, 'CrRendererMain'), thread(1, 11, 'CompositorTileWorker1'), thread(2, 20, 'CrRendererMain'),
+    thread(1, 10, 'CrRendererMain'), thread(1, 11, 'CompositorTileWorker1'), thread(2, 20, 'CrRendererMain'), thread(4, 40, 'CrGpuMain'),
+    slice(4, 40, 'GPUTask', 7),
     slice(1, 10, 'Paint', 2), slice(1, 10, 'Paint', 3), slice(1, 10, 'RunTask', 70), slice(1, 10, 'RunTask', 10),
     slice(1, 11, 'RasterTask', 4), slice(2, 20, 'Paint', 100),
     { ph: 'b', name: 'PipelineReporter', pid: 3, args: { chrome_frame_reporter: { state: 'STATE_DROPPED' } } },
@@ -35,6 +37,7 @@ test('trace: Paint и долгие задачи считаются в ренде
   assert.equal(summary.paintCount, 3);
   assert.equal(summary.paintMs, 6);
   assert.equal(summary.rasterMs, 4);
+  assert.equal(summary.gpuMs, 7);
   assert.equal(summary.longTasks, 1);
   assert.equal(summary.framesDropped, 1);
   assert.equal(summary.framesPresented, 1);

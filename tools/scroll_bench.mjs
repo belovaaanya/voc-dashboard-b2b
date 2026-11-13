@@ -8,7 +8,7 @@ import { READY, ensureData, launchChrome, serveSite } from './visual_audit.mjs';
 
 const CATEGORIES = [
   'devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.frame',
-  'blink', 'cc', 'viz', 'benchmark',
+  'blink', 'cc', 'viz', 'gpu', 'benchmark',
 ];
 const PAGES = { voc: '', digest: '?page=digest', roles: '?page=roles' };
 const THEMES = ['dark', 'light'];
@@ -18,7 +18,7 @@ const LONG_TASK_MS = 50;
 const SCROLLED_Y = 900;
 
 export function parseArgs(argv) {
-  const args = { pages: ['voc'], themes: THEMES, width: 1600, height: 1000, scale: 2, runs: 2, distance: 6000, speed: 3000, json: false, shots: null };
+  const args = { pages: ['voc'], themes: THEMES, width: 1600, height: 1000, scale: 2, runs: 2, distance: 6000, speed: 3000, cpu: 1, json: false, shots: null };
   for (let i = 0; i < argv.length; i += 1) {
     const value = argv[i + 1];
     if (argv[i] === '--json') {
@@ -33,13 +33,14 @@ export function parseArgs(argv) {
     else if (argv[i] === '--runs') args.runs = Number(value);
     else if (argv[i] === '--distance') args.distance = Number(value);
     else if (argv[i] === '--speed') args.speed = Number(value);
+    else if (argv[i] === '--cpu') args.cpu = Number(value);
     else if (argv[i] === '--shots') args.shots = path.resolve(value);
     else throw new Error(`Неизвестный аргумент: ${argv[i]}`);
     i += 1;
   }
   for (const page of args.pages) if (!(page in PAGES)) throw new Error(`Неизвестная страница: ${page}`);
   for (const theme of args.themes) if (!THEMES.includes(theme)) throw new Error(`Неизвестная тема: ${theme}`);
-  for (const key of ['width', 'height', 'scale', 'runs', 'distance', 'speed']) {
+  for (const key of ['width', 'height', 'scale', 'runs', 'distance', 'speed', 'cpu']) {
     if (!(args[key] > 0)) throw new Error(`--${key}: нужно число > 0`);
   }
   return args;
@@ -76,6 +77,9 @@ export function summarizeTrace(events) {
     .reduce((sum, event) => sum + (event.dur ?? 0) / 1000, 0);
   const longTasks = events.filter((event) => event.pid === pid && event.name === 'RunTask' && event.ph === 'X'
     && nameOf(event) === 'CrRendererMain' && event.dur / 1000 > LONG_TASK_MS);
+  /* Композиция и растр на GPU: размытие стекла и слои считаются здесь, а не в Paint */
+  const gpuMs = events.filter((event) => event.name === 'GPUTask' && event.ph === 'X' && nameOf(event) === 'CrGpuMain')
+    .reduce((sum, event) => sum + (event.dur ?? 0) / 1000, 0);
   const frames = events.filter((event) => event.name === 'PipelineReporter' && event.ph === 'b' && event.args?.chrome_frame_reporter);
   const states = frames.map((event) => event.args.chrome_frame_reporter.state);
   return {
@@ -84,6 +88,7 @@ export function summarizeTrace(events) {
     layoutMs: round(total('Layout', 'CrRendererMain')),
     styleMs: round(total('UpdateLayoutTree', 'CrRendererMain')),
     rasterMs: round(total('RasterTask')),
+    gpuMs: round(gpuMs),
     paintCount: events.filter((event) => event.pid === pid && event.name === 'Paint' && event.ph === 'X').length,
     longTasks: longTasks.length,
     framesPresented: states.filter((state) => state?.startsWith('STATE_PRESENTED')).length,
@@ -164,6 +169,8 @@ async function measure(browser, origin, page, theme, args) {
     const { data } = await browser.send('Page.captureScreenshot', { format: 'png' });
     await writeFile(path.join(args.shots, `${page}-${theme}-${name}.png`), Buffer.from(data, 'base64'));
   }
+  /* Замедленный процессор — как на слабом ноутбуке: работа главного потока на кадре прокрутки видна в длинных кадрах */
+  await browser.send('Emulation.setCPUThrottlingRate', { rate: args.cpu });
   const runs = [];
   for (let run = 0; run < args.runs; run += 1) runs.push(await scrollRun(browser, args));
   return { page, theme, ...median(runs) };
@@ -171,11 +178,11 @@ async function measure(browser, origin, page, theme, args) {
 
 const COLUMNS = [
   ['frameP95', 'p95 кадра, мс'], ['longFrames', 'длинных кадров'], ['framesDropped', 'пропущено'], ['paintMs', 'Paint, мс'],
-  ['paintCount', 'Paint, раз'], ['rasterMs', 'растр, мс'], ['longTasks', 'долгих задач'],
+  ['paintCount', 'Paint, раз'], ['rasterMs', 'растр, мс'], ['gpuMs', 'GPU, мс'], ['longTasks', 'долгих задач'],
 ];
 
 function print(results, args) {
-  console.log(`Прокрутка ${args.distance} px вниз и вверх, ${args.speed} px/с, ${args.width}×${args.height} @${args.scale}x, медиана ${args.runs} прогонов`);
+  console.log(`Прокрутка ${args.distance} px вниз и вверх, ${args.speed} px/с, ${args.width}×${args.height} @${args.scale}x, процессор ÷${args.cpu}, медиана ${args.runs} прогонов`);
   for (const result of results) {
     console.log(`${result.page} · ${result.theme}: ${COLUMNS.map(([key, label]) => `${label} ${result[key]}`).join(' · ')}`);
   }
