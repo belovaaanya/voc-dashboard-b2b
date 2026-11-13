@@ -74,6 +74,8 @@ body::before {
   grid-template-columns: var(--nav-current, var(--nav-width)) minmax(0, 1fr);
   gap: var(--nav-gap);
   align-items: start;
+  /* «Г» из меню и строки действий сужается и расширяется вместе с меню, панель подстраивается — без скачка */
+  transition: grid-template-columns var(--motion-base) var(--ease-standard);
 }
 
 :root {
@@ -86,7 +88,7 @@ body::before {
 
 /* J-186: слой над шапкой (15): sticky создаёт свой контекст наложения, и без z-index карточки и шапка, идущие позже
    в DOM, рисовались поверх popover «Как считается». Развёрнутая карточка (20) выше.
-   Меню — своя панель с поверхностью карточки: без неё пункты меню и фильтры шапки читались одной полосой */
+   От фильтров меню отделяет не своя подложка (J-192), а панель рабочей области: фильтры лежат на ней, меню — на фоне */
 .side-nav {
   position: sticky;
   z-index: 16;
@@ -97,10 +99,8 @@ body::before {
   flex-direction: column;
   gap: var(--space-6);
   padding: var(--nav-padding);
-  border: var(--hairline) solid var(--color-card-border);
-  border-radius: var(--radius-card);
-  background: var(--card-surface);
-  box-shadow: var(--card-shadow);
+  /* Макет дизайнера 11.11: меню — не карточка, а левая сторона «Г» на фоне страницы вместе со строкой действий над
+     панелью рабочей области; своей поверхности у него нет, выделена только панель с данными */
 }
 
 .side-nav__brand {
@@ -150,9 +150,10 @@ body::before {
 
 /* Текущий раздел — плашкой и рамкой, а не только цветом (D-26) */
 .side-nav__link[aria-current='page'] {
-  border-color: var(--color-border-strong);
-  background: var(--control-raised);
-  box-shadow: var(--control-raised-edge);
+  position: relative;
+  border-color: var(--nav-selected-edge);
+  background: var(--nav-selected);
+  box-shadow: inset 0 1px 0 var(--nav-selected-highlight);
   color: var(--color-text-strong);
 }
 
@@ -1663,8 +1664,7 @@ button.paging-button {
     background-color: var(--workspace-solid);
   }
 
-  .card,
-  .side-nav {
+  .card {
     background: var(--card-surface-solid);
   }
 

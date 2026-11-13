@@ -306,6 +306,10 @@
   --channel-selected-text: #17181C;
   --channel-selected-edge: rgba(0, 0, 0, 0.06);
   --channel-selected-shadow: rgba(0, 0, 0, 0.12);
+  /* Пункт меню на фоне страницы (макет дизайнера 11.11): текущий — мягкий блик слева направо и тонкая рамка */
+  --nav-selected: linear-gradient(112deg, rgba(255, 255, 255, 0.025) 20%, rgba(255, 255, 255, 0.09));
+  --nav-selected-edge: rgba(255, 255, 255, 0.12);
+  --nav-selected-highlight: rgba(255, 255, 255, 0.09);
   --filter-surface-solid: #0F1013;
 
   /* Индикаторы, легенда и sparkline (C-04, C-05): доли цвета тона и размеры из макета */
@@ -462,6 +466,9 @@
   --filter-edge: rgba(22, 23, 26, 0.16);
   --filter-highlight: rgba(255, 255, 255, 0.8);
   --filter-surface-solid: #FFFFFF;
+  --nav-selected: linear-gradient(112deg, rgba(255, 255, 255, 0.6) 20%, rgba(255, 255, 255, 0.95));
+  --nav-selected-edge: rgba(22, 23, 26, 0.1);
+  --nav-selected-highlight: rgba(255, 255, 255, 0.9);
 
   --color-bg: #F3F4F6;
   --color-surface: #FFFFFF;
