@@ -434,6 +434,110 @@ function problemRow(item, { columns, selected, onSelect, base }) {
   return row;
 }
 
+/*
+  Колонка названий тянется ручкой у её правого края — как колонка названий тепловой карты антидрайверов (J-68):
+  длинная проблематика читается целиком. Ширина — от исходной (токен --problem-name-flat) до NAME_WIDTH_MAX и не шире
+  половины таблицы; между визитами — в localStorage как удобство зрителя. Стрелки — по 16 px, Home и двойной клик —
+  исходная ширина, End — наибольшая
+*/
+const NAME_WIDTH_KEY = 'voc.problems.nameWidth';
+export const NAME_WIDTH_MIN = 240;
+export const NAME_WIDTH_MAX = 480;
+const NAME_WIDTH_STEP = 16;
+const NAME_DRAG_THRESHOLD = 3;
+const nameWidth = { value: readNameWidth() };
+
+function readNameWidth() {
+  try {
+    const stored = Number(globalThis.localStorage?.getItem(NAME_WIDTH_KEY));
+    return Number.isFinite(stored) && stored > NAME_WIDTH_MIN ? Math.min(stored, NAME_WIDTH_MAX) : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeNameWidth(width) {
+  try {
+    if (width === null) globalThis.localStorage?.removeItem(NAME_WIDTH_KEY);
+    else globalThis.localStorage?.setItem(NAME_WIDTH_KEY, String(width));
+  } catch {
+    /* Хранилище недоступно (приватное окно) — ширина живёт до перезагрузки */
+  }
+}
+
+/** Ширина колонки названий в пределах: не уже исходной, не больше максимума и половины видимой таблицы. */
+export function clampNameWidth(width, frameWidth = 0) {
+  const ceiling = Math.max(NAME_WIDTH_MIN, Math.min(NAME_WIDTH_MAX, frameWidth > 0 ? Math.floor(frameWidth / 2) : NAME_WIDTH_MAX));
+  return Math.round(Math.min(ceiling, Math.max(NAME_WIDTH_MIN, width)));
+}
+
+function applyNameWidth(table, resizer, width, frameWidth) {
+  const shown = clampNameWidth(width ?? NAME_WIDTH_MIN, frameWidth);
+  table.style.setProperty('--problem-name-width', shown === NAME_WIDTH_MIN ? '' : `${shown}px`);
+  resizer.setAttribute('aria-valuenow', String(shown));
+  resizer.setAttribute('aria-valuemax', String(clampNameWidth(Infinity, frameWidth)));
+  resizer.setAttribute('aria-valuetext', `${shown} пикселей`);
+  return shown;
+}
+
+function nameResizer(table) {
+  const resizer = element('div', 'problem-table__resizer');
+  resizer.setAttribute('role', 'separator');
+  resizer.setAttribute('aria-orientation', 'vertical');
+  resizer.setAttribute('aria-label', 'Ширина колонки названий');
+  resizer.setAttribute('aria-valuemin', String(NAME_WIDTH_MIN));
+  resizer.setAttribute('tabindex', '0');
+  resizer.title = 'Потяните, чтобы увидеть названия длиннее. Двойной клик — исходная ширина';
+  const frameWidth = () => table.parentElement?.getBoundingClientRect?.().width ?? 0;
+  let shown = NAME_WIDTH_MIN;
+  const set = (width) => {
+    nameWidth.value = width === null ? null : clampNameWidth(width, frameWidth());
+    shown = applyNameWidth(table, resizer, nameWidth.value, frameWidth());
+  };
+  /* Клик и выбор строки под ручкой не срабатывают: ручка — не часть строки */
+  resizer.addEventListener('click', (event) => event.stopPropagation());
+  resizer.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const startX = event.clientX;
+    const startWidth = shown;
+    resizer.setPointerCapture?.(event.pointerId);
+    resizer.dataset.dragging = '';
+    let moved = false;
+    const move = (moveEvent) => {
+      const shift = moveEvent.clientX - startX;
+      if (!moved && Math.abs(shift) < NAME_DRAG_THRESHOLD) return;
+      moved = true;
+      set(startWidth + shift);
+    };
+    const stop = () => {
+      delete resizer.dataset.dragging;
+      resizer.removeEventListener('pointermove', move);
+      resizer.removeEventListener('lostpointercapture', stop);
+      if (resizer.hasPointerCapture?.(event.pointerId)) resizer.releasePointerCapture(event.pointerId);
+      if (moved) storeNameWidth(nameWidth.value);
+    };
+    resizer.addEventListener('pointermove', move);
+    resizer.addEventListener('lostpointercapture', stop);
+  });
+  resizer.addEventListener('dblclick', () => {
+    set(null);
+    storeNameWidth(null);
+  });
+  resizer.addEventListener('keydown', (event) => {
+    const next = { ArrowRight: shown + NAME_WIDTH_STEP, ArrowLeft: shown - NAME_WIDTH_STEP, Home: null, End: NAME_WIDTH_MAX }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    set(next);
+    storeNameWidth(nameWidth.value);
+  });
+  /* Ширина таблицы известна после вставки: применяется в следующем кадре, сохранённая — и сразу */
+  shown = applyNameWidth(table, resizer, nameWidth.value, 0);
+  globalThis.requestAnimationFrame?.(() => { shown = applyNameWidth(table, resizer, nameWidth.value, frameWidth()); });
+  return resizer;
+}
+
 function tableHead(context, columns) {
   const head = element('thead');
   const row = element('tr');
@@ -457,7 +561,12 @@ function tableHead(context, columns) {
   parts.append(part('', 2, 'problem-table__part--lead'), part('За период', summarySpan - 2),
     part(`Динамика · ${DYNAMICS[columns.metric].label.toLowerCase()} ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}`, columns.buckets.length, 'problem-table__part--steps'));
   head.append(parts);
-  row.append(th(nameHead, nameTitle), th(groupHead, groupTitle));
+  const nameCell = th(nameHead, nameTitle);
+  nameCell.append(columns.resizer);
+  /* Шапка группы — по левому краю, над значениями: значения группы стоят у названий */
+  const groupCell = th(groupHead, groupTitle);
+  groupCell.classList.add('problem-table__group-head');
+  row.append(nameCell, groupCell);
   /* J-139: «было» — за какой период. J-195: период — в подсказке шапки и «было», а не второй строкой шапки */
   const was = columns.previousPeriod ? `было — за ${formatInterval(columns.previousPeriod)}` : null;
   row.append(th('Жалоб', `Жалоб за период${was ? `; ${was}` : ''}`),
@@ -659,6 +768,7 @@ function problemTable(context, state, { cards, ordered, columns, base }) {
   keepSelection();
   const table = element('table', 'problem-table');
   const body = element('tbody');
+  columns.resizer = nameResizer(table);
   table.append(tableHead(context, columns), body);
   /* Аудит 13.11: таблица шире видимой — общая прокрутка с затуханием края (hScroll), колонка не режется посреди слова */
   const scroll = hScroll(table, { className: 'problem-table-scroll', label: 'Таблица топа проблем' });

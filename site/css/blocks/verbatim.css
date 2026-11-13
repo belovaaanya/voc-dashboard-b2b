@@ -494,9 +494,10 @@
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  width: var(--problem-name-flat);
-  min-width: var(--problem-name-flat);
-  max-width: var(--problem-name-flat);
+  /* Ширина — ручкой у правого края шапки (--problem-name-width из блока), по умолчанию — токен */
+  width: var(--problem-name-width, var(--problem-name-flat));
+  min-width: var(--problem-name-width, var(--problem-name-flat));
+  max-width: var(--problem-name-width, var(--problem-name-flat));
   background: var(--color-surface);
   text-align: start;
   white-space: normal;
@@ -597,9 +598,44 @@
   max-width: 160px;
 }
 
-/* J-139: группа — текст, по левому краю: короткие и обрезанные названия стоят в одну линию */
-.problem-table .problem-table__group-name {
+/* J-139: группа — текст, по левому краю: короткие и обрезанные названия стоят в одну линию; шапка — над ними */
+.problem-table .problem-table__group-name,
+.problem-table .problem-table__group-head {
   text-align: start;
+}
+
+/* Ручка ширины колонки названий — у правого края шапки, как у тепловой карты (J-68): видна при наведении и фокусе */
+.problem-table thead tr:not(.problem-table__parts) th:first-child {
+  overflow: visible;
+}
+
+.problem-table__resizer {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  inset-inline-end: calc(-1 * var(--space-2));
+  width: var(--space-4);
+  border-radius: var(--radius-pill);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.problem-table__resizer::after {
+  content: '';
+  position: absolute;
+  inset-block: var(--space-2);
+  inset-inline-start: calc(50% - var(--hairline));
+  width: calc(2 * var(--hairline));
+  border-radius: var(--radius-pill);
+  background: var(--color-border-strong);
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.problem-table__resizer:hover::after,
+.problem-table__resizer:focus-visible::after,
+.problem-table__resizer[data-dragging]::after {
+  opacity: 1;
 }
 
 /* J-195: легенда круга частой версии — под таблицей, тише строк */
