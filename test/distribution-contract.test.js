@@ -9,10 +9,10 @@ const CSS = read('site/css/blocks/distribution.css');
 
 function assertRegisteredRenderer(main) {
   assert.match(main, /import \{ renderDistribution \} from '\.\/blocks\/distribution\.js';/);
-  assert.match(main, /id: 'distribution'.*host: 'rail-top'.*modifier: 'card--distribution\b.*render: renderDistribution/);
+  assert.match(main, /id: 'distribution'.*host: 'metrics'.*modifier: 'card--distribution\b.*render: renderDistribution/);
 }
 
-test('DIST-3 distribution SHOULD be a registered renderer in the upper rail', () => {
+test('DIST-3 distribution SHOULD be a registered renderer in the metrics grid (J-189)', () => {
   assertRegisteredRenderer(MAIN);
 });
 

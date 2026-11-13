@@ -23,7 +23,8 @@ function repoCopy() {
 
 /* Без NODE_TEST_CONTEXT вложенный `node --test` печатает свой отчёт, а не отдаёт его внешнему прогону */
 const { NODE_TEST_CONTEXT, ...ENV } = process.env;
-const run = (cwd, args) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8', env: ENV });
+/* Отчёт spec задан явно: до Node 23 вложенный прогон без TTY печатает TAP, и строки «✔ …» в нём нет */
+const run = (cwd, args) => spawnSync(process.execPath, args[0] === '--test' ? ['--test-reporter=spec', ...args] : args, { cwd, encoding: 'utf8', env: ENV });
 
 test('new_block: заготовка demo проходит guard\'ы контракта, правил и документации', () => {
   const copy = repoCopy();

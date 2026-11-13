@@ -259,12 +259,12 @@ function bucketCell(bucket, positive, gap, heatMax) {
   return cell;
 }
 
-/* J-120: частая версия — номер и сектор её доли среди жалоб проблемы; процент — в подсказке */
-function versionCell(found, positive = false) {
+/* J-120: частая версия — номер и сектор её доли; процент — в подсказке. J-190: у каждой ОС своя, доля — от жалоб с этой ОС */
+function versionCell(found, os, positive = false) {
   if (!found) return valueCell(null, 'problem-table__version');
   const cell = element('td', 'problem-table__version');
   const body = element('span', 'problem-table__version-body');
-  body.append(element('span', null, found.value), sharePie(found.share, { tone: positive ? 'positive' : 'negative', label: `Версия ${found.value}: ${formatShare(found.share)} ${positive ? 'отзывов' : 'жалоб проблемы'}` }));
+  body.append(element('span', null, found.value), sharePie(found.share, { tone: positive ? 'positive' : 'negative', label: `${os} ${found.value}: ${formatShare(found.share)} ${positive ? 'отзывов' : 'жалоб'} проблемы с ${os}` }));
   cell.append(body);
   return cell;
 }
@@ -330,7 +330,10 @@ function problemRow(item, { columns, selected, onSelect, base }) {
     few ? `меньше ${FEW_COMPLAINTS} жалоб — доля неустойчива` : ''].filter(Boolean).join('. ');
   row.append(damageCell);
   row.append(...columns.segments.map((code) => countCell(bySegment.get(code))));
-  if (columns.os) row.append(countCell(item.os.ios), countCell(item.os.and), versionCell(item.version, item.positive));
+  if (columns.os) {
+    row.append(countCell(item.os.ios), versionCell(item.versions.ios, 'iOS', item.positive),
+      countCell(item.os.and), versionCell(item.versions.and, 'Android', item.positive));
+  }
   /* J-140: «Когда чаще» — до двух закономерностей; во сколько раз доля жалоб выше обычной — в подсказке */
   const peak = textCell(item.peak.label, `problem-table__peak problem-table__peak--${item.peak.kind}`);
   if (item.peak.title) peak.querySelector('span').title = `${item.peak.label}. ${item.peak.title}`;
@@ -363,7 +366,7 @@ function tableHead(context, columns) {
     cell.colSpan = span;
     return cell;
   };
-  const summarySpan = 2 + 2 + columns.segments.length + (columns.os ? 3 : 0) + 1;
+  const summarySpan = 2 + 2 + columns.segments.length + (columns.os ? 4 : 0) + 1;
   parts.append(part('', 2, 'problem-table__part--lead'), part('За период', summarySpan - 2),
     part(`Динамика · ${DYNAMICS[selectedDynamics].label.toLowerCase()} ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}`, columns.buckets.length, 'problem-table__part--steps'));
   head.append(parts);
@@ -376,7 +379,10 @@ function tableHead(context, columns) {
   const coverage = columns.coverage === null ? '' : `. Размечено ${formatNegative(columns.coverage)} оценок 1–4`;
   row.append(th('Урон', `${DAMAGE_TITLE}${coverage}`));
   for (const code of columns.segments) row.append(th(code, context.label('segment', code)));
-  if (columns.os) row.append(th('iOS'), th('Android'), th('Частая версия', 'Версия приложения, у которой больше всего жалоб, и её доля'));
+  if (columns.os) {
+    const versionHead = (os) => th(`Версия ${os}`, `Частая версия ${os} в жалобах проблемы и её доля среди жалоб с ${os}`);
+    row.append(th('iOS'), versionHead('iOS'), th('Android'), versionHead('Android'));
+  }
   /* J-139: колонки «Частый триггер» нет — по просьбе заказчика */
   row.append(th('Когда чаще', `Доля жалоб в день недели, часть месяца или конкретную дату против среза: от ${PEAK_RULE.minComplaints} жалоб, перекос от ${formatNumber(PEAK_RULE.ratio, 1)} раза, у даты — от ${formatNumber(PEAK_RULE.dateRatio, 1)} раза. Времени оценки в выгрузке нет`));
   columns.buckets.forEach((bucket, index) => {

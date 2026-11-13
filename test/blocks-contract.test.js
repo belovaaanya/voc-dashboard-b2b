@@ -102,9 +102,9 @@ test('AC-4 реестр — плоский список по строке на �
 });
 
 test('AC-19 вторая строка метрик — только считаемое из выгрузки (D-15)', () => {
-  for (const title of ['Дни относительно плана', 'Доля оценок 1–3']) {
-    assert.match(MAIN, new RegExp(`title: '${title}'`), `в реестре нет карточки «${title}»`);
-  }
+  assert.match(MAIN, /title: 'Дни относительно плана'/, 'в реестре нет карточки «Дни относительно плана»');
+  /* J-189: «Доля оценок 1–3» из шапки убрана */
+  assert.equal(MAIN.includes("title: 'Доля оценок 1–3'"), false, 'в шапке осталась «Доля оценок 1–3»');
   for (const absent of ['Стабильность', 'Конверсия в опрос', 'Покрытие']) {
     assert.equal(MAIN.includes(absent), false, `в реестре есть «${absent}», у которой нет источника`);
   }
@@ -257,7 +257,7 @@ const fillsIn = (rows, host) => rows.filter((row) => row.includes(`host: '${host
 
 test('C-06 в каждой колонке строки остаток высоты забирает ровно одна карточка card--fill', () => {
   /* J-49: антидрайверы — под графиком в левой стопке; высоту стопки задаёт содержимое, растягивать нечего */
-  assert.deepEqual(ROW_COLUMNS, ['rail-top', 'main', 'drivers', 'rail-main']);
+  assert.deepEqual(ROW_COLUMNS, ['main', 'drivers', 'rail-main']);
   for (const host of ROW_COLUMNS) assert.equal(fillsIn(REGISTRY_ROWS, host), host === 'drivers' ? 0 : 1, host);
 });
 
