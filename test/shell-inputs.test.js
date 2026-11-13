@@ -1,7 +1,7 @@
-/* Входы блока и правка состояния из сохранённого блока — docs/ui-shell.md, «Обновление на месте» */
+/* Входы блока и живое состояние сохранённого блока — docs/ui-shell.md, «Обновление на месте» */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rebase, sameInputs, watchInputs } from '../site/js/shell/inputs.js';
+import { sameInputs, staleInputs, watchInputs } from '../site/js/shell/inputs.js';
 
 const STATE = { channel: 'АБМ', preset: 'month', from: '2026-04-01', to: '2026-04-30', filters: {}, focus: null, page: 'voc', local: {} };
 const contextOf = (state, extra = {}) => ({ state, slice: [], verbatim: { status: 'idle' }, ...extra });
@@ -9,7 +9,7 @@ const contextOf = (state, extra = {}) => ({ state, slice: [], verbatim: { status
 const painted = (context, draw, options) => {
   const watch = watchInputs(context, options);
   draw(watch.context);
-  return watch.inputs();
+  return watch.seal();
 };
 
 test('прочитанный ключ состояния — вход; непрочитанный — нет', () => {
@@ -42,54 +42,27 @@ test('тексты прямой речи — вход только у блока
   assert.equal(sameInputs(plain, loaded), true);
   assert.equal(sameInputs(texts, loaded), false);
   assert.equal(sameInputs(null, contextOf(STATE)), false, 'без прошлой отрисовки рисуется');
+  assert.equal(sameInputs(staleInputs(), contextOf(STATE)), false, 'просроченные входы не совпадают ни с чем');
 });
 
-test('действие сохранённого блока правит текущее состояние, а не откатывает его', () => {
-  const base = { ...STATE };
-  const latest = { ...STATE, focus: '2026-04-08', local: { dynamics: { preset: 'custom', from: 'a', to: 'b' } } };
-  const next = { ...base, filters: { segment: ['ММБ'] }, local: { ...base.local, verbatim: { preset: 'week', from: 'c', to: 'd' } } };
-  assert.deepEqual(rebase(latest, base, next), {
-    ...latest,
-    filters: { segment: ['ММБ'] },
-    local: { dynamics: { preset: 'custom', from: 'a', to: 'b' }, verbatim: { preset: 'week', from: 'c', to: 'd' } },
-  });
+test('обработчик сохранённого блока строит следующее состояние от текущего, а не от состояния своей отрисовки', () => {
+  let latest = STATE;
+  const watch = watchInputs(contextOf(STATE), { latest: () => latest });
+  watch.context.state.channel;
+  const onPick = (focus) => ({ ...watch.context.state, focus });
+  const inputs = watch.seal();
+  latest = { ...STATE, local: { dynamics: { preset: 'custom', from: 'a', to: 'b' } }, filters: { segment: ['ММБ'] } };
+  assert.deepEqual(onPick('2026-04-08'), { ...latest, focus: '2026-04-08' }, 'период группы и фильтр не откатываются');
+  assert.equal(sameInputs(inputs, contextOf({ ...latest, focus: '2026-04-09', driver: { key: 'x' } })), true, 'копия состояния в обработчике — не вход');
+  assert.equal(sameInputs(inputs, contextOf({ ...latest, channel: 'НИБ' })), false, 'positive control: прочитанный при отрисовке канал');
 });
 
-test('правка снимает ключи, снятые действием, и не трогает остальное', () => {
-  const base = { ...STATE, local: { verbatim: { from: 'c', to: 'd' } }, detailEvent: { id: 1 } };
-  const latest = { ...base, channel: 'НИБ' };
-  const { detailEvent: _event, ...withoutEvent } = base;
-  const next = { ...withoutEvent, local: {} };
-  const { detailEvent: _latestEvent, ...latestWithoutEvent } = latest;
-  assert.deepEqual(rebase(latest, base, next), { ...latestWithoutEvent, local: {} });
-  assert.equal(rebase(base, base, next), next, 'действие на текущем состоянии — как есть');
-});
-
-test('прокрутка области в карточке переживает перерисовку блока; блок, выставивший свою, не перебивается', async () => {
-  const { FakeElement, installFakeDocument } = await import('./fake-dom.js');
-  const document = installFakeDocument();
-  const { keepScroll } = await import(`../site/js/shell/keep-scroll.js?${Date.now()}`);
-  const make = (className) => Object.assign(new FakeElement('div'), { className, scrollTop: 0, scrollLeft: 0 });
-  const body = make('card__body');
-  document.body.append(body);
-  const draw = () => {
-    const [plain, list] = [make('insight-list scroll-area'), make('insight-list scroll-area')];
-    body.replaceChildren(plain, list);
-    return list;
-  };
-  const old = draw();
-  old.scrollTop = 120;
-  document.dispatch('scroll', { target: old });
-  const restore = keepScroll(body);
-  const fresh = draw();
-  restore();
-  assert.equal(fresh.scrollTop, 120, 'вторая лента — на прежнем месте');
-  assert.equal(body.children[0].scrollTop, 0, 'первая не тронута');
-
-  document.dispatch('scroll', { target: fresh });
-  const keep = keepScroll(body);
-  const own = draw();
-  own.scrollTop = 40;
-  keep();
-  assert.equal(own.scrollTop, 40, 'своя прокрутка блока остаётся');
+test('чтение после отрисовки записывает значение, которое было при чтении', () => {
+  let latest = STATE;
+  const watch = watchInputs(contextOf(STATE), { latest: () => latest });
+  const inputs = watch.seal();
+  latest = { ...STATE, focus: '2026-04-08' };
+  assert.equal(watch.context.state.focus, '2026-04-08');
+  assert.equal(sameInputs(inputs, contextOf(latest)), true, 'прочитанное совпадает с текущим');
+  assert.equal(sameInputs(inputs, contextOf(STATE)), false, 'positive control: возврат даты — изменение');
 });

@@ -33,8 +33,7 @@ import { createLabels } from './core/labels.js';
 import { SOURCE_EMPTY, loadVerbatim as loadVerbatimFile, startLoading } from './io/loader.js';
 import { defaultPeriod, metricsBase } from './core/period.js';
 import { createSelector } from './state/selection.js';
-import { rebase, sameInputs, watchInputs } from './shell/inputs.js';
-import { keepScroll } from './shell/keep-scroll.js';
+import { sameInputs, staleInputs, watchInputs } from './shell/inputs.js';
 import { ROLE_SLOTS } from './core/digest.js';
 import { ANALYST_PAGE, DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, onStateChange, readState, syncState, toSearch, viewOf, withFilter, writeState } from './state/url-state.js';
 import { SHARED_PERIOD, resolveState } from './state/resolve-state.js';
@@ -281,14 +280,16 @@ function renderPageHeader(env, context) {
 /* Блок со своим периодом получает контекст того же среза, но со своим периодом и своим select */
 function localContext(env, { localPeriods, eligible, dimensions }, context, id) {
   const { state, setState } = context;
+  /* Выбор периода сохранённой шапки группы — поверх текущего состояния, а не состояния её отрисовки */
+  const latest = env.latest;
   const local = localPeriods[id] ?? null;
   /* Период группы снимает событие из календаря, иначе таблица осталась бы на его днях */
   const selectionReset = id === SHARED_PERIOD ? { days: [], focus: null, detailEvent: null, driver: null } : { detailEvent: null };
   const periodControl = {
     manifestPeriod: env.source.manifest.period,
     local: Boolean(local),
-    onChange: (next) => setState({ ...state, ...selectionReset, local: { ...state.local, [id]: { preset: next.preset, from: next.from, to: next.to } } }),
-    onReset: local ? () => setState({ ...state, ...selectionReset, local: Object.fromEntries(Object.entries(state.local).filter(([key]) => key !== id)) }) : null,
+    onChange: (next) => setState({ ...latest(), ...selectionReset, local: { ...latest().local, [id]: { preset: next.preset, from: next.from, to: next.to } } }),
+    onReset: local ? () => setState({ ...latest(), ...selectionReset, local: Object.fromEntries(Object.entries(latest().local).filter(([key]) => key !== id)) }) : null,
   };
   if (!local) return { ...context, periodControl };
   const localSelect = createSelector({ rows: eligible, state, period: local, dimensions, reference: env.reference });
@@ -330,10 +331,7 @@ function paintGroupHeads({ analysis, verbatimGroup }, { analysisContext, verbati
   paint('#verbatim', verbatimContext, (watched) => verbatimGroup.setHead({ period: { ...watched.period, picker: watched.periodControl } }), { local: true });
 }
 
-/*
-  Блок с неизменными входами не перерисовывается. Блок с `ready`, чей долгий расчёт не в кэше, рисуется следующим
-  кадром — остальная страница не ждёт; скелет при этом только у первой отрисовки, дальше до кадра стоит прежнее содержимое
-*/
+/* Блок с теми же входами стоит; блок с `ready` не из кэша рисуется следующим кадром, скелет — только у первой отрисовки */
 function renderBlocks(blocks, { only, mayDefer, page }, contextFor, context, paint) {
   const deferred = [];
   /* J-151: карточки скрытых страниц не считаются и не висят в загрузке — пусты, пока страницу не откроют */
@@ -347,42 +345,45 @@ function renderBlocks(blocks, { only, mayDefer, page }, contextFor, context, pai
   }
   for (const spec of only.filter((item) => pageOf(item) === page)) {
     const block = blocks.get(spec.id);
+    /* Копии контекста делят с общим состояние и тексты — сверка входов не строит срез своего периода */
+    if (paint.current(spec.id, context)) continue;
     const blockContext = contextFor(spec.id);
-    if (paint.current(spec.id, blockContext)) continue;
     if (mayDefer && spec.ready && !spec.ready(blockContext)) {
-      if (!paint.painted(spec.id)) showPlaceholder(spec, block);
-      else spec.detach?.(block);
+      if (paint.painted(spec.id)) {
+        spec.detach?.(block);
+        paint.expire(spec.id);
+      } else showPlaceholder(spec, block);
       deferred.push(spec);
       continue;
     }
-    const body = block.element.querySelector('.card__body');
-    const restoreScroll = keepScroll(body);
-    paint(spec.id, blockContext, (watched) => {
+    paint.draw(spec.id, blockContext, (watched) => {
       if (spec.render) spec.render(block, watched);
       else block.setState(watched.slice.length ? READY : EMPTY, watched.slice.length ? NEXT_SLICE : undefined);
     }, { local: blockContext !== context, texts: Boolean(spec.verbatim) });
-    restoreScroll();
   }
   return deferred;
 }
 
-/*
-  Отрисовщик частей страницы со входами: `paint(id, context, draw)` рисует, только если прочитанное прошлой
-  отрисовкой изменилось. Части, нарисованные мимо него (скелет, ошибка, пустая страница), забываются
-*/
-function createPainter() {
+/* Части страницы рисуются заново, только если прочитанное прошлой отрисовкой изменилось (docs/ui-shell.md) */
+function createPainter(latest) {
   const inputs = new Map();
-  const paint = (id, context, draw, options) => {
-    if (sameInputs(inputs.get(id), context)) return;
+  const draw = (id, context, paintPart, options) => {
     inputs.delete(id);
-    const watch = watchInputs(context, options);
-    draw(watch.context);
-    inputs.set(id, watch.inputs());
+    const watch = watchInputs(context, { ...options, latest });
+    paintPart(watch.context);
+    inputs.set(id, watch.seal());
   };
-  paint.current = (id, context) => sameInputs(inputs.get(id), context);
-  paint.painted = (id) => inputs.has(id);
-  paint.forget = (id) => inputs.delete(id);
-  paint.clear = () => inputs.clear();
+  const paint = (id, context, paintPart, options) => {
+    if (!sameInputs(inputs.get(id), context)) draw(id, context, paintPart, options);
+  };
+  Object.assign(paint, {
+    draw,
+    current: (id, context) => sameInputs(inputs.get(id), context),
+    painted: (id) => inputs.has(id),
+    expire: (id) => inputs.set(id, staleInputs()),
+    forget: (id) => inputs.delete(id),
+    clear: () => inputs.clear(),
+  });
   return paint;
 }
 
@@ -409,9 +410,10 @@ function startDashboard(env) {
   let verbatimPromise = null;
   /* Отложенный кадр устаревает, если до него прошла новая полная отрисовка: она запланировала свой */
   let generation = 0;
-  /* Состояние последней полной отрисовки: к нему применяется действие блока, отрисованного раньше */
+  /* Состояние последней полной отрисовки: его видят обработчики сохранённых блоков */
   let current = null;
-  env.paint = createPainter();
+  env.latest = () => current;
+  env.paint = createPainter(env.latest);
 
   function requestVerbatim() {
     if (verbatim.status !== 'idle') return verbatimPromise;
@@ -447,19 +449,17 @@ function startDashboard(env) {
   };
 
   /* Новые данные встают на место прежних без проявления и скелета (D-56): движение — только у нажатого контрола */
-  const setState = (next, base = current) => {
+  const setState = (next) => {
     holdPageHeight();
-    const target = current ? rebase(current, base, next) : next;
-    writeState(target);
-    renderSafely(target);
+    writeState(next);
+    renderSafely(next);
   };
 
   function render(requested, options) {
     const resolved = resolveState(requested, { rows, reference, channels: env.channels, fallbackPeriod: env.fallbackPeriod, manifestPeriod: source.manifest.period });
     keepUrlComplete(resolved.state);
     if (options.withHeader) current = resolved.state;
-    const bound = (next) => setState(next, resolved.state);
-    const context = sliceContext(env, resolved, { setState: bound, verbatim, requestVerbatim });
+    const context = sliceContext(env, resolved, { setState, verbatim, requestVerbatim });
     return paintPage(env, resolved, context, options);
   }
 
