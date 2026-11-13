@@ -190,3 +190,17 @@ test('J-181 ручной масштаб помнится для своего п�
   assert.equal(pressed(block), 'Дни');
   assert.equal(columns(block), 41, 'новый период — автоматический масштаб по его длине');
 });
+
+test('J-202 смена режима цвета и разреза сохраняет горизонтальную прокрутку карты', () => {
+  const { block } = render();
+  const scroll = () => block.element.querySelector('.heatmap-scroll');
+  scroll().scrollLeft = 120;
+  for (const mode of ['Урон', 'Влияние', 'План']) {
+    selectTab(block, 'Подсветка тепловой карты', mode);
+    assert.equal(scroll().scrollLeft, 120, `режим ${mode}`);
+  }
+  selectTab(block, 'Разрез антидрайверов', 'Продукты');
+  assert.equal(scroll().scrollLeft, 120, 'разрез');
+  selectTab(block, 'Разрез антидрайверов', 'Триггеры');
+  assert.equal(scroll().scrollLeft, 120);
+});
