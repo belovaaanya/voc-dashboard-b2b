@@ -189,7 +189,7 @@ export function markOverflow(scroll) {
   else delete scroll.dataset.moreEnd;
 }
 
-/* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с десяти строк (J-11; порция 20 из J-193 отменена). */
+/* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с десяти строк (J-11, J-202: порция 20 из J-193 отменена). */
 function pageFor(block, context, variant) {
   const filters = Object.entries(context.state.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))
     .map(([key, values]) => [key, [...values].sort()]);
