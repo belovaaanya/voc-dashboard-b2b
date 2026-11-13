@@ -30,10 +30,10 @@ function distributionRow({ mark, count, share }) {
   fill.style.setProperty('--distribution-share', `${share}%`);
   track.append(fill);
 
-  /* J-145: число и доля — своими колонками одной ширины во всех строках: числа по правому краю, доли — по левому */
+  /* Сначала доля, потом число оценок белым (решение пользователя); J-145: колонки одной ширины во всех строках, обе по правому краю */
   row.append(appendStars(element('span', 'distribution-row__mark'), `${mark}★`), track,
-    element('span', 'distribution-row__share', formatCount(count)),
-    element('span', 'distribution-row__percent', `(${formatShare(share)})`));
+    element('span', 'distribution-row__percent', formatShare(share)),
+    element('span', 'distribution-row__share', formatCount(count)));
   return row;
 }
 

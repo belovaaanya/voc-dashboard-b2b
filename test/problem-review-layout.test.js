@@ -68,13 +68,15 @@ test('J-23 distribution renders five at the top and one at the bottom, with thei
   assert.match(items[4].getAttribute('aria-label'), /33,3/);
 });
 
-test('J-130, J-137 строка распределения — число и доля в скобках, тише числа; изменения доли нет', async () => {
+test('J-130, J-137 строка распределения — доля, затем число белым; изменения доли нет', async () => {
   const marks = (list) => list.map((mark) => rating({ mark }));
   const block = createBlock({ title: 'Распределение оценок' });
   renderDistribution(block, { slice: marks([5, 5, 5, 1]), previousSlice: marks([5, 1]), analyst: true });
   const rows = block.element.querySelectorAll('.distribution-row');
   assert.equal(readableText(rows[0].querySelector('.distribution-row__share')), '3', 'J-145: число — своей колонкой');
-  assert.match(readableText(rows[0].querySelector('.distribution-row__percent')), /^\(75,0\s%\)$/, 'доля — отдельным тихим элементом');
+  assert.match(readableText(rows[0].querySelector('.distribution-row__percent')), /^75,0\s%$/, 'доля — отдельным тихим элементом, без скобок');
+  const order = [...rows[0].children].map((child) => (child.getAttribute('class') ?? '').split(' ')[0]);
+  assert.ok(order.indexOf('distribution-row__percent') < order.indexOf('distribution-row__share'), 'сначала доля, потом число');
   assert.equal(block.element.querySelector('.distribution-row__change'), null, 'J-137: колонки изменения нет');
   assert.doesNotMatch(rows[0].getAttribute('aria-label'), /к прошлому периоду/);
 });
