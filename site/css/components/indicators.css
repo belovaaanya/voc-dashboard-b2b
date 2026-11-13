@@ -86,6 +86,11 @@
   --tone: var(--color-plan-band);
 }
 
+/* Дни «в плане»: серый тон с прозрачностью рамки, как дуга кольца */
+.tone--plan-in {
+  --tone: var(--plan-days-in-mark);
+}
+
 .delta {
   display: inline-flex;
   align-items: center;

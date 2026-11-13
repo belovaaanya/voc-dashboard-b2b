@@ -277,6 +277,17 @@ const RULES = [
     good: "const panel = popoverPanel({ id, title: 'Период', className: 'control-popover--period', align: 'end' }); document.querySelector('.control-popover:not([hidden])'); panel.append(element('div', 'control-popover__actions'));",
   },
   {
+    id: 'legend-marker-copy',
+    doc: 'docs/ui-library.md#индикаторы',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/legend.js'],
+    text: 'code',
+    forbidden: /(?<![\w.\/-])legend-(?:item|list)(?:(?:__|--)[\w-]+)?(?![\w.-])|[\w-]+__swatch(?![\w-])/,
+    allow: {},
+    bad: "const swatch = element('span', `plan-days__swatch plan-days__swatch--${status}`); element('span', 'legend-item__dot tone--negative'); element('div', 'legend-list');",
+    good: "item.append(legendMarker('negative', 'dot', { large: true })); legendList([legendItem('VOC', 'neutral', 'line')], 'chart-legend'); import { legendItem } from '../components/legend.js';",
+  },
+  {
     id: 'h-scroll-style-copy',
     doc: 'docs/ui-library.md#графики-прокрутка-подсказки',
     files: ['site/css/blocks/*.css'],
