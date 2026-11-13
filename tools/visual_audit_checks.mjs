@@ -28,6 +28,10 @@ export const CHECKS = {
   'update-dim': { bug: 'B-19', title: 'содержимое карточки приглушилось и проявилось заново — страница мигает' },
   'update-recreated': { bug: 'B-19', title: 'действие пересоздало блок, чьи входы не менялись' },
   'update-scroll': { bug: 'B-19', title: 'нажатый контрол уехал из-под указателя' },
+  'board-top': { bug: null, title: 'верх панели рабочей области не на уровне верха бокового меню' },
+  'board-shift': { bug: null, title: 'панель рабочей области сдвинулась от действия или смены страницы' },
+  'nav-reflow': { bug: null, title: 'текст бокового меню переносится заново, пока меню разворачивается или сворачивается' },
+  'nav-shift': { bug: null, title: 'боковое меню сдвинулось, когда страница у своего низа стала короче' },
   'chart-hover': { bug: null, title: 'наведение на вертикаль интервала не выбирает его, не показывает перекрестье с плашкой значения или не гаснет после ухода мыши' },
 };
 
@@ -180,6 +184,7 @@ function missingParts(measure, expectContent) {
   }
   const toggled = new Set((measure.toggles ?? []).map(({ controls }) => controls));
   missing.push(...SIDE_TOGGLES.filter(({ controls }) => !toggled.has(controls)).map(({ name }) => `кнопка: ${name}`));
+  if (!measure.boardTop) missing.push('панель рабочей области и меню');
   if (!measure.rows.length) missing.push('строки страницы');
   if (!measure.boundedRows?.length) missing.push('строки страницы');
   return missing;
@@ -214,6 +219,10 @@ export function findings(measure, { expectContent = true } = {}) {
 
   const headerRows = textLineRows(measure.header);
   if (headerRows > 1) found.push({ check: 'header-rows', block: 'Шапка', detail: `строк текста: ${headerRows}` });
+  /* Панель начинается на уровне меню: строка над ней сдвигала её вниз, и на разных страницах — на разную высоту */
+  if (measure.boardTop && Math.abs(measure.boardTop.board - measure.boardTop.menu) > BOARD_TOLERANCE) {
+    found.push({ check: 'board-top', block: 'Рабочая область', detail: `панель ${Math.round(measure.boardTop.board)}, меню ${Math.round(measure.boardTop.menu)}` });
+  }
 
   for (const row of measure.rows) {
     const bottoms = row.columns.map(({ bottom }) => bottom);
@@ -350,6 +359,9 @@ export const INTERACTIONS = [
   { name: 'page-main', steps: [{ click: 'a.side-nav__link[data-page="voc"]' }], keeps: [] },
 ];
 
+/* Панель рабочей области стоит на месте: полпикселя — округление раскладки */
+const BOARD_TOLERANCE = 0.5;
+
 /* Сдвиг нажатого контрола в пределах допуска — округление раскладки, не прыжок */
 const SCROLL_TOLERANCE = 2;
 
@@ -366,5 +378,37 @@ export function updateFindings(record) {
   if (record.shift !== null && Math.abs(record.shift) > SCROLL_TOLERANCE) {
     found.push({ check: 'update-scroll', block: record.name, detail: `сдвиг ${Math.round(record.shift)} px` });
   }
+  if (record.boardShift === null) found.push({ check: 'missing', block: record.name, detail: 'нет панели рабочей области' });
+  else if (record.boardShift > BOARD_TOLERANCE) found.push({ check: 'board-shift', block: record.name, detail: `сдвиг ${record.boardShift.toFixed(1)} px` });
   return found;
+}
+
+/**
+ * Боковое меню во время перехода: каждый видимый текст держит одно число строк и одну ширину на всех кадрах —
+ * он свёрстан под итоговую ширину меню, а не переносится заново. Без изменения ширины меню кадры ничего не доказывают
+ */
+export function navReflowFindings({ phase, frames }) {
+  const block = `Боковое меню: ${phase === 'open' ? 'раскрытие' : 'сворачивание'}`;
+  if (new Set(frames.map(({ navWidth }) => navWidth)).size < 3) return [{ check: 'missing', block, detail: 'ширина меню не менялась по кадрам — переход не записан' }];
+  const seen = new Map();
+  for (const { texts } of frames) {
+    for (const text of texts) {
+      if (text.hidden) continue;
+      const shape = `${text.lines}/${text.width}`;
+      seen.set(text.key, (seen.get(text.key) ?? new Set()).add(shape));
+    }
+  }
+  return [...seen].filter(([, shapes]) => shapes.size > 1)
+    .map(([key, shapes]) => ({ check: 'nav-reflow', block, detail: `${key}: строки/ширина ${[...shapes].join(', ')}` }));
+}
+
+/* Полпикселя — округление раскладки; без укорочения страницы запись ничего не доказывает */
+const NAV_SHIFT_TOLERANCE = 0.5;
+
+/** Верх липкого меню на кадрах после действия, укоротившего страницу у её низа: `shrink` — на сколько стала ниже `.app`. */
+export function navShiftFindings({ shrink, tops }) {
+  const block = 'Боковое меню: страница стала короче';
+  if (!(shrink > 1) || !tops.length) return [{ check: 'missing', block, detail: `страница не укоротилась (${Math.round(shrink)} px) — сдвиг не проверен` }];
+  const shift = Math.max(...tops) - Math.min(...tops);
+  return shift > NAV_SHIFT_TOLERANCE ? [{ check: 'nav-shift', block, detail: `верх меню сдвинулся на ${shift.toFixed(1)} px при укорочении на ${Math.round(shrink)} px` }] : [];
 }

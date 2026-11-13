@@ -72,6 +72,14 @@ test('J-44 кнопка копирования показывает итог и 
   assert.equal(icon.getAttribute('aria-label'), COPY_FAILED);
 });
 
+test('J-44 видимая подпись кнопки копирования — начало доступного имени (label-in-name)', () => {
+  const base = { label: 'Скопировать ссылку на срез', iconName: 'link', className: 'x', text: () => 'x' };
+  const item = copyButton({ ...base, caption: 'Скопировать ссылку' });
+  const button = item.querySelector('.x');
+  assert.ok(button.getAttribute('aria-label').startsWith(item.querySelector('.copy-button__caption').textContent));
+  assert.throws(() => copyButton({ ...base, caption: 'Ссылка' }), /label-in-name/);
+});
+
 test('J-44 отзыв копируется с контекстом строки: цитата, признаки через « · », экспертиза отдельно', () => {
   const row = {
     date: '2026-05-21', segment: 'ММБ', role: 'Бухгалтер', products: ['Платежи'], triggers: ['Отправка платежа'],

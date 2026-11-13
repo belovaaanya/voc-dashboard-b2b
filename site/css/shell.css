@@ -74,7 +74,7 @@ body::before {
   grid-template-columns: var(--nav-current, var(--nav-width)) minmax(0, 1fr);
   gap: var(--nav-gap);
   align-items: start;
-  /* «Г» из меню и строки действий сужается и расширяется вместе с меню, панель подстраивается — без скачка */
+  /* Меню сужается и расширяется плавно, панель подстраивается — без скачка */
   transition: grid-template-columns var(--motion-base) var(--ease-standard);
 }
 
@@ -96,15 +96,18 @@ body::before {
   display: flex;
   min-width: 0;
   height: calc(100vh - 2 * var(--space-10));
+  /* Липкость ограничена низом .app, а он поднимается под удержанием высоты (page-height.js): поле снимает границу; проверка nav-shift */
+  margin-block-end: -100vh;
   flex-direction: column;
   gap: var(--space-6);
   padding: var(--nav-padding);
-  /* Макет дизайнера 11.11: меню — не карточка, а левая сторона «Г» на фоне страницы вместе со строкой действий над
-     панелью рабочей области; своей поверхности у него нет, выделена только панель с данными */
+  /* Макет дизайнера 11.11: меню — не карточка, а колонка на фоне страницы рядом с панелью рабочей области;
+     своей поверхности у него нет, выделена только панель с данными */
 }
 
 .side-nav__brand {
   display: flex;
+  overflow: clip;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
@@ -139,8 +142,14 @@ body::before {
 
 .side-nav__link {
   width: 100%;
+  overflow: clip;
   padding-block: var(--space-2);
   padding-inline: var(--nav-item-inset) var(--space-3);
+}
+
+/* Текст меню свёрстан под ширину развёрнутого: растущая колонка открывает его краем, без переноса на каждом кадре */
+.side-nav__label {
+  white-space: nowrap;
 }
 
 .side-nav__link:hover {
@@ -209,6 +218,7 @@ body::before {
 
 .side-nav__data {
   display: flex;
+  overflow: clip;
   gap: var(--space-3);
   padding: var(--space-3);
   border: var(--hairline) solid var(--color-card-border);
@@ -224,7 +234,8 @@ body::before {
 
 .side-nav__data-body {
   display: flex;
-  min-width: 0;
+  flex: none;
+  width: calc(var(--nav-width) - 2 * var(--nav-padding) - 2 * var(--space-3) - 2 * var(--hairline));
   flex-direction: column;
   gap: var(--space-1);
 }
@@ -262,7 +273,7 @@ body::before {
 }
 
 /*
-  Рабочая область (макет дизайнера 11.11): над панелью — строка действий, сама панель несёт шапку и страницу.
+  Рабочая область: панель несёт шапку и страницу, её верх — на уровне верха меню (строки действий над ней нет).
   Панель — поверхность, а не стекло: backdrop-filter сделал бы её контейнером для position: fixed, и развёрнутая
   карточка и подсказки встали бы от её края, а не от окна
 */
@@ -270,20 +281,6 @@ body::before {
   display: flex;
   min-width: 0;
   flex-direction: column;
-}
-
-.workspace-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  min-height: var(--workspace-toolbar-height);
-  margin-block-end: var(--space-4);
-  padding-inline: var(--workspace-pad);
-}
-
-.workspace-toolbar:empty {
-  visibility: hidden;
 }
 
 .workspace > .page {
@@ -927,18 +924,6 @@ body::before {
 .shell-head__action {
   position: relative;
   display: inline-flex;
-}
-
-/* Ссылка на срез — первая из действий у правого края строки шапки; загрузка и тема идут за ней вплотную */
-.shell-head__bar > .shell-head__link {
-  flex-shrink: 0;
-  margin-inline-start: auto;
-}
-
-/* Специфичность выше правила `.shell-head__bar > .data-import__item` ниже: иначе свободное место делилось бы пополам */
-.shell-head__bar > .shell-head__link ~ .data-import__item,
-.shell-head__bar > .shell-head__link ~ .theme-toggle {
-  margin-inline-start: 0;
 }
 
 .shell-head__action[hidden] {

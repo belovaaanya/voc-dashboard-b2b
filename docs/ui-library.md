@@ -57,7 +57,7 @@
 | выбранная дата, событие, антидрайвер, дни с крестиком | `focusChip`, `detailEventChip`, `driverChip`; любой другой чип выбора — `selectionChip({ caption, value, label, title?, action?, onClear })`, подсказка по умолчанию — `label` (`J-46`) | `js/components/focus-chip.js`, `detail-event-chip.js`, `driver-chip.js` | `focus-chip.css` |
 | порции списка: «Показать ещё» / «Скрыть» | `pagingButtons` (фокус на новый узел; клавиатура прокручивает к нему, указатель — нет; `J-182`) | `js/components/paging.js` | `paging.css` |
 | спрятать и вернуть боковую колонку (календарь событий, лента отзывов) | `sideToggle({ label, controls, isHidden, onToggle, host, panel, hostClass, around })`: с `host` и `panel` сама ставит `side-toggle-host--collapsed` (и `hostClass` блока) и прячет колонку, `around` оборачивает переключение; круг со стрелкой в правом верхнем углу контейнера в обоих видах, одна стрелка поворачивается (вправо — спрятать, влево — вернуть); свёрнутая колонка — полоса у правого края с подписью под кругом; линию раздела не пересекает; зона нажатия не меньше `--space-8`, `aria-expanded`; геометрию проверяют `toggle-*` в `visual_audit` | `js/components/side-toggle.js` | `side-toggle.css` |
-| скопировать ссылку или текст | `copyButton` (текстом или иконкой, итог в live-region, `J-44`) | `js/components/copy-button.js` | `copy-button.css` |
+| скопировать ссылку или текст | `copyButton` (текстом, иконкой или иконкой с видимой подписью `caption` — пункт меню «Скопировать ссылку»; итог в live-region, `J-44`) | `js/components/copy-button.js` | `copy-button.css` |
 | кнопка-иконка действия карточки | слот `actions` шапки (`{ id, label, icon, onClick }`) | `js/shell/block.js` | `shell.css` `.card__action` |
 
 ### Индикаторы
