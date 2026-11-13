@@ -38,13 +38,13 @@ test('ревью 13.11: название графика не повторяет 
   assert.match(readableText(tools.querySelector('.chart-legend__count')), /^Оценки: /);
   assert.equal(block.element.querySelector('.chart-legend .chart-legend__lead'), null, 'в строке легенды его больше нет');
   assert.equal(readableText(block.element.querySelector('.chart-timeline__caption')), 'Вся история', 'даты — в периоде шапки группы, не над полосой');
-  assert.equal(block.element.querySelector('.chart-timeline__reset').hidden, true, 'общий период — возвращать нечего');
+  assert.equal(block.element.querySelector('.chart-timeline__reset').disabled, true, 'общий период — возвращать нечего');
 
   /* Развёрнутая карточка — слой поверх страницы; слой в fake DOM не нужен, проверяется только шапка */
   const expanded = { ...block, isExpanded: () => true, setExpanded() {} };
   renderDynamics(expanded, context({ local: true, shared: true }));
   assert.doesNotMatch(block.element.querySelector('.card__title').attributes.class, /visually-hidden/, 'развёрнутая карточка называет себя');
-  assert.equal(block.element.querySelector('.chart-timeline__reset').hidden, false);
+  assert.equal(block.element.querySelector('.chart-timeline__reset').disabled, false);
   assert.ok(block.element.querySelector('.card__tools').querySelector('.card__period'), 'шапка группы закрыта слоем — период подписан в своей шапке');
 });
 

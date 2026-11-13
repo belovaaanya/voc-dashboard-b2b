@@ -46,9 +46,12 @@ export function eventType(event) {
     const duration = formatCompactDuration(event.duration_seconds);
     return { label: duration ? `Авария ${duration}` : 'Авария', color: 'accident' };
   }
-  if (event.kind === ROLLOUT_EVENT) return { label: 'Раскатка', color: 'neutral' };
+  if (event.kind === ROLLOUT_EVENT) {
+    const channel = event.channel ?? event.shownChannel;
+    return { label: channel ? `Раскатка ${channel}` : 'Раскатка', color: 'neutral' };
+  }
   if (event.kind === NEW_SLICE_EVENT) return { label: 'Новый срез', color: PURPLE };
-  if (event.kind === DATA_LOSS_EVENT) return { label: event.streak > 1 ? `Пропажа данных ${event.streak}\u00a0дн` : 'Пропажа данных', color: DATA_TONE };
+  if (event.kind === DATA_LOSS_EVENT) return { label: event.streak > 1 ? `Провал оценок ${event.streak}\u00a0дн` : 'Провал оценок', color: DATA_TONE };
   if (event.kind === RELEASE_EVENT) {
     if (event.status === 'missing') return { label: 'Релиз без оценок', color: DATA_TONE };
     if (event.status === 'late') return { label: `Релиз: оценки через ${event.lag}\u00a0дн`, color: DATA_TONE };
@@ -165,7 +168,8 @@ const isRelease = (item) => Boolean(String(item.app_version ?? '').trim());
 export function channelEvents(reference, { channel, period }) {
   const inScope = (item) => (item.channel === null || item.channel === channel) && item.date >= period.from && item.date <= period.to;
   const rollouts = (reference?.rollouts ?? []).filter((item) => inScope(item) && !isRelease(item)).map((item) => ({
-    kind: ROLLOUT_EVENT, date: item.date, from: item.date, days: [item.date], channel: item.channel,
+    /* `shownChannel` — канал ленты: раскатка «на все каналы» подписана им, как чип («Раскатка НИБ») */
+    kind: ROLLOUT_EVENT, date: item.date, from: item.date, days: [item.date], channel: item.channel, shownChannel: channel ?? null,
     users: item.users, feature: item.feature ?? null, tone: NEUTRAL, severity: null,
     app_version: item.app_version ?? null, os: item.os ?? null,
   }));

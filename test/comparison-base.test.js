@@ -98,7 +98,7 @@ test('CMP-4 кнопка таймлайна называет действие: �
   const button = timeline.node.querySelector('.chart-timeline__reset');
   assert.equal(button.getAttribute('aria-label'), 'Вернуть общий период');
   assert.equal(button.title, 'Вернуть общий период');
-  assert.equal(button.hidden, false);
+  assert.equal(button.disabled, false);
   const shared = chartTimeline({ rows: [], periodControl: { local: false }, select() { throw new Error('select must not run'); } });
-  assert.equal(shared.node.querySelector('.chart-timeline__reset').hidden, true, 'общий период — возвращать нечего');
+  assert.equal(shared.node.querySelector('.chart-timeline__reset').disabled, true, 'общий период — возвращать нечего');
 });

@@ -64,21 +64,33 @@ function releaseLag() {
   J-138: у каждого типа — пояснение, что считается событием. J-143: пояснения — не в чипах, а в окне по значку «i» у
   заголовка блока, у каждого типа — его цветные метки из ленты (`tags`)
 */
+/*
+  Ревью 13.11: чипы и окно «Типы событий» — двумя группами: сначала то, что считается из оценок (снижение VOC,
+  провал числа оценок, инцидент, новый срез), потом внешние события из листов (авария, релизы, раскатки).
+  «Критическое снижение» → «Крит. снижение VOC», «Пропажа данных» → «Провал оценок»; раскатка подписана каналом
+*/
+export const KIND_GROUPS = [{ value: 'ratings', label: 'По оценкам' }, { value: 'external', label: 'Внешние события' }];
+
+/** Подпись типа: у раскатки — с каналом («Раскатка НИБ»), остальные — как в `KINDS`. */
+export function kindLabel({ label, channelLabel }, channel) {
+  return channelLabel && channel ? `${label} ${channel}` : label;
+}
+
 export const KINDS = [
-  { value: ANOMALY_EVENT, label: 'Критическое снижение', tags: [{ label: 'Снижение VOC ниже плана', color: 'negative' }, { label: 'Снижение VOC', color: 'orange' }],
+  { value: ANOMALY_EVENT, group: 'ratings', label: 'Крит. снижение VOC', tags: [{ label: 'Снижение VOC ниже плана', color: 'negative' }, { label: 'Снижение VOC', color: 'orange' }],
     hint: 'VOC разреза за день ниже средней за 10 прошлых рабочих дней на 0,1 и больше; выходной — против 10 прошлых календарных дней. Падение не случайно: вероятность меньше 1 %. Разрез — от 100 оценок за период' },
-  { value: DATA_LOSS_EVENT, label: 'Пропажа данных', tags: [{ label: 'Пропажа данных', color: 'data-loss' }],
+  { value: DATA_LOSS_EVENT, group: 'ratings', label: 'Провал оценок', tags: [{ label: 'Провал оценок', color: 'data-loss' }],
     hint: 'Оценок разреза за день нет или в 3 раза меньше обычного. Обычное — средняя за 10 прошлых дней того же типа: будни против будней, выходные и праздники против выходных; от 5 оценок в день. Падение не случайно: вероятность меньше 1 %' },
-  { value: INCIDENT_EVENT, label: 'Авария', tags: [{ label: 'Авария', color: 'negative' }],
-    hint: 'Сбой из листа аварий: начало, конец и доля затронутых пользователей. Ни с чем не сравнивается. Показываются аварии всех каналов: авария соседнего тоже может сдвинуть VOC' },
-  { value: RELEASE_EVENT, label: 'Релизы АБМ', tags: [{ label: 'Релиз АБМ', color: 'neutral' }, { label: 'Релиз без оценок', color: 'data-loss' }, { label: 'Релиз: оценки через 5\u00a0дн', color: 'data-loss' }],
-    hint: `Дата релиза версии из листа раскаток против дня первых оценок по ней. Сигнал — оценок нет через ${releaseLag()} или они пришли позже. Версия без строки в листе — релиз, только если она новее уже встречавшихся на своей ОС` },
-  { value: ROLLOUT_EVENT, label: 'Раскатка', tags: [{ label: 'Раскатка', color: 'neutral' }],
-    hint: 'Выпуск фичи из листа раскаток (строка без версии приложения): дата, название, число пинов. Ни с чем не сравнивается' },
-  { value: SUSTAINED_EVENT, label: 'Инцидент', tags: [{ label: 'Инцидент 3\u00a0дн', color: 'negative' }],
+  { value: SUSTAINED_EVENT, group: 'ratings', label: 'Инцидент', tags: [{ label: 'Инцидент 3\u00a0дн', color: 'negative' }],
     hint: 'Триггер из топ-15 по оценкам за всю выгрузку канала: VOC за день ниже нижней границы плана больше чем на 0,05 три рабочих дня подряд и дольше' },
-  { value: NEW_SLICE_EVENT, label: 'Новый срез', tags: [{ label: 'Новый срез', color: 'purple' }],
+  { value: NEW_SLICE_EVENT, group: 'ratings', label: 'Новый срез', tags: [{ label: 'Новый срез', color: 'purple' }],
     hint: `Триггер, роль, сегмент или продукт, которых раньше не было, и по ним пошёл поток: за день от ${formatRatings(NEW_SLICE_MIN_DAILY)}. Дата — первый такой день. Единичные оценки и заглушки («Без сопоставления» и др.) не считаются` },
+  { value: INCIDENT_EVENT, group: 'external', label: 'Авария', tags: [{ label: 'Авария', color: 'negative' }],
+    hint: 'Сбой из листа аварий: начало, конец и доля затронутых пользователей. Ни с чем не сравнивается. Показываются аварии всех каналов: авария соседнего тоже может сдвинуть VOC' },
+  { value: RELEASE_EVENT, group: 'external', label: 'Релизы АБМ', tags: [{ label: 'Релиз АБМ', color: 'neutral' }, { label: 'Релиз без оценок', color: 'data-loss' }, { label: 'Релиз: оценки через 5\u00a0дн', color: 'data-loss' }],
+    hint: `Дата релиза версии из листа раскаток против дня первых оценок по ней. Сигнал — оценок нет через ${releaseLag()} или они пришли позже. Версия без строки в листе — релиз, только если она новее уже встречавшихся на своей ОС` },
+  { value: ROLLOUT_EVENT, group: 'external', label: 'Раскатка', channelLabel: true, tags: [{ label: 'Раскатка', color: 'neutral' }],
+    hint: 'Выпуск фичи из листа раскаток (строка без версии приложения): дата, название, число пинов. Ни с чем не сравнивается' },
 ];
 
 const NEW_SLICE_CAPTION = { trigger: 'Новый триггер', role: 'Новая роль', segment: 'Новый сегмент', product: 'Новый продукт' };
@@ -238,7 +250,7 @@ export function eventText(event, context) {
   J-143: значок «i» у заголовка — окно «Типы событий»: у каждого типа его метки цветом, как в ленте, и коротко —
   что считается событием. Окно — общий popover каркаса: Escape и клик вне закрывают
 */
-function kindsHelp() {
+function kindsHelp(channel) {
   const item = element('span', 'insight-help');
   const trigger = element('button', 'insight-help__trigger');
   trigger.type = 'button';
@@ -249,14 +261,19 @@ function kindsHelp() {
   panel.id = 'insight-kinds-help';
   panel.setAttribute('aria-label', 'Типы событий');
   panel.append(element('h2', 'control-popover__title', 'Типы событий'));
-  const list = element('dl', 'insight-help__list');
-  for (const { label, hint, tags } of KINDS) {
-    const term = element('dt', 'insight-help__term');
-    term.append(...tags.map(({ label: text, color }) => tag(text, color)));
-    term.setAttribute('aria-label', label);
-    list.append(term, element('dd', 'insight-help__text', hint));
+  for (const group of KIND_GROUPS) {
+    panel.append(element('h3', 'insight-help__group', group.label));
+    const list = element('dl', 'insight-help__list');
+    for (const kind of KINDS.filter((item) => item.group === group.value)) {
+      const label = kindLabel(kind, channel);
+      const term = element('dt', 'insight-help__term');
+      /* Метка раскатки в ленте — с каналом, как чип */
+      term.append(...kind.tags.map(({ label: text, color }) => tag(kind.channelLabel ? label : text, color)));
+      term.setAttribute('aria-label', label);
+      list.append(term, element('dd', 'insight-help__text', kind.hint));
+    }
+    panel.append(list);
   }
-  panel.append(list);
   item.append(trigger, panel);
   bindPopover(item, trigger, panel);
   return item;
@@ -267,7 +284,21 @@ function kindChips(block, context, counts) {
   const group = element('div', 'insight-kinds');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', 'Типы событий');
-  for (const { value, label } of KINDS) {
+  /* Две группы — строкой каждая, с подписью: из оценок и внешние события */
+  const rows = new Map(KIND_GROUPS.map(({ value, label }) => {
+    const row = element('div', 'insight-kinds__group');
+    const caption = element('span', 'insight-kinds__caption', label);
+    /* Имя группы — её видимая подпись: screen reader читает его один раз */
+    caption.id = `insight-kinds-${value}`;
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-labelledby', caption.id);
+    row.append(caption);
+    group.append(row);
+    return [value, row];
+  }));
+  for (const kind of KINDS) {
+    const { value } = kind;
+    const label = kindLabel(kind, context.state.channel);
     const pressed = chosen.has(value);
     const count = counts.get(value) ?? 0;
     const chip = element('button', 'insight-kind');
@@ -292,7 +323,7 @@ function kindChips(block, context, counts) {
       const again = block.element.querySelector(`.insight-kind[data-kind="${value}"]`);
       (again && !again.disabled ? again : [...block.element.querySelectorAll('.insight-kind')].find((node) => !node.disabled))?.focus?.();
     });
-    group.append(chip);
+    rows.get(kind.group).append(chip);
   }
   return group;
 }
@@ -485,7 +516,7 @@ export function renderInsights(block, context) {
   /* Ввод перестраивает только список: поле поиска не теряет фокус и курсор */
   const listHost = element('div', 'insights__results');
   /* Тип события — по правилу, без комментария агента: пометки «Сделано с AI» в календаре нет (R-43, D-33) */
-  block.setHead({ help: kindsHelp(), controls: context.state.days?.length ? daysChip(context) : focus ? focusChip(context) : null });
+  block.setHead({ help: kindsHelp(context.state.channel), controls: context.state.days?.length ? daysChip(context) : focus ? focusChip(context) : null });
   let status = feedStatus.get(block);
   if (!status) {
     status = element('span', 'visually-hidden');
