@@ -7,7 +7,14 @@ import assert from 'node:assert/strict';
 import { FakeElement } from './fake-dom.js';
 import { startDashboard } from './helpers/dashboard-harness.js';
 
-const { document, go, search, settle } = await startDashboard();
+/* Фикстура мала для снижений VOC: события календаря — синтетические авария и раскатка канала */
+const { document, go, search, settle } = await startDashboard({
+  reference: (reference) => ({
+    ...reference,
+    incidents: [{ channel: 'АБМ', date: '2026-04-07', effect: 0.12, product: 'Платежи', description: 'Сбой отправки' }],
+    rollouts: [{ channel: 'АБМ', date: '2026-04-09', users: 110, feature: 'Новая форма' }],
+  }),
+});
 
 const BLOCKS = {
   'voc-channel': 'card--metric-big',
@@ -75,22 +82,36 @@ const keepsAll = (kept, ids, action) => {
   assert.deepEqual(lost, [], `${action}: блоки, чьи входы не менялись, пересоздали содержимое`);
 };
 
-/* Выбор события календаря и дня графика пишет в состояние `focus` (и `detailEvent`): в фикстуре нет событий, поэтому дата приходит по URL */
 const BASE = '?channel=АБМ&preset=month&from=2026-04-01&to=2026-04-12';
+/* Выбор события пишет `focus` и `detailEvent`: от даты зависят только блоки группы аналитики (J-49) */
+const DATE_FREE = [...METRICS, 'summary', 'verbatim-cards'];
 
-test('выбранная дата: блоки, не зависящие от неё, остаются теми же узлами, скелетов нет', PENDING, async () => {
-  const { loading, kept } = await act(() => go(`${BASE}&focus=2026-04-08`));
-  assert.deepEqual(loading, [], 'скелет загрузки на выбор даты');
-  keepsAll(kept, [...METRICS, 'summary', 'verbatim-cards'], 'выбор даты');
+test('событие календаря: блоки, не зависящие от даты, остаются теми же узлами, скелетов нет', PENDING, async () => {
+  const { loading, dimmed: faded, kept } = await act(click('.insight-row'));
+  assert.ok(search().includes('focus='), 'клик выбрал событие');
+  assert.deepEqual(loading, [], 'скелет загрузки на выбор события');
+  assert.deepEqual(faded, [], 'содержимое карточек приглушилось и проявилось заново');
+  keepsAll(kept, DATE_FREE, 'выбор события календаря');
 });
 
-test('снятие даты чипом — тот же путь, что клик в календаре: на месте', PENDING, async () => {
+test('повторный клик по событию снимает выбор на месте', PENDING, async () => {
+  const { loading, kept } = await act(click('.insight-row[aria-pressed="true"]'));
+  assert.ok(!search().includes('focus='), 'клик снял событие');
+  assert.deepEqual(loading, []);
+  keepsAll(kept, DATE_FREE, 'снятие события календаря');
+});
+
+test('дата по URL и снятие её чипом: на месте', PENDING, async () => {
+  const there = await act(() => go(`${BASE}&focus=2026-04-08`));
+  assert.deepEqual(there.loading, [], 'скелет загрузки на выбор даты');
+  keepsAll(there.kept, DATE_FREE, 'выбор даты');
   const { loading, kept } = await act(click('.focus-chip'));
   assert.deepEqual(loading, []);
-  keepsAll(kept, [...METRICS, 'summary', 'verbatim-cards'], 'снятие даты');
+  keepsAll(kept, DATE_FREE, 'снятие даты');
 });
 
 test('антидрайвер в heatmap: меняются только он и «Топ проблем» (J-128)', PENDING, async () => {
+  await act(() => go(BASE));
   const { loading, dimmed: faded, kept } = await act(click('.heatmap-cell', 2));
   assert.deepEqual(loading, []);
   assert.deepEqual(faded, [], 'содержимое карточек приглушилось и проявилось заново');

@@ -7,7 +7,7 @@ import { FakeElement, installFakeDocument } from '../fake-dom.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SITE = path.join(ROOT, 'site');
 
-function installBrowser() {
+function installBrowser({ reference = (value) => value } = {}) {
   const document = installFakeDocument();
   const hosts = {};
   const host = (id, parent = document.body) => {
@@ -78,7 +78,8 @@ function installBrowser() {
     /* Только фикстура; LLM-шлюза нет — «Главный вывод» расчётный */
     fetch: async (url) => {
       const text = String(url).startsWith('data/') ? null : await readFile(path.join(SITE, String(url)), 'utf8').catch(() => null);
-      return { ok: text !== null, status: text === null ? 404 : 200, json: async () => JSON.parse(text) };
+      const parse = () => (/\/reference\./.test(String(url)) ? reference(JSON.parse(text)) : JSON.parse(text));
+      return { ok: text !== null, status: text === null ? 404 : 200, json: async () => parse() };
     },
   });
   const go = (query) => {
@@ -90,9 +91,9 @@ function installBrowser() {
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 1));
 
-/** Запускает main.js; `settle` ждёт, пока не останется скелетов отложенных блоков. */
-export async function startDashboard() {
-  const browser = installBrowser();
+/** Запускает main.js; `reference` правит справочник фикстуры, `settle` ждёт, пока не останется скелетов отложенных блоков. */
+export async function startDashboard(options) {
+  const browser = installBrowser(options);
   const { document } = browser;
   const pending = () => document.body.querySelectorAll('.state--loading').length > 0 || !document.body.querySelector('.card');
   const settle = async () => {
