@@ -1,8 +1,4 @@
-/**
- * Правила исходников одной таблицей — docs/architecture.md#правила-исходников.
- * Новое правило — одна строка RULES: образцы нарушения и корректного кода обязательны,
- * исключения — только с причиной и только пока исключённое ещё нарушает (список не растёт молча).
- */
+/* Правила исходников одной таблицей — docs/architecture.md#правила-исходников */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -66,7 +62,7 @@ const RULES = [
   {
     id: 'llm-provider',
     doc: 'docs/blocks-conclusion.md#llm',
-    files: ['tools/**/*.{py,mjs,js}', 'app/**/*.{py,mjs,js}'],
+    files: ['tools/**/*.{py,mjs,js}', 'app/**/*.{py,mjs,js}', 'site/js/**/*.js'],
     text: 'raw',
     forbidden: /anthropic|claude/i,
     allow: { 'tools/test_local_start.py': [1, 'проверяет, что провайдера нет в коде запуска'] },

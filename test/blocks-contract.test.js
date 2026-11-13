@@ -128,11 +128,12 @@ function arithmeticOffences(source) {
   const { code, bare } = splitSource(source);
   const checks = [
     ['обращение к mark', bare, /\.mark\b|\?\.\s*mark\b/],
-    /* Колбэк метода массива, цикл и разбор переменной; параметр функции вывода (`distributionRow({ mark })`) — не расчёт */
-    ['деструктуризация mark', bare, /\.\w+\(\s*\(\s*(?:\w+\s*,\s*)?\{[^{}]*\bmark\b|for\s*\(\s*(?:const|let|var)\s*\{[^{}]*\bmark\b[^{}]*\}\s*of\b|\{[^{}]*\bmark\b[^{}]*\}\s*=\s*[\w$.]+\s*[;,)\n]/],
+    /* Колбэк метода массива, цикл, объявление; параметр функции вывода (`distributionRow({ mark } = DEFAULTS)`) — не расчёт */
+    ['деструктуризация mark', bare, /\.\w+\(\s*\(\s*(?:\w+\s*,\s*)?\{[^{}]*\bmark\b|for\s*\(\s*(?:const|let|var)\s*\{[^{}]*\bmark\b[^{}]*\}\s*of\b|\b(?:const|let|var)\s*\{[^{}]*\bmark\b[^{}]*\}\s*=/],
     ['mark по ключу', code, /\[\s*(['"`])mark\1\s*\]/],
     ['деление на длину среза', bare, /\/\s*\w*([Rr]atings|rows|slice)\.length/],
-    ['формула урона', bare, /negativeShare\s*\*|\*\s*(?:[\w$]+\??\.)*negativeShare\b|\bgap\s*\*|\*\s*(?:[\w$]+\??\.)*gap\b/],
+    /* Урон — доля негатива на разрыв: `i * gap` раскладки не расчёт */
+    ['формула урона', bare, /negativeShare\s*\*|\*\s*(?:[\w$]+\??\.)*negativeShare\b|[sS]hare\s*\*\s*(?:[\w$]+\??\.)*gap\b|\bgap\s*\*\s*(?:[\w$]+\??\.)*\w*[sS]hare\b/],
   ];
   return checks.filter(([, text, pattern]) => pattern.test(text)).map(([name]) => name);
 }
@@ -169,6 +170,9 @@ test('AC-26/AC-27 positive control: нарушающий исходник обя
     ['return share * base?.gap;', 'формула урона'],
     ['const low = slice.filter(({ mark }) => mark <= 4).length;', 'деструктуризация mark'],
     ['const { mark } = item;', 'деструктуризация mark'],
+    ['const { mark } = rows[0];', 'деструктуризация mark'],
+    ['const { mark } = item?.rating;', 'деструктуризация mark'],
+    ['let { mark, count } = get();', 'деструктуризация mark'],
     ['const value = row?.mark;', 'обращение к mark'],
   ]) assert.deepEqual(arithmeticOffences(sample), [offence], sample);
 });
@@ -183,6 +187,8 @@ test('AC-26/AC-27 negative control: вызовы ядра, текст и ком�
     'const marks = distributionForDisplay(slice); const markLabel = labelOf(marks);',
     'function distributionRow({ mark, count, share }) { return `${mark}★`; }',
     'panel.append(mark, body);',
+    'function legendRow({ mark, label } = DEFAULTS) { return label; }',
+    'const x = index * gap; const width = columns * gap + padding;',
   ].join('\n');
   assert.deepEqual(formattingOffences(clean), []);
   assert.deepEqual(arithmeticOffences(clean), []);

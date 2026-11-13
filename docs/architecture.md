@@ -86,7 +86,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | --- | --- | --- |
 | `html-sink` | `innerHTML`, `outerHTML`, `insertAdjacentHTML` в `site/js/` | в DOM попадает текст клиентов: только `textContent` и `element()` |
 | `no-eval` | `eval`, `new Function` в `site/js/` и `tools/` | код из строки обходит проверки и guard'ы слоёв |
-| `llm-provider` | `anthropic`, `claude` в `tools/` и `app/` | LLM — внутренний шлюз банка ([blocks-conclusion — LLM](blocks-conclusion.md#llm)) |
+| `llm-provider` | `anthropic`, `claude` в `tools/`, `app/` и `site/js/` | LLM — внутренний шлюз банка ([blocks-conclusion — LLM](blocks-conclusion.md#llm)) |
 | `colour-literal-css` | hex, `rgb()`, `hsl()` и другие цвета литералом в стилях вне `tokens.css` | только токены ([visual-style §10](visual-style.md#10-чек-лист-перед-сдачей)) |
 | `colour-literal-js` | то же в `site/js/` | то же |
 | `raw-px` | `px` литералом в отступах и скруглениях вне `tokens.css`, включая стили страниц | шаг и радиусы — токены ([ui-system](ui-system.md#1-базовые-значения)) |
@@ -99,7 +99,9 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 Модульный `let` в `blocks/` — только память интерфейса, которой нет места в
 ссылке: она живёт до закрытия страницы и не меняет срез. Каждый такой `let`
 записан здесь; `blocks-module-let` в `test/rules.test.js` падает и на
-незаписанный `let`, и на строку, у которой `let` уже нет.
+незаписанный `let`, и на строку, у которой `let` уже нет. Проверяются объявления `let` и `var`
+с начала строки, включая `export`, списки и деструктуризацию; изменяемый
+объект в модульном `const` правило не видит.
 
 | Модуль | `let` | Что помнит |
 | --- | --- | --- |
@@ -132,7 +134,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 ### Новый блок
 
 `node tools/new_block.mjs <id> [--title "Название"] [--host <колонка>]` создаёт
-`site/js/blocks/<id>.js` с `render(block, context)`, `site/css/blocks/<id>.css`
+`site/js/blocks/<id>.js` с `render<Id>(block, context)`, `site/css/blocks/<id>.css`
 и `<link>` на него в `index.html`, `docs/blocks-<id>.md`, `test/<id>.test.js`,
 строку реестра `BLOCKS` с импортом в `main.js` и её строку в
 [«Блоках реестра»](ui-shell.md#блоки-реестра). Колонка по умолчанию —
