@@ -8,10 +8,10 @@ export function stateText(kind, text) {
   return element('p', `state__${kind}`, bindShortWords(text));
 }
 
-/** `quiet` — тихая строка в малом месте (портрет роли, вывод, график): подпись третьего уровня без отступов абзаца. */
+/** `quiet` — тихая подпись в малом месте (портрет роли, график): без отступов абзаца и без role=status — это не событие. */
 export function statusPanel(className, { title, detail = null, action = null, extra = [], quiet = false }) {
   const panel = element('div', quiet ? `${className} state--quiet` : className);
-  panel.setAttribute('role', 'status');
+  if (!quiet) panel.setAttribute('role', 'status');
   panel.append(stateText('title', title));
   if (detail) panel.append(stateText('detail', detail));
   if (action) {

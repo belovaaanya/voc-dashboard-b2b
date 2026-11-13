@@ -33,7 +33,7 @@ import { planFor } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { pagingButtons } from '../components/paging.js';
-import { hScroll, markEdges, rememberScroll } from '../components/h-scroll.js';
+import { hScroll, rememberScroll } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
 import { heatCell } from '../components/heat-cell.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
@@ -132,7 +132,7 @@ function applyTitleWidth(view, resizer, width, frameWidth) {
 }
 
 /* Ручка — separator с клавишами: стрелки меняют ширину, Home и двойной клик возвращают ширину по названиям, End — наибольшую */
-function titleResizer(view, frame, onResize) {
+function titleResizer(view, frame) {
   const resizer = element('div', 'heatmap-resizer');
   resizer.setAttribute('role', 'separator');
   resizer.setAttribute('aria-orientation', 'vertical');
@@ -157,7 +157,6 @@ function titleResizer(view, frame, onResize) {
   const set = (width) => {
     titleWidth = width === null ? null : clampTitleWidth(width, frameWidth());
     fit();
-    onResize();
   };
   resizer.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
@@ -501,7 +500,7 @@ function heatmapBody(context, { heatmap, calibration }, columnPlans, overlay) {
   return body;
 }
 
-/* J-68: прокрутка — общий `hScroll`; края пересчитываются и при смене ширины колонки названий, затухание — наложением (antidrivers.css) */
+/* J-68: прокрутка — общий `hScroll`; края следят за шириной таблицы сам `hScroll`, затухание — наложением (antidrivers.css) */
 function heatmapScroll(table, tooltip) {
   const scroll = hScroll(table, { className: 'heatmap-scroll', fade: 'none' });
   /* Фокус на скрытой колонке прокручивает карту к ней: подсказка переезжает к ячейке, а гаснет только без фокуса */
@@ -518,10 +517,7 @@ function heatmapScroll(table, tooltip) {
   размера. Наблюдатель отключается, когда перерисовка унесла карту со страницы
 */
 function fitAfterPaint(scroll, resizer) {
-  const refit = () => {
-    resizer.fit();
-    markEdges(scroll);
-  };
+  const refit = () => resizer.fit();
   globalThis.requestAnimationFrame?.(refit);
   if (globalThis.ResizeObserver) {
     const observer = new ResizeObserver(() => (scroll.isConnected ? refit() : observer.disconnect()));
@@ -543,7 +539,7 @@ function heatmapView(context, shown, rerender, cutTabs, lead) {
   table.append(heatmapHead(columns), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
   const scroll = heatmapScroll(table, tooltip);
   const frame = element('div', 'heatmap-frame');
-  const resizer = titleResizer(view, frame, () => markEdges(scroll));
+  const resizer = titleResizer(view, frame);
   frame.append(scroll, resizer);
   view.append(frame, tooltip);
   fitAfterPaint(scroll, resizer);

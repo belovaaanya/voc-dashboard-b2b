@@ -36,3 +36,16 @@ test('HS-3 перерисовка: прокрутка переходит на н
   assert.equal(fresh.scrollLeft, 340);
   assert.equal(rememberScroll(null, '.x-scroll')(), null);
 });
+
+test('HS-4 края следят за шириной и полосы, и содержимого: колонка названий меняет таблицу без прокрутки', () => {
+  const observed = [];
+  const saved = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class { observe(node) { observed.push(node); } };
+  try {
+    const table = document.createElement('table');
+    const track = hScroll(table);
+    assert.deepEqual(observed, [track, table]);
+  } finally {
+    globalThis.ResizeObserver = saved;
+  }
+});

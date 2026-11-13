@@ -41,7 +41,7 @@ test('SP-3 панель собирается в одном модуле: в бл
 test('SP-Q тихая строка — модификатором state--quiet: подпись без отступов абзаца', () => {
   const panel = statusPanel('role-card__none', { title: 'Нет оценок за месяц', quiet: true });
   assert.equal(panel.attributes.class, 'role-card__none state--quiet');
-  assert.equal(panel.getAttribute('role'), 'status');
+  assert.equal(panel.getAttribute('role'), null);
   const shell = read('site/css/shell.css');
   assert.match(shell, /\.state--quiet \.state__title\s*\{[^}]*margin:\s*0/);
   assert.match(shell, /\.state--quiet \.state__title\s*\{[^}]*font:\s*var\(--type-caption\)/);

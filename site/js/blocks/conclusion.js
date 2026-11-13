@@ -72,7 +72,6 @@ function renderComputed(block, context, { llmNote = false } = {}) {
   if (!conclusion.groups.length) {
     list.append(statusPanel('summary-note', {
       title: conclusion.delta === null ? 'Нет данных предыдущего периода' : 'Нет факторов изменения VOC',
-      quiet: true,
     }));
   }
   /* Источник — в шапке, а не строкой тела: вывод помещается без прокрутки (J-07) */

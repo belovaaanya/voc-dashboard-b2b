@@ -35,7 +35,7 @@
 | --- | --- | --- | --- |
 | шапка карточки: заголовок, период, табы, действия, метка AI | `setHead` / `createBlock` | `js/shell/block.js` | `shell.css` `.card__*` |
 | служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` | `shell.css` `.state*` |
-| пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния; пустая строка таблицы | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`; `quiet` — тихая подпись в малом месте: портрет роли, вывод, график), `stateText`, `emptyTableRow(columns, text, className)` | `js/components/status-panel.js` | `shell.css` `.state*` |
+| пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния; пустая строка таблицы | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`; `quiet` — тихая подпись в малом месте без role=status: портрет роли, график), `stateText`, `emptyTableRow(columns, text, className)` | `js/components/status-panel.js` | `shell.css` `.state*` |
 | нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных» | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
 
 ### Служебная строка
@@ -72,7 +72,7 @@
 | статус в шапке | `statusDot` | `js/components/status-dot.js` | `indicators.css` `.status-dot` |
 | категория, тип события | `tag` | `js/components/tag.js` | `indicators.css` `.tag` |
 | состояние плана | `badge` (pill с рамкой тона) | `js/components/badge.js` | `indicators.css` `.badge` |
-| ключ серии, подсветки; знак ключа без подписи в своей сетке блока | `legendItem`, `legendList`, `legendMarker(tone, shape, { large })` — `large`: точка 8 px без поля ключа («Дни плана») | `js/components/legend.js` | `legend.css` |
+| ключ серии, подсветки; знак ключа без подписи в своей сетке блока | `legendItem`, `legendList`, `legendMarker(tone, shape, { large })` — `large`: крупная точка без поля ключа («Дни плана») | `js/components/legend.js` | `legend.css` |
 | тренд в строке или карточке | `sparkline` | `js/components/sparkline.js` | `sparkline.css` |
 | доля кругом | `sharePie` | `js/components/share-pie.js` | `share-pie.css` |
 | значение по силе — ячейка тепловой карты | `heatCell({ tone, muted, strength, clickable, className, content })`: pill тона, сила — свечением, `muted` — только рамка, `clickable` — выбираемая ячейка: кнопка, рука и обводка при наведении | `js/components/heat-cell.js` | `heat-cell.css` |
@@ -132,7 +132,7 @@
 | стили компонента в блоке | `hoverTooltip` — в `conclusion.css`, `chartTimeline` — в `dynamics.css`, `.delta--no-arrow` — в `verbatim.css` | `hover-tooltip.css`, `chart-timeline.css`, `indicators.css` | `component-style-in-block` |
 | ключ легенды | `.plan-days__swatch` рисовал точку сам, в `metrics.css` | `legendMarker(…, { large: true })`, тон `tone--plan-in` | `legend-marker-copy` |
 | горизонтальная прокрутка | `.heatmap-scroll` и `.problem-table-scroll` повторяли место полосы, маски и края; `antidrivers.js` и `verbatim-cards.js` сами ставили края и возвращали `scrollLeft`; детализация прокручивалась своим `overflow-x` без затухания | `hScroll` с `fade`, `markEdges`, `rememberScroll` | `h-scroll-style-copy`, `h-scroll-state-copy` |
-| пусто в блоке | `conclusion.js`, `dynamics.js`, `digest.js` (`role-card__none`), `verbatim-table.js`, `main.js` — свой абзац; пустую строку таблицы собирали `verbatim-table.js` и `verbatim-cards.js` | `statusPanel` (`quiet`), `stateText`, `emptyTableRow` | `status-panel-copy` |
+| пусто в блоке | `conclusion.js`, `dynamics.js`, `digest.js` (`role-card__none`), `verbatim-table.js`, `main.js` — свой абзац; пустую строку таблицы собирали `verbatim-table.js` и `verbatim-cards.js` | `statusPanel`, `stateText`, `emptyTableRow` | `status-panel-copy` |
 | синхронизация боковой колонки | `main.js` и `verbatim-cards.js` сами ставили `side-toggle-host--collapsed` и `hidden` колонке | `sideToggle({ host, panel, hostClass, around })` | `side-toggle-host-copy` |
 
 ### Осталось свести

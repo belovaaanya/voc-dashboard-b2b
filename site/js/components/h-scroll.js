@@ -17,7 +17,7 @@ export function scrollEdges({ scrollLeft, scrollWidth, clientWidth }) {
 
 const FADES = ['both', 'end', 'none'];
 
-/** Ставит `data-fade-start/end` по положению прокрутки; блок зовёт его сам, когда ширина содержимого меняется без прокрутки. */
+/** Ставит `data-fade-start/end` по положению прокрутки. */
 export function markEdges(track) {
   const { start, end } = scrollEdges(track);
   track.dataset.fadeStart = String(start);
@@ -39,8 +39,12 @@ export function hScroll(content, { className, label, fade = 'both' } = {}) {
   track.append(content);
   const sync = () => markEdges(track);
   track.addEventListener('scroll', sync, { passive: true });
-  /* Ширина меняется при сворачивании меню и смене данных: края пересчитываются без прокрутки */
-  if (typeof ResizeObserver === 'function') new ResizeObserver(sync).observe(track);
+  /* Ширина полосы и содержимого меняется без прокрутки (меню, данные, колонка названий): края пересчитываются */
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(sync);
+    observer.observe(track);
+    observer.observe(content);
+  }
   globalThis.requestAnimationFrame?.(sync);
   return track;
 }
