@@ -37,12 +37,13 @@ function setup(days = []) {
 test('J-50 one feed shows every kind at once, newest first; no tabs, delta or influence control', () => {
   const { block, chip, kinds, text } = setup();
   assert.equal(block.element.querySelectorAll('[role="tab"]').length, 0, 'вкладок нет');
-  assert.deepEqual(block.element.querySelectorAll('.insight-kind__label').map(readableText), ['Критическое снижение', 'Пропажа данных', 'Авария', 'Релизы АБМ', 'Раскатка', 'Инцидент', 'Новый срез'], 'J-191: пропажа данных и релизы АБМ');
+  assert.deepEqual(block.element.querySelectorAll('.insight-kind__label').map(readableText), ['Крит. снижение VOC', 'Провал оценок', 'Инцидент', 'Новый срез', 'Авария', 'Релизы АБМ', 'Раскатка АБМ'], 'ревью 13.11: сначала из оценок, потом внешние события; раскатка — с каналом');
+  assert.deepEqual(block.element.querySelectorAll('.insight-kinds__caption').map(readableText), ['По оценкам', 'Внешние события']);
   assert.equal(block.element.querySelector('.insight-kinds').attributes['aria-label'], 'Типы событий');
   assert.equal(chip('Авария').attributes['aria-pressed'], 'false', 'без выбора видно всё');
-  assert.equal(readableText(chip('Раскатка').querySelector('.insight-kind__count')), '1');
+  assert.equal(readableText(chip('Раскатка АБМ').querySelector('.insight-kind__count')), '1');
   assert.ok(kinds().some((kind) => /Снижение VOC/.test(kind)));
-  assert.ok(kinds().includes('Раскатка') && kinds().includes('Авария') && kinds().includes('Релиз АБМ'), kinds().join(' / '));
+  assert.ok(kinds().includes('Раскатка АБМ') && kinds().includes('Авария') && kinds().includes('Релиз АБМ'), kinds().join(' / '));
   assert.ok(kinds().some((kind) => /^Инцидент\s4\sдн/.test(kind)), kinds().join(' / '));
   const dates = block.element.querySelectorAll('.insight-row').map((row) => row.attributes['data-focus-date']);
   assert.deepEqual(dates, [...dates].sort().reverse(), 'лента — от свежей даты');
@@ -54,10 +55,10 @@ test('J-50 chips narrow the feed to chosen kinds, survive a rerender, and combin
   const { block, context, chip, choose, kinds } = setup();
   choose('Авария');
   assert.deepEqual(kinds(), ['Авария']);
-  choose('Раскатка');
-  assert.deepEqual(kinds().sort(), ['Авария', 'Раскатка']);
+  choose('Раскатка АБМ');
+  assert.deepEqual(kinds().sort(), ['Авария', 'Раскатка АБМ']);
   renderInsights(block, context);
-  assert.equal(chip('Раскатка').attributes['aria-pressed'], 'true', 'выбор живёт при перерисовке');
+  assert.equal(chip('Раскатка АБМ').attributes['aria-pressed'], 'true', 'выбор живёт при перерисовке');
   const input = block.element.querySelector('.insight-search');
   input.value = 'нет совпадений';
   input.dispatch('input');
@@ -65,18 +66,18 @@ test('J-50 chips narrow the feed to chosen kinds, survive a rerender, and combin
   input.value = '';
   input.dispatch('input');
   choose('Авария');
-  choose('Раскатка');
+  choose('Раскатка АБМ');
   assert.ok(kinds().length > 2, 'снятие всех чипов возвращает всю ленту');
 
   const day = setup(['2026-05-07']);
   assert.ok(day.kinds().includes('Авария'));
   assert.ok(day.kinds().some((kind) => /^Инцидент/.test(kind)), 'выбранный четверг внутри серии');
-  assert.equal(day.chip('Раскатка').disabled, true, 'тип без событий в выбранные дни выбрать нельзя');
+  assert.equal(day.chip('Раскатка АБМ').disabled, true, 'тип без событий в выбранные дни выбрать нельзя');
 });
 
 test('J-50 a chosen kind without events in the selected days explains itself and offers to show everything', () => {
   const { block, context, choose, kinds } = setup();
-  choose('Раскатка');
+  choose('Раскатка АБМ');
   renderInsights(block, { ...context, state: { ...context.state, days: ['2026-05-07'] } });
   assert.match(readableText(block.element), /Нет\sсобытий\sвыбранных\sтипов/);
   block.element.querySelector('.insight-search__reset').dispatch('click');
@@ -154,28 +155,34 @@ test('J-50 chips name their count for screen readers and the feed size is announ
   assert.equal(status.textContent, 'В ленте 1 событие');
 });
 
-test('J-138 new slice SHOULD mark the first day of a trigger or role unseen before the period, purple; versions are releases (J-191)', async () => {
+test('J-138 new slice SHOULD mark the day a new trigger or role got a flow of 5+ ratings; single ratings and placeholders are not slices', async () => {
   const { detectNewSlices, eventType, NEW_SLICE_EVENT } = await import('../site/js/core/calendar.js');
   const { rating } = await import('./helpers/ratings.js');
-  const at = (date, mark, extra) => rating({ appeal_date: date, mark, role: 'Директор', ...extra });
+  const at = (date, count, extra, mark = 4) => Array.from({ length: count }, () => rating({ appeal_date: date, mark, role: 'Директор', ...extra }));
   const history = [
-    at('2026-04-01', 5, { operations: ['Старый'], device_os: 'ios', app_version: '1.0.0' }),
-    at('2026-05-03', 4, { operations: ['Новый'], device_os: 'ios', app_version: '1.0.0' }),
-    at('2026-05-04', 2, { operations: ['Новый', 'Старый'], device_os: 'And', app_version: '1.0.0', role: 'Бухгалтер' }),
-    at('2026-05-05', 5, { operations: ['Ранний'], device_os: 'ios', app_version: '1.0.0' }),
-    at('2026-04-20', 5, { operations: ['Ранний'] }),
+    ...at('2026-04-01', 5, { operations: ['Старый'] }, 5),
+    ...at('2026-05-03', 1, { operations: ['Новый'] }),
+    ...at('2026-05-06', 6, { operations: ['Новый'] }, 2),
+    ...at('2026-05-07', 1, { operations: ['Новый'] }, 5),
+    ...at('2026-05-04', 5, { operations: ['Старый'], role: 'Бухгалтер' }),
+    ...at('2026-05-05', 1, { operations: ['Одиночный'] }),
+    ...at('2026-05-08', 2, { operations: ['Одиночный'] }),
+    ...at('2026-05-09', 7, { operations: ['Без сопоставления'] }),
+    ...at('2026-05-10', 8, { operations: ['Старый'], segment: 'Без сегмента' }),
   ];
   const events = detectNewSlices({ rows: history, reference: {}, period: { from: '2026-05-01', to: '2026-05-31' } });
-  const found = events.map(({ dimension, key, date, ratings, value }) => [dimension, key, date, ratings, value]).sort();
+  const found = events.map(({ dimension, key, date, ratings, dayRatings }) => [dimension, key, date, ratings, dayRatings]).sort();
   assert.deepEqual(found, [
-    ['role', 'Бухгалтер', '2026-05-04', 1, 2],
-    ['trigger', 'Новый', '2026-05-03', 2, 3],
-  ], 'iOS 1.0.0 и «Старый» были до периода; «Ранний» появился 20.04 — до периода; Android 1.0.0 — релиз, не новый срез');
+    ['role', 'Бухгалтер', '2026-05-04', 5, 5],
+    ['trigger', 'Новый', '2026-05-06', 7, 6],
+  ], 'дата — первый день от 5 оценок; «Одиночный» с 1–2 оценками в день — не срез; заглушки «Без сопоставления» и «Без сегмента» — не срезы');
+  assert.equal(events.find(({ key }) => key === 'Новый').value, (6 * 2 + 5) / 7, 'VOC — с дня потока до конца периода');
   assert.deepEqual(eventType(events[0]), { label: 'Новый срез', color: 'purple' });
   assert.equal(events[0].kind, NEW_SLICE_EVENT);
   const fresh = detectNewSlices({ rows: history.filter(({ appeal_date: date }) => date >= '2026-05-03'), reference: {}, period: { from: '2026-05-01', to: '2026-05-31' } });
-  assert.deepEqual(fresh.map(({ key }) => key).sort(), ['Бухгалтер', 'Ранний', 'Старый'],
-    'в первый день истории всё «новое» — такие значения не события; позже появившиеся — события');
+  assert.ok(!fresh.some(({ key }) => key === 'Новый'), 'значение из первого дня истории — не новое');
+  const scattered = detectNewSlices({ rows: [...at('2026-04-01', 5, { operations: ['Старый'] }), ...['2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'].flatMap((date) => at(date, 1, { operations: ['Редкий'] })), ...at('2026-05-11', 5, { operations: ['Редкий'] })], reference: {}, period: { from: '2026-05-01', to: '2026-05-31' } });
+  assert.deepEqual(scattered, [], 'до дня потока уже было 5 оценок — значение не новое');
 });
 
 test('J-143 kind rules SHOULD live in one popover by the block title, with each kind in its feed colours', () => {
@@ -190,9 +197,9 @@ test('J-143 kind rules SHOULD live in one popover by the block title, with each 
   trigger.dispatch('click');
   assert.equal(panel.hidden, false, 'клик открывает окно');
   const terms = panel.querySelectorAll('.insight-help__term');
-  assert.deepEqual(terms.map((node) => node.getAttribute('aria-label')), ['Критическое снижение', 'Пропажа данных', 'Авария', 'Релизы АБМ', 'Раскатка', 'Инцидент', 'Новый срез']);
-  assert.match(terms[1].querySelector('.tag').attributes.class, /tone--data-loss/, 'пропажа данных — свой цвет');
-  assert.match(terms[6].querySelector('.tag').attributes.class, /tone--purple/, 'метка — цветом ленты');
+  assert.deepEqual(terms.map((node) => node.getAttribute('aria-label')), ['Крит. снижение VOC', 'Провал оценок', 'Инцидент', 'Новый срез', 'Авария', 'Релизы АБМ', 'Раскатка АБМ']);
+  assert.match(terms[1].querySelector('.tag').attributes.class, /tone--data-loss/, 'провал оценок — свой цвет');
+  assert.match(terms[3].querySelector('.tag').attributes.class, /tone--purple/, 'метка — цветом ленты');
   assert.match(readableText(panel), /три рабочих дня подряд/);
   trigger.dispatch('click');
   assert.equal(panel.hidden, true);
