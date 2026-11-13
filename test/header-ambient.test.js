@@ -1,0 +1,60 @@
+/* R-50: пятна стекла шапки — плитка размером с окно в его координатах, без перерисовок прилипшей шапки */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { alignHeaderAmbient, ambientOffset } from '../site/js/shell/header-ambient.js';
+
+test('плитка пятен — размер окна, сдвиг — положение левого края полосы стекла и верха шапки в окне', () => {
+  assert.deepEqual(ambientOffset({ windowWidth: 1600, windowHeight: 1000, headerLeft: 112, headerTop: 28, glassInset: 1400 }), {
+    '--ambient-size': '1600px 1000px',
+    '--ambient-position': '1288px -28px',
+  });
+});
+
+function fakePage({ glassLeft = '-1400px' } = {}) {
+  const listeners = {};
+  const observed = [];
+  const writes = [];
+  const box = { left: 112, top: 28 };
+  const header = {
+    parentElement: { id: 'page' },
+    getBoundingClientRect: () => ({ ...box }),
+    style: { setProperty: (name, value) => writes.push([name, value]) },
+  };
+  const win = {
+    document: { documentElement: { clientWidth: 1600, clientHeight: 1000 } },
+    addEventListener: (type, listener, options) => { listeners[type] = { listener, options }; },
+    getComputedStyle: (node, pseudo) => ({ left: pseudo === '::before' ? glassLeft : 'auto' }),
+    ResizeObserver: class {
+      constructor(callback) { this.callback = callback; }
+      observe(node) { observed.push(node); }
+    },
+  };
+  return { header, win, box, listeners, observed, writes };
+}
+
+test('прокрутка до прилипания двигает пятна, после прилипания — ни одной записи стиля', () => {
+  const page = fakePage();
+  alignHeaderAmbient(page.header, page.win);
+  assert.deepEqual(page.writes, [['--ambient-size', '1600px 1000px'], ['--ambient-position', '1288px -28px']]);
+  assert.equal(page.listeners.scroll.options.passive, true);
+  assert.deepEqual(page.observed, [page.header, page.header.parentElement], 'сворачивание меню сдвигает шапку без resize окна');
+
+  page.writes.length = 0;
+  page.box.top = 0;
+  page.listeners.scroll.listener();
+  assert.deepEqual(page.writes, [['--ambient-position', '1288px 0px']]);
+
+  page.writes.length = 0;
+  for (let frame = 0; frame < 5; frame += 1) page.listeners.scroll.listener();
+  assert.deepEqual(page.writes, [], 'запись стиля на кадре прокрутки перерисовала бы шапку');
+});
+
+test('resize окна меняет плитку', () => {
+  const page = fakePage();
+  alignHeaderAmbient(page.header, page.win);
+  page.writes.length = 0;
+  Object.assign(page.win.document.documentElement, { clientWidth: 1280, clientHeight: 900 });
+  page.listeners.resize.listener();
+  assert.deepEqual(page.writes, [['--ambient-size', '1280px 900px']]);
+});
