@@ -68,6 +68,13 @@ COLUMN_NAMES["тип проблемы"] = "problem_type"
 COLUMN_NAMES.update({name: name for name in ("oslk_negative_category", "oslk_categorygroup")})
 # J-151: перекрёстная группа ДКО («Сбои / тех. проблемы», «Сashback»…) — необязательна, для «ДКО: стабильность» дайджеста
 COLUMN_NAMES.update({"categorygroup_cross_name": "categorygroup_cross_name"})
+# Ключ проблематики справочника, её название и область, цитата строки разметки и её источник — необязательны:
+# старые выгрузки без них собираются, «Топ проблем» группирует по `problem` и `domain`
+MARKUP_COLUMNS = ("problem_id", "problem_final", "domain_final", "quote", "quote_source")
+COLUMN_NAMES.update({name: name for name in MARKUP_COLUMNS})
+# Метка — одна строка разметки факта: поля в порядке кортежа Rating.annotations
+ANNOTATION_FIELDS = ("domain", "problem_type", "problem") + MARKUP_COLUMNS
+QUOTE_AT = ANNOTATION_FIELDS.index("quote")
 CHANNEL_ALIASES = {
     "ЮЛ: Мобильное приложение (АБМ)": "АБМ", "ЮЛ: Интернет-банк": "НИБ",
 }
@@ -175,8 +182,18 @@ class Rating:
     app_version: str | None = None
     role: str | None = None
     dko_category: str | None = None
-    # Несколько строк разметки одного факта.
-    annotations: tuple[tuple[str | None, str | None, str | None], ...] = ()
+    problem_id: str | None = None
+    problem_final: str | None = None
+    domain_final: str | None = None
+    quote: str | None = None
+    quote_source: str | None = None
+    # Несколько строк разметки одного факта: кортежи полей ANNOTATION_FIELDS.
+    annotations: tuple[tuple[str | None, ...], ...] = ()
+
+    @property
+    def annotation(self) -> tuple[str | None, ...]:
+        """Разметка этой строки — одна метка в порядке ANNOTATION_FIELDS."""
+        return tuple(getattr(self, name) for name in ANNOTATION_FIELDS)
 
     @property
     def has_feedback(self) -> bool:
@@ -581,7 +598,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if local and not groups:
         raise SchemaError("no-filled-ratings: в выгрузке нет заполненных оценок")
     compare = [item.name for item in fields(Rating)
-               if item.name not in {"row", "domain", "problem_type", "problem", "annotations", "answer_date"}]
+               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS}]
     ratings = []
     notices = list(extract.import_warnings)
     resolved = extract.resolved_conflicts
@@ -593,18 +610,22 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
         if differing:
             resolved += 1
             first = _pick_version(rows)
-        annotations = tuple(dict.fromkeys(
-            annotation for row in rows
-            for annotation in (row.annotations or ((row.domain, row.problem_type, row.problem),))
-            if any(annotation)
-        ))
+        # Строки одной метки, которые отличаются только цитатой, — одна метка с первой непустой цитатой
+        merged: dict[tuple, tuple] = {}
+        for annotation in (annotation for row in rows for annotation in (row.annotations or (row.annotation,))):
+            if not any(annotation):
+                continue
+            key = annotation[:QUOTE_AT]
+            if key not in merged or (not merged[key][QUOTE_AT] and annotation[QUOTE_AT]):
+                merged[key] = annotation
+        annotations = tuple(merged.values())
         if len(rows) > 1 and "import-deduplicated" not in notices:
             notices.append("import-deduplicated")
         if len(annotations) > 1 and "import-multiple-annotations" not in notices:
             notices.append("import-multiple-annotations")
         # Скаляры совместимы со старым JSON; расчёты читают все annotations.
-        primary = annotations[0] if annotations else (None, None, None)
-        ratings.append(replace(first, domain=primary[0], problem_type=primary[1], problem=primary[2], annotations=annotations))
+        primary = annotations[0] if annotations else (None,) * len(ANNOTATION_FIELDS)
+        ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations))
     if resolved and "import-conflicts-resolved" not in notices:
         notices.append("import-conflicts-resolved")
     channels = {rating.channel for rating in ratings}
@@ -763,6 +784,7 @@ def _read_ratings(sheet, positions):
             app_version=as_text(cells.get("app_os_version")),
             role=as_role(cells.get(ROLE_COLUMN)),
             dko_category=_dko_category(cells),
+            **{name: as_text(cells.get(name)) for name in MARKUP_COLUMNS},
         )
 
 
