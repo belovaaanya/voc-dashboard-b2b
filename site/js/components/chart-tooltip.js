@@ -12,6 +12,7 @@ export function chartTooltip({ centered = false, spoken = false, className } = {
 
 /* Вылет подсказки вправо от x и ширина сцены по форме текста (`shape`): подсказка drag мерится один раз на форму, а не на каждом шаге */
 const extents = new Map();
+globalThis.document?.fonts?.addEventListener?.('loadingdone', () => extents.clear());
 
 /**
  * x и y — от левого верхнего угла сцены; сбоку от точки подсказка уходит влево, если справа нет места, над ячейкой — прижимается к краю сцены.

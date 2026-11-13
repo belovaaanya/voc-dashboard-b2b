@@ -111,3 +111,24 @@ test('жест, вернувшийся к прежнему диапазону, �
   assert.equal(search(), before.search);
   assert.notEqual(entries[before.entries + 1], before.search, 'снятая запись не переписана в копию прежней: Forward не стоит на месте');
 });
+
+test('Back посреди жеста: следующий жест рисует шапку группы на первом кадре', async () => {
+  await settle();
+  const shared = new URLSearchParams(search());
+  for (const key of [...shared.keys()]) if (key.startsWith('dynamics-')) shared.delete(key);
+  const start = `?${shared}`;
+  go(start);
+  await settle();
+  handle('to').focus();
+  handle('to').dispatch('keydown', { key: 'ArrowLeft', shiftKey: true });
+  await frame();
+  go(start);
+  await settle();
+  assert.equal(document.body.querySelector('.card__period--local'), null, 'positive control: Back вернул общий период');
+  handle('to').focus();
+  handle('to').dispatch('keydown', { key: 'ArrowLeft', shiftKey: true });
+  await frame();
+  assert.ok(document.body.querySelector('.card__period--local'), 'шапка группы нарисована своим периодом, а не застряла в прошлом жесте');
+  handle('to').dispatch('keyup', { key: 'ArrowLeft' });
+  await settle();
+});

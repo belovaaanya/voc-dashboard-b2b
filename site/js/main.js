@@ -527,6 +527,7 @@ function startDashboard(env) {
       failed = true;
       releasePageHeight();
       env.paint.clear();
+      env.paint.expireLive();
       cards.setAll(ERROR, error.message);
     }
   }
@@ -540,6 +541,8 @@ function startDashboard(env) {
   renderSafely(readState());
   onStateChange((state) => {
     gestureFrom = null;
+    /* Back посреди жеста: жест кончился без отпускания — шапки, нарисованные в нём, следующий жест рисует заново */
+    env.paint.expireLive();
     renderSafely(state);
   });
 }
