@@ -159,3 +159,15 @@ test('выбор события при фильтре сегмента не тр
   assert.ok(search().includes('focus='), 'клик выбрал событие');
   keepsAll(kept, METRICS, 'выбор события после клика по карточке сегмента');
 });
+
+/* Ошибка отменяет кадр отложенных блоков: их прежнее содержимое не должно остаться без действий */
+test('ошибка до кадра отложенных блоков снимает inert с карточек', async () => {
+  await act(() => go(BASE));
+  await act(() => {
+    go('?channel=НИБ&preset=month&from=2026-03-01&to=2026-03-31');
+    go('?channel=НИБ&preset=custom&from=2026-04-12&to=2026-04-01');
+  });
+  const inert = Object.keys(BLOCKS).filter((id) => cardsOf(id).some((card) => bodyOf(card).inert));
+  assert.deepEqual(inert, []);
+  assert.ok(document.body.querySelector('.state--error'), 'positive control: перевёрнутый период — ошибка');
+});

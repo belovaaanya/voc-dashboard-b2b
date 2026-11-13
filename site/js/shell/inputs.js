@@ -55,6 +55,7 @@ export function watchInputs(context, { latest = () => context.state, local = nul
   const watched = new Proxy(context, {
     get(target, key, receiver) {
       if (key === 'state') return state;
+      /* Тексты — по последнему чтению: блок запрашивает их по ходу отрисовки */
       if (key === 'verbatim' && texts) values.set('#verbatim', textsOf(target.verbatim));
       if (SLICED.has(key)) readSlice();
       DERIVED[key]?.forEach(record);

@@ -176,6 +176,9 @@ function mountCards(hosts) {
     analysis.setHead();
     verbatimGroup.setHead();
     for (const block of blocks.values()) {
+      /* Отложенный блок мог остаться без действий (`inert`) до кадра, который ошибка отменила */
+      const body = block.element.querySelector('.card__body');
+      if (body) body.inert = false;
       block.setHead();
       block.setState(state, detail);
     }
