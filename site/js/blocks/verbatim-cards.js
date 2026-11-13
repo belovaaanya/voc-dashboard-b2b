@@ -231,20 +231,14 @@ function stepTabs(block, context) {
 }
 
 /*
-  Колонки сегментов — по всем проблемам среза. J-120: порядок как у карточек метрик (J-42) — ММБ, СБ, КИБ;
-  прочие сегменты — за ними по убыванию жалоб. J-128: колонки «без сегмента» нет — такие оценки только в общем числе
+  Колонки сегментов — только ММБ, СБ, КИБ в порядке карточек метрик (J-42, J-120) и только те, что есть в срезе.
+  N/A, «Без сегмента» (J-128) и новые коды колонкой не выводятся — их оценки только в общем числе жалоб
 */
 const SEGMENT_ORDER = metricSegments();
-const segmentRank = (key) => (SEGMENT_ORDER.includes(key) ? SEGMENT_ORDER.indexOf(key) : SEGMENT_ORDER.length);
 
 function segmentColumns(cards) {
-  const totals = new Map();
-  for (const card of cards) for (const { code, count } of card.segments) {
-    if (segmentKey(code)) totals.set(segmentKey(code), (totals.get(segmentKey(code)) ?? 0) + count);
-  }
-  return [...totals].sort((left, right) => segmentRank(left[0]) - segmentRank(right[0])
-    || right[1] - left[1] || left[0].localeCompare(right[0], 'ru'))
-    .map(([key]) => key);
+  const present = new Set(cards.flatMap((card) => card.segments.map(({ code }) => segmentKey(code))));
+  return SEGMENT_ORDER.filter((code) => present.has(code));
 }
 
 const formatNegative = (value) => formatShare(value * 100);
