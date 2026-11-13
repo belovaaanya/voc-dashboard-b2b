@@ -90,7 +90,6 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/blocks-conclusion.md](docs/blocks-conclusion.md) | главный вывод из факторов роста и снижения VOC |
 | [docs/blocks-verbatim.md](docs/blocks-verbatim.md) | карточки прямой речи, lazy-загрузка и таблица детализации |
 | [docs/anomaly-table.md](docs/anomaly-table.md) | таблица дневных аномалий VOC и частотности на вход агенту инсайтов |
-| [docs/design-alignment.md](docs/design-alignment.md) | трек единого стиля и ссылки на Figma |
 | [docs/change-log.md](docs/change-log.md) | **перед правкой по просьбе заказчика** — журнал «было → стало»: не противоречит ли просьба прежней правке |
 | [docs/figma-sources.md](docs/figma-sources.md) | node ID, как перечитать макет |
 | [docs/calc-core.md](docs/calc-core.md) | **перед правкой чисел** — модули расчётов, инварианты, методика вклада |

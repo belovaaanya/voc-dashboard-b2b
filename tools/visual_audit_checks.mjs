@@ -1,6 +1,6 @@
 /*
   Проверки визуальной сверки: чистые функции над измерениями страницы,
-  которые собирает tools/visual_audit.mjs. Контракт — docs/design-alignment.md.
+  которые собирает tools/visual_audit.mjs. Контракт — docs/slice-gate.md («Визуальная сверка»).
 */
 
 export const CHECKS = {

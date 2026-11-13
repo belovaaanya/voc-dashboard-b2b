@@ -10,7 +10,7 @@
 | --- | --- |
 | токены, стекло, поверхности, сетка, служебные состояния | [ui-shell](ui-shell.md#токены) |
 | база и иерархия отступов, скруглений, кеглей; акцент | [ui-system](ui-system.md) |
-| общие компоненты C-01–C-06 и их guard'ы | [design-alignment](design-alignment.md#общие-правки) |
+| коды правил `C-xx` / `E-xx` в guard'ах и комментариях | [§6 Коды правил](#коды-правил) |
 | кегли, роли текста, переносы | [typography](typography.md) |
 | слова, подписи, числа | [ui-texts](ui-texts.md) |
 | замеры макета | [design-spec](design-spec.md), расхождения — [design-validation](design-validation.md) |
@@ -189,6 +189,27 @@
 - Нужного компонента нет — сначала расширить существующий новым вариантом
   (размер, тон, флаг), и только если смысл другой — новый модуль в
   `js/components/` со своим `css/components/*.css` и guard'ом.
+
+### Коды правил
+
+Guard'ы и комментарии в коде ссылаются на правила единого стиля по коду.
+
+| Код | Правило | Где описано |
+| --- | --- | --- |
+| `C-01` | шрифт задаётся только ролью `--type-*`, цифры моноширинные у любой роли | [ui-system](ui-system.md) |
+| `C-02` | поверхность и шапка карточки одни на все блоки, шапка — через `setHead` | [ui-shell](ui-shell.md#шапка-карточки) |
+| `C-03` | все табы — `segmented` | [ui-shell](ui-shell.md#шапка-карточки) |
+| `C-04` | дельта, точка статуса, тег, бейдж — модули `components/`, доли тона — токены | [§6](#6-компоненты) |
+| `C-05` | легенда и sparkline — модули `components/` | [§6](#6-компоненты) |
+| `C-06` | колонки строки кончаются одной линией: остаток высоты забирает одна `card--fill` | [ui-shell](ui-shell.md#сетка) |
+| `E-01` | шапка дашборда одной строкой | [ui-shell](ui-shell.md#шапка) |
+| `E-02` … `E-04` | карточки метрик | [blocks-metrics](blocks-metrics.md) |
+| `E-05` | главный вывод | [blocks-conclusion](blocks-conclusion.md) |
+| `E-06` | распределение оценок | [blocks-distribution](blocks-distribution.md) |
+| `E-07` | динамика VOC | [blocks-dynamics](blocks-dynamics.md) |
+| `E-08`, `E-09` | антидрайверы: Топ проблем, heatmap | [blocks-antidrivers](blocks-antidrivers.md) |
+| `E-10` | инсайты | [blocks-insights](blocks-insights.md) |
+| `E-11`, `E-12` | прямая речь: карточки, детализация | [blocks-verbatim](blocks-verbatim.md) |
 
 ## 7. Состояния
 

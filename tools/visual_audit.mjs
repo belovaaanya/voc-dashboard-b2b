@@ -1,6 +1,6 @@
 /*
   Визуальная сверка: снимает дашборд в headless Chrome в состояниях аудита и
-  прогоняет проверки tools/visual_audit_checks.mjs. Контракт — docs/design-alignment.md.
+  прогоняет проверки tools/visual_audit_checks.mjs. Контракт — docs/slice-gate.md («Визуальная сверка»).
 
   node tools/visual_audit.mjs [--only check,check] [--state name] [--width 1600] [--out DIR]
 */
