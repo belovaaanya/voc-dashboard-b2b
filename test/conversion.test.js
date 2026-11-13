@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { SURVEY_STEPS, isWholeMonth, surveyConversion } from '../site/js/core/conversion.js';
 import { negativeFeedbackShare } from '../site/js/core/metrics.js';
@@ -109,4 +110,17 @@ test('CONV-8 главная: конверсия за любой период —
   const values = [...view.content.querySelectorAll('.conversion__value')].map((node) => node.textContent);
   assert.deepEqual(values, ['3', '2', '1'], 'оценки, сниженные и с ОС — по срезу периода');
   assert.match(view.content.querySelectorAll('.conversion__share')[4].textContent, /^33,3\s%$/);
+});
+
+test('CONV-beam маска луча гаснет к краям рамки и по ширине, и по высоте: у широкой части нет жёсткого верха и низа', () => {
+  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  const body = css.match(/\.conversion__beam\s*\{([^}]*)\}/)[1].replace(/\s+/g, ' ');
+  const mask = body.match(/mask-image:([^;]+);/)[1];
+  const gradients = [...mask.matchAll(/linear-gradient\((\d+)deg,\s*(.*?)\)(?=\s*(?:,\s*linear-gradient|$))/g)].map(([, angle, stops]) => ({ angle: Number(angle), stops }));
+  assert.ok(gradients.some(({ angle }) => angle === 90), 'positive control: затухание по ширине на месте');
+  const vertical = gradients.find(({ angle }) => angle === 180);
+  assert.ok(vertical, 'есть затухание по высоте');
+  assert.match(vertical.stops, /^transparent,/, 'верх рамки прозрачный');
+  assert.match(vertical.stops, /,\s*transparent$/, 'низ рамки прозрачный');
+  assert.match(body, /mask-composite:\s*intersect/, 'маски пересекаются: края гаснут по обеим осям');
 });
