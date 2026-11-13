@@ -19,6 +19,7 @@ import { emptyValue } from '../components/empty-value.js';
 import { buildTimeSeries } from '../core/timeseries.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
+import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
 import { FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
 
 let selectedCut = 'domainProblem';
@@ -92,20 +93,13 @@ const groupKey = (group) => `${GROUP_KEY}${group}`;
 
 /*
   Перерисовка по действию внутри блока не двигает страницу: блок остаётся на том же месте экрана. Без scroll anchoring
-  (WebKit — окно приложения, Safari) замена содержимого и фокус нового таба уносили прокрутку вверх. На время
-  перерисовки страница держит прежнюю высоту, после — блок возвращается на прежнее место
+  (WebKit — окно приложения, Safari) замена содержимого и фокус нового таба уносили прокрутку вверх
 */
-/* Удержание общее на вложенные и частые вызовы: высоту до первого возвращает последний */
-const pageHold = { depth: 0, previous: '', held: '' };
 export function keepPagePosition(anchor, action) {
   const view = anchor?.ownerDocument?.defaultView;
   const before = anchor?.getBoundingClientRect?.().top;
   if (!view?.scrollBy || !Number.isFinite(before)) return action();
-  const root = view.document.documentElement;
-  if (pageHold.depth === 0) pageHold.previous = root.style.minHeight;
-  pageHold.depth += 1;
-  pageHold.held = `${Math.max(root.scrollHeight, Number.parseFloat(root.style.minHeight) || 0)}px`;
-  root.style.minHeight = pageHold.held;
+  holdPageHeight(view);
   const settle = () => {
     if (!anchor.isConnected) return;
     const shift = anchor.getBoundingClientRect().top - before;
@@ -116,8 +110,7 @@ export function keepPagePosition(anchor, action) {
   /* Фокус нового таба ставит переключатель уже после перерисовки — место проверяется ещё раз перед кадром */
   const release = () => {
     settle();
-    pageHold.depth -= 1;
-    if (pageHold.depth === 0 && root.style.minHeight === pageHold.held) root.style.minHeight = pageHold.previous;
+    releasePageHeight(view);
   };
   if (view.requestAnimationFrame) view.requestAnimationFrame(release);
   else release();
@@ -584,11 +577,8 @@ function skeleton() {
   return content;
 }
 
-/* Пустой разрез — тоже без проявления: переключение туда и обратно меняет только содержимое (data-steady) */
 function unavailable(title, detail) {
-  const panel = statusPanel('verbatim-unavailable', { title, detail });
-  panel.setAttribute('data-steady', '');
-  return panel;
+  return statusPanel('verbatim-unavailable', { title, detail });
 }
 
 /* Тексты прямой речи грузятся отдельно: до них — скелетон, при ошибке — состояние ошибки */
@@ -814,11 +804,6 @@ export function renderVerbatimCards(block, context) {
   const column = element('div', 'verbatim-problems__list');
   column.append(toolbar, scroll, ...(columns.os ? [versionLegend()] : []), buttons);
   const content = element('div', 'verbatim-problems');
-  /*
-    Переключатели блока перестраивают его целиком, но проявление (D-56) здесь не нужно: поиск, табы и кнопки мигали
-    бы при каждом клике, а таблица и лента — с пустого кадра. Меняются только данные; выбор показывает рамка таба
-  */
-  content.setAttribute('data-steady', '');
   content.append(column, feedSlot, feedToggle(content, feedSlot));
   /* J-147: метки «Сделано с AI» у «Топ проблем» пока нет — по просьбе заказчика; лента отзывов начинается от заголовка */
   head({ controls: [driverChip(context)].filter(Boolean) });

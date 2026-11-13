@@ -140,3 +140,25 @@ test('D-53 таб с кодом: подсказка на коде, скрыто�
   assert.deepEqual([hidden.attributes.class, hidden.textContent], ['visually-hidden', 'АБМ — Мобильный банк для бизнеса']);
   assert.deepEqual([same, plain].map((tab) => [tab.textContent, tab.childNodes.length, tab.title]), [['X', 1, undefined], ['Y', 1, undefined]]);
 });
+
+test('J-246 таб держит высоту страницы, пока блок перерисовывается, и отпускает её на следующем кадре', async () => {
+  installFakeDocument();
+  const { segmented } = await import(`../${COMPONENT}`);
+  const root = { style: { minHeight: '' }, scrollHeight: 3000, clientHeight: 1000 };
+  const frames = [];
+  const view = {
+    document: { documentElement: root, body: { getBoundingClientRect: () => ({ bottom: 2500 }) } },
+    scrollY: 0,
+    requestAnimationFrame: (callback) => frames.push(callback),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  const heldDuringSelect = [];
+  const group = segmented({ label: 'Вид', options: CHANNELS, selected: 'abm', onSelect: () => heldDuringSelect.push(root.style.minHeight) });
+  group.ownerDocument = { defaultView: view };
+  group.children[1].dispatch('click');
+  assert.deepEqual(heldDuringSelect, ['3000px'], 'перерисовка идёт при удержанной высоте');
+  assert.equal(root.style.minHeight, '3000px', 'до следующего кадра высота держится');
+  frames.splice(0).forEach((frame) => frame());
+  assert.equal(root.style.minHeight, '', 'на следующем кадре высота отпущена');
+});

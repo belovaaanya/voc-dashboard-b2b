@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { READY, ensureData, launchChrome, serveSite } from './visual_audit.mjs';
+import { READY, clickByText, ensureData, launchChrome, serveSite } from './visual_audit.mjs';
 
 const CATEGORIES = [
   'devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.frame',
@@ -18,10 +18,10 @@ const LONG_TASK_MS = 50;
 const SCROLLED_Y = 900;
 /* Зависший Chrome (trace без tracingComplete) не должен держать замер бесконечно */
 const MEASURE_TIMEOUT_MS = 180_000;
-const VALUE_FLAGS = ['--page', '--theme', '--width', '--height', '--scale', '--runs', '--distance', '--speed', '--cpu', '--shots'];
+const VALUE_FLAGS = ['--page', '--theme', '--width', '--height', '--scale', '--runs', '--distance', '--speed', '--cpu', '--shots', '--tab', '--within'];
 
 export function parseArgs(argv) {
-  const args = { pages: ['voc'], themes: THEMES, width: 1600, height: 1000, scale: 2, runs: 2, distance: 6000, speed: 3000, cpu: 1, json: false, shots: null };
+  const args = { pages: ['voc'], themes: THEMES, width: 1600, height: 1000, scale: 2, runs: 2, distance: 6000, speed: 3000, cpu: 1, json: false, shots: null, tabs: [], within: 'body' };
   for (let i = 0; i < argv.length; i += 1) {
     const value = argv[i + 1];
     if (argv[i] === '--json') {
@@ -39,6 +39,8 @@ export function parseArgs(argv) {
     else if (argv[i] === '--speed') args.speed = Number(value);
     else if (argv[i] === '--cpu') args.cpu = Number(value);
     else if (argv[i] === '--shots') args.shots = path.resolve(value);
+    else if (argv[i] === '--tab') args.tabs = value.split(',');
+    else if (argv[i] === '--within') args.within = value;
     else throw new Error(`Неизвестный аргумент: ${argv[i]}`);
     i += 1;
   }
@@ -102,6 +104,7 @@ export function summarizeTrace(events) {
     rasterMs: round(total('RasterTask')),
     gpuMs: round(gpuMs),
     paintCount: slices('Paint', 'CrRendererMain').length,
+    layoutCount: slices('Layout', 'CrRendererMain').length,
     longTasks: longTasks.length,
   };
 }
@@ -141,15 +144,27 @@ async function traced(browser, action) {
   return events;
 }
 
-async function scrollRun(browser, args) {
-  await browser.evaluate('window.scrollTo(0, 0)');
-  await browser.evaluate('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+const TWO_FRAMES = 'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))';
+
+/* --tab: таб нажат у низа страницы, затем прокрутка вверх и обратно ниже прежнего низа — удержание высоты после переключения (J-246) */
+async function switchTabAtBottom(browser, args, run) {
+  const tab = args.tabs[run % args.tabs.length];
+  await browser.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)');
+  await browser.evaluate(TWO_FRAMES);
+  if (!(await browser.evaluate(clickByText({ text: tab, within: args.within })))) throw new Error(`--tab: не найден таб «${tab}» в ${args.within}`);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+}
+
+async function scrollRun(browser, args, run) {
+  if (args.tabs.length) await switchTabAtBottom(browser, args, run);
+  else await browser.evaluate('window.scrollTo(0, 0)');
+  await browser.evaluate(TWO_FRAMES);
   let intervals = [];
+  const strokes = args.tabs.length ? [args.distance, -args.distance] : [-args.distance, args.distance];
   const events = await traced(browser, async () => {
     await browser.evaluate(RECORD_FRAMES);
     const gesture = { x: Math.round(args.width / 2), y: Math.round(args.height / 2), gestureSourceType: 'mouse', speed: args.speed };
-    await browser.send('Input.synthesizeScrollGesture', { ...gesture, yDistance: -args.distance });
-    await browser.send('Input.synthesizeScrollGesture', { ...gesture, yDistance: args.distance });
+    for (const yDistance of strokes) await browser.send('Input.synthesizeScrollGesture', { ...gesture, yDistance });
     intervals = await browser.evaluate('(window.__recording = false, window.__frames.slice(2))');
   });
   return { ...summarizeFrames(intervals), ...summarizeTrace(events) };
@@ -182,7 +197,7 @@ async function measure(browser, origin, page, theme, args) {
   /* Замедленный процессор — как на слабом ноутбуке: работа главного потока на кадре прокрутки видна в длинных кадрах */
   await browser.send('Emulation.setCPUThrottlingRate', { rate: args.cpu });
   const runs = [];
-  for (let run = 0; run < args.runs; run += 1) runs.push(await scrollRun(browser, args));
+  for (let run = 0; run < args.runs; run += 1) runs.push(await scrollRun(browser, args, run));
   /* Страница короче окна не прокручивается: нули в замере тогда ничего не доказывают */
   const scrollRange = await browser.evaluate('document.documentElement.scrollHeight - innerHeight');
   return { page, theme, scrollRange, ...medianRun(runs) };
@@ -191,7 +206,7 @@ async function measure(browser, origin, page, theme, args) {
 const COLUMNS = [
   ['scrollRange', 'ход прокрутки, px'],
   ['frameP95', 'p95 кадра, мс'], ['longFrames', 'длинных кадров'], ['paintMs', 'Paint, мс'],
-  ['paintCount', 'Paint, раз'], ['rasterMs', 'растр, мс'], ['gpuMs', 'GPU, мс'], ['longTasks', 'долгих задач'],
+  ['paintCount', 'Paint, раз'], ['layoutCount', 'Layout, раз'], ['rasterMs', 'растр, мс'], ['gpuMs', 'GPU, мс'], ['longTasks', 'долгих задач'],
 ];
 
 function print(results, args) {
