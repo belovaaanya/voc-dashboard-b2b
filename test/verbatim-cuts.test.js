@@ -335,7 +335,7 @@ test('J-142 итог за период — жалобы с долей и уро�
   assert.match(readableText(damage), /^−\d,\d{3}$/);
   assert.match(damage.title, /Доля негатива [\d,]+\s%/);
   assert.match(damage.title, /меньше 10 жалоб — доля неустойчива/);
-  assert.equal(heads().indexOf('Когда чаще') + 1, headRow().findIndex((node) => node.classList.contains('problem-table__step--first')), 'шаги — после итога');
+  assert.equal(heads().indexOf('Есть ли закономерность?') + 1, headRow().findIndex((node) => node.classList.contains('problem-table__step--first')), 'шаги — после итога');
   assert.ok(steps().every((text) => /^\d+$|^—$/.test(text)));
   const parts = [...block.element.querySelector('.problem-table').querySelector('thead').children[0].children].map(readableText);
   assert.deepEqual(parts.slice(1), ['За период', 'Динамика · частотность по неделям']);
@@ -470,7 +470,9 @@ test('J-195: «Когда чаще» — закономерность строк
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const peak = block.element.querySelector('.problem-table__peak');
-  assert.equal(peak.querySelector('.problem-table__peak-lines').children.length, 1, 'мало жалоб — одна строка');
+  assert.equal(readableText(peak), '—', 'мало жалоб — серый прочерк, без подписи');
+  assert.ok(peak.classList.contains('problem-table__none'), 'прочерк серым');
+  assert.match(peak.title, /Меньше 20 жалоб/);
   assert.ok(block.element.querySelector('.problem-table__peak-head'), 'шапка «Когда чаще» выровнена с ячейками');
   assert.match(readableText(block.element.querySelector('.problem-table__legend')), new RegExp(VERSION_LEGEND));
   renderVerbatimCards(block, { ...contextFor(), state: { channel: 'НИБ', filters: {}, focus: null } });
