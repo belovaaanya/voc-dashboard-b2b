@@ -57,7 +57,7 @@ test('DYN-5 positive control: a solid previous line MUST fail the visual contrac
 test('DYN-6 count layer SHOULD always be shown, without a toggle (J-86)', () => {
   assert.doesNotMatch(DYNAMICS, /showCounts/);
   assert.match(DYNAMICS, /chart-bars/);
-  assert.match(CSS, /\.chart-toggle:hover/);
+  assert.doesNotMatch(CSS, /\.chart-toggle/, 'переключателя слоя нет — и стилей для него тоже');
 });
 
 test('DYN-9 points SHOULD expose hover and keyboard tooltip interactions', () => {
@@ -79,7 +79,6 @@ test('J-104 tooltip SHOULD stand at the date axis beside the point, flipping lef
 
 test('DYN-10 series legend SHOULD stay in the right-hand Figma group', () => {
   assert.match(CSS, /\.chart-legend\s*\{[^}]*justify-content:\s*flex-end/s);
-  assert.match(CSS, /\.chart-toggle\s*\{[^}]*margin-inline-end:\s*auto/s);
 });
 
 /* Интервал выбирается наведением на его вертикаль, а не только на кружок точки */

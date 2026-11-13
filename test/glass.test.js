@@ -254,7 +254,6 @@ function radii(tokens, shell, dynamics, antidrivers) {
 const RAISED = [
   ['site/css/shell.css', '.filters__item--chip'],
   ['site/css/shell.css', '.card__action'],
-  ['site/css/blocks/dynamics.css', '.chart-toggle'],
   ['site/css/components/focus-chip.css', '.focus-chip'],
   ['site/css/blocks/verbatim.css', '.verbatim-detail__more'],
   ['site/css/blocks/insights.css', '.insight-search__reset'],
@@ -265,7 +264,6 @@ const RAISED_HOVER = [
   ['site/css/shell.css', '.filters__item--chip:hover'],
   ['site/css/shell.css', ".card__period--control:hover, .card__period--control[aria-expanded='true']"],
   ['site/css/shell.css', '.card__action:hover, .card__action:focus-visible'],
-  ['site/css/blocks/dynamics.css', '.chart-toggle:hover'],
   ['site/css/components/focus-chip.css', '.focus-chip:hover, .focus-chip:focus-visible'],
   ['site/css/blocks/verbatim.css', '.verbatim-detail__more:hover, .verbatim-detail__more:focus-visible'],
   ['site/css/blocks/insights.css', '.insight-search__reset:hover'],
