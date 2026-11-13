@@ -51,7 +51,7 @@ test('J-113, J-114, J-139 раскладка: таблица и лента в д
   assert.match(feed, /overflow-y:\s*auto/, 'лишние комментарии прокручиваются внутри колонки');
   assert.match(css, /\.card--verbatim \.card__body \{\s*container: verbatim-problems \/ inline-size;/, 'контейнер — предок сетки');
   assert.doesNotMatch(css, /\.verbatim-problems \{[^}]*container:/s, 'positive control: сетка себя не запрашивает');
-  assert.match(css, /@container verbatim-problems \(max-width: 1100px\)\s*\{\s*\.verbatim-problems \{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
+  assert.match(css, /@container verbatim-problems \(max-width: 960px\)\s*\{\s*\.verbatim-problems \{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
   assert.match(rule(".problem-table__name\\[aria-pressed='true'\\]"), /font:\s*var\(--type-caption-strong\)/, 'выбор отличается начертанием, а не только цветом');
   for (const cell of ['th', 'td']) {
     assert.match(css, new RegExp(`\\.problem-table__row\\.is-selected (?:th,\\s*\\.problem-table__row\\.is-selected )?${cell} \\{[^}]*background:[^;]*var\\(--row-selected\\)`), `и подложкой строки: ${cell}`);

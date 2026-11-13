@@ -21,6 +21,9 @@ export const CHECKS = {
   'row-bottoms': { bug: 'B-11', title: 'нижние края колонок строки не совпадают' },
   'row-driver': { bug: null, title: 'высоту строки задаёт рейл, а не первая колонка (D-55)' },
   'summary-scroll': { bug: null, title: '«Главный вывод» не помещается без прокрутки (J-07)' },
+  'toggle-centre': { bug: 'B-18', title: 'стрелка кнопки боковой колонки не по центру круга' },
+  'toggle-jump': { bug: 'B-18', title: 'круг кнопки боковой колонки сдвигается при сворачивании колонки' },
+  'toggle-divider': { bug: 'B-18', title: 'кнопка боковой колонки пересекает линию раздела' },
   'chart-hover': { bug: null, title: 'наведение на вертикаль интервала не выбирает его, не показывает перекрестье с плашкой значения или не гаснет после ухода мыши' },
 };
 
@@ -133,6 +136,28 @@ function chartFindings(chart) {
   return found;
 }
 
+/* Каждая кнопка боковой колонки страницы по `aria-controls`: пропажа одной не прячется за другой */
+const SIDE_TOGGLES = [{ controls: 'rail-main', name: 'календарь событий' }, { controls: 'verbatim-problem-feed', name: 'лента отзывов' }];
+const CENTRE_TOLERANCE = 0.5;
+const centre = ({ left, top, right, bottom }) => ({ x: (left + right) / 2, y: (top + bottom) / 2 });
+const offset = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+/* Кнопка боковой колонки (J-148): стрелка в центре круга, круг на одном месте в обоих видах и не на линии раздела */
+export function toggleFindings({ block, states }) {
+  const found = [];
+  const view = (state) => (state.expanded === 'true' ? 'развёрнута' : 'свёрнута');
+  const offCentre = states.filter(({ knob, glyph }) => offset(centre(knob), centre(glyph)) > CENTRE_TOLERANCE);
+  if (offCentre.length) {
+    found.push({ check: 'toggle-centre', block, detail: offCentre.map((state) => `${view(state)}: ${offset(centre(state.knob), centre(state.glyph)).toFixed(2)} px`).join(', ') });
+  }
+  const [first, second] = states;
+  const shift = offset(centre(first.knob), centre(second.knob));
+  if (shift > CENTRE_TOLERANCE) found.push({ check: 'toggle-jump', block, detail: `центр круга сдвинулся на ${shift.toFixed(1)} px` });
+  const crossed = states.filter(({ knob, divider }) => divider && intersects(knob, divider));
+  if (crossed.length) found.push({ check: 'toggle-divider', block, detail: crossed.map(view).join(', ') });
+  return found;
+}
+
 /* Пустой массив измерений иначе читается как чистый результат: селектор переименовали — гейт зелёный */
 function missingParts(measure, expectContent) {
   const missing = measure.header.length ? [] : ['шапка'];
@@ -148,6 +173,8 @@ function missingParts(measure, expectContent) {
   for (const group of measure.baselines) {
     if (group.items.length < 2) missing.push(group.name);
   }
+  const toggled = new Set((measure.toggles ?? []).map(({ controls }) => controls));
+  missing.push(...SIDE_TOGGLES.filter(({ controls }) => !toggled.has(controls)).map(({ name }) => `кнопка: ${name}`));
   if (!measure.rows.length) missing.push('строки страницы');
   if (!measure.boundedRows?.length) missing.push('строки страницы');
   return missing;
@@ -189,6 +216,7 @@ export function findings(measure, { expectContent = true } = {}) {
       found.push({ check: 'row-bottoms', block: row.name, detail: row.columns.map(({ host, bottom }) => `${host}: ${Math.round(bottom)}`).join(', ') });
     }
   }
+  for (const toggle of measure.toggles ?? []) found.push(...toggleFindings(toggle));
   const hover = measure.hover;
   if (hover) {
     const { over, away } = hover;
