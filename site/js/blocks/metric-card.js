@@ -46,7 +46,7 @@ export const GROWTH = {
 };
 
 /* Объём оценок в шапке: рост — вторым серым текста, а не --color-neutral (четвёртый серый карточки) */
-const HEADER_VOLUME = { up: 'muted', down: 'negative', flat: 'muted' };
+const HEADER_VOLUME = { up: 'quiet', down: 'negative', flat: 'quiet' };
 
 const TREND_CAPTION = {
   up: 'рост к предыдущему периоду',
@@ -56,7 +56,7 @@ const TREND_CAPTION = {
 
 /* «В плане» — нейтральный: в коридоре нечему радоваться или тревожиться; цвет — у отклонений, слово называет любое состояние (D-26) */
 const PLAN_BADGE = {
-  [IN_PLAN]: { caption: 'В плане', tone: 'muted' },
+  [IN_PLAN]: { caption: 'В плане', tone: 'quiet' },
   [ABOVE_PLAN]: { caption: 'Выше плана', tone: 'positive' },
   [BELOW_PLAN]: { caption: 'Ниже плана', tone: 'negative' },
 };

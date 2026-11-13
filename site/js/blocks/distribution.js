@@ -37,14 +37,24 @@ function distributionRow({ mark, count, share }) {
   return row;
 }
 
+/*
+  Карточка — только в разделе «Для аналитика» (docs/ui-shell.md, «Объект контекста»): на главной блок прячет свою
+  карточку целиком, а не оставляет пустую — сетка шапки переразложится без дыры (shell.css, `.metrics-grid:has`)
+*/
 export function renderDistribution(block, context) {
+  if (block.element) block.element.hidden = !context.analyst;
   block.setHead();
+  if (!context.analyst) {
+    block.setContent(element('div', 'distribution'));
+    return;
+  }
   if (context.slice.length === 0) {
     block.setState(EMPTY);
     return;
   }
 
-  block.setHead({ note: formatRatings(context.slice.length) });
+  /* Число без слова: «оценок» уже в заголовке, а с ним подпись на 1280 переносила заголовок на две строки */
+  block.setHead({ note: formatCount(context.slice.length) });
   const chart = element('div', 'distribution');
   for (const bucket of distributionForDisplay(context.slice).reverse()) chart.append(distributionRow(bucket));
   block.setContent(chart);

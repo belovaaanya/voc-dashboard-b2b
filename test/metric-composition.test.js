@@ -26,7 +26,7 @@ test('J-14 segment ring follows channel plan even when trend is opposite; filter
       select: () => ({ rows: ratingsWithMarks(marks), previous: ratingsWithMarks(before) }), setState() {} });
     return note;
   };
-  assert.ok(classes(render([4], [5])).includes('tone--muted'), 'VOC падает, но в плане — бейдж нейтральный, вторым серым текста');
+  assert.ok(classes(render([4], [5])).includes('tone--quiet'), 'VOC падает, но в плане — бейдж нейтральный, вторым серым текста');
   assert.ok(classes(render([3], [1])).includes('tone--negative'), 'VOC растёт, но ниже плана');
   assert.ok(classes(render([5], [])).includes('tone--positive'), 'выше плана без сравнения');
   assert.equal(render([4], [3], {}), null, 'нет плана — нет выдуманного статуса');
@@ -67,7 +67,7 @@ test('J-65 малая выборка: число с дельтой, под ни�
   const [, caption] = renderSegmentNodes(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5]));
   const count = caption.children[0];
   assert.ok(classes(count).includes('metric__count'), 'узел объёма неразрывный');
-  assert.ok(classes([...count.children].at(-1)).includes("metric__count-delta") && classes([...count.children].at(-1)).includes("tone--muted"), 'рост объёма — вторым серым, дельта внутри узла');
+  assert.ok(classes([...count.children].at(-1)).includes("metric__count-delta") && classes([...count.children].at(-1)).includes("tone--quiet"), 'рост объёма — вторым серым, дельта внутри узла');
 });
 
 test('J-65 без предыдущего периода слот дельты рядом с числом остаётся пустым (B-07)', () => {
