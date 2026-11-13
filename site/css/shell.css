@@ -72,8 +72,11 @@ body {
   --nav-current: var(--nav-width-collapsed);
 }
 
+/* J-186: слой над шапкой (15): sticky создаёт свой контекст наложения, и без z-index карточки и шапка, идущие позже
+   в DOM, рисовались поверх popover «Как считается». Развёрнутая карточка (20) выше */
 .side-nav {
   position: sticky;
+  z-index: 16;
   top: var(--space-10);
   display: flex;
   min-width: 0;
@@ -1115,7 +1118,8 @@ body {
   bottom: 0;
   inset-inline-start: calc(100% + var(--space-2));
   width: calc(var(--space-10) * 11);
-  max-height: calc(100vh - var(--space-8));
+  /* Низ popover — у низа меню (отступ --space-10 от края окна): высота оставляет такой же зазор сверху */
+  max-height: calc(100vh - 2 * var(--space-10));
   overflow-y: auto;
 }
 
