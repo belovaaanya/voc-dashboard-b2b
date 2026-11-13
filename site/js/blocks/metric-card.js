@@ -11,6 +11,7 @@
 
 import { badge } from '../components/badge.js';
 import { delta } from '../components/delta.js';
+import { valueDelta } from '../components/value-delta.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { statusDot } from '../components/status-dot.js';
 import { element } from '../ui/dom.js';
@@ -89,6 +90,14 @@ export function figureNode(valueText, lead, modifier) {
   return figure;
 }
 
+/**
+ * Карточки шапки: число и дельта VOC — общий компонент `valueDelta` (аудит 13.11): пара не разрывается,
+ * дельта всегда справа в строке числа, а не под ним. Дайджест и роли пока на `figureNode`.
+ */
+export function pairNode(valueText, lead, modifier) {
+  return valueDelta(valueNode(valueText, modifier), lead, { className: 'metric__pair' });
+}
+
 /** J-65: одна строка подписи под числом — объём, коридор, пометка выборки; пустые части пропускаются. */
 export function metaRowNode(...parts) {
   const shown = parts.filter(Boolean);
@@ -152,13 +161,9 @@ export function countDeltaNode(count, previousCount) {
   return deltaNode(count - previousCount, { shape: DELTA_SHAPES.count, growth: HEADER_VOLUME, className: 'metric__count-delta' });
 }
 
-/** «N оценок» с дельтой — один неразрывный узел: у карточки канала и сегментов одна анатомия, дельта не уходит на строку ниже. */
+/** «N оценок» с дельтой — пара общего `valueDelta`: у карточки канала и сегментов одна анатомия, «+557» не уходит на строку ниже. */
 export function countGroupNode(count, previousCount) {
-  const group = countNode(count);
-  group.classList.add('metric__count');
-  const change = countDeltaNode(count, previousCount);
-  if (change) group.append(change);
-  return group;
+  return valueDelta(countNode(count), countDeltaNode(count, previousCount), { className: 'metric__count' });
 }
 
 /**

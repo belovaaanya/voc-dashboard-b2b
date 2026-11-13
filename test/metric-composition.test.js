@@ -61,19 +61,21 @@ function renderSegment(rows, previous) {
 
 test('J-65 малая выборка: число с дельтой, под ним объём и пометка одной подписью', () => {
   assert.deepEqual(renderSegment(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5])), [
-    ['metric__figure', 'metric__value', 'metric__lead'],
-    ['metric__caption', 'metric__meta', 'metric__warning'],
-  ], '«N оценок» с дельтой — один узел подписи');
+    ['metric__pair', 'metric__value', 'metric__lead'],
+    ['metric__caption', 'metric__count', 'metric__warning'],
+  ], '«N оценок» с дельтой — одна пара подписи');
   const [, caption] = renderSegmentNodes(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5]));
   const count = caption.children[0];
-  assert.ok(classes(count).includes('metric__count'), 'узел объёма неразрывный');
+  assert.ok(classes(count).includes('metric__count') && classes(count).includes('value-delta'), 'объём с дельтой — неразрывная пара valueDelta');
   assert.ok(classes([...count.children].at(-1)).includes("metric__count-delta") && classes([...count.children].at(-1)).includes("tone--quiet"), 'рост объёма — вторым серым, дельта внутри узла');
 });
 
 test('J-65 без предыдущего периода слот дельты рядом с числом остаётся пустым (B-07)', () => {
   const [figure, caption] = renderSegment(ratingsWithMarks(Array(420).fill(5)), []);
-  assert.deepEqual(figure, ['metric__figure', 'metric__value', 'metric__lead']);
-  assert.deepEqual(caption, ['metric__caption', 'metric__meta']);
+  assert.deepEqual(figure, ['metric__pair', 'metric__value', 'metric__lead']);
+  /* Пара — общий компонент valueDelta: дельта не уходит под число (аудит 13.11) */
+  assert.ok(classes(renderSegmentNodes(ratingsWithMarks(Array(420).fill(5)), [])[0]).includes('value-delta'));
+  assert.deepEqual(caption, ['metric__caption', 'metric__count'], 'без сравнения в паре только «N оценок»');
 });
 
 test('J-94 без малой выборки пометки нет; подпись всегда в одну строку, содержимое у нижнего края (B-08)', async () => {
@@ -96,8 +98,8 @@ test('большая карточка: объём оценок не дублир
     return [...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__')));
   };
   /* Число с дельтой VOC справа сверху, под ним строка — коридор, объём с его дельтой, пометка; без сравнения слот дельты пуст (B-07) */
-  assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__figure', 'metric__caption']);
-  assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__figure', 'metric__caption'], 'пустой слот дельты держит место — число не прыгает (B-07)');
+  assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__pair', 'metric__caption']);
+  assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__pair', 'metric__caption'], 'пустой слот дельты держит место — число не прыгает (B-07)');
 });
 
 test('J-14 вторая строка: без кольца; J-65 — дельта рядом с числом', async () => {
