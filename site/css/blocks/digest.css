@@ -566,6 +566,7 @@
   border-collapse: collapse;
   color: var(--color-text-strong);
   font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
 }
 
 /* Роли текста — как в «Топ проблем» главной: заголовки колонок — подпись второстепенным цветом (роль оси — только у графиков), названия и числа — подпись основным */
