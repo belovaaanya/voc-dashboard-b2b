@@ -240,8 +240,10 @@ function renderChrome(env, context) {
   renderSideNav(hosts.nav, { manifest: source.manifest, source: source.source, dataError: source.dataError, rowsInSlice: context.slice.length,
     page: state.page,
     onNavigate: (page) => {
+      const sameView = viewOf(page) === viewOf(state.page);
       setState({ ...state, page });
-      globalThis.scrollTo?.({ top: 0 });
+      /* Новая страница читается с начала; «VOC ЦК» ↔ «Для аналитика» — та же страница, прокрутка остаётся */
+      if (!sameView) globalThis.scrollTo?.({ top: 0 });
     } });
   renderHeader(hosts.header, {
     /* J-168: на странице ролей фильтры, кэшбек и база дельт не действуют — в шапке только канал и период */
