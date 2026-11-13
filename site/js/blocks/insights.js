@@ -29,6 +29,7 @@ import { chipContent, focusChip } from '../components/focus-chip.js';
 import { statusDot } from '../components/status-dot.js';
 import { searchField } from '../components/search-field.js';
 import { statusPanel } from '../components/status-panel.js';
+import { emptyValue } from '../components/empty-value.js';
 import { tag } from '../components/tag.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -372,7 +373,11 @@ function eventRow(block, context, event, index) {
   for (const part of rest) slice.append(' ', part.length <= SHORT_PART ? element('span', 'insight-row__part', `· ${part}`) : `· ${part}`);
   detail.append(slice);
   if (text.value !== null) {
-    const value = element('span', 'insight-row__value', text.value);
+    /* Нет оценок за день — общий прочерк «нет значения» (аудит 13.11), а не своё тире */
+    const value = text.value === 'VOC —'
+      ? element('span', 'insight-row__value', 'VOC ')
+      : element('span', 'insight-row__value', text.value);
+    if (text.value === 'VOC —') value.append(emptyValue('нет оценок за день'));
     value.title = text.value === 'VOC —'
       ? 'За день события в этом разрезе нет оценок — VOC не рассчитывается.'
       : 'VOC разреза за день события.';
