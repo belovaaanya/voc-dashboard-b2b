@@ -275,21 +275,21 @@ test('J-128, J-149 both platforms SHOULD be on screen at once, each row keyed wi
   assert.deepEqual(keys.slice(0, iosRows.length), iosRows, 'сначала вся секция iOS, затем Android');
 });
 
-test('J-180 one OS map and one version key: heatmap row, driver pick and calendar «Новый срез» agree', async () => {
+test('J-180 one OS map and one version key: heatmap row, driver pick and calendar «Релизы АБМ» agree', async () => {
   const { osCode, osName } = await import('../site/js/core/dimensions.js');
   const { numberedVersionKey, versionRowKey } = await import('../site/js/core/antidrivers.js');
-  const { detectNewSlices } = await import('../site/js/core/calendar.js');
+  const { detectReleases } = await import('../site/js/core/calendar.js');
   assert.deepEqual([' IOS ', 'And', 'android', 'Win', null].map(osCode), ['ios', 'and', 'and', null, null]);
   assert.deepEqual(['ios', 'AND', 'Win', ''].map(osName), ['iOS', 'Android', 'Win', null]);
   const numbered = { device_os: 'And', app_version: ' 2.1.0 ' };
   assert.equal(versionRowKey(numbered), 'Android 2.1.0');
   assert.equal(numberedVersionKey(numbered), versionRowKey(numbered));
   assert.equal(versionRowKey({ device_os: 'ios', app_version: '' }), 'iOS Без версии', 'heatmap keeps a row for ratings without a version');
-  assert.equal(numberedVersionKey({ device_os: 'ios', app_version: '' }), null, '«Без версии» is never a new version');
+  assert.equal(numberedVersionKey({ device_os: 'ios', app_version: '' }), null, '«Без версии» is never a released version');
   const rows = [
     { appeal_date: '2026-05-01', mark: 5, voc_ccode: 'A', device_os: 'ios', app_version: '1.0', operations: [] },
     { appeal_date: '2026-05-05', mark: 4, voc_ccode: 'B', device_os: 'ios', app_version: '', operations: [] },
     { appeal_date: '2026-05-06', mark: 4, voc_ccode: 'C', device_os: 'IOS', app_version: '1.1', operations: [] },
   ];
-  assert.deepEqual(detectNewSlices({ rows, period: { from: '2026-05-02', to: '2026-05-31' } }).map(({ key }) => key), ['iOS 1.1']);
+  assert.deepEqual(detectReleases({ allRows: rows, period: { from: '2026-05-02', to: '2026-05-31' } }).map(({ key, status }) => [key, status]), [['iOS 1.1', 'no-date']]);
 });

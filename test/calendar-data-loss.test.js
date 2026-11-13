@@ -1,0 +1,162 @@
+/* J-191: «Пропажа данных» и «Релизы АБМ» календаря событий */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { rating } from './helpers/ratings.js';
+import { workingDays } from '../site/js/core/anomalies.js';
+import { DATA_LOSS_EVENT, RELEASE_EVENT, detectReleases, eventType } from '../site/js/core/calendar.js';
+import { detectDataLoss, lossVerdict, poissonAtMost } from '../site/js/core/data-loss.js';
+import { eventDetail } from '../site/js/state/detail-event.js';
+import { installFakeDocument } from './fake-dom.js';
+
+installFakeDocument();
+const { eventText } = await import('../site/js/blocks/insights.js');
+
+const DAYS = workingDays('2026-04-01', '2026-05-29');
+const period = { from: '2026-05-01', to: '2026-05-29' };
+const context = { label: (dimension, key) => key, state: { filters: {} } };
+
+/* Поток: каждый рабочий день `perDay(day)` оценок триггера `trigger` */
+function flow(trigger, perDay, extra = {}) {
+  return DAYS.flatMap((day) => Array.from({ length: perDay(day) }, () => rating({ appeal_date: day, operations: [trigger], ...extra })));
+}
+
+test('J-191 poisson tail and verdict: zero after a steady flow is a loss, a quiet day of a thin flow is not', () => {
+  assert.ok(Math.abs(poissonAtMost(0, 5) - Math.exp(-5)) < 1e-12);
+  assert.equal(poissonAtMost(3, 0), 1);
+  assert.ok(poissonAtMost(10, 600) < 1e-12, 'большое среднее не переполняется');
+  const steady = [...Array(10).fill(8), 0];
+  assert.deepEqual(lossVerdict(steady, Array(11).fill(false), 10), { mean: 8 });
+  assert.equal(lossVerdict([...Array(10).fill(8), 4], Array(11).fill(false), 10), null, 'вдвое меньше — не пропажа');
+  assert.equal(lossVerdict([...Array(10).fill(3), 0], Array(11).fill(false), 10), null, 'меньше 5 в день — потока нет');
+  assert.equal(lossVerdict([40, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0], Array(11).fill(false), 10), null, 'всплеск двух дней — не регулярный поток');
+  assert.equal(lossVerdict([...Array(9).fill(8), 0], Array(10).fill(false), 9), null, 'окно короче 10 рабочих дней не оценивается');
+});
+
+test('J-191 a trigger that stops getting ratings SHOULD become one data-loss row with its real start, ongoing to the export end', () => {
+  const rows = [
+    ...flow('Платежи', (day) => (day >= '2026-05-20' ? 0 : 9)),
+    ...flow('Выписка', () => 12),
+  ];
+  const events = detectDataLoss({ rows, period, channel: 'АБМ', dataEnd: '2026-05-29' });
+  const loss = events.filter(({ dimension }) => dimension === 'trigger');
+  assert.deepEqual(loss.map(({ key, from, date, streak, full, ongoing }) => [key, from, date, streak, full, ongoing]),
+    [['Платежи', '2026-05-20', '2026-05-29', 8, true, true]], 'дни идущей пропажи в окно не входят — серия не обрывается');
+  assert.equal(loss[0].kind, DATA_LOSS_EVENT);
+  assert.equal(loss[0].before, 9);
+  assert.deepEqual(eventType(loss[0]), { label: 'Пропажа данных 8 дн', color: 'data-loss' });
+  const text = eventText(loss[0], context);
+  assert.equal(text.detail, 'Триггер: Платежи · было ≈9 в день, стало нет оценок · продолжается');
+  assert.equal(text.date, '20.05–29.05.26');
+  assert.ok(events.every(({ key }) => key !== 'Выписка'), 'ровный поток пропажей не бывает');
+});
+
+test('J-191 a sharp partial drop counts; a whole-slice outage hides its copies in every cut', () => {
+  const partial = flow('Платежи', (day) => (day === '2026-05-15' ? 3 : 30));
+  const [drop] = detectDataLoss({ rows: partial, period, channel: 'АБМ', dataEnd: '2026-05-29' }).filter(({ dimension }) => dimension === 'channel');
+  assert.deepEqual([drop.date, drop.streak, drop.full, drop.ratings, drop.ongoing], ['2026-05-15', 1, false, 3, false]);
+  assert.match(eventText(drop, context).detail, /^Канал целиком · было ≈30 в день, стало 3 в день$/);
+
+  const outage = flow('Платежи', (day) => (day === '2026-05-15' ? 0 : 30), { role: 'Директор', device_os: 'ios', app_version: '1.0' });
+  const events = detectDataLoss({ rows: outage, period, channel: 'АБМ', dataEnd: '2026-05-29' });
+  assert.deepEqual(events.map(({ dimension }) => dimension), ['channel'], 'триггер, роль, ОС и версия — копии пропажи всего среза');
+});
+
+test('J-191 an OS outage hides its versions; a weekend neither counts nor breaks the series', () => {
+  const ios = flow('Платежи', (day) => (day >= '2026-05-14' && day <= '2026-05-19' ? 0 : 10), { device_os: 'ios', app_version: '2.0' });
+  const android = flow('Платежи', () => 10, { device_os: 'and', app_version: '2.0' });
+  const events = detectDataLoss({ rows: [...ios, ...android], period, channel: 'АБМ', dataEnd: '2026-05-29' });
+  const os = events.filter(({ dimension }) => dimension === 'os');
+  assert.deepEqual(os.map(({ key, days }) => [key, days]), [['iOS', ['2026-05-14', '2026-05-15', '2026-05-18', '2026-05-19']]]);
+  assert.ok(!events.some(({ dimension }) => dimension === 'app_version'), 'iOS 2.0 — копия пропажи iOS');
+  assert.deepEqual(eventDetail(os[0], 'АБМ'), { channel: 'АБМ', dimension: 'os', key: 'iOS', days: os[0].days, kind: 'data-loss' });
+});
+
+test('J-191 a loss entirely before the period is not shown; one that started before keeps its start', () => {
+  const rows = flow('Платежи', (day) => (day >= '2026-04-27' && day <= '2026-04-29' ? 0 : 9));
+  assert.deepEqual(detectDataLoss({ rows, period, channel: 'АБМ', dataEnd: '2026-05-29' }), []);
+  const ongoing = flow('Платежи', (day) => (day >= '2026-04-28' && day <= '2026-05-05' ? 0 : 9));
+  const [event] = detectDataLoss({ rows: ongoing, period, channel: 'АБМ', dataEnd: '2026-05-29' }).filter(({ dimension }) => dimension === 'channel');
+  assert.deepEqual([event.from, event.date, event.startsBeforePeriod], ['2026-04-28', '2026-05-05', true]);
+});
+
+const releaseRows = [
+  rating({ appeal_date: '2026-04-01', device_os: 'ios', app_version: '1.0' }),
+  rating({ appeal_date: '2026-05-06', device_os: 'ios', app_version: '1.1' }),
+  rating({ appeal_date: '2026-05-07', device_os: 'ios', app_version: '1.1', mark: 3 }),
+  rating({ appeal_date: '2026-05-19', device_os: 'and', app_version: '1.1' }),
+  rating({ appeal_date: '2026-05-21', device_os: 'and', app_version: '1.2', mark: 4 }),
+  rating({ appeal_date: '2026-05-21', channel: 'НИБ' }),
+];
+const reference = { rollouts: [
+  { channel: 'АБМ', date: '2026-05-05', users: null, feature: null, app_version: '1.1', os: 'iOS' },
+  { channel: 'АБМ', date: '2026-05-11', users: null, feature: null, app_version: '1.1', os: 'Android' },
+  { channel: 'АБМ', date: '2026-05-20', users: null, feature: null, app_version: '1.3', os: 'iOS' },
+  { channel: 'АБМ', date: '2026-05-28', users: null, feature: null, app_version: '1.4', os: 'iOS' },
+  { channel: 'АБМ', date: '2026-05-12', users: 500, feature: 'Новая форма' },
+] };
+
+test('J-191 releases SHOULD compare the release date with the first rating of the version', () => {
+  const events = detectReleases({ allRows: releaseRows, reference, period, channel: 'АБМ', dataEnd: '2026-05-29' });
+  assert.ok(events.every(({ kind }) => kind === RELEASE_EVENT));
+  assert.deepEqual(events.map(({ key, date, firstDate, status, lag }) => [key, date, firstDate, status, lag]), [
+    ['iOS 1.1', '2026-05-05', '2026-05-06', 'ok', 1],
+    ['Android 1.1', '2026-05-11', '2026-05-19', 'late', 8],
+    ['iOS 1.3', '2026-05-20', null, 'missing', null],
+    ['iOS 1.4', '2026-05-28', null, 'pending', null],
+    ['Android 1.2', '2026-05-21', '2026-05-21', 'no-date', null],
+  ], 'раскатка фичи без версии — не релиз; версия без строки релиза — релиз без даты');
+  const text = (key) => eventText(events.find((event) => event.key === key), context);
+  assert.deepEqual([text('iOS 1.1').title, text('iOS 1.1').detail, text('iOS 1.1').value], ['Релиз АБМ', 'Версия iOS 1.1 · оценки с 06.05.26 · 2\u00a0оценки', 'VOC 4,00']);
+  assert.deepEqual([text('Android 1.1').title, text('Android 1.1').detail], ['Релиз: оценки через 8 дн', 'Версия Android 1.1 · оценки с 19.05.26, через 8 дней после релиза · 1\u00a0оценка']);
+  assert.deepEqual([text('iOS 1.3').title, text('iOS 1.3').detail], ['Релиз без оценок', 'Версия iOS 1.3 · оценок нет 9 дней после релиза']);
+  assert.equal(text('iOS 1.4').detail, 'Версия iOS 1.4 · оценок пока нет');
+  assert.equal(text('Android 1.2').detail, 'Версия Android 1.2 · оценки с 21.05.26, даты релиза в листе нет · 1\u00a0оценка');
+  assert.deepEqual(events.find(({ key }) => key === 'Android 1.1').days, ['2026-05-11', '2026-05-19']);
+  assert.deepEqual(eventDetail(events[0], 'АБМ').dimension, 'os');
+});
+
+test('J-191 releases use every rating of the channel and follow only the OS filter of the header', () => {
+  const filtered = detectReleases({ allRows: releaseRows, reference, period, channel: 'АБМ', filters: { os: ['Android'], segment: ['КИБ'] }, dataEnd: '2026-05-29' });
+  assert.deepEqual(filtered.map(({ key }) => key), ['Android 1.1', 'Android 1.2'], 'сегмент шапки не прячет оценки версии');
+  assert.deepEqual(detectReleases({ allRows: releaseRows, reference, period, channel: 'НИБ', dataEnd: '2026-05-29' }), [], 'у НИБ версий нет');
+});
+
+test('J-191 ratings moving to a new version are not a loss; a broken version while its OS keeps the flow is', () => {
+  const at = (version, perDay) => flow('Платежи', perDay, { device_os: 'ios', app_version: version });
+  const migration = [...at('1.0', (day) => (day >= '2026-05-18' ? 0 : 20)), ...at('2.0', (day) => (day >= '2026-05-18' ? 20 : 0))];
+  assert.deepEqual(detectDataLoss({ rows: migration, period, channel: 'АБМ', dataEnd: '2026-05-29' }), [], 'iOS не потеряла оценок — 1.0 не пропала');
+  const broken = [...at('1.0', (day) => (day >= '2026-05-18' ? 0 : 20)), ...at('2.0', () => 20)];
+  const events = detectDataLoss({ rows: broken, period, channel: 'АБМ', dataEnd: '2026-05-29' });
+  assert.deepEqual(events.map(({ dimension, key }) => [dimension, key]), [['app_version', 'iOS 1.0']], 'positive control: iOS потеряла половину — версия пропала, ОС целиком — нет');
+});
+
+test('J-191 review: a whole-slice day inside a trigger loss does not cut it; ratings after the period end are not «no ratings»; repeated release rows are one release', () => {
+  const trigger = flow('Платежи', (day) => (day >= '2026-05-18' && day <= '2026-05-22' ? 0 : 10));
+  const other = flow('Выписка', (day) => (day === '2026-05-20' ? 0 : 10));
+  const events = detectDataLoss({ rows: [...trigger, ...other], period, channel: 'АБМ', dataEnd: '2026-05-29' });
+  const payments = events.filter(({ key }) => key === 'Платежи');
+  assert.deepEqual(payments.map(({ from, date, streak }) => [from, date, streak]), [['2026-05-18', '2026-05-22', 5]], 'одна серия, а не куски вокруг 20.05');
+  assert.ok(events.some(({ dimension, date }) => dimension === 'channel' && date === '2026-05-20'), 'positive control: весь срез 20.05 отмечен');
+
+  const late = [rating({ appeal_date: '2026-04-01', device_os: 'ios', app_version: '1.0' }), rating({ appeal_date: '2026-05-22', device_os: 'ios', app_version: '3.0' })];
+  const rollouts = { rollouts: [{ channel: 'АБМ', date: '2026-05-19', app_version: '3.0', os: 'iOS' }] };
+  const [release] = detectReleases({ allRows: late, reference: rollouts, period: { from: '2026-05-01', to: '2026-05-20' }, channel: 'АБМ', dataEnd: '2026-05-29' });
+  assert.deepEqual([release.status, release.firstDate, release.ratings], ['ok', '2026-05-22', 0]);
+
+  const repeated = { rollouts: [
+    { channel: 'АБМ', date: '2026-05-05', app_version: '1.1', os: 'iOS', feature: 'Этап 1' },
+    { channel: null, date: '2026-05-09', app_version: '1.1', os: 'ios', feature: 'Этап 2' },
+  ] };
+  const found = detectReleases({ allRows: releaseRows, reference: repeated, period, channel: 'АБМ', dataEnd: '2026-05-29' }).filter(({ key }) => key === 'iOS 1.1');
+  assert.deepEqual(found.map(({ releaseDate, status, feature }) => [releaseDate, status, feature]), [['2026-05-05', 'ok', 'Этап 1, Этап 2']]);
+});
+
+test('J-191 review: a release row without OS follows the OS filter; unrelated triggers with equal numbers are both shown', () => {
+  const noOs = { rollouts: [{ channel: 'АБМ', date: '2026-05-05', app_version: '1.1' }] };
+  const [android] = detectReleases({ allRows: releaseRows, reference: noOs, period, channel: 'АБМ', filters: { os: ['Android'] }, dataEnd: '2026-05-29' });
+  assert.deepEqual([android.firstDate, android.ratings], ['2026-05-19', 1], 'оценки iOS 1.1 под фильтром Android не считаются');
+  const a = flow('А', (day) => (day === '2026-05-20' ? 0 : 10), { segment: 'Один' });
+  const b = flow('Б', (day) => (day === '2026-05-20' ? 0 : 10), { segment: 'Два' });
+  const keys = detectDataLoss({ rows: [...a, ...b, ...flow('В', () => 30, { segment: 'Три' })], period, channel: 'АБМ', dataEnd: '2026-05-29' }).map(({ key }) => key).sort();
+  assert.ok(keys.includes('Один') && keys.includes('Два'), `разные разрезы с равными числами дня не копии: ${keys.join()}`);
+});
