@@ -33,7 +33,7 @@ test('J-26 header hides direction and domain while preserving both data dimensio
   assert.ok(host.textContent.includes('Все опер. системы'));
 });
 
-test('J-21, J-115 переключатель «С кэшбеком» в строке фильтров: включён по умолчанию, сообщает состояние и держит фокус', () => {
+test('J-21 переключатель «С кэшбеком» — в настройках шапки, а не в строке фильтров: включён по умолчанию, сообщает состояние и держит фокус', () => {
   const changes = [];
   const { host, context } = render({ onCashbackChange: (checked) => changes.push(checked) });
   const checkbox = host.querySelectorAll('.filters__switch-input').find((node) => node.dataset.action === 'cashback');
@@ -43,8 +43,8 @@ test('J-21, J-115 переключатель «С кэшбеком» в стро
   assert.equal(checkbox.checked, true);
   assert.equal(checkbox.parentElement.textContent, 'С кэшбеком');
   const filters = host.querySelectorAll('.filters').find((node) => node.getAttribute('aria-label') === 'Фильтры среза');
-  assert.ok(filters.contains(checkbox), 'переключатель — в группе фильтров среза');
-  assert.equal([...filters.children].at(-1), checkbox.parentElement, 'переключатель — в конце строки фильтров');
+  assert.ok(!filters.contains(checkbox), 'переключатель — не в строке фильтров среза');
+  assert.ok(host.querySelector('#settings-popover').contains(checkbox), 'переключатель — в popover настроек');
   assert.ok(checkbox.parentElement.querySelector('.filters__switch-track'), 'дорожка переключателя рядом с подписью');
   checkbox.focus();
   checkbox.checked = false;
@@ -54,6 +54,7 @@ test('J-21, J-115 переключатель «С кэшбеком» в стро
   assert.equal(document.activeElement.dataset.action, 'cashback');
   assert.equal(document.activeElement.checked, false);
   assert.ok(host.contains(document.activeElement));
+  assert.equal(host.querySelector('#settings-popover').hidden, false, 'после перерисовки настройки снова открыты');
 });
 
 test('J-21 trigger product selection stays a draft until Apply; Escape and Reset preserve existing popover behavior', () => {
@@ -122,4 +123,22 @@ test('J-61 the period SHOULD be its own header group, apart from the slice filte
   const shortcuts = groups[0].querySelectorAll('.control-popover__preset');
   assert.deepEqual(shortcuts.map((node) => node.textContent), ['Q2’26', 'Q1’26', 'Май', 'Апрель']);
   assert.equal(shortcuts[3].getAttribute('aria-label'), 'Прошлый месяц: апрель 2026');
+});
+
+test('«Ещё фильтры»: роли и ОС за одной кнопкой, раскрываются в той же строке; выбранный редкий фильтр виден всегда', () => {
+  const visible = (host) => host.querySelectorAll('.filters__item')
+    .filter((item) => !item.hidden && item.querySelector('.filters__control')?.dataset.dimension)
+    .map((item) => item.querySelector('.filters__control').dataset.dimension);
+  const { host } = render();
+  const more = host.querySelector('[data-action="more-filters"]');
+  assert.ok(more, 'positive control: кнопка есть');
+  assert.deepEqual(visible(host), ['segment', 'product', 'trigger'], 'на виду — сегмент, продукт, триггер');
+  assert.equal(more.getAttribute('aria-expanded'), 'false');
+  more.dispatch('click');
+  assert.deepEqual(visible(host), ['segment', 'role', 'product', 'trigger', 'os'], 'кнопка раскрывает роли и ОС');
+  assert.equal(more.getAttribute('aria-expanded'), 'true');
+  more.dispatch('click');
+  const { host: chosen } = render({ state: { channel: 'АБМ', filters: { role: ['R'] } } });
+  assert.ok(visible(chosen).includes('role'), 'выбранная роль — чипом на виду');
+  assert.ok(!visible(chosen).includes('os'), 'невыбранная ОС — за кнопкой');
 });

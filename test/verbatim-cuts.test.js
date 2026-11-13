@@ -187,19 +187,19 @@ test('R-49, J-113 у комментария ленты — код сегмент
   assert.equal(column('СБ'), -1, 'сегмент без жалоб в разрезе — без столбца');
 });
 
-test('R-49 тренд доли — треугольник тона: рост доли — плохо, снижение — хорошо, без изменения — нейтральная черта', () => {
+test('R-49 тренд доли — стрелка тона (один знак дельты, аудит 13.11): рост доли — плохо, снижение — хорошо', () => {
   const shape = (shareDelta) => {
     const trend = shareTrend(shareDelta);
     const node = delta({ text: '1 %', direction: trend.direction, tone: trend.tone, caption: trend.label, plain: true, triangle: true });
     const svg = [...node.children].find((child) => child.tag === 'svg');
     return [node.attributes.class.match(/tone--\w+/)[0], svg.children[0].attributes.fill, svg.children[0].attributes.d, readableText(node)];
   };
-  assert.deepEqual(shape(2), ['tone--negative', 'currentColor', 'M8 4.5 12 11H4Z', '1 %, доля выросла']);
-  assert.deepEqual(shape(-2), ['tone--positive', 'currentColor', 'M8 11.5 4 5h8Z', '1 %, доля снизилась']);
+  assert.deepEqual(shape(2), ['tone--negative', 'none', 'M4.5 11.5 11.5 4.5', '1 %, доля выросла']);
+  assert.deepEqual(shape(-2), ['tone--positive', 'none', 'M4.5 4.5 11.5 11.5', '1 %, доля снизилась']);
   assert.deepEqual(shape(0).slice(0, 1), ['tone--neutral']);
   assert.deepEqual(shape(null).slice(0, 1), ['tone--neutral']);
-  const arrow = [...delta({ text: '1 %', direction: 'up', plain: true }).children].find((child) => child.tag === 'svg');
-  assert.equal(arrow.children[0].attributes.fill, 'none', 'positive control: без triangle — контурная стрелка');
+  const path = (options) => [...delta({ text: '1 %', direction: 'up', plain: true, ...options }).children].find((child) => child.tag === 'svg').children[0].attributes;
+  assert.deepEqual(path({ triangle: true }), path({}), 'прежний triangle рисует ту же стрелку');
 });
 
 test('J-29 near-zero share changes use neutral gray inclusively, preserving direction', () => {
@@ -214,12 +214,12 @@ test('J-29 near-zero share changes use neutral gray inclusively, preserving dire
   assert.equal(shareTrend(-0.05).label, 'доля снизилась');
 });
 
-test('R-49 строка рисует долю треугольником с подписью направления', () => {
+test('R-49 строка рисует долю стрелкой с подписью направления', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const share = block.element.querySelector('.problem-table__share').querySelector('.delta');
   const svg = [...share.children].find((child) => child.tag === 'svg');
-  assert.equal(svg.children[0].attributes.fill, 'currentColor');
+  assert.equal(svg.children[0].attributes.fill, 'none', 'контурная стрелка, как у остальных дельт');
   assert.match(readableText(share), /, доля (выросла|снизилась|без изменения)/);
 });
 

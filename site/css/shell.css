@@ -474,7 +474,7 @@ body::before {
 .card__period--control {
   min-height: var(--control-height);
   padding: var(--space-1) var(--space-2);
-  border: var(--divider-width) solid transparent;
+  border: var(--hairline) solid transparent;
   border-radius: var(--radius-pill);
   background: none;
   cursor: pointer;
@@ -494,13 +494,15 @@ body::before {
 .card__action {
   display: inline-grid;
   flex: 0 0 auto;
-  width: var(--action-width);
-  /* Контролы карточки — одной высоты с сегментным переключателем рядом */
+  /* Одна форма кнопки-иконки на странице — круг высоты контрола, как кнопка боковой колонки и кнопки шапки;
+     прямоугольник 48 px рядом с круглыми читался другим видом контрола */
+  width: var(--control-height);
   height: var(--control-height);
   padding: 0;
   place-items: center;
   border: var(--hairline) solid var(--color-control-border);
-  border-radius: var(--radius-action);
+  border-radius: var(--radius-pill);
+  font: var(--type-caption);
   background: var(--control-raised);
   box-shadow: var(--control-raised-edge);
   color: var(--color-text-secondary);
@@ -623,6 +625,13 @@ body::before {
   overflow: visible;
 }
 
+/* «Показать ещё» / «Скрыть» любого блока — высота контрола карточки, а не поле вокруг подписи: было 34 и 29 в соседних
+   блоках. Тег в селекторе — правило сильнее класса оформления блока (heatmap-more и др.) */
+button.paging-button {
+  height: var(--control-height);
+  padding-block: 0;
+}
+
 /* ── Служебные состояния (D-34) ────────────────────────────────────── */
 
 .state {
@@ -739,13 +748,15 @@ body::before {
   height: var(--control-height-lg);
   margin-inline-start: auto;
   padding: calc(var(--space-1) / 2);
-  border: var(--divider-width) solid var(--color-control-border);
+  border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-pill);
   background: var(--glass-control);
 }
 
 .theme-toggle__option {
   display: inline-grid;
+  /* Кнопки шапки — роль подписи, а не 13,33 px браузера */
+  font: var(--type-caption);
   place-items: center;
   width: calc(var(--control-height-lg) - var(--space-2));
   padding: 0;
@@ -906,7 +917,7 @@ body::before {
   align-items: center;
   height: var(--control-height-lg);
   padding: 0 var(--space-3);
-  border: var(--divider-width) solid var(--color-control-border);
+  border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-pill);
   background: var(--control-raised);
   box-shadow: var(--control-raised-edge);
@@ -964,7 +975,7 @@ body::before {
 .app-update__install {
   flex-shrink: 0;
   padding: var(--space-1) var(--space-3);
-  border: var(--divider-width) solid var(--color-text-strong);
+  border: var(--hairline) solid var(--color-text-strong);
   border-radius: var(--radius-pill);
   background: var(--color-text-strong);
   color: var(--color-on-accent);
@@ -1001,7 +1012,7 @@ body::before {
   width: 100%;
   min-width: 0;
   padding: var(--space-2);
-  border: var(--divider-width) solid var(--glass-edge);
+  border: var(--hairline) solid var(--glass-edge);
   border-radius: var(--radius-control);
   background: var(--glass-control);
   color: var(--color-text-strong);
@@ -1258,7 +1269,7 @@ body::before {
 /* Выбранный фильтр — чип: значение и крестик в одной плашке; форма, а не только цвет, отличает его (R-34, D-26) */
 .filters__item--chip {
   align-items: center;
-  border: var(--divider-width) solid var(--color-border-strong);
+  border: var(--hairline) solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--control-raised);
   box-shadow: var(--control-raised-edge);
@@ -1304,6 +1315,39 @@ body::before {
 }
 
 /* J-128: «Сбросить фильтры» — текстовая кнопка в конце строки фильтров, видна только при выбранном фильтре */
+.filters__item[hidden],
+.filters__divider[hidden] {
+  display: none;
+}
+
+/* «Ещё фильтры» — контрол строки фильтров; шеврон показывает, раскрыт ли список */
+.filters__more {
+  flex: none;
+  max-width: none;
+}
+
+.filters__more-icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.filters__more[aria-expanded='true'] .filters__more-icon {
+  transform: rotate(180deg);
+}
+
+/* Настройки расчёта: popover под кнопкой, у правого края — кнопка стоит у края строки шапки */
+.control-popover.shell-head__settings-popover {
+  inset-inline: auto 0;
+  width: calc(var(--space-10) * 7);
+}
+
+.shell-head__settings-note {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+}
+
 .filters__reset {
   flex-shrink: 0;
   min-height: var(--tab-height);
@@ -1407,7 +1451,7 @@ body::before {
 .control-popover__apply,
 .control-popover__reset {
   padding: var(--space-2) var(--space-3);
-  border: var(--divider-width) solid var(--glass-edge);
+  border: var(--hairline) solid var(--glass-edge);
   border-radius: var(--radius-pill);
   background: var(--glass-control);
   color: var(--color-text-secondary);
@@ -1462,7 +1506,7 @@ body::before {
   width: 100%;
   min-width: 0;
   padding: var(--space-2);
-  border: var(--divider-width) solid var(--glass-edge);
+  border: var(--hairline) solid var(--glass-edge);
   border-radius: var(--radius-control);
   background: var(--glass-control);
   color: var(--color-text-secondary);

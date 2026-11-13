@@ -233,12 +233,17 @@
   --row-hover: color-mix(in srgb, var(--color-text-strong) var(--row-hover-strength), transparent);
   --row-selected: color-mix(in srgb, var(--color-text-strong) var(--row-selected-strength), transparent);
   /* Шапка при скролле — стекло тона страницы: на месте она не выделяется полосой, а нижний край растворяется */
-  /* Шапка плотнее окон: при умеренном размытии заголовки блоков под ней иначе читались бы сквозь строку фильтров */
-  --header-opacity: 90%;
+  /* Шапка непрозрачна (аудит 13.11): с 90 % при прокрутке текст карточек просвечивал сквозь строку фильтров */
+  --header-opacity: 100%;
   --header-fill: color-mix(in srgb, var(--color-bg) var(--header-opacity), transparent);
   /* Растворяется только нижнее поле шапки: строка под фильтрами остаётся на плотном стекле */
   --header-pad: var(--space-3);
   --header-fade: linear-gradient(to bottom, #000 calc(100% - var(--header-pad)), transparent);
+  /* Горизонтальная прокрутка (h-scroll.js): затухает край, за которым ещё есть содержимое */
+  --h-scroll-fade: var(--space-8);
+  --h-scroll-mask-start: linear-gradient(to right, transparent, #000 var(--h-scroll-fade));
+  --h-scroll-mask-end: linear-gradient(to left, transparent, #000 var(--h-scroll-fade));
+  --h-scroll-mask-both: linear-gradient(to right, transparent, #000 var(--h-scroll-fade), #000 calc(100% - var(--h-scroll-fade)), transparent);
   --glass-shadow: var(--glass-highlight), var(--shadow-contact), 0 8px 24px -8px rgba(0, 0, 0, 0.48), 0 24px 56px -16px rgba(0, 0, 0, 0.56);
   --color-control-border: rgba(255, 255, 255, 0.1);
   --ai-badge-surface: radial-gradient(circle at 42% 46%, rgba(157, 157, 182, 0.16), rgba(20, 22, 27, 0) 70%);
