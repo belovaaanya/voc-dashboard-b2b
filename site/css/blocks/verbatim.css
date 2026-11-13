@@ -679,14 +679,29 @@
   padding-inline-start: var(--space-3);
 }
 
-/* Шаг подсвечен тоном негатива по силе значения (--step-heat из блока), как плитки антидрайверов */
+/*
+  Шаг — пилюля тепловой карты (heatmap-cell / tone-pill антидрайверов), а не заливка всей ячейки: ячейка без фона,
+  между пилюлями 2 px — поля ячеек, как в карте; пилюля во всю ширину колонки шага
+*/
 .problem-table .problem-table__step {
-  background: color-mix(in srgb, var(--color-negative) calc(var(--step-heat, 0%) * 0.28), transparent);
-  background-clip: padding-box;
+  /* По 1 px с каждой стороны — 2 px между пилюлями, как в карте антидрайверов */
+  padding-inline: calc(var(--space-1) / 4);
+  text-align: center;
 }
 
-.problem-table__row.is-selected .problem-table__step {
-  background: color-mix(in srgb, var(--color-negative) calc(var(--step-heat, 0%) * 0.28), var(--row-selected));
+.problem-table .problem-table__step--first {
+  padding-inline-start: var(--space-3);
+}
+
+.problem-step-pill.heatmap-cell {
+  width: 100%;
+  min-width: var(--space-10);
+  padding: var(--space-1) var(--space-2);
+  white-space: nowrap;
+}
+
+.problem-table thead .problem-table__step {
+  text-align: center;
 }
 
 /* Шаг доли и урона — значение крупно, число жалоб строкой ниже, тише */

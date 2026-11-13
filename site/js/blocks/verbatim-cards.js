@@ -281,23 +281,28 @@ const stepText = (value, metric) => {
   return metric === 'share' ? formatNegative(value) : formatImpact(-roundImpact(value));
 };
 /* J-142: шаг подсвечен тоном негатива по силе: чем больше жалоб, доли или урона, тем краснее — как карта антидрайверов */
+/*
+  Шаг — пилюля тепловой карты антидрайверов (общие классы heatmap-cell / tone-pill, как в дайджесте): ячейка таблицы
+  без заливки, сила значения — свечением пилюли (--heat-strength), шкала — максимум списка. Похвала — зелёной пилюлей.
+  Доля и урон — значение крупно, число жалоб шага под ним тише: частотность видна в любом режиме; в «Частотности»
+  значение и есть число жалоб — второй строки нет. Пустой шаг — пилюля без тона с прочерком
+*/
 function bucketCell(bucket, positive, gap, heatMax, metric) {
   const value = stepValue(bucket, positive, gap, metric);
-  let cell;
   const main = stepText(value, metric);
-  /*
-    Доля и урон — значение крупно, число жалоб шага под ним тише: частотность видна в любом режиме. В «Частотности»
-    значение и есть число жалоб — второй строки нет. У похвалы доли и урона нет — прочерк и жалобы под ним
-  */
-  if (metric === 'count' || (main === null && !bucket.count)) cell = valueCell(main, 'problem-table__count problem-table__step');
-  else {
-    cell = element('td', 'problem-table__count problem-table__step problem-table__step--with-count');
-    const value = element('span', main === null ? 'problem-table__step-main problem-table__none' : 'problem-table__step-main', main ?? '');
-    if (main === null) value.append(emptyValue());
-    cell.append(value,
-      element('small', 'problem-table__step-sub', bucket.count ? complaints(bucket.count) : 'нет жалоб'));
-  }
-  if (value !== null && heatMax > 0) cell.style.setProperty('--step-heat', `${Math.round(Math.min(1, value / heatMax) * 100)}%`);
+  /* В «Доле» и «Уроне» вторая строка у каждого шага, и у пустого («нет жалоб»): пилюли строки одной высоты */
+  const withCount = metric !== 'count';
+  const cell = element('td', `problem-table__count problem-table__step${withCount ? ' problem-table__step--with-count' : ''}${main === null ? ' problem-table__none' : ''}`);
+  const strength = value !== null && heatMax > 0 ? Math.min(1, value / heatMax) : 0;
+  const tone = strength > 0 ? (positive ? ' heatmap-cell--good' : ' heatmap-cell--bad') : '';
+  const pill = element('span', `heatmap-cell tone-pill problem-step-pill${tone}`);
+  if (strength > 0) pill.style.setProperty('--heat-strength', `${Math.round(strength * 100)}%`);
+  const shown = element('span', 'problem-table__step-main');
+  if (main === null) shown.append(emptyValue());
+  else shown.append(main);
+  pill.append(shown);
+  if (withCount) pill.append(element('small', 'problem-table__step-sub', bucket.count ? complaints(bucket.count) : 'нет жалоб'));
+  cell.append(pill);
   return cell;
 }
 
@@ -470,6 +475,8 @@ function tableHead(context, columns) {
   if (columns.analyst) row.append(peakHead);
   columns.buckets.forEach((bucket, index) => {
     const cell = th(headCaption(bucket), `${DYNAMICS[columns.metric].of} за ${bucketCaption(bucket)}`);
+    /* Шапка шага — по ширине пилюли под ней: те же поля 1 px, подпись по центру */
+    cell.classList.add('problem-table__step');
     if (index === 0) cell.classList.add('problem-table__step--first');
     row.append(cell);
   });
