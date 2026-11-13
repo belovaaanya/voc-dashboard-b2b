@@ -13,7 +13,7 @@ const rows = [
   rating({ voc_ccode: 'B', appeal_date: '2026-05-02', mark: 4, segment: 'КИБ', problem: 'Длинная формулировка проблемы, которая должна переноситься целиком' }),
 ];
 function context() {
-  return { rows, slice: rows, previousSlice: [], period: { from: '2026-05-01', to: '2026-05-31' },
+  return { analyst: true, rows, slice: rows, previousSlice: [], period: { from: '2026-05-01', to: '2026-05-31' },
     state: { channel: 'АБМ', filters: {}, focus: null }, label: (_, key) => key,
     verbatim: { status: 'ready', data: { items: { A: { client_comment: 'Первый отзыв' }, B: { client_comment: 'Другой отзыв' } } } } };
 }
@@ -61,7 +61,7 @@ test('J-113, J-114, J-139 раскладка: таблица и лента в д
 
 test('J-23 distribution renders five at the top and one at the bottom, with their own shares', () => {
   const block = createBlock({ title: 'Распределение оценок' });
-  renderDistribution(block, { slice: [rating({ mark: 1 }), rating({ mark: 5 }), rating({ mark: 5 })] });
+  renderDistribution(block, { slice: [rating({ mark: 1 }), rating({ mark: 5 }), rating({ mark: 5 })], analyst: true });
   const items = block.element.querySelectorAll('.distribution-row');
   assert.deepEqual(items.map(n=>Number(n.attributes.class.match(/distribution-row--(\d)/)[1])), [5,4,3,2,1]);
   assert.match(items[0].getAttribute('aria-label'), /66,7/);
@@ -71,7 +71,7 @@ test('J-23 distribution renders five at the top and one at the bottom, with thei
 test('J-130, J-137 строка распределения — число и доля в скобках, тише числа; изменения доли нет', async () => {
   const marks = (list) => list.map((mark) => rating({ mark }));
   const block = createBlock({ title: 'Распределение оценок' });
-  renderDistribution(block, { slice: marks([5, 5, 5, 1]), previousSlice: marks([5, 1]) });
+  renderDistribution(block, { slice: marks([5, 5, 5, 1]), previousSlice: marks([5, 1]), analyst: true });
   const rows = block.element.querySelectorAll('.distribution-row');
   assert.equal(readableText(rows[0].querySelector('.distribution-row__share')), '3', 'J-145: число — своей колонкой');
   assert.match(readableText(rows[0].querySelector('.distribution-row__percent')), /^\(75,0\s%\)$/, 'доля — отдельным тихим элементом');

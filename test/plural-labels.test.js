@@ -11,13 +11,13 @@ const { detailEventChip } = await import('../site/js/components/detail-event-chi
 test('J-181 распределение: «1 звезда: 1\u00a0оценка», «2 звезды: 2\u00a0оценки», «5 звёзд», в шапке — склонённое число', () => {
   const view = {};
   renderDistribution({ setHead: (head) => { view.head = head; }, setState() {}, setContent: (node) => { view.chart = node; } },
-    { slice: ratingsWithMarks([1, 2, 2, 5]) });
+    { slice: ratingsWithMarks([1, 2, 2, 5]), analyst: true });
   const label = (mark) => view.chart.querySelector(`.distribution-row--${mark}`).getAttribute('aria-label');
   assert.match(label(1), /^1 звезда: 1\u00a0оценка, /);
   assert.match(label(2), /^2 звезды: 2\u00a0оценки, /);
   assert.match(label(5), /^5 звёзд: 1\u00a0оценка, /);
   assert.match(label(3), /^3 звезды: 0\u00a0оценок, /, 'positive control: ноль — родительный множественного');
-  assert.equal(view.head.note, '4\u00a0оценки');
+  assert.equal(view.head.note, '4', 'в шапке — число без слова: «оценок» уже в заголовке');
 });
 
 test('J-181 чип события: «1 день», «3 дня»', () => {

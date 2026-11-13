@@ -105,3 +105,11 @@ test('C-04/C-05 positive control: обходы guard индикаторов об
   for (const literal of ['.x { opacity: 0.12; }', '.x { stop-opacity: .4 }', '.x{fill-opacity:40%}']) assert.equal(ownToneShare(literal), true, literal);
   for (const lawful of ['.x { opacity: 0; }', '.x { stop-opacity: 1 }', '.x { opacity: var(--chart-volume-opacity); }']) assert.equal(ownToneShare(lawful), false, lawful);
 });
+
+/* Одноимённые тоны: позднее правило молча перебивает раннее — так «В плане» стал цветом рамки */
+test('C-04 each tone class SHOULD be declared once in components/indicators.css', () => {
+  const css = readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const tones = [...css.matchAll(/^\.(tone--[\w-]+)\s*\{/gm)].map(([, name]) => name);
+  assert.ok(tones.length > 5, `тонов ${tones.length}`);
+  assert.deepEqual(tones.filter((name, index) => tones.indexOf(name) !== index), []);
+});

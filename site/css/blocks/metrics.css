@@ -41,6 +41,12 @@
   min-width: 0;
 }
 
+/* Пара число + дельта карточек шапки (`valueDelta`): дельта по верху поля числа, а не по базовой линии */
+.metric__pair {
+  align-items: flex-start;
+  min-width: 0;
+}
+
 .metric__lead--empty,
 .metric__caption--empty {
   visibility: hidden;
@@ -55,13 +61,6 @@
   min-width: 0;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
-}
-
-/* «N оценок» и её дельта — один узел без переноса: дельта стоит сразу за числом у обеих карточек */
-.metric__count {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-2);
 }
 
 /* Части подписи не рвутся по словам («6 240 / оценок», B-09) */
@@ -97,11 +96,6 @@
   gap: var(--space-2);
   /* Кегль числа считается от ширины карточки: дельта справа сверху помещается и на 1280 */
   container-type: inline-size;
-}
-
-/* Дельта справа от числа не переносится под него: место под неё отводит кегль числа */
-.metric--big .metric__figure {
-  flex-wrap: nowrap;
 }
 
 /*
@@ -148,7 +142,7 @@
 }
 
 /* Поле числа под весь диапазон 1,00–5,00: дельты трёх карточек стоят на одном отступе (J-17) */
-.metric--segment .metric__figure > .metric__value {
+.metric--segment .metric__pair > .metric__value {
   flex: none;
   inline-size: calc(4ch + 4 * var(--tracking-value));
   white-space: nowrap;

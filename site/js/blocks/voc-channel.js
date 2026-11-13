@@ -24,9 +24,9 @@ import { withFilter } from '../state/url-state.js';
 import {
   badgeNode,
   countGroupNode,
-  figureNode,
   leadNode,
   metaRowNode,
+  pairNode,
   planCaptionNode,
   sufficiencyNode,
 } from './metric-card.js';
@@ -90,6 +90,6 @@ export function renderVocChannel(block, context) {
   const caption = metaRowNode(countGroupNode(slice.length, previousSlice?.length), sufficiencyNode(slice, { focusable: true }))
     ?? emptyCaption();
   const layout = element('div', 'metric metric--big');
-  appendAll(layout, figureNode(formatVoc(value), leadNode(vocDelta(slice, previousSlice), { large: true }), 'metric__value--big'), planRow, caption);
+  appendAll(layout, pairNode(formatVoc(value), leadNode(vocDelta(slice, previousSlice), { large: true }), 'metric__value--big'), planRow, caption);
   block.setContent(layout);
 }
