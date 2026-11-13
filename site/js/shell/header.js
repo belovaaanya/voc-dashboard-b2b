@@ -310,8 +310,7 @@ export function renderHeader(host, context) {
   const focused = host.contains(document.activeElement) ? document.activeElement : null;
   const focusedDimension = focused?.dataset.dimension ?? focused?.dataset.clears;
   const focusedReset = focused?.dataset.action === 'filters-reset';
-  /* Настройки расчёта: «С кэшбеком» — не фильтр среза, а правило подсчёта; на странице ролей не действует (J-168).
-     Шапка, строка и настройки остаются на месте — меняются только их соседи */
+  /* Настройки расчёта: «С кэшбеком» — не фильтр среза, а правило подсчёта; на странице ролей не действует (J-168) */
   if (slim) bar.replaceChildren(...barBefore, ...barAfter);
   else replaceAround(bar, settingsControl(shell, state, onCashbackChange), barBefore, barAfter);
   replaceAround(head, bar, headBefore, headAfter);

@@ -114,12 +114,12 @@ test('J-69 кнопка — справа в строке шапки, после�
     channels: ['АБМ'], dimensions: [], state: { channel: 'АБМ', filters: {} }, period, label: (_d, k) => k, reference: {},
     manifest: { period, generated_at: '2026-06-01T00:00:00Z' }, onChannelChange() {}, onPeriodChange() {}, onFilterChange() {},
   };
-  const order = () => [...host.querySelector('.shell-head__bar').children].map((node) => node.attributes.class.split(' ')[0]);
+  const order = () => [...host.querySelector('.shell-head__bar').children].map((node) => node.attributes.class.split(' ').at(-1));
   /* J-75: перед темой может стоять «Обновить данные» десктопного приложения — тема всё равно последняя */
   renderHeader(host, context);
-  assert.deepEqual(order().slice(-2), ['shell-head__action', 'theme-toggle'], 'настройки — перед темой, тема последняя');
+  assert.deepEqual(order().slice(-2), ['shell-head__settings', 'theme-toggle'], 'настройки — перед темой, тема последняя');
   renderHeader(host, context);
-  assert.deepEqual(order().slice(-2), ['shell-head__action', 'theme-toggle'], 'перерисовка вокруг оставленных настроек сохраняет порядок');
+  assert.deepEqual(order().slice(-2), ['shell-head__settings', 'theme-toggle'], 'перерисовка вокруг оставленных настроек сохраняет порядок');
   /* J-168: на странице ролей настроек нет — тема по-прежнему последняя */
   renderHeader(host, { ...context, slim: true });
   assert.equal(order().at(-1), 'theme-toggle');
