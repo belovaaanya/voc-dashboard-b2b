@@ -303,9 +303,13 @@ body {
 }
 
 /* Большая карточка к малой — 1.4 : 1, а не 356 : 216 макета: малым — больше ширины под значение с объёмом в строку, большой хватает меньшей доли (B-09) */
+/*
+  Колонка VOC канала — прежней ширины, как до J-189, когда справа от сетки стоял рейл:
+  1,4 / 4,4 от ширины без рейла, его зазора и трёх зазоров плиток; остальное делят сегменты
+*/
 .metrics-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: calc((100% - var(--rail-width) - var(--gap-section) - 3 * var(--gap-tile)) * 1.4 / 4.4) repeat(3, minmax(0, 1fr));
   gap: var(--gap-tile);
   align-items: stretch;
 }
