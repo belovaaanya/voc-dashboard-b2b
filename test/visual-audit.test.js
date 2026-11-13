@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { auditStates, findings, intersects, isOutside, selectFindings, textLineRows, textOverlaps, toggleFindings } from '../tools/visual_audit_checks.mjs';
+import { INTERACTIONS, auditStates, findings, intersects, isOutside, selectFindings, textLineRows, textOverlaps, toggleFindings, updateFindings } from '../tools/visual_audit_checks.mjs';
 import { parseArgs } from '../tools/visual_audit.mjs';
 
 const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
@@ -216,4 +216,30 @@ test('B-18 без кнопок боковых колонок страница с
   assert.equal(lost.check, 'missing', 'пропажа одной кнопки не прячется за другой');
   assert.match(lost.detail, /лента отзывов/);
   assert.deepEqual(checks(cleanPage({ toggles: [] }), { expectContent: false }), []);
+});
+
+/* B-19: запись действия без мигания — без находок; каждый вид мигания — своя находка */
+const quiet = { name: 'calendar-event', skeleton: [], dimmed: [], minOpacity: 1, recreated: [], shift: 0 };
+
+test('B-19 действие без скелета, приглушения, пересоздания и сдвига — без находок', () => {
+  assert.deepEqual(updateFindings(quiet), []);
+  assert.deepEqual(updateFindings({ ...quiet, shift: 2 }), [], 'округление раскладки — не сдвиг');
+  assert.deepEqual(updateFindings({ ...quiet, shift: null }), [], 'нажатый контрол исчез — сдвиг не меряется');
+});
+
+test('B-19 каждый вид мигания — своя находка', () => {
+  const checks = (record) => updateFindings({ ...quiet, ...record }).map(({ check, block }) => `${check}:${block}`);
+  assert.deepEqual(checks({ skeleton: ['Календарь событий'] }), ['update-skeleton:Календарь событий']);
+  assert.deepEqual(checks({ dimmed: ['Главный вывод'], minOpacity: 0.5 }), ['update-dim:Главный вывод']);
+  assert.deepEqual(checks({ recreated: ['VOC СБ'] }), ['update-recreated:VOC СБ']);
+  assert.deepEqual(checks({ shift: 132 }), ['update-scroll:calendar-event']);
+  assert.deepEqual(checks({ missing: '.insight-row' }), ['missing:calendar-event'], 'пропавший контрол не даёт чистый отчёт');
+});
+
+test('B-19 набор действий: уникальные имена, у каждого шаг и список сохраняемых карточек', () => {
+  assert.equal(new Set(INTERACTIONS.map(({ name }) => name)).size, INTERACTIONS.length);
+  for (const { name, steps, keeps } of INTERACTIONS) {
+    assert.ok(steps.length && steps.every((step) => step.click || step.select), name);
+    assert.ok(Array.isArray(keeps) && keeps.every((card) => card.startsWith('card--')), name);
+  }
 });

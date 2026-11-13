@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CHECKS, auditStates, findings, selectFindings, textStyleCount } from './visual_audit_checks.mjs';
+import { CHECKS, INTERACTIONS, auditStates, findings, selectFindings, textStyleCount, updateFindings } from './visual_audit_checks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'site');
@@ -23,9 +23,13 @@ const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Conte
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 
 export function parseArgs(argv) {
-  const args = { only: null, state: null, width: null, out: path.join(ROOT, 'dist', 'visual-audit') };
+  const args = { only: null, state: null, width: null, frames: false, out: path.join(ROOT, 'dist', 'visual-audit') };
   for (let i = 0; i < argv.length; i += 1) {
     const value = argv[i + 1];
+    if (argv[i] === '--frames') {
+      args.frames = true;
+      continue;
+    }
     if (argv[i] === '--only') args.only = value.split(',');
     else if (argv[i] === '--state') args.state = value;
     else if (argv[i] === '--width') args.width = Number(value);
@@ -109,11 +113,10 @@ export async function launchChrome({ scrollbars = false, live = false } = {}) {
 
   let sequence = 0;
   const pending = new Map();
-  const listeners = new Map();
-  const on = (method, listener) => listeners.set(method, listener);
+  const handlers = new Map();
   socket.addEventListener('message', ({ data }) => {
     const message = JSON.parse(data);
-    if (message.method) listeners.get(message.method)?.(message.params);
+    if (message.method) for (const handler of handlers.get(message.method) ?? []) handler(message.params);
     if (!pending.has(message.id)) return;
     pending.get(message.id)(message);
     pending.delete(message.id);
@@ -132,7 +135,9 @@ export async function launchChrome({ scrollbars = false, live = false } = {}) {
     socket.close();
     await stop();
   };
-  return { send, evaluate, close, on };
+  const on = (method, handler) => handlers.set(method, [...(handlers.get(method) ?? []), handler]);
+  const off = (method, handler) => handlers.set(method, (handlers.get(method) ?? []).filter((item) => item !== handler));
+  return { send, evaluate, close, on, off };
 }
 
 export const READY = `(async () => {
@@ -488,6 +493,119 @@ async function chartHover(browser) {
   return { index: target.index, over, away };
 }
 
+/* B-19: запись кадров одного действия в странице — скелет, приглушение тела карточки, новые узлы у `keeps` */
+const UPDATE_RECORDER = `(() => {
+  const cards = () => [...document.querySelectorAll('section.card:not(.card--group)')].filter((card) => !card.closest('[hidden]'));
+  /* Имя — видимый текст заголовка: подпись кода для screen reader и окно пояснения в отчёт не идут */
+  const shown = (node) => [...node.childNodes].map((child) => (child.nodeType === 3 ? child.textContent : child.closest('.visually-hidden, .card__help') ? '' : shown(child))).join('');
+  const name = (card) => { const title = card.querySelector(':scope > .card__head .card__title'); return (title && shown(title).trim().replace(/\\s+/g, ' ').slice(0, 40)) || card.className; };
+  const bodyOf = (card) => card.querySelector(':scope > .card__body');
+  window.__update = {
+    start(keeps, anchor) {
+      const run = { skeleton: new Set(), dimmed: new Set(), minOpacity: 1, stopped: false, anchor, anchorTop: anchor?.getBoundingClientRect().top ?? null };
+      run.before = new Map(cards().filter((card) => keeps.some((modifier) => card.classList.contains(modifier))).map((card) => [card, bodyOf(card).firstElementChild]));
+      const frame = () => {
+        if (run.stopped) return;
+        for (const card of cards()) {
+          const body = bodyOf(card);
+          if (body.querySelector('.state--loading')) run.skeleton.add(name(card));
+          const opacity = Math.min(parseFloat(getComputedStyle(body).opacity), parseFloat(getComputedStyle(card).opacity));
+          if (opacity < 0.99) run.dimmed.add(name(card));
+          run.minOpacity = Math.min(run.minOpacity, opacity);
+        }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+      this.run = run;
+    },
+    stop() {
+      const run = this.run;
+      run.stopped = true;
+      const recreated = [...run.before].filter(([card, first]) => bodyOf(card).firstElementChild !== first).map(([card]) => name(card));
+      const shift = run.anchor?.isConnected && run.anchorTop !== null ? run.anchor.getBoundingClientRect().top - run.anchorTop : null;
+      return { skeleton: [...run.skeleton], dimmed: [...run.dimmed], minOpacity: Math.round(run.minOpacity * 100) / 100, recreated, shift };
+    },
+  };
+  return true;
+})()`;
+
+/* Контрол шага: видимый, прокручен к середине экрана; возвращает центр для клика мышью и якорь — его карточку */
+const stepTarget = (step) => `(() => {
+  const visible = [...document.querySelectorAll(${JSON.stringify(step.click ?? step.select)})].filter((node) => !node.closest('[hidden]') && node.getClientRects().length);
+  const node = visible[${step.nth ?? 0}];
+  if (!node) return null;
+  node.scrollIntoView({ block: 'center' });
+  window.__target = node;
+  const rect = node.getBoundingClientRect();
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+})()`;
+
+async function runStep(browser, step) {
+  const point = await browser.evaluate(stepTarget(step));
+  if (!point) return false;
+  if (step.select) {
+    await browser.evaluate(`(() => { const select = window.__target; select.selectedIndex = (select.selectedIndex + 1) % select.options.length; select.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    return true;
+  }
+  for (const type of ['mousePressed', 'mouseReleased']) await browser.send('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button: 'left', clickCount: 1 });
+  return true;
+}
+
+/* Кадры экрана во время действия — доказательство «без пустого кадра» для pull request (--frames) */
+async function captureFrames(browser, dir) {
+  const frames = [];
+  const onFrame = async ({ data, sessionId }) => {
+    frames.push(data);
+    await browser.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
+  };
+  browser.on('Page.screencastFrame', onFrame);
+  await browser.send('Page.startScreencast', { format: 'jpeg', quality: 70, everyNthFrame: 1 });
+  return async () => {
+    await browser.send('Page.stopScreencast');
+    browser.off('Page.screencastFrame', onFrame);
+    await mkdir(dir, { recursive: true });
+    await Promise.all(frames.map((data, index) => writeFile(path.join(dir, `${String(index).padStart(2, '0')}.jpg`), Buffer.from(data, 'base64'))));
+    return frames.length;
+  };
+}
+
+/* B-19: действия по порядку на одной странице с движением (без reduced motion): мигание видно только с ним */
+async function auditInteractions(browser, origin, width, { out, frames }) {
+  await browser.send('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  await browser.send('Page.navigate', { url: `${origin}/` });
+  await sleep(300);
+  await browser.evaluate(READY);
+  await sleep(500);
+  const found = [];
+  for (const interaction of INTERACTIONS) {
+    await browser.evaluate(UPDATE_RECORDER);
+    const steps = interaction.steps;
+    let missing = null;
+    for (const step of steps.slice(0, -1)) {
+      if (!(await runStep(browser, step))) missing = step.click ?? step.select;
+      await sleep(300);
+    }
+    const last = steps.at(-1);
+    let record = { name: interaction.name, missing };
+    if (!missing) {
+      const point = await browser.evaluate(stepTarget(last));
+      if (!point) record.missing = last.click ?? last.select;
+      else {
+        await sleep(100);
+        await browser.evaluate(`window.__update.start(${JSON.stringify(interaction.keeps)}, window.__target.closest('section.card') ?? window.__target)`);
+        const stopFrames = frames ? await captureFrames(browser, path.join(out, 'interactions', interaction.name)) : null;
+        await runStep(browser, last);
+        await sleep(900);
+        await stopFrames?.();
+        record = { name: interaction.name, ...(await browser.evaluate('window.__update.stop()')) };
+      }
+    }
+    found.push(...updateFindings(record));
+  }
+  return { state: 'interactions', width, screenshot: frames ? path.relative(ROOT, path.join(out, 'interactions')) : '', findings: found, textStyles: 0 };
+}
+
 function printReport(results) {
   let total = 0;
   for (const result of results) {
@@ -507,7 +625,7 @@ async function main() {
   ensureData();
   const manifest = JSON.parse(await readFile(path.join(SITE, 'data', 'manifest.json'), 'utf8'));
   const states = auditStates(manifest.period, manifest.channels[0]).filter(({ name }) => !args.state || name === args.state);
-  if (!states.length) throw new Error(`Нет состояния ${args.state}`);
+  if (!states.length && args.state !== 'interactions') throw new Error(`Нет состояния ${args.state}`);
   const widths = args.width ? [args.width] : WIDTHS;
 
   await mkdir(args.out, { recursive: true });
@@ -520,6 +638,7 @@ async function main() {
       for (const width of widths) {
         for (const state of states) results.push(await auditState(browser, origin, state, width, args.out));
       }
+      if (!args.state || args.state === 'interactions') results.push(await auditInteractions(browser, origin, args.width ?? WIDTHS[0], args));
     } finally {
       await browser.close();
     }
