@@ -25,6 +25,11 @@ function fakePage({ glassLeft = '-1400px' } = {}) {
   const win = {
     document: { documentElement: { clientWidth: 1600, clientHeight: 1000 }, body: { id: 'body' } },
     addEventListener: (type, listener, options) => { listeners[type] = { listener, options }; },
+    frames: new Map(),
+    nextFrame: 0,
+    requestAnimationFrame(callback) { this.nextFrame += 1; this.frames.set(this.nextFrame, callback); return this.nextFrame; },
+    cancelAnimationFrame(id) { this.frames.delete(id); },
+    runFrame() { const due = [...this.frames.values()]; this.frames.clear(); for (const callback of due) callback(); },
     getComputedStyle: (node, pseudo) => ({ left: pseudo === '::before' ? glassLeft : 'auto' }),
     ResizeObserver: class {
       constructor(callback) { this.callback = callback; }
@@ -71,4 +76,30 @@ test('полоса шапки — только у прилипшей шапки:
   assert.deepEqual(stuck.at(-1), ['data-stuck', true], 'прилипла — плотная полоса закрывает содержимое');
   const shell = (await import('node:fs')).readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
   assert.match(shell, /#header\[data-stuck\]::before \{\s*opacity: 1;/);
+});
+
+test('конец перехода меню мерит место шапки заново: снятый transform не меняет размер', () => {
+  const page = fakePage();
+  alignHeaderAmbient(page.header, page.win);
+  page.writes.length = 0;
+  page.box.left = 280;
+  assert.ok(page.listeners.navmotionend, 'positive control: шапка слушает конец перехода');
+  page.listeners.navmotionend.listener();
+  assert.deepEqual(page.writes, [['--ambient-position', '1120px -28px']]);
+});
+
+test('на кадрах перехода меню пятна идут за шапкой, после конца — ни одного кадра', () => {
+  const page = fakePage();
+  alignHeaderAmbient(page.header, page.win);
+  page.writes.length = 0;
+  page.listeners.navmotionstart.listener();
+  page.listeners.navmotionstart.listener();
+  assert.equal(page.win.frames.size, 1, 'повторное начало посреди перехода не заводит второй цикл');
+  for (const left of [150, 200, 280]) {
+    page.box.left = left;
+    page.win.runFrame();
+  }
+  assert.deepEqual(page.writes, [['--ambient-position', '1250px -28px'], ['--ambient-position', '1200px -28px'], ['--ambient-position', '1120px -28px']]);
+  page.listeners.navmotionend.listener();
+  assert.equal(page.win.frames.size, 0, 'конец перехода снимает покадровый замер');
 });
