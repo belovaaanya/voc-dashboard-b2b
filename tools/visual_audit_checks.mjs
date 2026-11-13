@@ -28,6 +28,7 @@ export const CHECKS = {
   'update-dim': { bug: 'B-19', title: 'содержимое карточки приглушилось и проявилось заново — страница мигает' },
   'update-recreated': { bug: 'B-19', title: 'действие пересоздало блок, чьи входы не менялись' },
   'update-scroll': { bug: 'B-19', title: 'нажатый контрол уехал из-под указателя' },
+  'nav-reflow': { bug: null, title: 'текст бокового меню переносится заново, пока меню разворачивается или сворачивается' },
   'chart-hover': { bug: null, title: 'наведение на вертикаль интервала не выбирает его, не показывает перекрестье с плашкой значения или не гаснет после ухода мыши' },
 };
 
@@ -367,4 +368,23 @@ export function updateFindings(record) {
     found.push({ check: 'update-scroll', block: record.name, detail: `сдвиг ${Math.round(record.shift)} px` });
   }
   return found;
+}
+
+/**
+ * Боковое меню во время перехода: каждый видимый текст держит одно число строк и одну ширину на всех кадрах —
+ * он свёрстан под итоговую ширину меню, а не переносится заново. Без изменения ширины меню кадры ничего не доказывают
+ */
+export function navReflowFindings({ phase, frames }) {
+  const block = `Боковое меню: ${phase === 'open' ? 'раскрытие' : 'сворачивание'}`;
+  if (new Set(frames.map(({ navWidth }) => navWidth)).size < 3) return [{ check: 'missing', block, detail: 'ширина меню не менялась по кадрам — переход не записан' }];
+  const seen = new Map();
+  for (const { texts } of frames) {
+    for (const text of texts) {
+      if (text.hidden) continue;
+      const shape = `${text.lines}/${text.width}`;
+      seen.set(text.key, (seen.get(text.key) ?? new Set()).add(shape));
+    }
+  }
+  return [...seen].filter(([, shapes]) => shapes.size > 1)
+    .map(([key, shapes]) => ({ check: 'nav-reflow', block, detail: `${key}: строки/ширина ${[...shapes].join(', ')}` }));
 }

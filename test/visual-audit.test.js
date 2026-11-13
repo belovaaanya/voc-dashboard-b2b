@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { INTERACTIONS, auditStates, findings, intersects, isOutside, selectFindings, textLineRows, textOverlaps, toggleFindings, updateFindings } from '../tools/visual_audit_checks.mjs';
+import { INTERACTIONS, auditStates, findings, intersects, isOutside, navReflowFindings, selectFindings, textLineRows, textOverlaps, toggleFindings, updateFindings } from '../tools/visual_audit_checks.mjs';
 import { parseArgs } from '../tools/visual_audit.mjs';
 
 const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
@@ -247,4 +247,15 @@ test('B-19 набор действий: уникальные имена, у ка
     assert.ok(steps.length && steps.every((step) => step.click || step.select), name);
     assert.ok(Array.isArray(keeps) && keeps.every((card) => card.startsWith('card--')), name);
   }
+});
+
+test('nav-reflow: текст меню одной формы на всех кадрах проходит, перенос по ходу перехода и запись без перехода ловятся', () => {
+  const frame = (navWidth, lines, width) => ({ navWidth, texts: [{ key: '0:side-nav__label', lines, width }, { key: '1:side-nav__label', hidden: true }] });
+  const steady = { phase: 'open', frames: [frame(64, 1, 99), frame(120, 1, 99), frame(200, 1, 99), frame(232, 1, 99)] };
+  assert.deepEqual(navReflowFindings(steady), []);
+  /* Состояние до правки: подпись «Обратная связь» в узкой колонке шла в две строки и собиралась в одну к концу */
+  const reflow = { phase: 'open', frames: [frame(64, 2, 65), frame(120, 2, 65), frame(200, 1, 106), frame(232, 1, 106)] };
+  assert.deepEqual(navReflowFindings(reflow).map(({ check }) => check), ['nav-reflow']);
+  const still = { phase: 'close', frames: [frame(64, 1, 99), frame(64, 1, 99)] };
+  assert.deepEqual(navReflowFindings(still).map(({ check }) => check), ['missing']);
 });

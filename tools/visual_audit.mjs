@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CHECKS, INTERACTIONS, auditStates, findings, selectFindings, textStyleCount, updateFindings } from './visual_audit_checks.mjs';
+import { CHECKS, INTERACTIONS, auditStates, findings, navReflowFindings, selectFindings, textStyleCount, updateFindings } from './visual_audit_checks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'site');
@@ -532,6 +532,40 @@ const UPDATE_RECORDER = `(() => {
   return true;
 })()`;
 
+/*
+  Кадры раскрытия и сворачивания бокового меню: число строк и ширина каждого видимого текста меню на каждом кадре
+  после нажатия, пока колонка меню меняет ширину. Текст — по номеру и классу: значения выгрузки в отчёт не идут
+*/
+const NAV_RECORDER = `(async () => {
+  const nav = document.querySelector('.side-nav');
+  const toggle = document.querySelector('[data-action="nav-toggle"]');
+  if (!nav || !toggle) return null;
+  const hidden = (node) => [node, node.parentElement].some((item) => getComputedStyle(item).position === 'absolute');
+  const texts = () => [...nav.querySelectorAll('.side-nav__label, .side-nav__logo strong, .side-nav__data-body > span')];
+  const layout = () => texts().map((node, index) => {
+    if (hidden(node)) return { key: index + ':' + node.className, hidden: true };
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const lines = new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top))).size;
+    return { key: index + ':' + node.className, lines, width: Math.round(range.getBoundingClientRect().width) };
+  });
+  const record = () => new Promise((resolve) => {
+    const frames = [];
+    const start = performance.now();
+    const frame = () => {
+      frames.push({ navWidth: Math.round(nav.getBoundingClientRect().width), texts: layout() });
+      if (performance.now() - start < 600) requestAnimationFrame(frame);
+      else resolve(frames);
+    };
+    toggle.click();
+    requestAnimationFrame(frame);
+  });
+  const opening = document.documentElement.dataset.nav === 'collapsed';
+  const first = await record();
+  const second = await record();
+  return [{ phase: opening ? 'open' : 'close', frames: first }, { phase: opening ? 'close' : 'open', frames: second }];
+})()`;
+
 /* Контрол шага: видимый, прокручен к середине экрана; возвращает центр для клика мышью и якорь — его карточку */
 const stepTarget = (step) => `(() => {
   const visible = [...document.querySelectorAll(${JSON.stringify(step.click ?? step.select)})].filter((node) => !node.closest('[hidden]') && node.getClientRects().length);
@@ -581,6 +615,9 @@ async function auditInteractions(browser, origin, width, { out, frames }) {
   await browser.evaluate(READY);
   await sleep(500);
   const found = [];
+  const navRuns = await browser.evaluate(NAV_RECORDER);
+  if (!navRuns) found.push({ check: 'missing', block: 'Боковое меню', detail: 'нет меню или кнопки сворачивания' });
+  for (const run of navRuns ?? []) found.push(...navReflowFindings(run));
   for (const interaction of INTERACTIONS) {
     await browser.evaluate(UPDATE_RECORDER);
     const steps = interaction.steps;
