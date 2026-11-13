@@ -19,7 +19,9 @@
 4. Стили компонента живут рядом с ним. Блок задаёт только место компонента в
    своей сетке: отступ, колонку, ширину — не поверхность, рамку, шрифт и
    состояния; правило блока для компонента начинается с класса блока
-   (`.verbatim-problems > .side-toggle`), а не с класса компонента.
+   (`.verbatim-problems > .side-toggle`, `.heatmap td .heatmap-cell`), а не с
+   класса компонента. Guard видит только начало селектора: что правило от класса
+   блока задаёт место, а не вид, проверяет review.
 
 Строку каталога для каждого модуля `js/components/` требует
 `test/rules.test.js`; копии, убранные при сведении, ловят его правила
@@ -73,7 +75,7 @@
 | ключ серии, подсветки | `legendItem`, `legendList` | `js/components/legend.js` | `legend.css` |
 | тренд в строке или карточке | `sparkline` | `js/components/sparkline.js` | `sparkline.css` |
 | доля кругом | `sharePie` | `js/components/share-pie.js` | `share-pie.css` |
-| значение по силе — ячейка тепловой карты | `heatCell({ tone, muted, strength, tag, className, content })`: pill тона, сила — свечением, `muted` — только рамка, `tag: 'button'` — выбираемая ячейка | `js/components/heat-cell.js` | `heat-cell.css` |
+| значение по силе — ячейка тепловой карты | `heatCell({ tone, muted, strength, clickable, className, content })`: pill тона, сила — свечением, `muted` — только рамка, `clickable` — выбираемая ячейка: кнопка, рука и обводка при наведении | `js/components/heat-cell.js` | `heat-cell.css` |
 
 ### Графики, прокрутка, подсказки
 

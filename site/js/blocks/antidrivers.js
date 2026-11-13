@@ -335,7 +335,7 @@ function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, vi
   /* Интервал без оценок — общий прочерк «нет значения» (emptyValue); имя ячейки для screen reader — у кнопки */
   const value = element('span', 'heatmap-cell__value', cell.voc === null ? null : facts.value);
   if (cell.voc === null) value.append(emptyValue());
-  const node = heatCell({ tag: 'button', tone, muted: highlight.muted, strength: highlight.tone ? highlight.strength : null, content: value });
+  const node = heatCell({ clickable: true, tone, muted: highlight.muted, strength: highlight.tone ? highlight.strength : null, content: value });
   const pick = pickOf(row.key, column);
   const picked = samePick(context.state.driver, pick);
   node.setAttribute('aria-pressed', String(picked));

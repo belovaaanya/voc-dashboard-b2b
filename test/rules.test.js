@@ -261,7 +261,7 @@ const RULES = [
     forbidden: new RegExp(`(?:^|[,{}])\\s*(?:(?:[a-z][\\w-]*|:(?:is|where)\\()(?:\\[[^\\]]*\\])?\\s*[>+~]?\\s*)*\\.(?:${COMPONENT_CLASSES})(?:(?:__|--)[\\w-]+)?(?![\\w-])[^{};]*\\{`, 'm'),
     allow: {},
     bad: '.summary-tooltip__title { font: var(--type-caption-strong); } .delta--no-arrow .delta__arrow { visibility: hidden; } .x {} .chart-timeline__handle:focus-visible { stroke-width: 2; } td .heatmap-cell { background: red; } button.heatmap-cell { border: 0; } :is(.badge) { color: red; }',
-    good: '.verbatim-problems > .side-toggle { flex: none; } .conversion__step > .value-empty { color: inherit; } .side-toggle-host--collapsed.verbatim-problems { gap: 0; }',
+    good: '.verbatim-problems > .side-toggle { flex: none; } .conversion__step > .value-empty { color: inherit; } .side-toggle-host--collapsed.verbatim-problems { gap: 0; } .heatmap td .heatmap-cell { width: auto; }',
   },
   {
     id: 'popover-panel-copy',

@@ -86,7 +86,7 @@ test('ANTI-14 positive control: a wrapping label and a label without tooltip are
 function interactionOffences(source) {
   const required = [
     /* J-128: ячейка — кнопка выбора: фокус с клавиатуры и Enter / Space без своего tabindex */
-    ['keyboard', "const node = heatCell({ tag: 'button'"],
+    ['keyboard', "const node = heatCell({ clickable: true"],
     ['hover shows', "addEventListener('pointerenter', show)"],
     ['focus shows', "addEventListener('focus', show)"],
     ['leave hides', "addEventListener('pointerleave', hide)"],
