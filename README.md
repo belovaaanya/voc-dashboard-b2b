@@ -6,51 +6,8 @@
 Дашборд отвечает не на вопрос «какой VOC», а на вопрос **«почему он такой»** —
 связывает динамику метрики, антидрайверы и события в одну историю.
 
-**Статус:** готов pipeline данных и каркас UI — токены, сетка, загрузка,
-служебные состояния, шапка. Блоки с данными не свёрстаны.
-Текущее состояние — [PROGRESS.md](PROGRESS.md).
-
----
-
-## Документация
-
-| Документ | О чём |
-| --- | --- |
-| [docs/requirements.md](docs/requirements.md) | Что должен делать дашборд, приоритеты P0/P1/P2, открытые вопросы |
-| [docs/decisions.md](docs/decisions.md) | Решения по умолчанию (`D-xx`) с условиями пересмотра |
-| [docs/design-validation.md](docs/design-validation.md) | Где макет нельзя воспроизводить и что делать вместо этого (`V-xx`) |
-| [docs/design-spec.md](docs/design-spec.md) | Замеры сетки и блоков, палитра |
-| [docs/data-model.md](docs/data-model.md) | Структура выгрузки, что из чего считается, подводные камни |
-| [docs/architecture.md](docs/architecture.md) | Каркас решения: поток данных, слои `site/js/` и правила зависимостей |
-| [docs/ui-shell.md](docs/ui-shell.md) | Каркас UI: токены, сетка, слой загрузки, служебные состояния, состояние в URL |
-| [docs/anomaly-table.md](docs/anomaly-table.md) | Таблица дневных аномалий VOC и частотности на вход агенту инсайтов |
-| [docs/desktop-app.md](docs/desktop-app.md) | Десктопное приложение: загрузка CSV по листам, сборка для macOS и Windows |
-| [docs/figma-sources.md](docs/figma-sources.md) | Node ID, доступы, как перечитать макет |
-| [docs/slice-gate.md](docs/slice-gate.md) | Проверка в конце каждого слайса |
-| [AGENTS.md](AGENTS.md) | Общие правила для Codex, Claude Code и других агентов |
-| [CLAUDE.md](CLAUDE.md) | Точка входа Claude Code в общие правила |
-
-Начинать чтение с `requirements.md`, перед вёрсткой любого блока —
-`design-validation.md` и `decisions.md`.
-
----
-
-## Структура
-
-```
-.
-├── docs/                  требования, спека, модель данных
-│   └── design/reference/  экспорт макета 1:1 для сверки без Figma
-├── site/                  то, что публикуется на Pages
-│   ├── css/               токены, каркас, стили компонентов и блоков
-│   ├── js/                слои core, state, io, ui, components, shell, blocks — docs/architecture.md
-│   ├── dev/               самопроверка контраста токенов
-│   ├── fixture/           синтетические данные по контракту (в git)
-│   └── data/              JSON, генерируется из xlsx (не в git)
-├── data/                  xlsx — source of truth, только синтетика
-├── tools/                 генератор, проверка и конвертер данных
-└── PROGRESS.md            чеклист по всей задаче
-```
+Документация и что читать перед задачей — карта в [AGENTS.md](AGENTS.md#документация);
+состав репозитория — [architecture](docs/architecture.md#состав-репозитория).
 
 ---
 

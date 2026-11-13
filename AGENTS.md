@@ -70,8 +70,8 @@ Figma, данные — из файлов рядом с сайтом, backend н
 
 | Документ | Когда нужен |
 | --- | --- |
-| [docs/requirements.md](docs/requirements.md) | что делать, приоритеты, открытые вопросы |
-| [docs/decisions.md](docs/decisions.md) | **перед вёрсткой любого блока** — решения `D-xx` по вопросам без ответа заказчика |
+| [docs/requirements.md](docs/requirements.md) | что делать, приоритеты |
+| [docs/decisions.md](docs/decisions.md) | **перед вёрсткой любого блока** — решения `D-xx` по вопросам без ответа заказчика; единственный список вопросов, оставшихся за заказчиком |
 | [docs/design-validation.md](docs/design-validation.md) | **перед вёрсткой любого блока** — расхождения макета `V-xx` |
 | [docs/design-spec.md](docs/design-spec.md) | замеры сетки и блоков, палитра |
 | [docs/visual-style.md](docs/visual-style.md) | **перед вёрсткой любого нового элемента** — принципы стиля, цвет, поверхности, компоненты, состояния, чек-лист |
@@ -91,7 +91,6 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/blocks-verbatim.md](docs/blocks-verbatim.md) | карточки прямой речи, lazy-загрузка и таблица детализации |
 | [docs/anomaly-table.md](docs/anomaly-table.md) | таблица дневных аномалий VOC и частотности на вход агенту инсайтов |
 | [docs/design-alignment.md](docs/design-alignment.md) | трек единого стиля и ссылки на Figma |
-| [docs/review-fixes.md](docs/review-fixes.md) | правки по review заказчика |
 | [docs/change-log.md](docs/change-log.md) | **перед правкой по просьбе заказчика** — журнал «было → стало»: не противоречит ли просьба прежней правке |
 | [docs/figma-sources.md](docs/figma-sources.md) | node ID, как перечитать макет |
 | [docs/calc-core.md](docs/calc-core.md) | **перед правкой чисел** — модули расчётов, инварианты, методика вклада |
@@ -155,7 +154,6 @@ Identity задана **локально в репозитории** (`Anna Belo
 ## Правила
 
 - **В конце каждого слайса** — гейт из [docs/slice-gate.md](docs/slice-gate.md): независимый code review **и** сверка дизайна. Не один раз перед PR.
-- [PROGRESS.md](PROGRESS.md) — отмечать пункт после проверки результата; частично сделанный остаётся открытым.
 - Документация на русском, технические термины латиницей: `deploy`, `build`, `workflow`.
 - Изменение поведения блока обновляет его документацию в том же PR.
 - Новый блок начинается с `node tools/new_block.mjs <id> [--title "…"] [--host <колонка>]`: модуль, стили, документ, тест и строка реестра сразу проходят контракт и покрытие документацией ([architecture — Новый блок](docs/architecture.md#новый-блок)).
