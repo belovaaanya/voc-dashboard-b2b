@@ -41,6 +41,12 @@
   min-width: 0;
 }
 
+/* Пара число + дельта карточек шапки (`valueDelta`): дельта по верху поля числа, а не по базовой линии */
+.metric__pair {
+  align-items: flex-start;
+  min-width: 0;
+}
+
 .metric__lead--empty,
 .metric__caption--empty {
   visibility: hidden;
@@ -99,11 +105,6 @@
   container-type: inline-size;
 }
 
-/* Дельта справа от числа не переносится под него: место под неё отводит кегль числа */
-.metric--big .metric__figure {
-  flex-wrap: nowrap;
-}
-
 /*
   Кегль числа — от ширины карточки, чтобы справа помещалась дельта (68 px с зазором): до 96 px,
   на 1440 — ≈90, на 1280 — ≈65 (роль --type-display-fit). Трекинг — в em, число ужимается
@@ -148,7 +149,7 @@
 }
 
 /* Поле числа под весь диапазон 1,00–5,00: дельты трёх карточек стоят на одном отступе (J-17) */
-.metric--segment .metric__figure > .metric__value {
+.metric--segment .metric__pair > .metric__value {
   flex: none;
   inline-size: calc(4ch + 4 * var(--tracking-value));
   white-space: nowrap;

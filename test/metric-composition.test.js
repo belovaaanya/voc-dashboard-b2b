@@ -61,7 +61,7 @@ function renderSegment(rows, previous) {
 
 test('J-65 малая выборка: число с дельтой, под ним объём и пометка одной подписью', () => {
   assert.deepEqual(renderSegment(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5])), [
-    ['metric__figure', 'metric__value', 'metric__lead'],
+    ['metric__pair', 'metric__value', 'metric__lead'],
     ['metric__caption', 'metric__meta', 'metric__warning'],
   ], '«N оценок» с дельтой — один узел подписи');
   const [, caption] = renderSegmentNodes(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5]));
@@ -72,7 +72,9 @@ test('J-65 малая выборка: число с дельтой, под ни�
 
 test('J-65 без предыдущего периода слот дельты рядом с числом остаётся пустым (B-07)', () => {
   const [figure, caption] = renderSegment(ratingsWithMarks(Array(420).fill(5)), []);
-  assert.deepEqual(figure, ['metric__figure', 'metric__value', 'metric__lead']);
+  assert.deepEqual(figure, ['metric__pair', 'metric__value', 'metric__lead']);
+  /* Пара — общий компонент valueDelta: дельта не уходит под число (аудит 13.11) */
+  assert.ok(classes(renderSegmentNodes(ratingsWithMarks(Array(420).fill(5)), [])[0]).includes('value-delta'));
   assert.deepEqual(caption, ['metric__caption', 'metric__meta']);
 });
 
@@ -96,8 +98,8 @@ test('большая карточка: объём оценок не дублир
     return [...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__')));
   };
   /* Число с дельтой VOC справа сверху, под ним строка — коридор, объём с его дельтой, пометка; без сравнения слот дельты пуст (B-07) */
-  assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__figure', 'metric__caption']);
-  assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__figure', 'metric__caption'], 'пустой слот дельты держит место — число не прыгает (B-07)');
+  assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__pair', 'metric__caption']);
+  assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__pair', 'metric__caption'], 'пустой слот дельты держит место — число не прыгает (B-07)');
 });
 
 test('J-14 вторая строка: без кольца; J-65 — дельта рядом с числом', async () => {

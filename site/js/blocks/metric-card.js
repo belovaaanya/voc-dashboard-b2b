@@ -11,6 +11,7 @@
 
 import { badge } from '../components/badge.js';
 import { delta } from '../components/delta.js';
+import { valueDelta } from '../components/value-delta.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { statusDot } from '../components/status-dot.js';
 import { element } from '../ui/dom.js';
@@ -87,6 +88,14 @@ export function figureNode(valueText, lead, modifier) {
   const figure = element('span', 'metric__figure');
   figure.append(valueNode(valueText, modifier), lead);
   return figure;
+}
+
+/**
+ * Карточки шапки: число и дельта VOC — общий компонент `valueDelta` (аудит 13.11): пара не разрывается,
+ * дельта всегда справа в строке числа, а не под ним. Дайджест и роли пока на `figureNode`.
+ */
+export function pairNode(valueText, lead, modifier) {
+  return valueDelta(valueNode(valueText, modifier), lead, { className: 'metric__pair' });
 }
 
 /** J-65: одна строка подписи под числом — объём, коридор, пометка выборки; пустые части пропускаются. */
