@@ -83,7 +83,7 @@
 | перерисовка графика по размеру сцены | `observeStage` | `js/components/stage-observer.js` | — |
 | широкая таблица или heatmap с затуханием краёв | `hScroll`, `scrollEdges` | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |
 | подсказка при наведении на строку или значение | `hoverTooltip`, `closeHoverTooltip` (стекло) | `js/components/hover-tooltip.js` | `hover-tooltip.css` |
-| всплывающее окно: открыть, закрыть по Escape и клику мимо, одно за раз | `bindPopover` | `js/ui/popover.js` | `shell.css` `.control-popover*`, `.glass` |
+| всплывающее окно: открыть, закрыть по Escape и клику мимо, одно за раз | `popoverPanel({ id, title, label, className, align })` — стекло, заголовок `h2` и имя для диктора, `align: 'end'` — правым краем к контролу; `bindPopover` — открытие и закрытие | `js/ui/popover.js` | `shell.css` `.control-popover*`, `.glass` |
 | иконка | `icon(name, class)` — только из `icons.js`, линией в размере `--icon-size` (`16`), крупные — `--icon-size-lg` (`22`), мелкие — `--icon-size-sm` (`12`); символы шрифта вместо иконок (стрелки, звёзды) не используются | `js/ui/icons.js` | — |
 
 ### Общие классы каркаса
@@ -124,13 +124,13 @@
 | служебная строка | `app-update.js` и `data-import.js` собирали строку `div.app-update` каждый сам, стили — в `shell.css` | `noticeBar`, `notice-bar.css` | `notice-bar-copy` |
 | «Показать ещё» / «Скрыть» | вид кнопки повторён в `antidrivers.css` (`.heatmap-more`) и `verbatim.css` (`.verbatim-detail__more`), высота — отдельным правилом в `shell.css` | `paging.css` | `paging-label-copy`, `paging-style-copy` |
 | подсказка на графике | `.chart-tooltip` (`dynamics.css`) и `.heatmap-tooltip` (`antidrivers.css`) — одно окно двумя копиями; `--tooltip-x/y` и отражение влево ставили `dynamics.js`, `antidrivers.js`, `chart-timeline.js` каждый сам; подсказка таймлайна у правого края уходила за сцену | `chartTooltip`, `chart-tooltip.css`; подсказка таймлайна отражается влево, как у графика | `chart-tooltip-copy`, `chart-tooltip-style-copy` |
+| окно контрола | `div.control-popover.glass > h2` собирали руками справка календаря, «Как считается», импорт, настройки шапки, `filterPopover`, `periodPicker`; выравнивание правым краем повторено в `insights.css` и `shell.css` | `popoverPanel`, модификатор `--end` | `popover-panel-copy` |
 | стили компонента в блоке | `hoverTooltip` — в `conclusion.css`, `chartTimeline` — в `dynamics.css`, `.delta--no-arrow` — в `verbatim.css` | `hover-tooltip.css`, `chart-timeline.css`, `indicators.css` | `component-style-in-block` |
 
 ### Осталось свести
 
 | Семейство | Копии | Как свести |
 | --- | --- | --- |
-| окно контрола | `div.control-popover.glass > h2` собирают руками меню, «Как считается», справка календаря, импорт, настройки шапки, обратная связь, `filterPopover`, `periodPicker`; выравнивание `--end` повторено в `insights.css` и `shell.css` | `popoverPanel()` в `ui/popover.js`, модификатор `--end` |
 | ячейка heatmap | `heatPill` дайджеста копирует ячейку антидрайверов и её стили | общий компонент ячейки тона |
 | ключ легенды | `.plan-days__swatch` рисует точку сам (`C-05`) | `legendItem` |
 | значение и дельта | `figureNode` дайджеста и ролей рядом с `valueDelta` | `valueDelta` |
@@ -144,6 +144,7 @@
 | Что | Почему не копия |
 | --- | --- |
 | группа темы (`theme.js`) | переключатель с `aria-pressed`, не табы: `segmented` — tablist |
+| окно обратной связи (`feedback.js`) | диалог по центру окна, а не окно у контрола: заголовок `control-popover__title` общий, панель и закрытие свои |
 | ячейка heatmap и кнопки выбора строки | выбираемая ячейка таблицы, а не чип |
 | чипы видов событий календаря | фильтр-переключатель с точкой тона, а не выбор с крестиком |
 | шапки таблиц | у каждой таблицы своя роль колонок |

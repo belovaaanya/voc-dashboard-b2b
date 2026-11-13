@@ -33,7 +33,7 @@ import { emptyValue } from '../components/empty-value.js';
 import { tag } from '../components/tag.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { bindPopover } from '../ui/popover.js';
+import { bindPopover, popoverPanel } from '../ui/popover.js';
 import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural, quoted } from '../core/format.js';
 import { CRITICAL } from '../core/insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../core/plan.js';
@@ -270,10 +270,7 @@ function kindsHelp(channel, kinds) {
   trigger.setAttribute('aria-label', 'Что значат типы событий');
   trigger.title = 'Что значат типы событий';
   trigger.append(icon('info', 'insight-help__icon'));
-  const panel = element('div', 'control-popover glass insight-help__panel');
-  panel.id = 'insight-kinds-help';
-  panel.setAttribute('aria-label', 'Типы событий');
-  panel.append(element('h2', 'control-popover__title', 'Типы событий'));
+  const panel = popoverPanel({ id: 'insight-kinds-help', title: 'Типы событий', className: 'insight-help__panel', align: 'end' });
   for (const group of KIND_GROUPS) {
     panel.append(element('h3', 'insight-help__group', group.label));
     const list = element('dl', 'insight-help__list');

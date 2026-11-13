@@ -258,6 +258,19 @@ const RULES = [
     good: '.verbatim-problems > .side-toggle { flex: none; } .conversion__step > .value-empty { color: inherit; } .side-toggle-host--collapsed.verbatim-problems { gap: 0; }',
   },
   {
+    id: 'popover-panel-copy',
+    doc: 'docs/ui-library.md#графики-прокрутка-подсказки',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/ui/popover.js'],
+    text: 'code',
+    forbidden: /(?<![\w.\/-])control-popover(?:--end)?(?![\w.-])|['"`]control-popover__title['"`]/,
+    allow: {
+      'site/js/shell/feedback.js': [1, 'обратная связь — диалог по центру окна, а не окно у контрола: заголовок общий, панель своя'],
+    },
+    bad: "const panel = element('div', 'control-popover glass data-import'); panel.append(element('h2', 'control-popover__title', 'Обновить данные')); element('div', 'x control-popover--end');",
+    good: "const panel = popoverPanel({ id, title: 'Период', className: 'control-popover--period', align: 'end' }); document.querySelector('.control-popover:not([hidden])'); panel.append(element('div', 'control-popover__actions'));",
+  },
+  {
     id: 'chart-tooltip-copy',
     doc: 'docs/ui-library.md#графики-прокрутка-подсказки',
     files: ['site/js/**/*.js'],
