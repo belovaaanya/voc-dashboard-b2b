@@ -300,7 +300,8 @@
   flex: 1 1 auto;
   min-width: 0;
   height: var(--control-height);
-  padding: 0 var(--space-3);
+  /* Аудит 13.11: поле — как поиск «Топ проблем» */
+  padding: 0 var(--space-4);
   border: var(--hairline) solid var(--color-control-border);
   border-radius: var(--radius-pill);
   background: var(--control-surface);
