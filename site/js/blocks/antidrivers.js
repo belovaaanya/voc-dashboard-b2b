@@ -32,6 +32,8 @@ import { planFor } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { pagingButtons } from '../components/paging.js';
+import { hScroll, scrollEdges } from '../components/h-scroll.js';
+import { emptyValue } from '../components/empty-value.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { statusPanel } from '../components/status-panel.js';
 import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
@@ -42,6 +44,11 @@ const DIMENSION_KEYS = ['trigger', 'product'];
 
 let selectedAntidriverDimension = DIMENSION_KEYS[0];
 let selectedHeatmapHighlight = HIGHLIGHT_PLAN;
+/*
+  Режим цвета карты: «Урон» и «Влияние» — только в разделе «Для аналитика»; на главной карта всегда по «Плану»,
+  а выбор аналитика остаётся в памяти до возврата в раздел
+*/
+const highlightOf = (context) => (context.analyst ? selectedHeatmapHighlight : HIGHLIGHT_PLAN);
 /* ОС разреза «Версии»: по умолчанию обе платформы одним списком; выбор живёт, пока открыта страница */
 const VERSION_OS_BOTH = 'both';
 let selectedVersionOs = VERSION_OS_BOTH;
@@ -193,11 +200,14 @@ function titleResizer(view, frame, onResize) {
   return resizer;
 }
 
-/* J-68: «справа есть ещё колонки» — правый край плиток затухает; у конца прокрутки обрыва нет */
+/*
+  J-68: «справа есть ещё колонки» — правый край плиток затухает; у конца прокрутки обрыва нет. Края — общим правилом
+  `hScroll` (`scrollEdges`); пересчёт и при смене ширины колонки названий: тогда меняется таблица, а не сама прокрутка
+*/
 export function markOverflow(scroll) {
-  const more = scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 1;
-  if (more) scroll.dataset.moreEnd = '';
-  else delete scroll.dataset.moreEnd;
+  const { start, end } = scrollEdges(scroll);
+  scroll.dataset.fadeStart = String(start);
+  scroll.dataset.fadeEnd = String(end);
 }
 
 /* Подсветка не сбрасывает раскрытие; новый срез или разрез начинается с десяти строк (J-11, J-202: порция 20 из J-193 отменена). */
@@ -257,8 +267,8 @@ function withCut(node, cutTabs) {
 }
 
 /* Отклонение режима подсветки — строкой подсказки, а не в ячейке: в ячейке только VOC (R-18) */
-function highlightCaption(highlight, cell) {
-  if (selectedHeatmapHighlight === HIGHLIGHT_PLAN) {
+function highlightCaption(mode, highlight, cell) {
+  if (mode === HIGHLIGHT_PLAN) {
     if (highlight.value === null) return { line: 'Плана нет', spoken: 'плана нет' };
     const shown = formatDelta(roundDelta(highlight.value));
     const distance = formatVoc(Math.abs(highlight.value));
@@ -266,11 +276,11 @@ function highlightCaption(highlight, cell) {
     if (highlight.value > 0) return { line: `Дельта к плану ${shown}`, spoken: `выше плана на ${distance}` };
     return { line: 'В плане', spoken: 'в плане' };
   }
-  if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE && highlight.value !== null) {
+  if (mode === HIGHLIGHT_DAMAGE && highlight.value !== null) {
     const shown = formatImpact(highlight.value);
     return { line: `Урон ${shown}`, spoken: `урон ${shown}` };
   }
-  if (selectedHeatmapHighlight === HIGHLIGHT_INFLUENCE) {
+  if (mode === HIGHLIGHT_INFLUENCE) {
     if (highlight.value === null) return { line: 'Влияние не считается: все оценки интервала с элементом', spoken: 'влияние не считается' };
     const shown = formatImpact(highlight.value);
     const without = `без элемента VOC ${formatVoc(cell.vocWithout)}`;
@@ -294,9 +304,9 @@ function showTooltip(tooltip, view, cell, lines) {
 
 const counted = (count, forms) => `${formatCount(count)} ${plural(count, forms)}`;
 
-function elementCellFacts(cell, highlight) {
+function elementCellFacts(mode, cell, highlight) {
   const value = formatVoc(cell.voc);
-  const caption = cell.voc === null ? { line: null, spoken: null } : highlightCaption(highlight, cell);
+  const caption = cell.voc === null ? { line: null, spoken: null } : highlightCaption(mode, highlight, cell);
   /* Оценка с упоминанием элемента считается один раз: группа дедуплицирована по voc_ccode (D-09) */
   const ratings = `${counted(cell.mentions, ['оценка', 'оценки', 'оценок'])} с упоминанием`;
   return { value, lines: [`VOC ${value}`, ratings, caption.line], spoken: [`VOC ${value}`, ratings, caption.spoken] };
@@ -332,13 +342,16 @@ function togglePick(context, pick, node) {
 function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, view) {
   const label = rowLabel(context, row.key);
   const interval = formatInterval(column);
-  const facts = elementCellFacts(cell, highlight);
+  const facts = elementCellFacts(highlightOf(context), cell, highlight);
   const tone = isBlankCell(heatmap, cell) ? 'empty' : highlight.tone;
   const node = element('button', tone ? `heatmap-cell tone-pill heatmap-cell--${tone}` : 'heatmap-cell tone-pill');
   node.type = 'button';
   if (highlight.muted) node.classList.add('heatmap-cell--muted');
   if (highlight.tone) node.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
-  node.append(element('span', 'heatmap-cell__value', facts.value));
+  /* Интервал без оценок — общий прочерк «нет значения» (emptyValue); имя ячейки для screen reader — у кнопки */
+  const value = element('span', 'heatmap-cell__value', cell.voc === null ? null : facts.value);
+  if (cell.voc === null) value.append(emptyValue());
+  node.append(value);
   const pick = pickOf(row.key, column);
   const picked = samePick(context.state.driver, pick);
   node.setAttribute('aria-pressed', String(picked));
@@ -394,9 +407,9 @@ function intervalOf(columns) {
 }
 
 /* J-188: легенды «Влияния» и «Урона» говорят, что значит цвет, а не как он посчитан: расчёт — в подсказке ячейки и в «Как считается» */
-function legendFor(columnPlans, columns) {
+function legendFor(mode, columnPlans, columns) {
   const interval = intervalOf(columns);
-  if (selectedHeatmapHighlight === HIGHLIGHT_INFLUENCE) {
+  if (mode === HIGHLIGHT_INFLUENCE) {
     /* J-144: тянет вверх — драйвер, вниз — антидрайвер; «около нуля» не подписывается — серая ячейка понятна и так */
     return heatmapLegend(
       [legendItem('Драйвер', 'heat-good'), legendItem('Антидрайвер', 'heat-bad')],
@@ -404,14 +417,14 @@ function legendFor(columnPlans, columns) {
     'Влияние',
     );
   }
-  if (selectedHeatmapHighlight === HIGHLIGHT_DAMAGE) {
+  if (mode === HIGHLIGHT_DAMAGE) {
     return heatmapLegend(
       [legendItem('Урон', 'heat-bad')],
       `Сколько VOC ${interval} теряет из-за элемента. Стабильнее «Влияния», но копится и у частых элементов с оценками около среднего`,
     'Урон',
     );
   }
-  if (selectedHeatmapHighlight !== HIGHLIGHT_PLAN) return null;
+  if (mode !== HIGHLIGHT_PLAN) return null;
   const plans = columnPlans.filter(Boolean);
   if (!plans.length) return heatmapLegend([], 'Для среза нет планового коридора — подсветка по плану недоступна');
   const corridor = sameCorridor(plans);
@@ -424,8 +437,14 @@ function legendFor(columnPlans, columns) {
   );
 }
 
-function heatmapToolbar(columnPlans, columns, rerender, cutTabs, lead) {
+function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead) {
   const toolbar = element('div', 'heatmap-toolbar');
+  const legend = legendFor(highlightOf(context), columnPlans, columns);
+  /* На главной режим один — «План»: переключатель цвета только в разделе «Для аналитика» */
+  if (!context.analyst) {
+    toolbar.append(...[cutTabs, ...lead, legend].filter(Boolean));
+    return toolbar;
+  }
   const highlightTabs = segmented({
     label: 'Подсветка тепловой карты',
     options: highlightModes(selectedAntidriverDimension).map((value) => ({ value, ...HIGHLIGHT_OPTIONS[value] })),
@@ -440,7 +459,6 @@ function heatmapToolbar(columnPlans, columns, rerender, cutTabs, lead) {
   highlight.append(element('span', 'heatmap-mode__label', 'Цвет:'), highlightTabs);
   /* J-117 + J-112: разрез, у разреза «Версии» — переключатель ОС, затем режим подсветки; гранулярность — в шапке блока */
   toolbar.append(...[cutTabs, ...lead, highlight].filter(Boolean));
-  const legend = legendFor(columnPlans, columns);
   if (legend) toolbar.append(legend);
   return toolbar;
 }
@@ -494,13 +512,14 @@ function heatmapRow(context, heatmap, row, highlights, { tooltip, view, tagged }
 
 function heatmapBody(context, { heatmap, calibration }, columnPlans, overlay) {
   const body = element('tbody');
-  const highlights = highlightHeatmap(heatmap, selectedHeatmapHighlight, columnPlans, calibration);
+  const highlights = highlightHeatmap(heatmap, highlightOf(context), columnPlans, calibration);
   heatmap.rows.forEach((row, rowIndex) => body.append(heatmapRow(context, heatmap, row, highlights[rowIndex], overlay)));
   return body;
 }
 
-function heatmapScroll(tooltip) {
-  const scroll = element('div', 'heatmap-scroll scroll-area');
+/* Прокрутка — общий `hScroll` (`scroll-area`, края по `scrollEdges`); затухание — наложением, см. antidrivers.css */
+function heatmapScroll(table, tooltip) {
+  const scroll = hScroll(table, { className: 'heatmap-scroll' });
   /* Фокус на скрытой колонке прокручивает карту к ней: подсказка переезжает к ячейке, а гаснет только без фокуса */
   scroll.addEventListener('scroll', () => {
     markOverflow(scroll);
@@ -539,15 +558,14 @@ function heatmapView(context, shown, rerender, cutTabs, lead) {
   const columnPlans = columns.map(({ from, to }) =>
     planFor(context.reference?.plan, { channel: context.state.channel, from, to }),
   );
-  view.append(heatmapToolbar(columnPlans, columns, rerender, cutTabs, lead));
+  view.append(heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead));
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
   const tooltip = element('div', 'heatmap-tooltip glass');
   tooltip.setAttribute('aria-hidden', 'true');
   tooltip.hidden = true;
-  const scroll = heatmapScroll(tooltip);
   const table = element('table', 'heatmap');
   table.append(heatmapHead(columns), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
-  scroll.append(table);
+  const scroll = heatmapScroll(table, tooltip);
   const frame = element('div', 'heatmap-frame');
   const resizer = titleResizer(view, frame, () => markOverflow(scroll));
   frame.append(scroll, resizer);
