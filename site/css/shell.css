@@ -702,6 +702,7 @@ body::before {
 .state--text .state__title {
   color: var(--color-text-secondary);
   font: var(--type-text);
+  text-wrap: wrap;
 }
 
 .state__skeleton {
