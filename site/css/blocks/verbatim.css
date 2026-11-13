@@ -604,6 +604,12 @@
   text-align: start;
 }
 
+/* Текст строк — с тем же межбуквенным, что у таблиц «Ролей» и дайджеста (--tracking-caption) */
+.problem-table__name-text,
+.problem-table__group-name span {
+  letter-spacing: var(--tracking-caption);
+}
+
 /* Ручка ширины колонки названий — у правого края шапки, как у тепловой карты (J-68): видна при наведении и фокусе */
 .problem-table thead tr:not(.problem-table__parts) th:first-child {
   overflow: visible;
