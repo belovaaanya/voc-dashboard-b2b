@@ -48,7 +48,7 @@
 
 | Задача | Компонент | Модуль | Стили |
 | --- | --- | --- | --- |
-| переключатель вариантов: табы, разрезы, гранулярность, каналы | `segmented` `sm` / `lg` (`C-03`) | `js/components/segmented.js` | `segmented.css` |
+| переключатель вариантов: табы, разрезы, гранулярность, каналы; подпись перед ним | `segmented` `sm` / `lg` (`C-03`); `caption` — подпись слева, табы и подпись переносятся вместе, `captionTone: 'secondary'` — подпись ярче | `js/components/segmented.js` | `segmented.css` |
 | масштаб графика: дни, недели, месяцы | `scaleTabs` на `segmented`; ручной масштаб помнится для периода — `periodScaleMemory` (`J-182`) | `js/components/scale-tabs.js` | `segmented.css` |
 | период блока и шапки | `periodPicker` | `js/components/period-picker.js` | `shell.css` `.control-popover*` |
 | фильтр с checkbox-списком: шапка, колонка таблицы | `filterPopover` (заголовок, draft, «Сбросить» / «Применить», `J-182`) | `js/components/filter-popover.js` | `shell.css` `.control-popover*` |
@@ -68,7 +68,7 @@
 | Задача | Компонент | Модуль | Стили |
 | --- | --- | --- | --- |
 | изменение числа | `delta` (стрелка или треугольник, тон по смыслу роста), тон вклада по знаку — `signTone` | `js/components/delta.js` | `indicators.css` `.delta` |
-| значение и его дельта в одной строке | `valueDelta(значение, delta())` | `js/components/value-delta.js` | `indicators.css` `.value-delta` |
+| значение и его дельта в одной строке | `valueDelta(значение, delta(), { wrap })` — `wrap`: не помещаясь, дельта уходит под число | `js/components/value-delta.js` | `indicators.css` `.value-delta` |
 | статус в шапке | `statusDot` | `js/components/status-dot.js` | `indicators.css` `.status-dot` |
 | категория, тип события | `tag` | `js/components/tag.js` | `indicators.css` `.tag` |
 | состояние плана | `badge` (pill с рамкой тона) | `js/components/badge.js` | `indicators.css` `.badge` |
@@ -134,14 +134,9 @@
 | горизонтальная прокрутка | `.heatmap-scroll` и `.problem-table-scroll` повторяли место полосы, маски и края; `antidrivers.js` и `verbatim-cards.js` сами ставили края и возвращали `scrollLeft`; детализация прокручивалась своим `overflow-x` без затухания | `hScroll` с `fade`, `markEdges`, `rememberScroll` | `h-scroll-style-copy`, `h-scroll-state-copy` |
 | пусто в блоке | `conclusion.js`, `dynamics.js`, `digest.js` (`role-card__none`), `verbatim-table.js`, `main.js` — свой абзац; пустую строку таблицы собирали `verbatim-table.js` и `verbatim-cards.js` | `statusPanel`, `stateText`, `emptyTableRow` | `status-panel-copy` |
 | синхронизация боковой колонки | `main.js` и `verbatim-cards.js` сами ставили `side-toggle-host--collapsed` и `hidden` колонке | `sideToggle({ host, panel, hostClass, around })` | `side-toggle-host-copy` |
-
-### Осталось свести
-
-| Семейство | Копии | Как свести |
-| --- | --- | --- |
-| значение и дельта | `figureNode` дайджеста и ролей рядом с `valueDelta` | `valueDelta` |
-| нет значения | прочерк строкой в таблице детализации и ячейках дайджеста | `emptyValue` |
-| подпись переключателя | подпись перед `segmented` в шапке, антидрайверах и «Топ проблем» | вариант `caption` у `segmented` |
+| значение и дельта | `figureNode` (`metric__figure`) у плитки счётчика, итога, сегментов дайджеста и ролей рядом с `valueDelta` | `valueDelta`, вариант `wrap` — перенос дельты под число у плитки и итога | `value-delta-copy` |
+| нет значения | прочерк строкой в таблице детализации, в доле оценок дайджеста и в группе «Топ проблем» | `emptyValue` | `empty-value-copy` |
+| подпись переключателя | подпись перед `segmented` в шапке (`channel-switch__label`), антидрайверах (`heatmap-mode__label`) и «Топ проблем» (`problem-order__label`) | вариант `caption` у `segmented` (`captionTone: 'secondary'` — подпись сортировки) | `segmented-caption-copy` |
 
 ### Оставлено намеренно
 

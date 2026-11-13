@@ -139,18 +139,6 @@
   margin-block-end: var(--space-4);
 }
 
-/* Подпись «Цвет:» перед режимами — пара связанных элементов, переносится вместе */
-.heatmap-mode {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.heatmap-mode__label {
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-}
-
 /* Легенда: пункты цвета и значок «i» с пояснением в подсказке; зазор 12 между пунктами (J-74: с нулём строки слипались) */
 .heatmap-legend {
   display: flex;

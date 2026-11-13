@@ -207,6 +207,13 @@
   white-space: nowrap;
 }
 
+/* Вариант `wrap`: не помещаясь, дельта уходит под число */
+.value-delta--wrap {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+  white-space: normal;
+}
+
 .value-delta__delta {
   flex: none;
 }

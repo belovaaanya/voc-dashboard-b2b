@@ -28,19 +28,6 @@
   font: var(--type-caption);
 }
 
-/*
-  J-65: число и его дельта — одной строкой; не помещаясь, дельта уходит под число.
-  Дельта стоит справа сверху — вровень с верхом числа, а не с его базовой линией.
-  Порядок чтения — название, число, дельта, подпись
-*/
-.metric__figure {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-1) var(--space-2);
-  min-width: 0;
-}
-
 /* Пара число + дельта карточек шапки (`valueDelta`): дельта по верху поля числа, а не по базовой линии */
 .metric__pair {
   align-items: flex-start;
@@ -261,7 +248,7 @@
 }
 
 /* J-96: дельта у правого края плитки; не поместившись, уходит под число */
-.metric--tally .metric__figure {
+.metric--tally .metric__pair {
   justify-content: space-between;
 }
 

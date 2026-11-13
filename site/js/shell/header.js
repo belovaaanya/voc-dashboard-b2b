@@ -29,17 +29,15 @@ let moreOpen = false;
 
 /* J-45: подпись «Канал» видна, а не только в имени переключателя — сразу понятно, что выбран канал и что его можно сменить */
 export function renderChannels(channels, state, label, onChange) {
-  const wrap = element('div', 'channel-switch');
-  const caption = element('span', 'channel-switch__label', 'Канал');
-  caption.setAttribute('aria-hidden', 'true');
-  wrap.append(caption, segmented({
+  return segmented({
     label: 'Канал',
+    caption: 'Канал',
+    className: 'channel-switch',
     options: channels.map((channel) => ({ value: channel, label: channel, title: label(CHANNEL_DIMENSION, channel) })),
     selected: state.channel,
     onSelect: onChange,
     size: 'lg',
-  }));
-  return wrap;
+  });
 }
 
 /*

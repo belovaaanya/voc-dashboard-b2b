@@ -428,8 +428,11 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead) 
     toolbar.append(...[cutTabs, ...lead, legend].filter(Boolean));
     return toolbar;
   }
-  const highlightTabs = segmented({
+  /* J-193: режимы — не сортировка, а цвет карты; подпись «Цвет:» говорит это прямо, порядок строк — частотность (J-11) */
+  const highlight = segmented({
     label: 'Подсветка тепловой карты',
+    caption: 'Цвет:',
+    className: 'heatmap-mode',
     options: highlightModes(selectedAntidriverDimension).map((value) => ({ value, ...HIGHLIGHT_OPTIONS[value] })),
     selected: selectedHeatmapHighlight,
     onSelect: (value) => {
@@ -437,9 +440,6 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead) 
       rerender();
     },
   });
-  /* J-193: режимы — не сортировка, а цвет карты; подпись «Цвет:» говорит это прямо, порядок строк — частотность (J-11) */
-  const highlight = element('div', 'heatmap-mode');
-  highlight.append(element('span', 'heatmap-mode__label', 'Цвет:'), highlightTabs);
   /* J-117 + J-112: разрез, у разреза «Версии» — переключатель ОС, затем режим подсветки; гранулярность — в шапке блока */
   toolbar.append(...[cutTabs, ...lead, highlight].filter(Boolean));
   if (legend) toolbar.append(legend);

@@ -85,19 +85,9 @@ export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good
   return empty;
 }
 
-/** J-65: число и его дельта — одна строка; не помещаясь, дельта переходит под число. */
-export function figureNode(valueText, lead, modifier) {
-  const figure = element('span', 'metric__figure');
-  figure.append(valueNode(valueText, modifier), lead);
-  return figure;
-}
-
-/**
- * Карточки шапки: число и дельта VOC — общий компонент `valueDelta` (аудит 13.11): пара не разрывается,
- * дельта всегда справа в строке числа, а не под ним. Дайджест и роли пока на `figureNode`.
- */
-export function pairNode(valueText, lead, modifier) {
-  return valueDelta(valueNode(valueText, modifier), lead, { className: 'metric__pair' });
+/** Число и дельта карточки — общий `valueDelta`; `wrap` — не помещаясь, дельта уходит под число (J-65). */
+export function pairNode(valueText, lead, modifier, { wrap = false } = {}) {
+  return valueDelta(valueNode(valueText, modifier), lead, { className: 'metric__pair', wrap });
 }
 
 /* Шаг мини-тренда словом — для подсказки: «по дням», «по неделям» */

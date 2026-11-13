@@ -112,7 +112,7 @@ test('J-14 вторая строка: без кольца; J-65 — дельта
   assert.equal(marker, undefined);
   assert.equal(note, undefined);
   const [figure] = content.children;
-  assert.ok(classes(figure).includes('metric__figure'));
+  assert.ok(classes(figure).includes('value-delta--wrap'), 'плитка: не помещаясь, дельта уходит под число (J-96)');
   assert.ok(classes(figure.children[0]).includes('metric__value'));
   assert.ok(classes(figure.children[1]).includes('metric__lead'));
   assert.match(readableText(figure.children[1]), /^\+33,3/);
