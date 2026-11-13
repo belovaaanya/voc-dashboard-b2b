@@ -485,7 +485,7 @@ grayscale (`D-26`).
 
 Строки состояния блок собирает через `stateText(kind, text)` из `block.js`:
 короткий предлог или союз не остаётся в конце строки, как в заголовке
-([typography §5](typography.md), `J-43`). Своё состояние блока (`insights`,
+([ui-system](ui-system.md#7-переносы), `J-43`). Своё состояние блока (`insights`,
 `verbatim-*`, `antidrivers`, `dynamics`) — тоже через него.
 
 ## Состояние в URL
