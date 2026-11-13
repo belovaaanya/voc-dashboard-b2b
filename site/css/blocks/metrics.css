@@ -63,13 +63,6 @@
   font: var(--type-caption);
 }
 
-/* «N оценок» и её дельта — один узел без переноса: дельта стоит сразу за числом у обеих карточек */
-.metric__count {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
 /* Части подписи не рвутся по словам («6 240 / оценок», B-09) */
 .metric__caption > * {
   white-space: nowrap;

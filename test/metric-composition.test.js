@@ -62,11 +62,11 @@ function renderSegment(rows, previous) {
 test('J-65 малая выборка: число с дельтой, под ним объём и пометка одной подписью', () => {
   assert.deepEqual(renderSegment(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5])), [
     ['metric__pair', 'metric__value', 'metric__lead'],
-    ['metric__caption', 'metric__meta', 'metric__warning'],
-  ], '«N оценок» с дельтой — один узел подписи');
+    ['metric__caption', 'metric__count', 'metric__warning'],
+  ], '«N оценок» с дельтой — одна пара подписи');
   const [, caption] = renderSegmentNodes(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5]));
   const count = caption.children[0];
-  assert.ok(classes(count).includes('metric__count'), 'узел объёма неразрывный');
+  assert.ok(classes(count).includes('metric__count') && classes(count).includes('value-delta'), 'объём с дельтой — неразрывная пара valueDelta');
   assert.ok(classes([...count.children].at(-1)).includes("metric__count-delta") && classes([...count.children].at(-1)).includes("tone--quiet"), 'рост объёма — вторым серым, дельта внутри узла');
 });
 
@@ -75,7 +75,7 @@ test('J-65 без предыдущего периода слот дельты р
   assert.deepEqual(figure, ['metric__pair', 'metric__value', 'metric__lead']);
   /* Пара — общий компонент valueDelta: дельта не уходит под число (аудит 13.11) */
   assert.ok(classes(renderSegmentNodes(ratingsWithMarks(Array(420).fill(5)), [])[0]).includes('value-delta'));
-  assert.deepEqual(caption, ['metric__caption', 'metric__meta']);
+  assert.deepEqual(caption, ['metric__caption', 'metric__count'], 'без сравнения в паре только «N оценок»');
 });
 
 test('J-94 без малой выборки пометки нет; подпись всегда в одну строку, содержимое у нижнего края (B-08)', async () => {

@@ -161,13 +161,9 @@ export function countDeltaNode(count, previousCount) {
   return deltaNode(count - previousCount, { shape: DELTA_SHAPES.count, growth: HEADER_VOLUME, className: 'metric__count-delta' });
 }
 
-/** «N оценок» с дельтой — один неразрывный узел: у карточки канала и сегментов одна анатомия, дельта не уходит на строку ниже. */
+/** «N оценок» с дельтой — пара общего `valueDelta`: у карточки канала и сегментов одна анатомия, «+557» не уходит на строку ниже. */
 export function countGroupNode(count, previousCount) {
-  const group = countNode(count);
-  group.classList.add('metric__count');
-  const change = countDeltaNode(count, previousCount);
-  if (change) group.append(change);
-  return group;
+  return valueDelta(countNode(count), countDeltaNode(count, previousCount), { className: 'metric__count' });
 }
 
 /**
