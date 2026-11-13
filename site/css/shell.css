@@ -597,9 +597,6 @@ body::before {
 .group-row {
   --group-rail: calc(var(--rail-width) - 2 * var(--card-padding));
   --group-gap: calc(var(--gap-section) + 2 * var(--card-padding));
-  /* J-148: кнопка календаря — на линии раздела, как у ленты отзывов */
-  --side-toggle-at: calc(100% - var(--group-rail) - var(--group-gap) / 2);
-  --side-toggle-reserve: calc(var(--space-10) * 2 + var(--space-6));
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--group-rail);

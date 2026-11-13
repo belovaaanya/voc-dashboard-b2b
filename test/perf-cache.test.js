@@ -122,7 +122,7 @@ test('PERF-7 perf bench SHOULD measure every scenario on the fixture without err
 test('PERF-8 every block that reads context.verbatim SHOULD be re-rendered when the texts arrive', () => {
   const main = readFileSync('site/js/main.js', 'utf8');
   assert.match(main, /\.finally\(\(\) => renderRest\(TEXT_BLOCKS\)\)/);
-  assert.match(main, /function renderRest\(only, reveal = null\) \{\s+if \(failed\) return;[\s\S]*?renderSafely\(readState\(\), \{ only, withHeader: false, mayDefer: false \}\);/);
+  assert.match(main, /function renderRest\(only\) \{\s+if \(failed\) return;[\s\S]*?renderSafely\(readState\(\), \{ only, withHeader: false, mayDefer: false \}\);/);
   assert.match(main, /const TEXT_BLOCKS = BLOCKS\.filter\(\(spec\) => spec\.verbatim\)/);
   const readers = [...main.matchAll(/import \{ ([\w, ]+) \} from '\.\/blocks\/([\w-]+)\.js'/g)]
     .map(([, names, file]) => ({ render: names.split(', ').find((name) => /^render[A-Z]/.test(name)), file }))
@@ -133,6 +133,8 @@ test('PERF-8 every block that reads context.verbatim SHOULD be re-rendered when 
   for (const render of readers) {
     assert.match(main, new RegExp(`render: ${render}, verbatim: true \\}`), `${render} не перерисуется после загрузки текстов`);
   }
+  /* Обновление на месте: приход текстов — вход только тех блоков, что их читают */
+  assert.match(main, /texts: Boolean\(spec\.verbatim\)/);
   const marked = [...main.matchAll(/render: (\w+), verbatim: true/g)].map(([, render]) => render);
   assert.deepEqual(marked.sort(), readers.sort(), 'лишняя пометка перерисовывает блок без нужды');
 });

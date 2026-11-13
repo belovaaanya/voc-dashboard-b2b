@@ -56,7 +56,8 @@ function emptyCaption() {
 function channelView({ slice, previousSlice, state, select }) {
   if (state.filters?.segment?.length !== 1) return { rows: slice, previous: previousSlice, state };
   const filters = withFilter(state.filters, 'segment', []);
-  return { ...select({ filters }), state: { ...state, filters } };
+  /* Только читаемые ключи: копия всего состояния сделала бы карточку зависимой от даты и выбора (docs/ui-shell.md) */
+  return { ...select({ filters }), state: { channel: state.channel, filters } };
 }
 
 export function renderVocChannel(block, context) {

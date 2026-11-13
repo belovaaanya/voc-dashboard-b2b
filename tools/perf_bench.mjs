@@ -2,7 +2,6 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -32,91 +31,9 @@ function parseArgs(argv) {
   return args;
 }
 
-async function installBrowser({ fixture }) {
-  const { installFakeDocument, FakeElement } = await import(pathToFileURL(path.join(ROOT, 'test', 'fake-dom.js')));
-  const document = installFakeDocument();
-  const hosts = {};
-  const host = (id, parent = document.body) => {
-    hosts[id] = new FakeElement('div');
-    hosts[id].id = id;
-    parent.append(hosts[id]);
-    return hosts[id];
-  };
-  ['side-nav', 'header', 'metrics', 'rail-top'].forEach((id) => host(id));
-  /* J-40: график, антидрайверы и календарь — в слоте группы аналитики, main.js переносит их в карточку группы */
-  const analysis = host('analysis');
-  ['main', 'drivers', 'rail-main', 'problems'].forEach((id) => host(id, analysis));
-  host('full', host('verbatim'));
-  /* J-151: страницы дайджеста и ролей — свои слоты; на главной они скрыты и не считаются */
-  ['digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles'].forEach((id) => host(id));
-  Object.assign(document, {
-    getElementById: (id) => hosts[id] ?? null,
-    documentElement: new FakeElement('html'),
-    querySelector: (selector) => document.body.querySelector(selector),
-    querySelectorAll: (selector) => document.body.querySelectorAll(selector),
-    fonts: { ready: Promise.resolve() },
-  });
-  Object.assign(FakeElement.prototype, {
-    removeEventListener() {},
-    insertBefore(node) { this.append(node); return node; },
-    replaceWith(node) {
-      const parent = this.parentElement;
-      if (!parent) return;
-      const index = parent.nodes.indexOf(this);
-      node.remove?.();
-      parent.nodes.splice(index, 1, node);
-      node.parentElement = parent;
-      this.parentElement = null;
-    },
-    animate() { return { finished: Promise.resolve(), cancel() {} }; },
-    scrollIntoView() {},
-    hasAttribute(name) { return name in this.attributes; },
-    toggleAttribute(name, force = !(name in this.attributes)) {
-      if (force) this.attributes[name] = '';
-      else delete this.attributes[name];
-    },
-  });
-  for (const name of ['offsetHeight', 'offsetWidth', 'clientWidth', 'clientHeight', 'scrollHeight', 'scrollWidth']) {
-    Object.defineProperty(FakeElement.prototype, name, { get: () => 0, configurable: true });
-  }
-
-  let search = '';
-  const listeners = {};
-  const navigate = (url) => { search = String(url).replace(/^[^?]*/, ''); };
-  Object.assign(globalThis, {
-    window: globalThis,
-    Node: FakeElement,
-    Element: FakeElement,
-    HTMLElement: FakeElement,
-    SVGElement: FakeElement,
-    location: { get search() { return search; }, pathname: '/' },
-    history: { replaceState: (_state, _title, url) => navigate(url), pushState: (_state, _title, url) => navigate(url) },
-    addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
-    removeEventListener() {},
-    ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
-    IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
-    matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
-    requestAnimationFrame: (callback) => setTimeout(() => callback(performance.now()), 0),
-    cancelAnimationFrame: clearTimeout,
-    getComputedStyle: () => ({ getPropertyValue: () => '' }),
-    /* LLM-шлюза нет: «Главный вывод» уходит в расчётный, сеть в замер не попадает */
-    fetch: async (url) => {
-      /* Без выгрузки загрузчик сам уходит на фикстуру, как на опубликованной странице */
-      const text = fixture && String(url).startsWith('data/') ? null
-        : await readFile(path.join(SITE, String(url)), 'utf8').catch(() => null);
-      return { ok: text !== null, status: text === null ? 404 : 200, json: async () => JSON.parse(text) };
-    },
-  });
-
-  const go = (query) => {
-    navigate(query);
-    for (const listener of listeners.popstate ?? []) listener({});
-  };
-  return { document, go };
-}
-
 async function measureOnce(options) {
-  const { document, go } = await installBrowser(options);
+  const { installBrowser } = await import(pathToFileURL(path.join(ROOT, 'test', 'helpers', 'dashboard-harness.js')));
+  const { document, go } = installBrowser({ fixture: options.fixture });
   const pending = () => document.body.querySelectorAll('.state--loading').length > 0
     || !document.body.querySelector('.card');
   const errors = () => document.body.querySelectorAll('.state--error').length;
@@ -141,6 +58,8 @@ async function measureOnce(options) {
     const start = performance.now();
     go(query);
     timings[name] = performance.now() - start;
+    /* Отложенный кадр (rAF и таймер) наступает и без скелета: прежнее содержимое стоит до него (docs/ui-shell.md) */
+    for (let frame = 0; frame < 2; frame += 1) await new Promise((resolve) => setTimeout(resolve, 0));
     for (let attempt = 0; attempt < 30000 && pending(); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 1));
     if (pending()) throw new Error(`${name}: отложенные блоки не дорисовались`);
     timings[`${name}-full`] = performance.now() - start;

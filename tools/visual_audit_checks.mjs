@@ -24,6 +24,10 @@ export const CHECKS = {
   'toggle-centre': { bug: 'B-18', title: 'стрелка кнопки боковой колонки не по центру круга' },
   'toggle-jump': { bug: 'B-18', title: 'круг кнопки боковой колонки сдвигается при сворачивании колонки' },
   'toggle-divider': { bug: 'B-18', title: 'кнопка боковой колонки пересекает линию раздела' },
+  'update-skeleton': { bug: 'B-19', title: 'действие показало скелет загрузки вместо прежнего содержимого блока' },
+  'update-dim': { bug: 'B-19', title: 'содержимое карточки приглушилось и проявилось заново — страница мигает' },
+  'update-recreated': { bug: 'B-19', title: 'действие пересоздало блок, чьи входы не менялись' },
+  'update-scroll': { bug: 'B-19', title: 'нажатый контрол уехал из-под указателя' },
   'chart-hover': { bug: null, title: 'наведение на вертикаль интервала не выбирает его, не показывает перекрестье с плашкой значения или не гаснет после ухода мыши' },
 };
 
@@ -308,4 +312,58 @@ export function auditStates(period, channel) {
     { name: 'dynamics-months', query: custom(period.from, period.to), clicks: ['Месяцы'] },
     { name: 'empty', query: custom(emptyFrom, lastDayOfMonth(emptyFrom)), expectContent: false },
   ];
+}
+
+/* B-19: блоки, чьи входы действие не меняет, — по модификатору карточки */
+const METRIC_CARDS = ['card--metric-big', 'card--metric-segment', 'card--metric-plan-days', 'card--distribution'];
+const DATE_FREE = [...METRIC_CARDS, 'card--summary', 'card--verbatim'];
+const ANALYSIS = ['card--dynamics', 'card--antidrivers', 'card--insights', 'card--verbatim'];
+const MAIN = [...METRIC_CARDS, 'card--summary', ...ANALYSIS];
+const except = (...changed) => MAIN.filter((card) => !changed.includes(card));
+
+/**
+ * Действия, меняющие состояние, по порядку на одной странице (B-19): шаг — клик настоящей мышью по `click`
+ * (`nth` — номер среди видимых) или смена значения `select`; `keeps` — карточки, чьи узлы обязаны остаться
+ */
+export const INTERACTIONS = [
+  { name: 'calendar-event', steps: [{ click: '.insight-row', nth: 1 }], keeps: DATE_FREE },
+  { name: 'calendar-event-off', steps: [{ click: '.insight-row[aria-pressed="true"]' }], keeps: DATE_FREE },
+  { name: 'chart-day', steps: [{ click: '.card--dynamics .chart-point', nth: 4 }], keeps: DATE_FREE },
+  { name: 'date-clear', steps: [{ click: '.card--antidrivers .focus-chip' }], keeps: DATE_FREE },
+  { name: 'heatmap-pick', steps: [{ click: '.heatmap-cell', nth: 3 }], keeps: [...METRIC_CARDS, 'card--summary', 'card--dynamics', 'card--insights'] },
+  { name: 'driver-clear', steps: [{ click: '.card--verbatim .focus-chip' }], keeps: [...METRIC_CARDS, 'card--summary', 'card--dynamics', 'card--insights'] },
+  { name: 'heatmap-tab', steps: [{ click: '.card--antidrivers .segmented__tab[aria-selected="false"]' }], keeps: except('card--antidrivers') },
+  { name: 'dynamics-tab', steps: [{ click: '.card--dynamics .segmented__tab[aria-selected="false"]' }], keeps: except('card--dynamics') },
+  { name: 'insight-kind', steps: [{ click: '.insight-kind:not([disabled])', nth: 1 }], keeps: except('card--insights') },
+  { name: 'problems-tab', steps: [{ click: '.card--verbatim .segmented__tab[aria-selected="false"]' }], keeps: except('card--verbatim') },
+  { name: 'segment-card', steps: [{ click: '.metric__toggle' }], keeps: [] },
+  { name: 'segment-card-off', steps: [{ click: '.metric__toggle[aria-pressed="true"]' }], keeps: [] },
+  { name: 'channel', steps: [{ click: '#header .segmented__tab[aria-selected="false"]' }], keeps: [] },
+  { name: 'channel-back', steps: [{ click: '#header .segmented__tab[aria-selected="false"]' }], keeps: [] },
+  { name: 'period-preset', steps: [{ click: '#header .filters__control--period' }, { click: '#header .control-popover__preset', nth: 1 }], keeps: [] },
+  { name: 'analysis-period', steps: [{ click: '.card--analysis .card__period--control' }, { click: '.card--analysis .control-popover__preset', nth: 2 }], keeps: [...METRIC_CARDS, 'card--summary'] },
+  { name: 'filter-apply', steps: [{ click: '#header .filters__control:not(.filters__control--period)' }, { click: '#header .control-popover input[type="checkbox"]' }, { click: '#header .control-popover__apply' }], keeps: [] },
+  { name: 'page-digest', steps: [{ click: 'a.side-nav__link[data-page="digest"]' }], keeps: [] },
+  { name: 'digest-topic', steps: [{ select: '.card--digest-topic select' }], keeps: ['card--digest-dko', 'card--digest-stability'] },
+  { name: 'page-roles', steps: [{ click: 'a.side-nav__link[data-page="roles"]' }], keeps: [] },
+  { name: 'page-main', steps: [{ click: 'a.side-nav__link[data-page="voc"]' }], keeps: [] },
+];
+
+/* Сдвиг нажатого контрола в пределах допуска — округление раскладки, не прыжок */
+const SCROLL_TOLERANCE = 2;
+
+/**
+ * Находки B-19 по записи одного действия: `skeleton`, `dimmed` — блоки, поймавшие скелет или приглушение
+ * хотя бы в одном кадре; `recreated` — карточки из `keeps` с новыми узлами; `shift` — сдвиг нажатого контрола.
+ */
+export function updateFindings(record) {
+  if (record.missing) return [{ check: 'missing', block: record.name, detail: `нет контрола ${record.missing}` }];
+  const found = [];
+  for (const block of record.skeleton) found.push({ check: 'update-skeleton', block, detail: record.name });
+  for (const block of record.dimmed) found.push({ check: 'update-dim', block, detail: `${record.name}: непрозрачность до ${record.minOpacity}` });
+  for (const block of record.recreated) found.push({ check: 'update-recreated', block, detail: record.name });
+  if (record.shift !== null && Math.abs(record.shift) > SCROLL_TOLERANCE) {
+    found.push({ check: 'update-scroll', block: record.name, detail: `сдвиг ${Math.round(record.shift)} px` });
+  }
+  return found;
 }
