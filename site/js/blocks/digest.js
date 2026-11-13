@@ -4,6 +4,7 @@
   тепловой карты антидрайверов. Расчёт — `../digest.js`. Месяц и тема детализации живут в URL (`month`, `topic`).
 */
 import { EMPTY } from '../shell/block.js';
+import { emptyValue } from '../components/empty-value.js';
 import { segmented } from '../components/segmented.js';
 import { sparkline } from '../components/sparkline.js';
 import { chartDomain } from '../core/chart-geometry.js';
@@ -315,10 +316,15 @@ export function renderRoles(block, context) {
   block.setContent(element('p', 'digest-caption roles-caption', `Дельты — к прошлому месяцу · ${span}${planText(data.plan)}`));
 }
 
-/* J-172: дельты нет, потому что в прошлом месяце нет оценок, — тире с пояснением, а не пустое место */
+/*
+  J-172: дельты нет, потому что в прошлом месяце нет оценок, — прочерк с пояснением, а не пустое место. Прочерк — общий
+  компонент «нет значения» (emptyValue): один вид на всех страницах; стрелка ↗ / ↘ у дельт — из общего delta()
+*/
 function roleLead(value, hasPrevious, options) {
   if (hasPrevious) return leadNode(value, options);
-  const dash = element('span', 'metric__lead metric__meta', '—');
+  const reason = 'в прошлом месяце оценок нет — сравнить не с чем';
+  const dash = emptyValue(reason);
+  dash.classList.add('metric__lead');
   dash.title = 'В прошлом месяце оценок нет — сравнить не с чем';
   return dash;
 }
@@ -391,6 +397,8 @@ export const digestRole = (index) => (block, context) => {
   const lead = element('div', 'role-card__lead');
   const content = element('div', 'role-card');
   if (!role.count) {
+    /* Пустая роль — сразу под шапкой карточки: место надписи не зависит от высоты соседней плитки в строке */
+    lead.classList.add('role-card__lead--empty');
     lead.append(element('p', 'role-card__none', 'Нет оценок за месяц'));
     content.append(lead);
     block.setContent(content);
