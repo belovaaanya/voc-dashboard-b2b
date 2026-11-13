@@ -11,7 +11,8 @@ const rows = Array.from({ length: 12 }, (_, index) => rating({ voc_ccode: `P${in
 rows.push(rating({ voc_ccode: 'other', appeal_date: '2026-05-03', problem: 'Тема 00', domain: 'ФО 00', category: 'ДКО 0', category_group: 'Группа 00', segment: 'КИБ', mark: 3 }));
 const data = { items: Object.fromEntries(rows.map((row) => [row.voc_ccode, { client_comment: `Синтетическая цитата ${row.voc_ccode}` }])) };
 function context() {
-  return { rows, slice: rows, previousSlice: [], period, state: { channel: 'АБМ', filters: {}, focus: null },
+  /* Раздел «Для аналитика»: все колонки и режимы таблицы; главная — отдельным тестом в verbatim-cuts */
+  return { analyst: true, rows, slice: rows, previousSlice: [], period, state: { channel: 'АБМ', filters: {}, focus: null },
     verbatim: { status: 'ready', data }, label: (_, code) => code, requestVerbatim() {},
     select: ({ from, to }) => ({ rows: rows.filter((row) => row.appeal_date >= from && row.appeal_date <= to), period: { from, to } }) };
 }

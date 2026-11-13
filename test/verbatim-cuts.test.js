@@ -112,6 +112,8 @@ function contextFor() {
     label: (dimension, code) => labels[dimension]?.[code] ?? code,
     verbatim: { status: 'ready', data: VERBATIM, error: null },
     requestVerbatim() {},
+    /* Раздел «Для аналитика» — все колонки и режимы; главная проверяется отдельно */
+    analyst: true,
   };
 }
 
@@ -611,4 +613,43 @@ test('неполный месяц: «было» — за те же дни про
   assert.equal(readableText(block.element.querySelector('.problem-table__was')), 'было 2', 'positive control: полный месяц — с прошлым целиком');
   renderVerbatimCards(block, { ...ctx, periodControl: { manifestPeriod: { from: '2026-04-02' } } });
   assert.equal(block.element.querySelector('.problem-table__was'), null, 'окно раньше начала выгрузки — «было» нет');
+});
+
+test('главная: проблематика, группа, «Жалоб» с «было», «Доля» и частотность по шагам; продвинутое — только у аналитика', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  const main = { ...contextFor(), analyst: false };
+  renderVerbatimCards(block, main);
+  const heads = () => [...block.element.querySelector('.problem-table').querySelector('thead').lastElementChild.children].map(readableText);
+  const step = heads().findIndex((text) => /^\d/.test(text));
+  assert.deepEqual(heads().slice(0, step), ['Проблематика', 'ФО', 'Жалоб', 'Доля'], 'урона, сегментов, ОС и закономерности на главной нет');
+  const groups = block.element.querySelectorAll('.segmented').map((group) => group.attributes['aria-label']);
+  assert.ok(!groups.includes('Динамика топа проблем'), 'режимов «Доля / Урон» на главной нет');
+  assert.ok(groups.includes('Разрез топа проблем') && groups.includes('Сортировка топа проблем: сначала частые'), 'разрезы и «Сначала частые» — на главной');
+  assert.match(readableText(block.element.querySelector('.problem-table__part--steps')), /частотность/);
+  assert.equal(block.element.querySelector('.problem-table__legend'), null, 'легенды версии нет — колонок версий нет');
+  const cells = block.element.querySelector('.problem-table__row').children.length;
+  assert.equal(cells, heads().length, 'ячеек строки столько же, сколько колонок шапки');
+  renderVerbatimCards(block, { ...main, analyst: true });
+  assert.ok(heads().includes('Урон') && heads().includes('ММБ') && heads().includes('iOS') && heads().includes('Есть ли закономерность?'), 'positive control: у аналитика колонки есть');
+});
+
+test('главная: ДКО — по жалобам (урона не видно), у аналитика — по урону; урона нет и в имени строки', () => {
+  const rows = [
+    ...Array.from({ length: 3 }, (_, index) => rating({ voc_ccode: `F${index}`, mark: 4, category: 'Частая', category_group: 'Г' })),
+    ...Array.from({ length: 2 }, (_, index) => rating({ voc_ccode: `D${index}`, mark: 1, category: 'Тяжёлая', category_group: 'Г' })),
+  ];
+  const texts = { items: Object.fromEntries(rows.map((row) => [row.voc_ccode, { client_comment: 'Текст' }])) };
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  const ctx = { ...contextFor(), rows, slice: rows, previousSlice: [], verbatim: { status: 'ready', data: texts, error: null } };
+  try {
+    renderVerbatimCards(block, { ...ctx, analyst: false });
+    cutTab(block, 'ДКО').dispatch('click');
+    assert.deepEqual(names(block), ['Частая', 'Тяжёлая'], 'на главной — по числу жалоб');
+    assert.doesNotMatch(nameNodes(block)[0].getAttribute('aria-label'), /урон/);
+    renderVerbatimCards(block, { ...ctx, analyst: true });
+    assert.deepEqual(names(block), ['Тяжёлая', 'Частая'], 'positive control: у аналитика — по урону');
+    assert.match(nameNodes(block)[0].getAttribute('aria-label'), /урон/);
+  } finally {
+    cutTab(block, 'ФО и проблематика')?.dispatch('click');
+  }
 });
