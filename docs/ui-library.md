@@ -79,7 +79,7 @@
 
 | Задача | Компонент | Модуль | Стили |
 | --- | --- | --- | --- |
-| таймлайн выбора периода под графиком | `chartTimeline` | `js/components/chart-timeline.js` | `chart-timeline.css` |
+| таймлайн выбора периода под графиком: drag и стрелки применяют период на каждом кадре, одна запись истории на жест (`setState(next, { gesture })`) | `chartTimeline` | `js/components/chart-timeline.js` | `chart-timeline.css` |
 | подсказка на графике: у точки сбоку, а без места справа — слева; над ячейкой по центру, у края — прижата | `chartTooltip({ centered, spoken })` — `spoken: true`, если в подсказке есть то, чего нет в имени метки, `showChartTooltip(tip, { x, y, content })`; строки — `chart-tooltip__value`, `__hint`, `__title` | `js/components/chart-tooltip.js` | `chart-tooltip.css` |
 | перерисовка графика по размеру сцены | `observeStage` | `js/components/stage-observer.js` | — |
 | широкая таблица или heatmap с затуханием краёв | `hScroll`, `scrollEdges` | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |
