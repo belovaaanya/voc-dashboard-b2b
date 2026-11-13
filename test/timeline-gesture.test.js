@@ -75,9 +75,13 @@ test('стрелка на ручке: период применяется кад
   assert.equal(antidrivers.inert, true, 'прежнее содержимое без действий: его обработчики помнят прошлый срез');
   assert.equal(document.body.querySelectorAll('.state--loading').length, 0, 'без скелета');
 
+  const groupPicker = () => document.body.querySelector('.card__period--local');
+  const headAfterFirst = groupPicker();
+  assert.ok(headAfterFirst, 'positive control: у шапки группы есть выбор периода');
   handle('to').dispatch('keydown', { key: 'ArrowLeft', shiftKey: true });
   await frame();
   assert.equal(index, before.entries + 1, 'следующие кадры заменяют запись');
+  assert.equal(groupPicker(), headAfterFirst, 'шапку группы на следующих кадрах держит preview, она не собирается заново');
   const during = search();
 
   handle('to').dispatch('keyup', { key: 'ArrowLeft' });
@@ -85,6 +89,7 @@ test('стрелка на ручке: период применяется кад
   assert.equal(index, before.entries + 1, 'отпускание — та же одна запись');
   assert.equal(search(), during);
   assert.equal(antidrivers.inert, false, 'после отпускания антидрайверы пересчитаны');
+  assert.notEqual(groupPicker(), headAfterFirst, 'отпускание рисует шапку группы заново');
   assert.notEqual(antidrivers.children[0], antidriversContent, 'positive control: антидрайверы перерисованы новым периодом');
   assert.equal(insights.inert, false);
   assert.equal(document.activeElement, handle('to'), 'фокус на ручке новой шкалы');
@@ -105,4 +110,25 @@ test('жест, вернувшийся к прежнему диапазону, �
   assert.equal(index, before.entries, 'Back не ведёт на промежуточный диапазон');
   assert.equal(search(), before.search);
   assert.notEqual(entries[before.entries + 1], before.search, 'снятая запись не переписана в копию прежней: Forward не стоит на месте');
+});
+
+test('Back посреди жеста: следующий жест рисует шапку группы на первом кадре', async () => {
+  await settle();
+  const shared = new URLSearchParams(search());
+  for (const key of [...shared.keys()]) if (key.startsWith('dynamics-')) shared.delete(key);
+  const start = `?${shared}`;
+  go(start);
+  await settle();
+  handle('to').focus();
+  handle('to').dispatch('keydown', { key: 'ArrowLeft', shiftKey: true });
+  await frame();
+  go(start);
+  await settle();
+  assert.equal(document.body.querySelector('.card__period--local'), null, 'positive control: Back вернул общий период');
+  handle('to').focus();
+  handle('to').dispatch('keydown', { key: 'ArrowLeft', shiftKey: true });
+  await frame();
+  assert.ok(document.body.querySelector('.card__period--local'), 'шапка группы нарисована своим периодом, а не застряла в прошлом жесте');
+  handle('to').dispatch('keyup', { key: 'ArrowLeft' });
+  await settle();
 });
