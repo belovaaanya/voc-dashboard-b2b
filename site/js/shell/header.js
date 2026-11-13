@@ -172,21 +172,21 @@ function renderFilters(dimensions, state, label, onFilterChange, reference, onCa
 /*
   J-44: ссылка на срез — текущий адрес: канал, период, фильтры и выбор уже живут в URL (url-state.js).
   Срез — вся страница, поэтому кнопка — в строке управления шапки справа, вида кнопки «Обновить данные»;
-  под фильтрами у карточек метрик она читалась ссылкой на эти карточки
+  под фильтрами у карточек метрик она читалась ссылкой на эти карточки. J-203: квадратная иконка 40×40 —
+  с подписью она отнимала место у фильтров АБМ; действие — в доступном имени и подсказке
 */
 export function copyLinkControl(copy) {
   const item = copyButton({
-    /* Коротко: в строке шапки места мало, при длинной подписи сжимались бы подписи фильтров; действие — в подсказке */
-    /* Итог короче подписи: кнопка не шире после копирования и не сжимает фильтры */
-    label: 'Ссылка на срез',
-    className: 'shell-head__button',
+    label: 'Скопировать ссылку на срез',
+    iconName: 'link',
+    iconClass: 'shell-head__icon',
+    className: 'shell-head__button shell-head__button--icon',
     text: () => location.href,
     ...(copy ? { copy } : {}),
   });
   item.classList.add('shell-head__action', 'shell-head__link');
   const button = item.querySelector('.shell-head__button');
   button.dataset.action = 'copy-link';
-  button.title = 'Скопировать ссылку на срез: канал, период и фильтры';
   return item;
 }
 

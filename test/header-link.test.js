@@ -37,3 +37,23 @@ test('J-200 без базы дельт строки под шапкой нет; 
   assert.equal(slim.querySelector('[data-action="copy-link"]'), null);
   assert.equal(slim.querySelector('.shell-head__meta'), null);
 });
+
+test('J-203 ссылка на срез — кнопка-иконка: действие в имени и подсказке, итог — сменой иконки', async () => {
+  const copied = [];
+  const { copyLinkControl } = await import('../site/js/shell/header.js');
+  globalThis.location ??= { href: 'https://example.test/?channel=АБМ' };
+  const item = copyLinkControl(async (value) => { copied.push(value); });
+  const button = item.querySelector('[data-action="copy-link"]');
+  assert.equal(button.getAttribute('aria-label'), 'Скопировать ссылку на срез');
+  assert.equal(button.title, 'Скопировать ссылку на срез');
+  assert.equal(button.textContent, '', 'видимой подписи нет — место отдано фильтрам');
+  /* У фейкового DOM SVG без селекторов: иконка — первый ребёнок кнопки, её контур — первый ребёнок иконки */
+  const pathOf = () => button.firstElementChild?.firstElementChild?.getAttribute('d');
+  const before = pathOf();
+  assert.ok(before, 'positive control: контур иконки читается');
+  button.dispatch('click');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(copied.length, 1, 'positive control: копирование вызвано');
+  assert.notEqual(pathOf(), before, 'после копирования иконка другая');
+  assert.equal(button.getAttribute('aria-label'), 'Скопировано');
+});
