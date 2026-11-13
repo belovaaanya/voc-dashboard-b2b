@@ -148,8 +148,8 @@ test('J-128 частотность — числом в колонке на ка�
   renderVerbatimCards(block, { ...context(), rows: heat, slice: heat, verbatim: { status: 'ready', data: texts } });
   const table = block.element.querySelector('.problem-table');
   const head = [...table.querySelector('thead').lastElementChild.children].map((cell) => cell.textContent);
-  /* J-142: динамика — правой частью таблицы, после «Когда чаще» */
-  const first = head.indexOf('Когда чаще') + 1;
+  /* J-142: динамика — правой частью таблицы, после «Есть ли закономерность?» */
+  const first = head.indexOf('Есть ли закономерность?') + 1;
   const steps = head.slice(first);
   assert.ok(steps.length > 1 && steps.every((text) => /^\d{2}(\.\d{2})?–\d{2}\.\d{2}$|^\d{2}\.\d{2}$/.test(text)), 'J-131: колонка на шаг, подпись без года');
   const cells = (row) => [...row.children].slice(first, first + steps.length).map(readableText);
