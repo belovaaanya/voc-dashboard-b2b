@@ -110,7 +110,8 @@ test('J-69 кнопка — справа в строке шапки, после�
   const header = read('site/js/shell/header.js');
   /* J-75: перед темой может стоять «Обновить данные» десктопного приложения — тема всё равно последняя */
   /* J-168: на странице ролей фильтров нет — строка фильтров добавляется условно, тема по-прежнему последняя */
-  assert.match(header, /if \(!slim\) bar\.append\(renderFilters\(dimensions, state, label, onFilterChange, reference, onCashbackChange, onFiltersReset\)\);\s*else \{[\s\S]*?if \(osFilter\) bar\.append\(osFilter\);\s*\}\s*(?:\/\*[^*]*\*\/\s*)?const dataImport = dataImportControl\(\);\s*if \(dataImport\) bar\.append\(dataImport\);\s*\/\*[^*]*\*\/\s*bar\.append\(themeToggle\(\)\);/);
+  /* Ссылка на срез — перед загрузкой и темой, тоже справа в строке */
+  assert.match(header, /if \(!slim\) bar\.append\(renderFilters\(dimensions, state, label, onFilterChange, reference, onCashbackChange, onFiltersReset\)\);\s*else \{[\s\S]*?if \(osFilter\) bar\.append\(osFilter\);\s*\}\s*\/\*[^*]*\*\/\s*if \(!slim\) bar\.append\(copyLinkControl\(\)\);\s*(?:\/\*[^*]*\*\/\s*)?const dataImport = dataImportControl\(\);\s*if \(dataImport\) bar\.append\(dataImport\);\s*\/\*[^*]*\*\/\s*bar\.append\(themeToggle\(\)\);/);
   assert.match(read('site/css/shell.css'), /\.theme-toggle \{[^}]*margin-inline-start: auto;/);
 });
 

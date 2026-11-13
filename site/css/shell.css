@@ -785,12 +785,12 @@ body {
   opacity: 0;
 }
 
-/* J-122: дорожка 52×28, ручка — стеклянный круг 22×22 со смещением 3 px от края */
+/* Дорожка 36×20, ручка 16 со смещением 2 px: с J-122 (52×28) переключатель был крупнее фильтров и читался главным действием */
 .filters__switch-track {
   position: relative;
   flex: none;
-  width: 52px;
-  height: 28px;
+  width: var(--switch-width);
+  height: var(--switch-height);
   border: var(--hairline) solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-surface-sunken);
@@ -801,11 +801,11 @@ body {
   content: '';
   position: absolute;
   inset-block-start: 50%;
-  inset-inline-start: 3px;
-  width: 22px;
-  height: 22px;
+  inset-inline-start: var(--switch-inset);
+  width: var(--switch-knob);
+  height: var(--switch-knob);
   box-sizing: border-box;
-  border: 1.5px solid var(--color-border-strong);
+  border: var(--divider-width) solid var(--color-border-strong);
   border-radius: 50%;
   background: var(--toggle-knob-off);
   transform: translateY(-50%);
@@ -822,7 +822,7 @@ body {
 }
 
 .filters__switch-input:checked + .filters__switch-track::after {
-  inset-inline-start: calc(100% - 22px - 3px);
+  inset-inline-start: calc(100% - var(--switch-knob) - var(--switch-inset));
   border-color: var(--toggle-rim);
   background: radial-gradient(circle at 50% 50%, var(--toggle-tone) 0%, var(--toggle-tone) 30%, var(--toggle-tone-edge) 100%);
   box-shadow: 0 0 0 1px var(--toggle-ring), 0 1px 8px var(--toggle-glow);
@@ -846,8 +846,16 @@ body {
   display: inline-flex;
 }
 
-.shell-head__action .chart-toggle {
-  margin-inline-end: 0;
+/* Ссылка на срез — первая из действий у правого края строки шапки; загрузка и тема идут за ней вплотную */
+.shell-head__bar > .shell-head__link {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+/* Специфичность выше правила `.shell-head__bar > .data-import__item` ниже: иначе свободное место делилось бы пополам */
+.shell-head__bar > .shell-head__link ~ .data-import__item,
+.shell-head__bar > .shell-head__link ~ .theme-toggle {
+  margin-inline-start: 0;
 }
 
 .shell-head__action[hidden] {
@@ -864,7 +872,8 @@ body {
   margin-inline-start: 0;
 }
 
-.data-import__trigger {
+.data-import__trigger,
+.shell-head__button {
   display: inline-flex;
   align-items: center;
   height: var(--control-height-lg);
@@ -881,7 +890,9 @@ body {
 
 .data-import__trigger:hover,
 .data-import__trigger:focus-visible,
-.data-import__trigger[aria-expanded='true'] {
+.data-import__trigger[aria-expanded='true'],
+.shell-head__button:hover,
+.shell-head__button:focus-visible {
   border-color: var(--color-border-strong);
   background: var(--control-raised-hover);
   color: var(--color-text-strong);

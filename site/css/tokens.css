@@ -264,6 +264,11 @@
   /* Высота контролов: одна внутри карточек — как у сегментного переключателя, одна у управления всей страницей в шапке */
   --control-height: calc(var(--tab-height) + 2 * var(--segmented-inset) + 2 * var(--hairline));
   --control-height-lg: var(--tab-height-lg);
+  /* Переключатель «С кэшбеком» — вторичный фильтр: заметно ниже строки фильтров, не крупнее её контролов */
+  --switch-width: 36px;
+  --switch-height: 20px;
+  --switch-knob: 16px;
+  --switch-inset: 2px;
 
   /* Индикаторы, легенда и sparkline (C-04, C-05): доли цвета тона и размеры из макета */
   --tone-tint: 12%;
