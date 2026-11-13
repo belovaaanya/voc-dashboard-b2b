@@ -46,15 +46,26 @@ test('J-21 переключатель «С кэшбеком» — в настр�
   assert.ok(!filters.contains(checkbox), 'переключатель — не в строке фильтров среза');
   assert.ok(host.querySelector('#settings-popover').contains(checkbox), 'переключатель — в popover настроек');
   assert.ok(checkbox.parentElement.querySelector('.filters__switch-track'), 'дорожка переключателя рядом с подписью');
+  const panel = host.querySelector('#settings-popover');
+  host.querySelector('[data-action="settings"]').click();
   checkbox.focus();
   checkbox.checked = false;
   checkbox.dispatch('change');
   assert.deepEqual(changes, [false]);
-  renderHeader(host, { ...context, state: { ...context.state, includeCashback: false } });
-  assert.equal(document.activeElement.dataset.action, 'cashback');
-  assert.equal(document.activeElement.checked, false);
-  assert.ok(host.contains(document.activeElement));
-  assert.equal(host.querySelector('#settings-popover').hidden, false, 'после перерисовки настройки снова открыты');
+  const latest = [];
+  renderHeader(host, { ...context, state: { ...context.state, includeCashback: false }, onCashbackChange: (checked) => latest.push(checked) });
+  assert.equal(host.querySelector('#settings-popover'), panel, 'перерисовка не пересоздаёт popover: иначе он проявляется заново');
+  assert.equal(panel.hidden, false, 'настройки остаются открытыми');
+  assert.equal(document.activeElement, checkbox, 'фокус остаётся на переключателе');
+  assert.equal(checkbox.checked, false);
+  assert.ok(host.contains(checkbox));
+  checkbox.checked = true;
+  checkbox.dispatch('change');
+  assert.deepEqual([changes, latest], [[false], [true]], 'переключатель зовёт обработчик последней перерисовки, а не устаревший');
+  renderHeader(host, { ...context, state: { ...context.state, includeCashback: true } });
+  assert.equal(checkbox.checked, true, 'состояние приходит из state, а не только из клика');
+  assert.equal(host.querySelectorAll('.shell-head').length, 1);
+  assert.equal(host.querySelectorAll('.filters__switch-input').filter((node) => node.dataset.action === 'cashback').length, 1, 'переключатель не дублируется');
 });
 
 test('J-21 trigger product selection stays a draft until Apply; Escape and Reset preserve existing popover behavior', () => {
