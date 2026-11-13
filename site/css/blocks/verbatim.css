@@ -64,7 +64,7 @@
     inset-block-start: 0;
   }
 
-  .side-toggle-host--collapsed.verbatim-problems {
+  .side-toggle-host--collapsed.verbatim-problems:has(> .side-toggle) {
     padding-inline-end: 0;
   }
 
