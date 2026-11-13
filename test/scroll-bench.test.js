@@ -12,6 +12,8 @@ test('аргументы: страницы, темы и числа провер�
   assert.throws(() => parseArgs(['--cpu', '0']), /--cpu/);
   assert.throws(() => parseArgs(['--fast']), /Неизвестный аргумент/);
   assert.throws(() => parseArgs(['--page']), /--page: нет значения/);
+  assert.deepEqual(parseArgs(['--tab', 'ДКО,ФО', '--within', '.card--verbatim']).tabs, ['ДКО', 'ФО']);
+  assert.throws(() => parseArgs(['--tab']), /--tab: нет значения/);
 });
 
 test('кадры: p95 и длинные кадры — дольше полутора медианных интервалов', () => {

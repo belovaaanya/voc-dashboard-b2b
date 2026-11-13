@@ -151,7 +151,7 @@ export const READY = `(async () => {
 })()`;
 
 /* Клик — подпись кнопки или { text, within }: одна подпись бывает у табов разных карточек («ФО») */
-function clickByText(click) {
+export function clickByText(click) {
   const { text: label, within = 'body' } = typeof click === 'string' ? { text: click } : click;
   return `(() => {
     const shown = (node) => [...node.childNodes].map((child) => (child.nodeType === 3 ? child.textContent : child.closest?.('.visually-hidden') ? '' : shown(child))).join('');

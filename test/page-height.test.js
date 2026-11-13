@@ -27,7 +27,7 @@ test('укоротившаяся страница у низа окна не пр
   releasePageHeight(view);
   assert.equal(root.style.minHeight, '3000px', 'низ окна остаётся на странице — прокрутка не прижимается');
   view.scroll(1950);
-  assert.equal(root.style.minHeight, '2950px', 'хвост уходит с прокруткой вверх');
+  assert.equal(root.style.minHeight, '3000px', 'прокрутка высоту не пишет, пока низ окна ниже содержимого');
   view.scroll(1800);
   assert.equal(root.style.minHeight, '', 'страница снова своей высоты');
   assert.equal(listeners.size, 0, 'слушатель снят');
@@ -70,4 +70,25 @@ test('горизонтальная полоса прокрутки не раст
   view.scroll(5000);
   assert.equal(root.style.minHeight, '3000px', 'прокрутка вниз упирается в прежний низ');
   view.scroll(0);
+});
+
+test('содержимое, догрузившееся после отпускания, снимает хвост: прокрутка вниз не пишет высоту на каждом кадре', () => {
+  const content = { height: 3000 };
+  const { root, view, listeners } = pageAtBottom({ content, scrollY: 2000, innerHeight: 1000 });
+  const observers = [];
+  view.ResizeObserver = class {
+    constructor(callback) { this.callback = callback; this.observed = []; observers.push(this); }
+    observe(node) { this.observed.push(node); }
+    disconnect() { this.observed = []; }
+  };
+  holdPageHeight(view);
+  content.height = 2500;
+  releasePageHeight(view);
+  assert.equal(root.style.minHeight, '3000px');
+  assert.deepEqual(observers[0].observed, [view.document.body], 'хвост следит за размером body');
+  content.height = 4000;
+  observers[0].callback();
+  assert.equal(root.style.minHeight, '', 'выросшее содержимое закрывает окно — удержание снято');
+  assert.equal(listeners.size, 0, 'слушатель прокрутки снят');
+  assert.deepEqual(observers[0].observed, [], 'наблюдатель отключён');
 });

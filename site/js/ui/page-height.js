@@ -1,8 +1,9 @@
 /*
   J-187, J-195: на время перерисовки страница держит прежнюю высоту, иначе укоротившееся содержимое прижало бы
-  прокрутку и нажатый контрол уехал из-под указателя. Отпускается высота только до низа окна; хвост уходит с прокруткой вверх
+  прокрутку и нажатый контрол уехал из-под указателя. Отпускается высота до низа окна, пустой хвост
+  снимается целиком, когда содержимое снова закрывает окно: прокрутка высоту не пишет — раскладки на кадре нет
 */
-const hold = { depth: 0, previous: '', held: '', view: null, tail: null, content: 0 };
+const hold = { depth: 0, previous: '', held: '', view: null, tail: null, grown: null, content: 0 };
 
 const rootOf = (view) => view.document.documentElement;
 
@@ -16,11 +17,13 @@ function contentBottom(view) {
 function stopTail() {
   hold.view?.removeEventListener?.('scroll', hold.tail);
   hold.view?.removeEventListener?.('resize', hold.tail);
+  hold.grown?.disconnect();
   hold.tail = null;
+  hold.grown = null;
 }
 
 /* Низ окна без горизонтальной полосы прокрутки — clientHeight, а не innerHeight: иначе хвост рос бы на её высоту */
-function fitTail(view) {
+function fitTail(view, trim = false) {
   const root = rootOf(view);
   const bottom = view.scrollY + root.clientHeight;
   if (!Number.isFinite(bottom) || hold.content >= bottom) {
@@ -28,6 +31,7 @@ function fitTail(view) {
     stopTail();
     return;
   }
+  if (!trim) return;
   const next = `${bottom}px`;
   if (root.style.minHeight !== next) root.style.minHeight = next;
 }
@@ -51,14 +55,19 @@ export function releasePageHeight(view = globalThis) {
   hold.depth -= 1;
   if (hold.depth > 0 || rootOf(view).style.minHeight !== hold.held) return;
   hold.content = contentBottom(view);
-  /* Высота содержимого замеряется раз; новое окно меняет её */
-  hold.tail = (event) => {
-    if (event?.type === 'resize') hold.content = contentBottom(view);
-    fitTail(view);
+  /* Содержимое замеряется заново, только когда меняются окно или body (догрузилась лента) */
+  const remeasure = () => {
+    hold.content = contentBottom(view);
+    fitTail(view, true);
   };
+  hold.tail = (event) => (event?.type === 'resize' ? remeasure() : fitTail(view));
   view.addEventListener?.('scroll', hold.tail, { passive: true });
   view.addEventListener?.('resize', hold.tail, { passive: true });
-  fitTail(view);
+  if (view.ResizeObserver) {
+    hold.grown = new view.ResizeObserver(() => hold.tail && remeasure());
+    hold.grown.observe(view.document.body);
+  }
+  fitTail(view, true);
 }
 
 /** Действие внутри блока держит высоту страницы до следующего кадра: перерисовка не тянет прокрутку. */
