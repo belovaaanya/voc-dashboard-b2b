@@ -299,15 +299,15 @@ export function auditStates(period, channel) {
     /* Разрезы «Топ проблем»: тег — значение разреза, переключатель разреза в одной строке шапки (R-49) */
     /* J-119: «ФО и проблематика» — вкладка по умолчанию, отдельный снимок не нужен */
     { name: 'verbatim-category', query: '', clicks: [{ text: 'ДКО', within: '.card--verbatim' }] },
-    { name: 'heatmap-none', query: '' },
-    /* J-234: режимы цвета карты и «Доля / Урон» — в разделе «Для аналитика» */
-    { name: 'heatmap-plan', query: ANALYST, clicks: [{ text: 'План', within: '.card--antidrivers' }] },
+    /* J-234: режимы цвета карты и «Доля / Урон» — в разделе «Для аналитика»; на главной карта всегда по «Плану» — это default */
+    { name: 'analyst', query: ANALYST },
     { name: 'heatmap-damage', query: ANALYST, clicks: [{ text: 'Урон', within: '.card--antidrivers' }] },
+    { name: 'heatmap-influence', query: ANALYST, clicks: [{ text: 'Влияние', within: '.card--antidrivers' }] },
     /* J-112: два переключателя в строке инструментов карты не должны наезжать на подсветку и легенду на минимальной ширине */
     { name: 'heatmap-versions', query: '', clicks: ['Версии'] },
-    /* Разрез ДКО «Топ проблем» (J-128: у карты его нет): число жалоб — verbatim-category, затем доля и урон (R-48, J-110) */
+    /* Разрез ДКО «Топ проблем» (J-128: у карты его нет): число жалоб — verbatim-category; у аналитика по умолчанию урон (J-150), затем доля (R-48, J-110) */
+    { name: 'verbatim-category-damage', query: ANALYST, clicks: [{ text: 'ДКО', within: '.card--verbatim' }] },
     { name: 'verbatim-category-share', query: ANALYST, clicks: [{ text: 'ДКО', within: '.card--verbatim' }, { text: 'Доля', within: '.card--verbatim' }] },
-    { name: 'verbatim-category-damage', query: ANALYST, clicks: [{ text: 'ДКО', within: '.card--verbatim' }, { text: 'Урон', within: '.card--verbatim' }] },
     /* Подписи дат с прижатыми краями на шкалах крупнее дня (R-28) */
     { name: 'dynamics-weeks', query: custom(period.from, period.to), clicks: ['Недели'] },
     { name: 'dynamics-months', query: custom(period.from, period.to), clicks: ['Месяцы'] },

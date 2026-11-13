@@ -170,7 +170,11 @@ test('состояния аудита строятся от периода вы�
   assert.match(byName['small-sample'].query, /from=2026-04-01&to=2026-05-31/);
   assert.match(byName.empty.query, /from=2026-01-01&to=2026-01-31/);
   /* J-234: цвет карты и «Доля / Урон» — в разделе «Для аналитика»; клик в своей карточке, а не первый по тексту */
-  assert.deepEqual(byName['heatmap-plan'], { name: 'heatmap-plan', query: '?page=analyst', clicks: [{ text: 'План', within: '.card--antidrivers' }] });
+  assert.deepEqual(byName['heatmap-influence'], { name: 'heatmap-influence', query: '?page=analyst', clicks: [{ text: 'Влияние', within: '.card--antidrivers' }] });
+  /* Состояние снимает то, что в имени: клик по умолчанию и дубль главной — не снимки (J-245) */
+  assert.deepEqual(byName.analyst, { name: 'analyst', query: '?page=analyst' });
+  for (const name of ['heatmap-none', 'heatmap-plan']) assert.equal(byName[name], undefined, name);
+  assert.deepEqual(byName['verbatim-category-damage'].clicks.map(({ text }) => text), ['ДКО'], 'J-150: у ДКО аналитика урон по умолчанию');
   assert.deepEqual(byName['verbatim-category-share'].clicks.map(({ within }) => within), ['.card--verbatim', '.card--verbatim']);
   assert.equal(byName['heatmap-category'], undefined, 'J-128: у карты нет разреза ДКО');
   assert.equal(byName['verbatim-category'].clicks[0].within, '.card--verbatim', 'клик в своей карточке (R-49)');
