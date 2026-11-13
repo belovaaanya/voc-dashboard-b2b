@@ -26,11 +26,12 @@ test('J-14 segment ring follows channel plan even when trend is opposite; filter
       select: () => ({ rows: ratingsWithMarks(marks), previous: ratingsWithMarks(before) }), setState() {} });
     return note;
   };
-  assert.ok(classes(render([4], [5])).includes('tone--positive'), 'VOC падает, но в плане');
+  assert.ok(classes(render([4], [5])).includes('tone--neutral'), 'VOC падает, но в плане — бейдж нейтральный');
   assert.ok(classes(render([3], [1])).includes('tone--negative'), 'VOC растёт, но ниже плана');
   assert.ok(classes(render([5], [])).includes('tone--positive'), 'выше плана без сравнения');
   assert.equal(render([4], [3], {}), null, 'нет плана — нет выдуманного статуса');
-  assert.equal(render([4], [3]).getAttribute('aria-label'), 'В плане');
+  assert.equal(readableText(render([4], [3])), 'В плане', 'статус словом — бейджем, а не точкой');
+  assert.equal(render([1], [3]).getAttribute('aria-label'), 'Сильно ниже плана', 'сила отклонения — в доступном имени бейджа (J-67)');
 });
 
 test('слот дельты без сравнения пуст и скрыт от screen reader, но остаётся в композиции (B-07)', () => {
@@ -54,8 +55,8 @@ function renderSegment(rows, previous) {
 test('J-65 малая выборка: число с дельтой, под ним объём и пометка одной подписью', () => {
   assert.deepEqual(renderSegment(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5])), [
     ['metric__figure', 'metric__value', 'metric__lead'],
-    ['metric__caption', 'metric__meta', 'metric__warning'],
-  ]);
+    ['metric__caption', 'metric__meta', 'metric__count-delta', 'metric__warning'],
+  ], 'дельта объёма — сразу после «N оценок»');
 });
 
 test('J-65 без предыдущего периода слот дельты рядом с числом остаётся пустым (B-07)', () => {
@@ -83,9 +84,9 @@ test('большая карточка: объём оценок не дублир
     renderVocChannel(block, { slice, previousSlice, state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' }, reference: null, label: (key, code) => code, dimensions: [] });
     return [...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__')));
   };
-  /* J-65: число, под ним строка — дельта, коридор, пометка; без сравнения дельты нет, строка остаётся пустой */
-  assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__value', 'metric__caption']);
-  assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__value', 'metric__caption'], 'пустая строка держит высоту — число не прыгает (B-07)');
+  /* Число с дельтой VOC справа сверху, под ним строка — коридор, объём с его дельтой, пометка; без сравнения слот дельты пуст (B-07) */
+  assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), ['metric__figure', 'metric__caption']);
+  assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), ['metric__figure', 'metric__caption'], 'пустой слот дельты держит место — число не прыгает (B-07)');
 });
 
 test('J-14 вторая строка: без кольца; J-65 — дельта рядом с числом', async () => {

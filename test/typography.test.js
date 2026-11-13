@@ -48,7 +48,8 @@ function typeOffences(css) {
     .filter((declaration) => !TABULAR.test(declaration));
 }
 
-const roleSizes = (name) => [...TOKENS.matchAll(new RegExp(`--type-${name}:\\s*(?:italic\\s+)?\\d+\\s+(\\d+)px`, 'g'))].map(([, size]) => Number(size));
+/* Резиновая роль (`clamp(минимум, …, максимум)`) проверяется по нижней границе: мельче неё кегль не станет */
+const roleSizes = (name) => [...TOKENS.matchAll(new RegExp(`--type-${name}:\\s*(?:italic\\s+)?\\d+\\s+(?:clamp\\()?(\\d+)px`, 'g'))].map(([, size]) => Number(size));
 const ROLES = [...new Set([...TOKENS.matchAll(/--type-([\w-]+):/g)].map(([, name]) => name))];
 const JS_TYPE = /\.style\.(font\w*|lineHeight|letterSpacing|cssText)\b|\.style\s*\[|\.style\s*=(?!=)|\bstyle\s*:\s*\\?['"`][^'"`]*:|<[a-z][^>\n]*\sstyle\s*=|setAttribute\(\s*['"`]style['"`]|['"`](font(-[\w-]+)?|line-height|letter-spacing)['"`]\s*[,:]/;
 
