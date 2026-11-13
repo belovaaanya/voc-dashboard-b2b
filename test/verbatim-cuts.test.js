@@ -324,7 +324,10 @@ test('J-142 итог за период — жалобы с долей и уро�
   const headRow = () => [...block.element.querySelector('.problem-table').querySelector('thead').lastElementChild.children];
   const heads = () => headRow().map(readableText);
   const steps = () => block.element.querySelector('.problem-table__row').querySelectorAll('.problem-table__step').map(readableText);
-  assert.ok(selected().includes('Жалобы'), 'у ФО и проблематики динамика — жалобы');
+  assert.ok(selected().includes('Частотность'), 'у ФО и проблематики динамика — частотность');
+  assert.deepEqual(block.element.querySelectorAll('.segmented').find((group) => group.attributes['aria-label'] === 'Динамика топа проблем')
+    .querySelectorAll('.segmented__tab').map((node) => node.dataset.label), ['Частотность', 'Доля', 'Урон']);
+  assert.equal(block.element.querySelector('.problem-table__step-sub'), null, 'в «Частотности» значение и есть число жалоб — подписи нет');
   assert.deepEqual(heads().slice(2, 5), ['Жалоб', 'Доля', 'Урон'], 'J-195: доля — своей колонкой; урон — за ней, в итоге за период всегда');
   assert.ok(!heads().includes('Доля негатива'), 'отдельной колонки доли негатива нет — она в подсказке урона');
   assert.match(headRow()[4].title, /Размечено [\d,]+\s% оценок 1–4/, 'покрытие разметкой — в подсказке урона');
@@ -335,21 +338,21 @@ test('J-142 итог за период — жалобы с долей и уро�
   assert.equal(heads().indexOf('Когда чаще') + 1, headRow().findIndex((node) => node.classList.contains('problem-table__step--first')), 'шаги — после итога');
   assert.ok(steps().every((text) => /^\d+$|^—$/.test(text)));
   const parts = [...block.element.querySelector('.problem-table').querySelector('thead').children[0].children].map(readableText);
-  assert.deepEqual(parts.slice(1), ['За период', 'Динамика · жалобы по неделям']);
+  assert.deepEqual(parts.slice(1), ['За период', 'Динамика · частотность по неделям']);
   try {
     tab('Урон').dispatch('click');
-    assert.ok(steps().some((text) => /^−\d,\d{3}$/.test(text)), 'урон по шагам');
+    assert.ok(steps().some((text) => /^−\d,\d{3}\d+ жалоб/.test(text)), 'урон по шагам, под ним — число жалоб');
     assert.equal(heads()[4], 'Урон', 'итог от динамики не зависит');
     tab('Доля').dispatch('click');
-    assert.ok(steps().some((text) => /%$/.test(text)), 'доля по шагам');
+    assert.ok(steps().some((text) => /%\d+ жалоб/.test(text)), 'доля по шагам, под ней — число жалоб');
     assert.ok(block.element.querySelector('.problem-table__step').style.getPropertyValue('--step-heat') !== undefined);
     tab('ДКО').dispatch('click');
-    assert.ok(selected().includes('Урон и жалобы'), 'J-150: у ДКО по умолчанию — урон и жалобы сразу');
+    assert.ok(selected().includes('Урон'), 'у ДКО по умолчанию — урон');
     tab('ФО и проблематика').dispatch('click');
-    assert.ok(selected().includes('Жалобы'), 'смена разреза возвращает умолчание');
+    assert.ok(selected().includes('Частотность'), 'смена разреза возвращает умолчание');
   } finally {
     tab('ФО и проблематика')?.dispatch('click');
-    tab('Жалобы')?.dispatch('click');
+    tab('Частотность')?.dispatch('click');
   }
 });
 
@@ -448,12 +451,12 @@ test('J-146, J-148 кнопка ленты — на разделителе та�
   assert.equal(content.classList.contains('verbatim-problems--no-feed'), false);
 });
 
-test('J-150 ДКО: в шаге динамики — урон крупно и жалобы шага под ним, подсветка по урону', () => {
+test('ДКО: по умолчанию урон — крупно, жалобы шага под ним, подсветка по урону', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   try {
     cutTab(block, 'ДКО').dispatch('click');
-    const both = block.element.querySelector('.problem-table__step--both');
+    const both = block.element.querySelector('.problem-table__step--with-count');
     assert.ok(both, 'шаг — двумя числами');
     assert.match(readableText(both.querySelector('.problem-table__step-main')), /^−\d,\d{3}$/, 'урон крупно');
     assert.match(readableText(both.querySelector('.problem-table__step-sub')), /^\d+ жалоб/, 'жалобы шага под ним');

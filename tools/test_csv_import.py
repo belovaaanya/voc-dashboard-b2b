@@ -437,6 +437,48 @@ class SegmentNamesTest(unittest.TestCase):
             self.assertEqual(result["rejected"], [], "два написания одного сегмента не дают повтор подписи")
 
 
+class PlaceholderValuesTest(unittest.TestCase):
+    """Целая ячейка-заглушка (N/A, #N/A, Н/Д, null, None, nan, «-», «—») — пусто во всех текстовых полях оценки."""
+
+    TEXT = ("CLIENT_COMMENT", "OSLK_EXPERTISE_NAME", "domain", "problem_type", "problem", "categorygroup_main_name",
+            "categorygroup_cross_name", "categoryname_main_name", "oslk_negative_category", "oslk_categorygroup",
+            "app_os_version", "device_os", vs.ROLE_COLUMN, *vs.MARKUP_COLUMNS)
+    FIELDS = ("client_comment", "oslk_expertise_name", "domain", "problem_type", "problem", "category_group",
+              "category_cross", "category", "app_version", "device_os", "role", "dko_category", *vs.MARKUP_COLUMNS)
+
+    def rating(self, filler):
+        names = ("VOC_CCODE", "APPEAL_DATE", "ANSWER_DATE", "CHANNEL_NAME", "CLIENTSEGMENT_CCODE", "OPERATION_NAME",
+                 "MARK1_VALUE", *self.TEXT)
+        values = {"VOC_CCODE": "a", "APPEAL_DATE": "2026-11-01", "CHANNEL_NAME": "АБМ", "MARK1_VALUE": 5,
+                  "CLIENTSEGMENT_CCODE": filler, "OPERATION_NAME": f"Операция; {filler}", **{name: filler for name in self.TEXT}}
+        row = tuple(values.get(name) for name in names)
+
+        class Sheet:
+            title = "АБМ"
+
+            def iter_rows(self, min_row, values_only):
+                return iter([None, row][min_row - 1:])
+
+        return next(vs._read_ratings(Sheet(), {name: index for index, name in enumerate(names)}))
+
+    def test_each_text_field_reads_placeholder_as_empty(self):
+        for filler in ("N/A", "n/a", "#N/A", "Н/Д", "#Н/Д", "null", "None", "nan", "-", "—", " – "):
+            with self.subTest(filler=filler):
+                rating = self.rating(filler)
+                for field in self.FIELDS:
+                    self.assertIsNone(getattr(rating, field), f"{field}: «{filler}» в ленте был бы мусором")
+                self.assertEqual(rating.segment, "Без сегмента", "заглушка в сегменте — оценка без пина (J-206)")
+                self.assertEqual(rating.operations, ["Операция"], "заглушка среди триггеров не становится триггером")
+
+    def test_real_values_and_text_around_placeholder_stay(self):
+        rating = self.rating("ответ - N/A, но по делу")
+        for field in ("client_comment", "oslk_expertise_name", "problem", "quote"):
+            self.assertEqual(getattr(rating, field), "ответ - N/A, но по делу", "positive control: внутри текста не правится")
+        self.assertEqual(vs.as_text("0"), "0", "ноль — значение, а не заглушка")
+        self.assertEqual(vs.as_text("-5"), "-5")
+        self.assertEqual(vs.as_mark(0), 0)
+
+
 class IncidentExportTest(unittest.TestCase):
     """Колонки выгрузки аварий и скрытие каналов АМ."""
 

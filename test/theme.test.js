@@ -155,7 +155,7 @@ test('J-73, J-114 таблица «Топ проблем» без серой п�
   const problemRules = [...css.matchAll(/([^{}]*\.problem-table[^{}]*)\{([^}]*)\}/g)];
   assert.ok(problemRules.length > 0, 'positive control: правила таблицы найдены');
   assert.deepEqual(problemRules.filter(([, , body]) => /--color-surface-sunken|--problem-card-surface/.test(body)).map(([, selector]) => selector.trim()), []);
-  assert.match(css, /\.problem-table \.problem-table__problem,\s*\.problem-table thead th:first-child \{[^}]*background: var\(--color-surface\);/, 'липкая колонка — цветом карточки');
+  assert.match(css, /\.problem-table \.problem-table__problem,\s*\.problem-table thead tr:not\(\.problem-table__parts\) th:first-child \{[^}]*background: var\(--color-surface\);/, 'липкая колонка — цветом карточки');
 });
 
 test('J-69 ревью: текст тона и второстепенный проходят AA на подложках, где стоят на деле', () => {

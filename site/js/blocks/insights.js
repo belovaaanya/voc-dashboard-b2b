@@ -67,7 +67,7 @@ export const KINDS = [
   { value: ANOMALY_EVENT, label: 'Критическое снижение', tags: [{ label: 'Снижение VOC ниже плана', color: 'negative' }, { label: 'Снижение VOC', color: 'orange' }],
     hint: 'VOC за день по каналу, сегменту, триггеру, продукту или ОС ниже средней за предыдущие 10 дней на 0,1 и больше, и при таком числе оценок это почти не бывает случайно (вероятность меньше 1 %). Нужно не меньше 100 оценок разреза за период' },
   { value: DATA_LOSS_EVENT, label: 'Пропажа данных', tags: [{ label: 'Пропажа данных', color: 'data-loss' }],
-    hint: 'Разрез — весь срез, ОС, сегмент, продукт, триггер, роль или версия приложения — обычно получает оценки каждый рабочий день (в среднем от 5 за предыдущие 10 рабочих дней), а в этот день их нет или в три раза меньше, и случайно так почти не бывает (вероятность меньше 1 %). Дни подряд — одна строка' },
+    hint: 'Оценок за день по разрезу (весь срез, ОС, сегмент, продукт, триггер, роль, версия) нет или в 3 раза меньше обычного. Обычное — средняя за 10 прошлых дней того же типа: будний день сравнивается с буднями, выходной и праздник — с выходными. Нужно в среднем от 5 оценок в день, и падение не должно быть случайным (вероятность меньше 1 %). Дни подряд — одна строка' },
   { value: INCIDENT_EVENT, label: 'Авария', tags: [{ label: 'Авария', color: 'negative' }],
     hint: 'Сбой из листа аварий: начало, конец и доля затронутых пользователей. Показываются аварии всех каналов — авария соседнего канала тоже может сдвинуть VOC' },
   { value: RELEASE_EVENT, label: 'Релизы АБМ', tags: [{ label: 'Релиз АБМ', color: 'neutral' }, { label: 'Релиз без оценок', color: 'data-loss' }, { label: 'Релиз: оценки через 5\u00a0дн', color: 'data-loss' }],
@@ -75,7 +75,7 @@ export const KINDS = [
   { value: ROLLOUT_EVENT, label: 'Раскатка', tags: [{ label: 'Раскатка', color: 'neutral' }],
     hint: 'Выпуск фичи без версии приложения из листа раскаток: дата, название, число пинов' },
   { value: SUSTAINED_EVENT, label: 'Инцидент', tags: [{ label: 'Инцидент 3\u00a0дн', color: 'negative' }],
-    hint: 'Триггер из топ-15 по числу оценок три рабочих дня подряд и дольше держит VOC ниже нижней границы плана больше чем на 0,05' },
+    hint: 'Триггер из топ-15 по числу оценок за всю выгрузку канала (список не зависит от периода и фильтров) три рабочих дня подряд и дольше держит VOC ниже нижней границы плана больше чем на 0,05' },
   { value: NEW_SLICE_EVENT, label: 'Новый срез', tags: [{ label: 'Новый срез', color: 'purple' }],
     hint: 'Начали приходить оценки по триггеру, роли, сегменту или продукту, которых раньше в выгрузке не было. Дата — первый день с такими оценками. Новые версии приложения — в «Релизах АБМ»' },
 ];
@@ -199,7 +199,7 @@ function dataLossText(event, context) {
   const before = formatNumber(Math.round(event.before));
   const after = event.full ? 'нет оценок' : `${formatNumber(Math.round(event.after))} в день`;
   const parts = [slice, `было ≈${before} в день, стало ${after}`, ...(event.startsBeforePeriod ? ['началась до периода'] : []), ...(event.ongoing ? ['продолжается'] : [])];
-  const window = `Продолжительность: ${workingDaysCaption(event.streak)}. Обычный поток — средняя за 10 предыдущих рабочих дней без пропажи; выходные не проверяются`;
+  const window = `Продолжительность: ${daysCaption(event.streak)}. Обычный поток — средняя за 10 прошлых дней того же типа без пропажи: будни — по будням, выходные и праздники — по выходным`;
   const detail = parts.join(' · ');
   return { date, title, color, comment: null, detail, value: null, delta: null, deltaTone: 'neutral', window, sentence: `${date}. ${title}. ${parts.join(', ')}. ${window}` };
 }
@@ -227,7 +227,7 @@ export function eventText(event, context) {
     const detail = [`Триггер: ${context.label('trigger', event.key)}`,
       ...(event.startsBeforePeriod ? ['начался до периода'] : []), formatRatings(event.ratings)].join(' · ');
     const value = `VOC ${formatVoc(roundVoc(event.value))}`;
-    const window = `Продолжительность: ${workingDaysCaption(event.streak)}. Ниже нижней границы плана более чем на 0,05; триггер входит в топ-15 по числу оценок за период. План последнего дня: ${formatVoc(roundVoc(event.plan.min))}.`;
+    const window = `Продолжительность: ${workingDaysCaption(event.streak)}. Ниже нижней границы плана более чем на 0,05; триггер входит в топ-15 по числу оценок за всю выгрузку канала. План последнего дня: ${formatVoc(roundVoc(event.plan.min))}.`;
     return { date, title, color, detail, value, delta: null, window, sentence: `${date}. ${title}. ${detail}. ${value}. ${window}` };
   }
   return event.kind === ROLLOUT_EVENT || event.kind === INCIDENT_EVENT ? channelEventText(event, context) : insightText(event, context);

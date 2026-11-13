@@ -146,8 +146,11 @@ OPERATION_SEPARATOR = ";"
 SEGMENTS = ["ММБ", "СБ", "КИБ"]
 NO_SEGMENT = "Без сегмента"
 # J-85: один сегмент называется СБ; «нет пина» в выгрузке — оценки без сегмента.
-# С выгрузки за ноябрь 2026 оценки без пина приходят как «N/A»; «#N/A» и «Н/Д» — то же пустое значение из Excel.
-SEGMENT_ALIASES = {"скб": "СБ", "нет пина": NO_SEGMENT, "n/a": NO_SEGMENT, "#n/a": NO_SEGMENT, "н/д": NO_SEGMENT, "#н/д": NO_SEGMENT}
+SEGMENT_ALIASES = {"скб": "СБ", "нет пина": NO_SEGMENT}
+# Заглушка вместо значения — пустая ячейка, записанная словом: выгрузка пишет «N/A», Excel — «#N/A» и «Н/Д»,
+# pandas — «nan» и «None». Целая ячейка-заглушка читается как пусто во всех текстовых полях, чтобы лента и
+# фильтры не показывали мусор; внутри текста не правится. Заглушка в сегменте — оценка без пина (J-206).
+PLACEHOLDERS = frozenset({"n/a", "#n/a", "н/д", "#н/д", "null", "none", "nan", "-", "—", "–"})
 MARKS = [1, 2, 3, 4, 5]
 
 
@@ -298,17 +301,21 @@ def split_operations(value: object) -> list[str]:
         return []
     result: list[str] = []
     for part in str(value).split(OPERATION_SEPARATOR):
-        trigger = part.strip()
+        trigger = as_text(part)
         if trigger and trigger not in result:
             result.append(trigger)
     return result
+
+
+def is_placeholder(value: object) -> bool:
+    return value is not None and str(value).strip().casefold() in PLACEHOLDERS
 
 
 def as_text(value: object) -> str | None:
     if value is None:
         return None
     text = str(value).strip()
-    return text or None
+    return None if not text or text.casefold() in PLACEHOLDERS else text
 
 
 def as_date(value: object) -> date | None:
@@ -366,6 +373,8 @@ def as_datetime(value: object) -> datetime | None:
 
 
 def as_segment(value: object) -> str | None:
+    if is_placeholder(value):
+        return NO_SEGMENT
     text = as_text(value)
     return SEGMENT_ALIASES.get(text.casefold(), text) if text else None
 
