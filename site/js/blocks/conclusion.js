@@ -5,6 +5,7 @@ import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { formatCount, formatDateRange, formatImpact, formatVoc } from '../core/format.js';
 import { closeHoverTooltip, hoverTooltip } from '../components/hover-tooltip.js';
+import { statusPanel } from '../components/status-panel.js';
 import { roundImpact } from '../core/round.js';
 import { conclusionFactors, conclusionKey, isConclusion } from '../core/conclusion-payload.js';
 import { buildConclusionPayload, llm } from '../io/llm-conclusion.js';
@@ -69,8 +70,10 @@ function renderComputed(block, context, { llmNote = false } = {}) {
   const list = element('div', 'summary-list');
   for (const group of conclusion.groups) list.append(summaryRow(group, context));
   if (!conclusion.groups.length) {
-    list.append(element('p', 'summary-note', conclusion.delta === null
-      ? 'Нет данных предыдущего периода' : 'Нет факторов изменения VOC'));
+    list.append(statusPanel('summary-note', {
+      title: conclusion.delta === null ? 'Нет данных предыдущего периода' : 'Нет факторов изменения VOC',
+      quiet: true,
+    }));
   }
   /* Источник — в шапке, а не строкой тела: вывод помещается без прокрутки (J-07) */
   block.setHead({ ai: false, note: llmNote ? sourceNote() : undefined });

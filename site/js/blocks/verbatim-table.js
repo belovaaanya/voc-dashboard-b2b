@@ -13,7 +13,7 @@ import { filterPopover } from '../components/filter-popover.js';
 import { pagingButtons } from '../components/paging.js';
 import { searchField } from '../components/search-field.js';
 import { hScroll } from '../components/h-scroll.js';
-import { stateText } from '../components/status-panel.js';
+import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import {
   buildVerbatimRows,
   filterVerbatimRows,
@@ -229,8 +229,10 @@ export function renderVerbatimTable(block, context) {
 
   const allRows = buildVerbatimRows(rows, context.verbatim.data, context.reference);
   if (!allRows.length) {
-    block.setContent(stateText('title', detailEvent || driver ? 'По выбранному событию или антидрайверу нет комментариев и экспертизы'
-      : 'В выбранном срезе нет комментариев и экспертизы'));
+    block.setContent(statusPanel('verbatim-detail__none', {
+      title: detailEvent || driver ? 'По выбранному событию или антидрайверу нет комментариев и экспертизы'
+        : 'В выбранном срезе нет комментариев и экспертизы',
+    }));
     return;
   }
   const columns = visibleColumns(allRows, context.state.channel);
@@ -288,13 +290,7 @@ export function renderVerbatimTable(block, context) {
       },
     }));
     paging.hidden = !paging.children.length;
-    if (!found.length) {
-      const row = element('tr');
-      const cell = element('td', 'verbatim-table__empty', 'Нет строк по поиску и фильтрам');
-      cell.colSpan = columns.length;
-      row.append(cell);
-      body.append(row);
-    }
+    if (!found.length) body.append(emptyTableRow(columns.length, 'Нет строк по поиску и фильтрам', 'verbatim-table__empty'));
   }
 
   reset.addEventListener('click', () => {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installFakeDocument } from './fake-dom.js';
-import { statusPanel } from '../site/js/components/status-panel.js';
+import { emptyTableRow, statusPanel } from '../site/js/components/status-panel.js';
 
 installFakeDocument();
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -36,4 +36,23 @@ test('SP-3 панель собирается в одном модуле: в бл
     assert.doesNotMatch(source, /element\('div', '(insight|antidriver|verbatim)-unavailable'\)/, path);
   }
   assert.match(read('site/js/components/status-panel.js'), /setAttribute\('role', 'status'\)/, 'positive control');
+});
+
+test('SP-Q тихая строка — модификатором state--quiet: подпись без отступов абзаца', () => {
+  const panel = statusPanel('role-card__none', { title: 'Нет оценок за месяц', quiet: true });
+  assert.equal(panel.attributes.class, 'role-card__none state--quiet');
+  assert.equal(panel.getAttribute('role'), 'status');
+  const shell = read('site/css/shell.css');
+  assert.match(shell, /\.state--quiet \.state__title\s*\{[^}]*margin:\s*0/);
+  assert.match(shell, /\.state--quiet \.state__title\s*\{[^}]*font:\s*var\(--type-caption\)/);
+});
+
+test('SP-T пустая строка таблицы — во всю ширину, класс блока на ячейке', () => {
+  const row = emptyTableRow(7, 'Нет строк по поиску и фильтрам', 'verbatim-table__empty');
+  assert.equal(row.tag, 'tr');
+  const [cell] = row.children;
+  assert.equal(cell.tag, 'td');
+  assert.equal(cell.colSpan, 7);
+  assert.equal(cell.attributes.class, 'verbatim-table__empty');
+  assert.equal(cell.textContent, 'Нет строк по поиску и фильтрам');
 });

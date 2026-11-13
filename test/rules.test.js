@@ -277,6 +277,17 @@ const RULES = [
     good: "const panel = popoverPanel({ id, title: 'Период', className: 'control-popover--period', align: 'end' }); document.querySelector('.control-popover:not([hidden])'); panel.append(element('div', 'control-popover__actions'));",
   },
   {
+    id: 'status-panel-copy',
+    doc: 'docs/ui-library.md#каркас-карточки',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/status-panel.js'],
+    text: 'code',
+    forbidden: /['"`]state__(?:title|detail)['"`]|element\(\s*['"`](?:p|td)['"`],\s*['"`][\w-]*__(?:none|empty)['"`]/,
+    allow: {},
+    bad: "element('p', 'role-card__none', 'Нет оценок за месяц'); const cell = element('td', 'verbatim-table__empty', text); notice.className = 'state__title'; element('p', 'state__detail', text);",
+    good: "statusPanel('role-card__none', { title: 'Нет оценок за месяц', quiet: true }); body.append(emptyTableRow(columns.length, text, 'verbatim-table__empty')); wrap.append(stateText('title', text)); element('div', 'state__skeleton'); title.colSpan = months.length + 1;",
+  },
+  {
     id: 'side-toggle-host-copy',
     doc: 'docs/ui-library.md#выбор-и-ввод',
     files: ['site/js/**/*.js'],

@@ -13,7 +13,7 @@ import { sideToggle } from '../components/side-toggle.js';
 import { pagingButtons } from '../components/paging.js';
 import { scaleTabs } from '../components/scale-tabs.js';
 import { searchField } from '../components/search-field.js';
-import { statusPanel } from '../components/status-panel.js';
+import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import { hScroll, rememberScroll } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
 import { heatCell } from '../components/heat-cell.js';
@@ -747,11 +747,7 @@ function problemColumns(context, { cards, complaintCards, buckets, previous, com
 }
 
 function emptyProblemRow(table) {
-  const row = element('tr');
-  const cell = element('td', 'problem-table__empty', 'Нет проблем по поиску');
-  cell.colSpan = table.tHead?.lastElementChild?.cells.length ?? 1;
-  row.append(cell);
-  return row;
+  return emptyTableRow(table.tHead?.lastElementChild?.cells.length ?? 1, 'Нет проблем по поиску', 'problem-table__empty');
 }
 
 /* Выбор проблемы меняет только слот ленты: таблица и фокус остаются */

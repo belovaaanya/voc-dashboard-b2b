@@ -6,6 +6,7 @@
 import { EMPTY } from '../shell/block.js';
 import { emptyValue } from '../components/empty-value.js';
 import { heatCell } from '../components/heat-cell.js';
+import { statusPanel } from '../components/status-panel.js';
 import { segmented } from '../components/segmented.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { sparkline } from '../components/sparkline.js';
@@ -480,7 +481,7 @@ function roleLead(value, hasPrevious, options) {
 
 /* Топ-3 проблем роли — таблицей: название, жалоб, дельта; числа — столбцами вправо (J-194) */
 function problemTable(problems) {
-  if (!problems.length) return element('p', 'role-card__none', 'Жалоб с проблемой нет');
+  if (!problems.length) return statusPanel('role-card__none', { title: 'Жалоб с проблемой нет', quiet: true });
   const table = element('table', 'role-card__problems');
   table.append(element('caption', 'visually-hidden', 'Топ-3 проблем роли по числу жалоб'));
   const head = element('tr');
@@ -550,7 +551,7 @@ export const digestRole = (index) => (block, context) => {
   if (!role.count) {
     /* Пустая роль — сразу под портретом: место надписи не зависит от высоты соседней плитки в строке */
     lead.classList.add('role-card__lead--empty');
-    lead.append(element('p', 'role-card__none', 'Нет оценок за месяц'));
+    lead.append(statusPanel('role-card__none', { title: 'Нет оценок за месяц', quiet: true }));
     content.append(lead);
     block.setContent(content);
     return;

@@ -28,6 +28,7 @@ import { renderEmptyHeader, renderHeader } from './shell/header.js';
 import { renderSideNav } from './shell/side-nav.js';
 import { alignHeaderAmbient } from './shell/header-ambient.js';
 import { sideToggle } from './components/side-toggle.js';
+import { statusPanel } from './components/status-panel.js';
 import { mountFeedback } from './shell/feedback.js';
 import { createLabels } from './core/labels.js';
 import { SOURCE_EMPTY, loadVerbatim as loadVerbatimFile, startLoading } from './io/loader.js';
@@ -198,10 +199,7 @@ function showEmptyApp(hosts, cards, manifest) {
 
 /* Шапка тоже строится из данных, поэтому при их отсутствии несёт только диагностику */
 function showLoadError(hosts, cards, error) {
-  const notice = document.createElement('p');
-  notice.className = 'state__title';
-  notice.textContent = 'Данные не загрузились — дашборд показан без шапки';
-  hosts.header.replaceChildren(notice);
+  hosts.header.replaceChildren(statusPanel('shell-head__notice', { title: 'Данные не загрузились — дашборд показан без шапки' }));
   cards.setAll(ERROR, error.message);
 }
 
