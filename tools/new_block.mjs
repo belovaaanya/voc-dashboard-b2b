@@ -27,8 +27,11 @@ function options(argv) {
   return parsed;
 }
 
+const KEBAB = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const { id, title, host } = options(process.argv.slice(2));
-if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(id ?? '')) fail('id — латиница в kebab-case: node tools/new_block.mjs <id> [--title "…"] [--host …]');
+if (!KEBAB.test(id ?? '')) fail('id — латиница в kebab-case: node tools/new_block.mjs <id> [--title "…"] [--host …]');
+/* Название попадает в JS-строку, комментарий, Markdown-таблицу и HTML: служебные символы этих форматов не принимаются */
+if (!/^[^`'"\\|*<>{}$\n]+$/.test(title)) fail('в названии нельзя ` \' " \\ | * < > { } $ и перевод строки');
 
 const files = {
   module: `site/js/blocks/${id}.js`,
@@ -39,17 +42,38 @@ const files = {
 for (const file of Object.values(files)) if (existsSync(at(file))) fail(`${file} уже есть`);
 
 const MAIN = read('site/js/main.js');
-if (new RegExp(`\\{ id: '${id}'`).test(MAIN)) fail(`в реестре уже есть блок ${id}`);
-
 const INDEX = read('site/index.html');
+const SHELL_DOC = read('docs/ui-shell.md');
+
+const rows = [...MAIN.matchAll(/^ *\{ id: '([\w-]+)'.*?\bhost: '([\w-]+)'.*\},\n/gm)];
+if (rows.some(([, existing]) => existing === id)) fail(`в реестре уже есть блок ${id}`);
+const hosts = new Set(rows.map(([, , known]) => known));
+if (!KEBAB.test(host) || !hosts.has(host)) fail(`нет колонки ${host}; колонки реестра: ${[...hosts].join(', ')}`);
+
 /* Страница блока — та, в чьём page-view лежит колонка host; главная «voc» в реестре не пишется */
-const hostAt = INDEX.search(new RegExp(`id="${host}"`));
+const hostAt = INDEX.indexOf(`id="${host}"`);
 if (hostAt === -1) fail(`в site/index.html нет колонки id="${host}"`);
 const page = [...INDEX.slice(0, hostAt).matchAll(/data-page="([\w-]+)"/g)].at(-1)?.[1] ?? 'voc';
 
-const renderName = `render${id.split('-').map((part) => part[0].toUpperCase() + part.slice(1)).join('')}`;
+const lastStyle = [...INDEX.matchAll(/^<link rel="stylesheet" href="css\/blocks\/[\w-]+\.css">\n/gm)].at(-1);
+const lastImport = [...MAIN.matchAll(/^import .* from '\.\/blocks\/[\w-]+\.js';\n/gm)].at(-1);
+const lastRow = rows.at(-1);
+const tableStart = SHELL_DOC.indexOf('#### Блоки реестра');
+const lastDocRow = tableStart === -1 ? undefined : [...SHELL_DOC.slice(tableStart).matchAll(/^\| `[\w-]+` \| `[\w-]+` \| .*\|\n/gm)].at(-1);
+if (!lastStyle) fail('в site/index.html нет стилей блоков, некуда добавить свой');
+if (!lastImport || !lastRow || lastImport.index > lastRow.index) fail('не нашёл импорты блоков и строки BLOCKS в site/js/main.js');
+if (!lastDocRow) fail('нет таблицы «Блоки реестра» в docs/ui-shell.md');
 
-writeFileSync(at(files.module), `/* Блок «${title}» — docs/blocks-${id}.md */
+const insertAfter = (text, match, offset, line) => {
+  const end = offset + match.index + match[0].length;
+  return `${text.slice(0, end)}${line}${text.slice(end)}`;
+};
+const renderName = `render${id.split('-').map((part) => part[0].toUpperCase() + part.slice(1)).join('')}`;
+const pageField = page === 'voc' ? '' : `, page: '${page}'`;
+
+/* Всё собрано до первой записи: ошибка выше не оставляет половины блока */
+const writes = {
+  [files.module]: `/* Блок «${title}» — docs/blocks-${id}.md */
 
 import { EMPTY } from '../shell/block.js';
 import { element } from '../ui/dom.js';
@@ -66,14 +90,12 @@ export function ${renderName}(block, context) {
 
   block.setContent(element('p', '${id}__body', formatRatings(slice.length)));
 }
-`);
-
-writeFileSync(at(files.style), `.${id}__body {
+`,
+  [files.style]: `.${id}__body {
   margin: 0;
 }
-`);
-
-writeFileSync(at(files.doc), `# Блок «${title}»
+`,
+  [files.doc]: `# Блок «${title}»
 
 Отрисовка — \`site/js/blocks/${id}.js\`, стили — \`site/css/blocks/${id}.css\`,
 строка реестра \`${id}\` в \`site/js/main.js\` (колонка \`${host}\`).
@@ -89,9 +111,8 @@ writeFileSync(at(files.doc), `# Блок «${title}»
 ## Проверка
 
 \`test/${id}.test.js\`.
-`);
-
-writeFileSync(at(files.test), `import { test } from 'node:test';
+`,
+  [files.test]: `import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDocument } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
@@ -106,34 +127,15 @@ test('${id}: пустой срез — состояние EMPTY, непусто�
   ${renderName}(block, { slice: [rating({ mark: 5 })] });
   assert.deepEqual(calls, [EMPTY, '${id}__body']);
 });
-`);
-
-const lastStyle = [...INDEX.matchAll(/^<link rel="stylesheet" href="css\/blocks\/[\w-]+\.css">\n/gm)].at(-1);
-if (!lastStyle) fail('в site/index.html нет стилей блоков, некуда добавить свой');
-const styleEnd = lastStyle.index + lastStyle[0].length;
-writeFileSync(at('site/index.html'), `${INDEX.slice(0, styleEnd)}<link rel="stylesheet" href="css/blocks/${id}.css">\n${INDEX.slice(styleEnd)}`);
-
-const lastImport = [...MAIN.matchAll(/^import .* from '\.\/blocks\/[\w-]+\.js';\n/gm)].at(-1);
-const lastRow = [...MAIN.matchAll(/^ *\{ id: '[\w-]+'.*\},\n/gm)].at(-1);
-if (!lastImport || !lastRow || lastImport.index > lastRow.index) fail('не нашёл импорты блоков и строки BLOCKS в site/js/main.js');
-const importEnd = lastImport.index + lastImport[0].length;
-const rowEnd = lastRow.index + lastRow[0].length;
-const pageField = page === 'voc' ? '' : `, page: '${page}'`;
-const row = `  { id: '${id}', title: '${title.replaceAll("'", "\\'")}', host: '${host}', modifier: 'card--${id}', render: ${renderName}${pageField} },\n`;
-writeFileSync(at('site/js/main.js'), [
-  MAIN.slice(0, importEnd),
-  `import { ${renderName} } from './blocks/${id}.js';\n`,
-  MAIN.slice(importEnd, rowEnd),
-  row,
-  MAIN.slice(rowEnd),
-].join(''));
-
-const SHELL_DOC = read('docs/ui-shell.md');
-const tableStart = SHELL_DOC.indexOf('#### Блоки реестра');
-const lastDocRow = [...SHELL_DOC.slice(tableStart).matchAll(/^\| `[\w-]+` \| `[\w-]+` \| .*\|\n/gm)].at(-1);
-if (tableStart === -1 || !lastDocRow) fail('нет таблицы «Блоки реестра» в docs/ui-shell.md');
-const docRowEnd = tableStart + lastDocRow.index + lastDocRow[0].length;
-writeFileSync(at('docs/ui-shell.md'), `${SHELL_DOC.slice(0, docRowEnd)}| \`${id}\` | \`${host}\` | [blocks-${id}](blocks-${id}.md) |\n${SHELL_DOC.slice(docRowEnd)}`);
+`,
+  'site/index.html': insertAfter(INDEX, lastStyle, 0, `<link rel="stylesheet" href="css/blocks/${id}.css">\n`),
+  'site/js/main.js': insertAfter(
+    insertAfter(MAIN, lastRow, 0, `  { id: '${id}', title: '${title}', host: '${host}', modifier: 'card--${id}', render: ${renderName}${pageField} },\n`),
+    lastImport, 0, `import { ${renderName} } from './blocks/${id}.js';\n`,
+  ),
+  'docs/ui-shell.md': insertAfter(SHELL_DOC, lastDocRow, tableStart, `| \`${id}\` | \`${host}\` | [blocks-${id}](blocks-${id}.md) |\n`),
+};
+for (const [file, content] of Object.entries(writes)) writeFileSync(at(file), content);
 
 execFileSync(process.execPath, [at('tools/module_preload.mjs'), '--write'], { stdio: 'inherit' });
 
