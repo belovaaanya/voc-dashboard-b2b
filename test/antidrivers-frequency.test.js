@@ -211,7 +211,7 @@ test('главная: цвет карты только «План», перек�
   const cellLabels = (block) => block.element.querySelectorAll('.heatmap-cell').map((node) => node.getAttribute('aria-label')).join(' | ');
   const { block } = render(context(rows, { analyst: false }));
   assert.equal(group(block), undefined, 'на главной переключателя цвета нет');
-  assert.equal(block.element.querySelector('.heatmap-mode'), null, 'и подписи «Цвет:»');
+  assert.equal(block.element.querySelector('.segmented-field'), null, 'и подписи «Цвет:»');
   assert.ok(block.element.querySelector('.heatmap-legend'), 'легенда «Плана» остаётся');
   assert.deepEqual(block.element.querySelectorAll('.segmented').map((node) => node.getAttribute('aria-label')), ['Гранулярность антидрайверов', 'Разрез антидрайверов'], 'гранулярность и разрезы — на главной');
   assert.match(cellLabels(block), /плана нет/, 'ячейки — по «Плану»');

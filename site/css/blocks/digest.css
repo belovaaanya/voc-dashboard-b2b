@@ -154,12 +154,6 @@
   gap: var(--space-1);
 }
 
-/* J-156: дельта VOC — справа сверху от числа, объём и его дельта — одной строкой */
-.digest-segment__numbers .metric__figure {
-  flex-wrap: nowrap;
-  align-items: flex-start;
-}
-
 .digest-segment__numbers .metric__caption {
   flex-wrap: nowrap;
 }
@@ -574,11 +568,6 @@
 .digest-trend--fill {
   flex: 1 1 auto;
   min-height: calc(var(--space-10) * 3);
-}
-
-.role-card .metric__figure {
-  flex-wrap: nowrap;
-  align-items: flex-start;
 }
 
 /* J-165: VOC роли — 72 px */

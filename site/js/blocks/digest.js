@@ -19,7 +19,7 @@ import { MONTHS, formatBucket, monthName, formatCount, formatImpact, formatRatin
 import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
-import { DELTA_SHAPES, GROWTH, countGroupNode, countNode, figureNode, leadNode, metaRowNode, planCaptionNode, planDotNode, valueNode } from './metric-card.js';
+import { DELTA_SHAPES, GROWTH, countGroupNode, countNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
 import { valueDelta } from '../components/value-delta.js';
 
 const monthIndex = (month) => Number(month.slice(5, 7)) - 1;
@@ -123,8 +123,8 @@ export function renderDigestSummary(block, context) {
   const content = element('div', 'digest-summary');
 
   const main = element('div', 'metric digest-summary__voc');
-  main.append(figureNode(vocText(digest.voc.voc), leadNode(digest.voc.delta, { large: true }), 'metric__value--big'),
-    metaRowNode(element('span', 'metric__meta', `${vocText(digest.voc.raw)} без учёта поправки на кэшбек`), planCaptionNode(digest.voc.plan)));
+  main.append(pairNode(vocText(digest.voc.voc), leadNode(digest.voc.delta, { large: true }), 'metric__value--big', { wrap: true }),
+    metaRowNode(...(digest.voc.raw === null ? [] : [element('span', 'metric__meta', `${vocText(digest.voc.raw)} без учёта поправки на кэшбек`)]), planCaptionNode(digest.voc.plan)));
 
   /* J-176: оценки по месяцам — столбиками справа от числа, как урон стабильности, а не подписью строкой */
   const count = element('div', 'digest-summary__count');
@@ -153,7 +153,7 @@ export const digestSegment = (index) => (block, context) => {
   const content = element('div', 'digest-segment');
   const numbers = element('div', 'metric digest-segment__numbers');
   /* Анатомия карточки сегмента главной: число с дельтой, под ним «N оценок» с дельтой одним узлом (countGroupNode) */
-  numbers.append(figureNode(vocText(segment.voc), leadNode(segment.delta)),
+  numbers.append(pairNode(vocText(segment.voc), leadNode(segment.delta)),
     metaRowNode(countGroupNode(segment.count, segment.count - segment.countDelta)),
     ...(segment.raw !== null && roundVoc(segment.raw) !== roundVoc(segment.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(segment.raw)} без поправки`))] : []));
   /* J-152: тезисов у сегментов пока нет — по просьбе заказчика; вывод считается и вернётся с архивом формулировок */
@@ -179,7 +179,9 @@ function spreadNode(spread) {
     stars.append(element('span', 'visually-hidden', `${score} ${plural(score, ['звезда', 'звезды', 'звёзд'])}`));
     name.append(stars);
     const row = element('tr', count ? null : 'digest-spread__row--zero');
-    row.append(name, element('td', null, formatCount(count)), element('td', null, percent(share)));
+    const shareCell = element('td');
+    shareCell.append(share === null || share === undefined ? emptyValue() : percent(share));
+    row.append(name, element('td', null, formatCount(count)), shareCell);
     body.append(row);
   }
   table.append(thead, body);
@@ -559,7 +561,7 @@ export const digestRole = (index) => (block, context) => {
   /* J-163, J-165: VOC — крупным числом 72 px с дельтой справа; оценки — мелкой строкой под ним */
   const vocFigure = element('div', 'metric');
   const hasPrevious = role.countDelta !== null;
-  vocFigure.append(figureNode(vocText(role.voc), roleLead(role.delta, hasPrevious)),
+  vocFigure.append(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious)),
     metaRowNode(countNode(role.count), roleLead(role.countDelta, hasPrevious, { shape: DELTA_SHAPES.count, growth: GROWTH.volume })),
     ...(role.raw !== null && roundVoc(role.raw) !== roundVoc(role.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(role.raw)} без поправки`))] : []));
   lead.append(vocFigure);

@@ -154,7 +154,7 @@ test('легенда: пункты цвета и значок «i», поясн�
   const legend = () => block.element.querySelector('.heatmap-legend');
   assert.equal(legend().querySelector('.heatmap-legend__hint'), null, 'без плана пунктов и значка нет');
   assert.match(legend().querySelector('.heatmap-legend__note').textContent, /нет планового коридора/);
-  assert.equal(block.element.querySelector('.heatmap-mode__label').textContent, 'Цвет:');
+  assert.equal(block.element.querySelector('.segmented-field__caption').textContent, 'Цвет:');
   for (const [mode, text] of [['Урон', /теряет из-за элемента/], ['Влияние', /тянет средний VOC/]]) {
     selectTab(block, 'Подсветка тепловой карты', mode);
     const hint = legend().querySelector('.heatmap-legend__hint');

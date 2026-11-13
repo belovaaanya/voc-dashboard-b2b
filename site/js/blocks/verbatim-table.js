@@ -4,6 +4,7 @@ import { driverChip } from '../components/driver-chip.js';
 import { driverRows } from '../state/driver-pick.js';
 import { triggerChoices } from '../components/trigger-choices.js';
 import { tag } from '../components/tag.js';
+import { emptyValue } from '../components/empty-value.js';
 import { element, withFullLabel } from '../ui/dom.js';
 import { copyButton } from '../components/copy-button.js';
 import { detailRows } from '../state/detail-event.js';
@@ -173,11 +174,12 @@ export function tableRow(item, label, columns = COLUMNS) {
     const tagged = column.key === 'category' && item.category;
     /* Тон тега — у карточки по изменению доли; у строки его нет, поэтому нейтральный */
     if (tagged) cell.append(tag(text, 'neutral'));
+    else if (text === NONE) cell.append(emptyValue());
     else cell.textContent = text;
     if (column.key === 'segment' && item.segment) withFullLabel(cell, label('segment', item.segment));
     if (column.key === 'comment' || column.key === 'expertise') {
       cell.className = `verbatim-table__text verbatim-table__text--${column.key}`;
-      cell.title = text;
+      if (text !== NONE) cell.title = text;
     }
     if (column.key === 'comment') {
       cell.append(copyButton({

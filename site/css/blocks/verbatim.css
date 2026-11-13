@@ -599,19 +599,6 @@
   min-width: calc(var(--problem-search-width) / 2);
 }
 
-/* Подпись сортировки слева от переключателя: «Сначала частые: Проблематики / ФО» */
-.problem-order {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.problem-order__label {
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-  white-space: nowrap;
-}
-
 /* J-130: поиск по проблематике — над таблицей топа, не шире колонки названия */
 .problem-search {
   width: 100%;

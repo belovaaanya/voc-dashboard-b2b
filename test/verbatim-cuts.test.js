@@ -159,7 +159,7 @@ test('R-49, J-139 название строки — значение разре�
   const tabsOf = (label) => block.element.querySelectorAll('.segmented').find((group) => group.attributes['aria-label'] === label)
     .querySelectorAll('.segmented__tab').map((tab) => tab.dataset.label);
   assert.deepEqual(tabsOf('Сортировка топа проблем: сначала частые'), ['Проблематики', 'ФО'], 'подпись сортировки — что сортируется');
-  assert.equal(readableText(block.element.querySelector('.problem-order__label')), 'Сначала частые:');
+  assert.equal(block.element.querySelector('.segmented-field__caption').textContent, 'Сначала частые:', 'подпись видна глазу, имя для screen reader — у tablist');
   assert.ok(!tabsOf('Разрез топа проблем').includes('ФО'), 'отдельной вкладки разреза ФО нет');
 
   try {

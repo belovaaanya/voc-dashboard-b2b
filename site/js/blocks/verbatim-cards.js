@@ -164,8 +164,9 @@ export const ORDER_LABEL = 'Сначала частые:';
 const ORDER_OPTIONS = { domainProblem: ['Проблематики', 'ФО'], categoryPair: ['Категории', 'Группы'] };
 function orderTabs(block, context) {
   const [value, group] = ORDER_OPTIONS[selectedCut];
-  const control = element('div', 'problem-order');
-  control.append(element('span', 'problem-order__label', ORDER_LABEL), segmented({
+  return segmented({
+    caption: ORDER_LABEL,
+    captionTone: 'secondary',
     label: `Сортировка топа проблем: ${ORDER_LABEL.slice(0, -1).toLowerCase()}`,
     options: [
       { value: 'value', label: value, title: `${grouping().nameTitle ?? grouping().nameHead}: сначала частые, по числу жалоб` },
@@ -176,8 +177,7 @@ function orderTabs(block, context) {
       selectedOrder = next;
       rerenderInPlace(block, context);
     },
-  }));
-  return control;
+  });
 }
 
 /* J-29: ±0,1 п. п. — нейтральный тон, направление и точные доли сохраняются. */
@@ -335,7 +335,7 @@ export const PATTERN_HEAD = 'Есть ли закономерность?';
 const NO_PATTERN = new Set(['few', 'none']);
 
 function textCell(text, className = 'problem-table__text') {
-  if (text === '—') return valueCell(null, className);
+  if (text === null) return valueCell(null, className);
   const cell = element('td', className);
   const value = element('span', null, text);
   value.title = text;
@@ -394,7 +394,7 @@ function problemRow(item, { columns, selected, onSelect, base }) {
     plain: true, triangle: true, className: arrowless }));
 
   const bySegment = new Map(item.segments.map(({ code, count }) => [segmentKey(code), count]));
-  row.append(head, textCell(item.group ?? '—', 'problem-table__text problem-table__group-name'), total, share);
+  row.append(head, textCell(item.group ?? null, 'problem-table__text problem-table__group-name'), total, share);
   /*
     J-139, J-142: урон за период — в пунктах VOC со знаком минус, как у антидрайверов; доля негатива — в подсказке.
     J-129: при малом числе жалоб доля неустойчива — предупреждение в подсказке, подписи нет (J-136)
