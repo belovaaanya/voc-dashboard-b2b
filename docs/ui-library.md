@@ -1,0 +1,145 @@
+# Библиотека UI
+
+Каталог общих компонентов дашборда: что взять для задачи, где модуль и где его
+стили. Читать **перед вёрсткой любого элемента** — новый элемент сначала ищется
+здесь. Принципы стиля — [visual-style](visual-style.md), отступы, радиусы и
+роли текста — [ui-system](ui-system.md), слои — [architecture](architecture.md#слои-sitejs).
+
+## Правила
+
+1. **Есть компонент — берём его.** Своя разметка или свои стили того же
+   элемента в блоке, каркасе или странице — копия, даже если сегодня выглядит
+   так же: завтра копии разойдутся.
+2. **Нет нужного вида — расширяем компонент.** Новый вариант — флаг или
+   модификатор (`size`, `tone`, `--end`) в модуле `js/components/` и в его
+   `css/components/*.css`, а не класс блока поверх компонента.
+3. **Новый смысл — новый компонент.** Модуль в `js/components/` (слой — по
+   [architecture](architecture.md#слои-sitejs)), стили в `css/components/`, строка
+   в каталоге ниже и правило в `test/rules.test.js`, которое ловит копию.
+4. Стили компонента живут рядом с ним. Блок задаёт только место компонента в
+   своей сетке: отступ, колонку, ширину — не поверхность, рамку, шрифт и
+   состояния.
+
+Строку каталога для каждого модуля `js/components/` требует
+`test/rules.test.js`; копии, убранные при сведении, ловят его правила
+([Правила исходников](architecture.md#правила-исходников)).
+
+## Каталог
+
+### Каркас карточки
+
+| Задача | Компонент | Модуль | Стили |
+| --- | --- | --- | --- |
+| шапка карточки: заголовок, период, табы, действия, метка AI | `setHead` / `createBlock` | `js/shell/block.js` | `shell.css` `.card__*` |
+| служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` | `shell.css` `.state*` |
+| пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`), `stateText` | `js/components/status-panel.js` | `shell.css` `.state*` |
+| нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных» | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
+
+### Выбор и ввод
+
+| Задача | Компонент | Модуль | Стили |
+| --- | --- | --- | --- |
+| переключатель вариантов: табы, разрезы, гранулярность, каналы | `segmented` `sm` / `lg` (`C-03`) | `js/components/segmented.js` | `segmented.css` |
+| масштаб графика: дни, недели, месяцы | `scaleTabs` на `segmented`; ручной масштаб помнится для периода — `periodScaleMemory` (`J-182`) | `js/components/scale-tabs.js` | `segmented.css` |
+| период блока и шапки | `periodPicker` | `js/components/period-picker.js` | `shell.css` `.control-popover*` |
+| фильтр с checkbox-списком: шапка, колонка таблицы | `filterPopover` (заголовок, draft, «Сбросить» / «Применить», `J-182`) | `js/components/filter-popover.js` | `shell.css` `.control-popover*` |
+| выбор продуктов и триггеров | `triggerChoices`, `triggerGroups` | `js/components/trigger-choices.js` | `trigger-choices.css` |
+| поиск в блоке | `searchField` (имя — скрытым текстом label, без `aria-label`; placeholder — пример запроса; `J-182`) | `js/components/search-field.js` | стили поля — у блока (`J-182`) |
+| выбранная дата, событие, антидрайвер с крестиком | `focusChip`, `detailEventChip`, `driverChip`; содержимое любого чипа выбора — `chipContent(подпись, значение)` (`J-46`) | `js/components/focus-chip.js`, `detail-event-chip.js`, `driver-chip.js` | `focus-chip.css` |
+| порции списка: «Показать ещё» / «Скрыть» | `pagingButtons` (фокус на новый узел; клавиатура прокручивает к нему, указатель — нет; `J-182`) | `js/components/paging.js` | стили кнопки — у блока |
+| спрятать и вернуть боковую колонку (календарь событий, лента отзывов) | `sideToggle({ label, controls, isHidden, onToggle })`: круг со стрелкой в правом верхнем углу контейнера в обоих видах, одна стрелка поворачивается (вправо — спрятать, влево — вернуть); свёрнутая колонка — полоса у правого края с подписью под кругом; линию раздела не пересекает; зона нажатия не меньше `--space-8`, `aria-expanded`; геометрию проверяют `toggle-*` в `visual_audit` | `js/components/side-toggle.js` | `side-toggle.css` |
+| скопировать ссылку или текст | `copyButton` (текстом или иконкой, итог в live-region, `J-44`) | `js/components/copy-button.js` | `copy-button.css` |
+| кнопка-иконка действия карточки | слот `actions` шапки (`{ id, label, icon, onClick }`) | `js/shell/block.js` | `shell.css` `.card__action` |
+
+### Индикаторы
+
+Блок передаёт текст и тон, стили живут в `css/components/` (`C-04`, `C-05`;
+[ui-shell — Индикаторы](ui-shell.md#шапка-карточки)).
+
+| Задача | Компонент | Модуль | Стили |
+| --- | --- | --- | --- |
+| изменение числа | `delta` (стрелка или треугольник, тон по смыслу роста), тон вклада по знаку — `signTone` | `js/components/delta.js` | `indicators.css` `.delta` |
+| значение и его дельта в одной строке | `valueDelta(значение, delta())` | `js/components/value-delta.js` | `indicators.css` `.value-delta` |
+| статус в шапке | `statusDot` | `js/components/status-dot.js` | `indicators.css` `.status-dot` |
+| категория, тип события | `tag` | `js/components/tag.js` | `indicators.css` `.tag` |
+| состояние плана | `badge` (pill с рамкой тона) | `js/components/badge.js` | `indicators.css` `.badge` |
+| ключ серии, подсветки | `legendItem`, `legendList` | `js/components/legend.js` | `legend.css` |
+| тренд в строке или карточке | `sparkline` | `js/components/sparkline.js` | `sparkline.css` |
+| доля кругом | `sharePie` | `js/components/share-pie.js` | `share-pie.css` |
+
+### Графики, прокрутка, подсказки
+
+| Задача | Компонент | Модуль | Стили |
+| --- | --- | --- | --- |
+| таймлайн выбора периода под графиком | `chartTimeline` | `js/components/chart-timeline.js` | `dynamics.css` `.chart-timeline*` |
+| перерисовка графика по размеру сцены | `observeStage` | `js/components/stage-observer.js` | — |
+| широкая таблица или heatmap с затуханием краёв | `hScroll`, `scrollEdges` | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |
+| подсказка при наведении на строку или значение | `hoverTooltip`, `closeHoverTooltip` (стекло) | `js/components/hover-tooltip.js` | `conclusion.css` `.summary-tooltip` |
+| всплывающее окно: открыть, закрыть по Escape и клику мимо, одно за раз | `bindPopover` | `js/ui/popover.js` | `shell.css` `.control-popover*`, `.glass` |
+| иконка | `icon(name, class)` — только из `icons.js`, линией в размере `--icon-size` (`16`), крупные — `--icon-size-lg` (`22`), мелкие — `--icon-size-sm` (`12`); символы шрифта вместо иконок (стрелки, звёзды) не используются | `js/ui/icons.js` | — |
+
+### Общие классы каркаса
+
+Не модули, а классы `shell.css`, которые блок ставит, а не повторяет.
+
+| Класс | Что |
+| --- | --- |
+| `:focus-visible` (глобально) | кольцо фокуса `--focus-ring`; блок его не повторяет и не гасит |
+| `.glass` | стекло всплывающих окон и подсказок (`R-50`) |
+| `.control-popover`, `--end` | окно контрола: поверхность, заголовок, опции; `--end` — по правому краю якоря |
+| `.visually-hidden` | текст только для screen reader |
+| `.scroll-area` | полоса прокрутки |
+| `tabular-nums` (глобально) | моноширинные цифры у любой роли (`C-01`) |
+
+## Инвентаризация
+
+Сверка по всем страницам: главная, аналитик (`?page=analyst` —
+режим главной без своей разметки), VOC-дайджест, VOC ролей, «Как считается»,
+меню; десктопное приложение показывает тот же `site/`. Искались разметка и
+стили в `js/blocks/`, `js/shell/`, страницах и `css/blocks/`, которые
+повторяют компонент каталога или друг друга. Строка переходит из «Осталось
+свести» в «Сведено», когда копия убрана; повтор ловит правило из колонки
+«Правило», если копию можно узнать по шаблону.
+
+### Сведено
+
+| Копия | Где была | Стало | Правило |
+| --- | --- | --- | --- |
+| моноширинные цифры | свои `font-variant-numeric` в `distribution.css`, `metrics.css`, `verbatim.css`, `digest.css`, `sparkline.css` | глобальное правило `shell.css` | `tabular-nums-copy` |
+| кольцо фокуса | `verbatim.css` (строка «Топ проблем», лента), `insights.css` (кнопка справки), `antidrivers.css` (кнопка строки heatmap — оставлен только сдвиг внутрь) | глобальное `:focus-visible` | `focus-ring-copy`; погасить кольцо — `focus-ring-off` |
+| мёртвые стили | `.summary-note--source`, `.summary-unavailable`, `.digest-segment__note`, `.tone--muted`, `.verbatim-card__head > .tag` — классы никто не ставит | удалены | — |
+| подзаголовок дайджеста | `.digest-subhead` повторял `.digest-headline` | одно правило | — |
+
+### Осталось свести
+
+| Семейство | Копии | Как свести |
+| --- | --- | --- |
+| чип выбора | `daysChip` в `insights.js` собирает `button.focus-chip` сам; одна сборка кнопки в `focus-chip`, `detail-event-chip`, `driver-chip` | один `selectionChip` |
+| «Показать ещё» | общий класс `paging-button` в `shell.css`, вид повторён в `antidrivers.css` и `verbatim.css` | стили в `css/components/paging.css` |
+| поле поиска | `.insight-search` и `.verbatim-search__input`; во втором `:focus-visible` гасит кольцо | `css/components/search-field.css` |
+| строка с наведением | рамка, `--row-hover` и фокус повторены в `insights.css`, `conclusion.css`, `distribution.css` | общий класс каркаса |
+| служебная строка | `app-update` в `app-update.js` и `data-import.js` | общий компонент строки уведомления |
+| тихая подпись | `margin: 0`, `--color-text-tertiary`, `--type-caption` повторены в блоках и `shell.css` | общий класс текста |
+| окно контрола | `div.control-popover.glass > h2` собирают руками меню, «Как считается», справка календаря, импорт, настройки шапки, обратная связь, `filterPopover`, `periodPicker`; выравнивание `--end` повторено в `insights.css` и `shell.css` | `popoverPanel()` в `ui/popover.js`, модификатор `--end` |
+| подсказка на графике | `.chart-tooltip` и `.heatmap-tooltip`, позиционирование `--tooltip-x/y` в `dynamics.js`, `antidrivers.js`, `chart-timeline.js` | компонент подсказки сцены, стили в `components/` |
+| стили компонента в блоке | `hoverTooltip` — в `conclusion.css`, `chartTimeline` — в `dynamics.css`, `.delta--no-arrow` — в `verbatim.css` | в `css/components/` рядом с модулем |
+| ячейка heatmap | `heatPill` дайджеста копирует ячейку антидрайверов и её стили | общий компонент ячейки тона |
+| ключ легенды | `.plan-days__swatch` рисует точку сам (`C-05`) | `legendItem` |
+| значение и дельта | `figureNode` дайджеста и ролей рядом с `valueDelta` | `valueDelta` |
+| горизонтальная прокрутка | `.heatmap-scroll` = `.problem-table-scroll`; синхронизация краёв повторена в `antidrivers.js` | всё в `hScroll` |
+| нет значения | прочерк строкой в таблице детализации и ячейках дайджеста | `emptyValue` |
+| пусто в блоке | `conclusion.js`, `verbatim-table.js`, `dynamics.js`, `digest.js` (`role-card__none`), `main.js` — свой абзац вместо `statusPanel` / `setState`; пустая строка таблицы — в двух модулях прямой речи | `statusPanel`, общий хелпер строки |
+| подпись переключателя | подпись перед `segmented` в шапке, антидрайверах и «Топ проблем» | вариант `caption` у `segmented` |
+
+### Оставлено намеренно
+
+| Что | Почему не копия |
+| --- | --- |
+| группа темы (`theme.js`) | переключатель с `aria-pressed`, не табы: `segmented` — tablist |
+| ячейка heatmap и кнопки выбора строки | выбираемая ячейка таблицы, а не чип |
+| чипы видов событий календаря | фильтр-переключатель с точкой тона, а не выбор с крестиком |
+| шапки таблиц | у каждой таблицы своя роль колонок |
+| аватар роли, столбики, звёзды оценки | один потребитель на вид |
+| `title` у коротких подписей | полная подпись к коду (`D-53`) |
+| «Сбросить фильтры» в шапке и в таблице | кнопка контрола шапки и ссылка в строке счётчика: разный уровень, вид не меняется (просьба заказчика не трогать стиль) |
+| `.tone--*` календаря в `indicators.css` | палитра календаря `J-20`, `J-69`, `J-70` в области `.insights` |

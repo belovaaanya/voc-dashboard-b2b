@@ -37,6 +37,8 @@ function declaredNames(list) {
 const COUNTED_NOUN = 'оцен|звёзд|звезд|отзыв|комментари|дн(?:ей|я)(?![а-яё])|день|клиент|упоминани|жалоб|строк|проблем|событи|инцидент|операци';
 const COLOUR = /#[0-9a-fA-F]{3,8}(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/;
 const STYLE_FILES = ['site/**/*.css', 'site/*.html'];
+/* Страница архитектуры берёт только tokens.css: глобальных правил shell.css на ней нет */
+const SHELL_LESS_PAGE = 'site/architecture.html';
 
 const RULES = [
   {
@@ -113,6 +115,44 @@ const RULES = [
     allow: { 'site/css/shell.css': [1, 'стекло шапки до первого выравнивания header-ambient.js: тот же вид, перерисовка только до запуска JS'] },
     bad: '#header::before { background: var(--page-ambient), var(--header-fill); background-attachment: fixed; } .x { --ambient-attachment: fixed; }',
     good: 'body::before { position: fixed; background: var(--page-ambient), var(--color-bg); } .x { background: var(--fixed-tone); } .y { background: url(icons/fixed.svg); }',
+  },
+  {
+    id: 'tabular-nums-copy',
+    doc: 'docs/ui-library.md#общие-классы-каркаса',
+    files: STYLE_FILES,
+    except: ['site/css/shell.css', SHELL_LESS_PAGE],
+    text: 'css',
+    forbidden: /(?<![\w-])font-variant-numeric\s*:/,
+    allow: {},
+    bad: '.digest-table td { font-variant-numeric: tabular-nums; }',
+    good: '.digest-table td { font: var(--type-caption); text-align: end; }',
+  },
+  {
+    id: 'focus-ring-copy',
+    doc: 'docs/ui-library.md#общие-классы-каркаса',
+    files: STYLE_FILES,
+    except: ['site/css/shell.css', SHELL_LESS_PAGE],
+    text: 'css',
+    forbidden: /(?<![\w-])outline(?:-width)?\s*:[^;{}]*var\(--focus-ring\)/,
+    allow: {},
+    bad: '.verbatim-feed__item:focus-visible { outline: var(--focus-ring) solid var(--color-text-strong); outline-offset: 2px; }',
+    good: '.cell:focus-visible { box-shadow: 0 0 0 var(--focus-ring) var(--cell-ring); } .pick:focus-visible { outline-offset: -2px; }',
+  },
+  {
+    id: 'focus-ring-off',
+    doc: 'docs/ui-library.md#общие-классы-каркаса',
+    files: STYLE_FILES,
+    text: 'css',
+    forbidden: /:focus-visible[^{}]*\{[^}]*?(?<![\w-])outline\s*:\s*(?:none|0)(?![\w.-])/,
+    allow: {
+      'site/css/blocks/conclusion.css': [1, 'строка вывода: фокус — рамка и подложка строки, как наведение (visual-style §7)'],
+      'site/css/blocks/distribution.css': [1, 'строка распределения: фокус — рамка и подложка строки, как наведение (visual-style §7)'],
+      'site/css/blocks/insights.css': [1, 'строка календаря: фокус — рамка и подложка строки, как наведение (visual-style §7)'],
+      'site/css/blocks/dynamics.css': [2, 'точка графика и ручка таймлайна — SVG: фокус — обводка `stroke`, кольцо вокруг рамки элемента не совпадает с фигурой'],
+      'site/css/blocks/verbatim.css': [1, 'поле поиска «Топ проблем»: фокус только рамкой — сводится в общий стиль searchField (ui-library — Осталось свести)'],
+    },
+    bad: '.verbatim-search__input:focus-visible { border-color: var(--color-border-strong); outline: none; }',
+    good: '.x:focus-visible { border-color: var(--color-border-strong); } .y:hover { outline: none; } .z:focus-visible { outline-offset: 0; }',
   },
   {
     id: 'plural',
@@ -209,4 +249,30 @@ test('RULES glob: `**`, `*` и `{a,b}`', () => {
   assert.equal(globToRegExp('site/js/blocks/*.js').test('site/js/blocks/x/y.js'), false);
   assert.ok(globToRegExp('tools/**/*.{py,mjs}').test('tools/fixtures/a.mjs'));
   assert.equal(globToRegExp('tools/**/*.{py,mjs}').test('tools/a.json'), false);
+});
+
+const LIBRARY = 'docs/ui-library.md';
+/** Модули `js/components/`, названные в таблицах каталога: `js/components/x.js` или сокращённо `x.js` в той же ячейке. */
+function cataloguedComponents(markdown) {
+  const catalogue = markdown.slice(markdown.indexOf('## Каталог'), markdown.indexOf('\n## ', markdown.indexOf('## Каталог') + 1));
+  return new Set(catalogue.split('\n').filter((line) => line.startsWith('|'))
+    .flatMap((line) => line.split('|').filter((cell) => cell.includes('js/components/')))
+    .flatMap((cell) => [...cell.matchAll(/`(?:js\/components\/)?([\w-]+)\.js`/g)].map(([, name]) => name)));
+}
+const componentModules = (files) => files.filter((path) => /^site\/js\/components\/[\w-]+\.js$/.test(path)).map((path) => path.split('/').pop().replace(/\.js$/, ''));
+
+test('UI-библиотека: у каждого модуля js/components/ строка в каталоге docs/ui-library.md, в каталоге нет удалённых', () => {
+  const listed = cataloguedComponents(readRepo(LIBRARY));
+  const modules = componentModules(ALL_FILES);
+  assert.deepEqual(modules.filter((name) => !listed.has(name)), [], `модуль без строки каталога — ${LIBRARY}`);
+  assert.deepEqual([...listed].filter((name) => !modules.includes(name)), [], `строка каталога без модуля — ${LIBRARY}`);
+});
+
+test('UI-библиотека positive control: новый модуль без строки и строка без модуля ловятся', () => {
+  const doc = '## Каталог\n\n| Задача | Компонент | Модуль |\n| --- | --- | --- |\n| дельта | `delta` | `js/components/delta.js`, `badge.js` |\n| старое | `gone` | `js/components/gone.js` |\n\n## Дальше\n| x | `js/components/after.js` |\n';
+  const listed = cataloguedComponents(doc);
+  assert.deepEqual([...listed].sort(), ['badge', 'delta', 'gone']);
+  const modules = componentModules(['site/js/components/delta.js', 'site/js/components/badge.js', 'site/js/components/new-chip.js', 'site/js/components/x/y.js']);
+  assert.deepEqual(modules.filter((name) => !listed.has(name)), ['new-chip']);
+  assert.deepEqual([...listed].filter((name) => !modules.includes(name)), ['gone']);
 });

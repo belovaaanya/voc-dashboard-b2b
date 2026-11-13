@@ -170,8 +170,8 @@
 }
 
 /* Подзаголовок внутри карточки — слабее заголовка карточки (14/300): подпись 12/500 (аудит 13.11) */
-.digest-segment__note,
-.digest-headline {
+.digest-headline,
+.digest-subhead {
   margin: 0;
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
@@ -221,7 +221,6 @@
   padding: var(--space-1) 0;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
-  font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
@@ -290,13 +289,6 @@
   color: var(--color-negative);
 }
 
-/* Подзаголовок внутри карточки — слабее заголовка карточки (14/300) */
-.digest-subhead {
-  margin: 0;
-  color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-}
-
 /*
   Пилюля тепловой карты — овальный чип по числу, а не полоса во всю колонку месяца: высота 32, ширина от числа
   с полем по бокам; стоит у правого края колонки, под подписью месяца
@@ -346,7 +338,6 @@
 .digest-bars__value {
   color: var(--color-text-secondary);
   font: var(--type-caption);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -444,7 +435,6 @@
 .digest-hbars__value {
   color: var(--color-text-secondary);
   font: var(--type-caption);
-  font-variant-numeric: tabular-nums;
   text-align: end;
   white-space: nowrap;
 }
@@ -592,7 +582,6 @@
 
 .role-card__problems .role-card__number {
   padding-inline-start: var(--space-4);
-  font-variant-numeric: tabular-nums;
   text-align: end;
   white-space: nowrap;
 }

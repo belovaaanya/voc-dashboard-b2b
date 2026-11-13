@@ -99,13 +99,6 @@
 
 
 
-/* Фокус — общее кольцо каркаса, отличное от рамки выбора: выбранная строка с фокусом видна (WCAG 2.4.7) */
-.problem-table__name:focus-visible,
-.verbatim-feed__item:focus-visible {
-  outline: var(--focus-ring) solid var(--color-text-strong);
-  outline-offset: 2px;
-}
-
 
 
 /* Лента комментариев выбранной проблемы: свежие сверху, полный текст без обрезки */
@@ -549,7 +542,6 @@
 
 .problem-table__count {
   color: var(--color-text-strong);
-  font-variant-numeric: tabular-nums;
 }
 
 .problem-table__text span {

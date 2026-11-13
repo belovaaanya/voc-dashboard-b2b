@@ -381,8 +381,8 @@
   color: var(--color-text-strong);
 }
 
+/* Кольцо каркаса внутрь: кнопка строки стоит в прокрутке heatmap, внешнее кольцо срезал бы её край */
 .heatmap__row-pick:focus-visible {
-  outline: var(--focus-ring) solid var(--color-text-strong);
   outline-offset: -2px;
 }
 
