@@ -160,3 +160,28 @@ test('J-191 review: a release row without OS follows the OS filter; unrelated tr
   const keys = detectDataLoss({ rows: [...a, ...b, ...flow('В', () => 30, { segment: 'Три' })], period, channel: 'АБМ', dataEnd: '2026-05-29' }).map(({ key }) => key).sort();
   assert.ok(keys.includes('Один') && keys.includes('Два'), `разные разрезы с равными числами дня не копии: ${keys.join()}`);
 });
+
+test('J-191 an old version that first rates after a newer one is not a release; a newer version is; numbers compare per component', async () => {
+  const { compareVersions, versionParts } = await import('../site/js/core/calendar.js');
+  assert.ok(compareVersions(versionParts('16.2'), versionParts('13.15.3')) > 0);
+  assert.ok(compareVersions(versionParts('16.10'), versionParts('16.9')) > 0, 'не строкой: 10 больше 9');
+  assert.equal(compareVersions(versionParts('16.1'), versionParts('16.1.0')), 0);
+  assert.deepEqual(versionParts('16.2.0 (1234)'), [16, 2, 0], 'суффикс сборки не мешает');
+  assert.equal(versionParts('beta'), null);
+  const many = (date, os, version) => Array.from({ length: 5 }, () => rating({ appeal_date: date, device_os: os, app_version: version }));
+  const rows = [
+    ...many('2026-04-01', 'ios', '16.1'),
+    ...many('2026-04-01', 'and', '16.0'),
+    rating({ appeal_date: '2026-04-20', device_os: 'ios', app_version: '99.0' }),
+    rating({ appeal_date: '2026-05-09', device_os: 'ios', app_version: '13.15.3' }),
+    rating({ appeal_date: '2026-05-06', device_os: 'and', app_version: '13.13.5' }),
+    rating({ appeal_date: '2026-05-12', device_os: 'ios', app_version: '16.2' }),
+    rating({ appeal_date: '2026-05-14', device_os: 'and', app_version: '16.0.1' }),
+    rating({ appeal_date: '2026-05-15', device_os: 'and', app_version: 'beta' }),
+  ];
+  const events = detectReleases({ allRows: rows, reference: {}, period, channel: 'АБМ', dataEnd: '2026-05-29' });
+  assert.deepEqual(events.map(({ key }) => key).sort(), ['Android 16.0.1', 'iOS 16.2'],
+    'iOS 13.15.3 и Android 13.13.5 — старые сборки после 16.x; «beta» не сравнить; одна оценка «99.0» не прячет iOS 16.2');
+  const withRow = detectReleases({ allRows: rows, reference: { rollouts: [{ channel: 'АБМ', date: '2026-05-08', app_version: '13.15.3', os: 'iOS' }] }, period, channel: 'АБМ', dataEnd: '2026-05-29' });
+  assert.ok(withRow.some(({ key, releaseDate }) => key === 'iOS 13.15.3' && releaseDate === '2026-05-08'), 'строка релиза в листе — релиз при любом номере');
+});
