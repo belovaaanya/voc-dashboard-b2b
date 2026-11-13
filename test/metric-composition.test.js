@@ -26,7 +26,7 @@ test('J-14 segment ring follows channel plan even when trend is opposite; filter
       select: () => ({ rows: ratingsWithMarks(marks), previous: ratingsWithMarks(before) }), setState() {} });
     return note;
   };
-  assert.ok(classes(render([4], [5])).includes('tone--neutral'), 'VOC падает, но в плане — бейдж нейтральный');
+  assert.ok(classes(render([4], [5])).includes('tone--muted'), 'VOC падает, но в плане — бейдж нейтральный, вторым серым текста');
   assert.ok(classes(render([3], [1])).includes('tone--negative'), 'VOC растёт, но ниже плана');
   assert.ok(classes(render([5], [])).includes('tone--positive'), 'выше плана без сравнения');
   assert.equal(render([4], [3], {}), null, 'нет плана — нет выдуманного статуса');
@@ -43,6 +43,13 @@ test('слот дельты без сравнения пуст и скрыт о�
   assert.equal(shown.attributes['aria-hidden'], undefined);
 });
 
+function renderSegmentNodes(rows, previous) {
+  let content = null;
+  const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+  vocSegment(0)(block, { segments: ['КИБ'], state: { filters: {} }, label: (key, code) => code, select: () => ({ rows, previous }), setState() {} });
+  return [...content.children];
+}
+
 function renderSegment(rows, previous) {
   let content = null;
   const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
@@ -55,8 +62,12 @@ function renderSegment(rows, previous) {
 test('J-65 малая выборка: число с дельтой, под ним объём и пометка одной подписью', () => {
   assert.deepEqual(renderSegment(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5])), [
     ['metric__figure', 'metric__value', 'metric__lead'],
-    ['metric__caption', 'metric__meta', 'metric__count-delta', 'metric__warning'],
-  ], 'дельта объёма — сразу после «N оценок»');
+    ['metric__caption', 'metric__meta', 'metric__warning'],
+  ], '«N оценок» с дельтой — один узел подписи');
+  const [, caption] = renderSegmentNodes(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5]));
+  const count = caption.children[0];
+  assert.ok(classes(count).includes('metric__count'), 'узел объёма неразрывный');
+  assert.ok(classes([...count.children].at(-1)).includes("metric__count-delta") && classes([...count.children].at(-1)).includes("tone--muted"), 'рост объёма — вторым серым, дельта внутри узла');
 });
 
 test('J-65 без предыдущего периода слот дельты рядом с числом остаётся пустым (B-07)', () => {
