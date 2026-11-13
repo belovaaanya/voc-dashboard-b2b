@@ -7,7 +7,6 @@
 .chart-timeline__stage { position: relative; height: 64px; min-width: 0; }
 /* J-57: подсказка дат шкалы — над шкалой у курсора, одной строкой */
 .chart-timeline__tip { white-space: nowrap; }
-.chart-timeline__tip[hidden] { display: none; }
 .chart-timeline__svg { display: block; cursor: crosshair; touch-action: none; user-select: none; }
 .chart-timeline__preview { fill: none; stroke: var(--color-text-tertiary); stroke-width: 1; pointer-events: none; }
 .chart-timeline__window { fill: var(--row-selected); stroke: var(--color-border-strong); cursor: grab; }

@@ -591,7 +591,8 @@ function renderChart(block, context, scale, plan) {
   const chart = element('div', modeOf(context) === MODE_DAMAGE ? 'chart chart--damage' : 'chart');
   chart.append(chartLegend(context, model));
   const stage = element('div', 'chart-stage');
-  const tooltip = chartTooltip();
+  /* Урон с пятёрками и подсказку клика знает только подсказка: диктор читает её, а не одно имя точки */
+  const tooltip = chartTooltip({ spoken: true });
   stage.append(tooltip);
   if (context.slice.length) chart.append(stage);
   else chart.append(stateText('detail', 'Нет оценок за выбранный период графика. Выберите другой период на таймлайне.'));

@@ -22,6 +22,7 @@ test('CT-1 скрыта, вне имени для диктора, на стек�
   assert.equal(tip.getAttribute('aria-hidden'), 'true');
   assert.deepEqual(tip.attributes.class.split(' '), ['chart-tooltip', 'glass', 'chart-timeline__tip']);
   assert.match(chartTooltip({ centered: true }).attributes.class, /chart-tooltip--centered/);
+  assert.equal(chartTooltip({ spoken: true }).getAttribute('aria-hidden'), null, 'подсказку с фактами вне имени точки диктор читает');
 });
 
 test('CT-2 сбоку от точки: место по x и y, без места справа — влево, с местом — обратно', () => {

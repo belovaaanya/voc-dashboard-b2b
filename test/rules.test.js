@@ -39,8 +39,14 @@ const COLOUR = /#[0-9a-fA-F]{3,8}(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|ok
 const STYLE_FILES = ['site/**/*.css', 'site/*.html'];
 /* Страница архитектуры берёт только tokens.css: глобальных цифр и кольца shell.css на ней нет, свои — не копия */
 const SHELL_LESS_PAGE = 'site/architecture.html';
-/* Корни классов компонентов из css/components/: правило с таким корнем в стилях блока — копия или перекрытие компонента */
-const COMPONENT_CLASSES = 'summary-tooltip|chart-tooltip|chart-timeline|heatmap-cell|delta|value-delta|value-empty|focus-chip|paging-button|search-field|hover-row|notice-bar|segmented|legend-item|legend-list|sparkline|sparkline-labels|share-pie|copy-button|trigger-choices|badge|tag|status-dot|tone|tone-pill|side-toggle|h-scroll';
+/* Класс блока, который стиль компонента только находит (`.insights .tone--…`) или ставит контейнеру блока (`side-toggle-host`) */
+const COMPONENT_HOSTS = new Set(['insights', 'verbatim-table', 'group-row', 'side-toggle-host']);
+/* Корни компонентов — первый класс правил css/components/: правило блока с таким корнем — копия или перекрытие компонента */
+const COMPONENT_CLASSES = [...new Set(repoFiles('site/css/components').filter((path) => path.endsWith('.css'))
+  .flatMap((path) => [...cssOnly(readRepo(path)).matchAll(/(?:^|[{},])\s*\.([a-z][\w-]*)/g)].map(([, name]) => name.split(/__|--/)[0])))]
+  .filter((root) => !COMPONENT_HOSTS.has(root))
+  .sort((a, b) => b.length - a.length)
+  .join('|');
 
 const RULES = [
   {
@@ -252,9 +258,9 @@ const RULES = [
     doc: 'docs/ui-library.md#правила',
     files: ['site/css/blocks/*.css'],
     text: 'css',
-    forbidden: new RegExp(`(?:^|[,{}])\\s*\\.(?:${COMPONENT_CLASSES})(?:(?:__|--)[\\w-]+)?(?![\\w-])[^{};]*\\{`, 'm'),
+    forbidden: new RegExp(`(?:^|[,{}])\\s*(?:(?:[a-z][\\w-]*|:(?:is|where)\\()(?:\\[[^\\]]*\\])?\\s*[>+~]?\\s*)*\\.(?:${COMPONENT_CLASSES})(?:(?:__|--)[\\w-]+)?(?![\\w-])[^{};]*\\{`, 'm'),
     allow: {},
-    bad: '.summary-tooltip__title { font: var(--type-caption-strong); } .delta--no-arrow .delta__arrow { visibility: hidden; } .x {} .chart-timeline__handle:focus-visible { stroke-width: 2; }',
+    bad: '.summary-tooltip__title { font: var(--type-caption-strong); } .delta--no-arrow .delta__arrow { visibility: hidden; } .x {} .chart-timeline__handle:focus-visible { stroke-width: 2; } td .heatmap-cell { background: red; } button.heatmap-cell { border: 0; } :is(.badge) { color: red; }',
     good: '.verbatim-problems > .side-toggle { flex: none; } .conversion__step > .value-empty { color: inherit; } .side-toggle-host--collapsed.verbatim-problems { gap: 0; }',
   },
   {

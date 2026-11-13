@@ -80,7 +80,7 @@
 | Задача | Компонент | Модуль | Стили |
 | --- | --- | --- | --- |
 | таймлайн выбора периода под графиком | `chartTimeline` | `js/components/chart-timeline.js` | `chart-timeline.css` |
-| подсказка на графике: у точки сбоку, а без места справа — слева; над ячейкой по центру, у края — прижата | `chartTooltip({ centered })`, `showChartTooltip(tip, { x, y, content })`; строки — `chart-tooltip__value`, `__hint`, `__title` | `js/components/chart-tooltip.js` | `chart-tooltip.css` |
+| подсказка на графике: у точки сбоку, а без места справа — слева; над ячейкой по центру, у края — прижата | `chartTooltip({ centered, spoken })` — `spoken: true`, если в подсказке есть то, чего нет в имени метки, `showChartTooltip(tip, { x, y, content })`; строки — `chart-tooltip__value`, `__hint`, `__title` | `js/components/chart-tooltip.js` | `chart-tooltip.css` |
 | перерисовка графика по размеру сцены | `observeStage` | `js/components/stage-observer.js` | — |
 | широкая таблица или heatmap с затуханием краёв | `hScroll`, `scrollEdges` | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |
 | подсказка при наведении на строку или значение | `hoverTooltip`, `closeHoverTooltip` (стекло) | `js/components/hover-tooltip.js` | `hover-tooltip.css` |
@@ -126,7 +126,7 @@
 | «Показать ещё» / «Скрыть» | вид кнопки повторён в `antidrivers.css` (`.heatmap-more`) и `verbatim.css` (`.verbatim-detail__more`), высота — отдельным правилом в `shell.css` | `paging.css` | `paging-label-copy`, `paging-style-copy` |
 | подсказка на графике | `.chart-tooltip` (`dynamics.css`) и `.heatmap-tooltip` (`antidrivers.css`) — одно окно двумя копиями; `--tooltip-x/y` и отражение влево ставили `dynamics.js`, `antidrivers.js`, `chart-timeline.js` каждый сам; подсказка таймлайна у правого края уходила за сцену | `chartTooltip`, `chart-tooltip.css`; подсказка таймлайна отражается влево, как у графика | `chart-tooltip-copy`, `chart-tooltip-style-copy` |
 | окно контрола | `div.control-popover.glass > h2` собирали руками справка календаря, «Как считается», импорт, настройки шапки, `filterPopover`, `periodPicker`; выравнивание правым краем повторено в `insights.css` и `shell.css` | `popoverPanel`, модификатор `--end` | `popover-panel-copy` |
-| ячейка тепловой карты | кнопку ячейки антидрайверов, `heatPill` дайджеста и шаг «Топ проблем» каждый собирал сам: классы `heatmap-cell tone-pill`, тон и `--heat-strength`; стили лежали в `antidrivers.css`, указатель-рука стоял и на пилюлях, которые не нажимаются | `heatCell`, `heat-cell.css`; рука — только у кнопки | `heat-cell-copy`, `component-style-in-block` |
+| ячейка тепловой карты | кнопку ячейки антидрайверов, `heatPill` дайджеста и шаг «Топ проблем» каждый собирал сам: классы `heatmap-cell tone-pill`, тон и `--heat-strength`; стили лежали в `antidrivers.css`, указатель-рука стоял и на пилюлях, которые не нажимаются | `heatCell`, `heat-cell.css`; рука и обводка при наведении — только у выбираемой ячейки-кнопки | `heat-cell-copy`, `component-style-in-block` |
 | стили компонента в блоке | `hoverTooltip` — в `conclusion.css`, `chartTimeline` — в `dynamics.css`, `.delta--no-arrow` — в `verbatim.css` | `hover-tooltip.css`, `chart-timeline.css`, `indicators.css` | `component-style-in-block` |
 
 ### Осталось свести

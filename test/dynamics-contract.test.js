@@ -68,6 +68,7 @@ test('DYN-9 points SHOULD expose hover and keyboard tooltip interactions', () =>
   assert.match(DYNAMICS, /focus/);
   assert.match(DYNAMICS, /aria-label/);
   assert.match(DYNAMICS, /chart-tooltip/);
+  assert.match(DYNAMICS, /chartTooltip\(\{ spoken: true \}\)/, 'урон с пятёрками есть только в подсказке — диктор её читает');
   assert.match(DYNAMICS, /chart-point-label/);
 });
 
