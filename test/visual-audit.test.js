@@ -46,6 +46,7 @@ function cleanPage(overrides = {}) {
     hover: { index: 3, over: { crosshair: false, tooltip: true, hovered: 3 }, away: { crosshair: false, tooltip: false, hovered: -1 } },
     textStyles: [],
     toggles: [cleanToggle('rail-main'), cleanToggle()],
+    boardTop: { board: 40, menu: 40 },
     ...overrides,
   };
 }
@@ -78,6 +79,8 @@ test('перекрытие и выход за контейнер считают�
 test('каждая проверка ловит свой дефект', () => {
   const chart = cleanPage().charts[0];
   const cases = [
+    /* Состояние до правки: строка действий с одной ссылкой опускала панель на 56 px ниже меню */
+    ['board-top', { boardTop: { board: 96, menu: 40 } }],
     ['axis-overlap', { charts: [{ ...chart, yLabels: [{ text: '2,95', rect: rect(0, 10, 20, 10) }, { text: '3,00', rect: rect(0, 14, 20, 10) }] }] }],
     ['axis-clipped', { charts: [{ ...chart, axisLabels: [{ text: '5,00', rect: rect(0, -4, 20, 10) }] }] }],
     ['marker-clipped', { charts: [{ ...chart, markers: [{ cx: 0, cy: 90, r: 4, stroke: 2, label: '01.05.26', rect: rect(36, 90, 8, 8) }] }] }],
@@ -224,7 +227,7 @@ test('B-18 без кнопок боковых колонок страница с
 });
 
 /* B-19: запись действия без мигания — без находок; каждый вид мигания — своя находка */
-const quiet = { name: 'calendar-event', skeleton: [], dimmed: [], minOpacity: 1, recreated: [], shift: 0 };
+const quiet = { name: 'calendar-event', skeleton: [], dimmed: [], minOpacity: 1, recreated: [], shift: 0, boardShift: 0 };
 
 test('B-19 действие без скелета, приглушения, пересоздания и сдвига — без находок', () => {
   assert.deepEqual(updateFindings(quiet), []);
@@ -238,6 +241,10 @@ test('B-19 каждый вид мигания — своя находка', () =
   assert.deepEqual(checks({ dimmed: ['Главный вывод'], minOpacity: 0.5 }), ['update-dim:Главный вывод']);
   assert.deepEqual(checks({ recreated: ['VOC СБ'] }), ['update-recreated:VOC СБ']);
   assert.deepEqual(checks({ shift: 132 }), ['update-scroll:calendar-event']);
+  /* Состояние до правки: на странице ролей строка действий пустела и панель поднималась на 8 px */
+  assert.deepEqual(checks({ boardShift: 8 }), ['board-shift:calendar-event']);
+  assert.deepEqual(checks({ boardShift: 0.4 }), [], 'округление раскладки — не сдвиг');
+  assert.deepEqual(checks({ boardShift: null }), ['missing:calendar-event'], 'без панели сдвиг не меряется — не чистый отчёт');
   assert.deepEqual(checks({ missing: '.insight-row' }), ['missing:calendar-event'], 'пропавший контрол не даёт чистый отчёт');
 });
 

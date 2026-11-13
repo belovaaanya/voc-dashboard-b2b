@@ -391,7 +391,11 @@ function collect() {
   const errors = [...document.querySelectorAll('.state--error')].map(blockOf);
   const summaryBody = document.querySelector('.card--summary .card__body');
   const summaryOverflow = summaryBody ? summaryBody.scrollHeight - summaryBody.clientHeight : 0;
-  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, boundedRows, summaryOverflow, textStyles };
+  const surface = document.querySelector('.workspace > .page');
+  /* Липкое меню едет с прокруткой: его место без прокрутки — верх .app, панель начинается там же */
+  const shell = document.querySelector('.app');
+  const boardTop = surface && shell ? { board: surface.getBoundingClientRect().top + scrollY, menu: shell.getBoundingClientRect().top + scrollY } : null;
+  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, boundedRows, summaryOverflow, textStyles, boardTop };
 }
 
 async function auditState(browser, origin, state, width, out) {
@@ -500,9 +504,14 @@ const UPDATE_RECORDER = `(() => {
   const shown = (node) => [...node.childNodes].map((child) => (child.nodeType === 3 ? child.textContent : child.closest('.visually-hidden, .card__help') ? '' : shown(child))).join('');
   const name = (card) => { const title = card.querySelector(':scope > .card__head .card__title'); return (title && shown(title).trim().replace(/\\s+/g, ' ').slice(0, 40)) || card.className; };
   const bodyOf = (card) => card.querySelector(':scope > .card__body');
+  /* Панель рабочей области — в координатах документа: действие и смена страницы её не двигают */
+  const board = () => {
+    const rect = document.querySelector('.workspace > .page')?.getBoundingClientRect();
+    return rect ? { left: rect.left + scrollX, top: rect.top + scrollY } : null;
+  };
   window.__update = {
     start(keeps, anchor) {
-      const run = { skeleton: new Set(), dimmed: new Set(), minOpacity: 1, stopped: false, anchor, anchorTop: anchor?.getBoundingClientRect().top ?? null };
+      const run = { skeleton: new Set(), dimmed: new Set(), minOpacity: 1, stopped: false, anchor, anchorTop: anchor?.getBoundingClientRect().top ?? null, board: board() };
       run.before = new Map(cards().filter((card) => keeps.some((modifier) => card.classList.contains(modifier))).map((card) => [card, bodyOf(card).firstElementChild]));
       const frame = () => {
         if (run.stopped) return;
@@ -526,7 +535,9 @@ const UPDATE_RECORDER = `(() => {
       run.stopped = true;
       const recreated = [...run.before].filter(([card, first]) => bodyOf(card).firstElementChild !== first).map(([card]) => name(card));
       const shift = run.anchor?.isConnected && run.anchorTop !== null ? run.anchor.getBoundingClientRect().top - run.anchorTop : null;
-      return { skeleton: [...run.skeleton], dimmed: [...run.dimmed], minOpacity: Math.round(run.minOpacity * 100) / 100, recreated, shift };
+      const after = board();
+      const boardShift = run.board && after ? Math.max(Math.abs(after.left - run.board.left), Math.abs(after.top - run.board.top)) : null;
+      return { skeleton: [...run.skeleton], dimmed: [...run.dimmed], minOpacity: Math.round(run.minOpacity * 100) / 100, recreated, shift, boardShift };
     },
   };
   return true;
