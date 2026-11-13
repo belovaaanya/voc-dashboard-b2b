@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  equalDaysPeriod,
   PRESETS,
   resolvePreset,
   previousPeriod,
@@ -178,4 +179,21 @@ test('resolvePreset WHEN the day does not exist in that month SHOULD throw inste
 
 test('customPeriod WHEN the range is reversed SHOULD throw instead of producing negative days', () => {
   assert.throws(() => customPeriod('2026-05-10', '2026-05-01'), /2026-05-10/);
+});
+
+test('равное число дней: неполный период — те же дни прошлого от его начала, не дальше его конца', () => {
+  const month = (from, to, complete) => ({ preset: 'month', from, to, complete });
+  assert.deepEqual(equalDaysPeriod(month('2026-11-01', '2026-11-09', false), month('2026-10-01', '2026-10-31', true)),
+    month('2026-10-01', '2026-10-09', true), '01.11–09.11 → 01.10–09.10');
+  assert.deepEqual(equalDaysPeriod(month('2026-03-01', '2026-03-30', false), month('2026-02-01', '2026-02-28', true)).to, '2026-02-28', '30 дней марта — весь февраль');
+  assert.deepEqual(equalDaysPeriod(month('2026-03-01', '2026-03-31', true), month('2026-02-01', '2026-02-28', true)).to, '2026-02-28', 'полный месяц — с прошлым целиком');
+  assert.equal(equalDaysPeriod(month('2026-05-01', '2026-05-31', true), month('2026-04-01', '2026-04-30', true)).to, '2026-04-30');
+  const quarter = { preset: 'quarter', from: '2026-10-01', to: '2026-11-09', complete: false };
+  assert.deepEqual(equalDaysPeriod(quarter, { preset: 'quarter', from: '2026-07-01', to: '2026-09-30', complete: true }).to, '2026-08-09', 'квартал: 40 дней → 01.07–09.08');
+  const custom = { preset: 'custom', from: '2026-05-10', to: '2026-05-19', complete: true };
+  const before = { preset: 'custom', from: '2026-04-30', to: '2026-05-09', complete: true };
+  assert.deepEqual(equalDaysPeriod(custom, before), before, 'произвольный диапазон — прошлый той же длины целиком');
+  assert.equal(equalDaysPeriod(month('2026-11-01', '2026-11-09', false), month('2026-10-01', '2026-10-31', true), '2026-10-02'), null, 'окно раньше начала выгрузки — сравнения нет');
+  assert.ok(equalDaysPeriod(month('2026-11-01', '2026-11-09', false), month('2026-10-01', '2026-10-31', true), '2026-10-01'), 'positive control: начало выгрузки в первый день окна');
+  assert.equal(equalDaysPeriod(month('2026-11-01', '2026-11-09', false), null), null);
 });

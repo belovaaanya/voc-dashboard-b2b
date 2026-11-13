@@ -91,6 +91,37 @@ export function snapshotCards(bodies = document.querySelectorAll(CARD_BODIES), o
 export const changedCards = (bodies, before, active) =>
   [...bodies].filter((body) => before.html.get(body) !== body.innerHTML && body !== before.acted && !body.contains(active));
 
+/*
+  Управление блока при перестройке стоит на месте: переключатели, поиск, кнопки, `data-steady`. Данные с кликабельными
+  строками (таблица, график, список, полоса со своей прокруткой) проявляются целиком — их кнопки и есть данные
+*/
+const CONTROL_TAGS = new Set(['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']);
+const CONTROL_ROLES = new Set(['switch', 'button']);
+const DATA_TAGS = new Set(['TABLE', 'svg', 'SVG', 'UL', 'OL']);
+
+const isControl = (node) => CONTROL_TAGS.has(node.tagName) || CONTROL_ROLES.has(node.getAttribute?.('role'))
+  || node.hasAttribute?.('data-steady') || node.classList?.contains('segmented');
+const isData = (node) => DATA_TAGS.has(node.tagName) || node.classList?.contains('scroll-area');
+const holdsControl = (node) => [...(node.children ?? [])].some((child) => isControl(child) || (!isData(child) && holdsControl(child)));
+
+/** Что проявлять в перестроенной карточке: данные — да, управление — нет; в узел с управлением заходим глубже. */
+export function dataNodes(body) {
+  const nodes = [];
+  const walk = (node) => {
+    for (const child of node.children ?? []) {
+      if (isControl(child)) continue;
+      if (!isData(child) && holdsControl(child)) walk(child);
+      else nodes.push(child);
+    }
+  };
+  walk(body);
+  return nodes;
+}
+
+/*
+  После смены фильтра, канала или клика по дате проявляются данные изменившихся карточек, а не тела целиком:
+  иначе вместе с данными мигали бы фильтры и переключатели блоков, которые пользователь не трогал
+*/
 export function revealDashboard(before, bodies = document.querySelectorAll(CARD_BODIES)) {
-  reveal(changedCards(bodies, before, document.activeElement), DASHBOARD_FROM);
+  reveal(changedCards(bodies, before, document.activeElement).flatMap(dataNodes), DASHBOARD_FROM);
 }
