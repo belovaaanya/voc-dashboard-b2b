@@ -182,7 +182,6 @@
   cursor: pointer;
 }
 
-
 /* J-60: выбранным остаётся только событие, переданное в детализацию; дни выбранной даты не обводятся, строку подсвечивает наведение */
 .insight-row[aria-pressed='true'] {
   border-color: var(--color-text-tertiary);

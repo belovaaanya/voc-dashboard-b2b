@@ -37,6 +37,8 @@ function declaredNames(list) {
 const COUNTED_NOUN = 'оцен|звёзд|звезд|отзыв|комментари|дн(?:ей|я)(?![а-яё])|день|клиент|упоминани|жалоб|строк|проблем|событи|инцидент|операци';
 const COLOUR = /#[0-9a-fA-F]{3,8}(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/;
 const STYLE_FILES = ['site/**/*.css', 'site/*.html'];
+/* Страница архитектуры берёт только tokens.css: глобальных цифр и кольца shell.css на ней нет, свои — не копия */
+const SHELL_LESS_PAGE = 'site/architecture.html';
 
 const RULES = [
   {
@@ -118,7 +120,7 @@ const RULES = [
     id: 'tabular-nums-copy',
     doc: 'docs/ui-library.md#общие-классы-каркаса',
     files: STYLE_FILES,
-    except: ['site/css/shell.css'],
+    except: ['site/css/shell.css', SHELL_LESS_PAGE],
     text: 'css',
     forbidden: /(?<![\w-])font-variant-numeric\s*:|(?<![\w-])font-variant\s*:[^;{}]*tabular-nums|(?<![\w-])font-feature-settings\s*:[^;{}]*tnum/,
     allow: {},
@@ -139,7 +141,7 @@ const RULES = [
     id: 'focus-ring-copy',
     doc: 'docs/ui-library.md#общие-классы-каркаса',
     files: STYLE_FILES,
-    except: ['site/css/shell.css'],
+    except: ['site/css/shell.css', SHELL_LESS_PAGE],
     text: 'css',
     forbidden: /(?<![\w-])outline(?:-width|-style)?\s*:(?!\s*(?:none|0(?:px)?)\s*(?:!important\s*)?(?:;|}|$))/,
     allow: {},
@@ -165,9 +167,9 @@ const RULES = [
     files: ['site/js/**/*.js'],
     except: ['site/js/components/focus-chip.js'],
     text: 'code',
-    forbidden: /['"`]focus-chip(?:__[\w-]+)?['"`\s]/,
+    forbidden: /['"`]focus-chip(?:(?:__|--)[\w-]+)?['"`\s]/,
     allow: {},
-    bad: "const reset = element('button', 'focus-chip'); reset.append(element('span', 'focus-chip__value', n));",
+    bad: "const reset = element('button', 'focus-chip'); reset.append(element('span', 'focus-chip__value', n)); element('button', 'focus-chip--compact');",
     good: "return selectionChip({ caption: 'Дни', value: formatCount(n), label, title, onClear });",
   },
   {
@@ -187,10 +189,10 @@ const RULES = [
     files: STYLE_FILES,
     except: ['site/css/components/search-field.css'],
     text: 'css',
-    forbidden: /::placeholder|\[type=['"]?search/,
+    forbidden: /search[\w-]*::placeholder|\[type=['"]?search/,
     allow: {},
     bad: '.digest-search__input::placeholder { color: var(--color-text-tertiary); } input[type="search"] { height: 29px; }',
-    good: '.digest-search { width: min(394px, 40%); } .placeholder { color: var(--color-text-tertiary); }',
+    good: '.digest-search { width: min(394px, 40%); } .feedback__text::placeholder { color: var(--color-text-tertiary); }',
   },
   {
     id: 'row-hover-copy',
@@ -212,7 +214,7 @@ const RULES = [
     files: ['site/js/**/*.js'],
     except: ['site/js/components/notice-bar.js'],
     text: 'code',
-    forbidden: /['"`]notice-bar(?:__[\w-]+)?['"`\s]|['"`]app-update__[\w-]+|element\(\s*['"`]\w+['"`]\s*,\s*['"`]app-update['"`]/,
+    forbidden: /['"`]notice-bar(?:(?:__|--)[\w-]+)?['"`\s]|['"`]app-update__[\w-]+|element\(\s*['"`]\w+['"`]\s*,\s*['"`]app-update['"`]/,
     allow: {},
     bad: "const item = element('div', 'app-update'); item.append(element('span', 'notice-bar__text'));",
     good: "const { item, text, button } = noticeBar({ action: 'data-notice' }); install.dataset.action = 'app-update';",
@@ -223,10 +225,10 @@ const RULES = [
     files: ['site/js/**/*.js'],
     except: ['site/js/components/paging.js'],
     text: 'code',
-    forbidden: /['"`](?:Показать ещё|Скрыть)['"`]/,
+    forbidden: /['"`]Показать ещё['"`]/,
     allow: {},
-    bad: "const more = element('button', 'heatmap-more', 'Показать ещё'); const hide = element('button', 'x', 'Скрыть');",
-    good: "buttons.append(...pagingButtons({ shown, total, page, moreClass: 'heatmap-more', moreLabel: `Показать ещё ${unit}`, onMore }));",
+    bad: "const more = element('button', 'heatmap-more', 'Показать ещё');",
+    good: "buttons.append(...pagingButtons({ shown, total, page, moreClass: 'heatmap-more', moreLabel: `Показать ещё ${unit}`, onMore })); element('button', 'x', 'Скрыть');",
   },
   {
     id: 'paging-style-copy',
