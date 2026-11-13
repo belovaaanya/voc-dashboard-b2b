@@ -7,6 +7,8 @@
 import { milliseconds, motionAllowed } from '../ui/motion.js';
 
 export const NAV_MOTION = 'navMotion';
+/* Конец перехода: панель встала без смены размера (сворачивание) — кто мерит её место, мерит заново */
+export const NAV_MOTION_END = 'navmotionend';
 let running = null;
 
 function tokens() {
@@ -26,6 +28,7 @@ function finish() {
   running = null;
   delete document.documentElement.dataset[NAV_MOTION];
   for (const animation of animations) animation.cancel();
+  globalThis.dispatchEvent?.(new Event(NAV_MOTION_END));
 }
 
 /** Меняет состояние меню (`apply`) и проводит переход от текущей видимой ширины меню к итоговой. */

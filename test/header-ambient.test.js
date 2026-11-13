@@ -72,3 +72,13 @@ test('полоса шапки — только у прилипшей шапки:
   const shell = (await import('node:fs')).readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
   assert.match(shell, /#header\[data-stuck\]::before \{\s*opacity: 1;/);
 });
+
+test('конец перехода меню мерит место шапки заново: снятый transform не меняет размер', () => {
+  const page = fakePage();
+  alignHeaderAmbient(page.header, page.win);
+  page.writes.length = 0;
+  page.box.left = 280;
+  assert.ok(page.listeners.navmotionend, 'positive control: шапка слушает конец перехода');
+  page.listeners.navmotionend.listener();
+  assert.deepEqual(page.writes, [['--ambient-position', '1120px -28px']]);
+});

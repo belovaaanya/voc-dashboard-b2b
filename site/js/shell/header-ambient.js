@@ -1,5 +1,7 @@
 /* R-50: пятна стекла шапки совпадают с подсветкой страницы без background-attachment: fixed (ui-shell — Стекло) */
 
+import { NAV_MOTION_END } from './nav-motion.js';
+
 export function ambientOffset({ windowWidth, windowHeight, headerLeft, headerTop, glassInset }) {
   return {
     '--ambient-attachment': 'scroll',
@@ -34,6 +36,8 @@ export function alignHeaderAmbient(header, win = globalThis) {
   };
   win.addEventListener('scroll', write, { passive: true });
   win.addEventListener('resize', measure);
+  /* Сворачивание меню ставит панель на место снятием transform, без смены размера: ResizeObserver этого не видит */
+  win.addEventListener(NAV_MOTION_END, measure);
   /* Сворачивание меню сдвигает шапку без смены размера окна: меняется ширина страницы или, уже --content-min, body; полоса прокрутки меняет html */
   const observer = new win.ResizeObserver(measure);
   observer.observe(header);

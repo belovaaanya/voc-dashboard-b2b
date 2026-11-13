@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs';
 
 const root = { dataset: {} };
 globalThis.document = { documentElement: root };
+const ends = [];
+globalThis.dispatchEvent = (event) => ends.push(event.type);
 const TOKENS = { '--nav-width': '232px', '--nav-width-collapsed': '64px', '--motion-base': '220ms', '--ease-standard': 'ease' };
 globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => TOKENS[name] ?? '' });
 let reduce = false;
@@ -50,6 +52,7 @@ test('раскрытие: меню растёт по ширине, панель 
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal('navMotion' in root.dataset, false, 'конец перехода ставит итоговую колонку');
   assert.ok(nav.runs[0].cancelled && workspace.runs[0].cancelled, 'анимации сняты вместе с переходом, без кадра между ними');
+  assert.deepEqual(ends, ['navmotionend'], 'конец перехода объявлен: стекло шапки мерит место заново');
 });
 
 test('сворачивание: панель уже разложена по узкой колонке и едет обратно к ней', () => {
