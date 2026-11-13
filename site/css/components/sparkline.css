@@ -148,8 +148,8 @@
   --label-shift: var(--space-2);
 }
 
-.sparkline-labels--below {
-  padding-block-end: var(--space-5);
+.sparkline-labels--below > .sparkline-labels__plot {
+  margin-block-end: var(--space-5);
 }
 
 /* J-163: широкая линия на всю высоту контейнера — подписи и SVG тянутся вместе */

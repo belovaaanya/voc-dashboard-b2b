@@ -75,6 +75,28 @@ test('half-year line SHOULD start at the first month with VOC in any series and 
   assert.equal(filledFrom([null, null]), 0, 'без значений — весь ряд');
 });
 
+test('«iOS / Android» SHOULD plot from the first month with ratings: month axis, upper line labelled above, lower below, equal once', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { renderDigestPlatforms } = await import('../site/js/blocks/digest.js');
+  const rows = [
+    fact('2026-04-05', 5, { device_os: 'iOS' }), fact('2026-04-05', 4, { device_os: 'Android' }),
+    fact('2026-05-05', 5, { device_os: 'iOS' }), fact('2026-05-05', 5, { device_os: 'Android' }),
+  ];
+  const block = createBlock({ title: 'iOS / Android' });
+  renderDigestPlatforms(block, { channelRows: rows, state: { channel: 'АБМ' }, period: { to: '2026-05-31' }, reference: null });
+  const layers = block.element.querySelector('.digest-platforms__chart').children;
+  assert.equal(layers.length, 2);
+  const texts = (layer, selector) => layer.querySelectorAll(selector).map((node) => node.textContent);
+  for (const layer of layers) assert.deepEqual(texts(layer, '.sparkline-labels__tick'), ['апр 26', 'май 26'], 'шкала — только месяцы с оценками');
+  const [ios, android] = layers;
+  assert.deepEqual(texts(ios, '.sparkline-labels__value'), ['5,00', '5,00']);
+  assert.deepEqual(texts(android, '.sparkline-labels__value'), ['4,00'], 'равное значение мая подписано один раз');
+  assert.equal(android.querySelectorAll('.sparkline-labels__value--below').length, 1, 'нижняя линия — подпись под точкой');
+  assert.equal(ios.querySelectorAll('.sparkline-labels__value--below').length, 0);
+});
+
 test('mobile segment SHOULD show marks 5…1 when ratings are below the «Мало оценок» threshold', () => {
   const rows = [fact('2026-05-05', 5, { segment: 'КИБ' }), fact('2026-05-06', 2, { segment: 'КИБ' })];
   const mobile = buildDigest({ rows, month: '2026-05', reference: null, channel: 'АБМ' });

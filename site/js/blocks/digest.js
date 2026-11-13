@@ -388,10 +388,7 @@ export function renderDigestPlatforms(block, context) {
     ...detail.platforms.map((platform) => legendItem(legendText(platform), tones[platform.code], 'line')),
     ...(band ? [legendItem(`План ${formatVoc(plan.min)}–${formatVoc(plan.max)}`, 'positive', 'band')] : []),
   ], 'digest-platforms__legend'));
-  /*
-    Подписи значений: у верхней линии месяца — над точкой, у нижней — под ней, чтобы не сталкивались; равные после
-    округления — одна подпись над точкой. Под сценой — месяцы, коридор плана — ровной полосой с границами на шкале
-  */
+  /* Подпись нижней линии месяца — под точкой, чтобы подписи двух линий не сталкивались */
   const rounded = series.map((values) => values.map((value) => (value === null ? null : roundVoc(value))));
   const below = (own, index) => {
     const other = rounded[1 - own][index];
