@@ -40,10 +40,10 @@ test('J-191 a trigger that stops getting ratings SHOULD become one data-loss row
   const events = detectDataLoss({ rows, period, channel: 'АБМ', dataEnd: '2026-05-29' });
   const loss = events.filter(({ dimension }) => dimension === 'trigger');
   assert.deepEqual(loss.map(({ key, from, date, streak, full, ongoing }) => [key, from, date, streak, full, ongoing]),
-    [['Платежи', '2026-05-20', '2026-05-29', 8, true, true]], 'дни идущей пропажи в окно не входят — серия не обрывается');
+    [['Платежи', '2026-05-20', '2026-05-29', 10, true, true]], 'дни идущей пропажи в окно не входят — серия не обрывается');
   assert.equal(loss[0].kind, DATA_LOSS_EVENT);
   assert.equal(loss[0].before, 9);
-  assert.deepEqual(eventType(loss[0]), { label: 'Пропажа данных 8 дн', color: 'data-loss' });
+  assert.deepEqual(eventType(loss[0]), { label: 'Пропажа данных 10 дн', color: 'data-loss' });
   const text = eventText(loss[0], context);
   assert.equal(text.detail, 'Триггер: Платежи · было ≈9 в день, стало нет оценок · продолжается');
   assert.equal(text.date, '20.05–29.05.26');
@@ -184,4 +184,45 @@ test('J-191 an old version that first rates after a newer one is not a release; 
     'iOS 13.15.3 и Android 13.13.5 — старые сборки после 16.x; «beta» не сравнить; одна оценка «99.0» не прячет iOS 16.2');
   const withRow = detectReleases({ allRows: rows, reference: { rollouts: [{ channel: 'АБМ', date: '2026-05-08', app_version: '13.15.3', os: 'iOS' }] }, period, channel: 'АБМ', dataEnd: '2026-05-29' });
   assert.ok(withRow.some(({ key, releaseDate }) => key === 'iOS 13.15.3' && releaseDate === '2026-05-08'), 'строка релиза в листе — релиз при любом номере');
+});
+
+test('J-191 weekends compare with weekends: an ordinary quiet Saturday is not a loss, a weekday dip and a lost weekend are', async () => {
+  const { isRestDay } = await import('../site/js/core/data-loss.js');
+  assert.equal(isRestDay('2026-05-16'), true, 'суббота');
+  assert.equal(isRestDay('2026-05-01'), true, 'праздник 1 мая в пятницу — как выходной');
+  assert.equal(isRestDay('2026-05-15'), false);
+  const all = [];
+  for (let day = '2026-03-02'; day <= '2026-05-29'; day = new Date(Date.parse(`${day}T00:00:00Z`) + 86400000).toISOString().slice(0, 10)) all.push(day);
+  const at = (count) => (day) => Array.from({ length: count(day) }, () => rating({ appeal_date: day, operations: ['Платежи'] }));
+  /* Будни — 40 оценок, выходные и праздники — 8: обычная просадка выходных */
+  const usual = (day) => (isRestDay(day) ? 8 : 40);
+  const quiet = all.flatMap(at(usual));
+  assert.deepEqual(detectDataLoss({ rows: quiet, period, channel: 'АБМ', dataEnd: '2026-05-29' }), [], 'выходные с их обычной просадкой и праздники мая — не пропажа');
+
+  const dip = all.flatMap(at((day) => (day === '2026-05-20' ? 2 : usual(day))));
+  assert.deepEqual(detectDataLoss({ rows: dip, period, channel: 'АБМ', dataEnd: '2026-05-29' }).filter(({ dimension }) => dimension === 'channel').map(({ date }) => date), ['2026-05-20'], 'positive control: провал в будни');
+
+  const lostWeekend = all.flatMap(at((day) => (day === '2026-05-16' || day === '2026-05-17' ? 0 : usual(day))));
+  const [weekend] = detectDataLoss({ rows: lostWeekend, period, channel: 'АБМ', dataEnd: '2026-05-29' }).filter(({ dimension }) => dimension === 'channel');
+  assert.deepEqual([weekend.from, weekend.date, weekend.streak, weekend.before], ['2026-05-16', '2026-05-17', 2, 8], 'выходные без оценок при обычных 8 — пропажа против выходных');
+
+  const outage = all.flatMap(at((day) => (day >= '2026-05-14' && day <= '2026-05-19' ? 0 : usual(day))));
+  const [run] = detectDataLoss({ rows: outage, period, channel: 'АБМ', dataEnd: '2026-05-29' }).filter(({ dimension }) => dimension === 'channel');
+  assert.deepEqual([run.from, run.date, run.streak], ['2026-05-14', '2026-05-19', 6], 'обрыв через выходные — одна строка, выходные в ней со своей базой');
+});
+
+test('J-191 review: a holiday on a weekend moves to the next working day; a partial outage over a quiet weekend stays one row', async () => {
+  const { isRestDay } = await import('../site/js/core/data-loss.js');
+  assert.equal(isRestDay('2026-03-09'), true, '8 марта 2026 — воскресенье, выходной переносится на понедельник');
+  assert.equal(isRestDay('2026-05-11'), true, '9 мая 2026 — суббота, выходной переносится на понедельник 11 мая');
+  assert.equal(isRestDay('2026-05-12'), false, 'positive control: вторник после переноса — рабочий');
+  assert.equal(isRestDay('2026-01-12'), false, 'январские переносит постановление — не угадываем');
+  const all = [];
+  for (let day = '2026-03-02'; day <= '2026-05-29'; day = new Date(Date.parse(`${day}T00:00:00Z`) + 86400000).toISOString().slice(0, 10)) all.push(day);
+  const usual = (day) => (isRestDay(day) ? 8 : 40);
+  /* Неполный обрыв: с 13.05 приходит четверть оценок. В будни это значимо, в выходные 2 из 8 ещё может быть случайно */
+  const partial = all.flatMap((day) => Array.from({ length: day >= '2026-05-13' ? Math.round(usual(day) / 4) : usual(day) }, () => rating({ appeal_date: day })));
+  const rows = detectDataLoss({ rows: partial, period, channel: 'АБМ', dataEnd: '2026-05-29' }).filter(({ dimension }) => dimension === 'channel');
+  assert.deepEqual(rows.map(({ from, date, ongoing }) => [from, date, ongoing]), [['2026-05-13', '2026-05-29', true]], 'одна строка, а не по неделе');
+  assert.equal(rows[0].streak, 17, 'длительность — календарные дни');
 });
