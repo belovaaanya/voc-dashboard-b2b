@@ -324,7 +324,7 @@ const except = (...changed) => MAIN.filter((card) => !changed.includes(card));
 
 /**
  * Действия, меняющие состояние, по порядку на одной странице (B-19): шаг — клик настоящей мышью по `click`
- * (`nth` — номер среди видимых) или смена значения `select`; `keeps` — карточки, чьи узлы обязаны остаться
+ * (`nth` — номер среди видимых), смена значения `select` или протягивание `drag` на `dx` px; `keeps` — карточки, чьи узлы обязаны остаться
  */
 export const INTERACTIONS = [
   { name: 'calendar-event', steps: [{ click: '.insight-row', nth: 1 }], keeps: DATE_FREE },
@@ -342,6 +342,8 @@ export const INTERACTIONS = [
   { name: 'channel', steps: [{ click: '#header .segmented__tab[aria-selected="false"]' }], keeps: [] },
   { name: 'channel-back', steps: [{ click: '#header .segmented__tab[aria-selected="false"]' }], keeps: [] },
   { name: 'period-preset', steps: [{ click: '#header .filters__control--period' }, { click: '#header .control-popover__preset', nth: 1 }], keeps: [] },
+  /* Жест таймлайна применяет период на кадрах drag: тяжёлые блоки на них стоят прежними, без скелета и мигания */
+  { name: 'timeline-drag', steps: [{ drag: '.card--dynamics .chart-timeline__handle[data-edge="to"]', dx: -160 }], keeps: [...METRIC_CARDS, 'card--summary'] },
   { name: 'analysis-period', steps: [{ click: '.card--analysis .card__period--control' }, { click: '.card--analysis .control-popover__preset', nth: 2 }], keeps: [...METRIC_CARDS, 'card--summary'] },
   { name: 'filter-apply', steps: [{ click: '#header .filters__control:not(.filters__control--period)' }, { click: '#header .control-popover input[type="checkbox"]' }, { click: '#header .control-popover__apply' }], keeps: [] },
   { name: 'page-digest', steps: [{ click: 'a.side-nav__link[data-page="digest"]' }], keeps: [] },

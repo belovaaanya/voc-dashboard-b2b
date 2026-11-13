@@ -244,7 +244,7 @@ test('B-19 каждый вид мигания — своя находка', () =
 test('B-19 набор действий: уникальные имена, у каждого шаг и список сохраняемых карточек', () => {
   assert.equal(new Set(INTERACTIONS.map(({ name }) => name)).size, INTERACTIONS.length);
   for (const { name, steps, keeps } of INTERACTIONS) {
-    assert.ok(steps.length && steps.every((step) => step.click || step.select), name);
+    assert.ok(steps.length && steps.every((step) => step.click || step.select || (step.drag && Number.isFinite(step.dx))), name);
     assert.ok(Array.isArray(keeps) && keeps.every((card) => card.startsWith('card--')), name);
   }
 });
