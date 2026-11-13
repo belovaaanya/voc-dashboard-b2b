@@ -57,6 +57,7 @@ export function copyButton({
   const status = element('span', 'visually-hidden');
   status.setAttribute('role', 'status');
   const captionNode = iconName && caption !== null ? element('span', captionClass, caption) : null;
+  if (captionNode && !label.startsWith(caption)) throw new Error('copyButton: подпись — начало доступного имени (label-in-name)');
   const name = (value, shown = value) => {
     if (iconName) {
       if (!captionNode) button.title = value;
