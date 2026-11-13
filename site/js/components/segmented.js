@@ -39,7 +39,7 @@ function withCaption(group, { caption, captionTone, className }) {
 
 /* Табы по образцу ARIA APG: в порядке Tab один выбранный таб, стрелки влево и вправо, Home и End сразу выбирают таб */
 export function segmented({ label, options, selected, onSelect, size = 'sm', caption, captionTone, className }) {
-  const group = element('div', size === 'lg' ? 'segmented segmented--lg' : 'segmented');
+  const group = element('div', ['segmented', size === 'lg' && 'segmented--lg', !caption && className].filter(Boolean).join(' '));
   group.setAttribute('role', 'tablist');
   group.setAttribute('aria-label', label);
   const focusable = options.some(({ value }) => value === selected) ? selected : options[0]?.value;

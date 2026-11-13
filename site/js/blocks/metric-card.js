@@ -12,6 +12,7 @@
 import { badge } from '../components/badge.js';
 import { delta } from '../components/delta.js';
 import { valueDelta } from '../components/value-delta.js';
+import { emptyValue } from '../components/empty-value.js';
 import { sparkline } from '../components/sparkline.js';
 import { buildTimeSeries, SCALE_OPTIONS, sparklineScale } from '../core/timeseries.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
@@ -64,8 +65,11 @@ const PLAN_BADGE = {
   [BELOW_PLAN]: { caption: 'Ниже плана', tone: 'negative' },
 };
 
+/** Без значения (`null`) — общий прочерк `emptyValue` в месте числа. */
 export function valueNode(text, modifier) {
-  return element('span', modifier ? `metric__value ${modifier}` : 'metric__value', text);
+  const node = element('span', modifier ? `metric__value ${modifier}` : 'metric__value', text ?? undefined);
+  if (text === null) node.append(emptyValue());
+  return node;
 }
 
 /** Направление берётся из знака дельты, а не задаётся отдельно (V-15). */

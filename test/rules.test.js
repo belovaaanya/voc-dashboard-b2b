@@ -304,9 +304,9 @@ const RULES = [
     files: ['site/js/**/*.js'],
     except: ['site/js/components/legend.js'],
     text: 'code',
-    forbidden: /(?<![\w.\/-])legend-(?:item|list)(?:(?:__|--)[\w-]+)?(?![\w.-])|(?<=['"`])[\w-]+__swatch(?![\w-])/,
+    forbidden: /(?<![\w.\/-])legend-(?:item|list)(?:(?:__|--)[\w-]+)?(?![\w.-])|(?<=['"`\s])[\w-]+__swatch(?![\w-])/,
     allow: {},
-    bad: "const swatch = element('span', `plan-days__swatch plan-days__swatch--${status}`); element('span', 'legend-item__dot tone--negative'); element('div', 'legend-list');",
+    bad: "const swatch = element('span', `plan-days__swatch plan-days__swatch--${status}`); element('span', 'chip plan-days__swatch'); element('span', 'legend-item__dot tone--negative'); element('div', 'legend-list');",
     good: "item.append(legendMarker('negative', 'dot', { large: true })); legendList([legendItem('VOC', 'neutral', 'line')], 'chart-legend'); import { legendItem } from '../components/legend.js'; element('span', `plan-days ${status}__swatch-note`); const { swatch } = marker;",
   },
   {
@@ -333,7 +333,7 @@ const RULES = [
       'site/js/shell/feedback.js': [1, 'текст письма обратной связи, не разметка'],
     },
     bad: "const NONE = '—'; cell.textContent = row.os ?? '—'; element('td', null, share === null ? \"—\" : percent(share));",
-    good: "cell.append(emptyValue()); element('td', null, share === null ? emptyValue() : percent(share)); element('p', null, `${from} — ${to}`); const value = 'VOC —';",
+    good: "cell.append(emptyValue()); shareCell.append(share === null ? emptyValue() : percent(share)); element('p', null, `${from} — ${to}`); const value = 'VOC —';",
   },
   {
     id: 'segmented-caption-copy',
@@ -341,9 +341,9 @@ const RULES = [
     files: ['site/js/**/*.js'],
     except: ['site/js/components/segmented.js'],
     text: 'code',
-    forbidden: /append\((?:[^;]*?,)?\s*(?:element\(\s*['"`]span['"`][^;]*?|caption|label)\s*,\s*segmented\(|(?<![\w-])(?:channel-switch|heatmap-mode|problem-order)__label(?![\w-])/,
+    forbidden: /append\((?:[^;]*?,)?\s*(?:element\(\s*['"`]span['"`][^;]*?|caption|label)\s*,\s*segmented\(|append\(\s*element\(\s*['"`]span['"`][^;]*?\)\s*,\s*\w*[Tt]abs\s*\)|(?<![\w-])(?:channel-switch|heatmap-mode|problem-order)__label(?![\w-])/,
     allow: {},
-    bad: "wrap.append(caption, segmented({ label: 'Канал' })); control.append(element('span', 'problem-order__label', ORDER_LABEL), segmented({ label })); highlight.append(element('span', 'heatmap-mode__label', 'Цвет:'), tabs);",
+    bad: "wrap.append(caption, segmented({ label: 'Канал' })); control.append(element('span', 'problem-order__label', ORDER_LABEL), segmented({ label })); highlight.append(element('span', 'heatmap-mode__label', 'Цвет:'), tabs); field.append(element('span', 'os-switch__hint', 'ОС:'), osTabs);",
     good: "return segmented({ label: 'Канал', caption: 'Канал', className: 'channel-switch', options, selected, onSelect }); toolbar.append(cutTabs, segmented({ label, options })); head.append(title, segmented({ label }));",
   },
   {
@@ -362,11 +362,12 @@ const RULES = [
     files: ['site/js/**/*.js'],
     except: ['site/js/components/h-scroll.js'],
     text: 'code',
-    forbidden: /\.scrollLeft\s*[-+]?=(?!=)|\.scroll(?:To|By)(?:\?\.)?\(\s*\{[^}]*\bleft\b|\.scrollBy(?:\?\.)?\(\s*(?!0\s*,)[^)\s]|\.dataset\.fade(?:Start|End)\s*=(?!=)|['"`]data-fade-(?:start|end)['"`]/,
+    forbidden: /\.scrollLeft\s*[-+]?=(?!=)|\.scroll(?:To|By)(?:\?\.)?\(\s*\{[^}]*\bleft\b|\.scroll(?:To|By)(?:\?\.)?\(\s*(?!0\s*,)[^)\s{]|\.dataset\.fade(?:Start|End)\s*=(?!=)|['"`]data-fade-(?:start|end)['"`]/,
     allow: {
+      'site/js/components/copy-button.js': [1, 'копирование через скрытое поле возвращает прокрутку окна, а не области hScroll'],
       'site/js/blocks/verbatim-cards.js': [1, 'выбор периода в «Топ проблем» плавно прокручивает таблицу к его первой колонке — переход, не сохранение прокрутки через перерисовку'],
     },
-    bad: "scroll.scrollLeft += 40; track.setAttribute('data-fade-end', 'true'); if (scroll) scroll.scrollLeft = scrollLeft; track.dataset.fadeEnd = String(end); scroll.dataset.fadeStart = 'true'; scroll.scrollTo({ left: 0 }); scroll.scrollTo?.({ top: 0, left }); scroll.scrollBy(40, 0);",
+    bad: "scroll.scrollLeft += 40; track.setAttribute('data-fade-end', 'true'); if (scroll) scroll.scrollLeft = scrollLeft; track.dataset.fadeEnd = String(end); scroll.dataset.fadeStart = 'true'; scroll.scrollTo({ left: 0 }); scroll.scrollTo?.({ top: 0, left }); scroll.scrollBy(40, 0); scroll.scrollTo(left, 0);",
     good: "const restoreScroll = rememberScroll(block.element, '.heatmap-scroll'); render(); restoreScroll(); markEdges(scroll); const left = scroll.scrollLeft; if (scroll.scrollLeft === 0) list.scrollTo(0, 0); view.scrollBy(0, shift); globalThis.scrollTo?.({ top: 0 }); if (!view?.scrollBy) return;",
   },
   {

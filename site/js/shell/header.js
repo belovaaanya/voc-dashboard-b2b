@@ -32,7 +32,6 @@ export function renderChannels(channels, state, label, onChange) {
   return segmented({
     label: 'Канал',
     caption: 'Канал',
-    className: 'channel-switch',
     options: channels.map((channel) => ({ value: channel, label: channel, title: label(CHANNEL_DIMENSION, channel) })),
     selected: state.channel,
     onSelect: onChange,

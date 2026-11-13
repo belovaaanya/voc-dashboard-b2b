@@ -29,6 +29,7 @@ const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const monthShort = (month) => formatBucket(`${month}-01`, 'month');
 const percent = (share) => (share === null || share === undefined ? '—' : formatShare(share * 100));
 const vocText = (value) => (value === null ? '—' : formatVoc(roundVoc(value)));
+const vocFigure = (value) => (value === null ? null : vocText(value));
 
 /* Дайджест месяца считается один раз на отрисовку страницы: шесть блоков читают один результат */
 const cache = new WeakMap();
@@ -123,7 +124,7 @@ export function renderDigestSummary(block, context) {
   const content = element('div', 'digest-summary');
 
   const main = element('div', 'metric digest-summary__voc');
-  main.append(pairNode(vocText(digest.voc.voc), leadNode(digest.voc.delta, { large: true }), 'metric__value--big', { wrap: true }),
+  main.append(pairNode(vocFigure(digest.voc.voc), leadNode(digest.voc.delta, { large: true }), 'metric__value--big', { wrap: true }),
     metaRowNode(element('span', 'metric__meta', `${vocText(digest.voc.raw)} без учёта поправки на кэшбек`), planCaptionNode(digest.voc.plan)));
 
   /* J-176: оценки по месяцам — столбиками справа от числа, как урон стабильности, а не подписью строкой */
@@ -153,7 +154,7 @@ export const digestSegment = (index) => (block, context) => {
   const content = element('div', 'digest-segment');
   const numbers = element('div', 'metric digest-segment__numbers');
   /* Анатомия карточки сегмента главной: число с дельтой, под ним «N оценок» с дельтой одним узлом (countGroupNode) */
-  numbers.append(pairNode(vocText(segment.voc), leadNode(segment.delta)),
+  numbers.append(pairNode(vocFigure(segment.voc), leadNode(segment.delta)),
     metaRowNode(countGroupNode(segment.count, segment.count - segment.countDelta)),
     ...(segment.raw !== null && roundVoc(segment.raw) !== roundVoc(segment.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(segment.raw)} без поправки`))] : []));
   /* J-152: тезисов у сегментов пока нет — по просьбе заказчика; вывод считается и вернётся с архивом формулировок */
@@ -179,7 +180,9 @@ function spreadNode(spread) {
     stars.append(element('span', 'visually-hidden', `${score} ${plural(score, ['звезда', 'звезды', 'звёзд'])}`));
     name.append(stars);
     const row = element('tr', count ? null : 'digest-spread__row--zero');
-    row.append(name, element('td', null, formatCount(count)), element('td', null, share === null || share === undefined ? emptyValue() : percent(share)));
+    const shareCell = element('td');
+    shareCell.append(share === null || share === undefined ? emptyValue() : percent(share));
+    row.append(name, element('td', null, formatCount(count)), shareCell);
     body.append(row);
   }
   table.append(thead, body);
@@ -559,7 +562,7 @@ export const digestRole = (index) => (block, context) => {
   /* J-163, J-165: VOC — крупным числом 72 px с дельтой справа; оценки — мелкой строкой под ним */
   const vocFigure = element('div', 'metric');
   const hasPrevious = role.countDelta !== null;
-  vocFigure.append(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious)),
+  vocFigure.append(pairNode(vocFigure(role.voc), roleLead(role.delta, hasPrevious)),
     metaRowNode(countNode(role.count), roleLead(role.countDelta, hasPrevious, { shape: DELTA_SHAPES.count, growth: GROWTH.volume })),
     ...(role.raw !== null && roundVoc(role.raw) !== roundVoc(role.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(role.raw)} без поправки`))] : []));
   lead.append(vocFigure);

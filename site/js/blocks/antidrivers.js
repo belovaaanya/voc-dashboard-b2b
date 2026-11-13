@@ -432,7 +432,6 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead) 
   const highlight = segmented({
     label: 'Подсветка тепловой карты',
     caption: 'Цвет:',
-    className: 'heatmap-mode',
     options: highlightModes(selectedAntidriverDimension).map((value) => ({ value, ...HIGHLIGHT_OPTIONS[value] })),
     selected: selectedHeatmapHighlight,
     onSelect: (value) => {

@@ -309,5 +309,5 @@ test('главная: у «Версий» переключатель ОС ост
   const block = openVersions({ ...contextFor(), analyst: false });
   assert.deepEqual(tabs(block, OS), ['Обе', 'Android', 'iOS']);
   assert.equal(group(block, 'Подсветка тепловой карты'), undefined);
-  assert.equal(block.element.querySelector('.heatmap-mode'), null);
+  assert.equal(block.element.querySelector('.segmented-field'), null);
 });

@@ -167,7 +167,6 @@ function orderTabs(block, context) {
   return segmented({
     caption: ORDER_LABEL,
     captionTone: 'secondary',
-    className: 'problem-order',
     label: `Сортировка топа проблем: ${ORDER_LABEL.slice(0, -1).toLowerCase()}`,
     options: [
       { value: 'value', label: value, title: `${grouping().nameTitle ?? grouping().nameHead}: сначала частые, по числу жалоб` },
