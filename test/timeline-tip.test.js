@@ -42,11 +42,11 @@ test('J-57 dragging SHOULD show the range being selected and hide it on release'
   const { svg, tip, changes } = drawn();
   const handle = svg.querySelectorAll('.chart-timeline__handle')[0];
   svg.dispatch('pointerdown', { button: 0, target: handle, clientX: 74, pointerId: 1 });
-  svg.dispatch('pointermove', { clientX: 170 });
+  document.dispatch('pointermove', { clientX: 170 });
   assert.equal(tip().textContent, formatDateRange('2026-05-11', '2026-05-20'));
   svg.dispatch('pointerleave');
   assert.equal(tip().hidden, false, 'при перетаскивании подсказка не пропадает, даже если курсор ушёл со шкалы');
-  svg.dispatch('pointerup', { clientX: 170 });
+  document.dispatch('pointerup', { clientX: 170 });
   assert.equal(tip().hidden, true);
   assert.equal(changes.length, 1);
 });

@@ -546,6 +546,8 @@ const UPDATE_RECORDER = `(() => {
   return true;
 })()`;
 
+const stepSelector = (step) => step.click ?? step.select ?? step.drag;
+
 /*
   Кадры раскрытия и сворачивания бокового меню: число строк и ширина каждого видимого текста меню на каждом кадре
   после нажатия, пока колонка меню меняет ширину. Текст — по номеру и классу: значения выгрузки в отчёт не идут
@@ -616,7 +618,7 @@ const NAV_SHRINK_RECORDER = `(async () => {
 
 /* Контрол шага: видимый, прокручен к середине экрана; возвращает центр для клика мышью и якорь — его карточку */
 const stepTarget = (step) => `(() => {
-  const visible = [...document.querySelectorAll(${JSON.stringify(step.click ?? step.select)})].filter((node) => !node.closest('[hidden]') && node.getClientRects().length);
+  const visible = [...document.querySelectorAll(${JSON.stringify(stepSelector(step))})].filter((node) => !node.closest('[hidden]') && node.getClientRects().length);
   const node = visible[${step.nth ?? 0}];
   if (!node) return null;
   node.scrollIntoView({ block: 'center' });
@@ -625,9 +627,21 @@ const stepTarget = (step) => `(() => {
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 })()`;
 
+const DRAG_MOVES = 12;
+
 async function runStep(browser, step) {
   const point = await browser.evaluate(stepTarget(step));
   if (!point) return false;
+  if (step.drag) {
+    const mouse = (type, x, buttons = 1) => browser.send('Input.dispatchMouseEvent', { type, x, y: point.y, button: 'left', buttons, clickCount: 1 });
+    await mouse('mousePressed', point.x);
+    for (let move = 1; move <= DRAG_MOVES; move += 1) {
+      await mouse('mouseMoved', point.x + step.dx * move / DRAG_MOVES);
+      await sleep(30);
+    }
+    await mouse('mouseReleased', point.x + step.dx, 0);
+    return true;
+  }
   if (step.select) {
     await browser.evaluate(`(() => { const select = window.__target; select.selectedIndex = (select.selectedIndex + 1) % select.options.length; select.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     return true;
@@ -678,14 +692,14 @@ async function auditInteractions(browser, origin, width, { out, frames }) {
     const steps = interaction.steps;
     let missing = null;
     for (const step of steps.slice(0, -1)) {
-      if (!(await runStep(browser, step))) missing = step.click ?? step.select;
+      if (!(await runStep(browser, step))) missing = stepSelector(step);
       await sleep(300);
     }
     const last = steps.at(-1);
     let record = { name: interaction.name, missing };
     if (!missing) {
       const point = await browser.evaluate(stepTarget(last));
-      if (!point) record.missing = last.click ?? last.select;
+      if (!point) record.missing = stepSelector(last);
       else {
         await sleep(100);
         await browser.evaluate(`window.__update.start(${JSON.stringify(interaction.keeps)}, window.__target.closest('section.card') ?? window.__target)`);

@@ -110,3 +110,37 @@ test('CONV-8 главная: конверсия за любой период —
   assert.deepEqual(values, ['3', '2', '1'], 'оценки, сниженные и с ОС — по срезу периода');
   assert.match(view.content.querySelectorAll('.conversion__share')[4].textContent, /^33,3\s%$/);
 });
+
+test('CONV-9 рамка луча с запасом: дальнее свечение (масштаб и 3σ размытия) гаснет внутри неё, а не срезается краем', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { renderConversion, HEADROOM } = await import('../site/js/blocks/conversion.js');
+  const { readRepo, cssOnly } = await import('./helpers/source-scan.js');
+  const view = {};
+  const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { view.content = node; } };
+  const slice = [rating({ mark: 5 }), rating({ mark: 2, has_feedback: true })];
+  renderConversion(block, { slice, rows: slice, period: { from: '2026-11-01', to: '2026-11-30' } });
+  const svg = view.content.querySelector('.conversion__beam');
+  const [, top, , height] = svg.getAttribute('viewBox').split(' ').map(Number);
+  /* Тестовый DOM не разбирает селекторы тегов: фильтры — по имени тега */
+  const filters = [...svg.querySelectorAll('*')].filter((node) => node.tagName === 'FILTER');
+  const deviations = Object.fromEntries(filters.map((filter) => [filter.getAttribute('id'), Number(filter.children[0].getAttribute('stdDeviation'))]));
+  const blurred = [...svg.querySelectorAll('.conversion__band')].filter((band) => band.getAttribute('filter'));
+  assert.equal(blurred.length, 3, 'positive control: три слоя размытия');
+  for (const band of blurred) {
+    const ys = [...band.getAttribute('d').matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, , y]) => Number(y));
+    const reach = 3 * deviations[band.getAttribute('filter').match(/#([^)]+)/)[1]];
+    assert.ok(Math.min(...ys) - reach >= top && Math.max(...ys) + reach <= top + height, `${band.getAttribute('filter')}: свечение внутри рамки`);
+  }
+  /* Запас рамки в CSS — та же доля строки, что в viewBox: полоса в пикселях та же, что без запаса */
+  const bandHeight = height - 2 * HEADROOM;
+  assert.equal(Number(view.content.style.getPropertyValue('--beam-headroom')), HEADROOM / bandHeight);
+  assert.equal(Number(view.content.style.getPropertyValue('--beam-ratio')), Number(svg.getAttribute('viewBox').split(' ')[2]) / bandHeight);
+  const css = cssOnly(readRepo('site/css/blocks/metrics.css')).replace(/\s+/g, ' ');
+  const rule = (selector) => css.match(new RegExp(`${selector.replace(/[.:]/g, '\\$&')} \\{([^}]*)\\}`))[1];
+  assert.match(rule('.conversion__beam'), /top: calc\(-100% \* var\(--beam-headroom\)\)/);
+  assert.match(rule('.conversion__beam'), /height: calc\(100% \* \(1 \+ 2 \* var\(--beam-headroom\)\)\)/);
+  assert.match(rule('.conversion__beam'), /pointer-events: none/, 'рамка шире карточки не перехватывает нажатия у заголовка и соседей');
+  assert.match(rule('.conversion__beam'), /-webkit-mask-composite: source-in;.*mask-composite: intersect/, 'по высоте свечение гаснет у строки: заголовок карточки не задет');
+  assert.match(rule('.conversion::before'), /aspect-ratio: var\(--beam-ratio\)/, 'строку задаёт пропорция полосы, а не рамка с запасом');
+});
