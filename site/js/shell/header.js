@@ -18,7 +18,7 @@ import { appUpdateControl } from './app-update.js';
 import { segmented } from '../components/segmented.js';
 import { triggerChoices } from '../components/trigger-choices.js';
 import { filterPopover } from '../components/filter-popover.js';
-import { bindPopover } from '../ui/popover.js';
+import { bindPopover, popoverPanel } from '../ui/popover.js';
 
 /* J-26: дирекции скрыты в шапке; полный набор измерений расчётов сохраняется. */
 const HEADER_DIMENSIONS = ['segment', 'role', 'product', 'trigger', 'os'];
@@ -206,10 +206,8 @@ function settingsControl(state, onCashbackChange) {
   trigger.setAttribute('aria-label', 'Настройки расчёта');
   trigger.title = 'Настройки расчёта';
   trigger.append(icon('settings', 'shell-head__icon'));
-  const panel = element('div', 'control-popover glass shell-head__settings-popover');
-  panel.id = 'settings-popover';
-  panel.setAttribute('aria-label', 'Настройки расчёта');
-  panel.append(element('h2', 'control-popover__title', 'Настройки расчёта'), cashbackSwitch(state, onCashbackChange),
+  const panel = popoverPanel({ id: 'settings-popover', title: 'Настройки расчёта', className: 'shell-head__settings-popover', align: 'end' });
+  panel.append(cashbackSwitch(state, onCashbackChange),
     element('p', 'shell-head__settings-note', 'Выключите, чтобы считать VOC без оценок по операциям с кэшбеком.'));
   item.append(trigger, panel);
   bindPopover(item, trigger, panel);

@@ -28,9 +28,9 @@ const GLASS_TOKENS = [
   '--control-raised', '--control-raised-hover', '--control-raised-edge', '--row-hover', '--row-selected',
   '--radius-popover', '--radius-tooltip', '--header-opacity', '--chart-grid',
 ];
-const POPUP_ROOTS = /(?<![\w-])(control-popover|chart-tooltip|heatmap-tooltip)(?![\w-])/;
+const POPUP_ROOTS = /(?<![\w-])(control-popover|chart-tooltip)(?![\w-])/;
 /* В стилях окно — и корень, и его модификатор: .control-popover--period тоже не перекрашивает стекло */
-const POPUP_SELECTORS = /(?<![\w-])(control-popover|chart-tooltip|heatmap-tooltip)(--[\w-]+)?(?![\w-])/;
+const POPUP_SELECTORS = /(?<![\w-])(control-popover|chart-tooltip|summary-tooltip)(--[\w-]+)?(?![\w-])/;
 const SURFACE = /^(background(-color|-image)?|border(-color)?|box-shadow|(-webkit-)?backdrop-filter)$/;
 
 /* Плоские правила файла; вложенные в @media / @supports читаются вместе с остальными */
@@ -57,7 +57,7 @@ const block = (css, at) => {
 /* Класс корня всплывающего окна без glass — окно со своей поверхностью */
 const unglazedPopups = (source) => [...stripComments(source).matchAll(/['"`]([^'"`\n]*)['"`]/g)]
   .map(([, classes]) => classes)
-  .filter((classes) => POPUP_ROOTS.test(classes) && !/(?<![\w-])glass(?![\w-])/.test(classes) && !/__/.test(classes.split(' ')[0]));
+  .filter((classes) => POPUP_ROOTS.test(classes) && !/\.js$/.test(classes) && !/(?<![\w-])glass(?![\w-])/.test(classes) && !/__/.test(classes.split(' ')[0]));
 
 /* Правило окна, которое перекрашивает поверхность в обход .glass */
 const popupSurfaceOffences = (css) => rules(css)
@@ -96,8 +96,8 @@ test('R-50 positive control: стекло без запасного тона и�
   assert.throws(() => glassContract(SHELL.replace(/(\.glass \{[^}]*?)\s*backdrop-filter: var\(--glass-blur\)(?: brightness\((?:[^()]|\([^()]*\))*\))?;/, '$1')));
 });
 
-test('R-50 каждое всплывающее окно — popover контролов, подсказки графика и heatmap — носит класс glass', () => {
-  const roots = SCRIPTS.flatMap((path) => [...read(path).matchAll(/['"`]([^'"`\n]*\b(control-popover|chart-tooltip|heatmap-tooltip)\b[^'"`\n]*)['"`]/g)].map(([, classes]) => classes))
+test('R-50 каждое всплывающее окно — popover контролов, подсказки графиков — носит класс glass', () => {
+  const roots = SCRIPTS.flatMap((path) => [...read(path).matchAll(/['"`]([^'"`\n]*\b(control-popover|chart-tooltip)\b[^'"`\n]*)['"`]/g)].map(([, classes]) => classes))
     .filter((classes) => !/__/.test(classes.split(' ')[0]));
   assert.ok(roots.length >= 5, `корней окон найдено ${roots.length}`);
   for (const path of SCRIPTS) assert.deepEqual(unglazedPopups(read(path)), [], path);
@@ -107,6 +107,7 @@ test('R-50 positive control: окно без glass ловится', () => {
   assert.deepEqual(unglazedPopups("element('div', 'chart-tooltip');"), ['chart-tooltip']);
   assert.deepEqual(unglazedPopups("element('div', 'control-popover verbatim-popover');"), ['control-popover verbatim-popover']);
   assert.deepEqual(unglazedPopups("element('div', 'control-popover__title');"), []);
+  assert.deepEqual(unglazedPopups("import { chartTooltip } from '../components/chart-tooltip.js';"), [], 'путь модуля — не класс');
 });
 
 test('R-50 стили окон не перекрашивают поверхность в обход .glass', () => {
@@ -210,7 +211,7 @@ test('R-50 positive control: поверхность карточки без пл
 });
 
 /* Параметры стекла J-08: умеренное размытие, два уровня высоты, радиусы убывают внутрь, контролы на карточке приподняты */
-const ANTIDRIVERS_CSS = read('site/css/blocks/antidrivers.css');
+const CHART_TOOLTIP_CSS = read('site/css/components/chart-tooltip.css');
 const token = (tokens, name) => tokens.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim() ?? '';
 const px = (value) => Number(value.match(/^(\d+(?:\.\d+)?)px$/)?.[1] ?? NaN);
 const percent = (value) => Number(value.match(/^(\d+(?:\.\d+)?)%$/)?.[1] ?? NaN);
@@ -242,12 +243,11 @@ function elevation(tokens) {
   assert.ok(deepestBlur(glass) > deepestBlur(card), 'стекло окна не глубже карточки');
 }
 
-function radii(tokens, shell, dynamics, antidrivers) {
+function radii(tokens, shell, chartTooltip) {
   const [card, popover, tooltip, control] = ['--radius-card', '--radius-popover', '--radius-tooltip', '--radius-control'].map((name) => px(token(tokens, name)));
   assert.ok(card > popover && popover > tooltip && tooltip > control, `радиусы не убывают внутрь: ${card} ${popover} ${tooltip} ${control}`);
   assert.match(ruleBody(shell, '.control-popover'), /border-radius:\s*var\(--radius-popover\)/);
-  assert.match(ruleBody(dynamics, '.chart-tooltip'), /border-radius:\s*var\(--radius-tooltip\)/);
-  assert.match(ruleBody(antidrivers, '.heatmap-tooltip'), /border-radius:\s*var\(--radius-tooltip\)/);
+  assert.match(ruleBody(chartTooltip, '.chart-tooltip'), /border-radius:\s*var\(--radius-tooltip\)/);
 }
 
 /* Период шапки и блока — текст без плашки, как в макете (J-15): подложка у них только при наведении */
@@ -300,12 +300,12 @@ test('J-08 positive control: тень окна мельче карточки и�
 });
 
 test('J-08 радиусы убывают внутрь: карточка, окно, подсказка, контрол', () => {
-  radii(TOKENS, SHELL, DYNAMICS_CSS, ANTIDRIVERS_CSS);
+  radii(TOKENS, SHELL, CHART_TOOLTIP_CSS);
 });
 
 test('J-08 positive control: окно со скруглением контрола или подсказка круглее окна ловятся', () => {
-  assert.throws(() => radii(TOKENS, SHELL.replace(/(\.control-popover \{[^}]*?)border-radius: var\(--radius-popover\)/, '$1border-radius: var(--radius-control)'), DYNAMICS_CSS, ANTIDRIVERS_CSS));
-  assert.throws(() => radii(TOKENS.replace(/--radius-tooltip:[^;]+;/, '--radius-tooltip: 18px;'), SHELL, DYNAMICS_CSS, ANTIDRIVERS_CSS));
+  assert.throws(() => radii(TOKENS, SHELL.replace(/(\.control-popover \{[^}]*?)border-radius: var\(--radius-popover\)/, '$1border-radius: var(--radius-control)'), CHART_TOOLTIP_CSS));
+  assert.throws(() => radii(TOKENS.replace(/--radius-tooltip:[^;]+;/, '--radius-tooltip: 18px;'), SHELL, CHART_TOOLTIP_CSS));
 });
 
 test('J-08 кнопки и чипы на карточке приподняты, наведённая строка светлее карточки', () => {

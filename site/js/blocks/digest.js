@@ -5,6 +5,7 @@
 */
 import { EMPTY } from '../shell/block.js';
 import { emptyValue } from '../components/empty-value.js';
+import { heatCell } from '../components/heat-cell.js';
 import { segmented } from '../components/segmented.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { sparkline } from '../components/sparkline.js';
@@ -73,14 +74,11 @@ function weeklyNode(points, plan) {
 /* J-153: антидрайверы ДКО — доля негатива или урон; живёт до закрытия страницы */
 let dkoMetric = 'share';
 
-/* Пилюля тепловой карты антидрайверов: чем сильнее значение, тем краснее (шкала — максимум своей таблицы) */
 /* Пилюля тепловой карты главной: ниже Q75 таблицы — только рамка, выше — заливка тем сильнее, чем ближе к Q95 */
 function heatPill(text, highlight) {
-  const pill = element('span', highlight.muted ? 'heatmap-cell tone-pill heatmap-cell--bad heatmap-cell--muted digest-pill' : 'heatmap-cell tone-pill heatmap-cell--bad digest-pill');
-  if (!highlight.muted) pill.style.setProperty('--heat-strength', `${Math.round(highlight.strength * 100)}%`);
   /* Нет значения — общий прочерк второстепенного цвета (emptyValue), а не белое тире ячейки */
-  pill.append(text === null ? emptyValue() : element('span', 'heatmap-cell__value', text));
-  return pill;
+  const content = text === null ? emptyValue() : element('span', 'heatmap-cell__value', text);
+  return heatCell({ tone: 'bad', muted: highlight.muted, strength: highlight.muted ? null : highlight.strength, className: 'digest-pill', content });
 }
 
 function monthTable(months, rows) {
