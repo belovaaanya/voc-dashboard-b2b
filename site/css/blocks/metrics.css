@@ -450,20 +450,31 @@
   grid-template-columns: 0.7fr 0.9fr 1.4fr 1fr 1fr;
   align-self: stretch;
   min-width: 0;
+  position: relative;
+  isolation: isolate;
 }
 
-/* Маска действует только в рамке луча: свечение гаснет к её краям по ширине и высоте, иначе широкая часть — прямоугольник */
-.conversion__beam {
-  --beam-ink: var(--color-text-strong);
+/* Высота полосы — пропорция VIEW 500×100 из blocks/conversion.js: луч стоит вне потока и строку не задаёт */
+.conversion::before {
+  content: '';
   grid-row: 2;
   grid-column: 1 / -1;
+  aspect-ratio: 5 / 1;
+}
+
+/* Края полосы и свечения гаснут к краям карточки, а не обрезаются её полем: маска затухания по ширине */
+.conversion__beam {
+  grid-row: 2 / 3;
+  grid-column: 1 / -1;
+  /* Рамка выше полосы на HEADROOM из blocks/conversion.js с каждой стороны: свечение гаснет само, без среза по высоте */
+  position: absolute;
+  z-index: -1;
+  top: -60%;
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: 220%;
   overflow: visible;
-  mask-image:
-    linear-gradient(90deg, transparent, var(--beam-ink) var(--space-6), var(--beam-ink) calc(100% - var(--space-6)), transparent),
-    linear-gradient(180deg, transparent, 15%, var(--beam-ink) 26%, var(--beam-ink) 74%, 85%, transparent);
-  mask-composite: intersect;
+  mask-image: linear-gradient(90deg, transparent, var(--color-text-strong) var(--space-6), var(--color-text-strong) calc(100% - var(--space-6)), transparent);
 }
 
 .conversion__steps {
