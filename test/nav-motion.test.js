@@ -52,7 +52,7 @@ test('раскрытие: меню растёт по ширине, панель 
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal('navMotion' in root.dataset, false, 'конец перехода ставит итоговую колонку');
   assert.ok(nav.runs[0].cancelled && workspace.runs[0].cancelled, 'анимации сняты вместе с переходом, без кадра между ними');
-  assert.deepEqual(ends, ['navmotionend'], 'конец перехода объявлен: стекло шапки мерит место заново');
+  assert.deepEqual(ends, ['navmotionstart', 'navmotionend'], 'начало и конец перехода объявлены: стекло шапки идёт за панелью');
 });
 
 test('сворачивание: панель уже разложена по узкой колонке и едет обратно к ней', () => {

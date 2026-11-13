@@ -7,7 +7,8 @@
 import { milliseconds, motionAllowed } from '../ui/motion.js';
 
 export const NAV_MOTION = 'navMotion';
-/* Конец перехода: панель встала без смены размера (сворачивание) — кто мерит её место, мерит заново */
+/* Панель едет transform без смены размера: кто мерит её место, мерит его на кадрах перехода и в конце */
+export const NAV_MOTION_START = 'navmotionstart';
 export const NAV_MOTION_END = 'navmotionend';
 let running = null;
 
@@ -48,5 +49,6 @@ export function animateNav(nav, workspace, apply) {
   ];
   const current = { animations };
   running = current;
+  globalThis.dispatchEvent?.(new Event(NAV_MOTION_START));
   animations[0].finished.then(() => running === current && finish(), () => {});
 }
