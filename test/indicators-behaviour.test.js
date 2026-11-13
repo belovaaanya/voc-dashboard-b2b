@@ -105,6 +105,37 @@ test('R-50 sparkline: под участком линии — заливка св
   assert.notEqual(other.children[0].children[0].attributes.id, gradient.attributes.id, 'id градиента у каждого sparkline свой');
 });
 
+test('C-05 sparkline crispBand: коридор плана без размытия и скругления, границы — линиями на шкале', () => {
+  const nodes = (root) => [root, ...[...(root.children ?? [])].flatMap(nodes)];
+  const of = (root, name) => nodes(root).filter((node) => node.attributes?.class?.split(' ').includes(name));
+  const options = { tone: 'neutral', wide: true, glow: true, band: { min: 4.88, max: 4.95 }, domain: { min: 4.86, max: 4.96 }, zones: false };
+  const soft = sparkline([4.86, 4.9], options);
+  assert.ok(of(soft, 'sparkline__band')[0].attributes.rx, 'без crispBand коридор прежний — скруглённый');
+  assert.equal(of(soft, 'sparkline__band-edge').length, 0);
+  const crisp = sparkline([4.86, 4.9], { ...options, crispBand: true });
+  const [band] = of(crisp, 'sparkline__band');
+  assert.ok(classes(band).includes('sparkline__band--crisp'));
+  assert.equal(band.attributes.rx, undefined);
+  const edges = of(crisp, 'sparkline__band-edge');
+  const top = Number(band.attributes.y);
+  const bottom = top + Number(band.attributes.height);
+  assert.deepEqual(edges.map(({ attributes }) => Number(attributes.y1)).map((y) => Math.round(y * 1e6)), [top, bottom].map((y) => Math.round(y * 1e6)));
+  const css = read('site/css/components/sparkline.css');
+  assert.match(css, /\.sparkline__band--crisp\s*\{[^}]*filter:\s*none/);
+});
+
+test('C-05 sparkline: label вернул null — точка без подписи, labelBelow — подпись под точкой', () => {
+  const nodes = (root) => [root, ...[...(root.children ?? [])].flatMap(nodes)];
+  const wrap = sparkline([4.86, 4.9, 4.88], { tone: 'neutral', wide: true, glow: true,
+    label: (value, index) => (index === 1 ? null : String(value)), labelBelow: (index) => index === 2 });
+  const labels = nodes(wrap).filter((node) => node.attributes?.class?.split(' ').includes('sparkline-labels__value'));
+  assert.deepEqual(labels.map((node) => node.textContent), ['4.86', '4.88']);
+  assert.deepEqual(labels.map((node) => classes(node).includes('sparkline-labels__value--below')), [false, true]);
+  assert.ok(classes(wrap).includes('sparkline-labels--below'));
+  const plain = sparkline([4.86, 4.9], { tone: 'neutral', wide: true, label: String });
+  assert.ok(!classes(plain).includes('sparkline-labels--below'), 'без labelBelow место снизу не резервируется');
+});
+
 test('D-52 шаг sparkline — самый мелкий, при котором точек не больше 16', () => {
   const cases = [
     ['2026-05-01', '2026-05-01', 'day'],
