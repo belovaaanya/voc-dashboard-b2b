@@ -111,8 +111,8 @@ test('J-112 the cut SHOULD be offered only for АБМ with versions, not wheneve
   assert.equal(offersVersions([rating({ channel: 'АБМ' }), rating({ channel: 'АБМ', app_version: ' ' })], 'АБМ'), false, 'старая сборка без поля');
 });
 
-test('J-112 versionOsChoices SHOULD keep the order iOS, Android and list only what is in the slice', () => {
-  assert.deepEqual(versionOsChoices(ROWS), ['ios', 'and']);
+test('J-112 versionOsChoices SHOULD keep the order Android, iOS and list only what is in the slice', () => {
+  assert.deepEqual(versionOsChoices(ROWS), ['and', 'ios']);
   assert.deepEqual(versionOsChoices([fact('And', '1.0.0', 5)]), ['and']);
   assert.deepEqual(versionOsChoices([fact('Win', '1.0.0', 5)]), []);
 });
@@ -131,7 +131,7 @@ test('J-112, J-149 АБМ SHOULD add «Версии» last; platforms are sectio
   assert.equal(cuts.at(-1), 'Версии');
   assert.equal(osList(block), undefined, 'в первом разрезе секций нет');
   click(block, CUT, 'Версии');
-  assert.deepEqual(osList(block), ['iOS', 'Android'], 'секции — iOS, затем Android');
+  assert.deepEqual(osList(block), ['Android', 'iOS'], 'секции — Android, затем iOS');
   assert.equal(block.element.querySelector('.os-checks'), null, 'J-149: галочек платформ нет');
   assert.equal(block.element.textContent.includes('Без последней цифры'), false, 'J-135: схлопывания нет');
   assert.deepEqual(cuts, ['Триггеры', 'Продукты', 'Версии'], 'J-128: ДКО в антидрайверах больше нет');
@@ -146,7 +146,7 @@ test('J-112, J-149 each platform section SHOULD list its versions by frequency a
   assert.equal(shown(block).includes('99.0.0') || shown(block).includes('98.0.0'), false, 'другая ОС и оценка без ОС не показаны');
   const labels = block.element.querySelectorAll('.heatmap__row-label').map((node) => node.textContent);
   assert.ok(labels.some((text) => text.startsWith('12.3.0')) && !labels.some((text) => /(iOS|Android)/.test(text)), 'у строки — номер, платформа — в подзаголовке секции');
-  assert.match(readable(block.element.querySelector('.heatmap__section-count')), /4 версии/);
+  assert.deepEqual(block.element.querySelectorAll('.heatmap__section-count').map(readable), ['2 версии', '4 версии']);
 });
 
 test('J-112 damage SHOULD be measured inside the selected OS', () => {
@@ -176,7 +176,7 @@ test('J-149 «Показать ещё» SHOULD expand only its own platform sect
   assert.deepEqual([shownOf(block, 'iOS').length, shownOf(block, 'Android').length], [10, 10]);
   moreOf(block, 'ios').dispatch('click');
   assert.deepEqual([shownOf(block, 'iOS').length, shownOf(block, 'Android').length], [12, 10], 'раскрыта только iOS');
-  assert.match(readable(block.element.querySelector('.heatmap-pagination__status')), /iOS: 12 из 12 · Android: 10 из 12/);
+  assert.match(readable(block.element.querySelector('.heatmap-pagination__status')), /Android: 10 из 12 · iOS: 12 из 12/);
 });
 
 test('J-112, J-149 the selected day SHOULD keep only platforms with ratings that day', () => {
@@ -188,7 +188,7 @@ test('J-112, J-149 the selected day SHOULD keep only platforms with ratings that
     rating({ appeal_date: '2026-05-03', device_os: 'Win', app_version: '3.0.0', mark: 5 }),
   ];
   const block = openVersions(contextFor({}, 'АБМ', rows, null, two));
-  assert.deepEqual(osList(block), ['iOS', 'Android'], 'positive control: за период обе ОС');
+  assert.deepEqual(osList(block), ['Android', 'iOS'], 'positive control: за период обе ОС');
   renderAntidrivers(block, contextFor({}, 'АБМ', rows, '2026-05-02', two));
   assert.deepEqual(osList(block), ['Android'], 'в выбранный день только Android');
   assert.deepEqual(shown(block).sort(), ['2.0.0', '2.1.0']);
@@ -208,7 +208,7 @@ test('J-112, J-149 the header OS filter SHOULD leave one platform section', () =
   renderAntidrivers(block, contextFor({ os: ['iOS'] }));
   assert.deepEqual(osList(block), ['iOS']);
   renderAntidrivers(block, contextFor());
-  assert.deepEqual(osList(block), ['iOS', 'Android'], 'снятый фильтр возвращает обе секции');
+  assert.deepEqual(osList(block), ['Android', 'iOS'], 'снятый фильтр возвращает обе секции');
 });
 
 test('J-112 a slice without iOS and Android SHOULD say so instead of an empty map', () => {
@@ -271,8 +271,8 @@ test('J-128, J-149 both platforms SHOULD be on screen at once, each row keyed wi
   assert.ok(keys.includes('iOS 12.3.0') && keys.includes('Android 7.1.0'), 'обе платформы на экране');
   assert.ok(keys.every((key) => /^(iOS|Android) /.test(key)), 'ключ строки — с платформой: выбор строки различает 12.4 iOS и Android');
   assert.ok(!keys.some((key) => key.includes('99.0.0') || key.includes('98.0.0')), 'другая ОС и оценка без ОС не входят');
-  const iosRows = keys.filter((key) => key.startsWith('iOS '));
-  assert.deepEqual(keys.slice(0, iosRows.length), iosRows, 'сначала вся секция iOS, затем Android');
+  const androidRows = keys.filter((key) => key.startsWith('Android '));
+  assert.deepEqual(keys.slice(0, androidRows.length), androidRows, 'сначала вся секция Android, затем iOS');
 });
 
 test('J-180 one OS map and one version key: heatmap row, driver pick and calendar «Релизы АБМ» agree', async () => {
