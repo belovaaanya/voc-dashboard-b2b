@@ -130,3 +130,25 @@ test('«Для аналитика» SHOULD round-trip in the URL and share the m
   assert.equal(viewOf('digest'), 'digest', 'positive control: остальные страницы — свои');
   assert.equal(viewOf('voc'), 'voc');
 });
+
+test('старая ссылка на «Обратную связь» открывает «Для аналитика» и ведёт к таблице', async () => {
+  const { opensTable, PAGES } = await import('../site/js/state/url-state.js');
+  const { readFileSync } = await import('node:fs');
+  assert.ok(!PAGES.includes('feedback'), 'отдельной страницы нет');
+  assert.equal(readState('?page=feedback').page, 'analyst');
+  assert.equal(readState('?page=verbatim').page, 'analyst');
+  assert.equal(readState('?verbatim-from=2026-01-01&verbatim-to=2026-01-31').page, 'analyst', 'прежний период таблицы — тоже ссылка на неё');
+  assert.equal(opensTable('?page=feedback&channel=АБМ'), true);
+  assert.equal(opensTable('?verbatim-preset=month'), true);
+  assert.equal(opensTable('?page=analyst'), false);
+  assert.equal(readState('?page=digest').page, 'digest', 'positive control: остальные страницы как были');
+  assert.equal(readState('').page, 'voc');
+  const main = readFileSync(new URL('../site/js/main.js', import.meta.url), 'utf8');
+  assert.match(main, /id: 'verbatim-table',[^\n]*page: ANALYST_PAGE/, 'таблица — только в режиме аналитика');
+  const index = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  assert.match(index, /id="full" data-mode="analyst" hidden/, 'колонка таблицы скрыта на главной');
+  assert.ok(index.indexOf('id="full"') > index.indexOf('id="problems"') && index.indexOf('id="full"') < index.indexOf('id="page-digest"'), 'таблица — после «Топ проблем» на виде главной');
+  assert.ok(!index.includes('page-feedback'));
+  const shell = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
+  assert.match(shell, /\[data-mode='analyst'\]\[hidden\]\s*\{\s*display: none;/, 'скрытая колонка не показывает пустую карточку на главной');
+});
