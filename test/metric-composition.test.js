@@ -193,7 +193,7 @@ test('segment trend: три шага периода справа от числа
   assert.deepEqual([...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__caption', 'metric__trend'], 'число с дельтой и объём слева, тренд — отдельной колонкой');
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1 \/ 3/, 'тренд — от бейджа до строки объёма');
-  assert.match(css, /\.metric--with-trend\s*\{[^}]*grid-template-columns:\s*max-content minmax\(0, 1fr\)/, 'колонка числа — по его ширине, тренду — остаток');
+  assert.match(css, /\.metric--with-trend\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) max-content/, 'колонка тренда — по ширине копии бейджа, числу — остаток');
   assert.match(css, /\.metric--with-trend > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'дельта под числом: ширина — тренду');
   assert.match(css, /\.metric--with-trend > \.metric__caption\s*\{[^}]*grid-column:\s*1 \/ -1/, '«N оценок» — во всю ширину у нижнего края');
 
@@ -202,8 +202,8 @@ test('segment trend: три шага периода справа от числа
   assert.deepEqual(labels, ['4,50', '5,00'], 'значения — только у крайних точек');
   assert.deepEqual(full.querySelectorAll('.sparkline-labels__tick').map((node) => node.textContent), ['сен', '', 'ноя'], 'шаги — только у крайних точек');
   const rules = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
-  assert.match(rules, /@container \(width < 56px\)\s*\{[^}]*sparkline-labels__axis[^}]*sparkline-labels__value--start/, 'в узкой карточке — линия и последнее значение');
-  assert.match(rules, /@container \(width < 28px\)\s*\{[^}]*sparkline-labels\s*\{\s*visibility:\s*hidden/, 'совсем узко — тренда нет, строка не растёт');
+  assert.match(rules, /@container \(width < 56px\)\s*\{\s*\.metric__trend \.sparkline-labels__value--start\s*\{\s*display:\s*none/, 'в узкой зоне — последнее значение и шаги');
+  assert.match(rules, /@container \(width < 28px\)\s*\{[^}]*sparkline-labels__plot[^}]*visibility:\s*hidden/, 'совсем узко — тренда нет');
 });
 
 test('segment trend: цвет — направление первой и последней точки, не план; ореол, вертикаль последней точки, пунктир плана', async () => {
@@ -234,4 +234,22 @@ test('segment trend: цвет — только направление, не ст
   assert.equal(trendTone(many, 'flat'), 'neutral', 'меньше 0,01 — серый');
   assert.equal(trendTone(many, null), 'neutral');
   assert.equal(trendTone(ratingsWithMarks(Array(12).fill(4)), 'up'), 'neutral', 'мало оценок — серый, как нейтральная карточка');
+});
+
+test('segment trend: зона по ширине бейджа плана — невидимая копия бейджа в колонке тренда; без плана копии нет', async () => {
+  const period = { from: '2026-11-01', to: '2026-11-30' };
+  const rows = [...ratingsWithMarks([5, 4], { appeal_date: '2026-09-10' }), ...ratingsWithMarks([5, 5], { appeal_date: '2026-11-04' })];
+  const render = (reference) => {
+    let content = null;
+    const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+    const select = ({ from }) => ({ rows: from ? rows : rows.filter(({ appeal_date: date }) => date >= period.from), previous: [] });
+    vocSegment(0)(block, { segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period, reference, label: (key, code) => code, select, setState() {} });
+    return content.querySelector('.metric__trend');
+  };
+  const plan = { channel: 'АБМ', segment: null, period_from: '2026-11-01', period_to: '2026-11-30', min: 4, max: 4.5 };
+  const sizer = render({ plan: [plan] }).querySelector('.metric__trend-sizer');
+  assert.ok(sizer, 'копия бейджа задаёт ширину зоны');
+  assert.equal(sizer.getAttribute('aria-hidden'), 'true', 'копия не озвучивается');
+  assert.match(sizer.textContent, /Выше плана/, 'та же надпись, что у бейджа в шапке — та же ширина');
+  assert.equal(render(null).querySelector('.metric__trend-sizer'), null, 'без плана бейджа нет — зона по запасной ширине');
 });
