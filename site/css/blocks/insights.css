@@ -131,18 +131,20 @@
   color: var(--color-text-strong);
 }
 
-/* J-98: выбранный чип — как выбранный таб: подложка, рамка и акцентный текст, без белой заливки (была J-58) */
+/* Выбранный чип — плашка выбранного канала шапки (J-243, неделя 16–22.11); до этого J-98 — как выбранный таб */
 .insight-kind[aria-pressed='true'],
 .insight-kind[aria-pressed='true']:hover,
 .insight-kind[aria-pressed='true']:focus-visible {
-  border-color: var(--color-border-strong);
-  background: var(--tab-active-surface);
-  color: var(--color-text-strong);
+  /* Неделя 16–22.11: выбранный тип — плашка выбранного канала шапки (J-243): белая в тёмной теме, тёмная в светлой */
+  border-color: var(--channel-selected-edge);
+  background: var(--channel-selected);
+  box-shadow: 0 1px 3px var(--channel-selected-shadow);
+  color: var(--channel-selected-text);
   font: var(--type-caption-strong);
 }
 
 .insight-kind[aria-pressed='true'] .insight-kind__count {
-  color: var(--color-text-secondary);
+  color: var(--channel-selected-text);
   font: var(--type-caption);
 }
 
@@ -181,10 +183,30 @@
 }
 
 /* J-60: выбранным остаётся только событие, переданное в детализацию; дни выбранной даты не обводятся, строку подсвечивает наведение */
-.insight-row[aria-pressed='true'] {
-  border-color: var(--color-text-tertiary);
-  background: var(--row-selected);
+.insight-row[aria-pressed='true'],
+.insight-row[aria-pressed='true']:hover,
+.insight-row[aria-pressed='true']:focus-visible {
+  /* Неделя 16–22.11: выбранное событие — плашка выбранного канала шапки (J-243), а не едва заметная подложка */
+  border-color: var(--channel-selected-edge);
+  background: var(--channel-selected);
+  box-shadow: 0 1px 3px var(--channel-selected-shadow);
 }
+
+/* На плашке весь текст строки — её тёмным (в светлой теме — светлым) цветом; тег сохраняет заливку тона */
+.insight-row[aria-pressed='true'] .insight-row__date,
+.insight-row[aria-pressed='true'] .insight-row__detail,
+.insight-row[aria-pressed='true'] .insight-row__value,
+.insight-row[aria-pressed='true'] .value-empty {
+  color: var(--channel-selected-text);
+}
+
+/* Фокус с клавиатуры на выбранной строке виден: кольцо цветом текста темы вокруг плашки (общий hover-row его снимает) */
+.insight-row[aria-pressed='true']:focus-visible {
+  box-shadow:
+    0 0 0 var(--focus-ring) var(--color-surface),
+    0 0 0 calc(2 * var(--focus-ring)) var(--color-text-strong);
+}
+
 
 /* Точка — по центру первой строки, даже когда тег ушёл под дату */
 .insight-row__marker {
