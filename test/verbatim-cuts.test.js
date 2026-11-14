@@ -687,3 +687,10 @@ test('колонка названий тянется ручкой: стрелк�
   assert.equal(block.element.querySelector('.problem-table').style.getPropertyValue('--problem-name-width'), '', 'двойной клик — исходная ширина');
   assert.ok(block.element.querySelector('.problem-table__group-head'), 'шапка группы — над значениями, по левому краю');
 });
+
+test('пилюли шагов — одной ширины, таблица не растягивает колонки на свободное место', () => {
+  const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
+  assert.match(css, /\.problem-step-pill\.heatmap-cell \{[^}]*width: calc\(var\(--space-8\) \* 2\);/, 'ширина пилюли — фиксированная');
+  assert.doesNotMatch(css, /\.problem-step-pill\.heatmap-cell \{[^}]*width: 100%/, 'не во всю колонку');
+  assert.doesNotMatch(css, /\.problem-table \{[^}]*min-width: 100%/, 'таблица не растягивается на ширину блока');
+});
