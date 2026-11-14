@@ -117,3 +117,24 @@ test('неделя 16–22.11: полоса событий под графико
   renderDynamics(analyst, ctx);
   assert.match(stripHeight(analyst), /^\d+px$/, 'positive control: события готовы — место под полосу есть');
 });
+
+test('неделя 16–22.11: прошлый период — только в «Для аналитика»; на главной ни пунктира, ни подписи', () => {
+  const legend = (analyst) => {
+    const block = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
+    renderDynamics(block, { ...context(), analyst });
+    return readableText(block.element.querySelector('.chart-legend'));
+  };
+  assert.match(legend(true), /Прошлый период/, 'positive control: у аналитика прошлый период подписан');
+  assert.doesNotMatch(legend(false), /Прошлый период/);
+});
+
+test('неделя 16–22.11: урон — красная линия с заливкой; последняя и выбранная точки — светящийся круг цвета точки', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync('site/js/blocks/dynamics.js', 'utf8');
+  assert.match(source, /if \(damagePoints\) appendDamageLine\(/, 'в режиме урона — линия, а не столбики');
+  assert.match(source, /markPoint\(circle, prefix, POINT_MARK_TONES\[pointTone\(bucket\.voc, plan\)\]\)/, 'тон метки — тон точки по плану');
+  const css = readFileSync('site/css/blocks/dynamics.css', 'utf8');
+  assert.match(css, /\.chart-line--damage\s*\{\s*stroke:\s*var\(--color-negative\)/);
+  assert.match(css, /\.chart-point\.is-mark\s*\{[^}]*filter:\s*drop-shadow/, 'метка светится');
+  assert.match(css, /\.chart-mark__core\s*\{\s*stop-color:\s*var\(--color-surface-sunken\)/, 'тёмная сердцевина, как у иконки события');
+});

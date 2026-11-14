@@ -224,9 +224,16 @@ export function insightText(insight, { label, state }) {
   };
 }
 
-/* J-25: эффект — доля затронутых пользователей, а не падение VOC. */
-function effectCaption(effect) {
+/*
+  J-25: эффект — доля затронутых пользователей, а не падение VOC. Неделя 16–22.11: ровно 0 в источнике — доля не
+  указана (авария без затронутых в справочник не попала бы); до 1 % — «<1 %», а не «0 %»
+*/
+export function effectCaption(effect) {
+  if (effect === null || effect === undefined || effect === 0) return 'Затронуто: доля не указана';
+  /* Доля вне 0–100 % — ошибка источника: число не показывается, чтобы его не приняли за долю */
+  if (!Number.isFinite(effect) || effect < 0 || effect > 1) return 'Затронуто: доля некорректна в источнике';
   const percent = roundShare(effect * 100);
+  if (percent < 1) return `Затронуто: <1${NBSP}% пользователей`;
   return `Затронуто: ${formatNumber(percent, Number.isInteger(percent) ? 0 : 1)}${NBSP}% пользователей`;
 }
 

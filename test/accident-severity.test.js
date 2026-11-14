@@ -36,3 +36,13 @@ test('J-25 calculated incident puts working-day count in its tag, without repeat
     assert.match(text.window, /рабочи/);
   }
 });
+
+test('неделя 16–22.11: доля затронутых меньше 1 % — «<1 %», ровно 0 — доля не указана', async () => {
+  const { effectCaption } = await import('../site/js/blocks/insights.js');
+  assert.equal(effectCaption(0), 'Затронуто: доля не указана');
+  assert.equal(effectCaption(null), 'Затронуто: доля не указана');
+  assert.equal(effectCaption(0.004), 'Затронуто: <1 % пользователей');
+  assert.equal(effectCaption(-0.2), 'Затронуто: доля некорректна в источнике');
+  assert.equal(effectCaption(1.5), 'Затронуто: доля некорректна в источнике');
+  assert.equal(effectCaption(0.12), 'Затронуто: 12 % пользователей', 'positive control: обычная доля');
+});
