@@ -21,12 +21,13 @@ import { SCALE_OPTIONS, buildTimeSeries, recommendedScale, withDamage } from '..
 const MARGIN = { top: 26, right: 12, bottom: 28, left: 44 };
 /* Ревью 13.11: названия осей — над шкалами, слева и справа на одной линии, с теми же краями, что их цифры */
 const AXIS_TITLE_Y = 8;
-const POINT_RADIUS = 3;
-/* Запас клипа под маркер с обводкой и под обводку линии на границе шкалы; ряды по x обрезаны точно (B-02, V-05) */
-const PLOT_BLEED = POINT_RADIUS * 2;
+/* Неделя 16–22.11: точка мельче — линия не теряется среди точек; мишень мыши — столбец интервала, он прежний */
+const POINT_RADIUS = 2;
+/* Запас клипа под выбранную точку (5) с обводкой и под обводку линии на границе шкалы; ряды по x обрезаны точно (B-02, V-05) */
+const PLOT_BLEED = 6;
 /* Переход тона линии — по центру границы коридора (J-15): точка у границы не стоит на сером участке */
 const ZONE_FADE = 16;
-const LABEL_OFFSET = POINT_RADIUS + 4;
+const LABEL_OFFSET = POINT_RADIUS + 5;
 const LABEL_GAP = 2;
 const LINE_SAMPLE = 3;
 /* Подпись даты `дд.мм.гг` ролью type-axis; с запасом, чтобы соседние не слипались */
@@ -564,7 +565,11 @@ function drawChart(block, context, stage, tooltip, model, size) {
     role: 'group',
     'aria-label': `Динамика VOC за ${formatDateRange(context.period.from, context.period.to)}`,
   });
-  svg.append(svgNode('title', null));
+  /*
+    Неделя 16–22.11: описание графика — `desc`, а не `title`: системная подсказка `title` всплывала поверх нашей
+    «Клик покажет события и антидрайверы этой точки». Screen reader читает `desc` так же
+  */
+  svg.append(svgNode('desc', null));
   svg.firstChild.textContent = 'Динамика VOC, план, предыдущий период и количество оценок';
   const dated = xLabelIndices(plot.width, current.length, DATE_LABEL_WIDTH);
   appendGrid(svg, domain, plot, dated.map((index) => currentPoints[index].x));

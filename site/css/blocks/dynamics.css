@@ -229,8 +229,11 @@
 
 .chart-point.is-hovered,
 .chart-point:focus-visible {
-  stroke: var(--color-text-strong);
-  stroke-width: calc(var(--divider-width) * 2);
+  /* Неделя 16–22.11: кольцо наведения — цвета самой точки (красное, зелёное, серое), а не белое; точка чуть крупнее */
+  r: calc(var(--chart-point-selected-radius) * 0.7);
+  stroke: color-mix(in srgb, currentColor 50%, transparent);
+  stroke-width: calc(var(--divider-width) * 6);
+  paint-order: stroke;
   outline: none;
 }
 
