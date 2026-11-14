@@ -12,11 +12,11 @@ function assertSummaryRenderer(main) {
   assert.match(main, /id: 'summary'.*modifier: 'card--summary'.*render: renderConclusion/);
 }
 
-function assertFigmaAccentComposition(source, css) {
-  assert.match(source, /summary-row__factors/);
-  /* J-70: текст и знак тона — `--tone-ink` (в тёмной теме он равен тону), заливка — доля самого тона */
-  assert.match(css, /\.summary-row__icon[^}]*color:\s*var\(--tone-ink, var\(--tone\)\)[^}]*color-mix\([^;]*var\(--tone-tint\)/s);
-  assert.match(css, /\.summary-row__factors[^}]*color:\s*var\(--tone-ink, var\(--tone\)\)/s);
+/* Тон направления — атрибут карточки и слой под содержимым, цвет — доля токена тона, а не литерал (C-02, J-67) */
+function assertToneComposition(source, css) {
+  assert.match(source, /dataset\.conclusionTone/);
+  assert.match(css, /\.card--summary\[data-conclusion-tone\][^{]*::before[^}]*color-mix\(in srgb, var\(--summary-tone\) var\(--plan-glow-strong\)/s);
+  assert.match(css, /data-conclusion-tone='negative'[^}]*--summary-tone:\s*var\(--color-negative\)/s);
 }
 
 test('SUM-4 summary placeholder SHOULD be replaced by a registered renderer', () => {
@@ -27,31 +27,30 @@ test('SUM-4 positive control: missing renderer MUST fail the registry guard', ()
   assert.throws(() => assertSummaryRenderer(MAIN.replace(/render: renderConclusion/, 'render: missing')));
 });
 
-test('SUM-5 renderer SHOULD use shared period contribution and actual comparison slices', () => {
+test('SUM-5 renderer SHOULD use one candidate pool for the computed and the LLM conclusion', () => {
   const source = read('site/js/blocks/conclusion.js');
-  /* Проекция по триггерам — одна на LLM-payload и расчётный вывод */
-  assert.match(source, /conclusionGroups\(conclusionFactors\(context\)\)/);
-  assert.match(read('site/js/core/conclusion-payload.js'), /conclusionFactors[\s\S]*TRIGGER\.values[\s\S]*export function conclusionPayload[\s\S]*conclusionFactors\(context\)/);
+  /* Пул кандидатов — один на LLM-payload и расчётный вывод */
+  assert.match(source, /mainConclusion\(conclusionFactors\(context\)\)/);
+  assert.match(read('site/js/core/conclusion-payload.js'), /function conclusionFactors\(\{ slice, previousSlice, reference, label \}\)[\s\S]*candidatePool\(previous, slice, \{ reference, label \}\)[\s\S]*export function conclusionPayload[\s\S]*directionCandidates/);
   assert.match(source, /formatImpact/);
-  assert.match(read('site/js/core/conclusion-payload.js'), /function conclusionFactors\(\{ slice, previousSlice, reference, label \}\)[\s\S]*periodFactors\(previous, slice, .*, label\)/);
   assert.doesNotMatch(source, /insightsOf|damageOf|elementDamage/);
-  assert.doesNotMatch(source, /\.filter\(|\.reduce\(|\.mark\b|toFixed|Intl\.|toLocaleString/);
+  assert.doesNotMatch(source, /\.reduce\(|\.mark\b|toFixed|Intl\.|toLocaleString/);
   assert.doesNotMatch(source, /АЗОН|Лояльност|Выписк|Платеж/);
 });
 
-test('SUM-6 Figma composition SHOULD expose AI marker, two signal tones and focus feedback', () => {
+test('SUM-6 one cause: direction headline, type, large cause, focus and the card tinted by direction', () => {
   const source = read('site/js/blocks/conclusion.js');
-  assert.match(source, /summary-row hover-row tone--\$\{tone\}/);
+  assert.match(source, /'VOC вырос — драйвер'/);
+  assert.match(source, /'VOC снизился — антидрайвер'/);
   assert.match(source, /tabindex/);
   assert.match(source, /aria-label/);
-  assert.match(source, /summary-row hover-row/, 'наведение и фокус строки — общий hover-row (ui-library)');
-  assert.match(CSS, /\.summary-row__icon[^}]*width:\s*var\(--space-8\)[^}]*height:\s*var\(--space-8\)/s);
-  assertFigmaAccentComposition(source, CSS);
+  assert.match(CSS, /\.summary-cause__name[^}]*font:\s*var\(--type-page-title\)/s, 'причина — крупно');
+  assertToneComposition(source, CSS);
 });
 
-test('SUM-6 positive control: solid accent tile MUST fail the Figma composition guard', () => {
+test('SUM-6 positive control: a literal tone share MUST fail the composition guard', () => {
   const source = read('site/js/blocks/conclusion.js');
-  assert.throws(() => assertFigmaAccentComposition(source, CSS.replace('var(--tone-tint)', '100%')));
+  assert.throws(() => assertToneComposition(source, CSS.replace('var(--plan-glow-strong)', '40%')));
 });
 
 /* Высоту верхней строки задают плитки метрик: вывод прокручивается в своей карточке (D-55, J-03) */
@@ -72,10 +71,12 @@ test('J-189 positive control: missing size containment and scroll guards MUST fa
   assert.throws(() => summaryIsBounded(args[0], args[1].replace(/overflow-y:\s*auto;/, ''), args[2]));
 });
 
-/* Высота вывода фиксирована каркасом: две причины по две строки помещаются, строка шапки не скачет при смене фильтров */
-test('summary card height is fixed by the shell and both rule and LLM lines clamp at two lines', () => {
+/* Высота вывода фиксирована каркасом: причина не длиннее двух строк, вторая строка — одной, строка шапки не скачет */
+test('summary card height is fixed by the shell; cause clamps at two lines, context at one', () => {
   const rule = read('site/css/shell.css').match(/\.metrics-grid > \.card--summary \{[^}]*\}/)?.[0] ?? '';
   assert.match(rule, /(?<![\w-])height:\s*calc\(var\(--space-10\) \* 4 \+ var\(--space-8\)\)/, 'фиксированная высота, а не минимум');
-  const clamp = read('site/css/blocks/conclusion.css').match(/\.summary-group \.summary-insight,\s*\.summary-insight--llm \{[^}]*\}/)?.[0] ?? '';
-  assert.match(clamp, /-webkit-line-clamp:\s*2/, 'строки правила и LLM — не больше двух, дальше многоточие');
+  const name = CSS.match(/\.summary-cause__name \{[^}]*\}/)?.[0] ?? '';
+  assert.match(name, /-webkit-line-clamp:\s*2/);
+  const detail = CSS.match(/\.summary-cause__detail \{[^}]*\}/)?.[0] ?? '';
+  assert.match(detail, /text-overflow:\s*ellipsis/);
 });
