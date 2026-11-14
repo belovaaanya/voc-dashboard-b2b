@@ -99,3 +99,38 @@ test('placeCards: cards do not overlap each other or the line; no room — no ca
   const blocked = placeCards([{ index: 2 }], { xs, line: [{ x: 0, y: 0 }, { x: 700, y: 50 }, { x: 0, y: 100 }, { x: 700, y: 150 }, { x: 0, y: 200 }], width: 700, height: 200, card });
   assert.deepEqual(blocked, [], 'линия проходит по всей высоте — места нет');
 });
+
+test('неделя 16–22.11: строки полосы — снижение, авария, инцидент, релиз и раскатка рядом, новый срез, провал оценок', () => {
+  assert.deepEqual(EVENT_LANES.map(({ kind }) => kind),
+    ['anomaly', 'incident', 'sustained-incident', 'release', 'rollout', 'new-slice', 'data-loss']);
+  assert.deepEqual(EVENT_LANES.filter(({ sizeBy }) => sizeBy === 'strength').map(({ kind }) => kind), ['anomaly', 'incident'],
+    'у снижения и аварии размер — сила, у остальных — число событий');
+});
+
+test('неделя 16–22.11: сила точки — у аварии доля × часы (0 — как 5 %, вне 0–100 % — ноль), у снижения — вклад в VOC канала', async () => {
+  const { eventStrength } = await import('../site/js/core/calendar.js');
+  const hour = 3600;
+  assert.equal(eventStrength({ kind: 'incident', effect: 0.5, duration_seconds: 2 * hour }), 1);
+  assert.equal(eventStrength({ kind: 'incident', effect: 0, duration_seconds: 2 * hour }), 0.1, 'доля «<10 %» — мелкая, но не ноль');
+  assert.equal(eventStrength({ kind: 'incident', effect: null, duration_seconds: hour }), 0.05, 'доля не указана — как 5 %');
+  assert.equal(eventStrength({ kind: 'incident', effect: -0.2, duration_seconds: 9 * hour }), 0, 'доля некорректна — самая мелкая точка');
+  assert.equal(eventStrength({ kind: 'incident', effect: 0.3 }), 0.3, 'без длительности — час');
+  const buckets = days('2026-05-01', 3);
+  let code = 0;
+  const rows = buckets.flatMap(({ from: day }) => Array.from({ length: 100 }, () => ({ appeal_date: day, voc_ccode: `s${(code += 1)}`, mark: 5 })));
+  const drop = { kind: 'anomaly', date: '2026-05-02', days: ['2026-05-02'], seriesByDay: [{ date: '2026-05-02', ratings: 50, gap: 0.2, voc: 4 }] };
+  assert.ok(Math.abs(eventStrength(drop, rows) - 0.1) < 1e-9, 'падение 0,2 × половина оценок канала');
+  const levels = (events) => eventLanes(events, buckets, rows).flatMap(({ cells }) => cells.map(({ level }) => level));
+  assert.deepEqual(levels([drop]), [3], '0,1 балла — крупная точка (порог 0,08)');
+  assert.deepEqual(levels([{ ...drop, seriesByDay: [{ date: '2026-05-02', ratings: 30, gap: 0.05, voc: 4 }] }]), [1], '0,015 — мелкая');
+  assert.deepEqual(levels([{ kind: 'incident', date: '2026-05-02', effect: 0.1, duration_seconds: 3 * hour }]), [2], '0,3 — средняя');
+  assert.deepEqual(levels(Array.from({ length: 4 }, () => ({ kind: 'release', date: '2026-05-02' }))), [3], 'у релиза — по числу: 4 и больше — крупная');
+});
+
+test('неделя 16–22.11: точки соседних интервалов соединены линией цвета строки, через пропуск — нет; подсказка говорит, что значит размер', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync('site/js/blocks/dynamics.js', 'utf8');
+  assert.match(source, /if \(next\?\.index !== index \+ 1\) return;/, 'линия — только к соседнему интервалу');
+  assert.match(source, /'Размер — число событий'/);
+  assert.match(source, /'Размер — сила: вклад в VOC канала'/);
+});
