@@ -8,6 +8,9 @@ import { segmented } from '../components/segmented.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { stateText } from '../components/status-panel.js';
 import { statusDot } from '../components/status-dot.js';
+import { tag } from '../components/tag.js';
+import { eventText } from './insights.js';
+import { accidentColor } from '../core/incident-events.js';
 import { element, svgNode } from '../ui/dom.js';
 import { formatCount, formatDate, formatDateRange, formatDayRange, formatDelta, formatInterval, formatNumber, formatRatings, formatVoc } from '../core/format.js';
 import { comparedPeriod } from '../core/period.js';
@@ -190,11 +193,11 @@ function appendXAxis(svg, series, points, frame, indices) {
 */
 /*
   Карточки крупных событий (неделя 16–22.11, «Для аналитика»): плашка подсказки графика на тонкой пунктирной ножке
-  к своей дате на оси. Внутри одной строкой — иконка и тип как в чипе календаря, одно число и дата: доля затронутых у
-  аварии, падение VOC у снижения, отрыв от плана у инцидента. Высота — как у `.chart-card` в стилях; ширина — по
+  к своей дате на оси. Внутри одной строкой — строка ленты «Календаря событий» в сжатом виде: иконка типа, дата,
+  тег типа и VOC справа — те же тексты (`eventText`) и тот же тег. Высота — как у `.chart-card` в стилях; ширина — по
   тексту, её меряет отрисовка до раскладки (`placeCards`), `CARD.width` — запас, если померить нельзя
 */
-const CARD = { width: 168, height: 24 };
+const CARD = { width: 240, height: 24 };
 /*
   Карточки — в своей полосе над областью графика (над подписями точек): при ежедневном масштабе линия VOC проходит
   почти по всей высоте, и внутри области карточка неизбежно легла бы на линию. Ножки идут вниз к дате на оси
@@ -216,18 +219,16 @@ function cardNumber(event) {
 
 const CARD_NUMBER_HINT = { [INCIDENT_EVENT]: 'затронуто', [ANOMALY_EVENT]: 'VOC к средней окна', [SUSTAINED_EVENT]: 'к нижней границе плана' };
 
-function cardSeparator() {
-  const separator = element('span', 'chart-card__separator', '·');
-  separator.setAttribute('aria-hidden', 'true');
-  return separator;
-}
-
-function eventCard(event, tone, label, number, date) {
+/* Строка ленты календаря в одну строку: иконка, дата, тег типа, VOC — те же части, что у `insight-row` */
+function eventCard(event, tone, text, label, number, date) {
   const card = element('button', 'chart-card glass');
   card.type = 'button';
+  if (event.kind === INCIDENT_EVENT) card.style.setProperty('--accident-tone', accidentColor(event.effect, event.duration_seconds));
   card.setAttribute('aria-label', `${date}. ${label}: ${number} ${CARD_NUMBER_HINT[event.kind]}. ${POINT_HINT}`);
-  card.append(statusDot(tone, 'event-sm'), element('span', 'chart-card__label', label), cardSeparator(),
-    element('span', 'chart-card__value', number), cardSeparator(), element('span', 'chart-card__date', date.slice(0, 5)));
+  /* Дата — день события на оси (ДД.ММ), а не диапазон серии ленты: длительность серии уже в теге («Инцидент 6 дн»),
+     а узкая карточка оставляет место соседним */
+  card.append(statusDot(tone, 'event'), element('span', 'chart-card__date', date.slice(0, 5)), tag(text.title, text.color));
+  if (text.value !== null && text.value !== 'VOC —') card.append(element('span', 'chart-card__value', text.value));
   return card;
 }
 
@@ -238,7 +239,7 @@ function appendEventCards(stage, svg, candidates, series, points, plot, tooltip,
   const drafts = candidates.slice(0, CARD_MEASURED).map((candidate) => {
     const { event } = candidate;
     const text = { tone: CARD_TONES[event.kind], label: CARD_LABELS[event.kind], number: cardNumber(event), date: formatDate(event.date) };
-    const card = eventCard(event, text.tone, text.label, text.number, text.date);
+    const card = eventCard(event, text.tone, eventText(event, context), text.label, text.number, text.date);
     card.style.visibility = 'hidden';
     stage.append(card);
     return { ...candidate, ...text, card, width: Math.ceil(card.offsetWidth || CARD.width) };
