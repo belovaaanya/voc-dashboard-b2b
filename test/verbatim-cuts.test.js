@@ -9,7 +9,7 @@ import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
 const { createBlock } = await import('../site/js/shell/block.js');
-const { renderVerbatimCards, shareTrend, keepPagePosition, clampNameWidth, NAME_WIDTH_MIN, NAME_WIDTH_MAX, VERSION_LEGEND, EXPERTISE_QUOTE } = await import('../site/js/blocks/verbatim-cards.js');
+const { renderVerbatimCards, shareTrend, keepPagePosition, heatRank, clampNameWidth, NAME_WIDTH_MIN, NAME_WIDTH_MAX, VERSION_LEGEND, EXPERTISE_QUOTE } = await import('../site/js/blocks/verbatim-cards.js');
 const { delta } = await import('../site/js/components/delta.js');
 const { buildProblemCards, buildVerbatimRows, PROBLEM_CUTS } = await import('../site/js/core/verbatim.js');
 
@@ -693,4 +693,15 @@ test('пилюли шагов — одной ширины, таблица не �
   assert.match(css, /\.problem-step-pill\.heatmap-cell \{[^}]*width: calc\(var\(--space-8\) \* 2\);/, 'ширина пилюли — фиксированная');
   assert.doesNotMatch(css, /\.problem-step-pill\.heatmap-cell \{[^}]*width: 100%/, 'не во всю колонку');
   assert.doesNotMatch(css, /\.problem-table \{[^}]*min-width: 100%/, 'таблица не растягивается на ширину блока');
+});
+
+test('подсветка шагов — по квантилям: выброс не гасит остальные, ноль — без тона', () => {
+  const rank = heatRank([1, 2, 3, 4, 5, 6, 7, 19, 0, 0]);
+  assert.equal(rank(1), 0, 'наименьшее — низ шкалы');
+  assert.equal(rank(19), 1, 'наибольшее — верх');
+  assert.ok(rank(7) > 0.8, 'при линейной шкале 7 из 19 было бы 0,37 — теперь почти верх');
+  assert.equal(rank(0), null, 'ноль — без тона');
+  assert.equal(heatRank([4, 4, 1, 9])(4), 0.5, 'равные — средним рангом');
+  assert.equal(heatRank([5])(5), 1, 'одно значение — во всю силу');
+  assert.equal(heatRank([])(3), null);
 });
