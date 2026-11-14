@@ -283,7 +283,7 @@
 
 /*
   Карточки крупных событий на графике (неделя 16–22.11, «Для аналитика»): плашка подсказки графика (стекло, радиус
-  подсказки), внутри одной строкой иконка и тип как в чипе календаря, число как значение подсказки и дата подписью.
+  подсказки), внутри одной строкой — строка ленты календаря: иконка, дата ролью даты ленты, тег типа, VOC сильнее.
   Высота — как `CARD.height` в dynamics.js: раскладка знает её заранее, ширину меряет по тексту
 */
 .chart-card {
@@ -291,7 +291,7 @@
   z-index: 1;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   height: var(--space-6);
   padding: 0 var(--space-2);
   border-radius: var(--radius-tooltip);
@@ -304,16 +304,11 @@
 .chart-card:hover,
 .chart-card:focus-visible {
   border-color: var(--color-border-strong);
-  color: var(--color-text-strong);
 }
 
 .chart-card__value {
   color: var(--color-text-strong);
-}
-
-.chart-card__separator,
-.chart-card__date {
-  color: var(--color-text-tertiary);
+  font: var(--type-caption-strong);
 }
 
 .chart-cards {
