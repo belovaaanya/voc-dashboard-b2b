@@ -96,7 +96,8 @@ test('неделя 16–22.11: у графика нет системной по�
   assert.doesNotMatch(source, /svgNode\('title'/, 'title всплывал поверх подсказки точки');
   assert.match(source, /svgNode\('desc'/);
   const css = readFileSync('site/css/blocks/dynamics.css', 'utf8');
-  const hovered = css.match(/\.chart-point\.is-hovered,\s*\.chart-point:focus-visible\s*\{([^}]*)\}/)[1];
+  const hovered = css.match(/\.chart-point\.is-hovered:not\(\.is-selected\)\s*\{([^}]*)\}/)[1];
+  assert.match(css.match(/\.chart-point:focus-visible\s*\{([^}]*)\}/)[1], /stroke:\s*var\(--color-text-strong\)/, 'фокус с клавиатуры — сплошное контрастное кольцо');
   assert.match(hovered, /stroke:\s*color-mix\(in srgb, currentColor/, 'кольцо — цвет точки');
   assert.doesNotMatch(hovered, /--color-text-strong/, 'positive control: не белое');
 });
