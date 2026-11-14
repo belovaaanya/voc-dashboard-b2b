@@ -634,7 +634,7 @@ function roleTrend(role, data) {
   const wrap = element('div', 'digest-trend digest-trend--fill');
   wrap.title = `VOC ${months ? 'по месяцам' : 'по неделям'}${data.plan ? `; полоса — план ${formatVoc(data.plan.min)}–${formatVoc(data.plan.max)}` : ''}`;
   /* Точки роли с малой выборкой за краем общей шкалы прижаты к краю (clampToDomain), подписи — настоящие значения */
-  wrap.append(sparkline(clampToDomain(values, domain), { tone: 'neutral', wide: true, fill: true, label: (_value, index) => vocText(values[index]), band,
+  wrap.append(sparkline(clampToDomain(values, domain), { tone: 'neutral', wide: true, fill: true, label: (_value, index) => vocText(values[index]), band, planFill: true,
     ...(domain ? { domain } : {}), axis: points.map((point) => (months ? monthShort(point.month) : dayMonth(point.from))) }));
   return wrap;
 }
