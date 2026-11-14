@@ -70,8 +70,9 @@ test('CONV-5 карточка: у аналитика за целый месяц 
   assert.match(month.content.attributes.class, /conversion--compact/);
   const steps = month.content.querySelectorAll('.conversion__step');
   assert.equal(steps.length, 3, 'узкая карточка — только ступени с данными');
-  assert.equal(steps[0].querySelector('.conversion__value').textContent, '2');
-  assert.match(steps[2].querySelector('.conversion__share').textContent, /^50,0\s%$/);
+  assert.equal(steps[0].querySelector('.conversion__value').textContent, '2', 'у оценок крупно — число');
+  assert.match(steps[2].querySelector('.conversion__value').textContent, /^50,0\s%$/, 'у «С ОС» крупно — доля');
+  assert.match(steps[2].querySelector('.conversion__share').textContent, /^1\s/, 'мелко — число');
   assert.equal(steps[2].title, 'С комментарием или обзвоном');
   const main = render({ from: '2026-05-01', to: '2026-05-31', complete: true }, false);
   const wide = main.content.querySelectorAll('.conversion__step');
@@ -112,9 +113,10 @@ test('CONV-8 главная: конверсия за любой период —
   assert.equal(view.conversion, true, 'на главной — конверсия и за неполный месяц');
   assert.deepEqual(view.titles, ['Конверсия опроса']);
   assert.equal(view.head.note, 'за 01.11–09.11.26, от оценивших', 'период назван: ступени — не за месяц');
-  const values = [...view.content.querySelectorAll('.conversion__value')].map((node) => node.textContent);
-  assert.deepEqual(values, ['3', '2', '1'], 'оценки, сниженные и с ОС — по срезу периода');
-  assert.match(view.content.querySelectorAll('.conversion__share')[4].textContent, /^33,3\s%$/);
+  const values = [...view.content.querySelectorAll('.conversion__value')].map((node) => node.textContent.replace(/\s/g, ' '));
+  assert.deepEqual(values, ['3', '66,7 %', '33,3 %'], 'крупно: оценки — числом, сниженные и с ОС — долей, по срезу периода');
+  const small = [...view.content.querySelectorAll('.conversion__share')].map((node) => node.textContent.replace(/\s/g, ' '));
+  assert.deepEqual(small.slice(2), ['100,0 %', '2 оценки', '1 оценка'], 'мелко: у оценок «100 %», у долей — число');
 });
 
 test('CONV-9 рамка луча с запасом: дальнее свечение (масштаб и 3σ размытия) гаснет внутри неё, а не срезается краем', async () => {
@@ -157,7 +159,7 @@ test('CONV-10 изменение к прошлому периоду: оценк�
   const current = [...Array.from({ length: 6 }, () => rating({ mark: 5 })), ...[2, 2, 3].map((mark) => rating({ mark, has_feedback: true }))];
   const steps = Object.fromEntries(surveyConversion(current, previous).map((step) => [step.key, step.change]));
   assert.equal(steps.mau, null);
-  assert.deepEqual(steps.rated, { kind: 'count', value: -1, growth: 'good' }, 'больше оценок — хорошо');
+  assert.deepEqual(steps.rated, { kind: 'count', value: -1, percent: -10, growth: 'good' }, 'больше оценок — хорошо; в процентах к прошлому: 9 против 10 — −10 %');
   assert.equal(steps.negative.kind, 'share');
   assert.ok(Math.abs(steps.negative.value - (300 / 9 - 20)) < 1e-9, 'доля 1–3: 33,3 % против 20 %');
   assert.equal(steps.negative.growth, 'bad', 'рост доли 1–3 — плохо');
@@ -178,7 +180,7 @@ test('CONV-11 незаконченный период: дельта оценок
     renderConversion(block, { slice, previousSlice, period, rows: slice });
     const changes = [...content.querySelectorAll('.conversion__change')];
     const tone = (node) => node.querySelector('.delta')?.attributes.class.split(' ').find((name) => name.startsWith('tone--'));
-    return { rated: changes[2], negative: changes[3], tone };
+    return { rated: changes[0], negative: changes[1], tone };
   };
   const unfinished = render({ preset: 'month', from: '2026-11-01', to: '2026-11-09', complete: false });
   assert.equal(unfinished.tone(unfinished.rated), 'tone--faint', 'часть ноября против целого октября — не тревога');
@@ -226,4 +228,22 @@ test('CONV-13 узкая карточка и старая выгрузка бе�
   const steps = content.querySelectorAll('.conversion__step');
   assert.equal(steps.length, 3);
   assert.equal(steps[2].querySelector('.value-empty').textContent, '—');
+});
+
+test('CONV-14 иерархия: крупно значение и изменение в одной строке, мелко второе значение; у оценок — проценты', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { renderConversion } = await import('../site/js/blocks/conversion.js');
+  let content;
+  const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
+  const slice = [rating({ mark: 5 }), rating({ mark: 2, has_feedback: true }), rating({ mark: 5 })];
+  const previousSlice = Array.from({ length: 4 }, () => rating({ mark: 5, has_feedback: false }));
+  renderConversion(block, { slice, previousSlice, period: { preset: 'month', from: '2026-05-01', to: '2026-05-31', complete: true }, rows: slice });
+  const steps = content.querySelectorAll('.conversion__step');
+  const line = (step) => step.querySelector('.conversion__line');
+  assert.equal(line(steps[2]).querySelector('.conversion__value').textContent, '3');
+  assert.match(line(steps[2]).querySelector('.conversion__change').textContent, /^−25\s%/, 'оценки: 3 против 4 — −25 %');
+  assert.match(steps[2].querySelector('.conversion__share').textContent, /^100,0\s%$/);
+  assert.match(line(steps[3]).querySelector('.conversion__change').textContent, /^\+33,3\sп\.\sп\./, '1–3 — изменение доли в п.п. в строке доли');
+  assert.ok(line(steps[0]).querySelector('.value-empty'), 'MAU — «—», как было');
 });

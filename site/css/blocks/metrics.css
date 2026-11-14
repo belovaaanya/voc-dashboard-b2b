@@ -507,7 +507,7 @@
   flex: 1 1 auto;
   grid-template-rows: auto minmax(var(--space-8), 1fr) auto auto;
   /* Доли колонок — те же, что COLUMNS в blocks/conversion.js: по ним стоят центры полосы */
-  grid-template-columns: 0.7fr 0.9fr 1.4fr 1fr 1fr;
+  grid-template-columns: 0.45fr 0.5fr 1.2fr 1.2fr 1.2fr;
   align-self: stretch;
   min-width: 0;
   position: relative;
@@ -564,6 +564,8 @@
   grid-template-rows: subgrid;
   justify-items: center;
   min-width: 0;
+  /* Поле у разделителя: значение с изменением не подходит к соседней ступени ближе 8 px, а уходит строкой ниже */
+  padding-inline: var(--space-1);
   text-align: center;
 }
 
@@ -580,28 +582,30 @@
   grid-row: 1;
 }
 
-.conversion__value,
-.conversion__step > .value-empty {
+.conversion__line {
   grid-row: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 var(--space-1);
+  min-width: 0;
+}
+
+.conversion__value,
+.conversion__line > .value-empty {
   color: var(--color-text-strong);
   font: var(--type-funnel-value);
   white-space: nowrap;
 }
 
-.conversion__step > .value-empty {
+.conversion__line > .value-empty {
   color: var(--color-text-tertiary);
 }
 
-.conversion__share-row {
-  grid-row: 4;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 1lh;
-  white-space: nowrap;
-}
-
 .conversion__share {
+  grid-row: 4;
+  min-height: 1lh;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
   white-space: nowrap;
