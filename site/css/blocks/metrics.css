@@ -600,7 +600,7 @@
   stroke-linecap: round;
 }
 
-/* Луч хвоста — светлый, с мягким ореолом потока; в светлой теме тоже светлый, без тёмной линии */
+/* Луч хвоста с мягким ореолом потока: в тёмной теме светлый, в светлой — лавандовый темнее потока, без чёрного */
 .conversion__thread {
   stroke: var(--funnel-beam);
   stroke-width: 1.5;
@@ -616,5 +616,8 @@
 }
 
 .conversion__change {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   font: var(--type-caption);
 }
