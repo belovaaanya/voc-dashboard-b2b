@@ -21,7 +21,8 @@ export function installBrowser({ fixture = true, reference = (value) => value } 
   /* J-40: график, антидрайверы и календарь — в слоте группы аналитики, main.js переносит их в карточку группы */
   const analysis = host('analysis');
   ['main', 'drivers', 'rail-main', 'problems'].forEach((id) => host(id, analysis));
-  host('full', host('verbatim'));
+  /* Таблица прямой речи — колонка только режима аналитика, отдельной карточкой */
+  host('full');
   /* J-151: страницы дайджеста и ролей — свои слоты */
   ['digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles'].forEach((id) => host(id));
   Object.assign(document, {

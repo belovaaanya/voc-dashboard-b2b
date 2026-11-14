@@ -54,6 +54,8 @@ if (!KEBAB.test(host) || !hosts.has(host)) fail(`нет колонки ${host}; 
 const hostAt = INDEX.indexOf(`id="${host}"`);
 if (hostAt === -1) fail(`в site/index.html нет колонки id="${host}"`);
 const page = [...INDEX.slice(0, hostAt).matchAll(/data-page="([\w-]+)"/g)].at(-1)?.[1] ?? 'voc';
+/* Колонка только режима аналитика (`data-mode="analyst"`, таблица прямой речи) — блок с `page: ANALYST_PAGE` */
+const analystOnly = /^[^>]*data-mode="analyst"/.test(INDEX.slice(hostAt));
 
 const lastStyle = [...INDEX.matchAll(/^<link rel="stylesheet" href="css\/blocks\/[\w-]+\.css">\n/gm)].at(-1);
 const lastImport = [...MAIN.matchAll(/^import .* from '\.\/blocks\/[\w-]+\.js';\n/gm)].at(-1);
@@ -69,7 +71,7 @@ const insertAfter = (text, match, offset, line) => {
   return `${text.slice(0, end)}${line}${text.slice(end)}`;
 };
 const renderName = `render${id.split('-').map((part) => part[0].toUpperCase() + part.slice(1)).join('')}`;
-const pageField = page === 'voc' ? '' : `, page: '${page}'`;
+const pageField = analystOnly ? ', page: ANALYST_PAGE' : page === 'voc' ? '' : `, page: '${page}'`;
 
 /* Всё собрано до первой записи: ошибка выше не оставляет половины блока */
 const writes = {
