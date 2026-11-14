@@ -84,6 +84,16 @@ export function kindsOf(context) {
   return context.analyst ? KINDS : KINDS.filter(({ value }) => MAIN_KINDS.has(value));
 }
 
+/*
+  Иконка типа (неделя 16–22.11): один цвет на тип — красный снижения VOC, бирюзовый провала оценок, малиновый
+  инцидента, фиолетовый нового среза, оранжевый аварии, зелёный релиза, серый раскатки. Цвет тега строки (план,
+  тяжесть аварии) остаётся своим: иконка говорит «что это», тег — «насколько»
+*/
+const KIND_ICON = {
+  [ANOMALY_EVENT]: 'negative', [DATA_LOSS_EVENT]: 'data-loss', [SUSTAINED_EVENT]: 'incident', [NEW_SLICE_EVENT]: 'purple',
+  [INCIDENT_EVENT]: 'orange', [RELEASE_EVENT]: 'positive', [ROLLOUT_EVENT]: 'neutral',
+};
+
 /** Подпись типа: у раскатки — с каналом («Раскатка НИБ»), остальные — как в `KINDS`. */
 export function kindLabel({ label, channelLabel }, channel) {
   return channelLabel && channel ? `${label} ${channel}` : label;
@@ -317,7 +327,8 @@ function kindChips(block, context, counts, kinds) {
     chip.setAttribute('aria-pressed', String(pressed));
     /* Тип без событий выбрать нельзя; выбранный остаётся доступным, чтобы его снять */
     chip.disabled = !pressed && count === 0;
-    chip.append(element('span', 'insight-kind__label', label), element('span', 'insight-kind__count', formatCount(count)));
+    /* Чип — та же иконка типа, что в строке ленты: чип читается как легенда ленты */
+    chip.append(statusDot(KIND_ICON[value], 'event-sm'), element('span', 'insight-kind__label', label), element('span', 'insight-kind__count', formatCount(count)));
     chip.setAttribute('aria-label', `${label}, ${formatCount(count)} ${plural(count, ['событие', 'события', 'событий'])}`);
     chip.addEventListener('click', (event) => {
       const next = new Set(chosen);
@@ -381,7 +392,7 @@ function eventRow(block, context, event, index) {
     detail.append(value);
   }
   const marker = element('span', 'insight-row__marker');
-  marker.append(statusDot(text.color, 'row'));
+  marker.append(statusDot(KIND_ICON[event.kind] ?? text.color, 'event'));
   row.append(marker, headline);
   row.append(detail);
   row.addEventListener('click', () => {

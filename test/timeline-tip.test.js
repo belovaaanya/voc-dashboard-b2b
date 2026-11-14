@@ -58,12 +58,13 @@ test('J-57 the tip SHOULD survive a repaint and stay out of the accessible name'
   assert.ok([...stage.children].includes(tip()));
 });
 
-test('J-98/J-59 selected event chips are calm like a selected tab and block titles are tighter', () => {
+test('selected event chip and row are the header channel plaque (week 16–22.11, cancels J-98 in part); block titles are tighter (J-59)', () => {
   const insights = readFileSync('site/css/blocks/insights.css', 'utf8');
   const pressed = insights.match(/\.insight-kind\[aria-pressed='true'\][^{]*\{([^}]*)\}/)[1];
-  assert.match(pressed, /background:\s*var\(--tab-active-surface\)/);
-  assert.match(pressed, /border-color:\s*var\(--color-border-strong\)/);
-  assert.doesNotMatch(pressed, /--color-on-accent/, 'белой заливки с тёмным текстом нет');
+  assert.match(pressed, /background:\s*var\(--channel-selected\)/, 'чип — плашка выбранного канала');
+  assert.match(pressed, /color:\s*var\(--channel-selected-text\)/);
+  const row = insights.match(/\.insight-row\[aria-pressed='true'\][^{]*\{([^}]*)\}/)[1];
+  assert.match(row, /background:\s*var\(--channel-selected\)/, 'строка события — та же плашка');
   const tracking = readFileSync('site/css/tokens.css', 'utf8').match(/--tracking-title:\s*([^;]+);/)[1];
   assert.ok(parseFloat(tracking) < 0.02, `разрядка заголовков ${tracking}`);
 });

@@ -117,13 +117,13 @@ test('J-69 кнопка — справа в строке шапки, после�
   const order = () => [...host.querySelector('.shell-head__bar').children].map((node) => node.attributes.class.split(' ').at(-1));
   /* J-75: перед темой может стоять «Обновить данные» десктопного приложения — тема всё равно последняя */
   renderHeader(host, context);
-  assert.deepEqual(order().slice(-2), ['shell-head__settings', 'theme-toggle'], 'настройки — перед темой, тема последняя');
+  assert.equal(order().at(-1), 'theme-toggle', 'тема последняя');
+  assert.ok(!order().includes('shell-head__settings'), 'кнопки настроек нет: «С кэшбеком» — в строке фильтров');
   renderHeader(host, context);
-  assert.deepEqual(order().slice(-2), ['shell-head__settings', 'theme-toggle'], 'перерисовка вокруг оставленных настроек сохраняет порядок');
-  /* J-168: на странице ролей настроек нет — тема по-прежнему последняя */
+  assert.equal(order().at(-1), 'theme-toggle', 'перерисовка сохраняет порядок');
+  /* J-168: на странице ролей — тоже тема последняя */
   renderHeader(host, { ...context, slim: true });
   assert.equal(order().at(-1), 'theme-toggle');
-  assert.equal(host.querySelector('#settings-popover'), null);
   assert.match(read('site/css/shell.css'), /\.theme-toggle \{[^}]*margin-inline-start: auto;/);
 });
 

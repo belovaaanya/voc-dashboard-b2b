@@ -58,3 +58,14 @@ test('J-26 hidden direction filter is removed from legacy table state without dr
   assert.deepEqual(detailRows.map(({ cps }) => cps), [['D1'], ['D2']], 'source-backed mapping is retained');
   assert.equal(createSelector({ rows, state: { channel: 'АБМ', filters: { cp: ['D1'] } }, period, dimensions: DIMENSIONS, reference })().rows.length, 1, 'other blocks can still compute the direction cut');
 });
+
+test('старая ссылка с фильтром продуктов открывается и не сужает срез молча: продукт убран из шапки', () => {
+  const productReference = { operations: { АБМ: { A: { product: 'P1' }, B: { product: 'P2' } } } };
+  const requested = readState('?channel=АБМ&product=P1&segment=S');
+  assert.deepEqual(requested.filters.product, ['P1'], 'positive control: параметр читается из адреса');
+  const filters = resolveState({ channel: 'АБМ', ...requested }, { rows, reference: productReference, channels: ['АБМ'], fallbackPeriod: period,
+    manifestPeriod: { from: '2026-05-01', to: '2026-05-31' } }).state.filters;
+  assert.equal(filters.product, undefined, 'фильтр продукта снят');
+  assert.deepEqual(filters.segment, ['S'], 'видимые фильтры сохранены');
+  assert.ok(!new URLSearchParams(toSearch({ ...requested, filters })).has('product'), 'дописанный адрес — без product');
+});
