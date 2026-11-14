@@ -506,9 +506,8 @@
 .conversion__share-row {
   grid-row: 4;
   display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: var(--space-2);
+  flex-direction: column;
+  align-items: center;
   min-height: 1lh;
   white-space: nowrap;
 }
@@ -543,8 +542,10 @@
 }
 
 /* Тонкие вертикальные разделители между ступенями — как в стратегии */
+/* Разделитель ступеней — у подписей и чисел, над потоком он гаснет: прямая линия поперёк потока читалась его краем */
 .conversion__step + .conversion__step {
   border-inline-start: var(--hairline) solid var(--color-border);
+  border-image: linear-gradient(180deg, var(--color-border) 0 15%, transparent 30% 55%, var(--color-border) 70%) 1;
 }
 
 .conversion__change {
