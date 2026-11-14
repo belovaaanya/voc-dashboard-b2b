@@ -125,16 +125,19 @@ function monthTable(months, rows) {
   return table;
 }
 
-function unavailable(block) {
+/* Дайджест не сужается фильтрами — пустой блок советует другой месяц, а не «снимите фильтры» (неделя 16–22.11) */
+const DIGEST_EMPTY = { title: 'Нет данных за этот месяц', detail: 'Выберите другой месяц в шапке.' };
+
+function unavailable(block, texts) {
   block.setHead();
-  block.setState(EMPTY);
+  block.setState(EMPTY, texts);
 }
 
 export function renderDigestSummary(block, context) {
   const digest = digestOf(context);
   /* Заголовок страницы — «VOC-дайджест · Месяц ГГГГ» ролью --type-page-title (card--page-head); канал виден в шапке дашборда */
   block.setTitle(digest ? `VOC-дайджест · ${monthTitle(digest.month)}` : 'VOC-дайджест');
-  if (!digest) return unavailable(block);
+  if (!digest) return unavailable(block, DIGEST_EMPTY);
   block.setHead({ marker: planDotNode(digest.voc.voc, digest.voc.plan) });
   const content = element('div', 'digest-summary');
 
@@ -164,7 +167,7 @@ export const digestSegment = (index) => (block, context) => {
   const digest = digestOf(context);
   const segment = digest?.segments[index];
   block.setTitle(segment ? `VOC ${segment.code}` : 'Сегмент');
-  if (!segment || !segment.count) return unavailable(block);
+  if (!segment || !segment.count) return unavailable(block, DIGEST_EMPTY);
   block.setHead();
   const content = element('div', 'digest-segment');
   const numbers = element('div', 'metric digest-segment__numbers');
@@ -239,7 +242,7 @@ function hbarsHead() {
 export function renderDigestDko(block, context) {
   const digest = digestOf(context);
   block.setTitle('ДКО: антидрайверы');
-  if (!digest?.groups.length) return unavailable(block);
+  if (!digest?.groups.length) return unavailable(block, DIGEST_EMPTY);
   const damage = dkoMetric === 'damage';
   block.setHead({ controls: [segmented({
     label: 'Числа антидрайверов дайджеста',
@@ -289,7 +292,7 @@ export function renderDigestStability(block, context) {
   block.setTitle('ДКО: стабильность');
   const points = digest?.stability ?? [];
   /* Нет урона ни в одном месяце (данных нет или все нули) — пустое состояние карточки, а не ряд пустых столбиков */
-  if (!points.some(({ damage }) => damage !== null && roundImpact(damage) !== 0)) return unavailable(block);
+  if (!points.some(({ damage }) => damage !== null && roundImpact(damage) !== 0)) return unavailable(block, DIGEST_EMPTY);
   const [previous, current] = points.slice(-2).map(({ damage }) => (damage === null ? null : roundImpact(damage)));
   const shift = current === null || previous === null ? null : current - previous;
   block.setHead({ note: shift === null ? null : leadNode(shift, { shape: { round: roundImpact, format: formatImpact } }) });
@@ -333,9 +336,9 @@ export function renderDigestStability(block, context) {
 export function renderDigestTriggers(block, context) {
   const digest = digestOf(context);
   block.setTitle('Триггеры: драйверы и антидрайверы');
-  if (!digest) return unavailable(block);
+  if (!digest) return unavailable(block, DIGEST_EMPTY);
   const triggers = buildTriggers({ rows: context.channelRows, month: digest.month, reference: context.reference, label: context.label });
-  if (!triggers.drivers.length && !triggers.antidrivers.length) return unavailable(block);
+  if (!triggers.drivers.length && !triggers.antidrivers.length) return unavailable(block, DIGEST_EMPTY);
   block.setHead();
   const peak = Math.max(0.0001, ...[...triggers.drivers, ...triggers.antidrivers].map(({ impact }) => Math.abs(impact)));
   const content = element('div', 'digest-triggers');
@@ -371,10 +374,10 @@ export function renderDigestPlatforms(block, context) {
   block.setTitle('iOS / Android');
   /* Карточка есть только у мобильного канала: у других каналов ОС в выгрузке нет, пустая карточка не нужна */
   block.element.hidden = context.state.channel !== MOBILE_CHANNEL;
-  if (!digest || block.element.hidden) return unavailable(block);
+  if (!digest || block.element.hidden) return unavailable(block, DIGEST_EMPTY);
   const detail = buildPlatforms({ rows: context.channelRows, month: digest.month, reference: context.reference });
   const points = detail.platforms.flatMap(({ months }) => months);
-  if (!points.some(({ voc: value }) => value !== null)) return unavailable(block);
+  if (!points.some(({ voc: value }) => value !== null)) return unavailable(block, DIGEST_EMPTY);
   block.setHead();
   const plan = digest.voc.plan;
   const band = plan ? { min: plan.min, max: plan.max } : null;
