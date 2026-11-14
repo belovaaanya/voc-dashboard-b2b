@@ -24,8 +24,10 @@ import {
   formatDelta,
   formatDeltaCount,
   formatDeltaShare,
+  formatPeriodDative,
   formatVoc,
 } from '../core/format.js';
+import { ratingsForecast } from '../core/forecast.js';
 import { trendOf } from '../core/metrics.js';
 import { ABOVE_PLAN, BELOW_PLAN, GLOW_ABOVE_STRONG, GLOW_BELOW_STRONG, IN_PLAN, planGlow, planStatus } from '../core/plan.js';
 import { roundCount, roundDelta, roundShare } from '../core/round.js';
@@ -51,6 +53,9 @@ export const GROWTH = {
 
 /* Объём оценок в шапке: рост — вторым серым текста, а не --color-neutral (четвёртый серый карточки) */
 const HEADER_VOLUME = { up: 'quiet', down: 'negative', flat: 'quiet' };
+/* Незаконченный период: часть месяца против целого прошлого — дельта не хороша и не плоха, третьим серым */
+const UNFINISHED_VOLUME = { up: 'faint', down: 'faint', flat: 'faint' };
+const FORECAST_END = { month: 'к концу месяца', quarter: 'к концу квартала' };
 
 const TREND_CAPTION = {
   up: 'рост к предыдущему периоду',
@@ -170,24 +175,54 @@ export function planDotNode(value, plan) {
   return dot;
 }
 
+/** Коридор плана — справа сверху карточки, под бейджем плана в шапке; число внизу не сдвигается. */
 export function planCaptionNode(plan) {
   if (!plan) return null;
-  return element('span', 'metric__meta', `План: ${formatVoc(plan.min)}–${formatVoc(plan.max)}`);
+  return element('span', 'metric__meta metric__plan', `План: ${formatVoc(plan.min)}–${formatVoc(plan.max)}`);
 }
 
 export function countNode(count) {
   return element('span', 'metric__meta', `${formatCount(count)} ${pluralRatings(count)}`);
 }
 
-/** Дельта числа оценок — сразу после «N оценок»; без предыдущего периода её нет. Рост объёма нейтрален, спад — тревога (D-49). */
-export function countDeltaNode(count, previousCount) {
+/**
+ * Дельта числа оценок — сразу после «N оценок»; без предыдущего периода её нет. Рост объёма нейтрален, спад — тревога (D-49).
+ * Незаконченный месяц или квартал (`forecast`) сравнивается с прошлым целиком (J-85): дельта третьим серым, без смысла роста.
+ */
+export function countDeltaNode(count, previousCount, forecast = null) {
   if (!previousCount) return null;
-  return deltaNode(count - previousCount, { shape: DELTA_SHAPES.count, growth: HEADER_VOLUME, className: 'metric__count-delta' });
+  return deltaNode(count - previousCount, { shape: DELTA_SHAPES.count, growth: forecast ? UNFINISHED_VOLUME : HEADER_VOLUME, className: 'metric__count-delta' });
 }
 
 /** «N оценок» с дельтой — пара общего `valueDelta`: у карточки канала и сегментов одна анатомия, «+557» не уходит на строку ниже. */
-export function countGroupNode(count, previousCount) {
-  return valueDelta(countNode(count), countDeltaNode(count, previousCount), { className: 'metric__count' });
+export function countGroupNode(count, previousCount, period = null) {
+  const forecast = ratingsForecast(count, period, previousCount);
+  return valueDelta(countNode(count), countDeltaNode(count, previousCount, forecast), { className: 'metric__count' });
+}
+
+/** Текст прогноза: «Если темп сохранится, к концу месяца будет ≈N оценок (+M к октябрю)»; null — периода, который идёт, нет. */
+export function forecastText(count, previousCount, period) {
+  const forecast = ratingsForecast(count, period, previousCount);
+  if (!forecast) return null;
+  const total = roundCount(forecast.forecast);
+  const change = forecast.change === null ? '' : ` (${formatDeltaCount(roundCount(forecast.change))} к ${formatPeriodDative(forecast.previous.from, forecast.unit)})`;
+  return `Если темп сохранится, ${FORECAST_END[forecast.unit]} будет ≈${formatCount(total)} ${pluralRatings(total)}${change}`;
+}
+
+/**
+ * «?» после дельты оценок незаконченного периода: прогноз по темпу — в подсказке (J-94: как у пометки выборки).
+ * Внутри кнопки карточки знак не получает фокус: кнопка называет прогноз в доступном имени.
+ */
+export function forecastNode(count, previousCount, period, { focusable = false } = {}) {
+  const text = forecastText(count, previousCount, period);
+  if (!text) return null;
+  const hint = element('span', 'metric__forecast', '?');
+  hint.dataset.forecast = text;
+  hint.setAttribute('role', 'img');
+  hint.setAttribute('aria-label', 'Период не закончен');
+  if (focusable) hint.setAttribute('tabindex', '0');
+  hoverTooltip(hint, ['Период не закончен', text]);
+  return hint;
 }
 
 /**

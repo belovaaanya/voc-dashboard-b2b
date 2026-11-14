@@ -89,6 +89,20 @@
   height: var(--icon-size);
 }
 
+/* «?» прогноза незаконченного периода — после дельты оценок, третьим серым; прогноз — в подсказке, как у пометки выборки */
+.metric__forecast {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  inline-size: var(--icon-size);
+  block-size: var(--icon-size);
+  border: var(--hairline) solid currentColor;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  cursor: help;
+}
+
 .metric__caption > * + .metric__meta::before {
   /* Без поддержки alt-текста строка с «/ ''» отбрасывается целиком — тогда работает первая */
   content: '·';
@@ -105,6 +119,13 @@
   gap: var(--space-2);
   /* Кегль числа считается от ширины карточки: дельта справа сверху помещается и на 1280 */
   container-type: inline-size;
+}
+
+/* Коридор плана — справа сверху, под бейджем плана в шапке: свободное место карточки уходит под него, число и подпись
+   остаются у нижнего края на прежнем месте */
+.metric__plan {
+  align-self: flex-end;
+  margin-block-end: auto;
 }
 
 /*

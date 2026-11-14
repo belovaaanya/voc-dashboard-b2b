@@ -1,0 +1,119 @@
+/**
+ * Прогноз числа оценок незаконченного месяца или квартала (core/forecast.js) и его вид в карточках метрик:
+ * дельта оценок третьим серым без смысла роста, «?» с прогнозом по темпу; полный период и диапазон — как были.
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { installFakeDocument, readableText } from './fake-dom.js';
+import { ratingsWithMarks } from './helpers/ratings.js';
+
+installFakeDocument();
+const { ratingsForecast } = await import('../site/js/core/forecast.js');
+const { resolvePreset, customPeriod } = await import('../site/js/core/period.js');
+const { formatPeriodDative } = await import('../site/js/core/format.js');
+const { countGroupNode, forecastNode, forecastText } = await import('../site/js/blocks/metric-card.js');
+const { renderVocChannel } = await import('../site/js/blocks/voc-channel.js');
+const { vocSegment } = await import('../site/js/blocks/voc-segment.js');
+
+const classes = (node) => node.attributes.class.split(' ');
+const NOVEMBER = resolvePreset('month', '2026-11-13');
+
+test('FC-1 темп: оценки ÷ прошедшие дни × дни периода; изменение — к прошлому периоду целиком', () => {
+  assert.deepEqual(NOVEMBER, { preset: 'month', from: '2026-11-01', to: '2026-11-13', complete: false });
+  const forecast = ratingsForecast(1300, NOVEMBER, 2800);
+  assert.equal(forecast.elapsed, 13);
+  assert.equal(forecast.total, 30);
+  assert.equal(forecast.forecast, 3000);
+  assert.equal(forecast.change, 200);
+  assert.deepEqual([forecast.previous.from, forecast.previous.to], ['2026-10-01', '2026-10-31']);
+  assert.equal(ratingsForecast(1300, NOVEMBER).change, null, 'без прошлого периода — только прогноз');
+});
+
+test('FC-2 квартал: дни квартала целиком, сравнение — с прошлым кварталом', () => {
+  const quarter = resolvePreset('quarter', '2026-11-13');
+  const forecast = ratingsForecast(4400, quarter, 9000);
+  assert.equal(forecast.elapsed, 44);
+  assert.equal(forecast.total, 92);
+  assert.equal(forecast.forecast, 9200);
+  assert.equal(forecast.unit, 'quarter');
+  assert.equal(forecast.previous.from, '2026-07-01');
+});
+
+test('FC-3 прогноза нет у законченного периода, диапазона, недель, полугодия и года', () => {
+  assert.equal(ratingsForecast(100, resolvePreset('month', '2026-10-31')), null, 'месяц закончился');
+  assert.equal(ratingsForecast(100, resolvePreset('previous-month', '2026-11-13')), null);
+  assert.equal(ratingsForecast(100, customPeriod('2026-11-01', '2026-11-13')), null, 'произвольный диапазон');
+  assert.equal(ratingsForecast(100, resolvePreset('days-30', '2026-11-13')), null);
+  assert.equal(ratingsForecast(100, resolvePreset('half-year', '2026-11-13')), null);
+  assert.equal(ratingsForecast(100, resolvePreset('calendar-year', '2026-11-13')), null);
+  assert.equal(ratingsForecast(100, null), null);
+});
+
+test('FC-4 период «к чему» в дательном падеже', () => {
+  assert.equal(formatPeriodDative('2026-10-01', 'month'), 'октябрю');
+  assert.equal(formatPeriodDative('2026-05-01', 'month'), 'маю');
+  assert.equal(formatPeriodDative('2026-07-01', 'quarter'), 'III кварталу');
+});
+
+test('FC-5 текст подсказки: округлённый прогноз, число согласовано, изменение со знаком', () => {
+  assert.equal(forecastText(1300, 2800, NOVEMBER), 'Если темп сохранится, к концу месяца будет ≈3 000 оценок (+200 к октябрю)');
+  assert.equal(forecastText(13, 40, NOVEMBER), 'Если темп сохранится, к концу месяца будет ≈30 оценок (−10 к октябрю)');
+  assert.equal(forecastText(1, null, NOVEMBER), 'Если темп сохранится, к концу месяца будет ≈2 оценки', 'без прошлого периода — без скобки');
+  assert.match(forecastText(4400, 9000, resolvePreset('quarter', '2026-11-13')), /к концу квартала будет ≈9 200 оценок \(\+200 к III кварталу\)$/);
+  assert.equal(forecastText(1300, 2800, resolvePreset('month', '2026-10-31')), null);
+});
+
+test('FC-6 незаконченный период: дельта оценок третьим серым при росте и спаде; законченный — прежний смысл', () => {
+  const tone = (node) => classes(node.querySelector('.metric__count-delta')).find((name) => name.startsWith('tone--'));
+  assert.equal(tone(countGroupNode(1300, 2800, NOVEMBER)), 'tone--faint', 'спад части месяца к целому — не тревога');
+  assert.equal(tone(countGroupNode(3000, 2800, NOVEMBER)), 'tone--faint');
+  const october = resolvePreset('month', '2026-10-31');
+  assert.equal(tone(countGroupNode(1300, 2800, october)), 'tone--negative');
+  assert.equal(tone(countGroupNode(3000, 2800, october)), 'tone--quiet');
+  const css = readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8');
+  assert.match(css, /\.tone--faint\s*\{[^}]*--tone:\s*var\(--color-text-tertiary\)/);
+});
+
+test('FC-7 «?» — имя и подсказка с прогнозом; фокус — только вне кнопки карточки', () => {
+  const hint = forecastNode(1300, 2800, NOVEMBER, { focusable: true });
+  assert.equal(hint.textContent, '?');
+  assert.equal(hint.getAttribute('aria-label'), 'Период не закончен');
+  assert.equal(hint.getAttribute('aria-description'), `Период не закончен\n${forecastText(1300, 2800, NOVEMBER)}`);
+  assert.equal(hint.getAttribute('tabindex'), '0');
+  assert.equal(forecastNode(1300, 2800, NOVEMBER).getAttribute('tabindex'), null);
+  assert.equal(forecastNode(1300, 2800, resolvePreset('month', '2026-10-31')), null);
+});
+
+test('FC-8 карточки: «?» в строке объёма у большой и сегментной; у сегмента прогноз — в имени кнопки', () => {
+  let content;
+  const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+  const now = ratingsWithMarks([5, 4, 5]);
+  const before = ratingsWithMarks([5, 5, 4, 4, 5, 5, 5]);
+  renderVocChannel(block, { slice: now, previousSlice: before, state: { channel: 'АБМ', filters: {} }, period: NOVEMBER, reference: null, label: (_d, code) => code, dimensions: [] });
+  assert.ok(content.querySelector('.metric__caption')?.querySelector('.metric__forecast'));
+  vocSegment(0)(block, { segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period: NOVEMBER, reference: null, label: (_d, code) => code,
+    select: () => ({ rows: now, previous: before }), setState() {} });
+  assert.ok(content.querySelector('.metric__caption')?.querySelector('.metric__forecast'));
+  assert.match(content.getAttribute('aria-label'), /Период не закончен: если темп сохранится, к концу месяца будет ≈7 оценок \(0 к октябрю\)/);
+  vocSegment(0)(block, { segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period: resolvePreset('month', '2026-10-31'), reference: null, label: (_d, code) => code,
+    select: () => ({ rows: now, previous: before }), setState() {} });
+  assert.equal(content.querySelector('.metric__forecast'), null, 'законченный месяц — без прогноза');
+  assert.doesNotMatch(readableText(content), /\?/);
+});
+
+test('FC-9 коридор плана — первым в большой карточке, справа сверху; число не сдвигается', () => {
+  let content;
+  const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+  const plan = { channel: 'АБМ', segment: null, period_from: '2026-05-01', period_to: '2026-05-31', min: 4.88, max: 4.95 };
+  renderVocChannel(block, { slice: ratingsWithMarks([5, 4]), previousSlice: ratingsWithMarks([5]), state: { channel: 'АБМ', filters: {} },
+    period: { from: '2026-05-01', to: '2026-05-31' }, reference: { plan: [plan] }, label: (_d, code) => code, dimensions: [] });
+  const order = [...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__') && name !== 'metric__meta'));
+  assert.deepEqual(order, ['metric__plan', 'metric__pair', 'metric__caption']);
+  assert.equal(readableText(content.children[0]), 'План: 4,88–4,95');
+  assert.doesNotMatch(readableText(content.children[2]), /План/, 'внизу — только объём с дельтой');
+  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(css, /\.metric__plan\s*\{[^}]*align-self:\s*flex-end;[^}]*margin-block-end:\s*auto/);
+});
