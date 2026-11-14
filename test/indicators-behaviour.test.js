@@ -167,3 +167,17 @@ test('C-04 delta plain: число цвета текста, тоном толь�
   /* J-70: стрелка — знак тона, цвет как у текста тона (ink): чистый зелёный светлой темы на белом знаком не читается */
   assert.match(css, /\.delta--plain \.delta__arrow\s*\{[^}]*color:\s*var\(--tone-ink, var\(--tone\)\)/);
 });
+
+test('коридор плана скруглён везде: ровный flatBand и ступенька тоже, радиус — токен', () => {
+  const nodes = (root) => [root, ...[...(root.children ?? [])].flatMap(nodes)];
+  const bandsOf = (root) => nodes(root).filter((node) => node.attributes?.class?.split(' ').includes('sparkline__band'));
+  const flat = sparkline([4.86, 4.9], { tone: 'neutral', wide: true, band: { min: 4.88, max: 4.95 }, flatBand: true });
+  assert.ok(Number(bandsOf(flat)[0].attributes.rx) > 0, 'flatBand скруглён');
+  const stepped = sparkline([4.8, 4.9, 4.85], { tone: 'neutral', wide: true, bands: [{ min: 4.8, max: 4.9 }, { min: 4.82, max: 4.92 }, { min: 4.84, max: 4.94 }], flatBand: true });
+  const steps = bandsOf(stepped);
+  assert.equal(steps.length, 3, 'positive control: три ступени');
+  for (const step of steps) assert.ok(Number(step.attributes.ry) > 0, 'у каждой ступени свои скруглённые углы');
+  const tokens = read('site/css/tokens.css');
+  for (const name of ['--radius-plan-band', '--radius-plan-band-line', '--radius-plan-band-key']) assert.match(tokens, new RegExp(`${name}:\\s*\\d+px`));
+  assert.match(read('site/js/blocks/dynamics.js'), /'chart-plan-band', \{[^}]*rx: radius, ry: radius/, 'полоса графика — rx и ry из токена');
+});

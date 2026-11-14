@@ -425,6 +425,10 @@
   --radius-tooltip: 12px;
   --radius-action: 8px;
   --radius-tag: 4px;
+  /* Коридор плана — скруглённая полоса: на графике 6, в мини-линиях меньше — 4, ключ легенды — 2 */
+  --radius-plan-band: 6px;
+  --radius-plan-band-line: 4px;
+  --radius-plan-band-key: 2px;
   --radius-pill: 999px;
   /* J-167: портрет роли уходит в прозрачность к левому нижнему углу, как на макете заказчика */
   --portrait-fade: linear-gradient(to top right, transparent 8%, #000 62%);
