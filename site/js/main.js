@@ -70,7 +70,7 @@ const BLOCKS = [
   /* J-197: плитка на роль, сетка 2×2 — по слоту на каждую из ROLE_SLOTS ролей */
   ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head', render: digestRole(index), page: 'roles' })),
 ];
-/* J-151: страница блока; без поля — главная «VOC ЦК» */
+/* J-151: страница блока; без поля — «Главная» */
 const pageOf = (spec) => spec.page ?? DEFAULT_PAGE;
 /* `heavy`: расчёт дольше кадра — на кадрах жеста таймлайна стоит прежнее содержимое, блок обновляется по отпусканию (docs/ui-shell.md#скорость) */
 const waitsForGesture = (spec, live) => live && spec.heavy;
@@ -245,7 +245,7 @@ function renderNav(env, context) {
     onNavigate: (page) => {
       const sameView = viewOf(page) === viewOf(state.page);
       setState({ ...state, page });
-      /* Новая страница читается с начала; «VOC ЦК» ↔ «Для аналитика» — та же страница, прокрутка остаётся */
+      /* Новая страница читается с начала; «Главная» ↔ «Для аналитика» — та же страница, прокрутка остаётся */
       if (!sameView) globalThis.scrollTo?.({ top: 0 });
     } });
 }

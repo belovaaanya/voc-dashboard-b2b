@@ -24,7 +24,7 @@ const PARAM_FOCUS = 'focus';
 */
 export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'verbatim'];
 
-/* J-151: страницы дашборда — пункты меню; главная («VOC ЦК») в URL не пишется */
+/* J-151: страницы дашборда — пункты меню; «Главная» в URL не пишется */
 export const PAGES = ['voc', 'analyst', 'roles', 'digest', 'feedback'];
 export const DEFAULT_PAGE = 'voc';
 /*

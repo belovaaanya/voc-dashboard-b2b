@@ -20,13 +20,14 @@ export const NAV_KEY = 'voc.nav';
 const COLLAPSED = 'collapsed';
 const EXPANDED = 'expanded';
 /*
-  J-151: страницы — пункты меню. Главная — «VOC ЦК» со значком «1.0» вместо иконки; «VOC ролей» — пока заглушка,
-  «VOC-дайджест» — месячный дайджест канала, «Обратная связь» — таблица прямой речи. Страница живёт в URL (`page`)
+  J-151: страницы — пункты меню; «VOC ролей» — пока заглушка, «VOC-дайджест» — месячный дайджест канала,
+  «Обратная связь» — таблица прямой речи. Страница живёт в URL (`page`). Главная — «Главная» с домиком (было «VOC ЦК»
+  со значком «1.0»). `hint` — чем пункт отличается от соседнего: подсказка в обоих состояниях меню
 */
 export const SECTIONS = [
-  { id: 'voc', label: 'VOC ЦК', version: '1.0' },
+  { id: 'voc', label: 'Главная', icon: 'home' },
   /* Та же главная в режиме аналитика: продвинутые разрезы и колонки блоков (`context.analyst`) */
-  { id: 'analyst', label: 'Для аналитика', icon: 'analyst' },
+  { id: 'analyst', label: 'Для аналитика', icon: 'analyst', hint: 'Главная с продвинутыми режимами: урон, влияние, все типы событий и колонки' },
   { id: 'roles', label: 'VOC ролей', icon: 'users' },
   { id: 'digest', label: 'VOC-дайджест', icon: 'digest' },
   { id: 'feedback', label: 'Обратная связь', icon: 'chat' },
@@ -87,10 +88,12 @@ function toggleButton(nav) {
   return button;
 }
 
-/* В свёрнутом меню подписи скрыты визуально — название пункта остаётся подсказкой */
+/* В свёрнутом меню подписи скрыты визуально — название пункта остаётся подсказкой; пояснение пункта (`hint`) — в обоих */
 function syncTitles(nav) {
   for (const node of nav.querySelectorAll('[data-nav-title]')) {
-    if (isNavCollapsed()) node.title = node.dataset.navTitle;
+    const hint = node.dataset.navHint;
+    if (isNavCollapsed()) node.title = hint ? `${node.dataset.navTitle} — ${hint}` : node.dataset.navTitle;
+    else if (hint) node.title = hint;
     else node.removeAttribute('title');
   }
 }
@@ -185,6 +188,7 @@ export function renderSideNav(host, context) {
     /* Настоящая ссылка: открывается в новой вкладке; обычный клик переключает страницу без перезагрузки */
     link.href = pageHref(globalThis.location?.search ?? '', section.id);
     link.dataset.navTitle = section.label;
+    if (section.hint) link.dataset.navHint = section.hint;
     link.dataset.page = section.id;
     link.dataset.action = `page-${section.id}`;
     if (section.id === page) link.setAttribute('aria-current', 'page');
@@ -194,9 +198,7 @@ export function renderSideNav(host, context) {
       event.preventDefault();
       if (section.id !== page) context.onNavigate(section.id);
     });
-    const mark = section.version ? element('span', 'side-nav__icon side-nav__version', section.version) : icon(section.icon, 'side-nav__icon');
-    if (section.version) mark.setAttribute('aria-hidden', 'true');
-    link.append(mark, navLabel(section.label));
+    link.append(icon(section.icon, 'side-nav__icon'), navLabel(section.label));
     item.append(link);
     list.append(item);
   }
