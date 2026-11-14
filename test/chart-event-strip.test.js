@@ -35,3 +35,36 @@ test('eventLanes: a week bucket counts a multi-day event once; days outside the 
   assert.deepEqual(eventLanes([], weeks), []);
   assert.deepEqual(eventLanes([series], []), []);
 });
+
+test('majorEvents: only accidents, critical drops and incidents in the chart, the biggest first', async () => {
+  const { majorEvents, eventWeight } = await import('../site/js/core/calendar.js');
+  const buckets = days('2026-05-01', 10);
+  const events = [
+    { kind: 'incident', date: '2026-05-03', effect: 0.12 },
+    { kind: 'anomaly', date: '2026-05-05', delta: -0.3 },
+    { kind: 'sustained-incident', date: '2026-05-08', planGap: 0.25 },
+    { kind: 'release', date: '2026-05-04' },
+    { kind: 'anomaly', date: '2026-04-20', delta: -0.5 },
+  ];
+  const picked = majorEvents(events, buckets);
+  assert.deepEqual(picked.map(({ event, index }) => [event.kind, index]), [['sustained-incident', 7], ['anomaly', 4], ['incident', 2]],
+    'инцидент 0,25 к плану — максимум, снижение 0,3 из 0,5, авария 12 %; релиз и событие вне графика не берутся');
+  assert.equal(eventWeight({ kind: 'anomaly', delta: -0.9 }), 1, 'размер ограничен единицей');
+});
+
+test('placeCards: cards do not overlap each other or the line; no room — no card; at most the limit', async () => {
+  const { placeCards } = await import('../site/js/core/chart-geometry.js');
+  const card = { width: 100, height: 40 };
+  const xs = [50, 80, 300, 600];
+  const candidates = xs.map((_, index) => ({ index }));
+  const row = placeCards(candidates, { xs, width: 700, card, rows: [-50] });
+  assert.deepEqual(row.map(({ index }) => index), [0, 2, 3], 'вторая карточка легла бы на первую — её нет, событие остаётся точкой');
+  assert.equal(row[0].rect.x, 0, 'карточка у края прижата внутрь');
+  assert.equal(placeCards(candidates, { xs, width: 700, card, rows: [-50], limit: 2 }).length, 2);
+  /* Внутри области: горизонтальная линия на высоте 100 закрывает средний ряд */
+  const line = [{ x: 0, y: 100 }, { x: 700, y: 100 }];
+  const inside = placeCards([{ index: 2 }], { xs, line, width: 700, height: 200, card });
+  assert.ok(inside.length === 1 && (inside[0].rect.y + card.height < 96 || inside[0].rect.y > 104), JSON.stringify(inside[0]?.rect));
+  const blocked = placeCards([{ index: 2 }], { xs, line: [{ x: 0, y: 0 }, { x: 700, y: 50 }, { x: 0, y: 100 }, { x: 700, y: 150 }, { x: 0, y: 200 }], width: 700, height: 200, card });
+  assert.deepEqual(blocked, [], 'линия проходит по всей высоте — места нет');
+});
