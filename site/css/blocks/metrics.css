@@ -497,6 +497,11 @@
   isolation: isolate;
 }
 
+/* Узкая карточка («Для аналитика»): без ступеней «—» — три колонки, те же доли, что COMPACT_COLUMNS в conversion.js */
+.conversion--compact {
+  grid-template-columns: 1.2fr 1fr 1fr;
+}
+
 /* Рамка луча — строка полосы и запас `--beam-headroom` (доля строки, из blocks/conversion.js) сверху и снизу.
    Маска гасит свечение по ширине у краёв карточки, по высоте — за `--space-6` от строки: заголовок не задет */
 .conversion__beam {

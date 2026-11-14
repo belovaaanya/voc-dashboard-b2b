@@ -16,8 +16,8 @@ import { appendAll, element } from '../ui/dom.js';
 import { formatVoc } from '../core/format.js';
 import { voc, vocDelta } from '../core/metrics.js';
 import { withFilter } from '../state/url-state.js';
-import { planFor, planGlow } from '../core/plan.js';
-import { badgeNode, countGroupNode, setPlanGlow, forecastNode, leadNode, metaRowNode, pairNode, sufficiencyNode, trendNode, valueRowNode } from './metric-card.js';
+import { planFor } from '../core/plan.js';
+import { badgeNode, countGroupNode, setPlanGlow, statusGlow, forecastNode, leadNode, metaRowNode, pairNode, sufficiencyNode, trendNode, valueRowNode } from './metric-card.js';
 import { trendDirection, trendStep, trendSteps, trendValues } from '../core/segment-trend.js';
 
 const SEGMENT = 'segment';
@@ -54,7 +54,7 @@ function render(block, context, index) {
   const plan = planFor(context.reference?.plan, { channel: state.channel, from: context.period?.from, to: context.period?.to });
   /* Статус плана — бейджем словами справа в шапке, как у карточки канала (было — точка) */
   block.setHead({ note: badgeNode(voc(rows), plan) });
-  setPlanGlow(block, planGlow(voc(rows), plan));
+  setPlanGlow(block, statusGlow(voc(rows), plan, rows));
 
   /* Выбрана — когда фильтр равен ровно этому сегменту: при двух выбранных ни одна карточка не «нажата» */
   const chosen = state.filters?.[SEGMENT] ?? [];

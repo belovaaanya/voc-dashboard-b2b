@@ -40,12 +40,15 @@ test('J-67 коридор из одного числа — без «сильны
   assert.equal(planGlow(null, PLAN), null);
 });
 
+/* Достаточная выборка (D-25): иначе стекла статуса нет, и уровень не проверить */
+const enough = (marks) => marks.flatMap((mark) => Array(420).fill(mark));
+
 function renderCard(marks, reference) {
   const card = new FakeElement('article');
   const block = { element: card, setHead() {}, setState() {}, setTitle() {}, setContent() {} };
   const context = {
     segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' },
-    reference, label: (_d, code) => code, select: () => ({ rows: ratingsWithMarks(marks), previous: [] }), setState() {},
+    reference, label: (_d, code) => code, select: () => ({ rows: ratingsWithMarks(enough(marks)), previous: [] }), setState() {},
   };
   vocSegment(0)(block, context);
   return { card, block, context };
@@ -120,7 +123,7 @@ test('стекло по статусу плана — и у большой ка�
   const { renderVocChannel } = await import('../site/js/blocks/voc-channel.js');
   const card = new FakeElement('article');
   const block = { element: card, setHead() {}, setState() {}, setTitle() {}, setContent() {} };
-  const render = (marks, ref) => renderVocChannel(block, { slice: ratingsWithMarks(marks), previousSlice: [], state: { channel: 'АБМ', filters: {} },
+  const render = (marks, ref) => renderVocChannel(block, { slice: ratingsWithMarks(enough(marks)), previousSlice: [], state: { channel: 'АБМ', filters: {} },
     period: { from: '2026-05-01', to: '2026-05-31' }, reference: ref, label: (_d, code) => code, dimensions: [] });
   render([3], reference);
   assert.equal(card.dataset.planGlow, 'below-strong');
@@ -132,4 +135,23 @@ test('стекло по статусу плана — и у большой ка�
   assert.equal(card.dataset.planGlow, undefined, 'нет данных — стекло без статуса');
   const css = readFileSync(new URL('../site/css/blocks/conclusion.css', import.meta.url), 'utf8');
   assert.match(css, /\.card--summary\[data-conclusion-tone\]:not\(:has\(\.state\)\)::after\s*\{[^}]*var\(--glass-sheen\)/, 'главный вывод — тем же стеклом: рамка тона и блик');
+});
+
+test('мало оценок — без свечения статуса: бейдж плана и пометка выборки остаются', async () => {
+  const card = new FakeElement('article');
+  let note = null;
+  let content = null;
+  const block = { element: card, setHead(head = {}) { note = head.note; }, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+  vocSegment(0)(block, {
+    segments: ['КИБ'], state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' },
+    reference, label: (_d, code) => code, select: () => ({ rows: ratingsWithMarks(Array(12).fill(3)), previous: [] }), setState() {},
+  });
+  assert.equal(card.dataset.planGlow, undefined, '12 оценок не светятся так же, как 4 207');
+  assert.ok(note, 'бейдж «Ниже плана» остаётся');
+  assert.ok(content.querySelector('.metric__warning'), 'пометка «Мало оценок» остаётся');
+  const { renderVocChannel } = await import('../site/js/blocks/voc-channel.js');
+  const big = new FakeElement('article');
+  renderVocChannel({ element: big, setHead() {}, setState() {}, setTitle() {}, setContent() {} }, { slice: ratingsWithMarks(Array(12).fill(3)), previousSlice: [],
+    state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' }, reference, label: (_d, code) => code, dimensions: [] });
+  assert.equal(big.dataset.planGlow, undefined, 'у карточки канала — то же правило');
 });

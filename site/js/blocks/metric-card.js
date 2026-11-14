@@ -78,11 +78,11 @@ export function valueNode(text, modifier) {
 }
 
 /** Направление берётся из знака дельты, а не задаётся отдельно (V-15). */
-export function deltaNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, className, large } = {}) {
+export function deltaNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, className, large, arrow = true } = {}) {
   const shown = shape.round(value);
   const direction = trendOf(shown);
   if (!direction) return null;
-  return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className, large });
+  return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className, large, arrow });
 }
 
 /** Дельта стоит рядом с числом; без сравнения слот пуст и скрыт — карточка не меняет высоту (B-07). */
@@ -161,6 +161,14 @@ export function badgeNode(value, plan) {
   return node;
 }
 
+/**
+ * Уровень свечения по плану (`plan.planGlow`) — только при достаточной выборке (D-25): 12 оценок КИБ не светятся так же,
+ * как 4 207 СБ. Бейдж плана и пометка «Мало оценок» остаются; карточка — нейтральная, без статуса.
+ */
+export function statusGlow(value, plan, ratings) {
+  return sampleSufficiency(ratings).sufficient ? planGlow(value, plan) : null;
+}
+
 /** Стекло по статусу плана (J-67) — атрибут карточки, стили в metrics.css; без плана или данных атрибута нет (D-04). */
 export function setPlanGlow(block, glow) {
   const card = block.element;
@@ -203,9 +211,9 @@ export function countNode(count) {
  * Дельта числа оценок — сразу после «N оценок»; без предыдущего периода её нет. Рост объёма нейтрален, спад — тревога (D-49).
  * Незаконченный месяц или квартал (`forecast`) сравнивается с прошлым целиком (J-85): дельта третьим серым, без смысла роста.
  */
-export function countDeltaNode(count, previousCount, forecast = null) {
+export function countDeltaNode(count, previousCount, forecast = null, { arrow = true } = {}) {
   if (!previousCount) return null;
-  return deltaNode(count - previousCount, { shape: DELTA_SHAPES.count, growth: forecast ? UNFINISHED_VOLUME : HEADER_VOLUME, className: 'metric__count-delta' });
+  return deltaNode(count - previousCount, { shape: DELTA_SHAPES.count, growth: forecast ? UNFINISHED_VOLUME : HEADER_VOLUME, className: 'metric__count-delta', arrow });
 }
 
 /** «N оценок» с дельтой — пара общего `valueDelta`: у карточки канала и сегментов одна анатомия, «+557» не уходит на строку ниже. */
