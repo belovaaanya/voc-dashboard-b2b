@@ -196,16 +196,6 @@ body::before {
   display: none;
 }
 
-/* J-151: значок главной — текст «1.0» в квадрате иконки, тем же цветом, что иконки пунктов */
-.side-nav__version {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: auto;
-  min-width: var(--icon-size-nav);
-  font: var(--type-caption-strong);
-}
-
 .side-nav__list {
   display: flex;
   flex-direction: column;
