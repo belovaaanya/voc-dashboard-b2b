@@ -17,7 +17,7 @@ import { formatVoc } from '../core/format.js';
 import { voc, vocDelta } from '../core/metrics.js';
 import { withFilter } from '../state/url-state.js';
 import { planFor } from '../core/plan.js';
-import { badgeNode, countGroupNode, setPlanGlow, statusGlow, trendTone, forecastNode, leadNode, metaRowNode, pairNode, sufficiencyNode, trendNode, valueRowNode } from './metric-card.js';
+import { badgeNode, countGroupNode, setPlanGlow, statusGlow, trendTone, forecastNode, leadNode, metaRowNode, pairNode, sufficiencyNode, trendNode } from './metric-card.js';
 import { trendDirection, trendStep, trendSteps, trendValues } from '../core/segment-trend.js';
 
 const SEGMENT = 'segment';
@@ -89,7 +89,9 @@ function render(block, context, index) {
   /* Цвет тренда — направление динамики, мало оценок — серый (`trendTone`): план показывают бейдж и свечение */
   const tone = trendTone(rows, trendDirection(values));
   const trend = steps.length ? trendNode(values, steps, trendStep(context.period), { tone, level: plan?.min ?? null }) : null;
-  appendAll(toggle, valueRowNode(pairNode(formatVoc(voc(rows)), leadNode(delta)), trend), metaRowNode(countGroupNode(rows.length, previous?.length, context.period), forecast, warning));
+  /* Тренд — своей зоной справа под бейджем, число и объём — слева у нижнего края (metrics.css, `.metric--with-trend`) */
+  if (trend) toggle.classList.add('metric--with-trend');
+  appendAll(toggle, pairNode(formatVoc(voc(rows)), leadNode(delta)), metaRowNode(countGroupNode(rows.length, previous?.length, context.period), forecast, warning), trend);
   /* aria-label кнопки заменяет её текст: прогноз и пометку выборки screen reader иначе не услышит */
   if (forecast) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Период не закончен: ${forecast.dataset.forecast.toLowerCase()}`);
   if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.dataset.threshold.toLowerCase()}`);

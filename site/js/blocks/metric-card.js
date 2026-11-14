@@ -125,14 +125,6 @@ export function trendNode(values, steps, step, { direction = null, tone = null, 
   return trend;
 }
 
-/** Число с дельтой и мини-тренд справа — одна строка значения карточки сегмента. */
-export function valueRowNode(pair, trend) {
-  if (!trend) return pair;
-  const row = element('div', 'metric__value-row');
-  row.append(pair, trend);
-  return row;
-}
-
 /** J-65: одна строка подписи под числом — объём, коридор, пометка выборки; пустые части пропускаются. */
 export function metaRowNode(...parts) {
   const shown = parts.filter(Boolean);
