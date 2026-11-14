@@ -464,11 +464,13 @@
 :root[data-theme='light'] {
   --color-scheme: light;
 
-  --workspace-fill: rgba(245, 246, 249, 0.97);
-  --workspace-solid: #F3F4F6;
-  --workspace-edge: rgba(255, 255, 255, 0.5);
-  --workspace-highlight: rgba(255, 255, 255, 0.7);
-  --workspace-shadow: rgba(17, 24, 39, 0.18);
+  /* Концепт 14.11 (референс пользователя): тёплый серый фон и белые карточки на нём — контрастная пара поверхностей;
+     панель рабочей области почти прозрачна, чтобы серый читался вокруг карточек */
+  --workspace-fill: rgba(255, 255, 255, 0.06);
+  --workspace-solid: #E7E7E9;
+  --workspace-edge: rgba(255, 255, 255, 0.55);
+  --workspace-highlight: rgba(255, 255, 255, 0.22);
+  --workspace-shadow: rgba(17, 24, 39, 0.06);
   --filter-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(248, 249, 251, 0.94));
   --filter-edge: rgba(22, 23, 26, 0.16);
   --filter-highlight: rgba(255, 255, 255, 0.8);
@@ -482,9 +484,9 @@
   --nav-selected-edge: rgba(22, 23, 26, 0.1);
   --nav-selected-highlight: rgba(255, 255, 255, 0.9);
 
-  --color-bg: #F3F4F6;
+  --color-bg: #E4E4E6;
   --color-surface: #FFFFFF;
-  --color-surface-sunken: #ECEEF1;
+  --color-surface-sunken: #F1F1F3;
   --color-border: #E3E5E9;
   --color-border-strong: #CBCED5;
 
@@ -501,9 +503,9 @@
   --color-negative: #FF2468;
   --color-positive-ink: #00704B;
   --color-negative-ink: #C80045;
-  --color-neutral: #696C74;
+  --color-neutral: #62656D; /* концепт: темнее на шаг — AA на сером фоне #E4E4E6 */
   --color-orange: #A64808;
-  --color-yellow: #8A6500;
+  --color-yellow: #7D5B00; /* концепт: темнее на шаг — AA на сером фоне */
   --color-purple: #6F45D6;
   /* J-69, J-71: в светлой теме мятный и жёлтый плотнее, текст мятного и оранжевого — темнее; аварию сдвигает к янтарному */
   --calendar-mint: #2FBF71;
@@ -523,22 +525,22 @@
   --color-plan-band: rgba(22, 23, 26, 0.06);
 
   /* Карточка — белая, к краю чуть серее: та же форма градиента, что в тёмной теме */
-  --color-card-border: rgba(22, 23, 26, 0.08);
-  --card-fill: radial-gradient(var(--card-gradient-shape), rgba(255, 255, 255, 0.92), rgba(250, 251, 252, 0.88));
-  --card-surface-solid: radial-gradient(var(--card-gradient-shape), #FFFFFF, #FAFBFC);
+  /* Карточка — белая, «молочная»; её отделяет мягкая широкая тень, а не обводка */
+  --color-card-border: rgba(22, 23, 26, 0.02);
+  --card-fill: radial-gradient(var(--card-gradient-shape), #FFFFFF, #FCFCFD);
+  --card-surface-solid: radial-gradient(var(--card-gradient-shape), #FFFFFF, #FCFCFD);
   --card-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 
-  --shadow-contact: 0 1px 2px rgba(17, 24, 39, 0.06);
-  --card-shadow: var(--shadow-contact), 0 16px 40px -24px rgba(17, 24, 39, 0.18);
-  --card-shadow-hover: var(--shadow-contact), 0 20px 44px -22px rgba(17, 24, 39, 0.26);
+  --shadow-contact: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --card-shadow: var(--shadow-contact), 0 18px 48px -18px rgba(17, 24, 39, 0.14);
+  --card-shadow-hover: var(--shadow-contact), 0 22px 56px -18px rgba(17, 24, 39, 0.2);
   --card-hover-edge: rgba(22, 23, 26, 0.22);
   --card-hover-wash: linear-gradient(rgba(22, 23, 26, 0.025), rgba(22, 23, 26, 0.025));
 
   --page-ambient:
-    radial-gradient(960px 680px at 10% 16%, rgba(255, 255, 255, 0.9), transparent 70%),
-    radial-gradient(880px 760px at 94% 30%, rgba(111, 69, 214, 0.06), transparent 70%),
-    radial-gradient(1040px 800px at 32% 60%, rgba(209, 29, 82, 0.035), transparent 70%),
-    radial-gradient(960px 720px at 84% 88%, rgba(11, 127, 82, 0.04), transparent 70%);
+    radial-gradient(960px 680px at 10% 16%, rgba(255, 255, 255, 0.45), transparent 70%),
+    radial-gradient(880px 760px at 94% 30%, rgba(111, 69, 214, 0.04), transparent 70%),
+    radial-gradient(960px 720px at 84% 88%, rgba(255, 196, 160, 0.08), transparent 70%);
 
   /* Стекло — светлое: фон под окном светлеет, а не темнеет */
   --glass-tint: #FFFFFF;
@@ -562,6 +564,16 @@
   --heat-cell-rim: rgba(22, 23, 26, 0.1);
   --heat-cell-surface: linear-gradient(251deg, #FFFFFF 58%, #F8F9FA);
   --heat-cell-empty: #FAFBFC;
+  /* Статусная карточка в светлой теме — сочная заливка тоном статуса со свечением из угла (референс), а не бледное пятно:
+     красный — ниже плана, зелёный — выше; «в плане» без заливки */
+  --plan-glow-shape: ellipse 130% 150% at 100% 0;
+  --plan-glow-rim-shape: ellipse 90% 110% at 100% 0;
+  --plan-glow-soft: 58%;
+  --plan-glow-strong: 78%;
+  --plan-glow-rim-soft: 50%;
+  --plan-glow-rim-strong: 70%;
+  --plan-glow-hover: 82%;
+  --plan-glow-shape-hover: ellipse 150% 170% at 100% 0;
   --problem-card-surface: #FFFFFF;
   --label-halo-color: var(--color-surface);
   /* Край бейджа тона тише: текст тона на нём проходит AA (V-40) */
