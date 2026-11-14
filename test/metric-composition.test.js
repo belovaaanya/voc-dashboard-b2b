@@ -222,3 +222,17 @@ test('segment trend: цвет — направление первой и пос�
   assert.ok(trend.querySelector('.sparkline__level'), 'граница плана внутри шкалы — пунктиром');
   assert.equal(trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up', level: 4.5 }).querySelector('.sparkline__level'), null, 'вне шкалы — без пунктира');
 });
+
+test('segment trend: цвет — статус плана, в плане и без плана — направление, мало оценок — серый', async () => {
+  const { trendTone } = await import('../site/js/blocks/metric-card.js');
+  const plan = { min: 4.8, max: 4.9 };
+  const many = (mark) => ratingsWithMarks(Array(420).fill(mark));
+  assert.equal(trendTone(4.5, plan, many(4), 'up'), 'negative', 'ниже плана — красный, даже если растёт');
+  assert.equal(trendTone(5, plan, many(5), 'down'), 'positive', 'выше плана — зелёный, даже если падает');
+  assert.equal(trendTone(4.85, plan, many(5), 'up'), 'positive', 'в плане — по направлению: вверх');
+  assert.equal(trendTone(4.85, plan, many(5), 'down'), 'negative', 'в плане — вниз');
+  assert.equal(trendTone(4.85, plan, many(5), 'flat'), 'neutral', 'в плане — без изменений');
+  assert.equal(trendTone(4.5, null, many(4), 'down'), 'negative', 'без плана — по направлению');
+  assert.equal(trendTone(4.5, null, many(4), null), 'neutral');
+  assert.equal(trendTone(4.5, plan, ratingsWithMarks(Array(12).fill(4)), 'down'), 'neutral', 'мало оценок — серый, как нейтральная карточка');
+});

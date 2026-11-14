@@ -108,7 +108,7 @@ const TREND_STEP = { month: 'по месяцам', quarter: 'по квартал
  * три подписи в остаток строки не помещаются. В узкой карточке подписи гаснут (metrics.css). Все шаги и значения —
  * в подсказке и доступном имени. Шаг без оценок — разрыв; меньше двух точек с оценками — тренда нет.
  */
-export function trendNode(values, steps, step, { direction = null, level = null } = {}) {
+export function trendNode(values, steps, step, { direction = null, tone = null, level = null } = {}) {
   if (values.filter((value) => value !== null).length < 2) return null;
   const trend = element('span', 'metric__trend');
   const caption = `VOC ${TREND_STEP[step] ?? ''}: ${steps.map(({ label }, index) => `${label} ${values[index] === null ? 'нет оценок' : formatVoc(values[index])}`).join(', ')}`;
@@ -116,9 +116,9 @@ export function trendNode(values, steps, step, { direction = null, level = null 
   trend.setAttribute('role', 'img');
   trend.setAttribute('aria-label', caption);
   const end = (index) => index === 0 || index === steps.length - 1;
-  /* Цвет — направление динамики, а не статус плана: бейдж и тренд могут расходиться (ниже плана, но растёт — зелёный) */
+  /* Цвет — `trendTone`: статус плана, в плане и без плана — направление; без `tone` — направление */
   trend.append(sparkline(values, {
-    tone: GROWTH.good[direction] ?? 'neutral', wide: true, fill: true, halo: true, endRule: true, level,
+    tone: tone ?? GROWTH.good[direction] ?? 'neutral', wide: true, fill: true, halo: true, endRule: true, level,
     label: (value, index) => (end(index) ? formatVoc(value) : null),
     axis: steps.map(({ label }, index) => (end(index) ? label : '')),
   }));
@@ -159,6 +159,19 @@ export function badgeNode(value, plan) {
     node.setAttribute('aria-label', strong);
   }
   return node;
+}
+
+/**
+ * Цвет мини-тренда сегмента (решение пользователя, уточняет J-282): мало оценок — серый, как и нейтральная карточка;
+ * «Ниже плана» — красный, «Выше плана» — зелёный всегда; в плане и без плана на период — направление динамики
+ * (вверх зелёный, вниз красный, меньше 0,01 — серый). Линия, заливка и вертикаль последней точки — одного тона.
+ */
+export function trendTone(value, plan, ratings, direction) {
+  if (!sampleSufficiency(ratings).sufficient) return 'neutral';
+  const status = planStatus(value, plan);
+  if (status === BELOW_PLAN) return 'negative';
+  if (status === ABOVE_PLAN) return 'positive';
+  return GROWTH.good[direction] ?? 'neutral';
 }
 
 /**
