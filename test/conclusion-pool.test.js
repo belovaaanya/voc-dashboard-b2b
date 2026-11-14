@@ -96,3 +96,17 @@ test('POOL-7 триггер из фильтра — сам срез, а не п�
   assert.equal(pool.candidates.some(({ name }) => name === 'Платёж'), false, '«Платёж» есть в каждой оценке — это фильтр');
   assert.ok(pool.candidates.some(({ name }) => name === 'Выписка'), 'positive control: второй триггер остаётся кандидатом');
 });
+
+test('POOL-8 вариант A: главная причина — только триггер, версия или проблема; сегмент и ОС — контекст второй строки', () => {
+  /* Сегмент ММБ — 80 % оценок и забирает почти весь ΔVOC; триггер «Выписка» — конкретная причина внутри него */
+  const previous = [...many(160, { segment: 'ММБ', operations: ['Выписка'], mark: 5 }), ...many(160, { segment: 'ММБ', operations: ['Вход'], mark: 5 }), ...many(80, { segment: 'СБ', operations: ['Вход'], mark: 5 })];
+  const current = [...many(160, { segment: 'ММБ', operations: ['Выписка'], mark: 2 }), ...many(160, { segment: 'ММБ', operations: ['Вход'], mark: 4 }), ...many(80, { segment: 'СБ', operations: ['Вход'], mark: 5 })];
+  const pool = candidatePool(previous, current);
+  const segment = pool.candidates.find(({ name }) => name === 'ММБ');
+  const trigger = pool.candidates.find(({ name }) => name === 'Выписка');
+  assert.ok(Math.abs(segment.impact) > Math.abs(trigger.impact), 'positive control: широкий сегмент сильнее конкретного триггера');
+  const conclusion = mainConclusion(pool);
+  assert.equal(conclusion.main.name, 'Выписка', 'главная — конкретная причина');
+  assert.equal(conclusion.second.name, 'ММБ', 'сегмент — во второй строке как контекст');
+  assert.equal(conclusion.second.type, 'segment');
+});

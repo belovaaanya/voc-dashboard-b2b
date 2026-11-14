@@ -31,8 +31,10 @@ const SEGMENTS = new Set(metricSegments());
 /* Типы кандидатов: подпись типа — мелко над причиной на карточке и `type` в payload LLM */
 export const CANDIDATE_TYPES = [
   { type: 'trigger', caption: 'Триггер', project: (row, reference) => TRIGGER.values(row, reference) },
-  { type: 'segment', caption: 'Сегмент', project: (row) => (SEGMENTS.has(row.segment) ? [row.segment] : []) },
-  { type: 'os', caption: 'ОС', mobile: true, project: (row) => [osName(row.device_os)].filter(Boolean) },
+  /* Сегмент и ОС — только контекст второй строки: у разреза из двух-трёх значений каждое забирает большую долю ΔVOC
+     (вклады одного разреза в сумме — весь ΔVOC), и широкий ответ «ММБ» вытеснял бы конкретный триггер (решение A, 14.11) */
+  { type: 'segment', caption: 'Сегмент', context: true, project: (row) => (SEGMENTS.has(row.segment) ? [row.segment] : []) },
+  { type: 'os', caption: 'ОС', context: true, mobile: true, project: (row) => [osName(row.device_os)].filter(Boolean) },
   { type: 'app_version', caption: 'Версия', mobile: true, project: (row) => [numberedVersionKey(row)].filter(Boolean) },
   { type: 'problem', caption: 'Проблема', growing: true, project: (row, reference) => complaintValues(row, 'problem', reference) },
 ];
@@ -84,14 +86,19 @@ export function candidatePool(previous, current, { reference = null, label = (_d
       if (NOT_CAUSES.has(factor.key) || NOT_CAUSES.has(factor.name) || everywhere.has(factor.key)) continue;
       if (factor.ratings < MIN_CANDIDATE_RATINGS) continue;
       if (source.growing && !(factor.ratings > factor.previousRatings)) continue;
-      candidates.push({ ...factor, type: source.type, caption: source.caption });
+      candidates.push({ ...factor, type: source.type, caption: source.caption, context: Boolean(source.context) });
     }
   }
   const { previousVoc = null, currentVoc = null, delta = null } = base ?? periodFactors(previous, current, () => [], label);
   candidates.sort(strongest);
-  /* Одна подпись — одна причина: триггер и сегмент с одинаковым именем показываются один раз, сильнейшим */
-  const seen = new Set();
-  const unique = candidates.filter(({ name }) => !seen.has(name) && seen.add(name));
+  /* Одна подпись — одна причина: триггер и сегмент с одинаковым именем показываются один раз — конкретным типом,
+     иначе контекст вытеснил бы из главных причин саму причину; среди одного рода — сильнейшим */
+  const kept = new Map();
+  for (const candidate of candidates) {
+    const held = kept.get(candidate.name);
+    if (!held || (held.context && !candidate.context)) kept.set(candidate.name, candidate);
+  }
+  const unique = candidates.filter((candidate) => kept.get(candidate.name) === candidate);
   candidates.length = 0;
   candidates.push(...unique);
   return {
@@ -111,27 +118,35 @@ export function directionOf(delta) {
   return shown > 0 ? UP : shown < 0 ? DOWN : FLAT;
 }
 
-/** Кандидаты главной причины по направлению: рост — драйверы, снижение — антидрайверы, без изменений — сильнейшие любого знака. */
+const concrete = (candidates) => candidates.filter(({ context }) => !context);
+
+/**
+ * Кандидаты главной причины по направлению — только конкретные типы (триггер, версия, проблема): рост — драйверы,
+ * снижение — антидрайверы, без изменений — знак сильнейшего из конкретных.
+ */
 export function directionCandidates(pool) {
   const direction = directionOf(pool.delta);
-  if (direction === UP) return pool.positive;
-  if (direction === DOWN) return pool.negative;
+  if (direction === UP) return concrete(pool.positive);
+  if (direction === DOWN) return concrete(pool.negative);
   if (direction === FLAT) {
-    const [first] = pool.candidates;
-    return first ? (first.impact > 0 ? pool.positive : pool.negative) : [];
+    const [first] = concrete(pool.candidates);
+    return first ? concrete(first.impact > 0 ? pool.positive : pool.negative) : [];
   }
   return [];
 }
 
 /**
- * Вывод: одна главная причина и вторая — другого типа в том же направлении. `main` — `null`, если причин нет
- * (все кандидаты ниже порога или нет прошлого периода).
+ * Вывод: одна главная причина из конкретных типов и вторая строка — контекст: сильнейший сегмент или ОС того же
+ * знака, а без них — следующий конкретный кандидат другого типа. `main` — `null`, если причин нет (все ниже порога,
+ * вклад нулевой или нет прошлого периода).
  */
 export function mainConclusion(pool) {
   const direction = directionOf(pool.delta);
   const ranked = directionCandidates(pool);
   const main = ranked[0] ?? null;
-  const second = main ? ranked.find((candidate) => candidate.type !== main.type) ?? null : null;
+  if (!main) return { direction, delta: pool.delta, main: null, second: null };
+  const sameSign = main.impact > 0 ? pool.positive : pool.negative;
+  const second = sameSign.find(({ context }) => context) ?? ranked.find((candidate) => candidate.type !== main.type) ?? null;
   return { direction, delta: pool.delta, main, second };
 }
 
