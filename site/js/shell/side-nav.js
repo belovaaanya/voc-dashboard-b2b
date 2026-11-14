@@ -133,7 +133,7 @@ function methodControl() {
   trigger.dataset.action = 'methodology';
   trigger.dataset.navTitle = 'Как считаются данные';
   trigger.append(icon('book', 'side-nav__icon'), navLabel('Как считаются данные'));
-  const panel = popoverPanel({ id: 'method-popover', title: 'Как считается', className: 'method-popover' });
+  const panel = popoverPanel({ id: 'method-popover', title: 'Как считаются данные', className: 'method-popover' });
   const list = element('dl', 'method-popover__list');
   for (const [term, text] of methodologyItems()) {
     list.append(element('dt', 'method-popover__term', term), element('dd', 'method-popover__text', bindShortWords(text)));
