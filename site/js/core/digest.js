@@ -133,6 +133,20 @@ export function monthWeeks(month) {
   return { from: shiftDay(from, -((weekdayOf(from) + 6) % 7)), to: shiftDay(to, (7 - weekdayOf(to)) % 7) };
 }
 
+/*
+  Окно недель линий дайджеста. Месяц закончился — недели, целиком покрывающие месяц (как `monthWeeks`). Месяц идёт —
+  то же число недель, но последняя — неделя последней даты с данными: окно забирает последние недели прошлого месяца,
+  пустого хвоста и будущих недель нет (решение пользователя, как у «VOC ролей»)
+*/
+export function digestWeeks(month, rows) {
+  const full = monthWeeks(month);
+  const dataEnd = latestDate(rows);
+  if (!dataEnd || dataEnd >= monthRange(month).to) return full;
+  const count = Math.round((Date.parse(full.to) - Date.parse(full.from)) / 86400000 + 1) / 7;
+  const to = shiftDay(dataEnd, (7 - weekdayOf(dataEnd)) % 7);
+  return { from: shiftDay(to, -(count * 7) + 1), to };
+}
+
 /** Урон перекрёстной группы «Сбои / тех. проблемы» по формуле ДКО: её доля потерь размеченного негатива × (5 − VOC). */
 export function stabilityDamage(rows, reference) {
   const base = negativeBase(rows, dkoValues(reference));
@@ -154,8 +168,15 @@ export function buildDigest({ rows, month, reference, channel }) {
   const before = vocPair(previous, reference);
   const { from, to } = monthRange(month);
 
-  const weeks = monthWeeks(month);
+  const weeks = digestWeeks(month, rows);
   const segments = digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, reference, channel });
+  /* Месяц ещё идёт — период для прогноза оценок по темпу (как карточки метрик главной, J-280) */
+  const dataEnd = latestDate(rows);
+  const period = { preset: 'month', from, to: dataEnd && dataEnd < to ? dataEnd : to, complete: !(dataEnd && dataEnd < to) };
+  const planOf = (key) => {
+    const range = monthRange(key);
+    return planFor(reference?.plan, { channel, from: range.from, to: range.to }) ?? null;
+  };
   const sharesBy = new Map(tableMonths.map((key) => [key, categoryShares(byMonth.get(key), reference)]));
   const nowShares = sharesBy.get(month);
 
@@ -166,7 +187,9 @@ export function buildDigest({ rows, month, reference, channel }) {
     voc: { ...now, delta: now.voc === null || before.voc === null ? null : now.voc - before.voc,
       plan: planFor(reference?.plan, { channel, from, to }) ?? null },
     weeks,
-    trend: trendMonths.map((key) => ({ month: key, ...vocPair(byMonth.get(key), reference) })),
+    period,
+    /* У каждого месяца полугода — свой план (как на графике главной): точки красятся по своему коридору */
+    trend: trendMonths.map((key) => ({ month: key, ...vocPair(byMonth.get(key), reference), plan: planOf(key) })),
     count: { value: now.count, delta: now.count - before.count, months: tableMonths.map((key) => ({ month: key, count: byMonth.get(key).length })) },
     segments,
     groups: digestGroups(nowShares, sharesBy, tableMonths),

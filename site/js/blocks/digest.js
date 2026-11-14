@@ -19,7 +19,8 @@ import { MONTHS, formatBucket, formatCount, formatImpact, formatRatings, formatS
 import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
-import { DELTA_SHAPES, GROWTH, countGroupNode, countNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
+import { DELTA_SHAPES, GROWTH, countDeltaNode, countGroupNode, countNode, forecastNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
+import { ratingsForecast } from '../core/forecast.js';
 import { valueDelta } from '../components/value-delta.js';
 import { monthTitle } from '../components/month-picker.js';
 
@@ -70,12 +71,13 @@ export function digestMonthControl(context, onChange) {
   Линия полугода итога — с коридором плана месяца, как график VOC главной: полоса плана за линией, линия и точки
   красятся по зонам (выше — позитив, в коридоре — серая, ниже — негатив); подпись коридора — тихой строкой под линией
 */
+/* У каждого месяца свой план (`planFor` по датам месяца, как график главной): коридор ступенькой, если план менялся */
 function trendNode(trend, plan) {
   const points = trend.slice(filledFrom(trend.map(({ voc }) => voc)));
-  const band = plan ? { min: plan.min, max: plan.max } : null;
+  const bands = points.map(({ plan: own }) => (own ? { min: own.min, max: own.max } : null));
   const wrap = element('div', 'digest-trend');
   const span = [...new Set([points[0].month, points.at(-1).month])].map(monthShort).join(' — ');
-  wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, label: vocText, glow: true, band }),
+  wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, label: vocText, glow: true, bands, flatBand: true }),
     element('span', 'digest-caption', plan ? `${span} · План ${formatVoc(plan.min)}–${formatVoc(plan.max)}` : span));
   return wrap;
 }
@@ -155,9 +157,19 @@ export function renderDigestSummary(block, context) {
   const count = element('div', 'digest-summary__count');
   const figure = element('div', 'metric');
   /* Число и дельта — неразрывной парой (valueDelta): «+557» не уходит под число */
-  figure.append(valueDelta(valueNode(formatCount(digest.count.value)), leadNode(digest.count.delta, { shape: DELTA_SHAPES.count, growth: GROWTH.volume })),
-    metaRowNode(element('span', 'metric__meta', `${plural(digest.count.value, ['оценка', 'оценки', 'оценок'])} за месяц`)));
-  count.append(figure, barsNode(digest.count.months.map(({ month, count: value }) => ({ month, size: value, text: formatCount(value) })), ' digest-bars--count'));
+  /*
+    Месяц ещё идёт (J-280, как карточки метрик главной): дельта к прошлому месяцу целиком — третьим серым и «?» с прогнозом
+    по темпу; у столбика месяца — бледное пунктирное продолжение до прогноза и «≈N» под числом
+  */
+  const previousCount = digest.count.value - digest.count.delta;
+  const forecast = ratingsForecast(digest.count.value, digest.period, previousCount);
+  const change = forecast ? countDeltaNode(digest.count.value, previousCount, forecast) : leadNode(digest.count.delta, { shape: DELTA_SHAPES.count, growth: GROWTH.volume });
+  figure.append(valueDelta(valueNode(formatCount(digest.count.value)), change),
+    metaRowNode(element('span', 'metric__meta', `${plural(digest.count.value, ['оценка', 'оценки', 'оценок'])} за месяц`), forecastNode(digest.count.value, previousCount, digest.period)));
+  count.append(figure, barsNode(digest.count.months.map(({ month, count: value }) => ({
+    month, size: value, text: formatCount(value),
+    ...(forecast && month === digest.month ? { forecast: forecast.forecast, forecastText: `≈${formatCount(Math.round(forecast.forecast))}` } : {}),
+  })), ' digest-bars--count'));
 
   content.append(main, trendNode(digest.trend, digest.voc.plan), count);
   /* База чисел — одна на страницу, как у «VOC ролей»: не повторяется в каждой карточке сегмента */
@@ -179,7 +191,7 @@ export const digestSegment = (index) => (block, context) => {
   const numbers = element('div', 'metric digest-segment__numbers');
   /* Анатомия карточки сегмента главной: число с дельтой, под ним «N оценок» с дельтой одним узлом (countGroupNode) */
   numbers.append(pairNode(vocText(segment.voc), leadNode(segment.delta)),
-    metaRowNode(countGroupNode(segment.count, segment.count - segment.countDelta)),
+    metaRowNode(countGroupNode(segment.count, segment.count - segment.countDelta, digest.period), forecastNode(segment.count, segment.count - segment.countDelta, digest.period)),
     ...(segment.raw !== null && roundVoc(segment.raw) !== roundVoc(segment.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(segment.raw)} без поправки`))] : []));
   /* J-152: тезисов у сегментов пока нет — по просьбе заказчика; вывод считается и вернётся с архивом формулировок */
   const story = element('div', 'digest-segment__story');
@@ -279,15 +291,24 @@ export function renderDigestDko(block, context) {
 
 /* Серые столбики по месяцам (J-152): высота — доля от наибольшего, число и месяц — под столбиком */
 function barsNode(points, className = '') {
-  const peak = Math.max(0.0001, ...points.map(({ size }) => size));
+  const peak = Math.max(0.0001, ...points.map(({ size, forecast }) => Math.max(size, forecast ?? 0)));
   const bars = element('div', `digest-bars${className}`);
-  for (const { month, size, text } of points) {
+  for (const { month, size, text, forecast, forecastText } of points) {
     const item = element('div', 'digest-bars__item');
     const bar = element('span', 'digest-bars__bar');
     bar.style.setProperty('--bar', String(Math.round((size / peak) * 100) / 100));
+    /* Незаконченный месяц: над реальной частью — бледное пунктирное продолжение до прогноза по темпу */
+    const stack = forecast ? element('span', 'digest-bars__stack') : null;
+    if (stack) {
+      const ghost = element('span', 'digest-bars__ghost');
+      ghost.style.setProperty('--bar', String(Math.round((Math.max(0, forecast - size) / peak) * 100) / 100));
+      stack.append(ghost, bar);
+      stack.title = `${forecastText} к концу месяца, если темп сохранится`;
+    }
     const value = element('span', 'digest-bars__value');
     value.append(text === null ? emptyValue() : text);
-    item.append(bar, value, element('span', 'digest-bars__month', monthShort(month)));
+    if (forecastText) value.append(element('span', 'digest-bars__forecast', forecastText));
+    item.append(stack ?? bar, value, element('span', 'digest-bars__month', monthShort(month)));
     bars.append(item);
   }
   return bars;
@@ -357,7 +378,11 @@ export function renderDigestTriggers(block, context) {
   }
   content.append(hbarsHead());
   /* Направление группы — словом и стрелкой-иконкой (цвет только дублирует): «Подняли VOC» / «Снизили VOC» */
-  for (const [title, items, tone, arrow] of [['Подняли VOC', triggers.drivers, 'up', 'trend-up'], ['Снизили VOC', triggers.antidrivers, 'down', 'trend-down']]) {
+  /*
+    Одна шкала сверху вниз — от самого большого плюса к самому большому минусу: «Подняли» — сильнейший сверху,
+    «Снизили» — наоборот, сильнейший снизу (решение пользователя: так привычнее продактам)
+  */
+  for (const [title, items, tone, arrow] of [['Подняли VOC', triggers.drivers, 'up', 'trend-up'], ['Снизили VOC', [...triggers.antidrivers].reverse(), 'down', 'trend-down']]) {
     if (!items.length) continue;
     const section = element('section', 'digest-triggers__group');
     const heading = element('h4', `digest-subhead digest-subhead--${tone}`, title);
@@ -391,17 +416,12 @@ export function renderDigestPlatforms(block, context) {
   const months = detail.months.slice(start);
   const series = detail.platforms.map(({ months: values }) => values.slice(start).map(({ voc: value }) => value));
   const domain = chartDomain(series.flat().map((value) => ({ voc: value })), [], band);
-  const gap = detail.gap === null ? null : roundDelta(detail.gap);
-  const before = detail.previousGap === null ? null : roundDelta(detail.previousGap);
-  const side = (value) => (value > 0 ? `выше Android на ${formatVoc(value)}` : value < 0 ? `ниже Android на ${formatVoc(-value)}` : 'вровень с Android');
-  const headline = gap === null ? 'VOC iOS и Android по месяцам'
-    : `iOS ${side(gap)}${before === null ? '' : `, месяцем раньше — ${side(before)}`}`;
   /*
     Обе ОС — на одном графике, потому что их сравнивают: одна шкала, две линии своих тонов (iOS — серая, Android —
     фиолетовая; зелёный на дашборде значит «хорошо»), коридор плана полосой за ними. Значения месяца — в легенде
   */
   const content = element('div', 'digest-platforms');
-  content.append(element('p', 'digest-headline', headline));
+  /* Тезиса «iOS выше Android на …» нет: значения месяца уже в легенде (решение пользователя) */
   const [ios, android] = detail.platforms;
   const tones = { [ios.code]: 'neutral', [android.code]: 'purple' };
   const legendText = (platform) => {
@@ -410,7 +430,7 @@ export function renderDigestPlatforms(block, context) {
   };
   content.append(legendList([
     ...detail.platforms.map((platform) => legendItem(legendText(platform), tones[platform.code], 'line')),
-    ...(band ? [legendItem(`План ${formatVoc(plan.min)}–${formatVoc(plan.max)}`, 'positive', 'band')] : []),
+    ...(band ? [legendItem(`План ${formatVoc(plan.min)}–${formatVoc(plan.max)}`, 'plan', 'band')] : []),
   ], 'digest-platforms__legend'));
   /* Подпись нижней линии месяца — под точкой, чтобы подписи двух линий не сталкивались */
   const rounded = series.map((values) => values.map((value) => (value === null ? null : roundVoc(value))));
@@ -424,9 +444,10 @@ export function renderDigestPlatforms(block, context) {
   };
   const chart = element('div', 'digest-platforms__chart');
   chart.append(...detail.platforms.map((platform, index) => sparkline(series[index],
-    { tone: tones[platform.code], wide: true, fill: true, domain, band: index === 0 ? band : null, crispBand: true, zones: false, glow: true,
+    { tone: tones[platform.code], wide: true, fill: true, domain, band: index === 0 ? band : null, flatBand: true, zones: false, glow: true,
       label: label(index), labelBelow: (point) => below(index, point), axis: months.map(monthShort) })));
-  content.append(chart, element('p', 'digest-caption', 'VOC с поправкой'));
+  /* Подписи «VOC с поправкой» нет: карточка показывает тот же VOC, что весь дашборд */
+  content.append(chart);
   block.setContent(content);
 }
 
