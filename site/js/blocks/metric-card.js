@@ -200,13 +200,21 @@ export function countGroupNode(count, previousCount, period = null) {
   return valueDelta(countNode(count), countDeltaNode(count, previousCount, forecast), { className: 'metric__count' });
 }
 
-/** Текст прогноза: «Если темп сохранится, к концу месяца будет ≈N оценок (+M к октябрю)»; null — периода, который идёт, нет. */
-export function forecastText(count, previousCount, period) {
+/*
+  Прогноз двумя строками: подсказка не переносит строки и не шире 440 px, а «к концу квартала … к III кварталу»
+  одной строкой в неё не помещается
+*/
+function forecastLines(count, previousCount, period) {
   const forecast = ratingsForecast(count, period, previousCount);
   if (!forecast) return null;
   const total = roundCount(forecast.forecast);
   const change = forecast.change === null ? '' : ` (${formatDeltaCount(roundCount(forecast.change))} к ${formatPeriodDative(forecast.previous.from, forecast.unit)})`;
-  return `Если темп сохранится, ${FORECAST_END[forecast.unit]} будет ≈${formatCount(total)} ${pluralRatings(total)}${change}`;
+  return [`Если темп сохранится, ${FORECAST_END[forecast.unit]}`, `будет ≈${formatCount(total)} ${pluralRatings(total)}${change}`];
+}
+
+/** Текст прогноза: «Если темп сохранится, к концу месяца будет ≈N оценок (+M к октябрю)»; null — периода, который идёт, нет. */
+export function forecastText(count, previousCount, period) {
+  return forecastLines(count, previousCount, period)?.join(' ') ?? null;
 }
 
 /**
@@ -214,14 +222,14 @@ export function forecastText(count, previousCount, period) {
  * Внутри кнопки карточки знак не получает фокус: кнопка называет прогноз в доступном имени.
  */
 export function forecastNode(count, previousCount, period, { focusable = false } = {}) {
-  const text = forecastText(count, previousCount, period);
-  if (!text) return null;
+  const lines = forecastLines(count, previousCount, period);
+  if (!lines) return null;
   const hint = element('span', 'metric__forecast', '?');
-  hint.dataset.forecast = text;
+  hint.dataset.forecast = lines.join(' ');
   hint.setAttribute('role', 'img');
   hint.setAttribute('aria-label', 'Период не закончен');
   if (focusable) hint.setAttribute('tabindex', '0');
-  hoverTooltip(hint, ['Период не закончен', text]);
+  hoverTooltip(hint, ['Период не закончен', ...lines]);
   return hint;
 }
 

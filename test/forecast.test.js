@@ -81,7 +81,7 @@ test('FC-7 «?» — имя и подсказка с прогнозом; фок�
   const hint = forecastNode(1300, 2800, NOVEMBER, { focusable: true });
   assert.equal(hint.textContent, '?');
   assert.equal(hint.getAttribute('aria-label'), 'Период не закончен');
-  assert.equal(hint.getAttribute('aria-description'), `Период не закончен\n${forecastText(1300, 2800, NOVEMBER)}`);
+  assert.equal(hint.getAttribute('aria-description'), 'Период не закончен\nЕсли темп сохранится, к концу месяца\nбудет ≈3\u00a0000 оценок (+200 к октябрю)', 'подсказка не переносит строки — прогноз двумя строками');
   assert.equal(hint.getAttribute('tabindex'), '0');
   assert.equal(forecastNode(1300, 2800, NOVEMBER).getAttribute('tabindex'), null);
   assert.equal(forecastNode(1300, 2800, resolvePreset('month', '2026-10-31')), null);
