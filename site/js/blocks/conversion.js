@@ -9,7 +9,8 @@ import { emptyValue } from '../components/empty-value.js';
 import { element, svgNode } from '../ui/dom.js';
 import { formatCount, formatDayRange, formatShare } from '../core/format.js';
 import { isWholeMonth, surveyConversion } from '../core/conversion.js';
-import { DELTA_SHAPES, GROWTH, deltaNode } from './metric-card.js';
+import { ratingsForecast } from '../core/forecast.js';
+import { DELTA_SHAPES, GROWTH, countDeltaNode, deltaNode, forecastNode } from './metric-card.js';
 
 export const CONVERSION_TITLE = 'Конверсия опроса';
 
@@ -132,12 +133,24 @@ function beamNode(steps) {
   return svg;
 }
 
-/* Дельта к прошлому периоду под числом: у оценок — число, у 1–3 и «с ОС» — доля в п.п.; цвет — по смыслу роста */
-function changeNode(change) {
+/*
+  Дельта к прошлому периоду под числом: у оценок — число, у 1–3 и «с ОС» — доля в п.п.; цвет — по смыслу роста.
+  Незаконченный месяц или квартал сравнивается с прошлым целиком (J-85): дельта оценок — третьим серым и «?» с прогнозом
+  по темпу, как у карточек метрик; доли сравнимы и при неполном периоде — их цвет прежний
+*/
+function changeNode(change, count, period) {
   const slot = element('span', 'conversion__change');
   if (!change) {
     slot.setAttribute('aria-hidden', 'true');
     return slot;
+  }
+  if (change.kind === 'count') {
+    const previous = count - change.value;
+    const forecast = ratingsForecast(count, period, previous);
+    if (forecast) {
+      slot.append(...[countDeltaNode(count, previous, forecast), forecastNode(count, previous, period, { focusable: true })].filter(Boolean));
+      return slot;
+    }
   }
   const node = deltaNode(change.value, { shape: change.kind === 'count' ? DELTA_SHAPES.count : DELTA_SHAPES.share, growth: GROWTH[change.growth] });
   if (node) slot.append(node);
@@ -145,7 +158,7 @@ function changeNode(change) {
 }
 
 /* Ступень: подпись капсом сверху, значение и доля снизу; полное название — в доступном имени и подсказке */
-function stepNode({ key, label, short, count, share, change }) {
+function stepNode({ key, label, short, count, share, change }, period) {
   const item = element('li', `conversion__step conversion__step--${key}`);
   item.title = label;
   const caption = element('span', 'conversion__label', short);
@@ -156,7 +169,7 @@ function stepNode({ key, label, short, count, share, change }) {
   if (share === null) part.setAttribute('aria-hidden', 'true');
   /* Доля и под ней дельта — столбиком под числом: в строку «1,8 % −0,6 п. п.» соседних ступеней сливались на 1280–1600 */
   const row = element('span', 'conversion__share-row');
-  row.append(part, changeNode(change));
+  row.append(part, changeNode(change, count, period));
   item.append(caption, name, value, row);
   return item;
 }
@@ -179,7 +192,7 @@ export function renderConversion(block, { slice, previousSlice, period, rows }) 
   layout.style.setProperty('--beam-headroom', HEADROOM / VIEW.height);
   const list = element('ol', 'conversion__steps');
   list.setAttribute('role', 'list');
-  list.append(...steps.map(stepNode));
+  list.append(...steps.map((step) => stepNode(step, period)));
   layout.append(beamNode(steps), list);
   block.setContent(layout);
 }
