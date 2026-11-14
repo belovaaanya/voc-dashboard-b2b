@@ -15,17 +15,17 @@ import { colourScale } from '../core/antidrivers.js';
 import { STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, monthsOf } from '../core/digest.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { MONTHS, formatBucket, monthName, formatCount, formatImpact, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
+import { MONTHS, formatBucket, formatCount, formatImpact, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
 import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
 import { DELTA_SHAPES, GROWTH, countGroupNode, countNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
 import { valueDelta } from '../components/value-delta.js';
+import { monthTitle } from '../components/month-picker.js';
 
 const monthIndex = (month) => Number(month.slice(5, 7)) - 1;
 const MONTHS_PREPOSITIONAL = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
-export const monthTitle = (month) => `${capitalized(monthName(month))} ${month.slice(0, 4)}`;
-const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+export { monthTitle };
 const monthShort = (month) => formatBucket(`${month}-01`, 'month');
 const percent = (share) => (share === null || share === undefined ? '—' : formatShare(share * 100));
 const vocText = (value) => (value === null ? '—' : formatVoc(roundVoc(value)));
@@ -43,12 +43,26 @@ function digestOf(context) {
   return digest;
 }
 
-/* J-176: месяц дайджеста — месяц конца периода шапки; своего выбора месяца у карточки нет */
+/*
+  Месяц дайджеста — явный выбор «Месяц» в шапке страницы (`month` в URL, неделя 16–22.11; пересматривает J-176, где
+  месяц брался из конца периода шапки и 01.04–30.06 молча давал «Май»). Старая ссылка без `month` — как раньше: месяц
+  конца периода, если в нём есть оценки, иначе последний полный месяц
+*/
 export function selectedMonth(context) {
   const months = monthsOf(context.channelRows);
+  return months.includes(context.state.month) ? context.state.month : periodMonth(context);
+}
+
+/* J-176: месяц конца периода шапки, если в нём есть оценки, иначе последний полный. Страница ролей живёт по
+   периоду шапки — месяц, выбранный в дайджесте, на неё не переходит */
+function periodMonth(context) {
   const fromPeriod = context.period?.to?.slice(0, 7);
-  if (months.includes(fromPeriod)) return fromPeriod;
-  return months.includes(context.state.month) ? context.state.month : defaultMonth(context.channelRows);
+  return monthsOf(context.channelRows).includes(fromPeriod) ? fromPeriod : defaultMonth(context.channelRows);
+}
+
+/** Выбор месяца для шапки страницы дайджеста: месяцы с оценками канала и выбранный. */
+export function digestMonthControl(context, onChange) {
+  return { value: selectedMonth(context), months: monthsOf(context.channelRows), onChange };
 }
 
 /* Линия полугода — sparkline карточек: VOC с поправкой с первого месяца с оценками; подпись — первый и последний месяц */
@@ -437,7 +451,7 @@ function roleRows(context) {
 
 function rolesOf(context) {
   const rows = roleRows(context);
-  const month = selectedMonth(context);
+  const month = periodMonth(context);
   if (!month) return null;
   const key = JSON.stringify([context.state.channel, month]);
   const saved = rolesCache.get(rows);
