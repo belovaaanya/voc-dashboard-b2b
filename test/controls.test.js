@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  PERIOD_PRESETS,
+  PERIOD_ROWS,
   periodFromState,
+  presetHasData,
   periodForPreset,
   validateCustomPeriod,
   toggleSelectedValue,
@@ -14,14 +15,43 @@ import { DIMENSIONS } from '../site/js/core/dimensions.js';
 import { defaultPeriod, previousPeriod } from '../site/js/core/period.js';
 import { readState, toSearch } from '../site/js/state/url-state.js';
 
-test('J-61 period shortcuts SHOULD be the current and previous quarter and month, named by the period itself', () => {
-  assert.deepEqual(PERIOD_PRESETS.map(({ value }) => value), ['quarter', 'previous-quarter', 'month', 'previous-month']);
+test('выбор периода — строки «Быстро», «Месяцы», «Кварталы» по три периода, новые слева; незаконченный — «по ДД.ММ»', () => {
+  assert.deepEqual(PERIOD_ROWS.map(({ label }) => label), ['Быстро', 'Месяцы', 'Кварталы']);
+  const november = { from: '2026-04-01', to: '2026-11-09' };
+  assert.deepEqual(PERIOD_ROWS.map(({ presets }) => presets.map(({ value }) => presetLabel(value, november))), [
+    ['7 дней', '30 дней', 'Прошлая неделя'],
+    ['Ноябрь · по 09.11', 'Октябрь', 'Сентябрь'],
+    ['Q4’26 · по 09.11', 'Q3’26', 'Q2’26'],
+  ]);
   const may = { to: '2026-05-31' };
-  assert.deepEqual(PERIOD_PRESETS.map(({ value }) => presetLabel(value, may)), ['Q2’26', 'Q1’26', 'Май', 'Апрель']);
+  assert.equal(presetLabel('month', may), 'Май', 'законченный месяц — без «по»');
   const january = { to: '2027-01-15' };
-  assert.deepEqual(PERIOD_PRESETS.map(({ value }) => presetLabel(value, january)), ['Q1’27', 'Q4’26', 'Январь', 'Декабрь’26'], 'прошлый год подписан годом');
+  assert.deepEqual(['previous-month', 'previous-month-2', 'previous-quarter'].map((value) => presetLabel(value, january)), ['Декабрь’26', 'Ноябрь’26', 'Q4’26'], 'прошлый год подписан годом');
   assert.equal(presetName('previous-month', january), 'Прошлый месяц: декабрь 2026');
-  assert.equal(presetName('quarter', may), 'Текущий квартал: Q2 2026');
+  assert.equal(presetName('quarter', november), 'Текущий квартал: Q4 2026, по 09.11.2026');
+  assert.equal(presetName('days-7', november), 'Последние 7 дней: 03.11–09.11.2026');
+});
+
+test('быстрые окна кончаются последней датой выгрузки, прошлая неделя — последняя полная пн–вс', () => {
+  const monday = { to: '2026-11-09' };
+  assert.deepEqual([periodForPreset('days-7', monday).from, periodForPreset('days-7', monday).to], ['2026-11-03', '2026-11-09']);
+  assert.deepEqual([periodForPreset('days-30', monday).from, periodForPreset('days-30', monday).to], ['2026-10-11', '2026-11-09']);
+  assert.deepEqual([periodForPreset('previous-week', monday).from, periodForPreset('previous-week', monday).to], ['2026-11-02', '2026-11-08']);
+  const sunday = { to: '2026-11-08' };
+  assert.deepEqual([periodForPreset('previous-week', sunday).from, periodForPreset('previous-week', sunday).to], ['2026-11-02', '2026-11-08'], 'выгрузка до воскресенья — её неделя полная');
+  assert.deepEqual(previousPeriod(periodForPreset('days-7', monday)), { preset: 'days-7', from: '2026-10-27', to: '2026-11-02', complete: true }, 'сравнение — то же число дней перед окном');
+  assert.deepEqual([periodForPreset('previous-quarter-2', monday).from, periodForPreset('previous-quarter-2', monday).to], ['2026-04-01', '2026-06-30']);
+});
+
+test('период без дат в выгрузке недоступен; новые preset ходят через URL', () => {
+  const short = { from: '2026-08-15', to: '2026-11-09' };
+  assert.deepEqual(PERIOD_ROWS[2].presets.map(({ value }) => presetHasData(value, short)), [true, true, false], 'Q2 целиком до начала выгрузки');
+  assert.equal(presetHasData('previous-month-2', short), true, 'сентябрь в выгрузке есть');
+  for (const preset of ['days-7', 'days-30', 'previous-week', 'previous-month-2', 'previous-quarter-2']) {
+    assert.equal(readState(toSearch({ channel: 'АБМ', preset, from: '2026-11-03', to: '2026-11-09', filters: {} })).preset, preset, `${preset} в адресе`);
+  }
+  const state = { preset: 'days-7', from: '2026-11-03', to: '2026-11-09' };
+  assert.equal(periodFromState(state, null, { to: '2026-11-09' }).preset, 'days-7', 'ссылка на период открывает тот же preset');
 });
 
 test('AC-1 preset SHOULD be anchored to the last export date (D-41)', () => {

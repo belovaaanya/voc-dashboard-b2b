@@ -52,7 +52,10 @@ test('AC-4 previousPeriod WHEN partial period SHOULD be complete for every prese
     const previous = previousPeriod(current);
 
     assert.equal(previous.complete, true, `${preset}: прошлый период полный`);
-    assert.ok(dayCount(previous) >= (current.complete ? 28 : dayCount(current)) || !current.complete, `${preset}: полный блок`);
+    /* Окна 7 и 30 дней и прошлая неделя сравниваются с тем же числом дней перед собой, календарные блоки — с блоком */
+    const window = ['days-7', 'days-30', 'previous-week'].includes(preset);
+    if (window) assert.equal(dayCount(previous), dayCount(current), `${preset}: то же число дней`);
+    else assert.ok(dayCount(previous) >= (current.complete ? 28 : dayCount(current)) || !current.complete, `${preset}: полный блок`);
   }
 });
 
@@ -133,6 +136,11 @@ test('PRESETS SHOULD keep old presets for links and add the J-61 shortcuts', () 
     'calendar-year',
     'days-365',
     'years-5',
+    'days-7',
+    'days-30',
+    'previous-week',
+    'previous-month-2',
+    'previous-quarter-2',
   ]);
 });
 
