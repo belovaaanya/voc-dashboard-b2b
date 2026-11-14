@@ -50,10 +50,12 @@ test('RS-4 период: без дат — по умолчанию из мани
 });
 
 test('RS-5 local period: валидный сохраняется, вывернутый гасит только себя', () => {
-  const local = { dynamics: { preset: 'custom', from: '2026-03-01', to: '2026-05-31' }, verbatim: { preset: 'custom', from: '2026-05-31', to: '2026-05-01' } };
+  const local = { dynamics: { preset: 'custom', from: '2026-03-01', to: '2026-05-31' } };
   const resolved = resolve({ local });
   assert.deepEqual(Object.keys(resolved.localPeriods), ['dynamics']);
   assert.deepEqual(resolved.state.local, { dynamics: { preset: 'custom', from: '2026-03-01', to: '2026-05-31' } });
+  const inverted = resolve({ local: { dynamics: { preset: 'custom', from: '2026-05-31', to: '2026-05-01' } } });
+  assert.deepEqual(inverted.localPeriods, {}, 'вывернутый local гасит только себя, дашборд живёт');
   assert.deepEqual(resolveLocalPeriods({}, manifestPeriod), {});
 });
 
