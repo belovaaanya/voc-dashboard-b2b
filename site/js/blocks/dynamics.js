@@ -203,7 +203,9 @@ const CARD = { width: 240, height: 24 };
   почти по всей высоте, и внутри области карточка неизбежно легла бы на линию. Ножки идут вниз к дате на оси
 */
 const CARD_GAP = 4;
-const CARD_ZONE = CARD.height + CARD_GAP * 2;
+/* Неделя 16–22.11: от верха сцены — 8, а не 4: под строкой легенды карточкам тесно (легенда → карточка — 16) */
+const CARD_TOP = CARD_GAP * 2;
+const CARD_ZONE = CARD_TOP + CARD.height + CARD_GAP;
 const CARD_LIMIT = 5;
 /* Кандидатов меряется с запасом: крупная карточка может не встать, и место займёт следующая */
 const CARD_MEASURED = CARD_LIMIT * 3;
@@ -267,7 +269,7 @@ function appendEventCards(stage, svg, candidates, series, points, plot, tooltip,
   /* Один ряд над подписями точек: в координатах области — выше её верха на поле подписей и саму полосу */
   const placed = placeCards(drafts, {
     xs: points.map(({ x }) => x), line: [], width: plot.width, card: CARD, gap: CARD_GAP, limit: CARD_LIMIT,
-    rows: [-(MARGIN.top + CARD_ZONE) + CARD_GAP],
+    rows: [-(MARGIN.top + CARD_ZONE) + CARD_TOP],
   });
   const kept = new Set(placed.map(({ card }) => card));
   for (const { card } of drafts) if (!kept.has(card)) card.remove();
@@ -601,7 +603,59 @@ function selectedColumns(series, points, plot, state) {
   return group;
 }
 
-function appendPoints(block, marks, series, points, tooltip, plan, context, plot, interaction, damageMode) {
+/*
+  Неделя 16–22.11: выбранная и последняя точки — светящийся круг, как иконка типа события (J-269): тёмная сердцевина
+  сверху, яркий тон к краю и свечение тона. Градиент — свой на тон в defs графика, цвет — у классов в стилях
+*/
+const POINT_MARK_TONES = { above: 'positive', below: 'negative', 'in-plan': 'neutral', default: 'neutral' };
+
+function appendMarkGradients(defs, prefix) {
+  for (const tone of ['positive', 'negative', 'neutral']) {
+    const gradient = svgNode('radialGradient', `chart-mark chart-mark--${tone}`, { id: `${prefix}-mark-${tone}`, cx: 0.5, cy: 0.5, r: 0.5, fx: 0.5, fy: 0.3 });
+    gradient.append(svgNode('stop', 'chart-mark__core', { offset: 0 }), svgNode('stop', 'chart-mark__tone', { offset: 0.6 }),
+      svgNode('stop', 'chart-mark__rim', { offset: 1 }));
+    defs.append(gradient);
+  }
+}
+
+function markPoint(circle, prefix, tone) {
+  circle.classList.add('is-mark', `chart-point--mark-${tone}`);
+  circle.style.fill = `url(#${prefix}-mark-${tone})`;
+}
+
+const lastIndex = (points) => points.reduce((found, { y }, index) => (y === null ? found : index), -1);
+
+/* Урон — гладкая красная линия со свечением и заливкой, гаснущей к оси, по шкале урона справа (как столбики раньше) */
+function appendDamageLine(group, defs, points, plot, ids) {
+  const ys = points.filter(({ y }) => y !== null).map(({ y }) => y);
+  if (!ys.length) return;
+  appendGradient(defs, ids.damage, 'damage-area', { strong: Math.min(...ys), clear: plot.height });
+  appendPathGroup(group, areaPaths(points, plot.height), 'chart-area', filled(ids.damage));
+  const lines = linePaths(points);
+  appendPathGroup(group, lines, 'chart-line chart-line--glow chart-line--damage');
+  appendPathGroup(group, lines, 'chart-line chart-line--damage');
+}
+
+/* Последняя и выбранные точки урона — красный светящийся круг на его линии; мишени и подсказка — у точек VOC */
+function appendDamageMarks(marks, series, points, state, prefix) {
+  const days = selectionDays(state);
+  const last = lastIndex(points);
+  const group = svgNode('g', 'chart-damage-marks', { 'aria-hidden': 'true' });
+  series.forEach((bucket, index) => {
+    const point = points[index];
+    if (point.y === null) return;
+    const selected = days.some((day) => day >= bucket.from && day <= bucket.to);
+    if (!selected && index !== last) return;
+    const circle = svgNode('circle', 'chart-point chart-point--below', { cx: point.x, cy: point.y, r: POINT_RADIUS });
+    circle.classList.toggle('is-selected', selected);
+    markPoint(circle, prefix, 'negative');
+    group.append(circle);
+  });
+  marks.append(group);
+}
+
+function appendPoints(block, marks, series, points, tooltip, plan, context, plot, interaction, damageMode, prefix) {
+  const last = lastIndex(points);
   const hits = svgNode('g', 'chart-point-hits', { 'aria-hidden': 'true' });
   const group = svgNode('g', 'chart-points');
   /* Мишень — столбец во всю высоту до середины шага к соседям: интервал выбирается наведением на его вертикаль, а не только на кружок */
@@ -624,6 +678,8 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     circle.setAttribute('data-focus-date', bucket.from);
     const selected = selectionDays(context.state).some((day) => day >= bucket.from && day <= bucket.to);
     circle.classList.toggle('is-selected', selected);
+    /* Выбранная и последняя точки — светящийся круг цвета точки, как иконка типа события (J-269); в уроне — на его линии */
+    if (!damageMode && (selected || index === last)) markPoint(circle, prefix, POINT_MARK_TONES[pointTone(bucket.voc, plan)]);
     circle.setAttribute('aria-pressed', String(selected));
     circle.setAttribute('aria-label', `${formatInterval(bucket)}: VOC ${formatVoc(bucket.voc)}, ${damageMode ? `урон ${formatDelta(roundVoc(bucket.damage))}, ` : ''}${formatRatings(bucket.count)}`);
     const reveal = () => {
@@ -697,17 +753,19 @@ function chartMode(block, context) {
 }
 
 function chartLegend(context, { plan, hasPrevious, previous }) {
+  /* Неделя 16–22.11: прошлый период — только в «Для аналитика»; на главной график без пунктира и его подписи */
+  const shownPrevious = hasPrevious && context.analyst;
   const compared = comparedPeriod(context.previousPeriod, context.rows);
   const legend = element('div', 'chart-legend');
   /* J-85: прошлый период шире неполного текущего, на графике видна только его часть — её и подписываем */
   const shownTo = [previous.at(-1)?.to ?? compared.to, compared.to].sort()[0];
   legend.append(legendList(modeOf(context) === MODE_DAMAGE
-    ? [legendItem(DAMAGE_CAPTION, 'negative', 'bar'), legendItem('VOC', 'neutral', 'line')]
+    ? [legendItem(DAMAGE_CAPTION, 'negative', 'line'), legendItem('VOC', 'neutral', 'line')]
     : [
       plan ? legendItem('VOC', null, 'zones') : legendItem('VOC', 'neutral', 'line'),
       plan && legendItem('План', 'plan', 'band'),
       /* J-37: даты прошлого периода в скобках — иначе их не пересчитать в голове */
-      hasPrevious && legendItem(`Прошлый период (${formatDayRange(compared.from, shownTo)})`, 'neutral', 'dash'),
+      shownPrevious && legendItem(`Прошлый период (${formatDayRange(compared.from, shownTo)})`, 'neutral', 'dash'),
     ].filter(Boolean)));
   return legend;
 }
@@ -722,7 +780,8 @@ function chartModel(context, scale, plan) {
     previous,
     hasPrevious: previous.some(({ voc }) => voc !== null),
     plan: shownPlan,
-    domain: chartDomain(current, previous, shownPlan),
+    /* Неделя 16–22.11: прошлый период рисуется только в «Для аналитика» — на главной он не растягивает шкалу; выгрузка его сохраняет */
+    domain: chartDomain(current, context.analyst ? previous : [], shownPlan),
   };
 }
 
@@ -741,7 +800,8 @@ function drawChart(block, context, stage, tooltip, model, size) {
   const frame = frameFor(size, bars, stripHeight(lanes), model.cards.length ? CARD_ZONE : 0);
   const { plot } = frame;
   const plan = damageMode ? null : model.plan;
-  const hasPrevious = !damageMode && model.hasPrevious;
+  /* Неделя 16–22.11: пунктир прошлого периода — только в «Для аналитика» */
+  const hasPrevious = !damageMode && model.hasPrevious && context.analyst;
   const domain = damageMode ? chartDomain(current, [], null) : model.domain;
   const currentPoints = plotPoints(current, { width: plot.width, height: plot.height, ...domain });
   const previousPoints = plotPoints(previous, { width: plot.width, height: plot.height, ...domain });
@@ -758,7 +818,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
     «Клик покажет события и антидрайверы этой точки». Screen reader читает `desc` так же
   */
   svg.append(svgNode('desc', null));
-  svg.firstChild.textContent = 'Динамика VOC, план, предыдущий период и количество оценок';
+  svg.firstChild.textContent = hasPrevious ? 'Динамика VOC, план, предыдущий период и количество оценок' : 'Динамика VOC, план и количество оценок';
   const dated = xLabelIndices(plot.width, current.length, DATE_LABEL_WIDTH);
   appendGrid(svg, domain, plot, dated.map((index) => currentPoints[index].x));
   appendXAxis(svg, current, currentPoints, frame, dated);
@@ -766,14 +826,20 @@ function drawChart(block, context, stage, tooltip, model, size) {
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
-  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'glow', 'fillAbove', 'fillBelow', 'volume'].map((name) => [name, `${prefix}-${name}`]));
+  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'glow', 'fillAbove', 'fillBelow', 'volume', 'damage']
+    .map((name) => [name, `${prefix}-${name}`]));
+  appendMarkGradients(defs, prefix);
   const bled = { y: -PLOT_BLEED, height: plot.height + PLOT_BLEED * 2 };
   appendClip(defs, ids.series, plot, bled);
   appendClip(defs, ids.marks, plot, { y: -MARGIN.top, height: plot.height + MARGIN.top + PLOT_BLEED, sideBleed: PLOT_BLEED });
   const plotGroup = svgNode('g', 'chart-plot', { transform: `translate(${plot.x} ${plot.y})` });
   const series = svgNode('g', 'chart-series', { 'clip-path': `url(#${ids.series})` });
   const marks = svgNode('g', 'chart-marks', { 'clip-path': `url(#${ids.marks})` });
-  if (bars) {
+  const damagePoints = damageMode && bars ? current.map((bucket, index) => ({
+    x: currentPoints[index].x, y: bucket.damage === null ? null : barY(bars.spec.value(bucket), bars, plot),
+  })) : null;
+  if (damagePoints) appendDamageLine(series, defs, damagePoints, plot, ids);
+  else if (bars) {
     appendBarGradient(defs, ids.volume, bars.spec.tone);
     appendBars(series, current, currentPoints, plot, ids.volume, bars);
   }
@@ -782,7 +848,8 @@ function drawChart(block, context, stage, tooltip, model, size) {
   const labels = svgNode('g', 'chart-point-labels', { 'aria-hidden': 'true' });
   marks.append(labels);
   const interaction = { suppressClick: false };
-  appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot, interaction, damageMode);
+  appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot, interaction, damageMode, prefix);
+  if (damagePoints) appendDamageMarks(marks, current, damagePoints, context.state, prefix);
   plotGroup.append(selectedColumns(current, currentPoints, plot, context.state), series, marks);
   attachDayBrush(svg, plotGroup, context, current, currentPoints, plot, interaction);
   svg.append(defs, plotGroup);

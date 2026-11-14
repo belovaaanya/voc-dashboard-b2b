@@ -224,9 +224,19 @@ export function insightText(insight, { label, state }) {
   };
 }
 
-/* J-25: эффект — доля затронутых пользователей, а не падение VOC. */
-function effectCaption(effect) {
+/*
+  J-25: эффект — доля затронутых пользователей, а не падение VOC. Неделя 16–22.11: в источнике доля шагом 10 %, поэтому
+  ровно 0 — «<10 %», а не «0 %»; до 1 % — «<1 %» (страховка, шагом 10 % не бывает); пусто — доля не указана; меньше 0
+  и больше 100 % — ошибка источника, число не показывается, чтобы его не приняли за долю
+*/
+export const EFFECT_STEP_NOTE = 'В источнике доля шагом 10 %';
+
+export function effectCaption(effect) {
+  if (effect === null || effect === undefined) return 'Затронуто: доля не указана';
+  if (!Number.isFinite(effect) || effect < 0 || effect > 1) return 'Затронуто: доля некорректна в источнике';
+  if (effect === 0) return `Затронуто: <10${NBSP}% пользователей`;
   const percent = roundShare(effect * 100);
+  if (percent < 1) return `Затронуто: <1${NBSP}% пользователей`;
   return `Затронуто: ${formatNumber(percent, Number.isInteger(percent) ? 0 : 1)}${NBSP}% пользователей`;
 }
 
@@ -250,7 +260,7 @@ function channelEventText(event, context) {
     value: null,
     delta: null,
     deltaTone: 'neutral',
-    window: event.kind === ROLLOUT_EVENT ? 'Раскатка фичи из листа rollouts' : `Авария из листа incidents${Number.isFinite(event.duration_seconds) ? `. Длительность: ${formatDuration(event.duration_seconds)}` : ''}`,
+    window: event.kind === ROLLOUT_EVENT ? 'Раскатка фичи из листа rollouts' : `Авария из листа incidents${Number.isFinite(event.duration_seconds) ? `. Длительность: ${formatDuration(event.duration_seconds)}` : ''}${event.effect === 0 ? `. ${EFFECT_STEP_NOTE}` : ''}`,
     sentence: `${date}. ${title}. ${parts.join(', ')}.`,
   };
 }
