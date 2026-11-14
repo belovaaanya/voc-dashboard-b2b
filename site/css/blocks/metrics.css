@@ -34,31 +34,48 @@
   min-width: 0;
 }
 
-/* Строка значения сегмента: число с дельтой слева, мини-тренд справа на всё оставшееся место */
-.metric__value-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
+/*
+  Сегмент с мини-трендом (рисунок пользователя): тренд — своей зоной справа, от бейджа в шапке вниз, по правому краю
+  бейджа. Ширину зоне даёт левая колонка по ширине числа: дельта — под числом, «N оценок» — строкой во всю ширину
+  карточки у нижнего края (она шире числа и иначе ограничивала бы зону). Карточка прежней высоты (176 px)
+*/
+.metric--with-trend {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto;
+  align-items: end;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
 }
 
-/*
-  Тренд — остаток строки значения на её высоту (высота числа): строка и карточка (176 px) не растут. Подписи крайних точек —
-  над линией и под ней; ширина тренда — контейнер для правила узкой карточки ниже
-*/
-.metric__trend {
+/* Число и под ним дельта: дельта справа от числа отнимала у тренда ≈60 px */
+.metric--with-trend > .metric__pair {
+  grid-column: 1;
+  grid-row: 2;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.metric--with-trend > .metric__caption {
+  grid-column: 1 / -1;
+  grid-row: 3;
+}
+
+/* Ширина тренда — контейнер для правил узкой карточки ниже */
+.metric--with-trend > .metric__trend {
   display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: calc(var(--space-10) * 3);
+  grid-column: 2;
+  grid-row: 1 / 3;
   align-self: stretch;
+  min-width: 0;
   container-type: inline-size;
 }
 
 .metric__trend > .sparkline-labels {
   flex: 1 1 auto;
   width: 100%;
-  /* В высоте числа (48 px) — подпись значения, линия ≈20 px и шаги: подпись ближе к точке, шаги вплотную к линии */
+  /* Сверху — место под подпись значения самой высокой точки */
   padding-block-start: var(--space-3);
 }
 
@@ -85,9 +102,9 @@
 }
 
 /*
-  Ширина тренда — остаток строки за числом и дельтой (docs/blocks-metrics.md — замеры по ширинам). Подписи обеих
-  крайних точек (2 × ≈23 px и зазор) помещаются от 56 px; уже — линия и последнее значение; совсем узко — тренда нет:
-  строка и карточка не растут, ничего не вылезает
+  Ширина тренда — остаток карточки за числом и дельтой (docs/blocks-metrics.md — замеры по ширинам). Подписи обеих
+  крайних точек (2 × ≈23 px и зазор) помещаются от 56 px; уже — линия и последнее значение; уже 28 px — тренда нет:
+  тонкий высокий столбик не читается линией. Карточка не растёт, ничего не вылезает
 */
 @container (width < 56px) {
   .metric__trend .sparkline-labels__axis,
@@ -96,7 +113,7 @@
   }
 }
 
-@container (width < 24px) {
+@container (width < 28px) {
   .metric__trend > .sparkline-labels {
     visibility: hidden;
   }
@@ -495,6 +512,11 @@
   min-width: 0;
   position: relative;
   isolation: isolate;
+}
+
+/* Узкая карточка («Для аналитика»): без ступеней «—» — три колонки, те же доли, что COMPACT_COLUMNS в conversion.js */
+.conversion--compact {
+  grid-template-columns: 1.2fr 1fr 1fr;
 }
 
 /* Рамка луча — строка полосы и запас `--beam-headroom` (доля строки, из blocks/conversion.js) сверху и снизу.

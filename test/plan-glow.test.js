@@ -40,12 +40,15 @@ test('J-67 коридор из одного числа — без «сильны
   assert.equal(planGlow(null, PLAN), null);
 });
 
+/* Достаточная выборка (D-25): иначе стекла статуса нет, и уровень не проверить */
+const enough = (marks) => marks.flatMap((mark) => Array(420).fill(mark));
+
 function renderCard(marks, reference) {
   const card = new FakeElement('article');
   const block = { element: card, setHead() {}, setState() {}, setTitle() {}, setContent() {} };
   const context = {
     segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' },
-    reference, label: (_d, code) => code, select: () => ({ rows: ratingsWithMarks(marks), previous: [] }), setState() {},
+    reference, label: (_d, code) => code, select: () => ({ rows: ratingsWithMarks(enough(marks)), previous: [] }), setState() {},
   };
   vocSegment(0)(block, context);
   return { card, block, context };
@@ -113,4 +116,29 @@ test('J-67 сила отклонения названа словом в коль
   assert.equal(planDotNode(5.01, PLAN).getAttribute('aria-label'), 'Сильно выше плана');
   assert.equal(planDotNode(4.95, PLAN).getAttribute('aria-label'), 'Выше плана');
   assert.equal(planDotNode(4.85, PLAN).title, 'В плане');
+});
+
+test('мало оценок — без свечения статуса: бейдж плана и пометка выборки остаются', async () => {
+  const card = new FakeElement('article');
+  let note = null;
+  let content = null;
+  const block = { element: card, setHead(head = {}) { note = head.note; }, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+  vocSegment(0)(block, {
+    segments: ['КИБ'], state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' },
+    reference, label: (_d, code) => code, select: () => ({ rows: ratingsWithMarks(Array(12).fill(3)), previous: [] }), setState() {},
+  });
+  assert.equal(card.dataset.planGlow, undefined, '12 оценок не светятся так же, как 4 207');
+  assert.ok(note, 'бейдж «Ниже плана» остаётся');
+  assert.ok(content.querySelector('.metric__warning'), 'пометка «Мало оценок» остаётся');
+  const { renderVocChannel } = await import('../site/js/blocks/voc-channel.js');
+  const big = new FakeElement('article');
+  renderVocChannel({ element: big, setHead() {}, setState() {}, setTitle() {}, setContent() {} }, { slice: ratingsWithMarks(Array(12).fill(3)), previousSlice: [],
+    state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' }, reference, label: (_d, code) => code, dimensions: [] });
+  assert.equal(big.dataset.planGlow, undefined, 'у карточки канала — то же правило');
+});
+
+test('карточка канала без свечения: стили статуса только у сегментов (стекло J-284 откачено)', () => {
+  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.card--metric(-big)?\[data-plan-glow/, 'атрибут у карточки канала остаётся, но стилей у неё нет');
+  assert.doesNotMatch(css + readFileSync(new URL('../site/css/blocks/conclusion.css', import.meta.url), 'utf8'), /glass-sheen/, 'блика стекла нет');
 });

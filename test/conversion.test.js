@@ -66,12 +66,18 @@ test('CONV-5 карточка: у аналитика за целый месяц 
   const month = render({ from: '2026-05-01', to: '2026-05-31', complete: true });
   assert.equal(month.conversion, true);
   assert.deepEqual(month.titles, ['Конверсия опроса']);
+  /* «Для аналитика» карточка узкая: ступени «—» (MAU, опрос) не показаны, три колонки */
+  assert.match(month.content.attributes.class, /conversion--compact/);
   const steps = month.content.querySelectorAll('.conversion__step');
-  assert.equal(steps.length, 5);
-  assert.equal(steps[0].querySelector('.value-empty').textContent, '—', 'MAU — прочерк, а не ноль');
-  assert.equal(steps[2].querySelector('.conversion__value').textContent, '2');
-  assert.match(steps[4].querySelector('.conversion__share').textContent, /^50,0\s%$/);
-  assert.equal(steps[4].title, 'С комментарием или обзвоном');
+  assert.equal(steps.length, 3, 'узкая карточка — только ступени с данными');
+  assert.equal(steps[0].querySelector('.conversion__value').textContent, '2');
+  assert.match(steps[2].querySelector('.conversion__share').textContent, /^50,0\s%$/);
+  assert.equal(steps[2].title, 'С комментарием или обзвоном');
+  const main = render({ from: '2026-05-01', to: '2026-05-31', complete: true }, false);
+  const wide = main.content.querySelectorAll('.conversion__step');
+  assert.equal(wide.length, 5, 'на главной — все пять ступеней');
+  assert.doesNotMatch(main.content.attributes.class, /compact/);
+  assert.equal(wide[0].querySelector('.value-empty').textContent, '—', 'MAU — прочерк, а не ноль');
   const part = render({ from: '2026-05-01', to: '2026-05-13', complete: false });
   assert.equal(part.conversion, false);
   assert.deepEqual(part.titles, ['Дни относительно плана']);
@@ -183,4 +189,41 @@ test('CONV-11 незаконченный период: дельта оценок
   const whole = render({ preset: 'month', from: '2026-11-01', to: '2026-11-30', complete: true });
   assert.equal(whole.tone(whole.rated), 'tone--negative', 'целый месяц: меньше оценок — красный, как был');
   assert.equal(whole.rated.querySelector('.metric__forecast'), null);
+});
+
+test('CONV-12 узкая карточка: дельты без стрелок, колонки CSS совпадают с центрами полосы', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { renderConversion } = await import('../site/js/blocks/conversion.js');
+  const { readFileSync } = await import('node:fs');
+  const render = (compact) => {
+    let content;
+    const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
+    const slice = [rating({ mark: 5 }), rating({ mark: 2, has_feedback: true }), rating({ mark: 5 })];
+    const previousSlice = [rating({ mark: 5 }), rating({ mark: 5 }), rating({ mark: 1, has_feedback: false }), rating({ mark: 5 })];
+    renderConversion(block, { slice, previousSlice, period: { preset: 'month', from: '2026-05-01', to: '2026-05-31', complete: true }, rows: slice, compact });
+    return content;
+  };
+  assert.equal(render(true).querySelectorAll('.delta__arrow').length, 0, 'узко — без стрелок: знак и цвет несут направление');
+  assert.ok(render(false).querySelectorAll('.delta__arrow').length > 0, 'на главной стрелки остаются');
+  assert.ok(render(true).querySelectorAll('.delta').some((node) => node.querySelector('.visually-hidden')), 'направление словом — для screen reader');
+  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../site/js/blocks/conversion.js', import.meta.url), 'utf8');
+  const fr = css.match(/\.conversion--compact\s*\{\s*grid-template-columns:\s*([^;]+);/)[1].replace(/fr/g, '').trim().split(/\s+/).map(Number);
+  const columns = JSON.parse(js.match(/const COMPACT_COLUMNS = (\[[^\]]+\])/)[1]);
+  assert.deepEqual(fr, columns, 'колонки узкой карточки — те же доли, что центры полосы');
+});
+
+test('CONV-13 узкая карточка и старая выгрузка без признака ОС: колонок всё равно три, «С ОС» — «—»', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { renderConversion } = await import('../site/js/blocks/conversion.js');
+  let content;
+  const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
+  const slice = [rating({ mark: 5 }), rating({ mark: 2 })];
+  renderConversion(block, { slice, previousSlice: [], period: { from: '2026-05-01', to: '2026-05-31', complete: true }, rows: slice, compact: true });
+  assert.match(content.attributes.class, /conversion--compact/);
+  const steps = content.querySelectorAll('.conversion__step');
+  assert.equal(steps.length, 3);
+  assert.equal(steps[2].querySelector('.value-empty').textContent, '—');
 });

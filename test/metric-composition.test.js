@@ -189,18 +189,21 @@ test('segment trend: три шага периода справа от числа
   const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
   const select = ({ from }) => ({ rows: from ? rows : rows.filter(({ appeal_date: date }) => date >= period.from), previous: [] });
   vocSegment(0)(block, { segments: ['ММБ'], state: { filters: {} }, period, label: (key, code) => code, select, setState() {} });
-  const [row, caption] = content.children;
-  assert.ok(classes(row).includes('metric__value-row'));
-  assert.deepEqual([...row.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__trend'], 'тренд справа от числа с дельтой');
-  assert.ok(classes(caption).includes('metric__caption'), 'подпись — строкой ниже, высота карточки прежняя');
+  assert.ok(classes(content).includes('metric--with-trend'), 'тренд — своей зоной справа под бейджем');
+  assert.deepEqual([...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__caption', 'metric__trend'], 'число с дельтой и объём слева, тренд — отдельной колонкой');
+  const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1 \/ 3/, 'тренд — от бейджа до строки объёма');
+  assert.match(css, /\.metric--with-trend\s*\{[^}]*grid-template-columns:\s*max-content minmax\(0, 1fr\)/, 'колонка числа — по его ширине, тренду — остаток');
+  assert.match(css, /\.metric--with-trend > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'дельта под числом: ширина — тренду');
+  assert.match(css, /\.metric--with-trend > \.metric__caption\s*\{[^}]*grid-column:\s*1 \/ -1/, '«N оценок» — во всю ширину у нижнего края');
 
   const full = trendNode([4.5, 4.7, 5], steps, 'month');
   const labels = full.querySelectorAll('.sparkline-labels__value').map((node) => node.textContent);
   assert.deepEqual(labels, ['4,50', '5,00'], 'значения — только у крайних точек');
   assert.deepEqual(full.querySelectorAll('.sparkline-labels__tick').map((node) => node.textContent), ['сен', '', 'ноя'], 'шаги — только у крайних точек');
-  const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
-  assert.match(css, /@container \(width < 56px\)\s*\{[^}]*sparkline-labels__axis[^}]*sparkline-labels__value--start/, 'в узкой карточке — линия и последнее значение');
-  assert.match(css, /@container \(width < 24px\)\s*\{[^}]*sparkline-labels\s*\{\s*visibility:\s*hidden/, 'совсем узко — тренда нет, строка не растёт');
+  const rules = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(rules, /@container \(width < 56px\)\s*\{[^}]*sparkline-labels__axis[^}]*sparkline-labels__value--start/, 'в узкой карточке — линия и последнее значение');
+  assert.match(rules, /@container \(width < 28px\)\s*\{[^}]*sparkline-labels\s*\{\s*visibility:\s*hidden/, 'совсем узко — тренда нет, строка не растёт');
 });
 
 test('segment trend: цвет — направление первой и последней точки, не план; ореол, вертикаль последней точки, пунктир плана', async () => {
@@ -221,4 +224,14 @@ test('segment trend: цвет — направление первой и пос�
   assert.ok(trend.querySelector('.sparkline__rule'), 'вертикаль от последней точки');
   assert.ok(trend.querySelector('.sparkline__level'), 'граница плана внутри шкалы — пунктиром');
   assert.equal(trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up', level: 4.5 }).querySelector('.sparkline__level'), null, 'вне шкалы — без пунктира');
+});
+
+test('segment trend: цвет — только направление, не статус плана; мало оценок — серый', async () => {
+  const { trendTone } = await import('../site/js/blocks/metric-card.js');
+  const many = ratingsWithMarks(Array(420).fill(4));
+  assert.equal(trendTone(many, 'up'), 'positive', 'вверх — зелёный, даже ниже плана');
+  assert.equal(trendTone(many, 'down'), 'negative', 'вниз — красный, даже выше плана');
+  assert.equal(trendTone(many, 'flat'), 'neutral', 'меньше 0,01 — серый');
+  assert.equal(trendTone(many, null), 'neutral');
+  assert.equal(trendTone(ratingsWithMarks(Array(12).fill(4)), 'up'), 'neutral', 'мало оценок — серый, как нейтральная карточка');
 });
