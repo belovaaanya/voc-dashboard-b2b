@@ -130,7 +130,7 @@ test('E-12 категория негатива в строке детализа�
   assert.equal(cells[15].textContent, '—');
 });
 
-test('J-21 экспертиза отображает переносы, комментарий сохраняет буквальные escape-последовательности', () => {
+test('J-21 экспертиза — в одну строку, переносы — в подсказке; комментарий сохраняет буквальные escape-последовательности', () => {
   installFakeDocument();
   const item = {
     date: '2026-05-31', triggers: [], cps: [], products: ['П1', 'П2'], rating: 3,
@@ -144,7 +144,10 @@ test('J-21 экспертиза отображает переносы, комм�
   assert.equal(cells[12].textContent, item.domain);
   assert.equal(cells[13].textContent, item.problemType);
   assert.equal(cells[14].textContent, item.problem);
-  assert.match(CSS, /\.verbatim-table__text--expertise\s*\{[^}]*white-space:\s*pre-line/s);
+  /* Экспертиза — в одну строку, разбор с переносами целиком — в подсказке; переносится только комментарий */
+  assert.equal(cells[15].title, item.expertise, 'переносы экспертизы — в подсказке');
+  assert.match(CSS, /\.verbatim-table__text--expertise\s*\{[^}]*white-space:\s*nowrap/s);
+  assert.match(CSS, /\.verbatim-table \.verbatim-table__text--comment\s*\{[^}]*white-space:\s*normal/s);
   assert.doesNotMatch(CSS, /\.verbatim-table__text--comment\s*\{[^}]*white-space:\s*pre-line/s);
 });
 
