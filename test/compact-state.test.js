@@ -64,6 +64,6 @@ test('CST-4 блок внутри группы — h3 под заголовко�
   assert.equal(createBlock({ id: 'y', title: 'Главный вывод' }).element.querySelector('.card__title').tag, 'h2');
   const main = readFileSync(new URL('../site/js/main.js', import.meta.url), 'utf8');
   assert.match(main, /createBlock\(\{ \.\.\.spec, level: GROUPED_HOSTS\.includes\(spec\.host\) \? 3 : 2 \}\)/);
-  assert.match(main, /GROUPED_HOSTS = \['main', 'rail-main', 'drivers', 'problems', 'full'\]/);
+  assert.match(main, /GROUPED_HOSTS = \['main', 'rail-main', 'drivers', 'problems'\]/);
 });
 

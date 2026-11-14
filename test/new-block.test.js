@@ -33,7 +33,7 @@ test('new_block: заготовка demo проходит guard\'ы контра
     const created = run(copy, ['tools/new_block.mjs', 'demo', '--title', 'Демо']);
     assert.equal(created.status, 0, created.stderr);
     assert.match(created.stdout, /\| `J-xx` \| \d\d\.\d\d\.\d{4} \| Демо \|/, 'шаблон строки журнала правок');
-    assert.match(readFileSync(join(copy, 'site/js/main.js'), 'utf8'), /^ {2}\{ id: 'demo', title: 'Демо', host: 'full', modifier: 'card--demo', render: renderDemo, page: 'feedback' \},$/m);
+    assert.match(readFileSync(join(copy, 'site/js/main.js'), 'utf8'), /^ {2}\{ id: 'demo', title: 'Демо', host: 'full', modifier: 'card--demo', render: renderDemo, page: ANALYST_PAGE \},$/m);
     assert.match(readFileSync(join(copy, 'site/index.html'), 'utf8'), /<link rel="stylesheet" href="css\/blocks\/demo\.css">\n[\s\S]*<link rel="modulepreload" href="js\/blocks\/demo\.js">/);
 
     assert.match(readFileSync(join(copy, 'docs/ui-shell.md'), 'utf8'), /^\| `demo` \| `full` \| \[blocks-demo\]\(blocks-demo\.md\) \|$/m);
