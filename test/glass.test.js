@@ -363,11 +363,21 @@ function popupContrast(tokens, shell) {
   return contrast(rgb(token(tokens, '--color-text-secondary')), mixRgb([255, 255, 255], base, 0.06));
 }
 
-test('J-14 transparent popup preserves AA for secondary text over the brightest background', () => {
-  assert.ok(percent(token(TOKENS, '--glass-opacity')) <= 70, 'окно должно просвечивать');
+test('J-14 popup preserves AA for secondary text over the brightest background', () => {
   assert.ok(popupContrast(TOKENS, SHELL) >= 4.5);
-  assert.ok(popupContrast(TOKENS.replace(/--glass-backdrop-brightness:\s*55%/, '--glass-backdrop-brightness: 100%'), SHELL) < 4.5,
-    'positive control: прозрачность без затемнения фона ухудшает читаемость');
+  const transparent = TOKENS.replace(/--glass-opacity:\s*\d+%/, '--glass-opacity: 62%').replace(/--glass-backdrop-brightness:\s*55%/, '--glass-backdrop-brightness: 100%');
+  assert.ok(popupContrast(transparent, SHELL) < 4.5, 'positive control: прозрачное окно без затемнения фона ухудшает читаемость');
+});
+
+/* Неделя 16–22.11: окно и подсказка не просвечивают цветом карточек под ними — свечение статуса не проступает пятном */
+const WINDOW_MIN_OPACITY = 90;
+test('окно и подсказка плотные в обеих темах: заливка стекла не меньше 90 %', () => {
+  const light = TOKENS.slice(TOKENS.indexOf(":root[data-theme='light']"));
+  const opacities = [TOKENS, light].map((tokens) => percent(token(tokens, '--glass-opacity')));
+  assert.equal(opacities.length, 2);
+  assert.notEqual(light.length, TOKENS.length, 'positive control: светлый блок найден');
+  for (const value of opacities) assert.ok(value >= WINDOW_MIN_OPACITY, `заливка окна ${value}% — карточки под ним проступят пятнами`);
+  assert.match(ruleBody(SHELL, '.glass'), /background:\s*var\(--glass-sheen\),\s*var\(--glass-fill\)/, 'окно берёт заливку из --glass-fill');
 });
 function redTagOnRows(tokens) {
   const negative = rgb(token(tokens, '--color-negative'));
