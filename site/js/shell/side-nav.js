@@ -108,11 +108,12 @@ function sourceLine(source, dataError) {
 }
 
 /* Дата актуальности — из манифеста (D-35); в свёрнутом меню — подсказкой иконки */
-function dataPanel({ manifest, source, dataError, rowsInSlice }) {
+function dataPanel({ manifest, source, dataError, rowsInSlice, page }) {
   const lines = [
     `Данные актуальны на ${formatBuildTime(manifest.generated_at)}`,
     `Выгрузка: ${formatDateRange(manifest.period?.from, manifest.period?.to)}`,
-    `Оценок в срезе: ${formatCount(rowsInSlice)}`,
+    /* У дайджеста среза нет — число по периоду шапки показало бы 0 рядом с полным месяцем канала */
+    ...(page === 'digest' ? [] : [`Оценок в срезе: ${formatCount(rowsInSlice)}`]),
   ];
   const panel = element('section', 'side-nav__data');
   panel.setAttribute('aria-label', 'Данные выгрузки');
@@ -204,7 +205,8 @@ export function renderSideNav(host, context) {
   }
 
   const foot = element('div', 'side-nav__foot');
-  if (context) foot.append(dataPanel(context), copyLinkControl(), methodControl());
+  /* Дайджест не сужается срезом — «Скопировать ссылку на срез» на его странице нечего копировать (неделя 16–22.11) */
+  if (context) foot.append(...[dataPanel(context), page === 'digest' ? null : copyLinkControl(), methodControl()].filter(Boolean));
   foot.append(toggleButton(host));
   host.replaceChildren(brand, list, foot);
   syncTitles(host);
