@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { installFakeDocument } from './fake-dom.js';
 
 const document = installFakeDocument();
-const { pageHref, renderSideNav } = await import('../site/js/shell/side-nav.js');
+const { pageHref, renderSideNav, setNavCollapsed } = await import('../site/js/shell/side-nav.js');
 
 const manifest = { generated_at: '2026-05-31T10:00:00Z', period: { from: '2026-01-01', to: '2026-05-31' } };
 const link = (host, page) => host.querySelectorAll('.side-nav__link').find((node) => node.dataset.page === page);
@@ -67,4 +67,24 @@ test('пункт «Для аналитика» — ссылка на ту же �
   const main = readFileSync(new URL('../site/js/main.js', import.meta.url), 'utf8');
   assert.match(main, /analyst: state\.page === ANALYST_PAGE/, 'блоки получают флаг режима в контексте');
   assert.match(main, /const view = viewOf\(state\.page\);/, 'вид и блоки — главной');
+});
+
+test('«Главная» — обычный пункт со значком-домиком; «Для аналитика» поясняет отличие подсказкой в обоих состояниях', () => {
+  document.documentElement ??= document.createElement('html');
+  const host = document.createElement('nav');
+  renderSideNav(host, { manifest, source: 'export', rowsInSlice: 1, page: 'voc', onNavigate() {} });
+  const home = link(host, 'voc');
+  assert.equal(home.querySelector('.side-nav__label').textContent, 'Главная');
+  assert.equal(home.querySelector('.side-nav__version'), null, 'значка «1.0» больше нет');
+  assert.ok(home.querySelector('svg.side-nav__icon'), 'positive control: значок — иконка, как у остальных пунктов');
+  const titleIn = (collapsed) => {
+    setNavCollapsed(collapsed);
+    renderSideNav(host, { manifest, source: 'export', rowsInSlice: 1, page: 'voc', onNavigate() {} });
+    return link(host, 'analyst').title;
+  };
+  const expanded = titleIn(false);
+  const collapsed = titleIn(true);
+  assert.match(expanded, /продвинутыми режимами/);
+  assert.match(collapsed, /^Для аналитика — .*продвинутыми режимами/);
+  assert.notEqual(expanded, collapsed, 'positive control: подсказка следует за состоянием меню');
 });

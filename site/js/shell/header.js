@@ -12,6 +12,7 @@ import { CHANNEL_DIMENSION } from '../core/dimensions.js';
 import { element, withFullLabel, withOverflowTitle } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { periodPicker } from '../components/period-picker.js';
+import { monthPicker } from '../components/month-picker.js';
 import { dataImportControl, dataNoticeControl } from './data-import.js';
 import { appUpdateControl } from './app-update.js';
 import { segmented } from '../components/segmented.js';
@@ -123,6 +124,18 @@ function filterControl(dimension, state, label, onChange, reference) {
     item.append(clear);
   }
   return item;
+}
+
+/* Дайджест считается за календарный месяц: на его странице вместо периода — «Месяц» (неделя 16–22.11) */
+function renderMonth({ value, months, onChange }) {
+  const group = element('div', 'filters filters--period');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Месяц');
+  group.append(monthPicker({
+    id: 'month-popover', month: value, months, onChange,
+    itemClass: 'filters__item', triggerClass: 'filters__control filters__control--period', iconClass: 'filters__calendar-icon',
+  }));
+  return group;
 }
 
 /* J-61: период — своя группа шапки, отдельно от фильтров разрезов: он задаёт время, а не срез */
@@ -260,6 +273,7 @@ export function renderHeader(host, context) {
     onCashbackChange,
     onFiltersReset,
     slim = false,
+    month = null,
   } = context;
 
   let shell = shells.get(host);
@@ -278,8 +292,11 @@ export function renderHeader(host, context) {
 
   const barBefore = [renderChannels(channels, state, label, onChannelChange)];
   /* Период — тот же разрешённый период, по которому считают карточки: иначе шапка и цифры расходятся */
-  barBefore.push(renderPeriod(period, manifest.period, onPeriodChange));
-  if (!slim) {
+  /* `month` — страница дайджеста: месяц вместо периода, фильтров среза и кэшбека нет — дайджест считается по всему каналу */
+  barBefore.push(month ? renderMonth(month) : renderPeriod(period, manifest.period, onPeriodChange));
+  if (month) {
+    /* срез дайджест не сужает — фильтров нет */
+  } else if (!slim) {
     const filters = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { onCashbackChange });
     if (filters) barBefore.push(filters);
   } else {
@@ -297,7 +314,7 @@ export function renderHeader(host, context) {
 
   const headAfter = [];
   /* J-65: база дельт всех карточек метрик — одной строкой под фильтрами, а не под каждой дельтой (было J-37) */
-  if (comparedTo && !slim) {
+  if (comparedTo && !slim && !month) {
     const meta = element('div', 'shell-head__meta');
     meta.append(element('span', 'shell-head__compared', bindShortWords(`Изменения в карточках метрик — к ${formatDayRange(comparedTo.from, comparedTo.to)}`)));
     headAfter.push(meta);
