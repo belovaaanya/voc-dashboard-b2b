@@ -180,3 +180,19 @@ test('J-162 roles SHOULD be the four customer roles in order and list the top-3 
   assert.deepEqual(buildRoles({ rows: [at('2026-05-12', 5, 'Сотрудник')], month: '2026-05', reference: null, channel: 'АБМ' }).roles, [],
     'нет оценок четырёх ролей — плиток нет');
 });
+
+test('roles SHOULD count the month ratings of roles outside the four tiles, top-3 by count', () => {
+  const at = (date, role) => fact(date, 5, { role });
+  const rows = [
+    at('2026-05-10', 'Бухгалтер'),
+    ...['Сотрудник', 'Сотрудник', 'Руководитель', 'Руководитель', 'Руководитель', 'Кассир', 'Аудитор', 'Аудитор'].map((role) => at('2026-05-11', role)),
+    at('2026-04-11', 'Курьер'),
+    at('2026-05-12', null),
+  ];
+  const { others } = buildRoles({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
+  assert.equal(others.total, 8, 'только месяц, только роли вне четырёх; оценки без роли не считаются');
+  assert.equal(others.roles, 4);
+  assert.deepEqual(others.top, [{ role: 'Руководитель', count: 3 }, { role: 'Аудитор', count: 2 }, { role: 'Сотрудник', count: 2 }], 'три первые по числу, при равенстве — по алфавиту');
+  assert.deepEqual(buildRoles({ rows: [at('2026-05-10', 'Бухгалтер')], month: '2026-05', reference: null, channel: 'АБМ' }).others, { total: 0, roles: 0, top: [] },
+    'все оценки — у четырёх ролей: строки нет');
+});

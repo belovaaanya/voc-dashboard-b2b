@@ -20,7 +20,7 @@ import { renderDistribution } from './blocks/distribution.js';
 import { conclusionPlaceholder, detachConclusion, renderConclusion } from './blocks/conclusion.js';
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
-import { digestSegment, renderDigestDko, renderDigestPlatforms, renderDigestStability, renderDigestSummary, renderDigestTriggers, renderRoles, digestRole } from './blocks/digest.js';
+import { digestSegment, renderDigestDko, renderDigestPlatforms, renderDigestStability, renderDigestSummary, renderDigestTriggers, renderOtherRoles, renderRoles, digestRole } from './blocks/digest.js';
 import { vocSegment } from './blocks/voc-segment.js';
 import { renderPlanDays } from './blocks/plan-days.js';
 import { channelsOf, metricSegments } from './core/dimensions.js';
@@ -69,6 +69,8 @@ const BLOCKS = [
   { id: 'roles', title: 'VOC ролей', host: 'roles', modifier: 'card--roles card--page-head card--bare', render: renderRoles, page: 'roles' },
   /* J-197: плитка на роль, сетка 2×2 — по слоту на каждую из ROLE_SLOTS ролей */
   ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head', render: digestRole(index), page: 'roles' })),
+  /* Оценки ролей вне четырёх плиток — тихой строкой внизу страницы ролей */
+  { id: 'roles-other', title: 'Другие роли', host: 'roles', modifier: 'card--roles-other card--bare', render: renderOtherRoles, page: 'roles' },
 ];
 /* J-151: страница блока; без поля — главная «VOC ЦК» */
 const pageOf = (spec) => spec.page ?? DEFAULT_PAGE;
