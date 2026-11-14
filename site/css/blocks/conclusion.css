@@ -31,7 +31,7 @@
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--type-caption);
-  letter-spacing: var(--tracking-airy);
+  letter-spacing: var(--tracking-caption);
 }
 
 .summary-cause__name {
@@ -41,7 +41,7 @@
   color: var(--color-text-strong);
   /* Не 24 px заголовка страницы: обычная причина в 24 px не помещалась в две строки и обрезалась многоточием */
   font: var(--type-cause);
-  letter-spacing: var(--tracking-airy);
+  letter-spacing: var(--tracking-cause);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -51,7 +51,7 @@
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--type-caption);
-  letter-spacing: var(--tracking-airy);
+  letter-spacing: var(--tracking-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -88,6 +88,7 @@
 .summary-source {
   color: var(--color-text-tertiary);
   font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
   white-space: nowrap;
 }
 
