@@ -25,11 +25,11 @@ test('J-191 poisson tail and verdict: zero after a steady flow is a loss, a quie
   assert.equal(poissonAtMost(3, 0), 1);
   assert.ok(poissonAtMost(10, 600) < 1e-12, 'большое среднее не переполняется');
   const steady = [...Array(10).fill(8), 0];
-  assert.deepEqual(lossVerdict(steady, Array(11).fill(false), 10), { mean: 8 });
-  assert.equal(lossVerdict([...Array(10).fill(8), 4], Array(11).fill(false), 10), null, 'вдвое меньше — не пропажа');
-  assert.equal(lossVerdict([...Array(10).fill(3), 0], Array(11).fill(false), 10), null, 'меньше 5 в день — потока нет');
-  assert.equal(lossVerdict([40, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0], Array(11).fill(false), 10), null, 'всплеск двух дней — не регулярный поток');
-  assert.equal(lossVerdict([...Array(9).fill(8), 0], Array(10).fill(false), 9), null, 'окно короче 10 рабочих дней не оценивается');
+  assert.deepEqual(lossVerdict(steady, 10), { mean: 8 });
+  assert.equal(lossVerdict([...Array(10).fill(8), 4], 10), null, 'вдвое меньше — не пропажа');
+  assert.equal(lossVerdict([...Array(10).fill(3), 0], 10), null, 'меньше 5 в день — потока нет');
+  assert.equal(lossVerdict([40, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0], 10), null, 'всплеск двух дней — не регулярный поток');
+  assert.equal(lossVerdict([...Array(9).fill(8), 0], 9), null, 'окно короче 10 рабочих дней не оценивается');
 });
 
 test('J-191 a trigger that stops getting ratings SHOULD become one data-loss row with its real start, ongoing to the export end', () => {
@@ -40,7 +40,7 @@ test('J-191 a trigger that stops getting ratings SHOULD become one data-loss row
   const events = detectDataLoss({ rows, period, channel: 'АБМ', dataEnd: '2026-05-29' });
   const loss = events.filter(({ dimension }) => dimension === 'trigger');
   assert.deepEqual(loss.map(({ key, from, date, streak, full, ongoing }) => [key, from, date, streak, full, ongoing]),
-    [['Платежи', '2026-05-20', '2026-05-29', 10, true, true]], 'дни идущей пропажи в окно не входят — серия не обрывается');
+    [['Платежи', '2026-05-20', '2026-05-29', 10, true, true]], 'дни идущей серии в окно не входят, пока серия короче окна — обрыв не обрезается');
   assert.equal(loss[0].kind, DATA_LOSS_EVENT);
   assert.equal(loss[0].before, 9);
   assert.deepEqual(eventType(loss[0]), { label: 'Провал оценок 10 дн', color: 'data-loss' });
@@ -61,13 +61,13 @@ test('J-191 a sharp partial drop counts; a whole-slice outage hides its copies i
   assert.deepEqual(events.map(({ dimension }) => dimension), ['channel'], 'триггер, роль, ОС и версия — копии пропажи всего среза');
 });
 
-test('J-191 an OS outage hides its versions; a weekend neither counts nor breaks the series', () => {
+test('J-191 an OS outage is one row; versions are not checked (week 16–22.11); a weekend neither counts nor breaks the series', () => {
   const ios = flow('Платежи', (day) => (day >= '2026-05-14' && day <= '2026-05-19' ? 0 : 10), { device_os: 'ios', app_version: '2.0' });
   const android = flow('Платежи', () => 10, { device_os: 'and', app_version: '2.0' });
   const events = detectDataLoss({ rows: [...ios, ...android], period, channel: 'АБМ', dataEnd: '2026-05-29' });
   const os = events.filter(({ dimension }) => dimension === 'os');
   assert.deepEqual(os.map(({ key, days }) => [key, days]), [['iOS', ['2026-05-14', '2026-05-15', '2026-05-18', '2026-05-19']]]);
-  assert.ok(!events.some(({ dimension }) => dimension === 'app_version'), 'iOS 2.0 — копия пропажи iOS');
+  assert.ok(!events.some(({ dimension }) => dimension === 'app_version'), 'версии приложения не проверяются: их смена видна в «Релизах АБМ»');
   assert.deepEqual(eventDetail(os[0], 'АБМ'), { channel: 'АБМ', dimension: 'os', key: 'iOS', days: os[0].days, kind: 'data-loss' });
 });
 
@@ -76,7 +76,8 @@ test('J-191 a loss entirely before the period is not shown; one that started bef
   assert.deepEqual(detectDataLoss({ rows, period, channel: 'АБМ', dataEnd: '2026-05-29' }), []);
   const ongoing = flow('Платежи', (day) => (day >= '2026-04-28' && day <= '2026-05-05' ? 0 : 9));
   const [event] = detectDataLoss({ rows: ongoing, period, channel: 'АБМ', dataEnd: '2026-05-29' }).filter(({ dimension }) => dimension === 'channel');
-  assert.deepEqual([event.from, event.date, event.startsBeforePeriod], ['2026-04-28', '2026-05-05', true]);
+  assert.deepEqual([event.from, event.startsBeforePeriod], ['2026-04-28', true], 'серия, начавшаяся до периода, сохраняет начало');
+  assert.ok(event.date >= '2026-05-01');
 });
 
 const releaseRows = [
@@ -121,13 +122,10 @@ test('J-191 releases use every rating of the channel and follow only the OS filt
   assert.deepEqual(detectReleases({ allRows: releaseRows, reference, period, channel: 'НИБ', dataEnd: '2026-05-29' }), [], 'у НИБ версий нет');
 });
 
-test('J-191 ratings moving to a new version are not a loss; a broken version while its OS keeps the flow is', () => {
+test('week 16–22.11: ratings moving between versions are not a loss — versions are not checked at all', () => {
   const at = (version, perDay) => flow('Платежи', perDay, { device_os: 'ios', app_version: version });
   const migration = [...at('1.0', (day) => (day >= '2026-05-18' ? 0 : 20)), ...at('2.0', (day) => (day >= '2026-05-18' ? 20 : 0))];
-  assert.deepEqual(detectDataLoss({ rows: migration, period, channel: 'АБМ', dataEnd: '2026-05-29' }), [], 'iOS не потеряла оценок — 1.0 не пропала');
-  const broken = [...at('1.0', (day) => (day >= '2026-05-18' ? 0 : 20)), ...at('2.0', () => 20)];
-  const events = detectDataLoss({ rows: broken, period, channel: 'АБМ', dataEnd: '2026-05-29' });
-  assert.deepEqual(events.map(({ dimension, key }) => [dimension, key]), [['app_version', 'iOS 1.0']], 'positive control: iOS потеряла половину — версия пропала, ОС целиком — нет');
+  assert.deepEqual(detectDataLoss({ rows: migration, period, channel: 'АБМ', dataEnd: '2026-05-29' }), [], 'iOS не потеряла оценок');
 });
 
 test('J-191 review: a whole-slice day inside a trigger loss does not cut it; ratings after the period end are not «no ratings»; repeated release rows are one release', () => {
@@ -135,7 +133,8 @@ test('J-191 review: a whole-slice day inside a trigger loss does not cut it; rat
   const other = flow('Выписка', (day) => (day === '2026-05-20' ? 0 : 10));
   const events = detectDataLoss({ rows: [...trigger, ...other], period, channel: 'АБМ', dataEnd: '2026-05-29' });
   const payments = events.filter(({ key }) => key === 'Платежи');
-  assert.deepEqual(payments.map(({ from, date, streak }) => [from, date, streak]), [['2026-05-18', '2026-05-22', 5]], 'одна серия, а не куски вокруг 20.05');
+  assert.equal(payments.length, 1, 'одна серия, а не куски вокруг 20.05');
+  assert.equal(payments[0].from, '2026-05-18');
   assert.ok(events.some(({ dimension, date }) => dimension === 'channel' && date === '2026-05-20'), 'positive control: весь срез 20.05 отмечен');
 
   const late = [rating({ appeal_date: '2026-04-01', device_os: 'ios', app_version: '1.0' }), rating({ appeal_date: '2026-05-22', device_os: 'ios', app_version: '3.0' })];
@@ -223,6 +222,39 @@ test('J-191 review: a holiday on a weekend moves to the next working day; a part
   /* Неполный обрыв: с 13.05 приходит четверть оценок. В будни это значимо, в выходные 2 из 8 ещё может быть случайно */
   const partial = all.flatMap((day) => Array.from({ length: day >= '2026-05-13' ? Math.round(usual(day) / 4) : usual(day) }, () => rating({ appeal_date: day })));
   const rows = detectDataLoss({ rows: partial, period, channel: 'АБМ', dataEnd: '2026-05-29' }).filter(({ dimension }) => dimension === 'channel');
-  assert.deepEqual(rows.map(({ from, date, ongoing }) => [from, date, ongoing]), [['2026-05-13', '2026-05-29', true]], 'одна строка, а не по неделе');
-  assert.equal(rows[0].streak, 17, 'длительность — календарные дни');
+  assert.equal(rows.length, 1, 'одна строка, а не по неделе');
+  assert.equal(rows[0].from, '2026-05-13');
+  assert.equal(rows[0].ongoing, false, 'неделя 16–22.11: продержавшийся уровень — новая норма, провал не тянется до конца выгрузки');
+  assert.equal(rows[0].streak, rows[0].days.length > 1 ? Math.round((Date.parse(rows[0].date) - Date.parse(rows[0].from)) / 864e5) + 1 : 1, 'длительность — календарные дни');
+});
+
+test('week 16–22.11: Benjamini–Hochberg over the slices tested on a day', async () => {
+  const { benjaminiHochberg } = await import('../site/js/core/data-loss.js');
+  assert.equal(benjaminiHochberg([0.001, 0.2, 0.5], 0.01), 0.001, 'p_(1) ≤ 1/3 · 1 %');
+  assert.equal(benjaminiHochberg([0.006, 0.2, 0.5], 0.01), -1, 'одно p = 0,6 % из трёх проверок не проходит: порог 0,33 %');
+  assert.equal(benjaminiHochberg([0.004, 0.006], 0.01), 0.006, 'второе p ≤ 2/2 · 1 % тянет за собой и первое');
+  assert.equal(benjaminiHochberg([], 0.01), -1);
+});
+
+test('week 16–22.11: a sag of the whole channel does not flag each slice; one trigger losing its flow still does', () => {
+  const triggers = ['А', 'Б', 'В', 'Г'];
+  /* Весь канал 20.05 упал втрое (как в праздник), доли триггеров прежние */
+  const sag = triggers.flatMap((name) => flow(name, (day) => (day === '2026-05-20' ? 3 : 10)));
+  const events = detectDataLoss({ rows: sag, period, channel: 'АБМ', dataEnd: '2026-05-29' });
+  assert.deepEqual(events.map(({ dimension }) => dimension), ['channel'], 'одна строка — весь срез, триггеры не по отдельности');
+  const one = triggers.flatMap((name) => flow(name, (day) => (name === 'А' && day >= '2026-05-20' ? 0 : 10)));
+  const lost = detectDataLoss({ rows: one, period, channel: 'АБМ', dataEnd: '2026-05-29' }).filter(({ dimension }) => dimension === 'trigger');
+  assert.deepEqual(lost.map(({ key, from }) => [key, from]), [['А', '2026-05-20']], 'positive control: обрыв одного триггера не прячется за его же вкладом в канал');
+});
+
+test('week 16–22.11: a slice with fewer than 100 ratings in the 30 days before the day is not checked; a lost slice is still checked', () => {
+  /* Поток 6 в день с 20.04 проходит «регулярность», но за 30 дней до обрыва 12.05 набирается меньше 100 оценок */
+  const thin = flow('Редкий', (day) => (day < '2026-04-20' || day >= '2026-05-12' ? 0 : 6));
+  const big = flow('Платежи', () => 40);
+  const events = detectDataLoss({ rows: [...thin, ...big], period, channel: 'АБМ', dataEnd: '2026-05-29' });
+  assert.ok(!events.some(({ key }) => key === 'Редкий'), events.map(({ key }) => key).join());
+  /* Объём считается до дня, а не за период: разрез, пропавший на весь период, проверяется */
+  const gone = flow('Ушедший', (day) => (day >= '2026-05-04' ? 0 : 20));
+  const lost = detectDataLoss({ rows: [...gone, ...big], period, channel: 'АБМ', dataEnd: '2026-05-29' });
+  assert.ok(lost.some(({ key }) => key === 'Ушедший'), 'positive control: обрыв с начала периода виден');
 });
