@@ -44,7 +44,9 @@ test('SUM-6 one cause: direction headline, type, large cause, focus and the card
   assert.match(source, /'VOC снизился — антидрайвер'/);
   assert.match(source, /tabindex/);
   assert.match(source, /aria-label/);
-  assert.match(CSS, /\.summary-cause__name[^}]*font:\s*var\(--type-page-title\)/s, 'причина — крупно');
+  assert.match(CSS, /\.summary-cause__name[^}]*font:\s*var\(--type-cause\)/s, 'причина — крупнее текста, но в две строки (16 px, не 24 px заголовка страницы)');
+  assert.match(CSS, /\.summary-cause__name[^}]*-webkit-line-clamp:\s*2/s, 'запас — две строки с многоточием');
+  assert.match(CSS, /data-conclusion-tone\][^{]*::before\s*\{[^}]*radial-gradient\(var\(--plan-glow-shape\)/s, 'тон — свечением угла, как сегменты, а не заливкой всей карточки');
   assertToneComposition(source, CSS);
 });
 
