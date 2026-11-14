@@ -211,16 +211,35 @@ const CARD_LABELS = { [INCIDENT_EVENT]: 'Авария', [ANOMALY_EVENT]: 'Кри
 /* Иконка — та же, что у типа в календаре событий и в полосе (J-269) */
 const CARD_TONES = Object.fromEntries(EVENT_LANES.map(({ kind, tone }) => [kind, tone]));
 
-function cardNumber(event) {
-  if (event.kind === INCIDENT_EVENT) return `${formatNumber((event.effect ?? 0) * 100, 0)}\u00a0%`;
-  if (event.kind === ANOMALY_EVENT) return formatDelta(roundDelta(event.delta));
-  return formatDelta(roundDelta(-event.planGap));
+/*
+  Число карточки — отклонение события, а не VOC разреза (J-286): «VOC 4,30» над графиком канала читается как VOC канала.
+  У снижения — падение VOC серии к средней окна («к норме»), у инцидента — к нижней границе плана, у аварии — доля
+  затронутых. VOC разреза и его оценки — в подсказке
+*/
+const CARD_NUMBER_SUFFIX = { [INCIDENT_EVENT]: 'затронуто', [ANOMALY_EVENT]: 'к норме', [SUSTAINED_EVENT]: 'к плану' };
+const CARD_NUMBER_HINT = { [INCIDENT_EVENT]: 'затронуто', [ANOMALY_EVENT]: 'VOC к средней окна', [SUSTAINED_EVENT]: 'к нижней границе плана' };
+
+/* Доля аварии в источнике шагом 10 %: 0 — «<10 %», пусто — доля не указана (как в ленте) */
+function cardNumber({ event, gap }) {
+  if (event.kind !== INCIDENT_EVENT) return formatDelta(roundDelta(-gap));
+  if (gap === null || gap === undefined) return 'доля не указана';
+  if (gap === 0) return '<10\u00a0%';
+  return `${formatNumber(gap * 100, 0)}\u00a0%`;
 }
 
-const CARD_NUMBER_HINT = { [INCIDENT_EVENT]: 'затронуто', [ANOMALY_EVENT]: 'VOC к средней окна', [SUSTAINED_EVENT]: 'к нижней границе плана' };
+/* Строки подсказки: разрез события с его VOC и оценками, затем вклад в VOC канала — по нему выбраны карточки */
+function cardDetails(candidate, text) {
+  const { event, impact, ratings, voc } = candidate;
+  const lead = text.detail.split(' · ')[0];
+  const subject = event.kind === INCIDENT_EVENT
+    ? lead
+    : [lead, `VOC ${formatVoc(roundVoc(voc))}`, formatRatings(ratings)].join(' · ');
+  return [subject, `Вклад в VOC канала: ${formatDelta(roundDelta(-impact))}`];
+}
 
 /* Строка ленты календаря в одну строку: иконка, дата, тег типа, VOC — те же части, что у `insight-row` */
 function eventCard(event, tone, text, label, number, date) {
+  const suffix = number === 'доля не указана' ? '' : CARD_NUMBER_SUFFIX[event.kind];
   const card = element('button', 'chart-card glass');
   card.type = 'button';
   if (event.kind === INCIDENT_EVENT) card.style.setProperty('--accident-tone', accidentColor(event.effect, event.duration_seconds));
@@ -228,7 +247,7 @@ function eventCard(event, tone, text, label, number, date) {
   /* Дата — день события на оси (ДД.ММ), а не диапазон серии ленты: длительность серии уже в теге («Инцидент 6 дн»),
      а узкая карточка оставляет место соседним */
   card.append(statusDot(tone, 'event'), element('span', 'chart-card__date', date.slice(0, 5)), tag(text.title, text.color));
-  if (text.value !== null && text.value !== 'VOC —') card.append(element('span', 'chart-card__value', text.value));
+  card.append(element('span', 'chart-card__value', suffix ? `${number} ${suffix}` : number));
   return card;
 }
 
@@ -238,11 +257,12 @@ function appendEventCards(stage, svg, candidates, series, points, plot, tooltip,
   /* Карточки ставятся в сцену невидимыми и меряются: ширина зависит от типа, числа и шрифта */
   const drafts = candidates.slice(0, CARD_MEASURED).map((candidate) => {
     const { event } = candidate;
-    const text = { tone: CARD_TONES[event.kind], label: CARD_LABELS[event.kind], number: cardNumber(event), date: formatDate(event.date) };
-    const card = eventCard(event, text.tone, eventText(event, context), text.label, text.number, text.date);
+    const feed = eventText(event, context);
+    const text = { tone: CARD_TONES[event.kind], label: CARD_LABELS[event.kind], number: cardNumber(candidate), date: formatDate(event.date) };
+    const card = eventCard(event, text.tone, feed, text.label, text.number, text.date);
     card.style.visibility = 'hidden';
     stage.append(card);
-    return { ...candidate, ...text, card, width: Math.ceil(card.offsetWidth || CARD.width) };
+    return { ...candidate, ...text, details: cardDetails(candidate, feed), card, width: Math.ceil(card.offsetWidth || CARD.width) };
   });
   /* Один ряд над подписями точек: в координатах области — выше её верха на поле подписей и саму полосу */
   const placed = placeCards(drafts, {
@@ -252,7 +272,7 @@ function appendEventCards(stage, svg, candidates, series, points, plot, tooltip,
   const kept = new Set(placed.map(({ card }) => card));
   for (const { card } of drafts) if (!kept.has(card)) card.remove();
   const stems = svgNode('g', 'chart-cards', { 'aria-hidden': 'true', transform: `translate(${plot.x} ${plot.y})` });
-  for (const { event, index, center, rect, label, number, date, card } of placed) {
+  for (const { event, index, center, rect, label, number, date, card, details } of placed) {
     /* Ножка — нейтральный пунктир, как направляющие сетки: от края карточки к оси дат под областью графика */
     stems.append(svgNode('line', 'chart-cards__stem', { x1: center, y1: rect.y + rect.height, x2: center, y2: plot.height }));
     card.style.left = `${plot.x + rect.x}px`;
@@ -262,6 +282,7 @@ function appendEventCards(stage, svg, candidates, series, points, plot, tooltip,
     /* Подсказка — у оси дат, как у точки графика: над карточкой ей не хватит места в сцене, и она закрыла бы карточку */
     const reveal = () => showChartTooltip(tooltip, {
       content: [element('span', 'chart-tooltip__value', `${date} · ${label} · ${number} ${CARD_NUMBER_HINT[event.kind]}`),
+        ...details.map((line) => element('span', 'chart-tooltip__value', line)),
         element('span', 'chart-tooltip__hint', POINT_HINT)],
       x: plot.x + center,
       y: plot.y + plot.height,
@@ -788,7 +809,7 @@ function renderChart(block, context, scale, plan) {
   const ready = wanted && calendarReady(context);
   if (wanted && !ready) awaitCalendar(block, context);
   const events = ready ? calendarEventsOf(context) : [];
-  const model = { ...base, lanes: ready ? eventLanes(events, base.current) : [], cards: majorEvents(events, base.current) };
+  const model = { ...base, lanes: ready ? eventLanes(events, base.current) : [], cards: majorEvents(events, base.current, context.slice) };
   const chart = element('div', modeOf(context) === MODE_DAMAGE ? 'chart chart--damage' : 'chart');
   chart.append(chartLegend(context, model));
   const stage = element('div', 'chart-stage');

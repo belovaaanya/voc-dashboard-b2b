@@ -9,7 +9,8 @@ const plan = (min = 4.7, from = '2026-01-01', to = '2026-12-31') =>
 const reference = { plan: [plan()] };
 const period = { from: '2026-05-01', to: '2026-05-31' };
 const rowsFor = (days, mark = 4, operations = ['A']) => days.map((appeal_date) => rating({ appeal_date, mark, operations }));
-const args = (rows, extra = {}) => ({ rows, reference, period, channel: 'АБМ', minimumRatings: 0, ...extra });
+/* Объём снят: эти тесты — о других правилах; объём инцидента проверяет свой тест */
+const args = (rows, extra = {}) => ({ rows, reference, period, channel: 'АБМ', minimumRatings: 0, minDayRatings: 0, minRatings: 0, ...extra });
 
 test('J-20 weekends use the preceding ten calendar dates; weekdays retain working-day windows', async () => {
   const { calendarAnomalies } = await import('../site/js/core/calendar-analysis.js');
@@ -73,6 +74,26 @@ test('J-20 incidents require >0.05 below the daily plan for at least three worki
   assert.equal(detectIncidents(args(rowsFor(['2026-05-06', '2026-05-08', '2026-05-11']))).length, 0, 'пустой рабочий четверг обрывает серию');
   assert.equal(detectIncidents(args([...rowsFor(days), ...rowsFor(['2026-05-08', '2026-05-08', '2026-05-08'], 5)] )).length, 0, 'восстановление среднего дневного VOC рвёт серию');
   assert.equal(detectIncidents(args(rowsFor(days), { reference: { plan: [plan(4.7, '2026-05-08')] } })).length, 0, 'отсутствие плана разрывает серию');
+});
+
+test('J-286 incident volume: a day counts from 5 trigger ratings, a series from 30', async () => {
+  const { detectIncidents, INCIDENT_MIN_DAY_RATINGS, INCIDENT_MIN_RATINGS } = await import('../site/js/core/calendar-analysis.js');
+  const days = ['2026-05-07', '2026-05-08', '2026-05-11'];
+  const volume = { minDayRatings: INCIDENT_MIN_DAY_RATINGS, minRatings: INCIDENT_MIN_RATINGS };
+  const times = (count, list) => Array.from({ length: count }, () => rowsFor(list)).flat();
+  const [event] = detectIncidents(args(times(10, days), volume));
+  assert.ok(event, 'positive control: 10 оценок в день, 30 за серию — инцидент');
+  assert.deepEqual([event.seriesRatings, event.seriesVoc, event.ratings], [30, 4, 10], 'серия — все её оценки; ratings — последний день');
+  assert.ok(Math.abs(event.seriesGap - 0.7) < 1e-9, 'отрыв серии от нижней границы плана 4,7');
+  assert.equal(detectIncidents(args(times(9, days), volume)).length, 0, '27 оценок за серию — мало');
+  const thin = [...times(14, ['2026-05-07', '2026-05-11']), ...times(4, ['2026-05-08'])];
+  assert.equal(detectIncidents(args(thin, volume)).length, 0, 'день из 4 оценок не входит в серию и рвёт её');
+  /* Рвёт, а не пропускается: 3 дня + тонкий день + 3 дня — две серии, а не одна из шести дней */
+  const week = ['2026-05-04', '2026-05-05', '2026-05-06'];
+  const next = ['2026-05-08', '2026-05-11', '2026-05-12'];
+  const split = detectIncidents(args([...times(10, [...week, ...next]), ...times(4, ['2026-05-07'])], volume));
+  assert.deepEqual(split.map(({ days: run }) => run).sort(), [week, next]);
+  assert.deepEqual(event.seriesByDay.map(({ ratings }) => ratings), [10, 10, 10]);
 });
 
 test('incident top15 is fixed by the whole channel export, unique ratings, independent of period, filters and daily order', async () => {

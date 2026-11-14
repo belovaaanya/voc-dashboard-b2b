@@ -20,7 +20,7 @@ const reference = {
 };
 /* D-62: снижение считается по оценкам окна — первым шести дням хватает сорока одной пятёрки */
 const rows = ['2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30', '2026-05-01', '2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08']
-  .flatMap((appeal_date, i) => Array.from({ length: i < 6 ? 41 : 3 }, () => rating({ appeal_date, mark: i < 6 ? 5 : 3, operations: ['A'] })));
+  .flatMap((appeal_date, i) => Array.from({ length: i < 6 ? 41 : 10 }, () => rating({ appeal_date, mark: i < 6 ? 5 : 3, operations: ['A'] })));
 function setup(days = [], { analyst = true } = {}) {
   const period = { from: '2026-05-01', to: '2026-05-08' };
   const state = { channel: 'АБМ', filters: {}, days, focus: null };
