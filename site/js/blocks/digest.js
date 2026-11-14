@@ -15,11 +15,11 @@ import { colourScale } from '../core/antidrivers.js';
 import { STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, monthsOf } from '../core/digest.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { MONTHS, formatBucket, formatCount, formatImpact, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
+import { MONTHS, formatBucket, formatCount, formatInterval, formatImpact, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
 import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
-import { DELTA_SHAPES, GROWTH, countGroupNode, countNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
+import { DELTA_SHAPES, GROWTH, countGroupNode, countNode, forecastNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
 import { valueDelta } from '../components/value-delta.js';
 import { monthTitle } from '../components/month-picker.js';
 
@@ -513,7 +513,7 @@ export function renderRoles(block, context) {
   const start = roleStart(data);
   const span = roleScale === 'months'
     ? `месяцы ${[...new Set([data.months[start], data.months.at(-1)])].map(monthShort).join(' — ')}`
-    : `недели ${dayMonth(data.roles[0].weekly[start].from)} — ${dayMonth(data.weeks.to)}`;
+    : `${weekWindowCaption(data.weekWindow)} ${dayMonth(data.roles[0].weekly[start].from)} — ${dayMonth(data.weeks.to)}`;
   block.setContent(element('p', 'digest-caption roles-caption', `Дельты — к прошлому месяцу · ${span}${planText(data.plan)}`));
 }
 
@@ -531,7 +531,8 @@ function roleLead(value, hasPrevious, options) {
 }
 
 /* Топ-3 проблем роли — таблицей: название, жалоб, дельта; числа — столбцами вправо (J-194) */
-function problemTable(problems) {
+/* Дельта жалоб — к равному числу дней прошлого месяца (J-224): окно сравнения — в подсказке заголовка колонки */
+function problemTable(problems, base) {
   if (!problems.length) return statusPanel('role-card__none', { title: 'Жалоб с проблемой нет', look: 'quiet' });
   const table = element('table', 'role-card__problems');
   table.append(element('caption', 'visually-hidden', 'Топ-3 проблем роли по числу жалоб'));
@@ -539,6 +540,7 @@ function problemTable(problems) {
   for (const [text, className] of [['Проблема', null], ['Жалоб', 'role-card__number'], ['Дельта', 'role-card__number']]) {
     const cell = element('th', className, text);
     cell.scope = 'col';
+    if (text === 'Дельта' && base) cell.title = `Изменение числа жалоб к ${formatInterval(base)}`;
     head.append(cell);
   }
   const thead = element('thead');
@@ -568,6 +570,9 @@ function roleAvatar(role) {
   } else avatar.append(icon('users', 'role-card__avatar-icon'));
   return avatar;
 }
+
+/* Незаконченный месяц: окно сдвинуто к последней дате с оценками — «последние 5 недель», иначе «недели» */
+const weekWindowCaption = ({ count, shifted }) => (shifted ? `последние ${count} ${plural(count, ['неделя', 'недели', 'недель'])}` : 'недели');
 
 const roleSeries = (role) => (roleScale === 'months' ? role.monthly : role.weekly);
 /* Плитки ролей — одной шкалой: линии и подпись страницы — с первой точки, где оценки есть хотя бы у одной роли */
@@ -615,12 +620,18 @@ export const digestRole = (index) => (block, context) => {
   const vocFigure = element('div', 'metric');
   const hasPrevious = role.countDelta !== null;
   vocFigure.append(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious)),
-    metaRowNode(countNode(role.count), roleLead(role.countDelta, hasPrevious, { shape: DELTA_SHAPES.count, growth: GROWTH.volume })),
+    /*
+      Оценки с дельтой — общей парой карточек метрик (J-280): в незаконченном месяце дельта третьим серым, за ней «?» с
+      прогнозом по темпу; без прошлого месяца — прочерк (J-172)
+    */
+    hasPrevious
+      ? metaRowNode(countGroupNode(role.count, role.previousCount, data.period), forecastNode(role.count, role.previousCount, data.period, { focusable: true }))
+      : metaRowNode(countNode(role.count), roleLead(null, false)),
     ...(role.raw !== null && roundVoc(role.raw) !== roundVoc(role.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(role.raw)} без поправки`))] : []));
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');
   /* Подписи «По неделям · план» над линией нет: шаг и план — в шапке страницы, план ещё и в подсказке линии */
-  side.append(roleTrend(role, data), problemTable(role.problems));
+  side.append(roleTrend(role, data), problemTable(role.problems, data.problemBase));
   content.append(lead, side);
   block.setContent(content);
 };
