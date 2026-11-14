@@ -75,6 +75,17 @@ function bandPath(heights, scale) {
   истончается до светлого ядра вдоль оси, на хвосте — тонкий светящийся луч
 */
 const LAYERS = [[1.6, 0.28, 'far'], [1.25, 0.42, 'mid'], [1, 0.7, 'near']];
+const GRADIENT_STOPS = 24;
+const CORE_FROM = 0.75;
+/* Прозрачность потока по длине: проявляется слева, держится, к хвосту светлеет и истончается — гладко, без изломов */
+const KEYS = [[0, 0], [0.12, 0.8], [0.55, 0.65], [0.85, 0.6], [1, 0.3]];
+function streamOpacity(offset) {
+  const index = Math.max(1, KEYS.findIndex(([at]) => at >= offset));
+  const [from, a] = KEYS[index - 1];
+  const [to, b] = KEYS[index];
+  const t = to === from ? 1 : (offset - from) / (to - from);
+  return a + (b - a) * t * t * (3 - 2 * t);
+}
 const BLUR = [['near', 6], ['mid', 12], ['far', 22]];
 
 function beamNode(steps) {
@@ -84,8 +95,12 @@ function beamNode(steps) {
   const defs = svgNode('defs');
   const gradient = svgNode('linearGradient', null, { id: `${id}-flow`, x1: 0, y1: 0, x2: 1, y2: 0 });
   /* Поток — оттенок `--funnel-stream`; к хвосту светлеет к ядру `--funnel-core`; левый край проявляется из фона */
-  for (const [offset, tone, opacity] of [[0, 'stream', 0], [0.12, 'stream', 0.8], [0.55, 'stream', 0.65], [0.85, 'core', 0.6], [1, 'core', 0.3]]) {
-    gradient.append(svgNode('stop', `conversion__stop conversion__stop--${tone}`, { offset, 'stop-opacity': opacity }));
+  /* Частые точки по сглаженной кривой прозрачности: длинный полупрозрачный градиент на двух-трёх точках
+     давал видимые ступени (banding) на 8-битном цвете */
+  for (let step = 0; step <= GRADIENT_STOPS; step += 1) {
+    const offset = step / GRADIENT_STOPS;
+    gradient.append(svgNode('stop', `conversion__stop conversion__stop--${offset < CORE_FROM ? 'stream' : 'core'}`,
+      { offset, 'stop-opacity': streamOpacity(offset) }));
   }
   defs.append(gradient);
   for (const [name, deviation] of BLUR) {
@@ -93,12 +108,18 @@ function beamNode(steps) {
     filter.append(svgNode('feGaussianBlur', null, { stdDeviation: deviation }));
     defs.append(filter);
   }
+  /* Едва заметный шум поверх потока (дизеринг): гасит остаточные ступени градиента на любом экране */
+  const grain = svgNode('filter', null, { id: `${id}-grain`, x: 0, y: 0, width: '100%', height: '100%' });
+  grain.append(svgNode('feTurbulence', null, { type: 'fractalNoise', baseFrequency: 0.9, numOctaves: 2, stitchTiles: 'stitch', result: 'noise' }),
+    svgNode('feColorMatrix', null, { in: 'noise', type: 'matrix', values: '0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.06 0' }));
+  defs.append(grain);
   svg.append(defs);
 
   const heights = bandHeights(steps);
   for (const [scale, opacity, blur] of LAYERS) {
     svg.append(svgNode('path', 'conversion__band', { d: bandPath(heights, scale), fill: `url(#${id}-flow)`, 'fill-opacity': opacity, filter: `url(#${id}-${blur})` }));
   }
+  svg.append(svgNode('rect', 'conversion__grain', { x: 0, y: -HEADROOM, width: VIEW.width, height: VIEW.height + 2 * HEADROOM, filter: `url(#${id}-grain)` }));
   const mid = VIEW.height / 2;
   /* Светлое ядро вдоль оси — от аудитории к причине, размыто, как сердцевина потока */
   svg.append(svgNode('line', 'conversion__core', { x1: columnCenters()[0], x2: VIEW.width, y1: mid, y2: mid, filter: `url(#${id}-near)`, 'vector-effect': 'non-scaling-stroke' }));
