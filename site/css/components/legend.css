@@ -76,3 +76,8 @@
   border: var(--hairline) solid var(--color-control-border);
   background: var(--tone);
 }
+
+/* Ключ «План» — тот же градиент, что коридор на графике */
+.legend-item__band.tone--plan {
+  background: var(--plan-band-gradient);
+}

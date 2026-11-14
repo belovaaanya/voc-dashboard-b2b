@@ -424,7 +424,11 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
 
   const top = yPosition(plan.max, domain, plot);
   const bottom = yPosition(plan.min, domain, plot);
-  group.append(svgNode('rect', 'chart-plan-band', { x: 0, y: top, width: plot.width, height: bottom - top }));
+  /* Коридор плана — зелёный градиент слева направо, как везде (неделя 16–22.11): цвет стопов — токен --color-plan-band */
+  const band = svgNode('linearGradient', 'chart-plan-band-gradient', { id: ids.planBand, gradientUnits: 'userSpaceOnUse', x1: 0, x2: plot.width, y1: 0, y2: 0 });
+  band.append(svgNode('stop', 'chart-plan-band-stop chart-plan-band-stop--clear', { offset: 0 }), svgNode('stop', 'chart-plan-band-stop', { offset: 1 }));
+  defs.append(band);
+  group.append(svgNode('rect', 'chart-plan-band', { x: 0, y: top, width: plot.width, height: bottom - top, fill: `url(#${ids.planBand})` }));
 
   appendClip(defs, ids.above, plot, { y: -PLOT_BLEED, height: top + PLOT_BLEED });
   appendClip(defs, ids.below, plot, { y: bottom, height: plot.height - bottom + PLOT_BLEED });
@@ -826,7 +830,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
-  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'glow', 'fillAbove', 'fillBelow', 'volume', 'damage']
+  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'glow', 'fillAbove', 'fillBelow', 'volume', 'damage', 'planBand']
     .map((name) => [name, `${prefix}-${name}`]));
   appendMarkGradients(defs, prefix);
   const bled = { y: -PLOT_BLEED, height: plot.height + PLOT_BLEED * 2 };
