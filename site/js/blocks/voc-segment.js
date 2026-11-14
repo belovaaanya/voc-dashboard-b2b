@@ -17,7 +17,7 @@ import { formatVoc } from '../core/format.js';
 import { voc, vocDelta } from '../core/metrics.js';
 import { withFilter } from '../state/url-state.js';
 import { planFor, planGlow } from '../core/plan.js';
-import { badgeNode, countGroupNode, leadNode, metaRowNode, pairNode, sufficiencyNode, trendLayoutNode, trendNode } from './metric-card.js';
+import { badgeNode, countGroupNode, leadNode, metaRowNode, pairNode, sufficiencyNode, trendNode, valueRowNode } from './metric-card.js';
 import { trendStep, trendSteps, trendValues } from '../core/segment-trend.js';
 
 const SEGMENT = 'segment';
@@ -87,11 +87,11 @@ function render(block, context, index) {
 
   /* J-94: пометка — иконка в строке объёма, отдельной строки нет: содержимое стоит у нижнего края, числа на общей линии (B-08) */
   const warning = sufficiencyNode(rows);
-  /* Мини-тренд VOC — справа на высоту числа и подписи: три шага периода, последний — выбранный */
+  /* Мини-тренд VOC — справа от числа и дельты: три шага периода, последний — выбранный; подписи у крайних точек */
   const steps = trendSteps(context.period);
   const history = steps.length ? select({ filters: withFilter(state.filters, SEGMENT, [code]), from: steps[0].from, to: steps.at(-1).to }).rows : [];
   const trend = steps.length ? trendNode(trendValues(history, steps), steps, trendStep(context.period)) : null;
-  appendAll(toggle, ...trendLayoutNode(pairNode(formatVoc(voc(rows)), leadNode(delta)), metaRowNode(countGroupNode(rows.length, previous?.length), warning), trend));
+  appendAll(toggle, valueRowNode(pairNode(formatVoc(voc(rows)), leadNode(delta)), trend), metaRowNode(countGroupNode(rows.length, previous?.length), warning));
   /* aria-label кнопки заменяет её текст: пометку выборки screen reader иначе не услышит */
   if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.dataset.threshold.toLowerCase()}`);
 

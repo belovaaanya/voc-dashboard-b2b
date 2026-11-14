@@ -169,7 +169,7 @@ test('J-65 прочерк и разделитель — с запасным cont
 });
 
 /* Мини-тренд VOC сегмента: три шага периода, VOC над точкой, шаг коротко под линией; шаг без оценок — разрыв */
-test('segment trend: три шага периода с подписями значений и шагов; без данных — разрыв; меньше двух точек — без тренда', async () => {
+test('segment trend: три шага периода справа от числа, подписи у крайних точек; без данных — разрыв; меньше двух точек — без тренда', async () => {
   const { trendNode } = await import('../site/js/blocks/metric-card.js');
   const { trendSteps, trendValues } = await import('../site/js/core/segment-trend.js');
   const period = { from: '2026-11-01', to: '2026-11-30' };
@@ -189,7 +189,16 @@ test('segment trend: три шага периода с подписями зна
   const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
   const select = ({ from }) => ({ rows: from ? rows : rows.filter(({ appeal_date: date }) => date >= period.from), previous: [] });
   vocSegment(0)(block, { segments: ['ММБ'], state: { filters: {} }, period, label: (key, code) => code, select, setState() {} });
-  const [layout] = content.children;
-  assert.ok(classes(layout).includes('metric__trend-layout'));
-  assert.deepEqual([...layout.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__caption', 'metric__trend'], 'число с дельтой, подпись, под ними тренд');
+  const [row, caption] = content.children;
+  assert.ok(classes(row).includes('metric__value-row'));
+  assert.deepEqual([...row.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__trend'], 'тренд справа от числа с дельтой');
+  assert.ok(classes(caption).includes('metric__caption'), 'подпись — строкой ниже, высота карточки прежняя');
+
+  const full = trendNode([4.5, 4.7, 5], steps, 'month');
+  const labels = full.querySelectorAll('.sparkline-labels__value').map((node) => node.textContent);
+  assert.deepEqual(labels, ['4,50', '5,00'], 'значения — только у крайних точек');
+  assert.deepEqual(full.querySelectorAll('.sparkline-labels__tick').map((node) => node.textContent), ['сен', '', 'ноя'], 'шаги — только у крайних точек');
+  const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(css, /@container \(width < 64px\)\s*\{[^}]*sparkline-labels__axis[^}]*sparkline-labels__value--start/, 'в узкой карточке — линия и последнее значение');
+  assert.match(css, /@container \(width < 24px\)\s*\{[^}]*sparkline-labels\s*\{\s*visibility:\s*hidden/, 'совсем узко — тренда нет, строка не растёт');
 });

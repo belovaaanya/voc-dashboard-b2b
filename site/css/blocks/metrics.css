@@ -35,30 +35,35 @@
 }
 
 /* Строка значения сегмента: число с дельтой слева, мини-тренд справа на всё оставшееся место */
-/*
-  Тело сегмента с мини-трендом: число с дельтой, подпись, под ними тренд во всю ширину карточки. Справа от числа
-  места нет (поле числа держит ширину под весь диапазон 1,00–5,00): трём подписям значений нужно ≈75 px, остаётся 0–45
-*/
-.metric__trend-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  row-gap: var(--space-2);
+.metric__value-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   min-width: 0;
 }
 
-/* Тренд: подписи значений над точками, линия 28 px, шаги под ней — 60 px во всю ширину */
+/*
+  Тренд — остаток строки значения на её высоту (высота числа): строка и карточка (176 px) не растут. Подписи крайних точек —
+  над линией и под ней; ширина тренда — контейнер для правила узкой карточки ниже
+*/
 .metric__trend {
   display: flex;
-  width: 100%;
+  flex: 1 1 0;
   min-width: 0;
-  height: calc(var(--space-10) + var(--space-5));
-  margin-block-start: var(--space-1);
+  max-width: calc(var(--space-10) * 3);
+  align-self: stretch;
+  container-type: inline-size;
 }
 
 .metric__trend > .sparkline-labels {
   flex: 1 1 auto;
   width: 100%;
+  /* В высоте числа (48 px) — подпись значения, линия ≈20 px и шаги: подпись ближе к точке, шаги вплотную к линии */
   padding-block-start: var(--space-3);
+}
+
+.metric__trend .sparkline-labels__value {
+  --label-shift: calc(-100% - var(--space-1));
 }
 
 /* Линия берёт остаток высоты, а не высоту из пропорции viewBox; ряд шагов не сжимается */
@@ -74,7 +79,25 @@
 
 .metric__trend .sparkline-labels__axis {
   flex: none;
-  margin-block-start: var(--space-1);
+  margin-block-start: 0;
+}
+
+/*
+  Ширина тренда — остаток строки за полем числа «1,00–5,00» и дельтой: ≈43 px на 1440, ≈3 px на 1280. Подписи обеих
+  крайних точек (≈52 px) помещаются от 64 px; уже — линия и последнее значение; совсем узко (на 1280) — тренда нет:
+  строка и карточка не растут, ничего не вылезает
+*/
+@container (width < 64px) {
+  .metric__trend .sparkline-labels__axis,
+  .metric__trend .sparkline-labels__value--start {
+    display: none;
+  }
+}
+
+@container (width < 24px) {
+  .metric__trend > .sparkline-labels {
+    visibility: hidden;
+  }
 }
 
 .metric__lead--empty,

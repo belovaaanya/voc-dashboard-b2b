@@ -98,8 +98,10 @@ export function pairNode(valueText, lead, modifier, { wrap = false } = {}) {
 const TREND_STEP = { month: 'по месяцам', quarter: 'по кварталам', week: 'по неделям' };
 
 /**
- * Мини-тренд VOC сегмента: три точки по шагу периода (`core/segment-trend.js`), над точкой — VOC, под линией —
- * шаг коротко («сен · окт · ноя»). Шаг без оценок — разрыв без подписи; меньше двух точек с оценками — тренда нет.
+ * Мини-тренд VOC сегмента: три точки по шагу периода (`core/segment-trend.js`), справа от числа в строке значения.
+ * Подписи — только у крайних точек: VOC над точкой, шаг под линией («сен … ноя»); средняя точка без подписи —
+ * три подписи в остаток строки не помещаются. В узкой карточке подписи гаснут (metrics.css). Все шаги и значения —
+ * в подсказке и доступном имени. Шаг без оценок — разрыв; меньше двух точек с оценками — тренда нет.
  */
 export function trendNode(values, steps, step) {
   if (values.filter((value) => value !== null).length < 2) return null;
@@ -108,16 +110,21 @@ export function trendNode(values, steps, step) {
   trend.title = caption;
   trend.setAttribute('role', 'img');
   trend.setAttribute('aria-label', caption);
-  trend.append(sparkline(values, { tone: 'neutral', wide: true, fill: true, label: formatVoc, axis: steps.map(({ label }) => label) }));
+  const end = (index) => index === 0 || index === steps.length - 1;
+  trend.append(sparkline(values, {
+    tone: 'neutral', wide: true, fill: true,
+    label: (value, index) => (end(index) ? formatVoc(value) : null),
+    axis: steps.map(({ label }, index) => (end(index) ? label : '')),
+  }));
   return trend;
 }
 
-/** Число с дельтой, подпись и под ними мини-тренд во всю ширину — тело карточки сегмента. */
-export function trendLayoutNode(pair, caption, trend) {
-  if (!trend) return [pair, caption];
-  const layout = element('div', 'metric__trend-layout');
-  layout.append(pair, caption, trend);
-  return [layout];
+/** Число с дельтой и мини-тренд справа — одна строка значения карточки сегмента. */
+export function valueRowNode(pair, trend) {
+  if (!trend) return pair;
+  const row = element('div', 'metric__value-row');
+  row.append(pair, trend);
+  return row;
 }
 
 /** J-65: одна строка подписи под числом — объём, коридор, пометка выборки; пустые части пропускаются. */
