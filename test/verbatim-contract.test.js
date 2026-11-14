@@ -11,9 +11,9 @@ const MAIN = read('site/js/main.js');
 const HTML = read('site/index.html');
 const CSS = read('site/css/blocks/verbatim.css');
 
-const D17_COLUMNS = ['Дата', 'Сегмент', 'Роль', 'Дирекция', 'Продукт', 'Триггер', 'ДКО: группа негатива',
-  'ДКО: категория негатива', 'ОС', 'Версия приложения', 'Оценка', 'Комментарий', 'Экспертиза УИУКО',
-  'ФО', 'Тип проблемы', 'Проблема'];
+const D17_COLUMNS = ['Дата', 'Оценка', 'Комментарий', 'Сегмент', 'Роль', 'Дирекция', 'Продукт', 'Триггер',
+  'ДКО: группа негатива', 'ДКО: категория негатива', 'ОС', 'Версия приложения',
+  'ФО', 'Тип проблемы', 'Проблема', 'Экспертиза УИУКО'];
 
 function assertDetailColumns(labels) {
   assert.deepEqual(labels, D17_COLUMNS);
@@ -122,9 +122,10 @@ test('E-12 категория негатива в строке детализа�
     category: 'Выписки', os: null, appVersion: null, rating: 5, comment: 'Удобно', expertise: null,
   };
   const cells = tableRow(item, (key, code) => code).children;
-  assert.deepEqual([...cells[7].children].map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
-  assert.equal(cells[3].textContent, '—', 'пустой КП — прочерк, а не пустая ячейка');
-  assert.equal(cells[4].textContent, '—', 'пустой продукт — явный прочерк');
+  /* Порядок: дата, оценка, комментарий, сегмент, роль, КП, продукт, триггер, группа, категория, ОС, версия, ФО, тип, проблема, экспертиза */
+  assert.deepEqual([...cells[9].children].map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
+  assert.equal(cells[5].textContent, '—', 'пустой КП — прочерк, а не пустая ячейка');
+  assert.equal(cells[6].textContent, '—', 'пустой продукт — явный прочерк');
   assert.equal(cells[14].textContent, '—');
   assert.equal(cells[15].textContent, '—');
 });
@@ -137,12 +138,12 @@ test('J-21 экспертиза отображает переносы, комм�
     domain: 'ФО1 · ФО2', problemType: 'Тип1 · Тип2', problem: 'Проблема1 · Проблема2',
   };
   const cells = tableRow(item, (key, code) => code).children;
-  assert.equal(cells[4].textContent, 'П1 · П2');
-  assert.equal(cells[11].textContent, item.comment);
-  assert.equal(cells[12].textContent, item.expertise);
-  assert.equal(cells[13].textContent, item.domain);
-  assert.equal(cells[14].textContent, item.problemType);
-  assert.equal(cells[15].textContent, item.problem);
+  assert.equal(cells[6].textContent, 'П1 · П2');
+  assert.equal(cells[2].textContent, item.comment, 'комментарий — третьим, сразу за датой и оценкой');
+  assert.equal(cells[15].textContent, item.expertise, 'экспертиза — последней');
+  assert.equal(cells[12].textContent, item.domain);
+  assert.equal(cells[13].textContent, item.problemType);
+  assert.equal(cells[14].textContent, item.problem);
   assert.match(CSS, /\.verbatim-table__text--expertise\s*\{[^}]*white-space:\s*pre-line/s);
   assert.doesNotMatch(CSS, /\.verbatim-table__text--comment\s*\{[^}]*white-space:\s*pre-line/s);
 });

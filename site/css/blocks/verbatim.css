@@ -228,7 +228,7 @@
 
 .verbatim-table {
   width: 100%;
-  min-width: 2604px;
+  min-width: 2724px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -259,7 +259,8 @@
 .verbatim-table__col--os { width: 84px; }
 .verbatim-table__col--appVersion { width: 168px; }
 .verbatim-table__col--rating { width: 96px; }
-.verbatim-table__col--comment { width: 300px; }
+/* Комментарий — главная колонка: шире остальных, стоит третьей, сразу за датой и оценкой */
+.verbatim-table__col--comment { width: 420px; }
 .verbatim-table__col--expertise { width: 280px; }
 .verbatim-table__col--problemType { width: 180px; }
 .verbatim-table__col--problem { width: 220px; }

@@ -342,13 +342,13 @@
 
 /*
   ── Свечение сегмента по плану (J-67, J-89) ──────────────────────────
-  Стекло по статусу плана — сегменты и большая карточка канала: свечение тона поднимается снизу, рамка тона ярче
-  внизу, по верхней кромке — блик. Ниже плана красным, выше зелёным; сильное отклонение плотнее. В плане цвета
-  нет — молочное стекло с бликом. Статус и его силу называет бейдж (подсказка и доступное имя). Пока в карточке служебное состояние — загрузка, пусто,
+  Правый верхний угол — там, где кольцо статуса, — светится: ниже плана красным, выше
+  зелёным; сильное отклонение плотнее. В плане цвета нет — нейтральная текстура. Статус и
+  его силу называет кольцо (подсказка и доступное имя). Пока в карточке служебное состояние — загрузка, пусто,
   ошибка, — свечения нет: оно описывает число, а не его отсутствие. Свечение — слои под
   содержимым, а не фон карточки: наведение и выбор меняют фон и рамку, статус остаётся виден
 */
-.card--metric[data-plan-glow]:not(:has(.state)) {
+.card--metric-segment[data-plan-glow]:not(:has(.state)) {
   --plan-tone: var(--color-positive);
   --plan-glow: var(--plan-glow-soft);
   --plan-glow-rim: var(--plan-glow-rim-soft);
@@ -358,19 +358,19 @@
   isolation: isolate;
 }
 
-.card--metric[data-plan-glow='below']:not(:has(.state)),
-.card--metric[data-plan-glow='below-strong']:not(:has(.state)) {
+.card--metric-segment[data-plan-glow='below']:not(:has(.state)),
+.card--metric-segment[data-plan-glow='below-strong']:not(:has(.state)) {
   --plan-tone: var(--color-negative);
 }
 
-.card--metric[data-plan-glow='below-strong']:not(:has(.state)),
-.card--metric[data-plan-glow='above-strong']:not(:has(.state)) {
+.card--metric-segment[data-plan-glow='below-strong']:not(:has(.state)),
+.card--metric-segment[data-plan-glow='above-strong']:not(:has(.state)) {
   --plan-glow: var(--plan-glow-strong);
   --plan-glow-rim: var(--plan-glow-rim-strong);
 }
 
-.card--metric[data-plan-glow]:not(:has(.state))::before,
-.card--metric[data-plan-glow]:not(:has(.state))::after {
+.card--metric-segment[data-plan-glow]:not(:has(.state))::before,
+.card--metric-segment[data-plan-glow]:not(:has(.state))::after {
   content: '';
   position: absolute;
   z-index: -1;
@@ -378,16 +378,16 @@
   pointer-events: none;
 }
 
-.card--metric[data-plan-glow]:not(:has(.state))::before {
+.card--metric-segment[data-plan-glow]:not(:has(.state))::before {
   inset: 0;
   background: radial-gradient(var(--plan-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow), transparent), transparent);
 }
 
-/* Рамка тона ярче внизу и гаснет к верху, по верхней кромке — блик стекла: кольцо-маска поверх обычной рамки */
-.card--metric[data-plan-glow]:not(:has(.state))::after {
+/* Рамка тона гаснет от угла: кольцо-маска поверх обычной рамки карточки */
+.card--metric-segment[data-plan-glow]:not(:has(.state))::after {
   inset: calc(-1 * var(--hairline));
   padding: var(--hairline);
-  background: var(--glass-sheen), radial-gradient(var(--plan-rim-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim), transparent), transparent);
+  background: radial-gradient(var(--plan-rim-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim), transparent), transparent);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -397,7 +397,7 @@
   J-101: наведение и фокус на цветной карточке — в её тоне: свечение плотнее и шире, рамка тона;
   серый подсвет наведения остаётся фоном карточки. В плане цвета нет — наведение обычное, белое
 */
-.card--metric[data-plan-glow]:not([data-plan-glow='in']):not(:has(.state)):has(.metric__toggle:hover, .metric__toggle:focus-visible) {
+.card--metric-segment[data-plan-glow]:not([data-plan-glow='in']):not(:has(.state)):has(.metric__toggle:hover, .metric__toggle:focus-visible) {
   --plan-glow: var(--plan-glow-hover);
   --plan-glow-rim: var(--plan-glow-rim-hover);
   --plan-shape: var(--plan-glow-shape-hover);
@@ -405,13 +405,13 @@
   border-color: color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim-soft), transparent);
 }
 
-/* В плане — без цвета: молочное стекло вместо свечения, у рамки только блик */
-.card--metric[data-plan-glow='in']:not(:has(.state))::before {
+/* В плане — без цвета: текстура вместо свечения, рамка карточки обычная */
+.card--metric-segment[data-plan-glow='in']:not(:has(.state))::before {
   background: var(--plan-wash-neutral);
 }
 
-.card--metric[data-plan-glow='in']:not(:has(.state))::after {
-  background: var(--glass-sheen);
+.card--metric-segment[data-plan-glow='in']:not(:has(.state))::after {
+  content: none;
 }
 
 /* ── Кликабельная карточка (P0 №7, D-31, V-26) ─────────────────────── */

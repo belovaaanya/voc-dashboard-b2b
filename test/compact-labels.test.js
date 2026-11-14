@@ -114,8 +114,9 @@ test('таблица детализации: сегмент кодом, оста
     category: 'Долго', os: 'iOS', appVersion: '5.12.0', rating: 5, comment: 'Удобно.', expertise: null,
   };
   const cells = [...tableRow(item, label).children];
-  assertCoded(cells[1], 'ММБ', 'Малый и микробизнес');
-  assert.deepEqual(cells.slice(2, 11).flatMap(titled), []);
+  /* Порядок: дата, оценка, комментарий, сегмент, роль … версия — короткие ячейки после сегмента без подсказок */
+  assertCoded(cells[3], 'ММБ', 'Малый и микробизнес');
+  assert.deepEqual(cells.slice(4, 12).flatMap(titled), []);
 });
 
 test('E-01 иконка периода в шапке — общая из icons.js', async () => {
