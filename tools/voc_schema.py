@@ -415,11 +415,16 @@ def rollout_users(value: object) -> int | None:
 
 
 def incident_effect(value: object) -> float | None:
-    """Эффект аварии как доля: `0…1` — уже доля, `>1…100` — проценты, отрицательный — ноль; иначе None."""
-    if not _is_number(value) or value > 100:
+    """Эффект аварии как доля: `0…1` — уже доля, `>1…100` — проценты; иначе None.
+
+    Отрицательный эффект сохраняется отрицательным по тому же правилу доли и процентов (меньше −100 — невалиден,
+    как больше 100): это ошибка источника, импорт предупреждает `import-incident-invalid-effect`, экран пишет «доля
+    некорректна в источнике», а не «0 %». Раньше он считался нулём (`J-84`) и выглядел как авария без затронутых.
+    """
+    if not _is_number(value) or value > 100 or value < -100:
         return None
     if value < 0:
-        return 0.0
+        return float(value) if value >= -1 else value / 100
     return float(value) if value <= 1 else value / 100
 
 

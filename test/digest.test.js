@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ROLE_ORDER, buildDigest, buildPlatforms, filledFrom, buildRoles, buildTriggers, defaultMonth, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
+import { ROLE_ORDER, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
@@ -121,6 +121,8 @@ test('role tiles SHOULD share one x scale from the first point any role has rati
   const rows = [
     ...['2026-05-12', '2026-05-20', '2026-05-26'].map((date) => fact(date, 5, { role: 'Предприниматель' })),
     fact('2026-05-05', 4, { role: 'Бухгалтер' }),
+    /* Июнь в выгрузке — май законченный: окно недель — его недели, без сдвига */
+    fact('2026-06-02', 5, { role: 'Сотрудник' }),
   ];
   const context = { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
   const ticks = (block) => block.element.querySelectorAll('.sparkline-labels__tick').map((node) => node.textContent);
@@ -160,6 +162,7 @@ test('J-162 roles SHOULD be the four customer roles in order and list the top-3 
     at('2026-05-11', 2, 'Предприниматель'),
     at('2026-05-12', 5, 'Сотрудник'),
     at('2026-05-12', 5, null),
+    at('2026-06-02', 5, 'Сотрудник'),
   ];
   const { roles, weeks } = buildRoles({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
   assert.deepEqual(weeks, { from: '2026-04-27', to: '2026-05-31' });
@@ -181,6 +184,26 @@ test('J-162 roles SHOULD be the four customer roles in order and list the top-3 
     'нет оценок четырёх ролей — плиток нет');
 });
 
+test('roles SHOULD shift the weekly window in an unfinished month: last point — last date with ratings, as many weeks as a full month', () => {
+  const at = (date, role) => fact(date, 5, { role });
+  const rows = [at('2026-11-03', 'Бухгалтер'), at('2026-11-11', 'Предприниматель'), at('2026-10-20', 'Бухгалтер'), at('2026-10-08', 'Бухгалтер')];
+  const { weeks, weekWindow, roles, period } = buildRoles({ rows, month: '2026-11', reference: null, channel: 'АБМ' });
+  assert.deepEqual(roles[0].weekly.map(({ from }) => from), ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09'],
+    'ноябрь 2026 — 6 недель (26.10–06.12); последняя — неделя 11.11, остальные — октябрь; хвоста до 06.12 нет');
+  assert.deepEqual([weeks.from, weeks.to, weekWindow.count, weekWindow.shifted], ['2026-10-05', '2026-11-11', 6, true]);
+  assert.equal(roles[2].weekly[0].count, 1, 'октябрьские оценки попадают в окно');
+  assert.deepEqual(period, { preset: 'month', from: '2026-11-01', to: '2026-11-11', complete: false }, 'период для прогноза по темпу');
+  const complaint = (date) => fact(date, 2, { role: 'Бухгалтер', problem: 'Выписка' });
+  /* Выгрузка начинается в сентябре: окно 01.10–11.10 целиком в данных */
+  const equal = buildRoles({ rows: [...rows, at('2026-09-30', 'Сотрудник'), complaint('2026-11-05'), complaint('2026-11-06'), complaint('2026-10-04'), complaint('2026-10-20'), complaint('2026-10-25')],
+    month: '2026-11', reference: null, channel: 'АБМ' });
+  assert.deepEqual(equal.problemBase && [equal.problemBase.from, equal.problemBase.to], ['2026-10-01', '2026-10-11'], 'J-224: 01.11–11.11 → 01.10–11.10');
+  assert.deepEqual(equal.roles[2].problems, [{ name: 'Выписка', count: 2, delta: 1 }], 'жалобы — к тем же 11 дням октября, а не ко всему октябрю (было бы −1)');
+  const full = buildRoles({ rows: [at('2026-05-12', 'Бухгалтер'), at('2026-06-02', 'Бухгалтер')], month: '2026-05', reference: null, channel: 'АБМ' });
+  assert.deepEqual([full.roles[2].weekly.length, full.weeks.from, full.weekWindow.shifted, full.period.complete], [5, '2026-04-27', false, true],
+    'после месяца данные есть — его недели, как раньше');
+});
+
 test('roles SHOULD count the month ratings of roles outside the four tiles, top-3 by count', () => {
   const at = (date, role) => fact(date, 5, { role });
   const rows = [
@@ -195,4 +218,29 @@ test('roles SHOULD count the month ratings of roles outside the four tiles, top-
   assert.deepEqual(others.top, [{ role: 'Руководитель', count: 3 }, { role: 'Аудитор', count: 2 }, { role: 'Сотрудник', count: 2 }], 'три первые по числу, при равенстве — по алфавиту');
   assert.deepEqual(buildRoles({ rows: [at('2026-05-10', 'Бухгалтер')], month: '2026-05', reference: null, channel: 'АБМ' }).others, { total: 0, roles: 0, top: [] },
     'все оценки — у четырёх ролей: строки нет');
+});
+
+test('digest weeks SHOULD end at the week of the last data date in an unfinished month, with as many weeks as a full month', () => {
+  const finished = [fact('2026-05-31', 5)];
+  assert.deepEqual(digestWeeks('2026-05', finished), monthWeeks('2026-05'), 'месяц закончился — недели, покрывающие месяц');
+  const running = [fact('2026-11-09', 5)];
+  const full = monthWeeks('2026-11');
+  const weeks = digestWeeks('2026-11', running);
+  const count = (range) => (Date.parse(range.to) - Date.parse(range.from)) / 86400000 + 1;
+  assert.equal(weeks.to, '2026-11-15', 'последняя неделя — неделя 09.11, пустого хвоста нет');
+  assert.equal(count(weeks), count(full), 'столько же недель, сколько у полного месяца');
+  assert.ok(weeks.from < '2026-11-01', 'окно забирает последние недели октября');
+});
+
+test('digest trend SHOULD carry each month its own plan; an unfinished month gives a forecast period', () => {
+  const rows = [fact('2026-10-10', 5), fact('2026-11-05', 4)];
+  const reference = { plan: [
+    { channel: 'АБМ', segment: null, period_from: '2026-10-01', period_to: '2026-10-31', min: 4.7, max: 4.8 },
+    { channel: 'АБМ', segment: null, period_from: '2026-11-01', period_to: '2026-11-30', min: 4.75, max: 4.85 },
+  ] };
+  const digest = buildDigest({ rows, month: '2026-11', reference, channel: 'АБМ' });
+  const plans = Object.fromEntries(digest.trend.map(({ month, plan }) => [month, plan && [plan.min, plan.max]]));
+  assert.deepEqual(plans['2026-10'], [4.7, 4.8]);
+  assert.deepEqual(plans['2026-11'], [4.75, 4.85]);
+  assert.deepEqual(digest.period, { preset: 'month', from: '2026-11-01', to: '2026-11-05', complete: false });
 });

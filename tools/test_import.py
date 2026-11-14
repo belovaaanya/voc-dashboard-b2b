@@ -254,7 +254,7 @@ class ImportTest(unittest.TestCase):
             with self.assertRaises(converter.ConversionError):
                 converter.reject_unrepresentable(invalid)
 
-    def test_negative_incident_effect_is_zero_in_every_profile(self):
+    def test_negative_incident_effect_stays_negative_in_every_profile(self):
         self.workbook()
         self.add_event_sheets(incidents=[["Внешний", "2026-08-01", -0.5, "PRIVATE"],
                                         ["АБМ", "2026-08-01", 0.5, None]])
@@ -268,7 +268,18 @@ class ImportTest(unittest.TestCase):
                 manifest = json.loads((out / "manifest.json").read_text())
                 ref = next(f["name"] for f in manifest["files"] if f["role"] == "reference")
                 incidents = json.loads((out / ref).read_text())["incidents"]
-                self.assertCountEqual([incident["effect"] for incident in incidents], [0.0, 0.5])
+                # Отрицательный эффект — ошибка источника: сохраняется, экран пишет «доля некорректна в источнике»
+                self.assertCountEqual([incident["effect"] for incident in incidents], [-0.5, 0.5])
+
+    def test_negative_incident_effect_is_a_warning_not_an_error(self):
+        self.workbook()
+        extract = self.add_event_sheets(incidents=[["АБМ", "2026-08-01", -0.5, None]])
+        self.assertEqual(cd.check_incident_rows(extract), [], "отрицательный эффект строку не роняет")
+        self.assertIn("import-incident-invalid-effect", cd.import_warnings(extract))
+        positive = replace(extract, incidents=[replace(extract.incidents[0], effect=0.5)])
+        self.assertNotIn("import-incident-invalid-effect", cd.import_warnings(positive), "positive control")
+        broken = replace(extract, incidents=[replace(extract.incidents[0], effect=-150)])
+        self.assertTrue(cd.check_incident_rows(broken), "меньше −100 — невалиден, как больше 100")
 
     def test_event_sheets_are_optional(self):
         reference = converter.build_reference(self.workbook(), set())

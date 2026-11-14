@@ -83,3 +83,11 @@ test('summary card height is fixed by the shell; cause clamps at two lines, cont
   const detail = CSS.match(/\.summary-cause__detail \{[^}]*\}/)?.[0] ?? '';
   assert.match(detail, /text-overflow:\s*ellipsis/);
 });
+
+test('SUM-7 вертикаль: подпись и причина — группа по центру, вторая строка — у нижнего поля, тело на всю высоту', () => {
+  assert.match(CSS, /\.card--summary \.card__body\s*\{[^}]*flex:\s*1 1 auto/, 'тело на всю высоту под шапкой — есть из чего центрировать');
+  assert.match(CSS, /\.summary-cause__lead\s*\{[^}]*margin-block-start:\s*auto/, 'сверху — половина свободного места');
+  assert.match(CSS, /\.summary-cause__detail\s*\{[^}]*margin-block-start:\s*auto/, 'вторая строка — у нижнего поля');
+  assert.match(CSS, /\.summary-cause__name:not\(:has\(\+ \.summary-cause__detail\)\)\s*\{\s*margin-block-end:\s*auto/, 'без второй строки — по центру всей высоты');
+  assert.match(CSS, /\.summary-cause__name\s*\{[^}]*-webkit-line-clamp:\s*2/, 'причина — не длиннее двух строк');
+});

@@ -36,3 +36,16 @@ test('J-25 calculated incident puts working-day count in its tag, without repeat
     assert.match(text.window, /рабочи/);
   }
 });
+
+test('неделя 16–22.11: доля затронутых — шагом 10 %: 0 — «<10 %», пусто — не указана, вне 0–100 % — некорректна', async () => {
+  const { effectCaption } = await import('../site/js/blocks/insights.js');
+  assert.equal(effectCaption(0), 'Затронуто: <10\u00a0% пользователей');
+  assert.equal(effectCaption(null), 'Затронуто: доля не указана');
+  assert.equal(effectCaption(undefined), 'Затронуто: доля не указана');
+  assert.equal(effectCaption(0.004), 'Затронуто: <1\u00a0% пользователей', 'страховка: шагом 10 % не бывает');
+  assert.equal(effectCaption(-0.2), 'Затронуто: доля некорректна в источнике');
+  assert.equal(effectCaption(1.5), 'Затронуто: доля некорректна в источнике');
+  assert.equal(effectCaption(0.1), 'Затронуто: 10\u00a0% пользователей', 'positive control: обычная доля');
+  const text = eventText({ kind: 'incident', channel: 'АБМ', date: '2026-05-21', effect: 0 }, { state: { channel: 'АБМ' }, label: (_, key) => key });
+  assert.match(text.window, /В источнике доля шагом 10 %/, 'подсказка объясняет «<10 %»');
+});
