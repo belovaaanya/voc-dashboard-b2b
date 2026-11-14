@@ -253,3 +253,47 @@ test('segment trend: зона по ширине бейджа плана — не
   assert.match(sizer.textContent, /Выше плана/, 'та же надпись, что у бейджа в шапке — та же ширина');
   assert.equal(render(null).querySelector('.metric__trend-sizer'), null, 'без плана бейджа нет — зона по запасной ширине');
 });
+
+test('segment trend: общая шкала сегментов — по достаточным выборкам, размах не меньше 0,10, мало-выборочный прижат к краю', async () => {
+  const { sharedTrendDomain, clampToDomain, MIN_TREND_SPAN } = await import('../site/js/core/segment-trend.js');
+  const domain = sharedTrendDomain([
+    { values: [4.67, 4.69, 4.71], sufficient: true },
+    { values: [4.6, 4.75, 4.8], sufficient: true },
+    { values: [4.56, 4.86, 4.7], sufficient: false },
+  ]);
+  assert.deepEqual(domain, { min: 4.6, max: 4.8 }, 'КИБ с малой выборкой не растягивает шкалу');
+  assert.equal(MIN_TREND_SPAN, 0.1);
+  const flat = sharedTrendDomain([{ values: [4.70, 4.71], sufficient: true }]);
+  assert.ok(Math.abs(flat.max - flat.min - 0.1) < 1e-9 && Math.abs((flat.max + flat.min) / 2 - 4.705) < 1e-9, '0,01 — не обвал: размах 0,10 вокруг центра');
+  assert.deepEqual(sharedTrendDomain([{ values: [4.5, 4.9], sufficient: false }]), { min: 4.5, max: 4.9 }, 'достаточных нет — по всем');
+  assert.equal(sharedTrendDomain([{ values: [null, null], sufficient: true }]), null);
+  assert.deepEqual(clampToDomain([4.56, null, 4.86], domain), [4.6, null, 4.8], 'точки за краем прижаты, разрыв остаётся');
+
+  const { trendNode } = await import('../site/js/blocks/metric-card.js');
+  const { trendSteps } = await import('../site/js/core/segment-trend.js');
+  const steps = trendSteps({ from: '2026-11-01', to: '2026-11-30' });
+  const trend = trendNode([4.56, 4.7, 4.86], steps, 'month', { domain });
+  assert.deepEqual(trend.querySelectorAll('.sparkline-labels__value').map((node) => node.textContent), ['4,56', '4,86'], 'подписи — настоящие значения, не прижатые');
+});
+
+test('segment trend: карточки рисуют тренд на общей шкале — плоский ММБ не растянут на всю высоту рядом с крутым СБ', async () => {
+  const period = { from: '2026-11-01', to: '2026-11-30' };
+  const marks = { 'ММБ': [[5, 4], [5, 4], [5, 4, 4]], 'СБ': [[5, 5, 5], [4, 4], [3, 3, 3]] };
+  const months = ['2026-09-10', '2026-10-10', '2026-11-10'];
+  const all = Object.entries(marks).flatMap(([segment, byMonth]) => byMonth.flatMap((list, i) => ratingsWithMarks(list.flatMap((m) => Array(200).fill(m)), { segment, appeal_date: months[i] })));
+  const select = ({ filters, from }) => {
+    const rows = all.filter(({ segment }) => segment === filters.segment[0]);
+    return { rows: from ? rows : rows.filter(({ appeal_date: date }) => date >= period.from), previous: [] };
+  };
+  const ys = (index) => {
+    let content = null;
+    const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+    vocSegment(index)({ ...block }, { segments: ['ММБ', 'СБ'], state: { channel: 'АБМ', filters: {} }, period, label: (key, code) => code, select, setState() {} });
+    return content.querySelectorAll('.sparkline__marker').map((node) => parseFloat(node.style.getPropertyValue('--y')));
+  };
+  const flat = ys(0);
+  const steep = ys(1);
+  assert.equal(flat.length, 3);
+  assert.ok(Math.max(...flat) - Math.min(...flat) < 25, 'ММБ (4,50 → 4,33) на общей шкале с СБ (5,00 → 3,00) — почти плоский');
+  assert.ok(Math.max(...steep) - Math.min(...steep) > 95, 'СБ — во всю высоту');
+});
