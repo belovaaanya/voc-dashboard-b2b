@@ -69,11 +69,19 @@
 }
 
 /* Итог месяца: VOC с поправкой, линия полугода, оценки; колонка оценок — по содержимому: на 1200 число налезало на столбики */
+/*
+  Итог: число и оценки — по своему содержимому, линия полугода — остаток между ними с равными отступами 32 с обеих
+  сторон; поле линии вмещает крайние точки и подписи, ничего не выходит за колонку
+*/
 .digest-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
-  gap: var(--space-6);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-8);
   align-items: end;
+}
+
+.digest-summary > .digest-trend {
+  padding-inline: var(--space-2);
 }
 
 @media (max-width: 900px) {

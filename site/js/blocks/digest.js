@@ -66,11 +66,17 @@ export function digestMonthControl(context, onChange) {
 }
 
 /* Линия полугода — sparkline карточек: VOC с поправкой с первого месяца с оценками; подпись — первый и последний месяц */
-function trendNode(trend) {
+/*
+  Линия полугода итога — с коридором плана месяца, как график VOC главной: полоса плана за линией, линия и точки
+  красятся по зонам (выше — позитив, в коридоре — серая, ниже — негатив); подпись коридора — тихой строкой под линией
+*/
+function trendNode(trend, plan) {
   const points = trend.slice(filledFrom(trend.map(({ voc }) => voc)));
+  const band = plan ? { min: plan.min, max: plan.max } : null;
   const wrap = element('div', 'digest-trend');
-  wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, label: vocText, glow: true }),
-    element('span', 'digest-caption', [...new Set([points[0].month, points.at(-1).month])].map(monthShort).join(' — ')));
+  const span = [...new Set([points[0].month, points.at(-1).month])].map(monthShort).join(' — ');
+  wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, label: vocText, glow: true, band }),
+    element('span', 'digest-caption', plan ? `${span} · План ${formatVoc(plan.min)}–${formatVoc(plan.max)}` : span));
   return wrap;
 }
 
@@ -153,7 +159,7 @@ export function renderDigestSummary(block, context) {
     metaRowNode(element('span', 'metric__meta', `${plural(digest.count.value, ['оценка', 'оценки', 'оценок'])} за месяц`)));
   count.append(figure, barsNode(digest.count.months.map(({ month, count: value }) => ({ month, size: value, text: formatCount(value) })), ' digest-bars--count'));
 
-  content.append(main, trendNode(digest.trend), count);
+  content.append(main, trendNode(digest.trend, digest.voc.plan), count);
   /* База чисел — одна на страницу, как у «VOC ролей»: не повторяется в каждой карточке сегмента */
   /* План уже стоит под VOC итога — в базе его не повторяем */
   const { from, to } = digest.weeks;
