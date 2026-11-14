@@ -159,3 +159,28 @@ test('CONV-10 изменение к прошлому периоду: оценк�
   assert.equal(steps.feedback.growth, 'good');
   assert.ok(surveyConversion(current, []).every(({ change }) => change === null), 'без прошлого периода изменений нет');
 });
+
+test('CONV-11 незаконченный период: дельта оценок третьим серым и «?» с прогнозом, доли — прежнего цвета; целый месяц — как был', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { renderConversion } = await import('../site/js/blocks/conversion.js');
+  const render = (period) => {
+    let content;
+    const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
+    const slice = [rating({ mark: 5, appeal_date: '2026-11-03' }), rating({ mark: 2, has_feedback: true, appeal_date: '2026-11-05' })];
+    const previousSlice = Array.from({ length: 10 }, (_, index) => rating({ mark: index ? 5 : 1, has_feedback: false, appeal_date: '2026-10-10' }));
+    renderConversion(block, { slice, previousSlice, period, rows: slice });
+    const changes = [...content.querySelectorAll('.conversion__change')];
+    const tone = (node) => node.querySelector('.delta')?.attributes.class.split(' ').find((name) => name.startsWith('tone--'));
+    return { rated: changes[2], negative: changes[3], tone };
+  };
+  const unfinished = render({ preset: 'month', from: '2026-11-01', to: '2026-11-09', complete: false });
+  assert.equal(unfinished.tone(unfinished.rated), 'tone--faint', 'часть ноября против целого октября — не тревога');
+  const hint = unfinished.rated.querySelector('.metric__forecast');
+  assert.ok(hint, '«?» с прогнозом по темпу');
+  assert.match(hint.dataset.forecast, /к концу месяца будет ≈7 оценок \(−3 к октябрю\)/);
+  assert.equal(unfinished.tone(unfinished.negative), 'tone--negative', 'доли сравнимы и при неполном периоде — цвет по смыслу');
+  const whole = render({ preset: 'month', from: '2026-11-01', to: '2026-11-30', complete: true });
+  assert.equal(whole.tone(whole.rated), 'tone--negative', 'целый месяц: меньше оценок — красный, как был');
+  assert.equal(whole.rated.querySelector('.metric__forecast'), null);
+});

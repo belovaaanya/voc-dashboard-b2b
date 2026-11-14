@@ -61,6 +61,11 @@ test('placeCards: cards do not overlap each other or the line; no room — no ca
   assert.deepEqual(row.map(({ index }) => index), [0, 2, 3], 'вторая карточка легла бы на первую — её нет, событие остаётся точкой');
   assert.equal(row[0].rect.x, 0, 'карточка у края прижата внутрь');
   assert.equal(placeCards(candidates, { xs, width: 700, card, rows: [-50], limit: 2 }).length, 2);
+  /* Ширина — по тексту карточки: узкие соседи встают, широкая карточка у правого края прижата внутрь */
+  const sized = placeCards([{ index: 0, width: 60 }, { index: 2, width: 40 }, { index: 3, width: 200 }], { xs, width: 700, card, rows: [-50] });
+  assert.deepEqual(sized.map(({ index }) => index), [0, 2, 3]);
+  assert.deepEqual(sized.map(({ rect }) => rect.width), [60, 40, 200]);
+  assert.equal(sized[2].rect.x, 500);
   /* Внутри области: горизонтальная линия на высоте 100 закрывает средний ряд */
   const line = [{ x: 0, y: 100 }, { x: 700, y: 100 }];
   const inside = placeCards([{ index: 2 }], { xs, line, width: 700, height: 200, card });
