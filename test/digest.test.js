@@ -177,6 +177,7 @@ test('J-162 roles SHOULD be the four customer roles in order and list the top-3 
   assert.deepEqual(accountant.problems, [{ name: 'Выписка', count: 2, delta: 1 }, { name: 'Баннеры', count: 1, delta: 1 }, { name: 'Курс валют', count: 1, delta: 1 }],
     'только жалобы 1–4, по числу, три первые');
   assert.equal(roles[1].count, 0, 'роль без оценок остаётся на своём месте');
+  assert.equal(accountant.sufficient, false, 'D-25: 6 оценок — «Мало оценок», роль не задаёт общую шкалу плиток');
   const owner = roles[0];
   assert.equal(owner.countDelta, null, 'J-172: в апреле у роли оценок нет — дельты нет, а не «+всё»');
   assert.equal(owner.delta, null);
