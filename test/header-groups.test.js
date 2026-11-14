@@ -21,7 +21,7 @@ function render(overrides = {}, host = new FakeElement('div')) {
 
 test('J-26 header hides direction and domain while preserving both data dimensions', () => {
   const { host } = render();
-  assert.deepEqual(host.querySelectorAll('.filters__control').map((node) => node.dataset.dimension).filter(Boolean), ['segment', 'role', 'product', 'trigger', 'os']);
+  assert.deepEqual(host.querySelectorAll('.filters__control').map((node) => node.dataset.dimension).filter(Boolean), ['segment', 'role', 'trigger', 'os'], 'продукта в шапке нет: дублирует триггеры');
   assert.ok(channelDimensions(rows, 'АБМ', reference).some(({ key }) => key === 'domain'));
   assert.ok(DIMENSIONS.some(({ key }) => key === 'domain'));
   assert.equal(host.querySelector('#filter-cp-popover'), null);
@@ -135,10 +135,10 @@ test('«Ещё фильтры»: роли и ОС за одной кнопкой
   const { host } = render();
   const more = host.querySelector('[data-action="more-filters"]');
   assert.ok(more, 'positive control: кнопка есть');
-  assert.deepEqual(visible(host), ['segment', 'product', 'trigger'], 'на виду — сегмент, продукт, триггер');
+  assert.deepEqual(visible(host), ['segment', 'trigger'], 'на виду — сегмент и триггер');
   assert.equal(more.getAttribute('aria-expanded'), 'false');
   more.dispatch('click');
-  assert.deepEqual(visible(host), ['segment', 'role', 'product', 'trigger', 'os'], 'кнопка раскрывает роли и ОС');
+  assert.deepEqual(visible(host), ['segment', 'role', 'trigger', 'os'], 'кнопка раскрывает роли и ОС');
   assert.equal(more.getAttribute('aria-expanded'), 'true');
   assert.equal(more.getAttribute('aria-label'), 'Свернуть фильтры', 'раскрытая — кнопка-иконка с именем: подпись не помещалась рядом с «С кэшбеком»');
   assert.equal(more.textContent, '', 'без видимой подписи');

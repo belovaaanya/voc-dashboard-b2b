@@ -19,7 +19,8 @@ import { triggerChoices } from '../components/trigger-choices.js';
 import { filterPopover } from '../components/filter-popover.js';
 
 /* J-26: дирекции скрыты в шапке; полный набор измерений расчётов сохраняется. */
-const HEADER_DIMENSIONS = ['segment', 'role', 'product', 'trigger', 'os'];
+/* Продукт убран (решение пользователя 14.11): он дублирует триггеры — триггер и так сгруппирован по продуктам в своём списке */
+const HEADER_DIMENSIONS = ['segment', 'role', 'trigger', 'os'];
 /* Редкие фильтры — за кнопкой «Ещё фильтры»: на виду канал, период, сегмент, продукт и триггер. Выбранный редкий фильтр
    виден всегда — чипом, как остальные: активный срез не прячется */
 const MORE_DIMENSIONS = ['role', 'os'];
