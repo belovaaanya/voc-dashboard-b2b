@@ -7,10 +7,10 @@
 import { EMPTY } from '../shell/block.js';
 import { emptyValue } from '../components/empty-value.js';
 import { element, svgNode } from '../ui/dom.js';
-import { formatCount, formatDayRange, formatShare } from '../core/format.js';
+import { formatCount, formatDayRange, formatShare, plural } from '../core/format.js';
 import { isWholeMonth, surveyConversion } from '../core/conversion.js';
 import { ratingsForecast } from '../core/forecast.js';
-import { DELTA_SHAPES, GROWTH, countDeltaNode, deltaNode, forecastNode } from './metric-card.js';
+import { DELTA_SHAPES, GROWTH, deltaNode, forecastNode } from './metric-card.js';
 
 export const CONVERSION_TITLE = 'Конверсия опроса';
 
@@ -23,9 +23,12 @@ const THREAD = 0.03;
 const VIEW = { width: 500, height: 100 };
 /* Запас рамки над и под полосой в единицах VIEW: в нём размытые слои гаснут, а не срезаются краем рамки */
 export const HEADROOM = 160;
-/* Доли ширины колонок ступеней — те же, что `grid-template-columns` у `.conversion` (metrics.css): у неизвестных
-   ступеней только «—», «10 459» оценок шире; по ним же стоят центры полосы */
-const COLUMNS = [0.7, 0.9, 1.4, 1, 1];
+/*
+  Доли ширины колонок ступеней — те же, что `grid-template-columns` у `.conversion` (metrics.css); по ним же стоят
+  центры полосы. У неизвестных ступеней только «—» — узкие колонки; у остальных крупное значение с изменением в строку
+  («10 459 −76 % ↘» ≈118 px, «6,1 % −0,3 п. п. ↘» ≈120 px) — на 1280 (≈460 px содержимого) колонке нужно ≈121 px
+*/
+const COLUMNS = [0.45, 0.5, 1.2, 1.2, 1.2];
 /*
   Узкая карточка («Для аналитика», ≈280 px): ступени без данных (MAU и опрос — «—») не показываются, три колонки —
   `.conversion--compact` в metrics.css; иначе подписи «MAU · ОПРОС · ОЦЕНКИ» слипались, а дельты соседних ступеней
@@ -86,10 +89,10 @@ const GRADIENT_STOPS = 24;
 const CORE_FROM = 0.75;
 /*
   Прозрачность потока по длине — гладко, без изломов. Над MAU и опросом данных нет: поток там только проявляется
-  (без вертикального края у левой границы и у начала оценок), в полную силу — к колонке оценок (центр ≈0,46),
+  (без вертикального края у левой границы и у начала оценок), в полную силу — к колонке оценок (центр ≈0,34),
   к хвосту светлеет и истончается
 */
-const KEYS = [[0, 0], [0.3, 0.35], [0.5, 0.8], [0.62, 0.7], [0.85, 0.6], [1, 0.3]];
+const KEYS = [[0, 0], [0.2, 0.35], [0.36, 0.8], [0.55, 0.7], [0.85, 0.6], [1, 0.3]];
 /* Узкая карточка начинается с оценок: поток проявляется у левого края и в полную силу входит к центру их колонки */
 const COMPACT_KEYS = [[0, 0], [0.12, 0.8], [0.55, 0.65], [0.85, 0.6], [1, 0.3]];
 function streamOpacity(offset, keys) {
@@ -146,12 +149,13 @@ function beamNode(steps, compact) {
 }
 
 /*
-  Дельта к прошлому периоду под числом: у оценок — число, у 1–3 и «с ОС» — доля в п.п.; цвет — по смыслу роста.
-  Незаконченный месяц или квартал сравнивается с прошлым целиком (J-85): дельта оценок — третьим серым и «?» с прогнозом
-  по темпу, как у карточек метрик; доли сравнимы и при неполном периоде — их цвет прежний
+  Изменение к прошлому периоду — в строке крупного значения: у оценок — в процентах («−76 %», рост зелёный), у 1–3 и
+  «с ОС» — доля в п.п., цвет по смыслу роста. Незаконченный месяц или квартал сравнивается с прошлым целиком (J-85):
+  изменение оценок — третьим серым и «?» с прогнозом по темпу, как у карточек метрик; доли сравнимы и при неполном
+  периоде — их цвет прежний
 */
 function changeNode(change, count, period, compact) {
-  /* В узкой карточке дельта без стрелки: направление несут знак и цвет, словом — для screen reader; со стрелкой «−0,6 п. п.» шире колонки */
+  /* В узкой карточке изменение без стрелки: направление несут знак и цвет, словом — для screen reader */
   const arrow = !compact;
   const slot = element('span', 'conversion__change');
   if (!change) {
@@ -159,32 +163,43 @@ function changeNode(change, count, period, compact) {
     return slot;
   }
   if (change.kind === 'count') {
+    if (change.percent === null) return slot;
     const previous = count - change.value;
     const forecast = ratingsForecast(count, period, previous);
-    if (forecast) {
-      slot.append(...[countDeltaNode(count, previous, forecast, { arrow }), forecastNode(count, previous, period, { focusable: true })].filter(Boolean));
-      return slot;
-    }
+    const growth = forecast ? GROWTH.unfinished : GROWTH[change.growth];
+    const node = deltaNode(change.percent, { shape: DELTA_SHAPES.percent, growth, arrow });
+    slot.append(...[node, forecast && forecastNode(count, previous, period, { focusable: true })].filter(Boolean));
+    return slot;
   }
-  const node = deltaNode(change.value, { shape: change.kind === 'count' ? DELTA_SHAPES.count : DELTA_SHAPES.share, growth: GROWTH[change.growth], arrow });
+  const node = deltaNode(change.value, { shape: DELTA_SHAPES.share, growth: GROWTH[change.growth], arrow });
   if (node) slot.append(node);
   return slot;
 }
 
-/* Ступень: подпись капсом сверху, значение и доля снизу; полное название — в доступном имени и подсказке */
+/*
+  Ступень: подпись капсом сверху; ниже крупно главное значение и в той же строке изменение; под ними мелко серым —
+  второе значение. У оценок главное — число (второе «100 %»), у 1–3 и «с ОС» — доля от оценивших (второе — число).
+  Не помещаясь, изменение уходит под значение, а не наезжает на соседнюю ступень. Полное название — в доступном имени
+*/
 function stepNode({ key, label, short, count, share, change }, period, compact) {
   const item = element('li', `conversion__step conversion__step--${key}`);
   item.title = label;
   const caption = element('span', 'conversion__label', short);
   caption.setAttribute('aria-hidden', 'true');
   const name = element('span', 'visually-hidden', `${label}: `);
-  const value = count === null ? emptyValue('нет в выгрузке') : element('span', 'conversion__value', formatCount(count));
-  const part = element('span', 'conversion__share', share === null ? '' : formatShare(share));
-  if (share === null) part.setAttribute('aria-hidden', 'true');
-  /* Доля и под ней дельта — столбиком под числом: в строку «1,8 % −0,6 п. п.» соседних ступеней сливались на 1280–1600 */
-  const row = element('span', 'conversion__share-row');
-  row.append(part, changeNode(change, count, period, compact));
-  item.append(caption, name, value, row);
+  const line = element('span', 'conversion__line');
+  const small = element('span', 'conversion__share');
+  if (count === null) {
+    line.append(emptyValue('нет в выгрузке'));
+    small.setAttribute('aria-hidden', 'true');
+  } else if (key === 'rated') {
+    line.append(element('span', 'conversion__value', formatCount(count)), changeNode(change, count, period, compact));
+    small.textContent = share === null ? '' : formatShare(share);
+  } else {
+    line.append(share === null ? emptyValue() : element('span', 'conversion__value', formatShare(share)), changeNode(change, count, period, compact));
+    small.append(formatCount(count), element('span', 'visually-hidden', ` ${plural(count, ['оценка', 'оценки', 'оценок'])}`));
+  }
+  item.append(caption, name, line, small);
   return item;
 }
 
