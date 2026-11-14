@@ -166,7 +166,8 @@ function moreFiltersButton(hidden) {
   const button = element('button', 'filters__control filters__more');
   button.type = 'button';
   button.dataset.action = 'more-filters';
-  /* Раскрытый список — только стрелка вверх: открытые фильтры сами показывают раскрытие, а подпись
+  /* Шеврон горизонтальный: «›» — фильтры раскроются вправо, в раскрытом поворот на 180° — «‹», свернуть влево.
+     Раскрытый список — только стрелка: открытые фильтры сами показывают раскрытие, а подпись
      «Меньше фильтров» вместе с «С кэшбеком» не помещалась в строку на 1280 */
   const sync = () => {
     button.setAttribute('aria-expanded', String(moreOpen));
@@ -174,11 +175,11 @@ function moreFiltersButton(hidden) {
     if (moreOpen) {
       button.setAttribute('aria-label', 'Свернуть фильтры');
       button.title = 'Свернуть фильтры';
-      button.replaceChildren(icon('chevron-down', 'filters__more-icon'));
+      button.replaceChildren(icon('chevron-right', 'filters__more-icon'));
     } else {
       button.removeAttribute('aria-label');
       button.removeAttribute('title');
-      button.replaceChildren(element('span', 'filters__control-label', 'Ещё фильтры'), icon('chevron-down', 'filters__more-icon'));
+      button.replaceChildren(element('span', 'filters__control-label', 'Ещё фильтры'), icon('chevron-right', 'filters__more-icon'));
     }
     for (const node of hidden) node.hidden = !moreOpen;
   };
