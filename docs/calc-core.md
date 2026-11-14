@@ -17,6 +17,7 @@ DOM, загрузку данных и форматирование строк я
 | [`site/js/core/metrics.js`](../site/js/core/metrics.js) | VOC, количество оценок, низкие, распределение, группировка | `D-07`, `D-15` |
 | [`site/js/core/breakdown.js`](../site/js/core/breakdown.js) | неаддитивные разрезы, «Без разметки» | `D-08`, `D-09`, `D-11`, `D-12` |
 | [`site/js/core/impact.js`](../site/js/core/impact.js) | вклад антидрайвера в изменение VOC | `D-10` |
+| [`site/js/core/forecast.js`](../site/js/core/forecast.js) | прогноз числа оценок незаконченного месяца или квартала по темпу: оценки ÷ прошедшие дни × дни периода | `J-85` |
 | [`site/js/core/plan.js`](../site/js/core/plan.js) | плановый коридор: какая запись описывает срез и как читается бейдж | `D-04`, `D-22`, `D-42` |
 | [`site/js/core/timeseries.js`](../site/js/core/timeseries.js) | интервалы day/week/month/quarter и VOC временного ряда | `D-07`, `D-23` |
 | [`site/js/core/chart-geometry.js`](../site/js/core/chart-geometry.js) | чистая геометрия SVG: шкала, точки, линии и разрывы | `V-05`, `V-06`, `V-12` |
