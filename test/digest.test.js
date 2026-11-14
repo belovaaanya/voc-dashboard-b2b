@@ -193,6 +193,12 @@ test('roles SHOULD shift the weekly window in an unfinished month: last point �
   assert.deepEqual([weeks.from, weeks.to, weekWindow.count, weekWindow.shifted], ['2026-10-05', '2026-11-11', 6, true]);
   assert.equal(roles[2].weekly[0].count, 1, 'октябрьские оценки попадают в окно');
   assert.deepEqual(period, { preset: 'month', from: '2026-11-01', to: '2026-11-11', complete: false }, 'период для прогноза по темпу');
+  const complaint = (date) => fact(date, 2, { role: 'Бухгалтер', problem: 'Выписка' });
+  /* Выгрузка начинается в сентябре: окно 01.10–11.10 целиком в данных */
+  const equal = buildRoles({ rows: [...rows, at('2026-09-30', 'Сотрудник'), complaint('2026-11-05'), complaint('2026-11-06'), complaint('2026-10-04'), complaint('2026-10-20'), complaint('2026-10-25')],
+    month: '2026-11', reference: null, channel: 'АБМ' });
+  assert.deepEqual(equal.problemBase && [equal.problemBase.from, equal.problemBase.to], ['2026-10-01', '2026-10-11'], 'J-224: 01.11–11.11 → 01.10–11.10');
+  assert.deepEqual(equal.roles[2].problems, [{ name: 'Выписка', count: 2, delta: 1 }], 'жалобы — к тем же 11 дням октября, а не ко всему октябрю (было бы −1)');
   const full = buildRoles({ rows: [at('2026-05-12', 'Бухгалтер'), at('2026-06-02', 'Бухгалтер')], month: '2026-05', reference: null, channel: 'АБМ' });
   assert.deepEqual([full.roles[2].weekly.length, full.weeks.from, full.weekWindow.shifted, full.period.complete], [5, '2026-04-27', false, true],
     'после месяца данные есть — его недели, как раньше');

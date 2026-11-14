@@ -15,7 +15,7 @@ import { colourScale } from '../core/antidrivers.js';
 import { STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, monthsOf } from '../core/digest.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { MONTHS, formatBucket, formatCount, formatImpact, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
+import { MONTHS, formatBucket, formatCount, formatInterval, formatImpact, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
 import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
@@ -531,7 +531,8 @@ function roleLead(value, hasPrevious, options) {
 }
 
 /* Топ-3 проблем роли — таблицей: название, жалоб, дельта; числа — столбцами вправо (J-194) */
-function problemTable(problems) {
+/* Дельта жалоб — к равному числу дней прошлого месяца (J-224): окно сравнения — в подсказке заголовка колонки */
+function problemTable(problems, base) {
   if (!problems.length) return statusPanel('role-card__none', { title: 'Жалоб с проблемой нет', look: 'quiet' });
   const table = element('table', 'role-card__problems');
   table.append(element('caption', 'visually-hidden', 'Топ-3 проблем роли по числу жалоб'));
@@ -539,6 +540,7 @@ function problemTable(problems) {
   for (const [text, className] of [['Проблема', null], ['Жалоб', 'role-card__number'], ['Дельта', 'role-card__number']]) {
     const cell = element('th', className, text);
     cell.scope = 'col';
+    if (text === 'Дельта' && base) cell.title = `Изменение числа жалоб к ${formatInterval(base)}`;
     head.append(cell);
   }
   const thead = element('thead');
@@ -629,7 +631,7 @@ export const digestRole = (index) => (block, context) => {
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');
   /* Подписи «По неделям · план» над линией нет: шаг и план — в шапке страницы, план ещё и в подсказке линии */
-  side.append(roleTrend(role, data), problemTable(role.problems));
+  side.append(roleTrend(role, data), problemTable(role.problems, data.problemBase));
   content.append(lead, side);
   block.setContent(content);
 };
