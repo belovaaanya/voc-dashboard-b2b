@@ -135,12 +135,27 @@ test('CONV-9 рамка луча с запасом: дальнее свечен�
   /* Запас рамки в CSS — та же доля строки, что в viewBox: полоса в пикселях та же, что без запаса */
   const bandHeight = height - 2 * HEADROOM;
   assert.equal(Number(view.content.style.getPropertyValue('--beam-headroom')), HEADROOM / bandHeight);
-  assert.equal(Number(view.content.style.getPropertyValue('--beam-ratio')), Number(svg.getAttribute('viewBox').split(' ')[2]) / bandHeight);
   const css = cssOnly(readRepo('site/css/blocks/metrics.css')).replace(/\s+/g, ' ');
   const rule = (selector) => css.match(new RegExp(`${selector.replace(/[.:]/g, '\\$&')} \\{([^}]*)\\}`))[1];
   assert.match(rule('.conversion__beam'), /top: calc\(-100% \* var\(--beam-headroom\)\)/);
   assert.match(rule('.conversion__beam'), /height: calc\(100% \* \(1 \+ 2 \* var\(--beam-headroom\)\)\)/);
   assert.match(rule('.conversion__beam'), /pointer-events: none/, 'рамка шире карточки не перехватывает нажатия у заголовка и соседей');
   assert.match(rule('.conversion__beam'), /-webkit-mask-composite: source-in;.*mask-composite: intersect/, 'по высоте свечение гаснет у строки: заголовок карточки не задет');
-  assert.match(rule('.conversion::before'), /aspect-ratio: var\(--beam-ratio\)/, 'строку задаёт пропорция полосы, а не рамка с запасом');
+  /* На главной карточка в две колонки: пропорция полосы раздула бы строку луча и вытеснила числа — строка гибкая, по остатку высоты */
+  assert.match(rule('.conversion'), /grid-template-rows: auto minmax\(var\(--space-8\), 1fr\) auto auto/);
+  assert.doesNotMatch(css, /\.conversion::before/);
+});
+
+test('CONV-10 изменение к прошлому периоду: оценки — числом, 1–3 и «с ОС» — долей в п.п., смысл роста у каждой ступени', () => {
+  const previous = [...Array.from({ length: 8 }, () => rating({ mark: 5 })), rating({ mark: 2, has_feedback: true }), rating({ mark: 1, has_feedback: false })];
+  const current = [...Array.from({ length: 6 }, () => rating({ mark: 5 })), ...[2, 2, 3].map((mark) => rating({ mark, has_feedback: true }))];
+  const steps = Object.fromEntries(surveyConversion(current, previous).map((step) => [step.key, step.change]));
+  assert.equal(steps.mau, null);
+  assert.deepEqual(steps.rated, { kind: 'count', value: -1, growth: 'good' }, 'больше оценок — хорошо');
+  assert.equal(steps.negative.kind, 'share');
+  assert.ok(Math.abs(steps.negative.value - (300 / 9 - 20)) < 1e-9, 'доля 1–3: 33,3 % против 20 %');
+  assert.equal(steps.negative.growth, 'bad', 'рост доли 1–3 — плохо');
+  assert.ok(Math.abs(steps.feedback.value - (300 / 9 - 10)) < 1e-9);
+  assert.equal(steps.feedback.growth, 'good');
+  assert.ok(surveyConversion(current, []).every(({ change }) => change === null), 'без прошлого периода изменений нет');
 });

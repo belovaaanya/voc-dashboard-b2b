@@ -85,6 +85,10 @@
   --color-orange: #FF8A3D;
   --color-yellow: #F2C94C;
   --color-purple: #B18CFF;
+  /* «Конверсия опроса»: поток — одним холодным оттенком, не красным и не зелёным (заняты смыслом); ядро и луч — светлые */
+  --funnel-stream: #8C9BC8;
+  --funnel-core: #F4F6FB;
+  --funnel-beam: #FFFFFF;
   /* Палитра календаря J-20: мятный, жёлтый и оранжевый тегов и точек ленты */
   --calendar-mint: #85E294;
   --calendar-yellow: #DBED99;
@@ -505,6 +509,9 @@
   --color-orange: #A64808;
   --color-yellow: #8A6500;
   --color-purple: #6F45D6;
+  --funnel-stream: #9E9BF2;
+  --funnel-core: #FFFFFF;
+  --funnel-beam: #FFFFFF;
   /* J-69, J-71: в светлой теме мятный и жёлтый плотнее, текст мятного и оранжевого — темнее; аварию сдвигает к янтарному */
   --calendar-mint: #2FBF71;
   --calendar-mint-ink: #00704B;
