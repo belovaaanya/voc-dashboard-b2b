@@ -335,19 +335,26 @@
   --tone-rim: 40%;
   --tone-ring-end: 8%;
   --tone-glow: 40%;
-  /* J-89: угол карточки сегмента у кольца светится тоном плана — доли тона, а не новые цвета; сильное отклонение плотнее */
-  --plan-glow-shape: ellipse 60% 70% at 100% 0;
-  --plan-glow-rim-shape: ellipse 60% 80% at 100% 0;
-  --plan-glow-soft: 22%;
-  --plan-glow-strong: 40%;
+  /*
+    Стеклянная карточка по статусу плана (образец Nulox): свечение тона поднимается снизу, рамка тона ярче внизу и гаснет
+    к верху. Доли тона, а не новые цвета; сильное отклонение плотнее. До этого — свечение правого верхнего угла (J-89)
+  */
+  --plan-glow-shape: ellipse 150% 120% at 50% 100%;
+  --plan-glow-rim-shape: ellipse 130% 110% at 50% 110%;
+  --plan-glow-soft: 40%;
+  --plan-glow-strong: 58%;
   --plan-glow-rim-soft: 60%;
   --plan-glow-rim-strong: 90%;
   /* J-101: наведённая цветная карточка — тот же тон плотнее и шире, а не белая рамка */
   --plan-glow-hover: 56%;
   --plan-glow-rim-hover: 100%;
-  --plan-glow-shape-hover: ellipse 90% 110% at 100% 0;
-  /* В плане — нейтральная стеклянная текстура: мягкий светлый градиент поверх поверхности (белый 5 %, не цвет тона) */
-  --plan-wash-neutral: linear-gradient(160deg, rgba(255, 255, 255, 0.05), transparent 55%);
+  --plan-glow-shape-hover: ellipse 170% 140% at 50% 100%;
+  /* В плане — нейтральное «молочное» стекло: светлая дымка снизу поверх поверхности, без цвета тона */
+  --plan-wash-neutral: linear-gradient(to top, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015) 70%);
+  /* Непрозрачная заливка маски — задаёт форму (кольцо рамки), а не цвет */
+  --mask-fill: linear-gradient(#000 0 0);
+  /* Блик стекла по верхней кромке рамки: светлая полоса гаснет к середине карточки */
+  --glass-sheen: linear-gradient(to bottom, rgba(255, 255, 255, 0.22), transparent 45%);
   /* Pill тона (J-15, Figma 3204:2734): прозрачный центр, тон к краю; радиусы — доли ширины и высоты, градиент — в indicators.css */
   --tone-pill-rx: 87%;
   --tone-pill-ry: 181%;
@@ -573,7 +580,12 @@
   --shadow-inset: inset 0 1px 2px rgba(17, 24, 39, 0.08);
   --control-surface: linear-gradient(178deg, rgba(236, 238, 241, 0.9) 37%, rgba(229, 231, 235, 0.9) 80%);
 
-  --plan-wash-neutral: linear-gradient(160deg, rgba(22, 23, 26, 0.03), transparent 55%);
+  --plan-wash-neutral: linear-gradient(to top, rgba(22, 23, 26, 0.035), transparent 70%);
+  /* Светлая тема отложена (переделывается): тон — прежней плотности, на светлой карточке стекло тёмной темы
+     заливало бы её розовым и зелёным; блик — едва заметной тёмной кромкой */
+  --plan-glow-soft: 22%;
+  --plan-glow-strong: 40%;
+  --glass-sheen: linear-gradient(to bottom, rgba(22, 23, 26, 0.06), transparent 45%);
   /* J-71: нейтральные и пустые плитки — почти белые: серая заливка на белой карточке грязнит */
   --heat-cell-rim: rgba(22, 23, 26, 0.1);
   --heat-cell-surface: linear-gradient(251deg, #FFFFFF 58%, #F8F9FA);

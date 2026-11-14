@@ -161,6 +161,14 @@ export function badgeNode(value, plan) {
   return node;
 }
 
+/** Стекло по статусу плана (J-67) — атрибут карточки, стили в metrics.css; без плана или данных атрибута нет (D-04). */
+export function setPlanGlow(block, glow) {
+  const card = block.element;
+  if (!card?.dataset) return;
+  if (glow) card.dataset.planGlow = glow;
+  else delete card.dataset.planGlow;
+}
+
 /* J-67: сила отклонения — словом, а не только плотностью свечения (D-26) */
 const STRONG_CAPTION = {
   [GLOW_BELOW_STRONG]: 'Сильно ниже плана',

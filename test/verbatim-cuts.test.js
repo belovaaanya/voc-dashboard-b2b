@@ -9,7 +9,7 @@ import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
 const { createBlock } = await import('../site/js/shell/block.js');
-const { renderVerbatimCards, shareTrend, keepPagePosition, heatRank, clampNameWidth, NAME_WIDTH_MIN, NAME_WIDTH_MAX, VERSION_LEGEND, EXPERTISE_QUOTE } = await import('../site/js/blocks/verbatim-cards.js');
+const { renderVerbatimCards, shareTrend, keepPagePosition, heatRank, heatLevel, clampNameWidth, NAME_WIDTH_MIN, NAME_WIDTH_MAX, VERSION_LEGEND, EXPERTISE_QUOTE } = await import('../site/js/blocks/verbatim-cards.js');
 const { delta } = await import('../site/js/components/delta.js');
 const { buildProblemCards, buildVerbatimRows, PROBLEM_CUTS } = await import('../site/js/core/verbatim.js');
 
@@ -704,4 +704,16 @@ test('подсветка шагов — по квантилям: выброс н
   assert.equal(heatRank([4, 4, 1, 9])(4), 0.5, 'равные — средним рангом');
   assert.equal(heatRank([5])(5), 1, 'одно значение — во всю силу');
   assert.equal(heatRank([])(3), null);
+});
+
+test('уровень подсветки — смесь ранга и значения: верх тоже различим (19 > 10 > 5), низ — не пропадает', () => {
+  const values = [1, 1, 2, 2, 3, 4, 5, 5, 6, 7, 8, 9, 10, 10, 12, 13, 14, 19];
+  const level = heatLevel(values);
+  const rank = heatRank(values);
+  assert.ok(rank(10) > 0.6 && rank(19) - rank(10) < 0.3, 'positive control: по одному рангу верх сжат');
+  assert.ok(level(19) - level(10) > 0.15, 'максимум заметно ярче 10');
+  assert.ok(level(10) - level(5) > 0.15, '10 заметно ярче 5');
+  assert.ok(level(1) > 0 && level(1) < 0.2, 'наименьшее — слабо, но не ноль');
+  assert.equal(level(19), 1);
+  assert.equal(level(0), null, 'ноль — без тона');
 });
