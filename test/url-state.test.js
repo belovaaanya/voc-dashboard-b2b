@@ -90,10 +90,8 @@ test('INS-1 calendar-impossible focus SHOULD be rejected before it reaches local
 test('R-11 a block period SHOULD need both bounds and ignore unknown blocks', () => {
   assert.deepEqual(readState('?dynamics-from=2026-01-01').local, {});
   assert.deepEqual(readState('?insights-from=2026-01-01&insights-to=2026-01-31').local, {});
-  /* J-105: у группы «Прямая речь» свой период */
-  assert.deepEqual(readState('?verbatim-from=2026-01-01&verbatim-to=2026-01-31').local, {
-    verbatim: { preset: null, from: '2026-01-01', to: '2026-01-31' },
-  });
+  /* Своего периода у «Обратной связи» нет (неделя 16–22.11, был J-105): старые verbatim-* игнорируются */
+  assert.deepEqual(readState('?verbatim-from=2026-01-01&verbatim-to=2026-01-31').local, {});
   /* J-40: у антидрайверов нет своего периода — их старые параметры игнорируются */
   assert.deepEqual(readState('?antidrivers-from=2026-01-01&antidrivers-to=2026-01-31').local, {});
   assert.deepEqual(readState('?dynamics-from=2026-01-01&dynamics-to=2026-01-31').local, {

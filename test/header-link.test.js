@@ -20,8 +20,8 @@ function header(comparedTo, slim = false) {
   return host;
 }
 
-test('ссылка на срез — в меню на каждой странице, в шапке её нет', () => {
-  for (const page of ['voc', 'analyst', 'roles', 'digest', 'feedback']) {
+test('ссылка на срез — в меню на каждой странице со срезом (у дайджеста среза нет), в шапке её нет', () => {
+  for (const page of ['voc', 'analyst', 'roles', 'feedback']) {
     const nav = new FakeElement('nav');
     renderSideNav(nav, { manifest, source: 'data', rowsInSlice: 2, page });
     const link = nav.querySelector('[data-action="copy-link"]');

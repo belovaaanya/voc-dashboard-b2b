@@ -528,6 +528,21 @@
   display: contents;
 }
 
+/* Оценки ролей вне плиток — тихая подпись внизу страницы на всю ширину */
+.page-view[data-page='roles'] > .column > .card--roles-other {
+  grid-column: 1 / -1;
+}
+
+.card--roles-other[hidden] {
+  display: none;
+}
+
+.roles-others {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+}
+
 /* Подзаголовок страницы — подпись, а не подпись оси: --type-caption (аудит 13.11) */
 .roles-caption {
   margin: 0;
