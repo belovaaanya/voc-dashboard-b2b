@@ -202,3 +202,23 @@ test('segment trend: три шага периода справа от числа
   assert.match(css, /@container \(width < 56px\)\s*\{[^}]*sparkline-labels__axis[^}]*sparkline-labels__value--start/, 'в узкой карточке — линия и последнее значение');
   assert.match(css, /@container \(width < 24px\)\s*\{[^}]*sparkline-labels\s*\{\s*visibility:\s*hidden/, 'совсем узко — тренда нет, строка не растёт');
 });
+
+test('segment trend: цвет — направление первой и последней точки, не план; ореол, вертикаль последней точки, пунктир плана', async () => {
+  const { trendNode } = await import('../site/js/blocks/metric-card.js');
+  const { trendDirection, trendSteps } = await import('../site/js/core/segment-trend.js');
+  assert.equal(trendDirection([4.9, 4.95, 4.8]), 'down', 'последняя ниже первой — вниз, даже если в середине рост');
+  assert.equal(trendDirection([4.7, null, 4.8]), 'up');
+  assert.equal(trendDirection([4.8, 4.6, 4.804]), 'flat', 'меньше 0,01 после округления — без изменений');
+  assert.equal(trendDirection([null, 4.8, null]), null);
+  const steps = trendSteps({ from: '2026-11-01', to: '2026-11-30' });
+  const tone = (node) => classes(node.querySelector('.sparkline')).find((name) => name.startsWith('tone--'));
+  assert.equal(tone(trendNode([4.9, 4.8, 4.7], steps, 'month', { direction: 'down' })), 'tone--negative');
+  assert.equal(tone(trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up' })), 'tone--positive');
+  assert.equal(tone(trendNode([4.8, 4.9, 4.8], steps, 'month', { direction: 'flat' })), 'tone--neutral');
+  const trend = trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up', level: 4.75 });
+  assert.equal(trend.querySelectorAll('.sparkline__line--glow').length, 1, 'ореол — размытая копия линии');
+  assert.ok(trend.querySelector('.sparkline__area'), 'заливка под линией остаётся');
+  assert.ok(trend.querySelector('.sparkline__rule'), 'вертикаль от последней точки');
+  assert.ok(trend.querySelector('.sparkline__level'), 'граница плана внутри шкалы — пунктиром');
+  assert.equal(trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up', level: 4.5 }).querySelector('.sparkline__level'), null, 'вне шкалы — без пунктира');
+});

@@ -18,7 +18,7 @@ import { voc, vocDelta } from '../core/metrics.js';
 import { withFilter } from '../state/url-state.js';
 import { planFor, planGlow } from '../core/plan.js';
 import { badgeNode, countGroupNode, leadNode, metaRowNode, pairNode, sufficiencyNode, trendNode, valueRowNode } from './metric-card.js';
-import { trendStep, trendSteps, trendValues } from '../core/segment-trend.js';
+import { trendDirection, trendStep, trendSteps, trendValues } from '../core/segment-trend.js';
 
 const SEGMENT = 'segment';
 
@@ -90,7 +90,9 @@ function render(block, context, index) {
   /* Мини-тренд VOC — справа от числа и дельты: три шага периода, последний — выбранный; подписи у крайних точек */
   const steps = trendSteps(context.period);
   const history = steps.length ? select({ filters: withFilter(state.filters, SEGMENT, [code]), from: steps[0].from, to: steps.at(-1).to }).rows : [];
-  const trend = steps.length ? trendNode(trendValues(history, steps), steps, trendStep(context.period)) : null;
+  const values = steps.length ? trendValues(history, steps) : [];
+  /* Пунктир уровня — нижняя граница плана: под ней сегмент «Ниже плана»; вне шкалы ряда не рисуется */
+  const trend = steps.length ? trendNode(values, steps, trendStep(context.period), { direction: trendDirection(values), level: plan?.min ?? null }) : null;
   appendAll(toggle, valueRowNode(pairNode(formatVoc(voc(rows)), leadNode(delta)), trend), metaRowNode(countGroupNode(rows.length, previous?.length), warning));
   /* aria-label кнопки заменяет её текст: пометку выборки screen reader иначе не услышит */
   if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.dataset.threshold.toLowerCase()}`);

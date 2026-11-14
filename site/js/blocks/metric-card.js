@@ -103,7 +103,7 @@ const TREND_STEP = { month: 'по месяцам', quarter: 'по квартал
  * три подписи в остаток строки не помещаются. В узкой карточке подписи гаснут (metrics.css). Все шаги и значения —
  * в подсказке и доступном имени. Шаг без оценок — разрыв; меньше двух точек с оценками — тренда нет.
  */
-export function trendNode(values, steps, step) {
+export function trendNode(values, steps, step, { direction = null, level = null } = {}) {
   if (values.filter((value) => value !== null).length < 2) return null;
   const trend = element('span', 'metric__trend');
   const caption = `VOC ${TREND_STEP[step] ?? ''}: ${steps.map(({ label }, index) => `${label} ${values[index] === null ? 'нет оценок' : formatVoc(values[index])}`).join(', ')}`;
@@ -111,8 +111,9 @@ export function trendNode(values, steps, step) {
   trend.setAttribute('role', 'img');
   trend.setAttribute('aria-label', caption);
   const end = (index) => index === 0 || index === steps.length - 1;
+  /* Цвет — направление динамики, а не статус плана: бейдж и тренд могут расходиться (ниже плана, но растёт — зелёный) */
   trend.append(sparkline(values, {
-    tone: 'neutral', wide: true, fill: true,
+    tone: GROWTH.good[direction] ?? 'neutral', wide: true, fill: true, halo: true, endRule: true, level,
     label: (value, index) => (end(index) ? formatVoc(value) : null),
     axis: steps.map(({ label }, index) => (end(index) ? label : '')),
   }));

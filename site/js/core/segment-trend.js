@@ -6,7 +6,8 @@
  */
 
 import { addDays, isoDate, parseIso, weekdayOf } from './dates.js';
-import { voc } from './metrics.js';
+import { trendOf, voc } from './metrics.js';
+import { roundDelta } from './round.js';
 
 /** Точек тренда: подписи значений над каждой помещаются в карточке сегмента на 1280–1600. */
 export const TREND_POINTS = 3;
@@ -57,4 +58,14 @@ export function trendSteps(period, count = TREND_POINTS) {
 /** VOC сегмента по шагам: `null` — в шаге нет оценок (разрыв линии, без подписи). */
 export function trendValues(rows, steps) {
   return steps.map(({ from, to }) => voc(rows.filter(({ appeal_date: date }) => date >= from && date <= to)));
+}
+
+/**
+ * Направление тренда — по первой и последней точке с оценками (не по плану): последняя ниже — `down`, выше — `up`,
+ * изменение меньше 0,01 после округления, как у дельты VOC (D-22), — `flat`. Меньше двух точек — null.
+ */
+export function trendDirection(values) {
+  const shown = values.filter((value) => value !== null);
+  if (shown.length < 2) return null;
+  return trendOf(roundDelta(shown.at(-1) - shown[0]));
 }
