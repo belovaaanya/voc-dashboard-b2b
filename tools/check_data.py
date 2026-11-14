@@ -699,7 +699,7 @@ def check_event_sample(extract: Extract) -> list[str]:
     problems = []
     if not any(row.channel == ANCHOR_CHANNEL and (rollout_users(row.users) or 0) >= 10000 for row in extract.rollouts):
         problems.append(f"в rollouts нет раскатки {ANCHOR_CHANNEL} на 10000 пользователей и больше")
-    if not any(row.channel == ANCHOR_CHANNEL and incident_effect(row.effect) for row in extract.incidents):
+    if not any(row.channel == ANCHOR_CHANNEL and (incident_effect(row.effect) or 0) > 0 for row in extract.incidents):
         problems.append(f"в incidents нет аварии {ANCHOR_CHANNEL} с эффектом")
     for sheet, rows in (("rollouts", extract.rollouts), ("incidents", extract.incidents)):
         if not any(row.channel is None for row in rows):
@@ -841,6 +841,9 @@ def run(extract: Extract, checks: list[tuple[str, object]], *, safe_report=False
 def import_warnings(extract: Extract, *, local=False) -> list[str]:
     """Коды предупреждений импорта; в профиле `--local` они не роняют сборку."""
     codes = list(extract.import_warnings)
+    # Отрицательный эффект аварии — ошибка источника: сохраняется, сборку не роняет, но о нём сказано
+    if any((incident_effect(row.effect) or 0) < 0 for row in extract.incidents):
+        codes.append("import-incident-invalid-effect")
     if local:
         for code, check in (("import-extra-segment", lambda e: any(r.segment not in SEGMENTS + ["", NO_SEGMENT] for r in e.ratings)),
                             ("import-extra-os", check_device_os), ("import-unmapped", check_dictionary_join)):
