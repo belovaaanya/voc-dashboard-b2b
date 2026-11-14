@@ -14,7 +14,6 @@ import { delta } from '../components/delta.js';
 import { valueDelta } from '../components/value-delta.js';
 import { EMPTY_MARK, emptyValue } from '../components/empty-value.js';
 import { sparkline } from '../components/sparkline.js';
-import { buildTimeSeries, SCALE_OPTIONS, sparklineScale } from '../core/timeseries.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { statusDot } from '../components/status-dot.js';
 import { element } from '../ui/dom.js';
@@ -95,31 +94,30 @@ export function pairNode(valueText, lead, modifier, { wrap = false } = {}) {
   return valueDelta(valueNode(valueText, modifier), lead, { className: 'metric__pair', wrap });
 }
 
-/* Шаг мини-тренда словом — для подсказки: «по дням», «по неделям» */
-const TREND_STEP = { day: 'по дням', week: 'по неделям', month: 'по месяцам', quarter: 'по кварталам' };
+/* Шаг мини-тренда словом — для подсказки и доступного имени */
+const TREND_STEP = { month: 'по месяцам', quarter: 'по кварталам', week: 'по неделям' };
 
 /**
- * Мини-тренд VOC сегмента (решение пользователя, отменяет J-107): VOC по шагам выбранного периода — шаг по длине
- * периода, не больше 16 точек (`sparklineScale`, D-52): месяц — дни, квартал — недели. Нейтральный, без осей;
- * меньше двух шагов с оценками — тренда нет. Справа в строке значения, на всё свободное место.
+ * Мини-тренд VOC сегмента: три точки по шагу периода (`core/segment-trend.js`), над точкой — VOC, под линией —
+ * шаг коротко («сен · окт · ноя»). Шаг без оценок — разрыв без подписи; меньше двух точек с оценками — тренда нет.
  */
-export function trendNode(rows, period) {
-  if (!period?.from || !period?.to) return null;
-  const scale = sparklineScale(period);
-  const values = buildTimeSeries(rows, period, scale).map(({ voc: value }) => value);
+export function trendNode(values, steps, step) {
   if (values.filter((value) => value !== null).length < 2) return null;
   const trend = element('span', 'metric__trend');
-  trend.title = `VOC ${TREND_STEP[scale] ?? SCALE_OPTIONS.find(({ value }) => value === scale)?.label ?? ''} за период`;
-  trend.append(sparkline(values, { tone: 'neutral' }));
+  const caption = `VOC ${TREND_STEP[step] ?? ''}: ${steps.map(({ label }, index) => `${label} ${values[index] === null ? 'нет оценок' : formatVoc(values[index])}`).join(', ')}`;
+  trend.title = caption;
+  trend.setAttribute('role', 'img');
+  trend.setAttribute('aria-label', caption);
+  trend.append(sparkline(values, { tone: 'neutral', wide: true, fill: true, label: formatVoc, axis: steps.map(({ label }) => label) }));
   return trend;
 }
 
-/** Число с дельтой и мини-тренд справа — одна строка значения карточки сегмента. */
-export function valueRowNode(pair, trend) {
-  if (!trend) return pair;
-  const row = element('div', 'metric__value-row');
-  row.append(pair, trend);
-  return row;
+/** Число с дельтой, подпись и под ними мини-тренд во всю ширину — тело карточки сегмента. */
+export function trendLayoutNode(pair, caption, trend) {
+  if (!trend) return [pair, caption];
+  const layout = element('div', 'metric__trend-layout');
+  layout.append(pair, caption, trend);
+  return [layout];
 }
 
 /** J-65: одна строка подписи под числом — объём, коридор, пометка выборки; пустые части пропускаются. */

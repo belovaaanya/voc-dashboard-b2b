@@ -168,21 +168,28 @@ test('J-65 прочерк и разделитель — с запасным cont
   }
 });
 
-/* Мини-тренд VOC сегмента вернулся по решению пользователя (отменяет J-107): справа в строке значения */
-test('segment trend: VOC по шагам периода справа от числа; меньше двух шагов с оценками — без тренда', async () => {
+/* Мини-тренд VOC сегмента: три шага периода, VOC над точкой, шаг коротко под линией; шаг без оценок — разрыв */
+test('segment trend: три шага периода с подписями значений и шагов; без данных — разрыв; меньше двух точек — без тренда', async () => {
   const { trendNode } = await import('../site/js/blocks/metric-card.js');
-  const period = { from: '2026-05-01', to: '2026-05-31' };
-  const days = ['2026-05-04', '2026-05-12', '2026-05-20'].flatMap((appeal_date, index) => ratingsWithMarks([5, index + 2], { appeal_date }));
-  const trend = trendNode(days, period);
-  assert.ok(trend && classes(trend).includes('metric__trend'));
-  assert.match(trend.title, /по неделям/, 'месяц — шаг неделя: дней больше 16 точек, D-52');
-  assert.equal(trendNode(ratingsWithMarks([5, 4], { appeal_date: '2026-05-04' }), period), null, 'одна точка — не тренд');
-  assert.equal(trendNode(days, null), null);
+  const { trendSteps, trendValues } = await import('../site/js/core/segment-trend.js');
+  const period = { from: '2026-11-01', to: '2026-11-30' };
+  const steps = trendSteps(period);
+  assert.deepEqual(steps.map(({ label }) => label), ['сен', 'окт', 'ноя'], 'месяц — три месяца по времени слева направо');
+  assert.deepEqual(trendSteps({ from: '2026-10-01', to: '2026-12-31' }).map(({ label }) => label), ['Q2', 'Q3', 'Q4']);
+  assert.deepEqual(trendSteps({ from: '2026-11-03', to: '2026-11-13' }).map(({ label }) => label), ['26.10', '02.11', '09.11'], 'произвольный период — недели с понедельника');
+  const rows = [...ratingsWithMarks([5, 4], { appeal_date: '2026-09-10' }), ...ratingsWithMarks([5], { appeal_date: '2026-11-04' })];
+  const values = trendValues(rows, steps);
+  assert.deepEqual(values, [4.5, null, 5], 'октябрь без оценок — разрыв');
+  const trend = trendNode(values, steps, 'month');
+  assert.ok(classes(trend).includes('metric__trend'));
+  assert.match(trend.getAttribute('aria-label'), /по месяцам: сен 4,50, окт нет оценок, ноя 5,00/);
+  assert.equal(trendNode([null, null, 5], steps, 'month'), null, 'одна точка — не тренд');
 
   let content = null;
   const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
-  vocSegment(0)(block, { segments: ['ММБ'], state: { filters: {} }, period, label: (key, code) => code, select: () => ({ rows: days, previous: [] }), setState() {} });
-  const [row] = content.children;
-  assert.ok(classes(row).includes('metric__value-row'));
-  assert.deepEqual([...row.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__trend'], 'число с дельтой слева, тренд справа');
+  const select = ({ from }) => ({ rows: from ? rows : rows.filter(({ appeal_date: date }) => date >= period.from), previous: [] });
+  vocSegment(0)(block, { segments: ['ММБ'], state: { filters: {} }, period, label: (key, code) => code, select, setState() {} });
+  const [layout] = content.children;
+  assert.ok(classes(layout).includes('metric__trend-layout'));
+  assert.deepEqual([...layout.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__caption', 'metric__trend'], 'число с дельтой, подпись, под ними тренд');
 });

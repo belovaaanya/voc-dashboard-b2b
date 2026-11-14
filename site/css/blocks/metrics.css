@@ -35,25 +35,46 @@
 }
 
 /* Строка значения сегмента: число с дельтой слева, мини-тренд справа на всё оставшееся место */
-.metric__value-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+/*
+  Тело сегмента с мини-трендом: число с дельтой, подпись, под ними тренд во всю ширину карточки. Справа от числа
+  места нет (поле числа держит ширину под весь диапазон 1,00–5,00): трём подписям значений нужно ≈75 px, остаётся 0–45
+*/
+.metric__trend-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-2);
   min-width: 0;
 }
 
-/* Тренд берёт остаток строки: линия масштабируется в него целиком по ширине, высота — по пропорции линии */
+/* Тренд: подписи значений над точками, линия 28 px, шаги под ней — 60 px во всю ширину */
 .metric__trend {
   display: flex;
-  flex: 1 1 0;
-  justify-content: flex-end;
+  width: 100%;
   min-width: 0;
-  max-width: calc(var(--space-10) * 3);
+  height: calc(var(--space-10) + var(--space-5));
+  margin-block-start: var(--space-1);
 }
 
-.metric__trend > svg {
+.metric__trend > .sparkline-labels {
+  flex: 1 1 auto;
   width: 100%;
-  height: auto;
+  padding-block-start: var(--space-3);
+}
+
+/* Линия берёт остаток высоты, а не высоту из пропорции viewBox; ряд шагов не сжимается */
+.metric__trend .sparkline-labels__plot {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+}
+
+.metric__trend .sparkline--fill {
+  min-height: 0;
+}
+
+.metric__trend .sparkline-labels__axis {
+  flex: none;
+  margin-block-start: var(--space-1);
 }
 
 .metric__lead--empty,
