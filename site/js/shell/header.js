@@ -274,6 +274,7 @@ export function renderHeader(host, context) {
     onFiltersReset,
     slim = false,
     month = null,
+    pageTitle = null,
   } = context;
 
   let shell = shells.get(host);
@@ -313,10 +314,22 @@ export function renderHeader(host, context) {
   barAfter.push(themeToggle());
 
   const headAfter = [];
+  /*
+    Заголовок страницы (неделя 16–22.11) — h1 в начале строки под фильтрами: «Главная» и «Для аналитика» выглядят
+    одинаково, без него не видно, где ты. `visible: false` — страница, чья первая карточка уже называет её (дайджест,
+    роли, «Обратная связь»): h1 только для screen reader, без повтора на экране
+  */
+  const meta = element('div', 'shell-head__meta');
+  if (pageTitle) {
+    const title = element('h1', pageTitle.visible ? 'shell-head__title' : 'visually-hidden', pageTitle.text);
+    meta.append(title);
+  }
   /* J-65: база дельт всех карточек метрик — одной строкой под фильтрами, а не под каждой дельтой (было J-37) */
   if (comparedTo && !slim && !month) {
-    const meta = element('div', 'shell-head__meta');
     meta.append(element('span', 'shell-head__compared', bindShortWords(`Изменения в карточках метрик — к ${formatDayRange(comparedTo.from, comparedTo.to)}`)));
+  }
+  if (meta.childNodes.length) {
+    if (!meta.querySelector('.shell-head__title, .shell-head__compared')) meta.classList.add('shell-head__meta--hidden');
     headAfter.push(meta);
   }
 
