@@ -192,8 +192,10 @@ test('segment trend: три шага периода справа от числа
   assert.ok(classes(content).includes('metric--with-trend'), 'тренд — своей зоной справа под бейджем');
   assert.deepEqual([...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__caption', 'metric__trend'], 'число с дельтой и объём слева, тренд — отдельной колонкой');
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
-  assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1 \/ -1/, 'тренд — от верха до низа тела карточки');
+  assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1 \/ 3/, 'тренд — от бейджа до строки объёма');
   assert.match(css, /\.metric--with-trend\s*\{[^}]*grid-template-columns:\s*max-content minmax\(0, 1fr\)/, 'колонка числа — по его ширине, тренду — остаток');
+  assert.match(css, /\.metric--with-trend > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'дельта под числом: ширина — тренду');
+  assert.match(css, /\.metric--with-trend > \.metric__caption\s*\{[^}]*grid-column:\s*1 \/ -1/, '«N оценок» — во всю ширину у нижнего края');
 
   const full = trendNode([4.5, 4.7, 5], steps, 'month');
   const labels = full.querySelectorAll('.sparkline-labels__value').map((node) => node.textContent);

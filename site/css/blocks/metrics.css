@@ -35,25 +35,30 @@
 }
 
 /*
-  Сегмент с мини-трендом (рисунок пользователя): число с дельтой и «N оценок» — слева у нижнего края, как были;
-  тренд — своей зоной справа, от бейджа в шапке до нижнего поля карточки, по правому краю бейджа. Колонка числа —
-  по его ширине, тренду — остаток; карточка прежней высоты (176 px)
+  Сегмент с мини-трендом (рисунок пользователя): тренд — своей зоной справа, от бейджа в шапке вниз, по правому краю
+  бейджа. Ширину зоне даёт левая колонка по ширине числа: дельта — под числом, «N оценок» — строкой во всю ширину
+  карточки у нижнего края (она шире числа и иначе ограничивала бы зону). Карточка прежней высоты (176 px)
 */
 .metric--with-trend {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   grid-template-rows: 1fr auto auto;
   align-items: end;
-  column-gap: var(--space-2);
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
 }
 
+/* Число и под ним дельта: дельта справа от числа отнимала у тренда ≈60 px */
 .metric--with-trend > .metric__pair {
   grid-column: 1;
   grid-row: 2;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
 }
 
 .metric--with-trend > .metric__caption {
-  grid-column: 1;
+  grid-column: 1 / -1;
   grid-row: 3;
 }
 
@@ -61,7 +66,7 @@
 .metric--with-trend > .metric__trend {
   display: flex;
   grid-column: 2;
-  grid-row: 1 / -1;
+  grid-row: 1 / 3;
   align-self: stretch;
   min-width: 0;
   container-type: inline-size;
