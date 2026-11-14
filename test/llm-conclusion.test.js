@@ -17,14 +17,16 @@ const { anomalyForLlm, isConclusion } = await import('../site/js/core/conclusion
 
 const CLIENT_TEXT = 'CLIENT-COMMENT-SENTINEL';
 const AGENT_TEXT = 'AGENT-COMMENT-SENTINEL';
-const ANSWER = { antidriver: { name: 'ММБ', why: 'Наибольший ущерб VOC за период' }, driver: { name: 'СБ', why: 'Вклад в рост VOC' }, summary: 'VOC снизился из-за ММБ' };
+/* VOC снизился: заполнен только список антидрайверов, модель называет одну причину из него */
+const ANSWER = { antidriver: { name: 'ММБ', why: 'Наибольший ущерб VOC за период' }, driver: null, summary: 'VOC снизился из-за ММБ' };
 
 function history(previousMark = 3) {
   const days = ['2026-04-20', '2026-04-21', '2026-04-22', '2026-04-23', '2026-04-24',
     '2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30', '2026-05-01', '2026-05-04'];
-  return days.flatMap(date => ['ММБ', 'СБ'].map(segment => rating({ appeal_date: date, segment, operations: [segment],
+  /* По 40 оценок на сегмент в день: порог кандидата вывода — 30 оценок (MIN_CANDIDATE_RATINGS) */
+  return days.flatMap(date => ['ММБ', 'СБ'].flatMap(segment => Array.from({ length: 40 }, () => rating({ appeal_date: date, segment, operations: [segment],
     client_comment: CLIENT_TEXT, result_client_comment: CLIENT_TEXT, oslk_expertise_name: CLIENT_TEXT,
-    mark: date === '2026-05-04' ? (segment === 'ММБ' ? 1 : 5) : segment === 'СБ' ? previousMark : 5 })));
+    mark: date === '2026-05-04' ? (segment === 'ММБ' ? 1 : 5) : segment === 'СБ' ? previousMark : 5 }))));
 }
 
 function context(rows, { from = '2026-05-04', to = '2026-05-04', filters = {}, reference = {}, llm, previous = rows.filter(row => row.appeal_date === '2026-05-01') } = {}) {
@@ -37,7 +39,8 @@ function context(rows, { from = '2026-05-04', to = '2026-05-04', filters = {}, r
 
 function blockStub() {
   const result = { states: [] };
-  result.block = { setHead(head) { result.head = head; }, setState(state) { result.states.push(state); result.content = undefined; },
+  result.element = { dataset: {}, querySelector: () => null };
+  result.block = { element: result.element, setHead(head) { result.head = head; }, setState(state) { result.states.push(state); result.content = undefined; },
     setContent(content) { result.content = content; } };
   return result;
 }
@@ -66,10 +69,10 @@ test('LLM-1 payload SHOULD carry aggregates and labels only — never client or 
   assert.deepEqual(Object.keys(payload), ['channel', 'period', 'filters', 'voc', 'anomalies', 'antidrivers', 'drivers']);
   assert.deepEqual(payload.period, { from: '2026-05-04', to: '2026-05-04' });
   assert.equal(payload.antidrivers[0].name, 'ММБ');
-  assert.equal(payload.antidrivers[0].ratings, 1);
+  assert.equal(payload.antidrivers[0].type, 'Триггер', 'у кандидата — тип');
+  assert.equal(payload.antidrivers[0].ratings, 40);
   assert.ok(payload.antidrivers[0].damage < 0);
-  assert.equal(payload.drivers[0].name, 'СБ');
-  assert.ok(payload.drivers[0].contribution > 0);
+  assert.deepEqual(payload.drivers, [], 'VOC снизился — список драйверов пуст: одна причина по направлению');
   assert.ok(payload.anomalies.length >= 1);
   assert.ok(payload.anomalies.every(item => !('comment' in item) && !('importance' in item)));
 });
@@ -88,9 +91,8 @@ test('J-10 LLM input omits ignored causes and retains aggregate VOC and number o
   const payload = buildConclusionPayload(ctx);
   assert.doesNotMatch(JSON.stringify(payload), /Не дозвонились/);
   assert.equal(payload.voc.current, 3);
-  assert.equal(payload.voc.ratings, 2);
+  assert.equal(payload.voc.ratings, 80);
   assert.ok(payload.antidrivers.some(item => item.name === 'ММБ'), 'other factors remain');
-  assert.ok(payload.drivers.some(item => item.name === 'СБ'), 'other drivers remain');
 });
 
 test('J-10 LLM anomalies and factors also exclude cause codes labelled «Не дозвонились»', () => {
@@ -164,26 +166,16 @@ test('LLM-3 client SHOULD treat a missing server (Pages 404), a network error an
   await assert.rejects(createLlmClient(impl).fetchConclusion({}), /llm-schema/);
 });
 
-test('LLM-4 block SHOULD render the LLM answer with AI marker, 45° arrows and two tones', () => {
+test('LLM-4 block SHOULD render the one LLM cause with AI marker, its explanation and the direction tone', () => {
   const result = blockStub();
   renderConclusion(result.block, context(history(), { llm: stubClient({ cached: ANSWER }) }));
-  const rows = [...result.content.children].filter(child => child.getAttribute('role') === 'group');
   assert.equal(result.head.ai, true);
-  assert.deepEqual(rows.map(row => row.getAttribute('aria-label')), ['Ключевой антидрайвер', 'Ключевой драйвер']);
-  assert.deepEqual(rows.map(row => row.getAttribute('class')), ['summary-row hover-row tone--negative', 'summary-row hover-row tone--positive']);
-  assert.equal(rows[0].textContent, 'Ключевой антидрайвер: ММБ — Наибольший ущерб VOC за период');
-  assert.equal(rows[0].querySelector('.summary-row__factors').textContent, 'ММБ');
-  assert.deepEqual(rows.map(row => [...row.querySelector('.summary-row__icon').children[0].children].map(path => path.getAttribute('d'))),
-    [['M4.5 4.5 11.5 11.5', 'M11.5 6v5.5H6'], ['M4.5 11.5 11.5 4.5', 'M6 4.5h5.5V10']]);
+  assert.equal(result.content.querySelector('.summary-cause__name').textContent, 'ММБ');
+  assert.match(result.content.querySelector('.summary-cause__lead').textContent, /^VOC снизился — антидрайвер · Триггер$/);
+  assert.equal(result.content.querySelector('.summary-cause__detail').textContent, 'Наибольший ущерб VOC за период');
+  assert.equal(result.element.dataset.conclusionTone, 'negative');
   assert.doesNotMatch(result.content.textContent, /VOC снизился из-за ММБ/, 'summary не выводится: одна причина без прокрутки (J-07)');
   assert.doesNotMatch(result.content.textContent, new RegExp(LLM_FALLBACK_NOTE));
-});
-
-test('LLM-4 block SHOULD hide the driver row when the model returns null', () => {
-  const result = blockStub();
-  renderConclusion(result.block, context(history(5), { llm: stubClient({ cached: { ...ANSWER, driver: null } }) }));
-  const labels = [...result.content.children].map(child => child.getAttribute('aria-label')).filter(Boolean);
-  assert.deepEqual(labels, ['Ключевой антидрайвер']);
 });
 
 test('LLM-5 block SHOULD keep a shaped skeleton while loading, then show the answer', async () => {
@@ -194,14 +186,15 @@ test('LLM-5 block SHOULD keep a shaped skeleton while loading, then show the ans
   resolve(ANSWER);
   await tick();
   assert.equal(result.head.ai, true);
-  assert.match(result.content.textContent, /Ключевой антидрайвер: ММБ/);
+  assert.equal(result.content.querySelector('.summary-cause__name').textContent, 'ММБ');
 });
 
 test('LLM-5 block SHOULD fall back to the computed conclusion with a note on error or unavailability', async () => {
   const failed = blockStub();
   renderConclusion(failed.block, context(history(), { llm: stubClient({ fetchConclusion: () => Promise.reject(new Error('llm-502')) }) }));
   await tick();
-  assert.match(failed.content.textContent, /Антидрайвер: ММБ/);
+  assert.match(failed.content.textContent, /антидрайвер · Триггер/);
+  assert.equal(failed.content.querySelector('.summary-cause__name').textContent, 'ММБ');
   assert.equal(failed.head.note.textContent, LLM_FALLBACK_LABEL);
   assert.equal(failed.head.note.title, LLM_FALLBACK_NOTE, 'источник — в шапке с подсказкой (J-07)');
   assert.doesNotMatch(failed.content.textContent, new RegExp(LLM_FALLBACK_NOTE));
@@ -209,7 +202,7 @@ test('LLM-5 block SHOULD fall back to the computed conclusion with a note on err
   const offline = blockStub();
   renderConclusion(offline.block, context(history(), { llm: stubClient({ availability: false, fetchConclusion: () => assert.fail('no request') }) }));
   assert.deepEqual(offline.states, []);
-  assert.match(offline.content.textContent, /Антидрайвер: ММБ/);
+  assert.equal(offline.content.querySelector('.summary-cause__name').textContent, 'ММБ');
   assert.equal(offline.head.note.title, LLM_FALLBACK_NOTE);
 });
 
@@ -227,7 +220,7 @@ test('LLM-5 a render with another payload SHOULD abort and ignore the earlier re
   assert.equal(result.content, undefined);
   pending[1].done(ANSWER);
   await tick();
-  assert.match(result.content.textContent, /Ключевой антидрайвер: ММБ/);
+  assert.equal(result.content.querySelector('.summary-cause__name').textContent, 'ММБ');
   assert.doesNotMatch(result.content.textContent, /СТАРЫЙ/);
 });
 
@@ -247,7 +240,7 @@ test('LLM-5 renders with the same payload SHOULD share one request and one POST'
   assert.equal(posts()[0].signal.aborted, false);
   release();
   await tick();
-  assert.match(result.content.textContent, /Ключевой антидрайвер: ММБ/);
+  assert.equal(result.content.querySelector('.summary-cause__name').textContent, 'ММБ');
   renderConclusion(result.block, context(history(), { llm }));
   assert.equal(posts().length, 1);
   // Positive control: другой payload — новый запрос.
@@ -302,52 +295,53 @@ test('LLM-6 client timeout SHOULD outlast the server budget and abort a hung POS
 
 
 test('J-12 improving imperfect factor is never an antidriver in the LLM payload', () => {
-  const current = [rating({appeal_date:'2026-05-04',mark:4,operations:['A']})];
-  const previous = [rating({mark:3,operations:['A']})];
-  const payload = buildConclusionPayload(context(current,{previous}));
-  assert.deepEqual(payload.antidrivers,[]);
-  assert.equal(payload.drivers[0].name,'A');
-  assert.equal(payload.drivers[0].contribution,1);
-  assert.ok(isConclusion({antidriver:null,driver:{name:'A',why:'Улучшение оценки'},summary:''},payload));
+  const current = Array.from({ length: 40 }, () => rating({ appeal_date: '2026-05-04', mark: 4, operations: ['A'] }));
+  const previous = Array.from({ length: 40 }, () => rating({ mark: 3, operations: ['A'] }));
+  const other = (appeal_date) => Array.from({ length: 40 }, () => rating({ appeal_date, mark: 5, operations: ['B'] }));
+  const payload = buildConclusionPayload(context([...current, ...other('2026-05-04')], { previous: [...previous, ...other('2026-05-01')] }));
+  assert.deepEqual(payload.antidrivers, []);
+  assert.equal(payload.drivers[0].name, 'A');
+  assert.ok(payload.drivers[0].contribution > 0);
+  assert.ok(isConclusion({ antidriver: null, driver: { name: 'A', why: 'Улучшение оценки' }, summary: '' }, payload));
 });
 test('J-12 LLM guard rejects invented, reversed and duplicate directions', () => {
-  const payload={antidrivers:[{name:'B'}],drivers:[{name:'A'}]};
-  const factor=name=>({name,why:'Тест'});
-  assert.ok(isConclusion({antidriver:factor('B'),driver:factor('A'),summary:''},payload));
-  for(const answer of [
-    {antidriver:factor('B'),driver:factor('B'),summary:''},
-    {antidriver:factor('A'),driver:factor('B'),summary:''},
-    {antidriver:factor('C'),driver:factor('A'),summary:''},
-    {antidriver:null,driver:factor('A'),summary:''},
-  ]) assert.equal(isConclusion(answer,payload),false);
-  const duplicated={...ANSWER,driver:{...ANSWER.driver,name:ANSWER.antidriver.name}};
-  const result=blockStub();
-  renderConclusion(result.block,context(history(),{llm:stubClient({cached:duplicated})}));
-  assert.equal(result.head.ai,false);
-  assert.match(result.content.textContent,/Антидрайвер: ММБ/);
+  const factor = name => ({ name, why: 'Тест' });
+  const down = { antidrivers: [{ name: 'B' }], drivers: [] };
+  assert.ok(isConclusion({ antidriver: factor('B'), driver: null, summary: '' }, down));
+  for (const answer of [
+    { antidriver: factor('B'), driver: factor('B'), summary: '' },
+    { antidriver: null, driver: factor('B'), summary: '' },
+    { antidriver: factor('C'), driver: null, summary: '' },
+    { antidriver: factor('B'), driver: factor('A'), summary: '' },
+  ]) assert.equal(isConclusion(answer, down), false);
+  const invented = { ...ANSWER, antidriver: { name: 'Нет в пуле', why: 'выдумано' } };
+  const result = blockStub();
+  renderConclusion(result.block, context(history(), { llm: stubClient({ cached: invented }) }));
+  assert.equal(result.head.ai, false, 'ответ не из пула — расчётный вывод');
+  assert.equal(result.content.querySelector('.summary-cause__name').textContent, 'ММБ');
 });
 test('J-12 LLM can render a driver alone, and needs no request without comparison', () => {
-  const rows=[rating({appeal_date:'2026-05-04',mark:4,operations:['A']})];
-  const previous=[rating({mark:3,operations:['A']})];
-  const answer={antidriver:null,driver:{name:'A',why:'Рост средней оценки'},summary:''};
-  const result=blockStub();
-  renderConclusion(result.block,context(rows,{previous,llm:stubClient({cached:answer})}));
-  assert.equal(result.head.ai,true);
-  assert.deepEqual([...result.content.children].map(node=>node.getAttribute('aria-label')),['Ключевой драйвер']);
-  const unavailable=blockStub();
-  renderConclusion(unavailable.block,context(rows,{previous:[],llm:stubClient({fetchConclusion:()=>assert.fail('no comparison request')})}));
-  assert.match(unavailable.content.textContent,/Нет данных предыдущего периода/);
+  const rows = Array.from({ length: 40 }, () => rating({ appeal_date: '2026-05-04', mark: 4, operations: ['A'] }));
+  const other = (appeal_date) => Array.from({ length: 40 }, () => rating({ appeal_date, mark: 5, operations: ['B'] }));
+  const previous = [...Array.from({ length: 40 }, () => rating({ mark: 3, operations: ['A'] })), ...other('2026-05-01')];
+  const answer = { antidriver: null, driver: { name: 'A', why: 'Рост средней оценки' }, summary: '' };
+  const result = blockStub();
+  renderConclusion(result.block, context([...rows, ...other('2026-05-04')], { previous, llm: stubClient({ cached: answer }) }));
+  assert.equal(result.head.ai, true);
+  assert.match(result.content.querySelector('.summary-cause__lead').textContent, /^VOC вырос — драйвер/);
+  assert.equal(result.element.dataset.conclusionTone, 'positive');
+  const unavailable = blockStub();
+  renderConclusion(unavailable.block, context(rows, { previous: [], llm: stubClient({ fetchConclusion: () => assert.fail('no comparison request') }) }));
+  assert.match(unavailable.content.textContent, /Нет данных предыдущего периода/);
 });
 
-test('J-12 unlabelled factor metadata uses its displayed label', () => {
-  const current=[rating({appeal_date:'2026-05-04',mark:1,operations:[]})];
-  const previous=[rating({mark:5,operations:[]})];
-  const ctx=context(current,{previous});
-  ctx.label=(_dimension,key)=>key==='Без разметки'?'Не размечено':key;
-  const payload=buildConclusionPayload(ctx);
-  assert.equal(payload.antidrivers[0].name,'Не размечено');
-  assert.equal(payload.antidrivers[0].ratings,1);
-  assert.equal(payload.antidrivers[0].voc,1);
+test('J-12 «Без разметки» is not a cause even under its displayed label', () => {
+  const current = Array.from({ length: 40 }, () => rating({ appeal_date: '2026-05-04', mark: 1, operations: [] }));
+  const previous = Array.from({ length: 40 }, () => rating({ mark: 5, operations: [] }));
+  const ctx = context(current, { previous });
+  ctx.label = (_dimension, key) => key === 'Без разметки' ? 'Не размечено' : key;
+  const payload = buildConclusionPayload(ctx);
+  assert.equal(payload.antidrivers.some(item => item.name === 'Не размечено'), false);
 });
 
 test('J-180 shared in-flight request SHOULD survive one caller aborting and stop only when every caller aborts', async () => {

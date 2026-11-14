@@ -31,8 +31,8 @@ ITEM_FIELDS = {
     "anomalies": {"date": TEXT, "direction": TEXT, "tone": TEXT, "subject": TEXT, "severity": TEXT,
                   "metric": TEXT, "dimension": TEXT, "item": TEXT, "value": NUMBER, "delta": NUMBER,
                   "streak": NUMBER, "dayVoc": NUMBER, "ratings": NUMBER, "planStatus": TEXT},
-    "antidrivers": {"name": TEXT, "damage": NUMBER, "contribution": NUMBER, "voc": NUMBER, "ratings": NUMBER},
-    "drivers": {"name": TEXT, "contribution": NUMBER, "voc": NUMBER, "previousVoc": NUMBER},
+    "antidrivers": {"name": TEXT, "type": TEXT, "damage": NUMBER, "contribution": NUMBER, "voc": NUMBER, "ratings": NUMBER},
+    "drivers": {"name": TEXT, "type": TEXT, "contribution": NUMBER, "voc": NUMBER, "previousVoc": NUMBER},
 }
 PAYLOAD_KEYS = {"channel", "period", *ITEM_FIELDS}
 LIST_LIMITS = {"filters": 20, "anomalies": 50, "antidrivers": 20, "drivers": 20}
