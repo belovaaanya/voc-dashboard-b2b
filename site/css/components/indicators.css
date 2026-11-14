@@ -221,11 +221,11 @@
   светлым концом шкалы аварий (J-25), поэтому тон — холодный бирюзовый между фиолетовым «Нового среза» и зелёным:
   в тёплой шкале аварий и снижений VOC такого нет
 */
-.insights .tone--data-loss { --tone: color-mix(in oklab, var(--color-purple), var(--color-positive)); }
+.tone--data-loss { --tone: color-mix(in oklab, var(--color-purple), var(--color-positive)); }
 /* Инцидент — свой цвет иконки между красным снижения и фиолетовым нового среза: тип читается и без подписи */
-.insights .tone--incident { --tone: color-mix(in oklab, var(--color-negative), var(--color-purple)); }
+.tone--incident { --tone: color-mix(in oklab, var(--color-negative), var(--color-purple)); }
 /* В светлой теме бирюзовый текстом на белом тусклее 4,5:1 — текст тега тёмный, тон несёт заливка и точка (D-28) */
-:root[data-theme='light'] .insights .tone--data-loss { --tone-ink: var(--color-text-strong); }
+:root[data-theme='light'] .tone--data-loss { --tone-ink: var(--color-text-strong); }
 /*
   Выбранная строка календаря — плашка канала: текст тега её цветом, заливка тона остаётся. Правило сильнее светлых
   переопределений тонов выше (`:root` в селекторе и место после них), иначе на тёмной плашке тег был бы тёмным

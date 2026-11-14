@@ -12,6 +12,7 @@ import { eventDetail, sameDetailEvent } from '../state/detail-event.js';
 import {
   ANOMALY_EVENT,
   DATA_LOSS_EVENT,
+  EVENT_LANES,
   INCIDENT_EVENT,
   NEW_SLICE_EVENT,
   NEW_SLICE_MIN_DAILY,
@@ -89,10 +90,7 @@ export function kindsOf(context) {
   инцидента, фиолетовый нового среза, оранжевый аварии, зелёный релиза, серый раскатки. Цвет тега строки (план,
   тяжесть аварии) остаётся своим: иконка говорит «что это», тег — «насколько»
 */
-const KIND_ICON = {
-  [ANOMALY_EVENT]: 'negative', [DATA_LOSS_EVENT]: 'data-loss', [SUSTAINED_EVENT]: 'incident', [NEW_SLICE_EVENT]: 'purple',
-  [INCIDENT_EVENT]: 'orange', [RELEASE_EVENT]: 'positive', [ROLLOUT_EVENT]: 'neutral',
-};
+const KIND_ICON = Object.fromEntries(EVENT_LANES.map(({ kind, tone }) => [kind, tone]));
 
 /** Подпись типа: у раскатки — с каналом («Раскатка НИБ»), остальные — как в `KINDS`. */
 export function kindLabel({ label, channelLabel }, channel) {
