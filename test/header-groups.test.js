@@ -124,8 +124,11 @@ test('J-61 the period SHOULD be its own header group, apart from the slice filte
   assert.equal(groups[1].querySelector('.filters__control--period'), null);
   assert.equal(groups[1].children[0].attributes.class, 'filters__item', 'фильтры начинаются с контрола, без точки-разделителя');
   const shortcuts = groups[0].querySelectorAll('.control-popover__preset');
-  assert.deepEqual(shortcuts.map((node) => node.textContent), ['Q2’26', 'Q1’26', 'Май', 'Апрель']);
-  assert.equal(shortcuts[3].getAttribute('aria-label'), 'Прошлый месяц: апрель 2026');
+  assert.deepEqual(shortcuts.map((node) => node.textContent),
+    ['7 дней', '30 дней', 'Прошлая неделя', 'Май', 'Апрель', 'Март', 'Q2’26 · по 31.05', 'Q1’26', 'Q4’25']);
+  assert.equal(shortcuts[4].getAttribute('aria-label'), 'Прошлый месяц: апрель 2026');
+  assert.deepEqual(groups[0].querySelectorAll('.control-popover__preset-row').map((row) => row.getAttribute('aria-label')), ['Быстро', 'Месяцы', 'Кварталы']);
+  assert.ok(shortcuts.filter((node) => node.disabled).every((node) => node.title.endsWith('нет данных в выгрузке')), 'недоступный период — с причиной');
 });
 
 test('«Ещё фильтры»: роли и ОС за одной кнопкой, раскрываются в той же строке; выбранный редкий фильтр виден всегда', () => {
