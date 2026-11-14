@@ -116,7 +116,7 @@ export function trendNode(values, steps, step, { direction = null, tone = null, 
   trend.setAttribute('role', 'img');
   trend.setAttribute('aria-label', caption);
   const end = (index) => index === 0 || index === steps.length - 1;
-  /* Цвет — `trendTone`: статус плана, в плане и без плана — направление; без `tone` — направление */
+  /* Цвет — `trendTone`: направление, мало оценок — серый; без `tone` — направление */
   trend.append(sparkline(values, {
     tone: tone ?? GROWTH.good[direction] ?? 'neutral', wide: true, fill: true, halo: true, endRule: true, level,
     label: (value, index) => (end(index) ? formatVoc(value) : null),
@@ -162,15 +162,12 @@ export function badgeNode(value, plan) {
 }
 
 /**
- * Цвет мини-тренда сегмента (решение пользователя, уточняет J-282): мало оценок — серый, как и нейтральная карточка;
- * «Ниже плана» — красный, «Выше плана» — зелёный всегда; в плане и без плана на период — направление динамики
- * (вверх зелёный, вниз красный, меньше 0,01 — серый). Линия, заливка и вертикаль последней точки — одного тона.
+ * Цвет мини-тренда сегмента (решение пользователя): только направление динамики — вверх зелёный, вниз красный,
+ * меньше 0,01 — серый; план показывают бейдж и свечение. Мало оценок — серый, как и карточка без свечения.
+ * Линия, заливка и вертикаль последней точки — одного тона.
  */
-export function trendTone(value, plan, ratings, direction) {
+export function trendTone(ratings, direction) {
   if (!sampleSufficiency(ratings).sufficient) return 'neutral';
-  const status = planStatus(value, plan);
-  if (status === BELOW_PLAN) return 'negative';
-  if (status === ABOVE_PLAN) return 'positive';
   return GROWTH.good[direction] ?? 'neutral';
 }
 

@@ -86,8 +86,8 @@ function render(block, context, index) {
   const history = steps.length ? select({ filters: withFilter(state.filters, SEGMENT, [code]), from: steps[0].from, to: steps.at(-1).to }).rows : [];
   const values = steps.length ? trendValues(history, steps) : [];
   /* Пунктир уровня — нижняя граница плана: под ней сегмент «Ниже плана»; вне шкалы ряда не рисуется */
-  /* Цвет тренда — статус плана, в плане и без плана — направление, мало оценок — серый (`trendTone`) */
-  const tone = trendTone(voc(rows), plan, rows, trendDirection(values));
+  /* Цвет тренда — направление динамики, мало оценок — серый (`trendTone`): план показывают бейдж и свечение */
+  const tone = trendTone(rows, trendDirection(values));
   const trend = steps.length ? trendNode(values, steps, trendStep(context.period), { tone, level: plan?.min ?? null }) : null;
   appendAll(toggle, valueRowNode(pairNode(formatVoc(voc(rows)), leadNode(delta)), trend), metaRowNode(countGroupNode(rows.length, previous?.length, context.period), forecast, warning));
   /* aria-label кнопки заменяет её текст: прогноз и пометку выборки screen reader иначе не услышит */
