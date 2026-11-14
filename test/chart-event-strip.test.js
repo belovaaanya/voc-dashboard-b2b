@@ -36,20 +36,42 @@ test('eventLanes: a week bucket counts a multi-day event once; days outside the 
   assert.deepEqual(eventLanes([series], []), []);
 });
 
-test('majorEvents: only accidents, critical drops and incidents in the chart, the biggest first', async () => {
-  const { majorEvents, eventWeight } = await import('../site/js/core/calendar.js');
+test('majorEvents: order by contribution to the channel VOC; under 30 ratings — no card', async () => {
+  const { majorEvents, eventImpact } = await import('../site/js/core/calendar.js');
   const buckets = days('2026-05-01', 10);
+  /* Канал: 100 оценок в день по 5 баллов; в день аварии 03.05 половина — тройки (VOC дня 4,0, остальных дней 5,0) */
+  let code = 0;
+  const rows = buckets.flatMap(({ from: day }) => Array.from({ length: 100 }, (_, index) => ({
+    appeal_date: day, voc_ccode: `c${(code += 1)}`, mark: day === '2026-05-03' && index < 50 ? 3 : 5,
+  })));
+  /* Серия по дням: оценки разреза и отклонение вниз (у снижения — к средней окна, у инцидента — к нижней границе плана) */
+  const series = (dates, ratings, gap, voc = 4) => dates.map((date) => ({ date, ratings, gap, voc }));
   const events = [
     { kind: 'incident', date: '2026-05-03', effect: 0.12 },
-    { kind: 'anomaly', date: '2026-05-05', delta: -0.3 },
-    { kind: 'sustained-incident', date: '2026-05-08', planGap: 0.25 },
+    { kind: 'anomaly', date: '2026-05-05', seriesByDay: series(['2026-05-05'], 40, 0.5) },
+    { kind: 'sustained-incident', date: '2026-05-08', seriesByDay: series(['2026-05-06', '2026-05-07', '2026-05-08'], 80, 0.3) },
+    { kind: 'sustained-incident', date: '2026-05-09', seriesByDay: series(['2026-05-07', '2026-05-08', '2026-05-09'], 10, 1) },
+    { kind: 'anomaly', date: '2026-05-10', seriesByDay: series(['2026-05-10'], 10, 1.5) },
     { kind: 'release', date: '2026-05-04' },
-    { kind: 'anomaly', date: '2026-04-20', delta: -0.5 },
+    { kind: 'anomaly', date: '2026-04-20', seriesByDay: series(['2026-04-20'], 90, 0.5) },
   ];
-  const picked = majorEvents(events, buckets);
-  assert.deepEqual(picked.map(({ event, index }) => [event.kind, index]), [['sustained-incident', 7], ['anomaly', 4], ['incident', 2]],
-    'инцидент 0,25 к плану — максимум, снижение 0,3 из 0,5, авария 12 %; релиз и событие вне графика не берутся');
-  assert.equal(eventWeight({ kind: 'anomaly', delta: -0.9 }), 1, 'размер ограничен единицей');
+  const picked = majorEvents(events, buckets, rows);
+  assert.deepEqual(picked.map(({ event }) => event.date), ['2026-05-03', '2026-05-08', '2026-05-05', '2026-05-09'],
+    'авария: VOC канала 5,0 в остальные дни против 4,0 в её день; инцидент 0,3 × 240/300 больше снижения 0,5 × 40/100 ' +
+    'и инцидента 1,0 × 30/300; снижение на 10 оценках, релиз и событие вне графика не берутся');
+  assert.ok(Math.abs(picked[0].weight - 1) < 1e-9, String(picked[0].weight));
+  assert.ok(Math.abs(picked[1].weight - 0.24) < 1e-9, String(picked[1].weight));
+  assert.deepEqual([picked[0].gap, picked[2].gap, picked[2].ratings, picked[2].voc], [0.12, 0.5, 40, 4], 'карточка показывает отклонение события, а не вклад');
+  /* Серия, начавшаяся до графика: доля и отклонение — только по её дням на графике */
+  const early = eventImpact({ kind: 'sustained-incident', date: '2026-05-02', seriesByDay: [
+    ...series(['2026-04-28', '2026-04-29', '2026-04-30'], 100, 1), ...series(['2026-05-01', '2026-05-02'], 20, 0.3)] }, rows);
+  assert.ok(Math.abs(early.impact - 0.3 * 40 / 200) < 1e-9 && early.ratings === 40 && Math.abs(early.gap - 0.3) < 1e-9, JSON.stringify(early));
+  assert.equal(eventImpact({ kind: 'anomaly', date: '2026-05-10', seriesByDay: series(['2026-05-10'], 29, 1) }, rows), null, 'меньше 30 оценок — не карточка');
+  /* Вклад меньше 0,01 — не карточка; на интервал — одна, с большим вкладом */
+  assert.deepEqual(majorEvents([{ kind: 'anomaly', date: '2026-05-05', seriesByDay: series(['2026-05-05'], 30, 0.03) }], buckets, rows), [],
+    '0,03 × 30/100 = 0,009 — меньше 0,01');
+  const sameDay = majorEvents([events[1], { ...events[1], seriesByDay: series(['2026-05-05'], 100, 0.3) }], buckets, rows);
+  assert.deepEqual(sameDay.map(({ ratings }) => ratings), [100], 'разрезы одного дня — одна карточка, с большим вкладом');
 });
 
 test('placeCards: cards do not overlap each other or the line; no room — no card; at most the limit', async () => {

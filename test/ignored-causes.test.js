@@ -74,7 +74,8 @@ test('J-180: excluded trigger never becomes an incident, by raw key or by label;
   const { detectIncidents } = await import('../site/js/core/calendar-analysis.js');
   const plan = { channel: 'АБМ', segment: null, period_from: '2026-01-01', period_to: '2026-12-31', min: 4.7, max: 4.9 };
   const days = ['2026-05-07', '2026-05-08', '2026-05-11'];
-  const rowsOf = (operation) => days.map(appeal_date => rating({ appeal_date, mark: 4, operations: [operation] }));
+  /* По 10 оценок в день: серия проходит объём инцидента (5 в день, 30 за серию) */
+  const rowsOf = (operation) => days.flatMap(appeal_date => Array.from({ length: 10 }, () => rating({ appeal_date, mark: 4, operations: [operation] })));
   const args = (rows, labels = {}) => ({ rows, reference: { plan: [plan], labels }, period: { from: '2026-05-01', to: '2026-05-31' }, channel: 'АБМ' });
   assert.deepEqual(detectIncidents(args(rowsOf('A'))).map(({ key }) => key), ['A'], 'positive control: an ordinary trigger is an incident');
   assert.deepEqual(detectIncidents(args([...rowsOf(ignored), ...rowsOf('A')])).map(({ key }) => key), ['A']);
