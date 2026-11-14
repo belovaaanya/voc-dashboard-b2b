@@ -73,3 +73,16 @@ test('на странице дайджеста нет «Скопировать �
   assert.ok(host.querySelector('[data-action="copy-link"]'), 'positive control: на главной ссылка есть');
   assert.ok(host.querySelector('.side-nav__data').textContent.includes('Оценок в срезе'), 'positive control: на главной число среза есть');
 });
+
+test('пустой блок дайджеста — «Нет данных за этот месяц», без совета снять фильтры', async () => {
+  const { createBlock, EMPTY } = await import('../site/js/shell/block.js');
+  const { renderDigestStability } = await import('../site/js/blocks/digest.js');
+  const block = createBlock({ id: 'digest-stability', title: 'ДКО: стабильность' });
+  renderDigestStability(block, { channelRows: [], state: { channel: 'АБМ' }, period: { from: '2026-05-01', to: '2026-05-31' }, reference: null });
+  const text = block.element.textContent;
+  assert.match(text.replace(/\s/g, " "), /Нет данных за этот месяц/);
+  assert.doesNotMatch(text, /фильтр/);
+  const plain = createBlock({ id: 'x', title: 'X' });
+  plain.setState(EMPTY);
+  assert.match(plain.element.textContent, /снимите часть фильтров/, 'positive control: у остальных блоков совет прежний');
+});
