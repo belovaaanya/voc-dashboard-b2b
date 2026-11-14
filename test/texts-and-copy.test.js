@@ -89,7 +89,7 @@ test('J-44 отзыв копируется с контекстом строки:
   const columns = visibleColumns([{ ...row, channel: 'АБМ' }], 'АБМ');
   const [quote, context, expertise] = reviewText(row, label, columns).split('\n');
   assert.equal(quote, '«Не работает „Выписка“»');
-  assert.equal(context, 'Дата: 21.05.26 · Сегмент: ММБ (Малый и микробизнес) · Роль: Бухгалтер · Продукт: Платежи · Триггер: Отправка платежа · ОС: iOS · Версия приложения: 5.1.0 · Оценка: 2');
+  assert.equal(context, 'Дата: 21.05.26 · Оценка: 2 · Сегмент: ММБ (Малый и микробизнес) · Роль: Бухгалтер · Продукт: Платежи · Триггер: Отправка платежа · ОС: iOS · Версия приложения: 5.1.0');
   assert.equal(expertise, 'Экспертиза УИУКО: Проверено сотрудником');
 
   const cells = tableRow(row, label, columns).children;
