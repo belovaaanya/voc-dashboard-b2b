@@ -61,3 +61,26 @@ test('пункт «Скопировать ссылку»: видимая под�
   assert.equal(button.getAttribute('aria-label'), 'Скопировано');
   assert.equal(caption().textContent, 'Скопировано');
 });
+
+test('заголовок страницы — h1 под фильтрами: виден у вида главной, у остальных страниц только для screen reader', () => {
+  const render = (pageTitle, comparedTo = { from: '2026-04-01', to: '2026-04-30' }) => {
+    const host = new FakeElement('div');
+    renderHeader(host, {
+      channels: ['АБМ'], dimensions: [], state: { channel: 'АБМ', filters: {} }, period, label: (_d, k) => k, reference: {},
+      manifest, source: 'data', rowsInSlice: 2, comparedTo, pageTitle,
+      onChannelChange() {}, onPeriodChange() {}, onFilterChange() {},
+    });
+    return host;
+  };
+  const titleOf = (host) => [...(host.querySelector('.shell-head__meta')?.children ?? [])].find((node) => node.tagName?.toLowerCase() === 'h1') ?? null;
+  const home = render({ text: 'Главная', visible: true });
+  const h1 = titleOf(home);
+  assert.equal(h1?.textContent, 'Главная');
+  assert.ok(h1.classList.contains('shell-head__title'));
+  assert.ok(home.querySelector('.shell-head__meta').contains(home.querySelector('.shell-head__compared')), 'заголовок и база дельт — одна строка');
+  assert.equal(titleOf(render({ text: 'Для аналитика', visible: true })).textContent, 'Для аналитика');
+  const digest = render({ text: 'VOC-дайджест', visible: false }, null);
+  assert.ok(titleOf(digest).classList.contains('visually-hidden'), 'первая карточка уже называет страницу');
+  assert.ok(digest.querySelector('.shell-head__meta--hidden'), 'строка только со скрытым h1 места не занимает');
+  assert.equal(titleOf(render(null)), null, 'positive control: без заголовка h1 нет');
+});

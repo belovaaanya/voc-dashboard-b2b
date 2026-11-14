@@ -25,7 +25,7 @@ import { vocSegment } from './blocks/voc-segment.js';
 import { renderPlanDays } from './blocks/plan-days.js';
 import { channelsOf, metricSegments } from './core/dimensions.js';
 import { renderEmptyHeader, renderHeader } from './shell/header.js';
-import { renderSideNav } from './shell/side-nav.js';
+import { SECTIONS, renderSideNav } from './shell/side-nav.js';
 import { alignHeaderAmbient } from './shell/header-ambient.js';
 import { sideToggle } from './components/side-toggle.js';
 import { statusPanel } from './components/status-panel.js';
@@ -259,6 +259,8 @@ function renderPageHeader(env, context) {
   renderHeader(hosts.header, {
     /* J-168: на странице ролей фильтры, кэшбек и база дельт не действуют — в шапке только канал и период */
     slim: state.page === 'roles',
+    /* Заголовок страницы — имя пункта меню; на экране — у вида главной, у остальных его называет первая карточка */
+    pageTitle: { text: SECTIONS.find(({ id }) => id === state.page)?.label ?? SECTIONS[0].label, visible: viewOf(state.page) === DEFAULT_PAGE },
     /* Дайджест считается по всему каналу за календарный месяц: в шапке канал и «Месяц», без фильтров и периода */
     month: state.page === 'digest' ? digestMonthControl(context, (month) => setState({ ...state, month })) : null,
     channels,

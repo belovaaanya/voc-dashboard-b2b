@@ -20,6 +20,7 @@
   min-height: var(--space-5);
   color: var(--color-text-tertiary);
   font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
 }
 
 .chart-stage {
@@ -50,6 +51,7 @@
 .chart-axis-label {
   fill: var(--color-text-tertiary);
   font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
 }
 
 .chart-axis-label--y {
@@ -97,6 +99,7 @@
 .chart-legend__count {
   color: var(--color-text-secondary);
   font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
 }
 
 .chart-area {
@@ -202,6 +205,7 @@
 /* Ореол цвета фона: подпись экстремума, которой пришлось лечь на линию, читается поверх неё */
 .chart-point-label {
   font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
   paint-order: stroke;
   stroke: var(--label-halo-color);
   stroke-width: var(--label-halo);
@@ -297,6 +301,7 @@
   border-radius: var(--radius-tooltip);
   color: var(--color-text-secondary);
   font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -309,6 +314,7 @@
 .chart-card__value {
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
 }
 
 .chart-cards {

@@ -184,21 +184,40 @@
   /* Значения «Конверсии опроса» — тонкие, как в стратегии VoC: луч несёт форму, числа не спорят с ним */
   --type-funnel-value: 200 18px/1 var(--font-sans);
 
-  --tracking-display: -8px;
-  /* Подписи ступеней капсом — разрядка, иначе капс слипается */
-  --tracking-caps: 0.06em;
-  /* Трекинг --type-display-fit — в em (−8 px при 96), число ужимается целиком */
+  /*
+    Трекинг — у каждой роли свой, в em, по кеглю (docs/visual-style.md, «Трекинг»): чем крупнее, тем плотнее,
+    мелкое — свободнее. Шкала монотонна: 96 → 11 px — от −0,083em до +0,03em. Крупные числа Styrene Light
+    калиброваны по макету (−8 px при 96 — это −0,083em); заголовки Styrene на 14 px — 0, чуть плотнее Manrope.
+    Правило рядом с ролью: `font: var(--type-x)` + `letter-spacing: var(--tracking-x)` (test/tracking.test.js)
+  */
+  --tracking-display: -0.083em;
+  /* --type-display-fit: число ужимается целиком, при 56–96 px — та же доля кегля */
   --tracking-display-fit: -0.083em;
-  --tracking-value: -2px;
-  --tracking-value-lg: -4px;
-  /* J-59: заголовки блоков плотнее — разрядка +0,02em читалась как широкий набор */
-  --tracking-title: -0.01em;
-  /* Подпись 12 px в строках таблиц — чуть свободнее: мелкий кегль без разрядки читается сжатым (12 px — +1 %) */
-  --tracking-caption: 0.01em;
-  /* Названия проблематик в таблице — свободнее подписи: +1 % на 12 px почти не заметен, слова слипались */
-  --tracking-table: 0.025em;
-  /* «Главный вывод»: подпись и причина свободнее — плотный набор читался слипшимся (просьба пользователя) */
-  --tracking-airy: 0.03em;
+  --tracking-value-lg: -0.056em;
+  --tracking-value: -0.042em;
+  --tracking-value-sm: -0.02em;
+  --tracking-page-title: -0.01em;
+  --tracking-funnel-value: 0em;
+  --tracking-cause: 0em;
+  /* J-59: заголовки блоков без разрядки — +0,02em читалась как широкий набор */
+  --tracking-title: 0em;
+  --tracking-text: 0.005em;
+  --tracking-text-strong: 0.005em;
+  /* 12 px без разрядки читается сжатым */
+  --tracking-caption: 0.02em;
+  --tracking-caption-strong: 0.02em;
+  --tracking-caption-bold: 0.02em;
+  --tracking-quote: 0.02em;
+  /* Названия в «Топ проблем» — Light 300: тонкому начертанию нужно чуть больше воздуха, чем подписи */
+  --tracking-table-name: 0.025em;
+  --tracking-axis: 0.03em;
+  /* Подпись только из цифр и дат в тесном месте (концы линии сегмента) — без разрядки: у цифр свой шаг */
+  --tracking-numeric: 0em;
+  /* Подписи капсом — не роль по кеглю: капс слипается, разрядка больше любой строчной */
+  --tracking-caps: 0.06em;
+  /* Прежние имена — псевдонимы ролей, пока их читают блоки */
+  --tracking-table: var(--tracking-table-name);
+  --tracking-airy: var(--tracking-caption);
 
   /* Поверхность карточки и её шапки — wireframe (V-32, Figma 3204:2724, 3204:2866) */
   --color-card-border: rgba(61, 63, 67, 0.5);
@@ -227,10 +246,12 @@
 
   /*
     Жидкое стекло всплывающих окон (R-50): тёмная заливка, умеренное размытие и насыщение фона,
-    светлая кромка, блик сверху и тень уровня 2. J-14: прозрачная заливка 62%; brightness в .glass сохраняет контраст над светлым фоном
+    светлая кромка, блик сверху и тень уровня 2. J-14: прозрачная заливка 62%; brightness в .glass сохраняет контраст над светлым фоном.
+    Неделя 16–22.11: заливка плотная (92%) — окно и подсказка не просвечивают цветом карточек под ними: с J-290 свечение
+    статусных карточек ярче, и при 62% под окном проступали пятна и градиент. Размытие и кромка остались
   */
   --glass-tint: #15171C;
-  --glass-opacity: 62%;
+  --glass-opacity: 92%;
   --glass-fill: color-mix(in srgb, var(--glass-tint) var(--glass-opacity), transparent);
   /* Без backdrop-filter и при prefers-reduced-transparency — тот же тон, каким стекло выглядит над карточкой */
   --glass-fill-solid: color-mix(in srgb, var(--glass-tint) var(--glass-opacity), var(--color-surface));
@@ -567,7 +588,8 @@
 
   /* Стекло — светлое: фон под окном светлеет, а не темнеет */
   --glass-tint: #FFFFFF;
-  --glass-opacity: 78%;
+  /* Плотная, как в тёмной: розовое и зелёное свечение карточек под окном не проступает */
+  --glass-opacity: 94%;
   --glass-backdrop-brightness: 104%;
   --glass-edge: rgba(22, 23, 26, 0.1);
   --glass-control: rgba(22, 23, 26, 0.04);
