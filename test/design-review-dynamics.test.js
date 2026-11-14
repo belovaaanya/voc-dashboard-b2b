@@ -89,3 +89,15 @@ test('ревью 13.11: раскатка пишет ОС без «ОС:», дл�
   assert.ok(parts.every((part) => !part.includes('Сбой')), parts.join(' / '));
   assert.ok(parts.some((part) => /Затронуто/.test(part) === false), 'positive control: короткие части неразрывны');
 });
+
+test('неделя 16–22.11: у графика нет системной подсказки title — описание в desc; кольцо наведения цвета точки', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync('site/js/blocks/dynamics.js', 'utf8');
+  assert.doesNotMatch(source, /svgNode\('title'/, 'title всплывал поверх подсказки точки');
+  assert.match(source, /svgNode\('desc'/);
+  const css = readFileSync('site/css/blocks/dynamics.css', 'utf8');
+  const hovered = css.match(/\.chart-point\.is-hovered:not\(\.is-selected\)\s*\{([^}]*)\}/)[1];
+  assert.match(css.match(/\.chart-point:focus-visible\s*\{([^}]*)\}/)[1], /stroke:\s*var\(--color-text-strong\)/, 'фокус с клавиатуры — сплошное контрастное кольцо');
+  assert.match(hovered, /stroke:\s*color-mix\(in srgb, currentColor/, 'кольцо — цвет точки');
+  assert.doesNotMatch(hovered, /--color-text-strong/, 'positive control: не белое');
+});
