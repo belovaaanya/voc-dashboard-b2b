@@ -67,6 +67,10 @@ test('majorEvents: order by contribution to the channel VOC; under 30 ratings �
     ...series(['2026-04-28', '2026-04-29', '2026-04-30'], 100, 1), ...series(['2026-05-01', '2026-05-02'], 20, 0.3)] }, rows);
   assert.ok(Math.abs(early.impact - 0.3 * 40 / 200) < 1e-9 && early.ratings === 40 && Math.abs(early.gap - 0.3) < 1e-9, JSON.stringify(early));
   assert.equal(eventImpact({ kind: 'anomaly', date: '2026-05-10', seriesByDay: series(['2026-05-10'], 29, 1) }, rows), null, 'меньше 30 оценок — не карточка');
+  /* Доля аварии вне 0–100 % — ошибка источника, во вклад не идёт; 0 (шаг 10 %) и пусто — идут */
+  assert.equal(eventImpact({ kind: 'incident', date: '2026-05-03', effect: -0.1 }, rows), null);
+  assert.equal(eventImpact({ kind: 'incident', date: '2026-05-03', effect: 1.5 }, rows), null);
+  assert.ok(eventImpact({ kind: 'incident', date: '2026-05-03', effect: 0 }, rows).impact > 0, 'positive control: 0 — «<10 %», не исключается');
   /* Вклад меньше 0,01 — не карточка; на интервал — одна, с большим вкладом */
   assert.deepEqual(majorEvents([{ kind: 'anomaly', date: '2026-05-05', seriesByDay: series(['2026-05-05'], 30, 0.03) }], buckets, rows), [],
     '0,03 × 30/100 = 0,009 — меньше 0,01');

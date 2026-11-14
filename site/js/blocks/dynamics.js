@@ -219,9 +219,12 @@ const CARD_TONES = Object.fromEntries(EVENT_LANES.map(({ kind, tone }) => [kind,
 const CARD_NUMBER_SUFFIX = { [INCIDENT_EVENT]: 'затронуто', [ANOMALY_EVENT]: 'к норме', [SUSTAINED_EVENT]: 'к плану' };
 const CARD_NUMBER_HINT = { [INCIDENT_EVENT]: 'затронуто', [ANOMALY_EVENT]: 'VOC к средней окна', [SUSTAINED_EVENT]: 'к нижней границе плана' };
 
+/* Доля аварии в источнике шагом 10 %: 0 — «<10 %», пусто — доля не указана (как в ленте) */
 function cardNumber({ event, gap }) {
-  if (event.kind === INCIDENT_EVENT) return `${formatNumber((gap ?? 0) * 100, 0)}\u00a0%`;
-  return formatDelta(roundDelta(-gap));
+  if (event.kind !== INCIDENT_EVENT) return formatDelta(roundDelta(-gap));
+  if (gap === null || gap === undefined) return 'доля не указана';
+  if (gap === 0) return '<10\u00a0%';
+  return `${formatNumber(gap * 100, 0)}\u00a0%`;
 }
 
 /* Строки подсказки: разрез события с его VOC и оценками, затем вклад в VOC канала — по нему выбраны карточки */
@@ -236,7 +239,7 @@ function cardDetails(candidate, text) {
 
 /* Строка ленты календаря в одну строку: иконка, дата, тег типа, VOC — те же части, что у `insight-row` */
 function eventCard(event, tone, text, label, number, date) {
-  const suffix = CARD_NUMBER_SUFFIX[event.kind];
+  const suffix = number === 'доля не указана' ? '' : CARD_NUMBER_SUFFIX[event.kind];
   const card = element('button', 'chart-card glass');
   card.type = 'button';
   if (event.kind === INCIDENT_EVENT) card.style.setProperty('--accident-tone', accidentColor(event.effect, event.duration_seconds));
@@ -244,7 +247,7 @@ function eventCard(event, tone, text, label, number, date) {
   /* Дата — день события на оси (ДД.ММ), а не диапазон серии ленты: длительность серии уже в теге («Инцидент 6 дн»),
      а узкая карточка оставляет место соседним */
   card.append(statusDot(tone, 'event'), element('span', 'chart-card__date', date.slice(0, 5)), tag(text.title, text.color));
-  card.append(element('span', 'chart-card__value', `${number} ${suffix}`));
+  card.append(element('span', 'chart-card__value', suffix ? `${number} ${suffix}` : number));
   return card;
 }
 

@@ -500,6 +500,8 @@ const sumOver = (days, dates, field) => dates.reduce((total, date) => total + (d
 export function eventImpact(event, rows) {
   const { days, voc } = channelDays(rows);
   if (event.kind === INCIDENT_EVENT) {
+    /* Доля вне 0–100 % — ошибка источника: такая авария во вклад не идёт. 0 (в источнике шаг 10 %) и пусто — идут */
+    if (Number.isFinite(event.effect) && (event.effect < 0 || event.effect > 1)) return null;
     const dates = (event.days ?? [event.date]).filter((date) => days.has(date));
     const ratings = sumOver(days, dates, 'ratings');
     const all = [...days.values()].reduce((total, day) => ({ ratings: total.ratings + day.ratings, sum: total.sum + day.sum }), { ratings: 0, sum: 0 });
