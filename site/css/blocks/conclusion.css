@@ -31,6 +31,7 @@
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--type-caption);
+  letter-spacing: var(--tracking-airy);
 }
 
 .summary-cause__name {
@@ -39,6 +40,7 @@
   margin: 0;
   color: var(--color-text-strong);
   font: var(--type-page-title);
+  letter-spacing: var(--tracking-airy);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -48,6 +50,7 @@
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--type-caption);
+  letter-spacing: var(--tracking-airy);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
