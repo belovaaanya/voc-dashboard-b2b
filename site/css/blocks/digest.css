@@ -566,8 +566,15 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: var(--space-6);
+  /* Как зазор строк карточки под шапкой: портрет с margin-block: auto встаёт ровно посередине между названием и VOC */
+  gap: var(--space-3);
   min-width: 0;
+}
+
+/* Портрет — по центру левой колонки: по горизонтали и по высоте в промежутке между названием роли и VOC */
+.role-card__lead > .role-card__avatar {
+  align-self: center;
+  margin-block: auto;
 }
 
 /* Разделитель колонок — посередине зазора, как календарь событий и лента отзывов на VOC ЦК (J-175) */
@@ -593,6 +600,15 @@
 .digest-trend--fill {
   flex: 1 1 auto;
   min-height: calc(var(--space-10) * 3);
+}
+
+/*
+  Линия плитки роли — постоянной высоты: верх, низ и ось дат у всех плиток на одном уровне, какой бы длины ни была
+  таблица проблем под линией; остаток высоты плитки — под таблицей
+*/
+.role-card__side > .digest-trend--fill {
+  flex: none;
+  height: calc(var(--space-10) * 4);
 }
 
 /* J-165: VOC роли — 72 px */
@@ -671,6 +687,11 @@
 
 .role-card__lead--empty {
   justify-content: flex-start;
+}
+
+/* Пустая роль — портрет сразу под названием, надпись под ним: место не зависит от высоты соседней плитки */
+.role-card__lead--empty > .role-card__avatar {
+  margin-block: 0;
 }
 
 @media (max-width: 1100px) {

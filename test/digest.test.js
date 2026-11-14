@@ -160,6 +160,7 @@ test('J-162 roles SHOULD be the four customer roles in order and list the top-3 
     at('2026-05-11', 2, 'Предприниматель'),
     at('2026-05-12', 5, 'Сотрудник'),
     at('2026-05-12', 5, null),
+    at('2026-06-02', 5, 'Сотрудник'),
   ];
   const { roles, weeks } = buildRoles({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
   assert.deepEqual(weeks, { from: '2026-04-27', to: '2026-05-31' });
@@ -179,6 +180,17 @@ test('J-162 roles SHOULD be the four customer roles in order and list the top-3 
   assert.equal(owner.delta, null);
   assert.deepEqual(buildRoles({ rows: [at('2026-05-12', 5, 'Сотрудник')], month: '2026-05', reference: null, channel: 'АБМ' }).roles, [],
     'нет оценок четырёх ролей — плиток нет');
+});
+
+test('roles SHOULD end the weekly line at the last week with ratings in an unfinished month', () => {
+  const at = (date, role) => fact(date, 5, { role });
+  const rows = [at('2026-11-03', 'Бухгалтер'), at('2026-11-11', 'Предприниматель'), at('2026-10-20', 'Бухгалтер')];
+  const { weeks, roles } = buildRoles({ rows, month: '2026-11', reference: null, channel: 'АБМ' });
+  assert.deepEqual(roles[0].weekly.map(({ from }) => from), ['2026-10-26', '2026-11-02', '2026-11-09'], 'последний день с оценками 11.11 — неделя с 09.11, хвоста до 30.11 нет');
+  assert.equal(weeks.to, '2026-11-15');
+  assert.equal(roles[2].weekly.length, 3, 'одна ось на все плитки: по последней дате канала, а не роли');
+  const full = buildRoles({ rows: [at('2026-05-12', 'Бухгалтер'), at('2026-06-02', 'Бухгалтер')], month: '2026-05', reference: null, channel: 'АБМ' });
+  assert.equal(full.roles[2].weekly.length, 5, 'после месяца данные есть — все недели, даже без оценок в конце месяца');
 });
 
 test('roles SHOULD count the month ratings of roles outside the four tiles, top-3 by count', () => {

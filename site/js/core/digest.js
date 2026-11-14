@@ -294,8 +294,15 @@ export function buildRoles({ rows, month, reference, channel }) {
   const previousMonth = shiftMonth(month, -1);
   const current = inMonth(rows, month);
   const previous = inMonth(rows, previousMonth);
-  const weeks = monthWeeks(month);
-  const weekBuckets = weekBucketsOf(rows, weeks);
+  /*
+    Незаконченный месяц — выгрузка кончается внутри него: недели после последнего дня с оценками канала не показываются,
+    ось линии кончается на последней неделе с данными, без пустого хвоста и полосы плана над ним. Месяц, после которого
+    данные есть, — все недели, даже если в конце месяца оценок не было
+  */
+  const lastDate = rows.reduce((latest, { appeal_date: date }) => (date > latest ? date : latest), '');
+  const allWeeks = monthWeeks(month);
+  const weekBuckets = weekBucketsOf(rows, allWeeks).filter(({ from: weekFrom }) => !lastDate || weekFrom <= lastDate);
+  const weeks = { from: allWeeks.from, to: weekBuckets.at(-1)?.to ?? allWeeks.to };
   /* Линия роли — по неделям месяца или по месяцам полугода, как линия итога дайджеста */
   const trendMonths = Array.from({ length: TREND_MONTHS }, (_, index) => shiftMonth(month, index - TREND_MONTHS + 1));
   const byMonth = new Map(trendMonths.map((key) => [key, key === month ? current : key === previousMonth ? previous : inMonth(rows, key)]));
