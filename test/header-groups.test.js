@@ -33,39 +33,31 @@ test('J-26 header hides direction and domain while preserving both data dimensio
   assert.ok(host.textContent.includes('Все опер. системы'));
 });
 
-test('J-21 переключатель «С кэшбеком» — в настройках шапки, а не в строке фильтров: включён по умолчанию, сообщает состояние и держит фокус', () => {
+test('J-21 переключатель «С кэшбеком» — в конце строки фильтров (в кнопке настроек его не находили): включён по умолчанию, держит фокус', () => {
   const changes = [];
   const { host, context } = render({ onCashbackChange: (checked) => changes.push(checked) });
-  const checkbox = host.querySelectorAll('.filters__switch-input').find((node) => node.dataset.action === 'cashback');
+  const cashback = () => host.querySelectorAll('.filters__switch-input').find((node) => node.dataset.action === 'cashback');
+  const checkbox = cashback();
   assert.ok(checkbox, 'cashback native switch must be present');
   assert.equal(checkbox.type, 'checkbox');
   assert.equal(checkbox.getAttribute('role'), 'switch');
-  assert.equal(checkbox.checked, true);
+  assert.equal(checkbox.checked, true, 'по умолчанию включён');
   assert.equal(checkbox.parentElement.textContent, 'С кэшбеком');
-  const filters = host.querySelectorAll('.filters').find((node) => node.getAttribute('aria-label') === 'Фильтры среза');
-  assert.ok(!filters.contains(checkbox), 'переключатель — не в строке фильтров среза');
-  assert.ok(host.querySelector('#settings-popover').contains(checkbox), 'переключатель — в popover настроек');
   assert.ok(checkbox.parentElement.querySelector('.filters__switch-track'), 'дорожка переключателя рядом с подписью');
-  const panel = host.querySelector('#settings-popover');
-  host.querySelector('[data-action="settings"]').click();
+  const filters = host.querySelectorAll('.filters').find((node) => node.getAttribute('aria-label') === 'Фильтры среза');
+  assert.ok(filters.contains(checkbox), 'переключатель — в строке фильтров среза');
+  assert.equal([...filters.children].at(-1), checkbox.parentElement, 'переключатель — в конце строки фильтров');
+  assert.equal(host.querySelector('[data-action="settings"]'), null, 'кнопки настроек больше нет: в ней ничего не осталось');
   checkbox.focus();
   checkbox.checked = false;
   checkbox.dispatch('change');
   assert.deepEqual(changes, [false]);
-  const latest = [];
-  renderHeader(host, { ...context, state: { ...context.state, includeCashback: false }, onCashbackChange: (checked) => latest.push(checked) });
-  assert.equal(host.querySelector('#settings-popover'), panel, 'перерисовка не пересоздаёт popover: иначе он проявляется заново');
-  assert.equal(panel.hidden, false, 'настройки остаются открытыми');
-  assert.equal(document.activeElement, checkbox, 'фокус остаётся на переключателе');
-  assert.equal(checkbox.checked, false);
-  assert.ok(host.contains(checkbox));
-  checkbox.checked = true;
-  checkbox.dispatch('change');
-  assert.deepEqual([changes, latest], [[false], [true]], 'переключатель зовёт обработчик последней перерисовки, а не устаревший');
-  renderHeader(host, { ...context, state: { ...context.state, includeCashback: true } });
-  assert.equal(checkbox.checked, true, 'состояние приходит из state, а не только из клика');
-  assert.equal(host.querySelectorAll('.shell-head').length, 1);
+  renderHeader(host, { ...context, state: { ...context.state, includeCashback: false } });
+  assert.equal(document.activeElement, cashback(), 'фокус остаётся на переключателе после перерисовки');
+  assert.equal(cashback().checked, false, 'состояние приходит из state (URL cashback=0)');
   assert.equal(host.querySelectorAll('.filters__switch-input').filter((node) => node.dataset.action === 'cashback').length, 1, 'переключатель не дублируется');
+  const { host: roles } = render({ slim: true });
+  assert.equal(roles.querySelector('[data-action="cashback"]'), null, 'на странице ролей кэшбек не действует (J-168)');
 });
 
 test('J-21 trigger product selection stays a draft until Apply; Escape and Reset preserve existing popover behavior', () => {
@@ -148,6 +140,8 @@ test('«Ещё фильтры»: роли и ОС за одной кнопкой
   more.dispatch('click');
   assert.deepEqual(visible(host), ['segment', 'role', 'product', 'trigger', 'os'], 'кнопка раскрывает роли и ОС');
   assert.equal(more.getAttribute('aria-expanded'), 'true');
+  assert.equal(more.getAttribute('aria-label'), 'Свернуть фильтры', 'раскрытая — кнопка-иконка с именем: подпись не помещалась рядом с «С кэшбеком»');
+  assert.equal(more.textContent, '', 'без видимой подписи');
   more.dispatch('click');
   const { host: chosen } = render({ state: { channel: 'АБМ', filters: { role: ['R'] } } });
   assert.ok(visible(chosen).includes('role'), 'выбранная роль — чипом на виду');

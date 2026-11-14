@@ -1330,15 +1330,11 @@ body::before {
   transform: rotate(180deg);
 }
 
-/* Настройки расчёта: правым краем к кнопке (`align: 'end'`) — кнопка стоит у края строки шапки */
-.control-popover.shell-head__settings-popover {
-  width: calc(var(--space-10) * 7);
-}
-
-.shell-head__settings-note {
-  margin: 0;
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
+/* Раскрытый список — круглая кнопка-иконка высоты кнопок строки */
+.filters__more--open {
+  justify-content: center;
+  width: calc(var(--header-control-height) - 2 * var(--space-1) - 2 * var(--divider-width));
+  padding-inline: 0;
 }
 
 .filters__reset {
