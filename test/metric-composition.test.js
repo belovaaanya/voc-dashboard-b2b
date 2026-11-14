@@ -199,6 +199,6 @@ test('segment trend: три шага периода справа от числа
   assert.deepEqual(labels, ['4,50', '5,00'], 'значения — только у крайних точек');
   assert.deepEqual(full.querySelectorAll('.sparkline-labels__tick').map((node) => node.textContent), ['сен', '', 'ноя'], 'шаги — только у крайних точек');
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
-  assert.match(css, /@container \(width < 64px\)\s*\{[^}]*sparkline-labels__axis[^}]*sparkline-labels__value--start/, 'в узкой карточке — линия и последнее значение');
+  assert.match(css, /@container \(width < 56px\)\s*\{[^}]*sparkline-labels__axis[^}]*sparkline-labels__value--start/, 'в узкой карточке — линия и последнее значение');
   assert.match(css, /@container \(width < 24px\)\s*\{[^}]*sparkline-labels\s*\{\s*visibility:\s*hidden/, 'совсем узко — тренда нет, строка не растёт');
 });
