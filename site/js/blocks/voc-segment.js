@@ -17,20 +17,12 @@ import { formatVoc } from '../core/format.js';
 import { voc, vocDelta } from '../core/metrics.js';
 import { withFilter } from '../state/url-state.js';
 import { planFor, planGlow } from '../core/plan.js';
-import { badgeNode, countGroupNode, forecastNode, leadNode, metaRowNode, pairNode, sufficiencyNode, trendNode, valueRowNode } from './metric-card.js';
+import { badgeNode, countGroupNode, setPlanGlow, forecastNode, leadNode, metaRowNode, pairNode, sufficiencyNode, trendNode, valueRowNode } from './metric-card.js';
 
 const SEGMENT = 'segment';
 
 /* Клик перерисовывает дашборд и пересоздаёт кнопку: фокус клавиатуры возвращается на карточку того же сегмента */
 let refocusCode = null;
-
-/* J-67: свечение по плану — атрибут карточки; без плана атрибута нет (D-04) */
-function setGlow(block, glow) {
-  const card = block.element;
-  if (!card?.dataset) return;
-  if (glow) card.dataset.planGlow = glow;
-  else delete card.dataset.planGlow;
-}
 
 /** Реестр держит по строке на карточку, а сегмент карточки — её порядковый номер в данных. */
 export function vocSegment(index) {
@@ -43,7 +35,7 @@ function render(block, context, index) {
 
   block.setHead();
   /* Свечение живёт на самой карточке и обязано гаснуть вместе с содержимым */
-  setGlow(block, null);
+  setPlanGlow(block, null);
   if (!code) {
     block.setState(EMPTY, 'Сегмента нет в выгрузке.');
     return;
@@ -61,7 +53,7 @@ function render(block, context, index) {
   const plan = planFor(context.reference?.plan, { channel: state.channel, from: context.period?.from, to: context.period?.to });
   /* Статус плана — бейджем словами справа в шапке, как у карточки канала (было — точка) */
   block.setHead({ note: badgeNode(voc(rows), plan) });
-  setGlow(block, planGlow(voc(rows), plan));
+  setPlanGlow(block, planGlow(voc(rows), plan));
 
   /* Выбрана — когда фильтр равен ровно этому сегменту: при двух выбранных ни одна карточка не «нажата» */
   const chosen = state.filters?.[SEGMENT] ?? [];
