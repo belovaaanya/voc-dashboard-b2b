@@ -141,6 +141,11 @@
   text-wrap: pretty;
 }
 
+/* Иконка не липнет к подписи: от неё 8, как в строке ленты; между подписью и числом — прежние 4 */
+.insight-kind__label {
+  margin-inline-start: var(--space-1);
+}
+
 .insight-kind:hover,
 .insight-kind:focus-visible {
   background: var(--control-raised-hover);
