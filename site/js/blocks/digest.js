@@ -19,7 +19,7 @@ import { MONTHS, formatBucket, formatCount, formatImpact, formatRatings, formatS
 import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
-import { DELTA_SHAPES, GROWTH, countGroupNode, countNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
+import { DELTA_SHAPES, GROWTH, countGroupNode, countNode, forecastNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
 import { valueDelta } from '../components/value-delta.js';
 import { monthTitle } from '../components/month-picker.js';
 
@@ -513,7 +513,7 @@ export function renderRoles(block, context) {
   const start = roleStart(data);
   const span = roleScale === 'months'
     ? `месяцы ${[...new Set([data.months[start], data.months.at(-1)])].map(monthShort).join(' — ')}`
-    : `недели ${dayMonth(data.roles[0].weekly[start].from)} — ${dayMonth(data.weeks.to)}`;
+    : `${weekWindowCaption(data.weekWindow)} ${dayMonth(data.roles[0].weekly[start].from)} — ${dayMonth(data.weeks.to)}`;
   block.setContent(element('p', 'digest-caption roles-caption', `Дельты — к прошлому месяцу · ${span}${planText(data.plan)}`));
 }
 
@@ -569,6 +569,9 @@ function roleAvatar(role) {
   return avatar;
 }
 
+/* Незаконченный месяц: окно сдвинуто к последней дате с оценками — «последние 5 недель», иначе «недели» */
+const weekWindowCaption = ({ count, shifted }) => (shifted ? `последние ${count} ${plural(count, ['неделя', 'недели', 'недель'])}` : 'недели');
+
 const roleSeries = (role) => (roleScale === 'months' ? role.monthly : role.weekly);
 /* Плитки ролей — одной шкалой: линии и подпись страницы — с первой точки, где оценки есть хотя бы у одной роли */
 const roleStart = (data) => filledFrom(...data.roles.map((role) => roleSeries(role).map(({ voc }) => voc)));
@@ -615,7 +618,13 @@ export const digestRole = (index) => (block, context) => {
   const vocFigure = element('div', 'metric');
   const hasPrevious = role.countDelta !== null;
   vocFigure.append(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious)),
-    metaRowNode(countNode(role.count), roleLead(role.countDelta, hasPrevious, { shape: DELTA_SHAPES.count, growth: GROWTH.volume })),
+    /*
+      Оценки с дельтой — общей парой карточек метрик (J-280): в незаконченном месяце дельта третьим серым, за ней «?» с
+      прогнозом по темпу; без прошлого месяца — прочерк (J-172)
+    */
+    hasPrevious
+      ? metaRowNode(countGroupNode(role.count, role.previousCount, data.period), forecastNode(role.count, role.previousCount, data.period, { focusable: true }))
+      : metaRowNode(countNode(role.count), roleLead(null, false)),
     ...(role.raw !== null && roundVoc(role.raw) !== roundVoc(role.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(role.raw)} без поправки`))] : []));
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');

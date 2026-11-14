@@ -121,6 +121,8 @@ test('role tiles SHOULD share one x scale from the first point any role has rati
   const rows = [
     ...['2026-05-12', '2026-05-20', '2026-05-26'].map((date) => fact(date, 5, { role: 'Предприниматель' })),
     fact('2026-05-05', 4, { role: 'Бухгалтер' }),
+    /* Июнь в выгрузке — май законченный: окно недель — его недели, без сдвига */
+    fact('2026-06-02', 5, { role: 'Сотрудник' }),
   ];
   const context = { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
   const ticks = (block) => block.element.querySelectorAll('.sparkline-labels__tick').map((node) => node.textContent);
@@ -182,15 +184,18 @@ test('J-162 roles SHOULD be the four customer roles in order and list the top-3 
     'нет оценок четырёх ролей — плиток нет');
 });
 
-test('roles SHOULD end the weekly line at the last week with ratings in an unfinished month', () => {
+test('roles SHOULD shift the weekly window in an unfinished month: last point — last date with ratings, as many weeks as a full month', () => {
   const at = (date, role) => fact(date, 5, { role });
-  const rows = [at('2026-11-03', 'Бухгалтер'), at('2026-11-11', 'Предприниматель'), at('2026-10-20', 'Бухгалтер')];
-  const { weeks, roles } = buildRoles({ rows, month: '2026-11', reference: null, channel: 'АБМ' });
-  assert.deepEqual(roles[0].weekly.map(({ from }) => from), ['2026-10-26', '2026-11-02', '2026-11-09'], 'последний день с оценками 11.11 — неделя с 09.11, хвоста до 30.11 нет');
-  assert.equal(weeks.to, '2026-11-15');
-  assert.equal(roles[2].weekly.length, 3, 'одна ось на все плитки: по последней дате канала, а не роли');
+  const rows = [at('2026-11-03', 'Бухгалтер'), at('2026-11-11', 'Предприниматель'), at('2026-10-20', 'Бухгалтер'), at('2026-10-08', 'Бухгалтер')];
+  const { weeks, weekWindow, roles, period } = buildRoles({ rows, month: '2026-11', reference: null, channel: 'АБМ' });
+  assert.deepEqual(roles[0].weekly.map(({ from }) => from), ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09'],
+    'ноябрь 2026 — 6 недель (26.10–06.12); последняя — неделя 11.11, остальные — октябрь; хвоста до 06.12 нет');
+  assert.deepEqual([weeks.from, weeks.to, weekWindow.count, weekWindow.shifted], ['2026-10-05', '2026-11-11', 6, true]);
+  assert.equal(roles[2].weekly[0].count, 1, 'октябрьские оценки попадают в окно');
+  assert.deepEqual(period, { preset: 'month', from: '2026-11-01', to: '2026-11-11', complete: false }, 'период для прогноза по темпу');
   const full = buildRoles({ rows: [at('2026-05-12', 'Бухгалтер'), at('2026-06-02', 'Бухгалтер')], month: '2026-05', reference: null, channel: 'АБМ' });
-  assert.equal(full.roles[2].weekly.length, 5, 'после месяца данные есть — все недели, даже без оценок в конце месяца');
+  assert.deepEqual([full.roles[2].weekly.length, full.weeks.from, full.weekWindow.shifted, full.period.complete], [5, '2026-04-27', false, true],
+    'после месяца данные есть — его недели, как раньше');
 });
 
 test('roles SHOULD count the month ratings of roles outside the four tiles, top-3 by count', () => {
