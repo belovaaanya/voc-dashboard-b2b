@@ -46,6 +46,22 @@ function keysOf(rows, project, reference) {
   return keys;
 }
 
+/*
+  Значение, которое есть в каждой оценке обоих периодов, — сам срез: у многозначного разреза (триггеры, проблемы)
+  выбранный фильтром триггер соседствует с другими, разрез не «одно значение», но выбранный всё равно весь ΔVOC
+*/
+function sliceKeys(previous, current, project, reference) {
+  const rows = [...previous, ...current];
+  if (!rows.length) return new Set();
+  let common = null;
+  for (const row of rows) {
+    const keys = new Set(project(row, reference) ?? []);
+    common = common === null ? keys : new Set([...common].filter((key) => keys.has(key)));
+    if (!common.size) break;
+  }
+  return common;
+}
+
 const strongest = (left, right) => Math.abs(right.impact) - Math.abs(left.impact) || compareKeys(left.name, right.name);
 
 /**
@@ -63,8 +79,9 @@ export function candidatePool(previous, current, { reference = null, label = (_d
     base ??= result;
     const keys = new Set([...keysOf(previous, source.project, reference), ...keysOf(current, source.project, reference)]);
     if (keys.size < 2) continue;
+    const everywhere = sliceKeys(previous, current, source.project, reference);
     for (const factor of [...result.positive, ...result.negative]) {
-      if (NOT_CAUSES.has(factor.key) || NOT_CAUSES.has(factor.name)) continue;
+      if (NOT_CAUSES.has(factor.key) || NOT_CAUSES.has(factor.name) || everywhere.has(factor.key)) continue;
       if (factor.ratings < MIN_CANDIDATE_RATINGS) continue;
       if (source.growing && !(factor.ratings > factor.previousRatings)) continue;
       candidates.push({ ...factor, type: source.type, caption: source.caption });

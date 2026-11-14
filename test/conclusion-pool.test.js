@@ -86,3 +86,13 @@ test('POOL-6 событие второй строки — из периода и
   assert.equal(contextEvent([{ kind: ANOMALY_EVENT, direction: BELOW, date: '2026-04-30' }], period, DOWN), null, 'вне периода — нет');
   assert.equal(contextEvent(null, period, DOWN), null);
 });
+
+test('POOL-7 триггер из фильтра — сам срез, а не причина, даже если у части оценок есть второй триггер', () => {
+  const rows = (mark, extraMark) => [
+    ...many(130, { operations: ['Платёж'], segment: 'ММБ', mark }),
+    ...many(40, { operations: ['Платёж', 'Выписка'], segment: 'СБ', mark: extraMark }),
+  ];
+  const pool = candidatePool(rows(5, 5), rows(3, 4));
+  assert.equal(pool.candidates.some(({ name }) => name === 'Платёж'), false, '«Платёж» есть в каждой оценке — это фильтр');
+  assert.ok(pool.candidates.some(({ name }) => name === 'Выписка'), 'positive control: второй триггер остаётся кандидатом');
+});
