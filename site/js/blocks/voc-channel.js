@@ -86,13 +86,14 @@ export function renderVocChannel(block, context) {
   /*
     Анатомия сегментов: дельта VOC справа сверху от числа; без сравнения слот пуст и держит место (B-07).
     Нижняя строка — как у сегментов: объём с дельтой, прогноз незаконченного периода и пометка выборки.
-    Коридор плана — справа сверху, под бейджем плана: читается вместе с ним, а число внизу не сдвигается
+    Коридор плана — справа сверху, под бейджем плана: читается вместе с ним. На его прежнем месте между числом и
+    объёмом — пустая строка той же высоты: число и «N оценок» стоят, где стояли, карточка «дышит»
   */
   const count = slice.length;
   const previousCount = previousSlice?.length;
   const caption = metaRowNode(countGroupNode(count, previousCount, period), forecastNode(count, previousCount, period, { focusable: true }), sufficiencyNode(slice, { focusable: true }))
     ?? emptyCaption();
   const layout = element('div', 'metric metric--big');
-  appendAll(layout, planCaptionNode(plan), pairNode(formatVoc(value), leadNode(vocDelta(slice, previousSlice), { large: true }), 'metric__value--big'), caption);
+  appendAll(layout, planCaptionNode(plan, { corner: true }), pairNode(formatVoc(value), leadNode(vocDelta(slice, previousSlice), { large: true }), 'metric__value--big'), emptyCaption(), caption);
   block.setContent(layout);
 }

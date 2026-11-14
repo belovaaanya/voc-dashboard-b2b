@@ -93,10 +93,10 @@ test('FC-8 карточки: «?» в строке объёма у большо�
   const now = ratingsWithMarks([5, 4, 5]);
   const before = ratingsWithMarks([5, 5, 4, 4, 5, 5, 5]);
   renderVocChannel(block, { slice: now, previousSlice: before, state: { channel: 'АБМ', filters: {} }, period: NOVEMBER, reference: null, label: (_d, code) => code, dimensions: [] });
-  assert.ok(content.querySelector('.metric__caption')?.querySelector('.metric__forecast'));
+  assert.ok(content.querySelectorAll('.metric__caption').at(-1)?.querySelector('.metric__forecast'));
   vocSegment(0)(block, { segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period: NOVEMBER, reference: null, label: (_d, code) => code,
     select: () => ({ rows: now, previous: before }), setState() {} });
-  assert.ok(content.querySelector('.metric__caption')?.querySelector('.metric__forecast'));
+  assert.ok(content.querySelectorAll('.metric__caption').at(-1)?.querySelector('.metric__forecast'));
   assert.match(content.getAttribute('aria-label'), /Период не закончен: если темп сохранится, к концу месяца будет ≈7 оценок \(0 к октябрю\)/);
   vocSegment(0)(block, { segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period: resolvePreset('month', '2026-10-31'), reference: null, label: (_d, code) => code,
     select: () => ({ rows: now, previous: before }), setState() {} });
@@ -104,16 +104,19 @@ test('FC-8 карточки: «?» в строке объёма у большо�
   assert.doesNotMatch(readableText(content), /\?/);
 });
 
-test('FC-9 коридор плана — первым в большой карточке, справа сверху; число не сдвигается', () => {
+test('FC-9 коридор плана — первым в большой карточке, справа сверху; на его месте пустая строка — число не сдвигается', async () => {
   let content;
   const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
   const plan = { channel: 'АБМ', segment: null, period_from: '2026-05-01', period_to: '2026-05-31', min: 4.88, max: 4.95 };
   renderVocChannel(block, { slice: ratingsWithMarks([5, 4]), previousSlice: ratingsWithMarks([5]), state: { channel: 'АБМ', filters: {} },
     period: { from: '2026-05-01', to: '2026-05-31' }, reference: { plan: [plan] }, label: (_d, code) => code, dimensions: [] });
-  const order = [...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__') && name !== 'metric__meta'));
-  assert.deepEqual(order, ['metric__plan', 'metric__pair', 'metric__caption']);
+  const order = [...content.children].map((child) => classes(child).filter((name) => name.startsWith('metric__') && name !== 'metric__meta').join(' '));
+  assert.deepEqual(order, ['metric__plan', 'metric__pair', 'metric__caption metric__caption--empty', 'metric__caption'], 'на прежнем месте коридора — пустая строка той же высоты');
   assert.equal(readableText(content.children[0]), 'План: 4,88–4,95');
-  assert.doesNotMatch(readableText(content.children[2]), /План/, 'внизу — только объём с дельтой');
+  assert.equal(content.children[2].getAttribute('aria-hidden'), 'true');
+  assert.doesNotMatch(readableText(content.children[3]), /План/, 'внизу — только объём с дельтой');
+  const { planCaptionNode } = await import('../site/js/blocks/metric-card.js');
+  assert.ok(!classes(planCaptionNode(plan)).includes('metric__plan'), 'в строке подписи дайджеста коридор — без угла');
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.match(css, /\.metric__plan\s*\{[^}]*align-self:\s*flex-end;[^}]*margin-block-end:\s*auto/);
 });

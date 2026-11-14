@@ -175,10 +175,10 @@ export function planDotNode(value, plan) {
   return dot;
 }
 
-/** Коридор плана — справа сверху карточки, под бейджем плана в шапке; число внизу не сдвигается. */
-export function planCaptionNode(plan) {
+/** Коридор плана; `corner` — справа сверху большой карточки, под бейджем плана (в строке подписи дайджеста — без него). */
+export function planCaptionNode(plan, { corner = false } = {}) {
   if (!plan) return null;
-  return element('span', 'metric__meta metric__plan', `План: ${formatVoc(plan.min)}–${formatVoc(plan.max)}`);
+  return element('span', corner ? 'metric__meta metric__plan' : 'metric__meta', `План: ${formatVoc(plan.min)}–${formatVoc(plan.max)}`);
 }
 
 export function countNode(count) {
