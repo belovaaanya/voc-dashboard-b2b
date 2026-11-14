@@ -91,7 +91,8 @@ function weeklyNode(weeks, plan) {
   const band = plan ? { min: plan.min, max: plan.max } : null;
   /* Недели и план — в базе чисел под итогом страницы, а не подписью в каждой карточке */
   /* Под точками — даты начала недель, ролью оси: видно, что шаг — неделя */
-  wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, fill: true, label: vocText, band, glow: true,
+  /* Коридор плана — серой заливкой, как на главной: план нейтрален, зелёный читался бы как «хорошо» */
+  wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, fill: true, label: vocText, band, flatBand: true, glow: true,
     axis: points.map(({ from }) => dayMonth(from)) }));
   return wrap;
 }
