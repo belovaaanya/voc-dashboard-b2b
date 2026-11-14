@@ -50,7 +50,8 @@ test('CMP-2 J-65: база — по оценкам канала за прошл�
   assert.deepEqual(metricsBase(APRIL, channelRows), { ...APRIL, from: '2026-04-10' }, 'КИБ без прошлых оценок, но у канала они есть — база остаётся, не шире данных');
   assert.equal(metricsBase(APRIL, [rating({ appeal_date: '2026-05-10' })]), null, 'у канала нет прошлых оценок — нет и дельт, нет и базы');
   assert.equal(metricsBase(null, channelRows), null);
-  assert.match(read('site/js/main.js'), /comparedTo: metricsBase\(context\.previousPeriod, context\.rows\)/);
+  /* Строка базы — только у вида главной (главная и «Для аналитика»): на других страницах карточек метрик нет */
+  assert.match(read('site/js/main.js'), /comparedTo: viewOf\(state\.page\) === DEFAULT_PAGE \? metricsBase\(context\.previousPeriod, context\.rows\) : null/);
 });
 
 test('CMP-2 J-65: карточки не подписывают базу сами, дельта при этом есть', () => {

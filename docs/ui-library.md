@@ -51,6 +51,7 @@
 | переключатель вариантов: табы, разрезы, гранулярность, каналы; подпись перед ним | `segmented` `sm` / `lg` (`C-03`); `caption` — подпись слева, табы и подпись переносятся вместе, `captionTone: 'secondary'` — подпись ярче | `js/components/segmented.js` | `segmented.css` |
 | масштаб графика: дни, недели, месяцы | `scaleTabs` на `segmented`; ручной масштаб помнится для периода — `periodScaleMemory` (`J-182`) | `js/components/scale-tabs.js` | `segmented.css` |
 | период блока и шапки | `periodPicker` | `js/components/period-picker.js` | `shell.css` `.control-popover*` |
+| месяц дайджеста в шапке | `monthPicker` | `js/components/month-picker.js` | `shell.css` `.control-popover*` — те же кнопки-пресеты, что у периода |
 | фильтр с checkbox-списком: шапка, колонка таблицы | `filterPopover` (заголовок, draft, «Сбросить» / «Применить», `J-182`) | `js/components/filter-popover.js` | `shell.css` `.control-popover*` |
 | выбор продуктов и триггеров | `triggerChoices`, `triggerGroups` | `js/components/trigger-choices.js` | `trigger-choices.css` |
 | поиск в блоке | `searchField` (имя — скрытым текстом label, без `aria-label`; placeholder — пример запроса; `J-182`) | `js/components/search-field.js` | `search-field.css`; у блока — только ширина поля |
