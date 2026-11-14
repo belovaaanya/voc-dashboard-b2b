@@ -476,6 +476,21 @@ function planText(plan) {
   return plan ? ` · план ${formatVoc(plan.min)}–${formatVoc(plan.max)}` : '';
 }
 
+/*
+  Оценки ролей вне четырёх плиток (J-197 их не показывает) — тихой строкой внизу страницы: сколько их всего и у каких ролей
+  больше всего, только числа. Все оценки месяца у четырёх ролей — карточки нет
+*/
+export function renderOtherRoles(block, context) {
+  const others = rolesOf(context)?.others;
+  block.element.hidden = !others?.total;
+  if (!others?.total) return;
+  block.setTitle('Другие роли');
+  block.setHead();
+  const list = others.top.map(({ role, count }) => `${role} — ${formatCount(count)}`).join(', ');
+  const rest = others.roles > others.top.length ? ` и ещё ${others.roles - others.top.length}` : '';
+  block.setContent(element('p', 'roles-others', `Ещё ${formatRatings(others.total)} у других ролей: ${list}${rest}`));
+}
+
 export function renderRoles(block, context) {
   const data = rolesOf(context);
   const os = context.dimensions?.some(({ key }) => key === 'os') ? context.state.filters?.os ?? [] : [];

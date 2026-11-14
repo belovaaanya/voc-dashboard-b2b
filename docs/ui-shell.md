@@ -312,6 +312,7 @@ anchoring (WebKit — окно приложения, Safari) укоротивш�
 | `digest-os` | `digest-dko` | [blocks-digest](blocks-digest.md) |
 | `roles` | `roles` | [blocks-digest](blocks-digest.md) |
 | `role-N` | `roles` | [blocks-digest](blocks-digest.md) |
+| `roles-other` | `roles` | [blocks-digest](blocks-digest.md) |
 
 ### Объект контекста
 
