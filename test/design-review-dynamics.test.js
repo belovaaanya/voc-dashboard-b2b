@@ -101,3 +101,19 @@ test('неделя 16–22.11: у графика нет системной по�
   assert.match(hovered, /stroke:\s*color-mix\(in srgb, currentColor/, 'кольцо — цвет точки');
   assert.doesNotMatch(hovered, /--color-text-strong/, 'positive control: не белое');
 });
+
+test('неделя 16–22.11: полоса событий под графиком — только в разделе «Для аналитика» и только из готовых событий календаря', async () => {
+  const { calendarEventsOf } = await import('../site/js/state/event-analysis.js');
+  const withRollout = { ...reference, rollouts: [{ channel: 'АБМ', date: '2026-05-10', users: 10, feature: 'Новый экран' }] };
+  const stripHeight = (block) => block.element.querySelector('.chart-stage').style.getPropertyValue('--chart-events-height');
+  const main = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
+  renderDynamics(main, { ...context(), reference: withRollout });
+  assert.equal(stripHeight(main), '', 'на главной полосы нет');
+  const analyst = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
+  const ctx = { ...context(), reference: withRollout, analyst: true };
+  renderDynamics(analyst, ctx);
+  assert.equal(stripHeight(analyst), '', 'события ещё не посчитаны — график без полосы, сам их не считает');
+  calendarEventsOf(ctx);
+  renderDynamics(analyst, ctx);
+  assert.match(stripHeight(analyst), /^\d+px$/, 'positive control: события готовы — место под полосу есть');
+});
