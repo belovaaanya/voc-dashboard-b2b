@@ -70,7 +70,8 @@ test('CONV-5 карточка: у аналитика за целый месяц 
   assert.match(month.content.attributes.class, /conversion--compact/);
   const steps = month.content.querySelectorAll('.conversion__step');
   assert.equal(steps.length, 3, 'узкая карточка — только ступени с данными');
-  assert.equal(steps[0].querySelector('.conversion__value').textContent, '2', 'у оценок крупно — число');
+  assert.match(steps[0].querySelector('.conversion__value').textContent, /^100,0\s%$/, 'у оценок крупно — база 100 %');
+  assert.match(steps[0].querySelector('.conversion__share').textContent, /^2\s/, 'мелко — число оценок');
   assert.match(steps[2].querySelector('.conversion__value').textContent, /^50,0\s%$/, 'у «С ОС» крупно — доля');
   assert.match(steps[2].querySelector('.conversion__share').textContent, /^1\s/, 'мелко — число');
   assert.equal(steps[2].title, 'С комментарием или обзвоном');
@@ -114,9 +115,9 @@ test('CONV-8 главная: конверсия за любой период —
   assert.deepEqual(view.titles, ['Конверсия опроса']);
   assert.equal(view.head.note, 'за 01.11–09.11.26, от оценивших', 'период назван: ступени — не за месяц');
   const values = [...view.content.querySelectorAll('.conversion__value')].map((node) => node.textContent.replace(/\s/g, ' '));
-  assert.deepEqual(values, ['3', '66,7 %', '33,3 %'], 'крупно: оценки — числом, сниженные и с ОС — долей, по срезу периода');
+  assert.deepEqual(values, ['100,0 %', '66,7 %', '33,3 %'], 'крупно — доля от оценивших у всех ступеней, по срезу периода');
   const small = [...view.content.querySelectorAll('.conversion__share')].map((node) => node.textContent.replace(/\s/g, ' '));
-  assert.deepEqual(small.slice(2), ['100,0 %', '2 оценки', '1 оценка'], 'мелко: у оценок «100 %», у долей — число');
+  assert.deepEqual(small.slice(2), ['3 оценки', '2 оценки', '1 оценка'], 'мелко — всегда число');
 });
 
 test('CONV-9 рамка луча с запасом: дальнее свечение (масштаб и 3σ размытия) гаснет внутри неё, а не срезается краем', async () => {
@@ -154,12 +155,12 @@ test('CONV-9 рамка луча с запасом: дальнее свечен�
   assert.doesNotMatch(css, /\.conversion::before/);
 });
 
-test('CONV-10 изменение к прошлому периоду: оценки — числом, 1–3 и «с ОС» — долей в п.п., смысл роста у каждой ступени', () => {
+test('CONV-10 изменение к прошлому периоду: у оценок нет, 1–3 и «с ОС» — долей в п.п., смысл роста у каждой ступени', () => {
   const previous = [...Array.from({ length: 8 }, () => rating({ mark: 5 })), rating({ mark: 2, has_feedback: true }), rating({ mark: 1, has_feedback: false })];
   const current = [...Array.from({ length: 6 }, () => rating({ mark: 5 })), ...[2, 2, 3].map((mark) => rating({ mark, has_feedback: true }))];
   const steps = Object.fromEntries(surveyConversion(current, previous).map((step) => [step.key, step.change]));
   assert.equal(steps.mau, null);
-  assert.deepEqual(steps.rated, { kind: 'count', value: -1, percent: -10, growth: 'good' }, 'больше оценок — хорошо; в процентах к прошлому: 9 против 10 — −10 %');
+  assert.equal(steps.rated, null, 'у оценок изменения нет: их доля — база, всегда 100 %');
   assert.equal(steps.negative.kind, 'share');
   assert.ok(Math.abs(steps.negative.value - (300 / 9 - 20)) < 1e-9, 'доля 1–3: 33,3 % против 20 %');
   assert.equal(steps.negative.growth, 'bad', 'рост доли 1–3 — плохо');
@@ -168,29 +169,20 @@ test('CONV-10 изменение к прошлому периоду: оценк�
   assert.ok(surveyConversion(current, []).every(({ change }) => change === null), 'без прошлого периода изменений нет');
 });
 
-test('CONV-11 незаконченный период: дельта оценок третьим серым и «?» с прогнозом, доли — прежнего цвета; целый месяц — как был', async () => {
+test('CONV-11 незаконченный период: у оценок изменения и прогноза нет, доли — цвет по смыслу', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { renderConversion } = await import('../site/js/blocks/conversion.js');
-  const render = (period) => {
-    let content;
-    const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
-    const slice = [rating({ mark: 5, appeal_date: '2026-11-03' }), rating({ mark: 2, has_feedback: true, appeal_date: '2026-11-05' })];
-    const previousSlice = Array.from({ length: 10 }, (_, index) => rating({ mark: index ? 5 : 1, has_feedback: false, appeal_date: '2026-10-10' }));
-    renderConversion(block, { slice, previousSlice, period, rows: slice });
-    const changes = [...content.querySelectorAll('.conversion__change')];
-    const tone = (node) => node.querySelector('.delta')?.attributes.class.split(' ').find((name) => name.startsWith('tone--'));
-    return { rated: changes[0], negative: changes[1], tone };
-  };
-  const unfinished = render({ preset: 'month', from: '2026-11-01', to: '2026-11-09', complete: false });
-  assert.equal(unfinished.tone(unfinished.rated), 'tone--faint', 'часть ноября против целого октября — не тревога');
-  const hint = unfinished.rated.querySelector('.metric__forecast');
-  assert.ok(hint, '«?» с прогнозом по темпу');
-  assert.match(hint.dataset.forecast, /к концу месяца будет ≈7 оценок \(−3 к октябрю\)/);
-  assert.equal(unfinished.tone(unfinished.negative), 'tone--negative', 'доли сравнимы и при неполном периоде — цвет по смыслу');
-  const whole = render({ preset: 'month', from: '2026-11-01', to: '2026-11-30', complete: true });
-  assert.equal(whole.tone(whole.rated), 'tone--negative', 'целый месяц: меньше оценок — красный, как был');
-  assert.equal(whole.rated.querySelector('.metric__forecast'), null);
+  let content;
+  const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
+  const slice = [rating({ mark: 5, appeal_date: '2026-11-03' }), rating({ mark: 2, has_feedback: true, appeal_date: '2026-11-05' })];
+  const previousSlice = Array.from({ length: 10 }, (_, index) => rating({ mark: index ? 5 : 1, has_feedback: false, appeal_date: '2026-10-10' }));
+  renderConversion(block, { slice, previousSlice, period: { preset: 'month', from: '2026-11-01', to: '2026-11-09', complete: false }, rows: slice });
+  const steps = content.querySelectorAll('.conversion__step');
+  assert.equal(steps[2].querySelector('.delta'), null, 'у оценок изменения нет');
+  assert.equal(content.querySelector('.metric__forecast'), null, 'прогноза числа оценок в конверсии нет');
+  const tone = steps[3].querySelector('.delta').attributes.class.split(' ').find((name) => name.startsWith('tone--'));
+  assert.equal(tone, 'tone--negative', 'доли сравнимы и при неполном периоде — цвет по смыслу');
 });
 
 test('CONV-12 узкая карточка: дельты без стрелок, колонки CSS совпадают с центрами полосы', async () => {
@@ -230,7 +222,7 @@ test('CONV-13 узкая карточка и старая выгрузка бе�
   assert.equal(steps[2].querySelector('.value-empty').textContent, '—');
 });
 
-test('CONV-14 иерархия: крупно значение и изменение в одной строке, мелко второе значение; у оценок — проценты', async () => {
+test('CONV-14 иерархия (исправляет J-299): крупно доля и изменение в п.п. в одной строке, мелко число; оценки — 100 % без изменения', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { renderConversion } = await import('../site/js/blocks/conversion.js');
@@ -241,9 +233,11 @@ test('CONV-14 иерархия: крупно значение и изменен�
   renderConversion(block, { slice, previousSlice, period: { preset: 'month', from: '2026-05-01', to: '2026-05-31', complete: true }, rows: slice });
   const steps = content.querySelectorAll('.conversion__step');
   const line = (step) => step.querySelector('.conversion__line');
-  assert.equal(line(steps[2]).querySelector('.conversion__value').textContent, '3');
-  assert.match(line(steps[2]).querySelector('.conversion__change').textContent, /^−25\s%/, 'оценки: 3 против 4 — −25 %');
-  assert.match(steps[2].querySelector('.conversion__share').textContent, /^100,0\s%$/);
-  assert.match(line(steps[3]).querySelector('.conversion__change').textContent, /^\+33,3\sп\.\sп\./, '1–3 — изменение доли в п.п. в строке доли');
+  assert.match(line(steps[2]).querySelector('.conversion__value').textContent, /^100,0\s%$/, 'оценки — база 100 %');
+  assert.equal(line(steps[2]).querySelector('.delta'), null, 'без изменения');
+  assert.match(steps[2].querySelector('.conversion__share').textContent, /^3\s/, 'мелко — число оценок');
+  assert.match(line(steps[3]).querySelector('.conversion__value').textContent, /^33,3\s%$/, '1–3 крупно — доля');
+  assert.match(line(steps[3]).querySelector('.conversion__change').textContent, /^\+33,3\sп\.\sп\./, 'изменение доли в п.п. в той же строке');
+  assert.match(steps[3].querySelector('.conversion__share').textContent, /^1\s/, 'мелко — число');
   assert.ok(line(steps[0]).querySelector('.value-empty'), 'MAU — «—», как было');
 });
