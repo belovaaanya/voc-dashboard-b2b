@@ -42,18 +42,64 @@
   min-width: 0;
 }
 
-/* Тренд берёт остаток строки: линия масштабируется в него целиком по ширине, высота — по пропорции линии */
+/*
+  Тренд — остаток строки значения на её высоту (высота числа): строка и карточка (176 px) не растут. Подписи крайних точек —
+  над линией и под ней; ширина тренда — контейнер для правила узкой карточки ниже
+*/
 .metric__trend {
   display: flex;
   flex: 1 1 0;
-  justify-content: flex-end;
   min-width: 0;
   max-width: calc(var(--space-10) * 3);
+  align-self: stretch;
+  container-type: inline-size;
 }
 
-.metric__trend > svg {
+.metric__trend > .sparkline-labels {
+  flex: 1 1 auto;
   width: 100%;
-  height: auto;
+  /* В высоте числа (48 px) — подпись значения, линия ≈20 px и шаги: подпись ближе к точке, шаги вплотную к линии */
+  padding-block-start: var(--space-3);
+}
+
+.metric__trend .sparkline-labels__value {
+  --label-shift: calc(-100% - var(--space-1));
+  /* Ореол цветом поверхности: в узком тренде линия к крайней точке проходит под подписью — подпись читается поверх */
+  text-shadow: 0 0 var(--space-1) var(--color-surface), 0 0 calc(var(--space-1) / 2) var(--color-surface);
+}
+
+/* Линия берёт остаток высоты, а не высоту из пропорции viewBox; ряд шагов не сжимается */
+.metric__trend .sparkline-labels__plot {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+}
+
+.metric__trend .sparkline--fill {
+  min-height: 0;
+}
+
+.metric__trend .sparkline-labels__axis {
+  flex: none;
+  margin-block-start: 0;
+}
+
+/*
+  Ширина тренда — остаток строки за числом и дельтой (docs/blocks-metrics.md — замеры по ширинам). Подписи обеих
+  крайних точек (2 × ≈23 px и зазор) помещаются от 56 px; уже — линия и последнее значение; совсем узко — тренда нет:
+  строка и карточка не растут, ничего не вылезает
+*/
+@container (width < 56px) {
+  .metric__trend .sparkline-labels__axis,
+  .metric__trend .sparkline-labels__value--start {
+    display: none;
+  }
+}
+
+@container (width < 24px) {
+  .metric__trend > .sparkline-labels {
+    visibility: hidden;
+  }
 }
 
 .metric__lead--empty,
@@ -171,10 +217,10 @@
   gap: var(--space-2);
 }
 
-/* Поле числа под весь диапазон 1,00–5,00: дельты трёх карточек стоят на одном отступе (J-17) */
+/* Поле числа — по своим цифрам (решение пользователя, отменяет запас под «1,00–5,00» из J-17): остаток строки — тренду.
+   Цифры моноширинные (shell.css), поэтому число не прыгает при смене значения */
 .metric--segment .metric__pair > .metric__value {
   flex: none;
-  inline-size: calc(4ch + 4 * var(--tracking-value));
   white-space: nowrap;
 }
 

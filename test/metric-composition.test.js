@@ -168,21 +168,57 @@ test('J-65 прочерк и разделитель — с запасным cont
   }
 });
 
-/* Мини-тренд VOC сегмента вернулся по решению пользователя (отменяет J-107): справа в строке значения */
-test('segment trend: VOC по шагам периода справа от числа; меньше двух шагов с оценками — без тренда', async () => {
+/* Мини-тренд VOC сегмента: три шага периода, VOC над точкой, шаг коротко под линией; шаг без оценок — разрыв */
+test('segment trend: три шага периода справа от числа, подписи у крайних точек; без данных — разрыв; меньше двух точек — без тренда', async () => {
   const { trendNode } = await import('../site/js/blocks/metric-card.js');
-  const period = { from: '2026-05-01', to: '2026-05-31' };
-  const days = ['2026-05-04', '2026-05-12', '2026-05-20'].flatMap((appeal_date, index) => ratingsWithMarks([5, index + 2], { appeal_date }));
-  const trend = trendNode(days, period);
-  assert.ok(trend && classes(trend).includes('metric__trend'));
-  assert.match(trend.title, /по неделям/, 'месяц — шаг неделя: дней больше 16 точек, D-52');
-  assert.equal(trendNode(ratingsWithMarks([5, 4], { appeal_date: '2026-05-04' }), period), null, 'одна точка — не тренд');
-  assert.equal(trendNode(days, null), null);
+  const { trendSteps, trendValues } = await import('../site/js/core/segment-trend.js');
+  const period = { from: '2026-11-01', to: '2026-11-30' };
+  const steps = trendSteps(period);
+  assert.deepEqual(steps.map(({ label }) => label), ['сен', 'окт', 'ноя'], 'месяц — три месяца по времени слева направо');
+  assert.deepEqual(trendSteps({ from: '2026-10-01', to: '2026-12-31' }).map(({ label }) => label), ['Q2', 'Q3', 'Q4']);
+  assert.deepEqual(trendSteps({ from: '2026-11-03', to: '2026-11-13' }).map(({ label }) => label), ['26.10', '02.11', '09.11'], 'произвольный период — недели с понедельника');
+  const rows = [...ratingsWithMarks([5, 4], { appeal_date: '2026-09-10' }), ...ratingsWithMarks([5], { appeal_date: '2026-11-04' })];
+  const values = trendValues(rows, steps);
+  assert.deepEqual(values, [4.5, null, 5], 'октябрь без оценок — разрыв');
+  const trend = trendNode(values, steps, 'month');
+  assert.ok(classes(trend).includes('metric__trend'));
+  assert.match(trend.getAttribute('aria-label'), /по месяцам: сен 4,50, окт нет оценок, ноя 5,00/);
+  assert.equal(trendNode([null, null, 5], steps, 'month'), null, 'одна точка — не тренд');
 
   let content = null;
   const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
-  vocSegment(0)(block, { segments: ['ММБ'], state: { filters: {} }, period, label: (key, code) => code, select: () => ({ rows: days, previous: [] }), setState() {} });
-  const [row] = content.children;
+  const select = ({ from }) => ({ rows: from ? rows : rows.filter(({ appeal_date: date }) => date >= period.from), previous: [] });
+  vocSegment(0)(block, { segments: ['ММБ'], state: { filters: {} }, period, label: (key, code) => code, select, setState() {} });
+  const [row, caption] = content.children;
   assert.ok(classes(row).includes('metric__value-row'));
-  assert.deepEqual([...row.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__trend'], 'число с дельтой слева, тренд справа');
+  assert.deepEqual([...row.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__trend'], 'тренд справа от числа с дельтой');
+  assert.ok(classes(caption).includes('metric__caption'), 'подпись — строкой ниже, высота карточки прежняя');
+
+  const full = trendNode([4.5, 4.7, 5], steps, 'month');
+  const labels = full.querySelectorAll('.sparkline-labels__value').map((node) => node.textContent);
+  assert.deepEqual(labels, ['4,50', '5,00'], 'значения — только у крайних точек');
+  assert.deepEqual(full.querySelectorAll('.sparkline-labels__tick').map((node) => node.textContent), ['сен', '', 'ноя'], 'шаги — только у крайних точек');
+  const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(css, /@container \(width < 56px\)\s*\{[^}]*sparkline-labels__axis[^}]*sparkline-labels__value--start/, 'в узкой карточке — линия и последнее значение');
+  assert.match(css, /@container \(width < 24px\)\s*\{[^}]*sparkline-labels\s*\{\s*visibility:\s*hidden/, 'совсем узко — тренда нет, строка не растёт');
+});
+
+test('segment trend: цвет — направление первой и последней точки, не план; ореол, вертикаль последней точки, пунктир плана', async () => {
+  const { trendNode } = await import('../site/js/blocks/metric-card.js');
+  const { trendDirection, trendSteps } = await import('../site/js/core/segment-trend.js');
+  assert.equal(trendDirection([4.9, 4.95, 4.8]), 'down', 'последняя ниже первой — вниз, даже если в середине рост');
+  assert.equal(trendDirection([4.7, null, 4.8]), 'up');
+  assert.equal(trendDirection([4.8, 4.6, 4.804]), 'flat', 'меньше 0,01 после округления — без изменений');
+  assert.equal(trendDirection([null, 4.8, null]), null);
+  const steps = trendSteps({ from: '2026-11-01', to: '2026-11-30' });
+  const tone = (node) => classes(node.querySelector('.sparkline')).find((name) => name.startsWith('tone--'));
+  assert.equal(tone(trendNode([4.9, 4.8, 4.7], steps, 'month', { direction: 'down' })), 'tone--negative');
+  assert.equal(tone(trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up' })), 'tone--positive');
+  assert.equal(tone(trendNode([4.8, 4.9, 4.8], steps, 'month', { direction: 'flat' })), 'tone--neutral');
+  const trend = trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up', level: 4.75 });
+  assert.equal(trend.querySelectorAll('.sparkline__line--glow').length, 1, 'ореол — размытая копия линии');
+  assert.ok(trend.querySelector('.sparkline__area'), 'заливка под линией остаётся');
+  assert.ok(trend.querySelector('.sparkline__rule'), 'вертикаль от последней точки');
+  assert.ok(trend.querySelector('.sparkline__level'), 'граница плана внутри шкалы — пунктиром');
+  assert.equal(trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up', level: 4.5 }).querySelector('.sparkline__level'), null, 'вне шкалы — без пунктира');
 });

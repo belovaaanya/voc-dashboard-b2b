@@ -14,7 +14,6 @@ import { delta } from '../components/delta.js';
 import { valueDelta } from '../components/value-delta.js';
 import { EMPTY_MARK, emptyValue } from '../components/empty-value.js';
 import { sparkline } from '../components/sparkline.js';
-import { buildTimeSeries, SCALE_OPTIONS, sparklineScale } from '../core/timeseries.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { statusDot } from '../components/status-dot.js';
 import { element } from '../ui/dom.js';
@@ -100,22 +99,29 @@ export function pairNode(valueText, lead, modifier, { wrap = false } = {}) {
   return valueDelta(valueNode(valueText, modifier), lead, { className: 'metric__pair', wrap });
 }
 
-/* Шаг мини-тренда словом — для подсказки: «по дням», «по неделям» */
-const TREND_STEP = { day: 'по дням', week: 'по неделям', month: 'по месяцам', quarter: 'по кварталам' };
+/* Шаг мини-тренда словом — для подсказки и доступного имени */
+const TREND_STEP = { month: 'по месяцам', quarter: 'по кварталам', week: 'по неделям' };
 
 /**
- * Мини-тренд VOC сегмента (решение пользователя, отменяет J-107): VOC по шагам выбранного периода — шаг по длине
- * периода, не больше 16 точек (`sparklineScale`, D-52): месяц — дни, квартал — недели. Нейтральный, без осей;
- * меньше двух шагов с оценками — тренда нет. Справа в строке значения, на всё свободное место.
+ * Мини-тренд VOC сегмента: три точки по шагу периода (`core/segment-trend.js`), справа от числа в строке значения.
+ * Подписи — только у крайних точек: VOC над точкой, шаг под линией («сен … ноя»); средняя точка без подписи —
+ * три подписи в остаток строки не помещаются. В узкой карточке подписи гаснут (metrics.css). Все шаги и значения —
+ * в подсказке и доступном имени. Шаг без оценок — разрыв; меньше двух точек с оценками — тренда нет.
  */
-export function trendNode(rows, period) {
-  if (!period?.from || !period?.to) return null;
-  const scale = sparklineScale(period);
-  const values = buildTimeSeries(rows, period, scale).map(({ voc: value }) => value);
+export function trendNode(values, steps, step, { direction = null, level = null } = {}) {
   if (values.filter((value) => value !== null).length < 2) return null;
   const trend = element('span', 'metric__trend');
-  trend.title = `VOC ${TREND_STEP[scale] ?? SCALE_OPTIONS.find(({ value }) => value === scale)?.label ?? ''} за период`;
-  trend.append(sparkline(values, { tone: 'neutral' }));
+  const caption = `VOC ${TREND_STEP[step] ?? ''}: ${steps.map(({ label }, index) => `${label} ${values[index] === null ? 'нет оценок' : formatVoc(values[index])}`).join(', ')}`;
+  trend.title = caption;
+  trend.setAttribute('role', 'img');
+  trend.setAttribute('aria-label', caption);
+  const end = (index) => index === 0 || index === steps.length - 1;
+  /* Цвет — направление динамики, а не статус плана: бейдж и тренд могут расходиться (ниже плана, но растёт — зелёный) */
+  trend.append(sparkline(values, {
+    tone: GROWTH.good[direction] ?? 'neutral', wide: true, fill: true, halo: true, endRule: true, level,
+    label: (value, index) => (end(index) ? formatVoc(value) : null),
+    axis: steps.map(({ label }, index) => (end(index) ? label : '')),
+  }));
   return trend;
 }
 
