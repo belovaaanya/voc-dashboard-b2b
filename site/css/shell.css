@@ -845,11 +845,24 @@ body::before {
 .shell-head__meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-2) var(--space-4);
   color: var(--color-text-tertiary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
+}
+
+/* Строка только со скрытым h1 места не занимает */
+.shell-head__meta--hidden {
+  display: contents;
+}
+
+/* Заголовок страницы — короткий, ролью заголовка блока и основным цветом: читается раньше служебной строки рядом */
+.shell-head__title {
+  margin: 0;
+  color: var(--color-text-strong);
+  font: var(--type-title);
+  letter-spacing: var(--tracking-title);
 }
 
 /* J-115: «С кэшбеком» — переключатель в строке фильтров; состояние — положением ручки и подписью, не только цветом (D-26) */
