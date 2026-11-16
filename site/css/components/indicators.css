@@ -42,6 +42,11 @@
   --tone-ink: var(--color-positive-ink);
 }
 
+/* Бейдж «В плане» — едва заметная ровная зелёная заливка вместо свечения к краю: зелёный, но заметно светлее «Выше плана» */
+.badge.tone--positive-soft {
+  background: color-mix(in srgb, var(--color-positive) var(--tone-soft-fill), transparent);
+}
+
 .tone--orange {
   --tone: var(--color-orange);
 }
