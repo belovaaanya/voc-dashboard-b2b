@@ -341,6 +341,30 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(len(extract.ratings), 1)
         self.assertEqual((extract.ratings[0].emotion, extract.ratings[0].emotion_intensity), ("Тревога", 2))
 
+    def test_local_version_without_comment_gets_no_emotion(self):
+        """--local выбирает одну версию оценки: эмоция берётся только из строк с её комментарием."""
+        with self.assertRaises(vs.SchemaError, msg="без --local разный комментарий — конфликт факта"):
+            self.emotion_extract(("VOC-1", "Текст", ["Злость", 3, 1, 0, 0, 0, "цитата из текста клиента"]), ("VOC-1", None, [None] * 7))
+        for _ in range(3):
+            rating = vs.load(self.source, local=True).ratings[0]
+            if rating.client_comment:
+                self.assertEqual(rating.emotion, "Злость", "positive control: версия с комментарием сохраняет эмоцию")
+            else:
+                self.assertIsNone(rating.emotion)
+                self.assertIsNone(rating.emotion_intensity)
+
+    def test_conflicting_emotion_rows_warn(self):
+        extract = self.emotion_extract(("VOC-1", "Текст", ["Злость", 3, 1, 0, 0, 0, None]), ("VOC-1", "Текст", ["Удовлетворение", 0, 0, 0, 0, 0, None]))
+        self.assertEqual(extract.ratings[0].emotion, "Злость")
+        self.assertIn("import-emotion-conflict", cd.import_warnings(extract))
+        same = self.emotion_extract(("VOC-1", "Текст", ["Злость", 3, 1, 0, 0, 0, None]), ("VOC-1", "Текст", ["Злость", 3, 1, 0, 0, 0, None]))
+        self.assertNotIn("import-emotion-conflict", cd.import_warnings(same), "positive control: одинаковые строки — не конфликт")
+
+    def test_emotion_flags_accept_decimal_text(self):
+        for raw, expected in (("1,0", True), ("1.00", True), ("0,0", False), (" Да ", True), ("2", None)):
+            with self.subTest(raw=raw):
+                self.assertEqual(vs.as_flag(raw)[0], expected)
+
     def test_optional_calendar_event_columns_are_read_by_name(self):
         self.workbook()
         workbook = load_workbook(self.source)

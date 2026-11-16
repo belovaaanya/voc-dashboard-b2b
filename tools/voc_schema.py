@@ -409,10 +409,10 @@ def as_flag(value: object) -> tuple[bool | None, bool]:
     text = as_text(value)
     if text is None:
         return None, False
-    folded = text.casefold()
-    if folded in _TRUE or folded in {"1.0"}:
+    folded = re.sub(r"^([01])[.,]0+$", r"\1", text.casefold())
+    if folded in _TRUE:
         return True, False
-    if folded in _FALSE or folded in {"0.0"}:
+    if folded in _FALSE:
         return False, False
     return None, True
 
@@ -704,8 +704,15 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
             notices.append("import-multiple-annotations")
         # Скаляры совместимы со старым JSON; расчёты читают все annotations.
         primary = annotations[0] if annotations else (None,) * len(ANNOTATION_FIELDS)
-        # Эмоция — одна на оценку: строки разметки одного кода повторяют её, берётся первая заполненная
-        emotion = {name: next((getattr(row, name) for row in rows if getattr(row, name) is not None), None) for name in EMOTION_FIELDS}
+        # Эмоция — одна на оценку: строки разметки одного кода повторяют её, берётся первая заполненная. Только из строк
+        # с тем же комментарием, что у выбранной версии (в --local версия выбирается): без комментария — нет данных
+        same = [row for row in rows if row.client_comment == first.client_comment]
+        emotion = {name: next((getattr(row, name) for row in same if getattr(row, name) is not None), None) for name in EMOTION_FIELDS}
+        if not (first.client_comment and first.client_comment.strip()):
+            emotion = dict.fromkeys(EMOTION_FIELDS)
+        if "import-emotion-conflict" not in notices and any(
+                len({getattr(row, name) for row in same if getattr(row, name) is not None}) > 1 for name in EMOTION_FIELDS):
+            notices.append("import-emotion-conflict")
         ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion,
                                emotion_invalid=any(row.emotion_invalid for row in rows)))
     if resolved and "import-conflicts-resolved" not in notices:
