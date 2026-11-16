@@ -36,6 +36,29 @@
   --tone: var(--color-text-tertiary);
 }
 
+/* «В плане» — бледный зелёный: рамка и свечение — доля тона «хорошо», текст — его полным цветом (AA); «Выше плана» насыщеннее */
+.tone--positive-soft {
+  --tone: color-mix(in srgb, var(--color-positive) var(--tone-soft), transparent);
+  --tone-ink: var(--color-positive-ink);
+}
+
+/* «Выше плана» — насыщенный: сплошная заливка тона «хорошо», тёмный текст (решение пользователя: для руководителей это
+   премия, разница с бледным «В плане» читается сразу в обеих темах) */
+.tone--positive-strong {
+  --tone: var(--color-positive);
+  --tone-ink: var(--color-on-positive);
+}
+
+.badge.tone--positive-strong {
+  border-color: transparent;
+  background: var(--color-positive);
+}
+
+/* Бейдж «В плане» — едва заметная ровная зелёная заливка вместо свечения к краю: зелёный, но заметно светлее «Выше плана» */
+.badge.tone--positive-soft {
+  background: color-mix(in srgb, var(--color-positive) var(--tone-soft-fill), transparent);
+}
+
 .tone--orange {
   --tone: var(--color-orange);
 }

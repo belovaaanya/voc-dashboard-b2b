@@ -503,13 +503,27 @@ export function buildVerbatimRows(rows, verbatim, reference = null) {
     .sort((left, right) => right.date.localeCompare(left.date) || left.vocCcode.localeCompare(right.vocCcode));
 }
 
-function problemDomainsOf(row) {
-  const pairs = {};
+/*
+  Пара «группа + значение» — ключ групповых фильтров детализации: одна проблема под двумя ФО или одна категория
+  под двумя группами негатива — два разных выбора, выбор группы находит ровно её строки
+*/
+export const FILTER_PAIR_SEPARATOR = '\u001f';
+export const filterPair = (group, value) => `${group ?? ''}${FILTER_PAIR_SEPARATOR}${value}`;
+export function filterPairParts(key) {
+  const at = key.indexOf(FILTER_PAIR_SEPARATOR);
+  return at < 0 ? [null, key] : [key.slice(0, at) || null, key.slice(at + FILTER_PAIR_SEPARATOR.length)];
+}
+
+/* Пары «ФО + проблема» оценки — из каждой метки: проблема под несколькими ФО даёт несколько пар */
+function problemPairsOf(row) {
+  const pairs = new Map();
   for (const annotation of (row.annotations?.length ? row.annotations : [row])) {
     const problem = textOf(annotation.problem);
-    if (problem && !(problem in pairs)) pairs[problem] = textOf(annotation.domain);
+    if (!problem) continue;
+    const domain = textOf(annotation.domain);
+    pairs.set(filterPair(domain, problem), [domain, problem]);
   }
-  return pairs;
+  return [...pairs.values()];
 }
 
 function detailRow(row, items, reference) {
@@ -534,8 +548,8 @@ function detailRow(row, items, reference) {
     problemType: problemTypes.join(' · ') || null,
     problems,
     problem: problems.join(' · ') || null,
-    /* ФО каждой проблемы — из её метки: фильтр «Проблема» группирует проблемы по ФО */
-    problemDomains: problemDomainsOf(row),
+    /* ФО каждой проблемы — из её метки: фильтр «Проблема» выбирает пары «ФО + проблема» */
+    problemPairs: problemPairsOf(row),
     role: row.role || null,
     categoryGroup: textOf(item.category_group),
     category: textOf(item.category),
@@ -547,6 +561,16 @@ function detailRow(row, items, reference) {
   };
 }
 
+/*
+  Три классификации жалобы — откуда каждая: одна формулировка для подсказок разреза, шапок «Топ проблем»,
+  колонок «Обратной связи» и «Как считаются данные». «ДКО» не расшифровывается: расшифровка не подтверждена
+*/
+export const CLASSIFICATION_HINTS = {
+  trigger: 'Операция, после которой клиент поставил оценку; из выгрузки',
+  dko: 'Категория недовольства, присвоенная оценке при разборе; из выгрузки',
+  labeling: 'Наша разметка комментария и экспертизы по справочнику проблематик: функциональная область (ФО) и конкретная проблема',
+};
+
 /* Столбцы с фильтром по значению: у триггера и КП значений в строке может быть несколько */
 const VERBATIM_FILTERS = [
   { key: 'segment', values: (row) => [row.segment] },
@@ -555,10 +579,11 @@ const VERBATIM_FILTERS = [
   { key: 'products', values: (row) => row.products ?? [] },
   { key: 'domain', values: (row) => row.domains ?? [row.domain] },
   { key: 'problemType', values: (row) => row.problemTypes ?? [row.problemType] },
-  { key: 'problem', values: (row) => row.problems ?? [row.problem] },
+  /* Проблема и категория — парой с группой (filterPair): фильтр с группами выбирает значение именно этой группы */
+  { key: 'problem', values: (row) => (row.problemPairs ?? []).map(([domain, problem]) => filterPair(domain, problem)) },
   { key: 'role', values: (row) => [row.role] },
   { key: 'categoryGroup', values: (row) => [row.categoryGroup] },
-  { key: 'category', values: (row) => [row.category] },
+  { key: 'category', values: (row) => (row.category ? [filterPair(row.categoryGroup, row.category)] : []) },
   { key: 'os', values: (row) => [row.os] },
   { key: 'appVersion', values: (row) => [row.appVersion] },
   { key: 'rating', values: (row) => [String(row.rating)] },

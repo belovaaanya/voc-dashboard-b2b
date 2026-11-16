@@ -22,7 +22,7 @@ import { buildTimeSeries } from '../core/timeseries.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
 import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
-import { FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
+import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -78,8 +78,9 @@ function viewState(block, context) {
   ДКО считается как в антидрайверах (J-33, J-34, J-109), урон — формулой ДКО (J-110)
 */
 export const CUT_OPTIONS = [
-  { value: 'domainProblem', label: 'ФО и проблематика', title: 'Функциональная область и проблематика', empty: 'с проблематикой' },
-  { value: 'categoryPair', label: 'ДКО', title: 'Группа и категория основного негатива', empty: 'с категорией негатива' },
+  /* Подсказка разреза — что это за классификация и откуда она (CLASSIFICATION_HINTS ядра) */
+  { value: 'domainProblem', label: 'ФО и проблематика', title: `Функциональная область и проблематика. ${CLASSIFICATION_HINTS.labeling}`, empty: 'с проблематикой' },
+  { value: 'categoryPair', label: 'ДКО', title: `Группа и категория основного негатива. ${CLASSIFICATION_HINTS.dko}`, empty: 'с категорией негатива' },
 ];
 const GROUPINGS = {
   domainProblem: { groupHead: 'ФО', groupTitle: 'Функциональная область', nameHead: 'Проблематика', none: NO_DOMAIN, all: 'Все ФО',
@@ -628,10 +629,12 @@ function tableHead(context, columns) {
   if (columns.buckets.length === 1) dynamicsPart.title = dynamicsCaption;
   parts.append(part('', 1, 'problem-table__part--lead'), part('', 1), part('За период', summarySpan - 2), dynamicsPart);
   head.append(parts);
-  const nameCell = th(nameHead, nameTitle);
+  /* Шапки названия и группы — с источником классификации: разметка или категория из выгрузки */
+  const hint = selectedCut === 'domainProblem' ? CLASSIFICATION_HINTS.labeling : CLASSIFICATION_HINTS.dko;
+  const nameCell = th(nameHead, `${nameTitle ?? nameHead}. ${hint}`);
   nameCell.append(columns.resizer);
   /* Шапка группы — по левому краю, над значениями: значения группы стоят у названий */
-  const groupCell = th(groupHead, groupTitle);
+  const groupCell = th(groupHead, `${groupTitle}. ${hint}`);
   groupCell.classList.add('problem-table__group-head');
   row.append(nameCell, groupCell);
   /* J-139: «было» — за какой период. J-195: период — в подсказке шапки и «было», а не второй строкой шапки */
