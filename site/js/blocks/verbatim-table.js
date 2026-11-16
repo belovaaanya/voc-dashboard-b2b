@@ -17,6 +17,7 @@ import { hScroll } from '../components/h-scroll.js';
 import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import {
   buildVerbatimRows,
+  CLASSIFICATION_HINTS,
   filterVerbatimRows,
   filterPairParts,
   searchVerbatimRows,
@@ -65,6 +66,8 @@ const joined = (values = []) => values.length ? values.join(' · ') : NONE;
   Порядок колонок: дата, оценка, комментарий и экспертиза УИУКО — первыми, чтобы главное было видно без прокрутки
   при 1440; разрезы — за ними; разметка (ФО, тип проблемы, проблема) — в конце
 */
+/* Подсказка колонки — «Имя — расшифровка»: после тире со строчной */
+const afterDash = (text) => text.charAt(0).toLocaleLowerCase('ru') + text.slice(1);
 const COLUMNS = [
   { key: 'date', label: 'Дата', text: (row) => formatDate(row.date) },
   { key: 'rating', label: 'Оценка', filter: 'rating', text: (row) => String(row.rating) },
@@ -74,14 +77,14 @@ const COLUMNS = [
   { key: 'role', label: 'Роль', filter: 'role', text: (row) => row.role ?? NONE },
   { key: 'cps', label: 'Дирекция', filter: 'cps', text: (row) => joined(row.cps) },
   { key: 'products', label: 'Продукт', filter: 'products', text: (row) => joined(row.products) },
-  { key: 'triggers', label: 'Триггер', filter: 'triggers', text: (row) => joined(row.triggers) },
-  { key: 'categoryGroup', label: 'ДКО: группа негатива', full: 'Группа категорий основного негатива', text: (row) => row.categoryGroup ?? NONE },
-  { key: 'category', label: 'ДКО: категория негатива', full: 'Категория основного негатива', filter: 'category', text: (row) => row.category ?? NONE },
+  { key: 'triggers', label: 'Триггер', full: afterDash(CLASSIFICATION_HINTS.trigger), filter: 'triggers', text: (row) => joined(row.triggers) },
+  { key: 'categoryGroup', label: 'ДКО: группа негатива', full: `Группа категорий основного негатива. ${CLASSIFICATION_HINTS.dko}`, text: (row) => row.categoryGroup ?? NONE },
+  { key: 'category', label: 'ДКО: категория негатива', full: `Категория основного негатива. ${CLASSIFICATION_HINTS.dko}`, filter: 'category', text: (row) => row.category ?? NONE },
   { key: 'os', label: 'ОС', full: 'Операционная система', filter: 'os', text: (row) => row.os ?? NONE },
   { key: 'appVersion', label: 'Версия приложения', filter: 'appVersion', text: (row) => row.appVersion ?? NONE },
-  { key: 'domain', label: 'ФО', full: 'Функциональная область', text: (row) => row.domain ?? NONE },
-  { key: 'problemType', label: 'Тип проблемы', filter: 'problemType', text: (row) => row.problemType ?? NONE },
-  { key: 'problem', label: 'Проблема', filter: 'problem', text: (row) => row.problem ?? NONE },
+  { key: 'domain', label: 'ФО', full: `Функциональная область. ${CLASSIFICATION_HINTS.labeling}`, text: (row) => row.domain ?? NONE },
+  { key: 'problemType', label: 'Тип проблемы', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problemType', text: (row) => row.problemType ?? NONE },
+  { key: 'problem', label: 'Проблема', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problem', text: (row) => row.problem ?? NONE },
 ];
 
 export const COLUMN_LABELS = COLUMNS.map(({ label }) => label);
