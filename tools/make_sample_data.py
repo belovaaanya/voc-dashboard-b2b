@@ -47,7 +47,7 @@ SEED = 20260501
 # Эмоция отзыва (`J-347`): разметка только за последний месяц сэмпла, как в выгрузке — только за ноябрь.
 # Значения выдуманы и выводятся из index, не из rng: иначе сдвинулись бы оценки всего сэмпла.
 EMOTION_MONTH = (2026, 5)
-SAMPLE_EMOTIONS = ("Злость", "Разочарование", "Тревога", "Усталость", "Растерянность", "Недоверие", "Пожелание")
+SAMPLE_EMOTIONS = ("Злость", "Разочарование", "Тревога", "Усталость", "Растерянность", "Недоверие")
 DEFAULT_OUTPUT = Path("data/voc-dashboard.xlsx")
 
 CURRENT_PERIOD = (date(2026, 5, 1), date(2026, 5, 31))
@@ -511,7 +511,7 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
         device_os = "and" if index % 5 < 3 else "ios"
         app_version = APP_VERSIONS[(index // 3) % len(APP_VERSIONS)]
     role = None if index % 23 == 0 else ROLES[(index // 7) % len(ROLES)]
-    emotion = _sample_emotion(day, mark, comment, index)
+    comment, emotion = _sample_emotion(day, mark, comment, index)
     # Пины клиента (`J-349`) — явно фиктивные, с ведущими нулями; у части оценок пусто
     pins = [None, None] if index % 29 == 0 else [f"ТЕСТ-U-{index:07d}", f"ТЕСТ-X-{index:07d}"]
 
@@ -538,19 +538,66 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
     ]
 
 
+# Текст отзыва в месяце с эмоциями — по тону разметки, чтобы лента не ставила «Почти всё устроило»
+# в зону накала 3. Накал 0 — сухая констатация, 1 — мягкая претензия, 2–3 — пулы низких оценок.
+TONE_COMMENTS = {
+    0: [
+        "Выписка за прошлый месяц пришла на день позже обычного.",
+        "Статус платежа обновился только после перезахода.",
+        "Уведомление о списании комиссии пришло без суммы.",
+    ],
+    1: [
+        "Хорошо, но выгрузку приходится перепроверять руками.",
+        "В целом удобно, только поиск по контрагентам каждый раз сбрасывается.",
+        "Пользоваться можно, удобства не хватает.",
+        "Всё работает, но подтверждение по СМС приходит не с первого раза.",
+    ],
+    2: COMMENTS[2],
+    3: COMMENTS[1],
+}
+WISH_COMMENTS = [
+    "Добавьте, пожалуйста, шаблоны для повторяющихся платежей.",
+    "Было бы удобно видеть статус платежа прямо в списке.",
+    "Хочется выгрузку выписки сразу в формате 1С.",
+]
+# Доля негатива по оценке и накалы, из которых он выбирается: у низких оценок накал выше,
+# у 4–5★ негатив редкий и скрытый; накал 0 есть везде, чтобы зона 0 была видна.
+NEGATIVE_BY_MARK = {
+    1: (88, (3, 3, 3, 2, 2, 1, 0)),
+    2: (80, (3, 3, 2, 2, 2, 1, 0)),
+    3: (50, (2, 1, 1, 1, 0)),
+    4: (10, (1, 1, 0)),
+    5: (4, (1, 0)),
+}
+
+
 def _sample_emotion(day, mark, comment, index):
-    """Выдуманная разметка эмоции: за последний месяц, часть пустых; у оценок без комментария — «Нет»/0,
-    которые импорт обязан превратить в «нет данных»."""
+    """Выдуманная разметка эмоции и подобранный под неё текст: за последний месяц, часть пустых; у оценок
+    без комментария — «Нет»/0, которые импорт обязан превратить в «нет данных». Доли — из index, не rng."""
     if (day.year, day.month) != EMOTION_MONTH or index % 9 == 0:
-        return [None] * len(EMOTION_FIELDS)
+        return comment, [None] * len(EMOTION_FIELDS)
     if not comment:
-        return ["Нет", 0, 0, 0, 0, 0, None] if index % 5 == 0 else [None] * len(EMOTION_FIELDS)
-    if mark == 5:
-        return ["Удовлетворение" if index % 2 else "Нет", 0, 0, 0, 0, 0, None]
+        return comment, ["Нет", 0, 0, 0, 0, 0, None] if index % 5 == 0 else [None] * len(EMOTION_FIELDS)
+    pick = lambda pool: pool[index // 7 % len(pool)]
+    negative_share, intensities = NEGATIVE_BY_MARK[mark]
+    share = index * 37 % 100
+    if share >= negative_share:
+        rest = (share - negative_share) / (100 - negative_share)
+        if mark >= 4 and rest < 0.55:
+            emotion, comment = "Удовлетворение", pick(COMMENTS[5])
+        elif mark >= 3 and rest < 0.85:
+            emotion = "Нет"
+        else:
+            emotion, comment = "Пожелание", pick(WISH_COMMENTS)
+        return comment, [emotion, 0, 0, 0, 0, 0, None]
+    intensity = intensities[index * 53 % 100 % len(intensities)]
+    if comment != LONG_COMMENT:
+        comment = pick(TONE_COMMENTS[intensity])
     words = comment.split()
     quote = " ".join(words[: 3 + index % 4]) if len(words) >= 3 else None
-    return [SAMPLE_EMOTIONS[index % len(SAMPLE_EMOTIONS)], 1 + index % 3, int(index % 4 == 0), int(index % 6 == 0),
-            int(index % 10 == 0), int(index % 15 == 0), quote]
+    return comment, [SAMPLE_EMOTIONS[index % len(SAMPLE_EMOTIONS)], intensity,
+                     int(intensity >= 2 and index % 4 == 0), int(index % 6 == 0),
+                     int(intensity >= 2 and index % 10 == 0), int(index % 15 == 0), quote]
 
 
 def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
