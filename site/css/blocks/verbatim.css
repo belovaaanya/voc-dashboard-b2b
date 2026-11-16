@@ -867,7 +867,7 @@
   align-self: stretch;
   height: var(--space-3);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-negative) var(--zone-tone), var(--color-card-border));
+  background: color-mix(in srgb, var(--color-negative) var(--zone-tone), var(--color-border-strong));
 }
 
 .heat-zones__zone--0 { --zone-tone: var(--heat-zone-tone-0); }
