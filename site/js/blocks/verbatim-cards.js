@@ -24,7 +24,7 @@ import { earliestDate } from '../core/dates.js';
 import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
 import { callStats } from '../core/call-stats.js';
 import { svgNode } from '../ui/dom.js';
-import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_HINTS, INTENSITY_LABELS, emotionTone, emotionsLabelledSince, emotionsSinceNote, heatOf, heatZones, inHeatZone, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
+import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_HINTS, INTENSITY_LABELS, emotionTone, emotionsNoteFor, heatOf, heatZones, inHeatZone, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -959,7 +959,7 @@ function summaryTiles(block, context, state, { complaintRows, cardRows, current 
   const tiles = element('div', 'problem-tiles');
   tiles.append(heatTile(block, context, state, complaintRows), callTile(context, current), emotionTile(block, context, state, cardRows));
   /* Период шапки раньше разметки — подпись под рядом: месяцы без разметки не считаются накалом «Нет» */
-  const since = emotionsSinceNote(context.period, context.emotionsSince ?? emotionsLabelledSince(context.rows ?? context.slice));
+  const since = emotionsNoteFor(context);
   if (!since) return tiles;
   const wrap = element('div', 'problem-tiles-wrap');
   wrap.append(tiles, element('p', 'problem-tiles__since', since));
@@ -1011,7 +1011,7 @@ function problemOrder(cards, analyst) {
 function problemColumns(context, { cards, complaintCards, buckets, previous, compared, base }) {
   const columns = {
     /* Период шапки раньше разметки эмоций — подпись в подсказке «Накала»; месяц начала отдаёт контекст, иначе — по данным */
-    labelledSince: emotionsSinceNote(context.period, context.emotionsSince ?? emotionsLabelledSince(context.rows ?? context.slice)),
+    labelledSince: emotionsNoteFor(context),
     analyst: Boolean(context.analyst),
     metric: shownDynamics(context),
     segments: context.analyst ? segmentColumns(cards) : [],
