@@ -336,6 +336,15 @@
 }
 
 /* Соседние интервалы строки — тонкая линия её цвета под точками; через пропуск линии нет */
+/* Легенда полосы (неделя 16–22.11): типы строк сверху вниз, мелко, под полосой */
+.chart-events-legend {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
 .chart-events__link {
   stroke: color-mix(in srgb, var(--tone) var(--tone-rim), transparent);
   stroke-width: var(--divider-width);

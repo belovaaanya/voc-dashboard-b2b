@@ -150,3 +150,18 @@ test('неделя 16–22.11: на главной подписаны тольк
   assert.match(readFileSync('site/js/blocks/dynamics.js', 'utf8'), /context\.analyst \? null : keyLabelIndices\(current, context\.state\)/,
     'в «Для аналитика» подписи прежние');
 });
+
+test('неделя 16–22.11: под полосой событий — легенда типов, наведение на тип объясняет его', async () => {
+  const { calendarEventsOf } = await import('../site/js/state/event-analysis.js');
+  const withRollout = { ...reference, rollouts: [{ channel: 'АБМ', date: '2026-05-10', users: 10, feature: 'Новый экран' }] };
+  const main = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
+  renderDynamics(main, { ...context(), reference: withRollout });
+  assert.equal(main.element.querySelector('.chart-events-legend'), null, 'на главной полосы и легенды нет');
+  const analyst = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
+  const ctx = { ...context(), reference: withRollout, analyst: true };
+  calendarEventsOf(ctx);
+  renderDynamics(analyst, ctx);
+  const items = analyst.element.querySelector('.chart-events-legend').querySelectorAll('.legend-item');
+  assert.ok(items.some((item) => readableText(item) === 'Раскатка АБМ'), items.map(readableText).join(' / '));
+  assert.ok(items.every((item) => item.title.length > 20), 'у каждого типа — фраза «что это и зачем»');
+});

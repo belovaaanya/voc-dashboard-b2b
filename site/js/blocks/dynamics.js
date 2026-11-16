@@ -19,7 +19,7 @@ import { downloadAction } from '../ui/download.js';
 import { planFor } from '../core/plan.js';
 import { roundDelta, roundVoc } from '../core/round.js';
 import { SCALE_OPTIONS, buildTimeSeries, recommendedScale, withDamage } from '../core/timeseries.js';
-import { ANOMALY_EVENT, EVENT_LANES, INCIDENT_EVENT, ROLLOUT_EVENT, SUSTAINED_EVENT, eventLanes, majorEvents } from '../core/calendar.js';
+import { ANOMALY_EVENT, EVENT_LANES, INCIDENT_EVENT, ROLLOUT_EVENT, SUSTAINED_EVENT, eventHint, eventLanes, majorEvents } from '../core/calendar.js';
 import { calendarEventsOf, calendarReady } from '../state/event-analysis.js';
 
 /* График рисуется в пикселях сцены, а не в растянутом viewBox: иначе на узкой странице текст мельче роли (B-17) */
@@ -317,6 +317,16 @@ function appendEventCards(stage, svg, candidates, series, points, plot, tooltip,
   svg.append(stems);
 }
 
+function stripLegend(lanes, context) {
+  const items = lanes.map((lane) => {
+    const label = lane.kind === ROLLOUT_EVENT && context.state.channel ? `${lane.label} ${context.state.channel}` : lane.label;
+    const item = legendItem(label, lane.tone, 'dot');
+    item.title = eventHint(lane.kind);
+    return item;
+  });
+  return legendList(items, 'chart-events-legend');
+}
+
 function appendEventStrip(svg, lanes, series, points, frame, tooltip, interaction, context) {
   const { plot } = frame;
   const top = plot.y + plot.height + MARGIN.bottom + LANE_GAP;
@@ -344,6 +354,7 @@ function appendEventStrip(svg, lanes, series, points, frame, tooltip, interactio
         dot.classList.add('is-hovered');
         showChartTooltip(tooltip, {
           content: [element('span', 'chart-tooltip__value', `${when} · ${label} · ${formatCount(count)}`),
+            element('span', 'chart-tooltip__hint', eventHint(lane.kind)),
             element('span', 'chart-tooltip__hint', sizeHint), element('span', 'chart-tooltip__hint', POINT_HINT)],
           x: plot.x + x,
           y: top + y,
@@ -933,6 +944,8 @@ function renderChart(block, context, scale, plan) {
   const tooltip = chartTooltip({ spoken: true });
   stage.append(tooltip);
   if (context.slice.length) chart.append(stage);
+  /* Неделя 16–22.11: строки полосы без подписей — под ней легенда типов; наведение на тип объясняет его одной фразой */
+  if (context.slice.length && model.lanes.length) chart.append(stripLegend(model.lanes, context));
   /* Строка пояснения с полями абзаца, без role=status: перерисовка графика не объявляет её заново */
   else chart.append(stateText('detail', 'Нет оценок за выбранный период графика. Выберите другой период на таймлайне.'));
   /* Протягивание таймлайна показывает даты в выборе периода — в шапке группы, если период общий (J-40) */

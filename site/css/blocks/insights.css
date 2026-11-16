@@ -125,6 +125,14 @@
   margin: 0;
 }
 
+.insight-help__purpose {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
 .insight-help__term {
   display: flex;
   flex-wrap: wrap;
