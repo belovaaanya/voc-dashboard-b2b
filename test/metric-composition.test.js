@@ -310,3 +310,24 @@ test('сегмент — одна область нажатия на всю ка
     select: () => ({ rows: ratingsWithMarks([5, 4]), previous: [] }), setState() {} });
   assert.equal(content.tagName.toLowerCase(), 'button', 'одна кнопка — один фокус, Enter и Space');
 });
+
+test('бейдж плана под слоем нажатия: подсказка «Сильно ниже плана» открывается наведением сквозь слой, нажатие — у кнопки', async () => {
+  const { badgeNode, hoverThrough } = await import('../site/js/blocks/metric-card.js');
+  const strong = badgeNode(3, { min: 4, max: 4.5 });
+  assert.equal(strong.getAttribute('aria-label'), 'Сильно ниже плана');
+  assert.match(strong.getAttribute('aria-description') ?? '', /Сильно ниже плана/, 'своя подсказка вместо title');
+  globalThis.PointerEvent ??= class extends Event {};
+  const handlers = {};
+  const layer = { addEventListener: (type, handler) => { handlers[type] = handler; } };
+  const events = [];
+  const target = { getBoundingClientRect: () => ({ left: 100, right: 200, top: 10, bottom: 34 }), dispatchEvent: (event) => events.push(event.type) };
+  hoverThrough(layer, target);
+  handlers.pointermove({ clientX: 50, clientY: 20 });
+  handlers.pointermove({ clientX: 150, clientY: 20 });
+  handlers.pointermove({ clientX: 160, clientY: 22 });
+  handlers.pointermove({ clientX: 150, clientY: 80 });
+  handlers.pointermove({ clientX: 150, clientY: 20 });
+  handlers.pointerleave();
+  assert.deepEqual(events, ['pointerenter', 'pointerleave', 'pointerenter', 'pointerleave'], 'вход и выход — по одному разу на пересечение области бейджа');
+  hoverThrough(layer, null);
+});

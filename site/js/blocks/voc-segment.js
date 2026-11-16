@@ -17,7 +17,7 @@ import { formatVoc } from '../core/format.js';
 import { voc, vocDelta } from '../core/metrics.js';
 import { withFilter } from '../state/url-state.js';
 import { planFor } from '../core/plan.js';
-import { badgeNode, countGroupNode, setPlanGlow, statusGlow, trendTone, forecastNode, leadNode, metaRowNode, pairNode, sufficiencyNode, trendNode } from './metric-card.js';
+import { badgeNode, hoverThrough, countGroupNode, setPlanGlow, statusGlow, trendTone, forecastNode, leadNode, metaRowNode, pairNode, sufficiencyNode, trendNode } from './metric-card.js';
 import { sharedTrendDomain, trendDirection, trendStep, trendSteps, trendValues } from '../core/segment-trend.js';
 import { sampleSufficiency } from '../core/sufficiency.js';
 
@@ -61,7 +61,8 @@ function render(block, context, index) {
   const delta = vocDelta(rows, previous);
   const plan = planFor(context.reference?.plan, { channel: state.channel, from: context.period?.from, to: context.period?.to });
   /* Статус плана — бейджем словами справа в шапке, как у карточки канала (было — точка) */
-  block.setHead({ note: badgeNode(voc(rows), plan) });
+  const planBadge = badgeNode(voc(rows), plan);
+  block.setHead({ note: planBadge });
   setPlanGlow(block, statusGlow(voc(rows), plan, rows));
 
   /* Выбрана — когда фильтр равен ровно этому сегменту: при двух выбранных ни одна карточка не «нажата» */
@@ -77,6 +78,8 @@ function render(block, context, index) {
     'aria-label',
     selected ? `Снять фильтр по сегменту ${segmentName}` : `Отфильтровать дашборд по сегменту ${segmentName}`,
   );
+  /* Бейдж плана в шапке — под слоем нажатия карточки: его подсказка открывается наведением сквозь слой */
+  hoverThrough(toggle, planBadge);
   toggle.addEventListener('click', () => {
     refocusCode = document.activeElement === toggle ? code : null;
     setState({

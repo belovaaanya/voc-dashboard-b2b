@@ -152,10 +152,30 @@ export function badgeNode(value, plan) {
   const node = badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone);
   const strong = STRONG_CAPTION[planGlow(value, plan)];
   if (strong) {
-    node.title = strong;
     node.setAttribute('aria-label', strong);
+    /* Подсказка — своя, а не `title`: у сегмента бейдж под слоем нажатия, наведение до него доводит `hoverThrough` */
+    hoverTooltip(node, [strong]);
   }
   return node;
+}
+
+/**
+ * Наведение сквозь слой нажатия карточки (сегмент: слой кнопки поверх шапки): пока указатель над областью `target`,
+ * ему приходят `pointerenter` и `pointerleave` — его подсказка открывается, а нажатие остаётся у кнопки.
+ */
+export function hoverThrough(layer, target) {
+  if (!target) return;
+  let inside = false;
+  const set = (next) => {
+    if (next === inside) return;
+    inside = next;
+    target.dispatchEvent(new PointerEvent(next ? 'pointerenter' : 'pointerleave'));
+  };
+  layer.addEventListener('pointermove', (event) => {
+    const box = target.getBoundingClientRect();
+    set(event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom);
+  });
+  layer.addEventListener('pointerleave', () => set(false));
 }
 
 /**
