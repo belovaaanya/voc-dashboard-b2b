@@ -43,7 +43,7 @@ test('DIST-6 distribution SHOULD not add a chart dependency', () => {
 });
 
 /* «Распределение оценок» — только в разделе «Для аналитика»: на главной карточка спрятана целиком, вывод берёт её колонку */
-test('distribution card SHOULD show only in the analyst view and leave no hole in the header grid', async () => {
+test('distribution card SHOULD show on the main page and in the analyst view — second row of three equal cards', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { renderDistribution } = await import('../site/js/blocks/distribution.js');
@@ -54,13 +54,12 @@ test('distribution card SHOULD show only in the analyst view and leave no hole i
       { slice: ratingsWithMarks([5, 4]), analyst });
     return view;
   };
-  const main = render(false);
-  assert.equal(main.element.hidden, true, 'на главной карточки нет');
-  assert.equal(main.content.children.length, 0, 'и строк не считает');
-  const analyst = render(true);
-  assert.equal(analyst.element.hidden, false, 'у аналитика — как раньше');
-  assert.equal(analyst.content.children.length, 5);
+  for (const analyst of [false, true]) {
+    const view = render(analyst);
+    assert.equal(view.element.hidden, false, analyst ? 'у аналитика — как раньше' : 'на главной — тоже (частично отменяет J-231)');
+    assert.equal(view.content.children.length, 5, 'тот же блок: пять строк');
+  }
+  /* Конверсия на две колонки — только пока распределение скрыто; теперь оно видно — три равные карточки */
   const shell = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
-  assert.match(shell, /\.metrics-grid:has\(> \.card--distribution\[hidden\]\) > \.card--metric-plan-days\s*\{[^}]*grid-column:\s*span 2/, 'конверсия берёт колонку распределения');
-  assert.match(readFileSync(new URL('../site/css/blocks/distribution.css', import.meta.url), 'utf8'), /\.card--distribution\[hidden\]\s*\{[^}]*display:\s*none/);
+  assert.match(shell, /\.metrics-grid:has\(> \.card--distribution\[hidden\]\) > \.card--metric-plan-days\s*\{[^}]*grid-column:\s*span 2/);
 });

@@ -387,6 +387,11 @@
   letter-spacing: var(--tracking-value);
 }
 
+/* Заглушка конверсии без MAU: числа ещё нет — без прочерка, иначе строка в две строки делает карточку выше вывода */
+.card--conversion-pending .state--empty.state--compact::before {
+  content: none;
+}
+
 .card--metric-big .state--empty.state--compact::before {
   font: var(--type-display);
   letter-spacing: var(--tracking-display);
