@@ -86,12 +86,21 @@
   }
 }
 
-/* Подпись строки — в одну строку с многоточием, полная — в подсказке (R-47) */
+/* Подпись строки — до двух строк, многоточие после второй, полная — в подсказке (R-47).
+   В одну строку длинные названия с общим началом обрезались одинаково и различались только наведением */
 .heatmap__row-label {
-  display: block;
+  display: -webkit-box;
   max-width: calc(var(--heatmap-row-title-width) - var(--heatmap-fade));
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* Замер ширины колонки по названиям (J-193) — в одну строку: перенос не даёт горизонтального переполнения */
+.antidriver-heatmap[data-measure-titles] .heatmap__row-label {
+  display: block;
   white-space: nowrap;
 }
 
@@ -251,4 +260,14 @@
   color: var(--color-text-tertiary);
   font: var(--type-axis);
   letter-spacing: var(--tracking-axis);
+}
+
+/*
+  Зелёный тише красного: на карте «выше плана» — заливка и свечение края на 40 % слабее, рамка на 30 % тише.
+  Сила — по-прежнему по отклонению от плана, но при равном отклонении красная ячейка заметнее зелёной.
+  Только карта антидрайверов: бейджи плана в карточках метрик и ячейки других блоков считают тон по-своему
+*/
+.antidriver-heatmap .heatmap-cell--good {
+  --pill-edge: 60%;
+  --cell-rim: color-mix(in srgb, var(--tone) calc(var(--tone-rim) * 0.7), transparent);
 }

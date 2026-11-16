@@ -59,26 +59,27 @@ test('ANTI-7 positive control: ФО back in the cuts and a reordered list are ca
   assert.deepEqual(cutOffences(`${source}\nconst cuts = [...dimensions, CATEGORY_CUT];`), ['ДКО back']);
 });
 
-/* Подпись строки — одна строка с многоточием, полная — в подсказке, имя строки то же (R-47) */
+/* Подпись строки — до двух строк с многоточием после второй, полная — в подсказке, имя строки то же (R-47) */
 function labelOffences(source, css) {
   const rule = css.match(/\.heatmap__row-label\s*\{([^}]*)\}/)?.[1] ?? '';
   return [
-    [/white-space:\s*nowrap/.test(rule), 'nowrap'],
+    [!/white-space:\s*nowrap/.test(rule) && /-webkit-box-orient:\s*vertical/.test(rule), 'two lines'],
     [/overflow:\s*hidden/.test(rule), 'overflow'],
-    [/text-overflow:\s*ellipsis/.test(rule), 'ellipsis'],
+    [/-webkit-line-clamp:\s*2;/.test(rule), 'ellipsis'],
     [/max-width:\s*calc\(var\(--heatmap-row-title-width\)/.test(rule), 'fixed width'],
     [/withOverflowTitle\(element\('span', 'heatmap__row-label'/.test(source), 'tooltip'],
   ].filter(([ok]) => !ok).map(([, name]) => name);
 }
 
-test('ANTI-14 row label SHOULD stay on one line with an ellipsis and the full name in a tooltip', () => {
+test('ANTI-14 row label SHOULD wrap to two lines with an ellipsis after the second and the full name in a tooltip', () => {
   assert.deepEqual(labelOffences(read('site/js/blocks/antidrivers.js'), CSS), []);
   assert.match(read('tools/visual_audit.mjs'), /\.heatmap__row-label:has\(> \[title\]\)/);
 });
 
-test('ANTI-14 positive control: a wrapping label and a label without tooltip are caught', () => {
+test('ANTI-14 positive control: a one-line label, a three-line label and a label without tooltip are caught', () => {
   const source = read('site/js/blocks/antidrivers.js');
-  assert.deepEqual(labelOffences(source, CSS.replace('white-space: nowrap;', 'white-space: normal;')), ['nowrap']);
+  assert.deepEqual(labelOffences(source, CSS.replace('-webkit-box-orient: vertical;', 'white-space: nowrap;')), ['two lines']);
+  assert.deepEqual(labelOffences(source, CSS.replace('-webkit-line-clamp: 2;', '-webkit-line-clamp: 3;')), ['ellipsis']);
   assert.deepEqual(labelOffences(source.replaceAll('withOverflowTitle(element', '(element'), CSS), ['tooltip']);
 });
 
@@ -207,4 +208,34 @@ test('J-181 блоки не держат на уровне модуля функ
   assert.doesNotMatch(read('site/js/blocks/antidrivers.js'), REBOUND_FUNCTION);
   assert.doesNotMatch(read('site/js/blocks/insights.js'), /^let searchQuery\b/m, 'запрос поиска — у блока, как выбор типов');
   assert.match('let cutTabs = () => null;', REBOUND_FUNCTION, 'positive control');
+});
+
+/* Зелёный на карте тише красного: при равном отклонении красная заметнее; общий компонент и бейджи плана не меняются */
+function quietGreenOffences(css, cellCss, badgeCss) {
+  const rule = css.match(/\.antidriver-heatmap \.heatmap-cell--good\s*\{([^}]*)\}/)?.[1] ?? '';
+  const edge = Number(rule.match(/--pill-edge:\s*(\d+)%/)?.[1] ?? 100);
+  return [
+    [edge <= 67, 'green edge'],
+    [/--cell-rim:[^;]*calc\(var\(--tone-rim\) \* 0\.\d+\)/.test(rule), 'green rim'],
+    [!/\.heatmap-cell--bad[^{]*\{[^}]*--pill-edge/.test(css + cellCss), 'red untouched'],
+    [!/--pill-edge:\s*\d+%/.test(cellCss) && /\.badge--heat\s*\{[^}]*--pill-edge:\s*100%/.test(badgeCss), 'shared untouched'],
+  ].filter(([ok]) => !ok).map(([, name]) => name);
+}
+
+test('ANTI-15 heatmap green SHOULD be quieter than red only on the antidrivers map', () => {
+  assert.deepEqual(quietGreenOffences(CSS, CELL_CSS, read('site/css/components/indicators.css')), []);
+});
+
+test('ANTI-15 positive control: a full green edge, a dimmed red and a dimmed shared cell are caught', () => {
+  const badge = read('site/css/components/indicators.css');
+  assert.deepEqual(quietGreenOffences(CSS.replace('--pill-edge: 60%;', '--pill-edge: 100%;'), CELL_CSS, badge), ['green edge']);
+  assert.deepEqual(quietGreenOffences(`${CSS}\n.heatmap-cell--bad { --pill-edge: 60%; }`, CELL_CSS, badge), ['red untouched']);
+  assert.deepEqual(quietGreenOffences(CSS, `${CELL_CSS}\n.heatmap-cell { --pill-edge: 60%; }`, badge), ['shared untouched']);
+});
+
+/* Ширина колонки по названиям (J-193) меряется в одну строку: перенос на две строки не прячет переполнение */
+test('ANTI-14 title width SHOULD be measured with one-line labels', () => {
+  const source = read('site/js/blocks/antidrivers.js');
+  assert.match(source, /view\.dataset\.measureTitles = '';\s*const measured = contentTitleWidth\([^;]*;\s*delete view\.dataset\.measureTitles;/);
+  assert.match(CSS, /\.antidriver-heatmap\[data-measure-titles\] \.heatmap__row-label\s*\{[^}]*white-space:\s*nowrap/);
 });

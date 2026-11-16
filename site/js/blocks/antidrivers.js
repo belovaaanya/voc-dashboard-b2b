@@ -148,7 +148,11 @@ function titleResizer(view, frame) {
   let shown = TITLE_WIDTH_MIN;
   const autoWidth = (width) => {
     applyTitleWidth(view, resizer, TITLE_WIDTH_MIN, width);
-    return contentTitleWidth(view.querySelectorAll?.('.heatmap__row-label') ?? [], TITLE_WIDTH_MIN);
+    /* Подпись переносится на две строки только за пределом ручки: меряется в одну строку, иначе перенос прячет переполнение */
+    view.dataset.measureTitles = '';
+    const measured = contentTitleWidth(view.querySelectorAll?.('.heatmap__row-label') ?? [], TITLE_WIDTH_MIN);
+    delete view.dataset.measureTitles;
+    return measured;
   };
   const fit = () => {
     const width = frameWidth();
