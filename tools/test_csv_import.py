@@ -341,6 +341,7 @@ class PartialImportTest(unittest.TestCase):
             ("incidents:1: event-conflicting-date-columns", "дата начала"),
             ("incidents:1: event-duplicate-column", "«incidents»"),
             ("event-duplicate-column: повтор", "«rollouts»"),
+            ("лист «audience»: нет обязательных колонок ['канал', 'сегмент', 'месяц', 'mau']", "должны быть: канал, сегмент, месяц, mau, получили опрос"),
             ("строк, которые нельзя сконвертировать: 3", "не удалось прочитать"),
         ):
             with self.subTest(text=text):

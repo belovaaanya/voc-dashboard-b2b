@@ -66,6 +66,9 @@ def schema_message(text: str) -> str:
     file = next(iter(SHEET.findall(text)), None)
     columns = COLUMN.findall(text)
     if "нет обязательных колонок" in text:
+        # Служебный лист — не «лист оценок»: называем его колонки целиком
+        if file == "audience":
+            return "В файле «audience» другие названия колонок. В первой строке должны быть: канал, сегмент, месяц, mau, получили опрос."
         if len(columns) <= MAX_NAMED_COLUMNS:
             return f"В файле «{file}» не хватает колонок: {_listed(columns)}. Добавьте их и загрузите файл снова."
         return f"Файл «{file}» не похож на лист оценок: в нём нет нужных колонок. Проверьте, что выгрузили нужный лист и правильно назвали файл."

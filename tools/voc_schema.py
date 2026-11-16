@@ -420,10 +420,10 @@ def audience_count(value: object) -> int | None:
     if isinstance(value, bool) or value is None:
         return None
     if isinstance(value, str):
-        text = value.strip().replace("\u00a0", "").replace(" ", "")
-        if not text.isdigit():
-            return None
-        return int(text)
+        # Разделители тысяч: пробел, неразрывный и узкий неразрывный; «1234.0» / «1234,0» из CSV — тоже целое
+        text = re.sub(r"[ \u00a0\u202f]", "", value.strip())
+        match = re.fullmatch(r"([0-9]+)(?:[.,]0+)?", text)
+        return int(match.group(1)) if match else None
     if isinstance(value, (int, float)) and float(value).is_integer() and value >= 0:
         return int(value)
     return None
@@ -999,8 +999,15 @@ def _read_audience(sheet, header):
     for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
         if row is None or all(cell_value is None or as_text(cell_value) is None for cell_value in row):
             continue
-        segment_text = as_text(cell(row, "сегмент"))
-        segment = None if segment_text is None or segment_text.casefold() in AUDIENCE_ALL_SEGMENTS else as_segment(segment_text)
+        raw_segment = cell(row, "сегмент")
+        segment_text = as_text(raw_segment)
+        # Заглушка («н/д», «—») — не «весь канал»: это «Без сегмента», его отклонит audience-rows
+        if is_placeholder(raw_segment):
+            segment = NO_SEGMENT
+        elif segment_text is None or segment_text.casefold() in AUDIENCE_ALL_SEGMENTS:
+            segment = None
+        else:
+            segment = as_segment(segment_text)
         raw_month = cell(row, "месяц")
         yield AudienceRow(
             row=number,

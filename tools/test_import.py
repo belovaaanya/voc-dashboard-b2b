@@ -341,6 +341,20 @@ class ImportTest(unittest.TestCase):
         with self.assertRaises(converter.ConversionError):
             converter.reject_unrepresentable(extract)
 
+    def test_audience_placeholder_segment_is_not_whole_channel(self):
+        """«н/д» в сегменте — не «весь канал»: строка отклоняется, а не подменяет MAU канала."""
+        extract = self.audience_workbook(vs.AUDIENCE_COLUMNS, [["АБМ", "н/д", "2026-10", 10, 1], ["АБМ", None, "2026-10", 20, 2]])
+        self.assertEqual([row.segment for row in extract.audience], [vs.NO_SEGMENT, None])
+        problems = cd.check_audience_rows(extract)
+        self.assertTrue(any(problem.startswith("audience:2:") and "сегмент аудитории" in problem for problem in problems), problems)
+        self.assertFalse(any(problem.startswith("audience:3:") for problem in problems), "positive control: строка канала цела")
+
+    def test_audience_counts_accept_csv_forms_and_reject_odd_digits(self):
+        for raw, expected in (("1234.0", 1234), ("12,0", 12), ("1\u202f234", 1234), ("1\u00a0234", 1234), (7.0, 7),
+                              ("²", None), ("1.5", None), ("-1", None), (True, None), ("", None)):
+            with self.subTest(raw=raw):
+                self.assertEqual(vs.audience_count(raw), expected)
+
     def test_optional_calendar_event_columns_are_read_by_name(self):
         self.workbook()
         workbook = load_workbook(self.source)
