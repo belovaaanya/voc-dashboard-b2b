@@ -218,6 +218,11 @@ const CARD_GAP = 4;
 const CARD_TOP = CARD_GAP * 2;
 const CARD_ZONE = CARD_TOP + CARD.height + CARD_GAP;
 const CARD_LIMIT = 5;
+/*
+  Неделя 16–22.11: карточки крупных событий временно скрыты по решению пользователя — на главной и в «Для аналитика».
+  Отбор (`majorEvents`), раскладка (`placeCards`) и отрисовка остаются: вернуть — поставить `true`
+*/
+export const SHOW_EVENT_CARDS = false;
 /* Кандидатов меряется с запасом: крупная карточка может не встать, и место займёт следующая */
 const CARD_MEASURED = CARD_LIMIT * 3;
 const CARD_LABELS = { [INCIDENT_EVENT]: 'Авария', [ANOMALY_EVENT]: 'Крит. снижение', [SUSTAINED_EVENT]: 'Инцидент' };
@@ -932,7 +937,7 @@ function renderChart(block, context, scale, plan) {
   const ready = wanted && calendarReady(context);
   if (wanted && !ready) awaitCalendar(block, context);
   const events = ready ? calendarEventsOf(context) : [];
-  const model = { ...base, lanes: ready ? eventLanes(events, base.current, context.slice) : [], cards: majorEvents(events, base.current, context.slice) };
+  const model = { ...base, lanes: ready ? eventLanes(events, base.current, context.slice) : [], cards: SHOW_EVENT_CARDS ? majorEvents(events, base.current, context.slice) : [] };
   const chart = element('div', modeOf(context) === MODE_DAMAGE ? 'chart chart--damage' : 'chart');
   chart.append(chartLegend(context, model));
   const stage = element('div', 'chart-stage');

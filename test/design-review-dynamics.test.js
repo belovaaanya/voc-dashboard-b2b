@@ -165,3 +165,10 @@ test('неделя 16–22.11: под полосой событий — леге
   assert.ok(items.some((item) => readableText(item) === 'Раскатка АБМ'), items.map(readableText).join(' / '));
   assert.ok(items.every((item) => item.title.length > 20), 'у каждого типа — фраза «что это и зачем»');
 });
+
+test('неделя 16–22.11: карточки крупных событий временно скрыты флагом; отбор остаётся', async () => {
+  const { SHOW_EVENT_CARDS } = await import('../site/js/blocks/dynamics.js');
+  assert.equal(SHOW_EVENT_CARDS, false);
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync('site/js/blocks/dynamics.js', 'utf8'), /cards: SHOW_EVENT_CARDS \? majorEvents\(/, 'вернуть — одним флагом');
+});
