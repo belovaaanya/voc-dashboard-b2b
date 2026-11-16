@@ -84,6 +84,8 @@ function chartScaleTabs(block, context, scale) {
     ...(context.analyst ? {} : { options: MAIN_SCALES }),
     selected: scale,
     onSelect: (value) => {
+      /* J-?: в группе аналитики шаг общий — выбор пишет его в состояние группы */
+      if (context.setStep) return context.setStep(value);
       chartScale.choose(value, context.period);
       renderDynamics(block, context);
     },
@@ -995,7 +997,7 @@ export function renderDynamics(block, context) {
   const period = context.periodControl?.shared
     ? (block.isExpanded() ? { ...context.period } : null)
     : { ...context.period, ...(context.periodControl ? { picker: context.periodControl } : {}) };
-  const scale = scaleFor(context.period, context.analyst);
+  const scale = context.step ?? scaleFor(context.period, context.analyst);
   const plan = planFor(context.reference?.plan, {
     channel: context.state.channel,
     from: context.period.from,
