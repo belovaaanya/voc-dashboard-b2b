@@ -138,3 +138,15 @@ test('неделя 16–22.11: урон — красная линия с зал�
   assert.match(css, /\.chart-point\.is-mark\s*\{[^}]*filter:\s*drop-shadow/, 'метка светится');
   assert.match(css, /\.chart-mark__core\s*\{\s*stop-color:\s*var\(--color-surface-sunken\)/, 'тёмная сердцевина, как у иконки события');
 });
+
+test('неделя 16–22.11: на главной подписаны только минимум, максимум, последняя и выбранные точки', async () => {
+  const { keyLabelIndices } = await import('../site/js/blocks/dynamics.js');
+  const day = (index) => `2026-05-${String(index + 1).padStart(2, '0')}`;
+  const series = [4.8, 4.6, 4.9, null, 4.7, 4.75].map((voc, index) => ({ voc, from: day(index), to: day(index) }));
+  assert.deepEqual([...keyLabelIndices(series, {})].sort(), [1, 2, 5], 'минимум, максимум и последняя с оценками');
+  assert.deepEqual([...keyLabelIndices(series, { focus: day(4) })].sort(), [1, 2, 4, 5], 'и выбранная');
+  assert.deepEqual([...keyLabelIndices([{ voc: null, from: day(0), to: day(0) }], {})], []);
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync('site/js/blocks/dynamics.js', 'utf8'), /context\.analyst \? null : keyLabelIndices\(current, context\.state\)/,
+    'в «Для аналитика» подписи прежние');
+});
