@@ -71,7 +71,7 @@ const TREND_CAPTION = {
 /* «В плане» — бледный зелёный, «Выше плана» — насыщенный: для руководителей «выше плана» — премия, разница читается сразу; слово называет любое состояние (D-26) */
 const PLAN_BADGE = {
   [IN_PLAN]: { caption: 'В плане', tone: 'positive-soft' },
-  [ABOVE_PLAN]: { caption: 'Выше плана', tone: 'positive' },
+  [ABOVE_PLAN]: { caption: 'Выше плана', tone: 'positive-strong' },
   [BELOW_PLAN]: { caption: 'Ниже плана', tone: 'negative' },
 };
 
