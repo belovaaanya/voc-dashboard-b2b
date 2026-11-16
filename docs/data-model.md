@@ -618,10 +618,10 @@ Join по (`канал`, `триггер`) может не найти пары �
 | `ФО` | `domain`, все `annotations` |
 | `Тип проблемы` | `problem_type`, все `annotations` |
 | `Проблема` | `problem`, все `annotations` |
-| `U-pin` | `legalclientid` (ПД-175) |
-| `X-pin` | `legclientauthorizedpersonid` (ПД-175) |
+| `U-pin` | `legalclientid` (`J-349`) |
+| `X-pin` | `legclientauthorizedpersonid` (`J-349`) |
 
-**Пины клиента (ПД-175, неделя 16–22.11).** `U-pin` — `legalclientid`, `X-pin` —
+**Пины клиента (`J-349`).** `U-pin` — `legalclientid`, `X-pin` —
 `legclientauthorizedpersonid` из расширенной выгрузки; необязательные колонки листа оценок,
 читаются по имени без учёта регистра. Копии с суффиксом (`legalclientid_3`,
 `legclientauthorizedpersonid_4`) не читаются, как `vocid_2`. Значение — строка как есть:
