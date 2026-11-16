@@ -93,7 +93,7 @@ function channelRowsOf(rows, channel) {
   группы над тремя карточками — «Динамика и события», «Антидрайверы», «Топ проблем» с лентой.
   J-128: выбор антидрайвера сужает «Топ проблем»; день графика — нет (J-49)
 */
-const ANALYSIS_TITLE = 'Динамика, события и антидрайверы';
+const ANALYSIS_TITLE = 'Динамика и проблемы';
 const ANALYSIS_BLOCKS = ['dynamics', 'insights', 'antidrivers', 'verbatim-cards'];
 /* Колонки внутри группы: заголовок блока там — h3 под заголовком группы */
 const GROUPED_HOSTS = ['main', 'rail-main', 'drivers', 'problems'];
