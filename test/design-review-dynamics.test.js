@@ -27,11 +27,11 @@ function context(periodControl = null) {
     previousSlice: select().previous, previousPeriod: select().previousPeriod, setState() {}, plans: null, periodControl };
 }
 
-test('ревью 13.11: название графика не повторяет заголовок группы, а режим и число оценок — в шапке рядом с масштабом', () => {
+test('неделя 16–22.11: название графика видно, как у соседних карточек; режим и число оценок — в шапке рядом с масштабом', () => {
   const block = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
   renderDynamics(block, context());
   const title = block.element.querySelector('.card__title');
-  assert.match(title.attributes.class, /visually-hidden/, 'в сетке название видит только screen reader');
+  assert.doesNotMatch(title.attributes.class ?? '', /visually-hidden/, 'карточки группы аналитики — со своими видимыми заголовками');
   assert.equal(readableText(title), 'Динамика VOC');
   const tools = block.element.querySelector('.card__tools');
   assert.ok(tools.querySelector('.chart-legend__lead'), 'переключатель «Средний VOC / Урон» — в шапке');
