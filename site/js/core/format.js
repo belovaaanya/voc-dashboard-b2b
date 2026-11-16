@@ -136,6 +136,14 @@ export function monthName(iso) {
   return MONTHS_FULL[month - 1] ?? '—';
 }
 
+const MONTHS_GENITIVE = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+/** Месяц словом в родительном падеже: `2026-09` — «сентября» («размечены с сентября»). */
+export function monthGenitive(iso) {
+  const month = Number(String(iso).slice(5, 7));
+  return MONTHS_GENITIVE[month - 1] ?? '—';
+}
+
 const MONTHS_DATIVE = ['январю', 'февралю', 'марту', 'апрелю', 'маю', 'июню', 'июлю', 'августу', 'сентябрю', 'октябрю', 'ноябрю', 'декабрю'];
 const QUARTERS = ['I', 'II', 'III', 'IV'];
 
