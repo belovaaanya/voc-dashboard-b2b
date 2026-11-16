@@ -482,6 +482,7 @@ function problemRow(item, { columns, selected, onSelect, base }) {
   item.buckets.forEach((bucket, index) => {
     const cell = bucketCell(bucket, item.positive, columns.bucketGaps[index], columns.heatLevel, columns.metric);
     if (index === 0) cell.classList.add('problem-table__step--first');
+    cell.dataset.step = String(index);
     row.append(cell);
   });
   row.addEventListener('click', onSelect);
@@ -618,8 +619,14 @@ function tableHead(context, columns) {
     Над названием — закреплённая ячейка того же фона, что колонка под ней: подписи частей при горизонтальной прокрутке
     уходят под неё, а не проезжают поверх названий; над группой — пустая обычная ячейка
   */
-  parts.append(part('', 1, 'problem-table__part--lead'), part('', 1), part('За период', summarySpan - 2),
-    part(`Динамика · ${DYNAMICS[columns.metric].label.toLowerCase()} ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}`, columns.buckets.length, 'problem-table__part--steps'));
+  /*
+    Над одним шагом (месяц по месяцам) подписи группы нет — название в подсказке: даже «Динамика» шире колонки шага
+    и раздвинула бы её; один шаг и так равен итогу за период
+  */
+  const dynamicsCaption = `Динамика · ${DYNAMICS[columns.metric].label.toLowerCase()} ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}`;
+  const dynamicsPart = part(columns.buckets.length > 1 ? dynamicsCaption : '', columns.buckets.length, 'problem-table__part--steps');
+  if (columns.buckets.length === 1) dynamicsPart.title = dynamicsCaption;
+  parts.append(part('', 1, 'problem-table__part--lead'), part('', 1), part('За период', summarySpan - 2), dynamicsPart);
   head.append(parts);
   const nameCell = th(nameHead, nameTitle);
   nameCell.append(columns.resizer);
@@ -653,9 +660,10 @@ function tableHead(context, columns) {
   if (columns.analyst) row.append(peakHead);
   columns.buckets.forEach((bucket, index) => {
     const cell = th(headCaption(bucket), `${DYNAMICS[columns.metric].of} за ${bucketCaption(bucket)}`);
-    /* Шапка шага — по ширине пилюли под ней: те же поля 1 px, подпись по центру */
+    /* Шапка шага — той же ширины, что колонка пилюль, подпись по центру в строку */
     cell.classList.add('problem-table__step');
     if (index === 0) cell.classList.add('problem-table__step--first');
+    cell.dataset.step = String(index);
     row.append(cell);
   });
   head.append(row);
@@ -832,9 +840,17 @@ function problemTable(context, state, { cards, ordered, columns, base }) {
   };
   keepSelection();
   const table = element('table', 'problem-table');
+  /* «Доля» и «Урон» с числом жалоб под значением — колонки шагов и пилюли шире */
+  table.classList.toggle('problem-table--with-count', columns.metric !== 'count');
   const body = element('tbody');
   columns.resizer = nameResizer(table);
   table.append(tableHead(context, columns), body);
+  /* Наведение на шаг подсвечивает его колонку — шапку и ячейки всех строк */
+  const markStep = (step) => {
+    for (const cell of table.querySelectorAll('.problem-table__step')) cell.classList.toggle('is-column-hover', step !== undefined && cell.dataset.step === step);
+  };
+  table.addEventListener('pointerover', (event) => markStep(event.target.closest?.('.problem-table__step')?.dataset.step));
+  table.addEventListener('pointerleave', () => markStep());
   /* Аудит 13.11: таблица шире видимой — общая прокрутка с затуханием края (hScroll), колонка не режется посреди слова */
   const scroll = hScroll(table, { className: 'problem-table-scroll', label: 'Таблица топа проблем', fade: 'none' });
   const buttons = element('div', 'verbatim-problems__actions');

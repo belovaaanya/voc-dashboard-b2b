@@ -365,7 +365,12 @@
   transform: rotate(180deg);
 }
 
-.verbatim-table tbody tr:hover td {
+/*
+  Наведение — подложка строки: у детализации — строка, у топа проблем — колонка шага под курсором (шапка и ячейки),
+  чтобы сверить значение с периодом; подпись шапки шага при этом ярче
+*/
+.verbatim-table tbody tr:hover td,
+.problem-table .problem-table__step.is-column-hover {
   background: var(--row-hover);
   color: var(--color-text-strong);
 }
@@ -723,33 +728,62 @@
   mask-image: none;
 }
 
+/* Колонка шага под курсором: подложка тиха (как у строки), края колонки — тонкими линиями, их видно в обеих темах */
+.problem-table .problem-table__step.is-column-hover {
+  box-shadow: inset var(--hairline) 0 var(--color-border-strong), inset calc(var(--hairline) * -1) 0 var(--color-border-strong);
+}
+
 .problem-table .problem-table__step--first,
 .problem-table .problem-table__part--steps {
   border-inline-start: var(--hairline) solid var(--color-card-border);
+}
+
+/* Подпись группы шагов переносится по словам: при двух-трёх шагах (месяцы) она не раздвигает колонки шагов */
+.problem-table .problem-table__part--steps {
   padding-inline-start: var(--space-3);
+  white-space: normal;
 }
 
 /*
-  Шаг — пилюля тепловой карты (heatCell), а не заливка всей ячейки: ячейка без фона,
-  между пилюлями 2 px — поля ячеек, как в карте; пилюля во всю ширину колонки шага
+  Шаг — пилюля тепловой карты (heatCell), а не заливка всей ячейки: ячейка без фона.
+  Сетка шагов жёсткая: все колонки одной фиксированной ширины (72 px) в любом периоде — длинная подпись, неполный
+  последний шаг и первая колонка её не меняют; пилюли одной ширины по центру колонки, промежутки равные.
+  Подпись шага — по центру над пилюлей; неделя через границу месяцев («26.10–01.11») шире колонки и переносится
+  после тире в две строки, а не расширяет колонку. Месяц по неделям на главной при 1440 — без прокрутки
 */
-.problem-table .problem-table__step {
-  /* По 1 px с каждой стороны — 2 px между пилюлями, как в карте антидрайверов */
-  padding-inline: calc(var(--space-1) / 4);
-  text-align: center;
+.problem-table {
+  --problem-step-width: calc(var(--space-6) * 3);
+  --problem-pill-width: calc(var(--space-6) * 2 + var(--space-1));
 }
 
-.problem-table .problem-table__step--first {
-  padding-inline-start: var(--space-3);
+/* «Доля» и «Урон» (раздел «Для аналитика») — под значением «123 жалобы» (~66 px): колонка и пилюля шире, воздух тот же */
+.problem-table.problem-table--with-count {
+  --problem-step-width: calc(var(--space-6) * 3 + var(--space-3));
+  --problem-pill-width: calc(var(--space-6) * 3);
+}
+
+.problem-table .problem-table__step {
+  width: var(--problem-step-width);
+  min-width: var(--problem-step-width);
+  max-width: var(--problem-step-width);
+  padding-inline: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Подпись шага переносится только после тире: ширина колонки не зависит от длины подписи */
+.problem-table thead .problem-table__step {
+  white-space: normal;
 }
 
 .problem-step-pill.heatmap-cell {
   /*
-    Пилюля одной ширины во всех шагах и периодах — как ячейка тепловой карты, а не во всю колонку. 64, а не 80 карты:
-    месяц по неделям (5 шагов) помещается на главной при 1440 без прокрутки; «−0,024» и «157 жалоб» входят
+    Пилюля уже колонки и одной ширины во всех шагах и периодах — как ячейка тепловой карты: между соседними
+    значениями воздух. Частотность — 52 px, «Доля» и «Урон» с числом жалоб — 72 px
   */
-  width: calc(var(--space-8) * 2);
-  padding: var(--space-1);
+  box-sizing: border-box;
+  width: var(--problem-pill-width);
+  padding: var(--space-1) calc(var(--space-1) / 2);
   white-space: nowrap;
 }
 
@@ -760,10 +794,6 @@
 .problem-step-pill.heatmap-cell--bad,
 .problem-step-pill.heatmap-cell--good {
   background: var(--tone-pill), linear-gradient(color-mix(in srgb, var(--tone) var(--pill-fill, 0%), transparent), color-mix(in srgb, var(--tone) var(--pill-fill, 0%), transparent));
-}
-
-.problem-table thead .problem-table__step {
-  text-align: center;
 }
 
 /* Шаг доли и урона — значение крупно, число жалоб строкой ниже, тише */
