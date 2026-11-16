@@ -398,10 +398,8 @@
   /* Заливка бейджа отклонения от центра к краю (макет 5362:3962): тёмная — пустая середина, свечение у края */
   --badge-heat-center: 0%;
   --badge-heat-mid: 20%;
-  /* Текст бейджа отклонения: тёмная — как у бейджа; без своего цвета (`--badge-heat-ink` не задан) — цвет тона */
+  /* Без своего цвета текста бейджа отклонения (`--badge-heat-ink` не задан) — цвет тона */
   --badge-heat-ink: initial;
-  --type-badge-heat: var(--weight-accent) 12px/1.4 var(--font-sans);
-  --tracking-badge-heat: 0.02em;
   /* Дельта VOC карточек метрик (редизайн): 14 px SemiBold; цвет — тон (в тёмной совпадает с макетом) */
   --color-delta-positive: var(--color-positive);
   --color-delta-negative: var(--color-negative);
@@ -670,13 +668,12 @@
   --label-halo-color: var(--color-surface);
   /* Край бейджа тона тише: текст тона на нём проходит AA (V-40) */
   --tone-glow: 18%;
-  /* Бейдж отклонения (макет 5366:8470): розовая плашка — 80 % тона в центре к 9 % у края, белый SemiBold 14 px */
-  --badge-heat-center: 80%;
-  --badge-heat-mid: 44%;
+  /* Бейдж отклонения (макет 5366:8470): розовая плашка с белым SemiBold 12 px. Плотнее макета (80 → 44 → 9 %): под буквами
+     тон не реже 78 % — белый текст не ниже 3 : 1 и при сильном отклонении, когда свечение сжато (test/theme.test.js) */
+  --badge-heat-center: 90%;
+  --badge-heat-mid: 85%;
   --badge-heat-edge: 9%;
   --badge-heat-ink: #FFFFFF;
-  --type-badge-heat: var(--weight-strong) 14px/1.4 var(--font-sans);
-  --tracking-badge-heat: 0.005em;
   /* Цвета дельт макета (5366:8432, 5366:8479) — светлее ink: решение пользователя, текст 14 px SemiBold */
   --color-delta-positive: #45CE65;
   --color-delta-negative: #F15D8F;

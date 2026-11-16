@@ -352,9 +352,11 @@ test('бейдж плана — приём плиток тепловой кар�
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8');
   assert.match(css, /\.badge--heat\s*\{[^}]*--pill-rx:\s*calc\(267% - 1\.89 \* var\(--badge-strength, 0%\)\)/, 'та же формула радиуса, что у плитки тепловой карты');
   assert.ok(css.search(/^\.badge\.badge--heat\s*\{\s*--pill-edge:\s*var\(--badge-heat-edge\)/m) > css.search(/^\.badge\s*\{/m), 'край отклонения — токеном, правило ниже .badge');
-  assert.match(css, /\.badge\.badge--heat\s*\{[^}]*var\(--badge-heat-center\)[^}]*var\(--badge-heat-mid\)[^}]*var\(--badge-heat-edge\)[^}]*color:\s*var\(--badge-heat-ink, var\(--tone-ink, var\(--tone\)\)\);[^}]*font:\s*var\(--type-badge-heat\)/, 'заливка, цвет и роль текста — токенами темы');
+  assert.match(css, /\.badge\.badge--heat\s*\{[^}]*var\(--badge-heat-center\)[^}]*var\(--badge-heat-mid\)[^}]*var\(--badge-heat-edge\)[^}]*color:\s*var\(--badge-heat-ink, var\(--tone-ink, var\(--tone\)\)\);/, 'заливка и цвет текста — токенами темы');
+  assert.match(css, /\.badge--plan\s*\{\s*font:\s*var\(--type-caption-bold\);\s*letter-spacing:\s*var\(--tracking-caption-bold\);/, 'все бейджи плана — одна роль 12 px SemiBold');
+  assert.ok([4.85, 4.95, 4.75, 4.6].every((value) => classes(badgeNode(value, plan)).includes('badge--plan')), '«В плане», «Выше», «Ниже», «Сильно ниже» — одним классом');
   const tokens = (await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
   const light = tokens.slice(tokens.indexOf(":root[data-theme='light']"));
   assert.match(tokens.slice(0, tokens.indexOf(":root[data-theme='light']")), /--badge-heat-edge:\s*80%;/, 'тёмная — край 80 % тона, по макету');
-  assert.match(light, /--badge-heat-center:\s*80%;[\s\S]*--badge-heat-edge:\s*9%;[\s\S]*--badge-heat-ink:\s*#FFFFFF;[\s\S]*--type-badge-heat:\s*var\(--weight-strong\) 14px/, 'светлая — розовая плашка с белым SemiBold 14 px, по макету');
+  assert.match(light, /--badge-heat-center:\s*90%;[\s\S]*--badge-heat-mid:\s*85%;[\s\S]*--badge-heat-edge:\s*9%;[\s\S]*--badge-heat-ink:\s*#FFFFFF;/, 'светлая — розовая плашка с белым текстом, плотнее макета ради контраста');
 });

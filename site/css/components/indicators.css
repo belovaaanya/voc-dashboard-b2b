@@ -265,8 +265,15 @@
     color-mix(in srgb, var(--tone) var(--badge-heat-mid), transparent) 50%,
     color-mix(in srgb, var(--tone) var(--badge-heat-edge), transparent));
   color: var(--badge-heat-ink, var(--tone-ink, var(--tone)));
-  font: var(--type-badge-heat);
-  letter-spacing: var(--tracking-badge-heat);
+}
+
+/*
+  Бейдж плана (`badgeNode`): все статусы — одна роль 12 px SemiBold в обеих темах, ширина и высота пилюли общие
+  (`--badge-min-width`, `--space-6`): бейджи не скачут. SemiBold держит белый текст на розовой плашке светлой темы
+*/
+.badge--plan {
+  font: var(--type-caption-bold);
+  letter-spacing: var(--tracking-caption-bold);
 }
 
 /*

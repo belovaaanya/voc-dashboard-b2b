@@ -160,7 +160,8 @@ export function badgeNode(value, plan) {
   if (!status) return null;
   const glow = planGlow(value, plan);
   /* Свечение по силе — только у отклонений: нейтральный «В плане» — обычный бейдж тона */
-  const node = badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone, { strength: status === IN_PLAN ? null : PLAN_STRENGTH[glow] });
+  /* Все бейджи плана — одной ролью и одного размера (`plan`): «В плане» и «Ниже плана» не скачут по кеглю и начертанию */
+  const node = badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone, { strength: status === IN_PLAN ? null : PLAN_STRENGTH[glow], plan: true });
   const strong = STRONG_CAPTION[glow];
   if (strong) {
     node.setAttribute('aria-label', strong);
