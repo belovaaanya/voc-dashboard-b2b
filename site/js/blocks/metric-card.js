@@ -231,8 +231,8 @@ export function planDotNode(value, plan) {
   const status = planStatus(value, plan);
   if (!status) return null;
   const caption = STRONG_CAPTION[planGlow(value, plan)] ?? PLAN_BADGE[status].caption;
-  /* Точка дайджеста — прежнего тона: «В плане» нейтрален только у бейджа шапки */
-  const dot = statusDot(status === IN_PLAN ? 'positive' : PLAN_BADGE[status].tone);
+  /* Редизайн: «В плане» — нейтральная точка, как бейдж шапки (#218); цвет — только у «Выше» и «Ниже плана» */
+  const dot = statusDot(status === IN_PLAN ? 'quiet' : PLAN_BADGE[status].tone);
   dot.title = caption;
   dot.removeAttribute('aria-hidden');
   dot.setAttribute('role', 'img');

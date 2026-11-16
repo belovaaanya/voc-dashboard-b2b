@@ -239,7 +239,7 @@
   background: linear-gradient(var(--color-negative), transparent);
 }
 
-.digest-bars__item--below /* Прогноз незаконченного месяца: над реальным столбиком — бледное пунктирное продолжение, под числом — «≈N» */
+/* Прогноз незаконченного месяца: над реальным столбиком — бледное пунктирное продолжение, под числом — «≈N» */
 .digest-bars__stack {
   display: flex;
   flex-direction: column;
@@ -263,8 +263,9 @@
   letter-spacing: var(--tracking-axis);
 }
 
-.digest-bars__value {
-  color: var(--color-negative);
+/* Число под столбиком «ниже плана» — мелкое, поэтому ink тона (редизайн: мелкие дельты и числа — тёмными ink) */
+.digest-bars__item--below .digest-bars__value {
+  color: var(--color-negative-ink);
 }
 
 /* Антидрайверы ДКО — одна таблица: шапка месяцев сверху, группы — строками-подзаголовками */
@@ -378,11 +379,11 @@
 }
 
 .digest-subhead.digest-subhead--up {
-  color: var(--color-positive);
+  color: var(--color-positive-ink);
 }
 
 .digest-subhead.digest-subhead--down {
-  color: var(--color-negative);
+  color: var(--color-negative-ink);
 }
 
 /*
@@ -513,14 +514,16 @@
   background: linear-gradient(to right, transparent, currentColor);
 }
 
-.digest-hbars__row--up .digest-hbars__track,
+/*
+  Редизайн: заливкой подсвечиваются только средний VOC и урон. Полоса триггера — размер вклада, не урон и не средний
+  VOC, поэтому нейтральная (цвет дорожки); направление — в подзаголовке группы и в числе вклада, мелкое число — ink тона
+*/
 .digest-hbars__row--up .digest-hbars__impact {
-  color: var(--color-positive);
+  color: var(--color-positive-ink);
 }
 
-.digest-hbars__row--down .digest-hbars__track,
 .digest-hbars__row--down .digest-hbars__impact {
-  color: var(--color-negative);
+  color: var(--color-negative-ink);
 }
 
 /* Шапка колонок — одна над обеими группами, тише строк */

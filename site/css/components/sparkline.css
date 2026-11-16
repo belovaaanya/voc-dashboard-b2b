@@ -132,8 +132,14 @@
   stop-color: var(--color-plan-band);
 }
 
+.sparkline__band-stop--mid {
+  stop-color: var(--color-plan-band-mid);
+}
+
+/* Прозрачный край — цветом середины с нулевой непрозрачностью: от «transparent» (чёрного) градиент сереет у левого края */
 .sparkline__band-stop--clear {
-  stop-color: transparent;
+  stop-color: var(--color-plan-band-mid);
+  stop-opacity: 0;
 }
 
 /* J-157: подписи значений над точками широкой линии; сверху — место под подпись самой высокой точки */
