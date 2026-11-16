@@ -143,7 +143,7 @@ test('R-49, J-139 название строки — значение разре�
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const groups = block.element.querySelectorAll('.segmented').map((group) => group.attributes['aria-label']);
-  assert.deepEqual(groups, ['Разрез топа проблем', 'Сортировка топа проблем: сначала частые', 'Динамика топа проблем', 'Шаг частотности проблем']);
+  assert.deepEqual(groups, ['Разрез топа проблем', 'Сортировка топа проблем: сначала', 'Динамика топа проблем', 'Шаг частотности проблем']);
   assert.ok(block.element.querySelector('.problem-toolbar').querySelector('.verbatim-search'), 'J-136: переключатели — в строке поиска');
   assert.equal(block.element.querySelector('.problem-groups'), null, 'J-139: списка групп слева нет');
   assert.deepEqual(names(block), ['Проблема 1', 'Проблема 2', 'Проблема 3']);
@@ -158,8 +158,8 @@ test('R-49, J-139 название строки — значение разре�
   assert.ok(!block.element.querySelectorAll('.problem-table__head').map(readableText).includes('Частый триггер'), 'J-139: колонки частого триггера нет');
   const tabsOf = (label) => block.element.querySelectorAll('.segmented').find((group) => group.attributes['aria-label'] === label)
     .querySelectorAll('.segmented__tab').map((tab) => tab.dataset.label);
-  assert.deepEqual(tabsOf('Сортировка топа проблем: сначала частые'), ['Проблематики', 'ФО'], 'подпись сортировки — что сортируется');
-  assert.equal(block.element.querySelector('.segmented-field__caption').textContent, 'Сначала частые:', 'подпись видна глазу, имя для screen reader — у tablist');
+  assert.deepEqual(tabsOf('Сортировка топа проблем: сначала'), ['Частые', 'По ФО', 'Накалённые'], 'в «Для аналитика» — частые, по ФО и накалённые');
+  assert.equal(block.element.querySelector('.segmented-field__caption').textContent, 'Сначала:', 'подпись видна глазу, имя для screen reader — у tablist');
   assert.ok(!tabsOf('Разрез топа проблем').includes('ФО'), 'отдельной вкладки разреза ФО нет');
 
   try {
@@ -167,7 +167,7 @@ test('R-49, J-139 название строки — значение разре�
     assert.deepEqual(names(block), ['Категория А']);
     assert.deepEqual(heads(), ['Категория', 'Группа негатива'], 'J-121: ДКО — категория и её группа негатива');
     assert.deepEqual(groupsOf(block), ['Без группы'], 'категория без группы — под «Без группы»');
-    assert.deepEqual(tabsOf('Сортировка топа проблем: сначала частые'), ['Категории', 'Группы'], 'у ДКО — категории и группы');
+    assert.deepEqual(tabsOf('Сортировка топа проблем: сначала'), ['Частые', 'По группам', 'Накалённые'], 'у ДКО — частые, по группам и накалённые');
     assert.match(nameNodes(block)[0].attributes['aria-label'], /^Без группы: Категория А\. 2 жалобы за период, было 2, 100,0\s%, доля без изменения(, урон −[\d,]+)?\./);
   } finally {
     cutTab(block, 'ФО и проблематика').dispatch('click');
@@ -259,7 +259,7 @@ test('J-128, J-139 таблица — список по убыванию жал�
   assert.deepEqual(names(block), expected.slice(0, 10), 'плоский список, по убыванию жалоб');
   assert.equal(nameNodes(block)[0].getAttribute('aria-pressed'), 'true', 'первая проблема выбрана сразу');
   try {
-    cutTab(block, 'ФО').dispatch('click');
+    cutTab(block, 'По ФО').dispatch('click');
     block.element.querySelector('.verbatim-problems__more')?.dispatch('click');
     const groups = groupsOf(block);
     assert.ok(contiguous(groups), 'строки одной ФО идут подряд');
@@ -271,7 +271,7 @@ test('J-128, J-139 таблица — список по убыванию жал�
     if (order.includes('Без ФО')) assert.equal(order.at(-1), 'Без ФО', '«Без ФО» — после групп жалоб');
     assert.notDeepEqual(names(block).slice(0, 10), expected.slice(0, 10), 'positive control: порядок изменился');
   } finally {
-    cutTab(block, 'Проблематики').dispatch('click');
+    cutTab(block, 'Частые').dispatch('click');
   }
   assert.deepEqual(names(block).slice(0, 10), expected.slice(0, 10), 'возврат — снова по жалобам');
 });
@@ -312,10 +312,10 @@ test('J-121, J-139 ДКО — категория и группа негатив�
     const quotes = () => block.element.querySelectorAll('.verbatim-feed__quote').map((node) => node.textContent);
     assert.deepEqual(names(block), ['К1', 'К2', 'К3', 'К4', 'Л1'], 'по убыванию жалоб, при равенстве — по ключу');
     assert.deepEqual(quotes(), ['«Отзыв G2»', '«Отзыв G1»', '«Отзыв G0»'], 'сначала лента первой категории');
-    cutTab(block, 'Группы').dispatch('click');
+    cutTab(block, 'По группам').dispatch('click');
     assert.ok(contiguous(groupsOf(block)), 'категории группы — подряд');
     assert.deepEqual(groupsOf(block), ['Группа 1', 'Группа 1', 'Группа 1', 'Группа 1', 'Группа 2']);
-    cutTab(block, 'Категории').dispatch('click');
+    cutTab(block, 'Частые').dispatch('click');
   } finally {
     cutTab(block, 'ФО и проблематика').dispatch('click');
   }

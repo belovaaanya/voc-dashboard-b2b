@@ -236,7 +236,8 @@
 
 .verbatim-table {
   width: 100%;
-  min-width: 2724px;
+  /* ПД-159: + эмоция 152, накал 96 и признаки 280 */
+  min-width: 3252px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -277,6 +278,10 @@
 .verbatim-table__col--expertise { width: 280px; }
 .verbatim-table__col--problemType { width: 180px; }
 .verbatim-table__col--problem { width: 220px; }
+/* ПД-159: эмоция и накал — короткие значения; признаки — до двух тегов в строку, остальные — в подсказке ячейки */
+.verbatim-table__col--emotion { width: 152px; }
+.verbatim-table__col--intensity { width: 96px; }
+.verbatim-table__col--signals { width: 280px; }
 
 /* Popover фильтра колонки — вне scroll-контейнера, под своим заголовком (координаты ставит скрипт) */
 .verbatim-popover {

@@ -85,6 +85,13 @@ const COLUMNS = [
   { key: 'domain', label: 'ФО', full: `Функциональная область. ${CLASSIFICATION_HINTS.labeling}`, text: (row) => row.domain ?? NONE },
   { key: 'problemType', label: 'Тип проблемы', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problemType', text: (row) => row.problemType ?? NONE },
   { key: 'problem', label: 'Проблема', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problem', text: (row) => row.problem ?? NONE },
+  /*
+    ПД-159: эмоция, накал и признаки — автоматическая разметка комментария; точная эмоция только здесь, в «Топ проблем»
+    накал считается по тону. Цитата эмоции — в подсказке комментария
+  */
+  { key: 'emotion', label: 'Эмоция', full: 'автоматическая разметка комментария; соседние эмоции разметка может путать', filter: 'emotion', text: (row) => row.emotion ?? NONE },
+  { key: 'intensity', label: 'Накал', full: 'накал эмоции от 0 до 3, автоматическая разметка комментария', filter: 'intensity', text: (row) => (row.intensity === null || row.intensity === undefined ? NONE : String(row.intensity)) },
+  { key: 'signals', label: 'Признаки', full: 'угроза уйти, повтор, деньги под угрозой — из разметки; скрытый негатив — оценка 4–5 с негативным тоном и накалом от 2', filter: 'signals', text: (row) => joined(row.signals ?? []) },
 ];
 
 export const COLUMN_LABELS = COLUMNS.map(({ label }) => label);
@@ -283,9 +290,14 @@ export function tableRow(item, label, columns = COLUMNS) {
   for (const column of columns) {
     const cell = row.appendChild(element('td'));
     const text = column.text(item);
-    const tagged = column.key === 'category' && item.category;
+    const signals = column.key === 'signals' && item.signals?.length ? item.signals : null;
+    const tagged = (column.key === 'category' && item.category) || Boolean(signals);
     /* Тон тега — у карточки по изменению доли; у строки его нет, поэтому нейтральный */
-    if (tagged) cell.append(tag(text, 'neutral'));
+    if (signals) {
+      cell.append(...signals.map((name) => tag(name, 'neutral')));
+      cell.title = text;
+    }
+    else if (tagged) cell.append(tag(text, 'neutral'));
     else if (text === NONE) cell.append(emptyValue());
     else cell.textContent = text;
     if (column.key === 'segment' && item.segment) withFullLabel(cell, label('segment', item.segment));
@@ -294,6 +306,8 @@ export function tableRow(item, label, columns = COLUMNS) {
     if (column.key === 'comment' || column.key === 'expertise') {
       cell.className = `verbatim-table__text verbatim-table__text--${column.key}`;
       if (text !== NONE) cell.title = text;
+      /* ПД-159: цитата эмоции — слова комментария, по которым разметка определила эмоцию */
+      if (column.key === 'comment' && item.emotionQuote) cell.title = `${cell.title ? `${cell.title}\n` : ''}Эмоция ${quoted(item.emotion ?? 'нет данных')}: ${quoted(item.emotionQuote)}`;
     }
     if (column.key === 'comment') {
       cell.append(copyButton({
