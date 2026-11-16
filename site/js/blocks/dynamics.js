@@ -545,11 +545,25 @@ function labelBox(node) {
 }
 
 /* Подписи измеряются один раз все вместе: замер каждой позиции по отдельности перестраивал layout на каждой точке */
-function placePointLabels(group, series, points, plan, plot) {
+/*
+  Неделя 16–22.11: на главной подписаны только опорные точки — минимум, максимум, последняя и выбранные; значение
+  остальных — в подсказке. В «Для аналитика» подписи прежние: каждая точка, которой хватило места
+*/
+export function keyLabelIndices(series, state) {
+  const values = series.map(({ voc }) => voc);
+  const finite = values.flatMap((value, index) => (Number.isFinite(value) ? [index] : []));
+  if (!finite.length) return new Set();
+  const days = selectionDays(state);
+  const pick = (better) => finite.reduce((best, index) => (better(values[index], values[best]) ? index : best));
+  return new Set([pick((a, b) => a < b), pick((a, b) => a > b), finite.at(-1),
+    ...finite.filter((index) => days.some((day) => day >= series[index].from && day <= series[index].to))]);
+}
+
+function placePointLabels(group, series, points, plan, plot, only = null) {
   const values = series.map(({ voc }) => voc);
   const finite = values.filter(Number.isFinite);
   const extremes = [Math.min(...finite), Math.max(...finite)];
-  const order = labelOrder(values);
+  const order = labelOrder(values).filter((index) => !only || only.has(index));
   const labels = order.map((index) => {
     const tone = pointTone(values[index], plan);
     const node = svgText(`chart-point-label chart-point-label--${tone}`, formatVoc(values[index]), { 'dominant-baseline': 'middle' });
@@ -891,7 +905,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
   tooltip.hidden = true;
   stage.querySelector('.chart-svg')?.remove();
   stage.prepend(svg);
-  placePointLabels(labels, current, currentPoints, plan, plot);
+  placePointLabels(labels, current, currentPoints, plan, plot, context.analyst ? null : keyLabelIndices(current, context.state));
   appendEventCards(stage, svg, model.cards, current, currentPoints, plot, tooltip, interaction, context);
   if (focused) svg.querySelector(`[data-focus-date="${focused}"]`)?.focus();
 }

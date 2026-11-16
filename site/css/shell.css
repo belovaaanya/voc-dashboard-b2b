@@ -196,6 +196,11 @@ body::before {
 }
 
 /* J-151: скрытая страница не видна, даже если её контейнер задаёт свой display (у дайджеста — flex) */
+/* Вид главной («Главная» и «Для аналитика»): строки-секции — с бо́льшим вертикальным воздухом, чем карточки в строке */
+.page-view[data-page='voc'] {
+  gap: var(--gap-stack);
+}
+
 .page-view[hidden] {
   display: none;
 }
@@ -359,8 +364,8 @@ body::before {
 .metrics-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
-  /* Зазор карточек шапки — как у остальных блоков страницы */
-  gap: var(--gap-section);
+  /* Зазор карточек шапки в строке — как у остальных блоков; между двумя строками сетки — больше (по обратной связи) */
+  gap: var(--gap-row) var(--gap-section);
   align-items: stretch;
 }
 
@@ -609,7 +614,7 @@ body::before {
   карточек. Развёрнутый блок снова получает поверхность слоя (D-32)
 */
 .card--group {
-  gap: var(--space-6);
+  gap: var(--gap-group);
 }
 
 .card--group .card:not(.is-expanded) {
@@ -621,12 +626,12 @@ body::before {
 }
 
 .card--group .column {
-  gap: var(--space-6);
+  gap: var(--gap-group);
 }
 
 .card--group .column > .card + .card:not(.is-expanded),
 .card--group .group-section > .card:first-child:not(.is-expanded) {
-  padding-top: var(--space-6);
+  padding-top: var(--gap-group);
   border-top: var(--hairline) solid var(--color-card-border);
 }
 
