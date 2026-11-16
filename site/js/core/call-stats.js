@@ -85,3 +85,23 @@ export function callStats(rows, verbatim, period, data = period) {
   const inside = rows.filter((row) => row.appeal_date >= period.from && row.appeal_date <= period.to);
   return { months, total: counted(inside, items) };
 }
+
+/** Месяц воронки по умолчанию: последний, который выгрузка покрывает до конца; полного нет — последний. */
+export function defaultCallMonth(months) {
+  const whole = months.filter((month) => month.to === monthEnd(`${month.month}-01`));
+  return (whole.at(-1) ?? months.at(-1))?.month ?? null;
+}
+
+/**
+ * Ступени воронки месяца: оценки → 1–3 → попытки → успешные; `share` — доля от предыдущей ступени, у оценок — база
+ * 100 %. `branch` — «недозвон или отказ», доля от попыток: ответвление, а не ступень — успех и он вместе дают попытки.
+ */
+export function callFunnel(month) {
+  const steps = [
+    { key: 'rated', count: month.rated, share: month.rated > 0 ? 100 : null },
+    { key: 'negative', count: month.negative, share: shareOf(month.negative, month.rated) },
+    { key: 'attempts', count: month.attempts, share: month.attemptShare },
+    { key: 'success', count: month.success, share: month.successShare },
+  ];
+  return { steps, branch: { key: 'failed', count: month.failed, share: shareOf(month.failed, month.attempts) } };
+}
