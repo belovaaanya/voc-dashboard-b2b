@@ -12,6 +12,7 @@ import {
   isBlankCell,
   frequentElements,
   mergeVersionHeatmaps,
+  quarterPlan,
   offersVersions,
   splitVersionKey,
   versionRowKey,
@@ -219,6 +220,20 @@ const HIGHLIGHT_OPTIONS = {
 
 const isVersionCut = () => selectedAntidriverDimension === VERSION_CUT.key;
 
+/*
+  Квартал: коридор плана — среднее месячных, взвешенное по оценкам строки в каждом месяце (quarterPlan).
+  Месячный коридор — обычное правило planFor; неполный квартал — только месяцы периода. Колонка в пределах
+  одного месяца (выбранный день, период внутри месяца) остаётся с коридором колонки: «плана квартала» там нет
+*/
+function withQuarterPlans(heatmap, context) {
+  const planOfMonth = ({ from, to }) => planFor(context.reference?.plan, { channel: context.state.channel, from, to });
+  for (const { cells } of heatmap.rows) {
+    for (const cell of cells) {
+      if (cell.months?.length > 1) cell.plan = quarterPlan(cell.months, planOfMonth);
+    }
+  }
+}
+
 /* Шаг карты — общий шаг группы аналитики в строке её периода; своего переключателя у карты нет */
 function controls(context) {
   if (!context.state.focus) return null;
@@ -272,12 +287,23 @@ function showTooltip(tooltip, view, cell, lines) {
 
 const counted = (count, forms) => `${formatCount(count)} ${plural(count, forms)}`;
 
+/* План квартала у ячейки свой — коридор и как он получен, в подсказке под дельтой */
+function quarterPlanLine(mode, cell) {
+  if (mode !== HIGHLIGHT_PLAN || cell.voc === null || !cell.plan?.weighted) return { line: null, spoken: null };
+  const corridor = `${formatVoc(cell.plan.min)}–${formatVoc(cell.plan.max)}`;
+  return {
+    line: `План квартала ${corridor} — среднее месячных, взвешено по оценкам`,
+    spoken: `план квартала ${corridor}: среднее месячных, взвешено по оценкам`,
+  };
+}
+
 function elementCellFacts(mode, cell, highlight) {
   const value = formatVoc(cell.voc);
   const caption = cell.voc === null ? { line: null, spoken: null } : highlightCaption(mode, highlight, cell);
+  const plan = quarterPlanLine(mode, cell);
   /* Оценка с упоминанием элемента считается один раз: группа дедуплицирована по voc_ccode (D-09) */
   const ratings = `${counted(cell.mentions, ['оценка', 'оценки', 'оценок'])} с упоминанием`;
-  return { value, lines: [`VOC ${value}`, ratings, caption.line], spoken: [`VOC ${value}`, ratings, caption.spoken] };
+  return { value, lines: [`VOC ${value}`, ratings, caption.line, plan.line], spoken: [`VOC ${value}`, ratings, caption.spoken, plan.spoken] };
 }
 
 /* J-128: выбор антидрайвера — строка целиком или ячейка (строка × интервал); повторный клик снимает выбор */
@@ -366,11 +392,12 @@ function heatmapLegend(items, note, title) {
 function intervalOf(columns) {
   const widest = Math.max(0, ...columns.map(dayCount));
   if (widest <= 1) return 'дня';
-  return widest <= 7 ? 'недели' : 'месяца';
+  if (widest <= 7) return 'недели';
+  return widest <= 31 ? 'месяца' : 'квартала';
 }
 
 /* J-188: легенды «Влияния» и «Урона» говорят, что значит цвет, а не как он посчитан: расчёт — в подсказке ячейки и в «Как считается» */
-function legendFor(mode, columnPlans, columns) {
+function legendFor(mode, columnPlans, columns, { quarter = false, gaps: rowGaps = false } = {}) {
   const interval = intervalOf(columns);
   if (mode === HIGHLIGHT_INFLUENCE) {
     /* J-144: тянет вверх — драйвер, вниз — антидрайвер; «около нуля» не подписывается — серая ячейка понятна и так */
@@ -391,8 +418,10 @@ function legendFor(mode, columnPlans, columns) {
   const plans = columnPlans.filter(Boolean);
   if (!plans.length) return heatmapLegend([], 'Для среза нет планового коридора — подсветка по плану недоступна');
   const corridor = sameCorridor(plans);
-  const target = corridor ? `коридора плана ${formatVoc(corridor.min)}–${formatVoc(corridor.max)}` : 'коридора плана интервала';
-  const gaps = plans.length < columnPlans.length ? '; интервалы без плана не подсвечены' : '';
+  /* Квартал: коридор у каждой строки свой — общего числа в легенде нет */
+  const target = quarter ? 'плана квартала — среднего месячных коридоров, взвешенного по оценкам строки'
+    : corridor ? `коридора плана ${formatVoc(corridor.min)}–${formatVoc(corridor.max)}` : 'коридора плана интервала';
+  const gaps = plans.length < columnPlans.length || rowGaps ? '; интервалы без плана не подсвечены' : '';
   return heatmapLegend(
     [legendItem('Ниже плана', 'heat-bad'), legendItem('В плане', 'heat-neutral'), legendItem('Выше плана', 'heat-good')],
     `VOC элемента против ${target}: чем выше плана, тем зеленее; чем ниже плана, тем краснее${gaps}`,
@@ -400,9 +429,9 @@ function legendFor(mode, columnPlans, columns) {
   );
 }
 
-function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead) {
+function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead, quarterLegend = {}) {
   const toolbar = element('div', 'heatmap-toolbar');
-  const legend = legendFor(highlightOf(context), columnPlans, columns);
+  const legend = legendFor(highlightOf(context), columnPlans, columns, quarterLegend);
   /* На главной режим один — «План»: переключатель цвета только в разделе «Для аналитика» */
   if (!context.analyst) {
     toolbar.append(...[cutTabs, ...lead, legend].filter(Boolean));
@@ -514,7 +543,17 @@ function heatmapView(context, shown, rerender, cutTabs, lead) {
   const columnPlans = columns.map(({ from, to }) =>
     planFor(context.reference?.plan, { channel: context.state.channel, from, to }),
   );
-  view.append(heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead));
+  /*
+    Квартал: план — у ячеек (cell.plan), колонка «с планом», если он есть хоть у одной её строки; строка с
+    оценками без плана квартала — тоже «интервал без плана». Колонка в пределах месяца плана ячеек не имеет
+  */
+  const own = (index) => shown.calibration.rows.map(({ cells }) => cells[index]).filter((cell) => cell.plan !== undefined);
+  const quarter = columns.some((_, index) => own(index).length > 0);
+  const legendPlans = quarter
+    ? columns.map((_, index) => (own(index).length ? own(index).map(({ plan }) => plan).find(Boolean) ?? null : columnPlans[index]))
+    : columnPlans;
+  const gaps = quarter && columns.some((_, index) => own(index).some((cell) => cell.plan === null && cell.voc !== null));
+  view.append(heatmapToolbar(context, legendPlans, columns, rerender, cutTabs, lead, { quarter, gaps }));
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
   const tooltip = chartTooltip({ centered: true });
   const table = element('table', 'heatmap');
@@ -682,6 +721,7 @@ export function renderAntidrivers(block, context) {
     return { ranked, heatmap: buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key)) };
   };
   const { heatmap } = isVersion ? mergeVersionHeatmaps(shownOs.map(partOf)) : partOf(null);
+  if (scale === 'quarter') withQuarterPlans(heatmap, context);
   const part = { heatmap, scale, total: heatmap.rows.length, tagged: isVersion && shownOs.length > 1 };
   if (part.total === 0) {
     head();
