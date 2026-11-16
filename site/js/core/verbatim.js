@@ -388,20 +388,46 @@ export function emotionTone(emotion) {
 export const isSharp = (row) => emotionTone(row.emotion ?? null) === 'negative' && (row.emotion_intensity ?? -1) >= SHARP_INTENSITY;
 
 /*
-  Полоса зон накала (J-348): четыре зоны по накалу 0–3 среди размеченных комментариев с негативным тоном — позитив и
-  нейтральное в полосу не входят. Ширина зоны — доля жалоб в ней, число — над зоной
+  Матрица эмоций (J-348): тон × накал 0–3 среди размеченных комментариев (у оценки без комментария поля эмоции
+  пусты — в матрицу она не входит) и число комментариев каждой точной эмоции. Тон и накал разметка ставит надёжно,
+  точную эмоцию — с меньшей уверенностью: матрица — основа, точная эмоция — уточнение
 */
-export const HEAT_ZONES = [0, 1, 2, 3];
-export const inHeatZone = (row, zone) => emotionTone(row.emotion ?? null) === 'negative' && (row.emotion_intensity ?? null) === zone;
-export function heatZones(rows) {
-  const counts = HEAT_ZONES.map((zone) => ({ zone, count: 0 }));
+export const TONES = ['negative', 'neutral', 'positive'];
+export const TONE_LABELS = { negative: 'Негатив', neutral: 'Нейтрально', positive: 'Позитив' };
+export const INTENSITIES = [0, 1, 2, 3];
+export const EMOTIONS = [...NEGATIVE_EMOTIONS, 'Пожелание', 'Нет', ...POSITIVE_EMOTIONS];
+
+export function emotionMatrix(rows) {
+  const cells = Object.fromEntries(TONES.map((tone) => [tone, INTENSITIES.map(() => 0)]));
+  const emotions = new Map(EMOTIONS.map((emotion) => [emotion, 0]));
+  let total = 0;
   for (const row of rows) {
-    if (emotionTone(row.emotion ?? null) !== 'negative') continue;
+    const emotion = row.emotion ?? null;
+    const tone = emotionTone(emotion);
+    if (tone === null) continue;
+    if (emotions.has(emotion)) emotions.set(emotion, emotions.get(emotion) + 1);
     const intensity = row.emotion_intensity ?? null;
-    if (HEAT_ZONES.includes(intensity)) counts[intensity].count += 1;
+    if (!INTENSITIES.includes(intensity)) continue;
+    cells[tone][intensity] += 1;
+    total += 1;
   }
-  const total = counts.reduce((sum, { count }) => sum + count, 0);
-  return { total, zones: counts.map((zone) => ({ ...zone, share: total ? (zone.count / total) * 100 : 0 })) };
+  return {
+    total,
+    cells,
+    toneTotals: Object.fromEntries(TONES.map((tone) => [tone, cells[tone].reduce((sum, count) => sum + count, 0)])),
+    intensityTotals: INTENSITIES.map((intensity) => TONES.reduce((sum, tone) => sum + cells[tone][intensity], 0)),
+    emotions: EMOTIONS.map((emotion) => ({ emotion, tone: emotionTone(emotion), count: emotions.get(emotion) })),
+  };
+}
+
+/** Выбор матрицы или точной эмоции: { tone?, intensity?, emotion? } — заданные поля должны совпасть. */
+export function matchesEmotion(row, pick) {
+  const emotion = row.emotion ?? null;
+  if (emotion === null) return false;
+  if (pick.emotion !== undefined && emotion !== pick.emotion) return false;
+  if (pick.tone !== undefined && emotionTone(emotion) !== pick.tone) return false;
+  if (pick.intensity !== undefined && (row.emotion_intensity ?? null) !== pick.intensity) return false;
+  return true;
 }
 
 /*

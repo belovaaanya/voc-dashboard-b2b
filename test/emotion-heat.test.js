@@ -152,22 +152,29 @@ test('«Топ проблем» в «Для аналитика»: колонка
   assert.equal(main.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === HEAT_ORDER), undefined);
 });
 
-test('J-348 полоса зон: четыре зоны накала только по негативному тону; доли от суммы зон', async () => {
-  const { heatZones, inHeatZone } = await import('../site/js/core/verbatim.js');
+test('J-348 матрица эмоций: тон × накал 0–3 по размеченным комментариям, счёт точных эмоций; выбор по заданным полям', async () => {
+  const { emotionMatrix, matchesEmotion } = await import('../site/js/core/verbatim.js');
   const rows = [
     labelled('Злость', 3), labelled('Разочарование', 3), labelled('Тревога', 1), labelled('Усталость', 0),
     labelled('Удовлетворение', 3), labelled('Пожелание', 2), labelled('Нет', 0), rating({}),
     labelled('Недоверие', null),
   ];
-  const { total, zones } = heatZones(rows);
-  assert.equal(total, 4, 'позитив, нейтральное, без эмоции и без накала — вне полосы');
-  assert.deepEqual(zones.map(({ zone, count }) => [zone, count]), [[0, 1], [1, 1], [2, 0], [3, 2]]);
-  assert.equal(zones[3].share, 50);
-  assert.equal(inHeatZone(rows[0], 3), true);
-  assert.equal(inHeatZone(rows[4], 3), false, 'удовлетворение с накалом 3 — не зона негатива');
+  const matrix = emotionMatrix(rows);
+  assert.equal(matrix.total, 7, 'без эмоции (нет комментария) и без накала — вне матрицы');
+  assert.deepEqual(matrix.cells, { negative: [1, 1, 0, 2], neutral: [1, 0, 1, 0], positive: [0, 0, 0, 1] });
+  assert.deepEqual(matrix.toneTotals, { negative: 4, neutral: 2, positive: 1 });
+  assert.deepEqual(matrix.intensityTotals, [2, 1, 1, 3]);
+  const count = (emotion) => matrix.emotions.find((item) => item.emotion === emotion).count;
+  assert.equal(count('Недоверие'), 1, 'точная эмоция считается и без накала');
+  assert.equal(count('Злость'), 1);
+  assert.equal(matchesEmotion(rows[0], { tone: 'negative', intensity: 3 }), true);
+  assert.equal(matchesEmotion(rows[4], { tone: 'negative' }), false, 'удовлетворение — не негатив');
+  assert.equal(matchesEmotion(rows[2], { intensity: 1 }), true);
+  assert.equal(matchesEmotion(rows[1], { emotion: 'Разочарование' }), true);
+  assert.equal(matchesEmotion(rows[7], { intensity: 0 }), false, 'без эмоции — ни в один выбор');
 });
 
-test('J-348 зона сужает жалобы строк, а доля и урон — от всего среза', () => {
+test('J-348 выбор эмоции сужает жалобы строк, а доля и урон — от всего среза', () => {
   const current = [
     ...Array.from({ length: 4 }, (_, index) => labelled('Злость', 3, { voc_ccode: `S${index}`, mark: 1, problem: 'Острая', domain: 'ФО' })),
     ...Array.from({ length: 6 }, (_, index) => labelled('Усталость', 1, { voc_ccode: `Q${index}`, mark: 2, problem: 'Острая', domain: 'ФО' })),
@@ -194,14 +201,15 @@ test('J-348 зона сужает жалобы строк, а доля и уро
   assert.equal(withPrevious[0].previousShare, null);
 });
 
-test('J-348 полоса над таблицей «Для аналитика»: нажатие сужает топ и ленту, повторное снимает; на главной полосы нет', async () => {
+test('J-348 матрица эмоций над таблицей «Для аналитика»: ячейка, строка, колонка и чип сужают топ и ленту, повторное нажатие снимает; на главной матрицы нет', async () => {
   const { readableText } = await import('./fake-dom.js');
   const { createBlock } = await import('../site/js/shell/block.js');
   const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
   const current = [
     ...Array.from({ length: 3 }, (_, index) => labelled('Злость', 3, { voc_ccode: `A${index}`, mark: 1, domain: 'ФО', problem: 'Острая' })),
     ...Array.from({ length: 5 }, (_, index) => labelled('Усталость', 1, { voc_ccode: `B${index}`, mark: 2, domain: 'ФО', problem: 'Частая' })),
-    /* Негатив без размеченной проблемы — не жалоба таблицы: в полосу не входит, иначе зона открывала бы пустоту */
+    ...Array.from({ length: 2 }, (_, index) => labelled('Пожелание', 0, { voc_ccode: `W${index}`, mark: 3, domain: 'ФО', problem: 'Пожелания' })),
+    /* Без размеченной проблемы — не строка таблицы: в матрицу не входит, иначе выбор открывал бы пустоту */
     ...Array.from({ length: 4 }, (_, index) => labelled('Злость', 3, { voc_ccode: `N${index}`, mark: 1, domain: null, problem: null })),
   ];
   const verbatim = { items: Object.fromEntries(current.map(({ voc_ccode: id }) => [id, { client_comment: `Синтетика ${id}` }])) };
@@ -217,27 +225,35 @@ test('J-348 полоса над таблицей «Для аналитика»: 
   });
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, context(true));
-  const zones = () => block.element.querySelectorAll('.heat-zones__zone');
-  const names = () => block.element.querySelectorAll('.problem-table__name').map(readableText);
-  assert.deepEqual(zones().map((node) => [node.dataset.zone, readableText(node.querySelector('.heat-zones__count'))]), [['1', '5'], ['3', '3']], 'пустые зоны не рисуются');
-  assert.equal(zones()[1].style.getPropertyValue('--zone-count'), '3', 'ширина — по числу жалоб');
-  assert.deepEqual(names(), ['Частая', 'Острая']);
-  const zone = (value) => zones().find((node) => node.dataset.zone === value);
-  try {
-    zone('3').dispatch('click');
-    assert.equal(zone('3').getAttribute('aria-pressed'), 'true');
-    assert.deepEqual(names(), ['Острая'], 'топ сужен до жалоб зоны');
-    const feed = readableText(block.element.querySelector('.verbatim-problems__feed'));
-    assert.match(feed, /Острая/, 'лента — по проблеме зоны');
-    assert.match(feed, /Синтетика A0/);
-    assert.doesNotMatch(feed, /Синтетика B|Синтетика N/, 'в ленте только отзывы зоны');
-    assert.match(block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).startsWith('Доля')).title, /жалобы зоны от всех оценок среза/, 'база при зоне названа в шапке');
-  } finally {
-    zone('3').dispatch('click');
-  }
-  assert.equal(zone('3').getAttribute('aria-pressed'), 'false', 'повторное нажатие снимает выбор');
-  assert.deepEqual(names(), ['Частая', 'Острая']);
+  const names = () => block.element.querySelectorAll('.problem-table__name').map(readableText).sort();
+  const pick = (key) => ['.emotion-map__value', '.emotion-map__head', '.emotion-map__chip']
+    .flatMap((selector) => block.element.querySelectorAll(selector)).find((node) => node.dataset.pick === key);
+  const key = (tone, intensity, emotion) => JSON.stringify([tone ?? null, intensity ?? null, emotion ?? null]);
+  const all = ['Острая', 'Пожелания', 'Частая'];
+  assert.equal(readableText(pick(key('negative', 3))), '3', 'ячейка — число комментариев строк таблицы');
+  assert.equal(pick(key('positive', 2)).disabled, true, 'пустая ячейка — прочерк, не нажимается');
+  assert.ok(pick(key('negative', 3)).style.getPropertyValue('--cell-level'), 'плотность — по числу');
+  assert.deepEqual(names(), all);
+  const check = (pickKey, expected, message) => {
+    pick(pickKey).dispatch('click');
+    assert.equal(pick(pickKey).getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(names(), expected, message);
+    pick(pickKey).dispatch('click');
+    assert.equal(pick(pickKey).getAttribute('aria-pressed'), 'false', 'повторное нажатие снимает выбор');
+    assert.deepEqual(names(), all);
+  };
+  pick(key('negative', 3)).dispatch('click');
+  const feed = readableText(block.element.querySelector('.verbatim-problems__feed'));
+  assert.match(feed, /Синтетика A0/);
+  assert.doesNotMatch(feed, /Синтетика B|Синтетика N|Синтетика W/, 'в ленте только отзывы выбора');
+  assert.match(block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).startsWith('Доля')).title, /жалобы выбора от всех оценок среза/, 'база выбора названа в шапке');
+  pick(key('negative', 3)).dispatch('click');
+  check(key('negative', 3), ['Острая'], 'ячейка: негатив, накал 3');
+  check(key('neutral'), ['Пожелания'], 'строка: нейтрально');
+  check(key(undefined, 1), ['Частая'], 'колонка: накал 1');
+  check(key(undefined, undefined, 'Усталость'), ['Частая'], 'чип точной эмоции');
+  assert.match(block.element.querySelector('.emotion-map__chips-caption').title, /меньшей уверенностью/, 'подсказка о точности эмоции');
   const main = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(main, context(false));
-  assert.equal(main.element.querySelector('.heat-zones'), null, 'на главной полосы нет');
+  assert.equal(main.element.querySelector('.emotion-map'), null, 'на главной матрицы нет');
 });
