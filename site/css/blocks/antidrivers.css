@@ -73,7 +73,7 @@
   max-width: var(--heatmap-row-title-width);
   padding-inline-end: var(--heatmap-fade);
   background: linear-gradient(to right, var(--heatmap-sticky-fill) calc(100% - var(--heatmap-fade)), transparent);
-  color: var(--color-text-secondary);
+  color: var(--color-text-list);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
   text-align: start;

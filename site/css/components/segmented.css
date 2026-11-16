@@ -135,8 +135,8 @@
 
 .segmented--lg .segmented__tab::after,
 .segmented--lg .segmented__tab[aria-selected='true'] {
-  font: var(--type-caption-bold);
-  letter-spacing: var(--tracking-caption-bold);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
 }
 
 /* Дорожка канала и в плотном варианте (R-50) */
