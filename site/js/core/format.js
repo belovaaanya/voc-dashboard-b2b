@@ -48,6 +48,18 @@ export function formatDeltaCount(value) {
   return (value > 0 ? '+' : '') + formatNumber(value, 0);
 }
 
+/** Малая доля — два знака: «0,02 %» (конверсия от MAU). */
+export function formatShareFine(value) {
+  if (!Number.isFinite(value)) return '—';
+  return `${formatNumber(value, 2)}${NBSP}%`;
+}
+
+/** Изменение малой доли — два знака: «−0,01 п. п.». */
+export function formatDeltaShareFine(value) {
+  if (!Number.isFinite(value)) return '—';
+  return `${value > 0 ? '+' : ''}${formatNumber(value, 2)}${NBSP}п.${NBSP}п.`;
+}
+
 export function formatDeltaShare(value) {
   if (!Number.isFinite(value)) return '—';
   return `${value > 0 ? '+' : ''}${formatNumber(value, 1)}${NBSP}п.${NBSP}п.`;

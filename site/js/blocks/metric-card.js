@@ -23,6 +23,7 @@ import {
   formatDelta,
   formatDeltaCount,
   formatDeltaShare,
+  formatDeltaShareFine,
   formatPeriodDative,
   formatVoc,
 } from '../core/format.js';
@@ -30,7 +31,7 @@ import { ratingsForecast } from '../core/forecast.js';
 import { clampToDomain } from '../core/segment-trend.js';
 import { trendOf } from '../core/metrics.js';
 import { ABOVE_PLAN, BELOW_PLAN, GLOW_ABOVE_STRONG, GLOW_BELOW_STRONG, IN_PLAN, planGlow, planStatus } from '../core/plan.js';
-import { roundCount, roundDelta, roundShare } from '../core/round.js';
+import { roundCount, roundDelta, roundShare, roundShareFine } from '../core/round.js';
 import { sampleSufficiency } from '../core/sufficiency.js';
 
 /*
@@ -42,6 +43,8 @@ export const DELTA_SHAPES = {
   voc: { round: roundDelta, format: formatDelta },
   count: { round: roundCount, format: formatDeltaCount },
   share: { round: roundShare, format: formatDeltaShare },
+  /* Малые доли (конверсия от MAU) — два знака */
+  shareFine: { round: roundShareFine, format: formatDeltaShareFine },
 };
 
 /* Тон дельты — по смыслу роста: рост низких оценок плох, спад числа оценок плох, а его рост ни хорош, ни плох (D-49) */
