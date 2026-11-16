@@ -88,6 +88,16 @@ def installed_path() -> Path | None:
     return None
 
 
+def in_applications(path: Path, home: Path | None = None) -> bool:
+    """Приложение macOS лежит в «Программах» — общей /Applications или своей ~/Applications.
+
+    Из «Загрузок», с рабочего стола или с подключённого образа замена на месте падает непонятной ошибкой прав
+    (неделя 16–22.11): проверяем заранее и говорим, что сделать.
+    """
+    folders = [Path("/Applications"), (home or Path.home()) / "Applications"]
+    return any(path.is_relative_to(folder) and path != folder for folder in folders)
+
+
 def clean_previous(path: Path | None) -> None:
     """Остаток прошлой замены на Windows: запущенный .exe нельзя удалить, но можно переименовать."""
     if path and sys.platform == "win32":
@@ -194,6 +204,8 @@ class Updater:
         # macOS запускает приложение из «Загрузок» с копии только для чтения — заменить её нельзя.
         if "/AppTranslocation/" in str(current):
             raise UpdateError("translocated")
+        if self.platform == "darwin" and not in_applications(current):
+            raise UpdateError("outside-applications")
         with self._lock:
             if self.state == "installing":
                 raise UpdateError("busy")
