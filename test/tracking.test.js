@@ -56,3 +56,9 @@ test('вне tokens.css правило с font: var(--type-x) задаёт и le
   assert.ok(checked > 100, `positive control: правил с ролью ${checked}`);
   assert.deepEqual(offences, []);
 });
+
+test('J-? заголовок страницы заметно плотнее прежнего −0,01em: не свободнее −0,03em, значения 28 px — между ним и 48 px', () => {
+  const [title, small, value] = ['page-title', 'value-sm', 'value'].map((name) => em(token(`tracking-${name}`)));
+  assert.ok(title <= -0.03, `--tracking-page-title ${title}em`);
+  assert.ok(value <= small && small <= title, `${value} ≤ ${small} ≤ ${title}`);
+});
