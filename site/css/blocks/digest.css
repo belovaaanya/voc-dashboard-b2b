@@ -680,6 +680,12 @@
   letter-spacing: var(--tracking-text-bold);
 }
 
+/* Дельта VOC у числа — цвета макета (исключение J-70, решение пользователя): только эта пара, текст 14 px SemiBold */
+.role-card .metric__pair {
+  --positive-ink: var(--role-delta-positive);
+  --negative-ink: var(--role-delta-negative);
+}
+
 /* Цвет макета светлой темы: коридор плана линии роли — токенами --role-band-* (в тёмной — пара) */
 .role-card__side {
   --sparkline-band-mid: var(--role-band-mid);
