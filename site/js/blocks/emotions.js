@@ -3,7 +3,7 @@
 import { EMPTY, ERROR, LOADING } from '../shell/block.js';
 import { element } from '../ui/dom.js';
 import { formatCount, plural, quoted } from '../core/format.js';
-import { EMOTION_INTENSITIES, INTENSITY_HINTS, INTENSITY_LABELS, emotionFeed, emotionTable, emotionsLabelledSince, emotionsSinceNote, inEmotionPick } from '../core/verbatim.js';
+import { EMOTION_INTENSITIES, INTENSITY_HINTS, INTENSITY_LABELS, emotionFeed, emotionTable, emotionsNoteFor, inEmotionPick } from '../core/verbatim.js';
 import { emptyValue } from '../components/empty-value.js';
 import { pagingButtons } from '../components/paging.js';
 import { feedEntry } from './verbatim-cards.js';
@@ -177,7 +177,7 @@ export function renderEmotions(block, context) {
   };
   const note = element('p', 'emotions__note', EMOTIONS_NOTE);
   /* Период шапки раньше разметки — подпись: месяцы без разметки не считаются, это не накал «Нет» */
-  const since = emotionsSinceNote(context.period, context.emotionsSince ?? emotionsLabelledSince(context.rows ?? context.slice));
+  const since = emotionsNoteFor(context);
   const list = element('div', 'verbatim-problems__list');
   list.append(note, ...(since ? [element('p', 'emotions__note', since)] : []), emotionsTable(table, state, select, labelOf));
   const feedSlot = element('div', 'verbatim-problems__feed');
