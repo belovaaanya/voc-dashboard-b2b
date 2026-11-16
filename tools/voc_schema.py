@@ -51,11 +51,14 @@ RATING_ALIASES = {
     ROLE_COLUMN: "role_name_10",
 }
 # Дополненная выгрузка сохраняет исходные поля рядом с обработанными.
-# Источник этих четырёх полей определён контрактом, без fallback по значениям.
+# Источник этих четырёх полей определён контрактом, без fallback по значениям —
+# кроме роли: пустая `role_name_10` берёт роль из исходной `role_name`, иначе оценка
+# с ролью в выгрузке уходит в «без роли» и расходится с отчётом по ролям.
 PREFERRED_RATING_COLUMNS = {
     name: RATING_ALIASES[name]
     for name in ("CLIENT_COMMENT", "OSLK_EXPERTISE_NAME", "problem", ROLE_COLUMN)
 }
+FALLBACK_RATING_COLUMNS = {ROLE_COLUMN: "role_name__source"}
 # J-30: пары нового НИБ; канал задаётся листом, экспертиза — обработанным полем.
 NIB_RATING_PAIRS = {
     "CHANNEL_NAME": ("channelname", "channel_name"),
@@ -76,7 +79,13 @@ COLUMN_NAMES.update({name: name for name in MARKUP_COLUMNS})
 ANNOTATION_FIELDS = ("domain", "problem_type", "problem") + MARKUP_COLUMNS
 # Эмоция отзыва (ПД-159, неделя 16–22.11): необязательные колонки разметки листа оценок, пока только за ноябрь.
 # Пустая ячейка — «нет данных» (None), не 0 и не «Нет»; у оценки без комментария — всегда None.
-EMOTIONS = ("Злость", "Тревога", "Усталость", "Растерянность", "Недоверие", "Пожелание", "Удовлетворение", "Нет")
+# Классы по знаку: негатив, позитив, нейтральные (неделя 16–22.11 добавлено «Разочарование»)
+EMOTION_GROUPS = {
+    "негатив": ("Злость", "Разочарование", "Тревога", "Усталость", "Растерянность", "Недоверие"),
+    "позитив": ("Удовлетворение",),
+    "нейтральные": ("Пожелание", "Нет"),
+}
+EMOTIONS = tuple(name for names in EMOTION_GROUPS.values() for name in names)
 EMOTION_FLAGS = ("churn_threat", "repeat_issue", "money_at_risk", "sarcasm")
 EMOTION_FIELDS = ("emotion", "emotion_intensity", *EMOTION_FLAGS, "emotion_quote")
 EMOTION_INTENSITY = range(0, 4)
@@ -145,6 +154,13 @@ INCIDENT_ALIASES = {
     "brief_name": "канал", "brief_description": "описание", "real_beginning": "дата начала",
     "real_end": "дата конца", "процент_влияния": "эффект",
 }
+# Аудитория и опрос (неделя 16–22.11) — источник воронки «Конверсия опроса»: канал × сегмент × месяц.
+# Лист необязателен; колонки читаются по имени, «сработал триггер» — резерв, в расчётах пока не участвует.
+AUDIENCE_SHEET = "audience"
+AUDIENCE_COLUMNS = ["канал", "сегмент", "месяц", "mau", "получили опрос"]
+AUDIENCE_OPTIONAL_COLUMNS = ["сработал триггер"]
+# Сегмент «весь канал»: пустая ячейка или одно из слов
+AUDIENCE_ALL_SEGMENTS = frozenset({"все", "все сегменты", "весь канал"})
 # Аварии каналов АМ на дашборде не показываются. Обе раскладки: буквы выглядят одинаково.
 HIDDEN_INCIDENT_CHANNEL = re.compile(r"\s*[АA][МM]")
 
@@ -209,6 +225,10 @@ class Rating:
     sarcasm: bool | None = None
     emotion_quote: str | None = None
     emotion_invalid: bool = False
+    # Класс эмоции не из списка — ошибка импорта (emotion-class), а не пропуск
+    emotion_unknown: bool = False
+    # Разметка эмоции расходится в строках одного VOC_CCODE — ошибка импорта (emotion-conflict)
+    emotion_conflict: bool = False
 
     @property
     def annotation(self) -> tuple[str | None, ...]:
@@ -283,6 +303,18 @@ class IncidentRow:
     ended_at: datetime | None = None
 
 
+@dataclass(frozen=True)
+class AudienceRow:
+    """Строка листа audience: `segment` None — весь канал; `month` — «ГГГГ-ММ» или None, если не читается."""
+    row: int
+    channel: str
+    segment: str | None
+    month: str | None
+    mau: object
+    surveyed: object
+    triggered: object = None
+
+
 @dataclass
 class Extract:
     ratings: list[Rating]
@@ -296,6 +328,7 @@ class Extract:
     resolved_conflicts: int = 0
     # Позиции листов-фрагментов, у которых более новые заменили все заполненные оценки.
     dropped_fragments: list[int] = field(default_factory=list)
+    audience: list[AudienceRow] = field(default_factory=list)
 
     @property
     def channels(self) -> list[str]:
@@ -307,7 +340,7 @@ class Extract:
 
 
 def is_rating_sheet(name: str) -> bool:
-    return name not in (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, DICTIONARY_SHEET) \
+    return name not in (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, AUDIENCE_SHEET, DICTIONARY_SHEET) \
         and not name.startswith(DICTIONARY_SHEET_PREFIX)
 
 
@@ -421,11 +454,11 @@ def emotion_values(cells: dict, client_comment: str | None) -> dict:
     """Поля EMOTION_FIELDS строки оценки. Без комментария — всё None: «Нет»/0 у такой оценки — не данные о накале."""
     empty = {name: None for name in EMOTION_FIELDS}
     if not any(cells.get(name) is not None for name in EMOTION_FIELDS):
-        return {**empty, "emotion_invalid": False}
+        return {**empty, "emotion_invalid": False, "emotion_unknown": False}
     invalid = False
     emotion_text = as_text(cells.get("emotion"))
     emotion = _EMOTIONS_FOLDED.get(emotion_text.casefold()) if emotion_text else None
-    invalid |= bool(emotion_text) and emotion is None
+    unknown = bool(emotion_text) and emotion is None
     raw_intensity = cells.get("emotion_intensity")
     intensity = None
     if as_text(raw_intensity) is not None:
@@ -440,7 +473,37 @@ def emotion_values(cells: dict, client_comment: str | None) -> dict:
     values = {"emotion": emotion, "emotion_intensity": intensity, **flags, "emotion_quote": as_text(cells.get("emotion_quote"))}
     if not (client_comment and client_comment.strip()):
         values = empty
-    return {**values, "emotion_invalid": invalid}
+    return {**values, "emotion_invalid": invalid, "emotion_unknown": unknown}
+
+
+def as_month(value: object) -> str | None:
+    """Месяц листа audience: дата любого дня месяца, «ГГГГ-ММ» или «ММ.ГГГГ» → «ГГГГ-ММ»."""
+    day = as_date(value)
+    if day is not None:
+        return f"{day:%Y-%m}"
+    text = as_text(value)
+    if text is None:
+        return None
+    for pattern in ("%Y-%m", "%m.%Y"):
+        try:
+            return f"{datetime.strptime(text, pattern):%Y-%m}"
+        except ValueError:
+            pass
+    return None
+
+
+def audience_count(value: object) -> int | None:
+    """Целое не меньше нуля; 1234.0 из Excel — тоже целое. Пусто или иное — None."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, str):
+        # Разделители тысяч: пробел, неразрывный и узкий неразрывный; «1234.0» / «1234,0» из CSV — тоже целое
+        text = re.sub(r"[ \u00a0\u202f]", "", value.strip())
+        match = re.fullmatch(r"([0-9]+)(?:[.,]0+)?", text)
+        return int(match.group(1)) if match else None
+    if isinstance(value, (int, float)) and float(value).is_integer() and value >= 0:
+        return int(value)
+    return None
 
 
 def as_role(value: object) -> str | None:
@@ -629,7 +692,7 @@ def read_extract(workbook, *, local=False) -> Extract:
     plan: list[PlanRow] = []
     labels: list[LabelRow] = []
     insights: list[InsightRow] = []
-    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: []}
+    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: []}
 
     dropped, overlap = _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events)
     if not ratings:
@@ -637,13 +700,13 @@ def read_extract(workbook, *, local=False) -> Extract:
     extract = Extract(ratings, dictionaries, plan, labels, insights,
                       import_warnings=["import-fragments-overlap"] if overlap else [],
                       rollouts=events[ROLLOUTS_SHEET], incidents=events[INCIDENTS_SHEET],
-                      dropped_fragments=dropped)
+                      dropped_fragments=dropped, audience=events[AUDIENCE_SHEET])
     return prepare_import(extract, local=local)
 
 
 def read_service_sheets(workbook) -> None:
     """Только формат листов: связи с оценками проверит сборка, когда оценки появятся."""
-    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: []}
+    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: []}
     _read_workbook(workbook, [], {}, [], [], [], events)
 
 
@@ -677,7 +740,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if local and not groups:
         raise SchemaError("no-filled-ratings: в выгрузке нет заполненных оценок")
     compare = [item.name for item in fields(Rating)
-               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid"}]
+               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict"}]
     ratings = []
     notices = list(extract.import_warnings)
     resolved = extract.resolved_conflicts
@@ -710,11 +773,11 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
         emotion = {name: next((getattr(row, name) for row in same if getattr(row, name) is not None), None) for name in EMOTION_FIELDS}
         if not (first.client_comment and first.client_comment.strip()):
             emotion = dict.fromkeys(EMOTION_FIELDS)
-        if "import-emotion-conflict" not in notices and any(
-                len({getattr(row, name) for row in same if getattr(row, name) is not None}) > 1 for name in EMOTION_FIELDS):
-            notices.append("import-emotion-conflict")
+        # Значения эмоции одинаковы во всех строках одного кода; расхождение заполненных — ошибка импорта, не выбор
+        conflict = any(len({getattr(row, name) for row in same if getattr(row, name) is not None}) > 1 for name in EMOTION_FIELDS)
         ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion,
-                               emotion_invalid=any(row.emotion_invalid for row in rows)))
+                               emotion_invalid=any(row.emotion_invalid for row in rows),
+                               emotion_unknown=any(row.emotion_unknown for row in rows), emotion_conflict=conflict))
     if resolved and "import-conflicts-resolved" not in notices:
         notices.append("import-conflicts-resolved")
     channels = {rating.channel for rating in ratings}
@@ -722,7 +785,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if len(plan) != len(extract.plan):
         notices.append("import-unused-plan")
     return Extract(ratings, extract.dictionaries, plan, extract.labels, extract.insights, notices,
-                   extract.rollouts, extract.incidents, resolved, extract.dropped_fragments)
+                   extract.rollouts, extract.incidents, resolved, extract.dropped_fragments, extract.audience)
 
 
 def _replace_older(fragments: list[tuple[int, list[Rating]]], rows: list[Rating]) -> bool:
@@ -761,6 +824,8 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
             events[name].extend(RolloutRow(number, *cells) for number, cells in _read_events(sheet, ROLLOUT_OPTIONAL_COLUMNS))
         elif name == INCIDENTS_SHEET:
             events[name].extend(_read_incidents(sheet, header))
+        elif name == AUDIENCE_SHEET:
+            events[name].extend(_read_audience(sheet, header))
         elif name == DICTIONARY_SHEET or name.startswith(DICTIONARY_SHEET_PREFIX):
             _read_dictionary_sheet(sheet, header, dictionaries, shared)
         else:
@@ -808,6 +873,9 @@ def _rating_positions(sheet_name, header) -> dict[str, int]:
             continue
         if len(indices) == 2 and preferred and names == {canonical.casefold(), preferred.casefold()}:
             positions[canonical] = next(index for index in indices if header[index].casefold() == preferred.casefold())
+            if canonical in FALLBACK_RATING_COLUMNS:
+                positions[FALLBACK_RATING_COLUMNS[canonical]] = next(
+                    index for index in indices if header[index].casefold() != preferred.casefold())
             continue
         raise SchemaError(f"лист «{sheet_name}»: повтор колонки {canonical!r} ({header[indices[-1]]!r})")
     required = set(CORE_RATING_COLUMNS)
@@ -871,7 +939,7 @@ def _read_ratings(sheet, positions):
             category=as_text(cells.get("categoryname_main_name")),
             device_os=as_device_os(cells.get("device_os")),
             app_version=as_text(cells.get("app_os_version")),
-            role=as_role(cells.get(ROLE_COLUMN)),
+            role=as_role(cells.get(ROLE_COLUMN)) or as_role(cells.get(FALLBACK_RATING_COLUMNS[ROLE_COLUMN])),
             dko_category=_dko_category(cells),
             **{name: as_text(cells.get(name)) for name in MARKUP_COLUMNS},
             **emotion_values(cells, as_text(cells["CLIENT_COMMENT"])),
@@ -999,6 +1067,48 @@ def _read_events(sheet, optional_columns):
         extra = tuple(as_text(row[positions[key]]) if key in positions and positions[key] < len(row) else None
                       for key in optional_columns)
         yield number, (channel, as_date(cells[1]), cells[2], as_text(cells[3]), *extra)
+
+
+def _read_audience(sheet, header):
+    """Аудитория и опрос: колонки по имени, в любом порядке; значения проверяет check_data (audience-rows)."""
+    positions = {}
+    for index, written in enumerate(header):
+        key = written.casefold() if written else None
+        if key not in AUDIENCE_COLUMNS and key not in AUDIENCE_OPTIONAL_COLUMNS:
+            continue
+        if key in positions:
+            raise SchemaError(f"лист «{AUDIENCE_SHEET}»: повтор колонки '{written}'")
+        positions[key] = index
+    missing = [name for name in AUDIENCE_COLUMNS if name not in positions]
+    if missing:
+        raise SchemaError(f"лист «{AUDIENCE_SHEET}»: нет обязательных колонок {missing}")
+
+    def cell(row, name):
+        index = positions.get(name)
+        return row[index] if index is not None and index < len(row) else None
+
+    for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+        if row is None or all(cell_value is None or as_text(cell_value) is None for cell_value in row):
+            continue
+        raw_segment = cell(row, "сегмент")
+        segment_text = as_text(raw_segment)
+        # Заглушка («н/д», «—») — не «весь канал»: это «Без сегмента», его отклонит audience-rows
+        if is_placeholder(raw_segment):
+            segment = NO_SEGMENT
+        elif segment_text is None or segment_text.casefold() in AUDIENCE_ALL_SEGMENTS:
+            segment = None
+        else:
+            segment = as_segment(segment_text)
+        raw_month = cell(row, "месяц")
+        yield AudienceRow(
+            row=number,
+            channel=as_channel(cell(row, "канал")),
+            segment=segment,
+            month=as_month(raw_month),
+            mau=cell(row, "mau"),
+            surveyed=cell(row, "получили опрос"),
+            triggered=cell(row, "сработал триггер"),
+        )
 
 
 def _read_incidents(sheet, header):

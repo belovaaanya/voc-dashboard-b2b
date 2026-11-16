@@ -3,7 +3,7 @@
   ДКО, стабильность и детализация темы месяца. Только расчёт; отрисовка — `blocks/digest.js`. Методика —
   docs/blocks-digest.md. Чисел здесь не округляет никто, кроме отрисовки.
 */
-import { complaintValues } from './analytical-causes.js';
+import { complaintAnnotations } from './analytical-causes.js';
 import { CATEGORY_CUT } from './antidrivers.js';
 import { dashboardRows } from './cashback.js';
 import { earliestDate, latestDate, shiftDay, weekdayOf } from './dates.js';
@@ -242,10 +242,17 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
     }));
 }
 
-/* Жалоба — сниженная оценка 1–4 с размеченной проблемой: число жалоб по проблемам */
+/* Тип «Позитив» — похвала («Всё нравится»): разметка ставит её и оценкам 1–4, но жалобой она не считается */
+const isPraise = (annotation) => typeof annotation.problem_type === 'string' && normalizeLabel(annotation.problem_type) === 'позитив';
+
+/* Жалоба — сниженная оценка 1–4 с размеченной проблемой, кроме похвалы: число жалоб по проблемам */
 function problemCounts(list, reference) {
   const found = new Map();
-  for (const row of list.filter(({ mark }) => mark <= 4)) for (const problem of complaintValues(row, 'problem', reference)) found.set(problem, (found.get(problem) ?? 0) + 1);
+  for (const row of list.filter(({ mark }) => mark <= 4)) {
+    const problems = new Set(complaintAnnotations(row, reference).filter((annotation) => !isPraise(annotation))
+      .map(({ problem }) => problem).filter((problem) => typeof problem === 'string' && problem.trim()));
+    for (const problem of problems) found.set(problem, (found.get(problem) ?? 0) + 1);
+  }
   return found;
 }
 

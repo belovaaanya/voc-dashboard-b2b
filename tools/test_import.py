@@ -323,10 +323,10 @@ class ImportTest(unittest.TestCase):
         self.assertNotIn("emotion_intensity", rows["VOC-1"])
         self.assertEqual(rows["VOC-2"]["emotion_intensity"], 0, "positive control: с комментарием 0 сохраняется")
 
-    def test_unknown_emotion_values_warn_and_are_not_used(self):
-        extract = self.emotion_extract(("VOC-1", "Текст", ["Гнев", 7, "может быть", 1, 0, 0, None]))
+    def test_odd_intensity_and_flags_warn_and_are_not_used(self):
+        extract = self.emotion_extract(("VOC-1", "Текст", ["Тревога", 7, "может быть", 1, 0, 0, None]))
         fact = converter.build_ratings(extract)[0]
-        self.assertNotIn("emotion", fact)
+        self.assertEqual(fact["emotion"], "Тревога")
         self.assertNotIn("emotion_intensity", fact)
         self.assertNotIn("churn_threat", fact)
         self.assertTrue(fact["repeat_issue"], "понятные значения той же строки сохраняются")
@@ -353,17 +353,93 @@ class ImportTest(unittest.TestCase):
                 self.assertIsNone(rating.emotion)
                 self.assertIsNone(rating.emotion_intensity)
 
-    def test_conflicting_emotion_rows_warn(self):
+    def test_conflicting_emotion_rows_are_an_import_error(self):
         extract = self.emotion_extract(("VOC-1", "Текст", ["Злость", 3, 1, 0, 0, 0, None]), ("VOC-1", "Текст", ["Удовлетворение", 0, 0, 0, 0, 0, None]))
-        self.assertEqual(extract.ratings[0].emotion, "Злость")
-        self.assertIn("import-emotion-conflict", cd.import_warnings(extract))
+        self.assertTrue(any("разметка эмоции расходится" in problem for problem in cd.check_emotion_class(extract)))
         same = self.emotion_extract(("VOC-1", "Текст", ["Злость", 3, 1, 0, 0, 0, None]), ("VOC-1", "Текст", ["Злость", 3, 1, 0, 0, 0, None]))
-        self.assertNotIn("import-emotion-conflict", cd.import_warnings(same), "positive control: одинаковые строки — не конфликт")
+        self.assertEqual(cd.check_emotion_class(same), [], "positive control: одинаковые строки — не конфликт")
+
+    def test_unknown_emotion_class_is_an_import_error_and_new_class_is_known(self):
+        extract = self.emotion_extract(("VOC-1", "Текст", ["Гнев", 2, 0, 0, 0, 0, None]), ("VOC-2", "Ещё", ["разочарование", 1, 1, 0, 0, 0, None]))
+        problems = cd.check_emotion_class(extract)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("незнакомый класс эмоции", problems[0])
+        self.assertEqual({rating.voc_ccode: rating.emotion for rating in extract.ratings}["VOC-2"], "Разочарование")
+        self.assertEqual(vs.EMOTION_GROUPS["негатив"][1], "Разочарование")
 
     def test_emotion_flags_accept_decimal_text(self):
         for raw, expected in (("1,0", True), ("1.00", True), ("0,0", False), (" Да ", True), ("2", None)):
             with self.subTest(raw=raw):
                 self.assertEqual(vs.as_flag(raw)[0], expected)
+    def audience_workbook(self, header, rows):
+        self.workbook()
+        workbook = load_workbook(self.source)
+        sheet = workbook.create_sheet(vs.AUDIENCE_SHEET)
+        sheet.append(header)
+        for row in rows:
+            sheet.append(row)
+        workbook.save(self.source)
+        workbook.close()
+        return vs.load(self.source)
+
+    def test_audience_sheet_is_read_by_name_and_written_to_reference(self):
+        """Аудитория и опрос: колонки в любом порядке, весь канал — пусто или «все», месяц — ГГГГ-ММ или дата."""
+        extract = self.audience_workbook(
+            ["Получили опрос", "месяц", "MAU", "канал", "сегмент", "сработал триггер"],
+            [[45, "2026-10", "1 234", "АБМ", None, None],
+             [20.0, "01.09.2026", 300, "АБМ", "ММБ", 70],
+             [5, datetime(2026, 8, 15), 50, "АБМ", "все сегменты", None]],
+        )
+        self.assertEqual(cd.check_audience_rows(extract), [], "positive control: строки корректны")
+        reference = converter.build_reference(extract, set())
+        self.assertEqual(reference["audience"], [
+            {"channel": "АБМ", "segment": None, "month": "2026-08", "mau": 50, "surveyed": 5, "triggered": None},
+            {"channel": "АБМ", "segment": None, "month": "2026-10", "mau": 1234, "surveyed": 45, "triggered": None},
+            {"channel": "АБМ", "segment": "ММБ", "month": "2026-09", "mau": 300, "surveyed": 20, "triggered": 70},
+        ])
+        converter.reject_unrepresentable(extract)
+
+    def test_audience_sheet_is_optional(self):
+        reference = converter.build_reference(self.workbook(), set())
+        self.assertEqual(reference["audience"], [])
+
+    def test_audience_missing_column_is_named(self):
+        with self.assertRaises(vs.SchemaError) as error:
+            self.audience_workbook(["канал", "сегмент", "месяц", "mau"], [["АБМ", None, "2026-10", 1]])
+        self.assertIn("нет обязательных колонок ['получили опрос']", str(error.exception))
+
+    def test_audience_row_errors_are_row_level(self):
+        extract = self.audience_workbook(vs.AUDIENCE_COLUMNS, [
+            ["НИБ", None, "2026-10", 10, 1],        # канала нет в оценках
+            ["АБМ", "ОПЕРУ", "2026-10", 10, 1],     # чужой сегмент
+            ["АБМ", None, "октябрь", 10, 1],        # месяц не читается
+            ["АБМ", "СБ", "2026-10", -5, 1.5],      # отрицательный и дробный счётчики
+            ["АБМ", "КИБ", "2026-10", None, None],  # оба счётчика пусты
+            ["АБМ", "СБ", "2026-11", 10, 1],
+            ["АБМ", "СБ", "2026-11", 11, 2],        # повтор канала, сегмента и месяца
+        ])
+        problems = cd.check_audience_rows(extract)
+        for row, phrase in ((2, "канал аудитории"), (3, "сегмент аудитории"), (4, "нечитаемый месяц"), (5, "«mau»"),
+                            (5, "«получили опрос»"), (6, "пустая строка аудитории"), (8, "повтор строки аудитории")):
+            with self.subTest(row=row, phrase=phrase):
+                self.assertTrue(any(problem.startswith(f"audience:{row}:") and phrase in problem for problem in problems), problems)
+        self.assertFalse(any(problem.startswith("audience:7:") for problem in problems), "первая из повторённых строк — не ошибка")
+        with self.assertRaises(converter.ConversionError):
+            converter.reject_unrepresentable(extract)
+
+    def test_audience_placeholder_segment_is_not_whole_channel(self):
+        """«н/д» в сегменте — не «весь канал»: строка отклоняется, а не подменяет MAU канала."""
+        extract = self.audience_workbook(vs.AUDIENCE_COLUMNS, [["АБМ", "н/д", "2026-10", 10, 1], ["АБМ", None, "2026-10", 20, 2]])
+        self.assertEqual([row.segment for row in extract.audience], [vs.NO_SEGMENT, None])
+        problems = cd.check_audience_rows(extract)
+        self.assertTrue(any(problem.startswith("audience:2:") and "сегмент аудитории" in problem for problem in problems), problems)
+        self.assertFalse(any(problem.startswith("audience:3:") for problem in problems), "positive control: строка канала цела")
+
+    def test_audience_counts_accept_csv_forms_and_reject_odd_digits(self):
+        for raw, expected in (("1234.0", 1234), ("12,0", 12), ("1\u202f234", 1234), ("1\u00a0234", 1234), (7.0, 7),
+                              ("²", None), ("1.5", None), ("-1", None), (True, None), ("", None)):
+            with self.subTest(raw=raw):
+                self.assertEqual(vs.audience_count(raw), expected)
 
     def test_optional_calendar_event_columns_are_read_by_name(self):
         self.workbook()
@@ -692,13 +768,33 @@ class ImportTest(unittest.TestCase):
 
     def test_preferred_blank_columns_do_not_fall_back_to_original(self):
         for canonical, preferred in vs.PREFERRED_RATING_COLUMNS.items():
+            if canonical in vs.FALLBACK_RATING_COLUMNS:
+                continue
             with self.subTest(canonical=canonical):
                 values = list(VALUES)
                 values[HEADERS.index(preferred)] = None
                 rating = self.workbook(HEADERS + [canonical], values + ["Исходное значение"]).ratings[0]
                 field = {"CLIENT_COMMENT": "client_comment", "OSLK_EXPERTISE_NAME": "oslk_expertise_name",
-                         "problem": "problem", "role_name": "role"}[canonical]
+                         "problem": "problem"}[canonical]
                 self.assertIsNone(getattr(rating, field))
+
+    def test_blank_processed_role_falls_back_to_original_role(self):
+        preferred = vs.PREFERRED_RATING_COLUMNS["role_name"]
+        for reverse in (False, True):
+            for blank, original, expected in ((None, "LPR", "Альфа-Босс"), ("", "ENTREPRENEUR", "Предприниматель"),
+                                              ("ACCOUNTANT", "LPR", "Бухгалтер"), (None, None, None)):
+                with self.subTest(reverse=reverse, blank=blank, original=original):
+                    values = list(VALUES)
+                    values[HEADERS.index(preferred)] = blank
+                    headers, cells = HEADERS + ["role_name"], values + [original]
+                    if reverse:
+                        headers, cells = list(reversed(headers)), list(reversed(cells))
+                    self.assertEqual(self.workbook(headers, cells).ratings[0].role, expected)
+
+    def test_original_role_alone_is_still_read(self):
+        index = HEADERS.index(vs.PREFERRED_RATING_COLUMNS["role_name"])
+        headers = HEADERS[:index] + ["role_name"] + HEADERS[index + 1:]
+        self.assertEqual(self.workbook(headers, VALUES).ratings[0].role, "Бухгалтер")
 
     def test_allowed_pairs_still_reject_repeated_names(self):
         for canonical, preferred in vs.PREFERRED_RATING_COLUMNS.items():
