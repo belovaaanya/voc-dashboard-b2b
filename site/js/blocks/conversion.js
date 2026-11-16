@@ -1,5 +1,7 @@
 /*
-  «Конверсия опроса» — карточка второй строки шапки за целый месяц, на месте «Дней относительно плана».
+  «Конверсия опроса» — карточка второй строки шапки за полный месяц, на месте «Дней относительно плана». Доли — от MAU
+  канала или сегмента за месяц (решение руководителей); без MAU, за неполный месяц и при узком фильтре — пустое состояние
+  с причиной, ступени не пересчитываются.
   Вид — «тонкий луч» из стратегии VoC: поток сужается от аудитории к оценке с понятной причиной.
   Расчёт — core/conversion.js; здесь только представление (docs/blocks-metrics.md).
 */
@@ -7,8 +9,8 @@
 import { EMPTY } from '../shell/block.js';
 import { emptyValue } from '../components/empty-value.js';
 import { element, svgNode } from '../ui/dom.js';
-import { formatCount, formatDayRange, formatShare, plural } from '../core/format.js';
-import { isWholeMonth, surveyConversion } from '../core/conversion.js';
+import { formatCount, formatShare, formatShareFine, monthName, plural } from '../core/format.js';
+import { audienceFor, conversionScope, isWholeMonth, previousMonth, surveyConversion } from '../core/conversion.js';
 import { DELTA_SHAPES, GROWTH, deltaNode } from './metric-card.js';
 
 export const CONVERSION_TITLE = 'Конверсия опроса';
@@ -159,17 +161,22 @@ function changeNode(change, compact) {
     slot.setAttribute('aria-hidden', 'true');
     return slot;
   }
-  const node = deltaNode(change.value, { shape: DELTA_SHAPES.share, growth: GROWTH[change.growth], arrow });
+  /* Малые доли от MAU — два знака и у изменения: иначе «0,0 п. п.» у любой ступени ниже процента */
+  const node = deltaNode(change.value, { shape: change.fine ? DELTA_SHAPES.shareFine : DELTA_SHAPES.share, growth: GROWTH[change.growth], arrow });
   if (node) slot.append(node);
   return slot;
 }
 
 /*
-  Ступень (решение пользователя, исправляет J-299): подпись капсом сверху; ниже крупно доля от оценивших и в той же
-  строке её изменение в п.п.; под ними мелко серым — число. Первая известная ступень — «Оценки» — база: «100 %» без
-  изменения, мелко — число оценок. Не помещаясь, изменение уходит под долю, а не наезжает на соседнюю ступень.
-  Полное название — в доступном имени
+  Ступень (иерархия J-314, база — MAU): подпись капсом сверху; ниже крупно доля от MAU и в той же строке её изменение в
+  п.п.; под ними мелко серым — число. MAU — база: «100 %» без изменения, мелко — число пользователей. Доля меньше 1 % —
+  с двумя знаками. Не помещаясь, изменение уходит под долю, а не наезжает на соседнюю ступень. Полное название — в
+  доступном имени
 */
+const UNITS = { mau: ['пользователь', 'пользователя', 'пользователей'], sent: ['клиент', 'клиента', 'клиентов'] };
+const RATINGS = ['оценка', 'оценки', 'оценок'];
+const isFine = (share) => share !== null && share < 1;
+const shareText = (share) => (isFine(share) ? formatShareFine(share) : formatShare(share));
 function stepNode({ key, label, short, count, share, change }, compact) {
   const item = element('li', `conversion__step conversion__step--${key}`);
   item.title = label;
@@ -182,29 +189,63 @@ function stepNode({ key, label, short, count, share, change }, compact) {
     line.append(emptyValue('нет в выгрузке'));
     small.setAttribute('aria-hidden', 'true');
   } else {
-    line.append(share === null ? emptyValue() : element('span', 'conversion__value', formatShare(share)), changeNode(change, compact));
-    small.append(formatCount(count), element('span', 'visually-hidden', ` ${plural(count, ['оценка', 'оценки', 'оценок'])}`));
+    /* Два знака и у изменения, если доля или само изменение меньше процента: «0,04 п. п.» при доле 1,2 % не станет «0,0» */
+    const delta = change && { ...change, fine: isFine(share) || Math.abs(change.value) < 0.1 };
+    line.append(share === null ? emptyValue() : element('span', 'conversion__value', shareText(share)), changeNode(delta, compact));
+    small.append(formatCount(count), element('span', 'visually-hidden', ` ${plural(count, UNITS[key] ?? RATINGS)}`));
   }
   item.append(caption, name, line, small);
   return item;
 }
 
-/* Подпись: за целый месяц — только база долей; за другой период — ещё и сам период, иначе неясно, о чём ступени */
-export function conversionNote(period, rows) {
-  if (!period?.from || isWholeMonth(period, rows)) return 'от оценивших';
-  return `за ${formatDayRange(period.from, period.to)}, от оценивших`;
+/* Подпись: база долей и месяц — «от MAU за май» */
+export function conversionNote(period) {
+  return period?.from ? `от MAU за ${monthName(period.from)}` : 'от MAU';
 }
 
-/** `compact` — узкая карточка («Для аналитика»): только ступени с данными, дельты без стрелок. */
-export function renderConversion(block, { slice, previousSlice, period, rows, compact = false }) {
+/* Пустые состояния с причиной: ступени не пересчитываются (решение руководителей — без «у вас не сходится») */
+export const CONVERSION_STATES = {
+  month: 'Конверсия считается за полный месяц',
+  filters: 'Конверсия считается для всего канала или одного сегмента — снимите фильтры по триггеру, ОС и другим',
+  segments: 'Конверсия считается для всего канала или одного сегмента',
+  cashback: 'Конверсия считается по всем оценкам канала — включите «С кэшбеком»',
+  audience: 'Нет данных о MAU и рассылке опроса за месяц',
+};
+
+/** Почему конверсия не считается для среза — ключ `CONVERSION_STATES` — или null, если считается. */
+export function conversionBlocker({ period, rows, state, audience }) {
+  if (!isWholeMonth(period, rows)) return 'month';
+  const scope = conversionScope(state?.filters, state);
+  if (scope.reason) return scope.reason;
+  if (!audienceFor(audience, { channel: state?.channel, segment: scope.segment, month: period.from.slice(0, 7) })) return 'audience';
+  return null;
+}
+
+/*
+  База изменения — прошлый календарный месяц со своим срезом и своей строкой `audience`, и только если выгрузка покрывает
+  его целиком: часть сентября против полного сентябрьского MAU показала бы ложный рост
+*/
+function previousMonthBase({ period, rows, select, audience, state }, segment) {
+  const month = previousMonth(period);
+  if (!select || !isWholeMonth(month, rows)) return {};
+  const previousAudience = audienceFor(audience, { channel: state.channel, segment, month: month.from.slice(0, 7) });
+  return previousAudience ? { previous: select({ from: month.from, to: month.to }).rows, previousAudience } : {};
+}
+
+/** `compact` — узкая карточка («Для аналитика»): без ступеней MAU и опроса (их доли — в подписи шапки), дельты без стрелок. */
+export function renderConversion(block, context) {
+  const { slice, period, state, audience: sheet, compact = false } = context;
   block.setTitle?.(CONVERSION_TITLE);
-  block.setHead({ note: conversionNote(period, rows) });
-  if (slice.length === 0) {
-    block.setState(EMPTY);
+  block.setHead({ note: conversionNote(period) });
+  const blocker = conversionBlocker(context);
+  if (blocker) {
+    block.setState(EMPTY, CONVERSION_STATES[blocker]);
     return;
   }
-  const all = surveyConversion(slice, previousSlice);
-  /* Узкая карточка — без MAU и опроса (их в выгрузке нет); «С ОС» без признака в старой выгрузке остаётся «—»: колонок всегда три */
+  const { segment } = conversionScope(state.filters, state);
+  const audience = audienceFor(sheet, { channel: state.channel, segment, month: period.from.slice(0, 7) });
+  const all = surveyConversion(slice, audience, previousMonthBase(context, segment));
+  /* Узкая карточка — оценки, 1–3 и «с ОС» от MAU: колонок три */
   const narrow = compact;
   const shown = narrow ? all.filter(({ key }) => !(key in WIDE)) : all;
   const layout = element('div', narrow ? 'conversion conversion--compact' : 'conversion');
