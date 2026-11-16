@@ -79,3 +79,37 @@ test('J-21 accordion button toggles accessible disclosure separately from produc
   assert.equal(values.hidden, true);
   assert.notEqual(make().querySelector('.trigger-choices__values').attributes.id, values.attributes.id);
 });
+
+test('категории ДКО по группам: группа выбирает свои категории, частичный выбор, поиск по группе и по категории', async () => {
+  const { groupedChoices } = await component();
+  const { categoryGroups } = await import('../site/js/blocks/verbatim-table.js');
+  const rows = [
+    { category: 'Долго', categoryGroup: 'Сервис' }, { category: 'Грубо', categoryGroup: 'Сервис' },
+    { category: 'Зависает', categoryGroup: 'Техника' }, { category: 'Прочее', categoryGroup: null },
+  ];
+  const groups = categoryGroups(['Долго', 'Грубо', 'Зависает', 'Прочее'], rows);
+  assert.deepEqual(groups, [{ key: 'Сервис', values: ['Долго', 'Грубо'] }, { key: 'Техника', values: ['Зависает'] }, { key: 'Без группы', values: ['Прочее'] }]);
+  const changes = [];
+  const choices = groupedChoices({ groups, selected: ['Долго'], legend: 'Категории', search: { label: 'Поиск', placeholder: 'Поиск…' }, onChange: (values) => changes.push(values) });
+  const group = choices.querySelectorAll('.trigger-choices__group');
+  const service = group[0].querySelector('.trigger-choices__product-checkbox');
+  assert.equal(service.indeterminate, true, 'выбрана часть категорий группы');
+  service.checked = true;
+  service.dispatch('change');
+  assert.deepEqual(changes.at(-1), ['Долго', 'Грубо'], 'группа выбирает все свои категории');
+  const input = choices.querySelector('input[type="search"]') ?? choices.querySelectorAll('input').find((node) => node.type === 'search');
+  assert.ok(input, 'поле поиска есть');
+  input.value = 'техн';
+  input.dispatch('input');
+  assert.deepEqual(group.map((node) => node.hidden), [true, false, true], 'по группе — группа целиком');
+  input.value = 'груб';
+  input.dispatch('input');
+  assert.deepEqual(group.map((node) => node.hidden), [false, true, true], 'по категории — её группа');
+  const options = group[0].querySelectorAll('.control-popover__option').filter((node) => !node.classList.contains('trigger-choices__product'));
+  assert.deepEqual(options.map((node) => node.hidden), [true, false], 'видна совпавшая категория');
+  assert.equal(group[0].querySelector('.trigger-choices__values').hidden, false, 'группа раскрыта');
+  input.value = '';
+  input.dispatch('input');
+  assert.ok(group.every((node) => !node.hidden), 'пустой запрос — все группы');
+  assert.deepEqual(changes.at(-1), ['Долго', 'Грубо'], 'поиск выбор не меняет');
+});

@@ -2,7 +2,7 @@ import { EMPTY, ERROR, LOADING } from '../shell/block.js';
 import { detailEventChip } from '../components/detail-event-chip.js';
 import { driverChip } from '../components/driver-chip.js';
 import { driverRows } from '../state/driver-pick.js';
-import { triggerChoices } from '../components/trigger-choices.js';
+import { groupedChoices, triggerChoices } from '../components/trigger-choices.js';
 import { tag } from '../components/tag.js';
 import { emptyValue } from '../components/empty-value.js';
 import { element, withFullLabel } from '../ui/dom.js';
@@ -89,7 +89,42 @@ function keepFocusAround(panel, trigger) {
 }
 
 /* Заголовок колонки — сам фильтр (как фильтры шапки): подпись, число выбранных и стрелка; выбор — чекбоксами */
-function filterHeader(column, options, host, onChange, context) {
+/*
+  Категория ДКО — с группой негатива над ней, как триггеры с продуктом в шапке: группа — верхний уровень ДКО, тот же,
+  что в разрезе ДКО «Топ проблем». Группа категории — из строк выборки; без группы — «Без группы», последней
+*/
+const NO_GROUP = 'Без группы';
+export function categoryGroups(options, rows) {
+  const groupOf = new Map();
+  for (const row of rows) {
+    if (row.category && !groupOf.has(row.category) && row.categoryGroup) groupOf.set(row.category, row.categoryGroup);
+  }
+  const groups = new Map();
+  for (const value of options) {
+    const key = groupOf.get(value) ?? NO_GROUP;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(value);
+  }
+  return [...groups].sort(([left], [right]) => (left === NO_GROUP) - (right === NO_GROUP) || left.localeCompare(right, 'ru'))
+    .map(([key, values]) => ({ key, values }));
+}
+
+function columnChoices(column, options, selected, rows, context) {
+  if (column.filter === 'triggers') {
+    return (onDraft) => triggerChoices({ options, selected, label: context.label, reference: context.reference, channel: context.state.channel ?? context.slice[0]?.channel, onChange: onDraft });
+  }
+  if (column.filter === 'category') {
+    return (onDraft) => groupedChoices({
+      groups: categoryGroups(options, rows), selected, legend: 'Категории негатива по группам',
+      toggleLabel: (caption) => `Категории группы ${quoted(caption)}`,
+      search: { label: 'Поиск по группе и категории', placeholder: 'Поиск…' },
+      onChange: onDraft,
+    });
+  }
+  return null;
+}
+
+function filterHeader(column, options, host, onChange, context, rows = []) {
   const selected = tableFilters[column.filter] ?? [];
   const trigger = element('button', 'verbatim-head__trigger');
   trigger.type = 'button';
@@ -113,9 +148,7 @@ function filterHeader(column, options, host, onChange, context) {
     title: column.label,
     options,
     selected,
-    choices: column.filter === 'triggers'
-      ? (onDraft) => triggerChoices({ options, selected, label: context.label, reference: context.reference, channel: context.state.channel ?? context.slice[0]?.channel, onChange: onDraft })
-      : null,
+    choices: columnChoices(column, options, selected, rows, context),
     className: 'verbatim-popover',
     inline: false,
     onApply: (values) => onChange(column.filter, values),
@@ -140,7 +173,7 @@ function tableHead(columns, rows, host, onFilter, context) {
   for (const column of columns) {
     const th = element('th', `verbatim-table__col--${column.key}`);
     if (column.filter) {
-      const { cell, panel, trigger, close } = filterHeader(column, verbatimFilterOptions(rows, column.filter), host, onFilter, context);
+      const { cell, panel, trigger, close } = filterHeader(column, verbatimFilterOptions(rows, column.filter), host, onFilter, context, rows);
       th.append(cell);
       panels.push(panel);
       closers.push(close);
