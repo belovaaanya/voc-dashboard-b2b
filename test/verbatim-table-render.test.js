@@ -220,13 +220,11 @@ test('сортировка по колонке: по умолчанию дата
 
 test('фильтры с группами: проблема — под своей ФО, категория — под группой негатива; отдельных фильтров ФО и группы нет', async () => {
   const { problemGroups } = await import('../site/js/blocks/verbatim-table.js');
-  const rows = [
-    { problemDomains: { 'Не входит': 'Доступ', 'Долго': 'Платежи' } },
-    { problemDomains: { 'Долго': 'Карты', 'Ошибка': null } },
-  ];
-  assert.deepEqual(problemGroups(['Долго', 'Не входит', 'Ошибка'], rows), [
-    { key: 'Доступ', values: ['Не входит'] }, { key: 'Платежи', values: ['Долго'] }, { key: 'Без ФО', values: ['Ошибка'] },
-  ], 'проблема под несколькими ФО — в группе первой; без ФО — последней');
+  const { filterPair } = await import('../site/js/core/verbatim.js');
+  assert.deepEqual(problemGroups([filterPair('Доступ', 'Не входит'), filterPair('Карты', 'Долго'), filterPair('Платежи', 'Долго'), filterPair(null, 'Ошибка')]), [
+    { key: 'Доступ', values: [filterPair('Доступ', 'Не входит')] }, { key: 'Карты', values: [filterPair('Карты', 'Долго')] },
+    { key: 'Платежи', values: [filterPair('Платежи', 'Долго')] }, { key: 'Без ФО', values: [filterPair(null, 'Ошибка')] },
+  ], 'проблема под несколькими ФО — в каждой своей; без ФО — последней');
 
   const table = render(ABM);
   assert.equal(table.trigger('domain'), undefined, 'фильтр ФО — внутри фильтра проблем');

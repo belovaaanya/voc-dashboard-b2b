@@ -117,7 +117,7 @@ test('VB-5 detail rows SHOULD keep a rating with a comment or an expertise and j
     problemType: null,
     problems: [],
     problem: null,
-    problemDomains: {},
+    problemPairs: [],
     role: null,
     categoryGroup: 'Технические проблемы',
     category: 'Ошибка при выполнении операции',
@@ -134,7 +134,7 @@ test('VB-5 detail rows SHOULD keep a rating with a comment or an expertise and j
 });
 
 test('J-21 детализация сохраняет все метки и продукты, убирая только дубли в пределах оценки', async () => {
-  const { filterVerbatimRows, verbatimFilterOptions } = await import('../site/js/core/verbatim.js');
+  const { filterVerbatimRows, filterPair, verbatimFilterOptions } = await import('../site/js/core/verbatim.js');
   const reference = { operations: {
     АБМ: { Вход: { kp: 'Д1', product: 'П1' }, Подпись: { kp: 'Д1', product: 'П1' }, Оплата: { kp: 'Д2', product: 'П2' } },
     НИБ: { Вход: { kp: 'Д3', product: 'П3' } },
@@ -158,10 +158,42 @@ test('J-21 детализация сохраняет все метки и про
   assert.equal(rows[0].problem, 'Проблема1 · Проблема2 · Проблема3');
   assert.deepEqual(verbatimFilterOptions(rows, 'products'), ['П1', 'П2', 'П3']);
   assert.deepEqual(verbatimFilterOptions(rows, 'problemType'), ['Тип1', 'Тип2']);
-  assert.deepEqual(verbatimFilterOptions(rows, 'problem'), ['Проблема1', 'Проблема2', 'Проблема3']);
-  assert.deepEqual(filterVerbatimRows(rows, { products: ['П2'], problemType: ['Тип2'], problem: ['Проблема3'], domain: ['ФО2'] }), [rows[0]]);
+  assert.deepEqual(verbatimFilterOptions(rows, 'problem'), [filterPair('ФО1', 'Проблема1'), filterPair('ФО1', 'Проблема3'), filterPair('ФО2', 'Проблема2')], 'проблема — парой с ФО');
+  assert.deepEqual(filterVerbatimRows(rows, { products: ['П2'], problemType: ['Тип2'], problem: [filterPair('ФО1', 'Проблема3')], domain: ['ФО2'] }), [rows[0]]);
   assert.deepEqual(filterVerbatimRows(rows, { products: ['П3'], problemType: ['Тип2'] }), []);
   assert.deepEqual(searchVerbatimRows(rows, 'проблема3'), [rows[0]]);
+});
+
+test('групповые фильтры детализации — по паре «группа + значение»: повтор значения в двух группах не смешивает строки', async () => {
+  const { filterVerbatimRows, filterPair, filterPairParts, verbatimFilterOptions } = await import('../site/js/core/verbatim.js');
+  const { sortVerbatimRows } = await import('../site/js/blocks/verbatim-table.js');
+  const pair = (domain, problem) => ({ domain, problem_type: 'Тип', problem });
+  const rows = buildVerbatimRows([
+    rating({ voc_ccode: 'A', mark: 1, ...pair('Платежи', 'Долго'), annotations: [pair('Платежи', 'Долго')] }),
+    rating({ voc_ccode: 'B', mark: 2, ...pair('Карты', 'Долго'), annotations: [pair('Карты', 'Долго')] }),
+    rating({ voc_ccode: 'C', mark: 1, ...pair('Карты', 'Ошибка'), annotations: [pair('Карты', 'Ошибка'), pair('Платежи', 'Долго')] }),
+    rating({ voc_ccode: 'D', mark: 3, domain: null, problem: null }),
+  ], detailText(
+    detail('A', { client_comment: 'Синтетика А.', category: 'Прочее', category_group: 'Сервис' }),
+    detail('B', { client_comment: 'Синтетика Б.', category: 'Прочее', category_group: 'Техника' }),
+    detail('C', { client_comment: 'Синтетика В.', category: 'Зависает', category_group: 'Техника' }),
+    detail('D', { client_comment: 'Синтетика Г.', category: 'Прочее', category_group: 'Сервис' }),
+  ), {});
+  const ids = (list) => list.map(({ vocCcode }) => vocCcode).sort();
+  assert.deepEqual(filterPairParts(filterPair('Карты', 'Долго')), ['Карты', 'Долго']);
+  assert.deepEqual(filterPairParts(filterPair(null, 'Долго')), [null, 'Долго'], 'без группы');
+  assert.deepEqual(verbatimFilterOptions(rows, 'problem'), [filterPair('Карты', 'Долго'), filterPair('Карты', 'Ошибка'), filterPair('Платежи', 'Долго')]);
+  assert.deepEqual(ids(filterVerbatimRows(rows, { problem: [filterPair('Платежи', 'Долго')] })), ['A', 'C'], '«Долго» под Платежами — только её строки');
+  assert.deepEqual(ids(filterVerbatimRows(rows, { problem: [filterPair('Карты', 'Долго')] })), ['B'], '«Долго» под Картами — только её строки');
+  assert.deepEqual(ids(filterVerbatimRows(rows, { problem: [filterPair('Карты', 'Долго'), filterPair('Карты', 'Ошибка')] })), ['B', 'C'], 'группа «Карты» целиком');
+  assert.deepEqual(ids(filterVerbatimRows(rows, { category: [filterPair('Сервис', 'Прочее')] })), ['A', 'D'], '«Прочее» в группе «Сервис»');
+  assert.deepEqual(ids(filterVerbatimRows(rows, { category: [filterPair('Техника', 'Прочее')] })), ['B'], '«Прочее» в группе «Техника»');
+  /* Сочетание трёх фильтров и сортировка: «и» между колонками, сортировка не меняет состав */
+  const selected = { problem: [filterPair('Карты', 'Долго'), filterPair('Карты', 'Ошибка')], category: [filterPair('Техника', 'Прочее'), filterPair('Техника', 'Зависает')], rating: ['1'] };
+  assert.deepEqual(ids(filterVerbatimRows(rows, selected)), ['C']);
+  const twoFilters = filterVerbatimRows(rows, { problem: selected.problem, category: selected.category });
+  assert.deepEqual(ids(twoFilters), ['B', 'C']);
+  assert.deepEqual(sortVerbatimRows(twoFilters, { key: 'rating', direction: 'asc' }, [{ key: 'rating', text: (row) => String(row.rating) }]).map(({ vocCcode }) => vocCcode), ['C', 'B']);
 });
 
 test('J-21 нормализация экспертизы восстанавливает literal escapes и отдельные пункты 1–4', async () => {

@@ -18,6 +18,7 @@ import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import {
   buildVerbatimRows,
   filterVerbatimRows,
+  filterPairParts,
   searchVerbatimRows,
   verbatimFilterOptions,
 } from '../core/verbatim.js';
@@ -126,26 +127,26 @@ function keepFocusAround(panel, trigger) {
 const NO_GROUP = 'Без группы';
 const NO_DOMAIN = 'Без ФО';
 
-/* Значения по группам: группа значения — первая встреченная в строках выборки; без группы — `none`, последней */
-function groupValues(options, rows, pairsOf, none) {
-  const groupOf = new Map();
-  for (const row of rows) {
-    for (const [value, group] of pairsOf(row)) if (value && group && !groupOf.has(value)) groupOf.set(value, group);
-  }
+/*
+  Значения фильтра с группами — пары «группа + значение» (filterPair ядра): группа — из самой пары, без группы — `none`,
+  последней. Значение под двумя группами стоит в обеих, и выбор каждой группы находит ровно её строки
+*/
+function groupValues(options, none) {
   const groups = new Map();
-  for (const value of options) {
-    const key = groupOf.get(value) ?? none;
+  for (const option of options) {
+    const key = filterPairParts(option)[0] ?? none;
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(value);
+    groups.get(key).push(option);
   }
   return [...groups].sort(([left], [right]) => (left === none) - (right === none) || left.localeCompare(right, 'ru'))
     .map(([key, values]) => ({ key, values }));
 }
 
-export const categoryGroups = (options, rows) => groupValues(options, rows, (row) => [[row.category, row.categoryGroup]], NO_GROUP);
+export const categoryGroups = (options) => groupValues(options, NO_GROUP);
 
-/* Проблема — под своей ФО, как в разрезе «ФО и проблематика»; проблема под несколькими ФО — в группе первой */
-export const problemGroups = (options, rows) => groupValues(options, rows, (row) => Object.entries(row.problemDomains ?? {}), NO_DOMAIN);
+/* Проблема — под своей ФО, как в разрезе «ФО и проблематика»; проблема под несколькими ФО — в каждой из них */
+export const problemGroups = (options) => groupValues(options, NO_DOMAIN);
+const pairValue = (key) => filterPairParts(key)[1];
 
 function columnChoices(column, options, selected, rows, context) {
   if (column.filter === 'triggers') {
@@ -153,7 +154,7 @@ function columnChoices(column, options, selected, rows, context) {
   }
   if (column.filter === 'problem') {
     return (onDraft) => groupedChoices({
-      groups: problemGroups(options, rows), selected, legend: 'Проблемы по ФО',
+      groups: problemGroups(options), selected, legend: 'Проблемы по ФО', valueLabel: pairValue,
       toggleLabel: (caption) => `Проблемы ФО ${quoted(caption)}`,
       search: { label: 'Поиск по ФО и проблеме', placeholder: 'Поиск…' },
       onChange: onDraft,
@@ -161,7 +162,7 @@ function columnChoices(column, options, selected, rows, context) {
   }
   if (column.filter === 'category') {
     return (onDraft) => groupedChoices({
-      groups: categoryGroups(options, rows), selected, legend: 'Категории негатива по группам',
+      groups: categoryGroups(options), selected, legend: 'Категории негатива по группам', valueLabel: pairValue,
       toggleLabel: (caption) => `Категории группы ${quoted(caption)}`,
       search: { label: 'Поиск по группе и категории', placeholder: 'Поиск…' },
       onChange: onDraft,
