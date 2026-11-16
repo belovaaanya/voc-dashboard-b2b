@@ -202,6 +202,20 @@ def break_insight_comment(extract):
     extract.insights[0] = replace(extract.insights[0], comment=None)
 
 
+def break_audience_month(extract):
+    """В сэмпле листа audience нет: поломка добавляет строку с нечитаемым месяцем."""
+    extract.audience.append(vs.AudienceRow(row=2, channel=extract.channels[0], segment=None, month=None, mau=10, surveyed=1))
+
+
+def break_audience_duplicate(extract):
+    row = vs.AudienceRow(row=2, channel=extract.channels[0], segment="ММБ", month="2026-05", mau=10, surveyed=1)
+    extract.audience.extend([row, replace(row, row=3)])
+
+
+def break_audience_count(extract):
+    extract.audience.append(vs.AudienceRow(row=2, channel=extract.channels[0], segment=None, month="2026-05", mau=-3, surveyed=1.5))
+
+
 def break_rollout_date(extract):
     extract.rollouts[0] = replace(extract.rollouts[0], date=None)
 
@@ -446,6 +460,9 @@ CASES = [
     ("rollout-rows", break_rollout_users_zero),
     ("rollout-rows", break_rollout_users_fraction),
     ("rollout-rows", break_rollout_users_text),
+    ("audience-rows", break_audience_month),
+    ("audience-rows", break_audience_duplicate),
+    ("audience-rows", break_audience_count),
     ("incident-rows", break_incident_date),
     ("incident-rows", break_incident_missing_start),
     ("incident-rows", break_incident_missing_end),

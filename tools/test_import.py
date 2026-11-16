@@ -285,6 +285,62 @@ class ImportTest(unittest.TestCase):
         reference = converter.build_reference(self.workbook(), set())
         self.assertEqual((reference["rollouts"], reference["incidents"]), ([], []))
 
+    def audience_workbook(self, header, rows):
+        self.workbook()
+        workbook = load_workbook(self.source)
+        sheet = workbook.create_sheet(vs.AUDIENCE_SHEET)
+        sheet.append(header)
+        for row in rows:
+            sheet.append(row)
+        workbook.save(self.source)
+        workbook.close()
+        return vs.load(self.source)
+
+    def test_audience_sheet_is_read_by_name_and_written_to_reference(self):
+        """Аудитория и опрос: колонки в любом порядке, весь канал — пусто или «все», месяц — ГГГГ-ММ или дата."""
+        extract = self.audience_workbook(
+            ["Получили опрос", "месяц", "MAU", "канал", "сегмент", "сработал триггер"],
+            [[45, "2026-10", "1 234", "АБМ", None, None],
+             [20.0, "01.09.2026", 300, "АБМ", "ММБ", 70],
+             [5, datetime(2026, 8, 15), 50, "АБМ", "все сегменты", None]],
+        )
+        self.assertEqual(cd.check_audience_rows(extract), [], "positive control: строки корректны")
+        reference = converter.build_reference(extract, set())
+        self.assertEqual(reference["audience"], [
+            {"channel": "АБМ", "segment": None, "month": "2026-08", "mau": 50, "surveyed": 5, "triggered": None},
+            {"channel": "АБМ", "segment": None, "month": "2026-10", "mau": 1234, "surveyed": 45, "triggered": None},
+            {"channel": "АБМ", "segment": "ММБ", "month": "2026-09", "mau": 300, "surveyed": 20, "triggered": 70},
+        ])
+        converter.reject_unrepresentable(extract)
+
+    def test_audience_sheet_is_optional(self):
+        reference = converter.build_reference(self.workbook(), set())
+        self.assertEqual(reference["audience"], [])
+
+    def test_audience_missing_column_is_named(self):
+        with self.assertRaises(vs.SchemaError) as error:
+            self.audience_workbook(["канал", "сегмент", "месяц", "mau"], [["АБМ", None, "2026-10", 1]])
+        self.assertIn("нет обязательных колонок ['получили опрос']", str(error.exception))
+
+    def test_audience_row_errors_are_row_level(self):
+        extract = self.audience_workbook(vs.AUDIENCE_COLUMNS, [
+            ["НИБ", None, "2026-10", 10, 1],        # канала нет в оценках
+            ["АБМ", "ОПЕРУ", "2026-10", 10, 1],     # чужой сегмент
+            ["АБМ", None, "октябрь", 10, 1],        # месяц не читается
+            ["АБМ", "СБ", "2026-10", -5, 1.5],      # отрицательный и дробный счётчики
+            ["АБМ", "КИБ", "2026-10", None, None],  # оба счётчика пусты
+            ["АБМ", "СБ", "2026-11", 10, 1],
+            ["АБМ", "СБ", "2026-11", 11, 2],        # повтор канала, сегмента и месяца
+        ])
+        problems = cd.check_audience_rows(extract)
+        for row, phrase in ((2, "канал аудитории"), (3, "сегмент аудитории"), (4, "нечитаемый месяц"), (5, "«mau»"),
+                            (5, "«получили опрос»"), (6, "пустая строка аудитории"), (8, "повтор строки аудитории")):
+            with self.subTest(row=row, phrase=phrase):
+                self.assertTrue(any(problem.startswith(f"audience:{row}:") and phrase in problem for problem in problems), problems)
+        self.assertFalse(any(problem.startswith("audience:7:") for problem in problems), "первая из повторённых строк — не ошибка")
+        with self.assertRaises(converter.ConversionError):
+            converter.reject_unrepresentable(extract)
+
     def test_optional_calendar_event_columns_are_read_by_name(self):
         self.workbook()
         workbook = load_workbook(self.source)

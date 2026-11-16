@@ -311,6 +311,22 @@ class PartialImportTest(unittest.TestCase):
         for technical in ("MARK1", "mark1", "CHANNEL_NAME", "[", "event-", "docs/"):
             self.assertNotIn(technical, hints)
 
+    def test_audience_sheet_imports_with_the_others(self):
+        """Аудитория и опрос — в том же окне: лист в списке, данные в справочнике; ошибка строки — понятной фразой."""
+        good = "канал;сегмент;месяц;mau;получили опрос\nАБМ;;2026-10;1200;45\nАБМ;ММБ;2026-10;300;20\n".encode()
+        result = self.load(*self.good, ("audience.csv", good))
+        self.assertEqual(result.get("rejected_files", []), [])
+        self.assertIn("audience", self.names())
+        manifest = self.built()
+        reference = next(file["name"] for file in manifest["files"] if file["role"] == "reference")
+        rows = json.loads((self.store.data_dir / reference).read_text(encoding="utf-8"))["audience"]
+        self.assertEqual([(row["segment"], row["mau"], row["surveyed"]) for row in rows], [(None, 1200, 45), ("ММБ", 300, 20)])
+        broken = "канал;сегмент;месяц;mau;получили опрос\nАБМ;;октябрь;1200;45\n".encode()
+        result = self.load(*self.good, ("audience.csv", broken))
+        self.assertEqual(result["rejected_files"], ["audience.csv"])
+        self.assertEqual(result["rejected"][0]["hint"], "Файл «audience», строка 2: месяц не читается. Запишите его как 2026-10 или датой первого дня: 01.10.2026.")
+        self.assertTrue(self.built(), "без листа аудитории дашборд собран")
+
     def test_every_schema_message_is_translated(self):
         for text, expected in (
             ("лист «НИБ»: нет обязательных колонок ['A', 'B', 'C', 'D', 'E']", "не похож на лист оценок"),
