@@ -26,18 +26,49 @@ const NONE = '—';
 const PAGE_SIZE = 20;
 let tableQuery = '';
 let tableFilters = {};
+/*
+  Сортировка по колонке — одна активная, как фильтры колонок живёт до закрытия страницы. По умолчанию — дата, новые
+  сверху; новая колонка — по возрастанию (оценка — единицы первыми, текст — по алфавиту), повторный клик — обратно
+*/
+const DEFAULT_SORT = { key: 'date', direction: 'desc' };
+const sortState = { current: DEFAULT_SORT };
+
+export function nextSort(current, key) {
+  if (current.key === key) return { key, direction: current.direction === 'asc' ? 'desc' : 'asc' };
+  return { key, direction: key === 'date' ? 'desc' : 'asc' };
+}
+
+/** Строки по колонке: дата — по дню, оценка — числом, остальное — текстом ячейки по алфавиту; пустые — в конце. */
+export function sortVerbatimRows(rows, sort, columns = COLUMNS) {
+  const column = columns.find(({ key }) => key === sort.key) ?? columns[0];
+  const sign = sort.direction === 'desc' ? -1 : 1;
+  const valueOf = (row) => {
+    if (column.key === 'date') return row.date ?? null;
+    if (column.key === 'rating') return Number.isFinite(row.rating) ? row.rating : null;
+    const text = column.text(row);
+    return text === NONE ? null : text;
+  };
+  return rows.map((row, index) => ({ row, index, value: valueOf(row) }))
+    .sort((left, right) => {
+      if (left.value === null || right.value === null) return (left.value === null) - (right.value === null) || left.index - right.index;
+      const order = typeof left.value === 'number' ? left.value - right.value : String(left.value).localeCompare(String(right.value), 'ru', { numeric: true });
+      return sign * order || left.index - right.index;
+    })
+    .map(({ row }) => row);
+}
 
 const joined = (values = []) => values.length ? values.join(' · ') : NONE;
 
 /* Порядок и состав — J-21; `filter` — ключ фильтра по значению из verbatim.js. */
 /*
-  Порядок колонок: дата, оценка и комментарий — первыми, чтобы главное было видно без прокрутки при 1440; разрезы —
-  за ними; разметка (ФО, тип проблемы, проблема) и экспертиза УИУКО — в конце
+  Порядок колонок: дата, оценка, комментарий и экспертиза УИУКО — первыми, чтобы главное было видно без прокрутки
+  при 1440; разрезы — за ними; разметка (ФО, тип проблемы, проблема) — в конце
 */
 const COLUMNS = [
   { key: 'date', label: 'Дата', text: (row) => formatDate(row.date) },
   { key: 'rating', label: 'Оценка', filter: 'rating', text: (row) => String(row.rating) },
   { key: 'comment', label: 'Комментарий', text: (row) => row.comment ?? NONE },
+  { key: 'expertise', label: 'Экспертиза УИУКО', full: 'Разбор обращения сотрудником банка, не слова клиента', text: (row) => row.expertise ?? NONE },
   { key: 'segment', label: 'Сегмент', filter: 'segment', text: (row) => row.segment ?? NONE },
   { key: 'role', label: 'Роль', filter: 'role', text: (row) => row.role ?? NONE },
   { key: 'cps', label: 'Дирекция', filter: 'cps', text: (row) => joined(row.cps) },
@@ -50,7 +81,6 @@ const COLUMNS = [
   { key: 'domain', label: 'ФО', full: 'Функциональная область', filter: 'domain', text: (row) => row.domain ?? NONE },
   { key: 'problemType', label: 'Тип проблемы', filter: 'problemType', text: (row) => row.problemType ?? NONE },
   { key: 'problem', label: 'Проблема', filter: 'problem', text: (row) => row.problem ?? NONE },
-  { key: 'expertise', label: 'Экспертиза УИУКО', full: 'Разбор обращения сотрудником банка, не слова клиента', text: (row) => row.expertise ?? NONE },
 ];
 
 export const COLUMN_LABELS = COLUMNS.map(({ label }) => label);
@@ -124,7 +154,23 @@ function columnChoices(column, options, selected, rows, context) {
   return null;
 }
 
-function filterHeader(column, options, host, onChange, context, rows = []) {
+function sortButton(column, onSort) {
+  const active = sortState.current.key === column.key;
+  const button = element('button', 'verbatim-head__sort');
+  button.type = 'button';
+  button.dataset.sort = column.key;
+  if (active) button.dataset.direction = sortState.current.direction;
+  const named = column.full ? `${column.label} — ${column.full}` : column.label;
+  if (column.full) button.title = named;
+  const next = nextSort(sortState.current, column.key).direction === 'asc' ? 'по возрастанию' : 'по убыванию';
+  button.setAttribute('aria-label', `Сортировать: ${named}, ${next}`);
+  button.append(element('span', 'verbatim-head__label', column.label));
+  if (active) button.append(icon(sortState.current.direction === 'asc' ? 'triangle-up' : 'triangle-down', 'verbatim-head__direction'));
+  button.addEventListener('click', () => onSort(column.key));
+  return button;
+}
+
+function filterHeader(column, options, host, onChange, context, rows = [], onSort = () => {}) {
   const selected = tableFilters[column.filter] ?? [];
   const trigger = element('button', 'verbatim-head__trigger');
   trigger.type = 'button';
@@ -132,14 +178,14 @@ function filterHeader(column, options, host, onChange, context, rows = []) {
   trigger.dataset.active = String(selected.length > 0);
   /* J-43: сокращение в заголовке — расшифровка в подсказке и в имени кнопки */
   const named = column.full ? `${column.label} — ${column.full}` : column.label;
-  if (column.full) trigger.title = named;
   trigger.setAttribute('aria-label', `Фильтр: ${named}${selected.length ? `, выбрано ${formatCount(selected.length)}` : ''}`);
-  trigger.append(element('span', 'verbatim-head__label', column.label));
+  trigger.title = `Фильтр: ${named}`;
   if (selected.length) trigger.append(element('span', 'verbatim-head__count', formatCount(selected.length)));
   trigger.append(icon('chevron-down', 'verbatim-head__icon'));
 
+  /* Имя колонки сортирует, кнопка со стрелкой и счётчиком открывает фильтр: два действия — две кнопки */
   const cell = element('span', 'verbatim-head');
-  cell.append(trigger);
+  cell.append(sortButton(column, onSort), trigger);
   /* Panel — вне ячейки: таблица прокручивается по горизонтали; фокус после выбора ставит перерисовка заголовка */
   const { panel, close } = filterPopover({
     item: cell,
@@ -164,7 +210,7 @@ function filterHeader(column, options, host, onChange, context, rows = []) {
   return { cell, panel, trigger, close };
 }
 
-function tableHead(columns, rows, host, onFilter, context) {
+function tableHead(columns, rows, host, onFilter, context, onSort = () => {}) {
   const head = element('thead');
   const titles = element('tr');
   const panels = [];
@@ -172,13 +218,19 @@ function tableHead(columns, rows, host, onFilter, context) {
   const triggers = new Map();
   for (const column of columns) {
     const th = element('th', `verbatim-table__col--${column.key}`);
+    /* aria-sort — только у колонки активной сортировки */
+    if (sortState.current.key === column.key) th.setAttribute('aria-sort', sortState.current.direction === 'asc' ? 'ascending' : 'descending');
     if (column.filter) {
-      const { cell, panel, trigger, close } = filterHeader(column, verbatimFilterOptions(rows, column.filter), host, onFilter, context, rows);
+      const { cell, panel, trigger, close } = filterHeader(column, verbatimFilterOptions(rows, column.filter), host, onFilter, context, rows, onSort);
       th.append(cell);
       panels.push(panel);
       closers.push(close);
       triggers.set(column.filter, trigger);
-    } else th.append(withFullLabel(element('span', null, column.label), column.full));
+    } else {
+      const cell = element('span', 'verbatim-head');
+      cell.append(sortButton(column, onSort));
+      th.append(cell);
+    }
     titles.append(th);
   }
   head.append(titles);
@@ -312,7 +364,13 @@ export function renderVerbatimTable(block, context) {
       shown = PAGE_SIZE;
       paintHead().get(key)?.focus();
       paint();
-    }, context);
+    }, context, (key) => {
+      sortState.current = nextSort(sortState.current, key);
+      shown = PAGE_SIZE;
+      paintHead();
+      table.querySelector(`.verbatim-head__sort[data-sort="${key}"]`)?.focus();
+      paint();
+    });
     table.replaceChildren(head, body);
     popovers.replaceChildren(...panels);
     closeAll = () => closers.forEach((close) => close());
@@ -320,7 +378,7 @@ export function renderVerbatimTable(block, context) {
   }
 
   function paint() {
-    const found = searchVerbatimRows(filterVerbatimRows(allRows, tableFilters), tableQuery, context.label);
+    const found = sortVerbatimRows(searchVerbatimRows(filterVerbatimRows(allRows, tableFilters), tableQuery, context.label), sortState.current, columns);
     body.replaceChildren(...found.slice(0, shown).map((item) => tableRow(item, context.label, columns)));
     status.textContent = tableCounter(shown, found.length);
     reset.hidden = !Object.values(tableFilters).some((values) => values.length);
