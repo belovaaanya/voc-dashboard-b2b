@@ -1005,7 +1005,13 @@ export function renderDynamics(block, context) {
   });
   const { chart, draw, model, mode } = renderChart(block, context, scale, plan);
   const download = downloadAction(() => exportFileName('Динамика VOC', context), () => dynamicsSheets(context, model, scale));
-  block.setHead({ ...(period ? { period } : {}), controls: [mode, chartScaleTabs(block, context, scale)], actions: [expandAction(block, context), download] });
+  /*
+    Неделя 16–22.11: шаг один на группу аналитики — переключатель в строке общего периода, своего у графика нет (было три
+    переключателя, стал один). Развёрнутая карточка закрывает строку группы — тогда шаг выбирается в её шапке и пишется
+    в тот же общий шаг. Вне группы (без `setStep`) — свой переключатель, как раньше
+  */
+  const ownStep = !context.setStep || block.isExpanded();
+  block.setHead({ ...(period ? { period } : {}), controls: ownStep ? [mode, chartScaleTabs(block, context, scale)] : [mode], actions: [expandAction(block, context), download] });
   block.setContent(chart);
   draw();
 }
