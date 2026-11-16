@@ -407,6 +407,18 @@
   /* Нейтральная ячейка heatmap макета: едва заметный тон по диагонали (Figma 2601:551) */
   --heat-cell-rim: rgba(49, 49, 61, 0.5);
   --heat-cell-surface: linear-gradient(251deg, rgba(49, 49, 61, 0.2) 58%, rgba(49, 49, 61, 0));
+  /*
+    Ячейка карты антидрайверов по макету пользователя (Figma 5362:3817): подложка «в плане» и «только рамка» —
+    229,28° со стопами 56,66 / 91,60 % в макете, нормализовано к 230° и 57 / 92 %
+  */
+  --heatmap-cell-surface: linear-gradient(230deg, rgba(49, 49, 61, 0.2) 57%, rgba(49, 49, 61, 0) 92%);
+  /* Заливка красной от центра — только светлая карта (antidrivers.css); здесь те же значения, светлая их не меняет */
+  --heatmap-bad-core: #F5739F;
+  --heatmap-bad-share: 60%;
+  --heatmap-bad-share-strong: 80%;
+  --heatmap-bad-edge: 9%;
+  --heatmap-bad-fill: radial-gradient(ellipse 58% 120% at 50% 50%, color-mix(in srgb, var(--heatmap-bad-core) var(--heatmap-bad-share), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
+  --heatmap-bad-fill-strong: radial-gradient(ellipse 73% 152% at 50% 50%, color-mix(in srgb, var(--color-negative) var(--heatmap-bad-share-strong), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
   /* Рамка карточки прямой речи тише общей кромки тона: пять карточек подряд не сливаются в красную полосу */
   --verbatim-rim: 28%;
   /* J-73: основа плитки «Топ проблем» под заливкой тона; в светлой теме — белая, без серой подложки */
@@ -639,6 +651,12 @@
   /* J-71: нейтральные и пустые плитки — почти белые: серая заливка на белой карточке грязнит */
   --heat-cell-rim: rgba(22, 23, 26, 0.1);
   --heat-cell-surface: linear-gradient(251deg, #FFFFFF 58%, #F8F9FA);
+  /*
+    Карта антидрайверов, светлая (Figma 5366:8325, правки пользователя): подложка — от прозрачного к #F8F9FA;
+    красная — заливка от центра, а не свечение от края: обычная — розовый #F5739F 60 % к тону 9 %,
+    сильная — тон 80 % к 9 % и белое число. Радиусы — доли ячейки 80 × 32 (46 × 38 и 59 × 49 px в макете)
+  */
+  --heatmap-cell-surface: linear-gradient(230deg, rgba(255, 255, 255, 0) 57%, #F8F9FA 92%);
   --heat-cell-empty: #FAFBFC;
   --problem-card-surface: #FFFFFF;
   --label-halo-color: var(--color-surface);

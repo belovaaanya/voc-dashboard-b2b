@@ -208,3 +208,26 @@ test('J-181 блоки не держат на уровне модуля функ
   assert.doesNotMatch(read('site/js/blocks/insights.js'), /^let searchQuery\b/m, 'запрос поиска — у блока, как выбор типов');
   assert.match('let cutTabs = () => null;', REBOUND_FUNCTION, 'positive control');
 });
+
+/* Ячейки по макету пользователя (Figma 5366:8325 / 5362:3817): значения — токены, светлая красная — заливка от центра */
+function figmaCellOffences(css, tokens, source) {
+  return [
+    [/\.antidriver-heatmap \.heatmap-cell,\s*\.antidriver-heatmap \.heatmap-cell--muted\s*\{[^}]*background:\s*var\(--heatmap-cell-surface\)/.test(css), 'surface'],
+    [/:root\[data-theme='light'\] \.antidriver-heatmap \.heatmap-cell--bad:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--heatmap-bad-fill\)/.test(css), 'light fill'],
+    [/\.antidriver-cell--strong:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--heatmap-bad-fill-strong\)[^}]*color:\s*var\(--color-on-accent\)/.test(css), 'strong fill'],
+    [(tokens.match(/--heatmap-cell-surface:/g) ?? []).length === 2, 'surface in both themes'],
+    [/const STRONG_CELL = 0\.5;/.test(source), 'threshold'],
+    [!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css.slice(css.indexOf('Ячейки карты по макету'))), 'raw colours in block'],
+  ].filter(([ok]) => !ok).map(([, name]) => name);
+}
+
+test('ANTI-16 heatmap cells SHOULD follow the user mockup through tokens', () => {
+  assert.deepEqual(figmaCellOffences(CSS, read('site/css/tokens.css'), read('site/js/blocks/antidrivers.js')), []);
+});
+
+test('ANTI-16 positive control: a raw colour and a missing light fill are caught', () => {
+  const tokens = read('site/css/tokens.css');
+  const source = read('site/js/blocks/antidrivers.js');
+  assert.deepEqual(figmaCellOffences(`${CSS}\n.antidriver-heatmap .x { color: #FF2468; }`, tokens, source), ['raw colours in block']);
+  assert.deepEqual(figmaCellOffences(CSS.replace('var(--heatmap-bad-fill);', 'var(--tone-pill);'), tokens, source), ['light fill']);
+});

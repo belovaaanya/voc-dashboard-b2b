@@ -252,3 +252,33 @@
   font: var(--type-axis);
   letter-spacing: var(--tracking-axis);
 }
+
+/*
+  Ячейки карты по макету пользователя (Figma 5366:8325 светлая, 5362:3817 тёмная). «В плане» и «только рамка» —
+  подложка макета. Зелёный и красный в тёмной — свечение от края полным тоном (общая формула heat-cell).
+  В светлой красная залита от центра; сильная (сила от 50 %) плотнее, число белым полужирным
+*/
+.antidriver-heatmap .heatmap-cell,
+.antidriver-heatmap .heatmap-cell--muted {
+  background: var(--heatmap-cell-surface);
+}
+
+.antidriver-heatmap .heatmap-cell--bad:not(.heatmap-cell--muted),
+.antidriver-heatmap .heatmap-cell--good:not(.heatmap-cell--muted) {
+  background: var(--tone-pill);
+}
+
+.antidriver-heatmap .heatmap-cell--empty {
+  background: var(--heat-cell-empty);
+}
+
+:root[data-theme='light'] .antidriver-heatmap .heatmap-cell--bad:not(.heatmap-cell--muted) {
+  background: var(--heatmap-bad-fill);
+}
+
+:root[data-theme='light'] .antidriver-heatmap .heatmap-cell--bad.antidriver-cell--strong:not(.heatmap-cell--muted) {
+  background: var(--heatmap-bad-fill-strong);
+  color: var(--color-on-accent);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
+}
