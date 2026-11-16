@@ -243,7 +243,8 @@ export function renderConversion(block, context) {
   const chosen = conversionMonth(period, rows);
   /* Срез другого месяца берётся тем же селектором с его границами: без селектора считать не по чему */
   const resolved = chosen && (!chosen.shifted || select) ? chosen : null;
-  block.setHead({ note: conversionNote(resolved?.month ?? period, resolved?.shifted) });
+  /* Полного месяца нет — подпись без месяца: «от MAU за ноябрь» над «нет полного месяца» противоречила бы себе */
+  block.setHead({ note: conversionNote(resolved?.month, resolved?.shifted) });
   const blocker = conversionBlocker(context, resolved?.month);
   if (blocker) {
     block.setState(EMPTY, CONVERSION_STATES[blocker]);

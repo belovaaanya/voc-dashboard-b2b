@@ -203,5 +203,7 @@ test('CONV-14 незаконченный период — последний п�
   const counts = view.content.querySelectorAll('.conversion__share').map((node) => node.textContent.replace(/\s/g, ' '));
   assert.equal(counts[2], '2 оценки', 'оценки октября');
   const { CONVERSION_STATES } = await import('../site/js/blocks/conversion.js');
-  assert.equal((await renderCard({ period: november, rows: [rating({ mark: 5, appeal_date: '2026-10-20' })], select })).state, CONVERSION_STATES.month);
+  const none = await renderCard({ period: november, rows: [rating({ mark: 5, appeal_date: '2026-10-20' })], select });
+  assert.equal(none.state, CONVERSION_STATES.month);
+  assert.equal(none.head.note, 'от MAU', 'без месяца: подпись не спорит с пустым состоянием');
 });
