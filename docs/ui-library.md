@@ -48,7 +48,7 @@
 
 | Задача | Компонент | Модуль | Стили |
 | --- | --- | --- | --- |
-| переключатель вариантов: табы, разрезы, гранулярность, каналы; подпись перед ним | `segmented` `sm` / `lg` (`C-03`); `caption` — подпись слева, табы и подпись переносятся вместе, `captionTone: 'secondary'` — подпись ярче | `js/components/segmented.js` | `segmented.css` |
+| переключатель вариантов: табы, разрезы, гранулярность, каналы; подпись перед ним | `segmented` `sm` / `lg` (`C-03`); `caption` — подпись слева, табы и подпись переносятся вместе, `captionTone: 'secondary'` — подпись ярче; у опции `icons` — значки смысла, `tag` — короткая метка `{ text, tone, title }` после подписи (тегом `tag`, например «бета») | `js/components/segmented.js` | `segmented.css` |
 | масштаб графика: дни, недели, месяцы | `scaleTabs` на `segmented`; ручной масштаб помнится для периода — `periodScaleMemory` (`J-182`) | `js/components/scale-tabs.js` | `segmented.css` |
 | период блока и шапки | `periodPicker` | `js/components/period-picker.js` | `shell.css` `.control-popover*` |
 | месяц дайджеста в шапке | `monthPicker` | `js/components/month-picker.js` | `shell.css` `.control-popover*` — те же кнопки-пресеты, что у периода |

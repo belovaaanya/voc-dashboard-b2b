@@ -16,6 +16,7 @@ import { searchField } from '../components/search-field.js';
 import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import { hScroll, rememberScroll } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
+import { tag } from '../components/tag.js';
 import { heatCell } from '../components/heat-cell.js';
 import { buildTimeSeries } from '../core/timeseries.js';
 import { equalDaysPeriod } from '../core/period.js';
@@ -143,10 +144,18 @@ const DYNAMICS = {
 };
 
 /* J-142: что показывают колонки шагов; итог за период от выбора не зависит */
+/*
+  Урон по проблематикам — методика не согласована: в разрезе «ФО и проблематика» таб и колонка «Урон» с меткой «бета»;
+  урон ДКО — своя, принятая формула (J-110), без метки
+*/
+export const DAMAGE_BETA = { text: 'бета', tone: 'neutral', title: 'Методика урона по проблематикам пока не согласована — значения предварительные' };
+const damageBeta = () => (selectedCut === 'domainProblem' ? DAMAGE_BETA : null);
+
 function dynamicsTabs(block, context) {
   return segmented({
     label: 'Динамика топа проблем',
-    options: Object.entries(DYNAMICS).map(([value, { label, title }]) => ({ value, label, title })),
+    options: Object.entries(DYNAMICS).map(([value, { label, title }]) => ({ value, label, title,
+      ...(value === 'damage' && damageBeta() ? { tag: damageBeta() } : {}) })),
     selected: selectedDynamics,
     onSelect: (value) => {
       selectedDynamics = value;
@@ -623,7 +632,16 @@ function tableHead(context, columns) {
   row.append(th('Жалоб', `Жалоб за период${was ? `; ${was}` : ''}`),
     th('Доля', 'Доля жалоб — от кейсов с обратной связью, где проблема выявлена: без недозвонов, «без категории» и «Невозможно выделить проблему». Треугольник — изменение доли к прошлому периоду'));
   const coverage = columns.coverage === null ? '' : `. Размечено ${formatNegative(columns.coverage)} оценок 1–4`;
-  if (columns.analyst) row.append(th('Урон', `${DAMAGE_TITLE}${coverage}`));
+  if (columns.analyst) {
+    const damageHead = th('Урон', `${DAMAGE_TITLE}${coverage}`);
+    const beta = damageBeta();
+    if (beta) {
+      const mark = tag(beta.text, beta.tone);
+      mark.title = beta.title;
+      damageHead.append(' ', mark);
+    }
+    row.append(damageHead);
+  }
   for (const code of columns.segments) row.append(th(code, context.label('segment', code)));
   if (columns.os) {
     const versionHead = (os) => th(`Версия ${os}`, `Частая версия ${os} в жалобах проблемы. Круг — её доля среди жалоб проблемы с ${os}: закрашенная часть — доля`);

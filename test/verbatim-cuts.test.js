@@ -148,7 +148,7 @@ test('R-49, J-139 название строки — значение разре�
   assert.equal(block.element.querySelector('.problem-groups'), null, 'J-139: списка групп слева нет');
   assert.deepEqual(names(block), ['Проблема 1', 'Проблема 2', 'Проблема 3']);
   assert.ok(nameNodes(block).every((node) => node.attributes.class === 'problem-table__name'), 'J-114: название — простой текст, без тега и тона');
-  assert.equal(block.element.querySelector('.problem-table').querySelectorAll('.tag').length, 0, 'тегов в таблице нет');
+  assert.equal(block.element.querySelectorAll('.problem-table__row').flatMap((row) => row.querySelectorAll('.tag')).length, 0, 'тегов в строках нет (в шапке — только метка «бета» у урона)');
   const heads = () => block.element.querySelectorAll('.problem-table__head').slice(0, 2).map(readableText);
   assert.deepEqual(heads(), ['Проблематика', 'ФО'], 'J-128: значение первым, группа — колонкой рядом');
   const total = block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).startsWith('Жалоб'));
@@ -333,7 +333,7 @@ test('J-142 итог за период — жалобы с долей и уро�
   assert.deepEqual(block.element.querySelectorAll('.segmented').find((group) => group.attributes['aria-label'] === 'Динамика топа проблем')
     .querySelectorAll('.segmented__tab').map((node) => node.dataset.label), ['Частотность', 'Доля', 'Урон']);
   assert.equal(block.element.querySelector('.problem-table__step-sub'), null, 'в «Частотности» значение и есть число жалоб — подписи нет');
-  assert.deepEqual(heads().slice(2, 5), ['Жалоб', 'Доля', 'Урон'], 'J-195: доля — своей колонкой; урон — за ней, в итоге за период всегда');
+  assert.deepEqual(heads().slice(2, 5), ['Жалоб', 'Доля', 'Урон бета'], 'J-195: доля — своей колонкой; урон — за ней, в итоге за период всегда');
   assert.ok(!heads().includes('Доля негатива'), 'отдельной колонки доли негатива нет — она в подсказке урона');
   assert.match(headRow()[4].title, /Размечено [\d,]+\s% оценок 1–4/, 'покрытие разметкой — в подсказке урона');
   const damage = block.element.querySelector('.problem-table__damage');
@@ -348,7 +348,7 @@ test('J-142 итог за период — жалобы с долей и уро�
   try {
     tab('Урон').dispatch('click');
     assert.ok(steps().some((text) => /^−\d,\d{3}\d+ жалоб/.test(text)), 'урон по шагам, под ним — число жалоб');
-    assert.equal(heads()[4], 'Урон', 'итог от динамики не зависит');
+    assert.equal(heads()[4], 'Урон бета', 'итог от динамики не зависит');
     tab('Доля').dispatch('click');
     assert.ok(steps().some((text) => /%\d+ жалоб/.test(text)), 'доля по шагам, под ней — число жалоб');
     assert.ok(block.element.querySelectorAll('.problem-step-pill').some((pill) => pill.style.getPropertyValue('--heat-strength')), 'сила доли — свечением пилюли');
@@ -628,7 +628,7 @@ test('главная: проблематика, группа, «Жалоб» с 
   const cells = block.element.querySelector('.problem-table__row').children.length;
   assert.equal(cells, heads().length, 'ячеек строки столько же, сколько колонок шапки');
   renderVerbatimCards(block, { ...main, analyst: true });
-  assert.ok(heads().includes('Урон') && heads().includes('ММБ') && heads().includes('iOS') && heads().includes('Есть ли закономерность?'), 'positive control: у аналитика колонки есть');
+  assert.ok(heads().includes('Урон бета') && heads().includes('ММБ') && heads().includes('iOS') && heads().includes('Есть ли закономерность?'), 'positive control: у аналитика колонки есть');
 });
 
 test('главная: ДКО — по жалобам (урона не видно), у аналитика — по урону; урона нет и в имени строки', () => {
@@ -728,4 +728,23 @@ test('закреплённая колонка: ячейка над назван�
   const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
   assert.match(css, /\.problem-table \.problem-table__part--lead \{[^}]*position: sticky;[^}]*z-index: 2;[^}]*background: var\(--color-surface\)/, 'ячейка над шапкой — закреплена и непрозрачна');
   assert.match(css, /\.problem-table-scroll\[data-fade-start='true'\] \{[^}]*var\(--sticky-edge\), transparent var\(--sticky-edge\)/, 'левое затухание начинается за колонкой');
+});
+
+test('урон по проблематикам — «бета»: таб и колонка в «ФО и проблематика», у ДКО метки нет', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, contextFor());
+  const damageTab = () => block.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === 'Урон');
+  const damageHead = () => block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).startsWith('Урон'));
+  const mark = (node) => node.querySelectorAll('.tag').find((item) => readableText(item) === 'бета');
+  try {
+    assert.ok(mark(damageTab()), 'таб «Урон» — с меткой');
+    assert.equal(mark(damageTab()).title, 'Методика урона по проблематикам пока не согласована — значения предварительные');
+    assert.ok(mark(damageTab()).classList.contains('tone--neutral'), 'нейтральная, не красная');
+    assert.ok(mark(damageHead()), 'колонка «Урон» — с меткой');
+    cutTab(block, 'ДКО').dispatch('click');
+    assert.equal(mark(damageTab()), undefined, 'урон ДКО — своя принятая методика, без метки');
+    assert.equal(readableText(damageHead()), 'Урон');
+  } finally {
+    cutTab(block, 'ФО и проблематика').dispatch('click');
+  }
 });
