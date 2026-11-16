@@ -67,12 +67,12 @@ function appendFill(svg, points) {
   его верхнего края, ниже — красная над линией до нижнего края, внутри коридора заливки нет. Та же геометрия
   (areaPaths от линии до края коридора, обрезка по краю), градиент гаснет к коридору
 */
-/* Ступени коридора плана: прозрачный край, середина, ровный тон с 75 % и правый край — цвета в sparkline.css */
+/* Ступени коридора плана — общие: прозрачный край, --color-plan-band-mid к 30 %, --color-plan-band с 75 % до края */
 function bandStops() {
   return [
     svgNode('stop', 'sparkline__band-stop sparkline__band-stop--clear', { offset: 0 }),
     svgNode('stop', 'sparkline__band-stop sparkline__band-stop--mid', { offset: 0.3 }),
-    svgNode('stop', 'sparkline__band-stop sparkline__band-stop--late', { offset: 0.75 }),
+    svgNode('stop', 'sparkline__band-stop', { offset: 0.75 }),
     svgNode('stop', 'sparkline__band-stop', { offset: 1 }),
   ];
 }
