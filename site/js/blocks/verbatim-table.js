@@ -91,7 +91,7 @@ const COLUMNS = [
   */
   { key: 'emotion', label: 'Эмоция', full: 'автоматическая разметка комментария; соседние эмоции разметка может путать', filter: 'emotion', text: (row) => row.emotion ?? NONE },
   { key: 'intensity', label: 'Накал', full: 'накал эмоции от 0 до 3, автоматическая разметка комментария', filter: 'intensity', text: (row) => (row.intensity === null || row.intensity === undefined ? NONE : String(row.intensity)) },
-  { key: 'signals', label: 'Признаки', full: 'угроза уйти, повтор, деньги под угрозой, сарказм — из разметки; скрытый негатив — оценка 4–5 с негативным тоном и накалом от 2', filter: 'signals', text: (row) => joined(row.signals ?? []) },
+  { key: 'signals', label: 'Признаки', full: 'угроза уйти, повтор, деньги под угрозой — из разметки; скрытый негатив — оценка 4–5 с негативным тоном и накалом от 2', filter: 'signals', text: (row) => joined(row.signals ?? []) },
 ];
 
 export const COLUMN_LABELS = COLUMNS.map(({ label }) => label);

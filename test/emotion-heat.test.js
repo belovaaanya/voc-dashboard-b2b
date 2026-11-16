@@ -60,7 +60,7 @@ test('правило 3: «Скрытый негатив» — оценка 4–5
   assert.deepEqual(byId.H5.signals, ['Угроза уйти', HIDDEN_NEGATIVE]);
   assert.deepEqual(byId.H4.signals, [HIDDEN_NEGATIVE]);
   assert.deepEqual(byId.L3.signals, ['Повтор'], 'оценка 3 — не скрытый негатив; false — не признак');
-  assert.deepEqual(byId.C5.signals, ['Сарказм'], 'накал 1 — не острая');
+  assert.deepEqual(byId.C5.signals, [], 'накал 1 — не острая; сарказм не показывается — не проверен');
   assert.deepEqual(byId.P5.signals, [], 'позитив с накалом — не негатив');
   assert.equal(byId.H5.emotionQuote, 'выдуманная цитата');
   const ids = (list) => list.map(({ vocCcode }) => vocCcode).sort();
