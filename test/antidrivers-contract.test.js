@@ -234,3 +234,15 @@ test('ANTI-16 positive control: a raw colour and a missing light fill are caught
   assert.deepEqual(figmaCellOffences(CSS.replace('var(--heatmap-good-hot-fill);', 'var(--tone-pill);'), tokens, source), ['hot green']);
   assert.deepEqual(figmaCellOffences(CSS, tokens, source.replace('const HOT_LEVEL = 0.5;', 'const HOT_LEVEL = 0.75;')), ['threshold']);
 });
+
+/* Частотность справа — подписью без заливки, закреплена справа; затухание края — левее неё */
+test('колонка «Упоминаний» закреплена справа, без пилюли, затухание края — левее неё', () => {
+  const rule = CSS.match(/\.heatmap \.heatmap__freq\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /position:\s*sticky/);
+  assert.match(rule, /inset-inline-end:\s*0/);
+  assert.match(rule, /min-width:\s*var\(--heatmap-freq-width\)/);
+  assert.match(rule, /background:\s*var\(--heatmap-sticky-fill\)/, 'фон карточки, не заливка тона');
+  assert.doesNotMatch(rule, /tone|radius/);
+  assert.match(CSS, /data-fade-end='true'\]\)::after\s*\{[^}]*inset-inline-end:\s*var\(--heatmap-freq-width\)/);
+  assert.doesNotMatch(read('site/js/blocks/antidrivers.js'), /heatCell\([^)]*frequency/, 'не пилюля');
+});
