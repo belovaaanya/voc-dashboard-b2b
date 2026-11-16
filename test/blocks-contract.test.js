@@ -42,6 +42,7 @@ const REQUIRED_CONTEXT_KEYS = [
   'setState',
   'verbatim',
   'requestVerbatim',
+  'audience',
 ];
 
 test('AC-1 каждая запись реестра с рендерером ссылается на существующий модуль blocks/', () => {

@@ -2,6 +2,9 @@
 
 import { element } from '../ui/dom.js';
 
-export function badge(text, tone) {
-  return element('span', `badge tone-pill tone--${tone}`, text);
+/** `strength` (0–1) — сила свечения, как у плитки тепловой карты (`--badge-strength` по той же формуле): бейдж плана по силе отклонения. */
+export function badge(text, tone, { strength = null } = {}) {
+  const node = element('span', `badge tone-pill tone--${tone}${strength === null ? '' : ' badge--heat'}`, text);
+  if (strength !== null) node.style.setProperty('--badge-strength', `${Math.round(strength * 100)}%`);
+  return node;
 }

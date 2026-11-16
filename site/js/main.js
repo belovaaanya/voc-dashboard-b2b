@@ -230,6 +230,8 @@ function sliceContext(env, { state, period, eligible, dimensions }, { setState, 
     verbatim,
     requestVerbatim,
     channelRows: channelRowsOf(env.rows, state.channel),
+    /* Аудитория и опрос (лист audience) — воронка «Конверсии опроса»; без фильтров среза, нет листа — [] */
+    audience: env.reference?.audience ?? [],
   };
   return context;
 }

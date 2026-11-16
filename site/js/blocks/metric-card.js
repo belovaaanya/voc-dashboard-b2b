@@ -30,7 +30,7 @@ import {
 import { ratingsForecast } from '../core/forecast.js';
 import { clampToDomain } from '../core/segment-trend.js';
 import { trendOf } from '../core/metrics.js';
-import { ABOVE_PLAN, BELOW_PLAN, GLOW_ABOVE_STRONG, GLOW_BELOW_STRONG, IN_PLAN, planGlow, planStatus } from '../core/plan.js';
+import { ABOVE_PLAN, BELOW_PLAN, GLOW_ABOVE, GLOW_ABOVE_STRONG, GLOW_BELOW, GLOW_BELOW_STRONG, GLOW_IN, IN_PLAN, planGlow, planStatus } from '../core/plan.js';
 import { roundCount, roundDelta, roundShare, roundShareFine } from '../core/round.js';
 import { sampleSufficiency } from '../core/sufficiency.js';
 
@@ -70,8 +70,8 @@ const TREND_CAPTION = {
 
 /* «В плане» — бледный зелёный, «Выше плана» — насыщенный: для руководителей «выше плана» — премия, разница читается сразу; слово называет любое состояние (D-26) */
 const PLAN_BADGE = {
-  [IN_PLAN]: { caption: 'В плане', tone: 'positive-soft' },
-  [ABOVE_PLAN]: { caption: 'Выше плана', tone: 'positive-strong' },
+  [IN_PLAN]: { caption: 'В плане', tone: 'positive' },
+  [ABOVE_PLAN]: { caption: 'Выше плана', tone: 'positive' },
   [BELOW_PLAN]: { caption: 'Ниже плана', tone: 'negative' },
 };
 
@@ -152,8 +152,9 @@ export function trendDotNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.
 export function badgeNode(value, plan) {
   const status = planStatus(value, plan);
   if (!status) return null;
-  const node = badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone);
-  const strong = STRONG_CAPTION[planGlow(value, plan)];
+  const glow = planGlow(value, plan);
+  const node = badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone, { strength: PLAN_STRENGTH[glow] });
+  const strong = STRONG_CAPTION[glow];
   if (strong) {
     node.setAttribute('aria-label', strong);
     /* Подсказка — своя, а не `title`: у сегмента бейдж под слоем нажатия, наведение до него доводит `hoverThrough` */
@@ -206,6 +207,18 @@ export function setPlanGlow(block, glow) {
   if (glow) card.dataset.planGlow = glow;
   else delete card.dataset.planGlow;
 }
+
+/*
+  Сила свечения бейджа — как у плиток тепловой карты (решение пользователя): «В плане» — слабый зелёный, но явно зелёный,
+  отклонение — сильнее, сильное отклонение — в полную силу; «Ниже плана» — так же красным
+*/
+const PLAN_STRENGTH = {
+  [GLOW_IN]: 0.45,
+  [GLOW_ABOVE]: 0.75,
+  [GLOW_ABOVE_STRONG]: 1,
+  [GLOW_BELOW]: 0.75,
+  [GLOW_BELOW_STRONG]: 1,
+};
 
 /* J-67: сила отклонения — словом, а не только плотностью свечения (D-26) */
 const STRONG_CAPTION = {

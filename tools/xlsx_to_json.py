@@ -26,8 +26,8 @@ from pathlib import Path
 
 from voc_schema import (
     ANNOTATION_FIELDS,
-    EMOTION_FIELDS, INSIGHTS_SHEET, MARKS, PIN_FIELDS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
-    incident_effect, incident_problems, load, rollout_users,
+    AUDIENCE_SHEET, EMOTION_FIELDS, INSIGHTS_SHEET, MARKS, PIN_FIELDS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
+    audience_count, incident_effect, incident_problems, load, rollout_users,
 )
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
@@ -76,6 +76,13 @@ def reject_unrepresentable(extract: Extract) -> None:
         if row.channel is not None and row.channel not in channels:
             problems.append(f"{ROLLOUTS_SHEET}:{row.row}: канал без оценок")
     problems.extend(problem for row in extract.incidents for problem in incident_problems(row))
+    # Аудитория: без месяца или с дробным счётчиком строка в JSON исказилась бы — канал и сегмент проверяет check_data
+    for row in extract.audience:
+        if row.month is None:
+            problems.append(f"{AUDIENCE_SHEET}:{row.row}: нечитаемый месяц аудитории")
+        for name, raw in (("mau", row.mau), ("получили опрос", row.surveyed), ("сработал триггер", row.triggered)):
+            if raw is not None and str(raw).strip() and audience_count(raw) is None:
+                problems.append(f"{AUDIENCE_SHEET}:{row.row}: счётчик аудитории «{name}» не целое число")
     if problems:
         raise ConversionError(
             f"строк, которые нельзя сконвертировать: {len(problems)}\n"
@@ -236,6 +243,13 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
          **({"app_version": row.app_version} if row.app_version else {}), **({"os": row.os} if row.os else {})}
         for row in extract.rollouts
     ]
+    # Аудитория и опрос: канал × сегмент (null — весь канал) × месяц; пустой счётчик — null, «—» в воронке
+    audience = sorted(
+        ({"channel": row.channel, "segment": row.segment, "month": row.month, "mau": audience_count(row.mau),
+          "surveyed": audience_count(row.surveyed), "triggered": audience_count(row.triggered)}
+         for row in extract.audience),
+        key=lambda item: (item["channel"], item["segment"] or "", item["month"] or ""),
+    )
     incidents = [
         {"channel": row.channel, "date": row.date.isoformat(), "effect": incident_effect(row.effect),
          "description": row.description, **({"product": row.product} if row.product else {}),
@@ -252,6 +266,7 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
         "insights": insights,
         "rollouts": rollouts,
         "incidents": incidents,
+        "audience": audience,
     }
 
 
