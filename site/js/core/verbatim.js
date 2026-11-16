@@ -503,6 +503,15 @@ export function buildVerbatimRows(rows, verbatim, reference = null) {
     .sort((left, right) => right.date.localeCompare(left.date) || left.vocCcode.localeCompare(right.vocCcode));
 }
 
+function problemDomainsOf(row) {
+  const pairs = {};
+  for (const annotation of (row.annotations?.length ? row.annotations : [row])) {
+    const problem = textOf(annotation.problem);
+    if (problem && !(problem in pairs)) pairs[problem] = textOf(annotation.domain);
+  }
+  return pairs;
+}
+
 function detailRow(row, items, reference) {
   const item = items[row.voc_ccode];
   const comment = textOf(item?.client_comment);
@@ -525,6 +534,8 @@ function detailRow(row, items, reference) {
     problemType: problemTypes.join(' · ') || null,
     problems,
     problem: problems.join(' · ') || null,
+    /* ФО каждой проблемы — из её метки: фильтр «Проблема» группирует проблемы по ФО */
+    problemDomains: problemDomainsOf(row),
     role: row.role || null,
     categoryGroup: textOf(item.category_group),
     category: textOf(item.category),

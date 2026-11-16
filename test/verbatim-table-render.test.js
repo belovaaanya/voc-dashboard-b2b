@@ -183,3 +183,54 @@ test('J-181 «Показать ещё» на последней порции п�
   assert.equal(document.activeElement, status);
   assert.equal(status.getAttribute('tabindex'), '-1', 'счётчик принимает фокус, но не встаёт в порядок Tab');
 });
+
+test('сортировка по колонке: по умолчанию дата — новые сверху; имя сортирует, фильтр — отдельная кнопка; aria-sort', async () => {
+  const { nextSort, sortVerbatimRows } = await import('../site/js/blocks/verbatim-table.js');
+  assert.deepEqual(nextSort({ key: 'date', direction: 'desc' }, 'date'), { key: 'date', direction: 'asc' }, 'повторный клик — обратно');
+  assert.deepEqual(nextSort({ key: 'date', direction: 'desc' }, 'rating'), { key: 'rating', direction: 'asc' }, 'оценка — единицы первыми');
+  assert.deepEqual(nextSort({ key: 'rating', direction: 'asc' }, 'date'), { key: 'date', direction: 'desc' }, 'дата — новые сверху');
+  const items = [
+    { date: '2026-05-02', rating: 5, segment: 'ММБ', os: 'iOS' },
+    { date: '2026-05-03', rating: 1, segment: 'КИБ', os: null },
+    { date: '2026-05-01', rating: 3, segment: null, os: 'Android' },
+  ];
+  const by = (key, direction, field) => sortVerbatimRows(items, { key, direction }).map((row) => row[field]);
+  assert.deepEqual(by('rating', 'asc', 'rating'), [1, 3, 5]);
+  assert.deepEqual(by('date', 'desc', 'date'), ['2026-05-03', '2026-05-02', '2026-05-01']);
+  assert.deepEqual(by('segment', 'asc', 'segment'), ['КИБ', 'ММБ', null], 'по алфавиту, пустые — в конце');
+  assert.deepEqual(by('os', 'desc', 'os'), ['iOS', 'Android', null], 'пустые — в конце и при убывании');
+
+  const table = render(ABM);
+  const th = (key) => [...table.content.querySelector('.verbatim-table').children[0].children[0].children]
+    .find((cell) => cell.querySelectorAll('.verbatim-head__sort').some((node) => node.dataset.sort === key));
+  assert.equal(th('date').getAttribute('aria-sort'), 'descending', 'по умолчанию — дата, новые сверху');
+  assert.equal(th('rating').getAttribute('aria-sort'), null);
+  const sortButton = (key) => th(key).querySelectorAll('.verbatim-head__sort')[0];
+  try {
+    sortButton('rating').dispatch('click');
+    assert.equal(th('rating').getAttribute('aria-sort'), 'ascending', 'одна активная сортировка');
+    assert.equal(th('date').getAttribute('aria-sort'), null);
+    assert.ok(th('rating').querySelector('.verbatim-head__trigger'), 'фильтр — отдельная кнопка рядом с именем');
+    assert.equal(table.panel('rating').hidden, true, 'клик по имени не открывает фильтр');
+  } finally {
+    sortButton('date').dispatch('click');
+    if (th('date').getAttribute('aria-sort') !== 'descending') sortButton('date').dispatch('click');
+  }
+});
+
+test('фильтры с группами: проблема — под своей ФО, категория — под группой негатива; отдельных фильтров ФО и группы нет', async () => {
+  const { problemGroups } = await import('../site/js/blocks/verbatim-table.js');
+  const rows = [
+    { problemDomains: { 'Не входит': 'Доступ', 'Долго': 'Платежи' } },
+    { problemDomains: { 'Долго': 'Карты', 'Ошибка': null } },
+  ];
+  assert.deepEqual(problemGroups(['Долго', 'Не входит', 'Ошибка'], rows), [
+    { key: 'Доступ', values: ['Не входит'] }, { key: 'Платежи', values: ['Долго'] }, { key: 'Без ФО', values: ['Ошибка'] },
+  ], 'проблема под несколькими ФО — в группе первой; без ФО — последней');
+
+  const table = render(ABM);
+  assert.equal(table.trigger('domain'), undefined, 'фильтр ФО — внутри фильтра проблем');
+  assert.equal(table.trigger('categoryGroup'), undefined, 'фильтр группы негатива — внутри фильтра категорий');
+  assert.ok(table.headers().includes('ФО') && table.headers().includes('ДКО: группа негатива'), 'колонки остаются');
+  assert.ok(table.trigger('problem'), 'фильтр проблем есть');
+});
