@@ -10,7 +10,7 @@ import { EMPTY } from '../shell/block.js';
 import { emptyValue } from '../components/empty-value.js';
 import { element, svgNode } from '../ui/dom.js';
 import { formatCount, formatShare, formatShareFine, monthName, plural } from '../core/format.js';
-import { audienceFor, conversionScope, isWholeMonth, surveyConversion } from '../core/conversion.js';
+import { audienceFor, conversionScope, isWholeMonth, previousMonth, surveyConversion } from '../core/conversion.js';
 import { DELTA_SHAPES, GROWTH, deltaNode } from './metric-card.js';
 
 export const CONVERSION_TITLE = 'Конверсия опроса';
@@ -189,7 +189,8 @@ function stepNode({ key, label, short, count, share, change }, compact) {
     line.append(emptyValue('нет в выгрузке'));
     small.setAttribute('aria-hidden', 'true');
   } else {
-    const delta = change && { ...change, fine: isFine(share) };
+    /* Два знака и у изменения, если доля или само изменение меньше процента: «0,04 п. п.» при доле 1,2 % не станет «0,0» */
+    const delta = change && { ...change, fine: isFine(share) || Math.abs(change.value) < 0.1 };
     line.append(share === null ? emptyValue() : element('span', 'conversion__value', shareText(share)), changeNode(delta, compact));
     small.append(formatCount(count), element('span', 'visually-hidden', ` ${plural(count, UNITS[key] ?? RATINGS)}`));
   }
@@ -207,21 +208,33 @@ export const CONVERSION_STATES = {
   month: 'Конверсия считается за полный месяц',
   filters: 'Конверсия считается для всего канала или одного сегмента — снимите фильтры по триггеру, ОС и другим',
   segments: 'Конверсия считается для всего канала или одного сегмента',
+  cashback: 'Конверсия считается по всем оценкам канала — включите «С кэшбеком»',
   audience: 'Нет данных о MAU и рассылке опроса за месяц',
 };
 
 /** Почему конверсия не считается для среза — ключ `CONVERSION_STATES` — или null, если считается. */
-export function conversionBlocker({ period, rows, state, reference }) {
+export function conversionBlocker({ period, rows, state, audience }) {
   if (!isWholeMonth(period, rows)) return 'month';
-  const scope = conversionScope(state?.filters);
+  const scope = conversionScope(state?.filters, state);
   if (scope.reason) return scope.reason;
-  if (!audienceFor(reference?.audience, { channel: state?.channel, segment: scope.segment, month: period.from.slice(0, 7) })) return 'audience';
+  if (!audienceFor(audience, { channel: state?.channel, segment: scope.segment, month: period.from.slice(0, 7) })) return 'audience';
   return null;
+}
+
+/*
+  База изменения — прошлый календарный месяц со своим срезом и своей строкой `audience`, и только если выгрузка покрывает
+  его целиком: часть сентября против полного сентябрьского MAU показала бы ложный рост
+*/
+function previousMonthBase({ period, rows, select, audience, state }, segment) {
+  const month = previousMonth(period);
+  if (!select || !isWholeMonth(month, rows)) return {};
+  const previousAudience = audienceFor(audience, { channel: state.channel, segment, month: month.from.slice(0, 7) });
+  return previousAudience ? { previous: select({ from: month.from, to: month.to }).rows, previousAudience } : {};
 }
 
 /** `compact` — узкая карточка («Для аналитика»): без ступеней MAU и опроса (их доли — в подписи шапки), дельты без стрелок. */
 export function renderConversion(block, context) {
-  const { slice, previousSlice, period, previousPeriod, state, reference, compact = false } = context;
+  const { slice, period, state, audience: sheet, compact = false } = context;
   block.setTitle?.(CONVERSION_TITLE);
   block.setHead({ note: conversionNote(period) });
   const blocker = conversionBlocker(context);
@@ -229,11 +242,9 @@ export function renderConversion(block, context) {
     block.setState(EMPTY, CONVERSION_STATES[blocker]);
     return;
   }
-  const { segment } = conversionScope(state.filters);
-  const month = (from) => from?.slice(0, 7);
-  const audience = audienceFor(reference.audience, { channel: state.channel, segment, month: month(period.from) });
-  const previousAudience = previousPeriod?.from ? audienceFor(reference.audience, { channel: state.channel, segment, month: month(previousPeriod.from) }) : null;
-  const all = surveyConversion(slice, audience, { previous: previousSlice, previousAudience });
+  const { segment } = conversionScope(state.filters, state);
+  const audience = audienceFor(sheet, { channel: state.channel, segment, month: period.from.slice(0, 7) });
+  const all = surveyConversion(slice, audience, previousMonthBase(context, segment));
   /* Узкая карточка — оценки, 1–3 и «с ОС» от MAU: колонок три */
   const narrow = compact;
   const shown = narrow ? all.filter(({ key }) => !(key in WIDE)) : all;

@@ -45,6 +45,17 @@ const CHANGE = {
   feedback: { kind: 'share', growth: 'good' },
 };
 
+/**
+ * Прошлый календарный месяц полного месяца `period`: база изменения. Не `previousPeriod` — у месяца, выбранного вручную
+ * (`custom`), тот даёт столько же дней перед ним: для октября — 31.08–30.09, а MAU нужен сентябрьский.
+ */
+export function previousMonth(period) {
+  const start = parseIso(period.from);
+  const from = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() - 1, 1));
+  const to = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 0));
+  return { preset: 'custom', from: isoDate(from), to: isoDate(to), complete: true };
+}
+
 /* Фильтры, при которых конверсия от MAU не считается: MAU и рассылка есть только на канал и сегмент */
 const SCOPE_FILTERS_ALLOWED = new Set(['segment']);
 
@@ -53,7 +64,9 @@ const SCOPE_FILTERS_ALLOWED = new Set(['segment']);
  * (весь канал); `{ reason }` — почему не считается: `'filters'` — сужено триггером, ОС и т. п.; `'segments'` — несколько
  * сегментов.
  */
-export function conversionScope(filters = {}) {
+export function conversionScope(filters = {}, { includeCashback = true } = {}) {
+  /* Без кэшбека оценки срезаны, а MAU и рассылка — по всему каналу: доли занизились бы */
+  if (includeCashback === false) return { reason: 'cashback' };
   const narrowed = Object.entries(filters ?? {}).filter(([key, values]) => !SCOPE_FILTERS_ALLOWED.has(key) && values?.length);
   if (narrowed.length) return { reason: 'filters' };
   const segments = filters?.segment ?? [];
@@ -62,7 +75,7 @@ export function conversionScope(filters = {}) {
 }
 
 /**
- * Строка листа `audience` (канал × сегмент × месяц: `mau`, `survey_recipients`) для среза; `segment` null — весь канал.
+ * Строка листа `audience` (канал × сегмент × месяц: `mau`, `surveyed`; контекст блока `audience`, импорт — «Общее») для среза; `segment` null — весь канал.
  * MAU сегментов не складываются: клиент бывает в нескольких — у канала своя строка. Нет строки или MAU — null.
  */
 export function audienceFor(audience, { channel, segment = null, month }) {
@@ -74,7 +87,7 @@ function counted(ratings, audience) {
   const negative = ratings.filter(({ mark }) => mark >= 1 && mark <= NEGATIVE_MAX);
   return {
     mau: audience.mau,
-    sent: Number.isFinite(audience.survey_recipients) ? audience.survey_recipients : null,
+    sent: Number.isFinite(audience.surveyed) ? audience.surveyed : null,
     rated: ratings.length,
     negative: negative.length,
     /* Признак не вычислен (устаревший JSON) — ступени нет, а не «0»; недозвон и отказ от ОС уже false (J-134) */
