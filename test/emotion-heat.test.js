@@ -59,7 +59,7 @@ test('правило 3: «Скрытый негатив» — оценка 4–5
   const byId = Object.fromEntries(detail.map((row) => [row.vocCcode, row]));
   assert.deepEqual(byId.H5.signals, ['Угроза уйти', HIDDEN_NEGATIVE]);
   assert.deepEqual(byId.H4.signals, [HIDDEN_NEGATIVE]);
-  assert.deepEqual(byId.L3.signals, [], 'оценка 3 — не скрытый негатив; false — не признак; «повтор» не показывается — пересматривается');
+  assert.deepEqual(byId.L3.signals, ['Повтор'], 'оценка 3 — не скрытый негатив; false — не признак; повтор — признак');
   assert.deepEqual(byId.C5.signals, [], 'накал 1 — не острая; сарказм не показывается — не проверен');
   assert.deepEqual(byId.P5.signals, [], 'позитив с накалом — не негатив');
   assert.equal(byId.H5.emotionQuote, 'выдуманная цитата');
@@ -254,11 +254,20 @@ test('накал словами — одна константа: 0 «Нет», 1
   assert.equal(INTENSITY_LABELS[SHARP_INTENSITY], 'Выраженный', 'накалённые — с «Выраженного», «Острый» — только 3');
 });
 
-test('«Повтор» не показывается ни тегом, ни фильтром; «Угроза уйти» и «Деньги под угрозой» — да', async () => {
+test('«Повтор» — тег и фильтр, как «Угроза уйти» и «Деньги под угрозой»', async () => {
   const rows = [labelled('Злость', 3, { voc_ccode: 'R1', mark: 1, repeat_issue: true, churn_threat: true, money_at_risk: true })];
   const [row] = buildVerbatimRows(rows, { items: { R1: { client_comment: 'Синтетика R1' } } }, {});
-  assert.deepEqual(row.signals, ['Угроза уйти', 'Деньги под угрозой']);
-  assert.ok(!verbatimFilterOptions([row], 'signals').includes('Повтор'));
+  assert.deepEqual(row.signals, ['Угроза уйти', 'Повтор', 'Деньги под угрозой']);
+  assert.ok(verbatimFilterOptions([row], 'signals').includes('Повтор'));
+});
+
+test('месяц начала разметки — из context.emotions.labelledFrom, без него — по данным среза', async () => {
+  const { emotionsNoteFor } = await import('../site/js/core/verbatim.js');
+  const period = { from: '2026-07-01', to: '2026-10-31' };
+  const rows = [labelled('Злость', 3, { appeal_date: '2026-09-03' })];
+  assert.equal(emotionsNoteFor({ period, rows, emotions: { labelledFrom: '2026-08-01' } }), 'Эмоции размечены с августа');
+  assert.equal(emotionsNoteFor({ period, rows }), 'Эмоции размечены с сентября');
+  assert.equal(emotionsNoteFor({ period: { from: '2026-09-01' }, rows, emotions: { labelledFrom: '2026-08' } }), null);
 });
 
 test('разметка с сентября: подпись блока, когда период шапки раньше; месяцы без разметки не считаются накалом 0', async () => {

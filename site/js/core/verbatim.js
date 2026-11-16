@@ -394,6 +394,14 @@ export function emotionsLabelledSince(rows) {
   return first === null ? null : first.slice(0, 7);
 }
 
+/*
+  Подпись блока, когда период шапки начинается раньше разметки: «Эмоции размечены с сентября»; иначе — null.
+  Месяц начала — `context.emotions.labelledFrom` (первый размеченный месяц канала, импорт); без него — по данным среза
+*/
+export function emotionsNoteFor(context) {
+  const from = context.emotions?.labelledFrom ?? emotionsLabelledSince(context.rows ?? context.slice ?? []);
+  return emotionsSinceNote(context.period, from ? String(from).slice(0, 7) : null);
+}
 /* Подпись блока, когда период шапки начинается раньше разметки: «Эмоции размечены с сентября»; иначе — null */
 export function emotionsSinceNote(period, since) {
   if (!since || !period?.from || period.from.slice(0, 7) >= since) return null;
@@ -676,13 +684,15 @@ function detailRow(row, items, reference) {
 }
 
 /*
-  Признаки отзыва — тегами одной колонки: флаги разметки, надёжные в слепой проверке, — «Угроза уйти» и «Деньги под
-  угрозой»; сарказм не проверен, «повтор» завышен и пересматривается — поля в данных есть, но не показываются.
+  Признаки отзыва — тегами одной колонки: флаги разметки, надёжные в слепой проверке, — «Угроза уйти», «Повтор»
+  (повторяющееся событие — правило пересмотрено) и «Деньги под угрозой»; сарказм не проверен — поле в данных есть,
+  но не показывается.
   «Скрытый негатив» — оценка 4–5 с накалённой жалобой (негативный тон, накал от «Выраженного»): клиент поставил
   высокую оценку, но пишет резко. Фильтр, не метрика
 */
 export const SIGNALS = [
   ['churn_threat', 'Угроза уйти'],
+  ['repeat_issue', 'Повтор'],
   ['money_at_risk', 'Деньги под угрозой'],
 ];
 export const HIDDEN_NEGATIVE = 'Скрытый негатив';
