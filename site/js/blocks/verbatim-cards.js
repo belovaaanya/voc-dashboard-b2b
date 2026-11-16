@@ -139,7 +139,7 @@ const SHARE_TITLE = 'Доля значения в потерях (5 − оцен
 
 /* ПД-159: накал — по тону эмоции (точная эмоция путается), только в «Для аналитика»: разметка не проверена вручную */
 const NEGATIVE_LIST = NEGATIVE_EMOTIONS.map((emotion) => emotion.toLowerCase()).join(', ');
-const HEAT_RULE = `Острая жалоба — негативный тон (${NEGATIVE_LIST}) с накалом от ${SHARP_INTENSITY} из 3. Доля — от размеченных комментариев проблемы, при ${HEAT_MIN_NEGATIVE} и больше комментариях с негативным тоном; при меньшем — число острых. Без размеченных комментариев — нет данных. Тон и накал — автоматическая разметка`;
+const HEAT_RULE = `Острая жалоба — негативный тон (${NEGATIVE_LIST}) с накалом от ${SHARP_INTENSITY} из 3. Доля — от размеченных комментариев проблемы, при ${HEAT_MIN_NEGATIVE} и больше комментариях с негативным тоном; при меньшем — «N из M»: острые из размеченных комментариев. Без размеченных комментариев — нет данных. Тон и накал — автоматическая разметка`;
 const HEAT_TITLE = `Сначала накалённые: по доле острых жалоб. ${HEAT_RULE}. Проблемы, где комментариев с негативным тоном меньше ${HEAT_MIN_NEGATIVE}, — в конце`;
 
 const DAMAGE_TITLE = 'На сколько VOC был бы выше без этих жалоб, в пунктах VOC: доля негатива × (5 − VOC)';
@@ -278,7 +278,7 @@ const pointsCaption = (share, base) => {
 /* J-128: пустое значение — серым прочерком, а не цветом числа */
 /* Пустое значение — общий прочерк emptyValue (аудит 13.11): один вид на всех страницах */
 /*
-  ПД-159: накал проблемы — доля острых жалоб; при малом числе негатива — «N из M» острых без доли, у похвалы и без
+  ПД-159: накал проблемы — доля острых жалоб; при малом числе негатива — «N из M» (острые из размеченных) без доли, у похвалы и без
   разметки — прочерк «нет данных». Средний накал и база — в подсказке
 */
 function heatCellOf(item) {
@@ -288,13 +288,14 @@ function heatCellOf(item) {
     cell.title = item.positive ? 'Накал считается только у жалоб' : 'Нет размеченных комментариев: накала нет данных';
     return cell;
   }
-  const text = heat.share === null ? `${formatCount(heat.sharp)} из ${formatCount(heat.negative)}` : formatShare(heat.share);
+  /* «N из M» — та же база, что у доли: острые из размеченных комментариев, а не из негатива (иначе «4 из 4» читалось бы как 100 %) */
+  const text = heat.share === null ? `${formatCount(heat.sharp)} из ${formatCount(heat.labelled)}` : formatShare(heat.share);
   const cell = valueCell(text, `problem-table__count problem-table__heat${heat.share === null ? ' problem-table__heat--few' : ''}`);
   const average = heat.averageIntensity === null ? '' : `средний накал негатива ${formatNumber(heat.averageIntensity, 1)} из 3`;
   cell.title = [
     `Острых жалоб: ${formatCount(heat.sharp)}. Размечено комментариев: ${formatCount(heat.labelled)}, с негативным тоном: ${formatCount(heat.negative)}`,
     average,
-    heat.share === null ? `комментариев с негативным тоном меньше ${HEAT_MIN_NEGATIVE} — доля не считается` : '',
+    heat.share === null ? `комментариев с негативным тоном меньше ${HEAT_MIN_NEGATIVE} — доля не считается, показано «острые из размеченных комментариев»` : '',
   ].filter(Boolean).join('; ');
   return cell;
 }

@@ -75,6 +75,14 @@ test('правило 4: доля острых — от 5 комментарие�
   assert.equal(few.negative, 4);
   assert.equal(few.sharp, 3);
   assert.equal(few.share, null, 'четыре негативных — доли нет');
+  /* Ревью: 20 размеченных, 4 острых, все негативные — без доли, но база «N из M» та же, что у доли */
+  const review = heatOf([...Array.from({ length: 4 }, () => labelled('Злость', 3)), ...Array.from({ length: 16 }, () => labelled('Нет', 0))]);
+  assert.equal(review.share, null);
+  assert.equal(review.sharp, 4);
+  assert.equal(review.labelled, 20, 'M — размеченные комментарии');
+  /* Пятый негативный не меняет базу: доля 5 / 21, а не скачок от «4 из 4» */
+  const fifth = heatOf([...Array.from({ length: 5 }, () => labelled('Злость', 3)), ...Array.from({ length: 16 }, () => labelled('Нет', 0))]);
+  assert.equal(fifth.share, (5 / 21) * 100);
   const enough = heatOf(Array.from({ length: 5 }, (_, index) => labelled('Злость', index < 2 ? 3 : 1)));
   assert.equal(enough.share, 40);
 });
@@ -105,6 +113,8 @@ test('«Топ проблем» в «Для аналитика»: колонка
     ...make('Частая', 8, 'Усталость', 1), ...make('Частая-острые', 2, 'Злость', 3).map((row) => ({ ...row, problem: 'Частая' })),
     ...make('Острая', 6, 'Злость', 3),
     ...make('Мало', 3, 'Злость', 3),
+    /* Пример ревью: 20 размеченных, 4 острых, все негативные — «4 из 20», а не «4 из 4» */
+    ...make('Ревью', 4, 'Злость', 3), ...make('Ревью-спокойные', 16, 'Нет', 0).map((row) => ({ ...row, problem: 'Ревью' })),
   ];
   const verbatim = { items: Object.fromEntries(current.map(({ voc_ccode: id }) => [id, { client_comment: `Синтетика ${id}` }])) };
   const context = (analyst) => ({
@@ -122,15 +132,17 @@ test('«Топ проблем» в «Для аналитика»: колонка
   const names = () => block.element.querySelectorAll('.problem-table__name').map(readableText);
   const heads = () => block.element.querySelectorAll('.problem-table__head').map(readableText);
   assert.ok(heads().includes('Накал'), 'колонка накала в «Для аналитика»');
-  assert.deepEqual(names(), ['Частая', 'Острая', 'Мало'], 'по умолчанию — по числу жалоб');
+  assert.deepEqual(names(), ['Ревью', 'Частая', 'Острая', 'Мало'], 'по умолчанию — по числу жалоб');
   const heat = () => block.element.querySelectorAll('.problem-table__heat').map(readableText);
-  assert.match(heat()[0], /^20,0\s%$/, '2 острых из 10');
-  assert.match(heat()[1], /^100,0\s%$/);
-  assert.equal(heat()[2], '3 из 3', 'негатива меньше 5 — число острых без доли');
+  assert.equal(heat()[0], '4 из 20', 'M — размеченные комментарии, как у доли');
+  assert.match(block.element.querySelectorAll('.problem-table__heat')[0].title, /острые из размеченных комментариев/, 'подсказка называет M');
+  assert.match(heat()[1], /^20,0\s%$/, '2 острых из 10');
+  assert.match(heat()[2], /^100,0\s%$/);
+  assert.equal(heat()[3], '3 из 3', 'негатива меньше 5 — острые из размеченных без доли');
   const tab = (label) => block.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
   try {
     tab(HEAT_ORDER).dispatch('click');
-    assert.deepEqual(names(), ['Острая', 'Частая', 'Мало'], 'сначала накалённые; малый негатив — в конце');
+    assert.deepEqual(names(), ['Острая', 'Частая', 'Ревью', 'Мало'], 'сначала накалённые; малый негатив — в конце, по числу острых');
   } finally {
     tab('Частые').dispatch('click');
   }
