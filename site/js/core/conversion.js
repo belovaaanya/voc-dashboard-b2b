@@ -56,6 +56,24 @@ export function previousMonth(period) {
   return { preset: 'custom', from: isoDate(from), to: isoDate(to), complete: true };
 }
 
+/**
+ * Месяц конверсии (J-331, по встречам): выбран полный месяц — он; иначе — последний полный месяц, который кончается не
+ * позже конца периода и целиком покрыт выгрузкой (незаконченный ноябрь → октябрь). `{ month, shifted }`; полного месяца
+ * в выгрузке нет — null.
+ */
+export function conversionMonth(period, rows = null) {
+  if (!period?.from || !period?.to) return null;
+  if (isWholeMonth(period, rows)) return { month: period, shifted: false };
+  const end = parseIso(period.to);
+  for (let back = 0; back <= 1; back += 1) {
+    const from = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - back, 1));
+    const to = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - back + 1, 0));
+    const month = { preset: 'custom', from: isoDate(from), to: isoDate(to), complete: true };
+    if (month.to <= period.to && isWholeMonth(month, rows)) return { month, shifted: true };
+  }
+  return null;
+}
+
 /* Фильтры, при которых конверсия от MAU не считается: MAU и рассылка есть только на канал и сегмент */
 const SCOPE_FILTERS_ALLOWED = new Set(['segment']);
 
