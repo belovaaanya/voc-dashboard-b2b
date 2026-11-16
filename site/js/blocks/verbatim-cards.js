@@ -24,7 +24,7 @@ import { earliestDate } from '../core/dates.js';
 import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
 import { callStats } from '../core/call-stats.js';
 import { svgNode } from '../ui/dom.js';
-import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, emotionTone, heatOf, heatZones, inHeatZone, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
+import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_HINTS, INTENSITY_LABELS, emotionTone, emotionsLabelledSince, emotionsSinceNote, heatOf, heatZones, inHeatZone, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -141,8 +141,8 @@ const SHARE_TITLE = 'Доля значения в потерях (5 − оцен
 
 /* J-348: накал — по тону эмоции (точная эмоция путается), только в «Для аналитика»: разметка не проверена вручную */
 const NEGATIVE_LIST = NEGATIVE_EMOTIONS.map((emotion) => emotion.toLowerCase()).join(', ');
-const HEAT_RULE = `Острая жалоба — негативный тон (${NEGATIVE_LIST}) с накалом от ${SHARP_INTENSITY} из 3. Доля — от размеченных комментариев проблемы, при ${HEAT_MIN_NEGATIVE} и больше комментариях с негативным тоном; при меньшем — «N из M»: острые из размеченных комментариев. Без размеченных комментариев — нет данных. Тон и накал — автоматическая разметка`;
-const HEAT_TITLE = `Сначала накалённые: по доле острых жалоб. ${HEAT_RULE}. Проблемы, где комментариев с негативным тоном меньше ${HEAT_MIN_NEGATIVE}, — в конце`;
+const HEAT_RULE = `Накалённая жалоба — негативный тон (${NEGATIVE_LIST}) с накалом ${quoted(INTENSITY_LABELS[SHARP_INTENSITY])} или ${quoted(INTENSITY_LABELS[3])}. Доля — от размеченных комментариев проблемы, при ${HEAT_MIN_NEGATIVE} и больше комментариях с негативным тоном; при меньшем — «N из M»: накалённые из размеченных комментариев. Без размеченных комментариев — нет данных. Тон и накал — автоматическая разметка`;
+const HEAT_TITLE = `Сначала накалённые: по доле накалённых жалоб. ${HEAT_RULE}. Проблемы, где комментариев с негативным тоном меньше ${HEAT_MIN_NEGATIVE}, — в конце`;
 
 const DAMAGE_TITLE = 'На сколько VOC был бы выше без этих жалоб, в пунктах VOC: доля негатива × (5 − VOC)';
 const DYNAMICS = {
@@ -178,7 +178,7 @@ function dynamicsTabs(block, context) {
   Проблематики / ФО», у ДКО — «Категории / Группы»; поведение то же
 */
 export const ORDER_LABEL = 'Сначала частые:';
-/* J-348: в «Для аналитика» — ещё «Накалённые» (по доле острых жалоб); подпись слева тогда общая — «Сначала:» */
+/* J-348: в «Для аналитика» — ещё «Накалённые» (по доле накалённых жалоб); подпись слева тогда общая — «Сначала:» */
 export const ORDER_LABEL_ANALYST = 'Сначала:';
 export const HEAT_ORDER = 'Накалённые';
 const ORDER_OPTIONS = { domainProblem: ['Проблематики', 'ФО'], categoryPair: ['Категории', 'Группы'] };
@@ -280,7 +280,7 @@ const pointsCaption = (share, base) => {
 /* J-128: пустое значение — серым прочерком, а не цветом числа */
 /* Пустое значение — общий прочерк emptyValue (аудит 13.11): один вид на всех страницах */
 /*
-  J-348: накал проблемы — доля острых жалоб; при малом числе негатива — «N из M» (острые из размеченных) без доли, у похвалы и без
+  J-348: накал проблемы — доля накалённых жалоб; при малом числе негатива — «N из M» (накалённые из размеченных) без доли, у похвалы и без
   разметки — прочерк «нет данных». Средний накал и база — в подсказке
 */
 function heatCellOf(item) {
@@ -290,14 +290,14 @@ function heatCellOf(item) {
     cell.title = item.positive ? 'Накал считается только у жалоб' : 'Нет размеченных комментариев: накала нет данных';
     return cell;
   }
-  /* «N из M» — та же база, что у доли: острые из размеченных комментариев, а не из негатива (иначе «4 из 4» читалось бы как 100 %) */
+  /* «N из M» — та же база, что у доли: накалённые из размеченных комментариев, а не из негатива (иначе «4 из 4» читалось бы как 100 %) */
   const text = heat.share === null ? `${formatCount(heat.sharp)} из ${formatCount(heat.labelled)}` : formatShare(heat.share);
   const cell = valueCell(text, `problem-table__count problem-table__heat${heat.share === null ? ' problem-table__heat--few' : ''}`);
   const average = heat.averageIntensity === null ? '' : `средний накал негатива ${formatNumber(heat.averageIntensity, 1)} из 3`;
   cell.title = [
-    `Острых жалоб: ${formatCount(heat.sharp)}. Размечено комментариев: ${formatCount(heat.labelled)}, с негативным тоном: ${formatCount(heat.negative)}`,
+    `Накалённых жалоб: ${formatCount(heat.sharp)}. Размечено комментариев: ${formatCount(heat.labelled)}, с негативным тоном: ${formatCount(heat.negative)}`,
     average,
-    heat.share === null ? `комментариев с негативным тоном меньше ${HEAT_MIN_NEGATIVE} — доля не считается, показано «острые из размеченных комментариев»` : '',
+    heat.share === null ? `комментариев с негативным тоном меньше ${HEAT_MIN_NEGATIVE} — доля не считается, показано «накалённые из размеченных комментариев»` : '',
   ].filter(Boolean).join('; ');
   return cell;
 }
@@ -692,7 +692,7 @@ function tableHead(context, columns) {
       mark.title = beta.title;
       damageHead.append(' ', mark);
     }
-    row.append(damageHead, th('Накал', `Доля острых жалоб. ${HEAT_RULE}${zoneBase ? '. При выбранном накале или тоне — острые жалобы выбора от всех размеченных комментариев проблемы' : ''}`));
+    row.append(damageHead, th('Накал', `Доля накалённых: выраженный и острый. ${HEAT_RULE}${columns.labelledSince ? `. ${columns.labelledSince}` : ''}${zoneBase ? '. При выбранном накале или тоне — накалённые жалобы выбора от всех размеченных комментариев проблемы' : ''}`));
   }
   for (const code of columns.segments) row.append(th(code, context.label('segment', code)));
   if (columns.os) {
@@ -827,7 +827,7 @@ const TONE_ORDER = ['negative', 'neutral', 'positive'];
 export const pickMatch = (pick) => (pick.zone !== undefined
   ? (row) => inHeatZone(row, pick.zone)
   : (row) => emotionTone(row.emotion ?? null) === pick.tone);
-export const pickName = (pick) => (pick.zone !== undefined ? `накал ${pick.zone}` : `тон ${quoted(TONE_NAMES[pick.tone])}`);
+export const pickName = (pick) => (pick.zone !== undefined ? `накал ${quoted(INTENSITY_LABELS[pick.zone])}` : `тон ${quoted(TONE_NAMES[pick.tone])}`);
 const samePick = (left, right) => Boolean(left && right && left.zone === right.zone && left.tone === right.tone);
 
 function summaryTile(name, title, hint) {
@@ -864,20 +864,21 @@ function pickButton(block, context, state, pick, className, label) {
   return button;
 }
 
-/* «Накал»: доля острых (накал ≥ 2) среди размеченных комментариев жалоб и столбики накала 0–3 негативного тона */
+/* «Накал»: доля накалённых (выраженный и острый) среди размеченных комментариев жалоб и столбики накала негативного тона словами; «Нет» не показывается */
 function heatTile(block, context, state, rows) {
-  const node = summaryTile('heat', 'Накал', `Доля острых жалоб: ${HEAT_RULE}. Столбики — жалобы с негативным тоном по накалу от 0 до 3; нажатие сужает топ и ленту`);
+  const node = summaryTile('heat', 'Накал', `Доля накалённых: выраженный и острый. ${HEAT_RULE}. Столбики — жалобы с негативным тоном по накалу: ${INTENSITY_LABELS.slice(1).map((label) => label.toLowerCase()).join(', ')}; нажатие сужает топ и ленту`);
   const heat = heatOf(rows);
   const { zones } = heatZones(rows);
   if (!heat) return tileEmpty(node, 'Эмоции не размечены');
-  tileValue(node, heat.share === null ? `${formatCount(heat.sharp)} из ${formatCount(heat.labelled)}` : formatShare(heat.share), 'острых, накал ≥ 2');
+  tileValue(node, heat.share === null ? `${formatCount(heat.sharp)} из ${formatCount(heat.labelled)}` : formatShare(heat.share), 'накалённых');
   const bars = element('div', 'problem-tile__bars');
-  const max = Math.max(1, ...zones.map(({ count }) => count));
-  for (const { zone, count } of zones) {
-    const button = pickButton(block, context, state, { zone }, 'problem-tile__bar', `Накал ${zone}: ${complaints(count)}`);
+  const shown = zones.filter(({ zone }) => zone > 0);
+  const max = Math.max(1, ...shown.map(({ count }) => count));
+  for (const { zone, count } of shown) {
+    const button = pickButton(block, context, state, { zone }, 'problem-tile__bar', `${INTENSITY_LABELS[zone]} накал (${INTENSITY_HINTS[zone]}): ${complaints(count)}`);
     button.disabled = !count;
     button.style.setProperty('--bar-level', String(Math.round((count / max) * 100) / 100));
-    button.append(element('span', 'problem-tile__bar-fill'), element('span', 'problem-tile__bar-label', String(zone)));
+    button.append(element('span', 'problem-tile__bar-fill'), element('span', 'problem-tile__bar-label', INTENSITY_LABELS[zone]));
     bars.append(button);
   }
   node.append(bars);
@@ -958,7 +959,12 @@ function emotionTile(block, context, state, rows) {
 function summaryTiles(block, context, state, { complaintRows, cardRows, current }) {
   const tiles = element('div', 'problem-tiles');
   tiles.append(heatTile(block, context, state, complaintRows), callTile(context, current), emotionTile(block, context, state, cardRows));
-  return tiles;
+  /* Период шапки раньше разметки — подпись под рядом: месяцы без разметки не считаются накалом «Нет» */
+  const since = emotionsSinceNote(context.period, context.emotionsSince ?? emotionsLabelledSince(context.rows ?? context.slice));
+  if (!since) return tiles;
+  const wrap = element('div', 'problem-tiles-wrap');
+  wrap.append(tiles, element('p', 'problem-tiles__since', since));
+  return wrap;
 }
 
 function unavailable(title, detail) {
@@ -992,7 +998,7 @@ function problemOrder(cards, analyst) {
   if (selectedCut === 'categoryPair' && analyst) complaintCards.sort((left, right) => rankDamage(right) - rankDamage(left) || right.count - left.count);
   const praise = cards.filter((item) => item.positive);
   /* Похвала — после жалоб: без списка групп слева иначе её не найти */
-  /* J-348: «Накалённые» — по доле острых; без доли (мало негатива или нет разметки) — в конце, там по числу острых и жалоб */
+  /* J-348: «Накалённые» — по доле накалённых; без доли (мало негатива или нет разметки) — в конце, там по числу накалённых и жалоб */
   const heatRank = (item) => item.heat?.share ?? -1;
   const byHeat = (left, right) => heatRank(right) - heatRank(left) || (right.heat?.sharp ?? -1) - (left.heat?.sharp ?? -1) || right.count - left.count;
   const ordered = () => {
@@ -1005,6 +1011,8 @@ function problemOrder(cards, analyst) {
 
 function problemColumns(context, { cards, complaintCards, buckets, previous, compared, base }) {
   const columns = {
+    /* Период шапки раньше разметки эмоций — подпись в подсказке «Накала»; месяц начала отдаёт контекст, иначе — по данным */
+    labelledSince: emotionsSinceNote(context.period, context.emotionsSince ?? emotionsLabelledSince(context.rows ?? context.slice)),
     analyst: Boolean(context.analyst),
     metric: shownDynamics(context),
     segments: context.analyst ? segmentColumns(cards) : [],

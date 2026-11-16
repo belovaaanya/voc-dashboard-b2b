@@ -860,7 +860,7 @@
 /* «Накал»: столбики 0–3 высотой по числу */
 .problem-tile__bars {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-1);
   align-items: end;
   height: calc(var(--space-10) + var(--space-4));
@@ -886,6 +886,23 @@
   min-height: var(--hairline);
   border-radius: var(--radius-tag);
   background: var(--tile-fill);
+}
+
+.problem-tiles-wrap {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.problem-tiles__since {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
+}
+
+.problem-tiles__since,
+.problem-tile__bars {
+  min-width: 0;
 }
 
 .problem-tile__bar[aria-pressed='true'] .problem-tile__bar-fill {
