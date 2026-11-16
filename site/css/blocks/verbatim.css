@@ -859,6 +859,13 @@
   color: var(--color-text-strong);
 }
 
+.heat-zones__since {
+  flex: 0 0 auto;
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
+}
+
 .heat-zones__label {
   color: var(--color-text-tertiary);
 }

@@ -59,15 +59,15 @@ test('правило 3: «Скрытый негатив» — оценка 4–5
   const byId = Object.fromEntries(detail.map((row) => [row.vocCcode, row]));
   assert.deepEqual(byId.H5.signals, ['Угроза уйти', HIDDEN_NEGATIVE]);
   assert.deepEqual(byId.H4.signals, [HIDDEN_NEGATIVE]);
-  assert.deepEqual(byId.L3.signals, ['Повтор'], 'оценка 3 — не скрытый негатив; false — не признак');
+  assert.deepEqual(byId.L3.signals, [], 'оценка 3 — не скрытый негатив; false — не признак; «повтор» не показывается — пересматривается');
   assert.deepEqual(byId.C5.signals, [], 'накал 1 — не острая; сарказм не показывается — не проверен');
   assert.deepEqual(byId.P5.signals, [], 'позитив с накалом — не негатив');
   assert.equal(byId.H5.emotionQuote, 'выдуманная цитата');
   const ids = (list) => list.map(({ vocCcode }) => vocCcode).sort();
   assert.deepEqual(ids(filterVerbatimRows(detail, { signals: [HIDDEN_NEGATIVE] })), ['H4', 'H5']);
-  assert.deepEqual(ids(filterVerbatimRows(detail, { emotion: ['Злость'], intensity: ['3'] })), ['H4', 'L3'], 'эмоция и накал — «и»');
-  assert.deepEqual(ids(filterVerbatimRows(detail, { emotion: ['Злость'], intensity: ['3'], signals: [HIDDEN_NEGATIVE] })), ['H4'], 'три фильтра');
-  assert.deepEqual(verbatimFilterOptions(detail, 'intensity'), ['1', '2', '3']);
+  assert.deepEqual(ids(filterVerbatimRows(detail, { emotion: ['Злость'], intensity: ['Острый'] })), ['H4', 'L3'], 'эмоция и накал — «и»');
+  assert.deepEqual(ids(filterVerbatimRows(detail, { emotion: ['Злость'], intensity: ['Острый'], signals: [HIDDEN_NEGATIVE] })), ['H4'], 'три фильтра');
+  assert.deepEqual(verbatimFilterOptions(detail, 'intensity'), ['Выраженный', 'Острый', 'Слабый'], 'накал в фильтре — словами');
 });
 
 test('правило 4: доля острых — от 5 комментариев с негативным тоном; при меньшем — число острых без доли', () => {
@@ -135,7 +135,7 @@ test('«Топ проблем» в «Для аналитика»: колонка
   assert.deepEqual(names(), ['Ревью', 'Частая', 'Острая', 'Мало'], 'по умолчанию — по числу жалоб');
   const heat = () => block.element.querySelectorAll('.problem-table__heat').map(readableText);
   assert.equal(heat()[0], '4 из 20', 'M — размеченные комментарии, как у доли');
-  assert.match(block.element.querySelectorAll('.problem-table__heat')[0].title, /острые из размеченных комментариев/, 'подсказка называет M');
+  assert.match(block.element.querySelectorAll('.problem-table__heat')[0].title, /накалённые из размеченных комментариев/, 'подсказка называет M');
   assert.match(heat()[1], /^20,0\s%$/, '2 острых из 10');
   assert.match(heat()[2], /^100,0\s%$/);
   assert.equal(heat()[3], '3 из 3', 'негатива меньше 5 — острые из размеченных без доли');
@@ -221,6 +221,8 @@ test('J-348 полоса над таблицей «Для аналитика»: 
   const names = () => block.element.querySelectorAll('.problem-table__name').map(readableText);
   assert.deepEqual(zones().map((node) => [node.dataset.zone, readableText(node.querySelector('.heat-zones__count'))]), [['1', '5'], ['3', '3']], 'пустые зоны не рисуются');
   assert.equal(zones()[1].style.getPropertyValue('--zone-count'), '3', 'ширина — по числу жалоб');
+  assert.deepEqual(zones().map((node) => readableText(node.querySelector('.heat-zones__label'))), ['Слабый', 'Острый'], 'накал словами');
+  assert.match(zones()[1].title, /угроза уйти, деньги под угрозой, ругань/, 'расшифровка — в подсказке');
   assert.deepEqual(names(), ['Частая', 'Острая']);
   const zone = (value) => zones().find((node) => node.dataset.zone === value);
   try {
@@ -240,4 +242,32 @@ test('J-348 полоса над таблицей «Для аналитика»: 
   const main = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(main, context(false));
   assert.equal(main.element.querySelector('.heat-zones'), null, 'на главной полосы нет');
+});
+
+test('накал словами — одна константа: 0 «Нет», 1 «Слабый», 2 «Выраженный», 3 «Острый»; накалённые — от «Выраженного»', async () => {
+  const { INTENSITY_LABELS, INTENSITY_HINTS, intensityLabel, SHARP_INTENSITY } = await import('../site/js/core/verbatim.js');
+  assert.deepEqual(INTENSITY_LABELS, ['Нет', 'Слабый', 'Выраженный', 'Острый']);
+  assert.equal(INTENSITY_HINTS.length, 4);
+  assert.match(INTENSITY_HINTS[3], /угроза уйти, деньги под угрозой, ругань/);
+  assert.equal(intensityLabel(2), 'Выраженный');
+  assert.equal(intensityLabel(null), null);
+  assert.equal(INTENSITY_LABELS[SHARP_INTENSITY], 'Выраженный', 'накалённые — с «Выраженного», «Острый» — только 3');
+});
+
+test('«Повтор» не показывается ни тегом, ни фильтром; «Угроза уйти» и «Деньги под угрозой» — да', async () => {
+  const rows = [labelled('Злость', 3, { voc_ccode: 'R1', mark: 1, repeat_issue: true, churn_threat: true, money_at_risk: true })];
+  const [row] = buildVerbatimRows(rows, { items: { R1: { client_comment: 'Синтетика R1' } } }, {});
+  assert.deepEqual(row.signals, ['Угроза уйти', 'Деньги под угрозой']);
+  assert.ok(!verbatimFilterOptions([row], 'signals').includes('Повтор'));
+});
+
+test('разметка с сентября: подпись блока, когда период шапки раньше; месяцы без разметки не считаются накалом 0', async () => {
+  const { emotionsLabelledSince, emotionsSinceNote, heatOf: heat } = await import('../site/js/core/verbatim.js');
+  const rows = [rating({ appeal_date: '2026-07-10' }), rating({ appeal_date: '2026-08-02' }),
+    labelled('Злость', 3, { appeal_date: '2026-09-03' }), labelled('Нет', 0, { appeal_date: '2026-10-01' })];
+  assert.equal(emotionsLabelledSince(rows), '2026-09');
+  assert.equal(emotionsSinceNote({ from: '2026-07-01', to: '2026-10-31' }, '2026-09'), 'Эмоции размечены с сентября');
+  assert.equal(emotionsSinceNote({ from: '2026-09-01', to: '2026-10-31' }, '2026-09'), null, 'период внутри разметки — без подписи');
+  assert.equal(emotionsSinceNote({ from: '2026-07-01', to: '2026-10-31' }, null), null);
+  assert.equal(heat(rows).labelled, 2, 'июль и август без разметки — не в базе, а не накал 0');
 });
