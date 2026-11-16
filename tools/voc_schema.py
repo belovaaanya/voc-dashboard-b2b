@@ -463,6 +463,10 @@ def emotion_values(cells: dict, client_comment: str | None) -> dict:
     empty = {name: None for name in EMOTION_FIELDS}
     if not any(cells.get(name) is not None for name in EMOTION_FIELDS):
         return {**empty, "emotion_invalid": False, "emotion_unknown": False}
+    # J-?: без класса и накала оценка не размечена (месяц без разметки) — всё «нет данных», даже если в флагах 0:
+    # иначе неразмеченный месяц читался бы как «накал 0, угроз ухода нет»
+    if as_text(cells.get("emotion")) is None and as_text(cells.get("emotion_intensity")) is None:
+        return {**empty, "emotion_invalid": False, "emotion_unknown": False}
     invalid = False
     emotion_text = as_text(cells.get("emotion"))
     emotion = _EMOTIONS_FOLDED.get(emotion_text.casefold()) if emotion_text else None

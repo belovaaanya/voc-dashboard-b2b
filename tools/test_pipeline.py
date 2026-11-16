@@ -811,6 +811,15 @@ def section_converter(sample: Path, workspace: Path, run: Run) -> None:
         "reference несёт раскатки: канал, дата, пользователи, фича; пустой канал — null (R-39)",
         str(reference.get("rollouts"))[:300],
     )
+    # J-?: синтетика размечена по эмоциям только за май — апрель без разметки: null, не накал 0
+    unlabelled = [row for row in ratings if row["appeal_date"] < "2026-05-01"]
+    run.expect(
+        reference.get("emotions", {}).get("labelled_from") == {channel: "2026-05" for channel in reference["channels"]}
+        and unlabelled and not any("emotion" in row or "emotion_intensity" in row for row in unlabelled)
+        and any(row.get("emotion_intensity") == 0 for row in ratings),
+        "месяц без разметки — null (ключа нет), не накал 0; reference.emotions.labelled_from — первый размеченный месяц канала",
+        str(reference.get("emotions"))[:200],
+    )
     run.expect(
         reference["incidents"]
         and all(set(row) == {"channel", "date", "effect", "description"} for row in reference["incidents"])

@@ -323,6 +323,14 @@ class ImportTest(unittest.TestCase):
         self.assertNotIn("emotion_intensity", rows["VOC-1"])
         self.assertEqual(rows["VOC-2"]["emotion_intensity"], 0, "positive control: с комментарием 0 сохраняется")
 
+    def test_unlabelled_row_is_no_data_even_with_zero_flags(self):
+        """J-?: месяц без разметки — null, не накал 0: без класса и накала флаги «0» данными не считаются."""
+        extract = self.emotion_extract(("VOC-1", "Текст", [None, None, 0, 0, 0, 0, None]),
+                                       ("VOC-2", "Текст", ["Тревога", 1, 0, 0, 0, 0, None]))
+        rows = {fact["voc_ccode"]: fact for fact in converter.build_ratings(extract)}
+        self.assertFalse(any(key in rows["VOC-1"] for key in self.EMOTION_HEADERS), "неразмеченная строка — нет ключей")
+        self.assertEqual(rows["VOC-2"]["churn_threat"], False, "positive control: у размеченной 0 — данные")
+
     def test_odd_intensity_and_flags_warn_and_are_not_used(self):
         extract = self.emotion_extract(("VOC-1", "Текст", ["Тревога", 7, "может быть", 1, 0, 0, None]))
         fact = converter.build_ratings(extract)[0]
