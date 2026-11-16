@@ -147,6 +147,22 @@ test('mobile segment SHOULD show marks 5…1 when ratings are below the «Мал
   assert.equal(web.segments.find(({ code }) => code === 'КИБ').spread, null, 'только мобильный канал');
 });
 
+test('role problems SHOULD NOT count praise («Позитив») put on marks 1–4 as complaints', () => {
+  const at = (date, mark, extra) => fact(date, mark, { role: 'Предприниматель', ...extra });
+  const praise = { domain: 'НИБ в целом', problem_type: ' Позитив ', problem: 'Всё нравится' };
+  const slow = { domain: 'НИБ в целом', problem_type: 'тех.проблема', problem: 'Медленно работает' };
+  const rows = [
+    at('2026-04-10', 3, { ...praise }),
+    at('2026-05-10', 3, { ...praise }),
+    at('2026-05-11', 2, { ...praise }),
+    at('2026-05-12', 4, { ...slow }),
+    at('2026-05-13', 1, { ...praise, annotations: [praise, slow] }),
+  ];
+  const [owner] = buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ' }).roles;
+  assert.deepEqual(owner.problems.map(({ name, count }) => ({ name, count })), [{ name: 'Медленно работает', count: 2 }],
+    'похвала не жалоба ни отдельной оценкой, ни второй меткой');
+});
+
 test('J-162 roles SHOULD be the four customer roles in order and list the top-3 problems of complaints', () => {
   const at = (date, mark, role, extra = {}) => fact(date, mark, { role, ...extra });
   const rows = [
