@@ -193,3 +193,20 @@ test('J-69 ревью: ореол подписи — цвет поверхнос
   assert.match(read('site/css/blocks/dynamics.css'), /\.chart-point-label \{[^}]*stroke: var\(--label-halo-color\);/);
   assert.match(read('site/css/components/heat-cell.css'), /\.heatmap-cell--good:focus-visible \{\s*outline-color: var\(--color-positive-ink\);/);
 });
+
+/*
+  Редизайн 16.11 (решение пользователя): дельта VOC карточек метрик и бейдж отклонения светлой темы — цвета макета, светлее
+  ink, поэтому ниже AA для мелкого текста. Компенсация — текст не меньше 14 px SemiBold. Исключение только для этих двух
+  элементов: остальной текст тона — ink (тесты выше)
+*/
+test('редизайн: дельта карточек и бейдж отклонения — цвета макета, текст не меньше 14 px SemiBold (исключение из AA)', () => {
+  assert.equal(value(LIGHT_MODE, '--color-delta-positive'), '#45CE65');
+  assert.equal(value(LIGHT_MODE, '--color-delta-negative'), '#F15D8F');
+  assert.equal(value(LIGHT_MODE, '--badge-heat-ink'), '#FFFFFF');
+  assert.ok(Number(value(DARK, '--weight-strong')) >= 600, 'SemiBold — общий --weight-strong');
+  assert.match(value(DARK, '--type-text-bold'), /^var\(--weight-strong\) 14px/, 'дельта — общая роль 14 px SemiBold');
+  assert.match(value(LIGHT_MODE, '--type-badge-heat'), /^var\(--weight-strong\) 14px/, 'плашка светлой темы — 14 px SemiBold');
+  assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-delta-positive')), [255, 255, 255]) < 4.5, 'исключение настоящее: зелёный макета ниже AA');
+  const indicators = read('site/css/components/indicators.css');
+  assert.match(indicators, /\.delta--strong \{\s*font: var\(--type-text-bold\);/, 'цвета макета — только вместе с 14 px SemiBold');
+});

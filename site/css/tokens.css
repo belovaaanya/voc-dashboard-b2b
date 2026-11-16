@@ -410,6 +410,18 @@
   --tone-rim: 40%;
   --tone-ring-end: 8%;
   --tone-glow: 40%;
+  /* Край бейджа отклонения плана — по макету редизайна (5362:3962): 0 → 20 % → 80 % тона */
+  --badge-heat-edge: 80%;
+  /* Заливка бейджа отклонения от центра к краю (макет 5362:3962): тёмная — пустая середина, свечение у края */
+  --badge-heat-center: 0%;
+  --badge-heat-mid: 20%;
+  /* Текст бейджа отклонения: тёмная — как у бейджа; без своего цвета (`--badge-heat-ink` не задан) — цвет тона */
+  --badge-heat-ink: initial;
+  --type-badge-heat: var(--weight-accent) 12px/1.4 var(--font-sans);
+  --tracking-badge-heat: 0.02em;
+  /* Дельта VOC карточек метрик (редизайн): 14 px SemiBold; цвет — тон (в тёмной совпадает с макетом) */
+  --color-delta-positive: var(--color-positive);
+  --color-delta-negative: var(--color-negative);
   /*
     J-89: угол карточки сегмента у кольца светится тоном плана — доли тона, а не новые цвета; сильное отклонение плотнее.
     Плотность выше прежних 22/40 %: статус читается с первого взгляда, текст на свечении читается
@@ -682,6 +694,16 @@
   --label-halo-color: var(--color-surface);
   /* Край бейджа тона тише: текст тона на нём проходит AA (V-40) */
   --tone-glow: 18%;
+  /* Бейдж отклонения (макет 5366:8470): розовая плашка — 80 % тона в центре к 9 % у края, белый SemiBold 14 px */
+  --badge-heat-center: 80%;
+  --badge-heat-mid: 44%;
+  --badge-heat-edge: 9%;
+  --badge-heat-ink: #FFFFFF;
+  --type-badge-heat: var(--weight-strong) 14px/1.4 var(--font-sans);
+  --tracking-badge-heat: 0.005em;
+  /* Цвета дельт макета (5366:8432, 5366:8479) — светлее ink: решение пользователя, текст 14 px SemiBold */
+  --color-delta-positive: #45CE65;
+  --color-delta-negative: #F15D8F;
   --chart-grid: rgba(22, 23, 26, 0.08);
   --chart-line-neutral: #A9ADB6;
 }

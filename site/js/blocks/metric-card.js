@@ -70,7 +70,8 @@ const TREND_CAPTION = {
 
 /* «В плане» — бледный зелёный, «Выше плана» — насыщенный: для руководителей «выше плана» — премия, разница читается сразу; слово называет любое состояние (D-26) */
 const PLAN_BADGE = {
-  [IN_PLAN]: { caption: 'В плане', tone: 'positive' },
+  /* Редизайн пользователя: «В плане» — нейтральный бейдж цветом второстепенного текста, цвет — только у отклонений */
+  [IN_PLAN]: { caption: 'В плане', tone: 'quiet' },
   [ABOVE_PLAN]: { caption: 'Выше плана', tone: 'positive' },
   [BELOW_PLAN]: { caption: 'Ниже плана', tone: 'negative' },
 };
@@ -91,11 +92,15 @@ export function deltaNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.goo
   return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className, large, arrow });
 }
 
-/** Дельта стоит рядом с числом; без сравнения слот пуст и скрыт — карточка не меняет высоту (B-07). */
-export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, large = false } = {}) {
-  const node = deltaNode(value, { shape, growth, className: 'metric__lead', large });
+/**
+ * Дельта стоит рядом с числом; без сравнения слот пуст и скрыт — карточка не меняет высоту (B-07).
+ * `strong` — дельта VOC карточек метрик по редизайну: 14 px SemiBold и цвета макета (`delta--strong`).
+ */
+export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, large = false, strong = false } = {}) {
+  const className = strong ? 'metric__lead delta--strong' : 'metric__lead';
+  const node = deltaNode(value, { shape, growth, className, large });
   if (node) return node;
-  const empty = delta({ text: '\u00a0', direction: 'flat', large, className: 'metric__lead metric__lead--empty' });
+  const empty = delta({ text: '\u00a0', direction: 'flat', large, className: `${className} metric__lead--empty` });
   empty.setAttribute('aria-hidden', 'true');
   return empty;
 }
@@ -153,7 +158,8 @@ export function badgeNode(value, plan) {
   const status = planStatus(value, plan);
   if (!status) return null;
   const glow = planGlow(value, plan);
-  const node = badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone, { strength: PLAN_STRENGTH[glow] });
+  /* Свечение по силе — только у отклонений: нейтральный «В плане» — обычный бейдж тона */
+  const node = badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone, { strength: status === IN_PLAN ? null : PLAN_STRENGTH[glow] });
   const strong = STRONG_CAPTION[glow];
   if (strong) {
     node.setAttribute('aria-label', strong);
