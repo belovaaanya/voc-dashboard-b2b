@@ -469,6 +469,39 @@
 }
 
 /*
+  Вся карточка — одна область нажатия (дефект: заголовок «VOC КИБ» и бейдж плана в шапке не нажимались). Кнопка
+  остаётся одна — один фокус, Enter и Space; её прозрачный слой растянут на всю карточку, поверх шапки и бейджа,
+  поэтому нажатие и наведение в любом месте — это нажатие и наведение кнопки
+*/
+.card--metric-segment:has(.metric__toggle) {
+  position: relative;
+}
+
+.metric__toggle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+
+/* Кольцо фокуса — по всей карточке, как область нажатия: кольцо слоя, а не рамка вокруг содержимого кнопки */
+.metric__toggle:focus-visible {
+  outline-color: transparent;
+}
+
+.metric__toggle:focus-visible::after {
+  box-shadow: 0 0 0 var(--focus-ring) var(--color-text-strong);
+}
+
+/* Подсказки пометки выборки и прогноза и тренд с подсказкой — над слоем: наведение их открывает, нажатие доходит до кнопки */
+.metric__toggle .metric__warning,
+.metric__toggle .metric__forecast,
+.metric__toggle .metric__trend {
+  position: relative;
+  z-index: 1;
+}
+
+/*
   Реакция на всю карточку, а не только на её содержимое: кликом читается вся плитка.
   J-42: наведение заметно — рамка светлее и подсвет поверх поверхности; клавиатурный фокус — так же
 */

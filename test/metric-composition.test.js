@@ -297,3 +297,37 @@ test('segment trend: карточки рисуют тренд на общей ш
   assert.ok(Math.max(...flat) - Math.min(...flat) < 25, 'ММБ (4,50 → 4,33) на общей шкале с СБ (5,00 → 3,00) — почти плоский');
   assert.ok(Math.max(...steep) - Math.min(...steep) > 95, 'СБ — во всю высоту');
 });
+
+test('сегмент — одна область нажатия на всю карточку: слой кнопки поверх шапки и бейджа, одна кнопка, кольцо фокуса по карточке', async () => {
+  const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(css, /\.card--metric-segment:has\(\.metric__toggle\)\s*\{\s*position:\s*relative/, 'слой кнопки привязан к карточке');
+  assert.match(css, /\.metric__toggle::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0/, 'слой на всю карточку — заголовок и бейдж нажимаются');
+  assert.match(css, /\.metric__toggle \.metric__warning,\s*\.metric__toggle \.metric__forecast,\s*\.metric__toggle \.metric__trend\s*\{[^}]*z-index:\s*1/, 'подсказки — над слоем');
+  assert.match(css, /\.metric__toggle:focus-visible::after\s*\{[^}]*box-shadow:\s*0 0 0 var\(--focus-ring\)/, 'кольцо фокуса — по карточке');
+  let content = null;
+  const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+  vocSegment(0)(block, { segments: ['ММБ'], state: { filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' }, label: (key, code) => code,
+    select: () => ({ rows: ratingsWithMarks([5, 4]), previous: [] }), setState() {} });
+  assert.equal(content.tagName.toLowerCase(), 'button', 'одна кнопка — один фокус, Enter и Space');
+});
+
+test('бейдж плана под слоем нажатия: подсказка «Сильно ниже плана» открывается наведением сквозь слой, нажатие — у кнопки', async () => {
+  const { badgeNode, hoverThrough } = await import('../site/js/blocks/metric-card.js');
+  const strong = badgeNode(3, { min: 4, max: 4.5 });
+  assert.equal(strong.getAttribute('aria-label'), 'Сильно ниже плана');
+  assert.match(strong.getAttribute('aria-description') ?? '', /Сильно ниже плана/, 'своя подсказка вместо title');
+  globalThis.PointerEvent ??= class extends Event {};
+  const handlers = {};
+  const layer = { addEventListener: (type, handler) => { handlers[type] = handler; } };
+  const events = [];
+  const target = { getBoundingClientRect: () => ({ left: 100, right: 200, top: 10, bottom: 34 }), dispatchEvent: (event) => events.push(event.type) };
+  hoverThrough(layer, target);
+  handlers.pointermove({ clientX: 50, clientY: 20 });
+  handlers.pointermove({ clientX: 150, clientY: 20 });
+  handlers.pointermove({ clientX: 160, clientY: 22 });
+  handlers.pointermove({ clientX: 150, clientY: 80 });
+  handlers.pointermove({ clientX: 150, clientY: 20 });
+  handlers.pointerleave();
+  assert.deepEqual(events, ['pointerenter', 'pointerleave', 'pointerenter', 'pointerleave'], 'вход и выход — по одному разу на пересечение области бейджа');
+  hoverThrough(layer, null);
+});
