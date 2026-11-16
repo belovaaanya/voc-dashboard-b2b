@@ -34,6 +34,13 @@
   font-weight: 300;
 }
 
+/* Числа карточек метрик — на шаг плотнее Light (по обратной связи): Styrene A Regular; где его нет — Manrope 400 */
+@font-face {
+  font-family: "Styrene Numbers";
+  src: local("Styrene A LC Regular"), local("StyreneALC-Regular");
+  font-weight: 400;
+}
+
 @font-face {
   font-family: "Styrene Headings";
   src: local("Styrene B LC Light"), local("StyreneBLC-Light");
@@ -167,9 +174,9 @@
   --type-display: 300 96px/1 var(--font-numbers);
   /* Крупное значение карточки канала: до 96 px, пока справа помещается дельта (68 px с зазором); 100cqi — ширина карточки, «4,90» с запасом — 2,03 кегля */
   --type-display-fit: 300 clamp(56px, calc((100cqi - 68px) / 2.03), 96px)/1 var(--font-numbers);
-  --type-value: 300 48px/1 var(--font-numbers);
+  --type-value: 400 48px/1 var(--font-numbers);
   /* J-165: VOC карточки роли — между значением карточки (48) и итогом дайджеста (96) */
-  --type-value-lg: 300 72px/1 var(--font-numbers);
+  --type-value-lg: 400 72px/1 var(--font-numbers);
   --type-value-sm: 300 28px/1.1 var(--font-numbers);
   --type-title: 300 14px/1.4 var(--font-headings);
   /* J-168: заголовок страницы в карточке-шапке (VOC ролей) — крупнее заголовка блока */
