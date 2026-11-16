@@ -52,6 +52,6 @@ test('линии дайджеста без свечения и пунктиро�
   assert.ok(classes.some((name) => name.includes('sparkline__line--zones')), 'positive control: линия зон нарисована');
   assert.ok(!classes.some((name) => name.includes('sparkline__line--glow')), 'свечения нет');
   const css = read('site/css/components/sparkline.css');
-  assert.match(css, /\.sparkline-labels--glow \.sparkline__marker \{[^}]*width: var\(--chart-dot, calc\(var\(--space-1\) \* 0\.75\)\);/);
+  assert.match(css, /\.sparkline-labels--glow \.sparkline__marker \{[^}]*width: var\(--sparkline-dot-sm\);/);
   assert.doesNotMatch(DIGEST_CSS, /\bdashed\b/, 'в карточках дайджеста нет пунктиров');
 });

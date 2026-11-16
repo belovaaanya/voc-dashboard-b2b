@@ -91,10 +91,15 @@
   letter-spacing: var(--tracking-text);
 }
 
-/* Точки линий дайджеста — 3 × 3 px по редизайну 16–22.11; токен размера заводит «Динамика», пока его нет — 3 px */
+.sparkline-labels--dots-sm .sparkline__marker {
+  width: var(--sparkline-dot-sm);
+  height: var(--sparkline-dot-sm);
+}
+
+/* Точки линий дайджеста — 3 × 3 px по редизайну 16–22.11: тот же токен, что у мини-тренда карточек (#218) */
 .sparkline-labels--glow .sparkline__marker {
-  width: var(--chart-dot, calc(var(--space-1) * 0.75));
-  height: var(--chart-dot, calc(var(--space-1) * 0.75));
+  width: var(--sparkline-dot-sm);
+  height: var(--sparkline-dot-sm);
 }
 
 /* J-160: линия с коридором плана — градиентом зон, как на графике динамики */
