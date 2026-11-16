@@ -163,5 +163,9 @@ test('J-? роли Manrope берут начертание из токенов �
   for (const [, name, value] of manrope) assert.match(value, /^(italic )?var\(--weight-(text|accent|logo|strong)\) /, `--type-${name}`);
   assert.match(base, /font-weight: 300 700;[\s\S]*font-weight: 300 700;/, 'набор Manrope — 300–700');
   assert.doesNotMatch(TOKENS, /\b(200|600) \d+px/, '200 не используется, 600 — только токеном');
-  assert.deepEqual([...base.matchAll(/--type-([\w-]+):[^;]*var\(--weight-strong\)/g)].map(([, name]) => name), ['text-bold', 'caption-bold']);
+  /* 600 — дельты у крупных чисел, «Ниже плана» и белый SemiBold горячих ячеек (решение пользователя); другим ролям нельзя */
+  const STRONG_ROLES = new Set(['text-bold', 'caption-bold', 'heatmap-hot', 'pill-hot', 'badge-heat']);
+  const strong = [...TOKENS.matchAll(/--type-([\w-]+):[^;]*var\(--weight-strong\)/g)].map(([, name]) => name);
+  assert.ok(strong.includes('text-bold') && strong.includes('caption-bold'), 'positive control: роли 600 прочитаны');
+  for (const name of strong) assert.ok(STRONG_ROLES.has(name), `--type-${name}: --weight-strong только у ${[...STRONG_ROLES].join(', ')}`);
 });
