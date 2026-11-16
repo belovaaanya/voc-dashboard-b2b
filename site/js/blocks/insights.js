@@ -444,12 +444,27 @@ export function titleQualifier(title, channel) {
   return rest === channel ? '' : rest;
 }
 
-function eventGroup(kind, channel, rows) {
+/*
+  Встреча 16.11: внутри типа «Крит. снижение VOC» лента делится на группы «Снижение ниже плана» и «Снижение VOC» — красное
+  «ниже плана» у каждого пункта перетягивало внимание. Тип в чипах, легенде полосы и «Типах событий» прежний — делятся
+  только группы ленты. Остальные типы — одна группа с названием типа
+*/
+export const DROP_GROUPS = [
+  { title: 'Снижение ниже плана', test: (event) => event.planStatus === BELOW_PLAN },
+  { title: 'Снижение VOC', test: (event) => event.planStatus !== BELOW_PLAN },
+];
+
+export function feedGroups(kind, found) {
+  if (kind.value !== ANOMALY_EVENT) return [{ title: undefined, events: found }];
+  return DROP_GROUPS.map(({ title, test }) => ({ title, events: found.filter(({ event }) => test(event)) }));
+}
+
+function eventGroup(kind, channel, rows, title = kindLabel(kind, channel)) {
   const group = element('section', 'insight-group');
   const head = element('h3', 'insight-group__head');
-  head.append(statusDot(KIND_ICON[kind.value], 'event'), element('span', 'insight-group__label', kindLabel(kind, channel)),
+  head.append(statusDot(KIND_ICON[kind.value], 'event'), element('span', 'insight-group__label', title),
     element('span', 'insight-group__count', formatCount(rows.length)));
-  group.setAttribute('aria-label', `${kindLabel(kind, channel)}, ${formatCount(rows.length)} ${plural(rows.length, ['событие', 'события', 'событий'])}`);
+  group.setAttribute('aria-label', `${title}, ${formatCount(rows.length)} ${plural(rows.length, ['событие', 'события', 'событий'])}`);
   head.title = eventHint(kind.value);
   group.append(head, ...rows);
   return group;
@@ -473,7 +488,8 @@ function eventRow(block, context, event, index) {
 
   /* Тип — заголовок группы: в строке дата и уточнение тега, если оно есть («ниже плана», «6 дн», «без оценок») */
   const headline = element('span', 'insight-row__headline');
-  const qualifier = titleQualifier(text.title, context.state.channel);
+  /* У снижения «ниже плана» несёт заголовок группы — в пункте его нет, остаётся точка цвета тега */
+  const qualifier = event.kind === ANOMALY_EVENT ? '' : titleQualifier(text.title, context.state.channel);
   headline.append(element('span', 'insight-row__date', text.date));
   if (qualifier) headline.append(element('span', 'insight-row__qualifier', qualifier));
   /*
@@ -693,8 +709,11 @@ export function renderInsights(block, context) {
     const list = element('div', 'insight-list scroll-area');
     /* Группы — в порядке чипов типов; внутри — от свежей даты, как была лента */
     for (const kind of kinds) {
-      const rows = found.filter(({ event }) => event.kind === kind.value).map(({ event, index }) => eventRow(block, context, event, index));
-      if (rows.length) list.append(eventGroup(kind, context.state.channel, rows));
+      const ofKind = found.filter(({ event }) => event.kind === kind.value);
+      for (const { title, events } of feedGroups(kind, ofKind)) {
+        const rows = events.map(({ event, index }) => eventRow(block, context, event, index));
+        if (rows.length) list.append(eventGroup(kind, context.state.channel, rows, title));
+      }
     }
     listHost.replaceChildren(list);
   };

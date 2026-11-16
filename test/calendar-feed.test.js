@@ -49,8 +49,14 @@ test('J-50 one feed shows every kind at once, newest first; no tabs, delta or in
   /* Неделя 16–22.11: лента сгруппирована по типу в порядке чипов; внутри группы — от свежей даты */
   const groups = block.element.querySelectorAll('.insight-group');
   const heads = groups.map((group) => readableText(group.querySelector('.insight-group__label')));
+  /* Встреча 16.11: снижения — двумя группами внутри своего типа; чип типа прежний */
+  const asKind = (head) => (/^Снижение/.test(head) ? 'Крит. снижение VOC' : head);
   const order = block.element.querySelectorAll('.insight-kind__label').map(readableText);
-  assert.deepEqual(heads, order.filter((label) => heads.includes(label)), 'группы — в порядке чипов');
+  assert.deepEqual([...new Set(heads.map(asKind))], order.filter((label) => heads.map(asKind).includes(label)), 'группы — в порядке чипов');
+  assert.ok(heads.includes('Снижение ниже плана'), heads.join(' / '));
+  assert.ok(order.includes('Крит. снижение VOC') && !order.includes('Снижение ниже плана'), 'тип в чипах не меняется');
+  const drops = groups.filter((group) => /^Снижение/.test(readableText(group.querySelector('.insight-group__label'))));
+  assert.ok(drops.every((group) => group.querySelectorAll('.insight-row__qualifier').length === 0), 'у снижений нет слова «ниже плана» в пункте');
   assert.ok(groups.length > 1, 'positive control: в ленте несколько типов');
   for (const group of groups) {
     const dates = group.querySelectorAll('.insight-row').map((row) => row.attributes['data-focus-date']);
@@ -288,4 +294,12 @@ test('неделя 16–22.11: в группе строка оставляет �
   assert.deepEqual(['Снижение VOC ниже плана', 'Снижение VOC', 'Инцидент 6 дн', 'Авария 1 ч', 'Релиз без оценок',
     'Релиз: оценки через 5 дн', 'Релиз АБМ', 'Раскатка АБМ', 'Новый срез', 'Провал оценок 3 дн'].map((title) => titleQualifier(title, 'АБМ')),
   ['ниже плана', '', '6 дн', '1 ч', 'без оценок', 'оценки через 5 дн', '', '', '', '3 дн']);
+});
+
+test('встреча 16.11: снижения в ленте — «Снижение ниже плана» и «Снижение VOC»; у других типов одна группа', async () => {
+  const { feedGroups } = await import('../site/js/blocks/insights.js');
+  const found = [{ event: { kind: 'anomaly', planStatus: 'below' } }, { event: { kind: 'anomaly', planStatus: 'in' } }, { event: { kind: 'anomaly' } }];
+  assert.deepEqual(feedGroups({ value: 'anomaly' }, found).map(({ title, events }) => [title, events.length]),
+    [['Снижение ниже плана', 1], ['Снижение VOC', 2]]);
+  assert.deepEqual(feedGroups({ value: 'incident' }, found.slice(0, 1)).map(({ title, events }) => [title, events.length]), [[undefined, 1]]);
 });
