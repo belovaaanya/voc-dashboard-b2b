@@ -12,6 +12,7 @@ import { sharePie } from '../components/share-pie.js';
 import { sideToggle } from '../components/side-toggle.js';
 import { pagingButtons } from '../components/paging.js';
 import { scaleTabs } from '../components/scale-tabs.js';
+import { fitStep, stepNote } from '../state/group-step.js';
 import { searchField } from '../components/search-field.js';
 import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import { hScroll, rememberScroll } from '../components/h-scroll.js';
@@ -244,6 +245,18 @@ function segmentCode(code, label) {
 
 const CHANNEL_WITH_OS = 'АБМ';
 const SCALE_TABS = [{ value: 'week', label: 'Недели' }, { value: 'month', label: 'Месяцы' }];
+/*
+  J-?: шаг — общий шаг группы аналитики; дни и кварталы таблице не подходят — она берёт ближайший и пишет почему
+  в подписи динамики («по неделям: дни для таблицы слишком мелкие»)
+*/
+const STEP_FIT_REASON = { day: 'дни для таблицы слишком мелкие', quarter: 'кварталы для таблицы слишком крупные' };
+const groupStepFit = { from: null };
+function takeGroupStep(step) {
+  if (!step) return;
+  const fit = fitStep(step, SCALE_TABS.map(({ value }) => value));
+  selectedScale = fit.step;
+  groupStepFit.from = fit.fitted ? step : null;
+}
 const segmentKey = (code) => (!code || code === 'Без сегмента' ? '' : code);
 
 function stepTabs(block, context) {
@@ -252,6 +265,8 @@ function stepTabs(block, context) {
     options: SCALE_TABS,
     selected: selectedScale,
     onSelect: (value) => {
+      /* J-?: в группе аналитики шаг общий — выбор пишет его в состояние группы */
+      if (context.setStep) return context.setStep(value);
       selectedScale = value;
       rerenderInPlace(block, context);
     },
@@ -662,7 +677,7 @@ function tableHead(context, columns) {
     Над одним шагом (месяц по месяцам) подписи группы нет — название в подсказке: даже «Динамика» шире колонки шага
     и раздвинула бы её; один шаг и так равен итогу за период
   */
-  const dynamicsCaption = `Динамика · ${DYNAMICS[columns.metric].label.toLowerCase()} ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}`;
+  const dynamicsCaption = `Динамика · ${DYNAMICS[columns.metric].label.toLowerCase()} ${stepNote(selectedScale, STEP_FIT_REASON[groupStepFit.from] ?? '')}`;
   const dynamicsPart = part(columns.buckets.length > 1 ? dynamicsCaption : '', columns.buckets.length, 'problem-table__part--steps');
   if (columns.buckets.length === 1) dynamicsPart.title = dynamicsCaption;
   parts.append(part('', 1, 'problem-table__part--lead'), part('', 1), part('За период', summarySpan - 2), dynamicsPart);
@@ -995,6 +1010,7 @@ export function renderVerbatimCards(block, context) {
   const restoreScroll = rememberScroll(block.element, '.problem-table-scroll');
   const state = viewState(block, context);
   block.setHead();
+  takeGroupStep(context.step);
   const driver = normalizeDriver(context.state.driver);
   /* J-49: выбранный на графике день блок не сужает — только период группы. J-128: выбор антидрайвера — сужает */
   const current = driverRows(context.slice, driver, context.reference);

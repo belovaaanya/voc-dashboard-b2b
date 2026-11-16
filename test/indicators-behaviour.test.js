@@ -151,7 +151,8 @@ test('D-52 шаг sparkline — самый мелкий, при котором �
 
 test('D-52 тренд топа проблем — не мельче месяца; J-13 heatmap имеет ручной масштаб', () => {
   const antidrivers = read('site/js/blocks/antidrivers.js');
-  assert.match(antidrivers, /const scale = heatmapScale\(context\.period, viewContext\.period\)/);
+  /* J-?: в группе аналитики шаг общий (context.step), без группы — свой ручной масштаб */
+  assert.match(antidrivers, /const scale = context\.step \? fitStep\([^\n]*: heatmapScale\(context\.period, viewContext\.period\)/);
   assert.match(antidrivers, /recommendedScale\(viewPeriod\)/);
   assert.match(antidrivers, /buildHeatmap\([^\n]*\bscale\b/);
   /* J-128: ДКО переехал в «Топ проблем» — своей карты у антидрайверов нет */
