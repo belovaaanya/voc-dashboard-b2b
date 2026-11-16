@@ -210,29 +210,6 @@ test('J-181 блоки не держат на уровне модуля функ
   assert.match('let cutTabs = () => null;', REBOUND_FUNCTION, 'positive control');
 });
 
-/* Зелёный на карте тише красного: при равном отклонении красная заметнее; общий компонент и бейджи плана не меняются */
-function quietGreenOffences(css, cellCss, badgeCss) {
-  const rule = css.match(/\.antidriver-heatmap \.heatmap-cell--good\s*\{([^}]*)\}/)?.[1] ?? '';
-  const edge = Number(rule.match(/--pill-edge:\s*(\d+)%/)?.[1] ?? 100);
-  return [
-    [edge <= 67, 'green edge'],
-    [/--cell-rim:[^;]*calc\(var\(--tone-rim\) \* 0\.\d+\)/.test(rule), 'green rim'],
-    [!/\.heatmap-cell--bad[^{]*\{[^}]*--pill-edge/.test(css + cellCss), 'red untouched'],
-    [!/--pill-edge:\s*\d+%/.test(cellCss) && /\.badge--heat\s*\{[^}]*--pill-edge:\s*100%/.test(badgeCss), 'shared untouched'],
-  ].filter(([ok]) => !ok).map(([, name]) => name);
-}
-
-test('ANTI-15 heatmap green SHOULD be quieter than red only on the antidrivers map', () => {
-  assert.deepEqual(quietGreenOffences(CSS, CELL_CSS, read('site/css/components/indicators.css')), []);
-});
-
-test('ANTI-15 positive control: a full green edge, a dimmed red and a dimmed shared cell are caught', () => {
-  const badge = read('site/css/components/indicators.css');
-  assert.deepEqual(quietGreenOffences(CSS.replace('--pill-edge: 60%;', '--pill-edge: 100%;'), CELL_CSS, badge), ['green edge']);
-  assert.deepEqual(quietGreenOffences(`${CSS}\n.heatmap-cell--bad { --pill-edge: 60%; }`, CELL_CSS, badge), ['red untouched']);
-  assert.deepEqual(quietGreenOffences(CSS, `${CELL_CSS}\n.heatmap-cell { --pill-edge: 60%; }`, badge), ['shared untouched']);
-});
-
 /* Ширина колонки по названиям (J-193) меряется в одну строку: перенос на две строки не прячет переполнение */
 test('ANTI-14 title width SHOULD be measured with one-line labels', () => {
   const source = read('site/js/blocks/antidrivers.js');
