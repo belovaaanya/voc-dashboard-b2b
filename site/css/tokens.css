@@ -451,6 +451,8 @@
   --radius-pill: 999px;
   /* J-167: портрет роли уходит в прозрачность к левому нижнему углу, как на макете заказчика */
   --portrait-fade: linear-gradient(to top right, transparent 8%, #000 62%);
+  /* Неделя 16–22.11: край прокручиваемого списка гаснет, а не режет строку ровной кромкой */
+  --scroll-edge-fade: linear-gradient(to bottom, transparent, #000 var(--space-2), #000 calc(100% - var(--space-2)), transparent);
   --scrollbar-size: 6px;
 
   /* График VOC — замеры Figma node 3204:2865 */

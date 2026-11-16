@@ -50,9 +50,9 @@ test('INS-7 rows SHOULD show date, rule type, slice and value without the agent 
   assert.match(source, /content\.append\(kindChips\(block, context, counts, kinds\)/, 'J-50: чипы типов доступны и в пустом срезе');
   assert.match(source, /insight-row hover-row insight-row--\$\{event\.tone\}/, 'класс строки — тон, а не то, что считает трек');
   assert.match(source, /insight-row hover-row/, 'наведение и фокус строки — общий hover-row (ui-library)');
-  assert.match(source, /statusDot\(KIND_ICON\[kind\.value\], 'event'\)/, 'иконка типа — в заголовке группы (R-43, C-04, неделя 16–22.11)');
-  assert.match(source, /statusDot\(text\.color, 'row'\)/, 'точка строки — цвет тега: тон плана, тяжесть аварии (C-04)');
-  assert.match(source, /titleQualifier\(text\.title, context\.state\.channel\)/, 'уточнение тега остаётся в строке текстом');
+  assert.match(source, /statusDot\(KIND_ICON\[event\.kind\] \?\? text\.color, 'event'\)/, 'иконка строки — цвет типа события, как в макете (R-43, C-04)');
+  assert.match(source, /tag\(text\.title, text\.color\)/, 'тип события — тег своего цвета у каждого пункта (R-43, C-04)');
+  assert.doesNotMatch(source, /eventGroup|titleQualifier/, 'группировки ленты по типу нет (отменена пользователем)');
   assert.doesNotMatch(source, /insight-row__delta/, 'J-20: дельты к прошлому дню в строке нет');
 });
 

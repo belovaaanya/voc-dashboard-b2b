@@ -38,25 +38,22 @@ function setup(days = [], { analyst = true } = {}) {
 test('J-50 one feed shows every kind at once, newest first; no tabs, delta or influence control', () => {
   const { block, chip, kinds, text } = setup();
   assert.equal(block.element.querySelectorAll('[role="tab"]').length, 0, 'вкладок нет');
-  assert.deepEqual(block.element.querySelectorAll('.insight-kind__label').map(readableText), ['Крит. снижение VOC', 'Провал оценок', 'Инцидент', 'Новый срез', 'Авария', 'Релизы АБМ', 'Раскатка АБМ'], 'ревью 13.11: сначала из оценок, потом внешние события; раскатка — с каналом');
+  /* Неделя 16–22.11: чипы — только типы с событиями в ленте, одним потоком; подписи групп — для screen reader */
+  assert.deepEqual(block.element.querySelectorAll('.insight-kind__label').map(readableText), ['Крит. снижение VOC', 'Инцидент', 'Авария', 'Релизы АБМ', 'Раскатка АБМ'], 'ревью 13.11: сначала из оценок, потом внешние события; раскатка — с каналом');
   assert.deepEqual(block.element.querySelectorAll('.insight-kinds__caption').map(readableText), ['По оценкам', 'Внешние события']);
+  assert.ok(block.element.querySelectorAll('.insight-kinds__caption').every((caption) => /visually-hidden/.test(caption.attributes.class)), 'подписи групп не занимают строку');
   assert.equal(block.element.querySelector('.insight-kinds').attributes['aria-label'], 'Типы событий');
   assert.equal(chip('Авария').attributes['aria-pressed'], 'false', 'без выбора видно всё');
   assert.equal(readableText(chip('Раскатка АБМ').querySelector('.insight-kind__count')), '1');
   assert.ok(kinds().some((kind) => /Снижение VOC/.test(kind)));
   assert.ok(kinds().includes('Раскатка АБМ') && kinds().includes('Авария') && kinds().includes('Релиз АБМ'), kinds().join(' / '));
   assert.ok(kinds().some((kind) => /^Инцидент\s4\sдн/.test(kind)), kinds().join(' / '));
-  /* Неделя 16–22.11: лента сгруппирована по типу в порядке чипов; внутри группы — от свежей даты */
-  const groups = block.element.querySelectorAll('.insight-group');
-  const heads = groups.map((group) => readableText(group.querySelector('.insight-group__label')));
-  const order = block.element.querySelectorAll('.insight-kind__label').map(readableText);
-  assert.deepEqual(heads, order.filter((label) => heads.includes(label)), 'группы — в порядке чипов');
-  assert.ok(groups.length > 1, 'positive control: в ленте несколько типов');
-  for (const group of groups) {
-    const dates = group.querySelectorAll('.insight-row').map((row) => row.attributes['data-focus-date']);
-    assert.deepEqual(dates, [...dates].sort().reverse(), 'в группе — от свежей даты');
-  }
-  assert.equal(block.element.querySelectorAll('.insight-row .tag').length, 0, 'строка не повторяет тег типа — он в заголовке группы');
+  /* Неделя 16–22.11: группировка по типу отменена — плоский список от свежей даты, у каждого пункта тег и иконка типа */
+  assert.equal(block.element.querySelectorAll('.insight-group').length, 0, 'групп по типу нет');
+  const rows = block.element.querySelectorAll('.insight-row');
+  const dates = rows.map((row) => row.attributes['data-focus-date']);
+  assert.deepEqual(dates, [...dates].sort().reverse(), 'лента — от свежей даты');
+  assert.ok(rows.length > 1 && rows.every((row) => row.querySelector('.tag') && row.querySelector('.status-dot--event')), 'у каждого пункта — тег и иконка типа');
   assert.match(text(), /Почему инцидент и снижение не совпадают/, 'окно «Типы событий» объясняет расхождение');
   assert.doesNotMatch(text(), /Влияние/);
   assert.equal(block.element.querySelectorAll('.insight-row__delta').length, 0);
@@ -83,7 +80,7 @@ test('J-50 chips narrow the feed to chosen kinds, survive a rerender, and combin
   const day = setup(['2026-05-07']);
   assert.ok(day.kinds().includes('Авария'));
   assert.ok(day.kinds().some((kind) => /^Инцидент/.test(kind)), 'выбранный четверг внутри серии');
-  assert.equal(day.chip('Раскатка АБМ').disabled, true, 'тип без событий в выбранные дни выбрать нельзя');
+  assert.equal(day.chip('Раскатка АБМ'), undefined, 'тип без событий в выбранные дни не показан — выбрать его нельзя');
 });
 
 test('J-50 a chosen kind without events in the selected days explains itself and offers to show everything', () => {
@@ -146,12 +143,14 @@ test('J-93 окно будня — рабочие дни, окно выходн�
   assert.equal(hasEvaluatedSlice({ rows: [...weekendOnly, ...part('2026-05-09', 2)], period: { from: '2026-05-09', to: '2026-05-09' } }), true, 'выходной опирается на календарные дни');
 });
 
-test('J-20 a period before the first rating keeps the kind chips available without an inverted history range', () => {
+test('J-20 a period before the first rating renders without an inverted history range; no events — no chips, the state explains', () => {
   const { block, context } = setup();
   const period = { from: '2026-01-01', to: '2026-01-31' };
   const select = createSelector({ rows, state: context.state, period, dimensions: DIMENSIONS, reference });
   assert.doesNotThrow(() => renderInsights(block, { ...context, period, select, slice: [] }));
-  assert.equal(block.element.querySelectorAll('.insight-kind').length, 7);
+  /* Неделя 16–22.11: тип без событий чипа не получает — все типы и их правила в окне «Типы событий» */
+  assert.equal(block.element.querySelectorAll('.insight-kind').length, 0);
+  assert.ok(block.element.querySelector('.insight-kinds'), 'место чипов — то же');
   assert.match(readableText(block.element), /Нет\sоценок\sв\sпериоде/);
 });
 
@@ -200,7 +199,7 @@ test('J-143 kind rules SHOULD live in one popover by the block title, with each 
   const { block } = setup();
   assert.ok(block.element.querySelectorAll('.insight-kind').every((chip) => !chip.querySelector('.insight-kind__info')), 'в чипах значков нет');
   /* Неделя 16–22.11: наведение на чип объясняет тип одной фразой (отменяет J-143 в части подсказки чипа) */
-  assert.match(block.element.querySelectorAll('.insight-kind')[1].title, /Оценок пришло в разы меньше обычного/);
+  assert.match(block.element.querySelector('.insight-kind[data-kind="anomaly"]').title, /VOC разреза за день резко ниже/);
   const help = block.element.querySelector('.card__title').querySelector('.insight-help');
   assert.ok(help, 'значок «i» — в строке заголовка');
   const trigger = help.querySelector('.insight-help__trigger');
@@ -281,11 +280,4 @@ test('J-228 main: выбранное в разделе аналитика скр
   renderInsights(main.block, { ...main.context, state: { ...state, detailEvent: { ...state.detailEvent, kind: 'incident' } } });
   assert.doesNotMatch(readableText(main.block.element), /в\sразделе\s«Для\sаналитика»/, 'positive control: тип главной — обычный текст');
   assert.doesNotMatch(noEventsText({ ...main.context, analyst: false })[1] ?? '', /инцидент|провал/, 'пустой период главной не перечисляет скрытые типы');
-});
-
-test('неделя 16–22.11: в группе строка оставляет от тега только уточнение', async () => {
-  const { titleQualifier } = await import('../site/js/blocks/insights.js');
-  assert.deepEqual(['Снижение VOC ниже плана', 'Снижение VOC', 'Инцидент 6 дн', 'Авария 1 ч', 'Релиз без оценок',
-    'Релиз: оценки через 5 дн', 'Релиз АБМ', 'Раскатка АБМ', 'Новый срез', 'Провал оценок 3 дн'].map((title) => titleQualifier(title, 'АБМ')),
-  ['ниже плана', '', '6 дн', '1 ч', 'без оценок', 'оценки через 5 дн', '', '', '', '3 дн']);
 });
