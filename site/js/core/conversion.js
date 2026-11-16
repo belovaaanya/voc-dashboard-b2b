@@ -1,11 +1,10 @@
 /**
  * Конверсия опроса — карточка шапки за целый месяц вместо «Дней относительно плана».
  *
- * Ступени: MAU цифровых каналов и получившие опрос — в выгрузке нет, значение `null` («—»);
- * поставили оценку — все оценки среза; сниженные — оценки 1–3; с комментарием или обзвоном —
- * сниженные с признаком обратной связи `has_feedback` (непустой комментарий клиента или экспертиза
- * с установленной причиной, `docs/data-model.md`, J-24, J-134). Доля — от «поставили оценку»:
- * первая известная ступень. Числа полной точности, округление на выводе (`D-21`).
+ * Ступени (решение руководителей): MAU канала или сегмента за месяц и уникальные клиенты, получившие опрос, — из листа
+ * `audience`; поставили оценку — все оценки среза; сниженные — оценки 1–3; с комментарием или обзвоном — сниженные с
+ * признаком обратной связи `has_feedback` (недозвон и отказ от ОС с пустым комментарием — нет, `docs/data-model.md`,
+ * J-24, J-134). Доля каждой ступени — от MAU. Только за полный месяц и только для канала или одного сегмента.
  */
 
 import { earliestDate, isoDate, latestDate, parseIso } from './dates.js';
@@ -14,7 +13,7 @@ import { earliestDate, isoDate, latestDate, parseIso } from './dates.js';
 const NEGATIVE_MAX = 3;
 
 export const SURVEY_STEPS = [
-  { key: 'mau', label: 'MAU цифровых каналов', short: 'MAU' },
+  { key: 'mau', label: 'MAU канала за месяц', short: 'MAU' },
   { key: 'sent', label: 'Получили опрос', short: 'Опрос' },
   { key: 'rated', label: 'Поставили оценку', short: 'Оценки' },
   { key: 'negative', label: 'Сниженные оценки 1–3', short: '1–3' },
@@ -36,49 +35,72 @@ export function isWholeMonth(period, rows = null) {
 }
 
 /*
-  Изменение к прошлому периоду (то же сравнение, что у карточек метрик) — доля от оценивших в п.п.: число 1–3 растёт
-  и вместе с объёмом, важна их доля. У «поставили оценку» изменения нет: их доля — база, всегда 100 %.
-  `growth` — смысл роста: больше «с ОС» — хорошо, больше доли 1–3 — плохо
+  Изменение к прошлому месяцу — доля от MAU в п.п. `growth` — смысл роста: больше получивших опрос, оценивших и «с ОС»
+  от аудитории — хорошо, больше сниженных — плохо. У MAU изменения нет: это база, всегда 100 %
 */
 const CHANGE = {
+  sent: { kind: 'share', growth: 'good' },
+  rated: { kind: 'share', growth: 'good' },
   negative: { kind: 'share', growth: 'bad' },
   feedback: { kind: 'share', growth: 'good' },
 };
 
-function counted(ratings) {
-  const rated = ratings.length;
+/* Фильтры, при которых конверсия от MAU не считается: MAU и рассылка есть только на канал и сегмент */
+const SCOPE_FILTERS_ALLOWED = new Set(['segment']);
+
+/**
+ * Срез конверсии (решение руководителей): только весь канал или один сегмент канала. `{ segment }` — сегмент или null
+ * (весь канал); `{ reason }` — почему не считается: `'filters'` — сужено триггером, ОС и т. п.; `'segments'` — несколько
+ * сегментов.
+ */
+export function conversionScope(filters = {}) {
+  const narrowed = Object.entries(filters ?? {}).filter(([key, values]) => !SCOPE_FILTERS_ALLOWED.has(key) && values?.length);
+  if (narrowed.length) return { reason: 'filters' };
+  const segments = filters?.segment ?? [];
+  if (segments.length > 1) return { reason: 'segments' };
+  return { segment: segments[0] ?? null };
+}
+
+/**
+ * Строка листа `audience` (канал × сегмент × месяц: `mau`, `survey_recipients`) для среза; `segment` null — весь канал.
+ * MAU сегментов не складываются: клиент бывает в нескольких — у канала своя строка. Нет строки или MAU — null.
+ */
+export function audienceFor(audience, { channel, segment = null, month }) {
+  const row = (audience ?? []).find((item) => item.channel === channel && (item.segment ?? null) === segment && item.month === month);
+  return Number.isFinite(row?.mau) && row.mau > 0 ? row : null;
+}
+
+function counted(ratings, audience) {
   const negative = ratings.filter(({ mark }) => mark >= 1 && mark <= NEGATIVE_MAX);
   return {
-    mau: null,
-    sent: null,
-    rated,
+    mau: audience.mau,
+    sent: Number.isFinite(audience.survey_recipients) ? audience.survey_recipients : null,
+    rated: ratings.length,
     negative: negative.length,
-    /* Признак не вычислен (устаревший JSON) — ступени нет, как у доли с ОС, а не «0» */
+    /* Признак не вычислен (устаревший JSON) — ступени нет, а не «0»; недозвон и отказ от ОС уже false (J-134) */
     feedback: negative.some(({ has_feedback: feedback }) => typeof feedback !== 'boolean')
       ? null
       : negative.filter(({ has_feedback: feedback }) => feedback === true).length,
   };
 }
 
-const shareOf = (count, rated) => (count === null || rated === 0 ? null : (count * 100) / rated);
+const shareOf = (count, mau) => (count === null ? null : (count * 100) / mau);
 
 /**
- * Ступени конверсии по оценкам среза. `count` — `null`, если ступени нет в выгрузке; `share` — доля
- * от «поставили оценку» в процентах, `null` без оценок или без значения ступени. `change` — изменение к
- * `previous` (`{ kind, value, growth }`); у оценок изменения нет — их доля всегда 100 %, `null` без прошлого периода или у ступени без изменения.
+ * Ступени конверсии от MAU (решение руководителей, пересматривает базу долей J-299/J-314): MAU канала или сегмента за
+ * месяц — 100 %, получившие опрос, оценившие, сниженные 1–3 и «с ОС» — доля от MAU. `audience` — строка листа `audience`
+ * текущего месяца (обязательна), `previous` и `previousAudience` — прошлого; `change` — изменение доли в п.п., `null` без
+ * прошлого месяца или без значения ступени. Числа полной точности, округление на выводе (`D-21`).
  */
-export function surveyConversion(ratings, previous = null) {
-  const counts = counted(ratings);
-  const before = previous?.length ? counted(previous) : null;
+export function surveyConversion(ratings, audience, { previous = null, previousAudience = null } = {}) {
+  const counts = counted(ratings, audience);
+  const before = previous && previousAudience ? counted(previous, previousAudience) : null;
   return SURVEY_STEPS.map((step) => {
     const count = counts[step.key];
-    const share = shareOf(count, counts.rated);
+    const share = shareOf(count, counts.mau);
     const rule = CHANGE[step.key];
-    let change = null;
-    if (rule && before && count !== null && before[step.key] !== null) {
-      const value = rule.kind === 'count' ? count - before[step.key] : (share ?? 0) - (shareOf(before[step.key], before.rated) ?? 0);
-      change = counts.rated && before.rated ? { kind: rule.kind, value, growth: rule.growth } : null;
-    }
+    const previousShare = before ? shareOf(before[step.key], before.mau) : null;
+    const change = rule && share !== null && previousShare !== null ? { kind: rule.kind, value: share - previousShare, growth: rule.growth } : null;
     return { ...step, count, share, change };
   });
 }
