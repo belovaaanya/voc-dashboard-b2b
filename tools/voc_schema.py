@@ -469,7 +469,10 @@ def as_pin(value: object) -> str | None:
         return str(int(value))
     if isinstance(value, int):
         return str(value)
-    return as_text(value)
+    text = as_text(value)
+    # «4567.0» из CSV (pandas пишет так числовую колонку с пропусками) — тот же пин, что 4567.0 из Excel
+    match = re.fullmatch(r"([0-9]+)\.0+", text) if text else None
+    return match.group(1) if match else text
 
 
 def as_role(value: object) -> str | None:
@@ -706,7 +709,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if local and not groups:
         raise SchemaError("no-filled-ratings: в выгрузке нет заполненных оценок")
     compare = [item.name for item in fields(Rating)
-               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict"}]
+               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict", *PIN_FIELDS}]
     ratings = []
     notices = list(extract.import_warnings)
     resolved = extract.resolved_conflicts
@@ -741,7 +744,13 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
             emotion = dict.fromkeys(EMOTION_FIELDS)
         # Значения эмоции одинаковы во всех строках одного кода; расхождение заполненных — ошибка импорта, не выбор
         conflict = any(len({getattr(row, name) for row in same if getattr(row, name) is not None}) > 1 for name in EMOTION_FIELDS)
-        ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion,
+        # Пины — атрибут клиента, не факта: строка разметки может их не нести. Берётся первый заполненный
+        # из всех строк кода; разные заполненные — предупреждение import-pins-differ, импорт не останавливается
+        pins = {name: next((getattr(row, name) for row in rows if getattr(row, name)), None) for name in PIN_FIELDS}
+        if "import-pins-differ" not in notices and any(
+                len({getattr(row, name) for row in rows if getattr(row, name)}) > 1 for name in PIN_FIELDS):
+            notices.append("import-pins-differ")
+        ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion, **pins,
                                emotion_invalid=any(row.emotion_invalid for row in rows),
                                emotion_unknown=any(row.emotion_unknown for row in rows), emotion_conflict=conflict))
     if resolved and "import-conflicts-resolved" not in notices:

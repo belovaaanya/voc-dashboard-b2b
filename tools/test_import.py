@@ -387,6 +387,18 @@ class ImportTest(unittest.TestCase):
         without = self.workbook().ratings[0]
         self.assertEqual((without.legalclientid, without.legclientauthorizedpersonid), (None, None), "positive control: без колонок — пусто")
 
+    def test_client_pins_do_not_block_duplicate_rows_of_one_rating(self):
+        """Строка разметки без пина и строка выгрузки с пином одного кода — не конфликт факта, пин сохраняется."""
+        headers = HEADERS + ["legalclientid"]
+        extract = self.workbook(headers, VALUES + ["000123"], extra_rows=[VALUES + [None]])
+        self.assertEqual(len(extract.ratings), 1)
+        self.assertEqual(extract.ratings[0].legalclientid, "000123")
+        self.assertNotIn("import-pins-differ", cd.import_warnings(extract))
+        differ = self.workbook(headers, VALUES + ["000123"], extra_rows=[VALUES + ["000999"]])
+        self.assertEqual(differ.ratings[0].legalclientid, "000123")
+        self.assertIn("import-pins-differ", cd.import_warnings(differ))
+        self.assertEqual((vs.as_pin("4567.0"), vs.as_pin("0045.00"), vs.as_pin("4567.5")), ("4567", "0045", "4567.5"))
+
     def test_client_pins_never_reach_url_state_or_llm_payload(self):
         """Пины — только в таблице и Excel: состояние URL и данные для LLM их не знают (решение пользователя, ПД-175)."""
         root = Path(__file__).resolve().parents[1]
