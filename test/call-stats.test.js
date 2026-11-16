@@ -1,0 +1,85 @@
+/* Статистика обзвона: каждая колонка на синтетике, месяцы периода и подпись незаконченного */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CALL_COLUMNS, callOutcome, callStats, periodMonths } from '../site/js/core/call-stats.js';
+import { monthLabel } from '../site/js/blocks/call-stats.js';
+
+const FAILED = 'Выявить причину снижения не удалось. Клиент не ответил';
+const FAILED_ALT = 'выяснить  причину снижения не удалось — отказ от ОС';
+const FOUND = 'Причина: долгая загрузка выписки';
+
+/* Октябрь: 5 оценок, 4 сниженных; попыток 3 (одна с экспертизой у оценки 5 не считается), успешная 1, недозвон 2 */
+const ROWS = [
+  { voc_ccode: 'a', appeal_date: '2026-10-02', mark: 1 },
+  { voc_ccode: 'b', appeal_date: '2026-10-03', mark: 2 },
+  { voc_ccode: 'c', appeal_date: '2026-10-10', mark: 3 },
+  { voc_ccode: 'd', appeal_date: '2026-10-20', mark: 3 },
+  { voc_ccode: 'e', appeal_date: '2026-10-31', mark: 5 },
+  /* Ноябрь до 13.11: 2 оценки, обе сниженные, без экспертизы */
+  { voc_ccode: 'f', appeal_date: '2026-11-01', mark: 1 },
+  { voc_ccode: 'g', appeal_date: '2026-11-13', mark: 2 },
+];
+const VERBATIM = {
+  items: {
+    a: { oslk_expertise_name: FOUND },
+    b: { oslk_expertise_name: FAILED },
+    c: { oslk_expertise_name: FAILED_ALT, client_comment: 'есть комментарий' },
+    d: { client_comment: 'только комментарий' },
+    e: { oslk_expertise_name: FOUND },
+    f: { oslk_expertise_name: '   ' },
+  },
+};
+const PERIOD = { from: '2026-10-01', to: '2026-11-30' };
+
+test('callOutcome: экспертиза с причиной — успех, «выявить / выяснить … не удалось» — недозвон или отказ, пусто — нет попытки', () => {
+  assert.equal(callOutcome(FOUND), 'success');
+  assert.equal(callOutcome(FAILED), 'failed');
+  assert.equal(callOutcome(FAILED_ALT), 'failed');
+  assert.equal(callOutcome('  '), null);
+  assert.equal(callOutcome(undefined), null);
+});
+
+test('periodMonths: месяцы периода, обрезаны периодом и диапазоном выгрузки', () => {
+  assert.deepEqual(periodMonths(PERIOD, { from: '2026-10-02', to: '2026-11-13' }), [
+    { month: '2026-10', from: '2026-10-02', to: '2026-10-31', partial: true },
+    { month: '2026-11', from: '2026-11-01', to: '2026-11-13', partial: true },
+  ]);
+  assert.deepEqual(periodMonths({ from: '2026-08-01', to: '2026-11-30' }, { from: '2026-10-01', to: '2026-11-30' }).map(({ month }) => month), ['2026-10', '2026-11'], 'месяцев до начала выгрузки нет');
+  assert.deepEqual(periodMonths({ from: '2026-09-15', to: '2026-09-30' }), [{ month: '2026-09', from: '2026-09-15', to: '2026-09-30', partial: true }]);
+  assert.deepEqual(periodMonths({ from: '2025-12-01', to: '2026-01-31' }).map(({ month }) => month), ['2025-12', '2026-01'], 'переход года');
+});
+
+test('callStats: каждая колонка октября', () => {
+  const { months } = callStats(ROWS, VERBATIM, PERIOD, { from: '2026-10-01', to: '2026-11-13' });
+  const october = months[0];
+  assert.equal(october.rated, 5, 'Оценки — все оценки среза');
+  assert.equal(october.negative, 4, '1–3 — сниженные');
+  assert.equal(october.attempts, 3, 'Попытки — сниженные с непустой экспертизой; оценка 5 и комментарий без экспертизы — нет');
+  assert.equal(october.attemptShare, 75, 'Попытки от 1–3');
+  assert.equal(october.success, 1, 'Успешные — экспертиза с установленной причиной');
+  assert.ok(Math.abs(october.successShare - 100 / 3) < 1e-9, 'Успешные от попыток');
+  assert.equal(october.failed, 2, 'Недозвон или отказ — обе формулировки');
+  assert.equal(october.success + october.failed, october.attempts);
+  assert.deepEqual(CALL_COLUMNS.map(({ key }) => key).filter((key) => !(key in october)), [], 'у месяца есть все колонки');
+});
+
+test('callStats: месяц без попыток — доля успешных не считается, итог — сумма месяцев', () => {
+  const { months, total } = callStats(ROWS, VERBATIM, PERIOD, { from: '2026-10-01', to: '2026-11-13' });
+  const november = months[1];
+  assert.equal(november.to, '2026-11-13');
+  assert.deepEqual([november.rated, november.negative, november.attempts, november.attemptShare, november.successShare], [2, 2, 0, 0, null]);
+  assert.deepEqual([total.rated, total.negative, total.attempts, total.success, total.failed], [7, 6, 3, 1, 2]);
+  assert.equal(total.attemptShare, 50);
+});
+
+test('callStats: пустой месяц — нули и доли без базы', () => {
+  const { months } = callStats([], { items: {} }, { from: '2026-10-01', to: '2026-10-31' });
+  assert.deepEqual(months[0], { month: '2026-10', from: '2026-10-01', to: '2026-10-31', partial: false, rated: 0, negative: 0, attempts: 0, attemptShare: null, success: 0, successShare: null, failed: 0 });
+});
+
+test('monthLabel: полный месяц — имя и год, незаконченный — «по ДД.ММ», начатый с середины — «с ДД.ММ»', () => {
+  assert.equal(monthLabel({ month: '2026-10', from: '2026-10-01', to: '2026-10-31', partial: false }), 'Октябрь 2026');
+  assert.equal(monthLabel({ month: '2026-11', from: '2026-11-01', to: '2026-11-13', partial: true }), 'Ноябрь 2026 · по 13.11');
+  assert.equal(monthLabel({ month: '2026-09', from: '2026-09-15', to: '2026-09-30', partial: true }), 'Сентябрь 2026 · с 15.09');
+});
