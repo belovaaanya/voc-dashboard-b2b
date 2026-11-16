@@ -801,6 +801,29 @@
   background: var(--tone-pill), linear-gradient(color-mix(in srgb, var(--tone) var(--pill-fill, 0%), transparent), color-mix(in srgb, var(--tone) var(--pill-fill, 0%), transparent));
 }
 
+/*
+  Горячая пилюля (макет 5366:8325): верхняя треть уровней — эллипс заливки от центра (--pill-hot-center из блока) к
+  9 % тона у края, рамка тона прежняя, число белым и полужирным. Тема включает вид --pill-hot-on: в тёмной (0) слой
+  горячей заливки прозрачен, а край и заливка обычной пилюли — базовые; в светлой (1) — наоборот
+*/
+.problem-step-pill.problem-step-pill--hot {
+  --pill-edge: calc(var(--pill-edge-base) * (1 - var(--pill-hot-on)));
+  --pill-fill: calc(var(--pill-fill-base) * (1 - var(--pill-hot-on)));
+  color: color-mix(in srgb, var(--color-on-accent) calc(var(--pill-hot-on) * 100%), var(--color-text-strong));
+  font: var(--type-pill-hot);
+  letter-spacing: var(--tracking-pill-hot);
+}
+
+.problem-step-pill.problem-step-pill--hot.heatmap-cell--bad,
+.problem-step-pill.problem-step-pill--hot.heatmap-cell--good {
+  background:
+    radial-gradient(ellipse var(--pill-hot-rx) var(--pill-hot-ry) at 50% 50%,
+      color-mix(in srgb, var(--tone) calc(var(--pill-hot-center) * var(--pill-hot-on)), transparent),
+      color-mix(in srgb, var(--tone) calc(var(--pill-hot-edge) * var(--pill-hot-on)), transparent)),
+    var(--tone-pill),
+    linear-gradient(color-mix(in srgb, var(--tone) var(--pill-fill), transparent), color-mix(in srgb, var(--tone) var(--pill-fill), transparent));
+}
+
 /* Шаг доли и урона — значение крупно, число жалоб строкой ниже, тише */
 .problem-table__step--with-count .problem-table__step-main,
 .problem-table__step--with-count .problem-table__step-sub {
