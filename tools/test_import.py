@@ -285,6 +285,62 @@ class ImportTest(unittest.TestCase):
         reference = converter.build_reference(self.workbook(), set())
         self.assertEqual((reference["rollouts"], reference["incidents"]), ([], []))
 
+    EMOTION_HEADERS = ["emotion", "Emotion_Intensity", "churn_threat", "repeat_issue", "money_at_risk", "sarcasm", "emotion_quote"]
+
+    def emotion_extract(self, *rows):
+        """Строки: (код, комментарий, значения EMOTION_HEADERS)."""
+        base = dict(zip(HEADERS, VALUES))
+        extra = []
+        for code, comment, emotion in rows[1:]:
+            values = dict(base, vocid=code, result_client_comment=comment)
+            extra.append([values[name] for name in HEADERS] + list(emotion))
+        code, comment, emotion = rows[0]
+        first = dict(base, vocid=code, result_client_comment=comment)
+        return self.workbook(HEADERS + self.EMOTION_HEADERS, [first[name] for name in HEADERS] + list(emotion), extra_rows=extra)
+
+    def test_emotion_columns_are_read_and_normalized(self):
+        """ПД-159: эмоция, накал 0–3, флаги да/нет и 1/0, цитата; цитата — в lazy verbatim, остальное — в строке среза."""
+        extract = self.emotion_extract(
+            ("VOC-1", "Всё сломалось опять, третий раз", ["злость", "3", "да", 1, "нет", 0, "сломалось опять третий раз"]),
+            ("VOC-2", "Спасибо", ["Нет", 0, 0, 0, 0, 0, None]),
+            ("VOC-3", "Обычный отзыв", [None] * 7),
+        )
+        rows = {fact["voc_ccode"]: fact for fact in converter.build_ratings(extract)}
+        self.assertEqual({key: rows["VOC-1"].get(key) for key in ("emotion", "emotion_intensity", "churn_threat", "repeat_issue", "money_at_risk", "sarcasm")},
+                         {"emotion": "Злость", "emotion_intensity": 3, "churn_threat": True, "repeat_issue": True, "money_at_risk": False, "sarcasm": False})
+        self.assertNotIn("emotion_quote", rows["VOC-1"], "цитата — текст клиента, в строке среза её нет")
+        self.assertEqual((rows["VOC-2"]["emotion"], rows["VOC-2"]["emotion_intensity"]), ("Нет", 0), "«Нет» и 0 у оценки с комментарием — данные")
+        self.assertFalse(any(key in rows["VOC-3"] for key in self.EMOTION_HEADERS), "пусто — нет данных, ключа нет")
+        verbatim = converter.build_verbatim(extract)["items"]
+        self.assertEqual(verbatim["VOC-1"]["emotion_quote"], "сломалось опять третий раз")
+        self.assertNotIn("import-emotion-invalid", cd.import_warnings(extract))
+
+    def test_emotion_without_comment_is_no_data(self):
+        """«Нет»/0 у оценки без комментария — не накал 0, а нет данных: иначе доля накала уходит в ноль."""
+        extract = self.emotion_extract(("VOC-1", None, ["Нет", 0, 0, 0, 0, 0, None]), ("VOC-2", "Есть текст", ["Нет", 0, 0, 0, 0, 0, None]))
+        rows = {fact["voc_ccode"]: fact for fact in converter.build_ratings(extract)}
+        self.assertNotIn("emotion", rows["VOC-1"])
+        self.assertNotIn("emotion_intensity", rows["VOC-1"])
+        self.assertEqual(rows["VOC-2"]["emotion_intensity"], 0, "positive control: с комментарием 0 сохраняется")
+
+    def test_unknown_emotion_values_warn_and_are_not_used(self):
+        extract = self.emotion_extract(("VOC-1", "Текст", ["Гнев", 7, "может быть", 1, 0, 0, None]))
+        fact = converter.build_ratings(extract)[0]
+        self.assertNotIn("emotion", fact)
+        self.assertNotIn("emotion_intensity", fact)
+        self.assertNotIn("churn_threat", fact)
+        self.assertTrue(fact["repeat_issue"], "понятные значения той же строки сохраняются")
+        self.assertIn("import-emotion-invalid", cd.import_warnings(extract))
+        for code, check in cd.EXTRACT_CHECKS:
+            self.assertEqual(check(extract), [], f"{code}: предупреждение, а не ошибка")
+
+    def test_emotion_is_merged_across_annotation_rows_of_one_rating(self):
+        """Строки разметки одного кода: эмоция повторяется или есть в одной — конфликтом не считается."""
+        extract = self.emotion_extract(("VOC-1", "Текст", ["Тревога", 2, 1, 0, 0, 0, "цитата из отзыва клиента"]),
+                                       ("VOC-1", "Текст", [None] * 7))
+        self.assertEqual(len(extract.ratings), 1)
+        self.assertEqual((extract.ratings[0].emotion, extract.ratings[0].emotion_intensity), ("Тревога", 2))
+
     def test_optional_calendar_event_columns_are_read_by_name(self):
         self.workbook()
         workbook = load_workbook(self.source)

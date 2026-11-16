@@ -74,6 +74,13 @@ MARKUP_COLUMNS = ("problem_id", "problem_final", "domain_final", "quote", "quote
 COLUMN_NAMES.update({name: name for name in MARKUP_COLUMNS})
 # Метка — одна строка разметки факта: поля в порядке кортежа Rating.annotations
 ANNOTATION_FIELDS = ("domain", "problem_type", "problem") + MARKUP_COLUMNS
+# Эмоция отзыва (ПД-159, неделя 16–22.11): необязательные колонки разметки листа оценок, пока только за ноябрь.
+# Пустая ячейка — «нет данных» (None), не 0 и не «Нет»; у оценки без комментария — всегда None.
+EMOTIONS = ("Злость", "Тревога", "Усталость", "Растерянность", "Недоверие", "Пожелание", "Удовлетворение", "Нет")
+EMOTION_FLAGS = ("churn_threat", "repeat_issue", "money_at_risk", "sarcasm")
+EMOTION_FIELDS = ("emotion", "emotion_intensity", *EMOTION_FLAGS, "emotion_quote")
+EMOTION_INTENSITY = range(0, 4)
+COLUMN_NAMES.update({name: name for name in EMOTION_FIELDS})
 QUOTE_AT = ANNOTATION_FIELDS.index("quote")
 CHANNEL_ALIASES = {
     "ЮЛ: Мобильное приложение (АБМ)": "АБМ", "ЮЛ: Интернет-банк": "НИБ",
@@ -193,6 +200,15 @@ class Rating:
     quote_source: str | None = None
     # Несколько строк разметки одного факта: кортежи полей ANNOTATION_FIELDS.
     annotations: tuple[tuple[str | None, ...], ...] = ()
+    # Эмоция отзыва (EMOTION_FIELDS); None — нет данных. emotion_invalid — в строке было значение вне списка
+    emotion: str | None = None
+    emotion_intensity: int | None = None
+    churn_threat: bool | None = None
+    repeat_issue: bool | None = None
+    money_at_risk: bool | None = None
+    sarcasm: bool | None = None
+    emotion_quote: str | None = None
+    emotion_invalid: bool = False
 
     @property
     def annotation(self) -> tuple[str | None, ...]:
@@ -377,6 +393,54 @@ def as_segment(value: object) -> str | None:
         return NO_SEGMENT
     text = as_text(value)
     return SEGMENT_ALIASES.get(text.casefold(), text) if text else None
+
+
+_EMOTIONS_FOLDED = {name.casefold(): name for name in EMOTIONS}
+_TRUE = frozenset({"1", "да", "true", "yes", "y", "д"})
+_FALSE = frozenset({"0", "нет", "false", "no", "n", "н"})
+
+
+def as_flag(value: object) -> tuple[bool | None, bool]:
+    """Флаг эмоции: 1/0, да/нет, true/false → bool; пусто → None. Второе — значение было, но непонятное."""
+    if isinstance(value, bool):
+        return value, False
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value), False
+    text = as_text(value)
+    if text is None:
+        return None, False
+    folded = text.casefold()
+    if folded in _TRUE or folded in {"1.0"}:
+        return True, False
+    if folded in _FALSE or folded in {"0.0"}:
+        return False, False
+    return None, True
+
+
+def emotion_values(cells: dict, client_comment: str | None) -> dict:
+    """Поля EMOTION_FIELDS строки оценки. Без комментария — всё None: «Нет»/0 у такой оценки — не данные о накале."""
+    empty = {name: None for name in EMOTION_FIELDS}
+    if not any(cells.get(name) is not None for name in EMOTION_FIELDS):
+        return {**empty, "emotion_invalid": False}
+    invalid = False
+    emotion_text = as_text(cells.get("emotion"))
+    emotion = _EMOTIONS_FOLDED.get(emotion_text.casefold()) if emotion_text else None
+    invalid |= bool(emotion_text) and emotion is None
+    raw_intensity = cells.get("emotion_intensity")
+    intensity = None
+    if as_text(raw_intensity) is not None:
+        text = str(raw_intensity).strip()
+        match = re.fullmatch(r"([0-9])(?:[.,]0+)?", text) if not isinstance(raw_intensity, bool) else None
+        intensity = int(match.group(1)) if match and int(match.group(1)) in EMOTION_INTENSITY else None
+        invalid |= intensity is None
+    flags = {}
+    for name in EMOTION_FLAGS:
+        flags[name], odd = as_flag(cells.get(name))
+        invalid |= odd
+    values = {"emotion": emotion, "emotion_intensity": intensity, **flags, "emotion_quote": as_text(cells.get("emotion_quote"))}
+    if not (client_comment and client_comment.strip()):
+        values = empty
+    return {**values, "emotion_invalid": invalid}
 
 
 def as_role(value: object) -> str | None:
@@ -613,7 +677,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if local and not groups:
         raise SchemaError("no-filled-ratings: в выгрузке нет заполненных оценок")
     compare = [item.name for item in fields(Rating)
-               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS}]
+               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid"}]
     ratings = []
     notices = list(extract.import_warnings)
     resolved = extract.resolved_conflicts
@@ -640,7 +704,10 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
             notices.append("import-multiple-annotations")
         # Скаляры совместимы со старым JSON; расчёты читают все annotations.
         primary = annotations[0] if annotations else (None,) * len(ANNOTATION_FIELDS)
-        ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations))
+        # Эмоция — одна на оценку: строки разметки одного кода повторяют её, берётся первая заполненная
+        emotion = {name: next((getattr(row, name) for row in rows if getattr(row, name) is not None), None) for name in EMOTION_FIELDS}
+        ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion,
+                               emotion_invalid=any(row.emotion_invalid for row in rows)))
     if resolved and "import-conflicts-resolved" not in notices:
         notices.append("import-conflicts-resolved")
     channels = {rating.channel for rating in ratings}
@@ -800,6 +867,7 @@ def _read_ratings(sheet, positions):
             role=as_role(cells.get(ROLE_COLUMN)),
             dko_category=_dko_category(cells),
             **{name: as_text(cells.get(name)) for name in MARKUP_COLUMNS},
+            **emotion_values(cells, as_text(cells["CLIENT_COMMENT"])),
         )
 
 

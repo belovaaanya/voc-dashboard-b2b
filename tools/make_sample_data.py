@@ -27,6 +27,7 @@ from voc_schema import (
     MARKS,
     DICTIONARY_COLUMNS,
     DICTIONARY_SHEET_PREFIX,
+    EMOTION_FIELDS,
     INCIDENT_COLUMNS,
     INCIDENTS_SHEET,
     INSIGHT_COLUMNS,
@@ -42,6 +43,10 @@ from voc_schema import (
 )
 
 SEED = 20260501
+# Эмоция отзыва (ПД-159): разметка только за последний месяц сэмпла, как в выгрузке — только за ноябрь.
+# Значения выдуманы и выводятся из index, не из rng: иначе сдвинулись бы оценки всего сэмпла.
+EMOTION_MONTH = (2026, 5)
+SAMPLE_EMOTIONS = ("Злость", "Тревога", "Усталость", "Растерянность", "Недоверие", "Пожелание")
 DEFAULT_OUTPUT = Path("data/voc-dashboard.xlsx")
 
 CURRENT_PERIOD = (date(2026, 5, 1), date(2026, 5, 31))
@@ -505,6 +510,7 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
         device_os = "and" if index % 5 < 3 else "ios"
         app_version = APP_VERSIONS[(index // 3) % len(APP_VERSIONS)]
     role = None if index % 23 == 0 else ROLES[(index // 7) % len(ROLES)]
+    emotion = _sample_emotion(day, mark, comment, index)
 
     return [
         code,
@@ -524,7 +530,23 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
         device_os,
         app_version,
         role,
+        *emotion,
     ]
+
+
+def _sample_emotion(day, mark, comment, index):
+    """Выдуманная разметка эмоции: за последний месяц, часть пустых; у оценок без комментария — «Нет»/0,
+    которые импорт обязан превратить в «нет данных»."""
+    if (day.year, day.month) != EMOTION_MONTH or index % 9 == 0:
+        return [None] * len(EMOTION_FIELDS)
+    if not comment:
+        return ["Нет", 0, 0, 0, 0, 0, None] if index % 5 == 0 else [None] * len(EMOTION_FIELDS)
+    if mark == 5:
+        return ["Удовлетворение" if index % 2 else "Нет", 0, 0, 0, 0, 0, None]
+    words = comment.split()
+    quote = " ".join(words[: 3 + index % 4]) if len(words) >= 3 else None
+    return [SAMPLE_EMOTIONS[index % len(SAMPLE_EMOTIONS)], 1 + index % 3, int(index % 4 == 0), int(index % 6 == 0),
+            int(index % 10 == 0), int(index % 15 == 0), quote]
 
 
 def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
@@ -545,7 +567,7 @@ def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
             sheet.append(row)
 
     for channel, rows in ratings.items():
-        add_sheet(channel, [*RATING_COLUMNS, ROLE_COLUMN], rows)
+        add_sheet(channel, [*RATING_COLUMNS, ROLE_COLUMN, *EMOTION_FIELDS], rows)
     for channel, entries in DICTIONARIES.items():
         add_sheet(DICTIONARY_SHEET_PREFIX + channel, DICTIONARY_COLUMNS, entries)
     add_sheet(

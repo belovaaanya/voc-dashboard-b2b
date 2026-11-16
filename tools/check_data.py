@@ -844,6 +844,9 @@ def import_warnings(extract: Extract, *, local=False) -> list[str]:
     # Отрицательный эффект аварии — ошибка источника: сохраняется, сборку не роняет, но о нём сказано
     if any((incident_effect(row.effect) or 0) < 0 for row in extract.incidents):
         codes.append("import-incident-invalid-effect")
+    # Эмоция вне списка, накал вне 0–3 или непонятный флаг: значение не учитывается, сборка идёт (ПД-159)
+    if any(rating.emotion_invalid for rating in extract.ratings):
+        codes.append("import-emotion-invalid")
     if local:
         for code, check in (("import-extra-segment", lambda e: any(r.segment not in SEGMENTS + ["", NO_SEGMENT] for r in e.ratings)),
                             ("import-extra-os", check_device_os), ("import-unmapped", check_dictionary_join)):

@@ -26,7 +26,7 @@ from pathlib import Path
 
 from voc_schema import (
     ANNOTATION_FIELDS,
-    INSIGHTS_SHEET, MARKS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
+    EMOTION_FIELDS, INSIGHTS_SHEET, MARKS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
     incident_effect, incident_problems, load, rollout_users,
 )
 
@@ -122,6 +122,9 @@ def quotes_of(rating) -> dict:
     return quotes
 
 
+EMOTION_ROW_FIELDS = tuple(name for name in EMOTION_FIELDS if name != "emotion_quote")
+
+
 def build_ratings(extract: Extract) -> list[dict]:
     return [
         {
@@ -150,6 +153,8 @@ def build_ratings(extract: Extract) -> list[dict]:
             **({"app_version": rating.app_version} if rating.app_version else {}),
             **({"annotations": [annotation_json(annotation)
                                 for annotation in rating.annotations]} if len(rating.annotations) > 1 else {}),
+            # Эмоция отзыва (ПД-159): для счёта и сортировки — в строке среза; нет ключа — нет данных (null)
+            **{name: getattr(rating, name) for name in EMOTION_ROW_FIELDS if getattr(rating, name) is not None},
         }
         for rating in extract.ratings
         if rating.mark is not None
@@ -173,6 +178,8 @@ def build_verbatim(extract: Extract) -> dict:
                 "app_version": rating.app_version,
                 # Цитата строки разметки по `problem_id`: лента «Топ проблем» показывает её, а не комментарий обращения
                 **({"quotes": quotes} if (quotes := quotes_of(rating)) else {}),
+                # Цитата эмоции — текст клиента, поэтому в lazy-файле, а не в строке среза
+                **({"emotion_quote": rating.emotion_quote} if rating.emotion_quote else {}),
             }
     return {"items": items}
 
