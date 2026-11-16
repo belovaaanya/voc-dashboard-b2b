@@ -14,13 +14,14 @@ import { chartDomain } from '../core/chart-geometry.js';
 import { clampToDomain, sharedTrendDomain } from '../core/segment-trend.js';
 import { colourScale } from '../core/antidrivers.js';
 import { STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, monthsOf } from '../core/digest.js';
+import { earliestDate, latestDate } from '../core/dates.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { MONTHS, formatBucket, formatCount, formatInterval, formatImpact, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
 import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
-import { DELTA_SHAPES, GROWTH, countDeltaNode, countGroupNode, countNode, forecastNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
+import { DELTA_SHAPES, GROWTH, countDeltaNode, countGroupNode, countNode, forecastNode, sufficiencyNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
 import { ratingsForecast } from '../core/forecast.js';
 import { valueDelta } from '../components/value-delta.js';
 import { monthTitle } from '../components/month-picker.js';
@@ -467,17 +468,25 @@ const ROLE_PORTRAITS = {
 
 const rolesCache = new WeakMap();
 /* J-168: месяц ролей — месяц конца периода шапки: своего выбора месяца у страницы нет */
-/* J-174: из фильтров шапки страница ролей учитывает только ОС (iOS / Android у АБМ) */
-const osRowsCache = new WeakMap();
+/*
+  J-174: из фильтров шапки страница ролей учитывает только сегмент (ММБ / СБ / КИБ) и ОС (iOS / Android у АБМ):
+  плитки, линии, проблемы, строка других ролей и прогноз — по выбранным; план — канала, как у карточек сегментов главной
+*/
+const ROLE_FILTERS = ['segment', 'os'];
+const filteredRowsCache = new WeakMap();
+function roleFilters(context) {
+  return ROLE_FILTERS.map((key) => ({ key, selected: context.state.filters?.[key] ?? [], dimension: context.dimensions?.find((item) => item.key === key) }))
+    .filter(({ selected, dimension }) => selected.length && dimension);
+}
+
 function roleRows(context) {
-  const selected = context.state.filters?.os ?? [];
-  const dimension = context.dimensions?.find(({ key }) => key === 'os');
-  if (!selected.length || !dimension) return context.channelRows;
-  const key = selected.join('|');
-  const saved = osRowsCache.get(context.channelRows);
+  const active = roleFilters(context);
+  if (!active.length) return context.channelRows;
+  const key = JSON.stringify(active.map(({ key: name, selected }) => [name, selected]));
+  const saved = filteredRowsCache.get(context.channelRows);
   if (saved?.key === key) return saved.rows;
-  const rows = context.channelRows.filter((row) => dimension.values(row, context.reference).some((value) => selected.includes(value)));
-  osRowsCache.set(context.channelRows, { key, rows });
+  const rows = context.channelRows.filter((row) => active.every(({ dimension, selected }) => dimension.values(row, context.reference).some((value) => selected.includes(value))));
+  filteredRowsCache.set(context.channelRows, { key, rows });
   return rows;
 }
 
@@ -488,7 +497,9 @@ function rolesOf(context) {
   const key = JSON.stringify([context.state.channel, month]);
   const saved = rolesCache.get(rows);
   if (saved?.key === key && saved.reference === context.reference) return saved.roles;
-  const roles = buildRoles({ rows, month, reference: context.reference, channel: context.state.channel });
+  /* Границы выгрузки — по всему каналу: фильтры страницы не делают месяц «незаконченным» */
+  const dataRange = { from: earliestDate(context.channelRows), to: latestDate(context.channelRows) };
+  const roles = buildRoles({ rows, month, reference: context.reference, channel: context.state.channel, dataRange });
   rolesCache.set(rows, { key, reference: context.reference, roles });
   return roles;
 }
@@ -525,8 +536,9 @@ export function renderOtherRoles(block, context) {
 
 export function renderRoles(block, context) {
   const data = rolesOf(context);
-  const os = context.dimensions?.some(({ key }) => key === 'os') ? context.state.filters?.os ?? [] : [];
-  const name = [context.label('channel', context.state.channel), ...(os.length ? [os.join(', ')] : [])].join(' · ');
+  /* Заголовок: «VOC ролей · канал · сегмент · ОС · месяц» — выбранные фильтры страницы по порядку */
+  /* Сегмент и ОС — кодами, как в чипе шапки («КИБ», «iOS»): полное имя сегмента переносило заголовок на две строки */
+  const name = [context.label('channel', context.state.channel), ...roleFilters(context).map(({ selected }) => selected.join(', '))].join(' · ');
   block.setTitle(data ? `VOC ролей · ${name} · ${monthTitle(data.month)}` : `VOC ролей · ${name}`);
   if (!data?.roles.length) return unavailable(block);
   block.setHead({ controls: [segmented({
@@ -672,8 +684,9 @@ export const digestRole = (index) => (block, context) => {
       прогнозом по темпу; без прошлого месяца — прочерк (J-172)
     */
     hasPrevious
-      ? metaRowNode(countGroupNode(role.count, role.previousCount, data.period), forecastNode(role.count, role.previousCount, data.period, { focusable: true }))
-      : metaRowNode(countNode(role.count), roleLead(null, false)),
+      ? metaRowNode(countGroupNode(role.count, role.previousCount, data.period), forecastNode(role.count, role.previousCount, data.period, { focusable: true }),
+        sufficiencyNode(role.ratings, { focusable: true }))
+      : metaRowNode(countNode(role.count), roleLead(null, false), sufficiencyNode(role.ratings, { focusable: true })),
     ...(role.raw !== null && roundVoc(role.raw) !== roundVoc(role.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(role.raw)} без поправки`))] : []));
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');
