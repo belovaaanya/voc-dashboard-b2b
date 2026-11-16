@@ -269,7 +269,7 @@ export function countGroupNode(count, previousCount, period = null) {
   Прогноз двумя строками: подсказка не переносит строки и не шире 440 px, а «к концу квартала … к III кварталу»
   одной строкой в неё не помещается
 */
-function forecastLines(count, previousCount, period) {
+export function forecastLines(count, previousCount, period) {
   const forecast = ratingsForecast(count, period, previousCount);
   if (!forecast) return null;
   const total = roundCount(forecast.forecast);

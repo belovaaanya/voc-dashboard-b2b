@@ -564,7 +564,12 @@
 */
 .card--role:not([hidden]) {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /*
+    Левая колонка — 240 px у всех плиток: строка «N оценок ±N · N с ОС» помещается в одну строку при обычных числах,
+    линии соседних плиток начинаются на одной вертикали; длинная строка не раздвигает колонку — «· N с ОС» переносится
+    целиком (по содержимому колонка была 209–226 px и линии стояли вразнобой)
+  */
+  grid-template-columns: calc(var(--space-10) * 6) minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   column-gap: var(--space-8);
 }
@@ -843,3 +848,10 @@
   visibility: hidden;
 }
 
+
+/* Одна строка под VOC роли: «· N с ОС» со знаком подсказки — одним элементом строки, переносится целиком */
+.role-card__feedback > .metric__hint,
+.role-card__feedback > .metric__warning {
+  margin-inline-start: var(--space-2);
+  vertical-align: middle;
+}

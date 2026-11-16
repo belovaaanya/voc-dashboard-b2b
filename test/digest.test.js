@@ -313,12 +313,30 @@ test('roles SHOULD count 1–3 ratings with feedback and their share of 1–3 pe
   const context = { channelRows: rows, dimensions: [], state: { channel: 'АБМ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
   const block = createBlock({ title: 'Роль' });
   digestRole(2)(block, context);
+  const marks = (node) => node.querySelectorAll('.metric__hint, .metric__warning, .metric__forecast').length;
+  const captions = block.element.querySelectorAll('.metric__caption');
+  assert.equal(captions.length, 1, 'одна строка под числом: оценки и «с ОС» вместе');
   const row = block.element.querySelector('.role-card__feedback');
-  assert.match(row.textContent, /^2 с ОС50,0\s%\sот 1–3\?$/, 'число, доля от 1–3, «?» с пояснением');
-  const hint = row.querySelector('.metric__hint');
-  assert.match(hint.getAttribute('aria-label'), /Входят: комментарий клиента или обзвон с установленной причиной снижения/);
-  assert.match(hint.getAttribute('aria-label'), /Не входят: недозвон и отказ от ОС без комментария/);
+  assert.equal(row.parentElement, captions[0]);
+  assert.match(row.textContent, /^2 с ОС/, 'на экране — только число с ОС, доли нет');
+  assert.doesNotMatch(captions[0].textContent.replace(/С ОС —[\s\S]*$/, ''), /от 1–3/);
+  assert.equal(marks(block.element.querySelector('.role-card__lead')), 1, 'один знак на строку');
+  const warning = row.querySelector('.metric__warning');
+  assert.ok(warning, '5 оценок — малая выборка: знак — предупреждение, а не «?»');
+  const label = warning.getAttribute('aria-label');
+  assert.match(label, /^Мало оценок\. Меньше 420\sоценок за период\. /);
+  assert.match(label, /2 с ОС — 50,0\s%\sот оценок 1–3/);
+  assert.match(label, /Входят: комментарий клиента или обзвон с установленной причиной снижения\. /);
+  assert.match(label, /Не входят: недозвон и отказ от ОС без комментария$/);
+
+  const many = [...Array.from({ length: 420 }, () => accountant('2026-05-11', 5, false)), accountant('2026-05-04', 1, true), accountant('2026-06-01', 5, false)];
+  digestRole(2)(block, { ...context, channelRows: many });
+  const hint = block.element.querySelector('.role-card__feedback').querySelector('.metric__hint');
+  assert.ok(hint, 'выборка достаточна — «?»');
+  assert.equal(marks(block.element.querySelector('.role-card__lead')), 1);
+  assert.doesNotMatch(hint.getAttribute('aria-label'), /Мало оценок/);
+  assert.match(hint.getAttribute('aria-label'), /^1 с ОС — 100,0\s%\sот оценок 1–3/);
 
   digestRole(2)(block, { ...context, channelRows: [accountant('2026-05-04', 2, undefined), accountant('2026-06-01', 5, true)] });
-  assert.match(block.element.querySelector('.role-card__feedback').textContent, /^— с ОС\?$/, 'признак не вычислен — тире');
+  assert.match(block.element.querySelector('.role-card__feedback').textContent, /^— с ОС/, 'признак не вычислен — тире');
 });

@@ -20,8 +20,8 @@ import { icon } from '../ui/icons.js';
 import { MONTHS, formatBucket, formatCount, formatInterval, formatImpact, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
 import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
-import { MINIMUM_RATINGS } from '../core/sufficiency.js';
-import { DELTA_SHAPES, GROWTH, countDeltaNode, countGroupNode, countNode, forecastNode, sufficiencyNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
+import { MINIMUM_RATINGS, sampleSufficiency } from '../core/sufficiency.js';
+import { DELTA_SHAPES, GROWTH, countDeltaNode, countGroupNode, countNode, forecastLines, forecastNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
 import { ratingsForecast } from '../core/forecast.js';
 import { valueDelta } from '../components/value-delta.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
@@ -652,31 +652,43 @@ function roleTrend(role, data) {
   return wrap;
 }
 
+/* Фразы подсказки — строками не шире подсказки; доступное имя читает каждую фразу целиком */
 const FEEDBACK_HINT = [
-  'С ОС — оценки 1–3 с обратной связью',
-  'Входят: комментарий клиента или обзвон',
-  'с установленной причиной снижения',
-  'Не входят: недозвон и отказ от ОС',
-  'без комментария',
+  ['Входят: комментарий клиента или обзвон', 'с установленной причиной снижения'],
+  ['Не входят: недозвон и отказ от ОС', 'без комментария'],
 ];
 
 /*
-  Оценки 1–3 с ОС строкой под оценками: число — главное, доля от 1–3 — за точкой, как ступень «С ОС» конверсии.
-  Признак не вычислен (устаревший JSON) — тире; без оценок 1–3 доли нет. Что входит — в подсказке «?»
+  Строка под числом — одна (решение пользователя: две строки и три значка — нагромождение): «N оценок ±N · N с ОС» и
+  один знак в конце. Всё, что раньше было отдельными значками, — в его подсказке: прогноз незаконченного месяца, малая
+  выборка (D-25), что такое «с ОС» и доля от 1–3. При малой выборке знак — иконка предупреждения вместо «?»: пометка
+  видна без наведения, значков по-прежнему один. «· N с ОС» со знаком переносится целиком
 */
-function feedbackRow(feedback) {
-  const count = element('span', 'metric__meta');
-  if (feedback.count === null) count.append(emptyValue('признак не вычислен'), ' с ОС');
-  else count.textContent = `${formatCount(feedback.count)} с ОС`;
-  const share = feedback.share === null ? null : element('span', 'metric__meta', `${formatShare(feedback.share)} от 1–3`);
-  const hint = element('span', 'metric__hint', '?');
-  hint.setAttribute('role', 'img');
-  hint.setAttribute('aria-label', FEEDBACK_HINT.join(' '));
-  hint.setAttribute('tabindex', '0');
-  hoverTooltip(hint, FEEDBACK_HINT);
-  const row = metaRowNode(count, share, hint);
-  row.classList.add('role-card__feedback');
-  return row;
+function roleMetaRow(role, data, hasPrevious) {
+  const { feedback } = role;
+  const sample = sampleSufficiency(role.ratings);
+  const few = sample.n > 0 && !sample.sufficient;
+  const forecast = hasPrevious ? forecastLines(role.count, role.previousCount, data.period) : null;
+  const phrases = [
+    ...(few ? [['Мало оценок'], [`Меньше ${formatRatings(sample.minimumRatings)} за период`]] : []),
+    ...(forecast ? [['Период не закончен'], forecast] : []),
+    [feedback.count === null ? 'С ОС — признак не вычислен'
+      : feedback.share === null ? `${formatCount(feedback.count)} с ОС — оценок 1–3 нет`
+        : `${formatCount(feedback.count)} с ОС — ${formatShare(feedback.share)} от оценок 1–3`],
+    ...FEEDBACK_HINT,
+  ];
+  const lines = phrases.flat();
+  const mark = few ? element('span', 'metric__warning') : element('span', 'metric__hint', '?');
+  if (few) mark.append(icon('alert', 'metric__warning-icon'));
+  mark.setAttribute('role', 'img');
+  mark.setAttribute('aria-label', phrases.map((phrase) => phrase.join(' ')).join('. '));
+  mark.setAttribute('tabindex', '0');
+  hoverTooltip(mark, lines);
+  const withFeedback = element('span', 'metric__meta role-card__feedback');
+  if (feedback.count === null) withFeedback.append(emptyValue('признак не вычислен'), ' с ОС');
+  else withFeedback.append(`${formatCount(feedback.count)} с ОС`);
+  withFeedback.append(mark);
+  return metaRowNode(...(hasPrevious ? [countGroupNode(role.count, role.previousCount, data.period)] : [countNode(role.count), roleLead(null, false)]), withFeedback);
 }
 
 /*
@@ -707,15 +719,8 @@ export const digestRole = (index) => (block, context) => {
   const vocFigure = element('div', 'metric');
   const hasPrevious = role.countDelta !== null;
   vocFigure.append(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious)),
-    /*
-      Оценки с дельтой — общей парой карточек метрик (J-280): в незаконченном месяце дельта третьим серым, за ней «?» с
-      прогнозом по темпу; без прошлого месяца — прочерк (J-172)
-    */
-    hasPrevious
-      ? metaRowNode(countGroupNode(role.count, role.previousCount, data.period), forecastNode(role.count, role.previousCount, data.period, { focusable: true }),
-        sufficiencyNode(role.ratings, { focusable: true }))
-      : metaRowNode(countNode(role.count), roleLead(null, false), sufficiencyNode(role.ratings, { focusable: true })),
-    feedbackRow(role.feedback),
+    /* Оценки с дельтой — общей парой карточек метрик (J-280); без прошлого месяца — прочерк (J-172) */
+    roleMetaRow(role, data, hasPrevious),
     ...(role.raw !== null && roundVoc(role.raw) !== roundVoc(role.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(role.raw)} без поправки`))] : []));
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');
