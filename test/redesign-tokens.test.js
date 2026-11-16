@@ -1,4 +1,4 @@
-/** J-?: общие токены по редизайну (Figma): один коридор плана везде (подложку карточки делает #218). */
+/** J-?: общие токены по редизайну (Figma): подложка карточки светлой темы и один коридор плана везде. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,6 +9,16 @@ const at = TOKENS.indexOf(":root[data-theme='light']");
 const DARK = TOKENS.slice(0, at);
 const LIGHT = TOKENS.slice(at);
 const token = (block, name) => block.match(new RegExp(`^\\s*--${name}:\\s*([^;]+);`, 'm'))?.[1].trim();
+
+test('подложка карточки светлой темы — 1 в 1 по макету: рамка 1 px белая, тень и свечение', () => {
+  assert.equal(token(LIGHT, 'color-card-border'), '#FFFFFF');
+  assert.equal(token(LIGHT, 'card-border-width'), '1px');
+  assert.equal(token(LIGHT, 'card-glow'), 'inset 0 0 8px rgba(255, 255, 255, 0.32)');
+  assert.match(token(LIGHT, 'card-shadow'), /0 14px 18px rgba\(51, 51, 89, 0\.06\)/);
+  assert.match(token(LIGHT, 'card-fill'), /rgba\(255, 255, 255, 0\), rgba\(255, 255, 255, 0\.8\)/);
+  assert.equal(token(DARK, 'card-border-width'), 'var(--hairline)', 'тёмная — прежняя волосяная рамка');
+  assert.match(read('site/css/shell.css'), /border: var\(--card-border-width\) solid var\(--color-card-border\);/);
+});
 
 test('один коридор плана: стопы 30 % и 75 % из общих токенов, пара темы', () => {
   assert.deepEqual([token(LIGHT, 'color-plan-band-mid'), token(LIGHT, 'color-plan-band')],
