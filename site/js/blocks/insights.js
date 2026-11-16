@@ -387,7 +387,8 @@ function kindChips(block, context, counts, kinds) {
   /* Две группы — строкой каждая, с подписью: из оценок и внешние события */
   const rows = new Map(KIND_GROUPS.map(({ value, label }) => {
     const row = element('div', 'insight-kinds__group');
-    const caption = element('span', 'insight-kinds__caption', label);
+    /* Неделя 16–22.11: подпись группы — только для screen reader: видимая съедала строку над лентой */
+    const caption = element('span', 'insight-kinds__caption visually-hidden', label);
     /* Имя группы — её видимая подпись: screen reader читает его один раз */
     caption.id = `insight-kinds-${value}`;
     row.setAttribute('role', 'group');
@@ -401,6 +402,11 @@ function kindChips(block, context, counts, kinds) {
     const label = kindLabel(kind, context.state.channel);
     const pressed = chosen.has(value);
     const count = counts.get(value) ?? 0;
+    /*
+      Неделя 16–22.11: тип без событий в ленте не занимает места — при 1440 чипы съедали три строки над лентой. Его
+      и раньше нельзя было выбрать; все типы и их правила — в окне «Типы событий». Выбранный остаётся, чтобы его снять
+    */
+    if (!pressed && count === 0) continue;
     const chip = element('button', 'insight-kind');
     chip.type = 'button';
     chip.dataset.kind = value;
@@ -428,6 +434,8 @@ function kindChips(block, context, counts, kinds) {
     });
     rows.get(kind.group).append(chip);
   }
+  /* Группа без видимых чипов — без подписи: «Внешние события» над пустотой не стоят */
+  for (const row of rows.values()) if (!row.querySelector('.insight-kind')) row.remove();
   return group;
 }
 

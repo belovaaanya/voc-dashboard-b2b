@@ -17,16 +17,18 @@
   выбранный чип — яркая рамка и подложка, как выбранная строка. Узкий рейл переносит чипы
 */
 .insight-kinds {
-  display: grid;
-  gap: var(--space-2);
-}
-
-/* Ревью 13.11: группа типов — подпись и чипы одной строкой с переносом */
-.insight-kinds__group {
+  /*
+    Неделя 16–22.11: над лентой — не больше двух строк чипов: обе группы одним потоком с переносом, подписи групп —
+    только для screen reader (порядок тот же: сначала из оценок, потом внешние), тип без событий не показан
+  */
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-1);
+}
+
+/* Группа типов — часть общего потока чипов; роль группы и её имя остаются для screen reader */
+.insight-kinds__group {
+  display: contents;
 }
 
 .insight-kinds__caption {
@@ -198,8 +200,13 @@
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  /* Неделя 16–22.11: лента — группы по типу; между группами больше, чем между событиями в группе (32 против 20) */
-  gap: var(--space-8);
+  /*
+    Неделя 16–22.11: при 1440 в ленте было видно 2–3 события. Зазоры — по шкале строки: между группами --gap-row (16),
+    между событиями группы — 4 (поле самой строки уже 8). Верх и низ списка гаснут: строка не режется ровной кромкой
+  */
+  gap: var(--gap-row);
+  padding-block: var(--space-2);
+  mask-image: var(--scroll-edge-fade);
   min-height: 0;
   overflow-y: auto;
   /* Место под полосу есть всегда: правый край строк не прыгает, когда список начинает прокручиваться */
@@ -219,7 +226,8 @@
   flex-shrink: 0;
   width: 100%;
   min-height: var(--space-10);
-  padding: var(--space-2);
+  /* Неделя 16–22.11: по вертикали поле 4, а не 8 — при 1440 в ленте видно 5–6 событий; плашка наведения та же по ширине */
+  padding: var(--space-1) var(--space-2);
   background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
@@ -290,7 +298,7 @@
 .insight-group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-1);
 }
 
 .insight-group__head {
