@@ -182,7 +182,16 @@ test('J-348 зона сужает жалобы строк, а доля и уро
   assert.equal(zone3['Острая'].count, 4);
   assert.equal(zone3['Острая'].currentShare, (4 / 20) * 100, 'доля — от всей базы среза, а не от зоны');
   assert.ok(zone3['Острая'].negativeShare < all['Острая'].negativeShare, 'доля негатива зоны — часть общей, не пересчитана от зоны');
-  assert.deepEqual(zone3['Острая'].heat, all['Острая'].heat, 'накал проблемы — по всем её комментариям, а не по зоне');
+  assert.equal(zone3['Острая'].heat.labelled, all['Острая'].heat.labelled, 'база накала — все комментарии проблемы');
+  assert.equal(zone3['Острая'].heat.share, 40, 'острые зоны от всех размеченных комментариев проблемы');
+  const zone1 = Object.fromEntries(build((row) => row.emotion_intensity === 1).map((card) => [card.problem, card]));
+  assert.equal(zone1['Острая'].heat.share, 0, 'в зоне 1 острых нет — 0 от той же базы');
+  /* Прошлый период без разметки эмоций при зоне — «нет данных», а не 0 */
+  const previous = [rating({ voc_ccode: 'P0', mark: 1, problem: 'Острая', domain: 'ФО', appeal_date: '2026-04-10' })];
+  const withPrevious = buildProblemCards(previous, current, { from: '2026-05-01', to: '2026-05-31' }, { items: { ...verbatim.items, P0: { client_comment: 'Синтетика P0' } } }, 'frequent',
+    { cut: 'domainProblem', limit: 10, only: (row) => row.emotion_intensity === 3 });
+  assert.equal(withPrevious[0].previousCount, null);
+  assert.equal(withPrevious[0].previousShare, null);
 });
 
 test('J-348 полоса над таблицей «Для аналитика»: нажатие сужает топ и ленту, повторное снимает; на главной полосы нет', async () => {
@@ -192,6 +201,8 @@ test('J-348 полоса над таблицей «Для аналитика»: 
   const current = [
     ...Array.from({ length: 3 }, (_, index) => labelled('Злость', 3, { voc_ccode: `A${index}`, mark: 1, domain: 'ФО', problem: 'Острая' })),
     ...Array.from({ length: 5 }, (_, index) => labelled('Усталость', 1, { voc_ccode: `B${index}`, mark: 2, domain: 'ФО', problem: 'Частая' })),
+    /* Негатив без размеченной проблемы — не жалоба таблицы: в полосу не входит, иначе зона открывала бы пустоту */
+    ...Array.from({ length: 4 }, (_, index) => labelled('Злость', 3, { voc_ccode: `N${index}`, mark: 1, domain: null, problem: null })),
   ];
   const verbatim = { items: Object.fromEntries(current.map(({ voc_ccode: id }) => [id, { client_comment: `Синтетика ${id}` }])) };
   const context = (analyst) => ({
@@ -216,7 +227,11 @@ test('J-348 полоса над таблицей «Для аналитика»: 
     zone('3').dispatch('click');
     assert.equal(zone('3').getAttribute('aria-pressed'), 'true');
     assert.deepEqual(names(), ['Острая'], 'топ сужен до жалоб зоны');
-    assert.match(readableText(block.element.querySelector('.verbatim-problems__feed')), /Острая/, 'лента — по проблеме зоны');
+    const feed = readableText(block.element.querySelector('.verbatim-problems__feed'));
+    assert.match(feed, /Острая/, 'лента — по проблеме зоны');
+    assert.match(feed, /Синтетика A0/);
+    assert.doesNotMatch(feed, /Синтетика B|Синтетика N/, 'в ленте только отзывы зоны');
+    assert.match(block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).startsWith('Доля')).title, /жалобы зоны от всех оценок среза/, 'база при зоне названа в шапке');
   } finally {
     zone('3').dispatch('click');
   }
