@@ -840,6 +840,54 @@ class StoreTest(unittest.TestCase):
             self.store.import_sheets([self.stage("Лист1.csv", b"a;b\n1;2\n")])
         self.assertEqual(failure.exception.errors[0]["code"], "schema")
 
+    def test_replace_channel_swaps_all_parts_in_place(self):
+        """J-?: «Заменить данные АБМ» — один файл вместо всех частей листа, без удаления и повторной загрузки."""
+        body = self.paths["АБМ"].read_bytes()
+        # Часть из двух строк старый лист целиком не перекрывает — у листа остаются две части
+        part = b"\n".join(body.split(b"\n")[:3]) + b"\n"
+        self.store.import_sheets([self.stage("АБМ__часть.csv", part)])
+        order = [entry["name"] for entry in self.store.sheets()]
+        self.assertEqual(order.count("АБМ"), 2, "positive control: у листа две части")
+        others = {entry["name"]: entry["file"] for entry in self.store.sheets() if entry["name"] != "АБМ"}
+        result = self.store.replace_sheet("АБМ", [self.stage("АБМ переразметка.csv", body)])
+        entries = self.store.sheets()
+        self.assertEqual(result["replaced"], "АБМ")
+        self.assertEqual([entry["name"] for entry in entries], [name for index, name in enumerate(order) if name != "АБМ" or order.index("АБМ") == index])
+        self.assertEqual({entry["name"]: entry["file"] for entry in entries if entry["name"] != "АБМ"}, others)
+        self.assertEqual([entry["label"] for entry in entries if entry["name"] == "АБМ"], [""])
+        self.assertEqual(len(self.csv_files()), len(self.paths), "старые части удалены с диска")
+
+    def test_broken_replacement_keeps_previous_channel(self):
+        files, index = self.csv_files(), self.store.sheets()
+        with self.paths["АБМ"].open(encoding="utf-8-sig", newline="") as file:
+            rows = list(csv.reader(file))
+        mark = next(index for index, name in enumerate(rows[0]) if name in {"MARK1_VALUE", "mark1"})
+        rows[1][mark] = "6"
+        with tempfile.TemporaryFile("w+", encoding="utf-8", newline="") as file:
+            csv.writer(file).writerows(rows)
+            file.seek(0)
+            body = file.read().encode("utf-8")
+        with self.assertRaises(ImportFailed) as failure:
+            self.store.replace_sheet("АБМ", [self.stage("АБМ.csv", body)])
+        self.assertIn("mark-range", [error["code"] for error in failure.exception.errors])
+        self.assertEqual((self.csv_files(), self.store.sheets()), (files, index))
+        self.assertEqual((self.store.data_dir / "manifest.json").read_bytes(), self.manifest)
+
+    def test_replace_guards(self):
+        body = self.paths["АБМ"].read_bytes()
+        cases = (
+            ("АБМ", ["АБМ.csv", "АБМ__2.csv"], "replace-one"),
+            ("КИБ", ["КИБ.csv"], "replace-unknown"),
+            ("plan", ["plan.csv"], "replace-unknown"),
+            ("АБМ", ["НИБ.csv"], "replace-other"),
+        )
+        for channel, names, code in cases:
+            with self.subTest(channel=channel, names=names), self.assertRaises(ImportFailed) as failure:
+                self.store.replace_sheet(channel, [self.stage(name, body) for name in names])
+            self.assertEqual(failure.exception.errors[0]["code"], code)
+            self.assertEqual(len(self.csv_files()), len(self.paths), "отказ не оставляет файлов")
+        self.assertEqual((self.store.data_dir / "manifest.json").read_bytes(), self.manifest)
+
     def test_remove_rebuilds_or_keeps_sheet(self):
         result = self.store.remove_sheet("insights")
         self.assertNotIn("insights", [sheet["name"] for sheet in result["sheets"]])

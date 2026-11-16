@@ -31,7 +31,9 @@ from voc_schema import (
     ROLLOUTS_SHEET,
     SchemaError, is_rating_sheet, read_extract, read_service_sheets,
 )
-from import_messages import NOT_CSV, READ_ENCODING, READ_TABLE, SAME_SHEET, check_messages, schema_message
+from import_messages import (
+    NOT_CSV, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
+)
 from xlsx_to_json import ConversionError, find_unmapped, reject_unrepresentable, write_data
 
 SOURCE_NAME = "CSV по листам"
@@ -145,7 +147,9 @@ class SheetStore:
         """Одна строка на лист: фрагменты оценок убираются только вместе."""
         sheets: dict[str, dict] = {}
         for entry in self.sheets():
-            sheet = sheets.setdefault(entry["name"], {"name": entry["name"], "updated_at": entry["updated_at"], "fragments": 0})
+            # `rating` — лист оценок канала: его данные можно заменить одним файлом (J-?)
+            sheet = sheets.setdefault(entry["name"], {"name": entry["name"], "updated_at": entry["updated_at"], "fragments": 0,
+                                                      "rating": is_rating_sheet(entry["name"])})
             sheet["updated_at"] = max(sheet["updated_at"], entry["updated_at"])
             sheet["fragments"] += 1
         return {"sheets": list(sheets.values())}
@@ -353,6 +357,50 @@ class SheetStore:
                 entries.insert(index, entry)
                 return
         entries.insert(same[-1] + 1, entry)
+
+    def replace_sheet(self, name: str, staged: list[dict]) -> dict:
+        """J-?: «Заменить данные канала» одним действием — новый файл заменяет все части листа `name`.
+
+        Раньше после переразметки лист канала удаляли и загружали заново: добавленный файл с тем же
+        именем вставал частью рядом со старым. Замена атомарна: набор без старых частей и с новым файлом
+        собирается целиком; не собрался — `ImportFailed`, индекс и дашборд прежние. Имя файла не важно
+        («АБМ переразметка.csv»), кроме имени другого канала: лист НИБ задаёт канал строкам сам, и файл
+        АБМ, поставленный на его место, молча стал бы данными НИБ.
+        """
+        try:
+            known = {entry["name"] for entry in self.sheets()}
+            if len(staged) != 1:
+                raise ImportFailed([_error("replace-one", REPLACE_ONE)])
+            if not is_rating_sheet(name) or name not in known:
+                raise ImportFailed([_error("replace-unknown", REPLACE_UNKNOWN)])
+            other = staged[0]["name"]
+            if other != name and other in known and is_rating_sheet(other):
+                raise ImportFailed([_error("replace-other", REPLACE_OTHER.format(file=_file_name(staged[0]), other=other, channel=name))])
+        except ImportFailed:
+            self.discard(staged)
+            raise
+        entry = {**staged[0], "name": name, "label": ""}
+        with self._lock:
+            try:
+                current = self.sheets()
+                # Лист встаёт на место старого: порядок каналов не меняется от замены
+                at = next(index for index, item in enumerate(current) if item["name"] == name)
+                entries = [item for item in current[:at] if item["name"] != name] + [entry] + [item for item in current[at:] if item["name"] != name]
+                try:
+                    extract = self._build(entries)
+                except ImportFailed as failure:
+                    # Подсказка называет выбранный файл, а не лист: имя файла при замене может быть любым
+                    raise ImportFailed(_explain([{**entry, "name": _file_name(staged[0])}], failure.errors)) from None
+                warnings, entries = self._publish(extract, entries)
+            except BaseException:
+                # Под замком: discard() взял бы его снова (Lock не реентерабелен)
+                self._pending.discard(entry["file"])
+                (self.sheets_dir / entry["file"]).unlink(missing_ok=True)
+                raise
+            self._pending.discard(entry["file"])
+            self._write_index(entries)
+            self._drop_unused(entries)
+        return {**self.describe(), "warnings": warnings, "rejected": [], "rejected_files": [], "waiting_for_ratings": False, "replaced": name}
 
     def remove_sheet(self, name: str) -> dict:
         with self._lock:

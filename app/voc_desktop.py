@@ -232,6 +232,8 @@ class DesktopHandler(QuietHandler):
         if any(type(size) is not int or size < 0 for size in sizes) or sum(sizes) != length:
             raise ValueError("files")
         self.store.check_names([str(file["name"]) for file in files])
+        # J-?: «Заменить данные канала» — имя листа в заголовке; без него файлы добавляются
+        replace = unquote(self.headers.get("X-Import-Replace", "")) or None
         staged = []
         try:
             for file in files:
@@ -239,7 +241,7 @@ class DesktopHandler(QuietHandler):
         except BaseException:
             self.store.discard(staged)
             raise
-        return self.store.import_sheets(staged)
+        return self.store.replace_sheet(replace, staged) if replace else self.store.import_sheets(staged)
 
     def _chunks(self, size):
         while size > 0:

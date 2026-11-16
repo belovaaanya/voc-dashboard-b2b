@@ -548,6 +548,21 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("/api/feedback", {"comment": "работает"}), (200, {"sent": True, "pending": 0}))
         self.assertEqual(self.call("/api/feedback", {"comment": ""})[0], 400)
 
+    def test_replace_header_routes_to_channel_replacement(self):
+        """J-?: «Заменить данные канала» — заголовок `X-Import-Replace`; без загруженного канала — понятный отказ."""
+        from urllib.parse import quote
+        body = b"x;y\n1;2\n"
+        request = Request(self.base + "/api/data/import", data=body, method="POST", headers={
+            "Content-Type": "application/octet-stream",
+            "X-Import-Files": quote(json.dumps([{"name": "переразметка.csv", "size": len(body)}])),
+            "X-Import-Replace": quote("АБМ"),
+        })
+        with self.assertRaises(HTTPError) as failure:
+            urlopen(request, timeout=10)
+        self.assertEqual(failure.exception.code, 422)
+        self.assertEqual(json.loads(failure.exception.read())["errors"][0]["code"], "replace-unknown")
+        self.assertEqual(sorted(path.name for path in (self.dir / "sheets").glob("*.csv")), [], "отказ не оставляет файлов")
+
     def test_foreign_origin_refused(self):
         self.assertEqual(self.call("/api/feedback", {"comment": "x"}, {"Origin": "https://evil.test"})[0], 403)
         self.assertEqual(self.call("/api/data/confluence", {"url": "x"}, {"Origin": "https://evil.test"})[0], 403)
