@@ -79,15 +79,13 @@ async function renderCard(context) {
   return view;
 }
 
-test('CONV-7 пустые состояния с причиной: неполный месяц, узкий фильтр, несколько сегментов, нет MAU — ступени не считаются', async () => {
+test('CONV-7 пустые состояния с причиной: узкий фильтр, несколько сегментов, нет MAU — ступени не считаются', async () => {
   const { CONVERSION_STATES } = await import('../site/js/blocks/conversion.js');
-  assert.equal((await renderCard({ period: { from: '2026-05-01', to: '2026-05-13', complete: false } })).state, CONVERSION_STATES.month);
   assert.equal((await renderCard({ state: { channel: 'АБМ', filters: { trigger: ['T1'] } } })).state, CONVERSION_STATES.filters);
   assert.equal((await renderCard({ state: { channel: 'АБМ', filters: { segment: ['ММБ', 'СБ'] } } })).state, CONVERSION_STATES.segments);
   assert.equal((await renderCard({ audience: [] })).state, 'Нет данных о MAU и рассылке опроса за месяц', 'листа нет — пустой список: не доли от оценок');
   assert.equal((await renderCard({ audience: undefined })).state, CONVERSION_STATES.audience);
   assert.equal((await renderCard({ state: { channel: 'АБМ', filters: {}, includeCashback: false } })).state, CONVERSION_STATES.cashback, 'без кэшбека оценки срезаны, а MAU — нет');
-  assert.equal(CONVERSION_STATES.month, 'Конверсия считается за полный месяц');
 });
 
 test('CONV-8 карточка: крупно доля от MAU, мелко число; MAU — 100 %; малые доли — два знака; подпись — «от MAU за май»', async () => {
@@ -183,4 +181,27 @@ test('CONV-13 база изменения — прошлый календарн�
   const partial = [rating({ mark: 5, appeal_date: '2026-04-15' }), rating({ mark: 5, appeal_date: '2026-05-31' })];
   const noChange = await renderCard({ rows: partial, select, audience });
   assert.equal(noChange.content.querySelectorAll('.delta').length, 0, 'выгрузка с середины апреля — изменения нет, а не ложный рост');
+});
+
+test('CONV-14 незаконченный период — последний полный месяц со своим срезом и явной подписью «за октябрь» (J-331)', async () => {
+  const { conversionMonth } = await import('../site/js/core/conversion.js');
+  const rows = [rating({ mark: 5, appeal_date: '2026-09-01' }), rating({ mark: 5, appeal_date: '2026-11-13' })];
+  const november = { preset: 'month', from: '2026-11-01', to: '2026-11-13', complete: false };
+  assert.deepEqual(conversionMonth(november, rows), { month: { preset: 'custom', from: '2026-10-01', to: '2026-10-31', complete: true }, shifted: true });
+  assert.equal(conversionMonth({ preset: 'quarter', from: '2026-07-01', to: '2026-09-30', complete: true }, rows).month.from, '2026-09-01', 'квартал — его последний полный месяц');
+  assert.equal(conversionMonth({ from: '2026-10-01', to: '2026-10-31', complete: true }, rows).shifted, false, 'полный месяц — он сам');
+  assert.equal(conversionMonth(november, [rating({ mark: 5, appeal_date: '2026-10-20' }), rating({ mark: 5, appeal_date: '2026-11-13' })]), null, 'полного месяца в выгрузке нет');
+
+  const asked = [];
+  const october = [rating({ mark: 5 }), rating({ mark: 2, has_feedback: true })];
+  const select = (range) => { asked.push([range.from, range.to]); return { rows: october }; };
+  const view = await renderCard({ period: november, rows, select, slice: [rating({ mark: 1 })],
+    audience: [{ ...AUDIENCE, month: '2026-10' }, { ...AUDIENCE, month: '2026-09' }] });
+  assert.equal(view.head.note, 'за октябрь — последний полный месяц, от MAU', 'подпись называет месяц явно');
+  assert.deepEqual(asked[0], ['2026-10-01', '2026-10-31'], 'срез — октября, а не ноябрьский');
+  assert.deepEqual(asked[1], ['2026-09-01', '2026-09-30'], 'изменение — к сентябрю');
+  const counts = view.content.querySelectorAll('.conversion__share').map((node) => node.textContent.replace(/\s/g, ' '));
+  assert.equal(counts[2], '2 оценки', 'оценки октября');
+  const { CONVERSION_STATES } = await import('../site/js/blocks/conversion.js');
+  assert.equal((await renderCard({ period: november, rows: [rating({ mark: 5, appeal_date: '2026-10-20' })], select })).state, CONVERSION_STATES.month);
 });

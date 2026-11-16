@@ -10,7 +10,7 @@ import { EMPTY } from '../shell/block.js';
 import { emptyValue } from '../components/empty-value.js';
 import { element, svgNode } from '../ui/dom.js';
 import { formatCount, formatShare, formatShareFine, monthName, plural } from '../core/format.js';
-import { audienceFor, conversionScope, isWholeMonth, previousMonth, surveyConversion } from '../core/conversion.js';
+import { audienceFor, conversionMonth, conversionScope, isWholeMonth, previousMonth, surveyConversion } from '../core/conversion.js';
 import { DELTA_SHAPES, GROWTH, deltaNode } from './metric-card.js';
 
 export const CONVERSION_TITLE = 'Конверсия опроса';
@@ -198,26 +198,27 @@ function stepNode({ key, label, short, count, share, change }, compact) {
   return item;
 }
 
-/* Подпись: база долей и месяц — «от MAU за май» */
-export function conversionNote(period) {
-  return period?.from ? `от MAU за ${monthName(period.from)}` : 'от MAU';
+/* Подпись: база долей и месяц — «от MAU за май»; выбран незаконченный период — явно: «за октябрь — последний полный месяц» */
+export function conversionNote(month, shifted = false) {
+  if (!month?.from) return 'от MAU';
+  return shifted ? `за ${monthName(month.from)} — последний полный месяц, от MAU` : `от MAU за ${monthName(month.from)}`;
 }
 
 /* Пустые состояния с причиной: ступени не пересчитываются (решение руководителей — без «у вас не сходится») */
 export const CONVERSION_STATES = {
-  month: 'Конверсия считается за полный месяц',
+  month: 'В выгрузке нет полного месяца для конверсии',
   filters: 'Конверсия считается для всего канала или одного сегмента — снимите фильтры по триггеру, ОС и другим',
   segments: 'Конверсия считается для всего канала или одного сегмента',
   cashback: 'Конверсия считается по всем оценкам канала — включите «С кэшбеком»',
   audience: 'Нет данных о MAU и рассылке опроса за месяц',
 };
 
-/** Почему конверсия не считается для среза — ключ `CONVERSION_STATES` — или null, если считается. */
-export function conversionBlocker({ period, rows, state, audience }) {
-  if (!isWholeMonth(period, rows)) return 'month';
+/** Почему конверсия не считается для среза за месяц `month` — ключ `CONVERSION_STATES` — или null, если считается. */
+export function conversionBlocker({ state, audience }, month) {
+  if (!month) return 'month';
   const scope = conversionScope(state?.filters, state);
   if (scope.reason) return scope.reason;
-  if (!audienceFor(audience, { channel: state?.channel, segment: scope.segment, month: period.from.slice(0, 7) })) return 'audience';
+  if (!audienceFor(audience, { channel: state?.channel, segment: scope.segment, month: month.from.slice(0, 7) })) return 'audience';
   return null;
 }
 
@@ -225,26 +226,34 @@ export function conversionBlocker({ period, rows, state, audience }) {
   База изменения — прошлый календарный месяц со своим срезом и своей строкой `audience`, и только если выгрузка покрывает
   его целиком: часть сентября против полного сентябрьского MAU показала бы ложный рост
 */
-function previousMonthBase({ period, rows, select, audience, state }, segment) {
-  const month = previousMonth(period);
-  if (!select || !isWholeMonth(month, rows)) return {};
-  const previousAudience = audienceFor(audience, { channel: state.channel, segment, month: month.from.slice(0, 7) });
-  return previousAudience ? { previous: select({ from: month.from, to: month.to }).rows, previousAudience } : {};
+function previousMonthBase({ rows, select, audience, state }, month, segment) {
+  const before = previousMonth(month);
+  if (!select || !isWholeMonth(before, rows)) return {};
+  const previousAudience = audienceFor(audience, { channel: state.channel, segment, month: before.from.slice(0, 7) });
+  return previousAudience ? { previous: select({ from: before.from, to: before.to }).rows, previousAudience } : {};
 }
 
-/** `compact` — узкая карточка («Для аналитика»): без ступеней MAU и опроса (их доли — в подписи шапки), дельты без стрелок. */
+/**
+ * `compact` — узкая карточка («Для аналитика»): без ступеней MAU и опроса (их доли — в подписи шапки), дельты без стрелок.
+ * Незаконченный период — конверсия за последний полный месяц со своим срезом (J-331), а не пустая карточка.
+ */
 export function renderConversion(block, context) {
-  const { slice, period, state, audience: sheet, compact = false } = context;
+  const { slice, period, rows, state, select, audience: sheet, compact = false } = context;
   block.setTitle?.(CONVERSION_TITLE);
-  block.setHead({ note: conversionNote(period) });
-  const blocker = conversionBlocker(context);
+  const chosen = conversionMonth(period, rows);
+  /* Срез другого месяца берётся тем же селектором с его границами: без селектора считать не по чему */
+  const resolved = chosen && (!chosen.shifted || select) ? chosen : null;
+  block.setHead({ note: conversionNote(resolved?.month ?? period, resolved?.shifted) });
+  const blocker = conversionBlocker(context, resolved?.month);
   if (blocker) {
     block.setState(EMPTY, CONVERSION_STATES[blocker]);
     return;
   }
+  const { month, shifted } = resolved;
   const { segment } = conversionScope(state.filters, state);
-  const audience = audienceFor(sheet, { channel: state.channel, segment, month: period.from.slice(0, 7) });
-  const all = surveyConversion(slice, audience, previousMonthBase(context, segment));
+  const audience = audienceFor(sheet, { channel: state.channel, segment, month: month.from.slice(0, 7) });
+  const ratings = shifted ? select({ from: month.from, to: month.to }).rows : slice;
+  const all = surveyConversion(ratings, audience, previousMonthBase(context, month, segment));
   /* Узкая карточка — оценки, 1–3 и «с ОС» от MAU: колонок три */
   const narrow = compact;
   const shown = narrow ? all.filter(({ key }) => !(key in WIDE)) : all;
