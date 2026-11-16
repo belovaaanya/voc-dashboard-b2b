@@ -18,7 +18,8 @@ import { dynamicsSheets, exportFileName } from '../core/export.js';
 import { downloadAction } from '../ui/download.js';
 import { planFor } from '../core/plan.js';
 import { roundDelta, roundVoc } from '../core/round.js';
-import { SCALE_OPTIONS, buildTimeSeries, recommendedScale, withDamage } from '../core/timeseries.js';
+import { SCALE_OPTIONS, buildTimeSeries, markPartial, recommendedScale, wholeBucketRange, withDamage } from '../core/timeseries.js';
+import { latestDate } from '../core/dates.js';
 import { ANOMALY_EVENT, EVENT_LANES, INCIDENT_EVENT, ROLLOUT_EVENT, SUSTAINED_EVENT, eventHint, eventLanes, majorEvents } from '../core/calendar.js';
 import { calendarEventsOf, calendarReady } from '../state/event-analysis.js';
 
@@ -493,11 +494,16 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
 export const POINT_HINT = 'Клик покажет события и антидрайверы этой точки';
 export const SELECTED_POINT_HINT = 'Клик снимет выбор';
 
+/* Неделя 16–22.11: интервал, который ещё идёт за последней датой данных, подписан как неполный — до какого дня данные */
+export const partialNote = (bucket) => `Неполный интервал: данные по ${formatDate(bucket.dataEnd)}`;
+
 function tooltipLines(bucket, damageMode) {
-  if (!damageMode) return [element('span', 'chart-tooltip__value', `${formatInterval(bucket)} · VOC ${formatVoc(bucket.voc)} · ${formatRatings(bucket.count)}`)];
+  const partial = bucket.partial ? [element('span', 'chart-tooltip__hint', partialNote(bucket))] : [];
+  if (!damageMode) return [element('span', 'chart-tooltip__value', `${formatInterval(bucket)} · VOC ${formatVoc(bucket.voc)} · ${formatRatings(bucket.count)}`), ...partial];
   return [
     element('span', 'chart-tooltip__value', `${formatInterval(bucket)} · Урон ${formatDelta(roundVoc(bucket.damage))} · ${formatRatings(bucket.count)}`),
     element('span', 'chart-tooltip__hint', `С пятёрками в этом интервале VOC периода — ${formatVoc(bucket.vocWithFives)}`),
+    ...partial,
   ];
 }
 
@@ -740,9 +746,11 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     const selected = selectionDays(context.state).some((day) => day >= bucket.from && day <= bucket.to);
     circle.classList.toggle('is-selected', selected);
     /* Выбранная и последняя точки — светящийся круг цвета точки, как иконка типа события (J-269); в уроне — на его линии */
-    if (!damageMode && (selected || index === last)) markPoint(circle, prefix, POINT_MARK_TONES[pointTone(bucket.voc, plan)]);
+    /* Неполный интервал (ещё идёт за последней датой данных) — полая точка вместо светящейся */
+    if (bucket.partial) circle.classList.add('chart-point--partial');
+    else if (!damageMode && (selected || index === last)) markPoint(circle, prefix, POINT_MARK_TONES[pointTone(bucket.voc, plan)]);
     circle.setAttribute('aria-pressed', String(selected));
-    circle.setAttribute('aria-label', `${formatInterval(bucket)}: VOC ${formatVoc(bucket.voc)}, ${damageMode ? `урон ${formatDelta(roundVoc(bucket.damage))}, ` : ''}${formatRatings(bucket.count)}`);
+    circle.setAttribute('aria-label', `${formatInterval(bucket)}: VOC ${formatVoc(bucket.voc)}, ${damageMode ? `урон ${formatDelta(roundVoc(bucket.damage))}, ` : ''}${formatRatings(bucket.count)}${bucket.partial ? `. ${partialNote(bucket)}` : ''}`);
     const reveal = () => {
       for (const other of group.querySelectorAll('.is-hovered')) other.classList.remove('is-hovered');
       circle.classList.add('is-hovered');
@@ -831,8 +839,20 @@ function chartLegend(context, { plan, hasPrevious, previous }) {
   return legend;
 }
 
+/*
+  Неделя 16–22.11: на шаге недели и месяца график идёт целыми интервалами, накрывающими выбор, и считает их по всем
+  их оценкам (тот же срез, `context.select`). Неполная — только последняя точка, если её интервал ещё идёт за последней
+  датой данных. На шаге дня диапазон — сам выбор
+*/
+function currentSeries(context, scale) {
+  const range = wholeBucketRange(context.period, scale);
+  const same = range.from === context.period.from && range.to === context.period.to;
+  const rows = same || !context.select ? context.slice : context.select(range).rows;
+  return markPartial(shownSeries(rows, same || !context.select ? context.period : range, scale), latestDate(context.rows));
+}
+
 function chartModel(context, scale, plan) {
-  const current = shownSeries(context.slice, context.period, scale);
+  const current = currentSeries(context, scale);
   /* J-85: сравнение карточек идёт с полным прошлым периодом, а на графике интервалы идут встык: лишний хвост сжал бы ось времени */
   const previous = shownSeries(context.previousSlice, context.previousPeriod, scale).slice(0, current.length);
   const shownPlan = plan ? { ...plan, min: roundVoc(plan.min), max: roundVoc(plan.max) } : null;
@@ -948,11 +968,12 @@ function renderChart(block, context, scale, plan) {
   /* Урон с пятёрками и подсказку клика знает только подсказка: диктор читает её, а не одно имя точки */
   const tooltip = chartTooltip({ spoken: true });
   stage.append(tooltip);
-  if (context.slice.length) chart.append(stage);
-  /* Неделя 16–22.11: строки полосы без подписей — под ней легенда типов; наведение на тип объясняет его одной фразой */
-  if (context.slice.length && model.lanes.length) chart.append(stripLegend(model.lanes, context));
+  if (context.slice.length) {
+    chart.append(stage);
+    /* Неделя 16–22.11: строки полосы без подписей — под ней легенда типов; наведение на тип объясняет его одной фразой */
+    if (model.lanes.length) chart.append(stripLegend(model.lanes, context));
   /* Строка пояснения с полями абзаца, без role=status: перерисовка графика не объявляет её заново */
-  else chart.append(stateText('detail', 'Нет оценок за выбранный период графика. Выберите другой период на таймлайне.'));
+  } else chart.append(stateText('detail', 'Нет оценок за выбранный период графика. Выберите другой период на таймлайне.'));
   /* Протягивание таймлайна показывает даты в выборе периода — в шапке группы, если период общий (J-40) */
   const timeline = chartTimeline(context, { owner: block, onPreview: (range) => (context.previewPeriod ?? block.previewPeriod)?.(range) });
   chart.append(timeline.node);

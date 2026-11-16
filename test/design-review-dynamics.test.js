@@ -172,3 +172,12 @@ test('неделя 16–22.11: карточки крупных событий в
   const { readFileSync } = await import('node:fs');
   assert.match(readFileSync('site/js/blocks/dynamics.js', 'utf8'), /cards: SHOW_EVENT_CARDS \? majorEvents\(/, 'вернуть — одним флагом');
 });
+
+test('неделя 16–22.11: «Нет оценок за выбранный период графика» — только когда оценок нет, а не когда нет полосы событий', () => {
+  const block = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
+  renderDynamics(block, context());
+  assert.doesNotMatch(readableText(block.element), /Нет\sоценок\sза\sвыбранный\sпериод\sграфика/, 'есть оценки, полосы нет — пояснения нет');
+  const empty = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
+  renderDynamics(empty, { ...context(), slice: [] });
+  assert.match(readableText(empty.element), /Нет\sоценок\sза\sвыбранный\sпериод\sграфика/, 'positive control: оценок нет — пояснение есть');
+});

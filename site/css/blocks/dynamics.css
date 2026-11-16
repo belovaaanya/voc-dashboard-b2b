@@ -302,6 +302,14 @@
   filter: drop-shadow(0 0 var(--space-2) currentColor);
 }
 
+/* Неделя 16–22.11: неполный интервал (ещё идёт за последней датой данных) — полая точка цвета своей зоны */
+.chart-point--partial {
+  fill: var(--color-surface);
+  stroke: currentColor;
+  stroke-width: calc(var(--divider-width) * 2);
+  r: calc(var(--chart-point-selected-radius) * 0.7);
+}
+
 .chart-damage-marks {
   pointer-events: none;
 }
