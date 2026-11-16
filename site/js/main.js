@@ -37,7 +37,7 @@ import { createSelector } from './state/selection.js';
 import { holdPageHeight as holdPage, releasePageHeight as releasePage } from './ui/page-height.js';
 import { sameInputs, staleInputs, watchInputs } from './shell/inputs.js';
 import { ROLE_SLOTS } from './core/digest.js';
-import { groupStep, stepOptions } from './state/group-step.js';
+import { groupStep, isAutoStep, stepOptions } from './state/group-step.js';
 import { scaleTabs } from './components/scale-tabs.js';
 import { ANALYST_PAGE, DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, onStateChange, opensTable, readState, syncState, toSearch, viewOf, withFilter, writeState } from './state/url-state.js';
 import { SHARED_PERIOD, resolveState } from './state/resolve-state.js';
@@ -95,7 +95,7 @@ function channelRowsOf(rows, channel) {
   группы над тремя карточками — «Динамика и события», «Антидрайверы», «Топ проблем» с лентой.
   J-128: выбор антидрайвера сужает «Топ проблем»; день графика — нет (J-49)
 */
-const ANALYSIS_TITLE = 'Динамика, события и антидрайверы';
+const ANALYSIS_TITLE = 'Динамика и проблемы';
 const ANALYSIS_BLOCKS = ['dynamics', 'insights', 'antidrivers', 'verbatim-cards'];
 /* Колонки внутри группы: заголовок блока там — h3 под заголовком группы */
 const GROUPED_HOSTS = ['main', 'rail-main', 'drivers', 'problems'];
@@ -328,6 +328,8 @@ function groupContexts(env, resolved, context) {
   analysisContext.periodControl = { ...analysisContext.periodControl, shared: true };
   /* J-?: один шаг на график, антидрайверы и «Топ проблем»; переключатель — в строке общего периода группы */
   analysisContext.step = groupStep(context.state.step, analysisContext.period, context.analyst);
+  /* Автоматический шаг блоки подбирают себе молча; подпись замены — только у выбранного вручную */
+  analysisContext.stepIsAuto = isAutoStep(context.state.step);
   analysisContext.setStep = (step) => context.setState({ ...env.latest(), step });
   const contextFor = (id) => {
     if (ANALYSIS_BLOCKS.includes(id)) return analysisContext;
