@@ -251,15 +251,15 @@ test('AC-28 файлы стилей ищутся рекурсивно и тол�
   rmSync(dir, { recursive: true });
 });
 
-/* J-40: строка «график | календарь» живёт в карточке группы — у неё те же правила колонок */
+/* J-40: строка «график | календарь» живёт в карточке «Динамика и события» — у неё те же правила колонок */
 const ROW_COLUMNS = [...PAGE.matchAll(/<div class="(?:page-row|group-row)">([\s\S]*?)\n {4,6}<\/div>/g)]
   .flatMap(([, row]) => [...row.matchAll(/class="column(?: [\w-]+)*" id="([\w-]+)"/g)].map(([, id]) => id));
 const fillsIn = (rows, host) => rows.filter((row) => row.includes(`host: '${host}'`) && /card--fill\b/.test(row)).length;
 
 test('C-06 в каждой колонке строки остаток высоты забирает ровно одна карточка card--fill', () => {
-  /* J-49: антидрайверы — под графиком в левой стопке; высоту стопки задаёт содержимое, растягивать нечего */
-  assert.deepEqual(ROW_COLUMNS, ['main', 'drivers', 'rail-main']);
-  for (const host of ROW_COLUMNS) assert.equal(fillsIn(REGISTRY_ROWS, host), host === 'drivers' ? 0 : 1, host);
+  /* J-?: антидрайверы — своей карточкой под строкой «график | календарь», в строке две колонки */
+  assert.deepEqual(ROW_COLUMNS, ['main', 'rail-main']);
+  for (const host of ROW_COLUMNS) assert.equal(fillsIn(REGISTRY_ROWS, host), 1, host);
 });
 
 test('C-06 positive control: колонка без card--fill и с двумя card--fill обязаны быть пойманы', () => {
