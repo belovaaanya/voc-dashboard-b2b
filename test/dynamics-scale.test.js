@@ -62,4 +62,10 @@ test('неделя 16–22.11: в группе аналитики шаг оди�
   assert.equal(pressed(block), 'Недели', 'развёрнутая карточка закрывает строку группы — шаг в её шапке, выбран общий');
   select(block, 'Месяцы');
   assert.deepEqual(chosen, ['month'], 'выбор пишет общий шаг группы');
+  /* Автоматический шаг группы: график принимает любой шаг страницы — замены и подписи о ней у него нет */
+  const auto = createBlock({ id: 'dynamics', title: 'Динамика VOC' });
+  const autoExpanded = { ...auto, isExpanded: () => true, setExpanded() {} };
+  renderDynamics(autoExpanded, { ...group, step: 'day', stepIsAuto: true, analyst: true });
+  assert.equal(pressed(auto), 'Дни', 'развёрнутый переключатель показывает шаг графика');
+  assert.doesNotMatch(auto.element.textContent ?? '', /слишком мелкие|слишком крупные/, 'подписи замены шага у графика нет');
 });
