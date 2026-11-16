@@ -302,7 +302,8 @@ body::before {
 .workspace > .page {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-section);
+  /* J-?: шапка → страница — тем же воздухом, что фильтры → заголовок (было --gap-section, 8) */
+  gap: var(--gap-page-head);
   margin: 0;
   padding: var(--workspace-pad);
 }
@@ -469,6 +470,12 @@ body::before {
 }
 
 /* J-168, J-170: карточка-шапка страницы — заголовок страницы крупнее и жирнее заголовка блока */
+/* J-?: у карточки-шапки страницы (роли, дайджест) заголовок стоит на том же расстоянии от фильтров, что «Главная»:
+   верхнего поля нет, воздух задаёт --gap-page-head */
+.card--page-head {
+  padding-block-start: 0;
+}
+
 .card--page-head .card__title {
   color: var(--color-text-strong);
   font: var(--type-page-title);
@@ -811,7 +818,8 @@ body::before {
 .shell-head {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  /* J-?: фильтры → заголовок страницы — вдвое больше прежних 12 */
+  gap: var(--gap-page-head);
 }
 
 /* Каналы и фильтры — одной строкой (E-01): при нехватке места сжимаются подписи фильтров, а не переносится панель */

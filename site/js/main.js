@@ -75,6 +75,18 @@ const BLOCKS = [
   /* Оценки ролей вне четырёх плиток — тихой строкой внизу страницы ролей */
   { id: 'roles-other', title: 'Другие роли', host: 'roles', modifier: 'card--roles-other card--bare', render: renderOtherRoles, page: 'roles' },
 ];
+/*
+  J-?: видимый заголовок главной — «Для продакта», в паре с «Для аналитика»: «Главная» на главной ничего не различала.
+  Пункт меню «Главная» и маршрут прежние; заголовок вкладки браузера — по заголовку страницы
+*/
+const PRODUCT_TITLE = 'Для продакта';
+const BASE_DOCUMENT_TITLE = 'Дашборд VOC для PO B2B';
+function pageTitleOf(page) {
+  const text = page === DEFAULT_PAGE ? PRODUCT_TITLE : SECTIONS.find(({ id }) => id === page)?.label ?? PRODUCT_TITLE;
+  if (typeof document !== 'undefined') document.title = `${text} · ${BASE_DOCUMENT_TITLE}`;
+  return text;
+}
+
 /* J-151: страница блока; без поля — «Главная» */
 /* Блок с `page: ANALYST_PAGE` — только в режиме «Для аналитика» (вид главной); остальные — на своей странице */
 const shownOn = (spec, page) => (spec.page === ANALYST_PAGE ? page === ANALYST_PAGE : (spec.page ?? DEFAULT_PAGE) === viewOf(page));
@@ -260,7 +272,7 @@ function renderPageHeader(env, context) {
     /* J-168: на странице ролей фильтры, кэшбек и база дельт не действуют — в шапке только канал и период */
     slim: state.page === 'roles',
     /* Заголовок страницы — имя пункта меню; на экране — у вида главной, у остальных его называет первая карточка */
-    pageTitle: { text: SECTIONS.find(({ id }) => id === state.page)?.label ?? SECTIONS[0].label, visible: viewOf(state.page) === DEFAULT_PAGE },
+    pageTitle: { text: pageTitleOf(state.page), visible: viewOf(state.page) === DEFAULT_PAGE },
     /* Дайджест считается по всему каналу за календарный месяц: в шапке канал и «Месяц», без фильтров и периода */
     month: state.page === 'digest' ? digestMonthControl(context, (month) => setState({ ...state, month })) : null,
     channels,
