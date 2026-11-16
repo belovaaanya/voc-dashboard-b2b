@@ -197,7 +197,7 @@ test('segment trend: три шага периода справа от числа
   assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*inline-size:\s*fit-content;[^}]*max-inline-size:\s*100%/, 'тренд не шире бейджа и не шире остатка');
   const pairRule = css.match(/\.metric--with-trend > \.metric__pair\s*\{[^}]*\}/)[0];
   assert.doesNotMatch(pairRule, /flex-direction/, 'редизайн: дельта справа сверху от числа');
-  assert.match(css, /@container \(width < 224px\)\s*\{\s*\.metric--with-trend > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'в узкой карточке дельта — под числом: тренд не сжимается в штрих');
+  assert.match(css, /@container \(width < 232px\)\s*\{\s*\.metric--with-trend > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'в узкой карточке дельта — под числом: тренд не сжимается в штрих');
   assert.doesNotMatch(css, /\.metric--big > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'у большой карточки дельта справа сверху');
   assert.match(css, /\.metric--with-trend > \.metric__caption\s*\{[^}]*grid-column:\s*1 \/ -1/, '«N оценок» — во всю ширину у нижнего края');
 
@@ -348,8 +348,9 @@ test('бейдж плана — приём плиток тепловой кар�
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8');
   assert.match(css, /\.badge--heat\s*\{[^}]*--pill-rx:\s*calc\(267% - 1\.89 \* var\(--badge-strength, 0%\)\)/, 'та же формула радиуса, что у плитки тепловой карты');
   assert.ok(css.search(/^\.badge\.badge--heat\s*\{\s*--pill-edge:\s*var\(--badge-heat-edge\)/m) > css.search(/^\.badge\s*\{/m), 'край отклонения — токеном, правило ниже .badge');
+  assert.match(css, /\.badge\.badge--heat\s*\{[^}]*var\(--badge-heat-center\)[^}]*var\(--badge-heat-mid\)[^}]*var\(--badge-heat-edge\)[^}]*color:\s*var\(--badge-heat-ink, var\(--tone-ink, var\(--tone\)\)\);[^}]*font:\s*var\(--type-badge-heat\)/, 'заливка, цвет и роль текста — токенами темы');
   const tokens = (await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
   const light = tokens.slice(tokens.indexOf(":root[data-theme='light']"));
   assert.match(tokens.slice(0, tokens.indexOf(":root[data-theme='light']")), /--badge-heat-edge:\s*80%;/, 'тёмная — край 80 % тона, по макету');
-  assert.match(light, /--badge-heat-edge:\s*var\(--tone-glow\);/, 'светлая — край как у бейджа: контраст текста тона');
+  assert.match(light, /--badge-heat-center:\s*80%;[\s\S]*--badge-heat-edge:\s*9%;[\s\S]*--badge-heat-ink:\s*#FFFFFF;[\s\S]*--type-badge-heat:\s*600 14px/, 'светлая — розовая плашка с белым SemiBold 14 px, по макету');
 });

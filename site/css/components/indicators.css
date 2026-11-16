@@ -140,6 +140,23 @@
   visibility: hidden;
 }
 
+/*
+  Дельта VOC карточек метрик (редизайн пользователя): цвета макета — в светлой теме светлее ink (`--color-delta-*`), поэтому
+  текст не меньше 14 px SemiBold (`--type-delta`) — решение пользователя, исключение из AA описано в test/theme.test.js
+*/
+.delta--strong {
+  font: var(--type-delta);
+  letter-spacing: var(--tracking-delta);
+}
+
+.delta--strong.tone--positive {
+  --tone-ink: var(--color-delta-positive);
+}
+
+.delta--strong.tone--negative {
+  --tone-ink: var(--color-delta-negative);
+}
+
 .delta--lg .delta__arrow {
   width: var(--icon-size-lg);
   height: var(--icon-size-lg);
@@ -242,6 +259,13 @@
    После .badge: та же специфичность, иначе его `--pill-edge` побеждает */
 .badge.badge--heat {
   --pill-edge: var(--badge-heat-edge);
+  background: radial-gradient(ellipse var(--pill-rx) var(--pill-ry) at 50% 50%,
+    color-mix(in srgb, var(--tone) var(--badge-heat-center), transparent),
+    color-mix(in srgb, var(--tone) var(--badge-heat-mid), transparent) 50%,
+    color-mix(in srgb, var(--tone) var(--badge-heat-edge), transparent));
+  color: var(--badge-heat-ink, var(--tone-ink, var(--tone)));
+  font: var(--type-badge-heat);
+  letter-spacing: var(--tracking-badge-heat);
 }
 
 /*

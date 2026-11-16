@@ -190,6 +190,8 @@
   /* J-165: VOC карточки роли — между значением карточки (48) и итогом дайджеста (96) */
   --type-value-lg: 400 72px/1 var(--font-numbers);
   --type-value-sm: 400 28px/1.1 var(--font-numbers);
+  /* Дельта VOC карточек метрик и бейдж отклонения светлой темы (редизайн): не меньше 14 px SemiBold — цвета макета светлее ink */
+  --type-delta: 600 14px/1.2 var(--font-sans);
   --type-title: 300 14px/1.4 var(--font-headings);
   /* J-168: заголовок страницы в карточке-шапке (VOC ролей) — крупнее заголовка блока */
   --type-page-title: 400 24px/1.3 var(--font-headings);
@@ -231,6 +233,7 @@
   /* 12 px без разрядки читается сжатым */
   --tracking-caption: 0.02em;
   --tracking-caption-strong: 0.02em;
+  --tracking-delta: 0.01em;
   --tracking-caption-bold: 0.02em;
   --tracking-quote: 0.02em;
   /* Названия в «Топ проблем» — Light 300: тонкому начертанию нужно чуть больше воздуха, чем подписи */
@@ -246,6 +249,7 @@
 
   /* Поверхность карточки и её шапки — wireframe (V-32, Figma 3204:2724, 3204:2866) */
   --color-card-border: rgba(61, 63, 67, 0.5);
+  --card-border-width: var(--hairline);
   /* Карточка — радиальный градиент макета от тёмного центра (J-15, Figma 3204:2724), полупрозрачный над подсветкой (R-50) */
   --card-gradient-shape: ellipse 62% 72% at 55% 46%;
   --card-fill-opacity: 88%;
@@ -385,6 +389,16 @@
   --tone-glow: 40%;
   /* Край бейджа отклонения плана — по макету редизайна (5362:3962): 0 → 20 % → 80 % тона */
   --badge-heat-edge: 80%;
+  /* Заливка бейджа отклонения от центра к краю (макет 5362:3962): тёмная — пустая середина, свечение у края */
+  --badge-heat-center: 0%;
+  --badge-heat-mid: 20%;
+  /* Текст бейджа отклонения: тёмная — как у бейджа; без своего цвета (`--badge-heat-ink` не задан) — цвет тона */
+  --badge-heat-ink: initial;
+  --type-badge-heat: 500 12px/1.4 var(--font-sans);
+  --tracking-badge-heat: 0.02em;
+  /* Дельта VOC карточек метрик (редизайн): 14 px SemiBold; цвет — тон (в тёмной совпадает с макетом) */
+  --color-delta-positive: var(--color-positive);
+  --color-delta-negative: var(--color-negative);
   /*
     J-89: угол карточки сегмента у кольца светится тоном плана — доли тона, а не новые цвета; сильное отклонение плотнее.
     Плотность выше прежних 22/40 %: статус читается с первого взгляда, текст на свечении читается
@@ -601,14 +615,17 @@
   /* На светлом фоне 13 % зелёного не видно: коридор насыщеннее, чтобы читался так же, как на тёмном */
   --plan-band-strength: calc(var(--tone-rim) * 0.75);
 
-  /* Карточка — белая, к краю чуть серее: та же форма градиента, что в тёмной теме */
-  --color-card-border: rgba(22, 23, 26, 0.08);
-  --card-fill: radial-gradient(var(--card-gradient-shape), rgba(255, 255, 255, 0.92), rgba(250, 251, 252, 0.88));
+  /* Карточка (редизайн пользователя, макет 5366:8386): белая рамка 1 px, середина прозрачная — сквозь неё серый фон
+     страницы, к краю белая 80 %; та же форма градиента, что в тёмной теме. Было: рамка 8 % текста, белая середина */
+  --color-card-border: #FFFFFF;
+  --card-border-width: 1px;
+  --card-fill: radial-gradient(var(--card-gradient-shape), rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.8));
   --card-surface-solid: radial-gradient(var(--card-gradient-shape), #FFFFFF, #FAFBFC);
   --card-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 
   --shadow-contact: 0 1px 2px rgba(17, 24, 39, 0.06);
-  --card-shadow: var(--shadow-contact), 0 16px 40px -24px rgba(17, 24, 39, 0.18);
+  /* Мягкая тень вниз и внутреннее белое свечение по краю — по макету; было: контактная тень и тень −24 px */
+  --card-shadow: 0 14px 18px rgba(51, 51, 89, 0.06), inset 0 0 8px rgba(255, 255, 255, 0.25);
   --card-shadow-hover: var(--shadow-contact), 0 20px 44px -22px rgba(17, 24, 39, 0.26);
   --card-hover-edge: rgba(22, 23, 26, 0.22);
   --card-hover-wash: linear-gradient(rgba(22, 23, 26, 0.025), rgba(22, 23, 26, 0.025));
@@ -646,7 +663,16 @@
   --label-halo-color: var(--color-surface);
   /* Край бейджа тона тише: текст тона на нём проходит AA (V-40) */
   --tone-glow: 18%;
-  --badge-heat-edge: var(--tone-glow);
+  /* Бейдж отклонения (макет 5366:8470): розовая плашка — 80 % тона в центре к 9 % у края, белый SemiBold 14 px */
+  --badge-heat-center: 80%;
+  --badge-heat-mid: 44%;
+  --badge-heat-edge: 9%;
+  --badge-heat-ink: #FFFFFF;
+  --type-badge-heat: 600 14px/1.2 var(--font-sans);
+  --tracking-badge-heat: 0.01em;
+  /* Цвета дельт макета (5366:8432, 5366:8479) — светлее ink: решение пользователя, текст 14 px SemiBold */
+  --color-delta-positive: #45CE65;
+  --color-delta-negative: #F15D8F;
   --chart-grid: rgba(22, 23, 26, 0.08);
   --chart-line-neutral: #A9ADB6;
 }

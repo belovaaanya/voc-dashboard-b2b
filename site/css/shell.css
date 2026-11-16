@@ -404,7 +404,7 @@ body::before {
   gap: var(--space-3);
   min-width: 0;
   padding: var(--card-padding);
-  border: var(--hairline) solid var(--color-card-border);
+  border: var(--card-border-width) solid var(--color-card-border);
   border-radius: var(--radius-card);
   background: var(--card-surface);
   box-shadow: var(--card-shadow);

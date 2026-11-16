@@ -193,3 +193,21 @@ test('J-69 ревью: ореол подписи — цвет поверхнос
   assert.match(read('site/css/blocks/dynamics.css'), /\.chart-point-label \{[^}]*stroke: var\(--label-halo-color\);/);
   assert.match(read('site/css/components/heat-cell.css'), /\.heatmap-cell--good:focus-visible \{\s*outline-color: var\(--color-positive-ink\);/);
 });
+
+/*
+  Редизайн 16.11 (решение пользователя): дельта VOC карточек метрик и бейдж отклонения светлой темы — цвета макета, светлее
+  ink, поэтому ниже AA для мелкого текста. Компенсация — текст не меньше 14 px SemiBold. Исключение только для этих двух
+  элементов: остальной текст тона — ink (тесты выше)
+*/
+test('редизайн: дельта карточек и бейдж отклонения — цвета макета, текст не меньше 14 px SemiBold (исключение из AA)', () => {
+  assert.equal(value(LIGHT_MODE, '--color-delta-positive'), '#45CE65');
+  assert.equal(value(LIGHT_MODE, '--color-delta-negative'), '#F15D8F');
+  assert.equal(value(LIGHT_MODE, '--badge-heat-ink'), '#FFFFFF');
+  for (const role of ['--type-delta', '--type-badge-heat']) {
+    const [, weight, size] = value(LIGHT_MODE, role)?.match(/^(\d+) (\d+)px/) ?? value(DARK, role).match(/^(\d+) (\d+)px/);
+    assert.ok(Number(weight) >= 600 && Number(size) >= 14, `${role}: ${weight} ${size}px`);
+  }
+  assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-delta-positive')), [255, 255, 255]) < 4.5, 'исключение настоящее: зелёный макета ниже AA');
+  const indicators = read('site/css/components/indicators.css');
+  assert.match(indicators, /\.delta--strong \{\s*font: var\(--type-delta\);/, 'цвета макета — только вместе с 14 px SemiBold');
+});

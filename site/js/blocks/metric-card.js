@@ -92,11 +92,15 @@ export function deltaNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.goo
   return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className, large, arrow });
 }
 
-/** Дельта стоит рядом с числом; без сравнения слот пуст и скрыт — карточка не меняет высоту (B-07). */
-export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, large = false } = {}) {
-  const node = deltaNode(value, { shape, growth, className: 'metric__lead', large });
+/**
+ * Дельта стоит рядом с числом; без сравнения слот пуст и скрыт — карточка не меняет высоту (B-07).
+ * `strong` — дельта VOC карточек метрик по редизайну: 14 px SemiBold и цвета макета (`delta--strong`).
+ */
+export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, large = false, strong = false } = {}) {
+  const className = strong ? 'metric__lead delta--strong' : 'metric__lead';
+  const node = deltaNode(value, { shape, growth, className, large });
   if (node) return node;
-  const empty = delta({ text: '\u00a0', direction: 'flat', large, className: 'metric__lead metric__lead--empty' });
+  const empty = delta({ text: '\u00a0', direction: 'flat', large, className: `${className} metric__lead--empty` });
   empty.setAttribute('aria-hidden', 'true');
   return empty;
 }

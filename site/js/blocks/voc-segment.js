@@ -112,7 +112,7 @@ function render(block, context, index) {
     sizer.append(sizerBadge);
     trend.append(sizer);
   }
-  appendAll(toggle, pairNode(formatVoc(voc(rows)), leadNode(delta)), metaRowNode(countGroupNode(rows.length, previous?.length, context.period), forecast, warning), trend);
+  appendAll(toggle, pairNode(formatVoc(voc(rows)), leadNode(delta, { strong: true })), metaRowNode(countGroupNode(rows.length, previous?.length, context.period), forecast, warning), trend);
   /* aria-label кнопки заменяет её текст: прогноз и пометку выборки screen reader иначе не услышит */
   if (forecast) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Период не закончен: ${forecast.dataset.forecast.toLowerCase()}`);
   if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.dataset.threshold.toLowerCase()}`);

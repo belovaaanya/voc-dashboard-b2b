@@ -58,10 +58,10 @@
 
 /*
   Узкая карточка (на 1280 — 202 px содержимого): дельта справа оставила бы тренду ≈35 px — одна подпись и штрих.
-  Тогда дельта — под числом, тренд — во всю ширину бейджа, как до редизайна. Порог — число с дельтой (≈160 px), зазор
-  и тренд с обеими подписями (56 px)
+  Тогда дельта — под числом, тренд — во всю ширину бейджа, как до редизайна. Порог — число с дельтой 14 px (≈164 px), зазор
+  и тренд с обеими подписями (56 px); с запасом под «−0,12»
 */
-@container (width < 224px) {
+@container (width < 232px) {
   .metric--with-trend > .metric__pair {
     flex-direction: column;
     gap: var(--space-1);
@@ -251,13 +251,13 @@
 }
 
 /*
-  Большая карточка — та же анатомия числа, что у сегментов (редизайн пользователя): дельта справа сверху от числа
-  обычного размера, по верху поля числа (`.metric__pair`); число — 72 px (`--type-value-lg`)
+  Большая карточка (редизайн пользователя, макет 5366:8386): число 96 px Regular (`--type-display`), справа сверху от
+  него — дельта с крупной стрелкой 22 px (`delta--lg`), по верху поля числа (`.metric__pair`)
 */
 .metric--big .metric__value--big {
-  font: var(--type-value-lg);
-  letter-spacing: var(--tracking-value-lg);
-  padding-inline-end: calc(-1 * var(--tracking-value-lg));
+  font: var(--type-display);
+  letter-spacing: var(--tracking-display);
+  padding-inline-end: calc(-1 * var(--tracking-display));
 }
 
 /* ── Малая карточка (design-spec §3.2) ─────────────────────────────── */
