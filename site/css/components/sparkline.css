@@ -96,10 +96,10 @@
   height: var(--sparkline-dot-sm);
 }
 
-/* Точки линий дайджеста — 3 × 3 px по редизайну 16–22.11: тот же токен, что у мини-тренда карточек (#218) */
+/* Точки линий дайджеста — 3 × 3 px по редизайну 16–22.11: общий токен точки графиков `--chart-dot` («Динамика», #233); до его слияния — 3 px */
 .sparkline-labels--glow .sparkline__marker {
-  width: var(--sparkline-dot-sm);
-  height: var(--sparkline-dot-sm);
+  width: var(--chart-dot, calc(var(--space-1) * 0.75));
+  height: var(--chart-dot, calc(var(--space-1) * 0.75));
 }
 
 /* J-160: линия с коридором плана — градиентом зон, как на графике динамики */
