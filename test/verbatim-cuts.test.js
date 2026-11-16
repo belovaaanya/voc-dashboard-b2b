@@ -770,15 +770,18 @@ test('урон по проблематикам — «бета»: таб и ко�
   }
 });
 
-test('шаг таблицы — общий шаг группы аналитики: недели и месяцы как есть, дни и кварталы — ближайший с подписью почему', () => {
-  const part = (step) => {
+test('шаг таблицы — общий шаг группы аналитики: ручные дни и кварталы — ближайший с подписью почему, автоматический — молча', () => {
+  const part = (step, stepIsAuto = false) => {
     const block = createBlock({ id: 'test', title: 'Топ проблем' });
-    renderVerbatimCards(block, { ...contextFor(), step });
-    return readableText(block.element.querySelector('.problem-table__part--steps')) || block.element.querySelector('.problem-table__part--steps').title;
+    renderVerbatimCards(block, { ...contextFor(), step, stepIsAuto });
+    const node = block.element.querySelector('.problem-table__part--steps');
+    return readableText(node) || node.title;
   };
   assert.match(part('week'), /по неделям$/);
   assert.match(part('month'), /по месяцам$/);
-  assert.match(part('day'), /по неделям: дни для таблицы слишком мелкие$/);
+  assert.match(part('day'), /по неделям: дни для таблицы слишком мелкие$/, 'ручной шаг — подпись замены');
   assert.match(part('quarter'), /по месяцам: кварталы для таблицы слишком крупные$/);
+  assert.match(part('day', true), /по неделям$/, 'автоматический шаг (без step в URL) — замена молча');
+  assert.match(part('quarter', true), /по месяцам$/);
   assert.match(part(undefined), /по неделям$/, 'вне группы — недели');
 });

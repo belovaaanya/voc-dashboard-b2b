@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fitStep, groupStep, stepNote, stepOptions } from '../site/js/state/group-step.js';
+import { fitStep, groupStep, isAutoStep, stepNote, stepOptions } from '../site/js/state/group-step.js';
 import { readState, toSearch } from '../site/js/state/url-state.js';
 
 const MONTH = { from: '2026-05-01', to: '2026-05-31' };
@@ -29,6 +29,13 @@ test('блок берёт ближайший подходящий шаг и пи
   assert.deepEqual(fitStep('week', ['week', 'month']), { step: 'week', fitted: false });
   assert.equal(stepNote('week', 'дни для таблицы слишком мелкие'), 'по неделям: дни для таблицы слишком мелкие');
   assert.equal(stepNote('month'), 'по месяцам');
+});
+
+test('автоматический шаг блок заменяет молча — подпись замены только у выбранного вручную', () => {
+  assert.equal(isAutoStep(undefined), true);
+  assert.equal(isAutoStep('week'), false);
+  assert.deepEqual(fitStep('day', ['week', 'month'], { auto: true }), { step: 'week', fitted: false });
+  assert.deepEqual(fitStep('day', ['week', 'month'], { auto: false }), { step: 'week', fitted: true });
 });
 
 test('новый период группы и шапки снимает ручной шаг (J-181)', () => {

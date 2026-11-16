@@ -246,14 +246,20 @@ const CHANNEL_WITH_OS = 'АБМ';
 /* Шаги таблицы динамики: своего переключателя нет — шаг общий у группы аналитики */
 const TABLE_STEPS = ['week', 'month'];
 /*
-  J-?: шаг — общий шаг группы аналитики; дни и кварталы таблице не подходят — она берёт ближайший и пишет почему
-  в подписи динамики («по неделям: дни для таблицы слишком мелкие»)
+  J-?: шаг — общий шаг группы аналитики; дни и кварталы таблице не подходят — она берёт ближайший; выбранный вручную
+  шаг подписывает в динамике («по неделям: дни для таблицы слишком мелкие»), автоматический заменяет молча
 */
 const STEP_FIT_REASON = { day: 'дни для таблицы слишком мелкие', quarter: 'кварталы для таблицы слишком крупные' };
 const groupStepFit = { from: null };
-function takeGroupStep(step) {
-  /* Без шага группы (блок вне группы аналитики) — недели, как раньше по умолчанию */
-  const fit = fitStep(step || 'week', TABLE_STEPS);
+function takeGroupStep(step, auto) {
+  /* Без шага группы (блок вне группы аналитики) — недели, как раньше по умолчанию, без подписи замены */
+  if (!step) {
+    selectedScale = 'week';
+    groupStepFit.from = null;
+    return;
+  }
+  /* Автоматический шаг заменяется молча: подпись замены — только у выбранного вручную */
+  const fit = fitStep(step, TABLE_STEPS, { auto });
   selectedScale = fit.step;
   groupStepFit.from = fit.fitted ? step : null;
 }
@@ -997,7 +1003,7 @@ export function renderVerbatimCards(block, context) {
   const restoreScroll = rememberScroll(block.element, '.problem-table-scroll');
   const state = viewState(block, context);
   block.setHead();
-  takeGroupStep(context.step);
+  takeGroupStep(context.step, context.stepIsAuto);
   const driver = normalizeDriver(context.state.driver);
   /* J-49: выбранный на графике день блок не сужает — только период группы. J-128: выбор антидрайвера — сужает */
   const current = driverRows(context.slice, driver, context.reference);
