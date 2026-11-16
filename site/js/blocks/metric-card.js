@@ -70,7 +70,8 @@ const TREND_CAPTION = {
 
 /* «В плане» — бледный зелёный, «Выше плана» — насыщенный: для руководителей «выше плана» — премия, разница читается сразу; слово называет любое состояние (D-26) */
 const PLAN_BADGE = {
-  [IN_PLAN]: { caption: 'В плане', tone: 'positive' },
+  /* Редизайн пользователя: «В плане» — нейтральный бейдж цветом второстепенного текста, цвет — только у отклонений */
+  [IN_PLAN]: { caption: 'В плане', tone: 'quiet' },
   [ABOVE_PLAN]: { caption: 'Выше плана', tone: 'positive' },
   [BELOW_PLAN]: { caption: 'Ниже плана', tone: 'negative' },
 };
@@ -153,7 +154,8 @@ export function badgeNode(value, plan) {
   const status = planStatus(value, plan);
   if (!status) return null;
   const glow = planGlow(value, plan);
-  const node = badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone, { strength: PLAN_STRENGTH[glow] });
+  /* Свечение по силе — только у отклонений: нейтральный «В плане» — обычный бейдж тона */
+  const node = badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone, { strength: status === IN_PLAN ? null : PLAN_STRENGTH[glow] });
   const strong = STRONG_CAPTION[glow];
   if (strong) {
     node.setAttribute('aria-label', strong);

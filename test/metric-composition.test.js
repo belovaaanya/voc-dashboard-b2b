@@ -26,7 +26,7 @@ test('J-14 segment ring follows channel plan even when trend is opposite; filter
       select: () => ({ rows: ratingsWithMarks(marks), previous: ratingsWithMarks(before) }), setState() {} });
     return note;
   };
-  assert.ok(classes(render([4], [5])).includes('tone--positive'), 'VOC падает, но в плане — бейдж зелёный слабой силы, не по тренду');
+  assert.ok(classes(render([4], [5])).includes('tone--quiet'), 'VOC падает, но в плане — нейтральный бейдж, не по тренду (редизайн)');
   assert.ok(classes(render([3], [1])).includes('tone--negative'), 'VOC растёт, но ниже плана');
   assert.ok(classes(render([5], [])).includes('tone--positive'), 'выше плана без сравнения — зелёный');
   assert.equal(render([4], [3], {}), null, 'нет плана — нет выдуманного статуса');
@@ -336,15 +336,20 @@ test('бейдж плана под слоем нажатия: подсказка
   hoverThrough(layer, null);
 });
 
-test('бейдж плана — приём плиток тепловой карты: один вид, сила по отклонению; «В плане» — слабый, но зелёный', async () => {
+test('бейдж плана — приём плиток тепловой карты: сила по отклонению; «В плане» — нейтральный, без свечения (редизайн)', async () => {
   const { badgeNode } = await import('../site/js/blocks/metric-card.js');
   const plan = { min: 4.8, max: 4.9 };
   const strength = (value) => { const node = badgeNode(value, plan); return [classes(node).find((name) => name.startsWith('tone--')), classes(node).includes('badge--heat'), parseFloat(node.style.getPropertyValue('--badge-strength'))]; };
-  assert.deepEqual(strength(4.85), ['tone--positive', true, 45], 'в плане — зелёный слабой силы');
+  assert.deepEqual(strength(4.85), ['tone--quiet', false, NaN], 'в плане — нейтральный бейдж цветом второстепенного текста');
   assert.deepEqual(strength(4.95), ['tone--positive', true, 75], 'выше плана — сильнее');
   assert.deepEqual(strength(5.1), ['tone--positive', true, 100], 'сильно выше — в полную силу');
   assert.deepEqual(strength(4.75), ['tone--negative', true, 75]);
   assert.deepEqual(strength(4.6), ['tone--negative', true, 100]);
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8');
   assert.match(css, /\.badge--heat\s*\{[^}]*--pill-rx:\s*calc\(267% - 1\.89 \* var\(--badge-strength, 0%\)\)/, 'та же формула радиуса, что у плитки тепловой карты');
+  assert.ok(css.search(/^\.badge\.badge--heat\s*\{\s*--pill-edge:\s*var\(--badge-heat-edge\)/m) > css.search(/^\.badge\s*\{/m), 'край отклонения — токеном, правило ниже .badge');
+  const tokens = (await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
+  const light = tokens.slice(tokens.indexOf(":root[data-theme='light']"));
+  assert.match(tokens.slice(0, tokens.indexOf(":root[data-theme='light']")), /--badge-heat-edge:\s*80%;/, 'тёмная — край 80 % тона, по макету');
+  assert.match(light, /--badge-heat-edge:\s*var\(--tone-glow\);/, 'светлая — край как у бейджа: контраст текста тона');
 });
