@@ -193,8 +193,12 @@ test('segment trend: три шага периода справа от числа
   assert.deepEqual([...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__caption', 'metric__trend'], 'число с дельтой и объём слева, тренд — отдельной колонкой');
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1 \/ 3/, 'тренд — от бейджа до строки объёма');
-  assert.match(css, /\.metric--with-trend\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) max-content/, 'колонка тренда — по ширине копии бейджа, числу — остаток');
-  assert.match(css, /\.metric--with-trend > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'дельта под числом: ширина — тренду');
+  assert.match(css, /\.metric--with-trend\s*\{[^}]*grid-template-columns:\s*max-content minmax\(0, 1fr\)/, 'число с дельтой — по своей ширине, тренду — остаток');
+  assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*inline-size:\s*fit-content;[^}]*max-inline-size:\s*100%/, 'тренд не шире бейджа и не шире остатка');
+  const pairRule = css.match(/\.metric--with-trend > \.metric__pair\s*\{[^}]*\}/)[0];
+  assert.doesNotMatch(pairRule, /flex-direction/, 'редизайн: дельта справа сверху от числа');
+  assert.match(css, /@container \(width < 224px\)\s*\{\s*\.metric--with-trend > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'в узкой карточке дельта — под числом: тренд не сжимается в штрих');
+  assert.doesNotMatch(css, /\.metric--big > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'у большой карточки дельта справа сверху');
   assert.match(css, /\.metric--with-trend > \.metric__caption\s*\{[^}]*grid-column:\s*1 \/ -1/, '«N оценок» — во всю ширину у нижнего края');
 
   const full = trendNode([4.5, 4.7, 5], steps, 'month');
