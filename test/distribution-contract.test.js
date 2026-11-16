@@ -42,7 +42,7 @@ test('DIST-6 distribution SHOULD not add a chart dependency', () => {
   assert.equal(/chart\.js|d3|highcharts|echarts/i.test(read('site/index.html')), false);
 });
 
-/* «Распределение оценок» — только в разделе «Для аналитика»: на главной карточка спрятана целиком, вывод берёт её колонку */
+/* «Распределение оценок» — на главной и у аналитика: вторая строка из трёх равных карточек (частично отменяет J-231) */
 test('distribution card SHOULD show on the main page and in the analyst view — second row of three equal cards', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();

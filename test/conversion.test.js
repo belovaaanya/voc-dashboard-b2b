@@ -219,7 +219,9 @@ test('CONV-15 листа MAU нет совсем — заглушка «В ра�
   assert.doesNotMatch(PENDING.text + PENDING.badge, /progress|\d/, 'без «in progress» и сроков');
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.match(css, /\.card--conversion-pending \.state--empty\.state--compact::before\s*\{\s*content:\s*none/, 'у заглушки нет прочерка на месте числа');
-  assert.match(readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8'), /\.badge--fit\s*\{\s*min-width:\s*0/);
+  const indicators = readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8');
+  assert.match(indicators, /\.badge--fit\s*\{\s*min-width:\s*0/);
+  assert.ok(indicators.search(/^\.badge--fit\s*\{/m) > indicators.search(/^\.badge\s*\{/m), '.badge--fit ниже .badge: та же специфичность, иначе минимальная ширина побеждает');
 });
 
 test('CONV-16 пометка заглушки на карточке: ставит конверсия, снимают данные MAU и дни плана', async () => {
