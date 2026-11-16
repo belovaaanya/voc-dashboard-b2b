@@ -115,8 +115,8 @@ test('таблица детализации: сегмент кодом, оста
   };
   const cells = [...tableRow(item, label).children];
   /* Порядок: дата, оценка, комментарий, сегмент, роль … версия — короткие ячейки после сегмента без подсказок */
-  assertCoded(cells[3], 'ММБ', 'Малый и микробизнес');
-  assert.deepEqual(cells.slice(4, 12).flatMap(titled), []);
+  assertCoded(cells[4], 'ММБ', 'Малый и микробизнес');
+  assert.deepEqual(cells.slice(5, 13).flatMap(titled), []);
 });
 
 test('E-01 иконка периода в шапке — общая из icons.js', async () => {
