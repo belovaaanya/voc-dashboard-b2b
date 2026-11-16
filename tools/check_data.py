@@ -286,6 +286,14 @@ def check_rollout_rows(extract: Extract) -> list[str]:
     return event_problems("rollouts", extract.rollouts, extract, rollout_users, "users", "целое больше нуля или пусто", allow_empty=True)
 
 
+def check_emotion_class(extract: Extract) -> list[str]:
+    """Класс эмоции разметки — из списка (`J-347`): незнакомый класс — ошибка строки, а не молчаливый пропуск."""
+    problems = [f"{rating.sheet}:{rating.row}: незнакомый класс эмоции" for rating in extract.ratings if rating.emotion_unknown]
+    problems += [f"{rating.sheet}:{rating.row}: разметка эмоции расходится в строках одной оценки"
+                 for rating in extract.ratings if rating.emotion_conflict]
+    return problems
+
+
 def check_audience_rows(extract: Extract) -> list[str]:
     """Аудитория и опрос: канал из оценок, сегмент ММБ / СБ / КИБ или весь канал, читаемый месяц, целые счётчики.
 
@@ -793,6 +801,7 @@ EXTRACT_CHECKS = [
     ("device-os", check_device_os),
     ("rollout-rows", check_rollout_rows),
     ("incident-rows", check_incident_rows),
+    ("emotion-class", check_emotion_class),
     ("audience-rows", check_audience_rows),
 ]
 
@@ -833,6 +842,7 @@ SAFE_HINTS = {
     "insight-rows": "Проверьте структуру и ключи ответов в insights.",
     "device-os": "device_os должен быть пустым, and / Android или ios / iOS.",
     "rollout-rows": "Проверьте в rollouts канал и дату; заполненные пины должны быть целым положительным числом.",
+    "emotion-class": "Класс эмоции — из списка: Злость, Разочарование, Тревога, Усталость, Растерянность, Недоверие, Удовлетворение, Пожелание, Нет; в строках одной оценки разметка одинакова.",
     "incident-rows": "Проверьте в incidents даты начала и конца (конец не раньше начала) и эффект: доля 0–1 или проценты до 100.",
     "audience-rows": "Проверьте в audience канал, сегмент (ММБ, СБ, КИБ или пусто), месяц и целые mau и «получили опрос».",
 }
@@ -874,6 +884,9 @@ def import_warnings(extract: Extract, *, local=False) -> list[str]:
     # Отрицательный эффект аварии — ошибка источника: сохраняется, сборку не роняет, но о нём сказано
     if any((incident_effect(row.effect) or 0) < 0 for row in extract.incidents):
         codes.append("import-incident-invalid-effect")
+    # Эмоция вне списка, накал вне 0–3 или непонятный флаг: значение не учитывается, сборка идёт (`J-347`)
+    if any(rating.emotion_invalid for rating in extract.ratings):
+        codes.append("import-emotion-invalid")
     if local:
         for code, check in (("import-extra-segment", lambda e: any(r.segment not in SEGMENTS + ["", NO_SEGMENT] for r in e.ratings)),
                             ("import-extra-os", check_device_os), ("import-unmapped", check_dictionary_join)):
