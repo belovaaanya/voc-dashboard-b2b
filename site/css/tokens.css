@@ -206,10 +206,15 @@
   --weight-text: 300;
   --weight-accent: 400;
   --weight-logo: 700;
+  /* J-?: 600 — дельты у крупных чисел и плашки «Ниже плана» (14 px SemiBold при светлых цветах макета). Одинаков в обеих
+     темах: «тёмная на шаг тоньше» на него не распространяется — он компенсирует низкий контраст светлых тонов */
+  --weight-strong: 600;
   --type-text: var(--weight-text) 14px/1.4 var(--font-sans);
   --type-text-strong: var(--weight-accent) 14px/1.4 var(--font-sans);
   --type-caption: var(--weight-text) 12px/1.4 var(--font-sans);
   --type-caption-strong: var(--weight-accent) 12px/1.4 var(--font-sans);
+  --type-text-bold: var(--weight-strong) 14px/1.4 var(--font-sans);
+  --type-caption-bold: var(--weight-strong) 12px/1.4 var(--font-sans);
   --type-quote: italic var(--weight-accent) 12px/1.4 var(--font-sans);
   --type-axis: var(--weight-text) 11px/1.2 var(--font-sans);
   /* Значения «Конверсии опроса» — текстом: луч несёт форму, числа не спорят с ним (200 из набора убран) */
@@ -236,10 +241,12 @@
   --tracking-title: 0em;
   --tracking-text: 0.005em;
   --tracking-text-strong: 0.005em;
+  --tracking-text-bold: 0.005em;
   /* 12 px без разрядки читается сжатым */
   --tracking-caption: 0.02em;
   --tracking-caption-strong: 0.02em;
   --tracking-logo: 0.02em;
+  --tracking-caption-bold: 0.02em;
   --tracking-quote: 0.02em;
   --tracking-axis: 0.03em;
   /* Подпись только из цифр и дат в тесном месте (концы линии сегмента) — без разрядки: у цифр свой шаг */

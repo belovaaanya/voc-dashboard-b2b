@@ -149,16 +149,19 @@ test('J-52 числа — Styrene A, заголовки — Styrene B из ус�
 });
 
 /* J-?: начертания Manrope — по ролям (текст, акцент, логотип), тёмная тема на шаг тоньше светлой */
-test('J-? роли Manrope берут начертание из токенов темы; тёмная на шаг тоньше; 200 и 600 вне набора', () => {
+test('J-? роли Manrope берут начертание из токенов темы; тёмная на шаг тоньше; 600 — только через --weight-strong, 200 вне набора', () => {
   const light = TOKENS.slice(TOKENS.indexOf(":root[data-theme='light']"));
   const base = TOKENS.slice(0, TOKENS.indexOf(":root[data-theme='light']"));
   const weight = (block, name) => Number(block.match(new RegExp(`--weight-${name}:\\s*(\\d+);`))?.[1]);
   assert.deepEqual([weight(base, 'text'), weight(base, 'accent'), weight(base, 'logo')], [300, 400, 700], 'тёмная');
   assert.deepEqual([weight(light, 'text'), weight(light, 'accent')], [400, 500], 'светлая');
   assert.ok(Number.isNaN(weight(light, 'logo')), 'логотип одного начертания в обеих темах');
+  assert.equal(weight(base, 'strong'), 600);
+  assert.ok(Number.isNaN(weight(light, 'strong')), '600 одинаков в обеих темах: компенсирует контраст, а не тему');
   const manrope = [...base.matchAll(/--type-([\w-]+):\s*([^;]+var\(--font-sans\));/g)];
   assert.ok(manrope.length >= 8, `positive control: ролей Manrope ${manrope.length}`);
-  for (const [, name, value] of manrope) assert.match(value, /^(italic )?var\(--weight-(text|accent|logo)\) /, `--type-${name}`);
+  for (const [, name, value] of manrope) assert.match(value, /^(italic )?var\(--weight-(text|accent|logo|strong)\) /, `--type-${name}`);
   assert.match(base, /font-weight: 300 700;[\s\S]*font-weight: 300 700;/, 'набор Manrope — 300–700');
-  assert.doesNotMatch(TOKENS, /\b(200|600) \d+px/, '200 и 600 не используются');
+  assert.doesNotMatch(TOKENS, /\b(200|600) \d+px/, '200 не используется, 600 — только токеном');
+  assert.deepEqual([...base.matchAll(/--type-([\w-]+):[^;]*var\(--weight-strong\)/g)].map(([, name]) => name), ['text-bold', 'caption-bold']);
 });
