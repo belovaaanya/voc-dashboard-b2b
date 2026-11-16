@@ -1,0 +1,67 @@
+/*
+  Статистика обзвона — таблица в стиле таблиц дайджеста: строки — месяцы, числа справа, шапка — третий уровень текста.
+  Итог за период отделён волосяной линией. Подсказка шапки — title у названия колонки (withFullLabel)
+*/
+/* Ширина — по содержимому: на всю карточку числа уезжали от названий месяцев, взгляд терял строку */
+.call-stats {
+  width: auto;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.call-stats th,
+.call-stats td {
+  padding: var(--space-2) 0 var(--space-2) var(--space-8);
+  border-bottom: var(--hairline) solid var(--color-card-border);
+  color: var(--color-text-strong);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.call-stats thead th {
+  color: var(--color-text-tertiary);
+  vertical-align: bottom;
+}
+
+.call-stats .call-stats__month {
+  padding-inline-start: 0;
+  min-width: 160px;
+  text-align: start;
+}
+
+.call-stats tbody .call-stats__month {
+  color: var(--color-text-secondary);
+}
+
+/* Доли — вторым уровнем: счётчики главнее, доля поясняет соседнюю колонку */
+.call-stats td.call-stats__share {
+  color: var(--color-text-secondary);
+}
+
+.call-stats td:has(> .value-empty) {
+  text-align: center;
+}
+
+.call-stats tbody tr:last-child th,
+.call-stats tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.call-stats__total th,
+.call-stats__total td {
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
+}
+
+.call-stats tbody .call-stats__total .call-stats__month {
+  color: var(--color-text-strong);
+}
+
+.call-stats__note {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
