@@ -22,7 +22,7 @@ import { buildTimeSeries } from '../core/timeseries.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
 import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
-import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_LABELS, emotionsLabelledSince, emotionsSinceNote, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
+import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_LABELS, emotionsNoteFor, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -856,7 +856,7 @@ function problemOrder(cards, analyst) {
 function problemColumns(context, { cards, complaintCards, buckets, previous, compared, base }) {
   const columns = {
     /* Период шапки раньше разметки эмоций — подпись в подсказке «Накала»; месяц начала отдаёт контекст, иначе — по данным */
-    labelledSince: emotionsSinceNote(context.period, context.emotionsSince ?? emotionsLabelledSince(context.rows ?? context.slice)),
+    labelledSince: emotionsNoteFor(context),
     analyst: Boolean(context.analyst),
     metric: shownDynamics(context),
     segments: context.analyst ? segmentColumns(cards) : [],
