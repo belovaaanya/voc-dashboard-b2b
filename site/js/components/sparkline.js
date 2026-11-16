@@ -67,6 +67,16 @@ function appendFill(svg, points) {
   его верхнего края, ниже — красная над линией до нижнего края, внутри коридора заливки нет. Та же геометрия
   (areaPaths от линии до края коридора, обрезка по краю), градиент гаснет к коридору
 */
+/* Ступени коридора плана: прозрачный край, середина, ровный тон с 75 % и правый край — цвета в sparkline.css */
+function bandStops() {
+  return [
+    svgNode('stop', 'sparkline__band-stop sparkline__band-stop--clear', { offset: 0 }),
+    svgNode('stop', 'sparkline__band-stop sparkline__band-stop--mid', { offset: 0.3 }),
+    svgNode('stop', 'sparkline__band-stop sparkline__band-stop--late', { offset: 0.75 }),
+    svgNode('stop', 'sparkline__band-stop', { offset: 1 }),
+  ];
+}
+
 function appendPlanFill(svg, points, scale, band) {
   const y = (value) => VIEWBOX.height - ((value - scale.min) / (scale.max - scale.min)) * VIEWBOX.height;
   const top = Math.max(0, Math.min(VIEWBOX.height, y(band.max)));
@@ -143,7 +153,7 @@ export function sparkline(values, { tone, domain, wide = false, fill = false, ba
     /* Коридор плана — горизонтальный градиент тона «хорошо»: прозрачный слева, насыщеннее к текущей точке справа */
     const id = `sparkline-band-${sequence += 1}`;
     const gradient = svgNode('linearGradient', 'sparkline__band-gradient', { id, x1: 0, x2: 1, y1: 0, y2: 0 });
-    gradient.append(svgNode('stop', 'sparkline__band-stop sparkline__band-stop--clear', { offset: 0 }), svgNode('stop', 'sparkline__band-stop', { offset: 1 }));
+    gradient.append(...bandStops());
     const defs = svgNode('defs');
     defs.append(gradient);
     svg.append(defs);
@@ -264,7 +274,7 @@ function appendSteppedBand(svg, points, bands, scale, flat) {
   {
     const id = `sparkline-band-${sequence += 1}`;
     const gradient = svgNode('linearGradient', 'sparkline__band-gradient', { id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: VIEWBOX.width, y1: 0, y2: 0 });
-    gradient.append(svgNode('stop', 'sparkline__band-stop sparkline__band-stop--clear', { offset: 0 }), svgNode('stop', 'sparkline__band-stop', { offset: 1 }));
+    gradient.append(...bandStops());
     const defs = svgNode('defs');
     defs.append(gradient);
     svg.append(defs);

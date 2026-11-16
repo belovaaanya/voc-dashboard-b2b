@@ -128,8 +128,20 @@
   vector-effect: non-scaling-stroke;
 }
 
+/*
+  Ступени коридора 0 · 30 % · 75 % · 100 %: по умолчанию — та же прямая от прозрачного к --color-plan-band;
+  блок задаёт середину и конец своими --sparkline-band-mid / --sparkline-band-end (плитки ролей — по макету)
+*/
 .sparkline__band-stop {
-  stop-color: var(--color-plan-band);
+  stop-color: var(--sparkline-band-end, var(--color-plan-band));
+}
+
+.sparkline__band-stop--mid {
+  stop-color: var(--sparkline-band-mid, color-mix(in srgb, var(--color-plan-band) 30%, transparent));
+}
+
+.sparkline__band-stop--late {
+  stop-color: var(--sparkline-band-end, color-mix(in srgb, var(--color-plan-band) 75%, transparent));
 }
 
 .sparkline__band-stop--clear {

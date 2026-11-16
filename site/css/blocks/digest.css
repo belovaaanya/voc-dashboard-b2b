@@ -674,10 +674,16 @@
   white-space: nowrap;
 }
 
-/* Макет светлой темы: дельта VOC у числа 72 px — текстом 14 px, а не подписью 12 px: пара с крупным числом не теряется */
+/* Макет светлой темы: дельта VOC у числа 72 px — полужирным 14 px, а не подписью 12 px: пара с крупным числом не теряется */
 .role-card .metric__pair > .metric__lead {
-  font: var(--type-text-strong);
-  letter-spacing: var(--tracking-text-strong);
+  font: var(--type-text-bold);
+  letter-spacing: var(--tracking-text-bold);
+}
+
+/* Цвет макета светлой темы: коридор плана линии роли — токенами --role-band-* (в тёмной — пара) */
+.role-card__side {
+  --sparkline-band-mid: var(--role-band-mid);
+  --sparkline-band-end: var(--role-band-end);
 }
 
 /* Портрет роли — круг 120 px в левой колонке плитки над VOC (раньше 40 px в шапке, J-169); без портрета — тихая заглушка с иконкой */
