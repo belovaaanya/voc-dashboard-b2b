@@ -408,8 +408,18 @@
     Плотность выше прежних 22/40 %: статус читается с первого взгляда, текст на свечении читается
   */
   --plan-glow-shape: ellipse 60% 70% at 100% 0;
-  /* «Главный вывод» — свечение куполом от нижней кромки: центр внизу посередине, ширина — вся карточка, высота ≈ 3/4 */
-  --summary-glow-shape: ellipse 100% 80% at 50% 100%;
+  /*
+    «Главный вывод» — свечение куполом из-под нижней кромки (макет редизайна 5362:4101): центр под карточкой посередине,
+    ширина 62 %, высота 89 %; стопы 0 → 22 → 44 % → прозрачный. Рост — цвета макета (`--summary-glow-positive-*`),
+    снижение и без изменений — тот же ход своим тоном: 76 % и 52 % тона (`--summary-glow-mid`, `--summary-glow-soft`)
+  */
+  --summary-glow-shape: ellipse 62% 89% at 50% 114%;
+  --summary-glow-positive-core: #3CF96C;
+  --summary-glow-positive-mid: rgba(52, 233, 128, 0.76);
+  --summary-glow-positive-soft: rgba(45, 218, 147, 0.52);
+  --summary-glow-mid: 76%;
+  --summary-glow-soft: 52%;
+  --summary-glow-blend: transparent;
   --plan-glow-rim-shape: ellipse 60% 80% at 100% 0;
   --plan-glow-soft: 34%;
   --plan-glow-strong: 52%;
@@ -674,6 +684,14 @@
   --badge-heat-mid: 85%;
   --badge-heat-edge: 9%;
   --badge-heat-ink: #FFFFFF;
+  /* «Главный вывод» (макет 5366:8610): центр у нижней кромки, 76 × 83 %; непрозрачные стопы светлеют к белому */
+  --summary-glow-shape: ellipse 76% 83% at 50% 100%;
+  --summary-glow-positive-core: #45CE65;
+  --summary-glow-positive-mid: #6DD77C;
+  --summary-glow-positive-soft: #95DF93;
+  --summary-glow-mid: 79%;
+  --summary-glow-soft: 57%;
+  --summary-glow-blend: #FFFFFF;
   /* Цвета дельт макета (5366:8432, 5366:8479) — светлее ink: решение пользователя, текст 14 px SemiBold */
   --color-delta-positive: #45CE65;
   --color-delta-negative: #F15D8F;
