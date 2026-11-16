@@ -76,7 +76,13 @@ COLUMN_NAMES.update({name: name for name in MARKUP_COLUMNS})
 ANNOTATION_FIELDS = ("domain", "problem_type", "problem") + MARKUP_COLUMNS
 # Эмоция отзыва (ПД-159, неделя 16–22.11): необязательные колонки разметки листа оценок, пока только за ноябрь.
 # Пустая ячейка — «нет данных» (None), не 0 и не «Нет»; у оценки без комментария — всегда None.
-EMOTIONS = ("Злость", "Тревога", "Усталость", "Растерянность", "Недоверие", "Пожелание", "Удовлетворение", "Нет")
+# Классы по знаку: негатив, позитив, нейтральные (неделя 16–22.11 добавлено «Разочарование»)
+EMOTION_GROUPS = {
+    "негатив": ("Злость", "Разочарование", "Тревога", "Усталость", "Растерянность", "Недоверие"),
+    "позитив": ("Удовлетворение",),
+    "нейтральные": ("Пожелание", "Нет"),
+}
+EMOTIONS = tuple(name for names in EMOTION_GROUPS.values() for name in names)
 EMOTION_FLAGS = ("churn_threat", "repeat_issue", "money_at_risk", "sarcasm")
 EMOTION_FIELDS = ("emotion", "emotion_intensity", *EMOTION_FLAGS, "emotion_quote")
 EMOTION_INTENSITY = range(0, 4)
@@ -209,6 +215,10 @@ class Rating:
     sarcasm: bool | None = None
     emotion_quote: str | None = None
     emotion_invalid: bool = False
+    # Класс эмоции не из списка — ошибка импорта (emotion-class), а не пропуск
+    emotion_unknown: bool = False
+    # Разметка эмоции расходится в строках одного VOC_CCODE — ошибка импорта (emotion-conflict)
+    emotion_conflict: bool = False
 
     @property
     def annotation(self) -> tuple[str | None, ...]:
@@ -421,11 +431,11 @@ def emotion_values(cells: dict, client_comment: str | None) -> dict:
     """Поля EMOTION_FIELDS строки оценки. Без комментария — всё None: «Нет»/0 у такой оценки — не данные о накале."""
     empty = {name: None for name in EMOTION_FIELDS}
     if not any(cells.get(name) is not None for name in EMOTION_FIELDS):
-        return {**empty, "emotion_invalid": False}
+        return {**empty, "emotion_invalid": False, "emotion_unknown": False}
     invalid = False
     emotion_text = as_text(cells.get("emotion"))
     emotion = _EMOTIONS_FOLDED.get(emotion_text.casefold()) if emotion_text else None
-    invalid |= bool(emotion_text) and emotion is None
+    unknown = bool(emotion_text) and emotion is None
     raw_intensity = cells.get("emotion_intensity")
     intensity = None
     if as_text(raw_intensity) is not None:
@@ -440,7 +450,7 @@ def emotion_values(cells: dict, client_comment: str | None) -> dict:
     values = {"emotion": emotion, "emotion_intensity": intensity, **flags, "emotion_quote": as_text(cells.get("emotion_quote"))}
     if not (client_comment and client_comment.strip()):
         values = empty
-    return {**values, "emotion_invalid": invalid}
+    return {**values, "emotion_invalid": invalid, "emotion_unknown": unknown}
 
 
 def as_role(value: object) -> str | None:
@@ -677,7 +687,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if local and not groups:
         raise SchemaError("no-filled-ratings: в выгрузке нет заполненных оценок")
     compare = [item.name for item in fields(Rating)
-               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid"}]
+               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict"}]
     ratings = []
     notices = list(extract.import_warnings)
     resolved = extract.resolved_conflicts
@@ -710,11 +720,11 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
         emotion = {name: next((getattr(row, name) for row in same if getattr(row, name) is not None), None) for name in EMOTION_FIELDS}
         if not (first.client_comment and first.client_comment.strip()):
             emotion = dict.fromkeys(EMOTION_FIELDS)
-        if "import-emotion-conflict" not in notices and any(
-                len({getattr(row, name) for row in same if getattr(row, name) is not None}) > 1 for name in EMOTION_FIELDS):
-            notices.append("import-emotion-conflict")
+        # Значения эмоции одинаковы во всех строках одного кода; расхождение заполненных — ошибка импорта, не выбор
+        conflict = any(len({getattr(row, name) for row in same if getattr(row, name) is not None}) > 1 for name in EMOTION_FIELDS)
         ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion,
-                               emotion_invalid=any(row.emotion_invalid for row in rows)))
+                               emotion_invalid=any(row.emotion_invalid for row in rows),
+                               emotion_unknown=any(row.emotion_unknown for row in rows), emotion_conflict=conflict))
     if resolved and "import-conflicts-resolved" not in notices:
         notices.append("import-conflicts-resolved")
     channels = {rating.channel for rating in ratings}

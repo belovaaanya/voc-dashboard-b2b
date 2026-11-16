@@ -286,6 +286,14 @@ def check_rollout_rows(extract: Extract) -> list[str]:
     return event_problems("rollouts", extract.rollouts, extract, rollout_users, "users", "целое больше нуля или пусто", allow_empty=True)
 
 
+def check_emotion_class(extract: Extract) -> list[str]:
+    """Класс эмоции разметки — из списка (ПД-159): незнакомый класс — ошибка строки, а не молчаливый пропуск."""
+    problems = [f"{rating.sheet}:{rating.row}: незнакомый класс эмоции" for rating in extract.ratings if rating.emotion_unknown]
+    problems += [f"{rating.sheet}:{rating.row}: разметка эмоции расходится в строках одной оценки"
+                 for rating in extract.ratings if rating.emotion_conflict]
+    return problems
+
+
 def check_incident_rows(extract: Extract) -> list[str]:
     """Авария любого канала: корректная дата, эффект и интервал J-22."""
     return [problem for row in extract.incidents for problem in incident_problems(row)]
@@ -765,6 +773,7 @@ EXTRACT_CHECKS = [
     ("device-os", check_device_os),
     ("rollout-rows", check_rollout_rows),
     ("incident-rows", check_incident_rows),
+    ("emotion-class", check_emotion_class),
 ]
 
 SAMPLE_CHECKS = [
@@ -804,6 +813,7 @@ SAFE_HINTS = {
     "insight-rows": "Проверьте структуру и ключи ответов в insights.",
     "device-os": "device_os должен быть пустым, and / Android или ios / iOS.",
     "rollout-rows": "Проверьте в rollouts канал и дату; заполненные пины должны быть целым положительным числом.",
+    "emotion-class": "Класс эмоции — из списка: Злость, Разочарование, Тревога, Усталость, Растерянность, Недоверие, Удовлетворение, Пожелание, Нет; в строках одной оценки разметка одинакова.",
     "incident-rows": "Проверьте в incidents даты начала и конца (конец не раньше начала) и эффект: доля 0–1 или проценты до 100.",
 }
 

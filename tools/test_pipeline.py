@@ -202,6 +202,14 @@ def break_insight_comment(extract):
     extract.insights[0] = replace(extract.insights[0], comment=None)
 
 
+def break_emotion_class(extract):
+    extract.ratings[0] = replace(extract.ratings[0], emotion_unknown=True)
+
+
+def break_emotion_conflict(extract):
+    extract.ratings[0] = replace(extract.ratings[0], emotion_conflict=True)
+
+
 def break_rollout_date(extract):
     extract.rollouts[0] = replace(extract.rollouts[0], date=None)
 
@@ -446,6 +454,8 @@ CASES = [
     ("rollout-rows", break_rollout_users_zero),
     ("rollout-rows", break_rollout_users_fraction),
     ("rollout-rows", break_rollout_users_text),
+    ("emotion-class", break_emotion_class),
+    ("emotion-class", break_emotion_conflict),
     ("incident-rows", break_incident_date),
     ("incident-rows", break_incident_missing_start),
     ("incident-rows", break_incident_missing_end),

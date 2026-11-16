@@ -323,10 +323,10 @@ class ImportTest(unittest.TestCase):
         self.assertNotIn("emotion_intensity", rows["VOC-1"])
         self.assertEqual(rows["VOC-2"]["emotion_intensity"], 0, "positive control: с комментарием 0 сохраняется")
 
-    def test_unknown_emotion_values_warn_and_are_not_used(self):
-        extract = self.emotion_extract(("VOC-1", "Текст", ["Гнев", 7, "может быть", 1, 0, 0, None]))
+    def test_odd_intensity_and_flags_warn_and_are_not_used(self):
+        extract = self.emotion_extract(("VOC-1", "Текст", ["Тревога", 7, "может быть", 1, 0, 0, None]))
         fact = converter.build_ratings(extract)[0]
-        self.assertNotIn("emotion", fact)
+        self.assertEqual(fact["emotion"], "Тревога")
         self.assertNotIn("emotion_intensity", fact)
         self.assertNotIn("churn_threat", fact)
         self.assertTrue(fact["repeat_issue"], "понятные значения той же строки сохраняются")
@@ -353,12 +353,19 @@ class ImportTest(unittest.TestCase):
                 self.assertIsNone(rating.emotion)
                 self.assertIsNone(rating.emotion_intensity)
 
-    def test_conflicting_emotion_rows_warn(self):
+    def test_conflicting_emotion_rows_are_an_import_error(self):
         extract = self.emotion_extract(("VOC-1", "Текст", ["Злость", 3, 1, 0, 0, 0, None]), ("VOC-1", "Текст", ["Удовлетворение", 0, 0, 0, 0, 0, None]))
-        self.assertEqual(extract.ratings[0].emotion, "Злость")
-        self.assertIn("import-emotion-conflict", cd.import_warnings(extract))
+        self.assertTrue(any("разметка эмоции расходится" in problem for problem in cd.check_emotion_class(extract)))
         same = self.emotion_extract(("VOC-1", "Текст", ["Злость", 3, 1, 0, 0, 0, None]), ("VOC-1", "Текст", ["Злость", 3, 1, 0, 0, 0, None]))
-        self.assertNotIn("import-emotion-conflict", cd.import_warnings(same), "positive control: одинаковые строки — не конфликт")
+        self.assertEqual(cd.check_emotion_class(same), [], "positive control: одинаковые строки — не конфликт")
+
+    def test_unknown_emotion_class_is_an_import_error_and_new_class_is_known(self):
+        extract = self.emotion_extract(("VOC-1", "Текст", ["Гнев", 2, 0, 0, 0, 0, None]), ("VOC-2", "Ещё", ["разочарование", 1, 1, 0, 0, 0, None]))
+        problems = cd.check_emotion_class(extract)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("незнакомый класс эмоции", problems[0])
+        self.assertEqual({rating.voc_ccode: rating.emotion for rating in extract.ratings}["VOC-2"], "Разочарование")
+        self.assertEqual(vs.EMOTION_GROUPS["негатив"][1], "Разочарование")
 
     def test_emotion_flags_accept_decimal_text(self):
         for raw, expected in (("1,0", True), ("1.00", True), ("0,0", False), (" Да ", True), ("2", None)):
