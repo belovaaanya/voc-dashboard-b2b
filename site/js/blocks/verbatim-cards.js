@@ -377,11 +377,12 @@ const EDGE_FLOOR = 0.25;
 const FILL_MAX = 0.42;
 const FILL_GAMMA = 1.8;
 /*
-  Горячая пилюля (макет «Топ проблем», светлая тема): верхняя треть уровней — с заливкой от центра и белым числом.
-  Включает её тема (--pill-hot-on), в тёмной вид прежний. Заливка центра — 50–100 % тона по уровню внутри трети
+  Горячая пилюля (макет «Топ проблем», светлая тема): пять ступеней сверх обычной пилюли — от мягкой (5) к самой
+  яркой (1), по уровню силы шага; ниже 0,5 — обычная пилюля. Включает вид тема (--pill-hot-on), в тёмной — прежний.
+  Только у жалоб: светлое ядро ступеней — оттенок тона негатива
 */
-const HOT_LEVEL = 2 / 3;
-const HOT_CENTER_MIN = 0.5;
+const HOT_STEPS = [[0.9, 1], [0.8, 2], [0.7, 3], [0.6, 4], [0.5, 5]];
+const hotStep = (level) => HOT_STEPS.find(([from]) => level >= from)?.[1] ?? null;
 
 function bucketCell(bucket, positive, gap, heatLevelOf, metric) {
   const value = stepValue(bucket, positive, gap, metric);
@@ -395,12 +396,12 @@ function bucketCell(bucket, positive, gap, heatLevelOf, metric) {
   if (level !== null) {
     const edge = `${Math.round((EDGE_FLOOR + (1 - EDGE_FLOOR) * level) * 100)}%`;
     const fill = `${Math.round(FILL_MAX * level ** FILL_GAMMA * 100)}%`;
-    if (level >= HOT_LEVEL) {
+    const hot = positive ? null : hotStep(level);
+    if (hot) {
       /* Край и заливка обычной пилюли гаснут, где тема включает горячий вид: значения — как базовые */
-      pill.classList.add('problem-step-pill--hot');
+      pill.classList.add('problem-step-pill--hot', `problem-step-pill--hot-${hot}`);
       pill.style.setProperty('--pill-edge-base', edge);
       pill.style.setProperty('--pill-fill-base', fill);
-      pill.style.setProperty('--pill-hot-center', `${Math.round((HOT_CENTER_MIN + (1 - HOT_CENTER_MIN) * (level - HOT_LEVEL) / (1 - HOT_LEVEL)) * 100)}%`);
     } else {
       pill.style.setProperty('--pill-edge', edge);
       pill.style.setProperty('--pill-fill', fill);
