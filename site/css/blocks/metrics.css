@@ -251,13 +251,13 @@
 }
 
 /*
-  Большая карточка (редизайн пользователя, макет 5366:8386): число 96 px (`--type-display`), справа сверху от него —
-  дельта с крупной стрелкой 22 px (`delta--lg`), по верху поля числа (`.metric__pair`)
+  Большая карточка — та же анатомия числа, что у сегментов (редизайн пользователя): дельта справа сверху от числа
+  обычного размера, по верху поля числа (`.metric__pair`); число — 72 px (`--type-value-lg`)
 */
 .metric--big .metric__value--big {
-  font: var(--type-display);
-  letter-spacing: var(--tracking-display);
-  padding-inline-end: calc(-1 * var(--tracking-display));
+  font: var(--type-value-lg);
+  letter-spacing: var(--tracking-value-lg);
+  padding-inline-end: calc(-1 * var(--tracking-value-lg));
 }
 
 /* ── Малая карточка (design-spec §3.2) ─────────────────────────────── */
