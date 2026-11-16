@@ -202,6 +202,12 @@ def break_insight_comment(extract):
     extract.insights[0] = replace(extract.insights[0], comment=None)
 
 
+def break_emotion_class(extract):
+    extract.ratings[0] = replace(extract.ratings[0], emotion_unknown=True)
+
+
+def break_emotion_conflict(extract):
+    extract.ratings[0] = replace(extract.ratings[0], emotion_conflict=True)
 def break_audience_month(extract):
     """В сэмпле листа audience нет: поломка добавляет строку с нечитаемым месяцем."""
     extract.audience.append(vs.AudienceRow(row=2, channel=extract.channels[0], segment=None, month=None, mau=10, surveyed=1))
@@ -460,6 +466,8 @@ CASES = [
     ("rollout-rows", break_rollout_users_zero),
     ("rollout-rows", break_rollout_users_fraction),
     ("rollout-rows", break_rollout_users_text),
+    ("emotion-class", break_emotion_class),
+    ("emotion-class", break_emotion_conflict),
     ("audience-rows", break_audience_month),
     ("audience-rows", break_audience_duplicate),
     ("audience-rows", break_audience_count),
