@@ -228,7 +228,8 @@
   --tracking-value-lg: -0.056em;
   --tracking-value: -0.042em;
   --tracking-value-sm: -0.02em;
-  --tracking-page-title: -0.01em;
+  /* J-?: заголовок страницы (24) — плотнее, по правке «межбуквенное велико»; не плотнее значений 28 px (монотонность) */
+  --tracking-page-title: -0.02em;
   --tracking-funnel-value: 0em;
   --tracking-cause: 0em;
   /* J-59: заголовки блоков без разрядки — +0,02em читалась как широкий набор */
