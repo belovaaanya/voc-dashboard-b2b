@@ -216,7 +216,7 @@ function figmaCellOffences(css, tokens, source) {
     [/:root\[data-theme='light'\] \.antidriver-heatmap \.heatmap-cell--bad:not\(\.heatmap-cell--muted\)\s*\{[^}]*--bad-share:\s*clamp\([^}]*var\(--heat-strength[^}]*var\(--heatmap-bad-core\) var\(--bad-share\)/.test(css), 'light fill grows with strength'],
     [/\.heatmap-cell--bad\.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--color-negative\) var\(--heatmap-bad-share-max\)/.test(css), 'hot red'],
     [/\.heatmap-cell--good\.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--heatmap-good-hot-fill\)/.test(css), 'hot green'],
-    [/\.antidriver-heatmap \.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*color:\s*var\(--color-on-accent\)[^}]*font:\s*var\(--type-heatmap-hot\)/.test(css), 'hot text'],
+    [/\.antidriver-heatmap \.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*color:\s*var\(--color-on-accent\)[^}]*font:\s*var\(--type-caption-bold\)/.test(css), 'hot text'],
     [(tokens.match(/--heatmap-cell-surface:/g) ?? []).length === 2, 'surface in both themes'],
     [/const HOT_LEVEL = 0\.5;/.test(source) && /hotBad = highlight\.tone === 'bad'[^;]*highlight\.strength >= HOT_LEVEL;/.test(source) && /hotGood = highlight\.tone === 'good'[^;]*selectedDay\(context, column\);/.test(source), 'threshold'],
     [!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css.slice(css.indexOf('Ячейки карты по макету'))), 'raw colours in block'],

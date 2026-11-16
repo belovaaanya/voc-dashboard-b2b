@@ -49,7 +49,8 @@ function typeOffences(css) {
 }
 
 /* Резиновая роль (`clamp(минимум, …, максимум)`) проверяется по нижней границе: мельче неё кегль не станет */
-const roleSizes = (name) => [...TOKENS.matchAll(new RegExp(`--type-${name}:\\s*(?:italic\\s+)?\\d+\\s+(?:clamp\\()?(\\d+)px`, 'g'))].map(([, size]) => Number(size));
+/* Начертание роли — число (Styrene) или токен начертания темы (Manrope, J-?) */
+const roleSizes = (name) => [...TOKENS.matchAll(new RegExp(`--type-${name}:\\s*(?:italic\\s+)?(?:\\d+|var\\(--weight-[\\w-]+\\))\\s+(?:clamp\\()?(\\d+)px`, 'g'))].map(([, size]) => Number(size));
 const ROLES = [...new Set([...TOKENS.matchAll(/--type-([\w-]+):/g)].map(([, name]) => name))];
 const JS_TYPE = /\.style\.(font\w*|lineHeight|letterSpacing|cssText)\b|\.style\s*\[|\.style\s*=(?!=)|\bstyle\s*:\s*\\?['"`][^'"`]*:|<[a-z][^>\n]*\sstyle\s*=|setAttribute\(\s*['"`]style['"`]|['"`](font(-[\w-]+)?|line-height|letter-spacing)['"`]\s*[,:]/;
 
@@ -145,4 +146,22 @@ test('J-52 числа — Styrene A, заголовки — Styrene B из ус�
   for (const rule of styrene) assert.doesNotMatch(rule, /url\(/, 'только local(): файл шрифта не выкладывается');
   const files = readdirSync(new URL('./', root), { recursive: true }).filter((file) => !file.startsWith('.git') && !file.startsWith('node_modules') && /styrene/i.test(file));
   assert.deepEqual(files, []);
+});
+
+/* J-?: начертания Manrope — по ролям (текст, акцент, логотип), тёмная тема на шаг тоньше светлой */
+test('J-? роли Manrope берут начертание из токенов темы; тёмная на шаг тоньше; 600 — только через --weight-strong, 200 вне набора', () => {
+  const light = TOKENS.slice(TOKENS.indexOf(":root[data-theme='light']"));
+  const base = TOKENS.slice(0, TOKENS.indexOf(":root[data-theme='light']"));
+  const weight = (block, name) => Number(block.match(new RegExp(`--weight-${name}:\\s*(\\d+);`))?.[1]);
+  assert.deepEqual([weight(base, 'text'), weight(base, 'accent'), weight(base, 'logo')], [300, 400, 700], 'тёмная');
+  assert.deepEqual([weight(light, 'text'), weight(light, 'accent')], [400, 500], 'светлая');
+  assert.ok(Number.isNaN(weight(light, 'logo')), 'логотип одного начертания в обеих темах');
+  assert.equal(weight(base, 'strong'), 600);
+  assert.ok(Number.isNaN(weight(light, 'strong')), '600 одинаков в обеих темах: компенсирует контраст, а не тему');
+  const manrope = [...base.matchAll(/--type-([\w-]+):\s*([^;]+var\(--font-sans\));/g)];
+  assert.ok(manrope.length >= 8, `positive control: ролей Manrope ${manrope.length}`);
+  for (const [, name, value] of manrope) assert.match(value, /^(italic )?var\(--weight-(text|accent|logo|strong)\) /, `--type-${name}`);
+  assert.match(base, /font-weight: 300 700;[\s\S]*font-weight: 300 700;/, 'набор Manrope — 300–700');
+  assert.doesNotMatch(TOKENS, /\b(200|600) \d+px/, '200 не используется, 600 — только токеном');
+  assert.deepEqual([...base.matchAll(/--type-([\w-]+):[^;]*var\(--weight-strong\)/g)].map(([, name]) => name), ['text-bold', 'caption-bold']);
 });

@@ -74,7 +74,7 @@
   max-width: var(--heatmap-row-title-width);
   padding-inline-end: var(--heatmap-fade);
   background: linear-gradient(to right, var(--heatmap-sticky-fill) calc(100% - var(--heatmap-fade)), transparent);
-  color: var(--color-text-secondary);
+  color: var(--color-text-list);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
   text-align: start;
@@ -291,8 +291,8 @@
 
 :root[data-theme='light'] .antidriver-heatmap .antidriver-cell--hot:not(.heatmap-cell--muted) {
   color: var(--color-on-accent);
-  font: var(--type-heatmap-hot);
-  letter-spacing: var(--tracking-heatmap-hot);
+  font: var(--type-caption-bold);
+  letter-spacing: var(--tracking-caption-bold);
 }
 
 /*
