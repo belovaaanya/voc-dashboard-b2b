@@ -234,3 +234,20 @@ test('фильтры с группами: проблема — под своей
   assert.ok(table.headers().includes('ФО') && table.headers().includes('ДКО: группа негатива'), 'колонки остаются');
   assert.ok(table.trigger('problem'), 'фильтр проблем есть');
 });
+
+test('три классификации объяснены в подсказках: триггер и ДКО — из выгрузки, ФО и проблема — наша разметка; ДКО не расшифровывается', async () => {
+  const { CLASSIFICATION_HINTS } = await import('../site/js/core/verbatim.js');
+  const { CUT_OPTIONS } = await import('../site/js/blocks/verbatim-cards.js');
+  assert.match(CLASSIFICATION_HINTS.trigger, /из выгрузки/);
+  assert.match(CLASSIFICATION_HINTS.dko, /из выгрузки/);
+  assert.match(CLASSIFICATION_HINTS.labeling, /разметка.*функциональная область \(ФО\)/);
+  assert.doesNotMatch(Object.values(CLASSIFICATION_HINTS).join(' '), /ДКО \(|Департамент|Дирекция/, 'ДКО без расшифровки');
+  const cut = Object.fromEntries(CUT_OPTIONS.map(({ value, title }) => [value, title]));
+  assert.ok(cut.domainProblem.startsWith('Функциональная область') && cut.domainProblem.includes(CLASSIFICATION_HINTS.labeling), 'разрез ФО — разметка, ФО расшифрована');
+  assert.ok(cut.categoryPair.includes(CLASSIFICATION_HINTS.dko), 'разрез ДКО — из выгрузки');
+  const table = render(ABM);
+  const title = (key) => table.trigger(key).title;
+  assert.match(title('triggers'), /^Фильтр: Триггер — операция, после которой клиент поставил оценку/);
+  assert.ok(title('category').includes(CLASSIFICATION_HINTS.dko));
+  assert.match(title('problem'), /наша разметка/);
+});
