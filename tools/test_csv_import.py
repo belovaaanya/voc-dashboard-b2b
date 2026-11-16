@@ -649,6 +649,34 @@ class FragmentTest(unittest.TestCase):
         name = next(file["name"] for file in manifest["files"] if file["role"] == "ratings")
         return {row["voc_ccode"]: row["mark"] for row in json.loads((store.data_dir / name).read_text(encoding="utf-8"))}
 
+    def test_replace_drops_codes_missing_from_new_file(self):
+        """J-?: главное у «Заменить данные»: оценки, которых нет в новом файле (после переразметки), уходят из данных."""
+        store, _ = self.store_with(("АБМ__1.csv", fragment_rows(("a", 1, "x", "П"), ("b", 2, "x", "П"))),
+                                   ("АБМ__2.csv", fragment_rows(("c", 3, "x", "П"))))
+        self.assertEqual(self.ratings(store), {"a": 1, "b": 2, "c": 3}, "positive control: три кода из двух частей")
+        store.replace_sheet("АБМ", [store.stage("переразметка.csv", [fragment_rows(("a", 4, "y", "П"))])])
+        self.assertEqual(self.ratings(store), {"a": 4})
+        self.assertEqual([sheet["fragments"] for sheet in store.describe()["sheets"] if sheet["name"] == "АБМ"], [1])
+
+    def test_replace_refuses_other_channel_by_name_and_by_column(self):
+        """Лист НИБ задаёт канал строкам сам: файл АБМ на его месте молча стал бы данными НИБ."""
+        store = SheetStore(self.root / "nib")
+        nib = fragment_rows(("n", 5, "x", "П")).replace(";АБМ;".encode(), ";НИБ;".encode())
+        store.import_sheets([store.stage(name, [body]) for name, body in (("Справочник НИБ.csv", DICTIONARY), ("НИБ.csv", nib))])
+        manifest = (store.data_dir / "manifest.json").read_bytes()
+        abm = fragment_rows(("a", 1, "x", "П"))
+        for file in ("АБМ.csv", "переразметка.csv"):
+            with self.subTest(file=file), self.assertRaises(ImportFailed) as failure:
+                store.replace_sheet("НИБ", [store.stage(file, [abm])])
+            self.assertEqual(failure.exception.errors[0]["code"], "replace-other")
+            self.assertIn("АБМ", failure.exception.errors[0]["hint"])
+        self.assertEqual((store.data_dir / "manifest.json").read_bytes(), manifest)
+        self.assertEqual(len(list(store.sheets_dir.glob("*.csv"))), 2, "отказ не оставляет файлов")
+        # Positive control: файл своего канала с нейтральным именем заменяет
+        renewed = fragment_rows(("m", 4, "y", "П")).replace(";АБМ;".encode(), ";НИБ;".encode())
+        store.replace_sheet("НИБ", [store.stage("переразметка.csv", [renewed])])
+        self.assertEqual(set(self.ratings(store)), {"m"})
+
     def test_store_appends_and_new_upload_wins_regardless_of_label(self):
         store, _ = self.store_with(("АБМ__2026-11.csv", fragment_rows(("a", 1, "x", "П"), ("b", 2, "x", "П"))))
         result = store.import_sheets([store.stage("АБМ__2026-01.csv", [fragment_rows(("a", 5, "x", "П"))])])
