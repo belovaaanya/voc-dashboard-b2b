@@ -42,3 +42,16 @@ test('дельта VOC у крупных чисел — сильная, как �
   assert.match(DIGEST_JS, /leadNode\(digest\.voc\.delta, \{ large: true, strong: true \}\)/);
   assert.match(DIGEST_JS, /leadNode\(segment\.delta, \{ strong: true \}\)/);
 });
+
+test('линии дайджеста без свечения и пунктиров, точки 3 px', async () => {
+  const { sparkline } = await import('../site/js/components/sparkline.js');
+  const node = sparkline([4.7, 4.85, 4.95], { tone: 'neutral', wide: true, glow: true, band: { min: 4.8, max: 4.9 }, label: String });
+  const classes = [];
+  const walk = (item) => { classes.push(String(item.getAttribute?.('class') ?? '')); [...(item.children ?? [])].forEach(walk); };
+  walk(node);
+  assert.ok(classes.some((name) => name.includes('sparkline__line--zones')), 'positive control: линия зон нарисована');
+  assert.ok(!classes.some((name) => name.includes('sparkline__line--glow')), 'свечения нет');
+  const css = read('site/css/components/sparkline.css');
+  assert.match(css, /\.sparkline-labels--glow \.sparkline__marker \{[^}]*width: var\(--chart-dot, calc\(var\(--space-1\) \* 0\.75\)\);/);
+  assert.doesNotMatch(DIGEST_CSS, /\bdashed\b/, 'в карточках дайджеста нет пунктиров');
+});

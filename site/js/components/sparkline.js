@@ -117,8 +117,8 @@ function appendPlanFill(svg, points, scale, band) {
   на одном графике (iOS и Android дайджеста) различаются цветом ряда, а не попаданием в план
 */
 /*
-  `glow` — широкая линия дайджеста: линия светится своим тоном, заливки под ней нет, точки маленькие, подписи значений —
-  над каждой точкой; коридор плана со скруглёнными углами
+  `glow` — широкая линия дайджеста (имя прежнее): заливки под линией нет, точки 3 px, подписи значений — над каждой
+  точкой; коридор плана со скруглёнными углами. Свечения с редизайна 16–22.11 нет
 */
 /*
   `crispBand` — коридор плана ровной полосой с границами-линиями на шкале, без размытия и скругления: размытие в единицах
@@ -173,7 +173,7 @@ export function sparkline(values, { tone, domain, wide = false, fill = false, ba
   } else if (!glow) appendFill(svg, points);
   /* Точка без соседей — отрезок нулевой длины: её видно только кружком */
   const lines = linePaths(points).filter((path) => path.includes(' C '));
-  if (band && zones) appendPlanLines(svg, lines, scale, band, glow);
+  if (band && zones) appendPlanLines(svg, lines, scale, band);
   else {
     if (halo) for (const d of lines) svg.append(svgNode('path', 'sparkline__line sparkline__line--glow', { d }));
     for (const d of lines) svg.append(svgNode('path', 'sparkline__line', { d }));
@@ -233,11 +233,8 @@ export function sparkline(values, { tone, domain, wide = false, fill = false, ba
 */
 const ZONE_FADE = VIEWBOX.height / 4;
 
-/*
-  `glow`: под линией — её размытая копия тем же градиентом, но участок в коридоре прозрачный (`chart-zones--glow`, как
-  J-72 графика динамики): светятся только красная и зелёная части, у серой свечения нет
-*/
-function appendPlanLines(svg, lines, scale, band, glow = false) {
+/* Линия тоном зон коридора. Свечения у линий дайджеста больше нет (редизайн 16–22.11: «у графиков я убрала свечение») */
+function appendPlanLines(svg, lines, scale, band) {
   const y = (value) => VIEWBOX.height - ((value - scale.min) / (scale.max - scale.min)) * VIEWBOX.height;
   const defs = svgNode('defs');
   const zoneGradient = (className) => {
@@ -250,15 +247,7 @@ function appendPlanLines(svg, lines, scale, band, glow = false) {
     return id;
   };
   const id = zoneGradient('chart-zones');
-  const glowId = glow ? zoneGradient('chart-zones chart-zones--glow') : null;
   svg.append(defs);
-  if (glowId) {
-    for (const d of lines) {
-      const halo = svgNode('path', 'sparkline__line sparkline__line--zones sparkline__line--glow', { d });
-      halo.style.setProperty('--sparkline-zones', `url(#${glowId})`);
-      svg.append(halo);
-    }
-  }
   for (const d of lines) {
     const path = svgNode('path', 'sparkline__line sparkline__line--zones', { d });
     path.style.setProperty('--sparkline-zones', `url(#${id})`);

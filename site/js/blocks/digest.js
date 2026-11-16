@@ -167,7 +167,7 @@ export function renderDigestSummary(block, context) {
   /* Число и дельта — неразрывной парой (valueDelta): «+557» не уходит под число */
   /*
     Месяц ещё идёт (J-280, как карточки метрик главной): дельта к прошлому месяцу целиком — третьим серым и «?» с прогнозом
-    по темпу; у столбика месяца — бледное пунктирное продолжение до прогноза и «≈N» под числом
+    по темпу; у столбика месяца — бледное контурное продолжение до прогноза и «≈N» под числом
   */
   const previousCount = digest.count.value - digest.count.delta;
   const forecast = ratingsForecast(digest.count.value, digest.period, previousCount);
@@ -305,7 +305,7 @@ function barsNode(points, className = '') {
     const item = element('div', 'digest-bars__item');
     const bar = element('span', 'digest-bars__bar');
     bar.style.setProperty('--bar', String(Math.round((size / peak) * 100) / 100));
-    /* Незаконченный месяц: над реальной частью — бледное пунктирное продолжение до прогноза по темпу */
+    /* Незаконченный месяц: над реальной частью — бледное контурное продолжение до прогноза по темпу */
     const stack = forecast ? element('span', 'digest-bars__stack') : null;
     if (stack) {
       const ghost = element('span', 'digest-bars__ghost');
@@ -338,7 +338,7 @@ export function renderDigestStability(block, context) {
       : shift < 0 ? `В ${month} — рост негативного влияния стабильности на VOC` : 'Влияние стабильности на VOC без изменений';
   /* J-152: урон по месяцам — серыми столбиками, как на слайде заказчика: высота — модуль урона, число — под столбиком */
   /*
-    План руководства (STABILITY_PLAN) — пунктирной линией-порогом на шкале столбиков; шкала вмещает порог с запасом сверху.
+    План руководства (STABILITY_PLAN) — линией-порогом на шкале столбиков; шкала вмещает порог с запасом сверху.
     Столбик сильнее порога — тоном «ниже плана», и это продублировано числом под ним
   */
   const scale = Math.max(Math.abs(STABILITY_PLAN), ...points.map(({ damage }) => Math.abs(damage ?? 0))) * 1.15;
@@ -358,7 +358,7 @@ export function renderDigestStability(block, context) {
   }
   const content = element('div', 'digest-stability');
   content.append(element('p', 'digest-headline', headline),
-    element('p', 'digest-caption digest-stability__plan', `Пунктир — план: урон не сильнее ${formatImpact(STABILITY_PLAN)}`), bars,
+    element('p', 'digest-caption digest-stability__plan', `Линия — план: урон не сильнее ${formatImpact(STABILITY_PLAN)}`), bars,
     element('p', 'digest-caption', 'Урон группы «Сбои / тех. проблемы» по формуле ДКО, в пунктах VOC'));
   block.setContent(content);
 }

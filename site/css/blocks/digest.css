@@ -231,7 +231,8 @@
   position: absolute;
   inset-inline: calc(var(--space-2) / -2);
   bottom: calc(100% * var(--plan, 0));
-  border-top: var(--hairline) dashed var(--color-negative);
+  /* Редизайн 16–22.11: без пунктиров — порог плана сплошной волосяной линией */
+  border-top: var(--hairline) solid var(--color-negative);
 }
 
 /* Столбик сильнее плана — тоном «ниже плана»; число под ним дублирует цвет */
@@ -251,7 +252,7 @@
   box-sizing: border-box;
   width: var(--space-2);
   height: calc(var(--space-10) * 1.5 * var(--bar, 0));
-  border: var(--hairline) dashed var(--color-text-tertiary);
+  border: var(--hairline) solid var(--color-text-tertiary);
   border-bottom: none;
   border-radius: var(--radius-pill) var(--radius-pill) 0 0;
 }

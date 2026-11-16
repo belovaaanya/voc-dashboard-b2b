@@ -91,9 +91,10 @@
   letter-spacing: var(--tracking-text);
 }
 
+/* Точки линий дайджеста — 3 × 3 px по редизайну 16–22.11; токен размера заводит «Динамика», пока его нет — 3 px */
 .sparkline-labels--glow .sparkline__marker {
-  width: var(--space-1);
-  height: var(--space-1);
+  width: var(--chart-dot, calc(var(--space-1) * 0.75));
+  height: var(--chart-dot, calc(var(--space-1) * 0.75));
 }
 
 /* J-160: линия с коридором плана — градиентом зон, как на графике динамики */
