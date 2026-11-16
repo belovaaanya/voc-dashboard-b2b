@@ -83,11 +83,8 @@ test('J-21 accordion button toggles accessible disclosure separately from produc
 test('категории ДКО по группам: группа выбирает свои категории, частичный выбор, поиск по группе и по категории', async () => {
   const { groupedChoices } = await component();
   const { categoryGroups } = await import('../site/js/blocks/verbatim-table.js');
-  const rows = [
-    { category: 'Долго', categoryGroup: 'Сервис' }, { category: 'Грубо', categoryGroup: 'Сервис' },
-    { category: 'Зависает', categoryGroup: 'Техника' }, { category: 'Прочее', categoryGroup: null },
-  ];
-  const groups = categoryGroups(['Долго', 'Грубо', 'Зависает', 'Прочее'], rows);
+  const groups = categoryGroups(['Сервис\u001fДолго', 'Сервис\u001fГрубо', 'Техника\u001fЗависает', '\u001fПрочее'])
+    .map(({ key, values }) => ({ key, values: values.map((value) => value.split('\u001f')[1]) }));
   assert.deepEqual(groups, [{ key: 'Сервис', values: ['Долго', 'Грубо'] }, { key: 'Техника', values: ['Зависает'] }, { key: 'Без группы', values: ['Прочее'] }]);
   const changes = [];
   const choices = groupedChoices({ groups, selected: ['Долго'], legend: 'Категории', search: { label: 'Поиск', placeholder: 'Поиск…' }, onChange: (values) => changes.push(values) });

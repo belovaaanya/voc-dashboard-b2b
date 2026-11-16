@@ -17,7 +17,9 @@ import { hScroll } from '../components/h-scroll.js';
 import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import {
   buildVerbatimRows,
+  CLASSIFICATION_HINTS,
   filterVerbatimRows,
+  filterPairParts,
   searchVerbatimRows,
   verbatimFilterOptions,
 } from '../core/verbatim.js';
@@ -64,6 +66,8 @@ const joined = (values = []) => values.length ? values.join(' · ') : NONE;
   Порядок колонок: дата, оценка, комментарий и экспертиза УИУКО — первыми, чтобы главное было видно без прокрутки
   при 1440; разрезы — за ними; разметка (ФО, тип проблемы, проблема) — в конце
 */
+/* Подсказка колонки — «Имя — расшифровка»: после тире со строчной */
+const afterDash = (text) => text.charAt(0).toLocaleLowerCase('ru') + text.slice(1);
 const COLUMNS = [
   { key: 'date', label: 'Дата', text: (row) => formatDate(row.date) },
   { key: 'rating', label: 'Оценка', filter: 'rating', text: (row) => String(row.rating) },
@@ -73,14 +77,14 @@ const COLUMNS = [
   { key: 'role', label: 'Роль', filter: 'role', text: (row) => row.role ?? NONE },
   { key: 'cps', label: 'Дирекция', filter: 'cps', text: (row) => joined(row.cps) },
   { key: 'products', label: 'Продукт', filter: 'products', text: (row) => joined(row.products) },
-  { key: 'triggers', label: 'Триггер', filter: 'triggers', text: (row) => joined(row.triggers) },
-  { key: 'categoryGroup', label: 'ДКО: группа негатива', full: 'Группа категорий основного негатива', text: (row) => row.categoryGroup ?? NONE },
-  { key: 'category', label: 'ДКО: категория негатива', full: 'Категория основного негатива', filter: 'category', text: (row) => row.category ?? NONE },
+  { key: 'triggers', label: 'Триггер', full: afterDash(CLASSIFICATION_HINTS.trigger), filter: 'triggers', text: (row) => joined(row.triggers) },
+  { key: 'categoryGroup', label: 'ДКО: группа негатива', full: `Группа категорий основного негатива. ${CLASSIFICATION_HINTS.dko}`, text: (row) => row.categoryGroup ?? NONE },
+  { key: 'category', label: 'ДКО: категория негатива', full: `Категория основного негатива. ${CLASSIFICATION_HINTS.dko}`, filter: 'category', text: (row) => row.category ?? NONE },
   { key: 'os', label: 'ОС', full: 'Операционная система', filter: 'os', text: (row) => row.os ?? NONE },
   { key: 'appVersion', label: 'Версия приложения', filter: 'appVersion', text: (row) => row.appVersion ?? NONE },
-  { key: 'domain', label: 'ФО', full: 'Функциональная область', text: (row) => row.domain ?? NONE },
-  { key: 'problemType', label: 'Тип проблемы', filter: 'problemType', text: (row) => row.problemType ?? NONE },
-  { key: 'problem', label: 'Проблема', filter: 'problem', text: (row) => row.problem ?? NONE },
+  { key: 'domain', label: 'ФО', full: `Функциональная область. ${CLASSIFICATION_HINTS.labeling}`, text: (row) => row.domain ?? NONE },
+  { key: 'problemType', label: 'Тип проблемы', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problemType', text: (row) => row.problemType ?? NONE },
+  { key: 'problem', label: 'Проблема', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problem', text: (row) => row.problem ?? NONE },
 ];
 
 export const COLUMN_LABELS = COLUMNS.map(({ label }) => label);
@@ -126,26 +130,26 @@ function keepFocusAround(panel, trigger) {
 const NO_GROUP = 'Без группы';
 const NO_DOMAIN = 'Без ФО';
 
-/* Значения по группам: группа значения — первая встреченная в строках выборки; без группы — `none`, последней */
-function groupValues(options, rows, pairsOf, none) {
-  const groupOf = new Map();
-  for (const row of rows) {
-    for (const [value, group] of pairsOf(row)) if (value && group && !groupOf.has(value)) groupOf.set(value, group);
-  }
+/*
+  Значения фильтра с группами — пары «группа + значение» (filterPair ядра): группа — из самой пары, без группы — `none`,
+  последней. Значение под двумя группами стоит в обеих, и выбор каждой группы находит ровно её строки
+*/
+function groupValues(options, none) {
   const groups = new Map();
-  for (const value of options) {
-    const key = groupOf.get(value) ?? none;
+  for (const option of options) {
+    const key = filterPairParts(option)[0] ?? none;
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(value);
+    groups.get(key).push(option);
   }
   return [...groups].sort(([left], [right]) => (left === none) - (right === none) || left.localeCompare(right, 'ru'))
     .map(([key, values]) => ({ key, values }));
 }
 
-export const categoryGroups = (options, rows) => groupValues(options, rows, (row) => [[row.category, row.categoryGroup]], NO_GROUP);
+export const categoryGroups = (options) => groupValues(options, NO_GROUP);
 
-/* Проблема — под своей ФО, как в разрезе «ФО и проблематика»; проблема под несколькими ФО — в группе первой */
-export const problemGroups = (options, rows) => groupValues(options, rows, (row) => Object.entries(row.problemDomains ?? {}), NO_DOMAIN);
+/* Проблема — под своей ФО, как в разрезе «ФО и проблематика»; проблема под несколькими ФО — в каждой из них */
+export const problemGroups = (options) => groupValues(options, NO_DOMAIN);
+const pairValue = (key) => filterPairParts(key)[1];
 
 function columnChoices(column, options, selected, rows, context) {
   if (column.filter === 'triggers') {
@@ -153,7 +157,7 @@ function columnChoices(column, options, selected, rows, context) {
   }
   if (column.filter === 'problem') {
     return (onDraft) => groupedChoices({
-      groups: problemGroups(options, rows), selected, legend: 'Проблемы по ФО',
+      groups: problemGroups(options), selected, legend: 'Проблемы по ФО', valueLabel: pairValue,
       toggleLabel: (caption) => `Проблемы ФО ${quoted(caption)}`,
       search: { label: 'Поиск по ФО и проблеме', placeholder: 'Поиск…' },
       onChange: onDraft,
@@ -161,7 +165,7 @@ function columnChoices(column, options, selected, rows, context) {
   }
   if (column.filter === 'category') {
     return (onDraft) => groupedChoices({
-      groups: categoryGroups(options, rows), selected, legend: 'Категории негатива по группам',
+      groups: categoryGroups(options), selected, legend: 'Категории негатива по группам', valueLabel: pairValue,
       toggleLabel: (caption) => `Категории группы ${quoted(caption)}`,
       search: { label: 'Поиск по группе и категории', placeholder: 'Поиск…' },
       onChange: onDraft,
