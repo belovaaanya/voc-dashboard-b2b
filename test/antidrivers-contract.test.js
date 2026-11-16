@@ -213,10 +213,12 @@ test('J-181 блоки не держат на уровне модуля функ
 function figmaCellOffences(css, tokens, source) {
   return [
     [/\.antidriver-heatmap \.heatmap-cell,\s*\.antidriver-heatmap \.heatmap-cell--muted\s*\{[^}]*background:\s*var\(--heatmap-cell-surface\)/.test(css), 'surface'],
-    [/:root\[data-theme='light'\] \.antidriver-heatmap \.heatmap-cell--bad:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--heatmap-bad-fill\)/.test(css), 'light fill'],
-    [/\.antidriver-cell--strong:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--heatmap-bad-fill-strong\)[^}]*color:\s*var\(--color-on-accent\)/.test(css), 'strong fill'],
+    [/:root\[data-theme='light'\] \.antidriver-heatmap \.heatmap-cell--bad:not\(\.heatmap-cell--muted\)\s*\{[^}]*--bad-share:\s*clamp\([^}]*var\(--heat-strength[^}]*var\(--heatmap-bad-core\) var\(--bad-share\)/.test(css), 'light fill grows with strength'],
+    [/\.heatmap-cell--bad\.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--color-negative\) var\(--heatmap-bad-share-max\)/.test(css), 'hot red'],
+    [/\.heatmap-cell--good\.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--heatmap-good-hot-fill\)/.test(css), 'hot green'],
+    [/\.antidriver-heatmap \.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*color:\s*var\(--color-on-accent\)[^}]*font:\s*var\(--type-heatmap-hot\)/.test(css), 'hot text'],
     [(tokens.match(/--heatmap-cell-surface:/g) ?? []).length === 2, 'surface in both themes'],
-    [/const STRONG_CELL = 0\.5;/.test(source), 'threshold'],
+    [/const HOT_LEVEL = 0\.5;/.test(source) && /highlight\.strength >= HOT_LEVEL \? 'antidriver-cell--hot'/.test(source), 'threshold'],
     [!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css.slice(css.indexOf('Ячейки карты по макету'))), 'raw colours in block'],
   ].filter(([ok]) => !ok).map(([, name]) => name);
 }
@@ -229,5 +231,6 @@ test('ANTI-16 positive control: a raw colour and a missing light fill are caught
   const tokens = read('site/css/tokens.css');
   const source = read('site/js/blocks/antidrivers.js');
   assert.deepEqual(figmaCellOffences(`${CSS}\n.antidriver-heatmap .x { color: #FF2468; }`, tokens, source), ['raw colours in block']);
-  assert.deepEqual(figmaCellOffences(CSS.replace('var(--heatmap-bad-fill);', 'var(--tone-pill);'), tokens, source), ['light fill']);
+  assert.deepEqual(figmaCellOffences(CSS.replace('var(--heatmap-good-hot-fill);', 'var(--tone-pill);'), tokens, source), ['hot green']);
+  assert.deepEqual(figmaCellOffences(CSS, tokens, source.replace('const HOT_LEVEL = 0.5;', 'const HOT_LEVEL = 0.75;')), ['threshold']);
 });

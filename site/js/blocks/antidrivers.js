@@ -326,8 +326,11 @@ function togglePick(context, pick, node) {
     ?.focus({ preventScroll: true });
 }
 
-/* Порог «сильной» — между правками пользователя в макете: 32 % она залила мягко, 58 % — плотно с белым числом */
-const STRONG_CELL = 0.5;
+/*
+  Порог «горячей» ячейки — один для красной и зелёной, как начало горячих ступеней пилюль «Топ проблем»: в макете
+  пользователь отметила 4,56 (сила 58 %) горячей, а 4,64 (32 %) — мягкой
+*/
+const HOT_LEVEL = 0.5;
 
 function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, view) {
   const label = rowLabel(context, row.key);
@@ -337,9 +340,9 @@ function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, vi
   /* Интервал без оценок — общий прочерк «нет значения» (emptyValue); имя ячейки для screen reader — у кнопки */
   const value = element('span', 'heatmap-cell__value', cell.voc === null ? null : facts.value);
   if (cell.voc === null) value.append(emptyValue());
-  /* Сильная ячейка (от 50 % силы) — в светлой теме красная плотнее и с белым числом, по макету пользователя (antidrivers.css) */
-  const strong = highlight.tone && !highlight.muted && highlight.strength >= STRONG_CELL ? 'antidriver-cell--strong' : null;
-  const node = heatCell({ clickable: true, tone, muted: highlight.muted, strength: highlight.tone ? highlight.strength : null, className: strong, content: value });
+  /* Горячая ячейка (от HOT_LEVEL силы) — в светлой теме насыщенная заливка от центра и белое число, по макету (antidrivers.css) */
+  const hot = (highlight.tone === 'bad' || highlight.tone === 'good') && !highlight.muted && highlight.strength >= HOT_LEVEL ? 'antidriver-cell--hot' : null;
+  const node = heatCell({ clickable: true, tone, muted: highlight.muted, strength: highlight.tone ? highlight.strength : null, className: hot, content: value });
   const pick = pickOf(row.key, column);
   const picked = samePick(context.state.driver, pick);
   node.setAttribute('aria-pressed', String(picked));

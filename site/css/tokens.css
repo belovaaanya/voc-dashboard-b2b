@@ -409,16 +409,24 @@
   --heat-cell-surface: linear-gradient(251deg, rgba(49, 49, 61, 0.2) 58%, rgba(49, 49, 61, 0));
   /*
     Ячейка карты антидрайверов по макету пользователя (Figma 5362:3817): подложка «в плане» и «только рамка» —
-    229,28° со стопами 56,66 / 91,60 % в макете, нормализовано к 230° и 57 / 92 %
+    229,28° со стопами 56,66 / 91,60 % в макете, нормализовано к 229° и 57 / 92 %
   */
-  --heatmap-cell-surface: linear-gradient(230deg, rgba(49, 49, 61, 0.2) 57%, rgba(49, 49, 61, 0) 92%);
-  /* Заливка красной от центра — только светлая карта (antidrivers.css); здесь те же значения, светлая их не меняет */
+  --heatmap-cell-surface: linear-gradient(229deg, rgba(49, 49, 61, 0.2) 57%, rgba(49, 49, 61, 0) 92%);
+  /*
+    Заливка от центра — только светлая карта (antidrivers.css); здесь те же значения, светлая их не меняет.
+    «Ниже плана»: розовое ядро, непрозрачность растёт с силой от 60 до 80 % (antidrivers.css), к краю 9 % тона;
+    горячая — тон 80 %. «Выше плана», горячая — салатовое ядро #45CE65 → #6DD77C → #95DF93 → прозрачный #99F198
+  */
   --heatmap-bad-core: #F5739F;
-  --heatmap-bad-share: 60%;
-  --heatmap-bad-share-strong: 80%;
+  --heatmap-bad-share-min: 60%;
+  --heatmap-bad-share-max: 80%;
   --heatmap-bad-edge: 9%;
-  --heatmap-bad-fill: radial-gradient(ellipse 58% 120% at 50% 50%, color-mix(in srgb, var(--heatmap-bad-core) var(--heatmap-bad-share), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
-  --heatmap-bad-fill-strong: radial-gradient(ellipse 73% 152% at 50% 50%, color-mix(in srgb, var(--color-negative) var(--heatmap-bad-share-strong), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
+  --heatmap-bad-shape: ellipse 58% 120% at 50% 50%;
+  --heatmap-hot-shape: ellipse 73% 152% at 50% 50%;
+  --heatmap-good-hot: #45CE65;
+  --heatmap-good-hot-fill: radial-gradient(ellipse 84% 92% at 50% 50%, #45CE65, #6DD77C 22%, #95DF93 44%, rgba(153, 241, 152, 0));
+  --type-heatmap-hot: 600 12px/1.4 var(--font-sans);
+  --tracking-heatmap-hot: 0.02em;
   /* Рамка карточки прямой речи тише общей кромки тона: пять карточек подряд не сливаются в красную полосу */
   --verbatim-rim: 28%;
   /* J-73: основа плитки «Топ проблем» под заливкой тона; в светлой теме — белая, без серой подложки */
@@ -656,7 +664,7 @@
     красная — заливка от центра, а не свечение от края: обычная — розовый #F5739F 60 % к тону 9 %,
     сильная — тон 80 % к 9 % и белое число. Радиусы — доли ячейки 80 × 32 (46 × 38 и 59 × 49 px в макете)
   */
-  --heatmap-cell-surface: linear-gradient(230deg, rgba(255, 255, 255, 0) 57%, #F8F9FA 92%);
+  --heatmap-cell-surface: linear-gradient(229deg, rgba(255, 255, 255, 0) 57%, #F8F9FA 92%);
   --heat-cell-empty: #FAFBFC;
   --problem-card-surface: #FFFFFF;
   --label-halo-color: var(--color-surface);

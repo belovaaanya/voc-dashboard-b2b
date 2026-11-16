@@ -255,8 +255,9 @@
 
 /*
   Ячейки карты по макету пользователя (Figma 5366:8325 светлая, 5362:3817 тёмная). «В плане» и «только рамка» —
-  подложка макета. Зелёный и красный в тёмной — свечение от края полным тоном (общая формула heat-cell).
-  В светлой красная залита от центра; сильная (сила от 50 %) плотнее, число белым полужирным
+  подложка макета. В тёмной теме и у обычной зелёной в светлой — свечение от края полным тоном (общая формула heat-cell).
+  В светлой «ниже плана» залита от центра розовым, непрозрачность растёт с силой; горячая (antidriver-cell--hot,
+  HOT_LEVEL) — насыщенный тон и белое полужирное число; горячая «выше плана» — салатовая заливка
 */
 .antidriver-heatmap .heatmap-cell,
 .antidriver-heatmap .heatmap-cell--muted {
@@ -272,13 +273,23 @@
   background: var(--heat-cell-empty);
 }
 
+/* Сила 25 % → 60 % ядра, 50 % (порог горячей) → 80 %: при большем отклонении ячейка не бледнее */
 :root[data-theme='light'] .antidriver-heatmap .heatmap-cell--bad:not(.heatmap-cell--muted) {
-  background: var(--heatmap-bad-fill);
+  --bad-share: clamp(var(--heatmap-bad-share-min), calc(var(--heatmap-bad-share-min) + (var(--heat-strength, 0%) - 25%) * 0.8), var(--heatmap-bad-share-max));
+  background: radial-gradient(var(--heatmap-bad-shape), color-mix(in srgb, var(--heatmap-bad-core) var(--bad-share), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
 }
 
-:root[data-theme='light'] .antidriver-heatmap .heatmap-cell--bad.antidriver-cell--strong:not(.heatmap-cell--muted) {
-  background: var(--heatmap-bad-fill-strong);
+:root[data-theme='light'] .antidriver-heatmap .heatmap-cell--bad.antidriver-cell--hot:not(.heatmap-cell--muted) {
+  background: radial-gradient(var(--heatmap-hot-shape), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-share-max), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
+}
+
+:root[data-theme='light'] .antidriver-heatmap .heatmap-cell--good.antidriver-cell--hot:not(.heatmap-cell--muted) {
+  --cell-rim: var(--heatmap-good-hot);
+  background: var(--heatmap-good-hot-fill);
+}
+
+:root[data-theme='light'] .antidriver-heatmap .antidriver-cell--hot:not(.heatmap-cell--muted) {
   color: var(--color-on-accent);
-  font: var(--type-caption-strong);
-  letter-spacing: var(--tracking-caption-strong);
+  font: var(--type-heatmap-hot);
+  letter-spacing: var(--tracking-heatmap-hot);
 }
