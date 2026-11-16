@@ -691,9 +691,28 @@ test('колонка названий тянется ручкой: стрелк�
 
 test('пилюли шагов — одной ширины, таблица не растягивает колонки на свободное место', () => {
   const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
-  assert.match(css, /\.problem-step-pill\.heatmap-cell \{[^}]*width: calc\(var\(--space-8\) \* 2\);/, 'ширина пилюли — фиксированная');
+  assert.match(css, /\.problem-step-pill\.heatmap-cell \{[^}]*width: var\(--problem-pill-width\);/, 'ширина пилюли — фиксированная');
+  assert.match(css, /\.problem-table \.problem-table__step \{[^}]*width: var\(--problem-step-width\);[^}]*max-width: var\(--problem-step-width\);/, 'колонки шагов — одной ширины');
+  assert.doesNotMatch(css, /\.problem-table \.problem-table__step--first \{[^}]*padding-inline-start/, 'у первого шага нет лишнего поля');
   assert.doesNotMatch(css, /\.problem-step-pill\.heatmap-cell \{[^}]*width: 100%/, 'не во всю колонку');
   assert.doesNotMatch(css, /\.problem-table \{[^}]*min-width: 100%/, 'таблица не растягивается на ширину блока');
+});
+
+test('наведение на шаг подсвечивает его колонку — шапку и ячейки; уход с таблицы снимает подсветку', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, contextFor());
+  const table = block.element.querySelector('.problem-table');
+  const cells = () => table.querySelectorAll('.problem-table__step');
+  const target = block.element.querySelector('.problem-table__row').querySelectorAll('.problem-table__step')[1];
+  table.dispatch('pointerover', { target });
+  const lit = cells().filter((cell) => cell.classList.contains('is-column-hover'));
+  assert.ok(lit.length > 1 && lit.every((cell) => cell.dataset.step === '1'), 'подсвечена одна колонка');
+  assert.ok(lit.some((cell) => cell.tag === 'th'), 'и шапка шага');
+  table.dispatch('pointerover', { target: table.querySelector('.problem-table__name') });
+  assert.equal(cells().filter((cell) => cell.classList.contains('is-column-hover')).length, 0, 'вне шагов — без подсветки');
+  table.dispatch('pointerover', { target });
+  table.dispatch('pointerleave');
+  assert.equal(cells().filter((cell) => cell.classList.contains('is-column-hover')).length, 0, 'уход с таблицы снимает подсветку');
 });
 
 test('подсветка шагов — по квантилям: выброс не гасит остальные, ноль — без тона', () => {
