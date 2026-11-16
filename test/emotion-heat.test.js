@@ -244,7 +244,7 @@ test('J-348 плитки над таблицей «Для аналитика»: 
   pick('zone-3').dispatch('click');
   const heat = readableText(tiles()[0].querySelector('.problem-tile__value'));
   assert.match(heat, /накалённых/);
-  assert.deepEqual(block.element.querySelectorAll('.problem-tile__bar-label').map(readableText), ['Слабый', 'Выраженный', 'Острый'], 'накал словами, «Нет» не показывается');
+  assert.deepEqual(block.element.querySelectorAll('.problem-tile__bar-label').map(readableText), ['Нет', 'Слабый', 'Выраженный', 'Острый'], 'накал словами, 0 — «Нет»');
   assert.match(readableText(tiles()[1]), /успешных от попыток/, 'обзвон — из call-stats');
   assert.ok(block.element.querySelector('.problem-tile__details'), 'обзвон ведёт к «Статистике обзвона»');
   assert.match(readableText(tiles()[2]), /Чаще: Усталость, Злость/, 'частые негативные эмоции строкой');

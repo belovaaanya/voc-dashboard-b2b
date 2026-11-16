@@ -864,17 +864,16 @@ function pickButton(block, context, state, pick, className, label) {
   return button;
 }
 
-/* «Накал»: доля накалённых (выраженный и острый) среди размеченных комментариев жалоб и столбики накала негативного тона словами; «Нет» не показывается */
+/* «Накал»: доля накалённых (выраженный и острый) среди размеченных комментариев жалоб и столбики накала негативного тона словами — «Нет / Слабый / Выраженный / Острый» */
 function heatTile(block, context, state, rows) {
-  const node = summaryTile('heat', 'Накал', `Доля накалённых: выраженный и острый. ${HEAT_RULE}. Столбики — жалобы с негативным тоном по накалу: ${INTENSITY_LABELS.slice(1).map((label) => label.toLowerCase()).join(', ')}; нажатие сужает топ и ленту`);
+  const node = summaryTile('heat', 'Накал', `Доля накалённых: выраженный и острый. ${HEAT_RULE}. Столбики — жалобы с негативным тоном по накалу: ${INTENSITY_LABELS.map((label) => label.toLowerCase()).join(', ')}; нажатие сужает топ и ленту`);
   const heat = heatOf(rows);
   const { zones } = heatZones(rows);
   if (!heat) return tileEmpty(node, 'Эмоции не размечены');
   tileValue(node, heat.share === null ? `${formatCount(heat.sharp)} из ${formatCount(heat.labelled)}` : formatShare(heat.share), 'накалённых');
   const bars = element('div', 'problem-tile__bars');
-  const shown = zones.filter(({ zone }) => zone > 0);
-  const max = Math.max(1, ...shown.map(({ count }) => count));
-  for (const { zone, count } of shown) {
+  const max = Math.max(1, ...zones.map(({ count }) => count));
+  for (const { zone, count } of zones) {
     const button = pickButton(block, context, state, { zone }, 'problem-tile__bar', `${INTENSITY_LABELS[zone]} накал (${INTENSITY_HINTS[zone]}): ${complaints(count)}`);
     button.disabled = !count;
     button.style.setProperty('--bar-level', String(Math.round((count / max) * 100) / 100));

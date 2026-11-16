@@ -860,7 +860,7 @@
 /* «Накал»: столбики 0–3 высотой по числу */
 .problem-tile__bars {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-1);
   align-items: end;
   height: calc(var(--space-10) + var(--space-4));
