@@ -46,11 +46,12 @@ test('пустой срез — EMPTY; таблица — строки эмоц�
   const block = createBlock({ id: 'emotions', title: 'Эмоции' });
   renderEmotions(block, context());
   assert.equal(readableText(block.element.querySelector('.emotions__note')), EMOTIONS_NOTE);
+  assert.deepEqual(block.element.querySelectorAll('.emotions-table__head').map(readableText), ['Эмоция', 'Всего', 'Нет', 'Слабый', 'Выраженный', 'Острый'], 'накал словами в шапке');
   const names = block.element.querySelectorAll('.emotions-table__name').map(readableText);
   assert.deepEqual(names.slice(0, 3), ['Негатив', 'Злость', 'Разочарование']);
   assert.ok(names.includes('Нейтрально') && names.includes('Позитив'));
   const feed = () => readableText(block.element.querySelector('.verbatim-problems__feed'));
-  assert.match(feed(), /Негатив · накал ≥ 2/, 'по умолчанию — острые');
+  assert.match(feed(), /Негатив · накалённые/, 'по умолчанию — накалённые: выраженный и острый');
   assert.match(feed(), /Синтетика A1/);
   assert.match(feed(), /Синтетика A2/);
   assert.match(feed(), /Синтетика C1/);
@@ -70,7 +71,7 @@ test('клик по строке — все отзывы эмоции, по яч
   assert.match(feed(), /Синтетика A2/);
   assert.doesNotMatch(feed(), /Синтетика C1/);
   pick(key(null, 'Злость', [3])).dispatch('click');
-  assert.match(feed(), /Злость · накал 3/);
+  assert.match(feed(), /Злость · острый/, 'накал словами');
   assert.match(feed(), /Синтетика A1/);
   assert.doesNotMatch(feed(), /Синтетика A2/, 'ячейка — только этот накал');
   pick(key(null, 'Злость', [3])).dispatch('click');

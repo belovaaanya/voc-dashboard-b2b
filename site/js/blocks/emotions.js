@@ -2,8 +2,8 @@
 
 import { EMPTY, ERROR, LOADING } from '../shell/block.js';
 import { element } from '../ui/dom.js';
-import { formatCount, plural } from '../core/format.js';
-import { EMOTION_INTENSITIES, emotionFeed, emotionTable, inEmotionPick } from '../core/verbatim.js';
+import { formatCount, plural, quoted } from '../core/format.js';
+import { EMOTION_INTENSITIES, INTENSITY_HINTS, INTENSITY_LABELS, emotionFeed, emotionTable, emotionsLabelledSince, emotionsSinceNote, inEmotionPick } from '../core/verbatim.js';
 import { emptyValue } from '../components/empty-value.js';
 import { pagingButtons } from '../components/paging.js';
 import { feedEntry } from './verbatim-cards.js';
@@ -12,7 +12,7 @@ import { feedEntry } from './verbatim-cards.js';
   J-348: таблица эмоций слева и лента отзывов справа, раскладка — как у «Топ проблем». Строки — точные эмоции под
   заголовками групп тона, колонки — «Всего» и накал 0–3; числа простым текстом, без заливки (цветом на дашборде —
   только средний VOC и урон). Клик по строке — все отзывы эмоции (у заголовка — тона), по ячейке — эмоция × накал;
-  повторный клик снимает выбор. По умолчанию — острые: «Негатив · накал ≥ 2»
+  повторный клик снимает выбор. По умолчанию — накалённые: «Негатив · накалённые» (выраженный и острый)
 */
 export const EMOTIONS_NOTE = 'Точная эмоция размечена с меньшей уверенностью, чем тон и накал';
 export const DEFAULT_PICK = { tone: 'negative', intensities: [2, 3] };
@@ -36,7 +36,8 @@ const pickKey = (pick) => (pick ? JSON.stringify([pick.tone ?? null, pick.emotio
 export function pickTitle(pick, labelOf) {
   const name = pick.emotion ?? labelOf(pick.tone);
   if (!pick.intensities) return name;
-  const intensity = pick.intensities.length > 1 ? `накал ≥ ${Math.min(...pick.intensities)}` : `накал ${pick.intensities[0]}`;
+  /* Накал словами (INTENSITY_LABELS); «≥ Выраженный» — накалённые: выраженный и острый */
+  const intensity = pick.intensities.length > 1 ? 'накалённые' : INTENSITY_LABELS[pick.intensities[0]].toLowerCase();
   return `${name} · ${intensity}`;
 }
 
@@ -98,7 +99,7 @@ function emotionsTable(table, state, select, labelOf) {
     return cell;
   };
   headRow.append(th('Эмоция'), th('Всего', 'Размеченные комментарии: оценки без комментария не считаются'),
-    ...EMOTION_INTENSITIES.map((intensity) => th(`Накал ${intensity}`, `Накал ${intensity} из 3`)));
+    ...EMOTION_INTENSITIES.map((intensity) => th(INTENSITY_LABELS[intensity], `Накал ${quoted(INTENSITY_LABELS[intensity])}: ${INTENSITY_HINTS[intensity]}`)));
   head.append(headRow);
   const body = element('tbody');
   const cellButton = (own, count, text, className) => {
@@ -175,8 +176,10 @@ export function renderEmotions(block, context) {
     block.element.querySelector(`.emotions-table__pick[data-pick='${key}']`)?.focus();
   };
   const note = element('p', 'emotions__note', EMOTIONS_NOTE);
+  /* Период шапки раньше разметки — подпись: месяцы без разметки не считаются, это не накал «Нет» */
+  const since = emotionsSinceNote(context.period, context.emotionsSince ?? emotionsLabelledSince(context.rows ?? context.slice));
   const list = element('div', 'verbatim-problems__list');
-  list.append(note, emotionsTable(table, state, select, labelOf));
+  list.append(note, ...(since ? [element('p', 'emotions__note', since)] : []), emotionsTable(table, state, select, labelOf));
   const feedSlot = element('div', 'verbatim-problems__feed');
   feedSlot.append(feedPanel(state.pick, rows, context, state, labelOf));
   const content = element('div', 'verbatim-problems emotions');
