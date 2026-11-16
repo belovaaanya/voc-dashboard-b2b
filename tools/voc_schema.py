@@ -51,11 +51,14 @@ RATING_ALIASES = {
     ROLE_COLUMN: "role_name_10",
 }
 # Дополненная выгрузка сохраняет исходные поля рядом с обработанными.
-# Источник этих четырёх полей определён контрактом, без fallback по значениям.
+# Источник этих четырёх полей определён контрактом, без fallback по значениям —
+# кроме роли: пустая `role_name_10` берёт роль из исходной `role_name`, иначе оценка
+# с ролью в выгрузке уходит в «без роли» и расходится с отчётом по ролям.
 PREFERRED_RATING_COLUMNS = {
     name: RATING_ALIASES[name]
     for name in ("CLIENT_COMMENT", "OSLK_EXPERTISE_NAME", "problem", ROLE_COLUMN)
 }
+FALLBACK_RATING_COLUMNS = {ROLE_COLUMN: "role_name__source"}
 # J-30: пары нового НИБ; канал задаётся листом, экспертиза — обработанным полем.
 NIB_RATING_PAIRS = {
     "CHANNEL_NAME": ("channelname", "channel_name"),
@@ -786,6 +789,9 @@ def _rating_positions(sheet_name, header) -> dict[str, int]:
             continue
         if len(indices) == 2 and preferred and names == {canonical.casefold(), preferred.casefold()}:
             positions[canonical] = next(index for index in indices if header[index].casefold() == preferred.casefold())
+            if canonical in FALLBACK_RATING_COLUMNS:
+                positions[FALLBACK_RATING_COLUMNS[canonical]] = next(
+                    index for index in indices if header[index].casefold() != preferred.casefold())
             continue
         raise SchemaError(f"лист «{sheet_name}»: повтор колонки {canonical!r} ({header[indices[-1]]!r})")
     required = set(CORE_RATING_COLUMNS)
@@ -849,7 +855,7 @@ def _read_ratings(sheet, positions):
             category=as_text(cells.get("categoryname_main_name")),
             device_os=as_device_os(cells.get("device_os")),
             app_version=as_text(cells.get("app_os_version")),
-            role=as_role(cells.get(ROLE_COLUMN)),
+            role=as_role(cells.get(ROLE_COLUMN)) or as_role(cells.get(FALLBACK_RATING_COLUMNS[ROLE_COLUMN])),
             dko_category=_dko_category(cells),
             **{name: as_text(cells.get(name)) for name in MARKUP_COLUMNS},
         )

@@ -682,13 +682,33 @@ class ImportTest(unittest.TestCase):
 
     def test_preferred_blank_columns_do_not_fall_back_to_original(self):
         for canonical, preferred in vs.PREFERRED_RATING_COLUMNS.items():
+            if canonical in vs.FALLBACK_RATING_COLUMNS:
+                continue
             with self.subTest(canonical=canonical):
                 values = list(VALUES)
                 values[HEADERS.index(preferred)] = None
                 rating = self.workbook(HEADERS + [canonical], values + ["Исходное значение"]).ratings[0]
                 field = {"CLIENT_COMMENT": "client_comment", "OSLK_EXPERTISE_NAME": "oslk_expertise_name",
-                         "problem": "problem", "role_name": "role"}[canonical]
+                         "problem": "problem"}[canonical]
                 self.assertIsNone(getattr(rating, field))
+
+    def test_blank_processed_role_falls_back_to_original_role(self):
+        preferred = vs.PREFERRED_RATING_COLUMNS["role_name"]
+        for reverse in (False, True):
+            for blank, original, expected in ((None, "LPR", "Альфа-Босс"), ("", "ENTREPRENEUR", "Предприниматель"),
+                                              ("ACCOUNTANT", "LPR", "Бухгалтер"), (None, None, None)):
+                with self.subTest(reverse=reverse, blank=blank, original=original):
+                    values = list(VALUES)
+                    values[HEADERS.index(preferred)] = blank
+                    headers, cells = HEADERS + ["role_name"], values + [original]
+                    if reverse:
+                        headers, cells = list(reversed(headers)), list(reversed(cells))
+                    self.assertEqual(self.workbook(headers, cells).ratings[0].role, expected)
+
+    def test_original_role_alone_is_still_read(self):
+        index = HEADERS.index(vs.PREFERRED_RATING_COLUMNS["role_name"])
+        headers = HEADERS[:index] + ["role_name"] + HEADERS[index + 1:]
+        self.assertEqual(self.workbook(headers, VALUES).ratings[0].role, "Бухгалтер")
 
     def test_allowed_pairs_still_reject_repeated_names(self):
         for canonical, preferred in vs.PREFERRED_RATING_COLUMNS.items():
