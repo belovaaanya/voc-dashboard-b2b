@@ -46,8 +46,18 @@ test('J-50 one feed shows every kind at once, newest first; no tabs, delta or in
   assert.ok(kinds().some((kind) => /Снижение VOC/.test(kind)));
   assert.ok(kinds().includes('Раскатка АБМ') && kinds().includes('Авария') && kinds().includes('Релиз АБМ'), kinds().join(' / '));
   assert.ok(kinds().some((kind) => /^Инцидент\s4\sдн/.test(kind)), kinds().join(' / '));
-  const dates = block.element.querySelectorAll('.insight-row').map((row) => row.attributes['data-focus-date']);
-  assert.deepEqual(dates, [...dates].sort().reverse(), 'лента — от свежей даты');
+  /* Неделя 16–22.11: лента сгруппирована по типу в порядке чипов; внутри группы — от свежей даты */
+  const groups = block.element.querySelectorAll('.insight-group');
+  const heads = groups.map((group) => readableText(group.querySelector('.insight-group__label')));
+  const order = block.element.querySelectorAll('.insight-kind__label').map(readableText);
+  assert.deepEqual(heads, order.filter((label) => heads.includes(label)), 'группы — в порядке чипов');
+  assert.ok(groups.length > 1, 'positive control: в ленте несколько типов');
+  for (const group of groups) {
+    const dates = group.querySelectorAll('.insight-row').map((row) => row.attributes['data-focus-date']);
+    assert.deepEqual(dates, [...dates].sort().reverse(), 'в группе — от свежей даты');
+  }
+  assert.equal(block.element.querySelectorAll('.insight-row .tag').length, 0, 'строка не повторяет тег типа — он в заголовке группы');
+  assert.match(text(), /Почему инцидент и снижение не совпадают/, 'окно «Типы событий» объясняет расхождение');
   assert.doesNotMatch(text(), /Влияние/);
   assert.equal(block.element.querySelectorAll('.insight-row__delta').length, 0);
 });
@@ -188,7 +198,9 @@ test('J-138 new slice SHOULD mark the day a new trigger or role got a flow of 5+
 
 test('J-143 kind rules SHOULD live in one popover by the block title, with each kind in its feed colours', () => {
   const { block } = setup();
-  assert.ok(block.element.querySelectorAll('.insight-kind').every((chip) => !chip.querySelector('.insight-kind__info') && !chip.title), 'в чипах значков и подсказок нет');
+  assert.ok(block.element.querySelectorAll('.insight-kind').every((chip) => !chip.querySelector('.insight-kind__info')), 'в чипах значков нет');
+  /* Неделя 16–22.11: наведение на чип объясняет тип одной фразой (отменяет J-143 в части подсказки чипа) */
+  assert.match(block.element.querySelectorAll('.insight-kind')[1].title, /Оценок пришло в разы меньше обычного/);
   const help = block.element.querySelector('.card__title').querySelector('.insight-help');
   assert.ok(help, 'значок «i» — в строке заголовка');
   const trigger = help.querySelector('.insight-help__trigger');
@@ -204,6 +216,7 @@ test('J-143 kind rules SHOULD live in one popover by the block title, with each 
   assert.match(readableText(panel), /3\s*рабочих\s*дня\s*подряд/, 'числа формул — из констант расчёта');
   assert.ok(panel.querySelectorAll('.insight-help__key').length >= 3 * terms.length, 'у каждого типа — строки формулы');
   assert.match(readableText(panel), /p\s*<\s*1\s*%/);
+  assert.equal(panel.querySelectorAll('.insight-help__purpose').length, terms.length, 'над формулой каждого типа — фраза «что это и зачем»');
   trigger.dispatch('click');
   assert.equal(panel.hidden, true);
 });
@@ -268,4 +281,11 @@ test('J-228 main: выбранное в разделе аналитика скр
   renderInsights(main.block, { ...main.context, state: { ...state, detailEvent: { ...state.detailEvent, kind: 'incident' } } });
   assert.doesNotMatch(readableText(main.block.element), /в\sразделе\s«Для\sаналитика»/, 'positive control: тип главной — обычный текст');
   assert.doesNotMatch(noEventsText({ ...main.context, analyst: false })[1] ?? '', /инцидент|провал/, 'пустой период главной не перечисляет скрытые типы');
+});
+
+test('неделя 16–22.11: в группе строка оставляет от тега только уточнение', async () => {
+  const { titleQualifier } = await import('../site/js/blocks/insights.js');
+  assert.deepEqual(['Снижение VOC ниже плана', 'Снижение VOC', 'Инцидент 6 дн', 'Авария 1 ч', 'Релиз без оценок',
+    'Релиз: оценки через 5 дн', 'Релиз АБМ', 'Раскатка АБМ', 'Новый срез', 'Провал оценок 3 дн'].map((title) => titleQualifier(title, 'АБМ')),
+  ['ниже плана', '', '6 дн', '1 ч', 'без оценок', 'оценки через 5 дн', '', '', '', '3 дн']);
 });

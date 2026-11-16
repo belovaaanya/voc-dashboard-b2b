@@ -43,6 +43,14 @@
   letter-spacing: var(--tracking-caption);
 }
 
+.insight-help__note {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
 .insight-kind {
   display: inline-flex;
   align-items: center;
@@ -117,6 +125,14 @@
   margin: 0;
 }
 
+.insight-help__purpose {
+  max-width: 48ch;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
 .insight-help__term {
   display: flex;
   flex-wrap: wrap;
@@ -182,8 +198,8 @@
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  /* J-131: событие — двухстрочный блок; между блоками заметно больше, чем между строками внутри (36 против 4) */
-  gap: var(--space-5);
+  /* Неделя 16–22.11: лента — группы по типу; между группами больше, чем между событиями в группе (32 против 20) */
+  gap: var(--space-8);
   min-height: 0;
   overflow-y: auto;
   /* Место под полосу есть всегда: правый край строк не прыгает, когда список начинает прокручиваться */
@@ -260,9 +276,38 @@
   flex-wrap: wrap;
 }
 
-.insight-row__type {
-  min-width: 0;
-  max-width: 100%;
+.insight-row__qualifier {
+  flex: 0 0 auto;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+/*
+  Группа ленты (неделя 16–22.11): тип — заголовок с иконкой и числом событий; строки внутри — без тега. J-131: событие —
+  двухстрочный блок; между событиями заметно больше, чем между строками внутри
+*/
+.insight-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.insight-group__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-2);
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
+}
+
+.insight-group__count {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
 }
 
 .insight-row__date {

@@ -1,40 +1,49 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SURVEY_STEPS, isWholeMonth, surveyConversion } from '../site/js/core/conversion.js';
+import { SURVEY_STEPS, audienceFor, conversionScope, isWholeMonth, surveyConversion } from '../site/js/core/conversion.js';
 import { negativeFeedbackShare } from '../site/js/core/metrics.js';
 import { rating } from './helpers/ratings.js';
 
+const AUDIENCE = { channel: 'АБМ', segment: null, month: '2026-05', mau: 1000, surveyed: 200 };
 const byKey = (steps) => Object.fromEntries(steps.map(({ key, count, share }) => [key, { count, share }]));
 
-test('CONV-1 ступени: MAU и опрос — нет в выгрузке, остальные — из оценок среза; доли от «поставили оценку»', () => {
-  const ratings = [
-    rating({ mark: 5, has_feedback: true }),
-    rating({ mark: 4, has_feedback: false }),
-    rating({ mark: 3, has_feedback: true }),
-    rating({ mark: 2, has_feedback: false }),
-    rating({ mark: 1, has_feedback: true }),
-  ];
-  const steps = byKey(surveyConversion(ratings));
-  assert.deepEqual(steps.mau, { count: null, share: null }, 'MAU в выгрузке нет — «—», а не ноль');
-  assert.deepEqual(steps.sent, { count: null, share: null });
-  assert.deepEqual(steps.rated, { count: 5, share: 100 });
-  assert.deepEqual(steps.negative, { count: 3, share: 60 }, 'сниженные — 1–3, а не 1–2');
-  assert.deepEqual(steps.feedback, { count: 2, share: 40 }, 'обратная связь только у сниженных: пятёрка с комментарием не в счёт');
-  assert.deepEqual(surveyConversion(ratings).map(({ key }) => key), SURVEY_STEPS.map(({ key }) => key), 'порядок ступеней — от аудитории к причине');
+test('CONV-1 доли — от MAU: MAU и получившие опрос — из листа audience, оценки, 1–3 и «с ОС» — из среза', () => {
+  const ratings = [rating({ mark: 5 }), rating({ mark: 4 }), rating({ mark: 2, has_feedback: true }), rating({ mark: 1, has_feedback: false }), rating({ mark: 5 })];
+  const steps = byKey(surveyConversion(ratings, AUDIENCE));
+  assert.deepEqual(steps.mau, { count: 1000, share: 100 }, 'MAU — база, 100 %');
+  assert.deepEqual(steps.sent, { count: 200, share: 20 });
+  assert.deepEqual(steps.rated, { count: 5, share: 0.5 });
+  assert.deepEqual(steps.negative, { count: 2, share: 0.2 });
+  assert.deepEqual(steps.feedback, { count: 1, share: 0.1 }, 'с ОС — от MAU, не от сниженных');
+  assert.deepEqual(SURVEY_STEPS.map(({ key }) => key), ['mau', 'sent', 'rated', 'negative', 'feedback']);
 });
 
-test('CONV-2 «с комментарием или обзвоном» — тот же признак, что доля с обратной связью у 1–3', () => {
-  const ratings = [1, 2, 3, 3, 5].map((mark, index) => rating({ mark, has_feedback: index % 2 === 0 }));
-  const { negative, feedback } = byKey(surveyConversion(ratings));
-  assert.equal(feedback.count * 100 / negative.count, negativeFeedbackShare(ratings));
-  assert.equal(feedback.count <= negative.count && negative.count <= 5, true, 'ступени не растут вниз по воронке');
+test('CONV-2 «с ОС» без недозвона и отказа: признак has_feedback уже false у них (J-134); не вычислен — «—», а не ноль', () => {
+  const steps = byKey(surveyConversion([rating({ mark: 2, has_feedback: false }), rating({ mark: 3, has_feedback: true })], AUDIENCE));
+  assert.equal(steps.feedback.count, 1);
+  const legacy = byKey(surveyConversion([rating({ mark: 2 })], AUDIENCE));
+  assert.equal(legacy.feedback.count, null);
+  const noRecipients = byKey(surveyConversion([rating({ mark: 5 })], { ...AUDIENCE, surveyed: null }));
+  assert.deepEqual(noRecipients.sent, { count: null, share: null }, 'получивших нет в листе — «—»');
 });
 
-test('CONV-3 без оценок доли не определены, а ступени — нули', () => {
-  const steps = byKey(surveyConversion([]));
-  assert.deepEqual(steps.rated, { count: 0, share: null });
-  assert.deepEqual(steps.feedback, { count: 0, share: null });
+test('CONV-3 строка audience: канал и сегмент отдельно, месяц «YYYY-MM»; без MAU — нет строки', () => {
+  const sheet = [AUDIENCE, { channel: 'АБМ', segment: 'ММБ', month: '2026-05', mau: 400, surveyed: 90 }, { channel: 'НИБ', segment: null, month: '2026-05', mau: null }];
+  assert.equal(audienceFor(sheet, { channel: 'АБМ', month: '2026-05' }).mau, 1000, 'весь канал — своя строка, сегменты не складываются');
+  assert.equal(audienceFor(sheet, { channel: 'АБМ', segment: 'ММБ', month: '2026-05' }).mau, 400);
+  assert.equal(audienceFor(sheet, { channel: 'АБМ', month: '2026-04' }), null);
+  assert.equal(audienceFor(sheet, { channel: 'НИБ', month: '2026-05' }), null, 'пустой MAU — данных нет');
+  assert.equal(audienceFor(undefined, { channel: 'АБМ', month: '2026-05' }), null);
+});
+
+test('CONV-5 срез: весь канал или один сегмент; триггер, ОС и т. п. или несколько сегментов — не считается', () => {
+  assert.deepEqual(conversionScope({}), { segment: null });
+  assert.deepEqual(conversionScope({ segment: ['ММБ'] }), { segment: 'ММБ' });
+  assert.deepEqual(conversionScope({ segment: ['ММБ', 'СБ'] }), { reason: 'segments' });
+  assert.deepEqual(conversionScope({ trigger: ['T1'] }), { reason: 'filters' });
+  assert.deepEqual(conversionScope({ os: ['iOS'], segment: [] }), { reason: 'filters' });
+  assert.deepEqual(conversionScope({ os: [] }), { segment: null }, 'пустой фильтр не сужает');
 });
 
 test('CONV-4 целый месяц — с 1-го по последний день, закончившийся; иначе карточка «Дни относительно плана»', () => {
@@ -49,42 +58,6 @@ test('CONV-4 целый месяц — с 1-го по последний ден�
   assert.equal(isWholeMonth(null), false);
 });
 
-test('CONV-5 карточка: у аналитика за целый месяц — «Конверсия опроса», за неполный — дни плана', async () => {
-  const { installFakeDocument } = await import('./fake-dom.js');
-  installFakeDocument();
-  const { renderPlanDays } = await import('../site/js/blocks/plan-days.js');
-  const render = (period, analyst = true) => {
-    const view = { titles: [] };
-    const block = {
-      element: { classList: { toggle: (name, on) => { view.conversion = on; } } },
-      setTitle: (title) => view.titles.push(title), setHead: (head) => { view.head = head; }, setState: (state, text) => { view.state = text ?? state; },
-      setContent: (node) => { view.content = node; },
-    };
-    renderPlanDays(block, { slice: [rating({ mark: 5 }), rating({ mark: 2, has_feedback: true })], period, state: { channel: 'АБМ' }, reference: { plan: [] }, analyst });
-    return view;
-  };
-  const month = render({ from: '2026-05-01', to: '2026-05-31', complete: true });
-  assert.equal(month.conversion, true);
-  assert.deepEqual(month.titles, ['Конверсия опроса']);
-  /* «Для аналитика» карточка узкая: ступени «—» (MAU, опрос) не показаны, три колонки */
-  assert.match(month.content.attributes.class, /conversion--compact/);
-  const steps = month.content.querySelectorAll('.conversion__step');
-  assert.equal(steps.length, 3, 'узкая карточка — только ступени с данными');
-  assert.match(steps[0].querySelector('.conversion__value').textContent, /^100,0\s%$/, 'у оценок крупно — база 100 %');
-  assert.match(steps[0].querySelector('.conversion__share').textContent, /^2\s/, 'мелко — число оценок');
-  assert.match(steps[2].querySelector('.conversion__value').textContent, /^50,0\s%$/, 'у «С ОС» крупно — доля');
-  assert.match(steps[2].querySelector('.conversion__share').textContent, /^1\s/, 'мелко — число');
-  assert.equal(steps[2].title, 'С комментарием или обзвоном');
-  const main = render({ from: '2026-05-01', to: '2026-05-31', complete: true }, false);
-  const wide = main.content.querySelectorAll('.conversion__step');
-  assert.equal(wide.length, 5, 'на главной — все пять ступеней');
-  assert.doesNotMatch(main.content.attributes.class, /compact/);
-  assert.equal(wide[0].querySelector('.value-empty').textContent, '—', 'MAU — прочерк, а не ноль');
-  const part = render({ from: '2026-05-01', to: '2026-05-13', complete: false });
-  assert.equal(part.conversion, false);
-  assert.deepEqual(part.titles, ['Дни относительно плана']);
-});
-
 test('CONV-6 месяц целый только при данных за весь месяц: обрыв выгрузки и месяц до её начала — дни плана', () => {
   const month = { from: '2026-11-01', to: '2026-11-30', complete: true };
   const covered = [rating({ appeal_date: '2026-10-20' }), rating({ appeal_date: '2026-11-30' })];
@@ -94,30 +67,71 @@ test('CONV-6 месяц целый только при данных за вес�
   assert.equal(isWholeMonth(month, []), false);
 });
 
-test('CONV-7 признак обратной связи не вычислен — ступень «—», а не ноль', () => {
-  const steps = byKey(surveyConversion([rating({ mark: 2 }), rating({ mark: 5, has_feedback: true })]));
-  assert.deepEqual(steps.feedback, { count: null, share: null });
-  assert.equal(steps.negative.count, 1);
-});
-
-test('CONV-8 главная: конверсия за любой период — неполный месяц считается по срезу, в подписи — период', async () => {
+async function renderCard(context) {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
-  const { renderPlanDays } = await import('../site/js/blocks/plan-days.js');
-  const view = { titles: [] };
-  const block = {
-    element: { classList: { toggle: (name, on) => { view.conversion = on; } } },
-    setTitle: (title) => view.titles.push(title), setHead: (head) => { view.head = head; }, setState() {}, setContent: (node) => { view.content = node; },
-  };
-  const slice = [rating({ mark: 5, appeal_date: '2026-11-03' }), rating({ mark: 3, has_feedback: false, appeal_date: '2026-11-05' }), rating({ mark: 1, has_feedback: true, appeal_date: '2026-11-09' })];
-  renderPlanDays(block, { slice, rows: slice, period: { from: '2026-11-01', to: '2026-11-09', complete: false }, state: { channel: 'АБМ' }, reference: { plan: [] }, analyst: false });
-  assert.equal(view.conversion, true, 'на главной — конверсия и за неполный месяц');
-  assert.deepEqual(view.titles, ['Конверсия опроса']);
-  assert.equal(view.head.note, 'за 01.11–09.11.26, от оценивших', 'период назван: ступени — не за месяц');
-  const values = [...view.content.querySelectorAll('.conversion__value')].map((node) => node.textContent.replace(/\s/g, ' '));
-  assert.deepEqual(values, ['100,0 %', '66,7 %', '33,3 %'], 'крупно — доля от оценивших у всех ступеней, по срезу периода');
-  const small = [...view.content.querySelectorAll('.conversion__share')].map((node) => node.textContent.replace(/\s/g, ' '));
-  assert.deepEqual(small.slice(2), ['3 оценки', '2 оценки', '1 оценка'], 'мелко — всегда число');
+  const { renderConversion } = await import('../site/js/blocks/conversion.js');
+  const view = {};
+  const block = { setTitle() {}, setHead: (head) => { view.head = head; }, setState: (state, text) => { view.state = text ?? state; }, setContent: (node) => { view.content = node; } };
+  const slice = context.slice ?? [rating({ mark: 5, appeal_date: '2026-05-01' }), rating({ mark: 2, has_feedback: true, appeal_date: '2026-05-31' })];
+  renderConversion(block, { slice, rows: context.rows ?? slice, period: { from: '2026-05-01', to: '2026-05-31', complete: true },
+    state: { channel: 'АБМ', filters: {} }, audience: [AUDIENCE], ...context });
+  return view;
+}
+
+test('CONV-7 пустые состояния с причиной: неполный месяц, узкий фильтр, несколько сегментов, нет MAU — ступени не считаются', async () => {
+  const { CONVERSION_STATES } = await import('../site/js/blocks/conversion.js');
+  assert.equal((await renderCard({ period: { from: '2026-05-01', to: '2026-05-13', complete: false } })).state, CONVERSION_STATES.month);
+  assert.equal((await renderCard({ state: { channel: 'АБМ', filters: { trigger: ['T1'] } } })).state, CONVERSION_STATES.filters);
+  assert.equal((await renderCard({ state: { channel: 'АБМ', filters: { segment: ['ММБ', 'СБ'] } } })).state, CONVERSION_STATES.segments);
+  assert.equal((await renderCard({ audience: [] })).state, 'Нет данных о MAU и рассылке опроса за месяц', 'листа нет — пустой список: не доли от оценок');
+  assert.equal((await renderCard({ audience: undefined })).state, CONVERSION_STATES.audience);
+  assert.equal((await renderCard({ state: { channel: 'АБМ', filters: {}, includeCashback: false } })).state, CONVERSION_STATES.cashback, 'без кэшбека оценки срезаны, а MAU — нет');
+  assert.equal(CONVERSION_STATES.month, 'Конверсия считается за полный месяц');
+});
+
+test('CONV-8 карточка: крупно доля от MAU, мелко число; MAU — 100 %; малые доли — два знака; подпись — «от MAU за май»', async () => {
+  const view = await renderCard({});
+  assert.equal(view.head.note, 'от MAU за май');
+  const steps = view.content.querySelectorAll('.conversion__step');
+  const value = (step) => step.querySelector('.conversion__value')?.textContent.replace(/\s/g, ' ');
+  const small = (step) => step.querySelector('.conversion__share').textContent.replace(/\s/g, ' ');
+  assert.deepEqual(steps.map(value), ['100,0 %', '20,0 %', '0,20 %', '0,10 %', '0,10 %'], 'меньше 1 % — два знака');
+  assert.deepEqual(steps.map(small), ['1 000 пользователей', '200 клиентов', '2 оценки', '1 оценка', '1 оценка']);
+});
+
+test('CONV-10 изменение к прошлому месяцу — доля от MAU в п.п.: нужен MAU прошлого месяца; смысл роста у каждой ступени', () => {
+  const previous = Array.from({ length: 4 }, () => rating({ mark: 2, has_feedback: false }));
+  const current = [rating({ mark: 5 }), rating({ mark: 2, has_feedback: true })];
+  const before = { ...AUDIENCE, month: '2026-04', mau: 1000, surveyed: 100 };
+  const steps = Object.fromEntries(surveyConversion(current, AUDIENCE, { previous, previousAudience: before }).map((step) => [step.key, step.change]));
+  assert.equal(steps.mau, null, 'у MAU изменения нет: база');
+  assert.ok(Math.abs(steps.sent.value - 10) < 1e-9 && steps.sent.growth === 'good');
+  assert.ok(Math.abs(steps.rated.value - (0.2 - 0.4)) < 1e-9 && steps.rated.growth === 'good');
+  assert.ok(Math.abs(steps.negative.value - (0.1 - 0.4)) < 1e-9 && steps.negative.growth === 'bad');
+  assert.ok(Math.abs(steps.feedback.value - 0.1) < 1e-9 && steps.feedback.growth === 'good');
+  assert.ok(surveyConversion(current, AUDIENCE, { previous }).every(({ change }) => change === null), 'без MAU прошлого месяца — без изменений');
+});
+
+test('CONV-11 изменение малой доли — два знака: иначе «0,0 п. п.» у любой ступени ниже процента', async () => {
+  const previous = [rating({ mark: 5, appeal_date: '2026-04-10' }), rating({ mark: 5, appeal_date: '2026-04-10' }), rating({ mark: 5, appeal_date: '2026-04-10' })];
+  const rows = [...previous, rating({ mark: 5, appeal_date: '2026-04-01' }), rating({ mark: 5, appeal_date: '2026-05-31' })];
+  const view = await renderCard({ rows, select: () => ({ rows: previous }), audience: [AUDIENCE, { ...AUDIENCE, month: '2026-04' }] });
+  const rated = view.content.querySelectorAll('.conversion__step')[2];
+  assert.match(rated.querySelector('.conversion__change').textContent, /^−0,10\sп\.\sп\./, '0,20 % против 0,30 %');
+});
+
+test('CONV-12 узкая карточка: оценки, 1–3 и «с ОС» от MAU, дельты без стрелок, колонки CSS совпадают с центрами полосы', async () => {
+  const { readFileSync } = await import('node:fs');
+  const rows = [rating({ mark: 5, appeal_date: '2026-04-01' }), rating({ mark: 5, appeal_date: '2026-05-31' })];
+  const view = await renderCard({ compact: true, rows, select: () => ({ rows: [rating({ mark: 5 })] }), audience: [AUDIENCE, { ...AUDIENCE, month: '2026-04' }] });
+  assert.match(view.content.attributes.class, /conversion--compact/);
+  assert.equal(view.content.querySelectorAll('.conversion__step').length, 3);
+  assert.equal(view.content.querySelectorAll('.delta__arrow').length, 0, 'узко — без стрелок');
+  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../site/js/blocks/conversion.js', import.meta.url), 'utf8');
+  const fr = css.match(/\.conversion--compact\s*\{\s*grid-template-columns:\s*([^;]+);/)[1].replace(/fr/g, '').trim().split(/\s+/).map(Number);
+  assert.deepEqual(fr, JSON.parse(js.match(/const COMPACT_COLUMNS = (\[[^\]]+\])/)[1]));
 });
 
 test('CONV-9 рамка луча с запасом: дальнее свечение (масштаб и 3σ размытия) гаснет внутри неё, а не срезается краем', async () => {
@@ -127,8 +141,8 @@ test('CONV-9 рамка луча с запасом: дальнее свечен�
   const { readRepo, cssOnly } = await import('./helpers/source-scan.js');
   const view = {};
   const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { view.content = node; } };
-  const slice = [rating({ mark: 5 }), rating({ mark: 2, has_feedback: true })];
-  renderConversion(block, { slice, rows: slice, period: { from: '2026-11-01', to: '2026-11-30' } });
+  const slice = [rating({ mark: 5, appeal_date: '2026-11-01' }), rating({ mark: 2, has_feedback: true, appeal_date: '2026-11-30' })];
+  renderConversion(block, { slice, rows: slice, period: { from: '2026-11-01', to: '2026-11-30' }, state: { channel: 'АБМ', filters: {} }, audience: [{ channel: 'АБМ', segment: null, month: '2026-11', mau: 1000, surveyed: 100 }] });
   const svg = view.content.querySelector('.conversion__beam');
   const [, top, , height] = svg.getAttribute('viewBox').split(' ').map(Number);
   /* Тестовый DOM не разбирает селекторы тегов: фильтры — по имени тега */
@@ -155,89 +169,18 @@ test('CONV-9 рамка луча с запасом: дальнее свечен�
   assert.doesNotMatch(css, /\.conversion::before/);
 });
 
-test('CONV-10 изменение к прошлому периоду: у оценок нет, 1–3 и «с ОС» — долей в п.п., смысл роста у каждой ступени', () => {
-  const previous = [...Array.from({ length: 8 }, () => rating({ mark: 5 })), rating({ mark: 2, has_feedback: true }), rating({ mark: 1, has_feedback: false })];
-  const current = [...Array.from({ length: 6 }, () => rating({ mark: 5 })), ...[2, 2, 3].map((mark) => rating({ mark, has_feedback: true }))];
-  const steps = Object.fromEntries(surveyConversion(current, previous).map((step) => [step.key, step.change]));
-  assert.equal(steps.mau, null);
-  assert.equal(steps.rated, null, 'у оценок изменения нет: их доля — база, всегда 100 %');
-  assert.equal(steps.negative.kind, 'share');
-  assert.ok(Math.abs(steps.negative.value - (300 / 9 - 20)) < 1e-9, 'доля 1–3: 33,3 % против 20 %');
-  assert.equal(steps.negative.growth, 'bad', 'рост доли 1–3 — плохо');
-  assert.ok(Math.abs(steps.feedback.value - (300 / 9 - 10)) < 1e-9);
-  assert.equal(steps.feedback.growth, 'good');
-  assert.ok(surveyConversion(current, []).every(({ change }) => change === null), 'без прошлого периода изменений нет');
-});
-
-test('CONV-11 незаконченный период: у оценок изменения и прогноза нет, доли — цвет по смыслу', async () => {
-  const { installFakeDocument } = await import('./fake-dom.js');
-  installFakeDocument();
-  const { renderConversion } = await import('../site/js/blocks/conversion.js');
-  let content;
-  const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
-  const slice = [rating({ mark: 5, appeal_date: '2026-11-03' }), rating({ mark: 2, has_feedback: true, appeal_date: '2026-11-05' })];
-  const previousSlice = Array.from({ length: 10 }, (_, index) => rating({ mark: index ? 5 : 1, has_feedback: false, appeal_date: '2026-10-10' }));
-  renderConversion(block, { slice, previousSlice, period: { preset: 'month', from: '2026-11-01', to: '2026-11-09', complete: false }, rows: slice });
-  const steps = content.querySelectorAll('.conversion__step');
-  assert.equal(steps[2].querySelector('.delta'), null, 'у оценок изменения нет');
-  assert.equal(content.querySelector('.metric__forecast'), null, 'прогноза числа оценок в конверсии нет');
-  const tone = steps[3].querySelector('.delta').attributes.class.split(' ').find((name) => name.startsWith('tone--'));
-  assert.equal(tone, 'tone--negative', 'доли сравнимы и при неполном периоде — цвет по смыслу');
-});
-
-test('CONV-12 узкая карточка: дельты без стрелок, колонки CSS совпадают с центрами полосы', async () => {
-  const { installFakeDocument } = await import('./fake-dom.js');
-  installFakeDocument();
-  const { renderConversion } = await import('../site/js/blocks/conversion.js');
-  const { readFileSync } = await import('node:fs');
-  const render = (compact) => {
-    let content;
-    const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
-    const slice = [rating({ mark: 5 }), rating({ mark: 2, has_feedback: true }), rating({ mark: 5 })];
-    const previousSlice = [rating({ mark: 5 }), rating({ mark: 5 }), rating({ mark: 1, has_feedback: false }), rating({ mark: 5 })];
-    renderConversion(block, { slice, previousSlice, period: { preset: 'month', from: '2026-05-01', to: '2026-05-31', complete: true }, rows: slice, compact });
-    return content;
-  };
-  assert.equal(render(true).querySelectorAll('.delta__arrow').length, 0, 'узко — без стрелок: знак и цвет несут направление');
-  assert.ok(render(false).querySelectorAll('.delta__arrow').length > 0, 'на главной стрелки остаются');
-  assert.ok(render(true).querySelectorAll('.delta').some((node) => node.querySelector('.visually-hidden')), 'направление словом — для screen reader');
-  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
-  const js = readFileSync(new URL('../site/js/blocks/conversion.js', import.meta.url), 'utf8');
-  const fr = css.match(/\.conversion--compact\s*\{\s*grid-template-columns:\s*([^;]+);/)[1].replace(/fr/g, '').trim().split(/\s+/).map(Number);
-  const columns = JSON.parse(js.match(/const COMPACT_COLUMNS = (\[[^\]]+\])/)[1]);
-  assert.deepEqual(fr, columns, 'колонки узкой карточки — те же доли, что центры полосы');
-});
-
-test('CONV-13 узкая карточка и старая выгрузка без признака ОС: колонок всё равно три, «С ОС» — «—»', async () => {
-  const { installFakeDocument } = await import('./fake-dom.js');
-  installFakeDocument();
-  const { renderConversion } = await import('../site/js/blocks/conversion.js');
-  let content;
-  const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
-  const slice = [rating({ mark: 5 }), rating({ mark: 2 })];
-  renderConversion(block, { slice, previousSlice: [], period: { from: '2026-05-01', to: '2026-05-31', complete: true }, rows: slice, compact: true });
-  assert.match(content.attributes.class, /conversion--compact/);
-  const steps = content.querySelectorAll('.conversion__step');
-  assert.equal(steps.length, 3);
-  assert.equal(steps[2].querySelector('.value-empty').textContent, '—');
-});
-
-test('CONV-14 иерархия (исправляет J-299): крупно доля и изменение в п.п. в одной строке, мелко число; оценки — 100 % без изменения', async () => {
-  const { installFakeDocument } = await import('./fake-dom.js');
-  installFakeDocument();
-  const { renderConversion } = await import('../site/js/blocks/conversion.js');
-  let content;
-  const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
-  const slice = [rating({ mark: 5 }), rating({ mark: 2, has_feedback: true }), rating({ mark: 5 })];
-  const previousSlice = Array.from({ length: 4 }, () => rating({ mark: 5, has_feedback: false }));
-  renderConversion(block, { slice, previousSlice, period: { preset: 'month', from: '2026-05-01', to: '2026-05-31', complete: true }, rows: slice });
-  const steps = content.querySelectorAll('.conversion__step');
-  const line = (step) => step.querySelector('.conversion__line');
-  assert.match(line(steps[2]).querySelector('.conversion__value').textContent, /^100,0\s%$/, 'оценки — база 100 %');
-  assert.equal(line(steps[2]).querySelector('.delta'), null, 'без изменения');
-  assert.match(steps[2].querySelector('.conversion__share').textContent, /^3\s/, 'мелко — число оценок');
-  assert.match(line(steps[3]).querySelector('.conversion__value').textContent, /^33,3\s%$/, '1–3 крупно — доля');
-  assert.match(line(steps[3]).querySelector('.conversion__change').textContent, /^\+33,3\sп\.\sп\./, 'изменение доли в п.п. в той же строке');
-  assert.match(steps[3].querySelector('.conversion__share').textContent, /^1\s/, 'мелко — число');
-  assert.ok(line(steps[0]).querySelector('.value-empty'), 'MAU — «—», как было');
+test('CONV-13 база изменения — прошлый календарный месяц со своим срезом, и только если выгрузка покрывает его целиком', async () => {
+  const { previousMonth } = await import('../site/js/core/conversion.js');
+  assert.deepEqual([previousMonth({ from: '2026-10-01' }).from, previousMonth({ from: '2026-10-01' }).to], ['2026-09-01', '2026-09-30'], 'октябрь, выбранный вручную, — к сентябрю, а не 31.08–30.09');
+  assert.deepEqual([previousMonth({ from: '2026-03-01' }).from, previousMonth({ from: '2026-03-01' }).to], ['2026-02-01', '2026-02-28']);
+  const asked = [];
+  const select = (range) => { asked.push(range); return { rows: [rating({ mark: 5 })] }; };
+  const audience = [AUDIENCE, { ...AUDIENCE, month: '2026-04' }];
+  const full = [rating({ mark: 5, appeal_date: '2026-04-01' }), rating({ mark: 5, appeal_date: '2026-05-31' })];
+  const withChange = await renderCard({ rows: full, select, audience, period: { preset: 'custom', from: '2026-05-01', to: '2026-05-31', complete: true } });
+  assert.deepEqual(asked.map(({ from, to }) => [from, to]), [['2026-04-01', '2026-04-30']], 'срез прошлого месяца — свой, по его границам');
+  assert.ok(withChange.content.querySelectorAll('.delta').length > 0);
+  const partial = [rating({ mark: 5, appeal_date: '2026-04-15' }), rating({ mark: 5, appeal_date: '2026-05-31' })];
+  const noChange = await renderCard({ rows: partial, select, audience });
+  assert.equal(noChange.content.querySelectorAll('.delta').length, 0, 'выгрузка с середины апреля — изменения нет, а не ложный рост');
 });

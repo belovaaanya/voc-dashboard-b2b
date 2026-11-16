@@ -245,3 +245,29 @@ test('digest trend SHOULD carry each month its own plan; an unfinished month giv
   assert.deepEqual(plans['2026-11'], [4.75, 4.85]);
   assert.deepEqual(digest.period, { preset: 'month', from: '2026-11-01', to: '2026-11-05', complete: false });
 });
+
+test('roles SHOULD narrow tiles and the title to the header segment and OS filters', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { digestRole, renderRoles } = await import('../site/js/blocks/digest.js');
+  const { DIMENSIONS } = await import('../site/js/core/dimensions.js');
+  const rows = [
+    fact('2026-05-12', 5, { role: 'Бухгалтер', segment: 'КИБ' }),
+    fact('2026-05-13', 1, { role: 'Бухгалтер', segment: 'КИБ' }),
+    fact('2026-05-14', 5, { role: 'Бухгалтер', segment: 'ММБ' }),
+    fact('2026-06-02', 5, { role: 'Бухгалтер', segment: 'ММБ' }),
+  ];
+  const context = { channelRows: rows, dimensions: DIMENSIONS, state: { channel: 'НИБ', filters: { segment: ['КИБ'] } }, period: { to: '2026-05-31' },
+    reference: null, label: (key, code) => code };
+  const page = createBlock({ title: 'Роли' });
+  renderRoles(page, context);
+  assert.match(page.element.querySelector('.card__title').textContent, /^VOC ролей · НИБ · КИБ · Май 2026/, 'канал · сегмент · месяц');
+  assert.match(page.element.querySelector('.roles-caption').textContent, /· недели 11\.05 — 31\.05/,
+    'КИБ кончается 13.05, но выгрузка канала идёт в июнь: май законченный, окно не сдвигается');
+  const accountant = createBlock({ title: 'Роль' });
+  digestRole(2)(accountant, context);
+  assert.match(accountant.element.querySelector('.metric__value').textContent, /^3,00/, 'VOC только по КИБ: (5 + 1) / 2');
+  assert.ok(accountant.element.querySelector('.metric__warning'), '2 оценки — общая пометка «Мало оценок»');
+});
+

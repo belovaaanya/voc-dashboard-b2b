@@ -18,6 +18,7 @@ import {
   ANOMALY_EVENT,
   DATA_LOSS_EVENT,
   EVENT_LANES,
+  eventHint,
   INCIDENT_EVENT,
   NEW_SLICE_EVENT,
   NEW_SLICE_MIN_DAILY,
@@ -337,6 +338,11 @@ export function eventText(event, context) {
   J-143: значок «i» у заголовка — окно «Типы событий»: у каждого типа его метки цветом, как в ленте, и коротко —
   что считается событием. Окно — общий popover каркаса: Escape и клик вне закрывают
 */
+export const INCIDENT_VS_DROP = 'Снижение — резкий провал разреза к его же средней за 10 дней, хватает одного дня. '
+  + 'Инцидент — триггер из топ-15 держится ниже плана канала 3 рабочих дня подряд. '
+  + 'Давно низкий триггер — инцидент без снижения: его средняя уже низкая. '
+  + 'Провал на день или выше границы плана — снижение без инцидента.';
+
 function kindsHelp(channel, kinds) {
   const item = element('span', 'insight-help');
   const trigger = element('button', 'insight-help__trigger');
@@ -354,12 +360,19 @@ function kindsHelp(channel, kinds) {
       /* Метка раскатки в ленте — с каналом, как чип */
       term.append(...kind.tags.map(({ label: text, color }) => tag(kind.channelLabel ? label : text, color)));
       term.setAttribute('aria-label', label);
+      /* Неделя 16–22.11: над формулой — что это и зачем, простой фразой */
+      const purpose = element('dd', 'insight-help__purpose', eventHint(kind.value));
       /* Формула типа — строки «ключ — значение» в две колонки */
       const rules = element('dd', 'insight-help__rules');
       for (const [key, value] of KIND_RULES[kind.value]) rules.append(element('span', 'insight-help__key', key), element('span', 'insight-help__value', value));
-      list.append(term, rules);
+      list.append(term, purpose, rules);
     }
     panel.append(list);
+  }
+  /* Неделя 16–22.11: правила разные, поэтому инцидент и крит. снижение редко приходятся на одни дни — окно объясняет */
+  if (kinds.some(({ value }) => value === ANOMALY_EVENT) && kinds.some(({ value }) => value === SUSTAINED_EVENT)) {
+    panel.append(element('h3', 'insight-help__group', 'Почему инцидент и снижение не совпадают'),
+      element('p', 'insight-help__note', INCIDENT_VS_DROP));
   }
   item.append(trigger, panel);
   bindPopover(item, trigger, panel);
@@ -397,6 +410,8 @@ function kindChips(block, context, counts, kinds) {
     /* Чип — та же иконка типа, что в строке ленты: чип читается как легенда ленты */
     chip.append(statusDot(KIND_ICON[value], 'event-sm'), element('span', 'insight-kind__label', label), element('span', 'insight-kind__count', formatCount(count)));
     chip.setAttribute('aria-label', `${label}, ${formatCount(count)} ${plural(count, ['событие', 'события', 'событий'])}`);
+    /* Неделя 16–22.11: наведение объясняет тип — что это и зачем */
+    chip.title = eventHint(value);
     chip.addEventListener('click', (event) => {
       const next = new Set(chosen);
       if (pressed) next.delete(value);
@@ -416,6 +431,30 @@ function kindChips(block, context, counts, kinds) {
   return group;
 }
 
+/*
+  Неделя 16–22.11: лента сгруппирована по типу — тип стоит заголовком группы с иконкой, а строка не повторяет тег.
+  От тега в строке остаётся то, что отличает событие внутри типа: «ниже плана», длительность, «без оценок» — простым
+  текстом после даты; цвет тега (тон плана, тяжесть аварии) — у точки строки
+*/
+const TITLE_PREFIXES = ['Снижение VOC', 'Снижение', 'Инцидент', 'Авария', 'Раскатка', 'Новый срез', 'Провал оценок', 'Релиз АБМ', 'Релиз'];
+
+export function titleQualifier(title, channel) {
+  const prefix = TITLE_PREFIXES.find((start) => title.startsWith(start));
+  const rest = (prefix ? title.slice(prefix.length) : title).replace(/^[\s:·]+/u, '').trim();
+  return rest === channel ? '' : rest;
+}
+
+function eventGroup(kind, channel, rows) {
+  const group = element('section', 'insight-group');
+  const head = element('h3', 'insight-group__head');
+  head.append(statusDot(KIND_ICON[kind.value], 'event'), element('span', 'insight-group__label', kindLabel(kind, channel)),
+    element('span', 'insight-group__count', formatCount(rows.length)));
+  group.setAttribute('aria-label', `${kindLabel(kind, channel)}, ${formatCount(rows.length)} ${plural(rows.length, ['событие', 'события', 'событий'])}`);
+  head.title = eventHint(kind.value);
+  group.append(head, ...rows);
+  return group;
+}
+
 function eventRow(block, context, event, index) {
   const text = eventText(event, context);
   const detailEvent = eventDetail(event, context.state.channel);
@@ -432,11 +471,11 @@ function eventRow(block, context, event, index) {
   row.setAttribute('aria-label', text.sentence);
   row.title = text.window;
 
-  /* Тег — тип строки в одну строку, как в макете; длинный тип уходит под дату целиком, а не рвётся */
+  /* Тип — заголовок группы: в строке дата и уточнение тега, если оно есть («ниже плана», «6 дн», «без оценок») */
   const headline = element('span', 'insight-row__headline');
-  const type = element('span', 'insight-row__type');
-  type.append(tag(text.title, text.color));
-  headline.append(element('span', 'insight-row__date', text.date), type);
+  const qualifier = titleQualifier(text.title, context.state.channel);
+  headline.append(element('span', 'insight-row__date', text.date));
+  if (qualifier) headline.append(element('span', 'insight-row__qualifier', qualifier));
   /*
     Ревью 13.11: у всех строк одна структура — текст слева, VOC справа в своей колонке. Части строки после первой
     («103 оценки», «началась до периода») не рвутся: переносится только длинное имя разреза
@@ -459,7 +498,7 @@ function eventRow(block, context, event, index) {
     detail.append(value);
   }
   const marker = element('span', 'insight-row__marker');
-  marker.append(statusDot(KIND_ICON[event.kind] ?? text.color, 'event'));
+  marker.append(statusDot(text.color, 'row'));
   row.append(marker, headline);
   row.append(detail);
   row.addEventListener('click', () => {
@@ -652,7 +691,11 @@ export function renderInsights(block, context) {
       return;
     }
     const list = element('div', 'insight-list scroll-area');
-    found.forEach(({ event, index }) => list.append(eventRow(block, context, event, index)));
+    /* Группы — в порядке чипов типов; внутри — от свежей даты, как была лента */
+    for (const kind of kinds) {
+      const rows = found.filter(({ event }) => event.kind === kind.value).map(({ event, index }) => eventRow(block, context, event, index));
+      if (rows.length) list.append(eventGroup(kind, context.state.channel, rows));
+    }
     listHost.replaceChildren(list);
   };
   toolbar.append(eventSearch(block, fill));
