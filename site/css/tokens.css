@@ -457,8 +457,14 @@
   /* Неделя 16–22.11: область графика выше на 18 % (168 → 198), блок растёт на 30 */
   --chart-plot-height: 252px;
   --chart-tooltip-max: 220px;
-  /* J-46: выбранная точка крупнее обычной (радиус 3 в dynamics.js) — выбор виден без поиска */
-  --chart-point-selected-radius: 5px;
+  /*
+    Неделя 16–22.11 (макет пользователя): точка графика — 3×3 px, общий токен графиков страницы (динамика, мини-тренды
+    шапки, роли, дайджест). Выбранная и наведённая — чуть крупнее; свечения у линий и точек нет
+  */
+  --chart-dot: 3px;
+  --chart-dot-active: 6px;
+  /* J-46: выбранная точка крупнее обычной — выбор виден без поиска (радиус — половина --chart-dot-active) */
+  --chart-point-selected-radius: calc(var(--chart-dot-active) / 2);
   /* Полоса выбранного дня ярче выбранной строки: на графике её ищут издалека, под линией и столбиками */
   --chart-selected-strength: 8%;
   --chart-selected-fill: color-mix(in srgb, var(--color-text-strong) var(--chart-selected-strength), transparent);

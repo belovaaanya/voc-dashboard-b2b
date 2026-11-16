@@ -90,7 +90,7 @@ test('ревью 13.11: раскатка пишет ОС без «ОС:», дл�
   assert.ok(parts.some((part) => /Затронуто/.test(part) === false), 'positive control: короткие части неразрывны');
 });
 
-test('неделя 16–22.11: у графика нет системной подсказки title — описание в desc; кольцо наведения цвета точки', async () => {
+test('неделя 16–22.11: у графика нет системной подсказки title — описание в desc; наведённая точка крупнее, без ореола', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync('site/js/blocks/dynamics.js', 'utf8');
   assert.doesNotMatch(source, /svgNode\('title'/, 'title всплывал поверх подсказки точки');
@@ -98,8 +98,8 @@ test('неделя 16–22.11: у графика нет системной по�
   const css = readFileSync('site/css/blocks/dynamics.css', 'utf8');
   const hovered = css.match(/\.chart-point\.is-hovered:not\(\.is-selected\)\s*\{([^}]*)\}/)[1];
   assert.match(css.match(/\.chart-point:focus-visible\s*\{([^}]*)\}/)[1], /stroke:\s*var\(--color-text-strong\)/, 'фокус с клавиатуры — сплошное контрастное кольцо');
-  assert.match(hovered, /stroke:\s*color-mix\(in srgb, currentColor/, 'кольцо — цвет точки');
-  assert.doesNotMatch(hovered, /--color-text-strong/, 'positive control: не белое');
+  assert.match(hovered, /r:\s*calc\(var\(--chart-dot-active\) \/ 2\)/, 'наведённая — 6×6 по макету');
+  assert.doesNotMatch(hovered, /stroke|filter/, 'ореола и свечения нет');
 });
 
 test('неделя 16–22.11: полоса событий под графиком — только в разделе «Для аналитика» и только из готовых событий календаря', async () => {
@@ -128,15 +128,18 @@ test('неделя 16–22.11: прошлый период — только в �
   assert.doesNotMatch(legend(false), /Прошлый период/);
 });
 
-test('неделя 16–22.11: урон — красная линия с заливкой; последняя и выбранная точки — светящийся круг цвета точки', async () => {
+test('неделя 16–22.11: урон — красная линия с заливкой; точки 3×3, метки 6×6 цвета точки, без свечения (макет пользователя)', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync('site/js/blocks/dynamics.js', 'utf8');
   assert.match(source, /if \(damagePoints\) appendDamageLine\(/, 'в режиме урона — линия, а не столбики');
   assert.match(source, /markPoint\(circle, prefix, POINT_MARK_TONES\[pointTone\(bucket\.voc, plan\)\]\)/, 'тон метки — тон точки по плану');
   const css = readFileSync('site/css/blocks/dynamics.css', 'utf8');
   assert.match(css, /\.chart-line--damage\s*\{\s*stroke:\s*var\(--color-negative\)/);
-  assert.match(css, /\.chart-point\.is-mark\s*\{[^}]*filter:\s*drop-shadow/, 'метка светится');
-  assert.match(css, /\.chart-mark__core\s*\{\s*stop-color:\s*var\(--color-surface-sunken\)/, 'тёмная сердцевина, как у иконки события');
+  assert.match(css, /\.chart-point\.is-mark\s*\{[^}]*r:\s*calc\(var\(--chart-dot-active\) \/ 2\)/, 'метка — 6×6');
+  assert.doesNotMatch(css, /drop-shadow|chart-line--glow|chart-mark__core/, 'свечения и градиента меток нет');
+  assert.doesNotMatch(source, /chart-line--glow|appendMarkGradients/, 'положительный контроль: в разметке тоже нет');
+  assert.match(source, /const POINT_RADIUS = 1\.5;/, 'радиус точки — половина --chart-dot');
+  assert.match(readFileSync('site/css/tokens.css', 'utf8'), /--chart-dot:\s*3px;/, 'общий токен точки графиков');
 });
 
 test('неделя 16–22.11: на главной подписаны только минимум, максимум, последняя и выбранные точки', async () => {
