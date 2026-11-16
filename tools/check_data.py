@@ -287,7 +287,7 @@ def check_rollout_rows(extract: Extract) -> list[str]:
 
 
 def check_emotion_class(extract: Extract) -> list[str]:
-    """Класс эмоции разметки — из списка (ПД-159): незнакомый класс — ошибка строки, а не молчаливый пропуск."""
+    """Класс эмоции разметки — из списка (`J-347`): незнакомый класс — ошибка строки, а не молчаливый пропуск."""
     problems = [f"{rating.sheet}:{rating.row}: незнакомый класс эмоции" for rating in extract.ratings if rating.emotion_unknown]
     problems += [f"{rating.sheet}:{rating.row}: разметка эмоции расходится в строках одной оценки"
                  for rating in extract.ratings if rating.emotion_conflict]
@@ -884,7 +884,7 @@ def import_warnings(extract: Extract, *, local=False) -> list[str]:
     # Отрицательный эффект аварии — ошибка источника: сохраняется, сборку не роняет, но о нём сказано
     if any((incident_effect(row.effect) or 0) < 0 for row in extract.incidents):
         codes.append("import-incident-invalid-effect")
-    # Эмоция вне списка, накал вне 0–3 или непонятный флаг: значение не учитывается, сборка идёт (ПД-159)
+    # Эмоция вне списка, накал вне 0–3 или непонятный флаг: значение не учитывается, сборка идёт (`J-347`)
     if any(rating.emotion_invalid for rating in extract.ratings):
         codes.append("import-emotion-invalid")
     if local:
