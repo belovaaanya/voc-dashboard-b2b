@@ -128,6 +128,31 @@ class UpdaterTest(unittest.TestCase):
             candidate.download()
         self.assertEqual(failure.exception.args[0], "checksum")
 
+    def test_mac_install_outside_applications_is_refused_with_clear_code(self):
+        """Приложение из «Загрузок»: обновление не начинается и не скачивает архив — окно просит перенести его в «Программы»."""
+        fetched = []
+        candidate = updater.Updater(self.work, fetch=lambda url, accept: fetched.append(url) or self.archive("darwin"), platform="darwin")
+        candidate.available = {"version": "9.9.9", "url": "https://example.test/a.zip", "sha256": "0", "notes": "", "size": 1}
+        candidate.state = "available"
+        downloads = Path("/Users/someone/Downloads/VOC Dashboard.app")
+        original = updater.installed_path
+        updater.installed_path = lambda: downloads
+        try:
+            with self.assertRaises(updater.UpdateError) as failure:
+                candidate.install(lambda path: None)
+        finally:
+            updater.installed_path = original
+        self.assertEqual(failure.exception.args[0], "outside-applications")
+        self.assertEqual(fetched, [], "архив не скачивается")
+        self.assertEqual(candidate.status()["state"], "available", "обновление остаётся доступным")
+        from voc_desktop import UPDATE_HINTS
+        self.assertIn("папку «Программы»", UPDATE_HINTS["outside-applications"])
+        self.assertTrue(updater.in_applications(Path("/Applications/VOC Dashboard.app")), "positive control")
+        self.assertTrue(updater.in_applications(Path("/Users/someone/Applications/VOC Dashboard.app"), Path("/Users/someone")))
+        self.assertTrue(updater.in_applications(Path("/Applications/Tools/VOC Dashboard.app")), "подпапка «Программ» — тоже можно")
+        self.assertFalse(updater.in_applications(Path("/Volumes/VOC Dashboard/VOC Dashboard.app")), "с образа DMG — нельзя")
+        self.assertFalse(updater.in_applications(Path("/Users/someone/Desktop/VOC Dashboard.app"), Path("/Users/someone")))
+
     def test_install_outside_bundle_is_refused(self):
         candidate = self.updater(b"x")
         candidate.check(force=True)
