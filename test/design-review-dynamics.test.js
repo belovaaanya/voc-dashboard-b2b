@@ -135,7 +135,8 @@ test('неделя 16–22.11: урон — красная линия с зал�
   assert.match(source, /markPoint\(circle, prefix, POINT_MARK_TONES\[pointTone\(bucket\.voc, plan\)\]\)/, 'тон метки — тон точки по плану');
   const css = readFileSync('site/css/blocks/dynamics.css', 'utf8');
   assert.match(css, /\.chart-line--damage\s*\{\s*stroke:\s*var\(--color-negative\)/);
-  assert.match(css, /\.chart-point\.is-mark\s*\{[^}]*r:\s*calc\(var\(--chart-dot-active\) \/ 2\)/, 'метка — 6×6');
+  assert.match(css, /\.chart-point\.is-mark\.is-selected\s*\{[^}]*r:\s*calc\(var\(--chart-dot-active\) \/ 2\)/, 'выбранная — 6×6');
+  assert.doesNotMatch(css.match(/\.chart-point\.is-mark\s*\{([^}]*)\}/)[1], /r:/, 'последняя — 3×3, как остальные');
   assert.doesNotMatch(css, /drop-shadow|chart-line--glow|chart-mark__core/, 'свечения и градиента меток нет');
   assert.doesNotMatch(source, /chart-line--glow|appendMarkGradients/, 'положительный контроль: в разметке тоже нет');
   assert.match(source, /const POINT_RADIUS = 1\.5;/, 'радиус точки — половина --chart-dot');
