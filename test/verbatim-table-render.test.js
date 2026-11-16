@@ -217,3 +217,20 @@ test('сортировка по колонке: по умолчанию дата
     if (th('date').getAttribute('aria-sort') !== 'descending') sortButton('date').dispatch('click');
   }
 });
+
+test('фильтры с группами: проблема — под своей ФО, категория — под группой негатива; отдельных фильтров ФО и группы нет', async () => {
+  const { problemGroups } = await import('../site/js/blocks/verbatim-table.js');
+  const rows = [
+    { problemDomains: { 'Не входит': 'Доступ', 'Долго': 'Платежи' } },
+    { problemDomains: { 'Долго': 'Карты', 'Ошибка': null } },
+  ];
+  assert.deepEqual(problemGroups(['Долго', 'Не входит', 'Ошибка'], rows), [
+    { key: 'Доступ', values: ['Не входит'] }, { key: 'Платежи', values: ['Долго'] }, { key: 'Без ФО', values: ['Ошибка'] },
+  ], 'проблема под несколькими ФО — в группе первой; без ФО — последней');
+
+  const table = render(ABM);
+  assert.equal(table.trigger('domain'), undefined, 'фильтр ФО — внутри фильтра проблем');
+  assert.equal(table.trigger('categoryGroup'), undefined, 'фильтр группы негатива — внутри фильтра категорий');
+  assert.ok(table.headers().includes('ФО') && table.headers().includes('ДКО: группа негатива'), 'колонки остаются');
+  assert.ok(table.trigger('problem'), 'фильтр проблем есть');
+});

@@ -117,6 +117,7 @@ test('VB-5 detail rows SHOULD keep a rating with a comment or an expertise and j
     problemType: null,
     problems: [],
     problem: null,
+    problemDomains: {},
     role: null,
     categoryGroup: 'Технические проблемы',
     category: 'Ошибка при выполнении операции',

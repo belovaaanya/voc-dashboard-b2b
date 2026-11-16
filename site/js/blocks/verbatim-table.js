@@ -74,11 +74,11 @@ const COLUMNS = [
   { key: 'cps', label: 'Дирекция', filter: 'cps', text: (row) => joined(row.cps) },
   { key: 'products', label: 'Продукт', filter: 'products', text: (row) => joined(row.products) },
   { key: 'triggers', label: 'Триггер', filter: 'triggers', text: (row) => joined(row.triggers) },
-  { key: 'categoryGroup', label: 'ДКО: группа негатива', full: 'Группа категорий основного негатива', filter: 'categoryGroup', text: (row) => row.categoryGroup ?? NONE },
+  { key: 'categoryGroup', label: 'ДКО: группа негатива', full: 'Группа категорий основного негатива', text: (row) => row.categoryGroup ?? NONE },
   { key: 'category', label: 'ДКО: категория негатива', full: 'Категория основного негатива', filter: 'category', text: (row) => row.category ?? NONE },
   { key: 'os', label: 'ОС', full: 'Операционная система', filter: 'os', text: (row) => row.os ?? NONE },
   { key: 'appVersion', label: 'Версия приложения', filter: 'appVersion', text: (row) => row.appVersion ?? NONE },
-  { key: 'domain', label: 'ФО', full: 'Функциональная область', filter: 'domain', text: (row) => row.domain ?? NONE },
+  { key: 'domain', label: 'ФО', full: 'Функциональная область', text: (row) => row.domain ?? NONE },
   { key: 'problemType', label: 'Тип проблемы', filter: 'problemType', text: (row) => row.problemType ?? NONE },
   { key: 'problem', label: 'Проблема', filter: 'problem', text: (row) => row.problem ?? NONE },
 ];
@@ -124,24 +124,40 @@ function keepFocusAround(panel, trigger) {
   что в разрезе ДКО «Топ проблем». Группа категории — из строк выборки; без группы — «Без группы», последней
 */
 const NO_GROUP = 'Без группы';
-export function categoryGroups(options, rows) {
+const NO_DOMAIN = 'Без ФО';
+
+/* Значения по группам: группа значения — первая встреченная в строках выборки; без группы — `none`, последней */
+function groupValues(options, rows, pairsOf, none) {
   const groupOf = new Map();
   for (const row of rows) {
-    if (row.category && !groupOf.has(row.category) && row.categoryGroup) groupOf.set(row.category, row.categoryGroup);
+    for (const [value, group] of pairsOf(row)) if (value && group && !groupOf.has(value)) groupOf.set(value, group);
   }
   const groups = new Map();
   for (const value of options) {
-    const key = groupOf.get(value) ?? NO_GROUP;
+    const key = groupOf.get(value) ?? none;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(value);
   }
-  return [...groups].sort(([left], [right]) => (left === NO_GROUP) - (right === NO_GROUP) || left.localeCompare(right, 'ru'))
+  return [...groups].sort(([left], [right]) => (left === none) - (right === none) || left.localeCompare(right, 'ru'))
     .map(([key, values]) => ({ key, values }));
 }
+
+export const categoryGroups = (options, rows) => groupValues(options, rows, (row) => [[row.category, row.categoryGroup]], NO_GROUP);
+
+/* Проблема — под своей ФО, как в разрезе «ФО и проблематика»; проблема под несколькими ФО — в группе первой */
+export const problemGroups = (options, rows) => groupValues(options, rows, (row) => Object.entries(row.problemDomains ?? {}), NO_DOMAIN);
 
 function columnChoices(column, options, selected, rows, context) {
   if (column.filter === 'triggers') {
     return (onDraft) => triggerChoices({ options, selected, label: context.label, reference: context.reference, channel: context.state.channel ?? context.slice[0]?.channel, onChange: onDraft });
+  }
+  if (column.filter === 'problem') {
+    return (onDraft) => groupedChoices({
+      groups: problemGroups(options, rows), selected, legend: 'Проблемы по ФО',
+      toggleLabel: (caption) => `Проблемы ФО ${quoted(caption)}`,
+      search: { label: 'Поиск по ФО и проблеме', placeholder: 'Поиск…' },
+      onChange: onDraft,
+    });
   }
   if (column.filter === 'category') {
     return (onDraft) => groupedChoices({
