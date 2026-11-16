@@ -18,6 +18,7 @@ import {
   ANOMALY_EVENT,
   DATA_LOSS_EVENT,
   EVENT_LANES,
+  eventHint,
   INCIDENT_EVENT,
   NEW_SLICE_EVENT,
   NEW_SLICE_MIN_DAILY,
@@ -359,10 +360,12 @@ function kindsHelp(channel, kinds) {
       /* Метка раскатки в ленте — с каналом, как чип */
       term.append(...kind.tags.map(({ label: text, color }) => tag(kind.channelLabel ? label : text, color)));
       term.setAttribute('aria-label', label);
+      /* Неделя 16–22.11: над формулой — что это и зачем, простой фразой */
+      const purpose = element('dd', 'insight-help__purpose', eventHint(kind.value));
       /* Формула типа — строки «ключ — значение» в две колонки */
       const rules = element('dd', 'insight-help__rules');
       for (const [key, value] of KIND_RULES[kind.value]) rules.append(element('span', 'insight-help__key', key), element('span', 'insight-help__value', value));
-      list.append(term, rules);
+      list.append(term, purpose, rules);
     }
     panel.append(list);
   }
@@ -407,6 +410,8 @@ function kindChips(block, context, counts, kinds) {
     /* Чип — та же иконка типа, что в строке ленты: чип читается как легенда ленты */
     chip.append(statusDot(KIND_ICON[value], 'event-sm'), element('span', 'insight-kind__label', label), element('span', 'insight-kind__count', formatCount(count)));
     chip.setAttribute('aria-label', `${label}, ${formatCount(count)} ${plural(count, ['событие', 'события', 'событий'])}`);
+    /* Неделя 16–22.11: наведение объясняет тип — что это и зачем */
+    chip.title = eventHint(value);
     chip.addEventListener('click', (event) => {
       const next = new Set(chosen);
       if (pressed) next.delete(value);
@@ -445,6 +450,7 @@ function eventGroup(kind, channel, rows) {
   head.append(statusDot(KIND_ICON[kind.value], 'event'), element('span', 'insight-group__label', kindLabel(kind, channel)),
     element('span', 'insight-group__count', formatCount(rows.length)));
   group.setAttribute('aria-label', `${kindLabel(kind, channel)}, ${formatCount(rows.length)} ${plural(rows.length, ['событие', 'события', 'событий'])}`);
+  head.title = eventHint(kind.value);
   group.append(head, ...rows);
   return group;
 }

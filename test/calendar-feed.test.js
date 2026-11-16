@@ -198,7 +198,9 @@ test('J-138 new slice SHOULD mark the day a new trigger or role got a flow of 5+
 
 test('J-143 kind rules SHOULD live in one popover by the block title, with each kind in its feed colours', () => {
   const { block } = setup();
-  assert.ok(block.element.querySelectorAll('.insight-kind').every((chip) => !chip.querySelector('.insight-kind__info') && !chip.title), 'в чипах значков и подсказок нет');
+  assert.ok(block.element.querySelectorAll('.insight-kind').every((chip) => !chip.querySelector('.insight-kind__info')), 'в чипах значков нет');
+  /* Неделя 16–22.11: наведение на чип объясняет тип одной фразой (отменяет J-143 в части подсказки чипа) */
+  assert.match(block.element.querySelectorAll('.insight-kind')[1].title, /Оценок пришло в разы меньше обычного/);
   const help = block.element.querySelector('.card__title').querySelector('.insight-help');
   assert.ok(help, 'значок «i» — в строке заголовка');
   const trigger = help.querySelector('.insight-help__trigger');
@@ -214,6 +216,7 @@ test('J-143 kind rules SHOULD live in one popover by the block title, with each 
   assert.match(readableText(panel), /3\s*рабочих\s*дня\s*подряд/, 'числа формул — из констант расчёта');
   assert.ok(panel.querySelectorAll('.insight-help__key').length >= 3 * terms.length, 'у каждого типа — строки формулы');
   assert.match(readableText(panel), /p\s*<\s*1\s*%/);
+  assert.equal(panel.querySelectorAll('.insight-help__purpose').length, terms.length, 'над формулой каждого типа — фраза «что это и зачем»');
   trigger.dispatch('click');
   assert.equal(panel.hidden, true);
 });
