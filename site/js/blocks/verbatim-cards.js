@@ -22,7 +22,7 @@ import { buildTimeSeries } from '../core/timeseries.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
 import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
-import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
+import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -137,6 +137,11 @@ function cutTabs(block, context) {
 
 const SHARE_TITLE = 'Доля значения в потерях (5 − оценка) размеченных оценок 1–4: размеченные отзывы растянуты на весь негатив. Оценка с несколькими проблемами входит в каждую';
 
+/* ПД-159: накал — по тону эмоции (точная эмоция путается), только в «Для аналитика»: разметка не проверена вручную */
+const NEGATIVE_LIST = NEGATIVE_EMOTIONS.map((emotion) => emotion.toLowerCase()).join(', ');
+const HEAT_RULE = `Острая жалоба — негативный тон (${NEGATIVE_LIST}) с накалом от ${SHARP_INTENSITY} из 3. Доля — от размеченных комментариев проблемы, при ${HEAT_MIN_NEGATIVE} и больше комментариях с негативным тоном; при меньшем — число острых. Без размеченных комментариев — нет данных. Тон и накал — автоматическая разметка`;
+const HEAT_TITLE = `Сначала накалённые: по доле острых жалоб. ${HEAT_RULE}. Проблемы, где комментариев с негативным тоном меньше ${HEAT_MIN_NEGATIVE}, — в конце`;
+
 const DAMAGE_TITLE = 'На сколько VOC был бы выше без этих жалоб, в пунктах VOC: доля негатива × (5 − VOC)';
 const DYNAMICS = {
   count: { label: 'Частотность', title: 'Число жалоб за шаг', of: 'Жалоб' },
@@ -171,16 +176,26 @@ function dynamicsTabs(block, context) {
   Проблематики / ФО», у ДКО — «Категории / Группы»; поведение то же
 */
 export const ORDER_LABEL = 'Сначала частые:';
+/* ПД-159: в «Для аналитика» — ещё «Накалённые» (по доле острых жалоб); подпись слева тогда общая — «Сначала:» */
+export const ORDER_LABEL_ANALYST = 'Сначала:';
+export const HEAT_ORDER = 'Накалённые';
 const ORDER_OPTIONS = { domainProblem: ['Проблематики', 'ФО'], categoryPair: ['Категории', 'Группы'] };
+/* «Для аналитика»: «Сначала: Частые | По ФО | Накалённые» — коротко, тулбар не переносится */
+const ORDER_OPTIONS_ANALYST = { domainProblem: ['Частые', 'По ФО'], categoryPair: ['Частые', 'По группам'] };
 function orderTabs(block, context) {
-  const [value, group] = ORDER_OPTIONS[selectedCut];
+  const analyst = Boolean(context.analyst);
+  const [value, group] = (analyst ? ORDER_OPTIONS_ANALYST : ORDER_OPTIONS)[selectedCut];
+  const caption = analyst ? ORDER_LABEL_ANALYST : ORDER_LABEL;
+  /* Выбор «Накалённые» на главной не живёт: там колонки накала нет */
+  if (!analyst && selectedOrder === 'heat') selectedOrder = 'value';
   return segmented({
-    caption: ORDER_LABEL,
+    caption,
     captionTone: 'secondary',
-    label: `Сортировка топа проблем: ${ORDER_LABEL.slice(0, -1).toLowerCase()}`,
+    label: `Сортировка топа проблем: ${(analyst ? 'сначала' : ORDER_LABEL.slice(0, -1)).toLowerCase()}`,
     options: [
       { value: 'value', label: value, title: `${grouping().nameTitle ?? grouping().nameHead}: сначала частые, по числу жалоб` },
       { value: 'group', label: group, title: `${grouping().groupTitle}: сначала частые, внутри — по числу жалоб` },
+      ...(analyst ? [{ value: 'heat', label: HEAT_ORDER, title: HEAT_TITLE }] : []),
     ],
     selected: selectedOrder,
     onSelect: (next) => {
@@ -262,6 +277,28 @@ const pointsCaption = (share, base) => {
 };
 /* J-128: пустое значение — серым прочерком, а не цветом числа */
 /* Пустое значение — общий прочерк emptyValue (аудит 13.11): один вид на всех страницах */
+/*
+  ПД-159: накал проблемы — доля острых жалоб; при малом числе негатива — «N из M» острых без доли, у похвалы и без
+  разметки — прочерк «нет данных». Средний накал и база — в подсказке
+*/
+function heatCellOf(item) {
+  const heat = item.positive ? null : item.heat;
+  if (!heat) {
+    const cell = valueCell(null, 'problem-table__count problem-table__heat');
+    cell.title = item.positive ? 'Накал считается только у жалоб' : 'Нет размеченных комментариев: накала нет данных';
+    return cell;
+  }
+  const text = heat.share === null ? `${formatCount(heat.sharp)} из ${formatCount(heat.negative)}` : formatShare(heat.share);
+  const cell = valueCell(text, `problem-table__count problem-table__heat${heat.share === null ? ' problem-table__heat--few' : ''}`);
+  const average = heat.averageIntensity === null ? '' : `средний накал негатива ${formatNumber(heat.averageIntensity, 1)} из 3`;
+  cell.title = [
+    `Острых жалоб: ${formatCount(heat.sharp)}. Размечено комментариев: ${formatCount(heat.labelled)}, с негативным тоном: ${formatCount(heat.negative)}`,
+    average,
+    heat.share === null ? `комментариев с негативным тоном меньше ${HEAT_MIN_NEGATIVE} — доля не считается` : '',
+  ].filter(Boolean).join('; ');
+  return cell;
+}
+
 function valueCell(text, className = 'problem-table__count') {
   if (text !== null) return element('td', className, text);
   const cell = element('td', `${className} problem-table__none`);
@@ -458,7 +495,7 @@ function problemRow(item, { columns, selected, onSelect, base }) {
   const damageCell = valueCell(damage === null ? null : formatImpact(-roundImpact(damage)), 'problem-table__count problem-table__damage');
   if (damage !== null) damageCell.title = [`Доля негатива ${formatNegative(item.negativeShare)}`, pointsCaption(item.negativeShare, base),
     few ? `меньше ${FEW_COMPLAINTS} жалоб — доля неустойчива` : ''].filter(Boolean).join('. ');
-  if (columns.analyst) row.append(damageCell);
+  if (columns.analyst) row.append(damageCell, heatCellOf(item));
   row.append(...columns.segments.map((code) => countCell(bySegment.get(code))));
   if (columns.os) {
     row.append(countCell(item.os.ios), versionCell(item.versions.ios, 'iOS', item.positive),
@@ -615,7 +652,7 @@ function tableHead(context, columns) {
     return cell;
   };
   /* Название и группа — без подписи части; итог — жалобы, доля, урон, сегменты, ОС с версиями и «Когда чаще» */
-  const summarySpan = 2 + 2 + (columns.analyst ? 2 : 0) + columns.segments.length + (columns.os ? 4 : 0);
+  const summarySpan = 2 + 2 + (columns.analyst ? 3 : 0) + columns.segments.length + (columns.os ? 4 : 0);
   /*
     Над названием — закреплённая ячейка того же фона, что колонка под ней: подписи частей при горизонтальной прокрутке
     уходят под неё, а не проезжают поверх названий; над группой — пустая обычная ячейка
@@ -650,7 +687,7 @@ function tableHead(context, columns) {
       mark.title = beta.title;
       damageHead.append(' ', mark);
     }
-    row.append(damageHead);
+    row.append(damageHead, th('Накал', `Доля острых жалоб. ${HEAT_RULE}`));
   }
   for (const code of columns.segments) row.append(th(code, context.label('segment', code)));
   if (columns.os) {
@@ -804,9 +841,14 @@ function problemOrder(cards, analyst) {
   if (selectedCut === 'categoryPair' && analyst) complaintCards.sort((left, right) => rankDamage(right) - rankDamage(left) || right.count - left.count);
   const praise = cards.filter((item) => item.positive);
   /* Похвала — после жалоб: без списка групп слева иначе её не найти */
-  const ordered = () => (selectedOrder === 'group'
-    ? [...complaintCards].sort(byGroup).concat(praise)
-    : complaintCards.concat(praise));
+  /* ПД-159: «Накалённые» — по доле острых; без доли (мало негатива или нет разметки) — в конце, там по числу острых и жалоб */
+  const heatRank = (item) => item.heat?.share ?? -1;
+  const byHeat = (left, right) => heatRank(right) - heatRank(left) || (right.heat?.sharp ?? -1) - (left.heat?.sharp ?? -1) || right.count - left.count;
+  const ordered = () => {
+    if (selectedOrder === 'group') return [...complaintCards].sort(byGroup).concat(praise);
+    if (selectedOrder === 'heat' && analyst) return [...complaintCards].sort(byHeat).concat(praise);
+    return complaintCards.concat(praise);
+  };
   return { base, complaintCards, ordered };
 }
 

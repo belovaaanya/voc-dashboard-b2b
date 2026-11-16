@@ -367,6 +367,59 @@ export function negativeShare(rows, base) {
 /* J-129: при малом числе жалоб доля скачет от периода к периоду — строка помечается, значение остаётся */
 export const FEW_COMPLAINTS = 10;
 
+/*
+  ПД-159: накал жалоб — по тону эмоции, а не по точной эмоции: слепая проверка разметки показала, что тон и накал
+  надёжны, а соседние эмоции путаются. Тон: негатив, позитив, нейтрально; без эмоции (нет комментария или месяц
+  не размечен) — «нет данных». «Нет» — это данные: эмоции нет, тон нейтральный
+*/
+export const NEGATIVE_EMOTIONS = ['Злость', 'Разочарование', 'Тревога', 'Усталость', 'Растерянность', 'Недоверие'];
+export const POSITIVE_EMOTIONS = ['Удовлетворение'];
+/* Острая жалоба — негативный тон с накалом от 2 из 3 */
+export const SHARP_INTENSITY = 2;
+/* Доля острых — от 5 комментариев с негативным тоном: на меньшем числе доля скачет, показывается число острых */
+export const HEAT_MIN_NEGATIVE = 5;
+
+export function emotionTone(emotion) {
+  if (emotion === null || emotion === undefined) return null;
+  if (NEGATIVE_EMOTIONS.includes(emotion)) return 'negative';
+  return POSITIVE_EMOTIONS.includes(emotion) ? 'positive' : 'neutral';
+}
+
+export const isSharp = (row) => emotionTone(row.emotion ?? null) === 'negative' && (row.emotion_intensity ?? -1) >= SHARP_INTENSITY;
+
+/*
+  Накал строк: база — размеченные комментарии (эмоция не null: у оценки без комментария поля эмоции пусты),
+  острые — негативный тон с накалом ≥ 2; средний накал — по комментариям с негативным тоном.
+  Ни одного размеченного комментария — null, «нет данных», а не 0
+*/
+export function heatOf(rows) {
+  let labelled = 0;
+  let negative = 0;
+  let sharp = 0;
+  let intensitySum = 0;
+  let intensityCount = 0;
+  for (const row of rows) {
+    const tone = emotionTone(row.emotion ?? null);
+    if (tone === null) continue;
+    labelled += 1;
+    if (tone !== 'negative') continue;
+    negative += 1;
+    const intensity = row.emotion_intensity ?? null;
+    if (intensity === null) continue;
+    intensitySum += intensity;
+    intensityCount += 1;
+    if (intensity >= SHARP_INTENSITY) sharp += 1;
+  }
+  if (!labelled) return null;
+  return {
+    labelled,
+    negative,
+    sharp,
+    share: negative >= HEAT_MIN_NEGATIVE ? (sharp / labelled) * 100 : null,
+    averageIntensity: intensityCount ? intensitySum / intensityCount : null,
+  };
+}
+
 /** Значения разреза у оценки без служебных и скрытых меток (J-27, J-32). */
 function shownCutValues(cut, reference, markup = null) {
   const cutValues = markup ? idCut(markup) : PROBLEM_CUTS[cut];
@@ -458,6 +511,8 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       previousShare,
       shareDelta: previousShare === null || currentShare === null ? null : currentShare - previousShare,
       lastSeen: latestDate(rows),
+      /* ПД-159: накал — доля острых жалоб среди размеченных комментариев проблемы */
+      heat: heatOf(rows),
     };
   }).filter(({ feed }) => feed.length);
 
@@ -558,7 +613,29 @@ function detailRow(row, items, reference) {
     rating: row.mark,
     comment,
     expertise,
+    /* ПД-159: точная эмоция, накал и признаки — только в детализации; цитата эмоции — текст клиента, из lazy verbatim */
+    emotion: row.emotion ?? null,
+    intensity: row.emotion_intensity ?? null,
+    signals: signalsOf(row),
+    emotionQuote: textOf(item?.emotion_quote),
   };
+}
+
+/*
+  Признаки отзыва — тегами одной колонки: флаги разметки и «Скрытый негатив» — оценка 4–5 с острой жалобой
+  (негативный тон, накал от 2): клиент поставил высокую оценку, но пишет резко. Фильтр, не метрика
+*/
+export const SIGNALS = [
+  ['churn_threat', 'Угроза уйти'],
+  ['repeat_issue', 'Повтор'],
+  ['money_at_risk', 'Деньги под угрозой'],
+  ['sarcasm', 'Сарказм'],
+];
+export const HIDDEN_NEGATIVE = 'Скрытый негатив';
+export const isHiddenNegative = (row) => row.mark >= 4 && isSharp(row);
+function signalsOf(row) {
+  const signals = SIGNALS.filter(([field]) => row[field] === true).map(([, name]) => name);
+  return isHiddenNegative(row) ? [...signals, HIDDEN_NEGATIVE] : signals;
 }
 
 /*
@@ -587,6 +664,9 @@ const VERBATIM_FILTERS = [
   { key: 'os', values: (row) => [row.os] },
   { key: 'appVersion', values: (row) => [row.appVersion] },
   { key: 'rating', values: (row) => [String(row.rating)] },
+  { key: 'emotion', values: (row) => [row.emotion] },
+  { key: 'intensity', values: (row) => [row.intensity === null || row.intensity === undefined ? null : String(row.intensity)] },
+  { key: 'signals', values: (row) => row.signals ?? [] },
 ];
 
 const byKey = new Map(VERBATIM_FILTERS.map((filter) => [filter.key, filter]));

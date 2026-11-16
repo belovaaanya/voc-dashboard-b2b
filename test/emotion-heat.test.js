@@ -1,0 +1,141 @@
+/* ПД-159: накал жалоб по тону эмоции — правила счёта на синтетике, по тесту на правило */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installFakeDocument } from './fake-dom.js';
+import { rating } from './helpers/ratings.js';
+
+installFakeDocument();
+const {
+  HIDDEN_NEGATIVE, buildProblemCards, buildVerbatimRows, emotionTone, filterVerbatimRows, heatOf, verbatimFilterOptions,
+} = await import('../site/js/core/verbatim.js');
+
+const labelled = (emotion, intensity, extra = {}) => rating({ emotion, emotion_intensity: intensity, ...extra });
+
+test('тон: негатив — шесть эмоций, позитив — удовлетворение, «Пожелание» и «Нет» — нейтрально, без эмоции — нет данных', () => {
+  for (const emotion of ['Злость', 'Разочарование', 'Тревога', 'Усталость', 'Растерянность', 'Недоверие']) assert.equal(emotionTone(emotion), 'negative', emotion);
+  assert.equal(emotionTone('Удовлетворение'), 'positive');
+  assert.equal(emotionTone('Пожелание'), 'neutral');
+  assert.equal(emotionTone('Нет'), 'neutral', '«Нет» — данные: эмоции нет');
+  assert.equal(emotionTone(null), null);
+  assert.equal(emotionTone(undefined), null, 'нет ключа — нет данных');
+});
+
+test('правило 1: база доли — размеченные комментарии; без комментария (эмоция пуста) — не в базе; нет разметки — «нет данных», не 0', () => {
+  const rows = [
+    ...Array.from({ length: 5 }, () => labelled('Злость', 3)),
+    ...Array.from({ length: 5 }, () => labelled('Нет', 0)),
+    /* Оценки без комментария: импорт оставляет поля эмоции пустыми */
+    ...Array.from({ length: 10 }, () => rating({})),
+  ];
+  const heat = heatOf(rows);
+  assert.equal(heat.labelled, 10, 'оценки без эмоции в базу не входят');
+  assert.equal(heat.share, 50, '5 острых из 10 размеченных');
+  assert.equal(heatOf([rating({}), rating({})]), null, 'ни одного размеченного комментария — нет данных');
+});
+
+test('правило 2: накал — только по негативному тону; сильное удовлетворение и пожелание острыми не считаются', () => {
+  const rows = [
+    ...Array.from({ length: 5 }, () => labelled('Разочарование', 2)),
+    labelled('Удовлетворение', 3), labelled('Удовлетворение', 3), labelled('Пожелание', 3),
+    labelled('Тревога', 1), labelled('Усталость', 0),
+  ];
+  const heat = heatOf(rows);
+  assert.equal(heat.negative, 7);
+  assert.equal(heat.sharp, 5, 'острая — негативный тон с накалом от 2');
+  assert.equal(heat.share, (5 / 10) * 100);
+  assert.equal(heat.averageIntensity, (5 * 2 + 1 + 0) / 7, 'средний накал — по негативному тону');
+});
+
+test('правило 3: «Скрытый негатив» — оценка 4–5 с негативным тоном и накалом от 2; признак-фильтр детализации', () => {
+  const rows = [
+    labelled('Недоверие', 2, { voc_ccode: 'H5', mark: 5, churn_threat: true }),
+    labelled('Злость', 3, { voc_ccode: 'H4', mark: 4 }),
+    labelled('Злость', 3, { voc_ccode: 'L3', mark: 3, repeat_issue: true, money_at_risk: false }),
+    labelled('Злость', 1, { voc_ccode: 'C5', mark: 5, sarcasm: true }),
+    labelled('Удовлетворение', 3, { voc_ccode: 'P5', mark: 5 }),
+  ];
+  const items = Object.fromEntries(rows.map(({ voc_ccode: id }) => [id, { client_comment: `Синтетика ${id}`, emotion_quote: 'выдуманная цитата' }]));
+  const detail = buildVerbatimRows(rows, { items }, {});
+  const byId = Object.fromEntries(detail.map((row) => [row.vocCcode, row]));
+  assert.deepEqual(byId.H5.signals, ['Угроза уйти', HIDDEN_NEGATIVE]);
+  assert.deepEqual(byId.H4.signals, [HIDDEN_NEGATIVE]);
+  assert.deepEqual(byId.L3.signals, ['Повтор'], 'оценка 3 — не скрытый негатив; false — не признак');
+  assert.deepEqual(byId.C5.signals, ['Сарказм'], 'накал 1 — не острая');
+  assert.deepEqual(byId.P5.signals, [], 'позитив с накалом — не негатив');
+  assert.equal(byId.H5.emotionQuote, 'выдуманная цитата');
+  const ids = (list) => list.map(({ vocCcode }) => vocCcode).sort();
+  assert.deepEqual(ids(filterVerbatimRows(detail, { signals: [HIDDEN_NEGATIVE] })), ['H4', 'H5']);
+  assert.deepEqual(ids(filterVerbatimRows(detail, { emotion: ['Злость'], intensity: ['3'] })), ['H4', 'L3'], 'эмоция и накал — «и»');
+  assert.deepEqual(ids(filterVerbatimRows(detail, { emotion: ['Злость'], intensity: ['3'], signals: [HIDDEN_NEGATIVE] })), ['H4'], 'три фильтра');
+  assert.deepEqual(verbatimFilterOptions(detail, 'intensity'), ['1', '2', '3']);
+});
+
+test('правило 4: доля острых — от 5 комментариев с негативным тоном; при меньшем — число острых без доли', () => {
+  const few = heatOf([labelled('Злость', 3), labelled('Злость', 3), labelled('Тревога', 2), labelled('Растерянность', 0), labelled('Нет', 0), labelled('Нет', 0)]);
+  assert.equal(few.negative, 4);
+  assert.equal(few.sharp, 3);
+  assert.equal(few.share, null, 'четыре негативных — доли нет');
+  const enough = heatOf(Array.from({ length: 5 }, (_, index) => labelled('Злость', index < 2 ? 3 : 1)));
+  assert.equal(enough.share, 40);
+});
+
+test('карточка проблемы несёт накал: «Топ проблем» считает его по строкам проблемы', () => {
+  const current = [
+    ...Array.from({ length: 5 }, (_, index) => labelled('Злость', 3, { voc_ccode: `A${index}`, mark: 1, problem: 'Острая', domain: 'ФО' })),
+    ...Array.from({ length: 5 }, (_, index) => labelled('Нет', 0, { voc_ccode: `B${index}`, mark: 2, problem: 'Спокойная', domain: 'ФО' })),
+    rating({ voc_ccode: 'C0', mark: 1, problem: 'Без разметки', domain: 'ФО' }),
+  ];
+  const verbatim = { items: Object.fromEntries(current.map(({ voc_ccode: id }) => [id, { client_comment: `Синтетика ${id}` }])) };
+  const cards = buildProblemCards([], current, { from: '2026-05-01', to: '2026-05-31' }, verbatim, 'frequent', { cut: 'domainProblem', limit: 10 });
+  const heat = Object.fromEntries(cards.map((card) => [card.problem ?? card.name, card.heat]));
+  assert.equal(heat['Острая'].share, 100);
+  assert.equal(heat['Спокойная'].share, null, 'нет негатива — доли нет, число острых 0');
+  assert.equal(heat['Спокойная'].sharp, 0);
+  assert.equal(heat['Без разметки'], null, 'нет данных');
+});
+
+test('«Топ проблем» в «Для аналитика»: колонка «Накал» и «Накалённые» — по доле острых, проблемы с малым негативом — в конце; на главной накала нет', async () => {
+  const { readableText } = await import('./fake-dom.js');
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { renderVerbatimCards, HEAT_ORDER } = await import('../site/js/blocks/verbatim-cards.js');
+  const make = (problem, count, emotion, intensity) => Array.from({ length: count }, (_, index) => labelled(emotion, intensity,
+    { voc_ccode: `${problem}-${index}`, mark: 1, domain: 'ФО', problem }));
+  const current = [
+    /* «Частая» — больше всех жалоб, накал низкий; «Острая» — меньше жалоб, все острые; «Мало» — острые, но негатива меньше 5 */
+    ...make('Частая', 8, 'Усталость', 1), ...make('Частая-острые', 2, 'Злость', 3).map((row) => ({ ...row, problem: 'Частая' })),
+    ...make('Острая', 6, 'Злость', 3),
+    ...make('Мало', 3, 'Злость', 3),
+  ];
+  const verbatim = { items: Object.fromEntries(current.map(({ voc_ccode: id }) => [id, { client_comment: `Синтетика ${id}` }])) };
+  const context = (analyst) => ({
+    rows: current, slice: current, previousSlice: [],
+    state: { channel: 'АБМ', filters: {}, focus: null },
+    period: { from: '2026-05-01', to: '2026-05-31', preset: 'month', complete: true }, previousPeriod: null,
+    periodControl: { manifestPeriod: { from: '2026-05-01', to: '2026-05-31' } },
+    label: (dimension, code) => code,
+    verbatim: { status: 'ready', data: verbatim, error: null },
+    requestVerbatim() {},
+    analyst,
+  });
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, context(true));
+  const names = () => block.element.querySelectorAll('.problem-table__name').map(readableText);
+  const heads = () => block.element.querySelectorAll('.problem-table__head').map(readableText);
+  assert.ok(heads().includes('Накал'), 'колонка накала в «Для аналитика»');
+  assert.deepEqual(names(), ['Частая', 'Острая', 'Мало'], 'по умолчанию — по числу жалоб');
+  const heat = () => block.element.querySelectorAll('.problem-table__heat').map(readableText);
+  assert.match(heat()[0], /^20,0\s%$/, '2 острых из 10');
+  assert.match(heat()[1], /^100,0\s%$/);
+  assert.equal(heat()[2], '3 из 3', 'негатива меньше 5 — число острых без доли');
+  const tab = (label) => block.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
+  try {
+    tab(HEAT_ORDER).dispatch('click');
+    assert.deepEqual(names(), ['Острая', 'Частая', 'Мало'], 'сначала накалённые; малый негатив — в конце');
+  } finally {
+    tab('Частые').dispatch('click');
+  }
+  const main = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(main, context(false));
+  assert.ok(!main.element.querySelectorAll('.problem-table__head').map(readableText).includes('Накал'), 'на главной накала нет');
+  assert.equal(main.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === HEAT_ORDER), undefined);
+});

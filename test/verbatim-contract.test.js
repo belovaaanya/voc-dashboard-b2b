@@ -13,7 +13,7 @@ const CSS = read('site/css/blocks/verbatim.css');
 
 const D17_COLUMNS = ['Дата', 'Оценка', 'Комментарий', 'Экспертиза УИУКО', 'Сегмент', 'Роль', 'Дирекция', 'Продукт', 'Триггер',
   'ДКО: группа негатива', 'ДКО: категория негатива', 'ОС', 'Версия приложения',
-  'ФО', 'Тип проблемы', 'Проблема'];
+  'ФО', 'Тип проблемы', 'Проблема', 'Эмоция', 'Накал', 'Признаки'];
 
 function assertDetailColumns(labels) {
   assert.deepEqual(labels, D17_COLUMNS);
@@ -90,11 +90,11 @@ test('J-26 дирекция скрыта; остальные пустые кол
   const row = { channel: 'АБМ', segment: null, triggers: [], cps: [], domain: null, role: null, categoryGroup: null, category: null, os: null, appVersion: null, rating: 5 };
   const labels = (rows, channel) => visibleColumns(rows, channel).map(({ label }) => label);
   const abm = D17_COLUMNS.filter((label) => label !== 'Дирекция');
-  assert.equal(abm.length, 15);
+  assert.equal(abm.length, 18);
   assert.deepEqual(labels([row], 'АБМ'), abm);
   assert.deepEqual(labels([], 'АБМ'), abm);
   const nib = abm.filter((label) => label !== 'Версия приложения');
-  assert.equal(nib.length, 14);
+  assert.equal(nib.length, 17);
   assert.deepEqual(labels([], 'НИБ'), nib);
   assert.deepEqual(labels([{ ...row, channel: 'НИБ', os: 'iOS', appVersion: '5.12.0' }], 'НИБ'), nib);
   assert.deepEqual(labels([row]), abm, 'legacy-вызов определяет канал по строке');
