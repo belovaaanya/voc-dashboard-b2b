@@ -619,8 +619,14 @@ function tableHead(context, columns) {
     Над названием — закреплённая ячейка того же фона, что колонка под ней: подписи частей при горизонтальной прокрутке
     уходят под неё, а не проезжают поверх названий; над группой — пустая обычная ячейка
   */
-  parts.append(part('', 1, 'problem-table__part--lead'), part('', 1), part('За период', summarySpan - 2),
-    part(`Динамика · ${DYNAMICS[columns.metric].label.toLowerCase()} ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}`, columns.buckets.length, 'problem-table__part--steps'));
+  /*
+    Над одним шагом (месяц по месяцам) подписи группы нет — название в подсказке: даже «Динамика» шире колонки шага
+    и раздвинула бы её; один шаг и так равен итогу за период
+  */
+  const dynamicsCaption = `Динамика · ${DYNAMICS[columns.metric].label.toLowerCase()} ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}`;
+  const dynamicsPart = part(columns.buckets.length > 1 ? dynamicsCaption : '', columns.buckets.length, 'problem-table__part--steps');
+  if (columns.buckets.length === 1) dynamicsPart.title = dynamicsCaption;
+  parts.append(part('', 1, 'problem-table__part--lead'), part('', 1), part('За период', summarySpan - 2), dynamicsPart);
   head.append(parts);
   const nameCell = th(nameHead, nameTitle);
   nameCell.append(columns.resizer);

@@ -694,6 +694,8 @@ test('пилюли шагов — одной ширины, таблица не �
   assert.match(css, /\.problem-step-pill\.heatmap-cell \{[^}]*width: var\(--problem-pill-width\);/, 'ширина пилюли — фиксированная');
   assert.match(css, /\.problem-table \.problem-table__step \{[^}]*width: var\(--problem-step-width\);[^}]*max-width: var\(--problem-step-width\);/, 'колонки шагов — одной ширины');
   assert.doesNotMatch(css, /\.problem-table \.problem-table__step--first \{[^}]*padding-inline-start/, 'у первого шага нет лишнего поля');
+  assert.match(css, /\.problem-table thead \.problem-table__step \{[^}]*white-space: normal;/, 'длинная подпись шага переносится, а не расширяет колонку');
+  assert.match(css, /\.problem-table \.problem-table__part--steps \{[^}]*white-space: normal;/, 'подпись группы шагов не раздвигает колонки');
   assert.doesNotMatch(css, /\.problem-step-pill\.heatmap-cell \{[^}]*width: 100%/, 'не во всю колонку');
   assert.doesNotMatch(css, /\.problem-table \{[^}]*min-width: 100%/, 'таблица не растягивается на ширину блока');
 });
