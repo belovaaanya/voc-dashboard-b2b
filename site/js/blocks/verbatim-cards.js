@@ -22,6 +22,7 @@ import { buildTimeSeries } from '../core/timeseries.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
 import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
+import { hotStep } from '../core/heat-scale.js';
 import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
 
 let selectedCut = 'domainProblem';
@@ -377,12 +378,10 @@ const EDGE_FLOOR = 0.25;
 const FILL_MAX = 0.42;
 const FILL_GAMMA = 1.8;
 /*
-  Горячая пилюля (макет «Топ проблем», светлая тема): пять ступеней сверх обычной пилюли — от мягкой (5) к самой
-  яркой (1), по уровню силы шага; ниже 0,5 — обычная пилюля. Включает вид тема (--pill-hot-on), в тёмной — прежний.
-  Только у жалоб: светлое ядро ступеней — оттенок тона негатива
+  Горячая пилюля (макет «Топ проблем», светлая тема): верхняя треть шкалы — пять ступеней вида, от мягкой (5) у порога
+  к самой яркой (1); порог и ступени — общие с картой антидрайверов (core/heat-scale.js). Включает вид тема
+  (--pill-hot-on), в тёмной — прежний. Только у жалоб: светлое ядро ступеней — оттенок тона негатива
 */
-const HOT_STEPS = [[0.9, 1], [0.8, 2], [0.7, 3], [0.6, 4], [0.5, 5]];
-const hotStep = (level) => HOT_STEPS.find(([from]) => level >= from)?.[1] ?? null;
 
 function bucketCell(bucket, positive, gap, heatLevelOf, metric) {
   const value = stepValue(bucket, positive, gap, metric);
