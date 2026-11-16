@@ -519,6 +519,8 @@ export function clampNameWidth(width, frameWidth = 0) {
 function applyNameWidth(table, resizer, width, frameWidth) {
   const shown = clampNameWidth(width ?? NAME_WIDTH_MIN, frameWidth);
   table.style.setProperty('--problem-name-width', shown === NAME_WIDTH_MIN ? '' : `${shown}px`);
+  /* Прокрутке тоже: левое затухание начинается за закреплённой колонкой её текущей ширины */
+  table.parentElement?.style.setProperty('--problem-name-width', shown === NAME_WIDTH_MIN ? '' : `${shown}px`);
   resizer.setAttribute('aria-valuenow', String(shown));
   resizer.setAttribute('aria-valuemax', String(clampNameWidth(Infinity, frameWidth)));
   resizer.setAttribute('aria-valuetext', `${shown} пикселей`);
@@ -603,7 +605,11 @@ function tableHead(context, columns) {
   };
   /* Название и группа — без подписи части; итог — жалобы, доля, урон, сегменты, ОС с версиями и «Когда чаще» */
   const summarySpan = 2 + 2 + (columns.analyst ? 2 : 0) + columns.segments.length + (columns.os ? 4 : 0);
-  parts.append(part('', 2, 'problem-table__part--lead'), part('За период', summarySpan - 2),
+  /*
+    Над названием — закреплённая ячейка того же фона, что колонка под ней: подписи частей при горизонтальной прокрутке
+    уходят под неё, а не проезжают поверх названий; над группой — пустая обычная ячейка
+  */
+  parts.append(part('', 1, 'problem-table__part--lead'), part('', 1), part('За период', summarySpan - 2),
     part(`Динамика · ${DYNAMICS[columns.metric].label.toLowerCase()} ${selectedScale === 'month' ? 'по месяцам' : 'по неделям'}`, columns.buckets.length, 'problem-table__part--steps'));
   head.append(parts);
   const nameCell = th(nameHead, nameTitle);
@@ -812,7 +818,7 @@ function problemTable(context, state, { cards, ordered, columns, base }) {
   columns.resizer = nameResizer(table);
   table.append(tableHead(context, columns), body);
   /* Аудит 13.11: таблица шире видимой — общая прокрутка с затуханием края (hScroll), колонка не режется посреди слова */
-  const scroll = hScroll(table, { className: 'problem-table-scroll', label: 'Таблица топа проблем', fade: 'end' });
+  const scroll = hScroll(table, { className: 'problem-table-scroll', label: 'Таблица топа проблем', fade: 'none' });
   const buttons = element('div', 'verbatim-problems__actions');
   const feedSlot = element('div', 'verbatim-problems__feed');
   const showFeed = () => {
