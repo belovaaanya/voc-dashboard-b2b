@@ -28,6 +28,7 @@ from voc_schema import (
     DICTIONARY_COLUMNS,
     DICTIONARY_SHEET_PREFIX,
     EMOTION_FIELDS,
+    PIN_FIELDS,
     INCIDENT_COLUMNS,
     INCIDENTS_SHEET,
     INSIGHT_COLUMNS,
@@ -511,6 +512,8 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
         app_version = APP_VERSIONS[(index // 3) % len(APP_VERSIONS)]
     role = None if index % 23 == 0 else ROLES[(index // 7) % len(ROLES)]
     emotion = _sample_emotion(day, mark, comment, index)
+    # Пины клиента (`J-349`) — явно фиктивные, с ведущими нулями; у части оценок пусто
+    pins = [None, None] if index % 29 == 0 else [f"ТЕСТ-U-{index:07d}", f"ТЕСТ-X-{index:07d}"]
 
     return [
         code,
@@ -531,6 +534,7 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
         app_version,
         role,
         *emotion,
+        *pins,
     ]
 
 
@@ -567,7 +571,7 @@ def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
             sheet.append(row)
 
     for channel, rows in ratings.items():
-        add_sheet(channel, [*RATING_COLUMNS, ROLE_COLUMN, *EMOTION_FIELDS], rows)
+        add_sheet(channel, [*RATING_COLUMNS, ROLE_COLUMN, *EMOTION_FIELDS, *PIN_FIELDS], rows)
     for channel, entries in DICTIONARIES.items():
         add_sheet(DICTIONARY_SHEET_PREFIX + channel, DICTIONARY_COLUMNS, entries)
     add_sheet(
