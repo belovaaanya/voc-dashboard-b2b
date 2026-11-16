@@ -181,13 +181,15 @@
   --font-numbers: "Styrene Numbers", var(--font-sans);
   --font-headings: "Styrene Headings", var(--font-sans);
 
-  --type-display: 300 96px/1 var(--font-numbers);
+  /* Неделя 16–22.11, по обратной связи «числа жирнее»: все роли значений — одно начертание Regular 400 (было Light 300;
+     value и value-lg перевела «Шапка», #171) — уже подключённое начертание Styrene A, без новых */
+  --type-display: 400 96px/1 var(--font-numbers);
   /* Крупное значение карточки канала: до 96 px, пока справа помещается дельта (68 px с зазором); 100cqi — ширина карточки, «4,90» с запасом — 2,03 кегля */
-  --type-display-fit: 300 clamp(56px, calc((100cqi - 68px) / 2.03), 96px)/1 var(--font-numbers);
+  --type-display-fit: 400 clamp(56px, calc((100cqi - 68px) / 2.03), 96px)/1 var(--font-numbers);
   --type-value: 400 48px/1 var(--font-numbers);
   /* J-165: VOC карточки роли — между значением карточки (48) и итогом дайджеста (96) */
   --type-value-lg: 400 72px/1 var(--font-numbers);
-  --type-value-sm: 300 28px/1.1 var(--font-numbers);
+  --type-value-sm: 400 28px/1.1 var(--font-numbers);
   --type-title: 300 14px/1.4 var(--font-headings);
   /* J-168: заголовок страницы в карточке-шапке (VOC ролей) — крупнее заголовка блока */
   --type-page-title: 400 24px/1.3 var(--font-headings);
