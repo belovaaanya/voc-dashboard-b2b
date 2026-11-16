@@ -140,7 +140,9 @@ test('J-70 светлые тона — чистые цвета референс�
   assert.deepEqual(owners, ['site/css/blocks/digest.css'], 'светлые цвета дельт макета — только у плиток ролей');
   assert.match(read('site/css/blocks/digest.css'), /\.role-card \.metric__pair \{\s*--positive-ink: var\(--role-delta-positive\);\s*--negative-ink: var\(--role-delta-negative\);/,
     'только дельта VOC у числа (14 px SemiBold): при низком контрасте текст не мельче');
-  assert.match(value(DARK, '--type-text-bold'), /^600 14px\//, 'дельта VOC — 14 px SemiBold');
+  assert.match(value(DARK, '--type-text-bold'), /^var\(--weight-strong\) 14px\//, 'дельта VOC — 14 px SemiBold');
+  assert.equal(value(DARK, '--weight-strong'), '600');
+  assert.match(read('site/css/blocks/digest.css'), /\.role-card \.metric__pair > \.metric__lead \{\s*font: var\(--type-text-bold\);/, 'дельта VOC — общей ролью');
   assert.equal(value(LIGHT_MODE, '--role-delta-positive'), '#45CE65');
   assert.equal(value(LIGHT_MODE, '--role-delta-negative'), '#F15D8F');
   for (const path of ['site/css/components/indicators.css', 'site/css/blocks/conclusion.css']) {
