@@ -36,6 +36,12 @@
   --tone: var(--color-text-tertiary);
 }
 
+/* «В плане» — бледный зелёный: рамка и свечение — доля тона «хорошо», текст — его полным цветом (AA); «Выше плана» насыщеннее */
+.tone--positive-soft {
+  --tone: color-mix(in srgb, var(--color-positive) var(--tone-soft), transparent);
+  --tone-ink: var(--color-positive-ink);
+}
+
 .tone--orange {
   --tone: var(--color-orange);
 }

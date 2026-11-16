@@ -37,7 +37,7 @@ test('C-04 тон вклада по знаку: неизвестный и нул
 test('C-04 тон по смыслу роста: бейдж плана, низкие оценки, число оценок, доля жалобы', () => {
   const plan = { min: 4.85, max: 4.95 };
   assert.deepEqual([4.9, 4.97, 4.8].map((value) => { const node = badgeNode(value, plan); return [node.textContent, toneOf(node)]; }), [
-    ['В плане', 'tone--quiet'], ['Выше плана', 'tone--positive'], ['Ниже плана', 'tone--negative'],
+    ['В плане', 'tone--positive-soft'], ['Выше плана', 'tone--positive'], ['Ниже плана', 'tone--negative'],
   ]);
   const tone = (value, growth) => toneOf(deltaNode(value, { shape: DELTA_SHAPES.count, growth }));
   assert.deepEqual([tone(11, GROWTH.bad), tone(-6, GROWTH.bad), tone(557, GROWTH.volume), tone(-40, GROWTH.volume), tone(3, GROWTH.good)], [
