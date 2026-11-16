@@ -141,8 +141,8 @@ test('J-52 числа — Styrene A, заголовки — Styrene B из ус�
   assert.match(TOKENS, /--font-numbers: "Styrene Numbers", var\(--font-sans\);/, 'без Styrene — Manrope');
   assert.match(TOKENS, /--font-headings: "Styrene Headings", var\(--font-sans\);/);
   const styrene = [...TOKENS.matchAll(/@font-face\s*\{[^}]*"Styrene [^}]*\}/g)].map(([rule]) => rule);
-  /* J-170: у заголовков два начертания — Light и Regular (заголовок страницы); у чисел тоже — Regular для карточек метрик */
-  assert.equal(styrene.length, 4);
+  /* J-170: у заголовков Light и Regular, J-?: Medium заголовка страницы по редизайну; у чисел — Light и Regular */
+  assert.equal(styrene.length, 5);
   for (const rule of styrene) assert.doesNotMatch(rule, /url\(/, 'только local(): файл шрифта не выкладывается');
   const files = readdirSync(new URL('./', root), { recursive: true }).filter((file) => !file.startsWith('.git') && !file.startsWith('node_modules') && /styrene/i.test(file));
   assert.deepEqual(files, []);
