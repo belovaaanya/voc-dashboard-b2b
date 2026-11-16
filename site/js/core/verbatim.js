@@ -5,7 +5,7 @@ import { OS_ANDROID, OS_IOS, osCode, osName } from './dimensions.js';
 import { createLabels, normalizeLabel } from './labels.js';
 import { CATEGORY_CUT } from './antidrivers.js';
 import { voc } from './metrics.js';
-import { formatNumber } from './format.js';
+import { formatNumber, monthGenitive } from './format.js';
 
 export function validateVerbatim(verbatim) {
   if (!verbatim || typeof verbatim !== 'object' || Array.isArray(verbatim)) {
@@ -374,9 +374,33 @@ export const FEW_COMPLAINTS = 10;
 */
 export const NEGATIVE_EMOTIONS = ['Злость', 'Разочарование', 'Тревога', 'Усталость', 'Растерянность', 'Недоверие'];
 export const POSITIVE_EMOTIONS = ['Удовлетворение'];
-/* Острая жалоба — негативный тон с накалом от 2 из 3 */
+/*
+  Подписи накала — одна константа на дашборд (правка пользователя): 0 — «Нет», 1 — «Слабый», 2 — «Выраженный»,
+  3 — «Острый»; расшифровка — в подсказку. Накалённая жалоба — негативный тон с накалом «Выраженный» или «Острый»
+  (от 2): «острый» — только 3, поэтому доля и сортировка называются «накалённые»
+*/
+export const INTENSITY_LABELS = ['Нет', 'Слабый', 'Выраженный', 'Острый'];
+export const INTENSITY_HINTS = ['накала нет', 'сожаление, сдержанная претензия', 'явная претензия', 'угроза уйти, деньги под угрозой, ругань'];
+export const intensityLabel = (intensity) => INTENSITY_LABELS[intensity] ?? null;
+
+/* Месяц начала разметки эмоций (YYYY-MM) — по самой ранней размеченной оценке среза; разметки нет — null.
+   Месяцы раньше него — «нет разметки», а не накал 0 */
+export function emotionsLabelledSince(rows) {
+  let first = null;
+  for (const row of rows) {
+    if ((row.emotion ?? null) === null || !row.appeal_date) continue;
+    if (first === null || row.appeal_date < first) first = row.appeal_date;
+  }
+  return first === null ? null : first.slice(0, 7);
+}
+
+/* Подпись блока, когда период шапки начинается раньше разметки: «Эмоции размечены с сентября»; иначе — null */
+export function emotionsSinceNote(period, since) {
+  if (!since || !period?.from || period.from.slice(0, 7) >= since) return null;
+  return `Эмоции размечены с ${monthGenitive(since)}`;
+}
 export const SHARP_INTENSITY = 2;
-/* Доля острых — от 5 комментариев с негативным тоном: на меньшем числе доля скачет, показывается число острых */
+/* Доля накалённых — от 5 комментариев с негативным тоном: на меньшем числе доля скачет, показывается их число */
 export const HEAT_MIN_NEGATIVE = 5;
 
 export function emotionTone(emotion) {
@@ -564,7 +588,7 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       previousShare,
       shareDelta: previousShare === null || currentShare === null ? null : currentShare - previousShare,
       lastSeen: latestDate(rows),
-      /* J-348: накал — доля острых жалоб среди размеченных комментариев проблемы */
+      /* J-348: накал — доля накалённых жалоб среди размеченных комментариев проблемы */
       heat: heatOf(rows),
     };
   }).filter(({ feed }) => feed.length);
@@ -675,13 +699,13 @@ function detailRow(row, items, reference) {
 }
 
 /*
-  Признаки отзыва — тегами одной колонки: флаги разметки, надёжные в слепой проверке (сарказм не проверен — поле в
-  данных есть, но не показывается), и «Скрытый негатив» — оценка 4–5 с острой жалобой
-  (негативный тон, накал от 2): клиент поставил высокую оценку, но пишет резко. Фильтр, не метрика
+  Признаки отзыва — тегами одной колонки: флаги разметки, надёжные в слепой проверке, — «Угроза уйти» и «Деньги под
+  угрозой»; сарказм не проверен, «повтор» завышен и пересматривается — поля в данных есть, но не показываются.
+  «Скрытый негатив» — оценка 4–5 с накалённой жалобой (негативный тон, накал от «Выраженного»): клиент поставил
+  высокую оценку, но пишет резко. Фильтр, не метрика
 */
 export const SIGNALS = [
   ['churn_threat', 'Угроза уйти'],
-  ['repeat_issue', 'Повтор'],
   ['money_at_risk', 'Деньги под угрозой'],
 ];
 export const HIDDEN_NEGATIVE = 'Скрытый негатив';
@@ -718,7 +742,7 @@ const VERBATIM_FILTERS = [
   { key: 'appVersion', values: (row) => [row.appVersion] },
   { key: 'rating', values: (row) => [String(row.rating)] },
   { key: 'emotion', values: (row) => [row.emotion] },
-  { key: 'intensity', values: (row) => [row.intensity === null || row.intensity === undefined ? null : String(row.intensity)] },
+  { key: 'intensity', values: (row) => [intensityLabel(row.intensity)] },
   { key: 'signals', values: (row) => row.signals ?? [] },
 ];
 
