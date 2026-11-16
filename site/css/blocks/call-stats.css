@@ -19,7 +19,8 @@
 .call-funnel {
   display: grid;
   grid-template-rows: auto minmax(calc(var(--space-10) * 1.5), 1fr) auto auto;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1fr);
+  /* Ответвление шире ступени: подпись «Недозвон или отказ» в одну строку при отступе от потока */
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr);
   min-width: 0;
   position: relative;
   isolation: isolate;
@@ -58,9 +59,9 @@
   border-image: linear-gradient(180deg, var(--color-border) 0 15%, transparent 30% 55%, var(--color-border) 70%) 1;
 }
 
-/* Ответвление от попыток: пунктирный разделитель — не следующая ступень потока */
+/* Ответвление от попыток — отступом от потока, а не следующей ступенью (без пунктиров по редизайну 16–22.11) */
 .call-funnel__step--branch {
-  border-inline-start-style: dashed;
+  margin-inline-start: var(--space-2);
 }
 
 .call-funnel__label {
