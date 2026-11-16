@@ -388,6 +388,59 @@ export function emotionTone(emotion) {
 export const isSharp = (row) => emotionTone(row.emotion ?? null) === 'negative' && (row.emotion_intensity ?? -1) >= SHARP_INTENSITY;
 
 /*
+  Блок «Эмоции» (J-348): точные эмоции по группам тона, у каждой — всего и по накалу 0–3. База — размеченные
+  комментарии: у оценки без комментария поля эмоции пусты, она не считается. Точная эмоция размечена с меньшей
+  уверенностью, чем тон и накал, — поэтому группы тона идут заголовками, а точная эмоция — строками под ними
+*/
+export const EMOTION_TONES = [
+  { tone: 'negative', label: 'Негатив', emotions: NEGATIVE_EMOTIONS },
+  { tone: 'neutral', label: 'Нейтрально', emotions: ['Пожелание', 'Нет'] },
+  { tone: 'positive', label: 'Позитив', emotions: POSITIVE_EMOTIONS },
+];
+export const EMOTION_INTENSITIES = [0, 1, 2, 3];
+
+const emptyCounts = () => ({ total: 0, byIntensity: EMOTION_INTENSITIES.map(() => 0) });
+function addTo(counts, intensity) {
+  counts.total += 1;
+  if (EMOTION_INTENSITIES.includes(intensity)) counts.byIntensity[intensity] += 1;
+}
+
+export function emotionTable(rows) {
+  const byEmotion = new Map(EMOTION_TONES.flatMap(({ emotions }) => emotions.map((emotion) => [emotion, emptyCounts()])));
+  const byTone = new Map(EMOTION_TONES.map(({ tone }) => [tone, emptyCounts()]));
+  let total = 0;
+  for (const row of rows) {
+    const emotion = row.emotion ?? null;
+    const tone = emotionTone(emotion);
+    if (tone === null) continue;
+    total += 1;
+    const intensity = row.emotion_intensity ?? null;
+    addTo(byTone.get(tone), intensity);
+    if (byEmotion.has(emotion)) addTo(byEmotion.get(emotion), intensity);
+  }
+  return {
+    total,
+    groups: EMOTION_TONES.map(({ tone, label, emotions }) => ({
+      tone, label, ...byTone.get(tone),
+      rows: emotions.map((emotion) => ({ emotion, ...byEmotion.get(emotion) })),
+    })),
+  };
+}
+
+/** Выбор блока «Эмоции»: { tone? | emotion?, intensities? } — тон или эмоция и, если заданы, накал из списка. */
+export function inEmotionPick(row, pick) {
+  const emotion = row.emotion ?? null;
+  if (emotion === null) return false;
+  if (pick.emotion !== undefined && emotion !== pick.emotion) return false;
+  if (pick.tone !== undefined && emotionTone(emotion) !== pick.tone) return false;
+  if (pick.intensities && !pick.intensities.includes(row.emotion_intensity ?? null)) return false;
+  return true;
+}
+
+/** Лента выбора: комментарии клиента оценок, свежие сверху — как лента «Топ проблем». */
+export const emotionFeed = (rows, verbatim, reference = null) => feedOf(rows, validateVerbatim(verbatim), reference);
+
+/*
   Накал строк: база — размеченные комментарии (эмоция не null: у оценки без комментария поля эмоции пусты),
   острые — негативный тон с накалом ≥ 2; средний накал — по комментариям с негативным тоном.
   Ни одного размеченного комментария — null, «нет данных», а не 0
