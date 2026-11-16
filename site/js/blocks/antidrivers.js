@@ -25,7 +25,7 @@ import { chartTooltip, showChartTooltip } from '../components/chart-tooltip.js';
 import { icon } from '../ui/icons.js';
 import { DIMENSIONS, OS_ANDROID, OS_IOS, osName } from '../core/dimensions.js';
 import { element, withOverflowTitle } from '../ui/dom.js';
-import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
+import { bindShortWords, formatBucket, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
 import { focusChip } from '../components/focus-chip.js';
 import { focusedContext } from '../state/focus.js';
 import { withFilter } from '../state/url-state.js';
@@ -36,10 +36,8 @@ import { pagingButtons } from '../components/paging.js';
 import { hScroll, rememberScroll } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
 import { heatCell } from '../components/heat-cell.js';
-import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { statusPanel } from '../components/status-panel.js';
-import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
-import { fitStep } from '../state/group-step.js';
+import { groupStep } from '../state/group-step.js';
 import { dayCount } from '../core/dates.js';
 
 /* J-31: дирекция скрыта. J-128: `ДКО` переехал в «Топ проблем» — у всех разрезов одни режимы «План» и «Урон» */
@@ -62,13 +60,6 @@ const VERSION_OS_OPTIONS = [
 ];
 /* Короткая метка платформы у номера версии, когда в списке обе ОС */
 const OS_TAGS = { iOS: 'iOS', Android: 'And' };
-/* Ручной масштаб — для периода блока, в котором его выбрали; выбранный день его не сбрасывает */
-const heatmapScales = periodScaleMemory();
-function heatmapScale(blockPeriod, viewPeriod) {
-  const recommended = recommendedScale(viewPeriod);
-  return heatmapScales.scaleFor(blockPeriod, recommended === 'quarter' ? 'month' : recommended);
-}
-const SCALE_CHOICES = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
 
 const PAGE_SIZE = 10;
 const pagination = new WeakMap();
@@ -228,25 +219,11 @@ const HIGHLIGHT_OPTIONS = {
 
 const isVersionCut = () => selectedAntidriverDimension === VERSION_CUT.key;
 
-/* J-117: гранулярность — справа в шапке, как у динамики; разрез — в строке под шапкой рядом с режимом подсветки */
-function heatmapScaleTabs(context, scale, rerender) {
-  return scaleTabs({
-    label: 'Гранулярность антидрайверов',
-    options: SCALE_CHOICES,
-    selected: scale,
-    onSelect: (value) => {
-      /* J-?: в группе аналитики шаг общий — выбор пишет его в состояние группы */
-      if (context.setStep) return context.setStep(value);
-      heatmapScales.choose(value, context.period);
-      rerender();
-    },
-  });
-}
-
-function controls(block, context, scale) {
+/* Шаг карты — общий шаг группы аналитики в строке её периода; своего переключателя у карты нет */
+function controls(context) {
+  if (!context.state.focus) return null;
   const wrap = element('span', 'antidriver-controls');
-  if (context.state.focus) wrap.append(focusChip(context));
-  wrap.append(heatmapScaleTabs(context, scale, () => renderAntidrivers(block, context)));
+  wrap.append(focusChip(context));
   return wrap;
 }
 
@@ -448,14 +425,17 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead) 
   return toolbar;
 }
 
-function heatmapHead(columns) {
+/* Квартал — «II кв. 26»: по дате начала квартал не узнать; остальные шаги — дата начала интервала */
+const columnLabel = (column, scale) => (scale === 'quarter' ? formatBucket(column.from, scale) : formatDate(column.from));
+
+function heatmapHead(columns, scale) {
   const head = element('thead');
   const headRow = element('tr');
   /* Колонка подписей без заголовка, как в макете; имя колонки — для screen reader */
   const corner = element('th', 'heatmap__row-title');
   corner.append(element('span', 'visually-hidden', isVersionCut() ? 'Версия' : 'Элемент'));
   headRow.append(corner);
-  for (const column of columns) headRow.append(element('th', 'heatmap__date', formatDate(column.from)));
+  for (const column of columns) headRow.append(element('th', 'heatmap__date', columnLabel(column, scale)));
   head.append(headRow);
   return head;
 }
@@ -538,7 +518,7 @@ function heatmapView(context, shown, rerender, cutTabs, lead) {
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
   const tooltip = chartTooltip({ centered: true });
   const table = element('table', 'heatmap');
-  table.append(heatmapHead(columns), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
+  table.append(heatmapHead(columns, shown.scale), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
   const scroll = heatmapScroll(table, tooltip);
   const frame = element('div', 'heatmap-frame');
   const resizer = titleResizer(view, frame);
@@ -657,13 +637,13 @@ export function renderAntidrivers(block, context) {
   if (selectedVersionOs !== VERSION_OS_BOTH && !found.includes(selectedVersionOs)) selectedVersionOs = VERSION_OS_BOTH;
   const shownOs = selectedVersionOs === VERSION_OS_BOTH ? found : [selectedVersionOs];
   const page = pageFor(block, context, isVersion ? shownOs : null);
-  /* J-?: шаг группы; «Кварталы» карте не подходят — ближайший, месяцы */
-  const scale = context.step ? fitStep(context.step, SCALE_CHOICES.map(({ value }) => value)).step : heatmapScale(context.period, viewContext.period);
+  /* Шаг группы аналитики, «Кварталы» — тоже кварталами, даже при двух-трёх колонках; без группы — автоматический по периоду */
+  const scale = context.step ?? groupStep(null, viewContext.period, context.analyst);
   const versionParameters = isVersion && shownOs.length ? [['ОС версий', shownOs.map(osName).join(', ')]] : [];
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
   const head = (heatmap = null) => block.setHead({
     ...(period ? { period } : {}),
-    controls: controls(block, context, scale),
+    controls: controls(context),
     actions: heatmap ? downloadAction(
       () => exportFileName('Антидрайверы', viewContext),
       () => antidriverSheets(viewContext, heatmap, {
@@ -702,7 +682,7 @@ export function renderAntidrivers(block, context) {
     return { ranked, heatmap: buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key)) };
   };
   const { heatmap } = isVersion ? mergeVersionHeatmaps(shownOs.map(partOf)) : partOf(null);
-  const part = { heatmap, total: heatmap.rows.length, tagged: isVersion && shownOs.length > 1 };
+  const part = { heatmap, scale, total: heatmap.rows.length, tagged: isVersion && shownOs.length > 1 };
   if (part.total === 0) {
     head();
     block.setContent(withCut(noElements(), cutTabs));

@@ -28,7 +28,7 @@ test('J-11 renderer SHOULD use frequency, dimension and timeseries contracts', (
   assert.doesNotMatch(source, /rankAntidrivers|ranking\.delta|comparisonUnavailable/);
   assert.match(source, /buildHeatmap/);
   assert.match(source, /DIMENSIONS/);
-  assert.match(source, /recommendedScale/);
+  assert.match(source, /groupStep\(null, viewContext\.period, context\.analyst\)/);
   assert.doesNotMatch(source, /\.mark\b|toFixed|Intl\.|toLocaleString/);
 });
 
