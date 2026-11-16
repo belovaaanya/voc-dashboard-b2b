@@ -222,12 +222,16 @@ test('segment trend: цвет — направление первой и пос�
   assert.equal(tone(trendNode([4.9, 4.8, 4.7], steps, 'month', { direction: 'down' })), 'tone--negative');
   assert.equal(tone(trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up' })), 'tone--positive');
   assert.equal(tone(trendNode([4.8, 4.9, 4.8], steps, 'month', { direction: 'flat' })), 'tone--neutral');
-  const trend = trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up', level: 4.75 });
-  assert.equal(trend.querySelectorAll('.sparkline__line--glow').length, 1, 'ореол — размытая копия линии');
+  /* Редизайн пользователя: без свечения, пунктира плана и вертикали последней точки; точки 3 × 3 px */
+  const trend = trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up' });
+  assert.equal(trend.querySelector('.sparkline__line--glow'), null, 'без свечения линии');
   assert.ok(trend.querySelector('.sparkline__area'), 'заливка под линией остаётся');
-  assert.ok(trend.querySelector('.sparkline__rule'), 'вертикаль от последней точки');
-  assert.ok(trend.querySelector('.sparkline__level'), 'граница плана внутри шкалы — пунктиром');
-  assert.equal(trendNode([4.7, 4.8, 4.9], steps, 'month', { direction: 'up', level: 4.5 }).querySelector('.sparkline__level'), null, 'вне шкалы — без пунктира');
+  assert.equal(trend.querySelector('.sparkline__rule'), null, 'без вертикали последней точки');
+  assert.equal(trend.querySelector('.sparkline__level'), null, 'без пунктира плана');
+  assert.ok(classes(trend.querySelector('.sparkline-labels')).includes('sparkline-labels--dots-sm'));
+  const sparkCss = (await import('node:fs')).readFileSync(new URL('../site/css/components/sparkline.css', import.meta.url), 'utf8');
+  assert.match(sparkCss, /\.sparkline-labels--dots-sm \.sparkline__marker \{\s*width: var\(--sparkline-dot-sm\);\s*height: var\(--sparkline-dot-sm\);/);
+  assert.match((await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8'), /--sparkline-dot-sm:\s*3px;/);
 });
 
 test('segment trend: цвет — только направление, не статус плана; мало оценок — серый', async () => {

@@ -118,8 +118,9 @@ const TREND_STEP = { month: 'по месяцам', quarter: 'по квартал
  * Подписи — только у крайних точек: VOC над точкой, шаг под линией («сен … ноя»); средняя точка без подписи —
  * три подписи в остаток строки не помещаются. В узкой карточке подписи гаснут (metrics.css). Все шаги и значения —
  * в подсказке и доступном имени. Шаг без оценок — разрыв; меньше двух точек с оценками — тренда нет.
+ * Редизайн пользователя: без свечения линии, пунктира плана и вертикали последней точки; точки 3 × 3 px (`dots: 'sm'`).
  */
-export function trendNode(values, steps, step, { direction = null, tone = null, level = null, domain = null } = {}) {
+export function trendNode(values, steps, step, { direction = null, tone = null, domain = null } = {}) {
   if (values.filter((value) => value !== null).length < 2) return null;
   const trend = element('span', 'metric__trend');
   const caption = `VOC ${TREND_STEP[step] ?? ''}: ${steps.map(({ label }, index) => `${label} ${values[index] === null ? 'нет оценок' : formatVoc(values[index])}`).join(', ')}`;
@@ -130,7 +131,7 @@ export function trendNode(values, steps, step, { direction = null, tone = null, 
   /* Цвет — `trendTone`: направление, мало оценок — серый; без `tone` — направление */
   /* Общая шкала сегментов (`domain`): точки за её краем прижаты к краю, подписи — настоящие значения */
   trend.append(sparkline(clampToDomain(values, domain), {
-    tone: tone ?? GROWTH.good[direction] ?? 'neutral', wide: true, fill: true, halo: true, endRule: true, level,
+    tone: tone ?? GROWTH.good[direction] ?? 'neutral', wide: true, fill: true, dots: 'sm',
     ...(domain ? { domain } : {}),
     label: (_value, index) => (end(index) ? formatVoc(values[index]) : null),
     axis: steps.map(({ label }, index) => (end(index) ? label : '')),
