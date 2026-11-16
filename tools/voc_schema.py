@@ -138,6 +138,13 @@ INCIDENT_ALIASES = {
     "brief_name": "канал", "brief_description": "описание", "real_beginning": "дата начала",
     "real_end": "дата конца", "процент_влияния": "эффект",
 }
+# Аудитория и опрос (неделя 16–22.11) — источник воронки «Конверсия опроса»: канал × сегмент × месяц.
+# Лист необязателен; колонки читаются по имени, «сработал триггер» — резерв, в расчётах пока не участвует.
+AUDIENCE_SHEET = "audience"
+AUDIENCE_COLUMNS = ["канал", "сегмент", "месяц", "mau", "получили опрос"]
+AUDIENCE_OPTIONAL_COLUMNS = ["сработал триггер"]
+# Сегмент «весь канал»: пустая ячейка или одно из слов
+AUDIENCE_ALL_SEGMENTS = frozenset({"все", "все сегменты", "весь канал"})
 # Аварии каналов АМ на дашборде не показываются. Обе раскладки: буквы выглядят одинаково.
 HIDDEN_INCIDENT_CHANNEL = re.compile(r"\s*[АA][МM]")
 
@@ -267,6 +274,18 @@ class IncidentRow:
     ended_at: datetime | None = None
 
 
+@dataclass(frozen=True)
+class AudienceRow:
+    """Строка листа audience: `segment` None — весь канал; `month` — «ГГГГ-ММ» или None, если не читается."""
+    row: int
+    channel: str
+    segment: str | None
+    month: str | None
+    mau: object
+    surveyed: object
+    triggered: object = None
+
+
 @dataclass
 class Extract:
     ratings: list[Rating]
@@ -280,6 +299,7 @@ class Extract:
     resolved_conflicts: int = 0
     # Позиции листов-фрагментов, у которых более новые заменили все заполненные оценки.
     dropped_fragments: list[int] = field(default_factory=list)
+    audience: list[AudienceRow] = field(default_factory=list)
 
     @property
     def channels(self) -> list[str]:
@@ -291,7 +311,7 @@ class Extract:
 
 
 def is_rating_sheet(name: str) -> bool:
-    return name not in (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, DICTIONARY_SHEET) \
+    return name not in (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, AUDIENCE_SHEET, DICTIONARY_SHEET) \
         and not name.startswith(DICTIONARY_SHEET_PREFIX)
 
 
@@ -377,6 +397,36 @@ def as_segment(value: object) -> str | None:
         return NO_SEGMENT
     text = as_text(value)
     return SEGMENT_ALIASES.get(text.casefold(), text) if text else None
+
+
+def as_month(value: object) -> str | None:
+    """Месяц листа audience: дата любого дня месяца, «ГГГГ-ММ» или «ММ.ГГГГ» → «ГГГГ-ММ»."""
+    day = as_date(value)
+    if day is not None:
+        return f"{day:%Y-%m}"
+    text = as_text(value)
+    if text is None:
+        return None
+    for pattern in ("%Y-%m", "%m.%Y"):
+        try:
+            return f"{datetime.strptime(text, pattern):%Y-%m}"
+        except ValueError:
+            pass
+    return None
+
+
+def audience_count(value: object) -> int | None:
+    """Целое не меньше нуля; 1234.0 из Excel — тоже целое. Пусто или иное — None."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, str):
+        # Разделители тысяч: пробел, неразрывный и узкий неразрывный; «1234.0» / «1234,0» из CSV — тоже целое
+        text = re.sub(r"[ \u00a0\u202f]", "", value.strip())
+        match = re.fullmatch(r"([0-9]+)(?:[.,]0+)?", text)
+        return int(match.group(1)) if match else None
+    if isinstance(value, (int, float)) and float(value).is_integer() and value >= 0:
+        return int(value)
+    return None
 
 
 def as_role(value: object) -> str | None:
@@ -565,7 +615,7 @@ def read_extract(workbook, *, local=False) -> Extract:
     plan: list[PlanRow] = []
     labels: list[LabelRow] = []
     insights: list[InsightRow] = []
-    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: []}
+    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: []}
 
     dropped, overlap = _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events)
     if not ratings:
@@ -573,13 +623,13 @@ def read_extract(workbook, *, local=False) -> Extract:
     extract = Extract(ratings, dictionaries, plan, labels, insights,
                       import_warnings=["import-fragments-overlap"] if overlap else [],
                       rollouts=events[ROLLOUTS_SHEET], incidents=events[INCIDENTS_SHEET],
-                      dropped_fragments=dropped)
+                      dropped_fragments=dropped, audience=events[AUDIENCE_SHEET])
     return prepare_import(extract, local=local)
 
 
 def read_service_sheets(workbook) -> None:
     """Только формат листов: связи с оценками проверит сборка, когда оценки появятся."""
-    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: []}
+    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: []}
     _read_workbook(workbook, [], {}, [], [], [], events)
 
 
@@ -648,7 +698,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if len(plan) != len(extract.plan):
         notices.append("import-unused-plan")
     return Extract(ratings, extract.dictionaries, plan, extract.labels, extract.insights, notices,
-                   extract.rollouts, extract.incidents, resolved, extract.dropped_fragments)
+                   extract.rollouts, extract.incidents, resolved, extract.dropped_fragments, extract.audience)
 
 
 def _replace_older(fragments: list[tuple[int, list[Rating]]], rows: list[Rating]) -> bool:
@@ -687,6 +737,8 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
             events[name].extend(RolloutRow(number, *cells) for number, cells in _read_events(sheet, ROLLOUT_OPTIONAL_COLUMNS))
         elif name == INCIDENTS_SHEET:
             events[name].extend(_read_incidents(sheet, header))
+        elif name == AUDIENCE_SHEET:
+            events[name].extend(_read_audience(sheet, header))
         elif name == DICTIONARY_SHEET or name.startswith(DICTIONARY_SHEET_PREFIX):
             _read_dictionary_sheet(sheet, header, dictionaries, shared)
         else:
@@ -924,6 +976,48 @@ def _read_events(sheet, optional_columns):
         extra = tuple(as_text(row[positions[key]]) if key in positions and positions[key] < len(row) else None
                       for key in optional_columns)
         yield number, (channel, as_date(cells[1]), cells[2], as_text(cells[3]), *extra)
+
+
+def _read_audience(sheet, header):
+    """Аудитория и опрос: колонки по имени, в любом порядке; значения проверяет check_data (audience-rows)."""
+    positions = {}
+    for index, written in enumerate(header):
+        key = written.casefold() if written else None
+        if key not in AUDIENCE_COLUMNS and key not in AUDIENCE_OPTIONAL_COLUMNS:
+            continue
+        if key in positions:
+            raise SchemaError(f"лист «{AUDIENCE_SHEET}»: повтор колонки '{written}'")
+        positions[key] = index
+    missing = [name for name in AUDIENCE_COLUMNS if name not in positions]
+    if missing:
+        raise SchemaError(f"лист «{AUDIENCE_SHEET}»: нет обязательных колонок {missing}")
+
+    def cell(row, name):
+        index = positions.get(name)
+        return row[index] if index is not None and index < len(row) else None
+
+    for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+        if row is None or all(cell_value is None or as_text(cell_value) is None for cell_value in row):
+            continue
+        raw_segment = cell(row, "сегмент")
+        segment_text = as_text(raw_segment)
+        # Заглушка («н/д», «—») — не «весь канал»: это «Без сегмента», его отклонит audience-rows
+        if is_placeholder(raw_segment):
+            segment = NO_SEGMENT
+        elif segment_text is None or segment_text.casefold() in AUDIENCE_ALL_SEGMENTS:
+            segment = None
+        else:
+            segment = as_segment(segment_text)
+        raw_month = cell(row, "месяц")
+        yield AudienceRow(
+            row=number,
+            channel=as_channel(cell(row, "канал")),
+            segment=segment,
+            month=as_month(raw_month),
+            mau=cell(row, "mau"),
+            surveyed=cell(row, "получили опрос"),
+            triggered=cell(row, "сработал триггер"),
+        )
 
 
 def _read_incidents(sheet, header):

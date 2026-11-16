@@ -29,7 +29,7 @@ from pathlib import Path
 
 from voc_schema import (
     DEVICE_OS, INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, NO_SEGMENT, SEGMENTS, Extract, SchemaError,
-    incident_effect, incident_problems, load, rollout_users,
+    audience_count, incident_effect, incident_problems, load, rollout_users,
 )
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
@@ -284,6 +284,34 @@ def event_problems(sheet: str, rows, extract: Extract, value_of, value_name: str
 def check_rollout_rows(extract: Extract) -> list[str]:
     """Раскатка требует дату и допустимый канал; неизвестное число пинов разрешено (J-22)."""
     return event_problems("rollouts", extract.rollouts, extract, rollout_users, "users", "целое больше нуля или пусто", allow_empty=True)
+
+
+def check_audience_rows(extract: Extract) -> list[str]:
+    """Аудитория и опрос: канал из оценок, сегмент ММБ / СБ / КИБ или весь канал, читаемый месяц, целые счётчики.
+
+    Ошибка — строка с понятной причиной; одна пара «канал, сегмент, месяц» — одна строка листа.
+    """
+    problems = []
+    seen: dict[tuple, int] = {}
+    for row in extract.audience:
+        where = f"audience:{row.row}"
+        if not row.channel or row.channel not in extract.channels:
+            problems.append(f"{where}: канал аудитории «{row.channel}» — нужен канал из оценок")
+        if row.segment is not None and row.segment not in SEGMENTS:
+            problems.append(f"{where}: сегмент аудитории «{row.segment}» — нужен ММБ, СБ, КИБ или пусто")
+        if row.month is None:
+            problems.append(f"{where}: нечитаемый месяц аудитории")
+        counts = {"mau": row.mau, "получили опрос": row.surveyed, "сработал триггер": row.triggered}
+        for name, raw in counts.items():
+            if raw is not None and str(raw).strip() and audience_count(raw) is None:
+                problems.append(f"{where}: счётчик аудитории «{name}» = {raw!r}, ожидалось целое не меньше нуля или пусто")
+        if audience_count(row.mau) is None and audience_count(row.surveyed) is None:
+            problems.append(f"{where}: пустая строка аудитории — нет ни mau, ни «получили опрос»")
+        key = (row.channel, row.segment, row.month)
+        if row.month is not None and key in seen:
+            problems.append(f"{where}: повтор строки аудитории — канал, сегмент и месяц уже есть в строке {seen[key]}")
+        seen.setdefault(key, row.row)
+    return problems
 
 
 def check_incident_rows(extract: Extract) -> list[str]:
@@ -765,6 +793,7 @@ EXTRACT_CHECKS = [
     ("device-os", check_device_os),
     ("rollout-rows", check_rollout_rows),
     ("incident-rows", check_incident_rows),
+    ("audience-rows", check_audience_rows),
 ]
 
 SAMPLE_CHECKS = [
@@ -805,6 +834,7 @@ SAFE_HINTS = {
     "device-os": "device_os должен быть пустым, and / Android или ios / iOS.",
     "rollout-rows": "Проверьте в rollouts канал и дату; заполненные пины должны быть целым положительным числом.",
     "incident-rows": "Проверьте в incidents даты начала и конца (конец не раньше начала) и эффект: доля 0–1 или проценты до 100.",
+    "audience-rows": "Проверьте в audience канал, сегмент (ММБ, СБ, КИБ или пусто), месяц и целые mau и «получили опрос».",
 }
 
 

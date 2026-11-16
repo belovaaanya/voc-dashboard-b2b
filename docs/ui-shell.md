@@ -339,6 +339,7 @@ anchoring (WebKit — окно приложения, Safari) укоротивш�
 | `periodControl` | только у блоков со своим периодом: `{ manifestPeriod, local, onChange, onReset }` для слота `period` шапки |
 | `verbatim` | `{ status, data, error }`: состояние lazy-источника клиентских текстов |
 | `requestVerbatim` | `() => Promise`: запустить единственную загрузку `verbatim` и перерисовать текстовые блоки |
+| `audience` | строки листа «Аудитория и опрос» (`reference.audience`, [data-model §3.6](data-model.md#36-лист-audience-аудитория-и-опрос)): `{ channel, segment, month, mau, surveyed, triggered }`, `segment: null` — весь канал; без фильтров среза; нет листа — `[]` |
 | `channelRows` | оценки канала за всю историю до фильтров шапки и правила кэшбека: дайджест показывает VOC и с поправкой, и без; страница ролей сужает их сама только по сегменту и ОС (`J-174`) |
 | `previewPeriod` | только у блоков общего периода аналитики: `(range) => void` — показать выбираемый на таймлайне период в шапке группы без записи в URL (`J-40`) |
 
