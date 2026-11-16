@@ -87,6 +87,11 @@ EMOTION_FLAGS = ("churn_threat", "repeat_issue", "money_at_risk", "sarcasm")
 EMOTION_FIELDS = ("emotion", "emotion_intensity", *EMOTION_FLAGS, "emotion_quote")
 EMOTION_INTENSITY = range(0, 4)
 COLUMN_NAMES.update({name: name for name in EMOTION_FIELDS})
+# Пины клиента (ПД-175, неделя 16–22.11): U-pin — legalclientid, X-pin — legclientauthorizedpersonid. Персональные
+# данные: только в lazy verbatim для таблицы и её Excel — не в ratings, URL, ссылке среза, данных для LLM и логах.
+# Копии с суффиксом расширенной выгрузки (legalclientid_3, …) не читаются, как vocid_2.
+PIN_FIELDS = ("legalclientid", "legclientauthorizedpersonid")
+COLUMN_NAMES.update({name: name for name in PIN_FIELDS})
 QUOTE_AT = ANNOTATION_FIELDS.index("quote")
 CHANNEL_ALIASES = {
     "ЮЛ: Мобильное приложение (АБМ)": "АБМ", "ЮЛ: Интернет-банк": "НИБ",
@@ -219,6 +224,9 @@ class Rating:
     emotion_unknown: bool = False
     # Разметка эмоции расходится в строках одного VOC_CCODE — ошибка импорта (emotion-conflict)
     emotion_conflict: bool = False
+    # Пины клиента строкой, ведущие нули сохраняются; None — нет значения
+    legalclientid: str | None = None
+    legclientauthorizedpersonid: str | None = None
 
     @property
     def annotation(self) -> tuple[str | None, ...]:
@@ -451,6 +459,17 @@ def emotion_values(cells: dict, client_comment: str | None) -> dict:
     if not (client_comment and client_comment.strip()):
         values = empty
     return {**values, "emotion_invalid": invalid, "emotion_unknown": unknown}
+
+
+def as_pin(value: object) -> str | None:
+    """Пин клиента — строка как есть: «00123» остаётся «00123». Число из Excel — без «.0»."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, int):
+        return str(value)
+    return as_text(value)
 
 
 def as_role(value: object) -> str | None:
@@ -885,6 +904,7 @@ def _read_ratings(sheet, positions):
             dko_category=_dko_category(cells),
             **{name: as_text(cells.get(name)) for name in MARKUP_COLUMNS},
             **emotion_values(cells, as_text(cells["CLIENT_COMMENT"])),
+            **{name: as_pin(cells.get(name)) for name in PIN_FIELDS},
         )
 
 

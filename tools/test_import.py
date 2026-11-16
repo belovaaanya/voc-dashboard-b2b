@@ -371,6 +371,32 @@ class ImportTest(unittest.TestCase):
         for raw, expected in (("1,0", True), ("1.00", True), ("0,0", False), (" Да ", True), ("2", None)):
             with self.subTest(raw=raw):
                 self.assertEqual(vs.as_flag(raw)[0], expected)
+    def test_client_pins_go_only_to_verbatim_as_strings(self):
+        """ПД-175: U-pin и X-pin — строкой с ведущими нулями, только в lazy verbatim; копии с суффиксом не читаются."""
+        headers = HEADERS + ["LegalClientId", "legclientauthorizedpersonid", "legalclientid_3", "legclientauthorizedpersonid_4"]
+        extract = self.workbook(headers, VALUES + ["000123", 4567.0, "ДРУГОЙ-U", "ДРУГОЙ-X"])
+        rating = extract.ratings[0]
+        self.assertEqual((rating.legalclientid, rating.legclientauthorizedpersonid), ("000123", "4567"))
+        item = converter.build_verbatim(extract)["items"]["VOC-1"]
+        self.assertEqual((item["legalclientid"], item["legclientauthorizedpersonid"]), ("000123", "4567"))
+        fact = converter.build_ratings(extract)[0]
+        for name in vs.PIN_FIELDS:
+            self.assertNotIn(name, fact, "пины не в строке среза: она уходит в ссылку и расчёты")
+        for code, check in cd.EXTRACT_CHECKS:
+            self.assertEqual(check(extract), [], code)
+        without = self.workbook().ratings[0]
+        self.assertEqual((without.legalclientid, without.legclientauthorizedpersonid), (None, None), "positive control: без колонок — пусто")
+
+    def test_client_pins_never_reach_url_state_or_llm_payload(self):
+        """Пины — только в таблице и Excel: состояние URL и данные для LLM их не знают (решение пользователя, ПД-175)."""
+        root = Path(__file__).resolve().parents[1]
+        sys.path.insert(0, str(root / "tools"))
+        import local_server
+        allowed = {field for fields in local_server.ITEM_FIELDS.values() for field in fields} | local_server.PAYLOAD_KEYS
+        for name in vs.PIN_FIELDS:
+            self.assertNotIn(name, allowed, "сервер вывода не пропускает пины в LLM")
+            for source in ("site/js/state/url-state.js", "site/js/core/conclusion-payload.js", "site/js/shell/side-nav.js"):
+                self.assertNotIn(name, (root / source).read_text(encoding="utf-8"), source)
 
     def test_optional_calendar_event_columns_are_read_by_name(self):
         self.workbook()

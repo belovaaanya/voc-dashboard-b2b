@@ -26,7 +26,7 @@ from pathlib import Path
 
 from voc_schema import (
     ANNOTATION_FIELDS,
-    EMOTION_FIELDS, INSIGHTS_SHEET, MARKS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
+    EMOTION_FIELDS, INSIGHTS_SHEET, MARKS, PIN_FIELDS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
     incident_effect, incident_problems, load, rollout_users,
 )
 
@@ -180,6 +180,8 @@ def build_verbatim(extract: Extract) -> dict:
                 **({"quotes": quotes} if (quotes := quotes_of(rating)) else {}),
                 # Цитата эмоции — текст клиента, поэтому в lazy-файле, а не в строке среза
                 **({"emotion_quote": rating.emotion_quote} if rating.emotion_quote else {}),
+                # Пины клиента (ПД-175) — только здесь: таблица «Прямая речь» и её Excel; в ratings их нет
+                **{name: getattr(rating, name) for name in PIN_FIELDS if getattr(rating, name)},
             }
     return {"items": items}
 
