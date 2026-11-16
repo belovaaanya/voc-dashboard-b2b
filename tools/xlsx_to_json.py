@@ -254,7 +254,8 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
     # если период шире; канала без разметки в словаре нет
     labelled_from: dict[str, str] = {}
     for rating in extract.ratings:
-        if rating.emotion is not None and rating.appeal_date is not None:
+        # Те же оценки, что попадут в ratings (с баллом); разметкой считается класс или накал
+        if (rating.emotion is not None or rating.emotion_intensity is not None) and rating.appeal_date is not None and rating.mark is not None:
             month = rating.appeal_date.strftime("%Y-%m")
             if month < labelled_from.get(rating.channel, "9999-99"):
                 labelled_from[rating.channel] = month
