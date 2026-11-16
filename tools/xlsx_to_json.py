@@ -187,7 +187,7 @@ def build_verbatim(extract: Extract) -> dict:
                 **({"quotes": quotes} if (quotes := quotes_of(rating)) else {}),
                 # Цитата эмоции — текст клиента, поэтому в lazy-файле, а не в строке среза
                 **({"emotion_quote": rating.emotion_quote} if rating.emotion_quote else {}),
-                # Пины клиента (ПД-175) — только здесь: таблица «Прямая речь» и её Excel; в ratings их нет
+                # Пины клиента (J-?) — только здесь: таблица «Прямая речь» и её Excel; в ratings их нет
                 **{name: getattr(rating, name) for name in PIN_FIELDS if getattr(rating, name)},
             }
     return {"items": items}

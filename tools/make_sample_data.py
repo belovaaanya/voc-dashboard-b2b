@@ -512,7 +512,7 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
         app_version = APP_VERSIONS[(index // 3) % len(APP_VERSIONS)]
     role = None if index % 23 == 0 else ROLES[(index // 7) % len(ROLES)]
     emotion = _sample_emotion(day, mark, comment, index)
-    # Пины клиента (ПД-175) — явно фиктивные, с ведущими нулями; у части оценок пусто
+    # Пины клиента (J-?) — явно фиктивные, с ведущими нулями; у части оценок пусто
     pins = [None, None] if index % 29 == 0 else [f"ТЕСТ-U-{index:07d}", f"ТЕСТ-X-{index:07d}"]
 
     return [

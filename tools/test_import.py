@@ -372,7 +372,7 @@ class ImportTest(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(vs.as_flag(raw)[0], expected)
     def test_client_pins_go_only_to_verbatim_as_strings(self):
-        """ПД-175: U-pin и X-pin — строкой с ведущими нулями, только в lazy verbatim; копии с суффиксом не читаются."""
+        """J-?: U-pin и X-pin — строкой с ведущими нулями, только в lazy verbatim; копии с суффиксом не читаются."""
         headers = HEADERS + ["LegalClientId", "legclientauthorizedpersonid", "legalclientid_3", "legclientauthorizedpersonid_4"]
         extract = self.workbook(headers, VALUES + ["000123", 4567.0, "ДРУГОЙ-U", "ДРУГОЙ-X"])
         rating = extract.ratings[0]
@@ -400,7 +400,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual((vs.as_pin("4567.0"), vs.as_pin("0045.00"), vs.as_pin("4567.5")), ("4567", "0045", "4567.5"))
 
     def test_client_pins_never_reach_url_state_or_llm_payload(self):
-        """Пины — только в таблице и Excel: состояние URL и данные для LLM их не знают (решение пользователя, ПД-175)."""
+        """Пины — только в таблице и Excel: состояние URL и данные для LLM их не знают (решение пользователя, J-?)."""
         root = Path(__file__).resolve().parents[1]
         sys.path.insert(0, str(root / "tools"))
         import local_server
