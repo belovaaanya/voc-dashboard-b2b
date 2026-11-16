@@ -218,7 +218,7 @@ function figmaCellOffences(css, tokens, source) {
     [/\.heatmap-cell--good\.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--heatmap-good-hot-fill\)/.test(css), 'hot green'],
     [/\.antidriver-heatmap \.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*color:\s*var\(--color-on-accent\)[^}]*font:\s*var\(--type-heatmap-hot\)/.test(css), 'hot text'],
     [(tokens.match(/--heatmap-cell-surface:/g) ?? []).length === 2, 'surface in both themes'],
-    [/const HOT_LEVEL = 0\.5;/.test(source) && /highlight\.strength >= HOT_LEVEL \? 'antidriver-cell--hot'/.test(source), 'threshold'],
+    [/const HOT_LEVEL = 0\.5;/.test(source) && /hotBad = highlight\.tone === 'bad'[^;]*highlight\.strength >= HOT_LEVEL;/.test(source) && /hotGood = highlight\.tone === 'good'[^;]*selectedDay\(context, column\);/.test(source), 'threshold'],
     [!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css.slice(css.indexOf('Ячейки карты по макету'))), 'raw colours in block'],
   ].filter(([ok]) => !ok).map(([, name]) => name);
 }

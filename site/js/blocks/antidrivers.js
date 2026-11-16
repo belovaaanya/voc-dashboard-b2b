@@ -333,6 +333,14 @@ function togglePick(context, pick, node) {
 */
 const HOT_LEVEL = 0.5;
 
+/* Выбранный день карты: колонка выбранной ячейки (J-128) или день, выбранный на графике (focus) */
+function selectedDay(context, column) {
+  const driver = normalizeDriver(context.state.driver);
+  if (driver?.from) return driver.from === column.from && driver.to === column.to;
+  const { focus } = context.state;
+  return Boolean(focus && column.from <= focus && focus <= column.to);
+}
+
 function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, view) {
   const label = rowLabel(context, row.key);
   const interval = formatInterval(column);
@@ -341,8 +349,13 @@ function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, vi
   /* Интервал без оценок — общий прочерк «нет значения» (emptyValue); имя ячейки для screen reader — у кнопки */
   const value = element('span', 'heatmap-cell__value', cell.voc === null ? null : facts.value);
   if (cell.voc === null) value.append(emptyValue());
-  /* Горячая ячейка (от HOT_LEVEL силы) — в светлой теме насыщенная заливка от центра и белое число, по макету (antidrivers.css) */
-  const hot = (highlight.tone === 'bad' || highlight.tone === 'good') && !highlight.muted && highlight.strength >= HOT_LEVEL ? 'antidriver-cell--hot' : null;
+  /*
+    Горячая ячейка — в светлой теме насыщенная заливка от центра и белое число, по макету (antidrivers.css).
+    Красная — от HOT_LEVEL силы; зелёная — только в выбранном дне: в макете салатовые обе стоят в выбранной колонке
+  */
+  const hotBad = highlight.tone === 'bad' && !highlight.muted && highlight.strength >= HOT_LEVEL;
+  const hotGood = highlight.tone === 'good' && !highlight.muted && selectedDay(context, column);
+  const hot = hotBad || hotGood ? 'antidriver-cell--hot' : null;
   const node = heatCell({ clickable: true, tone, muted: highlight.muted, strength: highlight.tone ? highlight.strength : null, className: hot, content: value });
   const pick = pickOf(row.key, column);
   const picked = samePick(context.state.driver, pick);
