@@ -77,7 +77,7 @@ const COLUMNS = [
   { key: 'expertise', label: 'Экспертиза УИУКО', full: 'Разбор обращения сотрудником банка, не слова клиента', text: (row) => row.expertise ?? NONE },
   { key: 'segment', label: 'Сегмент', filter: 'segment', text: (row) => row.segment ?? NONE },
   { key: 'role', label: 'Роль', filter: 'role', text: (row) => row.role ?? NONE },
-  /* ПД-175: пины клиента — `private`: в таблице и её Excel, но не в копировании отзыва с контекстом */
+  /* Пины клиента — `private`: в таблице и её Excel, но не в копировании отзыва с контекстом */
   { key: 'uPin', label: 'U-pin', full: 'идентификатор клиента — юрлица; из выгрузки', private: true, text: (row) => row.uPin ?? NONE },
   { key: 'xPin', label: 'X-pin', full: 'идентификатор уполномоченного лица клиента; из выгрузки', private: true, text: (row) => row.xPin ?? NONE },
   { key: 'cps', label: 'Дирекция', filter: 'cps', text: (row) => joined(row.cps) },
@@ -382,7 +382,7 @@ export function renderVerbatimTable(block, context) {
       paint();
     },
   });
-  /* ПД-175: Excel таблицы — все найденные строки (фильтры колонок, поиск, сортировка), видимые колонки */
+  /* Excel таблицы — все найденные строки (фильтры колонок, поиск, сортировка), видимые колонки */
   const found = () => sortVerbatimRows(searchVerbatimRows(filterVerbatimRows(allRows, tableFilters), tableQuery, context.label), sortState.current, columns);
   block.setHead({
     controls: [...chips(), search],

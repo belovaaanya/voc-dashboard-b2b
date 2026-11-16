@@ -1,4 +1,4 @@
-/* ПД-175: U-pin и X-pin — только в таблице детализации и её Excel; не в копировании отзыва и не в подсказках */
+/* U-pin и X-pin — только в таблице детализации и её Excel; не в копировании отзыва и не в подсказках */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDocument } from './fake-dom.js';
