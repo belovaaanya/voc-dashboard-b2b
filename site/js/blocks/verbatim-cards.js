@@ -246,14 +246,15 @@ function segmentCode(code, label) {
 const CHANNEL_WITH_OS = 'АБМ';
 const SCALE_TABS = [{ value: 'week', label: 'Недели' }, { value: 'month', label: 'Месяцы' }];
 /*
-  J-?: шаг — общий шаг группы аналитики; дни и кварталы таблице не подходят — она берёт ближайший и пишет почему
-  в подписи динамики («по неделям: дни для таблицы слишком мелкие»)
+  J-?: шаг — общий шаг группы аналитики; дни и кварталы таблице не подходят — она берёт ближайший; выбранный вручную
+  шаг подписывает в динамике («по неделям: дни для таблицы слишком мелкие»), автоматический заменяет молча
 */
 const STEP_FIT_REASON = { day: 'дни для таблицы слишком мелкие', quarter: 'кварталы для таблицы слишком крупные' };
 const groupStepFit = { from: null };
-function takeGroupStep(step) {
+function takeGroupStep(step, auto) {
   if (!step) return;
-  const fit = fitStep(step, SCALE_TABS.map(({ value }) => value));
+  /* Автоматический шаг заменяется молча: подпись замены — только у выбранного вручную */
+  const fit = fitStep(step, SCALE_TABS.map(({ value }) => value), { auto });
   selectedScale = fit.step;
   groupStepFit.from = fit.fitted ? step : null;
 }
@@ -1010,7 +1011,7 @@ export function renderVerbatimCards(block, context) {
   const restoreScroll = rememberScroll(block.element, '.problem-table-scroll');
   const state = viewState(block, context);
   block.setHead();
-  takeGroupStep(context.step);
+  takeGroupStep(context.step, context.stepIsAuto);
   const driver = normalizeDriver(context.state.driver);
   /* J-49: выбранный на графике день блок не сужает — только период группы. J-128: выбор антидрайвера — сужает */
   const current = driverRows(context.slice, driver, context.reference);

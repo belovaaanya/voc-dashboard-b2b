@@ -2,7 +2,9 @@
   J-?: один шаг на всю группу аналитики — график, антидрайверы и «Топ проблем» (было три переключателя, стал один).
   Шаг живёт в URL (`step`), переключатель — в строке общего периода группы. Без выбора шаг — автоматический по длине
   периода группы; ручной помнится для своего периода (J-181): смена периода группы снимает `step`.
-  Блок, которому шаг не подходит, берёт ближайший подходящий (`fitStep`) и пишет об этом прямо (`stepNote`)
+  Блок, которому шаг не подходит, берёт ближайший подходящий (`fitStep`). Пишет об этом (`stepNote`) только при шаге,
+  выбранном вручную: автоматический шаг каждый блок подбирает себе молча, иначе подпись замены висела бы в состоянии
+  по умолчанию. Переключатель в автоматическом режиме показывает шаг графика
 */
 
 import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
@@ -26,16 +28,19 @@ export function groupStep(requested, period, analyst) {
   return fitStep(step, allowed).step;
 }
 
+/** Шаг группы выбран не вручную: в URL его нет (или он неизвестен). */
+export const isAutoStep = (requested) => !isStep(requested);
+
 /**
  * Ближайший подходящий блоку шаг: при равном расстоянии — крупнее (мелкий шаг блоку обычно и не подходит).
- * `fitted` — шаг пришлось заменить: блок пишет об этом через `stepNote`.
+ * `fitted` — ручной шаг пришлось заменить: блок пишет об этом через `stepNote`. При `auto` замена молчаливая.
  */
-export function fitStep(step, allowed) {
+export function fitStep(step, allowed, { auto = false } = {}) {
   if (allowed.includes(step)) return { step, fitted: false };
   const at = STEPS.indexOf(step);
   const [nearest] = [...allowed].sort((left, right) =>
     Math.abs(STEPS.indexOf(left) - at) - Math.abs(STEPS.indexOf(right) - at) || STEPS.indexOf(right) - STEPS.indexOf(left));
-  return { step: nearest, fitted: true };
+  return { step: nearest, fitted: !auto };
 }
 
 /** Подпись шага блока: «по неделям», с заменой — «по неделям: дни для таблицы слишком мелкие». */

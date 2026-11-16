@@ -658,7 +658,7 @@ export function renderAntidrivers(block, context) {
   const shownOs = selectedVersionOs === VERSION_OS_BOTH ? found : [selectedVersionOs];
   const page = pageFor(block, context, isVersion ? shownOs : null);
   /* J-?: шаг группы; «Кварталы» карте не подходят — ближайший, месяцы */
-  const scale = context.step ? fitStep(context.step, SCALE_CHOICES.map(({ value }) => value)).step : heatmapScale(context.period, viewContext.period);
+  const scale = context.step ? fitStep(context.step, SCALE_CHOICES.map(({ value }) => value), { auto: context.stepIsAuto }).step : heatmapScale(context.period, viewContext.period);
   const versionParameters = isVersion && shownOs.length ? [['ОС версий', shownOs.map(osName).join(', ')]] : [];
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
   const head = (heatmap = null) => block.setHead({
