@@ -178,8 +178,8 @@
   | 96 | `display`, `display-fit` | −0,083em (−8 px при 96, по макету) |
   | 72 | `value-lg` | −0,056em |
   | 48 | `value` | −0,042em |
-  | 28 | `value-sm` | −0,02em |
-  | 24 | `page-title` | −0,02em (`J-?`; было −0,01em) |
+  | 28 | `value-sm` | −0,035em (`J-?`; было −0,02em, вместе с заголовком страницы) |
+  | 24 | `page-title` | −0,03em (`J-?`; было −0,01em) |
   | 16–18 | `cause`, `funnel-value` | 0 |
   | 14 | `title` (Styrene) | 0 |
   | 14 | `text`, `text-strong` (Manrope) | +0,005em |
