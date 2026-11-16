@@ -871,8 +871,9 @@ body::before {
 .shell-head__title {
   margin: 0;
   color: var(--color-text-strong);
-  font: var(--type-title);
-  letter-spacing: var(--tracking-title);
+  /* Заголовок страницы — ролью заголовка страницы (24), как у «VOC ролей» и дайджеста: 14 не читался заголовком */
+  font: var(--type-page-title);
+  letter-spacing: var(--tracking-page-title);
 }
 
 /* J-115: «С кэшбеком» — переключатель в строке фильтров; состояние — положением ручки и подписью, не только цветом (D-26) */

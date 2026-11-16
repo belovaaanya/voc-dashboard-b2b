@@ -27,7 +27,8 @@ from pathlib import Path
 from check_data import extract_checks, import_warnings
 from csv_workbook import FRAGMENT_SEPARATOR, CsvWorkbook, fragment_label, sheet_name
 from voc_schema import (
-    CHANNEL_ALIASES, DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, INCIDENTS_SHEET, INSIGHTS_SHEET, LABELS_SHEET, PLAN_SHEET, ROLLOUTS_SHEET,
+    AUDIENCE_SHEET, CHANNEL_ALIASES, DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, INCIDENTS_SHEET, INSIGHTS_SHEET, LABELS_SHEET, PLAN_SHEET,
+    ROLLOUTS_SHEET,
     SchemaError, is_rating_sheet, read_extract, read_service_sheets,
 )
 from import_messages import NOT_CSV, READ_ENCODING, READ_TABLE, SAME_SHEET, check_messages, schema_message
@@ -38,7 +39,7 @@ SOURCE_NAME = "CSV по листам"
 PART_NAME = re.compile(rf"^({'|'.join(sorted(set(CHANNEL_ALIASES.values())))})\s*(?:[—–:_-]\s*|\s+)(\S.*)$")
 INDEX = "index.json"
 # Служебные листы схема узнаёт по точному имени; иначе лист читается как лист оценок.
-SERVICE_SHEETS = (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, DICTIONARY_SHEET)
+SERVICE_SHEETS = (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, AUDIENCE_SHEET, DICTIONARY_SHEET)
 
 # Подсказки предупреждений — тот же тон, что SAFE_HINTS: без значений ячеек.
 WARNING_HINTS = {
