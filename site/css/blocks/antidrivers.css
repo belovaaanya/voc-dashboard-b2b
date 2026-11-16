@@ -290,6 +290,6 @@
 
 :root[data-theme='light'] .antidriver-heatmap .antidriver-cell--hot:not(.heatmap-cell--muted) {
   color: var(--color-on-accent);
-  font: var(--type-heatmap-hot);
-  letter-spacing: var(--tracking-heatmap-hot);
+  font: var(--type-caption-bold);
+  letter-spacing: var(--tracking-caption-bold);
 }

@@ -435,8 +435,6 @@
   --heatmap-hot-shape: ellipse 73% 152% at 50% 50%;
   --heatmap-good-hot: #45CE65;
   --heatmap-good-hot-fill: radial-gradient(ellipse 84% 92% at 50% 50%, #45CE65, #6DD77C 22%, #95DF93 44%, rgba(153, 241, 152, 0));
-  --type-heatmap-hot: 600 12px/1.4 var(--font-sans);
-  --tracking-heatmap-hot: 0.02em;
   /* Рамка карточки прямой речи тише общей кромки тона: пять карточек подряд не сливаются в красную полосу */
   --verbatim-rim: 28%;
   /* J-73: основа плитки «Топ проблем» под заливкой тона; в светлой теме — белая, без серой подложки */
