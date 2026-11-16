@@ -352,5 +352,5 @@ test('бейдж плана — приём плиток тепловой кар�
   const tokens = (await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
   const light = tokens.slice(tokens.indexOf(":root[data-theme='light']"));
   assert.match(tokens.slice(0, tokens.indexOf(":root[data-theme='light']")), /--badge-heat-edge:\s*80%;/, 'тёмная — край 80 % тона, по макету');
-  assert.match(light, /--badge-heat-center:\s*80%;[\s\S]*--badge-heat-edge:\s*9%;[\s\S]*--badge-heat-ink:\s*#FFFFFF;[\s\S]*--type-badge-heat:\s*600 14px/, 'светлая — розовая плашка с белым SemiBold 14 px, по макету');
+  assert.match(light, /--badge-heat-center:\s*80%;[\s\S]*--badge-heat-edge:\s*9%;[\s\S]*--badge-heat-ink:\s*#FFFFFF;[\s\S]*--type-badge-heat:\s*var\(--weight-strong\) 14px/, 'светлая — розовая плашка с белым SemiBold 14 px, по макету');
 });

@@ -129,8 +129,8 @@ body::before {
 
 .side-nav__logo {
   color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-  letter-spacing: var(--tracking-caption-strong);
+  font: var(--type-logo);
+  letter-spacing: var(--tracking-logo);
   white-space: nowrap;
 }
 
