@@ -580,7 +580,7 @@
 
 .problem-table__resizer {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   inset-block: 0;
   inset-inline-end: calc(-1 * var(--space-2));
   width: var(--space-4);
@@ -657,9 +657,49 @@
   text-align: start;
 }
 
+/*
+  Закреплённая колонка названий — непрозрачная, цветом поверхности карточки, во всех трёх строках: ячейка над шапкой,
+  шапка и строки. Слои: ячейки тела — 1, шапка колонки и ячейка над ней — 2 (выше тела и прокручиваемых подписей),
+  ручка ширины — 3
+*/
 .problem-table .problem-table__part--lead {
-  /* Пустая ячейка над названием и ФО — без фона и не закреплена: плашка закреплённой колонки не выступает над шапкой */
-  background: none;
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 2;
+  background: var(--color-surface);
+}
+
+.problem-table thead tr:not(.problem-table__parts) th:first-child {
+  z-index: 2;
+}
+
+/*
+  Затухание при горизонтальной прокрутке рисует блок (hScroll fade: 'none'): левый край гаснет не у края таблицы,
+  а сразу за закреплённой колонкой — названия не гаснут, данные уходят под колонку. Цвет маски — любой непрозрачный
+  токен: маска берёт только прозрачность
+*/
+.problem-table-scroll {
+  --sticky-edge: var(--problem-name-width, var(--problem-name-flat));
+}
+
+.problem-table-scroll[data-fade-start='true'] {
+  -webkit-mask-image: linear-gradient(to right, var(--color-text-strong) var(--sticky-edge), transparent var(--sticky-edge), var(--color-text-strong) calc(var(--sticky-edge) + var(--h-scroll-fade)));
+  mask-image: linear-gradient(to right, var(--color-text-strong) var(--sticky-edge), transparent var(--sticky-edge), var(--color-text-strong) calc(var(--sticky-edge) + var(--h-scroll-fade)));
+}
+
+.problem-table-scroll[data-fade-end='true'] {
+  -webkit-mask-image: linear-gradient(to left, transparent, var(--color-text-strong) var(--h-scroll-fade));
+  mask-image: linear-gradient(to left, transparent, var(--color-text-strong) var(--h-scroll-fade));
+}
+
+.problem-table-scroll[data-fade-start='true'][data-fade-end='true'] {
+  -webkit-mask-image: linear-gradient(to right, var(--color-text-strong) var(--sticky-edge), transparent var(--sticky-edge), var(--color-text-strong) calc(var(--sticky-edge) + var(--h-scroll-fade)), var(--color-text-strong) calc(100% - var(--h-scroll-fade)), transparent);
+  mask-image: linear-gradient(to right, var(--color-text-strong) var(--sticky-edge), transparent var(--sticky-edge), var(--color-text-strong) calc(var(--sticky-edge) + var(--h-scroll-fade)), var(--color-text-strong) calc(100% - var(--h-scroll-fade)), transparent);
+}
+
+.problem-table-scroll[tabindex]:focus-visible {
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .problem-table .problem-table__step--first,

@@ -343,7 +343,8 @@ test('J-142 итог за период — жалобы с долей и уро�
   assert.equal(heads().indexOf('Есть ли закономерность?') + 1, headRow().findIndex((node) => node.classList.contains('problem-table__step--first')), 'шаги — после итога');
   assert.ok(steps().every((text) => /^\d+$|^—$/.test(text)));
   const parts = [...block.element.querySelector('.problem-table').querySelector('thead').children[0].children].map(readableText);
-  assert.deepEqual(parts.slice(1), ['За период', 'Динамика · частотность по неделям']);
+  /* Над названием — закреплённая пустая ячейка, над группой — пустая обычная: подписи частей уходят под колонку */
+  assert.deepEqual(parts, ['', '', 'За период', 'Динамика · частотность по неделям']);
   try {
     tab('Урон').dispatch('click');
     assert.ok(steps().some((text) => /^−\d,\d{3}\d+ жалоб/.test(text)), 'урон по шагам, под ним — число жалоб');
@@ -716,4 +717,15 @@ test('уровень подсветки — смесь ранга и значе�
   assert.ok(level(1) > 0 && level(1) < 0.2, 'наименьшее — слабо, но не ноль');
   assert.equal(level(19), 1);
   assert.equal(level(0), null, 'ноль — без тона');
+});
+
+test('закреплённая колонка: ячейка над названием тоже закреплена, затухание прокрутки — за колонкой', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, contextFor());
+  const lead = block.element.querySelector('.problem-table__part--lead');
+  assert.equal(lead.colSpan, 1, 'только над колонкой названий, не над группой');
+  assert.ok(block.element.querySelector('.problem-table-scroll').classList.contains('h-scroll--fade-none'), 'затухание рисует блок');
+  const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
+  assert.match(css, /\.problem-table \.problem-table__part--lead \{[^}]*position: sticky;[^}]*z-index: 2;[^}]*background: var\(--color-surface\)/, 'ячейка над шапкой — закреплена и непрозрачна');
+  assert.match(css, /\.problem-table-scroll\[data-fade-start='true'\] \{[^}]*var\(--sticky-edge\), transparent var\(--sticky-edge\)/, 'левое затухание начинается за колонкой');
 });
