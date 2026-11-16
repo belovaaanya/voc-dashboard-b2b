@@ -447,10 +447,11 @@
   background: radial-gradient(var(--plan-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow), transparent), transparent);
 }
 
-/* Рамка тона гаснет от угла: кольцо-маска поверх обычной рамки карточки */
+/* Рамка тона гаснет от угла: кольцо-маска поверх обычной рамки карточки — той же толщины, что рамка (в светлой теме
+   редизайна 1 px): кольцо в полрамки красило только её внешнюю половину */
 .card--metric-segment[data-plan-glow]:not(:has(.state))::after {
-  inset: calc(-1 * var(--hairline));
-  padding: var(--hairline);
+  inset: calc(-1 * var(--card-border-width, var(--hairline)));
+  padding: var(--card-border-width, var(--hairline));
   background: radial-gradient(var(--plan-rim-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim), transparent), transparent);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
