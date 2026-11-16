@@ -86,7 +86,7 @@ const COLUMNS = [
   { key: 'problemType', label: 'Тип проблемы', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problemType', text: (row) => row.problemType ?? NONE },
   { key: 'problem', label: 'Проблема', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problem', text: (row) => row.problem ?? NONE },
   /*
-    ПД-159: эмоция, накал и признаки — автоматическая разметка комментария; точная эмоция только здесь, в «Топ проблем»
+    J-348: эмоция, накал и признаки — автоматическая разметка комментария; точная эмоция только здесь, в «Топ проблем»
     накал считается по тону. Цитата эмоции — в подсказке комментария
   */
   { key: 'emotion', label: 'Эмоция', full: 'автоматическая разметка комментария; соседние эмоции разметка может путать', filter: 'emotion', text: (row) => row.emotion ?? NONE },
@@ -306,7 +306,7 @@ export function tableRow(item, label, columns = COLUMNS) {
     if (column.key === 'comment' || column.key === 'expertise') {
       cell.className = `verbatim-table__text verbatim-table__text--${column.key}`;
       if (text !== NONE) cell.title = text;
-      /* ПД-159: цитата эмоции — слова комментария, по которым разметка определила эмоцию */
+      /* J-348: цитата эмоции — слова комментария, по которым разметка определила эмоцию */
       if (column.key === 'comment' && item.emotionQuote) cell.title = `${cell.title ? `${cell.title}\n` : ''}Эмоция ${quoted(item.emotion ?? 'нет данных')}: ${quoted(item.emotionQuote)}`;
     }
     if (column.key === 'comment') {

@@ -1,4 +1,4 @@
-/* ПД-159: накал жалоб по тону эмоции — правила счёта на синтетике, по тесту на правило */
+/* J-348: накал жалоб по тону эмоции — правила счёта на синтетике, по тесту на правило */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDocument } from './fake-dom.js';

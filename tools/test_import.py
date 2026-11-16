@@ -299,7 +299,7 @@ class ImportTest(unittest.TestCase):
         return self.workbook(HEADERS + self.EMOTION_HEADERS, [first[name] for name in HEADERS] + list(emotion), extra_rows=extra)
 
     def test_emotion_columns_are_read_and_normalized(self):
-        """ПД-159: эмоция, накал 0–3, флаги да/нет и 1/0, цитата; цитата — в lazy verbatim, остальное — в строке среза."""
+        """J-347: эмоция, накал 0–3, флаги да/нет и 1/0, цитата; цитата — в lazy verbatim, остальное — в строке среза."""
         extract = self.emotion_extract(
             ("VOC-1", "Всё сломалось опять, третий раз", ["злость", "3", "да", 1, "нет", 0, "сломалось опять третий раз"]),
             ("VOC-2", "Спасибо", ["Нет", 0, 0, 0, 0, 0, None]),

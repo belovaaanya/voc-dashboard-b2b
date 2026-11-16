@@ -368,7 +368,7 @@ export function negativeShare(rows, base) {
 export const FEW_COMPLAINTS = 10;
 
 /*
-  ПД-159: накал жалоб — по тону эмоции, а не по точной эмоции: слепая проверка разметки показала, что тон и накал
+  J-348: накал жалоб — по тону эмоции, а не по точной эмоции: слепая проверка разметки показала, что тон и накал
   надёжны, а соседние эмоции путаются. Тон: негатив, позитив, нейтрально; без эмоции (нет комментария или месяц
   не размечен) — «нет данных». «Нет» — это данные: эмоции нет, тон нейтральный
 */
@@ -511,7 +511,7 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       previousShare,
       shareDelta: previousShare === null || currentShare === null ? null : currentShare - previousShare,
       lastSeen: latestDate(rows),
-      /* ПД-159: накал — доля острых жалоб среди размеченных комментариев проблемы */
+      /* J-348: накал — доля острых жалоб среди размеченных комментариев проблемы */
       heat: heatOf(rows),
     };
   }).filter(({ feed }) => feed.length);
@@ -613,7 +613,7 @@ function detailRow(row, items, reference) {
     rating: row.mark,
     comment,
     expertise,
-    /* ПД-159: точная эмоция, накал и признаки — только в детализации; цитата эмоции — текст клиента, из lazy verbatim */
+    /* J-348: точная эмоция, накал и признаки — только в детализации; цитата эмоции — текст клиента, из lazy verbatim */
     emotion: row.emotion ?? null,
     intensity: row.emotion_intensity ?? null,
     signals: signalsOf(row),
