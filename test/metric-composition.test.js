@@ -26,9 +26,9 @@ test('J-14 segment ring follows channel plan even when trend is opposite; filter
       select: () => ({ rows: ratingsWithMarks(marks), previous: ratingsWithMarks(before) }), setState() {} });
     return note;
   };
-  assert.ok(classes(render([4], [5])).includes('tone--quiet'), 'VOC падает, но в плане — бейдж нейтральный, вторым серым текста');
+  assert.ok(classes(render([4], [5])).includes('tone--positive-soft'), 'VOC падает, но в плане — бейдж бледно-зелёный, не по тренду');
   assert.ok(classes(render([3], [1])).includes('tone--negative'), 'VOC растёт, но ниже плана');
-  assert.ok(classes(render([5], [])).includes('tone--positive'), 'выше плана без сравнения');
+  assert.ok(classes(render([5], [])).includes('tone--positive-strong'), 'выше плана без сравнения — насыщенный');
   assert.equal(render([4], [3], {}), null, 'нет плана — нет выдуманного статуса');
   assert.equal(readableText(render([4], [3])), 'В плане', 'статус словом — бейджем, а не точкой');
   assert.equal(render([1], [3]).getAttribute('aria-label'), 'Сильно ниже плана', 'сила отклонения — в доступном имени бейджа (J-67)');
