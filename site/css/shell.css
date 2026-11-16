@@ -536,6 +536,25 @@ body::before {
   border-color: transparent;
 }
 
+/*
+  J-?: период группы аналитики — тот же вид, что период в шапке дашборда: пилюля с рамкой и поверхностью дорожки
+  фильтров, иконка календаря; высота — как у переключателя шага рядом (--control-height). Наведение и открытый —
+  общие правила .card__period--control, фокус — кольцо каркаса
+*/
+.card__period--pill {
+  height: var(--control-height);
+  min-height: 0;
+  padding-block: 0;
+  padding-inline: var(--space-3);
+  border: var(--divider-width) solid var(--filter-edge);
+  background: var(--filter-surface);
+}
+
+.card__period--pill:hover,
+.card__period--pill[aria-expanded='true'] {
+  border-color: var(--color-border-strong);
+}
+
 /* Свой период блока отличается от общего не только цветом: подпись подчёркнута, как применённый фильтр (D-26) */
 .card__period--local {
   border-color: var(--color-border-strong);
