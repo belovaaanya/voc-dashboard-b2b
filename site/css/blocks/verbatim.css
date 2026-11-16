@@ -813,3 +813,77 @@
   font: var(--type-axis);
   letter-spacing: var(--tracking-axis);
 }
+
+/*
+  J-348: полоса зон накала над таблицей «Топ проблем» («Для аналитика»). Зона — кнопка: число жалоб над полосой,
+  полоса, накал под ней. Ширина — по числу жалоб (--zone-count из блока), но не уже подписи; цвет — от нейтрального
+  к тону негатива ступенями, не радуга. Выбранная зона — рамкой, остальные приглушены
+*/
+.heat-zones {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.heat-zones__caption {
+  flex: 0 0 auto;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.heat-zones__bar {
+  display: flex;
+  flex: 1 1 auto;
+  gap: calc(var(--space-1) / 2);
+  min-width: 0;
+}
+
+.heat-zones__zone {
+  display: flex;
+  flex: var(--zone-count) 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--space-1) / 2);
+  min-width: calc(var(--space-6) * 2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
+}
+
+.heat-zones__count {
+  color: var(--color-text-strong);
+}
+
+.heat-zones__label {
+  color: var(--color-text-tertiary);
+}
+
+.heat-zones__fill {
+  align-self: stretch;
+  height: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-negative) var(--zone-tone), var(--color-card-border));
+}
+
+.heat-zones__zone--0 { --zone-tone: var(--heat-zone-tone-0); }
+.heat-zones__zone--1 { --zone-tone: var(--heat-zone-tone-1); }
+.heat-zones__zone--2 { --zone-tone: var(--heat-zone-tone-2); }
+.heat-zones__zone--3 { --zone-tone: var(--heat-zone-tone-3); }
+
+.heat-zones__zone[aria-pressed='true'] .heat-zones__fill {
+  box-shadow: 0 0 0 var(--focus-ring) var(--color-text-strong);
+}
+
+.heat-zones__bar:has([aria-pressed='true']) .heat-zones__zone[aria-pressed='false'] {
+  opacity: var(--heat-zone-muted-opacity);
+}
+
+.heat-zones__zone:hover .heat-zones__label,
+.heat-zones__zone[aria-pressed='true'] .heat-zones__label {
+  color: var(--color-text-strong);
+}

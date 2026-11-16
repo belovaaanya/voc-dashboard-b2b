@@ -388,6 +388,23 @@ export function emotionTone(emotion) {
 export const isSharp = (row) => emotionTone(row.emotion ?? null) === 'negative' && (row.emotion_intensity ?? -1) >= SHARP_INTENSITY;
 
 /*
+  Полоса зон накала (J-348): четыре зоны по накалу 0–3 среди размеченных комментариев с негативным тоном — позитив и
+  нейтральное в полосу не входят. Ширина зоны — доля жалоб в ней, число — над зоной
+*/
+export const HEAT_ZONES = [0, 1, 2, 3];
+export const inHeatZone = (row, zone) => emotionTone(row.emotion ?? null) === 'negative' && (row.emotion_intensity ?? null) === zone;
+export function heatZones(rows) {
+  const counts = HEAT_ZONES.map((zone) => ({ zone, count: 0 }));
+  for (const row of rows) {
+    if (emotionTone(row.emotion ?? null) !== 'negative') continue;
+    const intensity = row.emotion_intensity ?? null;
+    if (HEAT_ZONES.includes(intensity)) counts[intensity].count += 1;
+  }
+  const total = counts.reduce((sum, { count }) => sum + count, 0);
+  return { total, zones: counts.map((zone) => ({ ...zone, share: total ? (zone.count / total) * 100 : 0 })) };
+}
+
+/*
   Накал строк: база — размеченные комментарии (эмоция не null: у оценки без комментария поля эмоции пусты),
   острые — негативный тон с накалом ≥ 2; средний накал — по комментариям с негативным тоном.
   Ни одного размеченного комментария — null, «нет данных», а не 0
@@ -445,7 +462,11 @@ function shownCutValues(cut, reference, markup = null) {
 }
 
 /** Карточки выбранного разреза: доля — от кейсов с обратной связью и выявленной проблемой (J-133), у любого разреза (R-49); порядок — по числу жалоб. */
-export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null, buckets = [] } = {}) {
+/*
+  `only` — сужение жалоб строк (J-348: зона накала): группы и их жалобы — только из подходящих оценок, а базы доли,
+  доли негатива и урона — от всего среза: доля и урон зоны сравнимы с обычными, а не пересчитаны от её подмножества
+*/
+export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null, buckets = [], only = null } = {}) {
   const items = validateVerbatim(verbatim);
   const pair = PAIR_CUTS[cut];
   /* Выгрузка с ключом проблематики справочника группирует по нему; старая — по `problem` и `domain` */
@@ -464,8 +485,11 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   const previousBase = previousBaseRows.size;
   /* Числитель — те же кейсы базы: жалоба недозвона или без текста в «Жалоб» остаётся, в долю не входит */
   const inBase = (rows, base) => rows.reduce((count, row) => count + (base.has(row) ? 1 : 0), 0);
-  const previousGroups = groupByCut(previous, valuesOf);
-  const currentGroups = groupByCut(current, valuesOf);
+  const narrowed = (rows) => (only ? rows.filter(only) : rows);
+  const previousGroups = groupByCut(narrowed(previous), valuesOf);
+  const currentGroups = groupByCut(narrowed(current), valuesOf);
+  /* Накал проблемы — по всем её комментариям: зона сужает жалобы строки, а не меру её накала */
+  const fullGroups = only ? groupByCut(current, valuesOf) : currentGroups;
   /* J-128: урон за период и за каждый шаг — по всем оценкам этого отрезка среза */
   const positiveKey = (key) => (cut === 'domainProblem' && pairParts(key).group === POSITIVE_GROUP);
   const base = negativeBase(current, valuesOf, positiveKey);
@@ -512,7 +536,7 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       shareDelta: previousShare === null || currentShare === null ? null : currentShare - previousShare,
       lastSeen: latestDate(rows),
       /* J-348: накал — доля острых жалоб среди размеченных комментариев проблемы */
-      heat: heatOf(rows),
+      heat: heatOf(fullGroups.get(key) ?? rows),
     };
   }).filter(({ feed }) => feed.length);
 

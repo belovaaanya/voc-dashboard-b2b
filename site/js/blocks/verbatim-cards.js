@@ -22,7 +22,7 @@ import { buildTimeSeries } from '../core/timeseries.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
 import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
-import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
+import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, heatZones, inHeatZone, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -811,6 +811,45 @@ function skeleton() {
   return content;
 }
 
+/*
+  J-348: полоса зон накала над таблицей, только «Для аналитика»: четыре зоны накала 0–3 среди комментариев с
+  негативным тоном, ширина — доля жалоб, число — над зоной, цвет — от нейтрального к тону негатива. Нажатие сужает
+  «Топ проблем» и ленту до жалоб зоны; повторное — снимает выбор. Пустые зоны не рисуются
+*/
+const heatZone = { selected: null };
+export const HEAT_ZONE_NAMES = ['спокойно', 'слабый накал', 'заметный накал', 'сильный накал'];
+function heatZoneStrip(block, context, rows) {
+  const { total, zones } = heatZones(rows);
+  if (!total) return null;
+  const strip = element('div', 'heat-zones');
+  strip.setAttribute('role', 'group');
+  strip.setAttribute('aria-label', 'Накал негатива по зонам: нажатие показывает в топе и ленте только жалобы зоны');
+  const caption = element('span', 'heat-zones__caption', 'Накал негатива');
+  caption.title = `Комментарии с негативным тоном по накалу от 0 до 3 — ${complaints(total)}. Ширина зоны — доля жалоб. Нажмите зону, чтобы сузить топ и ленту; ещё раз — снять выбор. Тон и накал — автоматическая разметка`;
+  const bar = element('div', 'heat-zones__bar');
+  for (const { zone, count, share } of zones) {
+    if (!count) continue;
+    const selected = heatZone.selected === zone;
+    const button = element('button', `heat-zones__zone heat-zones__zone--${zone}`);
+    button.type = 'button';
+    button.dataset.zone = String(zone);
+    button.style.setProperty('--zone-count', String(count));
+    button.setAttribute('aria-pressed', String(selected));
+    const named = `Накал ${zone} — ${HEAT_ZONE_NAMES[zone]}: ${complaints(count)}, ${formatShare(share)}`;
+    button.setAttribute('aria-label', `${named}. ${selected ? 'Снять выбор' : 'Показать только их'}`);
+    button.title = named;
+    button.append(element('span', 'heat-zones__count', formatCount(count)), element('span', 'heat-zones__fill'), element('span', 'heat-zones__label', String(zone)));
+    button.addEventListener('click', () => {
+      heatZone.selected = selected ? null : zone;
+      rerenderInPlace(block, context);
+      block.element.querySelector(`.heat-zones__zone[data-zone="${zone}"]`)?.focus();
+    });
+    bar.append(button);
+  }
+  strip.append(caption, bar);
+  return strip;
+}
+
 function unavailable(title, detail) {
   return statusPanel('verbatim-unavailable', { title, detail });
 }
@@ -1020,13 +1059,25 @@ export function renderVerbatimCards(block, context) {
 
   const buckets = buildTimeSeries([], driver?.from ? { from: driver.from, to: driver.to } : context.period, selectedScale)
     .map(({ from, to }) => ({ from, to }));
+  /* J-348: зона накала — только «Для аналитика»; выбор зоны, которой нет в срезе, снимается */
+  if (!context.analyst || !heatZones(current).zones.some(({ zone, count }) => zone === heatZone.selected && count)) heatZone.selected = null;
+  const strip = context.analyst ? heatZoneStrip(block, context, current) : null;
+  /* Зона сужает жалобы строк и ленту; базы доли и урона — от всего среза (only в buildProblemCards) */
+  const zone = heatZone.selected;
   const cards = buildProblemCards(previous, current, context.period, context.verbatim.data, 'frequent',
-    { cut: selectedCut, limit: Infinity, reference: context.reference, buckets });
-  /* Табы остаются и у пустого разреза: иначе из него не вернуться */
+    { cut: selectedCut, limit: Infinity, reference: context.reference, buckets, ...(zone === null ? {} : { only: (row) => inHeatZone(row, zone) }) });
+  /* Табы остаются и у пустого разреза: иначе из него не вернуться; полоса зон — тоже, иначе выбор зоны не снять */
   if (!cards.length) {
     head();
     const marked = CUT_OPTIONS.find(({ value }) => value === selectedCut).empty;
-    block.setContent(unavailable('Нет размеченной прямой речи', `Для выбранного среза нет комментариев ${marked}.`));
+    const empty = heatZone.selected === null
+      ? unavailable('Нет размеченной прямой речи', `Для выбранного среза нет комментариев ${marked}.`)
+      : unavailable('В зоне накала нет размеченных жалоб', 'Нажмите выбранную зону ещё раз, чтобы снять выбор.');
+    if (strip) {
+      const wrap = element('div', 'verbatim-problems__list');
+      wrap.append(strip, empty);
+      block.setContent(wrap);
+    } else block.setContent(empty);
     return;
   }
 
@@ -1040,7 +1091,7 @@ export function renderVerbatimCards(block, context) {
   const toolbar = element('div', 'problem-toolbar');
   toolbar.append(...[problemSearch(refilter), cutTabs(block, context), orderTabs(block, context), metricTabs(), stepTabs(block, context)].filter(Boolean));
   const column = element('div', 'verbatim-problems__list');
-  column.append(toolbar, scroll, ...(columns.os ? [versionLegend()] : []), buttons);
+  column.append(toolbar, ...(strip ? [strip] : []), scroll, ...(columns.os ? [versionLegend()] : []), buttons);
   const content = element('div', 'verbatim-problems');
   content.append(column, feedSlot, feedToggle(content, feedSlot));
   /* J-147: метки «Сделано с AI» у «Топ проблем» пока нет — по просьбе заказчика; лента отзывов начинается от заголовка */
