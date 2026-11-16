@@ -9,6 +9,8 @@ import { element, withFullLabel } from '../ui/dom.js';
 import { copyButton } from '../components/copy-button.js';
 import { detailRows } from '../state/detail-event.js';
 import { formatCount, formatDate, quoted } from '../core/format.js';
+import { detailSheets, exportFileName } from '../core/export.js';
+import { downloadAction } from '../ui/download.js';
 import { icon } from '../ui/icons.js';
 import { filterPopover } from '../components/filter-popover.js';
 import { pagingButtons } from '../components/paging.js';
@@ -75,6 +77,9 @@ const COLUMNS = [
   { key: 'expertise', label: 'Экспертиза УИУКО', full: 'Разбор обращения сотрудником банка, не слова клиента', text: (row) => row.expertise ?? NONE },
   { key: 'segment', label: 'Сегмент', filter: 'segment', text: (row) => row.segment ?? NONE },
   { key: 'role', label: 'Роль', filter: 'role', text: (row) => row.role ?? NONE },
+  /* ПД-175: пины клиента — `private`: в таблице и её Excel, но не в копировании отзыва с контекстом */
+  { key: 'uPin', label: 'U-pin', full: 'идентификатор клиента — юрлица; из выгрузки', private: true, text: (row) => row.uPin ?? NONE },
+  { key: 'xPin', label: 'X-pin', full: 'идентификатор уполномоченного лица клиента; из выгрузки', private: true, text: (row) => row.xPin ?? NONE },
   { key: 'cps', label: 'Дирекция', filter: 'cps', text: (row) => joined(row.cps) },
   { key: 'products', label: 'Продукт', filter: 'products', text: (row) => joined(row.products) },
   { key: 'triggers', label: 'Триггер', full: afterDash(CLASSIFICATION_HINTS.trigger), filter: 'triggers', text: (row) => joined(row.triggers) },
@@ -267,7 +272,7 @@ export function reviewText(item, label, columns = COLUMNS) {
     return column.key === 'segment' && item.segment ? `${text} (${label('segment', item.segment)})` : text;
   };
   const context = columns
-    .filter(({ key }) => key !== 'comment' && key !== 'expertise')
+    .filter(({ key, private: hidden }) => key !== 'comment' && key !== 'expertise' && !hidden)
     .map((column) => [column.label, value(column)])
     .filter(([, text]) => text && text !== NONE)
     .map(([name, text]) => `${name}: ${text}`);
@@ -306,6 +311,22 @@ export function tableRow(item, label, columns = COLUMNS) {
     }
   }
   return row;
+}
+
+/* Ячейка Excel: оценка — числом, пустое — пустой ячейкой, остальное — текстом колонки, как на экране */
+function exportCell(item, column) {
+  if (column.key === 'rating') return item.rating ?? null;
+  const text = column.text(item);
+  return text === NONE ? null : text;
+}
+
+/* Лист параметров Excel: фильтры колонок таблицы и поиск — подписями, как в заголовках; значения пар — без группы */
+function tableParameters(columns) {
+  const byFilter = new Map(columns.filter(({ filter }) => filter).map((column) => [column.filter, column]));
+  const shown = (key, value) => (key === 'problem' || key === 'category' ? filterPairParts(value)[1] : value);
+  const filters = Object.entries(tableFilters).filter(([key, values]) => values.length && byFilter.has(key))
+    .map(([key, values]) => [`Фильтр колонки: ${byFilter.get(key).label}`, values.map((value) => shown(key, value)).join('; ')]);
+  return [...filters, ...(tableQuery.trim() ? [['Поиск по прямой речи', tableQuery.trim()]] : [])];
 }
 
 export function tableCounter(shown, total) {
@@ -361,7 +382,19 @@ export function renderVerbatimTable(block, context) {
       paint();
     },
   });
-  block.setHead({ controls: [...chips(), search] });
+  /* ПД-175: Excel таблицы — все найденные строки (фильтры колонок, поиск, сортировка), видимые колонки */
+  const found = () => sortVerbatimRows(searchVerbatimRows(filterVerbatimRows(allRows, tableFilters), tableQuery, context.label), sortState.current, columns);
+  block.setHead({
+    controls: [...chips(), search],
+    actions: downloadAction(
+      () => exportFileName('Прямая речь', context),
+      () => detailSheets(context, {
+        header: columns.map(({ label }) => label),
+        rows: found().map((item) => columns.map((column) => exportCell(item, column))),
+        extra: tableParameters(columns),
+      }),
+    ),
+  });
 
   const wrap = element('div', 'verbatim-detail');
   const bar = element('div', 'verbatim-detail__bar');
@@ -398,13 +431,13 @@ export function renderVerbatimTable(block, context) {
   }
 
   function paint() {
-    const found = sortVerbatimRows(searchVerbatimRows(filterVerbatimRows(allRows, tableFilters), tableQuery, context.label), sortState.current, columns);
-    body.replaceChildren(...found.slice(0, shown).map((item) => tableRow(item, context.label, columns)));
-    status.textContent = tableCounter(shown, found.length);
+    const rowsFound = found();
+    body.replaceChildren(...rowsFound.slice(0, shown).map((item) => tableRow(item, context.label, columns)));
+    status.textContent = tableCounter(shown, rowsFound.length);
     reset.hidden = !Object.values(tableFilters).some((values) => values.length);
     /* Последняя порция прячет кнопку под фокусом: фокус — на счётчик строк, как у антидрайверов */
     paging.replaceChildren(...pagingButtons({
-      shown, total: found.length, page: PAGE_SIZE, collapsible: false,
+      shown, total: rowsFound.length, page: PAGE_SIZE, collapsible: false,
       onMore: () => {
         shown += PAGE_SIZE;
         paint();
@@ -412,7 +445,7 @@ export function renderVerbatimTable(block, context) {
       },
     }));
     paging.hidden = !paging.children.length;
-    if (!found.length) body.append(emptyTableRow(columns.length, 'Нет строк по поиску и фильтрам', 'verbatim-table__empty'));
+    if (!rowsFound.length) body.append(emptyTableRow(columns.length, 'Нет строк по поиску и фильтрам', 'verbatim-table__empty'));
   }
 
   reset.addEventListener('click', () => {

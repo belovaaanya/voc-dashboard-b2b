@@ -126,6 +126,8 @@ test('VB-5 detail rows SHOULD keep a rating with a comment or an expertise and j
     rating: 5,
     comment: 'Платёж не подписывается.',
     expertise: null,
+    uPin: null,
+    xPin: null,
   });
   assert.equal(joined[1].comment, null);
   assert.equal(joined[1].expertise, 'Экспертиза: вход');

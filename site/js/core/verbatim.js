@@ -558,6 +558,12 @@ function detailRow(row, items, reference) {
     rating: row.mark,
     comment,
     expertise,
+    /*
+      ПД-175: пины клиента — персональные данные, только из lazy verbatim: колонки таблицы детализации и её Excel.
+      Не в ratings, не в URL, не в копировании отзыва с контекстом
+    */
+    uPin: textOf(item?.legalclientid),
+    xPin: textOf(item?.legclientauthorizedpersonid),
   };
 }
 
