@@ -109,7 +109,7 @@ test('смена среза и разреза сбрасывает раскры�
   tab(block, 'ДКО').dispatch('click');
   assert.equal(cards(block).length, 10);
   assert.deepEqual(pressed(block), [problemOf(cards(block)[0].dataset.problemKey)]);
-  tab(block, 'ФО и проблематика').dispatch('click');
+  tab(block, 'Функ. область и проблематика').dispatch('click');
   expanded();
   tab(block, 'Доля').dispatch('click');
   assert.equal(cards(block).length, 12, 'J-142: динамика раскрытие не сбрасывает');
