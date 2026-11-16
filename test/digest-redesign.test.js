@@ -17,13 +17,13 @@ test('точка плана дайджеста: в коридоре — нейт
   assert.deepEqual([tone(4.85), tone(4.95), tone(4.7)], ['quiet', 'positive', 'negative']);
 });
 
-test('коридор линий — общие токены: стопы 0 · 30 % · 75 %, прозрачный край без серого', async () => {
+test('коридор линий — общие токены: стопы 0 · 30 % · 75 % · 100 %, прозрачный край без серого', async () => {
   const { sparkline } = await import('../site/js/components/sparkline.js');
   const svg = sparkline([4.8, 4.85, 4.9], { tone: 'neutral', band: { min: 4.8, max: 4.9 } });
   const stops = [];
   const walk = (node) => { if (String(node.getAttribute?.('class') ?? '').includes('sparkline__band-stop')) stops.push(node); [...(node.children ?? [])].forEach(walk); };
   walk(svg);
-  assert.deepEqual(stops.map((stop) => stop.getAttribute('offset')), ['0', '0.3', '0.75']);
+  assert.deepEqual(stops.map((stop) => stop.getAttribute('offset')), ['0', '0.3', '0.75', '1']);
   const css = read('site/css/components/sparkline.css');
   assert.match(css, /\.sparkline__band-stop--mid\s*\{\s*stop-color: var\(--color-plan-band-mid\);/);
   assert.match(css, /\.sparkline__band-stop--clear\s*\{\s*stop-color: var\(--color-plan-band-mid\);\s*stop-opacity: 0;/);

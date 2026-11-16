@@ -677,6 +677,18 @@
   white-space: nowrap;
 }
 
+/* Макет светлой темы: дельта VOC у числа 72 px — полужирным 14 px, а не подписью 12 px: пара с крупным числом не теряется */
+.role-card .metric__pair > .metric__lead {
+  font: var(--type-text-bold);
+  letter-spacing: var(--tracking-text-bold);
+}
+
+/* Дельта VOC у числа — цвета макета (исключение J-70, решение пользователя): только эта пара, текст 14 px SemiBold */
+.role-card .metric__pair {
+  --positive-ink: var(--role-delta-positive);
+  --negative-ink: var(--role-delta-negative);
+}
+
 /* Портрет роли — круг 120 px в левой колонке плитки над VOC (раньше 40 px в шапке, J-169); без портрета — тихая заглушка с иконкой */
 .role-card__avatar {
   display: grid;
@@ -743,6 +755,9 @@
 
 .role-card__problem-name {
   overflow-wrap: anywhere;
+  /* Макет светлой темы «VOC ролей»: название проблемы — акцентом строки, числа «Жалоб» — обычным */
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
 }
 
 .role-card__lead--empty {
