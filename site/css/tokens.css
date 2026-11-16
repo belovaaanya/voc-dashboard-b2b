@@ -457,8 +457,9 @@
   --filter-dot-size: 2px;
   --status-dot-size: 10px;
   --status-dot-size-sm: 6px;
-  /* Точка мини-тренда карточек метрик (редизайн пользователя: 3 × 3 px) — общий токен, «Динамика» может взять его же */
-  --sparkline-dot-sm: 3px;
+  /* Точка мини-тренда карточек метрик (редизайн пользователя: 3 × 3 px) — общий размер точки графиков `--chart-dot` (#233);
+     до его слияния — те же 3 px запасным значением */
+  --sparkline-dot-sm: var(--chart-dot, 3px);
   --legend-marker-size: 20px;
   --sparkline-width: 91px;
   --sparkline-height: 28px;
