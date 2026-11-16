@@ -483,6 +483,21 @@ def build_ratings(rng) -> dict[str, list[list[object]]]:
     return sheets
 
 
+# Обзвон оценок 1–3 (выдуманные формулировки в форме выгрузки): каждая третья — недозвон, изредка — отказ от ОС
+NO_ANSWER = "Выявить причину снижения не удалось: клиент не ответил на звонок"
+REFUSED = "Выяснить причину снижения не удалось — клиент отказался от обратной связи"
+NO_REASON_EXPERTISE = (NO_ANSWER, REFUSED)
+
+
+def _sample_expertise(mark, operations, index):
+    """Экспертиза обзвона: у 1–3 чаще, чем раз в 17 оценок, — со «Статистикой обзвона» есть что показать."""
+    if mark <= 3 and index % 3 == 0:
+        return REFUSED if index % 97 == 0 else NO_ANSWER
+    if (mark <= 3 and index % 5 == 0) or index % 17 == 0:
+        return f"Экспертиза оператора: обращение отнесено к теме «{operations[0]}»."
+    return None
+
+
 def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
     code = f"{CHANNEL_CODES[channel]}-{day:%Y%m}-{counter:06d}"
 
@@ -498,9 +513,11 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
         if mark <= 4 and index % 13 != 0:
             problem_type, problem = rng.choice(PROBLEMS[domain])
 
-    expertise = None
-    if index % 17 == 0:
-        expertise = f"Экспертиза оператора: обращение отнесено к теме «{operations[0]}»."
+    expertise = _sample_expertise(mark, operations, index)
+    # Недозвон без комментария — не обратная связь (J-134): у половины недозвонов текста нет, разметки тоже.
+    # rng выше уже вызван, поэтому снятый комментарий остальную синтетику не сдвигает
+    if expertise in NO_REASON_EXPERTISE and index % 2 == 0:
+        comment = domain = problem_type = problem = None
 
     # Признаки выводятся из index, а не из rng: иначе сдвинулись бы оценки всего сэмпла.
     category_group = category = None
