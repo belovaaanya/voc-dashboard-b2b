@@ -84,3 +84,23 @@ test('заголовок страницы — h1 под фильтрами: ви
   assert.ok(digest.querySelector('.shell-head__meta--hidden'), 'строка только со скрытым h1 места не занимает');
   assert.equal(titleOf(render(null)), null, 'positive control: без заголовка h1 нет');
 });
+
+test('J-? видимая строка заголовка — в слоте вне закреплённой шапки; скрытый h1 остаётся в шапке', () => {
+  const render = (pageTitle, comparedTo = { from: '2026-04-01', to: '2026-04-30' }) => {
+    const host = new FakeElement('div');
+    const metaHost = new FakeElement('div');
+    renderHeader(host, {
+      channels: ['АБМ'], dimensions: [], state: { channel: 'АБМ', filters: {} }, period, label: (_d, k) => k, reference: {},
+      manifest, source: 'data', rowsInSlice: 2, comparedTo, pageTitle, metaHost,
+      onChannelChange() {}, onPeriodChange() {}, onFilterChange() {},
+    });
+    return { host, metaHost };
+  };
+  const product = render({ text: 'Для продакта', visible: true });
+  assert.equal(product.host.querySelector('.shell-head__meta'), null, 'в закреплённой шапке строки нет');
+  assert.ok(product.metaHost.querySelector('.shell-head__title'), 'заголовок — в слоте, прокручивается со страницей');
+  assert.equal(product.metaHost.hidden, false);
+  const digest = render({ text: 'VOC-дайджест', visible: false }, null);
+  assert.ok(digest.host.querySelector('.shell-head__meta--hidden'), 'скрытый h1 — в шапке, для screen reader');
+  assert.equal(digest.metaHost.hidden, true, 'пустой слот не занимает места');
+});
