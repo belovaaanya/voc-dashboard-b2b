@@ -158,9 +158,14 @@ test('J-? роли Manrope берут начертание из токенов �
   assert.ok(Number.isNaN(weight(light, 'logo')), 'логотип одного начертания в обеих темах');
   assert.equal(weight(base, 'strong'), 600);
   assert.ok(Number.isNaN(weight(light, 'strong')), '600 одинаков в обеих темах: компенсирует контраст, а не тему');
+  assert.deepEqual([weight(base, 'accent-inverse'), weight(light, 'accent-inverse')], [weight(light, 'accent'), weight(base, 'accent')],
+    'инвертированная плашка — акцент другой темы');
+  const segmented = readFileSync(new URL('site/css/components/segmented.css', root), 'utf8');
+  assert.match(segmented, /\.segmented--lg \.segmented__tab::after,\s*\.segmented--lg \.segmented__tab\[aria-selected='true'\]\s*\{\s*font: var\(--type-caption-inverse\);\s*letter-spacing: var\(--tracking-caption-inverse\);/,
+    'выбранный канал и его запас ширины — одной ролью');
   const manrope = [...base.matchAll(/--type-([\w-]+):\s*([^;]+var\(--font-sans\));/g)];
   assert.ok(manrope.length >= 8, `positive control: ролей Manrope ${manrope.length}`);
-  for (const [, name, value] of manrope) assert.match(value, /^(italic )?var\(--weight-(text|accent|logo|strong)\) /, `--type-${name}`);
+  for (const [, name, value] of manrope) assert.match(value, /^(italic )?var\(--weight-(text|accent|accent-inverse|logo|strong)\) /, `--type-${name}`);
   assert.match(base, /font-weight: 300 700;[\s\S]*font-weight: 300 700;/, 'набор Manrope — 300–700');
   assert.doesNotMatch(TOKENS, /\b(200|600) \d+px/, '200 не используется, 600 — только токеном');
   /* 600 — дельты у крупных чисел, «Ниже плана» и белый SemiBold горячих ячеек (решение пользователя); другим ролям нельзя */

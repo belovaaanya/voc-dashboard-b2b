@@ -212,6 +212,9 @@
   /* J-?: 600 — дельты у крупных чисел и плашки «Ниже плана» (14 px SemiBold при светлых цветах макета). Одинаков в обеих
      темах: «тёмная на шаг тоньше» на него не распространяется — он компенсирует низкий контраст светлых тонов */
   --weight-strong: 600;
+  /* Акцент на инвертированной плашке (выбранный канал: в тёмной теме — тёмный текст на белом, в светлой — белый на тёмном)
+     берёт начертание другой темы: то же правило «светлый на тёмном читается жирнее», только полярность плашки обратная */
+  --weight-accent-inverse: 500;
   --type-text: var(--weight-text) 14px/1.4 var(--font-sans);
   --type-text-strong: var(--weight-accent) 14px/1.4 var(--font-sans);
   --type-caption: var(--weight-text) 12px/1.4 var(--font-sans);
@@ -223,6 +226,7 @@
   /* Значения «Конверсии опроса» — текстом: луч несёт форму, числа не спорят с ним (200 из набора убран) */
   --type-funnel-value: var(--weight-text) 18px/1 var(--font-sans);
   --type-logo: var(--weight-logo) 12px/1.4 var(--font-sans);
+  --type-caption-inverse: var(--weight-accent-inverse) 12px/1.4 var(--font-sans);
 
   /*
     Трекинг — у каждой роли свой, в em, по кеглю (docs/visual-style.md, «Трекинг»): чем крупнее, тем плотнее,
@@ -250,6 +254,7 @@
   --tracking-caption-strong: 0.02em;
   --tracking-logo: 0.02em;
   --tracking-caption-bold: 0.02em;
+  --tracking-caption-inverse: 0.02em;
   --tracking-quote: 0.02em;
   --tracking-axis: 0.03em;
   /* Подпись только из цифр и дат в тесном месте (концы линии сегмента) — без разрядки: у цифр свой шаг */
@@ -567,6 +572,7 @@
   /* J-?: тёмный текст на светлом не утолщается — начертания на шаг плотнее тёмной темы */
   --weight-text: 400;
   --weight-accent: 500;
+  --weight-accent-inverse: 400;
   --color-scheme: light;
 
   --workspace-fill: rgba(245, 246, 249, 0.97);
