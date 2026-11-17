@@ -33,7 +33,8 @@ test('коридор линий — общие токены: стопы 0 · 30 
 test('заливка — только у урона: доля ДКО и полосы триггеров нейтральные, мелкие числа — ink', () => {
   assert.match(DIGEST_JS, /heatPill\(text\(value\), damage \? scale\(Math\.abs\(value\)\) : null\)/, 'доля — без шкалы подсветки');
   assert.match(DIGEST_JS, /if \(!highlight\) return heatCell\(\{ muted: true, className: 'digest-pill', content \}\);/, 'нейтральная пилюля — без тона');
-  assert.doesNotMatch(DIGEST_CSS, /\.digest-hbars__row--(up|down) \.digest-hbars__track/, 'полоса триггера не красится тоном');
+  assert.match(DIGEST_CSS, /\.digest-hbars__row--up \{\s*--bar-base: var\(--contribution-up-base\);\s*--bar-tip: var\(--contribution-up-tip\);/, 'вклад вверх — зелёной полосой (правка 17.11)');
+  assert.match(DIGEST_CSS, /\.digest-hbars__row--down \{\s*--bar-base: var\(--contribution-down-base\);\s*--bar-tip: var\(--contribution-down-tip\);/, 'вклад вниз — красной');
   assert.doesNotMatch(DIGEST_CSS, /color: var\(--color-(positive|negative)\);/, 'текст дайджеста — ink тона, не заливочный цвет');
   assert.match(DIGEST_JS, /legendItem\(`План [^`]+`, 'plan', 'band'\)/, 'ключ «План» — градиентом коридора');
 });

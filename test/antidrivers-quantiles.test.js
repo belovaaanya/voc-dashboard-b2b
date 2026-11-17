@@ -20,7 +20,7 @@ test('J-13 plan thresholds separate signs and retain in-plan, absent and missing
   assert.deepEqual(cells.map(x=>x.tone),['bad','bad','bad','bad','neutral','good','good','neutral',null,null]);
   assert.equal(cells[0].muted,true);
   assert.ok(cells[3].strength > cells[2].strength);
-  assert.equal(cells[6].strength,1,'positive scale not dominated by negative deviations');
+  assert.equal(cells[6].strength,1,'5,00 — насыщение зелёной: шкала от верхней границы коридора до 5,00');
 });
 test('J-13 small and uniform samples avoid an artificial distinction; zero and negative DKO stay unlit',()=>{
   const [small]=highlightHeatmap(map([-0.4,-0.1,0,null]),HIGHLIGHT_DAMAGE);
@@ -45,15 +45,27 @@ const planMap = values => ({ columns: values.map(() => ({})), rows: [{ key: 'A',
 const planHighlights = (values, corridor = { min: 4.68, max: 4.72 }) =>
   highlightHeatmap(planMap(values), HIGHLIGHT_PLAN, values.map(() => corridor))[0];
 
-test('plan saturation anchors keep VOC below 4 and above 4.85 vivid even in a mostly extreme map', () => {
+test('plan saturation: red below 4 vivid; green — linear from the corridor top to 5.00, so 4.86 and 5.00 differ', () => {
   const values = [1, 2, 3, 3.99, 4.2, 4.67, 4.73, 4.86, 4.9, 4.95, 5];
   const cells = planHighlights(values);
-  for (const i of [0, 1, 2, 3, 7, 8, 9, 10]) {
+  for (const i of [0, 1, 2, 3]) {
     assert.equal(cells[i].strength, 1, `VOC ${values[i]} reaches saturation`);
     assert.equal(cells[i].muted, false);
   }
   assert.ok(cells[5].strength < 0.5);
-  assert.ok(cells[6].strength < 0.5);
+  /* Коридор до 4,72: путь до 5,00 — 0,28; 4,86 — половина пути, 5,00 — насыщение */
+  assert.equal(cells[7].strength, 0.5);
+  assert.equal(cells[10].strength, 1);
+  for (const i of [6, 7, 8, 9, 10]) assert.equal(cells[i].muted, false, 'зелёная без отсечки: только рамкой не бывает');
+  assert.ok(cells[6].strength < cells[7].strength && cells[7].strength < cells[8].strength && cells[8].strength < cells[9].strength && cells[9].strength < cells[10].strength);
+});
+
+test('plan green: most cells at 5.00 do not collapse the scale — 4.82, 4.88 and 5.00 stay distinct', () => {
+  const values = [...Array(20).fill(5), 4.82, 4.88];
+  const cells = planHighlights(values, { min: 4.6, max: 4.8 });
+  assert.equal(cells[0].strength, 1);
+  assert.equal(cells[20].strength, 0.1);
+  assert.equal(cells[21].strength, 0.4);
 });
 
 test('plan uniform and sparse deviations close to the corridor never become maximally bright', () => {
