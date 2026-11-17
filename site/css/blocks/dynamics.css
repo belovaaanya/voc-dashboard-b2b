@@ -75,6 +75,10 @@
   stop-color: transparent;
 }
 
+.chart-plan-band-stop--mid {
+  stop-color: var(--color-plan-band-mid);
+}
+
 .chart-bars {
   pointer-events: none;
 }

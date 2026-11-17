@@ -57,8 +57,14 @@ test('вне tokens.css правило с font: var(--type-x) задаёт и le
   assert.deepEqual(offences, []);
 });
 
-test('J-? заголовок страницы заметно плотнее прежнего −0,01em: не свободнее −0,03em, значения 28 px — между ним и 48 px', () => {
+test('J-? заголовок страницы плотнее прежнего −0,01em: по редизайну −0,025em, значения 28 px — между ним и 48 px', () => {
   const [title, small, value] = ['page-title', 'value-sm', 'value'].map((name) => em(token(`tracking-${name}`)));
-  assert.ok(title <= -0.03, `--tracking-page-title ${title}em`);
+  assert.ok(title <= -0.025, `--tracking-page-title ${title}em`);
   assert.ok(value <= small && small <= title, `${value} ≤ ${small} ≤ ${title}`);
+});
+
+test('J-? VOC 72 px по редизайну −0,069em: между 96 и 48 px шкалы', () => {
+  const [display, large, value] = ['display', 'value-lg', 'value'].map((name) => em(token(`tracking-${name}`)));
+  assert.equal(large, -0.069);
+  assert.ok(display <= large && large <= value, `${display} ≤ ${large} ≤ ${value}`);
 });
