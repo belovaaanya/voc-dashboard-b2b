@@ -735,7 +735,9 @@
   --color-positive-fill: #00CC88;
   --color-negative: #FF2468;
   --color-positive-ink: #00704B;
-  --color-negative-ink: #C80045;
+  /* J-?: решение пользователя 17.11 — красный текст тона светлой темы #F15D8F везде (было #C80045, AA); на белом 3,1 —
+     ниже AA для 12 px, принято осознанно. Насыщенный красный заливок и акцентов — --color-negative #FF2468 */
+  --color-negative-ink: #F15D8F;
   --color-neutral: #696C74;
   --color-orange: #A64808;
   --color-yellow: #8A6500;
