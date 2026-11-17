@@ -86,12 +86,21 @@
   }
 }
 
-/* Подпись строки — в одну строку с многоточием, полная — в подсказке (R-47) */
+/* Подпись строки — до двух строк, многоточие после второй, полная — в подсказке (R-47).
+   В одну строку длинные названия с общим началом обрезались одинаково и различались только наведением */
 .heatmap__row-label {
-  display: block;
+  display: -webkit-box;
   max-width: calc(var(--heatmap-row-title-width) - var(--heatmap-fade));
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* Замер ширины колонки по названиям (J-193) — в одну строку: перенос не даёт горизонтального переполнения */
+.antidriver-heatmap[data-measure-titles] .heatmap__row-label {
+  display: block;
   white-space: nowrap;
 }
 
