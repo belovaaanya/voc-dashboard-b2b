@@ -35,6 +35,7 @@ test('коридор линий — общие токены: стопы 0 · 30 
 test('ДКО: урон и доля — по шкале тепловой карты, полосы триггеров тоном, мелкие числа — ink', () => {
   assert.match(DIGEST_JS, /heatPill\(text\(value\), scale\(Math\.abs\(value\)\)\)/, 'доля и урон — по шкале подсветки (правка 17.11)');
   assert.doesNotMatch(DIGEST_JS, /damage \? scale\(/, 'доля не выключена из шкалы');
+  assert.match(DIGEST_CSS, /\.digest-pill\.heatmap-cell--muted \{\s*border-color: transparent;\s*background: none;/, 'ниже Q75 — просто число, без рамки (как на слайде)');
   assert.match(DIGEST_CSS, /\.digest-hbars__row--up \{\s*--bar-base: var\(--contribution-up-base\);\s*--bar-tip: var\(--contribution-up-tip\);/, 'вклад вверх — зелёной полосой (правка 17.11)');
   assert.match(DIGEST_CSS, /\.digest-hbars__row--down \{\s*--bar-base: var\(--contribution-down-base\);\s*--bar-tip: var\(--contribution-down-tip\);/, 'вклад вниз — красной');
   assert.doesNotMatch(DIGEST_CSS, /color: var\(--color-(positive|negative)\);/, 'текст дайджеста — ink тона, не заливочный цвет');
