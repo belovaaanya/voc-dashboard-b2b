@@ -244,7 +244,7 @@ function collect() {
   });
 
   /* Цитата карточки — две строки по макету; тег разреза, значение фильтра (E-01) и подпись строки антидрайверов (R-47) режутся, только когда полный текст в подсказке */
-  const intendedTruncation = '.verbatim-card__quote, .tag--truncate:has(> [title]), .filters__control-label:has(> [title]), .heatmap__row-label:has(> [title]), .heatmap__freq-label:has(> [title])';
+  const intendedTruncation = '.verbatim-card__quote, .tag--truncate:has(> [title]), .filters__control-label:has(> [title]), .heatmap__row-label:has(> [title])';
   const truncated = [...document.querySelectorAll('body *')].filter((node) => {
     if (!visible(node) || node.matches(intendedTruncation)) return false;
     const style = getComputedStyle(node);

@@ -135,7 +135,7 @@ test('ANTI-4 plan highlight SHOULD scale red below, green above and stay neutral
   assert.deepEqual(cells.map(({ tone }) => tone), ['bad', 'bad', 'neutral', 'good', null]);
   assert.equal(cells[0].strength, 1);
   assert.ok(Math.abs(cells[1].strength - 0.5) < 1e-9);
-  assert.equal(cells[3].strength, 1);
+  assert.equal(cells[3].strength, 0.5, 'зелёная — доля пути от верхней границы 4,80 до 5,00');
 });
 
 test('ANTI-4 plan highlight SHOULD leave a column without corridor unlit', () => {
