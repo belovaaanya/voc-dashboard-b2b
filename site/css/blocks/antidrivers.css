@@ -73,7 +73,7 @@
   max-width: var(--heatmap-row-title-width);
   padding-inline-end: var(--heatmap-fade);
   background: linear-gradient(to right, var(--heatmap-sticky-fill) calc(100% - var(--heatmap-fade)), transparent);
-  color: var(--color-text-secondary);
+  color: var(--color-text-list);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
   text-align: start;
@@ -260,4 +260,45 @@
   color: var(--color-text-tertiary);
   font: var(--type-axis);
   letter-spacing: var(--tracking-axis);
+}
+
+/*
+  Ячейки карты по макету пользователя (Figma 5366:8325 светлая, 5362:3817 тёмная). «В плане» и «только рамка» —
+  подложка макета. В тёмной теме и у обычной зелёной в светлой — свечение от края полным тоном (общая формула heat-cell).
+  В светлой «ниже плана» залита от центра розовым, непрозрачность растёт с силой; горячая (antidriver-cell--hot,
+  HOT_LEVEL) — насыщенный тон и белое полужирное число; горячая «выше плана» — салатовая заливка
+*/
+.antidriver-heatmap .heatmap-cell,
+.antidriver-heatmap .heatmap-cell--muted {
+  background: var(--heatmap-cell-surface);
+}
+
+.antidriver-heatmap .heatmap-cell--bad:not(.heatmap-cell--muted),
+.antidriver-heatmap .heatmap-cell--good:not(.heatmap-cell--muted) {
+  background: var(--tone-pill);
+}
+
+.antidriver-heatmap .heatmap-cell--empty {
+  background: var(--heat-cell-empty);
+}
+
+/* Сила 25 % → 60 % ядра, 50 % (порог горячей) → 80 %: при большем отклонении ячейка не бледнее */
+:root[data-theme='light'] .antidriver-heatmap .heatmap-cell--bad:not(.heatmap-cell--muted) {
+  --bad-share: clamp(var(--heatmap-bad-share-min), calc(var(--heatmap-bad-share-min) + (var(--heat-strength, 0%) - 25%) * 0.8), var(--heatmap-bad-share-max));
+  background: radial-gradient(var(--heatmap-bad-shape), color-mix(in srgb, var(--heatmap-bad-core) var(--bad-share), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
+}
+
+:root[data-theme='light'] .antidriver-heatmap .heatmap-cell--bad.antidriver-cell--hot:not(.heatmap-cell--muted) {
+  background: radial-gradient(var(--heatmap-hot-shape), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-share-max), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
+}
+
+:root[data-theme='light'] .antidriver-heatmap .heatmap-cell--good.antidriver-cell--hot:not(.heatmap-cell--muted) {
+  --cell-rim: var(--heatmap-good-hot);
+  background: var(--heatmap-good-hot-fill);
+}
+
+:root[data-theme='light'] .antidriver-heatmap .antidriver-cell--hot:not(.heatmap-cell--muted) {
+  color: var(--color-on-accent);
+  font: var(--type-caption-bold);
+  letter-spacing: var(--tracking-caption-bold);
 }

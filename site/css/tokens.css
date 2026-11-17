@@ -9,7 +9,7 @@
 @font-face {
   font-family: "Manrope";
   src: url("../fonts/manrope-latin.woff2") format("woff2");
-  font-weight: 200 800;
+  font-weight: 300 700;
   font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
@@ -17,7 +17,7 @@
 @font-face {
   font-family: "Manrope";
   src: url("../fonts/manrope-cyrillic.woff2") format("woff2");
-  font-weight: 200 800;
+  font-weight: 300 700;
   font-display: swap;
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
@@ -75,6 +75,9 @@
   /* Три уровня текста (R-36): основной, обычный и второстепенный — белый 40 % (R-37) */
   --color-text-strong: #FFFFFF;
   --color-text-secondary: #C3C3C3;
+  /* J-?: длинные списки (названия антидрайверов, проблематик) в тёмной теме — слегка приглушённый основной; чисто белый —
+     только выбранная или акцентная строка. В светлой — основной цвет текста */
+  --color-text-list: var(--color-text-secondary);
   --color-text-tertiary: rgba(255, 255, 255, 0.4);
 
   /* Акценты */
@@ -198,19 +201,28 @@
   --type-page-title: 400 24px/1.3 var(--font-headings);
   /* Причина главного вывода: обычная причина («Отправка рублевого платежа юридическому лицу») — в две строки на 1440 (≈235 px текста; в 18 px — три строки, в 24 px — четыре) */
   --type-cause: 400 16px/1.3 var(--font-headings);
-  --type-text: 400 14px/1.4 var(--font-sans);
-  --type-text-strong: 500 14px/1.4 var(--font-sans);
-  --type-caption: 400 12px/1.4 var(--font-sans);
-  --type-caption-strong: 500 12px/1.4 var(--font-sans);
-  /* Выбранный канал — светлая плашка: тёмный текст на ней жирнее, чтобы не тонуть (макет дизайнера 11.11) */
-  --type-caption-bold: 600 12px/1.4 var(--font-sans);
-  --type-quote: italic 500 12px/1.4 var(--font-sans);
-  --type-axis: 400 11px/1.2 var(--font-sans);
-  /* Названия в строке таблицы «Топ проблем»: в тёмной теме светлый текст на тёмном читается жирнее — начертание 300;
-     в светлой — как --type-caption */
-  --type-table-name: 300 12px/1.4 var(--font-sans);
-  /* Значения «Конверсии опроса» — тонкие, как в стратегии VoC: луч несёт форму, числа не спорят с ним */
-  --type-funnel-value: 200 18px/1 var(--font-sans);
+  /*
+    J-?: начертания Manrope — по ролям, а не по блокам: текст, акцент, логотип. Светлый текст на тёмном читается
+    жирнее, поэтому тёмная тема на шаг тоньше светлой: текст 300 / 400, акцент 400 / 500; логотип 700 в обеих.
+    Роли ссылаются на эти токены; в стилях блоков начертание не пишется (docs/ui-system.md, «Начертания»)
+  */
+  --weight-text: 300;
+  --weight-accent: 400;
+  --weight-logo: 700;
+  /* J-?: 600 — дельты у крупных чисел и плашки «Ниже плана» (14 px SemiBold при светлых цветах макета). Одинаков в обеих
+     темах: «тёмная на шаг тоньше» на него не распространяется — он компенсирует низкий контраст светлых тонов */
+  --weight-strong: 600;
+  --type-text: var(--weight-text) 14px/1.4 var(--font-sans);
+  --type-text-strong: var(--weight-accent) 14px/1.4 var(--font-sans);
+  --type-caption: var(--weight-text) 12px/1.4 var(--font-sans);
+  --type-caption-strong: var(--weight-accent) 12px/1.4 var(--font-sans);
+  --type-text-bold: var(--weight-strong) 14px/1.4 var(--font-sans);
+  --type-caption-bold: var(--weight-strong) 12px/1.4 var(--font-sans);
+  --type-quote: italic var(--weight-accent) 12px/1.4 var(--font-sans);
+  --type-axis: var(--weight-text) 11px/1.2 var(--font-sans);
+  /* Значения «Конверсии опроса» — текстом: луч несёт форму, числа не спорят с ним (200 из набора убран) */
+  --type-funnel-value: var(--weight-text) 18px/1 var(--font-sans);
+  --type-logo: var(--weight-logo) 12px/1.4 var(--font-sans);
 
   /*
     Трекинг — у каждой роли свой, в em, по кеглю (docs/visual-style.md, «Трекинг»): чем крупнее, тем плотнее,
@@ -223,29 +235,27 @@
   --tracking-display-fit: -0.083em;
   --tracking-value-lg: -0.056em;
   --tracking-value: -0.042em;
-  --tracking-value-sm: -0.02em;
-  --tracking-page-title: -0.01em;
+  --tracking-value-sm: -0.035em;
+  /* J-?: заголовок страницы (24) — заметно плотнее по правке «межбуквенное очень большое» (было −0,01em); значения 28 px сдвинуты вместе с ним — шкала монотонна */
+  --tracking-page-title: -0.03em;
   --tracking-funnel-value: 0em;
   --tracking-cause: 0em;
   /* J-59: заголовки блоков без разрядки — +0,02em читалась как широкий набор */
   --tracking-title: 0em;
   --tracking-text: 0.005em;
   --tracking-text-strong: 0.005em;
+  --tracking-text-bold: 0.005em;
   /* 12 px без разрядки читается сжатым */
   --tracking-caption: 0.02em;
   --tracking-caption-strong: 0.02em;
+  --tracking-logo: 0.02em;
   --tracking-caption-bold: 0.02em;
   --tracking-quote: 0.02em;
-  /* Названия в «Топ проблем» — Light 300: тонкому начертанию нужно чуть больше воздуха, чем подписи */
-  --tracking-table-name: 0.025em;
   --tracking-axis: 0.03em;
   /* Подпись только из цифр и дат в тесном месте (концы линии сегмента) — без разрядки: у цифр свой шаг */
   --tracking-numeric: 0em;
   /* Подписи капсом — не роль по кеглю: капс слипается, разрядка больше любой строчной */
   --tracking-caps: 0.06em;
-  /* Прежние имена — псевдонимы ролей, пока их читают блоки */
-  --tracking-table: var(--tracking-table-name);
-  --tracking-airy: var(--tracking-caption);
 
   /* Поверхность карточки и её шапки — wireframe (V-32, Figma 3204:2724, 3204:2866) */
   --color-card-border: rgba(61, 63, 67, 0.5);
@@ -410,6 +420,24 @@
   /* Нейтральная ячейка heatmap макета: едва заметный тон по диагонали (Figma 2601:551) */
   --heat-cell-rim: rgba(49, 49, 61, 0.5);
   --heat-cell-surface: linear-gradient(251deg, rgba(49, 49, 61, 0.2) 58%, rgba(49, 49, 61, 0));
+  /*
+    Ячейка карты антидрайверов по макету пользователя (Figma 5362:3817): подложка «в плане» и «только рамка» —
+    229,28° со стопами 56,66 / 91,60 % в макете, нормализовано к 229° и 57 / 92 %
+  */
+  --heatmap-cell-surface: linear-gradient(229deg, rgba(49, 49, 61, 0.2) 57%, rgba(49, 49, 61, 0) 92%);
+  /*
+    Заливка от центра — только светлая карта (antidrivers.css); здесь те же значения, светлая их не меняет.
+    «Ниже плана»: розовое ядро, непрозрачность растёт с силой от 60 до 80 % (antidrivers.css), к краю 9 % тона;
+    горячая — тон 80 %. «Выше плана», горячая — салатовое ядро #45CE65 → #6DD77C → #95DF93 → прозрачный #99F198
+  */
+  --heatmap-bad-core: #F5739F;
+  --heatmap-bad-share-min: 60%;
+  --heatmap-bad-share-max: 80%;
+  --heatmap-bad-edge: 9%;
+  --heatmap-bad-shape: ellipse 58% 120% at 50% 50%;
+  --heatmap-hot-shape: ellipse 73% 152% at 50% 50%;
+  --heatmap-good-hot: #45CE65;
+  --heatmap-good-hot-fill: radial-gradient(ellipse 84% 92% at 50% 50%, #45CE65, #6DD77C 22%, #95DF93 44%, rgba(153, 241, 152, 0));
   /* Рамка карточки прямой речи тише общей кромки тона: пять карточек подряд не сливаются в красную полосу */
   --verbatim-rim: 28%;
   /* J-73: основа плитки «Топ проблем» под заливкой тона; в светлой теме — белая, без серой подложки */
@@ -534,8 +562,9 @@
   от 4,5 на любой из них; проверяет test/theme.test.js
 */
 :root[data-theme='light'] {
-  /* Тёмный текст на светлом не утолщается — названия таблицы обычного начертания */
-  --type-table-name: var(--type-caption);
+  /* J-?: тёмный текст на светлом не утолщается — начертания на шаг плотнее тёмной темы */
+  --weight-text: 400;
+  --weight-accent: 500;
   --color-scheme: light;
 
   --workspace-fill: rgba(245, 246, 249, 0.97);
@@ -564,6 +593,7 @@
 
   --color-text-strong: #16171A;
   --color-text-secondary: #454850;
+  --color-text-list: var(--color-text-strong);
   --color-text-tertiary: rgba(22, 23, 26, 0.63);
 
   /*
@@ -642,6 +672,12 @@
   /* J-71: нейтральные и пустые плитки — почти белые: серая заливка на белой карточке грязнит */
   --heat-cell-rim: rgba(22, 23, 26, 0.1);
   --heat-cell-surface: linear-gradient(251deg, #FFFFFF 58%, #F8F9FA);
+  /*
+    Карта антидрайверов, светлая (Figma 5366:8325, правки пользователя): подложка — от прозрачного к #F8F9FA;
+    красная — заливка от центра, а не свечение от края: обычная — розовый #F5739F 60 % к тону 9 %,
+    сильная — тон 80 % к 9 % и белое число. Радиусы — доли ячейки 80 × 32 (46 × 38 и 59 × 49 px в макете)
+  */
+  --heatmap-cell-surface: linear-gradient(229deg, rgba(255, 255, 255, 0) 57%, #F8F9FA 92%);
   --heat-cell-empty: #FAFBFC;
   --problem-card-surface: #FFFFFF;
   --label-halo-color: var(--color-surface);

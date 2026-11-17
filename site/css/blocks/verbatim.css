@@ -493,7 +493,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-text-strong);
+  color: var(--color-text-list);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
   text-align: start;
@@ -509,8 +509,9 @@
   line-clamp: 2;
 }
 
-/* Выбранная проблема — жирнее и подложкой строки, а не только цветом (D-26) */
+/* Выбранная проблема — жирнее, белым и подложкой строки, а не только цветом (D-26) */
 .problem-table__name[aria-pressed='true'] {
+  color: var(--color-text-strong);
   font: var(--type-caption-strong);
   letter-spacing: var(--tracking-caption-strong);
 }
@@ -591,21 +592,10 @@
   text-align: start;
 }
 
-/* Текст строк — с тем же межбуквенным, что у таблиц «Ролей» и дайджеста (--tracking-caption) */
 /*
-  Названия и группы — роль --type-table-name (в тёмной теме тоньше, текст не тяжелеет) и разрядка --tracking-table;
-  группа — той же роли и тише цветом, не сильнее названия. Выбранное название — по-прежнему жирнее (D-26)
+  J-?: названия и группы — та же роль и цвет списка, что у названий антидрайверов (--type-caption, --color-text-list);
+  тёмная тема тоньше на уровне токенов. Группа — той же роли и тише цветом. Выбранное название — жирнее (D-26)
 */
-.problem-table__name:not([aria-pressed='true']) .problem-table__name-text,
-.problem-table__group-name span {
-  font: var(--type-table-name);
-  letter-spacing: var(--tracking-table-name);
-}
-
-.problem-table__name-text,
-.problem-table__group-name span {
-  letter-spacing: var(--tracking-table);
-}
 
 /* Ручка ширины колонки названий — у правого края шапки, как у тепловой карты (J-68): видна при наведении и фокусе */
 .problem-table thead tr:not(.problem-table__parts) th:first-child {
