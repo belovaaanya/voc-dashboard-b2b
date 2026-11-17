@@ -120,8 +120,9 @@ test('C-05 sparkline crispBand: коридор плана без размыти�
   const top = Number(band.attributes.y);
   const bottom = top + Number(band.attributes.height);
   assert.deepEqual(edges.map(({ attributes }) => Number(attributes.y1)).map((y) => Math.round(y * 1e6)), [top, bottom].map((y) => Math.round(y * 1e6)));
-  const css = read('site/css/components/sparkline.css');
-  assert.match(css, /\.sparkline__band--crisp\s*\{[^}]*filter:\s*none/);
+  /* Ровный коридор — одна полоса без слоёв прогрессивного размытия; обычный — размытая и чёткая копии под масками */
+  assert.equal(of(crisp, 'plan-band').length, 0, 'crispBand без размытия');
+  assert.equal(of(soft, 'plan-band').length, 2, 'positive control: обычный коридор — размытый и чёткий слои');
 });
 
 test('C-05 sparkline: label вернул null — точка без подписи, labelBelow — подпись под точкой', () => {
@@ -180,5 +181,33 @@ test('коридор плана скруглён везде: ровный flatBa
   for (const step of steps) assert.ok(Number(step.attributes.ry) > 0, 'у каждой ступени свои скруглённые углы');
   const tokens = read('site/css/tokens.css');
   for (const name of ['--radius-plan-band', '--radius-plan-band-line', '--radius-plan-band-key']) assert.match(tokens, new RegExp(`${name}:\\s*\\d+px`));
-  assert.match(read('site/js/blocks/dynamics.js'), /'chart-plan-band', \{[^}]*rx: radius, ry: radius/, 'полоса графика — rx и ry из токена');
+  assert.match(read('site/js/blocks/dynamics.js'), /rect: \{[^}]*rx: radius, ry: radius \}, className: 'chart-plan-band'/, 'полоса графика — rx и ry из токена');
+});
+
+test('коридор плана: прогрессивное размытие — слева мягко, справа чётко, маски дополняют друг друга, размытие только по вертикали', async () => {
+  const { planBandLayers } = await import('../site/js/components/sparkline.js');
+  const nodes = (root) => [root, ...[...(root.children ?? [])].flatMap(nodes)];
+  const { defs, layers } = planBandLayers({ id: 't', rect: { x: 0, y: 10, width: 100, height: 20 }, className: 'chart-plan-band', fill: 'url(#g)', fade: [0.12, 0.8], deviation: 5, region: { x: 0, y: -100, width: 100, height: 300 } });
+  assert.equal(layers.length, 2, 'positive control: размытый и чёткий слои');
+  const [soft, crisp] = layers;
+  assert.equal(soft.attributes.mask, 'url(#t-soft)');
+  assert.equal(crisp.attributes.mask, 'url(#t-crisp)');
+  assert.equal(soft.children[0].attributes.filter, 'url(#t-blur)');
+  assert.equal(crisp.children[0].attributes.filter, undefined, 'справа полоса без размытия — граница плана чёткая');
+  const all = defs.flatMap(nodes);
+  const blur = all.find((node) => node.attributes?.class === 'plan-band__deviation');
+  assert.equal(blur.attributes.stdDeviation, '0 5', 'по горизонтали не размывается: в растянутой линии радиус по X расплылся бы');
+  const stops = (id) => [...all.find((node) => node.attributes?.id === id).children].map((stop) => Number(stop.attributes['stop-opacity']));
+  const left = stops('t-soft-ramp');
+  const right = stops('t-crisp-ramp');
+  assert.ok(left.length > 2, 'переход — частые стопы, а не скачок');
+  assert.equal(left[0], 1);
+  assert.equal(left.at(-1), 0);
+  left.forEach((value, index) => assert.ok(Math.abs(value + right[index] - 1) < 1e-9, `стоп ${index}: шва нет`));
+  const ramp = all.find((node) => node.attributes?.id === 't-soft-ramp');
+  assert.deepEqual([Number(ramp.attributes.x1), Number(ramp.attributes.x2)], [12, 80], 'переход — долями длины полосы');
+  /* Сам коридор графика и мини-линий — через общий помощник, ровные коридоры — без него */
+  assert.match(read('site/js/blocks/dynamics.js'), /planBandLayers\(\{/);
+  const flat = sparkline([4.86, 4.9], { tone: 'neutral', wide: true, band: { min: 4.88, max: 4.95 }, flatBand: true });
+  assert.equal(nodes(flat).filter((node) => node.attributes?.class?.split(' ').includes('plan-band')).length, 0, 'flatBand без размытия');
 });
