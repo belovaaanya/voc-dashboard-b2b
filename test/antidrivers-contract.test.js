@@ -61,7 +61,7 @@ test('ANTI-7 positive control: ФО back in the cuts and a reordered list are ca
 
 /* Подпись строки — одна строка с многоточием, полная — в подсказке, имя строки то же (R-47); одинаковое начало — обрезка посередине */
 function labelOffences(source, css) {
-  const rule = css.match(/\.heatmap__row-label,\s*\.heatmap__freq-label\s*\{([^}]*)\}/)?.[1] ?? '';
+  const rule = css.match(/\.heatmap__row-label\s*\{([^}]*)\}/)?.[1] ?? '';
   return [
     [/white-space:\s*nowrap/.test(rule), 'nowrap'],
     [/overflow:\s*hidden/.test(rule), 'overflow'],
@@ -221,7 +221,7 @@ function figmaCellOffences(css, tokens, source) {
     [/\.heatmap-cell--bad\[aria-pressed='true'\]\s*\{[^}]*--cell-ring:\s*var\(--color-negative\)/.test(css) && /\.heatmap-cell--good\[aria-pressed='true'\]\s*\{[^}]*--cell-ring:\s*var\(--color-positive\)/.test(css), 'tone ring'],
     [/\.antidriver-heatmap \.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*color:\s*var\(--color-on-accent\)[^}]*font:\s*var\(--type-caption-bold\)/.test(css), 'hot text'],
     [(tokens.match(/--heatmap-cell-surface:/g) ?? []).length === 2, 'surface in both themes'],
-    [/const HOT_LEVEL = 0\.5;/.test(source) && /highlight\.strength >= HOT_LEVEL\s*\? 'antidriver-cell--hot'/.test(source) && !/selectedDay/.test(source), 'threshold'],
+    [/const HOT_LEVEL = 0\.5;/.test(source) && /const GOOD_TOP_LEVEL = 0\.9;/.test(source) && /const level = highlight\.tone === 'good' \? GOOD_TOP_LEVEL : HOT_LEVEL;/.test(source) && /highlight\.strength >= level/.test(source) && !/selectedDay/.test(source), 'threshold'],
     [!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css.slice(css.indexOf('Ячейки карты по макету'))), 'raw colours in block'],
   ].filter(([ok]) => !ok).map(([, name]) => name);
 }
@@ -236,15 +236,16 @@ test('ANTI-16 positive control: a raw colour and a missing light fill are caught
   assert.deepEqual(figmaCellOffences(`${CSS}\n.antidriver-heatmap .x { color: #FF2468; }`, tokens, source), ['raw colours in block']);
   assert.deepEqual(figmaCellOffences(CSS.replace('radial-gradient(var(--heatmap-good-shape), var(--good-core)', 'var(--tone-pill'), tokens, source), ['green from centre by strength']);
   assert.deepEqual(figmaCellOffences(CSS, tokens, source.replace('const HOT_LEVEL = 0.5;', 'const HOT_LEVEL = 0.75;')), ['threshold']);
+  assert.deepEqual(figmaCellOffences(CSS, tokens, source.replace('const GOOD_TOP_LEVEL = 0.9;', 'const GOOD_TOP_LEVEL = 0.5;')), ['threshold']);
 });
 
-/* Частотность — второй таблицей под картой: тот же шаг, простой текст без пилюли и заливки; колонки «Упоминаний» справа нет */
-test('частотность — вторая таблица под картой простым текстом, колонки справа нет', () => {
+/* Частотность — справа от колонок VOC в тех же строках, после линии: простой текст без пилюли и заливки */
+test('частотность — колонками справа от карты в тех же строках, отделена линией', () => {
   const source = read('site/js/blocks/antidrivers.js');
-  assert.match(source, /frequencyBody\(context, shown\.heatmap, shown\.tagged\)/);
-  assert.doesNotMatch(source, /frequencyCell|withFrequency|'heatmap__freq', 'Упоминаний'/);
-  const rule = CSS.match(/\.heatmap \.heatmap__freq\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(source, /tr\.append\(\.\.\.frequencyCells\(row\)\);/);
+  assert.doesNotMatch(source, /frequencyBody|frequencyCell\(|withFrequency/);
+  const rule = [...CSS.matchAll(/\.heatmap \.heatmap__freq\s*\{([^}]*)\}/g)].at(-1)?.[1] ?? '';
   assert.match(rule, /color:\s*var\(--color-text-list\)/);
   assert.doesNotMatch(rule, /background|border|tone|sticky/, 'без фона, рамки и закрепления');
-  assert.doesNotMatch(read('site/css/tokens.css'), /--heatmap-freq-width/);
+  assert.match(CSS, /\.heatmap \.heatmap__freq-gap\s*\{[^}]*border-inline-end:\s*var\(--hairline\) solid/);
 });
