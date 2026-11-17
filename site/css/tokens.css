@@ -235,6 +235,8 @@
   --type-caption: var(--weight-text) 12px/1.4 var(--font-sans);
   --type-caption-strong: var(--weight-accent) 12px/1.4 var(--font-sans);
   --type-text-bold: var(--weight-strong) 14px/1.4 var(--font-sans);
+  /* Дельта VOC карточек метрик: 14 px; в тёмной — акцент тёмной темы (тоньше), в светлой — SemiBold под цвета макета */
+  --type-delta: var(--weight-accent) 14px/1.4 var(--font-sans);
   --type-caption-bold: var(--weight-strong) 12px/1.4 var(--font-sans);
   --type-quote: italic var(--weight-accent) 12px/1.4 var(--font-sans);
   --type-axis: var(--weight-text) 11px/1.2 var(--font-sans);
@@ -267,6 +269,7 @@
   --tracking-text: 0.005em;
   --tracking-text-strong: 0.005em;
   --tracking-text-bold: 0.005em;
+  --tracking-delta: 0.005em;
   /* 12 px без разрядки читается сжатым */
   --tracking-caption: 0.02em;
   --tracking-caption-strong: 0.02em;
@@ -431,6 +434,9 @@
   --badge-heat-mid: 20%;
   /* Без своего цвета текста бейджа отклонения (`--badge-heat-ink` не задан) — цвет тона */
   --badge-heat-ink: initial;
+  /* Форма свечения бейджа: в тёмной — по силе отклонения (`--pill-rx/ry`), в светлой — фиксированная из макета */
+  --badge-heat-rx: initial;
+  --badge-heat-ry: initial;
   /* Дельта VOC карточек метрик (редизайн): 14 px SemiBold; цвет — тон (в тёмной совпадает с макетом) */
   --color-delta-positive: var(--color-positive);
   --color-delta-negative: var(--color-negative);
@@ -660,6 +666,7 @@
   /* J-?: тёмный текст на светлом не утолщается — начертания на шаг плотнее тёмной темы */
   --weight-text: 400;
   --weight-accent: 500;
+  --type-delta: var(--weight-strong) 14px/1.4 var(--font-sans);
   --weight-accent-inverse: 400;
   --color-scheme: light;
   /* Горячая пилюля шага «Топ проблем» — только в светлой теме, по её макету */
@@ -791,11 +798,16 @@
   --label-halo-color: var(--color-surface);
   /* Край бейджа тона тише: текст тона на нём проходит AA (V-40) */
   --tone-glow: 18%;
-  /* Бейдж отклонения (макет 5366:8470): розовая плашка с белым SemiBold 12 px. Плотнее макета (80 → 44 → 9 %): под буквами
-     тон не реже 78 % — белый текст не ниже 3 : 1 и при сильном отклонении, когда свечение сжато (test/theme.test.js) */
-  --badge-heat-center: 90%;
-  --badge-heat-mid: 85%;
+  /*
+    Бейдж отклонения (макет 5366:8470, решение пользователя — вид по макету): мягкая плашка — 80 % тона в центре, к краю
+    9 %, эллипс 73 × 152 % пилюли, рамка 0,5 px 40 % тона, белый SemiBold 12 px. Контраст белого: в центре 3,1 : 1,
+    у краёв букв ≈1,9 : 1 — ниже 3 : 1, принято пользователем (test/theme.test.js)
+  */
+  --badge-heat-center: 80%;
+  --badge-heat-mid: 44%;
   --badge-heat-edge: 9%;
+  --badge-heat-rx: 73%;
+  --badge-heat-ry: 152%;
   --badge-heat-ink: #FFFFFF;
   /* «Главный вывод» (макет 5366:8610): центр у нижней кромки, 76 × 83 %; непрозрачные стопы светлеют к белому */
   --summary-glow-shape: ellipse 76% 83% at 50% 100%;

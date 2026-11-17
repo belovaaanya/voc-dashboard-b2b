@@ -195,9 +195,11 @@ test('segment trend: три шага периода справа от числа
   assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1 \/ 3/, 'тренд — от бейджа до строки объёма');
   assert.match(css, /\.metric--with-trend\s*\{[^}]*grid-template-columns:\s*max-content minmax\(0, 1fr\)/, 'число с дельтой — по своей ширине, тренду — остаток');
   assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*inline-size:\s*fit-content;[^}]*max-inline-size:\s*100%/, 'тренд не шире бейджа и не шире остатка');
+  assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*min-inline-size:\s*min\(calc\(var\(--space-10\) \* 2\), 100%\)/, 'без бейджа плана тренд не схлопывается в ноль');
   const pairRule = css.match(/\.metric--with-trend > \.metric__pair\s*\{[^}]*\}/)[0];
   assert.doesNotMatch(pairRule, /flex-direction/, 'редизайн: дельта справа сверху от числа');
   assert.match(css, /@container \(width < 232px\)\s*\{\s*\.metric--with-trend > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'в узкой карточке дельта — под числом: тренд не сжимается в штрих');
+  assert.match(css, /@container \(width < 252px\)\s*\{\s*\.metric--with-trend:has\(\.metric__lead-row\) > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'с «?» рядом с дельтой порог выше: тренд не сжимается');
   assert.doesNotMatch(css, /\.metric--big > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'у большой карточки дельта справа сверху');
   assert.match(css, /\.metric--with-trend > \.metric__caption\s*\{[^}]*grid-column:\s*1 \/ -1/, '«N оценок» — во всю ширину у нижнего края');
 
@@ -358,5 +360,5 @@ test('бейдж плана — приём плиток тепловой кар�
   const tokens = (await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
   const light = tokens.slice(tokens.indexOf(":root[data-theme='light']"));
   assert.match(tokens.slice(0, tokens.indexOf(":root[data-theme='light']")), /--badge-heat-edge:\s*80%;/, 'тёмная — край 80 % тона, по макету');
-  assert.match(light, /--badge-heat-center:\s*90%;[\s\S]*--badge-heat-mid:\s*85%;[\s\S]*--badge-heat-edge:\s*9%;[\s\S]*--badge-heat-ink:\s*#FFFFFF;/, 'светлая — розовая плашка с белым текстом, плотнее макета ради контраста');
+  assert.match(light, /--badge-heat-center:\s*80%;[\s\S]*--badge-heat-mid:\s*44%;[\s\S]*--badge-heat-edge:\s*9%;[\s\S]*--badge-heat-rx:\s*73%;[\s\S]*--badge-heat-ry:\s*152%;/, 'светлая — плашка по макету: 80 → 9 %, эллипс 73 × 152 %');
 });

@@ -150,8 +150,8 @@
   описано в test/theme.test.js
 */
 .delta--strong {
-  font: var(--type-text-bold);
-  letter-spacing: var(--tracking-text-bold);
+  font: var(--type-delta);
+  letter-spacing: var(--tracking-delta);
 }
 
 .delta--strong.tone--positive {
@@ -269,7 +269,7 @@
    После .badge: та же специфичность, иначе его `--pill-edge` побеждает */
 .badge.badge--heat {
   --pill-edge: var(--badge-heat-edge);
-  background: radial-gradient(ellipse var(--pill-rx) var(--pill-ry) at 50% 50%,
+  background: radial-gradient(ellipse var(--badge-heat-rx, var(--pill-rx)) var(--badge-heat-ry, var(--pill-ry)) at 50% 50%,
     color-mix(in srgb, var(--tone) var(--badge-heat-center), transparent),
     color-mix(in srgb, var(--tone) var(--badge-heat-mid), transparent) 50%,
     color-mix(in srgb, var(--tone) var(--badge-heat-edge), transparent));

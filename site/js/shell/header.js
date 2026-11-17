@@ -205,13 +205,13 @@ function moreFiltersButton(hidden) {
 }
 
 /* J-174: `keys` — какие фильтры показать; страница ролей показывает только ОС (у АБМ) и без кэшбека (J-168).
-   `more` — редкие фильтры за кнопкой; `onCashbackChange` — переключатель «С кэшбеком» в конце строки */
-function renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys = HEADER_DIMENSIONS, more = MORE_DIMENSIONS, cashback = true, onCashbackChange } = {}) {
+   `more` — редкие фильтры за кнопкой. «С кэшбеком» — не в пилюле фильтров, а отдельным элементом после неё (редизайн) */
+function renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys = HEADER_DIMENSIONS, more = MORE_DIMENSIONS } = {}) {
   const bar = element('div', 'filters');
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', 'Фильтры среза');
   const controls = keys.map((key) => dimensions.find((candidate) => candidate.key === key)).filter(Boolean);
-  if (!controls.length && !cashback) return null;
+  if (!controls.length) return null;
   const folded = [];
   controls.forEach((dimension, index) => {
     const nodes = [...(index ? [renderDivider()] : []), filterControl(dimension, state, label, onFilterChange, reference)];
@@ -220,7 +220,6 @@ function renderFilters(dimensions, state, label, onFilterChange, reference, onFi
     bar.append(...nodes);
   });
   if (folded.length) bar.append(renderDivider(), moreFiltersButton(folded));
-  if (cashback) bar.append(...(controls.length ? [renderDivider()] : []), cashbackSwitch(state, onCashbackChange));
   const shown = keys.filter((key) => dimensions.some((candidate) => candidate.key === key));
   if (shown.some((key) => state.filters?.[key]?.length)) bar.append(resetFilters(onFiltersReset));
   return bar;
@@ -298,11 +297,13 @@ export function renderHeader(host, context) {
   if (month) {
     /* срез дайджест не сужает — фильтров нет */
   } else if (!slim) {
-    const filters = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { onCashbackChange });
+    const filters = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset);
     if (filters) barBefore.push(filters);
+    /* Редизайн (макет 5362:3817): «С кэшбеком» — отдельным элементом после пилюли фильтров, без точки-разделителя */
+    barBefore.push(cashbackSwitch(state, onCashbackChange));
   } else {
     /* J-174: на странице ролей из фильтров — сегмент и ОС (ОС — лишь у АБМ); за кнопку их не прячем */
-    const osFilter = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys: ['segment', 'os'], more: [], cashback: false });
+    const osFilter = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys: ['segment', 'os'], more: [] });
     if (osFilter) barBefore.push(osFilter);
   }
   const barAfter = [];

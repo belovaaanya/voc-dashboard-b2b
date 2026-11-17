@@ -105,9 +105,17 @@ export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good
   return empty;
 }
 
-/** Число и дельта карточки — общий `valueDelta`; `wrap` — не помещаясь, дельта уходит под число (J-65). */
-export function pairNode(valueText, lead, modifier, { wrap = false } = {}) {
-  return valueDelta(valueNode(valueText, modifier), lead, { className: 'metric__pair', wrap });
+/**
+ * Число и дельта карточки — общий `valueDelta`; `wrap` — не помещаясь, дельта уходит под число (J-65).
+ * `hint` — «?» незаконченного периода рядом с дельтой VOC (редизайн): дельта и знак — одна группа справа от числа.
+ */
+export function pairNode(valueText, lead, modifier, { wrap = false, hint = null } = {}) {
+  let change = lead;
+  if (hint && lead) {
+    change = element('span', 'metric__lead-row');
+    change.append(lead, hint);
+  }
+  return valueDelta(valueNode(valueText, modifier), change, { className: 'metric__pair', wrap });
 }
 
 /* Шаг мини-тренда словом — для подсказки и доступного имени */
@@ -208,12 +216,18 @@ export function statusGlow(value, plan, ratings) {
   return sampleSufficiency(ratings).sufficient ? planGlow(value, plan) : null;
 }
 
-/** Стекло по статусу плана (J-67) — атрибут карточки, стили в metrics.css; без плана или данных атрибута нет (D-04). */
-export function setPlanGlow(block, glow) {
+/**
+ * Стекло по статусу плана (J-67) — атрибут карточки, стили в metrics.css; без плана или данных атрибута нет (D-04).
+ * `status` — статус плана (`data-plan-status`) отдельно от свечения: при «Мало оценок» свечения нет, а рамка наведения
+ * всё равно в тоне статуса — красная у «Ниже плана», зелёная у «Выше».
+ */
+export function setPlanGlow(block, glow, status = null) {
   const card = block.element;
   if (!card?.dataset) return;
   if (glow) card.dataset.planGlow = glow;
   else delete card.dataset.planGlow;
+  if (status) card.dataset.planStatus = status;
+  else delete card.dataset.planStatus;
 }
 
 /*
@@ -297,7 +311,9 @@ export function forecastText(count, previousCount, period) {
 export function forecastNode(count, previousCount, period, { focusable = false } = {}) {
   const lines = forecastLines(count, previousCount, period);
   if (!lines) return null;
-  const hint = element('span', 'metric__forecast', '?');
+  /* Иконка того же стиля, что «!» пометки выборки (круг и штрих `alert`), а не знак текстом в рамке */
+  const hint = element('span', 'metric__forecast');
+  hint.append(icon('help', 'metric__forecast-icon'));
   hint.dataset.forecast = lines.join(' ');
   hint.setAttribute('role', 'img');
   hint.setAttribute('aria-label', 'Период не закончен');
