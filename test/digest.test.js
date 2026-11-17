@@ -287,3 +287,56 @@ test('roles SHOULD narrow tiles and the title to the header segment and OS filte
   assert.ok(accountant.element.querySelector('.metric__warning'), '2 оценки — общая пометка «Мало оценок»');
 });
 
+
+test('roles SHOULD count 1–3 ratings with feedback and their share of 1–3 per role', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { digestRole } = await import('../site/js/blocks/digest.js');
+  /* has_feedback — как его ставит импорт (tools/test_import.py): недозвон и отказ без комментария — false (J-134) */
+  const accountant = (date, mark, has_feedback) => fact(date, mark, { role: 'Бухгалтер', has_feedback });
+  const rows = [
+    accountant('2026-05-04', 1, true), // экспертиза с установленной причиной
+    accountant('2026-05-05', 2, false), // «Выяснить причину снижения не удалось, клиент не отвечает» без комментария
+    accountant('2026-05-06', 3, false), // отказ от ОС без комментария
+    accountant('2026-05-07', 3, true), // комментарий клиента
+    accountant('2026-05-08', 5, true), // 4–5 в счёт не входят, даже с комментарием
+    accountant('2026-06-01', 5, false),
+  ];
+  const role = buildRoles({ rows, month: '2026-05', reference: null, channel: 'АБМ' }).roles[2];
+  assert.deepEqual(role.feedback, { count: 2, negative: 4, share: 50 });
+  assert.deepEqual(buildRoles({ rows: [accountant('2026-05-04', 2, undefined), accountant('2026-06-01', 5, true)], month: '2026-05', reference: null, channel: 'АБМ' })
+    .roles[2].feedback, { count: null, negative: 1, share: null }, 'признак не вычислен — нет числа, а не 0');
+  assert.deepEqual(buildRoles({ rows: [accountant('2026-05-04', 5, true), accountant('2026-06-01', 5, true)], month: '2026-05', reference: null, channel: 'АБМ' })
+    .roles[2].feedback, { count: 0, negative: 0, share: null }, 'без оценок 1–3 доли нет');
+
+  const context = { channelRows: rows, dimensions: [], state: { channel: 'АБМ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
+  const block = createBlock({ title: 'Роль' });
+  digestRole(2)(block, context);
+  const marks = (node) => node.querySelectorAll('.metric__hint, .metric__warning, .metric__forecast').length;
+  const captions = block.element.querySelectorAll('.metric__caption');
+  assert.equal(captions.length, 1, 'одна строка под числом: оценки и «с ОС» вместе');
+  const row = block.element.querySelector('.role-card__feedback');
+  assert.equal(row.parentElement, captions[0]);
+  assert.match(row.textContent, /^2 с ОС/, 'на экране — только число с ОС, доли нет');
+  assert.doesNotMatch(captions[0].textContent.replace(/С ОС —[\s\S]*$/, ''), /от 1–3/);
+  assert.equal(marks(block.element.querySelector('.role-card__lead')), 1, 'один знак на строку');
+  const warning = row.querySelector('.metric__warning');
+  assert.ok(warning, '5 оценок — малая выборка: знак — предупреждение, а не «?»');
+  const label = warning.getAttribute('aria-label');
+  assert.match(label, /^Мало оценок\. Меньше 420\sоценок за период\. /);
+  assert.match(label, /2 с ОС — 50,0\s%\sот оценок 1–3/);
+  assert.match(label, /Входят: комментарий клиента или обзвон с установленной причиной снижения\. /);
+  assert.match(label, /Не входят: недозвон и отказ от ОС без комментария$/);
+
+  const many = [...Array.from({ length: 420 }, () => accountant('2026-05-11', 5, false)), accountant('2026-05-04', 1, true), accountant('2026-06-01', 5, false)];
+  digestRole(2)(block, { ...context, channelRows: many });
+  const hint = block.element.querySelector('.role-card__feedback').querySelector('.metric__hint');
+  assert.ok(hint, 'выборка достаточна — «?»');
+  assert.equal(marks(block.element.querySelector('.role-card__lead')), 1);
+  assert.doesNotMatch(hint.getAttribute('aria-label'), /Мало оценок/);
+  assert.match(hint.getAttribute('aria-label'), /^1 с ОС — 100,0\s%\sот оценок 1–3/);
+
+  digestRole(2)(block, { ...context, channelRows: [accountant('2026-05-04', 2, undefined), accountant('2026-06-01', 5, true)] });
+  assert.match(block.element.querySelector('.role-card__feedback').textContent, /^— с ОС/, 'признак не вычислен — тире');
+});

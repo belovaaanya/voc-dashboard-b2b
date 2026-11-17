@@ -29,7 +29,8 @@ const MARGIN = { top: 26, right: 12, bottom: 28, left: 44 };
 /* Ревью 13.11: названия осей — над шкалами, слева и справа на одной линии, с теми же краями, что их цифры */
 const AXIS_TITLE_Y = 8;
 /* Неделя 16–22.11: точка мельче — линия не теряется среди точек; мишень мыши — столбец интервала, он прежний */
-const POINT_RADIUS = 2;
+/* Радиус точки — половина --chart-dot (3 px): геометрия подписей и мишеней знает его заранее */
+const POINT_RADIUS = 1.5;
 /* Запас клипа под точку при наведении (3,5 + кольцо 3) и выбранную (5 + обводка); ряды по x обрезаны точно (B-02, V-05) */
 const PLOT_BLEED = 7;
 /* Переход тона линии — по центру границы коридора (J-15): точка у границы не стоит на сером участке */
@@ -84,6 +85,8 @@ function chartScaleTabs(block, context, scale) {
     ...(context.analyst ? {} : { options: MAIN_SCALES }),
     selected: scale,
     onSelect: (value) => {
+      /* J-?: в группе аналитики шаг общий — выбор пишет его в состояние группы */
+      if (context.setStep) return context.setStep(value);
       chartScale.choose(value, context.period);
       renderDynamics(block, context);
     },
@@ -467,7 +470,12 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   const bottom = yPosition(plan.min, domain, plot);
   /* Коридор плана — зелёный градиент слева направо, как везде (неделя 16–22.11): цвет стопов — токен --color-plan-band */
   const band = svgNode('linearGradient', 'chart-plan-band-gradient', { id: ids.planBand, gradientUnits: 'userSpaceOnUse', x1: 0, x2: plot.width, y1: 0, y2: 0 });
-  band.append(svgNode('stop', 'chart-plan-band-stop chart-plan-band-stop--clear', { offset: 0 }), svgNode('stop', 'chart-plan-band-stop', { offset: 1 }));
+  /* J-?: стопы коридора 0 · 30 % · 75 % — общие с мини-линиями и легендой (--color-plan-band-mid, --color-plan-band) */
+  band.append(
+    svgNode('stop', 'chart-plan-band-stop chart-plan-band-stop--clear', { offset: 0 }),
+    svgNode('stop', 'chart-plan-band-stop chart-plan-band-stop--mid', { offset: 0.3 }),
+    svgNode('stop', 'chart-plan-band-stop', { offset: 0.75 }),
+  );
   defs.append(band);
   const radius = Math.min(bandRadius(group), (bottom - top) / 2);
   group.append(svgNode('rect', 'chart-plan-band', { x: 0, y: top, width: plot.width, height: bottom - top, rx: radius, ry: radius, fill: `url(#${ids.planBand})` }));
@@ -475,7 +483,6 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   appendClip(defs, ids.above, plot, { y: -PLOT_BLEED, height: top + PLOT_BLEED });
   appendClip(defs, ids.below, plot, { y: bottom, height: plot.height - bottom + PLOT_BLEED });
   appendZoneGradient(defs, ids.zones, plot, top, bottom);
-  appendZoneGradient(defs, ids.glow, plot, top, bottom, ' chart-zones--glow');
   const clearAbove = Math.max(top - BAND_FILL_GAP, 0);
   const clearBelow = Math.min(bottom + BAND_FILL_GAP, plot.height);
   appendGradient(defs, ids.fillAbove, 'positive', { strong: Math.min(highest, clearAbove), clear: clearAbove });
@@ -484,7 +491,7 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   appendPathGroup(group, areaPaths(points, top), 'chart-area', { ...clipped(ids.above), ...filled(ids.fillAbove) });
   appendPathGroup(group, areaPaths(points, bottom), 'chart-area', { ...clipped(ids.below), ...filled(ids.fillBelow) });
   const lines = linePaths(points);
-  appendPathGroup(group, lines, 'chart-line chart-line--glow', stroked(ids.glow));
+  /* Неделя 16–22.11 (макет пользователя): линия без свечения — одна линия тоном зон */
   appendPathGroup(group, lines, 'chart-line chart-line--zones', stroked(ids.zones));
 }
 
@@ -670,24 +677,12 @@ function selectedColumns(series, points, plot, state) {
   return group;
 }
 
-/*
-  Неделя 16–22.11: выбранная и последняя точки — светящийся круг, как иконка типа события (J-269): тёмная сердцевина
-  сверху, яркий тон к краю и свечение тона. Градиент — свой на тон в defs графика, цвет — у классов в стилях
-*/
+/* Выбранная и последняя точки — метка цвета своей зоны (зелёная, красная, серая по плану) */
 const POINT_MARK_TONES = { above: 'positive', below: 'negative', 'in-plan': 'neutral', default: 'neutral' };
 
-function appendMarkGradients(defs, prefix) {
-  for (const tone of ['positive', 'negative', 'neutral']) {
-    const gradient = svgNode('radialGradient', `chart-mark chart-mark--${tone}`, { id: `${prefix}-mark-${tone}`, cx: 0.5, cy: 0.5, r: 0.5, fx: 0.5, fy: 0.3 });
-    gradient.append(svgNode('stop', 'chart-mark__core', { offset: 0 }), svgNode('stop', 'chart-mark__tone', { offset: 0.6 }),
-      svgNode('stop', 'chart-mark__rim', { offset: 1 }));
-    defs.append(gradient);
-  }
-}
-
+/* Неделя 16–22.11 (макет пользователя): метка — точка цвета зоны крупнее обычной, без градиента и свечения */
 function markPoint(circle, prefix, tone) {
   circle.classList.add('is-mark', `chart-point--mark-${tone}`);
-  circle.style.fill = `url(#${prefix}-mark-${tone})`;
 }
 
 const lastIndex = (points) => points.reduce((found, { y }, index) => (y === null ? found : index), -1);
@@ -699,7 +694,6 @@ function appendDamageLine(group, defs, points, plot, ids) {
   appendGradient(defs, ids.damage, 'damage-area', { strong: Math.min(...ys), clear: plot.height });
   appendPathGroup(group, areaPaths(points, plot.height), 'chart-area', filled(ids.damage));
   const lines = linePaths(points);
-  appendPathGroup(group, lines, 'chart-line chart-line--glow chart-line--damage');
   appendPathGroup(group, lines, 'chart-line chart-line--damage');
 }
 
@@ -907,9 +901,8 @@ function drawChart(block, context, stage, tooltip, model, size) {
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
-  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'glow', 'fillAbove', 'fillBelow', 'volume', 'damage', 'planBand']
+  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'fillAbove', 'fillBelow', 'volume', 'damage', 'planBand']
     .map((name) => [name, `${prefix}-${name}`]));
-  appendMarkGradients(defs, prefix);
   const bled = { y: -PLOT_BLEED, height: plot.height + PLOT_BLEED * 2 };
   appendClip(defs, ids.series, plot, bled);
   appendClip(defs, ids.marks, plot, { y: -MARGIN.top, height: plot.height + MARGIN.top + PLOT_BLEED, sideBleed: PLOT_BLEED });
@@ -988,14 +981,17 @@ function renderChart(block, context, scale, plan) {
 
 export function renderDynamics(block, context) {
   lastContexts.set(block, context);
-  /* Ревью 13.11: над графиком уже заголовок группы «Динамика, события и антидрайверы» — своё название видно только развёрнутым */
-  block.setTitle('Динамика VOC', undefined, { hidden: !block.isExpanded() });
+  /*
+    Неделя 16–22.11: группа аналитики разрезана на карточки со своими заголовками («Антидрайверы», «Топ проблем») —
+    название графика видно всегда, тем же заголовком карточки. Раньше (ревью 13.11) его прятал заголовок группы над ним
+  */
+  block.setTitle('Динамика VOC');
   /* J-40: общий период блока аналитики выбирается в шапке группы, а не графика */
   /* Развёрнутая карточка закрывает шапку группы: общий период тогда подписан в своей шапке, без выбора */
   const period = context.periodControl?.shared
     ? (block.isExpanded() ? { ...context.period } : null)
     : { ...context.period, ...(context.periodControl ? { picker: context.periodControl } : {}) };
-  const scale = scaleFor(context.period, context.analyst);
+  const scale = context.step ?? scaleFor(context.period, context.analyst);
   const plan = planFor(context.reference?.plan, {
     channel: context.state.channel,
     from: context.period.from,
@@ -1003,7 +999,13 @@ export function renderDynamics(block, context) {
   });
   const { chart, draw, model, mode } = renderChart(block, context, scale, plan);
   const download = downloadAction(() => exportFileName('Динамика VOC', context), () => dynamicsSheets(context, model, scale));
-  block.setHead({ ...(period ? { period } : {}), controls: [mode, chartScaleTabs(block, context, scale)], actions: [expandAction(block, context), download] });
+  /*
+    Неделя 16–22.11: шаг один на группу аналитики — переключатель в строке общего периода, своего у графика нет (было три
+    переключателя, стал один). Развёрнутая карточка закрывает строку группы — тогда шаг выбирается в её шапке и пишется
+    в тот же общий шаг. Вне группы (без `setStep`) — свой переключатель, как раньше
+  */
+  const ownStep = !context.setStep || block.isExpanded();
+  block.setHead({ ...(period ? { period } : {}), controls: ownStep ? [mode, chartScaleTabs(block, context, scale)] : [mode], actions: [expandAction(block, context), download] });
   block.setContent(chart);
   draw();
 }

@@ -50,3 +50,22 @@ test('J-181 ручной масштаб графика помнится вмес
   renderDynamics(block, context('2026-04-01', '2026-05-29'));
   assert.equal(pressed(block), automatic, 'новый период — снова автоматический');
 });
+
+test('неделя 16–22.11: в группе аналитики шаг один — у графика своего переключателя нет, график берёт context.step', () => {
+  const chosen = [];
+  const group = { ...context('2026-04-01', '2026-05-30'), step: 'week', setStep: (step) => chosen.push(step) };
+  const block = createBlock({ id: 'dynamics', title: 'Динамика VOC' });
+  renderDynamics(block, group);
+  assert.equal(tabs(block), undefined, 'переключатель шага — в строке общего периода группы');
+  const expanded = { ...block, isExpanded: () => true, setExpanded() {} };
+  renderDynamics(expanded, group);
+  assert.equal(pressed(block), 'Недели', 'развёрнутая карточка закрывает строку группы — шаг в её шапке, выбран общий');
+  select(block, 'Месяцы');
+  assert.deepEqual(chosen, ['month'], 'выбор пишет общий шаг группы');
+  /* Автоматический шаг группы: график принимает любой шаг страницы — замены и подписи о ней у него нет */
+  const auto = createBlock({ id: 'dynamics', title: 'Динамика VOC' });
+  const autoExpanded = { ...auto, isExpanded: () => true, setExpanded() {} };
+  renderDynamics(autoExpanded, { ...group, step: 'day', stepIsAuto: true, analyst: true });
+  assert.equal(pressed(auto), 'Дни', 'развёрнутый переключатель показывает шаг графика');
+  assert.doesNotMatch(auto.element.textContent ?? '', /слишком мелкие|слишком крупные/, 'подписи замены шага у графика нет');
+});

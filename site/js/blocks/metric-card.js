@@ -70,7 +70,8 @@ const TREND_CAPTION = {
 
 /* «В плане» — бледный зелёный, «Выше плана» — насыщенный: для руководителей «выше плана» — премия, разница читается сразу; слово называет любое состояние (D-26) */
 const PLAN_BADGE = {
-  [IN_PLAN]: { caption: 'В плане', tone: 'positive' },
+  /* Редизайн пользователя: «В плане» — нейтральный бейдж цветом второстепенного текста, цвет — только у отклонений */
+  [IN_PLAN]: { caption: 'В плане', tone: 'quiet' },
   [ABOVE_PLAN]: { caption: 'Выше плана', tone: 'positive' },
   [BELOW_PLAN]: { caption: 'Ниже плана', tone: 'negative' },
 };
@@ -91,11 +92,15 @@ export function deltaNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.goo
   return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className, large, arrow });
 }
 
-/** Дельта стоит рядом с числом; без сравнения слот пуст и скрыт — карточка не меняет высоту (B-07). */
-export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, large = false } = {}) {
-  const node = deltaNode(value, { shape, growth, className: 'metric__lead', large });
+/**
+ * Дельта стоит рядом с числом; без сравнения слот пуст и скрыт — карточка не меняет высоту (B-07).
+ * `strong` — дельта VOC карточек метрик по редизайну: 14 px SemiBold и цвета макета (`delta--strong`).
+ */
+export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, large = false, strong = false } = {}) {
+  const className = strong ? 'metric__lead delta--strong' : 'metric__lead';
+  const node = deltaNode(value, { shape, growth, className, large });
   if (node) return node;
-  const empty = delta({ text: '\u00a0', direction: 'flat', large, className: 'metric__lead metric__lead--empty' });
+  const empty = delta({ text: '\u00a0', direction: 'flat', large, className: `${className} metric__lead--empty` });
   empty.setAttribute('aria-hidden', 'true');
   return empty;
 }
@@ -113,8 +118,9 @@ const TREND_STEP = { month: 'по месяцам', quarter: 'по квартал
  * Подписи — только у крайних точек: VOC над точкой, шаг под линией («сен … ноя»); средняя точка без подписи —
  * три подписи в остаток строки не помещаются. В узкой карточке подписи гаснут (metrics.css). Все шаги и значения —
  * в подсказке и доступном имени. Шаг без оценок — разрыв; меньше двух точек с оценками — тренда нет.
+ * Редизайн пользователя: без свечения линии, пунктира плана и вертикали последней точки; точки 3 × 3 px (`dots: 'sm'`).
  */
-export function trendNode(values, steps, step, { direction = null, tone = null, level = null, domain = null } = {}) {
+export function trendNode(values, steps, step, { direction = null, tone = null, domain = null } = {}) {
   if (values.filter((value) => value !== null).length < 2) return null;
   const trend = element('span', 'metric__trend');
   const caption = `VOC ${TREND_STEP[step] ?? ''}: ${steps.map(({ label }, index) => `${label} ${values[index] === null ? 'нет оценок' : formatVoc(values[index])}`).join(', ')}`;
@@ -125,7 +131,7 @@ export function trendNode(values, steps, step, { direction = null, tone = null, 
   /* Цвет — `trendTone`: направление, мало оценок — серый; без `tone` — направление */
   /* Общая шкала сегментов (`domain`): точки за её краем прижаты к краю, подписи — настоящие значения */
   trend.append(sparkline(clampToDomain(values, domain), {
-    tone: tone ?? GROWTH.good[direction] ?? 'neutral', wide: true, fill: true, halo: true, endRule: true, level,
+    tone: tone ?? GROWTH.good[direction] ?? 'neutral', wide: true, fill: true, dots: 'sm',
     ...(domain ? { domain } : {}),
     label: (_value, index) => (end(index) ? formatVoc(values[index]) : null),
     axis: steps.map(({ label }, index) => (end(index) ? label : '')),
@@ -153,7 +159,9 @@ export function badgeNode(value, plan) {
   const status = planStatus(value, plan);
   if (!status) return null;
   const glow = planGlow(value, plan);
-  const node = badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone, { strength: PLAN_STRENGTH[glow] });
+  /* Свечение по силе — только у отклонений: нейтральный «В плане» — обычный бейдж тона */
+  /* Все бейджи плана — одной ролью и одного размера (`plan`): «В плане» и «Ниже плана» не скачут по кеглю и начертанию */
+  const node = badge(PLAN_BADGE[status].caption, PLAN_BADGE[status].tone, { strength: status === IN_PLAN ? null : PLAN_STRENGTH[glow], plan: true });
   const strong = STRONG_CAPTION[glow];
   if (strong) {
     node.setAttribute('aria-label', strong);
@@ -231,8 +239,8 @@ export function planDotNode(value, plan) {
   const status = planStatus(value, plan);
   if (!status) return null;
   const caption = STRONG_CAPTION[planGlow(value, plan)] ?? PLAN_BADGE[status].caption;
-  /* Точка дайджеста — прежнего тона: «В плане» нейтрален только у бейджа шапки */
-  const dot = statusDot(status === IN_PLAN ? 'positive' : PLAN_BADGE[status].tone);
+  /* Редизайн: «В плане» — нейтральная точка, как бейдж шапки (#218); цвет — только у «Выше» и «Ниже плана» */
+  const dot = statusDot(status === IN_PLAN ? 'quiet' : PLAN_BADGE[status].tone);
   dot.title = caption;
   dot.removeAttribute('aria-hidden');
   dot.setAttribute('role', 'img');
@@ -269,7 +277,7 @@ export function countGroupNode(count, previousCount, period = null) {
   Прогноз двумя строками: подсказка не переносит строки и не шире 440 px, а «к концу квартала … к III кварталу»
   одной строкой в неё не помещается
 */
-function forecastLines(count, previousCount, period) {
+export function forecastLines(count, previousCount, period) {
   const forecast = ratingsForecast(count, period, previousCount);
   if (!forecast) return null;
   const total = roundCount(forecast.forecast);

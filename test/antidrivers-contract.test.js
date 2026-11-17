@@ -28,7 +28,7 @@ test('J-11 renderer SHOULD use frequency, dimension and timeseries contracts', (
   assert.doesNotMatch(source, /rankAntidrivers|ranking\.delta|comparisonUnavailable/);
   assert.match(source, /buildHeatmap/);
   assert.match(source, /DIMENSIONS/);
-  assert.match(source, /recommendedScale/);
+  assert.match(source, /groupStep\(null, viewContext\.period, context\.analyst\)/);
   assert.doesNotMatch(source, /\.mark\b|toFixed|Intl\.|toLocaleString/);
 });
 
@@ -59,26 +59,27 @@ test('ANTI-7 positive control: ФО back in the cuts and a reordered list are ca
   assert.deepEqual(cutOffences(`${source}\nconst cuts = [...dimensions, CATEGORY_CUT];`), ['ДКО back']);
 });
 
-/* Подпись строки — одна строка с многоточием, полная — в подсказке, имя строки то же (R-47) */
+/* Подпись строки — до двух строк с многоточием после второй, полная — в подсказке, имя строки то же (R-47) */
 function labelOffences(source, css) {
   const rule = css.match(/\.heatmap__row-label\s*\{([^}]*)\}/)?.[1] ?? '';
   return [
-    [/white-space:\s*nowrap/.test(rule), 'nowrap'],
+    [!/white-space:\s*nowrap/.test(rule) && /-webkit-box-orient:\s*vertical/.test(rule), 'two lines'],
     [/overflow:\s*hidden/.test(rule), 'overflow'],
-    [/text-overflow:\s*ellipsis/.test(rule), 'ellipsis'],
+    [/-webkit-line-clamp:\s*2;/.test(rule), 'ellipsis'],
     [/max-width:\s*calc\(var\(--heatmap-row-title-width\)/.test(rule), 'fixed width'],
     [/withOverflowTitle\(element\('span', 'heatmap__row-label'/.test(source), 'tooltip'],
   ].filter(([ok]) => !ok).map(([, name]) => name);
 }
 
-test('ANTI-14 row label SHOULD stay on one line with an ellipsis and the full name in a tooltip', () => {
+test('ANTI-14 row label SHOULD wrap to two lines with an ellipsis after the second and the full name in a tooltip', () => {
   assert.deepEqual(labelOffences(read('site/js/blocks/antidrivers.js'), CSS), []);
   assert.match(read('tools/visual_audit.mjs'), /\.heatmap__row-label:has\(> \[title\]\)/);
 });
 
-test('ANTI-14 positive control: a wrapping label and a label without tooltip are caught', () => {
+test('ANTI-14 positive control: a one-line label, a three-line label and a label without tooltip are caught', () => {
   const source = read('site/js/blocks/antidrivers.js');
-  assert.deepEqual(labelOffences(source, CSS.replace('white-space: nowrap;', 'white-space: normal;')), ['nowrap']);
+  assert.deepEqual(labelOffences(source, CSS.replace('-webkit-box-orient: vertical;', 'white-space: nowrap;')), ['two lines']);
+  assert.deepEqual(labelOffences(source, CSS.replace('-webkit-line-clamp: 2;', '-webkit-line-clamp: 3;')), ['ellipsis']);
   assert.deepEqual(labelOffences(source.replaceAll('withOverflowTitle(element', '(element'), CSS), ['tooltip']);
 });
 
@@ -207,4 +208,49 @@ test('J-181 блоки не держат на уровне модуля функ
   assert.doesNotMatch(read('site/js/blocks/antidrivers.js'), REBOUND_FUNCTION);
   assert.doesNotMatch(read('site/js/blocks/insights.js'), /^let searchQuery\b/m, 'запрос поиска — у блока, как выбор типов');
   assert.match('let cutTabs = () => null;', REBOUND_FUNCTION, 'positive control');
+});
+
+/* Ширина колонки по названиям (J-193) меряется в одну строку: перенос на две строки не прячет переполнение */
+test('ANTI-14 title width SHOULD be measured with one-line labels', () => {
+  const source = read('site/js/blocks/antidrivers.js');
+  assert.match(source, /view\.dataset\.measureTitles = '';\s*const measured = contentTitleWidth\([^;]*;\s*delete view\.dataset\.measureTitles;/);
+  assert.match(CSS, /\.antidriver-heatmap\[data-measure-titles\] \.heatmap__row-label\s*\{[^}]*white-space:\s*nowrap/);
+});
+
+/* Ячейки по макету пользователя (Figma 5366:8325 / 5362:3817): значения — токены, светлая красная — заливка от центра */
+function figmaCellOffences(css, tokens, source) {
+  return [
+    [/\.antidriver-heatmap \.heatmap-cell,\s*\.antidriver-heatmap \.heatmap-cell--muted\s*\{[^}]*background:\s*var\(--heatmap-cell-surface\)/.test(css), 'surface'],
+    [/:root\[data-theme='light'\] \.antidriver-heatmap \.heatmap-cell--bad:not\(\.heatmap-cell--muted\)\s*\{[^}]*--bad-share:\s*clamp\([^}]*var\(--heat-strength[^}]*var\(--heatmap-bad-core\) var\(--bad-share\)/.test(css), 'light fill grows with strength'],
+    [/\.heatmap-cell--bad\.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--color-negative\) var\(--heatmap-bad-share-max\)/.test(css), 'hot red'],
+    [/\.heatmap-cell--good\.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--heatmap-good-hot-fill\)/.test(css), 'hot green'],
+    [/\.antidriver-heatmap \.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*color:\s*var\(--color-on-accent\)[^}]*font:\s*var\(--type-caption-bold\)/.test(css), 'hot text'],
+    [(tokens.match(/--heatmap-cell-surface:/g) ?? []).length === 2, 'surface in both themes'],
+    [/const HOT_LEVEL = 0\.5;/.test(source) && /hotBad = highlight\.tone === 'bad'[^;]*highlight\.strength >= HOT_LEVEL;/.test(source) && /hotGood = highlight\.tone === 'good'[^;]*selectedDay\(context, column\);/.test(source), 'threshold'],
+    [!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css.slice(css.indexOf('Ячейки карты по макету'))), 'raw colours in block'],
+  ].filter(([ok]) => !ok).map(([, name]) => name);
+}
+
+test('ANTI-16 heatmap cells SHOULD follow the user mockup through tokens', () => {
+  assert.deepEqual(figmaCellOffences(CSS, read('site/css/tokens.css'), read('site/js/blocks/antidrivers.js')), []);
+});
+
+test('ANTI-16 positive control: a raw colour and a missing light fill are caught', () => {
+  const tokens = read('site/css/tokens.css');
+  const source = read('site/js/blocks/antidrivers.js');
+  assert.deepEqual(figmaCellOffences(`${CSS}\n.antidriver-heatmap .x { color: #FF2468; }`, tokens, source), ['raw colours in block']);
+  assert.deepEqual(figmaCellOffences(CSS.replace('var(--heatmap-good-hot-fill);', 'var(--tone-pill);'), tokens, source), ['hot green']);
+  assert.deepEqual(figmaCellOffences(CSS, tokens, source.replace('const HOT_LEVEL = 0.5;', 'const HOT_LEVEL = 0.75;')), ['threshold']);
+});
+
+/* Частотность справа — подписью без заливки, закреплена справа; затухание края — левее неё */
+test('колонка «Упоминаний» закреплена справа, без пилюли, затухание края — левее неё', () => {
+  const rule = CSS.match(/\.heatmap \.heatmap__freq\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(rule, /position:\s*sticky/);
+  assert.match(rule, /inset-inline-end:\s*0/);
+  assert.match(rule, /min-width:\s*var\(--heatmap-freq-width\)/);
+  assert.match(rule, /background:\s*var\(--heatmap-sticky-fill\)/, 'фон карточки, не заливка тона');
+  assert.doesNotMatch(rule, /tone|radius/);
+  assert.match(CSS, /data-fade-end='true'\]\)::after\s*\{[^}]*inset-inline-end:\s*var\(--heatmap-freq-width\)/);
+  assert.doesNotMatch(read('site/js/blocks/antidrivers.js'), /heatCell\([^)]*frequency/, 'не пилюля');
 });

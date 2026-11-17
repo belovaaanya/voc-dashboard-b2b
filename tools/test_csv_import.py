@@ -649,6 +649,34 @@ class FragmentTest(unittest.TestCase):
         name = next(file["name"] for file in manifest["files"] if file["role"] == "ratings")
         return {row["voc_ccode"]: row["mark"] for row in json.loads((store.data_dir / name).read_text(encoding="utf-8"))}
 
+    def test_replace_drops_codes_missing_from_new_file(self):
+        """J-?: главное у «Заменить данные»: оценки, которых нет в новом файле (после переразметки), уходят из данных."""
+        store, _ = self.store_with(("АБМ__1.csv", fragment_rows(("a", 1, "x", "П"), ("b", 2, "x", "П"))),
+                                   ("АБМ__2.csv", fragment_rows(("c", 3, "x", "П"))))
+        self.assertEqual(self.ratings(store), {"a": 1, "b": 2, "c": 3}, "positive control: три кода из двух частей")
+        store.replace_sheet("АБМ", [store.stage("переразметка.csv", [fragment_rows(("a", 4, "y", "П"))])])
+        self.assertEqual(self.ratings(store), {"a": 4})
+        self.assertEqual([sheet["fragments"] for sheet in store.describe()["sheets"] if sheet["name"] == "АБМ"], [1])
+
+    def test_replace_refuses_other_channel_by_name_and_by_column(self):
+        """Лист НИБ задаёт канал строкам сам: файл АБМ на его месте молча стал бы данными НИБ."""
+        store = SheetStore(self.root / "nib")
+        nib = fragment_rows(("n", 5, "x", "П")).replace(";АБМ;".encode(), ";НИБ;".encode())
+        store.import_sheets([store.stage(name, [body]) for name, body in (("Справочник НИБ.csv", DICTIONARY), ("НИБ.csv", nib))])
+        manifest = (store.data_dir / "manifest.json").read_bytes()
+        abm = fragment_rows(("a", 1, "x", "П"))
+        for file in ("АБМ.csv", "переразметка.csv"):
+            with self.subTest(file=file), self.assertRaises(ImportFailed) as failure:
+                store.replace_sheet("НИБ", [store.stage(file, [abm])])
+            self.assertEqual(failure.exception.errors[0]["code"], "replace-other")
+            self.assertIn("АБМ", failure.exception.errors[0]["hint"])
+        self.assertEqual((store.data_dir / "manifest.json").read_bytes(), manifest)
+        self.assertEqual(len(list(store.sheets_dir.glob("*.csv"))), 2, "отказ не оставляет файлов")
+        # Positive control: файл своего канала с нейтральным именем заменяет
+        renewed = fragment_rows(("m", 4, "y", "П")).replace(";АБМ;".encode(), ";НИБ;".encode())
+        store.replace_sheet("НИБ", [store.stage("переразметка.csv", [renewed])])
+        self.assertEqual(set(self.ratings(store)), {"m"})
+
     def test_store_appends_and_new_upload_wins_regardless_of_label(self):
         store, _ = self.store_with(("АБМ__2026-11.csv", fragment_rows(("a", 1, "x", "П"), ("b", 2, "x", "П"))))
         result = store.import_sheets([store.stage("АБМ__2026-01.csv", [fragment_rows(("a", 5, "x", "П"))])])
@@ -839,6 +867,54 @@ class StoreTest(unittest.TestCase):
         with self.assertRaises(ImportFailed) as failure:
             self.store.import_sheets([self.stage("Лист1.csv", b"a;b\n1;2\n")])
         self.assertEqual(failure.exception.errors[0]["code"], "schema")
+
+    def test_replace_channel_swaps_all_parts_in_place(self):
+        """J-?: «Заменить данные АБМ» — один файл вместо всех частей листа, без удаления и повторной загрузки."""
+        body = self.paths["АБМ"].read_bytes()
+        # Часть из двух строк старый лист целиком не перекрывает — у листа остаются две части
+        part = b"\n".join(body.split(b"\n")[:3]) + b"\n"
+        self.store.import_sheets([self.stage("АБМ__часть.csv", part)])
+        order = [entry["name"] for entry in self.store.sheets()]
+        self.assertEqual(order.count("АБМ"), 2, "positive control: у листа две части")
+        others = {entry["name"]: entry["file"] for entry in self.store.sheets() if entry["name"] != "АБМ"}
+        result = self.store.replace_sheet("АБМ", [self.stage("АБМ переразметка.csv", body)])
+        entries = self.store.sheets()
+        self.assertEqual(result["replaced"], "АБМ")
+        self.assertEqual([entry["name"] for entry in entries], [name for index, name in enumerate(order) if name != "АБМ" or order.index("АБМ") == index])
+        self.assertEqual({entry["name"]: entry["file"] for entry in entries if entry["name"] != "АБМ"}, others)
+        self.assertEqual([entry["label"] for entry in entries if entry["name"] == "АБМ"], [""])
+        self.assertEqual(len(self.csv_files()), len(self.paths), "старые части удалены с диска")
+
+    def test_broken_replacement_keeps_previous_channel(self):
+        files, index = self.csv_files(), self.store.sheets()
+        with self.paths["АБМ"].open(encoding="utf-8-sig", newline="") as file:
+            rows = list(csv.reader(file))
+        mark = next(index for index, name in enumerate(rows[0]) if name in {"MARK1_VALUE", "mark1"})
+        rows[1][mark] = "6"
+        with tempfile.TemporaryFile("w+", encoding="utf-8", newline="") as file:
+            csv.writer(file).writerows(rows)
+            file.seek(0)
+            body = file.read().encode("utf-8")
+        with self.assertRaises(ImportFailed) as failure:
+            self.store.replace_sheet("АБМ", [self.stage("АБМ.csv", body)])
+        self.assertIn("mark-range", [error["code"] for error in failure.exception.errors])
+        self.assertEqual((self.csv_files(), self.store.sheets()), (files, index))
+        self.assertEqual((self.store.data_dir / "manifest.json").read_bytes(), self.manifest)
+
+    def test_replace_guards(self):
+        body = self.paths["АБМ"].read_bytes()
+        cases = (
+            ("АБМ", ["АБМ.csv", "АБМ__2.csv"], "replace-one"),
+            ("КИБ", ["КИБ.csv"], "replace-unknown"),
+            ("plan", ["plan.csv"], "replace-unknown"),
+            ("АБМ", ["НИБ.csv"], "replace-other"),
+        )
+        for channel, names, code in cases:
+            with self.subTest(channel=channel, names=names), self.assertRaises(ImportFailed) as failure:
+                self.store.replace_sheet(channel, [self.stage(name, body) for name in names])
+            self.assertEqual(failure.exception.errors[0]["code"], code)
+            self.assertEqual(len(self.csv_files()), len(self.paths), "отказ не оставляет файлов")
+        self.assertEqual((self.store.data_dir / "manifest.json").read_bytes(), self.manifest)
 
     def test_remove_rebuilds_or_keeps_sheet(self):
         result = self.store.remove_sheet("insights")

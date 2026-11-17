@@ -9,6 +9,8 @@ import { element, withFullLabel } from '../ui/dom.js';
 import { copyButton } from '../components/copy-button.js';
 import { detailRows } from '../state/detail-event.js';
 import { formatCount, formatDate, quoted } from '../core/format.js';
+import { detailSheets, exportFileName } from '../core/export.js';
+import { downloadAction } from '../ui/download.js';
 import { icon } from '../ui/icons.js';
 import { filterPopover } from '../components/filter-popover.js';
 import { pagingButtons } from '../components/paging.js';
@@ -18,6 +20,10 @@ import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import {
   buildVerbatimRows,
   CLASSIFICATION_HINTS,
+  emotionsNoteFor,
+  INTENSITY_HINTS,
+  INTENSITY_LABELS,
+  intensityLabel,
   filterVerbatimRows,
   filterPairParts,
   searchVerbatimRows,
@@ -75,6 +81,9 @@ const COLUMNS = [
   { key: 'expertise', label: 'Экспертиза УИУКО', full: 'Разбор обращения сотрудником банка, не слова клиента', text: (row) => row.expertise ?? NONE },
   { key: 'segment', label: 'Сегмент', filter: 'segment', text: (row) => row.segment ?? NONE },
   { key: 'role', label: 'Роль', filter: 'role', text: (row) => row.role ?? NONE },
+  /* Пины клиента — `private`: в таблице и её Excel, но не в копировании отзыва с контекстом */
+  { key: 'uPin', label: 'U-pin', full: 'идентификатор клиента — юрлица; из выгрузки', private: true, text: (row) => row.uPin ?? NONE },
+  { key: 'xPin', label: 'X-pin', full: 'идентификатор уполномоченного лица клиента; из выгрузки', private: true, text: (row) => row.xPin ?? NONE },
   { key: 'cps', label: 'Дирекция', filter: 'cps', text: (row) => joined(row.cps) },
   { key: 'products', label: 'Продукт', filter: 'products', text: (row) => joined(row.products) },
   { key: 'triggers', label: 'Триггер', full: afterDash(CLASSIFICATION_HINTS.trigger), filter: 'triggers', text: (row) => joined(row.triggers) },
@@ -82,7 +91,7 @@ const COLUMNS = [
   { key: 'category', label: 'ДКО: категория негатива', full: `Категория основного негатива. ${CLASSIFICATION_HINTS.dko}`, filter: 'category', text: (row) => row.category ?? NONE },
   { key: 'os', label: 'ОС', full: 'Операционная система', filter: 'os', text: (row) => row.os ?? NONE },
   { key: 'appVersion', label: 'Версия приложения', filter: 'appVersion', text: (row) => row.appVersion ?? NONE },
-  { key: 'domain', label: 'ФО', full: `Функциональная область. ${CLASSIFICATION_HINTS.labeling}`, text: (row) => row.domain ?? NONE },
+  { key: 'domain', label: 'Функ. область', full: `Функциональная область. ${CLASSIFICATION_HINTS.labeling}`, text: (row) => row.domain ?? NONE },
   { key: 'problemType', label: 'Тип проблемы', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problemType', text: (row) => row.problemType ?? NONE },
   { key: 'problem', label: 'Проблема', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problem', text: (row) => row.problem ?? NONE },
   /*
@@ -90,8 +99,8 @@ const COLUMNS = [
     накал считается по тону. Цитата эмоции — в подсказке комментария
   */
   { key: 'emotion', label: 'Эмоция', full: 'автоматическая разметка комментария; соседние эмоции разметка может путать', filter: 'emotion', text: (row) => row.emotion ?? NONE },
-  { key: 'intensity', label: 'Накал', full: 'накал эмоции от 0 до 3, автоматическая разметка комментария', filter: 'intensity', text: (row) => (row.intensity === null || row.intensity === undefined ? NONE : String(row.intensity)) },
-  { key: 'signals', label: 'Признаки', full: 'угроза уйти, повтор, деньги под угрозой — из разметки; скрытый негатив — оценка 4–5 с негативным тоном и накалом от 2', filter: 'signals', text: (row) => joined(row.signals ?? []) },
+  { key: 'intensity', label: 'Накал', full: `накал эмоции: ${INTENSITY_LABELS.map((label, index) => `${label.toLowerCase()} — ${INTENSITY_HINTS[index]}`).join('; ')}; автоматическая разметка комментария`, filter: 'intensity', text: (row) => intensityLabel(row.intensity) ?? NONE },
+  { key: 'signals', label: 'Признаки', full: 'угроза уйти, повтор (повторяющееся событие), деньги под угрозой — из разметки; скрытый негатив — оценка 4–5 с негативным тоном и накалом от «Выраженного»', filter: 'signals', text: (row) => joined(row.signals ?? []) },
 ];
 
 export const COLUMN_LABELS = COLUMNS.map(({ label }) => label);
@@ -135,7 +144,7 @@ function keepFocusAround(panel, trigger) {
   что в разрезе ДКО «Топ проблем». Группа категории — из строк выборки; без группы — «Без группы», последней
 */
 const NO_GROUP = 'Без группы';
-const NO_DOMAIN = 'Без ФО';
+const NO_DOMAIN = 'Без функ. области';
 
 /*
   Значения фильтра с группами — пары «группа + значение» (filterPair ядра): группа — из самой пары, без группы — `none`,
@@ -164,9 +173,9 @@ function columnChoices(column, options, selected, rows, context) {
   }
   if (column.filter === 'problem') {
     return (onDraft) => groupedChoices({
-      groups: problemGroups(options), selected, legend: 'Проблемы по ФО', valueLabel: pairValue,
-      toggleLabel: (caption) => `Проблемы ФО ${quoted(caption)}`,
-      search: { label: 'Поиск по ФО и проблеме', placeholder: 'Поиск…' },
+      groups: problemGroups(options), selected, legend: 'Проблемы по функ. областям', valueLabel: pairValue,
+      toggleLabel: (caption) => `Проблемы функ. области ${quoted(caption)}`,
+      search: { label: 'Поиск по функ. области и проблеме', placeholder: 'Поиск…' },
       onChange: onDraft,
     });
   }
@@ -274,7 +283,7 @@ export function reviewText(item, label, columns = COLUMNS) {
     return column.key === 'segment' && item.segment ? `${text} (${label('segment', item.segment)})` : text;
   };
   const context = columns
-    .filter(({ key }) => key !== 'comment' && key !== 'expertise')
+    .filter(({ key, private: hidden }) => key !== 'comment' && key !== 'expertise' && !hidden)
     .map((column) => [column.label, value(column)])
     .filter(([, text]) => text && text !== NONE)
     .map(([name, text]) => `${name}: ${text}`);
@@ -320,6 +329,22 @@ export function tableRow(item, label, columns = COLUMNS) {
     }
   }
   return row;
+}
+
+/* Ячейка Excel: оценка — числом, пустое — пустой ячейкой, остальное — текстом колонки, как на экране */
+function exportCell(item, column) {
+  if (column.key === 'rating') return item.rating ?? null;
+  const text = column.text(item);
+  return text === NONE ? null : text;
+}
+
+/* Лист параметров Excel: фильтры колонок таблицы и поиск — подписями, как в заголовках; значения пар — без группы */
+function tableParameters(columns) {
+  const byFilter = new Map(columns.filter(({ filter }) => filter).map((column) => [column.filter, column]));
+  const shown = (key, value) => (key === 'problem' || key === 'category' ? filterPairParts(value)[1] : value);
+  const filters = Object.entries(tableFilters).filter(([key, values]) => values.length && byFilter.has(key))
+    .map(([key, values]) => [`Фильтр колонки: ${byFilter.get(key).label}`, values.map((value) => shown(key, value)).join('; ')]);
+  return [...filters, ...(tableQuery.trim() ? [['Поиск по прямой речи', tableQuery.trim()]] : [])];
 }
 
 export function tableCounter(shown, total) {
@@ -375,7 +400,19 @@ export function renderVerbatimTable(block, context) {
       paint();
     },
   });
-  block.setHead({ controls: [...chips(), search] });
+  /* Excel таблицы — все найденные строки (фильтры колонок, поиск, сортировка), видимые колонки */
+  const found = () => sortVerbatimRows(searchVerbatimRows(filterVerbatimRows(allRows, tableFilters), tableQuery, context.label), sortState.current, columns);
+  block.setHead({
+    controls: [...chips(), search],
+    actions: downloadAction(
+      () => exportFileName('Прямая речь', context),
+      () => detailSheets(context, {
+        header: columns.map(({ label }) => label),
+        rows: found().map((item) => columns.map((column) => exportCell(item, column))),
+        extra: tableParameters(columns),
+      }),
+    ),
+  });
 
   const wrap = element('div', 'verbatim-detail');
   const bar = element('div', 'verbatim-detail__bar');
@@ -384,6 +421,9 @@ export function renderVerbatimTable(block, context) {
   const reset = element('button', 'verbatim-detail__reset', 'Сбросить фильтры');
   reset.type = 'button';
   bar.append(status, reset);
+  /* Период шапки раньше разметки эмоций — подпись рядом со статусом, пока колонки эмоций видны */
+  const sinceNote = columns.some((column) => column.key === 'emotion') ? emotionsNoteFor(context) : null;
+  if (sinceNote) bar.append(element('p', 'verbatim-detail__since', sinceNote));
   const popovers = element('div', 'verbatim-detail__popovers');
   const table = element('table', 'verbatim-table');
   const scroll = hScroll(table, { label: 'Таблица детализации' });
@@ -412,13 +452,13 @@ export function renderVerbatimTable(block, context) {
   }
 
   function paint() {
-    const found = sortVerbatimRows(searchVerbatimRows(filterVerbatimRows(allRows, tableFilters), tableQuery, context.label), sortState.current, columns);
-    body.replaceChildren(...found.slice(0, shown).map((item) => tableRow(item, context.label, columns)));
-    status.textContent = tableCounter(shown, found.length);
+    const rowsFound = found();
+    body.replaceChildren(...rowsFound.slice(0, shown).map((item) => tableRow(item, context.label, columns)));
+    status.textContent = tableCounter(shown, rowsFound.length);
     reset.hidden = !Object.values(tableFilters).some((values) => values.length);
     /* Последняя порция прячет кнопку под фокусом: фокус — на счётчик строк, как у антидрайверов */
     paging.replaceChildren(...pagingButtons({
-      shown, total: found.length, page: PAGE_SIZE, collapsible: false,
+      shown, total: rowsFound.length, page: PAGE_SIZE, collapsible: false,
       onMore: () => {
         shown += PAGE_SIZE;
         paint();
@@ -426,7 +466,7 @@ export function renderVerbatimTable(block, context) {
       },
     }));
     paging.hidden = !paging.children.length;
-    if (!found.length) body.append(emptyTableRow(columns.length, 'Нет строк по поиску и фильтрам', 'verbatim-table__empty'));
+    if (!rowsFound.length) body.append(emptyTableRow(columns.length, 'Нет строк по поиску и фильтрам', 'verbatim-table__empty'));
   }
 
   reset.addEventListener('click', () => {

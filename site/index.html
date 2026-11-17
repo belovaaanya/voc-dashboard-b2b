@@ -38,13 +38,17 @@
 <link rel="stylesheet" href="css/blocks/insights.css">
 <link rel="stylesheet" href="css/blocks/verbatim.css">
 <link rel="stylesheet" href="css/blocks/digest.css">
+<link rel="stylesheet" href="css/blocks/call-stats.css">
+<link rel="stylesheet" href="css/blocks/emotions.css">
 <!-- modulepreload: node tools/module_preload.mjs --write -->
 <link rel="modulepreload" href="js/blocks/antidrivers.js">
+<link rel="modulepreload" href="js/blocks/call-stats.js">
 <link rel="modulepreload" href="js/blocks/conclusion.js">
 <link rel="modulepreload" href="js/blocks/conversion.js">
 <link rel="modulepreload" href="js/blocks/digest.js">
 <link rel="modulepreload" href="js/blocks/distribution.js">
 <link rel="modulepreload" href="js/blocks/dynamics.js">
+<link rel="modulepreload" href="js/blocks/emotions.js">
 <link rel="modulepreload" href="js/blocks/insights.js">
 <link rel="modulepreload" href="js/blocks/metric-card.js">
 <link rel="modulepreload" href="js/blocks/plan-days.js">
@@ -89,6 +93,7 @@
 <link rel="modulepreload" href="js/core/breakdown.js">
 <link rel="modulepreload" href="js/core/calendar-analysis.js">
 <link rel="modulepreload" href="js/core/calendar.js">
+<link rel="modulepreload" href="js/core/call-stats.js">
 <link rel="modulepreload" href="js/core/cashback.js">
 <link rel="modulepreload" href="js/core/chart-geometry.js">
 <link rel="modulepreload" href="js/core/conclusion-payload.js">
@@ -104,6 +109,7 @@
 <link rel="modulepreload" href="js/core/export.js">
 <link rel="modulepreload" href="js/core/forecast.js">
 <link rel="modulepreload" href="js/core/format.js">
+<link rel="modulepreload" href="js/core/heat-scale.js">
 <link rel="modulepreload" href="js/core/impact.js">
 <link rel="modulepreload" href="js/core/incident-events.js">
 <link rel="modulepreload" href="js/core/insights.js">
@@ -139,6 +145,7 @@
 <link rel="modulepreload" href="js/state/driver-pick.js">
 <link rel="modulepreload" href="js/state/event-analysis.js">
 <link rel="modulepreload" href="js/state/focus.js">
+<link rel="modulepreload" href="js/state/group-step.js">
 <link rel="modulepreload" href="js/state/resolve-state.js">
 <link rel="modulepreload" href="js/state/selection.js">
 <link rel="modulepreload" href="js/state/url-state.js">
@@ -164,18 +171,17 @@
     <!-- J-189: шапка — сетка метрик: VOC канала слева на две строки, справа сегменты, под ними дни плана, распределение и вывод -->
     <div class="metrics-grid" id="metrics"></div>
 
-    <!-- J-40, J-49: блок аналитики — одна карточка с общим периодом; слева график и антидрайверы под ним,
-         справа события на всю высоту группы; main.js оборачивает слот в карточку группы -->
+    <!-- J-40, J-?: группа аналитики — строка-заголовок с общим периодом над тремя карточками: «Динамика и события»
+         (график и календарь событий в одну строку), «Антидрайверы», «Топ проблем» с лентой; main.js оборачивает слот -->
     <div class="group-slot" id="analysis">
+      <section class="card group-card" aria-label="Динамика и события">
       <div class="group-row">
-        <div class="column group-stack">
-          <div class="column" id="main"></div>
-          <div class="column group-section" id="drivers"></div>
-        </div>
+        <div class="column" id="main"></div>
         <div class="column column--bounded" id="rail-main"></div>
       </div>
-      <!-- J-128: топ проблем с лентой — под графиком и календарём; лента шириной календаря -->
-      <div class="column group-section" id="problems"></div>
+      </section>
+      <div class="column" id="drivers"></div>
+      <div class="column" id="problems"></div>
     </div>
 
     <!-- Неделя 16–22.11: таблица прямой речи — внизу «Для аналитика», после «Топ проблем»; на главной колонка скрыта

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { SURVEY_STEPS, audienceFor, conversionScope, isWholeMonth, surveyConversion } from '../site/js/core/conversion.js';
 import { negativeFeedbackShare } from '../site/js/core/metrics.js';
@@ -83,8 +84,7 @@ test('CONV-7 пустые состояния с причиной: узкий ф�
   const { CONVERSION_STATES } = await import('../site/js/blocks/conversion.js');
   assert.equal((await renderCard({ state: { channel: 'АБМ', filters: { trigger: ['T1'] } } })).state, CONVERSION_STATES.filters);
   assert.equal((await renderCard({ state: { channel: 'АБМ', filters: { segment: ['ММБ', 'СБ'] } } })).state, CONVERSION_STATES.segments);
-  assert.equal((await renderCard({ audience: [] })).state, 'Нет данных о MAU и рассылке опроса за месяц', 'листа нет — пустой список: не доли от оценок');
-  assert.equal((await renderCard({ audience: undefined })).state, CONVERSION_STATES.audience);
+  assert.equal((await renderCard({ audience: [{ ...AUDIENCE, month: '2026-04' }] })).state, 'Нет данных о MAU и рассылке опроса за месяц', 'строки за месяц нет — не доли от оценок');
   assert.equal((await renderCard({ state: { channel: 'АБМ', filters: {}, includeCashback: false } })).state, CONVERSION_STATES.cashback, 'без кэшбека оценки срезаны, а MAU — нет');
 });
 
@@ -206,4 +206,38 @@ test('CONV-14 незаконченный период — последний п�
   const none = await renderCard({ period: november, rows: [rating({ mark: 5, appeal_date: '2026-10-20' })], select });
   assert.equal(none.state, CONVERSION_STATES.month);
   assert.equal(none.head.note, 'от MAU', 'без месяца: подпись не спорит с пустым состоянием');
+});
+
+test('CONV-15 листа MAU нет совсем — заглушка «В работе»: «Подключаем данные MAU и рассылки опроса», без сроков', async () => {
+  const { PENDING } = await import('../site/js/blocks/conversion.js');
+  for (const audience of [[], undefined]) {
+    const view = await renderCard({ audience, state: { channel: 'АБМ', filters: { trigger: ['T1'] } } });
+    assert.equal(view.state, 'Подключаем данные MAU и рассылки опроса', 'заглушка — раньше любых других причин');
+    assert.equal(view.head.note.textContent, 'В работе');
+    assert.ok(view.head.note.attributes.class.split(' ').includes('badge--fit'), 'бейдж по ширине текста — заголовок не переносится');
+  }
+  assert.doesNotMatch(PENDING.text + PENDING.badge, /progress|\d/, 'без «in progress» и сроков');
+  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(css, /\.card--conversion-pending \.state--empty\.state--compact::before\s*\{\s*content:\s*none/, 'у заглушки нет прочерка на месте числа');
+  const indicators = readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8');
+  assert.match(indicators, /\.badge--fit\s*\{\s*min-width:\s*0/);
+  assert.ok(indicators.search(/^\.badge--fit\s*\{/m) > indicators.search(/^\.badge\s*\{/m), '.badge--fit ниже .badge: та же специфичность, иначе минимальная ширина побеждает');
+});
+
+test('CONV-16 пометка заглушки на карточке: ставит конверсия, снимают данные MAU и дни плана', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { renderPlanDays } = await import('../site/js/blocks/plan-days.js');
+  const card = document.createElement('section');
+  const block = { element: card, setTitle() {}, setHead() {}, setState() {}, setContent() {} };
+  const pending = () => (card.getAttribute('class') ?? '').split(' ').includes('card--conversion-pending');
+  const slice = [rating({ mark: 5, appeal_date: '2026-05-01' })];
+  const base = { slice, rows: slice, previousSlice: [], state: { channel: 'АБМ', filters: {} }, reference: null, label: (_d, code) => code };
+  renderPlanDays(block, { ...base, period: { from: '2026-05-01', to: '2026-05-31', complete: true }, audience: [] });
+  assert.ok(pending(), 'главная без MAU — заглушка');
+  renderPlanDays(block, { ...base, period: { from: '2026-05-01', to: '2026-05-31', complete: true }, audience: [AUDIENCE] });
+  assert.ok(!pending(), 'MAU пришёл — карточка снова воронка');
+  renderPlanDays(block, { ...base, period: { from: '2026-05-01', to: '2026-05-31', complete: true }, audience: [] });
+  renderPlanDays(block, { ...base, analyst: true, period: { from: '2026-05-01', to: '2026-05-15', complete: true }, audience: [] });
+  assert.ok(!pending(), 'дни плана у аналитика — без пометки заглушки');
 });

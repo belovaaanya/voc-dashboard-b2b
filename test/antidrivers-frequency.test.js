@@ -14,12 +14,12 @@ const reference = { operations: { АБМ: Object.fromEntries(Array.from({ length
   [`Триггер ${i}`, { product: `Продукт ${i}`, kp: `КП ${i}` }])) } };
 
 /* Режимы цвета «Урон» и «Влияние» — только в разделе «Для аналитика»: по умолчанию тесты карты идут в нём */
-function context(rows, { channel = 'АБМ', filters = {}, focus = null, from = '2026-05-01', to = '2026-05-02', analyst = true } = {}) {
+function context(rows, { channel = 'АБМ', filters = {}, focus = null, from = '2026-05-01', to = '2026-05-02', analyst = true, step } = {}) {
   const period = customPeriod(from, to);
   const state = { channel, filters, focus };
   const select = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference });
   return { rows, state, period, reference, select, label: createLabels(reference), slice: select().rows,
-    previousSlice: select().previous, previousPeriod: select().previousPeriod, analyst, setState() {} };
+    previousSlice: select().previous, previousPeriod: select().previousPeriod, analyst, setState() {}, ...(step ? { step } : {}) };
 }
 const rows = Array.from({ length: 25 }, (_, i) => Array.from({ length: 26 - i }, () => rating({
   mark: i === 24 ? 1 : 5, appeal_date: '2026-05-01', operations: [`Триггер ${i}`], category: `Категория ${i}`,
@@ -122,22 +122,22 @@ test('J-11 selecting a cut under focus keeps expansion on unrelated rerenders', 
   assert.equal(names(block).length, 20);
 });
 
-test('J-13 days, calendar weeks and months regroup columns while keeping expanded rows and highlight', () => {
-  const {block}=render(context(rows,{to:'2026-06-03'}));
+test('J-13 шаг группы перестраивает колонки, раскрытые строки и подсветка остаются', () => {
+  const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
+  const at = (step) => {
+    renderAntidrivers(block, context(rows, { to: '2026-06-03', step }));
+    return block.element.querySelectorAll('.heatmap__date').length;
+  };
+  assert.equal(at('day'), 34);
+  selectTab(block, 'Разрез антидрайверов', 'Триггеры');
   more(block).dispatch('click');
-  selectTab(block,'Подсветка тепловой карты','Урон');
-  const columns=()=>block.element.querySelectorAll('.heatmap__date').length;
-  assert.equal(columns(),34);
-  selectTab(block,'Гранулярность антидрайверов','Недели');
-  assert.equal(columns(),6);
-  assert.equal(names(block).length,20);
-  selectTab(block,'Гранулярность антидрайверов','Месяцы');
-  assert.equal(columns(),2);
-  assert.equal(names(block).length,20);
-  selectTab(block,'Гранулярность антидрайверов','Дни');
-  assert.equal(columns(),34);
+  selectTab(block, 'Подсветка тепловой карты', 'Урон');
+  assert.equal(at('week'), 6);
+  assert.equal(names(block).length, 20);
+  assert.equal(at('month'), 2);
+  assert.equal(names(block).length, 20);
+  assert.equal(at('day'), 34);
 });
-
 
 test('J-13 renderer keeps the same visible colours when more rows are added', () => {
   const coloured=rows.map(row=>({...row,mark:4}));
@@ -176,20 +176,16 @@ test('J-19 technical scale paragraphs are absent in both highlighted modes',()=>
  }
 });
 
-test('J-181 ручной масштаб помнится для своего периода: выбранный день его не сбрасывает, новый период снова автоматический', () => {
-  const columns = (block) => block.element.querySelectorAll('.heatmap__date').length;
-  const pressed = (block) => [...block.element.querySelectorAll('.segmented')
-    .find((group) => group.getAttribute('aria-label') === 'Гранулярность антидрайверов').children].find((tab) => tab.getAttribute('aria-checked') === 'true' || tab.getAttribute('aria-pressed') === 'true' || tab.getAttribute('aria-selected') === 'true')?.dataset.label;
-  const { block } = render(context(rows, { to: '2026-06-03' }));
-  selectTab(block, 'Гранулярность антидрайверов', 'Недели');
-  assert.equal(columns(block), 6);
-  renderAntidrivers(block, context(rows, { to: '2026-06-03', focus: '2026-05-01' }));
-  assert.equal(pressed(block), 'Недели', 'выбранный день периода блока не меняет');
+test('шаг — общий шаг группы: своего переключателя у карты нет, «Кварталы» — кварталами даже при двух колонках', () => {
+  const dates = (block) => block.element.querySelectorAll('.heatmap__date').map((node) => node.textContent);
+  const { block } = render(context(rows, { to: '2026-08-10', step: 'quarter' }));
+  assert.equal(block.element.querySelectorAll('.segmented').find((node) => /Гранулярность/.test(node.getAttribute('aria-label'))), undefined, 'своего переключателя шага нет');
+  assert.deepEqual(dates(block), ['II кв. 26', 'III кв. 26'], 'кварталы не заменяются месяцами');
+  renderAntidrivers(block, context(rows, { to: '2026-08-10', step: 'month' }));
+  assert.equal(dates(block).length, 4, 'positive control: месяцы того же периода — четыре колонки');
+  assert.equal(dates(block)[0], '01.05.26', 'остальные шаги — дата начала интервала');
   renderAntidrivers(block, context(rows, { to: '2026-06-03' }));
-  assert.equal(columns(block), 6, 'positive control: тот же период — ручной масштаб');
-  renderAntidrivers(block, context(rows, { to: '2026-06-10' }));
-  assert.equal(pressed(block), 'Дни');
-  assert.equal(columns(block), 41, 'новый период — автоматический масштаб по его длине');
+  assert.equal(dates(block).length, 34, 'без группы — автоматический шаг по длине периода');
 });
 
 test('J-202 смена режима цвета и разреза сохраняет горизонтальную прокрутку карты', () => {
@@ -213,7 +209,7 @@ test('главная: цвет карты только «План», перек�
   assert.equal(group(block), undefined, 'на главной переключателя цвета нет');
   assert.equal(block.element.querySelector('.segmented-field'), null, 'и подписи «Цвет:»');
   assert.ok(block.element.querySelector('.heatmap-legend'), 'легенда «Плана» остаётся');
-  assert.deepEqual(block.element.querySelectorAll('.segmented').map((node) => node.getAttribute('aria-label')), ['Гранулярность антидрайверов', 'Разрез антидрайверов'], 'гранулярность и разрезы — на главной');
+  assert.deepEqual(block.element.querySelectorAll('.segmented').map((node) => node.getAttribute('aria-label')), ['Разрез антидрайверов'], 'на главной — разрезы; шаг — общий в строке периода группы');
   assert.match(cellLabels(block), /плана нет/, 'ячейки — по «Плану»');
 
   /* Выбор аналитика не протекает на главную и помнится до возврата в раздел */
@@ -239,4 +235,20 @@ test('аудит 13.11: интервал без оценок — общий пр
   assert.ok(filled.length > 0 && filled.every((cell) => cell.querySelector('.value-empty') === null), 'у плиток с VOC прочерка нет');
   const scroll = block.element.querySelector('.heatmap-scroll');
   assert.ok(scroll.classList.contains('h-scroll') && scroll.classList.contains('scroll-area'));
+});
+
+test('колонка «Упоминаний»: числа — те же, что у порядка «По частотности», доля — от всех оценок среза', () => {
+  const { block } = render();
+  const freq = block.element.querySelectorAll('.heatmap__freq');
+  const head = freq.filter((node) => node.tag === 'th');
+  assert.equal(head.length, 1);
+  assert.equal(head[0].textContent, 'Упоминаний');
+  const cells = freq.filter((node) => node.tag === 'td').map((node) => node.textContent);
+  assert.equal(cells.length, 10, 'у каждой показанной строки');
+  /* 25 триггеров по 26 − i оценок: всего 350, первый — 26 */
+  assert.equal(cells[0], '26 · 7,4 %');
+  assert.equal(cells[1], '25 · 7,1 %');
+  const counts = cells.map((text) => Number(text.split(' · ')[0]));
+  assert.deepEqual(counts, [...counts].sort((a, b) => b - a), 'по убыванию — как порядок строк');
+  assert.equal(names(block)[0], 'Триггер 0', 'positive control: строка с 26 оценками — первая');
 });

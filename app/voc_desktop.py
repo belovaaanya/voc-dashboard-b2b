@@ -30,6 +30,7 @@ import llm_gateway  # noqa: E402
 from confluence import NO_LINK, Confluence  # noqa: E402
 from feedback import Feedback  # noqa: E402
 from importer import ImportFailed, SheetStore  # noqa: E402
+from import_messages import REPLACE_ONE  # noqa: E402
 from local_server import QuietHandler  # noqa: E402
 from updater import CHECK_EVERY_S, UpdateError, Updater, clean_previous, installed_path, launch  # noqa: E402
 
@@ -232,6 +233,11 @@ class DesktopHandler(QuietHandler):
         if any(type(size) is not int or size < 0 for size in sizes) or sum(sizes) != length:
             raise ValueError("files")
         self.store.check_names([str(file["name"]) for file in files])
+        # J-?: «Заменить данные канала» — имя листа в заголовке; без него файлы добавляются.
+        # Один файл проверяется до чтения тела: иначе лишние файлы писались бы на диск зря
+        replace = unquote(self.headers.get("X-Import-Replace", "")) or None
+        if replace and len(files) != 1:
+            raise ImportFailed([{"code": "replace-one", "hint": REPLACE_ONE}])
         staged = []
         try:
             for file in files:
@@ -239,7 +245,7 @@ class DesktopHandler(QuietHandler):
         except BaseException:
             self.store.discard(staged)
             raise
-        return self.store.import_sheets(staged)
+        return self.store.replace_sheet(replace, staged) if replace else self.store.import_sheets(staged)
 
     def _chunks(self, size):
         while size > 0:

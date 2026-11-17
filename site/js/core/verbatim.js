@@ -5,7 +5,7 @@ import { OS_ANDROID, OS_IOS, osCode, osName } from './dimensions.js';
 import { createLabels, normalizeLabel } from './labels.js';
 import { CATEGORY_CUT } from './antidrivers.js';
 import { voc } from './metrics.js';
-import { formatNumber } from './format.js';
+import { formatNumber, monthGenitive } from './format.js';
 
 export function validateVerbatim(verbatim) {
   if (!verbatim || typeof verbatim !== 'object' || Array.isArray(verbatim)) {
@@ -35,7 +35,7 @@ const complaintDomains = (row, reference) => [...new Set(complaintAnnotations(ro
   J-119: разрез «ФО и проблематика» — пара (ФО, проблема) из одной метки: проблема в таблице стоит под своей ФО.
   Проблема без ФО — под «Без ФО». Ключ пары — текст из двух частей с невидимым разделителем, части — в полях карточки
 */
-export const NO_DOMAIN = 'Без ФО';
+export const NO_DOMAIN = 'Без функ. области';
 /* J-121: ДКО — тем же видом: группа негатива `category_group` и категории под ней; без группы — «Без группы» */
 export const NO_CATEGORY_GROUP = 'Без группы';
 const PAIR = '\u001f';
@@ -128,6 +128,8 @@ const hiddenTopLabels = new Set(['dlp-блок']);
   показанная категория негатива (без «Нет категории» и исключённых, J-27, J-34, J-109): ДКО ставит эксперт, а не модель
 */
 const NO_REASON = /(выявить|выяснить) причину снижения не удалось/u;
+/** Экспертиза без установленной причины — недозвон или отказ от ОС; одной фразой их не различить (J-134). */
+export const isNoReasonExpertise = (text) => NO_REASON.test(normalizedTopLabel(text));
 const UNIDENTIFIED_PROBLEMS = new Set(['проблема не определена', 'невозможно выделить проблему']);
 const UNIDENTIFIED_DOMAIN = 'без категории';
 
@@ -140,7 +142,7 @@ function isFeedbackCase(row, items) {
   if (saved?.items === items) return saved.value;
   const item = items[row.voc_ccode];
   const expertise = textOf(item?.oslk_expertise_name);
-  const value = Boolean(textOf(item?.client_comment)) || (Boolean(expertise) && !NO_REASON.test(normalizedTopLabel(expertise)));
+  const value = Boolean(textOf(item?.client_comment)) || (Boolean(expertise) && !isNoReasonExpertise(expertise));
   feedbackByRow.set(row, { items, value });
   return value;
 }
@@ -374,9 +376,41 @@ export const FEW_COMPLAINTS = 10;
 */
 export const NEGATIVE_EMOTIONS = ['Злость', 'Разочарование', 'Тревога', 'Усталость', 'Растерянность', 'Недоверие'];
 export const POSITIVE_EMOTIONS = ['Удовлетворение'];
-/* Острая жалоба — негативный тон с накалом от 2 из 3 */
+/*
+  Подписи накала — одна константа на дашборд (правка пользователя): 0 — «Нет», 1 — «Слабый», 2 — «Выраженный»,
+  3 — «Острый»; расшифровка — в подсказку. Накалённая жалоба — негативный тон с накалом «Выраженный» или «Острый»
+  (от 2): «острый» — только 3, поэтому доля и сортировка называются «накалённые»
+*/
+export const INTENSITY_LABELS = ['Нет', 'Слабый', 'Выраженный', 'Острый'];
+export const INTENSITY_HINTS = ['накала нет', 'сожаление, сдержанная претензия', 'явная претензия', 'угроза уйти, деньги под угрозой, ругань'];
+export const intensityLabel = (intensity) => INTENSITY_LABELS[intensity] ?? null;
+
+/* Месяц начала разметки эмоций (YYYY-MM) — по самой ранней размеченной оценке среза; разметки нет — null.
+   Месяцы раньше него — «нет разметки», а не накал 0 */
+export function emotionsLabelledSince(rows) {
+  let first = null;
+  for (const row of rows) {
+    if ((row.emotion ?? null) === null || !row.appeal_date) continue;
+    if (first === null || row.appeal_date < first) first = row.appeal_date;
+  }
+  return first === null ? null : first.slice(0, 7);
+}
+
+/*
+  Подпись блока, когда период шапки начинается раньше разметки: «Эмоции размечены с сентября»; иначе — null.
+  Месяц начала — `context.emotions.labelledFrom` (первый размеченный месяц канала, импорт); без него — по данным среза
+*/
+export function emotionsNoteFor(context) {
+  const from = context.emotions?.labelledFrom ?? emotionsLabelledSince(context.rows ?? context.slice ?? []);
+  return emotionsSinceNote(context.period, from ? String(from).slice(0, 7) : null);
+}
+/* Подпись блока, когда период шапки начинается раньше разметки: «Эмоции размечены с сентября»; иначе — null */
+export function emotionsSinceNote(period, since) {
+  if (!since || !period?.from || period.from.slice(0, 7) >= since) return null;
+  return `Эмоции размечены с ${monthGenitive(since)}`;
+}
 export const SHARP_INTENSITY = 2;
-/* Доля острых — от 5 комментариев с негативным тоном: на меньшем числе доля скачет, показывается число острых */
+/* Доля накалённых — от 5 комментариев с негативным тоном: на меньшем числе доля скачет, показывается их число */
 export const HEAT_MIN_NEGATIVE = 5;
 
 export function emotionTone(emotion) {
@@ -388,29 +422,103 @@ export function emotionTone(emotion) {
 export const isSharp = (row) => emotionTone(row.emotion ?? null) === 'negative' && (row.emotion_intensity ?? -1) >= SHARP_INTENSITY;
 
 /*
+  Полоса зон накала (J-348): четыре зоны по накалу 0–3 среди размеченных комментариев с негативным тоном — позитив и
+  нейтральное в полосу не входят. Ширина зоны — доля жалоб в ней, число — над зоной
+*/
+export const HEAT_ZONES = [0, 1, 2, 3];
+export const inHeatZone = (row, zone) => emotionTone(row.emotion ?? null) === 'negative' && (row.emotion_intensity ?? null) === zone;
+export function heatZones(rows) {
+  const counts = HEAT_ZONES.map((zone) => ({ zone, count: 0 }));
+  for (const row of rows) {
+    if (emotionTone(row.emotion ?? null) !== 'negative') continue;
+    const intensity = row.emotion_intensity ?? null;
+    if (HEAT_ZONES.includes(intensity)) counts[intensity].count += 1;
+  }
+  const total = counts.reduce((sum, { count }) => sum + count, 0);
+  return { total, zones: counts.map((zone) => ({ ...zone, share: total ? (zone.count / total) * 100 : 0 })) };
+}
+
+/*
+  Блок «Эмоции» (J-348): точные эмоции по группам тона, у каждой — всего и по накалу 0–3. База — размеченные
+  комментарии: у оценки без комментария поля эмоции пусты, она не считается. Точная эмоция размечена с меньшей
+  уверенностью, чем тон и накал, — поэтому группы тона идут заголовками, а точная эмоция — строками под ними
+*/
+export const EMOTION_TONES = [
+  { tone: 'negative', label: 'Негатив', emotions: NEGATIVE_EMOTIONS },
+  { tone: 'neutral', label: 'Нейтрально', emotions: ['Пожелание', 'Нет'] },
+  { tone: 'positive', label: 'Позитив', emotions: POSITIVE_EMOTIONS },
+];
+export const EMOTION_INTENSITIES = [0, 1, 2, 3];
+
+const emptyCounts = () => ({ total: 0, byIntensity: EMOTION_INTENSITIES.map(() => 0) });
+function addTo(counts, intensity) {
+  counts.total += 1;
+  if (EMOTION_INTENSITIES.includes(intensity)) counts.byIntensity[intensity] += 1;
+}
+
+export function emotionTable(rows) {
+  const byEmotion = new Map(EMOTION_TONES.flatMap(({ emotions }) => emotions.map((emotion) => [emotion, emptyCounts()])));
+  const byTone = new Map(EMOTION_TONES.map(({ tone }) => [tone, emptyCounts()]));
+  let total = 0;
+  for (const row of rows) {
+    const emotion = row.emotion ?? null;
+    const tone = emotionTone(emotion);
+    if (tone === null) continue;
+    total += 1;
+    const intensity = row.emotion_intensity ?? null;
+    addTo(byTone.get(tone), intensity);
+    if (byEmotion.has(emotion)) addTo(byEmotion.get(emotion), intensity);
+  }
+  return {
+    total,
+    groups: EMOTION_TONES.map(({ tone, label, emotions }) => ({
+      tone, label, ...byTone.get(tone),
+      rows: emotions.map((emotion) => ({ emotion, ...byEmotion.get(emotion) })),
+    })),
+  };
+}
+
+/** Выбор блока «Эмоции»: { tone? | emotion?, intensities? } — тон или эмоция и, если заданы, накал из списка. */
+export function inEmotionPick(row, pick) {
+  const emotion = row.emotion ?? null;
+  if (emotion === null) return false;
+  if (pick.emotion !== undefined && emotion !== pick.emotion) return false;
+  if (pick.tone !== undefined && emotionTone(emotion) !== pick.tone) return false;
+  if (pick.intensities && !pick.intensities.includes(row.emotion_intensity ?? null)) return false;
+  return true;
+}
+
+/** Лента выбора: комментарии клиента оценок, свежие сверху — как лента «Топ проблем». */
+export const emotionFeed = (rows, verbatim, reference = null) => feedOf(rows, validateVerbatim(verbatim), reference);
+
+/*
   Накал строк: база — размеченные комментарии (эмоция не null: у оценки без комментария поля эмоции пусты),
   острые — негативный тон с накалом ≥ 2; средний накал — по комментариям с негативным тоном.
   Ни одного размеченного комментария — null, «нет данных», а не 0
 */
-export function heatOf(rows) {
+export function heatOf(rows, base = rows) {
+  /* База (размеченные и негатив) — `base`, острые и средний накал — `rows`: при зоне накала (J-348) острые — жалобы
+     зоны, а база — все комментарии проблемы, как у доли и урона «жалобы зоны от всех оценок среза» */
   let labelled = 0;
   let negative = 0;
+  for (const row of base) {
+    const tone = emotionTone(row.emotion ?? null);
+    if (tone === null) continue;
+    labelled += 1;
+    if (tone === 'negative') negative += 1;
+  }
+  if (!labelled) return null;
   let sharp = 0;
   let intensitySum = 0;
   let intensityCount = 0;
   for (const row of rows) {
-    const tone = emotionTone(row.emotion ?? null);
-    if (tone === null) continue;
-    labelled += 1;
-    if (tone !== 'negative') continue;
-    negative += 1;
+    if (emotionTone(row.emotion ?? null) !== 'negative') continue;
     const intensity = row.emotion_intensity ?? null;
     if (intensity === null) continue;
     intensitySum += intensity;
     intensityCount += 1;
     if (intensity >= SHARP_INTENSITY) sharp += 1;
   }
-  if (!labelled) return null;
   return {
     labelled,
     negative,
@@ -445,7 +553,11 @@ function shownCutValues(cut, reference, markup = null) {
 }
 
 /** Карточки выбранного разреза: доля — от кейсов с обратной связью и выявленной проблемой (J-133), у любого разреза (R-49); порядок — по числу жалоб. */
-export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null, buckets = [] } = {}) {
+/*
+  `only` — сужение жалоб строк (J-348: зона накала): группы и их жалобы — только из подходящих оценок, а базы доли,
+  доли негатива и урона — от всего среза: доля и урон зоны сравнимы с обычными, а не пересчитаны от её подмножества
+*/
+export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null, buckets = [], only = null } = {}) {
   const items = validateVerbatim(verbatim);
   const pair = PAIR_CUTS[cut];
   /* Выгрузка с ключом проблематики справочника группирует по нему; старая — по `problem` и `domain` */
@@ -464,8 +576,12 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   const previousBase = previousBaseRows.size;
   /* Числитель — те же кейсы базы: жалоба недозвона или без текста в «Жалоб» остаётся, в долю не входит */
   const inBase = (rows, base) => rows.reduce((count, row) => count + (base.has(row) ? 1 : 0), 0);
-  const previousGroups = groupByCut(previous, valuesOf);
-  const currentGroups = groupByCut(current, valuesOf);
+  const narrowed = (rows) => (only ? rows.filter(only) : rows);
+  const previousLabelled = previous.some((row) => (row.emotion ?? null) !== null);
+  const previousGroups = groupByCut(narrowed(previous), valuesOf);
+  const currentGroups = groupByCut(narrowed(current), valuesOf);
+  /* База накала проблемы — все её комментарии: при зоне острые — жалобы зоны, база та же, что у доли и урона */
+  const fullGroups = only ? groupByCut(current, valuesOf) : currentGroups;
   /* J-128: урон за период и за каждый шаг — по всем оценкам этого отрезка среза */
   const positiveKey = (key) => (cut === 'domainProblem' && pairParts(key).group === POSITIVE_GROUP);
   const base = negativeBase(current, valuesOf, positiveKey);
@@ -481,7 +597,7 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       Без прошлого периода изменения доли нет — не «выросла с нуля». J-132: и без значения в прошлом периоде —
       проблемы размечаются заново каждый месяц, «было 0» со стрелкой роста стояло бы почти у каждой строки
     */
-    const previousShare = previousBase && previousCount ? (inBase(previousGroups.get(key), previousBaseRows) / previousBase) * 100 : null;
+    const previousShare = previousBase && previousCount && (!only || previousLabelled) ? (inBase(previousGroups.get(key), previousBaseRows) / previousBase) * 100 : null;
     return {
       /* J-113: лента комментариев проблемы — каждая оценка с текстом, свежие сверху; жалобы по сегментам */
       feed: feedOf(rows, items, reference, problemId),
@@ -506,13 +622,14 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
         return { count: inBucket.length, negativeShare: positiveKey(key) || !inBucket.length ? null : negativeShare(inBucket, bucketBases[index]) };
       }),
       /* J-51: частотность прошлого периода рядом с текущей; без прошлого периода — null */
-      previousCount: previous.length ? previousCount : null,
+      /* При зоне накала прошлый период без разметки эмоций — «нет данных», а не 0 жалоб зоны */
+      previousCount: previous.length && (!only || previousLabelled) ? previousCount : null,
       currentShare,
       previousShare,
       shareDelta: previousShare === null || currentShare === null ? null : currentShare - previousShare,
       lastSeen: latestDate(rows),
-      /* J-348: накал — доля острых жалоб среди размеченных комментариев проблемы */
-      heat: heatOf(rows),
+      /* J-348: накал — доля накалённых жалоб среди размеченных комментариев проблемы */
+      heat: heatOf(rows, fullGroups.get(key) ?? rows),
     };
   }).filter(({ feed }) => feed.length);
 
@@ -618,13 +735,21 @@ function detailRow(row, items, reference) {
     intensity: row.emotion_intensity ?? null,
     signals: signalsOf(row),
     emotionQuote: textOf(item?.emotion_quote),
+    /*
+      Пины клиента — персональные данные, только из lazy verbatim: колонки таблицы детализации и её Excel.
+      Не в ratings, не в URL, не в копировании отзыва с контекстом
+    */
+    uPin: textOf(item?.legalclientid),
+    xPin: textOf(item?.legclientauthorizedpersonid),
   };
 }
 
 /*
-  Признаки отзыва — тегами одной колонки: флаги разметки, надёжные в слепой проверке (сарказм не проверен — поле в
-  данных есть, но не показывается), и «Скрытый негатив» — оценка 4–5 с острой жалобой
-  (негативный тон, накал от 2): клиент поставил высокую оценку, но пишет резко. Фильтр, не метрика
+  Признаки отзыва — тегами одной колонки: флаги разметки, надёжные в слепой проверке, — «Угроза уйти», «Повтор»
+  (повторяющееся событие — правило пересмотрено) и «Деньги под угрозой»; сарказм не проверен — поле в данных есть,
+  но не показывается.
+  «Скрытый негатив» — оценка 4–5 с накалённой жалобой (негативный тон, накал от «Выраженного»): клиент поставил
+  высокую оценку, но пишет резко. Фильтр, не метрика
 */
 export const SIGNALS = [
   ['churn_threat', 'Угроза уйти'],
@@ -645,7 +770,7 @@ function signalsOf(row) {
 export const CLASSIFICATION_HINTS = {
   trigger: 'Операция, после которой клиент поставил оценку; из выгрузки',
   dko: 'Категория недовольства, присвоенная оценке при разборе; из выгрузки',
-  labeling: 'Наша разметка комментария и экспертизы по справочнику проблематик: функциональная область (ФО) и конкретная проблема',
+  labeling: 'Наша разметка комментария и экспертизы по справочнику проблематик: функциональная область и конкретная проблема',
 };
 
 /* Столбцы с фильтром по значению: у триггера и КП значений в строке может быть несколько */
@@ -665,7 +790,7 @@ const VERBATIM_FILTERS = [
   { key: 'appVersion', values: (row) => [row.appVersion] },
   { key: 'rating', values: (row) => [String(row.rating)] },
   { key: 'emotion', values: (row) => [row.emotion] },
-  { key: 'intensity', values: (row) => [row.intensity === null || row.intensity === undefined ? null : String(row.intensity)] },
+  { key: 'intensity', values: (row) => [intensityLabel(row.intensity)] },
   { key: 'signals', values: (row) => row.signals ?? [] },
 ];
 

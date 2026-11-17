@@ -463,7 +463,16 @@ def emotion_values(cells: dict, client_comment: str | None) -> dict:
     empty = {name: None for name in EMOTION_FIELDS}
     if not any(cells.get(name) is not None for name in EMOTION_FIELDS):
         return {**empty, "emotion_invalid": False, "emotion_unknown": False}
-    invalid = False
+    # J-?: без класса и накала оценка не размечена (месяц без разметки) — всё «нет данных», если и флаги пусты или 0,
+    # и цитаты нет: иначе неразмеченный месяц читался бы как «накал 0, угроз ухода нет». Флаг «да» или цитата без
+    # класса — неполная разметка: значения остаются, импорт предупреждает (import-emotion-invalid)
+    partial = False
+    if as_text(cells.get("emotion")) is None and as_text(cells.get("emotion_intensity")) is None:
+        parsed = [as_flag(cells.get(name)) for name in EMOTION_FLAGS]
+        if not any(value or odd for value, odd in parsed) and as_text(cells.get("emotion_quote")) is None:
+            return {**empty, "emotion_invalid": False, "emotion_unknown": False}
+        partial = True
+    invalid = partial
     emotion_text = as_text(cells.get("emotion"))
     emotion = _EMOTIONS_FOLDED.get(emotion_text.casefold()) if emotion_text else None
     unknown = bool(emotion_text) and emotion is None

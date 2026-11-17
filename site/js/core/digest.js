@@ -10,7 +10,7 @@ import { earliestDate, latestDate, shiftDay, weekdayOf } from './dates.js';
 import { periodFactors } from './conclusions.js';
 import { DIMENSIONS, MOBILE_CHANNEL, OS_ANDROID, OS_IOS, metricSegments, osCode, osName } from './dimensions.js';
 import { normalizeLabel } from './labels.js';
-import { voc } from './metrics.js';
+import { negativeFeedback, voc } from './metrics.js';
 import { calendarRange, equalDaysPeriod, previousPeriod } from './period.js';
 import { planFor } from './plan.js';
 import { roundImpact } from './round.js';
@@ -386,6 +386,8 @@ export function buildRoles({ rows, month, reference, channel, dataRange = null }
         sufficient: sampleSufficiency(pick(current)).sufficient,
         /* Оценки роли за месяц — для общей пометки «Мало оценок» карточек метрик (sufficiencyNode) */
         ratings: pick(current),
+        /* Оценки 1–3 роли с обратной связью (`has_feedback`) и их доля от 1–3 — как ступень «С ОС» конверсии */
+        feedback: negativeFeedback(pick(current)),
         weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...vocPair(pick(ratings), reference) })),
         monthly: trendMonths.map((key) => ({ month: key, ...vocPair(pick(byMonth.get(key)), reference) })),
         problems: [...problemsNow].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'ru')).slice(0, ROLE_PROBLEMS)

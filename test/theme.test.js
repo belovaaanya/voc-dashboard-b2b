@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { FakeElement, installFakeDocument } from './fake-dom.js';
 
 installFakeDocument();
@@ -133,7 +133,18 @@ test('J-70 светлые тона — чистые цвета референс�
   assert.equal(value(DARK, '--color-positive-ink'), 'var(--color-positive)', 'в тёмной теме текст тона совпадает с тоном');
   const indicators = read('site/css/components/indicators.css');
   assert.match(indicators, /\[class\*='tone--'\] \{\s*--tone-ink: var\(--tone\);/, 'каждый тон объявляет свой ink — без наследования от родителя');
-  assert.match(indicators, /\.tone--negative \{\s*--tone: var\(--color-negative\);\s*--tone-ink: var\(--color-negative-ink\);/);
+  /* Исключение J-70 (решение пользователя, макет «VOC ролей»): блок сдвигает ink своим токеном — по умолчанию ink темы */
+  assert.match(indicators, /\.tone--negative \{\s*--tone: var\(--color-negative\);\s*--tone-ink: var\(--negative-ink, var\(--color-negative-ink\)\);/);
+  assert.match(indicators, /\.tone--positive \{[^}]*--tone-ink: var\(--positive-ink, var\(--color-positive-ink\)\);/);
+  const owners = readdirSync(new URL('../site/css/blocks/', import.meta.url)).map((name) => `site/css/blocks/${name}`).filter((path) => /--(positive|negative)-ink:/.test(read(path)));
+  assert.deepEqual(owners, ['site/css/blocks/digest.css'], 'светлые цвета дельт макета — только у плиток ролей');
+  assert.match(read('site/css/blocks/digest.css'), /\.role-card \.metric__pair \{\s*--positive-ink: var\(--role-delta-positive\);\s*--negative-ink: var\(--role-delta-negative\);/,
+    'только дельта VOC у числа (14 px SemiBold): при низком контрасте текст не мельче');
+  assert.match(value(DARK, '--type-text-bold'), /^var\(--weight-strong\) 14px\//, 'дельта VOC — 14 px SemiBold');
+  assert.equal(value(DARK, '--weight-strong'), '600');
+  assert.match(read('site/css/blocks/digest.css'), /\.role-card \.metric__pair > \.metric__lead \{\s*font: var\(--type-text-bold\);/, 'дельта VOC — общей ролью');
+  assert.equal(value(LIGHT_MODE, '--role-delta-positive'), '#45CE65');
+  assert.equal(value(LIGHT_MODE, '--role-delta-negative'), '#F15D8F');
   for (const path of ['site/css/components/indicators.css', 'site/css/blocks/conclusion.css']) {
     assert.doesNotMatch(read(path), /^\s*color: var\(--tone\);/m, `${path}: текст через ink`);
   }
@@ -154,12 +165,11 @@ test('J-71, J-72 светлая тема без серой мути: линия 
   assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-text-strong')), yellowTag) >= 7, 'текст на жёлтом теге');
 });
 
-test('J-72 свечение линии — только у зелёного и красного участков', () => {
+test('J-72 линия тоном зон — неделя 16–22.11: без свечения (макет пользователя)', () => {
   const dynamics = read('site/js/blocks/dynamics.js');
-  assert.match(dynamics, /appendZoneGradient\(defs, ids\.glow, plot, top, bottom, ' chart-zones--glow'\)/);
-  assert.match(dynamics, /'chart-line chart-line--glow', stroked\(ids\.glow\)/);
+  assert.doesNotMatch(dynamics, /chart-zones--glow|chart-line--glow/, 'свечения нет');
   assert.match(dynamics, /'chart-line chart-line--zones', stroked\(ids\.zones\)/, 'сама линия — прежним градиентом с серым коридором');
-  assert.match(read('site/css/blocks/dynamics.css'), /\.chart-zones--glow \.chart-zones__stop--in-plan \{\s*stop-opacity: 0;/);
+  assert.doesNotMatch(read('site/css/blocks/dynamics.css'), /chart-zones--glow/);
 });
 
 test('J-73, J-114 таблица «Топ проблем» без серой подложки: строки на поверхности карточки в обеих темах', () => {
@@ -192,4 +202,29 @@ test('J-69 ревью: ореол подписи — цвет поверхнос
   assert.equal(value(LIGHT_MODE, '--label-halo-color'), 'var(--color-surface)');
   assert.match(read('site/css/blocks/dynamics.css'), /\.chart-point-label \{[^}]*stroke: var\(--label-halo-color\);/);
   assert.match(read('site/css/components/heat-cell.css'), /\.heatmap-cell--good:focus-visible \{\s*outline-color: var\(--color-positive-ink\);/);
+});
+
+/*
+  Редизайн 16.11 (решение пользователя): дельта VOC карточек метрик и бейдж отклонения светлой темы — цвета макета, светлее
+  ink, поэтому ниже AA для мелкого текста. Компенсация — текст не меньше 14 px SemiBold. Исключение только для этих двух
+  элементов: остальной текст тона — ink (тесты выше)
+*/
+test('редизайн: дельта карточек — цвета макета от 14 px SemiBold, белый на плашке бейджа — не ниже 3 : 1 при 12 px SemiBold (исключение из AA)', () => {
+  assert.equal(value(LIGHT_MODE, '--color-delta-positive'), '#45CE65');
+  assert.equal(value(LIGHT_MODE, '--color-delta-negative'), '#F15D8F');
+  assert.equal(value(LIGHT_MODE, '--badge-heat-ink'), '#FFFFFF');
+  assert.ok(Number(value(DARK, '--weight-strong')) >= 600, 'SemiBold — общий --weight-strong');
+  assert.match(value(DARK, '--type-text-bold'), /^var\(--weight-strong\) 14px/, 'дельта — общая роль 14 px SemiBold');
+  assert.match(value(DARK, '--type-caption-bold'), /^var\(--weight-strong\) 12px/, 'бейдж плана — 12 px SemiBold');
+  /* Белый на плашке: тон под буквами — по худшему случаю «Сильно ниже» (свечение сжато: rx 78 %, ry 105 %; углы текста ≈36 × 8 px
+     в пилюле 104 × 24 — 0,54 радиуса). Между серединой и краем градиент линейный */
+  const stop = (name) => parseFloat(value(LIGHT_MODE, name)) / 100;
+  const [mid, edge] = [stop('--badge-heat-mid'), stop('--badge-heat-edge')];
+  const reach = Math.hypot(36 / (1.04 * 78), 8 / (0.24 * 105));
+  const alpha = reach <= 0.5 ? mid : mid - (mid - edge) * ((reach - 0.5) / 0.5);
+  const plate = mix(rgb(value(LIGHT_MODE, '--color-negative')), [255, 255, 255], alpha);
+  assert.ok(ratio([255, 255, 255], plate) >= 3, `белый на плашке под буквами: ${ratio([255, 255, 255], plate).toFixed(2)} : 1`);
+  assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-delta-positive')), [255, 255, 255]) < 4.5, 'исключение настоящее: зелёный макета ниже AA');
+  const indicators = read('site/css/components/indicators.css');
+  assert.match(indicators, /\.delta--strong \{\s*font: var\(--type-text-bold\);/, 'цвета макета — только вместе с 14 px SemiBold');
 });
