@@ -92,6 +92,14 @@
   --color-positive-fill: #29C083;
   --color-negative: #FF376B;
   /*
+    Полоса вклада триггера в изменение VOC (дайджест): вклад — изменение VOC, его цвет несёт смысл (правка пользователя
+    17.11 — «раньше столбики были красные и зелёные»). Основание → кончик; в тёмной — от прозрачного к тону, как до редизайна
+  */
+  --contribution-up-base: transparent;
+  --contribution-up-tip: var(--color-positive);
+  --contribution-down-base: transparent;
+  --contribution-down-tip: var(--color-negative);
+  /*
     J-70: цвет текста тона — дельты, теги, бейджи, ошибки. В тёмной теме совпадает с тоном;
     в светлой тон — чистый цвет заливок и свечения, а текст того же оттенка темнее для AA (D-28)
   */
@@ -840,6 +848,11 @@
   /* Цвета дельт макета (5366:8432, 5366:8479) — светлее ink: решение пользователя, текст 14 px SemiBold */
   --color-delta-positive: #45CE65;
   --color-delta-negative: #F15D8F;
+  /* Полоса вклада в светлой — палитра светлой темы: от мягкого к насыщенному (#95DF93 → #45CE65, #F15D8F → #FF2468) */
+  --contribution-up-base: #95DF93;
+  --contribution-up-tip: #45CE65;
+  --contribution-down-base: #F15D8F;
+  --contribution-down-tip: #FF2468;
   --chart-grid: rgba(22, 23, 26, 0.08);
   --chart-line-neutral: #A9ADB6;
 }
