@@ -192,14 +192,14 @@ export function hoverThrough(layer, target) {
 
 /**
  * Цвет мини-тренда — статус плана карточки (правка пользователя, отменяет «только направление»): ниже плана — красный,
- * выше — зелёный, в плане — серый. Без плана — направление динамики. Мало оценок (D-25) — серый, как карточка без свечения.
+ * выше — зелёный; в плане и без плана — направление динамики (растёт — зелёный, падает — красный, меньше 0,01 — серый). Мало оценок (D-25) — серый, как карточка без свечения.
  * Линия, заливка и точки — одного тона.
  */
 export function trendTone(ratings, { status = null, direction = null } = {}) {
   if (!sampleSufficiency(ratings).sufficient) return 'neutral';
   if (status === BELOW_PLAN) return 'negative';
   if (status === ABOVE_PLAN) return 'positive';
-  if (status === IN_PLAN) return 'neutral';
+  /* «В плане» и без плана — направление динамики: растёт — зелёный, падает — красный (уточнение пользователя) */
   return GROWTH.good[direction] ?? 'neutral';
 }
 

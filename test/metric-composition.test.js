@@ -239,7 +239,8 @@ test('segment trend: цвет — статус плана карточки (пр
   const many = ratingsWithMarks(Array(420).fill(4));
   assert.equal(trendTone(many, { status: 'below', direction: 'up' }), 'negative', 'ниже плана — красный, даже при росте');
   assert.equal(trendTone(many, { status: 'above', direction: 'down' }), 'positive', 'выше плана — зелёный, даже при спаде');
-  assert.equal(trendTone(many, { status: 'in', direction: 'up' }), 'neutral', 'в плане — серый');
+  assert.equal(trendTone(many, { status: 'in', direction: 'up' }), 'positive', 'в плане — по направлению: растёт — зелёный');
+  assert.equal(trendTone(many, { status: 'in', direction: 'down' }), 'negative', 'в плане — падает — красный');
   assert.equal(trendTone(many, { direction: 'up' }), 'positive', 'без плана — направление');
   assert.equal(trendTone(many, { direction: 'flat' }), 'neutral');
   assert.equal(trendTone(many), 'neutral');
