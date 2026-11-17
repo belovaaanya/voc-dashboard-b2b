@@ -117,15 +117,20 @@ test('CONV-11 изменение малой доли — два знака: ин
   const view = await renderCard({ rows, select: () => ({ rows: previous }), audience: [AUDIENCE, { ...AUDIENCE, month: '2026-04' }] });
   const rated = view.content.querySelectorAll('.conversion__step')[2];
   assert.match(rated.querySelector('.conversion__change').textContent, /^−0,10\sп\.\sп\./, '0,20 % против 0,30 %');
+  /* Иерархия (созвон с дизайнером 17.11): рядом с долей — только стрелка, дельта в п. п. и база — в подсказке */
+  const change = rated.querySelector('.delta');
+  assert.ok(change.querySelector('.delta__arrow'), 'стрелка видна');
+  assert.ok(change.children[0].attributes.class.split(' ').includes('visually-hidden'), 'число дельты не видно, только для screen reader');
+  assert.match(rated.title, /^Поставили оценку\nК прошлому месяцу: −0,10\sп\.\sп\., доля от MAU$/);
 });
 
-test('CONV-12 узкая карточка: оценки, 1–3 и «с ОС» от MAU, дельты без стрелок, колонки CSS совпадают с центрами полосы', async () => {
+test('CONV-12 узкая карточка: оценки, 1–3 и «с ОС» от MAU, изменения стрелкой, колонки CSS совпадают с центрами полосы', async () => {
   const { readFileSync } = await import('node:fs');
   const rows = [rating({ mark: 5, appeal_date: '2026-04-01' }), rating({ mark: 5, appeal_date: '2026-05-31' })];
   const view = await renderCard({ compact: true, rows, select: () => ({ rows: [rating({ mark: 5 })] }), audience: [AUDIENCE, { ...AUDIENCE, month: '2026-04' }] });
   assert.match(view.content.attributes.class, /conversion--compact/);
   assert.equal(view.content.querySelectorAll('.conversion__step').length, 3);
-  assert.equal(view.content.querySelectorAll('.delta__arrow').length, 0, 'узко — без стрелок');
+  assert.equal(view.content.querySelectorAll('.delta__arrow').length, view.content.querySelectorAll('.delta').length, 'изменение — стрелкой, как в широкой');
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   const js = readFileSync(new URL('../site/js/blocks/conversion.js', import.meta.url), 'utf8');
   const fr = css.match(/\.conversion--compact\s*\{\s*grid-template-columns:\s*([^;]+);/)[1].replace(/fr/g, '').trim().split(/\s+/).map(Number);
@@ -210,8 +215,8 @@ test('CONV-14 незаконченный период — последний п�
 
 test('CONV-15 листа MAU нет совсем — приглушённая композиция с надписью «Данные в процессе сбора», без единого числа', async () => {
   const { PENDING } = await import('../site/js/blocks/conversion.js');
-  for (const audience of [[], undefined]) {
-    const view = await renderCard({ audience, state: { channel: 'АБМ', filters: { trigger: ['T1'] } } });
+  for (const [audience, compact] of [[[], false], [undefined, false], [[], true]]) {
+    const view = await renderCard({ audience, compact, state: { channel: 'АБМ', filters: { trigger: ['T1'] } } });
     assert.equal(view.state, undefined, 'не пустое состояние — раньше любых других причин');
     assert.equal(view.head, undefined, 'шапка без бейджа и подписи «от MAU»');
     const layout = view.content;
@@ -221,9 +226,11 @@ test('CONV-15 листа MAU нет совсем — приглушённая к
     assert.match(note.textContent, /^Данные в процессе сбора\. Подключаем MAU и рассылки опроса$/);
     assert.equal(layout.querySelector('.conversion__steps').getAttribute('aria-hidden'), 'true', 'каркас ступеней не озвучивается');
     assert.equal(layout.querySelector('.conversion__beam').getAttribute('aria-hidden'), 'true');
-    assert.equal(layout.querySelectorAll('.conversion__bar').length, 3, 'на месте чисел — серые полосы');
+    /* «Для продакта» — широкая карточка, пять ступеней; у аналитика — узкая, три */
+    assert.equal(layout.querySelectorAll('.conversion__bar').length, compact ? 3 : 5, 'на месте чисел — серые полосы');
+    assert.equal(layout.getAttribute('class').split(' ').includes('conversion--compact'), compact);
     assert.equal(layout.querySelectorAll('.conversion__value').length, 0);
-    /* Подписи ступеней — «ОЦЕНКИ», «1–3», «С ОС»: «1–3» — название ступени, других цифр в карточке нет */
+    /* Подписи ступеней — «MAU», «ОПРОС», «ОЦЕНКИ», «1–3», «С ОС»: «1–3» — название ступени, других цифр в карточке нет */
     assert.doesNotMatch(layout.textContent.replace('1–3', ''), /\d/, 'ни одного числа, похожего на данные');
   }
   assert.doesNotMatch(PENDING.title + PENDING.detail, /progress|\d/, 'без «in progress» и сроков');

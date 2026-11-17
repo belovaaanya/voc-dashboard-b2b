@@ -657,7 +657,7 @@
   flex: 1 1 auto;
   grid-template-rows: auto minmax(var(--space-8), 1fr) auto auto;
   /* Доли колонок — те же, что COLUMNS в blocks/conversion.js: по ним стоят центры полосы */
-  grid-template-columns: 0.45fr 0.5fr 1.2fr 1.2fr 1.2fr;
+  grid-template-columns: repeat(5, 1fr);
   align-self: stretch;
   min-width: 0;
   position: relative;
@@ -807,9 +807,15 @@
   display: none;
 }
 
+/* Строка значения — во всю колонку: от неё полоса считает свою предельную ширину */
+.conversion--pending .conversion__line {
+  justify-self: stretch;
+}
+
 .conversion__bar {
   display: block;
-  width: 3.5em;
+  /* Полоса не выходит за колонку, даже узкую */
+  width: min(3.5em, 100%);
   height: 0.6lh;
   margin-block: 0.2lh;
   border-radius: var(--radius-control);

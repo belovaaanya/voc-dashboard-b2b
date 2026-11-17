@@ -42,24 +42,26 @@ test('DIST-6 distribution SHOULD not add a chart dependency', () => {
   assert.equal(/chart\.js|d3|highcharts|echarts/i.test(read('site/index.html')), false);
 });
 
-/* «Распределение оценок» — на главной и у аналитика: вторая строка из трёх равных карточек (частично отменяет J-231) */
-test('distribution card SHOULD show on the main page and in the analyst view — second row of three equal cards', async () => {
+/* «Распределение оценок» — только у аналитика: «Для продакта» его колонку берёт широкая конверсия (отменяет J-353 в этой части) */
+test('distribution card SHOULD show only in the analyst view — on the main page wide conversion takes its column', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { renderDistribution } = await import('../site/js/blocks/distribution.js');
   const { ratingsWithMarks } = await import('./helpers/ratings.js');
   const render = (analyst) => {
     const view = { element: { hidden: null } };
-    renderDistribution({ element: view.element, setHead: (head) => { view.head = head; }, setState() {}, setContent: (node) => { view.content = node; } },
+    renderDistribution({ element: view.element, setHead: (head) => { view.head = head; }, setState: (state) => { view.state = state; }, setContent: (node) => { view.content = node; } },
       { slice: ratingsWithMarks([5, 4]), analyst });
     return view;
   };
-  for (const analyst of [false, true]) {
-    const view = render(analyst);
-    assert.equal(view.element.hidden, false, analyst ? 'у аналитика — как раньше' : 'на главной — тоже (частично отменяет J-231)');
-    assert.equal(view.content.children.length, 5, 'тот же блок: пять строк');
-  }
-  /* Конверсия на две колонки — только пока распределение скрыто; теперь оно видно — три равные карточки */
+  const analyst = render(true);
+  assert.equal(analyst.element.hidden, false, 'у аналитика — как раньше');
+  assert.equal(analyst.content.children.length, 5, 'пять строк');
+  const main = render(false);
+  assert.equal(main.element.hidden, true, '«Для продакта» карточка скрыта');
+  assert.equal(main.content, undefined, 'и не рисуется');
+  assert.equal(main.state, 'empty', 'скелет загрузки снят: каркас не ждёт скрытую карточку');
+  /* Конверсия на две колонки, пока распределение скрыто */
   const shell = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
   assert.match(shell, /\.metrics-grid:has\(> \.card--distribution\[hidden\]\) > \.card--metric-plan-days\s*\{[^}]*grid-column:\s*span 2/);
 });
