@@ -31,6 +31,12 @@
   pointer-events: none;
 }
 
+/* Неполный интервал (`partial`: месяц ещё идёт) — полая точка тона линии, как `chart-point--partial` графика динамики */
+.sparkline__marker.sparkline__marker--partial {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 var(--divider-width) var(--tone);
+}
+
 .sparkline__area {
   stroke: none;
 }

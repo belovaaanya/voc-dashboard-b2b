@@ -124,6 +124,33 @@
   text-shadow: 0 0 var(--space-1) var(--color-surface), 0 0 calc(var(--space-1) / 2) var(--color-surface);
 }
 
+/*
+  Подпись крайней точки, к которой линия приходит сверху, — под точкой (`labelBelow` в metric-card.trendNode): над ней
+  подпись наехала бы на линию. Место под неё — тот же запас, что сверху, а не общий `--space-5` широких линий
+*/
+.metric__trend .sparkline-labels__value--below {
+  --label-shift: var(--space-1);
+}
+
+.metric__trend .sparkline-labels--below > .sparkline-labels__plot {
+  margin-block-end: var(--space-3);
+}
+
+/* Неполная точка крупнее остальных: полое кольцо 3 px не отличить от точки */
+.metric__trend .sparkline-labels .sparkline__marker--partial {
+  width: calc(var(--sparkline-dot-sm) * 2);
+  height: calc(var(--sparkline-dot-sm) * 2);
+}
+
+/* «!» малой выборки неполного шага — у его подписи на оси, тем же значком, что у «N оценок», но кеглем оси */
+.metric__trend-warning {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  margin-inline-start: calc(var(--space-1) / 2);
+  vertical-align: -0.15em;
+  color: var(--color-neutral);
+}
+
 /* Линия берёт остаток высоты, а не высоту из пропорции viewBox; ряд шагов не сжимается */
 .metric__trend .sparkline-labels__plot {
   flex: 1 1 0;
