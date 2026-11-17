@@ -236,3 +236,19 @@ test('аудит 13.11: интервал без оценок — общий пр
   const scroll = block.element.querySelector('.heatmap-scroll');
   assert.ok(scroll.classList.contains('h-scroll') && scroll.classList.contains('scroll-area'));
 });
+
+test('колонка «Упоминаний»: числа — те же, что у порядка «По частотности», доля — от всех оценок среза', () => {
+  const { block } = render();
+  const freq = block.element.querySelectorAll('.heatmap__freq');
+  const head = freq.filter((node) => node.tag === 'th');
+  assert.equal(head.length, 1);
+  assert.equal(head[0].textContent, 'Упоминаний');
+  const cells = freq.filter((node) => node.tag === 'td').map((node) => node.textContent);
+  assert.equal(cells.length, 10, 'у каждой показанной строки');
+  /* 25 триггеров по 26 − i оценок: всего 350, первый — 26 */
+  assert.equal(cells[0], '26 · 7,4 %');
+  assert.equal(cells[1], '25 · 7,1 %');
+  const counts = cells.map((text) => Number(text.split(' · ')[0]));
+  assert.deepEqual(counts, [...counts].sort((a, b) => b - a), 'по убыванию — как порядок строк');
+  assert.equal(names(block)[0], 'Триггер 0', 'positive control: строка с 26 оценками — первая');
+});

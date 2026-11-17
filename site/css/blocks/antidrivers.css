@@ -40,7 +40,8 @@
   position: absolute;
   z-index: 1;
   inset-block: 0 calc(var(--scrollbar-size) + var(--space-2));
-  inset-inline-end: 0;
+  /* Затухание — левее закреплённой колонки «Упоминаний»: под ней плитки уже закрыты её фоном */
+  inset-inline-end: var(--heatmap-freq-width);
   width: var(--heatmap-fade);
   background: linear-gradient(to right, transparent, var(--heatmap-sticky-fill));
   pointer-events: none;
@@ -301,4 +302,29 @@
   color: var(--color-on-accent);
   font: var(--type-caption-bold);
   letter-spacing: var(--tracking-caption-bold);
+}
+
+/*
+  Частотность строки — подписью, без пилюли и заливки; колонка закреплена справа и при прокрутке не уезжает.
+  Когда места хватает, стоит сразу за последней датой; на узкой карточке не сжимает плитки — их прокручивают под ней
+*/
+.heatmap .heatmap__freq {
+  position: sticky;
+  z-index: 1;
+  inset-inline-end: 0;
+  width: var(--heatmap-freq-width);
+  min-width: var(--heatmap-freq-width);
+  padding-inline: var(--space-3) 0;
+  background: var(--heatmap-sticky-fill);
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  text-align: end;
+  white-space: nowrap;
+}
+
+.heatmap th.heatmap__freq {
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
 }

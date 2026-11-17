@@ -13,6 +13,7 @@ import {
   frequentElements,
   mergeVersionHeatmaps,
   quarterPlan,
+  withFrequency,
   offersVersions,
   splitVersionKey,
   versionRowKey,
@@ -490,6 +491,7 @@ function heatmapHead(columns, scale) {
   corner.append(element('span', 'visually-hidden', isVersionCut() ? 'Версия' : 'Элемент'));
   headRow.append(corner);
   for (const column of columns) headRow.append(element('th', 'heatmap__date', columnLabel(column, scale)));
+  headRow.append(element('th', 'heatmap__freq', 'Упоминаний'));
   head.append(headRow);
   return head;
 }
@@ -513,6 +515,20 @@ function rowPickButton(context, row, driver, tagged) {
   return button;
 }
 
+/*
+  Частотность строки за период — простым текстом справа от колонок, без пилюли и заливки: оценки с упоминанием
+  (по ним идёт порядок «По частотности») и доля от всех оценок среза. Колонка закреплена справа (antidrivers.css)
+*/
+function frequencyCell(frequency) {
+  const td = element('td', 'heatmap__freq');
+  if (!frequency) return td;
+  const count = formatCount(frequency.mentions);
+  const share = formatShare(frequency.share);
+  td.textContent = `${count} · ${share}`;
+  td.title = `Оценок с упоминанием за период: ${count} — ${share} от всех оценок среза`;
+  return td;
+}
+
 function heatmapRow(context, heatmap, row, highlights, { tooltip, view, tagged }) {
   const driver = normalizeDriver(context.state.driver);
   const rowPicked = Boolean(driver && driver.cut === selectedAntidriverDimension && driver.key === row.key);
@@ -526,6 +542,7 @@ function heatmapRow(context, heatmap, row, highlights, { tooltip, view, tagged }
     td.append(heatmapCell(context, heatmap, row, heatmap.columns[index], cell, highlights[index], tooltip, view));
     tr.append(td);
   });
+  tr.append(frequencyCell(row.frequency));
   return tr;
 }
 
@@ -743,7 +760,9 @@ export function renderAntidrivers(block, context) {
       : viewContext.slice;
     const ranked = frequentElements(slice, project, viewContext.label, dimension.key);
     /* J-11: наиболее частотные элементы текущего периода, сначала десять. */
-    return { ranked, heatmap: buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key)) };
+    /* Частотность строки — те же упоминания, по которым идёт порядок, и доля от оценок среза (у версии — своей ОС) */
+    const heatmap = withFrequency(buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key)), ranked, slice.length);
+    return { ranked, heatmap };
   };
   const { heatmap } = isVersion ? mergeVersionHeatmaps(shownOs.map(partOf)) : partOf(null);
   if (scale === 'quarter') withQuarterPlans(heatmap, context);
