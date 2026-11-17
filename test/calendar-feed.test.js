@@ -199,7 +199,7 @@ test('J-143 kind rules SHOULD live in one popover by the block title, with each 
   const { block } = setup();
   assert.ok(block.element.querySelectorAll('.insight-kind').every((chip) => !chip.querySelector('.insight-kind__info')), 'в чипах значков нет');
   /* Неделя 16–22.11: наведение на чип объясняет тип одной фразой (отменяет J-143 в части подсказки чипа) */
-  assert.match(block.element.querySelector('.insight-kind[data-kind="anomaly"]').title, /VOC разреза за день резко ниже/);
+  assert.match(block.element.querySelector('.insight-kind[data-kind="anomaly"]').title, /VOC канала за день ниже плана или VOC разреза резко ниже/);
   const help = block.element.querySelector('.card__title').querySelector('.insight-help');
   assert.ok(help, 'значок «i» — в строке заголовка');
   const trigger = help.querySelector('.insight-help__trigger');
@@ -280,4 +280,15 @@ test('J-228 main: выбранное в разделе аналитика скр
   renderInsights(main.block, { ...main.context, state: { ...state, detailEvent: { ...state.detailEvent, kind: 'incident' } } });
   assert.doesNotMatch(readableText(main.block.element), /в\sразделе\s«Для\sаналитика»/, 'positive control: тип главной — обычный текст');
   assert.doesNotMatch(noEventsText({ ...main.context, analyst: false })[1] ?? '', /инцидент|провал/, 'пустой период главной не перечисляет скрытые типы');
+});
+
+test('правка к 1.4.20: пункт «Снижения ниже плана» у канала говорит про нижнюю границу плана, а не про окно', async () => {
+  const { eventText } = await import('../site/js/blocks/insights.js');
+  const event = { kind: 'anomaly', rule: 'plan', calendar: true, metric: 'voc', dimension: 'channel', key: 'АБМ', direction: 'below',
+    date: '2026-05-11', from: '2026-05-11', days: ['2026-05-11'], streak: 1, value: 4.6, dayVoc: 4.6, ratings: 50,
+    plan: { min: 4.7, max: 4.9 }, planStatus: 'below', planGap: 0.1, delta: -0.1, severity: 'critical', tone: 'negative' };
+  const text = eventText(event, { state: { channel: 'АБМ', filters: {} }, label: (_, key) => key });
+  assert.equal(text.title, 'Снижение VOC ниже плана');
+  assert.match(text.window, /VOC\s[−-]0,1\d?\sк нижней границе плана 4,70/);
+  assert.doesNotMatch(text.sentence, /undefined|к среднему за/);
 });

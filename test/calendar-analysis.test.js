@@ -138,3 +138,65 @@ test('J-20 chronology is default; incidents sort by duration then end date', () 
   assert.deepEqual(calendar.sortEvents(events).map(({ key }) => key), ['C', 'A', 'B']);
   assert.deepEqual(calendar.sortEvents(events, 'duration').map(({ key }) => key), ['B', 'C', 'A']);
 });
+
+test('правка к 1.4.20: «Снижение ниже плана» — день канала ниже коридора на ≥ 0,05 при 30+ оценках; сегменты — нет', async () => {
+  const { detectPlanDrops, PLAN_DROP_GAP, PLAN_DROP_MIN_RATINGS } = await import('../site/js/core/calendar-analysis.js');
+  assert.deepEqual([PLAN_DROP_GAP, PLAN_DROP_MIN_RATINGS], [0.05, 30]);
+  /* День из n оценок со средним VOC: k пятёрок и n−k четвёрок → VOC = 4 + k/n */
+  const day = (appeal_date, n, k, segment = 'ММБ') => Array.from({ length: n }, (_, index) => rating({ appeal_date, segment, mark: index < k ? 5 : 4 }));
+  const run = (rows, extra = {}) => detectPlanDrops({ rows, reference, period, channel: 'АБМ', ...extra });
+  const keys = (events) => events.map(({ dimension, key, date }) => `${dimension}:${key}:${date}`).sort();
+  /* План 4,70–4,90: 4,60 — ниже на 0,10; 4,66 — на 0,04 (мало); 4,65 — ровно 0,05 (берётся) */
+  const [low] = run(day('2026-05-11', 50, 30));
+  assert.ok(low, 'positive control: 4,60 при 50 оценках — снижение ниже плана');
+  assert.deepEqual([low.kind, low.rule, low.planStatus, low.dimension, low.ratings], ['anomaly', 'plan', 'below', 'channel', 50]);
+  assert.ok(Math.abs(low.planGap - 0.1) < 1e-9 && Math.abs(low.delta + 0.1) < 1e-9);
+  assert.equal(calendar.eventType(low).label, 'Снижение VOC ниже плана', 'тег — тот же, что у статистического снижения ниже плана');
+  assert.deepEqual(run(day('2026-05-11', 50, 33)), [], '4,66 — ниже всего на 0,04');
+  assert.equal(run(day('2026-05-11', 40, 26)).length, 1, '4,65 — ровно 0,05: только канал, сегмент по плану не проверяется');
+  assert.deepEqual(run(day('2026-05-11', 29, 10)), [], '29 оценок — мало, каким бы низким ни был VOC');
+  /* Сегмент ниже коридора канала, канал в коридоре: 40 оценок ММБ по 4,50 и 60 оценок СБ по 5 → канал 4,80 */
+  const mixed = [...day('2026-05-12', 40, 20, 'ММБ'), ...day('2026-05-12', 60, 60, 'СБ')];
+  assert.deepEqual(run(mixed), [], 'сегмент ниже коридора канала — события нет: план ведётся на канал');
+  assert.deepEqual(keys(run(day('2026-05-16', 50, 10))), ['channel:АБМ:2026-05-16'], 'выходной тоже проверяется: правило по дню, без окна');
+  assert.deepEqual(run(day('2026-05-11', 50, 10), { reference: { plan: [] } }), [], 'без плана — событий нет');
+  assert.deepEqual(run(day('2026-04-20', 50, 10)), [], 'день вне периода не берётся');
+});
+
+test('#248: дни канала ниже плана подряд — одна серия; день без оценок её не рвёт, день в плане — рвёт', async () => {
+  const { detectPlanDrops } = await import('../site/js/core/calendar-analysis.js');
+  const { insightText } = await import('../site/js/blocks/insights.js');
+  const day = (appeal_date, n, k) => Array.from({ length: n }, (_, index) => rating({ appeal_date, mark: index < k ? 5 : 4 }));
+  const run = (rows) => detectPlanDrops({ rows, reference, period, channel: 'АБМ' });
+  /* План 4,70–4,90. 11.05 — 4,60; 12.05 без оценок; 13.05 — 4,50 (минимум); 14.05 — 4,64; 15.05 в плане; 18.05 — 4,60 */
+  const rows = [...day('2026-05-11', 50, 30), ...day('2026-05-13', 40, 20), ...day('2026-05-14', 50, 32),
+    ...day('2026-05-15', 50, 40), ...day('2026-05-18', 50, 30)];
+  const events = run(rows);
+  assert.equal(events.length, 2, 'positive control: серия до дня в плане и отдельный день после него');
+  const series = events.find(({ from }) => from === '2026-05-11');
+  assert.deepEqual([series.from, series.date, series.streak, series.ratings], ['2026-05-11', '2026-05-14', 3, 140]);
+  assert.deepEqual(series.days, ['2026-05-11', '2026-05-12', '2026-05-13', '2026-05-14'], 'день без оценок внутри серии — точки полосы соединены');
+  assert.deepEqual(series.seriesByDay.map(({ date }) => date), ['2026-05-11', '2026-05-13', '2026-05-14']);
+  assert.ok(Math.abs(series.value - 4.5) < 1e-9 && Math.abs(series.delta + 0.2) < 1e-9, 'VOC серии — минимальный дневной, отрыв — его');
+  assert.equal(calendar.eventType(series).label, 'Снижение VOC ниже плана · 3\u00a0дн');
+  const text = insightText(series, { label: (_, key) => key, state: { filters: {} } });
+  assert.match(text.date, /11\.05.*14\.05/, 'в ленте — диапазон дат серии');
+  assert.match(text.value, /4,50/);
+  assert.doesNotMatch(text.detail, /подряд/, 'число дней уже в теге');
+  const single = events.find(({ from }) => from === '2026-05-18');
+  assert.deepEqual([single.streak, calendar.eventType(single).label], [1, 'Снижение VOC ниже плана'], 'день в плане рвёт серию');
+  /* Серия, начавшаяся до периода, видна, если кончается в нём */
+  const [early] = run([...day('2026-04-30', 50, 30), ...day('2026-05-04', 50, 30)]);
+  assert.deepEqual([early.from, early.date, early.startsBeforePeriod], ['2026-04-30', '2026-05-04', true]);
+});
+
+test('правка к 1.4.20: статистическое «Крит. снижение» — у сегментов, триггеров, продуктов и ОС, не у канала', async () => {
+  const { calendarAnomalies } = await import('../site/js/core/calendar-analysis.js');
+  const days = ['2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30', '2026-05-01', '2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'];
+  const fives = days.flatMap((appeal_date) => Array.from({ length: 10 }, () => rating({ appeal_date, mark: 5, operations: ['A'] })));
+  const drop = Array.from({ length: 30 }, () => rating({ appeal_date: '2026-05-11', mark: 2, operations: ['A'] }));
+  const events = calendarAnomalies(args([...fives, ...drop]));
+  /* Один сегмент и один триггер на всех оценках: копии схлопываются в старший разрез — сегмент (distinctAnomalies) */
+  assert.ok(events.some(({ dimension }) => dimension === 'segment' || dimension === 'trigger'), 'positive control: статистическое снижение есть');
+  assert.equal(events.some(({ dimension }) => dimension === 'channel'), false, 'у канала — правило плана, не статистика');
+});
