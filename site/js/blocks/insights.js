@@ -127,8 +127,8 @@ const RATED = ['день с оценками', 'дня с оценками', 'д
 const times = (count) => `${formatCount(count)}\u00a0${plural(count, ['раз', 'раза', 'раз'])}`;
 export const KIND_RULES = {
   [ANOMALY_EVENT]: [
-    ['Канал и сегмент', `день ниже нижней границы плана канала на ≥\u00a0${formatNumber(PLAN_DROP_GAP, 2)} при ≥\u00a0${formatRatings(PLAN_DROP_MIN_RATINGS)} за день — тег «Снижение VOC ниже плана»`],
-    ['Что', 'VOC триггера, продукта или ОС за день'],
+    ['Канал', `день ниже нижней границы плана канала на ≥\u00a0${formatNumber(PLAN_DROP_GAP, 2)} при ≥\u00a0${formatRatings(PLAN_DROP_MIN_RATINGS)} за день — тег «Снижение VOC ниже плана»`],
+    ['Что', 'VOC сегмента, триггера, продукта или ОС за день'],
     ['Сравнение', `средняя всех оценок за ${days(ANOMALY_WINDOW_DAYS, WORKING)} до дня (пн–пт, праздники не выделяются); выходной — за ${days(ANOMALY_WINDOW_DAYS, CALENDAR)}`],
     ['Отсечка', `ниже на ≥\u00a0${formatNumber(CRITICAL_DROP_MIN, 1)} и p\u00a0<\u00a0${percent(CRITICAL_DROP_ALPHA)}; у дня до ${formatRatings(CRITICAL_DROP_EXACT_RATINGS)} — значимо и без его самой низкой оценки`],
     ['Мин. объём', `в окне ≥\u00a0${formatRatings(CRITICAL_DROP_MIN_WINDOW_RATINGS)} и ≥\u00a0${days(ANOMALY_MIN_WINDOW_VALUES, RATED)}; разрез ≥\u00a0${formatRatings(MIN_EVENT_RATINGS)} за период`],

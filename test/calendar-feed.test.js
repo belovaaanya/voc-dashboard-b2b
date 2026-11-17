@@ -199,7 +199,7 @@ test('J-143 kind rules SHOULD live in one popover by the block title, with each 
   const { block } = setup();
   assert.ok(block.element.querySelectorAll('.insight-kind').every((chip) => !chip.querySelector('.insight-kind__info')), 'в чипах значков нет');
   /* Неделя 16–22.11: наведение на чип объясняет тип одной фразой (отменяет J-143 в части подсказки чипа) */
-  assert.match(block.element.querySelector('.insight-kind[data-kind="anomaly"]').title, /VOC разреза за день резко ниже/);
+  assert.match(block.element.querySelector('.insight-kind[data-kind="anomaly"]').title, /VOC канала за день ниже плана или VOC разреза резко ниже/);
   const help = block.element.querySelector('.card__title').querySelector('.insight-help');
   assert.ok(help, 'значок «i» — в строке заголовка');
   const trigger = help.querySelector('.insight-help__trigger');

@@ -367,7 +367,7 @@ function releaseEvent({ releaseDate, first, ratings, sum, dataEnd, fromHistorySt
 */
 export const EVENT_LANES = [
   { kind: ANOMALY_EVENT, label: 'Крит. снижение VOC', tone: 'negative', sizeBy: 'strength',
-    hint: 'VOC разреза за день резко ниже его обычного уровня — стоит проверить, что случилось в этот день' },
+    hint: 'VOC канала за день ниже плана или VOC разреза резко ниже его обычного уровня — стоит проверить, что случилось в этот день' },
   { kind: INCIDENT_EVENT, label: 'Авария', tone: 'orange', sizeBy: 'strength',
     hint: 'Сбой сервиса из листа аварий — в эти дни он мог тянуть VOC вниз' },
   { kind: SUSTAINED_EVENT, label: 'Инцидент', tone: 'incident', sizeBy: 'count',

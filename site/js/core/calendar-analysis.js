@@ -14,12 +14,13 @@ import { planFor, BELOW_PLAN } from './plan.js';
 
 const VOC_TRACKS = ANOMALY_TRACKS.filter(({ metric }) => metric === VOC_METRIC);
 /*
-  Правка пользователя к 1.4.20: у канала и сегмента «Снижение ниже плана» — по коридору плана (`detectPlanDrops`), а не
-  статистикой окна: их VOC сравнивают с планом. Статистическое «Крит. снижение» остаётся для триггеров, продуктов и ОС
+  Правка пользователя к 1.4.20: у канала «Снижение ниже плана» — по коридору плана (`detectPlanDrops`), а не статистикой
+  окна: VOC канала сравнивают с планом. Сегменты не отмечаются — план ведётся на канал, и сегмент с обычно более низким
+  VOC был бы «ниже плана» постоянно. Сегменты, триггеры, продукты и ОС — статистическое «Крит. снижение»
 */
-export const PLAN_DROP_DIMENSIONS = ['channel', 'segment'];
+export const PLAN_DROP_DIMENSIONS = ['channel'];
 const STATISTICAL_TRACKS = VOC_TRACKS.filter(({ dimension }) => !PLAN_DROP_DIMENSIONS.includes(dimension));
-/* День канала или сегмента ниже нижней границы коридора минимум на 0,05 при 30 оценках и больше */
+/* День канала ниже нижней границы коридора минимум на 0,05 при 30 оценках и больше */
 export const PLAN_DROP_GAP = 0.05;
 export const PLAN_DROP_MIN_RATINGS = CRITICAL_DROP_MIN_WINDOW_RATINGS;
 export const INCIDENT_MIN_DAYS = 3;
@@ -52,9 +53,9 @@ export function calendarAnomalies({ rows, reference, period, channel, filters = 
 }
 
 /**
- * «Снижение ниже плана» (правка к 1.4.20): каждый календарный день периода, где у канала или сегмента не меньше 30 оценок
- * и VOC ниже нижней границы коридора плана канала минимум на 0,05. План ведётся на канал (`J-14`): сегмент
- * сравнивается с коридором канала. Событие — тип «Крит. снижение VOC» с тегом «Снижение VOC ниже плана», день — один.
+ * «Снижение ниже плана» (правка к 1.4.20): каждый календарный день периода, где у канала не меньше 30 оценок и VOC ниже
+ * нижней границы коридора плана канала минимум на 0,05. Событие — тип «Крит. снижение VOC» с тегом «Снижение VOC ниже
+ * плана», день — один. Сегменты по плану не проверяются (решение пользователя).
  */
 export function detectPlanDrops({ rows, reference, period, channel, dataEnd = latestDate(rows) }) {
   if (!rows.length || !channel) return [];
@@ -65,7 +66,7 @@ export function detectPlanDrops({ rows, reference, period, channel, dataEnd = la
     if (!byDay.has(row.appeal_date)) byDay.set(row.appeal_date, []);
     byDay.get(row.appeal_date).push(row);
   }
-  const project = { channel: (row) => [row.channel], segment: (row) => (row.segment ? [row.segment] : []) };
+  const project = { channel: (row) => [row.channel] };
   const events = [];
   for (const [date, dayRows] of byDay) {
     const plan = planFor(reference?.plan, { channel, from: date, to: date });
@@ -97,7 +98,7 @@ export function hasEvaluatedSlice({ rows, reference, period, day = null, dataEnd
   if (!rows.length) return false;
   const end = dataEnd < period.to ? dataEnd : period.to;
   return [false, true].some((includeWeekends) => {
-    const { days, series } = sampledSeries({ rows, reference, end, tracks: VOC_TRACKS, includeWeekends });
+    const { days, series } = sampledSeries({ rows, reference, end, tracks: STATISTICAL_TRACKS, includeWeekends });
     const inPeriod = days.flatMap((date, index) => (date >= period.from && (day === null || date === day) && isWorkingDay(date) !== includeWeekends ? [index] : []));
     return series.some((samples) => inPeriod.some((index) => hasDropWindow(samples, index)));
   });
