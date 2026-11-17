@@ -85,11 +85,11 @@ export function valueNode(text, modifier) {
 }
 
 /** Направление берётся из знака дельты, а не задаётся отдельно (V-15). */
-export function deltaNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, className, large, arrow = true } = {}) {
+export function deltaNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, className, large, arrow = true, arrowOnly = false } = {}) {
   const shown = shape.round(value);
   const direction = trendOf(shown);
   if (!direction) return null;
-  return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className, large, arrow });
+  return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className, large, arrow, arrowOnly });
 }
 
 /**
