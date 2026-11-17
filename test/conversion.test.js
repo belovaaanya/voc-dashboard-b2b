@@ -208,20 +208,25 @@ test('CONV-14 незаконченный период — последний п�
   assert.equal(none.head.note, 'от MAU', 'без месяца: подпись не спорит с пустым состоянием');
 });
 
-test('CONV-15 листа MAU нет совсем — заглушка «В работе»: «Подключаем данные MAU и рассылки опроса», без сроков', async () => {
+test('CONV-15 листа MAU нет совсем — приглушённая композиция с надписью «Данные в процессе сбора», без единого числа', async () => {
   const { PENDING } = await import('../site/js/blocks/conversion.js');
   for (const audience of [[], undefined]) {
     const view = await renderCard({ audience, state: { channel: 'АБМ', filters: { trigger: ['T1'] } } });
-    assert.equal(view.state, 'Подключаем данные MAU и рассылки опроса', 'заглушка — раньше любых других причин');
-    assert.equal(view.head.note.textContent, 'В работе');
-    assert.ok(view.head.note.attributes.class.split(' ').includes('badge--fit'), 'бейдж по ширине текста — заголовок не переносится');
+    assert.equal(view.state, undefined, 'не пустое состояние — раньше любых других причин');
+    assert.equal(view.head, undefined, 'шапка без бейджа и подписи «от MAU»');
+    const layout = view.content;
+    assert.ok(layout.getAttribute('class').split(' ').includes('conversion--pending'));
+    const note = layout.querySelector('.conversion__pending');
+    assert.equal(note.getAttribute('role'), 'status', 'скринридер читает надпись');
+    assert.match(note.textContent, /^Данные в процессе сбора\. Подключаем MAU и рассылки опроса$/);
+    assert.equal(layout.querySelector('.conversion__steps').getAttribute('aria-hidden'), 'true', 'каркас ступеней не озвучивается');
+    assert.equal(layout.querySelector('.conversion__beam').getAttribute('aria-hidden'), 'true');
+    assert.equal(layout.querySelectorAll('.conversion__bar').length, 3, 'на месте чисел — серые полосы');
+    assert.equal(layout.querySelectorAll('.conversion__value').length, 0);
+    /* Подписи ступеней — «ОЦЕНКИ», «1–3», «С ОС»: «1–3» — название ступени, других цифр в карточке нет */
+    assert.doesNotMatch(layout.textContent.replace('1–3', ''), /\d/, 'ни одного числа, похожего на данные');
   }
-  assert.doesNotMatch(PENDING.text + PENDING.badge, /progress|\d/, 'без «in progress» и сроков');
-  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
-  assert.match(css, /\.card--conversion-pending \.state--empty\.state--compact::before\s*\{\s*content:\s*none/, 'у заглушки нет прочерка на месте числа');
-  const indicators = readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8');
-  assert.match(indicators, /\.badge--fit\s*\{\s*min-width:\s*0/);
-  assert.ok(indicators.search(/^\.badge--fit\s*\{/m) > indicators.search(/^\.badge\s*\{/m), '.badge--fit ниже .badge: та же специфичность, иначе минимальная ширина побеждает');
+  assert.doesNotMatch(PENDING.title + PENDING.detail, /progress|\d/, 'без «in progress» и сроков');
 });
 
 test('CONV-16 пометка заглушки на карточке: ставит конверсия, снимают данные MAU и дни плана', async () => {
