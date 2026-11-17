@@ -106,6 +106,9 @@
   --funnel-stream: #8C9BC8;
   --funnel-core: #F4F6FB;
   --funnel-beam: #FFFFFF;
+  /* Серый луч воронки по макету «Конверсии опроса» (Figma 5366:8608): светлая середина к серому краю; в тёмной — те же ступени светлым по тёмному */
+  --funnel-gray-mid: rgba(255, 255, 255, 0.07);
+  --funnel-gray-edge: rgba(255, 255, 255, 0.2);
   /* Палитра календаря J-20: мятный, жёлтый и оранжевый тегов и точек ленты */
   --calendar-mint: #85E294;
   --calendar-yellow: #DBED99;
@@ -235,9 +238,9 @@
   --type-caption: var(--weight-text) 12px/1.4 var(--font-sans);
   --type-caption-strong: var(--weight-accent) 12px/1.4 var(--font-sans);
   --type-text-bold: var(--weight-strong) 14px/1.4 var(--font-sans);
-  /* Дельта VOC карточек метрик: 14 px; в тёмной — акцент тёмной темы (тоньше), в светлой — SemiBold под цвета макета */
-  --type-delta: var(--weight-accent) 14px/1.4 var(--font-sans);
   --type-caption-bold: var(--weight-strong) 12px/1.4 var(--font-sans);
+  /* Дельта VOC у крупного числа (правка пользователя 17.11): в тёмной — акцент темы, тоньше; в светлой — SemiBold (ниже) */
+  --type-delta-strong: var(--weight-accent) 14px/1.4 var(--font-sans);
   --type-quote: italic var(--weight-accent) 12px/1.4 var(--font-sans);
   --type-axis: var(--weight-text) 11px/1.2 var(--font-sans);
   /* Значения «Конверсии опроса» — текстом: луч несёт форму, числа не спорят с ним (200 из набора убран) */
@@ -269,7 +272,7 @@
   --tracking-text: 0.005em;
   --tracking-text-strong: 0.005em;
   --tracking-text-bold: 0.005em;
-  --tracking-delta: 0.005em;
+  --tracking-delta-strong: 0.005em;
   /* 12 px без разрядки читается сжатым */
   --tracking-caption: 0.02em;
   --tracking-caption-strong: 0.02em;
@@ -666,7 +669,8 @@
   /* J-?: тёмный текст на светлом не утолщается — начертания на шаг плотнее тёмной темы */
   --weight-text: 400;
   --weight-accent: 500;
-  --type-delta: var(--weight-strong) 14px/1.4 var(--font-sans);
+  /* Цвета дельт макета светлее ink — только с 14 px SemiBold (исключение из AA, test/theme.test.js) */
+  --type-delta-strong: var(--weight-strong) 14px/1.4 var(--font-sans);
   --weight-accent-inverse: 400;
   --color-scheme: light;
   /* Горячая пилюля шага «Топ проблем» — только в светлой теме, по её макету */
@@ -720,6 +724,8 @@
      с мягким ореолом потока; чёрного нет */
   --funnel-core: #8A85EC;
   --funnel-beam: #5F59D6;
+  --funnel-gray-mid: #E6E6E9;
+  --funnel-gray-edge: #B7B7B8;
   /* J-69, J-71: в светлой теме мятный и жёлтый плотнее, текст мятного и оранжевого — темнее; аварию сдвигает к янтарному */
   --calendar-mint: #2FBF71;
   --calendar-mint-ink: #00704B;

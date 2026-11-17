@@ -683,10 +683,10 @@
   white-space: nowrap;
 }
 
-/* Макет светлой темы: дельта VOC у числа 72 px — полужирным 14 px, а не подписью 12 px: пара с крупным числом не теряется */
+/* Макет светлой темы: дельта VOC у числа 72 px — полужирным 14 px, а не подписью 12 px; в тёмной — акцент темы (правка 17.11) */
 .role-card .metric__pair > .metric__lead {
-  font: var(--type-text-bold);
-  letter-spacing: var(--tracking-text-bold);
+  font: var(--type-delta-strong);
+  letter-spacing: var(--tracking-delta-strong);
 }
 
 /* Дельта VOC у числа — цвета макета (исключение J-70, решение пользователя): только эта пара, текст 14 px SemiBold */

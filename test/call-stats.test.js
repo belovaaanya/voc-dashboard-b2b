@@ -92,14 +92,18 @@ test('defaultCallMonth: последний полный месяц; полног
   assert.equal(defaultCallMonth([]), null);
 });
 
-test('callFunnel: доли от предыдущей ступени, недозвон — ответвление от попыток', async () => {
+test('callFunnel: проценты убывают от 100 % всех оценок, в скобках — доля от предыдущей ступени', async () => {
   const { callFunnel } = await import('../site/js/core/call-stats.js');
   const { months } = callStats(ROWS, VERBATIM, PERIOD, { from: '2026-10-01', to: '2026-11-13' });
   const { steps, branch } = callFunnel(months[0]);
   assert.deepEqual(steps.map(({ key, count }) => [key, count]), [['rated', 5], ['negative', 4], ['attempts', 3], ['success', 1]]);
-  assert.deepEqual(steps.slice(0, 3).map(({ share }) => share), [100, 80, 75]);
-  assert.ok(Math.abs(steps[3].share - 100 / 3) < 1e-9);
+  assert.deepEqual(steps.map(({ share }) => share), [100, 80, 60, 20], 'доли — от всех оценок, по убыванию');
+  assert.deepEqual(steps.slice(0, 2).map(({ step }) => step), [null, null], 'у оценок и 1–3 предыдущая ступень — база');
+  assert.deepEqual(steps[2].step, { share: 75, of: '1–3' });
+  assert.equal(steps[3].step.of, 'попыток');
+  assert.ok(Math.abs(steps[3].step.share - 100 / 3) < 1e-9);
   assert.equal(branch.count, 2);
-  assert.ok(Math.abs(branch.share - 200 / 3) < 1e-9, 'доля недозвона — от попыток');
+  assert.equal(branch.share, 40, 'недозвон — тоже от всех оценок');
+  assert.ok(Math.abs(branch.step.share - 200 / 3) < 1e-9, 'в скобках — от попыток');
   assert.equal(callFunnel(callStats([], { items: {} }, { from: '2026-10-01', to: '2026-10-31' }).months[0]).steps[0].share, null, 'пустой месяц — без базы');
 });
