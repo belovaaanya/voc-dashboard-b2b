@@ -96,10 +96,15 @@ test('SUM-7 вертикаль: подпись и причина — групп�
   assert.match(CSS, /\.summary-cause__name\s*\{[^}]*-webkit-line-clamp:\s*2/, 'причина — не длиннее двух строк');
 });
 
-test('редизайн: обводка «Главного вывода» 1 px — цветом свечения от нижнего края, гаснет к верху', () => {
+test('редизайн: обводка «Главного вывода» по макету — в тёмной 1 px от цвета рамки к тону, в светлой — рамка карточек', () => {
   const rule = CSS.match(/\.card--summary\[data-conclusion-tone\]:not\(:has\(\.state\)\)::after\s*\{([^}]*)\}/);
   assert.ok(rule, 'кольцо рамки — свой слой');
-  assert.match(rule[1], /padding:\s*var\(--card-border-width, var\(--hairline\)\)/, 'толщиной рамки карточки');
-  assert.match(rule[1], /radial-gradient\(var\(--summary-glow-shape\), var\(--summary-core\)/, 'тот же градиент, что у свечения');
+  assert.match(rule[1], /padding:\s*var\(--summary-border-width\)/, 'толщина — своя, 1 px');
+  assert.match(rule[1], /linear-gradient\(var\(--color-card-border\) 5%, var\(--summary-border-end\) 82%\)/, 'по контуру сверху вниз: цвет рамки → тон');
   assert.match(rule[1], /mask:\s*linear-gradient\(currentColor 0 0\) content-box exclude/, 'только кольцо, середина не закрашена');
+  assert.match(CSS, /--summary-border-end:\s*color-mix\(in srgb, var\(--summary-tone\) var\(--summary-border-tone\), transparent\)/, 'к низу — тон направления на долю токена');
+  assert.match(CSS, /:root\[data-theme='light'\] \.card--summary\[data-conclusion-tone\]:not\(:has\(\.state\)\)::after\s*\{\s*content:\s*none/, 'в светлой — белая рамка карточек, без кольца');
+  const tokens = readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
+  assert.match(tokens, /--summary-border-width:\s*1px/);
+  assert.match(tokens, /--summary-border-tone:\s*50%/);
 });

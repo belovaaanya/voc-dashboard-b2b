@@ -512,6 +512,9 @@
   --summary-glow-mid: 76%;
   --summary-glow-soft: 52%;
   --summary-glow-blend: transparent;
+  /* Обводка «Главного вывода» (макет 5362:4100): 1 px, к низу — тон направления на 50 % */
+  --summary-border-width: 1px;
+  --summary-border-tone: 50%;
   --plan-glow-rim-shape: ellipse 60% 80% at 100% 0;
   --plan-glow-soft: 34%;
   --plan-glow-strong: 52%;
