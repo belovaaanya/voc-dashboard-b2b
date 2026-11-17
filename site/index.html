@@ -164,18 +164,17 @@
     <!-- J-189: шапка — сетка метрик: VOC канала слева на две строки, справа сегменты, под ними дни плана, распределение и вывод -->
     <div class="metrics-grid" id="metrics"></div>
 
-    <!-- J-40, J-49: блок аналитики — одна карточка с общим периодом; слева график и антидрайверы под ним,
-         справа события на всю высоту группы; main.js оборачивает слот в карточку группы -->
+    <!-- J-40, J-?: группа аналитики — строка-заголовок с общим периодом над тремя карточками: «Динамика и события»
+         (график и календарь событий в одну строку), «Антидрайверы», «Топ проблем» с лентой; main.js оборачивает слот -->
     <div class="group-slot" id="analysis">
+      <section class="card group-card" aria-label="Динамика и события">
       <div class="group-row">
-        <div class="column group-stack">
-          <div class="column" id="main"></div>
-          <div class="column group-section" id="drivers"></div>
-        </div>
+        <div class="column" id="main"></div>
         <div class="column column--bounded" id="rail-main"></div>
       </div>
-      <!-- J-128: топ проблем с лентой — под графиком и календарём; лента шириной календаря -->
-      <div class="column group-section" id="problems"></div>
+      </section>
+      <div class="column" id="drivers"></div>
+      <div class="column" id="problems"></div>
     </div>
 
     <!-- Неделя 16–22.11: таблица прямой речи — внизу «Для аналитика», после «Топ проблем»; на главной колонка скрыта
