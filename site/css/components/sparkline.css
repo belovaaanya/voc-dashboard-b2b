@@ -22,8 +22,9 @@
   position: absolute;
   left: var(--x);
   top: var(--y);
-  width: calc(var(--space-1) * 1.5);
-  height: calc(var(--space-1) * 1.5);
+  /* Размер точки блок задаёт своим --sparkline-dot (плитки ролей — 3×3 по макету пользователя) */
+  width: var(--sparkline-dot, calc(var(--space-1) * 1.5));
+  height: var(--sparkline-dot, calc(var(--space-1) * 1.5));
   border-radius: var(--radius-pill);
   background: var(--tone);
   transform: translate(-50%, -50%);
@@ -109,7 +110,8 @@
 /* J-153: коридор плана — тихой полосой за линией, как полоса плана на графике динамики */
 /* Коридор плана: градиент слева направо до тона «хорошо», края слегка размыты — полоса не режет сцену */
 .sparkline__band {
-  filter: blur(calc(var(--space-1) / 4));
+  /* Блок может снять размытие своим --sparkline-band-filter: none (плитки ролей — без свечения по макету) */
+  filter: var(--sparkline-band-filter, blur(calc(var(--space-1) / 4)));
 }
 
 .sparkline__band--crisp {
