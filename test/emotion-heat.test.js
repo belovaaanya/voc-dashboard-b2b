@@ -243,9 +243,13 @@ test('J-348 плитки над таблицей «Для аналитика»: 
   assert.match(block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).startsWith('Доля')).title, /жалобы выбора от всех оценок среза/);
   pick('zone-3').dispatch('click');
   const heat = readableText(tiles()[0].querySelector('.problem-tile__value'));
-  assert.match(heat, /накалённых/);
-  assert.deepEqual(block.element.querySelectorAll('.problem-tile__bar-label').map(readableText), ['Нет', 'Слабый', 'Выраженный', 'Острый'], 'накал словами, 0 — «Нет»');
-  assert.match(readableText(tiles()[1]), /успешных от попыток/, 'обзвон — из call-stats');
+  assert.match(heat, /^Накалённых:/);
+  assert.deepEqual(block.element.querySelectorAll('.problem-tile__bar-label').map(readableText), ['Нет', 'Слабый', 'Выраженный', 'Острый'], 'накал словами, 0 — «Нет»: строки воронкой');
+  const funnel = tiles()[1].querySelectorAll('.problem-tile__step');
+  assert.deepEqual(funnel.map((row) => readableText(row.querySelector('.problem-tile__step-label'))), ['Оценки 1–3', 'Попытки', 'Успешные'], 'обзвон — воронка от базы 1–3');
+  assert.match(readableText(funnel[0]), /100,0\s%/, 'база — 100 %');
+  assert.match(readableText(funnel[2]), /\(\d+,\d\s%\sот\sпопыток\)/, 'у успешных — доля от попыток в скобках');
+  assert.ok(tiles()[2].querySelector('.plan-days__ring'), 'эмоции — кольцо «Дней относительно плана»');
   assert.ok(block.element.querySelector('.problem-tile__details'), 'обзвон ведёт к «Статистике обзвона»');
   assert.match(readableText(tiles()[2]), /Чаще: Усталость, Злость/, 'частые негативные эмоции строкой');
 
