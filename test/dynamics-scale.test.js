@@ -25,7 +25,7 @@ function context(from, to) {
   return { rows, state, period, reference, select, label: createLabels(reference), slice: select().rows,
     previousSlice: select().previous, previousPeriod: select().previousPeriod, setState() {}, plans: null };
 }
-const tabs = (block) => block.element.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Масштаб графика');
+const tabs = (block) => block.element.querySelectorAll('.segmented').find((group) => ['Масштаб графика', 'Шаг графика и антидрайверов'].includes(group.getAttribute('aria-label')));
 const pressed = (block) => [...tabs(block).children].find((tab) => ['aria-checked', 'aria-pressed', 'aria-selected'].some((name) => tab.getAttribute(name) === 'true'))?.dataset.label;
 const select = (block, name) => [...tabs(block).children].find((tab) => tab.dataset.label === name).dispatch('click');
 
@@ -51,17 +51,15 @@ test('J-181 ручной масштаб графика помнится вмес
   assert.equal(pressed(block), automatic, 'новый период — снова автоматический');
 });
 
-test('неделя 16–22.11: в группе аналитики шаг один — у графика своего переключателя нет, график берёт context.step', () => {
+test('J-?: шаг графика и антидрайверов — переключатель в шапке «Динамики VOC», график берёт context.step', () => {
   const chosen = [];
   const group = { ...context('2026-04-01', '2026-05-30'), step: 'week', setStep: (step) => chosen.push(step) };
   const block = createBlock({ id: 'dynamics', title: 'Динамика VOC' });
   renderDynamics(block, group);
-  assert.equal(tabs(block), undefined, 'переключатель шага — в строке общего периода группы');
-  const expanded = { ...block, isExpanded: () => true, setExpanded() {} };
-  renderDynamics(expanded, group);
-  assert.equal(pressed(block), 'Недели', 'развёрнутая карточка закрывает строку группы — шаг в её шапке, выбран общий');
+  assert.equal(tabs(block).getAttribute('aria-label'), 'Шаг графика и антидрайверов', 'подпись называет, чем управляет шаг');
+  assert.equal(pressed(block), 'Недели', 'выбран шаг карточки');
   select(block, 'Месяцы');
-  assert.deepEqual(chosen, ['month'], 'выбор пишет общий шаг группы');
+  assert.deepEqual(chosen, ['month'], 'выбор пишет шаг карточки');
   /* Автоматический шаг группы: график принимает любой шаг страницы — замены и подписи о ней у него нет */
   const auto = createBlock({ id: 'dynamics', title: 'Динамика VOC' });
   const autoExpanded = { ...auto, isExpanded: () => true, setExpanded() {} };

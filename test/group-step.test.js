@@ -15,6 +15,19 @@ test('шаг группы живёт в URL: пишется и читается;
   assert.ok(!toSearch({ channel: 'АБМ', step: null }).includes('step='), 'снятый шаг не пишется');
 });
 
+test('J-?: у «Топ проблем» свои период и шаг в URL — независимо от графика', () => {
+  const state = readState('?step=day&problems-step=month&problems-from=2026-04-01&problems-to=2026-04-30&dynamics-from=2026-05-01&dynamics-to=2026-05-31');
+  assert.equal(state.step, 'day');
+  assert.equal(state.problemsStep, 'month');
+  assert.deepEqual(state.local.problems, { preset: null, from: '2026-04-01', to: '2026-04-30' });
+  assert.deepEqual(state.local.dynamics, { preset: null, from: '2026-05-01', to: '2026-05-31' });
+  const back = new URLSearchParams(toSearch({ ...state, filters: {} }));
+  assert.equal(back.get('problems-step'), 'month');
+  assert.equal(back.get('problems-from'), '2026-04-01');
+  assert.equal(back.get('step'), 'day', 'positive control: шаг графика — свой');
+  assert.equal(Object.hasOwn(readState('?problems-step=hour'), 'problemsStep'), false, 'неизвестный шаг не читается');
+});
+
 test('без выбора шаг автоматический по периоду группы; на главной без кварталов', () => {
   assert.equal(groupStep(undefined, MONTH, false), 'day');
   assert.equal(groupStep(undefined, YEARS, true), 'quarter');
@@ -42,5 +55,6 @@ test('новый период группы и шапки снимает ручн
   const main = readFileSync(new URL('../site/js/main.js', import.meta.url), 'utf8');
   assert.match(main, /selectionReset = id === SHARED_PERIOD \? \{[^}]*step: null/);
   assert.match(main, /onPeriodChange:[\s\S]{0,200}step: null/);
-  assert.match(main, /controls: \[groupStepTabs\(watched\)\]/, 'переключатель — в строке общего периода группы');
+  assert.match(main, /PROBLEMS_PERIOD \? \{ problemsStep: null \}/, 'новый период «Топ проблем» снимает его ручной шаг');
+  assert.match(main, /onPeriodChange:[\s\S]{0,240}problemsStep: null/);
 });

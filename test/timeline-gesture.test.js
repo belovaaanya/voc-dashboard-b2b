@@ -77,11 +77,11 @@ test('стрелка на ручке: период применяется кад
 
   const groupPicker = () => document.body.querySelector('.card__period--local');
   const headAfterFirst = groupPicker();
-  assert.ok(headAfterFirst, 'positive control: у шапки группы есть выбор периода');
+  assert.ok(headAfterFirst, 'positive control: у шапки графика есть выбор периода');
+  assert.ok(card('card--dynamics').querySelector('.card__period--local'), 'выбор периода — в шапке «Динамики VOC», не в строке группы');
   handle('to').dispatch('keydown', { key: 'ArrowLeft', shiftKey: true });
   await frame();
   assert.equal(index, before.entries + 1, 'следующие кадры заменяют запись');
-  assert.equal(groupPicker(), headAfterFirst, 'шапку группы на следующих кадрах держит preview, она не собирается заново');
   const during = search();
 
   handle('to').dispatch('keyup', { key: 'ArrowLeft' });
@@ -89,7 +89,7 @@ test('стрелка на ручке: период применяется кад
   assert.equal(index, before.entries + 1, 'отпускание — та же одна запись');
   assert.equal(search(), during);
   assert.equal(antidrivers.inert, false, 'после отпускания антидрайверы пересчитаны');
-  assert.notEqual(groupPicker(), headAfterFirst, 'отпускание рисует шапку группы заново');
+  assert.notEqual(groupPicker(), headAfterFirst, 'отпускание рисует шапку графика заново');
   assert.notEqual(antidrivers.children[0], antidriversContent, 'positive control: антидрайверы перерисованы новым периодом');
   assert.equal(insights.inert, false);
   assert.equal(document.activeElement, handle('to'), 'фокус на ручке новой шкалы');

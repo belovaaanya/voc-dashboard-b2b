@@ -98,8 +98,8 @@ function periodPickerNode(id, scope, { from, to, preset, title, picker }, regist
     onReset: picker.onReset,
     scope,
     itemClass: 'card__period-picker',
-    /* J-?: общий период группы аналитики — пилюлей, как период в шапке дашборда: текстом его не опознавали как кнопку */
-    triggerClass: ['card__period card__period--control', picker.local && 'card__period--local', picker.shared && 'card__period--pill'].filter(Boolean).join(' '),
+    /* J-360: период карточки группы аналитики — пилюлей, как период в шапке дашборда: текстом его не опознавали как кнопку */
+    triggerClass: ['card__period card__period--control', picker.local && 'card__period--local', picker.pill && 'card__period--pill'].filter(Boolean).join(' '),
     iconClass: 'card__icon',
     align: 'end',
     onPreviewReady: registerPreview,
@@ -196,8 +196,8 @@ export function createBlock({ id, title, modifier, compact = false, level = 2 })
       marker.replaceChildren(...listOf(lead));
       help.replaceChildren(...listOf(explain));
       tools.replaceChildren(
-        ...listOf(note).map((content) => (content instanceof Node ? content : element('span', 'card__note', content))),
-        ...(period ? [period.picker ? periodPickerNode(id, title, period, (preview) => { updatePeriodPreview = preview; }) : periodNode(period)] : []),
+        ...listOf(note).map((content) => (typeof content === 'string' ? element('span', 'card__note', content) : content)),
+        ...(period ? [period.picker ? periodPickerNode(id, period.picker.scope ?? title, period, (preview) => { updatePeriodPreview = preview; }) : periodNode(period)] : []),
         ...listOf(controls),
         ...listOf(actions).map(actionNode),
         ...(ai ? [aiNode()] : []),

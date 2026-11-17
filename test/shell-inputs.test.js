@@ -83,3 +83,12 @@ test('режим аналитика — вход по странице', () => {
   assert.equal(sameInputs(inputs, contextOf({ ...STATE, page: 'analyst' }, { analyst: true })), false);
   assert.equal(sameInputs(inputs, contextOf({ ...STATE, focus: '2026-04-08' }, { analyst: false })), true);
 });
+
+test('J-?: шаг карточки — вход по её ключу: шаг «Топ проблем» не перерисовывает график и наоборот', () => {
+  const problems = painted(contextOf(STATE, { step: 'week', stepKey: 'problemsStep' }), (context) => context.step);
+  assert.equal(sameInputs(problems, contextOf({ ...STATE, step: 'day' })), true, 'шаг графика — не вход «Топ проблем»');
+  assert.equal(sameInputs(problems, contextOf({ ...STATE, problemsStep: 'month' })), false, 'positive control: свой шаг');
+  const chart = painted(contextOf(STATE, { step: 'day', stepKey: 'step' }), (context) => context.stepIsAuto);
+  assert.equal(sameInputs(chart, contextOf({ ...STATE, problemsStep: 'month' })), true);
+  assert.equal(sameInputs(chart, contextOf({ ...STATE, step: 'week' })), false);
+});
