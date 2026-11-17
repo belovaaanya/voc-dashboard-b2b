@@ -138,7 +138,7 @@ export function trendNode(values, steps, step, { direction = null, tone = null, 
   trend.setAttribute('role', 'img');
   trend.setAttribute('aria-label', caption);
   const end = (index) => index === 0 || index === steps.length - 1;
-  /* Цвет — `trendTone`: направление, мало оценок — серый; без `tone` — направление */
+  /* Цвет — `trendTone`: статус плана, без плана — направление, мало оценок — серый; без `tone` — направление */
   /* Общая шкала сегментов (`domain`): точки за её краем прижаты к краю, подписи — настоящие значения */
   trend.append(sparkline(clampToDomain(values, domain), {
     tone: tone ?? GROWTH.good[direction] ?? 'neutral', wide: true, fill: true, dots: 'sm',
@@ -201,12 +201,15 @@ export function hoverThrough(layer, target) {
 }
 
 /**
- * Цвет мини-тренда сегмента (решение пользователя): только направление динамики — вверх зелёный, вниз красный,
- * меньше 0,01 — серый; план показывают бейдж и свечение. Мало оценок — серый, как и карточка без свечения.
- * Линия, заливка и вертикаль последней точки — одного тона.
+ * Цвет мини-тренда — статус плана карточки (правка пользователя, отменяет «только направление»): ниже плана — красный,
+ * выше — зелёный, в плане — серый. Без плана — направление динамики. Мало оценок (D-25) — серый, как карточка без свечения.
+ * Линия, заливка и точки — одного тона.
  */
-export function trendTone(ratings, direction) {
+export function trendTone(ratings, { status = null, direction = null } = {}) {
   if (!sampleSufficiency(ratings).sufficient) return 'neutral';
+  if (status === BELOW_PLAN) return 'negative';
+  if (status === ABOVE_PLAN) return 'positive';
+  if (status === IN_PLAN) return 'neutral';
   return GROWTH.good[direction] ?? 'neutral';
 }
 

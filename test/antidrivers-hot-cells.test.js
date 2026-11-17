@@ -28,22 +28,14 @@ function context({ driver = null, focus = null } = {}) {
 const hot = (block, tone) => block.element.querySelectorAll(`.heatmap-cell--${tone}`)
   .filter((cell) => cell.classList.contains('antidriver-cell--hot')).map((cell) => cell.dataset.pickColumn);
 
-test('без выбранного дня салатовых нет, хотя у зелёных сила 100 %; красная горячая — по порогу', () => {
+test('горячие — по силе одинаково для красной и зелёной; выбранный день отдельно не подсвечивается', () => {
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   renderAntidrivers(block, context());
-  assert.equal(block.element.querySelectorAll('.heatmap-cell--good').length, 3, 'зелёные есть');
-  assert.deepEqual(hot(block, 'good'), [], 'салатовых 0');
-  assert.deepEqual(hot(block, 'bad'), ['2026-05-01', '2026-05-02', '2026-05-03'], 'красная — по силе, без выбора');
-});
-
-test('выбранная на карте ячейка — салатовые зелёные только в её колонке', () => {
-  const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
+  const all = ['2026-05-01', '2026-05-02', '2026-05-03'];
+  assert.deepEqual(hot(block, 'good'), all, 'зелёные силы 100 % — горячие без выбора');
+  assert.deepEqual(hot(block, 'bad'), all, 'красная — по силе');
   renderAntidrivers(block, context({ driver: { cut: 'trigger', key: 'Y', from: '2026-05-02', to: '2026-05-02' } }));
-  assert.deepEqual(hot(block, 'good'), ['2026-05-02']);
-});
-
-test('выбранный на графике день — салатовые зелёные только в нём', () => {
-  const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
+  assert.deepEqual(hot(block, 'good'), all, 'выбор ячейки не меняет вид остальных колонок');
   renderAntidrivers(block, context({ focus: '2026-05-03' }));
-  assert.deepEqual(hot(block, 'good'), ['2026-05-03']);
+  assert.deepEqual(hot(block, 'good'), ['2026-05-03'], 'выбранный на графике день — одна колонка, вид тот же');
 });

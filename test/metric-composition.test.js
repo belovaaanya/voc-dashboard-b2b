@@ -236,14 +236,29 @@ test('segment trend: цвет — направление первой и пос�
   assert.match((await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8'), /--sparkline-dot-sm:\s*var\(--chart-dot, 3px\);/);
 });
 
-test('segment trend: цвет — только направление, не статус плана; мало оценок — серый', async () => {
+test('segment trend: цвет — статус плана карточки (правка пользователя), без плана — направление; мало оценок — серый', async () => {
   const { trendTone } = await import('../site/js/blocks/metric-card.js');
   const many = ratingsWithMarks(Array(420).fill(4));
-  assert.equal(trendTone(many, 'up'), 'positive', 'вверх — зелёный, даже ниже плана');
-  assert.equal(trendTone(many, 'down'), 'negative', 'вниз — красный, даже выше плана');
-  assert.equal(trendTone(many, 'flat'), 'neutral', 'меньше 0,01 — серый');
-  assert.equal(trendTone(many, null), 'neutral');
-  assert.equal(trendTone(ratingsWithMarks(Array(12).fill(4)), 'up'), 'neutral', 'мало оценок — серый, как нейтральная карточка');
+  assert.equal(trendTone(many, { status: 'below', direction: 'up' }), 'negative', 'ниже плана — красный, даже при росте');
+  assert.equal(trendTone(many, { status: 'above', direction: 'down' }), 'positive', 'выше плана — зелёный, даже при спаде');
+  assert.equal(trendTone(many, { status: 'in', direction: 'up' }), 'neutral', 'в плане — серый');
+  assert.equal(trendTone(many, { direction: 'up' }), 'positive', 'без плана — направление');
+  assert.equal(trendTone(many, { direction: 'flat' }), 'neutral');
+  assert.equal(trendTone(many), 'neutral');
+  assert.equal(trendTone(ratingsWithMarks(Array(12).fill(4)), { status: 'below' }), 'neutral', 'мало оценок — серый, как карточка без свечения');
+});
+
+test('segment trend: незаконченный месяц или квартал — три полных блока до него, не недели', async () => {
+  const { trendSteps, trendStep } = await import('../site/js/core/segment-trend.js');
+  const { resolvePreset } = await import('../site/js/core/period.js');
+  const november = resolvePreset('month', '2026-11-13');
+  assert.equal(november.complete, false);
+  assert.equal(trendStep(november), 'month');
+  assert.deepEqual(trendSteps(november).map(({ label }) => label), ['авг', 'сен', 'окт'], 'последняя точка — октябрь, последний полный месяц');
+  assert.deepEqual(trendSteps(november).at(-1), { from: '2026-10-01', to: '2026-10-31', label: 'окт' });
+  assert.deepEqual(trendSteps(resolvePreset('quarter', '2026-11-13')).map(({ label }) => label), ['Q1', 'Q2', 'Q3']);
+  assert.deepEqual(trendSteps(resolvePreset('month', '2026-10-31')).map(({ label }) => label), ['авг', 'сен', 'окт'], 'законченный месяц — как был');
+  assert.equal(trendStep({ from: '2026-11-01', to: '2026-11-13' }), 'week', 'произвольный диапазон с 1-го — недели, как были');
 });
 
 test('segment trend: зона по ширине бейджа плана — невидимая копия бейджа в колонке тренда; без плана копии нет', async () => {

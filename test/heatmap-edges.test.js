@@ -108,9 +108,9 @@ test('J-68 клавиши ручки: стрелка, End по ширине ка
   assert.equal(resizer.getAttribute('role'), 'separator');
   assert.equal(resizer.getAttribute('aria-valuemax'), '300', 'карта 600 px — предел 300');
   resizer.dispatch('keydown', { key: 'ArrowRight', preventDefault() {} });
-  assert.equal(resizer.getAttribute('aria-valuenow'), '176');
-  assert.equal(width(), '176px');
-  assert.equal(store.get(KEY), '176', 'желаемая ширина сохранена');
+  assert.equal(resizer.getAttribute('aria-valuenow'), '216');
+  assert.equal(width(), '216px');
+  assert.equal(store.get(KEY), '216', 'желаемая ширина сохранена');
   resizer.dispatch('keydown', { key: 'Home', preventDefault() {} });
   assert.equal(resizer.getAttribute('aria-valuenow'), String(TITLE_WIDTH_MIN));
   assert.equal(width(), '', 'исходная — свойство снято, ширина из токена');
@@ -122,12 +122,12 @@ test('J-68 перетаскивание и двойной клик: ширина
   const { resizer, width } = render(antidrivers, 1000);
   resizer.dispatch('pointerdown', { button: 0, clientX: 100, pointerId: 1, preventDefault() {} });
   resizer.dispatch('pointermove', { clientX: 240 });
-  assert.equal(width(), '300px');
+  assert.equal(width(), '340px');
   assert.equal(store.has(KEY), false, 'во время перетаскивания не пишем в хранилище');
   resizer.dispatch('lostpointercapture', {});
-  assert.equal(store.get(KEY), '300', 'после отпускания — сохранена');
+  assert.equal(store.get(KEY), '340', 'после отпускания — сохранена');
   resizer.dispatch('pointermove', { clientX: 400 });
-  assert.equal(width(), '300px', 'после отпускания движение не меняет ширину');
+  assert.equal(width(), '340px', 'после отпускания движение не меняет ширину');
   resizer.dispatch('dblclick', {});
   assert.equal(width(), '');
   assert.equal(store.has(KEY), false);
@@ -136,8 +136,8 @@ test('J-68 перетаскивание и двойной клик: ширина
 test('J-68 сохранённая ширина показывается по текущей карте; мусор в хранилище — исходная', async () => {
   store.set(KEY, '99999');
   const fresh = await import('../site/js/blocks/antidrivers.js?stored-huge');
-  const narrow = render(fresh, 400);
-  assert.equal(narrow.width(), '200px', 'на карте 400 px подписи не шире половины');
+  const narrow = render(fresh, 440);
+  assert.equal(narrow.width(), '220px', 'на карте 440 px подписи не шире половины');
   assert.equal(render(fresh, 2000).width(), `${TITLE_WIDTH_MAX}px`, 'и не шире максимума');
   store.set(KEY, 'abc');
   const garbage = await import('../site/js/blocks/antidrivers.js?stored-garbage');
@@ -197,8 +197,8 @@ test('ширина по названиям: длинное название ра
   withFrame(1000, () => resizer.dispatch('keydown', { key: 'Home', preventDefault() {} }));
   assert.equal(width(), '243px', 'Home — снова по названию, а не прежняя ручная ширина');
   assert.equal(store.has(KEY), false);
-  withFrame(400, () => resizer.fit());
-  assert.equal(width(), '200px', 'на узкой карте — не шире половины');
+  withFrame(440, () => resizer.fit());
+  assert.equal(width(), '220px', 'на узкой карте — не шире половины');
   stubLabels(block, [100]);
   withFrame(1000, () => resizer.fit());
   assert.equal(width(), '', 'короткие названия — исходная ширина');
@@ -223,7 +223,7 @@ test('клик по ручке с дрожью указателя не фикс�
     resizer.dispatch('pointermove', { clientX: 140 });
     resizer.dispatch('lostpointercapture', {});
   });
-  assert.equal(store.get(KEY), '200');
+  assert.equal(store.get(KEY), '240');
   reset();
 });
 
@@ -233,4 +233,18 @@ test('ширина колонки по умолчанию — под самое 
   assert.equal(contentTitleWidth([label(163, 119), label(140, 119)], TITLE_WIDTH_MIN), TITLE_WIDTH_MIN + 44 + 2);
   assert.equal(contentTitleWidth([], TITLE_WIDTH_MIN), TITLE_WIDTH_MIN, 'подписей нет — исходная');
   assert.equal(clampTitleWidth(contentTitleWidth([label(900, 119)], TITLE_WIDTH_MIN), 2000), TITLE_WIDTH_MAX, 'не шире максимума ручки');
+});
+
+test('названия с одинаковым видимым началом — обрезка посередине, остальные — многоточием справа', () => {
+  const { middleCut, sameStartCuts } = antidrivers;
+  assert.equal(middleCut('Отправка рублевого платежа', 30), 'Отправка рублевого платежа', 'влезает — как есть');
+  assert.equal(middleCut('Отправка рублевого платежа', 13), 'Отправ…латежа');
+  const cuts = sameStartCuts([
+    { text: 'Отправка рублевого платежа', visible: 13 },
+    { text: 'Отправка рублевого перевода', visible: 13 },
+    { text: 'Заявка на кредит в мобильном', visible: 13 },
+    { text: 'Валютный контроль', visible: 40 },
+  ]);
+  assert.deepEqual(cuts, ['Отправ…латежа', 'Отправ…ревода', null, null]);
+  assert.notEqual(cuts[0], cuts[1], 'positive control: похожие названия различимы');
 });

@@ -118,13 +118,14 @@ test('неделя 16–22.11: полоса событий под графико
   assert.match(stripHeight(analyst), /^\d+px$/, 'positive control: события готовы — место под полосу есть');
 });
 
-test('неделя 16–22.11: прошлый период — только в «Для аналитика»; на главной ни пунктира, ни подписи', () => {
+test('правка к 1.4.20: прошлого периода нет ни на главной, ни в «Для аналитика» — ни пунктира, ни подписи', () => {
   const legend = (analyst) => {
     const block = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
     renderDynamics(block, { ...context(), analyst });
     return readableText(block.element.querySelector('.chart-legend'));
   };
-  assert.match(legend(true), /Прошлый период/, 'positive control: у аналитика прошлый период подписан');
+  assert.match(legend(false), /VOC/, 'positive control: легенда есть');
+  assert.doesNotMatch(legend(true), /Прошлый период/);
   assert.doesNotMatch(legend(false), /Прошлый период/);
 });
 
@@ -143,16 +144,12 @@ test('неделя 16–22.11: урон — красная линия с зал�
   assert.match(readFileSync('site/css/tokens.css', 'utf8'), /--chart-dot:\s*3px;/, 'общий токен точки графиков');
 });
 
-test('неделя 16–22.11: на главной подписаны только минимум, максимум, последняя и выбранные точки', async () => {
-  const { keyLabelIndices } = await import('../site/js/blocks/dynamics.js');
-  const day = (index) => `2026-05-${String(index + 1).padStart(2, '0')}`;
-  const series = [4.8, 4.6, 4.9, null, 4.7, 4.75].map((voc, index) => ({ voc, from: day(index), to: day(index) }));
-  assert.deepEqual([...keyLabelIndices(series, {})].sort(), [1, 2, 5], 'минимум, максимум и последняя с оценками');
-  assert.deepEqual([...keyLabelIndices(series, { focus: day(4) })].sort(), [1, 2, 4, 5], 'и выбранная');
-  assert.deepEqual([...keyLabelIndices([{ voc: null, from: day(0), to: day(0) }], {})], []);
+test('правка к 1.4.20: подписи значений — как в 1.4.19, у каждой точки, которой хватило места; сокращения нет', async () => {
   const { readFileSync } = await import('node:fs');
-  assert.match(readFileSync('site/js/blocks/dynamics.js', 'utf8'), /context\.analyst \? null : keyLabelIndices\(current, context\.state\)/,
-    'в «Для аналитика» подписи прежние');
+  const source = readFileSync('site/js/blocks/dynamics.js', 'utf8');
+  assert.doesNotMatch(source, /keyLabelIndices/, 'сокращение подписей до опорных точек отменено');
+  assert.match(source, /placePointLabels\(labels, current, currentPoints, plan, plot\);/);
+  assert.match(source, /const order = labelOrder\(values\);/, 'порядок — экстремумы, затем пики и впадины');
 });
 
 test('неделя 16–22.11: под полосой событий — легенда типов, наведение на тип объясняет его', async () => {

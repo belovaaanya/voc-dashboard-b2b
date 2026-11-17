@@ -174,3 +174,18 @@ test('J-? роли Manrope берут начертание из токенов �
   assert.ok(strong.includes('text-bold') && strong.includes('caption-bold'), 'positive control: роли 600 прочитаны');
   for (const name of strong) assert.ok(STRONG_ROLES.has(name), `--type-${name}: --weight-strong только у ${[...STRONG_ROLES].join(', ')}`);
 });
+
+/* J-?: роли Styrene — тем же правилом «тёмная на шаг тоньше»; числа — одним токеном, решение о шаге — отдельно */
+test('J-? роли Styrene — заголовки и крупные числа — тоньше в тёмной теме на шаг', () => {
+  const at = TOKENS.indexOf(":root[data-theme='light']");
+  const [dark, light] = [TOKENS.slice(0, at), TOKENS.slice(at)];
+  const weight = (block, name) => Number(block.match(new RegExp(`--weight-${name}:\\s*(\\d+);`))?.[1]);
+  for (const name of ['title', 'page-title', 'cause', 'numbers']) {
+    assert.equal(weight(light, name) - weight(dark, name), 100, `--weight-${name}: светлая на шаг жирнее тёмной`);
+    if (name !== 'numbers') assert.match(dark, new RegExp(`--type-${name}: var\\(--weight-${name}\\) `));
+  }
+  for (const role of ['display', 'display-fit', 'value', 'value-lg', 'value-sm']) {
+    assert.match(dark, new RegExp(`--type-${role}: var\\(--weight-numbers\\) `), role);
+  }
+  assert.match(read('site/css/shell.css'), /strong,\s*b \{\s*font: inherit;/, '<strong> не добавляет начертания сверх роли');
+});
