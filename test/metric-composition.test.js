@@ -212,7 +212,7 @@ test('segment trend: три шага периода справа от числа
   assert.match(rules, /@container \(width < 28px\)\s*\{[^}]*sparkline-labels__plot[^}]*visibility:\s*hidden/, 'совсем узко — тренда нет');
 });
 
-test('segment trend: цвет — направление первой и последней точки, не план; без свечения, вертикали и пунктира, точки 6 px по макету', async () => {
+test('segment trend: цвет — направление первой и последней точки, не план; без свечения, вертикали и пунктира, точки 3 px, как на всех графиках', async () => {
   const { trendNode } = await import('../site/js/blocks/metric-card.js');
   const { trendDirection, trendSteps } = await import('../site/js/core/segment-trend.js');
   assert.equal(trendDirection([4.9, 4.95, 4.8]), 'down', 'последняя ниже первой — вниз, даже если в середине рост');
@@ -233,7 +233,7 @@ test('segment trend: цвет — направление первой и пос�
   assert.ok(classes(trend.querySelector('.sparkline-labels')).includes('sparkline-labels--dots-sm'));
   const sparkCss = (await import('node:fs')).readFileSync(new URL('../site/css/components/sparkline.css', import.meta.url), 'utf8');
   assert.match(sparkCss, /\.sparkline-labels--dots-sm \.sparkline__marker \{\s*width: var\(--sparkline-dot-sm\);\s*height: var\(--sparkline-dot-sm\);/);
-  assert.match((await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8'), /--sparkline-dot-sm:\s*var\(--chart-dot-active, 6px\);/);
+  assert.match((await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8'), /--sparkline-dot-sm:\s*var\(--chart-dot, 3px\);/);
 });
 
 test('segment trend: цвет — ниже плана красный, выше зелёный, в плане и без плана — направление; мало оценок — серый', async () => {

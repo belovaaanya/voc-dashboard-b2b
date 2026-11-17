@@ -555,9 +555,9 @@
   --filter-dot-size: 2px;
   --status-dot-size: 10px;
   --status-dot-size-sm: 6px;
-  /* Точка мини-тренда карточек метрик — 6 px по макету 5362:3954 («сливается и плохо читается» при 3 px): общий размер
-     крупной точки графиков `--chart-dot-active` */
-  --sparkline-dot-sm: var(--chart-dot-active, 6px);
+  /* Точка мини-тренда карточек метрик — 3 px, как на всех графиках (`--chart-dot`, решение пользователя); 6 px
+     (`--chart-dot-active`) — только у наведённой или выбранной точки */
+  --sparkline-dot-sm: var(--chart-dot, 3px);
   --legend-marker-size: 20px;
   --sparkline-width: 91px;
   --sparkline-height: 28px;
