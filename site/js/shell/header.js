@@ -274,6 +274,7 @@ export function renderHeader(host, context) {
     slim = false,
     month = null,
     pageTitle = null,
+    metaHost = null,
   } = context;
 
   let shell = shells.get(host);
@@ -329,9 +330,18 @@ export function renderHeader(host, context) {
   if (comparedTo && !slim && !month) {
     meta.append(element('span', 'shell-head__compared', bindShortWords(`Изменения в карточках метрик — к ${formatDayRange(comparedTo.from, comparedTo.to)}`)));
   }
+  /*
+    J-?: видимая строка заголовка уходит вверх вместе со страницей — её рисует слот `metaHost` после закреплённой шапки;
+    закреплены только фильтры. Строка только со скрытым h1 (роли, дайджест) остаётся в шапке и места не занимает
+  */
+  const visibleMeta = Boolean(meta.querySelector('.shell-head__title, .shell-head__compared'));
   if (meta.childNodes.length) {
-    if (!meta.querySelector('.shell-head__title, .shell-head__compared')) meta.classList.add('shell-head__meta--hidden');
-    headAfter.push(meta);
+    if (!visibleMeta) meta.classList.add('shell-head__meta--hidden');
+    if (!(visibleMeta && metaHost)) headAfter.push(meta);
+  }
+  if (metaHost) {
+    metaHost.replaceChildren(...(visibleMeta ? [meta] : []));
+    metaHost.hidden = !visibleMeta;
   }
 
   /* Перерисовка шапки не выбрасывает фокус клавиатуры в начало страницы: он остаётся на фильтре, который менялся */
