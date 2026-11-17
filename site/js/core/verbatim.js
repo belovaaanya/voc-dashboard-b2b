@@ -422,29 +422,50 @@ export function emotionTone(emotion) {
 export const isSharp = (row) => emotionTone(row.emotion ?? null) === 'negative' && (row.emotion_intensity ?? -1) >= SHARP_INTENSITY;
 
 /*
+  Полоса зон накала (J-348): четыре зоны по накалу 0–3 среди размеченных комментариев с негативным тоном — позитив и
+  нейтральное в полосу не входят. Ширина зоны — доля жалоб в ней, число — над зоной
+*/
+export const HEAT_ZONES = [0, 1, 2, 3];
+export const inHeatZone = (row, zone) => emotionTone(row.emotion ?? null) === 'negative' && (row.emotion_intensity ?? null) === zone;
+export function heatZones(rows) {
+  const counts = HEAT_ZONES.map((zone) => ({ zone, count: 0 }));
+  for (const row of rows) {
+    if (emotionTone(row.emotion ?? null) !== 'negative') continue;
+    const intensity = row.emotion_intensity ?? null;
+    if (HEAT_ZONES.includes(intensity)) counts[intensity].count += 1;
+  }
+  const total = counts.reduce((sum, { count }) => sum + count, 0);
+  return { total, zones: counts.map((zone) => ({ ...zone, share: total ? (zone.count / total) * 100 : 0 })) };
+}
+
+/*
   Накал строк: база — размеченные комментарии (эмоция не null: у оценки без комментария поля эмоции пусты),
   острые — негативный тон с накалом ≥ 2; средний накал — по комментариям с негативным тоном.
   Ни одного размеченного комментария — null, «нет данных», а не 0
 */
-export function heatOf(rows) {
+export function heatOf(rows, base = rows) {
+  /* База (размеченные и негатив) — `base`, острые и средний накал — `rows`: при зоне накала (J-348) острые — жалобы
+     зоны, а база — все комментарии проблемы, как у доли и урона «жалобы зоны от всех оценок среза» */
   let labelled = 0;
   let negative = 0;
+  for (const row of base) {
+    const tone = emotionTone(row.emotion ?? null);
+    if (tone === null) continue;
+    labelled += 1;
+    if (tone === 'negative') negative += 1;
+  }
+  if (!labelled) return null;
   let sharp = 0;
   let intensitySum = 0;
   let intensityCount = 0;
   for (const row of rows) {
-    const tone = emotionTone(row.emotion ?? null);
-    if (tone === null) continue;
-    labelled += 1;
-    if (tone !== 'negative') continue;
-    negative += 1;
+    if (emotionTone(row.emotion ?? null) !== 'negative') continue;
     const intensity = row.emotion_intensity ?? null;
     if (intensity === null) continue;
     intensitySum += intensity;
     intensityCount += 1;
     if (intensity >= SHARP_INTENSITY) sharp += 1;
   }
-  if (!labelled) return null;
   return {
     labelled,
     negative,
@@ -479,7 +500,11 @@ function shownCutValues(cut, reference, markup = null) {
 }
 
 /** Карточки выбранного разреза: доля — от кейсов с обратной связью и выявленной проблемой (J-133), у любого разреза (R-49); порядок — по числу жалоб. */
-export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null, buckets = [] } = {}) {
+/*
+  `only` — сужение жалоб строк (J-348: зона накала): группы и их жалобы — только из подходящих оценок, а базы доли,
+  доли негатива и урона — от всего среза: доля и урон зоны сравнимы с обычными, а не пересчитаны от её подмножества
+*/
+export function buildProblemCards(previous, current, period, verbatim, mode = 'frequent', { cut = 'problem', limit = 5, reference = null, buckets = [], only = null } = {}) {
   const items = validateVerbatim(verbatim);
   const pair = PAIR_CUTS[cut];
   /* Выгрузка с ключом проблематики справочника группирует по нему; старая — по `problem` и `domain` */
@@ -498,8 +523,12 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   const previousBase = previousBaseRows.size;
   /* Числитель — те же кейсы базы: жалоба недозвона или без текста в «Жалоб» остаётся, в долю не входит */
   const inBase = (rows, base) => rows.reduce((count, row) => count + (base.has(row) ? 1 : 0), 0);
-  const previousGroups = groupByCut(previous, valuesOf);
-  const currentGroups = groupByCut(current, valuesOf);
+  const narrowed = (rows) => (only ? rows.filter(only) : rows);
+  const previousLabelled = previous.some((row) => (row.emotion ?? null) !== null);
+  const previousGroups = groupByCut(narrowed(previous), valuesOf);
+  const currentGroups = groupByCut(narrowed(current), valuesOf);
+  /* База накала проблемы — все её комментарии: при зоне острые — жалобы зоны, база та же, что у доли и урона */
+  const fullGroups = only ? groupByCut(current, valuesOf) : currentGroups;
   /* J-128: урон за период и за каждый шаг — по всем оценкам этого отрезка среза */
   const positiveKey = (key) => (cut === 'domainProblem' && pairParts(key).group === POSITIVE_GROUP);
   const base = negativeBase(current, valuesOf, positiveKey);
@@ -515,7 +544,7 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       Без прошлого периода изменения доли нет — не «выросла с нуля». J-132: и без значения в прошлом периоде —
       проблемы размечаются заново каждый месяц, «было 0» со стрелкой роста стояло бы почти у каждой строки
     */
-    const previousShare = previousBase && previousCount ? (inBase(previousGroups.get(key), previousBaseRows) / previousBase) * 100 : null;
+    const previousShare = previousBase && previousCount && (!only || previousLabelled) ? (inBase(previousGroups.get(key), previousBaseRows) / previousBase) * 100 : null;
     return {
       /* J-113: лента комментариев проблемы — каждая оценка с текстом, свежие сверху; жалобы по сегментам */
       feed: feedOf(rows, items, reference, problemId),
@@ -540,13 +569,14 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
         return { count: inBucket.length, negativeShare: positiveKey(key) || !inBucket.length ? null : negativeShare(inBucket, bucketBases[index]) };
       }),
       /* J-51: частотность прошлого периода рядом с текущей; без прошлого периода — null */
-      previousCount: previous.length ? previousCount : null,
+      /* При зоне накала прошлый период без разметки эмоций — «нет данных», а не 0 жалоб зоны */
+      previousCount: previous.length && (!only || previousLabelled) ? previousCount : null,
       currentShare,
       previousShare,
       shareDelta: previousShare === null || currentShare === null ? null : currentShare - previousShare,
       lastSeen: latestDate(rows),
       /* J-348: накал — доля накалённых жалоб среди размеченных комментариев проблемы */
-      heat: heatOf(rows),
+      heat: heatOf(rows, fullGroups.get(key) ?? rows),
     };
   }).filter(({ feed }) => feed.length);
 
