@@ -17,16 +17,18 @@
   выбранный чип — яркая рамка и подложка, как выбранная строка. Узкий рейл переносит чипы
 */
 .insight-kinds {
-  display: grid;
-  gap: var(--space-2);
-}
-
-/* Ревью 13.11: группа типов — подпись и чипы одной строкой с переносом */
-.insight-kinds__group {
+  /*
+    Неделя 16–22.11: над лентой — не больше двух строк чипов: обе группы одним потоком с переносом, подписи групп —
+    только для screen reader (порядок тот же: сначала из оценок, потом внешние), тип без событий не показан
+  */
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-1);
+}
+
+/* Группа типов — часть общего потока чипов; роль группы и её имя остаются для screen reader */
+.insight-kinds__group {
+  display: contents;
 }
 
 .insight-kinds__caption {
@@ -198,8 +200,13 @@
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  /* Неделя 16–22.11: лента — группы по типу; между группами больше, чем между событиями в группе (32 против 20) */
-  gap: var(--space-8);
+  /*
+    Неделя 16–22.11: при 1440 в ленте было видно 2–3 события. Между событиями 8 (поле самой строки по вертикали 4), край
+    списка гаснет: строка не режется ровной кромкой под поиском. Группировка по типу отменена — плоский список
+  */
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  mask-image: var(--scroll-edge-fade);
   min-height: 0;
   overflow-y: auto;
   /* Место под полосу есть всегда: правый край строк не прыгает, когда список начинает прокручиваться */
@@ -219,7 +226,8 @@
   flex-shrink: 0;
   width: 100%;
   min-height: var(--space-10);
-  padding: var(--space-2);
+  /* Неделя 16–22.11: по вертикали поле 4, а не 8 — при 1440 в ленте видно 5–6 событий; плашка наведения та же по ширине */
+  padding: var(--space-1) var(--space-2);
   background: transparent;
   color: var(--color-text-secondary);
   font: inherit;
@@ -276,38 +284,9 @@
   flex-wrap: wrap;
 }
 
-.insight-row__qualifier {
-  flex: 0 0 auto;
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
-}
-
-/*
-  Группа ленты (неделя 16–22.11): тип — заголовок с иконкой и числом событий; строки внутри — без тега. J-131: событие —
-  двухстрочный блок; между событиями заметно больше, чем между строками внутри
-*/
-.insight-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.insight-group__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0 var(--space-2);
-  color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-  letter-spacing: var(--tracking-caption-strong);
-}
-
-.insight-group__count {
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
+.insight-row__type {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .insight-row__date {

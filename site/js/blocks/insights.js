@@ -387,7 +387,8 @@ function kindChips(block, context, counts, kinds) {
   /* Две группы — строкой каждая, с подписью: из оценок и внешние события */
   const rows = new Map(KIND_GROUPS.map(({ value, label }) => {
     const row = element('div', 'insight-kinds__group');
-    const caption = element('span', 'insight-kinds__caption', label);
+    /* Неделя 16–22.11: подпись группы — только для screen reader: видимая съедала строку над лентой */
+    const caption = element('span', 'insight-kinds__caption visually-hidden', label);
     /* Имя группы — её видимая подпись: screen reader читает его один раз */
     caption.id = `insight-kinds-${value}`;
     row.setAttribute('role', 'group');
@@ -401,6 +402,11 @@ function kindChips(block, context, counts, kinds) {
     const label = kindLabel(kind, context.state.channel);
     const pressed = chosen.has(value);
     const count = counts.get(value) ?? 0;
+    /*
+      Неделя 16–22.11: тип без событий в ленте не занимает места — при 1440 чипы съедали три строки над лентой. Его
+      и раньше нельзя было выбрать; все типы и их правила — в окне «Типы событий». Выбранный остаётся, чтобы его снять
+    */
+    if (!pressed && count === 0) continue;
     const chip = element('button', 'insight-kind');
     chip.type = 'button';
     chip.dataset.kind = value;
@@ -428,30 +434,8 @@ function kindChips(block, context, counts, kinds) {
     });
     rows.get(kind.group).append(chip);
   }
-  return group;
-}
-
-/*
-  Неделя 16–22.11: лента сгруппирована по типу — тип стоит заголовком группы с иконкой, а строка не повторяет тег.
-  От тега в строке остаётся то, что отличает событие внутри типа: «ниже плана», длительность, «без оценок» — простым
-  текстом после даты; цвет тега (тон плана, тяжесть аварии) — у точки строки
-*/
-const TITLE_PREFIXES = ['Снижение VOC', 'Снижение', 'Инцидент', 'Авария', 'Раскатка', 'Новый срез', 'Провал оценок', 'Релиз АБМ', 'Релиз'];
-
-export function titleQualifier(title, channel) {
-  const prefix = TITLE_PREFIXES.find((start) => title.startsWith(start));
-  const rest = (prefix ? title.slice(prefix.length) : title).replace(/^[\s:·]+/u, '').trim();
-  return rest === channel ? '' : rest;
-}
-
-function eventGroup(kind, channel, rows) {
-  const group = element('section', 'insight-group');
-  const head = element('h3', 'insight-group__head');
-  head.append(statusDot(KIND_ICON[kind.value], 'event'), element('span', 'insight-group__label', kindLabel(kind, channel)),
-    element('span', 'insight-group__count', formatCount(rows.length)));
-  group.setAttribute('aria-label', `${kindLabel(kind, channel)}, ${formatCount(rows.length)} ${plural(rows.length, ['событие', 'события', 'событий'])}`);
-  head.title = eventHint(kind.value);
-  group.append(head, ...rows);
+  /* Группа без видимых чипов — без подписи */
+  for (const row of rows.values()) if (!row.querySelector('.insight-kind')) row.remove();
   return group;
 }
 
@@ -471,11 +455,14 @@ function eventRow(block, context, event, index) {
   row.setAttribute('aria-label', text.sentence);
   row.title = text.window;
 
-  /* Тип — заголовок группы: в строке дата и уточнение тега, если оно есть («ниже плана», «6 дн», «без оценок») */
+  /*
+    Тег — тип строки в одну строку, как в макете; длинный тип уходит под дату целиком, а не рвётся. Неделя 16–22.11:
+    группировка ленты по типу отменена пользователем — у каждого пункта снова свой тег цвета типа
+  */
   const headline = element('span', 'insight-row__headline');
-  const qualifier = titleQualifier(text.title, context.state.channel);
-  headline.append(element('span', 'insight-row__date', text.date));
-  if (qualifier) headline.append(element('span', 'insight-row__qualifier', qualifier));
+  const type = element('span', 'insight-row__type');
+  type.append(tag(text.title, text.color));
+  headline.append(element('span', 'insight-row__date', text.date), type);
   /*
     Ревью 13.11: у всех строк одна структура — текст слева, VOC справа в своей колонке. Части строки после первой
     («103 оценки», «началась до периода») не рвутся: переносится только длинное имя разреза
@@ -498,7 +485,8 @@ function eventRow(block, context, event, index) {
     detail.append(value);
   }
   const marker = element('span', 'insight-row__marker');
-  marker.append(statusDot(text.color, 'row'));
+  /* Иконка типа — 14×14 со свечением тона, как в макете (Figma 5362:5506): `status-dot--event` */
+  marker.append(statusDot(KIND_ICON[event.kind] ?? text.color, 'event'));
   row.append(marker, headline);
   row.append(detail);
   row.addEventListener('click', () => {
@@ -691,11 +679,8 @@ export function renderInsights(block, context) {
       return;
     }
     const list = element('div', 'insight-list scroll-area');
-    /* Группы — в порядке чипов типов; внутри — от свежей даты, как была лента */
-    for (const kind of kinds) {
-      const rows = found.filter(({ event }) => event.kind === kind.value).map(({ event, index }) => eventRow(block, context, event, index));
-      if (rows.length) list.append(eventGroup(kind, context.state.channel, rows));
-    }
+    /* Плоский список от свежей даты (J-50): группировка по типу отменена пользователем, тип — тег пункта */
+    found.forEach(({ event, index }) => list.append(eventRow(block, context, event, index)));
     listHost.replaceChildren(list);
   };
   toolbar.append(eventSearch(block, fill));
