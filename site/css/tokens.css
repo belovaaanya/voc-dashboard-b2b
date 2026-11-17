@@ -457,15 +457,8 @@
   --heat-zone-tone-2: 67%;
   --heat-zone-tone-3: 100%;
   --heat-zone-muted-opacity: 0.45;
-  /*
-    J-348: плитки-сводки над «Топ проблем» — нейтральный приглушённый тон столбиков и воронки; в кольце эмоций негатив —
-    приглушённым тоном негатива, нейтрально и позитив — оттенками поверхности
-  */
+  /* J-348: плитки-сводки над «Топ проблем» — нейтральный приглушённый тон столбиков и воронки (кольцо эмоций — токены --plan-days-*) */
   --tile-fill: var(--color-border-strong);
-  --tile-tone-negative-share: 55%;
-  --tile-tone-negative: color-mix(in srgb, var(--color-negative) var(--tile-tone-negative-share), var(--color-border-strong));
-  --tile-tone-neutral: var(--color-border-strong);
-  --tile-tone-positive: var(--color-text-tertiary);
   /*
     Горячая пилюля шага «Топ проблем» — ступени, поправленные в макете светлой темы (5366:8325) руками, по силе:
     5 — мягкая: светлое ядро 60 %, тёмное число; 4 — светлое ядро, середина ядро+тон 55 %, белое число; 3–1 — тон в
