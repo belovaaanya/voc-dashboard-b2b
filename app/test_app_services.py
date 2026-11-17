@@ -548,6 +548,22 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("/api/feedback", {"comment": "работает"}), (200, {"sent": True, "pending": 0}))
         self.assertEqual(self.call("/api/feedback", {"comment": ""})[0], 400)
 
+    def test_developer_mode_follows_flag_file(self):
+        """J-?: режим разработчика — только при файле `developer` в каталоге данных, без перезапуска сервера."""
+        flag = self.dir / "developer"
+        flag.unlink(missing_ok=True)
+        self.assertIs(self.call("/api/app")[1]["developer"], False, "без файла — обычный режим, как у продактов")
+        flag.write_text("")
+        try:
+            self.assertIs(self.call("/api/app")[1]["developer"], True)
+        finally:
+            flag.unlink()
+        (self.dir / "developer").mkdir()
+        try:
+            self.assertIs(self.call("/api/app")[1]["developer"], False, "папка с тем же именем — не флаг")
+        finally:
+            (self.dir / "developer").rmdir()
+
     def test_replace_header_routes_to_channel_replacement(self):
         """J-?: «Заменить данные канала» — заголовок `X-Import-Replace`; без загруженного канала — понятный отказ."""
         from urllib.parse import quote

@@ -7,8 +7,8 @@ import { FakeElement, installFakeDocument } from '../fake-dom.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SITE = path.join(ROOT, 'site');
 
-/** Минимальный браузер для main.js; `fixture` — без выгрузки `site/data`, `reference` правит справочник фикстуры. */
-export function installBrowser({ fixture = true, reference = (value) => value } = {}) {
+/** Минимальный браузер для main.js; `fixture` — без выгрузки `site/data`, `reference` правит справочник фикстуры, `hostname` — хост страницы. */
+export function installBrowser({ fixture = true, reference = (value) => value, hostname } = {}) {
   const document = installFakeDocument();
   const hosts = {};
   const host = (id, parent = document.body) => {
@@ -69,7 +69,8 @@ export function installBrowser({ fixture = true, reference = (value) => value } 
     Element: FakeElement,
     HTMLElement: FakeElement,
     SVGElement: FakeElement,
-    location: { get search() { return search; }, pathname: '/' },
+    /* `hostname: 'localhost'` — локальный сайт start.sh: режим разработчика (core/features.js) */
+    location: { get search() { return search; }, pathname: '/', hostname, reload() {} },
     history: { replaceState: (_state, _title, url) => navigate(url), pushState: (_state, _title, url) => navigate(url) },
     addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
     removeEventListener() {},
@@ -81,6 +82,8 @@ export function installBrowser({ fixture = true, reference = (value) => value } 
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
     /* Без выгрузки загрузчик уходит на фикстуру; LLM-шлюза нет — «Главный вывод» расчётный */
     fetch: async (url) => {
+      /* Локальный сайт start.sh явно подтверждает режим разработчика (tools/local_server.py) */
+      if (hostname && String(url) === 'api/developer') return { ok: true, status: 200, json: async () => ({ developer: true }) };
       const text = fixture && String(url).startsWith('data/') ? null
         : await readFile(path.join(SITE, String(url)), 'utf8').catch(() => null);
       const parse = () => (/\/reference\./.test(String(url)) ? reference(JSON.parse(text)) : JSON.parse(text));

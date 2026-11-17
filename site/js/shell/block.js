@@ -171,7 +171,9 @@ export function createBlock({ id, title, modifier, compact = false, level = 2 })
   /* J-143: слот пояснения — сразу за текстом заголовка (значок «i» с окном); пустой не занимает места */
   const help = element('span', 'card__help');
   heading.append(help);
-  head.append(marker, heading, tools);
+  /* J-?: метка статуса («В разработке») — сразу за заголовком, видна при любой ширине; пустая не занимает места */
+  const status = element('span', 'card__status');
+  head.append(marker, heading, status, tools);
 
   const body = element('div', 'card__body');
   card.append(head, body);
@@ -183,6 +185,11 @@ export function createBlock({ id, title, modifier, compact = false, level = 2 })
       heading.replaceChildren(...withStars(text), help);
       withFullLabel(heading, full);
       heading.classList.toggle('visually-hidden', hidden);
+    },
+    /* J-?: метка статуса карточки в режиме разработчика; null — снять. Шапка блока (setHead) её не трогает */
+    setStatusLabel(node) {
+      status.replaceChildren(...listOf(node));
+      card.classList.toggle('card--dev', Boolean(node));
     },
     previewPeriod(next) { updatePeriodPreview?.(next); },
     isExpanded: () => card.classList.contains('is-expanded'),
