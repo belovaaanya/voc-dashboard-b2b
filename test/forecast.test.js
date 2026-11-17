@@ -122,3 +122,13 @@ test('FC-9 коридор плана — первым в большой карт
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.match(css, /\.metric__plan\s*\{[^}]*align-self:\s*flex-end;[^}]*margin-block-end:\s*auto/);
 });
+
+test('FC-10 без прошлого периода слот дельты пуст: «?» встаёт к числу, а не за невидимым местом', async () => {
+  const { pairNode, leadNode } = await import('../site/js/blocks/metric-card.js');
+  const hint = forecastNode(1300, null, NOVEMBER);
+  const pair = pairNode('4,90', leadNode(null), undefined, { hint });
+  const row = pair.querySelector('.metric__lead-row');
+  assert.deepEqual([...row.children].map((child) => classes(child)[0]), ['metric__forecast'], 'в группе только «?»');
+  const full = pairNode('4,90', leadNode(0.04), undefined, { hint: forecastNode(1300, 2800, NOVEMBER) }).querySelector('.metric__lead-row');
+  assert.deepEqual([...full.children].map((child) => classes(child).includes('metric__lead')), [true, false], 'с дельтой — дельта, затем «?»');
+});

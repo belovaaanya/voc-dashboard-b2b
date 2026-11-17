@@ -112,8 +112,10 @@ export function leadNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.good
 export function pairNode(valueText, lead, modifier, { wrap = false, hint = null } = {}) {
   let change = lead;
   if (hint && lead) {
+    /* Без сравнения слот дельты пуст и невидим: «?» встаёт к числу, а не за пустым местом */
+    const empty = lead.classList?.contains('metric__lead--empty');
     change = element('span', 'metric__lead-row');
-    change.append(lead, hint);
+    change.append(...(empty ? [hint] : [lead, hint]));
   }
   return valueDelta(valueNode(valueText, modifier), change, { className: 'metric__pair', wrap });
 }
@@ -210,7 +212,7 @@ export function trendTone(ratings, direction) {
 
 /**
  * Уровень свечения по плану (`plan.planGlow`) — только при достаточной выборке (D-25): 12 оценок КИБ не светятся так же,
- * как 4 207 СБ. Бейдж плана и пометка «Мало оценок» остаются; карточка — нейтральная, без статуса.
+ * как 4 207 СБ. Бейдж плана, пометка «Мало оценок» и рамка наведения в тоне статуса (`data-plan-status`) остаются.
  */
 export function statusGlow(value, plan, ratings) {
   return sampleSufficiency(ratings).sufficient ? planGlow(value, plan) : null;
