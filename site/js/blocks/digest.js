@@ -24,6 +24,7 @@ import { MINIMUM_RATINGS } from '../core/sufficiency.js';
 import { DELTA_SHAPES, GROWTH, countDeltaNode, countGroupNode, countNode, forecastNode, sufficiencyNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, valueNode } from './metric-card.js';
 import { ratingsForecast } from '../core/forecast.js';
 import { valueDelta } from '../components/value-delta.js';
+import { hoverTooltip } from '../components/hover-tooltip.js';
 import { monthTitle } from '../components/month-picker.js';
 
 const monthIndex = (month) => Number(month.slice(5, 7)) - 1;
@@ -651,6 +652,33 @@ function roleTrend(role, data) {
   return wrap;
 }
 
+const FEEDBACK_HINT = [
+  'С ОС — оценки 1–3 с обратной связью',
+  'Входят: комментарий клиента или обзвон',
+  'с установленной причиной снижения',
+  'Не входят: недозвон и отказ от ОС',
+  'без комментария',
+];
+
+/*
+  Оценки 1–3 с ОС строкой под оценками: число — главное, доля от 1–3 — за точкой, как ступень «С ОС» конверсии.
+  Признак не вычислен (устаревший JSON) — тире; без оценок 1–3 доли нет. Что входит — в подсказке «?»
+*/
+function feedbackRow(feedback) {
+  const count = element('span', 'metric__meta');
+  if (feedback.count === null) count.append(emptyValue('признак не вычислен'), ' с ОС');
+  else count.textContent = `${formatCount(feedback.count)} с ОС`;
+  const share = feedback.share === null ? null : element('span', 'metric__meta', `${formatShare(feedback.share)} от 1–3`);
+  const hint = element('span', 'metric__hint', '?');
+  hint.setAttribute('role', 'img');
+  hint.setAttribute('aria-label', FEEDBACK_HINT.join(' '));
+  hint.setAttribute('tabindex', '0');
+  hoverTooltip(hint, FEEDBACK_HINT);
+  const row = metaRowNode(count, share, hint);
+  row.classList.add('role-card__feedback');
+  return row;
+}
+
 /*
   Плитка роли: слева шапка карточки — название роли (шапка одна на все карточки — C-02), под ней крупный портрет и внизу
   VOC с дельтой и оценки; через разделитель справа с самого верха — линия VOC с коридором плана и топ-3 проблем таблицей.
@@ -687,6 +715,7 @@ export const digestRole = (index) => (block, context) => {
       ? metaRowNode(countGroupNode(role.count, role.previousCount, data.period), forecastNode(role.count, role.previousCount, data.period, { focusable: true }),
         sufficiencyNode(role.ratings, { focusable: true }))
       : metaRowNode(countNode(role.count), roleLead(null, false), sufficiencyNode(role.ratings, { focusable: true })),
+    feedbackRow(role.feedback),
     ...(role.raw !== null && roundVoc(role.raw) !== roundVoc(role.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(role.raw)} без поправки`))] : []));
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');
