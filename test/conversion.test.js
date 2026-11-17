@@ -152,7 +152,7 @@ test('CONV-9 рамка луча с запасом: дальнее свечен�
   const filters = [...svg.querySelectorAll('*')].filter((node) => node.tagName === 'FILTER');
   const deviations = Object.fromEntries(filters.map((filter) => [filter.getAttribute('id'), Number(filter.children[0].getAttribute('stdDeviation'))]));
   const blurred = [...svg.querySelectorAll('.conversion__band')].filter((band) => band.getAttribute('filter'));
-  assert.equal(blurred.length, 3, 'positive control: три слоя размытия');
+  assert.equal(blurred.length, 4, 'positive control: три слоя размытия и чёткая копия ядра');
   for (const band of blurred) {
     const ys = [...band.getAttribute('d').matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, , y]) => Number(y));
     const reach = 3 * deviations[band.getAttribute('filter').match(/#([^)]+)/)[1]];
@@ -252,4 +252,41 @@ test('CONV-16 пометка заглушки на карточке: стави�
   renderPlanDays(block, { ...base, period: { from: '2026-05-01', to: '2026-05-31', complete: true }, audience: [] });
   renderPlanDays(block, { ...base, analyst: true, period: { from: '2026-05-01', to: '2026-05-15', complete: true }, audience: [] });
   assert.ok(!pending(), 'дни плана у аналитика — без пометки заглушки');
+});
+
+test('CONV-17 прогрессивное размытие луча: слева мягкие слои, к колонке оценок ядро переходит в чёткую копию без шва', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { renderConversion } = await import('../site/js/blocks/conversion.js');
+  const view = {};
+  const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { view.content = node; } };
+  const slice = [rating({ mark: 5, appeal_date: '2026-11-01' }), rating({ mark: 2, has_feedback: true, appeal_date: '2026-11-30' })];
+  renderConversion(block, { slice, rows: slice, period: { from: '2026-11-01', to: '2026-11-30' }, state: { channel: 'АБМ', filters: {} }, audience: [{ channel: 'АБМ', segment: null, month: '2026-11', mau: 1000, surveyed: 100 }] });
+  const svg = view.content.querySelector('.conversion__beam');
+  const all = [...svg.querySelectorAll('*')];
+  const byId = Object.fromEntries(all.filter((node) => node.getAttribute('id')).map((node) => [node.getAttribute('id'), node]));
+  const ref = (value) => value?.match(/#([^)]+)/)?.[1];
+  /* Маска — на группе слоя, фильтр — на контуре внутри: маска режет уже размытый слой */
+  const layers = all.filter((node) => node.tagName === 'G').map((group) => {
+    const [band] = [...group.children];
+    const mask = ref(group.getAttribute('mask'));
+    const filter = byId[ref(band.getAttribute('filter'))];
+    return { mask, deviation: Number(filter.children[0].getAttribute('stdDeviation')) };
+  });
+  assert.equal(layers.length, 4, 'positive control: три мягких слоя и чёткая копия ядра');
+  const crisp = layers.filter(({ mask }) => mask.endsWith('-crisp'));
+  assert.equal(crisp.length, 1, 'чёткая копия — одна, у ядра потока');
+  assert.ok(crisp[0].deviation <= 2, 'у оценок и дальше поток почти чёткий — как в макете (размытие 2)');
+  assert.ok(layers.filter(({ mask }) => mask.endsWith('-soft')).every(({ deviation }) => deviation >= 6), 'слева — мягкие слои');
+  /* Маски — плавные и дополняют друг друга: в каждой точке перехода сумма 1, шва нет */
+  const opacities = (name) => {
+    const rect = byId[name].children[0];
+    return [...byId[ref(rect.getAttribute('fill'))].children].map((stop) => Number(stop.getAttribute('stop-opacity')));
+  };
+  const soft = opacities(layers.find(({ mask }) => mask.endsWith('-soft')).mask);
+  const sharp = opacities(crisp[0].mask);
+  assert.ok(soft.length > 2, 'переход — частые стопы, а не скачок');
+  soft.forEach((value, index) => assert.ok(Math.abs(value + sharp[index] - 1) < 1e-9, `стоп ${index}: маски дополняют друг друга`));
+  assert.equal(soft[0], 1);
+  assert.equal(soft.at(-1), 0);
 });

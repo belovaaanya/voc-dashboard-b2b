@@ -107,7 +107,39 @@ function streamOpacity(offset, keys) {
   const t = to === from ? 1 : (offset - from) / (to - from);
   return a + (b - a) * t * t * (3 - 2 * t);
 }
-const BLUR = [['near', 6], ['mid', 12], ['far', 22]];
+const BLUR = [['near', 6], ['mid', 12], ['far', 22], ['sharp', 1.5]];
+/*
+  Прогрессивное размытие — как в макете конверсии (Figma `5362:4052`, `5366:8560`: размытие слоя 10 над MAU и опросом,
+  к колонке оценок спадает до 2). Слева — все три слоя мягкие; от левого края колонки оценок до её середины ореолы (`far`,
+  `mid`) гаснут, а ядро потока (`near`) переходит в свою чёткую копию (`sharp`): к сниженным и «С ОС» поток — ясная
+  форма. Переход — маска с плавной кривой, а не ступени разного радиуса: шва на стыке нет. `FOCUS` — начало и конец
+  перехода в ширинах колонки от середины колонки оценок
+*/
+const FOCUS = [-0.6, 0];
+const MASK_STOPS = 8;
+
+/* Маска перехода: `soft` — видно слева и гаснет к `to`, `sharp` — наоборот; кривая гладкая (smoothstep) */
+function focusMask(id, name, [from, to]) {
+  const ramp = svgNode('linearGradient', null, { id: `${id}-${name}-ramp`, gradientUnits: 'userSpaceOnUse', x1: from, x2: to, y1: 0, y2: 0 });
+  for (let step = 0; step <= MASK_STOPS; step += 1) {
+    const t = step / MASK_STOPS;
+    const eased = t * t * (3 - 2 * t);
+    ramp.append(svgNode('stop', null, { offset: t, 'stop-color': 'white', 'stop-opacity': name === 'soft' ? 1 - eased : eased }));
+  }
+  const mask = svgNode('mask', null, { id: `${id}-${name}`, maskUnits: 'userSpaceOnUse', x: -VIEW.width, y: -HEADROOM * 2, width: VIEW.width * 3, height: VIEW.height + HEADROOM * 4 });
+  mask.append(svgNode('rect', null, { x: -VIEW.width, y: -HEADROOM * 2, width: VIEW.width * 3, height: VIEW.height + HEADROOM * 4, fill: `url(#${id}-${name}-ramp)` }));
+  return [ramp, mask];
+}
+
+/* Где поток становится чётким: от `FOCUS[0]` до `FOCUS[1]` ширины колонки вокруг середины оценок; нет оценок — середина */
+function focusRange(steps, columns) {
+  const centers = columnCenters(columns);
+  const index = steps.findIndex(({ key }) => key === 'rated');
+  const total = columns.reduce((sum, part) => sum + part, 0);
+  const at = index < 0 ? VIEW.width / 2 : centers[index];
+  const width = ((index < 0 ? 1 : columns[index]) / total) * VIEW.width;
+  return FOCUS.map((share) => Math.max(0, Math.min(VIEW.width, at + share * width)));
+}
 
 /**
  * Луч воронки. Параметры по умолчанию — «Конверсия опроса»; воронка обзвона («Для аналитика») передаёт свои колонки,
@@ -134,6 +166,8 @@ export function beamNode(steps, compact, { heights = bandHeights(steps), columns
     filter.append(svgNode('feGaussianBlur', null, { stdDeviation: deviation }));
     defs.append(filter);
   }
+  const focus = focusRange(steps, columns);
+  defs.append(...focusMask(id, 'soft', focus), ...focusMask(id, 'crisp', focus));
   /* Едва заметный шум поверх потока (дизеринг): гасит остаточные ступени градиента на любом экране */
   const grain = svgNode('filter', null, { id: `${id}-grain`, x: 0, y: 0, width: '100%', height: '100%' });
   grain.append(svgNode('feTurbulence', null, { type: 'fractalNoise', baseFrequency: 0.9, numOctaves: 2, stitchTiles: 'stitch', result: 'noise' }),
@@ -141,8 +175,16 @@ export function beamNode(steps, compact, { heights = bandHeights(steps), columns
   defs.append(grain);
   svg.append(defs);
 
+  /* Маска — на группе, фильтр — на контуре внутри: маска режет уже размытый слой, иначе края перехода тоже размылись бы */
+  const layer = (d, opacity, blur, mask) => {
+    const group = svgNode('g', null, { mask: `url(#${id}-${mask})` });
+    group.append(svgNode('path', 'conversion__band', { d, fill: `url(#${id}-flow)`, 'fill-opacity': opacity, filter: `url(#${id}-${blur})` }));
+    return group;
+  };
   for (const [scale, opacity, blur] of LAYERS) {
-    svg.append(svgNode('path', 'conversion__band', { d: bandPath(heights, scale, columns), fill: `url(#${id}-flow)`, 'fill-opacity': opacity, filter: `url(#${id}-${blur})` }));
+    const d = bandPath(heights, scale, columns);
+    svg.append(layer(d, opacity, blur, 'soft'));
+    if (blur === 'near') svg.append(layer(d, opacity, 'sharp', 'crisp'));
   }
   svg.append(svgNode('rect', 'conversion__grain', { x: 0, y: -HEADROOM, width: VIEW.width, height: VIEW.height + 2 * HEADROOM, filter: `url(#${id}-grain)` }));
   const mid = VIEW.height / 2;
