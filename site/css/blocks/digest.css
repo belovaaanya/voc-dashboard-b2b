@@ -676,21 +676,14 @@
   min-height: 0;
 }
 
-/* J-165: VOC роли — 72 px */
+/* J-165: VOC роли — 72 px; в тёмной теме Light — общим --weight-numbers (правка пользователя к 1.4.20) */
 .role-card .metric__value {
-  font: var(--type-role-value);
-  letter-spacing: var(--tracking-role-value);
+  font: var(--type-value-lg);
+  letter-spacing: var(--tracking-value-lg);
   white-space: nowrap;
 }
 
-/*
-  Дельта VOC у числа — общая крупная дельта карточек сегментов (`delta--strong`: 14 px, цвета макета); в тёмной теме
-  акцентом темы, а не SemiBold — правка пользователя к 1.4.20 (светлый текст на тёмном читается жирнее)
-*/
-.role-card__lead-delta > .metric__lead {
-  font: var(--type-role-delta);
-  letter-spacing: var(--tracking-role-delta);
-}
+/* Дельта VOC — общая крупная дельта карточек (`delta--strong`, `--type-delta-strong`: в тёмной акцент, в светлой SemiBold) */
 
 /* Дельта VOC и «?» — одной строкой у верхнего края числа */
 .role-card__lead-delta {

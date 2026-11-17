@@ -134,12 +134,12 @@ test('J-70 светлые тона — чистые цвета референс�
   const indicators = read('site/css/components/indicators.css');
   assert.match(indicators, /\[class\*='tone--'\] \{\s*--tone-ink: var\(--tone\);/, 'каждый тон объявляет свой ink — без наследования от родителя');
   assert.match(indicators, /\.tone--negative \{\s*--tone: var\(--color-negative\);\s*--tone-ink: var\(--color-negative-ink\);/);
-  /* Дельта VOC плитки роли — общая крупная дельта карточек (`delta--strong`, цвета макета); 14 px SemiBold в светлой теме */
+  /* Дельта VOC плитки роли — общая крупная дельта карточек (`delta--strong`, `--type-delta-strong`, цвета макета) */
   const digest = read('site/css/blocks/digest.css');
-  assert.match(digest, /\.role-card__lead-delta > \.metric__lead \{\s*font: var\(--type-role-delta\);/);
-  assert.match(value(DARK, '--type-role-delta'), /^var\(--weight-accent\) 14px\//, 'тёмная — акцент темы (правка пользователя к 1.4.20)');
-  assert.match(value(LIGHT_MODE, '--type-role-delta'), /^var\(--weight-strong\) 14px\//, 'светлая — 14 px SemiBold: цвета макета ниже AA');
   assert.doesNotMatch(digest, /--(positive|negative)-ink:/, 'своих цветов дельты у ролей нет — общие --color-delta-*');
+  assert.doesNotMatch(digest, /\.metric__lead \{\s*font:/, 'своего начертания дельты у ролей нет — общая --type-delta-strong');
+  assert.match(value(DARK, '--type-delta-strong'), /^var\(--weight-accent\) 14px\//, 'тёмная — акцент темы (правка 17.11)');
+  assert.match(value(LIGHT_MODE, '--type-delta-strong'), /^var\(--weight-strong\) 14px\//, 'светлая — 14 px SemiBold: цвета макета ниже AA');
   for (const path of ['site/css/components/indicators.css', 'site/css/blocks/conclusion.css']) {
     assert.doesNotMatch(read(path), /^\s*color: var\(--tone\);/m, `${path}: текст через ink`);
   }
@@ -221,5 +221,7 @@ test('редизайн: дельта карточек — цвета макет�
   assert.ok(ratio([255, 255, 255], plate) >= 3, `белый на плашке под буквами: ${ratio([255, 255, 255], plate).toFixed(2)} : 1`);
   assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-delta-positive')), [255, 255, 255]) < 4.5, 'исключение настоящее: зелёный макета ниже AA');
   const indicators = read('site/css/components/indicators.css');
-  assert.match(indicators, /\.delta--strong \{\s*font: var\(--type-text-bold\);/, 'цвета макета — только вместе с 14 px SemiBold');
+  assert.match(indicators, /\.delta--strong \{\s*font: var\(--type-delta-strong\);/, 'цвета макета — только вместе с ролью дельты');
+  assert.equal(value(LIGHT_MODE, '--type-delta-strong'), 'var(--weight-strong) 14px/1.4 var(--font-sans)', 'в светлой — 14 px SemiBold');
+  assert.equal(value(DARK, '--type-delta-strong'), 'var(--weight-accent) 14px/1.4 var(--font-sans)', 'в тёмной — акцент темы (правка 17.11)');
 });
