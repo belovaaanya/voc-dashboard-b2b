@@ -258,8 +258,9 @@ const fillsIn = (rows, host) => rows.filter((row) => row.includes(`host: '${host
 
 test('C-06 в каждой колонке строки остаток высоты забирает ровно одна карточка card--fill', () => {
   /* J-?: антидрайверы — своей карточкой под строкой «график | календарь», в строке две колонки */
-  assert.deepEqual(ROW_COLUMNS, ['main', 'rail-main'], 'антидрайверы — секцией под строкой, а не колонкой в ней');
-  for (const host of ROW_COLUMNS) assert.equal(fillsIn(REGISTRY_ROWS, host), 1, host);
+  /* J-49, J-?: антидрайверы — под графиком в левой стопке; высоту стопки задаёт содержимое, растягивать нечего */
+  assert.deepEqual(ROW_COLUMNS, ['main', 'drivers', 'rail-main']);
+  for (const host of ROW_COLUMNS) assert.equal(fillsIn(REGISTRY_ROWS, host), host === 'drivers' ? 0 : 1, host);
 });
 
 test('C-06 positive control: колонка без card--fill и с двумя card--fill обязаны быть пойманы', () => {
