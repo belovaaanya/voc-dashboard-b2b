@@ -237,18 +237,25 @@ test('аудит 13.11: интервал без оценок — общий пр
   assert.ok(scroll.classList.contains('h-scroll') && scroll.classList.contains('scroll-area'));
 });
 
-test('колонка «Упоминаний»: числа — те же, что у порядка «По частотности», доля — от всех оценок среза', () => {
-  const { block } = render();
-  const freq = block.element.querySelectorAll('.heatmap__freq');
-  const head = freq.filter((node) => node.tag === 'th');
-  assert.equal(head.length, 1);
-  assert.equal(head[0].textContent, 'Упоминаний');
-  const cells = freq.filter((node) => node.tag === 'td').map((node) => node.textContent);
-  assert.equal(cells.length, 10, 'у каждой показанной строки');
-  /* 25 триггеров по 26 − i оценок: всего 350, первый — 26 */
-  assert.equal(cells[0], '26 · 7,4 %');
-  assert.equal(cells[1], '25 · 7,1 %');
-  const counts = cells.map((text) => Number(text.split(' · ')[0]));
-  assert.deepEqual(counts, [...counts].sort((a, b) => b - a), 'по убыванию — как порядок строк');
-  assert.equal(names(block)[0], 'Триггер 0', 'positive control: строка с 26 оценками — первая');
+test('частотность — вторая таблица под картой: те же колонки шага, оценки с упоминанием строки в каждом интервале', () => {
+  const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
+  const spread = rows.map((row, index) => ({ ...row, appeal_date: index % 3 ? '2026-05-01' : '2026-05-02' }));
+  renderAntidrivers(block, context(spread, { to: '2026-05-02' }));
+  selectTab(block, 'Разрез антидрайверов', 'Триггеры');
+  const body = block.element.querySelector('.heatmap__freq-body');
+  assert.ok(body, 'вторая таблица есть');
+  assert.equal(body.querySelector('.heatmap__freq-title').textContent, 'Упоминаний');
+  const [freqHead, ...freqRows] = [...body.children];
+  assert.match(freqHead.getAttribute('class'), /heatmap__freq-head/);
+  assert.equal(freqRows.length, names(block).length, 'строки — те же, что у карты');
+  const dates = block.element.querySelectorAll('.heatmap__date').length;
+  const cellRow = (tr) => tr.querySelectorAll('.heatmap__freq').map((td) => td.textContent);
+  assert.equal(cellRow(freqRows[0]).length, dates, 'колонки — те же');
+  /* Каждая ячейка — оценки с упоминанием той же ячейки карты */
+  const vocCells = block.element.querySelectorAll('.heatmap-cell').filter((cell) => cell.dataset.pickKey === 'Триггер 0');
+  const expected = vocCells.map((cell) => (cell.getAttribute('aria-label').match(/(\d[\d\s\u00a0]*) оцен/)?.[1] ?? '').replace(/\s/g, ''));
+  assert.deepEqual(cellRow(freqRows[0]).map((text) => text.replace(/\s/g, '')), expected);
+  const total = cellRow(freqRows[0]).reduce((sum, text) => sum + Number(text.replace(/\s/g, '') || 0), 0);
+  assert.equal(total, 26, 'сумма по интервалам — частотность строки за период');
+  assert.equal(block.element.querySelectorAll('.heatmap__freq .heat-cell, .heatmap__freq .heatmap-cell').length, 0, 'без пилюли');
 });
