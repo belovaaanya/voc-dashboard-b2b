@@ -1,6 +1,6 @@
 name: Desktop app
 
-# Сборка десктопного приложения (docs/desktop-app.md): Windows .exe и macOS .app.
+# Сборка десктопного приложения (docs/desktop-app.md): macOS .app; Windows .exe — по запросу (матрица ниже).
 # Данных в сборке нет — продакт загружает CSV сам; site/data в checkout отсутствует.
 # Тег desktop-vX.Y.Z — релиз: версия X.Y.Z в сборке, архивы — в релизах открытого репозитория
 # belovaaanya/voc-dashboard-releases, откуда их берут страница скачивания и автообновление
@@ -17,7 +17,10 @@ jobs:
   build:
     strategy:
       matrix:
-        os: [windows-latest, macos-latest]
+        # Пока выпускается только macOS (решение 17.11: пользователей Windows нет, сборка тратит время). Код Windows
+        # остаётся: вернуть — добавить windows-latest в список и VOC-Dashboard-Windows.zip в задачу release
+        # (docs/desktop-app.md, «Только macOS»)
+        os: [macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -74,7 +77,8 @@ jobs:
             dist/VOC-Dashboard-*.dmg
           retention-days: 30
 
-  # Релиз — только когда собраны обе ОС: автообновление не должно найти релиз без своего архива
+  # Релиз — из собранных ОС (сейчас только macOS). Автообновление Windows релиз без своего архива пропускает
+  # само (app/updater.py, release_info → None), страница скачивания ведёт только на macOS
   # Публикация в другой репозиторий — секретом RELEASES_TOKEN: fine-grained токен с Contents: Read and write
   # только на voc-dashboard-releases. Встроенный github.token туда не пишет.
   release:
@@ -100,11 +104,11 @@ jobs:
         run: |
           test -n "$GH_TOKEN" || { echo "нет секрета RELEASES_TOKEN — см. docs/desktop-app.md"; exit 1; }
           if gh release view "$TAG" --repo "$RELEASES" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/VOC-Dashboard-macOS.dmg dist/VOC-Dashboard-macOS.zip dist/VOC-Dashboard-Windows.zip --repo "$RELEASES" --clobber
+            gh release upload "$TAG" dist/VOC-Dashboard-macOS.dmg dist/VOC-Dashboard-macOS.zip --repo "$RELEASES" --clobber
           else
-            gh release create "$TAG" dist/VOC-Dashboard-macOS.dmg dist/VOC-Dashboard-macOS.zip dist/VOC-Dashboard-Windows.zip \
+            gh release create "$TAG" dist/VOC-Dashboard-macOS.dmg dist/VOC-Dashboard-macOS.zip \
               --repo "$RELEASES" --target main --title "VOC Dashboard ${TAG#desktop-v}" \
-              --notes "Сборка из ${GITHUB_SHA::7}. Скачать: https://belovaaanya.github.io/voc-dashboard-releases/" --latest
+              --notes "$(printf 'Сборка из %s. Скачать: https://belovaaanya.github.io/voc-dashboard-releases/\n\nWindows-сборка в этом релизе недоступна.' "${GITHUB_SHA::7}")" --latest
           fi
 
       # Страница скачивания живёт в release-site/ этого репозитория и копируется в открытый вместе с релизом

@@ -122,7 +122,7 @@ node tools/visual_audit.mjs         # снимки и проверки вёрс�
 Для продакта без Python и терминала: окно с дашбордом и кнопка «Обновить
 данные», которая принимает CSV по листам книги (имя файла — имя листа) и
 пересобирает дашборд тем же конвейером. Данных в сборке нет. Сборка — workflow
-**Desktop app** (Windows и macOS) или локально `pyinstaller app/voc-dashboard.spec`;
+**Desktop app** (macOS; Windows — по запросу, [desktop-app](docs/desktop-app.md#только-macos)) или локально `pyinstaller app/voc-dashboard.spec`;
 подробно — [docs/desktop-app.md](docs/desktop-app.md).
 
 ```bash

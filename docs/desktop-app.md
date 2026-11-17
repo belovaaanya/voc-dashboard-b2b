@@ -1,6 +1,6 @@
 # Десктопное приложение
 
-Дашборд как приложение для macOS и Windows: продакт сам загружает CSV и
+Дашборд как приложение для macOS (Windows — по запросу, см. [«Только macOS»](#только-macos)): продакт сам загружает CSV и
 дашборд перестраивается. Сайт и расчёты — те же, что на Pages и в `start.sh`;
 приложение добавляет окно, хранилище листов и кнопку «Обновить данные».
 
@@ -165,8 +165,8 @@ python3 -m venv .venv-app && .venv-app/bin/pip install -r app/requirements.txt
 выгрузки) в приложение не попадает. Порог объёма gzip (`D-37`) приложение не
 проверяет — он предупреждение для Pages, а данные приложения в сеть не уходят. Windows собирается только на Windows:
 workflow [desktop-app.yml](../.github/workflows/desktop-app.yml) по кнопке
-**Run workflow** или по тегу `desktop-v*` собирает оба варианта и кладёт архивы
-`VOC-Dashboard-macOS.zip` и `VOC-Dashboard-Windows.zip` в artifacts запуска.
+**Run workflow** или по тегу `desktop-v*` собирает macOS и кладёт `VOC-Dashboard-macOS.zip`
+и `.dmg` в artifacts запуска; Windows в матрице выключен (см. [«Только macOS»](#только-macos)).
 
 Проверка без окна: `python3 app/voc_desktop.py --headless` (только сервер) или
 `--browser` (открыть в браузере).
@@ -179,10 +179,9 @@ workflow [desktop-app.yml](../.github/workflows/desktop-app.yml) по кнопк
 git tag desktop-vX.Y.Z && git push origin desktop-vX.Y.Z
 ```
 
-Workflow записывает `X.Y.Z` в `app/version.py` сборки, собирает обе ОС и
+Workflow записывает `X.Y.Z` в `app/version.py` сборки, собирает macOS и
 публикует релиз с файлами `VOC-Dashboard-macOS.dmg` (первая установка со страницы
-скачивания), `VOC-Dashboard-macOS.zip` (автообновление) и
-`VOC-Dashboard-Windows.zip` в **открытом** репозитории
+скачивания) и `VOC-Dashboard-macOS.zip` (автообновление) в **открытом** репозитории
 [`belovaaanya/voc-dashboard-releases`](https://github.com/belovaaanya/voc-dashboard-releases):
 этот репозиторий закрыт, а скачивать и обновляться продакт должен без входа в
 GitHub. В открытый репозиторий попадают только архивы и страница скачивания.
@@ -225,8 +224,9 @@ SHA-256 из релиза, приложение заменяется на мес
 
 Push тега ещё не релиз. Релиз закончен, только когда выполнено всё:
 
-1. Workflow `Desktop app` собрал обе ОС, и релиз `desktop-vX.Y.Z` создан в
-   `voc-dashboard-releases`. Не дала машину macOS — собрать локально (см. выше).
+1. Workflow `Desktop app` собрал macOS, и релиз `desktop-vX.Y.Z` создан в
+   `voc-dashboard-releases`. Не дала машину macOS или Actions недоступен — собрать локально (см. выше)
+   и создать релиз `gh release create` из файлов сборки.
 2. На [странице скачивания](https://belovaaanya.github.io/voc-dashboard-releases/)
    показана «Версия X.Y.Z», а кнопки ведут на файлы этого релиза.
 3. Веб-дашборд обновлён: [`dashboard/`](https://belovaaanya.github.io/voc-dashboard-releases/dashboard/)
@@ -241,7 +241,7 @@ GitHub. Старый номер значит, что релиз не созда�
 - **Без секрета `RELEASES_TOKEN`** задача `release` падает, хотя обе ОС
   собраны. Тогда релиз создают вручную из файлов сборки: `gh run download <id>`, затем
   `gh release create desktop-vX.Y.Z VOC-Dashboard-macOS.dmg VOC-Dashboard-macOS.zip
-  VOC-Dashboard-Windows.zip --repo belovaaanya/voc-dashboard-releases --target main --latest`.
+  --repo belovaaanya/voc-dashboard-releases --target main --latest`.
   Правки `release-site/` при этом тоже переносятся в открытый репозиторий вручную.
 - **Без переменной `PAGES_ENABLED`** Pages этого репозитория не публикуется
   ([README — Deploy](../README.md#deploy)), и веб-дашборд живёт в Pages открытого репозитория
@@ -264,11 +264,27 @@ GitHub. Старый номер значит, что релиз не созда�
 репозитория релизов. Источник — [`release-site/`](../release-site/): страница
 самостоятельная (свои стили, шрифт Manrope), кода и стилей дашборда в ней нет.
 Workflow копирует `release-site/` в открытый репозиторий вместе с каждым
-релизом. Страница определяет ОС посетителя и ставит основной кнопкой архив для
-неё (`releases/latest/download/...` — всегда последний релиз): на macOS — DMG, на
-Windows — zip; вторая ссылка — для другой ОС. Ниже — шаги установки: тусклые, при
-наведении на кнопку ярче, после нажатия «Скачать» остаются яркими и показывают шаги
-выбранной ОС.
+релизом. Кнопка «Скачать для macOS» ведёт на DMG последнего релиза
+(`releases/latest/download/VOC-Dashboard-macOS.dmg`); под ней — подпись «Версия для Windows — по
+запросу» без ссылки. Ниже — шаги установки для Mac: тусклые, при наведении на кнопку ярче,
+после нажатия «Скачать» остаются яркими.
+
+### Только macOS
+
+С 17.11 выпускается только macOS: пользователей Windows нет, а сборка тратит время. Windows соберём
+по запросу на актуальной версии. Код Windows не удалён: `.exe` собирается тем же spec, самообновление
+Windows в `app/updater.py` прежнее. Автообновление Windows релиз без своего архива пропускает само
+(`release_info` → `None`, состояние «none»): установленная 1.4.19 молча остаётся на ней.
+
+Вернуть Windows:
+
+1. [desktop-app.yml](../.github/workflows/desktop-app.yml): в матрицу `os` добавить `windows-latest`,
+   в задаче `release` — `dist/VOC-Dashboard-Windows.zip` в `gh release upload` и `gh release create`,
+   из заметок убрать строку «Windows-сборка в этом релизе недоступна».
+2. [`release-site/index.html`](../release-site/index.html): вернуть определение ОС (`TARGETS` macOS и
+   Windows, `detect()`), основную кнопку по ОС и вторую ссылку «или для …» вместо подписи «Версия для
+   Windows — по запросу», шаги установки и строку «Windows 10 и 11» — как до этого изменения в истории git.
+3. Этот раздел и «Когда релиз готов» — снова «обе ОС».
 
 ## Confluence
 
