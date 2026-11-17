@@ -383,8 +383,12 @@
   color: var(--color-text-strong);
 }
 
+/*
+  Комментарии — длинный список: цвет списка (--color-text-list, в тёмной теме приглушённый основной), как названия
+  проблематик и антидрайверов. Белый — только у строки под курсором (правило наведения выше по специфичности)
+*/
 .verbatim-table .verbatim-table__text--comment {
-  color: var(--color-text-strong);
+  color: var(--color-text-list);
   white-space: normal;
 }
 
