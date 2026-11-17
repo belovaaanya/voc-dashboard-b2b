@@ -443,8 +443,10 @@ test('J-93 повтор VOC_CCODE не расходится со значени�
     ...repeated('2026-04-29', 'R', 2), ...repeated('2026-04-29', 'R', 5),
   ];
   const events = calendarAnomalies({ rows, reference: null, period: customPeriod('2026-04-24', '2026-05-24'), channel: 'АБМ', minimumRatings: 0 });
-  const event = events.find(({ dimension }) => dimension === 'channel');
+  /* Правка к 1.4.20: статистическое снижение — у триггеров, продуктов и ОС; у канала и сегмента — правило плана */
+  const event = events.find(({ dimension }) => dimension === 'trigger');
   assert.ok(event, 'positive control: снижение найдено');
+  assert.equal(events.some(({ dimension }) => dimension === 'channel' || dimension === 'segment'), false, 'канал и сегмент статистикой не проверяются');
   assert.deepEqual([event.value, event.ratings, event.dayVoc], [2, 30, 2], 'показанный VOC дня — тот же, по которому принято решение');
   assert.equal(event.periodRatings, 180, '150 + 30, а не 210 строк');
   assert.equal(event.vocDelta, 2 - 5);

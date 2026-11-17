@@ -13,6 +13,15 @@ import { createLabels } from './labels.js';
 import { planFor, BELOW_PLAN } from './plan.js';
 
 const VOC_TRACKS = ANOMALY_TRACKS.filter(({ metric }) => metric === VOC_METRIC);
+/*
+  Правка пользователя к 1.4.20: у канала и сегмента «Снижение ниже плана» — по коридору плана (`detectPlanDrops`), а не
+  статистикой окна: их VOC сравнивают с планом. Статистическое «Крит. снижение» остаётся для триггеров, продуктов и ОС
+*/
+export const PLAN_DROP_DIMENSIONS = ['channel', 'segment'];
+const STATISTICAL_TRACKS = VOC_TRACKS.filter(({ dimension }) => !PLAN_DROP_DIMENSIONS.includes(dimension));
+/* День канала или сегмента ниже нижней границы коридора минимум на 0,05 при 30 оценках и больше */
+export const PLAN_DROP_GAP = 0.05;
+export const PLAN_DROP_MIN_RATINGS = CRITICAL_DROP_MIN_WINDOW_RATINGS;
 export const INCIDENT_MIN_DAYS = 3;
 export const INCIDENT_PLAN_GAP = 0.05;
 export const INCIDENT_TOP_TRIGGERS = 15;
@@ -29,7 +38,7 @@ export function calendarAnomalies({ rows, reference, period, channel, filters = 
   const historyPeriod = { from: earliestDate(rows), to: period.to };
   const detect = (includeWeekends) => measureEvents({
     anomalies: distinctAnomalies(detectAnomalies({
-      rows, reference, period: historyPeriod, channel, filters, dataEnd, tracks: VOC_TRACKS, includeWeekends, verdictsOf: dropVerdicts,
+      rows, reference, period: historyPeriod, channel, filters, dataEnd, tracks: STATISTICAL_TRACKS, includeWeekends, verdictsOf: dropVerdicts,
     })).filter(({ date, direction }) => direction === BELOW && isWorkingDay(date) !== includeWeekends),
     rows, period, reference, minimumRatings,
   }).map((anomaly) => ({ ...describeAnomaly(anomaly), calendar: true, windowKind: includeWeekends ? 'calendar' : 'working' }));
@@ -40,6 +49,43 @@ export function calendarAnomalies({ rows, reference, period, channel, filters = 
     belowPlanDays: anomaly.planStatus === BELOW_PLAN ? 1 : 0, startsBeforePeriod: false,
   }));
   return sortEvents([...weekdays, ...weekends]);
+}
+
+/**
+ * «Снижение ниже плана» (правка к 1.4.20): каждый календарный день периода, где у канала или сегмента не меньше 30 оценок
+ * и VOC ниже нижней границы коридора плана канала минимум на 0,05. План ведётся на канал (`J-14`): сегмент
+ * сравнивается с коридором канала. Событие — тип «Крит. снижение VOC» с тегом «Снижение VOC ниже плана», день — один.
+ */
+export function detectPlanDrops({ rows, reference, period, channel, dataEnd = latestDate(rows) }) {
+  if (!rows.length || !channel) return [];
+  const end = dataEnd && dataEnd < period.to ? dataEnd : period.to;
+  const byDay = new Map();
+  for (const row of rows) {
+    if (row.appeal_date < period.from || row.appeal_date > end) continue;
+    if (!byDay.has(row.appeal_date)) byDay.set(row.appeal_date, []);
+    byDay.get(row.appeal_date).push(row);
+  }
+  const project = { channel: (row) => [row.channel], segment: (row) => (row.segment ? [row.segment] : []) };
+  const events = [];
+  for (const [date, dayRows] of byDay) {
+    const plan = planFor(reference?.plan, { channel, from: date, to: date });
+    if (!plan) continue;
+    for (const dimension of PLAN_DROP_DIMENSIONS) {
+      for (const group of breakdown(dayRows, project[dimension])) {
+        if (group.key === UNLABELLED || group.mentions < PLAN_DROP_MIN_RATINGS || group.voc === null) continue;
+        const gap = plan.min - group.voc;
+        if (gap < PLAN_DROP_GAP - 1e-9) continue;
+        events.push({
+          kind: ANOMALY_EVENT, rule: 'plan', calendar: true, channel, metric: VOC_METRIC, dimension, key: group.key,
+          direction: BELOW, date, from: date, days: [date], streak: 1, startsBeforePeriod: false,
+          value: group.voc, dayVoc: group.voc, ratings: group.mentions, plan, planStatus: BELOW_PLAN, planGap: gap,
+          delta: -gap, belowPlanDays: 1, tone: NEGATIVE, severity: CRITICAL,
+          seriesByDay: [{ date, ratings: group.mentions, voc: group.voc, gap }],
+        });
+      }
+    }
+  }
+  return sortEvents(events);
 }
 
 /**
