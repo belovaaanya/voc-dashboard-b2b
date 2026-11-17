@@ -108,7 +108,7 @@ class ImportTest(unittest.TestCase):
 
     def test_role_aliases(self):
         for raw, expected in [("БУХГАЛТЕР", "Бухгалтер"), ("ACCOUNTANT", "Бухгалтер"),
-                              ("LPR", "Альфа-Босс"), ("ALFA_BOSS", "Альфа-Босс"), ("ALFA_STANDARD", "Фин.эксперт"),
+                              ("LPR", "ЛПР"), ("лпр", "ЛПР"), ("ALFA_BOSS", "Альфа-Босс"), ("ALFA_STANDARD", "Фин.эксперт"),
                               ("ENTREPRENEUR", "Предприниматель"), (None, None)]:
             with self.subTest(raw=raw):
                 values = list(VALUES)
@@ -836,7 +836,7 @@ class ImportTest(unittest.TestCase):
     def test_blank_processed_role_falls_back_to_original_role(self):
         preferred = vs.PREFERRED_RATING_COLUMNS["role_name"]
         for reverse in (False, True):
-            for blank, original, expected in ((None, "LPR", "Альфа-Босс"), ("", "ENTREPRENEUR", "Предприниматель"),
+            for blank, original, expected in ((None, "LPR", "ЛПР"), ("", "ENTREPRENEUR", "Предприниматель"),
                                               ("ACCOUNTANT", "LPR", "Бухгалтер"), (None, None, None)):
                 with self.subTest(reverse=reverse, blank=blank, original=original):
                     values = list(VALUES)
