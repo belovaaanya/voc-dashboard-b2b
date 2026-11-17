@@ -146,12 +146,12 @@
 
 /*
   Дельта VOC карточек метрик (редизайн пользователя): цвета макета — в светлой теме светлее ink (`--color-delta-*`), поэтому
-  текст не меньше 14 px SemiBold (общая роль `--type-text-bold`, `--weight-strong`) — решение пользователя, исключение из AA
-  описано в test/theme.test.js
+  текст не меньше 14 px SemiBold — решение пользователя, исключение из AA описано в test/theme.test.js. Роль
+  `--type-delta-strong`: в светлой SemiBold, в тёмной (цвета — тона темы, AA проходит) — акцент темы, тоньше (правка 17.11)
 */
 .delta--strong {
-  font: var(--type-text-bold);
-  letter-spacing: var(--tracking-text-bold);
+  font: var(--type-delta-strong);
+  letter-spacing: var(--tracking-delta-strong);
 }
 
 .delta--strong.tone--positive {
