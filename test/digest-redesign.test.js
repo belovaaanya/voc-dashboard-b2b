@@ -1,4 +1,4 @@
-/* Дайджест по редизайну недели 16–22.11: общие токены коридора, нейтральная точка «В плане», заливка — только у урона */
+/* Дайджест по редизайну недели 16–22.11: общие токены коридора, нейтральная точка «В плане»; ДКО — заливка и у урона, и у доли (правка 17.11) */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,9 +32,9 @@ test('коридор линий — общие токены: стопы 0 · 30 
   assert.doesNotMatch(DIGEST_CSS, /plan-band|band-stop/, 'у дайджеста своих цветов коридора нет');
 });
 
-test('заливка — только у урона: доля ДКО и полосы триггеров нейтральные, мелкие числа — ink', () => {
-  assert.match(DIGEST_JS, /heatPill\(text\(value\), damage \? scale\(Math\.abs\(value\)\) : null\)/, 'доля — без шкалы подсветки');
-  assert.match(DIGEST_JS, /if \(!highlight\) return heatCell\(\{ muted: true, className: 'digest-pill', content \}\);/, 'нейтральная пилюля — без тона');
+test('ДКО: урон и доля — по шкале тепловой карты, полосы триггеров тоном, мелкие числа — ink', () => {
+  assert.match(DIGEST_JS, /heatPill\(text\(value\), scale\(Math\.abs\(value\)\)\)/, 'доля и урон — по шкале подсветки (правка 17.11)');
+  assert.doesNotMatch(DIGEST_JS, /damage \? scale\(/, 'доля не выключена из шкалы');
   assert.match(DIGEST_CSS, /\.digest-hbars__row--up \{\s*--bar-base: var\(--contribution-up-base\);\s*--bar-tip: var\(--contribution-up-tip\);/, 'вклад вверх — зелёной полосой (правка 17.11)');
   assert.match(DIGEST_CSS, /\.digest-hbars__row--down \{\s*--bar-base: var\(--contribution-down-base\);\s*--bar-tip: var\(--contribution-down-tip\);/, 'вклад вниз — красной');
   assert.doesNotMatch(DIGEST_CSS, /color: var\(--color-(positive|negative)\);/, 'текст дайджеста — ink тона, не заливочный цвет');
