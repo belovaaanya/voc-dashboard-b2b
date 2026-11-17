@@ -372,7 +372,12 @@ function collect() {
     style.fontStyle, style.fontStretch, style.fontVariantCaps, numeric, style.fontVariationSettings,
   ].join(' / ');
   /* Трекинг роли — токен с тем же корнем (--tracking-value у --type-value и --type-value-sm), остальные роли без трекинга */
-  const trackingOf = (role) => rootTokens('--tracking-').find((name) => role.startsWith(`--type-${name.slice('--tracking-'.length)}`));
+  /* Своя пара роли (`--tracking-display-fit` у `--type-display-fit`) раньше общего корня (`--tracking-display`) */
+  const trackingOf = (role) => {
+    const names = rootTokens('--tracking-');
+    return names.find((name) => role === `--type-${name.slice('--tracking-'.length)}`)
+      ?? names.find((name) => role.startsWith(`--type-${name.slice('--tracking-'.length)}`));
+  };
   const roleKeys = new Set(rootTokens('--type-').map((role) => {
     const probe = document.createElement('span');
     probe.style.font = `var(${role})`;
@@ -383,10 +388,24 @@ function collect() {
     probe.remove();
     return key;
   }));
+  /*
+    Роль с кеглем от ширины карточки (`cqi`: `--type-display-fit`, `--type-value-md`) в пробе у body считается от окна —
+    такую роль проверяем пробой рядом с самим текстом, в том же контейнере
+  */
+  const fluidRoles = rootTokens('--type-').filter((role) => /cqi/.test(getComputedStyle(document.documentElement).getPropertyValue(role)));
+  const fluidMatch = (node, key) => fluidRoles.some((role) => {
+    const probe = document.createElement('span');
+    probe.style.font = `var(${role})`;
+    if (trackingOf(role)) probe.style.letterSpacing = `var(${trackingOf(role)})`;
+    (node.parentElement ?? document.body).append(probe);
+    const same = typeKey(getComputedStyle(probe), 'tabular-nums') === key;
+    probe.remove();
+    return same;
+  });
   const offRole = [...new Map(textNodes
-    .map((node) => ({ block: blockOf(node), key: typeKey(getComputedStyle(node)), text: text(node) }))
-    .filter(({ key }) => !roleKeys.has(key))
-    .map((item) => [`${item.block} ${item.key}`, item])).values()];
+    .map((node) => ({ block: blockOf(node), key: typeKey(getComputedStyle(node)), text: text(node), node }))
+    .filter(({ key, node }) => !roleKeys.has(key) && !fluidMatch(node, key))
+    .map(({ node, ...item }) => [`${item.block} ${item.key}`, item])).values()];
 
   const errors = [...document.querySelectorAll('.state--error')].map(blockOf);
   const summaryBody = document.querySelector('.card--summary .card__body');

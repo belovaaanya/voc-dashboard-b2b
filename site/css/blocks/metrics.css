@@ -276,8 +276,8 @@
 }
 
 /*
-  Кегль числа — от ширины карточки, чтобы справа помещалась дельта (68 px с зазором): до 96 px,
-  на 1440 — ≈90, на 1280 — ≈65 (роль --type-display-fit). Трекинг — в em, число ужимается
+  Кегль числа — от ширины карточки, чтобы справа помещалась дельта 18 px со «?» (запас 112 px): до 96 px,
+  на 1440 — ≈93, на 1280 — ≈71 (роль --type-display-fit). Трекинг — в em, число ужимается
   целиком. Поле — по цифрам, а не под весь диапазон: иначе дельта отходит от числа.
   Градиент — от поля значения (J-17)
 */
@@ -305,13 +305,30 @@
 }
 
 /*
-  Большая карточка (редизайн пользователя, макет 5366:8386): число 96 px Regular (`--type-display`), справа сверху от
-  него — дельта с крупной стрелкой 22 px (`delta--lg`), по верху поля числа (`.metric__pair`)
+  Большая карточка (редизайн пользователя, макет 5366:8386): число до 96 px (`--type-display-fit`, выше), справа сверху
+  от него — дельта с крупной стрелкой 22 px (`delta--lg`), по верху поля числа (`.metric__pair`). Колонка канала уже
+  сегментов не вдвое (shell.css), поэтому на 1280 число ужимается до ≈71 px, чтобы дельта со «?» оставалась справа
 */
-.metric--big .metric__value--big {
-  font: var(--type-display);
-  letter-spacing: var(--tracking-display);
-  padding-inline-end: calc(-1 * var(--tracking-display));
+
+/*
+  Пара «число → дельта» канала и сегментов «Для продакта» (правка 17.11): дельта крупнее (18 px, `--type-delta-lead`),
+  но тише числа, и отходит от него на 12 px, а не прилипает. У сегментов аналитика с мини-трендом — прежние 48 / 14 / 4:
+  тренду нужна ширина строки
+*/
+.metric--big .metric__pair,
+.metric--segment:not(.metric--with-trend) .metric__pair {
+  gap: var(--space-3);
+}
+
+.metric--big .metric__pair .delta--strong,
+.metric--segment:not(.metric--with-trend) .metric__pair .delta--strong {
+  font: var(--type-delta-lead);
+  letter-spacing: var(--tracking-delta-lead);
+}
+
+.metric--segment:not(.metric--with-trend) .metric__pair .delta__arrow {
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
 }
 
 /* ── Малая карточка (design-spec §3.2) ─────────────────────────────── */
@@ -333,6 +350,19 @@
 .metric--segment .metric__pair > .metric__value {
   flex: none;
   white-space: nowrap;
+}
+
+/*
+  Число сегмента «Для продакта» — до 64 px: между значением аналитика (48) и каналом (до 96), иерархия «канал → сегмент»
+  сохранена. Кегль — от ширины карточки (как у канала), поэтому сегмент — контейнер
+*/
+.metric--segment:not(.metric--with-trend) {
+  container-type: inline-size;
+}
+
+.metric--segment:not(.metric--with-trend) .metric__pair > .metric__value {
+  font: var(--type-value-md);
+  letter-spacing: var(--tracking-value-md);
 }
 
 /* ── Вторая строка метрик (V-10a, V-25) ────────────────────────────── */
