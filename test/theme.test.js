@@ -133,18 +133,13 @@ test('J-70 светлые тона — чистые цвета референс�
   assert.equal(value(DARK, '--color-positive-ink'), 'var(--color-positive)', 'в тёмной теме текст тона совпадает с тоном');
   const indicators = read('site/css/components/indicators.css');
   assert.match(indicators, /\[class\*='tone--'\] \{\s*--tone-ink: var\(--tone\);/, 'каждый тон объявляет свой ink — без наследования от родителя');
-  /* Исключение J-70 (решение пользователя, макет «VOC ролей»): блок сдвигает ink своим токеном — по умолчанию ink темы */
-  assert.match(indicators, /\.tone--negative \{\s*--tone: var\(--color-negative\);\s*--tone-ink: var\(--negative-ink, var\(--color-negative-ink\)\);/);
-  assert.match(indicators, /\.tone--positive \{[^}]*--tone-ink: var\(--positive-ink, var\(--color-positive-ink\)\);/);
-  const owners = readdirSync(new URL('../site/css/blocks/', import.meta.url)).map((name) => `site/css/blocks/${name}`).filter((path) => /--(positive|negative)-ink:/.test(read(path)));
-  assert.deepEqual(owners, ['site/css/blocks/digest.css'], 'светлые цвета дельт макета — только у плиток ролей');
-  assert.match(read('site/css/blocks/digest.css'), /\.role-card \.metric__pair \{\s*--positive-ink: var\(--role-delta-positive\);\s*--negative-ink: var\(--role-delta-negative\);/,
-    'только дельта VOC у числа (14 px SemiBold): при низком контрасте текст не мельче');
-  assert.match(value(DARK, '--type-text-bold'), /^var\(--weight-strong\) 14px\//, 'дельта VOC — 14 px SemiBold');
-  assert.equal(value(DARK, '--weight-strong'), '600');
-  assert.match(read('site/css/blocks/digest.css'), /\.role-card \.metric__pair > \.metric__lead \{\s*font: var\(--type-text-bold\);/, 'дельта VOC — общей ролью');
-  assert.equal(value(LIGHT_MODE, '--role-delta-positive'), '#45CE65');
-  assert.equal(value(LIGHT_MODE, '--role-delta-negative'), '#F15D8F');
+  assert.match(indicators, /\.tone--negative \{\s*--tone: var\(--color-negative\);\s*--tone-ink: var\(--color-negative-ink\);/);
+  /* Дельта VOC плитки роли — общая крупная дельта карточек (`delta--strong`, цвета макета); 14 px SemiBold в светлой теме */
+  const digest = read('site/css/blocks/digest.css');
+  assert.match(digest, /\.role-card__lead-delta > \.metric__lead \{\s*font: var\(--type-role-delta\);/);
+  assert.match(value(DARK, '--type-role-delta'), /^var\(--weight-accent\) 14px\//, 'тёмная — акцент темы (правка пользователя к 1.4.20)');
+  assert.match(value(LIGHT_MODE, '--type-role-delta'), /^var\(--weight-strong\) 14px\//, 'светлая — 14 px SemiBold: цвета макета ниже AA');
+  assert.doesNotMatch(digest, /--(positive|negative)-ink:/, 'своих цветов дельты у ролей нет — общие --color-delta-*');
   for (const path of ['site/css/components/indicators.css', 'site/css/blocks/conclusion.css']) {
     assert.doesNotMatch(read(path), /^\s*color: var\(--tone\);/m, `${path}: текст через ink`);
   }

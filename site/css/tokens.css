@@ -146,9 +146,6 @@
   --color-plan-band-mid: rgba(195, 243, 205, 0.05);
   --color-plan-band: rgba(87, 210, 112, 0.14);
   --plan-band-gradient: linear-gradient(90deg, transparent, var(--color-plan-band-mid) 30%, var(--color-plan-band) 75%);
-  /* Дельта VOC у числа плитки роли: в тёмной — текст тона, как везде */
-  --role-delta-positive: var(--color-positive-ink);
-  --role-delta-negative: var(--color-negative-ink);
 
   /* Шкала отступов: только кратное 4 (V-02) */
   --space-1: 4px;
@@ -244,6 +241,13 @@
   --type-caption-inverse: var(--weight-accent-inverse) 12px/1.4 var(--font-sans);
   /* Число горячей пилюли «Топ проблем»: в тёмной теме — акцент роли, в светлой — strong (макет 5366:8325) */
   --type-pill-hot: var(--weight-accent) 12px/1.4 var(--font-sans);
+  /*
+    Плитка «VOC ролей» (правка пользователя к 1.4.20): тёмная тема на шаг тоньше светлой — VOC 72 px Light, дельта VOC
+    акцентом темы, название проблемы текстом; светлая — по макету (Regular, SemiBold, Medium)
+  */
+  --type-role-value: 300 72px/1 var(--font-numbers);
+  --type-role-delta: var(--weight-accent) 14px/1.4 var(--font-sans);
+  --type-role-problem: var(--weight-text) 12px/1.4 var(--font-sans);
 
   /*
     Трекинг — у каждой роли свой, в em, по кеглю (docs/visual-style.md, «Трекинг»): чем крупнее, тем плотнее,
@@ -275,6 +279,9 @@
   --tracking-caption-inverse: 0.02em;
   --tracking-quote: 0.02em;
   --tracking-pill-hot: 0.02em;
+  --tracking-role-value: -0.069em;
+  --tracking-role-delta: 0.005em;
+  --tracking-role-problem: 0.02em;
   --tracking-axis: 0.03em;
   /* Подпись только из цифр и дат в тесном месте (концы линии сегмента) — без разрядки: у цифр свой шаг */
   --tracking-numeric: 0em;
@@ -665,6 +672,9 @@
   /* Горячая пилюля шага «Топ проблем» — только в светлой теме, по её макету */
   --pill-hot-on: 1;
   --type-pill-hot: var(--weight-strong) 12px/1.4 var(--font-sans);
+  --type-role-value: 400 72px/1 var(--font-numbers);
+  --type-role-delta: var(--weight-strong) 14px/1.4 var(--font-sans);
+  --type-role-problem: var(--weight-accent) 12px/1.4 var(--font-sans);
 
   --workspace-fill: rgba(245, 246, 249, 0.97);
   --workspace-solid: #F3F4F6;
@@ -810,10 +820,4 @@
   --color-delta-negative: #F15D8F;
   --chart-grid: rgba(22, 23, 26, 0.08);
   --chart-line-neutral: #A9ADB6;
-  /*
-    Дельта VOC у числа плитки роли — цвета макета, решение пользователя (исключение J-70: контраст 2,0 и 3,1 на белом);
-    только для текста 14 px SemiBold (--type-text-bold). Дельты таблицы проблем (12 px) — ink темы
-  */
-  --role-delta-positive: #45CE65;
-  --role-delta-negative: #F15D8F;
 }
