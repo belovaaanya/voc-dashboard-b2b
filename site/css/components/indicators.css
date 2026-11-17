@@ -142,7 +142,7 @@
 }
 
 /*
-  Дельта VOC карточек метрик (редизайн пользователя): цвета макета — в светлой теме светлее ink (`--color-delta-*`), поэтому
+  Дельта VOC карточек метрик (редизайн пользователя): зелёный макета — в светлой теме светлее ink (`--color-delta-positive`; красный — общий ink, #F15D8F), поэтому
   текст не меньше 14 px SemiBold — решение пользователя, исключение из AA описано в test/theme.test.js. Роль
   `--type-delta-strong`: в светлой SemiBold, в тёмной (цвета — тона темы, AA проходит) — акцент темы, тоньше (правка 17.11)
 */
@@ -153,10 +153,6 @@
 
 .delta--strong.tone--positive {
   --tone-ink: var(--color-delta-positive);
-}
-
-.delta--strong.tone--negative {
-  --tone-ink: var(--color-delta-negative);
 }
 
 .delta--lg .delta__arrow {
