@@ -33,7 +33,7 @@ test('J-26 header hides direction and domain while preserving both data dimensio
   assert.ok(host.textContent.includes('Все опер. системы'));
 });
 
-test('J-21 переключатель «С кэшбеком» — в конце строки фильтров (в кнопке настроек его не находили): включён по умолчанию, держит фокус', () => {
+test('J-21 переключатель «С кэшбеком» — отдельным элементом сразу после пилюли фильтров (редизайн): включён по умолчанию, держит фокус', () => {
   const changes = [];
   const { host, context } = render({ onCashbackChange: (checked) => changes.push(checked) });
   const cashback = () => host.querySelectorAll('.filters__switch-input').find((node) => node.dataset.action === 'cashback');
@@ -45,8 +45,10 @@ test('J-21 переключатель «С кэшбеком» — в конце 
   assert.equal(checkbox.parentElement.textContent, 'С кэшбеком');
   assert.ok(checkbox.parentElement.querySelector('.filters__switch-track'), 'дорожка переключателя рядом с подписью');
   const filters = host.querySelectorAll('.filters').find((node) => node.getAttribute('aria-label') === 'Фильтры среза');
-  assert.ok(filters.contains(checkbox), 'переключатель — в строке фильтров среза');
-  assert.equal([...filters.children].at(-1), checkbox.parentElement, 'переключатель — в конце строки фильтров');
+  assert.ok(!filters.contains(checkbox), 'переключатель — не в пилюле фильтров');
+  const row = [...filters.parentElement.children];
+  assert.equal(row[row.indexOf(filters) + 1], checkbox.parentElement, 'переключатель — сразу после пилюли фильтров');
+  assert.ok(!([...filters.children].at(-1).getAttribute('class') ?? '').includes('filters__divider'), 'точки-разделителя перед ним нет');
   assert.equal(host.querySelector('[data-action="settings"]'), null, 'кнопки настроек больше нет: в ней ничего не осталось');
   checkbox.focus();
   checkbox.checked = false;

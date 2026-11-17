@@ -95,3 +95,11 @@ test('SUM-7 вертикаль: подпись и причина — групп�
   assert.match(CSS, /\.summary-cause__name:not\(:has\(\+ \.summary-cause__detail\)\)\s*\{\s*margin-block-end:\s*auto/, 'без второй строки — по центру всей высоты');
   assert.match(CSS, /\.summary-cause__name\s*\{[^}]*-webkit-line-clamp:\s*2/, 'причина — не длиннее двух строк');
 });
+
+test('редизайн: обводка «Главного вывода» 1 px — цветом свечения от нижнего края, гаснет к верху', () => {
+  const rule = CSS.match(/\.card--summary\[data-conclusion-tone\]:not\(:has\(\.state\)\)::after\s*\{([^}]*)\}/);
+  assert.ok(rule, 'кольцо рамки — свой слой');
+  assert.match(rule[1], /padding:\s*var\(--card-border-width, var\(--hairline\)\)/, 'толщиной рамки карточки');
+  assert.match(rule[1], /radial-gradient\(var\(--summary-glow-shape\), var\(--summary-core\)/, 'тот же градиент, что у свечения');
+  assert.match(rule[1], /mask:\s*linear-gradient\(currentColor 0 0\) content-box exclude/, 'только кольцо, середина не закрашена');
+});
