@@ -799,6 +799,59 @@
   background: var(--tone-pill), linear-gradient(color-mix(in srgb, var(--tone) var(--pill-fill, 0%), transparent), color-mix(in srgb, var(--tone) var(--pill-fill, 0%), transparent));
 }
 
+/*
+  Горячая пилюля (макет 5366:8325, ступени — токены --pill-hot-*): у всех ступеней рамка тона прежняя, к краю — 9 %
+  тона. Тема включает вид --pill-hot-on: в тёмной (0) горячий слой прозрачен, а край и заливка обычной пилюли —
+  базовые; в светлой (1) — наоборот. Ступени 1–4 — число белым и полужирным, 5 — как у обычной пилюли
+*/
+.problem-step-pill.problem-step-pill--hot {
+  --pill-edge: calc(var(--pill-edge-base) * (1 - var(--pill-hot-on)));
+  --pill-fill: calc(var(--pill-fill-base) * (1 - var(--pill-hot-on)));
+  --hot-edge: color-mix(in srgb, var(--tone) calc(var(--pill-hot-edge) * var(--pill-hot-on)), transparent);
+  --hot-under: var(--tone-pill), linear-gradient(color-mix(in srgb, var(--tone) var(--pill-fill), transparent), color-mix(in srgb, var(--tone) var(--pill-fill), transparent));
+}
+
+.problem-step-pill.problem-step-pill--hot-1,
+.problem-step-pill.problem-step-pill--hot-2,
+.problem-step-pill.problem-step-pill--hot-3,
+.problem-step-pill.problem-step-pill--hot-4 {
+  color: color-mix(in srgb, var(--color-on-accent) calc(var(--pill-hot-on) * 100%), var(--color-text-strong));
+  font: var(--type-pill-hot);
+  letter-spacing: var(--tracking-pill-hot);
+}
+
+.problem-step-pill.problem-step-pill--hot-1 { --hot-center: var(--pill-hot-center-1); }
+.problem-step-pill.problem-step-pill--hot-2 { --hot-center: var(--pill-hot-center-2); }
+.problem-step-pill.problem-step-pill--hot-3 { --hot-center: var(--pill-hot-center-3); }
+
+/* Ступени 1–3: тон в центре 100 / 80 / 50 % к 9 % у края */
+.problem-step-pill.problem-step-pill--hot-1.heatmap-cell--bad,
+.problem-step-pill.problem-step-pill--hot-2.heatmap-cell--bad,
+.problem-step-pill.problem-step-pill--hot-3.heatmap-cell--bad {
+  background:
+    radial-gradient(ellipse var(--pill-hot-rx) var(--pill-hot-ry) at 50% 50%,
+      color-mix(in srgb, var(--tone) calc(var(--hot-center) * var(--pill-hot-on)), transparent), var(--hot-edge)),
+    var(--hot-under);
+}
+
+/* Ступень 4: светлое ядро, на середине — ядро пополам с тоном 55 %, к краю — 9 % тона */
+.problem-step-pill.problem-step-pill--hot-4.heatmap-cell--bad {
+  background:
+    radial-gradient(ellipse var(--pill-hot-soft-rx) var(--pill-hot-soft-ry) at 50% 50%,
+      color-mix(in srgb, var(--pill-hot-core) calc(var(--pill-hot-center-1) * var(--pill-hot-on)), transparent),
+      color-mix(in srgb, color-mix(in srgb, var(--pill-hot-core), var(--tone)) calc(var(--pill-hot-mid) * var(--pill-hot-on)), transparent) var(--pill-hot-mid-stop),
+      var(--hot-edge)),
+    var(--hot-under);
+}
+
+/* Ступень 5 — мягкая: светлое ядро 60 % к 9 % тона, число как у обычной пилюли */
+.problem-step-pill.problem-step-pill--hot-5.heatmap-cell--bad {
+  background:
+    radial-gradient(ellipse var(--pill-hot-soft-rx) var(--pill-hot-soft-ry) at 50% 50%,
+      color-mix(in srgb, var(--pill-hot-core) calc(var(--pill-hot-soft-core) * var(--pill-hot-on)), transparent), var(--hot-edge)),
+    var(--hot-under);
+}
+
 /* Шаг доли и урона — значение крупно, число жалоб строкой ниже, тише */
 .problem-table__step--with-count .problem-table__step-main,
 .problem-table__step--with-count .problem-table__step-sub {

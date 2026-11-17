@@ -23,6 +23,7 @@ import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
 import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
 import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_HINTS, INTENSITY_LABELS, emotionsNoteFor, heatZones, inHeatZone, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
+import { hotStep } from '../core/heat-scale.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -384,6 +385,11 @@ const HEAT_FLOOR = 0.1;
 const EDGE_FLOOR = 0.25;
 const FILL_MAX = 0.42;
 const FILL_GAMMA = 1.8;
+/*
+  Горячая пилюля (макет «Топ проблем», светлая тема): верхняя треть шкалы — пять ступеней вида, от мягкой (5) у порога
+  к самой яркой (1); порог и ступени — общие с картой антидрайверов (core/heat-scale.js). Включает вид тема
+  (--pill-hot-on), в тёмной — прежний. Только у жалоб: светлое ядро ступеней — оттенок тона негатива
+*/
 
 function bucketCell(bucket, positive, gap, heatLevelOf, metric) {
   const value = stepValue(bucket, positive, gap, metric);
@@ -395,8 +401,18 @@ function bucketCell(bucket, positive, gap, heatLevelOf, metric) {
   const strength = level === null ? null : HEAT_FLOOR + (1 - HEAT_FLOOR) * level;
   const pill = heatCell({ tone: level === null ? null : (positive ? 'good' : 'bad'), strength, className: 'problem-step-pill' });
   if (level !== null) {
-    pill.style.setProperty('--pill-edge', `${Math.round((EDGE_FLOOR + (1 - EDGE_FLOOR) * level) * 100)}%`);
-    pill.style.setProperty('--pill-fill', `${Math.round(FILL_MAX * level ** FILL_GAMMA * 100)}%`);
+    const edge = `${Math.round((EDGE_FLOOR + (1 - EDGE_FLOOR) * level) * 100)}%`;
+    const fill = `${Math.round(FILL_MAX * level ** FILL_GAMMA * 100)}%`;
+    const hot = positive ? null : hotStep(level);
+    if (hot) {
+      /* Край и заливка обычной пилюли гаснут, где тема включает горячий вид: значения — как базовые */
+      pill.classList.add('problem-step-pill--hot', `problem-step-pill--hot-${hot}`);
+      pill.style.setProperty('--pill-edge-base', edge);
+      pill.style.setProperty('--pill-fill-base', fill);
+    } else {
+      pill.style.setProperty('--pill-edge', edge);
+      pill.style.setProperty('--pill-fill', fill);
+    }
   }
   const shown = element('span', 'problem-table__step-main');
   if (main === null) shown.append(emptyValue());
