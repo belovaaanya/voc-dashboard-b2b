@@ -54,7 +54,8 @@ test('J-69 контраст светлой темы (D-28): текст и тон
     assert.ok(level('--color-text-secondary') >= 7, 'обычный текст');
     assert.ok(level('--color-text-tertiary') >= 4.5, 'второстепенный текст светлой темы проходит AA');
     /* J-70: текст тона — ink; чистые тона референса идут в заливки и свечение, текстом не бывают */
-    for (const tone of ['--color-positive-ink', '--color-negative-ink', '--color-neutral', '--color-orange', '--color-yellow', '--color-purple']) {
+    /* --color-negative-ink — исключение, решение пользователя 17.11 (тест ниже); остальной текст тона — AA */
+    for (const tone of ['--color-positive-ink', '--color-neutral', '--color-orange', '--color-yellow', '--color-purple']) {
       assert.ok(level(tone) >= 4.5, `${tone} на ${background}`);
     }
   }
@@ -180,7 +181,8 @@ test('J-69 ревью: текст тона и второстепенный пр�
   const sunken = rgb(value(LIGHT_MODE, '--color-surface-sunken'));
   const tint = percent(value(DARK, '--tone-tint'));
   const glow = percent(value(LIGHT_MODE, '--tone-glow'));
-  for (const [tone, ink] of [['--color-negative', '--color-negative-ink'], ['--color-positive', '--color-positive-ink'], ['--color-orange', '--color-orange']]) {
+  /* Красный текст — исключение, решение пользователя 17.11 (тест ниже) */
+  for (const [tone, ink] of [['--color-positive', '--color-positive-ink'], ['--color-orange', '--color-orange']]) {
     const fill = rgb(value(LIGHT_MODE, tone));
     const text = rgb(value(LIGHT_MODE, ink));
     assert.ok(ratio(text, sunken) >= 4.5, `${ink} на выбранной карточке`);
@@ -221,4 +223,17 @@ test('редизайн: дельта карточек — цвета макет�
   assert.match(indicators, /\.delta--strong \{\s*font: var\(--type-delta-strong\);/, 'цвета макета — только вместе с ролью дельты');
   assert.equal(value(LIGHT_MODE, '--type-delta-strong'), 'var(--weight-strong) 14px/1.4 var(--font-sans)', 'в светлой — 14 px SemiBold');
   assert.equal(value(DARK, '--type-delta-strong'), 'var(--weight-accent) 14px/1.4 var(--font-sans)', 'в тёмной — акцент темы (правка 17.11)');
+});
+
+/*
+  Решение пользователя 17.11: красный текст тона в светлой теме — #F15D8F везде (дельты, теги, подписи), как дельта
+  карточек макета. На белом 3,1 : 1 — ниже AA для 12 px, принято осознанно. Исключение только для красного: остальной
+  текст тона проходит AA (тесты выше). Тёмная тема не меняется
+*/
+test('решение пользователя 17.11: красный текст тона светлой темы — #F15D8F (исключение из AA)', () => {
+  assert.equal(value(LIGHT_MODE, '--color-negative-ink'), '#F15D8F');
+  assert.equal(value(LIGHT_MODE, '--color-negative'), '#FF2468', 'насыщенный красный заливок и акцентов прежний');
+  assert.equal(value(DARK, '--color-negative-ink'), 'var(--color-negative)', 'тёмная тема не меняется');
+  const onWhite = ratio(rgb(value(LIGHT_MODE, '--color-negative-ink')), [255, 255, 255]);
+  assert.ok(onWhite >= 3 && onWhite < 4.5, `исключение настоящее и не хуже 3 : 1 на белом: ${onWhite.toFixed(2)}`);
 });
