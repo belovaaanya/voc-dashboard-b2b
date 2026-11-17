@@ -652,18 +652,18 @@ test('главная: ДКО — по жалобам (урона не видно
   }
 });
 
-test('шаг динамики — цветом только урон: частотность и доля — нейтральные пилюли, урон — тон по силе', () => {
+test('шаг динамики — цветом только урон: частотность и доля — просто числа без пилюли, урон — тон по силе', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const pills = () => block.element.querySelectorAll('.problem-step-pill');
   const toned = (pill) => pill.classList.contains('heatmap-cell--bad') || pill.classList.contains('heatmap-cell--good');
-  assert.ok(pills().length > 0 && pills().every((pill) => pill.classList.contains('heatmap-cell')), 'общая ячейка тепловой карты');
-  assert.ok(pills().every((pill) => !toned(pill) && !pill.style.getPropertyValue('--heat-strength') && !pill.classList.contains('problem-step-pill--hot')),
-    'частотность — без тона, свечения и горячих ступеней');
+  assert.equal(pills().length, 0, 'частотность — без пилюли, фона и рамки');
+  assert.ok(block.element.querySelectorAll('.problem-table__step-main').length > 0, 'число шага — на месте');
   const tab = (label) => block.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
   try {
     tab('Урон').dispatch('click');
     const damage = pills().filter(toned);
+    assert.ok(pills().every((pill) => pill.classList.contains('heatmap-cell')), 'урон — общая ячейка тепловой карты');
     assert.ok(damage.length > 0 && damage.every((pill) => /^\d+%$/.test(pill.style.getPropertyValue('--heat-strength'))), 'урон — тон по силе, процентом');
     const empty = pills().filter((pill) => !toned(pill));
     assert.ok(empty.every((pill) => /^—/.test(readableText(pill))), 'пустой шаг урона — прочерк без тона');

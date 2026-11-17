@@ -133,18 +133,13 @@ test('J-70 светлые тона — чистые цвета референс�
   assert.equal(value(DARK, '--color-positive-ink'), 'var(--color-positive)', 'в тёмной теме текст тона совпадает с тоном');
   const indicators = read('site/css/components/indicators.css');
   assert.match(indicators, /\[class\*='tone--'\] \{\s*--tone-ink: var\(--tone\);/, 'каждый тон объявляет свой ink — без наследования от родителя');
-  /* Исключение J-70 (решение пользователя, макет «VOC ролей»): блок сдвигает ink своим токеном — по умолчанию ink темы */
-  assert.match(indicators, /\.tone--negative \{\s*--tone: var\(--color-negative\);\s*--tone-ink: var\(--negative-ink, var\(--color-negative-ink\)\);/);
-  assert.match(indicators, /\.tone--positive \{[^}]*--tone-ink: var\(--positive-ink, var\(--color-positive-ink\)\);/);
-  const owners = readdirSync(new URL('../site/css/blocks/', import.meta.url)).map((name) => `site/css/blocks/${name}`).filter((path) => /--(positive|negative)-ink:/.test(read(path)));
-  assert.deepEqual(owners, ['site/css/blocks/digest.css'], 'светлые цвета дельт макета — только у плиток ролей');
-  assert.match(read('site/css/blocks/digest.css'), /\.role-card \.metric__pair \{\s*--positive-ink: var\(--role-delta-positive\);\s*--negative-ink: var\(--role-delta-negative\);/,
-    'только дельта VOC у числа (14 px SemiBold): при низком контрасте текст не мельче');
-  assert.match(value(DARK, '--type-text-bold'), /^var\(--weight-strong\) 14px\//, 'дельта VOC — 14 px SemiBold');
-  assert.equal(value(DARK, '--weight-strong'), '600');
-  assert.match(read('site/css/blocks/digest.css'), /\.role-card \.metric__pair > \.metric__lead \{\s*font: var\(--type-delta-strong\);/, 'дельта VOC — общей ролью дельты (в тёмной — акцент, правка 17.11)');
-  assert.equal(value(LIGHT_MODE, '--role-delta-positive'), '#45CE65');
-  assert.equal(value(LIGHT_MODE, '--role-delta-negative'), '#F15D8F');
+  assert.match(indicators, /\.tone--negative \{\s*--tone: var\(--color-negative\);\s*--tone-ink: var\(--color-negative-ink\);/);
+  /* Дельта VOC плитки роли — общая крупная дельта карточек (`delta--strong`, `--type-delta-strong`, цвета макета) */
+  const digest = read('site/css/blocks/digest.css');
+  assert.doesNotMatch(digest, /--(positive|negative)-ink:/, 'своих цветов дельты у ролей нет — общие --color-delta-*');
+  assert.doesNotMatch(digest, /\.metric__lead \{\s*font:/, 'своего начертания дельты у ролей нет — общая --type-delta-strong');
+  assert.match(value(DARK, '--type-delta-strong'), /^var\(--weight-accent\) 14px\//, 'тёмная — акцент темы (правка 17.11)');
+  assert.match(value(LIGHT_MODE, '--type-delta-strong'), /^var\(--weight-strong\) 14px\//, 'светлая — 14 px SemiBold: цвета макета ниже AA');
   for (const path of ['site/css/components/indicators.css', 'site/css/blocks/conclusion.css']) {
     assert.doesNotMatch(read(path), /^\s*color: var\(--tone\);/m, `${path}: текст через ink`);
   }
@@ -209,21 +204,18 @@ test('J-69 ревью: ореол подписи — цвет поверхнос
   ink, поэтому ниже AA для мелкого текста. Компенсация — текст не меньше 14 px SemiBold. Исключение только для этих двух
   элементов: остальной текст тона — ink (тесты выше)
 */
-test('редизайн: дельта карточек — цвета макета от 14 px SemiBold, белый на плашке бейджа — не ниже 3 : 1 при 12 px SemiBold (исключение из AA)', () => {
+test('редизайн: дельта карточек — цвета макета от 14 px (SemiBold в светлой), плашка бейджа — по макету (исключение из AA)', () => {
   assert.equal(value(LIGHT_MODE, '--color-delta-positive'), '#45CE65');
   assert.equal(value(LIGHT_MODE, '--color-delta-negative'), '#F15D8F');
   assert.equal(value(LIGHT_MODE, '--badge-heat-ink'), '#FFFFFF');
   assert.ok(Number(value(DARK, '--weight-strong')) >= 600, 'SemiBold — общий --weight-strong');
-  assert.match(value(DARK, '--type-text-bold'), /^var\(--weight-strong\) 14px/, 'дельта — общая роль 14 px SemiBold');
   assert.match(value(DARK, '--type-caption-bold'), /^var\(--weight-strong\) 12px/, 'бейдж плана — 12 px SemiBold');
-  /* Белый на плашке: тон под буквами — по худшему случаю «Сильно ниже» (свечение сжато: rx 78 %, ry 105 %; углы текста ≈36 × 8 px
-     в пилюле 104 × 24 — 0,54 радиуса). Между серединой и краем градиент линейный */
-  const stop = (name) => parseFloat(value(LIGHT_MODE, name)) / 100;
-  const [mid, edge] = [stop('--badge-heat-mid'), stop('--badge-heat-edge')];
-  const reach = Math.hypot(36 / (1.04 * 78), 8 / (0.24 * 105));
-  const alpha = reach <= 0.5 ? mid : mid - (mid - edge) * ((reach - 0.5) / 0.5);
-  const plate = mix(rgb(value(LIGHT_MODE, '--color-negative')), [255, 255, 255], alpha);
-  assert.ok(ratio([255, 255, 255], plate) >= 3, `белый на плашке под буквами: ${ratio([255, 255, 255], plate).toFixed(2)} : 1`);
+  /*
+    Плашка бейджа — по макету, решение пользователя «вид — по макету»: 80 % тона в центре — белый 3,1 : 1; к краю букв
+    (≈0,52 радиуса эллипса 73 × 152 %) тон ≈43 % — ≈1,9 : 1. Центр держит 3 : 1, края букв — нет: исключение принято
+  */
+  const plate = (share) => mix(rgb(value(LIGHT_MODE, '--color-negative')), [255, 255, 255], share);
+  assert.ok(ratio([255, 255, 255], plate(parseFloat(value(LIGHT_MODE, '--badge-heat-center')) / 100)) >= 3, 'центр плашки — не ниже 3 : 1');
   assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-delta-positive')), [255, 255, 255]) < 4.5, 'исключение настоящее: зелёный макета ниже AA');
   const indicators = read('site/css/components/indicators.css');
   assert.match(indicators, /\.delta--strong \{\s*font: var\(--type-delta-strong\);/, 'цвета макета — только вместе с ролью дельты');

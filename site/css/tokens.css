@@ -149,9 +149,6 @@
   --color-plan-band-mid: rgba(195, 243, 205, 0.05);
   --color-plan-band: rgba(87, 210, 112, 0.14);
   --plan-band-gradient: linear-gradient(90deg, transparent, var(--color-plan-band-mid) 30%, var(--color-plan-band) 75%);
-  /* Дельта VOC у числа плитки роли: в тёмной — текст тона, как везде */
-  --role-delta-positive: var(--color-positive-ink);
-  --role-delta-negative: var(--color-negative-ink);
 
   /* Шкала отступов: только кратное 4 (V-02) */
   --space-1: 4px;
@@ -257,6 +254,11 @@
   --type-caption-inverse: var(--weight-accent-inverse) 12px/1.4 var(--font-sans);
   /* Число горячей пилюли «Топ проблем»: в тёмной теме — акцент роли, в светлой — strong (макет 5366:8325) */
   --type-pill-hot: var(--weight-accent) 12px/1.4 var(--font-sans);
+  /*
+    Название проблемы в таблице плитки «VOC ролей»: в тёмной — текст (правка пользователя к 1.4.20: акцент читался
+    жирно), в светлой — акцент, Medium макета; светлую пользователь просил не трогать
+  */
+  --type-role-problem: var(--weight-text) 12px/1.4 var(--font-sans);
 
   /*
     Трекинг — у каждой роли свой, в em, по кеглю (docs/visual-style.md, «Трекинг»): чем крупнее, тем плотнее,
@@ -289,6 +291,7 @@
   --tracking-caption-inverse: 0.02em;
   --tracking-quote: 0.02em;
   --tracking-pill-hot: 0.02em;
+  --tracking-role-problem: 0.02em;
   --tracking-axis: 0.03em;
   /* Подпись только из цифр и дат в тесном месте (концы линии сегмента) — без разрядки: у цифр свой шаг */
   --tracking-numeric: 0em;
@@ -445,6 +448,11 @@
   --badge-heat-mid: 20%;
   /* Без своего цвета текста бейджа отклонения (`--badge-heat-ink` не задан) — цвет тона */
   --badge-heat-ink: initial;
+  /* Форма свечения бейджа: в тёмной — по силе отклонения (`--pill-rx/ry`), в светлой — фиксированная из макета */
+  --badge-heat-rx: 62%;
+  --badge-heat-ry: 104%;
+  /* Центр свечения бейджа отклонения — ниже середины (макет 5362:3962: 52 / 15,4 в пилюле 104 × 24) */
+  --badge-heat-at: 50% 64%;
   /* Дельта VOC карточек метрик (редизайн): 14 px SemiBold; цвет — тон (в тёмной совпадает с макетом) */
   --color-delta-positive: var(--color-positive);
   --color-delta-negative: var(--color-negative);
@@ -454,15 +462,8 @@
   --heat-zone-tone-2: 67%;
   --heat-zone-tone-3: 100%;
   --heat-zone-muted-opacity: 0.45;
-  /*
-    J-348: плитки-сводки над «Топ проблем» — нейтральный приглушённый тон столбиков и воронки; в кольце эмоций негатив —
-    приглушённым тоном негатива, нейтрально и позитив — оттенками поверхности
-  */
+  /* J-348: плитки-сводки над «Топ проблем» — нейтральный приглушённый тон столбиков и воронки (кольцо эмоций — токены --plan-days-*) */
   --tile-fill: var(--color-border-strong);
-  --tile-tone-negative-share: 55%;
-  --tile-tone-negative: color-mix(in srgb, var(--color-negative) var(--tile-tone-negative-share), var(--color-border-strong));
-  --tile-tone-neutral: var(--color-border-strong);
-  --tile-tone-positive: var(--color-text-tertiary);
   /*
     Горячая пилюля шага «Топ проблем» — ступени, поправленные в макете светлой темы (5366:8325) руками, по силе:
     5 — мягкая: светлое ядро 60 %, тёмное число; 4 — светлое ядро, середина ядро+тон 55 %, белое число; 3–1 — тон в
@@ -557,8 +558,8 @@
   --filter-dot-size: 2px;
   --status-dot-size: 10px;
   --status-dot-size-sm: 6px;
-  /* Точка мини-тренда карточек метрик (редизайн пользователя: 3 × 3 px) — общий размер точки графиков `--chart-dot` (#233);
-     до его слияния — те же 3 px запасным значением */
+  /* Точка мини-тренда карточек метрик — 3 px, как на всех графиках (`--chart-dot`, решение пользователя); 6 px
+     (`--chart-dot-active`) — только у наведённой или выбранной точки */
   --sparkline-dot-sm: var(--chart-dot, 3px);
   --legend-marker-size: 20px;
   --sparkline-width: 91px;
@@ -687,6 +688,7 @@
   /* Горячая пилюля шага «Топ проблем» — только в светлой теме, по её макету */
   --pill-hot-on: 1;
   --type-pill-hot: var(--weight-strong) 12px/1.4 var(--font-sans);
+  --type-role-problem: var(--weight-accent) 12px/1.4 var(--font-sans);
 
   --workspace-fill: rgba(245, 246, 249, 0.97);
   --workspace-solid: #F3F4F6;
@@ -815,11 +817,17 @@
   --label-halo-color: var(--color-surface);
   /* Край бейджа тона тише: текст тона на нём проходит AA (V-40) */
   --tone-glow: 18%;
-  /* Бейдж отклонения (макет 5366:8470): розовая плашка с белым SemiBold 12 px. Плотнее макета (80 → 44 → 9 %): под буквами
-     тон не реже 78 % — белый текст не ниже 3 : 1 и при сильном отклонении, когда свечение сжато (test/theme.test.js) */
-  --badge-heat-center: 90%;
-  --badge-heat-mid: 85%;
+  /*
+    Бейдж отклонения (макет 5366:8470, решение пользователя — вид по макету): мягкая плашка — 80 % тона в центре, к краю
+    9 %, эллипс 73 × 152 % пилюли, рамка 0,5 px 40 % тона, белый SemiBold 12 px. Контраст белого: в центре 3,1 : 1,
+    у краёв букв ≈1,9 : 1 — ниже 3 : 1, принято пользователем (test/theme.test.js)
+  */
+  --badge-heat-center: 80%;
+  --badge-heat-mid: 44%;
   --badge-heat-edge: 9%;
+  --badge-heat-rx: 73%;
+  --badge-heat-ry: 152%;
+  --badge-heat-at: 50% 50%;
   --badge-heat-ink: #FFFFFF;
   /* «Главный вывод» (макет 5366:8610): центр у нижней кромки, 76 × 83 %; непрозрачные стопы светлеют к белому */
   --summary-glow-shape: ellipse 76% 83% at 50% 100%;
@@ -834,10 +842,4 @@
   --color-delta-negative: #F15D8F;
   --chart-grid: rgba(22, 23, 26, 0.08);
   --chart-line-neutral: #A9ADB6;
-  /*
-    Дельта VOC у числа плитки роли — цвета макета, решение пользователя (исключение J-70: контраст 2,0 и 3,1 на белом);
-    только для текста 14 px SemiBold (--type-text-bold). Дельты таблицы проблем (12 px) — ink темы
-  */
-  --role-delta-positive: #45CE65;
-  --role-delta-negative: #F15D8F;
 }
