@@ -149,11 +149,11 @@ test('D-52 шаг sparkline — самый мелкий, при котором �
   for (const [from, to, scale] of cases) assert.equal(sparklineScale({ from, to }), scale, `${from}–${to}`);
 });
 
-test('D-52 тренд топа проблем — не мельче месяца; J-13 heatmap имеет ручной масштаб', () => {
+test('D-52 тренд топа проблем — не мельче месяца; J-13 heatmap берёт шаг группы', () => {
   const antidrivers = read('site/js/blocks/antidrivers.js');
-  /* J-?: в группе аналитики шаг общий (context.step), без группы — свой ручной масштаб */
-  assert.match(antidrivers, /const scale = context\.step \? fitStep\([^\n]*: heatmapScale\(context\.period, viewContext\.period\)/);
-  assert.match(antidrivers, /recommendedScale\(viewPeriod\)/);
+  /* Шаг карты — общий шаг группы аналитики (context.step), «Кварталы» не заменяются; без группы — автоматический */
+  assert.match(antidrivers, /const scale = context\.step \?\? groupStep\(null, viewContext\.period, context\.analyst\)/);
+  assert.doesNotMatch(antidrivers, /scaleTabs|fitStep/);
   assert.match(antidrivers, /buildHeatmap\([^\n]*\bscale\b/);
   /* J-128: ДКО переехал в «Топ проблем» — своей карты у антидрайверов нет */
   assert.doesNotMatch(antidrivers, /buildCategoryHeatmap/);
