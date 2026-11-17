@@ -11,7 +11,7 @@ const MAIN = read('site/js/main.js');
 const HTML = read('site/index.html');
 const CSS = read('site/css/blocks/verbatim.css');
 
-const D17_COLUMNS = ['Дата', 'Оценка', 'Комментарий', 'Экспертиза УИУКО', 'Сегмент', 'Роль', 'Дирекция', 'Продукт', 'Триггер',
+const D17_COLUMNS = ['Дата', 'Оценка', 'Комментарий', 'Экспертиза УИУКО', 'Сегмент', 'Роль', 'U-pin', 'X-pin', 'Дирекция', 'Продукт', 'Триггер',
   'ДКО: группа негатива', 'ДКО: категория негатива', 'ОС', 'Версия приложения',
   'ФО', 'Тип проблемы', 'Проблема', 'Эмоция', 'Накал', 'Признаки'];
 
@@ -90,11 +90,11 @@ test('J-26 дирекция скрыта; остальные пустые кол
   const row = { channel: 'АБМ', segment: null, triggers: [], cps: [], domain: null, role: null, categoryGroup: null, category: null, os: null, appVersion: null, rating: 5 };
   const labels = (rows, channel) => visibleColumns(rows, channel).map(({ label }) => label);
   const abm = D17_COLUMNS.filter((label) => label !== 'Дирекция');
-  assert.equal(abm.length, 18);
+  assert.equal(abm.length, 20);
   assert.deepEqual(labels([row], 'АБМ'), abm);
   assert.deepEqual(labels([], 'АБМ'), abm);
   const nib = abm.filter((label) => label !== 'Версия приложения');
-  assert.equal(nib.length, 17);
+  assert.equal(nib.length, 19);
   assert.deepEqual(labels([], 'НИБ'), nib);
   assert.deepEqual(labels([{ ...row, channel: 'НИБ', os: 'iOS', appVersion: '5.12.0' }], 'НИБ'), nib);
   assert.deepEqual(labels([row]), abm, 'legacy-вызов определяет канал по строке');
@@ -122,12 +122,12 @@ test('E-12 категория негатива в строке детализа�
     category: 'Выписки', os: null, appVersion: null, rating: 5, comment: 'Удобно', expertise: null,
   };
   const cells = tableRow(item, (key, code) => code).children;
-  /* Порядок: дата, оценка, комментарий, экспертиза, сегмент, роль, КП, продукт, триггер, группа, категория, ОС, версия, ФО, тип, проблема */
-  assert.deepEqual([...cells[10].children].map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
-  assert.equal(cells[6].textContent, '—', 'пустой КП — прочерк, а не пустая ячейка');
-  assert.equal(cells[7].textContent, '—', 'пустой продукт — явный прочерк');
+  /* Порядок: дата, оценка, комментарий, экспертиза, сегмент, роль, U-pin, X-pin, КП, продукт, триггер, группа, категория, ОС, версия, ФО, тип, проблема */
+  assert.deepEqual([...cells[12].children].map((node) => [node.attributes.class, node.textContent]), [['tag tone--neutral', 'Выписки']]);
+  assert.equal(cells[8].textContent, '—', 'пустой КП — прочерк, а не пустая ячейка');
+  assert.equal(cells[9].textContent, '—', 'пустой продукт — явный прочерк');
   assert.equal(cells[3].textContent, '—');
-  assert.equal(cells[15].textContent, '—');
+  assert.equal(cells[17].textContent, '—');
 });
 
 test('J-21 экспертиза — в одну строку, переносы — в подсказке; комментарий сохраняет буквальные escape-последовательности', () => {
@@ -138,12 +138,12 @@ test('J-21 экспертиза — в одну строку, переносы �
     domain: 'ФО1 · ФО2', problemType: 'Тип1 · Тип2', problem: 'Проблема1 · Проблема2',
   };
   const cells = tableRow(item, (key, code) => code).children;
-  assert.equal(cells[7].textContent, 'П1 · П2');
+  assert.equal(cells[9].textContent, 'П1 · П2');
   assert.equal(cells[2].textContent, item.comment, 'комментарий — третьим, сразу за датой и оценкой');
   assert.equal(cells[3].textContent, item.expertise, 'экспертиза — сразу за комментарием');
-  assert.equal(cells[13].textContent, item.domain);
-  assert.equal(cells[14].textContent, item.problemType);
-  assert.equal(cells[15].textContent, item.problem);
+  assert.equal(cells[15].textContent, item.domain);
+  assert.equal(cells[16].textContent, item.problemType);
+  assert.equal(cells[17].textContent, item.problem);
   /* Экспертиза — в одну строку, разбор с переносами целиком — в подсказке; переносится только комментарий */
   assert.equal(cells[3].title, item.expertise, 'переносы экспертизы — в подсказке');
   assert.match(CSS, /\.verbatim-table__text--expertise\s*\{[^}]*white-space:\s*nowrap/s);

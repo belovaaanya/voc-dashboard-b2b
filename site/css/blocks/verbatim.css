@@ -236,8 +236,8 @@
 
 .verbatim-table {
   width: 100%;
-  /* J-348: + эмоция 152, накал 96 и признаки 280 */
-  min-width: 3252px;
+  /* J-348: + эмоция 152, накал 96 и признаки 280; + U-pin и X-pin по 136 */
+  min-width: 3524px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -268,6 +268,9 @@
 .verbatim-table__col--products { width: 160px; }
 .verbatim-table__col--domain { width: 144px; }
 .verbatim-table__col--role { width: 112px; }
+/* Пин клиента — строка до ~14 знаков в одну строку */
+.verbatim-table__col--uPin,
+.verbatim-table__col--xPin { width: 136px; }
 .verbatim-table__col--categoryGroup { width: 196px; }
 .verbatim-table__col--category { width: 216px; }
 .verbatim-table__col--os { width: 84px; }

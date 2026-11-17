@@ -618,6 +618,12 @@ function detailRow(row, items, reference) {
     intensity: row.emotion_intensity ?? null,
     signals: signalsOf(row),
     emotionQuote: textOf(item?.emotion_quote),
+    /*
+      Пины клиента — персональные данные, только из lazy verbatim: колонки таблицы детализации и её Excel.
+      Не в ratings, не в URL, не в копировании отзыва с контекстом
+    */
+    uPin: textOf(item?.legalclientid),
+    xPin: textOf(item?.legclientauthorizedpersonid),
   };
 }
 
