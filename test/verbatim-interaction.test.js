@@ -206,3 +206,24 @@ test('J-131 подпись шага — без года: в одном меся�
   assert.equal(shortBucket({ from: '2026-04-28', to: '2026-05-04' }), '28.04–04.05');
   assert.equal(shortBucket({ from: '2026-05-31', to: '2026-05-31' }), '31.05');
 });
+
+test('выбор строки не пересобирает таблицу: прокрутка страницы и фокус на месте (WebKit прижимал прокрутку к низу)', () => {
+  const block = createBlock({ title: 'Топ проблем' });
+  renderVerbatimCards(block, context());
+  /* Модель окна без scroll anchoring: удаление строк укорачивает страницу, и прокрутка прижимается к её низу */
+  const view = { scrollY: 900 };
+  const tbody = block.element.querySelector('tbody');
+  const replace = tbody.replaceChildren.bind(tbody);
+  tbody.replaceChildren = (...nodes) => { view.scrollY = Math.min(view.scrollY, 400); return replace(...nodes); };
+  const before = rowsOf(block);
+  cards(block)[3].focus();
+  click(cards(block)[3]);
+  assert.equal(view.scrollY, 900, 'прокрутка страницы не сдвинулась');
+  assert.deepEqual(rowsOf(block), before, 'строки те же узлы');
+  assert.deepEqual(selectedRows(block), ['Тема 03']);
+  assert.equal(document.activeElement, cards(block)[3], 'фокус на нажатой строке');
+  rowsOf(block)[5].dispatch('click');
+  assert.equal(view.scrollY, 900);
+  assert.deepEqual(pressed(block), ['Тема 05']);
+  assert.equal(document.activeElement, cards(block)[5], 'клик по ячейке — фокус на названии строки');
+});
