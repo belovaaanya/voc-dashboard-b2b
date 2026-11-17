@@ -20,6 +20,10 @@ import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import {
   buildVerbatimRows,
   CLASSIFICATION_HINTS,
+  emotionsNoteFor,
+  INTENSITY_HINTS,
+  INTENSITY_LABELS,
+  intensityLabel,
   filterVerbatimRows,
   filterPairParts,
   searchVerbatimRows,
@@ -95,8 +99,8 @@ const COLUMNS = [
     накал считается по тону. Цитата эмоции — в подсказке комментария
   */
   { key: 'emotion', label: 'Эмоция', full: 'автоматическая разметка комментария; соседние эмоции разметка может путать', filter: 'emotion', text: (row) => row.emotion ?? NONE },
-  { key: 'intensity', label: 'Накал', full: 'накал эмоции от 0 до 3, автоматическая разметка комментария', filter: 'intensity', text: (row) => (row.intensity === null || row.intensity === undefined ? NONE : String(row.intensity)) },
-  { key: 'signals', label: 'Признаки', full: 'угроза уйти, повтор, деньги под угрозой — из разметки; скрытый негатив — оценка 4–5 с негативным тоном и накалом от 2', filter: 'signals', text: (row) => joined(row.signals ?? []) },
+  { key: 'intensity', label: 'Накал', full: `накал эмоции: ${INTENSITY_LABELS.map((label, index) => `${label.toLowerCase()} — ${INTENSITY_HINTS[index]}`).join('; ')}; автоматическая разметка комментария`, filter: 'intensity', text: (row) => intensityLabel(row.intensity) ?? NONE },
+  { key: 'signals', label: 'Признаки', full: 'угроза уйти, повтор (повторяющееся событие), деньги под угрозой — из разметки; скрытый негатив — оценка 4–5 с негативным тоном и накалом от «Выраженного»', filter: 'signals', text: (row) => joined(row.signals ?? []) },
 ];
 
 export const COLUMN_LABELS = COLUMNS.map(({ label }) => label);
@@ -417,6 +421,9 @@ export function renderVerbatimTable(block, context) {
   const reset = element('button', 'verbatim-detail__reset', 'Сбросить фильтры');
   reset.type = 'button';
   bar.append(status, reset);
+  /* Период шапки раньше разметки эмоций — подпись рядом со статусом, пока колонки эмоций видны */
+  const sinceNote = columns.some((column) => column.key === 'emotion') ? emotionsNoteFor(context) : null;
+  if (sinceNote) bar.append(element('p', 'verbatim-detail__since', sinceNote));
   const popovers = element('div', 'verbatim-detail__popovers');
   const table = element('table', 'verbatim-table');
   const scroll = hScroll(table, { label: 'Таблица детализации' });
