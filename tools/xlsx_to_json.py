@@ -250,6 +250,15 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
          for row in extract.audience),
         key=lambda item: (item["channel"], item["segment"] or "", item["month"] or ""),
     )
+    # J-?: с какого месяца канал размечен по эмоциям — блоки подписывают «эмоции размечены с сентября»,
+    # если период шире; канала без разметки в словаре нет
+    labelled_from: dict[str, str] = {}
+    for rating in extract.ratings:
+        # Те же оценки, что попадут в ratings (с баллом); разметкой считается класс или накал
+        if (rating.emotion is not None or rating.emotion_intensity is not None) and rating.appeal_date is not None and rating.mark is not None:
+            month = rating.appeal_date.strftime("%Y-%m")
+            if month < labelled_from.get(rating.channel, "9999-99"):
+                labelled_from[rating.channel] = month
     incidents = [
         {"channel": row.channel, "date": row.date.isoformat(), "effect": incident_effect(row.effect),
          "description": row.description, **({"product": row.product} if row.product else {}),
@@ -267,6 +276,7 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
         "rollouts": rollouts,
         "incidents": incidents,
         "audience": audience,
+        "emotions": {"labelled_from": dict(sorted(labelled_from.items()))},
     }
 
 

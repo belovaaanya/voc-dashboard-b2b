@@ -250,6 +250,8 @@ function sliceContext(env, { state, period, eligible, dimensions }, { setState, 
     channelRows: channelRowsOf(env.rows, state.channel),
     /* Аудитория и опрос (лист audience) — воронка «Конверсии опроса»; без фильтров среза, нет листа — [] */
     audience: env.reference?.audience ?? [],
+    /* J-?: с какого месяца канал размечен по эмоциям («YYYY-MM» или null) — блок подписывает, если период шире */
+    emotions: { labelledFrom: env.reference?.emotions?.labelled_from?.[state.channel] ?? null },
   };
   return context;
 }

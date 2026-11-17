@@ -348,6 +348,7 @@ card--analysis`, собирает `main.js` из слота `#analysis`) — с�
 | `periodControl` | только у блоков со своим периодом: `{ manifestPeriod, local, onChange, onReset }` для слота `period` шапки |
 | `verbatim` | `{ status, data, error }`: состояние lazy-источника клиентских текстов |
 | `requestVerbatim` | `() => Promise`: запустить единственную загрузку `verbatim` и перерисовать текстовые блоки |
+| `emotions` | `{ labelledFrom }` — с какого месяца выбранный канал размечен по эмоциям, `YYYY-MM` или `null` (`reference.emotions.labelled_from`, [data-model](data-model.md#эмоция-отзыва-j-347)); блок подписывает «эмоции размечены с …», если период шире (`J-?`) |
 | `audience` | строки листа «Аудитория и опрос» (`reference.audience`, [data-model §3.6](data-model.md#36-лист-audience-аудитория-и-опрос)): `{ channel, segment, month, mau, surveyed, triggered }`, `segment: null` — весь канал; без фильтров среза; нет листа — `[]` |
 | `channelRows` | оценки канала за всю историю до фильтров шапки и правила кэшбека: дайджест показывает VOC и с поправкой, и без; страница ролей сужает их сама только по сегменту и ОС (`J-174`) |
 | `step` | только у блоков группы аналитики: общий шаг графика, антидрайверов и «Топ проблем» — `day` / `week` / `month` / `quarter` (`state/group-step.js`); из URL `step` или автоматический по периоду группы; блоку неподходящий шаг он заменяет ближайшим (`fitStep`) и пишет об этом (`stepNote`) только при ручном шаге (`J-?`) |
