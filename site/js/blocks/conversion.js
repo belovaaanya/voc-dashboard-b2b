@@ -7,6 +7,7 @@
 */
 
 import { EMPTY } from '../shell/block.js';
+import { badge } from '../components/badge.js';
 import { emptyValue } from '../components/empty-value.js';
 import { element, svgNode } from '../ui/dom.js';
 import { formatCount, formatShare, formatShareFine, monthName, plural } from '../core/format.js';
@@ -204,6 +205,9 @@ export function conversionNote(month, shifted = false) {
   return shifted ? `за ${monthName(month.from)} — последний полный месяц, от MAU` : `от MAU за ${monthName(month.from)}`;
 }
 
+/* Заглушка, пока MAU и рассылка не подключены: без сроков и без «in progress» */
+export const PENDING = { badge: 'В работе', text: 'Подключаем данные MAU и рассылки опроса' };
+
 /* Пустые состояния с причиной: ступени не пересчитываются (решение руководителей — без «у вас не сходится») */
 export const CONVERSION_STATES = {
   month: 'В выгрузке нет полного месяца для конверсии',
@@ -240,6 +244,17 @@ function previousMonthBase({ rows, select, audience, state }, month, segment) {
 export function renderConversion(block, context) {
   const { slice, period, rows, state, select, audience: sheet, compact = false } = context;
   block.setTitle?.(CONVERSION_TITLE);
+  /*
+    Листа MAU и рассылки ещё нет совсем — заглушка «В работе», а не пустое состояние: данные подключаются.
+    Прочерк на месте числа (J-65) у заглушки снят: числа здесь ещё нет, и строка в две строки с ним выше вывода
+  */
+  const pending = !context.audience?.length;
+  block.element?.classList.toggle('card--conversion-pending', pending);
+  if (pending) {
+    block.setHead({ note: badge(PENDING.badge, 'quiet', { fit: true }) });
+    block.setState(EMPTY, PENDING.text);
+    return;
+  }
   const chosen = conversionMonth(period, rows);
   /* Срез другого месяца берётся тем же селектором с его границами: без селектора считать не по чему */
   const resolved = chosen && (!chosen.shifted || select) ? chosen : null;
