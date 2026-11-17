@@ -29,7 +29,8 @@ const MARGIN = { top: 26, right: 12, bottom: 28, left: 44 };
 /* Ревью 13.11: названия осей — над шкалами, слева и справа на одной линии, с теми же краями, что их цифры */
 const AXIS_TITLE_Y = 8;
 /* Неделя 16–22.11: точка мельче — линия не теряется среди точек; мишень мыши — столбец интервала, он прежний */
-const POINT_RADIUS = 2;
+/* Радиус точки — половина --chart-dot (3 px): геометрия подписей и мишеней знает его заранее */
+const POINT_RADIUS = 1.5;
 /* Запас клипа под точку при наведении (3,5 + кольцо 3) и выбранную (5 + обводка); ряды по x обрезаны точно (B-02, V-05) */
 const PLOT_BLEED = 7;
 /* Переход тона линии — по центру границы коридора (J-15): точка у границы не стоит на сером участке */
@@ -482,7 +483,6 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   appendClip(defs, ids.above, plot, { y: -PLOT_BLEED, height: top + PLOT_BLEED });
   appendClip(defs, ids.below, plot, { y: bottom, height: plot.height - bottom + PLOT_BLEED });
   appendZoneGradient(defs, ids.zones, plot, top, bottom);
-  appendZoneGradient(defs, ids.glow, plot, top, bottom, ' chart-zones--glow');
   const clearAbove = Math.max(top - BAND_FILL_GAP, 0);
   const clearBelow = Math.min(bottom + BAND_FILL_GAP, plot.height);
   appendGradient(defs, ids.fillAbove, 'positive', { strong: Math.min(highest, clearAbove), clear: clearAbove });
@@ -491,7 +491,7 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   appendPathGroup(group, areaPaths(points, top), 'chart-area', { ...clipped(ids.above), ...filled(ids.fillAbove) });
   appendPathGroup(group, areaPaths(points, bottom), 'chart-area', { ...clipped(ids.below), ...filled(ids.fillBelow) });
   const lines = linePaths(points);
-  appendPathGroup(group, lines, 'chart-line chart-line--glow', stroked(ids.glow));
+  /* Неделя 16–22.11 (макет пользователя): линия без свечения — одна линия тоном зон */
   appendPathGroup(group, lines, 'chart-line chart-line--zones', stroked(ids.zones));
 }
 
@@ -677,24 +677,12 @@ function selectedColumns(series, points, plot, state) {
   return group;
 }
 
-/*
-  Неделя 16–22.11: выбранная и последняя точки — светящийся круг, как иконка типа события (J-269): тёмная сердцевина
-  сверху, яркий тон к краю и свечение тона. Градиент — свой на тон в defs графика, цвет — у классов в стилях
-*/
+/* Выбранная и последняя точки — метка цвета своей зоны (зелёная, красная, серая по плану) */
 const POINT_MARK_TONES = { above: 'positive', below: 'negative', 'in-plan': 'neutral', default: 'neutral' };
 
-function appendMarkGradients(defs, prefix) {
-  for (const tone of ['positive', 'negative', 'neutral']) {
-    const gradient = svgNode('radialGradient', `chart-mark chart-mark--${tone}`, { id: `${prefix}-mark-${tone}`, cx: 0.5, cy: 0.5, r: 0.5, fx: 0.5, fy: 0.3 });
-    gradient.append(svgNode('stop', 'chart-mark__core', { offset: 0 }), svgNode('stop', 'chart-mark__tone', { offset: 0.6 }),
-      svgNode('stop', 'chart-mark__rim', { offset: 1 }));
-    defs.append(gradient);
-  }
-}
-
+/* Неделя 16–22.11 (макет пользователя): метка — точка цвета зоны крупнее обычной, без градиента и свечения */
 function markPoint(circle, prefix, tone) {
   circle.classList.add('is-mark', `chart-point--mark-${tone}`);
-  circle.style.fill = `url(#${prefix}-mark-${tone})`;
 }
 
 const lastIndex = (points) => points.reduce((found, { y }, index) => (y === null ? found : index), -1);
@@ -706,7 +694,6 @@ function appendDamageLine(group, defs, points, plot, ids) {
   appendGradient(defs, ids.damage, 'damage-area', { strong: Math.min(...ys), clear: plot.height });
   appendPathGroup(group, areaPaths(points, plot.height), 'chart-area', filled(ids.damage));
   const lines = linePaths(points);
-  appendPathGroup(group, lines, 'chart-line chart-line--glow chart-line--damage');
   appendPathGroup(group, lines, 'chart-line chart-line--damage');
 }
 
@@ -914,9 +901,8 @@ function drawChart(block, context, stage, tooltip, model, size) {
 
   const defs = svgNode('defs');
   const prefix = `dynamics-${chartSequence += 1}`;
-  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'glow', 'fillAbove', 'fillBelow', 'volume', 'damage', 'planBand']
+  const ids = Object.fromEntries(['series', 'marks', 'above', 'below', 'zones', 'fillAbove', 'fillBelow', 'volume', 'damage', 'planBand']
     .map((name) => [name, `${prefix}-${name}`]));
-  appendMarkGradients(defs, prefix);
   const bled = { y: -PLOT_BLEED, height: plot.height + PLOT_BLEED * 2 };
   appendClip(defs, ids.series, plot, bled);
   appendClip(defs, ids.marks, plot, { y: -MARGIN.top, height: plot.height + MARGIN.top + PLOT_BLEED, sideBleed: PLOT_BLEED });

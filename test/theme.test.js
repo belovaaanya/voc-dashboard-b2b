@@ -165,12 +165,11 @@ test('J-71, J-72 светлая тема без серой мути: линия 
   assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-text-strong')), yellowTag) >= 7, 'текст на жёлтом теге');
 });
 
-test('J-72 свечение линии — только у зелёного и красного участков', () => {
+test('J-72 линия тоном зон — неделя 16–22.11: без свечения (макет пользователя)', () => {
   const dynamics = read('site/js/blocks/dynamics.js');
-  assert.match(dynamics, /appendZoneGradient\(defs, ids\.glow, plot, top, bottom, ' chart-zones--glow'\)/);
-  assert.match(dynamics, /'chart-line chart-line--glow', stroked\(ids\.glow\)/);
+  assert.doesNotMatch(dynamics, /chart-zones--glow|chart-line--glow/, 'свечения нет');
   assert.match(dynamics, /'chart-line chart-line--zones', stroked\(ids\.zones\)/, 'сама линия — прежним градиентом с серым коридором');
-  assert.match(read('site/css/blocks/dynamics.css'), /\.chart-zones--glow \.chart-zones__stop--in-plan \{\s*stop-opacity: 0;/);
+  assert.doesNotMatch(read('site/css/blocks/dynamics.css'), /chart-zones--glow/);
 });
 
 test('J-73, J-114 таблица «Топ проблем» без серой подложки: строки на поверхности карточки в обеих темах', () => {

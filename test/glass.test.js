@@ -140,12 +140,13 @@ test('R-50 карточка — полупрозрачная поверхнос�
 
 const terminalChart = (source, css) => {
   assert.doesNotMatch(source, /appendDepth|chart-crosshair|chart-guide|chart-gradient--depth/);
-  assert.match(source, /'chart-line chart-line--glow', stroked\(ids\.glow\)/);
-  assert.match(css, /\.chart-line--glow\s*\{[^}]*filter:\s*blur\(var\(--chart-glow-radius\)\)/s);
+  /* Неделя 16–22.11 (макет пользователя): линия без свечения — отменяет свечение J-18 / R-50 */
+  assert.doesNotMatch(source, /chart-line--glow/);
+  assert.doesNotMatch(css, /\.chart-line--glow/);
   assert.match(css, /\.chart-grid line\s*\{[^}]*stroke-dasharray/s);
 };
 
-test('J-18 график без серой заливки и перекрестья, с пунктирной сеткой и свечением линии', () => {
+test('J-18 график без серой заливки и перекрестья, с пунктирной сеткой; свечения линии нет (неделя 16–22.11)', () => {
   terminalChart(DYNAMICS, DYNAMICS_CSS);
 });
 
