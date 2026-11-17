@@ -128,6 +128,8 @@ const hiddenTopLabels = new Set(['dlp-блок']);
   показанная категория негатива (без «Нет категории» и исключённых, J-27, J-34, J-109): ДКО ставит эксперт, а не модель
 */
 const NO_REASON = /(выявить|выяснить) причину снижения не удалось/u;
+/** Экспертиза без установленной причины — недозвон или отказ от ОС; одной фразой их не различить (J-134). */
+export const isNoReasonExpertise = (text) => NO_REASON.test(normalizedTopLabel(text));
 const UNIDENTIFIED_PROBLEMS = new Set(['проблема не определена', 'невозможно выделить проблему']);
 const UNIDENTIFIED_DOMAIN = 'без категории';
 
@@ -140,7 +142,7 @@ function isFeedbackCase(row, items) {
   if (saved?.items === items) return saved.value;
   const item = items[row.voc_ccode];
   const expertise = textOf(item?.oslk_expertise_name);
-  const value = Boolean(textOf(item?.client_comment)) || (Boolean(expertise) && !NO_REASON.test(normalizedTopLabel(expertise)));
+  const value = Boolean(textOf(item?.client_comment)) || (Boolean(expertise) && !isNoReasonExpertise(expertise));
   feedbackByRow.set(row, { items, value });
   return value;
 }

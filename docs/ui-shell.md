@@ -313,6 +313,7 @@ card--analysis`, собирает `main.js` из слота `#analysis`) — с�
 | `antidrivers` | `drivers` | [blocks-antidrivers](blocks-antidrivers.md) |
 | `verbatim-cards` | `problems` | [blocks-verbatim](blocks-verbatim.md) |
 | `insights` | `rail-main` | [blocks-insights](blocks-insights.md) |
+| `call-stats` | `full` | [blocks-verbatim](blocks-verbatim.md) |
 | `verbatim-table` | `full` | [blocks-verbatim](blocks-verbatim.md) |
 | `digest-summary` | `digest-top` | [blocks-digest](blocks-digest.md) |
 | `digest-segment-N` | `digest-segments` | [blocks-digest](blocks-digest.md) |
