@@ -15,7 +15,7 @@ function assertSummaryRenderer(main) {
 /* Тон направления — атрибут карточки и слой под содержимым, цвет — доля токена тона, а не литерал (C-02, J-67) */
 function assertToneComposition(source, css) {
   assert.match(source, /dataset\.conclusionTone/);
-  assert.match(css, /\.card--summary\[data-conclusion-tone\][^{]*::before[^}]*radial-gradient\(var\(--summary-glow-shape\), var\(--summary-core\), var\(--summary-mid\) 22%, var\(--summary-soft\) 44%, transparent\)/s);
+  assert.match(css, /\.card--summary\[data-conclusion-tone\][^{]*::before[^}]*radial-gradient\(var\(--summary-shape\), var\(--summary-core\), var\(--summary-mid\) var\(--summary-mid-at, 22%\),\s*var\(--summary-soft\) var\(--summary-soft-at, 44%\), var\(--summary-end, transparent\)\)/s);
   assert.match(css, /--summary-mid:\s*color-mix\(in srgb, var\(--summary-tone\) var\(--summary-glow-mid\)/, 'снижение и нейтральный — доля токена тона');
   assert.match(css, /data-conclusion-tone='negative'[^}]*--summary-tone:\s*var\(--color-negative\)/s);
 }
@@ -47,7 +47,7 @@ test('SUM-6 one cause: direction headline, type, large cause, focus and the card
   assert.match(source, /aria-label/);
   assert.match(CSS, /\.summary-cause__name[^}]*font:\s*var\(--type-cause\)/s, 'причина — крупнее текста, но в две строки (16 px, не 24 px заголовка страницы)');
   assert.match(CSS, /\.summary-cause__name[^}]*-webkit-line-clamp:\s*2/s, 'запас — две строки с многоточием');
-  assert.match(CSS, /data-conclusion-tone\][^{]*::before\s*\{[^}]*radial-gradient\(var\(--summary-glow-shape\)/s, 'тон — куполом от нижней кромки, а не заливкой всей карточки');
+  assert.match(CSS, /data-conclusion-tone\][^{]*::before\s*\{[^}]*radial-gradient\(var\(--summary-shape\)/s, 'тон — куполом от нижней кромки, а не заливкой всей карточки');
   const tokens = read('site/css/tokens.css');
   assert.match(tokens, /--summary-glow-shape:\s*ellipse 62% 89% at 50% 114%;/, 'тёмная — купол из-под кромки по макету 5362:4101');
   assert.match(tokens, /--summary-glow-shape:\s*ellipse 76% 83% at 50% 100%;/, 'светлая — по макету 5366:8610');
@@ -107,4 +107,14 @@ test('редизайн: обводка «Главного вывода» — 1 p
   const tokens = readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
   assert.match(tokens, /--summary-border-width:\s*1px/);
   assert.match(tokens, /--summary-border-tone:\s*50%/);
+});
+
+test('снижение — свои токены свечения: в светлой мягче по макету 5408:2, центр ниже кромки', () => {
+  assert.match(CSS, /\.card--summary\[data-conclusion-tone='negative'\]:not\(:has\(\.state\)\)\s*\{[^}]*--summary-shape:\s*var\(--summary-glow-negative-shape\)/);
+  assert.match(CSS, /radial-gradient\(var\(--summary-shape\), var\(--summary-core\), var\(--summary-mid\) var\(--summary-mid-at, 22%\)/);
+  const tokens = readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
+  assert.match(tokens, /--summary-glow-negative-shape:\s*ellipse 62% 89% at 50% 114%/, 'в тёмной — как у остальных тонов');
+  assert.match(tokens, /--summary-glow-negative-shape:\s*ellipse 59% 109% at 50% 122%/, 'в светлой — по макету 5408:2');
+  assert.match(tokens, /--summary-glow-negative-soft:\s*#F15D8F/);
+  assert.match(tokens, /--summary-glow-negative-soft-at:\s*24%/);
 });

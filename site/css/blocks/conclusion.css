@@ -75,6 +75,7 @@
 */
 .card--summary[data-conclusion-tone]:not(:has(.state)) {
   --summary-tone: var(--color-neutral);
+  --summary-shape: var(--summary-glow-shape);
   --summary-core: var(--summary-tone);
   --summary-mid: color-mix(in srgb, var(--summary-tone) var(--summary-glow-mid), var(--summary-glow-blend));
   --summary-soft: color-mix(in srgb, var(--summary-tone) var(--summary-glow-soft), var(--summary-glow-blend));
@@ -94,13 +95,28 @@
   --summary-tone: var(--color-negative);
 }
 
+/*
+  Снижение — своими токенами (`--summary-glow-negative-*`): в тёмной они повторяют общий ход тона, в светлой — макет 5408:2:
+  центр ниже нижней кромки, внутри карточки уже светлый розовый, к верху гаснет в прозрачный розовый
+*/
+.card--summary[data-conclusion-tone='negative']:not(:has(.state)) {
+  --summary-shape: var(--summary-glow-negative-shape);
+  --summary-core: var(--summary-glow-negative-core);
+  --summary-mid: var(--summary-glow-negative-mid);
+  --summary-soft: var(--summary-glow-negative-soft);
+  --summary-end: var(--summary-glow-negative-end);
+  --summary-mid-at: var(--summary-glow-negative-mid-at);
+  --summary-soft-at: var(--summary-glow-negative-soft-at);
+}
+
 .card--summary[data-conclusion-tone]:not(:has(.state))::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: radial-gradient(var(--summary-glow-shape), var(--summary-core), var(--summary-mid) 22%, var(--summary-soft) 44%, transparent);
+  background: radial-gradient(var(--summary-shape), var(--summary-core), var(--summary-mid) var(--summary-mid-at, 22%),
+    var(--summary-soft) var(--summary-soft-at, 44%), var(--summary-end, transparent));
   pointer-events: none;
 }
 
