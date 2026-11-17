@@ -102,7 +102,7 @@ test('DOC-2 каждый модуль components/ и state/ назван в arch
 
 test('DOC-3 каждое поле контекста блока — в таблице контракта ui-shell.md (обратная сторона AC-5)', () => {
   const keys = contextKeys(MAIN);
-  for (const key of ['rows', 'slice', 'channelRows', 'periodControl', 'previewPeriod']) assert.ok(keys.includes(key), `positive control: разбор нашёл ${key}`);
+  for (const key of ['rows', 'slice', 'channelRows', 'periodControl', 'setStep']) assert.ok(keys.includes(key), `positive control: разбор нашёл ${key}`);
   assert.deepEqual(undocumentedKeys(SHELL_DOC, keys), []);
 });
 

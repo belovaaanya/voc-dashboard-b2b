@@ -794,3 +794,35 @@ test('шаг таблицы — общий шаг группы аналитик�
   assert.match(part('quarter', true), /по месяцам$/);
   assert.match(part(undefined), /по неделям$/, 'вне группы — недели');
 });
+
+test('J-?: свой период и шаг «Топ проблем» — в шапке карточки, шаг только «Недели / Месяцы»', () => {
+  const block = createBlock({ id: 'verbatim-cards', title: 'Топ проблем' });
+  const chosen = [];
+  const texts = { items: Object.fromEntries(CURRENT.map((row) => [row.voc_ccode, { client_comment: 'Текст' }])) };
+  renderVerbatimCards(block, { ...contextFor(), verbatim: { status: 'ready', data: texts, error: null }, step: 'month', stepIsAuto: false,
+    setStep: (step) => chosen.push(step),
+    periodControl: { manifestPeriod: { from: '2026-01-01', to: '2026-05-31' }, local: false, pill: true, onChange() {}, onReset: null } });
+  const tools = block.element.querySelector('.card__tools');
+  assert.ok(tools.querySelector('.card__period--pill'), 'выбор периода — пилюлей в шапке');
+  const tabs = tools.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Шаг «Топ проблем»');
+  assert.deepEqual([...tabs.children].map((tab) => tab.dataset.label), ['Недели', 'Месяцы']);
+  [...tabs.children].find((tab) => tab.dataset.label === 'Недели').dispatch('click');
+  assert.deepEqual(chosen, ['week'], 'выбор пишет шаг «Топ проблем»');
+  const plain = createBlock({ id: 'verbatim-cards', title: 'Топ проблем' });
+  renderVerbatimCards(plain, { ...contextFor(), verbatim: { status: 'ready', data: texts, error: null } });
+  assert.equal(plain.element.querySelector('.card__period--pill'), null, 'positive control: вне группы — без своего периода');
+});
+
+test('J-?: ячейка антидрайвера из периода графика обрезается по периоду «Топ проблем»; вне его — пояснение, а не «нет оценок»', async () => {
+  const texts = { items: Object.fromEntries(CURRENT.map((row) => [row.voc_ccode, { client_comment: 'Текст' }])) };
+  const base = { ...contextFor(), verbatim: { status: 'ready', data: texts, error: null } };
+  const { DIMENSIONS } = await import('../site/js/core/dimensions.js');
+  const [key] = DIMENSIONS.find((dimension) => dimension.key === 'trigger').values(CURRENT[0], base.reference);
+  assert.ok(key, 'positive control: у оценки есть триггер');
+  const outsideBlock = createBlock({ id: 'verbatim-cards', title: 'Топ проблем' });
+  renderVerbatimCards(outsideBlock, { ...base, state: { ...base.state, driver: { cut: 'trigger', key, from: '2025-01-01', to: '2025-01-31' } } });
+  assert.match(readableText(outsideBlock.element), /вне периода «Топ проблем»/);
+  const wide = createBlock({ id: 'verbatim-cards', title: 'Топ проблем' });
+  renderVerbatimCards(wide, { ...base, state: { ...base.state, driver: { cut: 'trigger', key, from: '2025-01-01', to: '2030-12-31' } } });
+  assert.doesNotMatch(readableText(wide.element), /вне периода|Нет оценок с выбранным/, 'positive control: пересечение есть — таблица по нему');
+});

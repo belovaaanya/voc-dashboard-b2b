@@ -469,6 +469,21 @@ b {
   box-shadow: none;
 }
 
+/*
+  J-?: шапка с длинным набором контролов («Динамика VOC»: период, шаг, действия): название не переносится и стоит
+  в первой строке, контролы уходят строкой ниже; блок может перестроить их по ширине шапки (`@container card-head`)
+*/
+.card--wide-head > .card__head {
+  container: card-head / inline-size;
+}
+
+.card--wide-head > .card__head > .card__title {
+  flex-shrink: 0;
+  align-self: flex-start;
+  min-height: var(--control-height);
+  white-space: nowrap;
+}
+
 /* J-169: карточка с портретом в слоте метки (роль) — заголовок по центру портрета */
 .card--avatar-head .card__head {
   align-items: center;

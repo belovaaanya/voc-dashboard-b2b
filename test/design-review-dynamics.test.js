@@ -42,10 +42,17 @@ test('неделя 16–22.11: название графика видно, ка�
 
   /* Развёрнутая карточка — слой поверх страницы; слой в fake DOM не нужен, проверяется только шапка */
   const expanded = { ...block, isExpanded: () => true, setExpanded() {} };
-  renderDynamics(expanded, context({ local: true, shared: true }));
+  const own = { local: true, shared: true, pill: true, manifestPeriod: { from: '2026-04-01', to: '2026-05-30' }, onChange() {}, onReset() {} };
+  renderDynamics(expanded, context(own));
   assert.doesNotMatch(block.element.querySelector('.card__title').attributes.class, /visually-hidden/, 'развёрнутая карточка называет себя');
   assert.equal(block.element.querySelector('.chart-timeline__reset').disabled, false);
-  assert.ok(block.element.querySelector('.card__tools').querySelector('.card__period'), 'шапка группы закрыта слоем — период подписан в своей шапке');
+  assert.ok(block.element.querySelector('.card__tools').querySelector('.card__period--pill'), 'развёрнутая — выбор периода в своей шапке');
+  /* J-?: период карточки выбирается в шапке графика и в обычном виде — не в строке группы */
+  const inline = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
+  renderDynamics(inline, context(own));
+  const trigger = inline.element.querySelector('.card__tools').querySelector('.card__period--pill');
+  assert.ok(trigger, 'выбор периода — в шапке «Динамики VOC»');
+  assert.match(trigger.getAttribute('aria-label'), /^Период блока «Динамика, события и антидрайверы»/, 'подпись называет всю карточку');
 });
 
 test('ревью 13.11: строка ленты — имя разреза отдельно, части после него не рвутся, разрез ОС без «ОС:»', () => {
