@@ -208,7 +208,8 @@ test('J-69 ревью: ореол подписи — цвет поверхнос
 */
 test('редизайн: дельта карточек — цвета макета от 14 px (SemiBold в светлой), плашка бейджа — по макету (исключение из AA)', () => {
   assert.equal(value(LIGHT_MODE, '--color-delta-positive'), '#45CE65');
-  assert.equal(value(LIGHT_MODE, '--color-delta-negative'), '#F15D8F');
+  assert.equal(value(LIGHT_MODE, '--color-negative-ink'), '#F15D8F', 'красный дельты — общий ink: в светлой #F15D8F');
+  assert.ok(!/--color-delta-negative/.test(read('site/css/tokens.css')), 'дубля ink для отрицательной дельты нет');
   assert.equal(value(LIGHT_MODE, '--badge-heat-ink'), '#FFFFFF');
   assert.ok(Number(value(DARK, '--weight-strong')) >= 600, 'SemiBold — общий --weight-strong');
   assert.match(value(DARK, '--type-caption-bold'), /^var\(--weight-strong\) 12px/, 'бейдж плана — 12 px SemiBold');
