@@ -346,3 +346,15 @@ test('roles SHOULD count 1–3 ratings with feedback and their share of 1–3 pe
   digestRole(2)(block, { ...context, channelRows: [accountant('2026-05-04', 2, undefined), accountant('2026-06-01', 5, true)] });
   assert.match(block.element.querySelector('.role-card__feedback').textContent, /^— с ОС/, 'признак не вычислен — тире');
 });
+
+test('ЛПР SHOULD be hidden on the roles page and SHOULD NOT merge into Альфа-Босс', () => {
+  const at = (date, role, mark = 5) => fact(date, mark, { role });
+  const rows = [at('2026-05-10', 'Альфа-Босс', 4), at('2026-05-10', 'ЛПР', 1), at('2026-05-11', 'ЛПР', 1), at('2026-05-11', 'Сотрудник')];
+  const { roles, others } = buildRoles({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
+  assert.ok(!roles.some(({ role }) => role === 'ЛПР'), 'плитки ЛПР нет');
+  assert.equal(roles.find(({ role }) => role === 'Альфа-Босс').count, 1, 'оценки ЛПР не входят в Альфа-Босс');
+  assert.deepEqual(others, { total: 1, roles: 1, top: [{ role: 'Сотрудник', count: 1 }] }, 'ЛПР нет и в строке других ролей');
+  const onlyLpr = buildRoles({ rows: [at('2026-05-10', 'ЛПР')], month: '2026-05', reference: null, channel: 'АБМ' });
+  assert.deepEqual(onlyLpr.roles, [], 'только ЛПР в канале — страница пустая, как без четырёх ролей');
+  assert.equal(onlyLpr.others.total, 0);
+});
