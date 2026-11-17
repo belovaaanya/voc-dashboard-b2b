@@ -446,8 +446,10 @@
   /* Без своего цвета текста бейджа отклонения (`--badge-heat-ink` не задан) — цвет тона */
   --badge-heat-ink: initial;
   /* Форма свечения бейджа: в тёмной — по силе отклонения (`--pill-rx/ry`), в светлой — фиксированная из макета */
-  --badge-heat-rx: initial;
-  --badge-heat-ry: initial;
+  --badge-heat-rx: 62%;
+  --badge-heat-ry: 104%;
+  /* Центр свечения бейджа отклонения — ниже середины (макет 5362:3962: 52 / 15,4 в пилюле 104 × 24) */
+  --badge-heat-at: 50% 64%;
   /* Дельта VOC карточек метрик (редизайн): 14 px SemiBold; цвет — тон (в тёмной совпадает с макетом) */
   --color-delta-positive: var(--color-positive);
   --color-delta-negative: var(--color-negative);
@@ -553,9 +555,9 @@
   --filter-dot-size: 2px;
   --status-dot-size: 10px;
   --status-dot-size-sm: 6px;
-  /* Точка мини-тренда карточек метрик (редизайн пользователя: 3 × 3 px) — общий размер точки графиков `--chart-dot` (#233);
-     до его слияния — те же 3 px запасным значением */
-  --sparkline-dot-sm: var(--chart-dot, 3px);
+  /* Точка мини-тренда карточек метрик — 6 px по макету 5362:3954 («сливается и плохо читается» при 3 px): общий размер
+     крупной точки графиков `--chart-dot-active` */
+  --sparkline-dot-sm: var(--chart-dot-active, 6px);
   --legend-marker-size: 20px;
   --sparkline-width: 91px;
   --sparkline-height: 28px;
@@ -821,6 +823,7 @@
   --badge-heat-edge: 9%;
   --badge-heat-rx: 73%;
   --badge-heat-ry: 152%;
+  --badge-heat-at: 50% 50%;
   --badge-heat-ink: #FFFFFF;
   /* «Главный вывод» (макет 5366:8610): центр у нижней кромки, 76 × 83 %; непрозрачные стопы светлеют к белому */
   --summary-glow-shape: ellipse 76% 83% at 50% 100%;

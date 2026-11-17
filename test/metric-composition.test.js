@@ -212,7 +212,7 @@ test('segment trend: три шага периода справа от числа
   assert.match(rules, /@container \(width < 28px\)\s*\{[^}]*sparkline-labels__plot[^}]*visibility:\s*hidden/, 'совсем узко — тренда нет');
 });
 
-test('segment trend: цвет — направление первой и последней точки, не план; без свечения, вертикали и пунктира, точки 3 px', async () => {
+test('segment trend: цвет — направление первой и последней точки, не план; без свечения, вертикали и пунктира, точки 6 px по макету', async () => {
   const { trendNode } = await import('../site/js/blocks/metric-card.js');
   const { trendDirection, trendSteps } = await import('../site/js/core/segment-trend.js');
   assert.equal(trendDirection([4.9, 4.95, 4.8]), 'down', 'последняя ниже первой — вниз, даже если в середине рост');
@@ -233,15 +233,16 @@ test('segment trend: цвет — направление первой и пос�
   assert.ok(classes(trend.querySelector('.sparkline-labels')).includes('sparkline-labels--dots-sm'));
   const sparkCss = (await import('node:fs')).readFileSync(new URL('../site/css/components/sparkline.css', import.meta.url), 'utf8');
   assert.match(sparkCss, /\.sparkline-labels--dots-sm \.sparkline__marker \{\s*width: var\(--sparkline-dot-sm\);\s*height: var\(--sparkline-dot-sm\);/);
-  assert.match((await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8'), /--sparkline-dot-sm:\s*var\(--chart-dot, 3px\);/);
+  assert.match((await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8'), /--sparkline-dot-sm:\s*var\(--chart-dot-active, 6px\);/);
 });
 
-test('segment trend: цвет — статус плана карточки (правка пользователя), без плана — направление; мало оценок — серый', async () => {
+test('segment trend: цвет — ниже плана красный, выше зелёный, в плане и без плана — направление; мало оценок — серый', async () => {
   const { trendTone } = await import('../site/js/blocks/metric-card.js');
   const many = ratingsWithMarks(Array(420).fill(4));
   assert.equal(trendTone(many, { status: 'below', direction: 'up' }), 'negative', 'ниже плана — красный, даже при росте');
   assert.equal(trendTone(many, { status: 'above', direction: 'down' }), 'positive', 'выше плана — зелёный, даже при спаде');
-  assert.equal(trendTone(many, { status: 'in', direction: 'up' }), 'neutral', 'в плане — серый');
+  assert.equal(trendTone(many, { status: 'in', direction: 'up' }), 'positive', 'в плане — по направлению: растёт — зелёный');
+  assert.equal(trendTone(many, { status: 'in', direction: 'down' }), 'negative', 'в плане — падает — красный');
   assert.equal(trendTone(many, { direction: 'up' }), 'positive', 'без плана — направление');
   assert.equal(trendTone(many, { direction: 'flat' }), 'neutral');
   assert.equal(trendTone(many), 'neutral');
@@ -376,4 +377,8 @@ test('бейдж плана — приём плиток тепловой кар�
   const light = tokens.slice(tokens.indexOf(":root[data-theme='light']"));
   assert.match(tokens.slice(0, tokens.indexOf(":root[data-theme='light']")), /--badge-heat-edge:\s*80%;/, 'тёмная — край 80 % тона, по макету');
   assert.match(light, /--badge-heat-center:\s*80%;[\s\S]*--badge-heat-mid:\s*44%;[\s\S]*--badge-heat-edge:\s*9%;[\s\S]*--badge-heat-rx:\s*73%;[\s\S]*--badge-heat-ry:\s*152%;/, 'светлая — плашка по макету: 80 → 9 %, эллипс 73 × 152 %');
+  assert.match(tokens.slice(0, tokens.indexOf(":root[data-theme='light']")), /--badge-heat-rx:\s*62%;\s*--badge-heat-ry:\s*104%;[\s\S]*?--badge-heat-at:\s*50% 64%;/, 'тёмная — форма свечения по макету 5362:3962');
+  assert.match(css, /radial-gradient\(ellipse var\(--badge-heat-rx\) var\(--badge-heat-ry\) at var\(--badge-heat-at\)/);
+  const metrics = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(metrics, /data-plan-glow\]:not\(:has\(\.state\)\)::after \{[^}]*background: color-mix\(in srgb, var\(--plan-tone\) var\(--plan-glow-rim\), transparent\);/, 'кромка статуса — ровная по контуру (макет 5362:3956)');
 });

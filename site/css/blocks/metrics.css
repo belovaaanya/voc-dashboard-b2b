@@ -484,7 +484,8 @@
 .card--metric-segment[data-plan-glow]:not(:has(.state))::after {
   inset: calc(-1 * var(--card-border-width, var(--hairline)));
   padding: var(--card-border-width, var(--hairline));
-  background: radial-gradient(var(--plan-rim-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim), transparent), transparent);
+  /* Кромка статуса по макету 5362:3956 — ровная по всему контуру, а не гаснущая от угла: карточка не сливается с соседями */
+  background: color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim), transparent);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
