@@ -133,8 +133,13 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* Ступени коридора 0 · 30 % · 75 % · 100 % — общие стопы: прозрачный → --color-plan-band-mid → --color-plan-band */
 .sparkline__band-stop {
   stop-color: var(--color-plan-band);
+}
+
+.sparkline__band-stop--mid {
+  stop-color: var(--color-plan-band-mid);
 }
 
 .sparkline__band-stop--clear {

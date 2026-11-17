@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { FakeElement, installFakeDocument } from './fake-dom.js';
 
 installFakeDocument();
@@ -133,7 +133,18 @@ test('J-70 светлые тона — чистые цвета референс�
   assert.equal(value(DARK, '--color-positive-ink'), 'var(--color-positive)', 'в тёмной теме текст тона совпадает с тоном');
   const indicators = read('site/css/components/indicators.css');
   assert.match(indicators, /\[class\*='tone--'\] \{\s*--tone-ink: var\(--tone\);/, 'каждый тон объявляет свой ink — без наследования от родителя');
-  assert.match(indicators, /\.tone--negative \{\s*--tone: var\(--color-negative\);\s*--tone-ink: var\(--color-negative-ink\);/);
+  /* Исключение J-70 (решение пользователя, макет «VOC ролей»): блок сдвигает ink своим токеном — по умолчанию ink темы */
+  assert.match(indicators, /\.tone--negative \{\s*--tone: var\(--color-negative\);\s*--tone-ink: var\(--negative-ink, var\(--color-negative-ink\)\);/);
+  assert.match(indicators, /\.tone--positive \{[^}]*--tone-ink: var\(--positive-ink, var\(--color-positive-ink\)\);/);
+  const owners = readdirSync(new URL('../site/css/blocks/', import.meta.url)).map((name) => `site/css/blocks/${name}`).filter((path) => /--(positive|negative)-ink:/.test(read(path)));
+  assert.deepEqual(owners, ['site/css/blocks/digest.css'], 'светлые цвета дельт макета — только у плиток ролей');
+  assert.match(read('site/css/blocks/digest.css'), /\.role-card \.metric__pair \{\s*--positive-ink: var\(--role-delta-positive\);\s*--negative-ink: var\(--role-delta-negative\);/,
+    'только дельта VOC у числа (14 px SemiBold): при низком контрасте текст не мельче');
+  assert.match(value(DARK, '--type-text-bold'), /^var\(--weight-strong\) 14px\//, 'дельта VOC — 14 px SemiBold');
+  assert.equal(value(DARK, '--weight-strong'), '600');
+  assert.match(read('site/css/blocks/digest.css'), /\.role-card \.metric__pair > \.metric__lead \{\s*font: var\(--type-text-bold\);/, 'дельта VOC — общей ролью');
+  assert.equal(value(LIGHT_MODE, '--role-delta-positive'), '#45CE65');
+  assert.equal(value(LIGHT_MODE, '--role-delta-negative'), '#F15D8F');
   for (const path of ['site/css/components/indicators.css', 'site/css/blocks/conclusion.css']) {
     assert.doesNotMatch(read(path), /^\s*color: var\(--tone\);/m, `${path}: текст через ink`);
   }

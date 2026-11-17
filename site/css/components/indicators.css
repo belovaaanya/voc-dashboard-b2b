@@ -11,12 +11,16 @@
 
 .tone--positive {
   --tone: var(--color-positive);
-  --tone-ink: var(--color-positive-ink);
+  /*
+    Исключение J-70 — решение пользователя по макету «VOC ролей»: блок может задать свой текст тона
+    (`--positive-ink` / `--negative-ink`) только для текста не мельче 14 px SemiBold — дельта VOC у числа плитки роли
+  */
+  --tone-ink: var(--positive-ink, var(--color-positive-ink));
 }
 
 .tone--negative {
   --tone: var(--color-negative);
-  --tone-ink: var(--color-negative-ink);
+  --tone-ink: var(--negative-ink, var(--color-negative-ink));
 }
 
 .tone--neutral {
