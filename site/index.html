@@ -171,16 +171,17 @@
     <!-- J-189: шапка — сетка метрик: VOC канала слева на две строки, справа сегменты, под ними дни плана, распределение и вывод -->
     <div class="metrics-grid" id="metrics"></div>
 
-    <!-- J-40, J-?: группа аналитики — строка-заголовок с общим периодом над тремя карточками: «Динамика и события»
-         (график и календарь событий в одну строку), «Антидрайверы», «Топ проблем» с лентой; main.js оборачивает слот -->
+    <!-- J-40, J-357: группа аналитики — строка-заголовок с общим периодом над карточками; main.js оборачивает слот -->
     <div class="group-slot" id="analysis">
-      <section class="card group-card" aria-label="Динамика и события">
+      <!-- J-?: «Динамика и события» и «Антидрайверы» — снова одна карточка (антидрайверы — секцией под строкой графика),
+           «Топ проблем» — отдельной карточкой -->
+      <section class="card group-card" aria-label="Динамика, события и антидрайверы">
       <div class="group-row">
         <div class="column" id="main"></div>
         <div class="column column--bounded" id="rail-main"></div>
       </div>
+      <div class="column group-section" id="drivers"></div>
       </section>
-      <div class="column" id="drivers"></div>
       <div class="column" id="problems"></div>
     </div>
 
