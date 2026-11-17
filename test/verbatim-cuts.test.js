@@ -143,7 +143,7 @@ test('R-49, J-139 название строки — значение разре�
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const groups = block.element.querySelectorAll('.segmented').map((group) => group.attributes['aria-label']);
-  assert.deepEqual(groups, ['Разрез топа проблем', 'Сортировка топа проблем: сначала', 'Динамика топа проблем', 'Шаг частотности проблем']);
+  assert.deepEqual(groups, ['Разрез топа проблем', 'Сортировка топа проблем: сначала', 'Динамика топа проблем'], 'своего переключателя шага нет — шаг общий у группы аналитики');
   assert.ok(block.element.querySelector('.problem-toolbar').querySelector('.verbatim-search'), 'J-136: переключатели — в строке поиска');
   assert.equal(block.element.querySelector('.problem-groups'), null, 'J-139: списка групп слева нет');
   assert.deepEqual(names(block), ['Проблема 1', 'Проблема 2', 'Проблема 3']);
@@ -768,4 +768,20 @@ test('урон по проблематикам — «бета»: таб и ко�
   } finally {
     cutTab(block, 'Функ. область и проблематика').dispatch('click');
   }
+});
+
+test('шаг таблицы — общий шаг группы аналитики: ручные дни и кварталы — ближайший с подписью почему, автоматический — молча', () => {
+  const part = (step, stepIsAuto = false) => {
+    const block = createBlock({ id: 'test', title: 'Топ проблем' });
+    renderVerbatimCards(block, { ...contextFor(), step, stepIsAuto });
+    const node = block.element.querySelector('.problem-table__part--steps');
+    return readableText(node) || node.title;
+  };
+  assert.match(part('week'), /по неделям$/);
+  assert.match(part('month'), /по месяцам$/);
+  assert.match(part('day'), /по неделям: дни для таблицы слишком мелкие$/, 'ручной шаг — подпись замены');
+  assert.match(part('quarter'), /по месяцам: кварталы для таблицы слишком крупные$/);
+  assert.match(part('day', true), /по неделям$/, 'автоматический шаг (без step в URL) — замена молча');
+  assert.match(part('quarter', true), /по месяцам$/);
+  assert.match(part(undefined), /по неделям$/, 'вне группы — недели');
 });

@@ -11,7 +11,6 @@ import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
 import { sideToggle } from '../components/side-toggle.js';
 import { pagingButtons } from '../components/paging.js';
-import { scaleTabs } from '../components/scale-tabs.js';
 import { fitStep, stepNote } from '../state/group-step.js';
 import { searchField } from '../components/search-field.js';
 import { emptyTableRow, statusPanel } from '../components/status-panel.js';
@@ -244,7 +243,8 @@ function segmentCode(code, label) {
 }
 
 const CHANNEL_WITH_OS = 'АБМ';
-const SCALE_TABS = [{ value: 'week', label: 'Недели' }, { value: 'month', label: 'Месяцы' }];
+/* Шаги таблицы динамики: своего переключателя нет — шаг общий у группы аналитики */
+const TABLE_STEPS = ['week', 'month'];
 /*
   J-?: шаг — общий шаг группы аналитики; дни и кварталы таблице не подходят — она берёт ближайший; выбранный вручную
   шаг подписывает в динамике («по неделям: дни для таблицы слишком мелкие»), автоматический заменяет молча
@@ -252,27 +252,19 @@ const SCALE_TABS = [{ value: 'week', label: 'Недели' }, { value: 'month', 
 const STEP_FIT_REASON = { day: 'дни для таблицы слишком мелкие', quarter: 'кварталы для таблицы слишком крупные' };
 const groupStepFit = { from: null };
 function takeGroupStep(step, auto) {
-  if (!step) return;
+  /* Без шага группы (блок вне группы аналитики) — недели, как раньше по умолчанию, без подписи замены */
+  if (!step) {
+    selectedScale = 'week';
+    groupStepFit.from = null;
+    return;
+  }
   /* Автоматический шаг заменяется молча: подпись замены — только у выбранного вручную */
-  const fit = fitStep(step, SCALE_TABS.map(({ value }) => value), { auto });
+  const fit = fitStep(step, TABLE_STEPS, { auto });
   selectedScale = fit.step;
   groupStepFit.from = fit.fitted ? step : null;
 }
 const segmentKey = (code) => (!code || code === 'Без сегмента' ? '' : code);
 
-function stepTabs(block, context) {
-  return scaleTabs({
-    label: 'Шаг частотности проблем',
-    options: SCALE_TABS,
-    selected: selectedScale,
-    onSelect: (value) => {
-      /* J-?: в группе аналитики шаг общий — выбор пишет его в состояние группы */
-      if (context.setStep) return context.setStep(value);
-      selectedScale = value;
-      rerenderInPlace(block, context);
-    },
-  });
-}
 
 /*
   Колонки сегментов — только ММБ, СБ, КИБ в порядке карточек метрик (J-42, J-120) и только те, что есть в срезе.
@@ -1025,7 +1017,7 @@ export function renderVerbatimCards(block, context) {
   const previous = compared ? driverRows(context.previousSlice, driver, context.reference)
     .filter(({ appeal_date: date }) => date >= compared.from && date <= compared.to) : [];
   const metricTabs = () => (context.analyst ? dynamicsTabs(block, context) : null);
-  const controls = () => [driverChip(context), cutTabs(block, context), metricTabs(), stepTabs(block, context)].filter(Boolean);
+  const controls = () => [driverChip(context), cutTabs(block, context), metricTabs()].filter(Boolean);
   const head = (extra = {}) => block.setHead({ controls: controls(), ...extra });
   if (current.length === 0) {
     head();
@@ -1055,7 +1047,7 @@ export function renderVerbatimCards(block, context) {
     высоту. Кнопка, которая прячет ленту и отдаёт её место таблице, — в верхней строке колонки ленты
   */
   const toolbar = element('div', 'problem-toolbar');
-  toolbar.append(...[problemSearch(refilter), cutTabs(block, context), orderTabs(block, context), metricTabs(), stepTabs(block, context)].filter(Boolean));
+  toolbar.append(...[problemSearch(refilter), cutTabs(block, context), orderTabs(block, context), metricTabs()].filter(Boolean));
   const column = element('div', 'verbatim-problems__list');
   column.append(toolbar, scroll, ...(columns.os ? [versionLegend()] : []), buttons);
   const content = element('div', 'verbatim-problems');
