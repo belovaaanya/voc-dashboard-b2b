@@ -402,6 +402,12 @@
   white-space: nowrap;
 }
 
+/* Ниже Q75 — без рамки и подложки, просто число, как на ежемесячном слайде (правка 17.11): заливка только у сильных */
+.digest-pill.heatmap-cell--muted {
+  border-color: transparent;
+  background: none;
+}
+
 .digest-table {
   table-layout: fixed;
 }
