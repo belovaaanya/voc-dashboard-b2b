@@ -20,22 +20,28 @@ test('подложка карточки светлой темы — 1 в 1 по 
   assert.match(read('site/css/shell.css'), /border: var\(--card-border-width\) solid var\(--color-card-border\);/);
 });
 
-test('один коридор плана: стопы 30 %, 75 % и край из общих токенов, тройка темы', () => {
-  /* Светлая — прежняя: плато с 75 % (high = band) */
-  assert.deepEqual([token(LIGHT, 'color-plan-band-mid'), token(LIGHT, 'color-plan-band-high'), token(LIGHT, 'color-plan-band')],
-    ['rgba(195, 243, 205, 0.2)', 'var(--color-plan-band)', 'rgba(87, 210, 112, 0.2)']);
-  /* Тёмная — по макету 5415:21: один #2DDA93, α линейно 0 → 0,133; стопы 30 % и 75 % на этой прямой */
-  const dark = ['color-plan-band-mid', 'color-plan-band-high', 'color-plan-band'].map((name) => token(DARK, name));
-  assert.deepEqual(dark, ['rgba(45, 218, 147, 0.04)', 'rgba(45, 218, 147, 0.1)', 'rgba(45, 218, 147, 0.133)']);
-  const alpha = dark.map((value) => Number(value.match(/([\d.]+)\)$/)[1]));
-  assert.ok(Math.abs(alpha[0] - alpha[2] * 0.3) < 0.002 && Math.abs(alpha[1] - alpha[2] * 0.75) < 0.002, 'тёмный коридор — линейный');
+test('один коридор плана: стопы 30 %, 75 % и край из общих токенов, линейные в обеих темах', () => {
+  /* По макетам плитки роли: один цвет темы, α линейно от 0; стопы 30 % и 75 % на этой прямой */
+  const names = ['color-plan-band-mid', 'color-plan-band-high', 'color-plan-band'];
+  const dark = names.map((name) => token(DARK, name));
+  const light = names.map((name) => token(LIGHT, name));
+  assert.deepEqual(dark, ['rgba(45, 218, 147, 0.04)', 'rgba(45, 218, 147, 0.1)', 'rgba(45, 218, 147, 0.133)'], 'тёмная — 5415:21');
+  assert.deepEqual(light, ['rgba(127, 243, 175, 0.12)', 'rgba(127, 243, 175, 0.24)', 'rgba(127, 243, 175, 0.3)'], 'светлая — 5416:24');
+  /* Линейность: α на 30 % и 75 % — на прямой от α левого края макета (тёмная 0; светлая ≈ 0,05 — градиент шире полосы) */
+  for (const [theme, values, start] of [['тёмный', dark, 0], ['светлый', light, 0.05]]) {
+    const alpha = values.map((value) => Number(value.match(/([\d.]+)\)$/)[1]));
+    const at = (offset) => start + (alpha[2] - start) * offset;
+    assert.ok(Math.abs(alpha[0] - at(0.3)) < 0.006 && Math.abs(alpha[1] - at(0.75)) < 0.006, `${theme} коридор — линейный`);
+  }
   assert.match(token(DARK, 'plan-band-gradient'),
     /transparent, var\(--color-plan-band-mid\) 30%, var\(--color-plan-band-high\) 75%, var\(--color-plan-band\)\)/);
   const chart = read('site/js/blocks/dynamics.js');
   assert.match(chart, /chart-plan-band-stop--mid', \{ offset: 0\.3 \}/);
   assert.match(chart, /chart-plan-band-stop--high', \{ offset: 0\.75 \}/);
   assert.match(chart, /'chart-plan-band-stop', \{ offset: 1 \}/);
-  /* Радиус коридора плитки роли: тёмная 10 по макету, светлая — общий радиус мини-линий */
+  assert.match(read('site/css/blocks/dynamics.css'), /\.chart-plan-band-stop--clear\s*\{\s*stop-color: var\(--color-plan-band-mid\);\s*stop-opacity: 0;/,
+    'край графика — без серого, как у мини-линий');
+  /* Радиус коридора плитки роли — 10 по макетам обеих тем, своего значения у светлой нет */
   assert.equal(token(DARK, 'radius-band-tile'), '10px');
-  assert.equal(token(LIGHT, 'radius-band-tile'), 'var(--radius-plan-band-line)');
+  assert.equal(token(LIGHT, 'radius-band-tile'), undefined);
 });
