@@ -533,7 +533,10 @@
   --heatmap-bad-shape: ellipse 58% 120% at 50% 50%;
   --heatmap-hot-shape: ellipse 73% 152% at 50% 50%;
   --heatmap-good-hot: #45CE65;
-  --heatmap-good-hot-fill: radial-gradient(ellipse 84% 92% at 50% 50%, #45CE65, #6DD77C 22%, #95DF93 44%, rgba(153, 241, 152, 0));
+  --heatmap-good-soft: #95DF93;
+  --heatmap-good-shape: ellipse 84% 92% at 50% 50%;
+  --heatmap-good-mid: 70%;
+  --heatmap-good-mid-stop: 44%;
   /* Рамка карточки прямой речи тише общей кромки тона: пять карточек подряд не сливаются в красную полосу */
   --verbatim-rim: 28%;
   /* J-73: основа плитки «Топ проблем» под заливкой тона; в светлой теме — белая, без серой подложки */
@@ -621,12 +624,10 @@
     в смеси с тоном получается мятный и розовый
   */
   --chart-line-neutral: var(--color-neutral);
-  --heatmap-row-title-width: 160px;
+  --heatmap-row-title-width: 200px;
   /* J-68: стык подписей с плитками и правый край — затуханием; пределы ширины колонки — в antidrivers.js */
   --heatmap-fade: 24px;
   --heatmap-cell-width: 80px;
-  /* Колонка «Упоминаний» справа от карты: «12 345 · 100,0 %» подписью — без переноса */
-  --heatmap-freq-width: 112px;
   /* J-71: пустая плитка heatmap (интервал без оценок) */
   --heat-cell-empty: var(--color-surface-sunken);
   /* Липкие подписи строк — тон левой части градиента карточки (J-15): плоский --color-surface читался бы полосой */

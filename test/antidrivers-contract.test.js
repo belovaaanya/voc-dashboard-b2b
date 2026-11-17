@@ -59,28 +59,29 @@ test('ANTI-7 positive control: ФО back in the cuts and a reordered list are ca
   assert.deepEqual(cutOffences(`${source}\nconst cuts = [...dimensions, CATEGORY_CUT];`), ['ДКО back']);
 });
 
-/* Подпись строки — до двух строк с многоточием после второй, полная — в подсказке, имя строки то же (R-47) */
+/* Подпись строки — одна строка с многоточием, полная — в подсказке, имя строки то же (R-47); одинаковое начало — обрезка посередине */
 function labelOffences(source, css) {
-  const rule = css.match(/\.heatmap__row-label\s*\{([^}]*)\}/)?.[1] ?? '';
+  const rule = css.match(/\.heatmap__row-label,\s*\.heatmap__freq-label\s*\{([^}]*)\}/)?.[1] ?? '';
   return [
-    [!/white-space:\s*nowrap/.test(rule) && /-webkit-box-orient:\s*vertical/.test(rule), 'two lines'],
+    [/white-space:\s*nowrap/.test(rule), 'nowrap'],
     [/overflow:\s*hidden/.test(rule), 'overflow'],
-    [/-webkit-line-clamp:\s*2;/.test(rule), 'ellipsis'],
+    [/text-overflow:\s*ellipsis/.test(rule), 'ellipsis'],
     [/max-width:\s*calc\(var\(--heatmap-row-title-width\)/.test(rule), 'fixed width'],
     [/withOverflowTitle\(element\('span', 'heatmap__row-label'/.test(source), 'tooltip'],
+    [/cutSameStarts\(view\);/.test(source), 'middle cut'],
   ].filter(([ok]) => !ok).map(([, name]) => name);
 }
 
-test('ANTI-14 row label SHOULD wrap to two lines with an ellipsis after the second and the full name in a tooltip', () => {
+test('ANTI-14 row label SHOULD stay on one line, cut in the middle when starts collide, full name in a tooltip', () => {
   assert.deepEqual(labelOffences(read('site/js/blocks/antidrivers.js'), CSS), []);
   assert.match(read('tools/visual_audit.mjs'), /\.heatmap__row-label:has\(> \[title\]\)/);
 });
 
-test('ANTI-14 positive control: a one-line label, a three-line label and a label without tooltip are caught', () => {
+test('ANTI-14 positive control: a wrapping label, a label without tooltip and no middle cut are caught', () => {
   const source = read('site/js/blocks/antidrivers.js');
-  assert.deepEqual(labelOffences(source, CSS.replace('-webkit-box-orient: vertical;', 'white-space: nowrap;')), ['two lines']);
-  assert.deepEqual(labelOffences(source, CSS.replace('-webkit-line-clamp: 2;', '-webkit-line-clamp: 3;')), ['ellipsis']);
+  assert.deepEqual(labelOffences(source, CSS.replace('white-space: nowrap;', 'white-space: normal;')), ['nowrap']);
   assert.deepEqual(labelOffences(source.replaceAll('withOverflowTitle(element', '(element'), CSS), ['tooltip']);
+  assert.deepEqual(labelOffences(source.replace('cutSameStarts(view);', ''), CSS), ['middle cut']);
 });
 
 /* Ячейка доступна с клавиатуры, подсказка открывается наведением и фокусом и гаснет без них (R-18) */
@@ -210,23 +211,17 @@ test('J-181 блоки не держат на уровне модуля функ
   assert.match('let cutTabs = () => null;', REBOUND_FUNCTION, 'positive control');
 });
 
-/* Ширина колонки по названиям (J-193) меряется в одну строку: перенос на две строки не прячет переполнение */
-test('ANTI-14 title width SHOULD be measured with one-line labels', () => {
-  const source = read('site/js/blocks/antidrivers.js');
-  assert.match(source, /view\.dataset\.measureTitles = '';\s*const measured = contentTitleWidth\([^;]*;\s*delete view\.dataset\.measureTitles;/);
-  assert.match(CSS, /\.antidriver-heatmap\[data-measure-titles\] \.heatmap__row-label\s*\{[^}]*white-space:\s*nowrap/);
-});
-
 /* Ячейки по макету пользователя (Figma 5366:8325 / 5362:3817): значения — токены, светлая красная — заливка от центра */
 function figmaCellOffences(css, tokens, source) {
   return [
     [/\.antidriver-heatmap \.heatmap-cell,\s*\.antidriver-heatmap \.heatmap-cell--muted\s*\{[^}]*background:\s*var\(--heatmap-cell-surface\)/.test(css), 'surface'],
     [/:root\[data-theme='light'\] \.antidriver-heatmap \.heatmap-cell--bad:not\(\.heatmap-cell--muted\)\s*\{[^}]*--bad-share:\s*clamp\([^}]*var\(--heat-strength[^}]*var\(--heatmap-bad-core\) var\(--bad-share\)/.test(css), 'light fill grows with strength'],
     [/\.heatmap-cell--bad\.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--color-negative\) var\(--heatmap-bad-share-max\)/.test(css), 'hot red'],
-    [/\.heatmap-cell--good\.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*var\(--heatmap-good-hot-fill\)/.test(css), 'hot green'],
+    [/:root\[data-theme='light'\] \.antidriver-heatmap \.heatmap-cell--good:not\(\.heatmap-cell--muted\)\s*\{[^}]*--good-core:\s*color-mix\(in srgb, var\(--heatmap-good-hot\)[^}]*var\(--heat-strength[^}]*var\(--heatmap-good-soft\)[^}]*radial-gradient\(var\(--heatmap-good-shape\), var\(--good-core\)/.test(css), 'green from centre by strength'],
+    [/\.heatmap-cell--bad\[aria-pressed='true'\]\s*\{[^}]*--cell-ring:\s*var\(--color-negative\)/.test(css) && /\.heatmap-cell--good\[aria-pressed='true'\]\s*\{[^}]*--cell-ring:\s*var\(--color-positive\)/.test(css), 'tone ring'],
     [/\.antidriver-heatmap \.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*color:\s*var\(--color-on-accent\)[^}]*font:\s*var\(--type-caption-bold\)/.test(css), 'hot text'],
     [(tokens.match(/--heatmap-cell-surface:/g) ?? []).length === 2, 'surface in both themes'],
-    [/const HOT_LEVEL = 0\.5;/.test(source) && /hotBad = highlight\.tone === 'bad'[^;]*highlight\.strength >= HOT_LEVEL;/.test(source) && /hotGood = highlight\.tone === 'good'[^;]*selectedDay\(context, column\);/.test(source), 'threshold'],
+    [/const HOT_LEVEL = 0\.5;/.test(source) && /highlight\.strength >= HOT_LEVEL\s*\? 'antidriver-cell--hot'/.test(source) && !/selectedDay/.test(source), 'threshold'],
     [!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css.slice(css.indexOf('Ячейки карты по макету'))), 'raw colours in block'],
   ].filter(([ok]) => !ok).map(([, name]) => name);
 }
@@ -239,18 +234,17 @@ test('ANTI-16 positive control: a raw colour and a missing light fill are caught
   const tokens = read('site/css/tokens.css');
   const source = read('site/js/blocks/antidrivers.js');
   assert.deepEqual(figmaCellOffences(`${CSS}\n.antidriver-heatmap .x { color: #FF2468; }`, tokens, source), ['raw colours in block']);
-  assert.deepEqual(figmaCellOffences(CSS.replace('var(--heatmap-good-hot-fill);', 'var(--tone-pill);'), tokens, source), ['hot green']);
+  assert.deepEqual(figmaCellOffences(CSS.replace('radial-gradient(var(--heatmap-good-shape), var(--good-core)', 'var(--tone-pill'), tokens, source), ['green from centre by strength']);
   assert.deepEqual(figmaCellOffences(CSS, tokens, source.replace('const HOT_LEVEL = 0.5;', 'const HOT_LEVEL = 0.75;')), ['threshold']);
 });
 
-/* Частотность справа — подписью без заливки, закреплена справа; затухание края — левее неё */
-test('колонка «Упоминаний» закреплена справа, без пилюли, затухание края — левее неё', () => {
+/* Частотность — второй таблицей под картой: тот же шаг, простой текст без пилюли и заливки; колонки «Упоминаний» справа нет */
+test('частотность — вторая таблица под картой простым текстом, колонки справа нет', () => {
+  const source = read('site/js/blocks/antidrivers.js');
+  assert.match(source, /frequencyBody\(context, shown\.heatmap, shown\.tagged\)/);
+  assert.doesNotMatch(source, /frequencyCell|withFrequency|'heatmap__freq', 'Упоминаний'/);
   const rule = CSS.match(/\.heatmap \.heatmap__freq\s*\{([^}]*)\}/)?.[1] ?? '';
-  assert.match(rule, /position:\s*sticky/);
-  assert.match(rule, /inset-inline-end:\s*0/);
-  assert.match(rule, /min-width:\s*var\(--heatmap-freq-width\)/);
-  assert.match(rule, /background:\s*var\(--heatmap-sticky-fill\)/, 'фон карточки, не заливка тона');
-  assert.doesNotMatch(rule, /tone|radius/);
-  assert.match(CSS, /data-fade-end='true'\]\)::after\s*\{[^}]*inset-inline-end:\s*var\(--heatmap-freq-width\)/);
-  assert.doesNotMatch(read('site/js/blocks/antidrivers.js'), /heatCell\([^)]*frequency/, 'не пилюля');
+  assert.match(rule, /color:\s*var\(--color-text-list\)/);
+  assert.doesNotMatch(rule, /background|border|tone|sticky/, 'без фона, рамки и закрепления');
+  assert.doesNotMatch(read('site/css/tokens.css'), /--heatmap-freq-width/);
 });
