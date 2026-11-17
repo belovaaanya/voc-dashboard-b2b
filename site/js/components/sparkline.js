@@ -139,7 +139,8 @@ function appendPlanFill(svg, points, scale, band) {
   `flatBand` — коридор без размытия и скругления; заливка та же, что везде: зелёный градиент `--color-plan-band` слева направо
   (неделя 16–22.11 — коридор плана везде зелёный, раньше `flatBand` давал серую ровную заливку)
 */
-export function sparkline(values, { tone, domain, wide = false, fill = false, band: singleBand = null, bands = null, zones = true, label = null, axis = null, glow = false, crispBand = false, flatBand = false, labelBelow = null, halo = false, endRule = false, level = null, planFill = false, dots = null }) {
+/* `partial` — по точкам: неполный интервал (месяц ещё идёт) — полая точка, как `chart-point--partial` графика динамики */
+export function sparkline(values, { tone, domain, wide = false, fill = false, band: singleBand = null, bands = null, zones = true, label = null, axis = null, glow = false, crispBand = false, flatBand = false, labelBelow = null, halo = false, endRule = false, level = null, planFill = false, dots = null, partial = null }) {
   const sameBand = (left, right) => left && right && left.min === right.min && left.max === right.max;
   const known = bands?.filter(Boolean) ?? [];
   const stepped = known.length > 0 && !known.every((item) => sameBand(item, known[0])) ? bands : null;
@@ -209,7 +210,7 @@ export function sparkline(values, { tone, domain, wide = false, fill = false, ba
   if (endRule && last) plot.append(at(element('span', `sparkline__rule tone--${tone}`), last.x, last.y));
   points.forEach(({ x, y }, index) => {
     if (y === null) return;
-    plot.append(at(element('span', `sparkline__marker${planTone(values[index], index) || ` tone--${tone}`}`), x, y));
+    plot.append(at(element('span', `sparkline__marker${partial?.[index] ? ' sparkline__marker--partial' : ''}${planTone(values[index], index) || ` tone--${tone}`}`), x, y));
     const text = label?.(values[index], index);
     if (text === null || text === undefined) return;
     const edge = index === 0 && points.length > 1 ? ' sparkline-labels__value--start' : index === points.length - 1 && points.length > 1 ? ' sparkline-labels__value--end' : '';

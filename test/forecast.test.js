@@ -73,6 +73,9 @@ test('FC-6 незаконченный период: дельта оценок т
   const october = resolvePreset('month', '2026-10-31');
   assert.equal(tone(countGroupNode(1300, 2800, october)), 'tone--negative');
   assert.equal(tone(countGroupNode(3000, 2800, october)), 'tone--quiet');
+  /* Карточки метрик главной: в незаконченном периоде дельты оценок нет (решение после созвона 17.11), в законченном — есть */
+  assert.equal(countGroupNode(1300, 2800, NOVEMBER, { unfinishedDelta: false }).querySelector('.metric__count-delta'), null);
+  assert.ok(countGroupNode(1300, 2800, october, { unfinishedDelta: false }).querySelector('.metric__count-delta'));
   const css = readFileSync(new URL('../site/css/components/indicators.css', import.meta.url), 'utf8');
   assert.match(css, /\.tone--faint\s*\{[^}]*--tone:\s*var\(--color-text-tertiary\)/);
 });

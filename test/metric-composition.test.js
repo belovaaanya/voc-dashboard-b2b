@@ -62,10 +62,12 @@ function renderSegment(rows, previous) {
 test('J-65 малая выборка: число с дельтой, под ним объём и пометка одной подписью', () => {
   assert.deepEqual(renderSegment(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5])), [
     ['metric__pair', 'metric__value', 'metric__lead'],
-    ['metric__caption', 'metric__count', 'metric__warning'],
-  ], '«N оценок» с дельтой — одна пара подписи');
+    ['metric__caption', 'metric__count'],
+  ], '«N оценок» с пометкой и дельтой — одна пара подписи');
   const [, caption] = renderSegmentNodes(ratingsWithMarks([5, 4, 5]), ratingsWithMarks([5, 5]));
   const count = caption.children[0];
+  assert.deepEqual([...count.children].map((node) => classes(node).find((name) => name.startsWith('metric__'))), ['metric__meta', 'metric__warning', 'metric__count-delta'],
+    '«!» — сразу за «N оценок», перед дельтой оценок: значок у числа, которое объясняет');
   assert.ok(classes(count).includes('metric__count') && classes(count).includes('value-delta'), 'объём с дельтой — неразрывная пара valueDelta');
   assert.ok(classes([...count.children].at(-1)).includes("metric__count-delta") && classes([...count.children].at(-1)).includes("tone--quiet"), 'рост объёма — вторым серым, дельта внутри узла');
 });
@@ -249,17 +251,45 @@ test('segment trend: цвет — ниже плана красный, выше �
   assert.equal(trendTone(ratingsWithMarks(Array(12).fill(4)), { status: 'below' }), 'neutral', 'мало оценок — серый, как карточка без свечения');
 });
 
-test('segment trend: незаконченный месяц или квартал — три полных блока до него, не недели', async () => {
+test('segment trend: незаконченный месяц или квартал — последняя точка он сам, неполная', async () => {
   const { trendSteps, trendStep } = await import('../site/js/core/segment-trend.js');
   const { resolvePreset } = await import('../site/js/core/period.js');
   const november = resolvePreset('month', '2026-11-13');
   assert.equal(november.complete, false);
   assert.equal(trendStep(november), 'month');
-  assert.deepEqual(trendSteps(november).map(({ label }) => label), ['авг', 'сен', 'окт'], 'последняя точка — октябрь, последний полный месяц');
-  assert.deepEqual(trendSteps(november).at(-1), { from: '2026-10-01', to: '2026-10-31', label: 'окт' });
-  assert.deepEqual(trendSteps(resolvePreset('quarter', '2026-11-13')).map(({ label }) => label), ['Q1', 'Q2', 'Q3']);
-  assert.deepEqual(trendSteps(resolvePreset('month', '2026-10-31')).map(({ label }) => label), ['авг', 'сен', 'окт'], 'законченный месяц — как был');
+  assert.deepEqual(trendSteps(november).map(({ label }) => label), ['сен', 'окт', 'ноя'], 'не недели и не три полных до него');
+  assert.deepEqual(trendSteps(november).at(-1), { from: '2026-11-01', to: '2026-11-13', label: 'ноя', partial: true }, 'по дату выгрузки, помечена неполной');
+  assert.equal(trendSteps(november)[1].partial, undefined, 'полные шаги без пометки');
+  const quarter = trendSteps(resolvePreset('quarter', '2026-11-13'));
+  assert.deepEqual(quarter.map(({ label }) => label), ['Q2', 'Q3', 'Q4']);
+  assert.equal(quarter.at(-1).partial, true);
+  const october = trendSteps(resolvePreset('month', '2026-10-31'));
+  assert.deepEqual(october.map(({ label }) => label), ['авг', 'сен', 'окт'], 'законченный месяц — как был');
+  assert.equal(october.at(-1).partial, undefined);
   assert.equal(trendStep({ from: '2026-11-01', to: '2026-11-13' }), 'week', 'произвольный диапазон с 1-го — недели, как были');
+});
+
+test('segment trend: неполная точка полая, её малая выборка — «!» у шага; подпись крайней точки не наезжает на линию', async () => {
+  const { trendNode } = await import('../site/js/blocks/metric-card.js');
+  const { trendSteps } = await import('../site/js/core/segment-trend.js');
+  const { resolvePreset } = await import('../site/js/core/period.js');
+  const steps = trendSteps(resolvePreset('month', '2026-11-13'));
+  const trend = trendNode([4.9, 4.8, 4.7], steps, 'month', { lastSufficient: false });
+  const markers = [...trend.querySelectorAll('.sparkline__marker')];
+  assert.deepEqual(markers.map((node) => classes(node).includes('sparkline__marker--partial')), [false, false, true], 'полая — только неполная последняя');
+  const endTick = trend.querySelector('.sparkline-labels__tick--end');
+  assert.ok([...endTick.children].some((node) => node.attributes?.class?.includes('metric__trend-warning')), '«!» у подписи шага неполной точки');
+  assert.match(trend.getAttribute('aria-label'), /ноя \(неполный, мало оценок\) 4,70/);
+  assert.equal(trendNode([4.9, 4.8, 4.7], steps, 'month').querySelector('.metric__trend-warning'), null, 'достаточная выборка — без «!»');
+  const full = trendSteps(resolvePreset('month', '2026-10-31'));
+  assert.equal(trendNode([4.9, 4.8, 4.7], full, 'month', { lastSufficient: false }).querySelector('.metric__trend-warning'), null,
+    'законченный шаг — «!» уже у «N оценок» карточки');
+  assert.equal(trendNode([4.9, 4.8, 4.7], full, 'month').querySelector('.sparkline__marker--partial'), null);
+  /* Линия к последней точке приходит сверху — её подпись под точкой; первая точка выше соседа — над ней */
+  const values = [...trend.querySelectorAll('.sparkline-labels__value')];
+  assert.deepEqual(values.map((node) => classes(node).includes('sparkline-labels__value--below')), [false, true]);
+  const rising = [...trendNode([4.7, 4.8, 4.9], steps, 'month').querySelectorAll('.sparkline-labels__value')];
+  assert.deepEqual(rising.map((node) => classes(node).includes('sparkline-labels__value--below')), [true, false], 'рост: линия уходит вверх от первой точки — её подпись снизу');
 });
 
 test('segment trend: зона по ширине бейджа плана — невидимая копия бейджа в колонке тренда; без плана копии нет', async () => {
