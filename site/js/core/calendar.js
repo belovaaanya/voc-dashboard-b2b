@@ -59,6 +59,8 @@ export function eventType(event) {
   }
   if (event.calendar) {
     const color = { above: 'mint', in: 'yellow', below: RED }[event.planStatus] ?? ORANGE;
+    /* Правка к 1.4.20: серия дней канала ниже плана — одна строка с числом дней */
+    if (event.rule === 'plan' && event.streak > 1) return { label: `Снижение VOC ниже плана · ${event.streak}\u00a0дн`, color };
     return { label: event.planStatus === 'below' ? 'Снижение VOC ниже плана' : 'Снижение VOC', color };
   }
   if (event.metric === VOC_METRIC) {

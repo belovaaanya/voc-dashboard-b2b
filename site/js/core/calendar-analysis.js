@@ -3,7 +3,7 @@ import {
   ANOMALY_TRACKS, BELOW, VOC_METRIC, MIN_EVENT_RATINGS,
   detectAnomalies, distinctAnomalies, isWorkingDay, measureEvents, sampledSeries, workingDays,
 } from './anomalies.js';
-import { earliestDate, latestDate } from './dates.js';
+import { earliestDate, latestDate, shiftDay } from './dates.js';
 import { ignoredCauseKey } from './analytical-causes.js';
 import { breakdown, UNLABELLED } from './breakdown.js';
 import { ANOMALY_EVENT, SUSTAINED_EVENT, collapseSeries, sortEvents } from './calendar.js';
@@ -53,40 +53,56 @@ export function calendarAnomalies({ rows, reference, period, channel, filters = 
 }
 
 /**
- * «Снижение ниже плана» (правка к 1.4.20): каждый календарный день периода, где у канала не меньше 30 оценок и VOC ниже
- * нижней границы коридора плана канала минимум на 0,05. Событие — тип «Крит. снижение VOC» с тегом «Снижение VOC ниже
- * плана», день — один. Сегменты по плану не проверяются (решение пользователя).
+ * «Снижение ниже плана» (правка к 1.4.20): день, где у канала не меньше 30 оценок и VOC ниже нижней границы коридора
+ * плана канала минимум на 0,05 (точные значения, без округления — как у «Крит. снижения», D-21). Дни подряд — одна
+ * серия, как у инцидентов: день без оценок или не оценённый (меньше 30 оценок, нет плана) серию не рвёт, день в плане
+ * или выше — рвёт. Серия видна, если её последний день в периоде; началась раньше — `startsBeforePeriod`. Событие — тип
+ * «Крит. снижение VOC» с тегом «Снижение VOC ниже плана · N дн»; VOC серии — минимальный дневной. Сегменты по плану
+ * не проверяются (решение пользователя).
  */
 export function detectPlanDrops({ rows, reference, period, channel, dataEnd = latestDate(rows) }) {
   if (!rows.length || !channel) return [];
   const end = dataEnd && dataEnd < period.to ? dataEnd : period.to;
   const byDay = new Map();
   for (const row of rows) {
-    if (row.appeal_date < period.from || row.appeal_date > end) continue;
+    if (row.appeal_date > end) continue;
     if (!byDay.has(row.appeal_date)) byDay.set(row.appeal_date, []);
     byDay.get(row.appeal_date).push(row);
   }
-  const project = { channel: (row) => [row.channel] };
   const events = [];
-  for (const [date, dayRows] of byDay) {
+  let run = [];
+  const flush = () => {
+    if (run.length && run.at(-1).date >= period.from) events.push(planDropSeries(run, channel, period));
+    run = [];
+  };
+  for (const date of [...byDay.keys()].sort()) {
     const plan = planFor(reference?.plan, { channel, from: date, to: date });
-    if (!plan) continue;
-    for (const dimension of PLAN_DROP_DIMENSIONS) {
-      for (const group of breakdown(dayRows, project[dimension])) {
-        if (group.key === UNLABELLED || group.mentions < PLAN_DROP_MIN_RATINGS || group.voc === null) continue;
-        const gap = plan.min - group.voc;
-        if (gap < PLAN_DROP_GAP - 1e-9) continue;
-        events.push({
-          kind: ANOMALY_EVENT, rule: 'plan', calendar: true, channel, metric: VOC_METRIC, dimension, key: group.key,
-          direction: BELOW, date, from: date, days: [date], streak: 1, startsBeforePeriod: false,
-          value: group.voc, dayVoc: group.voc, ratings: group.mentions, plan, planStatus: BELOW_PLAN, planGap: gap,
-          delta: -gap, belowPlanDays: 1, tone: NEGATIVE, severity: CRITICAL,
-          seriesByDay: [{ date, ratings: group.mentions, voc: group.voc, gap }],
-        });
-      }
-    }
+    const [group] = breakdown(byDay.get(date), (row) => [row.channel]).filter(({ key }) => key !== UNLABELLED);
+    if (!plan || !group || group.mentions < PLAN_DROP_MIN_RATINGS || group.voc === null) continue;
+    const gap = plan.min - group.voc;
+    if (gap >= PLAN_DROP_GAP - 1e-9) run.push({ date, group, plan, gap });
+    else flush();
   }
+  flush();
   return sortEvents(events);
+}
+
+function planDropSeries(run, channel, period) {
+  const first = run[0].date;
+  const last = run.at(-1);
+  const lowest = run.reduce((low, day) => (day.group.voc < low.group.voc ? day : low));
+  const ratings = run.reduce((sum, { group }) => sum + group.mentions, 0);
+  /* Дни серии — подряд от первого до последнего: точки полосы соединены линией и через день без оценок */
+  const days = [];
+  for (let date = first; date <= last.date; date = shiftDay(date, 1)) days.push(date);
+  return {
+    kind: ANOMALY_EVENT, rule: 'plan', calendar: true, channel, metric: VOC_METRIC, dimension: 'channel', key: lowest.group.key,
+    direction: BELOW, date: last.date, from: first, days, streak: run.length, startsBeforePeriod: first < period.from,
+    value: lowest.group.voc, dayVoc: lowest.group.voc, ratings, plan: lowest.plan, planStatus: BELOW_PLAN,
+    planGap: lowest.gap, delta: -lowest.gap, belowPlanDays: run.length, tone: NEGATIVE, severity: CRITICAL,
+    seriesRatings: ratings, seriesDays: run.map(({ date }) => date),
+    seriesByDay: run.map(({ date, group, gap }) => ({ date, ratings: group.mentions, voc: group.voc, gap })),
+  };
 }
 
 /**
