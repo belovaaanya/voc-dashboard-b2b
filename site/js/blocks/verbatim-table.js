@@ -87,7 +87,7 @@ const COLUMNS = [
   { key: 'category', label: 'ДКО: категория негатива', full: `Категория основного негатива. ${CLASSIFICATION_HINTS.dko}`, filter: 'category', text: (row) => row.category ?? NONE },
   { key: 'os', label: 'ОС', full: 'Операционная система', filter: 'os', text: (row) => row.os ?? NONE },
   { key: 'appVersion', label: 'Версия приложения', filter: 'appVersion', text: (row) => row.appVersion ?? NONE },
-  { key: 'domain', label: 'ФО', full: `Функциональная область. ${CLASSIFICATION_HINTS.labeling}`, text: (row) => row.domain ?? NONE },
+  { key: 'domain', label: 'Функ. область', full: `Функциональная область. ${CLASSIFICATION_HINTS.labeling}`, text: (row) => row.domain ?? NONE },
   { key: 'problemType', label: 'Тип проблемы', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problemType', text: (row) => row.problemType ?? NONE },
   { key: 'problem', label: 'Проблема', full: afterDash(CLASSIFICATION_HINTS.labeling), filter: 'problem', text: (row) => row.problem ?? NONE },
   /*
@@ -140,7 +140,7 @@ function keepFocusAround(panel, trigger) {
   что в разрезе ДКО «Топ проблем». Группа категории — из строк выборки; без группы — «Без группы», последней
 */
 const NO_GROUP = 'Без группы';
-const NO_DOMAIN = 'Без ФО';
+const NO_DOMAIN = 'Без функ. области';
 
 /*
   Значения фильтра с группами — пары «группа + значение» (filterPair ядра): группа — из самой пары, без группы — `none`,
@@ -169,9 +169,9 @@ function columnChoices(column, options, selected, rows, context) {
   }
   if (column.filter === 'problem') {
     return (onDraft) => groupedChoices({
-      groups: problemGroups(options), selected, legend: 'Проблемы по ФО', valueLabel: pairValue,
-      toggleLabel: (caption) => `Проблемы ФО ${quoted(caption)}`,
-      search: { label: 'Поиск по ФО и проблеме', placeholder: 'Поиск…' },
+      groups: problemGroups(options), selected, legend: 'Проблемы по функ. областям', valueLabel: pairValue,
+      toggleLabel: (caption) => `Проблемы функ. области ${quoted(caption)}`,
+      search: { label: 'Поиск по функ. области и проблеме', placeholder: 'Поиск…' },
       onChange: onDraft,
     });
   }

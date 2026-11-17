@@ -79,11 +79,11 @@ function viewState(block, context) {
 */
 export const CUT_OPTIONS = [
   /* Подсказка разреза — что это за классификация и откуда она (CLASSIFICATION_HINTS ядра) */
-  { value: 'domainProblem', label: 'ФО и проблематика', title: `Функциональная область и проблематика. ${CLASSIFICATION_HINTS.labeling}`, empty: 'с проблематикой' },
+  { value: 'domainProblem', label: 'Функ. область и проблематика', title: `Функциональная область и проблематика. ${CLASSIFICATION_HINTS.labeling}`, empty: 'с проблематикой' },
   { value: 'categoryPair', label: 'ДКО', title: `Группа и категория основного негатива. ${CLASSIFICATION_HINTS.dko}`, empty: 'с категорией негатива' },
 ];
 const GROUPINGS = {
-  domainProblem: { groupHead: 'ФО', groupTitle: 'Функциональная область', nameHead: 'Проблематика', none: NO_DOMAIN, all: 'Все ФО',
+  domainProblem: { groupHead: 'Функ. область', groupTitle: 'Функциональная область', nameHead: 'Проблематика', none: NO_DOMAIN, all: 'Все функ. области',
     unit: 'проблемы' },
   categoryPair: { groupHead: 'Группа негатива', groupTitle: 'Группа категорий основного негатива', nameHead: 'Категория', nameTitle: 'Категория основного негатива', none: NO_CATEGORY_GROUP,
     all: 'Все группы', unit: 'категории' },
@@ -179,9 +179,9 @@ export const ORDER_LABEL = 'Сначала частые:';
 /* J-348: в «Для аналитика» — ещё «Накалённые» (по доле острых жалоб); подпись слева тогда общая — «Сначала:» */
 export const ORDER_LABEL_ANALYST = 'Сначала:';
 export const HEAT_ORDER = 'Накалённые';
-const ORDER_OPTIONS = { domainProblem: ['Проблематики', 'ФО'], categoryPair: ['Категории', 'Группы'] };
+const ORDER_OPTIONS = { domainProblem: ['Проблематики', 'Функ. области'], categoryPair: ['Категории', 'Группы'] };
 /* «Для аналитика»: «Сначала: Частые | По ФО | Накалённые» — коротко, тулбар не переносится */
-const ORDER_OPTIONS_ANALYST = { domainProblem: ['Частые', 'По ФО'], categoryPair: ['Частые', 'По группам'] };
+const ORDER_OPTIONS_ANALYST = { domainProblem: ['Частые', 'По функ. области'], categoryPair: ['Частые', 'По группам'] };
 function orderTabs(block, context) {
   const analyst = Boolean(context.analyst);
   const [value, group] = (analyst ? ORDER_OPTIONS_ANALYST : ORDER_OPTIONS)[selectedCut];
@@ -952,7 +952,7 @@ function problemTable(context, state, { cards, ordered, columns, base }) {
 function problemSearch(onChange) {
   return searchField({
     className: 'verbatim-search problem-search', inputClass: 'verbatim-search__input',
-    label: selectedCut === 'categoryPair' ? 'Поиск по категории и группе' : 'Поиск по проблематике и ФО',
+    label: selectedCut === 'categoryPair' ? 'Поиск по категории и группе' : 'Поиск по проблематике и функ. области',
     placeholder: selectedCut === 'categoryPair' ? 'Поиск по категории…' : 'Поиск по проблематике…',
     value: problemQuery,
     onInput: (value) => {

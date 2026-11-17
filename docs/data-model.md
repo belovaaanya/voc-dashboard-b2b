@@ -615,7 +615,7 @@ Join по (`канал`, `триггер`) может не найти пары �
 | `Оценка` | `MARK1_VALUE` |
 | `Комментарий` | `CLIENT_COMMENT` |
 | `Экспертиза УИУКО` | `OSLK_EXPERTISE_NAME`; escape-переносы и пункты 1–4 форматируются при выводе |
-| `ФО` | `domain`, все `annotations` |
+| `Функ. область` | `domain`, все `annotations` |
 | `Тип проблемы` | `problem_type`, все `annotations` |
 | `Проблема` | `problem`, все `annotations` |
 | `U-pin` | `legalclientid` (`J-349`) |
