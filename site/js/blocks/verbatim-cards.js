@@ -22,8 +22,10 @@ import { buildTimeSeries } from '../core/timeseries.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
 import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
-import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_HINTS, INTENSITY_LABELS, emotionsNoteFor, heatZones, inHeatZone, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare } from '../core/verbatim.js';
+import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_HINTS, INTENSITY_LABELS, emotionsNoteFor, heatZones, inHeatZone, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare, emotionTone, heatOf } from '../core/verbatim.js';
 import { hotStep } from '../core/heat-scale.js';
+import { callStats } from '../core/call-stats.js';
+import { svgNode } from '../ui/dom.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -68,7 +70,7 @@ function viewState(block, context) {
     normalizeDriver(context.state.driver), selectedCut]);
   let state = viewStates.get(block);
   if (state?.key !== key) {
-    state = { key, shown: PROBLEM_PAGE, side: null, selected: null, feedShown: FEED_PAGE, heatZone: null };
+    state = { key, shown: PROBLEM_PAGE, side: null, selected: null, feedShown: FEED_PAGE, tilePick: null };
     viewStates.set(block, state);
   }
   return state;
@@ -705,9 +707,9 @@ function tableHead(context, columns) {
   row.append(nameCell, groupCell);
   /* J-139: «было» — за какой период. J-195: период — в подсказке шапки и «было», а не второй строкой шапки */
   const was = columns.previousPeriod ? `было — за ${formatInterval(columns.previousPeriod)}` : null;
-  /* J-348: при выбранной зоне накала числитель — жалобы зоны, база — весь срез: так и названо в подсказках шапки */
-  const zoneBase = columns.heatZone === null || columns.heatZone === undefined ? '' : `. ${HEAT_ZONE_BASE}`;
-  row.append(th('Жалоб', `Жалоб за период${was ? `; ${was}` : ''}${zoneBase ? `. Только жалобы зоны накала ${columns.heatZone}` : ''}`),
+  /* J-348: при выбранном накале или тоне числитель — жалобы выбора, база — весь срез: так и названо в подсказках шапки */
+  const zoneBase = columns.tilePick ? `. ${PICK_BASE}` : '';
+  row.append(th('Жалоб', `Жалоб за период${was ? `; ${was}` : ''}${zoneBase ? `. Только жалобы: ${pickName(columns.tilePick)}` : ''}`),
     th('Доля', `Доля жалоб — от кейсов с обратной связью, где проблема выявлена: без недозвонов, «без категории» и «Невозможно выделить проблему». Треугольник — изменение доли к прошлому периоду${zoneBase}`));
   const coverage = columns.coverage === null ? '' : `. Размечено ${formatNegative(columns.coverage)} оценок 1–4`;
   if (columns.analyst) {
@@ -718,7 +720,7 @@ function tableHead(context, columns) {
       mark.title = beta.title;
       damageHead.append(' ', mark);
     }
-    row.append(damageHead, th('Накал', `Доля накалённых: выраженный и острый. ${HEAT_RULE}${columns.labelledSince ? `. ${columns.labelledSince}` : ''}${zoneBase ? '. При выбранной зоне накала — накалённые жалобы зоны от всех размеченных комментариев проблемы' : ''}`));
+    row.append(damageHead, th('Накал', `Доля накалённых: выраженный и острый. ${HEAT_RULE}${columns.labelledSince ? `. ${columns.labelledSince}` : ''}${zoneBase ? '. При выбранном накале или тоне — накалённые жалобы выбора от всех размеченных комментариев проблемы' : ''}`));
   }
   for (const code of columns.segments) row.append(th(code, context.label('segment', code)));
   if (columns.os) {
@@ -842,45 +844,154 @@ function skeleton() {
 }
 
 /*
-  J-348: полоса зон накала над таблицей, только «Для аналитика»: четыре зоны накала 0–3 среди комментариев с
-  негативным тоном, ширина — доля жалоб, число — над зоной, цвет — от нейтрального к тону негатива. Нажатие сужает
-  «Топ проблем» и ленту до жалоб зоны; повторное — снимает выбор. Пустые зоны не рисуются
+  J-348: ряд плиток-сводок над таблицей («Для аналитика») вместо полосы зон накала — «Накал», «Обзвон», «Эмоции».
+  Плитка — заголовок, главное число и мини-визуализация, нейтральным приглушённым тоном: цветом на дашборде — только
+  средний VOC и урон; негатив в кольце эмоций — приглушённым тоном негатива. Столбик накала и сегмент тона сужают
+  «Топ проблем» и ленту (один выбор на ряд, повторное нажатие снимает); «Обзвон» ведёт к «Статистике обзвона»
 */
-export const HEAT_ZONE_BASE = 'При выбранной зоне накала — жалобы зоны от всех оценок среза';
-function heatZoneStrip(block, context, state, rows) {
-  const { total, zones } = heatZones(rows);
-  if (!total) return null;
-  const strip = element('div', 'heat-zones');
-  strip.setAttribute('role', 'group');
-  strip.setAttribute('aria-label', 'Накал негатива по зонам: нажатие показывает в топе и ленте только жалобы зоны');
-  const caption = element('span', 'heat-zones__caption', 'Накал негатива');
-  caption.title = `Жалобы таблицы с негативным тоном по накалу: ${INTENSITY_LABELS.slice(1).map((label) => label.toLowerCase()).join(', ')} — ${complaints(total)}. Ширина зоны — доля жалоб. Нажмите зону, чтобы сузить топ и ленту; ещё раз — снять выбор. ${HEAT_ZONE_BASE}. Тон и накал — автоматическая разметка`;
-  const bar = element('div', 'heat-zones__bar');
-  for (const { zone, count, share } of zones) {
-    /* Ноль на полосе негатива не показывается: без накала — не про накал */
-    if (!count || zone === 0) continue;
-    const selected = state.heatZone === zone;
-    const button = element('button', `heat-zones__zone heat-zones__zone--${zone}`);
-    button.type = 'button';
-    button.dataset.zone = String(zone);
-    button.style.setProperty('--zone-count', String(count));
-    button.setAttribute('aria-pressed', String(selected));
-    const named = `${INTENSITY_LABELS[zone]} накал (${INTENSITY_HINTS[zone]}): ${complaints(count)}, ${formatShare(share)}`;
-    button.setAttribute('aria-label', `${named}. ${selected ? 'Снять выбор' : 'Показать только их'}`);
-    button.title = named;
-    button.append(element('span', 'heat-zones__count', formatCount(count)), element('span', 'heat-zones__fill'), element('span', 'heat-zones__label', INTENSITY_LABELS[zone]));
-    button.addEventListener('click', () => {
-      state.heatZone = selected ? null : zone;
-      rerenderInPlace(block, context);
-      block.element.querySelector(`.heat-zones__zone[data-zone="${zone}"]`)?.focus();
-    });
-    bar.append(button);
+export const PICK_BASE = 'При выбранном накале или тоне — жалобы выбора от всех оценок среза';
+export const TONE_NAMES = { negative: 'Негатив', neutral: 'Нейтрально', positive: 'Позитив' };
+const TONE_ORDER = ['negative', 'neutral', 'positive'];
+export const pickMatch = (pick) => (pick.zone !== undefined
+  ? (row) => inHeatZone(row, pick.zone)
+  : (row) => emotionTone(row.emotion ?? null) === pick.tone);
+export const pickName = (pick) => (pick.zone !== undefined ? `накал ${quoted(INTENSITY_LABELS[pick.zone])}` : `тон ${quoted(TONE_NAMES[pick.tone])}`);
+const samePick = (left, right) => Boolean(left && right && left.zone === right.zone && left.tone === right.tone);
+
+function summaryTile(name, title, hint) {
+  const node = element('section', `problem-tile problem-tile--${name}`);
+  node.setAttribute('aria-label', title);
+  const head = element('p', 'problem-tile__title', title);
+  head.title = hint;
+  node.append(head);
+  return node;
+}
+const tileEmpty = (node, text) => {
+  node.append(statusPanel('problem-tile__empty', { title: text, look: 'quiet' }));
+  return node;
+};
+function tileValue(node, value, caption) {
+  const line = element('p', 'problem-tile__value');
+  line.append(element('strong', null, value), element('span', 'problem-tile__caption', caption));
+  node.append(line);
+}
+
+function pickButton(block, context, state, pick, className, label) {
+  const button = element('button', className);
+  button.type = 'button';
+  button.dataset.pick = pick.zone !== undefined ? `zone-${pick.zone}` : `tone-${pick.tone}`;
+  const selected = samePick(state.tilePick, pick);
+  button.setAttribute('aria-pressed', String(selected));
+  button.setAttribute('aria-label', `${label}. ${selected ? 'Снять выбор' : 'Показать в топе и ленте только их'}`);
+  button.title = label;
+  button.addEventListener('click', () => {
+    state.tilePick = selected ? null : pick;
+    rerenderInPlace(block, context);
+    block.element.querySelector(`.problem-tiles [data-pick='${button.dataset.pick}']`)?.focus();
+  });
+  return button;
+}
+
+/* «Накал»: доля накалённых (выраженный и острый) среди размеченных комментариев жалоб и столбики накала негативного тона словами — «Нет / Слабый / Выраженный / Острый» */
+function heatTile(block, context, state, rows) {
+  const node = summaryTile('heat', 'Накал', `Доля накалённых: выраженный и острый. ${HEAT_RULE}. Столбики — жалобы с негативным тоном по накалу: ${INTENSITY_LABELS.map((label) => label.toLowerCase()).join(', ')}; нажатие сужает топ и ленту`);
+  const heat = heatOf(rows);
+  const { zones } = heatZones(rows);
+  if (!heat) return tileEmpty(node, 'Эмоции не размечены');
+  tileValue(node, heat.share === null ? `${formatCount(heat.sharp)} из ${formatCount(heat.labelled)}` : formatShare(heat.share), 'накалённых');
+  const bars = element('div', 'problem-tile__bars');
+  const max = Math.max(1, ...zones.map(({ count }) => count));
+  for (const { zone, count } of zones) {
+    const button = pickButton(block, context, state, { zone }, 'problem-tile__bar', `${INTENSITY_LABELS[zone]} накал (${INTENSITY_HINTS[zone]}): ${complaints(count)}`);
+    button.disabled = !count;
+    button.style.setProperty('--bar-level', String(Math.round((count / max) * 100) / 100));
+    button.append(element('span', 'problem-tile__bar-fill'), element('span', 'problem-tile__bar-label', INTENSITY_LABELS[zone]));
+    bars.append(button);
   }
-  strip.append(caption, bar);
-  /* Период шапки раньше разметки — подпись под полосой: месяцы без разметки не считаются накалом */
+  node.append(bars);
+  return node;
+}
+
+/* «Обзвон»: мини-воронка «1–3 → попытки → успешные»; счёт — core/call-stats.js, подробно — карточка «Статистика обзвона» */
+function callTile(context, rows) {
+  const node = summaryTile('calls', 'Обзвон', 'Сниженные оценки 1–3, попытки звонка (экспертиза УИУКО) и успешные звонки за период. Поля «звонок» в выгрузке нет — попытка определяется по экспертизе');
+  const { total } = callStats(rows, context.verbatim.data, context.period, context.periodControl?.manifestPeriod ?? context.period);
+  if (!total.attempts) return tileEmpty(node, 'Нет данных обзвона');
+  tileValue(node, formatShare(total.successShare), 'успешных от попыток');
+  const funnel = element('div', 'problem-tile__funnel');
+  const steps = [
+    ['1–3', total.negative, formatCount(total.negative)],
+    ['Попытки', total.attempts, formatShare(total.attemptShare)],
+    ['Успешные', total.success, formatShare(total.successShare)],
+  ];
+  for (const [label, count, text] of steps) {
+    const step = element('div', 'problem-tile__step');
+    step.style.setProperty('--bar-level', String(total.negative ? Math.round((count / total.negative) * 100) / 100 : 0));
+    step.append(element('span', 'problem-tile__step-label', label), element('span', 'problem-tile__step-bar'), element('span', 'problem-tile__step-value', text));
+    funnel.append(step);
+  }
+  node.append(funnel);
+  const more = element('button', 'problem-tile__details', 'Подробно');
+  more.type = 'button';
+  more.setAttribute('aria-label', 'Статистика обзвона по месяцам — ниже на странице');
+  more.addEventListener('click', () => document.querySelector('.card--call-stats')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  node.append(more);
+  return node;
+}
+
+/* «Эмоции»: кольцо по тону размеченных комментариев таблицы; в центре — доля негатива, строкой — три частые негативные эмоции */
+const DONUT_RADIUS = 26;
+function emotionTile(block, context, state, rows) {
+  const node = summaryTile('emotions', 'Эмоции', 'Тон размеченных комментариев таблицы: негатив, нейтрально, позитив. Сегмент или подпись сужают топ и ленту. Точные эмоции — в блоке «Эмоции» ниже: они размечены с меньшей уверенностью');
+  const counts = Object.fromEntries(TONE_ORDER.map((tone) => [tone, 0]));
+  const emotions = new Map();
+  for (const row of rows) {
+    const tone = emotionTone(row.emotion ?? null);
+    if (tone === null) continue;
+    counts[tone] += 1;
+    if (tone === 'negative') emotions.set(row.emotion, (emotions.get(row.emotion) ?? 0) + 1);
+  }
+  const total = TONE_ORDER.reduce((sum, tone) => sum + counts[tone], 0);
+  if (!total) return tileEmpty(node, 'Эмоции не размечены');
+  const body = element('div', 'problem-tile__donut-row');
+  const svg = svgNode('svg', 'problem-tile__donut', { viewBox: '0 0 64 64', 'aria-hidden': 'true' });
+  const length = 2 * Math.PI * DONUT_RADIUS;
+  let offset = 0;
+  for (const tone of TONE_ORDER) {
+    const part = (counts[tone] / total) * length;
+    if (!part) continue;
+    svg.append(svgNode('circle', `problem-tile__arc problem-tile__arc--${tone}`, {
+      cx: 32, cy: 32, r: DONUT_RADIUS, 'stroke-dasharray': `${part} ${length - part}`, 'stroke-dashoffset': -offset,
+    }));
+    offset += part;
+  }
+  const center = element('span', 'problem-tile__donut-center', formatShare((counts.negative / total) * 100));
+  const donut = element('div', 'problem-tile__donut-box');
+  donut.append(svg, center);
+  const legend = element('div', 'problem-tile__legend');
+  for (const tone of TONE_ORDER) {
+    if (!counts[tone]) continue;
+    const share = formatShare((counts[tone] / total) * 100);
+    const button = pickButton(block, context, state, { tone }, `problem-tile__tone problem-tile__tone--${tone}`, `${TONE_NAMES[tone]}: ${comments(counts[tone])}, ${share}`);
+    button.append(element('span', 'problem-tile__tone-dot'), element('span', null, TONE_NAMES[tone]), element('span', 'problem-tile__tone-share', share));
+    legend.append(button);
+  }
+  body.append(donut, legend);
+  node.append(body);
+  const top = [...emotions].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'ru')).slice(0, 3).map(([emotion]) => emotion);
+  if (top.length) node.append(element('p', 'problem-tile__top', `Чаще: ${top.join(', ')}`));
+  return node;
+}
+
+function summaryTiles(block, context, state, { complaintRows, cardRows, current }) {
+  const tiles = element('div', 'problem-tiles');
+  tiles.append(heatTile(block, context, state, complaintRows), callTile(context, current), emotionTile(block, context, state, cardRows));
+  /* Период шапки раньше разметки — подпись под рядом: месяцы без разметки не считаются накалом «Нет» */
   const since = emotionsNoteFor(context);
-  if (since) strip.append(element('span', 'heat-zones__since', since));
-  return strip;
+  if (!since) return tiles;
+  const wrap = element('div', 'problem-tiles-wrap');
+  wrap.append(tiles, element('p', 'problem-tiles__since', since));
+  return wrap;
 }
 
 function unavailable(title, detail) {
@@ -1103,18 +1214,21 @@ export function renderVerbatimCards(block, context) {
     { cut: selectedCut, limit: Infinity, reference: context.reference, buckets, ...(only ? { only } : {}) });
   const allCards = build();
   const complaintRows = [...new Set(allCards.filter((card) => !card.positive).flatMap((card) => card.rows))];
-  if (!context.analyst || !heatZones(complaintRows).zones.some(({ zone, count }) => zone === state.heatZone && count)) state.heatZone = null;
-  const strip = context.analyst ? heatZoneStrip(block, context, state, complaintRows) : null;
-  /* Зона сужает жалобы строк и ленту; базы доли, урона и накала — от всего среза (only в buildProblemCards) */
-  const zone = state.heatZone;
-  const cards = zone === null ? allCards : build((row) => inHeatZone(row, zone));
+  const cardRows = [...new Set(allCards.flatMap((card) => card.rows))];
+  /* Выбор плитки (накал или тон), которого нет в новом срезе, снимается */
+  const tilePick = state.tilePick;
+  if (!context.analyst || (tilePick && !cardRows.some(pickMatch(tilePick)))) state.tilePick = null;
+  const strip = context.analyst ? summaryTiles(block, context, state, { complaintRows, cardRows, current }) : null;
+  /* Выбор сужает жалобы строк и ленту; базы доли, урона и накала — от всего среза (only в buildProblemCards) */
+  const chosen = state.tilePick;
+  const cards = chosen === null ? allCards : build(pickMatch(chosen));
   /* Табы остаются и у пустого разреза: иначе из него не вернуться; полоса зон — тоже, иначе выбор зоны не снять */
   if (!cards.length) {
     head();
     const marked = CUT_OPTIONS.find(({ value }) => value === selectedCut).empty;
-    const empty = state.heatZone === null
+    const empty = state.tilePick === null
       ? unavailable('Нет размеченной прямой речи', `Для выбранного среза нет комментариев ${marked}.`)
-      : unavailable('В зоне накала нет размеченных жалоб', 'Нажмите выбранную зону ещё раз, чтобы снять выбор.');
+      : unavailable('В выбранном накале или тоне нет размеченных жалоб', 'Нажмите выбранное ещё раз, чтобы снять выбор.');
     if (strip) {
       const wrap = element('div', 'verbatim-problems__list');
       wrap.append(strip, empty);
@@ -1125,7 +1239,7 @@ export function renderVerbatimCards(block, context) {
 
   const { base, complaintCards, ordered } = problemOrder(cards, Boolean(context.analyst));
   const columns = problemColumns(context, { cards, complaintCards, buckets, previous, compared, base });
-  columns.heatZone = zone;
+  columns.tilePick = chosen;
   const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base });
   /*
     J-136: разрез, числа и шаг — в строке поиска, а не в шапке блока: лента справа начинается от шапки и занимает всю

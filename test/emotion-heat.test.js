@@ -194,54 +194,72 @@ test('J-348 зона сужает жалобы строк, а доля и уро
   assert.equal(withPrevious[0].previousShare, null);
 });
 
-test('J-348 полоса над таблицей «Для аналитика»: нажатие сужает топ и ленту, повторное снимает; на главной полосы нет', async () => {
+test('J-348 плитки над таблицей «Для аналитика»: столбик накала и тон кольца сужают топ и ленту, повторное нажатие снимает; пустые состояния; на главной плиток нет', async () => {
   const { readableText } = await import('./fake-dom.js');
   const { createBlock } = await import('../site/js/shell/block.js');
   const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
   const current = [
     ...Array.from({ length: 3 }, (_, index) => labelled('Злость', 3, { voc_ccode: `A${index}`, mark: 1, domain: 'ФО', problem: 'Острая' })),
     ...Array.from({ length: 5 }, (_, index) => labelled('Усталость', 1, { voc_ccode: `B${index}`, mark: 2, domain: 'ФО', problem: 'Частая' })),
-    /* Негатив без размеченной проблемы — не жалоба таблицы: в полосу не входит, иначе зона открывала бы пустоту */
-    ...Array.from({ length: 4 }, (_, index) => labelled('Злость', 3, { voc_ccode: `N${index}`, mark: 1, domain: null, problem: null })),
+    ...Array.from({ length: 2 }, (_, index) => labelled('Пожелание', 0, { voc_ccode: `W${index}`, mark: 3, domain: 'ФО', problem: 'Пожелания' })),
   ];
-  const verbatim = { items: Object.fromEntries(current.map(({ voc_ccode: id }) => [id, { client_comment: `Синтетика ${id}` }])) };
-  const context = (analyst) => ({
-    rows: current, slice: current, previousSlice: [],
+  const items = (expertise) => Object.fromEntries(current.map(({ voc_ccode: id }, index) => [id, {
+    client_comment: `Синтетика ${id}`,
+    ...(expertise ? { oslk_expertise_name: index % 2 ? 'Экспертиза: клиент объяснил причину.' : 'Выявить причину снижения не удалось' } : {}),
+  }]));
+  const context = (analyst, rows = current, expertise = true) => ({
+    rows, slice: rows, previousSlice: [],
     state: { channel: 'АБМ', filters: {}, focus: null },
     period: { from: '2026-05-01', to: '2026-05-31', preset: 'month', complete: true }, previousPeriod: null,
     periodControl: { manifestPeriod: { from: '2026-05-01', to: '2026-05-31' } },
     label: (dimension, code) => code,
-    verbatim: { status: 'ready', data: verbatim, error: null },
+    verbatim: { status: 'ready', data: { items: items(expertise) }, error: null },
     requestVerbatim() {},
     analyst,
   });
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, context(true));
-  const zones = () => block.element.querySelectorAll('.heat-zones__zone');
-  const names = () => block.element.querySelectorAll('.problem-table__name').map(readableText);
-  assert.deepEqual(zones().map((node) => [node.dataset.zone, readableText(node.querySelector('.heat-zones__count'))]), [['1', '5'], ['3', '3']], 'пустые зоны не рисуются');
-  assert.equal(zones()[1].style.getPropertyValue('--zone-count'), '3', 'ширина — по числу жалоб');
-  assert.deepEqual(zones().map((node) => readableText(node.querySelector('.heat-zones__label'))), ['Слабый', 'Острый'], 'накал словами');
-  assert.match(zones()[1].title, /угроза уйти, деньги под угрозой, ругань/, 'расшифровка — в подсказке');
-  assert.deepEqual(names(), ['Частая', 'Острая']);
-  const zone = (value) => zones().find((node) => node.dataset.zone === value);
-  try {
-    zone('3').dispatch('click');
-    assert.equal(zone('3').getAttribute('aria-pressed'), 'true');
-    assert.deepEqual(names(), ['Острая'], 'топ сужен до жалоб зоны');
-    const feed = readableText(block.element.querySelector('.verbatim-problems__feed'));
-    assert.match(feed, /Острая/, 'лента — по проблеме зоны');
-    assert.match(feed, /Синтетика A0/);
-    assert.doesNotMatch(feed, /Синтетика B|Синтетика N/, 'в ленте только отзывы зоны');
-    assert.match(block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).startsWith('Доля')).title, /жалобы зоны от всех оценок среза/, 'база при зоне названа в шапке');
-  } finally {
-    zone('3').dispatch('click');
-  }
-  assert.equal(zone('3').getAttribute('aria-pressed'), 'false', 'повторное нажатие снимает выбор');
-  assert.deepEqual(names(), ['Частая', 'Острая']);
+  const tiles = () => block.element.querySelectorAll('.problem-tile');
+  assert.deepEqual(tiles().map((node) => readableText(node.querySelector('.problem-tile__title'))), ['Накал', 'Обзвон', 'Эмоции']);
+  const names = () => block.element.querySelectorAll('.problem-table__name').map(readableText).sort();
+  const pick = (key) => ['.problem-tile__bar', '.problem-tile__tone'].flatMap((selector) => block.element.querySelectorAll(selector))
+    .find((node) => node.dataset.pick === key);
+  const all = ['Острая', 'Пожелания', 'Частая'];
+  assert.deepEqual(names(), all);
+  const check = (key, expected, message) => {
+    pick(key).dispatch('click');
+    assert.equal(pick(key).getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(names(), expected, message);
+    pick(key).dispatch('click');
+    assert.equal(pick(key).getAttribute('aria-pressed'), 'false', 'повторное нажатие снимает выбор');
+    assert.deepEqual(names(), all);
+  };
+  check('zone-3', ['Острая'], 'столбик накала 3');
+  check('tone-neutral', ['Пожелания'], 'тон «Нейтрально» в кольце');
+  pick('zone-3').dispatch('click');
+  const feed = readableText(block.element.querySelector('.verbatim-problems__feed'));
+  assert.match(feed, /Синтетика A0/);
+  assert.doesNotMatch(feed, /Синтетика B|Синтетика W/, 'в ленте только отзывы выбора');
+  assert.match(block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).startsWith('Доля')).title, /жалобы выбора от всех оценок среза/);
+  pick('zone-3').dispatch('click');
+  const heat = readableText(tiles()[0].querySelector('.problem-tile__value'));
+  assert.match(heat, /накалённых/);
+  assert.deepEqual(block.element.querySelectorAll('.problem-tile__bar-label').map(readableText), ['Нет', 'Слабый', 'Выраженный', 'Острый'], 'накал словами, 0 — «Нет»');
+  assert.match(readableText(tiles()[1]), /успешных от попыток/, 'обзвон — из call-stats');
+  assert.ok(block.element.querySelector('.problem-tile__details'), 'обзвон ведёт к «Статистике обзвона»');
+  assert.match(readableText(tiles()[2]), /Чаще: Усталость, Злость/, 'частые негативные эмоции строкой');
+
+  const bare = createBlock({ id: 'test', title: 'Топ проблем' });
+  const unlabeled = current.map(({ emotion, emotion_intensity: intensity, ...row }) => row);
+  renderVerbatimCards(bare, context(true, unlabeled, false));
+  const bareText = bare.element.querySelectorAll('.problem-tile').map(readableText);
+  assert.match(bareText[0], /Эмоции\sне\sразмечены/);
+  assert.match(bareText[1], /Нет\sданных\sобзвона/);
+  assert.match(bareText[2], /Эмоции\sне\sразмечены/);
+
   const main = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(main, context(false));
-  assert.equal(main.element.querySelector('.heat-zones'), null, 'на главной полосы нет');
+  assert.equal(main.element.querySelector('.problem-tiles'), null, 'на главной плиток нет');
 });
 
 test('накал словами — одна константа: 0 «Нет», 1 «Слабый», 2 «Выраженный», 3 «Острый»; накалённые — от «Выраженного»', async () => {
