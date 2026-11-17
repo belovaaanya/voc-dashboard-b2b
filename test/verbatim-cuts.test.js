@@ -351,7 +351,7 @@ test('J-142 итог за период — жалобы с долей и уро�
     assert.equal(heads()[4], 'Урон бета', 'итог от динамики не зависит');
     tab('Доля').dispatch('click');
     assert.ok(steps().some((text) => /%\d+ жалоб/.test(text)), 'доля по шагам, под ней — число жалоб');
-    assert.ok(block.element.querySelectorAll('.problem-step-pill').some((pill) => pill.style.getPropertyValue('--heat-strength')), 'сила доли — свечением пилюли');
+    assert.ok(block.element.querySelectorAll('.problem-step-pill').every((pill) => !pill.style.getPropertyValue('--heat-strength') && !pill.classList.contains('heatmap-cell--bad')), 'доля — без цвета: цветом только средний VOC и урон');
     tab('ДКО').dispatch('click');
     assert.ok(selected().includes('Урон'), 'у ДКО по умолчанию — урон');
     tab('Функ. область и проблематика').dispatch('click');
@@ -652,15 +652,24 @@ test('главная: ДКО — по жалобам (урона не видно
   }
 });
 
-test('шаг динамики — пилюля тепловой карты: тон по силе, похвала зелёная, пустой шаг — без тона с прочерком', () => {
+test('шаг динамики — цветом только урон: частотность и доля — нейтральные пилюли, урон — тон по силе', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
-  const pills = block.element.querySelectorAll('.problem-step-pill');
-  assert.ok(pills.length > 0 && pills.every((pill) => pill.classList.contains('heatmap-cell') && pill.classList.contains('tone-pill')), 'общие классы ячейки тепловой карты');
-  const toned = pills.filter((pill) => pill.classList.contains('heatmap-cell--bad'));
-  assert.ok(toned.length > 0 && toned.every((pill) => /^\d+%$/.test(pill.style.getPropertyValue('--heat-strength'))), 'сила — процентом');
-  const empty = pills.filter((pill) => !pill.classList.contains('heatmap-cell--bad') && !pill.classList.contains('heatmap-cell--good'));
-  assert.ok(empty.every((pill) => readableText(pill) === '—'), 'пустой шаг — прочерк без тона');
+  const pills = () => block.element.querySelectorAll('.problem-step-pill');
+  const toned = (pill) => pill.classList.contains('heatmap-cell--bad') || pill.classList.contains('heatmap-cell--good');
+  assert.ok(pills().length > 0 && pills().every((pill) => pill.classList.contains('heatmap-cell')), 'общая ячейка тепловой карты');
+  assert.ok(pills().every((pill) => !toned(pill) && !pill.style.getPropertyValue('--heat-strength') && !pill.classList.contains('problem-step-pill--hot')),
+    'частотность — без тона, свечения и горячих ступеней');
+  const tab = (label) => block.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
+  try {
+    tab('Урон').dispatch('click');
+    const damage = pills().filter(toned);
+    assert.ok(damage.length > 0 && damage.every((pill) => /^\d+%$/.test(pill.style.getPropertyValue('--heat-strength'))), 'урон — тон по силе, процентом');
+    const empty = pills().filter((pill) => !toned(pill));
+    assert.ok(empty.every((pill) => /^—/.test(readableText(pill))), 'пустой шаг урона — прочерк без тона');
+  } finally {
+    tab('Частотность').dispatch('click');
+  }
 });
 
 test('колонка названий тянется ручкой: стрелки и End шире, Home и двойной клик — исходная; шапка группы — по левому краю', () => {

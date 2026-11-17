@@ -756,13 +756,13 @@
 */
 .problem-table {
   --problem-step-width: calc(var(--space-6) * 3);
-  --problem-pill-width: calc(var(--space-6) * 2 + var(--space-1));
+  /* Пилюля — во всю колонку шага, соседние почти касаются: зазор между ними — --space-1 */
+  --problem-pill-width: calc(var(--problem-step-width) - var(--space-1));
 }
 
 /* «Доля» и «Урон» (раздел «Для аналитика») — под значением «123 жалобы» (~66 px): колонка и пилюля шире, воздух тот же */
 .problem-table.problem-table--with-count {
   --problem-step-width: calc(var(--space-6) * 3 + var(--space-3));
-  --problem-pill-width: calc(var(--space-6) * 3);
 }
 
 .problem-table .problem-table__step {
@@ -781,8 +781,8 @@
 
 .problem-step-pill.heatmap-cell {
   /*
-    Пилюля уже колонки и одной ширины во всех шагах и периодах — как ячейка тепловой карты: между соседними
-    значениями воздух. Частотность — 52 px, «Доля» и «Урон» с числом жалоб — 72 px
+    Пилюля одной ширины во всех шагах и периодах — во всю колонку шага, соседние почти касаются (зазор --space-1):
+    в «Частотности» 68 px, в «Доле» и «Уроне» с числом жалоб — 80 px
   */
   box-sizing: border-box;
   width: var(--problem-pill-width);

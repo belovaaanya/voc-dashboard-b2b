@@ -397,7 +397,11 @@ function bucketCell(bucket, positive, gap, heatLevelOf, metric) {
   /* В «Доле» и «Уроне» вторая строка у каждого шага, и у пустого («нет жалоб»): пилюли строки одной высоты */
   const withCount = metric !== 'count';
   const cell = element('td', `problem-table__count problem-table__step${withCount ? ' problem-table__step--with-count' : ''}${main === null ? ' problem-table__none' : ''}`);
-  const level = value === null ? null : heatLevelOf(value);
+  /*
+    Цветом на дашборде заливаются только средний VOC и урон: в «Частотности» и «Доле» пилюля нейтральная — рамка и
+    обычное число, без тона, свечения и горячих ступеней; в «Уроне» — заливка по силе
+  */
+  const level = value === null || metric !== 'damage' ? null : heatLevelOf(value);
   const strength = level === null ? null : HEAT_FLOOR + (1 - HEAT_FLOOR) * level;
   const pill = heatCell({ tone: level === null ? null : (positive ? 'good' : 'bad'), strength, className: 'problem-step-pill' });
   if (level !== null) {
