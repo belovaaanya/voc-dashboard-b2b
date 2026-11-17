@@ -6,7 +6,8 @@ import { element, svgNode } from '../ui/dom.js';
 const VIEWBOX = { width: 91, height: 28 };
 const DOT_RADIUS = 1.5;
 /*
-  Скругление коридора плана — токен --radius-plan-band-line в пикселях экрана (неделя 16–22.11, везде скруглённый).
+  Скругление коридора плана — токен --radius-plan-band-line в пикселях экрана (неделя 16–22.11, везде скруглённый);
+  блок может дать свой радиус через --sparkline-band-radius (плитки ролей).
   Растянутая линия масштабируется по осям по-разному: rx и ry в единицах viewBox пересчитываются по реальному размеру,
   иначе угол вытягивался бы в эллипс. До замера — запасное значение
 */
@@ -22,7 +23,9 @@ function roundBands(svg) {
     const width = svg.clientWidth;
     const height = svg.clientHeight;
     if (!width || !height) return;
-    const token = parseFloat(globalThis.getComputedStyle?.(svg).getPropertyValue('--radius-plan-band-line'));
+    const style = globalThis.getComputedStyle?.(svg);
+    const own = parseFloat(style?.getPropertyValue('--sparkline-band-radius'));
+    const token = Number.isFinite(own) ? own : parseFloat(style?.getPropertyValue('--radius-plan-band-line'));
     const radius = Number.isFinite(token) ? token : BAND_RADIUS_FALLBACK;
     for (const rect of rects()) {
       const rectWidth = Number(rect.getAttribute('width'));
@@ -67,12 +70,12 @@ function appendFill(svg, points) {
   его верхнего края, ниже — красная над линией до нижнего края, внутри коридора заливки нет. Та же геометрия
   (areaPaths от линии до края коридора, обрезка по краю), градиент гаснет к коридору
 */
-/* Ступени коридора плана — общие: прозрачный край, --color-plan-band-mid к 30 %, --color-plan-band с 75 % до края */
+/* Ступени коридора плана — общие: прозрачный край, --color-plan-band-mid к 30 %, --color-plan-band-high к 75 %, --color-plan-band у края */
 function bandStops() {
   return [
     svgNode('stop', 'sparkline__band-stop sparkline__band-stop--clear', { offset: 0 }),
     svgNode('stop', 'sparkline__band-stop sparkline__band-stop--mid', { offset: 0.3 }),
-    svgNode('stop', 'sparkline__band-stop', { offset: 0.75 }),
+    svgNode('stop', 'sparkline__band-stop sparkline__band-stop--high', { offset: 0.75 }),
     svgNode('stop', 'sparkline__band-stop', { offset: 1 }),
   ];
 }

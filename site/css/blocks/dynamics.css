@@ -79,6 +79,10 @@
   stop-color: var(--color-plan-band-mid);
 }
 
+.chart-plan-band-stop--high {
+  stop-color: var(--color-plan-band-high);
+}
+
 .chart-bars {
   pointer-events: none;
 }

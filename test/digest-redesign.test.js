@@ -26,6 +26,8 @@ test('коридор линий — общие токены: стопы 0 · 30 
   assert.deepEqual(stops.map((stop) => stop.getAttribute('offset')), ['0', '0.3', '0.75', '1']);
   const css = read('site/css/components/sparkline.css');
   assert.match(css, /\.sparkline__band-stop--mid\s*\{\s*stop-color: var\(--color-plan-band-mid\);/);
+  assert.match(css, /\.sparkline__band-stop--high\s*\{\s*stop-color: var\(--color-plan-band-high\);/);
+  assert.equal(stops[2].getAttribute('class'), 'sparkline__band-stop sparkline__band-stop--high');
   assert.match(css, /\.sparkline__band-stop--clear\s*\{\s*stop-color: var\(--color-plan-band-mid\);\s*stop-opacity: 0;/);
   assert.doesNotMatch(DIGEST_CSS, /plan-band|band-stop/, 'у дайджеста своих цветов коридора нет');
 });
