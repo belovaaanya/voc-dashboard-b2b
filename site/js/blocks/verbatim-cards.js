@@ -27,6 +27,7 @@ import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_HINT
 import { hotStep } from '../core/heat-scale.js';
 import { callFunnel, callStats } from '../core/call-stats.js';
 import { ringLegend } from './plan-days.js';
+import { blockShown } from '../core/features.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -963,6 +964,8 @@ function callTile(context, rows) {
     funnel.append(row);
   }
   node.append(funnel);
+  /* J-?: «Статистика обзвона» в разработке — у продакта её нет, и ссылки на неё тоже (core/features.js) */
+  if (!blockShown('call-stats', context.developer)) return node;
   const more = element('button', 'problem-tile__details', 'Подробно');
   more.type = 'button';
   more.setAttribute('aria-label', 'Статистика обзвона по месяцам — ниже на странице');
@@ -977,7 +980,10 @@ function callTile(context, rows) {
 */
 const TONE_RING = { negative: { status: 'below', tone: 'negative' }, neutral: { status: 'in', tone: 'plan-in' }, positive: { status: 'above', tone: 'positive' } };
 function emotionTile(block, context, state, rows) {
-  const node = summaryTile('emotions', 'Эмоции', 'Тон размеченных комментариев таблицы: негатив, нейтрально, позитив. Строка легенды сужает топ и ленту. Точные эмоции — в блоке «Эмоции» ниже: они размечены с меньшей уверенностью');
+  /* J-?: отсылка к блоку «Эмоции» — только где он виден: в разработке у продакта его нет */
+  const hint = 'Тон размеченных комментариев таблицы: негатив, нейтрально, позитив. Строка легенды сужает топ и ленту.';
+  const node = summaryTile('emotions', 'Эмоции', blockShown('emotions', context.developer)
+    ? `${hint} Точные эмоции — в блоке «Эмоции» ниже: они размечены с меньшей уверенностью` : hint);
   const counts = Object.fromEntries(TONE_ORDER.map((tone) => [tone, 0]));
   const emotions = new Map();
   for (const row of rows) {

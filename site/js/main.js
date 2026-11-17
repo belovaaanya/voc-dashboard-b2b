@@ -27,13 +27,17 @@ import { renderPlanDays } from './blocks/plan-days.js';
 import { renderEmotions } from './blocks/emotions.js';
 import { channelsOf, metricSegments } from './core/dimensions.js';
 import { renderEmptyHeader, renderHeader } from './shell/header.js';
-import { SECTIONS, renderSideNav } from './shell/side-nav.js';
+import { DEV_LABEL, SECTIONS, renderSideNav } from './shell/side-nav.js';
+import { DEV, blockShown, blockStatus, pageStatus } from './core/features.js';
+import { isDeveloperMode, setDeveloperAllowed } from './state/developer-mode.js';
+import { tag } from './components/tag.js';
 import { alignHeaderAmbient } from './shell/header-ambient.js';
 import { sideToggle } from './components/side-toggle.js';
 import { statusPanel } from './components/status-panel.js';
 import { mountFeedback } from './shell/feedback.js';
 import { createLabels } from './core/labels.js';
 import { SOURCE_EMPTY, loadVerbatim as loadVerbatimFile, startLoading } from './io/loader.js';
+import { developerAllowed } from './io/desktop.js';
 import { defaultPeriod, metricsBase } from './core/period.js';
 import { createSelector } from './state/selection.js';
 import { holdPageHeight as holdPage, releasePageHeight as releasePage } from './ui/page-height.js';
@@ -94,7 +98,27 @@ function pageTitleOf(page) {
 
 /* J-151: страница блока; без поля — «Главная» */
 /* Блок с `page: ANALYST_PAGE` — только в режиме «Для аналитика» (вид главной); остальные — на своей странице */
-const shownOn = (spec, page) => (spec.page === ANALYST_PAGE ? page === ANALYST_PAGE : (spec.page ?? DEFAULT_PAGE) === viewOf(page));
+/* J-?: блок «в разработке» вне режима разработчика не показывается нигде (core/features.js) */
+const shownOn = (spec, page) => blockShown(spec.id, isDeveloperMode())
+  && (spec.page === ANALYST_PAGE ? page === ANALYST_PAGE : (spec.page ?? DEFAULT_PAGE) === viewOf(page));
+
+/*
+  J-?: статус карточек. Вне режима разработчика карточка блока «в разработке» скрыта целиком; в режиме — метка
+  «В разработке» у такого блока и у первой карточки страницы «в разработке» (её шапки страницы)
+*/
+function applyFeatureStatus(blocks) {
+  const developer = isDeveloperMode();
+  const pageHeads = new Set();
+  for (const spec of BLOCKS) {
+    const page = spec.page ?? DEFAULT_PAGE;
+    const pageHead = !pageHeads.has(page);
+    pageHeads.add(page);
+    const block = blocks.get(spec.id);
+    block.element.hidden = !blockShown(spec.id, developer);
+    const dev = blockStatus(spec.id) === DEV || (pageHead && page !== ANALYST_PAGE && pageStatus(page) === DEV);
+    block.setStatusLabel(developer && dev ? tag(DEV_LABEL, 'orange') : null);
+  }
+}
 /* `heavy`: расчёт дольше кадра — на кадрах жеста таймлайна стоит прежнее содержимое, блок обновляется по отпусканию (docs/ui-shell.md#скорость) */
 const waitsForGesture = (spec, live) => live && spec.heavy;
 /* Оценки канала до переключателя кэшбека: дайджест показывает VOC и с поправкой, и без */
@@ -238,6 +262,8 @@ function sliceContext(env, { state, period, eligible, dimensions }, { setState, 
   const context = {
     /* Режим «Для аналитика»: та же главная, блоки сами решают, что показать (docs/ui-shell.md) */
     analyst: state.page === ANALYST_PAGE,
+    /* J-?: режим разработчика — блок не ссылается на скрытые блоки «в разработке» (`blockShown`) */
+    developer: isDeveloperMode(),
     rows: eligible,
     slice: current.rows,
     previousSlice: current.previous,
@@ -625,8 +651,11 @@ function main() {
   const cards = mountCards(hosts);
 
   /* Загрузку обычно уже запустил boot.js */
-  startLoading()
-    .then(({ source, rows, reference }) => {
+  /* J-?: режим разработчика решается до первой отрисовки; без ответа среды — обычный режим */
+  Promise.all([startLoading(), developerAllowed().catch(() => false)])
+    .then(([{ source, rows, reference }, developer]) => {
+      setDeveloperAllowed(developer);
+      applyFeatureStatus(cards.blocks);
       if (!Array.isArray(rows)) throw new Error('ratings: ожидался массив объектов (data-model §7)');
       if (source.source === SOURCE_EMPTY) {
         showEmptyApp(hosts, cards, source.manifest);

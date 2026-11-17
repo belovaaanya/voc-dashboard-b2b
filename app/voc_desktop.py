@@ -47,6 +47,7 @@ API_APP = "/api/app"
 API_UPDATE_CHECK = "/api/app/update/check"
 API_UPDATE_INSTALL = "/api/app/update/install"
 API_FEEDBACK = "/api/feedback"
+DEVELOPER_FLAG = "developer"
 MAX_JSON_BYTES = 64 * 1024
 UPDATE_HINTS = {
     "checksum": "Скачанный архив не совпал с релизом — обновление отменено. Повторите позже.",
@@ -78,6 +79,15 @@ def default_data_dir() -> Path:
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / APP_NAME
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / APP_NAME
+
+
+def developer_mode(data_dir: Path) -> bool:
+    """Режим разработчика: файл `developer` в каталоге данных (docs/desktop-app.md#режим-разработчика).
+
+    Флаг читается на каждый запрос: созданный или удалённый файл действует со следующего открытия окна, без пересборки.
+    Продакт его случайно не создаст; сборка и обновление каталог данных не трогают.
+    """
+    return (data_dir / DEVELOPER_FLAG).is_file()
 
 
 def cookie_header(cookies, url: str) -> str:
@@ -180,7 +190,7 @@ class DesktopHandler(QuietHandler):
 
     def _app_state(self):
         return {**self.updater.status(), "feedback": self.feedback.enabled, "feedback_pending": self.feedback.pending(),
-                "confluence": self.confluence.describe()}
+                "confluence": self.confluence.describe(), "developer": developer_mode(self.store.root)}
 
     def do_GET(self):
         route = self._route()

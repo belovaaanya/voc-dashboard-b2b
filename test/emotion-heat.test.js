@@ -213,6 +213,8 @@ test('J-348 плитки над таблицей «Для аналитика»: 
     period: { from: '2026-05-01', to: '2026-05-31', preset: 'month', complete: true }, previousPeriod: null,
     periodControl: { manifestPeriod: { from: '2026-05-01', to: '2026-05-31' } },
     label: (dimension, code) => code,
+    /* J-?: «Статистика обзвона» и «Эмоции» в разработке — плитки ссылаются на них в режиме разработчика */
+    developer: true,
     verbatim: { status: 'ready', data: { items: items(expertise) }, error: null },
     requestVerbatim() {},
     analyst,
@@ -251,6 +253,10 @@ test('J-348 плитки над таблицей «Для аналитика»: 
   assert.match(readableText(funnel[2]), /\(\d+,\d\s%\sот\sпопыток\)/, 'у успешных — доля от попыток в скобках');
   assert.ok(tiles()[2].querySelector('.plan-days__ring'), 'эмоции — кольцо «Дней относительно плана»');
   assert.ok(block.element.querySelector('.problem-tile__details'), 'обзвон ведёт к «Статистике обзвона»');
+  const product = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(product, { ...context(true), developer: false });
+  assert.equal(product.element.querySelector('.problem-tile__details'), null, 'у продакта «Статистики обзвона» нет — и ссылки на неё');
+  assert.ok(product.element.querySelector('.problem-tile__step'), 'positive control: воронка обзвона у продакта на месте');
   assert.match(readableText(tiles()[2]), /Чаще: Усталость, Злость/, 'частые негативные эмоции строкой');
 
   const bare = createBlock({ id: 'test', title: 'Топ проблем' });

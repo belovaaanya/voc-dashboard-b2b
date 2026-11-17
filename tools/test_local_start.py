@@ -324,6 +324,10 @@ class ConclusionEndpointTest(unittest.TestCase):
         except HTTPError as error:
             return error.code, json.loads(error.read())
 
+    def test_local_site_confirms_developer_mode(self):
+        """J-?: локальный сайт явно отвечает, что он в режиме разработчика; приложение такого адреса не знает."""
+        self.assertEqual(json.loads(self.get("api/developer")), {"developer": True})
+
     def get(self, name, headers=None):
         with urlopen(Request(f"{self.url}/{name}", headers=headers or {}), timeout=5) as response:
             return response.read()

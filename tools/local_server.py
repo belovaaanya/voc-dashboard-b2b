@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 URL = "http://127.0.0.1:8000"
 
 API_PATH = "/api/conclusion"
+# J-?: локальный сайт start.sh — режим разработчика (docs/desktop-app.md#режим-разработчика): явный ответ, а не отсутствие ответа
+DEVELOPER_PATH = "/api/developer"
 MAX_BODY_BYTES = 64 * 1024
 
 TEXT, NUMBER, TEXTS = "text", "number", "texts"
@@ -167,6 +169,9 @@ class QuietHandler(SimpleHTTPRequestHandler):
             return
         if self._api_path():
             self._json(200, {"available": load_config()["ENABLED"]})
+            return
+        if self.path.split("?", 1)[0] == DEVELOPER_PATH:
+            self._json(200, {"developer": True})
             return
         super().do_GET()
 

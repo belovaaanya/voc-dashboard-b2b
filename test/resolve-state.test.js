@@ -29,7 +29,7 @@ test('RS-2 канал из URL, неизвестный — первый из д�
   assert.equal(resolve({ channel: 'XXX' }).state.channel, 'АБМ');
   assert.equal(resolve({}).state.channel, 'АБМ');
   assert.equal(resolveState({}, { rows: [], reference, channels: [], fallbackPeriod, manifestPeriod }).state.channel, null);
-  assert.equal(resolve({ page: 'digest' }).state.page, 'digest');
+  assert.equal(resolve({ page: 'roles' }).state.page, 'roles');
   assert.equal(resolve({ page: 'nope' }).state.page, 'voc');
 });
 

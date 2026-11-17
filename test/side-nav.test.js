@@ -18,11 +18,11 @@ test('J-181 ссылка страницы сохраняет срез из ад�
 test('J-181 без обработчика переход не отменяется; с обработчиком — отменяется и вызывает его', () => {
   const host = document.createElement('nav');
   renderSideNav(host, null);
-  assert.equal(link(host, 'digest').dispatch('click', { button: 0 }).defaultPrevented, false, 'меню до загрузки данных — обычная ссылка');
+  assert.equal(link(host, 'roles').dispatch('click', { button: 0 }).defaultPrevented, false, 'меню до загрузки данных — обычная ссылка');
   const pages = [];
   renderSideNav(host, { manifest, source: 'export', rowsInSlice: 1, page: 'voc', onNavigate: (page) => pages.push(page) });
-  assert.equal(link(host, 'digest').dispatch('click', { button: 0 }).defaultPrevented, true, 'positive control');
-  assert.deepEqual(pages, ['digest']);
+  assert.equal(link(host, 'roles').dispatch('click', { button: 0 }).defaultPrevented, true, 'positive control');
+  assert.deepEqual(pages, ['roles']);
 });
 
 test('J-181 фокус на пункте страницы переживает перерисовку меню', () => {
@@ -30,9 +30,9 @@ test('J-181 фокус на пункте страницы переживает �
   document.body.append(host);
   const context = { manifest, source: 'export', rowsInSlice: 1, page: 'voc', onNavigate() {} };
   renderSideNav(host, context);
-  link(host, 'digest').focus();
-  renderSideNav(host, { ...context, page: 'digest' });
-  assert.equal(document.activeElement, link(host, 'digest'));
+  link(host, 'roles').focus();
+  renderSideNav(host, { ...context, page: 'roles' });
+  assert.equal(document.activeElement, link(host, 'roles'));
 });
 
 test('J-192 кнопка сворачивания — последний пункт низа меню в обоих состояниях, подпись меняется по состоянию', () => {
