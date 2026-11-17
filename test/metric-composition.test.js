@@ -188,7 +188,7 @@ test('segment trend: три шага периода справа от числа
   let content = null;
   const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
   const select = ({ from }) => ({ rows: from ? rows : rows.filter(({ appeal_date: date }) => date >= period.from), previous: [] });
-  vocSegment(0)(block, { segments: ['ММБ'], state: { filters: {} }, period, label: (key, code) => code, select, setState() {} });
+  vocSegment(0)(block, { analyst: true, segments: ['ММБ'], state: { filters: {} }, period, label: (key, code) => code, select, setState() {} });
   assert.ok(classes(content).includes('metric--with-trend'), 'тренд — своей зоной справа под бейджем');
   assert.deepEqual([...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__'))), ['metric__pair', 'metric__caption', 'metric__trend'], 'число с дельтой и объём слева, тренд — отдельной колонкой');
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
@@ -269,7 +269,7 @@ test('segment trend: зона по ширине бейджа плана — не
     let content = null;
     const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
     const select = ({ from }) => ({ rows: from ? rows : rows.filter(({ appeal_date: date }) => date >= period.from), previous: [] });
-    vocSegment(0)(block, { segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period, reference, label: (key, code) => code, select, setState() {} });
+    vocSegment(0)(block, { analyst: true, segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period, reference, label: (key, code) => code, select, setState() {} });
     return content.querySelector('.metric__trend');
   };
   const plan = { channel: 'АБМ', segment: null, period_from: '2026-11-01', period_to: '2026-11-30', min: 4, max: 4.5 };
@@ -278,6 +278,26 @@ test('segment trend: зона по ширине бейджа плана — не
   assert.equal(sizer.getAttribute('aria-hidden'), 'true', 'копия не озвучивается');
   assert.match(sizer.textContent, /Выше плана/, 'та же надпись, что у бейджа в шапке — та же ширина');
   assert.equal(render(null).querySelector('.metric__trend-sizer'), null, 'без плана бейджа нет — зона по запасной ширине');
+});
+
+test('segment trend: «Для продакта» тренда нет — число, дельта и «N оценок» по макету аналитика; «Для аналитика» тренд есть', () => {
+  const period = { from: '2026-11-01', to: '2026-11-30' };
+  const rows = [...ratingsWithMarks([5, 4], { appeal_date: '2026-09-10' }), ...ratingsWithMarks([5, 5], { appeal_date: '2026-11-04' })];
+  const render = (analyst) => {
+    let content = null;
+    const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
+    const select = ({ from }) => ({ rows: from ? rows : rows.filter(({ appeal_date: date }) => date >= period.from), previous: [] });
+    vocSegment(0)(block, { analyst, segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period, reference: null, label: (key, code) => code, select, setState() {} });
+    return content;
+  };
+  const product = render(false);
+  assert.equal(product.querySelector('.metric__trend'), null, 'на странице продакта мини-тренда нет');
+  assert.ok(!classes(product).includes('metric--with-trend'), 'без зоны тренда справа');
+  assert.ok(product.querySelector('.metric__pair'), 'число с дельтой на месте');
+  assert.match(readableText(product), /оцен/, '«N оценок» на месте');
+  const analyst = render(true);
+  assert.ok(analyst.querySelector('.metric__trend'), 'у аналитика мини-тренд остаётся');
+  assert.ok(classes(analyst).includes('metric--with-trend'));
 });
 
 test('segment trend: общая шкала сегментов — по достаточным выборкам, размах не меньше 0,10, мало-выборочный прижат к краю', async () => {
@@ -314,7 +334,7 @@ test('segment trend: карточки рисуют тренд на общей ш
   const ys = (index) => {
     let content = null;
     const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
-    vocSegment(index)({ ...block }, { segments: ['ММБ', 'СБ'], state: { channel: 'АБМ', filters: {} }, period, label: (key, code) => code, select, setState() {} });
+    vocSegment(index)({ ...block }, { analyst: true, segments: ['ММБ', 'СБ'], state: { channel: 'АБМ', filters: {} }, period, label: (key, code) => code, select, setState() {} });
     return content.querySelectorAll('.sparkline__marker').map((node) => parseFloat(node.style.getPropertyValue('--y')));
   };
   const flat = ys(0);
