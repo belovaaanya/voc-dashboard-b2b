@@ -83,3 +83,23 @@ test('monthLabel: полный месяц — имя и год, незаконч
   assert.equal(monthLabel({ month: '2026-11', from: '2026-11-01', to: '2026-11-13', partial: true }), 'Ноябрь 2026 · по 13.11');
   assert.equal(monthLabel({ month: '2026-09', from: '2026-09-15', to: '2026-09-30', partial: true }), 'Сентябрь 2026 · с 15.09');
 });
+
+test('defaultCallMonth: последний полный месяц; полного нет — последний', async () => {
+  const { defaultCallMonth } = await import('../site/js/core/call-stats.js');
+  const months = periodMonths(PERIOD, { from: '2026-10-01', to: '2026-11-13' });
+  assert.equal(defaultCallMonth(months), '2026-10', 'незаконченный ноябрь — не по умолчанию');
+  assert.equal(defaultCallMonth(periodMonths({ from: '2026-11-01', to: '2026-11-30' }, { from: '2026-11-01', to: '2026-11-13' })), '2026-11');
+  assert.equal(defaultCallMonth([]), null);
+});
+
+test('callFunnel: доли от предыдущей ступени, недозвон — ответвление от попыток', async () => {
+  const { callFunnel } = await import('../site/js/core/call-stats.js');
+  const { months } = callStats(ROWS, VERBATIM, PERIOD, { from: '2026-10-01', to: '2026-11-13' });
+  const { steps, branch } = callFunnel(months[0]);
+  assert.deepEqual(steps.map(({ key, count }) => [key, count]), [['rated', 5], ['negative', 4], ['attempts', 3], ['success', 1]]);
+  assert.deepEqual(steps.slice(0, 3).map(({ share }) => share), [100, 80, 75]);
+  assert.ok(Math.abs(steps[3].share - 100 / 3) < 1e-9);
+  assert.equal(branch.count, 2);
+  assert.ok(Math.abs(branch.share - 200 / 3) < 1e-9, 'доля недозвона — от попыток');
+  assert.equal(callFunnel(callStats([], { items: {} }, { from: '2026-10-01', to: '2026-10-31' }).months[0]).steps[0].share, null, 'пустой месяц — без базы');
+});

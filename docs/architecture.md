@@ -182,6 +182,8 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `blocks/verbatim-cards.js` | `selectedOrder` | сортировку таблицы проблем (`J-139`) |
 | `blocks/verbatim-cards.js` | `problemQuery` | запрос поиска по проблемам (`J-130`) |
 | `blocks/verbatim-cards.js` | `feedHidden` | скрыта ли лента отзывов (`J-136`) |
+| `blocks/call-stats.js` | `selectedMonth` | месяц воронки статистики обзвона |
+| `blocks/call-stats.js` | `detailsOpen` | раскрыта ли таблица «Подробнее по месяцам» |
 | `blocks/verbatim-table.js` | `tableQuery` | запрос поиска таблицы детализации |
 | `blocks/verbatim-table.js` | `tableFilters` | фильтры колонок таблицы детализации |
 | `blocks/voc-segment.js` | `refocusCode` | сегмент, карточке которого вернуть фокус после перерисовки |
