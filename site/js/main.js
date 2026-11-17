@@ -24,6 +24,7 @@ import { renderCallStats } from './blocks/call-stats.js';
 import { digestMonthControl, digestSegment, renderDigestDko, renderDigestPlatforms, renderDigestStability, renderDigestSummary, renderDigestTriggers, renderOtherRoles, renderRoles, digestRole } from './blocks/digest.js';
 import { vocSegment } from './blocks/voc-segment.js';
 import { renderPlanDays } from './blocks/plan-days.js';
+import { renderEmotions } from './blocks/emotions.js';
 import { channelsOf, metricSegments } from './core/dimensions.js';
 import { renderEmptyHeader, renderHeader } from './shell/header.js';
 import { SECTIONS, renderSideNav } from './shell/side-nav.js';
@@ -62,6 +63,8 @@ const BLOCKS = [
   /* Неделя 16–22.11: таблица прямой речи — внизу «Для аналитика», только в этом режиме; на главной её нет (цитаты — в «Топ проблем») */
   /* Неделя 16–22.11: статистика обзвона по месяцам — над таблицей прямой речи, только «Для аналитика» */
   { id: 'call-stats', title: 'Статистика обзвона', host: 'full', modifier: 'card--call-stats', page: ANALYST_PAGE, render: renderCallStats, verbatim: true },
+  /* J-348: эмоции — таблица и лента отзывов, только «Для аналитика», над таблицей прямой речи */
+  { id: 'emotions', title: 'Эмоции', host: 'full', modifier: 'card--emotions', page: ANALYST_PAGE, render: renderEmotions, verbatim: true },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', page: ANALYST_PAGE, render: renderVerbatimTable, verbatim: true },
   /* J-151: VOC-дайджест — месяц канала по макету */
   { id: 'digest-summary', title: 'VOC-дайджест', host: 'digest-top', modifier: 'card--digest-summary card--page-head card--bare', render: renderDigestSummary, page: 'digest' },

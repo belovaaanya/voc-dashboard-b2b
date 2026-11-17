@@ -743,7 +743,7 @@ function tableHead(context, columns) {
 
 /* Отзыв ленты: звёзды, пометка «Фрагмент экспертизы», если цитата разметки взята из экспертизы, а не из комментария клиента */
 export const EXPERTISE_QUOTE = 'Фрагмент экспертизы';
-function feedEntry(entry, label) {
+export function feedEntry(entry, label) {
   const node = element('article', 'verbatim-feed__item');
   const text = element('p', 'verbatim-feed__quote', quoted(entry.comment));
   const badge = entry.expertise ? [element('p', 'verbatim-feed__kind', EXPERTISE_QUOTE)] : [];

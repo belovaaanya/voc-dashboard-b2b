@@ -324,6 +324,7 @@ card--analysis`, собирает `main.js` из слота `#analysis`) — с�
 | `roles` | `roles` | [blocks-digest](blocks-digest.md) |
 | `role-N` | `roles` | [blocks-digest](blocks-digest.md) |
 | `roles-other` | `roles` | [blocks-digest](blocks-digest.md) |
+| `emotions` | `full` | [blocks-emotions](blocks-emotions.md) |
 
 ### Объект контекста
 
