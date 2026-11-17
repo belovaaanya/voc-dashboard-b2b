@@ -150,8 +150,11 @@ function unavailable(block, texts) {
 
 export function renderDigestSummary(block, context) {
   const digest = digestOf(context);
-  /* Заголовок страницы — «VOC-дайджест · Месяц ГГГГ» ролью --type-page-title (card--page-head); канал виден в шапке дашборда */
-  block.setTitle(digest ? `VOC-дайджест · ${monthTitle(digest.month)}` : 'VOC-дайджест');
+  /*
+    Заголовок страницы — «VOC-дайджест» ролью --type-page-title (card--page-head), как «Главная» и «VOC ролей»: месяц и канал
+    выбраны в контролах шапки прямо над ним и не повторяются (правка 17.11: повтор месяца слеплял контролы, заголовок и число)
+  */
+  block.setTitle('VOC-дайджест');
   if (!digest) return unavailable(block, DIGEST_EMPTY);
   block.setHead({ marker: planDotNode(digest.voc.voc, digest.voc.plan) });
   const content = element('div', 'digest-summary');

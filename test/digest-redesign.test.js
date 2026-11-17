@@ -59,3 +59,9 @@ test('линии дайджеста без свечения и пунктиро�
   assert.match(css, /\.sparkline-labels--glow \.sparkline__marker \{[^}]*width: var\(--chart-dot, calc\(var\(--space-1\) \* 0\.75\)\);/);
   assert.doesNotMatch(DIGEST_CSS, /\bdashed\b/, 'в карточках дайджеста нет пунктиров');
 });
+
+test('шапка дайджеста: месяц не повторяется в заголовке, число отделено шире, чем заголовок от контролов (правка 17.11)', () => {
+  assert.match(DIGEST_JS, /block\.setTitle\('VOC-дайджест'\);/, 'месяц выбран в контроле над заголовком');
+  assert.doesNotMatch(DIGEST_JS, /`VOC-дайджест · \$\{monthTitle/, 'нет повтора месяца');
+  assert.match(DIGEST_CSS, /\.digest-summary__wrap \{[^}]*margin-top: var\(--space-8\);/, 'заголовок → число шире --gap-page-head');
+});
