@@ -79,7 +79,7 @@ test('FC-6 незаконченный период: дельта оценок т
 
 test('FC-7 «?» — имя и подсказка с прогнозом; фокус — только вне кнопки карточки', () => {
   const hint = forecastNode(1300, 2800, NOVEMBER, { focusable: true });
-  assert.equal(hint.textContent, '?');
+  assert.ok(hint.querySelector('.metric__forecast-icon'), '«?» — иконка того же стиля, что «!», а не знак текстом');
   assert.equal(hint.getAttribute('aria-label'), 'Период не закончен');
   assert.equal(hint.getAttribute('aria-description'), 'Период не закончен\nЕсли темп сохранится, к концу месяца\nбудет ≈3\u00a0000 оценок (+200 к октябрю)', 'подсказка не переносит строки — прогноз двумя строками');
   assert.equal(hint.getAttribute('tabindex'), '0');
@@ -87,16 +87,18 @@ test('FC-7 «?» — имя и подсказка с прогнозом; фок�
   assert.equal(forecastNode(1300, 2800, resolvePreset('month', '2026-10-31')), null);
 });
 
-test('FC-8 карточки: «?» в строке объёма у большой и сегментной; у сегмента прогноз — в имени кнопки', () => {
+test('FC-8 карточки: «?» рядом с дельтой VOC у большой и сегментной (редизайн); у сегмента прогноз — в имени кнопки', () => {
   let content;
   const block = { setHead() {}, setState() {}, setTitle() {}, setContent: (node) => { content = node; } };
   const now = ratingsWithMarks([5, 4, 5]);
   const before = ratingsWithMarks([5, 5, 4, 4, 5, 5, 5]);
   renderVocChannel(block, { slice: now, previousSlice: before, state: { channel: 'АБМ', filters: {} }, period: NOVEMBER, reference: null, label: (_d, code) => code, dimensions: [] });
-  assert.ok(content.querySelectorAll('.metric__caption').at(-1)?.querySelector('.metric__forecast'));
+  assert.ok(content.querySelector('.metric__pair')?.querySelector('.metric__lead-row')?.querySelector('.metric__forecast'), '«?» — рядом с дельтой VOC');
+  assert.equal(content.querySelectorAll('.metric__caption').at(-1)?.querySelector('.metric__forecast') ?? null, null, 'в строке объёма «?» нет');
   vocSegment(0)(block, { segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period: NOVEMBER, reference: null, label: (_d, code) => code,
     select: () => ({ rows: now, previous: before }), setState() {} });
-  assert.ok(content.querySelectorAll('.metric__caption').at(-1)?.querySelector('.metric__forecast'));
+  assert.ok(content.querySelector('.metric__pair')?.querySelector('.metric__lead-row')?.querySelector('.metric__forecast'), '«?» — рядом с дельтой VOC');
+  assert.equal(content.querySelectorAll('.metric__caption').at(-1)?.querySelector('.metric__forecast') ?? null, null, 'в строке объёма «?» нет');
   assert.match(content.getAttribute('aria-label'), /Период не закончен: если темп сохранится, к концу месяца будет ≈7 оценок \(0 к октябрю\)/);
   vocSegment(0)(block, { segments: ['ММБ'], state: { channel: 'АБМ', filters: {} }, period: resolvePreset('month', '2026-10-31'), reference: null, label: (_d, code) => code,
     select: () => ({ rows: now, previous: before }), setState() {} });
@@ -119,4 +121,14 @@ test('FC-9 коридор плана — первым в большой карт
   assert.ok(!classes(planCaptionNode(plan)).includes('metric__plan'), 'в строке подписи дайджеста коридор — без угла');
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.match(css, /\.metric__plan\s*\{[^}]*align-self:\s*flex-end;[^}]*margin-block-end:\s*auto/);
+});
+
+test('FC-10 без прошлого периода слот дельты пуст: «?» встаёт к числу, а не за невидимым местом', async () => {
+  const { pairNode, leadNode } = await import('../site/js/blocks/metric-card.js');
+  const hint = forecastNode(1300, null, NOVEMBER);
+  const pair = pairNode('4,90', leadNode(null), undefined, { hint });
+  const row = pair.querySelector('.metric__lead-row');
+  assert.deepEqual([...row.children].map((child) => classes(child)[0]), ['metric__forecast'], 'в группе только «?»');
+  const full = pairNode('4,90', leadNode(0.04), undefined, { hint: forecastNode(1300, 2800, NOVEMBER) }).querySelector('.metric__lead-row');
+  assert.deepEqual([...full.children].map((child) => classes(child).includes('metric__lead')), [true, false], 'с дельтой — дельта, затем «?»');
 });

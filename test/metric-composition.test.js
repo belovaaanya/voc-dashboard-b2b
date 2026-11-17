@@ -195,9 +195,11 @@ test('segment trend: три шага периода справа от числа
   assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1 \/ 3/, 'тренд — от бейджа до строки объёма');
   assert.match(css, /\.metric--with-trend\s*\{[^}]*grid-template-columns:\s*max-content minmax\(0, 1fr\)/, 'число с дельтой — по своей ширине, тренду — остаток');
   assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*inline-size:\s*fit-content;[^}]*max-inline-size:\s*100%/, 'тренд не шире бейджа и не шире остатка');
+  assert.match(css, /\.metric--with-trend > \.metric__trend\s*\{[^}]*min-inline-size:\s*min\(calc\(var\(--space-10\) \* 2\), 100%\)/, 'без бейджа плана тренд не схлопывается в ноль');
   const pairRule = css.match(/\.metric--with-trend > \.metric__pair\s*\{[^}]*\}/)[0];
   assert.doesNotMatch(pairRule, /flex-direction/, 'редизайн: дельта справа сверху от числа');
   assert.match(css, /@container \(width < 232px\)\s*\{\s*\.metric--with-trend > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'в узкой карточке дельта — под числом: тренд не сжимается в штрих');
+  assert.match(css, /@container \(width < 252px\)\s*\{\s*\.metric--with-trend:has\(\.metric__lead-row\) > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'с «?» рядом с дельтой порог выше: тренд не сжимается');
   assert.doesNotMatch(css, /\.metric--big > \.metric__pair\s*\{[^}]*flex-direction:\s*column/, 'у большой карточки дельта справа сверху');
   assert.match(css, /\.metric--with-trend > \.metric__caption\s*\{[^}]*grid-column:\s*1 \/ -1/, '«N оценок» — во всю ширину у нижнего края');
 
@@ -210,7 +212,7 @@ test('segment trend: три шага периода справа от числа
   assert.match(rules, /@container \(width < 28px\)\s*\{[^}]*sparkline-labels__plot[^}]*visibility:\s*hidden/, 'совсем узко — тренда нет');
 });
 
-test('segment trend: цвет — направление первой и последней точки, не план; без свечения, вертикали и пунктира, точки 3 px', async () => {
+test('segment trend: цвет — направление первой и последней точки, не план; без свечения, вертикали и пунктира, точки 3 px, как на всех графиках', async () => {
   const { trendNode } = await import('../site/js/blocks/metric-card.js');
   const { trendDirection, trendSteps } = await import('../site/js/core/segment-trend.js');
   assert.equal(trendDirection([4.9, 4.95, 4.8]), 'down', 'последняя ниже первой — вниз, даже если в середине рост');
@@ -234,14 +236,30 @@ test('segment trend: цвет — направление первой и пос�
   assert.match((await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8'), /--sparkline-dot-sm:\s*var\(--chart-dot, 3px\);/);
 });
 
-test('segment trend: цвет — только направление, не статус плана; мало оценок — серый', async () => {
+test('segment trend: цвет — ниже плана красный, выше зелёный, в плане и без плана — направление; мало оценок — серый', async () => {
   const { trendTone } = await import('../site/js/blocks/metric-card.js');
   const many = ratingsWithMarks(Array(420).fill(4));
-  assert.equal(trendTone(many, 'up'), 'positive', 'вверх — зелёный, даже ниже плана');
-  assert.equal(trendTone(many, 'down'), 'negative', 'вниз — красный, даже выше плана');
-  assert.equal(trendTone(many, 'flat'), 'neutral', 'меньше 0,01 — серый');
-  assert.equal(trendTone(many, null), 'neutral');
-  assert.equal(trendTone(ratingsWithMarks(Array(12).fill(4)), 'up'), 'neutral', 'мало оценок — серый, как нейтральная карточка');
+  assert.equal(trendTone(many, { status: 'below', direction: 'up' }), 'negative', 'ниже плана — красный, даже при росте');
+  assert.equal(trendTone(many, { status: 'above', direction: 'down' }), 'positive', 'выше плана — зелёный, даже при спаде');
+  assert.equal(trendTone(many, { status: 'in', direction: 'up' }), 'positive', 'в плане — по направлению: растёт — зелёный');
+  assert.equal(trendTone(many, { status: 'in', direction: 'down' }), 'negative', 'в плане — падает — красный');
+  assert.equal(trendTone(many, { direction: 'up' }), 'positive', 'без плана — направление');
+  assert.equal(trendTone(many, { direction: 'flat' }), 'neutral');
+  assert.equal(trendTone(many), 'neutral');
+  assert.equal(trendTone(ratingsWithMarks(Array(12).fill(4)), { status: 'below' }), 'neutral', 'мало оценок — серый, как карточка без свечения');
+});
+
+test('segment trend: незаконченный месяц или квартал — три полных блока до него, не недели', async () => {
+  const { trendSteps, trendStep } = await import('../site/js/core/segment-trend.js');
+  const { resolvePreset } = await import('../site/js/core/period.js');
+  const november = resolvePreset('month', '2026-11-13');
+  assert.equal(november.complete, false);
+  assert.equal(trendStep(november), 'month');
+  assert.deepEqual(trendSteps(november).map(({ label }) => label), ['авг', 'сен', 'окт'], 'последняя точка — октябрь, последний полный месяц');
+  assert.deepEqual(trendSteps(november).at(-1), { from: '2026-10-01', to: '2026-10-31', label: 'окт' });
+  assert.deepEqual(trendSteps(resolvePreset('quarter', '2026-11-13')).map(({ label }) => label), ['Q1', 'Q2', 'Q3']);
+  assert.deepEqual(trendSteps(resolvePreset('month', '2026-10-31')).map(({ label }) => label), ['авг', 'сен', 'окт'], 'законченный месяц — как был');
+  assert.equal(trendStep({ from: '2026-11-01', to: '2026-11-13' }), 'week', 'произвольный диапазон с 1-го — недели, как были');
 });
 
 test('segment trend: зона по ширине бейджа плана — невидимая копия бейджа в колонке тренда; без плана копии нет', async () => {
@@ -358,5 +376,9 @@ test('бейдж плана — приём плиток тепловой кар�
   const tokens = (await import('node:fs')).readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
   const light = tokens.slice(tokens.indexOf(":root[data-theme='light']"));
   assert.match(tokens.slice(0, tokens.indexOf(":root[data-theme='light']")), /--badge-heat-edge:\s*80%;/, 'тёмная — край 80 % тона, по макету');
-  assert.match(light, /--badge-heat-center:\s*90%;[\s\S]*--badge-heat-mid:\s*85%;[\s\S]*--badge-heat-edge:\s*9%;[\s\S]*--badge-heat-ink:\s*#FFFFFF;/, 'светлая — розовая плашка с белым текстом, плотнее макета ради контраста');
+  assert.match(light, /--badge-heat-center:\s*80%;[\s\S]*--badge-heat-mid:\s*44%;[\s\S]*--badge-heat-edge:\s*9%;[\s\S]*--badge-heat-rx:\s*73%;[\s\S]*--badge-heat-ry:\s*152%;/, 'светлая — плашка по макету: 80 → 9 %, эллипс 73 × 152 %');
+  assert.match(tokens.slice(0, tokens.indexOf(":root[data-theme='light']")), /--badge-heat-rx:\s*62%;\s*--badge-heat-ry:\s*104%;[\s\S]*?--badge-heat-at:\s*50% 64%;/, 'тёмная — форма свечения по макету 5362:3962');
+  assert.match(css, /radial-gradient\(ellipse var\(--badge-heat-rx\) var\(--badge-heat-ry\) at var\(--badge-heat-at\)/);
+  const metrics = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(metrics, /data-plan-glow\]:not\(:has\(\.state\)\)::after \{[^}]*background: color-mix\(in srgb, var\(--plan-tone\) var\(--plan-glow-rim\), transparent\);/, 'кромка статуса — ровная по контуру (макет 5362:3956)');
 });

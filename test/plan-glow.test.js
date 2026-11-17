@@ -105,7 +105,11 @@ test('J-101 наведение на цветную карточку — в её 
   const rule = css.match(/\.card--metric-segment\[data-plan-glow\]:not\(\[data-plan-glow='in'\]\):not\(:has\(\.state\)\):has\(\.metric__toggle:hover, \.metric__toggle:focus-visible\)\s*\{([^}]*)\}/);
   assert.ok(rule, 'правило наведения найдено и исключает «в плане» и служебное состояние');
   assert.match(rule[1], /--plan-glow:\s*var\(--plan-glow-hover\)/);
-  assert.match(rule[1], /border-color:\s*color-mix\(in srgb, var\(--plan-tone\)/, 'рамка тона, а не белая');
+  for (const [status, tone] of [['below', 'negative'], ['above', 'positive']]) {
+    const own = css.match(new RegExp(`\\.card--metric-segment\\[data-plan-status='${status}'\\]:not\\(:has\\(\\.state\\)\\):has\\(\\.metric__toggle:hover, \\.metric__toggle:focus-visible\\)\\s*\\{([^}]*)\\}`));
+    assert.ok(own, `рамка наведения «${status}» — по статусу плана, и при «Мало оценок» без свечения`);
+    assert.match(own[1], new RegExp(`border-color:\\s*color-mix\\(in srgb, var\\(--color-${tone}\\)`), 'рамка тона, а не серая');
+  }
   assert.doesNotMatch(rule[1], /background/, 'серый подсвет фона остаётся от общего правила');
 });
 
@@ -141,4 +145,18 @@ test('карточка канала без свечения: стили стат
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /\.card--metric(-big)?\[data-plan-glow/, 'атрибут у карточки канала остаётся, но стилей у неё нет');
   assert.doesNotMatch(css + readFileSync(new URL('../site/css/blocks/conclusion.css', import.meta.url), 'utf8'), /glass-sheen/, 'блика стекла нет');
+});
+
+test('редизайн: статус плана на карточке и без свечения — рамка наведения в тоне и при «Мало оценок»', () => {
+  const card = new FakeElement('article');
+  const block = { element: card, setHead() {}, setState() {}, setTitle() {}, setContent() {} };
+  const context = {
+    segments: ['КИБ'], state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' },
+    reference, label: (_d, code) => code, select: () => ({ rows: ratingsWithMarks([3, 4, 3]), previous: [] }), setState() {},
+  };
+  vocSegment(0)(block, context);
+  assert.equal(card.dataset.planGlow, undefined, 'мало оценок — без свечения (D-25)');
+  assert.equal(card.dataset.planStatus, 'below', 'статус для рамки наведения остаётся');
+  vocSegment(0)(block, { ...context, reference: {} });
+  assert.equal(card.dataset.planStatus, undefined, 'плана нет — статуса нет');
 });
