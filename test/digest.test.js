@@ -324,7 +324,7 @@ test('roles SHOULD count 1–3 ratings with feedback and their share of 1–3 pe
   const siblings = [...warning.parentElement.children];
   assert.match(siblings[siblings.indexOf(warning) - 1].textContent, /^5 оценок$/, '«!» сразу после «N оценок», до дельты');
   assert.match(warning.getAttribute('aria-label'), /^Мало оценок$/);
-  const group = block.element.querySelector('.role-card__lead-delta');
+  const group = block.element.querySelector('.metric__lead-row');
   const hint = group.querySelector('.metric__forecast');
   assert.ok(hint, '«?» рядом с дельтой VOC');
   const label = hint.getAttribute('aria-label');
@@ -336,12 +336,12 @@ test('roles SHOULD count 1–3 ratings with feedback and their share of 1–3 pe
   const many = [...Array.from({ length: 420 }, () => accountant('2026-05-11', 5, false)), accountant('2026-05-04', 1, true), accountant('2026-06-01', 5, false)];
   digestRole(2)(block, { ...context, channelRows: many });
   assert.equal(block.element.querySelectorAll('.metric__warning').length, 0, 'выборка достаточна — без «!»');
-  assert.match(block.element.querySelector('.role-card__lead-delta').querySelector('.metric__forecast').getAttribute('aria-label'), /^1 с ОС — 100,0\s%\sот оценок 1–3/);
+  assert.match(block.element.querySelector('.metric__lead-row').querySelector('.metric__forecast').getAttribute('aria-label'), /^1 с ОС — 100,0\s%\sот оценок 1–3/);
   const april = [...many, ...Array.from({ length: 3 }, () => accountant('2026-04-20', 4, false))];
   digestRole(2)(block, { ...context, channelRows: april.slice(0, 3).concat(april.slice(-3)) });
   const counted = block.element.querySelector('.metric__count');
   assert.equal(counted.children[1].classList.contains('metric__warning'), true, 'с прошлым месяцем «!» — между «N оценок» и дельтой');
-  assert.ok(block.element.querySelector('.role-card__lead-delta').querySelector('.delta--strong'), 'дельта VOC — общая крупная дельта карточек');
+  assert.ok(block.element.querySelector('.metric__lead-row').querySelector('.delta--strong'), 'дельта VOC — общая крупная дельта карточек');
 
   digestRole(2)(block, { ...context, channelRows: [accountant('2026-05-04', 2, undefined), accountant('2026-06-01', 5, true)] });
   assert.match(block.element.querySelector('.role-card__feedback').textContent, /^— с ОС/, 'признак не вычислен — тире');
