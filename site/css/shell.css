@@ -1122,19 +1122,30 @@ body::before {
   list-style: none;
 }
 
+/* J-?: строки — на общей сетке списка: кнопки стоят столбцами и у листов без «Заменить»; время — под названием */
 .data-import__sheets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-content: start;
   max-height: calc(var(--space-10) * 4);
   overflow-y: auto;
 }
 
 .data-import__sheet {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
   background: var(--glass-control);
+}
+
+.data-import__label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .data-import__name {
@@ -1149,6 +1160,11 @@ body::before {
   color: var(--color-text-tertiary);
 }
 
+.data-import__empty {
+  grid-column: 1 / -1;
+}
+
+.data-import__replace,
 .data-import__remove {
   padding: var(--space-1) var(--space-2);
   border: 0;
@@ -1157,6 +1173,10 @@ body::before {
   color: var(--color-text-secondary);
   font: inherit;
   cursor: pointer;
+}
+
+.data-import__replace:hover {
+  color: var(--color-text-strong);
 }
 
 .data-import__remove:hover,

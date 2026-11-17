@@ -25,13 +25,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from check_data import extract_checks, import_warnings
-from csv_workbook import FRAGMENT_SEPARATOR, CsvWorkbook, fragment_label, sheet_name
+from csv_workbook import FRAGMENT_SEPARATOR, CsvSheet, CsvWorkbook, fragment_label, sheet_name
 from voc_schema import (
     AUDIENCE_SHEET, CHANNEL_ALIASES, DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, INCIDENTS_SHEET, INSIGHTS_SHEET, LABELS_SHEET, PLAN_SHEET,
     ROLLOUTS_SHEET,
-    SchemaError, is_rating_sheet, read_extract, read_service_sheets,
+    SchemaError, as_channel, is_rating_sheet, read_extract, read_service_sheets,
 )
-from import_messages import NOT_CSV, READ_ENCODING, READ_TABLE, SAME_SHEET, check_messages, schema_message
+from import_messages import (
+    NOT_CSV, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
+)
 from xlsx_to_json import ConversionError, find_unmapped, reject_unrepresentable, write_data
 
 SOURCE_NAME = "CSV по листам"
@@ -73,6 +75,10 @@ def _file_name(entry: dict) -> str:
     if entry.get("source"):
         return entry["source"]
     return f"{entry['name']}{FRAGMENT_SEPARATOR}{entry['label']}.csv" if entry.get("label") else f"{entry['name']}.csv"
+
+
+# Колонка канала выгрузки: прежнее имя, нового НИБ и поле обработанной (voc_schema, `J-30`)
+CHANNEL_COLUMNS = {"channel_name", "channelname"}
 
 
 def _rename(name: str, expected: str, why: str = "") -> dict:
@@ -145,7 +151,9 @@ class SheetStore:
         """Одна строка на лист: фрагменты оценок убираются только вместе."""
         sheets: dict[str, dict] = {}
         for entry in self.sheets():
-            sheet = sheets.setdefault(entry["name"], {"name": entry["name"], "updated_at": entry["updated_at"], "fragments": 0})
+            # `rating` — лист оценок канала: его данные можно заменить одним файлом (J-?)
+            sheet = sheets.setdefault(entry["name"], {"name": entry["name"], "updated_at": entry["updated_at"], "fragments": 0,
+                                                      "rating": is_rating_sheet(entry["name"])})
             sheet["updated_at"] = max(sheet["updated_at"], entry["updated_at"])
             sheet["fragments"] += 1
         return {"sheets": list(sheets.values())}
@@ -353,6 +361,77 @@ class SheetStore:
                 entries.insert(index, entry)
                 return
         entries.insert(same[-1] + 1, entry)
+
+    def replace_sheet(self, name: str, staged: list[dict]) -> dict:
+        """J-?: «Заменить данные канала» одним действием — новый файл заменяет все части листа `name`.
+
+        Раньше после переразметки лист канала удаляли и загружали заново: добавленный файл с тем же
+        именем вставал частью рядом со старым. Замена атомарна: набор без старых частей и с новым файлом
+        собирается целиком; не собрался — `ImportFailed`, индекс и дашборд прежние. Имя файла не важно
+        («АБМ переразметка.csv»), но файл с данными другого канала отклоняется — по имени и по колонке
+        канала: лист НИБ задаёт канал строкам сам, и файл АБМ на его месте молча стал бы данными НИБ.
+        """
+        entry = None
+        try:
+            if len(staged) != 1:
+                raise ImportFailed([_error("replace-one", REPLACE_ONE)])
+            if not is_rating_sheet(name) or name not in {item["name"] for item in self.sheets()}:
+                raise ImportFailed([_error("replace-unknown", REPLACE_UNKNOWN)])
+            other = self._other_channel(name, staged[0])
+            if other:
+                raise ImportFailed([_error("replace-other", REPLACE_OTHER.format(file=_file_name(staged[0]), other=other, channel=name))])
+            entry = {**staged[0], "name": name, "label": ""}
+            with self._lock:
+                try:
+                    # Канал проверяется под замком: соседнее «Убрать» могло снять его после выбора файла
+                    current = self.sheets()
+                    if not is_rating_sheet(name) or name not in {item["name"] for item in current}:
+                        raise ImportFailed([_error("replace-unknown", REPLACE_UNKNOWN)])
+                    # Лист встаёт на место старого: порядок каналов не меняется от замены
+                    at = next(index for index, item in enumerate(current) if item["name"] == name)
+                    entries = [item for item in current[:at] if item["name"] != name] + [entry] + [item for item in current[at:] if item["name"] != name]
+                    try:
+                        extract = self._build(entries)
+                    except ImportFailed as failure:
+                        # Подсказка называет выбранный файл, а не лист: имя файла при замене может быть любым
+                        raise ImportFailed(_explain([{**entry, "name": _file_name(staged[0])}], failure.errors)) from None
+                    warnings, entries = self._publish(extract, entries)
+                except BaseException:
+                    # Под замком: discard() взял бы его снова (Lock не реентерабелен)
+                    self._pending.discard(entry["file"])
+                    (self.sheets_dir / entry["file"]).unlink(missing_ok=True)
+                    raise
+                self._pending.discard(entry["file"])
+                self._write_index(entries)
+                self._drop_unused(entries)
+        except ImportFailed:
+            if entry is None:
+                self.discard(staged)
+            raise
+        return {**self.describe(), "warnings": warnings, "rejected": [], "rejected_files": [], "waiting_for_ratings": False, "replaced": name}
+
+    def _other_channel(self, name: str, staged: dict) -> str | None:
+        """Другой канал, чьи данные выбраны для замены `name`: по имени файла или по колонке канала.
+
+        Каналы — известные листы оценок и каналы выгрузки (`CHANNEL_ALIASES`). Незнакомое значение колонки
+        не отклоняется: у листа АБМ его поймает проверка «канал = лист», лист НИБ задаёт канал сам (`J-30`).
+        В подсказку попадает только имя известного канала, не значение ячейки.
+        """
+        channels = {entry["name"] for entry in self.sheets() if is_rating_sheet(entry["name"])} | set(CHANNEL_ALIASES.values())
+        if staged["name"] != name and staged["name"] in channels:
+            return staged["name"]
+        try:
+            rows = CsvSheet(name, self.sheets_dir / staged["file"]).iter_rows()
+            header = [str(value or "").strip().casefold() for value in next(rows, ())]
+            columns = [index for index, title in enumerate(header) if title in CHANNEL_COLUMNS]
+            for row in rows:
+                for index in columns:
+                    found = as_channel(row[index]) if index < len(row) else ""
+                    if found and found != name and found in channels:
+                        return found
+        except (UnicodeDecodeError, csv.Error, ValueError, OSError):
+            return None  # нечитаемый файл — отказ даст сборка, с её подсказкой
+        return None
 
     def remove_sheet(self, name: str) -> dict:
         with self._lock:
