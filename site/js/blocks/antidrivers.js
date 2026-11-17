@@ -39,6 +39,7 @@ import { heatCell } from '../components/heat-cell.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { statusPanel } from '../components/status-panel.js';
 import { recommendedScale, SCALE_OPTIONS } from '../core/timeseries.js';
+import { fitStep } from '../state/group-step.js';
 import { dayCount } from '../core/dates.js';
 
 /* J-31: дирекция скрыта. J-128: `ДКО` переехал в «Топ проблем» — у всех разрезов одни режимы «План» и «Урон» */
@@ -232,13 +233,15 @@ const HIGHLIGHT_OPTIONS = {
 const isVersionCut = () => selectedAntidriverDimension === VERSION_CUT.key;
 
 /* J-117: гранулярность — справа в шапке, как у динамики; разрез — в строке под шапкой рядом с режимом подсветки */
-function heatmapScaleTabs(blockPeriod, scale, rerender) {
+function heatmapScaleTabs(context, scale, rerender) {
   return scaleTabs({
     label: 'Гранулярность антидрайверов',
     options: SCALE_CHOICES,
     selected: scale,
     onSelect: (value) => {
-      heatmapScales.choose(value, blockPeriod);
+      /* J-?: в группе аналитики шаг общий — выбор пишет его в состояние группы */
+      if (context.setStep) return context.setStep(value);
+      heatmapScales.choose(value, context.period);
       rerender();
     },
   });
@@ -247,7 +250,7 @@ function heatmapScaleTabs(blockPeriod, scale, rerender) {
 function controls(block, context, scale) {
   const wrap = element('span', 'antidriver-controls');
   if (context.state.focus) wrap.append(focusChip(context));
-  wrap.append(heatmapScaleTabs(context.period, scale, () => renderAntidrivers(block, context)));
+  wrap.append(heatmapScaleTabs(context, scale, () => renderAntidrivers(block, context)));
   return wrap;
 }
 
@@ -658,7 +661,8 @@ export function renderAntidrivers(block, context) {
   if (selectedVersionOs !== VERSION_OS_BOTH && !found.includes(selectedVersionOs)) selectedVersionOs = VERSION_OS_BOTH;
   const shownOs = selectedVersionOs === VERSION_OS_BOTH ? found : [selectedVersionOs];
   const page = pageFor(block, context, isVersion ? shownOs : null);
-  const scale = heatmapScale(context.period, viewContext.period);
+  /* J-?: шаг группы; «Кварталы» карте не подходят — ближайший, месяцы */
+  const scale = context.step ? fitStep(context.step, SCALE_CHOICES.map(({ value }) => value), { auto: context.stepIsAuto }).step : heatmapScale(context.period, viewContext.period);
   const versionParameters = isVersion && shownOs.length ? [['ОС версий', shownOs.map(osName).join(', ')]] : [];
   /* В шапке — период блока; выбранный день и окно его сравнения — на кнопке сброса даты */
   const head = (heatmap = null) => block.setHead({

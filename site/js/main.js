@@ -37,6 +37,8 @@ import { createSelector } from './state/selection.js';
 import { holdPageHeight as holdPage, releasePageHeight as releasePage } from './ui/page-height.js';
 import { sameInputs, staleInputs, watchInputs } from './shell/inputs.js';
 import { ROLE_SLOTS } from './core/digest.js';
+import { groupStep, isAutoStep, stepOptions } from './state/group-step.js';
+import { scaleTabs } from './components/scale-tabs.js';
 import { ANALYST_PAGE, DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, onStateChange, opensTable, readState, syncState, toSearch, viewOf, withFilter, writeState } from './state/url-state.js';
 import { SHARED_PERIOD, resolveState } from './state/resolve-state.js';
 import { validateVerbatim } from './core/verbatim.js';
@@ -276,7 +278,7 @@ function renderPageHeader(env, context) {
     onChannelChange: (channel) => setState({ ...state, channel, days: [], detailEvent: null, driver: null }),
     /* Новый общий период снимает local period блоков: иначе блок молча остаётся на старом */
     onPeriodChange: (nextPeriod) =>
-      setState({ ...state, preset: nextPeriod.preset, from: nextPeriod.from, to: nextPeriod.to, local: {}, days: [], detailEvent: null, driver: null }),
+      setState({ ...state, preset: nextPeriod.preset, from: nextPeriod.from, to: nextPeriod.to, local: {}, days: [], detailEvent: null, driver: null, step: null }),
     onFilterChange: (dimension, values) =>
       setState({ ...state, filters: withFilter(state.filters, dimension, values), detailEvent: null }),
     onCashbackChange: (includeCashback) => setState({ ...state, includeCashback, detailEvent: null }),
@@ -295,7 +297,8 @@ function localContext(env, { localPeriods, eligible, dimensions }, context, id) 
   const latest = env.latest;
   const local = localPeriods[id] ?? null;
   /* Период группы снимает событие из календаря, иначе таблица осталась бы на его днях */
-  const selectionReset = id === SHARED_PERIOD ? { days: [], focus: null, detailEvent: null, driver: null } : { detailEvent: null };
+  /* J-?: ручной шаг группы — для её периода (J-181): новый период снова получает автоматический */
+  const selectionReset = id === SHARED_PERIOD ? { days: [], focus: null, detailEvent: null, driver: null, step: null } : { detailEvent: null };
   const periodControl = {
     manifestPeriod: env.source.manifest.period,
     local: Boolean(local),
@@ -323,11 +326,26 @@ function groupContexts(env, resolved, context) {
     previewPeriod: (range) => env.cards.analysis.previewPeriod(range),
   }, SHARED_PERIOD);
   analysisContext.periodControl = { ...analysisContext.periodControl, shared: true };
+  /* J-?: один шаг на график, антидрайверы и «Топ проблем»; переключатель — в строке общего периода группы */
+  analysisContext.step = groupStep(context.state.step, analysisContext.period, context.analyst);
+  /* Автоматический шаг блоки подбирают себе молча; подпись замены — только у выбранного вручную */
+  analysisContext.stepIsAuto = isAutoStep(context.state.step);
+  analysisContext.setStep = (step) => context.setState({ ...env.latest(), step });
   const contextFor = (id) => {
     if (ANALYSIS_BLOCKS.includes(id)) return analysisContext;
     return LOCAL_PERIOD_BLOCKS.includes(id) ? localContext(env, resolved, context, id) : context;
   };
   return { analysisContext, contextFor };
+}
+
+/* J-?: шаг группы аналитики — один переключатель в строке общего периода; на главной без «Кварталов» (J-228) */
+function groupStepTabs(context) {
+  return scaleTabs({
+    label: 'Шаг графика, антидрайверов и «Топ проблем»',
+    options: stepOptions(context.analyst),
+    selected: context.step,
+    onSelect: (step) => context.setStep(step),
+  });
 }
 
 /*
@@ -341,7 +359,10 @@ function paintGroupHeads({ analysis }, { analysisContext }, basePaint, live) {
     basePaint.markLive(id);
   } : basePaint;
   const analysisRow = analysis.element.querySelector('.group-row');
-  paint('#analysis', analysisContext, (watched) => analysis.setHead({ period: { ...watched.period, picker: watched.periodControl } }), { local: periodIds.get(analysisContext) });
+  paint('#analysis', analysisContext, (watched) => analysis.setHead({
+    period: { ...watched.period, picker: watched.periodControl },
+    controls: [groupStepTabs(watched)],
+  }), { local: periodIds.get(analysisContext) });
   /* Кнопка календаря — в строке группы, одна на строку */
   if (analysisRow?.querySelector('#rail-main') && !analysisRow.querySelector(':scope > .side-toggle')) analysisRow.append(eventsToggle(analysisRow));
 }
