@@ -103,10 +103,14 @@ function weeklyNode(weeks, plan) {
 /* J-153: антидрайверы ДКО — доля негатива или урон; живёт до закрытия страницы */
 let dkoMetric = 'share';
 
-/* Пилюля тепловой карты главной: ниже Q75 таблицы — только рамка, выше — заливка тем сильнее, чем ближе к Q95 */
+/*
+  Пилюля тепловой карты главной: ниже Q75 таблицы — только рамка, выше — заливка тем сильнее, чем ближе к Q95.
+  Редизайн: заливкой подсвечивается только урон; доля негатива — нейтральная пилюля (рамка, без тона), `highlight` null
+*/
 function heatPill(text, highlight) {
   /* Нет значения — общий прочерк второстепенного цвета (emptyValue), а не белое тире ячейки */
   const content = text === null ? emptyValue() : element('span', 'heatmap-cell__value', text);
+  if (!highlight) return heatCell({ muted: true, className: 'digest-pill', content });
   return heatCell({ tone: 'bad', muted: highlight.muted, strength: highlight.muted ? null : highlight.strength, className: 'digest-pill', content });
 }
 
@@ -154,7 +158,7 @@ export function renderDigestSummary(block, context) {
   const content = element('div', 'digest-summary');
 
   const main = element('div', 'metric digest-summary__voc');
-  main.append(pairNode(vocText(digest.voc.voc), leadNode(digest.voc.delta, { large: true }), 'metric__value--big', { wrap: true }),
+  main.append(pairNode(vocText(digest.voc.voc), leadNode(digest.voc.delta, { large: true, strong: true }), 'metric__value--big', { wrap: true }),
     metaRowNode(...(digest.voc.raw === null ? [] : [element('span', 'metric__meta', `${vocText(digest.voc.raw)} без учёта поправки на кэшбек`)]), planCaptionNode(digest.voc.plan)));
 
   /* J-176: оценки по месяцам — столбиками справа от числа, как урон стабильности, а не подписью строкой */
@@ -163,7 +167,7 @@ export function renderDigestSummary(block, context) {
   /* Число и дельта — неразрывной парой (valueDelta): «+557» не уходит под число */
   /*
     Месяц ещё идёт (J-280, как карточки метрик главной): дельта к прошлому месяцу целиком — третьим серым и «?» с прогнозом
-    по темпу; у столбика месяца — бледное пунктирное продолжение до прогноза и «≈N» под числом
+    по темпу; у столбика месяца — бледное контурное продолжение до прогноза и «≈N» под числом
   */
   const previousCount = digest.count.value - digest.count.delta;
   const forecast = ratingsForecast(digest.count.value, digest.period, previousCount);
@@ -194,7 +198,7 @@ export const digestSegment = (index) => (block, context) => {
   const content = element('div', 'digest-segment');
   const numbers = element('div', 'metric digest-segment__numbers');
   /* Анатомия карточки сегмента главной: число с дельтой, под ним «N оценок» с дельтой одним узлом (countGroupNode) */
-  numbers.append(pairNode(vocText(segment.voc), leadNode(segment.delta)),
+  numbers.append(pairNode(vocText(segment.voc), leadNode(segment.delta, { strong: true })),
     metaRowNode(countGroupNode(segment.count, segment.count - segment.countDelta, digest.period), forecastNode(segment.count, segment.count - segment.countDelta, digest.period)),
     ...(segment.raw !== null && roundVoc(segment.raw) !== roundVoc(segment.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(segment.raw)} без поправки`))] : []));
   /* J-152: тезисов у сегментов пока нет — по просьбе заказчика; вывод считается и вернётся с архивом формулировок */
@@ -277,7 +281,7 @@ export function renderDigestDko(block, context) {
   })] });
   /* Подсветка — по силе показанного числа: шкала — максимум таблицы по модулю */
   const valuesOf = (category) => (damage ? category.damages : category.shares);
-  /* Шкала — как у тепловой карты главной (Q75 / Q95 по всем числам карточки): разница в доле видна заливкой */
+  /* Шкала урона — как у тепловой карты главной (Q75 / Q95 по всем числам карточки); у доли заливки нет (редизайн) */
   const scale = colourScale(digest.groups.flatMap(({ categories }) => categories.flatMap((category) => valuesOf(category).filter((value) => value !== null).map(Math.abs))));
   const text = (value) => (value === null ? null : damage ? formatImpact(roundImpact(value)) : percent(value));
   /* Одна шапка месяцев на всю карточку: группа — строкой-подзаголовком, категории — под ней; пустая ячейка — тихий прочерк */
@@ -285,7 +289,7 @@ export function renderDigestDko(block, context) {
     { name: `${damage ? formatImpact(roundImpact(group.damage)) : percent(group.share)} — ${group.name}`, className: 'digest-table__group', cells: [] },
     ...group.categories.map((category) => ({
       name: category.name,
-      cells: valuesOf(category).map((value) => (value === null ? emptyValue() : heatPill(text(value), scale(Math.abs(value))))),
+      cells: valuesOf(category).map((value) => (value === null ? emptyValue() : heatPill(text(value), damage ? scale(Math.abs(value)) : null))),
     })),
   ]);
   const content = element('div', 'digest-dko');
@@ -301,7 +305,7 @@ function barsNode(points, className = '') {
     const item = element('div', 'digest-bars__item');
     const bar = element('span', 'digest-bars__bar');
     bar.style.setProperty('--bar', String(Math.round((size / peak) * 100) / 100));
-    /* Незаконченный месяц: над реальной частью — бледное пунктирное продолжение до прогноза по темпу */
+    /* Незаконченный месяц: над реальной частью — бледное контурное продолжение до прогноза по темпу */
     const stack = forecast ? element('span', 'digest-bars__stack') : null;
     if (stack) {
       const ghost = element('span', 'digest-bars__ghost');
@@ -334,7 +338,7 @@ export function renderDigestStability(block, context) {
       : shift < 0 ? `В ${month} — рост негативного влияния стабильности на VOC` : 'Влияние стабильности на VOC без изменений';
   /* J-152: урон по месяцам — серыми столбиками, как на слайде заказчика: высота — модуль урона, число — под столбиком */
   /*
-    План руководства (STABILITY_PLAN) — пунктирной линией-порогом на шкале столбиков; шкала вмещает порог с запасом сверху.
+    План руководства (STABILITY_PLAN) — линией-порогом на шкале столбиков; шкала вмещает порог с запасом сверху.
     Столбик сильнее порога — тоном «ниже плана», и это продублировано числом под ним
   */
   const scale = Math.max(Math.abs(STABILITY_PLAN), ...points.map(({ damage }) => Math.abs(damage ?? 0))) * 1.15;
@@ -354,7 +358,7 @@ export function renderDigestStability(block, context) {
   }
   const content = element('div', 'digest-stability');
   content.append(element('p', 'digest-headline', headline),
-    element('p', 'digest-caption digest-stability__plan', `Пунктир — план: урон не сильнее ${formatImpact(STABILITY_PLAN)}`), bars,
+    element('p', 'digest-caption digest-stability__plan', `Линия — план: урон не сильнее ${formatImpact(STABILITY_PLAN)}`), bars,
     element('p', 'digest-caption', 'Урон группы «Сбои / тех. проблемы» по формуле ДКО, в пунктах VOC'));
   block.setContent(content);
 }
@@ -434,7 +438,7 @@ export function renderDigestPlatforms(block, context) {
   };
   content.append(legendList([
     ...detail.platforms.map((platform) => legendItem(legendText(platform), tones[platform.code], 'line')),
-    ...(band ? [legendItem(`План ${formatVoc(plan.min)}–${formatVoc(plan.max)}`, 'positive', 'band')] : []),
+    ...(band ? [legendItem(`План ${formatVoc(plan.min)}–${formatVoc(plan.max)}`, 'plan', 'band')] : []),
   ], 'digest-platforms__legend'));
   /* Подпись нижней линии месяца — под точкой, чтобы подписи двух линий не сталкивались */
   const rounded = series.map((values) => values.map((value) => (value === null ? null : roundVoc(value))));
