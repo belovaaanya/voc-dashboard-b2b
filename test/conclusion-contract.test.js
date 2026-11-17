@@ -15,7 +15,8 @@ function assertSummaryRenderer(main) {
 /* Тон направления — атрибут карточки и слой под содержимым, цвет — доля токена тона, а не литерал (C-02, J-67) */
 function assertToneComposition(source, css) {
   assert.match(source, /dataset\.conclusionTone/);
-  assert.match(css, /\.card--summary\[data-conclusion-tone\][^{]*::before[^}]*color-mix\(in srgb, var\(--summary-tone\) var\(--plan-glow-strong\)/s);
+  assert.match(css, /\.card--summary\[data-conclusion-tone\][^{]*::before[^}]*radial-gradient\(var\(--summary-glow-shape\), var\(--summary-core\), var\(--summary-mid\) 22%, var\(--summary-soft\) 44%, transparent\)/s);
+  assert.match(css, /--summary-mid:\s*color-mix\(in srgb, var\(--summary-tone\) var\(--summary-glow-mid\)/, 'снижение и нейтральный — доля токена тона');
   assert.match(css, /data-conclusion-tone='negative'[^}]*--summary-tone:\s*var\(--color-negative\)/s);
 }
 
@@ -47,13 +48,16 @@ test('SUM-6 one cause: direction headline, type, large cause, focus and the card
   assert.match(CSS, /\.summary-cause__name[^}]*font:\s*var\(--type-cause\)/s, 'причина — крупнее текста, но в две строки (16 px, не 24 px заголовка страницы)');
   assert.match(CSS, /\.summary-cause__name[^}]*-webkit-line-clamp:\s*2/s, 'запас — две строки с многоточием');
   assert.match(CSS, /data-conclusion-tone\][^{]*::before\s*\{[^}]*radial-gradient\(var\(--summary-glow-shape\)/s, 'тон — куполом от нижней кромки, а не заливкой всей карточки');
-  assert.match(read('site/css/tokens.css'), /--summary-glow-shape:\s*ellipse 100% 80% at 50% 100%/, 'купол: центр внизу посередине, вся ширина, ≈ 3/4 высоты');
+  const tokens = read('site/css/tokens.css');
+  assert.match(tokens, /--summary-glow-shape:\s*ellipse 62% 89% at 50% 114%;/, 'тёмная — купол из-под кромки по макету 5362:4101');
+  assert.match(tokens, /--summary-glow-shape:\s*ellipse 76% 83% at 50% 100%;/, 'светлая — по макету 5366:8610');
+  assert.match(tokens, /--summary-glow-positive-core:\s*#45CE65;[\s\S]*--summary-glow-positive-mid:\s*#6DD77C;[\s\S]*--summary-glow-positive-soft:\s*#95DF93;/, 'светлые стопы роста — 1 в 1');
   assertToneComposition(source, CSS);
 });
 
 test('SUM-6 positive control: a literal tone share MUST fail the composition guard', () => {
   const source = read('site/js/blocks/conclusion.js');
-  assert.throws(() => assertToneComposition(source, CSS.replace('var(--plan-glow-strong)', '40%')));
+  assert.throws(() => assertToneComposition(source, CSS.replace('var(--summary-tone) var(--summary-glow-mid)', 'var(--summary-tone) 40%')));
 });
 
 /* Высоту верхней строки задают плитки метрик: вывод прокручивается в своей карточке (D-55, J-03) */

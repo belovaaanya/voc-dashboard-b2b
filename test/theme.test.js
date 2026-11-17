@@ -193,3 +193,28 @@ test('J-69 ревью: ореол подписи — цвет поверхнос
   assert.match(read('site/css/blocks/dynamics.css'), /\.chart-point-label \{[^}]*stroke: var\(--label-halo-color\);/);
   assert.match(read('site/css/components/heat-cell.css'), /\.heatmap-cell--good:focus-visible \{\s*outline-color: var\(--color-positive-ink\);/);
 });
+
+/*
+  Редизайн 16.11 (решение пользователя): дельта VOC карточек метрик и бейдж отклонения светлой темы — цвета макета, светлее
+  ink, поэтому ниже AA для мелкого текста. Компенсация — текст не меньше 14 px SemiBold. Исключение только для этих двух
+  элементов: остальной текст тона — ink (тесты выше)
+*/
+test('редизайн: дельта карточек — цвета макета от 14 px SemiBold, белый на плашке бейджа — не ниже 3 : 1 при 12 px SemiBold (исключение из AA)', () => {
+  assert.equal(value(LIGHT_MODE, '--color-delta-positive'), '#45CE65');
+  assert.equal(value(LIGHT_MODE, '--color-delta-negative'), '#F15D8F');
+  assert.equal(value(LIGHT_MODE, '--badge-heat-ink'), '#FFFFFF');
+  assert.ok(Number(value(DARK, '--weight-strong')) >= 600, 'SemiBold — общий --weight-strong');
+  assert.match(value(DARK, '--type-text-bold'), /^var\(--weight-strong\) 14px/, 'дельта — общая роль 14 px SemiBold');
+  assert.match(value(DARK, '--type-caption-bold'), /^var\(--weight-strong\) 12px/, 'бейдж плана — 12 px SemiBold');
+  /* Белый на плашке: тон под буквами — по худшему случаю «Сильно ниже» (свечение сжато: rx 78 %, ry 105 %; углы текста ≈36 × 8 px
+     в пилюле 104 × 24 — 0,54 радиуса). Между серединой и краем градиент линейный */
+  const stop = (name) => parseFloat(value(LIGHT_MODE, name)) / 100;
+  const [mid, edge] = [stop('--badge-heat-mid'), stop('--badge-heat-edge')];
+  const reach = Math.hypot(36 / (1.04 * 78), 8 / (0.24 * 105));
+  const alpha = reach <= 0.5 ? mid : mid - (mid - edge) * ((reach - 0.5) / 0.5);
+  const plate = mix(rgb(value(LIGHT_MODE, '--color-negative')), [255, 255, 255], alpha);
+  assert.ok(ratio([255, 255, 255], plate) >= 3, `белый на плашке под буквами: ${ratio([255, 255, 255], plate).toFixed(2)} : 1`);
+  assert.ok(ratio(rgb(value(LIGHT_MODE, '--color-delta-positive')), [255, 255, 255]) < 4.5, 'исключение настоящее: зелёный макета ниже AA');
+  const indicators = read('site/css/components/indicators.css');
+  assert.match(indicators, /\.delta--strong \{\s*font: var\(--type-text-bold\);/, 'цвета макета — только вместе с 14 px SemiBold');
+});

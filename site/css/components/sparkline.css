@@ -91,6 +91,11 @@
   letter-spacing: var(--tracking-text);
 }
 
+.sparkline-labels--dots-sm .sparkline__marker {
+  width: var(--sparkline-dot-sm);
+  height: var(--sparkline-dot-sm);
+}
+
 .sparkline-labels--glow .sparkline__marker {
   width: var(--space-1);
   height: var(--space-1);

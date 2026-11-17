@@ -116,6 +116,7 @@ function appendPlanFill(svg, points, scale, band) {
 */
 /*
   Мини-тренд сегмента (стиль Apple Health): `halo` — под линией её размытая копия тем же тоном, заливка остаётся;
+  `dots: 'sm'` — точки 3 × 3 px (`--sparkline-dot-sm`, мини-тренд карточек по редизайну).
   `endRule` — тонкая вертикаль последней точки во всю высоту линии до оси; `level` — тихая пунктирная горизонталь уровня
   (граница плана), только если он внутри шкалы ряда: иначе она сплющила бы линию
 */
@@ -125,7 +126,7 @@ function appendPlanFill(svg, points, scale, band) {
   `flatBand` — коридор без размытия и скругления; заливка та же, что везде: зелёный градиент `--color-plan-band` слева направо
   (неделя 16–22.11 — коридор плана везде зелёный, раньше `flatBand` давал серую ровную заливку)
 */
-export function sparkline(values, { tone, domain, wide = false, fill = false, band: singleBand = null, bands = null, zones = true, label = null, axis = null, glow = false, crispBand = false, flatBand = false, labelBelow = null, halo = false, endRule = false, level = null, planFill = false }) {
+export function sparkline(values, { tone, domain, wide = false, fill = false, band: singleBand = null, bands = null, zones = true, label = null, axis = null, glow = false, crispBand = false, flatBand = false, labelBelow = null, halo = false, endRule = false, level = null, planFill = false, dots = null }) {
   const sameBand = (left, right) => left && right && left.min === right.min && left.max === right.max;
   const known = bands?.filter(Boolean) ?? [];
   const stepped = known.length > 0 && !known.every((item) => sameBand(item, known[0])) ? bands : null;
@@ -202,7 +203,7 @@ export function sparkline(values, { tone, domain, wide = false, fill = false, ba
     const below = labelBelow?.(index) ? ' sparkline-labels__value--below' : '';
     plot.append(at(element('span', `sparkline-labels__value${edge}${below}`, text), x, y));
   });
-  const wrap = element('div', ['sparkline-labels', fill && 'sparkline-labels--fill', glow && 'sparkline-labels--glow', labelBelow && 'sparkline-labels--below'].filter(Boolean).join(' '));
+  const wrap = element('div', ['sparkline-labels', fill && 'sparkline-labels--fill', glow && 'sparkline-labels--glow', labelBelow && 'sparkline-labels--below', dots === 'sm' && 'sparkline-labels--dots-sm'].filter(Boolean).join(' '));
   wrap.append(plot);
   if (axis) {
     const row = element('div', 'sparkline-labels__axis');

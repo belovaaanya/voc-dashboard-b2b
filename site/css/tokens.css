@@ -418,13 +418,33 @@
   --tone-rim: 40%;
   --tone-ring-end: 8%;
   --tone-glow: 40%;
+  /* Край бейджа отклонения плана — по макету редизайна (5362:3962): 0 → 20 % → 80 % тона */
+  --badge-heat-edge: 80%;
+  /* Заливка бейджа отклонения от центра к краю (макет 5362:3962): тёмная — пустая середина, свечение у края */
+  --badge-heat-center: 0%;
+  --badge-heat-mid: 20%;
+  /* Без своего цвета текста бейджа отклонения (`--badge-heat-ink` не задан) — цвет тона */
+  --badge-heat-ink: initial;
+  /* Дельта VOC карточек метрик (редизайн): 14 px SemiBold; цвет — тон (в тёмной совпадает с макетом) */
+  --color-delta-positive: var(--color-positive);
+  --color-delta-negative: var(--color-negative);
   /*
     J-89: угол карточки сегмента у кольца светится тоном плана — доли тона, а не новые цвета; сильное отклонение плотнее.
     Плотность выше прежних 22/40 %: статус читается с первого взгляда, текст на свечении читается
   */
   --plan-glow-shape: ellipse 60% 70% at 100% 0;
-  /* «Главный вывод» — свечение куполом от нижней кромки: центр внизу посередине, ширина — вся карточка, высота ≈ 3/4 */
-  --summary-glow-shape: ellipse 100% 80% at 50% 100%;
+  /*
+    «Главный вывод» — свечение куполом из-под нижней кромки (макет редизайна 5362:4101): центр под карточкой посередине,
+    ширина 62 %, высота 89 %; стопы 0 → 22 → 44 % → прозрачный. Рост — цвета макета (`--summary-glow-positive-*`),
+    снижение и без изменений — тот же ход своим тоном: 76 % и 52 % тона (`--summary-glow-mid`, `--summary-glow-soft`)
+  */
+  --summary-glow-shape: ellipse 62% 89% at 50% 114%;
+  --summary-glow-positive-core: #3CF96C;
+  --summary-glow-positive-mid: rgba(52, 233, 128, 0.76);
+  --summary-glow-positive-soft: rgba(45, 218, 147, 0.52);
+  --summary-glow-mid: 76%;
+  --summary-glow-soft: 52%;
+  --summary-glow-blend: transparent;
   --plan-glow-rim-shape: ellipse 60% 80% at 100% 0;
   --plan-glow-soft: 34%;
   --plan-glow-strong: 52%;
@@ -480,6 +500,9 @@
   --filter-dot-size: 2px;
   --status-dot-size: 10px;
   --status-dot-size-sm: 6px;
+  /* Точка мини-тренда карточек метрик (редизайн пользователя: 3 × 3 px) — общий размер точки графиков `--chart-dot` (#233);
+     до его слияния — те же 3 px запасным значением */
+  --sparkline-dot-sm: var(--chart-dot, 3px);
   --legend-marker-size: 20px;
   --sparkline-width: 91px;
   --sparkline-height: 28px;
@@ -717,6 +740,23 @@
   --label-halo-color: var(--color-surface);
   /* Край бейджа тона тише: текст тона на нём проходит AA (V-40) */
   --tone-glow: 18%;
+  /* Бейдж отклонения (макет 5366:8470): розовая плашка с белым SemiBold 12 px. Плотнее макета (80 → 44 → 9 %): под буквами
+     тон не реже 78 % — белый текст не ниже 3 : 1 и при сильном отклонении, когда свечение сжато (test/theme.test.js) */
+  --badge-heat-center: 90%;
+  --badge-heat-mid: 85%;
+  --badge-heat-edge: 9%;
+  --badge-heat-ink: #FFFFFF;
+  /* «Главный вывод» (макет 5366:8610): центр у нижней кромки, 76 × 83 %; непрозрачные стопы светлеют к белому */
+  --summary-glow-shape: ellipse 76% 83% at 50% 100%;
+  --summary-glow-positive-core: #45CE65;
+  --summary-glow-positive-mid: #6DD77C;
+  --summary-glow-positive-soft: #95DF93;
+  --summary-glow-mid: 79%;
+  --summary-glow-soft: 57%;
+  --summary-glow-blend: #FFFFFF;
+  /* Цвета дельт макета (5366:8432, 5366:8479) — светлее ink: решение пользователя, текст 14 px SemiBold */
+  --color-delta-positive: #45CE65;
+  --color-delta-negative: #F15D8F;
   --chart-grid: rgba(22, 23, 26, 0.08);
   --chart-line-neutral: #A9ADB6;
 }

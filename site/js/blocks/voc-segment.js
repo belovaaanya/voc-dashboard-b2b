@@ -98,10 +98,9 @@ function render(block, context, index) {
   const series = steps.length ? segments.map((segment) => (segment ? trendSeries(context, segment, steps) : null)) : [];
   const values = series[index]?.values ?? [];
   const domain = sharedTrendDomain(series.filter(Boolean));
-  /* Пунктир уровня — нижняя граница плана: под ней сегмент «Ниже плана»; вне шкалы ряда не рисуется */
   /* Цвет тренда — направление динамики, мало оценок — серый (`trendTone`): план показывают бейдж и свечение */
   const tone = trendTone(rows, trendDirection(values));
-  const trend = steps.length ? trendNode(values, steps, trendStep(context.period), { tone, level: plan?.min ?? null, domain }) : null;
+  const trend = steps.length ? trendNode(values, steps, trendStep(context.period), { tone, domain }) : null;
   /* Тренд — своей зоной справа под бейджем, число и объём — слева у нижнего края (metrics.css, `.metric--with-trend`) */
   if (trend) toggle.classList.add('metric--with-trend');
   /* Зона тренда — по ширине бейджа плана: невидимая копия бейджа задаёт ширину колонки (metrics.css) */
@@ -112,7 +111,7 @@ function render(block, context, index) {
     sizer.append(sizerBadge);
     trend.append(sizer);
   }
-  appendAll(toggle, pairNode(formatVoc(voc(rows)), leadNode(delta)), metaRowNode(countGroupNode(rows.length, previous?.length, context.period), forecast, warning), trend);
+  appendAll(toggle, pairNode(formatVoc(voc(rows)), leadNode(delta, { strong: true })), metaRowNode(countGroupNode(rows.length, previous?.length, context.period), forecast, warning), trend);
   /* aria-label кнопки заменяет её текст: прогноз и пометку выборки screen reader иначе не услышит */
   if (forecast) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Период не закончен: ${forecast.dataset.forecast.toLowerCase()}`);
   if (warning) toggle.setAttribute('aria-label', `${toggle.getAttribute('aria-label')}. Мало оценок: ${warning.dataset.threshold.toLowerCase()}`);
