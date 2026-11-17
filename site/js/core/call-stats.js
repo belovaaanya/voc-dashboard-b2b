@@ -109,16 +109,3 @@ export function callFunnel(month) {
   ];
   return { steps, branch: step('failed', month.failed, month.attempts, 'попыток') };
 }
-
-/**
- * Воронка плитки «Обзвон» над «Топ проблем»: по убыванию от базы — оценки 1–3 = 100 %, попытки и успешные — доли
- * от той же базы; у успешных ещё `ofAttempts` — доля от попыток (второстепенно, в скобках). Доли полной точности.
- */
-export function baseFunnel(counts) {
-  const base = counts.negative;
-  return [
-    { key: 'negative', count: base, share: base > 0 ? 100 : null },
-    { key: 'attempts', count: counts.attempts, share: shareOf(counts.attempts, base) },
-    { key: 'success', count: counts.success, share: shareOf(counts.success, base), ofAttempts: shareOf(counts.success, counts.attempts) },
-  ];
-}

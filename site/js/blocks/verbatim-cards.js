@@ -24,7 +24,7 @@ import { earliestDate } from '../core/dates.js';
 import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
 import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_HINTS, INTENSITY_LABELS, emotionsNoteFor, heatZones, inHeatZone, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare, emotionTone, heatOf } from '../core/verbatim.js';
 import { hotStep } from '../core/heat-scale.js';
-import { baseFunnel, callStats } from '../core/call-stats.js';
+import { callFunnel, callStats } from '../core/call-stats.js';
 import { ringLegend } from './plan-days.js';
 
 let selectedCut = 'domainProblem';
@@ -924,7 +924,8 @@ function heatTile(block, context, state, rows) {
 
 /*
   «Обзвон»: воронка по убыванию от базы — оценки 1–3 = 100 %, попытки и успешные — доли от неё; у успешных в скобках
-  второстепенно — доля от попыток. Счёт — core/call-stats.js (`baseFunnel`), подробно — карточка «Статистика обзвона»
+  второстепенно — доля от попыток. Ступени и доли от предыдущей — `callFunnel` из core/call-stats.js (как в «Статистике
+  обзвона»), своего счёта нет: успешные от 1–3 — частное двух его ступеней. Подробно — карточка «Статистика обзвона»
 */
 const FUNNEL_LABELS = { negative: 'Оценки 1–3', attempts: 'Попытки', success: 'Успешные' };
 function callTile(context, rows) {
@@ -932,12 +933,19 @@ function callTile(context, rows) {
   const { total } = callStats(rows, context.verbatim.data, context.period, context.periodControl?.manifestPeriod ?? context.period);
   if (!total.attempts) return tileEmpty(node, 'Нет данных обзвона');
   const funnel = element('div', 'problem-tile__funnel');
-  for (const step of baseFunnel(total)) {
+  const steps = Object.fromEntries(callFunnel(total).steps.map((step) => [step.key, step]));
+  const base = steps.negative;
+  const shown = [
+    { ...base, fromBase: 100 },
+    { ...steps.attempts, fromBase: steps.attempts.step.share },
+    { ...steps.success, fromBase: base.share ? (steps.success.share * 100) / base.share : null, note: steps.success.step },
+  ];
+  for (const step of shown) {
     const row = element('div', 'problem-tile__step');
     row.title = `${FUNNEL_LABELS[step.key]}: ${formatCount(step.count)}`;
-    row.style.setProperty('--bar-level', String(Math.round((step.share ?? 0)) / 100));
-    const value = element('span', 'problem-tile__step-value', formatShare(step.share));
-    if (step.ofAttempts !== undefined) value.append(' ', element('span', 'problem-tile__step-note', `(${formatShare(step.ofAttempts)} от попыток)`));
+    row.style.setProperty('--bar-level', String(Math.round(step.fromBase ?? 0) / 100));
+    const value = element('span', 'problem-tile__step-value', formatShare(step.fromBase));
+    if (step.note) value.append(' ', element('span', 'problem-tile__step-note', `(${formatShare(step.note.share)} от ${step.note.of})`));
     row.append(element('span', 'problem-tile__step-label', FUNNEL_LABELS[step.key]), element('span', 'problem-tile__step-bar'), value);
     funnel.append(row);
   }
