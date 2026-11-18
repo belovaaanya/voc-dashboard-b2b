@@ -150,9 +150,10 @@ test('CONV-9 рамка луча с запасом: дальнее свечен�
   const [, top, , height] = svg.getAttribute('viewBox').split(' ').map(Number);
   /* Тестовый DOM не разбирает селекторы тегов: фильтры — по имени тега */
   const filters = [...svg.querySelectorAll('*')].filter((node) => node.tagName === 'FILTER');
-  const deviations = Object.fromEntries(filters.map((filter) => [filter.getAttribute('id'), Number(filter.children[0].getAttribute('stdDeviation'))]));
+  /* Радиус по Y — второе число `stdDeviation` (рамка растянута, по X и Y радиусы разные) */
+  const deviations = Object.fromEntries(filters.map((filter) => [filter.getAttribute('id'), Number(String(filter.children[0].getAttribute('stdDeviation')).split(' ').at(-1))]));
   const blurred = [...svg.querySelectorAll('.conversion__band')].filter((band) => band.getAttribute('filter'));
-  assert.equal(blurred.length, 4, 'positive control: три слоя размытия и чёткая копия ядра');
+  assert.equal(blurred.length, 2, 'positive control: размытая и чёткая копии контура');
   for (const band of blurred) {
     const ys = [...band.getAttribute('d').matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, , y]) => Number(y));
     const reach = 3 * deviations[band.getAttribute('filter').match(/#([^)]+)/)[1]];
@@ -254,39 +255,63 @@ test('CONV-16 пометка заглушки на карточке: стави�
   assert.ok(!pending(), 'дни плана у аналитика — без пометки заглушки');
 });
 
-test('CONV-17 прогрессивное размытие луча: слева мягкие слои, к колонке оценок ядро переходит в чёткую копию без шва', async () => {
+test('CONV-17 прогрессивное размытие луча: слева мягко, к колонке оценок контур переходит в чёткую копию без шва', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
-  const { renderConversion } = await import('../site/js/blocks/conversion.js');
-  const view = {};
-  const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { view.content = node; } };
-  const slice = [rating({ mark: 5, appeal_date: '2026-11-01' }), rating({ mark: 2, has_feedback: true, appeal_date: '2026-11-30' })];
-  renderConversion(block, { slice, rows: slice, period: { from: '2026-11-01', to: '2026-11-30' }, state: { channel: 'АБМ', filters: {} }, audience: [{ channel: 'АБМ', segment: null, month: '2026-11', mau: 1000, surveyed: 100 }] });
-  const svg = view.content.querySelector('.conversion__beam');
+  const { beamNode } = await import('../site/js/blocks/conversion.js');
+  const steps = [['mau', 1000], ['sent', 300], ['rated', 100], ['negative', 4], ['feedback', 3]].map(([key, count]) => ({ key, count }));
+  const svg = beamNode(steps, false);
   const all = [...svg.querySelectorAll('*')];
   const byId = Object.fromEntries(all.filter((node) => node.getAttribute('id')).map((node) => [node.getAttribute('id'), node]));
   const ref = (value) => value?.match(/#([^)]+)/)?.[1];
-  /* Маска — на группе слоя, фильтр — на контуре внутри: маска режет уже размытый слой */
+  /* Маска — на группе, фильтр — на контуре внутри: маска режет уже размытый слой */
   const layers = all.filter((node) => node.tagName === 'G').map((group) => {
     const [band] = [...group.children];
-    const mask = ref(group.getAttribute('mask'));
-    const filter = byId[ref(band.getAttribute('filter'))];
-    return { mask, deviation: Number(filter.children[0].getAttribute('stdDeviation')) };
+    const deviation = String(byId[ref(band.getAttribute('filter'))].children[0].getAttribute('stdDeviation')).split(' ').map(Number);
+    return { mask: ref(group.getAttribute('mask')), deviation, d: band.getAttribute('d') };
   });
-  assert.equal(layers.length, 4, 'positive control: три мягких слоя и чёткая копия ядра');
-  const crisp = layers.filter(({ mask }) => mask.endsWith('-crisp'));
-  assert.equal(crisp.length, 1, 'чёткая копия — одна, у ядра потока');
-  assert.ok(crisp[0].deviation <= 2, 'у оценок и дальше поток почти чёткий — как в макете (размытие 2)');
-  assert.ok(layers.filter(({ mask }) => mask.endsWith('-soft')).every(({ deviation }) => deviation >= 6), 'слева — мягкие слои');
-  /* Маски — плавные и дополняют друг друга: в каждой точке перехода сумма 1, шва нет */
-  const opacities = (name) => {
-    const rect = byId[name].children[0];
-    return [...byId[ref(rect.getAttribute('fill'))].children].map((stop) => Number(stop.getAttribute('stop-opacity')));
-  };
-  const soft = opacities(layers.find(({ mask }) => mask.endsWith('-soft')).mask);
-  const sharp = opacities(crisp[0].mask);
-  assert.ok(soft.length > 2, 'переход — частые стопы, а не скачок');
-  soft.forEach((value, index) => assert.ok(Math.abs(value + sharp[index] - 1) < 1e-9, `стоп ${index}: маски дополняют друг друга`));
-  assert.equal(soft[0], 1);
-  assert.equal(soft.at(-1), 0);
+  assert.equal(layers.length, 2, 'positive control: размытая и чёткая копии одного контура');
+  assert.equal(layers[0].d, layers[1].d, 'контур один — копии не расходятся по форме');
+  const [soft, crisp] = layers;
+  assert.ok(soft.mask.endsWith('-soft') && crisp.mask.endsWith('-crisp'));
+  assert.ok(Math.max(...crisp.deviation) <= 2, 'у оценок и дальше луч почти чёткий — как в макете (размытие 2)');
+  assert.ok(Math.min(...soft.deviation) >= 4, 'над MAU и опросом — мягкий (размытие 10)');
+  const opacities = (name) => [...byId[ref(byId[name].children[0].getAttribute('fill'))].children].map((stop) => Number(stop.getAttribute('stop-opacity')));
+  const left = opacities(soft.mask);
+  const right = opacities(crisp.mask);
+  assert.ok(left.length > 2, 'переход — частые стопы, а не скачок');
+  left.forEach((value, index) => assert.ok(Math.abs(value + right[index] - 1) < 1e-9, `стоп ${index}: маски дополняют друг друга`));
+  assert.equal(left[0], 1);
+  assert.equal(left.at(-1), 0);
+  /* Цвет — серый макета, общий с воронкой обзвона: без светящейся нити и цветного ядра */
+  assert.equal(svg.querySelectorAll('.conversion__thread').length + svg.querySelectorAll('.conversion__core').length, 0);
+  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  assert.match(css, /\.conversion__flow-stop\s*\{\s*stop-color:\s*var\(--funnel-gray-edge\)/);
+  assert.match(css, /\.conversion__flow-stop--mid\s*\{\s*stop-color:\s*var\(--funnel-gray-mid\)/);
+});
+
+test('CONV-18 толщина луча — по числам ступеней: корень доли от первой известной, не тоньше нити; без числа луча нет', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { beamHeights, beamNode } = await import('../site/js/blocks/conversion.js');
+  const steps = (counts) => ['mau', 'sent', 'rated', 'negative', 'feedback'].map((key, index) => ({ key, count: counts[index] }));
+  const heights = beamHeights(steps([10000, 2500, 400, 100, 1]));
+  /* Корень: доля 25 % → половина толщины MAU, 4 % → пятая часть, 1 % → десятая */
+  assert.deepEqual(heights.slice(0, 4).map((value) => Number((value / heights[0]).toFixed(6))), [1, 0.5, 0.2, 0.1]);
+  assert.ok(heights[4] > 0 && heights[4] < heights[3], 'малая ступень — нить, но не ноль');
+  /* Другие данные — другая форма: у луча нет зашитых ширин */
+  const other = beamHeights(steps([10000, 9000, 4000, 1000, 500]));
+  assert.ok(other[2] > heights[2] * 2, 'больше оценивших — луч у оценок толще');
+  /* Без MAU и опроса — база оценки, слева луча нет */
+  const pending = beamHeights(steps([null, null, 400, 100, 25]));
+  assert.deepEqual(pending.slice(0, 2), [null, null], 'ступени без числа — без луча, форма не выдумана');
+  assert.deepEqual(pending.slice(2).map((value) => Number((value / pending[2]).toFixed(6))), [1, 0.5, 0.25]);
+  const svg = beamNode(steps([null, null, 400, 100, 25]), false);
+  const d = svg.querySelector('.conversion__band').getAttribute('d');
+  assert.match(d, /^M200 /, 'луч начинается у левого края колонки оценок (третья из пяти равных)');
+  /* Пропуск внутри известных — среднее геометрическое соседей */
+  const gap = beamHeights(steps([10000, null, 100, 25, 4]));
+  assert.ok(Math.abs(gap[1] - Math.sqrt(gap[0] * gap[2])) < 1e-9);
+  /* Чисел нет совсем — луча нет */
+  assert.equal(beamNode(steps([null, null, null, null, null]), false).querySelectorAll('.conversion__band').length, 0);
 });
