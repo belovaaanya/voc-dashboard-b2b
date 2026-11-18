@@ -361,3 +361,17 @@ test('поправка: один ряд — тот же вердикт, что �
   const [alone] = dropVerdictsAcross([target, ...thin]);
   assert.equal(alone.at(-1).direction, 'below', 'непроверяемые разрезы порог не ужесточают');
 });
+
+test('в поправку уходит настоящее p малого дня: заниженное нормальное p не поднимает порог для других разрезов', () => {
+  /* Большой разрез: нормальное p меньше 1 %, но не проходит 1/10 · 5 % без «помощи» малых разрезов */
+  const big = [...window({ 5: 360, 1: 40 }), day({ 5: 345, 1: 55 })];
+  const pBig = normalTail(-dropVerdicts(big).at(-1).deviation);
+  assert.ok(pBig < CRITICAL_DROP_ALPHA && pBig > CRITICAL_DROP_FDR / 10, `p большого разреза ${pBig}`);
+  /* Малые разрезы: нормальное p чуть выше 1 %, точное без худшей оценки — в разы больше */
+  const small = [1, 2, 3].map((fours) => [...window({ 5: 8, 4: 1, 1: 1 }), day({ 5: 2, 4: fours, 1: 2 })]);
+  const calm = Array.from({ length: 6 }, (_, at) => [...window({ 5: 50 + at, 4: 5 }), day({ 5: 50 + at, 4: 5 })]);
+  const [verdicts] = dropVerdictsAcross([big, ...small, ...calm]);
+  assert.equal(verdicts.at(-1).direction, null, 'большой разрез не отмечается за счёт заниженных p малых');
+  const [alone] = dropVerdictsAcross([big, calm[0]]);
+  assert.equal(alone.at(-1).direction, 'below', 'positive control: среди двух проверок он проходит');
+});

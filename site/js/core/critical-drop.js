@@ -109,13 +109,14 @@ function tailWithoutWorst(day, base) {
 /*
   p дня: нормальное по падению к стандартной ошибке; у малого дня — не меньше точного хвоста без худшей оценки.
   Падение меньше 0,1 снижением не бывает и получает p = 1, но в число проверенных за день входит: поправка не
-  должна зависеть от того, у скольких разрезов падение крупное. Точный хвост считается, только если нормальное
-  p уже прошло бы без поправки, — дальше поправка его только ужесточает
+  должна зависеть от того, у скольких разрезов падение крупное. Точный хвост считается, пока нормальное p не
+  выше 5 %: порог поправки выше 5 % не бывает, а заниженное p малого дня само не отмечается, но поднимает порог
+  дня и отмечает другой разрез
 */
 function pValueOf(day, base, between, drop) {
   if (drop < CRITICAL_DROP_MIN - EPSILON) return 1;
   const p = normalTail(drop / errorOf(day, base, between));
-  if (p > CRITICAL_DROP_ALPHA || day.n > CRITICAL_DROP_EXACT_RATINGS) return p;
+  if (p > CRITICAL_DROP_FDR || day.n > CRITICAL_DROP_EXACT_RATINGS) return p;
   return Math.max(p, tailWithoutWorst(day, base));
 }
 
