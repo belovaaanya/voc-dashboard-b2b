@@ -272,8 +272,9 @@
   background: linear-gradient(var(--color-negative), transparent);
 }
 
-/* Прогноз незаконченного месяца: над реальным столбиком — бледное пунктирное продолжение, под числом — «≈N» */
+/* Прогноз незаконченного месяца: над реальным столбиком — бледное контурное продолжение, над контуром — «≈N» */
 .digest-bars__stack {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -289,8 +290,13 @@
   border-radius: var(--radius-pill) var(--radius-pill) 0 0;
 }
 
+/* «≈N» — над верхним краем контура, где прогноз и кончается; вне потока, чтобы не сдвигать низ колонки (J-429) */
 .digest-bars__forecast {
-  display: block;
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
   color: var(--color-text-tertiary);
   font: var(--type-axis);
   letter-spacing: var(--tracking-axis);
