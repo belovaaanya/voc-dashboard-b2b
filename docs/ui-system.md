@@ -77,7 +77,7 @@
 | карточка | `--radius-card` |
 | всплывающее окно: меньше карточки, но крупнее содержимого | `--radius-popover` |
 | вложенная карточка, подсказка | `--radius-problem-card`, `--radius-tooltip` |
-| плитка данных: ячейка карты антидрайверов — скруглённый прямоугольник с плавными углами; `squircle`, где браузер его знает | `--radius-heat-tile` (`--radius-heat-tile-squircle` под `@supports (corner-shape: squircle)`) |
+| плитка данных: ячейка карты антидрайверов — скруглённый прямоугольник с плавными углами; суперэллипс, где браузер его знает | `--radius-heat-tile` (`--radius-heat-tile-smooth` и `--heat-tile-corner` под `@supports (corner-shape: …)`) |
 | строка-подложка, поле, кнопка-иконка | `--radius-control`, `--radius-action` |
 | тег — самый маленький элемент | `--radius-tag` |
 

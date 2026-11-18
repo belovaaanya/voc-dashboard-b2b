@@ -258,8 +258,8 @@
 }
 
 /*
-  Правка пользователя 17.11: ячейка — скруглённый прямоугольник с плавными углами (squircle), а не пилюля, на 10 % шире
-  и выше. Даты над колонками — той же ширины. Кольцо выбора, наведения и заливки повторяют радиус сами: border-radius
+  Правка пользователя 17.11: ячейка — скруглённый прямоугольник с плавными углами (superellipse), а не пилюля, на 10 % шире
+  и выше; 18.11 — скругление сильнее. Даты над колонками — той же ширины. Кольцо выбора, наведения и заливки повторяют радиус сами: border-radius
   и corner-shape скругляют и box-shadow, и фон
 */
 .antidriver-heatmap .heatmap-cell {
@@ -268,10 +268,10 @@
   border-radius: var(--radius-heat-tile);
 }
 
-@supports (corner-shape: squircle) {
+@supports (corner-shape: superellipse(1.5)) {
   .antidriver-heatmap .heatmap-cell {
-    border-radius: var(--radius-heat-tile-squircle);
-    corner-shape: squircle;
+    border-radius: var(--radius-heat-tile-smooth);
+    corner-shape: var(--heat-tile-corner);
   }
 }
 
