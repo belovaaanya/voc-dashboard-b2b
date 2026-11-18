@@ -1141,20 +1141,24 @@ function problemTable(context, state, { cards, ordered, columns, base }) {
     showFeed();
     paint();
   };
+  const rowOf = (item) => problemRow(item, { columns, base, selected: item.key === state.selected, onSelect: () => select(item) });
   const paint = () => {
-    body.replaceChildren(...visible().map((item) => problemRow(item, {
-      columns, base, selected: item.key === state.selected, onSelect: () => select(item),
-    })));
+    body.replaceChildren(...visible().map(rowOf));
     if (!visible().length) body.append(emptyProblemRow(table));
+    paintButtons();
+  };
+  const paintButtons = () => {
     const { unit } = grouping();
     buttons.replaceChildren(...pagingButtons({
       shown: state.shown, total: items().length, page: PROBLEM_PAGE,
       moreClass: 'verbatim-problems__more', collapseClass: 'verbatim-problems__collapse',
       moreLabel: `Показать ещё ${unit}`, collapseLabel: `Скрыть дополнительные ${unit}`,
+      /* Новая порция дописывается к тем же строкам: пересборка в WebKit на миг укорачивала страницу, как и выбор */
       onMore: () => {
         const firstNew = state.shown;
         state.shown += PROBLEM_PAGE;
-        paint();
+        body.append(...items().slice(firstNew, state.shown).map(rowOf));
+        paintButtons();
         return buttonOf(items()[firstNew]?.key);
       },
       /* «Скрыть» убирает строки над кнопкой: кнопка остаётся под указателем, страница не прыгает */

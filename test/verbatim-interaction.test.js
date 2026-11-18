@@ -227,3 +227,18 @@ test('выбор строки не пересобирает таблицу: пр
   assert.deepEqual(pressed(block), ['Тема 05']);
   assert.equal(document.activeElement, cards(block)[5], 'клик по ячейке — фокус на названии строки');
 });
+
+test('«Показать ещё» дописывает строки к тем же узлам: прокрутка страницы на месте', () => {
+  const block = createBlock({ title: 'Топ проблем' });
+  renderVerbatimCards(block, context());
+  const view = { scrollY: 900 };
+  const tbody = block.element.querySelector('tbody');
+  const replace = tbody.replaceChildren.bind(tbody);
+  tbody.replaceChildren = (...nodes) => { view.scrollY = Math.min(view.scrollY, 400); return replace(...nodes); };
+  const before = rowsOf(block);
+  more(block).dispatch('click');
+  assert.equal(view.scrollY, 900, 'прокрутка страницы не сдвинулась');
+  assert.equal(rowsOf(block).length, 12);
+  assert.deepEqual(rowsOf(block).slice(0, 10), before, 'первые строки — те же узлы');
+  assert.equal(document.activeElement, cards(block)[10], 'фокус на первой новой строке');
+});
