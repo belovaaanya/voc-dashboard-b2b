@@ -798,23 +798,13 @@
   color: var(--color-text-secondary);
 }
 
-/* Оттенок потока — токены темы: одна структура, в тёмной — приглушённый серо-синий, в светлой — лавандовый */
-.conversion__stop--stream { stop-color: var(--funnel-stream); }
-.conversion__stop--core { stop-color: var(--funnel-core); }
-
-.conversion__core {
-  stroke: var(--funnel-core);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-/* Луч хвоста с мягким ореолом потока: в тёмной теме светлый, в светлой — лавандовый темнее потока, без чёрного */
-.conversion__thread {
-  stroke: var(--funnel-beam);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  filter: drop-shadow(0 0 2px var(--funnel-beam)) drop-shadow(0 0 6px var(--funnel-stream)) drop-shadow(0 0 14px var(--funnel-stream));
-}
+/*
+  Цвет луча — макет «Конверсии опроса» (Figma 5362:4052, 5366:8560): серый, нейтральный в обеих темах, те же токены, что
+  у воронки обзвона (tokens.css): прозрачный у начала луча → светло-серый → серый
+*/
+.conversion__flow-stop { stop-color: var(--funnel-gray-edge); }
+.conversion__flow-stop--mid { stop-color: var(--funnel-gray-mid); }
+.conversion__flow-stop--clear { stop-color: var(--funnel-gray-mid); stop-opacity: 0; }
 
 /* Тонкие вертикальные разделители между ступенями — как в стратегии */
 /* Разделитель ступеней — у подписей и чисел, над потоком он гаснет: прямая линия поперёк потока читалась его краем */
@@ -825,16 +815,12 @@
 
 /*
   Данные MAU и рассылки собираются: композиция узкой карточки приглушена, на месте чисел — серые полосы (ни одного
-  числа: пример приняли бы за данные), поверх полосы луча — надпись. Ядра и нити луча нет: линия перечёркивала надпись
+  числа: пример приняли бы за данные), поверх полосы луча — надпись. Форма луча — по оценкам месяца (MAU и опроса нет —
+  луч начинается у оценок)
 */
 .conversion--pending > .conversion__beam,
 .conversion--pending > .conversion__steps > .conversion__step {
   opacity: var(--disabled-opacity);
-}
-
-.conversion--pending .conversion__core,
-.conversion--pending .conversion__thread {
-  display: none;
 }
 
 /* Строка значения — во всю колонку: от неё полоса считает свою предельную ширину */
