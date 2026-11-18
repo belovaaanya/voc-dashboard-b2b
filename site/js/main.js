@@ -294,10 +294,13 @@ function renderNav(env, context) {
   renderSideNav(hosts.nav, { manifest: source.manifest, source: source.source, dataError: source.dataError, rowsInSlice: context.slice.length,
     page: state.page,
     onNavigate: (page) => {
-      const sameView = viewOf(page) === viewOf(state.page);
+      const samePage = page === state.page;
       setState({ ...state, page });
-      /* Новая страница читается с начала; «Главная» ↔ «Для аналитика» — та же страница, прокрутка остаётся */
-      if (!sameView) globalThis.scrollTo?.({ top: 0 });
+      /*
+        Другая страница меню читается с начала, и «Главная» ↔ «Для аналитика» тоже: страницы разной длины, и с длинной
+        «Для аналитика» прежняя прокрутка оставляла на низу главной. Фильтры и выбор внутри страницы прокрутку не трогают
+      */
+      if (!samePage) globalThis.scrollTo?.({ top: 0 });
     } });
 }
 
