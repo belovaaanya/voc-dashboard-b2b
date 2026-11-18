@@ -15,11 +15,12 @@ const args = (rows, extra = {}) => ({ rows, reference, period, channel: 'АБМ'
 test('J-20 weekends use the preceding ten calendar dates; weekdays retain working-day windows', async () => {
   const { calendarAnomalies } = await import('../site/js/core/calendar-analysis.js');
   // Старые низкие будни вне календарного окна должны влиять только на рабочее окно.
+  // 01.05 — праздник, 11.05 — перенос праздника 09.05 с субботы (ст. 112 ТК): оба — дни отдыха.
   const many = (days, mark) => Array.from({ length: 20 }, () => rowsFor(days, mark)).flat();
   const rows = [
     ...many(['2026-04-24', '2026-04-27', '2026-04-28'], 1),
     ...many(['2026-04-30', '2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'], 5),
-    ...many(['2026-05-09', '2026-05-11'], 4),
+    ...many(['2026-05-09', '2026-05-12'], 4),
   ];
   const events = calendarAnomalies(args(rows));
   const weekend = events.find((event) => event.date === '2026-05-09');
@@ -28,9 +29,34 @@ test('J-20 weekends use the preceding ten calendar dates; weekdays retain workin
   assert.equal(weekend.mean, 5);
   assert.equal(weekend.windowKind, 'calendar');
   assert.deepEqual(weekend.days, ['2026-05-09']);
-  assert.ok(!events.some((event) => event.date === '2026-05-11'), 'низкие будни расширяют рабочее окно понедельника');
+  assert.ok(!events.some((event) => event.date === '2026-05-12'), 'низкие будни расширяют рабочее окно вторника: праздники 01.05 и 11.05 его не сдвигают');
   assert.ok(detectAnomalies(args(rows)).every(({ date }) => date !== '2026-05-09'), 'старый контракт таблицы по-прежнему исключает выходные');
   assert.ok(events.every(({ metric, direction }) => metric === 'voc' && direction === 'below'));
+});
+
+test('праздник в будни — день отдыха: в окно рабочих дней не входит, сам сравнивается с календарными днями', async () => {
+  const { calendarAnomalies } = await import('../site/js/core/calendar-analysis.js');
+  const many = (days, mark, count = 20) => Array.from({ length: count }, () => rowsFor(days, mark)).flat();
+  const weekdays = ['2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08', '2026-05-12', '2026-05-13'];
+  /* 11.05 — перенесённый праздник: несколько оценок, все низкие */
+  const holiday = many(['2026-05-11'], 2, 3);
+  const rows = [...many(weekdays, 5), ...holiday, ...many(['2026-05-14'], 3)];
+  const events = calendarAnomalies(args(rows));
+  const day = events.find(({ date }) => date === '2026-05-14');
+  assert.ok(day, 'positive control: снижение четверга найдено');
+  assert.equal(day.windowKind, 'working');
+  assert.equal(day.mean, 5, 'низкий праздник не входит в рабочее окно четверга');
+  assert.equal(day.windowValues, 7);
+  const rest = events.find(({ date }) => date === '2026-05-11');
+  assert.ok(rest, 'праздник проверяется сам');
+  assert.equal(rest.windowKind, 'calendar', 'окно праздника — календарные дни, как у выходного');
+
+  /* Серия рабочих дней через праздник не рвётся: пт 08.05 и вт 12.05 — соседние рабочие дни */
+  const before = many(['2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30', '2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07'], 5);
+  const series = calendarAnomalies(args([...before, ...many(['2026-05-08', '2026-05-12'], 2)]))
+    .filter(({ windowKind }) => windowKind === 'working');
+  assert.equal(series.length, 1, 'одна строка серии');
+  assert.deepEqual(series[0].days, ['2026-05-08', '2026-05-12'], 'праздник 11.05 не входит в дни серии');
 });
 
 test('D-62 календарь не считает снижением одну четвёрку, а таблица агента сохраняет коридор D-47', async () => {
@@ -62,23 +88,28 @@ test('D-62 повтор кода считается как в breakdown: одн�
 
 test('J-20 incidents require >0.05 below the daily plan for at least three working days', async () => {
   const { detectIncidents } = await import('../site/js/core/calendar-analysis.js');
-  const days = ['2026-05-07', '2026-05-08', '2026-05-11'];
+  const days = ['2026-05-14', '2026-05-15', '2026-05-18'];
   assert.equal(detectIncidents(args(rowsFor(days))).length, 1, 'выходные не рвут серию');
-  const [event] = detectIncidents(args(rowsFor([...days, '2026-05-09'], 4)));
+  const [event] = detectIncidents(args(rowsFor([...days, '2026-05-16'], 4)));
   assert.deepEqual(event.days, days, 'суббота не считается днём инцидента');
   assert.equal(event.streak, 3);
   assert.deepEqual([event.from, event.date], [days[0], days.at(-1)]);
   assert.equal(detectIncidents(args(rowsFor(days), { reference: { plan: [plan(4.05)] } })).length, 0, 'ровно 0.05 недостаточно');
   assert.equal(detectIncidents(args(rowsFor(days), { reference: { plan: [plan(4.0501)] } })).length, 1, 'сравнение до округления');
   assert.equal(detectIncidents(args(rowsFor(days.slice(0, 2)))).length, 0, 'два рабочих дня недостаточно');
-  assert.equal(detectIncidents(args(rowsFor(['2026-05-06', '2026-05-08', '2026-05-11']))).length, 0, 'пустой рабочий четверг обрывает серию');
-  assert.equal(detectIncidents(args([...rowsFor(days), ...rowsFor(['2026-05-08', '2026-05-08', '2026-05-08'], 5)] )).length, 0, 'восстановление среднего дневного VOC рвёт серию');
-  assert.equal(detectIncidents(args(rowsFor(days), { reference: { plan: [plan(4.7, '2026-05-08')] } })).length, 0, 'отсутствие плана разрывает серию');
+  assert.equal(detectIncidents(args(rowsFor(['2026-05-13', '2026-05-15', '2026-05-18']))).length, 0, 'пустой рабочий четверг обрывает серию');
+  assert.equal(detectIncidents(args([...rowsFor(days), ...rowsFor(['2026-05-15', '2026-05-15', '2026-05-15'], 5)] )).length, 0, 'восстановление среднего дневного VOC рвёт серию');
+  assert.equal(detectIncidents(args(rowsFor(days), { reference: { plan: [plan(4.7, '2026-05-15')] } })).length, 0, 'отсутствие плана разрывает серию');
+  /* 11.05 — перенос праздника 09.05 с субботы: день отдыха серию не рвёт и в неё не входит, даже с высоким VOC */
+  const across = ['2026-05-07', '2026-05-08', '2026-05-12'];
+  const [holiday] = detectIncidents(args([...rowsFor(across), ...rowsFor(['2026-05-11'], 5)]));
+  assert.ok(holiday, 'праздник не рвёт серию');
+  assert.deepEqual(holiday.days, across, 'праздник не день инцидента');
 });
 
 test('J-286 incident volume: a day counts from 5 trigger ratings, a series from 30', async () => {
   const { detectIncidents, INCIDENT_MIN_DAY_RATINGS, INCIDENT_MIN_RATINGS } = await import('../site/js/core/calendar-analysis.js');
-  const days = ['2026-05-07', '2026-05-08', '2026-05-11'];
+  const days = ['2026-05-14', '2026-05-15', '2026-05-18'];
   const volume = { minDayRatings: INCIDENT_MIN_DAY_RATINGS, minRatings: INCIDENT_MIN_RATINGS };
   const times = (count, list) => Array.from({ length: count }, () => rowsFor(list)).flat();
   const [event] = detectIncidents(args(times(10, days), volume));
@@ -86,12 +117,12 @@ test('J-286 incident volume: a day counts from 5 trigger ratings, a series from 
   assert.deepEqual([event.seriesRatings, event.seriesVoc, event.ratings], [30, 4, 10], 'серия — все её оценки; ratings — последний день');
   assert.ok(Math.abs(event.seriesGap - 0.7) < 1e-9, 'отрыв серии от нижней границы плана 4,7');
   assert.equal(detectIncidents(args(times(9, days), volume)).length, 0, '27 оценок за серию — мало');
-  const thin = [...times(14, ['2026-05-07', '2026-05-11']), ...times(4, ['2026-05-08'])];
+  const thin = [...times(14, ['2026-05-14', '2026-05-18']), ...times(4, ['2026-05-15'])];
   assert.equal(detectIncidents(args(thin, volume)).length, 0, 'день из 4 оценок не входит в серию и рвёт её');
   /* Рвёт, а не пропускается: 3 дня + тонкий день + 3 дня — две серии, а не одна из шести дней */
-  const week = ['2026-05-04', '2026-05-05', '2026-05-06'];
-  const next = ['2026-05-08', '2026-05-11', '2026-05-12'];
-  const split = detectIncidents(args([...times(10, [...week, ...next]), ...times(4, ['2026-05-07'])], volume));
+  const week = ['2026-05-18', '2026-05-19', '2026-05-20'];
+  const next = ['2026-05-22', '2026-05-25', '2026-05-26'];
+  const split = detectIncidents(args([...times(10, [...week, ...next]), ...times(4, ['2026-05-21'])], volume));
   assert.deepEqual(split.map(({ days: run }) => run).sort(), [week, next]);
   assert.deepEqual(event.seriesByDay.map(({ ratings }) => ratings), [10, 10, 10]);
 });
@@ -120,9 +151,10 @@ test('incident top15 is fixed by the whole channel export, unique ratings, indep
 
 test('J-20 incident series preserve their start before the period and use each day plan', async () => {
   const { detectIncidents } = await import('../site/js/core/calendar-analysis.js');
-  const rows = rowsFor(['2026-04-29', '2026-04-30', '2026-05-01', '2026-05-04']);
+  const rows = rowsFor(['2026-04-28', '2026-04-29', '2026-04-30', '2026-05-01', '2026-05-04']);
   const [event] = detectIncidents(args(rows));
-  assert.equal(event.streak, 4);
+  assert.equal(event.streak, 4, '01.05 — праздник: не входит в серию');
+  assert.ok(!event.days.includes('2026-05-01'));
   assert.equal(event.startsBeforePeriod, true);
   const changed = { plan: [plan(4.7, '2026-04-01', '2026-04-30'), plan(4, '2026-05-01')] };
   assert.deepEqual(detectIncidents(args(rows, { reference: changed })), [], 'новый план восстанавливает майские дни');

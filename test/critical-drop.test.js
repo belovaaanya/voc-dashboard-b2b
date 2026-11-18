@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { markSample } from '../site/js/core/anomalies.js';
 import {
-  CRITICAL_DROP_ALPHA, CRITICAL_DROP_MIN_WINDOW_RATINGS, CRITICAL_DROP_Z, dropTail, dropVerdicts,
-  hasDropWindow,
+  CRITICAL_DROP_ALPHA, CRITICAL_DROP_FDR, CRITICAL_DROP_MIN_WINDOW_RATINGS, CRITICAL_DROP_Z, dropTail, dropVerdicts,
+  dropVerdictsAcross, hasDropWindow,
 } from '../site/js/core/critical-drop.js';
+import { benjaminiHochberg, normalTail } from '../site/js/core/significance.js';
 
 /* marks({ 5: 95, 4: 5 }) — день из 95 пятёрок и 5 четвёрок */
 const marks = (spec) => Object.entries(spec).flatMap(([mark, count]) => Array(count).fill(Number(mark)));
@@ -288,4 +289,75 @@ test('J-93 hasDropWindow совпадает с вердиктом: 30 оцено
   const beyond = [calm(30), ...Array.from({ length: 10 }, () => calm(1)), drop];
   assert.equal(hasDropWindow(beyond, 11), false, 'день за пределами десяти дней окна не считается');
   assert.equal(hasDropWindow(beyond, 11, 11), true, 'positive control: шире окно — есть опора');
+});
+
+test('нормальный хвост: p(Z ≥ 2,32635) ≈ 1 %, симметрия и края', () => {
+  assert.ok(Math.abs(normalTail(CRITICAL_DROP_Z) - CRITICAL_DROP_ALPHA) < 1e-6, 'порог z и α согласованы');
+  assert.ok(Math.abs(normalTail(0) - 0.5) < 1e-7);
+  assert.ok(Math.abs(normalTail(-1.96) - 0.975) < 1e-5);
+  assert.ok(normalTail(10) < 1e-20 && normalTail(10) >= 0);
+});
+
+test('Бенджамини — Хохберг: порог — наибольшее p_(k) ≤ k/m · α', () => {
+  assert.equal(benjaminiHochberg([0.005], 0.01), 0.005, 'одна проверка — обычный порог α');
+  assert.equal(benjaminiHochberg([0.005, 1, 1, 1], 0.01), -1, '0,005 > 1/4 · 1 %');
+  assert.equal(benjaminiHochberg([0.001, 0.004, 1, 1], 0.01), 0.004, '0,004 ≤ 2/4 · 1 % тянет за собой 0,001');
+  assert.equal(benjaminiHochberg([], 0.01), -1);
+});
+
+/* Пограничное падение: значимо само по себе, но не среди десятков проверенных в тот же день разрезов */
+function borderline() {
+  const flat = { 5: 880, 4: 50, 3: 30, 2: 20, 1: 20 };
+  /* 400 оценок дня в долях окна; пятёрки по одной заменяются единицами до первого значимого падения */
+  for (let moved = 0; moved < 200; moved += 1) {
+    const last = day({ 5: 352 - moved, 4: 20, 3: 12, 2: 8, 1: 8 + moved });
+    const verdict = verdictOf(window(flat), last);
+    if (verdict?.direction) return { flat, last, verdict };
+  }
+  throw new Error('пограничный день не найден');
+}
+
+test('поправка на разрезы дня: пограничное падение не проходит среди многих проверенных, сильное — проходит', () => {
+  const { flat, last, verdict } = borderline();
+  assert.equal(verdict.direction, 'below', 'positive control: один ряд — снижение');
+  assert.ok(normalTail(-verdict.deviation) > CRITICAL_DROP_FDR / 60, 'p выше порога для 60 проверок');
+  const target = [...window(flat), last];
+  /* Спокойные ряды разные: одинаковые ряды считаются одним разрезом */
+  const calm = Array.from({ length: 59 }, (_, at) => [...window({ ...flat, 5: 880 + at }), day({ ...flat, 5: 880 + at })]);
+  const [crowded] = dropVerdictsAcross([target, ...calm]);
+  assert.equal(crowded.at(-1).direction, null, 'среди 60 разрезов дня пограничное падение — не снижение');
+  assert.ok(Math.abs(crowded.at(-1).deviation - verdict.deviation) < 1e-12, 'отклонение то же — меняется только порог');
+
+  const crash = [...window(flat), day({ 5: 200, 4: 50, 3: 50, 2: 50, 1: 50 })];
+  const [strong] = dropVerdictsAcross([crash, ...calm]);
+  assert.equal(strong.at(-1).direction, 'below', 'сильное падение проходит и с поправкой');
+
+  const copies = dropVerdictsAcross(Array.from({ length: 60 }, () => target));
+  assert.ok(copies.every((verdicts) => verdicts.at(-1).direction === 'below'), 'шестьдесят одинаковых рядов — один разрез: поправки нет');
+  assert.equal(copies[0], copies[59], 'одинаковые ряды получают общий вердикт');
+});
+
+test('порог дня не выше порога разреза: p между 1 % и 5 % не проходит и у единственного разреза', () => {
+  assert.equal(CRITICAL_DROP_FDR, 0.05);
+  /* Разброс оценок большой: падение на 0,1 и больше ещё не значимо на 1 % */
+  const flat = { 5: 600, 4: 100, 3: 100, 2: 100, 1: 100 };
+  const near = [];
+  for (let moved = 0; moved < 200 && !near.length; moved += 1) {
+    const last = day({ 5: 240 - moved, 4: 40, 3: 40, 2: 40, 1: 40 + moved });
+    const verdict = verdictOf(window(flat), last);
+    const p = normalTail(-verdict.deviation);
+    if (p < CRITICAL_DROP_FDR && p > CRITICAL_DROP_ALPHA && -verdict.delta >= 0.1) near.push(verdict);
+  }
+  assert.ok(near.length, 'пограничный день с p между 1 % и 5 % найден');
+  assert.equal(near[0].direction, null);
+});
+
+test('поправка: один ряд — тот же вердикт, что и раньше; ряды без окна в 30 оценок в число проверок не входят', () => {
+  const { flat, last } = borderline();
+  const target = [...window(flat), last];
+  assert.deepEqual(dropVerdictsAcross([target])[0], dropVerdicts(target));
+  const thin = Array.from({ length: 59 }, (_, at) => [...window({ 5: 2 }), day({ 5: 1, 1: at + 1 })]);
+  assert.ok(thin.every((samples) => !hasDropWindow(samples, 10)), 'окно меньше 30 оценок');
+  const [alone] = dropVerdictsAcross([target, ...thin]);
+  assert.equal(alone.at(-1).direction, 'below', 'непроверяемые разрезы порог не ужесточают');
 });
