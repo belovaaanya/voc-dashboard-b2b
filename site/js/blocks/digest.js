@@ -721,7 +721,7 @@ export const digestRole = (index) => (block, context) => {
   if (!role) return;
   roleTiles.set(index, { block, context });
   block.setTitle(role.role);
-  /* Договорённость 19.11: роль, которая считается не просто по своей роли выгрузки, — «i» с правилом у названия */
+  /* Договорённость 19.11: «i» с правилом подсчёта у названия каждой роли — и у особой, и у обычной */
   block.setHead({ help: role.rule ? ruleHint(`Договорённость от ${ROLE_AGREEMENT_DATE}`, role.rule) : null });
   const lead = element('div', 'role-card__lead');
   lead.append(roleAvatar(role.role));
