@@ -87,6 +87,7 @@
 | перерисовка графика по размеру сцены | `observeStage` | `js/components/stage-observer.js` | — |
 | широкая таблица или heatmap с затуханием краёв | `hScroll(content, { className, label, fade })` — `fade: 'end'` у таблицы с закреплённой колонкой, `'none'` — затухание рисует блок; с `label` — область в порядке Tab с кольцом фокуса, в фокусе без маски; снизу место полосе (детализация, «Топ проблем», антидрайверы); `scrollEdges`, `markEdges`, `rememberScroll` — прокрутка через перерисовку | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |
 | подсказка при наведении на строку или значение | `hoverTooltip`, `closeHoverTooltip` (стекло) | `js/components/hover-tooltip.js` | `hover-tooltip.css` |
+| «i» с правилом подсчёта в подсказке — у названия роли и у чипа фильтра «Роли» | `ruleHint` | `js/components/rule-hint.js` | `indicators.css` |
 | всплывающее окно: открыть, закрыть по Escape и клику мимо, одно за раз | `popoverPanel({ id, title, label, className, align })` — стекло, заголовок `h2` и имя для диктора, `align: 'end'` — правым краем к контролу; `bindPopover` — открытие и закрытие | `js/ui/popover.js` | `shell.css` `.control-popover*`, `.glass` |
 | иконка | `icon(name, class)` — только из `icons.js`, линией в размере `--icon-size` (`16`), крупные — `--icon-size-lg` (`22`), мелкие — `--icon-size-sm` (`12`); символы шрифта вместо иконок (стрелки, звёзды) не используются | `js/ui/icons.js` | — |
 
