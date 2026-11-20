@@ -138,8 +138,8 @@ function filterControl(dimension, state, label, onChange, reference) {
 */
 function roleFilterHint(channel, selected) {
   const lines = selected.flatMap((role) => {
-    const { rule } = roleRule(channel, role);
-    return rule ? [[`На странице ролей ${role}:`, ...rule.flat()], [`Фильтр — оценки с ролью ${role} в выгрузке`]] : [];
+    const { rule, special } = roleRule(channel, role);
+    return special ? [[`На странице ролей ${role}:`, ...rule.flat()], [`Фильтр — оценки с ролью ${role} в выгрузке`]] : [];
   });
   return lines.length ? ruleHint(`Договорённость от ${ROLE_AGREEMENT_DATE}`, lines) : null;
 }
