@@ -151,6 +151,30 @@ test('J-21 экспертиза — в одну строку, переносы �
   assert.doesNotMatch(CSS, /\.verbatim-table__text--comment\s*\{[^}]*white-space:\s*pre-line/s);
 });
 
+test('экспертиза — кнопка раскрытия строки: клик переносит все ячейки, раскрытие помнит блок', () => {
+  installFakeDocument();
+  const item = {
+    date: '2026-05-31', triggers: [], cps: [], rating: 2, comment: 'Долго', expertise: 'Экспертиза\n1. Первый\n2. Второй',
+    domain: null, problemType: null, problem: 'Длинная формулировка проблемы, которая не помещается в колонку',
+  };
+  const expanded = new WeakSet();
+  const row = tableRow(item, (key, code) => code, undefined, { expanded });
+  const button = row.children[3].children[0];
+  assert.equal(button.attributes.class, 'verbatim-table__expand');
+  assert.equal(button.textContent, item.expertise);
+  assert.equal(button.attributes['aria-expanded'], 'false');
+  button.click();
+  assert.equal(row.classList.contains('is-expanded'), true);
+  assert.equal(button.attributes['aria-expanded'], 'true');
+  assert.equal(expanded.has(item), true, '«Показать ещё» перерисует строку раскрытой');
+  const again = tableRow(item, (key, code) => code, undefined, { expanded });
+  assert.equal(again.classList.contains('is-expanded'), true);
+  again.children[3].children[0].click();
+  assert.equal(expanded.has(item), false);
+  assert.match(CSS, /tr\.is-expanded td\s*\{[^}]*white-space:\s*normal/s);
+  assert.match(CSS, /tr\.is-expanded \.verbatim-table__text--expertise\s*\{[^}]*white-space:\s*pre-line/s);
+});
+
 test('E-11 скелет скрыт и не откликается на наведение; доля — число цвета текста со стрелкой тона', () => {
   assert.match(CSS, /\.problem-table--skeleton\s*\{[^}]*visibility:\s*hidden/);
   assert.match(CSS, /\.verbatim-feed--skeleton\s*\{[^}]*visibility:\s*hidden/);
