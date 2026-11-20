@@ -447,3 +447,21 @@ test('VOC ролей: общая шкала плиток включает кор
   assert.match(source, /return domainWithBand\(domain, data\.plan\)/, 'плитки ролей расширяют шкалу до плана');
   assert.doesNotMatch(source, /bandWithin/, 'коридор больше не срезается шкалой');
 });
+
+test('Карточка канала: сегмент без плитки («Без сегмента») сужает её, сегмент с плиткой — нет (J-95)', async () => {
+  const { channelView, titleOf } = await import('../site/js/blocks/voc-channel.js');
+  const slice = [{ id: 'срез' }];
+  const previousSlice = [];
+  const select = ({ filters }) => ({ rows: [{ id: 'канал' }], previous: [], filters });
+  const view = (segment) => channelView({ slice, previousSlice, select, state: { channel: 'АБМ', filters: { segment } } });
+
+  const tile = view(['ММБ']);
+  assert.deepEqual(tile.rows, [{ id: 'канал' }], 'ММБ видна в своей плитке — карточка канала считает весь канал');
+  assert.ok(!tile.state.filters.segment?.length, 'фильтр сегмента снят');
+
+  const none = view(['Без сегмента']);
+  assert.equal(none.rows, slice, '«Без сегмента» без плитки — карточка канала считает выбранный срез');
+  const dimensions = [{ key: 'segment' }];
+  assert.equal(titleOf(none.state, dimensions, (_key, code) => code).text, 'VOC АБМ, Без сегмента', 'заголовок называет срез');
+  assert.equal(view(['ММБ', 'СБ']).rows, slice, 'два сегмента — срез фильтра, как раньше');
+});
