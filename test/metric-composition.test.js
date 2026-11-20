@@ -433,3 +433,17 @@ test('бейдж плана — приём плиток тепловой кар�
   assert.match(metrics, /data-plan-glow\]:not\(:has\(\.state\)\)::after \{[^}]*background: radial-gradient\(var\(--plan-rim-shape\), color-mix\(in srgb, var\(--plan-tone\) var\(--plan-glow-rim\), transparent\), transparent\);/, 'кромка статуса гаснет от угла (макет 5362:3956)');
   assert.match(light, /--plan-glow-rim-shape:\s*ellipse 66% 87% at 100% 0;/, 'светлая — форма кромки по макету 5366:8464');
 });
+
+test('VOC ролей: общая шкала плиток включает коридор плана — при шаге «Месяцы» точки все выше плана, а план виден', async () => {
+  const { sharedTrendDomain, domainWithBand } = await import('../site/js/core/segment-trend.js');
+  const months = sharedTrendDomain([{ values: [4.84, 4.9, 4.96], sufficient: true }]);
+  const plan = { min: 4.6, max: 4.8 };
+  assert.ok(months.min > plan.max, 'без расширения коридор целиком ниже шкалы');
+  assert.deepEqual(domainWithBand(months, plan), { min: 4.6, max: 4.96 }, 'шкала растянута до низа плана');
+  assert.deepEqual(domainWithBand({ min: 4.5, max: 4.95 }, plan), { min: 4.5, max: 4.95 }, 'план внутри — шкала прежняя');
+  assert.deepEqual(domainWithBand(months, null), months, 'без плана — прежняя шкала');
+  assert.equal(domainWithBand(null, plan), null, 'нет точек — шкалу выбирает sparkline');
+  const source = await import('node:fs').then((fs) => fs.readFileSync(new URL('../site/js/blocks/digest.js', import.meta.url), 'utf8'));
+  assert.match(source, /return domainWithBand\(domain, data\.plan\)/, 'плитки ролей расширяют шкалу до плана');
+  assert.doesNotMatch(source, /bandWithin/, 'коридор больше не срезается шкалой');
+});
