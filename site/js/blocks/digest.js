@@ -11,7 +11,7 @@ import { segmented } from '../components/segmented.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { sparkline } from '../components/sparkline.js';
 import { chartDomain } from '../core/chart-geometry.js';
-import { clampToDomain, sharedTrendDomain } from '../core/segment-trend.js';
+import { clampToDomain, domainWithBand, sharedTrendDomain } from '../core/segment-trend.js';
 import { colourScale } from '../core/antidrivers.js';
 import { ROLE_AGREEMENT_DATE, STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, monthsOf } from '../core/digest.js';
 import { earliestDate, latestDate } from '../core/dates.js';
@@ -632,20 +632,15 @@ const roleStart = (data) => filledFrom(...data.roles.map((role) => roleSeries(ro
 
 /*
   Общая шкала Y четырёх плиток (решение пользователя, как мини-тренды сегментов на главной — sharedTrendDomain): размахи
-  ролей сравнимы. Диапазон — по ролям без «Мало оценок» (D-25), если таких нет — по всем; размах не меньше 0,10
+  ролей сравнимы. Диапазон — по ролям без «Мало оценок» (D-25), если таких нет — по всем; размах не меньше 0,10.
+  Шкала включает коридор плана целиком: при шаге «Месяцы» точки сглажены и бывают все выше плана — раньше коридор
+  тогда выпадал за шкалу и не рисовался
 */
 const roleDomain = (data) => {
   const start = roleStart(data);
-  return sharedTrendDomain(data.roles.map((role) => ({ values: roleSeries(role).slice(start).map(({ voc }) => voc), sufficient: role.sufficient })));
+  const domain = sharedTrendDomain(data.roles.map((role) => ({ values: roleSeries(role).slice(start).map(({ voc }) => voc), sufficient: role.sufficient })));
+  return domainWithBand(domain, data.plan);
 };
-
-/* Коридор плана — на общей шкале: его часть за краем шкалы срезана, коридор целиком вне шкалы не рисуется */
-function bandWithin(plan, domain) {
-  if (!plan) return null;
-  if (!domain) return { min: plan.min, max: plan.max };
-  const band = { min: Math.max(plan.min, domain.min), max: Math.min(plan.max, domain.max) };
-  return band.min < band.max ? band : null;
-}
 
 /* Линия роли: недели месяца или месяцы полугода с общей для плиток первой точки и общей шкалой; план — в подписи */
 function roleTrend(role, data) {
@@ -653,7 +648,7 @@ function roleTrend(role, data) {
   const points = roleSeries(role).slice(roleStart(data));
   const values = points.map(({ voc }) => voc);
   const domain = roleDomain(data);
-  const band = bandWithin(data.plan, domain);
+  const band = data.plan ? { min: data.plan.min, max: data.plan.max } : null;
   const wrap = element('div', 'digest-trend digest-trend--fill');
   wrap.title = `VOC ${months ? 'по месяцам' : 'по неделям'}${data.plan ? `; полоса — план ${formatVoc(data.plan.min)}–${formatVoc(data.plan.max)}` : ''}`;
   /* Точки роли с малой выборкой за краем общей шкалы прижаты к краю (clampToDomain), подписи — настоящие значения */
