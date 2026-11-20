@@ -826,3 +826,39 @@ test('J-?: ячейка антидрайвера из периода графи�
   renderVerbatimCards(wide, { ...base, state: { ...base.state, driver: { cut: 'trigger', key, from: '2025-01-01', to: '2030-12-31' } } });
   assert.doesNotMatch(readableText(wide.element), /вне периода|Нет оценок с выбранным/, 'positive control: пересечение есть — таблица по нему');
 });
+
+test('J-437 разрез «ФО и тип проблемы» — пара ФО и типа, итоговая ФО справочника; позитив — в «Позитив», без выявленной проблемы — нет', () => {
+  const rows = [
+    ...['П1', 'П2', 'П3'].map((problem, index) => rating({ voc_ccode: `T${index}`, mark: 1, domain: 'ФО А', problem, problem_type: 'тех.проблема' })),
+    rating({ voc_ccode: 'U0', mark: 2, domain: 'ФО А', problem: 'П4', problem_type: 'UX / навигация' }),
+    rating({ voc_ccode: 'F0', mark: 1, domain: 'ФО разметчика', domain_final: 'ФО Б', problem: 'П5', problem_type: 'тех.проблема' }),
+    rating({ voc_ccode: 'E0', mark: 1, domain: 'ФО А', problem: 'П6' }),
+    rating({ voc_ccode: 'N0', mark: 1, domain: 'ФО А', problem: 'Проблема не определена', problem_type: 'тех.проблема' }),
+    rating({ voc_ccode: 'G0', mark: 5, domain: 'ФО А', problem: 'Хвалят', problem_type: 'Позитив' }),
+  ];
+  const texts = { items: Object.fromEntries(rows.map((row) => [row.voc_ccode, { client_comment: `Отзыв ${row.voc_ccode}` }])) };
+  const cards = buildProblemCards([], rows, PERIOD, texts, 'frequent', { cut: 'domainType', limit: Infinity });
+  const view = Object.fromEntries(cards.map(({ group, name, count, positive }) => [`${group} · ${name}`, [count, Boolean(positive)]]));
+  assert.deepEqual(view, {
+    'ФО А · тех.проблема': [3, false],
+    'ФО А · UX / навигация': [1, false],
+    'ФО Б · тех.проблема': [1, false],
+    'ФО А · Без типа': [1, false],
+    'Позитив · ФО А': [1, true],
+  }, 'проблема не определена не считается; ФО — итоговая; похвала — под «Позитив» со своей ФО');
+});
+
+test('J-437 таб «ФО и тип проблемы» — только «Для аналитика»; на главной разрез возвращается к проблематике', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  const label = 'Тип проблемы';
+  renderVerbatimCards(block, contextFor());
+  cutTab(block, label).dispatch('click');
+  const headOf = () => readableText(block.element.querySelector('.problem-table').querySelector('thead').lastElementChild.children[0]);
+  assert.equal(headOf(), 'Тип проблемы');
+  assert.equal(block.element.querySelector('.verbatim-search__input').placeholder, 'Поиск по типу проблемы…');
+  renderVerbatimCards(block, { ...contextFor(), analyst: false });
+  assert.equal(cutTab(block, label), undefined, 'на главной таба нет');
+  assert.equal(headOf(), 'Проблематика');
+  renderVerbatimCards(block, contextFor());
+  cutTab(block, 'Функ. область и проблематика').dispatch('click');
+});
