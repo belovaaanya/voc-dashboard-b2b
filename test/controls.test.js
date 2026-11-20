@@ -140,3 +140,13 @@ test('R-31 a role filter from a link SHOULD be dropped when the export has no ro
   assert.deepEqual(servableFilters(filters, availableDimensions([row], null)), { segment: ['ММБ'] });
   assert.deepEqual(servableFilters(filters, availableDimensions([{ ...row, role: 'Бухгалтер' }], null)), filters);
 });
+
+test('Фильтр «Сегменты» без «Без сегмента» и «NA»: старая ссылка с ними снимается, оценки остаются в срезах', async () => {
+  const { availableDimensions, servableFilters, DIMENSIONS } = await import('../site/js/core/dimensions.js');
+  const rows = ['ММБ', 'Без сегмента', 'NA', 'КИБ', 'ЛПР'].map((segment) => ({ segment, operations: ['Вход'], role: null }));
+  const segment = availableDimensions(rows, null).find(({ key }) => key === 'segment');
+  assert.deepEqual(segment.options, ['КИБ', 'ЛПР', 'ММБ'], 'заглушки сегмента в списке не стоят, прочие коды — стоят');
+  assert.deepEqual(servableFilters({ segment: ['Без сегмента', 'ММБ'] }, availableDimensions(rows, null)), { segment: ['ММБ'] });
+  const cut = DIMENSIONS.find(({ key }) => key === 'segment');
+  assert.deepEqual(cut.values({ segment: 'Без сегмента' }), ['Без сегмента'], 'срезы и расчёты видят оценку без сегмента как раньше');
+});

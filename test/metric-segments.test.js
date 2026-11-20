@@ -12,7 +12,8 @@ test('other segments cannot displace the three tiles or disappear from totals an
   ];
   const before = structuredClone(rows);
   assert.deepEqual(metricSegments(), ['ММБ', 'СБ', 'КИБ'], 'J-42: порядок фиксированный, не по объёму');
-  assert.ok(availableDimensions(rows).find((d) => d.key === 'segment').options.includes('Без сегмента'));
+  /* 20.11: «Без сегмента» в фильтре не стоит, но в VOC канала остаётся */
+  assert.ok(!availableDimensions(rows).find((d) => d.key === 'segment').options.includes('Без сегмента'));
   assert.equal(voc(rows), 35 / 15);
   assert.deepEqual(rows, before);
   const oldTiles = [...new Set(rows.map((r) => r.segment))].slice(0, 3);
@@ -25,9 +26,9 @@ test('tile order is a fresh copy: a caller cannot reorder later renders', () => 
   assert.deepEqual(metricSegments(), ['ММБ', 'СБ', 'КИБ']);
 });
 
-test('J-85 «Без сегмента» стоит внизу списка, остальные — по алфавиту', () => {
-  const rows = ['Без сегмента', 'ММБ', 'КИБ', 'СБ'].map((segment) => rating({ segment }));
-  assert.deepEqual(availableDimensions(rows).find((d) => d.key === 'segment').options, ['КИБ', 'ММБ', 'СБ', 'Без сегмента']);
+test('«Без сегмента» и «NA» в списке не стоят (20.11, до этого — внизу, J-85), остальные — по алфавиту', () => {
+  const rows = ['Без сегмента', 'NA', 'ММБ', 'КИБ', 'СБ'].map((segment) => rating({ segment }));
+  assert.deepEqual(availableDimensions(rows).find((d) => d.key === 'segment').options, ['КИБ', 'ММБ', 'СБ']);
   const without = availableDimensions([rating({ segment: 'КИБ' })]).find((d) => d.key === 'segment').options;
   assert.deepEqual(without, ['КИБ'], 'positive control: значения нет — в списке его не появляется');
 });
