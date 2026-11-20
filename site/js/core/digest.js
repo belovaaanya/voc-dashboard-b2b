@@ -354,13 +354,20 @@ export function roleRule(channel, role) {
 
 /*
   Оценки месяца у ролей вне четырёх плиток (J-197 их не показывает): всего и первые OTHER_ROLES_SHOWN по числу оценок —
-  тихой строкой внизу страницы, чтобы эти оценки не пропадали из виду. Оценки без роли и скрытых ролей сюда не входят
+  тихой строкой внизу страницы, чтобы эти оценки не пропадали из виду. Оценки без роли и скрытых ролей сюда не входят.
+  С договорённости 19.11 «другая» — оценка с ролью, которую не считает ни одна плитка по правилам канала (`rules`): так
+  сюда попадает и роль из четырёх вне своего правила — ALFA_STANDARD в АБМ, Фин.эксперт НИБ вне СБ и КИБ. Роль, которая
+  считается вне выгрузки (`external`, Альфа-Босс АБМ — в Кубе), сюда не входит: она учтена там
 */
 const OTHER_ROLES_SHOWN = 3;
-const NOT_OTHER_ROLES = [...ROLE_ORDER, ...ROLES_PAGE_HIDDEN];
-function otherRoles(rows) {
+function otherRoles(rows, rules) {
+  const counted = (row) => [...rules.values()].some(({ match }) => match(row));
   const counts = new Map();
-  for (const { role } of rows) if (role && !NOT_OTHER_ROLES.includes(role)) counts.set(role, (counts.get(role) ?? 0) + 1);
+  for (const row of rows) {
+    const { role } = row;
+    if (!role || ROLES_PAGE_HIDDEN.includes(role) || rules.get(role)?.external || counted(row)) continue;
+    counts.set(role, (counts.get(role) ?? 0) + 1);
+  }
   const top = [...counts].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'ru'))
     .map(([role, count]) => ({ role, count }));
   return { total: top.reduce((sum, { count }) => sum + count, 0), roles: top.length, top: top.slice(0, OTHER_ROLES_SHOWN) };
@@ -413,7 +420,7 @@ export function buildRoles({ rows, month, reference, channel, dataRange = null }
     period,
     problemBase,
     months: trendMonths,
-    others: otherRoles(current),
+    others: otherRoles(current, rules),
     plan: planFor(reference?.plan, { channel, from, to }) ?? null,
     roles: roles.map((role) => {
       const { match, rule, external } = rules.get(role);
