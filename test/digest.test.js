@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ROLE_ORDER, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
+import { ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
@@ -350,11 +350,28 @@ test('roles SHOULD count 1–3 ratings with feedback and their share of 1–3 pe
 test('ЛПР SHOULD be hidden on the roles page and SHOULD NOT merge into Альфа-Босс', () => {
   const at = (date, role, mark = 5) => fact(date, mark, { role });
   const rows = [at('2026-05-10', 'Альфа-Босс', 4), at('2026-05-10', 'ЛПР', 1), at('2026-05-11', 'ЛПР', 1), at('2026-05-11', 'Сотрудник')];
-  const { roles, others } = buildRoles({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
+  /* НИБ: Альфа-Босс АБМ с 19.11 считается в Кубе, а в НИБ — по своей роли выгрузки */
+  const { roles, others } = buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ' });
   assert.ok(!roles.some(({ role }) => role === 'ЛПР'), 'плитки ЛПР нет');
   assert.equal(roles.find(({ role }) => role === 'Альфа-Босс').count, 1, 'оценки ЛПР не входят в Альфа-Босс');
   assert.deepEqual(others, { total: 1, roles: 1, top: [{ role: 'Сотрудник', count: 1 }] }, 'ЛПР нет и в строке других ролей');
-  const onlyLpr = buildRoles({ rows: [at('2026-05-10', 'ЛПР')], month: '2026-05', reference: null, channel: 'АБМ' });
+  const onlyLpr = buildRoles({ rows: [at('2026-05-10', 'ЛПР')], month: '2026-05', reference: null, channel: 'НИБ' });
   assert.deepEqual(onlyLpr.roles, [], 'только ЛПР в канале — страница пустая, как без четырёх ролей');
   assert.equal(onlyLpr.others.total, 0);
+});
+
+test('договорённость 19.11: Фин.эксперт — СБ и КИБ, в НИБ роль и без роли, в АБМ только без роли; Альфа-Босс АБМ — в Кубе', () => {
+  const at = (segment, role, mark = 5) => fact('2026-05-10', mark, { segment, role });
+  const rows = [at('СБ', 'Фин.эксперт'), at('КИБ', null), at('ММБ', null), at('ММБ', 'Фин.эксперт'), at('СБ', 'Альфа-Босс', 4), at('КИБ', 'Бухгалтер')];
+  const tile = (channel, name) => buildRoles({ rows, month: '2026-05', reference: null, channel }).roles.find(({ role }) => role === name);
+  assert.equal(tile('НИБ', 'Фин.эксперт').count, 2, 'НИБ: роль Фин.эксперт и без роли, только СБ и КИБ');
+  assert.equal(tile('АБМ', 'Фин.эксперт').count, 1, 'АБМ: только без роли в СБ и КИБ');
+  assert.ok(tile('НИБ', 'Фин.эксперт').rule && tile('АБМ', 'Фин.эксперт').rule, 'правило — в подсказке плитки');
+  assert.equal(tile('НИБ', 'Альфа-Босс').count, 1, 'НИБ: Альфа-Босс по своей роли');
+  assert.equal(tile('НИБ', 'Альфа-Босс').rule, null, 'обычная роль — без подсказки');
+  const boss = tile('АБМ', 'Альфа-Босс');
+  assert.equal(boss.count, 0, 'АБМ: Альфа-Босс считается в Кубе — чисел из выгрузки нет');
+  assert.ok(boss.external);
+  assert.equal(tile('АБМ', 'Бухгалтер').count, 1, 'остальные роли — по своей роли');
+  assert.equal(roleRule('ЮЛ', 'Фин.эксперт').rule, null, 'канал без договорённости — роль выгрузки');
 });

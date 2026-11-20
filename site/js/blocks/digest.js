@@ -13,7 +13,7 @@ import { sparkline } from '../components/sparkline.js';
 import { chartDomain } from '../core/chart-geometry.js';
 import { clampToDomain, sharedTrendDomain } from '../core/segment-trend.js';
 import { colourScale } from '../core/antidrivers.js';
-import { STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, monthsOf } from '../core/digest.js';
+import { ROLE_AGREEMENT_DATE, STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, monthsOf } from '../core/digest.js';
 import { earliestDate, latestDate } from '../core/dates.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -25,6 +25,7 @@ import { DELTA_SHAPES, GROWTH, countDeltaNode, countGroupNode, countNode, foreca
 import { ratingsForecast } from '../core/forecast.js';
 import { valueDelta } from '../components/value-delta.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
+import { ruleHint } from '../components/rule-hint.js';
 import { monthTitle } from '../components/month-picker.js';
 
 const monthIndex = (month) => Number(month.slice(5, 7)) - 1;
@@ -720,14 +721,18 @@ export const digestRole = (index) => (block, context) => {
   if (!role) return;
   roleTiles.set(index, { block, context });
   block.setTitle(role.role);
-  block.setHead();
+  /* Договорённость 19.11: роль, которая считается не просто по своей роли выгрузки, — «i» с правилом у названия */
+  block.setHead({ help: role.rule ? ruleHint(`Договорённость от ${ROLE_AGREEMENT_DATE}`, role.rule) : null });
   const lead = element('div', 'role-card__lead');
   lead.append(roleAvatar(role.role));
   const content = element('div', 'role-card');
   if (!role.count) {
     /* Пустая роль — сразу под портретом: место надписи не зависит от высоты соседней плитки в строке */
     lead.classList.add('role-card__lead--empty');
-    lead.append(statusPanel('role-card__none', { title: 'Нет оценок за месяц', look: 'quiet' }));
+    /* Альфа-Босс АБМ считается в Кубе: чисел нет не потому, что не было оценок */
+    lead.append(statusPanel('role-card__none', role.external
+      ? { title: 'Данные — в Кубе', detail: 'МП Альфа-Босс', look: 'quiet' }
+      : { title: 'Нет оценок за месяц', look: 'quiet' }));
     content.append(lead);
     block.setContent(content);
     return;
