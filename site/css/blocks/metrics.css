@@ -301,6 +301,24 @@
       background-clip: text;
       color: transparent;
     }
+
+    /* Крупное число цветом плана (`planToneValue`): ниже плана — красный градиент, в плане и выше — зелёный */
+    .metric__value--plan-below,
+    .metric__value--plan-met {
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      /* Последняя цифра внутри background-clip: text, как у --big (V-41) */
+      padding-inline-end: calc(-1 * var(--tracking-value-lg));
+    }
+
+    .metric__value--plan-below {
+      background-image: var(--value-gradient-below);
+    }
+
+    .metric__value--plan-met {
+      background-image: var(--value-gradient-met);
+    }
   }
 }
 

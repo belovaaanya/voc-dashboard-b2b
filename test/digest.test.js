@@ -147,23 +147,35 @@ test('mobile segment SHOULD show marks 5…1 when ratings are below the «Мал
   assert.equal(web.segments.find(({ code }) => code === 'КИБ').spread, null, 'только мобильный канал');
 });
 
-test('role problems SHOULD NOT count praise («Позитив») put on marks 1–4 as complaints', () => {
+test('role highlights SHOULD name the top DKO category with its share shift and the strongest triggers down and up', () => {
   const at = (date, mark, extra) => fact(date, mark, { role: 'Предприниматель', ...extra });
-  const praise = { domain: 'НИБ в целом', problem_type: ' Позитив ', problem: 'Всё нравится' };
-  const slow = { domain: 'НИБ в целом', problem_type: 'тех.проблема', problem: 'Медленно работает' };
+  const dko = (category, group) => ({ dko_category: category, category_group: group, has_feedback: true });
   const rows = [
-    at('2026-04-10', 3, { ...praise }),
-    at('2026-05-10', 3, { ...praise }),
-    at('2026-05-11', 2, { ...praise }),
-    at('2026-05-12', 4, { ...slow }),
-    at('2026-05-13', 1, { ...praise, annotations: [praise, slow] }),
+    ...Array.from({ length: 4 }, () => at('2026-04-10', 3, { operations: ['Платёж'] })), ...Array.from({ length: 4 }, () => at('2026-04-10', 5, { operations: ['Выписка'] })),
+    at('2026-04-11', 2, { operations: ['Платёж'], ...dko('Выписка не грузится', 'Документы') }),
+    ...Array.from({ length: 4 }, () => at('2026-05-10', 5, { operations: ['Платёж'] })), ...Array.from({ length: 4 }, () => at('2026-05-10', 4, { operations: ['Выписка'] })),
+    at('2026-05-11', 2, { operations: ['Выписка'], ...dko('Выписка не грузится', 'Документы') }),
+    at('2026-05-11', 1, { operations: ['Выписка'], ...dko('Другое', 'Прочее') }),
   ];
-  const [owner] = buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ' }).roles;
-  assert.deepEqual(owner.problems.map(({ name, count }) => ({ name, count })), [{ name: 'Медленно работает', count: 2 }],
-    'похвала не жалоба ни отдельной оценкой, ни второй меткой');
+  const label = (_dimension, key) => key;
+  const [owner] = buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ', label }).roles;
+  assert.equal(owner.dko.name, 'Выписка не грузится', '«Прочее» не антидрайвер, даже с большей долей');
+  assert.ok(owner.dko.share > 0 && owner.dko.share < 1);
+  assert.ok(Math.abs(owner.dko.delta - (owner.dko.share - 1)) < 1e-9, 'сдвиг — к доле прошлого месяца целиком (в апреле весь негатив — эта категория)');
+  assert.deepEqual([owner.antidriver.name, owner.driver.name], ['Выписка', 'Платёж']);
+  assert.ok(owner.antidriver.impact < 0 && owner.driver.impact > 0);
+  const [fresh] = buildRoles({ rows: rows.filter(({ appeal_date: date }) => date >= '2026-05-01'), month: '2026-05', reference: null, channel: 'НИБ', label }).roles;
+  assert.deepEqual([fresh.dko.delta, fresh.antidriver, fresh.driver], [null, null, null], 'прошлый месяц без оценок — сравнения нет');
+  assert.equal(fresh.dko.name, 'Выписка не грузится', 'антидрайвер ДКО есть и без сравнения');
+  const month = (list) => buildRoles({ rows: list, month: '2026-05', reference: null, channel: 'НИБ', label }).roles[0];
+  const unlabelledBase = month([at('2026-04-10', 2, {}), at('2026-04-10', 5, {}), at('2026-05-11', 2, dko('Выписка не грузится', 'Документы'))]);
+  assert.equal(unlabelledBase.dko.delta, null, 'в прошлом месяце нет размеченного негатива — сдвига нет, а не +100 п. п.');
+  assert.equal(month([at('2026-04-10', 5, {}), at('2026-05-11', 5, dko('Выписка не грузится', 'Документы'))]).dko, null, 'категория только у оценок 5 — не антидрайвер');
+  const untagged = month([at('2026-04-10', 5, { operations: [] }), at('2026-05-10', 1, { operations: [] })]);
+  assert.deepEqual([untagged.antidriver, untagged.driver], [null, null], '«Без разметки» — не триггер');
 });
 
-test('J-162 roles SHOULD be the four customer roles in order and list the top-3 problems of complaints', () => {
+test('J-162 roles SHOULD be the four customer roles in order', () => {
   const at = (date, mark, role, extra = {}) => fact(date, mark, { role, ...extra });
   const rows = [
     at('2026-04-10', 5, 'Бухгалтер'),
@@ -190,8 +202,6 @@ test('J-162 roles SHOULD be the four customer roles in order and list the top-3 
   assert.equal(accountant.weekly.length, 5, 'недели мая');
   assert.deepEqual(accountant.monthly.map(({ month }) => month), ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05'], 'полгода по выбранный месяц');
   assert.deepEqual(accountant.monthly.map(({ count }) => count), [0, 1, 0, 0, 2, 6]);
-  assert.deepEqual(accountant.problems, [{ name: 'Выписка', count: 2, delta: 1 }, { name: 'Баннеры', count: 1, delta: 1 }, { name: 'Курс валют', count: 1, delta: 1 }],
-    'только жалобы 1–4, по числу, три первые');
   assert.equal(roles[1].count, 0, 'роль без оценок остаётся на своём месте');
   assert.equal(accountant.sufficient, false, 'D-25: 6 оценок — «Мало оценок», роль не задаёт общую шкалу плиток');
   const owner = roles[0];
@@ -210,12 +220,6 @@ test('roles SHOULD shift the weekly window in an unfinished month: last point �
   assert.deepEqual([weeks.from, weeks.to, weekWindow.count, weekWindow.shifted], ['2026-10-05', '2026-11-11', 6, true]);
   assert.equal(roles[2].weekly[0].count, 1, 'октябрьские оценки попадают в окно');
   assert.deepEqual(period, { preset: 'month', from: '2026-11-01', to: '2026-11-11', complete: false }, 'период для прогноза по темпу');
-  const complaint = (date) => fact(date, 2, { role: 'Бухгалтер', problem: 'Выписка' });
-  /* Выгрузка начинается в сентябре: окно 01.10–11.10 целиком в данных */
-  const equal = buildRoles({ rows: [...rows, at('2026-09-30', 'Сотрудник'), complaint('2026-11-05'), complaint('2026-11-06'), complaint('2026-10-04'), complaint('2026-10-20'), complaint('2026-10-25')],
-    month: '2026-11', reference: null, channel: 'АБМ' });
-  assert.deepEqual(equal.problemBase && [equal.problemBase.from, equal.problemBase.to], ['2026-10-01', '2026-10-11'], 'J-224: 01.11–11.11 → 01.10–11.10');
-  assert.deepEqual(equal.roles[2].problems, [{ name: 'Выписка', count: 2, delta: 1 }], 'жалобы — к тем же 11 дням октября, а не ко всему октябрю (было бы −1)');
   const full = buildRoles({ rows: [at('2026-05-12', 'Бухгалтер'), at('2026-06-02', 'Бухгалтер')], month: '2026-05', reference: null, channel: 'АБМ' });
   assert.deepEqual([full.roles[2].weekly.length, full.weeks.from, full.weekWindow.shifted, full.period.complete], [5, '2026-04-27', false, true],
     'после месяца данные есть — его недели, как раньше');
@@ -368,7 +372,7 @@ test('договорённость 19.11: Фин.эксперт — СБ и КИ
   assert.equal(tile('АБМ', 'Фин.эксперт').count, 1, 'АБМ: только без роли в СБ и КИБ');
   assert.ok(tile('НИБ', 'Фин.эксперт').rule && tile('АБМ', 'Фин.эксперт').rule, 'правило — в подсказке плитки');
   assert.equal(tile('НИБ', 'Альфа-Босс').count, 1, 'НИБ: Альфа-Босс по своей роли');
-  assert.deepEqual(tile('НИБ', 'Альфа-Босс').rule, [['Оценки с ролью Альфа-Босс (ALFA_BOSS)', 'во всех сегментах']], 'обычная роль — тоже с правилом');
+  assert.deepEqual(tile('НИБ', 'Альфа-Босс').rule, [['Оценки с ролью ALFA_BOSS', 'во всех сегментах']], 'обычная роль — тоже с правилом');
   assert.equal(roleRule('НИБ', 'Альфа-Босс').special, false, 'обычная роль — не особая: у чипа фильтра подсказки нет');
   assert.equal(roleRule('НИБ', 'Фин.эксперт').special, true);
   const boss = tile('АБМ', 'Альфа-Босс');

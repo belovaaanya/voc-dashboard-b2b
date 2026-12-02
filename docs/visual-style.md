@@ -173,7 +173,7 @@
 - Значения от `28 px` — одно начертание Regular `400` у всех ролей значений (`display`,
   `display-fit`, `value`, `value-md`, `value-lg`, `value-sm`; неделя 16–22.11, по обратной связи «числа
   жирнее», было Light `300`) с отрицательным трекингом; большая цифра канала
-  — градиент `--value-gradient`; числа моноширинные.
+  — градиент `--value-gradient`; VOC плитки роли — цветом плана (`--value-gradient-below` / `--value-gradient-met`); числа моноширинные.
 - **Трекинг** — по кеглю: чем крупнее текст, тем чуть плотнее; мелкий — чуть
   свободнее. У каждой роли `--type-x` свой `--tracking-x` в em, рядом с ролью всегда
   пара `font: var(--type-x); letter-spacing: var(--tracking-x)` (`test/tracking.test.js`

@@ -561,13 +561,34 @@ b {
   }
 }
 
-/* J-169: карточка с портретом в слоте метки (роль) — заголовок по центру портрета */
-.card--avatar-head .card__head {
+/* Карточка с портретом в слоте метки (плитка роли, слайд пользователя): портрет на две строки слева, справа — заголовок и подпись */
+.card--avatar-head > .card__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
   align-items: center;
+  column-gap: var(--space-3);
 }
 
-.card--avatar-head .card__marker {
+.card--avatar-head > .card__head > .card__marker {
+  grid-row: 1 / span 2;
   margin-inline-end: 0;
+}
+
+.card--avatar-head > .card__head > :not(.card__marker) {
+  grid-column: 2;
+}
+
+.card--avatar-head > .card__head > .card__title {
+  align-self: end;
+  min-height: 0;
+}
+
+.card--avatar-head > .card__head > .card__tools {
+  align-self: start;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 0;
 }
 
 /* J-168, J-170: карточка-шапка страницы — заголовок страницы крупнее и жирнее заголовка блока */

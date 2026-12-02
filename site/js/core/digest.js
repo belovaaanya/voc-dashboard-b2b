@@ -3,15 +3,15 @@
   ДКО, стабильность и детализация темы месяца. Только расчёт; отрисовка — `blocks/digest.js`. Методика —
   docs/blocks-digest.md. Чисел здесь не округляет никто, кроме отрисовки.
 */
-import { complaintAnnotations } from './analytical-causes.js';
 import { CATEGORY_CUT } from './antidrivers.js';
+import { UNLABELLED } from './breakdown.js';
 import { dashboardRows } from './cashback.js';
-import { earliestDate, latestDate, shiftDay, weekdayOf } from './dates.js';
+import { latestDate, shiftDay, weekdayOf } from './dates.js';
 import { periodFactors } from './conclusions.js';
 import { DIMENSIONS, MOBILE_CHANNEL, OS_ANDROID, OS_IOS, metricSegments, osCode, osName } from './dimensions.js';
 import { normalizeLabel } from './labels.js';
 import { negativeFeedback, voc } from './metrics.js';
-import { calendarRange, equalDaysPeriod, previousPeriod } from './period.js';
+import { calendarRange } from './period.js';
 import { planFor } from './plan.js';
 import { roundImpact } from './round.js';
 import { MINIMUM_RATINGS, sampleSufficiency } from './sufficiency.js';
@@ -242,18 +242,10 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
     }));
 }
 
-/* Тип «Позитив» — похвала («Всё нравится»): разметка ставит её и оценкам 1–4, но жалобой она не считается */
-const isPraise = (annotation) => typeof annotation.problem_type === 'string' && normalizeLabel(annotation.problem_type) === 'позитив';
-
-/* Жалоба — сниженная оценка 1–4 с размеченной проблемой, кроме похвалы: число жалоб по проблемам */
-function problemCounts(list, reference) {
-  const found = new Map();
-  for (const row of list.filter(({ mark }) => mark <= 4)) {
-    const problems = new Set(complaintAnnotations(row, reference).filter((annotation) => !isPraise(annotation))
-      .map(({ problem }) => problem).filter((problem) => typeof problem === 'string' && problem.trim()));
-    for (const problem of problems) found.set(problem, (found.get(problem) ?? 0) + 1);
-  }
-  return found;
+/* Вклады триггеров в изменение VOC с поправкой между двумя наборами оценок (D-10) */
+function triggerFactors(previous, current, reference, label) {
+  const corrected = (list) => dashboardRows(list, { includeCashback: false }, reference);
+  return periodFactors(corrected(previous), corrected(current), (row) => TRIGGER.values(row, reference), label);
 }
 
 /**
@@ -261,9 +253,7 @@ function problemCounts(list, reference) {
  * `periodFactors` «Главного вывода»): до пяти сильнейших вверх и вниз.
  */
 export function buildTriggers({ rows, month, reference, label }) {
-  const corrected = (list) => dashboardRows(list, { includeCashback: false }, reference);
-  const factors = periodFactors(corrected(inMonth(rows, shiftMonth(month, -1))), corrected(inMonth(rows, month)),
-    (row) => TRIGGER.values(row, reference), label);
+  const factors = triggerFactors(inMonth(rows, shiftMonth(month, -1)), inMonth(rows, month), reference, label);
   /* Вклад, который округляется до нуля, не показываем: «Снизили VOC» с «0,000» спорит само с собой */
   const pick = (list) => list.filter(({ impact }) => roundImpact(impact) !== 0).slice(0, TRIGGER_FACTORS)
     .map(({ name, impact, voc: value, ratings }) => ({ name, impact, voc: value, ratings }));
@@ -299,8 +289,8 @@ export function markSpread(rows) {
 
 /*
   VOC ролей — плитка на роль клиента в канале шапки за месяц: VOC с поправкой на кэшбек и дельтой к прошлому месяцу,
-  оценки с дельтой, линии по неделям месяца и по месяцам полугода с коридором плана канала и топ-3 проблем
-  (`problem`) по числу жалоб. Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
+  оценки с дельтой, линии по неделям месяца и по месяцам полугода с коридором плана канала и три итога месяца:
+  антидрайвер ДКО и сильнейшие триггеры вниз и вверх (`roleHighlights`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
   слева Предприниматель и Бухгалтер, справа Альфа-Босс и Фин.эксперт
 */
 export const ROLE_ORDER = ['Предприниматель', 'Альфа-Босс', 'Бухгалтер', 'Фин.эксперт'];
@@ -310,15 +300,14 @@ export const ROLE_SLOTS = ROLE_ORDER.length;
   ни плиткой, ни в строке других ролей (J-415)
 */
 export const ROLES_PAGE_HIDDEN = ['ЛПР'];
-const ROLE_PROBLEMS = 3;
 
 /*
   Договорённость 19.11 о подсчёте ролей. Предприниматель, Бухгалтер и Альфа-Босс НИБ — оценки со своей ролью.
   Фин.эксперт — только сегменты СБ и КИБ: в НИБ оценки с ролью Фин.эксперт (Альфа-Стандарт) и без роли, в АБМ — только
   без роли. Альфа-Босс АБМ считается в Кубе (МП Альфа-Босс): в выгрузке этих данных нет, плитка без чисел (`external`).
-  `rule` — фразы подсказки у названия роли на странице ролей (у каждой из четырёх: правило видно и у обычной роли) и у
+  `rule` — фразы подписи под названием роли на странице ролей (у каждой из четырёх) и подсказки у
   чипа фильтра «Роли» (только у роли с особым правилом, `special`: у остальных фильтр и страница считают одинаково).
-  В скобках — код роли выгрузки: так её называют другие дашборды
+  У обычной роли — код выгрузки, как её называют другие дашборды: русское название уже стоит в заголовке плитки
 */
 export const ROLE_AGREEMENT_DATE = '19.11';
 const ROLE_CODES = { Предприниматель: 'ENTREPRENEUR', Бухгалтер: 'ACCOUNTANT', 'Альфа-Босс': 'ALFA_BOSS', 'Фин.эксперт': 'ALFA_STANDARD' };
@@ -346,7 +335,7 @@ export function roleRule(channel, role) {
   const code = ROLE_CODES[role];
   return {
     match: special?.match ?? ((row) => row.role === role),
-    rule: special?.rule ?? [[`Оценки с ролью ${role}${code ? ` (${code})` : ''}`, 'во всех сегментах']],
+    rule: special?.rule ?? [[`Оценки с ролью ${code ?? role}`, 'во всех сегментах']],
     special: Boolean(special),
     external: Boolean(special?.external),
   };
@@ -373,11 +362,32 @@ function otherRoles(rows, rules) {
   return { total: top.reduce((sum, { count }) => sum + count, 0), roles: top.length, top: top.slice(0, OTHER_ROLES_SHOWN) };
 }
 
+/* Категория ДКО с самой большой долей негатива месяца (без группы «Прочее») */
+function topCategory(shares) {
+  return [...shares.categories].filter(([, { share, group }]) => share > 0 && (!group || !HIDDEN_GROUPS.has(normalizeLabel(group))))
+    .sort((left, right) => right[1].share - left[1].share || left[0].localeCompare(right[0], 'ru'))[0] ?? null;
+}
+
+/* Итоги месяца роли — к прошлому месяцу целиком; нет базы сравнения — null, а не сдвиг от нуля (J-172) */
+function roleHighlights(previous, current, reference, label) {
+  const top = topCategory(categoryShares(current, reference));
+  const was = categoryShares(previous, reference);
+  const dko = top && { name: top[0], share: top[1].share, delta: was.base.labeledLoss > 0 ? top[1].share - (was.categories.get(top[0])?.share ?? 0) : null };
+  if (!previous.length || !current.length) return { dko, antidriver: null, driver: null };
+  const factors = triggerFactors(previous, current, reference, label);
+  const unlabelled = label('trigger', UNLABELLED);
+  const strongest = (list) => {
+    const found = list.find(({ name, impact }) => name !== unlabelled && roundImpact(impact) !== 0);
+    return found ? { name: found.name, impact: found.impact, voc: found.voc, ratings: found.ratings } : null;
+  };
+  return { dko, antidriver: strongest(factors.negative), driver: strongest(factors.positive) };
+}
+
 /*
-  `dataRange` — границы выгрузки канала до фильтров страницы (сегмент, ОС): незаконченный месяц и окно сравнения жалоб
+  `dataRange` — границы выгрузки канала до фильтров страницы (сегмент, ОС): незаконченный месяц и окно линии
   определяет выгрузка, а не срез — в узком сегменте последняя оценка могла быть раньше конца месяца
 */
-export function buildRoles({ rows, month, reference, channel, dataRange = null }) {
+export function buildRoles({ rows, month, reference, channel, label = (_dimension, key) => key, dataRange = null }) {
   const previousMonth = shiftMonth(month, -1);
   const current = inMonth(rows, month);
   const previous = inMonth(rows, previousMonth);
@@ -398,13 +408,6 @@ export function buildRoles({ rows, month, reference, channel, dataRange = null }
   const weeks = { from: lineWeeks.from, to: unfinished ? lastDate : lineWeeks.to };
   /* Период месяца для прогноза оценок по темпу (J-280): незаконченный — с первого дня по последний с данными */
   const period = { preset: 'month', from, to: unfinished ? lastDate : to, complete: !unfinished };
-  /*
-    Жалобы по проблемам — к равному числу дней прошлого месяца, как «было» в «Топ проблем» главной (J-224, equalDaysPeriod):
-    01.11–09.11 → 01.10–09.10, и цвет дельты сохраняет смысл. Законченный месяц — к прошлому целиком. Окно раньше начала
-    выгрузки — сравнения нет
-  */
-  const problemBase = equalDaysPeriod(period, previousPeriod(period), (dataRange?.from ?? earliestDate(rows)) || null);
-  const problemPrevious = problemBase ? rows.filter(({ appeal_date: date }) => date >= problemBase.from && date <= problemBase.to) : [];
   /* Линия роли — по неделям месяца или по месяцам полугода, как линия итога дайджеста */
   const trendMonths = Array.from({ length: TREND_MONTHS }, (_, index) => shiftMonth(month, index - TREND_MONTHS + 1));
   const byMonth = new Map(trendMonths.map((key) => [key, key === month ? current : key === previousMonth ? previous : inMonth(rows, key)]));
@@ -418,7 +421,6 @@ export function buildRoles({ rows, month, reference, channel, dataRange = null }
     /* Окно недель сдвинуто (незаконченный месяц): подпись страницы называет его «последние N недель» */
     weekWindow: { count: weekCount, shifted: unfinished },
     period,
-    problemBase,
     months: trendMonths,
     others: otherRoles(current, rules),
     plan: planFor(reference?.plan, { channel, from, to }) ?? null,
@@ -427,12 +429,9 @@ export function buildRoles({ rows, month, reference, channel, dataRange = null }
       const pick = (list) => list.filter(match);
       const now = vocPair(pick(current), reference);
       const was = vocPair(pick(previous), reference);
-      const problemsNow = problemCounts(pick(current), reference);
-      const basePicked = pick(problemPrevious);
-      const problemsBefore = problemCounts(basePicked, reference);
       return {
         role,
-        /* Договорённость 19.11: правило подсчёта — в подсказке у названия; `external` — данные роли вне выгрузки */
+        /* Договорённость 19.11: правило подсчёта — подписью под названием; `external` — данные роли вне выгрузки */
         rule,
         external,
         ...now,
@@ -448,8 +447,7 @@ export function buildRoles({ rows, month, reference, channel, dataRange = null }
         feedback: negativeFeedback(pick(current)),
         weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...vocPair(pick(ratings), reference) })),
         monthly: trendMonths.map((key) => ({ month: key, ...vocPair(pick(byMonth.get(key)), reference) })),
-        problems: [...problemsNow].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'ru')).slice(0, ROLE_PROBLEMS)
-          .map(([name, count]) => ({ name, count, delta: basePicked.length ? count - (problemsBefore.get(name) ?? 0) : null })),
+        ...roleHighlights(pick(previous), pick(current), reference, label),
       };
     }),
   };

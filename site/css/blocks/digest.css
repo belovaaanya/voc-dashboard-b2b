@@ -616,7 +616,7 @@
 
 /*
   Карточка роли — сетка из двух колонок: шапка (портрет и название) встаёт сама в левую верхнюю ячейку, VOC — под ней,
-  линия и таблица — справа с самого верха, вровень с портретом. Тело и плитка — display: contents, их части — ячейки сетки
+  линия и итоги месяца — справа с самого верха, вровень с портретом. Тело и плитка — display: contents, их части — ячейки сетки
 */
 .card--role:not([hidden]) {
   display: grid;
@@ -658,31 +658,28 @@
   letter-spacing: var(--tracking-caption);
 }
 
-/* Левая колонка: портрет сверху, VOC с оценками — у низа плитки; между ними — растущий зазор */
+/* Правило подсчёта роли под названием — подпись третьим цветом */
+.role-card__rule {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  text-wrap: pretty;
+}
+
+/* Левая колонка под шапкой: VOC с оценками — у низа плитки */
 .role-card__lead {
   grid-column: 1;
   grid-row: 2;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  /* Портрет — с отступом сверху (линия таблицы), число — у нижнего края: space-between прижимает его вниз */
+  justify-content: flex-end;
   gap: var(--space-3);
   min-width: 0;
 }
 
-/*
-  Портрет — по левому краю колонки, как в макете; низ портрета — на линии верха таблицы проблем в правой колонке, у всех
-  плиток одинаково, и у роли без оценок тоже (правка пользователя). Отступ сверху — от шагов, которыми собрана правая
-  колонка: линия 160 px, зазор колонки и отступ таблицы (по 8) минус строка шапки (24), зазор строк карточки (12) и сам
-  портрет (120) — 20 px
-*/
-.role-card__lead > .role-card__avatar {
-  align-self: flex-start;
-  margin-block: calc(var(--space-10) * 4 + var(--space-2) * 2 - var(--space-6) - var(--space-3) - var(--space-10) * 3) 0;
-}
-
 /* Разделитель колонок — посередине зазора, как календарь событий и лента отзывов на VOC ЦК (J-175) */
 .role-card__side {
+  container: role-side / inline-size;
   grid-column: 2;
   grid-row: 1 / -1;
   position: relative;
@@ -707,8 +704,8 @@
 }
 
 /*
-  Линия плитки роли — постоянной высоты: верх, низ и ось дат у всех плиток на одном уровне, какой бы длины ни была
-  таблица проблем под линией; остаток высоты плитки — под таблицей
+  Линия плитки роли — постоянной высоты: верх, низ и ось дат у всех плиток на одном уровне, какой бы высоты ни были
+  итоги месяца под линией; остаток высоты плитки — под ними
 */
 .role-card__side > .digest-trend--fill {
   flex: none;
@@ -717,7 +714,7 @@
 
 /*
   Линия внутри своих 160 px: SVG держит пропорцию viewBox, и на широкой колонке (1920 px) его высота по содержимому
-  выталкивала ось дат на шапку таблицы. Поле линии растягивается flex'ом от нуля, SVG заполняет его абсолютно —
+  выталкивала ось дат на итоги месяца. Поле линии растягивается flex'ом от нуля, SVG заполняет его абсолютно —
   ось дат всегда нижняя строка этих 160 px
 */
 .role-card__side .sparkline-labels--fill > .sparkline-labels__plot {
@@ -745,12 +742,12 @@
   SemiBold), «?» рядом с ней — общий знак `pairNode({ hint })`, как у карточек сегментов: размер и место в обеих темах одни
 */
 
-/* Портрет роли — круг 120 px в левой колонке плитки над VOC (раньше 40 px в шапке, J-169); без портрета — тихая заглушка с иконкой */
+/* Портрет роли — круг 56 px в шапке перед названием (слайд пользователя); без портрета — тихая заглушка с иконкой */
 .role-card__avatar {
   display: grid;
   place-items: center;
   flex: none;
-  width: calc(var(--space-10) * 3);
+  width: calc(var(--space-8) + var(--space-6));
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: var(--radius-pill);
@@ -758,14 +755,12 @@
   color: var(--color-text-tertiary);
 }
 
-/* J-167: под портретом нет подложки — угол уходит в фон карточки */
+/* Без подложки: иначе она просвечивает по кромке круга */
 .role-card__avatar--portrait {
   background: none;
 }
 
 .role-card__portrait {
-  -webkit-mask-image: var(--portrait-fade);
-  mask-image: var(--portrait-fade);
   display: block;
   width: 100%;
   height: 100%;
@@ -773,51 +768,74 @@
 }
 
 .role-card__avatar-icon {
-  width: var(--space-10);
-  height: var(--space-10);
+  width: var(--space-6);
+  height: var(--space-6);
 }
 
-/* J-194: топ-3 проблем — таблица; число жалоб и дельта — столбцами вправо табличными цифрами */
-.role-card__problems {
-  width: 100%;
-  /* От оси дат до шапки таблицы — 16 px: 8 px зазора колонки и 8 px отступа */
+/*
+  Три итога месяца под линией — вложенные карточки без своей поверхности, рамка волосяной линией. В узкой колонке
+  (1280–1440: ~310 px) — строками друг под другом: название слева, значение справа; от 460 px — тремя плитками в ряд
+*/
+.role-card__highlights {
+  display: grid;
+  gap: var(--space-2);
+  /* От оси дат до плиток — 16 px: 8 px зазора колонки и 8 px отступа */
   margin-block-start: var(--space-2);
-  border-collapse: collapse;
-  color: var(--color-text-strong);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
 }
 
-/* Роли текста — как в «Топ проблем» главной: заголовки колонок — подпись второстепенным цветом (роль оси — только у графиков), названия и числа — подпись основным */
-.role-card__problems th {
-  padding-block-end: var(--space-2);
+.role-card__highlight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--color-card-border);
+  border-radius: var(--radius-problem-card);
+}
+
+.role-card__highlight-title {
+  grid-column: 1 / -1;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
-  text-align: start;
 }
 
-.role-card__problems td {
-  padding-block: var(--space-2);
-  border-block-start: var(--hairline) solid var(--color-card-border);
-  vertical-align: baseline;
-}
-
-.role-card__problems .role-card__number {
-  padding-inline-start: var(--space-4);
-  text-align: end;
-  white-space: nowrap;
-}
-
-.role-card__problem-name {
-  overflow-wrap: anywhere;
-  /*
-    Название проблемы — акцентом строки в светлой (макет), текстом в тёмной (на шаг тоньше); цвет — как названия
-    антидрайверов (`--color-text-list`: в тёмной второй уровень, а не чисто белый); числа «Жалоб» — обычным
-  */
+/* Название — цветом и ролью названий антидрайверов; слово рвётся, только если не помещается целиком */
+.role-card__highlight-name {
+  overflow-wrap: break-word;
   color: var(--color-text-list);
   font: var(--type-role-problem);
   letter-spacing: var(--tracking-role-problem);
+}
+
+.role-card__highlight-value {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--color-text-strong);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  white-space: nowrap;
+}
+
+@container role-side (min-width: 460px) {
+  .role-card__highlights {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .role-card__highlight {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-3);
+  }
+
+  .role-card__highlight-value {
+    justify-content: flex-start;
+    margin-block-start: auto;
+  }
 }
 
 .role-card__lead--empty {

@@ -405,6 +405,8 @@
   --icon-size: 16px;
   --icon-size-lg: 22px;
   --value-gradient: linear-gradient(142.86deg, var(--color-text-strong) 43.37%, transparent 230.47%);
+  --value-gradient-below: linear-gradient(142.86deg, var(--color-negative) 43.37%, transparent 230.47%);
+  --value-gradient-met: linear-gradient(142.86deg, var(--color-positive) 43.37%, transparent 230.47%);
   --icon-size-sm: 12px;
   /* Галочка отмеченного checkbox: чёрная на белом; цвет штриха держать равным --color-on-accent — в data URI переменная не работает */
   --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.5 3.6' fill='none' stroke='%230B0B0D' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -462,6 +464,9 @@
   --tone-fade: 9%;
   --tone-rim: 40%;
   --tone-ring-end: 8%;
+  /* Крупное число цветом плана в светлой теме: тёмный край градиента и правый край зелёного (контраст D-28) */
+  --tone-value-deep: 45%;
+  --tone-value-edge: 80%;
   --tone-glow: 40%;
   /* Край бейджа отклонения плана — по макету редизайна (5362:3962): 0 → 20 % → 80 % тона */
   --badge-heat-edge: 80%;
@@ -630,8 +635,6 @@
   --radius-heat-tile-smooth: 18px;
   --heat-tile-corner: superellipse(1.5);
   --radius-pill: 999px;
-  /* J-167: портрет роли уходит в прозрачность к левому нижнему углу, как на макете заказчика */
-  --portrait-fade: linear-gradient(to top right, transparent 8%, #000 62%);
   /* Неделя 16–22.11: край прокручиваемого списка гаснет, а не режет строку ровной кромкой */
   --scroll-edge-fade: linear-gradient(to bottom, transparent, #000 var(--space-2), #000 calc(100% - var(--space-2)), transparent);
   --scrollbar-size: 6px;
@@ -786,6 +789,9 @@
   /* J-?: решение пользователя 17.11 — красный текст тона светлой темы #F15D8F везде (было #C80045, AA); на белом 3,1 —
      ниже AA для 12 px, принято осознанно. Насыщенный красный заливок и акцентов — --color-negative #FF2468 */
   --color-negative-ink: #F15D8F;
+  /* Слайд ролей: число от тёмного тона к яркому */
+  --value-gradient-below: linear-gradient(to right, color-mix(in srgb, var(--color-negative) var(--tone-value-deep), #000), var(--color-negative));
+  --value-gradient-met: linear-gradient(to right, color-mix(in srgb, var(--color-positive) var(--tone-value-deep), #000), color-mix(in srgb, var(--color-positive) var(--tone-value-edge), #000));
   --color-neutral: #696C74;
   --color-orange: #A64808;
   --color-yellow: #8A6500;

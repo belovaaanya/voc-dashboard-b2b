@@ -37,6 +37,7 @@
 | служебное состояние: загрузка, нет данных, ошибка | `setState(LOADING / EMPTY / ERROR)` | `js/shell/block.js` | `shell.css` `.state*` |
 | пусто внутри блока и почему, с действием, которое снимает причину; строка служебного состояния; пустая строка таблицы | `statusPanel` (role=status, заголовок, пояснение, кнопка; `J-182`; `look`: `quiet` — подпись третьего уровня в малом месте (портрет роли), `text` — строка текста в списке (вывод)), `stateText`, `emptyTableRow(columns, text, className)` | `js/components/status-panel.js` | `shell.css` `.state*` |
 | нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных»; число карточки (`valueNode`, `pairNode`) без значения ставит его само | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
+| крупное число цветом плана: ниже — красным, в плане и выше — зелёным, слово — в подсказке | `planToneValue(pair, value, plan)` | `js/blocks/metric-card.js` | `metrics.css` `.metric__value--plan-below`, `--plan-met`; токены `--value-gradient-below`, `--value-gradient-met` |
 
 ### Служебная строка
 
@@ -87,7 +88,7 @@
 | перерисовка графика по размеру сцены | `observeStage` | `js/components/stage-observer.js` | — |
 | широкая таблица или heatmap с затуханием краёв | `hScroll(content, { className, label, fade })` — `fade: 'end'` у таблицы с закреплённой колонкой, `'none'` — затухание рисует блок; с `label` — область в порядке Tab с кольцом фокуса, в фокусе без маски; снизу место полосе (детализация, «Топ проблем», антидрайверы); `scrollEdges`, `markEdges`, `rememberScroll` — прокрутка через перерисовку | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |
 | подсказка при наведении на строку или значение | `hoverTooltip`, `closeHoverTooltip` (стекло) | `js/components/hover-tooltip.js` | `hover-tooltip.css` |
-| «i» с правилом подсчёта в подсказке — у названия роли и у чипа фильтра «Роли» | `ruleHint` | `js/components/rule-hint.js` | `indicators.css` |
+| «i» с правилом подсчёта в подсказке — у чипа фильтра «Роли» (на плитке роли правило — видимой подписью) | `ruleHint` | `js/components/rule-hint.js` | `indicators.css` |
 | всплывающее окно: открыть, закрыть по Escape и клику мимо, одно за раз | `popoverPanel({ id, title, label, className, align })` — стекло, заголовок `h2` и имя для диктора, `align: 'end'` — правым краем к контролу; `bindPopover` — открытие и закрытие | `js/ui/popover.js` | `shell.css` `.control-popover*`, `.glass` |
 | иконка | `icon(name, class)` — только из `icons.js`, линией в размере `--icon-size` (`16`), крупные — `--icon-size-lg` (`22`), мелкие — `--icon-size-sm` (`12`); символы шрифта вместо иконок (стрелки, звёзды) не используются | `js/ui/icons.js` | — |
 
