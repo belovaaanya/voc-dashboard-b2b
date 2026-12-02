@@ -81,9 +81,11 @@ const RULES = {
 
 const UNAVAILABLE = {
   [NO_PLAN]: () => ({ title: 'План канала не загружен', detail: 'Правило сравнивает VOC с планом. Загрузите лист plan.' }),
-  [SPARSE_SLICES]: (history, rules) => ({
-    title: 'Мало оценок в разрезах',
-    detail: `Ни у одного нет окна в ${counted(rules.declineWeeks, WEEKS)} с достаточным числом оценок. Уменьшите окно или выберите разрез крупнее.`,
+  [SPARSE_SLICES]: (history, rules, rule) => ({
+    title: 'Мало оценок',
+    detail: rule === DECLINE_RULE
+      ? `Нет окна в ${counted(rules.declineWeeks, WEEKS)} с достаточным числом оценок. Уменьшите окно или выберите разрез крупнее.`
+      : 'Ни в один день правило не с чем сравнить. Выберите разрез крупнее или загрузите данные за больший срок.',
   }),
   [SHORT_HISTORY]: (history, rules) => ({
     title: 'Мало истории',
@@ -116,7 +118,7 @@ export function renderIncidentRules(block, context) {
       segmented({ label: 'Шаг', options: STEP_OPTIONS, selected: rules.step, onSelect: (step) => choose({ step }) }),
     ],
     actions: rulesToText({ ...rules, cut: undefined, step: undefined })
-      ? [{ id: 'rules-reset', label: 'Вернуть пороги по умолчанию', icon: 'reset', onClick: () => setState({ ...context.state, rules: { cut: rules.cut, step: rules.step } }) }]
+      ? [{ id: 'rules-reset', label: 'Вернуть пороги по умолчанию', icon: 'reset', onClick: () => setState({ ...context.state, rules: { cut: normalizeRules(context.state.rules).cut, step: rules.step } }) }]
       : [],
   });
   block.setContent(element('p', 'incident-rules__caption', bindShortWords(
@@ -137,7 +139,7 @@ function barsNode(buckets, step) {
   list.setAttribute('role', 'list');
   list.setAttribute('aria-label', 'Инциденты по периодам');
   buckets.forEach((bucket, index) => {
-    const value = bucket.checked ? counted(bucket.count, INCIDENTS) : 'истории ещё не хватает';
+    const value = bucket.checked ? counted(bucket.count, INCIDENTS) : 'правило не с чем сравнить';
     const item = element('li', `incident-bars__item${bucket.count ? '' : ' incident-bars__item--zero'}`);
     item.title = `${bucketName(bucket, step)}: ${value}`;
     const count = element('span', 'incident-bars__count', bucket.checked ? formatCount(bucket.count) : '–');
@@ -161,13 +163,15 @@ function memberRow({ cut, members }, label) {
   for (const { key, voc, ratings: count } of members.slice(0, SHOWN_MEMBERS)) {
     const value = element('span', 'incident-item__member', label(cut, key));
     value.title = `VOC ${formatVoc(voc)}, ${formatRatings(count)}`;
-    value.append(element('span', 'incident-item__voc', ` ${formatVoc(voc)}`));
+    value.append(element('span', 'incident-item__voc', ` ${formatVoc(voc)}`), element('span', 'visually-hidden', `, ${formatRatings(count)}`));
     values.append(value);
   }
   const rest = members.slice(SHOWN_MEMBERS);
   if (rest.length) {
     const more = element('span', 'incident-item__rest', `и ещё ${formatCount(rest.length)}`);
-    more.title = rest.map(({ key, voc }) => `${label(cut, key)} ${formatVoc(voc)}`).join('\n');
+    const names = rest.map(({ key, voc }) => `${label(cut, key)} ${formatVoc(voc)}`);
+    more.title = names.join('\n');
+    more.append(element('span', 'visually-hidden', `: ${names.join(', ')}`));
     values.append(more);
   }
   row.append(element('dt', 'incident-item__caption', MEMBER_CAPTIONS[cut]), values);
@@ -180,7 +184,7 @@ function incidentNode(event, rule, { history, label }) {
   const head = element('p', 'incident-item__head');
   head.append(element('span', 'incident-item__dates', `${formatDayRange(event.from, event.to)} · ${daysCaption(rule, event)}`));
   if (history.cut !== CHANNEL_CUT) head.append(element('span', 'incident-item__slice', label(history.cut, event.key)));
-  const level = { [DROP_RULE]: 'ниже своего среднего', [DECLINE_RULE]: 'ниже начала окна' }[rule] ?? 'ниже плана';
+  const level = { [DROP_RULE]: 'ниже своего среднего', [DECLINE_RULE]: 'ниже начала спуска' }[rule] ?? 'ниже плана';
   const detail = element('p', 'incident-item__detail', `VOC ${formatVoc(event.voc)}, на ${formatVoc(event.gap)} ${level} · ${formatRatings(event.ratings)} · сработало ${formatDate(event.firedAt)}`);
   const members = element('dl', 'incident-item__list');
   members.append(...incidentMembers(event, history).map((group) => memberRow(group, label)).filter(Boolean));
@@ -188,11 +192,9 @@ function incidentNode(event, rule, { history, label }) {
   return item;
 }
 
-function totalNode({ events, slices }, cut) {
-  const total = element('p', 'incident-rule__total');
+function fillTotal(total, { events, slices }, cut) {
   const where = SLICE_FORMS[cut] && events.length ? `в ${counted(slices, SLICE_FORMS[cut])}` : 'за всю выгрузку';
-  total.append(element('span', 'incident-rule__count', formatCount(events.length)), element('span', 'incident-rule__unit', `${plural(events.length, INCIDENTS)} ${where}`));
-  return total;
+  total.replaceChildren(element('span', 'incident-rule__count', formatCount(events.length)), element('span', 'incident-rule__unit', `${plural(events.length, INCIDENTS)} ${where}`));
 }
 
 function createRuleView(rule) {
@@ -200,8 +202,12 @@ function createRuleView(rule) {
   const node = element('div', 'incident-rule');
   const controls = element('div', 'incident-rule__controls');
   const result = element('div', 'incident-rule__result');
+  const bars = element('div');
   const list = element('div', 'incident-rule__incidents');
-  const view = { node, context: null, shown: LIST_PAGE };
+  /* Один узел на все пересчёты: новое число при движении ползунка озвучивается */
+  const total = element('p', 'incident-rule__total');
+  total.setAttribute('role', 'status');
+  const view = { node, context: null, shown: LIST_PAGE, scope: null };
 
   const drawList = (outcome, history) => {
     list.hidden = outcome.events.length === 0;
@@ -210,18 +216,19 @@ function createRuleView(rule) {
     items.setAttribute('role', 'list');
     items.setAttribute('aria-label', `Инциденты: ${RULES[rule].title}`);
     items.append(...outcome.events.slice(0, view.shown).map((event) => incidentNode(event, rule, { history, label })));
-    const total = outcome.events.length;
-    const page = (shown, focusAt) => {
-      view.shown = shown;
+    const count = outcome.events.length;
+    const shown = Math.min(view.shown, count);
+    const page = (next, focusAt) => {
+      view.shown = next;
       drawList(outcome, history);
       return list.querySelectorAll('.incident-item')[focusAt];
     };
     const buttons = pagingButtons({
-      shown: view.shown, total, page: LIST_PAGE, moreLabel: `Показать ещё инциденты: ${RULES[rule].title}`, collapseLabel: `Скрыть инциденты: ${RULES[rule].title}`,
-      onMore: () => page(view.shown + LIST_PAGE, view.shown), onCollapse: () => page(LIST_PAGE, 0),
+      shown, total: count, page: LIST_PAGE, moreLabel: `Показать ещё инциденты: ${RULES[rule].title}`, collapseLabel: `Скрыть инциденты: ${RULES[rule].title}`,
+      onMore: () => page(shown + LIST_PAGE, shown), onCollapse: () => page(LIST_PAGE, 0),
     });
     const footer = element('div', 'incident-rule__paging');
-    footer.append(element('span', 'incident-rules__caption', `Показано ${formatCount(Math.min(view.shown, total))} из ${formatCount(total)}`), ...buttons);
+    footer.append(element('span', 'incident-rules__caption', `Показано ${formatCount(shown)} из ${formatCount(count)}`), ...buttons);
     list.replaceChildren(items, footer);
   };
 
@@ -231,18 +238,22 @@ function createRuleView(rule) {
     const outcome = evaluateRule(rule, rules, history);
     drawList(outcome, history);
     if (outcome.unavailable) {
-      result.replaceChildren(statusPanel('incident-rule__none', UNAVAILABLE[outcome.unavailable](history, rules)));
+      result.replaceChildren(statusPanel('incident-rule__none', UNAVAILABLE[outcome.unavailable](history, rules, rule)));
       return;
     }
-    result.replaceChildren(totalNode(outcome, rules.cut), barsNode(outcome.buckets, rules.step));
+    fillTotal(total, outcome, rules.cut);
+    if (!result.contains(total)) result.replaceChildren(total, bars);
+    bars.replaceChildren(barsNode(outcome.buckets, rules.step));
   };
 
-  const withParam = (key, value) => ({ ...shownRules(view.context), [key]: value });
+  /* В ссылку — выбранный разрез, даже если на этом канале его нет: на другом канале он вернётся */
+  const withParam = (key, value) => ({ ...normalizeRules(view.context.state.rules), [key]: value });
+  const shownWith = (key, value) => ({ ...shownRules(view.context), [key]: value });
   const sliders = Object.entries(params).map(([key, options]) => {
     const { min, max, step, initial } = RULE_PARAMS[key];
     const control = slider({
       ...options, min, max, step, value: initial,
-      onInput: (value) => draw(withParam(key, value)),
+      onInput: (value) => draw(shownWith(key, value)),
       onChange: (value) => view.context.setState({ ...view.context.state, rules: withParam(key, value) }),
     });
     controls.append(control.field);
@@ -253,6 +264,9 @@ function createRuleView(rule) {
   view.update = (context) => {
     view.context = context;
     const rules = shownRules(context);
+    /* Другой канал или разрез — другой список: раскрытые порции к нему не относятся */
+    const scope = `${context.state.channel}|${rules.cut}`;
+    if (view.scope !== scope) Object.assign(view, { scope, shown: LIST_PAGE });
     for (const { key, control } of sliders) control.setValue(rules[key]);
     draw(rules);
   };

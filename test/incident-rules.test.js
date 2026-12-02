@@ -159,6 +159,92 @@ test('IR-10b состав инцидента: кто тянул вниз в ег
   assert.deepEqual(incidentMembers(own, byTrigger).map(({ cut }) => cut), ['segment', 'os', 'version']);
 });
 
+/* Каждая неделя — 5 будней по `size` оценок; `lowOf(неделя)` — доля единиц в процентах */
+const weeklyRows = (count, lowOf, { size = 40, from = '2026-01-12', ...overrides } = {}) => Array.from({ length: count * 5 }, (_, index) => {
+  const week = Math.floor(index / 5);
+  const low = Math.round((size * lowOf(week)) / 100);
+  return Array.from({ length: size }, (_item, at) => rating({ appeal_date: shiftDay(from, week * 7 + (index % 5)), channel: CHANNEL, mark: at < low ? 1 : 5, ...overrides }));
+}).flat();
+
+test('IR-13 затяжное снижение целиком: отрыв и оценки — за показанные даты, срабатывает на первой тревоге', () => {
+  const rows = weeklyRows(40, (week) => 2.5 + (week * 20) / 39);
+  const history = historyOf(rows);
+  assert.equal(history.weeks.length, 40, 'воскресенье без оценок последнюю неделю не отнимает');
+  const [event, ...others] = eventsOf(DECLINE_RULE, {}, history);
+  assert.equal(others.length, 0);
+  assert.deepEqual([event.from, event.to, event.firedAt], ['2026-01-12', history.to, shiftDay('2026-01-12', 25 * 7 + 6)]);
+  assert.equal(event.length, 40);
+  assert.equal(event.ratings, rows.length);
+  assert.ok(Math.abs(event.gap - 0.8) < 0.06, `весь спуск 0,8, а не последнее окно: ${event.gap}`);
+  assert.ok(Math.abs(event.voc - 4.1) < 0.06);
+  assert.deepEqual([event.days[0], event.days.length], [shiftDay('2026-01-12', 36 * 7), 28], 'состав — по последним 4 неделям');
+  const { events, buckets } = evaluateRule(DECLINE_RULE, { step: 'week' }, history);
+  assert.equal(buckets.reduce((total, { count }) => total + count, 0), events.length);
+});
+
+test('IR-14 оборванные крайние недели в тренд не входят', () => {
+  const rows = weeklyRows(5, () => 5);
+  const cut = rows.filter(({ appeal_date: date }) => date >= '2026-01-14' && date <= '2026-02-12');
+  assert.deepEqual(historyOf(cut).weeks.map(({ from }) => from), ['2026-01-19', '2026-01-26', '2026-02-02']);
+});
+
+test('IR-15 вероятность затяжного снижения: на шуме без тренда — около заявленного 1 %, поправка на разрезы строже', () => {
+  let state = 5;
+  const random = () => { state = (state * 48271) % 2147483647; return state / 2147483647; };
+  const gauss = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
+  const series = (slope = 0) => Array.from({ length: 13 }, (_, index) => ({ n: 500, mean: 4.8 - slope * index + 0.06 * gauss() }));
+  const rate = Array.from({ length: 4000 }, () => declineOf(series()).p <= 0.01).filter(Boolean).length / 4000;
+  assert.ok(rate > 0.003 && rate < 0.013, `ложных ${rate}`);
+  const alone = Array.from({ length: 200 }, () => series(0.012)).filter((item) => { const { p, lower } = declineOf(item); return lower && p < 0.01 && p > 0.002; });
+  assert.ok(alone.length > 5, 'positive control: есть пограничные ряды');
+  const calm = Array.from({ length: 19 }, (_, at) => Array.from({ length: 13 }, (_item, index) => ({ n: 500, mean: 4.8 + 0.002 * index + 0.01 * ((index + at) % 2) })));
+  const fires = (list) => declineVerdictsAcross(list, { weeks: 13, minDecline: 0.01 })[0].at(-1).declining;
+  assert.ok(alone.every((item) => fires([item]) && !fires([item, ...calm])), 'один из 20 разрезов с p около 1 % — не событие');
+});
+
+test('IR-16 «–» там, где правилу не с чем сравнить: нет плана за месяц, нет окна у снижения', () => {
+  const rows = Array.from({ length: 90 }, (_, index) => dayRows(shiftDay('2026-04-01', index), 2, { size: 40 })).flat();
+  const late = { ...reference, plan: [{ ...reference.plan[0], period_from: '2026-06-01' }] };
+  assert.deepEqual(evaluateRule(PLAN_RULE, {}, historyOf(rows, 'channel', late)).buckets.map(({ checked }) => checked), [false, false, true]);
+  assert.deepEqual(evaluateRule(PLAN_RULE, {}, historyOf(rows)).buckets.map(({ checked }) => checked), [true, true, true]);
+  assert.equal(evaluateRule(PLAN_RULE, { planRatings: 100 }, historyOf(rows)).unavailable, SPARSE_SLICES, 'дней со 100 оценками нет');
+  const thin = Array.from({ length: 60 }, (_, index) => dayRows(shiftDay('2026-04-01', index), 0, { size: 1 })).flat();
+  assert.equal(evaluateRule(DROP_RULE, {}, historyOf(thin)).unavailable, SPARSE_SLICES);
+  assert.equal(evaluateRule(DROP_RULE, {}, historyOf(rows)).unavailable, null);
+});
+
+test('IR-17 снижение к своему уровню: день без оценок серию не рвёт, отрыв положительный', () => {
+  const steady = Array.from({ length: 21 }, (_, index) => 2 + (index % 2));
+  const [event, ...others] = eventsOf(DROP_RULE, {}, historyOf(days([...steady, 25, null, 25])));
+  assert.equal(others.length, 0);
+  assert.deepEqual([event.from, event.to, event.length], ['2026-06-22', '2026-06-24', 2]);
+  assert.ok(event.gap > 0.5 && event.gap < 1);
+});
+
+test('IR-18 состав: только оценки своего разреза, от 5 оценок, без «Не дозвонились» и заглушек сегмента', () => {
+  const date = '2026-06-01';
+  const many = (count, overrides) => Array.from({ length: count }, () => rating({ appeal_date: date, channel: CHANNEL, ...overrides }));
+  const rows = [
+    ...many(30, { segment: 'ММБ', operations: ['А'], mark: 3 }), ...many(5, { segment: 'ММБ', operations: ['Б'], mark: 1 }), ...many(4, { segment: 'ММБ', operations: ['В'], mark: 1 }),
+    ...many(6, { segment: 'ММБ', operations: ['Не дозвонились'], mark: 1 }), ...many(40, { segment: 'Без сегмента', operations: ['Г'], mark: 1 }), ...many(40, { segment: 'NA', operations: ['Г'], mark: 1 }),
+  ];
+  const listOf = (cut, other) => {
+    const history = historyOf(rows, cut);
+    return incidentMembers(eventsOf(PLAN_RULE, {}, history)[0], history).find((group) => group.cut === other).members.map(({ key }) => key);
+  };
+  assert.deepEqual(listOf('segment', 'trigger'), ['А', 'Б'], '«Г» — оценки другого сегмента');
+  assert.deepEqual(listOf('channel', 'segment'), ['ММБ']);
+});
+
+test('IR-19 повтор кода оценки считается один раз, другой справочник пересчитывает историю', () => {
+  const rows = days([8]);
+  const doubled = [...rows, ...rows.map((row) => ({ ...row }))];
+  assert.equal(historyOf(doubled).series[0].days[0].n, 100);
+  const other = { ...reference, plan: [{ ...reference.plan[0], min: 4.5 }] };
+  assert.equal(eventsOf(PLAN_RULE, {}, historyOf(rows)).length, 1);
+  assert.equal(eventsOf(PLAN_RULE, {}, historyOf(rows, 'channel', other)).length, 0);
+});
+
 test('IR-11 ссылка несёт только отличия, чужие значения прижимаются к границам и шагу', () => {
   assert.equal(rulesToText(normalizeRules()), '');
   assert.deepEqual(rulesFromText(''), null);
@@ -196,4 +282,60 @@ test('IR-12 карточка: перетаскивание пересчитыв�
   render(block, { ...context, state: written[0] });
   assert.equal(body.querySelectorAll('.slider__input')[0], input, 'фокус и перетаскивание не теряются');
   assert.equal(count(), '0');
+});
+
+/* Карточка правила на подменном DOM: `at(state)` — отрисовка в этом состоянии, `written` — что ушло в URL */
+async function cardOf(rule, channelRows, channel = CHANNEL) {
+  const document = installFakeDocument();
+  const { incidentRule } = await import('../site/js/blocks/incident-rules.js');
+  const body = document.createElement('div');
+  const block = { element: body, setTitle() {}, setHead() {}, setState() {}, setContent(node) { body.replaceChildren(node); } };
+  const written = [];
+  const render = incidentRule(rule);
+  const at = (rules, override = {}) => render(block, { channelRows, reference, state: { channel, rules }, label: (_, key) => key, setState: (next) => written.push(next), ...override });
+  return { body, at, written, items: () => body.querySelectorAll('.incident-item').length, buttons: () => body.querySelectorAll('.paging-button').map(({ textContent }) => textContent) };
+}
+
+test('IR-20 «назад» возвращает ползунок, разрез чужого канала из ссылки не стирается', async () => {
+  const { body, at, written } = await cardOf(PLAN_RULE, days([3, 8, 8, 3, 8]));
+  const [input] = [at({ planGap: 0.2 }), ...body.querySelectorAll('.slider__input')].slice(1);
+  assert.equal(Number(input.value), 0.2);
+  at({});
+  assert.equal(Number(input.value), 0.05);
+  at({ cut: 'version' });
+  assert.equal(body.querySelector('.incident-rule__count').textContent, '2', 'версий в выгрузке нет — канал целиком');
+  input.value = '0.1';
+  input.dispatch('change');
+  assert.deepEqual([written[0].rules.cut, written[0].rules.planGap], ['version', 0.1]);
+});
+
+test('IR-21 порции: ещё 5, обратно к 5; коротким списком и другим разрезом раскрытие снимается', async () => {
+  const rows = Array.from({ length: 60 }, (_, index) => dayRows(shiftDay('2026-03-02', index), index % 3 ? 2 : index < 6 ? 20 : 8)).flat();
+  const { body, at, items, buttons } = await cardOf(PLAN_RULE, rows);
+  at({});
+  assert.equal(items(), 5);
+  body.querySelector('.paging-button').dispatch('click', { detail: 1 });
+  assert.equal(items(), 10);
+  assert.ok(buttons().includes('Скрыть'));
+  at({ planGap: 0.5 });
+  assert.ok(items() > 0 && items() < 5, 'positive control: инцидентов меньше порции');
+  assert.deepEqual(buttons(), []);
+  at({});
+  assert.equal(items(), 10, 'ползунок раскрытие не снимает');
+  at({ cut: 'trigger' });
+  assert.equal(items(), 5);
+});
+
+test('IR-22 «Вернуть пороги» оставляет разрез и шаг ссылки', async () => {
+  installFakeDocument();
+  const { renderIncidentRules } = await import('../site/js/blocks/incident-rules.js');
+  let head = null;
+  const written = [];
+  const block = { setTitle() {}, setHead: (slots) => { head = slots; }, setState() {}, setContent() {} };
+  const show = (rules) => renderIncidentRules(block, { channelRows: days([8]), reference, state: { channel: CHANNEL, rules }, label: (_, key) => key, setState: (next) => written.push(next) });
+  show({ cut: 'version', step: 'week' });
+  assert.deepEqual(head.actions, [], 'пороги не тронуты — возвращать нечего');
+  show({ cut: 'version', step: 'week', planGap: 0.2 });
+  head.actions[0].onClick();
+  assert.deepEqual(written[0].rules, { cut: 'version', step: 'week' });
 });

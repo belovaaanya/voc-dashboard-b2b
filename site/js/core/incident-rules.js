@@ -8,11 +8,11 @@ import { ignoredCauseKey } from './analytical-causes.js';
 import { BELOW, MIN_EVENT_RATINGS, isWorkdayNotHoliday, markSample, workingDays } from './anomalies.js';
 import { INCIDENT_MIN_DAYS, INCIDENT_MIN_DAY_RATINGS, INCIDENT_MIN_RATINGS, INCIDENT_PLAN_GAP, PLAN_DROP_GAP, PLAN_DROP_MIN_RATINGS, topTriggers } from './calendar-analysis.js';
 import { UNLABELLED, breakdown } from './breakdown.js';
-import { dropVerdictsAcross } from './critical-drop.js';
+import { dropVerdictsAcross, hasDropWindow } from './critical-drop.js';
 import { earliestDate, latestDate, shiftDay, weekdayOf } from './dates.js';
-import { metricSegments, osName } from './dimensions.js';
+import { NOT_SEGMENTS, metricSegments, osName } from './dimensions.js';
 import { createLabels } from './labels.js';
-import { declineRuns, declineVerdictsAcross, hasDeclineWindow } from './long-decline.js';
+import { declineRuns, declineVerdictsAcross, hasDeclineWindow, trendEnds } from './long-decline.js';
 import { planFor } from './plan.js';
 import { recentSources } from './recent.js';
 import { roundDelta } from './round.js';
@@ -81,7 +81,7 @@ export function rulesFromText(text) {
 
 const projections = {
   [CHANNEL_CUT]: (row) => [row.channel],
-  [SEGMENT_CUT]: (row) => [row.segment],
+  [SEGMENT_CUT]: (row) => [NOT_SEGMENTS.has(row.segment) ? null : row.segment],
   [TRIGGER_CUT]: (row) => row.operations ?? [],
   [OS_CUT]: (row) => [osName(versionOs(row))],
   /* Версия приложения внутри ОС: «Android 5.12» — версии самой операционной системы в выгрузке нет */
@@ -120,15 +120,19 @@ function mergeSamples(samples) {
 
 const mondayOf = (date) => shiftDay(date, -((weekdayOf(date) + 6) % 7));
 
-/* Недели пн–вс целиком внутри выгрузки: неполная крайняя неделя исказила бы конец тренда */
+/* Недели с полными буднями: оборванная крайняя неделя исказила бы конец тренда, а воскресенье без оценок — нет */
 function wholeWeeks(from, to) {
   const weeks = [];
   let start = mondayOf(from) === from ? from : shiftDay(mondayOf(from), 7);
-  for (; shiftDay(start, 6) <= to; start = shiftDay(start, 7)) weeks.push({ from: start, to: shiftDay(start, 6) });
+  for (; shiftDay(start, 4) <= to; start = shiftDay(start, 7)) {
+    const sunday = shiftDay(start, 6);
+    weeks.push({ from: start, to: sunday < to ? sunday : to });
+  }
   return weeks;
 }
 
-const histories = recentSources(CUTS.length * 2);
+const CHANNELS_KEPT = 2;
+const histories = recentSources(CHANNELS_KEPT);
 
 /** Оценки разрезов по дням и неделям: считаются один раз на канал и разрез, ползунки меняют только правила. */
 export function ruleHistory({ channelRows, reference, channel, cut }) {
@@ -234,12 +238,13 @@ const DECLINE_TAIL_WEEKS = 4;
 function declineEvents({ series, weeks }, { gap, span }) {
   const verdicts = declineVerdictsAcross(series.map((item) => item.weeks), { weeks: span, minDecline: gap });
   return series.flatMap(({ key, weeks: samples }, at) => declineRuns(verdicts[at]).map(({ first, last }) => {
-    const covered = samples.slice(first + 1 - span, last + 1).filter(Boolean);
-    const { decline, start, end } = verdicts[at][last];
+    /* Отрыв — за весь показанный спуск: последнее окно начинается, когда VOC уже просел, и занизило бы его */
+    const covered = samples.slice(first + 1 - span, last + 1);
+    const { start, end } = trendEnds(covered);
     return {
       key, from: weeks[first + 1 - span].from, to: weeks[last].to, firedAt: weeks[first].to, length: last - first + span,
-      ratings: covered.reduce((total, { n }) => total + n, 0), voc: end, startVoc: start, gap: decline,
-      days: Array.from({ length: 7 * DECLINE_TAIL_WEEKS }, (_, index) => shiftDay(weeks[last].to, index + 1 - 7 * DECLINE_TAIL_WEEKS)),
+      ratings: covered.reduce((total, week) => total + (week?.n ?? 0), 0), voc: end, gap: start - end,
+      days: Array.from({ length: 7 * DECLINE_TAIL_WEEKS }, (_, index) => shiftDay(weeks[last].from, index - 7 * (DECLINE_TAIL_WEEKS - 1))),
     };
   }));
 }
@@ -247,14 +252,32 @@ function declineEvents({ series, weeks }, { gap, span }) {
 /* Почему правило не считается: «0 инцидентов» и «посчитать нельзя» — разные ответы */
 export const NO_PLAN = 'no-plan';
 export const SHORT_HISTORY = 'short-history';
-/* Истории хватает, но ни у одного разреза нет окна с достаточным объёмом: версии живут меньше полугода */
+/* Истории хватает, но объёма для правила нет ни у одного разреза: версии живут меньше полугода */
 export const SPARSE_SLICES = 'sparse-slices';
 
-function unavailableReason(rule, rules, history) {
-  if (rule === PLAN_RULE || rule === SERIES_RULE) return history.plans.some(Boolean) ? null : NO_PLAN;
-  if (rule !== DECLINE_RULE) return null;
-  if (history.weeks.length < rules.declineWeeks) return SHORT_HISTORY;
-  return history.series.some(({ weeks }) => hasDeclineWindow(weeks, rules.declineWeeks)) ? null : SPARSE_SLICES;
+/* Дни, в которые правило могло сработать хотя бы у одного разреза: в остальных «0 инцидентов» было бы неправдой */
+const planDates = ({ days, plans, series }, ratings) => days.filter((_, index) => plans[index] && series.some((item) => item.days[index]?.n >= ratings));
+const declineDates = ({ weeks, series }, span) => weeks.filter((_, index) => series.some((item) => hasDeclineWindow(item.weeks, index, span))).map(({ to }) => to);
+/* Окно «Снижения» от ползунков не зависит */
+const dropDatesOf = new WeakMap();
+function dropDates(history) {
+  if (!dropDatesOf.has(history)) {
+    dropDatesOf.set(history, history.days.filter((_, index) => history.series.some((item) => hasDropWindow(item.days, index))));
+  }
+  return dropDatesOf.get(history);
+}
+
+const testedDates = {
+  [PLAN_RULE]: (history, rules) => planDates(history, rules.planRatings),
+  [SERIES_RULE]: (history, rules) => planDates(history, rules.seriesRatings),
+  [DROP_RULE]: dropDates,
+  [DECLINE_RULE]: (history, rules) => declineDates(history, rules.declineWeeks),
+};
+
+function unavailableReason(rule, rules, history, tested) {
+  if (tested.length) return null;
+  if ((rule === PLAN_RULE || rule === SERIES_RULE) && !history.plans.some(Boolean)) return NO_PLAN;
+  return rule === DECLINE_RULE && history.weeks.length < rules.declineWeeks ? SHORT_HISTORY : SPARSE_SLICES;
 }
 
 const detectors = {
@@ -264,24 +287,19 @@ const detectors = {
   [DECLINE_RULE]: (history, rules) => declineEvents(history, { gap: rules.declineGap, span: rules.declineWeeks }),
 };
 
-/* Первый период, в котором правило вообще могло сработать: пустой столбец до него — «нет истории», а не «спокойно» */
-function checkedFrom(rule, rules, { from, weeks }) {
-  return rule === DECLINE_RULE ? weeks[rules.declineWeeks - 1].to : from;
-}
-
 /**
  * Инциденты правила и их число по периодам. Инцидент попадает в один период — тот, в котором правило сработало.
  * `unavailable` — причина, по которой правило на этих данных не считается; тогда инцидентов нет и столбцов тоже.
  */
 export function evaluateRule(rule, rawRules, history) {
   const rules = normalizeRules(rawRules);
-  const unavailable = unavailableReason(rule, rules, history);
+  const tested = testedDates[rule](history, rules);
+  const unavailable = unavailableReason(rule, rules, history, tested);
   if (unavailable) return { unavailable, events: [], buckets: [], slices: 0 };
   const events = detectors[rule](history, rules)
     .sort((left, right) => right.firedAt.localeCompare(left.firedAt) || right.gap - left.gap || String(left.key).localeCompare(String(right.key), 'ru'));
-  const start = checkedFrom(rule, rules, history);
   const buckets = buildTimeSeries([], { from: history.from, to: history.to }, rules.step).map(({ from, to }) => ({
-    from, to, checked: to >= start, count: events.filter(({ firedAt }) => firedAt >= from && firedAt <= to).length,
+    from, to, checked: tested.some((date) => date >= from && date <= to), count: events.filter(({ firedAt }) => firedAt >= from && firedAt <= to).length,
   }));
   return { unavailable: null, events, buckets, slices: new Set(events.map(({ key }) => key)).size };
 }

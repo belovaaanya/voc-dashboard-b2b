@@ -20,3 +20,9 @@ export function normalTail(z) {
   const erfc = poly * Math.exp(-x * x);
   return z >= 0 ? erfc / 2 : 1 - erfc / 2;
 }
+
+/** P(T ≥ t) Стьюдента через нормальный хвост (приближение Уоллеса): при десятке степеней свободы нормальный хвост занижает p. */
+export function studentTail(t, freedom) {
+  const z = ((8 * freedom + 1) / (8 * freedom + 3)) * Math.sqrt(freedom * Math.log1p((t * t) / freedom));
+  return normalTail(t < 0 ? -z : z);
+}

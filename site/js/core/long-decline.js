@@ -3,7 +3,7 @@
  * неделям. Почему такое правило и как оно проверено — `docs/blocks-incident-rules.md`.
  */
 
-import { benjaminiHochberg, normalTail } from './significance.js';
+import { benjaminiHochberg, studentTail } from './significance.js';
 
 export const DECLINE_ALPHA = 0.01;
 /** Неделя с меньшим числом оценок не участвует: её VOC — разброс. */
@@ -42,20 +42,23 @@ function withoutSpikes(points) {
   return points.map(({ x }, index) => ({ x, y: at(x) + Math.max(-limit, Math.min(limit, residuals[index])) }));
 }
 
-/* Соседние недели похожи: без поправки на это ошибка наклона занижена */
+/*
+  Соседние недели похожи: без поправки на это ошибка наклона занижена. На остатках линии короткого ряда сама оценка
+  похожести занижена примерно на (2 + 4r) / n — прибавляем
+*/
 function autocorrelation(residuals) {
   const total = sum(residuals.map((value) => value ** 2));
   if (total < EPSILON) return 0;
-  const lagged = sum(residuals.slice(1).map((value, index) => value * residuals[index]));
-  return Math.min(MAX_AUTOCORRELATION, Math.max(0, lagged / total));
+  const measured = sum(residuals.slice(1).map((value, index) => value * residuals[index])) / total;
+  return Math.min(MAX_AUTOCORRELATION, Math.max(0, measured + (2 + 4 * measured) / residuals.length));
 }
 
 const weekPoint = (week, x) => (week && week.n >= DECLINE_MIN_WEEK_RATINGS ? [{ x, y: week.mean }] : []);
 const enoughWeeks = (points, length) => points.length >= Math.max(2 * EDGE_WEEKS, length * DECLINE_MIN_COVERAGE);
 
-/** Есть ли у ряда хоть одно окно с достаточным объёмом: без него «0 снижений» означало бы «не проверяли». */
-export function hasDeclineWindow(series, weeks) {
-  return series.some((_, index) => index + 1 >= weeks && enoughWeeks(series.slice(index + 1 - weeks, index + 1).flatMap(weekPoint), weeks));
+/** Есть ли у ряда окно с достаточным объёмом, которое кончается неделей `index`: без него «0 снижений» означало бы «не проверяли». */
+export function hasDeclineWindow(series, index, weeks) {
+  return index + 1 >= weeks && enoughWeeks(series.slice(index + 1 - weeks, index + 1).flatMap(weekPoint), weeks);
 }
 
 /** Тренд окна: `decline` — на сколько баллов линия опустилась от первой недели к последней, `p` — случайность спуска. */
@@ -68,9 +71,15 @@ export function declineOf(span) {
   const variance = sum(line.residuals.map((value) => value ** 2)) / (points.length - 2);
   const correlation = autocorrelation(line.residuals);
   const error = Math.sqrt((variance / line.spreadX) * ((1 + correlation) / (1 - correlation)));
-  const p = error < EPSILON ? (decline > EPSILON ? 0 : 1) : normalTail(-line.slope / error);
+  const p = error < EPSILON ? (decline > EPSILON ? 0 : 1) : studentTail(-line.slope / error, points.length - 2);
   const lower = median(raw.slice(-EDGE_WEEKS).map(({ y }) => y)) < median(raw.slice(0, EDGE_WEEKS).map(({ y }) => y));
-  return { decline, p, lower, start: line.at(0), end: line.at(span.length - 1) };
+  return { decline, p, lower };
+}
+
+/** Линия тренда всего спуска: значения в первую и последнюю неделю. */
+export function trendEnds(span) {
+  const line = fitLine(withoutSpikes(span.flatMap(weekPoint)));
+  return { start: line.at(0), end: line.at(span.length - 1) };
 }
 
 /**

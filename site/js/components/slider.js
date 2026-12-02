@@ -13,7 +13,8 @@ export function slider({ label, title, min, max, step, value, format, onInput, o
   input.type = 'range';
   Object.entries({ min, max, step }).forEach(([name, limit]) => input.setAttribute(name, String(limit)));
   input.setAttribute('aria-label', label);
-  if (title) field.title = title;
+  /* На самом поле — ещё и описание для screen reader: имя у него своё */
+  if (title) field.title = input.title = title;
   shown.setAttribute('aria-hidden', 'true');
   const show = (next) => {
     shown.textContent = format(next);
