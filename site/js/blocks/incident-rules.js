@@ -10,13 +10,16 @@ import { slider } from '../components/slider.js';
 import { statusPanel } from '../components/status-panel.js';
 import {
   CHANNEL_CUT, DECLINE_RULE, DROP_RULE, NO_PLAN, OS_CUT, PLAN_RULE, RULE_PARAMS, SEGMENT_CUT, SERIES_RULE, SHORT_HISTORY, SPARSE_SLICES,
-  TRIGGER_CUT, VERSION_CUT, cutsFor, evaluateRule, incidentMembers, normalizeRules, ruleHistory, rulesToText,
+  TRIGGER_CUT, VERSION_CUT, countIncidents, cutsFor, evaluateRule, incidentMembers, normalizeRules, paramRange, profileValues, ruleHistory, rulesToText,
 } from '../core/incident-rules.js';
-import { bindShortWords, formatBucket, formatCount, formatDate, formatDateRange, formatDayRange, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
+import { bindShortWords, formatBucket, formatCount, formatDate, formatDateRange, formatDayRange, formatNumber, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
 import { element } from '../ui/dom.js';
 
 const LIST_PAGE = 5;
 const SHOWN_MEMBERS = 3;
+const PROFILE_POINTS = 40;
+/* Столько миллисекунд подряд считается профиль: дольше — заметная пауза в прокрутке и перетаскивании */
+const PROFILE_SLICE_MS = 12;
 /* Столько подписей оси помещается в карточку половинной ширины */
 const AXIS_LABELS = 12;
 
@@ -122,7 +125,7 @@ export function renderIncidentRules(block, context) {
       : [],
   });
   block.setContent(element('p', 'incident-rules__caption', bindShortWords(
-    `Вся выгрузка: ${formatDateRange(history.from, history.to)}. Инцидент стоит в периоде, в котором правило сработало. План — общий план канала, в любом разрезе. Календарь событий эти пороги не меняют.`,
+    `Вся выгрузка: ${formatDateRange(history.from, history.to)}. Ползунок кончается на последнем пороге, при котором остаётся хоть один инцидент; столбики над ним — сколько инцидентов даст порог. Инцидент стоит в периоде, в котором правило сработало. План — общий план канала, в любом разрезе. Календарь событий эти пороги не меняют.`,
   )));
 }
 
@@ -192,9 +195,9 @@ function incidentNode(event, rule, { history, label }) {
   return item;
 }
 
-function fillTotal(total, { events, slices }, cut) {
+function fillTotal(total, { events, slices, perMonth }, cut) {
   const where = SLICE_FORMS[cut] && events.length ? `в ${counted(slices, SLICE_FORMS[cut])}` : 'за всю выгрузку';
-  total.replaceChildren(element('span', 'incident-rule__count', formatCount(events.length)), element('span', 'incident-rule__unit', `${plural(events.length, INCIDENTS)} ${where}`));
+  total.replaceChildren(element('span', 'incident-rule__count', formatCount(events.length)), element('span', 'incident-rule__unit', `${plural(events.length, INCIDENTS)} ${where}${events.length && perMonth !== null ? `, в среднем ${formatNumber(perMonth, 1)} в месяц` : ''}`));
 }
 
 function createRuleView(rule) {
@@ -207,7 +210,7 @@ function createRuleView(rule) {
   /* Один узел на все пересчёты: новое число при движении ползунка озвучивается */
   const total = element('p', 'incident-rule__total');
   total.setAttribute('role', 'status');
-  const view = { node, context: null, shown: LIST_PAGE, scope: null };
+  const view = { node, context: null, shown: LIST_PAGE, scope: null, job: null };
 
   const drawList = (outcome, history) => {
     list.hidden = outcome.events.length === 0;
@@ -261,14 +264,47 @@ function createRuleView(rule) {
   });
   node.append(element('p', 'incident-rules__caption', bindShortWords(hint)), controls, result, list);
 
+  /* Профили — после карточки и по частям: у «Снижения» один порог считается десятки миллисекунд */
+  const drawProfiles = (rules, history, ranges) => {
+    const job = {};
+    view.job = job;
+    const queue = sliders.flatMap(({ key }) => profileValues(key, ranges.get(key), PROFILE_POINTS).map((value) => ({ key, value })));
+    const counts = new Map(sliders.map(({ key }) => [key, []]));
+    const finish = (key) => {
+      const points = counts.get(key);
+      const top = Math.max(1, ...points.map(({ count }) => count));
+      const { format } = params[key];
+      sliders.find((item) => item.key === key).control.setProfile(points.map(({ value, count }) => ({
+        value, level: count / top, title: `${format(value)}: ${counted(count, INCIDENTS)}`,
+      })));
+    };
+    const work = () => {
+      if (view.job !== job) return;
+      const started = Date.now();
+      while (queue.length && Date.now() - started < PROFILE_SLICE_MS) {
+        const { key, value } = queue.shift();
+        counts.get(key).push({ value, count: countIncidents(rule, { ...rules, [key]: value }, history) });
+        if (queue[0]?.key !== key) finish(key);
+      }
+      if (queue.length) setTimeout(work, 0);
+    };
+    setTimeout(work, 0);
+  };
+
   view.update = (context) => {
     view.context = context;
     const rules = shownRules(context);
     /* Другой канал или разрез — другой список: раскрытые порции к нему не относятся */
     const scope = `${context.state.channel}|${rules.cut}`;
     if (view.scope !== scope) Object.assign(view, { scope, shown: LIST_PAGE });
-    for (const { key, control } of sliders) control.setValue(rules[key]);
+    const history = historyOf(context, rules.cut);
+    const ranges = new Map(sliders.map(({ key }) => [key, paramRange(key, rules, history)]));
+    for (const { key, control } of sliders) {
+      control.setRange(ranges.get(key));
+      control.setValue(rules[key]);
+    }
     draw(rules);
+    drawProfiles(rules, history, ranges);
   };
   return view;
 }

@@ -9,7 +9,7 @@ import { BELOW, MIN_EVENT_RATINGS, isWorkdayNotHoliday, markSample, workingDays 
 import { INCIDENT_MIN_DAYS, INCIDENT_MIN_DAY_RATINGS, INCIDENT_MIN_RATINGS, INCIDENT_PLAN_GAP, PLAN_DROP_GAP, PLAN_DROP_MIN_RATINGS, topTriggers } from './calendar-analysis.js';
 import { UNLABELLED, breakdown } from './breakdown.js';
 import { dropVerdictsAcross, hasDropWindow } from './critical-drop.js';
-import { earliestDate, latestDate, shiftDay, weekdayOf } from './dates.js';
+import { daysBetween, earliestDate, latestDate, shiftDay, weekdayOf } from './dates.js';
 import { NOT_SEGMENTS, metricSegments, osName } from './dimensions.js';
 import { createLabels } from './labels.js';
 import { declineRuns, declineVerdictsAcross, hasDeclineWindow, trendEnds } from './long-decline.js';
@@ -32,16 +32,19 @@ export const VERSION_CUT = 'version';
 export const CUTS = [CHANNEL_CUT, SEGMENT_CUT, TRIGGER_CUT, OS_CUT, VERSION_CUT];
 export const STEPS = ['week', 'month', 'quarter'];
 
-/* Значения по умолчанию — пороги действующих правил календаря */
+/*
+  Значения по умолчанию — пороги действующих правил календаря. `max` — предел смысла (VOC — от 1 до 5), а не ползунка:
+  ползунок кончается там, где в данных остаётся последний инцидент (`paramRange`)
+*/
 export const RULE_PARAMS = {
-  planGap: { rule: PLAN_RULE, min: 0.01, max: 0.5, step: 0.01, initial: PLAN_DROP_GAP },
-  planRatings: { rule: PLAN_RULE, min: 5, max: 300, step: 5, initial: PLAN_DROP_MIN_RATINGS },
-  seriesGap: { rule: SERIES_RULE, min: 0.01, max: 0.5, step: 0.01, initial: INCIDENT_PLAN_GAP },
-  seriesDays: { rule: SERIES_RULE, min: 2, max: 15, step: 1, initial: INCIDENT_MIN_DAYS },
-  seriesRatings: { rule: SERIES_RULE, min: 5, max: 300, step: 5, initial: INCIDENT_MIN_DAY_RATINGS },
-  dropShare: { rule: DROP_RULE, min: 0.5, max: 20, step: 0.5, initial: 2 },
-  dropDays: { rule: DROP_RULE, min: 1, max: 10, step: 1, initial: 1 },
-  declineGap: { rule: DECLINE_RULE, min: 0.01, max: 0.3, step: 0.01, initial: 0.05 },
+  planGap: { rule: PLAN_RULE, min: 0.01, max: 4, step: 0.01, initial: PLAN_DROP_GAP },
+  planRatings: { rule: PLAN_RULE, min: 5, max: 5000, step: 5, initial: PLAN_DROP_MIN_RATINGS },
+  seriesGap: { rule: SERIES_RULE, min: 0.01, max: 4, step: 0.01, initial: INCIDENT_PLAN_GAP },
+  seriesDays: { rule: SERIES_RULE, min: 2, max: 60, step: 1, initial: INCIDENT_MIN_DAYS },
+  seriesRatings: { rule: SERIES_RULE, min: 5, max: 5000, step: 5, initial: INCIDENT_MIN_DAY_RATINGS },
+  dropShare: { rule: DROP_RULE, min: 0.5, max: 80, step: 0.1, initial: 2 },
+  dropDays: { rule: DROP_RULE, min: 1, max: 60, step: 1, initial: 1 },
+  declineGap: { rule: DECLINE_RULE, min: 0.01, max: 4, step: 0.01, initial: 0.05 },
   declineWeeks: { rule: DECLINE_RULE, min: 13, max: 52, step: 13, initial: 26 },
 };
 
@@ -210,8 +213,18 @@ function planEvents({ series, days, plans }, { gap, minDays, minDayRatings }) {
   return events;
 }
 
-function dropEvents({ series, days }, { share, minDays }) {
-  const verdicts = dropVerdictsAcross(series.map((item) => item.days), { minDropOf: (mean) => (mean * share) / 100 });
+/* Вердикты от числа дней не зависят: ползунок дней пересчитывает только серии */
+const lastVerdicts = new WeakMap();
+function dropVerdictsFor(history, share) {
+  if (lastVerdicts.get(history)?.share !== share) {
+    lastVerdicts.set(history, { share, verdicts: dropVerdictsAcross(history.series.map((item) => item.days), { minDropOf: (mean) => (mean * share) / 100 }) });
+  }
+  return lastVerdicts.get(history).verdicts;
+}
+
+function dropEvents(history, { share, minDays }) {
+  const { series, days } = history;
+  const verdicts = dropVerdictsFor(history, share);
   const events = [];
   series.forEach(({ key, days: samples }, at) => {
     let run = [];
@@ -248,6 +261,8 @@ function declineEvents({ series, weeks }, { gap, span }) {
     };
   }));
 }
+
+const DAYS_IN_MONTH = 365.25 / 12;
 
 /* Почему правило не считается: «0 инцидентов» и «посчитать нельзя» — разные ответы */
 export const NO_PLAN = 'no-plan';
@@ -295,13 +310,71 @@ export function evaluateRule(rule, rawRules, history) {
   const rules = normalizeRules(rawRules);
   const tested = testedDates[rule](history, rules);
   const unavailable = unavailableReason(rule, rules, history, tested);
-  if (unavailable) return { unavailable, events: [], buckets: [], slices: 0 };
+  if (unavailable) return { unavailable, events: [], buckets: [], slices: 0, perMonth: null };
   const events = detectors[rule](history, rules)
     .sort((left, right) => right.firedAt.localeCompare(left.firedAt) || right.gap - left.gap || String(left.key).localeCompare(String(right.key), 'ru'));
   const buckets = buildTimeSeries([], { from: history.from, to: history.to }, rules.step).map(({ from, to }) => ({
     from, to, checked: tested.some((date) => date >= from && date <= to), count: events.filter(({ firedAt }) => firedAt >= from && firedAt <= to).length,
   }));
-  return { unavailable: null, events, buckets, slices: new Set(events.map(({ key }) => key)).size };
+  const months = (daysBetween(tested[0], tested.at(-1)) + 1) / DAYS_IN_MONTH;
+  return { unavailable: null, events, buckets, slices: new Set(events.map(({ key }) => key)).size, perMonth: months >= 1 ? events.length / months : null };
+}
+
+const countsOf = new WeakMap();
+const COUNTS_LIMIT = 5000;
+
+/** Сколько инцидентов даст правило: тот же расчёт, что у `evaluateRule`, без столбцов; помнится по порогам правила. */
+export function countIncidents(rule, rules, history) {
+  if (!countsOf.has(history)) countsOf.set(history, new Map());
+  const counts = countsOf.get(history);
+  const key = PARAM_KEYS.filter((name) => RULE_PARAMS[name].rule === rule).map((name) => `${name}:${rules[name]}`).join();
+  if (!counts.has(key)) {
+    if (counts.size >= COUNTS_LIMIT) counts.clear();
+    counts.set(key, detectors[rule](history, rules).length);
+  }
+  return counts.get(key);
+}
+
+const gridValue = (key, index) => roundDelta(RULE_PARAMS[key].min + index * RULE_PARAMS[key].step);
+const gridIndex = (key, value) => Math.round((value - RULE_PARAMS[key].min) / RULE_PARAMS[key].step);
+
+/* Чем строже порог, тем меньше инцидентов: последний порог, который ещё срабатывает, ищется делением пополам */
+function lastFiring(key, rules, history) {
+  const { rule, max } = RULE_PARAMS[key];
+  const fires = (index) => countIncidents(rule, { ...rules, [key]: gridValue(key, index) }, history) > 0;
+  if (!fires(0)) return null;
+  let low = 0;
+  let high = gridIndex(key, max);
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (fires(middle)) low = middle;
+    else high = middle - 1;
+  }
+  return gridValue(key, low);
+}
+
+/**
+ * Границы ползунка по данным: от наименьшего порога до последнего, при котором остаётся хоть один инцидент, если
+ * остальные пороги правила не трогать. `dataMax: null` — с ними инцидентов нет при любом значении. Выбранное значение
+ * всегда внутри границ: ползунок не меняет порог сам. Окно затяжного снижения ограничено длиной истории.
+ */
+export function paramRange(key, rawRules, history) {
+  const rules = normalizeRules(rawRules);
+  const { min, max, step, initial } = RULE_PARAMS[key];
+  if (key === 'declineWeeks') {
+    const dataMax = Math.min(max, Math.floor(history.weeks.length / step) * step);
+    return { min, max: Math.max(min, dataMax, rules[key]), dataMax: dataMax >= min ? dataMax : null };
+  }
+  const dataMax = lastFiring(key, rules, history);
+  return { min, max: Math.max(dataMax ?? initial, rules[key]), dataMax };
+}
+
+/** Пороги профиля: не больше `limit` точек сетки от края до края диапазона. */
+export function profileValues(key, { min, max }, limit) {
+  const last = gridIndex(key, max) - gridIndex(key, min);
+  const points = Math.min(limit, last + 1);
+  if (points < 2) return [min];
+  return Array.from({ length: points }, (_, index) => gridValue(key, gridIndex(key, min) + Math.round((index * last) / (points - 1))));
 }
 
 /* Меньше оценок внутри инцидента — VOC разреза там случаен */

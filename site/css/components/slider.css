@@ -25,11 +25,41 @@
   white-space: nowrap;
 }
 
+/* Профиль стоит ровно над ходом ручки: её центр не доходит до краёв дорожки на половину ручки */
+.slider__profile {
+  position: relative;
+  height: var(--space-6);
+  margin-inline: var(--space-2);
+}
+
+.slider__mark {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: calc(100% * var(--mark-at, 0));
+  width: calc(var(--space-1) / 2);
+  height: calc(100% * var(--mark-level, 0));
+  border-radius: calc(var(--radius-tag) / 2);
+  background: var(--color-text-tertiary);
+  translate: -50% 0;
+}
+
+.slider__mark--current {
+  background: var(--color-text-strong);
+}
+
+.slider__ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
+}
+
 .slider__input {
   --slider-track: linear-gradient(to right, var(--color-text-secondary) calc(100% * var(--slider-fill, 0)), var(--color-border-strong) 0);
 
   width: 100%;
-  height: var(--space-6);
+  height: var(--space-4);
   margin: 0;
   border-radius: var(--radius-control);
   background: none;

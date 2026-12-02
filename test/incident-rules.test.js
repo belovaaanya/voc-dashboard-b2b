@@ -7,7 +7,7 @@ import { detectIncidents } from '../site/js/core/calendar-analysis.js';
 import { shiftDay } from '../site/js/core/dates.js';
 import {
   DECLINE_RULE, DROP_RULE, NO_PLAN, PLAN_RULE, SERIES_RULE, SHORT_HISTORY, SPARSE_SLICES,
-  cutsFor, evaluateRule, incidentMembers, normalizeRules, ruleHistory, rulesFromText, rulesToText, snapParam,
+  RULE_PARAMS, countIncidents, cutsFor, evaluateRule, incidentMembers, normalizeRules, paramRange, profileValues, ruleHistory, rulesFromText, rulesToText, snapParam,
 } from '../site/js/core/incident-rules.js';
 import { declineOf, declineRuns, declineVerdictsAcross } from '../site/js/core/long-decline.js';
 import { readState, toSearch } from '../site/js/state/url-state.js';
@@ -245,6 +245,52 @@ test('IR-19 повтор кода оценки считается один ра�
   assert.equal(eventsOf(PLAN_RULE, {}, historyOf(rows, 'channel', other)).length, 0);
 });
 
+test('IR-23 ползунок кончается на последнем пороге с инцидентом и никогда не прячет выбранное значение', () => {
+  const history = historyOf([...days([3, 8, 8, 12, 3]), ...days([6, 6, 6, 3, 3], '2026-06-15')]);
+  for (const key of ['planGap', 'planRatings', 'seriesGap', 'seriesDays', 'seriesRatings']) {
+    const { rule, step } = RULE_PARAMS[key];
+    const { min, max, dataMax } = paramRange(key, { seriesGap: 0.02 }, history);
+    const at = (value) => eventsOf(rule, { seriesGap: 0.02, [key]: value }, history).length;
+    assert.equal(min, RULE_PARAMS[key].min);
+    assert.equal(max, dataMax);
+    assert.ok(at(max) > 0, `${key}: на правом краю инцидент есть`);
+    assert.equal(at(max + step), 0, `${key}: за краем инцидентов нет`);
+  }
+  assert.equal(paramRange('planGap', {}, history).max, 0.28, '4,80 − 4,52');
+  assert.deepEqual(paramRange('planGap', { planGap: 1 }, history), { min: 0.01, max: 1, dataMax: 0.28 });
+  assert.deepEqual(paramRange('planGap', {}, historyOf(days([0, 0]))), { min: 0.01, max: RULE_PARAMS.planGap.initial, dataMax: null });
+  assert.ok(paramRange('planRatings', { planGap: 0.28 }, history).max <= 100, 'край считается при текущих остальных порогах');
+});
+
+test('IR-24 окно затяжного снижения — не длиннее истории', () => {
+  const history = historyOf(weeklyRows(40, () => 5));
+  assert.deepEqual(paramRange('declineWeeks', {}, history), { min: 13, max: 39, dataMax: 39 });
+  assert.equal(paramRange('declineWeeks', { declineWeeks: 52 }, history).max, 52, 'окно из ссылки ползунок показывает как есть');
+  assert.deepEqual(paramRange('declineWeeks', { declineWeeks: 13 }, historyOf(weeklyRows(8, () => 5))), { min: 13, max: 13, dataMax: null });
+});
+
+test('IR-25 профиль: точки сетки от края до края, счёт тот же, что у карточки', () => {
+  assert.deepEqual(profileValues('planGap', { min: 0.01, max: 0.05 }, 40), [0.01, 0.02, 0.03, 0.04, 0.05]);
+  const sparse = profileValues('planRatings', { min: 5, max: 1035 }, 40);
+  assert.deepEqual([sparse.length, sparse[0], sparse.at(-1)], [40, 5, 1035]);
+  assert.ok(sparse.every((value) => snapParam('planRatings', value) === value));
+  assert.deepEqual(profileValues('dropDays', { min: 1, max: 1 }, 40), [1]);
+  const steady = Array.from({ length: 21 }, (_, index) => 2 + (index % 2));
+  const history = historyOf(days([...steady, 12, 12, 30]));
+  for (const rule of [PLAN_RULE, SERIES_RULE, DROP_RULE]) {
+    for (const change of [{}, { planGap: 0.3, seriesDays: 2, dropShare: 5 }, { dropDays: 2 }, {}]) {
+      assert.equal(countIncidents(rule, normalizeRules(change), history), eventsOf(rule, change, history).length);
+    }
+  }
+});
+
+test('IR-26 среднее в месяц — по проверенному сроку; короче месяца не считается', () => {
+  const rows = Array.from({ length: 122 }, (_, index) => dayRows(shiftDay('2026-03-02', index), index % 7 === 0 ? 8 : 2, { size: 50 })).flat();
+  const { events, perMonth } = evaluateRule(PLAN_RULE, {}, historyOf(rows));
+  assert.ok(Math.abs(perMonth - events.length / 4) < 0.1);
+  assert.equal(evaluateRule(PLAN_RULE, {}, historyOf(days([8, 8]))).perMonth, null);
+});
+
 test('IR-11 ссылка несёт только отличия, чужие значения прижимаются к границам и шагу', () => {
   assert.equal(rulesToText(normalizeRules()), '');
   assert.deepEqual(rulesFromText(''), null);
@@ -252,7 +298,7 @@ test('IR-11 ссылка несёт только отличия, чужие зн
   const rules = { cut: 'trigger', planGap: 0.15, declineWeeks: 52 };
   assert.equal(rulesToText(rules), 'cut:trigger,planGap:0.15,declineWeeks:52');
   assert.deepEqual(rulesFromText(rulesToText(rules)), normalizeRules(rules));
-  assert.deepEqual([snapParam('planGap', 9), snapParam('planGap', 0.154), snapParam('declineWeeks', 30), snapParam('dropDays', '')], [0.5, 0.15, 26, 1]);
+  assert.deepEqual([snapParam('planGap', 9), snapParam('planGap', 0.154), snapParam('declineWeeks', 30), snapParam('dropDays', '')], [4, 0.15, 26, 1]);
   const state = readState('?channel=АБМ&page=incidents&rules=cut:trigger,seriesDays:5');
   assert.equal(state.rules.seriesDays, 5);
   assert.equal(new URLSearchParams(toSearch(state)).get('rules'), 'cut:trigger,seriesDays:5');
@@ -338,4 +384,23 @@ test('IR-22 «Вернуть пороги» оставляет разрез и �
   show({ cut: 'version', step: 'week', planGap: 0.2 });
   head.actions[0].onClick();
   assert.deepEqual(written[0].rules, { cut: 'version', step: 'week' });
+});
+
+test('IR-27 карточка: край ползунка — по данным, профиль приходит после карточки и отмечает выбранный порог', async () => {
+  const { body, at } = await cardOf(PLAN_RULE, days([3, 8, 3, 12, 8]));
+  at({});
+  const [input] = body.querySelectorAll('.slider__input');
+  const [profile] = body.querySelectorAll('.slider__profile');
+  assert.equal(input.getAttribute('max'), '0.28');
+  assert.equal(profile.querySelectorAll('.slider__mark').length, 0);
+  await new Promise((resolve) => { setTimeout(resolve, 60); });
+  const marks = profile.querySelectorAll('.slider__mark');
+  assert.equal(marks.length, 28);
+  assert.match(marks[4].title, /^0,05: 2\u00a0инцидента$/);
+  assert.match(marks.at(-1).title, /^0,28: 1\u00a0инцидент$/);
+  const current = () => profile.querySelectorAll('.slider__mark--current').map(({ title }) => title.slice(0, 4));
+  assert.deepEqual(current(), ['0,05']);
+  input.value = '0.2';
+  input.dispatch('input');
+  assert.deepEqual(current(), ['0,20']);
 });
