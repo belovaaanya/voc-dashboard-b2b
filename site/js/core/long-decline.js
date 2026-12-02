@@ -50,10 +50,18 @@ function autocorrelation(residuals) {
   return Math.min(MAX_AUTOCORRELATION, Math.max(0, lagged / total));
 }
 
+const weekPoint = (week, x) => (week && week.n >= DECLINE_MIN_WEEK_RATINGS ? [{ x, y: week.mean }] : []);
+const enoughWeeks = (points, length) => points.length >= Math.max(2 * EDGE_WEEKS, length * DECLINE_MIN_COVERAGE);
+
+/** Есть ли у ряда хоть одно окно с достаточным объёмом: без него «0 снижений» означало бы «не проверяли». */
+export function hasDeclineWindow(series, weeks) {
+  return series.some((_, index) => index + 1 >= weeks && enoughWeeks(series.slice(index + 1 - weeks, index + 1).flatMap(weekPoint), weeks));
+}
+
 /** Тренд окна: `decline` — на сколько баллов линия опустилась от первой недели к последней, `p` — случайность спуска. */
 export function declineOf(span) {
-  const raw = span.flatMap((week, x) => (week && week.n >= DECLINE_MIN_WEEK_RATINGS ? [{ x, y: week.mean }] : []));
-  if (raw.length < Math.max(2 * EDGE_WEEKS, span.length * DECLINE_MIN_COVERAGE)) return null;
+  const raw = span.flatMap(weekPoint);
+  if (!enoughWeeks(raw, span.length)) return null;
   const points = withoutSpikes(raw);
   const line = fitLine(points);
   const decline = -line.slope * (span.length - 1);

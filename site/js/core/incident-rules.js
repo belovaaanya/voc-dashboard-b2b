@@ -3,12 +3,16 @@
  * периоде дало бы каждое. Контракт и значения по умолчанию — `docs/blocks-incident-rules.md`.
  */
 
-import { BELOW, isWorkdayNotHoliday, markSample, workingDays } from './anomalies.js';
+import { VERSION_CHANNEL, numberedVersionKey, offersVersions, versionOs, versionOsChoices } from './antidrivers.js';
+import { ignoredCauseKey } from './analytical-causes.js';
+import { BELOW, MIN_EVENT_RATINGS, isWorkdayNotHoliday, markSample, workingDays } from './anomalies.js';
 import { INCIDENT_MIN_DAYS, INCIDENT_MIN_DAY_RATINGS, INCIDENT_MIN_RATINGS, INCIDENT_PLAN_GAP, PLAN_DROP_GAP, PLAN_DROP_MIN_RATINGS, topTriggers } from './calendar-analysis.js';
+import { UNLABELLED, breakdown } from './breakdown.js';
 import { dropVerdictsAcross } from './critical-drop.js';
 import { earliestDate, latestDate, shiftDay, weekdayOf } from './dates.js';
-import { metricSegments } from './dimensions.js';
-import { declineRuns, declineVerdictsAcross } from './long-decline.js';
+import { metricSegments, osName } from './dimensions.js';
+import { createLabels } from './labels.js';
+import { declineRuns, declineVerdictsAcross, hasDeclineWindow } from './long-decline.js';
 import { planFor } from './plan.js';
 import { recentSources } from './recent.js';
 import { roundDelta } from './round.js';
@@ -23,7 +27,9 @@ export const RULE_IDS = [PLAN_RULE, SERIES_RULE, DROP_RULE, DECLINE_RULE];
 export const CHANNEL_CUT = 'channel';
 export const SEGMENT_CUT = 'segment';
 export const TRIGGER_CUT = 'trigger';
-export const CUTS = [CHANNEL_CUT, SEGMENT_CUT, TRIGGER_CUT];
+export const OS_CUT = 'os';
+export const VERSION_CUT = 'version';
+export const CUTS = [CHANNEL_CUT, SEGMENT_CUT, TRIGGER_CUT, OS_CUT, VERSION_CUT];
 export const STEPS = ['week', 'month', 'quarter'];
 
 /* Значения по умолчанию — пороги действующих правил календаря */
@@ -77,11 +83,31 @@ const projections = {
   [CHANNEL_CUT]: (row) => [row.channel],
   [SEGMENT_CUT]: (row) => [row.segment],
   [TRIGGER_CUT]: (row) => row.operations ?? [],
+  [OS_CUT]: (row) => [osName(versionOs(row))],
+  /* Версия приложения внутри ОС: «Android 5.12» — версии самой операционной системы в выгрузке нет */
+  [VERSION_CUT]: (row) => [numberedVersionKey(row)],
 };
+
+/** Разрезы, которые есть у канала: ОС и версии приложения — только у мобильного (`J-112`, `J-118`). */
+export function cutsFor(channelRows, channel) {
+  const mobile = channel === VERSION_CHANNEL;
+  return CUTS.filter((cut) => (cut === OS_CUT ? mobile && versionOsChoices(channelRows).length > 0
+    : cut !== VERSION_CUT || offersVersions(channelRows, channel)));
+}
+
+/* Версий десятки, и многие живут неделю: берутся все с достаточным объёмом, а не топ — новая плохая версия в топ не попадает */
+function versionKeys(rows) {
+  return breakdown(rows, projections[VERSION_CUT])
+    .filter(({ key, mentions }) => key !== UNLABELLED && mentions >= MIN_EVENT_RATINGS)
+    .sort((left, right) => right.mentions - left.mentions || String(left.key).localeCompare(String(right.key), 'ru'))
+    .map(({ key }) => key);
+}
 
 function keysOf(rows, reference, channel, cut) {
   if (cut === CHANNEL_CUT) return [channel];
   if (cut === SEGMENT_CUT) return metricSegments();
+  if (cut === OS_CUT) return versionOsChoices(rows).map(osName);
+  if (cut === VERSION_CUT) return versionKeys(rows);
   return topTriggers(rows, channel, reference).map(({ key }) => key);
 }
 
@@ -113,7 +139,10 @@ export function ruleHistory({ channelRows, reference, channel, cut }) {
     const project = projections[cut];
     const keys = keysOf(channelRows, reference, channel, cut);
     const marks = new Map(keys.map((key) => [key, new Map()]));
+    const rowsByDay = new Map();
     for (const row of channelRows) {
+      if (!rowsByDay.has(row.appeal_date)) rowsByDay.set(row.appeal_date, []);
+      rowsByDay.get(row.appeal_date).push(row);
       for (const key of new Set(project(row))) {
         const byDay = marks.get(key);
         if (!byDay) continue;
@@ -133,14 +162,14 @@ export function ruleHistory({ channelRows, reference, channel, cut }) {
       };
     });
     const plans = days.map((date) => planFor(reference?.plan, { channel, from: date, to: date }));
-    return { reference, from, to, cut, days, weeks, plans, series };
+    return { reference, channel, cuts: cutsFor(channelRows, channel), from, to, cut, days, weeks, plans, series, rowsByDay };
   }, (cached) => cached.reference === reference);
 }
 
 function eventOf(key, run, firedAt) {
   const ratings = run.reduce((total, { sample }) => total + sample.n, 0);
   return {
-    key, from: run[0].date, to: run.at(-1).date, firedAt, length: run.length, ratings,
+    key, from: run[0].date, to: run.at(-1).date, firedAt, length: run.length, ratings, days: run.map(({ date }) => date),
     voc: run.reduce((total, { sample }) => total + sample.mean * sample.n, 0) / ratings,
     gap: run.reduce((total, { gap, sample }) => total + gap * sample.n, 0) / ratings,
   };
@@ -199,6 +228,9 @@ function dropEvents({ series, days }, { share, minDays }) {
   return events;
 }
 
+/* Состав затяжного снижения — по его концу: за всё окно разрезы ещё не просели */
+const DECLINE_TAIL_WEEKS = 4;
+
 function declineEvents({ series, weeks }, { gap, span }) {
   const verdicts = declineVerdictsAcross(series.map((item) => item.weeks), { weeks: span, minDecline: gap });
   return series.flatMap(({ key, weeks: samples }, at) => declineRuns(verdicts[at]).map(({ first, last }) => {
@@ -207,21 +239,22 @@ function declineEvents({ series, weeks }, { gap, span }) {
     return {
       key, from: weeks[first + 1 - span].from, to: weeks[last].to, firedAt: weeks[first].to, length: last - first + span,
       ratings: covered.reduce((total, { n }) => total + n, 0), voc: end, startVoc: start, gap: decline,
+      days: Array.from({ length: 7 * DECLINE_TAIL_WEEKS }, (_, index) => shiftDay(weeks[last].to, index + 1 - 7 * DECLINE_TAIL_WEEKS)),
     };
   }));
 }
 
 /* Почему правило не считается: «0 инцидентов» и «посчитать нельзя» — разные ответы */
 export const NO_PLAN = 'no-plan';
-export const SEGMENTS_WITHOUT_PLAN = 'segments-without-plan';
 export const SHORT_HISTORY = 'short-history';
+/* Истории хватает, но ни у одного разреза нет окна с достаточным объёмом: версии живут меньше полугода */
+export const SPARSE_SLICES = 'sparse-slices';
 
 function unavailableReason(rule, rules, history) {
-  if (rule === PLAN_RULE || rule === SERIES_RULE) {
-    if (history.cut === SEGMENT_CUT) return SEGMENTS_WITHOUT_PLAN;
-    if (!history.plans.some(Boolean)) return NO_PLAN;
-  }
-  return rule === DECLINE_RULE && history.weeks.length < rules.declineWeeks ? SHORT_HISTORY : null;
+  if (rule === PLAN_RULE || rule === SERIES_RULE) return history.plans.some(Boolean) ? null : NO_PLAN;
+  if (rule !== DECLINE_RULE) return null;
+  if (history.weeks.length < rules.declineWeeks) return SHORT_HISTORY;
+  return history.series.some(({ weeks }) => hasDeclineWindow(weeks, rules.declineWeeks)) ? null : SPARSE_SLICES;
 }
 
 const detectors = {
@@ -251,4 +284,26 @@ export function evaluateRule(rule, rawRules, history) {
     from, to, checked: to >= start, count: events.filter(({ firedAt }) => firedAt >= from && firedAt <= to).length,
   }));
   return { unavailable: null, events, buckets, slices: new Set(events.map(({ key }) => key)).size };
+}
+
+/* Меньше оценок внутри инцидента — VOC разреза там случаен */
+export const MEMBER_MIN_RATINGS = 5;
+
+/**
+ * Что просело внутри инцидента по остальным разрезам: `{ cut, key, voc, ratings, drag }`, сильнее тянущие — первыми.
+ * `drag` — сколько баллов отрыва инцидента дал разрез: его оценки ниже уровня, с которым сравнивало правило.
+ */
+export function incidentMembers(event, history) {
+  const { reference, rowsByDay, cut, cuts } = history;
+  const own = projections[cut];
+  const rows = event.days.flatMap((date) => rowsByDay.get(date) ?? []).filter((row) => own(row).includes(event.key));
+  const level = event.voc + event.gap;
+  const label = createLabels(reference);
+  return cuts.filter((other) => other !== CHANNEL_CUT && other !== cut && !(cut === VERSION_CUT && other === OS_CUT)).map((other) => ({
+    cut: other,
+    members: breakdown(rows, projections[other])
+      .filter(({ key, mentions, voc }) => key !== UNLABELLED && !ignoredCauseKey(other, key, label) && mentions >= MEMBER_MIN_RATINGS && voc < level - EPSILON)
+      .map(({ key, mentions, voc }) => ({ key, voc, ratings: mentions, drag: (mentions * (level - voc)) / rows.length }))
+      .sort((left, right) => right.drag - left.drag || String(left.key).localeCompare(String(right.key), 'ru')),
+  }));
 }

@@ -6,8 +6,8 @@ import { rating } from './helpers/ratings.js';
 import { detectIncidents } from '../site/js/core/calendar-analysis.js';
 import { shiftDay } from '../site/js/core/dates.js';
 import {
-  DECLINE_RULE, DROP_RULE, NO_PLAN, PLAN_RULE, SEGMENTS_WITHOUT_PLAN, SERIES_RULE, SHORT_HISTORY,
-  evaluateRule, normalizeRules, ruleHistory, rulesFromText, rulesToText, snapParam,
+  DECLINE_RULE, DROP_RULE, NO_PLAN, PLAN_RULE, SERIES_RULE, SHORT_HISTORY, SPARSE_SLICES,
+  cutsFor, evaluateRule, incidentMembers, normalizeRules, ruleHistory, rulesFromText, rulesToText, snapParam,
 } from '../site/js/core/incident-rules.js';
 import { declineOf, declineRuns, declineVerdictsAcross } from '../site/js/core/long-decline.js';
 import { readState, toSearch } from '../site/js/state/url-state.js';
@@ -117,11 +117,46 @@ test('IR-10 «посчитать нельзя» — причина, а не но
   const rows = Array.from({ length: 7 * 14 }, (_, index) => dayRows(shiftDay('2026-03-02', index), 2, { size: 10 })).flat();
   const noPlan = { plan: [], operations: [], labels: [] };
   assert.equal(evaluateRule(PLAN_RULE, {}, historyOf(rows, 'channel', noPlan)).unavailable, NO_PLAN);
-  assert.equal(evaluateRule(SERIES_RULE, {}, historyOf(rows, 'segment')).unavailable, SEGMENTS_WITHOUT_PLAN);
+  const thin = Array.from({ length: 7 * 14 }, (_, index) => dayRows(shiftDay('2026-03-02', index), 0, { size: 2 })).flat();
+  assert.equal(evaluateRule(DECLINE_RULE, { declineWeeks: 13 }, historyOf(thin)).unavailable, SPARSE_SLICES, '14 оценок в неделю — тренд не проверялся');
   assert.equal(evaluateRule(DECLINE_RULE, { declineWeeks: 26 }, historyOf(rows)).unavailable, SHORT_HISTORY);
   const { buckets } = evaluateRule(DECLINE_RULE, { declineWeeks: 13 }, historyOf(rows));
   assert.deepEqual(buckets.map(({ checked }) => checked), [false, false, true, true], '13-я неделя кончается 31.05');
   assert.equal(historyOf([]), null);
+});
+
+/* Будний день канала: низкие оценки — только у одной версии одного триггера */
+const mixedDay = (date, badVersion) => Array.from({ length: 120 }, (_, index) => {
+  const bad = index < 30;
+  return rating({
+    appeal_date: date, channel: CHANNEL, segment: index % 2 ? 'ММБ' : 'СБ', device_os: bad ? 'and' : 'ios', app_version: bad ? badVersion : '7.0',
+    operations: [bad ? 'Платёж' : 'Выписка'], mark: bad && index % 3 ? 2 : 5,
+  });
+});
+
+test('IR-10a разрезы «ОС» и «Версии» — только у мобильного канала, версии — с ОС и от 100 оценок', () => {
+  const rows = [...mixedDay('2026-06-01', '5.1'), ...mixedDay('2026-06-02', '5.1'), ...mixedDay('2026-06-03', '5.1'), ...mixedDay('2026-06-04', '5.1'), ...mixedDay('2026-06-05', '5.2')];
+  assert.deepEqual(cutsFor(rows, CHANNEL), ['channel', 'segment', 'trigger', 'os', 'version']);
+  assert.deepEqual(cutsFor(rows.map((row) => ({ ...row, channel: 'НИБ' })), 'НИБ'), ['channel', 'segment', 'trigger']);
+  assert.deepEqual(cutsFor(days([2]), CHANNEL), ['channel', 'segment', 'trigger'], 'в выгрузке нет ОС и версий');
+  assert.deepEqual(historyOf(rows, 'os').series.map(({ key }) => key), ['Android', 'iOS']);
+  assert.deepEqual(historyOf(rows, 'version').series.map(({ key }) => key), ['iOS 7.0', 'Android 5.1'], 'у Android 5.2 только 30 оценок');
+  assert.deepEqual(eventsOf(SERIES_RULE, {}, historyOf(rows, 'version')).map(({ key, from, to }) => [key, from, to]), [['Android 5.1', '2026-06-01', '2026-06-04']]);
+});
+
+test('IR-10b состав инцидента: кто тянул вниз в его дни, без своего разреза и без тех, кто не ниже уровня', () => {
+  const history = historyOf([...mixedDay('2026-06-01', '5.1'), ...mixedDay('2026-06-02', '5.1'), ...mixedDay('2026-06-03', '9.9')]);
+  const [event] = eventsOf(PLAN_RULE, {}, history);
+  const members = Object.fromEntries(incidentMembers(event, history).map(({ cut, members: list }) => [cut, list]));
+  assert.deepEqual(Object.keys(members), ['segment', 'trigger', 'os', 'version']);
+  assert.deepEqual(members.trigger.map(({ key }) => key), ['Платёж'], '«Выписка» — одни пятёрки');
+  assert.deepEqual(members.version.map(({ key, ratings }) => [key, ratings]), [['Android 5.1', 60], ['Android 9.9', 30]]);
+  const spread = members.trigger[0].drag - event.gap;
+  assert.ok(Math.abs(spread - (90 / 120) * (5 - event.voc - event.gap)) < 1e-9, 'вклады всех триггеров в сумме дают отрыв');
+  const byTrigger = historyOf([...mixedDay('2026-06-01', '5.1')], 'trigger');
+  const [own] = eventsOf(PLAN_RULE, { planRatings: 5 }, byTrigger);
+  assert.equal(own.key, 'Платёж');
+  assert.deepEqual(incidentMembers(own, byTrigger).map(({ cut }) => cut), ['segment', 'os', 'version']);
 });
 
 test('IR-11 ссылка несёт только отличия, чужие значения прижимаются к границам и шагу', () => {
@@ -149,6 +184,9 @@ test('IR-12 карточка: перетаскивание пересчитыв�
   const count = () => body.querySelector('.incident-rule__count').textContent;
   const [input] = body.querySelectorAll('.slider__input');
   assert.equal(count(), '2');
+  const item = body.querySelector('.incident-item').textContent;
+  assert.match(item, /05\.06\.26/);
+  assert.match(item, /Триггеры.*Платёж 4,68/s);
   input.value = '0.2';
   input.dispatch('input');
   assert.equal(count(), '0');

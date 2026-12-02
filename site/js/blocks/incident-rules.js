@@ -4,18 +4,19 @@
 */
 
 import { EMPTY } from '../shell/block.js';
-import { hScroll } from '../components/h-scroll.js';
+import { pagingButtons } from '../components/paging.js';
 import { segmented } from '../components/segmented.js';
 import { slider } from '../components/slider.js';
 import { statusPanel } from '../components/status-panel.js';
 import {
-  CHANNEL_CUT, DECLINE_RULE, DROP_RULE, NO_PLAN, PLAN_RULE, RULE_PARAMS, SEGMENTS_WITHOUT_PLAN, SEGMENT_CUT, SERIES_RULE, SHORT_HISTORY,
-  TRIGGER_CUT, evaluateRule, normalizeRules, ruleHistory, rulesToText,
+  CHANNEL_CUT, DECLINE_RULE, DROP_RULE, NO_PLAN, OS_CUT, PLAN_RULE, RULE_PARAMS, SEGMENT_CUT, SERIES_RULE, SHORT_HISTORY, SPARSE_SLICES,
+  TRIGGER_CUT, VERSION_CUT, cutsFor, evaluateRule, incidentMembers, normalizeRules, ruleHistory, rulesToText,
 } from '../core/incident-rules.js';
-import { bindShortWords, formatBucket, formatCount, formatDate, formatDateRange, formatDayRange, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
+import { bindShortWords, formatBucket, formatCount, formatDate, formatDateRange, formatDayRange, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
 import { element } from '../ui/dom.js';
 
-const LIST_LIMIT = 20;
+const LIST_PAGE = 5;
+const SHOWN_MEMBERS = 3;
 /* Столько подписей оси помещается в карточку половинной ширины */
 const AXIS_LABELS = 12;
 
@@ -23,6 +24,8 @@ const CUT_OPTIONS = [
   { value: CHANNEL_CUT, label: 'Канал' },
   { value: SEGMENT_CUT, label: 'Сегменты' },
   { value: TRIGGER_CUT, label: 'Триггеры', title: 'Топ-15 триггеров канала по числу оценок' },
+  { value: OS_CUT, label: 'ОС', title: 'Операционные системы устройств: Android и iOS' },
+  { value: VERSION_CUT, label: 'Версии', title: 'Версии приложения на Android и iOS, от 100 оценок за выгрузку' },
 ];
 const STEP_OPTIONS = [
   { value: 'week', label: 'Недели' },
@@ -32,7 +35,8 @@ const STEP_OPTIONS = [
 
 const INCIDENTS = ['инцидент', 'инцидента', 'инцидентов'];
 const WEEKS = ['неделя', 'недели', 'недель'];
-const SLICE_FORMS = { [SEGMENT_CUT]: ['сегменте', 'сегментах', 'сегментах'], [TRIGGER_CUT]: ['триггере', 'триггерах', 'триггерах'] };
+const SLICE_FORMS = { [SEGMENT_CUT]: ['сегменте', 'сегментах', 'сегментах'], [TRIGGER_CUT]: ['триггере', 'триггерах', 'триггерах'], [OS_CUT]: ['ОС', 'ОС', 'ОС'], [VERSION_CUT]: ['версии', 'версиях', 'версиях'] };
+const MEMBER_CAPTIONS = { [SEGMENT_CUT]: 'Сегменты', [TRIGGER_CUT]: 'Триггеры', [OS_CUT]: 'ОС', [VERSION_CUT]: 'Версии' };
 const counted = (count, forms) => `${formatCount(count)} ${plural(count, forms)}`;
 
 const points = { format: formatVoc };
@@ -77,18 +81,27 @@ const RULES = {
 
 const UNAVAILABLE = {
   [NO_PLAN]: () => ({ title: 'План канала не загружен', detail: 'Правило сравнивает VOC с планом. Загрузите лист plan.' }),
-  [SEGMENTS_WITHOUT_PLAN]: () => ({ title: 'План сегментов не ведётся', detail: 'Выберите разрез «Канал» или «Триггеры».' }),
+  [SPARSE_SLICES]: (history, rules) => ({
+    title: 'Мало оценок в разрезах',
+    detail: `Ни у одного нет окна в ${counted(rules.declineWeeks, WEEKS)} с достаточным числом оценок. Уменьшите окно или выберите разрез крупнее.`,
+  }),
   [SHORT_HISTORY]: (history, rules) => ({
     title: 'Мало истории',
     detail: `Полных недель в выгрузке: ${formatCount(history.weeks.length)}, а окно — ${counted(rules.declineWeeks, WEEKS)}. Уменьшите окно или загрузите данные за больший срок.`,
   }),
 };
 
+/* Ссылка с разрезом «Версии» открыта на канале без версий — показывается канал целиком */
+const shownRules = ({ channelRows, state }) => {
+  const rules = normalizeRules(state.rules);
+  return cutsFor(channelRows, state.channel).includes(rules.cut) ? rules : { ...rules, cut: CHANNEL_CUT };
+};
 const historyOf = ({ channelRows, reference, state }, cut) => ruleHistory({ channelRows, reference, channel: state.channel, cut });
 
 export function renderIncidentRules(block, context) {
-  const { state, label, setState } = context;
-  const rules = normalizeRules(state.rules);
+  const { state, label, setState, channelRows } = context;
+  const rules = shownRules(context);
+  const cuts = cutsFor(channelRows, state.channel);
   block.setTitle(`Подбор инцидентов · ${label('channel', state.channel)}`);
   const history = historyOf(context, rules.cut);
   if (!history) {
@@ -99,7 +112,7 @@ export function renderIncidentRules(block, context) {
   const choose = (change) => setState({ ...context.state, rules: { ...normalizeRules(context.state.rules), ...change } });
   block.setHead({
     controls: [
-      segmented({ label: 'Разрез', options: CUT_OPTIONS, selected: rules.cut, onSelect: (cut) => choose({ cut }) }),
+      segmented({ label: 'Разрез', caption: 'Считать по', options: CUT_OPTIONS.filter(({ value }) => cuts.includes(value)), selected: rules.cut, onSelect: (cut) => choose({ cut }) }),
       segmented({ label: 'Шаг', options: STEP_OPTIONS, selected: rules.step, onSelect: (step) => choose({ step }) }),
     ],
     actions: rulesToText({ ...rules, cut: undefined, step: undefined })
@@ -107,7 +120,7 @@ export function renderIncidentRules(block, context) {
       : [],
   });
   block.setContent(element('p', 'incident-rules__caption', bindShortWords(
-    `Вся выгрузка: ${formatDateRange(history.from, history.to)}. Инцидент стоит в периоде, в котором правило сработало. Календарь событий эти пороги не меняют.`,
+    `Вся выгрузка: ${formatDateRange(history.from, history.to)}. Инцидент стоит в периоде, в котором правило сработало. План — общий план канала, в любом разрезе. Календарь событий эти пороги не меняют.`,
   )));
 }
 
@@ -138,33 +151,41 @@ function barsNode(buckets, step) {
   return list;
 }
 
-function cellsOf(event, rule, { cut, name }) {
-  const gap = rule === DECLINE_RULE ? `с ${formatVoc(event.startVoc)} до ${formatVoc(event.voc)}` : formatVoc(event.voc);
-  return [
-    formatDate(event.firedAt), ...(cut === CHANNEL_CUT ? [] : [name(event.key)]), formatDayRange(event.from, event.to),
-    formatCount(event.ratings), gap, formatNumber(event.gap, 2),
-  ];
+const daysCaption = (rule, event) => (rule === DECLINE_RULE ? counted(event.length, WEEKS) : `${formatCount(event.length)}\u00a0дн`);
+
+/* Чем инцидент объясняется: у каждого разреза — до трёх значений, тянувших VOC вниз сильнее прочих */
+function memberRow({ cut, members }, label) {
+  if (!members.length) return null;
+  const row = element('div', 'incident-item__members');
+  const values = element('dd', 'incident-item__values');
+  for (const { key, voc, ratings: count } of members.slice(0, SHOWN_MEMBERS)) {
+    const value = element('span', 'incident-item__member', label(cut, key));
+    value.title = `VOC ${formatVoc(voc)}, ${formatRatings(count)}`;
+    value.append(element('span', 'incident-item__voc', ` ${formatVoc(voc)}`));
+    values.append(value);
+  }
+  const rest = members.slice(SHOWN_MEMBERS);
+  if (rest.length) {
+    const more = element('span', 'incident-item__rest', `и ещё ${formatCount(rest.length)}`);
+    more.title = rest.map(({ key, voc }) => `${label(cut, key)} ${formatVoc(voc)}`).join('\n');
+    values.append(more);
+  }
+  row.append(element('dt', 'incident-item__caption', MEMBER_CAPTIONS[cut]), values);
+  return row;
 }
 
-function eventsTable(events, rule, view) {
-  const table = element('table', 'incident-list');
-  const row = (tag, cells) => {
-    const node = element('tr');
-    node.append(...cells.map((text) => {
-      const cell = element(tag, null, text);
-      if (tag === 'th') cell.scope = 'col';
-      return cell;
-    }));
-    return node;
-  };
-  const head = element('thead');
-  const gapName = { [DROP_RULE]: 'Ниже среднего на', [DECLINE_RULE]: 'Снижение' }[rule] ?? 'Ниже плана на';
-  const sliceName = view.cut === SEGMENT_CUT ? 'Сегмент' : 'Триггер';
-  head.append(row('th', ['Сработало', ...(view.cut === CHANNEL_CUT ? [] : [sliceName]), 'Период', 'Оценок', rule === DECLINE_RULE ? 'VOC по тренду' : 'VOC', gapName]));
-  const body = element('tbody');
-  body.append(...events.slice(0, LIST_LIMIT).map((event) => row('td', cellsOf(event, rule, view))));
-  table.append(head, body);
-  return table;
+function incidentNode(event, rule, { history, label }) {
+  const item = element('li', 'incident-item');
+  item.tabIndex = -1;
+  const head = element('p', 'incident-item__head');
+  head.append(element('span', 'incident-item__dates', `${formatDayRange(event.from, event.to)} · ${daysCaption(rule, event)}`));
+  if (history.cut !== CHANNEL_CUT) head.append(element('span', 'incident-item__slice', label(history.cut, event.key)));
+  const level = { [DROP_RULE]: 'ниже своего среднего', [DECLINE_RULE]: 'ниже начала окна' }[rule] ?? 'ниже плана';
+  const detail = element('p', 'incident-item__detail', `VOC ${formatVoc(event.voc)}, на ${formatVoc(event.gap)} ${level} · ${formatRatings(event.ratings)} · сработало ${formatDate(event.firedAt)}`);
+  const members = element('dl', 'incident-item__list');
+  members.append(...incidentMembers(event, history).map((group) => memberRow(group, label)).filter(Boolean));
+  item.append(head, detail, ...(members.childNodes.length ? [members] : []));
+  return item;
 }
 
 function totalNode({ events, slices }, cut) {
@@ -179,28 +200,44 @@ function createRuleView(rule) {
   const node = element('div', 'incident-rule');
   const controls = element('div', 'incident-rule__controls');
   const result = element('div', 'incident-rule__result');
-  const details = element('details', 'incident-rule__details');
-  const list = element('div');
-  details.append(element('summary', 'incident-rule__summary', 'Список инцидентов'), list);
-  const view = { node, context: null };
+  const list = element('div', 'incident-rule__incidents');
+  const view = { node, context: null, shown: LIST_PAGE };
+
+  const drawList = (outcome, history) => {
+    list.hidden = outcome.events.length === 0;
+    const { label } = view.context;
+    const items = element('ol', 'incident-rule__list');
+    items.setAttribute('role', 'list');
+    items.setAttribute('aria-label', `Инциденты: ${RULES[rule].title}`);
+    items.append(...outcome.events.slice(0, view.shown).map((event) => incidentNode(event, rule, { history, label })));
+    const total = outcome.events.length;
+    const page = (shown, focusAt) => {
+      view.shown = shown;
+      drawList(outcome, history);
+      return list.querySelectorAll('.incident-item')[focusAt];
+    };
+    const buttons = pagingButtons({
+      shown: view.shown, total, page: LIST_PAGE, moreLabel: `Показать ещё инциденты: ${RULES[rule].title}`, collapseLabel: `Скрыть инциденты: ${RULES[rule].title}`,
+      onMore: () => page(view.shown + LIST_PAGE, view.shown), onCollapse: () => page(LIST_PAGE, 0),
+    });
+    const footer = element('div', 'incident-rule__paging');
+    footer.append(element('span', 'incident-rules__caption', `Показано ${formatCount(Math.min(view.shown, total))} из ${formatCount(total)}`), ...buttons);
+    list.replaceChildren(items, footer);
+  };
 
   const draw = (rules) => {
     const { context } = view;
     const history = historyOf(context, rules.cut);
     const outcome = evaluateRule(rule, rules, history);
-    details.hidden = outcome.events.length === 0;
+    drawList(outcome, history);
     if (outcome.unavailable) {
       result.replaceChildren(statusPanel('incident-rule__none', UNAVAILABLE[outcome.unavailable](history, rules)));
       return;
     }
     result.replaceChildren(totalNode(outcome, rules.cut), barsNode(outcome.buckets, rules.step));
-    const name = (key) => context.label(rules.cut, key);
-    const rest = outcome.events.length > LIST_LIMIT
-      ? [element('p', 'incident-rules__caption', `Показаны последние ${formatCount(LIST_LIMIT)} из ${formatCount(outcome.events.length)}`)] : [];
-    list.replaceChildren(hScroll(eventsTable(outcome.events, rule, { cut: rules.cut, name }), { label: `Список инцидентов: ${RULES[rule].title}` }), ...rest);
   };
 
-  const withParam = (key, value) => ({ ...normalizeRules(view.context.state.rules), [key]: value });
+  const withParam = (key, value) => ({ ...shownRules(view.context), [key]: value });
   const sliders = Object.entries(params).map(([key, options]) => {
     const { min, max, step, initial } = RULE_PARAMS[key];
     const control = slider({
@@ -211,11 +248,11 @@ function createRuleView(rule) {
     controls.append(control.field);
     return { key, control };
   });
-  node.append(element('p', 'incident-rules__caption', bindShortWords(hint)), controls, result, details);
+  node.append(element('p', 'incident-rules__caption', bindShortWords(hint)), controls, result, list);
 
   view.update = (context) => {
     view.context = context;
-    const rules = normalizeRules(context.state.rules);
+    const rules = shownRules(context);
     for (const { key, control } of sliders) control.setValue(rules[key]);
     draw(rules);
   };
@@ -228,7 +265,7 @@ const views = new WeakMap();
 export const incidentRule = (rule) => (block, context) => {
   block.setTitle(RULES[rule].title);
   block.setHead();
-  if (!historyOf(context, normalizeRules(context.state.rules).cut)) {
+  if (!historyOf(context, shownRules(context).cut)) {
     block.setState(EMPTY);
     return;
   }
