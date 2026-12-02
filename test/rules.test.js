@@ -194,6 +194,17 @@ const RULES = [
     good: "const { field, input } = searchField({ className: 'digest-search', inputClass: 'digest-search__input', label, placeholder, onInput });",
   },
   {
+    id: 'slider-copy',
+    doc: 'docs/ui-library.md#выбор-и-ввод',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/slider.js'],
+    text: 'code',
+    forbidden: /\.type\s*=\s*['"`]range['"`]|setAttribute\(\s*['"`]type['"`]\s*,\s*['"`]range['"`]/,
+    allow: {},
+    bad: "const input = element('input', 'threshold'); input.type = 'range'; other.setAttribute('type', 'range');",
+    good: "const { field, setValue } = slider({ label, min, max, step, value, format, onInput, onChange });",
+  },
+  {
     id: 'search-field-style-copy',
     doc: 'docs/ui-library.md#выбор-и-ввод',
     files: STYLE_FILES,

@@ -9,7 +9,7 @@ const card = (name) => document.body.querySelector(`.card--${name}`);
 const navPages = () => document.getElementById('side-nav').querySelectorAll('.side-nav__link').map((node) => node.dataset.page).filter(Boolean);
 
 test('меню: дайджест только в режиме разработчика', () => {
-  assert.deepEqual(navPages(), DEVELOPER ? ['voc', 'analyst', 'roles', 'digest'] : ['voc', 'analyst', 'roles']);
+  assert.deepEqual(navPages(), DEVELOPER ? ['voc', 'analyst', 'roles', 'digest', 'incidents'] : ['voc', 'analyst', 'roles']);
   assert.equal(Boolean(document.getElementById('side-nav').querySelector('[data-action="view-mode"]')), DEVELOPER);
 });
 

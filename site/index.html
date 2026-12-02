@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="css/components/chart-tooltip.css">
 <link rel="stylesheet" href="css/components/chart-timeline.css">
 <link rel="stylesheet" href="css/components/heat-cell.css">
+<link rel="stylesheet" href="css/components/slider.css">
 <link rel="stylesheet" href="css/blocks/metrics.css">
 <link rel="stylesheet" href="css/blocks/distribution.css">
 <link rel="stylesheet" href="css/blocks/conclusion.css">
@@ -40,6 +41,7 @@
 <link rel="stylesheet" href="css/blocks/digest.css">
 <link rel="stylesheet" href="css/blocks/call-stats.css">
 <link rel="stylesheet" href="css/blocks/emotions.css">
+<link rel="stylesheet" href="css/blocks/incident-rules.css">
 <!-- modulepreload: node tools/module_preload.mjs --write -->
 <link rel="modulepreload" href="js/blocks/antidrivers.js">
 <link rel="modulepreload" href="js/blocks/call-stats.js">
@@ -49,6 +51,7 @@
 <link rel="modulepreload" href="js/blocks/distribution.js">
 <link rel="modulepreload" href="js/blocks/dynamics.js">
 <link rel="modulepreload" href="js/blocks/emotions.js">
+<link rel="modulepreload" href="js/blocks/incident-rules.js">
 <link rel="modulepreload" href="js/blocks/insights.js">
 <link rel="modulepreload" href="js/blocks/metric-card.js">
 <link rel="modulepreload" href="js/blocks/plan-days.js">
@@ -80,6 +83,7 @@
 <link rel="modulepreload" href="js/components/segmented.js">
 <link rel="modulepreload" href="js/components/share-pie.js">
 <link rel="modulepreload" href="js/components/side-toggle.js">
+<link rel="modulepreload" href="js/components/slider.js">
 <link rel="modulepreload" href="js/components/sparkline.js">
 <link rel="modulepreload" href="js/components/stage-observer.js">
 <link rel="modulepreload" href="js/components/status-dot.js">
@@ -114,8 +118,10 @@
 <link rel="modulepreload" href="js/core/heat-scale.js">
 <link rel="modulepreload" href="js/core/impact.js">
 <link rel="modulepreload" href="js/core/incident-events.js">
+<link rel="modulepreload" href="js/core/incident-rules.js">
 <link rel="modulepreload" href="js/core/insights.js">
 <link rel="modulepreload" href="js/core/labels.js">
+<link rel="modulepreload" href="js/core/long-decline.js">
 <link rel="modulepreload" href="js/core/methodology.js">
 <link rel="modulepreload" href="js/core/metrics.js">
 <link rel="modulepreload" href="js/core/period.js">
@@ -211,6 +217,10 @@
     <!-- J-151: «VOC ролей» — страница в работе -->
     <div class="page-view" id="page-roles" data-page="roles" hidden>
       <div class="column" id="roles"></div>
+    </div>
+
+    <div class="page-view" id="page-incidents" data-page="incidents" hidden>
+      <div class="column" id="incidents"></div>
     </div>
   </div>
   </main>

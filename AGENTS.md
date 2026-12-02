@@ -95,6 +95,7 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/blocks-insights.md](docs/blocks-insights.md) | инсайты, причины и связка выбранной даты между блоками |
 | [docs/blocks-distribution.md](docs/blocks-distribution.md) | распределение оценок 1–5 и согласованное округление долей |
 | [docs/blocks-conclusion.md](docs/blocks-conclusion.md) | главный вывод из факторов роста и снижения VOC |
+| [docs/blocks-incident-rules.md](docs/blocks-incident-rules.md) | страница «Подбор инцидентов»: пороги правил, затяжное снижение |
 | [docs/blocks-verbatim.md](docs/blocks-verbatim.md) | карточки прямой речи, lazy-загрузка и таблица детализации |
 | [docs/anomaly-table.md](docs/anomaly-table.md) | таблица дневных аномалий VOC и частотности на вход агенту инсайтов |
 | [docs/change-log.md](docs/change-log.md) | **перед правкой по просьбе заказчика** — журнал «было → стало»: не противоречит ли просьба прежней правке |
@@ -188,6 +189,7 @@ Identity задана **локально в репозитории** (`Anna Belo
 | Главная · топ проблем | таблица проблем, лента, эмоции, детализация обратной связи | blocks-verbatim |
 | Дайджест | страница VOC-дайджеста, ДКО, стабильность, статистика обзвона | blocks-digest |
 | Роли | страница VOC ролей | blocks-digest |
+| Подбор инцидентов | пороги правил на всей выгрузке | blocks-incident-rules |
 | Общее | меню, «Как считается», каркас и прокрутка, токены, приложение, импорт, релизы | ui-shell, ui-library, desktop-app |
 
 ### Ветка, журнал, слияние

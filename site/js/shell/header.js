@@ -330,6 +330,7 @@ export function renderHeader(host, context) {
     onCashbackChange,
     onFiltersReset,
     slim = false,
+    channelOnly = false,
     month = null,
     pageTitle = null,
     metaHost = null,
@@ -352,9 +353,10 @@ export function renderHeader(host, context) {
   const barBefore = [renderChannels(channels, state, label, onChannelChange)];
   /* Период — тот же разрешённый период, по которому считают карточки: иначе шапка и цифры расходятся */
   /* `month` — страница дайджеста: месяц вместо периода, фильтров среза и кэшбека нет — дайджест считается по всему каналу */
-  barBefore.push(month ? renderMonth(month) : renderPeriod(period, manifest.period, onPeriodChange));
-  if (month) {
-    /* срез дайджест не сужает — фильтров нет */
+  /* `channelOnly` — «Подбор инцидентов»: правила считаются на всей выгрузке канала, период и фильтры на него не действуют */
+  if (!channelOnly) barBefore.push(month ? renderMonth(month) : renderPeriod(period, manifest.period, onPeriodChange));
+  if (month || channelOnly) {
+    /* срез страница не сужает — фильтров нет */
   } else if (!slim) {
     const filters = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset);
     if (filters) barBefore.push(filters);

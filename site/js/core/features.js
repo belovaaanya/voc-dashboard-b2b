@@ -16,6 +16,7 @@ export const PAGE_STATUS = {
   analyst: PROD,
   roles: PROD,
   digest: DEV,
+  incidents: DEV,
 };
 
 /* Крупные блоки внутри страниц; блок без строки — в проде вместе со своей страницей */

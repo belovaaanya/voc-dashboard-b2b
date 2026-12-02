@@ -37,6 +37,7 @@ export const SECTIONS = [
   { id: 'analyst', label: 'Для аналитика', icon: 'analyst', hint: 'Главная с продвинутыми режимами: урон, влияние, все типы событий и колонки' },
   { id: 'roles', label: 'VOC ролей', icon: 'users' },
   { id: 'digest', label: 'VOC-дайджест', icon: 'digest' },
+  { id: 'incidents', label: 'Подбор инцидентов', icon: 'sliders', hint: 'Пороги правил на всей выгрузке: сколько инцидентов даст каждое' },
 ];
 
 const root = () => globalThis.document?.documentElement ?? null;
@@ -118,8 +119,8 @@ function dataPanel({ manifest, source, dataError, rowsInSlice, page }) {
   const lines = [
     `Данные актуальны на ${formatBuildTime(manifest.generated_at)}`,
     `Выгрузка: ${formatDateRange(manifest.period?.from, manifest.period?.to)}`,
-    /* У дайджеста среза нет — число по периоду шапки показало бы 0 рядом с полным месяцем канала */
-    ...(page === 'digest' ? [] : [`Оценок в срезе: ${formatCount(rowsInSlice)}`]),
+    /* У дайджеста и подбора инцидентов среза нет — число по периоду шапки спорило бы с содержимым страницы */
+    ...(['digest', 'incidents'].includes(page) ? [] : [`Оценок в срезе: ${formatCount(rowsInSlice)}`]),
   ];
   const panel = element('section', 'side-nav__data');
   panel.setAttribute('aria-label', 'Данные выгрузки');
