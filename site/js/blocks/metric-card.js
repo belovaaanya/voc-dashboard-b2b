@@ -282,6 +282,17 @@ export function planDotNode(value, plan) {
   return dot;
 }
 
+/* Число цветом плана (слайд ролей): ниже — красным, в плане и выше — зелёным; слово — в подсказке и имени (D-26) */
+export function planToneValue(pair, value, plan) {
+  const status = planStatus(value, plan);
+  const number = pair.querySelector('.metric__value');
+  if (!status || !number) return pair;
+  number.classList.add(status === BELOW_PLAN ? 'metric__value--plan-below' : 'metric__value--plan-met');
+  number.title = PLAN_BADGE[status].caption;
+  number.append(element('span', 'visually-hidden', ` — ${PLAN_BADGE[status].caption.toLowerCase()}`));
+  return pair;
+}
+
 /** Коридор плана; `corner` — справа сверху большой карточки, под бейджем плана (в строке подписи дайджеста — без него). */
 export function planCaptionNode(plan, { corner = false } = {}) {
   if (!plan) return null;
