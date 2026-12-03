@@ -259,6 +259,7 @@ test('IR-23 ползунок кончается на последнем поро
   assert.equal(paramRange('planGap', {}, history).max, 0.28, '4,80 − 4,52');
   assert.deepEqual(paramRange('planGap', { planGap: 1 }, history), { min: 0.01, max: 1, dataMax: 0.28 });
   assert.deepEqual(paramRange('planGap', {}, historyOf(days([0, 0]))), { min: 0.01, max: RULE_PARAMS.planGap.initial, dataMax: null });
+  assert.equal(paramRange('planGap', { planGap: 0.02 }, historyOf(days([0, 0]))).max, RULE_PARAMS.planGap.initial, 'инцидентов нет — край на значении по умолчанию');
   assert.ok(paramRange('planRatings', { planGap: 0.28 }, history).max <= 100, 'край считается при текущих остальных порогах');
 });
 
@@ -277,6 +278,8 @@ test('IR-25 профиль: точки сетки от края до края, �
   assert.deepEqual(profileValues('dropDays', { min: 1, max: 1 }, 40), [1]);
   const steady = Array.from({ length: 21 }, (_, index) => 2 + (index % 2));
   const history = historyOf(days([...steady, 12, 12, 30]));
+  assert.deepEqual([1, 2, 3].map((dropDays) => countIncidents(DROP_RULE, normalizeRules({ dropDays }), history)), [1, 1, 1], 'одна серия из трёх дней');
+  assert.equal(countIncidents(DROP_RULE, normalizeRules({ dropDays: 4 }), history), 0, 'дни входят в ключ кэша');
   for (const rule of [PLAN_RULE, SERIES_RULE, DROP_RULE]) {
     for (const change of [{}, { planGap: 0.3, seriesDays: 2, dropShare: 5 }, { dropDays: 2 }, {}]) {
       assert.equal(countIncidents(rule, normalizeRules(change), history), eventsOf(rule, change, history).length);
@@ -403,4 +406,105 @@ test('IR-27 карточка: край ползунка — по данным, �
   input.value = '0.2';
   input.dispatch('input');
   assert.deepEqual(current(), ['0,20']);
+});
+
+test('IR-28 край «Снижения» при длинных сериях: инцидент, который появляется только при более строгом пороге, достижим', () => {
+  const lows = [24, 19, 24, 13, 23, 25, 29, 12, 25, 27, 84, 85, 55, 3, 148, 22, 158, 178, 191, 212, 206, 182, 20, 20];
+  /* Отдельный провальный день отодвигает край одиночных дней: край серии оказывается между точками */
+  lows.push(...Array.from({ length: 12 }, (_, index) => 20 + (index % 3)), 355);
+  const rows = lows.flatMap((low, index) => Array.from({ length: 361 }, (_, at) => rating({
+    appeal_date: shiftDay('2026-03-16', index + 2 * Math.floor(index / 5)), channel: CHANNEL, mark: at < low ? 1 : 5,
+  })));
+  const history = historyOf(rows);
+  const at = (dropShare, dropDays = 4) => eventsOf(DROP_RULE, { dropShare, dropDays }, history).length;
+  assert.equal(at(0.5), 0, 'control: при мягком пороге длинной серии нет');
+  const { dataMax } = paramRange('dropShare', { dropDays: 4 }, history);
+  assert.ok(dataMax > 20, `край ${dataMax}`);
+  assert.ok(at(dataMax) > 0);
+  assert.equal(at(dataMax + 0.1), 0);
+  const single = paramRange('dropShare', { dropDays: 1 }, history).dataMax;
+  assert.deepEqual([at(single, 1) > 0, at(single + 0.1, 1)], [true, 0]);
+  assert.ok(single > dataMax + 5, 'positive control: край серии внутри диапазона');
+});
+
+test('IR-29 новая шкала не показывает столбики прежней; прерванный расчёт досчитывается', async () => {
+  const wide = days([3, 8, 3, 12, 8]);
+  const narrow = days([3, 6, 3, 6, 6]);
+  const { body, at } = await cardOf(PLAN_RULE, wide);
+  const pause = () => new Promise((resolve) => { setTimeout(resolve, 60); });
+  const titles = () => body.querySelector('.slider__profile').querySelectorAll('.slider__mark').map(({ title }) => title);
+  at({});
+  await pause();
+  const before = titles();
+  assert.match(before.at(-1), /^0,28/);
+  at({ planGap: 0.1 });
+  assert.deepEqual(titles(), before, 'свой порог профиль не меняет — мигать нечему');
+  at({ planGap: 0.1 }, { channelRows: narrow });
+  assert.deepEqual(titles(), [], 'чужих чисел над новой шкалой нет');
+  at({ planGap: 0.1 });
+  await pause();
+  assert.deepEqual(titles(), before, 'прежний срез после прерванного расчёта — со своим профилем');
+  at({ planRatings: 100 }, { channelRows: narrow });
+  await pause();
+  assert.match(titles().at(-1), /^0,05/, 'край раздвинут до порога по умолчанию');
+});
+
+test('IR-30 профиль считается при текущих остальных порогах', async () => {
+  const { body, at } = await cardOf(SERIES_RULE, days([8, 8, 3, 8, 8, null, null, 8, 3, 3]));
+  at({ seriesDays: 2 });
+  await new Promise((resolve) => { setTimeout(resolve, 60); });
+  const marks = body.querySelectorAll('.slider__profile')[0].querySelectorAll('.slider__mark');
+  assert.match(marks[0].title, /: 2\u00a0инцидента$/);
+});
+
+/* Как в браузере: значение прижимается к границам в момент записи */
+function clampLikeBrowser(input) {
+  let { value } = input;
+  const limit = (name) => Number(input.getAttribute(name));
+  Object.defineProperty(input, 'value', { get: () => value, set: (next) => { value = String(Math.min(limit('max'), Math.max(limit('min'), Number(next)))); } });
+}
+
+test('IR-32 порог за прежним краем встаёт на место, а не прижимается к нему', async () => {
+  const { body, at } = await cardOf(PLAN_RULE, days([3, 8, 3, 12, 8]));
+  at({});
+  const [input] = body.querySelectorAll('.slider__input');
+  clampLikeBrowser(input);
+  at({ planGap: 1 });
+  assert.equal(input.value, '1');
+});
+
+test('IR-33 прежний долгий расчёт не перекрывает профиль нового среза', async () => {
+  const { body, at } = await cardOf(PLAN_RULE, days([3, 8, 3, 12, 8]));
+  const now = Date.now;
+  let clock = 0;
+  Date.now = () => { clock += 100; return clock; };
+  try {
+    at({});
+    at({}, { channelRows: days([3, 6, 3, 6, 6]) });
+    await new Promise((resolve) => { setTimeout(resolve, 400); });
+  } finally {
+    Date.now = now;
+  }
+  assert.match(body.querySelectorAll('.slider__mark').at(-1)?.title ?? '', /инцидент/);
+  assert.equal(body.querySelector('.slider__profile').querySelectorAll('.slider__mark').length, 5, 'шкала нового среза — до 0,05');
+});
+
+test('IR-31 ползунок: границы раньше значения, неподвижный не теряет фокус, столбики — на своих местах', async () => {
+  installFakeDocument();
+  const { slider } = await import('../site/js/components/slider.js');
+  const made = slider({ label: 'Порог', min: 0, max: 10, step: 1, value: 5, format: String, onInput() {}, onChange() {} });
+  const { input, field } = made;
+  clampLikeBrowser(input);
+  made.setRange({ min: 0, max: 40 });
+  made.setValue(30);
+  assert.equal(input.value, '30');
+  made.setProfile([{ value: 0, level: 1, title: 'а' }, { value: 20, level: 0.5, title: 'б' }, { value: 40, level: 0, title: 'в' }]);
+  const marks = field.querySelectorAll('.slider__mark');
+  assert.deepEqual(marks.map(({ style }) => [style.getPropertyValue('--mark-at'), style.getPropertyValue('--mark-level')]), [['0', '1'], ['0.5', '0.5'], ['1', '0']]);
+  assert.equal(input.style.getPropertyValue('--slider-fill'), '0.75');
+  assert.equal(field.querySelector('.slider__profile').getAttribute('aria-hidden'), 'true');
+  assert.equal(input.getAttribute('aria-disabled'), 'false');
+  made.setRange({ min: 2, max: 2 });
+  assert.equal(input.getAttribute('aria-disabled'), 'true');
+  assert.ok(!input.disabled, 'disabled снял бы фокус посреди шага клавиатуры');
 });

@@ -40,9 +40,11 @@ export function slider({ label, title, min, max, step, value, format, onInput, o
     Object.assign(range, { min: next.min, max: next.max });
     input.setAttribute('min', String(range.min));
     input.setAttribute('max', String(range.max));
-    input.disabled = range.max <= range.min;
+    /* Двигать нечего — тише, но не `disabled`: отключённое поле теряет фокус посреди шага клавиатуры */
+    const fixed = range.max <= range.min;
+    input.setAttribute('aria-disabled', String(fixed));
     low.textContent = format(range.min);
-    high.textContent = input.disabled ? '' : format(range.max);
+    high.textContent = fixed ? '' : format(range.max);
   };
   const setProfile = (points) => {
     marks = (points ?? []).map(({ value: at, level, title: hint }) => {

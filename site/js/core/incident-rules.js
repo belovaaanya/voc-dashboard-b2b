@@ -8,7 +8,7 @@ import { ignoredCauseKey } from './analytical-causes.js';
 import { BELOW, MIN_EVENT_RATINGS, isWorkdayNotHoliday, markSample, workingDays } from './anomalies.js';
 import { INCIDENT_MIN_DAYS, INCIDENT_MIN_DAY_RATINGS, INCIDENT_MIN_RATINGS, INCIDENT_PLAN_GAP, PLAN_DROP_GAP, PLAN_DROP_MIN_RATINGS, topTriggers } from './calendar-analysis.js';
 import { UNLABELLED, breakdown } from './breakdown.js';
-import { dropVerdictsAcross, hasDropWindow } from './critical-drop.js';
+import { CRITICAL_DROP_EVENT_DAYS, dropVerdictsAcross, hasDropWindow } from './critical-drop.js';
 import { daysBetween, earliestDate, latestDate, shiftDay, weekdayOf } from './dates.js';
 import { NOT_SEGMENTS, metricSegments, osName } from './dimensions.js';
 import { createLabels } from './labels.js';
@@ -213,24 +213,22 @@ function planEvents({ series, days, plans }, { gap, minDays, minDayRatings }) {
   return events;
 }
 
-/* Вердикты от числа дней не зависят: ползунок дней пересчитывает только серии */
-const lastVerdicts = new WeakMap();
-function dropVerdictsFor(history, share) {
-  if (lastVerdicts.get(history)?.share !== share) {
-    lastVerdicts.set(history, { share, verdicts: dropVerdictsAcross(history.series.map((item) => item.days), { minDropOf: (mean) => (mean * share) / 100 }) });
-  }
-  return lastVerdicts.get(history).verdicts;
+/* Серии снижений от числа дней не зависят: помнятся по порогу, ползунок дней только отбирает длинные */
+const dropRunsByShare = new WeakMap();
+function dropRuns(history, share) {
+  if (!dropRunsByShare.has(history)) dropRunsByShare.set(history, new Map());
+  const saved = dropRunsByShare.get(history);
+  if (!saved.has(share)) saved.set(share, findDropRuns(history, share));
+  return saved.get(share);
 }
 
-function dropEvents(history, { share, minDays }) {
-  const { series, days } = history;
-  const verdicts = dropVerdictsFor(history, share);
-  const events = [];
-  series.forEach(({ key, days: samples }, at) => {
+function findDropRuns({ series, days }, share) {
+  const verdicts = dropVerdictsAcross(series.map((item) => item.days), { minDropOf: (mean) => (mean * share) / 100 });
+  return series.flatMap(({ key, days: samples }, at) => {
+    const runs = [];
     let run = [];
     const flush = () => {
-      const firedAt = firingDay(run, minDays, 0);
-      if (firedAt) events.push(eventOf(key, run, firedAt));
+      if (run.length) runs.push({ key, run });
       run = [];
     };
     days.forEach((date, index) => {
@@ -241,9 +239,13 @@ function dropEvents(history, { share, minDays }) {
       else flush();
     });
     flush();
+    return runs;
   });
-  return events;
 }
+
+const dropEvents = (history, { share, minDays }) => dropRuns(history, share)
+  .filter(({ run }) => run.length >= minDays)
+  .map(({ key, run }) => eventOf(key, run, firingDay(run, minDays, 0)));
 
 /* Состав затяжного снижения — по его концу: за всё окно разрезы ещё не просели */
 const DECLINE_TAIL_WEEKS = 4;
@@ -338,19 +340,33 @@ export function countIncidents(rule, rules, history) {
 const gridValue = (key, index) => roundDelta(RULE_PARAMS[key].min + index * RULE_PARAMS[key].step);
 const gridIndex = (key, value) => Math.round((value - RULE_PARAMS[key].min) / RULE_PARAMS[key].step);
 
-/* Чем строже порог, тем меньше инцидентов: последний порог, который ещё срабатывает, ищется делением пополам */
-function lastFiring(key, rules, history) {
-  const { rule, max } = RULE_PARAMS[key];
-  const fires = (index) => countIncidents(rule, { ...rules, [key]: gridValue(key, index) }, history) > 0;
-  if (!fires(0)) return null;
-  let low = 0;
-  let high = gridIndex(key, max);
+/* Последняя точка сетки от `low` (она срабатывает) до `high`, где правило ещё срабатывает: чем строже порог, тем меньше инцидентов */
+function lastFiringIndex(fires, low, high) {
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
     if (fires(middle)) low = middle;
     else high = middle - 1;
   }
-  return gridValue(key, low);
+  return low;
+}
+
+const EDGE_POINTS = 40;
+
+function lastFiring(key, rules, history) {
+  const { rule, max } = RULE_PARAMS[key];
+  const firesWith = (change) => (index) => countIncidents(rule, { ...rules, ...change, [key]: gridValue(key, index) }, history) > 0;
+  const last = gridIndex(key, max);
+  const fires = firesWith({});
+  if (key !== 'dropShare' || rules.dropDays <= CRITICAL_DROP_EVENT_DAYS) return fires(0) ? gridValue(key, lastFiringIndex(fires, 0, last)) : null;
+  /*
+    Длинная серия «Снижения» может появиться и при более строгом пороге: прежняя серия перестаёт быть событием и
+    возвращается в обычный разброс. Край одиночных дней верен всегда, под ним длинные серии ищутся по точкам
+  */
+  const single = firesWith({ dropDays: 1 });
+  if (!single(0)) return null;
+  const points = profileValues(key, { min: gridValue(key, 0), max: gridValue(key, lastFiringIndex(single, 0, last)) }, EDGE_POINTS).map((value) => gridIndex(key, value));
+  const at = points.findLastIndex(fires);
+  return at === -1 ? null : gridValue(key, lastFiringIndex(fires, points[at], at + 1 < points.length ? points[at + 1] - 1 : points[at]));
 }
 
 /**

@@ -18,7 +18,7 @@ import { element } from '../ui/dom.js';
 const LIST_PAGE = 5;
 const SHOWN_MEMBERS = 3;
 const PROFILE_POINTS = 40;
-/* Столько миллисекунд подряд считается профиль: дольше — заметная пауза в прокрутке и перетаскивании */
+/* Профиль уступает странице между точками, когда прошло столько миллисекунд */
 const PROFILE_SLICE_MS = 12;
 /* Столько подписей оси помещается в карточку половинной ширины */
 const AXIS_LABELS = 12;
@@ -125,7 +125,7 @@ export function renderIncidentRules(block, context) {
       : [],
   });
   block.setContent(element('p', 'incident-rules__caption', bindShortWords(
-    `Вся выгрузка: ${formatDateRange(history.from, history.to)}. Ползунок кончается на последнем пороге, при котором остаётся хоть один инцидент; столбики над ним — сколько инцидентов даст порог. Инцидент стоит в периоде, в котором правило сработало. План — общий план канала, в любом разрезе. Календарь событий эти пороги не меняют.`,
+    `Вся выгрузка: ${formatDateRange(history.from, history.to)}. Ползунок кончается на последнем пороге, при котором остаётся хоть один инцидент, а окно тренда — на длине истории; столбики над ним — сколько инцидентов даст порог. Инцидент стоит в периоде, в котором правило сработало. План — общий план канала, в любом разрезе. Календарь событий эти пороги не меняют.`,
   )));
 }
 
@@ -260,7 +260,8 @@ function createRuleView(rule) {
       onChange: (value) => view.context.setState({ ...view.context.state, rules: withParam(key, value) }),
     });
     controls.append(control.field);
-    return { key, control };
+    /* `history` и `basis` — для чего посчитан показанный профиль: другой порог того же ползунка его не меняет */
+    return { key, control, history: null, basis: null };
   });
   node.append(element('p', 'incident-rules__caption', bindShortWords(hint)), controls, result, list);
 
@@ -268,27 +269,39 @@ function createRuleView(rule) {
   const drawProfiles = (rules, history, ranges) => {
     const job = {};
     view.job = job;
-    const queue = sliders.flatMap(({ key }) => profileValues(key, ranges.get(key), PROFILE_POINTS).map((value) => ({ key, value })));
-    const counts = new Map(sliders.map(({ key }) => [key, []]));
+    const stale = sliders.filter((item) => {
+      const others = Object.keys(params).filter((key) => key !== item.key).map((key) => rules[key]);
+      const basis = JSON.stringify([ranges.get(item.key), others]);
+      if (item.history === history && item.basis === basis) return false;
+      item.control.setProfile(null);
+      /* Прерванный расчёт не считается показанным */
+      item.history = null;
+      item.next = { history, basis };
+      return true;
+    });
+    const queue = stale.flatMap(({ key }) => profileValues(key, ranges.get(key), PROFILE_POINTS).map((value) => ({ key, value })));
+    const counts = new Map(stale.map(({ key }) => [key, []]));
     const finish = (key) => {
       const points = counts.get(key);
       const top = Math.max(1, ...points.map(({ count }) => count));
       const { format } = params[key];
-      sliders.find((item) => item.key === key).control.setProfile(points.map(({ value, count }) => ({
+      const slot = stale.find((item) => item.key === key);
+      Object.assign(slot, slot.next);
+      slot.control.setProfile(points.map(({ value, count }) => ({
         value, level: count / top, title: `${format(value)}: ${counted(count, INCIDENTS)}`,
       })));
     };
     const work = () => {
       if (view.job !== job) return;
       const started = Date.now();
-      while (queue.length && Date.now() - started < PROFILE_SLICE_MS) {
+      do {
         const { key, value } = queue.shift();
         counts.get(key).push({ value, count: countIncidents(rule, { ...rules, [key]: value }, history) });
         if (queue[0]?.key !== key) finish(key);
-      }
+      } while (queue.length && Date.now() - started < PROFILE_SLICE_MS);
       if (queue.length) setTimeout(work, 0);
     };
-    setTimeout(work, 0);
+    if (queue.length) setTimeout(work, 0);
   };
 
   view.update = (context) => {
