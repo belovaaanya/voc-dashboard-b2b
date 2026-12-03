@@ -522,9 +522,100 @@ test('IR-34 шапка говорит, у чего ищется снижение
   assert.match(scopeAt('channel'), /канала целиком/);
   assert.match(scopeAt('trigger'), /^Каждый из топ-15 триггеров проверяется отдельно/);
   const [steps] = head.controls;
-  const [cuts] = content.querySelectorAll('.segmented-field');
-  const caption = (field) => field.querySelectorAll('.segmented-field__caption')[0].textContent;
-  assert.deepEqual([caption(cuts), caption(steps)], ['Искать снижение', 'На графиках']);
-  const selected = cuts.querySelectorAll('.segmented__tab').filter((tab) => tab.getAttribute('aria-selected') === 'true');
-  assert.deepEqual(selected.map((tab) => tab.dataset.label), ['По триггерам']);
+  assert.equal(steps.querySelectorAll('.segmented-field__caption')[0].textContent, 'На графиках');
+  assert.equal(content.querySelectorAll('.check-chips__caption')[0].textContent, 'Искать снижение');
+  const on = () => content.querySelectorAll('.control-popover__checkbox').filter(({ checked }) => checked).map(({ dataset }) => dataset.choice);
+  assert.deepEqual(on(), ['По триггерам']);
+  assert.match(scopeAt('trigger.channel'), /в каждом включённом варианте/);
+  assert.deepEqual(on(), ['По каналу', 'По триггерам']);
+});
+
+test('IR-35 несколько разрезов: инциденты складываются, включённый разрез не меняет остальные', () => {
+  const rows = Array.from({ length: 5 }, (_, index) => mixedDay(shiftDay('2026-06-01', index), '5.1')).flat();
+  const id = ({ cut, key, from, to }) => `${cut} ${key} ${from} ${to}`;
+  for (const rule of [PLAN_RULE, SERIES_RULE]) {
+    const single = ['channel', 'trigger', 'version'].map((cut) => evaluateRule(rule, {}, historyOf(rows, cut)));
+    const both = evaluateRule(rule, {}, historyOf(rows, 'channel.trigger.version'));
+    assert.deepEqual(both.events.map(id).sort(), single.flatMap(({ events }) => events.map(id)).sort());
+    assert.deepEqual(both.byCut, ['channel', 'trigger', 'version'].map((cut, index) => ({ cut, count: single[index].events.length })));
+    assert.equal(countIncidents(rule, normalizeRules(), historyOf(rows, 'channel.trigger.version')), both.events.length);
+  }
+  const history = historyOf(rows, 'channel.version');
+  const { events, buckets } = evaluateRule(PLAN_RULE, {}, history);
+  assert.deepEqual(events.map(({ cut }) => cut).sort(), ['channel', 'version'], 'positive control: инцидент есть в обоих');
+  assert.equal(buckets.reduce((total, { count }) => total + count, 0), 2);
+  const membersOf = (cut) => incidentMembers(events.find((event) => event.cut === cut), history).map((group) => group.cut);
+  assert.deepEqual([membersOf('channel'), membersOf('version')], [['segment', 'trigger', 'os', 'version'], ['segment', 'trigger']], 'состав — без разреза самого инцидента');
+});
+
+test('IR-35a поправка на случайность — внутри разреза: соседний разрез не прячет и не добавляет снижения', () => {
+  const cuts = ['channel', 'trigger', 'version'];
+  let drops = 0;
+  /* Провал последнего дня от незаметного до явного: рядом с порогом общая поправка дала бы другое число */
+  for (let bad = 2; bad <= 25; bad += 1) {
+    const rows = Array.from({ length: 12 }, (_, index) => Array.from({ length: 200 }, (__, at) => rating({
+      appeal_date: shiftDay('2026-06-15', index + 2 * Math.floor(index / 5)), channel: CHANNEL, device_os: at % 2 ? 'and' : 'ios', app_version: `5.${at % 4}`,
+      operations: [`Т${at % 8}`], mark: (index === 11 && at % 8 === 0 && at / 8 < bad) || (at * 7 + index) % 40 === 0 ? 3 : 5,
+    }))).flat();
+    const single = cuts.map((cut) => evaluateRule(DROP_RULE, {}, historyOf(rows, cut)).events.length);
+    const together = evaluateRule(DROP_RULE, {}, historyOf(rows, cuts.join('.')));
+    assert.deepEqual(together.byCut.map(({ count }) => count ?? 0), single, `провал ${bad}`);
+    drops += together.events.length;
+  }
+  assert.ok(drops > 10, `positive control: снижения есть (${drops})`);
+});
+
+test('IR-35b разрез, который нельзя проверить, — прочерк, а не ноль; периоды и строки списка — по всем разрезам', async () => {
+  /* Версия живёт пять недель: окна в полгода у неё нет, у канала есть */
+  const rows = Array.from({ length: 40 }, (_, week) => weeklyRows(1, () => week, { from: shiftDay('2026-01-12', week * 7), device_os: 'and', app_version: `5.${Math.floor(week / 5)}` })).flat();
+  assert.equal(evaluateRule(DECLINE_RULE, {}, historyOf(rows, 'version')).unavailable, SPARSE_SLICES);
+  assert.deepEqual(evaluateRule(DECLINE_RULE, {}, historyOf(rows, 'channel.version')).byCut, [{ cut: 'channel', count: 1 }, { cut: 'version', count: null }]);
+  const decline = await cardOf(DECLINE_RULE, rows);
+  const split = () => decline.body.querySelectorAll('.incident-rule__split').map(({ textContent }) => textContent);
+  decline.at({ cut: 'channel.version' });
+  assert.deepEqual(split(), ['Из них: канал 1, версии – (мало оценок)']);
+  decline.at({ cut: 'channel' });
+  assert.deepEqual(split(), []);
+
+  /* Первый разрез проверить нельзя (сегмент не заполнен), второй можно: периоды берутся и от него */
+  const noSegment = days([8, 8, 8]).map((row) => ({ ...row, segment: 'NA' }));
+  assert.equal(evaluateRule(PLAN_RULE, {}, historyOf(noSegment, 'segment')).unavailable, SPARSE_SLICES);
+  const mixed = evaluateRule(PLAN_RULE, {}, historyOf(noSegment, 'segment.trigger'));
+  assert.equal(mixed.unavailable, null);
+  assert.deepEqual(mixed.buckets.map(({ checked, count }) => [checked, count]), [[true, 1]]);
+
+  const plan = await cardOf(PLAN_RULE, days([8]));
+  plan.at({ cut: 'channel.trigger' }, { label: (cut, key) => `${cut}:${key}` });
+  assert.deepEqual(plan.body.querySelectorAll('.incident-item__slice').map(({ textContent }) => textContent).sort(), ['trigger:Платёж', 'Канал целиком']);
+});
+
+test('IR-36 состав разрезов в ссылке: порядок один, чужое и повторы отброшены, старая ссылка с одним разрезом работает', () => {
+  assert.equal(rulesToText({ cut: 'version.channel.version.нет' }), 'cut:channel.version');
+  assert.equal(rulesToText({ cut: 'channel' }), '');
+  assert.equal(rulesFromText('cut:trigger').cut, 'trigger');
+  const state = readState('?channel=АБМ&page=incidents&rules=cut:version.segment');
+  assert.equal(new URLSearchParams(toSearch(state)).get('rules'), 'cut:segment.version');
+});
+
+test('IR-37 чипы: включить, выключить, всё сразу; последний не выключается, разрез другого канала в ссылке остаётся', async () => {
+  installFakeDocument();
+  const { renderIncidentRules } = await import('../site/js/blocks/incident-rules.js');
+  const rows = mixedDay('2026-06-01', '5.1');
+  const click = (cut, choice, channel = CHANNEL) => {
+    let content = null;
+    const written = [];
+    const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
+    const channelRows = channel === CHANNEL ? rows : rows.map((row) => ({ ...row, channel }));
+    renderIncidentRules(block, { channelRows, reference, state: { channel, rules: { cut } }, label: (_, key) => key, setState: (next) => written.push(next) });
+    const input = content.querySelectorAll('.control-popover__checkbox').find(({ dataset }) => dataset.choice === choice);
+    if (input.disabled) return 'закрыт';
+    input.dispatch('change');
+    return written[0].rules.cut;
+  };
+  assert.equal(click('channel', 'По каналу'), 'закрыт');
+  assert.equal(click('channel', 'По версиям'), 'channel.version');
+  assert.equal(click('channel.version', 'По каналу'), 'version');
+  assert.equal(click('version', 'Везде'), 'channel.segment.trigger.os.version');
+  assert.equal(click('channel.segment.trigger.os.version', 'Везде'), 'channel');
+  assert.equal(click('channel.version', 'По сегментам', 'НИБ'), 'channel.segment.version');
 });
