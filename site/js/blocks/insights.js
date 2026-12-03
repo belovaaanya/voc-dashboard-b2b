@@ -7,6 +7,7 @@ import {
 } from '../core/anomalies.js';
 import { DATA_LOSS_ALPHA, DATA_LOSS_MIN_ACTIVE_DAYS, DATA_LOSS_MIN_DAILY, DATA_LOSS_MIN_PERIOD_RATINGS, DATA_LOSS_RATIO, DATA_LOSS_VOLUME_DAYS, DATA_LOSS_WINDOW } from '../core/data-loss.js';
 import { INCIDENT_MIN_DAYS, INCIDENT_MIN_DAY_RATINGS, INCIDENT_MIN_RATINGS, INCIDENT_PLAN_GAP, INCIDENT_TOP_TRIGGERS, PLAN_DROP_GAP, PLAN_DROP_MIN_RATINGS } from '../core/calendar-analysis.js';
+import { DECLINE_ALPHA, DECLINE_EDGE_WEEKS, DECLINE_GAP, DECLINE_MIN_COVERAGE, DECLINE_MIN_WEEK_RATINGS, DECLINE_WEEKS } from '../core/long-decline.js';
 import { latestDate } from '../core/dates.js';
 import { selectionDays } from '../state/chart-selection.js';
 import { EMPTY } from '../shell/block.js';
@@ -20,6 +21,7 @@ import {
   EVENT_LANES,
   eventHint,
   INCIDENT_EVENT,
+  LONG_DECLINE_EVENT,
   NEW_SLICE_EVENT,
   NEW_SLICE_MIN_DAILY,
   RELEASE_EVENT,
@@ -82,7 +84,7 @@ export const KIND_GROUPS = [{ value: 'ratings', label: 'По оценкам' }, 
 
 /*
   Главная облегчена (раздел «Для аналитика», J-228): на ней — снижение VOC, аварии, релизы и раскатки;
-  провал оценок, новый срез и инцидент — только при `context.analyst`. Выбор типа, сделанный в разделе аналитика,
+  провал оценок, новый срез, инцидент и затяжное снижение — только при `context.analyst`. Выбор типа, сделанный в разделе аналитика,
   на главной не применяется к скрытым типам
 */
 const MAIN_KINDS = new Set([ANOMALY_EVENT, INCIDENT_EVENT, RELEASE_EVENT, ROLLOUT_EVENT]);
@@ -94,7 +96,7 @@ export function kindsOf(context) {
 
 /*
   Иконка типа (неделя 16–22.11): один цвет на тип — красный снижения VOC, бирюзовый провала оценок, малиновый
-  инцидента, фиолетовый нового среза, оранжевый аварии, зелёный релиза, серый раскатки. Цвет тега строки (план,
+  инцидента, жёлтый затяжного снижения, фиолетовый нового среза, оранжевый аварии, зелёный релиза, серый раскатки. Цвет тега строки (план,
   тяжесть аварии) остаётся своим: иконка говорит «что это», тег — «насколько»
 */
 const KIND_ICON = Object.fromEntries(EVENT_LANES.map(({ kind, tone }) => [kind, tone]));
@@ -108,6 +110,7 @@ export const KINDS = [
   { value: ANOMALY_EVENT, group: 'ratings', label: 'Крит. снижение VOC', tags: [{ label: 'Снижение VOC ниже плана', color: 'negative' }, { label: 'Снижение VOC', color: 'orange' }] },
   { value: DATA_LOSS_EVENT, group: 'ratings', label: 'Провал оценок', tags: [{ label: 'Провал оценок', color: 'data-loss' }] },
   { value: SUSTAINED_EVENT, group: 'ratings', label: 'Инцидент', tags: [{ label: 'Инцидент 3\u00a0дн', color: 'negative' }] },
+  { value: LONG_DECLINE_EVENT, group: 'ratings', label: 'Затяжное снижение', tags: [{ label: `Затяжное снижение ${DECLINE_WEEKS}\u00a0нед`, color: 'yellow' }] },
   { value: NEW_SLICE_EVENT, group: 'ratings', label: 'Новый срез', tags: [{ label: 'Новый срез', color: 'purple' }] },
   { value: INCIDENT_EVENT, group: 'external', label: 'Авария', tags: [{ label: 'Авария', color: 'negative' }] },
   { value: RELEASE_EVENT, group: 'external', label: 'Релизы АБМ', tags: [{ label: 'Релиз АБМ', color: 'neutral' }, { label: 'Релиз без оценок', color: 'data-loss' }, { label: 'Релиз: оценки через 5\u00a0дн', color: 'data-loss' }] },
@@ -123,6 +126,7 @@ const days = (count, forms) => `${formatCount(count)}\u00a0${plural(count, forms
 const WORKING = ['рабочий день', 'рабочих дня', 'рабочих дней'];
 const CALENDAR = ['календарный день', 'календарных дня', 'календарных дней'];
 const PAST = ['прошлый день', 'прошлых дня', 'прошлых дней'];
+const WEEKS = ['неделя', 'недели', 'недель'];
 const RATED = ['день с оценками', 'дня с оценками', 'дней с оценками'];
 const times = (count) => `${formatCount(count)}\u00a0${plural(count, ['раз', 'раза', 'раз'])}`;
 export const KIND_RULES = {
@@ -146,6 +150,12 @@ export const KIND_RULES = {
     ['Сравнение', 'нижняя граница плана канала этого дня (рабочие — пн–пт без праздников; праздник серию не рвёт)'],
     ['Отсечка', `ниже на >\u00a0${formatNumber(INCIDENT_PLAN_GAP, 2)}, ${days(INCIDENT_MIN_DAYS, WORKING)} подряд и дольше`],
     ['Мин. объём', `триггер из топ-${formatCount(INCIDENT_TOP_TRIGGERS)} по оценкам за всю выгрузку канала; день — от ${formatRatings(INCIDENT_MIN_DAY_RATINGS)} триггера, серия — от ${formatRatings(INCIDENT_MIN_RATINGS)}`],
+  ],
+  [LONG_DECLINE_EVENT]: [
+    ['Что', `VOC по неделям пн–вс: канал, ОС, сегмент, триггер из топ-${formatCount(INCIDENT_TOP_TRIGGERS)}`],
+    ['Сравнение', `линия тренда за ${days(DECLINE_WEEKS, WEEKS)}: конец против начала`],
+    ['Отсечка', `линия опустилась на ≥\u00a0${formatNumber(DECLINE_GAP, 2)} и p\u00a0≤\u00a0${percent(DECLINE_ALPHA)} с поправкой Бенджамини — Хохберга на все разрезы недели; последние ${days(DECLINE_EDGE_WEEKS, WEEKS)} ниже первых`],
+    ['Мин. объём', `неделя — от ${formatRatings(DECLINE_MIN_WEEK_RATINGS)}, таких недель в окне ≥\u00a0${percent(DECLINE_MIN_COVERAGE)}; выгрузка короче ${formatCount(DECLINE_WEEKS)} недель не проверяется`],
   ],
   [NEW_SLICE_EVENT]: [
     ['Что', 'триггер, роль, сегмент или продукт, которых раньше не было'],
@@ -320,12 +330,29 @@ function newSliceText(event, context) {
   return { date, title, color, comment: null, detail, value, delta: null, deltaTone: 'neutral', window, sentence: `${date}. ${title}. ${detail}. ${value}. ${window}` };
 }
 
+/* Спуск за полгода: VOC — концы линии тренда, а не дня, поэтому подсказка числа своя */
+function longDeclineText(event, context) {
+  const { label: title, color } = eventType(event);
+  const date = formatDayRange(event.from, event.date);
+  const slice = event.dimension === 'channel'
+    ? (hasFilters(context.state?.filters) ? 'Весь срез' : 'Канал целиком')
+    : sliceCaption(event.dimension, context.label(event.dimension, event.key));
+  const parts = [slice, `был ${formatVoc(roundVoc(event.startVoc))}`, formatRatings(event.ratings)];
+  const value = `VOC ${formatVoc(roundVoc(event.value))}`;
+  const window = `Линия тренда недельного VOC: ${formatDelta(roundDelta(event.delta))} за ${days(event.weeks, WEEKS)}. Сработало ${formatDate(event.firedAt)}`;
+  return {
+    date, title, color, comment: null, detail: parts.join(' · '), value, valueTitle: 'VOC в конце спуска по линии тренда.',
+    delta: null, deltaTone: 'neutral', window, sentence: `${date}. ${title}. ${parts.join(', ')}. ${value}. ${window}`,
+  };
+}
+
 const NEW_SLICE_SUBJECT = { trigger: 'этого триггера', role: 'этой роли', segment: 'этого сегмента', product: 'этого продукта' };
 
 export function eventText(event, context) {
   if (event.kind === NEW_SLICE_EVENT) return newSliceText(event, context);
   if (event.kind === RELEASE_EVENT) return releaseText(event);
   if (event.kind === DATA_LOSS_EVENT) return dataLossText(event, context);
+  if (event.kind === LONG_DECLINE_EVENT) return longDeclineText(event, context);
   if (event.kind === SUSTAINED_EVENT) {
     const { label: title, color } = eventType(event);
     const date = formatDayRange(event.from, event.date);
@@ -485,7 +512,7 @@ function eventRow(block, context, event, index) {
     if (text.value === 'VOC —') value.append(emptyValue('нет оценок за день'));
     value.title = text.value === 'VOC —'
       ? 'За день события в этом разрезе нет оценок — VOC не рассчитывается.'
-      : 'VOC разреза за день события.';
+      : text.valueTitle ?? 'VOC разреза за день события.';
     detail.append(value);
   }
   const marker = element('span', 'insight-row__marker');

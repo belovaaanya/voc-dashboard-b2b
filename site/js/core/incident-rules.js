@@ -9,10 +9,10 @@ import { BELOW, MIN_EVENT_RATINGS, isWorkdayNotHoliday, markSample, workingDays 
 import { INCIDENT_MIN_DAYS, INCIDENT_MIN_DAY_RATINGS, INCIDENT_MIN_RATINGS, INCIDENT_PLAN_GAP, PLAN_DROP_GAP, PLAN_DROP_MIN_RATINGS, topTriggers } from './calendar-analysis.js';
 import { UNLABELLED, breakdown } from './breakdown.js';
 import { CRITICAL_DROP_EVENT_DAYS, dropVerdictsAcross, hasDropWindow } from './critical-drop.js';
-import { daysBetween, earliestDate, latestDate, shiftDay, weekdayOf } from './dates.js';
+import { daysBetween, earliestDate, latestDate, shiftDay } from './dates.js';
 import { NOT_SEGMENTS, metricSegments, osName } from './dimensions.js';
 import { createLabels } from './labels.js';
-import { declineRuns, declineVerdictsAcross, hasDeclineWindow, trendEnds } from './long-decline.js';
+import { DECLINE_EDGE_WEEKS, DECLINE_GAP, DECLINE_WEEKS, declineRuns, declineVerdictsAcross, hasDeclineWindow, trendEnds, wholeWeeks } from './long-decline.js';
 import { planFor } from './plan.js';
 import { recentSources } from './recent.js';
 import { roundDelta } from './round.js';
@@ -49,8 +49,8 @@ export const RULE_PARAMS = {
   seriesRatings: { rule: SERIES_RULE, min: 5, max: 5000, step: 5, initial: INCIDENT_MIN_DAY_RATINGS },
   dropShare: { rule: DROP_RULE, min: 0.5, max: 80, step: 0.1, initial: 2 },
   dropDays: { rule: DROP_RULE, min: 1, max: 60, step: 1, initial: 1 },
-  declineGap: { rule: DECLINE_RULE, min: 0.01, max: 4, step: 0.01, initial: 0.05 },
-  declineWeeks: { rule: DECLINE_RULE, min: 13, max: 52, step: 13, initial: 26 },
+  declineGap: { rule: DECLINE_RULE, min: 0.01, max: 4, step: 0.01, initial: DECLINE_GAP },
+  declineWeeks: { rule: DECLINE_RULE, min: 13, max: 52, step: 13, initial: DECLINE_WEEKS },
 };
 
 const PARAM_KEYS = Object.keys(RULE_PARAMS);
@@ -124,19 +124,6 @@ function mergeSamples(samples) {
   if (!filled.length) return null;
   const n = filled.reduce((total, sample) => total + sample.n, 0);
   return { n, mean: filled.reduce((total, sample) => total + sample.mean * sample.n, 0) / n };
-}
-
-const mondayOf = (date) => shiftDay(date, -((weekdayOf(date) + 6) % 7));
-
-/* Недели с полными буднями: оборванная крайняя неделя исказила бы конец тренда, а воскресенье без оценок — нет */
-function wholeWeeks(from, to) {
-  const weeks = [];
-  let start = mondayOf(from) === from ? from : shiftDay(mondayOf(from), 7);
-  for (; shiftDay(start, 4) <= to; start = shiftDay(start, 7)) {
-    const sunday = shiftDay(start, 6);
-    weeks.push({ from: start, to: sunday < to ? sunday : to });
-  }
-  return weeks;
 }
 
 const CHANNELS_KEPT = 2;
@@ -272,7 +259,6 @@ const dropEvents = (history, { share, minDays }) => dropRuns(history, share)
   .map(({ key, run }) => eventOf(key, run, firingDay(run, minDays, 0)));
 
 /* Состав затяжного снижения — по его концу: за всё окно разрезы ещё не просели */
-const DECLINE_TAIL_WEEKS = 4;
 
 function declineEvents({ series, weeks }, { gap, span }) {
   const verdicts = declineVerdictsAcross(series.map((item) => item.weeks), { weeks: span, minDecline: gap });
@@ -283,7 +269,7 @@ function declineEvents({ series, weeks }, { gap, span }) {
     return {
       key, from: weeks[first + 1 - span].from, to: weeks[last].to, firedAt: weeks[first].to, length: last - first + span,
       ratings: covered.reduce((total, week) => total + (week?.n ?? 0), 0), voc: end, gap: start - end,
-      days: Array.from({ length: 7 * DECLINE_TAIL_WEEKS }, (_, index) => shiftDay(weeks[last].from, index - 7 * (DECLINE_TAIL_WEEKS - 1))),
+      days: Array.from({ length: 7 * DECLINE_EDGE_WEEKS }, (_, index) => shiftDay(weeks[last].from, index - 7 * (DECLINE_EDGE_WEEKS - 1))),
     };
   }));
 }

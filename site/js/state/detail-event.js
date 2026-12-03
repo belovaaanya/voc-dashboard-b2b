@@ -5,7 +5,7 @@ import { DIMENSIONS, osName } from '../core/dimensions.js';
 
 const cuts = new Map(DIMENSIONS.map((dimension) => [dimension.key, dimension]));
 const ALLOWED = new Set(['channel', 'segment', 'trigger', 'product', 'os', 'role']);
-const KINDS = new Set(['anomaly', 'sustained-incident', 'rollout', 'incident', 'new-slice', 'release', 'data-loss']);
+const KINDS = new Set(['anomaly', 'sustained-incident', 'long-decline', 'rollout', 'incident', 'new-slice', 'release', 'data-loss']);
 
 export function normalizeDetailEvent(value) {
   if (!value || !ALLOWED.has(value.dimension) || typeof value.key !== 'string' || !value.key.trim()

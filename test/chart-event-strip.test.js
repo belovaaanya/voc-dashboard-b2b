@@ -100,9 +100,9 @@ test('placeCards: cards do not overlap each other or the line; no room — no ca
   assert.deepEqual(blocked, [], 'линия проходит по всей высоте — места нет');
 });
 
-test('неделя 16–22.11: строки полосы — снижение, авария, инцидент, релиз и раскатка рядом, новый срез, провал оценок', () => {
+test('неделя 16–22.11: строки полосы — снижение, авария, инцидент, затяжное снижение, релиз и раскатка рядом, новый срез, провал оценок', () => {
   assert.deepEqual(EVENT_LANES.map(({ kind }) => kind),
-    ['anomaly', 'incident', 'sustained-incident', 'release', 'rollout', 'new-slice', 'data-loss']);
+    ['anomaly', 'incident', 'sustained-incident', 'long-decline', 'release', 'rollout', 'new-slice', 'data-loss']);
   assert.deepEqual(EVENT_LANES.filter(({ sizeBy }) => sizeBy === 'strength').map(({ kind }) => kind), ['anomaly', 'incident'],
     'у снижения и аварии размер — сила, у остальных — число событий');
 });
