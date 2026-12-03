@@ -150,5 +150,5 @@ test('старая ссылка на «Обратную связь» откры�
   assert.ok(index.indexOf('id="full"') > index.indexOf('id="problems"') && index.indexOf('id="full"') < index.indexOf('id="page-digest"'), 'таблица — после «Топ проблем» на виде главной');
   assert.ok(!index.includes('page-feedback'));
   const shell = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
-  assert.match(shell, /\[data-mode='analyst'\]\[hidden\]\s*\{\s*display: none;/, 'скрытая колонка не показывает пустую карточку на главной');
+  assert.match(shell, /\[data-mode\]\[hidden\]\s*\{\s*display: none;/, 'скрытая колонка не показывает пустую карточку на главной');
 });

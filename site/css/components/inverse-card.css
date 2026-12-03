@@ -1,0 +1,18 @@
+/* Выбранная карточка инверсной заливкой: белая в тёмной теме, чёрная в светлой (плитки «Роли 2») */
+.inverse-card.card:has(.metric__toggle[aria-pressed='true']) {
+  border-color: var(--inverse-surface);
+  background: var(--inverse-surface);
+  box-shadow: none;
+}
+
+/* Цвета переопределены у содержимого, а не у карточки: сама поверхность берёт исходный --color-text-strong */
+.inverse-card > * {
+  --color-text-strong: var(--inverse-text);
+  --color-text-secondary: var(--inverse-text-quiet);
+  --color-text-tertiary: var(--inverse-text-quiet);
+  --color-positive-ink: var(--inverse-positive);
+  --color-delta-positive: var(--inverse-positive);
+  --color-negative-ink: var(--inverse-negative);
+  --value-gradient-met: linear-gradient(var(--inverse-positive), var(--inverse-positive));
+  --value-gradient-below: linear-gradient(var(--inverse-negative), var(--inverse-negative));
+}

@@ -68,7 +68,7 @@ const FEED_ID = 'verbatim-problem-feed';
 const viewStates = new WeakMap();
 
 function viewState(block, context) {
-  const key = JSON.stringify([context.state.channel, context.period, context.state.filters, context.state.includeCashback !== false,
+  const key = JSON.stringify([context.state.channel, context.period, context.state.filters, context.state.includeCashback !== false, context.state.roleFocus,
     normalizeDriver(context.state.driver), selectedCut]);
   let state = viewStates.get(block);
   if (state?.key !== key) {

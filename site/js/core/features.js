@@ -15,6 +15,7 @@ export const PAGE_STATUS = {
   voc: PROD,
   analyst: PROD,
   roles: PROD,
+  roles2: DEV,
   rollout: DEV,
   digest: DEV,
   incidents: DEV,
