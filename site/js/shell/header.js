@@ -18,6 +18,7 @@ import { appUpdateControl } from './app-update.js';
 import { segmented } from '../components/segmented.js';
 import { triggerChoices } from '../components/trigger-choices.js';
 import { filterPopover } from '../components/filter-popover.js';
+import { platformTabs } from '../components/platform-tabs.js';
 import { ruleHint } from '../components/rule-hint.js';
 import { ROLE_AGREEMENT_DATE, roleRule } from '../core/digest.js';
 
@@ -331,6 +332,7 @@ export function renderHeader(host, context) {
     onFiltersReset,
     slim = false,
     channelOnly = false,
+    periodOnly = false,
     month = null,
     pageTitle = null,
     metaHost = null,
@@ -355,7 +357,11 @@ export function renderHeader(host, context) {
   /* `month` — страница дайджеста: месяц вместо периода, фильтров среза и кэшбека нет — дайджест считается по всему каналу */
   /* `channelOnly` — «Подбор инцидентов»: правила считаются на всей выгрузке канала, период и фильтры на него не действуют */
   if (!channelOnly) barBefore.push(month ? renderMonth(month) : renderPeriod(period, manifest.period, onPeriodChange));
-  if (month || channelOnly) {
+  /* `periodOnly` — «Роли 2»: срез задаёт плитка роли, в шапке канал, период и у АБМ — ОС */
+  if (periodOnly) {
+    const platforms = platformTabs({ dimensions, filters: state.filters, onChange: (values) => onFilterChange('os', values), size: 'lg' });
+    if (platforms) barBefore.push(platforms);
+  } else if (month || channelOnly) {
     /* срез страница не сужает — фильтров нет */
   } else if (!slim) {
     const filters = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset);
@@ -387,8 +393,10 @@ export function renderHeader(host, context) {
     meta.append(title);
   }
   /* J-65: база дельт всех карточек метрик — одной строкой под фильтрами, а не под каждой дельтой (было J-37) */
-  if (comparedTo && !slim && !month) {
-    meta.append(element('span', 'shell-head__compared', bindShortWords(`Изменения в карточках метрик — к ${formatDayRange(comparedTo.from, comparedTo.to)}`)));
+  if (!slim && !month) {
+    const base = comparedTo && `Изменения в ${periodOnly ? 'плитках ролей' : 'карточках метрик'} — к ${formatDayRange(comparedTo.from, comparedTo.to)}`;
+    const notes = [base, periodOnly && 'без подтверждений категорий кэшбека'].filter(Boolean).join(' · ');
+    if (notes) meta.append(element('span', 'shell-head__compared', bindShortWords(notes[0].toUpperCase() + notes.slice(1))));
   }
   /*
     J-?: видимая строка заголовка уходит вверх вместе со страницей — её рисует слот `metaHost` после закреплённой шапки;

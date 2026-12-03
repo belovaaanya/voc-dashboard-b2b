@@ -143,6 +143,13 @@ export function channelDimensions(rows, channel, reference) {
   }), (cached) => cached.reference === reference).dimensions;
 }
 
+/** Платформы быстрого выбора ОС; пусто, если в канале нет обеих — выбирать нечего. */
+export function platformOptions(dimensions) {
+  const names = [OS_ANDROID, OS_IOS].map(osName);
+  const options = dimensions?.find(({ key }) => key === 'os')?.options ?? [];
+  return names.every((name) => options.includes(name)) ? names : [];
+}
+
 /* Значение без чекбокса в списке канала снять из UI нельзя: иначе оно молча сужало бы срез и убирало коридор плана */
 export function servableFilters(filters, dimensions) {
   const options = new Map(dimensions.map(({ key, options }) => [key, new Set(options)]));

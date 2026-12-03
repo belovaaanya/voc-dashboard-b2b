@@ -29,7 +29,7 @@ const PARAM_FOCUS = 'focus';
 export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'problems'];
 
 /* J-151: страницы дашборда — пункты меню; «Главная» в URL не пишется */
-export const PAGES = ['voc', 'analyst', 'roles', 'rollout', 'digest', 'incidents'];
+export const PAGES = ['voc', 'analyst', 'roles', 'roles2', 'rollout', 'digest', 'incidents'];
 export const DEFAULT_PAGE = 'voc';
 /*
   «Для аналитика» — та же главная с теми же фильтрами и срезом, но блоки показывают продвинутые режимы и колонки.
@@ -37,8 +37,10 @@ export const DEFAULT_PAGE = 'voc';
   `context.analyst`; что прятать на главной, решает он сам
 */
 export const ANALYST_PAGE = 'analyst';
-/** Какой вид страницы показывать: у «Для аналитика» он общий с главной. */
-export const viewOf = (page) => (page === ANALYST_PAGE ? DEFAULT_PAGE : page);
+/* «Роли 2» — вид главной по оценкам одной роли: плитки ролей вместо карточек метрик (docs/blocks-role-focus.md) */
+export const ROLE_FOCUS_PAGE = 'roles2';
+/** Какой вид страницы показывать: у «Для аналитика» и «Роли 2» он общий с главной. */
+export const viewOf = (page) => (page === ANALYST_PAGE || page === ROLE_FOCUS_PAGE ? DEFAULT_PAGE : page);
 /*
   Отдельной страницы «Обратная связь» нет с недели 16–22.11: таблица прямой речи — внизу «Для аналитика».
   Старая ссылка `page=feedback` (или `page=verbatim`) и ссылка с прежним периодом таблицы `verbatim-*` открывают
@@ -103,6 +105,7 @@ export function readState(search = window.location.search) {
     /* J-151: страница и месяц дайджеста; тема «Детализации» ушла вместе с карточкой */
     page: PAGES.includes(params.get('page')) ? params.get('page') : opensTable(search) ? ANALYST_PAGE : DEFAULT_PAGE,
     ...(MONTH.test(params.get('month') ?? '') ? { month: params.get('month') } : {}),
+    ...(params.get('role-focus') ? { roleFocus: params.get('role-focus') } : {}),
     ...(rules ? { rules } : {}),
     ...(ROLLOUT_ID.test(params.get('rollout') ?? '') ? { rollout: params.get('rollout') } : {}),
     filters,
@@ -115,6 +118,7 @@ export function toSearch(state) {
   if (state.page && state.page !== DEFAULT_PAGE && PAGES.includes(state.page)) params.set('page', state.page);
   if (state.channel) params.set(PARAM_CHANNEL, state.channel);
   if (state.month && MONTH.test(state.month)) params.set('month', state.month);
+  if (state.roleFocus) params.set('role-focus', state.roleFocus);
   const rules = rulesToText(state.rules);
   if (rules) params.set('rules', rules);
   if (ROLLOUT_ID.test(state.rollout ?? '')) params.set('rollout', state.rollout);
@@ -122,7 +126,8 @@ export function toSearch(state) {
   if (state.from) params.set(PARAM_FROM, state.from);
   if (state.to) params.set(PARAM_TO, state.to);
   if (state.focus) params.set(PARAM_FOCUS, state.focus);
-  if (state.includeCashback === false) params.set('cashback', '0');
+  /* «Роли 2» снимает кэшбек сама: в адресе он уехал бы на другую страницу */
+  if (state.includeCashback === false && state.page !== ROLE_FOCUS_PAGE) params.set('cashback', '0');
   const detailEvent = normalizeDetailEvent(state.detailEvent);
   if (detailEvent) {
     params.set('detail-channel', detailEvent.channel);

@@ -211,7 +211,7 @@ body::before {
 }
 
 /* Колонка только режима аналитика (таблица прямой речи) на главной скрыта: свой display у .column перебил бы hidden */
-[data-mode='analyst'][hidden] {
+[data-mode][hidden] {
   display: none;
 }
 

@@ -7,8 +7,8 @@ import { FakeElement, installFakeDocument } from '../fake-dom.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SITE = path.join(ROOT, 'site');
 
-/** Минимальный браузер для main.js; `fixture` — без выгрузки `site/data`, `reference` правит справочник фикстуры, `hostname` — хост страницы. */
-export function installBrowser({ fixture = true, reference = (value) => value, hostname } = {}) {
+/** Минимальный браузер для main.js; `fixture` — без выгрузки `site/data`, `reference` и `ratings` правят справочник и оценки фикстуры, `hostname` — хост страницы. */
+export function installBrowser({ fixture = true, reference = (value) => value, ratings = (value) => value, hostname } = {}) {
   const document = installFakeDocument();
   const hosts = {};
   const host = (id, parent = document.body) => {
@@ -24,7 +24,7 @@ export function installBrowser({ fixture = true, reference = (value) => value, h
   /* Таблица прямой речи — колонка только режима аналитика, отдельной карточкой */
   host('full');
   /* J-151: страницы дайджеста и ролей — свои слоты */
-  ['digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'incidents', 'rollout'].forEach((id) => host(id));
+  ['digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'role-tiles', 'incidents', 'rollout'].forEach((id) => host(id));
   Object.assign(document, {
     getElementById: (id) => hosts[id] ?? null,
     documentElement: new FakeElement('html'),
@@ -86,7 +86,8 @@ export function installBrowser({ fixture = true, reference = (value) => value, h
       if (hostname && String(url) === 'api/developer') return { ok: true, status: 200, json: async () => ({ developer: true }) };
       const text = fixture && String(url).startsWith('data/') ? null
         : await readFile(path.join(SITE, String(url)), 'utf8').catch(() => null);
-      const parse = () => (/\/reference\./.test(String(url)) ? reference(JSON.parse(text)) : JSON.parse(text));
+      const parse = () => (/\/reference\./.test(String(url)) ? reference(JSON.parse(text))
+        : /\/ratings\./.test(String(url)) ? ratings(JSON.parse(text)) : JSON.parse(text));
       return { ok: text !== null, status: text === null ? 404 : 200, json: async () => parse() };
     },
   });

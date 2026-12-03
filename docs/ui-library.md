@@ -51,6 +51,7 @@
 | --- | --- | --- | --- |
 | переключатель вариантов: табы, разрезы, гранулярность, каналы; подпись перед ним | `segmented` `sm` / `lg` (`C-03`); `caption` — подпись слева, табы и подпись переносятся вместе, `captionTone: 'secondary'` — подпись ярче; у опции `icons` — значки смысла, `tag` — короткая метка `{ text, tone, title }` после подписи (тегом `tag`, например «бета») | `js/components/segmented.js` | `segmented.css` |
 | масштаб графика: дни, недели, месяцы | `scaleTabs` на `segmented`; ручной масштаб помнится для периода — `periodScaleMemory` (`J-182`) | `js/components/scale-tabs.js` | `segmented.css` |
+| быстрый выбор ОС: «Все / Android / iOS» | `platformTabs({ dimensions, filters, onChange, size })` на `segmented` — пишет фильтр `os`; нет обеих ОС — `null` | `js/components/platform-tabs.js` | `segmented.css` |
 | период блока и шапки | `periodPicker` | `js/components/period-picker.js` | `shell.css` `.control-popover*` |
 | месяц дайджеста в шапке | `monthPicker` | `js/components/month-picker.js` | `shell.css` `.control-popover*` — те же кнопки-пресеты, что у периода |
 | фильтр с checkbox-списком: шапка, колонка таблицы | `filterPopover` (заголовок, draft, «Сбросить» / «Применить», `J-182`) | `js/components/filter-popover.js` | `shell.css` `.control-popover*` |
@@ -107,6 +108,7 @@
 | `.visually-hidden` | текст только для screen reader |
 | `.scroll-area` | полоса прокрутки |
 | `tabular-nums` (глобально) | моноширинные цифры у любой роли (`C-01`) |
+| `.inverse-card` (`inverse-card.css`) | выбранная карточка инверсной заливкой: белая в тёмной теме, чёрная в светлой; цвета содержимого — токены `--inverse-*` |
 | `.hover-row` (`hover-row.css`) | строка списка, которую можно выбрать: рамка и подложка `--row-hover` при наведении и фокусе; фокус — рамкой, без кольца |
 
 ## Инвентаризация

@@ -13,6 +13,8 @@ const analysisCache = recentCache();
 const calendarCache = recentCache();
 
 export const hasFilters = (filters) => Object.values(filters ?? {}).some((values) => values?.length);
+/** Срез уже канала: выбран фильтр или роль страницы «Роли 2». */
+export const isNarrowed = (state) => Boolean(state?.roleFocus) || hasFilters(state?.filters);
 
 /* Окно первых дней периода лежит до его начала, поэтому срез берётся по всей истории (`D-47`) */
 export function historyOf(context) {
@@ -40,7 +42,7 @@ export function conclusionReady(context) {
 
 /** События календаря среза уже посчитаны или не нужны: календарь нарисуется без долгого расчёта. */
 export function calendarReady(context) {
-  if (!context.rows.length) return true;
+  if (!(context.allRoles ?? context.rows).length) return true;
   const calendar = eventSelectionContext(context);
   return calendarCache.has(calendar.rows, calendarKey(calendar), sameReference(calendar.reference));
 }
@@ -63,7 +65,7 @@ function analysisOf(context) {
     return {
       reference,
       /* Агент отвечал на таблицу без фильтров: под фильтром те же ключи несут другие числа (`D-51`) */
-      insights: hasFilters(state.filters) ? insights : attachAgentAnswers(insights, reference?.insights, context.label),
+      insights: isNarrowed(state) ? insights : attachAgentAnswers(insights, reference?.insights, context.label),
     };
   }, sameReference(reference));
 }
@@ -79,8 +81,9 @@ export function calendarEventsOf(context) {
   const minimumRatings = minimumOf(context);
   return calendarCache(rows, calendarKey(context), () => {
     const history = rows.length ? historyOf(context) : [];
-    /* Релизы сверяют версии по всем оценкам канала: сбор оценок по версии от фильтров шапки не зависит (J-191) */
-    const params = { rows: history, allRows: rows, reference, period, channel: state.channel, filters: state.filters, dataEnd: latestDate(rows), minimumRatings };
+    /* Релизы сверяют версии по всем оценкам канала: сбор оценок по версии от фильтров шапки и роли не зависит (J-191) */
+    const allRows = context.allRoles ?? rows;
+    const params = { rows: history, allRows, reference, period, channel: state.channel, filters: state.filters, dataEnd: latestDate(allRows), minimumRatings };
     return { reference, events: [...calendarAnomalies(params), ...detectPlanDrops(params), ...channelEvents(reference, params), ...detectReleases(params),
       ...detectDataLoss(params), ...detectIncidents(params), ...detectLongDeclines(params), ...detectNewSlices(params)] };
   }, sameReference(reference)).events;

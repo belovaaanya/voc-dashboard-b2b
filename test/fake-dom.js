@@ -124,6 +124,13 @@ export class FakeElement {
     this.parentElement = null;
   }
 
+  prepend(...nodes) {
+    const rest = this.nodes;
+    this.nodes = [];
+    this.append(...nodes);
+    this.nodes.push(...rest);
+  }
+
   replaceChildren(...nodes) {
     for (const node of this.nodes) node.parentElement = null;
     this.nodes = [];

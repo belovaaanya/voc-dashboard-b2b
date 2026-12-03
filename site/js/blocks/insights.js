@@ -49,7 +49,7 @@ import { CRITICAL } from '../core/insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../core/plan.js';
 import { roundDelta, roundFrequency, roundShare, roundVoc } from '../core/round.js';
 import { DIMENSION_CAPTION, osName } from '../core/dimensions.js';
-import { calendarEventsOf, eventSelectionContext, hasFilters, historyOf } from '../state/event-analysis.js';
+import { calendarEventsOf, eventSelectionContext, historyOf, isNarrowed } from '../state/event-analysis.js';
 
 const NBSP = ' ';
 
@@ -196,7 +196,7 @@ export function insightText(insight, { label, state }) {
   const isVoc = insight.metric === VOC_METRIC;
   const { label: title, color } = eventType(insight);
   const slice = insight.dimension === 'channel'
-    ? (hasFilters(state.filters) ? 'Весь срез' : 'Канал целиком')
+    ? (isNarrowed(state) ? 'Весь срез' : 'Канал целиком')
     : sliceCaption(insight.dimension, label(insight.dimension, insight.key));
 
   const notes = [];
@@ -308,7 +308,7 @@ function dataLossText(event, context) {
   const { label: title, color } = eventType(event);
   const date = event.streak > 1 ? formatDayRange(event.from, event.date) : formatDate(event.date);
   const slice = event.dimension === 'channel'
-    ? (hasFilters(context.state?.filters) ? 'Весь срез' : 'Канал целиком')
+    ? (isNarrowed(context.state) ? 'Весь срез' : 'Канал целиком')
     : event.dimension === 'os' ? event.key
       : `${LOSS_CAPTION[event.dimension]}: ${event.dimension === 'app_version' ? event.key : context.label(event.dimension, event.key)}`;
   const before = formatNumber(Math.round(event.before));
@@ -335,7 +335,7 @@ function longDeclineText(event, context) {
   const { label: title, color } = eventType(event);
   const date = formatDayRange(event.from, event.date);
   const slice = event.dimension === 'channel'
-    ? (hasFilters(context.state?.filters) ? 'Весь срез' : 'Канал целиком')
+    ? (isNarrowed(context.state) ? 'Весь срез' : 'Канал целиком')
     : sliceCaption(event.dimension, context.label(event.dimension, event.key));
   const parts = [slice, `был ${formatVoc(roundVoc(event.startVoc))}`, formatRatings(event.ratings)];
   const value = `VOC ${formatVoc(roundVoc(event.value))}`;
@@ -543,8 +543,8 @@ export function noAnomaliesText(context) {
 }
 
 /* Те же оценки и конец данных, что у `calendarAnomalies`: текст объясняет именно этот вердикт */
-function windowParams({ rows, reference, period }, history, day = null) {
-  return { rows: history, reference, period, day, dataEnd: latestDate(rows) };
+function windowParams({ rows, allRoles = rows, reference, period }, history, day = null) {
+  return { rows: history, reference, period, day, dataEnd: latestDate(allRoles) };
 }
 
 /** Выбранный день без событий (R-41): почему пусто — выходной, день вне периода или ровный день. Лента общая (J-50). */
@@ -652,7 +652,8 @@ function daysChip(context) {
 
 export function renderInsights(block, context) {
   block.setTitle('Календарь событий');
-  if (!context.rows.length) {
+  /* У роли без оценок остаются события канала */
+  if (!(context.allRoles ?? context.rows).length) {
     block.setHead();
     block.setState(EMPTY);
     return;
