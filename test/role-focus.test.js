@@ -88,11 +88,13 @@ test('на других страницах роли нет, фильтры де�
   assert.equal(isNarrowed({ filters: {}, roleFocus: 'Бухгалтер' }), true);
 });
 
-test('у продакта страница «в разработке» открывает главную без следов роли', () => {
+test('у продакта «Роли 2» открываются с ролью (бета), а страница «в разработке» — главная без следов роли', () => {
   setDeveloperAllowed(false);
   const { state } = resolve({ page: 'roles2', channel: 'НИБ', roleFocus: 'Бухгалтер' });
-  assert.equal(state.page, 'voc');
-  assert.ok(!('roleFocus' in state));
+  assert.deepEqual([state.page, state.roleFocus], ['roles2', 'Бухгалтер']);
+  const hidden = resolve({ page: 'digest', channel: 'НИБ', roleFocus: 'Бухгалтер' }).state;
+  assert.equal(hidden.page, 'voc');
+  assert.ok(!('roleFocus' in hidden));
 });
 
 test('роль живёт в URL', () => {

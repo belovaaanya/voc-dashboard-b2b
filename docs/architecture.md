@@ -88,7 +88,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 
 | Слой | Что лежит | Вправе импортировать |
 | --- | --- | --- |
-| `core/` | расчёты ([calc-core](calc-core.md)), `features` — статусы страниц и блоков «в проде» / «в разработке» ([ui-shell](ui-shell.md#в-проде-и-в-разработке)), `format.js` (`D-20`), `dates.js` — разбор и сдвиг ISO-дат, справочники измерений и подписей, листы и сборка `xlsx`, вход LLM `conclusion-payload` | только `core/` |
+| `core/` | расчёты ([calc-core](calc-core.md)), `features` — статусы страниц и блоков «в проде» / «бета» / «в разработке» ([ui-shell](ui-shell.md#в-проде-и-в-разработке)), `format.js` (`D-20`), `dates.js` — разбор и сдвиг ISO-дат, справочники измерений и подписей, листы и сборка `xlsx`, вход LLM `conclusion-payload` | только `core/` |
 | `state/` | `url-state`, `resolve-state` — полное состояние из запрошенного в URL, без DOM; `selection`, `controls`, выбор дней и событий (`chart-selection`, `detail-event`), `driver-pick` — выбранный антидрайвер, `rollouts` — сохранённые списки пинов раскаток ([blocks-rollout](blocks-rollout.md)), `developer-mode` — режим разработчика и вид продакта ([ui-shell](ui-shell.md#в-проде-и-в-разработке)), `focus` — срез выбранной даты, `event-analysis` — события среза с кэшем | `core/` |
 | `io/` | `loader` — единственный модуль, который ходит за данными; `llm-conclusion` — запрос к LLM; `pin-file` — чтение списка пинов из CSV и Excel; `desktop` | `core/`, `state/` |
 | `ui/` | `dom`, `icons`, `popover`, `motion`, `page-height` — удержание высоты страницы при перерисовке ([ui-shell](ui-shell.md)), `download` — скачивание `xlsx` | `core/` |

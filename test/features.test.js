@@ -13,7 +13,7 @@ globalThis.localStorage = {
 let reloads = 0;
 globalThis.location = { hostname: 'localhost', search: '', reload: () => { reloads += 1; } };
 
-const { BLOCK_STATUS, DEV, PAGE_STATUS, PROD, blockShown, pageShown } = await import('../site/js/core/features.js');
+const { BETA, BLOCK_STATUS, DEV, PAGE_STATUS, PROD, blockShown, pageShown } = await import('../site/js/core/features.js');
 const mode = await import('../site/js/state/developer-mode.js');
 const { PAGES } = await import('../site/js/state/url-state.js');
 const { resolveState } = await import('../site/js/state/resolve-state.js');
@@ -32,11 +32,14 @@ const navPages = () => {
 };
 const reset = () => { storage.clear(); mode.setDeveloperAllowed(false); };
 
-test('FT-1 у каждой страницы меню — явный статус; сейчас в разработке «Роли 2», раскатки, дайджест, «Подбор инцидентов», «Эмоции», «Путь до оценки» и «Статистика обзвона»', () => {
-  assert.deepEqual(PAGES.filter((page) => ![PROD, DEV].includes(PAGE_STATUS[page])), []);
+test('FT-1 у каждой страницы меню — явный статус; «Роли 2», «Раскатки» и «Путь до оценки» — бета, в разработке дайджест, «Подбор инцидентов», «Эмоции» и «Статистика обзвона»', () => {
+  assert.deepEqual(PAGES.filter((page) => ![PROD, BETA, DEV].includes(PAGE_STATUS[page])), []);
   assert.deepEqual(SECTIONS.map(({ id }) => id).filter((id) => !(id in PAGE_STATUS)), []);
-  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['roles2', 'rollout', 'digest', 'incidents']);
-  assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions', 'rating-path']);
+  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['digest', 'incidents']);
+  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === BETA), ['roles2', 'rollout']);
+  assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions']);
+  assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === BETA), ['rating-path']);
+  assert.equal(blockShown('rating-path', false), true, 'блок-бета виден продакту');
   assert.equal(pageShown('voc', false), true, 'positive control: главная в проде');
   assert.equal(pageShown('digest', false), false);
   assert.equal(pageShown('digest', true), true);
@@ -48,9 +51,15 @@ test('FT-2 обычный режим: страницы «в разработке
   reset();
   assert.equal(mode.isDeveloperMode(), false, 'по умолчанию — режим продакта');
   const { host, pages } = navPages();
-  assert.deepEqual(pages, ['voc', 'analyst', 'roles']);
+  assert.deepEqual(pages, ['voc', 'analyst', 'roles', 'roles2', 'rollout']);
   assert.equal(host.querySelector('[data-action="view-mode"]'), null, 'у продакта нет переключателя вида');
-  assert.equal(host.querySelector('.side-nav__dev'), null);
+  const marks = host.querySelectorAll('.side-nav__dev');
+  assert.deepEqual(marks.map((node) => node.textContent), ['Бета', 'Бета'], 'метка только у беты');
+  const rollout = host.querySelectorAll('.side-nav__link').find((node) => node.dataset.page === 'rollout');
+  assert.ok(rollout.classList.contains('side-nav__link--beta'));
+  assert.match(rollout.dataset.navHint, /^Сравнение клиентов раскатки.+\. Бета: раздел в разработке/);
+  assert.equal(resolvePage('rollout'), 'rollout', 'прямая ссылка на бету открывается у продакта');
+  assert.equal(resolvePage('roles2'), 'roles2');
   assert.equal(resolvePage('digest'), 'voc', 'прямая ссылка ?page=digest — главная');
   assert.equal(resolvePage('roles'), 'roles', 'positive control: страница в проде открывается');
 });
@@ -79,7 +88,7 @@ test('FT-4 «Смотреть как продакт» показывает ве�
   mode.setDeveloperAllowed(true);
   assert.equal(mode.isViewingAsProduct(), true, 'выбор пережил перезагрузку');
   const { host, pages } = navPages();
-  assert.deepEqual(pages, ['voc', 'analyst', 'roles'], 'как у продакта');
+  assert.deepEqual(pages, ['voc', 'analyst', 'roles', 'roles2', 'rollout'], 'как у продакта');
   assert.equal(resolvePage('digest'), 'voc');
   const back = host.querySelector('[data-action="view-mode"]');
   assert.equal(back.querySelector('.side-nav__label').textContent, 'Режим разработчика');

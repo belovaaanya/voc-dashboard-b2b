@@ -15,13 +15,23 @@ import { methodologyItems } from '../core/methodology.js';
 import { bindPopover, popoverPanel } from '../ui/popover.js';
 import { copyButton } from '../components/copy-button.js';
 import { animateNav } from './nav-motion.js';
-import { DEV, pageShown, pageStatus } from '../core/features.js';
+import { BETA, DEV, pageShown, pageStatus } from '../core/features.js';
 import { isDeveloperAllowed, isDeveloperMode, isViewingAsProduct, setViewAsProduct } from '../state/developer-mode.js';
 import { tag } from '../components/tag.js';
 
-/* J-?: метка непроверенного в режиме разработчика — у пункта меню и в шапке карточки (core/features.js) */
-export const DEV_LABEL = 'В разработке';
-const DEV_HINT = 'В разработке: продакты эту страницу не видят';
+/* Метка статуса — у пункта меню и в шапке карточки: «Бета» видят все, «В разработке» — режим разработчика (core/features.js) */
+const STATUS_MARKS = {
+  [BETA]: { text: 'Бета', tone: 'neutral', hint: 'Бета: раздел в разработке, вид и расчёты могут измениться' },
+  [DEV]: { text: 'В разработке', tone: 'orange', hint: 'В разработке: продакты эту страницу не видят' },
+};
+
+export function statusTag(status) {
+  const mark = STATUS_MARKS[status];
+  if (!mark) return null;
+  const node = tag(mark.text, mark.tone);
+  if (status === BETA) node.title = mark.hint;
+  return node;
+}
 
 export const NAV_KEY = 'voc.nav';
 const COLLAPSED = 'collapsed';
@@ -222,14 +232,16 @@ export function renderSideNav(host, context) {
   const developer = isDeveloperMode();
   /* J-?: страница «в разработке» вне режима разработчика — без пункта меню */
   for (const section of SECTIONS.filter(({ id }) => pageShown(id, developer))) {
-    const dev = developer && pageStatus(section.id) === DEV;
+    const status = pageStatus(section.id);
+    const mark = STATUS_MARKS[status];
     const item = element('li');
     const link = element('a', 'side-nav__link');
     /* Настоящая ссылка: открывается в новой вкладке; обычный клик переключает страницу без перезагрузки */
     link.href = pageHref(globalThis.location?.search ?? '', section.id);
     link.dataset.navTitle = section.label;
-    if (section.hint || dev) link.dataset.navHint = dev ? DEV_HINT : section.hint;
-    if (dev) link.classList.add('side-nav__link--dev');
+    if (section.hint || mark) link.dataset.navHint = status === BETA && section.hint ? `${section.hint}. ${mark.hint}` : mark?.hint ?? section.hint;
+    if (mark) link.classList.add('side-nav__link--dev');
+    if (status === BETA) link.classList.add('side-nav__link--beta');
     link.dataset.page = section.id;
     link.dataset.action = `page-${section.id}`;
     if (section.id === page) link.setAttribute('aria-current', 'page');
@@ -240,10 +252,10 @@ export function renderSideNav(host, context) {
       if (section.id !== page) context.onNavigate(section.id);
     });
     link.append(icon(section.icon, 'side-nav__icon'), navLabel(section.label));
-    if (dev) {
-      const mark = element('span', 'side-nav__dev');
-      mark.append(tag(DEV_LABEL, 'orange'));
-      link.append(mark);
+    if (mark) {
+      const line = element('span', 'side-nav__dev');
+      line.append(statusTag(status));
+      link.append(line);
     }
     item.append(link);
     list.append(item);

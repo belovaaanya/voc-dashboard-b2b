@@ -295,6 +295,10 @@ body::before {
   content: '';
 }
 
+:root[data-nav='collapsed'] .side-nav__link--beta::after {
+  background: var(--color-text-secondary);
+}
+
 /* Вид продакта в режиме разработчика: пункт возврата — заметной рамкой тона, чтобы не забыть, что видно не всё */
 .side-nav__view--product {
   flex-wrap: wrap;
