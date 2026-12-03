@@ -1,0 +1,47 @@
+/* Группы: в раскатке — сплошной яркий тон, вне её — серый; `--tone` берут ключ легенды, линия и точки */
+.compare-key--inside {
+  --tone: var(--color-text-strong);
+}
+
+.compare-key--outside {
+  --tone: var(--chart-line-neutral);
+}
+
+.compare-lines__line {
+  fill: none;
+  stroke: var(--tone);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: calc(var(--divider-width) * 2);
+}
+
+.compare-key--outside .compare-lines__line {
+  stroke-dasharray: var(--space-1) var(--space-1);
+}
+
+/* Шаг без оценок — мостом из точек, а не линией (D-54) */
+.compare-lines__bridge {
+  fill: none;
+  stroke: var(--chart-line-neutral);
+  stroke-dasharray: 0 var(--space-2);
+  stroke-linecap: round;
+  stroke-width: calc(var(--divider-width) * 2);
+}
+
+.compare-lines__point {
+  fill: var(--tone);
+}
+
+.compare-lines__gap {
+  fill: var(--tone);
+  opacity: var(--chart-depth-opacity);
+}
+
+.compare-lines__guide {
+  stroke: var(--color-text-tertiary);
+  stroke-width: var(--divider-width);
+}
+
+.compare-lines__hit {
+  fill: transparent;
+}

@@ -1,0 +1,333 @@
+/* Страница «Раскатки» — docs/blocks-rollout.md */
+
+.rollout,
+.rollout-compare {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.rollout__caption,
+.rollout__name,
+.rollout-compare__verdict,
+.rollout-form__status {
+  margin: 0;
+}
+
+.rollout__caption,
+.rollout-form__hint,
+.rollout-form__status {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.rollout-form__status {
+  color: var(--color-text-secondary);
+}
+
+.rollout-form__status:empty {
+  display: none;
+}
+
+.rollout__tabs {
+  flex-wrap: wrap;
+  align-self: flex-start;
+}
+
+.rollout__button {
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: var(--hairline) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: var(--control-raised);
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rollout__button:hover {
+  background: var(--control-raised-hover);
+  color: var(--color-text-strong);
+}
+
+.rollout__button:disabled {
+  cursor: progress;
+}
+
+.rollout__button[data-confirm='true'] {
+  color: var(--color-negative);
+}
+
+.rollout__button--main,
+.rollout__button--main:hover {
+  border-color: var(--color-text-strong);
+  background: var(--color-text-strong);
+  color: var(--color-on-accent);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
+}
+
+.rollout-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: calc(var(--space-10) * 16);
+}
+
+.rollout-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.rollout-form__label {
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.rollout-form__input {
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--hairline) solid var(--color-control-border);
+  border-radius: var(--radius-control);
+  background: var(--control-surface);
+  color: var(--color-text-strong);
+  font: var(--type-text);
+  letter-spacing: var(--tracking-text);
+}
+
+.rollout-form__input:hover {
+  border-color: var(--color-border-strong);
+}
+
+.rollout-form__input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.rollout-form__pins {
+  resize: vertical;
+}
+
+.rollout-form__actions,
+.rollout__paging {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.rollout__paging:empty {
+  display: none;
+}
+
+.rollout__name,
+.rollout-compare__verdict {
+  color: var(--color-text-strong);
+  font: var(--type-cause);
+  letter-spacing: var(--tracking-cause);
+}
+
+/* Два числа по краям, между ними — «бабочка» оценок */
+.rollout-compare__groups {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-10);
+  align-items: center;
+  padding-block: var(--space-4);
+}
+
+.rollout-group__name {
+  color: var(--color-text-secondary);
+  font: var(--type-title);
+  letter-spacing: var(--tracking-title);
+}
+
+.rollout-group .rollout-group__value {
+  font: var(--type-value-lg);
+  letter-spacing: var(--tracking-value-lg);
+}
+
+.rollout-group--outside .rollout-group__value {
+  color: var(--color-neutral);
+}
+
+.rollout-marks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.rollout-marks__row {
+  display: grid;
+  grid-template-columns: var(--distribution-percent-width) minmax(0, 1fr) var(--space-6) minmax(0, 1fr) var(--distribution-percent-width);
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.rollout-marks__score,
+.rollout-marks__share {
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  white-space: nowrap;
+}
+
+.rollout-marks__score {
+  text-align: center;
+}
+
+.rollout-marks__share {
+  text-align: end;
+}
+
+.rollout-marks__share--outside {
+  text-align: start;
+}
+
+.rollout-marks__track {
+  display: flex;
+  overflow: hidden;
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-sunken);
+}
+
+.rollout-marks__track--inside {
+  justify-content: flex-end;
+}
+
+.rollout-marks__fill {
+  width: var(--rollout-share);
+  border-radius: inherit;
+  background: var(--chart-line-neutral);
+}
+
+.rollout-marks__track--inside .rollout-marks__fill {
+  background: var(--color-text-strong);
+}
+
+.rollout-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: var(--color-text-strong);
+  font: var(--type-text);
+  letter-spacing: var(--tracking-text);
+}
+
+.rollout-table :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  text-align: end;
+  vertical-align: middle;
+}
+
+.rollout-table :is(th, td):first-child {
+  width: 26%;
+  padding-inline-start: 0;
+  text-align: start;
+}
+
+.rollout-table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.rollout-table .rollout-table__chart {
+  width: 38%;
+  padding-inline: var(--space-6);
+}
+
+.rollout-table thead :is(th, td) {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  white-space: nowrap;
+}
+
+.rollout-table tbody :is(th, td) {
+  border-block-start: var(--hairline) solid var(--color-card-border);
+}
+
+.rollout-table tbody th {
+  color: var(--color-text-list);
+  font: var(--type-text);
+  letter-spacing: var(--tracking-text);
+  overflow-wrap: anywhere;
+}
+
+.rollout-table__value,
+.rollout-table__count {
+  display: block;
+}
+
+.rollout-table__count,
+.rollout-table__empty {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.rollout-table__count {
+  white-space: nowrap;
+}
+
+.rollout-scale {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* «Гантель»: дорожка во всю колонку, точки — по общей шкале таблицы */
+.rollout-gap {
+  --rollout-bridge: var(--color-border-strong);
+
+  position: relative;
+  display: block;
+  height: var(--space-4);
+}
+
+.rollout-gap--toned {
+  --rollout-bridge: var(--tone);
+}
+
+.rollout-gap::before,
+.rollout-gap__bridge {
+  position: absolute;
+  inset-block-start: 50%;
+  border-radius: var(--radius-pill);
+  content: '';
+  translate: 0 -50%;
+}
+
+.rollout-gap::before {
+  inset-inline: 0;
+  height: var(--divider-width);
+  background: var(--chart-grid);
+}
+
+.rollout-gap__bridge {
+  inset-inline: var(--rollout-from) calc(100% - var(--rollout-to));
+  height: var(--space-1);
+  background: var(--rollout-bridge);
+}
+
+.rollout-gap__end {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--rollout-at);
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-text-strong);
+  translate: -50% -50%;
+}
+
+.rollout-gap__end--outside {
+  width: var(--space-4);
+  height: var(--space-4);
+  border: calc(var(--divider-width) * 2) solid var(--chart-line-neutral);
+  background: var(--color-surface);
+}

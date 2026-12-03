@@ -396,6 +396,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual((rating.legalclientid, rating.legclientauthorizedpersonid), ("000123", "4567"))
         item = converter.build_verbatim(extract)["items"]["VOC-1"]
         self.assertEqual((item["legalclientid"], item["legclientauthorizedpersonid"]), ("000123", "4567"))
+        self.assertEqual(converter.build_pins(extract), {"items": {"VOC-1": ["000123", "4567"]}})
         fact = converter.build_ratings(extract)[0]
         for name in vs.PIN_FIELDS:
             self.assertNotIn(name, fact, "пины не в строке среза: она уходит в ссылку и расчёты")
@@ -411,6 +412,21 @@ class ImportTest(unittest.TestCase):
         self.assertEqual([row["last_action"] for row in rows], ["OPEN_STATEMENT"], "строки одной оценки: первое заполненное, не конфликт")
         without = converter.build_ratings(vs.prepare_import(self.workbook()))
         self.assertNotIn("last_action", without[0], "колонки нет — ключа нет")
+
+    def test_pins_file_covers_ratings_without_text_and_is_optional(self):
+        """Файл pins несёт и оценку без комментария — по одним оценкам с текстом VOC раскатки смещён; без пинов файла нет."""
+        headers = HEADERS + ["legalclientid"]
+        values = [None if name in ("result_client_comment", "result_oslk_expertise_name") else value for name, value in zip(HEADERS, VALUES)]
+        extract = self.workbook(headers, values + ["000123"])
+        self.assertNotIn("VOC-1", converter.build_verbatim(extract)["items"])
+        self.assertEqual(converter.build_pins(extract)["items"], {"VOC-1": ["000123", None]})
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            files, _ = converter.write_data(extract, set(), out, "тест")
+            self.assertEqual([file["role"] for file in files], [*converter.ROLES, converter.PINS_ROLE])
+            files, removed = converter.write_data(self.workbook(), set(), out, "тест")
+            self.assertEqual([file["role"] for file in files], converter.ROLES)
+            self.assertTrue(any(name.startswith("pins.") for name in removed), "прежние пины удалены с диска")
 
     def test_client_pins_do_not_block_duplicate_rows_of_one_rating(self):
         """Строка разметки без пина и строка выгрузки с пином одного кода — не конфликт факта, пин сохраняется."""

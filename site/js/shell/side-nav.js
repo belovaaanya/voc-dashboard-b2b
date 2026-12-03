@@ -36,6 +36,7 @@ export const SECTIONS = [
   /* Та же главная в режиме аналитика: продвинутые разрезы и колонки блоков (`context.analyst`) */
   { id: 'analyst', label: 'Для аналитика', icon: 'analyst', hint: 'Главная с продвинутыми режимами: урон, влияние, все типы событий и колонки' },
   { id: 'roles', label: 'VOC ролей', icon: 'users' },
+  { id: 'rollout', label: 'Раскатки', icon: 'rollout', hint: 'Сравнение клиентов раскатки и остальных по списку пинов' },
   { id: 'digest', label: 'VOC-дайджест', icon: 'digest' },
   { id: 'incidents', label: 'Подбор инцидентов', icon: 'sliders', hint: 'Пороги правил на всей выгрузке: сколько инцидентов даст каждое' },
 ];

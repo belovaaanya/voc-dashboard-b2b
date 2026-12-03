@@ -24,7 +24,7 @@ export function installBrowser({ fixture = true, reference = (value) => value, h
   /* Таблица прямой речи — колонка только режима аналитика, отдельной карточкой */
   host('full');
   /* J-151: страницы дайджеста и ролей — свои слоты */
-  ['digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'incidents'].forEach((id) => host(id));
+  ['digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'incidents', 'rollout'].forEach((id) => host(id));
   Object.assign(document, {
     getElementById: (id) => hosts[id] ?? null,
     documentElement: new FakeElement('html'),

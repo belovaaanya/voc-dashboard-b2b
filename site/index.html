@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="css/components/chart-timeline.css">
 <link rel="stylesheet" href="css/components/heat-cell.css">
 <link rel="stylesheet" href="css/components/slider.css">
+<link rel="stylesheet" href="css/components/compare-lines.css">
 <link rel="stylesheet" href="css/blocks/metrics.css">
 <link rel="stylesheet" href="css/blocks/distribution.css">
 <link rel="stylesheet" href="css/blocks/conclusion.css">
@@ -43,6 +44,7 @@
 <link rel="stylesheet" href="css/blocks/emotions.css">
 <link rel="stylesheet" href="css/blocks/incident-rules.css">
 <link rel="stylesheet" href="css/blocks/rating-path.css">
+<link rel="stylesheet" href="css/blocks/rollout.css">
 <!-- modulepreload: node tools/module_preload.mjs --write -->
 <link rel="modulepreload" href="js/blocks/antidrivers.js">
 <link rel="modulepreload" href="js/blocks/call-stats.js">
@@ -57,6 +59,8 @@
 <link rel="modulepreload" href="js/blocks/metric-card.js">
 <link rel="modulepreload" href="js/blocks/plan-days.js">
 <link rel="modulepreload" href="js/blocks/rating-path.js">
+<link rel="modulepreload" href="js/blocks/rollout-charts.js">
+<link rel="modulepreload" href="js/blocks/rollout.js">
 <link rel="modulepreload" href="js/blocks/verbatim-cards.js">
 <link rel="modulepreload" href="js/blocks/verbatim-table.js">
 <link rel="modulepreload" href="js/blocks/voc-channel.js">
@@ -64,6 +68,7 @@
 <link rel="modulepreload" href="js/components/badge.js">
 <link rel="modulepreload" href="js/components/chart-timeline.js">
 <link rel="modulepreload" href="js/components/chart-tooltip.js">
+<link rel="modulepreload" href="js/components/compare-lines.js">
 <link rel="modulepreload" href="js/components/copy-button.js">
 <link rel="modulepreload" href="js/components/delta.js">
 <link rel="modulepreload" href="js/components/detail-event-chip.js">
@@ -127,10 +132,12 @@
 <link rel="modulepreload" href="js/core/methodology.js">
 <link rel="modulepreload" href="js/core/metrics.js">
 <link rel="modulepreload" href="js/core/period.js">
+<link rel="modulepreload" href="js/core/pin-list.js">
 <link rel="modulepreload" href="js/core/plan.js">
 <link rel="modulepreload" href="js/core/rating-path.js">
 <link rel="modulepreload" href="js/core/recent.js">
 <link rel="modulepreload" href="js/core/rest-days.js">
+<link rel="modulepreload" href="js/core/rollout.js">
 <link rel="modulepreload" href="js/core/round.js">
 <link rel="modulepreload" href="js/core/segment-trend.js">
 <link rel="modulepreload" href="js/core/significance.js">
@@ -142,6 +149,7 @@
 <link rel="modulepreload" href="js/io/desktop.js">
 <link rel="modulepreload" href="js/io/llm-conclusion.js">
 <link rel="modulepreload" href="js/io/loader.js">
+<link rel="modulepreload" href="js/io/pin-file.js">
 <link rel="modulepreload" href="js/shell/app-update.js">
 <link rel="modulepreload" href="js/shell/block.js">
 <link rel="modulepreload" href="js/shell/data-import.js">
@@ -161,6 +169,7 @@
 <link rel="modulepreload" href="js/state/focus.js">
 <link rel="modulepreload" href="js/state/group-step.js">
 <link rel="modulepreload" href="js/state/resolve-state.js">
+<link rel="modulepreload" href="js/state/rollouts.js">
 <link rel="modulepreload" href="js/state/selection.js">
 <link rel="modulepreload" href="js/state/url-state.js">
 <link rel="modulepreload" href="js/ui/dom.js">
@@ -216,6 +225,11 @@
       <div class="digest__segments" id="digest-segments"></div>
       <div class="digest__dko" id="digest-dko"></div>
       <div class="digest__pair" id="digest-side"></div>
+    </div>
+
+    <!-- «Раскатки»: список пинов и сравнение клиентов внутри и вне раскатки -->
+    <div class="page-view" id="page-rollout" data-page="rollout" hidden>
+      <div class="column" id="rollout"></div>
     </div>
 
     <!-- J-151: «VOC ролей» — страница в работе -->

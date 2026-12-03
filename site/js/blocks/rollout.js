@@ -1,0 +1,449 @@
+/*
+  Страница «Раскатки» (docs/blocks-rollout.md): список пинов с названием, сравнение клиентов раскатки и остальных,
+  продукты, триггеры и проблемы обеих групп. Продукт раскатки может быть любым. Период и фильтры — шапки дашборда. Расчёт — core/rollout.js, списки — state/rollouts.js
+*/
+
+import { EMPTY, ERROR, LOADING } from '../shell/block.js';
+import { compareChart, compareLegend } from '../components/compare-lines.js';
+import { delta } from '../components/delta.js';
+import { emptyValue } from '../components/empty-value.js';
+import { pagingButtons } from '../components/paging.js';
+import { segmented } from '../components/segmented.js';
+import { emptyTableRow, statusPanel } from '../components/status-panel.js';
+import { valueDelta } from '../components/value-delta.js';
+import { bindShortWords, formatCount, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
+import { trendOf } from '../core/metrics.js';
+import { parsePinText } from '../core/pin-list.js';
+import { recentCache } from '../core/recent.js';
+import { MINIMUM_CLIENTS, PIN_KINDS, compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, rolloutSeries, splitByPins } from '../core/rollout.js';
+import { PIN_FILE_TYPES, readPinFile } from '../io/pin-file.js';
+import { NAME_MAX, currentRollout, listRollouts, removeRollout, saveRollout } from '../state/rollouts.js';
+import { element } from '../ui/dom.js';
+import { DELTA_SHAPES, GROWTH, valueNode } from './metric-card.js';
+import { GROUPS, gapNode, marksChart } from './rollout-charts.js';
+
+const PINS = ['пин', 'пина', 'пинов'];
+const CONFIRM_MS = 4000;
+const PAGE_ROWS = 10;
+const CLIENTS = ['клиент', 'клиента', 'клиентов'];
+const CUTS = [{ value: 'products', label: 'Продукты' }, { value: 'triggers', label: 'Триггеры' }, { value: 'problems', label: 'Проблемы' }];
+
+/* Открытая форма: `{ id, name, text, message, form }`; пришли пины или сменился период — узел формы тот же, ввод и фокус на месте */
+let draft = null;
+/* Список не записался в хранилище окна: сказать, что он пропадёт после закрытия */
+let storedFailed = false;
+let selectedCut = 'products';
+let shownRows = PAGE_ROWS;
+
+const pinsText = (count) => `${formatCount(count)} ${plural(count, PINS)}`;
+
+function button(text, className, action, onClick) {
+  const node = element('button', className, text);
+  node.type = 'button';
+  node.dataset.action = action;
+  node.addEventListener('click', onClick);
+  return node;
+}
+
+/* Второе нажатие подтверждает: удалённый список вернёт только повторная загрузка */
+function removeButton(onRemove) {
+  let timer = null;
+  const node = button('Удалить', 'rollout__button', 'rollout-remove', () => {
+    if (node.dataset.confirm === 'true') {
+      clearTimeout(timer);
+      onRemove();
+      return;
+    }
+    node.dataset.confirm = 'true';
+    node.textContent = 'Точно удалить';
+    timer = setTimeout(() => {
+      delete node.dataset.confirm;
+      node.textContent = 'Удалить';
+    }, CONFIRM_MS);
+  });
+  return node;
+}
+
+function field(caption, control, hint) {
+  const label = element('label', 'rollout-form__field');
+  label.append(element('span', 'rollout-form__label', caption), control);
+  if (hint) label.append(element('span', 'rollout-form__hint', bindShortWords(hint)));
+  return label;
+}
+
+function parsedText({ pins, rejected, duplicates }) {
+  if (!pins.length && !rejected) return '';
+  return [
+    `В списке ${pinsText(pins.length)}`,
+    duplicates ? `повторов: ${formatCount(duplicates)}` : null,
+    rejected ? `не похоже на пин: ${formatCount(rejected)}` : null,
+  ].filter(Boolean).join(' · ');
+}
+
+/* Пины файла дописываются в поле: видно, что загружено, и список можно поправить до сохранения */
+function fileControl(area, save, isOpen, onRead, onError) {
+  const input = element('input', 'visually-hidden');
+  input.type = 'file';
+  input.accept = PIN_FILE_TYPES;
+  input.tabIndex = -1;
+  input.setAttribute('aria-hidden', 'true');
+  const pick = button('Загрузить CSV или Excel', 'rollout__button', 'rollout-file', () => input.click());
+  input.addEventListener('change', async () => {
+    const [file] = input.files;
+    input.value = '';
+    if (!file) return;
+    pick.disabled = true;
+    save.disabled = true;
+    try {
+      const { pins, rejected } = await readPinFile(file);
+      /* Форму отменили, пока файл читался: его пины не должны попасть в другой список */
+      if (!isOpen()) return;
+      area.value = [area.value.trim(), pins.join('\n')].filter(Boolean).join('\n');
+      onRead(rejected);
+    } catch (error) {
+      if (isOpen()) onError(error.message);
+    } finally {
+      pick.disabled = false;
+      save.disabled = false;
+    }
+  });
+  return [pick, input];
+}
+
+const focusAction = (block, ...actions) => actions.map((action) => block.element.querySelector(`[data-action="${action}"]`)).find(Boolean)?.focus();
+
+function formNode(block, context) {
+  const own = draft;
+  const form = element('form', 'rollout-form');
+  form.noValidate = true;
+  const name = element('input', 'rollout-form__input');
+  name.type = 'text';
+  name.maxLength = NAME_MAX;
+  name.placeholder = 'Например, новая форма платежа, 10 %';
+  name.value = own.name;
+  const area = element('textarea', 'rollout-form__input rollout-form__pins scroll-area');
+  area.rows = 6;
+  area.spellcheck = false;
+  area.value = own.text;
+  const status = element('p', 'rollout-form__status');
+  status.setAttribute('role', 'status');
+  const show = (message) => {
+    own.message = message;
+    status.textContent = message;
+  };
+  status.textContent = own.message;
+  name.addEventListener('input', () => { own.name = name.value; });
+  area.addEventListener('input', () => {
+    own.text = area.value;
+    show(parsedText(parsePinText(area.value)));
+  });
+  const save = element('button', 'rollout__button rollout__button--main', 'Сохранить');
+  save.type = 'submit';
+  save.dataset.action = 'rollout-save';
+  const file = fileControl(area, save, () => draft === own, (rejected) => {
+    own.text = area.value;
+    const text = parsedText(parsePinText(area.value));
+    show(rejected ? `${text} · пропущено в файле: ${formatCount(rejected)}` : text);
+  }, show);
+  const actions = element('div', 'rollout-form__actions');
+  actions.append(save, ...file);
+  if (listRollouts().length) {
+    actions.append(button('Отменить', 'rollout__button', 'rollout-cancel', () => {
+      draft = null;
+      renderRollout(block, context);
+      focusAction(block, 'rollout-edit', 'rollout-new');
+    }));
+  }
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (save.disabled) return;
+    const { pins } = parsePinText(area.value);
+    if (!name.value.trim()) {
+      show('Назовите раскатку');
+      name.focus();
+      return;
+    }
+    if (!pins.length) {
+      show('Вставьте пины или загрузите файл');
+      area.focus();
+      return;
+    }
+    const { id, stored } = saveRollout({ name: name.value, pins }, own.id);
+    storedFailed = !stored;
+    draft = null;
+    context.setState({ ...context.state, rollout: id });
+    focusAction(block, 'rollout-edit');
+  });
+  form.append(
+    field('Название раскатки', name),
+    field('Пины клиентов', area, 'U-pin или X-pin: с новой строки, через пробел или запятую. Список хранится только на этом компьютере и не попадает в ссылку.'),
+    status,
+    actions,
+  );
+  return form;
+}
+
+const openForm = (rollout = null) => {
+  draft = { id: rollout?.id ?? null, name: rollout?.name ?? '', text: rollout?.pins.join('\n') ?? '', message: '' };
+};
+
+/* Несколько раскаток — табами под заголовком: в шапке длинные названия переносили заголовок и кнопки */
+function rolloutTabs(context, list, current) {
+  return segmented({
+    label: 'Раскатка',
+    options: list.map(({ id, name }) => ({ value: id, label: name })),
+    selected: current?.id,
+    onSelect: (rollout) => context.setState({ ...context.state, rollout }),
+    className: 'rollout__tabs',
+  });
+}
+
+function headControls(block, context, current) {
+  const open = (rollout) => {
+    openForm(rollout);
+    renderRollout(block, context);
+    block.element.querySelector('.rollout-form__input')?.focus();
+  };
+  return [
+    ...(current ? [
+      button('Изменить', 'rollout__button', 'rollout-edit', () => open(current)),
+      removeButton(() => {
+        storedFailed = !removeRollout(current.id);
+        context.setState({ ...context.state, rollout: undefined });
+      }),
+    ] : []),
+    button('Новая раскатка', 'rollout__button', 'rollout-new', () => open(null)),
+  ];
+}
+
+function matchCaption(current, pins) {
+  const { kind, matched, total } = matchPins(current.pins, pins.data);
+  if (!matched) {
+    return statusPanel('rollout__none', {
+      title: 'Ни один пин списка не нашёлся в данных',
+      detail: 'Проверьте, что это U-pin или X-pin. Клиенты раскатки могли ещё не ставить оценок.',
+    });
+  }
+  return element('p', 'rollout__caption', `В списке ${pinsText(total)} · в данных есть ${formatCount(matched)} · сверяем по ${PIN_KINDS[kind]}`);
+}
+
+export function renderRollout(block, context) {
+  const { pins, state } = context;
+  if (pins.status === 'idle') context.requestPins();
+  const list = listRollouts();
+  const current = currentRollout(state.rollout);
+  const foreign = Boolean(state.rollout) && !current;
+  if (!list.length && !draft) openForm();
+  const tabs = !draft && list.length > 1;
+  /* Название раскатки — в теле: заголовок карточки уходит в отзыв приложения, а в названии может быть клиент */
+  block.setTitle('Раскатки');
+  block.setHead({ controls: draft ? [] : headControls(block, context, current) });
+  if (pins.status === 'error') {
+    block.setState(ERROR, pins.error);
+    return;
+  }
+  if (pins.status === 'ready' && !pins.data) {
+    block.setState(EMPTY, {
+      title: 'В данных нет пинов клиентов',
+      detail: 'Загрузите выгрузку с колонками legalclientid или legclientauthorizedpersonid. Если они там есть, загрузите файлы оценок ещё раз: прежняя версия не сохраняла пины всех оценок.',
+    });
+    return;
+  }
+  if (draft?.form?.isConnected) return;
+  const body = element('div', 'rollout');
+  if (tabs) body.append(rolloutTabs(context, list, current));
+  else if (current && !draft) body.append(element('p', 'rollout__name', current.name));
+  if (foreign) body.append(element('p', 'rollout__caption', 'Списка из этой ссылки на этом компьютере нет: попросите его у автора ссылки и загрузите здесь.'));
+  if (storedFailed) body.append(element('p', 'rollout__caption', 'Последнее изменение не записалось на компьютер и пропадёт, когда вы закроете дашборд.'));
+  if (draft) {
+    draft.form ??= formNode(block, context);
+    body.append(draft.form);
+  } else if (current && pins.status === 'ready') body.append(matchCaption(current, pins));
+  block.setContent(body);
+}
+
+/* Разбиение и строки — для последних срезов: «Показать ещё» и смена разреза не считают статистику заново */
+const splits = recentCache(4);
+const cutRows = recentCache(CUTS.length);
+
+/* Группы текущей раскатки; `null` — сравнивать нечего, и карточка скрыта: причину говорит первая карточка страницы */
+function splitOf(context) {
+  const { pins, slice, state } = context;
+  const current = currentRollout(state.rollout);
+  if (!current || pins.status !== 'ready' || !pins.data) return null;
+  const { kind, matched } = matchPins(current.pins, pins.data);
+  if (!matched) return null;
+  return splits(slice, current.id, () => ({ data: pins.data, split: splitByPins(slice, current.pins, pins.data, kind) }), ({ data }) => data === pins.data).split;
+}
+
+const VERDICT_WORDS = { differs: 'вряд ли случайна', same: 'может быть случайной', few: 'мало данных' };
+
+/** Разница групп: тон — только когда она вряд ли случайна, иначе цвет обещал бы вывод, которого нет; надёжность названа и словом. */
+function differenceNode(value, verdict, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, large = false } = {}) {
+  const shown = shape.round(value);
+  const direction = trendOf(shown);
+  if (!direction) return emptyValue('не с чем сравнить');
+  return delta({ text: shape.format(shown), direction, tone: verdict === 'differs' ? growth[direction] : 'neutral', large, caption: `в раскатке по сравнению с остальными, разница ${VERDICT_WORDS[verdict]}` });
+}
+
+function verdictText({ verdict, delta: { voc } }) {
+  if (verdict === 'few') return `Судить о разнице рано: в каждой группе нужно хотя бы ${formatCount(MINIMUM_CLIENTS)} ${plural(MINIMUM_CLIENTS, CLIENTS)} с оценками`;
+  const rounded = DELTA_SHAPES.voc.round(voc);
+  if (rounded === 0) return 'VOC в раскатке такой же, как вне её';
+  const lead = `VOC в раскатке ${rounded > 0 ? 'выше' : 'ниже'}, чем вне её`;
+  return verdict === 'differs' ? `${lead}, и разница вряд ли случайна` : `${lead}, но разница может быть случайной`;
+}
+
+/* Группа крупно, как карточка метрик главной: число, под ним выборка */
+function groupNode(key, stats, change = null) {
+  const node = element('div', `metric rollout-group rollout-group--${key}`);
+  const count = element('span', 'metric__meta', `${formatRatings(stats.count)} · ${formatCount(stats.clients)} ${plural(stats.clients, CLIENTS)}`);
+  const low = element('span', 'metric__meta', `Оценки 1–3 — ${formatShare(stats.shareLow)}`);
+  node.append(element('span', 'rollout-group__name', GROUPS[key]),
+    valueDelta(valueNode(stats.voc === null ? null : formatVoc(stats.voc), 'rollout-group__value'), change, { className: 'metric__pair' }), count, low);
+  return node;
+}
+
+export function renderRolloutCompare(block, context) {
+  const loading = context.pins.status === 'loading' || context.pins.status === 'idle';
+  const split = splitOf(context);
+  block.element.hidden = !split && !(loading && currentRollout(context.state.rollout));
+  block.setHead();
+  if (!split) {
+    if (loading) block.setState(LOADING);
+    return;
+  }
+  if (!split.inside.rows.length) {
+    block.setState(EMPTY, { title: 'За период нет оценок клиентов раскатки', detail: 'Выберите период после раскатки или снимите часть фильтров.' });
+    return;
+  }
+  const result = compareGroups(split);
+  const body = element('div', 'rollout-compare');
+  const groups = element('div', 'rollout-compare__groups');
+  groups.append(groupNode('inside', result.inside, differenceNode(result.delta.voc, result.verdict, { large: true })), marksChart(compareMarks(split)), groupNode('outside', result.outside));
+  const notes = ['Группы могли отличаться и до раскатки: посмотрите тот же список за период до неё.'];
+  if (split.unknown) notes.push(`Без пина — ${formatRatings(split.unknown)}: не вошли ни в одну группу.`);
+  body.append(element('p', 'rollout-compare__verdict', bindShortWords(verdictText(result))), groups, element('p', 'rollout__caption', bindShortWords(notes.join(' '))));
+  block.setContent(body);
+}
+
+const STEP_NAMES = { day: 'по дням', week: 'по неделям', month: 'по месяцам' };
+
+export function renderRolloutDynamics(block, context) {
+  const split = splitOf(context);
+  const series = split?.inside.rows.length ? rolloutSeries(split, context.period) : null;
+  /* Одна точка — не динамика: её уже показывает карточка выше */
+  block.element.hidden = !series || series.points.length < 2;
+  if (block.element.hidden) return;
+  block.setTitle(`VOC ${STEP_NAMES[series.scale]}`);
+  block.setHead({ controls: [compareLegend(GROUPS, { inside: 'line', outside: 'dash' })] });
+  /* Отдельные шаги не проверяются: цвет — только у просвета в сторону вывода за весь период */
+  const { verdict, delta: { voc } } = compareGroups(split);
+  const direction = verdict === 'differs' ? trendOf(DELTA_SHAPES.voc.round(voc)) : null;
+  const chart = compareChart({ ...series, names: GROUPS, label: 'VOC в раскатке и вне её', coloured: direction ? GROWTH.good[direction] : null });
+  block.setContent(chart.node);
+  chart.draw();
+}
+
+const VOC_LIMITS = { min: 1, max: 5, span: 0.2 };
+const vocView = (key, first) => ({
+  rows: (split, reference) => compareVoc(split, reference, key), dimension: key, first, format: formatVoc, shape: DELTA_SHAPES.voc, growth: GROWTH.good, limits: VOC_LIMITS,
+});
+const CUT_VIEWS = {
+  products: { ...vocView('product', 'Продукт'), note: 'VOC каждого продукта в двух группах, под числом — оценки. Чтобы вся страница считалась по одному продукту, выберите его триггеры в шапке.' },
+  triggers: { ...vocView('trigger', 'Триггер'), note: 'VOC каждого триггера в двух группах, под числом — оценки.' },
+  problems: {
+    rows: compareProblems, dimension: 'problem', first: 'Проблема', format: formatShare, shape: DELTA_SHAPES.share, growth: GROWTH.bad, limits: { min: 0, max: 100, span: 1 },
+    note: 'Доля жалоб на проблему от всех оценок группы, под числом — жалобы.',
+  },
+};
+const COLOUR_NOTE = 'Цветом и словами — разница, которая вряд ли случайна.';
+
+function withCount({ value, count }, format) {
+  const number = element('span', 'rollout-table__value');
+  number.append(value === null ? emptyValue() : format(value));
+  return [number, element('span', 'rollout-table__count', formatCount(count))];
+}
+
+/* Шкала «гантелей» подписана в шапке колонки краями */
+function scaleHead(scale, format) {
+  const node = element('span', 'rollout-scale');
+  node.setAttribute('aria-hidden', 'true');
+  node.append(element('span', null, format(scale.min)), element('span', null, format(scale.max)));
+  return node;
+}
+
+/* Под разницей — вывод словом: цвета мало. Случайную не подписываем: таких большинство, подпись стала бы шумом */
+function differenceCell(row, view) {
+  const nodes = [differenceNode(row.delta, row.verdict, view)];
+  if (row.delta !== null && row.verdict !== 'same') {
+    const word = element('span', 'rollout-table__count', VERDICT_WORDS[row.verdict]);
+    word.setAttribute('aria-hidden', 'true');
+    nodes.push(word);
+  }
+  return nodes;
+}
+
+function gapTable(rows, view, label) {
+  const scale = rows.length ? gapScale(rows, view.limits) : null;
+  const table = element('table', 'rollout-table');
+  const head = element('tr');
+  for (const [text, className] of [[view.first], [null, 'rollout-table__chart'], [GROUPS.inside], [GROUPS.outside], ['Разница']]) {
+    const cell = element(text ? 'th' : 'td', className, text);
+    if (text) cell.scope = 'col';
+    else if (scale) cell.append(scaleHead(scale, view.format));
+    head.append(cell);
+  }
+  const body = element('tbody');
+  for (const row of rows) {
+    const line = element('tr');
+    const name = element('th', null, label(view.dimension, row.name));
+    name.scope = 'row';
+    const direction = row.verdict === 'differs' ? trendOf(view.shape.round(row.delta)) : null;
+    const cells = [gapNode(row, scale, direction ? view.growth[direction] : null), withCount(row.inside, view.format), withCount(row.outside, view.format),
+      differenceCell(row, view)];
+    line.append(name, ...cells.map((content, index) => {
+      const cell = element('td', index === 0 ? 'rollout-table__chart' : null);
+      cell.append(...[content].flat());
+      return cell;
+    }));
+    body.append(line);
+  }
+  if (!rows.length) body.append(emptyTableRow(5, 'Нет данных за период', 'rollout-table__empty'));
+  const thead = element('thead');
+  thead.append(head);
+  table.append(element('caption', 'visually-hidden', `${view.first}: клиенты в раскатке и вне её`), thead, body);
+  return table;
+}
+
+export function renderRolloutCuts(block, context) {
+  const split = splitOf(context);
+  block.element.hidden = !split?.inside.rows.length;
+  if (block.element.hidden) return;
+  const view = CUT_VIEWS[selectedCut];
+  const redraw = () => renderRolloutCuts(block, context);
+  block.setHead({ controls: [compareLegend(GROUPS, { inside: 'dot', outside: 'dot' }), segmented({
+    label: 'Что сравнить',
+    options: CUTS,
+    selected: selectedCut,
+    onSelect: (value) => {
+      selectedCut = value;
+      shownRows = PAGE_ROWS;
+      redraw();
+    },
+  })] });
+  const rows = cutRows(split, selectedCut, () => view.rows(split, context.reference));
+  const page = (count) => {
+    shownRows = count;
+    redraw();
+    return block.element.querySelector('.rollout-more') ?? block.element.querySelector('.rollout-collapse');
+  };
+  const body = element('div', 'rollout-compare');
+  const paging = element('div', 'rollout__paging');
+  paging.append(...pagingButtons({
+    shown: shownRows, total: rows.length, page: PAGE_ROWS, moreClass: 'rollout-more', collapseClass: 'rollout-collapse',
+    onMore: () => page(shownRows + PAGE_ROWS), onCollapse: () => page(PAGE_ROWS),
+  }));
+  body.append(element('p', 'rollout__caption', bindShortWords(`${view.note} ${COLOUR_NOTE}`)), gapTable(rows.slice(0, shownRows), view, context.label), paging);
+  block.setContent(body);
+}
