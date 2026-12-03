@@ -24,12 +24,20 @@ const PROFILE_SLICE_MS = 12;
 const AXIS_LABELS = 12;
 
 const CUT_OPTIONS = [
-  { value: CHANNEL_CUT, label: 'Канал' },
-  { value: SEGMENT_CUT, label: 'Сегменты' },
-  { value: TRIGGER_CUT, label: 'Триггеры', title: 'Топ-15 триггеров канала по числу оценок' },
-  { value: OS_CUT, label: 'ОС', title: 'Операционные системы устройств: Android и iOS' },
-  { value: VERSION_CUT, label: 'Версии', title: 'Версии приложения на Android и iOS, от 100 оценок за выгрузку' },
+  { value: CHANNEL_CUT, label: 'По каналу' },
+  { value: SEGMENT_CUT, label: 'По сегментам' },
+  { value: TRIGGER_CUT, label: 'По триггерам', title: 'Топ-15 триггеров канала по числу оценок' },
+  { value: OS_CUT, label: 'По ОС', title: 'Операционные системы устройств: Android и iOS' },
+  { value: VERSION_CUT, label: 'По версиям', title: 'Версии приложения на Android и iOS, от 100 оценок за выгрузку' },
 ];
+/* Что проверяют правила при выбранном варианте «Искать снижение» */
+const CUT_SCOPES = {
+  [CHANNEL_CUT]: 'Проверяется VOC канала целиком, по всем оценкам вместе.',
+  [SEGMENT_CUT]: 'Каждый сегмент проверяется отдельно: снижение у одного — уже инцидент.',
+  [TRIGGER_CUT]: 'Каждый из топ-15 триггеров проверяется отдельно: снижение у одного — уже инцидент.',
+  [OS_CUT]: 'Android и iOS проверяются отдельно: снижение на одной — уже инцидент.',
+  [VERSION_CUT]: 'Каждая версия приложения проверяется отдельно: снижение у одной — уже инцидент.',
+};
 const STEP_OPTIONS = [
   { value: 'week', label: 'Недели' },
   { value: 'month', label: 'Месяцы' },
@@ -87,8 +95,8 @@ const UNAVAILABLE = {
   [SPARSE_SLICES]: (history, rules, rule) => ({
     title: 'Мало оценок',
     detail: rule === DECLINE_RULE
-      ? `Нет окна в ${counted(rules.declineWeeks, WEEKS)} с достаточным числом оценок. Уменьшите окно или выберите разрез крупнее.`
-      : 'Ни в один день правило не с чем сравнить. Выберите разрез крупнее или загрузите данные за больший срок.',
+      ? `Нет окна в ${counted(rules.declineWeeks, WEEKS)} с достаточным числом оценок. Уменьшите окно или ищите снижение по каналу.`
+      : 'Ни в один день правило не с чем сравнить. Ищите снижение по каналу или загрузите данные за больший срок.',
   }),
   [SHORT_HISTORY]: (history, rules) => ({
     title: 'Мало истории',
@@ -117,16 +125,22 @@ export function renderIncidentRules(block, context) {
   const choose = (change) => setState({ ...context.state, rules: { ...normalizeRules(context.state.rules), ...change } });
   block.setHead({
     controls: [
-      segmented({ label: 'Разрез', caption: 'Считать по', options: CUT_OPTIONS.filter(({ value }) => cuts.includes(value)), selected: rules.cut, onSelect: (cut) => choose({ cut }) }),
-      segmented({ label: 'Шаг', options: STEP_OPTIONS, selected: rules.step, onSelect: (step) => choose({ step }) }),
+      segmented({ label: 'Период столбиков', caption: 'На графиках', options: STEP_OPTIONS, selected: rules.step, onSelect: (step) => choose({ step }) }),
     ],
     actions: rulesToText({ ...rules, cut: undefined, step: undefined })
       ? [{ id: 'rules-reset', label: 'Вернуть пороги по умолчанию', icon: 'reset', onClick: () => setState({ ...context.state, rules: { cut: normalizeRules(context.state.rules).cut, step: rules.step } }) }]
       : [],
   });
-  block.setContent(element('p', 'incident-rules__caption', bindShortWords(
-    `Вся выгрузка: ${formatDateRange(history.from, history.to)}. Ползунок кончается на последнем пороге, при котором остаётся хоть один инцидент, а окно тренда — на длине истории; столбики над ним — сколько инцидентов даст порог. Инцидент стоит в периоде, в котором правило сработало. План — общий план канала, в любом разрезе. Календарь событий эти пороги не меняют.`,
+  const about = element('div', 'incident-rules__about');
+  const scope = element('div', 'incident-rules__cut');
+  scope.append(
+    segmented({ label: 'Искать снижение', caption: 'Искать снижение', options: CUT_OPTIONS.filter(({ value }) => cuts.includes(value)), selected: rules.cut, onSelect: (cut) => choose({ cut }) }),
+    element('p', 'incident-rules__scope', bindShortWords(CUT_SCOPES[rules.cut])),
+  );
+  about.append(scope, element('p', 'incident-rules__caption', bindShortWords(
+    `Вся выгрузка: ${formatDateRange(history.from, history.to)}. План — общий план канала. Столбики над ползунком — сколько инцидентов даст каждый порог. Календарь событий эти пороги не меняют.`,
   )));
+  block.setContent(about);
 }
 
 function bucketName({ from, to }, step) {

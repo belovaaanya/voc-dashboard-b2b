@@ -9,6 +9,26 @@
   grid-column: 1 / -1;
 }
 
+.incident-rules__about {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.incident-rules__cut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.incident-rules__scope {
+  flex: 1 1 calc(var(--space-10) * 8);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
 .incident-rules__caption {
   margin: 0;
   color: var(--color-text-tertiary);
