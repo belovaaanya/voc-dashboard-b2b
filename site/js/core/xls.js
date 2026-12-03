@@ -3,6 +3,8 @@
   читаются только значения ячеек, оформление и формулы пропускаются
 */
 
+import { numberCell } from './pin-list.js';
+
 const SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 /* Номера секторов от этого и выше — служебные: конец цепочки, свободный сектор */
 const LAST_SECTOR = 0xfffffffa;
@@ -156,7 +158,7 @@ export function xlsRows(bytes) {
   const rows = [];
   const put = (row, column, value) => {
     rows[row] ??= [];
-    rows[row][column] = String(value);
+    rows[row][column] = value;
   };
   let formula = null;
   /* Диаграмма внутри листа — вложенный поток со своим EOF: до её конца ячеек не бывает */
@@ -164,15 +166,15 @@ export function xlsRows(bytes) {
     if (type === RECORD.formulaText && formula) put(...formula, shortText(body, view));
     if (![RECORD.formula, RECORD.number, RECORD.text, RECORD.rk, RECORD.multiRk, RECORD.sharedText].includes(type)) continue;
     const cell = [view.getUint16(0, true), view.getUint16(2, true)];
-    if (type === RECORD.number) put(...cell, view.getFloat64(6, true));
-    else if (type === RECORD.rk) put(...cell, rkNumber(view, 6));
+    if (type === RECORD.number) put(...cell, numberCell(view.getFloat64(6, true)));
+    else if (type === RECORD.rk) put(...cell, numberCell(rkNumber(view, 6)));
     else if (type === RECORD.sharedText) put(...cell, shared[view.getUint32(6, true)] ?? '');
     else if (type === RECORD.text) put(...cell, shortText(body.subarray(6), viewOf(body.subarray(6))));
-    else if (type === RECORD.multiRk) for (let at = 4; at + 6 <= body.length - 2; at += 6) put(cell[0], cell[1] + (at - 4) / 6, rkNumber(view, at + 2));
+    else if (type === RECORD.multiRk) for (let at = 4; at + 6 <= body.length - 2; at += 6) put(cell[0], cell[1] + (at - 4) / 6, numberCell(rkNumber(view, at + 2)));
     else {
       /* Итог формулы — число; 0xFFFF в старших байтах — текст, он в следующей записи */
       formula = view.getUint16(12, true) === 0xffff ? cell : null;
-      if (!formula) put(...cell, view.getFloat64(6, true));
+      if (!formula) put(...cell, numberCell(view.getFloat64(6, true)));
     }
   }
   return Array.from(rows, (row) => Array.from(row ?? [], (value) => value ?? ''));

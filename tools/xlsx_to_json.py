@@ -348,6 +348,30 @@ def clean_stale(directory: Path, roles: list[str], keep: set[str]) -> list[str]:
     return removed
 
 
+def write_pins(out: Path, pins: dict) -> dict:
+    return {**write_hashed(out, PINS_ROLE, pins), "rows": len(pins["items"])}
+
+
+def write_manifest(out: Path, manifest: dict) -> None:
+    # manifest.json без хэша в имени: по нему страница узнаёт имена остальных
+    # файлов и дату актуальности данных (D-35, D-36).
+    # Через временный файл: страница не прочтёт манифест, записанный наполовину.
+    (out / "manifest.json.tmp").write_bytes(dump(manifest))
+    os.replace(out / "manifest.json.tmp", out / "manifest.json")
+
+
+def read_manifest(out: Path) -> dict:
+    return json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+
+
+def add_pins(pins: dict, out: Path) -> None:
+    """Файл пинов к готовым данным: остальные файлы, их имена и дата актуальности прежние."""
+    manifest = read_manifest(out)
+    files = [file for file in manifest["files"] if file["role"] != PINS_ROLE] + [write_pins(out, pins)]
+    write_manifest(out, {**manifest, "files": files})
+    clean_stale(out, [PINS_ROLE], {file["name"] for file in files})
+
+
 def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, source_name: str, *, local=False):
     """JSON сайта и манифест в `out`; прежние версии своих файлов удаляются. Общий для CLI и приложения."""
     out.mkdir(parents=True, exist_ok=True)
@@ -365,7 +389,7 @@ def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, sour
     files[1]["rows"] = len(verbatim["items"])
     files[2]["rows"] = sum(len(mapping) for mapping in reference["operations"].values())
     if (pins := build_pins(extract))["items"]:
-        files.append({**write_hashed(out, PINS_ROLE, pins), "rows": len(pins["items"])})
+        files.append(write_pins(out, pins))
 
     dates = sorted(rating.appeal_date for rating in extract.ratings if rating.mark is not None)
     manifest = {
@@ -384,11 +408,7 @@ def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, sour
         ],
         "files": files,
     }
-    # manifest.json без хэша в имени: по нему страница узнаёт имена остальных
-    # файлов и дату актуальности данных (D-35, D-36).
-    # Через временный файл: страница не прочтёт манифест, записанный наполовину.
-    (out / "manifest.json.tmp").write_bytes(dump(manifest))
-    os.replace(out / "manifest.json.tmp", out / "manifest.json")
+    write_manifest(out, manifest)
     return files, clean_stale(out, [*ROLES, PINS_ROLE], {file["name"] for file in files})
 
 

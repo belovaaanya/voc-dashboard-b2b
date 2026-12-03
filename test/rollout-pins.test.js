@@ -6,8 +6,7 @@ import { installFakeDocument } from './fake-dom.js';
 installFakeDocument();
 const storage = new Map();
 globalThis.localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) };
-let reloads = 0;
-globalThis.location = { hostname: '127.0.0.1', search: '', reload: () => { reloads += 1; } };
+globalThis.location = { hostname: '127.0.0.1', search: '' };
 const answers = [];
 const posts = [];
 globalThis.fetch = async (url, { method } = {}) => {
@@ -22,12 +21,15 @@ const { renderRollout } = await import('../site/js/blocks/rollout.js');
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 5); });
 const textOf = (node) => node.textContent.replace(/\s+/g, ' ');
 
-test('данные собраны без пинов: приложение достаёт их само, форма доступна и не теряется; отказ назван', async () => {
-  let state = { page: 'rollout', filters: {}, local: {} };
+test('данные собраны без пинов: приложение достаёт их само, отказ назван; форма живёт с новым периодом', async () => {
+  let state = { page: 'rollout', filters: {}, local: {}, from: '2026-05-01' };
+  let pins = { status: 'error', data: null, error: 'HTTP 404' };
+  const requests = [];
   const block = createBlock({ id: 'rollout', title: 'Раскатки' });
-  const render = (pins = { status: 'ready', data: null }) => renderRollout(block, { state, slice: [], pins, requestPins() {}, setState: (next) => { state = next; } });
-  render({ status: 'error', data: null, error: 'HTTP 404' });
+  const render = () => renderRollout(block, { state, slice: [], pins, requestPins: (options) => requests.push(options), setState: (next) => { state = next; } });
+  render();
   assert.ok(block.element.querySelector('[data-action="rollout-file"]'), 'ошибка пинов данных не прячет загрузку списка');
+  pins = { status: 'ready', data: null };
   answers.push({ status: 422, body: { errors: [{ code: 'no-pins', hint: 'В файлах нет пинов.' }] } });
   render();
   await settle();
@@ -37,18 +39,23 @@ test('данные собраны без пинов: приложение дос
   name.value = 'Лента';
   date.value = '2026-05-02';
   area.value = '1\n2';
+  globalThis.document.body.append(block.element);
+  state = { ...state, from: '2026-04-01' };
+  render();
   block.element.querySelector('.rollout-form').listeners.submit[0]({ preventDefault() {} });
+  assert.equal(state.from, '2026-04-01', 'период, сменённый при открытой форме, не откатился');
   render();
   assert.match(textOf(block.element), /Не удалось достать пины.*В файлах нет пинов/);
 
   answers.push({ status: 200, body: { sheets: [] } });
   block.element.querySelector('.rollout__notice').querySelector('.rollout__button').dispatch('click');
   render();
-  assert.match(textOf(block.element), /Готовим данные/, 'перерисовка не сбрасывает сборку');
+  assert.match(textOf(block.element), /Готовим данные/, 'перерисовка не сбрасывает подготовку');
   block.element.querySelector('[data-action="rollout-new"]').dispatch('click');
   await settle();
-  assert.equal(reloads, 0, 'открытая форма не стёрта');
+  assert.deepEqual(requests, [{ fresh: true }], 'файл пинов берётся по новому манифесту');
+  pins = { status: 'ready', data: { items: { a: ['1', null] } } };
+  render();
   block.element.querySelector('[data-action="rollout-cancel"]').dispatch('click');
-  assert.equal(reloads, 1, 'форма закрыта — страница открывается с пинами');
-  assert.equal(posts.length, 2);
+  assert.match(textOf(block.element), /ставили оценки за всё время — 1/, 'отмена формы показывает уже готовые пины');
 });

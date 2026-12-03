@@ -32,6 +32,8 @@ const CUTS = [{ value: 'products', label: 'Продукты' }, { value: 'trigge
 
 /* Открытая форма: `{ id, name, date, text, message, form }`; пришли пины или сменился период — узел формы тот же, ввод и фокус на месте */
 let draft = null;
+/* Контекст последней отрисовки: форма переживает смену периода и фильтров, а её кнопки не должны вернуть прежние */
+let latest = null;
 /* Список не записался в хранилище окна: сказать, что он пропадёт после закрытия */
 let storedFailed = false;
 let selectedCut = 'products';
@@ -114,7 +116,7 @@ function fileControl(area, save, isOpen, onRead, onError) {
 
 const focusAction = (block, ...actions) => actions.map((action) => block.element.querySelector(`[data-action="${action}"]`)).find(Boolean)?.focus();
 
-function formNode(block, context) {
+function formNode(block) {
   const own = draft;
   const form = element('form', 'rollout-form');
   form.noValidate = true;
@@ -156,7 +158,7 @@ function formNode(block, context) {
   if (listRollouts().length) {
     actions.append(button('Отменить', 'rollout__button', 'rollout-cancel', () => {
       draft = null;
-      renderRollout(block, context);
+      renderRollout(block, latest);
       focusAction(block, 'rollout-edit', 'rollout-new');
     }));
   }
@@ -182,7 +184,7 @@ function formNode(block, context) {
     const { id, stored } = saveRollout({ name: name.value, date: date.value, pins }, own.id);
     storedFailed = !stored;
     draft = null;
-    context.setState({ ...context.state, rollout: id });
+    latest.setState({ ...latest.state, rollout: id });
     focusAction(block, 'rollout-edit');
   });
   form.append(
@@ -243,35 +245,32 @@ function matchCaption(current, pins) {
 const API_PINS = 'api/data/pins';
 
 /*
-  Пины есть в каждой выгрузке НИБ и АБМ, но данные прежней версии приложения собраны без них: приложение пересобирает их
-  само, пока продакт загружает список. Узел один на страницу: смена фильтра не сбрасывает идущую сборку
+  Пины есть в каждой выгрузке НИБ и АБМ, но данные прежней версии приложения собраны без них: приложение достаёт их из
+  загруженных файлов само, пока продакт заполняет форму. Узел один на страницу: смена фильтра не сбрасывает сообщение
 */
 let preparing = null;
 function preparingNode() {
-  if (preparing) {
-    if (preparing.ready && !draft) location.reload();
-    return preparing.node;
-  }
-  preparing = { node: element('div', 'rollout__notice'), ready: false };
-  const show = (title, detail, action = null) => preparing.node.replaceChildren(statusPanel('rollout__none', { title, detail, action }));
+  if (preparing) return preparing;
+  preparing = element('div', 'rollout__notice');
+  const show = (title, detail, action = null) => preparing.replaceChildren(statusPanel('rollout__none', { title, detail, action }));
   const prepare = async () => {
     show('Готовим данные для сравнения…', 'Достаём пины из загруженных оценок. Это нужно один раз и займёт несколько минут.');
     const result = await postJson(API_PINS).catch(() => null);
     const retry = { text: 'Повторить', className: 'rollout__button', onClick: prepare };
-    if (!result) show('Не удалось связаться с приложением', 'Перезапустите его и повторите.', retry);
-    else if (result.failed) show('Не удалось достать пины из оценок', result.errors.map(({ hint }) => hint).join(' '), retry);
-    else {
-      preparing.ready = true;
-      /* Открытую форму перезагрузка стёрла бы вместе с вводом: страница откроется заново после «Сохранить» или «Отменить» */
-      if (!draft) location.reload();
+    if (!result) {
+      show('Не удалось связаться с приложением', 'Перезапустите его и повторите.', retry);
+      return;
     }
+    show('Не удалось достать пины из оценок', result.failed ? result.errors.map(({ hint }) => hint).join(' ') : 'Повторите ещё раз.', retry);
+    if (!result.failed) latest.requestPins({ fresh: true });
   };
   show('В данных нет пинов клиентов', 'Загрузите выгрузку НИБ или АБМ с колонками legalclientid (U-pin) или legclientauthorizedpersonid (X-pin).');
   appState().then((app) => app && prepare());
-  return preparing.node;
+  return preparing;
 }
 
 export function renderRollout(block, context) {
+  latest = context;
   const { pins, state } = context;
   if (pins.status === 'idle') context.requestPins();
   const list = listRollouts();
@@ -296,7 +295,7 @@ export function renderRollout(block, context) {
   if (foreign) body.append(element('p', 'rollout__caption', 'Списка из этой ссылки на этом компьютере нет: попросите его у автора ссылки и загрузите здесь.'));
   if (storedFailed) body.append(element('p', 'rollout__caption', 'Последнее изменение не записалось на компьютер и пропадёт, когда вы закроете дашборд.'));
   if (draft) {
-    draft.form ??= formNode(block, context);
+    draft.form ??= formNode(block);
     body.append(draft.form);
   } else if (notice) body.append(notice);
   else if (current && pins.status === 'ready') body.append(matchCaption(current, pins));

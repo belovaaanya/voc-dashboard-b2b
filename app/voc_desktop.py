@@ -283,7 +283,7 @@ class DesktopHandler(QuietHandler):
 
     def _pins(self, length):
         self._body(length)
-        return self.store.rebuild_with_pins()
+        return self.store.ensure_pins()
 
     def _confluence_state(self):
         return {**self.confluence.describe(), **self.store.describe()}

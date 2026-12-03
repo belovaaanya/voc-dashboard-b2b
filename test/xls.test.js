@@ -73,8 +73,9 @@ const cells = Buffer.concat([
   record(0x207, u16(3), Buffer.from([0]), Buffer.from('X99')),
   record(0x06, u16(7, 1, 0), f64(31), Buffer.alloc(8)),
   record(0xfd, u16(8, 1, 0), u32(2)),
+  record(0x203, u16(9, 1, 0), f64(1.23456789012345e16)),
 ]);
-const ROWS = [['', 'ПИН'], ['', '0042'], ['', '123456789012'], ['', '4567'], ['5', '8900'], ['', 'X99'], [], ['', '31'], ['', '77']];
+const ROWS = [['', 'ПИН'], ['', '0042'], ['', '123456789012'], ['', '4567'], ['5', '8900'], ['', 'X99'], [], ['', '31'], ['', '77'], ['', '1.23456789012345e+16']];
 
 test('xls: строки первого видимого листа — числа, общие строки через CONTINUE, формулы; обычный поток и мини-поток', () => {
   const book = workbook([{ hidden: 1, body: Buffer.alloc(0) }, { body: cells }]);
@@ -87,7 +88,9 @@ test('xls: строки первого видимого листа — числ�
 
 test('xls: пины берутся по заголовку; книга под паролем и оборванный файл — понятный отказ', async () => {
   const file = container(workbook([{ body: cells }]));
-  assert.deepEqual((await readPinFile(new File([file], 'пины.xls'))).pins, ['42', '123456789012', '4567', '8900', 'x99', '31', '77']);
+  const { pins, rejected } = await readPinFile(new File([file], 'пины.xls'));
+  assert.deepEqual(pins, ['42', '123456789012', '4567', '8900', 'x99', '31', '77']);
+  assert.equal(rejected, 1, 'у числа длиннее 15 цифр Excel потерял последние: чужой пин не подставляется');
   const locked = container(Buffer.concat([START, record(0x2f, Buffer.alloc(6)), EOF]));
   for (const broken of [locked, file.subarray(0, 1000)]) await assert.rejects(readPinFile(new File([broken], 'a.xls')), /не прочитался/);
 });
