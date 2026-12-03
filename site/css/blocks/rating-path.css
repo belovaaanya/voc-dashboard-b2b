@@ -165,11 +165,11 @@
   overflow-wrap: anywhere;
 }
 
-.rating-path__action {
+.rating-path__screen {
   color: var(--color-text-strong);
 }
 
-.rating-path__row[aria-pressed='true'] .rating-path__action {
+.rating-path__row[aria-pressed='true'] .rating-path__screen {
   font: var(--type-caption-strong);
   letter-spacing: var(--tracking-caption-strong);
 }

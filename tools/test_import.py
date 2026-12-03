@@ -405,13 +405,43 @@ class ImportTest(unittest.TestCase):
         without = self.workbook().ratings[0]
         self.assertEqual((without.legalclientid, without.legclientauthorizedpersonid), (None, None), "positive control: без колонок — пусто")
 
-    def test_last_action_is_optional_and_taken_once_per_rating(self):
-        headers = HEADERS + ["operation_type_event_code"]
-        extract = self.workbook(headers, VALUES + [None], extra_rows=[VALUES + ["OPEN_STATEMENT"], VALUES + ["OTHER"]])
+    def test_screen_is_optional_and_taken_once_per_rating(self):
+        headers = HEADERS + ["Device_Screen_Name", "page_urlpath_full"]
+        extract = self.workbook(headers, VALUES + [None, "/a"], extra_rows=[VALUES + ["demoScreen_s", "/a"], VALUES + ["other_s", "/a"]])
         rows = converter.build_ratings(vs.prepare_import(extract))
-        self.assertEqual([row["last_action"] for row in rows], ["OPEN_STATEMENT"], "строки одной оценки: первое заполненное, не конфликт")
+        self.assertEqual([row["screen"] for row in rows], ["demoScreen"], "АБМ — имя экрана; строки одной оценки: первое заполненное, не конфликт")
         without = converter.build_ratings(vs.prepare_import(self.workbook()))
-        self.assertNotIn("last_action", without[0], "колонки нет — ключа нет")
+        self.assertNotIn("screen", without[0], "колонки нет — ключа нет")
+
+    def test_retired_label_dimension_is_skipped_and_unknown_still_fails(self):
+        def read(*rows):
+            return list(vs._label_rows(type("Sheet", (), {"iter_rows": lambda self, min_row, values_only: iter(rows)})()))
+        rows = read(("действие", "CHAT", "Чат"), ("экран", "chat", "Чат"))
+        self.assertEqual([(row.dimension, row.code) for row, _ in rows], [("screen", "chat")])
+        with self.assertRaises(vs.SchemaError):
+            read(("дейсвие", "CHAT", "Чат"))
+
+    def test_screen_source_depends_on_channel(self):
+        names = ["VOC_CCODE", "APPEAL_DATE", "ANSWER_DATE", "CHANNEL_NAME", "CLIENTSEGMENT_CCODE", "OPERATION_NAME", "MARK1_VALUE",
+                 "CLIENT_COMMENT", "OSLK_EXPERTISE_NAME", "domain", "problem_type", "problem", vs.SCREEN_COLUMN, vs.PAGE_COLUMN]
+        for channel, expected in (("АБМ", "demoScreen"), ("НИБ", "/demo/page")):
+            values = ["a", "2026-11-01", None, channel, "ММБ", "Т", 5, *[None] * 5, "demoScreen_s", "/demo/page/"]
+            sheet = type("Sheet", (), {"title": channel, "iter_rows": lambda self, min_row, values_only: iter([values])})()
+            rating = next(vs._read_ratings(sheet, {name: index for index, name in enumerate(names)}))
+            self.assertEqual(rating.screen, expected)
+
+    def test_screen_and_page_spellings_are_merged_without_ids(self):
+        for raw, expected in (("demoForm_s", "demoForm"), ("demoPlain", "demoPlain"), ("_s", "_s"), ("N/A", None)):
+            self.assertEqual(vs.as_screen(raw), expected, raw)
+        for raw, expected in (
+                ("/statement", "/statement"), ("/statement/", "/statement"), ("/Dashboard//", "/dashboard"), ("/", "/"),
+                ("https://bank.example/demo/section/list/?id=7#x", "/demo/section/list"),
+                ("/doc/123/edit", "/doc/*/edit"), ("/doc/0f8fad5b-d9cb-469f-a165-70867728950e", "/doc/*"),
+                ("/doc/acc40702810", "/doc/*"), ("/u/a@b.ru", "/u/*"), ("/api/v2/b2b-landing", "/api/v2/b2b-landing"),
+                *((page, page) for page in ("/demo-page-v2", "/document-1c-import", "/b2b-landing-page", "/tax-declaration-2025")),
+                *((f"/doc/{part}", "/doc/*") for part in ("12345-67", "12-34-56", "123%2F456", "1234.pdf", "+7(916)123-45-67", "a%40b.ru", "a1b2c3d4e5f6a7b8c9")),
+                ("/currency-control-documents", "/currency-control-documents"), ("", None), ("-", None)):
+            self.assertEqual(vs.as_page(raw), expected, raw)
 
     def test_pins_file_covers_ratings_without_text_and_is_optional(self):
         """Файл pins несёт и оценку без комментария — по одним оценкам с текстом VOC раскатки смещён; без пинов файла нет."""

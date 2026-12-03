@@ -3,7 +3,7 @@
 import { EMPTY } from '../shell/block.js';
 import { element, svgNode } from '../ui/dom.js';
 import { formatCount, formatImpact, formatRatings, formatVoc, plural } from '../core/format.js';
-import { ABOVE, BELOW, MIN_LINK_RATINGS, NEAR, actionKey, listedLinks, ratingPath, sideOf, strengthOf, touches, triggerKey } from '../core/rating-path.js';
+import { ABOVE, BELOW, MIN_LINK_RATINGS, NEAR, screenKey, listedLinks, ratingPath, sideOf, strengthOf, touches, triggerKey } from '../core/rating-path.js';
 import { arcBetween, clampPitch, facing, projectPoint, sphereLayout } from '../core/sphere.js';
 import { chartTooltip, showChartTooltip } from '../components/chart-tooltip.js';
 import { legendItem, legendList } from '../components/legend.js';
@@ -16,7 +16,7 @@ import { statusPanel } from '../components/status-panel.js';
 const ALL = 'all';
 const MODES = [{ value: ALL, label: 'Все' }, { value: BELOW, label: 'Низкие' }, { value: ABOVE, label: 'Высокие' }];
 const TONES = { [BELOW]: 'negative', [ABOVE]: 'positive', [NEAR]: 'neutral' };
-const KINDS = { action: 'Последнее действие', trigger: 'Триггер' };
+const KINDS = { screen: 'Экран', trigger: 'Триггер' };
 const START = { yaw: 0.4, pitch: 0.25 };
 const STEP = 0.2;
 const KEY_TURNS = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] };
@@ -39,14 +39,18 @@ function viewOf(block, path) {
   return view;
 }
 
-const shorten = (text) => (text.length > LABEL_CHARS ? `${text.slice(0, LABEL_CHARS - 1).trimEnd()}…` : text);
+/* У пути страницы различается конец, у остальных подписей — начало */
+function shorten(text) {
+  if (text.length <= LABEL_CHARS) return text;
+  return text.startsWith('/') ? `…${text.slice(1 - LABEL_CHARS)}` : `${text.slice(0, LABEL_CHARS - 1).trimEnd()}…`;
+}
 
 function paintTone(node, value, average) {
   node.classList.add(`tone--${TONES[sideOf(value, average)]}`);
   node.style.setProperty('--path-strength', `${Math.round(MIN_TONE + strengthOf(value, average) * (100 - MIN_TONE))}%`);
 }
 
-/* Ромб и круг одной площади: форма различает триггер и действие без цвета */
+/* Ромб и круг одной площади: форма различает триггер и экран без цвета */
 const outlineOf = (kind, r) => (kind === 'trigger'
   ? `M0 ${-r * 1.25}L${r * 1.25} 0L0 ${r * 1.25}L${-r * 1.25} 0Z`
   : `M${-r} 0A${r} ${r} 0 1 1 ${r} 0A${r} ${r} 0 1 1 ${-r} 0Z`);
@@ -85,7 +89,7 @@ function sphere({ path, view, nameOf, onPick }) {
   stage.append(svg, tip);
 
   const index = new Map(path.nodes.map(({ key }, position) => [key, position]));
-  const ends = path.links.map((link) => [index.get(actionKey(link.action)), index.get(triggerKey(link.trigger))]);
+  const ends = path.links.map((link) => [index.get(screenKey(link.screen)), index.get(triggerKey(link.trigger))]);
   const places = sphereLayout(path.nodes.length, path.links.map((link, position) => [...ends[position], 1 + Math.log10(link.count)]));
   const maxLink = Math.max(...path.links.map(({ count }) => count));
   const maxNode = Math.max(...path.nodes.map(({ count }) => count));
@@ -155,7 +159,7 @@ function sphere({ path, view, nameOf, onPick }) {
     const lit = new Set();
     for (const { link, parts, arc } of links) {
       const on = isLit(link);
-      if (on) lit.add(actionKey(link.action)).add(triggerKey(link.trigger));
+      if (on) lit.add(screenKey(link.screen)).add(triggerKey(link.trigger));
       const runs = halves(arc.map(at));
       for (const name of ['back', 'front']) {
         parts[name].setAttribute('d', runs[name]);
@@ -293,7 +297,7 @@ function linkRow(link, { path, view, label, onPick }) {
   button.dataset.link = link.key;
   button.setAttribute('aria-pressed', String(link.key === view.link));
   const name = element('span', 'rating-path__name');
-  name.append(element('span', 'rating-path__action', label('action', link.action)), element('span', 'rating-path__trigger', `Триггер: ${label('trigger', link.trigger)}`));
+  name.append(element('span', 'rating-path__screen', label('screen', link.screen)), element('span', 'rating-path__trigger', `Триггер: ${label('trigger', link.trigger)}`));
   const value = element('span', `rating-path__voc tone--${TONES[sideOf(link.voc, path.average)]}`, formatVoc(link.voc));
   value.prepend?.(element('span', 'visually-hidden', 'VOC '));
   button.append(name, value, element('span', 'rating-path__meta', formatRatings(link.count)),
@@ -321,7 +325,7 @@ export function renderRatingPath(block, context) {
   if (!path.links.length) {
     block.setContent(path.known
       ? statusPanel('rating-path__empty', { title: 'Мало оценок для связок', detail: `Связка видна от ${formatRatings(MIN_LINK_RATINGS)}. Увеличьте период${hasFilters(context.state?.filters) ? ' или снимите часть фильтров' : ''}.` })
-      : statusPanel('rating-path__empty', { title: 'Нет последнего действия клиента', detail: 'В выгрузке за этот период не заполнена колонка OPERATION_TYPE_EVENT_CODE.' }));
+      : statusPanel('rating-path__empty', { title: 'Нет экрана клиента', detail: `В выгрузке за этот период не заполнена колонка ${slice[0].channel === 'НИБ' ? 'page_urlpath_full' : 'device_screen_name'}.` }));
     return;
   }
   const view = viewOf(block, path);
@@ -366,9 +370,9 @@ export function renderRatingPath(block, context) {
   const main = element('div', 'rating-path__main');
   const hidden = path.strong - path.links.length;
   main.append(
-    element('p', 'rating-path__note', `Последнее действие клиента и триггер опроса. Средний VOC — ${formatVoc(path.average)}. Оценок с известным действием — ${formatCount(path.known)} из ${formatCount(slice.length)}.${hidden ? ` Показаны ${links(path.links.length)} из ${formatCount(path.strong)}.` : ''}${path.weak ? ` Скрыто: ${links(path.weak)} — меньше ${formatRatings(MIN_LINK_RATINGS)}.` : ''}`),
+    element('p', 'rating-path__note', `Экран, на котором клиент получил опрос, и триггер опроса. Средний VOC — ${formatVoc(path.average)}. Оценок с известным экраном — ${formatCount(path.known)} из ${formatCount(slice.length)}.${hidden ? ` Показаны ${links(path.links.length)} из ${formatCount(path.strong)}.` : ''}${path.weak ? ` Скрыто: ${links(path.weak)} — меньше ${formatRatings(MIN_LINK_RATINGS)}.` : ''}`),
     globe.stage,
-    legendList([legendItem('Действие', 'neutral', 'dot'), legendItem('Триггер', 'neutral', 'diamond'),
+    legendList([legendItem('Экран', 'neutral', 'dot'), legendItem('Триггер', 'neutral', 'diamond'),
       legendItem('VOC ниже среднего', 'negative', 'line'), legendItem('Около среднего', 'neutral', 'line'), legendItem('Выше среднего', 'positive', 'line')], 'rating-path__legend'),
   );
   paintHead();
