@@ -5,7 +5,7 @@
 */
 
 import { areaPaths, chartDomain, gapPaths, linePaths, plotPoints } from '../core/chart-geometry.js';
-import { formatBucket, formatDate, formatDayRange, formatDelta, formatRatings, formatVoc } from '../core/format.js';
+import { bindShortWords, formatBucket, formatDate, formatDayRange, formatDelta, formatRatings, formatVoc } from '../core/format.js';
 import { element, svgNode } from '../ui/dom.js';
 import { chartTooltip, showChartTooltip } from './chart-tooltip.js';
 import { legendItem, legendList } from './legend.js';
@@ -24,6 +24,7 @@ export function compareLegend(names, shapes) {
 
 const MARGIN = { top: 12, right: 16, bottom: 24, left: 40 };
 const LABEL_WIDTH = 96;
+const EVENT_GAP = 8;
 const POINT = { inside: 4, outside: 3 };
 
 function bucketName({ from, to }, scale) {
@@ -58,6 +59,14 @@ function tooltipContent(point, { scale, names }) {
     ...KEYS.map(line),
     ...(point.delta === null ? [] : [element('span', 'chart-tooltip__hint', `Разница ${formatDelta(point.delta)}`)]),
   ];
+}
+
+/* Подпись уходит от линии туда, где места больше */
+function appendEvent(body, { at, text }, count, plot) {
+  const x = (at * plot.width) / Math.max(1, count - 1);
+  const left = x > plot.width / 2;
+  body.append(svgNode('line', 'compare-lines__event', { x1: x, y1: 0, x2: x, y2: plot.height }),
+    svgText(bindShortWords(text), { x: x + (left ? -EVENT_GAP : EVENT_GAP), y: 0, 'text-anchor': left ? 'end' : 'start', 'dominant-baseline': 'hanging' }));
 }
 
 const svgText = (text, attributes) => {
@@ -95,6 +104,7 @@ export function drawCompare(stage, tooltip, data, { width, height }) {
     for (const { x, y } of lines[key]) if (y !== null) group.append(svgNode('circle', 'compare-lines__point', { cx: x, cy: y, r: POINT[key] }));
     body.append(group);
   }
+  if (data.event) appendEvent(body, data.event, points.length, plot);
   const every = Math.max(1, Math.ceil((points.length * LABEL_WIDTH) / plot.width));
   const column = plot.width / Math.max(1, points.length - 1);
   points.forEach((point, index) => {
@@ -132,7 +142,7 @@ export function drawCompare(stage, tooltip, data, { width, height }) {
 /* На оси — начало недели: диапазон целиком — в подсказке */
 const formatBucketLabel = (point, scale) => (scale === 'week' ? formatDate(point.from) : bucketName(point, scale));
 
-/** `points`: `{ from, to, inside, outside, delta }`, у групп — `{ voc, count }`; `draw()` — после вставки в документ. */
+/** `points`: `{ from, to, inside, outside, delta }`, у групп — `{ voc, count }`; `event` — `{ at, text }`: событие на оси шагов; `draw()` — после вставки в документ. */
 export function compareChart(data) {
   const stage = element('div', 'chart-stage compare-lines');
   const tooltip = chartTooltip();

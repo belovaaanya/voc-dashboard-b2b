@@ -10,7 +10,7 @@ const storage = new Map();
 globalThis.localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) };
 
 const { csvRows, parsePinText, pinKey, pinsFromRows, sheetRows } = await import('../site/js/core/pin-list.js');
-const { compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, rolloutSeries, splitByPins, vocVerdict } = await import('../site/js/core/rollout.js');
+const { compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutSeries, splitByPins, vocVerdict } = await import('../site/js/core/rollout.js');
 const { readPinFile } = await import('../site/js/io/pin-file.js');
 const { currentRollout, listRollouts, removeRollout, saveRollout } = await import('../site/js/state/rollouts.js');
 const { readState, toSearch } = await import('../site/js/state/url-state.js');
@@ -98,12 +98,14 @@ test('xlsx: первая вкладка книги, общие строки, п�
   assert.deepEqual((await readPinFile(new File([book], 'пины.xlsx'))).pins, ['123456789012', '42']);
 });
 
-test('файл: CSV в windows-1251 читается; .xls, битый xlsx и таблица без колонки пинов — понятный отказ', async () => {
+test('файл: CSV в windows-1251 читается; битые xls и xlsx, веб-страница и таблица без колонки пинов — понятный отказ', async () => {
   const cp1251 = Buffer.concat([Buffer.from([0xcf, 0xc8, 0xcd]), Buffer.from('\n0010\n')]);
   assert.deepEqual((await readPinFile(new File([cp1251], 'a.csv'))).pins, ['10']);
   assert.deepEqual((await readPinFile(new File([Buffer.from('\uFEFFПИН\r\n0010\r\n', 'utf16le')], 'a.txt'))).pins, ['10'], '«Текст Юникод» Excel');
   assert.deepEqual((await readPinFile(new File(['0010, 0011 0012'], 'a.txt'))).pins, ['10', '11', '12']);
-  await assert.rejects(readPinFile(new File(['x'], 'a.xls')), /\.xlsx или \.csv/);
+  assert.deepEqual((await readPinFile(new File(['U-pin\n0010'], 'a.xls'))).pins, ['10'], 'CSV, сохранённый с расширением .xls');
+  await assert.rejects(readPinFile(new File(['<html><td>10</td>'], 'a.xls')), /не прочитался/);
+  await assert.rejects(readPinFile(new File([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0])], 'a.xls')), /не прочитался/);
   await assert.rejects(readPinFile(new File(['не архив'], 'a.xlsx')), /не прочитался/);
   await assert.rejects(readPinFile(new File(['1;2\n3;4'], 'a.csv')), /несколько колонок/);
   await assert.rejects(readPinFile(new File([''], 'a.csv')), /нет пинов/);
@@ -120,6 +122,27 @@ test('группы: пин в списке, другой пин, без пина
   assert.equal(result.inside.voc, 4.5);
   assert.equal(result.outside.voc, 3);
   assert.equal(result.delta.voc, 1.5);
+});
+
+test('дата раскатки: до неё все клиенты — вне раскатки, с неё — только те, кого нет в списке', () => {
+  const early = group([3, 5], 1, { appeal_date: '2026-05-09' });
+  const first = group([4], 1, { appeal_date: '2026-05-10' });
+  const others = group([5], 100, { appeal_date: '2026-05-11' });
+  const { rows, data } = join(early, first, others);
+  const [unknownBefore, unknownAfter] = ['2026-05-01', '2026-05-12'].map((day) => rating({ mark: 5, appeal_date: day }));
+  const split = splitByPins([...rows, unknownBefore, unknownAfter], ['1', '2'], data, 0, '2026-05-10');
+  assert.deepEqual(split.inside.rows, first.rows, 'день раскатки уже в ней');
+  assert.deepEqual(split.outside.rows, [...early.rows, ...others.rows, unknownBefore], 'до даты — и клиенты списка, и оценки без пина');
+  assert.equal(split.unknown, 1);
+  assert.equal(compareGroups(split).outside.clients, 4);
+  const period = { from: '2026-05-01', to: '2026-05-14' };
+  const { points } = rolloutSeries(split, period);
+  assert.ok(points.slice(0, 9).every(({ inside, delta }) => inside.voc === null && delta === null), 'линия раскатки начинается с её даты');
+  assert.equal(rolloutMark(points, '2026-05-10'), 8.5);
+  assert.equal(rolloutMark(points, '2026-04-30'), null);
+  assert.deepEqual(periodBefore('2026-05-10', period), { from: '2026-05-05', to: '2026-05-09' });
+  assert.deepEqual(periodBefore('2026-04-01', period), { from: '2026-03-18', to: '2026-03-31' });
+  assert.equal(periodBefore('2026-05-15', period), null);
 });
 
 test('надёжность: явная разница, шум, мало клиентов; повторы одного клиента выборку не увеличивают', () => {
@@ -223,18 +246,22 @@ test('страница: форма → сохранение → сравнени
   const { rows, data } = join(group([5, 5, 3], 1), group([4, 4], 100));
   const context = (extra = {}) => ({
     state, slice: rows, period: { from: '2026-05-01', to: '2026-05-31' }, reference: null, label: (_, code) => code,
-    pins: { status: 'ready', data }, requestPins() {}, setState: (next) => { state = next; }, ...extra,
+    pins: { status: 'ready', data }, requestPins() {}, setState: (next) => { state = next; }, select: () => ({ rows: [] }), ...extra,
   });
   let [main, compare, cuts] = page(context());
-  const [name, area] = main.querySelectorAll('.rollout-form__input');
+  const [name, date, area] = main.querySelectorAll('.rollout-form__input');
   const form = main.querySelector('.rollout-form');
   const submit = () => form.listeners.submit[0]({ preventDefault() {} });
   assert.ok(compare.hidden && cuts.hidden, 'сравнивать нечего');
   name.focus ??= () => {};
+  date.focus ??= () => {};
   area.focus ??= () => {};
   submit();
   assert.match(textOf(form), /Назовите раскатку/);
   name.value = 'Лента';
+  submit();
+  assert.match(textOf(form), /Укажите дату раскатки/);
+  date.value = '2026-05-01';
   submit();
   assert.match(textOf(form), /Вставьте пины/);
   area.value = '0001\n2\n3\n55';
@@ -244,7 +271,7 @@ test('страница: форма → сохранение → сравнени
   [main, compare, cuts] = page(context());
   assert.equal(main.querySelector('.rollout__name').textContent, 'Лента');
   assert.doesNotMatch(main.querySelector('.card__title').textContent, /Лента/, 'заголовок уходит в отзыв приложения');
-  assert.match(textOf(main), /в данных есть 3 · сверяем по U-pin/);
+  assert.match(textOf(main), /Раскатка с 01\.05\.26 · в списке 4 пина · ставили оценки за всё время — 3 · сверяем по U-pin/);
   assert.match(textOf(compare), /Судить о разнице рано/);
   assert.match(textOf(compare), /4,33/);
   assert.match(textOf(cuts), /Нет данных за период/, 'жалоб с проблемой нет');
@@ -255,6 +282,9 @@ test('страница: форма → сохранение → сравнени
   assert.ok(compare.hidden);
   [, compare, cuts] = page(context({ slice: [] }));
   assert.match(textOf(compare), /За период нет оценок клиентов раскатки/);
+  assert.ok(cuts.hidden);
+  [, compare, cuts] = page(context({ period: { from: '2026-04-01', to: '2026-04-30' }, slice: [] }));
+  assert.match(textOf(compare), /Раскатка началась 01\.05\.26 — позже выбранного периода/);
   assert.ok(cuts.hidden);
   state = { ...state, rollout: 'deadbeef' };
   [main, compare] = page(context());
@@ -283,12 +313,12 @@ test('форма: пришли пины — ввод на месте; отмен
   renderRollout(block, context({ status: 'ready', data }));
   assert.equal(block.element.querySelector('.rollout-form'), form, 'узел формы тот же');
   await reading;
-  assert.equal(form.querySelectorAll('.rollout-form__input')[1].value, '77\n88');
+  assert.equal(form.querySelectorAll('.rollout-form__input')[2].value, '77\n88');
   const late = load('0099');
   click('rollout-cancel');
   click('rollout-new');
   await late;
-  assert.equal(block.element.querySelectorAll('.rollout-form__input')[1].value, '', 'новый список пуст');
+  assert.equal(block.element.querySelectorAll('.rollout-form__input')[2].value, '', 'новый список пуст');
   click('rollout-cancel');
 });
 

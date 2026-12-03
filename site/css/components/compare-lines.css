@@ -37,6 +37,12 @@
   opacity: var(--chart-depth-opacity);
 }
 
+.compare-lines__event {
+  stroke: var(--color-text-secondary);
+  stroke-dasharray: var(--space-1) var(--space-1);
+  stroke-width: var(--divider-width);
+}
+
 .compare-lines__guide {
   stroke: var(--color-text-tertiary);
   stroke-width: var(--divider-width);

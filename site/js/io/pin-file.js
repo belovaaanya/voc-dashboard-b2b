@@ -1,8 +1,9 @@
-/* Файл со списком пинов: CSV, TXT или XLSX. Читается в браузере и никуда не отправляется (docs/blocks-rollout.md) */
+/* Файл со списком пинов: CSV, TXT, XLSX или старый XLS. Читается в браузере и никуда не отправляется (docs/blocks-rollout.md) */
 
 import { csvRows, parsePinText, pinsFromRows, sheetRows } from '../core/pin-list.js';
+import { isXls, xlsRows } from '../core/xls.js';
 
-export const PIN_FILE_TYPES = '.csv,.txt,.xlsx';
+export const PIN_FILE_TYPES = '.csv,.txt,.xlsx,.xls';
 const MAX_BYTES = 50 * 1024 * 1024;
 const END_RECORD = 0x06054b50;
 const CENTRAL_RECORD = 0x02014b50;
@@ -63,10 +64,15 @@ function decodeText(bytes) {
   }
 }
 
+const isZip = (bytes) => bytes[0] === 0x50 && bytes[1] === 0x4b;
+
 /* Текст без колонки пинов — просто список, как в поле ввода; у CSV и Excel колонку не угадываем */
 async function parseFile(name, bytes) {
-  if (/\.xlsx$/i.test(name)) return pinsFromRows(await xlsxRows(bytes));
+  /* Вид книги — по содержимому: .xlsx и выгрузки сайтов часто сохранены с расширением .xls */
+  if (isXls(bytes)) return pinsFromRows(xlsRows(bytes));
+  if (/\.xlsx$/i.test(name) || isZip(bytes)) return pinsFromRows(await xlsxRows(bytes));
   const text = decodeText(bytes);
+  if (/^\s*</.test(text)) throw new Error('это веб-страница, а не таблица');
   const table = pinsFromRows(csvRows(text));
   return /\.txt$/i.test(name) && !table?.pins.length ? parsePinText(text) : table;
 }
@@ -74,7 +80,6 @@ async function parseFile(name, bytes) {
 /** `{ pins, rejected, duplicates }`; нечитаемый файл — ошибка с текстом для пользователя. */
 export async function readPinFile(file) {
   if (file.size > MAX_BYTES) throw new Error('Файл больше 50 МБ. Оставьте в нём только колонку с пинами');
-  if (/\.xls$/i.test(file.name)) throw new Error('Старый формат .xls не читается. Сохраните файл как .xlsx или .csv');
   const bytes = new Uint8Array(await file.arrayBuffer());
   let parsed;
   try {

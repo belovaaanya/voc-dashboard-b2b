@@ -930,5 +930,28 @@ class StoreTest(unittest.TestCase):
         self.assertEqual([entry["name"] for entry in self.store.sheets()], names)
         self.assertEqual((self.store.data_dir / "manifest.json").read_bytes(), manifest)
 
+    def roles(self):
+        return [file["name"].split(".")[0] for file in json.loads((self.store.data_dir / "manifest.json").read_text(encoding="utf-8"))["files"]]
+
+    def test_rebuild_adds_pins_to_data_of_older_version(self):
+        with patch("xlsx_to_json.build_pins", return_value={"items": {}}):
+            self.store.import_sheets([self.stage("plan.csv", self.paths["plan"].read_bytes())])
+        self.assertNotIn("pins", self.roles(), "positive control: данные без пинов")
+        names = [entry["name"] for entry in self.store.sheets()]
+        self.store.rebuild_with_pins()
+        self.assertIn("pins", self.roles())
+        self.assertEqual([entry["name"] for entry in self.store.sheets()], names)
+        with patch.object(self.store, "_build", side_effect=AssertionError("пины уже есть, сборка не нужна")):
+            self.store.rebuild_with_pins()
+
+    def test_rebuild_without_pins_in_files_keeps_dashboard(self):
+        for path in self.store.data_dir.glob("pins.*.json"):
+            path.unlink()
+        with patch("importer.build_pins", return_value={"items": {}}), self.assertRaises(ImportFailed) as failure:
+            self.store.rebuild_with_pins()
+        self.assertEqual(failure.exception.errors[0]["code"], "no-pins")
+        self.assertEqual((self.store.data_dir / "manifest.json").read_bytes(), self.manifest)
+
+
 if __name__ == "__main__":
     unittest.main()

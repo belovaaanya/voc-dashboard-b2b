@@ -32,9 +32,9 @@ from voc_schema import (
     SchemaError, as_channel, is_rating_sheet, read_extract, read_service_sheets,
 )
 from import_messages import (
-    NOT_CSV, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
+    NO_PINS, NOT_CSV, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
 )
-from xlsx_to_json import ConversionError, find_unmapped, reject_unrepresentable, write_data
+from xlsx_to_json import PINS_ROLE, ConversionError, build_pins, find_unmapped, reject_unrepresentable, write_data
 
 SOURCE_NAME = "CSV по листам"
 # Лист оценок канала с меткой через тире, двоеточие, пробел (J-126) или одно подчёркивание (J-127) вместо `__`
@@ -443,6 +443,23 @@ class SheetStore:
                 warnings = []
                 for path in self.data_dir.glob("*.json"):
                     path.unlink()
+            self._write_index(entries)
+            self._drop_unused(entries)
+        return {**self.describe(), "warnings": warnings}
+
+    def rebuild_with_pins(self) -> dict:
+        """Данные прежней версии приложения собраны без файла `pins`: сборка заново из сохранённых листов."""
+        with self._lock:
+            # Страницу открыли заново, пока шла сборка: второй запрос дождался замка, собирать уже нечего
+            if any(self.data_dir.glob(f"{PINS_ROLE}.*.json")):
+                return {**self.describe(), "warnings": []}
+            entries = self.sheets()
+            if not _has_ratings(entries):
+                raise ImportFailed([_error("no-pins", NO_PINS)])
+            extract = self._build(entries)
+            if not build_pins(extract)["items"]:
+                raise ImportFailed([_error("no-pins", NO_PINS)])
+            warnings, entries = self._publish(extract, entries)
             self._write_index(entries)
             self._drop_unused(entries)
         return {**self.describe(), "warnings": warnings}

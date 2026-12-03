@@ -1,5 +1,5 @@
 /*
-  Сохранённые раскатки: название и список пинов. Пины — персональные данные, поэтому они живут только в хранилище
+  Сохранённые раскатки: название, дата начала и список пинов. Пины — персональные данные, поэтому они живут только в хранилище
   этого окна: не в URL, не в данных дашборда и не в запросах. В URL — случайный id (`rollout`).
   Новая версия списка получает новый id: блоки перерисовываются по изменению состояния, а не по содержимому списка.
   Прежние id остаются в `previous`: закладка и «Назад» открывают текущую версию
@@ -50,11 +50,11 @@ function write(next) {
 }
 
 /** `replaces` — id прежней версии: новая встаёт на её место. Возвращает `{ id, stored }`. */
-export function saveRollout({ name, pins }, replaces = null) {
+export function saveRollout({ name, date = null, pins }, replaces = null) {
   const id = globalThis.crypto.randomUUID().slice(0, 8);
   const list = listRollouts();
   const old = list.find((other) => other.id === replaces);
-  const item = { id, name: name.trim().slice(0, NAME_MAX), pins, previous: old ? [...(old.previous ?? []), old.id] : [] };
+  const item = { id, name: name.trim().slice(0, NAME_MAX), date, pins, previous: old ? [...(old.previous ?? []), old.id] : [] };
   return { id, stored: write(old ? list.map((other) => (other === old ? item : other)) : [...list, item]) };
 }
 

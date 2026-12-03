@@ -181,6 +181,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `blocks/rollout.js` | `storedFailed` | что список не записался на компьютер |
 | `blocks/rollout.js` | `selectedCut` | что сравнить: продукты, триггеры или проблемы |
 | `blocks/rollout.js` | `shownRows` | сколько строк сравнения раскрыто |
+| `blocks/rollout.js` | `preparing` | идущую подготовку пинов: узел сообщения и готовы ли данные |
 | `blocks/verbatim-cards.js` | `selectedCut` | разрез «Топ проблем» |
 | `blocks/verbatim-cards.js` | `selectedDynamics` | что показывает «Динамика» (`J-142`, `J-150`) |
 | `blocks/verbatim-cards.js` | `revealSteps` | прокрутить таблицу к шагам после смены динамики (`J-146`) |
