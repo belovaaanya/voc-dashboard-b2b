@@ -239,7 +239,7 @@ export function renderSideNav(host, context) {
     /* Настоящая ссылка: открывается в новой вкладке; обычный клик переключает страницу без перезагрузки */
     link.href = pageHref(globalThis.location?.search ?? '', section.id);
     link.dataset.navTitle = section.label;
-    if (section.hint || mark) link.dataset.navHint = mark?.hint ?? section.hint;
+    if (section.hint || mark) link.dataset.navHint = status === BETA && section.hint ? `${section.hint}. ${mark.hint}` : mark?.hint ?? section.hint;
     if (mark) link.classList.add('side-nav__link--dev');
     if (status === BETA) link.classList.add('side-nav__link--beta');
     link.dataset.page = section.id;

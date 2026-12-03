@@ -57,7 +57,7 @@ test('FT-2 обычный режим: страницы «в разработке
   assert.deepEqual(marks.map((node) => node.textContent), ['Бета', 'Бета'], 'метка только у беты');
   const rollout = host.querySelectorAll('.side-nav__link').find((node) => node.dataset.page === 'rollout');
   assert.ok(rollout.classList.contains('side-nav__link--beta'));
-  assert.match(rollout.dataset.navHint, /^Бета: раздел в разработке/);
+  assert.match(rollout.dataset.navHint, /^Сравнение клиентов раскатки.+\. Бета: раздел в разработке/);
   assert.equal(resolvePage('rollout'), 'rollout', 'прямая ссылка на бету открывается у продакта');
   assert.equal(resolvePage('roles2'), 'roles2');
   assert.equal(resolvePage('digest'), 'voc', 'прямая ссылка ?page=digest — главная');
