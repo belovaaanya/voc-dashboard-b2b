@@ -108,8 +108,11 @@ const decodeXml = (text) => text.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (whole, na
 });
 const textOf = (xml) => [...xml.matchAll(/<(?:\w+:)?t(?:\s[^>]*)?(?<!\/)>([\s\S]*?)<\/(?:\w+:)?t>/g)].map(([, text]) => decodeXml(text)).join('');
 const columnIndex = (letters) => [...letters].reduce((sum, letter) => sum * 26 + letter.charCodeAt(0) - 64, 0) - 1;
-/* Длинное целое Excel хранит как 1.23456789012E11: точное целое возвращается цифрами */
-const numberText = (raw) => (/e/i.test(raw) && Number.isSafeInteger(Number(raw)) ? String(Number(raw)) : raw);
+/* Excel хранит 15 значащих цифр: у числа длиннее последние цифры потеряны, и пином оно не станет */
+const EXACT_LIMIT = 1e15;
+export const numberCell = (value) => (Math.abs(value) < EXACT_LIMIT ? String(value) : value.toExponential());
+/* Длинное целое Excel пишет как 1.23456789012E11: точное возвращается цифрами */
+const numberText = (raw) => (/e/i.test(raw) ? numberCell(Number(raw)) : raw);
 
 /** Строки листа xlsx из его XML и общих строк книги. */
 export function sheetRows(sheetXml, sharedXml = '') {

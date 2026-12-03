@@ -613,11 +613,12 @@ function startDashboard(env) {
   }
 
   let pins = { status: 'idle', data: null, error: null };
-  function requestPins() {
-    if (pins.status !== 'idle') return;
+  /* `fresh` — приложение дописало файл пинов к открытым данным: имя берётся из нового манифеста */
+  function requestPins({ fresh = false } = {}) {
+    if (pins.status === 'loading' || (pins.status !== 'idle' && !fresh)) return;
     pins = { status: 'loading', data: null, error: null };
     Promise.resolve()
-      .then(() => loadPins(source))
+      .then(() => loadPins(source, { fresh }))
       .then((data) => {
         pins = { status: 'ready', data: data && validatePins(data), error: null };
       })

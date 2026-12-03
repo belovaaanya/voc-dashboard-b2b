@@ -123,8 +123,9 @@ export function startLoading() {
 }
 
 /* Пины всех оценок — только для страницы «Раскатки»; выгрузка без колонок пинов файла не даёт — null */
-export function loadPins(source) {
-  return hasRole(source, 'pins') ? fetchJson(fileUrl(source, 'pins'), 'default') : Promise.resolve(null);
+export async function loadPins(opened, { fresh = false } = {}) {
+  const source = fresh ? { ...opened, manifest: await loadManifestFrom(opened.dir) } : opened;
+  return hasRole(source, 'pins') ? fetchJson(fileUrl(source, 'pins'), 'default') : null;
 }
 
 /* Тексты грузятся по требованию, а не при открытии страницы (data-model §7) */

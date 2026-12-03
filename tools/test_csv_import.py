@@ -930,5 +930,41 @@ class StoreTest(unittest.TestCase):
         self.assertEqual([entry["name"] for entry in self.store.sheets()], names)
         self.assertEqual((self.store.data_dir / "manifest.json").read_bytes(), manifest)
 
+    def roles(self):
+        return [file["name"].split(".")[0] for file in json.loads((self.store.data_dir / "manifest.json").read_text(encoding="utf-8"))["files"]]
+
+    def drop_pins(self):
+        """Данные прежней версии приложения: в манифесте нет файла пинов."""
+        path = self.store.data_dir / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["files"] = [file for file in manifest["files"] if file["role"] != "pins"]
+        path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+
+    def data_files(self):
+        return {path.name: path.read_bytes() for path in self.store.data_dir.glob("*.json") if path.name != "manifest.json"}
+
+    def test_pins_are_added_without_touching_other_data(self):
+        before, files = json.loads(self.manifest), self.data_files()
+        # Файл пинов остался на диске, а в манифест не попал: запись прервали — он не должен сойти за готовый
+        self.drop_pins()
+        self.assertNotIn("pins", self.roles(), "positive control: данные без пинов")
+        self.store.ensure_pins()
+        self.assertEqual(json.loads((self.store.data_dir / "manifest.json").read_text(encoding="utf-8")), before)
+        self.assertEqual(self.data_files(), files)
+        with patch.object(self.store, "_read", side_effect=AssertionError("пины уже есть, листы читать незачем")):
+            self.store.ensure_pins()
+
+    def test_no_pins_in_files_keeps_dashboard(self):
+        self.drop_pins()
+        manifest = (self.store.data_dir / "manifest.json").read_bytes()
+        with patch("importer.read_extract", side_effect=AssertionError("без колонок пинов листы не разбираются")), \
+                patch("importer.PIN_FIELDS", ("нет такой колонки",)), self.assertRaises(ImportFailed) as failure:
+            self.store.ensure_pins()
+        self.assertEqual(failure.exception.errors[0]["code"], "no-pins")
+        with patch("importer.build_pins", return_value={"items": {}}), self.assertRaises(ImportFailed):
+            self.store.ensure_pins()
+        self.assertEqual((self.store.data_dir / "manifest.json").read_bytes(), manifest)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,10 +1,11 @@
 /*
-  Сравнение клиентов раскатки и остальных (docs/blocks-rollout.md). Группы — по пину оценки: он есть в списке — «в раскатке»,
-  другой — «вне раскатки», пина нет — ни туда, ни туда: отнести такую оценку к остальным значило бы угадать
+  Сравнение клиентов раскатки и остальных (docs/blocks-rollout.md). «В раскатке» — оценки клиентов списка с даты раскатки.
+  «Вне раскатки» — все клиенты до этой даты, а с неё — клиенты не из списка. Оценка без пина после даты — ни туда, ни туда:
+  отнести её к остальным значило бы угадать
 */
 
 import { complaintProblemsOf } from './analytical-causes.js';
-import { dayCount } from './dates.js';
+import { dayCount, daysBetween, shiftDay } from './dates.js';
 import { distributionForDisplay } from './distribution.js';
 import { DIMENSIONS } from './dimensions.js';
 import { deltaOf, summarize, voc } from './metrics.js';
@@ -51,21 +52,22 @@ export function matchPins(pins, data) {
   return { kind, matched: matched[kind], total: pins.length };
 }
 
-/** Оценки среза по группам; у каждой — число клиентов по тому же пину. */
-export function splitByPins(rows, pins, data, kind) {
+/** Оценки среза по группам; у каждой — число клиентов по тому же пину. Без даты (списки прежней версии) раскатка — весь срез. */
+export function splitByPins(rows, pins, data, kind, date = null) {
   const { byCode } = indexOf(data);
   const listed = new Set(pins);
   const groups = { inside: { rows: [], keys: [] }, outside: { rows: [], keys: [] } };
   let unknown = 0;
   for (const row of rows) {
     const key = byCode.get(row.voc_ccode)?.[kind] ?? null;
-    if (key === null) {
+    const started = !date || row.appeal_date >= date;
+    if (started && key === null) {
       unknown += 1;
       continue;
     }
-    const group = listed.has(key) ? groups.inside : groups.outside;
+    const group = started && listed.has(key) ? groups.inside : groups.outside;
     group.rows.push(row);
-    group.keys.push(key);
+    group.keys.push(key ?? row.voc_ccode);
   }
   return { ...groups, unknown };
 }
@@ -142,6 +144,21 @@ export function compareGroups(split) {
     delta: { voc: vocGap(inside.voc, outside.voc), shareLow: shareGap(inside.shareLow, outside.shareLow) },
     verdict: vocVerdict(split.inside, split.outside),
   };
+}
+
+/** Столько же дней до раскатки, сколько после неё попало в период; `null` — раскатка началась позже периода. */
+export function periodBefore(date, period) {
+  if (date > period.to) return null;
+  const days = dayCount({ from: date > period.from ? date : period.from, to: period.to });
+  return { from: shiftDay(date, -days), to: shiftDay(date, -1) };
+}
+
+/** Место даты на оси шагов: точка — середина шага, поэтому начало шага — на полшага левее неё. */
+export function rolloutMark(points, date) {
+  const index = points.findIndex(({ from, to }) => from <= date && date <= to);
+  if (index === -1) return null;
+  const place = index - 0.5 + daysBetween(points[index].from, date) / dayCount(points[index]);
+  return Math.min(points.length - 1, Math.max(0, place));
 }
 
 /** Шаг графика динамики: до двух недель — дни, до четырёх месяцев — недели, дальше — месяцы. */

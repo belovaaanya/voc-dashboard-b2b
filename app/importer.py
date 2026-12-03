@@ -28,13 +28,13 @@ from check_data import extract_checks, import_warnings
 from csv_workbook import FRAGMENT_SEPARATOR, CsvSheet, CsvWorkbook, fragment_label, sheet_name
 from voc_schema import (
     AUDIENCE_SHEET, CHANNEL_ALIASES, DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, INCIDENTS_SHEET, INSIGHTS_SHEET, LABELS_SHEET, PLAN_SHEET,
-    ROLLOUTS_SHEET,
+    PIN_FIELDS, ROLLOUTS_SHEET,
     SchemaError, as_channel, is_rating_sheet, read_extract, read_service_sheets,
 )
 from import_messages import (
-    NOT_CSV, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
+    NO_PINS, NOT_CSV, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
 )
-from xlsx_to_json import ConversionError, find_unmapped, reject_unrepresentable, write_data
+from xlsx_to_json import PINS_ROLE, ConversionError, add_pins, build_pins, find_unmapped, read_manifest, reject_unrepresentable, write_data
 
 SOURCE_NAME = "CSV по листам"
 # Лист оценок канала с меткой через тире, двоеточие, пробел (J-126) или одно подчёркивание (J-127) вместо `__`
@@ -446,6 +446,27 @@ class SheetStore:
             self._write_index(entries)
             self._drop_unused(entries)
         return {**self.describe(), "warnings": warnings}
+
+    def ensure_pins(self) -> dict:
+        """Данные прежней версии приложения собраны без файла `pins`: он дописывается из сохранённых листов, остальное не меняется."""
+        with self._lock:
+            # Страницу открыли заново, пока файл собирался: второй запрос дождался замка, собирать уже нечего
+            if (self.data_dir / "manifest.json").is_file() and any(file["role"] == PINS_ROLE for file in read_manifest(self.data_dir)["files"]):
+                return self.describe()
+            entries = self.sheets()
+            # Заголовки — до разбора: без колонок пинов каждое открытие страницы зря разбирало бы все листы
+            if not self._has_pin_columns(entries):
+                raise ImportFailed([_error("no-pins", NO_PINS)])
+            pins = build_pins(self._read(entries, lambda workbook: read_extract(workbook, local=True)))
+            if not pins["items"]:
+                raise ImportFailed([_error("no-pins", NO_PINS)])
+            add_pins(pins, self.data_dir)
+        return self.describe()
+
+    def _has_pin_columns(self, entries: list[dict]) -> bool:
+        def header(workbook):
+            return {str(value or "").strip().casefold() for sheet in workbook.worksheets for value in next(sheet.iter_rows(), ())}
+        return bool(set(PIN_FIELDS) & self._read([entry for entry in entries if is_rating_sheet(entry["name"])], header))
 
     # ── сборка ─────────────────────────────────────────────────────────
 

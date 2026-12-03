@@ -40,6 +40,7 @@ PREFERRED_PORT = 8765
 API_DATA = "/api/data"
 API_IMPORT = "/api/data/import"
 API_REMOVE = "/api/data/remove"
+API_PINS = "/api/data/pins"
 API_CONFLUENCE = "/api/data/confluence"
 API_CONFLUENCE_SYNC = "/api/data/confluence/sync"
 DATA_MANIFEST = "/data/manifest.json"
@@ -206,7 +207,7 @@ class DesktopHandler(QuietHandler):
 
     def do_POST(self):
         route = self._route()
-        actions = {API_IMPORT: self._import, API_REMOVE: self._remove, API_CONFLUENCE: self._confluence,
+        actions = {API_IMPORT: self._import, API_REMOVE: self._remove, API_PINS: self._pins, API_CONFLUENCE: self._confluence,
                    API_CONFLUENCE_SYNC: self._confluence_sync, API_UPDATE_CHECK: self._update_check, API_UPDATE_INSTALL: self._update_install,
                    API_FEEDBACK: self._feedback}
         if route not in actions:
@@ -279,6 +280,10 @@ class DesktopHandler(QuietHandler):
         if not isinstance(name, str):
             raise TypeError("name")
         return self.store.remove_sheet(name)
+
+    def _pins(self, length):
+        self._body(length)
+        return self.store.ensure_pins()
 
     def _confluence_state(self):
         return {**self.confluence.describe(), **self.store.describe()}
