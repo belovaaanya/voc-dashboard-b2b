@@ -508,3 +508,23 @@ test('IR-31 ползунок: границы раньше значения, не
   assert.equal(input.getAttribute('aria-disabled'), 'true');
   assert.ok(!input.disabled, 'disabled снял бы фокус посреди шага клавиатуры');
 });
+
+test('IR-34 шапка говорит, у чего ищется снижение: подпись выбора и строка под ней меняются вместе', async () => {
+  installFakeDocument();
+  const { renderIncidentRules } = await import('../site/js/blocks/incident-rules.js');
+  let head = null;
+  let content = null;
+  const block = { setTitle() {}, setHead: (slots) => { head = slots; }, setState() {}, setContent: (node) => { content = node; } };
+  const scopeAt = (cut) => {
+    renderIncidentRules(block, { channelRows: days([8]), reference, state: { channel: CHANNEL, rules: { cut } }, label: (_, key) => key, setState() {} });
+    return content.querySelectorAll('.incident-rules__scope')[0].textContent.replaceAll('\u00a0', ' ');
+  };
+  assert.match(scopeAt('channel'), /канала целиком/);
+  assert.match(scopeAt('trigger'), /^Каждый из топ-15 триггеров проверяется отдельно/);
+  const [steps] = head.controls;
+  const [cuts] = content.querySelectorAll('.segmented-field');
+  const caption = (field) => field.querySelectorAll('.segmented-field__caption')[0].textContent;
+  assert.deepEqual([caption(cuts), caption(steps)], ['Искать снижение', 'На графиках']);
+  const selected = cuts.querySelectorAll('.segmented__tab').filter((tab) => tab.getAttribute('aria-selected') === 'true');
+  assert.deepEqual(selected.map((tab) => tab.dataset.label), ['По триггерам']);
+});
