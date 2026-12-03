@@ -31,10 +31,9 @@ import { incidentRule, renderIncidentRules } from './blocks/incident-rules.js';
 import { renderRatingPath } from './blocks/rating-path.js';
 import { channelsOf, metricSegments } from './core/dimensions.js';
 import { renderEmptyHeader, renderHeader } from './shell/header.js';
-import { DEV_LABEL, SECTIONS, renderSideNav } from './shell/side-nav.js';
-import { DEV, blockShown, blockStatus, pageStatus } from './core/features.js';
+import { SECTIONS, renderSideNav, statusTag } from './shell/side-nav.js';
+import { BETA, PROD, blockShown, blockStatus, pageStatus } from './core/features.js';
 import { isDeveloperMode, setDeveloperAllowed } from './state/developer-mode.js';
-import { tag } from './components/tag.js';
 import { alignHeaderAmbient } from './shell/header-ambient.js';
 import { sideToggle } from './components/side-toggle.js';
 import { statusPanel } from './components/status-panel.js';
@@ -128,7 +127,8 @@ const shownOn = (spec, page) => blockShown(spec.id, isDeveloperMode())
 
 /*
   J-?: статус карточек. Вне режима разработчика карточка блока «в разработке» скрыта целиком; в режиме — метка
-  «В разработке» у такого блока и у первой карточки страницы «в разработке» (её шапки страницы)
+  «В разработке» у такого блока и у первой карточки страницы «в разработке» (её шапки страницы). Метку «Бета»
+  видят все
 */
 function applyFeatureStatus(blocks) {
   const developer = isDeveloperMode();
@@ -139,8 +139,10 @@ function applyFeatureStatus(blocks) {
     pageHeads.add(page);
     const block = blocks.get(spec.id);
     block.element.hidden = !blockShown(spec.id, developer);
-    const dev = blockStatus(spec.id) === DEV || (pageHead && viewOf(page) !== DEFAULT_PAGE && pageStatus(page) === DEV);
-    block.setStatusLabel(developer && dev ? tag(DEV_LABEL, 'orange') : null);
+    const ofPage = pageHead && viewOf(page) !== DEFAULT_PAGE ? pageStatus(page) : null;
+    const ownStatus = blockStatus(spec.id);
+    const status = ownStatus === PROD ? ofPage : ownStatus;
+    block.setStatusLabel(status === BETA || developer ? statusTag(status) : null);
   }
 }
 /* `heavy`: расчёт дольше кадра — на кадрах жеста таймлайна стоит прежнее содержимое, блок обновляется по отпусканию (docs/ui-shell.md#скорость) */
@@ -370,7 +372,7 @@ function renderPageHeader(env, context) {
     channelOnly: state.page === 'incidents',
     periodOnly: state.page === ROLE_FOCUS_PAGE,
     /* Заголовок страницы — имя пункта меню; на экране — у вида главной, у остальных его называет первая карточка */
-    pageTitle: { text: pageTitleOf(state.page), visible: viewOf(state.page) === DEFAULT_PAGE },
+    pageTitle: { text: pageTitleOf(state.page), visible: viewOf(state.page) === DEFAULT_PAGE, statusNode: pageStatus(state.page) === BETA ? statusTag(BETA) : null },
     /* Дайджест считается по всему каналу за календарный месяц: в шапке канал и «Месяц», без фильтров и периода */
     month: state.page === 'digest' ? digestMonthControl(context, (month) => setState({ ...state, month })) : null,
     channels,

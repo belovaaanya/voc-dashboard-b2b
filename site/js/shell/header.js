@@ -391,6 +391,7 @@ export function renderHeader(host, context) {
   if (pageTitle) {
     const title = element('h1', pageTitle.visible ? 'shell-head__title' : 'visually-hidden', pageTitle.text);
     meta.append(title);
+    if (pageTitle.visible && pageTitle.statusNode) meta.append(pageTitle.statusNode);
   }
   /* J-65: база дельт всех карточек метрик — одной строкой под фильтрами, а не под каждой дельтой (было J-37) */
   if (!slim && !month) {
