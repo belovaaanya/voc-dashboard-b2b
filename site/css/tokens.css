@@ -491,6 +491,13 @@
   --heat-zone-tone-2: 67%;
   --heat-zone-tone-3: 100%;
   --heat-zone-muted-opacity: 0.45;
+  /* Сфера «Пути до оценки»: линии, дальняя сторона и то, что не в подсветке */
+  --path-link-opacity: 0.7;
+  --path-back-opacity: 0.35;
+  --path-link-muted-opacity: 0.08;
+  --path-node-muted-opacity: 0.2;
+  /* «Эмоции»: выраженный накал тише острого */
+  --emotion-marked-tone: 45%;
   /* J-348: плитки-сводки над «Топ проблем» — нейтральный приглушённый тон столбиков и воронки (кольцо эмоций — токены --plan-days-*) */
   --tile-fill: var(--color-border-strong);
   /*

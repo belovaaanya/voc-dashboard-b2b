@@ -1,7 +1,7 @@
 /*
   Блок «Эмоции» (J-348): раскладка таблица + лента — общие классы «Топ проблем» (verbatim-problems), контейнер
-  тела — тот же, чтобы на узкой странице лента уходила под таблицу. Числа простым текстом, без заливки: цветом на
-  дашборде — только средний VOC и урон. Выбранная строка или ячейка — подложкой выбора, как строка «Топ проблем»
+  тела — тот же, чтобы на узкой странице лента уходила под таблицу. Ячейки без заливки: цветом на
+  дашборде — только средний VOC и урон; доли показаны тонкими полосами рядом с числом. Выбранная строка или ячейка — подложкой выбора, как строка «Топ проблем»
 */
 .card--emotions .card__body {
   container: verbatim-problems / inline-size;
@@ -79,4 +79,59 @@
 .emotions-table .emotions-table__pick[aria-pressed='true'] {
   font: var(--type-caption-strong);
   letter-spacing: var(--tracking-caption-strong);
+}
+
+/* Полоса и число: числа колонки — по правому краю, полосы — от общей левой линии */
+.emotions-table__bar-value {
+  display: grid;
+  grid-template-columns: minmax(var(--space-10), 1fr) 7ch;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: end;
+}
+
+.emotions-table__bar-value > :only-child {
+  grid-column: 1 / -1;
+}
+
+.emotions-table__measure {
+  width: 22%;
+}
+
+.emotions-bar {
+  display: flex;
+  height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--row-selected);
+}
+
+.emotions-bar__part {
+  flex: none;
+  width: var(--share);
+}
+
+.emotions-bar__part--share {
+  background: var(--color-neutral);
+}
+
+.emotions-bar__part--acute {
+  background: var(--color-negative);
+}
+
+.emotions-bar__part--marked {
+  background: color-mix(in srgb, var(--color-negative) var(--emotion-marked-tone), transparent);
+}
+
+/* Минимальная ширина страницы (D-29): с обычным полем таблица заходила бы на ленту */
+@container verbatim-problems (max-width: 1100px) {
+  .emotions-table th,
+  .emotions-table td {
+    padding-inline: var(--space-2);
+  }
+
+  .emotions-table .emotions-table__row--emotion .emotions-table__name {
+    padding-inline-start: var(--space-5);
+  }
 }

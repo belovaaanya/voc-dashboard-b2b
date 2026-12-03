@@ -500,6 +500,14 @@ export function emotionTable(rows) {
 }
 
 /** Выбор блока «Эмоции»: { tone? | emotion?, intensities? } — тон или эмоция и, если заданы, накал из списка. */
+/** Накалённые строки таблицы: выраженный и острый от комментариев строки; мало комментариев — доли нет (`null`). */
+export const SHARP_INTENSITIES = EMOTION_INTENSITIES.filter((intensity) => intensity >= SHARP_INTENSITY);
+export const shareOf = (count, total) => (total ? (count / total) * 100 : 0);
+export function sharpOf({ total, byIntensity }) {
+  const count = SHARP_INTENSITIES.reduce((sum, intensity) => sum + byIntensity[intensity], 0);
+  return { count, share: total >= HEAT_MIN_NEGATIVE ? shareOf(count, total) : null };
+}
+
 export function inEmotionPick(row, pick) {
   const emotion = row.emotion ?? null;
   if (emotion === null) return false;
