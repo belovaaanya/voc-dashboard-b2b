@@ -580,10 +580,10 @@ b {
   grid-column: 2;
 }
 
-/* Верх заглавных букв — на верхнем крае портрета: полуинтервал строки над ними снят */
+/* Верх заглавных букв — на верхнем крае портрета: 0,25em — отступ заглавной от верха строки у шрифта заголовков */
 .card--avatar-head > .card__head > .card__title {
   min-height: 0;
-  margin-block-start: calc((1cap - 1lh) / 2);
+  margin-block-start: -0.25em;
 }
 
 .card--avatar-head > .card__head > .card__tools {
