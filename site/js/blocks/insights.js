@@ -96,7 +96,7 @@ export function kindsOf(context) {
 
 /*
   Иконка типа (неделя 16–22.11): один цвет на тип — красный снижения VOC, бирюзовый провала оценок, малиновый
-  инцидента, жёлтый затяжного снижения, фиолетовый нового среза, оранжевый аварии, зелёный релиза, серый раскатки. Цвет тега строки (план,
+  инцидента, голубой затяжного снижения, фиолетовый нового среза, оранжевый аварии, зелёный релиза, серый раскатки. Цвет тега строки (план,
   тяжесть аварии) остаётся своим: иконка говорит «что это», тег — «насколько»
 */
 const KIND_ICON = Object.fromEntries(EVENT_LANES.map(({ kind, tone }) => [kind, tone]));
@@ -110,7 +110,7 @@ export const KINDS = [
   { value: ANOMALY_EVENT, group: 'ratings', label: 'Крит. снижение VOC', tags: [{ label: 'Снижение VOC ниже плана', color: 'negative' }, { label: 'Снижение VOC', color: 'orange' }] },
   { value: DATA_LOSS_EVENT, group: 'ratings', label: 'Провал оценок', tags: [{ label: 'Провал оценок', color: 'data-loss' }] },
   { value: SUSTAINED_EVENT, group: 'ratings', label: 'Инцидент', tags: [{ label: 'Инцидент 3\u00a0дн', color: 'negative' }] },
-  { value: LONG_DECLINE_EVENT, group: 'ratings', label: 'Затяжное снижение', tags: [{ label: `Затяжное снижение ${DECLINE_WEEKS}\u00a0нед`, color: 'yellow' }] },
+  { value: LONG_DECLINE_EVENT, group: 'ratings', label: 'Затяжное снижение', tags: [{ label: `Затяжное снижение ${DECLINE_WEEKS}\u00a0нед`, color: 'long-decline' }] },
   { value: NEW_SLICE_EVENT, group: 'ratings', label: 'Новый срез', tags: [{ label: 'Новый срез', color: 'purple' }] },
   { value: INCIDENT_EVENT, group: 'external', label: 'Авария', tags: [{ label: 'Авария', color: 'negative' }] },
   { value: RELEASE_EVENT, group: 'external', label: 'Релизы АБМ', tags: [{ label: 'Релиз АБМ', color: 'neutral' }, { label: 'Релиз без оценок', color: 'data-loss' }, { label: 'Релиз: оценки через 5\u00a0дн', color: 'data-loss' }] },

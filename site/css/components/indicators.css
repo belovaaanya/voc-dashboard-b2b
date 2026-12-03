@@ -297,8 +297,11 @@
 .tone--data-loss { --tone: color-mix(in oklab, var(--color-purple), var(--color-positive)); }
 /* Инцидент — свой цвет иконки между красным снижения и фиолетовым нового среза: тип читается и без подписи */
 .tone--incident { --tone: color-mix(in oklab, var(--color-negative), var(--color-purple)); }
+/* Затяжное снижение — голубой: тёплые тона заняты авариями и снижениями дня, жёлтый путался бы с ними */
+.tone--long-decline { --tone: color-mix(in oklab, var(--color-purple) 65%, var(--color-positive)); }
 /* В светлой теме бирюзовый текстом на белом тусклее 4,5:1 — текст тега тёмный, тон несёт заливка и точка (D-28) */
-:root[data-theme='light'] .tone--data-loss { --tone-ink: var(--color-text-strong); }
+:root[data-theme='light'] .tone--data-loss,
+:root[data-theme='light'] .tone--long-decline { --tone-ink: var(--color-text-strong); }
 /*
   Выбранная строка календаря — плашка канала: текст тега её цветом, заливка тона остаётся. Правило сильнее светлых
   переопределений тонов выше (`:root` в селекторе и место после них), иначе на тёмной плашке тег был бы тёмным

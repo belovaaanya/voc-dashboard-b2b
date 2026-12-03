@@ -64,7 +64,7 @@ function withoutCopies(series) {
 }
 
 /**
- * Событие стоит на последней неделе, в которую правило ещё срабатывало, и видно, если она задевает период. `from` —
+ * Событие стоит на последней неделе, в которую правило ещё срабатывало, и видно, если она задевает период или она — последняя целая. `from` —
  * начало спуска, `days` — недели, которые правило сравнивает с началом окна, и все недели срабатывания после них.
  */
 export function detectLongDeclines({ rows, allRows = rows, reference, period, channel, dataEnd }) {
@@ -77,7 +77,8 @@ export function detectLongDeclines({ rows, allRows = rows, reference, period, ch
   const verdicts = declineVerdictsAcross(series.map((item) => item.weeks), { weeks: DECLINE_WEEKS, minDecline: DECLINE_GAP });
   return series.flatMap(({ dimension, key, weeks: samples }, at) => declineRuns(verdicts[at]).flatMap(({ first, last }) => {
     const date = weeks[last].to;
-    if (date < period.from) return [];
+    /* В начале месяца целой недели в периоде ещё нет: спуск, который шёл в последнюю целую неделю, не пропадает */
+    if (date < period.from && last < weeks.length - 1) return [];
     const begin = first + 1 - DECLINE_WEEKS;
     const covered = samples.slice(begin, last + 1);
     const trend = trendEnds(covered);

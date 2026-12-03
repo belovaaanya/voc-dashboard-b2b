@@ -114,7 +114,8 @@ export function declineVerdictsAcross(seriesList, { weeks, minDecline }) {
     const tests = seriesList.map((series) => (index + 1 < weeks ? null : declineOf(series.slice(index + 1 - weeks, index + 1))));
     const threshold = benjaminiHochberg(tests.filter(Boolean).map(({ p }) => p), DECLINE_ALPHA);
     tests.forEach((test, at) => {
-      verdicts[at].push(test && { ...test, declining: test.lower && test.decline >= minDecline - EPSILON && test.p <= threshold });
+      /* Без оценок в саму неделю спуск не продолжается: иначе событие тянулось бы за последние оценки разреза */
+      verdicts[at].push(test && { ...test, declining: weekPoint(seriesList[at][index]).length > 0 && test.lower && test.decline >= minDecline - EPSILON && test.p <= threshold });
     });
   }
   return verdicts;

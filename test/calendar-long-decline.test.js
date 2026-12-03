@@ -86,6 +86,43 @@ test('LD-8 линия тренда не выходит за шкалу VOC', () 
   assert.ok(Math.abs(event.startVoc + event.delta - event.value) < 1e-9);
 });
 
+test('LD-9 неделя без оценок спуск не продолжает: событие кончается последними оценками разреза', () => {
+  const gone = weekly(falling, { segment: 'СБ', operations: ['Выписка'] }).filter(({ appeal_date: date }) => date < shiftDay(MONDAY, 27 * 7));
+  const events = detect([...gone, ...weekly(steady, { segment: 'ММБ', operations: ['Платёж'] })], { period: { from: MONDAY, to: END } });
+  assert.equal(events.find(({ key }) => key === 'СБ').date, shiftDay(MONDAY, 27 * 7 - 1));
+});
+
+test('LD-10 начало месяца: в периоде нет целой недели, а идущий спуск в ленте остаётся', () => {
+  const rows = weekly(falling);
+  const from = shiftDay(MONDAY, 29 * 7);
+  const [event] = detect(rows, { period: { from, to: shiftDay(from, 3) } });
+  assert.equal(event.date, shiftDay(from, -1));
+});
+
+test('LD-11 разрезы: ОС — только у АБМ, топ триггеров — по всей выгрузке канала, а не по фильтру', () => {
+  const ios = weekly(falling, { device_os: 'ios', operations: ['Выписка'] });
+  const rest = weekly(steady, { device_os: 'and', operations: ['Платёж'] });
+  const found = slices(detect([...ios, ...rest]));
+  assert.ok(found.includes('os:iOS'), found.join());
+  const nib = [...ios, ...rest].map((row) => ({ ...row, channel: 'НИБ' }));
+  const other = slices(detect(nib, { channel: 'НИБ' }));
+  assert.ok(other.length && !other.some((slice) => slice.startsWith('os:')), other.join());
+  /* Триггер вне топа канала: под фильтром он первый, но список от фильтра не зависит */
+  const mixed = [...weekly(falling, { operations: ['Редкий'] }), ...weekly(steady, { operations: ['Платёж'] })];
+  const big = Array.from({ length: 15 }, (_, at) => Array.from({ length: 4000 }, () => rating({ appeal_date: MONDAY, channel: CHANNEL, operations: [`Т${at}`] }))).flat();
+  assert.ok(slices(detect(mixed)).includes('trigger:Редкий'), 'positive control');
+  assert.ok(!slices(detect(mixed, { allRows: [...mixed, ...big] })).includes('trigger:Редкий'));
+});
+
+test('LD-12 «Главный вывод» затяжное снижение второй строкой не берёт', async () => {
+  const { DOWN, FLAT, contextEvent } = await import('../site/js/core/conclusion-pool.js');
+  const [event] = detect(weekly(falling));
+  for (const direction of [DOWN, FLAT]) {
+    assert.equal(contextEvent([event], period, direction), null);
+    assert.ok(contextEvent([{ ...event, kind: 'sustained-incident' }], period, direction), 'positive control');
+  }
+});
+
 test('LD-7 строка только в «Для аналитика»: тег с неделями, было и стало', () => {
   const rows = weekly(falling);
   const render = (analyst) => {

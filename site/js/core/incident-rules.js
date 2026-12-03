@@ -258,8 +258,6 @@ const dropEvents = (history, { share, minDays }) => dropRuns(history, share)
   .filter(({ run }) => run.length >= minDays)
   .map(({ key, run }) => eventOf(key, run, firingDay(run, minDays, 0)));
 
-/* Состав затяжного снижения — по его концу: за всё окно разрезы ещё не просели */
-
 function declineEvents({ series, weeks }, { gap, span }) {
   const verdicts = declineVerdictsAcross(series.map((item) => item.weeks), { weeks: span, minDecline: gap });
   return series.flatMap(({ key, weeks: samples }, at) => declineRuns(verdicts[at]).map(({ first, last }) => {
@@ -269,6 +267,7 @@ function declineEvents({ series, weeks }, { gap, span }) {
     return {
       key, from: weeks[first + 1 - span].from, to: weeks[last].to, firedAt: weeks[first].to, length: last - first + span,
       ratings: covered.reduce((total, week) => total + (week?.n ?? 0), 0), voc: end, gap: start - end,
+      /* Состав — по концу спуска: за всё окно разрезы ещё не просели */
       days: Array.from({ length: 7 * DECLINE_EDGE_WEEKS }, (_, index) => shiftDay(weeks[last].from, index - 7 * (DECLINE_EDGE_WEEKS - 1))),
     };
   }));
