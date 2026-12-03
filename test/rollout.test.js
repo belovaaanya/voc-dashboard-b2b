@@ -300,8 +300,8 @@ test('строки сравнения: цвет только у неслучай
     group(marks(5, 300), 5000, { operations: ['Выписка'] }), group(marks(7, 300), 5000, { operations: ['Платёж'] }),
   );
   const split = splitByPins(rows, listOf(1, 100), data, 0);
-  assert.deepEqual(compareVoc(split, reference, 'product').map(({ name, differs }) => [name, differs]), [['Выписка', true], ['Платежи', false]]);
-  const scale = gapScale(compareVoc(split, reference, 'product'), { min: 1, max: 5 });
+  assert.deepEqual(compareVoc(split, reference, 'product').map(({ name, verdict }) => [name, verdict]), [['Выписка', 'differs'], ['Платежи', 'same']]);
+  const scale = gapScale(compareVoc(split, reference, 'product'), { min: 1, max: 5, span: 0.2 });
   assert.ok(scale.min >= 1 && scale.max <= 5 && scale.at(scale.min) === 0 && scale.at(scale.max) === 100);
   const marksRows = compareMarks(split);
   assert.deepEqual(marksRows.map(({ score }) => score), [5, 4, 3, 2, 1]);
@@ -323,4 +323,44 @@ test('график двух групп: линии, просвет и подск
   const hits = stage.querySelectorAll('.compare-lines__hit');
   assert.equal(hits.length, 4);
   assert.match(hits[1].getAttribute('aria-label'), /В раскатке: нет оценок/);
+});
+
+test('строки: одна жалоба в маленькой раскатке — «мало данных», а не эффект; настоящая разница видна', () => {
+  const problem = (count, complaints, start) => {
+    const part = group(Array(count).fill(5), start);
+    part.rows.slice(0, complaints).forEach((row) => Object.assign(row, { mark: 2, problem: 'Пропали реквизиты' }));
+    return part;
+  };
+  const verdict = (inside, outside) => {
+    const { rows, data } = join(problem(...inside, 1), problem(...outside, 100000));
+    return compareProblems(splitByPins(rows, listOf(1, inside[0]), data, 0), null)[0].verdict;
+  };
+  assert.equal(verdict([40, 1], [10000, 15]), 'few');
+  assert.equal(verdict([400, 40], [4000, 120]), 'differs');
+  assert.equal(verdict([400, 13], [4000, 120]), 'same');
+});
+
+test('шкала «гантелей»: разница в сотую не растягивается, у края шкалы размах сохраняется', () => {
+  const row = (inside, outside) => ({ inside: { value: inside }, outside: { value: outside } });
+  const limits = { min: 1, max: 5, span: 0.2 };
+  const near = gapScale([row(4.9, 4.91)], limits);
+  assert.ok(Math.abs(near.at(4.91) - near.at(4.9)) < 6);
+  const edge = gapScale([row(5, 5)], limits);
+  assert.ok(edge.max === 5 && Math.abs(edge.max - edge.min - 0.2) < 1e-9 && edge.at(5) <= 100);
+});
+
+test('график: перерисовка по размеру прячет подсказку и возвращает фокус на тот же шаг', async () => {
+  const { drawCompare } = await import('../site/js/components/compare-lines.js');
+  const stage = document.createElement('div');
+  const tooltip = document.createElement('div');
+  stage.contains = (node) => stage.querySelectorAll('.compare-lines__hit').includes(node);
+  const points = ['2026-05-01', '2026-05-02', '2026-05-03'].map((from, index) => ({ from, to: from, inside: { voc: index === 1 ? null : 4.5, count: 1 }, outside: { voc: 4.4, count: 1 }, delta: null }));
+  const data = { points, scale: 'day', coloured: null, names: { inside: 'А', outside: 'Б' }, label: 'VOC' };
+  drawCompare(stage, tooltip, data, { width: 600, height: 300 });
+  assert.equal(stage.querySelectorAll('.compare-lines__bridge').length, 1, 'шаг без оценок — мост');
+  stage.querySelectorAll('.compare-lines__hit')[2].focus();
+  tooltip.hidden = false;
+  drawCompare(stage, tooltip, data, { width: 500, height: 300 });
+  assert.equal(tooltip.hidden, true);
+  assert.equal(globalThis.document.activeElement, stage.querySelectorAll('.compare-lines__hit')[2]);
 });

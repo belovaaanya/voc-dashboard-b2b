@@ -14,7 +14,7 @@ export const GROUPS = { inside: 'В раскатке', outside: 'Вне раск
 export function marksChart(marks) {
   const chart = element('div', 'rollout-marks');
   for (const { score, inside, outside } of marks) {
-    const row = element('div', `rollout-marks__row rollout-marks__row--${score}`);
+    const row = element('div', 'rollout-marks__row');
     row.setAttribute('role', 'img');
     row.setAttribute('aria-label', `Оценка ${score}: ${GROUPS.inside} — ${formatShare(inside.share)}, ${GROUPS.outside} — ${formatShare(outside.share)}`);
     row.title = `${GROUPS.inside}: ${formatRatings(inside.count)} · ${GROUPS.outside}: ${formatRatings(outside.count)}`;

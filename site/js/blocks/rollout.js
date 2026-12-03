@@ -14,6 +14,7 @@ import { valueDelta } from '../components/value-delta.js';
 import { bindShortWords, formatCount, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
 import { trendOf } from '../core/metrics.js';
 import { parsePinText } from '../core/pin-list.js';
+import { recentCache } from '../core/recent.js';
 import { MINIMUM_CLIENTS, PIN_KINDS, compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, rolloutSeries, splitByPins } from '../core/rollout.js';
 import { PIN_FILE_TYPES, readPinFile } from '../io/pin-file.js';
 import { NAME_MAX, currentRollout, listRollouts, removeRollout, saveRollout } from '../state/rollouts.js';
@@ -261,21 +262,28 @@ export function renderRollout(block, context) {
   block.setContent(body);
 }
 
+/* Разбиение и строки — для последних срезов: «Показать ещё» и смена разреза не считают статистику заново */
+const splits = recentCache(4);
+const cutRows = recentCache(CUTS.length);
+
 /* Группы текущей раскатки; `null` — сравнивать нечего, и карточка скрыта: причину говорит первая карточка страницы */
 function splitOf(context) {
   const { pins, slice, state } = context;
   const current = currentRollout(state.rollout);
   if (!current || pins.status !== 'ready' || !pins.data) return null;
   const { kind, matched } = matchPins(current.pins, pins.data);
-  return matched ? splitByPins(slice, current.pins, pins.data, kind) : null;
+  if (!matched) return null;
+  return splits(slice, current.id, () => ({ data: pins.data, split: splitByPins(slice, current.pins, pins.data, kind) }), ({ data }) => data === pins.data).split;
 }
 
-/** Разница групп: тон — только когда она вряд ли случайна, иначе цвет обещал бы вывод, которого нет. */
-function differenceNode(value, { shape = DELTA_SHAPES.voc, growth = null, large = false } = {}) {
+const VERDICT_WORDS = { differs: 'вряд ли случайна', same: 'может быть случайной', few: 'мало данных' };
+
+/** Разница групп: тон — только когда она вряд ли случайна, иначе цвет обещал бы вывод, которого нет; надёжность названа и словом. */
+function differenceNode(value, verdict, { shape = DELTA_SHAPES.voc, growth = GROWTH.good, large = false } = {}) {
   const shown = shape.round(value);
   const direction = trendOf(shown);
   if (!direction) return emptyValue('не с чем сравнить');
-  return delta({ text: shape.format(shown), direction, tone: growth?.[direction] ?? 'neutral', large, caption: 'в раскатке по сравнению с остальными' });
+  return delta({ text: shape.format(shown), direction, tone: verdict === 'differs' ? growth[direction] : 'neutral', large, caption: `в раскатке по сравнению с остальными, разница ${VERDICT_WORDS[verdict]}` });
 }
 
 function verdictText({ verdict, delta: { voc } }) {
@@ -311,9 +319,8 @@ export function renderRolloutCompare(block, context) {
   }
   const result = compareGroups(split);
   const body = element('div', 'rollout-compare');
-  const growth = result.verdict === 'differs' ? GROWTH.good : null;
   const groups = element('div', 'rollout-compare__groups');
-  groups.append(groupNode('inside', result.inside, differenceNode(result.delta.voc, { growth, large: true })), marksChart(compareMarks(split)), groupNode('outside', result.outside));
+  groups.append(groupNode('inside', result.inside, differenceNode(result.delta.voc, result.verdict, { large: true })), marksChart(compareMarks(split)), groupNode('outside', result.outside));
   const notes = ['Группы могли отличаться и до раскатки: посмотрите тот же список за период до неё.'];
   if (split.unknown) notes.push(`Без пина — ${formatRatings(split.unknown)}: не вошли ни в одну группу.`);
   body.append(element('p', 'rollout-compare__verdict', bindShortWords(verdictText(result))), groups, element('p', 'rollout__caption', bindShortWords(notes.join(' '))));
@@ -338,7 +345,7 @@ export function renderRolloutDynamics(block, context) {
   chart.draw();
 }
 
-const VOC_LIMITS = { min: 1, max: 5 };
+const VOC_LIMITS = { min: 1, max: 5, span: 0.2 };
 const vocView = (key, first) => ({
   rows: (split, reference) => compareVoc(split, reference, key), dimension: key, first, format: formatVoc, shape: DELTA_SHAPES.voc, growth: GROWTH.good, limits: VOC_LIMITS,
 });
@@ -346,11 +353,11 @@ const CUT_VIEWS = {
   products: { ...vocView('product', 'Продукт'), note: 'VOC каждого продукта в двух группах, под числом — оценки. Чтобы вся страница считалась по одному продукту, выберите его триггеры в шапке.' },
   triggers: { ...vocView('trigger', 'Триггер'), note: 'VOC каждого триггера в двух группах, под числом — оценки.' },
   problems: {
-    rows: compareProblems, dimension: 'problem', first: 'Проблема', format: formatShare, shape: DELTA_SHAPES.share, growth: GROWTH.bad, limits: { min: 0, max: 100 },
+    rows: compareProblems, dimension: 'problem', first: 'Проблема', format: formatShare, shape: DELTA_SHAPES.share, growth: GROWTH.bad, limits: { min: 0, max: 100, span: 1 },
     note: 'Доля жалоб на проблему от всех оценок группы, под числом — жалобы.',
   },
 };
-const COLOUR_NOTE = 'Цветом — только разница, которая вряд ли случайна.';
+const COLOUR_NOTE = 'Цветом и словами — разница, которая вряд ли случайна.';
 
 function withCount({ value, count }, format) {
   const number = element('span', 'rollout-table__value');
@@ -364,6 +371,17 @@ function scaleHead(scale, format) {
   node.setAttribute('aria-hidden', 'true');
   node.append(element('span', null, format(scale.min)), element('span', null, format(scale.max)));
   return node;
+}
+
+/* Под разницей — вывод словом: цвета мало. Случайную не подписываем: таких большинство, подпись стала бы шумом */
+function differenceCell(row, view) {
+  const nodes = [differenceNode(row.delta, row.verdict, view)];
+  if (row.delta !== null && row.verdict !== 'same') {
+    const word = element('span', 'rollout-table__count', VERDICT_WORDS[row.verdict]);
+    word.setAttribute('aria-hidden', 'true');
+    nodes.push(word);
+  }
+  return nodes;
 }
 
 function gapTable(rows, view, label) {
@@ -381,9 +399,9 @@ function gapTable(rows, view, label) {
     const line = element('tr');
     const name = element('th', null, label(view.dimension, row.name));
     name.scope = 'row';
-    const direction = row.differs ? trendOf(view.shape.round(row.delta)) : null;
+    const direction = row.verdict === 'differs' ? trendOf(view.shape.round(row.delta)) : null;
     const cells = [gapNode(row, scale, direction ? view.growth[direction] : null), withCount(row.inside, view.format), withCount(row.outside, view.format),
-      differenceNode(row.delta, { shape: view.shape, growth: row.differs ? view.growth : null })];
+      differenceCell(row, view)];
     line.append(name, ...cells.map((content, index) => {
       const cell = element('td', index === 0 ? 'rollout-table__chart' : null);
       cell.append(...[content].flat());
@@ -414,7 +432,7 @@ export function renderRolloutCuts(block, context) {
       redraw();
     },
   })] });
-  const rows = view.rows(split, context.reference);
+  const rows = cutRows(split, selectedCut, () => view.rows(split, context.reference));
   const page = (count) => {
     shownRows = count;
     redraw();

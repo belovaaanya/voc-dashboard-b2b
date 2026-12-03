@@ -19,6 +19,15 @@
   stroke-dasharray: var(--space-1) var(--space-1);
 }
 
+/* Шаг без оценок — мостом из точек, а не линией (D-54) */
+.compare-lines__bridge {
+  fill: none;
+  stroke: var(--chart-line-neutral);
+  stroke-dasharray: 0 var(--space-2);
+  stroke-linecap: round;
+  stroke-width: calc(var(--divider-width) * 2);
+}
+
 .compare-lines__point {
   fill: var(--tone);
 }

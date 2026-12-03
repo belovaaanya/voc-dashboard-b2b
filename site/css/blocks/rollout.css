@@ -211,10 +211,6 @@
   background: var(--color-text-strong);
 }
 
-.rollout-marks__row:is(.rollout-marks__row--1, .rollout-marks__row--2) .rollout-marks__fill {
-  background: var(--color-negative);
-}
-
 .rollout-table {
   width: 100%;
   border-collapse: collapse;
@@ -273,6 +269,10 @@
   color: var(--color-text-tertiary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
+}
+
+.rollout-table__count {
+  white-space: nowrap;
 }
 
 .rollout-scale {

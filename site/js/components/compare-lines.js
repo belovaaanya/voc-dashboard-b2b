@@ -4,7 +4,7 @@
   просвет в другую сторону остаётся серым
 */
 
-import { areaPaths, chartDomain, linePaths, plotPoints } from '../core/chart-geometry.js';
+import { areaPaths, chartDomain, gapPaths, linePaths, plotPoints } from '../core/chart-geometry.js';
 import { formatBucket, formatDate, formatDayRange, formatDelta, formatRatings, formatVoc } from '../core/format.js';
 import { element, svgNode } from '../ui/dom.js';
 import { chartTooltip, showChartTooltip } from './chart-tooltip.js';
@@ -68,6 +68,9 @@ const svgText = (text, attributes) => {
 
 export function drawCompare(stage, tooltip, data, { width, height }) {
   const { points, scale, coloured, label } = data;
+  /* Перерисовка по размеру: фокус остаётся на своём шаге, подсказка не висит на старом месте */
+  const focused = stage.contains?.(document.activeElement) ? document.activeElement.getAttribute('data-step') : null;
+  tooltip.hidden = true;
   stage.querySelector('svg')?.remove();
   const plot = { width: width - MARGIN.left - MARGIN.right, height: height - MARGIN.top - MARGIN.bottom };
   const domain = chartDomain(points.map(({ inside }) => inside), points.map(({ outside }) => outside));
@@ -88,6 +91,7 @@ export function drawCompare(stage, tooltip, data, { width, height }) {
   for (const key of ['outside', 'inside']) {
     const group = svgNode('g', `compare-lines__series compare-key--${key}`);
     for (const d of linePaths(lines[key])) group.append(svgNode('path', 'compare-lines__line', { d }));
+    for (const d of gapPaths(lines[key])) group.append(svgNode('path', 'compare-lines__bridge', { d }));
     for (const { x, y } of lines[key]) if (y !== null) group.append(svgNode('circle', 'compare-lines__point', { cx: x, cy: y, r: POINT[key] }));
     body.append(group);
   }
@@ -98,7 +102,7 @@ export function drawCompare(stage, tooltip, data, { width, height }) {
     const anchor = index === 0 ? 'start' : index === points.length - 1 ? 'end' : 'middle';
     if (index % every === 0) svg.append(svgText(formatBucketLabel(point, scale), { x: MARGIN.left + x, y: height - 4, 'text-anchor': anchor }));
     const from = Math.max(0, x - column / 2);
-    const hit = svgNode('rect', 'compare-lines__hit', { x: from, y: 0, width: Math.min(plot.width, x + column / 2) - from, height: plot.height, tabindex: 0, role: 'img' });
+    const hit = svgNode('rect', 'compare-lines__hit', { x: from, y: 0, width: Math.min(plot.width, x + column / 2) - from, height: plot.height, tabindex: 0, role: 'img', 'data-step': index });
     const content = () => tooltipContent(point, data);
     hit.setAttribute('aria-label', content().map(({ textContent }) => textContent).join('. '));
     const tops = KEYS.map((key) => lines[key][index].y).filter((y) => y !== null);
@@ -122,6 +126,7 @@ export function drawCompare(stage, tooltip, data, { width, height }) {
   grid.append(guide);
   svg.append(defs, body);
   stage.append(svg);
+  if (focused !== null) svg.querySelector(`[data-step="${focused}"]`)?.focus();
 }
 
 /* На оси — начало недели: диапазон целиком — в подсказке */

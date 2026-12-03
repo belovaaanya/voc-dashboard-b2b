@@ -70,45 +70,55 @@ export function splitByPins(rows, pins, data, kind) {
   return { ...groups, unknown };
 }
 
-/*
-  Разброс оценок — общий для обеих групп, как если бы они не отличались: в маленькой группе одни пятёрки, свой разброс у неё
-  ноль, и любая разница выглядела бы неслучайной. `repeat` — насколько похожи оценки одного клиента: повторы не новые клиенты
-*/
-function pooledSpread(groups) {
-  const marks = groups.flatMap(({ rows }) => rows.map(({ mark }) => mark));
-  const mean = marks.reduce((sum, mark) => sum + mark, 0) / marks.length;
-  const clients = groups.map(({ rows, keys }) => {
-    const sums = new Map();
-    rows.forEach(({ mark }, index) => {
-      const client = sums.get(keys[index]) ?? { size: 0, sum: 0 };
-      client.size += 1;
-      client.sum += mark - mean;
-      sums.set(keys[index], client);
-    });
-    return [...sums.values()];
-  });
-  const squares = marks.reduce((sum, mark) => sum + (mark - mean) ** 2, 0);
-  const variance = squares / (marks.length - 1);
-  const pairs = clients.flat().reduce((sum, { size }) => sum + size * (size - 1), 0);
-  const together = clients.flat().reduce((sum, client) => sum + client.sum ** 2, 0) - squares;
-  const repeat = pairs && variance ? Math.min(1, Math.max(0, together / (variance * pairs))) : 0;
-  return clients.reduce((sum, list) => {
-    const size = list.reduce((total, client) => total + client.size, 0);
-    const sizeSquares = list.reduce((total, client) => total + client.size ** 2, 0);
-    return sum + (variance / size) * (1 + repeat * (sizeSquares / size - 1));
-  }, 0);
+const sizesCache = new WeakMap();
+
+/* Сколько оценок у каждого клиента группы — один раз на группу: проблем десятки, а клиенты те же */
+function sizesOf(group) {
+  if (!sizesCache.has(group)) {
+    const byClient = new Map();
+    for (const key of group.keys) byClient.set(key, (byClient.get(key) ?? 0) + 1);
+    let squares = 0;
+    for (const size of byClient.values()) squares += size * size;
+    sizesCache.set(group, { byClient, clients: byClient.size, ratings: group.keys.length, squares });
+  }
+  return sizesCache.get(group);
 }
 
-/* p-value разницы средних; `null` — в одной из групп мало клиентов */
-function differenceP(inside, outside) {
-  if ([inside, outside].some(({ keys }) => new Set(keys).size < MINIMUM_CLIENTS)) return null;
-  const error = Math.sqrt(pooledSpread([inside, outside]));
-  return error === 0 ? 1 : 2 * normalTail(Math.abs(voc(inside.rows) - voc(outside.rows)) / error);
+/*
+  p-value разницы средних. Разброс `variance` — общий для обеих групп, как если бы они не отличались: в маленькой группе одни
+  пятёрки, свой разброс у неё ноль, и любая разница выглядела бы неслучайной. `clientSquares` — сумма квадратов отклонений
+  клиентов; из неё `repeat` — насколько похожи оценки одного клиента: повторы не новые клиенты
+*/
+function differenceP(gap, { variance, squares, clientSquares }, sizes) {
+  const pairs = sizes.reduce((sum, size) => sum + size.squares - size.ratings, 0);
+  const repeat = pairs && variance ? Math.min(1, Math.max(0, (clientSquares - squares) / (variance * pairs))) : 0;
+  const error = Math.sqrt(sizes.reduce((sum, size) => sum + (variance / size.ratings) * (1 + repeat * (size.squares / size.ratings - 1)), 0));
+  return error === 0 ? 1 : 2 * normalTail(Math.abs(gap) / error);
+}
+
+/* Редкое событие в маленькой группе: ждём меньше стольких — одно случайное уже выглядело бы разницей */
+const MINIMUM_EXPECTED = 5;
+const enoughEvents = (events, [left, right]) => (events * Math.min(left.ratings, right.ratings)) / (left.ratings + right.ratings) >= MINIMUM_EXPECTED;
+const enoughClients = (sizes) => sizes.every(({ clients }) => clients >= MINIMUM_CLIENTS);
+
+function vocP(groups) {
+  const sizes = groups.map(sizesOf);
+  if (!enoughClients(sizes)) return null;
+  const marks = groups.flatMap(({ rows }) => rows.map(({ mark }) => mark));
+  const mean = marks.reduce((sum, mark) => sum + mark, 0) / marks.length;
+  const squares = marks.reduce((sum, mark) => sum + (mark - mean) ** 2, 0);
+  let clientSquares = 0;
+  for (const { rows, keys } of groups) {
+    const sums = new Map();
+    rows.forEach(({ mark }, index) => sums.set(keys[index], (sums.get(keys[index]) ?? 0) + mark - mean));
+    for (const sum of sums.values()) clientSquares += sum * sum;
+  }
+  return differenceP(voc(groups[0].rows) - voc(groups[1].rows), { variance: squares / (marks.length - 1), squares, clientSquares }, sizes);
 }
 
 /** `few` — мало клиентов, `same` — разницу не отличить от случайной, `differs` — вряд ли случайна. */
 export function vocVerdict(inside, outside) {
-  const p = differenceP(inside, outside);
+  const p = vocP([inside, outside]);
   if (p === null) return 'few';
   return p < ALPHA ? 'differs' : 'same';
 }
@@ -116,10 +126,10 @@ export function vocVerdict(inside, outside) {
 /* Строк много, и каждая двадцатая отличалась бы случайно: порог — с поправкой на число проверенных */
 function withVerdicts(items) {
   const threshold = benjaminiHochberg(items.map(({ p }) => p).filter((p) => p !== null), ALPHA);
-  return items.map(({ p, ...item }) => ({ ...item, differs: p !== null && p <= threshold }));
+  return items.map(({ p, ...item }) => ({ ...item, verdict: p === null ? 'few' : p <= threshold ? 'differs' : 'same' }));
 }
 
-const statsOf = ({ rows, keys }) => ({ ...summarize(rows), clients: new Set(keys).size });
+const statsOf = (group) => ({ ...summarize(group.rows), clients: sizesOf(group).clients });
 
 /** Итог сравнения: показатели групп, разница «в раскатке − вне» и её надёжность. */
 export function compareGroups(split) {
@@ -134,7 +144,7 @@ export function compareGroups(split) {
   };
 }
 
-/** Шаг таблицы динамики: до двух недель — дни, до четырёх месяцев — недели, дальше — месяцы. */
+/** Шаг графика динамики: до двух недель — дни, до четырёх месяцев — недели, дальше — месяцы. */
 export function rolloutScale(period) {
   const days = dayCount(period);
   if (days <= 14) return 'day';
@@ -168,30 +178,50 @@ function groupValues({ rows, keys }, valuesOf) {
 const byCount = (left, right) => right.inside.count - left.inside.count || right.outside.count - left.outside.count || left.name.localeCompare(right.name, 'ru');
 const EMPTY_GROUP = { rows: [], keys: [] };
 
-/* Проверять разницу по единичным жалобам нечего */
-const MINIMUM_COMPLAINTS = 10;
+/* Жалобы группы по проблемам: сколько всего и сколько у каждого пожаловавшегося клиента */
+function complaintsOf({ rows, keys }, reference) {
+  const found = new Map();
+  rows.forEach((row, index) => {
+    for (const name of complaintProblemsOf(row, reference)) {
+      if (!found.has(name)) found.set(name, { count: 0, byClient: new Map() });
+      const problem = found.get(name);
+      problem.count += 1;
+      problem.byClient.set(keys[index], (problem.byClient.get(keys[index]) ?? 0) + 1);
+    }
+  });
+  return found;
+}
+
+const NO_COMPLAINTS = { count: 0, byClient: new Map() };
+
+/* Та же проверка средних, где жалоба — единица, а её отсутствие — ноль: суммы считаются только по пожаловавшимся */
+function problemP(problems, sizes) {
+  const events = problems[0].count + problems[1].count;
+  if (!enoughClients(sizes) || !enoughEvents(events, sizes)) return null;
+  const total = sizes[0].ratings + sizes[1].ratings;
+  const mean = events / total;
+  const squares = events * (1 - mean);
+  let clientSquares = mean * mean * (sizes[0].squares + sizes[1].squares);
+  problems.forEach(({ byClient }, index) => {
+    for (const [key, count] of byClient) clientSquares += count * count - 2 * mean * count * sizes[index].byClient.get(key);
+  });
+  const gap = problems[0].count / sizes[0].ratings - problems[1].count / sizes[1].ratings;
+  return differenceP(gap, { variance: squares / (total - 1), squares, clientSquares }, sizes);
+}
 
 /** Проблемы: жалобы группы и их доля от всех оценок группы — группы разного размера, числа жалоб не сравнить. */
 export function compareProblems(split, reference) {
   const groups = [split.inside, split.outside];
-  const problems = groups.map(({ rows }) => rows.map((row) => complaintProblemsOf(row, reference)));
-  const counts = problems.map((list) => {
-    const found = new Map();
-    for (const names of list) for (const name of names) found.set(name, (found.get(name) ?? 0) + 1);
-    return found;
-  });
-  const names = [...new Set(counts.flatMap((map) => [...map.keys()]))];
-  return withVerdicts(names.map((name) => {
-    const [inside, outside] = groups.map(({ rows }, index) => {
-      const count = counts[index].get(name) ?? 0;
-      return { count, value: rows.length ? (count * 100) / rows.length : null };
-    });
-    /* Та же проверка средних: жалоба — единица, нет жалобы — ноль */
-    const p = inside.count + outside.count < MINIMUM_COMPLAINTS ? null
-      : differenceP(...groups.map(({ keys }, index) => ({ keys, rows: problems[index].map((list) => ({ mark: list.has(name) ? 1 : 0 })) })));
-    return { name, inside, outside, delta: shareGap(inside.value, outside.value), p };
+  const sizes = groups.map(sizesOf);
+  const found = groups.map((group) => complaintsOf(group, reference));
+  return withVerdicts([...new Set(found.flatMap((map) => [...map.keys()]))].map((name) => {
+    const problems = found.map((map) => map.get(name) ?? NO_COMPLAINTS);
+    const [inside, outside] = problems.map(({ count }, index) => ({ count, value: sizes[index].ratings ? roundShare((count * 100) / sizes[index].ratings) : null }));
+    return { name, inside, outside, delta: shareGap(inside.value, outside.value), p: problemP(problems, sizes) };
   })).sort(byCount);
 }
+
+const loweredCount = (groups) => groups.reduce((sum, { rows }) => sum + rows.filter(({ mark }) => mark < 5).length, 0);
 
 /** VOC по продуктам или триггерам (`product`, `trigger`) — только те, по которым оценивали клиенты раскатки. */
 export function compareVoc(split, reference, key) {
@@ -199,13 +229,15 @@ export function compareVoc(split, reference, key) {
   const [inside, outside] = [split.inside, split.outside].map((group) => groupValues(group, (row) => dimension.values(row, reference)));
   return withVerdicts([...inside].map(([name, group]) => {
     const others = outside.get(name) ?? EMPTY_GROUP;
-    const values = [voc(group.rows), voc(others.rows)];
+    const values = [voc(group.rows), voc(others.rows)].map(roundVoc);
+    const groups = [group, others];
     return {
       name,
       inside: { count: group.rows.length, value: values[0] },
       outside: { count: others.rows.length, value: values[1] },
       delta: vocGap(...values),
-      p: differenceP(group, others),
+      /* Почти все оценки — пятёрки: разницу делают единичные сниженные */
+      p: enoughEvents(loweredCount(groups), groups.map(sizesOf)) ? vocP(groups) : null,
     };
   })).sort(byCount);
 }
@@ -213,15 +245,18 @@ export function compareVoc(split, reference, key) {
 /* Поле по краям шкалы: крайняя точка не садится на край дорожки */
 const SCALE_PAD = 0.08;
 
-/** Общая шкала «гантелей»: `{ min, max, at(value) }`, `at` — место точки в процентах ширины. */
+/**
+ * Общая шкала «гантелей»: `{ min, max, at(value) }`, `at` — место точки в процентах ширины. `limits.span` — наименьший
+ * размах: без него разница в сотую растянулась бы на всю колонку.
+ */
 export function gapScale(rows, limits) {
   const values = rows.flatMap(({ inside, outside }) => [inside.value, outside.value]).filter((value) => value !== null);
   const low = Math.min(...values);
   const high = Math.max(...values);
-  const pad = (high - low || 1) * SCALE_PAD;
-  const min = Math.max(limits.min, low - pad);
-  const max = Math.min(limits.max, high + pad);
-  return { min, max, at: (value) => ((value - min) * 100) / (max - min || 1) };
+  const span = Math.max(limits.span, (high - low) * (1 + 2 * SCALE_PAD));
+  const min = Math.max(limits.min, Math.min((low + high - span) / 2, limits.max - span));
+  const max = Math.min(limits.max, min + span);
+  return { min, max, at: (value) => ((value - min) * 100) / (max - min) };
 }
 
 /** Доли оценок 5…1 обеих групп. */
