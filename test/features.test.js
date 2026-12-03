@@ -32,11 +32,11 @@ const navPages = () => {
 };
 const reset = () => { storage.clear(); mode.setDeveloperAllowed(false); };
 
-test('FT-1 у каждой страницы меню — явный статус; сейчас в разработке дайджест, «Подбор инцидентов», «Эмоции» и «Статистика обзвона»', () => {
+test('FT-1 у каждой страницы меню — явный статус; сейчас в разработке дайджест, «Подбор инцидентов», «Эмоции», «Путь до оценки» и «Статистика обзвона»', () => {
   assert.deepEqual(PAGES.filter((page) => ![PROD, DEV].includes(PAGE_STATUS[page])), []);
   assert.deepEqual(SECTIONS.map(({ id }) => id).filter((id) => !(id in PAGE_STATUS)), []);
   assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['digest', 'incidents']);
-  assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions']);
+  assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions', 'rating-path']);
   assert.equal(pageShown('voc', false), true, 'positive control: главная в проде');
   assert.equal(pageShown('digest', false), false);
   assert.equal(pageShown('digest', true), true);

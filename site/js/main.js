@@ -26,6 +26,7 @@ import { vocSegment } from './blocks/voc-segment.js';
 import { renderPlanDays } from './blocks/plan-days.js';
 import { renderEmotions } from './blocks/emotions.js';
 import { incidentRule, renderIncidentRules } from './blocks/incident-rules.js';
+import { renderRatingPath } from './blocks/rating-path.js';
 import { channelsOf, metricSegments } from './core/dimensions.js';
 import { renderEmptyHeader, renderHeader } from './shell/header.js';
 import { DEV_LABEL, SECTIONS, renderSideNav } from './shell/side-nav.js';
@@ -91,6 +92,7 @@ const BLOCKS = [
   { id: 'incident-series', title: 'Ниже плана несколько дней подряд', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(SERIES_RULE), page: 'incidents' },
   { id: 'incident-drop', title: 'Снижение к своему уровню', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(DROP_RULE), page: 'incidents' },
   { id: 'incident-decline', title: 'Затяжное снижение', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(DECLINE_RULE), page: 'incidents' },
+  { id: 'rating-path', title: 'Путь до оценки', host: 'full', modifier: 'card--rating-path', render: renderRatingPath, page: ANALYST_PAGE },
 ];
 /*
   J-?: видимый заголовок главной — «Для продакта», в паре с «Для аналитика»: «Главная» на главной ничего не различала.

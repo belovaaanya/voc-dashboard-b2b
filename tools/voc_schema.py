@@ -95,6 +95,9 @@ COLUMN_NAMES.update({name: name for name in EMOTION_FIELDS})
 # Копии с суффиксом расширенной выгрузки (legalclientid_3, …) не читаются, как vocid_2.
 PIN_FIELDS = ("legalclientid", "legclientauthorizedpersonid")
 COLUMN_NAMES.update({name: name for name in PIN_FIELDS})
+# Последнее действие клиента перед оценкой — код типа события выгрузки, необязательная колонка
+ACTION_COLUMN = "OPERATION_TYPE_EVENT_CODE"
+COLUMN_NAMES[ACTION_COLUMN.casefold()] = ACTION_COLUMN
 QUOTE_AT = ANNOTATION_FIELDS.index("quote")
 CHANNEL_ALIASES = {
     "ЮЛ: Мобильное приложение (АБМ)": "АБМ", "ЮЛ: Интернет-банк": "НИБ",
@@ -136,6 +139,7 @@ LABEL_DIMENSIONS = {
     "роль": "role",
     "тип проблемы": "problem_type",
     "проблема": "problem",
+    "действие": "action",
 }
 
 # Ответ агента инсайтов: ключ и значение копируются из таблицы аномалий (docs/anomaly-table.md).
@@ -239,6 +243,7 @@ class Rating:
     # Пины клиента строкой, ведущие нули сохраняются; None — нет значения
     legalclientid: str | None = None
     legclientauthorizedpersonid: str | None = None
+    last_action: str | None = None
 
     @property
     def annotation(self) -> tuple[str | None, ...]:
@@ -773,7 +778,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if local and not groups:
         raise SchemaError("no-filled-ratings: в выгрузке нет заполненных оценок")
     compare = [item.name for item in fields(Rating)
-               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict", *PIN_FIELDS}]
+               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict", "last_action", *PIN_FIELDS}]
     ratings = []
     notices = list(extract.import_warnings)
     resolved = extract.resolved_conflicts
@@ -814,7 +819,9 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
         if "import-pins-differ" not in notices and any(
                 len({getattr(row, name) for row in rows if getattr(row, name)}) > 1 for name in PIN_FIELDS):
             notices.append("import-pins-differ")
-        ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion, **pins,
+        # Действие — признак оценки, а не строки разметки: первое заполненное, в сверку факта не входит
+        action = next((row.last_action for row in rows if row.last_action), None)
+        ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion, **pins, last_action=action,
                                emotion_invalid=any(row.emotion_invalid for row in rows),
                                emotion_unknown=any(row.emotion_unknown for row in rows), emotion_conflict=conflict))
     if resolved and "import-conflicts-resolved" not in notices:
@@ -983,6 +990,7 @@ def _read_ratings(sheet, positions):
             **{name: as_text(cells.get(name)) for name in MARKUP_COLUMNS},
             **emotion_values(cells, as_text(cells["CLIENT_COMMENT"])),
             **{name: as_pin(cells.get(name)) for name in PIN_FIELDS},
+            last_action=as_text(cells.get(ACTION_COLUMN)),
         )
 
 

@@ -2,7 +2,7 @@
 
 import { element } from '../ui/dom.js';
 
-const SHAPES = ['dot', 'line', 'zones', 'dash', 'band', 'bar'];
+const SHAPES = ['dot', 'diamond', 'line', 'zones', 'dash', 'band', 'bar'];
 
 /** Знак ключа без подписи; `large` — точка крупнее и без поля ключа: её колонку задаёт сетка блока («Дни плана»). */
 export function legendMarker(tone, shape = 'dot', { large = false } = {}) {
