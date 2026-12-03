@@ -14,6 +14,8 @@ export const ROLLOUT_EVENT = 'rollout';
 export const INCIDENT_EVENT = 'incident';
 /* Аварии из incidents и расчётные инциденты — разные виды. */
 export const SUSTAINED_EVENT = 'sustained-incident';
+/* Спуск недельного VOC разреза за полгода: по дням и неделям его не видно */
+export const LONG_DECLINE_EVENT = 'long-decline';
 /* J-138: новый срез — впервые пришли оценки по триггеру, роли, сегменту или продукту; версии с J-191 — у релизов */
 export const NEW_SLICE_EVENT = 'new-slice';
 /* J-191: релиз версии АБМ — дата релиза из листа раскаток против даты первых оценок по версии */
@@ -31,6 +33,7 @@ export const PURPLE = 'purple';
 export const GREEN = 'positive';
 /* J-191: проблема со сбором оценок — пропажа данных и релиз без оценок или с задержкой */
 export const DATA_TONE = 'data-loss';
+export const DECLINE_TONE = 'long-decline';
 
 const WORKING_DAY_FORMS = ['рабочий день', 'рабочих дня', 'рабочих дней'];
 
@@ -42,6 +45,7 @@ export function workingDaysCaption(count) {
 /** Тип события по правилу заказчика (R-43, R-51): подпись тега и цвет; у роста числа оценок типа нет — `null`. */
 export function eventType(event) {
   if (event.kind === SUSTAINED_EVENT) return { label: `Инцидент ${event.streak}\u00a0дн`, color: RED };
+  if (event.kind === LONG_DECLINE_EVENT) return { label: `Затяжное снижение ${event.weeks}\u00a0нед`, color: DECLINE_TONE };
   if (event.kind === INCIDENT_EVENT) {
     const duration = formatCompactDuration(event.duration_seconds);
     return { label: duration ? `Авария ${duration}` : 'Авария', color: 'accident' };
@@ -377,6 +381,8 @@ export const EVENT_LANES = [
     hint: 'Сбой сервиса из листа аварий — в эти дни он мог тянуть VOC вниз' },
   { kind: SUSTAINED_EVENT, label: 'Инцидент', tone: 'incident', sizeBy: 'count',
     hint: 'Частый триггер несколько рабочих дней ниже плана — затяжная проблема, а не разовый провал' },
+  { kind: LONG_DECLINE_EVENT, label: 'Затяжное снижение', tone: DECLINE_TONE, sizeBy: 'count',
+    hint: 'VOC разреза за полгода опустился — по отдельным дням и неделям это легко пропустить' },
   { kind: RELEASE_EVENT, label: 'Релизы АБМ', tone: 'positive', sizeBy: 'count',
     hint: 'Вышла версия приложения — видно, когда по ней пришли оценки; VOC до и после можно сравнить' },
   { kind: ROLLOUT_EVENT, label: 'Раскатка', tone: 'neutral', sizeBy: 'count',
@@ -490,7 +496,7 @@ function withinRank(left, right) {
   return Math.abs(right.deviation ?? 0) - Math.abs(left.deviation ?? 0) || compareAnomalies(left, right);
 }
 
-const KIND_ORDER = { [INCIDENT_EVENT]: 0, [RELEASE_EVENT]: 1, [ROLLOUT_EVENT]: 2, [DATA_LOSS_EVENT]: 3, [ANOMALY_EVENT]: 4, [SUSTAINED_EVENT]: 5, [NEW_SLICE_EVENT]: 6 };
+const KIND_ORDER = { [INCIDENT_EVENT]: 0, [RELEASE_EVENT]: 1, [ROLLOUT_EVENT]: 2, [DATA_LOSS_EVENT]: 3, [ANOMALY_EVENT]: 4, [SUSTAINED_EVENT]: 5, [LONG_DECLINE_EVENT]: 6, [NEW_SLICE_EVENT]: 7 };
 
 export function sortEvents(events, mode = 'chronology') {
   const copy = [...events];

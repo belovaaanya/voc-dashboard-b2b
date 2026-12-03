@@ -209,9 +209,9 @@ test('J-143 kind rules SHOULD live in one popover by the block title, with each 
   trigger.dispatch('click');
   assert.equal(panel.hidden, false, 'клик открывает окно');
   const terms = panel.querySelectorAll('.insight-help__term');
-  assert.deepEqual(terms.map((node) => node.getAttribute('aria-label')), ['Крит. снижение VOC', 'Провал оценок', 'Инцидент', 'Новый срез', 'Авария', 'Релизы АБМ', 'Раскатка АБМ']);
+  assert.deepEqual(terms.map((node) => node.getAttribute('aria-label')), ['Крит. снижение VOC', 'Провал оценок', 'Инцидент', 'Затяжное снижение', 'Новый срез', 'Авария', 'Релизы АБМ', 'Раскатка АБМ']);
   assert.match(terms[1].querySelector('.tag').attributes.class, /tone--data-loss/, 'провал оценок — свой цвет');
-  assert.match(terms[3].querySelector('.tag').attributes.class, /tone--purple/, 'метка — цветом ленты');
+  assert.match(terms[4].querySelector('.tag').attributes.class, /tone--purple/, 'метка — цветом ленты');
   assert.match(readableText(panel), /3\s*рабочих\s*дня\s*подряд/, 'числа формул — из констант расчёта');
   assert.ok(panel.querySelectorAll('.insight-help__key').length >= 3 * terms.length, 'у каждого типа — строки формулы');
   assert.match(readableText(panel), /p\s*<\s*1\s*%/);

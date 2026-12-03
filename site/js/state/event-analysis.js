@@ -2,6 +2,7 @@
 import { MIN_EVENT_RATINGS, detectAnomalies, distinctAnomalies, measureEvents } from '../core/anomalies.js';
 import { earliestDate, latestDate } from '../core/dates.js';
 import { calendarAnomalies, detectIncidents, detectPlanDrops } from '../core/calendar-analysis.js';
+import { detectLongDeclines } from '../core/calendar-decline.js';
 import { channelEvents, detectNewSlices, detectReleases } from '../core/calendar.js';
 import { detectDataLoss } from '../core/data-loss.js';
 import { selectionDays } from './chart-selection.js';
@@ -81,7 +82,7 @@ export function calendarEventsOf(context) {
     /* Релизы сверяют версии по всем оценкам канала: сбор оценок по версии от фильтров шапки не зависит (J-191) */
     const params = { rows: history, allRows: rows, reference, period, channel: state.channel, filters: state.filters, dataEnd: latestDate(rows), minimumRatings };
     return { reference, events: [...calendarAnomalies(params), ...detectPlanDrops(params), ...channelEvents(reference, params), ...detectReleases(params),
-      ...detectDataLoss(params), ...detectIncidents(params), ...detectNewSlices(params)] };
+      ...detectDataLoss(params), ...detectIncidents(params), ...detectLongDeclines(params), ...detectNewSlices(params)] };
   }, sameReference(reference)).events;
 }
 
