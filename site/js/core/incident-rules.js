@@ -335,6 +335,7 @@ const detectors = {
 
 /**
  * Инциденты правила и их число по периодам. Инцидент попадает в один период — тот, в котором правило сработало.
+ * `byCut` — сколько дал каждый разрез; `null` — правило не могло сработать ни у одного его значения.
  * `unavailable` — причина, по которой правило на этих данных не считается; тогда инцидентов нет и столбцов тоже.
  */
 export function evaluateRule(rule, rawRules, history) {
@@ -349,7 +350,7 @@ export function evaluateRule(rule, rawRules, history) {
     from, to, checked: tested.some((date) => date >= from && date <= to), count: events.filter(({ firedAt }) => firedAt >= from && firedAt <= to).length,
   }));
   const months = (daysBetween(tested[0], tested.at(-1)) + 1) / DAYS_IN_MONTH;
-  return { unavailable: null, events, buckets, slices: new Set(events.map(({ cut, key }) => `${cut}|${key}`)).size, byCut: found.map((part) => ({ cut: part.cut, count: part.events.length })), perMonth: months >= 1 ? events.length / months : null };
+  return { unavailable: null, events, buckets, slices: new Set(events.map(({ cut, key }) => `${cut}|${key}`)).size, byCut: found.map((part, index) => ({ cut: part.cut, count: testedByRule[rule](history.parts[index], rules).length ? part.events.length : null })), perMonth: months >= 1 ? events.length / months : null };
 }
 
 const countsOf = new WeakMap();

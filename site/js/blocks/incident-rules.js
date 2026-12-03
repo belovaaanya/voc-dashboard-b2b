@@ -39,7 +39,7 @@ const CUT_SCOPES = {
   [OS_CUT]: 'Android и iOS проверяются отдельно.',
   [VERSION_CUT]: 'Каждая версия приложения проверяется отдельно.',
 };
-const SEVERAL_CUTS_SCOPE = 'Одно снижение может дать несколько инцидентов: в канале и в версии.';
+const SEVERAL_CUTS_SCOPE = 'Одно снижение может посчитаться в каждом включённом варианте.';
 const STEP_OPTIONS = [
   { value: 'week', label: 'Недели' },
   { value: 'month', label: 'Месяцы' },
@@ -219,7 +219,7 @@ function incidentNode(event, rule, { history, label }) {
 
 function fillTotal(total, { events, slices, byCut, perMonth }, cut) {
   const where = SLICE_FORMS[cut] && events.length ? `в ${counted(slices, SLICE_FORMS[cut])}` : 'за всю выгрузку';
-  const split = byCut.length > 1 && events.length ? [element('span', 'incident-rule__split', `Из них: ${byCut.map(({ cut: part, count }) => `${CUT_NAMES[part]} ${formatCount(count)}`).join(', ')}`)] : [];
+  const split = byCut.length > 1 && events.length ? [element('span', 'incident-rule__split', `Из них: ${byCut.map(({ cut: part, count }) => `${CUT_NAMES[part]} ${count === null ? '– (мало оценок)' : formatCount(count)}`).join(', ')}`)] : [];
   total.replaceChildren(element('span', 'incident-rule__count', formatCount(events.length)), element('span', 'incident-rule__unit', `${plural(events.length, INCIDENTS)} ${where}${events.length && perMonth !== null ? `, в среднем ${formatNumber(perMonth, 1)} в месяц` : ''}`), ...split);
 }
 
