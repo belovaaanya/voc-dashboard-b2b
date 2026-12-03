@@ -314,7 +314,9 @@ export function auditStates(period, channel) {
     { name: 'heatmap-influence', query: ANALYST, clicks: [{ text: 'Влияние', within: '.card--antidrivers' }] },
     /* J-112: два переключателя в строке инструментов карты не должны наезжать на подсветку и легенду на минимальной ширине */
     { name: 'heatmap-versions', query: '', clicks: ['Версии'] },
-    /* Разрез ДКО «Топ проблем» (J-128: у карты его нет): число жалоб — verbatim-category; у аналитика по умолчанию урон (J-150), затем доля (R-48, J-110) */
+    { name: 'heatmap-category', query: '', clicks: [{ text: 'ДКО', within: '.card--antidrivers' }] },
+    { name: 'heatmap-category-damage', query: '', clicks: [{ text: 'ДКО', within: '.card--antidrivers' }, { text: 'Урон', within: '.card--antidrivers' }] },
+    /* Разрез ДКО «Топ проблем»: число жалоб — verbatim-category; у аналитика по умолчанию урон (J-150), затем доля (R-48, J-110) */
     { name: 'verbatim-category-damage', query: ANALYST, clicks: [{ text: 'ДКО', within: '.card--verbatim' }] },
     { name: 'verbatim-category-share', query: ANALYST, clicks: [{ text: 'ДКО', within: '.card--verbatim' }, { text: 'Доля', within: '.card--verbatim' }] },
     /* Подписи дат с прижатыми краями на шкалах крупнее дня (R-28) */

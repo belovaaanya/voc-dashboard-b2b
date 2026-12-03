@@ -2,10 +2,14 @@ import { EMPTY } from '../shell/block.js';
 import { antidriverSheets, exportFileName } from '../core/export.js';
 import { downloadAction } from '../ui/download.js';
 import {
+  buildCategoryHeatmap,
   buildHeatmap,
+  CATEGORY_CUT,
   HIGHLIGHT_DAMAGE,
+  HIGHLIGHT_FREQUENCY,
   HIGHLIGHT_INFLUENCE,
   HIGHLIGHT_PLAN,
+  HIGHLIGHT_SHARE,
   highlightFor,
   highlightHeatmap,
   highlightModes,
@@ -14,6 +18,7 @@ import {
   mergeVersionHeatmaps,
   quarterPlan,
   offersVersions,
+  rankCategories,
   splitVersionKey,
   versionRowKey,
   VERSION_CUT,
@@ -26,7 +31,7 @@ import { chartTooltip, showChartTooltip } from '../components/chart-tooltip.js';
 import { icon } from '../ui/icons.js';
 import { DIMENSIONS, OS_ANDROID, OS_IOS, osName } from '../core/dimensions.js';
 import { element, withOverflowTitle } from '../ui/dom.js';
-import { bindShortWords, formatBucket, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatVoc, plural } from '../core/format.js';
+import { bindShortWords, formatBucket, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
 import { focusChip } from '../components/focus-chip.js';
 import { focusedContext } from '../state/focus.js';
 import { withFilter } from '../state/url-state.js';
@@ -41,16 +46,21 @@ import { statusPanel } from '../components/status-panel.js';
 import { groupStep } from '../state/group-step.js';
 import { dayCount } from '../core/dates.js';
 
-/* J-31: дирекция скрыта. J-128: `ДКО` переехал в «Топ проблем» — у всех разрезов одни режимы «План» и «Урон» */
+/* J-31: дирекция скрыта. `ДКО` — не измерение шапки: добавляется отдельно, после продуктов */
 const DIMENSION_KEYS = ['trigger', 'product'];
 
 let selectedAntidriverDimension = DIMENSION_KEYS[0];
 let selectedHeatmapHighlight = HIGHLIGHT_PLAN;
+/* У `ДКО` нет VOC и плана: режим — само значение ячейки, поэтому он свой и есть и на главной */
+let selectedCategoryHighlight = HIGHLIGHT_FREQUENCY;
 /*
   Режим цвета карты: «Урон» и «Влияние» — только в разделе «Для аналитика»; на главной карта всегда по «Плану»,
   а выбор аналитика остаётся в памяти до возврата в раздел
 */
-const highlightOf = (context) => (context.analyst ? selectedHeatmapHighlight : HIGHLIGHT_PLAN);
+const highlightOf = (context) => {
+  if (isCategoryCut()) return selectedCategoryHighlight;
+  return context.analyst ? selectedHeatmapHighlight : HIGHLIGHT_PLAN;
+};
 /* ОС разреза «Версии»: по умолчанию обе платформы одним списком; выбор живёт, пока открыта страница */
 const VERSION_OS_BOTH = 'both';
 let selectedVersionOs = VERSION_OS_BOTH;
@@ -265,6 +275,13 @@ const HIGHLIGHT_OPTIONS = {
   },
 };
 
+const CATEGORY_HIGHLIGHT_OPTIONS = {
+  [HIGHLIGHT_FREQUENCY]: { label: 'Частотность', title: 'Число жалоб с категорией за интервал' },
+  [HIGHLIGHT_SHARE]: { label: 'Доля', title: 'Доля жалоб категории среди жалоб с любой категорией за интервал' },
+  [HIGHLIGHT_DAMAGE]: { label: 'Урон', title: 'Какую часть разрыва VOC до 5 дала категория' },
+};
+
+const isCategoryCut = () => selectedAntidriverDimension === CATEGORY_CUT.key;
 const isVersionCut = () => selectedAntidriverDimension === VERSION_CUT.key;
 
 /*
@@ -353,6 +370,20 @@ function elementCellFacts(mode, cell, highlight) {
   return { value, lines: [`VOC ${value}`, ratings, caption.line, plan.line], spoken: [`VOC ${value}`, ratings, caption.spoken, plan.spoken] };
 }
 
+/* У `ДКО` VOC категории не выводится: в ячейке — число жалоб, доля или урон по режиму, в подсказке — все три (J-06) */
+function categoryCellFacts(mode, cell) {
+  if (cell.share === null) return { value: null, lines: ['Нет жалоб с категорией'], spoken: ['нет жалоб с категорией'] };
+  const complaints = counted(cell.complaints, ['жалоба', 'жалобы', 'жалоб']);
+  const share = formatShare(roundShare(cell.share * 100));
+  const damage = formatNumber(roundImpact(cell.damage), 3);
+  const sliceVoc = `VOC среза ${formatVoc(cell.sliceVoc)}`;
+  return {
+    value: { [HIGHLIGHT_FREQUENCY]: formatCount(cell.complaints), [HIGHLIGHT_SHARE]: share, [HIGHLIGHT_DAMAGE]: damage }[mode],
+    lines: [complaints, `Доля жалоб ${share}`, `Урон ${damage}`, sliceVoc],
+    spoken: [complaints, `доля жалоб ${share}`, `урон ${damage}`, sliceVoc],
+  };
+}
+
 /* J-128: выбор антидрайвера — строка целиком или ячейка (строка × интервал); повторный клик снимает выбор */
 const rowLabel = (context, key) => context.label(selectedAntidriverDimension, key);
 function pickOf(key, column = null) {
@@ -390,11 +421,12 @@ const GOOD_TOP_LEVEL = 0.9;
 function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, view) {
   const label = rowLabel(context, row.key);
   const interval = formatInterval(column);
-  const facts = elementCellFacts(highlightOf(context), cell, highlight);
-  const tone = isBlankCell(heatmap, cell) ? 'empty' : highlight.tone;
+  const facts = heatmap.byCategory ? categoryCellFacts(highlightOf(context), cell) : elementCellFacts(highlightOf(context), cell, highlight);
+  const blank = isBlankCell(heatmap, cell);
+  const tone = blank ? 'empty' : highlight.tone;
   /* Интервал без оценок — общий прочерк «нет значения» (emptyValue); имя ячейки для screen reader — у кнопки */
-  const value = element('span', 'heatmap-cell__value', cell.voc === null ? null : facts.value);
-  if (cell.voc === null) value.append(emptyValue());
+  const value = element('span', 'heatmap-cell__value', blank ? null : facts.value);
+  if (blank) value.append(emptyValue());
   /*
     Горячая ячейка (от HOT_LEVEL силы) — в светлой теме насыщенная заливка от центра и белое число (antidriver.css),
     одинаково для красной и зелёной; отдельной подсветки выбранного дня нет
@@ -458,8 +490,18 @@ function intervalOf(columns) {
   return widest <= 31 ? 'месяца' : 'квартала';
 }
 
+function categoryLegend(mode) {
+  const [title, note] = {
+    [HIGHLIGHT_FREQUENCY]: ['Частотность', 'Число жалоб с категорией за интервал: чем больше, тем краснее'],
+    [HIGHLIGHT_SHARE]: ['Доля жалоб', 'Доля жалоб категории среди жалоб с любой категорией за интервал: чем больше, тем краснее'],
+    [HIGHLIGHT_DAMAGE]: ['Урон', 'Какую часть разрыва между VOC среза и 5 дала категория: чем больше, тем краснее'],
+  }[mode];
+  return heatmapLegend([legendItem(title, 'heat-bad')], note, title);
+}
+
 /* J-188: легенды «Влияния» и «Урона» говорят, что значит цвет, а не как он посчитан: расчёт — в подсказке ячейки и в «Как считается» */
 function legendFor(mode, columnPlans, columns, { quarter = false, gaps: rowGaps = false } = {}) {
+  if (isCategoryCut()) return categoryLegend(mode);
   const interval = intervalOf(columns);
   if (mode === HIGHLIGHT_INFLUENCE) {
     /* J-144: тянет вверх — драйвер, вниз — антидрайвер; «около нуля» не подписывается — серая ячейка понятна и так */
@@ -494,6 +536,19 @@ function legendFor(mode, columnPlans, columns, { quarter = false, gaps: rowGaps 
 function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead, quarterLegend = {}) {
   const toolbar = element('div', 'heatmap-toolbar');
   const legend = legendFor(highlightOf(context), columnPlans, columns, quarterLegend);
+  if (isCategoryCut()) {
+    const metric = segmented({
+      label: 'Показатель ДКО',
+      options: highlightModes(CATEGORY_CUT.key).map((value) => ({ value, ...CATEGORY_HIGHLIGHT_OPTIONS[value] })),
+      selected: selectedCategoryHighlight,
+      onSelect: (value) => {
+        selectedCategoryHighlight = value;
+        rerender();
+      },
+    });
+    toolbar.append(cutTabs, metric, legend);
+    return toolbar;
+  }
   /* На главной режим один — «План»: переключатель цвета только в разделе «Для аналитика» */
   if (!context.analyst) {
     toolbar.append(...[cutTabs, ...lead, legend].filter(Boolean));
@@ -512,33 +567,50 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead, 
   });
   /* J-117 + J-112: разрез, у разреза «Версии» — переключатель ОС, затем режим подсветки; гранулярность — в шапке блока */
   toolbar.append(...[cutTabs, ...lead, highlight].filter(Boolean));
-  if (legend) toolbar.append(legend);
+  if (legend) {
+    legend.classList.add('heatmap-legend--steady');
+    toolbar.append(legend);
+  }
   return toolbar;
 }
 
 /* Квартал — «II кв. 26»: по дате начала квартал не узнать; остальные шаги — дата начала интервала */
 const columnLabel = (column, scale) => (scale === 'quarter' ? formatBucket(column.from, scale) : formatDate(column.from));
 
-function heatmapHead(columns, scale) {
+/* Частотность `ДКО` уже стоит в самих ячейках: второй раз справа те же числа не нужны */
+const showsFrequency = (mode) => mode !== HIGHLIGHT_FREQUENCY;
+
+const rowTitle = () => {
+  if (isCategoryCut()) return 'Категория';
+  return isVersionCut() ? 'Версия' : 'Элемент';
+};
+
+function heatmapHead(columns, scale, frequency) {
   const head = element('thead');
   const headRow = element('tr');
   /* Колонка подписей без заголовка, как в макете; имя колонки — для screen reader */
   const corner = element('th', 'heatmap__row-title');
-  corner.append(element('span', 'visually-hidden', isVersionCut() ? 'Версия' : 'Элемент'));
+  corner.append(element('span', 'visually-hidden', rowTitle()));
   headRow.append(corner);
   for (const column of columns) headRow.append(element('th', 'heatmap__date', columnLabel(column, scale)));
-  headRow.append(element('th', 'heatmap__freq-gap'));
-  for (const column of columns) headRow.append(element('th', 'heatmap__freq-date', columnLabel(column, scale)));
+  if (frequency) {
+    headRow.append(element('th', 'heatmap__freq-gap'));
+    for (const column of columns) headRow.append(element('th', 'heatmap__freq-date', columnLabel(column, scale)));
+  }
   /* Над частотностью — заголовок группы «Упоминаний»; над VOC группа не подписана, как в макете */
   const groupRow = element('tr', 'heatmap__groups');
   const groupCorner = element('th', 'heatmap__row-title');
-  const vocGroup = element('th', 'heatmap__group');
-  vocGroup.colSpan = columns.length;
-  const freqGroup = element('th', 'heatmap__group heatmap__freq-group', 'Упоминаний');
+  /* Без колонок частотности заголовок — над ячейками: строка групп остаётся, и смена показателя не меняет высоту карты */
+  const valueGroup = element('th', 'heatmap__group', frequency ? null : 'Жалоб');
+  valueGroup.colSpan = columns.length;
+  if (!frequency) valueGroup.setAttribute('scope', 'colgroup');
+  groupRow.append(groupCorner, valueGroup);
+  head.append(groupRow, headRow);
+  if (!frequency) return head;
+  const freqGroup = element('th', 'heatmap__group heatmap__freq-group', isCategoryCut() ? 'Жалоб' : 'Упоминаний');
   freqGroup.colSpan = columns.length;
   freqGroup.setAttribute('scope', 'colgroup');
-  groupRow.append(groupCorner, vocGroup, element('th', 'heatmap__freq-gap'), freqGroup);
-  head.append(groupRow, headRow);
+  groupRow.append(element('th', 'heatmap__freq-gap'), freqGroup);
   return head;
 }
 
@@ -574,7 +646,7 @@ function heatmapRow(context, heatmap, row, highlights, { tooltip, view, tagged }
     td.append(heatmapCell(context, heatmap, row, heatmap.columns[index], cell, highlights[index], tooltip, view));
     tr.append(td);
   });
-  tr.append(...frequencyCells(row));
+  if (showsFrequency(highlightOf(context))) tr.append(...frequencyCells(row));
   return tr;
 }
 
@@ -585,8 +657,10 @@ function heatmapRow(context, heatmap, row, highlights, { tooltip, view, tagged }
 function frequencyCells(row) {
   const cells = [element('td', 'heatmap__freq-gap')];
   for (const cell of row.cells) {
-    const td = element('td', 'heatmap__freq', cell.mentions ? formatCount(cell.mentions) : null);
-    if (!cell.mentions) td.append(emptyValue());
+    /* У `ДКО` ноль жалоб в дне с жалобами — ноль, как в ячейке; прочерк — только без жалоб вообще */
+    const count = cell.share === undefined ? cell.mentions || null : cell.share === null ? null : cell.complaints;
+    const td = element('td', 'heatmap__freq', count === null ? null : formatCount(count));
+    if (count === null) td.append(emptyValue());
     cells.push(td);
   }
   return cells;
@@ -645,7 +719,7 @@ function heatmapView(context, shown, rerender, cutTabs, lead) {
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
   const tooltip = chartTooltip({ centered: true });
   const table = element('table', 'heatmap');
-  table.append(heatmapHead(columns, shown.scale), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
+  table.append(heatmapHead(columns, shown.scale, showsFrequency(highlightOf(context))), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
   const scroll = heatmapScroll(table, tooltip);
   const frame = element('div', 'heatmap-frame');
   const resizer = titleResizer(view, frame);
@@ -666,6 +740,13 @@ function noElements() {
   return statusPanel('antidriver-unavailable', {
     title: 'Нет элементов для анализа',
     detail: 'В выбранном разрезе нет учитываемых элементов.',
+  });
+}
+
+function noCategories() {
+  return statusPanel('antidriver-unavailable', {
+    title: 'Нет категорий негатива',
+    detail: 'В срезе нет оценок с учитываемой категорией негатива.',
   });
 }
 
@@ -742,11 +823,12 @@ export function renderAntidrivers(block, context) {
   const period = context.periodControl?.shared ? null : { ...context.period, picker: context.periodControl };
   const viewContext = focusedContext(context);
   const dimensions = DIMENSION_KEYS.map((key) => DIMENSIONS.find((dimension) => dimension.key === key)).filter(Boolean);
+  dimensions.push(CATEGORY_CUT);
   if (offersVersions(context.rows, context.state.channel)) dimensions.push(VERSION_CUT);
   if (!dimensions.some(({ key }) => key === selectedAntidriverDimension)) {
     selectedAntidriverDimension = dimensions[0].key;
   }
-  selectedHeatmapHighlight = highlightFor(selectedAntidriverDimension, selectedHeatmapHighlight);
+  if (!isCategoryCut()) selectedHeatmapHighlight = highlightFor(selectedAntidriverDimension, selectedHeatmapHighlight);
   const dimension = dimensions.find(({ key }) => key === selectedAntidriverDimension);
 
   const cutTabs = segmented({
@@ -809,12 +891,18 @@ export function renderAntidrivers(block, context) {
     const heatmap = buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key));
     return { ranked, heatmap };
   };
-  const { heatmap } = isVersion ? mergeVersionHeatmaps(shownOs.map(partOf)) : partOf(null);
+  const categoryPart = () => {
+    const { slice, reference } = viewContext;
+    const ranked = rankCategories(slice, Infinity, reference);
+    return { ranked, heatmap: buildCategoryHeatmap(slice, viewContext.period, scale, ranked.map(({ key }) => key), reference) };
+  };
+  const elementPart = () => (isVersion ? mergeVersionHeatmaps(shownOs.map(partOf)) : partOf(null));
+  const { heatmap } = isCategoryCut() ? categoryPart() : elementPart();
   if (scale === 'quarter') withQuarterPlans(heatmap, context);
   const part = { heatmap, scale, total: heatmap.rows.length, tagged: isVersion && shownOs.length > 1 };
   if (part.total === 0) {
     head();
-    block.setContent(withCut(noElements(), cutTabs));
+    block.setContent(withCut(isCategoryCut() ? noCategories() : noElements(), cutTabs));
     return;
   }
   /* Выгрузка — все строки, а не раскрытые; ключ строки версии несёт платформу */

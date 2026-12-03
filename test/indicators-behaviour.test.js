@@ -156,8 +156,7 @@ test('D-52 тренд топа проблем — не мельче месяца
   assert.match(antidrivers, /const scale = context\.step \?\? groupStep\(null, viewContext\.period, context\.analyst\)/);
   assert.doesNotMatch(antidrivers, /scaleTabs|fitStep/);
   assert.match(antidrivers, /buildHeatmap\([^\n]*\bscale\b/);
-  /* J-128: ДКО переехал в «Топ проблем» — своей карты у антидрайверов нет */
-  assert.doesNotMatch(antidrivers, /buildCategoryHeatmap/);
+  assert.match(antidrivers, /buildCategoryHeatmap\([^\n]*\bscale\b/, 'карта ДКО — тем же шагом');
 });
 
 test('C-04 delta plain: число цвета текста, тоном только стрелка', () => {
