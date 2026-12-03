@@ -56,8 +56,9 @@
 
 .incident-rule__total {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: 0 var(--space-2);
   margin: 0;
 }
 
@@ -69,6 +70,13 @@
 
 .incident-rule__unit {
   color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.incident-rule__split {
+  flex-basis: 100%;
+  color: var(--color-text-tertiary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
 }

@@ -522,9 +522,59 @@ test('IR-34 шапка говорит, у чего ищется снижение
   assert.match(scopeAt('channel'), /канала целиком/);
   assert.match(scopeAt('trigger'), /^Каждый из топ-15 триггеров проверяется отдельно/);
   const [steps] = head.controls;
-  const [cuts] = content.querySelectorAll('.segmented-field');
-  const caption = (field) => field.querySelectorAll('.segmented-field__caption')[0].textContent;
-  assert.deepEqual([caption(cuts), caption(steps)], ['Искать снижение', 'На графиках']);
-  const selected = cuts.querySelectorAll('.segmented__tab').filter((tab) => tab.getAttribute('aria-selected') === 'true');
-  assert.deepEqual(selected.map((tab) => tab.dataset.label), ['По триггерам']);
+  assert.equal(steps.querySelectorAll('.segmented-field__caption')[0].textContent, 'На графиках');
+  assert.equal(content.querySelectorAll('.check-chips__caption')[0].textContent, 'Искать снижение');
+  const on = () => content.querySelectorAll('.control-popover__checkbox').filter(({ checked }) => checked).map(({ dataset }) => dataset.choice);
+  assert.deepEqual(on(), ['По триггерам']);
+  assert.match(scopeAt('trigger.channel'), /несколько инцидентов/);
+  assert.deepEqual(on(), ['По каналу', 'По триггерам']);
+});
+
+test('IR-35 несколько разрезов: инциденты складываются, включённый разрез не меняет остальные', () => {
+  const rows = Array.from({ length: 5 }, (_, index) => mixedDay(shiftDay('2026-06-01', index), '5.1')).flat();
+  const id = ({ cut, key, from, to }) => `${cut} ${key} ${from} ${to}`;
+  for (const rule of [PLAN_RULE, SERIES_RULE, DROP_RULE]) {
+    const single = ['channel', 'trigger', 'version'].map((cut) => evaluateRule(rule, {}, historyOf(rows, cut)));
+    const both = evaluateRule(rule, {}, historyOf(rows, 'channel.trigger.version'));
+    assert.deepEqual(both.events.map(id).sort(), single.flatMap(({ events }) => events.map(id)).sort());
+    assert.deepEqual(both.byCut, ['channel', 'trigger', 'version'].map((cut, index) => ({ cut, count: single[index].events.length })));
+    assert.equal(countIncidents(rule, normalizeRules(), historyOf(rows, 'channel.trigger.version')), both.events.length);
+  }
+  const history = historyOf(rows, 'channel.version');
+  const { events, buckets } = evaluateRule(PLAN_RULE, {}, history);
+  assert.deepEqual(events.map(({ cut }) => cut).sort(), ['channel', 'version'], 'positive control: инцидент есть в обоих');
+  assert.equal(buckets.reduce((total, { count }) => total + count, 0), 2);
+  const membersOf = (cut) => incidentMembers(events.find((event) => event.cut === cut), history).map((group) => group.cut);
+  assert.deepEqual([membersOf('channel'), membersOf('version')], [['segment', 'trigger', 'os', 'version'], ['segment', 'trigger']], 'состав — без разреза самого инцидента');
+});
+
+test('IR-36 состав разрезов в ссылке: порядок один, чужое и повторы отброшены, старая ссылка с одним разрезом работает', () => {
+  assert.equal(rulesToText({ cut: 'version.channel.version.нет' }), 'cut:channel.version');
+  assert.equal(rulesToText({ cut: 'channel' }), '');
+  assert.equal(rulesFromText('cut:trigger').cut, 'trigger');
+  const state = readState('?channel=АБМ&page=incidents&rules=cut:version.segment');
+  assert.equal(new URLSearchParams(toSearch(state)).get('rules'), 'cut:segment.version');
+});
+
+test('IR-37 чипы: включить, выключить, всё сразу; последний не выключается, разрез другого канала в ссылке остаётся', async () => {
+  installFakeDocument();
+  const { renderIncidentRules } = await import('../site/js/blocks/incident-rules.js');
+  const rows = mixedDay('2026-06-01', '5.1');
+  const click = (cut, choice, channel = CHANNEL) => {
+    let content = null;
+    const written = [];
+    const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { content = node; } };
+    const channelRows = channel === CHANNEL ? rows : rows.map((row) => ({ ...row, channel }));
+    renderIncidentRules(block, { channelRows, reference, state: { channel, rules: { cut } }, label: (_, key) => key, setState: (next) => written.push(next) });
+    const input = content.querySelectorAll('.control-popover__checkbox').find(({ dataset }) => dataset.choice === choice);
+    if (input.disabled) return 'закрыт';
+    input.dispatch('change');
+    return written[0].rules.cut;
+  };
+  assert.equal(click('channel', 'По каналу'), 'закрыт');
+  assert.equal(click('channel', 'По версиям'), 'channel.version');
+  assert.equal(click('channel.version', 'По каналу'), 'version');
+  assert.equal(click('version', 'Везде'), 'channel.segment.trigger.os.version');
+  assert.equal(click('channel.segment.trigger.os.version', 'Везде'), 'channel');
+  assert.equal(click('channel.version', 'По сегментам', 'НИБ'), 'channel.segment.version');
 });

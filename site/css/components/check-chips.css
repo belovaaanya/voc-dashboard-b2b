@@ -1,0 +1,50 @@
+/* Чипы с галочкой (components/check-chips.js): вид галочки — общий `.control-popover__checkbox` */
+.check-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.check-chips__caption {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  white-space: nowrap;
+}
+
+.check-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: var(--hairline) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.check-chip .control-popover__checkbox {
+  margin: 0;
+}
+
+.check-chip:hover {
+  background: var(--control-raised-hover);
+  color: var(--color-text-strong);
+}
+
+.check-chip:has(:checked) {
+  color: var(--color-text-strong);
+}
+
+/* Последний включённый: выключить нельзя, но он выбран — не бледнеет */
+.check-chip:has(:disabled),
+.check-chip :disabled {
+  cursor: default;
+}
