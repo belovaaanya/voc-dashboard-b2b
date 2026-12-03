@@ -19,7 +19,7 @@ const COMPONENT_SCRIPTS = COMPONENTS.map((name) => `site/js/components/${name}.j
 const COMPONENT_STYLES = ['site/css/components/indicators.css', 'site/css/components/legend.css', 'site/css/components/sparkline.css'];
 const SCRIPTS = listed('site/js/', /\.m?js$/).filter((path) => !COMPONENT_SCRIPTS.includes(path));
 const STYLES = listed('site/css/', /\.css$/).filter((path) => !COMPONENT_STYLES.includes(path));
-const CHART_DRAWING = ['site/js/components/chart-timeline.js', 'site/js/core/chart-geometry.js', 'site/js/blocks/dynamics.js', 'site/js/components/sparkline.js'];
+const CHART_DRAWING = ['site/js/components/chart-timeline.js', 'site/js/components/compare-lines.js', 'site/js/core/chart-geometry.js', 'site/js/blocks/dynamics.js', 'site/js/components/sparkline.js'];
 
 /* Стрелки и треугольники — символом, кодом, сущностью HTML и escape CSS или JS */
 const ARROWS = /[\u2190-\u21FF\u25B2-\u25C5\u27F5-\u27FF\u2B00-\u2BFF]|&#(8[1-7]\d\d|x21[0-9a-f]{2});|&[lrud]arr;|\\(u\{?)?(21[0-9a-f]{2}|25b[2-9a-f]|27f[5-9a-f]|2b[0-9a-f]{2})\b/i;

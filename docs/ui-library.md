@@ -85,6 +85,7 @@
 | Задача | Компонент | Модуль | Стили |
 | --- | --- | --- | --- |
 | таймлайн выбора периода под графиком: drag и стрелки применяют период на каждом кадре, одна запись истории на жест (`setState(next, { gesture })`) | `chartTimeline` | `js/components/chart-timeline.js` | `chart-timeline.css` |
+| две группы за один период: линии VOC с закрашенным просветом, подсказка по шагу | `compareChart({ points, scale, names, label, coloured })`, ключ групп — `compareLegend(names, shapes)` | `js/components/compare-lines.js` | `compare-lines.css` |
 | подсказка на графике: у точки сбоку, а без места справа — слева; над ячейкой по центру, у края — прижата | `chartTooltip({ centered, spoken })` — `spoken: true`, если в подсказке есть то, чего нет в имени метки, `showChartTooltip(tip, { x, y, content })`; строки — `chart-tooltip__value`, `__hint`, `__title` | `js/components/chart-tooltip.js` | `chart-tooltip.css` |
 | перерисовка графика по размеру сцены | `observeStage` | `js/components/stage-observer.js` | — |
 | широкая таблица или heatmap с затуханием краёв | `hScroll(content, { className, label, fade })` — `fade: 'end'` у таблицы с закреплённой колонкой, `'none'` — затухание рисует блок; с `label` — область в порядке Tab с кольцом фокуса, в фокусе без маски; снизу место полосе (детализация, «Топ проблем», антидрайверы); `scrollEdges`, `markEdges`, `rememberScroll` — прокрутка через перерисовку | `js/components/h-scroll.js` | `indicators.css` `.h-scroll`, `shell.css` `.scroll-area` |

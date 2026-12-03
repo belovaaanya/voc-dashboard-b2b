@@ -836,8 +836,15 @@ def section_converter(sample: Path, workspace: Path, run: Run) -> None:
         "verbatim несёт экспертизу и признаки детализации (D-05, D-17)",
     )
     run.expect(
-        isinstance(manifest["files"], list) and set(by_role) == {"ratings", "verbatim", "reference"},
+        isinstance(manifest["files"], list) and set(by_role) == {"ratings", "verbatim", "reference", "pins"},
         "files — массив, файл ищется по role (D-38)",
+    )
+    pins = json.loads((out / by_role["pins"]["name"]).read_text())["items"]
+    run.expect(
+        any(code not in verbatim["items"] for code in pins)
+        and {tuple(pair) for pair in pins.values()} != {(None, None)}
+        and all("legalclientid" not in row for row in ratings),
+        "pins несёт и оценки без текста, в ratings пинов нет (J-349)",
     )
     run.expect(
         all(

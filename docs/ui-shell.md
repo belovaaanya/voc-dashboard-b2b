@@ -348,6 +348,10 @@ VOC», как в макете; календарь и антидрайверы б
 | `incident-decline` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
 | `emotions` | `full` | [blocks-emotions](blocks-emotions.md) |
 | `rating-path` | `full` | [blocks-rating-path](blocks-rating-path.md) |
+| `rollout` | `rollout` | [blocks-rollout](blocks-rollout.md) |
+| `rollout-compare` | `rollout` | [blocks-rollout](blocks-rollout.md) |
+| `rollout-dynamics` | `rollout` | [blocks-rollout](blocks-rollout.md) |
+| `rollout-cuts` | `rollout` | [blocks-rollout](blocks-rollout.md) |
 
 ### Объект контекста
 
@@ -373,6 +377,8 @@ VOC», как в макете; календарь и антидрайверы б
 | `periodControl` | только у блоков со своим периодом: `{ manifestPeriod, local, onChange, onReset, pill, shared }` для слота `period` шапки; `pill` — пилюлей (`J-360`), `shared` — период общий у нескольких блоков карточки, выбор только у одного («Динамика VOC», `J-?`); `scope` — имя в подписи для screen reader вместо названия блока |
 | `verbatim` | `{ status, data, error }`: состояние lazy-источника клиентских текстов |
 | `requestVerbatim` | `() => Promise`: запустить единственную загрузку `verbatim` и перерисовать текстовые блоки |
+| `pins` | `{ status, data, error }`: пины всех оценок (персональные данные) — только для страницы «Раскатки»; `data: null` — в выгрузке их нет |
+| `requestPins` | `() => void`: запустить единственную загрузку `pins` и перерисовать блоки «Раскаток» |
 | `emotions` | `{ labelledFrom }` — с какого месяца выбранный канал размечен по эмоциям, `YYYY-MM` или `null` (`reference.emotions.labelled_from`, [data-model](data-model.md#эмоция-отзыва-j-347)); блок подписывает «эмоции размечены с …», если период шире (`J-?`) |
 | `audience` | строки листа «Аудитория и опрос» (`reference.audience`, [data-model §3.6](data-model.md#36-лист-audience-аудитория-и-опрос)): `{ channel, segment, month, mau, surveyed, triggered }`, `segment: null` — весь канал; без фильтров среза; нет листа — `[]` |
 | `channelRows` | оценки канала за всю историю до фильтров шапки и правила кэшбека: дайджест показывает VOC и с поправкой, и без; страница ролей сужает их сама только по сегменту и ОС (`J-174`) |

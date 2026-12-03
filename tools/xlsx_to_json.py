@@ -39,6 +39,8 @@ DEFAULT_MAX_GZIP_MB = 5.0
 
 # Файл ищется по role, не по позиции (D-38).
 ROLES = ["ratings", "verbatim", "reference"]
+# Пины всех оценок — только если они есть в выгрузке; грузит их одна страница «Раскатки»
+PINS_ROLE = "pins"
 
 UNMAPPED_LABEL = "Без сопоставления"
 
@@ -193,6 +195,15 @@ def build_verbatim(extract: Extract) -> dict:
                 **{name: getattr(rating, name) for name in PIN_FIELDS if getattr(rating, name)},
             }
     return {"items": items}
+
+
+def build_pins(extract: Extract) -> dict:
+    """`VOC_CCODE` → [U-pin, X-pin] у каждой оценки: в `verbatim` пины есть лишь у оценок с текстом, и VOC раскатки по ним смещён."""
+    return {"items": {
+        rating.voc_ccode: [getattr(rating, name) for name in PIN_FIELDS]
+        for rating in extract.ratings
+        if rating.mark is not None and any(getattr(rating, name) for name in PIN_FIELDS)
+    }}
 
 
 def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
@@ -353,6 +364,8 @@ def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, sour
     files[0]["rows"] = len(ratings)
     files[1]["rows"] = len(verbatim["items"])
     files[2]["rows"] = sum(len(mapping) for mapping in reference["operations"].values())
+    if (pins := build_pins(extract))["items"]:
+        files.append({**write_hashed(out, PINS_ROLE, pins), "rows": len(pins["items"])})
 
     dates = sorted(rating.appeal_date for rating in extract.ratings if rating.mark is not None)
     manifest = {
@@ -376,7 +389,7 @@ def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, sour
     # Через временный файл: страница не прочтёт манифест, записанный наполовину.
     (out / "manifest.json.tmp").write_bytes(dump(manifest))
     os.replace(out / "manifest.json.tmp", out / "manifest.json")
-    return files, clean_stale(out, ROLES, {file["name"] for file in files})
+    return files, clean_stale(out, [*ROLES, PINS_ROLE], {file["name"] for file in files})
 
 
 def main() -> int:

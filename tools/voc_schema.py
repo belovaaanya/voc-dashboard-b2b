@@ -91,7 +91,7 @@ EMOTION_FIELDS = ("emotion", "emotion_intensity", *EMOTION_FLAGS, "emotion_quote
 EMOTION_INTENSITY = range(0, 4)
 COLUMN_NAMES.update({name: name for name in EMOTION_FIELDS})
 # Пины клиента (`J-349`): U-pin — legalclientid, X-pin — legclientauthorizedpersonid. Персональные
-# данные: только в lazy verbatim для таблицы и её Excel — не в ratings, URL, ссылке среза, данных для LLM и логах.
+# данные: только в lazy-файлах verbatim (таблица и её Excel) и pins (страница «Раскатки») — не в ratings, URL, ссылке среза, данных для LLM и логах.
 # Копии с суффиксом расширенной выгрузки (legalclientid_3, …) не читаются, как vocid_2.
 PIN_FIELDS = ("legalclientid", "legclientauthorizedpersonid")
 COLUMN_NAMES.update({name: name for name in PIN_FIELDS})

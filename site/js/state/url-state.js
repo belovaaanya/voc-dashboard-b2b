@@ -29,7 +29,7 @@ const PARAM_FOCUS = 'focus';
 export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'problems'];
 
 /* J-151: страницы дашборда — пункты меню; «Главная» в URL не пишется */
-export const PAGES = ['voc', 'analyst', 'roles', 'digest', 'incidents'];
+export const PAGES = ['voc', 'analyst', 'roles', 'rollout', 'digest', 'incidents'];
 export const DEFAULT_PAGE = 'voc';
 /*
   «Для аналитика» — та же главная с теми же фильтрами и срезом, но блоки показывают продвинутые режимы и колонки.
@@ -50,6 +50,8 @@ export function opensTable(search) {
   const params = new URLSearchParams(search);
   return LEGACY_TABLE_PAGES.has(params.get('page')) || [...params.keys()].some((key) => key.startsWith('verbatim-'));
 }
+/* Случайный id списка раскатки; сам список — в хранилище окна (state/rollouts.js), в ссылку не попадает */
+const ROLLOUT_ID = /^[\da-f]{8}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const VALID_PRESETS = new Set([...PRESETS, 'custom']);
 
@@ -102,6 +104,7 @@ export function readState(search = window.location.search) {
     page: PAGES.includes(params.get('page')) ? params.get('page') : opensTable(search) ? ANALYST_PAGE : DEFAULT_PAGE,
     ...(MONTH.test(params.get('month') ?? '') ? { month: params.get('month') } : {}),
     ...(rules ? { rules } : {}),
+    ...(ROLLOUT_ID.test(params.get('rollout') ?? '') ? { rollout: params.get('rollout') } : {}),
     filters,
     local,
   };
@@ -114,6 +117,7 @@ export function toSearch(state) {
   if (state.month && MONTH.test(state.month)) params.set('month', state.month);
   const rules = rulesToText(state.rules);
   if (rules) params.set('rules', rules);
+  if (ROLLOUT_ID.test(state.rollout ?? '')) params.set('rollout', state.rollout);
   if (VALID_PRESETS.has(state.preset)) params.set(PARAM_PRESET, state.preset);
   if (state.from) params.set(PARAM_FROM, state.from);
   if (state.to) params.set(PARAM_TO, state.to);

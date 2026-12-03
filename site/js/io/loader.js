@@ -122,6 +122,11 @@ export function startLoading() {
   return opening;
 }
 
+/* Пины всех оценок — только для страницы «Раскатки»; выгрузка без колонок пинов файла не даёт — null */
+export function loadPins(source) {
+  return hasRole(source, 'pins') ? fetchJson(fileUrl(source, 'pins'), 'default') : Promise.resolve(null);
+}
+
 /* Тексты грузятся по требованию, а не при открытии страницы (data-model §7) */
 export function loadVerbatim(source) {
   return fetchJson(fileUrl(source, 'verbatim'), 'default');

@@ -1,0 +1,326 @@
+/** Страница «Раскатки»: разбор списка пинов, группы, надёжность разницы, форма и состояния — docs/blocks-rollout.md. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { deflateRawSync } from 'node:zlib';
+import { installFakeDocument } from './fake-dom.js';
+import { rating } from './helpers/ratings.js';
+
+installFakeDocument();
+const storage = new Map();
+globalThis.localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) };
+
+const { csvRows, parsePinText, pinKey, pinsFromRows, sheetRows } = await import('../site/js/core/pin-list.js');
+const { compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, rolloutSeries, splitByPins, vocVerdict } = await import('../site/js/core/rollout.js');
+const { readPinFile } = await import('../site/js/io/pin-file.js');
+const { currentRollout, listRollouts, removeRollout, saveRollout } = await import('../site/js/state/rollouts.js');
+const { readState, toSearch } = await import('../site/js/state/url-state.js');
+const { createBlock } = await import('../site/js/shell/block.js');
+const { renderRollout, renderRolloutCompare, renderRolloutCuts } = await import('../site/js/blocks/rollout.js');
+
+/* `marks` — оценки клиентов с пинами start, start + 1, …; пин хранится с ведущими нулями, как в выгрузке */
+function group(marks, start, overrides = {}) {
+  const items = {};
+  const rows = marks.map((mark, index) => {
+    const row = rating({ mark, ...overrides });
+    items[row.voc_ccode] = [String(start + index).padStart(10, '0'), `X${start + index}`];
+    return row;
+  });
+  return { rows, items };
+}
+const listOf = (start, count) => Array.from({ length: count }, (_, index) => String(start + index));
+const join = (...groups) => ({ rows: groups.flatMap(({ rows }) => rows), data: { items: Object.assign({}, ...groups.map(({ items }) => items)) } });
+
+test('pinKey: нули и хвост «.0» не мешают сверке; научная запись Excel, слово и пустое — не пины', () => {
+  assert.equal(pinKey('0004567'), '4567');
+  assert.equal(pinKey(' 4567.0 '), '4567');
+  assert.equal(pinKey('ТЕСТ-U-0000123'), 'тест-u-0000123');
+  for (const value of ['1,23E+11', '1E11', 'Иванов', '', null, '45.67']) assert.equal(pinKey(value), null, String(value));
+});
+
+test('вставленный текст: любые разделители, повторы и мусор посчитаны, заголовок пропущен', () => {
+  assert.deepEqual(parsePinText('ПИН\n001, 2;3\t4\n1 слово'), { pins: ['1', '2', '3', '4'], rejected: 1, duplicates: 1 });
+});
+
+test('вставка из Excel: научная запись — отказ, разряды и «,0» собраны в один пин', () => {
+  assert.deepEqual(parsePinText('1,23457E+11\n9,87654E+11'), { pins: [], rejected: 2, duplicates: 0 });
+  assert.deepEqual(parsePinText('123\u00a0456\u202f789\n4567,0').pins, ['123456789', '4567']);
+  assert.deepEqual(parsePinText('10,20,30').pins, ['10', '20', '30'], 'positive control: запятая между пинами — разделитель');
+});
+
+test('таблица файла: колонка по заголовку; несколько колонок без заголовка — отказ, а не догадка', () => {
+  assert.deepEqual(pinsFromRows(csvRows('\uFEFF№;U-pin;Имя\r\n1;0010;"ООО ""А;Б"""\r\n2;0011;В')).pins, ['10', '11']);
+  assert.deepEqual(pinsFromRows(csvRows('sep=,\nОтчёт за май\nКлиент,Пины\rА,0010\rБ,0011')).pins, ['10', '11'], 'sep=, название над заголовками, концы строк CR');
+  assert.equal(pinsFromRows(csvRows('1;0010\n2;0011')), null);
+  assert.deepEqual(pinsFromRows(csvRows('Клиенты\n0010\n0011')).pins, ['10', '11'], 'одна колонка с чужим заголовком');
+  assert.deepEqual(pinsFromRows(csvRows('0010\n0011')).pins, ['10', '11'], 'одна колонка без заголовка: первый пин не теряется');
+});
+
+function zip(files) {
+  const locals = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const title = Buffer.from(name);
+    const body = deflateRawSync(Buffer.from(text));
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt16LE(title.length, 26);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(8, 10);
+    entry.writeUInt32LE(body.length, 20);
+    entry.writeUInt16LE(title.length, 28);
+    entry.writeUInt32LE(offset, 42);
+    locals.push(local, title, body);
+    central.push(entry, title);
+    offset += 30 + title.length + body.length;
+  }
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(Object.keys(files).length, 10);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, ...central, end]);
+}
+
+test('xlsx: первая вкладка книги, общие строки, пустые ячейки и длинное целое', async () => {
+  const sheet = '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row>'
+    + '<row r="2"><c r="A2" s="1"/><c r="C2"><v>1.23456789012E11</v></c></row><row r="3"><c r="C3" t="inlineStr"><is><t>0042</t></is></c></row></sheetData></worksheet>';
+  assert.deepEqual(sheetRows(sheet, '<sst><si><t>Дата</t></si><si><r><t>U-</t></r><r><t>pin</t></r></si></sst>')[0], ['Дата', '', 'U-pin']);
+  assert.deepEqual(sheetRows('<row r="1"/><row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2" t="n"><v>1.2E3</v></c></row>', '<sst><si/><si><t>77</t></si></sst>'), [[], ['77', '1200']], 'пустые строки не сдвигают индексы');
+  const book = zip({
+    'xl/workbook.xml': '<workbook><sheets><sheet name="Служебный" sheetId="3" state="hidden" r:id="rId1"/><sheet name="Пины" sheetId="2" r:id="rId7"/><sheet name="Лист" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId7" Target="worksheets/sheet2.xml"/></Relationships>',
+    'xl/sharedStrings.xml': '<sst><si><t>Дата</t></si><si><t>U-pin</t></si></sst>',
+    'xl/worksheets/sheet1.xml': '<worksheet/>',
+    'xl/worksheets/sheet2.xml': sheet,
+  });
+  assert.deepEqual((await readPinFile(new File([book], 'пины.xlsx'))).pins, ['123456789012', '42']);
+});
+
+test('файл: CSV в windows-1251 читается; .xls, битый xlsx и таблица без колонки пинов — понятный отказ', async () => {
+  const cp1251 = Buffer.concat([Buffer.from([0xcf, 0xc8, 0xcd]), Buffer.from('\n0010\n')]);
+  assert.deepEqual((await readPinFile(new File([cp1251], 'a.csv'))).pins, ['10']);
+  assert.deepEqual((await readPinFile(new File([Buffer.from('\uFEFFПИН\r\n0010\r\n', 'utf16le')], 'a.txt'))).pins, ['10'], '«Текст Юникод» Excel');
+  assert.deepEqual((await readPinFile(new File(['0010, 0011 0012'], 'a.txt'))).pins, ['10', '11', '12']);
+  await assert.rejects(readPinFile(new File(['x'], 'a.xls')), /\.xlsx или \.csv/);
+  await assert.rejects(readPinFile(new File(['не архив'], 'a.xlsx')), /не прочитался/);
+  await assert.rejects(readPinFile(new File(['1;2\n3;4'], 'a.csv')), /несколько колонок/);
+  await assert.rejects(readPinFile(new File([''], 'a.csv')), /нет пинов/);
+});
+
+test('группы: пин в списке, другой пин, без пина; U-pin или X-pin — по числу совпадений', () => {
+  const { rows, data } = join(group([5, 4], 1), group([3], 100));
+  const orphan = rating({ mark: 1 });
+  const split = splitByPins([...rows, orphan], ['1', '2'], data, 0);
+  assert.deepEqual([split.inside.rows.length, split.outside.rows.length, split.unknown], [2, 1, 1], 'оценка без пина — не «вне раскатки»');
+  assert.deepEqual(matchPins(['1', '2', '999'], data), { kind: 0, matched: 2, total: 3 });
+  assert.deepEqual(matchPins(['x1', 'x100'], data), { kind: 1, matched: 2, total: 2 });
+  const result = compareGroups(split);
+  assert.equal(result.inside.voc, 4.5);
+  assert.equal(result.outside.voc, 3);
+  assert.equal(result.delta.voc, 1.5);
+});
+
+test('надёжность: явная разница, шум, мало клиентов; повторы одного клиента выборку не увеличивают', () => {
+  const mixed = (share, count) => Array.from({ length: count }, (_, index) => (index % 10 < share ? 5 : 1));
+  const verdict = (inside, outside) => {
+    const { rows, data } = join(group(inside, 1), group(outside, 10000));
+    return compareGroups(splitByPins(rows, listOf(1, inside.length), data, 0)).verdict;
+  };
+  assert.equal(verdict(mixed(9, 200), mixed(5, 200)), 'differs');
+  assert.equal(verdict(mixed(6, 60), mixed(5, 60)), 'same');
+  assert.equal(verdict(mixed(9, 20), mixed(1, 200)), 'few');
+  const high = Array.from({ length: 1500 }, (_, index) => (index % 100 < 95 ? 5 : 2));
+  assert.equal(verdict(Array(30).fill(5), high), 'same', 'тридцать пятёрок при VOC 4,85 вокруг — не эффект');
+  const repeated = group(mixed(9, 200), 1);
+  Object.keys(repeated.items).forEach((code, index) => { repeated.items[code] = [String((index % 10) + 1), null]; });
+  const { rows, data } = join(repeated, group(mixed(5, 200), 10000));
+  assert.equal(compareGroups(splitByPins(rows, listOf(1, 10), data, 0)).verdict, 'few', '200 оценок десяти клиентов — мало');
+});
+
+test('надёжность: без эффекта ложных «differs» около 5 %, и с повторными оценками клиента', () => {
+  let seed = 11;
+  const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const draw = () => (random() < 0.95 ? 5 : random() < 0.4 ? 1 : 3);
+  const sample = (count, times) => {
+    const rows = [];
+    const keys = [];
+    for (let client = 0; client < count; client += 1) {
+      const own = draw();
+      for (let index = 0; index < times; index += 1) {
+        rows.push({ mark: random() < 0.6 ? own : draw() });
+        keys.push(client);
+      }
+    }
+    return { rows, keys };
+  };
+  for (const [clients, repeats] of [[40, 1], [40, 4], [200, 4]]) {
+    const wrong = Array.from({ length: 400 }, () => vocVerdict(sample(clients, repeats), sample(600, 2))).filter((verdict) => verdict === 'differs').length;
+    assert.ok(wrong / 400 < 0.1, `${clients} клиентов по ${repeats}: ложных ${wrong} из 400`);
+  }
+});
+
+test('разница — между показанными числами: у одинаковых VOC она ноль', () => {
+  const { rows, data } = join(group([...Array(199).fill(5), 4], 1), group([...Array(249).fill(5), 4], 10000));
+  const result = compareGroups(splitByPins(rows, listOf(1, 200), data, 0));
+  assert.notEqual(result.inside.voc, result.outside.voc, 'positive control: точные VOC разные');
+  assert.equal(result.delta.voc, 0);
+});
+
+test('проблемы — доля от оценок группы, триггеры — VOC; проблема только вне раскатки видна', () => {
+  const inside = group([2, 5, 5, 5], 1, { problem: null });
+  inside.rows[0].problem = 'Пропали реквизиты';
+  const outside = group([2, 2], 100, { operations: ['Выписка'] });
+  outside.rows[0].problem = 'Пропали реквизиты';
+  outside.rows[1].problem = 'Долго грузится';
+  const { rows, data } = join(inside, outside);
+  const split = splitByPins(rows, listOf(1, 4), data, 0);
+  assert.deepEqual(compareProblems(split, null).map(({ name, inside: left, outside: right, delta }) => [name, left.value, right.value, delta]),
+    [['Пропали реквизиты', 25, 50, -25], ['Долго грузится', 0, 50, -50]]);
+  const [trigger, ...rest] = compareVoc(split, null, 'trigger');
+  assert.deepEqual([trigger.name, trigger.inside.value, trigger.outside.value, trigger.delta, rest.length], ['Отправка платежа', 4.25, null, null, 0]);
+  const series = rolloutSeries(split, { from: '2026-05-01', to: '2026-05-31' });
+  assert.equal(series.scale, 'week');
+  assert.equal(series.points.reduce((sum, point) => sum + point.inside.count + point.outside.count, 0), rows.length);
+});
+
+test('списки: новая версия — новый id на том же месте; пинов и названия нет в ссылке', () => {
+  storage.clear();
+  const first = saveRollout({ name: ' Дела ', pins: ['1'] });
+  const second = saveRollout({ name: 'Лента', pins: ['2'] });
+  const edited = saveRollout({ name: 'Дела в работе', pins: ['777'] }, first.id);
+  assert.deepEqual(listRollouts().map(({ name }) => name), ['Дела в работе', 'Лента']);
+  assert.notEqual(edited.id, first.id);
+  assert.equal(currentRollout(first.id).id, edited.id, 'закладка на прежнюю версию открывает текущую');
+  const other = JSON.parse(storage.get('voc.rollouts'));
+  storage.set('voc.rollouts', JSON.stringify([{ id: '00000000', name: 'Из другого окна', pins: ['5'] }, ...other]));
+  removeRollout('нет такой');
+  assert.equal(listRollouts()[0].name, 'Из другого окна', 'запись не затирает список второго окна');
+  removeRollout('00000000');
+  assert.equal(currentRollout(undefined).id, second.id, 'без id — последняя');
+  assert.equal(currentRollout('deadbeef'), null, 'чужая ссылка');
+  const search = toSearch({ page: 'rollout', rollout: edited.id, filters: {}, local: {} });
+  assert.equal(readState(search).rollout, edited.id);
+  assert.doesNotMatch(decodeURIComponent(search), /777|Дела/);
+  assert.equal(readState('?page=rollout&rollout=<script>').rollout, undefined);
+  globalThis.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  assert.equal(saveRollout({ name: 'Большая', pins: ['3'] }).stored, false, 'нет места — список живёт до закрытия');
+  globalThis.localStorage.setItem = (key, value) => storage.set(key, String(value));
+  for (const { id } of listRollouts()) removeRollout(id);
+  assert.deepEqual(JSON.parse(storage.get('voc.rollouts')), []);
+});
+
+const textOf = (node) => node.textContent.replace(/\s+/g, ' ');
+function page(context) {
+  const blocks = ['rollout', 'rollout-compare', 'rollout-cuts'].map((id) => createBlock({ id, title: id }));
+  [renderRollout, renderRolloutCompare, renderRolloutCuts].forEach((render, index) => render(blocks[index], context));
+  return blocks.map(({ element }) => element);
+}
+
+test('страница: форма → сохранение → сравнение; пустые состояния называют причину', () => {
+  let state = { page: 'rollout', filters: {}, local: {} };
+  const { rows, data } = join(group([5, 5, 3], 1), group([4, 4], 100));
+  const context = (extra = {}) => ({
+    state, slice: rows, period: { from: '2026-05-01', to: '2026-05-31' }, reference: null, label: (_, code) => code,
+    pins: { status: 'ready', data }, requestPins() {}, setState: (next) => { state = next; }, ...extra,
+  });
+  let [main, compare, cuts] = page(context());
+  const [name, area] = main.querySelectorAll('.rollout-form__input');
+  const form = main.querySelector('.rollout-form');
+  const submit = () => form.listeners.submit[0]({ preventDefault() {} });
+  assert.ok(compare.hidden && cuts.hidden, 'сравнивать нечего');
+  name.focus ??= () => {};
+  area.focus ??= () => {};
+  submit();
+  assert.match(textOf(form), /Назовите раскатку/);
+  name.value = 'Лента';
+  submit();
+  assert.match(textOf(form), /Вставьте пины/);
+  area.value = '0001\n2\n3\n55';
+  submit();
+  assert.match(state.rollout, /^[\da-f]{8}$/);
+
+  [main, compare, cuts] = page(context());
+  assert.equal(main.querySelector('.rollout__name').textContent, 'Лента');
+  assert.doesNotMatch(main.querySelector('.card__title').textContent, /Лента/, 'заголовок уходит в отзыв приложения');
+  assert.match(textOf(main), /в данных есть 3 · сверяем по U-pin/);
+  assert.match(textOf(compare), /Судить о разнице рано/);
+  assert.match(textOf(compare), /4,33/);
+  assert.match(textOf(cuts), /Нет данных за период/, 'жалоб с проблемой нет');
+  assert.ok(!compare.hidden && !cuts.hidden);
+
+  [main, compare] = page(context({ pins: { status: 'ready', data: null } }));
+  assert.match(textOf(main), /В данных нет пинов/);
+  assert.ok(compare.hidden);
+  [, compare, cuts] = page(context({ slice: [] }));
+  assert.match(textOf(compare), /За период нет оценок клиентов раскатки/);
+  assert.ok(cuts.hidden);
+  state = { ...state, rollout: 'deadbeef' };
+  [main, compare] = page(context());
+  assert.match(textOf(main), /Списка из этой ссылки на этом компьютере нет/);
+  assert.ok(compare.hidden);
+});
+
+test('форма: пришли пины — ввод на месте; отменённая форма не отдаёт файл другому списку', async () => {
+  storage.clear();
+  const { rows, data } = join(group([5], 1), group([4], 100));
+  saveRollout({ name: 'Старая', pins: ['1'] });
+  const context = (pins) => ({ state: { filters: {}, local: {} }, slice: rows, pins, requestPins() {}, setState() {} });
+  const block = createBlock({ id: 'rollout', title: 'Раскатки' });
+  globalThis.document.body.append(block.element);
+  renderRollout(block, context({ status: 'loading', data: null }));
+  const click = (action) => block.element.querySelector(`[data-action="${action}"]`).dispatch('click');
+  const load = (text) => {
+    const input = block.element.querySelector('.rollout-form__actions').querySelector('.visually-hidden');
+    input.files = [new File([text], 'a.csv')];
+    return input.listeners.change[0]();
+  };
+  click('rollout-new');
+  const form = block.element.querySelector('.rollout-form');
+  const reading = load('0077\n0088');
+  assert.equal(block.element.querySelector('[data-action="rollout-save"]').disabled, true, 'пока файл читается, сохранить нельзя');
+  renderRollout(block, context({ status: 'ready', data }));
+  assert.equal(block.element.querySelector('.rollout-form'), form, 'узел формы тот же');
+  await reading;
+  assert.equal(form.querySelectorAll('.rollout-form__input')[1].value, '77\n88');
+  const late = load('0099');
+  click('rollout-cancel');
+  click('rollout-new');
+  await late;
+  assert.equal(block.element.querySelectorAll('.rollout-form__input')[1].value, '', 'новый список пуст');
+  click('rollout-cancel');
+});
+
+test('строки сравнения: цвет только у неслучайной разницы; продукт — через справочник канала', () => {
+  const marks = (share, count) => Array.from({ length: count }, (_, index) => (index % 10 < share ? 5 : 1));
+  const reference = { operations: { АБМ: { Выписка: { product: 'Выписка' }, Платёж: { product: 'Платежи' } } } };
+  const { rows, data } = join(
+    group(marks(9, 100), 1, { operations: ['Выписка'] }), group(marks(7, 100), 1, { operations: ['Платёж'] }),
+    group(marks(5, 300), 5000, { operations: ['Выписка'] }), group(marks(7, 300), 5000, { operations: ['Платёж'] }),
+  );
+  const split = splitByPins(rows, listOf(1, 100), data, 0);
+  assert.deepEqual(compareVoc(split, reference, 'product').map(({ name, differs }) => [name, differs]), [['Выписка', true], ['Платежи', false]]);
+  const scale = gapScale(compareVoc(split, reference, 'product'), { min: 1, max: 5 });
+  assert.ok(scale.min >= 1 && scale.max <= 5 && scale.at(scale.min) === 0 && scale.at(scale.max) === 100);
+  const marksRows = compareMarks(split);
+  assert.deepEqual(marksRows.map(({ score }) => score), [5, 4, 3, 2, 1]);
+  assert.equal(marksRows[0].inside.share, 80);
+});
+
+test('график двух групп: линии, просвет и подсказка шага; пустой шаг линию рвёт, а не роняет в ноль', async () => {
+  const { drawCompare } = await import('../site/js/components/compare-lines.js');
+  const stage = document.createElement('div');
+  const tooltip = document.createElement('div');
+  const point = (from, inside, outside) => ({ from, to: from, inside: { voc: inside, count: inside ? 10 : 0 }, outside: { voc: outside, count: 20 }, delta: inside && inside - outside });
+  const points = [point('2026-05-01', 4.5, 4.4), point('2026-05-02', null, 4.4), point('2026-05-03', 4.6, 4.5), point('2026-05-04', 4.3, 4.5)];
+  const draw = (coloured) => drawCompare(stage, tooltip, { points, scale: 'day', coloured, names: { inside: 'В раскатке', outside: 'Вне раскатки' }, label: 'VOC' }, { width: 600, height: 300 });
+  draw(null);
+  assert.equal(stage.querySelectorAll('.compare-lines__gap').filter((node) => node.getAttribute('class').includes('neutral')).length, 2);
+  draw('positive');
+  assert.equal(stage.querySelectorAll('.compare-lines__gap').filter((node) => node.getAttribute('class').includes('neutral')).length, 1, 'просвет против вывода — серый');
+  assert.equal(stage.querySelectorAll('.compare-lines__point').length, 7, 'у шага без оценок точки нет');
+  const hits = stage.querySelectorAll('.compare-lines__hit');
+  assert.equal(hits.length, 4);
+  assert.match(hits[1].getAttribute('aria-label'), /В раскатке: нет оценок/);
+});

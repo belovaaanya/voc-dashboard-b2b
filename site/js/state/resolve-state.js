@@ -9,6 +9,7 @@ import { periodFromState } from './controls.js';
 import { normalizeDetailEvent } from './detail-event.js';
 import { normalizeDriver } from './driver-pick.js';
 import { isDeveloperMode } from './developer-mode.js';
+import { currentRollout } from './rollouts.js';
 import { DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, PAGES, focusInPeriod } from './url-state.js';
 
 /* J-40: общий период группы аналитики — выбранный день живёт в нём, период прямой речи день не продлевает */
@@ -66,6 +67,8 @@ export function resolveState(requested, { rows, reference, channels, fallbackPer
     ...(requested.days ? { days: normalizedDays(requested.days).filter((day) => focusInPeriod(day, period, ...focusPeriods)) } : {}),
     local: Object.fromEntries(Object.entries(localPeriods).map(([id, { preset, from, to }]) => [id, { preset, from, to }])),
   };
+  /* Показанная раскатка всегда названа в состоянии: после удаления списка блоки страницы видят другой id */
+  if (state.page === 'rollout') state.rollout = currentRollout(requested.rollout)?.id ?? requested.rollout;
   const driver = resolvedDriver(requested, channel);
   if (driver) state.driver = driver;
   else delete state.driver;

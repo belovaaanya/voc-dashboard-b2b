@@ -48,3 +48,13 @@ export function categoryValues(row, reference = null) {
   return remembered(row, reference, 'category', () => (typeof row.category === 'string' && row.category.trim()
     && !ignoredCauseKey('category', row.category, createLabels(reference)) ? [row.category] : []));
 }
+
+/* Тип «Позитив» — похвала («Всё нравится»): разметка ставит её и оценкам 1–4, но жалобой она не считается */
+const isPraise = (annotation) => typeof annotation.problem_type === 'string' && normalizeLabel(annotation.problem_type) === 'позитив';
+
+/** Жалоба — сниженная оценка 1–4 с размеченной проблемой, кроме похвалы: проблемы одной оценки. */
+export function complaintProblemsOf(row, reference) {
+  if (row.mark > 4) return new Set();
+  return new Set(complaintAnnotations(row, reference).filter((annotation) => !isPraise(annotation))
+    .map(({ problem }) => problem).filter((problem) => typeof problem === 'string' && problem.trim()));
+}
