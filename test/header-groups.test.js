@@ -133,22 +133,23 @@ test('J-61 the period SHOULD be its own header group, apart from the slice filte
   assert.ok(shortcuts.filter((node) => node.disabled).every((node) => node.title.endsWith('нет данных в выгрузке')), 'недоступный период — с причиной');
 });
 
-test('«Ещё фильтры»: роли и ОС за одной кнопкой, раскрываются в той же строке; выбранный редкий фильтр виден всегда', () => {
+test('«Ещё фильтры»: роли за кнопкой, раскрываются в той же строке, ОС на виду; выбранный редкий фильтр виден всегда', () => {
   const visible = (host) => host.querySelectorAll('.filters__item')
     .filter((item) => !item.hidden && item.querySelector('.filters__control')?.dataset.dimension)
     .map((item) => item.querySelector('.filters__control').dataset.dimension);
   const { host } = render();
   const more = host.querySelector('[data-action="more-filters"]');
   assert.ok(more, 'positive control: кнопка есть');
-  assert.deepEqual(visible(host), ['segment', 'trigger'], 'на виду — сегмент и триггер');
+  assert.deepEqual(visible(host), ['segment', 'trigger', 'os'], 'на виду — сегмент, триггер и ОС');
   assert.equal(more.getAttribute('aria-expanded'), 'false');
   more.dispatch('click');
-  assert.deepEqual(visible(host), ['segment', 'role', 'trigger', 'os'], 'кнопка раскрывает роли и ОС');
+  assert.deepEqual(visible(host), ['segment', 'role', 'trigger', 'os'], 'кнопка раскрывает роли');
   assert.equal(more.getAttribute('aria-expanded'), 'true');
   assert.equal(more.getAttribute('aria-label'), 'Свернуть фильтры', 'раскрытая — кнопка-иконка с именем: подпись не помещалась рядом с «С кэшбеком»');
   assert.equal(more.textContent, '', 'без видимой подписи');
   more.dispatch('click');
   const { host: chosen } = render({ state: { channel: 'АБМ', filters: { role: ['R'] } } });
   assert.ok(visible(chosen).includes('role'), 'выбранная роль — чипом на виду');
-  assert.ok(!visible(chosen).includes('os'), 'невыбранная ОС — за кнопкой');
+  const { host: withOs } = render({ state: { channel: 'АБМ', filters: { os: ['iOS'] } } });
+  assert.ok(!visible(withOs).includes('role'), 'невыбранная роль — за кнопкой');
 });
