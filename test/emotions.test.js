@@ -46,7 +46,7 @@ test('пустой срез — EMPTY; таблица — строки эмоц�
   const block = createBlock({ id: 'emotions', title: 'Эмоции' });
   renderEmotions(block, context());
   assert.equal(readableText(block.element.querySelector('.emotions__note')), EMOTIONS_NOTE);
-  assert.deepEqual(block.element.querySelectorAll('.emotions-table__head').map(readableText), ['Эмоция', 'Всего', 'Нет', 'Слабый', 'Выраженный', 'Острый'], 'накал словами в шапке');
+  assert.deepEqual(block.element.querySelectorAll('.emotions-table__head').map(readableText), ['Эмоция', 'Всего', 'Доля', 'Накалённые', 'Нет', 'Слабый', 'Выраженный', 'Острый'], 'накал словами в шапке');
   const names = block.element.querySelectorAll('.emotions-table__name').map(readableText);
   assert.deepEqual(names.slice(0, 3), ['Негатив', 'Злость', 'Разочарование']);
   assert.ok(names.includes('Нейтрально') && names.includes('Позитив'));
@@ -79,4 +79,31 @@ test('клик по строке — все отзывы эмоции, по яч
   assert.match(feed(), /Выберите эмоцию/);
   pick(key('positive')).dispatch('click');
   assert.match(feed(), /Синтетика S1/, 'заголовок группы — все отзывы тона');
+});
+
+test('полосы: доля эмоции в тоне и накалённые; мало комментариев — «N из M» без полосы, у позитива накалённых нет', () => {
+  const rows = [
+    ...[3, 2, 2, 1, 0].map((intensity, index) => labelled(`U${index}`, 'Усталость', intensity)),
+    labelled('A1', 'Злость', 3), labelled('S1', 'Удовлетворение', 3, { mark: 5 }),
+  ];
+  const block = createBlock({ id: 'emotions', title: 'Эмоции' });
+  const items = Object.fromEntries(rows.map(({ voc_ccode: id }) => [id, { client_comment: `Синтетика ${id}` }]));
+  renderEmotions(block, context(rows, { status: 'ready', data: { items }, error: null }));
+  const measures = (name) => block.element.querySelectorAll('.emotions-table__row')
+    .find((row) => readableText(row.querySelector('.emotions-table__name')) === name).querySelectorAll('.emotions-table__measure');
+  const shares = (cell) => cell.querySelectorAll('.emotions-bar__part').map((part) => Math.round(Number.parseFloat(part.style.getPropertyValue('--share'))));
+  assert.deepEqual(shares(measures('Усталость')[0]), [83], '5 из 6 негативных');
+  assert.deepEqual(shares(measures('Усталость')[1]), [20, 40], 'острый, затем выраженный');
+  assert.deepEqual(shares(measures('Негатив')[0]), [86], 'тон — среди всех размеченных: 6 из 7');
+  assert.match(readableText(measures('Усталость')[1]), /60,0/);
+  assert.match(measures('Усталость')[1].querySelector('.emotions-table__pick').getAttribute('aria-label'), /3 комментария, 60,0/);
+  assert.match(readableText(measures('Злость')[1]), /1 из 1/);
+  assert.deepEqual(shares(measures('Злость')[1]), []);
+  assert.deepEqual(shares(measures('Удовлетворение')[1]), [], 'накалённые — только у негатива');
+  const names = block.element.querySelectorAll('.emotions-table__name').map(readableText);
+  assert.deepEqual(names.slice(0, 3), ['Негатив', 'Усталость', 'Злость'], 'внутри тона — от частой');
+  measures('Усталость')[1].querySelector('.emotions-table__pick').dispatch('click');
+  const feed = readableText(block.element.querySelector('.verbatim-problems__feed'));
+  assert.match(feed, /Усталость · накалённые/);
+  assert.match(feed, /3 комментария/);
 });

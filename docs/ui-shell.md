@@ -347,6 +347,7 @@ VOC», как в макете; календарь и антидрайверы б
 | `incident-drop` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
 | `incident-decline` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
 | `emotions` | `full` | [blocks-emotions](blocks-emotions.md) |
+| `rating-path` | `full` | [blocks-rating-path](blocks-rating-path.md) |
 
 ### Объект контекста
 

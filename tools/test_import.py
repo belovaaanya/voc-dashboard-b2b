@@ -404,6 +404,14 @@ class ImportTest(unittest.TestCase):
         without = self.workbook().ratings[0]
         self.assertEqual((without.legalclientid, without.legclientauthorizedpersonid), (None, None), "positive control: без колонок — пусто")
 
+    def test_last_action_is_optional_and_taken_once_per_rating(self):
+        headers = HEADERS + ["operation_type_event_code"]
+        extract = self.workbook(headers, VALUES + [None], extra_rows=[VALUES + ["OPEN_STATEMENT"], VALUES + ["OTHER"]])
+        rows = converter.build_ratings(vs.prepare_import(extract))
+        self.assertEqual([row["last_action"] for row in rows], ["OPEN_STATEMENT"], "строки одной оценки: первое заполненное, не конфликт")
+        without = converter.build_ratings(vs.prepare_import(self.workbook()))
+        self.assertNotIn("last_action", without[0], "колонки нет — ключа нет")
+
     def test_client_pins_do_not_block_duplicate_rows_of_one_rating(self):
         """Строка разметки без пина и строка выгрузки с пином одного кода — не конфликт факта, пин сохраняется."""
         headers = HEADERS + ["legalclientid"]

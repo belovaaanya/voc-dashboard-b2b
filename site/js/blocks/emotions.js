@@ -2,8 +2,8 @@
 
 import { EMPTY, ERROR, LOADING } from '../shell/block.js';
 import { element } from '../ui/dom.js';
-import { formatCount, plural, quoted } from '../core/format.js';
-import { EMOTION_INTENSITIES, INTENSITY_HINTS, INTENSITY_LABELS, emotionFeed, emotionTable, emotionsNoteFor, inEmotionPick } from '../core/verbatim.js';
+import { formatCount, formatShare, plural, quoted } from '../core/format.js';
+import { EMOTION_INTENSITIES, HEAT_MIN_NEGATIVE, INTENSITY_HINTS, INTENSITY_LABELS, SHARP_INTENSITIES, emotionFeed, emotionTable, emotionsNoteFor, inEmotionPick, shareOf, sharpOf } from '../core/verbatim.js';
 import { emptyValue } from '../components/empty-value.js';
 import { pagingButtons } from '../components/paging.js';
 import { feedEntry } from './verbatim-cards.js';
@@ -12,10 +12,12 @@ import { feedEntry } from './verbatim-cards.js';
   J-348: таблица эмоций слева и лента отзывов справа, раскладка — как у «Топ проблем». Строки — точные эмоции под
   заголовками групп тона, колонки — «Всего» и накал 0–3; числа простым текстом, без заливки (цветом на дашборде —
   только средний VOC и урон). Клик по строке — все отзывы эмоции (у заголовка — тона), по ячейке — эмоция × накал;
-  повторный клик снимает выбор. По умолчанию — накалённые: «Негатив · накалённые» (выраженный и острый)
+  повторный клик снимает выбор. Полосы рядом с числами — доля и накалённые: сравнить эмоции без чтения чисел. По умолчанию — накалённые: «Негатив · накалённые» (выраженный и острый)
 */
 export const EMOTIONS_NOTE = 'Точная эмоция размечена с меньшей уверенностью, чем тон и накал';
 export const DEFAULT_PICK = { tone: 'negative', intensities: [2, 3] };
+const SHARE_HINT = 'Эмоция — доля в своём тоне, тон — доля среди размеченных комментариев';
+const SHARP_HINT = `Доля выраженного и острого накала среди комментариев строки, только у негатива. Комментариев меньше ${HEAT_MIN_NEGATIVE} — «N из M» без полосы`;
 const FEED_PAGE = 20;
 const FEED_ID = 'emotions-feed';
 const comments = (count) => `${formatCount(count)} ${plural(count, ['комментарий', 'комментария', 'комментариев'])}`;
@@ -88,6 +90,19 @@ function feedPanel(pick, rows, context, state, labelOf) {
   return panel;
 }
 
+/* Полоса — доля от 100 %: длины сравнимы между строками; то же число есть текстом, поэтому полоса скрыта от диктора */
+function shareBar(parts) {
+  const bar = element('span', 'emotions-bar');
+  bar.setAttribute('aria-hidden', 'true');
+  for (const { share, look } of parts) {
+    if (!share) continue;
+    const part = element('span', `emotions-bar__part emotions-bar__part--${look}`);
+    part.style.setProperty('--share', `${share}%`);
+    bar.append(part);
+  }
+  return bar;
+}
+
 function emotionsTable(table, state, select, labelOf) {
   const node = element('table', 'emotions-table');
   const head = element('thead');
@@ -99,6 +114,7 @@ function emotionsTable(table, state, select, labelOf) {
     return cell;
   };
   headRow.append(th('Эмоция'), th('Всего', 'Размеченные комментарии: оценки без комментария не считаются'),
+    th('Доля', SHARE_HINT), th('Накалённые', SHARP_HINT),
     ...EMOTION_INTENSITIES.map((intensity) => th(INTENSITY_LABELS[intensity], `Накал ${quoted(INTENSITY_LABELS[intensity])}: ${INTENSITY_HINTS[intensity]}`)));
   head.append(headRow);
   const body = element('tbody');
@@ -119,7 +135,33 @@ function emotionsTable(table, state, select, labelOf) {
     cell.append(button);
     return cell;
   };
-  const line = (own, counts, nameText, className) => {
+  const shareCell = (counts, base) => {
+    const cell = element('td', 'emotions-table__measure');
+    if (!counts.total) {
+      cell.append(emptyValue());
+      return cell;
+    }
+    const share = shareOf(counts.total, base);
+    const measure = element('span', 'emotions-table__bar-value');
+    measure.append(shareBar([{ share, look: 'share' }]), element('span', null, formatShare(share)));
+    cell.append(measure);
+    return cell;
+  };
+  const sharpCell = (own, counts, tone) => {
+    const { count, share } = sharpOf(counts);
+    const text = share === null ? `${formatCount(count)} из ${formatCount(counts.total)}` : formatShare(share);
+    const cell = cellButton({ ...own, intensities: SHARP_INTENSITIES }, tone === 'negative' ? count : 0, text, 'emotions-table__measure');
+    const button = cell.querySelector('.emotions-table__pick');
+    if (!button) return cell;
+    button.classList.add('emotions-table__bar-value');
+    button.setAttribute('aria-label', `${button.getAttribute('aria-label')}, ${text}`);
+    button.replaceChildren(
+      ...(share === null ? [] : [shareBar([{ share: shareOf(counts.byIntensity[3], counts.total), look: 'acute' }, { share: shareOf(counts.byIntensity[2], counts.total), look: 'marked' }])]),
+      element('span', null, text),
+    );
+    return cell;
+  };
+  const line = (own, counts, nameText, className, { tone, base }) => {
     const row = element('tr', `emotions-table__row ${className}`);
     const name = element('th', 'emotions-table__name');
     name.setAttribute('scope', 'row');
@@ -133,13 +175,15 @@ function emotionsTable(table, state, select, labelOf) {
     if (counts.total) nameButton.addEventListener('click', () => select(own));
     name.append(nameButton);
     row.append(name, cellButton(own, counts.total, formatCount(counts.total), 'emotions-table__total'),
+      shareCell(counts, base), sharpCell(own, counts, tone),
       ...EMOTION_INTENSITIES.map((intensity) => cellButton({ ...own, intensities: [intensity] }, counts.byIntensity[intensity], formatCount(counts.byIntensity[intensity]))));
     if (selected) row.classList.add('is-selected');
     return row;
   };
   for (const group of table.groups) {
-    body.append(line({ tone: group.tone }, group, group.label, 'emotions-table__row--group'));
-    for (const item of group.rows) body.append(line({ emotion: item.emotion }, item, item.emotion, 'emotions-table__row--emotion'));
+    body.append(line({ tone: group.tone }, group, group.label, 'emotions-table__row--group', { tone: group.tone, base: table.total }));
+    const byCount = [...group.rows].sort((left, right) => right.total - left.total);
+    for (const item of byCount) body.append(line({ emotion: item.emotion }, item, item.emotion, 'emotions-table__row--emotion', { tone: group.tone, base: group.total }));
   }
   node.append(head, body);
   return node;

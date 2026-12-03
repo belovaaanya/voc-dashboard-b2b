@@ -1,0 +1,203 @@
+/* «Путь до оценки»: сфера слева, список связок справа — шириной колонки календаря, как лента «Топ проблем» */
+.card--rating-path .card__body {
+  container: rating-path / inline-size;
+}
+
+.rating-path {
+  --list-width: calc(var(--rail-width) - 2 * var(--card-padding));
+  --list-gap: calc(var(--gap-section) + 2 * var(--card-padding));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--list-width);
+  gap: var(--list-gap);
+  align-items: stretch;
+  /* Линия между сферой и списком — как у ленты «Топ проблем» */
+  background-image: linear-gradient(var(--color-card-border), var(--color-card-border));
+  background-repeat: no-repeat;
+  background-size: var(--hairline) 100%;
+  background-position: calc(100% - var(--list-width) - var(--list-gap) / 2) 0;
+}
+
+.rating-path__main,
+.rating-path__column {
+  position: relative;
+  min-width: 0;
+}
+
+/* Список — по высоте сферы, лишнее прокручивается внутри: выбор точки не меняет высоту карточки */
+.rating-path__side {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+}
+
+.rating-path__note {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.rating-path__stage {
+  position: relative;
+  height: 640px;
+  border-radius: var(--radius-control);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.rating-path__stage.is-dragged {
+  cursor: grabbing;
+}
+
+.rating-path__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rating-path__ball {
+  fill: none;
+  stroke: var(--color-border);
+}
+
+/* Слабое отклонение — ближе к фону: в обеих темах тише сильного */
+.rating-path__link,
+.rating-path__node {
+  --path-tone: color-mix(in srgb, var(--tone) var(--path-strength), var(--color-surface));
+}
+
+.rating-path__link {
+  fill: none;
+  stroke: var(--path-tone);
+  stroke-width: var(--link-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: var(--path-link-opacity);
+  pointer-events: none;
+}
+
+.rating-path__node {
+  fill: var(--path-tone);
+  cursor: pointer;
+}
+
+.rating-path__node.is-selected {
+  stroke: var(--color-text-strong);
+  stroke-width: 1.5px;
+}
+
+.rating-path__layer--backLinks,
+.rating-path__layer--backNodes {
+  opacity: var(--path-back-opacity);
+}
+
+.rating-path__link.is-muted {
+  opacity: var(--path-link-muted-opacity);
+}
+
+.rating-path__node.is-muted {
+  opacity: var(--path-node-muted-opacity);
+}
+
+.rating-path__label {
+  visibility: hidden;
+  fill: var(--color-text-secondary);
+  stroke: var(--color-surface);
+  stroke-width: 3px;
+  paint-order: stroke;
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  pointer-events: none;
+}
+
+.rating-path__label.is-shown {
+  visibility: visible;
+}
+
+.rating-path__title {
+  margin: 0;
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
+}
+
+.rating-path__side {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.rating-path__list {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rating-path__list > li + li {
+  border-block-start: var(--hairline) solid var(--color-card-border);
+}
+
+.rating-path__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-2);
+  background: none;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  text-align: start;
+  cursor: pointer;
+}
+
+.rating-path__row[aria-pressed='true'] {
+  border-color: var(--color-border-strong);
+  background: var(--row-selected);
+}
+
+.rating-path__name {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.rating-path__action {
+  color: var(--color-text-strong);
+}
+
+.rating-path__row[aria-pressed='true'] .rating-path__action {
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
+}
+
+.rating-path__voc {
+  color: var(--tone-ink);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
+  text-align: end;
+}
+
+.rating-path__trigger,
+.rating-path__meta {
+  color: var(--color-text-tertiary);
+}
+
+.rating-path__shift {
+  text-align: end;
+}
+
+@container rating-path (max-width: 960px) {
+  .rating-path {
+    background-image: none;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .rating-path__side {
+    position: static;
+  }
+}

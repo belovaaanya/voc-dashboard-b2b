@@ -23,6 +23,7 @@ export const PAGE_STATUS = {
 export const BLOCK_STATUS = {
   'call-stats': DEV,
   emotions: DEV,
+  'rating-path': DEV,
 };
 
 export const pageStatus = (page) => PAGE_STATUS[page] ?? DEV;

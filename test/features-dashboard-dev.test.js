@@ -30,10 +30,10 @@ test('прямая ссылка ?page=digest открывает дайджест
   assert.equal(summary.querySelector('.card__status')?.querySelector('.tag')?.textContent ?? null, DEVELOPER ? 'В разработке' : null);
 });
 
-test('«Эмоции» и «Статистика обзвона» в «Для аналитика» — только в режиме разработчика, с меткой', async () => {
+test('«Эмоции», «Статистика обзвона» и «Путь до оценки» в «Для аналитика» — только в режиме разработчика, с меткой', async () => {
   go('?page=analyst');
   await settle();
-  for (const name of ['emotions', 'call-stats']) {
+  for (const name of ['emotions', 'call-stats', 'rating-path']) {
     assert.equal(card(name).hidden, !DEVELOPER, name);
     assert.equal(card(name).querySelector('.card__status')?.querySelector('.tag')?.textContent ?? null, DEVELOPER ? 'В разработке' : null, name);
   }

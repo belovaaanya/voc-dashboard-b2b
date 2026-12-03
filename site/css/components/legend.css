@@ -42,6 +42,14 @@
   background: var(--tone);
 }
 
+/* Ромб — вторая форма точки: триггер на сфере «Пути до оценки» */
+.legend-item__diamond {
+  width: var(--status-dot-size-sm);
+  height: var(--status-dot-size-sm);
+  background: var(--tone);
+  rotate: 45deg;
+}
+
 .legend-item__line,
 .legend-item__zones,
 .legend-item__dash {
