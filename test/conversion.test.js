@@ -227,6 +227,8 @@ test('CONV-15 листа MAU нет совсем — приглушённая к
     assert.match(note.textContent, /^Данные в процессе сбора\. Подключаем MAU и рассылки опроса$/);
     assert.equal(layout.querySelector('.conversion__steps').getAttribute('aria-hidden'), 'true', 'каркас ступеней не озвучивается');
     assert.equal(layout.querySelector('.conversion__beam').getAttribute('aria-hidden'), 'true');
+    /* Луч условный: от левого края карточки (колонка MAU), а не от оценок */
+    assert.match(layout.querySelector('.conversion__band').getAttribute('d'), /^M0 /);
     /* «Для продакта» — широкая карточка, пять ступеней; у аналитика — узкая, три */
     assert.equal(layout.querySelectorAll('.conversion__bar').length, compact ? 3 : 5, 'на месте чисел — серые полосы');
     assert.equal(layout.getAttribute('class').split(' ').includes('conversion--compact'), compact);

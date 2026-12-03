@@ -256,14 +256,12 @@ export function conversionNote(month, shifted = false) {
   ступеней — приглушена, на месте чисел серые полосы, поверх — надпись. Ни одного числа: пример легко принять за данные. Без сроков и без «in progress»
 */
 export const PENDING = { title: 'Данные в процессе сбора', detail: 'Подключаем MAU и рассылки опроса' };
-/* Форма луча условная — та же, что у карточки с данными, но не по чьим-то числам: MAU и опрос шире оценок */
+/* Форма луча заглушки условная, не по данным: широкое начало у первой колонки, тонкий хвост под надписью */
+const PENDING_SHAPE = [1, 0.4, 0.03, 0.015, 0.015];
+const PENDING_COMPACT_SHAPE = [1, 0.03, 0.015];
 
-/*
-  `counts` — ступени из оценок месяца без листа MAU (MAU и опрос — null): луч по ним начинается у оценок, слева пусто;
-  чисел на карточке нет — только форма и надпись
-*/
-function pendingNode(compact, counts) {
-  const steps = (counts ?? SURVEY_STEPS).filter(({ key }) => !compact || !AUDIENCE_STEPS.has(key));
+function pendingNode(compact) {
+  const steps = SURVEY_STEPS.filter(({ key }) => !compact || !AUDIENCE_STEPS.has(key));
   const layout = element('div', `conversion${compact ? ' conversion--compact' : ''} conversion--pending`);
   layout.style.setProperty('--beam-headroom', BEAM_HEADROOM);
   /* Каркас декоративный: скринридер читает только надпись */
@@ -281,7 +279,8 @@ function pendingNode(compact, counts) {
   note.setAttribute('role', 'status');
   note.title = PENDING.detail;
   note.append(element('span', 'visually-hidden', `. ${PENDING.detail}`));
-  layout.append(beamNode(steps, compact, { id: 'conversion-pending-beam' }), list, note);
+  const shape = compact ? PENDING_COMPACT_SHAPE : PENDING_SHAPE;
+  layout.append(beamNode(steps.map((step, index) => ({ ...step, count: shape[index] })), compact, { id: 'conversion-pending-beam' }), list, note);
   return layout;
 }
 
@@ -331,10 +330,8 @@ export function renderConversion(block, context) {
   const pending = !context.audience?.length;
   block.element?.classList.toggle('card--conversion-pending', pending);
   if (pending) {
-    /* Форма луча — по оценкам того же месяца, что карточка покажет с MAU; месяца нет — без луча */
-    const ratings = resolved ? (resolved.shifted ? select({ from: resolved.month.from, to: resolved.month.to }).rows : slice) : null;
     block.setHead();
-    block.setContent(pendingNode(compact, ratings ? surveyConversion(ratings, { mau: null, surveyed: null }) : null));
+    block.setContent(pendingNode(compact));
     return;
   }
   /* Полного месяца нет — подпись без месяца: «от MAU за ноябрь» над «нет полного месяца» противоречила бы себе */
