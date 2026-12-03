@@ -33,6 +33,15 @@ const TRIGGER_FACTORS = 5;
 const GROUP_CATEGORIES = 3;
 const HIDDEN_GROUPS = new Set(['прочее']);
 
+/* Категории и группы ДКО (после `normalizeLabel`), которые ничего не говорят о причине: в итог роли не выбираются, в знаменателе доли остаются */
+const VAGUE_NAMES = new Set(['другое', 'иное', 'разное', 'нет категории', 'без категории', 'не определено', 'не указано', 'нет данных',
+  'не применимо', 'проблема не определена', 'dlp-блок']);
+const VAGUE_PREFIX = /^(проч(ее|ие|ая|ий)|технические категории)(?=$|[^а-яё])/;
+export function isVagueCategory(name) {
+  const text = normalizeLabel(name);
+  return VAGUE_NAMES.has(text) || VAGUE_PREFIX.test(text);
+}
+
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
@@ -81,6 +90,10 @@ function vocPair(rows, reference) {
   return { voc: voc(dashboardRows(rows, { includeCashback: false }, reference)), raw: voc(rows), count: rows.length };
 }
 
+/* Группа основной категории; у подставленной категории (`J-34`) она описывает другую и ни о чём не говорит */
+const hasVagueGroup = (row, category) => Boolean(row.category_group) && isVagueCategory(row.category_group)
+  && (typeof row.category !== 'string' || row.category === category);
+
 /** Доли негатива категорий ДКО месяца (J-129): часть потерь размеченных оценок 1–4. */
 function categoryShares(rows, reference) {
   const values = dkoValues(reference);
@@ -90,8 +103,10 @@ function categoryShares(rows, reference) {
   for (const row of rows) {
     const found = values(row);
     for (const category of found) {
-      if (!byCategory.has(category)) byCategory.set(category, { rows: [], group: row.category_group ?? null });
-      byCategory.get(category).rows.push(row);
+      if (!byCategory.has(category)) byCategory.set(category, { rows: [], group: row.category_group ?? null, vague: true });
+      const entry = byCategory.get(category);
+      entry.rows.push(row);
+      entry.vague &&= isVagueCategory(category) || hasVagueGroup(row, category);
     }
     if (found.length && row.category_group) {
       if (!byGroup.has(row.category_group)) byGroup.set(row.category_group, []);
@@ -102,7 +117,7 @@ function categoryShares(rows, reference) {
   return {
     base,
     gap: base.gap,
-    categories: new Map([...byCategory].map(([name, { rows: list, group }]) => [name, { share: share(list), count: list.length, group }])),
+    categories: new Map([...byCategory].map(([name, { rows: list, group, vague }]) => [name, { share: share(list), count: list.length, group, vague }])),
     groups: new Map([...byGroup].map(([name, list]) => [name, share(list)])),
   };
 }
@@ -362,9 +377,9 @@ function otherRoles(rows, rules) {
   return { total: top.reduce((sum, { count }) => sum + count, 0), roles: top.length, top: top.slice(0, OTHER_ROLES_SHOWN) };
 }
 
-/* Категория ДКО с самой большой долей негатива месяца (без группы «Прочее») */
+/* Осмысленная категория ДКО с самой большой долей негатива месяца */
 function topCategory(shares) {
-  return [...shares.categories].filter(([, { share, group }]) => share > 0 && (!group || !HIDDEN_GROUPS.has(normalizeLabel(group))))
+  return [...shares.categories].filter(([, { share, vague }]) => share > 0 && !vague)
     .sort((left, right) => right[1].share - left[1].share || left[0].localeCompare(right[0], 'ru'))[0] ?? null;
 }
 

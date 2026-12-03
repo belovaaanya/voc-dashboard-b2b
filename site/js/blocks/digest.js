@@ -611,7 +611,7 @@ function roleHighlights(role) {
   const triggerHint = (item, missing) => (item ? `${item.name}: вклад ${formatImpact(roundImpact(item.impact))} в изменение VOC к прошлому месяцу; ${item.ratings ? `VOC ${vocText(item.voc)}, ${formatRatings(item.ratings)}` : 'в этом месяце оценок нет'}` : missing);
   const noChange = role.previousCount ? 'нет триггера, который сдвинул VOC в эту сторону' : NO_PREVIOUS;
   list.append(
-    highlightTile('Антидрайвер ДКО', dko, share, dko ? `${dko.name}: ${percent(dko.share)} негатива роли за месяц` : 'нет негатива с категорией, кроме «Прочего»'),
+    highlightTile('Антидрайвер ДКО', dko, share, dko ? `${dko.name}: ${percent(dko.share)} негатива роли за месяц` : 'нет негатива с понятной категорией: «Прочее» и технические не считаются'),
     highlightTile('Тянет вниз', antidriver, impact(antidriver), triggerHint(antidriver, noChange)),
     highlightTile('Тянет вверх', driver, impact(driver), triggerHint(driver, noChange)),
   );

@@ -565,8 +565,9 @@ b {
 .card--avatar-head > .card__head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   align-content: start;
-  align-items: center;
+  align-items: start;
   column-gap: var(--space-3);
 }
 
@@ -579,9 +580,10 @@ b {
   grid-column: 2;
 }
 
+/* Верх заглавных букв — на верхнем крае портрета: 0,25em — отступ заглавной от верха строки у шрифта заголовков */
 .card--avatar-head > .card__head > .card__title {
-  align-self: end;
   min-height: 0;
+  margin-block-start: -0.25em;
 }
 
 .card--avatar-head > .card__head > .card__tools {
