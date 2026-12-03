@@ -37,6 +37,7 @@ import { focusedContext } from '../state/focus.js';
 import { withFilter } from '../state/url-state.js';
 import { planFor } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
+import { platformTabs } from '../components/platform-tabs.js';
 import { segmented } from '../components/segmented.js';
 import { pagingButtons } from '../components/paging.js';
 import { hScroll, rememberScroll } from '../components/h-scroll.js';
@@ -307,10 +308,10 @@ function controls(context) {
 }
 
 /* Разрез остаётся и у пустого результата: иначе из пустого разреза не вернуться */
-function withCut(node, cutTabs) {
+function withCut(node, cutTabs, lead = []) {
   const wrap = element('div', 'antidriver-empty');
   const toolbar = element('div', 'heatmap-toolbar');
-  toolbar.append(cutTabs);
+  toolbar.append(cutTabs, ...lead);
   wrap.append(toolbar, node);
   return wrap;
 }
@@ -842,8 +843,12 @@ export function renderAntidrivers(block, context) {
   });
   /* Версии: ОС среза (фильтр шапки сужает выбор), из них — выбранная переключателем или обе */
   const isVersion = isVersionCut();
+  /* «Роли 2»: ОС карты — фильтр страницы, поэтому своего переключателя у «Версий» там нет */
+  const platforms = context.state.roleFocus
+    ? platformTabs({ dimensions: context.dimensions, filters: context.state.filters, onChange: (values) => context.setFilter('os', values) })
+    : null;
   const found = isVersion ? versionOsChoices(viewContext.slice) : [];
-  if (selectedVersionOs !== VERSION_OS_BOTH && !found.includes(selectedVersionOs)) selectedVersionOs = VERSION_OS_BOTH;
+  if (selectedVersionOs !== VERSION_OS_BOTH && (platforms || !found.includes(selectedVersionOs))) selectedVersionOs = VERSION_OS_BOTH;
   const shownOs = selectedVersionOs === VERSION_OS_BOTH ? found : [selectedVersionOs];
   const page = pageFor(block, context, isVersion ? shownOs : null);
   /* Шаг группы аналитики, «Кварталы» — тоже кварталами, даже при двух-трёх колонках; без группы — автоматический по периоду */
@@ -870,6 +875,7 @@ export function renderAntidrivers(block, context) {
     return;
   }
   const rerender = () => keepHeatmapScroll(block, () => renderAntidrivers(block, context));
+  const lead = platforms ? [platforms] : isVersion ? versionOsTabs(found, rerender) : [];
   if (isVersion && !found.length) {
     head();
     block.setContent(noVersionOs());
@@ -902,10 +908,10 @@ export function renderAntidrivers(block, context) {
   const part = { heatmap, scale, total: heatmap.rows.length, tagged: isVersion && shownOs.length > 1 };
   if (part.total === 0) {
     head();
-    block.setContent(withCut(isCategoryCut() ? noCategories() : noElements(), cutTabs));
+    block.setContent(withCut(isCategoryCut() ? noCategories() : noElements(), cutTabs, lead));
     return;
   }
   /* Выгрузка — все строки, а не раскрытые; ключ строки версии несёт платформу */
   head(heatmap);
-  block.setContent(paginatedView(viewContext, part, page, rerender, cutTabs, isVersion ? versionOsTabs(found, rerender) : []));
+  block.setContent(paginatedView(viewContext, part, page, rerender, cutTabs, lead));
 }

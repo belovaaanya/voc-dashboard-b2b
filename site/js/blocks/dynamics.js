@@ -4,6 +4,7 @@ import { observeStage } from '../components/stage-observer.js';
 import { dateRange, selectionDays, toggleDays } from '../state/chart-selection.js';
 import { areaPaths, chartDomain, planZoneStops, countAxis, curveSamples, damageAxis, gapPaths, hitColumns, labelOrder, linePaths, placeCards, placeLabels, plotPoints, xLabelIndices } from '../core/chart-geometry.js';
 import { legendItem, legendList } from '../components/legend.js';
+import { platformTabs } from '../components/platform-tabs.js';
 import { segmented } from '../components/segmented.js';
 import { planBandLayers } from '../components/sparkline.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
@@ -829,6 +830,12 @@ function chartLegend(context, { plan, hasPrevious, previous }) {
   const legend = element('div', 'chart-legend');
   /* J-85: прошлый период шире неполного текущего, на графике видна только его часть — её и подписываем */
   const shownTo = [previous.at(-1)?.to ?? compared.to, compared.to].sort()[0];
+  const platforms = context.setFilter && platformTabs({ dimensions: context.dimensions, filters: context.state.filters, onChange: (values) => context.setFilter('os', values) });
+  if (platforms) {
+    const lead = element('div', 'chart-legend__lead');
+    lead.append(platforms);
+    legend.append(lead);
+  }
   legend.append(legendList(modeOf(context) === MODE_DAMAGE
     ? [legendItem(DAMAGE_CAPTION, 'negative', 'line'), legendItem('VOC', 'neutral', 'line')]
     : [
@@ -845,11 +852,11 @@ function chartLegend(context, { plan, hasPrevious, previous }) {
   их оценкам (тот же срез, `context.select`). Неполная — только последняя точка, если её интервал ещё идёт за последней
   датой данных. На шаге дня диапазон — сам выбор
 */
-function currentSeries(context, scale) {
+export function currentSeries(context, scale) {
   const range = wholeBucketRange(context.period, scale);
   const same = range.from === context.period.from && range.to === context.period.to;
   const rows = same || !context.select ? context.slice : context.select(range).rows;
-  return markPartial(shownSeries(rows, same || !context.select ? context.period : range, scale), latestDate(context.rows));
+  return markPartial(shownSeries(rows, same || !context.select ? context.period : range, scale), latestDate(context.allRoles ?? context.rows));
 }
 
 function chartModel(context, scale, plan) {

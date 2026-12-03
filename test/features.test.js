@@ -32,10 +32,10 @@ const navPages = () => {
 };
 const reset = () => { storage.clear(); mode.setDeveloperAllowed(false); };
 
-test('FT-1 у каждой страницы меню — явный статус; сейчас в разработке раскатки, дайджест, «Подбор инцидентов», «Эмоции», «Путь до оценки» и «Статистика обзвона»', () => {
+test('FT-1 у каждой страницы меню — явный статус; сейчас в разработке «Роли 2», раскатки, дайджест, «Подбор инцидентов», «Эмоции», «Путь до оценки» и «Статистика обзвона»', () => {
   assert.deepEqual(PAGES.filter((page) => ![PROD, DEV].includes(PAGE_STATUS[page])), []);
   assert.deepEqual(SECTIONS.map(({ id }) => id).filter((id) => !(id in PAGE_STATUS)), []);
-  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['rollout', 'digest', 'incidents']);
+  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['roles2', 'rollout', 'digest', 'incidents']);
   assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions', 'rating-path']);
   assert.equal(pageShown('voc', false), true, 'positive control: главная в проде');
   assert.equal(pageShown('digest', false), false);
@@ -59,11 +59,11 @@ test('FT-3 режим разработчика: видно всё, у стран
   reset();
   mode.setDeveloperAllowed(true);
   const { host, pages } = navPages();
-  assert.deepEqual(pages, ['voc', 'analyst', 'roles', 'rollout', 'digest', 'incidents']);
+  assert.deepEqual(pages, ['voc', 'analyst', 'roles', 'roles2', 'rollout', 'digest', 'incidents']);
   const digest = host.querySelectorAll('.side-nav__link').find((node) => node.dataset.page === 'digest');
   assert.ok(digest.classList.contains('side-nav__link--dev'));
   assert.equal(digest.querySelector('.tag').textContent, 'В разработке');
-  assert.equal(host.querySelectorAll('.side-nav__dev').length, 3, 'метка только у непроверенного');
+  assert.equal(host.querySelectorAll('.side-nav__dev').length, 4, 'метка только у непроверенного');
   assert.equal(resolvePage('digest'), 'digest', 'прямая ссылка открывает страницу');
   assert.equal(host.querySelector('[data-action="view-mode"]').textContent, 'Смотреть как продакт');
 });

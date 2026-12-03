@@ -1,8 +1,8 @@
 /* Входы блока записываются при чтении контекста: забыть зависимость нельзя (docs/ui-shell.md#обновление-на-месте) */
 
-const SLICE = ['channel', 'preset', 'from', 'to', 'filters', 'includeCashback'];
-const SLICED = new Set(['slice', 'previousSlice', 'select', 'period', 'previousPeriod', 'periodControl', 'step', 'stepIsAuto']);
-const DERIVED = { rows: ['includeCashback'], dimensions: ['channel', 'includeCashback'], channelRows: ['channel'], analyst: ['page'], step: ['page'] };
+const SLICE = ['channel', 'preset', 'from', 'to', 'filters', 'includeCashback', 'roleFocus'];
+const SLICED = new Set(['slice', 'previousSlice', 'select', 'period', 'previousPeriod', 'periodControl', 'step', 'stepIsAuto', 'selectAllRoles']);
+const DERIVED = { rows: ['includeCashback', 'roleFocus'], allRoles: ['includeCashback'], dimensions: ['channel', 'includeCashback'], channelRows: ['channel'], analyst: ['page'], step: ['page'] };
 /* J-?: шаг карточки — из своего ключа состояния (`step` у графика, `problemsStep` у «Топ проблем») */
 const STEP_KEYS = new Set(['step', 'stepIsAuto']);
 const KEY_SET = '#keys';

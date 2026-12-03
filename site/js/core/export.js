@@ -13,6 +13,7 @@ function filterRows(context) {
   const filters = context.state.filters ?? {};
   const applied = DIMENSIONS.filter(({ key }) => filters[key]?.length)
     .map(({ key, title }) => [title, filters[key].map((value) => context.label(key, value)).join('; ')]);
+  if (context.state.roleFocus) applied.push(['Роль', context.state.roleFocus]);
   return applied.length ? applied : [['Фильтры', 'Без фильтров']];
 }
 

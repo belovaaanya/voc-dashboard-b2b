@@ -619,7 +619,7 @@ function roleHighlights(role) {
 }
 
 /* Портрет роли — круг; роль без портрета — круг с иконкой (J-166) */
-function roleAvatar(role) {
+export function roleAvatar(role) {
   const avatar = element('span', 'role-card__avatar');
   const portrait = ROLE_PORTRAITS[role];
   if (portrait) {
@@ -633,7 +633,7 @@ function roleAvatar(role) {
 }
 
 /* Правило подсчёта роли — видимой подписью под названием; дата договорённости — в подсказке */
-function ruleCaption(rule) {
+export function ruleCaption(rule) {
   const caption = element('span', 'role-card__rule', rule.map((phrase) => phrase.join(' ')).join('. '));
   caption.title = `Договорённость от ${ROLE_AGREEMENT_DATE}`;
   return caption;

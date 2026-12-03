@@ -137,6 +137,12 @@
 
   /* Текст на акцентной заливке: белое на #FF376B даёт 3.49:1 и AA не проходит */
   --color-on-accent: #0B0B0D;
+  /* Инверсная поверхность выбранной плитки: белая в тёмной теме, чёрная в светлой; смысловые цвета — для этого фона */
+  --inverse-surface: var(--color-text-strong);
+  --inverse-text: var(--color-on-accent);
+  --inverse-text-quiet: #54545A;
+  --inverse-positive: #00704B;
+  --inverse-negative: #C2184E;
 
   /* «В плане» — серая нейтральная ячейка макета (R-16): отличима от ячейки без подсветки */
   --color-heat-neutral: #2A2B30;
@@ -820,6 +826,9 @@
 
   /* Заливка выбранного — тёмная (текст основного цвета), текст и галочка на ней — белые */
   --color-on-accent: #FFFFFF;
+  --inverse-text-quiet: #B9BABC;
+  --inverse-positive: #2DDA93;
+  --inverse-negative: #FF6B91;
   --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.5 3.6' fill='none' stroke='%23FFFFFF' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
   --color-heat-neutral: #EEF0F3;

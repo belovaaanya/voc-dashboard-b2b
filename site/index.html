@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="css/components/check-chips.css">
 <link rel="stylesheet" href="css/components/slider.css">
 <link rel="stylesheet" href="css/components/compare-lines.css">
+<link rel="stylesheet" href="css/components/inverse-card.css">
 <link rel="stylesheet" href="css/blocks/metrics.css">
 <link rel="stylesheet" href="css/blocks/distribution.css">
 <link rel="stylesheet" href="css/blocks/conclusion.css">
@@ -46,6 +47,7 @@
 <link rel="stylesheet" href="css/blocks/incident-rules.css">
 <link rel="stylesheet" href="css/blocks/rating-path.css">
 <link rel="stylesheet" href="css/blocks/rollout.css">
+<link rel="stylesheet" href="css/blocks/role-tiles.css">
 <!-- modulepreload: node tools/module_preload.mjs --write -->
 <link rel="modulepreload" href="js/blocks/antidrivers.js">
 <link rel="modulepreload" href="js/blocks/call-stats.js">
@@ -60,6 +62,7 @@
 <link rel="modulepreload" href="js/blocks/metric-card.js">
 <link rel="modulepreload" href="js/blocks/plan-days.js">
 <link rel="modulepreload" href="js/blocks/rating-path.js">
+<link rel="modulepreload" href="js/blocks/role-tiles.js">
 <link rel="modulepreload" href="js/blocks/rollout-charts.js">
 <link rel="modulepreload" href="js/blocks/rollout.js">
 <link rel="modulepreload" href="js/blocks/verbatim-cards.js">
@@ -86,6 +89,7 @@
 <link rel="modulepreload" href="js/components/notice-bar.js">
 <link rel="modulepreload" href="js/components/paging.js">
 <link rel="modulepreload" href="js/components/period-picker.js">
+<link rel="modulepreload" href="js/components/platform-tabs.js">
 <link rel="modulepreload" href="js/components/rule-hint.js">
 <link rel="modulepreload" href="js/components/scale-tabs.js">
 <link rel="modulepreload" href="js/components/search-field.js">
@@ -140,6 +144,7 @@
 <link rel="modulepreload" href="js/core/rating-path.js">
 <link rel="modulepreload" href="js/core/recent.js">
 <link rel="modulepreload" href="js/core/rest-days.js">
+<link rel="modulepreload" href="js/core/role-focus.js">
 <link rel="modulepreload" href="js/core/rollout.js">
 <link rel="modulepreload" href="js/core/round.js">
 <link rel="modulepreload" href="js/core/segment-trend.js">
@@ -197,7 +202,10 @@
     <!-- J-151: страницы дашборда — пункты меню; видна одна, main.js скрывает остальные и не считает их блоки -->
     <div class="page-view" id="page-voc" data-page="voc">
     <!-- J-189: шапка — сетка метрик: VOC канала слева на две строки, справа сегменты, под ними дни плана, распределение и вывод -->
-    <div class="metrics-grid" id="metrics"></div>
+    <div class="metrics-grid" id="metrics" data-mode="voc analyst"></div>
+
+    <!-- «Роли 2»: плитки ролей на месте карточек метрик, блоки ниже — по выбранной роли -->
+    <div class="role-tiles" id="role-tiles" data-mode="roles2" hidden></div>
 
     <!-- J-40, J-357: группа аналитики — строка-заголовок с общим периодом над карточками; main.js оборачивает слот -->
     <div class="group-slot" id="analysis">
