@@ -179,7 +179,7 @@ test('role DKO antidriver SHOULD skip categories that name no reason, whatever t
   const at = (date, mark, category, group = null) => fact(date, mark, { role: 'Предприниматель', dko_category: category, category_group: group, has_feedback: true });
   const top = (...rows) => buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ', label: (_dimension, key) => key }).roles[0].dko;
   const real = at('2026-05-10', 3, 'Выписка не грузится', 'Документы');
-  const vague = ['Прочее', ' прочее ', 'Прочие обращения', 'Другое', 'Нет категории', 'Технические категории - оценка исключается', 'Технические категории - оценка не исключается'];
+  const vague = ['DLP-блок', 'Проблема не определена', 'Прочая проблема', 'Прочее', ' прочее ', 'Прочие обращения', 'Другое', 'Нет категории', 'Технические категории - оценка исключается', 'Технические категории - оценка не исключается'];
   for (const name of vague) {
     const dko = top(real, at('2026-05-11', 1, name, 'Сервис'));
     assert.equal(dko.name, 'Выписка не грузится', name);
@@ -187,6 +187,10 @@ test('role DKO antidriver SHOULD skip categories that name no reason, whatever t
     assert.equal(top(at('2026-05-11', 1, name, 'Сервис')), null, 'только такие категории — антидрайвера нет');
     assert.equal(top(real, at('2026-05-11', 1, 'Сбой', name)).name, 'Выписка не грузится', `группа ${name}`);
   }
+  const mixed = [at('2026-05-11', 1, 'Сбой', 'Прочее'), at('2026-05-11', 1, 'Сбой', 'Сервис')];
+  assert.deepEqual([top(real, ...mixed).name, top(real, ...mixed.toReversed()).name], ['Сбой', 'Сбой'], 'порядок оценок не влияет');
+  const substituted = { ...at('2026-05-11', 1, 'Переводы', 'Прочее'), category: 'Нет категории' };
+  assert.equal(top(real, substituted).name, 'Переводы', 'группа основной категории не судит подставленную (J-34)');
   for (const name of ['Прочерк вместо суммы', 'Другое устройство', 'Технические сбои']) assert.equal(top(real, at('2026-05-11', 1, name, 'Сервис')).name, name, 'похожее осмысленное название остаётся');
 });
 
