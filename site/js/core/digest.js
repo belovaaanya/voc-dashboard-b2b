@@ -33,6 +33,14 @@ const TRIGGER_FACTORS = 5;
 const GROUP_CATEGORIES = 3;
 const HIDDEN_GROUPS = new Set(['прочее']);
 
+/* Категории и группы ДКО, которые ничего не говорят о причине: в итог роли не выбираются, в знаменателе доли остаются */
+const VAGUE_NAMES = new Set(['другое', 'иное', 'разное', 'нет категории', 'без категории', 'не определено', 'не применимо']);
+const VAGUE_PREFIX = /^(проч(ее|ие)|технические категории)(?=$|[^а-яё])/;
+export function isVagueCategory(name) {
+  const text = normalizeLabel(name);
+  return VAGUE_NAMES.has(text) || VAGUE_PREFIX.test(text);
+}
+
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
@@ -362,9 +370,9 @@ function otherRoles(rows, rules) {
   return { total: top.reduce((sum, { count }) => sum + count, 0), roles: top.length, top: top.slice(0, OTHER_ROLES_SHOWN) };
 }
 
-/* Категория ДКО с самой большой долей негатива месяца (без группы «Прочее») */
+/* Осмысленная категория ДКО с самой большой долей негатива месяца */
 function topCategory(shares) {
-  return [...shares.categories].filter(([, { share, group }]) => share > 0 && (!group || !HIDDEN_GROUPS.has(normalizeLabel(group))))
+  return [...shares.categories].filter(([name, { share, group }]) => share > 0 && !isVagueCategory(name) && !(group && isVagueCategory(group)))
     .sort((left, right) => right[1].share - left[1].share || left[0].localeCompare(right[0], 'ru'))[0] ?? null;
 }
 
