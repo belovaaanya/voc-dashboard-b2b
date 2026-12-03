@@ -32,19 +32,19 @@ test('J-11 renderer SHOULD use frequency, dimension and timeseries contracts', (
   assert.doesNotMatch(source, /\.mark\b|toFixed|Intl\.|toLocaleString/);
 });
 
-/* Разрезы по перечню заказчика: `Триггеры`, `Продукты`; дирекция скрыта (J-31); `ДКО` переехал в «Топ проблем» (J-128) */
+/* Разрезы по перечню заказчика: `Триггеры`, `Продукты`, `ДКО`; дирекция скрыта (J-31) */
 function cutOffences(source) {
   const configuredKeys = source.match(/DIMENSION_KEYS\s*=\s*\[([^\]]+)\]/)?.[1] ?? '';
   const offences = [];
   if (configuredKeys.replace(/\s/g, '') !== "'trigger','product'") offences.push('order');
   if (/domain|ФО|role|Роли/i.test(configuredKeys)) offences.push('extra cut');
-  if (/CATEGORY_CUT/.test(source)) offences.push('ДКО back');
+  if (!/dimensions\.push\(CATEGORY_CUT\);\s*if \(offersVersions/.test(source)) offences.push('no ДКО before versions');
   return offences;
 }
 
 test('ANTI-7 only supported antidriver dimensions SHOULD be exposed in order (R-48)', () => {
   assert.deepEqual(cutOffences(read('site/js/blocks/antidrivers.js')), []);
-  assert.match(read('site/js/core/verbatim.js'), /CATEGORY_CUT\.values\(row, reference\)/, 'ДКО топа — тем же расчётом, что был у антидрайверов');
+  assert.match(read('site/js/core/verbatim.js'), /CATEGORY_CUT\.values\(row, reference\)/, 'ДКО топа — та же проекция, что у антидрайверов');
 });
 
 test('ANTI-7 positive control: ФО back in the cuts and a reordered list are caught', () => {
@@ -56,7 +56,7 @@ test('ANTI-7 positive control: ФО back in the cuts and a reordered list are ca
   const withDirection = source.replace("'trigger', 'product']", "'trigger', 'product', 'cp']");
   assert.notEqual(withDirection, source);
   assert.deepEqual(cutOffences(withDirection), ['order']);
-  assert.deepEqual(cutOffences(`${source}\nconst cuts = [...dimensions, CATEGORY_CUT];`), ['ДКО back']);
+  assert.deepEqual(cutOffences(source.replace('dimensions.push(CATEGORY_CUT);', '')), ['no ДКО before versions']);
 });
 
 /* Подпись строки — одна строка с многоточием, полная — в подсказке, имя строки то же (R-47); одинаковое начало — обрезка посередине */
@@ -94,7 +94,7 @@ function interactionOffences(source) {
     ['leave hides', "addEventListener('pointerleave', hide)"],
     ['blur hides', "addEventListener('blur', hide)"],
     ['scroll follows focus', "scroll.addEventListener('scroll'"],
-    ['hidden corner title', "corner.append(element('span', 'visually-hidden', isVersionCut() ? 'Версия' : 'Элемент'))"],
+    ['hidden corner title', "corner.append(element('span', 'visually-hidden', rowTitle()))"],
   ];
   return required.filter(([, token]) => !source.includes(token)).map(([name]) => name);
 }
@@ -148,9 +148,7 @@ test('ANTI-11 heatmap SHOULD offer the cut\'s highlight modes, «План» by d
   const source = read('site/js/blocks/antidrivers.js');
   assert.match(source, /selectedHeatmapHighlight = HIGHLIGHT_PLAN/);
   assert.doesNotMatch(source, /Без подсветки/);
-  /* J-128: без ДКО у всех разрезов одни режимы; J-135: «План», «Урон» и «Влияние» */
-  assert.doesNotMatch(source, /HIGHLIGHT_FREQUENCY|HIGHLIGHT_SHARE/);
-  for (const [mode, label] of [['PLAN', 'План'], ['DAMAGE', 'Урон'], ['INFLUENCE', 'Влияние']]) {
+  for (const [mode, label] of [['PLAN', 'План'], ['DAMAGE', 'Урон'], ['INFLUENCE', 'Влияние'], ['FREQUENCY', 'Частотность'], ['SHARE', 'Доля']]) {
     assert.match(source, new RegExp(`\\[HIGHLIGHT_${mode}\\]: \\{\\s*label: '${label}'`));
   }
   assert.match(source, /options: highlightModes\(selectedAntidriverDimension\)/);

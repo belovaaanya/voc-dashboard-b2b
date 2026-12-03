@@ -688,6 +688,7 @@
   --heatmap-cell-width: 80px;
   /* Ячейка карты антидрайверов на 10 % шире и выше общей пилюли (правка пользователя 17.11): 80 × 32 → 88 × 36 */
   --antidriver-cell-width: 88px;
+  --heatmap-legend-width: 304px;
   --antidriver-cell-height: 36px;
   /* J-71: пустая плитка heatmap (интервал без оценок) */
   --heat-cell-empty: var(--color-surface-sunken);

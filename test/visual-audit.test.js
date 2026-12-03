@@ -179,7 +179,8 @@ test('состояния аудита строятся от периода вы�
   for (const name of ['heatmap-none', 'heatmap-plan']) assert.equal(byName[name], undefined, name);
   assert.deepEqual(byName['verbatim-category-damage'].clicks.map(({ text }) => text), ['ДКО'], 'J-150: у ДКО аналитика урон по умолчанию');
   assert.deepEqual(byName['verbatim-category-share'].clicks.map(({ within }) => within), ['.card--verbatim', '.card--verbatim']);
-  assert.equal(byName['heatmap-category'], undefined, 'J-128: у карты нет разреза ДКО');
+  assert.deepEqual(byName['heatmap-category'].clicks, [{ text: 'ДКО', within: '.card--antidrivers' }]);
+  assert.deepEqual(byName['heatmap-category-damage'].clicks.map(({ text, within }) => [text, within]), [['ДКО', '.card--antidrivers'], ['Урон', '.card--antidrivers']]);
   assert.equal(byName['verbatim-category'].clicks[0].within, '.card--verbatim', 'клик в своей карточке (R-49)');
   assert.equal(byName['verbatim-domain'], undefined, 'J-119: вкладки ФО нет — «ФО и проблематика» снимается состоянием по умолчанию');
   /* J-181: состояния снятых контролов давали аудиту ненайденный клик — прогон падал с кодом 2 */

@@ -168,7 +168,8 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 
 | Модуль | `let` | Что помнит |
 | --- | --- | --- |
-| `blocks/antidrivers.js` | `selectedAntidriverDimension` | выбранный разрез: триггер или продукт |
+| `blocks/antidrivers.js` | `selectedAntidriverDimension` | выбранный разрез: триггер, продукт, ДКО или версия |
+| `blocks/antidrivers.js` | `selectedCategoryHighlight` | показатель разреза «ДКО»: частотность, доля или урон |
 | `blocks/antidrivers.js` | `selectedHeatmapHighlight` | режим подсветки heatmap: «План» или «Урон» |
 | `blocks/antidrivers.js` | `selectedVersionOs` | ОС разреза «Версии»: обе, Android или iOS |
 | `blocks/antidrivers.js` | `titleWidth` | ширину колонки названий, которую потянул пользователь |

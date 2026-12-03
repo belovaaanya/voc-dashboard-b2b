@@ -5,11 +5,11 @@
   смена канала его снимает.
 */
 import { DIMENSIONS } from '../core/dimensions.js';
-import { versionRowKey } from '../core/antidrivers.js';
+import { CATEGORY_CUT, versionRowKey } from '../core/antidrivers.js';
 import { isIsoDate } from '../core/dates.js';
 
-const DRIVER_CUTS = ['trigger', 'product', 'app_version'];
-const cuts = new Map(DIMENSIONS.map((dimension) => [dimension.key, dimension]));
+const DRIVER_CUTS = ['trigger', 'product', CATEGORY_CUT.key, 'app_version'];
+const cuts = new Map([...DIMENSIONS, CATEGORY_CUT].map((dimension) => [dimension.key, dimension]));
 
 export function normalizeDriver(value) {
   if (!value || !DRIVER_CUTS.includes(value.cut) || typeof value.key !== 'string' || !value.key.trim()) return null;

@@ -81,13 +81,17 @@ test('J-128 driver pick SHOULD match rows by trigger, product, platform version 
   assert.ok(!driverMatches(android, { cut: 'app_version', key: 'iOS 12.3.1' }, reference), 'тот же номер другой платформы — другая строка');
   assert.ok(driverMatches(android, { cut: 'app_version', key: 'Android 12.3.1' }, reference));
   assert.ok(!driverMatches(android, { cut: 'app_version', key: 'Android 12.3', collapsed: true }, reference), 'J-135: схлопывания версий нет');
+  const substituted = rating({ category: 'Исходная', dko_category: 'Группа' });
+  assert.ok(driverMatches(substituted, { cut: 'category', key: 'Группа' }, reference), 'ДКО — по dko_category, как строки карты (J-34)');
+  assert.ok(!driverMatches(substituted, { cut: 'category', key: 'Исходная' }, reference));
   const cell = { cut: 'trigger', key: 'Отправка платежа', from: '2026-05-01', to: '2026-05-07' };
   assert.deepEqual(driverRows([ios, android], cell, reference), [ios], 'ячейка — только свой интервал');
   assert.deepEqual(driverRows([ios, android], null, reference), [ios, android]);
 });
 
 test('J-128 driver pick SHOULD normalize and survive the URL', () => {
-  assert.equal(normalizeDriver({ cut: 'category', key: 'A' }), null, 'ДКО больше не разрез антидрайверов');
+  assert.equal(normalizeDriver({ cut: 'cp', key: 'A' }), null, 'дирекция — не разрез антидрайверов');
+  assert.deepEqual(readState(toSearch({ channel: 'АБМ', filters: {}, driver: { cut: 'category', key: 'A' } })).driver, { cut: 'category', key: 'A' });
   assert.equal(normalizeDriver({ cut: 'trigger', key: ' ' }), null);
   assert.deepEqual(normalizeDriver({ cut: 'trigger', key: 'A', from: '2026-05-07', to: '2026-05-01' }), { cut: 'trigger', key: 'A' }, 'вывернутый интервал снимается');
   globalThis.window ??= { location: { pathname: '/', search: '' } };

@@ -2,7 +2,7 @@ import { selectionChip } from './focus-chip.js';
 import { formatDayRange } from '../core/format.js';
 import { normalizeDriver } from '../state/driver-pick.js';
 
-const CUT_NAMES = { trigger: 'Триггер', product: 'Продукт', app_version: 'Версия' };
+const CUT_NAMES = { trigger: 'Триггер', product: 'Продукт', category: 'Категория', app_version: 'Версия' };
 
 /* J-128: чип выбранного антидрайвера — что сужает блок; клик снимает выбор во всех блоках */
 export function driverChip(context) {

@@ -237,8 +237,8 @@ export function rankCategories(ratings, limit = 10, reference = null) {
 
 export function buildCategoryHeatmap(ratings, period, scale, keys, reference = null) {
   const columns = buildTimeSeries(ratings, period, scale).map(({ from, to }) => ({ from, to }));
-  const byColumn = columns.map(({ from, to }) => {
-    const { total, sliceVoc, groups } = categoryGroups(ratings.filter(({ appeal_date: date }) => date >= from && date <= to), reference);
+  const byColumn = ratingsByColumn(ratings, columns).map((rows) => {
+    const { total, sliceVoc, groups } = categoryGroups(rows, reference);
     return { total, sliceVoc, groups: new Map(groups.map((group) => [group.key, group])) };
   });
 
