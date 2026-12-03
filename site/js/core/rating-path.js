@@ -1,4 +1,4 @@
-/* Связки «последнее действие → триггер» среза — docs/blocks-rating-path.md */
+/* Связки «экран → триггер» среза — docs/blocks-rating-path.md */
 
 import { compareKeys, voc } from './metrics.js';
 
@@ -39,12 +39,12 @@ function shownLinks(links) {
  */
 export function ratingPath(rows) {
   const average = voc(rows);
-  const known = rows.filter((row) => row.last_action);
+  const known = rows.filter((row) => row.screen);
   const groups = new Map();
   for (const row of known) {
     for (const trigger of new Set(row.operations ?? [])) {
-      const key = JSON.stringify([row.last_action, trigger]);
-      const group = groups.get(key) ?? { key, action: row.last_action, trigger, count: 0, sum: 0 };
+      const key = JSON.stringify([row.screen, trigger]);
+      const group = groups.get(key) ?? { key, screen: row.screen, trigger, count: 0, sum: 0 };
       group.count += 1;
       group.sum += row.mark;
       groups.set(key, group);
@@ -56,18 +56,18 @@ export function ratingPath(rows) {
   return { average, known: known.length, links, strong: strong.length, weak: groups.size - strong.length, nodes: pathNodes(known, links) };
 }
 
-export const actionKey = (action) => `action:${action}`;
+export const screenKey = (screen) => `screen:${screen}`;
 export const triggerKey = (trigger) => `trigger:${trigger}`;
 
-/* VOC точки — по всем её оценкам с известным действием, а не только по показанным связкам */
+/* VOC точки — по всем её оценкам с известным экраном, а не только по показанным связкам */
 function pathNodes(known, links) {
   const nodes = new Map();
-  for (const { action, trigger } of links) {
-    nodes.set(actionKey(action), { key: actionKey(action), kind: 'action', code: action, count: 0, sum: 0 });
+  for (const { screen, trigger } of links) {
+    nodes.set(screenKey(screen), { key: screenKey(screen), kind: 'screen', code: screen, count: 0, sum: 0 });
     nodes.set(triggerKey(trigger), { key: triggerKey(trigger), kind: 'trigger', code: trigger, count: 0, sum: 0 });
   }
   for (const row of known) {
-    for (const key of [actionKey(row.last_action), ...new Set((row.operations ?? []).map(triggerKey))]) {
+    for (const key of [screenKey(row.screen), ...new Set((row.operations ?? []).map(triggerKey))]) {
       const node = nodes.get(key);
       if (!node) continue;
       node.count += 1;
@@ -84,4 +84,4 @@ export function listedLinks(links, { average, node = null, side = null } = {}) {
   return side === ABOVE ? sorted.reverse() : sorted;
 }
 
-export const touches = (link, key) => actionKey(link.action) === key || triggerKey(link.trigger) === key;
+export const touches = (link, key) => screenKey(link.screen) === key || triggerKey(link.trigger) === key;

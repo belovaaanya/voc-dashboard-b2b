@@ -160,8 +160,8 @@ def build_ratings(extract: Extract) -> list[dict]:
             "operations": rating.operations,
             # Разрез версий антидрайверов (J-112): пустая версия не занимает место в первой загрузке.
             **({"app_version": rating.app_version} if rating.app_version else {}),
-            # Последнее действие перед оценкой — «Путь до оценки»; пустое не занимает место
-            **({"last_action": rating.last_action} if rating.last_action else {}),
+            # Экран перед оценкой — «Путь до оценки»; пустое не занимает место
+            **({"screen": rating.screen} if rating.screen else {}),
             **({"annotations": [annotation_json(annotation)
                                 for annotation in rating.annotations]} if len(rating.annotations) > 1 else {}),
             # Эмоция отзыва (`J-347`): для счёта и сортировки — в строке среза; нет ключа — нет данных (null)

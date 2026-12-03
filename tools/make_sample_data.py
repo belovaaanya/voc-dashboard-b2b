@@ -24,7 +24,6 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from voc_schema import (
-    ACTION_COLUMN,
     MARKS,
     DICTIONARY_COLUMNS,
     DICTIONARY_SHEET_PREFIX,
@@ -36,12 +35,15 @@ from voc_schema import (
     INSIGHTS_SHEET,
     LABELS_COLUMNS,
     LABELS_SHEET,
+    PAGE_COLUMN,
     PLAN_COLUMNS,
     PLAN_SHEET,
     RATING_COLUMNS,
     ROLE_COLUMN,
     ROLLOUT_COLUMNS,
     ROLLOUTS_SHEET,
+    SCREEN_COLUMN,
+    as_screen,
 )
 
 SEED = 20260501
@@ -272,27 +274,28 @@ PLAN = [
     ("НИБ", None, PREVIOUS_PERIOD, 4.70, 4.80),
 ]
 
-# Последнее действие перед оценкой: выдуманные коды. У триггера первое действие — обычное, второе — «больное»:
-# низкие оценки чаще приходят после него; третье общее с соседним триггером.
-ACTIONS = {
-    "MAIN_OPEN": "Открыл главную",
-    "LOGIN_CODE": "Ввёл код входа",
-    "PAYMENT_FORM": "Заполнил форму платежа",
-    "SIGN_LIST": "Открыл «На подпись»",
-    "PAYMENT_DETAILS": "Открыл детали платежа",
-    "FEED_SCROLL": "Листал ленту операций",
-    "STATEMENT_FORMAT": "Выбрал формат выписки",
-    "STATEMENT_OPEN": "Открыл выписку",
-    "CARD_LIMITS": "Открыл лимиты карты",
-    "CHAT_OPEN": "Написал в чат",
-    "ASSISTANT_LINK": "Нажал ссылку нейропомощника",
-    "SHOWCASE_OPEN": "Открыл витрину продуктов",
-    "LOAN_FORM": "Заполнил анкету на кредит",
-    "CASHBACK_OPEN": "Открыл кэшбэк",
-    "CURRENCY_DOC": "Загрузил валютный документ",
-    "STAFF_LIST": "Открыл список сотрудников",
+# Экран перед оценкой, выдуманный: имя экрана АБМ и страница НИБ. У триггера первый экран — обычный, второй — «больной»:
+# низкие оценки чаще приходят с него; третий общий с соседним триггером. Подписи есть только у экранов АБМ.
+SCREENS = {
+    "MAIN_OPEN": ("main_s", "/dashboard/", "Главная"),
+    "LOGIN_CODE": ("loginCode_s", "/login/code", "Код входа"),
+    "PAYMENT_FORM": ("paymentForm_s", "/payment/new/", "Форма платежа"),
+    "SIGN_LIST": ("signList_s", "/sign", "На подпись"),
+    "PAYMENT_DETAILS": ("paymentDetails_s", "/payment/1042/", "Детали платежа"),
+    "FEED_SCROLL": ("operationsFeed_s", "/operations", "Лента операций"),
+    "STATEMENT_FORMAT": ("statementFormat_s", "/statement/export", "Формат выписки"),
+    "STATEMENT_OPEN": ("statement", "/statement/", "Выписка"),
+    "CARD_LIMITS": ("cardLimits_s", "/cards/limits", "Лимиты карты"),
+    "CHAT_OPEN": ("chat_s", "/chat", "Чат"),
+    "ASSISTANT_LINK": ("assistantDialog_s", "/assistant", "Нейропомощник"),
+    "SHOWCASE_OPEN": ("showcase_s", "/products", "Витрина продуктов"),
+    "LOAN_FORM": ("loanForm_s", "/loans/form", "Анкета на кредит"),
+    "CASHBACK_OPEN": ("cashback_s", "/cashback", "Кэшбэк"),
+    "CURRENCY_DOC": ("currencyDoc_s", "/currency/documents", "Валютные документы"),
+    "STAFF_LIST": ("staffList_s", "/payroll/staff", "Список сотрудников"),
 }
-TRIGGER_ACTIONS = {
+
+TRIGGER_SCREENS = {
     "Отправка платежа": ("PAYMENT_FORM", "SIGN_LIST", "PAYMENT_DETAILS"),
     "Подтверждение платежа": ("PAYMENT_DETAILS", "SIGN_LIST", "PAYMENT_FORM"),
     "Импорт реестра платежей": ("PAYMENT_FORM", "PAYMENT_DETAILS", "FEED_SCROLL"),
@@ -310,15 +313,23 @@ TRIGGER_ACTIONS = {
 }
 
 
-def _sample_action(trigger, mark, index):
-    """Код последнего действия — из index, не из rng, иначе сдвинулся бы весь сэмпл; у каждой 17-й оценки пусто."""
+def _sample_screen(trigger, mark, index):
+    """Ключ SCREENS — из index, не из rng, иначе сдвинулся бы весь сэмпл; у каждой 17-й оценки пусто."""
     if index % 17 == 0:
         return None
-    usual, sore, shared = TRIGGER_ACTIONS[trigger]
+    usual, sore, shared = TRIGGER_SCREENS[trigger]
     share = index * 37 % 100
     if mark <= 3:
         return sore if share < 65 else usual if share < 85 else shared
     return usual if share < 62 else shared if share < 85 else sore
+
+
+def _screen_cells(channel, key):
+    """Ячейки SCREEN_COLUMN и PAGE_COLUMN: заполнена только колонка своего канала."""
+    if key is None:
+        return None, None
+    name, page, _ = SCREENS[key]
+    return (None, page) if channel == "НИБ" else (name, None)
 
 
 # Часть типов проблем подписи не имеет: на них проверяется fallback D-02.
@@ -330,7 +341,7 @@ LABELS = [
     ("сегмент", "КИБ", "Крупный и инвестиционный бизнес"),
     ("тип проблемы", "Ошибка", "Техническая ошибка"),
     ("тип проблемы", "Не нашёл", "Не нашёл нужное"),
-    *(("действие", code, label) for code, label in ACTIONS.items()),
+    *(("экран", as_screen(name), label) for name, _, label in SCREENS.values()),
 ]
 
 # Ответ агента инсайтов: ключ и значение — строки `node tools/anomaly_table.mjs` по этому сэмплу (D-51);
@@ -603,7 +614,7 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
         role,
         *emotion,
         *pins,
-        _sample_action(operations[0], mark, index),
+        *_screen_cells(channel, _sample_screen(operations[0], mark, index)),
     ]
 
 
@@ -687,7 +698,7 @@ def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
             sheet.append(row)
 
     for channel, rows in ratings.items():
-        add_sheet(channel, [*RATING_COLUMNS, ROLE_COLUMN, *EMOTION_FIELDS, *PIN_FIELDS, ACTION_COLUMN], rows)
+        add_sheet(channel, [*RATING_COLUMNS, ROLE_COLUMN, *EMOTION_FIELDS, *PIN_FIELDS, SCREEN_COLUMN, PAGE_COLUMN], rows)
     for channel, entries in DICTIONARIES.items():
         add_sheet(DICTIONARY_SHEET_PREFIX + channel, DICTIONARY_COLUMNS, entries)
     add_sheet(

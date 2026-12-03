@@ -1,4 +1,4 @@
-/* Блок «Путь до оценки»: связки «последнее действие → триггер», сфера и список — docs/blocks-rating-path.md */
+/* Блок «Путь до оценки»: связки «экран → триггер», сфера и список — docs/blocks-rating-path.md */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDocument, readableText } from './fake-dom.js';
@@ -9,24 +9,24 @@ globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
 globalThis.requestAnimationFrame ??= () => 1;
 const { EMPTY, createBlock } = await import('../site/js/shell/block.js');
 const { renderRatingPath } = await import('../site/js/blocks/rating-path.js');
-const { ABOVE, BELOW, MAX_LINKS, MIN_LINK_RATINGS, NEAR, TOP_LINKS, actionKey, listedLinks, ratingPath, sideOf, strengthOf, triggerKey } = await import('../site/js/core/rating-path.js');
+const { ABOVE, BELOW, MAX_LINKS, MIN_LINK_RATINGS, NEAR, TOP_LINKS, screenKey, listedLinks, ratingPath, sideOf, strengthOf, triggerKey } = await import('../site/js/core/rating-path.js');
 const { arcBetween, facing, projectPoint, sphereLayout } = await import('../site/js/core/sphere.js');
 
 const marks = (count, value) => Array.from({ length: count }, () => value);
-const many = (count, value, action, operations) => ratingsWithMarks(marks(count, value), { operations, ...(action ? { last_action: action } : {}) });
-/* Срез: 40 двоек после чата, 100 пятёрок после главной, 60 четвёрок без действия — среднее (80 + 500 + 240) / 200 = 4,1 */
+const many = (count, value, screen, operations) => ratingsWithMarks(marks(count, value), { operations, ...(screen ? { screen: screen } : {}) });
+/* Срез: 40 двоек после чата, 100 пятёрок после главной, 60 четвёрок без экрана — среднее (80 + 500 + 240) / 200 = 4,1 */
 const ROWS = [...many(40, 2, 'CHAT', ['Поддержка']), ...many(100, 5, 'MAIN', ['Вход']), ...many(60, 4, null, ['Вход'])];
 const context = (slice = ROWS) => ({ slice, label: (dimension, code) => `${code}*` });
 
 test('ядро: среднее — по всему срезу, сдвиг связки — её недобор на оценки среза', () => {
   const path = ratingPath(ROWS);
   assert.equal(path.average, 4.1);
-  assert.equal(path.known, 140, 'оценки без действия — в среднем, но не в связках');
-  const chat = path.links.find(({ action }) => action === 'CHAT');
+  assert.equal(path.known, 140, 'оценки без экрана — в среднем, но не в связках');
+  const chat = path.links.find(({ screen }) => screen === 'CHAT');
   assert.deepEqual([chat.count, chat.voc], [40, 2]);
   assert.ok(Math.abs(chat.shift - (40 * (2 - 4.1)) / 200) < 1e-9);
   const entry = path.nodes.find(({ key }) => key === triggerKey('Вход'));
-  assert.deepEqual([entry.count, entry.voc], [100, 5], 'точка — только по оценкам с действием');
+  assert.deepEqual([entry.count, entry.voc], [100, 5], 'точка — только по оценкам с экраном');
 });
 
 test('ядро: связка от порога оценок; повтор триггера не удваивает, несколько триггеров — по связке на каждый', () => {
@@ -34,7 +34,7 @@ test('ядро: связка от порога оценок; повтор три
   assert.equal(ratingPath(many(MIN_LINK_RATINGS, 5, 'A', ['Т'])).links.length, 1);
   const path = ratingPath(many(MIN_LINK_RATINGS, 5, 'A', ['Т1', 'Т2', 'Т1']));
   assert.deepEqual(path.links.map(({ trigger, count }) => [trigger, count]), [['Т1', MIN_LINK_RATINGS], ['Т2', MIN_LINK_RATINGS]]);
-  assert.equal(path.nodes.find(({ key }) => key === actionKey('A')).count, MIN_LINK_RATINGS, 'оценка в точке действия — один раз');
+  assert.equal(path.nodes.find(({ key }) => key === screenKey('A')).count, MIN_LINK_RATINGS, 'оценка в точке экрана — один раз');
 });
 
 test('ядро: при избытке связок сильнейшие по сдвигу остаются, даже если редкие', () => {
@@ -42,7 +42,7 @@ test('ядро: при избытке связок сильнейшие по с�
   const path = ratingPath([...common, ...many(MIN_LINK_RATINGS, 1, 'RARE', ['Т'])]);
   assert.equal(path.strong, MAX_LINKS + 11);
   assert.equal(path.links.length, MAX_LINKS);
-  assert.ok(path.links.some(({ action }) => action === 'RARE'));
+  assert.ok(path.links.some(({ screen }) => screen === 'RARE'));
 });
 
 test('ядро: сторона и сила тона — по отклонению от среднего, около среднего тона нет', () => {
@@ -53,12 +53,12 @@ test('ядро: сторона и сила тона — по отклонени�
 
 test('ядро: список — вниз по умолчанию, вверх в режиме «Высокие», у точки — все её связки от низкого VOC', () => {
   const { links } = ratingPath(ROWS);
-  assert.deepEqual(listedLinks(links, { average: 4.1, side: BELOW }).map(({ action }) => action), ['CHAT']);
-  assert.deepEqual(listedLinks(links, { average: 4.1, side: ABOVE }).map(({ action }) => action), ['MAIN']);
-  assert.deepEqual(listedLinks(links, { node: actionKey('MAIN') }).map(({ action }) => action), ['MAIN']);
+  assert.deepEqual(listedLinks(links, { average: 4.1, side: BELOW }).map(({ screen }) => screen), ['CHAT']);
+  assert.deepEqual(listedLinks(links, { average: 4.1, side: ABOVE }).map(({ screen }) => screen), ['MAIN']);
+  assert.deepEqual(listedLinks(links, { node: screenKey('MAIN') }).map(({ screen }) => screen), ['MAIN']);
   const near = many(100, 4, 'NEAR', ['Т']);
   const mixed = ratingPath([...near, ...many(30, 1, 'LOW', ['Т']), ...many(90, 5, 'HIGH', ['Т'])]);
-  const names = (side) => listedLinks(mixed.links, { average: mixed.average, side }).map(({ action }) => action);
+  const names = (side) => listedLinks(mixed.links, { average: mixed.average, side }).map(({ screen }) => screen);
   assert.deepEqual(names(null), ['LOW', 'NEAR', 'HIGH'], 'без режима — все связки: список заменяет сферу без мыши');
   assert.deepEqual([names(BELOW), names(ABOVE)], [['LOW'], ['HIGH']], 'режим — та же граница, что у подсветки');
 });
@@ -89,14 +89,15 @@ const rendered = (slice) => {
   return block.element;
 };
 
-test('rating-path: пустой срез — EMPTY; нет действия и мало оценок — разные тексты', () => {
+test('rating-path: пустой срез — EMPTY; нет экрана и мало оценок — разные тексты', () => {
   const block = createBlock({ id: 'rating-path', title: 'Путь до оценки' });
   const states = [];
   block.setState = (state) => states.push(state);
   renderRatingPath(block, context([]));
   assert.deepEqual(states, [EMPTY]);
-  assert.match(readableText(rendered([rating()])), /Нет последнего действия/);
-  assert.match(readableText(rendered([rating({ last_action: 'A' })])), /Мало оценок для связок/);
+  assert.match(readableText(rendered([rating({ channel: 'АБМ' })])), /Нет экрана клиента.*device_screen_name/s);
+  assert.match(readableText(rendered([rating({ channel: 'НИБ' })])), /page_urlpath_full/);
+  assert.match(readableText(rendered([rating({ screen: 'A' })])), /Мало оценок для связок/);
 });
 
 test('rating-path: строка списка — подписи, VOC, оценки и сдвиг; выбор снимается повторным кликом', () => {
@@ -141,7 +142,7 @@ function drawnSphere(run, { reduced = true } = {}) {
 const pointer = (target, x, extra = {}) => ({ target, button: 0, buttons: 1, clientX: x, clientY: 0, pointerId: 1, pointerType: 'mouse', ...extra });
 
 test('rating-path: стрелка и перетаскивание вращают сферу, отпущенная за сценой кнопка — нет', () => drawnSphere(({ stage, flush, at }) => {
-  const key = actionKey('CHAT');
+  const key = screenKey('CHAT');
   let last = at(key);
   const moved = () => { flush(); const now = at(key); const changed = now !== last; last = now; return changed; };
   stage.dispatch('keydown', { key: 'ArrowLeft' });
@@ -154,7 +155,7 @@ test('rating-path: стрелка и перетаскивание вращают
 }));
 
 test('rating-path: клик по точке показывает её связки, Escape со сферы и из списка снимает выбор', () => drawnSphere(({ card, stage, flush, point }) => {
-  const key = actionKey('MAIN');
+  const key = screenKey('MAIN');
   const pick = () => {
     stage.dispatch('pointerdown', pointer(point(key), 0));
     stage.dispatch('pointerup', pointer(point(key), 0));

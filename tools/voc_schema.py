@@ -16,6 +16,7 @@ import tempfile
 from dataclasses import dataclass, field, fields, replace
 from datetime import date, datetime
 from pathlib import Path
+from urllib.parse import unquote
 
 CORE_RATING_COLUMNS = [
     "VOC_CCODE",
@@ -95,9 +96,10 @@ COLUMN_NAMES.update({name: name for name in EMOTION_FIELDS})
 # Копии с суффиксом расширенной выгрузки (legalclientid_3, …) не читаются, как vocid_2.
 PIN_FIELDS = ("legalclientid", "legclientauthorizedpersonid")
 COLUMN_NAMES.update({name: name for name in PIN_FIELDS})
-# Последнее действие клиента перед оценкой — код типа события выгрузки, необязательная колонка
-ACTION_COLUMN = "OPERATION_TYPE_EVENT_CODE"
-COLUMN_NAMES[ACTION_COLUMN.casefold()] = ACTION_COLUMN
+# Экран, на котором клиент получил опрос: у приложения — имя экрана, у интернет-банка — путь страницы; обе необязательны
+SCREEN_COLUMN = "device_screen_name"
+PAGE_COLUMN = "page_urlpath_full"
+COLUMN_NAMES.update({name: name for name in (SCREEN_COLUMN, PAGE_COLUMN)})
 QUOTE_AT = ANNOTATION_FIELDS.index("quote")
 CHANNEL_ALIASES = {
     "ЮЛ: Мобильное приложение (АБМ)": "АБМ", "ЮЛ: Интернет-банк": "НИБ",
@@ -126,6 +128,8 @@ PLAN_COLUMNS = ["канал", "сегмент", "период с", "период
 
 LABELS_SHEET = "labels"
 LABELS_COLUMNS = ["измерение", "код", "подпись"]
+# Измерение убрано, но строки могли остаться в загруженном листе — импорт их пропускает
+RETIRED_LABEL_DIMENSIONS = frozenset({"действие"})
 
 # Аналитик пишет измерение по-русски (D-02), интерфейс знает канонические id.
 # Словарь живёт здесь, а не в браузере (D-39), и общий для конвертера и проверки.
@@ -139,7 +143,7 @@ LABEL_DIMENSIONS = {
     "роль": "role",
     "тип проблемы": "problem_type",
     "проблема": "problem",
-    "действие": "action",
+    "экран": "screen",
 }
 
 # Ответ агента инсайтов: ключ и значение копируются из таблицы аномалий (docs/anomaly-table.md).
@@ -243,7 +247,7 @@ class Rating:
     # Пины клиента строкой, ведущие нули сохраняются; None — нет значения
     legalclientid: str | None = None
     legclientauthorizedpersonid: str | None = None
-    last_action: str | None = None
+    screen: str | None = None
 
     @property
     def annotation(self) -> tuple[str | None, ...]:
@@ -549,6 +553,32 @@ def as_role(value: object) -> str | None:
     return ROLE_ALIASES.get(text.upper(), text) if text else None
 
 
+def as_screen(value: object) -> str | None:
+    """Экран приложения: «demoScreen_s» и «demoScreen» — один экран."""
+    text = as_text(value)
+    return (text.removesuffix("_s") or text) if text else None
+
+
+# id клиента и документа не должны попасть в ratings и ссылку: почта, UUID, токен без дефисов, номер файла, от 7 цифр
+_PAGE_ID = re.compile(r".*@.*|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|(?=.*\d)[\w~=+]{16,}|\d+\.\w{1,5}|(?:.*\d){7,}.*|.*\d{6,}.*", re.IGNORECASE)
+
+
+def _is_page_id(part: str) -> bool:
+    """Часть пути из одних цифр и знаков — тоже номер; «demo-page-v2» и «tax-declaration-2025» — названия."""
+    has_digit = any(char.isdigit() for char in part)
+    return (has_digit and not any(char.isalpha() for char in part)) or bool(_PAGE_ID.fullmatch(part))
+
+
+def as_page(value: object) -> str | None:
+    """Путь страницы без домена, параметров и id: «/statement» и «/statement/» — одна страница, id — «*»."""
+    text = as_text(value)
+    if text is None:
+        return None
+    path = re.split(r"[?#;]", re.sub(r"^[a-z]+://[^/?#]*", "", text, flags=re.IGNORECASE), maxsplit=1)[0]
+    parts = [unquote(part).strip().casefold() for part in path.split("/") if part.strip()]
+    return "/" + "/".join("*" if _is_page_id(part) else part for part in parts)
+
+
 def as_device_os(value: object) -> str | None:
     text = as_text(value)
     return {"android": "and", "and": "and", "ios": "ios"}.get(text.casefold(), text) if text else None
@@ -778,7 +808,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if local and not groups:
         raise SchemaError("no-filled-ratings: в выгрузке нет заполненных оценок")
     compare = [item.name for item in fields(Rating)
-               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict", "last_action", *PIN_FIELDS}]
+               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict", "screen", *PIN_FIELDS}]
     ratings = []
     notices = list(extract.import_warnings)
     resolved = extract.resolved_conflicts
@@ -819,9 +849,9 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
         if "import-pins-differ" not in notices and any(
                 len({getattr(row, name) for row in rows if getattr(row, name)}) > 1 for name in PIN_FIELDS):
             notices.append("import-pins-differ")
-        # Действие — признак оценки, а не строки разметки: первое заполненное, в сверку факта не входит
-        action = next((row.last_action for row in rows if row.last_action), None)
-        ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion, **pins, last_action=action,
+        # Экран — признак оценки, а не строки разметки: первое заполненное, в сверку факта не входит
+        screen = next((row.screen for row in rows if row.screen), None)
+        ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion, **pins, screen=screen,
                                emotion_invalid=any(row.emotion_invalid for row in rows),
                                emotion_unknown=any(row.emotion_unknown for row in rows), emotion_conflict=conflict))
     if resolved and "import-conflicts-resolved" not in notices:
@@ -990,7 +1020,7 @@ def _read_ratings(sheet, positions):
             **{name: as_text(cells.get(name)) for name in MARKUP_COLUMNS},
             **emotion_values(cells, as_text(cells["CLIENT_COMMENT"])),
             **{name: as_pin(cells.get(name)) for name in PIN_FIELDS},
-            last_action=as_text(cells.get(ACTION_COLUMN)),
+            screen=as_page(cells.get(PAGE_COLUMN)) if sheet.title == "НИБ" else as_screen(cells.get(SCREEN_COLUMN)),
         )
 
 
@@ -1065,6 +1095,8 @@ def _label_rows(sheet):
             continue
         cells = list(row) + [None] * (len(LABELS_COLUMNS) - len(row))
         written = as_text(cells[0]) or ""
+        if written.strip().lower() in RETIRED_LABEL_DIMENSIONS:
+            continue
         dimension = LABEL_DIMENSIONS.get(written.strip().lower())
         if dimension is None:
             known = ", ".join(sorted(LABEL_DIMENSIONS))

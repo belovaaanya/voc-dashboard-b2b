@@ -460,9 +460,9 @@ class PlaceholderValuesTest(unittest.TestCase):
 
     TEXT = ("CLIENT_COMMENT", "OSLK_EXPERTISE_NAME", "domain", "problem_type", "problem", "categorygroup_main_name",
             "categorygroup_cross_name", "categoryname_main_name", "oslk_negative_category", "oslk_categorygroup",
-            "app_os_version", "device_os", vs.ROLE_COLUMN, vs.ACTION_COLUMN, *vs.MARKUP_COLUMNS)
+            "app_os_version", "device_os", vs.ROLE_COLUMN, vs.SCREEN_COLUMN, *vs.MARKUP_COLUMNS)
     FIELDS = ("client_comment", "oslk_expertise_name", "domain", "problem_type", "problem", "category_group",
-              "category_cross", "category", "app_version", "device_os", "role", "last_action", "dko_category", *vs.MARKUP_COLUMNS)
+              "category_cross", "category", "app_version", "device_os", "role", "screen", "dko_category", *vs.MARKUP_COLUMNS)
 
     def rating(self, filler):
         names = ("VOC_CCODE", "APPEAL_DATE", "ANSWER_DATE", "CHANNEL_NAME", "CLIENTSEGMENT_CCODE", "OPERATION_NAME",
