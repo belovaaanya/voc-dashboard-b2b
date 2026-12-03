@@ -113,8 +113,8 @@ function tailWithoutWorst(day, base) {
   выше 5 %: порог поправки выше 5 % не бывает, а заниженное p малого дня само не отмечается, но поднимает порог
   дня и отмечает другой разрез
 */
-function pValueOf(day, base, between, drop) {
-  if (drop < CRITICAL_DROP_MIN - EPSILON) return 1;
+function pValueOf(day, base, between, drop, minDrop) {
+  if (drop < minDrop - EPSILON) return 1;
   const p = normalTail(drop / errorOf(day, base, between));
   if (p > CRITICAL_DROP_FDR || day.n > CRITICAL_DROP_EXACT_RATINGS) return p;
   return Math.max(p, tailWithoutWorst(day, base));
@@ -180,8 +180,9 @@ function fingerprint(samples) {
  * Бенджамини — Хохберга с долей 5 % на все ряды, у которых в этот день есть окно не меньше 30 оценок. Порядок по дням нужен
  * потому, что идущая серия снижения не входит в обычный разброс следующих дней (`ordinaryDays`): серия — это уже
  * итоговые, с поправкой, вердикты. Одинаковые ряды считаются один раз и получают общий массив вердиктов.
+ * `minDropOf(среднее окна)` — наименьшее падение в баллах: у календаря 0,1, на «Подборе инцидентов» — доля среднего.
  */
-export function dropVerdictsAcross(seriesList, { window = ANOMALY_WINDOW_DAYS } = {}) {
+export function dropVerdictsAcross(seriesList, { window = ANOMALY_WINDOW_DAYS, minDropOf = () => CRITICAL_DROP_MIN } = {}) {
   const firstOf = new Map();
   const unique = [];
   const sourceOf = seriesList.map((samples) => {
@@ -204,7 +205,8 @@ export function dropVerdictsAcross(seriesList, { window = ANOMALY_WINDOW_DAYS } 
       const drop = base.mean - day.mean;
       const between = betweenDayVariance(ordinaryDays(samples, verdicts[at], first, index), base);
       const tested = base.ratings >= CRITICAL_DROP_MIN_WINDOW_RATINGS;
-      return { day, base, drop, between, windowValues: history.length, p: tested ? pValueOf(day, base, between, drop) : null };
+      const minDrop = minDropOf(base.mean);
+      return { day, base, drop, minDrop, between, windowValues: history.length, p: tested ? pValueOf(day, base, between, drop, minDrop) : null };
     });
     /* Порог дня — не выше порога разреза: один проверенный разрез даёт прежнее правило p ≤ 1 % */
     const corrected = benjaminiHochberg(pending.filter((item) => item && item.p !== null).map(({ p }) => p), CRITICAL_DROP_FDR);
@@ -214,8 +216,8 @@ export function dropVerdictsAcross(seriesList, { window = ANOMALY_WINDOW_DAYS } 
         verdicts[at].push(null);
         return;
       }
-      const { day, base, drop, between, p } = item;
-      const direction = p !== null && threshold >= 0 && p <= threshold && drop >= CRITICAL_DROP_MIN - EPSILON ? BELOW : null;
+      const { day, base, drop, minDrop, between, p } = item;
+      const direction = p !== null && threshold >= 0 && p <= threshold && drop >= minDrop - EPSILON ? BELOW : null;
       const previous = verdicts[at][index - 1];
       verdicts[at].push({
         value: day.mean,

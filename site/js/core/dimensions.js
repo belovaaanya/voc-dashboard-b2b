@@ -67,7 +67,7 @@ export const MOBILE_CHANNEL = 'АБМ';
   «NA» без косой черты прежний импорт оставлял как есть — прячется и он, пока данные не перечитаны
 */
 const NO_SEGMENT = 'Без сегмента';
-const NOT_SEGMENTS = new Set([NO_SEGMENT, 'NA']);
+export const NOT_SEGMENTS = new Set([NO_SEGMENT, 'NA']);
 
 export const DIMENSIONS = [
   {

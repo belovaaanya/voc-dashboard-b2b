@@ -1,0 +1,98 @@
+/* Ползунок числового порога (components/slider.js): дорожка с заливкой до ручки; фокус — общее кольцо каркаса */
+.slider {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.slider__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.slider__label {
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.slider__value {
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
+  white-space: nowrap;
+}
+
+/* Профиль стоит ровно над ходом ручки: её центр не доходит до краёв дорожки на половину ручки */
+.slider__profile {
+  position: relative;
+  height: var(--space-6);
+  margin-inline: var(--space-2);
+}
+
+.slider__mark {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: calc(100% * var(--mark-at, 0));
+  width: calc(var(--space-1) / 2);
+  height: calc(100% * var(--mark-level, 0));
+  border-radius: calc(var(--radius-tag) / 2);
+  background: var(--color-text-tertiary);
+  translate: -50% 0;
+}
+
+.slider__mark--current {
+  background: var(--color-text-strong);
+}
+
+.slider__ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
+}
+
+.slider__input {
+  --slider-track: linear-gradient(to right, var(--color-text-secondary) calc(100% * var(--slider-fill, 0)), var(--color-border-strong) 0);
+
+  width: 100%;
+  height: var(--space-4);
+  margin: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.slider__input::-webkit-slider-runnable-track {
+  height: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--slider-track);
+}
+
+.slider__input::-moz-range-track {
+  height: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--slider-track);
+}
+
+.slider__input::-webkit-slider-thumb {
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-top: calc((var(--space-1) - var(--space-4)) / 2);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-text-strong);
+  appearance: none;
+}
+
+.slider__input::-moz-range-thumb {
+  width: var(--space-4);
+  height: var(--space-4);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-text-strong);
+}

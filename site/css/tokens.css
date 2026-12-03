@@ -699,6 +699,8 @@
   /* J-120: красный сектора частой версии — цвет столбиков урона динамики (мини-график снят в J-128) */
   --mini-bars-fill: color-mix(in srgb, var(--color-negative) calc(var(--chart-damage-opacity) * 100%), transparent);
   --mini-bars-fill-positive: color-mix(in srgb, var(--color-positive) calc(var(--chart-damage-opacity) * 100%), transparent);
+  /* Столбики числа («Подбор инцидентов») — градиент столбиков оценок «Динамики VOC» */
+  --volume-bars-fill: linear-gradient(color-mix(in srgb, var(--color-neutral) calc(var(--chart-volume-opacity) * 100%), transparent), transparent);
   /* J-120: доля сектором — размер строчного значка, остаток круга бледным нейтральным */
   --share-pie-size: 14px;
   --share-pie-track: color-mix(in srgb, var(--color-neutral) var(--tone-tint), transparent);

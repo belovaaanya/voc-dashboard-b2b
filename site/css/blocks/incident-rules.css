@@ -1,0 +1,178 @@
+/* «Подбор инцидентов»: шапка страницы во всю ширину, под ней четыре правила сеткой 2 × 2 */
+.page-view[data-page='incidents'] > .column {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.page-view[data-page='incidents'] > .column > .card--incident-rules {
+  grid-column: 1 / -1;
+}
+
+.incident-rules__caption {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.incident-rule {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.incident-rule__controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--space-10) * 4), 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+.incident-rule__result {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.incident-rule__total {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.incident-rule__count {
+  color: var(--color-text-strong);
+  font: var(--type-value-sm);
+  letter-spacing: var(--tracking-value-sm);
+}
+
+.incident-rule__unit {
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.incident-bars {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.incident-bars--dense {
+  gap: calc(var(--space-1) / 2);
+}
+
+/* Подпись недели шире столбика: колонка не растёт под неё, а подпись выходит вправо */
+.incident-bars__item {
+  display: grid;
+  grid-template-rows: auto calc(var(--space-10) * 2) auto;
+  flex: 1 1 0;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
+}
+
+.incident-bars__item--zero {
+  color: var(--color-text-tertiary);
+}
+
+.incident-bars--dense .incident-bars__item--zero .incident-bars__count {
+  visibility: hidden;
+}
+
+/* Столбик — как у оценок на графике «Динамика VOC» (R-12, R-30): четверть шага, гаснет к оси; нуля не видно */
+.incident-bars__bar {
+  align-self: end;
+  width: 25%;
+  min-width: calc(var(--space-1) / 2);
+  max-width: var(--space-2);
+  height: calc(100% * var(--bar, 0));
+  border-radius: calc(var(--radius-tag) / 2);
+  background: var(--volume-bars-fill);
+}
+
+.incident-bars__name {
+  min-height: 1lh;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+.incident-bars--dense .incident-bars__name {
+  justify-self: start;
+  width: 0;
+}
+
+.incident-rule__incidents[hidden] {
+  display: none;
+}
+
+.incident-rule__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.incident-item {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: var(--hairline) solid var(--color-border);
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.incident-item__head,
+.incident-item__detail,
+.incident-item__list,
+.incident-item__values {
+  margin: 0;
+}
+
+.incident-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
+}
+
+.incident-item__detail,
+.incident-item__caption,
+.incident-item__voc,
+.incident-item__rest {
+  color: var(--color-text-tertiary);
+}
+
+.incident-item__members {
+  display: grid;
+  grid-template-columns: calc(var(--space-8) * 2) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.incident-item__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
+
+.incident-rule__paging {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--hairline) solid var(--color-border);
+}
+
+@media (max-width: 1100px) {
+  .page-view[data-page='incidents'] > .column {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

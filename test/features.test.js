@@ -32,10 +32,10 @@ const navPages = () => {
 };
 const reset = () => { storage.clear(); mode.setDeveloperAllowed(false); };
 
-test('FT-1 у каждой страницы меню — явный статус; сейчас в разработке дайджест, «Эмоции» и «Статистика обзвона»', () => {
+test('FT-1 у каждой страницы меню — явный статус; сейчас в разработке дайджест, «Подбор инцидентов», «Эмоции» и «Статистика обзвона»', () => {
   assert.deepEqual(PAGES.filter((page) => ![PROD, DEV].includes(PAGE_STATUS[page])), []);
   assert.deepEqual(SECTIONS.map(({ id }) => id).filter((id) => !(id in PAGE_STATUS)), []);
-  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['digest']);
+  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['digest', 'incidents']);
   assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions']);
   assert.equal(pageShown('voc', false), true, 'positive control: главная в проде');
   assert.equal(pageShown('digest', false), false);
@@ -59,11 +59,11 @@ test('FT-3 режим разработчика: видно всё, у стран
   reset();
   mode.setDeveloperAllowed(true);
   const { host, pages } = navPages();
-  assert.deepEqual(pages, ['voc', 'analyst', 'roles', 'digest']);
+  assert.deepEqual(pages, ['voc', 'analyst', 'roles', 'digest', 'incidents']);
   const digest = host.querySelectorAll('.side-nav__link').find((node) => node.dataset.page === 'digest');
   assert.ok(digest.classList.contains('side-nav__link--dev'));
   assert.equal(digest.querySelector('.tag').textContent, 'В разработке');
-  assert.equal(host.querySelectorAll('.side-nav__dev').length, 1, 'метка только у непроверенного');
+  assert.equal(host.querySelectorAll('.side-nav__dev').length, 2, 'метка только у непроверенного');
   assert.equal(resolvePage('digest'), 'digest', 'прямая ссылка открывает страницу');
   assert.equal(host.querySelector('[data-action="view-mode"]').textContent, 'Смотреть как продакт');
 });

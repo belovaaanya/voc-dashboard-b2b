@@ -9,6 +9,7 @@ import { normalizeDetailEvent } from './detail-event.js';
 import { normalizeDriver } from './driver-pick.js';
 import { PRESETS } from '../core/period.js';
 import { isIsoDate } from '../core/dates.js';
+import { rulesFromText, rulesToText } from '../core/incident-rules.js';
 import { isStep } from './group-step.js';
 
 const PARAM_CHANNEL = 'channel';
@@ -28,7 +29,7 @@ const PARAM_FOCUS = 'focus';
 export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'problems'];
 
 /* J-151: страницы дашборда — пункты меню; «Главная» в URL не пишется */
-export const PAGES = ['voc', 'analyst', 'roles', 'digest'];
+export const PAGES = ['voc', 'analyst', 'roles', 'digest', 'incidents'];
 export const DEFAULT_PAGE = 'voc';
 /*
   «Для аналитика» — та же главная с теми же фильтрами и срезом, но блоки показывают продвинутые режимы и колонки.
@@ -67,6 +68,7 @@ export function readState(search = window.location.search) {
     if (values.length) filters[dimension.key] = values;
   }
   const local = {};
+  const rules = rulesFromText(params.get('rules'));
   const detailEvent = normalizeDetailEvent({
     channel: params.get('detail-channel'), dimension: params.get('detail-dimension'), key: params.get('detail-key'),
     kind: params.get('detail-kind'), id: params.get('detail-id'),
@@ -99,6 +101,7 @@ export function readState(search = window.location.search) {
     /* J-151: страница и месяц дайджеста; тема «Детализации» ушла вместе с карточкой */
     page: PAGES.includes(params.get('page')) ? params.get('page') : opensTable(search) ? ANALYST_PAGE : DEFAULT_PAGE,
     ...(MONTH.test(params.get('month') ?? '') ? { month: params.get('month') } : {}),
+    ...(rules ? { rules } : {}),
     filters,
     local,
   };
@@ -109,6 +112,8 @@ export function toSearch(state) {
   if (state.page && state.page !== DEFAULT_PAGE && PAGES.includes(state.page)) params.set('page', state.page);
   if (state.channel) params.set(PARAM_CHANNEL, state.channel);
   if (state.month && MONTH.test(state.month)) params.set('month', state.month);
+  const rules = rulesToText(state.rules);
+  if (rules) params.set('rules', rules);
   if (VALID_PRESETS.has(state.preset)) params.set(PARAM_PRESET, state.preset);
   if (state.from) params.set(PARAM_FROM, state.from);
   if (state.to) params.set(PARAM_TO, state.to);

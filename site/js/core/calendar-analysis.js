@@ -137,7 +137,7 @@ export function hasEvaluatedSlice({ rows, reference, period, day = null, dataEnd
 /* Топ зависит только от выгрузки, канала и справочника: смена периода и фильтров его не пересчитывает */
 const topCache = new WeakMap();
 
-function topTriggers(allRows, channel, reference) {
+export function topTriggers(allRows, channel, reference) {
   if (!topCache.has(allRows)) topCache.set(allRows, new Map());
   const byChannel = topCache.get(allRows);
   const cached = byChannel.get(channel ?? null);

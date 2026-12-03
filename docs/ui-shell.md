@@ -341,6 +341,11 @@ VOC», как в макете; календарь и антидрайверы б
 | `roles` | `roles` | [blocks-digest](blocks-digest.md) |
 | `role-N` | `roles` | [blocks-digest](blocks-digest.md) |
 | `roles-other` | `roles` | [blocks-digest](blocks-digest.md) |
+| `incident-rules` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
+| `incident-plan` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
+| `incident-series` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
+| `incident-drop` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
+| `incident-decline` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
 | `emotions` | `full` | [blocks-emotions](blocks-emotions.md) |
 
 ### Объект контекста
@@ -763,6 +768,7 @@ URL — единственный источник состояния, читае
 | `days` | выбранные на графике дни: упорядоченные уникальные даты ISO через запятую; сужают только события (`J-18`) |
 | `step` | шаг графика и антидрайверов: `day`, `week`, `month`, `quarter` (`J-?`); нет или неизвестный — автоматический по периоду `dynamics`; новый период карточки его снимает |
 | `problems-step` | шаг «Топ проблем»: `week` или `month` (`J-?`); нет — автоматический по периоду `problems`; новый период карточки его снимает |
+| `rules` | разрез, шаг и пороги страницы «Подбор инцидентов», только отличия от значений по умолчанию ([blocks-incident-rules](blocks-incident-rules.md#состояние-и-ссылка)) |
 | `detail-*` | событие, выбранное для детализации: канал, разрез, ключ, вид, id, дни; локальный фильтр только таблицы детализации (`J-21`) |
 
 Все параметры читаются при загрузке. Канал, период и каждый поддержанный фильтр
@@ -863,6 +869,7 @@ URL — единственный источник состояния, читае
   ничего не было, снята. Он сужает все расчёты (`J-21`, `J-103`), по умолчанию
   включён, состояние — в URL (`cashback=0`); на странице ролей его нет (`J-168`). На странице дайджеста
   в шапке только канал и «Месяц» вместо периода — без фильтров, кэшбека и базы дельт ([blocks-digest](blocks-digest.md)).
+  На странице «Подбор инцидентов» в шапке только канал ([blocks-incident-rules](blocks-incident-rules.md#данные)).
   После переключения фокус остаётся на нём. Вид: дорожка 36×20, ручка — круг 16 со смещением 2 px
   (токены `--switch-*`) — ниже строки фильтров, вторичный фильтр; с `J-122` был
   52×28 и читался главным действием шапки. С `J-125`
