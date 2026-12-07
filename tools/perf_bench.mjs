@@ -16,6 +16,13 @@ export const SCENARIOS = [
   ['filter', '?channel=АБМ&segment=ММБ'],
   ['focus', '?channel=АБМ&focus=2026-05-21'],
   ['repeat', '?channel=АБМ'],
+  /* Клик по карточке сегмента и его снятие, фильтр продукта — его триггеры; оба канала, срезы до этого не открывались */
+  ['card-abm', '?channel=АБМ&segment=СБ'],
+  ['card-off-abm', '?channel=АБМ'],
+  ['product-abm', '?channel=АБМ&trigger=Отправка платежа,Подтверждение платежа'],
+  ['card-nib', '?channel=НИБ&segment=СБ'],
+  ['card-off-nib', '?channel=НИБ'],
+  ['product-nib', '?channel=НИБ&trigger=Импорт реестра платежей,Отправка платежа'],
 ];
 
 function parseArgs(argv) {
@@ -94,7 +101,7 @@ async function main() {
     return;
   }
   console.log(`медиана ${args.runs} прогонов, мс`);
-  for (const [name, ms] of Object.entries(result)) console.log(`${name.padEnd(14)}${String(ms).padStart(6)}`);
+  for (const [name, ms] of Object.entries(result)) console.log(`${name.padEnd(18)}${String(ms).padStart(6)}`);
 }
 
 main().catch((error) => {

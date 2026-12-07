@@ -113,7 +113,7 @@ test('PERF-7 perf bench SHOULD measure every scenario on the fixture without err
   const result = spawnSync(process.execPath, ['tools/perf_bench.mjs', '--runs', '1', '--json', '--fixture'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   const timings = JSON.parse(result.stdout);
-  const steps = ['channel', 'channel-back', 'period', 'filter', 'focus', 'repeat'];
+  const steps = ['channel', 'channel-back', 'period', 'filter', 'focus', 'repeat', 'card-abm', 'card-off-abm', 'product-abm', 'card-nib', 'card-off-nib', 'product-nib'];
   assert.deepEqual(Object.keys(timings), ['paint', 'load', ...steps.flatMap((step) => [step, `${step}-full`])]);
   for (const step of steps) assert.ok(timings[`${step}-full`] >= timings[step], step);
   for (const [name, ms] of Object.entries(timings)) assert.ok(Number.isFinite(ms) && ms >= 0, name);
