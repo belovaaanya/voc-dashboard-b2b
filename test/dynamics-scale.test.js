@@ -13,7 +13,7 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 globalThis.requestAnimationFrame ??= () => 0;
 globalThis.cancelAnimationFrame ??= () => {};
 const { createBlock } = await import('../site/js/shell/block.js');
-const { renderDynamics } = await import('../site/js/blocks/dynamics.js');
+const { renderDynamics, axisLabel } = await import('../site/js/blocks/dynamics.js');
 
 const reference = { operations: { АБМ: { A: { kp: 'D1' } } } };
 const rows = Array.from({ length: 60 }, (_, day) => rating({ appeal_date: `2026-${day < 31 ? '04' : '05'}-${String((day % 31) + 1).padStart(2, '0')}`, operations: ['A'] }));
@@ -66,4 +66,27 @@ test('J-?: шаг графика и антидрайверов — перекл�
   renderDynamics(autoExpanded, { ...group, step: 'day', stepIsAuto: true, analyst: true });
   assert.equal(pressed(auto), 'Дни', 'развёрнутый переключатель показывает шаг графика');
   assert.doesNotMatch(auto.element.textContent ?? '', /слишком мелкие|слишком крупные/, 'подписи замены шага у графика нет');
+});
+
+test('подпись оси X: у недели, месяца и квартала — «с дд.мм.гг», у дня — просто дата', () => {
+  assert.equal(axisLabel({ from: '2026-09-28', to: '2026-10-04' }), 'с 28.09.26');
+  assert.equal(axisLabel({ from: '2026-10-01', to: '2026-10-31' }), 'с 01.10.26');
+  assert.equal(axisLabel({ from: '2026-10-05', to: '2026-10-05' }), '05.10.26');
+});
+
+test('подписи «с дд.мм.гг» на оси X не слипаются на 1280 и 1600', async () => {
+  const { xLabelIndices } = await import('../site/js/core/chart-geometry.js');
+  const LABEL = 58;
+  for (const width of [1100, 1280, 1600]) {
+    for (const length of [13, 26, 52, 92]) {
+      const indices = xLabelIndices(width, length, LABEL);
+      const spacing = width / (length - 1);
+      const boxes = indices.map((index) => {
+        const x = index * spacing;
+        const left = index === 0 ? x : index === length - 1 ? x - LABEL : x - LABEL / 2;
+        return [left, left + LABEL];
+      });
+      assert.equal(boxes.slice(1).some(([left], at) => left < boxes[at][1]), false, `${width}×${length}`);
+    }
+  }
 });

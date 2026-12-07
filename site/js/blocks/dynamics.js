@@ -49,6 +49,8 @@ const LABEL_GAP = 2;
 const LINE_SAMPLE = 3;
 /* Подпись даты `дд.мм.гг` ролью type-axis; с запасом, чтобы соседние не слипались */
 const DATE_LABEL_WIDTH = 44;
+/* Интервал недели, месяца и квартала подписан «с дд.мм.гг» — и шире на «с » */
+const PERIOD_LABEL_WIDTH = 58;
 /* Справа — шкала числа оценок под столбики: поле по самой длинной подписи, не уже подписи «Оценки» */
 const COUNT_CAPTION = 'Оценки';
 const COUNT_CHAR_WIDTH = 7;
@@ -191,12 +193,15 @@ function appendGrid(svg, domain, plot, xs) {
   svg.append(grid);
 }
 
+export const isPeriodBucket = (bucket) => bucket.from !== bucket.to;
+export const axisLabel = (bucket) => (isPeriodBucket(bucket) ? `с ${formatDate(bucket.from)}` : formatDate(bucket.from));
+
 const edgeAnchor = (index, length) => (index === 0 ? 'start' : index === length - 1 ? 'end' : 'middle');
 
 function appendXAxis(svg, series, points, frame, indices) {
   const labels = svgNode('g', 'chart-axis chart-axis--x', { transform: `translate(${frame.plot.x} 0)` });
   for (const index of indices) {
-    labels.append(svgText('chart-axis-label', formatDate(series[index].from), {
+    labels.append(svgText('chart-axis-label', axisLabel(series[index]), {
       x: points[index].x,
       y: frame.plot.y + frame.plot.height + MARGIN.bottom - 4,
       'text-anchor': edgeAnchor(index, series.length),
@@ -908,7 +913,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
   */
   svg.append(svgNode('desc', null));
   svg.firstChild.textContent = hasPrevious ? 'Динамика VOC, план, предыдущий период и количество оценок' : 'Динамика VOC, план и количество оценок';
-  const dated = xLabelIndices(plot.width, current.length, DATE_LABEL_WIDTH);
+  const dated = xLabelIndices(plot.width, current.length, current.some(isPeriodBucket) ? PERIOD_LABEL_WIDTH : DATE_LABEL_WIDTH);
   appendGrid(svg, domain, plot, dated.map((index) => currentPoints[index].x));
   appendXAxis(svg, current, currentPoints, frame, dated);
   if (bars) appendBarsAxis(svg, bars, frame);
