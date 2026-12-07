@@ -12,7 +12,7 @@ export const DRIFT_WEEKS = 13;
 export const DRIFT_MIN_WEEK_RATINGS = 30;
 /** Сдвиг меньше стольких стандартных ошибок — обычный разброс. */
 export const DRIFT_Z = 2;
-/** Хвост точки — где триггер был столько недель назад. */
+/** След точки — где триггер был последние столько недель. */
 export const DRIFT_TAIL_WEEKS = DRIFT_WEEKS;
 
 export const DOWN = 'down';

@@ -145,8 +145,17 @@ function portrait({ drift, view, nameOf, onPick }) {
     const muted = (item) => Boolean(view.code) && view.code !== item.code;
     for (const item of order) {
       const tone = `tone--${TONES[item.verdict]}`;
-      const trail = [...item.tail, item].filter(({ verdict }) => verdict !== FEW).map((point) => ({ x: sx(point.x), y: sy(point.y) }));
-      if (trail.length > 1 && item.verdict !== FEW) tails.append(svgNode('path', ['trigger-drift__tail', tone, muted(item) && 'is-muted'].filter(Boolean).join(' '), { d: pathThrough(trail) }));
+      /* След — точки по неделям, к прошлому мельче и бледнее; только у сдвига: у ровных он лишь шумит */
+      const shifted = item.verdict === UP || item.verdict === DOWN;
+      const trail = shifted ? item.tail.filter(({ verdict }) => verdict !== FEW) : [];
+      trail.forEach((point, index) => {
+        const age = (index + 1) / (trail.length + 1);
+        const dot = svgNode('circle', ['trigger-drift__trail', tone, muted(item) && 'is-muted'].filter(Boolean).join(' '), {
+          cx: round(sx(point.x)), cy: round(sy(point.y)), r: round(1.5 + 2 * age),
+        });
+        dot.style.setProperty('--age', String(round(age)));
+        tails.append(dot);
+      });
       const x = sx(item.x);
       const y = sy(item.y);
       const r = radius(item.count);
@@ -296,7 +305,7 @@ export function renderTriggerDrift(block, context) {
     element('p', 'trigger-drift__note', [
       `Квартал ${formatDateRange(drift.now.from, drift.now.to)} против ${formatDateRange(drift.before.from, drift.before.to)}.`,
       `Общий сдвиг триггеров канала за квартал — ${signed(drift.common)}, на портрете вычтен.`,
-      `Цветом — сдвиг больше обычного разброса две недели подряд; полый знак — первая неделя. Хвост — где точка была последние ${weeks(DRIFT_WEEKS)}, размер — число оценок.`,
+      `Цветом — сдвиг больше обычного разброса две недели подряд; полый знак — первая неделя. Бледные точки — где сдвинувшийся триггер был последние ${weeks(DRIFT_WEEKS)}, размер — число оценок.`,
       hidden ? `Серым кругом без заливки — ${triggers(hidden)}: меньше ${formatRatings(DRIFT_MIN_WEEK_RATINGS * DRIFT_WEEKS)} в одном из кварталов, сдвиг не считается.` : '',
     ].filter(Boolean).join(' ')),
   );

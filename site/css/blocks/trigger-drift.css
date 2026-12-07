@@ -93,12 +93,9 @@
   pointer-events: none;
 }
 
-.trigger-drift__tail {
-  fill: none;
-  stroke: var(--tone);
-  stroke-width: 1px;
-  stroke-linejoin: round;
-  opacity: var(--drift-tail-opacity);
+.trigger-drift__trail {
+  fill: var(--tone);
+  opacity: calc(var(--drift-tail-opacity) * (0.3 + 0.7 * var(--age, 1)));
   pointer-events: none;
 }
 
@@ -132,7 +129,7 @@
 }
 
 .trigger-drift__mark.is-muted,
-.trigger-drift__tail.is-muted {
+.trigger-drift__trail.is-muted {
   opacity: var(--drift-muted-opacity);
 }
 

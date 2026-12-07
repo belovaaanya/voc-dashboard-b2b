@@ -214,12 +214,12 @@ test('блок: выбор строкой ставит чип, повторны�
 });
 
 /* Сцене нужен размер: без него портрет не рисуется и проверять нечего */
-function drawn(rows) {
+function drawn(rows, options) {
   const saved = globalThis.ResizeObserver;
   let observed = null;
   globalThis.ResizeObserver = class { constructor(redraw) { this.redraw = redraw; } observe(stage) { observed = { stage, redraw: this.redraw }; } disconnect() {} };
   try {
-    const card = rendered(rows);
+    const card = rendered(rows, options);
     globalThis.document.body.append(card);
     Object.assign(observed.stage, { clientWidth: 900, clientHeight: 480 });
     observed.redraw();
@@ -286,4 +286,13 @@ test('блок: клик по точке ставит фокус на портр
 
 test('блок: фильтр по одному триггеру — «Не с чем сравнить»', () => {
   assert.match(readableText(rendered(history(WEEKS, ['Вход'], () => STEADY))), /Не\sс\sчем сравнить/);
+});
+
+test('блок: след — точки по неделям только у сдвинувшегося, к прошлому мельче', () => {
+  const card = drawn(history(WEEKS + 5, ['Вход', 'Платёж', 'Выписка', 'Сбой'], dropping), { to: lastSunday(WEEKS + 5) });
+  const trail = card.querySelectorAll('.trigger-drift__trail');
+  assert.ok(trail.length > 1, `точек следа: ${trail.length}`);
+  assert.ok(trail.every((dot) => dot.classList.contains('tone--negative')), 'у ровных следа нет');
+  const radii = trail.map((dot) => Number(dot.getAttribute('r')));
+  assert.ok(radii.every((r, index) => index === 0 || r >= radii[index - 1]) && radii[0] < radii.at(-1), `к прошлому мельче: ${radii}`);
 });
