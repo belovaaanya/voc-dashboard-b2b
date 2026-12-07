@@ -50,6 +50,19 @@
   rotate: 45deg;
 }
 
+/* Треугольник вверх и вниз — направление сдвига на «Сдвиге триггеров за квартал», читается без цвета */
+.legend-item__up,
+.legend-item__down {
+  width: var(--status-dot-size-sm);
+  height: var(--status-dot-size-sm);
+  background: var(--tone);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.legend-item__down {
+  rotate: 180deg;
+}
+
 .legend-item__line,
 .legend-item__zones,
 .legend-item__dash {
