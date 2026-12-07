@@ -5,6 +5,7 @@ import { createLabels, normalizeLabel } from './labels.js';
 import { MARKS, voc } from './metrics.js';
 import { ABOVE_PLAN, BELOW_PLAN, planStatus } from './plan.js';
 import { roundImpact, roundShare, roundVoc } from './round.js';
+import { MINIMUM_RATINGS } from './sufficiency.js';
 import { buildTimeSeries } from './timeseries.js';
 
 export const HIGHLIGHT_NONE = 'none';
@@ -253,6 +254,12 @@ export function buildCategoryHeatmap(ratings, period, scale, keys, reference = n
   }));
 
   return { columns, rows, byCategory: true };
+}
+
+/** ПД-212: строка элемента, у которой за весь период оценок меньше порога `D-25`; у `ДКО` жалобы, а не оценки — не помечается. */
+export function fewRatingsRow(heatmap, row) {
+  if (heatmap.byCategory) return false;
+  return row.cells.reduce((sum, cell) => sum + cell.mentions, 0) < MINIMUM_RATINGS;
 }
 
 /** Пустая ячейка: у элемента — без оценок с ним, у `ДКО` — интервал без жалоб с категорией. */

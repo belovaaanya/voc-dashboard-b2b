@@ -5,8 +5,8 @@
 
 import { voc } from './metrics.js';
 
-/** Порог задан заказчиком (`R-10`): меньше `420` оценок за выбранный период. */
-export const MINIMUM_RATINGS = 420;
+/** Порог `D-25`: заказчик задал `420` (`R-10`), автор уточнила до `400` оценок за выбранный период. */
+export const MINIMUM_RATINGS = 400;
 
 export function sampleSufficiency(ratings, minimumRatings = MINIMUM_RATINGS) {
   const n = ratings.length;

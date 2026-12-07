@@ -69,7 +69,7 @@ test('AC-15 the impact methodology SHOULD live in impact.js only', () => {
 
 test('AC-20 sufficiency SHOULD keep its threshold in one constant', () => {
   const source = sourceOf('sufficiency.js');
-  assert.match(source, /export const MINIMUM_RATINGS = 420;/);
+  assert.match(source, /export const MINIMUM_RATINGS = 400;/);
 });
 
 test('calc modules SHOULD depend only on each other', () => {
