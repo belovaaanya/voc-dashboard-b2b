@@ -1,19 +1,21 @@
 /* Выбор периода: одна сборка для шапки дашборда и local period блока — preset, свой диапазон, сброс к общему */
 
-import { PERIOD_ROWS, periodForPreset, presetHasData, presetLabel, presetName, validateCustomPeriod } from '../state/controls.js';
+import { PERIOD_ROWS, periodForPreset, presetHasData, presetLabel, clampToData, outOfDataHint, presetName, validateCustomPeriod } from '../state/controls.js';
 import { element } from '../ui/dom.js';
 import { formatDateRange } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { bindPopover, popoverPanel } from '../ui/popover.js';
 
-function dateField(name, labelText, value) {
+function dateField(name, labelText, value, manifestPeriod, preset) {
   const label = element('label', 'control-popover__field');
   label.append(element('span', 'control-popover__field-label', labelText));
   const input = element('input', 'control-popover__date');
   input.type = 'date';
   input.name = name;
   input.required = true;
-  input.value = value;
+  input.value = preset ? clampToData(value, manifestPeriod) : value;
+  if (manifestPeriod?.from) input.min = manifestPeriod.from;
+  if (manifestPeriod?.to) input.max = manifestPeriod.to;
   label.append(input);
   return { label, input };
 }
@@ -72,17 +74,21 @@ function presetButtons(period, manifestPeriod, choose) {
 }
 
 /* Свой диапазон: даты, ошибка проверки и «Применить»; «Как у дашборда» — только у local period */
-function customRangeForm(period, { choose, onReset, close }) {
+function customRangeForm(period, manifestPeriod, { choose, onReset, close }) {
   const form = element('form', 'control-popover__custom');
   form.append(element('h3', 'control-popover__subtitle', 'Свой диапазон'));
   const fields = element('div', 'control-popover__fields');
-  const from = dateField('from', 'Начало', period.from);
-  const to = dateField('to', 'Конец', period.to);
+  const from = dateField('from', 'Начало', period.from, manifestPeriod, period.preset !== 'custom');
+  const to = dateField('to', 'Конец', period.to, manifestPeriod, period.preset !== 'custom');
   fields.append(from.label, to.label);
   form.append(fields);
   const error = element('p', 'control-popover__error');
   error.setAttribute('role', 'alert');
-  error.hidden = true;
+  const showError = (text) => {
+    error.textContent = text ?? '';
+    error.hidden = !text;
+  };
+  if (period.preset === 'custom') showError(outOfDataHint(period.from, period.to, manifestPeriod, period.preset !== 'custom'));
   form.append(error);
   const actions = element('div', 'control-popover__actions');
   if (onReset) {
@@ -98,19 +104,17 @@ function customRangeForm(period, { choose, onReset, close }) {
   apply.type = 'submit';
   actions.append(apply);
   form.append(actions);
+  form.noValidate = true;
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const result = validateCustomPeriod(from.input.value, to.input.value);
-    error.textContent = result.error ?? '';
-    error.hidden = !result.error;
+    const result = validateCustomPeriod(from.input.value, to.input.value, manifestPeriod);
+    showError(result.error);
     if (result.period) choose(result.period);
   });
   for (const input of [from.input, to.input]) {
-    input.addEventListener('input', () => {
-      error.hidden = true;
-    });
+    input.addEventListener('input', () => showError(null));
   }
-  return { form, from: from.input, to: to.input };
+  return { form, from: from.input, to: to.input, showError };
 }
 
 export function periodPicker({ id, period, manifestPeriod, onChange, onReset = null, scope = null, itemClass, triggerClass, iconClass, align = 'start', onPreviewReady }) {
@@ -124,12 +128,13 @@ export function periodPicker({ id, period, manifestPeriod, onChange, onReset = n
     onChange(next);
   };
   const { presets, buttons } = presetButtons(period, manifestPeriod, choose);
-  const custom = customRangeForm(period, { choose, onReset, close: () => close() });
+  const custom = customRangeForm(period, manifestPeriod, { choose, onReset, close: () => close() });
   /* Preview таймлайна меняет представление и draft календаря, не URL и расчёт. */
   onPreviewReady?.((next) => {
     show(next);
     custom.from.value = next.from;
     custom.to.value = next.to;
+    custom.showError(next.preset === 'custom' ? outOfDataHint(next.from, next.to, manifestPeriod) : null);
     for (const button of buttons) button.setAttribute('aria-pressed', String(next.preset === button.dataset.preset));
   });
   panel.append(presets, custom.form);

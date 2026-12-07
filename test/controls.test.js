@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 
 import {
   PERIOD_ROWS,
+  clampToData,
+  outOfDataHint,
   periodFromState,
   presetHasData,
   periodForPreset,
@@ -149,4 +151,28 @@ test('Фильтр «Сегменты» без «Без сегмента» и «
   assert.deepEqual(servableFilters({ segment: ['Без сегмента', 'ММБ'] }, availableDimensions(rows, null)), { segment: ['ММБ'] });
   const cut = DIMENSIONS.find(({ key }) => key === 'segment');
   assert.deepEqual(cut.values({ segment: 'Без сегмента' }), ['Без сегмента'], 'срезы и расчёты видят оценку без сегмента как раньше');
+});
+
+test('свой диапазон SHOULD отклоняться с подсказкой, если дата вне выгрузки, и пропускать границы выгрузки', () => {
+  const data = { from: '2026-04-01', to: '2026-10-31' };
+  const hint = 'Данные есть только за 01.04.26–31.10.26. Выберите даты в этом диапазоне';
+
+  assert.equal(validateCustomPeriod('2026-05-10', '2026-05-20', data).error, null, 'внутри выгрузки');
+  assert.equal(validateCustomPeriod('2026-04-01', '2026-10-31', data).error, null, 'границы выгрузки включены');
+  assert.deepEqual(validateCustomPeriod('2026-11-01', '2026-11-05', data), { period: null, error: hint }, 'после выгрузки');
+  assert.equal(validateCustomPeriod('2026-10-01', '2026-11-01', data).error, hint, 'конец на день позже последней даты');
+  assert.equal(validateCustomPeriod('2026-03-31', '2026-04-10', data).error, hint, 'начало на день раньше первой даты');
+  assert.notEqual(validateCustomPeriod('2026-05-10', '2026-05-20').period, null, 'без границ выгрузки проверка не применяется');
+});
+
+test('outOfDataHint SHOULD работать без нижней границы выгрузки', () => {
+  assert.equal(outOfDataHint('2026-05-01', '2026-05-02', { to: '2026-10-31' }), null);
+  assert.match(outOfDataHint('2026-11-01', '2026-11-02', { to: '2026-10-31' }), /только по 31\.10\.26/);
+});
+
+test('clampToData SHOULD прижимать дату шортката к границам выгрузки и не трогать внутренние', () => {
+  const data = { from: '2026-04-01', to: '2026-05-31' };
+  assert.equal(clampToData('2026-03-15', data), '2026-04-01');
+  assert.equal(clampToData('2026-06-02', data), '2026-05-31');
+  assert.equal(clampToData('2026-05-10', data), '2026-05-10');
 });
