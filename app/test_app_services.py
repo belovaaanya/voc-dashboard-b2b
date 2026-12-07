@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 import zipfile
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -578,6 +579,32 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(failure.exception.code, 422)
         self.assertEqual(json.loads(failure.exception.read())["errors"][0]["code"], "replace-unknown")
         self.assertEqual(sorted(path.name for path in (self.dir / "sheets").glob("*.csv")), [], "отказ не оставляет файлов")
+
+    def test_build_crash_is_not_a_bad_request(self):
+        """`ValueError` сборки — подсказка окну (422), а не 400: окно показывало на него «не удалось связаться»."""
+        import voc_desktop
+        from importer import SheetStore
+        from urllib.parse import quote
+        body = b"x;y\n1;2\n"
+        request = Request(self.base + "/api/data/import", data=body, method="POST", headers={
+            "Content-Type": "application/octet-stream",
+            "X-Import-Files": quote(json.dumps([{"name": "НИБ.csv", "size": len(body)}])),
+        })
+        def crash(store, staged):
+            store.discard(staged)
+            raise KeyError("ccode")
+
+        with mock.patch.object(SheetStore, "import_sheets", crash), \
+                mock.patch("sys.stderr", new_callable=io.StringIO) as log:
+            with self.assertRaises(HTTPError) as failure:
+                urlopen(request, timeout=10)
+        self.assertEqual(failure.exception.code, 422)
+        self.assertEqual(json.loads(failure.exception.read())["errors"], [{"code": "build-crashed", "hint": voc_desktop.BUILD_CRASHED}])
+        self.assertEqual(log.getvalue(), "Сборка данных упала: KeyError\n", "в лог — только тип, без текста исключения")
+        self.assertEqual(sorted(path.name for path in (self.dir / "sheets").glob("*.csv")), [], "отказ не оставляет файлов")
+        with mock.patch.object(SheetStore, "remove_sheet", side_effect=IndexError("row")), mock.patch("sys.stderr", new_callable=io.StringIO):
+            self.assertEqual(self.call("/api/data/remove", {"name": "НИБ"}), (422, {"errors": [{"code": "build-crashed", "hint": voc_desktop.BUILD_CRASHED}]}))
+        self.assertEqual(self.call("/api/data/remove", {"title": "НИБ"})[0], 400, "неверное тело запроса — по-прежнему 400")
 
     def test_foreign_origin_refused(self):
         self.assertEqual(self.call("/api/feedback", {"comment": "x"}, {"Origin": "https://evil.test"})[0], 403)

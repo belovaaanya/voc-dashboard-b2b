@@ -13,7 +13,7 @@ import { element } from '../ui/dom.js';
 import { noticeBar } from '../components/notice-bar.js';
 import { formatBuildTime } from '../core/format.js';
 import { bindPopover, popoverPanel } from '../ui/popover.js';
-import { appState, isLocalHost, postJson, request } from '../io/desktop.js';
+import { AppRefused, appState, isLocalHost, postJson, request } from '../io/desktop.js';
 
 export { isLocalHost };
 
@@ -136,6 +136,12 @@ function renderStatus(status, { text, items = [], more = null, action = null }) 
     status.append(list);
   }
   if (action) status.append(action);
+}
+
+/* Ответ мог не прийти и после того, как приложение всё приняло: причину не угадываем, просим сверить список листов */
+export function requestFailure(error) {
+  if (error instanceof AppRefused) return 'Приложение не приняло запрос. Повторите; если не поможет, напишите через «Оставить обратную связь».';
+  return 'Приложение не ответило. Закройте окно и откройте снова: если список листов не изменился, повторите. Не поможет — перезапустите приложение.';
 }
 
 /* Итог успешной сборки для окна; null — сообщать нечего, страница открывается сразу */
@@ -283,10 +289,19 @@ function sheetImporter({ panel, list, status, disk, wiki }) {
     busy(true);
     renderStatus(status, { text });
     try {
-      settle(await send(), done);
-    } catch {
-      showSheets(session.sheets);
-      renderStatus(status, { text: 'Не удалось связаться с приложением. Перезапустите его и повторите.' });
+      let failure = null;
+      const result = await Promise.resolve().then(send).catch((error) => { failure = error; });
+      if (failure) {
+        showSheets(session.sheets);
+        renderStatus(status, { text: requestFailure(failure) });
+        return;
+      }
+      /* Ошибка разбора ответа — не обрыв связи: свой текст, иначе окно осталось бы на «Собираем…» */
+      try {
+        settle(result, done);
+      } catch {
+        renderStatus(status, { text: 'Окно не смогло показать итог. Закройте его и откройте снова.' });
+      }
     } finally {
       busy(false);
     }

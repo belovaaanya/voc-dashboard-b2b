@@ -12,12 +12,20 @@ export function isLocalHost(hostname) {
   return LOCAL_HOSTS.has(hostname);
 }
 
-/* Ответ 422 — отказ с подсказками для окна; остальные ошибки — нет связи с приложением */
+/* Приложение ответило, но не 200 и не отказом с подсказками: окну важно отличить это от запроса, который не дошёл */
+export class AppRefused extends Error {
+  constructor(url, status) {
+    super(`${url}: HTTP ${status}`);
+    this.status = status;
+  }
+}
+
+/* Ответ 422 — отказ с подсказками для окна; другой ответ — `AppRefused`; запрос не дошёл — ошибка fetch */
 export async function request(url, options) {
   const response = await fetch(url, { cache: 'no-store', ...options });
   const body = await response.json().catch(() => ({}));
   if (response.status === 422 && Array.isArray(body.errors)) return { failed: true, errors: body.errors };
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  if (!response.ok) throw new AppRefused(url, response.status);
   return body;
 }
 

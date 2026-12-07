@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { dataImportControl, importHeader, importOutcome, isLocalHost } from '../site/js/shell/data-import.js';
+import { dataImportControl, importHeader, importOutcome, isLocalHost, requestFailure } from '../site/js/shell/data-import.js';
+import { AppRefused, request } from '../site/js/io/desktop.js';
 
 test('загрузка CSV: кнопка только у локального сервера, на Pages шапка прежняя', () => {
   assert.equal(isLocalHost('127.0.0.1'), true);
@@ -38,4 +39,25 @@ test('итог загрузки: справочник без оценок сох
   assert.equal(waiting.more, null);
   const partly = importOutcome({ waiting_for_ratings: true, rejected: [{ hint: 'x' }] }, 'Готово.');
   assert.deepEqual(partly.more.items, [{ hint: 'x' }]);
+});
+
+test('сбой запроса: ответ приложения с ошибкой и молчание приложения — разные тексты', async () => {
+  const fetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response('{"error":"bad-request"}', { status: 400 });
+    const refused = await request('api/data/import').catch((error) => error);
+    assert.ok(refused instanceof AppRefused);
+    assert.equal(refused.status, 400);
+    assert.match(requestFailure(refused), /^Приложение не приняло запрос/);
+
+    globalThis.fetch = async () => { throw new TypeError('Load failed'); };
+    const lost = await request('api/data/import').catch((error) => error);
+    assert.equal(lost instanceof AppRefused, false);
+    assert.match(requestFailure(lost), /^Приложение не ответило\. .*список листов/);
+
+    globalThis.fetch = async () => new Response('{"errors":[{"code":"build-crashed","hint":"x"}]}', { status: 422 });
+    assert.deepEqual(await request('api/data/import'), { failed: true, errors: [{ code: 'build-crashed', hint: 'x' }] });
+  } finally {
+    globalThis.fetch = fetch;
+  }
 });

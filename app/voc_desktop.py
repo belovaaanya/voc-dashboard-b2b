@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -30,7 +31,7 @@ import llm_gateway  # noqa: E402
 from confluence import NO_LINK, Confluence  # noqa: E402
 from feedback import Feedback  # noqa: E402
 from importer import ImportFailed, SheetStore  # noqa: E402
-from import_messages import REPLACE_ONE  # noqa: E402
+from import_messages import BUILD_CRASHED, REPLACE_ONE  # noqa: E402
 from local_server import QuietHandler  # noqa: E402
 from updater import CHECK_EVERY_S, UpdateError, Updater, clean_previous, installed_path, launch  # noqa: E402
 
@@ -168,6 +169,22 @@ class WebSession:
             window.destroy()
 
 
+class BuildCrashed(Exception):
+    """Сбой сборки уже принятого запроса: его `ValueError` не должен выглядеть для окна как неверный запрос (400)."""
+
+
+@contextlib.contextmanager
+def building():
+    try:
+        yield
+    except (ImportFailed, OSError):
+        raise
+    except Exception as error:
+        # Только тип: в тексте исключения могут быть значения ячеек
+        print(f"Сборка данных упала: {type(error).__name__}", file=sys.stderr)
+        raise BuildCrashed from error
+
+
 class DesktopHandler(QuietHandler):
     store: SheetStore
     confluence: Confluence
@@ -225,6 +242,9 @@ class DesktopHandler(QuietHandler):
         except ImportFailed as failure:
             self._json(422, {"errors": failure.errors})
             return
+        except BuildCrashed:
+            self._json(422, {"errors": [{"code": "build-crashed", "hint": BUILD_CRASHED}]})
+            return
         except (ValueError, KeyError, TypeError):
             self._json(400, {"error": "bad-request"})
             return
@@ -256,7 +276,8 @@ class DesktopHandler(QuietHandler):
         except BaseException:
             self.store.discard(staged)
             raise
-        return self.store.replace_sheet(replace, staged) if replace else self.store.import_sheets(staged)
+        with building():
+            return self.store.replace_sheet(replace, staged) if replace else self.store.import_sheets(staged)
 
     def _chunks(self, size):
         while size > 0:
@@ -279,11 +300,13 @@ class DesktopHandler(QuietHandler):
         name = self._body(length)["name"]
         if not isinstance(name, str):
             raise TypeError("name")
-        return self.store.remove_sheet(name)
+        with building():
+            return self.store.remove_sheet(name)
 
     def _pins(self, length):
         self._body(length)
-        return self.store.ensure_pins()
+        with building():
+            return self.store.ensure_pins()
 
     def _confluence_state(self):
         return {**self.confluence.describe(), **self.store.describe()}
