@@ -29,6 +29,7 @@ import { renderPlanDays } from './blocks/plan-days.js';
 import { renderEmotions } from './blocks/emotions.js';
 import { incidentRule, renderIncidentRules } from './blocks/incident-rules.js';
 import { renderRatingPath } from './blocks/rating-path.js';
+import { renderTriggerDrift } from './blocks/trigger-drift.js';
 import { channelsOf, metricSegments } from './core/dimensions.js';
 import { renderEmptyHeader, renderHeader } from './shell/header.js';
 import { SECTIONS, renderSideNav, statusTag } from './shell/side-nav.js';
@@ -102,6 +103,8 @@ const BLOCKS = [
   { id: 'incident-drop', title: 'Снижение к своему уровню', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(DROP_RULE), page: 'incidents' },
   { id: 'incident-decline', title: 'Затяжное снижение', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(DECLINE_RULE), page: 'incidents' },
   { id: 'rating-path', title: 'Путь до оценки', host: 'full', modifier: 'card--rating-path', render: renderRatingPath, page: ANALYST_PAGE },
+  /* Сдвиг триггеров за квартал: история канала до конца периода с фильтрами шапки */
+  { id: 'trigger-drift', title: 'Сдвиг триггеров за квартал', host: 'full', modifier: 'card--trigger-drift', render: renderTriggerDrift, page: ANALYST_PAGE, heavy: true },
 ];
 /*
   J-?: видимый заголовок главной — «Для продакта», в паре с «Для аналитика»: «Главная» на главной ничего не различала.

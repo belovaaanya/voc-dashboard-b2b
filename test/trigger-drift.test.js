@@ -1,0 +1,298 @@
+/* «Сдвиг триггеров за квартал»: отрыв от канала и сдвиг за квартал — docs/blocks-trigger-drift.md */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installFakeDocument, readableText } from './fake-dom.js';
+import { rating } from './helpers/ratings.js';
+
+installFakeDocument();
+globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
+globalThis.requestAnimationFrame ??= () => 1;
+const { EMPTY, createBlock } = await import('../site/js/shell/block.js');
+const { renderTriggerDrift } = await import('../site/js/blocks/trigger-drift.js');
+const { DOWN, DRIFT_HISTORY_WEEKS, DRIFT_WEEKS, FEW, FLAT, GROUPS, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, UP, driftExtent, driftGroups, triggerDrift } = await import('../site/js/core/trigger-drift.js');
+const { shiftDay } = await import('../site/js/core/dates.js');
+
+const FIRST_MONDAY = '2026-01-05';
+const mondayOf = (week) => shiftDay(FIRST_MONDAY, 7 * week);
+const lastSunday = (weeks) => shiftDay(FIRST_MONDAY, 7 * weeks - 1);
+/* 40 оценок в неделю: «ровно» — 20 пятёрок и 20 четвёрок (4,5), «плохо» — 20 / 10 / 10 единиц (3,75) */
+const STEADY = [...Array(20).fill(5), ...Array(20).fill(4)];
+const POOR = [...Array(20).fill(5), ...Array(10).fill(4), ...Array(10).fill(1)];
+const week = (index, trigger, marks) => marks.map((mark) => rating({ appeal_date: mondayOf(index), mark, operations: [trigger] }));
+/* weeks недель; markOf(trigger, неделя) — оценки триггера в неделю */
+function history(weeks, triggers, markOf) {
+  return Array.from({ length: weeks }, (_, index) => triggers.flatMap((trigger) => week(index, trigger, markOf(trigger, index)))).flat();
+}
+const WEEKS = DRIFT_HISTORY_WEEKS;
+const TO = lastSunday(WEEKS);
+/* «Сбой» хуже с недели, после которой у последней и предпоследней недели прошлое окно ровное, а текущее — уже нет */
+const DROP_FROM = WEEKS - DRIFT_WEEKS - 1;
+const dropping = (trigger, index) => (trigger === 'Сбой' && index >= DROP_FROM ? POOR : STEADY);
+
+test('ядро: отрыв — от остального канала без самого триггера, сдвиг — к прошлому кварталу', () => {
+  const drift = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Сбой'], dropping), { to: TO });
+  assert.equal(drift.status, 'ready');
+  const fault = drift.items.find(({ code }) => code === 'Сбой');
+  assert.ok(Math.abs(fault.x - (3.75 - 4.5)) < 1e-9, 'с самим триггером в базе отрыв был бы меньше');
+  assert.ok(fault.y < 0 && fault.verdict === DOWN);
+  assert.equal(fault.confirmed, true, 'вниз и на прошлой неделе');
+  assert.equal(fault.group, LOW_DOWN);
+  for (const code of ['Вход', 'Платёж']) {
+    const item = drift.items.find((entry) => entry.code === code);
+    assert.equal(item.verdict, FLAT);
+    assert.equal(item.group, null);
+  }
+  assert.deepEqual(drift.now, { from: mondayOf(WEEKS - DRIFT_WEEKS), to: TO });
+});
+
+test('ядро: общий сдвиг канала вычтен — провал у всех сразу ничего не отмечает', () => {
+  const everyone = (trigger, index) => (index >= DROP_FROM ? POOR : STEADY);
+  const drift = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Сбой'], everyone), { to: TO });
+  /* Неделя начала провала — ещё в прошлом квартале: он хуже ровного на 0,75 / 13 */
+  assert.ok(Math.abs(drift.common - (3.75 - 4.5) * (DRIFT_WEEKS - 1) / DRIFT_WEEKS) < 1e-9, 'медиана изменений — общий сдвиг');
+  assert.deepEqual(drift.items.map(({ verdict }) => verdict), [FLAT, FLAT, FLAT]);
+});
+
+test('ядро: сдвиг одну неделю не подтверждён, рост выше канала — своя группа', () => {
+  const lastWeekOnly = (trigger, index) => (trigger === 'Сбой' && index === WEEKS - 1 ? Array(40).fill(1) : STEADY);
+  const fault = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Сбой'], lastWeekOnly), { to: TO }).items.find(({ code }) => code === 'Сбой');
+  assert.equal(fault.verdict, DOWN);
+  assert.equal(fault.confirmed, false);
+  assert.equal(fault.group, null);
+  const rising = (trigger, index) => (trigger === 'Сбой' && index < DROP_FROM ? POOR : trigger === 'Вход' && index >= DROP_FROM ? Array(40).fill(5) : STEADY);
+  /* Двигается меньшинство — медиана остаётся у ровных */
+  const groups = driftGroups(triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Выписка', 'Кредит', 'Сбой'], rising), { to: TO }).items);
+  assert.deepEqual(groups.map(({ group }) => group).sort(), [HIGH_UP, 'low-up'].sort());
+});
+
+test('ядро: короткая история и мало оценок — свои состояния, а не пустой портрет', () => {
+  assert.deepEqual(triggerDrift(history(WEEKS - 1, ['Вход'], () => STEADY), { to: lastSunday(WEEKS - 1) }), { status: 'short', weeks: WEEKS - 1, needed: WEEKS });
+  const thin = triggerDrift(history(WEEKS, ['Вход', 'Платёж'], () => [5, 4, 5]), { to: TO });
+  assert.equal(thin.status, 'few');
+  const mixed = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Редкий'], (trigger) => (trigger === 'Редкий' ? [5] : STEADY)), { to: TO });
+  assert.equal(mixed.items.find(({ code }) => code === 'Редкий').verdict, FEW);
+});
+
+test('ядро: оценка с повтором триггера считается один раз; оценки позже конца периода не участвуют', () => {
+  const rows = history(WEEKS, ['Вход', 'Сбой'], dropping);
+  const doubled = rows.map((row) => ({ ...row, operations: [...row.operations, ...row.operations] }));
+  const later = rating({ appeal_date: shiftDay(TO, 3), mark: 1, operations: ['Вход'] });
+  const base = triggerDrift(rows, { to: TO });
+  const same = triggerDrift([...doubled, later], { to: TO });
+  assert.deepEqual(same.items.map(({ code, voc, count }) => [code, voc, count]), base.items.map(({ code, voc, count }) => [code, voc, count]));
+});
+
+test('ядро: хвост — прошлые недели до текущей, шкала — на всю историю', () => {
+  const drift = triggerDrift(history(WEEKS + 5, ['Вход', 'Платёж', 'Сбой'], dropping), { to: lastSunday(WEEKS + 5) });
+  const fault = drift.items.find(({ code }) => code === 'Сбой');
+  assert.ok(fault.tail.length > 0 && fault.tail.every(({ week: index }) => index < WEEKS + 4));
+  assert.equal(drift.historyOf('Сбой').at(-1).week, WEEKS + 4);
+  const extent = driftExtent(drift);
+  assert.ok(extent.x >= Math.abs(fault.x) && extent.y >= Math.max(...drift.historyOf('Сбой').map(({ y }) => Math.abs(y))));
+});
+
+test('ядро: отметка не зависит от порядка триггеров (медиана, а не первый)', () => {
+  const rows = history(WEEKS, ['Сбой', 'Вход', 'Платёж'], dropping);
+  const verdicts = (list) => Object.fromEntries(triggerDrift(list, { to: TO }).items.map(({ code, verdict }) => [code, verdict]));
+  assert.deepEqual(verdicts(rows), verdicts([...rows].reverse()));
+  assert.equal(verdicts(rows)['Сбой'], DOWN);
+  assert.notEqual(verdicts(rows)['Вход'], UP, 'падение одного триггера не делает остальных «растущими»');
+});
+
+/* k четвёрок из 40 в неделю становятся тройками: сдвиг ≈ 0,65·k ошибок — k = 3 ещё разброс, k = 5 уже сдвиг */
+const softened = (k) => [...Array(20).fill(5), ...Array(20 - k).fill(4), ...Array(k).fill(3)];
+const softDrop = (k) => (trigger, index) => (trigger === 'Сбой' && index >= DROP_FROM ? softened(k) : STEADY);
+
+test('ядро: порог — две стандартные ошибки разности кварталов', () => {
+  const verdict = (k) => triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Выписка', 'Сбой'], softDrop(k)), { to: TO }).items.find(({ code }) => code === 'Сбой');
+  const below = verdict(3);
+  assert.equal(below.verdict, FLAT, `${below.y / below.se} ошибок — ещё разброс`);
+  assert.ok(Math.abs(below.y / below.se) > 1.9, 'у самого порога: при меньшей ошибке или пороге 1 уже был бы сдвиг');
+  const above = verdict(5);
+  assert.equal(above.verdict, DOWN, `${above.y / above.se} ошибок — сдвиг`);
+  assert.ok(Math.abs(above.y / above.se) < 3.5, 'при пороге 4 сдвига бы не было');
+});
+
+test('ядро: ровный триггер без разброса — «без сдвига», а не рост', () => {
+  const fives = (trigger) => (trigger === 'Пятёрки' ? Array(40).fill(5) : STEADY);
+  const item = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Пятёрки'], fives), { to: TO }).items.find(({ code }) => code === 'Пятёрки');
+  assert.equal(item.se, 0);
+  assert.equal(item.verdict, FLAT);
+  assert.equal(item.group, null);
+});
+
+test('ядро: подтверждение — тот же знак на прошлой неделе, а не любой сдвиг', () => {
+  /* Провал на предпоследней неделе, на последней — много пятёрок: сдвиг вниз сменился сдвигом вверх */
+  const flip = (trigger, index) => (trigger !== 'Сбой' ? STEADY : index === WEEKS - 2 ? Array(40).fill(1) : index === WEEKS - 1 ? Array(800).fill(5) : STEADY);
+  const drift = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Выписка', 'Сбой'], flip), { to: TO });
+  assert.equal(drift.historyOf('Сбой').at(-2).verdict, DOWN);
+  const fault = drift.items.find(({ code }) => code === 'Сбой');
+  assert.equal(fault.verdict, UP);
+  assert.equal(fault.confirmed, false);
+});
+
+test('ядро: новый триггер без прошлого квартала — «мало оценок», а не пропадает; без остального канала — свой статус', () => {
+  const fresh = (trigger, index) => (trigger === 'Новый' ? (index >= WEEKS - 3 ? STEADY : []) : STEADY);
+  const item = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Новый'], fresh), { to: TO }).items.find(({ code }) => code === 'Новый');
+  assert.equal(item?.verdict, FEW);
+  assert.equal(triggerDrift(history(WEEKS, ['Вход'], () => STEADY), { to: TO }).status, 'alone', 'фильтр по одному триггеру');
+});
+
+test('ядро: «мало оценок» — по каждому кварталу, а не по одному текущему', () => {
+  const faded = (trigger, index) => (trigger === 'Редкий' ? (index < DROP_FROM ? [5] : STEADY) : STEADY);
+  assert.equal(triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Редкий'], faded), { to: TO }).items.find(({ code }) => code === 'Редкий').verdict, FEW);
+});
+
+test('ядро: «мало оценок» в медиану и шкалу не входят', () => {
+  /* У редкого изменение +4: в медиане трёх оно сдвинуло бы общий сдвиг к нулю */
+  const rare = (trigger, index) => (trigger === 'Редкий' ? (index >= DROP_FROM ? [5, 5] : [1, 1]) : trigger === 'Платёж' && index >= DROP_FROM ? POOR : STEADY);
+  const drift = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Редкий'], rare), { to: TO });
+  const change = (code) => drift.items.find((item) => item.code === code).change;
+  assert.ok(Math.abs(drift.common - (change('Вход') + change('Платёж')) / 2) < 1e-9);
+  assert.ok(driftExtent(drift).x < 1, 'выброс редкого триггера не растягивает шкалу');
+});
+
+test('ядро: группы — в порядке внимания, внутри — от сильного сдвига', () => {
+  const item = (code, group, y) => ({ code, group, y });
+  const groups = driftGroups([item('a', HIGH_UP, 0.1), item('b', LOW_DOWN, -0.1), item('c', LOW_DOWN, -0.3), item('d', HIGH_DOWN, -0.2), item('e', LOW_UP, 0.2), item('f', null, -0.9)]);
+  assert.deepEqual(GROUPS, [LOW_DOWN, HIGH_DOWN, LOW_UP, HIGH_UP]);
+  assert.deepEqual(groups.map(({ group, items }) => [group, items.map(({ code }) => code)]), [[LOW_DOWN, ['c', 'b']], [HIGH_DOWN, ['d']], [LOW_UP, ['e']], [HIGH_UP, ['a']]]);
+});
+
+const FILTERS = { segment: [], operation: [], os: [] };
+function blockContext(rows, { to = TO, filters = FILTERS } = {}) {
+  return {
+    slice: rows.filter((row) => row.appeal_date <= to),
+    rows,
+    label: (dimension, code) => `${code}*`,
+    period: { from: shiftDay(to, -30), to },
+    state: { filters },
+    select: ({ from, to: end }) => ({ rows: rows.filter((row) => row.appeal_date >= from && row.appeal_date <= end) }),
+  };
+}
+const READY = history(WEEKS, ['Вход', 'Платёж', 'Выписка', 'Сбой'], dropping);
+function rendered(rows, options) {
+  const block = createBlock({ id: 'trigger-drift', title: 'Сдвиг триггеров за квартал' });
+  renderTriggerDrift(block, blockContext(rows, options));
+  return block.element;
+}
+
+test('блок: пустой срез — EMPTY; короткая история и мало оценок — свои тексты', () => {
+  const block = createBlock({ id: 'trigger-drift', title: 'Сдвиг триггеров за квартал' });
+  const states = [];
+  block.setState = (state) => states.push(state);
+  renderTriggerDrift(block, blockContext([]));
+  assert.deepEqual(states, [EMPTY]);
+  const short = history(WEEKS - 1, ['Вход'], () => STEADY);
+  assert.match(readableText(rendered(short, { to: lastSunday(WEEKS - 1) })), /Мало истории для квартала.*27\sнедель.*26\sнедель/s);
+  const thin = history(WEEKS, ['Вход'], () => [5, 4]);
+  assert.doesNotMatch(readableText(rendered(thin)), /Снимите/, 'без фильтров снимать нечего');
+  assert.match(readableText(rendered(thin, { filters: { ...FILTERS, segment: ['ММБ'] } })), /Мало оценок\sу\sтриггеров.*Снимите часть фильтров/s);
+});
+
+test('блок: пояснение, группы списка и строка — имя, сдвиг, VOC, отрыв и оценки', () => {
+  const card = rendered(READY);
+  const text = readableText(card);
+  assert.match(text, /куда его сдвинуло за квартал.*Общее изменение канала вычтено/s);
+  assert.match(text, /Ниже канала и ухудшается.*Сбой\*.*Без заметного сдвига/s);
+  const row = card.querySelectorAll('.trigger-drift__row').find((item) => item.dataset.code === 'Сбой');
+  for (const part of ['Сбой*', '−0,69', 'VOC 3,75', 'к остальному каналу −0,75', '520\u00a0оценок']) assert.ok(readableText(row).includes(part), `${part}: ${readableText(row)}`);
+});
+
+test('блок: выбор строкой ставит чип, повторный клик и Escape снимают', () => {
+  const card = rendered(READY);
+  const row = () => card.querySelectorAll('.trigger-drift__row').find((item) => item.dataset.code === 'Сбой');
+  row().click();
+  assert.equal(row().getAttribute('aria-pressed'), 'true');
+  assert.match(readableText(card.querySelector('.focus-chip')), /Триггер.*Сбой\*/s);
+  row().click();
+  assert.equal(row().getAttribute('aria-pressed'), 'false');
+  row().click();
+  card.querySelector('.trigger-drift').dispatch('keydown', { key: 'Escape' });
+  assert.equal(row().getAttribute('aria-pressed'), 'false');
+  assert.equal(card.querySelector('.focus-chip'), null);
+});
+
+/* Сцене нужен размер: без него портрет не рисуется и проверять нечего */
+function drawn(rows, options) {
+  const saved = globalThis.ResizeObserver;
+  let observed = null;
+  globalThis.ResizeObserver = class { constructor(redraw) { this.redraw = redraw; } observe(stage) { observed = { stage, redraw: this.redraw }; } disconnect() {} };
+  try {
+    const card = rendered(rows, options);
+    globalThis.document.body.append(card);
+    Object.assign(observed.stage, { clientWidth: 900, clientHeight: 480 });
+    observed.redraw();
+    return card;
+  } finally {
+    globalThis.ResizeObserver = saved;
+  }
+}
+
+test('блок: на портрете знак по направлению, подпись у подтверждённого, выбор глушит остальных и рисует историю', () => {
+  const card = drawn(READY);
+  const marks = card.querySelectorAll('.trigger-drift__mark');
+  assert.equal(marks.length, 4);
+  const fault = marks.find((mark) => mark.dataset.code === 'Сбой');
+  assert.ok(fault.classList.contains('tone--negative'));
+  assert.match(fault.getAttribute('d'), /^M-\S+ -\S+L\S+ -\S+L0 \S+Z$/, 'треугольник острием вниз');
+  assert.ok(marks.filter((mark) => mark.dataset.code !== 'Сбой').every((mark) => mark.classList.contains('tone--neutral')));
+  assert.deepEqual(card.querySelectorAll('.trigger-drift__label').map((label) => label.textContent), ['Сбой*']);
+  fault.dispatch('click', { stopPropagation() {} });
+  assert.ok(card.querySelector('.trigger-drift__trace'), 'история выбранного');
+  assert.equal(card.querySelectorAll('.trigger-drift__mark.is-muted').length, 3);
+  card.querySelector('.trigger-drift__stage').click();
+  assert.equal(card.querySelector('.trigger-drift__trace'), null, 'клик мимо точки снимает выбор');
+});
+
+/* Рост подтверждён, сбой — первая неделя, у редкого — выброс за шкалу */
+const MIXED = history(WEEKS, ['Редкий', 'Вход', 'Платёж', 'Выписка', 'Рост', 'Сбой'], (trigger, index) => {
+  if (trigger === 'Рост') return index >= DROP_FROM ? Array(40).fill(5) : STEADY;
+  if (trigger === 'Сбой') return index === WEEKS - 1 ? Array(40).fill(1) : STEADY;
+  if (trigger === 'Редкий') return [1, 2];
+  return STEADY;
+});
+
+test('блок: рост — треугольник вверх, первая неделя — полый знак и свой раздел, редкий — в поле', () => {
+  const card = drawn(MIXED);
+  const mark = (code) => card.querySelectorAll('.trigger-drift__mark').find((item) => item.dataset.code === code);
+  assert.ok(mark('Рост').classList.contains('tone--positive'));
+  assert.match(mark('Рост').getAttribute('d'), /^M-\S+ \d\S*L\S+ \d\S*L0 -\S+Z$/, 'треугольник острием вверх');
+  assert.ok(mark('Сбой').classList.contains('is-early'));
+  assert.ok(!mark('Рост').classList.contains('is-early'));
+  const [x, y] = mark('Редкий').getAttribute('transform').match(/-?[\d.]+/g).map(Number);
+  assert.ok(x >= 0 && x <= 900 && y >= 0 && y <= 480, `редкий внутри поля: ${x} ${y}`);
+  const text = readableText(card);
+  assert.match(text, /Выше канала и улучшается.*Рост\*.*Первая неделя, ждём подтверждения.*Сбой\*.*Без заметного сдвига.*Вход\*.*Редкий\*/s, '«мало оценок» — в конце раздела');
+  assert.match(text, /Серым кругом без заливки — 1\sтриггер: меньше 390\sоценок в одном из кварталов/);
+});
+
+test('блок: клик по точке ставит фокус на портрет — Escape снимает; крестик чипа возвращает фокус на строку', () => {
+  const card = drawn(READY);
+  const stage = card.querySelector('.trigger-drift__stage');
+  card.querySelectorAll('.trigger-drift__mark').find((mark) => mark.dataset.code === 'Сбой').dispatch('click', { stopPropagation() {} });
+  assert.equal(globalThis.document.activeElement, stage);
+  assert.ok(card.querySelector('.trigger-drift').contains(stage), 'фокус внутри блока — Escape доходит до его обработчика');
+  card.querySelector('.trigger-drift').dispatch('keydown', { key: 'Escape' });
+  assert.equal(card.querySelector('.focus-chip'), null);
+  const row = () => card.querySelectorAll('.trigger-drift__row').find((item) => item.dataset.code === 'Сбой');
+  row().click();
+  const chip = card.querySelector('.focus-chip');
+  chip.focus();
+  chip.click();
+  assert.equal(card.querySelector('.focus-chip'), null);
+  assert.equal(globalThis.document.activeElement, row());
+});
+
+test('блок: фильтр по одному триггеру — «Не с чем сравнить»', () => {
+  assert.match(readableText(rendered(history(WEEKS, ['Вход'], () => STEADY))), /Не\sс\sчем сравнить/);
+});
+
+test('блок: след — точки по неделям только у сдвинувшегося, к прошлому мельче', () => {
+  const card = drawn(history(WEEKS + 5, ['Вход', 'Платёж', 'Выписка', 'Сбой'], dropping), { to: lastSunday(WEEKS + 5) });
+  const trail = card.querySelectorAll('.trigger-drift__trail');
+  assert.ok(trail.length > 1, `точек следа: ${trail.length}`);
+  assert.ok(trail.every((dot) => dot.classList.contains('tone--negative')), 'у ровных следа нет');
+  const radii = trail.map((dot) => Number(dot.getAttribute('r')));
+  assert.ok(radii.every((r, index) => index === 0 || r >= radii[index - 1]) && radii[0] < radii.at(-1), `к прошлому мельче: ${radii}`);
+});
