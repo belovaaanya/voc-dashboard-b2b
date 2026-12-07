@@ -86,6 +86,8 @@ const inMonth = (rows, month) => {
 const dkoValues = (reference) => (row) => CATEGORY_CUT.values(row, reference);
 const segmentOf = (row) => row.segment || null;
 
+const ratingsVoc = (rows) => ({ voc: voc(rows), count: rows.length });
+
 function vocPair(rows, reference) {
   return { voc: voc(dashboardRows(rows, { includeCashback: false }, reference)), raw: voc(rows), count: rows.length };
 }
@@ -258,8 +260,8 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
 }
 
 /* Вклады триггеров в изменение VOC с поправкой между двумя наборами оценок (D-10) */
-function triggerFactors(previous, current, reference, label) {
-  const corrected = (list) => dashboardRows(list, { includeCashback: false }, reference);
+function triggerFactors(previous, current, reference, label, { correct = true } = {}) {
+  const corrected = (list) => (correct ? dashboardRows(list, { includeCashback: false }, reference) : list);
   return periodFactors(corrected(previous), corrected(current), (row) => TRIGGER.values(row, reference), label);
 }
 
@@ -303,7 +305,7 @@ export function markSpread(rows) {
 }
 
 /*
-  VOC ролей — плитка на роль клиента в канале шапки за месяц: VOC с поправкой на кэшбек и дельтой к прошлому месяцу,
+  VOC ролей — плитка на роль клиента в канале шапки за месяц: VOC по переключателю «С кэшбеком» и дельтой к прошлому месяцу,
   оценки с дельтой, линии по неделям месяца и по месяцам полугода с коридором плана канала и три итога месяца:
   антидрайвер ДКО и сильнейшие триггеры вниз и вверх (`roleHighlights`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
   слева Предприниматель и Бухгалтер, справа Альфа-Босс и Фин.эксперт
@@ -389,7 +391,7 @@ function roleHighlights(previous, current, reference, label) {
   const was = categoryShares(previous, reference);
   const dko = top && { name: top[0], share: top[1].share, delta: was.base.labeledLoss > 0 ? top[1].share - (was.categories.get(top[0])?.share ?? 0) : null };
   if (!previous.length || !current.length) return { dko, antidriver: null, driver: null };
-  const factors = triggerFactors(previous, current, reference, label);
+  const factors = triggerFactors(previous, current, reference, label, { correct: false });
   const unlabelled = label('trigger', UNLABELLED);
   const strongest = (list) => {
     const found = list.find(({ name, impact }) => name !== unlabelled && roundImpact(impact) !== 0);
@@ -402,7 +404,9 @@ function roleHighlights(previous, current, reference, label) {
   `dataRange` — границы выгрузки канала до фильтров страницы (сегмент, ОС): незаконченный месяц и окно линии
   определяет выгрузка, а не срез — в узком сегменте последняя оценка могла быть раньше конца месяца
 */
-export function buildRoles({ rows, month, reference, channel, label = (_dimension, key) => key, dataRange = null }) {
+export function buildRoles({ rows: channelRows, month, reference, channel, label = (_dimension, key) => key, dataRange = null, includeCashback = true }) {
+  /* Роли считаются по переключателю «С кэшбеком» шапки, как главная: выключен — без оценок подтверждения категорий */
+  const rows = dashboardRows(channelRows, { includeCashback }, reference);
   const previousMonth = shiftMonth(month, -1);
   const current = inMonth(rows, month);
   const previous = inMonth(rows, previousMonth);
@@ -442,8 +446,8 @@ export function buildRoles({ rows, month, reference, channel, label = (_dimensio
     roles: roles.map((role) => {
       const { match, rule, external } = rules.get(role);
       const pick = (list) => list.filter(match);
-      const now = vocPair(pick(current), reference);
-      const was = vocPair(pick(previous), reference);
+      const now = ratingsVoc(pick(current));
+      const was = ratingsVoc(pick(previous));
       return {
         role,
         /* Договорённость 19.11: правило подсчёта — подписью под названием; `external` — данные роли вне выгрузки */
@@ -460,8 +464,8 @@ export function buildRoles({ rows, month, reference, channel, label = (_dimensio
         ratings: pick(current),
         /* Оценки 1–3 роли с обратной связью (`has_feedback`) и их доля от 1–3 — как ступень «С ОС» конверсии */
         feedback: negativeFeedback(pick(current)),
-        weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...vocPair(pick(ratings), reference) })),
-        monthly: trendMonths.map((key) => ({ month: key, ...vocPair(pick(byMonth.get(key)), reference) })),
+        weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...ratingsVoc(pick(ratings)) })),
+        monthly: trendMonths.map((key) => ({ month: key, ...ratingsVoc(pick(byMonth.get(key))) })),
         ...roleHighlights(pick(previous), pick(current), reference, label),
       };
     }),

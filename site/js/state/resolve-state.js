@@ -44,12 +44,12 @@ function resolvedDetailEvent(requested, channel, focus) {
 }
 
 /*
-  «Роли 2»: в шапке только канал, период и ОС, поэтому остальные фильтры среза сняты — невидимый фильтр сужал бы роль молча; VOC — с
-  поправкой на кэшбек, как на «VOC ролей» (J-170). На других страницах выбранной роли нет
+  «Роли 2»: в шапке только канал, период, ОС и «С кэшбеком», поэтому остальные фильтры среза сняты — невидимый фильтр
+  сужал бы роль молча. На других страницах выбранной роли нет
 */
 function ofPage(requested) {
   const page = PAGES.includes(requested.page) && pageShown(requested.page, isDeveloperMode()) ? requested.page : DEFAULT_PAGE;
-  if (page === ROLE_FOCUS_PAGE) return { ...requested, page, filters: withFilter({}, 'os', requested.filters?.os), includeCashback: false };
+  if (page === ROLE_FOCUS_PAGE) return { ...requested, page, filters: withFilter({}, 'os', requested.filters?.os) };
   const { roleFocus: _roleFocus, ...rest } = requested;
   return { ...rest, page };
 }

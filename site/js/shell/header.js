@@ -260,7 +260,7 @@ function moreFiltersButton(hidden) {
   return button;
 }
 
-/* J-174: `keys` — какие фильтры показать; страница ролей показывает только ОС (у АБМ) и без кэшбека (J-168).
+/* J-174: `keys` — какие фильтры показать; страница ролей показывает только сегмент и ОС (у АБМ).
    `more` — редкие фильтры за кнопкой. «С кэшбеком» — не в пилюле фильтров, а отдельным элементом после неё (редизайн) */
 function renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys = HEADER_DIMENSIONS, more = MORE_DIMENSIONS } = {}) {
   const bar = element('div', 'filters');
@@ -357,10 +357,11 @@ export function renderHeader(host, context) {
   /* `month` — страница дайджеста: месяц вместо периода, фильтров среза и кэшбека нет — дайджест считается по всему каналу */
   /* `channelOnly` — «Подбор инцидентов»: правила считаются на всей выгрузке канала, период и фильтры на него не действуют */
   if (!channelOnly) barBefore.push(month ? renderMonth(month) : renderPeriod(period, manifest.period, onPeriodChange));
-  /* `periodOnly` — «Роли 2»: срез задаёт плитка роли, в шапке канал, период и у АБМ — ОС */
+  /* `periodOnly` — «Роли 2»: срез задаёт плитка роли, в шапке канал, период, у АБМ — ОС и «С кэшбеком» */
   if (periodOnly) {
     const platforms = platformTabs({ dimensions, filters: state.filters, onChange: (values) => onFilterChange('os', values), size: 'lg' });
     if (platforms) barBefore.push(platforms);
+    barBefore.push(cashbackSwitch(state, onCashbackChange));
   } else if (month || channelOnly) {
     /* срез страница не сужает — фильтров нет */
   } else if (!slim) {
@@ -372,6 +373,7 @@ export function renderHeader(host, context) {
     /* J-174: на странице ролей из фильтров — сегмент и ОС (ОС — лишь у АБМ); за кнопку их не прячем */
     const osFilter = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys: ['segment', 'os'], more: [] });
     if (osFilter) barBefore.push(osFilter);
+    barBefore.push(cashbackSwitch(state, onCashbackChange));
   }
   const barAfter = [];
   /* J-75: загрузка CSV — только в десктопном приложении, справа в строке шапки перед темой:
@@ -396,8 +398,7 @@ export function renderHeader(host, context) {
   /* J-65: база дельт всех карточек метрик — одной строкой под фильтрами, а не под каждой дельтой (было J-37) */
   if (!slim && !month) {
     const base = comparedTo && `Изменения в ${periodOnly ? 'плитках ролей' : 'карточках метрик'} — к ${formatDayRange(comparedTo.from, comparedTo.to)}`;
-    const notes = [base, periodOnly && 'без подтверждений категорий кэшбека'].filter(Boolean).join(' · ');
-    if (notes) meta.append(element('span', 'shell-head__compared', bindShortWords(notes[0].toUpperCase() + notes.slice(1))));
+    if (base) meta.append(element('span', 'shell-head__compared', bindShortWords(base)));
   }
   /*
     J-?: видимая строка заголовка уходит вверх вместе со страницей — её рисует слот `metaHost` после закреплённой шапки;

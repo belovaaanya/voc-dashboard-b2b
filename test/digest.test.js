@@ -194,6 +194,20 @@ test('role DKO antidriver SHOULD skip categories that name no reason, whatever t
   for (const name of ['Прочерк вместо суммы', 'Другое устройство', 'Технические сбои']) assert.equal(top(real, at('2026-05-11', 1, name, 'Сервис')).name, name, 'похожее осмысленное название остаётся');
 });
 
+test('roles SHOULD follow the «С кэшбеком» switch: on counts every rating, off drops cashback confirmations', () => {
+  const at = (date, mark, extra = {}) => fact(date, mark, { role: 'Бухгалтер', ...extra });
+  const cashback = { operations: ['Подтверждение категорий кэшбека'] };
+  const rows = [at('2026-04-10', 3), at('2026-04-10', 5, cashback), at('2026-05-10', 2), at('2026-05-10', 5, cashback), at('2026-05-11', 4, cashback)];
+  const role = (includeCashback) => buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ', includeCashback }).roles.find(({ role: name }) => name === 'Бухгалтер');
+  const on = role(true);
+  const off = role(false);
+  assert.deepEqual([on.count, on.voc, on.previousCount], [3, 11 / 3, 2], 'с кэшбеком: все оценки, (2 + 5 + 4) / 3');
+  assert.deepEqual([off.count, off.voc, off.previousCount], [1, 2, 1], 'без кэшбека: только оценка 2');
+  assert.equal(on.monthly.at(-1).voc, on.voc, 'линия — по тем же оценкам, что число');
+  assert.equal(off.monthly.at(-1).voc, off.voc);
+  assert.deepEqual(role(undefined), on, 'по умолчанию — с кэшбеком, как переключатель шапки');
+});
+
 test('J-162 roles SHOULD be the four customer roles in order', () => {
   const at = (date, mark, role, extra = {}) => fact(date, mark, { role, ...extra });
   const rows = [
