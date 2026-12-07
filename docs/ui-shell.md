@@ -349,6 +349,7 @@ VOC», как в макете; календарь и антидрайверы б
 | `incident-decline` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
 | `emotions` | `full` | [blocks-emotions](blocks-emotions.md) |
 | `rating-path` | `full` | [blocks-rating-path](blocks-rating-path.md) |
+| `trigger-drift` | `full` | [blocks-trigger-drift](blocks-trigger-drift.md) |
 | `rollout` | `rollout` | [blocks-rollout](blocks-rollout.md) |
 | `rollout-compare` | `rollout` | [blocks-rollout](blocks-rollout.md) |
 | `rollout-dynamics` | `rollout` | [blocks-rollout](blocks-rollout.md) |

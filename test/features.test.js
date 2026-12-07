@@ -32,12 +32,12 @@ const navPages = () => {
 };
 const reset = () => { storage.clear(); mode.setDeveloperAllowed(false); };
 
-test('FT-1 у каждой страницы меню — явный статус; «Роли 2», «Раскатки» и «Путь до оценки» — бета, в разработке дайджест, «Подбор инцидентов», «Эмоции» и «Статистика обзвона»', () => {
+test('FT-1 у каждой страницы меню — явный статус; «Роли 2», «Раскатки» и «Путь до оценки» — бета, в разработке дайджест, «Подбор инцидентов», «Эмоции», «Статистика обзвона» и «Сдвиг триггеров за квартал»', () => {
   assert.deepEqual(PAGES.filter((page) => ![PROD, BETA, DEV].includes(PAGE_STATUS[page])), []);
   assert.deepEqual(SECTIONS.map(({ id }) => id).filter((id) => !(id in PAGE_STATUS)), []);
   assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['digest', 'incidents']);
   assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === BETA), ['roles2', 'rollout']);
-  assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions']);
+  assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions', 'trigger-drift']);
   assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === BETA), ['rating-path']);
   assert.equal(blockShown('rating-path', false), true, 'блок-бета виден продакту');
   assert.equal(pageShown('voc', false), true, 'positive control: главная в проде');

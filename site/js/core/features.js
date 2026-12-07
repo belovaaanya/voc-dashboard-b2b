@@ -27,6 +27,7 @@ export const BLOCK_STATUS = {
   'call-stats': DEV,
   emotions: DEV,
   'rating-path': BETA,
+  'trigger-drift': DEV,
 };
 
 export const pageStatus = (page) => PAGE_STATUS[page] ?? DEV;

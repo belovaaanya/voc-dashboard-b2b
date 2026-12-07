@@ -27,6 +27,7 @@ DOM, загрузку данных и форматирование строк я
 | [`site/js/core/critical-drop.js`](../site/js/core/critical-drop.js) | «Критическое снижение» календаря: день против оценок окна с учётом объёма | `D-62` |
 | [`site/js/core/incident-rules.js`](../site/js/core/incident-rules.js) | «Подбор инцидентов»: правила с настраиваемыми порогами и число инцидентов по периодам ([blocks-incident-rules](blocks-incident-rules.md)) | `D-62`, `J-14` |
 | [`site/js/core/long-decline.js`](../site/js/core/long-decline.js) | затяжное снижение: тренд недельного VOC за окно в кварталах | — |
+| [`site/js/core/trigger-drift.js`](../site/js/core/trigger-drift.js) | сдвиг триггеров за квартал: отрыв от остального канала и сдвиг к прошлому кварталу за вычетом медианы ([blocks-trigger-drift](blocks-trigger-drift.md)) | — |
 | [`site/js/core/calendar-decline.js`](../site/js/core/calendar-decline.js) | «Затяжное снижение» календаря: разрезы среза по неделям и событие ([blocks-insights](blocks-insights.md#затяжное-снижение)) | — |
 | [`site/js/core/distribution.js`](../site/js/core/distribution.js) | распределение 1–5 с согласованными долями для вывода | `D-21`, `D-40`, `V-22` |
 | [`site/js/core/calendar.js`](../site/js/core/calendar.js) | события календаря: тип и цвет по правилу, серии дней, раскатки и аварии, «Влияние» | `D-49`, `R-43` – `R-45` |
