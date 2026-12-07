@@ -36,12 +36,25 @@ test('«Эмоции» и «Статистика обзвона» в «Для а
   assert.equal(card('verbatim-table').querySelector('.card__status')?.querySelector('.tag'), null);
 });
 
+test('«Для аналитика»: «Топ проблем» — вплотную над таблицей, под аналитическими блоками; на главной — в группе', async () => {
+  const problems = document.getElementById('problems');
+  go('?page=analyst');
+  await settle();
+  const full = document.getElementById('full');
+  assert.ok(problems.parentElement === full, `«Топ проблем» в ${problems.parentElement?.id}`);
+  assert.ok(full.children[0] === problems && full.children[1] === card('verbatim-table'), 'подряд: «Топ проблем», затем таблица');
+  assert.ok(card('rating-path').parentElement === document.getElementById('analyst-top'), 'сфера — над ними');
+  go('?page=voc');
+  await settle();
+  assert.ok(problems.parentElement === document.body.querySelector('.card--analysis').querySelector('.card__body'), `на главной — снова в группе, а не в ${problems.parentElement?.id}`);
+});
+
 test('«Топ проблем» отсылает к блоку «Эмоции» только там, где он виден', async () => {
   go('?page=analyst');
   await settle();
   const title = card('verbatim').querySelector('.problem-tile--emotions').querySelector('.problem-tile__title');
   assert.match(title.title, /Тон размеченных комментариев/, 'positive control: подсказка плитки на месте');
-  assert.equal(title.title.includes('в блоке «Эмоции» ниже'), DEVELOPER);
+  assert.equal(title.title.includes('в блоке «Эмоции» выше'), DEVELOPER);
   /* Кнопки «Подробно» к «Статистике обзвона» в фикстуре нет вовсе: данных обзвона нет — её условие проверено вручную */
 });
 

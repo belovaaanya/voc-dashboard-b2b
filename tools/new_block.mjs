@@ -18,7 +18,7 @@ function fail(message) {
 
 function options(argv) {
   const [id, ...rest] = argv;
-  const parsed = { id, title: id, host: 'full' };
+  const parsed = { id, title: id, host: 'analyst-top' };
   for (let index = 0; index < rest.length; index += 2) {
     const key = rest[index].replace(/^--/, '');
     if (!['title', 'host'].includes(key) || rest[index + 1] === undefined) fail(`неизвестный или пустой параметр ${rest[index]}`);

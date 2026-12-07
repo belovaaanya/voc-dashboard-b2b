@@ -973,7 +973,7 @@ function callTile(context, rows) {
   if (!blockShown('call-stats', context.developer)) return node;
   const more = element('button', 'problem-tile__details', 'Подробно');
   more.type = 'button';
-  more.setAttribute('aria-label', 'Статистика обзвона по месяцам — ниже на странице');
+  more.setAttribute('aria-label', 'Статистика обзвона по месяцам — выше на странице');
   more.addEventListener('click', () => document.querySelector('.card--call-stats')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   node.append(more);
   return node;
@@ -988,7 +988,7 @@ function emotionTile(block, context, state, rows) {
   /* J-?: отсылка к блоку «Эмоции» — только где он виден: в разработке у продакта его нет */
   const hint = 'Тон размеченных комментариев таблицы: негатив, нейтрально, позитив. Строка легенды сужает топ и ленту.';
   const node = summaryTile('emotions', 'Эмоции', blockShown('emotions', context.developer)
-    ? `${hint} Точные эмоции — в блоке «Эмоции» ниже: они размечены с меньшей уверенностью` : hint);
+    ? `${hint} Точные эмоции — в блоке «Эмоции» выше: они размечены с меньшей уверенностью` : hint);
   const counts = Object.fromEntries(TONE_ORDER.map((tone) => [tone, 0]));
   const emotions = new Map();
   for (const row of rows) {

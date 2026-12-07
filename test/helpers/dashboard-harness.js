@@ -22,6 +22,7 @@ export function installBrowser({ fixture = true, reference = (value) => value, r
   const analysis = host('analysis');
   ['main', 'drivers', 'rail-main', 'problems'].forEach((id) => host(id, analysis));
   /* Таблица прямой речи — колонка только режима аналитика, отдельной карточкой */
+  host('analyst-top');
   host('full');
   /* J-151: страницы дайджеста и ролей — свои слоты */
   ['digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'role-tiles', 'incidents', 'rollout'].forEach((id) => host(id));

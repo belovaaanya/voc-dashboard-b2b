@@ -1,8 +1,8 @@
 # Блок «Эмоции»
 
 Отрисовка — `site/js/blocks/emotions.js`, стили — `site/css/blocks/emotions.css`,
-строка реестра `emotions` в `site/js/main.js` (колонка `full`, только «Для
-аналитика», над таблицей прямой речи; `verbatim: true` — лента берёт тексты из lazy
+строка реестра `emotions` в `site/js/main.js` (колонка `analyst-top`, только «Для
+аналитика», над «Топ проблем» и таблицей прямой речи; `verbatim: true` — лента берёт тексты из lazy
 verbatim). `J-348`.
 
 ## Расчёт
