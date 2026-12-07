@@ -75,7 +75,7 @@ test('ОС АБМ: табы у графика главной и на «Роли 
   assert.deepEqual(hosts().map(osTabs), [undefined, undefined, undefined]);
 });
 
-test('меню: заход на «Роли 2» и уход возвращают фильтры, роль помнится, ОС идёт за зрителем', async () => {
+test('меню: заход на «Роли 2» и уход возвращают фильтры, роль помнится, ОС и кэшбек идут за зрителем', async () => {
   const open = async (page) => {
     document.getElementById('side-nav').querySelectorAll('.side-nav__link').find((node) => node.dataset.page === page).click();
     await settle();
@@ -83,7 +83,7 @@ test('меню: заход на «Роли 2» и уход возвращают 
   go('?channel=АБМ&segment=ММБ&cashback=0');
   await settle();
   await open('roles2');
-  assert.deepEqual([param('segment'), param('cashback')], [null, null]);
+  assert.deepEqual([param('segment'), param('cashback')], [null, '0']);
   document.body.querySelectorAll('.card--role-tile')[2].querySelector('.role-tile').click();
   tabOf(document.getElementById('header'), 'iOS').click();
   await settle();
@@ -93,10 +93,7 @@ test('меню: заход на «Роли 2» и уход возвращают 
   assert.deepEqual([param('role-focus'), param('os')], ['Бухгалтер', 'iOS']);
 });
 
-test('роль без оценок: календарь показан; строка про кэшбек — и без базы сравнения', async () => {
-  go('?page=roles2&channel=НИБ&role-focus=Бухгалтер');
-  await settle();
-  assert.match(document.body.textContent, /Без подтверждений категорий кэшбека/, 'строка видна и без базы сравнения');
+test('роль без оценок: календарь показан', async () => {
   go('?page=roles2&channel=НИБ&role-focus=Альфа-Босс');
   await settle();
   assert.equal(param('role-focus'), 'Альфа-Босс');

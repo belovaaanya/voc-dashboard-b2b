@@ -126,8 +126,7 @@ export function toSearch(state) {
   if (state.from) params.set(PARAM_FROM, state.from);
   if (state.to) params.set(PARAM_TO, state.to);
   if (state.focus) params.set(PARAM_FOCUS, state.focus);
-  /* «Роли 2» снимает кэшбек сама: в адресе он уехал бы на другую страницу */
-  if (state.includeCashback === false && state.page !== ROLE_FOCUS_PAGE) params.set('cashback', '0');
+  if (state.includeCashback === false) params.set('cashback', '0');
   const detailEvent = normalizeDetailEvent(state.detailEvent);
   if (detailEvent) {
     params.set('detail-channel', detailEvent.channel);

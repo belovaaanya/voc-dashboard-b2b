@@ -38,15 +38,16 @@ test('по умолчанию Предприниматель; роль без д
   assert.equal(focusedRole('Кто-то', 'НИБ'), 'Предприниматель');
 });
 
-test('страница сужает срез ролью и снимает невидимые фильтры и кэшбек', () => {
+test('страница сужает срез ролью и снимает невидимые фильтры; кэшбек — по переключателю шапки', () => {
   setDeveloperAllowed(true);
   const { state, eligible, allRoles } = resolve({ page: 'roles2', channel: 'НИБ', filters: { segment: ['КИБ'] } });
   assert.equal(state.roleFocus, 'Предприниматель');
   assert.deepEqual(state.filters, {});
-  assert.equal(state.includeCashback, false);
-  assert.deepEqual(ids(eligible), ['e']);
+  assert.deepEqual(ids(eligible), ['e', 'cash'], 'по умолчанию — с кэшбеком, как на главной');
   assert.ok(ids(allRoles).includes('a'), 'плитки видят все роли');
-  assert.ok(!ids(allRoles).includes('cash'));
+  const off = resolve({ page: 'roles2', channel: 'НИБ', filters: {}, includeCashback: false });
+  assert.deepEqual(ids(off.eligible), ['e']);
+  assert.ok(!ids(off.allRoles).includes('cash'));
 });
 
 test('ОС остаётся на странице: она видна в шапке; у НИБ снимается', () => {
@@ -61,10 +62,11 @@ test('ОС остаётся на странице: она видна в шапк
   assert.deepEqual(resolve({ page: 'roles2', channel: 'АБМ', filters: { os: ['iOS'] } }, rows.slice(0, -1)).state.filters, {}, 'одна ОС в выгрузке — табов нет');
 });
 
-test('кэшбек страницы не уезжает в адрес, у главной пишется', () => {
-  const search = (page) => toSearch({ page, channel: 'НИБ', filters: {}, includeCashback: false });
-  assert.doesNotMatch(search('roles2'), /cashback/);
-  assert.match(search('voc'), /cashback=0/);
+test('выключенный кэшбек пишется в адрес и на «Роли 2», как на главной', () => {
+  const search = (page, includeCashback) => toSearch({ page, channel: 'НИБ', filters: {}, includeCashback });
+  assert.match(search('roles2', false), /cashback=0/);
+  assert.match(search('voc', false), /cashback=0/);
+  assert.doesNotMatch(search('roles2', true), /cashback/);
 });
 
 test('у роли без оценок в календаре остаются раскатки канала', () => {

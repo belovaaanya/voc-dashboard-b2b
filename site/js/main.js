@@ -333,7 +333,7 @@ function sliceContext(env, { state, period, eligible, allRoles, dimensions }, { 
 }
 
 /*
-  «Роли 2» снимает фильтры и кэшбек (`resolveState`); уход со страницы возвращает те, с которыми на неё пришли, и роль
+  «Роли 2» снимает фильтры (`resolveState`); уход со страницы возвращает те, с которыми на неё пришли, и роль
   при новом заходе. Выбор события и антидрайвера относится к своему срезу — между видами не переносится
 */
 let beforeRoleFocus = null;
@@ -343,12 +343,12 @@ function withRoleFocusPage(state, page) {
   if (entering === (state.page === ROLE_FOCUS_PAGE)) return { ...state, page };
   const selection = { days: [], focus: null, detailEvent: null, driver: null };
   if (entering) {
-    /* ОС видна на обеих страницах — выбор идёт за зрителем */
-    beforeRoleFocus = { filters: state.filters, includeCashback: state.includeCashback };
+    /* ОС и «С кэшбеком» видны на обеих страницах — выбор идёт за зрителем */
+    beforeRoleFocus = { filters: state.filters };
     return { ...state, ...selection, page, roleFocus: lastRoleFocus };
   }
   lastRoleFocus = state.roleFocus;
-  return { ...state, ...selection, page, filters: withFilter(beforeRoleFocus?.filters ?? {}, 'os', state.filters.os), includeCashback: beforeRoleFocus?.includeCashback ?? true };
+  return { ...state, ...selection, page, filters: withFilter(beforeRoleFocus?.filters ?? {}, 'os', state.filters.os) };
 }
 
 /* Боковое меню и шапка страницы: их действия пишут состояние через тот же setState, что и блоки */
@@ -374,7 +374,7 @@ function renderPageHeader(env, context) {
   renderHeader(hosts.header, {
     /* J-?: строка заголовка страницы — вне закреплённой шапки, прокручивается со страницей */
     metaHost: hosts['page-meta'],
-    /* J-168: на странице ролей фильтры, кэшбек и база дельт не действуют — в шапке только канал и период */
+    /* J-168: на странице ролей фильтры и база дельт не действуют — в шапке канал, период, сегмент, ОС и «С кэшбеком» */
     slim: state.page === 'roles',
     channelOnly: state.page === 'incidents',
     periodOnly: state.page === ROLE_FOCUS_PAGE,

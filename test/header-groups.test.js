@@ -58,8 +58,10 @@ test('J-21 переключатель «С кэшбеком» — отдельн
   assert.equal(document.activeElement, cashback(), 'фокус остаётся на переключателе после перерисовки');
   assert.equal(cashback().checked, false, 'состояние приходит из state (URL cashback=0)');
   assert.equal(host.querySelectorAll('.filters__switch-input').filter((node) => node.dataset.action === 'cashback').length, 1, 'переключатель не дублируется');
-  const { host: roles } = render({ slim: true });
-  assert.equal(roles.querySelector('[data-action="cashback"]'), null, 'на странице ролей кэшбек не действует (J-168)');
+  const onRoles = (options) => render({ ...options, state: { channel: 'АБМ', filters: {}, includeCashback: false } }).host.querySelector('[data-action="cashback"]');
+  assert.equal(onRoles({ slim: true })?.checked, false, '«VOC ролей»: переключатель есть и показывает состояние');
+  assert.equal(onRoles({ periodOnly: true })?.checked, false, '«Роли 2»: тоже');
+  assert.equal(render({ channelOnly: true }).host.querySelector('[data-action="cashback"]'), null, 'positive control: «Подбор инцидентов» без него');
 });
 
 test('J-21 trigger product selection stays a draft until Apply; Escape and Reset preserve existing popover behavior', () => {

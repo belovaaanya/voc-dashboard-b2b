@@ -505,12 +505,13 @@ function rolesOf(context) {
   const rows = roleRows(context);
   const month = periodMonth(context);
   if (!month) return null;
-  const key = JSON.stringify([context.state.channel, month]);
+  const includeCashback = context.state.includeCashback !== false;
+  const key = JSON.stringify([context.state.channel, month, includeCashback]);
   const saved = rolesCache.get(rows);
   if (saved?.key === key && saved.reference === context.reference) return saved.roles;
   /* Границы выгрузки — по всему каналу: фильтры страницы не делают месяц «незаконченным» */
   const dataRange = { to: latestDate(context.channelRows) };
-  const roles = buildRoles({ rows, month, reference: context.reference, channel: context.state.channel, label: context.label, dataRange });
+  const roles = buildRoles({ rows, month, reference: context.reference, channel: context.state.channel, label: context.label, dataRange, includeCashback });
   rolesCache.set(rows, { key, reference: context.reference, roles });
   return roles;
 }
@@ -762,8 +763,7 @@ export const digestRole = (index) => (block, context) => {
   /* Дельта VOC и «?» — общей группой пары числа (`pairNode({ hint })`), как у карточек сегментов */
   vocFigure.append(planToneValue(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious, { strong: true }), undefined, { hint: roleHint(role, data, hasPrevious) }), role.voc, data.plan),
     /* Оценки с дельтой — общей парой карточек метрик (J-280); без прошлого месяца — прочерк (J-172) */
-    roleMetaRow(role, data, hasPrevious),
-    ...(role.raw !== null && roundVoc(role.raw) !== roundVoc(role.voc) ? [metaRowNode(element('span', 'metric__meta', `${vocText(role.raw)} без поправки`))] : []));
+    roleMetaRow(role, data, hasPrevious));
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');
   /* Подписи «По неделям · план» над линией нет: шаг и план — в шапке страницы, план ещё и в подсказке линии */
