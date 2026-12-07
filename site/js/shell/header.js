@@ -260,7 +260,7 @@ function moreFiltersButton(hidden) {
   return button;
 }
 
-/* J-174: `keys` — какие фильтры показать; страница ролей показывает только ОС (у АБМ) и без кэшбека (J-168).
+/* J-174: `keys` — какие фильтры показать; страница ролей показывает только сегмент и ОС (у АБМ).
    `more` — редкие фильтры за кнопкой. «С кэшбеком» — не в пилюле фильтров, а отдельным элементом после неё (редизайн) */
 function renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys = HEADER_DIMENSIONS, more = MORE_DIMENSIONS } = {}) {
   const bar = element('div', 'filters');

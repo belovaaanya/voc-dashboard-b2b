@@ -205,7 +205,7 @@ test('roles SHOULD follow the «С кэшбеком» switch: on counts every ra
   assert.deepEqual([off.count, off.voc, off.previousCount], [1, 2, 1], 'без кэшбека: только оценка 2');
   assert.equal(on.monthly.at(-1).voc, on.voc, 'линия — по тем же оценкам, что число');
   assert.equal(off.monthly.at(-1).voc, off.voc);
-  assert.deepEqual(role(undefined), off, 'по умолчанию расчёт без кэшбека, как раньше');
+  assert.deepEqual(role(undefined), on, 'по умолчанию — с кэшбеком, как переключатель шапки');
 });
 
 test('J-162 roles SHOULD be the four customer roles in order', () => {

@@ -305,7 +305,7 @@ export function markSpread(rows) {
 }
 
 /*
-  VOC ролей — плитка на роль клиента в канале шапки за месяц: VOC с поправкой на кэшбек и дельтой к прошлому месяцу,
+  VOC ролей — плитка на роль клиента в канале шапки за месяц: VOC по переключателю «С кэшбеком» и дельтой к прошлому месяцу,
   оценки с дельтой, линии по неделям месяца и по месяцам полугода с коридором плана канала и три итога месяца:
   антидрайвер ДКО и сильнейшие триггеры вниз и вверх (`roleHighlights`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
   слева Предприниматель и Бухгалтер, справа Альфа-Босс и Фин.эксперт
@@ -404,7 +404,7 @@ function roleHighlights(previous, current, reference, label) {
   `dataRange` — границы выгрузки канала до фильтров страницы (сегмент, ОС): незаконченный месяц и окно линии
   определяет выгрузка, а не срез — в узком сегменте последняя оценка могла быть раньше конца месяца
 */
-export function buildRoles({ rows: channelRows, month, reference, channel, label = (_dimension, key) => key, dataRange = null, includeCashback = false }) {
+export function buildRoles({ rows: channelRows, month, reference, channel, label = (_dimension, key) => key, dataRange = null, includeCashback = true }) {
   /* Роли считаются по переключателю «С кэшбеком» шапки, как главная: выключен — без оценок подтверждения категорий */
   const rows = dashboardRows(channelRows, { includeCashback }, reference);
   const previousMonth = shiftMonth(month, -1);
