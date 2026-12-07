@@ -51,15 +51,18 @@ RATING_ALIASES = {
     "problem": "suggested_replacement", "app_os_version": "device_application_version",
     ROLE_COLUMN: "role_name_10",
 }
-# Дополненная выгрузка сохраняет исходные поля рядом с обработанными.
-# Источник этих четырёх полей определён контрактом, без fallback по значениям —
-# кроме роли: пустая `role_name_10` берёт роль из исходной `role_name`, иначе оценка
-# с ролью в выгрузке уходит в «без роли» и расходится с отчётом по ролям.
-PREFERRED_RATING_COLUMNS = {
+# Дополненная выгрузка сохраняет исходные поля рядом с обработанными: эти четыре поля
+# допускают пару «исходное имя + новое», остальные повторы — ошибка.
+RATING_COLUMN_PAIRS = {
     name: RATING_ALIASES[name]
     for name in ("CLIENT_COMMENT", "OSLK_EXPERTISE_NAME", "problem", ROLE_COLUMN)
 }
-FALLBACK_RATING_COLUMNS = {ROLE_COLUMN: "role_name__source"}
+# Какую колонку пары читать. Проблематика — исходная `problem`: `suggested_replacement` пуст без строгого
+# совпадения со справочником, и оценка оставалась без проблематики и прямой речи.
+PREFERRED_RATING_COLUMNS = RATING_COLUMN_PAIRS | {"problem": "problem"}
+# Пустое значение выбранной колонки берётся из второй колонки пары только у роли и проблематики;
+# пустая `role_name_10` без этого уводила оценку в «без роли» вразрез с отчётом по ролям.
+FALLBACK_RATING_COLUMNS = {ROLE_COLUMN: "role_name__source", "problem": "problem__source"}
 # J-30: пары нового НИБ; канал задаётся листом, экспертиза — обработанным полем.
 NIB_RATING_PAIRS = {
     "CHANNEL_NAME": ("channelname", "channel_name"),
@@ -941,13 +944,14 @@ def _rating_positions(sheet_name, header) -> dict[str, int]:
         if len(indices) == 1:
             positions[canonical] = indices[0]
             continue
+        pair = RATING_COLUMN_PAIRS.get(canonical)
         preferred = PREFERRED_RATING_COLUMNS.get(canonical)
         names = {header[index].casefold() for index in indices}
         nib_pair = NIB_RATING_PAIRS.get(canonical) if sheet_name == "НИБ" else None
         if len(indices) == 2 and nib_pair and names == set(nib_pair):
             positions[canonical] = next(index for index in indices if header[index].casefold() == nib_pair[1])
             continue
-        if len(indices) == 2 and preferred and names == {canonical.casefold(), preferred.casefold()}:
+        if len(indices) == 2 and pair and names == {canonical.casefold(), pair.casefold()}:
             positions[canonical] = next(index for index in indices if header[index].casefold() == preferred.casefold())
             if canonical in FALLBACK_RATING_COLUMNS:
                 positions[FALLBACK_RATING_COLUMNS[canonical]] = next(
@@ -1009,7 +1013,7 @@ def _read_ratings(sheet, positions):
             oslk_expertise_name=as_text(cells["OSLK_EXPERTISE_NAME"]),
             domain=as_text(cells["domain"]),
             problem_type=as_text(cells["problem_type"]),
-            problem=as_text(cells["problem"]),
+            problem=as_text(cells["problem"]) or as_text(cells.get(FALLBACK_RATING_COLUMNS["problem"])),
             category_group=as_text(cells.get("categorygroup_main_name")),
             category_cross=_cross_group(cells.get("categorygroup_cross_name")),
             category=as_text(cells.get("categoryname_main_name")),
