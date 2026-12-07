@@ -11,7 +11,7 @@
 
 import { element } from '../ui/dom.js';
 import { noticeBar } from '../components/notice-bar.js';
-import { formatBuildTime } from '../core/format.js';
+import { formatBuildTime, formatCount, formatDayRange, plural } from '../core/format.js';
 import { bindPopover, popoverPanel } from '../ui/popover.js';
 import { AppRefused, appState, isLocalHost, postJson, request } from '../io/desktop.js';
 
@@ -20,6 +20,7 @@ export { isLocalHost };
 const API_DATA = 'api/data';
 const API_IMPORT = 'api/data/import';
 const API_REMOVE = 'api/data/remove';
+const API_PRUNE = 'api/data/prune';
 const API_CONFLUENCE = 'api/data/confluence';
 const API_CONFLUENCE_SYNC = 'api/data/confluence/sync';
 const CONFIRM_MS = 4000;
@@ -123,11 +124,11 @@ function renderSheets(list, sheets, onRemove, onReplace) {
   }));
 }
 
-function renderStatus(status, { text, items = [], more = null, action = null }) {
+function renderStatus(status, { text, items = [], more = null, extra = null, action = null }) {
   status.replaceChildren();
   status.hidden = !text;
   if (!text) return;
-  for (const part of [{ text, items }, more]) {
+  for (const part of [{ text, items }, more, extra]) {
     if (!part) continue;
     status.append(element('p', 'data-import__status-text', part.text));
     if (!part.items.length) continue;
@@ -142,6 +143,23 @@ function renderStatus(status, { text, items = [], more = null, action = null }) 
 export function requestFailure(error) {
   if (error instanceof AppRefused) return 'Приложение не приняло запрос. Повторите; если не поможет, напишите через «Оставить обратную связь».';
   return 'Приложение не ответило. Закройте окно и откройте снова: если список листов не изменился, повторите. Не поможет — перезапустите приложение.';
+}
+
+const RATINGS = ['оценка', 'оценки', 'оценок'];
+const RATINGS_TO_REMOVE = ['оценку', 'оценки', 'оценок'];
+
+/*
+  Прежние оценки дат нового файла, которых в нём нет: удалены в источнике или файл — правка части оценок.
+  Приложение их не различает, поэтому убирает только по кнопке; null — таких нет
+*/
+export function missingNotice(missing = []) {
+  if (!missing.length) return null;
+  const total = missing.reduce((sum, item) => sum + item.count, 0);
+  return {
+    text: 'В новом файле нет части прежних оценок за его даты. Удалили в источнике — уберите; файл правит часть оценок — оставьте:',
+    items: missing.map(({ sheet, from, to, count }) => ({ hint: `${sheet} за ${formatDayRange(from, to)} — ${formatCount(count)} ${plural(count, RATINGS)}` })),
+    button: `Убрать ${formatCount(total)} ${plural(total, RATINGS_TO_REMOVE)}`,
+  };
 }
 
 /* Итог успешной сборки для окна; null — сообщать нечего, страница открывается сразу */
@@ -272,18 +290,28 @@ function sheetImporter({ panel, list, status, disk, wiki }) {
     }
     showSheets(result.sheets ?? []);
     const outcome = importOutcome(result, done);
-    if (!outcome) {
+    const missing = missingNotice(result.missing);
+    if (!outcome && !missing) {
       reloadClean();
       return;
     }
-    if (outcome.waiting) {
+    if (outcome?.waiting) {
       renderStatus(status, outcome);
       return;
     }
+    const actions = element('div', 'control-popover__actions');
+    if (missing) actions.append(pruneButton(missing.button, result.missing));
     const open = element('button', 'control-popover__reset', 'Открыть дашборд');
     open.type = 'button';
     open.addEventListener('click', reloadClean);
-    renderStatus(status, { ...outcome, action: open });
+    actions.append(open);
+    renderStatus(status, { ...(outcome ?? { text: done }), extra: missing, action: actions });
+  };
+  const pruneButton = (text, missing) => {
+    const button = element('button', 'control-popover__reset', text);
+    button.type = 'button';
+    button.addEventListener('click', () => run('Убираем оценки…', 'Оценки убраны.', () => postJson(API_PRUNE, { files: missing.flatMap((item) => item.files) })));
+    return button;
   };
   const run = async (text, done, send) => {
     busy(true);

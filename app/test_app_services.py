@@ -606,6 +606,13 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(self.call("/api/data/remove", {"name": "НИБ"}), (422, {"errors": [{"code": "build-crashed", "hint": voc_desktop.BUILD_CRASHED}]}))
         self.assertEqual(self.call("/api/data/remove", {"title": "НИБ"})[0], 400, "неверное тело запроса — по-прежнему 400")
 
+    def test_prune_routes_to_store_and_refuses_unknown_file(self):
+        """Кнопка «Убрать N оценок»: файл новой части — в теле, коды сервер считает сам."""
+        status, answer = self.call("/api/data/prune", {"files": ["нет-такого.csv"]})
+        self.assertEqual((status, answer["errors"][0]["code"]), (422, "prune-stale"))
+        self.assertEqual(self.call("/api/data/prune", {"files": "x.csv"})[0], 400)
+        self.assertEqual(self.call("/api/data/prune", {"files": ["x"]}, {"Origin": "https://evil.test"})[0], 403)
+
     def test_foreign_origin_refused(self):
         self.assertEqual(self.call("/api/feedback", {"comment": "x"}, {"Origin": "https://evil.test"})[0], 403)
         self.assertEqual(self.call("/api/data/confluence", {"url": "x"}, {"Origin": "https://evil.test"})[0], 403)

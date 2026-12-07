@@ -351,6 +351,8 @@ class Extract:
     # Позиции листов-фрагментов, у которых более новые заменили все заполненные оценки.
     dropped_fragments: list[int] = field(default_factory=list)
     audience: list[AudienceRow] = field(default_factory=list)
+    # Позиция фрагмента → оценки прежних фрагментов его дат, которых в нём нет (`_missing_from`).
+    missing_from_fragments: dict[int, dict] = field(default_factory=dict)
 
     @property
     def channels(self) -> list[str]:
@@ -765,13 +767,13 @@ def read_extract(workbook, *, local=False) -> Extract:
     insights: list[InsightRow] = []
     events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: []}
 
-    dropped, overlap = _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events)
+    dropped, overlap, missing = _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events)
     if not ratings:
         raise SchemaError("в выгрузке нет ни одного листа оценок")
     extract = Extract(ratings, dictionaries, plan, labels, insights,
                       import_warnings=["import-fragments-overlap"] if overlap else [],
                       rollouts=events[ROLLOUTS_SHEET], incidents=events[INCIDENTS_SHEET],
-                      dropped_fragments=dropped, audience=events[AUDIENCE_SHEET])
+                      dropped_fragments=dropped, audience=events[AUDIENCE_SHEET], missing_from_fragments=missing)
     return prepare_import(extract, local=local)
 
 
@@ -864,7 +866,8 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if len(plan) != len(extract.plan):
         notices.append("import-unused-plan")
     return Extract(ratings, extract.dictionaries, plan, extract.labels, extract.insights, notices,
-                   extract.rollouts, extract.incidents, resolved, extract.dropped_fragments, extract.audience)
+                   extract.rollouts, extract.incidents, resolved, extract.dropped_fragments, extract.audience,
+                   extract.missing_from_fragments)
 
 
 def _replace_older(fragments: list[tuple[int, list[Rating]]], rows: list[Rating]) -> bool:
@@ -881,9 +884,28 @@ def _replace_older(fragments: list[tuple[int, list[Rating]]], rows: list[Rating]
     return overlap
 
 
+def _missing_from(fragments: list[tuple[int, list[Rating]]], rows: list[Rating]) -> dict | None:
+    """Оценки прежних фрагментов в диапазоне дат нового, которых в нём нет: кандидаты в удалённые в источнике.
+
+    Сборка их не убирает: файл-правка тоже «не содержит» остальных оценок своих дат. Убирает их подтверждение
+    в приложении (`SheetStore.prune_missing`), записывая коды в `excluded` прежних фрагментов.
+    """
+    present = {row.voc_ccode for row in rows if row.voc_ccode}
+    dates = [row.appeal_date for row in rows if row.appeal_date]
+    if not dates:
+        return None
+    first, last = min(dates), max(dates)
+    codes = {position: sorted({row.voc_ccode for row in earlier if row.mark is not None and row.voc_ccode
+                               and row.voc_ccode not in present and row.appeal_date and first <= row.appeal_date <= last})
+             for position, earlier in fragments}
+    codes = {position: found for position, found in codes.items() if found}
+    return {"from": first, "to": last, "codes": codes} if codes else None
+
+
 def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events):
     """Несколько листов оценок с одним именем — фрагменты от старого к новому (в xlsx имена уникальны)."""
     fragments: dict[str, list[tuple[int, list[Rating]]]] = {}
+    missing: dict[int, dict] = {}
     overlap = False
     shared: dict[str, dict[str, tuple[str, str]]] = {}
     for position, sheet in enumerate(workbook.worksheets):
@@ -908,8 +930,11 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
         elif name == DICTIONARY_SHEET or name.startswith(DICTIONARY_SHEET_PREFIX):
             _read_dictionary_sheet(sheet, header, dictionaries, shared)
         else:
-            rows = list(_read_ratings(sheet, _rating_positions(name, header)))
-            overlap = _replace_older(fragments.setdefault(name, []), rows) or overlap
+            excluded = getattr(sheet, "excluded_codes", ())
+            rows = [row for row in _read_ratings(sheet, _rating_positions(name, header)) if row.voc_ccode not in excluded]
+            if found := _missing_from(fragments.setdefault(name, []), rows):
+                missing[position] = found
+            overlap = _replace_older(fragments[name], rows) or overlap
             fragments[name].append((position, rows))
     # Общий справочник главнее отдельного: отдельный мог остаться от прежних загрузок.
     dictionaries.update(shared)
@@ -919,7 +944,7 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
             ratings.extend(rows)
             if position != group[-1][0] and all(row.mark is None for row in rows):
                 dropped.append(position)
-    return dropped, overlap
+    return dropped, overlap, missing
 
 
 def _require_header(sheet_name: str, header: list[str | None], expected: list[str]) -> None:

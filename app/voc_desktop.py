@@ -41,6 +41,7 @@ PREFERRED_PORT = 8765
 API_DATA = "/api/data"
 API_IMPORT = "/api/data/import"
 API_REMOVE = "/api/data/remove"
+API_PRUNE = "/api/data/prune"
 API_PINS = "/api/data/pins"
 API_CONFLUENCE = "/api/data/confluence"
 API_CONFLUENCE_SYNC = "/api/data/confluence/sync"
@@ -224,7 +225,7 @@ class DesktopHandler(QuietHandler):
 
     def do_POST(self):
         route = self._route()
-        actions = {API_IMPORT: self._import, API_REMOVE: self._remove, API_PINS: self._pins, API_CONFLUENCE: self._confluence,
+        actions = {API_IMPORT: self._import, API_REMOVE: self._remove, API_PRUNE: self._prune, API_PINS: self._pins, API_CONFLUENCE: self._confluence,
                    API_CONFLUENCE_SYNC: self._confluence_sync, API_UPDATE_CHECK: self._update_check, API_UPDATE_INSTALL: self._update_install,
                    API_FEEDBACK: self._feedback}
         if route not in actions:
@@ -302,6 +303,12 @@ class DesktopHandler(QuietHandler):
             raise TypeError("name")
         with building():
             return self.store.remove_sheet(name)
+
+    def _prune(self, length):
+        files = self._body(length)["files"]
+        if not isinstance(files, list) or not all(isinstance(file, str) for file in files):
+            raise TypeError("files")
+        return self.store.prune_missing(files)
 
     def _pins(self, length):
         self._body(length)
