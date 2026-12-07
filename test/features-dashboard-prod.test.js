@@ -6,6 +6,7 @@ import { startDashboard } from './helpers/dashboard-harness.js';
 const DEVELOPER = false;
 const { document, go, search, settle } = await startDashboard({ hostname: undefined });
 const card = (name) => document.body.querySelector(`.card--${name}`);
+const readableTitle = () => card('analysis').querySelector('.card__title').textContent;
 const navPages = () => document.getElementById('side-nav').querySelectorAll('.side-nav__link').map((node) => node.dataset.page).filter(Boolean);
 
 test('меню: дайджест только в режиме разработчика', () => {
@@ -44,9 +45,19 @@ test('«Для аналитика»: «Топ проблем» — вплотн�
   assert.ok(problems.parentElement === full, `«Топ проблем» в ${problems.parentElement?.id}`);
   assert.ok(full.children[0] === problems && full.children[1] === card('verbatim-table'), 'подряд: «Топ проблем», затем таблица');
   assert.ok(card('rating-path').parentElement === document.getElementById('analyst-top'), 'сфера — над ними');
+  assert.equal(card('verbatim').querySelector('.card__title').getAttribute('aria-level'), '2', 'вне группы — заголовок уровня карточек');
+  assert.match(readableTitle(), /^Динамика, события и антидрайверы/, 'группа без «Топ проблем» его не обещает');
   go('?page=voc');
   await settle();
-  assert.ok(problems.parentElement === document.body.querySelector('.card--analysis').querySelector('.card__body'), `на главной — снова в группе, а не в ${problems.parentElement?.id}`);
+  const group = document.body.querySelector('.card--analysis').querySelector('.card__body');
+  assert.ok(problems.parentElement === group, `на главной — снова в группе, а не в ${problems.parentElement?.id}`);
+  assert.equal(card('verbatim').querySelector('.card__title').getAttribute('aria-level'), null);
+  assert.match(readableTitle(), /^Динамика и проблемы/);
+  go('?page=analyst');
+  await settle();
+  go('?page=roles2');
+  await settle();
+  assert.ok(problems.parentElement === group, '«Роли 2» берёт «Топ проблем» в группе');
 });
 
 test('«Топ проблем» отсылает к блоку «Эмоции» только там, где он виден', async () => {

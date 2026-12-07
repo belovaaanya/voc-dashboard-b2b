@@ -169,9 +169,11 @@ function channelRowsOf(rows, channel) {
   J-128: выбор антидрайвера сужает «Топ проблем»; день графика — нет (J-49)
 */
 const ANALYSIS_TITLE = 'Динамика и проблемы';
+/* На «Для аналитика» «Топ проблем» уходит вниз к таблице — в группе остаются график, события и антидрайверы */
+const ANALYST_ANALYSIS_TITLE = 'Динамика, события и антидрайверы';
 const ANALYSIS_BLOCKS = ['dynamics', 'insights', 'antidrivers'];
 const PROBLEMS_PERIOD = 'problems';
-/* Колонки внутри группы: заголовок блока там — h3 под заголовком группы */
+/* Колонки внутри группы: заголовок блока там — h3 под заголовком группы; «Топ проблем» вне группы — `placeProblems` */
 const GROUPED_HOSTS = ['main', 'rail-main', 'drivers', 'problems'];
 
 const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
@@ -469,8 +471,9 @@ function groupContexts(env, resolved, context) {
 }
 
 /* J-?: в строке группы — только заголовок; кнопка календаря событий — в строке первой карточки */
-function paintGroupHeads({ analysis }, { roleFocus }) {
-  analysis.setTitle(roleFocus ? `${ANALYSIS_TITLE} · ${roleFocus}` : ANALYSIS_TITLE);
+function paintGroupHeads({ analysis }, { roleFocus, page }) {
+  const title = page === ANALYST_PAGE ? ANALYST_ANALYSIS_TITLE : ANALYSIS_TITLE;
+  analysis.setTitle(roleFocus ? `${title} · ${roleFocus}` : title);
   const analysisRow = analysis.element.querySelector('.group-row');
   /* Кнопка календаря — в строке карточки, одна на строку */
   if (analysisRow?.querySelector('#rail-main') && !analysisRow.querySelector(':scope > .side-toggle')) analysisRow.append(eventsToggle(analysisRow));
@@ -550,6 +553,10 @@ let problemsInGroup = null;
 function placeProblems(analyst) {
   const problems = document.getElementById('problems');
   const home = analyst ? document.getElementById('full') : problemsInGroup;
+  /* Вне группы заголовок «Топ проблем» — для диктора на уровне карточек страницы, а не подраздел соседней */
+  const title = problems?.querySelector('.card__title');
+  if (analyst) title?.setAttribute('aria-level', '2');
+  else title?.removeAttribute('aria-level');
   if (!problems || !home || problems.parentElement === home) return;
   if (analyst) home.prepend(problems);
   else home.append(problems);
