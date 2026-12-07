@@ -40,8 +40,9 @@ function renderHeaderMeta(comparedTo) {
 test('CMP-1 J-65: база дельт — одна строка шапки, предлог не висит', () => {
   const line = renderHeaderMeta(APRIL);
   assert.ok(line, 'positive control: база передана — строка есть');
-  assert.equal(line.textContent.replace(/\s/g, ' '), 'Изменения в карточках метрик — к 01.04–30.04.26');
-  assert.match(line.textContent, /к\u00a001\.04/, '«к» не отрывается от дат при переносе');
+  assert.equal(line.textContent.replace(/\s/g, ' '), 'Дельта в карточках метрик — от 01.04–30.04.26 к 01.05–31.05.26', 'обе даты: «к …» без текущего периода читали как «на …»');
+  assert.match(line.textContent, /от\u00a001\.04/, '«от» не отрывается от дат при переносе');
+  assert.match(line.textContent, /к\u00a001\.05/, '«к» не отрывается от дат при переносе');
   assert.equal(renderHeaderMeta(null), null, 'нет базы — нет строки');
 });
 
