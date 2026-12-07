@@ -260,9 +260,13 @@ VOC», как в макете; календарь и антидрайверы б
 себе молча. Текст календаря начинается
 там же, где текст карточек правого рейла выше, текст графика кончается там
 же, где у метрик. Таблица прямой речи «Прямая речь: детализация» (`#full`) — отдельной
-карточкой во всю ширину внизу «Для аналитика», после «Топ проблем» (неделя 16–22.11):
-блок с `page: ANALYST_PAGE` считается только в этом режиме, колонка с
-`data-mode="analyst"` на главной скрыта — у продактов цитаты есть в «Топ проблем».
+карточкой во всю ширину внизу «Для аналитика» (неделя 16–22.11). «Топ проблем» и таблица
+там идут подряд в самом низу: `main.js` (`placeProblems`) переносит колонку `#problems`
+из группы аналитики в начало `#full` и возвращает обратно на других страницах. Блоки только
+этого режима — «Путь до оценки», «Сдвиг триггеров за квартал», «Статистика обзвона»,
+«Эмоции» — в колонке `#analyst-top` между группой и «Топ проблем».
+Блок с `page: ANALYST_PAGE` считается только в этом режиме, колонки с
+`data-mode="analyst"` на главной скрыты — у продактов цитаты есть в «Топ проблем».
 Период — шапки дашборда, как у остальной страницы. Отдельной страницы «Обратная
 связь» (`J-151`, `J-295`) больше нет: старая ссылка `page=feedback` (или
 `verbatim-*`) открывает «Для аналитика» и прокручивает к таблице (`opensTable`).
@@ -305,7 +309,7 @@ VOC», как в макете; календарь и антидрайверы б
 | --- | --- |
 | `id` | уникальный идентификатор, он же ключ в карте блоков |
 | `title` | заголовок по умолчанию; блок вправе переопределить его сам |
-| `host` | контейнер в `index.html`: `metrics`, `main`, `rail-main`, `full`; боковое меню рисует `side-nav.js` в `#side-nav` |
+| `host` | контейнер в `index.html`: `metrics`, `main`, `rail-main`, `analyst-top`, `full`; боковое меню рисует `side-nav.js` в `#side-nav` |
 | `modifier` | CSS-модификаторы карточки |
 | `render` | `(block, context) => void`; без него блок показывает заглушку слайса |
 
@@ -330,7 +334,7 @@ VOC», как в макете; календарь и антидрайверы б
 | `antidrivers` | `drivers` | [blocks-antidrivers](blocks-antidrivers.md) |
 | `verbatim-cards` | `problems` | [blocks-verbatim](blocks-verbatim.md) |
 | `insights` | `rail-main` | [blocks-insights](blocks-insights.md) |
-| `call-stats` | `full` | [blocks-verbatim](blocks-verbatim.md) |
+| `call-stats` | `analyst-top` | [blocks-verbatim](blocks-verbatim.md) |
 | `verbatim-table` | `full` | [blocks-verbatim](blocks-verbatim.md) |
 | `digest-summary` | `digest-top` | [blocks-digest](blocks-digest.md) |
 | `digest-segment-N` | `digest-segments` | [blocks-digest](blocks-digest.md) |
@@ -347,9 +351,9 @@ VOC», как в макете; календарь и антидрайверы б
 | `incident-series` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
 | `incident-drop` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
 | `incident-decline` | `incidents` | [blocks-incident-rules](blocks-incident-rules.md) |
-| `emotions` | `full` | [blocks-emotions](blocks-emotions.md) |
-| `rating-path` | `full` | [blocks-rating-path](blocks-rating-path.md) |
-| `trigger-drift` | `full` | [blocks-trigger-drift](blocks-trigger-drift.md) |
+| `emotions` | `analyst-top` | [blocks-emotions](blocks-emotions.md) |
+| `rating-path` | `analyst-top` | [blocks-rating-path](blocks-rating-path.md) |
+| `trigger-drift` | `analyst-top` | [blocks-trigger-drift](blocks-trigger-drift.md) |
 | `rollout` | `rollout` | [blocks-rollout](blocks-rollout.md) |
 | `rollout-compare` | `rollout` | [blocks-rollout](blocks-rollout.md) |
 | `rollout-dynamics` | `rollout` | [blocks-rollout](blocks-rollout.md) |
@@ -609,7 +613,7 @@ Manrope этих символов нет. Свои точки, теги, клю�
 **Перевести в прод.** Решение пользователя «выпускаем X» — одна правка: в `site/js/core/features.js` у страницы или
 блока `DEV` → `PROD` (показываем недоделанным — `BETA`), строка журнала в описании PR («Блок / Стало: X в проде, видят продакты / Было: в разработке»).
 Новая страница или крупный блок начинается со статуса `DEV` и уходит в прод тем же способом. Код страницы и блока
-статус не проверяет — меню, адрес и каркас (`shownOn` в `main.js`) делают это сами. Ссылка из блока в проде на блок «в разработке» (кнопка «Подробно», подсказка «в блоке … ниже») показывается только при `blockShown(id, context.developer)`: так «Топ проблем» ссылается на «Статистику обзвона» и «Эмоции».
+статус не проверяет — меню, адрес и каркас (`shownOn` в `main.js`) делают это сами. Ссылка из блока в проде на блок «в разработке» (кнопка «Подробно», подсказка «в блоке … выше») показывается только при `blockShown(id, context.developer)`: так «Топ проблем» ссылается на «Статистику обзвона» и «Эмоции».
 
 ## Загрузка данных
 

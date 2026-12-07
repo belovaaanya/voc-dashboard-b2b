@@ -48,7 +48,7 @@ test('«Топ проблем» отсылает к блоку «Эмоции» 
   await settle();
   const title = card('verbatim').querySelector('.problem-tile--emotions').querySelector('.problem-tile__title');
   assert.match(title.title, /Тон размеченных комментариев/, 'positive control: подсказка плитки на месте');
-  assert.equal(title.title.includes('в блоке «Эмоции» ниже'), DEVELOPER);
+  assert.equal(title.title.includes('в блоке «Эмоции» выше'), DEVELOPER);
   /* Кнопки «Подробно» к «Статистике обзвона» в фикстуре нет вовсе: данных обзвона нет — её условие проверено вручную */
 });
 

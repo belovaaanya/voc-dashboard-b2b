@@ -1,7 +1,7 @@
 # Блок «Путь до оценки»
 
 Отрисовка — `site/js/blocks/rating-path.js`, стили — `site/css/blocks/rating-path.css`,
-строка реестра `rating-path` в `site/js/main.js` (колонка `full`, только «Для
+строка реестра `rating-path` в `site/js/main.js` (колонка `analyst-top`, только «Для
 аналитика»). Статус — «Бета»: видят все, с меткой (`site/js/core/features.js`).
 
 Отвечает на вопрос: на каком экране и в каком триггере опроса VOC ниже

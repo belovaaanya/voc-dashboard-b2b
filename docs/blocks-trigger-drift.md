@@ -1,7 +1,7 @@
 # Блок «Сдвиг триггеров за квартал»
 
 Отрисовка — `site/js/blocks/trigger-drift.js`, расчёт — `site/js/core/trigger-drift.js`, стили —
-`site/css/blocks/trigger-drift.css`, строка реестра `trigger-drift` в `site/js/main.js` (колонка `full`,
+`site/css/blocks/trigger-drift.css`, строка реестра `trigger-drift` в `site/js/main.js` (колонка `analyst-top`,
 только «Для аналитика»). Статус — «в разработке»: только режим разработчика (`site/js/core/features.js`).
 
 Отвечает на вопрос: какой триггер за квартал стал заметно лучше или хуже остальных. Это карта медленного

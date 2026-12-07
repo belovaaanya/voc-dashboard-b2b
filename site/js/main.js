@@ -68,12 +68,16 @@ const BLOCKS = [
   { id: 'antidrivers', title: 'Антидрайверы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers, heavy: true },
   { id: 'verbatim-cards', title: 'Топ проблем', host: 'problems', modifier: 'card--verbatim card--column-head', heavy: true, render: renderVerbatimCards, verbatim: true },
   { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, ready: calendarReady },
+  /* «Для аналитика»: сфера и портрет — сразу под группой, ниже — блоки обратной связи, «Топ проблем» и таблица */
+  { id: 'rating-path', title: 'Путь до оценки', host: 'analyst-top', modifier: 'card--rating-path', render: renderRatingPath, page: ANALYST_PAGE },
+  /* Сдвиг триггеров за квартал: история канала до конца периода с фильтрами шапки */
+  { id: 'trigger-drift', title: 'Сдвиг триггеров за квартал', host: 'analyst-top', modifier: 'card--trigger-drift', render: renderTriggerDrift, page: ANALYST_PAGE, heavy: true },
   /* J-151: таблица прямой речи — на странице «Обратная связь» */
   /* Неделя 16–22.11: таблица прямой речи — внизу «Для аналитика», только в этом режиме; на главной её нет (цитаты — в «Топ проблем») */
   /* Неделя 16–22.11: статистика обзвона по месяцам — над таблицей прямой речи, только «Для аналитика» */
-  { id: 'call-stats', title: 'Статистика обзвона', host: 'full', modifier: 'card--call-stats', page: ANALYST_PAGE, render: renderCallStats, verbatim: true },
+  { id: 'call-stats', title: 'Статистика обзвона', host: 'analyst-top', modifier: 'card--call-stats', page: ANALYST_PAGE, render: renderCallStats, verbatim: true },
   /* J-348: эмоции — таблица и лента отзывов, только «Для аналитика», над таблицей прямой речи */
-  { id: 'emotions', title: 'Эмоции', host: 'full', modifier: 'card--emotions', page: ANALYST_PAGE, render: renderEmotions, verbatim: true },
+  { id: 'emotions', title: 'Эмоции', host: 'analyst-top', modifier: 'card--emotions', page: ANALYST_PAGE, render: renderEmotions, verbatim: true },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', page: ANALYST_PAGE, render: renderVerbatimTable, verbatim: true },
   /* Раскатки: список пинов, сравнение групп, динамика, продукты, триггеры и проблемы; период и фильтры — шапки */
   { id: 'rollout', title: 'Раскатки', host: 'rollout', modifier: 'card--rollout card--page-head card--bare', render: renderRollout, page: 'rollout' },
@@ -102,9 +106,6 @@ const BLOCKS = [
   { id: 'incident-series', title: 'Ниже плана несколько дней подряд', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(SERIES_RULE), page: 'incidents' },
   { id: 'incident-drop', title: 'Снижение к своему уровню', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(DROP_RULE), page: 'incidents' },
   { id: 'incident-decline', title: 'Затяжное снижение', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(DECLINE_RULE), page: 'incidents' },
-  { id: 'rating-path', title: 'Путь до оценки', host: 'full', modifier: 'card--rating-path', render: renderRatingPath, page: ANALYST_PAGE },
-  /* Сдвиг триггеров за квартал: история канала до конца периода с фильтрами шапки */
-  { id: 'trigger-drift', title: 'Сдвиг триггеров за квартал', host: 'full', modifier: 'card--trigger-drift', render: renderTriggerDrift, page: ANALYST_PAGE, heavy: true },
 ];
 /*
   J-?: видимый заголовок главной — «Для продакта», в паре с «Для аналитика»: «Главная» на главной ничего не различала.
@@ -168,9 +169,11 @@ function channelRowsOf(rows, channel) {
   J-128: выбор антидрайвера сужает «Топ проблем»; день графика — нет (J-49)
 */
 const ANALYSIS_TITLE = 'Динамика и проблемы';
+/* На «Для аналитика» «Топ проблем» уходит вниз к таблице — в группе остаются график, события и антидрайверы */
+const ANALYST_ANALYSIS_TITLE = 'Динамика, события и антидрайверы';
 const ANALYSIS_BLOCKS = ['dynamics', 'insights', 'antidrivers'];
 const PROBLEMS_PERIOD = 'problems';
-/* Колонки внутри группы: заголовок блока там — h3 под заголовком группы */
+/* Колонки внутри группы: заголовок блока там — h3 под заголовком группы; «Топ проблем» вне группы — `placeProblems` */
 const GROUPED_HOSTS = ['main', 'rail-main', 'drivers', 'problems'];
 
 const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
@@ -228,7 +231,7 @@ function groupFromSlot(spec) {
 }
 
 
-const HOST_IDS = ['header', 'page-meta', 'metrics', 'main', 'rail-main', 'drivers', 'problems', 'full',
+const HOST_IDS = ['header', 'page-meta', 'metrics', 'main', 'rail-main', 'drivers', 'problems', 'analyst-top', 'full',
   'digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'role-tiles', 'incidents', 'rollout'];
 
 function pageHosts() {
@@ -241,6 +244,7 @@ function pageHosts() {
 function mountCards(hosts) {
   /* J-40: строка-заголовок группы аналитики; периоды и шаги — в шапках её карточек (J-?) */
   const analysis = groupFromSlot({ id: 'analysis', title: ANALYSIS_TITLE, modifier: 'card--group card--analysis' });
+  problemsInGroup = document.getElementById('problems')?.parentElement ?? null;
 
   const blocks = new Map();
   for (const spec of BLOCKS) {
@@ -467,8 +471,9 @@ function groupContexts(env, resolved, context) {
 }
 
 /* J-?: в строке группы — только заголовок; кнопка календаря событий — в строке первой карточки */
-function paintGroupHeads({ analysis }, { roleFocus }) {
-  analysis.setTitle(roleFocus ? `${ANALYSIS_TITLE} · ${roleFocus}` : ANALYSIS_TITLE);
+function paintGroupHeads({ analysis }, { roleFocus, page }) {
+  const title = page === ANALYST_PAGE ? ANALYST_ANALYSIS_TITLE : ANALYSIS_TITLE;
+  analysis.setTitle(roleFocus ? `${title} · ${roleFocus}` : title);
   const analysisRow = analysis.element.querySelector('.group-row');
   /* Кнопка календаря — в строке карточки, одна на строку */
   if (analysisRow?.querySelector('#rail-main') && !analysisRow.querySelector(':scope > .side-toggle')) analysisRow.append(eventsToggle(analysisRow));
@@ -543,6 +548,20 @@ function createPainter(latest) {
   return paint;
 }
 
+/* «Для аналитика»: «Топ проблем» — внизу, вплотную к таблице прямой речи; на остальных страницах — в группе аналитики */
+let problemsInGroup = null;
+function placeProblems(analyst) {
+  const problems = document.getElementById('problems');
+  const home = analyst ? document.getElementById('full') : problemsInGroup;
+  /* Вне группы заголовок «Топ проблем» — для диктора на уровне карточек страницы, а не подраздел соседней */
+  const title = problems?.querySelector('.card__title');
+  if (analyst) title?.setAttribute('aria-level', '2');
+  else title?.removeAttribute('aria-level');
+  if (!problems || !home || problems.parentElement === home) return;
+  if (analyst) home.prepend(problems);
+  else home.append(problems);
+}
+
 /* Отрисовка разрешённого состояния: контекст, страница, шапка и блоки; возвращает отложенные блоки */
 function paintPage(env, resolved, context, { only, withHeader, mayDefer, live }) {
   const { state } = context;
@@ -552,6 +571,7 @@ function paintPage(env, resolved, context, { only, withHeader, mayDefer, live })
   for (const node of document.querySelectorAll('.page-view')) node.hidden = node.dataset.page !== view;
   /* Слоты вида главной, которые видны не на каждой его странице: `data-mode` — список страниц */
   for (const node of document.querySelectorAll('[data-mode]')) node.hidden = !node.dataset.mode.split(' ').includes(state.page);
+  placeProblems(state.page === ANALYST_PAGE);
   if (withHeader) {
     paint('#nav', context, (watched) => renderNav(env, watched));
     paint('#header', context, (watched) => renderPageHeader(env, watched));
@@ -716,7 +736,7 @@ function startDashboard(env) {
   /* Старая ссылка на страницу «Обратная связь» — «Для аналитика», прокрученная к таблице прямой речи */
   const toTable = opensTable(globalThis.location?.search ?? '');
   renderSafely(readState());
-  if (toTable) scrollToTable(document.getElementById('full'));
+  if (toTable) scrollToTable(document.querySelector('.card--verbatim-table') ?? document.getElementById('full'));
   onStateChange((state) => {
     gestureFrom = null;
     /* Back посреди жеста: жест кончился без отпускания — шапки, нарисованные в нём, следующий жест рисует заново */

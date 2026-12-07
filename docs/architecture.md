@@ -213,8 +213,8 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 и `<link>` на него в `index.html`, `docs/blocks-<id>.md`, `test/<id>.test.js`,
 строку реестра `BLOCKS` с импортом в `main.js` и её строку в
 [«Блоках реестра»](ui-shell.md#блоки-реестра). Колонка по умолчанию —
-`full`; страница записи берётся из `page-view`, где лежит колонка (колонка с
-`data-mode="analyst"`, как `full`, — блок только режима аналитика, `page: ANALYST_PAGE`). Затем
+`analyst-top`; страница записи берётся из `page-view`, где лежит колонка (колонка с
+`data-mode="analyst"`, как `analyst-top` и `full`, — блок только режима аналитика, `page: ANALYST_PAGE`). Затем
 скрипт обновляет `modulepreload` и печатает шаблон строки журнала правок.
 `test/new-block.test.js` запускает его в копии репозитория и прогоняет на
 заготовке контракт, правила исходников и покрытие документацией.
