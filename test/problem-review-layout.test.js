@@ -24,8 +24,8 @@ test('J-113, J-114 строка проблемы — жалобы, число к
   const head = [...table.querySelector('thead').lastElementChild.children].map((cell) => cell.textContent);
   const row = table.querySelector('.problem-table__row');
   const name = row.querySelector('.problem-table__name');
-  /* J-64: мини-графика жалоб нет ни в строке, ни в её доступном имени */
-  assert.equal(row.querySelector('svg.sparkline'), null);
+  /* Динамика строки — линией (вид «График» по умолчанию); в доступное имя строки ряд не попадает — он в тексте ячейки */
+  assert.ok(row.querySelector('.problem-table__trend').querySelector('.sparkline'));
   assert.doesNotMatch(name.getAttribute('aria-label'), /Динамика жалоб/);
   assert.match(name.getAttribute('aria-label'), /2 жалобы за период/);
   assert.match(name.getAttribute('aria-label'), /\. 2 комментария\. Показать комментарии$/);
@@ -38,20 +38,15 @@ test('J-113, J-114 строка проблемы — жалобы, число к
   assert.match(entries[1].querySelector('.verbatim-feed__source').textContent, /01.05.26 · ММБ/);
 });
 
-test('J-113, J-114, J-139 раскладка: таблица и лента в два столбца, лента по высоте таблицы, на узком блоке — под таблицей', () => {
+test('раскладка: таблица во всю ширину, над ней карточка выбранной проблемы — сводка и цитаты; на узком блоке — одной колонкой', () => {
   const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
   const rule = (selector) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.>]/g, (char) => `\\${char}`)} \\{([^}]*)\\}`))?.[1] ?? '';
-  assert.match(rule('.verbatim-problems'), /grid-template-columns:\s*minmax\(0, 1fr\) calc\(var\(--rail-width\)/);
+  assert.match(rule('.problem-spotlight'), /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 2fr\)/, 'сводка слева, цитаты справа');
+  assert.match(rule('.problem-spotlight__list'), /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/, 'цитаты — в две колонки');
   assert.doesNotMatch(css, /problem-groups/, 'J-139: списка групп слева нет');
-  assert.match(rule('.verbatim-problems'), /align-items:\s*stretch/, 'колонка ленты тянется на высоту таблицы');
-  assert.match(rule('.verbatim-problems__feed'), /position:\s*relative/);
-  const feed = rule('.verbatim-problems__feed > .verbatim-feed');
-  assert.match(feed, /position:\s*absolute/, 'лента не растягивает строку сетки');
-  assert.match(feed, /inset:\s*0/);
-  assert.match(feed, /overflow-y:\s*auto/, 'лишние комментарии прокручиваются внутри колонки');
-  assert.match(css, /\.card--verbatim \.card__body \{\s*container: verbatim-problems \/ inline-size;/, 'контейнер — предок сетки');
-  assert.doesNotMatch(css, /\.verbatim-problems \{[^}]*container:/s, 'positive control: сетка себя не запрашивает');
-  assert.match(css, /@container verbatim-problems \(max-width: 960px\)\s*\{\s*\.verbatim-problems \{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
+  assert.doesNotMatch(css, /\.card--verbatim:has\(\.verbatim-problems/, 'шапка не держит место под ленту справа');
+  assert.match(css, /\.card--verbatim \.card__body \{\s*container: verbatim-problems \/ inline-size;/, 'контейнер — тело карточки');
+  assert.match(css, /@container verbatim-problems \(max-width: 960px\)\s*\{\s*\.problem-spotlight \{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s, 'узкий блок — одной колонкой');
   assert.match(rule(".problem-table__name\\[aria-pressed='true'\\]"), /font:\s*var\(--type-caption-strong\)/, 'выбор отличается начертанием, а не только цветом');
   for (const cell of ['th', 'td']) {
     assert.match(css, new RegExp(`\\.problem-table__row\\.is-selected (?:th,\\s*\\.problem-table__row\\.is-selected )?${cell} \\{[^}]*background:[^;]*var\\(--row-selected\\)`), `и подложкой строки: ${cell}`);

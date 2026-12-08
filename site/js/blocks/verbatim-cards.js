@@ -10,7 +10,7 @@ import { driverRows, normalizeDriver } from '../state/driver-pick.js';
 import { roundImpact } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
-import { sideToggle } from '../components/side-toggle.js';
+import { sparkline } from '../components/sparkline.js';
 import { pagingButtons } from '../components/paging.js';
 import { fitStep, stepNote } from '../state/group-step.js';
 import { searchField } from '../components/search-field.js';
@@ -64,9 +64,10 @@ export const matchesProblemQuery = (item, query) => {
 };
 /* Фильтр по группе строки (ФО или группе негатива ДКО): блок-локальный, шапку и другие блоки не сужает */
 export const filterByGroup = (items, group) => (group === null || group === undefined ? items : items.filter((item) => item.group === group));
-const FEED_PAGE = 20;
-/* J-136: ленту отзывов справа можно скрыть, чтобы смотреть таблицу во всю ширину; живёт до закрытия страницы */
-let feedHidden = false;
+/* Карточка выбранной проблемы над таблицей: первая порция цитат — два ряда по две, «Показать ещё» — по столько же */
+const FEED_PAGE = 4;
+/* Динамика в таблице — линией по строке или точными числами в колонках шагов; до закрытия страницы */
+let stepView = 'chart';
 const FEED_ID = 'verbatim-problem-feed';
 const viewStates = new WeakMap();
 
@@ -179,6 +180,23 @@ function dynamicsTabs(block, context) {
     onSelect: (value) => {
       selectedDynamics = value;
       revealSteps = true;
+      rerenderInPlace(block, context);
+    },
+  });
+}
+
+export const STEP_VIEWS = [
+  { value: 'chart', label: 'График', title: 'Динамика строкой-линией; точное значение шага — в подсказке точки и в карточке выбранной проблемы' },
+  { value: 'nums', label: 'Числа', title: 'Динамика числами: колонка на каждый шаг' },
+];
+function stepViewTabs(block, context) {
+  return segmented({
+    label: 'Вид динамики топа проблем',
+    options: STEP_VIEWS,
+    selected: stepView,
+    onSelect: (value) => {
+      stepView = value;
+      revealSteps = value === 'nums';
       rerenderInPlace(block, context);
     },
   });
@@ -459,6 +477,31 @@ function bucketCell(bucket, positive, gap, heatLevelOf, metric) {
   return cell;
 }
 
+/* Значения шагов для линии: в «Частотности» шаг без жалоб — 0, в «Доле» и «Уроне» значения нет — разрыв линии */
+export const trendValues = (item, metric, gaps) => item.buckets.map((bucket, index) => (metric === 'count'
+  ? bucket.count ?? 0 : stepValue(bucket, item.positive, gaps[index], metric)));
+/* Подпись шага: «02–08.11: 3 жалобы»; в «Доле» и «Уроне» — ещё число жалоб шага, как во второй строке колонки шага */
+export function stepTitle(period, bucket, value, metric) {
+  const empty = value === null || (metric === 'count' && !value);
+  const main = empty ? (metric === 'count' ? 'нет жалоб' : 'нет данных') : metric === 'count' ? complaints(value) : stepText(value, metric);
+  const count = metric === 'count' ? '' : `, ${bucket.count ? complaints(bucket.count) : 'нет жалоб'}`;
+  return `${bucketCaption(period)}: ${main}${count}`;
+}
+const trendTone = (positive, metric) => (positive ? 'positive' : metric === 'damage' ? 'negative' : 'neutral');
+/*
+  Вид «График»: шаги строки — одной линией от нуля до максимума строки (форма тренда, величина — в «Жалоб»);
+  точное значение шага — в подсказке точки, все шаги — текстом для screen reader и в карточке выбранной проблемы
+*/
+function trendCell(item, columns) {
+  const values = trendValues(item, columns.metric, columns.bucketGaps);
+  const max = Math.max(0, ...values.filter(Number.isFinite));
+  const titles = item.buckets.map((bucket, index) => stepTitle(columns.buckets[index], bucket, values[index], columns.metric));
+  const cell = element('td', 'problem-table__trend');
+  cell.append(sparkline(values, { tone: trendTone(item.positive, columns.metric), wide: true, domain: { min: 0, max: max || 1 },
+    pointTitle: (index) => titles[index] }), element('span', 'visually-hidden', titles.join('; ')));
+  return cell;
+}
+
 /* J-120: частая версия — номер и сектор её доли; процент — в подсказке. J-190: у каждой ОС своя, доля — от жалоб с этой ОС */
 function versionCell(found, os, positive = false) {
   if (!found) return valueCell(null, 'problem-table__version');
@@ -598,7 +641,8 @@ function problemRow(item, { columns, selected, onSelect, base, groupPick, onGrou
   } else peak.title = item.peak.kind === 'few' ? `Меньше ${complaints(PEAK_RULE.minComplaints)} — закономерность не ищется` : 'Закономерности нет';
   if (columns.analyst) row.append(peak);
   /* J-142: динамика — после итога за период, правой частью таблицы */
-  item.buckets.forEach((bucket, index) => {
+  if (columns.view === 'chart') row.append(trendCell(item, columns));
+  else item.buckets.forEach((bucket, index) => {
     const cell = bucketCell(bucket, item.positive, columns.bucketGaps[index], columns.heatLevel, columns.metric);
     if (index === 0) cell.classList.add('problem-table__step--first');
     cell.dataset.step = String(index);
@@ -743,8 +787,9 @@ function tableHead(context, columns) {
     и раздвинула бы её; один шаг и так равен итогу за период
   */
   const dynamicsCaption = `Динамика · ${DYNAMICS[columns.metric].label.toLowerCase()} ${stepNote(selectedScale, STEP_FIT_REASON[groupStepFit.from] ?? '')}`;
-  const dynamicsPart = part(columns.buckets.length > 1 ? dynamicsCaption : '', columns.buckets.length, 'problem-table__part--steps');
-  if (columns.buckets.length === 1) dynamicsPart.title = dynamicsCaption;
+  const chart = columns.view === 'chart';
+  const dynamicsPart = part(columns.buckets.length > 1 || chart ? dynamicsCaption : '', chart ? 1 : columns.buckets.length, 'problem-table__part--steps');
+  if (columns.buckets.length === 1 && !chart) dynamicsPart.title = dynamicsCaption;
   parts.append(part('', 1, 'problem-table__part--lead'), part('', 1), part('За период', summarySpan - 2), dynamicsPart);
   head.append(parts);
   /* Шапки названия и группы — с источником классификации: разметка или категория из выгрузки */
@@ -781,7 +826,14 @@ function tableHead(context, columns) {
   const peakHead = th(PATTERN_HEAD, `Доля жалоб в день недели, часть месяца или конкретную дату против среза: от ${PEAK_RULE.minComplaints} жалоб, перекос от ${formatNumber(PEAK_RULE.ratio, 1)} раза, у даты — от ${formatNumber(PEAK_RULE.dateRatio, 1)} раза. Времени оценки в выгрузке нет. Прочерк — меньше ${complaints(PEAK_RULE.minComplaints)} или закономерности нет`);
   peakHead.classList.add('problem-table__peak-head');
   if (columns.analyst) row.append(peakHead);
-  columns.buckets.forEach((bucket, index) => {
+  if (chart) {
+    const first = columns.buckets[0];
+    const last = columns.buckets.at(-1);
+    const range = first === last ? headCaption(first) : `${headCaption(first)} – ${headCaption(last)}`;
+    const cell = th(range, `${DYNAMICS[columns.metric].of} по шагам: точное значение — в подсказке точки`);
+    cell.classList.add('problem-table__trend');
+    row.append(cell);
+  } else columns.buckets.forEach((bucket, index) => {
     const cell = th(headCaption(bucket), `${DYNAMICS[columns.metric].of} за ${bucketCaption(bucket)}`);
     /* Шапка шага — той же ширины, что колонка пилюль, подпись по центру в строку */
     cell.classList.add('problem-table__step');
@@ -835,16 +887,63 @@ function sideGroups(cards) {
     }));
 }
 
-function feedPanel(item, state, label) {
-  const panel = element('section', 'verbatim-feed');
+/* Сводка выбранной проблемы: число жалоб с «было», доля с треугольником, у аналитика — урон */
+function spotlightFigures(item, columns, base) {
+  const figures = element('dl', 'problem-spotlight__figures');
+  const figure = (term, ...value) => {
+    const wrap = element('div', 'problem-spotlight__figure');
+    const definition = element('dd', 'problem-spotlight__value');
+    definition.append(...value);
+    wrap.append(element('dt', 'problem-spotlight__term', term), definition);
+    figures.append(wrap);
+  };
+  const absent = item.previousCount === 0;
+  const was = !Number.isFinite(item.previousCount) ? [] : [element('small', 'problem-spotlight__was', absent ? 'в прошлом периоде не было' : `было ${formatCount(item.previousCount)}`)];
+  figure(item.positive ? 'Отзывов' : 'Жалоб', element('strong', null, formatCount(item.count)), ...was);
+  const trend = shareTrend(item.shareDelta, { positive: item.positive });
+  figure('Доля', delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone,
+    caption: absent ? 'в прошлом периоде не было' : trend.label, plain: true, triangle: true, className: absent ? 'delta--no-arrow' : undefined }));
+  const damage = damageOf(item.negativeShare, base);
+  if (columns.analyst && damage !== null) figure('Урон', element('strong', null, formatImpact(-roundImpact(damage))));
+  return figures;
+}
+
+/* Динамика выбранной проблемы — линией с точными значениями над точками и шагами под ними: числа видны без наведения */
+function spotlightTrend(item, columns) {
+  const values = trendValues(item, columns.metric, columns.bucketGaps);
+  const max = Math.max(0, ...values.filter(Number.isFinite));
+  const wrap = element('figure', 'problem-spotlight__trend');
+  const caption = `${DYNAMICS[columns.metric].label} по ${selectedScale === 'month' ? 'месяцам' : 'неделям'}`;
+  const titles = item.buckets.map((bucket, index) => stepTitle(columns.buckets[index], bucket, values[index], columns.metric));
+  const chart = sparkline(values, { tone: trendTone(item.positive, columns.metric), wide: true, domain: { min: 0, max: max || 1 },
+    label: (value) => (value === null ? null : stepText(value, columns.metric)),
+    axis: columns.buckets.map(headCaption), pointTitle: (index) => titles[index] });
+  chart.setAttribute('aria-hidden', 'true');
+  wrap.append(element('figcaption', 'problem-spotlight__caption', caption), chart, element('p', 'visually-hidden', titles.join('; ')));
+  return wrap;
+}
+
+/*
+  Карточка выбранной проблемы над таблицей (вместо ленты справа): слева — название, сводка и динамика с точными
+  значениями, справа — цитаты, свежие сверху, порциями. Выбор строки меняет только её
+*/
+function spotlightPanel(item, state, context, { columns, base }) {
+  const panel = element('section', 'problem-spotlight');
   panel.setAttribute('id', FEED_ID);
-  panel.setAttribute('aria-label', `Комментарии: ${nameOf(item)}`);
-  /* J-125: сверху служебная строка «группа · N комментариев», под ней название на всю ширину ленты — длинная проблема не дробится узким столбиком */
-  const title = element('p', 'verbatim-feed__title');
-  title.append(element('small', null, [item.isGroup ? `${grouping().groupHead} целиком` : item.group, comments(item.feed.length)].filter(Boolean).join(' · ')), element('span', null, nameOf(item)));
-  const list = element('div', 'verbatim-feed__list');
+  panel.setAttribute('aria-label', `Выбранная проблема: ${nameOf(item)}`);
+  const summary = element('div', 'problem-spotlight__summary');
+  /* J-125: сверху служебная строка «группа · N комментариев», под ней название целиком */
+  const title = element('p', 'verbatim-feed__title problem-spotlight__title');
+  title.append(element('small', null, [item.group, comments(item.feed.length)].filter(Boolean).join(' · ')), element('span', null, nameOf(item)));
+  summary.append(title, spotlightFigures(item, columns, base), spotlightTrend(item, columns));
+  const quotes = element('div', 'problem-spotlight__quotes');
+  quotes.setAttribute('aria-label', `Комментарии: ${nameOf(item)}`);
+  quotes.setAttribute('role', 'group');
+  const list = element('div', 'verbatim-feed__list problem-spotlight__list');
+  const actions = element('div', 'verbatim-problems__actions');
   const paint = () => {
-    list.replaceChildren(...item.feed.slice(0, state.feedShown).map((entry) => feedEntry(entry, label)));
+    list.replaceChildren(...item.feed.slice(0, state.feedShown).map((entry) => feedEntry(entry, context.label)));
+    if (!item.feed.length) list.append(statusPanel('problem-spotlight__empty', { title: 'Комментариев с текстом нет', look: 'quiet' }));
     actions.replaceChildren(...pagingButtons({
       shown: state.feedShown, total: item.feed.length, page: FEED_PAGE,
       moreClass: 'verbatim-feed__more', collapseClass: 'verbatim-feed__collapse',
@@ -856,29 +955,36 @@ function feedPanel(item, state, label) {
         list.children[firstNew]?.setAttribute('tabindex', '-1');
         return list.children[firstNew];
       },
+      /* «Скрыть» убирает цитаты над кнопкой: кнопка остаётся под указателем, страница не прыгает */
       onCollapse: () => {
-        state.feedShown = FEED_PAGE;
-        paint();
+        keepPagePosition(actions, () => {
+          state.feedShown = FEED_PAGE;
+          paint();
+        });
         return actions.querySelector('.verbatim-feed__more');
       },
     }));
   };
-  const actions = element('div', 'verbatim-problems__actions');
   paint();
-  panel.append(title, list, actions);
+  quotes.append(list, actions);
+  panel.append(summary, quotes);
   return panel;
 }
 
 const SKELETON_ENTRY = { comment: '\u00a0', date: '2026-01-01', rating: 3, segment: '\u00a0', products: [], triggers: [] };
 
-/* Скелет — та же раскладка со скрытым содержимым: лента и таблица из пяти строк */
+/* Скелет — та же раскладка со скрытым содержимым: карточка выбранной проблемы с цитатами и таблица первой порции */
 function skeleton() {
-  const content = element('div', 'verbatim-problems');
+  const content = element('div', 'problem-view');
   content.setAttribute('aria-hidden', 'true');
-  const feed = element('section', 'verbatim-feed verbatim-feed--skeleton');
-  const entries = element('div', 'verbatim-feed__list');
-  for (let index = 0; index < 3; index += 1) entries.append(feedEntry(SKELETON_ENTRY, (dimension, code) => code));
-  feed.append(element('p', 'verbatim-feed__title', '\u00a0'), entries);
+  const spotlight = element('section', 'problem-spotlight problem-spotlight--skeleton');
+  const summary = element('div', 'problem-spotlight__summary');
+  summary.append(element('p', 'verbatim-feed__title', '\u00a0'), element('div', 'problem-spotlight__trend'));
+  const entries = element('div', 'verbatim-feed__list problem-spotlight__list');
+  for (let index = 0; index < FEED_PAGE; index += 1) entries.append(feedEntry(SKELETON_ENTRY, (dimension, code) => code));
+  const quotes = element('div', 'problem-spotlight__quotes');
+  quotes.append(entries);
+  spotlight.append(summary, quotes);
   const table = element('table', 'problem-table problem-table--skeleton');
   const body = element('tbody');
   for (let index = 0; index < PROBLEM_PAGE; index += 1) {
@@ -888,8 +994,8 @@ function skeleton() {
   }
   table.append(body);
   const column = element('div', 'verbatim-problems__list');
-  column.append(table);
-  content.append(column, feed);
+  column.append(spotlight, table);
+  content.append(column);
   return content;
 }
 
@@ -1107,6 +1213,7 @@ function problemColumns(context, { cards, complaintCards, buckets, previous, com
     labelledSince: emotionsNoteFor(context),
     analyst: Boolean(context.analyst),
     metric: shownDynamics(context),
+    view: stepView,
     segments: context.analyst ? segmentColumns(cards) : [],
     os: Boolean(context.analyst) && context.state.channel === CHANNEL_WITH_OS,
     buckets,
@@ -1150,10 +1257,10 @@ function problemTable(context, state, { cards, ordered, columns, base, onGroup }
   /* Аудит 13.11: таблица шире видимой — общая прокрутка с затуханием края (hScroll), колонка не режется посреди слова */
   const scroll = hScroll(table, { className: 'problem-table-scroll', label: 'Таблица топа проблем', fade: 'none' });
   const buttons = element('div', 'verbatim-problems__actions');
-  const feedSlot = element('div', 'verbatim-problems__feed');
+  const feedSlot = element('div', 'problem-view__spotlight');
   const showFeed = () => {
     const item = cards.find(({ key }) => key === state.selected);
-    feedSlot.replaceChildren(item ? feedPanel(item, state, context.label) : element('div'));
+    feedSlot.replaceChildren(...(item ? [spotlightPanel(item, state, context, { columns, base })] : []));
   };
   const buttonOf = (key) => [...body.querySelectorAll('.problem-table__name')].find((node) => node.dataset.problemKey === key);
   /*
@@ -1171,8 +1278,11 @@ function problemTable(context, state, { cards, ordered, columns, base, onGroup }
     if (state.selected === item.key) return;
     state.selected = item.key;
     state.feedShown = FEED_PAGE;
-    showFeed();
-    mark(item.key);
+    /* Карточка над таблицей меняет высоту — строка остаётся под указателем, страница не прыгает */
+    keepPagePosition(body, () => {
+      showFeed();
+      mark(item.key);
+    });
     /* Клик по ячейке строки — фокус на её названии; строка и так под указателем, прокручивать к ней нечего */
     buttonOf(item.key)?.focus({ preventScroll: true });
   };
@@ -1233,29 +1343,13 @@ function problemSearch(onChange) {
   }).field;
 }
 
-/* J-146, J-148: кнопка ленты — круг в правом верхнем углу раскладки, общий компонент с календарём событий */
-function feedToggle(content, feedSlot) {
-  return sideToggle({
-    label: 'Отзывы',
-    controls: FEED_ID,
-    host: content,
-    panel: feedSlot,
-    hostClass: 'verbatim-problems--no-feed',
-    isHidden: () => feedHidden,
-    onToggle: () => {
-      feedHidden = !feedHidden;
-    },
-    around: (change) => keepPagePosition(content, change),
-  });
-}
-
 /* J-146: перерисовка не сбрасывает горизонтальную прокрутку; после выбора шага первый шаг — в видимой области */
 function restoreTableScroll(restoreScroll) {
   const tableScroll = restoreScroll();
   if (!tableScroll || !revealSteps) return;
   revealSteps = false;
   /* Первый шаг — сразу за липкой колонкой названий; если шаги и так видны, прокрутка не меняется */
-  const first = tableScroll.querySelector('.problem-table__step--first');
+  const first = tableScroll.querySelector('.problem-table__step--first, .problem-table__trend');
   const sticky = tableScroll.querySelector('.problem-table__problem')?.offsetWidth ?? 0;
   if (first && first.offsetLeft - tableScroll.scrollLeft > tableScroll.clientWidth - first.offsetWidth * 2) {
     tableScroll.scrollTo?.({ left: Math.max(0, first.offsetLeft - sticky), behavior: 'smooth' });
@@ -1363,15 +1457,15 @@ export function renderVerbatimCards(block, context) {
   columns.tilePick = chosen;
   const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup });
   /*
-    J-136: разрез, числа и шаг — в строке поиска, а не в шапке блока: лента справа начинается от шапки и занимает всю
-    высоту. Кнопка, которая прячет ленту и отдаёт её место таблице, — в верхней строке колонки ленты
+    J-136: разрез, сортировка, динамика и её вид — в строке поиска, а не в шапке блока. Карточка выбранной проблемы с
+    цитатами — над таблицей, под плитками: выбор строки меняет только её
   */
   const toolbar = element('div', 'problem-toolbar');
-  toolbar.append(...[problemSearch(refilter), cutTabs(block, context), orderTabs(block, context), metricTabs()].filter(Boolean));
+  toolbar.append(...[problemSearch(refilter), cutTabs(block, context), orderTabs(block, context), metricTabs(), stepViewTabs(block, context)].filter(Boolean));
   const column = element('div', 'verbatim-problems__list');
-  column.append(toolbar, ...(strip ? [strip] : []), scroll, ...(columns.os ? [versionLegend()] : []), buttons);
-  const content = element('div', 'verbatim-problems');
-  content.append(column, feedSlot, feedToggle(content, feedSlot));
+  column.append(toolbar, ...(strip ? [strip] : []), feedSlot, scroll, ...(columns.os ? [versionLegend()] : []), buttons);
+  const content = element('div', 'problem-view');
+  content.append(column);
   /* J-147: метки «Сделано с AI» у «Топ проблем» пока нет — по просьбе заказчика; лента отзывов начинается от заголовка */
   /* J-?: свои период и шаг «Топ проблем» — в шапке карточки, рядом с названием: управляют всей карточкой */
   head({ controls: [driverChip(context), groupFilterChip(), stepTabs(context)].filter(Boolean) });

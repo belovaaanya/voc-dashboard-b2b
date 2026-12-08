@@ -132,6 +132,15 @@ test('J-132 значения нет в прошлом периоде — «бы�
 });
 
 const cutTab = (block, label) => block.element.querySelectorAll('.segmented__tab').find((tab) => tab.dataset.label === label);
+/* Колонки шагов — вид «Числа»; по умолчанию динамика — линией в одной колонке. Вид — память модуля: тест возвращает «График» */
+function withNumbers(block, run) {
+  cutTab(block, 'Числа').dispatch('click');
+  try {
+    run();
+  } finally {
+    cutTab(block, 'График')?.dispatch('click');
+  }
+}
 const nameNodes = (block) => block.element.querySelectorAll('.problem-table__name');
 const names = (block) => nameNodes(block).map(readableText);
 
@@ -143,7 +152,7 @@ test('R-49, J-139 название строки — значение разре�
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const groups = block.element.querySelectorAll('.segmented').map((group) => group.attributes['aria-label']);
-  assert.deepEqual(groups, ['Разрез топа проблем', 'Сортировка топа проблем: сначала', 'Динамика топа проблем'], 'своего переключателя шага нет — шаг общий у группы аналитики');
+  assert.deepEqual(groups, ['Разрез топа проблем', 'Сортировка топа проблем: сначала', 'Динамика топа проблем', 'Вид динамики топа проблем'], 'своего переключателя шага нет — шаг общий у группы аналитики');
   assert.ok(block.element.querySelector('.problem-toolbar').querySelector('.verbatim-search'), 'J-136: переключатели — в строке поиска');
   assert.equal(block.element.querySelector('.problem-groups'), null, 'J-139: списка групп слева нет');
   assert.deepEqual(names(block), ['Проблема 1', 'Проблема 2', 'Проблема 3']);
@@ -324,42 +333,44 @@ test('J-121, J-139 ДКО — категория и группа негатив�
 test('J-142 итог за период — жалобы с долей и урон всегда; динамика — жалобы, доля или урон, по умолчанию — главная метрика разреза', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, { ...contextFor(), rows: GROUPED, slice: GROUPED, previousSlice: [], verbatim: { status: 'ready', data: GROUPED_TEXTS, error: null } });
-  const tab = (label) => block.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
-  const selected = () => block.element.querySelectorAll('.segmented__tab').filter((node) => node.getAttribute('aria-selected') === 'true').map((node) => node.dataset.label);
-  const headRow = () => [...block.element.querySelector('.problem-table').querySelector('thead').lastElementChild.children];
-  const heads = () => headRow().map(readableText);
-  const steps = () => block.element.querySelector('.problem-table__row').querySelectorAll('.problem-table__step').map(readableText);
-  assert.ok(selected().includes('Частотность'), 'у ФО и проблематики динамика — частотность');
-  assert.deepEqual(block.element.querySelectorAll('.segmented').find((group) => group.attributes['aria-label'] === 'Динамика топа проблем')
-    .querySelectorAll('.segmented__tab').map((node) => node.dataset.label), ['Частотность', 'Доля', 'Урон']);
-  assert.equal(block.element.querySelector('.problem-table__step-sub'), null, 'в «Частотности» значение и есть число жалоб — подписи нет');
-  assert.deepEqual(heads().slice(2, 5), ['Жалоб', 'Доля', 'Урон бета'], 'J-195: доля — своей колонкой; урон — за ней, в итоге за период всегда');
-  assert.ok(!heads().includes('Доля негатива'), 'отдельной колонки доли негатива нет — она в подсказке урона');
-  assert.match(headRow()[4].title, /Размечено [\d,]+\s% оценок 1–4/, 'покрытие разметкой — в подсказке урона');
-  const damage = block.element.querySelector('.problem-table__damage');
-  assert.match(readableText(damage), /^−\d,\d{3}$/);
-  assert.match(damage.title, /Доля негатива [\d,]+\s%/);
-  assert.match(damage.title, /меньше 10 жалоб — доля неустойчива/);
-  assert.equal(heads().indexOf('Есть ли закономерность?') + 1, headRow().findIndex((node) => node.classList.contains('problem-table__step--first')), 'шаги — после итога');
-  assert.ok(steps().every((text) => /^\d+$|^—$/.test(text)));
-  const parts = [...block.element.querySelector('.problem-table').querySelector('thead').children[0].children].map(readableText);
-  /* Над названием — закреплённая пустая ячейка, над группой — пустая обычная: подписи частей уходят под колонку */
-  assert.deepEqual(parts, ['', '', 'За период', 'Динамика · частотность по неделям']);
-  try {
-    tab('Урон').dispatch('click');
-    assert.ok(steps().some((text) => /^−\d,\d{3}\d+ жалоб/.test(text)), 'урон по шагам, под ним — число жалоб');
-    assert.equal(heads()[4], 'Урон бета', 'итог от динамики не зависит');
-    tab('Доля').dispatch('click');
-    assert.ok(steps().some((text) => /%\d+ жалоб/.test(text)), 'доля по шагам, под ней — число жалоб');
-    assert.ok(block.element.querySelectorAll('.problem-step-pill').every((pill) => !pill.style.getPropertyValue('--heat-strength') && !pill.classList.contains('heatmap-cell--bad')), 'доля — без цвета: цветом только средний VOC и урон');
-    tab('ДКО').dispatch('click');
-    assert.ok(selected().includes('Урон'), 'у ДКО по умолчанию — урон');
-    tab('Функ. область и проблематика').dispatch('click');
-    assert.ok(selected().includes('Частотность'), 'смена разреза возвращает умолчание');
-  } finally {
-    tab('Функ. область и проблематика')?.dispatch('click');
-    tab('Частотность')?.dispatch('click');
-  }
+  withNumbers(block, () => {
+    const tab = (label) => block.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
+    const selected = () => block.element.querySelectorAll('.segmented__tab').filter((node) => node.getAttribute('aria-selected') === 'true').map((node) => node.dataset.label);
+    const headRow = () => [...block.element.querySelector('.problem-table').querySelector('thead').lastElementChild.children];
+    const heads = () => headRow().map(readableText);
+    const steps = () => block.element.querySelector('.problem-table__row').querySelectorAll('.problem-table__step').map(readableText);
+    assert.ok(selected().includes('Частотность'), 'у ФО и проблематики динамика — частотность');
+    assert.deepEqual(block.element.querySelectorAll('.segmented').find((group) => group.attributes['aria-label'] === 'Динамика топа проблем')
+      .querySelectorAll('.segmented__tab').map((node) => node.dataset.label), ['Частотность', 'Доля', 'Урон']);
+    assert.equal(block.element.querySelector('.problem-table__step-sub'), null, 'в «Частотности» значение и есть число жалоб — подписи нет');
+    assert.deepEqual(heads().slice(2, 5), ['Жалоб', 'Доля', 'Урон бета'], 'J-195: доля — своей колонкой; урон — за ней, в итоге за период всегда');
+    assert.ok(!heads().includes('Доля негатива'), 'отдельной колонки доли негатива нет — она в подсказке урона');
+    assert.match(headRow()[4].title, /Размечено [\d,]+\s% оценок 1–4/, 'покрытие разметкой — в подсказке урона');
+    const damage = block.element.querySelector('.problem-table__damage');
+    assert.match(readableText(damage), /^−\d,\d{3}$/);
+    assert.match(damage.title, /Доля негатива [\d,]+\s%/);
+    assert.match(damage.title, /меньше 10 жалоб — доля неустойчива/);
+    assert.equal(heads().indexOf('Есть ли закономерность?') + 1, headRow().findIndex((node) => node.classList.contains('problem-table__step--first')), 'шаги — после итога');
+    assert.ok(steps().every((text) => /^\d+$|^—$/.test(text)));
+    const parts = [...block.element.querySelector('.problem-table').querySelector('thead').children[0].children].map(readableText);
+    /* Над названием — закреплённая пустая ячейка, над группой — пустая обычная: подписи частей уходят под колонку */
+    assert.deepEqual(parts, ['', '', 'За период', 'Динамика · частотность по неделям']);
+    try {
+      tab('Урон').dispatch('click');
+      assert.ok(steps().some((text) => /^−\d,\d{3}\d+ жалоб/.test(text)), 'урон по шагам, под ним — число жалоб');
+      assert.equal(heads()[4], 'Урон бета', 'итог от динамики не зависит');
+      tab('Доля').dispatch('click');
+      assert.ok(steps().some((text) => /%\d+ жалоб/.test(text)), 'доля по шагам, под ней — число жалоб');
+      assert.ok(block.element.querySelectorAll('.problem-step-pill').every((pill) => !pill.style.getPropertyValue('--heat-strength') && !pill.classList.contains('heatmap-cell--bad')), 'доля — без цвета: цветом только средний VOC и урон');
+      tab('ДКО').dispatch('click');
+      assert.ok(selected().includes('Урон'), 'у ДКО по умолчанию — урон');
+      tab('Функ. область и проблематика').dispatch('click');
+      assert.ok(selected().includes('Частотность'), 'смена разреза возвращает умолчание');
+    } finally {
+      tab('Функ. область и проблематика')?.dispatch('click');
+      tab('Частотность')?.dispatch('click');
+    }
+  });
 });
 
 /* J-123: позитив — отдельной зелёной группой в конце; «Без сегмента» и пустой сегмент — одна колонка; `And` — Android */
@@ -438,23 +449,42 @@ test('J-181 поиск без совпадений переживает след
   }
 });
 
-test('J-146, J-148 кнопка ленты — на разделителе таблицы и ленты: прячет ленту и возвращает её; в шапке блока её нет', () => {
+test('карточка выбранной проблемы — над таблицей, во всю ширину блока; кнопки ленты и колонки справа нет', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
-  const content = block.element.querySelector('.verbatim-problems');
-  const toggle = content.querySelector('.side-toggle');
-  assert.ok(toggle, 'кнопка — внутри раскладки, у линии раздела');
-  assert.equal(block.element.querySelector('.card__tools').querySelector('.side-toggle'), null, 'в шапке блока кнопки нет');
-  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-  toggle.dispatch('click');
-  assert.ok(content.classList.contains('verbatim-problems--no-feed'));
-  assert.equal(block.element.querySelector('.verbatim-problems__feed').hidden, true);
-  assert.equal(toggle.getAttribute('aria-label'), 'Показать: отзывы');
-  assert.ok(toggle.classList.contains('side-toggle--collapsed'));
-  assert.match(readableText(toggle), /Отзывы/, 'свёрнутая лента — кнопкой «Отзывы»');
-  toggle.dispatch('click');
-  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-  assert.equal(content.classList.contains('verbatim-problems--no-feed'), false);
+  assert.equal(block.element.querySelector('.side-toggle'), null, 'кнопки «Отзывы» нет: ленты справа больше нет');
+  assert.equal(block.element.querySelector('.verbatim-problems'), null, 'двух колонок «таблица и лента» нет');
+  const column = [...block.element.querySelector('.verbatim-problems__list').children];
+  const at = (className) => column.findIndex((node) => node.classList.contains(className) || node.querySelector(`.${className}`));
+  assert.ok(at('problem-spotlight') >= 0, 'карточка выбранной проблемы — в колонке блока');
+  assert.ok(at('problem-spotlight') < at('problem-table-scroll'), 'над таблицей');
+  assert.ok(at('problem-toolbar') < at('problem-spotlight'), 'под строкой поиска и переключателей');
+  const spotlight = block.element.querySelector('.problem-spotlight');
+  assert.equal(spotlight.getAttribute('aria-label'), 'Выбранная проблема: Проблема 1');
+  assert.deepEqual(spotlight.querySelectorAll('.problem-spotlight__term').map(readableText), ['Жалоб', 'Доля', 'Урон'], 'жалобы, доля и у аналитика — урон');
+  const trend = spotlight.querySelector('.problem-spotlight__trend');
+  assert.equal(readableText(trend.querySelector('.problem-spotlight__caption')), 'Частотность по неделям');
+  assert.ok(trend.querySelectorAll('.sparkline-labels__value').length > 0, 'точные значения — подписями над точками, без наведения');
+  assert.ok(trend.querySelectorAll('.sparkline-labels__tick').length > 0, 'шаги — подписями под линией');
+});
+
+test('вид «График»: динамика строки — линией в одной колонке, точное значение шага — в подсказке точки и тексте для screen reader', () => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, contextFor());
+  const row = block.element.querySelector('.problem-table__row');
+  assert.equal(row.querySelectorAll('.problem-table__step').length, 0, 'колонок на каждый шаг нет');
+  const trend = row.querySelector('.problem-table__trend');
+  assert.ok(trend.querySelector('.sparkline'), 'линия — общий компонент sparkline');
+  const hits = trend.querySelectorAll('.sparkline__hit');
+  assert.ok(hits.length > 0 && hits.every((hit) => /^\d{2}(\.\d{2})?–\d{2}\.\d{2}\.\d{2}|: (нет жалоб|\d+ жалоб)/.test(hit.title)), 'у каждой точки — шаг и число жалоб');
+  assert.match(readableText(trend.querySelector('.visually-hidden')), /жалоб/, 'все шаги — текстом для screen reader');
+  const head = block.element.querySelector('.problem-table').querySelector('thead');
+  assert.equal(head.lastElementChild.querySelectorAll('.problem-table__trend').length, 1, 'одна шапка динамики');
+  assert.equal(readableText(head.children[0].lastElementChild), 'Динамика · частотность по неделям', 'подпись части — как у колонок шагов');
+  withNumbers(block, () => {
+    assert.equal(block.element.querySelector('.problem-table__row').querySelector('.problem-table__trend'), null, '«Числа» — без линии');
+    assert.ok(block.element.querySelector('.problem-table__row').querySelectorAll('.problem-table__step').length > 0, 'колонка на шаг');
+  });
 });
 
 test('ДКО: по умолчанию урон — крупно, жалобы шага под ним, подсветка по урону', () => {
@@ -462,6 +492,7 @@ test('ДКО: по умолчанию урон — крупно, жалобы ш
   renderVerbatimCards(block, contextFor());
   try {
     cutTab(block, 'ДКО').dispatch('click');
+    cutTab(block, 'Числа').dispatch('click');
     const both = block.element.querySelector('.problem-table__step--with-count');
     assert.ok(both, 'шаг — двумя числами');
     assert.match(readableText(both.querySelector('.problem-table__step-main')), /^−\d,\d{3}$/, 'урон крупно');
@@ -470,6 +501,7 @@ test('ДКО: по умолчанию урон — крупно, жалобы ш
     assert.ok(pill.style.getPropertyValue('--heat-strength'), 'подсветка — по урону, свечением пилюли');
     assert.equal(both.style.getPropertyValue('--step-heat') || '', '', 'сама ячейка таблицы без заливки');
   } finally {
+    cutTab(block, 'График')?.dispatch('click');
     cutTab(block, 'Функ. область и проблематика').dispatch('click');
   }
 });
@@ -655,21 +687,23 @@ test('главная: ДКО — по жалобам (урона не видно
 test('шаг динамики — цветом только урон: частотность и доля — просто числа без пилюли, урон — тон по силе', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
-  const pills = () => block.element.querySelectorAll('.problem-step-pill');
-  const toned = (pill) => pill.classList.contains('heatmap-cell--bad') || pill.classList.contains('heatmap-cell--good');
-  assert.equal(pills().length, 0, 'частотность — без пилюли, фона и рамки');
-  assert.ok(block.element.querySelectorAll('.problem-table__step-main').length > 0, 'число шага — на месте');
-  const tab = (label) => block.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
-  try {
-    tab('Урон').dispatch('click');
-    const damage = pills().filter(toned);
-    assert.ok(pills().every((pill) => pill.classList.contains('heatmap-cell')), 'урон — общая ячейка тепловой карты');
-    assert.ok(damage.length > 0 && damage.every((pill) => /^\d+%$/.test(pill.style.getPropertyValue('--heat-strength'))), 'урон — тон по силе, процентом');
-    const empty = pills().filter((pill) => !toned(pill));
-    assert.ok(empty.every((pill) => /^—/.test(readableText(pill))), 'пустой шаг урона — прочерк без тона');
-  } finally {
-    tab('Частотность').dispatch('click');
-  }
+  withNumbers(block, () => {
+    const pills = () => block.element.querySelectorAll('.problem-step-pill');
+    const toned = (pill) => pill.classList.contains('heatmap-cell--bad') || pill.classList.contains('heatmap-cell--good');
+    assert.equal(pills().length, 0, 'частотность — без пилюли, фона и рамки');
+    assert.ok(block.element.querySelectorAll('.problem-table__step-main').length > 0, 'число шага — на месте');
+    const tab = (label) => block.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
+    try {
+      tab('Урон').dispatch('click');
+      const damage = pills().filter(toned);
+      assert.ok(pills().every((pill) => pill.classList.contains('heatmap-cell')), 'урон — общая ячейка тепловой карты');
+      assert.ok(damage.length > 0 && damage.every((pill) => /^\d+%$/.test(pill.style.getPropertyValue('--heat-strength'))), 'урон — тон по силе, процентом');
+      const empty = pills().filter((pill) => !toned(pill));
+      assert.ok(empty.every((pill) => /^—/.test(readableText(pill))), 'пустой шаг урона — прочерк без тона');
+    } finally {
+      tab('Частотность').dispatch('click');
+    }
+  });
 });
 
 test('колонка названий тянется ручкой: стрелки и End шире, Home и двойной клик — исходная; шапка группы — по левому краю', () => {
@@ -712,18 +746,20 @@ test('пилюли шагов — одной ширины, таблица не �
 test('наведение на шаг подсвечивает его колонку — шапку и ячейки; уход с таблицы снимает подсветку', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
-  const table = block.element.querySelector('.problem-table');
-  const cells = () => table.querySelectorAll('.problem-table__step');
-  const target = block.element.querySelector('.problem-table__row').querySelectorAll('.problem-table__step')[1];
-  table.dispatch('pointerover', { target });
-  const lit = cells().filter((cell) => cell.classList.contains('is-column-hover'));
-  assert.ok(lit.length > 1 && lit.every((cell) => cell.dataset.step === '1'), 'подсвечена одна колонка');
-  assert.ok(lit.some((cell) => cell.tag === 'th'), 'и шапка шага');
-  table.dispatch('pointerover', { target: table.querySelector('.problem-table__name') });
-  assert.equal(cells().filter((cell) => cell.classList.contains('is-column-hover')).length, 0, 'вне шагов — без подсветки');
-  table.dispatch('pointerover', { target });
-  table.dispatch('pointerleave');
-  assert.equal(cells().filter((cell) => cell.classList.contains('is-column-hover')).length, 0, 'уход с таблицы снимает подсветку');
+  withNumbers(block, () => {
+    const table = block.element.querySelector('.problem-table');
+    const cells = () => table.querySelectorAll('.problem-table__step');
+    const target = block.element.querySelector('.problem-table__row').querySelectorAll('.problem-table__step')[1];
+    table.dispatch('pointerover', { target });
+    const lit = cells().filter((cell) => cell.classList.contains('is-column-hover'));
+    assert.ok(lit.length > 1 && lit.every((cell) => cell.dataset.step === '1'), 'подсвечена одна колонка');
+    assert.ok(lit.some((cell) => cell.tag === 'th'), 'и шапка шага');
+    table.dispatch('pointerover', { target: table.querySelector('.problem-table__name') });
+    assert.equal(cells().filter((cell) => cell.classList.contains('is-column-hover')).length, 0, 'вне шагов — без подсветки');
+    table.dispatch('pointerover', { target });
+    table.dispatch('pointerleave');
+    assert.equal(cells().filter((cell) => cell.classList.contains('is-column-hover')).length, 0, 'уход с таблицы снимает подсветку');
+  });
 });
 
 test('подсветка шагов — по квантилям: выброс не гасит остальные, ноль — без тона', () => {

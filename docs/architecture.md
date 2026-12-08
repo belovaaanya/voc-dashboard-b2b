@@ -195,7 +195,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `blocks/verbatim-cards.js` | `selectedScale` | шаг частотности: недели или месяцы (`J-114`) |
 | `blocks/verbatim-cards.js` | `selectedOrder` | сортировку таблицы проблем (`J-139`) |
 | `blocks/verbatim-cards.js` | `problemQuery` | запрос поиска по проблемам (`J-130`) |
-| `blocks/verbatim-cards.js` | `feedHidden` | скрыта ли лента отзывов (`J-136`) |
+| `blocks/verbatim-cards.js` | `stepView` | вид динамики в таблице: линия или числа по шагам |
 | `blocks/call-stats.js` | `selectedMonth` | месяц воронки статистики обзвона |
 | `blocks/call-stats.js` | `detailsOpen` | раскрыта ли таблица «Подробнее по месяцам» |
 | `blocks/verbatim-table.js` | `tableQuery` | запрос поиска таблицы детализации |
