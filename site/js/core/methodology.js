@@ -10,9 +10,12 @@ import { CRITICAL_DROP_ALPHA, CRITICAL_DROP_FDR, CRITICAL_DROP_MIN, CRITICAL_DRO
 /* Тексты классификаций — общие с подсказками колонок «Топ проблем»: правятся в одном месте */
 import { CLASSIFICATION_HINTS } from './verbatim.js';
 import { formatCount, formatNumber, plural } from './format.js';
+import { DECLINE_EDGE_WEEKS, DECLINE_GAP, DECLINE_MIN_COVERAGE, DECLINE_MIN_WEEK_RATINGS, DECLINE_WEEKS } from './long-decline.js';
 import { MINIMUM_RATINGS } from './sufficiency.js';
 
 const days = (count) => `${formatCount(count)} ${plural(count, ['рабочего дня', 'рабочих дней', 'рабочих дней'])}`;
+
+const weeks = (count) => `${formatCount(count)}\u00a0${plural(count, ['неделю', 'недели', 'недель'])}`;
 
 export function methodologyItems() {
   return [
@@ -35,5 +38,6 @@ export function methodologyItems() {
     ['Критическое снижение', `День, когда VOC разреза упал не меньше чем на ${formatNumber(CRITICAL_DROP_MIN, 1)} к среднему всех оценок за ${ANOMALY_WINDOW_DAYS} предыдущих рабочих дней, а вероятность такого падения случайно меньше ${formatNumber(CRITICAL_DROP_ALPHA * 100, 0)} % с учётом числа оценок дня и обычного разброса между днями. Разрезов за день десятки, поэтому порог — с поправкой на их число: среди отмеченных за день снижений случайных — не больше ${formatNumber(CRITICAL_DROP_FDR * 100, 0)} %. Одна низкая оценка снижения не делает. Это оценка, а не гарантия, поэтому снижение — повод проверить. Праздник в окно рабочих дней не входит. Выходной и праздник сравниваются с ${ANOMALY_WINDOW_DAYS} предыдущими календарными днями. В окне нужно не меньше ${formatCount(CRITICAL_DROP_MIN_WINDOW_RATINGS)} оценок. В календаре — разрезы, где за период не меньше ${formatCount(MIN_EVENT_RATINGS)} оценок.`],
     ['События', 'Раскатки выбранного канала и аварии всех каналов из выгрузки. Совпадение события со снижением VOC — повод проверить, а не доказанная причина.'],
     ['Инциденты', `Триггер из топ-${INCIDENT_TOP_TRIGGERS} по числу оценок за всю выгрузку канала (без фильтров и периода), у которого VOC ниже плана больше чем на ${formatNumber(INCIDENT_PLAN_GAP, 2)} не меньше ${days(INCIDENT_MIN_DAYS)} подряд.`],
+    ['Затяжное снижение', `Спуск VOC, который по отдельным дням легко пропустить: плавный или ступенькой, после которой VOC не вернулся. Берётся VOC по неделям (пн–вс) всего среза, операционных систем (только АБМ), сегментов и топ-${INCIDENT_TOP_TRIGGERS} триггеров. Отмечается, когда линия тренда за ${weeks(DECLINE_WEEKS)} опустилась на ${formatNumber(DECLINE_GAP, 2)} и больше и это не похоже на случайный разброс, а последние ${weeks(DECLINE_EDGE_WEEKS)} ниже первых. Неделя участвует, если оценок в ней не меньше ${formatCount(DECLINE_MIN_WEEK_RATINGS)}, а таких недель в окне нужно не меньше ${formatNumber(DECLINE_MIN_COVERAGE * 100, 0)}\u00a0%. Выгрузка короче окна не проверяется. Виден только в разделе «Для аналитика»: строка в календаре событий и отметка под графиком. Это повод проверить, причину снижения расчёт не называет.`],
   ];
 }
