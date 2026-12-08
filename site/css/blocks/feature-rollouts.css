@@ -170,7 +170,7 @@
 
 
 
-/* Полоска раскатки — плоский блок, ступени — отдельные блоки через зазор, как этапы на шкале плана работ */
+/* Полоска раскатки — поверхность карточки с круглыми концами, ступени — встык, плотностью серого */
 .feature-gantt__bar {
   --bar-text: var(--color-text-strong);
   top: 0;
@@ -198,18 +198,12 @@
   border-radius: inherit;
 }
 
-/* Зазор между ступенями — прозрачная граница: под ней фон карточки */
+/* Ступени встык, без зазора: на короткой первой ступени зазор читался как разрыв полоски */
 .feature-gantt__fill {
   position: absolute;
   inset: 0 auto 0 calc(var(--fill-from) * 100%);
   width: calc((var(--fill-to) - var(--fill-from)) * 100%);
-  border-right: var(--feature-gantt-gap) solid transparent;
   background: var(--feature-gantt-10k);
-  background-clip: padding-box;
-}
-
-.feature-gantt__fill:last-child {
-  border-right: 0;
 }
 
 .feature-gantt__fill--100k {
@@ -219,12 +213,10 @@
 /* Идущая ступень тянется до сегодня и гаснет к краю: раскатка не закончена */
 .feature-gantt__fill--open {
   background: linear-gradient(90deg, var(--feature-gantt-10k), var(--feature-gantt-open-end));
-  background-clip: padding-box;
 }
 
 .feature-gantt__fill--100k.feature-gantt__fill--open {
   background: linear-gradient(90deg, var(--feature-gantt-100k), var(--feature-gantt-open-end));
-  background-clip: padding-box;
 }
 
 /* Раскатанная на всех — один мягкий серый градиент на всю полоску: ступени уже не важны, зазоров нет */
