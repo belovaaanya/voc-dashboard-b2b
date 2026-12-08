@@ -35,7 +35,6 @@
   gap: 0 var(--space-3);
 }
 
-/* Столбиком и шрифтом текста подсказки: события точки в подсказке графика */
 .legend-list--stacked {
   display: grid;
   justify-items: start;

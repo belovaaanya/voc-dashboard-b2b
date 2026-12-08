@@ -537,10 +537,9 @@ function tooltipLines(bucket, damageMode) {
   ];
 }
 
-/* Просьба 08.12: подсказка точки сразу называет события её интервала — строки полосы; больше трёх — две и «Ещё N событий» */
+/* Просьба 08.12: события точки видны без клика */
 const POINT_EVENT_LINES = 3;
 
-/** События интервала `index` по строкам полосы (`eventLanes`): `shown` — `{ lane, count }` в порядке строк, `rest` — событий сверх них. */
 export function pointEvents(lanes, index) {
   const found = lanes.flatMap((lane) => {
     const cell = lane.cells.find((item) => item.index === index);

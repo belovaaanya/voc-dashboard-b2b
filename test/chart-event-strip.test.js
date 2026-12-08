@@ -152,5 +152,7 @@ test('pointEvents: the point tooltip lists the strip lanes of its interval; over
   assert.deepEqual(lines(pointEvents(lanes, 1)), [[['anomaly', 1], ['incident', 2]], 3], 'четыре типа: два в порядке полосы, ещё релиз и две раскатки');
   assert.deepEqual(lines(pointEvents(lanes, 0)), [[['incident', 1], ['release', 1]], 0], 'три типа и меньше — все строки, без «ещё»');
   assert.deepEqual(lines(pointEvents(lanes, 2)), [[], 0], 'день без событий — строк нет');
+  const three = eventLanes(events.filter(({ kind }) => kind !== 'rollout'), buckets);
+  assert.deepEqual(lines(pointEvents(three, 1)), [[['anomaly', 1], ['incident', 2], ['release', 1]], 0], 'ровно три типа — три строки, без «ещё»');
   assert.deepEqual(lines(pointEvents([], 1)), [[], 0], 'календарь не досчитал — строк нет');
 });
