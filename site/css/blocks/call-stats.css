@@ -18,7 +18,8 @@
 */
 .call-funnel {
   display: grid;
-  grid-template-rows: auto auto minmax(calc(var(--space-6) + var(--space-1)), 1fr) auto auto;
+  /* Высоту карточки не ограничивает строка шапки: поток не ниже 64 px, иначе он прятался за чипами */
+  grid-template-rows: auto auto minmax(calc(var(--space-8) * 2), 1fr) auto auto;
   row-gap: var(--space-1);
   /* Ответвление шире ступени: подпись «Недозвон или отказ» в одну строку при отступе от потока */
   grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr);
