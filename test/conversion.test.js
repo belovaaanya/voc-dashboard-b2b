@@ -260,7 +260,7 @@ test('CONV-16 пометка заглушки на карточке: стави�
   assert.ok(!pending(), 'дни плана у аналитика — без пометки заглушки');
 });
 
-test('CONV-17 поток — общий funnelFlow: серый по колонкам, два полупрозрачных внешних слоя, прогрессивное размытие через всё сужение', async () => {
+test('CONV-17 поток — общий funnelFlow: серый по колонкам, два внешних слоя, прогрессивное размытие стопкой через всё сужение', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { beamNode } = await import('../site/js/blocks/conversion.js');
@@ -280,15 +280,24 @@ test('CONV-17 поток — общий funnelFlow: серый по колонк
     const filter = byId[ref(level.children[0].getAttribute('filter'))];
     return filter ? Math.max(...String(filter.children[0].getAttribute('stdDeviation')).split(' ').map(Number)) : 0;
   };
-  const radii = levels.map(radius);
+  /* В DOM — снизу вверх: чёткая первой, дальше всё размытее; ниже — от самой размытой */
+  const stack = levels.slice().reverse();
+  const radii = stack.map(radius);
   radii.slice(1).forEach((value, index) => assert.ok(value < radii[index], `копия ${index + 1} чётче предыдущей`));
   assert.equal(radii.at(-1), 0, 'справа — чёткий поток');
-  /* Веса копий в каждой точке шкалы — в сумме 1 (шва нет); у края — самая размытая, в конце — чёткая */
-  const ramps = levels.map((level) => byId[ref(byId[ref(level.getAttribute('mask'))].children[0].getAttribute('fill'))]);
+  /*
+    Стопка: снизу чёткая копия без маски, над ней — всё размытее; маска каждой — 1 у края и гаснет вправо, у более
+    размытой (она выше) — раньше. Полупрозрачные слои в стопке сложились бы ярче — внешние слои непрозрачные (токены)
+  */
+  assert.equal(levels[0].getAttribute('mask'), null, 'чёткая копия — снизу и целиком');
+  const ramps = stack.slice(0, -1).map((level) => byId[ref(byId[ref(level.getAttribute('mask'))].children[0].getAttribute('fill'))]);
   const weights = ramps.map((ramp) => [...ramp.children].map((stop) => Number(stop.getAttribute('stop-opacity'))));
-  weights[0].forEach((_, point) => assert.equal(weights.reduce((sum, row) => sum + row[point], 0), 1, `точка ${point}`));
-  assert.equal(weights[0][0], 1);
-  assert.equal(weights.at(-1).at(-1), 1);
+  weights.forEach((row, level) => {
+    assert.equal(row[0], 1, `копия ${level} у края — целиком`);
+    assert.equal(row.at(-1), 0, `копия ${level} к концу шкалы погасла`);
+    row.slice(1).forEach((value, point) => assert.ok(value <= row[point], `копия ${level} не вспыхивает в точке ${point + 1}`));
+    if (level) row.forEach((value, point) => assert.ok(value >= weights[level - 1][point], `копия ${level} гаснет не раньше более размытой над ней`));
+  });
   /* Размытие идёт через всё сужение: от края MAU до левого края первой колонки, где поток вдвое тоньше (здесь — оценки) */
   assert.deepEqual([Number(ramps[0].getAttribute('x1')), Number(ramps[0].getAttribute('x2'))], [0, 200]);
   /* Тоны по колонкам: у каждой колонки два стопа одного тона, от 0 (светлый) к 4 (тёмный) */

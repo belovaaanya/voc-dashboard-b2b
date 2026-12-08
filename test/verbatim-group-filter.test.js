@@ -38,7 +38,7 @@ for (const [title, analyst, channel] of [['главная, АБМ', false, 'АБ
 
     buttonOf(block, 'ФО Б').dispatch('click');
     assert.deepEqual(names(block), ['Проблема 3'], 'остались строки одной ФО');
-    assert.equal(block.element.querySelector('.verbatim-feed').getAttribute('aria-label'), 'Комментарии: Проблема 3', 'лента — выбранной видимой строки');
+    assert.equal(block.element.querySelector('.problem-spotlight__quotes').getAttribute('aria-label'), 'Комментарии: Проблема 3', 'цитаты — выбранной видимой строки');
     assert.match(readableText(chip(block)), /Функ\.\s*область\s*ФО Б/);
     assert.match(chip(block).getAttribute('aria-label'), /^Снять фильтр по группе: .*ФО Б$/);
     assert.equal(buttonOf(block, 'ФО Б').getAttribute('aria-pressed'), 'true');
