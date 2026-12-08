@@ -869,7 +869,7 @@ class ImportTest(unittest.TestCase):
                 rating = extract.ratings[0]
                 self.assertEqual(rating.client_comment, VALUES[7])
                 self.assertEqual(rating.oslk_expertise_name, VALUES[8])
-                self.assertEqual(rating.problem, VALUES[11])
+                self.assertEqual(rating.problem, "Исходная проблема", "проблематика — из исходной problem, не suggested_replacement")
                 self.assertEqual(rating.role, "Бухгалтер")
                 self.assertEqual(rating.mark, 5)
                 for code, check in cd.EXTRACT_CHECKS:
@@ -886,6 +886,29 @@ class ImportTest(unittest.TestCase):
                 field = {"CLIENT_COMMENT": "client_comment", "OSLK_EXPERTISE_NAME": "oslk_expertise_name",
                          "problem": "problem"}[canonical]
                 self.assertIsNone(getattr(rating, field))
+
+    def test_problem_prefers_original_and_falls_back_to_suggested_replacement(self):
+        index = HEADERS.index("suggested_replacement")
+        for reverse in (False, True):
+            for original, suggested, expected in (("Исходная проблема", "Совпадение справочника", "Исходная проблема"),
+                                                  (None, "Совпадение справочника", "Совпадение справочника"),
+                                                  ("  ", "Совпадение справочника", "Совпадение справочника"),
+                                                  ("Исходная проблема", None, "Исходная проблема"),
+                                                  (None, None, None)):
+                with self.subTest(reverse=reverse, original=original, suggested=suggested):
+                    values = list(VALUES)
+                    values[index] = suggested
+                    headers, cells = HEADERS + ["problem"], values + [original]
+                    if reverse:
+                        headers, cells = list(reversed(headers)), list(reversed(cells))
+                    self.assertEqual(self.workbook(headers, cells).ratings[0].problem, expected)
+
+    def test_single_problem_column_is_read_under_either_name(self):
+        index = HEADERS.index("suggested_replacement")
+        for name in ("suggested_replacement", "problem", "PROBLEM"):
+            with self.subTest(name=name):
+                headers = HEADERS[:index] + [name] + HEADERS[index + 1:]
+                self.assertEqual(self.workbook(headers, VALUES).ratings[0].problem, VALUES[index])
 
     def test_blank_processed_role_falls_back_to_original_role(self):
         preferred = vs.PREFERRED_RATING_COLUMNS["role_name"]
@@ -906,7 +929,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(self.workbook(headers, VALUES).ratings[0].role, "Бухгалтер")
 
     def test_allowed_pairs_still_reject_repeated_names(self):
-        for canonical, preferred in vs.PREFERRED_RATING_COLUMNS.items():
+        for canonical, preferred in vs.RATING_COLUMN_PAIRS.items():
             for duplicates in ([preferred.upper()], [canonical, canonical.upper()], [canonical, preferred.upper()]):
                 with self.subTest(canonical=canonical, duplicates=duplicates):
                     with self.assertRaises(vs.SchemaError):
@@ -927,7 +950,7 @@ class ImportTest(unittest.TestCase):
         read_role = lambda role: json.loads((out / next(f["name"] for f in manifest["files"] if f["role"] == role)).read_text())
         self.assertEqual(manifest["period"]["current"], "2026-08")
         fact = read_role("ratings")[0]
-        self.assertEqual((fact["mark"], fact["problem"], fact["role"]), (5, VALUES[11], "Бухгалтер"))
+        self.assertEqual((fact["mark"], fact["problem"], fact["role"]), (5, "Исходная проблема", "Бухгалтер"))
         detail = read_role("verbatim")["items"]["VOC-1"]
         self.assertEqual((detail["client_comment"], detail["oslk_expertise_name"]), (VALUES[7], VALUES[8]))
 

@@ -99,8 +99,8 @@ def reject_unrepresentable(extract: Extract) -> None:
 def problem_markup(fields: dict) -> dict:
     """Ключ проблематики справочника, её название и область — только у разметки с `problem_id`.
 
-    Название и область пишутся, когда отличаются от `problem` и `domain`: обычно название проблематики и есть
-    `problem` (suggested_replacement), и первая загрузка не несёт его дважды. Цитата — в lazy `verbatim`.
+    Название и область пишутся, когда отличаются от `problem` и `domain`: совпадают — первая загрузка не несёт
+    их дважды. Цитата — в lazy `verbatim`.
     """
     if not fields.get("problem_id"):
         return {}
