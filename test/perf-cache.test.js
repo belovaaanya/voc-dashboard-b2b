@@ -113,7 +113,7 @@ test('PERF-7 perf bench SHOULD measure every scenario on the fixture without err
   const result = spawnSync(process.execPath, ['tools/perf_bench.mjs', '--runs', '1', '--json', '--fixture'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   const timings = JSON.parse(result.stdout);
-  const steps = ['channel', 'channel-back', 'period', 'filter', 'focus', 'repeat'];
+  const steps = ['channel', 'channel-back', 'period', 'filter', 'focus', 'repeat', 'card-abm', 'card-off-abm', 'product-abm', 'card-nib', 'card-off-nib', 'product-nib'];
   assert.deepEqual(Object.keys(timings), ['paint', 'load', ...steps.flatMap((step) => [step, `${step}-full`])]);
   for (const step of steps) assert.ok(timings[`${step}-full`] >= timings[step], step);
   for (const [name, ms] of Object.entries(timings)) assert.ok(Number.isFinite(ms) && ms >= 0, name);
@@ -218,7 +218,9 @@ test('PERF-12 startLoading SHOULD fetch the opening files once and share the res
 });
 
 test('PERF-13 readiness SHOULD follow the own cache of each block and treat an empty slice as ready', async () => {
-  const { calendarEventsOf, calendarReady, conclusionReady, insightsOf } = await import('../site/js/state/event-analysis.js');
+  const { calendarEventsOf, calendarReady, insightsOf, insightsReady } = await import('../site/js/state/event-analysis.js');
+  const { conclusionReady } = await import('../site/js/blocks/conclusion.js');
+  const { conclusionFactors } = await import('../site/js/core/conclusion-payload.js');
   const rows = fixture('ratings');
   const reference = fixture('reference');
   const channel = rows[0].channel;
@@ -227,16 +229,24 @@ test('PERF-13 readiness SHOULD follow the own cache of each block and treat an e
   const state = { channel, filters: {} };
   const select = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference });
   const context = { rows, state, period, reference, label: createLabels(reference), select, slice: select().rows, minimumEventRatings: 0 };
+  const withLlm = (availability) => ({ ...context, llm: { knownAvailability: () => availability } });
 
-  assert.equal(conclusionReady(context), false);
+  assert.equal(insightsReady(context), false);
   assert.equal(calendarReady(context), false);
   insightsOf(context);
-  assert.equal(conclusionReady(context), true);
+  assert.equal(insightsReady(context), true);
   assert.equal(calendarReady(context), false, 'календарь ждёт только свой кэш');
+  /* Без прошлого периода спросить LLM не о чем: при любой доступности вывод расчётный и ждёт только календаря */
+  for (const availability of [true, null, false]) assert.equal(conclusionReady(withLlm(availability)), false, `LLM: ${availability}`);
   calendarEventsOf(context);
+  for (const availability of [true, null, false]) assert.equal(conclusionReady(withLlm(availability)), false, `пул не посчитан, LLM: ${availability}`);
+  conclusionFactors(context);
   assert.equal(calendarReady(context), true);
-  assert.equal(conclusionReady({ ...context, state: { ...state, filters: { segment: ['ММБ'] } } }), false, 'другой срез — не в кэше');
-  assert.equal(conclusionReady({ ...context, reference: { ...reference } }), false, 'другой справочник — не в кэше');
-  assert.equal(conclusionReady({ ...context, state: { ...state, filters: { segment: ['нет'] } }, slice: [] }), true, 'пустой срез расчёта не ждёт');
+  for (const availability of [true, null, false]) assert.equal(conclusionReady(withLlm(availability)), true, `LLM: ${availability}`);
+  assert.equal(insightsReady({ ...context, state: { ...state, filters: { segment: ['ММБ'] } } }), false, 'другой срез — не в кэше');
+  assert.equal(insightsReady({ ...context, reference: { ...reference } }), false, 'другой справочник — не в кэше');
+  for (const availability of [true, false]) {
+    assert.equal(conclusionReady({ ...withLlm(availability), state: { ...state, filters: { segment: ['нет'] } }, slice: [] }), true, 'пустой срез расчёта не ждёт');
+  }
   assert.equal(calendarReady({ ...context, rows: [] }), true);
 });

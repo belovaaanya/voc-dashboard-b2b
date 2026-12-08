@@ -195,6 +195,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `blocks/call-stats.js` | `detailsOpen` | раскрыта ли таблица «Подробнее по месяцам» |
 | `blocks/verbatim-table.js` | `tableQuery` | запрос поиска таблицы детализации |
 | `blocks/verbatim-table.js` | `tableFilters` | фильтры колонок таблицы детализации |
+| `blocks/trigger-drift.js` | `selectedCut` | разрез «Сдвига за квартал»: триггеры, продукты, роли или версии |
 | `blocks/role-tiles.js` | `refocusRole` | роль, плитке которой вернуть фокус после перерисовки |
 | `blocks/voc-segment.js` | `refocusCode` | сегмент, карточке которого вернуть фокус после перерисовки |
 
