@@ -18,6 +18,7 @@ export const PAGE_STATUS = {
   roles: PROD,
   roles2: BETA,
   rollout: BETA,
+  features: DEV,
   digest: DEV,
   incidents: DEV,
 };

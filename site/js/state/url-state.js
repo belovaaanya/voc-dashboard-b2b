@@ -29,7 +29,7 @@ const PARAM_FOCUS = 'focus';
 export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'problems'];
 
 /* J-151: страницы дашборда — пункты меню; «Главная» в URL не пишется */
-export const PAGES = ['voc', 'analyst', 'roles', 'roles2', 'rollout', 'digest', 'incidents'];
+export const PAGES = ['voc', 'analyst', 'roles', 'roles2', 'rollout', 'features', 'digest', 'incidents'];
 export const DEFAULT_PAGE = 'voc';
 /*
   «Для аналитика» — та же главная с теми же фильтрами и срезом, но блоки показывают продвинутые режимы и колонки.

@@ -48,6 +48,7 @@ export const SECTIONS = [
   { id: 'roles', label: 'VOC ролей', icon: 'users' },
   { id: 'roles2', label: 'Роли 2', icon: 'users', hint: 'Выбранная роль: динамика, события, антидрайверы и проблемы' },
   { id: 'rollout', label: 'Раскатки', icon: 'rollout', hint: 'Сравнение клиентов раскатки и остальных по списку пинов' },
+  { id: 'features', label: 'Фичи АБМ', icon: 'gantt', hint: 'Раскатки фич по версиям АБМ: когда фича дошла до 10 тыс., 100 тыс. и всех клиентов' },
   { id: 'digest', label: 'VOC-дайджест', icon: 'digest' },
   { id: 'incidents', label: 'Подбор инцидентов', icon: 'sliders', hint: 'Пороги правил на всей выгрузке: сколько инцидентов даст каждое' },
 ];

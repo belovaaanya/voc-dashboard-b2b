@@ -32,10 +32,10 @@ const navPages = () => {
 };
 const reset = () => { storage.clear(); mode.setDeveloperAllowed(false); };
 
-test('FT-1 у каждой страницы меню — явный статус; «Роли 2», «Раскатки» и «Путь до оценки» — бета, в разработке дайджест, «Подбор инцидентов», «Эмоции», «Статистика обзвона» и «Сдвиг триггеров за квартал»', () => {
+test('FT-1 у каждой страницы меню — явный статус; «Роли 2», «Раскатки» и «Путь до оценки» — бета, в разработке «Фичи АБМ», дайджест, «Подбор инцидентов», «Эмоции», «Статистика обзвона» и «Сдвиг триггеров за квартал»', () => {
   assert.deepEqual(PAGES.filter((page) => ![PROD, BETA, DEV].includes(PAGE_STATUS[page])), []);
   assert.deepEqual(SECTIONS.map(({ id }) => id).filter((id) => !(id in PAGE_STATUS)), []);
-  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['digest', 'incidents']);
+  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['features', 'digest', 'incidents']);
   assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === BETA), ['roles2', 'rollout']);
   assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions', 'trigger-drift']);
   assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === BETA), ['rating-path']);
@@ -68,11 +68,11 @@ test('FT-3 режим разработчика: видно всё, у стран
   reset();
   mode.setDeveloperAllowed(true);
   const { host, pages } = navPages();
-  assert.deepEqual(pages, ['voc', 'analyst', 'roles', 'roles2', 'rollout', 'digest', 'incidents']);
+  assert.deepEqual(pages, ['voc', 'analyst', 'roles', 'roles2', 'rollout', 'features', 'digest', 'incidents']);
   const digest = host.querySelectorAll('.side-nav__link').find((node) => node.dataset.page === 'digest');
   assert.ok(digest.classList.contains('side-nav__link--dev'));
   assert.equal(digest.querySelector('.tag').textContent, 'В разработке');
-  assert.equal(host.querySelectorAll('.side-nav__dev').length, 4, 'метка только у непроверенного');
+  assert.equal(host.querySelectorAll('.side-nav__dev').length, 5, 'метка только у непроверенного');
   assert.equal(resolvePage('digest'), 'digest', 'прямая ссылка открывает страницу');
   assert.equal(host.querySelector('[data-action="view-mode"]').textContent, 'Смотреть как продакт');
 });

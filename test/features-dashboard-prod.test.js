@@ -10,7 +10,7 @@ const readableTitle = () => card('analysis').querySelector('.card__title').textC
 const navPages = () => document.getElementById('side-nav').querySelectorAll('.side-nav__link').map((node) => node.dataset.page).filter(Boolean);
 
 test('меню: дайджест только в режиме разработчика', () => {
-  assert.deepEqual(navPages(), DEVELOPER ? ['voc', 'analyst', 'roles', 'roles2', 'rollout', 'digest', 'incidents'] : ['voc', 'analyst', 'roles', 'roles2', 'rollout']);
+  assert.deepEqual(navPages(), DEVELOPER ? ['voc', 'analyst', 'roles', 'roles2', 'rollout', 'features', 'digest', 'incidents'] : ['voc', 'analyst', 'roles', 'roles2', 'rollout']);
   assert.equal(Boolean(document.getElementById('side-nav').querySelector('[data-action="view-mode"]')), DEVELOPER);
 });
 

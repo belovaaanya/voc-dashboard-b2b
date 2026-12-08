@@ -358,6 +358,7 @@ VOC», как в макете; календарь и антидрайверы б
 | `rollout-compare` | `rollout` | [blocks-rollout](blocks-rollout.md) |
 | `rollout-dynamics` | `rollout` | [blocks-rollout](blocks-rollout.md) |
 | `rollout-cuts` | `rollout` | [blocks-rollout](blocks-rollout.md) |
+| `feature-rollouts` | `features` | [blocks-feature-rollouts](blocks-feature-rollouts.md) |
 
 ### Объект контекста
 
