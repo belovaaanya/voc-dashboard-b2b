@@ -4,7 +4,7 @@ import { EMPTY } from '../shell/block.js';
 import { element, svgNode } from '../ui/dom.js';
 import { formatCount, formatDateRange, formatRatings, formatSigned, formatVoc, plural } from '../core/format.js';
 import {
-  COMMON_CHANNEL, COMMON_NONE, DOWN, DRIFT_MIN_WEEK_RATINGS, DRIFT_WEEKS, DRIFT_Z, FEW, FLAT, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, PRODUCT_CUT, ROLE_CUT,
+  COMMON_NONE, DOWN, DRIFT_MIN_WEEK_RATINGS, DRIFT_WEEKS, DRIFT_Z, FEW, FLAT, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, PRODUCT_CUT, ROLE_CUT,
   TRIGGER_CUT, UP, VERSION_DRIFT_CUT, clampToExtent, driftCuts, driftExtent, driftGroups, triggerDrift,
 } from '../core/trigger-drift.js';
 import { earliestDate } from '../core/dates.js';
@@ -107,7 +107,9 @@ function tickStep(span) {
 }
 
 function tooltipOf(item, name, nameOf) {
-  const shift = item.against ? `К ${nameOf(item.against)} ${signed(item.y)}` : `Сдвиг за квартал ${signed(item.y)}`;
+  const shift = item.against
+    ? `К ${nameOf(item.against)} ${signed(item.change)}, на портрете ${signed(item.y)}`
+    : `Сдвиг за квартал ${signed(item.y)}`;
   return [
     element('strong', null, name),
     element('span', null, `VOC ${formatVoc(item.voc)} · к остальному каналу ${signed(item.x)}`),
@@ -250,7 +252,7 @@ function itemRow(item, { view, nameOf, onPick }) {
   button.dataset.code = item.code;
   button.setAttribute('aria-pressed', String(item.code === view.code));
   const shift = element('span', 'trigger-drift__shift');
-  shift.append(element('span', 'visually-hidden', 'Сдвиг за квартал '), item.verdict === FEW ? emptyValue('мало оценок') : signed(item.y));
+  shift.append(element('span', 'visually-hidden', item.against ? 'К прошлой версии ' : 'Сдвиг за квартал '), item.verdict === FEW ? emptyValue('мало оценок') : signed(item.y));
   button.append(
     element('span', 'trigger-drift__name', nameOf(item.code)),
     shift,
@@ -329,7 +331,7 @@ export function renderTriggerDrift(block, context) {
   }
   if (drift.status === 'few') {
     const rule = isVersion
-      ? `Сдвиг считается, когда у версии и у младшей версии той же ОС от ${minimum()}.`
+      ? `Сдвиг считается, когда у версии от ${minimum()} за квартал, а у прошлой версии той же ОС — от ${minimum()} за полгода.`
       : `Сдвиг считается, когда у ${words.forms[1]} от ${minimum()} и в этом квартале, и в прошлом.`;
     block.setContent(statusContent(tabs, statusPanel('trigger-drift__empty', {
       title: `Мало оценок у ${words.genitive}`,
@@ -373,20 +375,22 @@ export function renderTriggerDrift(block, context) {
 
   const hidden = drift.items.filter(({ verdict }) => verdict === FEW).length;
   const main = element('div', 'trigger-drift__main');
+  /* Общий сдвиг не вычтен (меньше трёх элементов со сравнением) — пояснение этого не обещает */
+  const subtracted = drift.commonBasis !== COMMON_NONE;
   const axes = isVersion
-    ? 'Справа — выше канала, слева — ниже; вверху — лучше прошлой версии, внизу — хуже. Обычная разница соседних версий вычтена: видно, что случилось с самой версией.'
-    : `Справа — выше канала, слева — ниже; вверху — улучшается, внизу — ухудшается. Общее изменение канала вычтено: видно, что случилось ${words.self}.`;
+    ? `Справа — выше канала, слева — ниже; вверху — лучше прошлой версии, внизу — хуже.${subtracted ? ' Обычная разница соседних версий вычтена: видно, что случилось с самой версией.' : ''}`
+    : `Справа — выше канала, слева — ниже; вверху — улучшается, внизу — ухудшается.${subtracted ? ` Общее изменение канала вычтено: видно, что случилось ${words.self}.` : ''}`;
   const window = isVersion
     ? [
       `Квартал ${formatDateRange(drift.now.from, drift.now.to)}; прошлая версия — ближайшая младшая версия той же ОС с ${minimum()} за ${formatDateRange(drift.before.from, drift.now.to)}.`,
       drift.commonBasis === COMMON_NONE
-        ? 'Версий со сравнением меньше трёх — обычная разница с прошлой версией не вычитается.'
+        ? 'Версий со сравнением меньше трёх — обычная разница с прошлой версией не вычитается: по двум не отличить общее от своего.'
         : `Обычная разница с прошлой версией — ${signed(drift.common)}, на портрете вычтена.`,
     ]
     : [
       `Квартал ${formatDateRange(drift.now.from, drift.now.to)} против ${formatDateRange(drift.before.from, drift.before.to)}.`,
-      drift.commonBasis === COMMON_CHANNEL
-        ? `${words.genitive[0].toUpperCase()}${words.genitive.slice(1)} со сравнением меньше трёх — вычтен сдвиг VOC всего канала за квартал: ${signed(drift.common)}.`
+      drift.commonBasis === COMMON_NONE
+        ? `${words.genitive[0].toUpperCase()}${words.genitive.slice(1)} со сравнением меньше трёх — общий сдвиг не вычитается: по двум не отличить общее от своего.`
         : `Общий сдвиг ${words.genitive} канала за квартал — ${signed(drift.common)}, на портрете вычтен.`,
     ];
   const few = isVersion ? `меньше ${minimum()} за квартал или нет прошлой версии с ${minimum()}` : `меньше ${minimum()} в одном из кварталов`;

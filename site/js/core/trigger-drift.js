@@ -171,32 +171,27 @@ function rawPoint(total, code, end, series, older) {
 /** Медиана — от стольких элементов: медиана двух — их середина, и один из двух всегда выглядел бы растущим. */
 export const DRIFT_MEDIAN_MIN = 3;
 export const COMMON_MEDIAN = 'median';
-export const COMMON_CHANNEL = 'channel';
 export const COMMON_NONE = 'none';
 
 /*
-  Общий сдвиг недели: медиана изменений, если элементов с оценками хватает; иначе — изменение VOC всего канала
-  к прошлому кварталу. У версий база — соседняя версия, а не прошлый квартал: при меньше трёх версиях не вычитается
+  Общий сдвиг недели: медиана изменений, если элементов с оценками хватает; иначе не вычитается ничего. Сдвиг всего
+  канала тут не замена: две роли — почти весь канал, его сдвиг — то же среднее двух
 */
-function commonShift(usable, total, end, older) {
+function commonShift(usable) {
   if (usable.length >= DRIFT_MEDIAN_MIN) return { common: median(usable), basis: COMMON_MEDIAN };
-  if (!usable.length) return { common: null, basis: null };
-  if (older) return { common: 0, basis: COMMON_NONE };
-  const now = stats(windowOf(total, end - DRIFT_WEEKS + 1, end));
-  const before = stats(windowOf(total, end - 2 * DRIFT_WEEKS + 1, end - DRIFT_WEEKS));
-  return { common: now && before ? now.voc - before.voc : 0, basis: COMMON_CHANNEL };
+  return usable.length ? { common: 0, basis: COMMON_NONE } : { common: null, basis: null };
 }
 
 /** Все элементы на неделе: изменение каждого минус общий сдвиг — провал у всех сразу ничего не отмечает. */
 function weekPoints(total, series, older, end) {
   const raw = [...series.keys()].map((code) => [code, rawPoint(total, code, end, series, older)]).filter(([, point]) => point);
   const usable = raw.filter(([, point]) => point.enough).map(([, point]) => point.change);
-  const { common, basis } = commonShift(usable, total, end, older);
+  const { common, basis } = commonShift(usable);
   const points = new Map();
   for (const [code, point] of raw) {
     const y = point.change - (common ?? 0);
     const verdict = !point.enough ? FEW : Math.abs(y) <= DRIFT_Z * point.se ? FLAT : y < 0 ? DOWN : UP;
-    points.set(code, { ...point, y, verdict });
+    points.set(code, { ...point, y, verdict, basis });
   }
   return { common, basis, points };
 }
@@ -241,7 +236,9 @@ function computeDrift(rows, to, cut, keys) {
       if (point) tail.push(point);
     }
     const before = previous.points.get(code);
-    const confirmed = (now.verdict === UP || now.verdict === DOWN) && before?.verdict === now.verdict;
+    /* Подтверждает только та же мера: та же база версии и тот же вычтенный общий сдвиг, что неделю назад */
+    const confirmed = (now.verdict === UP || now.verdict === DOWN) && before?.verdict === now.verdict
+      && before.against === now.against && before.basis === now.basis;
     return { code, ...now, confirmed, group: confirmed ? groupOf(now) : null, tail };
   });
   if (!items.some(({ verdict }) => verdict !== FEW)) {

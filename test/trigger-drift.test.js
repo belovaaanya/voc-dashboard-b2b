@@ -9,7 +9,7 @@ globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
 globalThis.requestAnimationFrame ??= () => 1;
 const { EMPTY, createBlock } = await import('../site/js/shell/block.js');
 const { renderTriggerDrift } = await import('../site/js/blocks/trigger-drift.js');
-const { COMMON_CHANNEL, COMMON_MEDIAN, COMMON_NONE, DOWN, DRIFT_HISTORY_WEEKS, DRIFT_WEEKS, FEW, FLAT, GROUPS, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, UP, driftExtent, driftGroups, triggerDrift } = await import('../site/js/core/trigger-drift.js');
+const { COMMON_MEDIAN, COMMON_NONE, DOWN, DRIFT_HISTORY_WEEKS, DRIFT_WEEKS, FEW, FLAT, GROUPS, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, UP, driftExtent, driftGroups, triggerDrift } = await import('../site/js/core/trigger-drift.js');
 const { shiftDay } = await import('../site/js/core/dates.js');
 
 const FIRST_MONDAY = '2026-01-05';
@@ -445,17 +445,15 @@ test('блок: «Версии» — группы и легенда про пр�
   });
 });
 
-test('ядро: меньше трёх элементов со сравнением — вычитается сдвиг всего канала, а не середина двух', () => {
-  /* Две роли: одна падает. Медиана двух сделала бы вторую «растущей» на столько же */
+test('ядро: меньше трёх элементов со сравнением — общий сдвиг не вычитается: ровная роль не «растёт»', () => {
+  /* Две роли — почти весь канал: и медиана двух, и сдвиг канала сделали бы ровную роль «растущей» */
   const place = { Вход: { role: 'Предприниматель' }, Сбой: { role: 'Бухгалтер' } };
   const rows = withField(history(WEEKS, ['Вход', 'Сбой'], dropping), (trigger) => place[trigger]);
   const drift = triggerDrift(rows, { to: TO, cut: ROLE_CUT, channel: 'АБМ' });
-  assert.equal(drift.commonBasis, COMMON_CHANNEL);
+  assert.deepEqual([drift.commonBasis, drift.common], [COMMON_NONE, 0]);
   const item = (code) => drift.items.find((entry) => entry.code === code);
-  const channel = (item('Бухгалтер').change + item('Предприниматель').change) / 2;
-  assert.ok(Math.abs(drift.common - channel) < 1e-9, 'роли поровну: сдвиг канала — среднее их изменений');
   assert.equal(item('Бухгалтер').verdict, DOWN);
-  assert.notEqual(item('Предприниматель').verdict, DOWN);
+  assert.equal(item('Предприниматель').verdict, FLAT);
   /* Версий две: базы-квартала у них нет — ничего не вычитается */
   const versions = withField(history(WEEKS, ['Вход', 'Сбой'], () => STEADY), (trigger) => ({ app_version: trigger === 'Вход' ? '1.0' : '1.1', device_os: 'ios' }));
   const pair = triggerDrift(versions, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'АБМ' });
@@ -466,6 +464,41 @@ test('блок: сноска называет базу общего сдвига
   const place = { Вход: { role: 'Предприниматель' }, Сбой: { role: 'Бухгалтер' } };
   const rows = withField(history(WEEKS, ['Вход', 'Сбой'], dropping), (trigger) => place[trigger]);
   withCut(rows, {}, 'Роли', (card) => {
-    assert.match(readableText(card.querySelector('.trigger-drift__note')), /Ролей со сравнением меньше трёх — вычтен сдвиг VOC всего канала/);
+    assert.match(readableText(card.querySelector('.trigger-drift__note')), /Ролей со сравнением меньше трёх — общий сдвиг не вычитается/);
+    assert.doesNotMatch(readableText(card.querySelector('.trigger-drift__lead')), /вычтено/);
   });
+});
+
+test('разрез «Версии»: смена базы между неделями не подтверждает сдвиг', () => {
+  /* 12.1 набирает 390 оценок за полгода ровно к последней неделе: неделю назад 12.2 сравнивался с 12.0 */
+  const place = { Old: { app_version: '12.0', device_os: 'and' }, Mid: { app_version: '12.1', device_os: 'and' }, New: { app_version: '12.2', device_os: 'and' }, Other: { app_version: '1.0', device_os: 'ios' } };
+  const marks = (trigger, index) => {
+    if (trigger === 'Mid') return index === WEEKS - 1 ? Array(390).fill(5) : [];
+    if (trigger === 'New') return index >= DROP_FROM + 1 ? POOR : [];
+    return STEADY;
+  };
+  const rows = withField(history(WEEKS, Object.keys(place), marks), (trigger) => place[trigger]);
+  const drift = triggerDrift(rows, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'АБМ' });
+  const fresh = drift.items.find(({ code }) => code === 'Android 12.2');
+  assert.equal(drift.historyOf('Android 12.2').at(-2).against, 'Android 12.0');
+  assert.equal(fresh.against, 'Android 12.1');
+  assert.equal(fresh.verdict, DOWN);
+  assert.equal(drift.historyOf('Android 12.2').at(-2).verdict, DOWN, 'знак тот же — подтвердил бы, не будь смены базы');
+  assert.equal(fresh.confirmed, false);
+});
+
+test('блок: смена разреза снимает выбор', () => {
+  const block = createBlock({ id: 'trigger-drift', title: 'Сдвиг триггеров за квартал' });
+  renderTriggerDrift(block, { ...blockContext(READY), reference: PRODUCTS, state: { filters: FILTERS, channel: 'АБМ' } });
+  const card = block.element;
+  card.querySelectorAll('.trigger-drift__row').find((row) => row.dataset.code === 'Сбой').click();
+  assert.ok(card.querySelector('.focus-chip'));
+  try {
+    tabOf(card, 'Продукты').click();
+    assert.equal(card.querySelector('.focus-chip'), null);
+    assert.ok(card.querySelectorAll('.trigger-drift__row').every((row) => row.getAttribute('aria-pressed') === 'false'));
+  } finally {
+    tabOf(card, 'Триггеры').click();
+  }
+  assert.equal(card.querySelector('.focus-chip'), null, 'возврат к триггерам выбор не восстанавливает');
 });
