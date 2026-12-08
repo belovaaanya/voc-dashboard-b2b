@@ -113,8 +113,15 @@
   /* Воронки «Конверсия опроса» и обзвона (funnel-flow.css): серый по этапам от светлого к тёмному, внешние слои — белый с прозрачностью */
   --funnel-fill-start: #C9C9CE;
   --funnel-fill-end: #3E3E44;
-  --funnel-layer-far: rgba(255, 255, 255, 0.08);
-  --funnel-layer-near: rgba(255, 255, 255, 0.16);
+  /*
+    Внешние слои — непрозрачные: смесь тона с подложкой карточки. Копии потока прогрессивного размытия лежат друг на
+    друге, полупрозрачные слои при этом складывались бы ярче. Доля ближнего — уже с дальним под ним
+  */
+  --funnel-layer-ink: #FFFFFF;
+  --funnel-layer-far-share: 8%;
+  --funnel-layer-near-share: 23%;
+  --funnel-layer-far: color-mix(in srgb, var(--funnel-layer-ink) var(--funnel-layer-far-share), var(--color-surface));
+  --funnel-layer-near: color-mix(in srgb, var(--funnel-layer-ink) var(--funnel-layer-near-share), var(--color-surface));
   /* Тоны колонок воронки между светлым и тёмным — от тех же двух токенов, поэтому в светлой теме не повторяются */
   --funnel-step-share: 25%;
   --funnel-fill-1: color-mix(in oklab, var(--funnel-fill-end) var(--funnel-step-share), var(--funnel-fill-start));
@@ -840,8 +847,9 @@
   --color-purple: #6F45D6;
   --funnel-fill-start: #DCDCE0;
   --funnel-fill-end: #8E8E95;
-  --funnel-layer-far: rgba(17, 24, 39, 0.04);
-  --funnel-layer-near: rgba(17, 24, 39, 0.07);
+  --funnel-layer-ink: #111827;
+  --funnel-layer-far-share: 4%;
+  --funnel-layer-near-share: 11%;
   /* D-63: на белом те же оттенки плотнее */
   --emotion-anger: #FF6A24;
   --emotion-anxiety: #F5B400;

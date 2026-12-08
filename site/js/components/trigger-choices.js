@@ -4,7 +4,7 @@ import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { searchField } from './search-field.js';
 
-const UNGROUPED = 'Без продукта';
+export const UNGROUPED = 'Без продукта';
 let nextInstance = 0;
 
 export function triggerGroups(options, reference, channel) {

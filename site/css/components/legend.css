@@ -52,6 +52,14 @@
   background: var(--tone);
 }
 
+/* Кольцо — пустая точка: ступень, ещё не дошедшая до полной (вехи «Фич АБМ») */
+.legend-item__ring {
+  width: var(--status-dot-size-sm);
+  height: var(--status-dot-size-sm);
+  border: calc(var(--divider-width) * 2) solid var(--tone);
+  border-radius: var(--radius-pill);
+}
+
 /* Ромб — вторая форма точки: триггер на сфере «Пути до оценки» */
 .legend-item__diamond {
   width: var(--status-dot-size-sm);
