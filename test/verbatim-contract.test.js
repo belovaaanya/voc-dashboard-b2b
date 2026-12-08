@@ -28,10 +28,10 @@ function assertFigmaComposition(source, css) {
   assert.doesNotMatch(source, /'Новые'/);
   assert.doesNotMatch(source, /ai: true/, 'J-147: метки «Сделано с AI» у «Топ проблем» пока нет');
   assert.match(source, /segmented\(\{\s*label: 'Динамика топа проблем'/);
-  /* J-113, J-114: таблица проблем и лента комментариев справа заменили ряд карточек (J-23, R-22); J-139: списка групп слева нет */
-  assert.match(css, /\.verbatim-problems \{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) calc\(var\(--rail-width\) - 2 \* var\(--card-padding\)\)/s);
+  /* Таблица проблем во всю ширину, над ней — карточка выбранной проблемы: сводка с динамикой и цитаты (ряд карточек J-23 и лента справа J-113 — в прошлом) */
+  assert.match(css, /\.problem-spotlight \{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 2fr\)/s);
   assert.match(source, /PROBLEM_PAGE = 10/);
-  assert.match(source, /FEED_PAGE = 20/);
+  assert.match(source, /FEED_PAGE = 4/);
   assert.match(source, /element\('table', 'problem-table'\)/);
   assert.doesNotMatch(css, /\.problem-table[^{}]*:focus-visible[^{}]*\{[^}]*outline\s*:/, 'фокус строки — общее кольцо каркаса, отличное от рамки выбора (WCAG 2.4.7)');
   assert.doesNotMatch(css, /\.card--verbatim-table[^}]*min-height/s, 'C-06: высота таблицы — по содержимому');
@@ -108,10 +108,10 @@ test('VB-6 cards and table SHOULD preserve the measured Figma composition', () =
 
 test('J-113 positive control: a row of cards instead of the table and feed MUST fail the composition guard', () => {
   const source = read('site/js/blocks/verbatim-cards.js');
-  const cardsRow = CSS.replace('minmax(0, 1fr) calc(var(--rail-width) - 2 * var(--card-padding))', 'repeat(4, minmax(0, 1fr))');
+  const cardsRow = CSS.replace('grid-template-columns: minmax(0, 1fr) minmax(0, 2fr)', 'grid-template-columns: repeat(4, minmax(0, 1fr))');
   assert.notEqual(cardsRow, CSS);
   assert.throws(() => assertFigmaComposition(source, cardsRow));
-  assert.throws(() => assertFigmaComposition(source.replace('FEED_PAGE = 20', 'FEED_PAGE = 5'), CSS));
+  assert.throws(() => assertFigmaComposition(source.replace('FEED_PAGE = 4', 'FEED_PAGE = 20'), CSS));
   assert.throws(() => assertFigmaComposition(source.replace('PROBLEM_PAGE = 10', 'PROBLEM_PAGE = 4'), CSS));
 });
 
@@ -177,7 +177,7 @@ test('экспертиза — кнопка раскрытия строки: к�
 
 test('E-11 скелет скрыт и не откликается на наведение; доля — число цвета текста со стрелкой тона', () => {
   assert.match(CSS, /\.problem-table--skeleton\s*\{[^}]*visibility:\s*hidden/);
-  assert.match(CSS, /\.verbatim-feed--skeleton\s*\{[^}]*visibility:\s*hidden/);
+  assert.match(CSS, /\.problem-spotlight--skeleton\s*\{[^}]*visibility:\s*hidden/);
   const cards = read('site/js/blocks/verbatim-cards.js');
   assert.match(cards, /element\('table', 'problem-table problem-table--skeleton'\)/);
   assert.match(cards, /delta\(\{[^}]*plain: true[^}]*\}\)/);

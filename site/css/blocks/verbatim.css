@@ -5,6 +5,7 @@
   container: verbatim-problems / inline-size;
 }
 
+/* Раскладка «таблица и лента справа» — у блока «Эмоции»; у «Топ проблем» лента — в карточке над таблицей */
 .verbatim-problems {
   --feed-width: calc(var(--rail-width) - 2 * var(--card-padding));
   --feed-gap: calc(var(--gap-section) + 2 * var(--card-padding));
@@ -22,23 +23,6 @@
   align-items: stretch;
 }
 
-/* Период и шаг «Топ проблем» кончаются у линии ленты: отступ шапки справа (`--head-end`, card--column-head в shell.css) */
-.card--verbatim:has(.verbatim-problems__feed:not([hidden])) {
-  --head-end: calc(var(--rail-width) + var(--gap-section));
-}
-
-/* Лента свёрнута — контролы кончаются у полосы кнопки «Отзывы», как у графика при скрытом календаре */
-.card--verbatim:has(.verbatim-problems--no-feed) {
-  --head-end: calc(var(--control-height) + 2 * var(--space-4));
-}
-
-/* J-136: лента скрыта — таблица забирает её место */
-.verbatim-problems--no-feed {
-  grid-template-columns: minmax(0, 1fr);
-  /* Свёрнутая лента — полоса с кнопкой «Отзывы» у правого края (J-148): линия — левее круга, не через него */
-  background-position: calc(100% - var(--side-toggle-reserve) + var(--space-4)) 0;
-}
-
 
 .verbatim-problems__feed[hidden],
 .verbatim-detail__paging[hidden] {
@@ -52,30 +36,12 @@
     background-image: none;
   }
 
-  /* Лента под таблицей: кнопка — строкой над ней, подпись свёрнутой ленты — слева от круга */
-  /* Не static: кнопка остаётся опорой своей зоны нажатия `::before` */
-  .verbatim-problems > .side-toggle {
-    position: relative;
-    order: 1;
-    width: auto;
-    flex-direction: row-reverse;
-    justify-self: end;
-  }
-
-  .verbatim-problems > .side-toggle .side-toggle__label {
-    writing-mode: horizontal-tb;
-  }
-
   .verbatim-problems__feed {
     order: 2;
   }
 
   .verbatim-problems__feed > .verbatim-feed {
     inset-block-start: 0;
-  }
-
-  .side-toggle-host--collapsed.verbatim-problems:has(> .side-toggle) {
-    padding-inline-end: 0;
   }
 
   .verbatim-problems__feed {
@@ -97,6 +63,149 @@
   /* Верхняя строка колонки — под кнопку ленты: прокрученные комментарии не проходят под ней */
   inset-block-start: calc(var(--control-height) + var(--space-3));
   overflow-y: auto;
+}
+
+/*
+  «Топ проблем»: таблица во всю ширину, над ней — карточка выбранной проблемы. Слева в карточке — название, сводка и
+  динамика с точными значениями, справа — цитаты в две колонки; на узком блоке всё одной колонкой
+*/
+.problem-spotlight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-8);
+  padding-block: var(--space-2) var(--space-6);
+  border-block-end: var(--hairline) solid var(--color-card-border);
+}
+
+.problem-spotlight__summary {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.problem-spotlight__title span {
+  font: var(--type-text-strong);
+  letter-spacing: var(--tracking-text-strong);
+}
+
+.problem-spotlight__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  margin: 0;
+}
+
+.problem-spotlight__figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.problem-spotlight__term {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.problem-spotlight__value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-strong);
+  font: var(--type-value-sm);
+  letter-spacing: var(--tracking-value-sm);
+}
+
+.problem-spotlight__value strong {
+  font: inherit;
+}
+
+.problem-spotlight__was {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.problem-spotlight__trend {
+  margin: 0;
+}
+
+.problem-spotlight__caption {
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+/* Цитаты — две колонки; между рядами линия, как между отзывами ленты. Текст крупнее и прямой: его читают, а не сканируют */
+.problem-spotlight .problem-spotlight__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-8);
+}
+
+.problem-spotlight__list > .verbatim-feed__item:nth-child(-n + 2) {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.problem-spotlight__list .verbatim-feed__quote {
+  font: var(--type-text);
+  letter-spacing: var(--tracking-text);
+}
+
+.problem-spotlight__quotes {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.problem-spotlight__empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.problem-spotlight--skeleton {
+  visibility: hidden;
+}
+
+/* У скелета нет чисел и линии: левая часть держит их высоту, загрузка почти не сдвигает таблицу */
+.problem-spotlight--skeleton .problem-spotlight__summary {
+  min-height: calc(var(--space-10) * 5);
+}
+
+@container verbatim-problems (max-width: 960px) {
+  .problem-spotlight {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .problem-spotlight .problem-spotlight__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .problem-spotlight__list > .verbatim-feed__item:nth-child(2) {
+    padding-block-start: var(--space-5);
+    border-block-start: var(--hairline) solid var(--color-card-border);
+  }
+}
+
+/* Вид «График»: шаги строки — одной линией в колонке «Динамика», без подписей над точками */
+.problem-table .problem-table__trend {
+  --sparkline-label-room: 0;
+  width: calc(var(--space-10) * 5);
+  min-width: calc(var(--space-10) * 5);
+  padding-inline: var(--space-3);
+  border-inline-start: var(--hairline) solid var(--color-card-border);
+}
+
+.problem-table__trend .sparkline--wide {
+  height: var(--space-6);
 }
 
 .verbatim-problems__list {
@@ -177,11 +286,6 @@
   letter-spacing: var(--tracking-caption);
 }
 
-.verbatim-feed--skeleton {
-  visibility: hidden;
-  /* Как у загруженной ленты: её верхняя строка — под кнопку ленты */
-  margin-block-start: calc(var(--control-height) + var(--space-3));
-}
 
 
 

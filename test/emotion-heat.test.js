@@ -239,7 +239,7 @@ test('J-348 плитки над таблицей «Для аналитика»: 
   check('zone-3', ['Острая'], 'столбик накала 3');
   check('tone-neutral', ['Пожелания'], 'тон «Нейтрально» в кольце');
   pick('zone-3').dispatch('click');
-  const feed = readableText(block.element.querySelector('.verbatim-problems__feed'));
+  const feed = readableText(block.element.querySelector('.problem-spotlight__quotes'));
   assert.match(feed, /Синтетика A0/);
   assert.doesNotMatch(feed, /Синтетика B|Синтетика W/, 'в ленте только отзывы выбора');
   assert.match(block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).startsWith('Доля')).title, /жалобы выбора от всех оценок среза/);
