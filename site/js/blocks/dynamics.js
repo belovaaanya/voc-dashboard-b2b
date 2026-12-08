@@ -1,4 +1,4 @@
-import { chartTimeline } from '../components/chart-timeline.js';
+import { chartTimeline, keepTimelineFocus } from '../components/chart-timeline.js';
 import { chartTooltip, showChartTooltip } from '../components/chart-tooltip.js';
 import { observeStage } from '../components/stage-observer.js';
 import { dateRange, selectionDays, toggleDays } from '../state/chart-selection.js';
@@ -22,7 +22,7 @@ import { planFor } from '../core/plan.js';
 import { roundDelta, roundVoc } from '../core/round.js';
 import { SCALE_OPTIONS, buildTimeSeries, markPartial, recommendedScale, wholeBucketRange, withDamage } from '../core/timeseries.js';
 import { latestDate } from '../core/dates.js';
-import { ANOMALY_EVENT, EVENT_LANES, INCIDENT_EVENT, ROLLOUT_EVENT, SUSTAINED_EVENT, eventHint, eventLanes, majorEvents } from '../core/calendar.js';
+import { ANOMALY_EVENT, EVENT_LANES, INCIDENT_EVENT, RELEASE_EVENT, ROLLOUT_EVENT, SUSTAINED_EVENT, eventHint, eventLanes, majorEvents } from '../core/calendar.js';
 import { calendarEventsOf, calendarReady } from '../state/event-analysis.js';
 
 /* График рисуется в пикселях сцены, а не в растянутом viewBox: иначе на узкой странице текст мельче роли (B-17) */
@@ -130,7 +130,7 @@ const DAMAGE_BARS = { caption: DAMAGE_CAPTION, share: DAMAGE_SHARE, tone: 'damag
 const barsAxisWidth = (bars) => Math.max(bars.spec.caption.length, bars.spec.format(bars.axis.max).length) * COUNT_CHAR_WIDTH + COUNT_AXIS_GAP;
 
 /*
-  Полоса событий под осью дат (неделя 16–22.11, только «Для аналитика»): строка на тип, точка — в интервале графика
+  Полоса событий под осью дат (неделя 16–22.11; с 08.12 и на главной — три типа): строка на тип, точка — в интервале графика
   на той же оси X. Высота строки — 10. Точка трёх размеров (`level` клетки из `eventLanes`): у снижения и аварии — сила
   события, у остальных — число событий интервала
 */
@@ -144,6 +144,9 @@ const SIZE_HINT = {
   count: 'Размер — число событий',
 };
 const stripHeight = (lanes) => (lanes.length ? LANE_GAP + lanes.length * LANE_HEIGHT : 0);
+/* Просьба пользователя 08.12: в «Для продакта» — три строки, снижение VOC и две частые его причины */
+const PRODUCT_LANE_KINDS = new Set([ANOMALY_EVENT, INCIDENT_EVENT, RELEASE_EVENT]);
+const stripEvents = (events, analyst) => (analyst ? events : events.filter(({ kind }) => PRODUCT_LANE_KINDS.has(kind)));
 
 function frameFor({ width, height }, bars, strip = 0, cards = 0) {
   const right = bars ? barsAxisWidth(bars) : MARGIN.right;
@@ -573,7 +576,10 @@ const CALENDAR_WAIT_FRAMES = 120;
 function awaitCalendar(block, context, frames = CALENDAR_WAIT_FRAMES) {
   requestAnimationFrame(() => {
     if (lastContexts.get(block) !== context) return;
-    if (calendarReady(context)) renderDynamics(block, context);
+    if (calendarReady(context)) {
+      keepTimelineFocus(block, block.element);
+      renderDynamics(block, context);
+    }
     else if (frames > 1) awaitCalendar(block, context, frames - 1);
   });
 }
@@ -960,17 +966,18 @@ function drawChart(block, context, stage, tooltip, model, size) {
 }
 
 function renderChart(block, context, scale, plan) {
-  /* Полоса событий — только в разделе «Для аналитика» (J-228): на главной график без неё */
+  /* Полоса событий: в «Для аналитика» — все типы, на главной — только `PRODUCT_LANE_KINDS` */
   const base = chartModel(context, scale, plan);
   /*
     События считает календарь — отложенно и не на кадрах жеста таймлайна (`ready: calendarReady`). Полоса берёт их
     только готовыми из общего кэша, а пока их нет — график рисуется без неё и перерисовывается, когда календарь досчитал
   */
-  const wanted = context.analyst && context.slice.length > 0;
+  const wanted = context.slice.length > 0;
   const ready = wanted && calendarReady(context);
   if (wanted && !ready) awaitCalendar(block, context);
   const events = ready ? calendarEventsOf(context) : [];
-  const model = { ...base, lanes: ready ? eventLanes(events, base.current, context.slice) : [], cards: SHOW_EVENT_CARDS ? majorEvents(events, base.current, context.slice) : [] };
+  const model = { ...base, lanes: ready ? eventLanes(stripEvents(events, context.analyst), base.current, context.slice) : [],
+    cards: SHOW_EVENT_CARDS ? majorEvents(context.analyst ? events : [], base.current, context.slice) : [] };
   const chart = element('div', modeOf(context) === MODE_DAMAGE ? 'chart chart--damage' : 'chart');
   chart.append(chartLegend(context, model));
   const stage = element('div', 'chart-stage');
