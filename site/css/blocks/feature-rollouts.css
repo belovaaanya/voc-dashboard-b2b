@@ -4,10 +4,12 @@
   /* Шкала не уже `--feature-gantt-scale` — дальше прокрутка */
   --feature-gantt-scale: calc(var(--space-10) * 28);
   --feature-gantt-bar: calc(var(--space-8) + var(--space-1));
-  /* Ступени охвата — доли тона раскатки (D-64): чем больше клиентов, тем плотнее */
-  --feature-gantt-10k: color-mix(in srgb, var(--color-purple) var(--tone-rim), transparent);
-  --feature-gantt-100k: color-mix(in srgb, var(--color-purple) var(--tone-value-edge), transparent);
-  --feature-gantt-open-end: color-mix(in srgb, var(--color-purple) var(--tone-tint), transparent);
+  /* Полоска — поверхность карточки, ступени — полупрозрачный белый (D-64): чем больше клиентов, тем плотнее */
+  --feature-gantt-10k: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), transparent);
+  --feature-gantt-100k: color-mix(in srgb, var(--color-text-strong) calc(var(--tone-tint) * 2), transparent);
+  --feature-gantt-open-end: transparent;
+  --feature-gantt-plan: color-mix(in srgb, var(--color-text-strong) var(--tone-rim), transparent);
+  --feature-gantt-radius: var(--radius-problem-card);
   /* «На всех» — нейтральный градиент вместо цвета: раскатка закончена, внимание ей не нужно */
   --feature-gantt-done: linear-gradient(90deg,
     color-mix(in srgb, var(--color-neutral) var(--tone-rim), transparent),
@@ -177,7 +179,7 @@
   width: max(var(--space-1), calc((var(--gantt-to) - var(--gantt-from)) * 100%));
   height: var(--space-1);
   border-radius: var(--radius-plan-band-key);
-  background: var(--feature-gantt-10k);
+  background: var(--feature-gantt-100k);
 }
 
 /* Полоска раскатки — плоский блок, ступени — отдельные блоки через зазор, как этапы на шкале плана работ */
@@ -187,7 +189,10 @@
   width: max(var(--feature-gantt-bar), calc((var(--gantt-to) - var(--gantt-from)) * 100%));
   height: 100%;
   container-type: inline-size;
-  border-radius: var(--radius-tag);
+  border: var(--card-border-width) solid var(--color-card-border);
+  border-radius: var(--feature-gantt-radius);
+  background: var(--card-surface);
+  box-shadow: var(--card-shadow);
   cursor: default;
 }
 
@@ -262,7 +267,7 @@
   flex: none;
   margin-left: auto;
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-tag);
+  border-radius: var(--radius-pill);
   background: var(--inverse-surface);
   color: var(--inverse-text);
   font: var(--type-caption-strong);
@@ -289,10 +294,9 @@
   top: 0;
   width: calc((var(--gantt-to) - var(--gantt-from)) * 100%);
   height: 100%;
-  border: var(--divider-width) dashed var(--feature-gantt-100k);
+  border: var(--divider-width) dashed var(--feature-gantt-plan);
   border-left: 0;
-  background: var(--feature-gantt-open-end);
-  border-radius: 0 var(--radius-tag) var(--radius-tag) 0;
+  border-radius: 0 var(--feature-gantt-radius) var(--feature-gantt-radius) 0;
 }
 
 .feature-gantt__planned--moved {
@@ -300,4 +304,10 @@
   margin-left: var(--feature-gantt-gap);
   border-color: var(--feature-gantt-moved);
   background: color-mix(in srgb, var(--color-orange) var(--tone-tint), transparent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .feature-gantt__bar {
+    background: var(--card-surface-solid);
+  }
 }

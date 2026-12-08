@@ -154,9 +154,9 @@ function grid(domain, today) {
 function legend(groups, open) {
   const moved = groups.some((group) => open.has(group.version) && group.items.some((item) => item.lanes.some(({ timeline }) => timeline.planned?.parts.some((part) => part.moved))));
   return legendList([
-    legendItem('идёт раскатка, чип — сколько клиентов', 'purple', 'band'),
-    legendItem('на всех клиентах', 'faint', 'band'),
-    legendItem('план на всех', 'purple', 'dash'),
+    legendItem('идёт раскатка, чип — сколько клиентов', 'faint', 'band'),
+    legendItem('на всех клиентах', 'quiet', 'band'),
+    legendItem('план на всех', 'quiet', 'dash'),
     moved && legendItem('сдвиг плана', 'orange', 'dash'),
   ].filter(Boolean), 'feature-gantt__legend');
 }
