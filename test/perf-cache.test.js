@@ -220,6 +220,7 @@ test('PERF-12 startLoading SHOULD fetch the opening files once and share the res
 test('PERF-13 readiness SHOULD follow the own cache of each block and treat an empty slice as ready', async () => {
   const { calendarEventsOf, calendarReady, insightsOf, insightsReady } = await import('../site/js/state/event-analysis.js');
   const { conclusionReady } = await import('../site/js/blocks/conclusion.js');
+  const { conclusionFactors } = await import('../site/js/core/conclusion-payload.js');
   const rows = fixture('ratings');
   const reference = fixture('reference');
   const channel = rows[0].channel;
@@ -235,12 +236,13 @@ test('PERF-13 readiness SHOULD follow the own cache of each block and treat an e
   insightsOf(context);
   assert.equal(insightsReady(context), true);
   assert.equal(calendarReady(context), false, 'календарь ждёт только свой кэш');
-  assert.equal(conclusionReady(withLlm(true)), true, 'с LLM вывод ждёт события payload');
-  assert.equal(conclusionReady(withLlm(null)), true, 'доступность ещё не известна — как с LLM');
-  assert.equal(conclusionReady(withLlm(false)), false, 'без LLM вывод ждёт события календаря, а не payload');
+  /* Без прошлого периода спросить LLM не о чем: при любой доступности вывод расчётный и ждёт только календаря */
+  for (const availability of [true, null, false]) assert.equal(conclusionReady(withLlm(availability)), false, `LLM: ${availability}`);
   calendarEventsOf(context);
+  for (const availability of [true, null, false]) assert.equal(conclusionReady(withLlm(availability)), false, `пул не посчитан, LLM: ${availability}`);
+  conclusionFactors(context);
   assert.equal(calendarReady(context), true);
-  assert.equal(conclusionReady(withLlm(false)), true);
+  for (const availability of [true, null, false]) assert.equal(conclusionReady(withLlm(availability)), true, `LLM: ${availability}`);
   assert.equal(insightsReady({ ...context, state: { ...state, filters: { segment: ['ММБ'] } } }), false, 'другой срез — не в кэше');
   assert.equal(insightsReady({ ...context, reference: { ...reference } }), false, 'другой справочник — не в кэше');
   for (const availability of [true, false]) {

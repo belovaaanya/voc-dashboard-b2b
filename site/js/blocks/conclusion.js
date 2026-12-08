@@ -6,7 +6,7 @@ import { formatCount, formatDate, formatDateRange, formatImpact, formatVoc } fro
 import { closeHoverTooltip, hoverTooltip } from '../components/hover-tooltip.js';
 import { statusPanel } from '../components/status-panel.js';
 import { roundImpact } from '../core/round.js';
-import { asksLlm, conclusionFactors, conclusionKey, isConclusion } from '../core/conclusion-payload.js';
+import { asksLlm, conclusionFactors, conclusionKey, hasConclusionFactors, isConclusion } from '../core/conclusion-payload.js';
 import { buildConclusionPayload, llm } from '../io/llm-conclusion.js';
 import { calendarEventsOf, calendarReady, eventSelectionContext, insightsReady } from '../state/event-analysis.js';
 
@@ -135,10 +135,13 @@ export function detachConclusion(block) {
   requests.delete(block);
 }
 
-/** Расчёт среза в кэше или не нужен: без LLM вывод ждёт только события календаря, с LLM — ещё события payload. */
+/** Расчёт среза в кэше или не нужен; ветки — как у `renderConclusion`: расчётный вывод ждёт календаря, запрос — событий payload. */
 export function conclusionReady(context) {
   if (!context.slice.length) return true;
-  return (context.llm ?? llm).knownAvailability() === false ? calendarReady(context) : insightsReady(context);
+  /* Проверка готовности идёт в кадре клика и сама пул не считает */
+  if (!hasConclusionFactors(context)) return false;
+  const computed = !asksLlm(context) || (context.llm ?? llm).knownAvailability() === false;
+  return computed ? calendarReady(context) : insightsReady(context);
 }
 
 /** Скелет до расчёта — у первой отрисовки. */
@@ -185,7 +188,7 @@ export function renderConclusion(block, context) {
     else renderComputed(block, context, { llmNote: true });
     return;
   }
-  const request ={ key, controller: new AbortController(), context };
+  const request = { key, controller: new AbortController(), context };
   const { signal } = request.controller;
   requests.set(block, request);
   setTone(block, null);

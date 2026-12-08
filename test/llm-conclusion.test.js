@@ -10,10 +10,10 @@ import { createSelector } from '../site/js/state/selection.js';
 import { customPeriod } from '../site/js/core/period.js';
 import { tableValue } from '../site/js/core/anomalies.js';
 installFakeDocument();
-const { renderConclusion, LLM_FALLBACK_NOTE, LLM_FALLBACK_LABEL } = await import('../site/js/blocks/conclusion.js');
-const { insightsOf, insightsReady } = await import('../site/js/state/event-analysis.js');
+const { conclusionReady, renderConclusion, LLM_FALLBACK_NOTE, LLM_FALLBACK_LABEL } = await import('../site/js/blocks/conclusion.js');
+const { calendarEventsOf, insightsOf, insightsReady } = await import('../site/js/state/event-analysis.js');
 const { LLM_ENDPOINT, LLM_TIMEOUT_MS, buildConclusionPayload, createLlmClient } = await import('../site/js/io/llm-conclusion.js');
-const { anomalyForLlm, isConclusion } = await import('../site/js/core/conclusion-payload.js');
+const { anomalyForLlm, asksLlm, hasConclusionFactors, isConclusion } = await import('../site/js/core/conclusion-payload.js');
 
 const CLIENT_TEXT = 'CLIENT-COMMENT-SENTINEL';
 const AGENT_TEXT = 'AGENT-COMMENT-SENTINEL';
@@ -208,12 +208,31 @@ test('LLM-5 block SHOULD fall back to the computed conclusion with a note on err
 
 test('LLM-5 block without LLM SHOULD not compute the payload events, the same block with LLM SHOULD', () => {
   /* Разные массивы оценок: кэш событий общий на модуль */
-  const offline = context(history(4), { llm: stubClient({ availability: false, fetchConclusion: () => assert.fail('no request') }) });
-  renderConclusion(blockStub().block, offline);
+  let requests = 0;
+  const offline = context(history(4), { llm: stubClient({ availability: false, fetchConclusion: () => { requests += 1; } }) });
+  const rendered = blockStub();
+  renderConclusion(rendered.block, offline);
+  assert.equal(requests, 0);
+  assert.equal(rendered.head.note.title, LLM_FALLBACK_NOTE);
   assert.equal(insightsReady(offline), false, 'без LLM события payload не считаются');
   const online = context(history(2), { llm: stubClient({ fetchConclusion: () => new Promise(() => {}) }) });
   renderConclusion(blockStub().block, online);
   assert.equal(insightsReady(online), true, 'positive control: с LLM payload несёт события среза');
+});
+
+test('LLM-5 readiness SHOULD follow the render branch: a request waits for payload events, the computed conclusion for the calendar', () => {
+  /* Один срез на все проверки: кэши сверяют срез и справочник по ссылке */
+  const asking = context(history(2));
+  const ready = (availability) => conclusionReady({ ...asking, llm: stubClient({ availability }) });
+  for (const availability of [true, null, false]) assert.equal(ready(availability), false, `пул не посчитан, LLM: ${availability}`);
+  assert.equal(hasConclusionFactors(asking), false, 'проверка готовности идёт в кадре клика и пул не считает');
+  assert.ok(asksLlm(asking), 'срез, о котором есть что спросить LLM');
+  for (const availability of [true, null]) assert.equal(ready(availability), false, `LLM: ${availability}`);
+  insightsOf(asking);
+  for (const availability of [true, null]) assert.equal(ready(availability), true, `LLM: ${availability}`);
+  assert.equal(ready(false), false, 'без LLM события payload не нужны — ждёт календаря');
+  calendarEventsOf(asking);
+  assert.equal(ready(false), true);
 });
 
 test('LLM-5 a render with another payload SHOULD abort and ignore the earlier request', async () => {
