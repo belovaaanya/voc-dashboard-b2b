@@ -613,11 +613,31 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(features[4], {
             "name": "Выписка", "title": "Выписка", "os": "iOS", "version": "12.3", "status": "on", "platform": "ios", "team": "Т1", "area": "Счета",
             "description": "О", "rollout_10k": "2026-08-05", "rollout_100k": None, "rollout_all": None,
-            "planned_all": "2026-09-30", "not_planned_all": False,
+            "planned_all": "2026-09-30", "not_planned_all": False, "planned_was": [],
         })
         self.assertEqual((features[3]["rollout_100k"], features[3]["rollout_all"]), ("2026-07-15", "2026-08-01"))
         self.assertTrue(features[5]["not_planned_all"])
         converter.reject_unrepresentable(extract)
+
+    def test_plan_history_keeps_earlier_dates_and_skips_the_current_one(self):
+        def plan(name, planned):
+            return vs.FeatureRow(row=2, name=name, version=None, milestones=(None, None, None), planned_all=planned)
+
+        rows = [plan("Выписка", "2026-09-30"), plan("Чат", None)]
+        history = converter.remember_plans({}, rows)
+        self.assertEqual(history, {"Выписка · —": ["2026-09-30"]}, "фича без плана в историю не попадает")
+        history = converter.remember_plans(history, [plan("Выписка", "2026-11-15")])
+        history = converter.remember_plans(history, [plan("Выписка", "2026-09-30")])
+        self.assertEqual(history, {"Выписка · —": ["2026-09-30", "2026-11-15", "2026-09-30"]})
+        rows = [vs.FeatureRow(row=2, name="Выписка", version=None, milestones=("2026-08-05", None, None), planned_all="2026-09-30")]
+        self.assertEqual(converter.build_features(rows, history)[0]["planned_was"], ["2026-11-15"],
+                         "план вернули на прежнюю дату: в прошлых — только другая")
+        platforms = [replace(plan("Выписка", "2026-09-30"), platform="ios"), replace(plan("Выписка", "2026-10-15"), platform="android")]
+        history = converter.remember_plans(converter.remember_plans({}, platforms), platforms)
+        self.assertEqual(history, {"Выписка · iOS": ["2026-09-30"], "Выписка · Android": ["2026-10-15"]},
+                         "одно название на двух платформах: у каждой свой план, повтор сдвига не даёт")
+        self.assertEqual([row["planned_was"] for row in converter.build_features(
+            [replace(row, milestones=("2026-08-05", None, None)) for row in platforms], history)], [[], []])
 
     def test_features_sheet_is_optional(self):
         self.assertEqual(converter.build_reference(self.workbook(), set())["features"], [])

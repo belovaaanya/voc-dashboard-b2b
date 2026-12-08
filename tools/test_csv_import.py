@@ -345,6 +345,22 @@ class PartialImportTest(unittest.TestCase):
         self.assertNotIn("5 августа", result["rejected"][0]["hint"])
         self.assertTrue(self.built(), "без листа вех дашборд собран")
 
+    def test_moved_plan_is_remembered_between_imports(self):
+        """Выгрузка хранит одну плановую дату: прежнюю помнит приложение, повтор той же выгрузки её не теряет."""
+        header = "feature_name;version;rollout_10k;rollout_100k;rollout_active_all;planned_active_all\n"
+        upload = lambda planned: ("rollouts_data.csv", (header + f"Выписка;12.3;2026-08-05;;;{planned}\n").encode("cp1251"))
+
+        def features():
+            reference = next(file["name"] for file in self.built()["files"] if file["role"] == "reference")
+            return json.loads((self.store.data_dir / reference).read_text(encoding="utf-8"))["features"]
+
+        self.load(*self.good, upload("2026-09-30"))
+        self.assertEqual(features()[0]["planned_was"], [], "первая загрузка: сдвигов ещё нет")
+        self.load(upload("2026-11-15"))
+        self.assertEqual((features()[0]["planned_all"], features()[0]["planned_was"]), ("2026-11-15", ["2026-09-30"]))
+        self.load(upload("2026-11-15"))
+        self.assertEqual(features()[0]["planned_was"], ["2026-09-30"], "та же выгрузка ещё раз историю не стирает")
+
     def test_every_schema_message_is_translated(self):
         for text, expected in (
             ("лист «НИБ»: нет обязательных колонок ['A', 'B', 'C', 'D', 'E']", "не похож на лист оценок"),

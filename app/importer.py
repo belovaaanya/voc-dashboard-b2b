@@ -4,6 +4,7 @@
 
 - `sheets/index.json` — листы и фрагменты в порядке загрузки: имя, файл, время обновления;
 - `sheets/*.csv` — файлы как пришли, под служебными именами;
+- `plan_history.json` — прежние плановые даты «на всех» фич из `rollouts_data`: выгрузка хранит только текущую;
 - `data/` — JSON сайта, тот же контракт, что у `tools/xlsx_to_json.py`.
 
 Служебный лист с тем же именем заменяется, лист оценок дополняется фрагментом:
@@ -34,12 +35,14 @@ from voc_schema import (
 from import_messages import (
     NO_PINS, NOT_CSV, PRUNE_STALE, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
 )
-from xlsx_to_json import PINS_ROLE, ConversionError, add_pins, build_pins, find_unmapped, read_manifest, reject_unrepresentable, write_data
+from xlsx_to_json import (PINS_ROLE, ConversionError, add_pins, build_pins, find_unmapped, read_manifest, reject_unrepresentable, remember_plans,
+                          write_data)
 
 SOURCE_NAME = "CSV по листам"
 # Лист оценок канала с меткой через тире, двоеточие, пробел (J-126) или одно подчёркивание (J-127) вместо `__`
 PART_NAME = re.compile(rf"^({'|'.join(sorted(set(CHANNEL_ALIASES.values())))})\s*(?:[—–:_-]\s*|\s+)(\S.*)$")
 INDEX = "index.json"
+PLAN_HISTORY = "plan_history.json"
 # Служебные листы схема узнаёт по точному имени; иначе лист читается как лист оценок.
 SERVICE_SHEETS = (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, AUDIENCE_SHEET, FEATURES_SHEET,
                   DICTIONARY_SHEET)
@@ -141,6 +144,12 @@ def _named(name: str, hint: str) -> str:
     return hint if "файл" in hint.casefold() and "«" in hint else f"Файл «{name}»: {hint}"
 
 
+def _write_json(path: Path, payload: object) -> None:
+    temporary = path.with_name(f"{path.name}.tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(temporary, path)
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
@@ -154,6 +163,8 @@ class SheetStore:
         self._lock = threading.Lock()
         # Файлы идущих загрузок: соседняя загрузка, завершившись раньше, не должна их удалить.
         self._pending: set[str] = set()
+        # История плана из последней сборки: пишется вместе с индексом, чтобы отклонённая загрузка её не дописала
+        self._unsaved_plans: dict | None = None
 
     # ── индекс ─────────────────────────────────────────────────────────
 
@@ -176,9 +187,17 @@ class SheetStore:
         return {"sheets": list(sheets.values())}
 
     def _write_index(self, entries: list[dict]) -> None:
-        temporary = self.sheets_dir / f"{INDEX}.tmp"
-        temporary.write_text(json.dumps(entries, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(temporary, self.sheets_dir / INDEX)
+        _write_json(self.sheets_dir / INDEX, entries)
+        if self._unsaved_plans is not None:
+            _write_json(self.root / PLAN_HISTORY, self._unsaved_plans)
+            self._unsaved_plans = None
+
+    def _plan_history(self) -> dict:
+        try:
+            history = json.loads((self.root / PLAN_HISTORY).read_text(encoding="utf-8"))
+        except (FileNotFoundError, ValueError):
+            return {}
+        return history if isinstance(history, dict) else {}
 
     def _drop_unused(self, entries: list[dict]) -> None:
         keep = {entry["file"] for entry in entries} | {INDEX} | self._pending
@@ -557,9 +576,11 @@ class SheetStore:
 
     def _publish(self, extract, entries: list[dict]) -> tuple[list[dict], list[dict]]:
         """Предупреждения и листы без фрагментов, полностью заменённых новыми: лишние копии данных не копятся."""
+        plans = remember_plans(self._plan_history(), extract.features)
         try:
-            write_data(extract, find_unmapped(extract), self.data_dir, SOURCE_NAME, local=True)
+            write_data(extract, find_unmapped(extract), self.data_dir, SOURCE_NAME, local=True, plan_history=plans)
         except ConversionError as error:
             raise ImportFailed([_error("schema", schema_message(str(error).split("\n", 1)[0]))]) from None
+        self._unsaved_plans = plans
         warnings = [_error(code, WARNING_HINTS.get(code, code)) for code in dict.fromkeys(import_warnings(extract, local=True))]
         return warnings, [entry for position, entry in enumerate(entries) if position not in extract.dropped_fragments]

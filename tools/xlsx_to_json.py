@@ -208,7 +208,7 @@ def build_pins(extract: Extract) -> dict:
     }}
 
 
-def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
+def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_history: dict | None = None) -> dict:
     operations = {
         channel: {
             trigger: {"kp": kp, "product": product}
@@ -291,16 +291,35 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
         "rollouts": rollouts,
         "incidents": incidents,
         "audience": audience,
-        "features": build_features(extract.features),
+        "features": build_features(extract.features, plan_history),
         "emotions": {"labelled_from": dict(sorted(labelled_from.items()))},
     }
 
 
-def build_features(rows: list[FeatureRow]) -> list[dict]:
+def _iso_day(value: object) -> str | None:
+    day = feature_date(value)
+    return day.isoformat() if day else None
+
+
+def plan_key(row: FeatureRow) -> str:
+    """Фича и платформа: одно название у строк iOS и Android не должно смешивать их планы."""
+    return f"{row.name} · {feature_os(row.name, row.platform) or '—'}"
+
+
+def remember_plans(history: dict, rows: list[FeatureRow]) -> dict:
+    """История плана «на всех» по фиче и платформе (data-model §3.7): новая дата дописывается, прежние остаются."""
+    remembered = {key: list(dates) for key, dates in history.items()}
+    for row in rows:
+        planned = _iso_day(row.planned_all)
+        if row.name and planned and remembered.get(plan_key(row), [None])[-1] != planned:
+            remembered.setdefault(plan_key(row), []).append(planned)
+    return remembered
+
+
+def build_features(rows: list[FeatureRow], plan_history: dict | None = None) -> list[dict]:
     """Вехи раскатки фич (data-model §3.7): только строки хотя бы с одной вехой."""
-    def iso(value: object) -> str | None:
-        day = feature_date(value)
-        return day.isoformat() if day else None
+    iso = _iso_day
+    history = plan_history or {}
 
     features = []
     for row in rows:
@@ -313,6 +332,7 @@ def build_features(rows: list[FeatureRow]) -> list[dict]:
             "team": row.team, "area": row.area, "description": row.description,
             "rollout_10k": milestones[0], "rollout_100k": milestones[1], "rollout_all": milestones[2],
             "planned_all": iso(row.planned_all), "not_planned_all": bool(feature_flag(row.not_planned_all)),
+            "planned_was": list(dict.fromkeys(day for day in history.get(plan_key(row), ()) if day != iso(row.planned_all))),
         })
     features.sort(key=lambda item: (min(filter(None, (item["rollout_10k"], item["rollout_100k"], item["rollout_all"]))),
                                     item["name"] or ""))
@@ -401,12 +421,13 @@ def add_pins(pins: dict, out: Path) -> None:
     clean_stale(out, [PINS_ROLE], {file["name"] for file in files})
 
 
-def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, source_name: str, *, local=False):
+def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, source_name: str, *, local=False,
+               plan_history: dict | None = None):
     """JSON сайта и манифест в `out`; прежние версии своих файлов удаляются. Общий для CLI и приложения."""
     out.mkdir(parents=True, exist_ok=True)
     ratings = build_ratings(extract)
     verbatim = build_verbatim(extract)
-    reference = build_reference(extract, unmapped)
+    reference = build_reference(extract, unmapped, plan_history)
 
     files = [
         write_hashed(out, "ratings", ratings),
