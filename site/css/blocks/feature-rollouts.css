@@ -275,6 +275,7 @@
   right: auto;
   bottom: auto;
   left: var(--name-left);
+  max-width: min(calc(var(--space-10) * 8), var(--name-room));
   translate: none;
 }
 

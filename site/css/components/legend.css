@@ -46,7 +46,7 @@
 .legend-item__ring {
   width: var(--status-dot-size-sm);
   height: var(--status-dot-size-sm);
-  border: var(--divider-width) solid var(--tone);
+  border: calc(var(--divider-width) * 2) solid var(--tone);
   border-radius: var(--radius-pill);
 }
 

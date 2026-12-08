@@ -116,6 +116,7 @@ test('FR-9 блок: все версии раскрыты, полоска без
   assert.deepEqual(lanes.map((lane) => lane.querySelectorAll('.feature-gantt__milestone').map(stageOf)), [['10k', '100k', 'all'], ['10k', '100k'], ['all']]);
   assert.deepEqual(lanes.map((lane) => texts(lane, '.feature-gantt__date')), [['01.04', '01.05', '20.05'], ['03.04', '02.05'], ['01.03']]);
   assert.deepEqual(texts(root, '.feature-gantt__date--all'), ['20.05', '01.03'], '«на всех» — зелёным днём');
+  assert.deepEqual(lanes.map((lane) => lane.getAttribute('aria-label')), ['Новая', 'Идёт', 'Старая'], 'имя дорожки — без видимых дат, скрытых от screen reader');
   assert.equal(root.querySelectorAll('.feature-gantt__lane--done').length, 2);
   assert.equal(root.querySelectorAll('.feature-gantt__fill--open').length, 1, 'идёт только одна ступень — последняя у «Идёт»');
   assert.deepEqual(texts(root, '.legend-item'), ['10 тыс. клиентов', '100 тыс.', 'на всех', 'план на всех'], 'форма вехи названа в легенде');
@@ -249,9 +250,10 @@ test('FR-18 блок: над диаграммой — таймлайн «Вся 
 });
 
 test('FR-19 подписи по месту: название перед полоской, после конца или над ней; близкие даты раздвигаются', () => {
-  let relayout = null;
+  let observed = null;
+  let disconnected = 0;
   const previous = globalThis.ResizeObserver;
-  globalThis.ResizeObserver = class { constructor(callback) { relayout = callback; } observe() {} disconnect() {} };
+  globalThis.ResizeObserver = class { constructor(callback) { this.callback = callback; } observe() { observed = this.callback; } disconnect() { disconnected += 1; } };
   try {
     const root = expandAll(render([
       feature({ name: 'Влезает', version: '12.4', rollout_10k: '2026-04-01' }),
@@ -259,6 +261,10 @@ test('FR-19 подписи по месту: название перед поло
       feature({ name: 'Над', version: '12.4', rollout_10k: '2026-04-03', rollout_100k: '2026-04-05' }),
     ]));
     globalThis.document.body.append(root);
+    const chart = root.querySelector('.feature-gantt__chart');
+    chart.clientHeight = 400;
+    /* Перекладка — только при новой ширине диаграммы (observeStage) */
+    const relayout = () => { chart.clientWidth = (chart.clientWidth ?? 0) + 1; observed(); };
     const lanes = root.querySelectorAll('.feature-gantt__lane');
     const name = (lane) => lane.querySelector('.feature-gantt__name');
     const width = 1000;
@@ -289,6 +295,7 @@ test('FR-19 подписи по месту: название перед поло
     name(lanes[1]).offsetLeft = -30;
     relayout();
     assert.equal(name(lanes[1]).attributes.class, 'feature-gantt__name', 'снятая со страницы диаграмма не перекладывается');
+    assert.equal(disconnected, 1, 'и отключает наблюдатель');
   } finally {
     globalThis.ResizeObserver = previous;
   }

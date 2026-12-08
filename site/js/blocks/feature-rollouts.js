@@ -9,6 +9,7 @@ import { hScroll } from '../components/h-scroll.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { searchField } from '../components/search-field.js';
+import { observeStage } from '../components/stage-observer.js';
 import { segmented } from '../components/segmented.js';
 import { statusPanel } from '../components/status-panel.js';
 import { daysBetween, isoDate, shiftDay } from '../core/dates.js';
@@ -120,8 +121,12 @@ function lane({ feature, timeline }, domain, named) {
     const moved = timeline.planned.parts.at(-1).moved;
     track.append(dateTag(planText(timeline), moved ? ['plan', 'moved'] : ['plan'], domain, timeline.planned.to));
   }
+  /* Имя дорожки — название и платформа: у второй дорожки фичи видимого названия нет, даты скрыты от screen reader */
+  const lines = laneLines({ feature, timeline });
+  track.setAttribute('role', 'group');
+  track.setAttribute('aria-label', lines[0]);
   track.tabIndex = 0;
-  hoverTooltip(track, laneLines({ feature, timeline }));
+  hoverTooltip(track, lines);
   return track;
 }
 
@@ -135,7 +140,7 @@ function nameSpot(track, name, datesEnd) {
   const width = track.clientWidth;
   const gap = Number(name.style.getPropertyValue('--gantt-from')) * width - (left + name.offsetWidth);
   if (Number(track.style.getPropertyValue('--gantt-after')) * width + gap + name.offsetWidth <= width) return { after: true };
-  return { above: datesEnd + gap };
+  return { above: datesEnd + gap, room: width - datesEnd - gap };
 }
 
 function placeLabels(chart) {
@@ -143,6 +148,7 @@ function placeLabels(chart) {
   for (const name of chart.querySelectorAll('.feature-gantt__name')) {
     name.classList.remove('feature-gantt__name--after', 'feature-gantt__name--above');
     name.style.removeProperty('--name-left');
+    name.style.removeProperty('--name-room');
   }
   const moves = lanes.map((track) => {
     let right = 0;
@@ -161,6 +167,7 @@ function placeLabels(chart) {
     if (spot?.above !== undefined) {
       name.classList.add('feature-gantt__name--above');
       name.style.setProperty('--name-left', `${Math.round(spot.above)}px`);
+      name.style.setProperty('--name-room', `${Math.max(0, Math.floor(spot.room))}px`);
     }
     for (const [tag, shift] of shifts) tag.style.setProperty('--date-shift', `${Math.round(shift)}px`);
   }
@@ -300,16 +307,7 @@ export function renderFeatureRollouts(block, context, { today = isoDate(new Date
     body.append(top, timeline.node, hScroll(chart, { className: 'feature-gantt__scroll', label: 'Диаграмма раскаток фич', fade: 'end' }));
     block.setContent(body);
     timeline.draw();
-    /* Сразу, если диаграмма уже на странице: подписи не мигают на прежнем месте до первого кадра. Наблюдатель — смена
-       ширины; диаграмму могут нарисовать до вставки, а снятая со страницы отключает его */
-    if (chart.isConnected) placeLabels(chart);
-    let attached = false;
-    const relayout = new ResizeObserver(() => {
-      if (chart.isConnected) placeLabels(chart);
-      else if (attached) relayout.disconnect();
-      attached ||= chart.isConnected;
-    });
-    relayout.observe(chart);
+    observeStage(chart, () => placeLabels(chart));
   };
 
   /* Шапка строится один раз: ввод в поиск перерисовывает только тело, курсор и фокус остаются в поле */
