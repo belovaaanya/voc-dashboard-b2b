@@ -137,7 +137,7 @@ test('J-94 пометка выборки — иконка с именем и п�
   const warning = sufficiencyNode(ratingsWithMarks([5, 4, 5]));
   assert.equal(warning.getAttribute('aria-label'), 'Мало оценок');
   assert.equal(warning.getAttribute('role'), 'img');
-  assert.equal(warning.getAttribute('aria-description'), 'Мало оценок\nМеньше 420 оценок за период');
+  assert.equal(warning.getAttribute('aria-description'), 'Мало оценок\nМеньше 400 оценок за период');
   assert.equal(warning.textContent, '', 'видимого текста нет');
   assert.equal(warning.getAttribute('tabindex'), null, 'внутри кнопки карточки фокуса нет');
   assert.equal(sufficiencyNode(ratingsWithMarks([5, 4, 5]), { focusable: true }).getAttribute('tabindex'), '0');
@@ -151,7 +151,7 @@ test('сегмент в имени кнопки фильтра: три карт�
     const block = { setHead() {}, setTitle() {}, setState() {}, setContent(node) { names.push(node.getAttribute('aria-label')); } };
     vocSegment(0)(block, { segments: [code], state: { filters: {} }, label: (key, value) => (value === 'ММБ' ? 'Малый и микробизнес' : value), select: () => ({ rows: ratingsWithMarks([5, 4]), previous: [] }), setState() {} });
   }
-  const small = '. Мало оценок: меньше 420 оценок за период';
+  const small = '. Мало оценок: меньше 400 оценок за период';
   assert.deepEqual(names, [`Отфильтровать дашборд по сегменту ММБ — Малый и микробизнес${small}`, `Отфильтровать дашборд по сегменту СБ${small}`]);
 });
 

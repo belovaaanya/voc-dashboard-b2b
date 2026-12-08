@@ -193,6 +193,7 @@
 
 .heatmap-pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -207,6 +208,13 @@
 }
 
 .heatmap-pagination__actions { display: flex; gap: var(--space-2); }
+
+.heatmap-pagination__note {
+  margin: 0 auto 0 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
 
 /* ── J-128: выбор антидрайвера — строка или ячейка сужает «Топ проблем» и детализацию ── */
 
@@ -228,6 +236,13 @@
 
 .heatmap__row-pick .heatmap__row-label {
   min-width: 0;
+}
+
+/* ПД-212: звёздочка «Мало оценок» вплотную к названию — снимает зазор кнопки */
+.heatmap__few {
+  flex: none;
+  margin-inline-start: calc(-1 * var(--space-2));
+  color: var(--color-text-tertiary);
 }
 
 .heatmap__row-pick:hover {

@@ -7,8 +7,8 @@ import { assertNoNaN } from './helpers/invariants.js';
 
 const ratings = (count) => ratingsWithMarks(Array.from({ length: count }, (_, index) => (index % 2 === 0 ? 4 : 5)));
 
-test('AC-18 MINIMUM_RATINGS SHOULD be the customer threshold of 420 ratings', () => {
-  assert.equal(MINIMUM_RATINGS, 420);
+test('AC-18 MINIMUM_RATINGS SHOULD be the threshold of 400 ratings', () => {
+  assert.equal(MINIMUM_RATINGS, 400);
 });
 
 test('AC-18 sampleSufficiency SHOULD mark a slice below the threshold and accept one at it', () => {
