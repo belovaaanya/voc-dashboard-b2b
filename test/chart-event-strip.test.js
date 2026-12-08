@@ -134,3 +134,25 @@ test('неделя 16–22.11: точки соседних интервалов 
   assert.match(source, /'Размер — число событий'/);
   assert.match(source, /'Размер — сила: вклад в VOC канала'/);
 });
+
+test('pointEvents: the point tooltip lists the strip lanes of its interval; over three — two lines and the rest as a count', async () => {
+  const { pointEvents } = await import('../site/js/blocks/dynamics.js');
+  const buckets = days('2026-05-01', 3);
+  const events = [
+    { kind: 'anomaly', date: '2026-05-02', days: ['2026-05-02'] },
+    { kind: 'incident', date: '2026-05-02', days: ['2026-05-02'] },
+    { kind: 'incident', date: '2026-05-02', days: ['2026-05-01', '2026-05-02'] },
+    { kind: 'release', date: '2026-05-02' },
+    { kind: 'rollout', date: '2026-05-02' },
+    { kind: 'rollout', date: '2026-05-02' },
+    { kind: 'release', date: '2026-05-01' },
+  ];
+  const lanes = eventLanes(events, buckets);
+  const lines = ({ shown, rest }) => [shown.map(({ lane, count }) => [lane.kind, count]), rest];
+  assert.deepEqual(lines(pointEvents(lanes, 1)), [[['anomaly', 1], ['incident', 2]], 3], 'четыре типа: два в порядке полосы, ещё релиз и две раскатки');
+  assert.deepEqual(lines(pointEvents(lanes, 0)), [[['incident', 1], ['release', 1]], 0], 'три типа и меньше — все строки, без «ещё»');
+  assert.deepEqual(lines(pointEvents(lanes, 2)), [[], 0], 'день без событий — строк нет');
+  const three = eventLanes(events.filter(({ kind }) => kind !== 'rollout'), buckets);
+  assert.deepEqual(lines(pointEvents(three, 1)), [[['anomaly', 1], ['incident', 2], ['release', 1]], 0], 'ровно три типа — три строки, без «ещё»');
+  assert.deepEqual(lines(pointEvents([], 1)), [[], 0], 'календарь не досчитал — строк нет');
+});

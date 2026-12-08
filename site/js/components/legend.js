@@ -2,7 +2,7 @@
 
 import { element } from '../ui/dom.js';
 
-const SHAPES = ['dot', 'diamond', 'up', 'down', 'line', 'zones', 'dash', 'band', 'bar'];
+const SHAPES = ['dot', 'ring', 'diamond', 'up', 'down', 'line', 'zones', 'dash', 'band', 'bar'];
 
 /** Знак ключа без подписи; `large` — точка крупнее и без поля ключа: её колонку задаёт сетка блока («Дни плана»). */
 export function legendMarker(tone, shape = 'dot', { large = false } = {}) {
@@ -21,8 +21,9 @@ export function legendItem(label, tone, shape = 'dot') {
   return item;
 }
 
-export function legendList(items, className) {
-  const list = element('div', ['legend-list', className].filter(Boolean).join(' '));
+/** `stacked` — по строке на ключ и шрифтом подсказки: список внутри подсказки графика. */
+export function legendList(items, className, { stacked = false } = {}) {
+  const list = element('div', ['legend-list', stacked && 'legend-list--stacked', className].filter(Boolean).join(' '));
   list.setAttribute('role', 'list');
   list.append(...items);
   return list;

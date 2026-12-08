@@ -41,8 +41,8 @@ test('J-113 первая проблема выбрана сразу, лента 
   const [first] = block.element.querySelectorAll('.verbatim-feed__item');
   assert.equal(first.querySelectorAll('.verbatim-card__star--filled').length, 3);
   assert.match(readableText(first.querySelector('.verbatim-feed__source')), /^03\.05\.26 · КИБ · .*Отправка платежа/);
-  assert.equal(block.element.querySelector('.verbatim-feed').getAttribute('aria-label'), 'Комментарии: Тема 00');
-  assert.equal(cards(block)[0].getAttribute('aria-controls'), block.element.querySelector('.verbatim-feed').getAttribute('id'));
+  assert.equal(block.element.querySelector('.problem-spotlight__quotes').getAttribute('aria-label'), 'Комментарии: Тема 00');
+  assert.equal(cards(block)[0].getAttribute('aria-controls'), block.element.querySelector('.problem-spotlight').getAttribute('id'), 'строка управляет карточкой над таблицей');
 });
 
 test('J-113 клик по строке выбирает проблему: лента меняется, фокус остаётся на строке, выбор — aria-pressed', () => {
@@ -76,26 +76,28 @@ test('J-128 «Показать ещё» добавляет десять, «Ск�
   assert.deepEqual(feedTexts(block), ['«Синтетическая цитата other»', '«Синтетическая цитата P0»']);
 });
 
-test('J-113 лента показывает 20 комментариев и добавляет по 20, фокус — на первом новом; «Скрыть» возвращает 20', () => {
+test('карточка выбранной проблемы показывает 4 цитаты и добавляет по 4, фокус — на первой новой; «Скрыть» возвращает 4', () => {
   const many = Array.from({ length: 45 }, (_, index) => rating({ voc_ccode: `F${index}`, mark: 2, problem: 'Тема F', appeal_date: `2026-05-${String(1 + (index % 28)).padStart(2, '0')}` }));
   const texts = { items: Object.fromEntries(many.map((row) => [row.voc_ccode, { client_comment: `Отзыв ${row.voc_ccode}` }])) };
   const block = createBlock({ title: 'Топ проблем' });
   renderVerbatimCards(block, { ...context(), rows: many, slice: many, verbatim: { status: 'ready', data: texts } });
   const entries = () => block.element.querySelectorAll('.verbatim-feed__item');
   const feedMore = () => block.element.querySelector('.verbatim-feed__more');
-  assert.equal(entries().length, 20);
-  const dates = entries().map((node) => node.querySelector('time').getAttribute('datetime'));
-  assert.deepEqual(dates, [...dates].sort().reverse(), 'свежие сверху');
+  assert.equal(entries().length, 4);
   feedMore().dispatch('click');
-  assert.equal(entries().length, 40);
-  assert.equal(document.activeElement, entries()[20]);
+  assert.equal(entries().length, 8);
+  assert.equal(document.activeElement, entries()[4]);
+  for (let index = 0; index < 9; index += 1) feedMore().dispatch('click');
+  assert.equal(entries().length, 44);
   feedMore().dispatch('click');
   assert.equal(entries().length, 45);
+  const dates = entries().map((node) => node.querySelector('time').getAttribute('datetime'));
+  assert.deepEqual(dates, [...dates].sort().reverse(), 'свежие сверху');
   assert.equal(feedMore(), null);
   const feedHide = () => block.element.querySelector('.verbatim-feed__collapse');
   feedHide().dispatch('click');
-  assert.equal(entries().length, 20, '«Скрыть» возвращает 20');
-  assert.equal(feedHide(), null, 'при 20 показанных «Скрыть» нет');
+  assert.equal(entries().length, 4, '«Скрыть» возвращает 4');
+  assert.equal(feedHide(), null, 'при 4 показанных «Скрыть» нет');
   assert.equal(document.activeElement, feedMore());
 });
 
@@ -147,6 +149,8 @@ test('J-128 частотность — числом в колонке на ка�
   const texts = { items: Object.fromEntries(heat.map((row) => [row.voc_ccode, { client_comment: `Отзыв ${row.voc_ccode}` }])) };
   const block = createBlock({ title: 'Топ проблем' });
   renderVerbatimCards(block, { ...context(), rows: heat, slice: heat, verbatim: { status: 'ready', data: texts } });
+  tab(block, 'Числа').dispatch('click');
+  try {
   const table = block.element.querySelector('.problem-table');
   const head = [...table.querySelector('thead').lastElementChild.children].map((cell) => cell.textContent);
   /* J-142: динамика — правой частью таблицы, после «Есть ли закономерность?» */
@@ -160,6 +164,9 @@ test('J-128 частотность — числом в колонке на ка�
   const empty = [...low.children].slice(first, first + steps.length).find((cell) => readableText(cell) === '—');
   assert.match(empty.attributes.class, /problem-table__none/, 'прочерк — серым');
   assert.equal(table.querySelectorAll('.mini-bars').length, 0, 'мини-графиков больше нет');
+  } finally {
+    tab(block, 'График').dispatch('click');
+  }
 });
 
 test('J-120, J-190 частая версия — у iOS и Android своя, доля от жалоб своей ОС, процент в подсказке', () => {

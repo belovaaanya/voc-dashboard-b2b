@@ -35,11 +35,29 @@
   gap: 0 var(--space-3);
 }
 
+.legend-list--stacked {
+  display: grid;
+  justify-items: start;
+}
+
+.legend-list--stacked > .legend-item {
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
 .legend-item__dot {
   width: var(--status-dot-size-sm);
   height: var(--status-dot-size-sm);
   border-radius: var(--radius-pill);
   background: var(--tone);
+}
+
+/* Кольцо — пустая точка: ступень, ещё не дошедшая до полной (вехи «Фич АБМ») */
+.legend-item__ring {
+  width: var(--status-dot-size-sm);
+  height: var(--status-dot-size-sm);
+  border: calc(var(--divider-width) * 2) solid var(--tone);
+  border-radius: var(--radius-pill);
 }
 
 /* Ромб — вторая форма точки: триггер на сфере «Пути до оценки» */

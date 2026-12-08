@@ -155,3 +155,36 @@ test('«Ещё фильтры»: роли за кнопкой, раскрыва�
   const { host: withOs } = render({ state: { channel: 'АБМ', filters: { os: ['iOS'] } } });
   assert.ok(!visible(withOs).includes('role'), 'невыбранная роль — за кнопкой');
 });
+
+test('Показан срез: над карточками метрик — чипы выбранных фильтров; продукт целиком назван продуктом, крестик снимает одно измерение', () => {
+  const changes = [];
+  const pageTitle = { text: 'Для продакта', visible: true };
+  const { host } = render({
+    pageTitle,
+    state: { channel: 'АБМ', filters: { segment: ['S'], trigger: ['one', 'two'] } },
+    onFilterChange: (key, values) => changes.push([key, values]),
+  });
+  const chips = host.querySelector('.shell-head__slice').querySelectorAll('.focus-chip');
+  assert.deepEqual(chips.map((chip) => [chip.querySelector('.focus-chip__caption').textContent, chip.querySelector('.focus-chip__value').textContent]), [['Сегмент', 'S'], ['Продукт', 'Product A']]);
+  assert.equal(chips[0].getAttribute('aria-label'), 'Снять фильтр «Сегмент»: S — segment:S');
+  chips[0].dispatch('click');
+  assert.deepEqual(changes, [['segment', []]]);
+
+  const partial = render({ pageTitle, state: { channel: 'АБМ', filters: { trigger: ['one'] } } }).host;
+  assert.equal(partial.querySelector('.shell-head__slice').querySelector('.focus-chip__value').textContent, 'trigger:one', 'часть триггеров продукта — триггерами');
+  assert.equal(render({ pageTitle }).host.querySelector('.shell-head__slice'), null, 'без фильтров строки нет');
+  assert.equal(render({ state: { channel: 'АБМ', filters: { segment: ['S'] } } }).host.querySelector('.shell-head__slice'), null, 'не на виде главной — строки нет');
+});
+
+test('Показан срез: снятая крестиком роль прячется за «Ещё фильтры» — фокус на кнопку, а не в никуда', () => {
+  const host = new FakeElement('div');
+  const { context } = render({
+    pageTitle: { text: 'Для продакта', visible: true },
+    state: { channel: 'АБМ', filters: { role: ['R'] } },
+    onFilterChange: (key, values) => renderHeader(host, { ...context, state: { ...context.state, filters: { [key]: values } } }),
+  }, host);
+  const chip = host.querySelector('.shell-head__slice').querySelector('.focus-chip');
+  assert.equal(chip.querySelector('.focus-chip__caption').textContent, 'Роль');
+  chip.dispatch('click');
+  assert.equal(document.activeElement, host.querySelector('[data-action="more-filters"]'));
+});
