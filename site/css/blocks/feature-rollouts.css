@@ -4,7 +4,7 @@
   /* Шкала не уже `--feature-gantt-scale` — дальше прокрутка */
   --feature-gantt-scale: calc(var(--space-10) * 28);
   --feature-gantt-bar: calc(var(--space-8) + var(--space-1));
-  /* Полоски — как карточки итогов (D-64): стекло, ступень — свой мягкий градиент белого; «на всех» — зелёный чип */
+  /* Полоски — стекло без обводки (D-64), ступень — свой мягкий градиент белого; «на всех» — зелёный чип */
   --feature-gantt-rim: color-mix(in srgb, var(--color-text-strong) var(--tone-rim), transparent);
   --feature-gantt-light: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), transparent);
   --feature-gantt-dim: color-mix(in srgb, var(--color-text-strong) var(--tone-wash), transparent);
@@ -170,13 +170,8 @@
   /* Подпись всегда внутри: короткая полоска растёт под название и лейблы, точные даты — в подсказке */
   min-width: max-content;
   height: 100%;
-  border: var(--divider-width) solid var(--feature-gantt-rim);
   border-radius: var(--radius-pill);
   background: var(--card-surface);
-}
-
-.feature-gantt__lane--open .feature-gantt__bar {
-  border-right-color: transparent;
 }
 
 .feature-gantt__fills {
