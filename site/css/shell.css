@@ -1040,6 +1040,14 @@ b {
   display: contents;
 }
 
+/* Срез карточек метрик: подпись и чипы выбранных фильтров с крестиком */
+.shell-head__slice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* Заголовок страницы — короткий, ролью заголовка блока и основным цветом: читается раньше служебной строки рядом */
 .shell-head__title {
   margin: 0;
