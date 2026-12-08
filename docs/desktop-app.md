@@ -43,7 +43,7 @@ CSV по листам ──▶ app/importer.py ──▶ tools/csv_workbook.py 
 ## Загрузка листов
 
 Один файл — один лист, имя файла без `.csv` — имя листа, **с точным
-регистром**: схема узнаёт `plan`, `labels`, `insights`, `rollouts`, `incidents`, `audience` (аудитория и опрос, [data-model §3.6](data-model.md#36-лист-audience-аудитория-и-опрос))
+регистром**: схема узнаёт `plan`, `labels`, `insights`, `rollouts`, `incidents`, `audience` (аудитория и опрос, [data-model §3.6](data-model.md#36-лист-audience-аудитория-и-опрос)), `rollouts_data` (вехи раскатки фич, [data-model §3.7](data-model.md#37-лист-rollouts_data-вехи-раскатки-фич))
 и «Справочник …» по точному имени, остальные листы — листы оценок. Файл,
 который отличается от служебного листа только регистром (`PLAN.csv`,
 «справочник АБМ.csv»), отклоняется с подсказкой правильного имени — иначе он

@@ -26,8 +26,9 @@ from pathlib import Path
 
 from voc_schema import (
     ANNOTATION_FIELDS,
-    AUDIENCE_SHEET, EMOTION_FIELDS, INSIGHTS_SHEET, MARKS, PIN_FIELDS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
-    audience_count, incident_effect, incident_problems, load, rollout_users,
+    AUDIENCE_SHEET, EMOTION_FIELDS, INSIGHTS_SHEET, MARKS, PIN_FIELDS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, FeatureRow,
+    SchemaError, audience_count, feature_date, feature_flag, feature_problems, feature_version, incident_effect,
+    incident_problems, load, rollout_users,
 )
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
@@ -78,6 +79,7 @@ def reject_unrepresentable(extract: Extract) -> None:
         if row.channel is not None and row.channel not in channels:
             problems.append(f"{ROLLOUTS_SHEET}:{row.row}: канал без оценок")
     problems.extend(problem for row in extract.incidents for problem in incident_problems(row))
+    problems.extend(problem for row in extract.features for problem in feature_problems(row))
     # Аудитория: без месяца или с дробным счётчиком строка в JSON исказилась бы — канал и сегмент проверяет check_data
     for row in extract.audience:
         if row.month is None:
@@ -289,8 +291,34 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
         "rollouts": rollouts,
         "incidents": incidents,
         "audience": audience,
+        "features": build_features(extract.features),
         "emotions": {"labelled_from": dict(sorted(labelled_from.items()))},
     }
+
+
+def build_features(rows: list[FeatureRow]) -> list[dict]:
+    """Вехи раскатки фич (data-model §3.7): только строки хотя бы с одной вехой."""
+    def iso(value: object) -> str | None:
+        day = feature_date(value)
+        return day.isoformat() if day else None
+
+    features = []
+    for row in rows:
+        milestones = [iso(raw) for raw in row.milestones]
+        if not any(milestones):
+            continue
+        features.append({
+            "name": row.name, "version": feature_version(row.version), "status": row.status, "platform": row.platform,
+            "team": row.team, "area": row.area, "description": row.description,
+            "rollout_10k": milestones[0], "rollout_100k": milestones[1], "rollout_all": milestones[2],
+            "planned_all": iso(row.planned_all), "not_planned_all": bool(feature_flag(row.not_planned_all)),
+        })
+    features.sort(key=lambda item: (min(filter(None, (item["rollout_10k"], item["rollout_100k"], item["rollout_all"]))),
+                                    item["name"] or ""))
+    # Сортировка устойчива: внутри версии остаётся порядок вех. 12.10 выше 12.9, 12.3.1 выше 12.3, без версии — в конце
+    features.sort(key=lambda item: (item["version"] is not None, tuple(map(int, (item["version"] or "0").split(".")))),
+                  reverse=True)
+    return features
 
 
 def find_unmapped(extract: Extract) -> set[tuple[str, str]]:
