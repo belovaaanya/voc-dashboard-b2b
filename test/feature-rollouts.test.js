@@ -98,7 +98,7 @@ const expandAll = (root) => {
   return root;
 };
 
-test('FR-9 блок: все версии раскрыты, полоска с названием и лейблами ступеней с датами внутри, «на всех» — зелёным лейблом; свёрнутая версия — одной строкой', () => {
+test('FR-9 блок: все версии раскрыты, полоска без подписей, вехи — точками по ступени с днём над точкой; свёрнутая версия — одной строкой', () => {
   const root = render([
     feature({ name: 'Новая', version: '12.4', rollout_10k: '2026-04-01', rollout_100k: '2026-05-01', rollout_all: '2026-05-20' }),
     feature({ name: 'Идёт', version: '12.4', rollout_10k: '2026-04-03', rollout_100k: '2026-05-02' }),
@@ -108,13 +108,18 @@ test('FR-9 блок: все версии раскрыты, полоска с н�
   assert.deepEqual(root.querySelectorAll('.feature-gantt__toggle').map((node) => node.getAttribute('aria-expanded')), ['true', 'true']);
   assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая', 'Идёт', 'Старая']);
   const bars = root.querySelectorAll('.feature-gantt__bar');
-  assert.equal(bars.length, 3, 'одна полоска на дорожку');
-  assert.deepEqual(bars.map((bar) => bar.querySelectorAll('.feature-gantt__fill').length), [2, 2, 0], 'ступени — градиентами внутри полоски');
-  assert.deepEqual(bars.map((bar) => bar.querySelectorAll('.feature-gantt__name, .feature-gantt__reach, .feature-gantt__all').map((node) => node.textContent)),
-    [['Новая', '10 тыс. · 01.04', '100 тыс. · 01.05', 'на всех · 20.05'], ['Идёт', '10 тыс. · 03.04', '100 тыс. · 02.05'], ['Старая', 'сразу на всех · 01.03']]);
+  assert.equal(bars.length, 2, 'сразу на всех — без полоски, только веха');
+  assert.deepEqual(bars.map((bar) => bar.querySelectorAll('.feature-gantt__fill').length), [2, 2], 'ступени — градиентами внутри полоски');
+  assert.deepEqual(bars.map((bar) => bar.textContent), ['', ''], 'подписи не внутри полоски: её длину задают только даты');
+  const lanes = root.querySelectorAll('.feature-gantt__lane');
+  const stageOf = (node) => node.attributes.class.match(/milestone--(\w+)/)[1];
+  assert.deepEqual(lanes.map((lane) => lane.querySelectorAll('.feature-gantt__milestone').map(stageOf)), [['10k', '100k', 'all'], ['10k', '100k'], ['all']]);
+  assert.deepEqual(lanes.map((lane) => texts(lane, '.feature-gantt__date')), [['01.04', '01.05', '20.05'], ['03.04', '02.05'], ['01.03']]);
+  assert.deepEqual(texts(root, '.feature-gantt__date--all'), ['20.05', '01.03'], '«на всех» — зелёным днём');
+  assert.deepEqual(lanes.map((lane) => lane.getAttribute('aria-label')), ['Новая', 'Идёт', 'Старая'], 'имя дорожки — без видимых дат, скрытых от screen reader');
   assert.equal(root.querySelectorAll('.feature-gantt__lane--done').length, 2);
   assert.equal(root.querySelectorAll('.feature-gantt__fill--open').length, 1, 'идёт только одна ступень — последняя у «Идёт»');
-  assert.equal(root.querySelectorAll('.feature-gantt__bar--point').length, 1, 'сразу на всех — полоска без ступеней');
+  assert.deepEqual(texts(root, '.legend-item'), ['10 тыс. клиентов', '100 тыс.', 'на всех', 'план на всех'], 'форма вехи названа в легенде');
   assert.equal(root.querySelector('.feature-gantt__summary').textContent, '3 фичи в 2 версиях');
   assert.equal(root.querySelectorAll('[role="tab"]').length, 0, 'одна платформа — без переключателя');
   root.querySelectorAll('.feature-gantt__toggle')[1].click();
@@ -189,13 +194,16 @@ test('FR-14 план сдвигали: пунктир до прежней дат
 
 test('FR-15 блок: сдвинутый план — две части пунктира, подпись «перенесли с … на …», ключ «сдвиг плана» и прежняя дата в подсказке', () => {
   const plain = expandAll(render([feature({ name: 'Ровно', rollout_10k: '2026-05-01', planned_all: '2026-07-01' })]));
-  assert.deepEqual(texts(plain, '.feature-gantt__planned'), ['план 01.07']);
+  assert.deepEqual(texts(plain, '.feature-gantt__date--plan'), ['план 01.07']);
+  assert.deepEqual(texts(plain, '.feature-gantt__planned'), [''], 'подпись плана — над пунктиром, не внутри: длину задаёт только дата');
   assert.ok(!plain.textContent.includes('сдвиг плана'), 'без сдвига ключа нет');
   const root = expandAll(render([feature({ name: 'Сдвиг', rollout_10k: '2026-05-01', planned_all: '2026-09-01', planned_was: ['2026-07-01'] })]));
-  assert.deepEqual(texts(root, '.feature-gantt__planned'), ['', 'перенесли с 01.07 на 01.09']);
+  assert.equal(root.querySelectorAll('.feature-gantt__planned').length, 2);
   assert.equal(root.querySelectorAll('.feature-gantt__planned--moved').length, 1);
+  assert.deepEqual(texts(root, '.feature-gantt__date--moved'), ['перенесли с 01.07 на 01.09']);
   const missed = expandAll(render([feature({ name: 'Просрочен', rollout_10k: '2026-05-01', planned_all: '2026-09-01', planned_was: ['2026-06-01'] })]));
-  assert.deepEqual(texts(missed, '.feature-gantt__planned'), ['перенесли с 01.06 на 01.09'], 'прежний план позади — весь пунктир сдвиг');
+  assert.equal(missed.querySelectorAll('.feature-gantt__planned--moved').length, 1, 'прежний план позади — весь пунктир сдвиг');
+  assert.deepEqual(texts(missed, '.feature-gantt__date--moved'), ['перенесли с 01.06 на 01.09']);
   assert.ok(root.textContent.includes('сдвиг плана'));
   assert.match(root.querySelector('.feature-gantt__lane').getAttribute('aria-description'), /План переносили, прежде — /);
   const hidden = render([
@@ -239,4 +247,56 @@ test('FR-18 блок: над диаграммой — таймлайн «Вся 
   assert.ok(timeline, 'таймлайн есть');
   assert.equal(timeline.querySelector('.chart-timeline__caption').textContent, 'Вся история');
   assert.ok(timeline.querySelector('.chart-timeline__reset').hasAttribute('data-idle'));
+});
+
+test('FR-19 подписи по месту: название перед полоской, после конца или над ней; близкие даты раздвигаются', () => {
+  let observed = null;
+  let disconnected = 0;
+  const previous = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class { constructor(callback) { this.callback = callback; } observe() { observed = this.callback; } disconnect() { disconnected += 1; } };
+  try {
+    const root = expandAll(render([
+      feature({ name: 'Влезает', version: '12.4', rollout_10k: '2026-04-01' }),
+      feature({ name: 'После', version: '12.4', rollout_10k: '2026-04-02', rollout_all: '2026-04-04' }),
+      feature({ name: 'Над', version: '12.4', rollout_10k: '2026-04-03', rollout_100k: '2026-04-05' }),
+    ]));
+    globalThis.document.body.append(root);
+    const chart = root.querySelector('.feature-gantt__chart');
+    chart.clientHeight = 400;
+    /* Перекладка — только при новой ширине диаграммы (observeStage) */
+    const relayout = () => { chart.clientWidth = (chart.clientWidth ?? 0) + 1; observed(); };
+    const lanes = root.querySelectorAll('.feature-gantt__lane');
+    const name = (lane) => lane.querySelector('.feature-gantt__name');
+    const width = 1000;
+    for (const lane of lanes) {
+      lane.clientWidth = width;
+      const start = Number(name(lane).style.getPropertyValue('--gantt-from')) * width;
+      Object.assign(name(lane), { offsetWidth: 100, offsetLeft: start - 112 });
+    }
+    name(lanes[0]).offsetLeft = 20;
+    name(lanes[1]).offsetLeft = -30;
+    name(lanes[2]).style.setProperty('--gantt-from', '0.05');
+    name(lanes[2]).offsetLeft = 50 - 112;
+    lanes[2].style.setProperty('--gantt-after', '0.95');
+    const dates = lanes[2].querySelectorAll('.feature-gantt__date');
+    Object.assign(dates[0], { offsetLeft: 200, offsetWidth: 30 });
+    Object.assign(dates[1], { offsetLeft: 210, offsetWidth: 30 });
+    relayout();
+    assert.deepEqual(lanes.map((lane) => name(lane).attributes.class), [
+      'feature-gantt__name', 'feature-gantt__name feature-gantt__name--after', 'feature-gantt__name feature-gantt__name--above',
+    ]);
+    assert.equal(dates[1].style.getPropertyValue('--date-shift'), '26px', 'вторая дата встала через просвет после первой: 185 + 30 + 6 − 195');
+    assert.equal(dates[0].style.getPropertyValue('--date-shift'), '0px');
+    assert.equal(name(lanes[2]).style.getPropertyValue('--name-left'), '263px', 'над полоской — после последней даты: 221 + 30 + просвет 12');
+    name(lanes[1]).offsetLeft = 50;
+    relayout();
+    assert.equal(name(lanes[1]).attributes.class, 'feature-gantt__name', 'место слева появилось — название вернулось перед полоской');
+    root.remove();
+    name(lanes[1]).offsetLeft = -30;
+    relayout();
+    assert.equal(name(lanes[1]).attributes.class, 'feature-gantt__name', 'снятая со страницы диаграмма не перекладывается');
+    assert.equal(disconnected, 1, 'и отключает наблюдатель');
+  } finally {
+    globalThis.ResizeObserver = previous;
+  }
 });
