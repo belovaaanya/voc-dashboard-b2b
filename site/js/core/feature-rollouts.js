@@ -5,11 +5,11 @@
 
 import { daysBetween, isIsoDate, shiftDay } from './dates.js';
 
-/* Порядок ступеней — порядок вех раскатки; `label` — подпись на полоске, `reach` — охват словами */
+/* Порядок ступеней — порядок вех раскатки; `id` — форма точки вехи, `reach` — охват словами */
 export const STAGES = [
-  { key: 'rollout_10k', id: '10k', label: '10 тыс.', reach: '10 тыс. клиентов' },
-  { key: 'rollout_100k', id: '100k', label: '100 тыс.', reach: '100 тыс. клиентов' },
-  { key: 'rollout_all', id: 'all', label: 'все', reach: 'Все клиенты' },
+  { key: 'rollout_10k', id: '10k', reach: '10 тыс. клиентов' },
+  { key: 'rollout_100k', id: '100k', reach: '100 тыс. клиентов' },
+  { key: 'rollout_all', id: 'all', reach: 'Все клиенты' },
 ];
 export const ALL_STAGE = 'all';
 export const NO_VERSION = null;
