@@ -230,6 +230,17 @@ const RULES = [
     good: ".digest-row { display: grid; } .digest-row[aria-pressed='true'] { background: var(--row-selected); }",
   },
   {
+    id: 'funnel-flow-copy',
+    doc: 'docs/ui-library.md#индикаторы',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/funnel-flow.js'],
+    text: 'code',
+    forbidden: /(?<![\w.\/-])funnel-(?:flow|chip|summary)(?:(?:__|--)[\w-]+)?(?![\w.-])/,
+    allow: {},
+    bad: "const chip = element('span', 'funnel-chip inverse-card'); svgNode('path', 'funnel-flow__core');",
+    good: "import { funnelChip, funnelFlow } from '../components/funnel-flow.js'; funnelFlow(heights, columns, { id: 'call-funnel-flow', className: 'call-funnel__flow' });",
+  },
+  {
     id: 'notice-bar-copy',
     doc: 'docs/ui-library.md#служебная-строка',
     files: ['site/js/**/*.js'],

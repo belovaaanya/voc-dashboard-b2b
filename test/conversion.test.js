@@ -88,14 +88,22 @@ test('CONV-7 пустые состояния с причиной: узкий ф�
   assert.equal((await renderCard({ state: { channel: 'АБМ', filters: {}, includeCashback: false } })).state, CONVERSION_STATES.cashback, 'без кэшбека оценки срезаны, а MAU — нет');
 });
 
-test('CONV-8 карточка: крупно доля от MAU, мелко число; MAU — 100 %; малые доли — два знака; подпись — «от MAU за май»', async () => {
+test('CONV-8 карточка: сверху число, в потоке чип доли от MAU, снизу подпись; MAU — 100 %; малые доли — два знака; итог — доля «с ОС»', async () => {
   const view = await renderCard({});
   assert.equal(view.head.note, 'от MAU за май');
   const steps = view.content.querySelectorAll('.conversion__step');
-  const value = (step) => step.querySelector('.conversion__value')?.textContent.replace(/\s/g, ' ');
-  const small = (step) => step.querySelector('.conversion__share').textContent.replace(/\s/g, ' ');
-  assert.deepEqual(steps.map(value), ['100,0 %', '20,0 %', '0,20 %', '0,10 %', '0,10 %'], 'меньше 1 % — два знака');
-  assert.deepEqual(steps.map(small), ['1 000 пользователей', '200 клиентов', '2 оценки', '1 оценка', '1 оценка']);
+  const text = (node) => node?.textContent.replace(/\s/g, ' ');
+  assert.deepEqual(steps.map((step) => text(step.querySelector('.conversion__value'))), ['100,0 %', '20,0 %', '0,20 %', '0,10 %', '0,10 %'], 'меньше 1 % — два знака');
+  assert.ok(steps.every((step) => step.querySelector('.funnel-chip')), 'доля — в чипе');
+  assert.deepEqual(steps.map((step) => text(step.querySelector('.conversion__count'))), ['1 000 пользователей, ', '200 клиентов, ', '2 оценки, ', '1 оценка, ', '1 оценка, ']);
+  assert.deepEqual(steps.map((step) => text(step.querySelector('.conversion__label'))), ['MAU', 'Опрос', 'Оценки', '1–3', 'С ОС']);
+  /* Порядок в ступени — как в референсе: число, чип, подпись */
+  assert.deepEqual([...steps[0].children].slice(1).map((node) => node.attributes.class), ['conversion__count', 'conversion__chip-place', 'conversion__label']);
+  const summary = view.content.querySelector('.funnel-summary');
+  assert.equal(text(summary.querySelector('.funnel-summary__value')), '0,10 %');
+  assert.equal(text(summary.querySelector('.funnel-summary__context')), 'С ОС · 1 из 1 000 MAU', 'одной строкой с долей: коротко');
+  assert.match(summary.title, /^С комментарием или обзвоном\n/, 'полное название — в подсказке');
+  assert.equal(summary.querySelector('.funnel-summary__change'), null, 'без прошлого месяца — без изменения');
 });
 
 test('CONV-10 изменение к прошлому месяцу — доля от MAU в п.п.: нужен MAU прошлого месяца; смысл роста у каждой ступени', () => {
@@ -124,53 +132,38 @@ test('CONV-11 изменение малой доли — два знака: ин
   assert.match(rated.title, /^Поставили оценку\nК прошлому месяцу: −0,10\sп\.\sп\., доля от MAU$/);
 });
 
-test('CONV-12 узкая карточка: оценки, 1–3 и «с ОС» от MAU, изменения стрелкой, колонки CSS совпадают с центрами полосы', async () => {
+test('CONV-12 узкая карточка: оценки, 1–3 и «с ОС» от MAU, изменения в подсказке, колонки CSS совпадают с центрами полосы', async () => {
   const { readFileSync } = await import('node:fs');
   const rows = [rating({ mark: 5, appeal_date: '2026-04-01' }), rating({ mark: 5, appeal_date: '2026-05-31' })];
   const view = await renderCard({ compact: true, rows, select: () => ({ rows: [rating({ mark: 5 })] }), audience: [AUDIENCE, { ...AUDIENCE, month: '2026-04' }] });
   assert.match(view.content.attributes.class, /conversion--compact/);
   assert.equal(view.content.querySelectorAll('.conversion__step').length, 3);
-  assert.equal(view.content.querySelectorAll('.delta__arrow').length, view.content.querySelectorAll('.delta').length, 'изменение — стрелкой, как в широкой');
+  /* Колонка ≈70 px: стрелка рядом с долей не помещается — изменение ступени только для screen reader и в подсказке */
+  const changes = view.content.querySelectorAll('.conversion__change');
+  assert.ok(changes.some((node) => node.querySelector('.delta')), 'positive control: изменение у ступеней есть');
+  assert.ok(changes.every((node) => node.attributes.class.split(' ').includes('visually-hidden')));
+  assert.ok(view.content.querySelectorAll('.funnel-chip').every((chip) => chip.attributes.class.includes('funnel-chip--compact')));
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   const js = readFileSync(new URL('../site/js/blocks/conversion.js', import.meta.url), 'utf8');
   const fr = css.match(/\.conversion--compact\s*\{\s*grid-template-columns:\s*([^;]+);/)[1].replace(/fr/g, '').trim().split(/\s+/).map(Number);
   assert.deepEqual(fr, JSON.parse(js.match(/const COMPACT_COLUMNS = (\[[^\]]+\])/)[1]));
 });
 
-test('CONV-9 рамка луча с запасом: дальнее свечение (масштаб и 3σ размытия) гаснет внутри неё, а не срезается краем', async () => {
-  const { installFakeDocument } = await import('./fake-dom.js');
-  installFakeDocument();
-  const { renderConversion, HEADROOM } = await import('../site/js/blocks/conversion.js');
+test('CONV-9 сетка: итог, поток, ступени; поток — в строке чипов во всю ширину, разделители — во всю высоту', async () => {
   const { readRepo, cssOnly } = await import('./helpers/source-scan.js');
-  const view = {};
-  const block = { setTitle() {}, setHead() {}, setState() {}, setContent: (node) => { view.content = node; } };
-  const slice = [rating({ mark: 5, appeal_date: '2026-11-01' }), rating({ mark: 2, has_feedback: true, appeal_date: '2026-11-30' })];
-  renderConversion(block, { slice, rows: slice, period: { from: '2026-11-01', to: '2026-11-30' }, state: { channel: 'АБМ', filters: {} }, audience: [{ channel: 'АБМ', segment: null, month: '2026-11', mau: 1000, surveyed: 100 }] });
-  const svg = view.content.querySelector('.conversion__beam');
-  const [, top, , height] = svg.getAttribute('viewBox').split(' ').map(Number);
-  /* Тестовый DOM не разбирает селекторы тегов: фильтры — по имени тега */
-  const filters = [...svg.querySelectorAll('*')].filter((node) => node.tagName === 'FILTER');
-  /* Радиус по Y — второе число `stdDeviation` (рамка растянута, по X и Y радиусы разные) */
-  const deviations = Object.fromEntries(filters.map((filter) => [filter.getAttribute('id'), Number(String(filter.children[0].getAttribute('stdDeviation')).split(' ').at(-1))]));
-  const blurred = [...svg.querySelectorAll('.conversion__band')].filter((band) => band.getAttribute('filter'));
-  assert.equal(blurred.length, 2, 'positive control: размытая и чёткая копии контура');
-  for (const band of blurred) {
-    const ys = [...band.getAttribute('d').matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, , y]) => Number(y));
-    const reach = 3 * deviations[band.getAttribute('filter').match(/#([^)]+)/)[1]];
-    assert.ok(Math.min(...ys) - reach >= top && Math.max(...ys) + reach <= top + height, `${band.getAttribute('filter')}: свечение внутри рамки`);
-  }
-  /* Запас рамки в CSS — та же доля строки, что в viewBox: полоса в пикселях та же, что без запаса */
-  const bandHeight = height - 2 * HEADROOM;
-  assert.equal(Number(view.content.style.getPropertyValue('--beam-headroom')), HEADROOM / bandHeight);
+  const view = await renderCard({});
+  assert.deepEqual([...view.content.children].map((node) => node.attributes.class.split(' ')[0]), ['funnel-summary', 'funnel-flow', 'conversion__steps']);
   const css = cssOnly(readRepo('site/css/blocks/metrics.css')).replace(/\s+/g, ' ');
-  const rule = (selector) => css.match(new RegExp(`${selector.replace(/[.:]/g, '\\$&')} \\{([^}]*)\\}`))[1];
-  assert.match(rule('.conversion__beam'), /top: calc\(-100% \* var\(--beam-headroom\)\)/);
-  assert.match(rule('.conversion__beam'), /height: calc\(100% \* \(1 \+ 2 \* var\(--beam-headroom\)\)\)/);
-  assert.match(rule('.conversion__beam'), /pointer-events: none/, 'рамка шире карточки не перехватывает нажатия у заголовка и соседей');
-  assert.match(rule('.conversion__beam'), /-webkit-mask-composite: source-in;.*mask-composite: intersect/, 'по высоте свечение гаснет у строки: заголовок карточки не задет');
-  /* На главной карточка в две колонки: пропорция полосы раздула бы строку луча и вытеснила числа — строка гибкая, по остатку высоты */
-  assert.match(rule('.conversion'), /grid-template-rows: auto minmax\(var\(--space-8\), 1fr\) auto auto/);
-  assert.doesNotMatch(css, /\.conversion::before/);
+  const component = cssOnly(readRepo('site/css/components/funnel-flow.css')).replace(/\s+/g, ' ');
+  const rule = (selector) => css.match(new RegExp(`(?:^|\\}) ?${selector.replace(/[.:+]/g, '\\$&')} \\{([^}]*)\\}`))[1];
+  assert.match(rule('.conversion'), /grid-template-rows: auto auto minmax\(calc\(var\(--space-6\) \+ var\(--space-1\)\), 1fr\) auto/);
+  /* Пропорция viewBox не растит строку потока: высоту строки шапки задают соседи — иначе карточка опускалась ниже «Главного вывода» */
+  assert.match(component, /\.funnel-flow \{[^}]*contain: size/);
+  assert.match(rule('.conversion__beam'), /grid-row: 3/);
+  assert.match(rule('.conversion__step'), /grid-row: 2 \/ -1/);
+  assert.match(rule('.conversion__chip-place'), /grid-row: 2/, 'вторая строка подсетки ступени — строка потока');
+  assert.doesNotMatch(rule('.conversion__step + .conversion__step'), /border-image/, 'разделитель не гаснет над потоком');
+  assert.match(component, /\.funnel-flow \{[^}]*pointer-events: none/);
 });
 
 test('CONV-13 база изменения — прошлый календарный месяц со своим срезом, и только если выгрузка покрывает его целиком', async () => {
@@ -206,8 +199,8 @@ test('CONV-14 незаконченный период — последний п�
   assert.equal(view.head.note, 'за октябрь — последний полный месяц, от MAU', 'подпись называет месяц явно');
   assert.deepEqual(asked[0], ['2026-10-01', '2026-10-31'], 'срез — октября, а не ноябрьский');
   assert.deepEqual(asked[1], ['2026-09-01', '2026-09-30'], 'изменение — к сентябрю');
-  const counts = view.content.querySelectorAll('.conversion__share').map((node) => node.textContent.replace(/\s/g, ' '));
-  assert.equal(counts[2], '2 оценки', 'оценки октября');
+  const counts = view.content.querySelectorAll('.conversion__count').map((node) => node.textContent.replace(/\s/g, ' '));
+  assert.equal(counts[2], '2 оценки, ', 'оценки октября');
   const { CONVERSION_STATES } = await import('../site/js/blocks/conversion.js');
   const none = await renderCard({ period: november, rows: [rating({ mark: 5, appeal_date: '2026-10-20' })], select });
   assert.equal(none.state, CONVERSION_STATES.month);
@@ -227,8 +220,12 @@ test('CONV-15 листа MAU нет совсем — приглушённая к
     assert.match(note.textContent, /^Данные в процессе сбора\. Подключаем MAU и рассылки опроса$/);
     assert.equal(layout.querySelector('.conversion__steps').getAttribute('aria-hidden'), 'true', 'каркас ступеней не озвучивается');
     assert.equal(layout.querySelector('.conversion__beam').getAttribute('aria-hidden'), 'true');
-    /* Луч условный: от левого края карточки (колонка MAU), а не от оценок */
-    assert.match(layout.querySelector('.conversion__band').getAttribute('d'), /^M0 /);
+    /* Поток условный: от левого края карточки (колонка MAU), а не от оценок */
+    assert.match(layout.querySelector('.funnel-flow__core').getAttribute('d'), /^M0 /);
+    assert.equal(layout.querySelectorAll('.funnel-chip').length, 0, 'без чипов долей');
+    assert.equal(layout.querySelector('.funnel-summary'), null, 'без итога');
+    const tones = new Set(layout.querySelectorAll('.funnel-flow__stop').map((stop) => stop.attributes.class));
+    assert.equal(tones.size, 1, 'тон заглушки ровный: тоны колонок читались бы как данные');
     /* «Для продакта» — широкая карточка, пять ступеней; у аналитика — узкая, три */
     assert.equal(layout.querySelectorAll('.conversion__bar').length, compact ? 3 : 5, 'на месте чисел — серые полосы');
     assert.equal(layout.getAttribute('class').split(' ').includes('conversion--compact'), compact);
@@ -257,42 +254,35 @@ test('CONV-16 пометка заглушки на карточке: стави�
   assert.ok(!pending(), 'дни плана у аналитика — без пометки заглушки');
 });
 
-test('CONV-17 прогрессивное размытие луча: слева мягко, к колонке оценок контур переходит в чёткую копию без шва', async () => {
+test('CONV-17 поток — общий funnelFlow: серый по колонкам, два полупрозрачных внешних слоя, левый край уходит в прогрессивное размытие', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { beamNode } = await import('../site/js/blocks/conversion.js');
   const steps = [['mau', 1000], ['sent', 300], ['rated', 100], ['negative', 4], ['feedback', 3]].map(([key, count]) => ({ key, count }));
   const svg = beamNode(steps, false);
+  assert.ok(svg.attributes.class.split(' ').includes('conversion__beam'));
   const all = [...svg.querySelectorAll('*')];
   const byId = Object.fromEntries(all.filter((node) => node.getAttribute('id')).map((node) => [node.getAttribute('id'), node]));
   const ref = (value) => value?.match(/#([^)]+)/)?.[1];
-  /* Маска — на группе, фильтр — на контуре внутри: маска режет уже размытый слой */
-  const layers = all.filter((node) => node.tagName === 'G').map((group) => {
-    const [band] = [...group.children];
-    const deviation = String(byId[ref(band.getAttribute('filter'))].children[0].getAttribute('stdDeviation')).split(' ').map(Number);
-    return { mask: ref(group.getAttribute('mask')), deviation, d: band.getAttribute('d') };
-  });
-  assert.equal(layers.length, 2, 'positive control: размытая и чёткая копии одного контура');
-  assert.equal(layers[0].d, layers[1].d, 'контур один — копии не расходятся по форме');
-  const [soft, crisp] = layers;
-  assert.ok(soft.mask.endsWith('-soft') && crisp.mask.endsWith('-crisp'));
-  assert.ok(Math.max(...crisp.deviation) <= 2, 'у оценок и дальше луч почти чёткий — как в макете (размытие 2)');
-  assert.ok(Math.min(...soft.deviation) >= 4, 'над MAU и опросом — мягкий (размытие 10)');
-  const opacities = (name) => [...byId[ref(byId[name].children[0].getAttribute('fill'))].children].map((stop) => Number(stop.getAttribute('stop-opacity')));
-  const left = opacities(soft.mask);
-  const right = opacities(crisp.mask);
+  const classes = (group) => [...group.querySelectorAll('*')].filter((node) => node.tagName === 'PATH').map((node) => node.attributes.class);
+  const soft = svg.querySelector('.funnel-flow__soft');
+  const crisp = svg.querySelector('.funnel-flow__crisp');
+  const layers = ['funnel-flow__layer funnel-flow__layer--far', 'funnel-flow__layer funnel-flow__layer--near', 'funnel-flow__core'];
+  assert.deepEqual(classes(soft), layers);
+  assert.deepEqual(classes(crisp), layers, 'копии одного контура');
+  /* Маска — на внешней группе, размытие — на внутренней: маска режет уже размытый слой */
+  assert.ok(byId[ref(soft.children[0].getAttribute('filter'))], 'размытая копия');
+  assert.equal(crisp.children[0].getAttribute('filter'), null, 'чёткая — без размытия');
+  const opacities = (group) => [...byId[ref(byId[ref(group.getAttribute('mask'))].children[0].getAttribute('fill'))].children].map((stop) => Number(stop.getAttribute('stop-opacity')));
+  const left = opacities(soft);
+  const right = opacities(crisp);
   assert.ok(left.length > 2, 'переход — частые стопы, а не скачок');
   left.forEach((value, index) => assert.ok(Math.abs(value + right[index] - 1) < 1e-9, `стоп ${index}: маски дополняют друг друга`));
-  assert.equal(left[0], 1);
-  assert.equal(left.at(-1), 0);
-  /* Цвет — серый макета, общий с воронкой обзвона: без светящейся нити и цветного ядра */
-  assert.equal(svg.querySelectorAll('.conversion__thread').length + svg.querySelectorAll('.conversion__core').length, 0);
-  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
-  assert.match(css, /\.conversion__flow-stop\s*\{\s*stop-color:\s*var\(--funnel-gray-edge\)/);
-  assert.match(css, /\.conversion__flow-stop--mid\s*\{\s*stop-color:\s*var\(--funnel-gray-mid\)/);
+  assert.deepEqual([left[0], left.at(-1)], [1, 0], 'у края размыто, к середине первой колонки — чётко');
+  /* Тоны по колонкам: у каждой колонки два стопа одного тона, от 0 (светлый) к 4 (тёмный) */
+  assert.deepEqual(svg.querySelectorAll('.funnel-flow__stop').map((stop) => Number(stop.attributes.class.match(/--(\d)/)[1])), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
 });
-
-test('CONV-18 толщина луча — по числам ступеней: корень доли от первой известной, не тоньше нити; без числа луча нет', async () => {
+test('CONV-18 толщина потока — по числам ступеней: корень доли от первой известной, не тоньше нити; без числа потока нет', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { beamHeights, beamNode } = await import('../site/js/blocks/conversion.js');
@@ -301,19 +291,19 @@ test('CONV-18 толщина луча — по числам ступеней: к
   /* Корень: доля 25 % → половина толщины MAU, 4 % → пятая часть, 1 % → десятая */
   assert.deepEqual(heights.slice(0, 4).map((value) => Number((value / heights[0]).toFixed(6))), [1, 0.5, 0.2, 0.1]);
   assert.ok(heights[4] > 0 && heights[4] < heights[3], 'малая ступень — нить, но не ноль');
-  /* Другие данные — другая форма: у луча нет зашитых ширин */
+  /* Другие данные — другая форма: у потока нет зашитых ширин */
   const other = beamHeights(steps([10000, 9000, 4000, 1000, 500]));
-  assert.ok(other[2] > heights[2] * 2, 'больше оценивших — луч у оценок толще');
-  /* Без MAU и опроса — база оценки, слева луча нет */
+  assert.ok(other[2] > heights[2] * 2, 'больше оценивших — поток у оценок толще');
+  /* Без MAU и опроса — база оценки, слева потока нет */
   const pending = beamHeights(steps([null, null, 400, 100, 25]));
-  assert.deepEqual(pending.slice(0, 2), [null, null], 'ступени без числа — без луча, форма не выдумана');
+  assert.deepEqual(pending.slice(0, 2), [null, null], 'ступени без числа — без потока, форма не выдумана');
   assert.deepEqual(pending.slice(2).map((value) => Number((value / pending[2]).toFixed(6))), [1, 0.5, 0.25]);
   const svg = beamNode(steps([null, null, 400, 100, 25]), false);
-  const d = svg.querySelector('.conversion__band').getAttribute('d');
-  assert.match(d, /^M200 /, 'луч начинается у левого края колонки оценок (третья из пяти равных)');
+  assert.match(svg.querySelector('.funnel-flow__core').getAttribute('d'), /^M200 /, 'поток начинается у левого края колонки оценок (третья из пяти равных)');
   /* Пропуск внутри известных — среднее геометрическое соседей */
   const gap = beamHeights(steps([10000, null, 100, 25, 4]));
   assert.ok(Math.abs(gap[1] - Math.sqrt(gap[0] * gap[2])) < 1e-9);
-  /* Чисел нет совсем — луча нет */
-  assert.equal(beamNode(steps([null, null, null, null, null]), false).querySelectorAll('.conversion__band').length, 0);
+  /* Чисел нет совсем — потока нет */
+  assert.equal(beamNode(steps([null, null, null, null, null]), false).querySelectorAll('.funnel-flow__core').length, 0);
 });
+
