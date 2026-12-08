@@ -91,23 +91,28 @@ const render = (features) => {
   return block.element;
 };
 const texts = (root, selector) => root.querySelectorAll(selector).map((node) => node.textContent);
+/* Раскрытие версий помнится между отрисовками (до закрытия страницы) — тест, которому нужны все, раскрывает их сам */
+const expandAll = (root) => {
+  for (const toggle of root.querySelectorAll('.feature-gantt__toggle')) if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+  return root;
+};
 
-test('FR-9 блок: раскрыта самая новая версия, у полоски — название и чип охвата', () => {
+test('FR-9 блок: все версии раскрыты, у полоски — название и чип охвата, свёрнутая версия — одной строкой', () => {
   const root = render([
     feature({ name: 'Новая', version: '12.4', rollout_10k: '2026-04-01', rollout_100k: '2026-05-01', rollout_all: '2026-05-20' }),
     feature({ name: 'Идёт', version: '12.4', rollout_10k: '2026-04-03', rollout_100k: '2026-05-02' }),
     feature({ name: 'Старая', version: '12.3', rollout_all: '2026-03-01' }),
   ]);
   assert.deepEqual(texts(root, '.feature-gantt__version'), ['Версия 12.4', 'Версия 12.3']);
-  assert.deepEqual(root.querySelectorAll('.feature-gantt__toggle').map((node) => node.getAttribute('aria-expanded')), ['true', 'false']);
-  assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая', 'Идёт']);
-  assert.deepEqual(texts(root, '.feature-gantt__reach'), ['все · 49 дн', '100 тыс.']);
-  assert.equal(root.querySelectorAll('.feature-gantt__bar--done').length, 1);
+  assert.deepEqual(root.querySelectorAll('.feature-gantt__toggle').map((node) => node.getAttribute('aria-expanded')), ['true', 'true']);
+  assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая', 'Идёт', 'Старая']);
+  assert.deepEqual(texts(root, '.feature-gantt__reach'), ['на всех за 49 дн', '100 тыс.', 'сразу на всех']);
+  assert.equal(root.querySelectorAll('.feature-gantt__bar--done').length, 2);
   assert.equal(root.querySelector('.feature-gantt__summary').textContent, '3 фичи в 2 версиях');
   assert.equal(root.querySelectorAll('[role="tab"]').length, 0, 'одна платформа — без переключателя');
   root.querySelectorAll('.feature-gantt__toggle')[1].click();
-  assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая', 'Идёт', 'Старая'], 'раскрытие второй версии оставляет первую');
-  assert.deepEqual(texts(root, '.feature-gantt__reach').at(-1), 'сразу все');
+  assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая', 'Идёт'], 'сворачивание второй версии оставляет первую');
+  assert.equal(root.querySelectorAll('.feature-gantt__group')[1].querySelector('.feature-gantt__track'), null, 'у свёрнутой версии полоски нет');
 });
 
 test('FR-13 платформа: версии iOS и Android нумеруются отдельно — диаграмма по одной платформе, сначала iOS', () => {
@@ -176,10 +181,10 @@ test('FR-14 план сдвигали: пунктир до прежней дат
 });
 
 test('FR-15 блок: сдвинутый план — две части пунктира, ключ «сдвиг плана» и прежняя дата в подсказке', () => {
-  const plain = render([feature({ name: 'Ровно', rollout_10k: '2026-05-01', planned_all: '2026-07-01' })]);
+  const plain = expandAll(render([feature({ name: 'Ровно', rollout_10k: '2026-05-01', planned_all: '2026-07-01' })]));
   assert.equal(plain.querySelectorAll('.feature-gantt__planned').length, 1);
   assert.ok(!plain.textContent.includes('сдвиг плана'), 'без сдвига ключа нет');
-  const root = render([feature({ name: 'Сдвиг', rollout_10k: '2026-05-01', planned_all: '2026-09-01', planned_was: ['2026-07-01'] })]);
+  const root = expandAll(render([feature({ name: 'Сдвиг', rollout_10k: '2026-05-01', planned_all: '2026-09-01', planned_was: ['2026-07-01'] })]));
   assert.equal(root.querySelectorAll('.feature-gantt__planned').length, 2);
   assert.equal(root.querySelectorAll('.feature-gantt__planned--moved').length, 1);
   assert.ok(root.textContent.includes('сдвиг плана'));
@@ -188,7 +193,11 @@ test('FR-15 блок: сдвинутый план — две части пунк
     feature({ name: 'Новая', version: '13.1', rollout_10k: '2026-05-01' }),
     feature({ name: 'Сдвиг', version: '13.0', rollout_10k: '2026-05-01', planned_all: '2026-09-01', planned_was: ['2026-07-01'] }),
   ]);
-  if (!texts(hidden, '.feature-gantt__name').length) hidden.querySelectorAll('.feature-gantt__toggle')[0].click();
+  /* Раскрытие помнится между отрисовками: ставим явно — 13.1 раскрыта, 13.0 свёрнута */
+  for (const [index, expanded] of [[0, 'true'], [1, 'false']]) {
+    const toggle = hidden.querySelectorAll('.feature-gantt__toggle')[index];
+    if (toggle.getAttribute('aria-expanded') !== expanded) toggle.click();
+  }
   assert.deepEqual(texts(hidden, '.feature-gantt__name'), ['Новая'], 'positive control: версия со сдвигом свёрнута');
   assert.ok(!hidden.textContent.includes('сдвиг плана'), 'сдвиг в свёрнутой версии не виден — ключа нет');
 });

@@ -22,7 +22,7 @@ const IN_VERSIONS = ['версии', 'версиях', 'версиях'];
 const DAYS = ['день', 'дня', 'дней'];
 const NO_VERSION_LABEL = 'Без версии';
 
-/* Раскрытые версии; `null` — ещё не трогали: раскрыта самая новая */
+/* Раскрытые версии; `null` — ещё не трогали: раскрыты все */
 let expandedVersions = null;
 let featureQuery = '';
 /* Версии АБМ у iOS и Android нумеруются отдельно — диаграмма строится по одной платформе; `null` — первая из данных */
@@ -57,7 +57,7 @@ function laneLines({ feature, timeline }) {
 /* Чип в конце полоски: сколько клиентов охвачено сейчас; у раскатанной на всех — за сколько дней */
 function reachText(timeline) {
   if (!timeline.done) return timeline.reached.label;
-  return timeline.segments.length ? `все · ${formatCount(daysBetween(timeline.start, timeline.done))} дн` : 'сразу все';
+  return timeline.segments.length ? `на всех за ${formatCount(daysBetween(timeline.start, timeline.done))} дн` : 'сразу на всех';
 }
 
 function lane({ feature, timeline }, domain, named) {
@@ -118,11 +118,6 @@ function versionGroup(group, domain, expanded, onToggle) {
     list.setAttribute('aria-label', versionLabel(group.version));
     list.append(...group.items.map((item) => featureRow(item, domain)));
     section.append(list);
-  } else {
-    const track = element('div', 'feature-gantt__track feature-gantt__track--span');
-    track.setAttribute('aria-hidden', 'true');
-    track.append(placeAt(element('span', 'feature-gantt__span'), domain, group.start, group.end));
-    section.append(track);
   }
   return section;
 }
@@ -186,7 +181,7 @@ export function renderFeatureRollouts(block, context, { today = isoDate(new Date
     const summary = element('p', 'feature-gantt__summary', versions ? `${counted(shown, FEATURES)} в ${counted(versions, IN_VERSIONS)}` : counted(shown, FEATURES));
     const searching = Boolean(featureQuery.trim());
     if (searching && !searchOpen) searchOpen = new Set(groups.map(({ version }) => version));
-    const open = searching ? searchOpen : (expandedVersions ?? new Set([groups[0].version]));
+    const open = searching ? searchOpen : (expandedVersions ?? new Set(groups.map(({ version }) => version)));
     const onToggle = (version) => {
       const next = new Set(open);
       if (next.has(version)) next.delete(version);
@@ -202,7 +197,7 @@ export function renderFeatureRollouts(block, context, { today = isoDate(new Date
     const top = element('div', 'feature-gantt__top');
     top.append(summary, legend(groups, open));
     const body = element('div', 'feature-gantt');
-    body.append(top, hScroll(chart, { className: 'feature-gantt__scroll', label: 'Диаграмма раскаток фич' }));
+    body.append(top, hScroll(chart, { className: 'feature-gantt__scroll', label: 'Диаграмма раскаток фич', fade: 'end' }));
     block.setContent(body);
   };
 

@@ -12,9 +12,9 @@
   --feature-gantt-radius: var(--radius-problem-card);
   /* «На всех» — нейтральный градиент вместо цвета: раскатка закончена, внимание ей не нужно */
   --feature-gantt-done: linear-gradient(90deg,
-    color-mix(in srgb, var(--color-neutral) var(--tone-rim), transparent),
+    color-mix(in srgb, var(--color-neutral) calc(var(--tone-tint) * 2), transparent),
     color-mix(in srgb, var(--color-neutral) var(--tone-tint), transparent),
-    color-mix(in srgb, var(--color-neutral) var(--tone-rim), transparent));
+    color-mix(in srgb, var(--color-neutral) calc(var(--tone-tint) * 2), transparent));
   --feature-gantt-moved: var(--color-orange);
   --feature-gantt-gap: calc(var(--divider-width) * 2);
   display: flex;
@@ -53,8 +53,7 @@
 .feature-gantt__gridline,
 .feature-gantt__today,
 .feature-gantt__bar,
-.feature-gantt__planned,
-.feature-gantt__span {
+.feature-gantt__planned {
   position: absolute;
   left: calc(var(--gantt-from) * 100%);
 }
@@ -169,18 +168,7 @@
   height: var(--feature-gantt-bar);
 }
 
-.feature-gantt__track--span {
-  height: var(--space-2);
-}
 
-/* Свёрнутая версия: от первой вехи до последней — тонкой полосой */
-.feature-gantt__span {
-  top: 0;
-  width: max(var(--space-1), calc((var(--gantt-to) - var(--gantt-from)) * 100%));
-  height: var(--space-1);
-  border-radius: var(--radius-plan-band-key);
-  background: var(--feature-gantt-100k);
-}
 
 /* Полоска раскатки — плоский блок, ступени — отдельные блоки через зазор, как этапы на шкале плана работ */
 .feature-gantt__bar {
@@ -239,10 +227,13 @@
   background-clip: padding-box;
 }
 
-/* Раскатанная на всех — серым градиентом: светлые края, тёмная середина */
+/* Раскатанная на всех — один мягкий серый градиент на всю полоску: ступени уже не важны, зазоров нет */
+.feature-gantt__bar--done {
+  background: var(--feature-gantt-done), var(--card-surface);
+}
+
 .feature-gantt__bar--done .feature-gantt__fill {
-  background: var(--feature-gantt-done);
-  background-clip: padding-box;
+  display: none;
 }
 
 .feature-gantt__content {
@@ -309,5 +300,9 @@
 @media (prefers-reduced-transparency: reduce) {
   .feature-gantt__bar {
     background: var(--card-surface-solid);
+  }
+
+  .feature-gantt__bar--done {
+    background: var(--feature-gantt-done), var(--card-surface-solid);
   }
 }
