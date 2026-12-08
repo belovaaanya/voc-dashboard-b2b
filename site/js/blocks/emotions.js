@@ -4,6 +4,7 @@ import { EMPTY, ERROR, LOADING } from '../shell/block.js';
 import { element } from '../ui/dom.js';
 import { formatCount, formatShare, plural, quoted } from '../core/format.js';
 import { EMOTION_INTENSITIES, HEAT_MIN_NEGATIVE, INTENSITY_HINTS, INTENSITY_LABELS, SHARP_INTENSITIES, emotionFeed, emotionTable, emotionsNoteFor, inEmotionPick, shareOf, sharpOf } from '../core/verbatim.js';
+import { emotionIcon } from '../components/emotion-icon.js';
 import { emptyValue } from '../components/empty-value.js';
 import { pagingButtons } from '../components/paging.js';
 import { feedEntry } from './verbatim-cards.js';
@@ -165,7 +166,9 @@ function emotionsTable(table, state, select, labelOf) {
     const row = element('tr', `emotions-table__row ${className}`);
     const name = element('th', 'emotions-table__name');
     name.setAttribute('scope', 'row');
-    const nameButton = element('button', 'emotions-table__pick', nameText);
+    const nameButton = element('button', 'emotions-table__pick');
+    const icon = own.emotion ? emotionIcon(own.emotion) : null;
+    nameButton.append(...(icon ? [icon] : []), element('span', null, nameText));
     nameButton.type = 'button';
     nameButton.dataset.pick = pickKey(own);
     nameButton.disabled = !counts.total;

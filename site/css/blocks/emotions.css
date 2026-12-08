@@ -64,6 +64,13 @@
   padding-inline-start: var(--space-6);
 }
 
+.emotions-table__name .emotions-table__pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+
 .emotions-table__pick:hover,
 .emotions-table__pick:focus-visible {
   text-decoration: underline;
