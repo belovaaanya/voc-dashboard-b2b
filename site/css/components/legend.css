@@ -35,6 +35,17 @@
   gap: 0 var(--space-3);
 }
 
+/* Столбиком и шрифтом текста подсказки: события точки в подсказке графика */
+.legend-list--stacked {
+  display: grid;
+  justify-items: start;
+}
+
+.legend-list--stacked > .legend-item {
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
 .legend-item__dot {
   width: var(--status-dot-size-sm);
   height: var(--status-dot-size-sm);
