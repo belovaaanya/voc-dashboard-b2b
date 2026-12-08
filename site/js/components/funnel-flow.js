@@ -1,7 +1,7 @@
 /*
   Воронка этапами-колонками (референс пользователя 08.12): поток сужается слева направо по толщинам ступеней, над
   потоком — итог с изменением, в потоке у каждой ступени — чип доли. Без цвета: внутренний слой — серый по колонкам
-  от светлого к тёмному, два внешних слоя — полупрозрачные. Числа и подписи ступеней — у блока (docs/ui-library.md)
+  от светлого к тёмному, два внешних слоя — светлее подложки. Числа и подписи ступеней — у блока (docs/ui-library.md)
 */
 
 import { element, svgNode } from '../ui/dom.js';
@@ -84,11 +84,14 @@ function columnFill(id, first, columns, flat) {
 /*
   Прогрессивное размытие (правки пользователя 08.12): поток размыт сильнее всего у левого края и становится чётким
   постепенно — на всём участке, где он сужается, до левого края первой узкой колонки (`focusEnd`). Копии одного контура
-  с убывающим радиусом `FLOW_BLUR` под масками-«домиками»: в каждой точке веса двух соседних копий в сумме — 1, шва
-  нет; у самого края поток ещё и гаснет в прозрачность (funnel-flow.css). Радиусы по X и Y — отдельно: рамка
+  с плавно убывающим радиусом `FLOW_BLUR` стопкой под масками с гладкими весами (`levelWeight`), без изломов —
+  грани перехода не видно; у самого края поток ещё и гаснет в прозрачность (funnel-flow.css). Радиусы по X и Y — отдельно: рамка
   растянута (`preserveAspectRatio: none`); последняя копия — чёткая
 */
-export const FLOW_BLUR = ['14 10', '8 6', '4 3', null];
+/* Радиусы убывают плавно (≈×0,6), последние почти чёткие: крупный шаг между соседними копиями виден полосой */
+export const FLOW_BLUR = ['16 11', '10 7', '6 4.2', '3.6 2.5', '2 1.4', '1 0.7', null];
+/* Частота стопов маски: вес между ними — линейный, редкие стопы дают излом, видный гранью */
+const MASK_STOPS = 48;
 /* Колонка, где поток стал вдвое тоньше самого толстого: здесь размытие кончается */
 const NARROW = 0.5;
 
@@ -100,12 +103,22 @@ function focusEnd(heights, columns, first) {
   return narrow < 0 ? edges[first][1] : edges[narrow][0];
 }
 
-/* Маска копии `level` из `count`: вес 1 в своей точке шкалы [from, to], линейно к 0 у соседних; за краями — как у края */
+/**
+ * Вес копии `level` из `count` в точке `t` шкалы 0–1: копии лежат стопкой — чёткая снизу целиком, каждая размытее —
+ * сверху; вес 1 левее своей точки и гладко (smoothstep) гаснет к точке следующей, более чёткой. Сверху вниз, а не
+ * сумма весов: две полупрозрачные копии по 0,5 дали бы непрозрачность 0,75 — провал полосой на каждом стыке.
+ */
+export function levelWeight(level, count, t) {
+  const past = Math.min(1, Math.max(0, Math.min(1, Math.max(0, t)) * (count - 1) - level));
+  return 1 - past * past * (3 - 2 * past);
+}
+
+/* Маска копии `level` из `count` по шкале [from, to] — `levelWeight` частыми стопами */
 function levelMask(id, level, count, [from, to]) {
   const ramp = svgNode('linearGradient', null, { id: `${id}-level-${level}-ramp`, gradientUnits: 'userSpaceOnUse', x1: from, x2: to, y1: 0, y2: 0 });
-  for (let point = 0; point < count; point += 1) {
-    const weight = point === level ? 1 : 0;
-    ramp.append(svgNode('stop', null, { offset: point / (count - 1), 'stop-color': 'white', 'stop-opacity': weight }));
+  for (let step = 0; step <= MASK_STOPS; step += 1) {
+    const t = step / MASK_STOPS;
+    ramp.append(svgNode('stop', null, { offset: t, 'stop-color': 'white', 'stop-opacity': Math.round(levelWeight(level, count, t) * 1e4) / 1e4 }));
   }
   /* Область шире рамки: маска не режет размытый край внутри неё; за рамкой поток гасит funnel-flow.css */
   const region = { x: -FLOW_VIEW.width, y: -FLOW_VIEW.height, width: FLOW_VIEW.width * 3, height: FLOW_VIEW.height * 3 };
@@ -133,8 +146,8 @@ export function funnelFlow(heights, columns, { id = 'funnel-flow', className, fl
       const blur = svgNode('filter', null, { id: `${id}-blur-${level}`, x: '-20%', y: '-100%', width: '140%', height: '300%' });
       blur.append(svgNode('feGaussianBlur', null, { stdDeviation: deviation }));
       defs.append(blur);
+      defs.append(...levelMask(id, level, FLOW_BLUR.length, range));
     }
-    defs.append(...levelMask(id, level, FLOW_BLUR.length, range));
   }
   svg.append(defs);
   const core = heights.map((height) => (height === null ? null : (height * FLOW_CORE * FLOW_VIEW.height) / 2));
@@ -147,9 +160,12 @@ export function funnelFlow(heights, columns, { id = 'funnel-flow', className, fl
     group.append(svgNode('path', 'funnel-flow__core', { d: flowPath(core, columns), fill: `url(#${id}-fill)` }));
     return group;
   };
-  /* Маска — на внешней группе, размытие — на внутренней: маска режет уже размытый слой, иначе размылся бы и переход */
-  for (const [level, deviation] of FLOW_BLUR.entries()) {
-    const masked = svgNode('g', 'funnel-flow__level', { mask: `url(#${id}-level-${level})` });
+  /*
+    Стопка: чёткая копия снизу без маски, над ней — всё более размытые. Маска — на внешней группе, размытие — на
+    внутренней: маска режет уже размытый слой, иначе размылся бы и переход
+  */
+  for (const [level, deviation] of [...FLOW_BLUR.entries()].reverse()) {
+    const masked = svgNode('g', 'funnel-flow__level', deviation ? { mask: `url(#${id}-level-${level})` } : {});
     const copy = band();
     if (deviation) copy.setAttribute('filter', `url(#${id}-blur-${level})`);
     masked.append(copy);
