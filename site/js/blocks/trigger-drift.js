@@ -1,11 +1,11 @@
-/* Блок «Сдвиг триггеров за квартал» — docs/blocks-trigger-drift.md */
+/* Блок «Сдвиг за квартал» по разрезам — docs/blocks-trigger-drift.md */
 
 import { EMPTY } from '../shell/block.js';
 import { element, svgNode } from '../ui/dom.js';
 import { formatCount, formatDateRange, formatRatings, formatSigned, formatVoc, plural } from '../core/format.js';
 import {
-  DOWN, DRIFT_MIN_WEEK_RATINGS, DRIFT_WEEKS, DRIFT_Z, FEW, FLAT, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, UP,
-  clampToExtent, driftExtent, driftGroups, triggerDrift,
+  COMMON_NONE, DOWN, DRIFT_MIN_WEEK_RATINGS, DRIFT_WEEKS, DRIFT_Z, FEW, FLAT, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, PRODUCT_CUT, ROLE_CUT,
+  TRIGGER_CUT, UP, VERSION_DRIFT_CUT, clampToExtent, driftCuts, driftExtent, driftGroups, triggerDrift,
 } from '../core/trigger-drift.js';
 import { earliestDate } from '../core/dates.js';
 import { chartTooltip, showChartTooltip } from '../components/chart-tooltip.js';
@@ -14,15 +14,57 @@ import { legendItem, legendList } from '../components/legend.js';
 import { selectionChip } from '../components/focus-chip.js';
 import { hasFilters } from '../state/event-analysis.js';
 import { observeStage } from '../components/stage-observer.js';
+import { segmented } from '../components/segmented.js';
 import { statusPanel } from '../components/status-panel.js';
 
-const GROUP_TITLES = {
+const SHIFT_GROUPS = {
   [LOW_DOWN]: 'Ниже канала и ухудшается',
   [HIGH_DOWN]: 'Выше канала, но ухудшается',
   [LOW_UP]: 'Ниже канала, но улучшается',
   [HIGH_UP]: 'Выше канала и улучшается',
 };
-/* Углы поля — те же группы: где точка, там и её смысл */
+/* Версия сравнивается с младшей версией, а не со своим прошлым: «ухудшается» про неё неверно */
+const VERSION_GROUPS = {
+  [LOW_DOWN]: 'Ниже канала и хуже прошлой версии',
+  [HIGH_DOWN]: 'Выше канала, но хуже прошлой версии',
+  [LOW_UP]: 'Ниже канала, но лучше прошлой версии',
+  [HIGH_UP]: 'Выше канала и лучше прошлой версии',
+};
+const SHIFT_LEGEND = { down: 'Ухудшается', up: 'Улучшается' };
+
+/*
+  Слова разреза: таб, заголовок, формы числа, подпись чипа и фразы пояснения, сноски и пустых состояний.
+  `dimension` — измерение подписей `label`; у версий подпись — сам ключ «ОС номер»
+*/
+const CUT_WORDS = {
+  [TRIGGER_CUT]: {
+    tab: 'Триггеры', genitive: 'триггеров', forms: ['триггер', 'триггера', 'триггеров'], caption: 'Триггер', dimension: 'trigger',
+    lead: 'Где каждый триггер относительно остального канала и куда его сдвинуло за квартал.', self: 'с самим триггером',
+    alone: 'Портрет сравнивает триггер с остальным каналом, а в срезе почти все оценки — у одних и тех же триггеров. Снимите фильтр по триггеру.',
+  },
+  [PRODUCT_CUT]: {
+    tab: 'Продукты', genitive: 'продуктов', forms: ['продукт', 'продукта', 'продуктов'], caption: 'Продукт', dimension: 'product',
+    lead: 'Где каждый продукт относительно остального канала и куда его сдвинуло за квартал.', self: 'с самим продуктом',
+    alone: 'Портрет сравнивает продукт с остальным каналом, а в срезе почти все оценки — у одних и тех же продуктов. Снимите фильтр по продукту или триггеру.',
+  },
+  [ROLE_CUT]: {
+    tab: 'Роли', genitive: 'ролей', forms: ['роль', 'роли', 'ролей'], caption: 'Роль', dimension: 'role',
+    lead: 'Где каждая роль относительно остального канала и куда её сдвинуло за квартал.', self: 'с самой ролью',
+    alone: 'Портрет сравнивает роль с остальным каналом, а в срезе почти все оценки — у одной роли. Снимите фильтр по роли.',
+  },
+  [VERSION_DRIFT_CUT]: {
+    tab: 'Версии', fullTab: 'Версии приложения', genitive: 'версий', forms: ['версия', 'версии', 'версий'], caption: 'Версия', dimension: null,
+    lead: 'Где каждая версия приложения относительно остального канала и чем она отличается от прошлой версии той же ОС.',
+    alone: 'Портрет сравнивает версию с остальным каналом, а в срезе почти все оценки — у одной версии.',
+    groups: VERSION_GROUPS,
+    legend: { down: 'Хуже прошлой версии', up: 'Лучше прошлой версии' },
+  },
+};
+const wordsOf = (cut) => ({ groups: SHIFT_GROUPS, legend: SHIFT_LEGEND, ...CUT_WORDS[cut] });
+
+/* Разрез — память страницы, как у антидрайверов: в URL не пишется, недоступный возвращается к первому */
+let selectedCut = TRIGGER_CUT;
+/* Углы поля — те же группы разреза: где точка, там и её смысл */
 const CORNERS = [
   { group: LOW_UP, x: 'start', y: 'top' },
   { group: HIGH_UP, x: 'end', y: 'top' },
@@ -37,11 +79,12 @@ const LABEL_CHAR_WIDTH = 6.4;
 const LABEL_HEIGHT = 14;
 const LABEL_GAP = 4;
 
-/* Выбор переживает перерисовку, пока триггер есть на портрете */
+/* Выбор переживает перерисовку, пока элемент того же разреза есть на портрете */
 const views = new WeakMap();
 function viewOf(block, drift) {
-  const view = views.get(block) ?? { code: null };
-  if (!drift.items.some(({ code }) => code === view.code)) view.code = null;
+  const view = views.get(block) ?? { code: null, cut: drift.cut };
+  if (view.cut !== drift.cut || !drift.items.some(({ code }) => code === view.code)) view.code = null;
+  view.cut = drift.cut;
   views.set(block, view);
   return view;
 }
@@ -63,20 +106,23 @@ function tickStep(span) {
   return TICKS.find((step) => (2 * span) / step <= MAX_TICKS) ?? TICKS.at(-1);
 }
 
-function tooltipOf(item, name) {
+function tooltipOf(item, name, nameOf) {
+  const shift = item.against
+    ? `К ${nameOf(item.against)} ${signed(item.change)}, на портрете ${signed(item.y)}`
+    : `Сдвиг за квартал ${signed(item.y)}`;
   return [
     element('strong', null, name),
     element('span', null, `VOC ${formatVoc(item.voc)} · к остальному каналу ${signed(item.x)}`),
-    element('span', null, item.verdict === FEW ? 'Мало оценок для сдвига' : `Сдвиг за квартал ${signed(item.y)} · обычный разброс до ±${formatVoc(DRIFT_Z * item.se)}`),
+    element('span', null, item.verdict === FEW ? 'Мало оценок для сдвига' : `${shift} · обычный разброс до ±${formatVoc(DRIFT_Z * item.se)}`),
     element('span', null, formatRatings(item.count)),
   ];
 }
 
-function portrait({ drift, view, nameOf, onPick }) {
+function portrait({ drift, view, nameOf, onPick, words }) {
   const stage = element('div', 'trigger-drift__stage');
   stage.tabIndex = 0;
   stage.setAttribute('role', 'group');
-  stage.setAttribute('aria-label', 'Портрет триггеров. Escape снимает выбор; те же триггеры — в списке рядом');
+  stage.setAttribute('aria-label', `Портрет ${words.genitive}. Escape снимает выбор; те же ${words.tab.toLowerCase()} — в списке рядом`);
   const svg = svgNode('svg', 'trigger-drift__svg', { 'aria-hidden': 'true', focusable: 'false' });
   const tip = chartTooltip();
   stage.append(svg, tip);
@@ -163,7 +209,7 @@ function portrait({ drift, view, nameOf, onPick }) {
         d: markerPath(item.verdict, r), transform: `translate(${round(x)} ${round(y)})`,
       });
       shape.dataset.code = item.code;
-      shape.addEventListener('pointerenter', () => showChartTooltip(tip, { x, y: y - r - 4, content: tooltipOf(item, nameOf(item.code)) }));
+      shape.addEventListener('pointerenter', () => showChartTooltip(tip, { x, y: y - r - 4, content: tooltipOf(item, nameOf(item.code), nameOf) }));
       shape.addEventListener('pointerleave', () => { tip.hidden = true; });
       shape.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -180,12 +226,12 @@ function portrait({ drift, view, nameOf, onPick }) {
     /* Угол — подсказка, та же группа есть в списке: уступает место точкам и их подписям */
     const corners = svgNode('g', 'trigger-drift__corners');
     for (const corner of CORNERS) {
-      const width = GROUP_TITLES[corner.group].length * LABEL_CHAR_WIDTH;
+      const width = words.groups[corner.group].length * LABEL_CHAR_WIDTH;
       const left = corner.x === 'start' ? PAD.left + 8 : right - 8 - width;
       const baseline = corner.y === 'top' ? PAD.top + 14 : bottom - 8;
       if (overlaps({ left, top: baseline - LABEL_HEIGHT + 2, right: left + width, bottom: baseline + 2 })) continue;
       const text = svgNode('text', 'trigger-drift__corner', { x: corner.x === 'start' ? PAD.left + 8 : right - 8, y: baseline, 'text-anchor': corner.x });
-      text.textContent = GROUP_TITLES[corner.group];
+      text.textContent = words.groups[corner.group];
       corners.append(text);
     }
     svg.replaceChildren(grid, corners, axes, history, tails, marks, labels);
@@ -199,14 +245,14 @@ function portrait({ drift, view, nameOf, onPick }) {
   };
 }
 
-function itemRow(item, { view, nameOf, onPick }) {
+function itemRow(item, { view, nameOf, onPick, shiftCaption }) {
   const quiet = item.verdict === FLAT || item.verdict === FEW;
   const button = element('button', ['trigger-drift__row hover-row', `tone--${TONES[item.verdict]}`, quiet && 'is-flat'].filter(Boolean).join(' '));
   button.type = 'button';
   button.dataset.code = item.code;
   button.setAttribute('aria-pressed', String(item.code === view.code));
   const shift = element('span', 'trigger-drift__shift');
-  shift.append(element('span', 'visually-hidden', 'Сдвиг за квартал '), item.verdict === FEW ? emptyValue('мало оценок') : signed(item.y));
+  shift.append(element('span', 'visually-hidden', shiftCaption), item.verdict === FEW ? emptyValue('мало оценок') : signed(item.y));
   button.append(
     element('span', 'trigger-drift__name', nameOf(item.code)),
     shift,
@@ -225,42 +271,77 @@ function section(title, items, context) {
 }
 
 const NBSP = '\u00a0';
-const triggers = (count) => `${formatCount(count)}${NBSP}${plural(count, ['триггер', 'триггера', 'триггеров'])}`;
+const elements = (count, forms) => `${formatCount(count)}${NBSP}${plural(count, forms)}`;
 const weeks = (count) => `${formatCount(count)}${NBSP}${plural(count, ['неделя', 'недели', 'недель'])}`;
+
+/* Переключатель разреза — тот же компонент и порядок, что у антидрайверов; остаётся и при пустом портрете */
+function cutTabs(cuts, block, context) {
+  return segmented({
+    label: 'Разрез сдвига',
+    options: cuts.map((cut) => ({ value: cut, label: CUT_WORDS[cut].tab, title: CUT_WORDS[cut].fullTab })),
+    selected: selectedCut,
+    onSelect: (value) => {
+      selectedCut = value;
+      renderTriggerDrift(block, context);
+    },
+  });
+}
+
+const toolbarOf = (tabs) => {
+  const toolbar = element('div', 'trigger-drift__toolbar');
+  toolbar.append(tabs);
+  return toolbar;
+};
+
+function statusContent(tabs, panel) {
+  const content = element('div', 'trigger-drift trigger-drift--status');
+  content.append(toolbarOf(tabs), panel);
+  return content;
+}
+
+const minimum = () => formatRatings(DRIFT_MIN_WEEK_RATINGS * DRIFT_WEEKS);
 
 export function renderTriggerDrift(block, context) {
   const { slice, label, period, rows } = context;
+  const channel = context.state?.channel ?? null;
+  const cuts = driftCuts(rows, channel);
+  if (!cuts.includes(selectedCut)) selectedCut = cuts[0];
+  const cut = selectedCut;
+  const words = wordsOf(cut);
+  block.setTitle(`Сдвиг ${words.genitive} за квартал`);
   block.setHead();
   if (slice.length === 0) {
     block.setState(EMPTY);
     return;
   }
+  const tabs = cutTabs(cuts, block, context);
   const history = context.select({ from: earliestDate(rows) || period.from, to: period.to }).rows;
-  const drift = triggerDrift(history, { to: period.to });
+  const drift = triggerDrift(history, { to: period.to, cut, reference: context.reference ?? null, channel });
+  const isVersion = cut === VERSION_DRIFT_CUT;
   if (drift.status === 'short') {
-    block.setContent(statusPanel('trigger-drift__empty', {
+    block.setContent(statusContent(tabs, statusPanel('trigger-drift__empty', {
       title: 'Мало истории для квартала',
       detail: `Портрету нужно ${weeks(drift.needed)}: квартал, такой же квартал перед ним и неделя на подтверждение. В выгрузке до конца периода — ${weeks(drift.weeks)}.`,
-    }));
+    })));
     return;
   }
   if (drift.status === 'alone') {
-    block.setContent(statusPanel('trigger-drift__empty', {
-      title: 'Не с чем сравнить',
-      detail: 'Портрет сравнивает триггер с остальным каналом, а в срезе почти все оценки — у одних и тех же триггеров. Снимите фильтр по триггеру.',
-    }));
+    block.setContent(statusContent(tabs, statusPanel('trigger-drift__empty', { title: 'Не с чем сравнить', detail: words.alone })));
     return;
   }
   if (drift.status === 'few') {
-    block.setContent(statusPanel('trigger-drift__empty', {
-      title: 'Мало оценок у триггеров',
-      detail: `Сдвиг считается, когда у триггера от ${formatRatings(DRIFT_MIN_WEEK_RATINGS * DRIFT_WEEKS)} и в этом квартале, и в прошлом.${hasFilters(context.state?.filters) ? ' Снимите часть фильтров.' : ''}`,
-    }));
+    const rule = isVersion
+      ? `Сдвиг считается, когда у версии от ${minimum()} за квартал, а у прошлой версии той же ОС — от ${minimum()} за полгода.`
+      : `Сдвиг считается, когда у ${words.forms[1]} от ${minimum()} и в этом квартале, и в прошлом.`;
+    block.setContent(statusContent(tabs, statusPanel('trigger-drift__empty', {
+      title: `Мало оценок у ${words.genitive}`,
+      detail: `${rule}${hasFilters(context.state?.filters) ? ' Снимите часть фильтров.' : ''}`,
+    })));
     return;
   }
 
   const view = viewOf(block, drift);
-  const nameOf = (code) => label('trigger', code);
+  const nameOf = (code) => (words.dimension ? label(words.dimension, code) : code);
   const side = element('div', 'trigger-drift__side');
   const column = element('div', 'trigger-drift__column');
   column.append(side);
@@ -273,8 +354,8 @@ export function renderTriggerDrift(block, context) {
     if (focused) [...side.querySelectorAll('.trigger-drift__row')].find((row) => row.dataset.code === focused)?.focus({ preventScroll: true });
     chart.draw();
   };
-  const chart = portrait({ drift, view, nameOf, onPick });
-  const rowContext = { view, nameOf, onPick };
+  const chart = portrait({ drift, view, nameOf, onPick, words });
+  const rowContext = { view, nameOf, onPick, shiftCaption: isVersion ? 'К прошлой версии ' : 'Сдвиг за квартал ' };
 
   function paintSide() {
     const groups = driftGroups(drift.items);
@@ -283,9 +364,9 @@ export function renderTriggerDrift(block, context) {
       .sort((left, right) => (left.verdict === FEW) - (right.verdict === FEW) || right.count - left.count);
     const selected = drift.items.find(({ code }) => code === view.code);
     side.replaceChildren(
-      ...(selected ? [selectionChip({ caption: 'Триггер', value: nameOf(selected.code), label: `Снять выбор: ${nameOf(selected.code)}`, onClear: () => onPick(null) })] : []),
+      ...(selected ? [selectionChip({ caption: words.caption, value: nameOf(selected.code), label: `Снять выбор: ${nameOf(selected.code)}`, onClear: () => onPick(null) })] : []),
       ...(groups.length
-        ? groups.flatMap(({ group, items }) => section(GROUP_TITLES[group], items, rowContext))
+        ? groups.flatMap(({ group, items }) => section(words.groups[group], items, rowContext))
         : [statusPanel('trigger-drift__empty', { title: 'Заметных сдвигов нет', detail: 'Все сдвиги в пределах обычного разброса или держатся одну неделю.', look: 'text' })]),
       ...(early.length ? section('Первая неделя, ждём подтверждения', early, rowContext) : []),
       ...(rest.length ? section('Без заметного сдвига', rest, rowContext) : []),
@@ -294,19 +375,38 @@ export function renderTriggerDrift(block, context) {
 
   const hidden = drift.items.filter(({ verdict }) => verdict === FEW).length;
   const main = element('div', 'trigger-drift__main');
+  /* Общий сдвиг не вычтен (меньше трёх элементов со сравнением) — пояснение этого не обещает */
+  const subtracted = drift.commonBasis !== COMMON_NONE;
+  const axes = isVersion
+    ? `Справа — выше канала, слева — ниже; вверху — лучше прошлой версии, внизу — хуже.${subtracted ? ' Обычная разница соседних версий вычтена: видно, что случилось с самой версией.' : ''}`
+    : `Справа — выше канала, слева — ниже; вверху — улучшается, внизу — ухудшается.${subtracted ? ` Общее изменение канала вычтено: видно, что случилось ${words.self}.` : ''}`;
+  const window = isVersion
+    ? [
+      `Квартал ${formatDateRange(drift.now.from, drift.now.to)}; прошлая версия — ближайшая младшая версия той же ОС с ${minimum()} за ${formatDateRange(drift.before.from, drift.now.to)}.`,
+      drift.commonBasis === COMMON_NONE
+        ? 'Версий со сравнением меньше трёх — обычная разница с прошлой версией не вычитается: по двум не отличить общее от своего.'
+        : `Обычная разница с прошлой версией — ${signed(drift.common)}, на портрете вычтена.`,
+    ]
+    : [
+      `Квартал ${formatDateRange(drift.now.from, drift.now.to)} против ${formatDateRange(drift.before.from, drift.before.to)}.`,
+      drift.commonBasis === COMMON_NONE
+        ? `${words.genitive[0].toUpperCase()}${words.genitive.slice(1)} со сравнением меньше трёх — общий сдвиг не вычитается: по двум не отличить общее от своего.`
+        : `Общий сдвиг ${words.genitive} канала за квартал — ${signed(drift.common)}, на портрете вычтен.`,
+    ];
+  const few = isVersion ? `меньше ${minimum()} за квартал или нет прошлой версии с ${minimum()}` : `меньше ${minimum()} в одном из кварталов`;
   main.append(
-    element('p', 'trigger-drift__lead', 'Где каждый триггер относительно остального канала и куда его сдвинуло за квартал. Справа — выше канала, слева — ниже; вверху — улучшается, внизу — ухудшается. Общее изменение канала вычтено: видно, что случилось с самим триггером.'),
+    element('p', 'trigger-drift__lead', `${words.lead} ${axes}`),
+    toolbarOf(tabs),
     chart.stage,
     legendList([
-      legendItem('Ухудшается', 'negative', 'down'),
-      legendItem('Улучшается', 'positive', 'up'),
+      legendItem(words.legend.down, 'negative', 'down'),
+      legendItem(words.legend.up, 'positive', 'up'),
       legendItem('Без заметного сдвига', 'neutral', 'dot'),
     ], 'trigger-drift__legend'),
     element('p', 'trigger-drift__note', [
-      `Квартал ${formatDateRange(drift.now.from, drift.now.to)} против ${formatDateRange(drift.before.from, drift.before.to)}.`,
-      `Общий сдвиг триггеров канала за квартал — ${signed(drift.common)}, на портрете вычтен.`,
-      `Цветом — сдвиг больше обычного разброса две недели подряд; полый знак — первая неделя. Бледные точки — где сдвинувшийся триггер был последние ${weeks(DRIFT_WEEKS)}, размер — число оценок.`,
-      hidden ? `Серым кругом без заливки — ${triggers(hidden)}: меньше ${formatRatings(DRIFT_MIN_WEEK_RATINGS * DRIFT_WEEKS)} в одном из кварталов, сдвиг не считается.` : '',
+      ...window,
+      `Цветом — сдвиг больше обычного разброса две недели подряд; полый знак — первая неделя. Бледные точки — след сдвинувшихся ${words.genitive} за последние ${weeks(DRIFT_WEEKS)}, размер — число оценок.`,
+      hidden ? `Серым кругом без заливки — ${elements(hidden, words.forms)}: ${few}, сдвиг не считается.` : '',
     ].filter(Boolean).join(' ')),
   );
   paintSide();

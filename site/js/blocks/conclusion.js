@@ -6,9 +6,9 @@ import { formatCount, formatDate, formatDateRange, formatImpact, formatVoc } fro
 import { closeHoverTooltip, hoverTooltip } from '../components/hover-tooltip.js';
 import { statusPanel } from '../components/status-panel.js';
 import { roundImpact } from '../core/round.js';
-import { conclusionFactors, conclusionKey, isConclusion } from '../core/conclusion-payload.js';
+import { asksLlm, conclusionFactors, conclusionKey, hasConclusionFactors, isConclusion } from '../core/conclusion-payload.js';
 import { buildConclusionPayload, llm } from '../io/llm-conclusion.js';
-import { calendarEventsOf, eventSelectionContext } from '../state/event-analysis.js';
+import { calendarEventsOf, calendarReady, eventSelectionContext, insightsReady } from '../state/event-analysis.js';
 
 
 /*
@@ -135,6 +135,15 @@ export function detachConclusion(block) {
   requests.delete(block);
 }
 
+/** Расчёт среза в кэше или не нужен; ветки — как у `renderConclusion`: расчётный вывод ждёт календаря, запрос — событий payload. */
+export function conclusionReady(context) {
+  if (!context.slice.length) return true;
+  /* Проверка готовности идёт в кадре клика и сама пул не считает */
+  if (!hasConclusionFactors(context)) return false;
+  const computed = !asksLlm(context) || (context.llm ?? llm).knownAvailability() === false;
+  return computed ? calendarReady(context) : insightsReady(context);
+}
+
 /** Скелет до расчёта — у первой отрисовки. */
 export function conclusionPlaceholder(block) {
   detachConclusion(block);
@@ -154,12 +163,18 @@ export function renderConclusion(block, context) {
     return;
   }
   const client = context.llm ?? llm;
-  const payload = buildConclusionPayload(context);
-  if (payload.voc.previous === null || (!payload.antidrivers.length && !payload.drivers.length)) {
+  if (!asksLlm(context)) {
     cancelRequest(block);
     renderComputed(block, context);
     return;
   }
+  /* Без LLM ответов в кэше клиента нет и не будет: payload с событиями среза не собирается */
+  if (client.knownAvailability() === false) {
+    cancelRequest(block);
+    renderComputed(block, context, { llmNote: true });
+    return;
+  }
+  const payload = buildConclusionPayload(context);
   const key = conclusionKey(payload);
   const inFlight = requests.get(block);
   if (inFlight?.key === key) {
@@ -171,10 +186,6 @@ export function renderConclusion(block, context) {
   if (cached) {
     if (isConclusion(cached, payload)) renderLlm(block, cached, context);
     else renderComputed(block, context, { llmNote: true });
-    return;
-  }
-  if (client.knownAvailability() === false) {
-    renderComputed(block, context, { llmNote: true });
     return;
   }
   const request = { key, controller: new AbortController(), context };
