@@ -784,8 +784,8 @@
 }
 
 .role-card__highlight {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   min-width: 0;
@@ -795,14 +795,16 @@
 }
 
 .role-card__highlight-title {
-  grid-column: 1 / -1;
+  flex: 0 0 100%;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
 }
 
-/* Название — цветом и ролью названий антидрайверов; слово рвётся, только если не помещается целиком */
+/* Название — цветом и ролью названий антидрайверов; не помещается слово рядом со значением — значение уходит строкой ниже */
 .role-card__highlight-name {
+  flex: 1 1 0;
+  max-width: 100%;
   overflow-wrap: break-word;
   color: var(--color-text-list);
   font: var(--type-role-problem);
@@ -815,6 +817,7 @@
   justify-content: flex-end;
   align-items: baseline;
   gap: var(--space-1);
+  margin-inline-start: auto;
   color: var(--color-text-strong);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
@@ -827,14 +830,20 @@
   }
 
   .role-card__highlight {
-    display: flex;
-    flex-direction: column;
+    flex-flow: column nowrap;
+    align-items: stretch;
     padding: var(--space-3);
+  }
+
+  .role-card__highlight-title,
+  .role-card__highlight-name {
+    flex: none;
   }
 
   .role-card__highlight-value {
     justify-content: flex-start;
     margin-block-start: auto;
+    margin-inline-start: 0;
   }
 }
 
