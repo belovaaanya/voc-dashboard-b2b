@@ -1,6 +1,7 @@
 import { EMPTY, ERROR, LOADING } from '../shell/block.js';
 import { delta } from '../components/delta.js';
 import { driverChip } from '../components/driver-chip.js';
+import { selectionChip } from '../components/focus-chip.js';
 import { icon } from '../ui/icons.js';
 import { element, withFullLabel } from '../ui/dom.js';
 import { formatBucket, formatCount, formatDate, formatImpact, formatInterval, formatNumber, formatShare, plural, quoted } from '../core/format.js';
@@ -61,6 +62,8 @@ export const matchesProblemQuery = (item, query) => {
   const needle = String(query ?? '').trim().toLocaleLowerCase('ru');
   return !needle || `${item.name ?? item.key} ${item.group ?? ''}`.toLocaleLowerCase('ru').includes(needle);
 };
+/* Фильтр по группе строки (ФО или группе негатива ДКО): блок-локальный, шапку и другие блоки не сужает */
+export const filterByGroup = (items, group) => (group === null || group === undefined ? items : items.filter((item) => item.group === group));
 const FEED_PAGE = 20;
 /* J-136: ленту отзывов справа можно скрыть, чтобы смотреть таблицу во всю ширину; живёт до закрытия страницы */
 let feedHidden = false;
@@ -72,7 +75,7 @@ function viewState(block, context) {
     normalizeDriver(context.state.driver), selectedCut]);
   let state = viewStates.get(block);
   if (state?.key !== key) {
-    state = { key, shown: PROBLEM_PAGE, side: null, selected: null, feedShown: FEED_PAGE, tilePick: null };
+    state = { key, shown: PROBLEM_PAGE, side: null, selected: null, feedShown: FEED_PAGE, tilePick: null, groupPick: null };
     viewStates.set(block, state);
   }
   return state;
@@ -494,12 +497,32 @@ function textCell(text, className = 'problem-table__text') {
   return cell;
 }
 
+/* Группа строки — кнопка фильтра блока (aria-pressed): клик оставляет в таблице и ленте только эту группу, повторный — снимает */
+function groupCell(group, { picked, onGroup }) {
+  if (group === null) return textCell(null, 'problem-table__text problem-table__group-name');
+  const cell = element('td', 'problem-table__text problem-table__group-name');
+  const picks = picked === group;
+  const button = element('button', 'problem-table__group-button');
+  button.type = 'button';
+  button.dataset.group = group;
+  button.setAttribute('aria-pressed', String(picks));
+  button.setAttribute('aria-label', `${group} — фильтр по группе: ${grouping().groupTitle.toLowerCase()}`);
+  button.title = picks ? `Снять фильтр: ${group}` : `Показать только: ${group}`;
+  button.append(element('span', null, group));
+  cell.append(button);
+  button.addEventListener('click', (event) => {
+    event.stopPropagation?.();
+    onGroup(group);
+  });
+  return cell;
+}
+
 /*
   J-114, J-128: строка — значение разреза. Первая колонка — кнопка выбора (лента справа, D-26: выбор — подложкой строки
   и жирным названием); дальше группа, жалобы и доля с треугольником (J-29), у аналитика — урон, сегменты, iOS / Android
   и частая версия у АБМ, «Есть ли закономерность?»; затем шаги периода
 */
-function problemRow(item, { columns, selected, onSelect, base }) {
+function problemRow(item, { columns, selected, onSelect, base, groupPick, onGroup }) {
   const { previousPeriod } = columns;
   const trend = shareTrend(item.shareDelta, { positive: item.positive });
   const row = element('tr', `problem-table__row${selected ? ' is-selected' : ''}${item.positive ? ' problem-table__row--positive' : ''}`);
@@ -545,7 +568,7 @@ function problemRow(item, { columns, selected, onSelect, base }) {
     plain: true, triangle: true, className: arrowless }));
 
   const bySegment = new Map(item.segments.map(({ code, count }) => [segmentKey(code), count]));
-  row.append(head, textCell(item.group ?? null, 'problem-table__text problem-table__group-name'), total, share);
+  row.append(head, groupCell(item.group ?? null, { picked: groupPick, onGroup }), total, share);
   /*
     J-139, J-142: урон за период — в пунктах VOC со знаком минус, как у антидрайверов; доля негатива — в подсказке.
     J-129: при малом числе жалоб доля неустойчива — предупреждение в подсказке, подписи нет (J-136)
@@ -1042,6 +1065,19 @@ function waitingForTexts(block, context, head) {
   return false;
 }
 
+/* Чип фильтра по группе в шапке карточки: что сужает таблицу и ленту; клик снимает (по образцу чипа антидрайвера) */
+function groupChip(group, onClear) {
+  const { groupHead, groupTitle } = grouping();
+  return selectionChip({
+    caption: groupHead,
+    value: group,
+    action: 'group-clear',
+    label: `Снять фильтр по группе: ${groupTitle.toLowerCase()} ${group}`,
+    title: `В топе проблем и ленте только: ${group}`,
+    onClear,
+  });
+}
+
 /* J-139: группа строки — её место в сортировке по группам; «Позитив» и «Без ФО» / «Без группы» — после жалоб (J-123) */
 function problemOrder(cards, analyst) {
   const groupRank = new Map(sideGroups(cards).map(({ name }, index) => [name, index]));
@@ -1089,7 +1125,7 @@ function emptyProblemRow(table) {
 }
 
 /* Выбор проблемы меняет только слот ленты: таблица и фокус остаются */
-function problemTable(context, state, { cards, ordered, columns, base }) {
+function problemTable(context, state, { cards, ordered, columns, base, onGroup }) {
   const items = () => ordered().filter((item) => matchesProblemQuery(item, problemQuery));
   const visible = () => items().slice(0, state.shown);
   /* Выбор остаётся видимым: иначе — первое показанное значение */
@@ -1146,7 +1182,7 @@ function problemTable(context, state, { cards, ordered, columns, base }) {
     showFeed();
     paint();
   };
-  const rowOf = (item) => problemRow(item, { columns, base, selected: item.key === state.selected, onSelect: () => select(item) });
+  const rowOf = (item) => problemRow(item, { columns, base, selected: item.key === state.selected, onSelect: () => select(item), groupPick: state.groupPick, onGroup });
   const paint = () => {
     body.replaceChildren(...visible().map(rowOf));
     if (!visible().length) body.append(emptyProblemRow(table));
@@ -1234,6 +1270,16 @@ export function renderVerbatimCards(block, context) {
   }
   const restoreScroll = rememberScroll(block.element, '.problem-table-scroll');
   const state = viewState(block, context);
+  /* Выбор группы начинает список и ленту заново: прежние порция и выбор строки относились к другому набору */
+  const pickGroup = (group) => {
+    state.groupPick = state.groupPick === group ? null : group;
+    state.shown = PROBLEM_PAGE;
+    state.selected = null;
+    state.feedShown = FEED_PAGE;
+    rerenderInPlace(block, context);
+    const kept = [...block.element.querySelectorAll('.problem-table__group-button')].find((node) => node.dataset.group === group);
+    (kept ?? block.element.querySelector('.problem-table__name'))?.focus?.({ preventScroll: true });
+  };
   block.setHead();
   takeGroupStep(context.step, context.stepIsAuto);
   /*
@@ -1255,7 +1301,10 @@ export function renderVerbatimCards(block, context) {
   const previous = compared ? driverRows(context.previousSlice, driver, context.reference)
     .filter(({ appeal_date: date }) => date >= compared.from && date <= compared.to) : [];
   const metricTabs = () => (context.analyst ? dynamicsTabs(block, context) : null);
-  const controls = () => [driverChip(context), cutTabs(block, context), metricTabs(), stepTabs(context)].filter(Boolean);
+  /* Чип группы — только когда фильтр проверен по текущему срезу (ниже): до этого выбор мог остаться от другого среза */
+  let shownGroup = null;
+  const groupFilterChip = () => (shownGroup === null ? null : groupChip(shownGroup, () => pickGroup(shownGroup)));
+  const controls = () => [driverChip(context), groupFilterChip(), cutTabs(block, context), metricTabs(), stepTabs(context)].filter(Boolean);
   /* J-?: свой период и шаг «Топ проблем» — в шапке карточки, а не в строке группы */
   const period = context.setStep && context.periodControl ? { ...context.period, picker: context.periodControl } : null;
   const head = (extra = {}) => block.setHead({ ...(period ? { period } : {}), controls: controls(), ...extra });
@@ -1290,6 +1339,9 @@ export function renderVerbatimCards(block, context) {
   /* Выбор сужает жалобы строк и ленту; базы доли, урона и накала — от всего среза (only в buildProblemCards) */
   const chosen = state.tilePick;
   const cards = chosen === null ? allCards : build(pickMatch(chosen));
+  /* Группа, которой нет в новом срезе или выборе плитки, снимается: иначе таблица осталась бы пустой без видимой причины */
+  if (state.groupPick !== null && !cards.some((card) => card.group === state.groupPick)) state.groupPick = null;
+  shownGroup = state.groupPick;
   /* Табы остаются и у пустого разреза: иначе из него не вернуться; полоса зон — тоже, иначе выбор зоны не снять */
   if (!cards.length) {
     head();
@@ -1305,10 +1357,11 @@ export function renderVerbatimCards(block, context) {
     return;
   }
 
-  const { base, complaintCards, ordered } = problemOrder(cards, Boolean(context.analyst));
+  const { base, complaintCards, ordered: allOrdered } = problemOrder(cards, Boolean(context.analyst));
+  const ordered = () => filterByGroup(allOrdered(), state.groupPick);
   const columns = problemColumns(context, { cards, complaintCards, buckets, previous, compared, base });
   columns.tilePick = chosen;
-  const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base });
+  const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup });
   /*
     J-136: разрез, числа и шаг — в строке поиска, а не в шапке блока: лента справа начинается от шапки и занимает всю
     высоту. Кнопка, которая прячет ленту и отдаёт её место таблице, — в верхней строке колонки ленты
@@ -1321,7 +1374,7 @@ export function renderVerbatimCards(block, context) {
   content.append(column, feedSlot, feedToggle(content, feedSlot));
   /* J-147: метки «Сделано с AI» у «Топ проблем» пока нет — по просьбе заказчика; лента отзывов начинается от заголовка */
   /* J-?: свои период и шаг «Топ проблем» — в шапке карточки, рядом с названием: управляют всей карточкой */
-  head({ controls: [driverChip(context), stepTabs(context)].filter(Boolean) });
+  head({ controls: [driverChip(context), groupFilterChip(), stepTabs(context)].filter(Boolean) });
   block.setContent(content);
   restoreTableScroll(restoreScroll);
 }

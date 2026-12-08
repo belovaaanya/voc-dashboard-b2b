@@ -634,6 +634,41 @@
   max-width: 160px;
 }
 
+/* Группа — кнопка фильтра блока: подчёркнута до наведения, выбранная — жирнее и ярче, не только цветом (visual-style, состояния) */
+.problem-table__group-button {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Линия — на вложенном span: он inline-block (обрезка многоточием), и подчёркивание кнопки на него не переходит */
+.problem-table__group-button span {
+  text-decoration: underline dotted;
+  text-decoration-thickness: var(--divider-width);
+  text-underline-offset: var(--hairline);
+}
+
+.problem-table__group-button:hover {
+  color: var(--color-text-strong);
+}
+
+.problem-table__group-button:hover span,
+.problem-table__group-button[aria-pressed='true'] span {
+  text-decoration-style: solid;
+}
+
+.problem-table__group-button[aria-pressed='true'] {
+  color: var(--color-text-strong);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
+}
+
 /* J-139: группа — текст, по левому краю: короткие и обрезанные названия стоят в одну линию; шапка — над ними */
 .problem-table .problem-table__group-name,
 .problem-table .problem-table__group-head {
