@@ -50,7 +50,7 @@ let revealSteps = false;
 /* J-114: шаг частотности — недели или месяцы; дней нет */
 let selectedScale = 'week';
 /*
-  J-139: списка групп слева нет — две колонки, таблица и отзывы. Вместо него — сортировка: по частотности значений
+  J-139: списка групп слева нет. Вместо него — сортировка: по частотности значений
   (проблематики, категории) или по частотности их групп (ФО, группы негатива ДКО), внутри группы — по значениям
 */
 let selectedOrder = 'value';
@@ -68,7 +68,7 @@ export const filterByGroup = (items, group) => (group === null || group === unde
 const FEED_PAGE = 4;
 /* Динамика в таблице — линией по строке или точными числами в колонках шагов; до закрытия страницы */
 let stepView = 'chart';
-const FEED_ID = 'verbatim-problem-feed';
+const SPOTLIGHT_ID = 'verbatim-problem-spotlight';
 const viewStates = new WeakMap();
 
 function viewState(block, context) {
@@ -170,6 +170,13 @@ const DYNAMICS = {
 */
 export const DAMAGE_BETA = { text: 'бета', tone: 'neutral', title: 'Методика урона по проблематикам пока не согласована — значения предварительные' };
 const damageBeta = () => (selectedCut === 'categoryPair' ? null : DAMAGE_BETA);
+function betaMark() {
+  const beta = damageBeta();
+  if (!beta) return [];
+  const badge = tag(beta.text, beta.tone);
+  badge.title = beta.title;
+  return [' ', badge];
+}
 
 function dynamicsTabs(block, context) {
   return segmented({
@@ -494,6 +501,8 @@ const trendTone = (positive, metric) => (positive ? 'positive' : metric === 'dam
 */
 function trendCell(item, columns) {
   const values = trendValues(item, columns.metric, columns.bucketGaps);
+  /* У похвалы в «Доле» и «Уроне» и без доли негатива значений нет — прочерк, как у пустой ячейки */
+  if (!values.some(Number.isFinite)) return valueCell(null, 'problem-table__trend');
   const max = Math.max(0, ...values.filter(Number.isFinite));
   const titles = item.buckets.map((bucket, index) => stepTitle(columns.buckets[index], bucket, values[index], columns.metric));
   const cell = element('td', 'problem-table__trend');
@@ -540,7 +549,7 @@ function textCell(text, className = 'problem-table__text') {
   return cell;
 }
 
-/* Группа строки — кнопка фильтра блока (aria-pressed): клик оставляет в таблице и ленте только эту группу, повторный — снимает */
+/* Группа строки — кнопка фильтра блока (aria-pressed): клик оставляет в таблице и цитатах только эту группу, повторный — снимает */
 function groupCell(group, { picked, onGroup }) {
   if (group === null) return textCell(null, 'problem-table__text problem-table__group-name');
   const cell = element('td', 'problem-table__text problem-table__group-name');
@@ -561,7 +570,7 @@ function groupCell(group, { picked, onGroup }) {
 }
 
 /*
-  J-114, J-128: строка — значение разреза. Первая колонка — кнопка выбора (лента справа, D-26: выбор — подложкой строки
+  J-114, J-128: строка — значение разреза. Первая колонка — кнопка выбора (цитаты — в карточке над таблицей, D-26: выбор — подложкой строки
   и жирным названием); дальше группа, жалобы и доля с треугольником (J-29), у аналитика — урон, сегменты, iOS / Android
   и частая версия у АБМ, «Есть ли закономерность?»; затем шаги периода
 */
@@ -576,7 +585,7 @@ function problemRow(item, { columns, selected, onSelect, base, groupPick, onGrou
   button.type = 'button';
   button.dataset.problemKey = item.key;
   button.setAttribute('aria-pressed', String(selected));
-  button.setAttribute('aria-controls', FEED_ID);
+  button.setAttribute('aria-controls', SPOTLIGHT_ID);
   const few = item.count < FEW_COMPLAINTS;
   const damage = damageOf(item.negativeShare, base);
   /* Урон в имени строки — только там, где его колонка видна */
@@ -809,12 +818,7 @@ function tableHead(context, columns) {
   const coverage = columns.coverage === null ? '' : `. Размечено ${formatNegative(columns.coverage)} оценок 1–4`;
   if (columns.analyst) {
     const damageHead = th('Урон', `${DAMAGE_TITLE}${coverage}${zoneBase}`);
-    const beta = damageBeta();
-    if (beta) {
-      const mark = tag(beta.text, beta.tone);
-      mark.title = beta.title;
-      damageHead.append(' ', mark);
-    }
+    damageHead.append(...betaMark());
     row.append(damageHead, th('Накал', `Доля накалённых: выраженный и острый. ${HEAT_RULE}${columns.labelledSince ? `. ${columns.labelledSince}` : ''}${zoneBase ? '. При выбранном накале или тоне — накалённые жалобы выбора от всех размеченных комментариев проблемы' : ''}`));
   }
   for (const code of columns.segments) row.append(th(code, context.label('segment', code)));
@@ -829,7 +833,8 @@ function tableHead(context, columns) {
   if (chart) {
     const first = columns.buckets[0];
     const last = columns.buckets.at(-1);
-    const range = selectedScale === 'month' && first !== last ? `${headCaption(first)} – ${headCaption(last)}` : shortBucket({ from: first.from, to: last.to });
+    const range = selectedScale !== 'month' ? shortBucket({ from: first.from, to: last.to })
+      : first === last ? headCaption(first) : `${headCaption(first)} – ${headCaption(last)}`;
     const cell = th(range, `${DYNAMICS[columns.metric].of} по шагам: точное значение — в подсказке точки`);
     cell.classList.add('problem-table__trend');
     row.append(cell);
@@ -845,7 +850,7 @@ function tableHead(context, columns) {
   return head;
 }
 
-/* Отзыв ленты: звёзды, пометка «Фрагмент экспертизы», если цитата разметки взята из экспертизы, а не из комментария клиента */
+/* Отзыв (цитаты карточки и лента «Эмоций»): звёзды, пометка «Фрагмент экспертизы», если цитата разметки взята из экспертизы, а не из комментария клиента */
 export const EXPERTISE_QUOTE = 'Фрагмент экспертизы';
 export function feedEntry(entry, label) {
   const node = element('article', 'verbatim-feed__item');
@@ -890,42 +895,45 @@ function sideGroups(cards) {
 /* Сводка выбранной проблемы: число жалоб с «было», доля с треугольником, у аналитика — урон */
 function spotlightFigures(item, columns, base) {
   const figures = element('dl', 'problem-spotlight__figures');
-  const figure = (term, ...value) => {
+  const figure = (term, value, badges = []) => {
     const wrap = element('div', 'problem-spotlight__figure');
     const definition = element('dd', 'problem-spotlight__value');
     definition.append(...value);
     const name = element('dt', 'problem-spotlight__term', term);
-    /* Урон по проблематикам — с той же меткой «бета», что у колонки и таба */
-    const beta = term === 'Урон' ? damageBeta() : null;
-    if (beta) {
-      const mark = tag(beta.text, beta.tone);
-      mark.title = beta.title;
-      name.append(' ', mark);
-    }
+    name.append(...badges);
     wrap.append(name, definition);
     figures.append(wrap);
   };
   const absent = item.previousCount === 0;
   const was = !Number.isFinite(item.previousCount) ? [] : [element('small', 'problem-spotlight__was', absent ? 'в прошлом периоде не было' : `было ${formatCount(item.previousCount)}`)];
-  figure(item.positive ? 'Отзывов' : 'Жалоб', element('strong', null, formatCount(item.count)), ...was);
+  figure(item.positive ? 'Отзывов' : 'Жалоб', [element('strong', null, formatCount(item.count)), ...was]);
   const trend = shareTrend(item.shareDelta, { positive: item.positive });
-  figure('Доля', delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone,
-    caption: absent ? 'в прошлом периоде не было' : trend.label, plain: true, triangle: true, className: absent ? 'delta--no-arrow' : undefined }));
+  figure('Доля', [delta({ text: formatShare(item.currentShare), direction: trend.direction, tone: trend.tone,
+    caption: absent ? 'в прошлом периоде не было' : trend.label, plain: true, triangle: true, className: absent ? 'delta--no-arrow' : undefined })]);
   const damage = damageOf(item.negativeShare, base);
-  if (columns.analyst && damage !== null) figure('Урон', element('strong', null, formatImpact(-roundImpact(damage))));
+  /* Урон по проблематикам — с той же меткой «бета», что у колонки и таба */
+  if (columns.analyst && damage !== null) figure('Урон', [element('strong', null, formatImpact(-roundImpact(damage)))], betaMark());
   return figures;
 }
 
 /* Динамика выбранной проблемы — линией с точными значениями над точками и шагами под ними: числа видны без наведения */
+/* В левой трети карточки помещается около пяти подписей шага: дальше — первая, последняя и каждая k-я; остальные — в подсказке точки */
+const SPOTLIGHT_LABELS = 5;
+const labelledStep = (count) => {
+  const every = Math.ceil((count - 1) / (SPOTLIGHT_LABELS - 1));
+  return (index) => count <= SPOTLIGHT_LABELS || index === count - 1 || (index % every === 0 && count - 1 - index >= every / 2);
+};
 function spotlightTrend(item, columns) {
+  const labelled = labelledStep(columns.buckets.length);
   const values = trendValues(item, columns.metric, columns.bucketGaps);
+  if (!values.some(Number.isFinite)) return null;
   const max = Math.max(0, ...values.filter(Number.isFinite));
   const wrap = element('figure', 'problem-spotlight__trend');
   const caption = `${DYNAMICS[columns.metric].label} по ${selectedScale === 'month' ? 'месяцам' : 'неделям'}`;
   const titles = item.buckets.map((bucket, index) => stepTitle(columns.buckets[index], bucket, values[index], columns.metric));
   const chart = sparkline(values, { tone: trendTone(item.positive, columns.metric), wide: true, domain: { min: 0, max: max || 1 },
-    label: (value) => (value === null ? null : stepText(value, columns.metric)),
-    axis: columns.buckets.map(headCaption), pointTitle: (index) => titles[index] });
+    label: (value, index) => (value === null || !labelled(index) ? null : stepText(value, columns.metric)),
+    axis: columns.buckets.map((bucket, index) => (labelled(index) ? headCaption(bucket) : '')), pointTitle: (index) => titles[index] });
   chart.setAttribute('aria-hidden', 'true');
   wrap.append(element('figcaption', 'problem-spotlight__caption', caption), chart, element('p', 'visually-hidden', titles.join('; ')));
   return wrap;
@@ -937,13 +945,13 @@ function spotlightTrend(item, columns) {
 */
 function spotlightPanel(item, state, context, { columns, base }) {
   const panel = element('section', 'problem-spotlight');
-  panel.setAttribute('id', FEED_ID);
+  panel.setAttribute('id', SPOTLIGHT_ID);
   panel.setAttribute('aria-label', `Выбранная проблема: ${nameOf(item)}`);
   const summary = element('div', 'problem-spotlight__summary');
   /* J-125: сверху служебная строка «группа · N комментариев», под ней название целиком */
   const title = element('p', 'verbatim-feed__title problem-spotlight__title');
   title.append(element('small', null, [item.group, comments(item.feed.length)].filter(Boolean).join(' · ')), element('span', null, nameOf(item)));
-  summary.append(title, spotlightFigures(item, columns, base), spotlightTrend(item, columns));
+  summary.append(...[title, spotlightFigures(item, columns, base), spotlightTrend(item, columns)].filter(Boolean));
   const quotes = element('div', 'problem-spotlight__quotes');
   quotes.setAttribute('aria-label', `Комментарии: ${nameOf(item)}`);
   quotes.setAttribute('role', 'group');
@@ -1011,7 +1019,7 @@ function skeleton() {
   J-348: ряд плиток-сводок над таблицей («Для аналитика») вместо полосы зон накала — «Накал», «Обзвон», «Эмоции».
   Плитка — заголовок, главное число и мини-визуализация, нейтральным приглушённым тоном: цветом на дашборде — только
   средний VOC и урон; негатив в кольце эмоций — приглушённым тоном негатива. Столбик накала и сегмент тона сужают
-  «Топ проблем» и ленту (один выбор на ряд, повторное нажатие снимает); «Обзвон» ведёт к «Статистике обзвона»
+  «Топ проблем» и цитаты (один выбор на ряд, повторное нажатие снимает); «Обзвон» ведёт к «Статистике обзвона»
 */
 export const PICK_BASE = 'При выбранном накале или тоне — жалобы выбора от всех оценок среза';
 export const TONE_NAMES = { negative: 'Негатив', neutral: 'Нейтрально', positive: 'Позитив' };
@@ -1044,7 +1052,7 @@ function pickButton(block, context, state, pick, className, label) {
   button.dataset.pick = pick.zone !== undefined ? `zone-${pick.zone}` : `tone-${pick.tone}`;
   const selected = samePick(state.tilePick, pick);
   button.setAttribute('aria-pressed', String(selected));
-  button.setAttribute('aria-label', `${label}. ${selected ? 'Снять выбор' : 'Показать в топе и ленте только их'}`);
+  button.setAttribute('aria-label', `${label}. ${selected ? 'Снять выбор' : 'Показать в топе и цитатах только их'}`);
   button.title = label;
   button.addEventListener('click', () => {
     state.tilePick = selected ? null : pick;
@@ -1059,7 +1067,7 @@ function pickButton(block, context, state, pick, className, label) {
   жалоб, число (как воронка «Обзвона»); строка — кнопка выбора. Внизу — доля накалённых (выраженный и острый)
 */
 function heatTile(block, context, state, rows) {
-  const node = summaryTile('heat', 'Накал', `Жалобы с негативным тоном по накалу: ${INTENSITY_LABELS.map((label) => label.toLowerCase()).join(', ')}; нажатие сужает топ и ленту. Доля накалённых: выраженный и острый. ${HEAT_RULE}`);
+  const node = summaryTile('heat', 'Накал', `Жалобы с негативным тоном по накалу: ${INTENSITY_LABELS.map((label) => label.toLowerCase()).join(', ')}; нажатие сужает топ и цитаты. Доля накалённых: выраженный и острый. ${HEAT_RULE}`);
   const heat = heatOf(rows);
   const { zones } = heatZones(rows);
   if (!heat) return tileEmpty(node, 'Эмоции не размечены');
@@ -1123,7 +1131,7 @@ function callTile(context, rows) {
 const TONE_RING = { negative: { status: 'below', tone: 'negative' }, neutral: { status: 'in', tone: 'plan-in' }, positive: { status: 'above', tone: 'positive' } };
 function emotionTile(block, context, state, rows) {
   /* J-?: отсылка к блоку «Эмоции» — только где он виден: в разработке у продакта его нет */
-  const hint = 'Тон размеченных комментариев таблицы: негатив, нейтрально, позитив. Строка легенды сужает топ и ленту.';
+  const hint = 'Тон размеченных комментариев таблицы: негатив, нейтрально, позитив. Строка легенды сужает топ и цитаты.';
   const node = summaryTile('emotions', 'Эмоции', blockShown('emotions', context.developer)
     ? `${hint} Точные эмоции — в блоке «Эмоции» выше: они размечены с меньшей уверенностью` : hint);
   const counts = Object.fromEntries(TONE_ORDER.map((tone) => [tone, 0]));
@@ -1179,7 +1187,7 @@ function waitingForTexts(block, context, head) {
   return false;
 }
 
-/* Чип фильтра по группе в шапке карточки: что сужает таблицу и ленту; клик снимает (по образцу чипа антидрайвера) */
+/* Чип фильтра по группе в шапке карточки: что сужает таблицу и цитаты; клик снимает (по образцу чипа антидрайвера) */
 function groupChip(group, onClear) {
   const { groupHead, groupTitle } = grouping();
   return selectionChip({
@@ -1187,7 +1195,7 @@ function groupChip(group, onClear) {
     value: group,
     action: 'group-clear',
     label: `Снять фильтр по группе: ${groupTitle.toLowerCase()} ${group}`,
-    title: `В топе проблем и ленте только: ${group}`,
+    title: `В топе проблем и цитатах только: ${group}`,
     onClear,
   });
 }
@@ -1239,7 +1247,7 @@ function emptyProblemRow(table) {
   return emptyTableRow(table.tHead?.lastElementChild?.cells.length ?? 1, 'Нет проблем по поиску', 'problem-table__empty');
 }
 
-/* Выбор проблемы меняет только слот ленты: таблица и фокус остаются */
+/* Выбор проблемы меняет только карточку над таблицей: таблица и фокус остаются */
 function problemTable(context, state, { cards, ordered, columns, base, onGroup }) {
   const items = () => ordered().filter((item) => matchesProblemQuery(item, problemQuery));
   const visible = () => items().slice(0, state.shown);
@@ -1291,6 +1299,15 @@ function problemTable(context, state, { cards, ordered, columns, base, onGroup }
       showFeed();
       mark(item.key);
     });
+    /* Карточка ушла под шапку страницы (выбрана строка внизу таблицы) — доезжаем до неё: иначе выбор меняет то, чего не видно */
+    const panel = feedSlot.firstElementChild;
+    const view = panel?.ownerDocument?.defaultView;
+    const reveal = () => {
+      const header = parseFloat(view.getComputedStyle?.(panel.ownerDocument.documentElement).scrollPaddingTop) || 0;
+      if (panel.isConnected && panel.getBoundingClientRect().bottom < header + panel.offsetHeight / 2) panel.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    };
+    /* После кадра keepPagePosition: его выравнивание иначе оборвало бы плавную прокрутку */
+    if (panel?.getBoundingClientRect && view?.requestAnimationFrame) view.requestAnimationFrame(reveal);
     /* Клик по ячейке строки — фокус на её названии; строка и так под указателем, прокручивать к ней нечего */
     buttonOf(item.key)?.focus({ preventScroll: true });
   };
@@ -1337,7 +1354,7 @@ const SEARCH = {
   domainType: { label: 'Поиск по типу проблемы и функ. области', placeholder: 'Поиск по типу проблемы…' },
   categoryPair: { label: 'Поиск по категории и группе', placeholder: 'Поиск по категории…' },
 };
-/* J-130: поиск — над таблицей: сужает список значений по названию и группе, лента остаётся */
+/* J-130: поиск — над таблицей: сужает список значений по названию и группе */
 function problemSearch(onChange) {
   return searchField({
     className: 'verbatim-search problem-search', inputClass: 'verbatim-search__input',
@@ -1372,7 +1389,7 @@ export function renderVerbatimCards(block, context) {
   }
   const restoreScroll = rememberScroll(block.element, '.problem-table-scroll');
   const state = viewState(block, context);
-  /* Выбор группы начинает список и ленту заново: прежние порция и выбор строки относились к другому набору */
+  /* Выбор группы начинает список и цитаты заново: прежние порция и выбор строки относились к другому набору */
   const pickGroup = (group) => {
     state.groupPick = state.groupPick === group ? null : group;
     state.shown = PROBLEM_PAGE;
@@ -1438,7 +1455,7 @@ export function renderVerbatimCards(block, context) {
   const tilePick = state.tilePick;
   if (!context.analyst || (tilePick && !cardRows.some(pickMatch(tilePick)))) state.tilePick = null;
   const strip = context.analyst ? summaryTiles(block, context, state, { complaintRows, cardRows, current }) : null;
-  /* Выбор сужает жалобы строк и ленту; базы доли, урона и накала — от всего среза (only в buildProblemCards) */
+  /* Выбор сужает жалобы строк и цитаты; базы доли, урона и накала — от всего среза (only в buildProblemCards) */
   const chosen = state.tilePick;
   const cards = chosen === null ? allCards : build(pickMatch(chosen));
   /* Группа, которой нет в новом срезе или выборе плитки, снимается: иначе таблица осталась бы пустой без видимой причины */
@@ -1474,7 +1491,7 @@ export function renderVerbatimCards(block, context) {
   column.append(toolbar, ...(strip ? [strip] : []), feedSlot, scroll, ...(columns.os ? [versionLegend()] : []), buttons);
   const content = element('div', 'problem-view');
   content.append(column);
-  /* J-147: метки «Сделано с AI» у «Топ проблем» пока нет — по просьбе заказчика; лента отзывов начинается от заголовка */
+  /* J-147: метки «Сделано с AI» у «Топ проблем» пока нет — по просьбе заказчика */
   /* J-?: свои период и шаг «Топ проблем» — в шапке карточки, рядом с названием: управляют всей карточкой */
   head({ controls: [driverChip(context), groupFilterChip(), stepTabs(context)].filter(Boolean) });
   block.setContent(content);

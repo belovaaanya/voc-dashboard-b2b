@@ -163,6 +163,7 @@
 }
 
 .problem-spotlight__empty {
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
@@ -171,6 +172,11 @@
 
 .problem-spotlight--skeleton {
   visibility: hidden;
+}
+
+/* У скелета нет чисел и линии: левая часть держит их высоту, загрузка почти не сдвигает таблицу */
+.problem-spotlight--skeleton .problem-spotlight__summary {
+  min-height: calc(var(--space-10) * 5);
 }
 
 @container verbatim-problems (max-width: 960px) {
