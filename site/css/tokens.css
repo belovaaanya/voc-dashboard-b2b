@@ -110,9 +110,16 @@
   --color-orange: #FF8A3D;
   --color-yellow: #F2C94C;
   --color-purple: #B18CFF;
-  /* Серый луч «Конверсии опроса» и воронки обзвона по макету (Figma 5366:8608, 5375:17296): светлая середина к серому краю; в тёмной — те же ступени светлым по тёмному */
-  --funnel-gray-mid: rgba(255, 255, 255, 0.07);
-  --funnel-gray-edge: rgba(255, 255, 255, 0.2);
+  /* Воронки «Конверсия опроса» и обзвона (funnel-flow.css): серый по этапам от светлого к тёмному, внешние слои — белый с прозрачностью */
+  --funnel-fill-start: #C9C9CE;
+  --funnel-fill-end: #3E3E44;
+  --funnel-layer-far: rgba(255, 255, 255, 0.08);
+  --funnel-layer-near: rgba(255, 255, 255, 0.16);
+  /* Тоны колонок воронки между светлым и тёмным — от тех же двух токенов, поэтому в светлой теме не повторяются */
+  --funnel-step-share: 25%;
+  --funnel-fill-1: color-mix(in oklab, var(--funnel-fill-end) var(--funnel-step-share), var(--funnel-fill-start));
+  --funnel-fill-2: color-mix(in oklab, var(--funnel-fill-end) calc(var(--funnel-step-share) * 2), var(--funnel-fill-start));
+  --funnel-fill-3: color-mix(in oklab, var(--funnel-fill-end) calc(var(--funnel-step-share) * 3), var(--funnel-fill-start));
   /* Палитра календаря J-20: мятный, жёлтый и оранжевый тегов и точек ленты */
   --calendar-mint: #85E294;
   --calendar-yellow: #DBED99;
@@ -288,7 +295,7 @@
   --type-delta-lead: var(--weight-accent) 18px/1.3 var(--font-sans);
   --type-quote: italic var(--weight-accent) 12px/1.4 var(--font-sans);
   --type-axis: var(--weight-text) 11px/1.2 var(--font-sans);
-  /* Значения «Конверсии опроса» — текстом: луч несёт форму, числа не спорят с ним (200 из набора убран) */
+  /* Числа ступеней воронок — текстом: поток несёт форму, числа не спорят с ним (200 из набора убран) */
   --type-funnel-value: var(--weight-text) 18px/1 var(--font-sans);
   --type-logo: var(--weight-logo) 12px/1.4 var(--font-sans);
   --type-caption-inverse: var(--weight-accent-inverse) 12px/1.4 var(--font-sans);
@@ -831,8 +838,10 @@
   --color-orange: #A64808;
   --color-yellow: #8A6500;
   --color-purple: #6F45D6;
-  --funnel-gray-mid: #E6E6E9;
-  --funnel-gray-edge: #B7B7B8;
+  --funnel-fill-start: #DCDCE0;
+  --funnel-fill-end: #8E8E95;
+  --funnel-layer-far: rgba(17, 24, 39, 0.04);
+  --funnel-layer-near: rgba(17, 24, 39, 0.07);
   /* D-63: на белом те же оттенки плотнее */
   --emotion-anger: #FF6A24;
   --emotion-anxiety: #F5B400;

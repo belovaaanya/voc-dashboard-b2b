@@ -699,14 +699,15 @@
 
 /*
   ── Конверсия опроса (за целый месяц вместо дней плана) ─────────────────
-  Луч — фон всей ширины средней полосы, ступени — пять колонок поверх: подпись капсом сверху,
-  значение и доля снизу. Ширина полосы — из core/conversion.js, цвета — токены луча
+  Над воронкой — итог (funnelSummary); ступени — колонки с тонкими разделителями во всю высоту: сверху число, в
+  потоке — чип доли, снизу подпись. Поток — общий funnelFlow во всю ширину средней строки
 */
 .conversion {
   display: grid;
   flex: 1 1 auto;
-  grid-template-rows: auto minmax(var(--space-8), 1fr) auto auto;
-  /* Доли колонок — те же, что COLUMNS в blocks/conversion.js: по ним стоят центры полосы */
+  grid-template-rows: auto auto minmax(calc(var(--space-6) + var(--space-1)), 1fr) auto;
+  row-gap: var(--space-1);
+  /* Доли колонок — те же, что COLUMNS в blocks/conversion.js: по ним стоят центры потока и его тона */
   grid-template-columns: repeat(5, 1fr);
   align-self: stretch;
   min-width: 0;
@@ -714,33 +715,22 @@
   isolation: isolate;
 }
 
-/* Узкая карточка («Для аналитика»): без ступеней «—» — три колонки, те же доли, что COMPACT_COLUMNS в conversion.js */
+/* Узкая карточка («Для аналитика»): без MAU и опроса — три колонки, те же доли, что COMPACT_COLUMNS в conversion.js */
 .conversion--compact {
   grid-template-columns: 1.2fr 1fr 1fr;
 }
 
-/* Рамка луча — строка полосы и запас `--beam-headroom` (доля строки, из blocks/conversion.js) сверху и снизу.
-   Маска гасит свечение по ширине у краёв карточки, по высоте — за `--space-6` от строки: заголовок не задет */
-.conversion__beam {
-  --beam-ink: var(--color-text-strong);
-  --beam-row: calc(100% * var(--beam-headroom) / (1 + 2 * var(--beam-headroom)));
-  --beam-fade-x: linear-gradient(90deg, transparent, var(--beam-ink) var(--space-6), var(--beam-ink) calc(100% - var(--space-6)), transparent);
-  /* По высоте поток гаснет в запасе рамки: подписи и числа стоят поверх его краёв, заголовок карточки не задет */
-  --beam-fade-y: linear-gradient(180deg, transparent 0%, var(--beam-ink) 30%, var(--beam-ink) 70%, transparent 100%);
-  grid-row: 2 / 3;
+.conversion > .funnel-summary {
+  grid-row: 1;
   grid-column: 1 / -1;
-  position: absolute;
+}
+
+.conversion__beam {
+  grid-row: 3;
+  grid-column: 1 / -1;
   z-index: -1;
-  top: calc(-100% * var(--beam-headroom));
-  left: 0;
   width: 100%;
-  height: calc(100% * (1 + 2 * var(--beam-headroom)));
-  overflow: visible;
-  pointer-events: none;
-  -webkit-mask-image: var(--beam-fade-x), var(--beam-fade-y);
-  -webkit-mask-composite: source-in;
-  mask-image: var(--beam-fade-x), var(--beam-fade-y);
-  mask-composite: intersect;
+  height: 100%;
 }
 
 .conversion__steps {
@@ -750,7 +740,7 @@
   list-style: none;
 }
 
-/* Колонка каждой ступени задана явно: луч занимает средний ряд во всю ширину, автоплейсмент увёл бы ступени вбок */
+/* Колонка каждой ступени задана явно: поток занимает среднюю строку во всю ширину, автоплейсмент увёл бы ступени вбок */
 .conversion__step:nth-child(1) { grid-column: 1; }
 .conversion__step:nth-child(2) { grid-column: 2; }
 .conversion__step:nth-child(3) { grid-column: 3; }
@@ -758,105 +748,69 @@
 .conversion__step:nth-child(5) { grid-column: 5; }
 
 .conversion__step {
-  position: relative;
   display: grid;
-  grid-row: 1 / -1;
+  grid-row: 2 / -1;
   grid-template-rows: subgrid;
   justify-items: center;
   min-width: 0;
-  /* Поле у разделителя: значение с изменением не подходит к соседней ступени ближе 8 px, а уходит строкой ниже */
   padding-inline: var(--space-1);
   text-align: center;
 }
 
-.conversion__label {
-  grid-row: 1;
-  color: var(--color-text-tertiary);
-  font: var(--type-axis);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  white-space: nowrap;
+/* Разделители ступеней — во всю высоту, поперёк потока, как в референсе */
+.conversion__step + .conversion__step {
+  border-inline-start: var(--hairline) solid var(--color-border);
 }
 
 .conversion__step > .visually-hidden {
   grid-row: 1;
 }
 
-.conversion__line {
-  grid-row: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0 var(--space-1);
-  min-width: 0;
-}
-
-.conversion__value,
-.conversion__line > .value-empty {
+.conversion__count {
+  grid-row: 1;
   color: var(--color-text-strong);
   font: var(--type-funnel-value);
   letter-spacing: var(--tracking-funnel-value);
   white-space: nowrap;
 }
 
-.conversion__line > .value-empty {
+.conversion__count > .value-empty {
   color: var(--color-text-tertiary);
 }
 
-.conversion__share {
-  grid-row: 4;
-  min-height: 1lh;
-  color: var(--color-text-tertiary);
+.conversion__chip-place {
+  grid-row: 2;
+  align-self: center;
+  max-width: 100%;
+}
+
+.conversion__label {
+  grid-row: 3;
+  color: var(--color-text-secondary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
   white-space: nowrap;
 }
 
-/* Последняя ступень — понятная причина: подпись светлее, как в стратегии */
-.conversion__step--feedback .conversion__label {
-  color: var(--color-text-secondary);
-}
-
 /*
-  Цвет луча — макет «Конверсии опроса» (Figma 5362:4052, 5366:8560): серый, нейтральный в обеих темах, те же токены, что
-  у воронки обзвона (tokens.css): прозрачный у начала луча → светло-серый → серый
-*/
-.conversion__flow-stop { stop-color: var(--funnel-gray-edge); }
-.conversion__flow-stop--mid { stop-color: var(--funnel-gray-mid); }
-.conversion__flow-stop--clear { stop-color: var(--funnel-gray-mid); stop-opacity: 0; }
-
-/* Тонкие вертикальные разделители между ступенями — как в стратегии */
-/* Разделитель ступеней — у подписей и чисел, над потоком он гаснет: прямая линия поперёк потока читалась его краем */
-.conversion__step + .conversion__step {
-  border-inline-start: var(--hairline) solid var(--color-border);
-  border-image: linear-gradient(180deg, var(--color-border) 0 15%, transparent 30% 55%, var(--color-border) 70%) 1;
-}
-
-/*
-  Данные MAU и рассылки собираются: композиция узкой карточки приглушена, на месте чисел — серые полосы (ни одного
-  числа: пример приняли бы за данные), поверх полосы луча — надпись. Форма луча условная — PENDING_SHAPE в
-  blocks/conversion.js
+  Данные MAU и рассылки собираются: композиция приглушена, на месте чисел — серые полосы (ни одного числа: пример
+  приняли бы за данные), поверх потока — надпись. Форма потока условная — PENDING_SHAPE в blocks/conversion.js
 */
 .conversion--pending > .conversion__beam,
 .conversion--pending > .conversion__steps > .conversion__step {
   opacity: var(--disabled-opacity);
 }
 
-/* Тонкая часть луча проходит под надписью, а не сквозь неё */
+/* Тонкая часть потока проходит под надписью, а не сквозь неё */
 .conversion--pending > .conversion__beam {
   translate: 0 var(--space-5);
 }
 
-/* Приглушённый градиент от прозрачного прятал бы широкое начало у MAU: у заглушки тон ровный */
-.conversion--pending .conversion__flow-stop {
-  stop-color: var(--funnel-gray-edge);
-  stop-opacity: 1;
-}
-
-/* Строка значения — во всю колонку: от неё полоса считает свою предельную ширину */
-.conversion--pending .conversion__line {
+/* Строка числа — во всю колонку: от неё полоса считает свою предельную ширину */
+.conversion--pending .conversion__count {
   justify-self: stretch;
+  display: flex;
+  justify-content: center;
 }
 
 .conversion__bar {
@@ -871,9 +825,10 @@
 }
 
 .conversion__pending {
-  grid-row: 2;
+  grid-row: 3;
   grid-column: 1 / -1;
-  place-self: center;
+  /* У верха строки потока, сразу под полосками: по центру строки надпись отрывалась от них */
+  place-self: start center;
   margin: 0;
   color: var(--color-text-secondary);
   font: var(--type-text-strong);
@@ -885,7 +840,4 @@
 .conversion__change {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
 }

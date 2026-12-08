@@ -1,8 +1,8 @@
 /*
   Статистика обзвона — «Для аналитика», над таблицей прямой речи (неделя 16–22.11). Срез и период — шапки дашборда;
   экспертиза — из lazy `verbatim`, как у таблицы прямой речи. Расчёт — `core/call-stats.js`.
-  Вид (правка пользователя: «числа друг за другом — сложно понять логику»): воронка выбранного месяца лучом «Конверсии
-  опроса» — оценки → 1–3 → попытки → успешные, крупно доля от предыдущей ступени; недозвон или отказ — приглушённым
+  Вид (правка пользователя: «числа друг за другом — сложно понять логику»): воронка выбранного месяца — общая воронка
+  «Конверсии опроса» — оценки → 1–3 → попытки → успешные, в чипе доля от всех оценок; недозвон или отказ — приглушённым
   ответвлением от попыток. Справа — столбики по месяцам (попытки от 1–3, успешные от попыток), клик выбирает месяц.
   Точные числа — таблица под «Подробнее». Цвет нейтральный: заливкой подсвечиваются только VOC и урон
 */
@@ -14,7 +14,8 @@ import { legendItem, legendList } from '../components/legend.js';
 import { CALL_COLUMNS, callFunnel, callStats, defaultCallMonth } from '../core/call-stats.js';
 import { earliestDate, latestDate } from '../core/dates.js';
 import { MONTHS, formatCount, formatDate, formatShare, monthName, plural } from '../core/format.js';
-import { element, svgNode, withFullLabel } from '../ui/dom.js';
+import { element, withFullLabel } from '../ui/dom.js';
+import { funnelChip, funnelFlow, funnelSummary } from '../components/funnel-flow.js';
 
 /* Выбранный месяц воронки — до закрытия страницы; нет его в периоде — последний полный (`defaultCallMonth`) */
 let selectedMonth = null;
@@ -78,74 +79,45 @@ function statsTable({ months, total }) {
 }
 
 /*
-  Ступени воронки (правка пользователя 17.11 — 1 в 1 как «Конверсия опроса» макета): подпись капсом сверху, внизу крупно
-  доля от всех оценок (база 100 %, по убыванию), рядом второстепенно — доля от предыдущей ступени, под ними число
+  Ступени воронки — общая воронка `funnelFlow`, как «Конверсия опроса» (референс пользователя 08.12): сверху крупно
+  число оценок, в потоке — чип доли от всех оценок (база 100 %, по убыванию), снизу подпись и второстепенно — доля от
+  предыдущей ступени. Ответвление «Недозвон или отказ» — вне потока, чип приглушён
 */
 const STEPS = {
   rated: { short: 'Оценки', full: 'Все оценки среза — база воронки, 100 %' },
   negative: { short: '1–3', full: 'Сниженные оценки — доля от всех оценок' },
-  attempts: { short: 'Попытки звонка', full: 'Сниженные оценки с экспертизой УИУКО — доля от всех оценок, в скобках — от оценок 1–3' },
-  success: { short: 'Успешные', full: 'Экспертиза с установленной причиной — доля от всех оценок, в скобках — от попыток' },
-  failed: { short: 'Недозвон или отказ', full: 'Экспертиза «выявить / выяснить причину снижения не удалось» — доля от всех оценок, в скобках — от попыток' },
+  attempts: { short: 'Попытки звонка', full: 'Сниженные оценки с экспертизой УИУКО — доля от всех оценок; ниже — от оценок 1–3' },
+  success: { short: 'Успешные', full: 'Экспертиза с установленной причиной — доля от всех оценок; ниже — от попыток' },
+  failed: { short: 'Недозвон или отказ', full: 'Экспертиза «выявить / выяснить причину снижения не удалось» — доля от всех оценок; ниже — от попыток' },
 };
 const RATINGS = ['оценка', 'оценки', 'оценок'];
 
-function stepNode({ key, count, share, step }, className = '') {
+function stepNode({ key, count, share, step }, { branch = false } = {}) {
   const { short, full } = STEPS[key];
-  const item = element('li', `call-funnel__step call-funnel__step--${key}${className}`);
+  const item = element('li', `call-funnel__step call-funnel__step--${key}${branch ? ' call-funnel__step--branch' : ''}`);
   item.title = full;
+  const figure = element('span', 'call-funnel__count', formatCount(count));
+  figure.append(element('span', 'visually-hidden', ` ${plural(count, RATINGS)}, `));
+  const place = element('span', 'call-funnel__chip-place');
+  place.append(funnelChip([share === null ? emptyValue('нет базы') : element('span', 'call-funnel__value', formatShare(share))], { quiet: branch }));
   const caption = element('span', 'call-funnel__label', short);
   caption.setAttribute('aria-hidden', 'true');
-  const line = element('span', 'call-funnel__line');
-  line.append(share === null ? emptyValue('нет базы') : element('span', 'call-funnel__value', formatShare(share)));
-  if (step?.share !== null && step?.share !== undefined) line.append(element('span', 'call-funnel__step-share', `(${formatShare(step.share)} от ${step.of})`));
-  const small = element('span', 'call-funnel__count', formatCount(count));
-  small.append(element('span', 'visually-hidden', ` ${plural(count, RATINGS)}`));
-  item.append(caption, element('span', 'visually-hidden', `${full}: `), line, small);
+  const stepShare = element('span', 'call-funnel__step-share');
+  if (step?.share !== null && step?.share !== undefined) stepShare.textContent = `${formatShare(step.share)} от ${step.of}`;
+  else stepShare.setAttribute('aria-hidden', 'true');
+  item.append(element('span', 'visually-hidden', `${full}: `), figure, place, caption, stepShare);
   return item;
 }
 
-/*
-  Луч макета («поток · тело», Figma 5366:8608): один контур, размытый на 5, с радиальным градиентом от прозрачного у
-  левого края через светло-серый к серому. Высота на ступени — её доля от всех оценок (форма соответствует реальности),
-  не тоньше нити; между центрами колонок — плавный переход, после последней ступени — ровный хвост
-*/
-const FLOW = { width: 600, height: 145, pad: 10, thread: 0.45 };
-function flowNode(steps) {
-  const { width, height, pad, thread } = FLOW;
-  const inner = height - 2 * pad;
-  const mid = height / 2;
-  const base = steps[0].count;
-  const half = steps.map(({ count }) => Math.max(thread, base ? (inner * count) / base : 0) / 2);
-  const centers = steps.map((_, index) => pad + ((index + 0.5) * (width - 2 * pad)) / steps.length);
-  const edge = (sign) => {
-    let path = '';
-    for (let index = 1; index < steps.length; index += 1) {
-      const [x0, x1] = [centers[index - 1], centers[index]];
-      const cx = (x0 + x1) / 2;
-      path += ` C${cx} ${mid + sign * half[index - 1]} ${cx} ${mid + sign * half[index]} ${x1} ${mid + sign * half[index]}`;
-    }
-    return path;
-  };
-  const last = steps.length - 1;
-  let d = `M${pad} ${mid - half[0]} L${centers[0]} ${mid - half[0]}${edge(-1)} L${width - pad} ${mid - half[last]} L${width - pad} ${mid + half[last]} L${centers[last]} ${mid + half[last]}`;
-  for (let index = last; index > 0; index -= 1) {
-    const [x0, x1] = [centers[index], centers[index - 1]];
-    const cx = (x0 + x1) / 2;
-    d += ` C${cx} ${mid + half[index]} ${cx} ${mid + half[index - 1]} ${x1} ${mid + half[index - 1]}`;
-  }
-  d += ` L${pad} ${mid + half[0]} Z`;
-  const svg = svgNode('svg', 'call-funnel__flow', { viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' });
-  const defs = svgNode('defs');
-  const gradient = svgNode('radialGradient', null, { id: 'call-funnel-flow-fill', cx: 0, cy: 0, r: 1, gradientUnits: 'userSpaceOnUse', gradientTransform: `translate(${pad} ${mid}) scale(${width * 0.625} ${height * 2})` });
-  gradient.append(svgNode('stop', 'call-funnel__flow-stop call-funnel__flow-stop--clear', { offset: 0 }),
-    svgNode('stop', 'call-funnel__flow-stop call-funnel__flow-stop--mid', { offset: 0.43 }),
-    svgNode('stop', 'call-funnel__flow-stop', { offset: 1 }));
-  const blur = svgNode('filter', null, { id: 'call-funnel-flow-blur', x: 0, y: 0, width: width, height: height, filterUnits: 'userSpaceOnUse' });
-  blur.append(svgNode('feGaussianBlur', null, { stdDeviation: 5 }));
-  defs.append(gradient, blur);
-  svg.append(defs, svgNode('path', 'call-funnel__flow-body', { d, fill: 'url(#call-funnel-flow-fill)', filter: 'url(#call-funnel-flow-blur)' }));
-  return svg;
+/* Толщина ступени — её доля от всех оценок (форма соответствует реальности), не тоньше нити */
+const THREAD = 0.02;
+const flowHeights = (steps) => steps.map(({ count }) => (steps[0].count ? Math.max(THREAD, count / steps[0].count) : THREAD));
+
+/* Итог над воронкой: доля успешных от всех оценок и сколько из скольких */
+function summaryNode(steps) {
+  const success = steps.at(-1);
+  if (success.share === null) return null;
+  return funnelSummary({ value: formatShare(success.share), label: STEPS.success.full, context: `Успешные · ${formatCount(success.count)} из ${formatCount(steps[0].count)} ${plural(steps[0].count, ['оценки', 'оценок', 'оценок'])}` });
 }
 
 function funnelNode(month) {
@@ -153,8 +125,10 @@ function funnelNode(month) {
   const layout = element('div', 'call-funnel');
   const list = element('ol', 'call-funnel__steps');
   list.setAttribute('role', 'list');
-  list.append(...steps.map((step) => stepNode(step)), stepNode(branch, ' call-funnel__step--branch'));
-  layout.append(flowNode(steps), list);
+  list.append(...steps.map((step) => stepNode(step)), stepNode(branch, { branch: true }));
+  const summary = summaryNode(steps);
+  if (summary) layout.append(summary);
+  layout.append(funnelFlow(flowHeights(steps), steps.map(() => 1), { id: 'call-funnel-flow', className: 'call-funnel__flow' }), list);
   return layout;
 }
 

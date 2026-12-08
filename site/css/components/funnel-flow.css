@@ -1,0 +1,112 @@
+/*
+  Воронка этапами-колонками — js/components/funnel-flow.js. Без цвета: внутренний слой — серый по колонкам от
+  `--funnel-fill-start` к `--funnel-fill-end`, внешние — полупрозрачные `--funnel-layer-*`. Место потока, чипа и итога
+  в сетке задаёт блок
+*/
+/*
+  Края потока гаснут: слева — вместе с прогрессивным размытием (FLOW_BLUR), справа — тонкий хвост, короче.
+  `contain: size` — пропорция viewBox не растит строку потока: высоту задают соседи, поток её заполняет
+*/
+.funnel-flow {
+  --flow-ink: var(--color-text-strong);
+  display: block;
+  contain: size;
+  overflow: visible;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, var(--flow-ink) var(--space-10), var(--flow-ink) calc(100% - var(--space-6)), transparent);
+  mask-image: linear-gradient(90deg, transparent, var(--flow-ink) var(--space-10), var(--flow-ink) calc(100% - var(--space-6)), transparent);
+}
+
+.funnel-flow__layer--far { fill: var(--funnel-layer-far); }
+.funnel-flow__layer--near { fill: var(--funnel-layer-near); }
+
+/* Тоны колонок — FLOW_TONES ступеней от светлого к тёмному */
+.funnel-flow__stop--0 { stop-color: var(--funnel-fill-start); }
+.funnel-flow__stop--1 { stop-color: var(--funnel-fill-1); }
+.funnel-flow__stop--2 { stop-color: var(--funnel-fill-2); }
+.funnel-flow__stop--3 { stop-color: var(--funnel-fill-3); }
+.funnel-flow__stop--4 { stop-color: var(--funnel-fill-end); }
+
+/* Чип доли: инверсная заливка, цвета содержимого — токены `--inverse-*` (inverse-card.css) */
+.funnel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--inverse-surface);
+  box-shadow: var(--shadow-contact);
+  color: var(--inverse-text);
+  font: var(--type-caption-inverse);
+  letter-spacing: var(--tracking-caption-inverse);
+  white-space: nowrap;
+}
+
+/* Колонка ≈70 px узкой карточки: доля помещается без наезда на разделитель */
+.funnel-chip--compact {
+  padding-inline: var(--space-2);
+}
+
+/*
+  Итог над воронкой — одной строкой, чтобы карточка не росла выше соседей: доля, контекст по базовой линии, изменение —
+  справа; не помещаясь, изменение уходит строкой ниже. Под итогом — линия, как у сетки этапов
+*/
+.funnel-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  padding-block-end: var(--space-1);
+  border-block-end: var(--hairline) solid var(--color-border);
+}
+
+.funnel-summary__lead {
+  display: contents;
+}
+
+.funnel-summary__value {
+  color: var(--color-text-strong);
+  font: var(--type-value-sm);
+  letter-spacing: var(--tracking-value-sm);
+}
+
+/* Узкая карточка: итог кеглем числа ступени — карточка не выше строки шапки */
+.funnel-summary--compact {
+  padding-block-end: 0;
+}
+
+.funnel-summary--compact .funnel-summary__value {
+  font: var(--type-funnel-value);
+  letter-spacing: var(--tracking-funnel-value);
+}
+
+.funnel-summary__context {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
+.funnel-summary__change {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+
+.funnel-summary__base {
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  white-space: nowrap;
+}
+
+/* Ступень вне потока: рамкой без заливки, цвета темы */
+.funnel-chip--quiet {
+  border: var(--hairline) solid var(--color-border);
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
