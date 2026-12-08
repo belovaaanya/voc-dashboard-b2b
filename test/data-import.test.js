@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { dataImportControl, importHeader, importOutcome, isLocalHost, requestFailure } from '../site/js/shell/data-import.js';
+import { dataImportControl, importHeader, importOutcome, isLocalHost, missingNotice, requestFailure } from '../site/js/shell/data-import.js';
 import { AppRefused, request } from '../site/js/io/desktop.js';
 
 test('загрузка CSV: кнопка только у локального сервера, на Pages шапка прежняя', () => {
@@ -60,4 +60,18 @@ test('сбой запроса: ответ приложения с ошибкой
   } finally {
     globalThis.fetch = fetch;
   }
+});
+
+test('итог загрузки: прежние оценки, которых нет в новом файле, — список по листам и кнопка с общим числом', () => {
+  assert.equal(missingNotice(), null);
+  assert.equal(missingNotice([]), null, 'нечего убирать — страница открывается как раньше');
+  const notice = missingNotice([
+    { sheet: 'АБМ', files: ['a.csv'], from: '2026-11-01', to: '2026-11-30', count: 1 },
+    { sheet: 'НИБ', files: ['b.csv'], from: '2026-11-01', to: '2026-11-30', count: 4812 },
+  ]);
+  assert.match(notice.text, /Удалили в источнике — уберите/);
+  assert.deepEqual(notice.items.map((item) => item.hint.replace(/\s/g, ' ')),
+    ['АБМ за 01.11–30.11.26 — 1 оценка', 'НИБ за 01.11–30.11.26 — 4 812 оценок']);
+  assert.equal(notice.button.replace(/\s/g, ' '), 'Убрать 4 813 оценок');
+  assert.equal(missingNotice([{ sheet: 'АБМ', files: ['a.csv'], from: '2026-11-01', to: '2026-11-30', count: 1 }]).button, 'Убрать 1 оценку');
 });

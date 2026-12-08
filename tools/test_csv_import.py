@@ -131,10 +131,10 @@ class SampleEquivalenceTest(unittest.TestCase):
 
 
 def fragment_rows(*rows):
-    """Лист оценок из строк (код, оценка, комментарий, проблема) — только синтетика."""
+    """Лист оценок из строк (код, оценка, комментарий, проблема[, дата]) — только синтетика."""
     header = ";".join(vs.RATING_COLUMNS)
-    body = [f"{code};2026-08-01;;АБМ;СБ;Операция;{mark};{comment};;ФО;Тип;{problem};;;and;1"
-            for code, mark, comment, problem in rows]
+    body = [f"{code};{date};;АБМ;СБ;Операция;{mark};{comment};;ФО;Тип;{problem};;;and;1"
+            for code, mark, comment, problem, date in (row + ("2026-08-01",) * (5 - len(row)) for row in rows)]
     return ("\n".join([header, *body]) + "\n").encode("utf-8")
 
 
@@ -562,6 +562,24 @@ class FragmentTest(unittest.TestCase):
         self.assertEqual(extract.resolved_conflicts, 0)
         self.assertEqual(extract.dropped_fragments, [])
 
+    def test_codes_missing_from_new_file_within_its_dates_are_found_but_kept(self):
+        """Удалённая в источнике оценка и файл-правка выглядят одинаково: сборка находит, но не убирает."""
+        self.put("АБМ__1.csv", fragment_rows(("gone", 2, "x", "П", "2026-11-10"), ("before", 3, "x", "П", "2026-10-31"),
+                                             ("after", 4, "x", "П", "2026-12-01"), ("kept", 5, "x", "П", "2026-11-10"),
+                                             ("blank", 1, "x", "П", "2026-11-12")))
+        self.put("АБМ__2.csv", fragment_rows(("kept", 5, "x", "П", "2026-11-01"), ("blank", "", "x", "П", "2026-11-12"),
+                                             ("other", 5, "x", "П", "2026-11-30")))
+        extract = self.load()
+        self.assertEqual(set(self.comments(extract)), {"gone", "before", "after", "kept", "blank", "other"})
+        found = extract.missing_from_fragments[1]
+        self.assertEqual((found["from"].isoformat(), found["to"].isoformat()), ("2026-11-01", "2026-11-30"))
+        self.assertEqual(found["codes"], {0: ["gone"]}, "даты вне 01–30.11 не в счёт; код с пустой оценкой в новом файле есть")
+
+    def test_new_file_with_other_dates_finds_nothing(self):
+        self.put("АБМ__2026-10.csv", fragment_rows(("a", 2, "x", "П", "2026-10-15")))
+        self.put("АБМ__2026-11.csv", fragment_rows(("b", 5, "x", "П", "2026-11-15")))
+        self.assertEqual(self.load().missing_from_fragments, {})
+
     def test_newest_wins_across_a_gap_in_the_chain(self):
         self.put("АБМ__1.csv", fragment_rows(("a", 1, "первая", "П")))
         self.put("АБМ__2.csv", fragment_rows(("b", 2, "вторая", "П")))
@@ -696,6 +714,48 @@ class FragmentTest(unittest.TestCase):
         self.assertEqual(next(sheet for sheet in result["sheets"] if sheet["name"] == "АБМ")["fragments"], 1)
         self.assertEqual(len(list(store.sheets_dir.glob("*.csv"))), before)
         self.assertEqual(self.ratings(store), {"a": 1, "b": 2})
+
+    def test_store_reports_missing_ratings_and_removes_them_only_on_confirmation(self):
+        store, _ = self.store_with(("АБМ.csv", fragment_rows(("a", 5, "x", "П"), ("deleted", 2, "x", "П"))))
+        result = store.import_sheets([store.stage("АБМ.csv", [fragment_rows(("a", 5, "x", "П"))])])
+        self.assertEqual(self.ratings(store), {"a": 5, "deleted": 2}, "без подтверждения ничего не убрано")
+        new_file = next(entry["file"] for entry in store.sheets()[::-1] if entry["name"] == "АБМ")
+        self.assertEqual(result["missing"], [{"sheet": "АБМ", "files": [new_file], "from": "2026-08-01", "to": "2026-08-01", "count": 1}])
+        pruned = store.prune_missing([new_file])
+        self.assertEqual((pruned["pruned"], self.ratings(store)), (1, {"a": 5}))
+        self.assertEqual([sheet["fragments"] for sheet in pruned["sheets"] if sheet["name"] == "АБМ"], [1], "опустевшая часть не копится")
+        with self.assertRaises(ImportFailed, msg="второе нажатие: убирать уже нечего"):
+            store.prune_missing([new_file])
+        again = store.import_sheets([store.stage("АБМ__2.csv", [fragment_rows(("b", 4, "x", "П"))])])
+        self.assertEqual(self.ratings(store), {"b": 4} | {"a": 5}, "исключение пережило следующую загрузку")
+        self.assertEqual(again["missing"][0]["count"], 1, "a нет в новой части — снова кандидат, но не убран")
+
+    def test_excluded_code_returns_when_newer_file_brings_it_back(self):
+        store, _ = self.store_with(("АБМ.csv", fragment_rows(("a", 5, "x", "П"), ("back", 2, "x", "П"))))
+        store.import_sheets([store.stage("АБМ.csv", [fragment_rows(("a", 5, "x", "П"))])])
+        store.prune_missing([next(entry["file"] for entry in store.sheets()[::-1] if entry["name"] == "АБМ")])
+        store.import_sheets([store.stage("АБМ.csv", [fragment_rows(("a", 5, "x", "П"), ("back", 3, "x", "П"))])])
+        self.assertEqual(self.ratings(store), {"a": 5, "back": 3}, "исключение касается прежней части, не новой")
+
+    def test_several_new_parts_of_one_sheet_count_each_missing_code_once_and_prune_together(self):
+        store, _ = self.store_with(("АБМ.csv", fragment_rows(("a", 5, "x", "П"), ("deleted", 2, "x", "П"))))
+        result = store.import_sheets([store.stage("АБМ__1.csv", [fragment_rows(("a", 4, "x", "П"))]),
+                                      store.stage("АБМ__2.csv", [fragment_rows(("a", 3, "x", "П"))])])
+        [missing] = result["missing"]
+        self.assertEqual(missing["count"], 1, "код, которого нет в обеих частях, — одна оценка")
+        self.assertEqual(missing["files"], [entry["file"] for entry in store.sheets() if entry.get("label") == "2"],
+                         "часть 1 целиком заменена частью 2 и выпала из индекса")
+        self.assertEqual(store.prune_missing(missing["files"])["pruned"], 1)
+        self.assertEqual(self.ratings(store), {"a": 3})
+
+    def test_parts_of_one_upload_never_remove_each_others_ratings(self):
+        store, _ = self.store_with(("АБМ.csv", fragment_rows(("a", 5, "x", "П"), ("deleted", 2, "x", "П"))))
+        result = store.import_sheets([store.stage("АБМ__2026-10.csv", [fragment_rows(("a", 4, "x", "П"))]),
+                                      store.stage("АБМ__2026-11.csv", [fragment_rows(("b", 3, "x", "П"))])])
+        [missing] = result["missing"]
+        self.assertEqual((missing["count"], len(missing["files"])), (1, 2), "deleted — одна оценка на обе части; a из соседней части не в счёт")
+        store.prune_missing(missing["files"])
+        self.assertEqual(self.ratings(store), {"a": 4, "b": 3})
 
     def test_store_drops_exactly_the_replaced_fragment(self):
         store, _ = self.store_with(("АБМ__1.csv", fragment_rows(("a", 1, "x", "П"))),

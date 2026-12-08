@@ -32,7 +32,7 @@ from voc_schema import (
     SchemaError, as_channel, is_rating_sheet, read_extract, read_service_sheets,
 )
 from import_messages import (
-    NO_PINS, NOT_CSV, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
+    NO_PINS, NOT_CSV, PRUNE_STALE, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
 )
 from xlsx_to_json import PINS_ROLE, ConversionError, add_pins, build_pins, find_unmapped, read_manifest, reject_unrepresentable, write_data
 
@@ -99,6 +99,22 @@ def _groups(staged: list[dict]) -> list[list[dict]]:
         channel = entry["name"].removeprefix(DICTIONARY_SHEET_PREFIX).strip()
         groups.setdefault(channel if channel in ratings else entry["name"], []).append(entry)
     return sorted(groups.values(), key=lambda group: not any(is_rating_sheet(entry["name"]) for entry in group))
+
+
+def _missing(extract, entries: list[dict], staged: set[str]) -> list[dict]:
+    """Для окна: по листу — сколько прежних оценок в датах новых частей в них нет; убирает их только подтверждение."""
+    # Часть, целиком заменённая соседней из той же загрузки, выпадает из индекса: убирать по ней нечего.
+    fresh = [position for position, entry in enumerate(entries) if entry["file"] in staged and position not in extract.dropped_fragments]
+    sheets: dict[str, dict] = {}
+    for position in fresh:
+        sheet = sheets.setdefault(entries[position]["name"], {"files": [], "dates": [], "codes": set()})
+        sheet["files"].append(entries[position]["file"])
+        if found := extract.missing_from_fragments.get(position):
+            codes = {(index, code) for index, codes in found["codes"].items() if index not in fresh for code in codes}
+            sheet["dates"] += [found["from"], found["to"]] if codes else []
+            sheet["codes"] |= codes
+    return [{"sheet": name, "files": sheet["files"], "from": min(sheet["dates"]).isoformat(), "to": max(sheet["dates"]).isoformat(),
+             "count": len(sheet["codes"])} for name, sheet in sheets.items() if sheet["codes"]]
 
 
 def _is_dictionary(name: str) -> bool:
@@ -239,6 +255,7 @@ class SheetStore:
         with self._lock:
             try:
                 entries, extract, errors, files = self._settle(staged, versioned)
+                missing = [] if extract is None else _missing(extract, entries, {entry["file"] for entry in staged})
                 # Служебные листы ждут оценки: собирать пока нечего, прежних данных тоже нет.
                 warnings, entries = ([], entries) if extract is None else self._publish(extract, entries)
             except BaseException:
@@ -249,7 +266,35 @@ class SheetStore:
             self._pending.difference_update(entry["file"] for entry in staged)
             self._write_index(entries)
             self._drop_unused(entries)
-        return {**self.describe(), "warnings": warnings, "rejected": errors, "rejected_files": files, "waiting_for_ratings": extract is None}
+        return {**self.describe(), "warnings": warnings, "rejected": errors, "rejected_files": files, "waiting_for_ratings": extract is None,
+                "missing": missing}
+
+    def prune_missing(self, files: list[str]) -> dict:
+        """Подтверждение в окне: оценки прежних частей в датах фрагментов `files`, которых в них нет, удалены в источнике.
+
+        Коды пересчитываются здесь, а не берутся из запроса, и пишутся в `excluded` прежних частей одной
+        пересборкой: исходные файлы не переписываются, а «Заменить» или «Убрать» лист снимают исключения
+        вместе с частями. Часть, которой уже нет, пропускается; нечего убрать ни по одной — `prune-stale`.
+        """
+        with self._lock:
+            entries = self.sheets()
+            positions = [index for index, entry in enumerate(entries) if entry["file"] in files]
+            found_by_position = self._build(entries).missing_from_fragments if positions else {}
+            excluded: dict[int, set[str]] = {}
+            for position in positions:
+                found = found_by_position.get(position)
+                for index, codes in (found["codes"].items() if found else ()):
+                    if entries[index]["file"] in files:
+                        continue  # части одной загрузки друг друга не убирают: свежий хвост прошлого месяца не потерять
+                    excluded.setdefault(index, set()).update(codes)
+            if not excluded:
+                raise ImportFailed([_error("prune-stale", PRUNE_STALE)])
+            for index, codes in excluded.items():
+                entries[index] = {**entries[index], "excluded": sorted({*entries[index].get("excluded", ()), *codes})}
+            warnings, entries = self._rebuild(entries)
+            self._write_index(entries)
+            self._drop_unused(entries)
+        return {**self.describe(), "warnings": warnings, "pruned": sum(len(codes) for codes in excluded.values())}
 
     def _settle(self, staged: list[dict], versioned: bool) -> tuple[list[dict], object, list[dict], list[str]]:
         """Сначала весь набор: обычно он собирается, и разбор один. Отказ — листы по одному поверх прежних."""
@@ -497,7 +542,10 @@ class SheetStore:
 
     def _read(self, entries: list[dict], read):
         try:
-            return read(CsvWorkbook([(entry["name"], self.sheets_dir / entry["file"]) for entry in entries]))
+            workbook = CsvWorkbook([(entry["name"], self.sheets_dir / entry["file"]) for entry in entries])
+            for sheet, entry in zip(workbook.worksheets, entries):
+                sheet.excluded_codes = frozenset(entry.get("excluded", ()))
+            return read(workbook)
         except SchemaError as error:
             raise ImportFailed([_error("schema", schema_message(str(error).split("\n", 1)[0]))]) from None
         except UnicodeDecodeError:
