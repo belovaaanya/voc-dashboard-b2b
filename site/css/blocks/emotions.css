@@ -141,4 +141,8 @@
   .emotions-table .emotions-table__row--emotion .emotions-table__name {
     padding-inline-start: var(--space-5);
   }
+
+  .emotions-table__bar-value {
+    grid-template-columns: minmax(var(--space-8), 1fr) 7ch;
+  }
 }

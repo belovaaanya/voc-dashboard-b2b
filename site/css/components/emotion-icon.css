@@ -1,4 +1,4 @@
-/* Объём и блик — как у кружка типа события (`status-dot--event`, indicators.css) */
+/* Объём и блик — как у кружка типа события тёмной темы (`status-dot--event`); в светлой остаются теми же */
 .emotion-icon {
   flex: 0 0 auto;
   width: var(--icon-size);
