@@ -26,7 +26,7 @@ test('FR-1 все три вехи: ступени 10 тыс. → 100 тыс. з�
 test('FR-2 раскатка идёт: последняя ступень тянется до сегодня, план «на всех» — пунктиром после неё', () => {
   const timeline = featureTimeline(feature({ rollout_10k: '2026-05-01', planned_all: '2026-07-01' }), TODAY);
   assert.deepEqual(stagesOf(timeline), [['10k', '2026-05-01', TODAY, true]]);
-  assert.deepEqual(timeline.planned, { from: TODAY, to: '2026-07-01' });
+  assert.deepEqual(timeline.planned, { from: TODAY, to: '2026-07-01', parts: [{ from: TODAY, to: '2026-07-01', moved: false }] });
   assert.equal(timeline.done, null);
 });
 
@@ -159,4 +159,36 @@ test('FR-12 поиск: поле не пересоздаётся, над диа�
   assert.match(root.textContent, /Ничего\sне\sнашлось/);
   input.value = '';
   input.dispatch('input');
+});
+
+test('FR-14 план сдвигали: пунктир до прежней даты, следом — сдвиг; прежний план позади — весь пунктир сдвиг', () => {
+  const moved = featureTimeline(feature({ rollout_10k: '2026-05-01', planned_all: '2026-09-01', planned_was: ['2026-07-01', '2026-08-01'] }), TODAY);
+  assert.deepEqual(moved.planned.parts, [{ from: TODAY, to: '2026-07-01', moved: false }, { from: '2026-07-01', to: '2026-09-01', moved: true }],
+    'делит первая прежняя дата — исходное обещание');
+  const missed = featureTimeline(feature({ rollout_10k: '2026-05-01', planned_all: '2026-09-01', planned_was: ['2026-06-01'] }), TODAY);
+  assert.deepEqual(missed.planned.parts, [{ from: TODAY, to: '2026-09-01', moved: true }]);
+  const dueToday = featureTimeline(feature({ rollout_10k: '2026-05-01', planned_all: '2026-09-01', planned_was: [TODAY] }), TODAY);
+  assert.deepEqual(dueToday.planned.parts, [{ from: TODAY, to: '2026-09-01', moved: true }], 'прежний срок — сегодня: уже сдвиг');
+  const earlier = featureTimeline(feature({ rollout_10k: '2026-05-01', planned_all: '2026-07-01', planned_was: ['2026-09-01'] }), TODAY);
+  assert.deepEqual(earlier.planned.parts, [{ from: TODAY, to: '2026-07-01', moved: false }], 'перенос раньше — обычный план');
+  const unchanged = featureTimeline(feature({ rollout_10k: '2026-05-01', planned_all: '2026-07-01' }), TODAY);
+  assert.deepEqual(unchanged.plannedWas, [], 'без истории — без сдвига');
+});
+
+test('FR-15 блок: сдвинутый план — две части пунктира, ключ «сдвиг плана» и прежняя дата в подсказке', () => {
+  const plain = render([feature({ name: 'Ровно', rollout_10k: '2026-05-01', planned_all: '2026-07-01' })]);
+  assert.equal(plain.querySelectorAll('.feature-gantt__planned').length, 1);
+  assert.ok(!plain.textContent.includes('сдвиг плана'), 'без сдвига ключа нет');
+  const root = render([feature({ name: 'Сдвиг', rollout_10k: '2026-05-01', planned_all: '2026-09-01', planned_was: ['2026-07-01'] })]);
+  assert.equal(root.querySelectorAll('.feature-gantt__planned').length, 2);
+  assert.equal(root.querySelectorAll('.feature-gantt__planned--moved').length, 1);
+  assert.ok(root.textContent.includes('сдвиг плана'));
+  assert.match(root.querySelector('.feature-gantt__bar').getAttribute('aria-description'), /План переносили, прежде — /);
+  const hidden = render([
+    feature({ name: 'Новая', version: '13.1', rollout_10k: '2026-05-01' }),
+    feature({ name: 'Сдвиг', version: '13.0', rollout_10k: '2026-05-01', planned_all: '2026-09-01', planned_was: ['2026-07-01'] }),
+  ]);
+  if (!texts(hidden, '.feature-gantt__name').length) hidden.querySelectorAll('.feature-gantt__toggle')[0].click();
+  assert.deepEqual(texts(hidden, '.feature-gantt__name'), ['Новая'], 'positive control: версия со сдвигом свёрнута');
+  assert.ok(!hidden.textContent.includes('сдвиг плана'), 'сдвиг в свёрнутой версии не виден — ключа нет');
 });

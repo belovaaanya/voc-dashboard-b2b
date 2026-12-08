@@ -48,6 +48,7 @@ function laneLines({ feature, timeline }) {
   if (timeline.done && timeline.segments.length) lines.push(`До всех клиентов — ${counted(daysBetween(timeline.start, timeline.done), DAYS)}`);
   if (!timeline.done && feature.not_planned_all) lines.push('На всех клиентов не планируется');
   else if (!timeline.done && timeline.plannedDate) lines.push(`План на всех клиентов — ${formatDate(timeline.plannedDate)}`);
+  if (timeline.plannedDate && timeline.plannedWas.length) lines.push(`План переносили, прежде — ${timeline.plannedWas.map(formatDate).join(', ')}`);
   if (feature.team) lines.push(`Команда: ${feature.team}`);
   if (feature.description) lines.push(feature.description);
   return lines;
@@ -69,7 +70,8 @@ function lane({ feature, timeline }, domain, named) {
   const fills = element('span', 'feature-gantt__fills');
   fills.setAttribute('aria-hidden', 'true');
   for (const segment of timeline.segments) {
-    const fill = element('span', `feature-gantt__fill feature-gantt__fill--${segment.stage.id}`);
+    const fill = element('span', ['feature-gantt__fill', `feature-gantt__fill--${segment.stage.id}`, segment.open && 'feature-gantt__fill--open']
+      .filter(Boolean).join(' '));
     fill.style.setProperty('--fill-from', share(daysBetween(timeline.start, segment.from) / span));
     fill.style.setProperty('--fill-to', share(daysBetween(timeline.start, segment.to) / span));
     fills.append(fill);
@@ -82,7 +84,10 @@ function lane({ feature, timeline }, domain, named) {
   bar.tabIndex = 0;
   hoverTooltip(bar, laneLines({ feature, timeline }));
   track.append(bar);
-  if (timeline.planned) track.append(placeAt(element('span', 'feature-gantt__planned'), domain, timeline.planned.from, timeline.planned.to));
+  for (const part of timeline.planned?.parts ?? []) {
+    const strip = element('span', part.moved ? 'feature-gantt__planned feature-gantt__planned--moved' : 'feature-gantt__planned');
+    track.append(placeAt(strip, domain, part.from, part.to));
+  }
   return track;
 }
 
@@ -145,12 +150,15 @@ function grid(domain, today) {
   return layer;
 }
 
-function legend() {
+/* Ключ сдвига плана — только когда сдвинутый план виден в раскрытой версии */
+function legend(groups, open) {
+  const moved = groups.some((group) => open.has(group.version) && group.items.some((item) => item.lanes.some(({ timeline }) => timeline.planned?.parts.some((part) => part.moved))));
   return legendList([
     legendItem('идёт раскатка, чип — сколько клиентов', 'purple', 'band'),
-    legendItem('на всех клиентах', null, 'band'),
+    legendItem('на всех клиентах', 'faint', 'band'),
     legendItem('план на всех', 'purple', 'dash'),
-  ], 'feature-gantt__legend');
+    moved && legendItem('сдвиг плана', 'orange', 'dash'),
+  ].filter(Boolean), 'feature-gantt__legend');
 }
 
 const presentPlatforms = (features) => OS_ORDER.filter((os) => features.some((feature) => feature.os === os));
@@ -192,7 +200,7 @@ export function renderFeatureRollouts(block, context, { today = isoDate(new Date
     const chart = element('div', 'feature-gantt__chart');
     chart.append(grid(domain, today), axis(domain, today), ...groups.map((group) => versionGroup(group, domain, open.has(group.version), onToggle)));
     const top = element('div', 'feature-gantt__top');
-    top.append(summary, legend());
+    top.append(summary, legend(groups, open));
     const body = element('div', 'feature-gantt');
     body.append(top, hScroll(chart, { className: 'feature-gantt__scroll', label: 'Диаграмма раскаток фич' }));
     block.setContent(body);

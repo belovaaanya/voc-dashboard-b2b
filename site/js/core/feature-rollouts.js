@@ -17,8 +17,20 @@ export const NO_VERSION = null;
 const dateOf = (value) => (isIsoDate(value) ? value : null);
 
 /**
+ * Пунктир плана от конца полоски до плановой даты. Первая прежняя дата (`planned_was`) делит его на две части: до неё —
+ * исходный план, дальше — сдвиг (`moved`). Прежний план уже позади — весь пунктир сдвиг; план перенесли раньше — обычный.
+ */
+function planParts(end, plannedDate, was) {
+  if (!plannedDate || plannedDate <= end) return [];
+  if (!was || was >= plannedDate) return [{ from: end, to: plannedDate, moved: false }];
+  if (was <= end) return [{ from: end, to: plannedDate, moved: true }];
+  return [{ from: end, to: was, moved: false }, { from: was, to: plannedDate, moved: true }];
+}
+
+/**
  * Полоска фичи: `segments` — от вехи до следующей (последняя неполная тянется до `today`, `open`), `done` — дата
- * «на всех», если она есть, `planned` — пунктир от конца полоски до плановой даты «на всех», `reached` — последняя ступень.
+ * «на всех», если она есть, `planned` — пунктир плана «на всех» частями (`planParts`), `plannedWas` — прежние плановые
+ * даты, `reached` — последняя ступень.
  */
 export function featureTimeline(feature, today) {
   const marks = STAGES.map((stage) => ({ stage, date: dateOf(feature[stage.key]) })).filter(({ date }) => date)
@@ -35,13 +47,16 @@ export function featureTimeline(feature, today) {
   });
   const end = done ?? segments.at(-1).to;
   const plannedDate = done || feature.not_planned_all ? null : dateOf(feature.planned_all);
+  const plannedWas = (feature.planned_was ?? []).filter(isIsoDate);
+  const parts = planParts(end, plannedDate, plannedWas[0]);
   return {
     start: marks[0].date,
     end,
     segments,
     done,
-    planned: plannedDate && plannedDate > end ? { from: end, to: plannedDate } : null,
+    planned: parts.length ? { from: end, to: plannedDate, parts } : null,
     plannedDate,
+    plannedWas,
     reached: last.stage,
   };
 }

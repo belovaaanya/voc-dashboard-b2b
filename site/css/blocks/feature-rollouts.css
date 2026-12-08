@@ -5,8 +5,16 @@
   --feature-gantt-scale: calc(var(--space-10) * 28);
   --feature-gantt-bar: calc(var(--space-8) + var(--space-1));
   /* Ступени охвата — доли тона раскатки (D-64): чем больше клиентов, тем плотнее */
-  --feature-gantt-10k: color-mix(in srgb, var(--color-purple) var(--tone-tint), transparent);
-  --feature-gantt-100k: color-mix(in srgb, var(--color-purple) var(--tone-rim), transparent);
+  --feature-gantt-10k: color-mix(in srgb, var(--color-purple) var(--tone-rim), transparent);
+  --feature-gantt-100k: color-mix(in srgb, var(--color-purple) var(--tone-value-edge), transparent);
+  --feature-gantt-open-end: color-mix(in srgb, var(--color-purple) var(--tone-tint), transparent);
+  /* «На всех» — нейтральный градиент вместо цвета: раскатка закончена, внимание ей не нужно */
+  --feature-gantt-done: linear-gradient(90deg,
+    color-mix(in srgb, var(--color-neutral) var(--tone-rim), transparent),
+    color-mix(in srgb, var(--color-neutral) var(--tone-tint), transparent),
+    color-mix(in srgb, var(--color-neutral) var(--tone-rim), transparent));
+  --feature-gantt-moved: var(--color-orange);
+  --feature-gantt-gap: calc(var(--divider-width) * 2);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -168,39 +176,26 @@
   top: 0;
   width: max(var(--space-1), calc((var(--gantt-to) - var(--gantt-from)) * 100%));
   height: var(--space-1);
-  border-radius: var(--radius-pill);
-  background: var(--feature-gantt-100k);
+  border-radius: var(--radius-plan-band-key);
+  background: var(--feature-gantt-10k);
 }
 
-/* Полоска раскатки — пилюля; цвета содержимого задаёт её вид: идёт раскатка или уже на всех */
+/* Полоска раскатки — плоский блок, ступени — отдельные блоки через зазор, как этапы на шкале плана работ */
 .feature-gantt__bar {
   --bar-text: var(--color-text-strong);
-  --bar-quiet: var(--color-text-tertiary);
-  --chip-fill: var(--inverse-surface);
-  --chip-text: var(--inverse-text);
   top: 0;
   width: max(var(--feature-gantt-bar), calc((var(--gantt-to) - var(--gantt-from)) * 100%));
   height: 100%;
   container-type: inline-size;
-  border: var(--hairline) solid var(--color-control-border);
-  border-radius: var(--radius-pill);
-  background: var(--glass-control);
+  border-radius: var(--radius-tag);
   cursor: default;
 }
 
-.feature-gantt__bar--done {
-  --bar-text: var(--inverse-text);
-  --bar-quiet: var(--inverse-text-quiet);
-  --chip-fill: var(--inverse-text);
-  --chip-text: var(--inverse-surface);
-  border-color: var(--inverse-surface);
-  background: var(--inverse-surface);
-}
-
-/* Фича пошла сразу на всех — точка дня этой вехи, подпись справа */
+/* Фича пошла сразу на всех — блок в день этой вехи, подпись справа */
 .feature-gantt__bar--point {
   width: var(--feature-gantt-bar);
   translate: -50% 0;
+  background: var(--feature-gantt-done);
 }
 
 .feature-gantt__fills {
@@ -210,25 +205,39 @@
   border-radius: inherit;
 }
 
+/* Зазор между ступенями — прозрачная граница: под ней фон карточки */
 .feature-gantt__fill {
   position: absolute;
   inset: 0 auto 0 calc(var(--fill-from) * 100%);
   width: calc((var(--fill-to) - var(--fill-from)) * 100%);
+  border-right: var(--feature-gantt-gap) solid transparent;
   background: var(--feature-gantt-10k);
+  background-clip: padding-box;
+}
+
+.feature-gantt__fill:last-child {
+  border-right: 0;
 }
 
 .feature-gantt__fill--100k {
-  background: var(--feature-gantt-100k);
+  background-color: var(--feature-gantt-100k);
 }
 
-/* У раскатанной на всех ступени — засечками */
+/* Идущая ступень тянется до сегодня и гаснет к краю: раскатка не закончена */
+.feature-gantt__fill--open {
+  background: linear-gradient(90deg, var(--feature-gantt-10k), var(--feature-gantt-open-end));
+  background-clip: padding-box;
+}
+
+.feature-gantt__fill--100k.feature-gantt__fill--open {
+  background: linear-gradient(90deg, var(--feature-gantt-100k), var(--feature-gantt-open-end));
+  background-clip: padding-box;
+}
+
+/* Раскатанная на всех — серым градиентом: светлые края, тёмная середина */
 .feature-gantt__bar--done .feature-gantt__fill {
-  border-left: var(--hairline) solid var(--bar-quiet);
-  background: none;
-}
-
-.feature-gantt__bar--done .feature-gantt__fill:first-child {
-  border-left: 0;
+  background: var(--feature-gantt-done);
+  background-clip: padding-box;
 }
 
 .feature-gantt__content {
@@ -237,7 +246,7 @@
   align-items: center;
   gap: var(--space-2);
   height: 100%;
-  padding: 0 var(--space-1) 0 var(--space-4);
+  padding: 0 var(--space-1) 0 var(--space-3);
   color: var(--bar-text);
 }
 
@@ -253,27 +262,21 @@
   flex: none;
   margin-left: auto;
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--chip-fill);
-  color: var(--chip-text);
+  border-radius: var(--radius-tag);
+  background: var(--inverse-surface);
+  color: var(--inverse-text);
   font: var(--type-caption-strong);
   letter-spacing: var(--tracking-caption-strong);
   white-space: nowrap;
 }
 
-/* Короткая полоска: название и чип — справа от неё, цветами страницы */
+/* Короткая полоска: название и чип — справа от неё */
 @container (width < 240px) {
   .feature-gantt__content {
     position: absolute;
     top: 0;
     left: 100%;
     padding-left: var(--space-2);
-    color: var(--color-text-strong);
-  }
-
-  .feature-gantt__reach {
-    background: var(--inverse-surface);
-    color: var(--inverse-text);
   }
 
   .feature-gantt__name {
@@ -281,11 +284,20 @@
   }
 }
 
+/* План «на всех» — пустой блок пунктиром; сдвинутая часть — следом, оранжевым */
 .feature-gantt__planned {
   top: 0;
   width: calc((var(--gantt-to) - var(--gantt-from)) * 100%);
   height: 100%;
   border: var(--divider-width) dashed var(--feature-gantt-100k);
   border-left: 0;
-  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  background: var(--feature-gantt-open-end);
+  border-radius: 0 var(--radius-tag) var(--radius-tag) 0;
+}
+
+.feature-gantt__planned--moved {
+  width: calc((var(--gantt-to) - var(--gantt-from)) * 100% - var(--feature-gantt-gap));
+  margin-left: var(--feature-gantt-gap);
+  border-color: var(--feature-gantt-moved);
+  background: color-mix(in srgb, var(--color-orange) var(--tone-tint), transparent);
 }
