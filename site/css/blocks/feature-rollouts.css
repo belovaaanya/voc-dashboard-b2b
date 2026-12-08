@@ -219,7 +219,7 @@
   margin-left: auto;
 }
 
-/* Лейблы ступеней — полупрозрачные пилюли; «на всех» — зелёная: рамка и градиент от тона к стеклу */
+/* Лейблы ступеней — полупрозрачные пилюли; «на всех» — зелёная: градиент от стекла к тону и кромка, как у карточек сегментов */
 .feature-gantt__reach,
 .feature-gantt__all {
   padding: var(--space-1) var(--space-2);
@@ -235,11 +235,25 @@
 }
 
 .feature-gantt__all {
-  border: var(--divider-width) solid var(--feature-gantt-all);
+  position: relative;
   background: linear-gradient(90deg,
     color-mix(in srgb, var(--feature-gantt-all) var(--tone-wash), transparent),
     color-mix(in srgb, var(--feature-gantt-all) var(--tone-rim), transparent));
   color: var(--feature-gantt-all);
+}
+
+/* Кромка толщиной в рамку карточки, гаснет к началу лейбла: кольцо-маска поверх фона */
+.feature-gantt__all::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: var(--card-border-width);
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--feature-gantt-all) var(--tone-rim), transparent), var(--feature-gantt-all));
+  -webkit-mask: linear-gradient(currentColor 0 0) content-box, linear-gradient(currentColor 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(currentColor 0 0) content-box exclude, linear-gradient(currentColor 0 0);
+  pointer-events: none;
 }
 
 /* План «на всех» — пунктиром после полоски; подпись — в последней части, короткая растёт под неё. Сдвиг — оранжевым */
