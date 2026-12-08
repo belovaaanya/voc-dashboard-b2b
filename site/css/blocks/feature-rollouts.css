@@ -9,7 +9,7 @@
   --feature-gantt-100k: color-mix(in srgb, var(--color-text-strong) calc(var(--tone-tint) * 2), transparent);
   --feature-gantt-open-end: transparent;
   --feature-gantt-plan: color-mix(in srgb, var(--color-text-strong) var(--tone-rim), transparent);
-  --feature-gantt-radius: var(--radius-problem-card);
+  --feature-gantt-radius: var(--radius-pill);
   /* «На всех» — нейтральный градиент вместо цвета: раскатка закончена, внимание ей не нужно */
   --feature-gantt-done: linear-gradient(90deg,
     color-mix(in srgb, var(--color-neutral) calc(var(--tone-tint) * 2), transparent),
