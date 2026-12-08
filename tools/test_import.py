@@ -550,6 +550,123 @@ class ImportTest(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(vs.audience_count(raw), expected)
 
+    def features_workbook(self, header, rows):
+        self.workbook()
+        workbook = load_workbook(self.source)
+        sheet = workbook.create_sheet(vs.FEATURES_SHEET)
+        sheet.append(header)
+        for row in rows:
+            sheet.append(row)
+        workbook.save(self.source)
+        workbook.close()
+        return vs.load(self.source)
+
+    def test_feature_os_and_title_from_name(self):
+        """Платформа — из колонки platform или названия; название без неё собирает iOS и Android в одну фичу."""
+        for name, platform, os, title in (
+            ("Платежи (iOS)", None, "iOS", "Платежи"), ("Платежи Android", None, "Android", "Платежи"),
+            ("Платежи - Android", None, "Android", "Платежи"), ("iOS: Платежи", None, "iOS", "Платежи"),
+            ("Андроид. Выписка", None, "Android", "Выписка"), ("Выписка", "ios", "iOS", "Выписка"),
+            ("Лента iOS и Android", None, None, "Лента iOS и Android"), ("Профиль", None, None, "Профиль"),
+            ("Биосенсор", None, None, "Биосенсор"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual((vs.feature_os(name, platform), vs.feature_title(name)), (os, title))
+
+    def test_feature_version_takes_first_number_as_written(self):
+        for raw, expected in (("12.3", "12.3"), ("12.3.1", "12.3.1"), ("12.30", "12.30"), ("Релиз 12.4", "12.4"),
+                              ("12.5 hotfix", "12.5"), ("12.6 / 12.7", "12.6"), ("-", None), ("", None), (None, None),
+                              ("12", None), ("без версии", None)):
+            with self.subTest(raw=raw):
+                self.assertEqual(vs.feature_version(raw), expected)
+
+    def test_feature_milestone_reads_export_timestamp(self):
+        self.assertEqual(vs.feature_date("2026-08-01 10:15:00.123"), date(2026, 8, 1))
+        self.assertEqual(vs.feature_date("2026-08-01"), date(2026, 8, 1))
+        self.assertIsNone(vs.feature_date("1 августа"))
+
+    def test_feature_not_planned_flag(self):
+        for raw, expected in (("true", True), ("TRUE", True), ("Да", True), ("1", True), ("yes", True), (1, True), (True, True),
+                              (None, False), ("", False), ("false", False), ("нет", False), ("0", False), ("No", False),
+                              (0, False), ("может быть", None), (2, None)):
+            with self.subTest(raw=raw):
+                self.assertEqual(vs.feature_flag(raw), expected)
+
+    def test_features_sheet_is_read_by_name_and_written_to_reference(self):
+        """Колонки без учёта регистра, в любом порядке, лишние не читаются; без вех строка в JSON не попадает."""
+        header = ["ROLLOUT_100K", "feature_name", "etl_updated_at", "version", "rollout_10k", "status", "rollout_active_all",
+                  "planned_active_all", "not_planned_for_all", "team", "platform", "functional_area", "description"]
+        extract = self.features_workbook(header, [
+            [None, "Выписка", "x", "12.3", "2026-08-05 09:00:00.000", "on", None, "2026-09-30", "false", "Т1", "ios", "Счета", "О"],
+            ["2026-08-10 00:00:00.000", "Платёж", None, "Релиз 12.10", "2026-08-01 12:30:00.500", None, None, None, None, None, None, None, None],
+            [None, "Чат", None, "-", "2026-07-20 00:00:00.000", None, None, None, "да", None, None, None, None],
+            [None, "Черновик", None, "12.9", None, None, None, "2026-12-01", None, None, None, None, None],
+            [datetime(2026, 7, 15), "Ранняя", None, "12.3", "2026-07-01 00:00:00.000", None, "2026-08-01 00:00:00.000", None, None, None, None, None, None],
+            [None, "Заплатка", None, "12.3.1", "2026-09-01 00:00:00.000", None, None, None, None, None, None, None, None],
+            [None, "Прошлая", None, "12.9", "2026-06-01 00:00:00.000", None, None, None, None, None, None, None, None],
+        ])
+        self.assertEqual(cd.check_feature_rows(extract), [], "positive control: строки корректны")
+        features = converter.build_reference(extract, set())["features"]
+        self.assertEqual([(item["name"], item["version"]) for item in features],
+                         [("Платёж", "12.10"), ("Прошлая", "12.9"), ("Заплатка", "12.3.1"), ("Ранняя", "12.3"), ("Выписка", "12.3"),
+                          ("Чат", None)])
+        self.assertEqual(features[4], {
+            "name": "Выписка", "title": "Выписка", "os": "iOS", "version": "12.3", "status": "on", "platform": "ios", "team": "Т1", "area": "Счета",
+            "description": "О", "rollout_10k": "2026-08-05", "rollout_100k": None, "rollout_all": None,
+            "planned_all": "2026-09-30", "not_planned_all": False, "planned_was": [],
+        })
+        self.assertEqual((features[3]["rollout_100k"], features[3]["rollout_all"]), ("2026-07-15", "2026-08-01"))
+        self.assertTrue(features[5]["not_planned_all"])
+        converter.reject_unrepresentable(extract)
+
+    def test_plan_history_keeps_earlier_dates_and_skips_the_current_one(self):
+        def plan(name, planned):
+            return vs.FeatureRow(row=2, name=name, version=None, milestones=(None, None, None), planned_all=planned)
+
+        rows = [plan("Выписка", "2026-09-30"), plan("Чат", None)]
+        history = converter.remember_plans({}, rows)
+        self.assertEqual(history, {"Выписка · —": ["2026-09-30"]}, "фича без плана в историю не попадает")
+        history = converter.remember_plans(history, [plan("Выписка", "2026-11-15")])
+        history = converter.remember_plans(history, [plan("Выписка", "2026-09-30")])
+        self.assertEqual(history, {"Выписка · —": ["2026-09-30", "2026-11-15", "2026-09-30"]})
+        rows = [vs.FeatureRow(row=2, name="Выписка", version=None, milestones=("2026-08-05", None, None), planned_all="2026-09-30")]
+        self.assertEqual(converter.build_features(rows, history)[0]["planned_was"], ["2026-11-15"],
+                         "план вернули на прежнюю дату: в прошлых — только другая")
+        platforms = [replace(plan("Выписка", "2026-09-30"), platform="ios"), replace(plan("Выписка", "2026-10-15"), platform="android")]
+        history = converter.remember_plans(converter.remember_plans({}, platforms), platforms)
+        self.assertEqual(history, {"Выписка · iOS": ["2026-09-30"], "Выписка · Android": ["2026-10-15"]},
+                         "одно название на двух платформах: у каждой свой план, повтор сдвига не даёт")
+        self.assertEqual([row["planned_was"] for row in converter.build_features(
+            [replace(row, milestones=("2026-08-05", None, None)) for row in platforms], history)], [[], []])
+
+    def test_features_sheet_is_optional(self):
+        self.assertEqual(converter.build_reference(self.workbook(), set())["features"], [])
+
+    def test_features_missing_and_duplicate_columns_are_named(self):
+        with self.assertRaises(vs.SchemaError) as error:
+            self.features_workbook(["feature_name", "version", "rollout_10k", "rollout_100k"], [["Ф", "12.1", None, None]])
+        self.assertIn("нет обязательных колонок ['rollout_active_all']", str(error.exception))
+        with self.assertRaises(vs.SchemaError) as error:
+            self.features_workbook(vs.FEATURE_COLUMNS + ["Version"], [["Ф", "12.1", None, None, None, "12.2"]])
+        self.assertIn("повтор колонки 'Version'", str(error.exception))
+
+    def test_feature_row_errors_are_row_level_without_values(self):
+        extract = self.features_workbook(vs.FEATURE_COLUMNS + ["planned_active_all", "not_planned_for_all"], [
+            [None, "12.1", "2026-08-01", None, None, None, None],        # веха без названия
+            ["Ф2", "12.1", "первое августа", None, None, None, None],    # веха не читается
+            ["Ф3", "12.1", None, None, None, "к осени", None],           # план не читается
+            ["Ф4", "12.1", None, None, None, None, "может быть"],        # признак не распознан
+            [None, "12.1", None, None, None, None, None],                # без вех и названия — не ошибка
+            ["Ф6", "12.1", "2026-09-01", "2026-08-01", None, None, None],  # порядок вех не проверяется
+        ])
+        problems = cd.check_feature_rows(extract)
+        self.assertEqual(problems, [
+            "rollouts_data:2: feature-missing-name", "rollouts_data:3: feature-invalid-milestone",
+            "rollouts_data:4: feature-invalid-planned", "rollouts_data:5: feature-invalid-not-planned",
+        ])
+        with self.assertRaises(converter.ConversionError):
+            converter.reject_unrepresentable(extract)
+
     def test_optional_calendar_event_columns_are_read_by_name(self):
         self.workbook()
         workbook = load_workbook(self.source)

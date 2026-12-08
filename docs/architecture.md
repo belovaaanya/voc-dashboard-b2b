@@ -183,6 +183,10 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `blocks/rollout.js` | `selectedCut` | что сравнить: продукты, триггеры или проблемы |
 | `blocks/rollout.js` | `shownRows` | сколько строк сравнения раскрыто |
 | `blocks/rollout.js` | `latest` | контекст последней отрисовки для кнопок открытой формы |
+| `blocks/feature-rollouts.js` | `expandedVersions` | раскрытые версии диаграммы раскаток фич |
+| `blocks/feature-rollouts.js` | `featureQuery` | запрос поиска фичи |
+| `blocks/feature-rollouts.js` | `featureRange` | период шкалы с таймлайна; `null` — вся история |
+| `blocks/feature-rollouts.js` | `selectedOs` | платформу диаграммы: iOS или Android; `null` — первая из данных |
 | `blocks/rollout.js` | `preparing` | сообщение о подготовке пинов |
 | `blocks/verbatim-cards.js` | `selectedCut` | разрез «Топ проблем» |
 | `blocks/verbatim-cards.js` | `selectedDynamics` | что показывает «Динамика» (`J-142`, `J-150`) |

@@ -25,7 +25,7 @@ export function installBrowser({ fixture = true, reference = (value) => value, r
   host('analyst-top');
   host('full');
   /* J-151: страницы дайджеста и ролей — свои слоты */
-  ['digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'role-tiles', 'incidents', 'rollout'].forEach((id) => host(id));
+  ['digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'role-tiles', 'incidents', 'rollout', 'features'].forEach((id) => host(id));
   Object.assign(document, {
     getElementById: (id) => hosts[id] ?? null,
     documentElement: new FakeElement('html'),

@@ -103,6 +103,7 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/calc-core.md](docs/calc-core.md) | **перед правкой чисел** — модули расчётов, инварианты, методика вклада |
 | [docs/blocks-digest.md](docs/blocks-digest.md) | страницы меню и VOC-дайджест: месяц, сегменты, ДКО, стабильность, детализация |
 | [docs/blocks-rollout.md](docs/blocks-rollout.md) | страница «Раскатки»: список пинов, сравнение клиентов внутри и вне раскатки |
+| [docs/blocks-feature-rollouts.md](docs/blocks-feature-rollouts.md) | страница «Фичи АБМ»: диаграмма Ганта раскаток фич по версиям |
 | [docs/blocks-role-focus.md](docs/blocks-role-focus.md) | страница «Роли 2»: плитки ролей и блоки главной по выбранной роли |
 | [docs/desktop-app.md](docs/desktop-app.md) | десктопное приложение: загрузка CSV и из Confluence, релизы и обновления, обратная связь, страница скачивания |
 | [docs/slice-gate.md](docs/slice-gate.md) | проверка в конце слайса |
@@ -192,7 +193,7 @@ Identity задана **локально в репозитории** (`Anna Belo
 | Дайджест | страница VOC-дайджеста, ДКО, стабильность, статистика обзвона | blocks-digest |
 | Роли | страницы «VOC ролей» и «Роли 2» | blocks-digest, blocks-role-focus |
 | Подбор инцидентов | пороги правил на всей выгрузке | blocks-incident-rules |
-| Раскатки | страница «Раскатки»: список пинов и сравнение групп | blocks-rollout |
+| Раскатки | страница «Раскатки»: список пинов и сравнение групп; «Фичи АБМ»: раскатки фич по версиям | blocks-rollout, blocks-feature-rollouts |
 | Общее | меню, «Как считается», каркас и прокрутка, токены, приложение, импорт, релизы | ui-shell, ui-library, desktop-app |
 
 ### Ветка, журнал, слияние

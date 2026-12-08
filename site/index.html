@@ -50,6 +50,7 @@
 <link rel="stylesheet" href="css/blocks/trigger-drift.css">
 <link rel="stylesheet" href="css/blocks/rollout.css">
 <link rel="stylesheet" href="css/blocks/role-tiles.css">
+<link rel="stylesheet" href="css/blocks/feature-rollouts.css">
 <!-- modulepreload: node tools/module_preload.mjs --write -->
 <link rel="modulepreload" href="js/blocks/antidrivers.js">
 <link rel="modulepreload" href="js/blocks/call-stats.js">
@@ -59,6 +60,7 @@
 <link rel="modulepreload" href="js/blocks/distribution.js">
 <link rel="modulepreload" href="js/blocks/dynamics.js">
 <link rel="modulepreload" href="js/blocks/emotions.js">
+<link rel="modulepreload" href="js/blocks/feature-rollouts.js">
 <link rel="modulepreload" href="js/blocks/incident-rules.js">
 <link rel="modulepreload" href="js/blocks/insights.js">
 <link rel="modulepreload" href="js/blocks/metric-card.js">
@@ -130,6 +132,7 @@
 <link rel="modulepreload" href="js/core/dimensions.js">
 <link rel="modulepreload" href="js/core/distribution.js">
 <link rel="modulepreload" href="js/core/export.js">
+<link rel="modulepreload" href="js/core/feature-rollouts.js">
 <link rel="modulepreload" href="js/core/features.js">
 <link rel="modulepreload" href="js/core/forecast.js">
 <link rel="modulepreload" href="js/core/format.js">
@@ -250,6 +253,11 @@
     <!-- «Раскатки»: список пинов и сравнение клиентов внутри и вне раскатки -->
     <div class="page-view" id="page-rollout" data-page="rollout" hidden>
       <div class="column" id="rollout"></div>
+    </div>
+
+    <!-- «Фичи АБМ»: раскатки фич по версиям — диаграмма Ганта -->
+    <div class="page-view" id="page-features" data-page="features" hidden>
+      <div class="column" id="features"></div>
     </div>
 
     <!-- J-151: «VOC ролей» — страница в работе -->
