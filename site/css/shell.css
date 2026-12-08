@@ -261,6 +261,11 @@ body::before {
   gap: var(--space-1);
 }
 
+/* Отставание данных — спокойная подпись на тон ярче соседних строк, без цвета тревоги */
+.side-nav__data-note {
+  color: var(--color-text-secondary);
+}
+
 /* Свёрнутое меню: только иконки; подписи остаются для screen reader, название — в подсказке.
    Иконки пунктов не сдвигаются: поле пункта то же, что в развёрнутом (--nav-item-inset) */
 :root[data-nav='collapsed'] .side-nav__brand {

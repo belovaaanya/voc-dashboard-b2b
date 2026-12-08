@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { formatRatings, formatSigned, monthName, plural } from '../site/js/core/format.js';
+import { formatDays, formatRatings, formatSigned, monthName, plural } from '../site/js/core/format.js';
 
 test('FMT-1 counts SHOULD agree with the noun in Russian', () => {
   const forms = ['оценка', 'оценки', 'оценок'];
@@ -27,4 +27,8 @@ test('J-182 monthName: месяц словом из месяца и дня, вн
   assert.equal(monthName('2026-12-31'), 'декабрь');
   assert.equal(monthName('2026-01-01'), 'январь');
   assert.equal(monthName('2026-13'), '—');
+});
+
+test('formatDays согласует слово с числом и не разрывает их переносом', () => {
+  assert.deepEqual([21, 22, 38, 111].map(formatDays), ['21\u00a0день', '22\u00a0дня', '38\u00a0дней', '111\u00a0дней']);
 });
