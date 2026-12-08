@@ -3,8 +3,8 @@
 .feature-gantt {
   /* Шкала не уже `--feature-gantt-scale` — дальше прокрутка */
   --feature-gantt-scale: calc(var(--space-10) * 28);
-  --feature-gantt-bar: calc(var(--space-8) + var(--space-1));
-  /* Полоски — стекло без обводки (D-64), ступень — свой мягкий градиент белого; «на всех» — зелёный чип */
+  --feature-gantt-bar: var(--space-3);
+  /* Полоски — стекло без обводки (D-64), ступень — свой мягкий градиент белого; «на всех» — зелёная веха */
   --feature-gantt-rim: color-mix(in srgb, var(--color-text-strong) var(--tone-rim), transparent);
   --feature-gantt-light: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), transparent);
   --feature-gantt-dim: color-mix(in srgb, var(--color-text-strong) var(--tone-wash), transparent);
@@ -35,9 +35,11 @@
 }
 
 .feature-gantt__chart {
+  /* Слева — полточки: веха в первый день шкалы не обрезается краем прокрутки */
+  --feature-gantt-inset: calc(var(--status-dot-size) / 2);
   position: relative;
   min-width: var(--feature-gantt-scale);
-  padding: 0 var(--space-10) var(--space-4) 0;
+  padding: 0 var(--space-10) var(--space-4) var(--feature-gantt-inset);
 }
 
 /* Отметки шкалы: левый край — `--gantt-from`, ширина — до `--gantt-to` */
@@ -46,7 +48,10 @@
 .feature-gantt__gridline,
 .feature-gantt__today,
 .feature-gantt__bar,
-.feature-gantt__planned {
+.feature-gantt__planned,
+.feature-gantt__milestone,
+.feature-gantt__date,
+.feature-gantt__name {
   position: absolute;
   left: calc(var(--gantt-from) * 100%);
 }
@@ -82,7 +87,7 @@
 
 .feature-gantt__grid {
   position: absolute;
-  inset: var(--space-8) var(--space-10) 0 0;
+  inset: var(--space-8) var(--space-10) 0 var(--feature-gantt-inset);
   pointer-events: none;
 }
 
@@ -156,21 +161,24 @@
   gap: var(--space-2);
 }
 
-/* Дорожка платформы: полоска раскатки и пунктир плана в одну строку */
+/* Дорожка платформы: сверху — даты вех, под ними — полоска, точки вех и пунктир плана в одну строку */
 .feature-gantt__lane {
   position: relative;
-  height: var(--feature-gantt-bar);
+  height: calc(var(--space-4) + var(--space-2) + var(--feature-gantt-bar));
   border-radius: var(--radius-pill);
   cursor: default;
 }
 
-.feature-gantt__bar {
-  top: 0;
-  width: max(var(--feature-gantt-bar), calc((var(--gantt-to) - var(--gantt-from)) * 100%));
-  /* Подпись всегда внутри: короткая полоска растёт под название и лейблы, точные даты — в подсказке */
-  min-width: max-content;
-  height: 100%;
+/* Длина полоски — только даты: подписи её не растягивают */
+.feature-gantt__bar,
+.feature-gantt__planned {
+  bottom: 0;
+  width: calc((var(--gantt-to) - var(--gantt-from)) * 100%);
+  height: var(--feature-gantt-bar);
   border-radius: var(--radius-pill);
+}
+
+.feature-gantt__bar {
   background: var(--card-surface);
 }
 
@@ -181,7 +189,7 @@
   border-radius: inherit;
 }
 
-/* Ступень — градиент от светлого к тусклому: следующая начинается снова светлой, граница видна без линии */
+/* Ступень — градиент от светлого к тусклому: следующая начинается снова светлой */
 .feature-gantt__fill {
   position: absolute;
   inset: 0 auto 0 calc(var(--fill-from) * 100%);
@@ -193,94 +201,92 @@
   background: linear-gradient(90deg, var(--feature-gantt-light), transparent);
 }
 
-.feature-gantt__content {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  height: 100%;
-  padding: 0 var(--space-1) 0 var(--space-3);
-  color: var(--color-text-strong);
+/* Веха — точка на своей дате, форма — ступень: кольцо — 10 тыс., серая — 100 тыс., зелёная — на всех */
+.feature-gantt__milestone {
+  z-index: 1;
+  bottom: calc(var(--feature-gantt-bar) / 2);
+  width: var(--status-dot-size);
+  height: var(--status-dot-size);
+  translate: -50% 50%;
+  border-radius: var(--radius-pill);
 }
 
+.feature-gantt__milestone--10k {
+  background: var(--card-surface-solid);
+  box-shadow: inset 0 0 0 calc(var(--divider-width) * 2) var(--color-text-secondary);
+}
+
+.feature-gantt__milestone--100k {
+  background: var(--color-text-secondary);
+}
+
+.feature-gantt__milestone--all {
+  background: var(--feature-gantt-all);
+  box-shadow: 0 0 0 calc(var(--divider-width) * 3) color-mix(in srgb, var(--feature-gantt-all) var(--tone-rim), transparent);
+}
+
+/* День вехи — над точкой; близкие даты раздвигает `--date-shift` (placeLabels). План — над концом пунктира */
+.feature-gantt__date {
+  top: 0;
+  translate: calc(-50% + var(--date-shift, 0px)) 0;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  white-space: nowrap;
+}
+
+.feature-gantt__date--all {
+  color: var(--color-positive-ink);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
+}
+
+.feature-gantt__date--plan {
+  translate: calc(-100% + var(--date-shift, 0px)) 0;
+  color: var(--color-text-tertiary);
+}
+
+.feature-gantt__date--moved {
+  color: var(--feature-gantt-moved);
+}
+
+/* Название — перед полоской; слева тесно — после конца полоски или плана (`--gantt-after`), тесно и там — над полоской после дат */
 .feature-gantt__name {
+  right: calc((1 - var(--gantt-from)) * 100% + var(--space-3));
+  left: auto;
+  bottom: calc(var(--feature-gantt-bar) / 2);
   max-width: calc(var(--space-10) * 8);
   overflow: hidden;
+  translate: 0 50%;
+  color: var(--color-text-strong);
   font: var(--type-text);
   letter-spacing: var(--tracking-text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.feature-gantt__labels {
-  display: flex;
-  flex: none;
-  gap: var(--space-1);
-  margin-left: auto;
+.feature-gantt__name--after {
+  right: auto;
+  left: calc(var(--gantt-after) * 100% + var(--space-3));
 }
 
-/* Лейблы ступеней — полупрозрачные пилюли; «на всех» — зелёная: градиент от стекла к тону и кромка, как у карточек сегментов */
-.feature-gantt__reach,
-.feature-gantt__all {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-pill);
-  font: var(--type-caption-strong);
-  letter-spacing: var(--tracking-caption-strong);
-  white-space: nowrap;
+.feature-gantt__name--above {
+  top: 0;
+  right: auto;
+  bottom: auto;
+  left: var(--name-left);
+  max-width: min(calc(var(--space-10) * 8), var(--name-room));
+  translate: none;
 }
 
-.feature-gantt__reach {
-  background: var(--feature-gantt-light);
-  color: var(--color-text-secondary);
-}
-
-.feature-gantt__all {
-  position: relative;
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--feature-gantt-all) var(--tone-wash), transparent),
-    color-mix(in srgb, var(--feature-gantt-all) var(--tone-rim), transparent));
-  color: var(--feature-gantt-all);
-}
-
-/* Кромка толщиной в рамку карточки, гаснет к началу лейбла: кольцо-маска поверх фона */
-.feature-gantt__all::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  padding: var(--card-border-width);
-  border-radius: inherit;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--feature-gantt-all) var(--tone-rim), transparent), var(--feature-gantt-all));
-  -webkit-mask: linear-gradient(currentColor 0 0) content-box, linear-gradient(currentColor 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(currentColor 0 0) content-box exclude, linear-gradient(currentColor 0 0);
-  pointer-events: none;
-}
-
-/* План «на всех» — пунктиром после полоски; подпись — в последней части, короткая растёт под неё. Сдвиг — оранжевым */
+/* План «на всех» — пустой пилюлей пунктиром после полоски; сдвиг — оранжевым */
 .feature-gantt__planned {
-  top: var(--space-1);
-  bottom: var(--space-1);
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-3);
-  background: var(--card-surface-solid);
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
-  white-space: nowrap;
-  width: calc((var(--gantt-to) - var(--gantt-from)) * 100%);
   border: var(--divider-width) dashed var(--feature-gantt-rim);
-  border-radius: var(--radius-pill);
-}
-
-.feature-gantt__planned:last-child {
-  min-width: max-content;
 }
 
 .feature-gantt__planned--moved {
   border-color: var(--feature-gantt-moved);
-  color: var(--feature-gantt-moved);
-  background: color-mix(in srgb, var(--feature-gantt-moved) var(--tone-tint), var(--card-surface-solid));
+  background: color-mix(in srgb, var(--feature-gantt-moved) var(--tone-tint), transparent);
 }
 
 .feature-gantt__planned + .feature-gantt__planned--moved {
