@@ -274,6 +274,18 @@ export function elementDamage(group, intervalSize) {
 }
 
 /**
+ * Урон `D-46` элемента за весь показанный период и его доля разрыва VOC периода до 5. `groups` — `frequentElements` по тем же
+ * оценкам. Подъём оценки целиком не аддитивен: доли строк в сумме могут быть больше 100 %. VOC = 5 — разрыва нет, доли нет.
+ */
+export function periodGapShares(groups, ratings) {
+  const gap = ratings.length ? TOP_MARK - voc(ratings) : 0;
+  return new Map(groups.map((group) => {
+    const damage = elementDamage(group, ratings.length);
+    return [group.key, { damage, gapShare: gap > 0 && damage !== null ? Math.max(0, -damage / gap) : null }];
+  }));
+}
+
+/**
  * J-135: влияние — VOC интервала минус VOC того же интервала без оценок с элементом (оценка с несколькими
  * элементами уходит целиком). Без элемента VOC ниже — влияние положительное, выше — отрицательное.
  * Алгебраически m · (VOC элемента − VOC интервала) / (N − m); все оценки интервала с элементом — сравнивать не с чем.

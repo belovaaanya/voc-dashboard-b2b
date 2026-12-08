@@ -17,6 +17,7 @@ import {
   fewRatingsRow,
   frequentElements,
   mergeVersionHeatmaps,
+  periodGapShares,
   quarterPlan,
   offersVersions,
   rankCategories,
@@ -588,12 +589,18 @@ const rowTitle = () => {
   return isVersionCut() ? 'Версия' : 'Элемент';
 };
 
-function heatmapHead(columns, scale, frequency) {
+function heatmapHead(columns, scale, frequency, gapShares) {
   const head = element('thead');
   const headRow = element('tr');
   /* Колонка подписей без заголовка, как в макете; имя колонки — для screen reader */
   const corner = element('th', 'heatmap__row-title');
   corner.append(element('span', 'visually-hidden', rowTitle()));
+  /* Над уроном строк — подпись по их правому краю; screen reader слышит урон в описании кнопки строки */
+  if (gapShares) {
+    const caption = element('span', 'heatmap__gap-share-head', 'Урон');
+    caption.setAttribute('aria-hidden', 'true');
+    corner.append(caption);
+  }
   headRow.append(corner);
   for (const column of columns) headRow.append(element('th', 'heatmap__date', columnLabel(column, scale)));
   if (frequency) {
@@ -660,8 +667,23 @@ function heatmapRow(context, heatmap, row, highlights, { tooltip, view, tagged }
     td.append(heatmapCell(context, heatmap, row, heatmap.columns[index], cell, highlights[index], tooltip, view));
     tr.append(td);
   });
+  if (Number.isFinite(row.period?.gapShare)) gapShareMark(title.querySelector('.heatmap__row-pick'), row.period);
   if (showsFrequency(highlightOf(context))) tr.append(...frequencyCells(row));
   return tr;
+}
+
+/*
+  Главная: цвет карты — «План», урон строки за весь показанный период — тихим числом у правого края подписи,
+  долей разрыва VOC до 5; оба числа — в подсказке и в описании кнопки строки
+*/
+function gapShareMark(button, { damage, gapShare }) {
+  const share = formatShare(roundShare(gapShare * 100));
+  const detail = `${share} разрыва до 5 · урон ${formatImpact(roundImpact(damage))} VOC`;
+  const mark = element('span', 'heatmap__gap-share', share);
+  mark.setAttribute('aria-hidden', 'true');
+  hoverTooltip(mark, ['Урон за период', detail]);
+  button.append(mark);
+  button.setAttribute('aria-description', `Урон за период: ${detail}`);
 }
 
 /*
@@ -733,7 +755,8 @@ function heatmapView(context, shown, rerender, cutTabs, lead) {
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
   const tooltip = chartTooltip({ centered: true });
   const table = element('table', 'heatmap');
-  table.append(heatmapHead(columns, shown.scale, showsFrequency(highlightOf(context))), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
+  const gapShares = shown.heatmap.rows.some((row) => Number.isFinite(row.period?.gapShare));
+  table.append(heatmapHead(columns, shown.scale, showsFrequency(highlightOf(context)), gapShares), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
   const scroll = heatmapScroll(table, tooltip);
   const frame = element('div', 'heatmap-frame');
   const resizer = titleResizer(view, frame);
@@ -911,6 +934,10 @@ export function renderAntidrivers(block, context) {
     const ranked = frequentElements(slice, project, viewContext.label, dimension.key);
     /* J-11: наиболее частотные элементы текущего периода, сначала десять. */
     const heatmap = buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key));
+    if (!context.analyst) {
+      const shares = periodGapShares(ranked, slice);
+      for (const row of heatmap.rows) row.period = shares.get(row.key);
+    }
     return { ranked, heatmap };
   };
   const categoryPart = () => {

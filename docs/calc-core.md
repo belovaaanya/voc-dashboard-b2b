@@ -21,7 +21,7 @@ DOM, загрузку данных и форматирование строк я
 | [`site/js/core/plan.js`](../site/js/core/plan.js) | плановый коридор: какая запись описывает срез и как читается бейдж | `D-04`, `D-22`, `D-42` |
 | [`site/js/core/timeseries.js`](../site/js/core/timeseries.js) | интервалы day/week/month/quarter и VOC временного ряда | `D-07`, `D-23` |
 | [`site/js/core/chart-geometry.js`](../site/js/core/chart-geometry.js) | чистая геометрия SVG: шкала, точки, линии и разрывы | `V-05`, `V-06`, `V-12` |
-| [`site/js/core/antidrivers.js`](../site/js/core/antidrivers.js) | частотность элементов текущего периода, данные и подсветка heatmap, жалобы, доля и damage `ДКО` | `D-27`, `D-45`, `D-46`, `V-18`, `R-48`, `J-110`, `J-11` |
+| [`site/js/core/antidrivers.js`](../site/js/core/antidrivers.js) | частотность элементов текущего периода, данные и подсветка heatmap, урон строки за период долей разрыва до 5 (`periodGapShares`), жалобы, доля и damage `ДКО` | `D-27`, `D-45`, `D-46`, `V-18`, `R-48`, `J-110`, `J-11` |
 | [`site/js/core/insights.js`](../site/js/core/insights.js) | тон и серьёзность аномалий; порядок и ответ агента для «Главного вывода» | `D-16`, `D-49`, `D-51` |
 | [`site/js/core/anomalies.js`](../site/js/core/anomalies.js) | дневные аномалии VOC и частотности против коридора предыдущих дней, окно выбранной даты | `D-16`, `D-47`, `D-49`, `D-50` |
 | [`site/js/core/critical-drop.js`](../site/js/core/critical-drop.js) | «Критическое снижение» календаря: день против оценок окна с учётом объёма | `D-62` |
