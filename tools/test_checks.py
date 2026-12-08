@@ -14,7 +14,7 @@ BASE = {"node --test", "tools/test_checks.py"}
 DATA = {"tools/test_import.py", "tools/test_pipeline.py", "tools/test_csv_import.py",
         "tools/check_data.py --sample", "tools/xlsx_to_json.py"}
 APP = {"app/test_app_services.py", "tools/test_local_import.py", "tools/test_local_start.py",
-       "tools/test_llm_gateway.py", "tools/test_csv_import.py"}
+       "tools/test_llm_gateway.py", "tools/test_conclusion_eval.py", "tools/test_csv_import.py"}
 EVERYTHING = {c.name for c in checks.CHECKS}
 
 
