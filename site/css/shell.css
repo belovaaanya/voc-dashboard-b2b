@@ -550,21 +550,6 @@ b {
   white-space: nowrap;
 }
 
-/*
-  Карточка с колонкой справа в теле («Топ проблем» с лентой): контролы шапки кончаются у линии колонки, как у
-  «Динамики VOC» у календаря событий. Отступ `--head-end` задаёт блок; шапка шириной с тело, поэтому при теле уже 960
-  (колонка уходит под основную часть) отступа нет
-*/
-.card--column-head > .card__head {
-  container: column-head / inline-size;
-}
-
-@container column-head (min-width: 961px) {
-  .card--column-head > .card__head > .card__tools {
-    margin-inline-end: var(--head-end, 0px);
-  }
-}
-
 /* Карточка с портретом в слоте метки (плитка роли, слайд пользователя): портрет на две строки слева, справа — заголовок и подпись */
 .card--avatar-head > .card__head {
   display: grid;

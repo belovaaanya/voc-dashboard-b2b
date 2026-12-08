@@ -5,6 +5,7 @@
   container: verbatim-problems / inline-size;
 }
 
+/* Раскладка «таблица и лента справа» — у блока «Эмоции»; у «Топ проблем» лента — в карточке над таблицей */
 .verbatim-problems {
   --feed-width: calc(var(--rail-width) - 2 * var(--card-padding));
   --feed-gap: calc(var(--gap-section) + 2 * var(--card-padding));
@@ -22,13 +23,6 @@
   align-items: stretch;
 }
 
-/* J-136: лента скрыта — таблица забирает её место */
-.verbatim-problems--no-feed {
-  grid-template-columns: minmax(0, 1fr);
-  /* Свёрнутая лента — полоса с кнопкой «Отзывы» у правого края (J-148): линия — левее круга, не через него */
-  background-position: calc(100% - var(--side-toggle-reserve) + var(--space-4)) 0;
-}
-
 
 .verbatim-problems__feed[hidden],
 .verbatim-detail__paging[hidden] {
@@ -42,30 +36,12 @@
     background-image: none;
   }
 
-  /* Лента под таблицей: кнопка — строкой над ней, подпись свёрнутой ленты — слева от круга */
-  /* Не static: кнопка остаётся опорой своей зоны нажатия `::before` */
-  .verbatim-problems > .side-toggle {
-    position: relative;
-    order: 1;
-    width: auto;
-    flex-direction: row-reverse;
-    justify-self: end;
-  }
-
-  .verbatim-problems > .side-toggle .side-toggle__label {
-    writing-mode: horizontal-tb;
-  }
-
   .verbatim-problems__feed {
     order: 2;
   }
 
   .verbatim-problems__feed > .verbatim-feed {
     inset-block-start: 0;
-  }
-
-  .side-toggle-host--collapsed.verbatim-problems:has(> .side-toggle) {
-    padding-inline-end: 0;
   }
 
   .verbatim-problems__feed {
@@ -163,7 +139,7 @@
 }
 
 /* Цитаты — две колонки; между рядами линия, как между отзывами ленты. Текст крупнее и прямой: его читают, а не сканируют */
-.problem-spotlight__list {
+.problem-spotlight .problem-spotlight__list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: var(--space-8);
@@ -203,7 +179,7 @@
     gap: var(--space-5);
   }
 
-  .problem-spotlight__list {
+  .problem-spotlight .problem-spotlight__list {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -216,8 +192,8 @@
 /* Вид «График»: шаги строки — одной линией в колонке «Динамика», без подписей над точками */
 .problem-table .problem-table__trend {
   --sparkline-label-room: 0;
-  width: calc(var(--space-10) * 4);
-  min-width: calc(var(--space-10) * 4);
+  width: calc(var(--space-10) * 5);
+  min-width: calc(var(--space-10) * 5);
   padding-inline: var(--space-3);
   border-inline-start: var(--hairline) solid var(--color-card-border);
 }
@@ -304,11 +280,6 @@
   letter-spacing: var(--tracking-caption);
 }
 
-.verbatim-feed--skeleton {
-  visibility: hidden;
-  /* Как у загруженной ленты: её верхняя строка — под кнопку ленты */
-  margin-block-start: calc(var(--control-height) + var(--space-3));
-}
 
 
 

@@ -461,7 +461,7 @@ test('карточка выбранной проблемы — над табли
   assert.ok(at('problem-toolbar') < at('problem-spotlight'), 'под строкой поиска и переключателей');
   const spotlight = block.element.querySelector('.problem-spotlight');
   assert.equal(spotlight.getAttribute('aria-label'), 'Выбранная проблема: Проблема 1');
-  assert.deepEqual(spotlight.querySelectorAll('.problem-spotlight__term').map(readableText), ['Жалоб', 'Доля', 'Урон'], 'жалобы, доля и у аналитика — урон');
+  assert.deepEqual(spotlight.querySelectorAll('.problem-spotlight__term').map(readableText), ['Жалоб', 'Доля', 'Урон бета'], 'жалобы, доля и у аналитика — урон с меткой «бета», как у колонки');
   const trend = spotlight.querySelector('.problem-spotlight__trend');
   assert.equal(readableText(trend.querySelector('.problem-spotlight__caption')), 'Частотность по неделям');
   assert.ok(trend.querySelectorAll('.sparkline-labels__value').length > 0, 'точные значения — подписями над точками, без наведения');

@@ -177,7 +177,7 @@ test('экспертиза — кнопка раскрытия строки: к�
 
 test('E-11 скелет скрыт и не откликается на наведение; доля — число цвета текста со стрелкой тона', () => {
   assert.match(CSS, /\.problem-table--skeleton\s*\{[^}]*visibility:\s*hidden/);
-  assert.match(CSS, /\.verbatim-feed--skeleton\s*\{[^}]*visibility:\s*hidden/);
+  assert.match(CSS, /\.problem-spotlight--skeleton\s*\{[^}]*visibility:\s*hidden/);
   const cards = read('site/js/blocks/verbatim-cards.js');
   assert.match(cards, /element\('table', 'problem-table problem-table--skeleton'\)/);
   assert.match(cards, /delta\(\{[^}]*plain: true[^}]*\}\)/);

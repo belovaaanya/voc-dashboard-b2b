@@ -42,7 +42,7 @@ test('раскладка: таблица во всю ширину, над ней
   const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
   const rule = (selector) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.>]/g, (char) => `\\${char}`)} \\{([^}]*)\\}`))?.[1] ?? '';
   assert.match(rule('.problem-spotlight'), /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 2fr\)/, 'сводка слева, цитаты справа');
-  assert.match(rule('.problem-spotlight__list'), /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/, 'цитаты — в две колонки');
+  assert.match(rule('.problem-spotlight .problem-spotlight__list'), /grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/, 'цитаты — в две колонки');
   assert.doesNotMatch(css, /problem-groups/, 'J-139: списка групп слева нет');
   assert.doesNotMatch(css, /\.card--verbatim:has\(\.verbatim-problems/, 'шапка не держит место под ленту справа');
   assert.match(css, /\.card--verbatim \.card__body \{\s*container: verbatim-problems \/ inline-size;/, 'контейнер — тело карточки');

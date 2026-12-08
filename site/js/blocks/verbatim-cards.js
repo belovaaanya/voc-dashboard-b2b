@@ -829,7 +829,7 @@ function tableHead(context, columns) {
   if (chart) {
     const first = columns.buckets[0];
     const last = columns.buckets.at(-1);
-    const range = first === last ? headCaption(first) : `${headCaption(first)} – ${headCaption(last)}`;
+    const range = selectedScale === 'month' && first !== last ? `${headCaption(first)} – ${headCaption(last)}` : shortBucket({ from: first.from, to: last.to });
     const cell = th(range, `${DYNAMICS[columns.metric].of} по шагам: точное значение — в подсказке точки`);
     cell.classList.add('problem-table__trend');
     row.append(cell);
@@ -894,7 +894,15 @@ function spotlightFigures(item, columns, base) {
     const wrap = element('div', 'problem-spotlight__figure');
     const definition = element('dd', 'problem-spotlight__value');
     definition.append(...value);
-    wrap.append(element('dt', 'problem-spotlight__term', term), definition);
+    const name = element('dt', 'problem-spotlight__term', term);
+    /* Урон по проблематикам — с той же меткой «бета», что у колонки и таба */
+    const beta = term === 'Урон' ? damageBeta() : null;
+    if (beta) {
+      const mark = tag(beta.text, beta.tone);
+      mark.title = beta.title;
+      name.append(' ', mark);
+    }
+    wrap.append(name, definition);
     figures.append(wrap);
   };
   const absent = item.previousCount === 0;
