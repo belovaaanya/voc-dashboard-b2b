@@ -57,9 +57,17 @@ function laneLines({ feature, timeline }) {
   return lines;
 }
 
-/* Белый чип «на всех»: за сколько дней от первой вехи */
-function doneText(timeline) {
-  return timeline.segments.length ? `на всех · ${formatCount(daysBetween(timeline.start, timeline.done))} дн` : 'сразу на всех';
+/* Год виден на шкале: в лейблах — день и месяц */
+const dayMonth = (iso) => formatDate(iso).slice(0, 5);
+
+/* Лейбл ступени — с какого дня она: «10 тыс. · 12.03» */
+const stageText = (segment) => `${segment.stage.label} · ${dayMonth(segment.from)}`;
+const doneText = (timeline) => `${timeline.segments.length ? 'на всех' : 'сразу на всех'} · ${dayMonth(timeline.done)}`;
+
+/* Подпись плана — на последней части пунктира: сдвинутый план называет и прежнюю дату */
+function planText(timeline) {
+  const last = timeline.planned.parts.at(-1);
+  return last.moved ? `перенесли с ${dayMonth(timeline.plannedWas[0])} на ${dayMonth(last.to)}` : `план ${dayMonth(last.to)}`;
 }
 
 /* Ступени внутри полоски — доли от её начала: каждая начинает свой градиент, граница ступени видна без зазора */
@@ -76,7 +84,7 @@ function fills(timeline) {
   return layer;
 }
 
-/* Полоска раскатки: внутри название и лейблы пройденных ступеней, «на всех» — белым; план — пунктиром следом */
+/* Полоска раскатки: внутри название и лейблы ступеней с датами, «на всех» — зелёным; план — подписанным пунктиром следом */
 function lane({ feature, timeline }, domain, named) {
   const track = element('div', `feature-gantt__lane feature-gantt__lane--${timeline.done ? 'done' : 'open'}`);
   const bar = placeAt(element('div', 'feature-gantt__bar'), domain, timeline.start, timeline.end);
@@ -85,15 +93,16 @@ function lane({ feature, timeline }, domain, named) {
   const content = element('span', 'feature-gantt__content');
   if (named) content.append(element('span', 'feature-gantt__name', feature.title ?? feature.name));
   const labels = element('span', 'feature-gantt__labels');
-  labels.append(...timeline.segments.map((segment) => element('span', 'feature-gantt__reach', segment.stage.label)));
+  labels.append(...timeline.segments.map((segment) => element('span', 'feature-gantt__reach', stageText(segment))));
   if (timeline.done) labels.append(element('span', 'feature-gantt__all', doneText(timeline)));
   content.append(labels);
   bar.append(content);
   track.append(bar);
-  for (const part of timeline.planned?.parts ?? []) {
-    track.append(placeAt(element('span', part.moved ? 'feature-gantt__planned feature-gantt__planned--moved' : 'feature-gantt__planned'),
-      domain, part.from, part.to));
-  }
+  const parts = timeline.planned?.parts ?? [];
+  parts.forEach((part, index) => {
+    track.append(placeAt(element('span', part.moved ? 'feature-gantt__planned feature-gantt__planned--moved' : 'feature-gantt__planned',
+      index === parts.length - 1 ? planText(timeline) : null), domain, part.from, part.to));
+  });
   track.tabIndex = 0;
   hoverTooltip(track, laneLines({ feature, timeline }));
   return track;
@@ -157,8 +166,8 @@ function grid(domain, today) {
 function legend(groups, open) {
   const moved = groups.some((group) => open.has(group.version) && group.items.some((item) => item.lanes.some(({ timeline }) => timeline.planned?.parts.some((part) => part.moved))));
   return legendList([
-    legendItem('идёт раскатка, лейбл — сколько клиентов', 'faint', 'band'),
-    legendItem('на всех клиентах', 'quiet', 'band'),
+    legendItem('идёт раскатка, лейбл — сколько клиентов и с какого дня', 'faint', 'band'),
+    legendItem('на всех клиентах', 'positive', 'band'),
     legendItem('план на всех', 'quiet', 'dash'),
     moved && legendItem('сдвиг плана', 'orange', 'dash'),
   ].filter(Boolean), 'feature-gantt__legend');
