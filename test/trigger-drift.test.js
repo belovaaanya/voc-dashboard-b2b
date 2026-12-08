@@ -9,7 +9,7 @@ globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
 globalThis.requestAnimationFrame ??= () => 1;
 const { EMPTY, createBlock } = await import('../site/js/shell/block.js');
 const { renderTriggerDrift } = await import('../site/js/blocks/trigger-drift.js');
-const { DOWN, DRIFT_HISTORY_WEEKS, DRIFT_WEEKS, FEW, FLAT, GROUPS, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, UP, driftExtent, driftGroups, triggerDrift } = await import('../site/js/core/trigger-drift.js');
+const { COMMON_MEDIAN, COMMON_NONE, DOWN, DRIFT_HISTORY_WEEKS, DRIFT_WEEKS, FEW, FLAT, GROUPS, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, UP, driftExtent, driftGroups, triggerDrift } = await import('../site/js/core/trigger-drift.js');
 const { shiftDay } = await import('../site/js/core/dates.js');
 
 const FIRST_MONDAY = '2026-01-05';
@@ -144,11 +144,12 @@ test('ядро: «мало оценок» — по каждому квартал
 });
 
 test('ядро: «мало оценок» в медиану и шкалу не входят', () => {
-  /* У редкого изменение +4: в медиане трёх оно сдвинуло бы общий сдвиг к нулю */
-  const rare = (trigger, index) => (trigger === 'Редкий' ? (index >= DROP_FROM ? [5, 5] : [1, 1]) : trigger === 'Платёж' && index >= DROP_FROM ? POOR : STEADY);
-  const drift = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Редкий'], rare), { to: TO });
+  /* У редкого изменение +4: в медиане четырёх оно сдвинуло бы общий сдвиг к нулю */
+  const rare = (trigger, index) => (trigger === 'Редкий' ? (index >= DROP_FROM ? [5, 5] : [1, 1]) : trigger !== 'Вход' && index >= DROP_FROM ? POOR : STEADY);
+  const drift = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Выписка', 'Редкий'], rare), { to: TO });
   const change = (code) => drift.items.find((item) => item.code === code).change;
-  assert.ok(Math.abs(drift.common - (change('Вход') + change('Платёж')) / 2) < 1e-9);
+  assert.ok(Math.abs(drift.common - change('Платёж')) < 1e-9, 'медиана трёх — у падающих');
+  assert.equal(drift.commonBasis, COMMON_MEDIAN);
   assert.ok(driftExtent(drift).x < 1, 'выброс редкого триггера не растягивает шкалу');
 });
 
@@ -295,4 +296,214 @@ test('блок: след — точки по неделям только у сд
   assert.ok(trail.every((dot) => dot.classList.contains('tone--negative')), 'у ровных следа нет');
   const radii = trail.map((dot) => Number(dot.getAttribute('r')));
   assert.ok(radii.every((r, index) => index === 0 || r >= radii[index - 1]) && radii[0] < radii.at(-1), `к прошлому мельче: ${radii}`);
+});
+
+/* Разрезы: элементы оценки — из той же оценки, что и триггер; history() пишет имя в operations, тут его переносим */
+const withField = (rows, place) => rows.map((row) => ({ ...row, ...place(row.operations[0]) }));
+const { PRODUCT_CUT, ROLE_CUT, TRIGGER_CUT, VERSION_DRIFT_CUT, driftCuts } = await import('../site/js/core/trigger-drift.js');
+
+test('разрезы: порядок как у антидрайверов, версии — только у АБМ с номерами версий', () => {
+  const versioned = [rating({ channel: 'АБМ', app_version: '12.1', device_os: 'ios' })];
+  assert.deepEqual(driftCuts(versioned, 'АБМ'), [TRIGGER_CUT, PRODUCT_CUT, ROLE_CUT, VERSION_DRIFT_CUT]);
+  assert.deepEqual(driftCuts(versioned.map((row) => ({ ...row, channel: 'НИБ' })), 'НИБ'), [TRIGGER_CUT, PRODUCT_CUT, ROLE_CUT]);
+  assert.deepEqual(driftCuts([rating({ channel: 'АБМ' })], 'АБМ'), [TRIGGER_CUT, PRODUCT_CUT, ROLE_CUT], 'сборка без версий');
+});
+
+test('разрез «Продукты»: продукт — по справочнику операций канала, оценка входит в продукт один раз', () => {
+  /* Два триггера одного продукта сливаются: «Сбой» тянет вниз весь «Платежи» */
+  const reference = { operations: { АБМ: { Вход: { product: 'Доступ' }, Сбой: { product: 'Платежи' }, Платёж: { product: 'Платежи' }, Выписка: { product: 'Счета' }, Кредит: { product: 'Кредиты' } } } };
+  const rows = history(WEEKS, ['Вход', 'Платёж', 'Выписка', 'Кредит', 'Сбой'], dropping);
+  const drift = triggerDrift(rows, { to: TO, cut: PRODUCT_CUT, reference, channel: 'АБМ' });
+  assert.equal(drift.status, 'ready');
+  assert.equal(drift.cut, PRODUCT_CUT);
+  assert.deepEqual(drift.items.map(({ code }) => code).sort(), ['Доступ', 'Кредиты', 'Платежи', 'Счета']);
+  const payments = drift.items.find(({ code }) => code === 'Платежи');
+  assert.equal(payments.count, 2 * 40 * DRIFT_WEEKS);
+  assert.equal(payments.verdict, DOWN);
+  assert.equal(payments.against, null, 'база продукта — свой прошлый квартал');
+  const doubled = rows.map((row) => (row.operations[0] === 'Сбой' ? { ...row, operations: ['Сбой', 'Платёж'] } : row));
+  assert.equal(triggerDrift(doubled, { to: TO, cut: PRODUCT_CUT, reference, channel: 'АБМ' }).items.find(({ code }) => code === 'Платежи').count, payments.count, 'два триггера одного продукта — одна оценка');
+  assert.notEqual(triggerDrift(rows, { to: TO }), drift, 'кэш разделяет разрезы одного массива');
+});
+
+test('разрез «Роли»: правила «VOC ролей» канала — Фин.эксперт АБМ без роли в СБ и КИБ, Альфа-Босс АБМ вне выгрузки', () => {
+  const place = {
+    Вход: { role: 'Предприниматель' },
+    Платёж: { role: 'Бухгалтер' },
+    Выписка: { role: null, segment: 'КИБ' },
+    Сбой: { role: 'Альфа-Босс' },
+    Кредит: { role: null, segment: 'ММБ' },
+  };
+  const rows = withField(history(WEEKS, Object.keys(place), (trigger, index) => (trigger === 'Платёж' && index >= DROP_FROM ? POOR : STEADY)), (trigger) => place[trigger]);
+  const abm = triggerDrift(rows, { to: TO, cut: ROLE_CUT, channel: 'АБМ' });
+  assert.deepEqual(abm.items.map(({ code }) => code).sort(), ['Бухгалтер', 'Предприниматель', 'Фин.эксперт']);
+  assert.equal(abm.items.find(({ code }) => code === 'Бухгалтер').verdict, DOWN);
+  const fin = abm.items.find(({ code }) => code === 'Фин.эксперт');
+  assert.equal(fin.count, 40 * DRIFT_WEEKS, 'без роли вне СБ и КИБ — не Фин.эксперт');
+  /* В НИБ Альфа-Босс — оценки со своей ролью */
+  const nib = triggerDrift(rows.map((row) => ({ ...row, channel: 'НИБ' })), { to: TO, cut: ROLE_CUT, channel: 'НИБ' });
+  assert.ok(nib.items.some(({ code }) => code === 'Альфа-Босс'));
+});
+
+test('разрез «Версии»: база — ближайшая младшая версия той же ОС за оба квартала, а не свой прошлый квартал', () => {
+  /* Android 12.1 жил весь полугод, 12.2 вышел в этом квартале и хуже; iOS 12.2 — другая ОС, базой Android не служит */
+  const place = {
+    A121: { app_version: '12.1', device_os: 'and' },
+    A122: { app_version: '12.2', device_os: 'and' },
+    A120: { app_version: '12.0.9', device_os: 'android' },
+    I121: { app_version: '12.1', device_os: 'ios' },
+    I122: { app_version: '12.2', device_os: 'ios' },
+    Bare: { app_version: '', device_os: 'ios' },
+  };
+  const fresh = DROP_FROM + 1;
+  const marks = (trigger, index) => {
+    if (trigger === 'A122') return index >= fresh ? POOR : [];
+    if (trigger === 'I122') return index >= fresh ? STEADY : [];
+    return STEADY;
+  };
+  const rows = withField(history(WEEKS, Object.keys(place), marks), (trigger) => place[trigger]);
+  const drift = triggerDrift(rows, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'АБМ' });
+  assert.equal(drift.status, 'ready');
+  assert.deepEqual(drift.items.map(({ code }) => code).sort(), ['Android 12.0.9', 'Android 12.1', 'Android 12.2', 'iOS 12.1', 'iOS 12.2'], 'без номера — не версия портрета');
+  const item = (code) => drift.items.find((entry) => entry.code === code);
+  assert.equal(item('Android 12.2').against, 'Android 12.1');
+  assert.ok(Math.abs(item('Android 12.2').change - (3.75 - 4.5)) < 1e-9, 'к младшей версии, а не к пустому прошлому кварталу');
+  assert.equal(item('Android 12.2').verdict, DOWN);
+  assert.equal(item('iOS 12.2').against, 'iOS 12.1');
+  assert.equal(item('Android 12.1').against, 'Android 12.0.9', '12.0.9 младше 12.1 покомпонентно');
+  assert.equal(item('Android 12.0.9').verdict, FEW, 'самой младшей не с чем сравнить');
+  assert.equal(item('Android 12.0.9').against, null);
+  assert.equal(triggerDrift(rows, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'НИБ' }).status, 'few', 'у другого канала версий нет');
+});
+
+test('разрез «Версии»: младшая версия с малым числом оценок пропускается — база следующая', () => {
+  const place = { Old: { app_version: '11.0', device_os: 'and' }, Beta: { app_version: '11.5', device_os: 'and' }, New: { app_version: '12.0', device_os: 'and' }, Other: { app_version: '1.0', device_os: 'ios' } };
+  const rows = withField(history(WEEKS, Object.keys(place), (trigger) => (trigger === 'Beta' ? [5] : STEADY)), (trigger) => place[trigger]);
+  const drift = triggerDrift(rows, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'АБМ' });
+  assert.equal(drift.items.find(({ code }) => code === 'Android 12.0').against, 'Android 11.0');
+});
+
+/* Разрез — память страницы: тест возвращает «Триггеры», чтобы не менять соседей */
+/* Доступное имя таба с полной подписью — «Версии — Версии приложения»: сравниваем видимую часть */
+const tabName = (tab) => readableText(tab).split(' — ')[0];
+const tabOf = (card, text) => card.querySelectorAll('[role="tab"]').find((tab) => tabName(tab) === text);
+const titleOf = (card) => readableText(card.querySelector('.card__title'));
+function withCut(rows, options, cutTab, check) {
+  const block = createBlock({ id: 'trigger-drift', title: 'Сдвиг триггеров за квартал' });
+  const context = { ...blockContext(rows, options), ...options?.extra };
+  renderTriggerDrift(block, context);
+  try {
+    tabOf(block.element, cutTab).click();
+    check(block.element);
+  } finally {
+    tabOf(block.element, 'Триггеры')?.click();
+  }
+}
+const PRODUCTS = { operations: { АБМ: { Вход: { product: 'Доступ' }, Платёж: { product: 'Платежи' }, Выписка: { product: 'Счета' }, Сбой: { product: 'Карты' } } } };
+
+test('блок: разрезы в порядке антидрайверов; версии — только у АБМ с версиями', () => {
+  const card = rendered(READY);
+  assert.deepEqual(card.querySelectorAll('[role="tab"]').map(tabName), ['Триггеры', 'Продукты', 'Роли']);
+  assert.match(titleOf(card), /Сдвиг триггеров за квартал/);
+  const versioned = READY.map((row) => ({ ...row, app_version: '12.1', device_os: 'ios' }));
+  const block = createBlock({ id: 'trigger-drift', title: 'Сдвиг триггеров за квартал' });
+  renderTriggerDrift(block, { ...blockContext(versioned), state: { filters: FILTERS, channel: 'АБМ' } });
+  assert.deepEqual(block.element.querySelectorAll('[role="tab"]').map(tabName), ['Триггеры', 'Продукты', 'Роли', 'Версии']);
+});
+
+test('блок: «Продукты» — заголовок, пояснение, группы, чип и сноска говорят о продуктах', () => {
+  withCut(READY, { extra: { reference: PRODUCTS, state: { filters: FILTERS, channel: 'АБМ' } } }, 'Продукты', (card) => {
+    const text = readableText(card);
+    assert.match(titleOf(card), /Сдвиг продуктов за квартал/);
+    assert.match(text, /Где каждый продукт.*с самим продуктом/s);
+    assert.match(text, /Ниже канала и ухудшается.*Карты\*/s, 'подпись продукта — через label');
+    assert.match(text, /Общий сдвиг продуктов канала/);
+    assert.doesNotMatch(readableText(card.querySelector('.trigger-drift__main')).replace(readableText(card.querySelector('.trigger-drift__toolbar')), ''), /триггер/i, 'кроме таба');
+    assert.doesNotMatch(readableText(card.querySelector('.trigger-drift__column')), /триггер/i);
+    card.querySelectorAll('.trigger-drift__row').find((row) => row.dataset.code === 'Карты').click();
+    assert.match(readableText(card.querySelector('.focus-chip')), /Продукт.*Карты\*/s);
+  });
+});
+
+test('блок: «Роли» без ролей в срезе — свой текст, переключатель остаётся', () => {
+  withCut(READY, {}, 'Роли', (card) => {
+    assert.match(readableText(card), /Мало оценок\sу\sролей.*у\sроли\sот\s390\sоценок/s);
+    assert.ok(tabOf(card, 'Триггеры'), 'можно вернуться к другому разрезу');
+  });
+});
+
+test('блок: «Версии» — группы и легенда про прошлую версию, сноска называет базу', () => {
+  const place = { Вход: ['12.1', 'and'], Платёж: ['12.2', 'and'], Выписка: ['3.0', 'ios'], Сбой: ['3.1', 'ios'] };
+  const rows = READY.map((row) => ({ ...row, app_version: place[row.operations[0]][0], device_os: place[row.operations[0]][1] }));
+  withCut(rows, { extra: { state: { filters: FILTERS, channel: 'АБМ' } } }, 'Версии', (card) => {
+    const text = readableText(card);
+    assert.match(titleOf(card), /Сдвиг версий за квартал/);
+    assert.match(text, /Ниже канала и хуже прошлой версии.*iOS 3\.1/s);
+    assert.match(text, /Хуже прошлой версии.*Лучше прошлой версии/s);
+    assert.match(text, /прошлая версия — ближайшая младшая версия той же ОС/);
+    assert.match(text, /Серым кругом без заливки — 2\sверсии: меньше 390\sоценок за квартал или нет прошлой версии/);
+    const bare = card.querySelectorAll('.trigger-drift__row').find((row) => row.dataset.code === 'Android 12.1');
+    assert.match(readableText(bare), /К прошлой версии/, 'у версии без базы — та же подпись разреза');
+  });
+});
+
+test('ядро: меньше трёх элементов со сравнением — общий сдвиг не вычитается: ровная роль не «растёт»', () => {
+  /* Две роли — почти весь канал: и медиана двух, и сдвиг канала сделали бы ровную роль «растущей» */
+  const place = { Вход: { role: 'Предприниматель' }, Сбой: { role: 'Бухгалтер' } };
+  const rows = withField(history(WEEKS, ['Вход', 'Сбой'], dropping), (trigger) => place[trigger]);
+  const drift = triggerDrift(rows, { to: TO, cut: ROLE_CUT, channel: 'АБМ' });
+  assert.deepEqual([drift.commonBasis, drift.common], [COMMON_NONE, 0]);
+  const item = (code) => drift.items.find((entry) => entry.code === code);
+  assert.equal(item('Бухгалтер').verdict, DOWN);
+  assert.equal(item('Предприниматель').verdict, FLAT);
+  /* Версий две: базы-квартала у них нет — ничего не вычитается */
+  const versions = withField(history(WEEKS, ['Вход', 'Сбой'], () => STEADY), (trigger) => ({ app_version: trigger === 'Вход' ? '1.0' : '1.1', device_os: 'ios' }));
+  const pair = triggerDrift(versions, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'АБМ' });
+  assert.deepEqual([pair.commonBasis, pair.common], [COMMON_NONE, 0]);
+});
+
+test('блок: сноска называет базу общего сдвига при меньше трёх элементах', () => {
+  const place = { Вход: { role: 'Предприниматель' }, Сбой: { role: 'Бухгалтер' } };
+  const rows = withField(history(WEEKS, ['Вход', 'Сбой'], dropping), (trigger) => place[trigger]);
+  withCut(rows, {}, 'Роли', (card) => {
+    assert.match(readableText(card.querySelector('.trigger-drift__note')), /Ролей со сравнением меньше трёх — общий сдвиг не вычитается/);
+    assert.doesNotMatch(readableText(card.querySelector('.trigger-drift__lead')), /вычтено/);
+  });
+});
+
+test('разрез «Версии»: смена базы между неделями не подтверждает сдвиг', () => {
+  /* 12.1 набирает 390 оценок за полгода ровно к последней неделе: неделю назад 12.2 сравнивался с 12.0 */
+  const place = { Old: { app_version: '12.0', device_os: 'and' }, Mid: { app_version: '12.1', device_os: 'and' }, New: { app_version: '12.2', device_os: 'and' }, Other: { app_version: '1.0', device_os: 'ios' } };
+  const marks = (trigger, index) => {
+    if (trigger === 'Mid') return index === WEEKS - 1 ? Array(390).fill(5) : [];
+    if (trigger === 'New') return index >= DROP_FROM + 1 ? POOR : [];
+    return STEADY;
+  };
+  const rows = withField(history(WEEKS, Object.keys(place), marks), (trigger) => place[trigger]);
+  const drift = triggerDrift(rows, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'АБМ' });
+  const fresh = drift.items.find(({ code }) => code === 'Android 12.2');
+  assert.equal(drift.historyOf('Android 12.2').at(-2).against, 'Android 12.0');
+  assert.equal(fresh.against, 'Android 12.1');
+  assert.equal(fresh.verdict, DOWN);
+  assert.equal(drift.historyOf('Android 12.2').at(-2).verdict, DOWN, 'знак тот же — подтвердил бы, не будь смены базы');
+  assert.equal(fresh.confirmed, false);
+});
+
+test('блок: смена разреза снимает выбор, даже если такой же код есть в новом разрезе', () => {
+  /* Продукт назван как триггер: снимает именно смена разреза, а не пропажа кода */
+  const same = { operations: { АБМ: { ...PRODUCTS.operations.АБМ, Сбой: { product: 'Сбой' } } } };
+  const block = createBlock({ id: 'trigger-drift', title: 'Сдвиг триггеров за квартал' });
+  renderTriggerDrift(block, { ...blockContext(READY), reference: same, state: { filters: FILTERS, channel: 'АБМ' } });
+  const card = block.element;
+  card.querySelectorAll('.trigger-drift__row').find((row) => row.dataset.code === 'Сбой').click();
+  assert.ok(card.querySelector('.focus-chip'));
+  try {
+    tabOf(card, 'Продукты').click();
+    assert.ok(card.querySelectorAll('.trigger-drift__row').some((row) => row.dataset.code === 'Сбой'), 'код есть и в продуктах');
+    assert.equal(card.querySelector('.focus-chip'), null);
+    assert.ok(card.querySelectorAll('.trigger-drift__row').every((row) => row.getAttribute('aria-pressed') === 'false'));
+  } finally {
+    tabOf(card, 'Триггеры').click();
+  }
+  assert.equal(card.querySelector('.focus-chip'), null, 'возврат к триггерам выбор не восстанавливает');
 });

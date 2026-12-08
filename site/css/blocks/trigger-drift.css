@@ -1,4 +1,4 @@
-/* «Сдвиг триггеров за квартал»: портрет слева, список сдвигов справа — шириной колонки календаря, как у «Пути до оценки» */
+/* «Сдвиг за квартал»: портрет слева, список сдвигов справа — шириной колонки календаря, как у «Пути до оценки» */
 .card--trigger-drift .card__body {
   container: trigger-drift / inline-size;
 }
@@ -14,6 +14,21 @@
   background-repeat: no-repeat;
   background-size: var(--hairline) 100%;
   background-position: calc(100% - var(--list-width) - var(--list-gap) / 2) 0;
+}
+
+/* Пустой портрет: разрез над текстом состояния, списка справа нет */
+.trigger-drift--status {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  background-image: none;
+}
+
+/* Разрез — строкой над портретом, как над картой антидрайверов */
+.trigger-drift__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .trigger-drift__main,
