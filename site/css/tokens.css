@@ -120,6 +120,22 @@
   --calendar-mint-ink: var(--calendar-mint);
   --calendar-orange-ink: var(--calendar-orange);
   --calendar-accident-amber: #E07800;
+  /* D-63: у каждой эмоции свой оттенок; черты лица тёмные в обеих темах, как у эмодзи */
+  --emotion-anger: #FF7A3D;
+  --emotion-anxiety: #FFC83D;
+  --emotion-disappointment: #6E9BFF;
+  --emotion-confusion: #B18CFF;
+  --emotion-distrust: #3CC8C0;
+  --emotion-fatigue: #A8D86A;
+  --emotion-satisfaction: #FF6FA0;
+  --emotion-wish: #9AA9C2;
+  --emotion-none: #A4A4A5;
+  --emotion-glyph: rgba(24, 22, 28, 0.82);
+  --emotion-deep: 18%;
+  --emotion-edge: 70%;
+  --emotion-glow: 45%;
+  --emotion-rim: 60%;
+  --emotion-shine: 0.5;
 
   /*
     J-125: переключатель чёрно-белый, без фиолетового тона J-122: включённая ручка — цвет основного текста темы
@@ -817,6 +833,17 @@
   --color-purple: #6F45D6;
   --funnel-gray-mid: #E6E6E9;
   --funnel-gray-edge: #B7B7B8;
+  /* D-63: на белом те же оттенки плотнее */
+  --emotion-anger: #FF6A24;
+  --emotion-anxiety: #F5B400;
+  --emotion-disappointment: #4F83F5;
+  --emotion-confusion: #9B6CF0;
+  --emotion-distrust: #16B3AB;
+  --emotion-fatigue: #8CC63F;
+  --emotion-satisfaction: #FF4F8B;
+  --emotion-wish: #8494AE;
+  --emotion-none: #9A9DA3;
+  --emotion-glow: 30%;
   /* J-69, J-71: в светлой теме мятный и жёлтый плотнее, текст мятного и оранжевого — темнее; аварию сдвигает к янтарному */
   --calendar-mint: #2FBF71;
   --calendar-mint-ink: #00704B;

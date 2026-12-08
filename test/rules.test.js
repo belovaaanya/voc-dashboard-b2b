@@ -382,6 +382,17 @@ const RULES = [
     good: "const restoreScroll = rememberScroll(block.element, '.heatmap-scroll'); render(); restoreScroll(); markEdges(scroll); const left = scroll.scrollLeft; if (scroll.scrollLeft === 0) list.scrollTo(0, 0); view.scrollBy(0, shift); globalThis.scrollTo?.({ top: 0 }); if (!view?.scrollBy) return;",
   },
   {
+    id: 'emotion-icon-copy',
+    doc: 'docs/ui-library.md#индикаторы',
+    files: ['site/js/**/*.js', 'site/css/**/*.css'],
+    except: ['site/js/components/emotion-icon.js', 'site/css/components/emotion-icon.css', 'site/css/tokens.css'],
+    text: 'code',
+    forbidden: /(?<![\w.\/-])emotion-icon(?:__|--)[\w-]*|\.emotion-icon(?![\w-]|\.js|\.css)|var\(--emotion-(?!marked-tone)[\w-]+/,
+    bad: "element('span', 'emotion-icon--anger'); .x { color: var(--emotion-anger); }",
+    good: "import { emotionIcon } from '../components/emotion-icon.js'; .x { opacity: var(--emotion-marked-tone); }",
+    allow: {},
+  },
+  {
     id: 'heat-cell-copy',
     doc: 'docs/ui-library.md#индикаторы',
     files: ['site/js/**/*.js'],

@@ -1,0 +1,53 @@
+/* Объём и блик — как у кружка типа события тёмной темы (`status-dot--event`); в светлой остаются теми же */
+.emotion-icon {
+  flex: 0 0 auto;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  overflow: visible;
+  filter: drop-shadow(0 0 calc(var(--space-1) / 2) color-mix(in srgb, var(--tone) var(--emotion-glow), transparent));
+}
+
+.emotion-icon--anger { --tone: var(--emotion-anger); }
+.emotion-icon--anxiety { --tone: var(--emotion-anxiety); }
+.emotion-icon--disappointment { --tone: var(--emotion-disappointment); }
+.emotion-icon--confusion { --tone: var(--emotion-confusion); }
+.emotion-icon--distrust { --tone: var(--emotion-distrust); }
+.emotion-icon--fatigue { --tone: var(--emotion-fatigue); }
+.emotion-icon--satisfaction { --tone: var(--emotion-satisfaction); }
+.emotion-icon--wish { --tone: var(--emotion-wish); }
+.emotion-icon--none { --tone: var(--emotion-none); }
+
+.emotion-icon__stop-deep { stop-color: color-mix(in oklab, var(--tone), var(--color-text-strong) var(--emotion-deep)); }
+.emotion-icon__stop-tone { stop-color: var(--tone); }
+.emotion-icon__stop-edge { stop-color: color-mix(in oklab, var(--tone) var(--emotion-edge), var(--color-surface-sunken)); }
+.emotion-icon__stop-shine { stop-color: var(--color-surface-sunken); stop-opacity: var(--emotion-shine); }
+.emotion-icon__stop-clear { stop-color: var(--color-surface-sunken); stop-opacity: 0; }
+
+.emotion-icon__body {
+  stroke: color-mix(in srgb, var(--tone) var(--emotion-rim), transparent);
+  stroke-width: var(--hairline);
+}
+
+.emotion-icon__fill {
+  fill: var(--emotion-glyph);
+}
+
+.emotion-icon__line,
+.emotion-icon__ring {
+  fill: none;
+  stroke: var(--emotion-glyph);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.2;
+}
+
+.emotion-icon__core {
+  fill: color-mix(in oklab, var(--tone), var(--emotion-anxiety) var(--emotion-edge));
+}
+
+.emotion-icon__plus {
+  fill: none;
+  stroke: var(--tone);
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}

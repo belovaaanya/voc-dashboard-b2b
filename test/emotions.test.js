@@ -8,7 +8,8 @@ installFakeDocument();
 const { EMPTY } = await import('../site/js/shell/block.js');
 const { createBlock } = await import('../site/js/shell/block.js');
 const { renderEmotions, EMOTIONS_NOTE } = await import('../site/js/blocks/emotions.js');
-const { emotionTable, inEmotionPick } = await import('../site/js/core/verbatim.js');
+const { emotionTable, inEmotionPick, EMOTION_TONES } = await import('../site/js/core/verbatim.js');
+const { EMOTION_ICONS, emotionIcon } = await import('../site/js/components/emotion-icon.js');
 
 const labelled = (id, emotion, intensity, extra = {}) => rating({ voc_ccode: id, emotion, emotion_intensity: intensity, ...extra });
 const ROWS = [
@@ -106,4 +107,19 @@ test('полосы: доля эмоции в тоне и накалённые; �
   const feed = readableText(block.element.querySelector('.verbatim-problems__feed'));
   assert.match(feed, /Усталость · накалённые/);
   assert.match(feed, /3 комментария/);
+});
+
+test('иконка: своя у каждой эмоции разметки, различима без цвета; в таблице — у эмоций, не у групп', () => {
+  const known = EMOTION_TONES.flatMap(({ emotions }) => emotions);
+  assert.deepEqual(Object.keys(EMOTION_ICONS).sort(), [...known].sort());
+  const drawings = known.map((emotion) => JSON.stringify([EMOTION_ICONS[emotion].shape, EMOTION_ICONS[emotion].marks]));
+  assert.equal(new Set(drawings).size, known.length, 'форма и черты не повторяются');
+  assert.equal(emotionIcon('Радость'), null);
+  assert.equal(emotionIcon('Злость').getAttribute('aria-hidden'), 'true');
+
+  const block = createBlock({ id: 'emotions', title: 'Эмоции' });
+  renderEmotions(block, context());
+  const icons = (selector) => block.element.querySelectorAll(selector).map((row) => row.querySelectorAll('.emotion-icon').length);
+  assert.deepEqual(icons('.emotions-table__row--emotion'), Array(known.length).fill(1));
+  assert.deepEqual(icons('.emotions-table__row--group'), [0, 0, 0]);
 });

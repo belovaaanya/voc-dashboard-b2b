@@ -75,6 +75,7 @@
 | изменение числа | `delta` (стрелка или треугольник, тон по смыслу роста; `arrowOnly` — только стрелка, число в подсказке и для screen reader), тон вклада по знаку — `signTone` | `js/components/delta.js` | `indicators.css` `.delta` |
 | значение и его дельта в одной строке | `valueDelta(значение, delta(), { wrap })` — `wrap`: не помещаясь, дельта уходит под число | `js/components/value-delta.js` | `indicators.css` `.value-delta` |
 | статус в шапке | `statusDot` | `js/components/status-dot.js` | `indicators.css` `.status-dot` |
+| эмоция отзыва — знак при подписи | `emotionIcon(emotion)`: залитая цветная иконка `16` со своими формой и чертами у каждой эмоции, незнакомая — `null`; от screen reader скрыта, без подписи не ставится (`D-63`) | `js/components/emotion-icon.js` | `emotion-icon.css` |
 | категория, тип события | `tag` | `js/components/tag.js` | `indicators.css` `.tag` |
 | состояние плана | `badge` (pill с рамкой тона) | `js/components/badge.js` | `indicators.css` `.badge` |
 | ключ серии, подсветки; знак ключа без подписи в своей сетке блока | `legendItem`, `legendList`, `legendMarker(tone, shape, { large })` — `large`: крупная точка без поля ключа («Дни плана»); форма `diamond` — ромб, второй вид точек на одном графике; `up` / `down` — треугольник, направление сдвига без цвета | `js/components/legend.js` | `legend.css` |
