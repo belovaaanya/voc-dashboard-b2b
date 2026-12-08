@@ -15,13 +15,21 @@ const FILTER_VALUE_LIMIT = 50;
 const factorsBySlice = new WeakMap();
 const NO_PREVIOUS = Object.freeze([]);
 
+function savedFactors({ slice, previousSlice, reference, label }) {
+  const saved = factorsBySlice.get(slice)?.get(previousSlice ?? NO_PREVIOUS);
+  return saved?.reference === reference && saved.label === label ? saved.factors : null;
+}
+
+/** Пул кандидатов пары срезов уже посчитан: проверка без расчёта. */
+export const hasConclusionFactors = (context) => savedFactors(context) !== null;
+
 /** Пул кандидатов вывода (`conclusion-pool.js`): один расчёт на пару срезов для LLM-payload и расчётного вывода. */
 export function conclusionFactors({ slice, previousSlice, reference, label }) {
+  const saved = savedFactors({ slice, previousSlice, reference, label });
+  if (saved) return saved;
   const previous = previousSlice ?? NO_PREVIOUS;
   if (!factorsBySlice.has(slice)) factorsBySlice.set(slice, new WeakMap());
   const byPrevious = factorsBySlice.get(slice);
-  const saved = byPrevious.get(previous);
-  if (saved?.reference === reference && saved.label === label) return saved.factors;
   const factors = candidatePool(previous, slice, { reference, label });
   byPrevious.set(previous, { reference, label, factors });
   return factors;
@@ -77,6 +85,13 @@ function antidriverOf({ name, caption, impact, voc, ratings }, sliceSize) {
 
 const driverOf = ({ name, caption, impact, voc, previousVoc }) =>
   ({ name, type: caption, contribution: roundImpact(impact), voc: roundImpact(voc), previousVoc: roundImpact(previousVoc) });
+
+/** LLM есть о чём спросить: прошлый период и кандидаты по направлению ΔVOC — без событий среза, самого долгого расчёта. */
+export function asksLlm(context) {
+  const decomposition = conclusionFactors(context);
+  const ranked = directionCandidates(decomposition);
+  return roundImpact(decomposition.previousVoc) !== null && (ranked[0]?.impact < 0 || ranked[0]?.impact > 0);
+}
 
 /** `anomalies` — события среза (`state/event-analysis`): ядро не знает, как их собирает экран. */
 export function conclusionPayload(context, anomalies) {
