@@ -11,7 +11,7 @@ import { customPeriod } from '../site/js/core/period.js';
 import { tableValue } from '../site/js/core/anomalies.js';
 installFakeDocument();
 const { renderConclusion, LLM_FALLBACK_NOTE, LLM_FALLBACK_LABEL } = await import('../site/js/blocks/conclusion.js');
-const { insightsOf } = await import('../site/js/state/event-analysis.js');
+const { insightsOf, insightsReady } = await import('../site/js/state/event-analysis.js');
 const { LLM_ENDPOINT, LLM_TIMEOUT_MS, buildConclusionPayload, createLlmClient } = await import('../site/js/io/llm-conclusion.js');
 const { anomalyForLlm, isConclusion } = await import('../site/js/core/conclusion-payload.js');
 
@@ -204,6 +204,16 @@ test('LLM-5 block SHOULD fall back to the computed conclusion with a note on err
   assert.deepEqual(offline.states, []);
   assert.equal(offline.content.querySelector('.summary-cause__name').textContent, 'ММБ');
   assert.equal(offline.head.note.title, LLM_FALLBACK_NOTE);
+});
+
+test('LLM-5 block without LLM SHOULD not compute the payload events, the same block with LLM SHOULD', () => {
+  /* Разные массивы оценок: кэш событий общий на модуль */
+  const offline = context(history(4), { llm: stubClient({ availability: false, fetchConclusion: () => assert.fail('no request') }) });
+  renderConclusion(blockStub().block, offline);
+  assert.equal(insightsReady(offline), false, 'без LLM события payload не считаются');
+  const online = context(history(2), { llm: stubClient({ fetchConclusion: () => new Promise(() => {}) }) });
+  renderConclusion(blockStub().block, online);
+  assert.equal(insightsReady(online), true, 'positive control: с LLM payload несёт события среза');
 });
 
 test('LLM-5 a render with another payload SHOULD abort and ignore the earlier request', async () => {

@@ -218,7 +218,8 @@ test('PERF-12 startLoading SHOULD fetch the opening files once and share the res
 });
 
 test('PERF-13 readiness SHOULD follow the own cache of each block and treat an empty slice as ready', async () => {
-  const { calendarEventsOf, calendarReady, conclusionReady, insightsOf } = await import('../site/js/state/event-analysis.js');
+  const { calendarEventsOf, calendarReady, insightsOf, insightsReady } = await import('../site/js/state/event-analysis.js');
+  const { conclusionReady } = await import('../site/js/blocks/conclusion.js');
   const rows = fixture('ratings');
   const reference = fixture('reference');
   const channel = rows[0].channel;
@@ -227,16 +228,23 @@ test('PERF-13 readiness SHOULD follow the own cache of each block and treat an e
   const state = { channel, filters: {} };
   const select = createSelector({ rows, state, period, dimensions: DIMENSIONS, reference });
   const context = { rows, state, period, reference, label: createLabels(reference), select, slice: select().rows, minimumEventRatings: 0 };
+  const withLlm = (availability) => ({ ...context, llm: { knownAvailability: () => availability } });
 
-  assert.equal(conclusionReady(context), false);
+  assert.equal(insightsReady(context), false);
   assert.equal(calendarReady(context), false);
   insightsOf(context);
-  assert.equal(conclusionReady(context), true);
+  assert.equal(insightsReady(context), true);
   assert.equal(calendarReady(context), false, 'календарь ждёт только свой кэш');
+  assert.equal(conclusionReady(withLlm(true)), true, 'с LLM вывод ждёт события payload');
+  assert.equal(conclusionReady(withLlm(null)), true, 'доступность ещё не известна — как с LLM');
+  assert.equal(conclusionReady(withLlm(false)), false, 'без LLM вывод ждёт события календаря, а не payload');
   calendarEventsOf(context);
   assert.equal(calendarReady(context), true);
-  assert.equal(conclusionReady({ ...context, state: { ...state, filters: { segment: ['ММБ'] } } }), false, 'другой срез — не в кэше');
-  assert.equal(conclusionReady({ ...context, reference: { ...reference } }), false, 'другой справочник — не в кэше');
-  assert.equal(conclusionReady({ ...context, state: { ...state, filters: { segment: ['нет'] } }, slice: [] }), true, 'пустой срез расчёта не ждёт');
+  assert.equal(conclusionReady(withLlm(false)), true);
+  assert.equal(insightsReady({ ...context, state: { ...state, filters: { segment: ['ММБ'] } } }), false, 'другой срез — не в кэше');
+  assert.equal(insightsReady({ ...context, reference: { ...reference } }), false, 'другой справочник — не в кэше');
+  for (const availability of [true, false]) {
+    assert.equal(conclusionReady({ ...withLlm(availability), state: { ...state, filters: { segment: ['нет'] } }, slice: [] }), true, 'пустой срез расчёта не ждёт');
+  }
   assert.equal(calendarReady({ ...context, rows: [] }), true);
 });

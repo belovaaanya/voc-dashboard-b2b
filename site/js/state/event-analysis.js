@@ -35,9 +35,9 @@ function calendarKey({ state, period, ...context }) {
   return JSON.stringify([state.channel, state.filters ?? {}, period.from, period.to, minimumOf(context)]);
 }
 
-/** Аномалии среза уже посчитаны или не нужны (пустой срез): «Главный вывод» нарисуется без долгого расчёта. */
-export function conclusionReady(context) {
-  return !context.slice.length || analysisCache.has(context.rows, analysisKey(context), sameReference(context.reference));
+/** Аномалии среза для LLM уже посчитаны: payload «Главного вывода» соберётся без долгого расчёта. */
+export function insightsReady(context) {
+  return analysisCache.has(context.rows, analysisKey(context), sameReference(context.reference));
 }
 
 /** События календаря среза уже посчитаны или не нужны: календарь нарисуется без долгого расчёта. */

@@ -6,9 +6,9 @@ import { formatCount, formatDate, formatDateRange, formatImpact, formatVoc } fro
 import { closeHoverTooltip, hoverTooltip } from '../components/hover-tooltip.js';
 import { statusPanel } from '../components/status-panel.js';
 import { roundImpact } from '../core/round.js';
-import { conclusionFactors, conclusionKey, isConclusion } from '../core/conclusion-payload.js';
+import { asksLlm, conclusionFactors, conclusionKey, isConclusion } from '../core/conclusion-payload.js';
 import { buildConclusionPayload, llm } from '../io/llm-conclusion.js';
-import { calendarEventsOf, eventSelectionContext } from '../state/event-analysis.js';
+import { calendarEventsOf, calendarReady, eventSelectionContext, insightsReady } from '../state/event-analysis.js';
 
 
 /*
@@ -135,6 +135,12 @@ export function detachConclusion(block) {
   requests.delete(block);
 }
 
+/** Расчёт среза в кэше или не нужен: без LLM вывод ждёт только события календаря, с LLM — ещё события payload. */
+export function conclusionReady(context) {
+  if (!context.slice.length) return true;
+  return (context.llm ?? llm).knownAvailability() === false ? calendarReady(context) : insightsReady(context);
+}
+
 /** Скелет до расчёта — у первой отрисовки. */
 export function conclusionPlaceholder(block) {
   detachConclusion(block);
@@ -154,12 +160,18 @@ export function renderConclusion(block, context) {
     return;
   }
   const client = context.llm ?? llm;
-  const payload = buildConclusionPayload(context);
-  if (payload.voc.previous === null || (!payload.antidrivers.length && !payload.drivers.length)) {
+  if (!asksLlm(context)) {
     cancelRequest(block);
     renderComputed(block, context);
     return;
   }
+  /* Без LLM ответов в кэше клиента нет и не будет: payload с событиями среза не собирается */
+  if (client.knownAvailability() === false) {
+    cancelRequest(block);
+    renderComputed(block, context, { llmNote: true });
+    return;
+  }
+  const payload = buildConclusionPayload(context);
   const key = conclusionKey(payload);
   const inFlight = requests.get(block);
   if (inFlight?.key === key) {
@@ -173,11 +185,7 @@ export function renderConclusion(block, context) {
     else renderComputed(block, context, { llmNote: true });
     return;
   }
-  if (client.knownAvailability() === false) {
-    renderComputed(block, context, { llmNote: true });
-    return;
-  }
-  const request = { key, controller: new AbortController(), context };
+  const request ={ key, controller: new AbortController(), context };
   const { signal } = request.controller;
   requests.set(block, request);
   setTone(block, null);

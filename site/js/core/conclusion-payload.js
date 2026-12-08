@@ -78,6 +78,13 @@ function antidriverOf({ name, caption, impact, voc, ratings }, sliceSize) {
 const driverOf = ({ name, caption, impact, voc, previousVoc }) =>
   ({ name, type: caption, contribution: roundImpact(impact), voc: roundImpact(voc), previousVoc: roundImpact(previousVoc) });
 
+/** LLM есть о чём спросить: прошлый период и кандидаты по направлению ΔVOC — без событий среза, самого долгого расчёта. */
+export function asksLlm(context) {
+  const decomposition = conclusionFactors(context);
+  const ranked = directionCandidates(decomposition);
+  return roundImpact(decomposition.previousVoc) !== null && (ranked[0]?.impact < 0 || ranked[0]?.impact > 0);
+}
+
 /** `anomalies` — события среза (`state/event-analysis`): ядро не знает, как их собирает экран. */
 export function conclusionPayload(context, anomalies) {
   const { slice, period, state, label } = context;
