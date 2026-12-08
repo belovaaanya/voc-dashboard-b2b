@@ -27,6 +27,12 @@ const cancelFrame = (id) => (globalThis.cancelAnimationFrame ?? clearTimeout)(id
 const sameRange = (a, b) => a.from === b.from && a.to === b.to;
 const focusLost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected;
 
+/** Перерисовка владельца не по жесту (досчитались события календаря) возвращает фокус на ту же ручку новой шкалы. */
+export function keepTimelineFocus(owner, root) {
+  const edge = root.contains(document.activeElement) ? document.activeElement.getAttribute('data-edge') : null;
+  if (edge) refocusByOwner.set(owner, { edge, range: null });
+}
+
 function emptyTimeline(node, caption) {
   caption.textContent = 'Нет данных для таймлайна';
   return { node, draw: () => {} };
