@@ -381,3 +381,65 @@ test('разрез «Версии»: младшая версия с малым �
   const drift = triggerDrift(rows, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'АБМ' });
   assert.equal(drift.items.find(({ code }) => code === 'Android 12.0').against, 'Android 11.0');
 });
+
+/* Разрез — память страницы: тест возвращает «Триггеры», чтобы не менять соседей */
+/* Доступное имя таба с полной подписью — «Версии — Версии приложения»: сравниваем видимую часть */
+const tabName = (tab) => readableText(tab).split(' — ')[0];
+const tabOf = (card, text) => card.querySelectorAll('[role="tab"]').find((tab) => tabName(tab) === text);
+const titleOf = (card) => readableText(card.querySelector('.card__title'));
+function withCut(rows, options, cutTab, check) {
+  const block = createBlock({ id: 'trigger-drift', title: 'Сдвиг триггеров за квартал' });
+  const context = { ...blockContext(rows, options), ...options?.extra };
+  renderTriggerDrift(block, context);
+  try {
+    tabOf(block.element, cutTab).click();
+    check(block.element);
+  } finally {
+    tabOf(block.element, 'Триггеры')?.click();
+  }
+}
+const PRODUCTS = { operations: { АБМ: { Вход: { product: 'Доступ' }, Платёж: { product: 'Платежи' }, Выписка: { product: 'Счета' }, Сбой: { product: 'Карты' } } } };
+
+test('блок: разрезы в порядке антидрайверов; версии — только у АБМ с версиями', () => {
+  const card = rendered(READY);
+  assert.deepEqual(card.querySelectorAll('[role="tab"]').map(tabName), ['Триггеры', 'Продукты', 'Роли']);
+  assert.match(titleOf(card), /Сдвиг триггеров за квартал/);
+  const versioned = READY.map((row) => ({ ...row, app_version: '12.1', device_os: 'ios' }));
+  const block = createBlock({ id: 'trigger-drift', title: 'Сдвиг триггеров за квартал' });
+  renderTriggerDrift(block, { ...blockContext(versioned), state: { filters: FILTERS, channel: 'АБМ' } });
+  assert.deepEqual(block.element.querySelectorAll('[role="tab"]').map(tabName), ['Триггеры', 'Продукты', 'Роли', 'Версии']);
+});
+
+test('блок: «Продукты» — заголовок, пояснение, группы, чип и сноска говорят о продуктах', () => {
+  withCut(READY, { extra: { reference: PRODUCTS, state: { filters: FILTERS, channel: 'АБМ' } } }, 'Продукты', (card) => {
+    const text = readableText(card);
+    assert.match(titleOf(card), /Сдвиг продуктов за квартал/);
+    assert.match(text, /Где каждый продукт.*с самим продуктом/s);
+    assert.match(text, /Ниже канала и ухудшается.*Карты\*/s, 'подпись продукта — через label');
+    assert.match(text, /Общий сдвиг продуктов канала/);
+    assert.doesNotMatch(readableText(card.querySelector('.trigger-drift__main')).replace(readableText(card.querySelector('.trigger-drift__toolbar')), ''), /триггер/i, 'кроме таба');
+    assert.doesNotMatch(readableText(card.querySelector('.trigger-drift__column')), /триггер/i);
+    card.querySelectorAll('.trigger-drift__row').find((row) => row.dataset.code === 'Карты').click();
+    assert.match(readableText(card.querySelector('.focus-chip')), /Продукт.*Карты\*/s);
+  });
+});
+
+test('блок: «Роли» без ролей в срезе — свой текст, переключатель остаётся', () => {
+  withCut(READY, {}, 'Роли', (card) => {
+    assert.match(readableText(card), /Мало оценок\sу\sролей.*у\sроли\sот\s390\sоценок/s);
+    assert.ok(tabOf(card, 'Триггеры'), 'можно вернуться к другому разрезу');
+  });
+});
+
+test('блок: «Версии» — группы и легенда про прошлую версию, сноска называет базу', () => {
+  const place = { Вход: ['12.1', 'and'], Платёж: ['12.2', 'and'], Выписка: ['3.0', 'ios'], Сбой: ['3.1', 'ios'] };
+  const rows = READY.map((row) => ({ ...row, app_version: place[row.operations[0]][0], device_os: place[row.operations[0]][1] }));
+  withCut(rows, { extra: { state: { filters: FILTERS, channel: 'АБМ' } } }, 'Версии', (card) => {
+    const text = readableText(card);
+    assert.match(titleOf(card), /Сдвиг версий за квартал/);
+    assert.match(text, /Ниже канала и хуже прошлой версии.*iOS 3\.1/s);
+    assert.match(text, /Хуже прошлой версии.*Лучше прошлой версии/s);
+    assert.match(text, /прошлая версия — ближайшая младшая версия той же ОС/);
+    assert.match(text, /Серым кругом без заливки — 2\sверсии: меньше 390\sоценок за квартал или нет прошлой версии/);
+  });
+});
