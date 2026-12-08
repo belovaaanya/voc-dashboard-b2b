@@ -46,6 +46,7 @@ test('J-43 «Как считается» берёт пороги из модул
   assert.match(items.get('Критическое снижение'), new RegExp(`не меньше ${MIN_EVENT_RATINGS} оценок`));
   assert.match(items.get('Инциденты'), /больше чем на 0,05 не меньше 3\u00a0рабочих дней подряд/);
   assert.match(items.get('Затяжное снижение'), /за 26\u00a0недель опустилась на 0,05 и больше/);
+  assert.match(items.get('Затяжное снижение'), /не меньше 30, а таких недель в окне нужно не меньше 80\u00a0%/);
   assert.match(items.get('Затяжное снижение'), /«Для аналитика»/);
   assert.match(items.get('События'), /не доказанная причина/, 'совпадение не выдаётся за причину (ui-texts §8)');
   for (const text of items.values()) assert.ok(!/ - |\d-\d/.test(text), `тире, а не дефис: ${text}`);
