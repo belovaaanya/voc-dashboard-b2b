@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { installFakeDocument } from './fake-dom.js';
 
 installFakeDocument();
-const { compareVersions, featureTimeline, groupByVersion, matchFeatures, position, timeDomain } = await import('../site/js/core/feature-rollouts.js');
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+const { compareVersions, featureTimeline, groupByVersion, matchFeatures, position, rangeDomain, rolloutLoad, timeDomain, withinRange } = await import('../site/js/core/feature-rollouts.js');
 const { createBlock, EMPTY } = await import('../site/js/shell/block.js');
 const { renderFeatureRollouts } = await import('../site/js/blocks/feature-rollouts.js');
 
@@ -97,7 +98,7 @@ const expandAll = (root) => {
   return root;
 };
 
-test('FR-9 блок: все версии раскрыты, лесенка — ступень на строку с чипом охвата, «на всех» — зелёной пилюлей; свёрнутая версия — одной строкой', () => {
+test('FR-9 блок: все версии раскрыты, полоска с названием и лейблами ступеней внутри, «на всех» — белым лейблом; свёрнутая версия — одной строкой', () => {
   const root = render([
     feature({ name: 'Новая', version: '12.4', rollout_10k: '2026-04-01', rollout_100k: '2026-05-01', rollout_all: '2026-05-20' }),
     feature({ name: 'Идёт', version: '12.4', rollout_10k: '2026-04-03', rollout_100k: '2026-05-02' }),
@@ -106,12 +107,14 @@ test('FR-9 блок: все версии раскрыты, лесенка — с
   assert.deepEqual(texts(root, '.feature-gantt__version'), ['Версия 12.4', 'Версия 12.3']);
   assert.deepEqual(root.querySelectorAll('.feature-gantt__toggle').map((node) => node.getAttribute('aria-expanded')), ['true', 'true']);
   assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая', 'Идёт', 'Старая']);
-  const lanes = root.querySelectorAll('.feature-gantt__lane');
-  assert.deepEqual(lanes.map((node) => node.querySelectorAll('.feature-gantt__step').length), [3, 2, 1], 'строк лесенки — по ступеням и «на всех»');
-  assert.deepEqual(texts(root, '.feature-gantt__reach'), ['10 тыс.', '100 тыс.', '10 тыс.', '100 тыс.']);
-  assert.deepEqual(texts(root, '.feature-gantt__all'), ['на всех за 49 дн', 'сразу на всех']);
+  const bars = root.querySelectorAll('.feature-gantt__bar');
+  assert.equal(bars.length, 3, 'одна полоска на дорожку');
+  assert.deepEqual(bars.map((bar) => bar.querySelectorAll('.feature-gantt__fill').length), [2, 2, 0], 'ступени — градиентами внутри полоски');
+  assert.deepEqual(bars.map((bar) => bar.querySelectorAll('.feature-gantt__name, .feature-gantt__reach, .feature-gantt__all').map((node) => node.textContent)),
+    [['Новая', '10 тыс.', '100 тыс.', 'на всех · 49 дн'], ['Идёт', '10 тыс.', '100 тыс.'], ['Старая', 'сразу на всех']]);
   assert.equal(root.querySelectorAll('.feature-gantt__lane--done').length, 2);
-  assert.equal(root.querySelectorAll('.feature-gantt__pill--open').length, 1, 'идёт только одна ступень — последняя у «Идёт»');
+  assert.equal(root.querySelectorAll('.feature-gantt__fill--open').length, 1, 'идёт только одна ступень — последняя у «Идёт»');
+  assert.equal(root.querySelectorAll('.feature-gantt__bar--point').length, 1, 'сразу на всех — полоска без ступеней');
   assert.equal(root.querySelector('.feature-gantt__summary').textContent, '3 фичи в 2 версиях');
   assert.equal(root.querySelectorAll('[role="tab"]').length, 0, 'одна платформа — без переключателя');
   root.querySelectorAll('.feature-gantt__toggle')[1].click();
@@ -204,4 +207,34 @@ test('FR-15 блок: сдвинутый план — две части пунк
   }
   assert.deepEqual(texts(hidden, '.feature-gantt__name'), ['Новая'], 'positive control: версия со сдвигом свёрнута');
   assert.ok(!hidden.textContent.includes('сдвиг плана'), 'сдвиг в свёрнутой версии не виден — ключа нет');
+});
+
+test('FR-16 период: фичи, чья полоска или план пересекают период; шкала — с месяца начала периода', () => {
+  const groups = groupByVersion([
+    feature({ name: 'Весна', rollout_10k: '2026-03-01', rollout_all: '2026-03-20' }),
+    feature({ name: 'Лето', rollout_10k: '2026-06-01' }),
+    feature({ name: 'План', version: '12.2', rollout_10k: '2026-02-01', rollout_100k: '2026-02-10', planned_all: '2026-07-01' }),
+  ], TODAY);
+  const titles = (list) => list.flatMap((group) => group.items.map((item) => item.title));
+  assert.deepEqual(titles(withinRange(groups, { from: '2026-05-01', to: '2026-05-31' })), ['План'], 'только план тянется через май');
+  assert.deepEqual(titles(withinRange(groups, { from: '2026-03-10', to: '2026-03-10' })), ['Весна', 'План']);
+  assert.deepEqual(titles(withinRange(groups, { from: '2025-01-01', to: '2025-12-31' })), [], 'до первой вехи — пусто');
+  assert.deepEqual(withinRange(groups, { from: '2026-06-01', to: '2026-06-30' }).map((group) => group.version), ['12.3', '12.2']);
+  assert.deepEqual(rangeDomain({ from: '2026-03-15', to: '2026-05-10' }), { from: '2026-03-15', to: '2026-05-11', months: ['2026-03-01', '2026-04-01', '2026-05-01'] });
+});
+
+test('FR-17 полоса таймлайна: сколько фич в работе по неделям шкалы', () => {
+  const groups = groupByVersion([
+    feature({ name: 'А', rollout_10k: '2026-06-01', rollout_all: '2026-06-03' }),
+    feature({ name: 'Б', rollout_10k: '2026-06-09', rollout_all: '2026-06-10' }),
+  ], TODAY);
+  assert.deepEqual(rolloutLoad(groups, { from: '2026-06-01', to: '2026-06-22' }), [1, 1, 0]);
+});
+
+test('FR-18 блок: над диаграммой — таймлайн «Вся история», без своего периода кнопка возврата скрыта', () => {
+  const root = render([feature({ name: 'А', rollout_10k: '2026-04-01' })]);
+  const timeline = root.querySelector('.chart-timeline');
+  assert.ok(timeline, 'таймлайн есть');
+  assert.equal(timeline.querySelector('.chart-timeline__caption').textContent, 'Вся история');
+  assert.ok(timeline.querySelector('.chart-timeline__reset').hasAttribute('data-idle'));
 });

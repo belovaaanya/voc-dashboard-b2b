@@ -4,14 +4,15 @@
 */
 
 import { EMPTY } from '../shell/block.js';
+import { chartTimeline } from '../components/chart-timeline.js';
 import { hScroll } from '../components/h-scroll.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { legendItem, legendList } from '../components/legend.js';
 import { searchField } from '../components/search-field.js';
 import { segmented } from '../components/segmented.js';
 import { statusPanel } from '../components/status-panel.js';
-import { daysBetween, isoDate } from '../core/dates.js';
-import { NO_VERSION, OS_ORDER, STAGES, groupByVersion, matchFeatures, ofPlatform, position, timeDomain } from '../core/feature-rollouts.js';
+import { daysBetween, isoDate, shiftDay } from '../core/dates.js';
+import { NO_VERSION, OS_ORDER, STAGES, groupByVersion, matchFeatures, ofPlatform, position, rangeDomain, rolloutLoad, timeDomain, withinRange } from '../core/feature-rollouts.js';
 import { MONTHS, formatCount, formatDate, plural } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { element } from '../ui/dom.js';
@@ -27,6 +28,8 @@ let expandedVersions = null;
 let featureQuery = '';
 /* Версии АБМ у iOS и Android нумеруются отдельно — диаграмма строится по одной платформе; `null` — первая из данных */
 let selectedOs = null;
+/* Период шкалы с таймлайна; `null` — вся история */
+let featureRange = null;
 
 const versionLabel = (version) => (version === NO_VERSION ? NO_VERSION_LABEL : `Версия ${version}`);
 const counted = (count, forms) => `${formatCount(count)} ${plural(count, forms)}`;
@@ -54,43 +57,46 @@ function laneLines({ feature, timeline }) {
   return lines;
 }
 
-/* Зелёная пилюля «на всех»: за сколько дней от первой вехи */
+/* Белый чип «на всех»: за сколько дней от первой вехи */
 function doneText(timeline) {
-  return timeline.segments.length ? `на всех за ${formatCount(daysBetween(timeline.start, timeline.done))} дн` : 'сразу на всех';
+  return timeline.segments.length ? `на всех · ${formatCount(daysBetween(timeline.start, timeline.done))} дн` : 'сразу на всех';
 }
 
-/* Строка лесенки: пилюля ступени от `from` до `to` и белый чип охвата сразу после неё */
-function step(domain, from, to, className, label) {
-  const row = element('div', 'feature-gantt__step');
-  row.append(placeAt(element('span', className), domain, from, to));
-  if (label) row.append(placeAt(element('span', 'feature-gantt__reach', label), domain, to));
-  return row;
-}
-
-/* Лесенка раскатки: название, под ним каждая ступень — своя строка, следующая начинается, где кончилась предыдущая */
-function lane({ feature, timeline }, domain, named) {
-  const node = element('div', `feature-gantt__lane feature-gantt__lane--${timeline.done ? 'done' : 'open'}`);
-  if (named) node.append(placeAt(element('span', 'feature-gantt__name', feature.title ?? feature.name), domain, timeline.start));
+/* Ступени внутри полоски — доли от её начала: каждая начинает свой градиент, граница ступени видна без зазора */
+function fills(timeline) {
+  const span = daysBetween(timeline.start, timeline.end) || 1;
+  const layer = element('span', 'feature-gantt__fills');
+  layer.setAttribute('aria-hidden', 'true');
   for (const segment of timeline.segments) {
-    node.append(step(domain, segment.from, segment.to,
-      `feature-gantt__pill${segment.open ? ' feature-gantt__pill--open' : ''}`, segment.stage.label));
+    const fill = element('span', `feature-gantt__fill${segment.open ? ' feature-gantt__fill--open' : ''}`);
+    fill.style.setProperty('--fill-from', share(daysBetween(timeline.start, segment.from) / span));
+    fill.style.setProperty('--fill-to', share(daysBetween(timeline.start, segment.to) / span));
+    layer.append(fill);
   }
-  if (timeline.done) {
-    const row = element('div', 'feature-gantt__step');
-    row.append(placeAt(element('span', 'feature-gantt__all', doneText(timeline)), domain, timeline.done));
-    node.append(row);
+  return layer;
+}
+
+/* Полоска раскатки: внутри название и лейблы пройденных ступеней, «на всех» — белым; план — пунктиром следом */
+function lane({ feature, timeline }, domain, named) {
+  const track = element('div', `feature-gantt__lane feature-gantt__lane--${timeline.done ? 'done' : 'open'}`);
+  const bar = placeAt(element('div', 'feature-gantt__bar'), domain, timeline.start, timeline.end);
+  if (timeline.segments.length === 0) bar.classList.add('feature-gantt__bar--point');
+  bar.append(fills(timeline));
+  const content = element('span', 'feature-gantt__content');
+  if (named) content.append(element('span', 'feature-gantt__name', feature.title ?? feature.name));
+  const labels = element('span', 'feature-gantt__labels');
+  labels.append(...timeline.segments.map((segment) => element('span', 'feature-gantt__reach', segment.stage.label)));
+  if (timeline.done) labels.append(element('span', 'feature-gantt__all', doneText(timeline)));
+  content.append(labels);
+  bar.append(content);
+  track.append(bar);
+  for (const part of timeline.planned?.parts ?? []) {
+    track.append(placeAt(element('span', part.moved ? 'feature-gantt__planned feature-gantt__planned--moved' : 'feature-gantt__planned'),
+      domain, part.from, part.to));
   }
-  if (timeline.planned) {
-    const row = element('div', 'feature-gantt__step');
-    for (const part of timeline.planned.parts) {
-      row.append(placeAt(element('span', part.moved ? 'feature-gantt__planned feature-gantt__planned--moved' : 'feature-gantt__planned'),
-        domain, part.from, part.to));
-    }
-    node.append(row);
-  }
-  node.tabIndex = 0;
-  hoverTooltip(node, laneLines({ feature, timeline }));
-  return node;
+  track.tabIndex = 0;
+  hoverTooltip(track, laneLines({ feature, timeline }));
+  return track;
 }
 
 function featureRow(item, domain) {
@@ -151,11 +157,20 @@ function grid(domain, today) {
 function legend(groups, open) {
   const moved = groups.some((group) => open.has(group.version) && group.items.some((item) => item.lanes.some(({ timeline }) => timeline.planned?.parts.some((part) => part.moved))));
   return legendList([
-    legendItem('идёт раскатка, чип — сколько клиентов', 'faint', 'band'),
-    legendItem('на всех клиентах', 'positive', 'band'),
+    legendItem('идёт раскатка, лейбл — сколько клиентов', 'faint', 'band'),
+    legendItem('на всех клиентах', 'quiet', 'band'),
     legendItem('план на всех', 'quiet', 'dash'),
     moved && legendItem('сдвиг плана', 'orange', 'dash'),
   ].filter(Boolean), 'feature-gantt__legend');
+}
+
+/* Таймлайн дашборда над диаграммой: окно выбирает период шкалы, полоса — сколько фич в работе по неделям */
+function periodTimeline(block, bounds, values, range, onChange) {
+  const context = {
+    period: range ?? bounds,
+    periodControl: { local: Boolean(range), onReset: () => onChange(null) },
+  };
+  return chartTimeline(context, { owner: block, series: { bounds, values }, onRange: (next) => onChange(next) });
 }
 
 const presentPlatforms = (features) => OS_ORDER.filter((os) => features.some((feature) => feature.os === os));
@@ -173,9 +188,24 @@ export function renderFeatureRollouts(block, context, { today = isoDate(new Date
   /* При запросе раскрыты все найденные версии; что свернули во время поиска — только до смены запроса */
   let searchOpen = null;
   const paint = () => {
-    const groups = groupByVersion(matchFeatures(ofPlatform(features, selectedOs), featureQuery), today);
-    if (groups.length === 0) {
+    const found = groupByVersion(matchFeatures(ofPlatform(features, selectedOs), featureQuery), today);
+    if (found.length === 0) {
       block.setContent(statusPanel('feature-gantt__empty', { title: 'Ничего не нашлось', detail: 'Ищем по названию, команде и описанию фичи.' }));
+      return;
+    }
+    const history = timeDomain(found, today);
+    const bounds = { from: history.from, to: shiftDay(history.to, -1) };
+    const range = featureRange && featureRange.from <= bounds.to && featureRange.to >= bounds.from ? featureRange : null;
+    const timeline = periodTimeline(block, bounds, rolloutLoad(found, history), range, (next) => {
+      featureRange = next && (next.from > bounds.from || next.to < bounds.to) ? next : null;
+      paint();
+    });
+    const groups = range ? withinRange(found, range) : found;
+    if (groups.length === 0) {
+      const body = element('div', 'feature-gantt');
+      body.append(timeline.node, statusPanel('feature-gantt__empty', { title: 'Нет раскаток в выбранном периоде', detail: 'Расширьте период на шкале.' }));
+      block.setContent(body);
+      timeline.draw();
       return;
     }
     const shown = groups.reduce((sum, group) => sum + group.items.length, 0);
@@ -193,14 +223,15 @@ export function renderFeatureRollouts(block, context, { today = isoDate(new Date
       paint();
       block.element?.querySelector(`.feature-gantt__toggle[data-version="${version ?? ''}"]`)?.focus();
     };
-    const domain = timeDomain(groups, today);
+    const domain = range ? rangeDomain(range) : timeDomain(groups, today);
     const chart = element('div', 'feature-gantt__chart');
     chart.append(grid(domain, today), axis(domain, today), ...groups.map((group) => versionGroup(group, domain, open.has(group.version), onToggle)));
     const top = element('div', 'feature-gantt__top');
     top.append(summary, legend(groups, open));
     const body = element('div', 'feature-gantt');
-    body.append(top, hScroll(chart, { className: 'feature-gantt__scroll', label: 'Диаграмма раскаток фич', fade: 'end' }));
+    body.append(top, timeline.node, hScroll(chart, { className: 'feature-gantt__scroll', label: 'Диаграмма раскаток фич', fade: 'end' }));
     block.setContent(body);
+    timeline.draw();
   };
 
   /* Шапка строится один раз: ввод в поиск перерисовывает только тело, курсор и фокус остаются в поле */

@@ -55,7 +55,7 @@
 | рамки | `--color-card-border`, `--color-border`, `--color-border-strong`, `--color-control-border` | контур карточки, разделители, контролы |
 | текст | `--color-text-strong`, `--color-text-secondary`, `--color-text-tertiary` | три уровня: значения и активное; обычный текст; второстепенное (`R-36`, `R-37`) |
 | хорошо / плохо / нейтрально | `--color-positive`, `--color-negative`, `--color-neutral` | дельты, бейджи, точки, ячейки heatmap |
-| типы событий | `--color-orange`, `--color-yellow`, `--color-purple` | только теги календаря (`R-43`, `R-51`); оранжевый — ещё сдвиг плана на «Фичах АБМ», там же зелёный `--color-positive` — раскатка на всех (`D-64`) |
+| типы событий | `--color-orange`, `--color-yellow`, `--color-purple` | только теги календаря (`R-43`, `R-51`); оранжевый — ещё сдвиг плана на «Фичах АБМ» (`D-64`) |
 | эмоции отзыва | `--emotion-*` | только иконка эмоции при подписи (`D-63`) |
 | план | `--color-plan-band-mid`, `--color-plan-band`, `--plan-band-gradient`, `--color-heat-neutral` | коридор плана — зелёный градиент слева направо везде (график, мини-линии, ключ легенды); «в плане» в heatmap |
 | текст на заливке тона | `--color-on-accent` | белое на малиновом AA не проходит |

@@ -3,14 +3,12 @@
 .feature-gantt {
   /* Шкала не уже `--feature-gantt-scale` — дальше прокрутка */
   --feature-gantt-scale: calc(var(--space-10) * 28);
-  /* Строка лесенки: пилюля ступени и чип охвата */
-  --feature-gantt-step: calc(var(--space-6) + var(--space-1));
-  /* Пилюли — как карточки итогов (D-64): тёмное стекло и тонкая рамка; «на всех» — зелёная, план — пунктиром */
-  --feature-gantt-pill-border: color-mix(in srgb, var(--color-text-strong) var(--tone-rim), transparent);
-  --feature-gantt-pill-fill: linear-gradient(90deg,
-    color-mix(in srgb, var(--color-text-strong) var(--tone-tint), transparent),
-    color-mix(in srgb, var(--color-text-strong) var(--tone-wash), transparent));
-  --feature-gantt-all: var(--color-positive);
+  --feature-gantt-bar: calc(var(--space-8) + var(--space-1));
+  /* Полоски — как карточки итогов (D-64): стекло, ступень — свой мягкий градиент белого; «на всех» — светлее и со свечением */
+  --feature-gantt-rim: color-mix(in srgb, var(--color-text-strong) var(--tone-rim), transparent);
+  --feature-gantt-light: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), transparent);
+  --feature-gantt-dim: color-mix(in srgb, var(--color-text-strong) var(--tone-wash), transparent);
+  --feature-gantt-glow: 0 0 var(--space-4) color-mix(in srgb, var(--color-text-strong) var(--tone-tint), transparent);
   --feature-gantt-moved: var(--color-orange);
   display: flex;
   flex-direction: column;
@@ -47,10 +45,7 @@
 .feature-gantt__today-tag,
 .feature-gantt__gridline,
 .feature-gantt__today,
-.feature-gantt__name,
-.feature-gantt__pill,
-.feature-gantt__reach,
-.feature-gantt__all,
+.feature-gantt__bar,
 .feature-gantt__planned {
   position: absolute;
   left: calc(var(--gantt-from) * 100%);
@@ -161,80 +156,105 @@
   gap: var(--space-2);
 }
 
-/* Лесенка одной платформы: название строкой, под ним ступени — строками вплотную */
+/* Дорожка платформы: полоска раскатки и пунктир плана в одну строку */
 .feature-gantt__lane {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  padding-top: calc(var(--space-6) - var(--space-1));
-  border-radius: var(--radius-control);
+  height: var(--feature-gantt-bar);
+  border-radius: var(--radius-pill);
   cursor: default;
 }
 
-.feature-gantt__name {
+.feature-gantt__bar {
   top: 0;
+  width: max(var(--feature-gantt-bar), calc((var(--gantt-to) - var(--gantt-from)) * 100%));
+  /* Подпись всегда внутри: короткая полоска растёт под название и лейблы, точные даты — в подсказке */
+  min-width: max-content;
+  height: 100%;
+  border: var(--divider-width) solid var(--feature-gantt-rim);
+  border-radius: var(--radius-pill);
+  background: var(--card-surface);
+}
+
+.feature-gantt__lane--open .feature-gantt__bar {
+  border-right-color: transparent;
+}
+
+.feature-gantt__lane--done .feature-gantt__bar {
+  box-shadow: var(--feature-gantt-glow);
+}
+
+.feature-gantt__fills {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+/* Ступень — градиент от светлого к тусклому: следующая начинается снова светлой, граница видна без линии */
+.feature-gantt__fill {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--fill-from) * 100%);
+  width: calc((var(--fill-to) - var(--fill-from)) * 100%);
+  background: linear-gradient(90deg, var(--feature-gantt-light), var(--feature-gantt-dim));
+}
+
+.feature-gantt__fill--open {
+  background: linear-gradient(90deg, var(--feature-gantt-light), transparent);
+}
+
+.feature-gantt__content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 100%;
+  padding: 0 var(--space-1) 0 var(--space-3);
   color: var(--color-text-strong);
+}
+
+.feature-gantt__name {
+  max-width: calc(var(--space-10) * 8);
+  overflow: hidden;
   font: var(--type-text);
   letter-spacing: var(--tracking-text);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.feature-gantt__step {
-  position: relative;
-  height: var(--feature-gantt-step);
+.feature-gantt__labels {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  margin-left: auto;
 }
 
-/* Ступень охвата — тёмная стеклянная пилюля; идущая тянется до сегодня и гаснет к краю */
-.feature-gantt__pill {
-  top: var(--space-1);
-  bottom: var(--space-1);
-  width: max(var(--space-4), calc((var(--gantt-to) - var(--gantt-from)) * 100%));
-  border: var(--divider-width) solid var(--feature-gantt-pill-border);
-  border-radius: var(--radius-pill);
-  background: var(--feature-gantt-pill-fill), var(--card-surface);
-}
-
-.feature-gantt__pill--open {
-  border-right-color: transparent;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--color-text-strong) var(--tone-tint), transparent), transparent), var(--card-surface);
-}
-
-/* Белый чип охвата — сразу после пилюли своей ступени */
-.feature-gantt__reach {
-  top: 50%;
-  translate: 0 -50%;
-  margin-left: var(--space-2);
+/* Лейблы ступеней — полупрозрачные пилюли; «на всех» — белая со свечением, как отмеченная задача */
+.feature-gantt__reach,
+.feature-gantt__all {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-pill);
-  background: var(--inverse-surface);
-  color: var(--inverse-text);
   font: var(--type-caption-strong);
   letter-spacing: var(--tracking-caption-strong);
   white-space: nowrap;
 }
 
-/* «На всех» — зелёная пилюля с подписью в день, когда фича дошла до всех клиентов */
+.feature-gantt__reach {
+  background: var(--feature-gantt-light);
+  color: var(--color-text-secondary);
+}
+
 .feature-gantt__all {
-  top: var(--space-1);
-  bottom: var(--space-1);
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--space-3);
-  border: var(--divider-width) solid var(--feature-gantt-all);
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--feature-gantt-all) var(--tone-tint), var(--card-surface-solid));
-  color: var(--feature-gantt-all);
-  font: var(--type-caption-strong);
-  letter-spacing: var(--tracking-caption-strong);
-  white-space: nowrap;
+  background: var(--inverse-surface);
+  box-shadow: var(--feature-gantt-glow);
+  color: var(--inverse-text);
 }
 
-/* План «на всех» — следующей ступенью пунктиром; сдвинутая часть — следом, оранжевым */
+/* План «на всех» — пунктиром после полоски; сдвинутая часть — следом, оранжевым */
 .feature-gantt__planned {
   top: var(--space-1);
   bottom: var(--space-1);
   width: calc((var(--gantt-to) - var(--gantt-from)) * 100%);
-  border: var(--divider-width) dashed var(--feature-gantt-pill-border);
+  border: var(--divider-width) dashed var(--feature-gantt-rim);
   border-radius: var(--radius-pill);
 }
 
@@ -251,4 +271,11 @@
 .feature-gantt__planned:has(+ .feature-gantt__planned--moved) {
   border-right: 0;
   border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+}
+
+/* R-50: полоска — поверхность карточки; при reduced transparency плотная */
+@media (prefers-reduced-transparency: reduce) {
+  .feature-gantt__bar {
+    background: var(--card-surface-solid);
+  }
 }

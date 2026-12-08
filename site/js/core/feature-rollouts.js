@@ -3,7 +3,7 @@
   на шкале времени, группы по версиям АБМ, границы шкалы. Даты — ISO-дни; «сегодня» передаёт вызывающий
 */
 
-import { daysBetween, isIsoDate } from './dates.js';
+import { daysBetween, isIsoDate, shiftDay } from './dates.js';
 
 /* Порядок ступеней — порядок вех раскатки; `label` — подпись на полоске, `reach` — охват словами */
 export const STAGES = [
@@ -156,4 +156,38 @@ export function timeDomain(groups, today) {
 /** Доля шкалы от её начала до даты, 0…1. */
 export function position(domain, iso) {
   return Math.min(1, Math.max(0, daysBetween(domain.from, iso) / daysBetween(domain.from, domain.to)));
+}
+
+/** Шкала периода `{ from, to }` включительно: подписи месяцев — с месяца начала периода. */
+export function rangeDomain(range) {
+  const to = shiftDay(range.to, 1);
+  const months = [];
+  for (let month = monthStart(range.from); month < to; month = nextMonth(month)) months.push(month);
+  return { from: range.from, to, months };
+}
+
+/** Фичи, чья полоска или план пересекают период; версия без таких фич пропадает. */
+export function withinRange(groups, range) {
+  return groups.map((group) => {
+    const items = group.items.filter((item) => item.start <= range.to && item.end >= range.from);
+    if (items.length === 0) return null;
+    return {
+      ...group,
+      items,
+      start: earliest(items.map(({ start }) => start)),
+      end: latest(items.map(({ end }) => end)),
+      done: items.filter(({ done }) => done).length,
+    };
+  }).filter(Boolean);
+}
+
+/** Полоса обзора: сколько фич в раскатке или в плане по неделям шкалы. */
+export function rolloutLoad(groups, domain) {
+  const items = groups.flatMap((group) => group.items);
+  const values = [];
+  for (let from = domain.from; from < domain.to; from = shiftDay(from, 7)) {
+    const to = shiftDay(from, 6);
+    values.push(items.filter((item) => item.start <= to && item.end >= from).length);
+  }
+  return values;
 }
