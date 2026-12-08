@@ -395,9 +395,9 @@ export function renderHeader(host, context) {
     meta.append(title);
     if (pageTitle.visible && pageTitle.statusNode) meta.append(pageTitle.statusNode);
   }
-  /* J-65: база дельт всех карточек метрик — одной строкой под фильтрами, а не под каждой дельтой (было J-37) */
+  /* J-65: база дельт всех карточек метрик — одной строкой под фильтрами, а не под каждой дельтой (было J-37); J-?: обе даты — «к …» читали как «на …» */
   if (!slim && !month) {
-    const base = comparedTo && `Изменения в ${periodOnly ? 'плитках ролей' : 'карточках метрик'} — к ${formatDayRange(comparedTo.from, comparedTo.to)}`;
+    const base = comparedTo && `Дельта в ${periodOnly ? 'плитках ролей' : 'карточках метрик'} — от ${formatDayRange(comparedTo.from, comparedTo.to)} к ${formatDayRange(period.from, period.to)}`;
     if (base) meta.append(element('span', 'shell-head__compared', bindShortWords(base)));
   }
   /*
