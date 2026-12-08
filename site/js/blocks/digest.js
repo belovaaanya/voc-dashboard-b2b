@@ -743,7 +743,7 @@ export const digestRole = (index) => (block, context) => {
   roleTiles.set(index, { block, context });
   block.setTitle(role.role);
   /* Слайд пользователя: портрет — в шапке перед названием, правило подсчёта (договорённость 19.11) — подписью под ним */
-  block.setHead({ marker: roleAvatar(role.role), note: role.rule ? ruleCaption(role.rule) : null });
+  block.setHead({ marker: roleAvatar(role.role), note: role.rule && !role.external ? ruleCaption(role.rule) : null });
   const lead = element('div', 'role-card__lead');
   const content = element('div', 'role-card');
   if (!role.count) {

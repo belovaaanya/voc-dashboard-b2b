@@ -424,3 +424,20 @@ test('договорённость 19.11: оценка с ролью, котор
   assert.deepEqual(others('НИБ'), { total: 2, roles: 2, top: [{ role: 'Сотрудник', count: 1 }, { role: 'Фин.эксперт', count: 1 }] },
     'НИБ: Фин.эксперт вне СБ и КИБ — в других ролях, в СБ и КИБ — в плитке');
 });
+
+test('АБМ Alfa-Boss tile SHOULD mention the Cube once; other tiles keep their rule caption', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { digestRole } = await import('../site/js/blocks/digest.js');
+  const context = { channelRows: [fact('2026-05-10', 5, { role: 'Бухгалтер' })], state: { channel: 'АБМ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
+  const tile = (name) => {
+    const block = createBlock({ title: 'Роль' });
+    digestRole(ROLE_ORDER.indexOf(name))(block, context);
+    return block.element;
+  };
+  const boss = tile('Альфа-Босс');
+  assert.equal(boss.textContent.match(/Куб/g).length, 1);
+  assert.equal(boss.querySelectorAll('.role-card__rule').length, 0);
+  assert.equal(tile('Бухгалтер').querySelectorAll('.role-card__rule').length, 1);
+});
