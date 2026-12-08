@@ -97,7 +97,7 @@ const expandAll = (root) => {
   return root;
 };
 
-test('FR-9 блок: все версии раскрыты, у полоски — название и чип охвата, свёрнутая версия — одной строкой', () => {
+test('FR-9 блок: все версии раскрыты, лесенка — ступень на строку с чипом охвата, «на всех» — зелёной пилюлей; свёрнутая версия — одной строкой', () => {
   const root = render([
     feature({ name: 'Новая', version: '12.4', rollout_10k: '2026-04-01', rollout_100k: '2026-05-01', rollout_all: '2026-05-20' }),
     feature({ name: 'Идёт', version: '12.4', rollout_10k: '2026-04-03', rollout_100k: '2026-05-02' }),
@@ -106,13 +106,17 @@ test('FR-9 блок: все версии раскрыты, у полоски —
   assert.deepEqual(texts(root, '.feature-gantt__version'), ['Версия 12.4', 'Версия 12.3']);
   assert.deepEqual(root.querySelectorAll('.feature-gantt__toggle').map((node) => node.getAttribute('aria-expanded')), ['true', 'true']);
   assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая', 'Идёт', 'Старая']);
-  assert.deepEqual(texts(root, '.feature-gantt__reach'), ['на всех за 49 дн', '100 тыс.', 'сразу на всех']);
-  assert.equal(root.querySelectorAll('.feature-gantt__bar--done').length, 2);
+  const lanes = root.querySelectorAll('.feature-gantt__lane');
+  assert.deepEqual(lanes.map((node) => node.querySelectorAll('.feature-gantt__step').length), [3, 2, 1], 'строк лесенки — по ступеням и «на всех»');
+  assert.deepEqual(texts(root, '.feature-gantt__reach'), ['10 тыс.', '100 тыс.', '10 тыс.', '100 тыс.']);
+  assert.deepEqual(texts(root, '.feature-gantt__all'), ['на всех за 49 дн', 'сразу на всех']);
+  assert.equal(root.querySelectorAll('.feature-gantt__lane--done').length, 2);
+  assert.equal(root.querySelectorAll('.feature-gantt__pill--open').length, 1, 'идёт только одна ступень — последняя у «Идёт»');
   assert.equal(root.querySelector('.feature-gantt__summary').textContent, '3 фичи в 2 версиях');
   assert.equal(root.querySelectorAll('[role="tab"]').length, 0, 'одна платформа — без переключателя');
   root.querySelectorAll('.feature-gantt__toggle')[1].click();
   assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая', 'Идёт'], 'сворачивание второй версии оставляет первую');
-  assert.equal(root.querySelectorAll('.feature-gantt__group')[1].querySelector('.feature-gantt__track'), null, 'у свёрнутой версии полоски нет');
+  assert.equal(root.querySelectorAll('.feature-gantt__group')[1].querySelector('.feature-gantt__lane'), null, 'у свёрнутой версии полоски нет');
 });
 
 test('FR-13 платформа: версии iOS и Android нумеруются отдельно — диаграмма по одной платформе, сначала iOS', () => {
@@ -188,7 +192,7 @@ test('FR-15 блок: сдвинутый план — две части пунк
   assert.equal(root.querySelectorAll('.feature-gantt__planned').length, 2);
   assert.equal(root.querySelectorAll('.feature-gantt__planned--moved').length, 1);
   assert.ok(root.textContent.includes('сдвиг плана'));
-  assert.match(root.querySelector('.feature-gantt__bar').getAttribute('aria-description'), /План переносили, прежде — /);
+  assert.match(root.querySelector('.feature-gantt__lane').getAttribute('aria-description'), /План переносили, прежде — /);
   const hidden = render([
     feature({ name: 'Новая', version: '13.1', rollout_10k: '2026-05-01' }),
     feature({ name: 'Сдвиг', version: '13.0', rollout_10k: '2026-05-01', planned_all: '2026-09-01', planned_was: ['2026-07-01'] }),

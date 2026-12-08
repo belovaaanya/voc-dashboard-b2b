@@ -54,41 +54,43 @@ function laneLines({ feature, timeline }) {
   return lines;
 }
 
-/* Чип в конце полоски: сколько клиентов охвачено сейчас; у раскатанной на всех — за сколько дней */
-function reachText(timeline) {
-  if (!timeline.done) return timeline.reached.label;
+/* Зелёная пилюля «на всех»: за сколько дней от первой вехи */
+function doneText(timeline) {
   return timeline.segments.length ? `на всех за ${formatCount(daysBetween(timeline.start, timeline.done))} дн` : 'сразу на всех';
 }
 
+/* Строка лесенки: пилюля ступени от `from` до `to` и белый чип охвата сразу после неё */
+function step(domain, from, to, className, label) {
+  const row = element('div', 'feature-gantt__step');
+  row.append(placeAt(element('span', className), domain, from, to));
+  if (label) row.append(placeAt(element('span', 'feature-gantt__reach', label), domain, to));
+  return row;
+}
+
+/* Лесенка раскатки: название, под ним каждая ступень — своя строка, следующая начинается, где кончилась предыдущая */
 function lane({ feature, timeline }, domain, named) {
-  const track = element('div', 'feature-gantt__track');
-  const bar = placeAt(element('div', 'feature-gantt__bar'), domain, timeline.start, timeline.end);
-  bar.classList.add(timeline.done ? 'feature-gantt__bar--done' : 'feature-gantt__bar--open');
-  if (timeline.segments.length === 0) bar.classList.add('feature-gantt__bar--point');
-  const span = daysBetween(timeline.start, timeline.end) || 1;
-  /* Ступени внутри полоски — доли от её начала; слой обрезан по форме полоски, подпись короткой выходит за неё */
-  const fills = element('span', 'feature-gantt__fills');
-  fills.setAttribute('aria-hidden', 'true');
+  const node = element('div', `feature-gantt__lane feature-gantt__lane--${timeline.done ? 'done' : 'open'}`);
+  if (named) node.append(placeAt(element('span', 'feature-gantt__name', feature.title ?? feature.name), domain, timeline.start));
   for (const segment of timeline.segments) {
-    const fill = element('span', ['feature-gantt__fill', `feature-gantt__fill--${segment.stage.id}`, segment.open && 'feature-gantt__fill--open']
-      .filter(Boolean).join(' '));
-    fill.style.setProperty('--fill-from', share(daysBetween(timeline.start, segment.from) / span));
-    fill.style.setProperty('--fill-to', share(daysBetween(timeline.start, segment.to) / span));
-    fills.append(fill);
+    node.append(step(domain, segment.from, segment.to,
+      `feature-gantt__pill${segment.open ? ' feature-gantt__pill--open' : ''}`, segment.stage.label));
   }
-  bar.append(fills);
-  const content = element('span', 'feature-gantt__content');
-  if (named) content.append(element('span', 'feature-gantt__name', feature.title ?? feature.name));
-  content.append(element('span', 'feature-gantt__reach', reachText(timeline)));
-  bar.append(content);
-  bar.tabIndex = 0;
-  hoverTooltip(bar, laneLines({ feature, timeline }));
-  track.append(bar);
-  for (const part of timeline.planned?.parts ?? []) {
-    const strip = element('span', part.moved ? 'feature-gantt__planned feature-gantt__planned--moved' : 'feature-gantt__planned');
-    track.append(placeAt(strip, domain, part.from, part.to));
+  if (timeline.done) {
+    const row = element('div', 'feature-gantt__step');
+    row.append(placeAt(element('span', 'feature-gantt__all', doneText(timeline)), domain, timeline.done));
+    node.append(row);
   }
-  return track;
+  if (timeline.planned) {
+    const row = element('div', 'feature-gantt__step');
+    for (const part of timeline.planned.parts) {
+      row.append(placeAt(element('span', part.moved ? 'feature-gantt__planned feature-gantt__planned--moved' : 'feature-gantt__planned'),
+        domain, part.from, part.to));
+    }
+    node.append(row);
+  }
+  node.tabIndex = 0;
+  hoverTooltip(node, laneLines({ feature, timeline }));
+  return node;
 }
 
 function featureRow(item, domain) {
@@ -150,7 +152,7 @@ function legend(groups, open) {
   const moved = groups.some((group) => open.has(group.version) && group.items.some((item) => item.lanes.some(({ timeline }) => timeline.planned?.parts.some((part) => part.moved))));
   return legendList([
     legendItem('идёт раскатка, чип — сколько клиентов', 'faint', 'band'),
-    legendItem('на всех клиентах', 'quiet', 'band'),
+    legendItem('на всех клиентах', 'positive', 'band'),
     legendItem('план на всех', 'quiet', 'dash'),
     moved && legendItem('сдвиг плана', 'orange', 'dash'),
   ].filter(Boolean), 'feature-gantt__legend');
