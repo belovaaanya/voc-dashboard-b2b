@@ -506,7 +506,7 @@ function groupCell(group, { picked, onGroup }) {
   button.type = 'button';
   button.dataset.group = group;
   button.setAttribute('aria-pressed', String(picks));
-  button.setAttribute('aria-label', `${grouping().groupTitle}: ${group}. ${picks ? 'Снять фильтр по группе' : 'Показать только эту группу'}`);
+  button.setAttribute('aria-label', `${group} — фильтр по группе: ${grouping().groupTitle.toLowerCase()}`);
   button.title = picks ? `Снять фильтр: ${group}` : `Показать только: ${group}`;
   button.append(element('span', null, group));
   cell.append(button);
@@ -1278,7 +1278,7 @@ export function renderVerbatimCards(block, context) {
     state.feedShown = FEED_PAGE;
     rerenderInPlace(block, context);
     const kept = [...block.element.querySelectorAll('.problem-table__group-button')].find((node) => node.dataset.group === group);
-    (kept ?? block.element.querySelector('.segmented__tab[aria-selected="true"]'))?.focus?.({ preventScroll: true });
+    (kept ?? block.element.querySelector('.problem-table__name'))?.focus?.({ preventScroll: true });
   };
   block.setHead();
   takeGroupStep(context.step, context.stepIsAuto);

@@ -644,14 +644,22 @@
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
   text-align: start;
+  cursor: pointer;
+}
+
+/* Линия — на вложенном span: он inline-block (обрезка многоточием), и подчёркивание кнопки на него не переходит */
+.problem-table__group-button span {
   text-decoration: underline dotted;
   text-decoration-thickness: var(--divider-width);
   text-underline-offset: var(--hairline);
-  cursor: pointer;
 }
 
 .problem-table__group-button:hover {
   color: var(--color-text-strong);
+}
+
+.problem-table__group-button:hover span,
+.problem-table__group-button[aria-pressed='true'] span {
   text-decoration-style: solid;
 }
 
@@ -659,7 +667,6 @@
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
   letter-spacing: var(--tracking-caption-strong);
-  text-decoration-style: solid;
 }
 
 /* J-139: группа — текст, по левому краю: короткие и обрезанные названия стоят в одну линию; шапка — над ними */

@@ -50,7 +50,7 @@ for (const [title, analyst, channel] of [['главная, АБМ', false, 'АБ
   });
 }
 
-test('группа — кнопка с aria-pressed: Enter и Space работают без своих обработчиков, повторный клик по выбранной снимает фильтр', () => {
+test('группа — кнопка с aria-pressed: нативная кнопка, повторный клик по выбранной снимает фильтр', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor(true));
   const button = buttonOf(block, 'ФО А');
@@ -63,13 +63,13 @@ test('группа — кнопка с aria-pressed: Enter и Space работа
   assert.equal(chip(block), null);
 });
 
-test('фильтр по группе не меняет числа строк и держится при смене сортировки', () => {
+test('фильтр по группе не пересчитывает долю и «было» строк и держится при смене сортировки', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor(true));
-  const counts = () => block.element.querySelectorAll('.problem-table__row').map((row) => readableText(row.querySelector('.problem-table__total')));
+  const counts = () => block.element.querySelectorAll('.problem-table__row').map((row) => [row.querySelector('.problem-table__total'), row.querySelector('.problem-table__share')].map(readableText).join('|'));
   const before = counts();
   buttonOf(block, 'ФО А').dispatch('click');
-  assert.deepEqual(counts(), before.slice(0, 2), 'число жалоб строки то же, что без фильтра');
+  assert.deepEqual(counts(), before.slice(0, 2), 'жалобы и доля строки те же, что без фильтра (база — весь срез)');
   tab(block, 'По функ. области').dispatch('click');
   assert.deepEqual(names(block), ['Проблема 1', 'Проблема 2'], 'сортировка держит фильтр');
   assert.ok(chip(block));
