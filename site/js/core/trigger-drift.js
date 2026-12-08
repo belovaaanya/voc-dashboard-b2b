@@ -168,18 +168,37 @@ function rawPoint(total, code, end, series, older) {
   };
 }
 
-/** Все элементы на неделе: изменение каждого минус медиана изменений — общий сдвиг канала вычтен. */
+/** Медиана — от стольких элементов: медиана двух — их середина, и один из двух всегда выглядел бы растущим. */
+export const DRIFT_MEDIAN_MIN = 3;
+export const COMMON_MEDIAN = 'median';
+export const COMMON_CHANNEL = 'channel';
+export const COMMON_NONE = 'none';
+
+/*
+  Общий сдвиг недели: медиана изменений, если элементов с оценками хватает; иначе — изменение VOC всего канала
+  к прошлому кварталу. У версий база — соседняя версия, а не прошлый квартал: при меньше трёх версиях не вычитается
+*/
+function commonShift(usable, total, end, older) {
+  if (usable.length >= DRIFT_MEDIAN_MIN) return { common: median(usable), basis: COMMON_MEDIAN };
+  if (!usable.length) return { common: null, basis: null };
+  if (older) return { common: 0, basis: COMMON_NONE };
+  const now = stats(windowOf(total, end - DRIFT_WEEKS + 1, end));
+  const before = stats(windowOf(total, end - 2 * DRIFT_WEEKS + 1, end - DRIFT_WEEKS));
+  return { common: now && before ? now.voc - before.voc : 0, basis: COMMON_CHANNEL };
+}
+
+/** Все элементы на неделе: изменение каждого минус общий сдвиг — провал у всех сразу ничего не отмечает. */
 function weekPoints(total, series, older, end) {
   const raw = [...series.keys()].map((code) => [code, rawPoint(total, code, end, series, older)]).filter(([, point]) => point);
   const usable = raw.filter(([, point]) => point.enough).map(([, point]) => point.change);
-  const common = usable.length ? median(usable) : null;
+  const { common, basis } = commonShift(usable, total, end, older);
   const points = new Map();
   for (const [code, point] of raw) {
     const y = point.change - (common ?? 0);
     const verdict = !point.enough ? FEW : Math.abs(y) <= DRIFT_Z * point.se ? FLAT : y < 0 ? DOWN : UP;
     points.set(code, { ...point, y, verdict });
   }
-  return { common, points };
+  return { common, basis, points };
 }
 
 /**
@@ -210,7 +229,7 @@ function computeDrift(rows, to, cut, keys) {
   const last = weeks.length - 1;
   const byWeek = new Map();
   const at = (end) => {
-    if (!byWeek.has(end)) byWeek.set(end, end >= 2 * DRIFT_WEEKS - 1 ? weekPoints(total, series, older, end) : { common: null, points: new Map() });
+    if (!byWeek.has(end)) byWeek.set(end, end >= 2 * DRIFT_WEEKS - 1 ? weekPoints(total, series, older, end) : { common: null, basis: null, points: new Map() });
     return byWeek.get(end);
   };
   const current = at(last);
@@ -247,6 +266,7 @@ function computeDrift(rows, to, cut, keys) {
     before: { from: weeks[last - 2 * DRIFT_WEEKS + 1].from, to: weeks[last - DRIFT_WEEKS].to },
     weekOf: (index) => weeks[index],
     common: current.common,
+    commonBasis: current.basis,
     items,
     historyOf,
   };

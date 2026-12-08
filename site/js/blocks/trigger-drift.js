@@ -4,7 +4,7 @@ import { EMPTY } from '../shell/block.js';
 import { element, svgNode } from '../ui/dom.js';
 import { formatCount, formatDateRange, formatRatings, formatSigned, formatVoc, plural } from '../core/format.js';
 import {
-  DOWN, DRIFT_MIN_WEEK_RATINGS, DRIFT_WEEKS, DRIFT_Z, FEW, FLAT, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, PRODUCT_CUT, ROLE_CUT,
+  COMMON_CHANNEL, COMMON_NONE, DOWN, DRIFT_MIN_WEEK_RATINGS, DRIFT_WEEKS, DRIFT_Z, FEW, FLAT, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, PRODUCT_CUT, ROLE_CUT,
   TRIGGER_CUT, UP, VERSION_DRIFT_CUT, clampToExtent, driftCuts, driftExtent, driftGroups, triggerDrift,
 } from '../core/trigger-drift.js';
 import { earliestDate } from '../core/dates.js';
@@ -379,11 +379,15 @@ export function renderTriggerDrift(block, context) {
   const window = isVersion
     ? [
       `Квартал ${formatDateRange(drift.now.from, drift.now.to)}; прошлая версия — ближайшая младшая версия той же ОС с ${minimum()} за ${formatDateRange(drift.before.from, drift.now.to)}.`,
-      `Обычная разница с прошлой версией — ${signed(drift.common)}, на портрете вычтена.`,
+      drift.commonBasis === COMMON_NONE
+        ? 'Версий со сравнением меньше трёх — обычная разница с прошлой версией не вычитается.'
+        : `Обычная разница с прошлой версией — ${signed(drift.common)}, на портрете вычтена.`,
     ]
     : [
       `Квартал ${formatDateRange(drift.now.from, drift.now.to)} против ${formatDateRange(drift.before.from, drift.before.to)}.`,
-      `Общий сдвиг ${words.genitive} канала за квартал — ${signed(drift.common)}, на портрете вычтен.`,
+      drift.commonBasis === COMMON_CHANNEL
+        ? `${words.genitive[0].toUpperCase()}${words.genitive.slice(1)} со сравнением меньше трёх — вычтен сдвиг VOC всего канала за квартал: ${signed(drift.common)}.`
+        : `Общий сдвиг ${words.genitive} канала за квартал — ${signed(drift.common)}, на портрете вычтен.`,
     ];
   const few = isVersion ? `меньше ${minimum()} за квартал или нет прошлой версии с ${minimum()}` : `меньше ${minimum()} в одном из кварталов`;
   main.append(

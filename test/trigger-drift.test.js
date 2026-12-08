@@ -9,7 +9,7 @@ globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
 globalThis.requestAnimationFrame ??= () => 1;
 const { EMPTY, createBlock } = await import('../site/js/shell/block.js');
 const { renderTriggerDrift } = await import('../site/js/blocks/trigger-drift.js');
-const { DOWN, DRIFT_HISTORY_WEEKS, DRIFT_WEEKS, FEW, FLAT, GROUPS, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, UP, driftExtent, driftGroups, triggerDrift } = await import('../site/js/core/trigger-drift.js');
+const { COMMON_CHANNEL, COMMON_MEDIAN, COMMON_NONE, DOWN, DRIFT_HISTORY_WEEKS, DRIFT_WEEKS, FEW, FLAT, GROUPS, HIGH_DOWN, HIGH_UP, LOW_DOWN, LOW_UP, UP, driftExtent, driftGroups, triggerDrift } = await import('../site/js/core/trigger-drift.js');
 const { shiftDay } = await import('../site/js/core/dates.js');
 
 const FIRST_MONDAY = '2026-01-05';
@@ -144,11 +144,12 @@ test('ядро: «мало оценок» — по каждому квартал
 });
 
 test('ядро: «мало оценок» в медиану и шкалу не входят', () => {
-  /* У редкого изменение +4: в медиане трёх оно сдвинуло бы общий сдвиг к нулю */
-  const rare = (trigger, index) => (trigger === 'Редкий' ? (index >= DROP_FROM ? [5, 5] : [1, 1]) : trigger === 'Платёж' && index >= DROP_FROM ? POOR : STEADY);
-  const drift = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Редкий'], rare), { to: TO });
+  /* У редкого изменение +4: в медиане четырёх оно сдвинуло бы общий сдвиг к нулю */
+  const rare = (trigger, index) => (trigger === 'Редкий' ? (index >= DROP_FROM ? [5, 5] : [1, 1]) : trigger !== 'Вход' && index >= DROP_FROM ? POOR : STEADY);
+  const drift = triggerDrift(history(WEEKS, ['Вход', 'Платёж', 'Выписка', 'Редкий'], rare), { to: TO });
   const change = (code) => drift.items.find((item) => item.code === code).change;
-  assert.ok(Math.abs(drift.common - (change('Вход') + change('Платёж')) / 2) < 1e-9);
+  assert.ok(Math.abs(drift.common - change('Платёж')) < 1e-9, 'медиана трёх — у падающих');
+  assert.equal(drift.commonBasis, COMMON_MEDIAN);
   assert.ok(driftExtent(drift).x < 1, 'выброс редкого триггера не растягивает шкалу');
 });
 
@@ -441,5 +442,30 @@ test('блок: «Версии» — группы и легенда про пр�
     assert.match(text, /Хуже прошлой версии.*Лучше прошлой версии/s);
     assert.match(text, /прошлая версия — ближайшая младшая версия той же ОС/);
     assert.match(text, /Серым кругом без заливки — 2\sверсии: меньше 390\sоценок за квартал или нет прошлой версии/);
+  });
+});
+
+test('ядро: меньше трёх элементов со сравнением — вычитается сдвиг всего канала, а не середина двух', () => {
+  /* Две роли: одна падает. Медиана двух сделала бы вторую «растущей» на столько же */
+  const place = { Вход: { role: 'Предприниматель' }, Сбой: { role: 'Бухгалтер' } };
+  const rows = withField(history(WEEKS, ['Вход', 'Сбой'], dropping), (trigger) => place[trigger]);
+  const drift = triggerDrift(rows, { to: TO, cut: ROLE_CUT, channel: 'АБМ' });
+  assert.equal(drift.commonBasis, COMMON_CHANNEL);
+  const item = (code) => drift.items.find((entry) => entry.code === code);
+  const channel = (item('Бухгалтер').change + item('Предприниматель').change) / 2;
+  assert.ok(Math.abs(drift.common - channel) < 1e-9, 'роли поровну: сдвиг канала — среднее их изменений');
+  assert.equal(item('Бухгалтер').verdict, DOWN);
+  assert.notEqual(item('Предприниматель').verdict, DOWN);
+  /* Версий две: базы-квартала у них нет — ничего не вычитается */
+  const versions = withField(history(WEEKS, ['Вход', 'Сбой'], () => STEADY), (trigger) => ({ app_version: trigger === 'Вход' ? '1.0' : '1.1', device_os: 'ios' }));
+  const pair = triggerDrift(versions, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'АБМ' });
+  assert.deepEqual([pair.commonBasis, pair.common], [COMMON_NONE, 0]);
+});
+
+test('блок: сноска называет базу общего сдвига при меньше трёх элементах', () => {
+  const place = { Вход: { role: 'Предприниматель' }, Сбой: { role: 'Бухгалтер' } };
+  const rows = withField(history(WEEKS, ['Вход', 'Сбой'], dropping), (trigger) => place[trigger]);
+  withCut(rows, {}, 'Роли', (card) => {
+    assert.match(readableText(card.querySelector('.trigger-drift__note')), /Ролей со сравнением меньше трёх — вычтен сдвиг VOC всего канала/);
   });
 });
