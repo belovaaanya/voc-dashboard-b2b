@@ -387,3 +387,28 @@
   letter-spacing: var(--tracking-caption);
   text-align: center;
 }
+
+/* Урон строки за период на главной — тихое число у правого края подписи; ширина под «100,0 %», чтобы метки ОС стояли колонкой */
+.heatmap__gap-share {
+  flex: none;
+  min-inline-size: 6ch;
+  margin-inline-start: auto;
+  text-align: end;
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
+}
+
+.heatmap__os + .heatmap__gap-share {
+  margin-inline-start: 0;
+}
+
+/* Подпись над числами урона — у того же правого края, тоном дат над колонками */
+.heatmap__gap-share-head {
+  display: block;
+  padding-inline-end: var(--space-2);
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  text-align: end;
+}
