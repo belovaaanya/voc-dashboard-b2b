@@ -49,6 +49,7 @@ CHECKS = (
     Check("tools/test_local_import.py", (PY, "tools/test_local_import.py"), frozenset({APP})),
     Check("tools/test_local_start.py", (PY, "tools/test_local_start.py"), frozenset({APP})),
     Check("tools/test_llm_gateway.py", (PY, "tools/test_llm_gateway.py"), frozenset({APP})),
+    Check("tools/test_conclusion_eval.py", (PY, "tools/test_conclusion_eval.py"), frozenset({APP})),
     Check("tools/test_checks.py", (PY, "tools/test_checks.py"), frozenset()),
 )
 
