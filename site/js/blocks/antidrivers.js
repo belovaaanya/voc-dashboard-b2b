@@ -682,6 +682,8 @@ function gapShareMark(button, { damage, gapShare }) {
   const mark = element('span', 'heatmap__gap-share', share);
   mark.setAttribute('aria-hidden', 'true');
   hoverTooltip(mark, ['Урон за период', detail]);
+  /* Число и его подсказка лежат в кнопке строки: клик по ним открывает подсказку, а не выбирает строку */
+  mark.addEventListener('click', (event) => event.stopPropagation());
   button.append(mark);
   button.setAttribute('aria-description', `Урон за период: ${detail}`);
 }

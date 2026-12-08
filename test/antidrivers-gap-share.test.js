@@ -51,7 +51,12 @@ test('period VOC of 5 SHOULD leave no gap to share: no mark', () => {
 test('element without ratings in the period SHOULD take no share of the gap', () => {
   const shares = periodGapShares([{ key: 'Тишина', mentions: 0, voc: null }], period());
   assert.equal(Math.abs(shares.get('Тишина').damage), 0);
-  assert.equal(shares.get('Тишина').gapShare, 0, 'ноль, а не «−0,0 %»');
+  assert.equal(shares.get('Тишина').gapShare, 0);
+});
+
+test('element rated only 5 in a period below 5 SHOULD take a plain zero share, not a negative zero', () => {
+  const shares = sharesOf([on('2026-05-01', 5, ['Довольный']), on('2026-05-01', 3, ['Платёж'])]);
+  assert.ok(Object.is(shares.get('Довольный').gapShare, 0));
 });
 
 test('empty period SHOULD give neither damage nor share', () => {
@@ -60,9 +65,9 @@ test('empty period SHOULD give neither damage nor share', () => {
 
 const reference = { operations: { АБМ: { Платёж: { product: 'П1', kp: 'КП1' }, Выписка: { product: 'П2', kp: 'КП2' } } } };
 
-function render(rows, { analyst = false, cut = 'Триггеры' } = {}) {
+function render(rows, { analyst = false, cut = 'Триггеры', focus = null } = {}) {
   const span = customPeriod('2026-05-01', '2026-05-02');
-  const state = { channel: 'АБМ', filters: {}, focus: null };
+  const state = { channel: 'АБМ', filters: {}, focus };
   const select = createSelector({ rows, state, period: span, dimensions: DIMENSIONS, reference });
   const ctx = { rows, state, period: span, reference, select, label: createLabels(reference), slice: select().rows,
     previousSlice: select().previous, previousPeriod: select().previousPeriod, analyst, setState() {} };
@@ -98,4 +103,28 @@ test('analyst section SHOULD keep its damage colour mode without the row mark', 
 
 test('ДКО map SHOULD carry no row mark: its cells are already damage of complaints', () => {
   assert.equal(marks(render(period(), { cut: 'ДКО' })).length, 0);
+});
+
+test('selected day SHOULD measure the share against the gap of that day only', () => {
+  /* 01.05: VOC 4 из «3» платежа и «5» выписки — весь разрыв дня у платежа; 02.05 разрыв дала бы выписка */
+  const rows = [on('2026-05-01', 3, ['Платёж']), on('2026-05-01', 5, ['Выписка']), on('2026-05-02', 1, ['Выписка']), on('2026-05-02', 5, ['Платёж'])];
+  const day = render(rows, { focus: '2026-05-01' });
+  assert.equal(pick(day, 'Платёж').querySelector('.heatmap__gap-share').textContent, '100,0\u00a0%');
+  assert.equal(pick(render(rows), 'Платёж').querySelector('.heatmap__gap-share').textContent, '33,3\u00a0%', 'positive control: за период — другая доля');
+});
+
+test('version rows SHOULD measure the share against the gap of their own OS', () => {
+  const version = (os, mark, number) => rating({ device_os: os, app_version: number, mark, operations: ['Платёж'], category: 'Категория' });
+  /* iOS: 5.0 даёт весь разрыв своей ОС; оценки Android в знаменатель iOS не входят */
+  const rows = [version('ios', 3, '5.0'), version('ios', 5, '5.1'), version('android', 1, '7.0'), version('android', 5, '7.1')];
+  const block = render(rows, { cut: 'Версии' });
+  const shareOf = (key) => pick(block, key).querySelector('.heatmap__gap-share').textContent;
+  assert.equal(shareOf('iOS 5.0'), '100,0\u00a0%');
+  assert.equal(shareOf('Android 7.0'), '100,0\u00a0%');
+});
+
+test('click on the damage mark SHOULD stay with its hint and not reach the row button', () => {
+  let stopped = false;
+  pick(render(period()), 'Платёж').querySelector('.heatmap__gap-share').dispatch('click', { stopPropagation() { stopped = true; } });
+  assert.equal(stopped, true);
 });

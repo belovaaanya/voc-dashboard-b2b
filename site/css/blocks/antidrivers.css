@@ -388,10 +388,12 @@
   text-align: center;
 }
 
-/* Урон строки за период на главной — тихое число у правого края подписи, колонкой; у версии — после метки ОС */
+/* Урон строки за период на главной — тихое число у правого края подписи; ширина под «100,0 %», чтобы метки ОС стояли колонкой */
 .heatmap__gap-share {
   flex: none;
+  min-inline-size: 6ch;
   margin-inline-start: auto;
+  text-align: end;
   color: var(--color-text-tertiary);
   font: var(--type-axis);
   letter-spacing: var(--tracking-axis);
