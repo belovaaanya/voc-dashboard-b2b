@@ -245,14 +245,14 @@ function portrait({ drift, view, nameOf, onPick, words }) {
   };
 }
 
-function itemRow(item, { view, nameOf, onPick }) {
+function itemRow(item, { view, nameOf, onPick, shiftCaption }) {
   const quiet = item.verdict === FLAT || item.verdict === FEW;
   const button = element('button', ['trigger-drift__row hover-row', `tone--${TONES[item.verdict]}`, quiet && 'is-flat'].filter(Boolean).join(' '));
   button.type = 'button';
   button.dataset.code = item.code;
   button.setAttribute('aria-pressed', String(item.code === view.code));
   const shift = element('span', 'trigger-drift__shift');
-  shift.append(element('span', 'visually-hidden', item.against ? 'К прошлой версии ' : 'Сдвиг за квартал '), item.verdict === FEW ? emptyValue('мало оценок') : signed(item.y));
+  shift.append(element('span', 'visually-hidden', shiftCaption), item.verdict === FEW ? emptyValue('мало оценок') : signed(item.y));
   button.append(
     element('span', 'trigger-drift__name', nameOf(item.code)),
     shift,
@@ -355,7 +355,7 @@ export function renderTriggerDrift(block, context) {
     chart.draw();
   };
   const chart = portrait({ drift, view, nameOf, onPick, words });
-  const rowContext = { view, nameOf, onPick };
+  const rowContext = { view, nameOf, onPick, shiftCaption: isVersion ? 'К прошлой версии ' : 'Сдвиг за квартал ' };
 
   function paintSide() {
     const groups = driftGroups(drift.items);

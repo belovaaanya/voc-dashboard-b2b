@@ -442,6 +442,8 @@ test('блок: «Версии» — группы и легенда про пр�
     assert.match(text, /Хуже прошлой версии.*Лучше прошлой версии/s);
     assert.match(text, /прошлая версия — ближайшая младшая версия той же ОС/);
     assert.match(text, /Серым кругом без заливки — 2\sверсии: меньше 390\sоценок за квартал или нет прошлой версии/);
+    const bare = card.querySelectorAll('.trigger-drift__row').find((row) => row.dataset.code === 'Android 12.1');
+    assert.match(readableText(bare), /К прошлой версии/, 'у версии без базы — та же подпись разреза');
   });
 });
 
@@ -487,14 +489,17 @@ test('разрез «Версии»: смена базы между неделя
   assert.equal(fresh.confirmed, false);
 });
 
-test('блок: смена разреза снимает выбор', () => {
+test('блок: смена разреза снимает выбор, даже если такой же код есть в новом разрезе', () => {
+  /* Продукт назван как триггер: снимает именно смена разреза, а не пропажа кода */
+  const same = { operations: { АБМ: { ...PRODUCTS.operations.АБМ, Сбой: { product: 'Сбой' } } } };
   const block = createBlock({ id: 'trigger-drift', title: 'Сдвиг триггеров за квартал' });
-  renderTriggerDrift(block, { ...blockContext(READY), reference: PRODUCTS, state: { filters: FILTERS, channel: 'АБМ' } });
+  renderTriggerDrift(block, { ...blockContext(READY), reference: same, state: { filters: FILTERS, channel: 'АБМ' } });
   const card = block.element;
   card.querySelectorAll('.trigger-drift__row').find((row) => row.dataset.code === 'Сбой').click();
   assert.ok(card.querySelector('.focus-chip'));
   try {
     tabOf(card, 'Продукты').click();
+    assert.ok(card.querySelectorAll('.trigger-drift__row').some((row) => row.dataset.code === 'Сбой'), 'код есть и в продуктах');
     assert.equal(card.querySelector('.focus-chip'), null);
     assert.ok(card.querySelectorAll('.trigger-drift__row').every((row) => row.getAttribute('aria-pressed') === 'false'));
   } finally {
