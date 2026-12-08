@@ -14,7 +14,7 @@ import { tag } from '../components/tag.js';
 import { eventText } from './insights.js';
 import { accidentColor } from '../core/incident-events.js';
 import { element, svgNode } from '../ui/dom.js';
-import { formatCount, formatDate, formatDateRange, formatDayRange, formatDelta, formatInterval, formatNumber, formatRatings, formatVoc } from '../core/format.js';
+import { formatCount, formatDate, formatDateRange, formatDayRange, formatDelta, formatInterval, formatNumber, formatRatings, formatVoc, plural } from '../core/format.js';
 import { comparedPeriod } from '../core/period.js';
 import { dynamicsSheets, exportFileName } from '../core/export.js';
 import { downloadAction } from '../ui/download.js';
@@ -340,10 +340,12 @@ function appendEventCards(stage, svg, candidates, series, points, plot, tooltip,
   svg.append(stems);
 }
 
+/* Раскатка подписана каналом, как чип календаря («Раскатка НИБ») */
+const laneLabel = (lane, context) => (lane.kind === ROLLOUT_EVENT && context.state.channel ? `${lane.label} ${context.state.channel}` : lane.label);
+
 function stripLegend(lanes, context) {
   const items = lanes.map((lane) => {
-    const label = lane.kind === ROLLOUT_EVENT && context.state.channel ? `${lane.label} ${context.state.channel}` : lane.label;
-    const item = legendItem(label, lane.tone, 'dot');
+    const item = legendItem(laneLabel(lane, context), lane.tone, 'dot');
     item.title = eventHint(lane.kind);
     return item;
   });
@@ -357,8 +359,7 @@ function appendEventStrip(svg, lanes, series, points, frame, tooltip, interactio
   const columns = hitColumns(points, plot.width);
   lanes.forEach((lane, row) => {
     const y = row * LANE_HEIGHT + LANE_HEIGHT / 2;
-    /* Раскатка подписана каналом, как чип календаря («Раскатка НИБ») */
-    const label = lane.kind === ROLLOUT_EVENT && context.state.channel ? `${lane.label} ${context.state.channel}` : lane.label;
+    const label = laneLabel(lane, context);
     strip.append(svgNode('line', 'chart-events__rail', { x1: 0, y1: y, x2: plot.width, y2: y }));
     lane.cells.forEach(({ index }, position) => {
       const next = lane.cells[position + 1];
@@ -536,9 +537,29 @@ function tooltipLines(bucket, damageMode) {
   ];
 }
 
-function showTooltip(tooltip, bucket, point, plot, selected = false, damageMode = false) {
+/* Просьба 08.12: события точки видны без клика */
+const POINT_EVENT_LINES = 3;
+
+export function pointEvents(lanes, index) {
+  const found = lanes.flatMap((lane) => {
+    const cell = lane.cells.find((item) => item.index === index);
+    return cell ? [{ lane, count: cell.count }] : [];
+  });
+  if (found.length <= POINT_EVENT_LINES) return { shown: found, rest: 0 };
+  const hidden = found.slice(POINT_EVENT_LINES - 1);
+  return { shown: found.slice(0, POINT_EVENT_LINES - 1), rest: hidden.reduce((sum, { count }) => sum + count, 0) };
+}
+
+function pointEventList({ shown, rest }, context) {
+  if (!shown.length) return [];
+  const items = shown.map(({ lane, count }) => legendItem(`${laneLabel(lane, context)} · ${formatCount(count)}`, lane.tone, 'dot'));
+  const more = rest ? [element('span', 'chart-tooltip__hint', `Ещё ${formatCount(rest)} ${plural(rest, ['событие', 'события', 'событий'])}`)] : [];
+  return [legendList(items, null, { stacked: true }), ...more];
+}
+
+function showTooltip(tooltip, bucket, point, plot, { selected = false, damageMode = false, events = [] } = {}) {
   showChartTooltip(tooltip, {
-    content: [...tooltipLines(bucket, damageMode), element('span', 'chart-tooltip__hint', selected ? SELECTED_POINT_HINT : POINT_HINT)],
+    content: [...tooltipLines(bucket, damageMode), ...events, element('span', 'chart-tooltip__hint', selected ? SELECTED_POINT_HINT : POINT_HINT)],
     x: plot.x + point.x,
     y: plot.y + plot.height,
   });
@@ -726,7 +747,7 @@ function appendDamageMarks(marks, series, points, state, prefix) {
   marks.append(group);
 }
 
-function appendPoints(block, marks, series, points, tooltip, plan, context, plot, interaction, damageMode, prefix) {
+function appendPoints(block, marks, series, points, tooltip, plan, context, plot, interaction, damageMode, prefix, lanes) {
   const last = lastIndex(points);
   const hits = svgNode('g', 'chart-point-hits', { 'aria-hidden': 'true' });
   const group = svgNode('g', 'chart-points');
@@ -759,7 +780,7 @@ function appendPoints(block, marks, series, points, tooltip, plan, context, plot
     const reveal = () => {
       for (const other of group.querySelectorAll('.is-hovered')) other.classList.remove('is-hovered');
       circle.classList.add('is-hovered');
-      showTooltip(tooltip, bucket, point, plot, selected, damageMode);
+      showTooltip(tooltip, bucket, point, plot, { selected, damageMode, events: pointEventList(pointEvents(lanes, index), context) });
     };
     /* Подсказка и вертикаль общие: уход мыши возвращает их точке в фокусе (клавиатура или клик), а не гасит */
     const hide = () => {
@@ -947,7 +968,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
   const labels = svgNode('g', 'chart-point-labels', { 'aria-hidden': 'true' });
   marks.append(labels);
   const interaction = { suppressClick: false };
-  appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot, interaction, damageMode, prefix);
+  appendPoints(block, marks, current, currentPoints, tooltip, plan, context, plot, interaction, damageMode, prefix, lanes);
   if (damagePoints) appendDamageMarks(marks, current, damagePoints, context.state, prefix);
   plotGroup.append(selectedColumns(current, currentPoints, plot, context.state), series, marks);
   attachDayBrush(svg, plotGroup, context, current, currentPoints, plot, interaction);
