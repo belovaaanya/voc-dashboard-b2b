@@ -178,6 +178,15 @@ AUDIENCE_COLUMNS = ["канал", "сегмент", "месяц", "mau", "пол
 AUDIENCE_OPTIONAL_COLUMNS = ["сработал триггер"]
 # Сегмент «весь канал»: пустая ячейка или одно из слов
 AUDIENCE_ALL_SEGMENTS = frozenset({"все", "все сегменты", "весь канал"})
+# Вехи раскатки фич АБМ под feature flag: дата охвата 10 тыс., 100 тыс. и всех клиентов. Лист необязателен,
+# колонки по имени; остальные колонки выгрузки не читаются.
+FEATURES_SHEET = "rollouts_data"
+FEATURE_COLUMNS = ["feature_name", "version", "rollout_10k", "rollout_100k", "rollout_active_all"]
+FEATURE_OPTIONAL_COLUMNS = ["status", "platform", "team", "functional_area", "description", "planned_active_all",
+                            "not_planned_for_all"]
+FEATURE_MILESTONES = ("rollout_10k", "rollout_100k", "rollout_active_all")
+FEATURE_FLAG_TRUE = frozenset({"true", "да", "1", "yes"})
+FEATURE_FLAG_FALSE = frozenset({"false", "нет", "0", "no"})
 # Аварии каналов АМ на дашборде не показываются. Обе раскладки: буквы выглядят одинаково.
 HIDDEN_INCIDENT_CHANNEL = re.compile(r"\s*[АA][МM]")
 
@@ -337,6 +346,22 @@ class AudienceRow:
     triggered: object = None
 
 
+@dataclass(frozen=True)
+class FeatureRow:
+    """Строка листа rollouts_data: даты и признак — как в ячейке, разбирают `feature_date` и `feature_flag`."""
+    row: int
+    name: str | None
+    version: object
+    milestones: tuple[object, object, object]
+    planned_all: object = None
+    not_planned_all: object = None
+    status: str | None = None
+    platform: str | None = None
+    team: str | None = None
+    area: str | None = None
+    description: str | None = None
+
+
 @dataclass
 class Extract:
     ratings: list[Rating]
@@ -353,6 +378,7 @@ class Extract:
     audience: list[AudienceRow] = field(default_factory=list)
     # Позиция фрагмента → оценки прежних фрагментов его дат, которых в нём нет (`_missing_from`).
     missing_from_fragments: dict[int, dict] = field(default_factory=dict)
+    features: list[FeatureRow] = field(default_factory=list)
 
     @property
     def channels(self) -> list[str]:
@@ -364,7 +390,8 @@ class Extract:
 
 
 def is_rating_sheet(name: str) -> bool:
-    return name not in (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, AUDIENCE_SHEET, DICTIONARY_SHEET) \
+    return name not in (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, AUDIENCE_SHEET, FEATURES_SHEET,
+                        DICTIONARY_SHEET) \
         and not name.startswith(DICTIONARY_SHEET_PREFIX)
 
 
@@ -628,6 +655,75 @@ def incident_effect(value: object) -> float | None:
     return float(value) if value <= 1 else value / 100
 
 
+_VERSION_NUMBER = re.compile(r"\d+(?:\.\d+)+")
+
+
+def feature_version(value: object) -> str | None:
+    """Первый номер вида 12.3 / 12.3.1 в тексте ячейки, как записан: «12.30» не становится «12.3»."""
+    text = as_text(value)
+    found = _VERSION_NUMBER.search(text) if text else None
+    return found.group(0) if found else None
+
+
+# Платформа фичи записана в названии: одна фича АБМ — строка на iOS и строка на Android
+_FEATURE_OS = (("iOS", re.compile(r"(?i)\b(?:ios|айос)\b")), ("Android", re.compile(r"(?i)\b(?:android|андроид)\b")))
+_FEATURE_OS_WORD = re.compile(r"(?i)[\s\-–—_/:(\[]*\b(?:ios|айос|android|андроид)\b[\s)\]]*")
+
+
+def feature_os(name: object, platform: object = None) -> str | None:
+    """iOS или Android из колонки platform, иначе из названия; обе или ни одной — None."""
+    for text in (as_text(platform), as_text(name)):
+        found = [os for os, pattern in _FEATURE_OS if text and pattern.search(text)]
+        if len(found) == 1:
+            return found[0]
+    return None
+
+
+def feature_title(name: object) -> str | None:
+    """Название без слова платформы: по нему строки iOS и Android собираются в одну фичу."""
+    text = as_text(name)
+    if text is None or feature_os(text) is None:
+        return text
+    title = " ".join(_FEATURE_OS_WORD.sub(" ", text).split()).strip(" -–—_:/.,")
+    return title or text
+
+
+def feature_date(value: object) -> date | None:
+    return as_date(value)
+
+
+def feature_flag(value: object) -> bool | None:
+    """not_planned_for_all: пусто — False; нераспознанное — None."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    text = as_text(value)
+    if text is None:
+        return False
+    folded = text.casefold()
+    if folded in FEATURE_FLAG_TRUE:
+        return True
+    if folded in FEATURE_FLAG_FALSE:
+        return False
+    return None
+
+
+def feature_problems(row: FeatureRow) -> list[str]:
+    """Общий контракт строки rollouts_data для проверки и конвертера: только номер строки, без значений."""
+    codes = []
+    filled = [raw for raw in row.milestones if as_text(raw) is not None]
+    if filled and not row.name:
+        codes.append("feature-missing-name")
+    if any(feature_date(raw) is None for raw in filled):
+        codes.append("feature-invalid-milestone")
+    if as_text(row.planned_all) is not None and feature_date(row.planned_all) is None:
+        codes.append("feature-invalid-planned")
+    if feature_flag(row.not_planned_all) is None:
+        codes.append("feature-invalid-not-planned")
+    return [f"{FEATURES_SHEET}:{row.row}: {code}" for code in codes]
+
+
 def incident_problems(row: IncidentRow) -> list[str]:
     """Общий безопасный контракт аварии для проверки и конвертера."""
     codes = []
@@ -765,7 +861,7 @@ def read_extract(workbook, *, local=False) -> Extract:
     plan: list[PlanRow] = []
     labels: list[LabelRow] = []
     insights: list[InsightRow] = []
-    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: []}
+    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: [], FEATURES_SHEET: []}
 
     dropped, overlap, missing = _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events)
     if not ratings:
@@ -773,13 +869,14 @@ def read_extract(workbook, *, local=False) -> Extract:
     extract = Extract(ratings, dictionaries, plan, labels, insights,
                       import_warnings=["import-fragments-overlap"] if overlap else [],
                       rollouts=events[ROLLOUTS_SHEET], incidents=events[INCIDENTS_SHEET],
-                      dropped_fragments=dropped, audience=events[AUDIENCE_SHEET], missing_from_fragments=missing)
+                      dropped_fragments=dropped, audience=events[AUDIENCE_SHEET], missing_from_fragments=missing,
+                      features=events[FEATURES_SHEET])
     return prepare_import(extract, local=local)
 
 
 def read_service_sheets(workbook) -> None:
     """Только формат листов: связи с оценками проверит сборка, когда оценки появятся."""
-    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: []}
+    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: [], FEATURES_SHEET: []}
     _read_workbook(workbook, [], {}, [], [], [], events)
 
 
@@ -867,7 +964,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
         notices.append("import-unused-plan")
     return Extract(ratings, extract.dictionaries, plan, extract.labels, extract.insights, notices,
                    extract.rollouts, extract.incidents, resolved, extract.dropped_fragments, extract.audience,
-                   extract.missing_from_fragments)
+                   extract.missing_from_fragments, extract.features)
 
 
 def _replace_older(fragments: list[tuple[int, list[Rating]]], rows: list[Rating]) -> bool:
@@ -927,6 +1024,8 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
             events[name].extend(_read_incidents(sheet, header))
         elif name == AUDIENCE_SHEET:
             events[name].extend(_read_audience(sheet, header))
+        elif name == FEATURES_SHEET:
+            events[name].extend(_read_features(sheet, header))
         elif name == DICTIONARY_SHEET or name.startswith(DICTIONARY_SHEET_PREFIX):
             _read_dictionary_sheet(sheet, header, dictionaries, shared)
         else:
@@ -1217,6 +1316,42 @@ def _read_audience(sheet, header):
             mau=cell(row, "mau"),
             surveyed=cell(row, "получили опрос"),
             triggered=cell(row, "сработал триггер"),
+        )
+
+
+def _read_features(sheet, header):
+    """Вехи раскатки фич: колонки по имени без учёта регистра, в любом порядке; значения проверяет feature-rows."""
+    positions = {}
+    for index, written in enumerate(header):
+        key = written.casefold() if written else None
+        if key not in FEATURE_COLUMNS and key not in FEATURE_OPTIONAL_COLUMNS:
+            continue
+        if key in positions:
+            raise SchemaError(f"лист «{FEATURES_SHEET}»: повтор колонки '{written}'")
+        positions[key] = index
+    missing = [name for name in FEATURE_COLUMNS if name not in positions]
+    if missing:
+        raise SchemaError(f"лист «{FEATURES_SHEET}»: нет обязательных колонок {missing}")
+
+    def cell(row, name):
+        index = positions.get(name)
+        return row[index] if index is not None and index < len(row) else None
+
+    for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+        if row is None or all(cell_value is None or as_text(cell_value) is None for cell_value in row):
+            continue
+        yield FeatureRow(
+            row=number,
+            name=as_text(cell(row, "feature_name")),
+            version=cell(row, "version"),
+            milestones=tuple(cell(row, name) for name in FEATURE_MILESTONES),
+            planned_all=cell(row, "planned_active_all"),
+            not_planned_all=cell(row, "not_planned_for_all"),
+            status=as_text(cell(row, "status")),
+            platform=as_text(cell(row, "platform")),
+            team=as_text(cell(row, "team")),
+            area=as_text(cell(row, "functional_area")),
+            description=as_text(cell(row, "description")),
         )
 
 

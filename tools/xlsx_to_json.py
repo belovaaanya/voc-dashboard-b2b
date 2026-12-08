@@ -26,8 +26,9 @@ from pathlib import Path
 
 from voc_schema import (
     ANNOTATION_FIELDS,
-    AUDIENCE_SHEET, EMOTION_FIELDS, INSIGHTS_SHEET, MARKS, PIN_FIELDS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, SchemaError,
-    audience_count, incident_effect, incident_problems, load, rollout_users,
+    AUDIENCE_SHEET, EMOTION_FIELDS, INSIGHTS_SHEET, MARKS, PIN_FIELDS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, FeatureRow,
+    SchemaError, audience_count, feature_date, feature_flag, feature_os, feature_problems, feature_title, feature_version, incident_effect,
+    incident_problems, load, rollout_users,
 )
 
 DEFAULT_SOURCE = Path("data/voc-dashboard.xlsx")
@@ -78,6 +79,7 @@ def reject_unrepresentable(extract: Extract) -> None:
         if row.channel is not None and row.channel not in channels:
             problems.append(f"{ROLLOUTS_SHEET}:{row.row}: канал без оценок")
     problems.extend(problem for row in extract.incidents for problem in incident_problems(row))
+    problems.extend(problem for row in extract.features for problem in feature_problems(row))
     # Аудитория: без месяца или с дробным счётчиком строка в JSON исказилась бы — канал и сегмент проверяет check_data
     for row in extract.audience:
         if row.month is None:
@@ -206,7 +208,7 @@ def build_pins(extract: Extract) -> dict:
     }}
 
 
-def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
+def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_history: dict | None = None) -> dict:
     operations = {
         channel: {
             trigger: {"kp": kp, "product": product}
@@ -289,8 +291,55 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]]) -> dict:
         "rollouts": rollouts,
         "incidents": incidents,
         "audience": audience,
+        "features": build_features(extract.features, plan_history),
         "emotions": {"labelled_from": dict(sorted(labelled_from.items()))},
     }
+
+
+def _iso_day(value: object) -> str | None:
+    day = feature_date(value)
+    return day.isoformat() if day else None
+
+
+def plan_key(row: FeatureRow) -> str:
+    """Фича и платформа: одно название у строк iOS и Android не должно смешивать их планы."""
+    return f"{row.name} · {feature_os(row.name, row.platform) or '—'}"
+
+
+def remember_plans(history: dict, rows: list[FeatureRow]) -> dict:
+    """История плана «на всех» по фиче и платформе (data-model §3.7): новая дата дописывается, прежние остаются."""
+    remembered = {key: list(dates) for key, dates in history.items()}
+    for row in rows:
+        planned = _iso_day(row.planned_all)
+        if row.name and planned and remembered.get(plan_key(row), [None])[-1] != planned:
+            remembered.setdefault(plan_key(row), []).append(planned)
+    return remembered
+
+
+def build_features(rows: list[FeatureRow], plan_history: dict | None = None) -> list[dict]:
+    """Вехи раскатки фич (data-model §3.7): только строки хотя бы с одной вехой."""
+    iso = _iso_day
+    history = plan_history or {}
+
+    features = []
+    for row in rows:
+        milestones = [iso(raw) for raw in row.milestones]
+        if not any(milestones):
+            continue
+        features.append({
+            "name": row.name, "title": feature_title(row.name), "os": feature_os(row.name, row.platform),
+            "version": feature_version(row.version), "status": row.status, "platform": row.platform,
+            "team": row.team, "area": row.area, "description": row.description,
+            "rollout_10k": milestones[0], "rollout_100k": milestones[1], "rollout_all": milestones[2],
+            "planned_all": iso(row.planned_all), "not_planned_all": bool(feature_flag(row.not_planned_all)),
+            "planned_was": list(dict.fromkeys(day for day in history.get(plan_key(row), ()) if day != iso(row.planned_all))),
+        })
+    features.sort(key=lambda item: (min(filter(None, (item["rollout_10k"], item["rollout_100k"], item["rollout_all"]))),
+                                    item["name"] or ""))
+    # Сортировка устойчива: внутри версии остаётся порядок вех. 12.10 выше 12.9, 12.3.1 выше 12.3, без версии — в конце
+    features.sort(key=lambda item: (item["version"] is not None, tuple(map(int, (item["version"] or "0").split(".")))),
+                  reverse=True)
+    return features
 
 
 def find_unmapped(extract: Extract) -> set[tuple[str, str]]:
@@ -372,12 +421,13 @@ def add_pins(pins: dict, out: Path) -> None:
     clean_stale(out, [PINS_ROLE], {file["name"] for file in files})
 
 
-def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, source_name: str, *, local=False):
+def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, source_name: str, *, local=False,
+               plan_history: dict | None = None):
     """JSON сайта и манифест в `out`; прежние версии своих файлов удаляются. Общий для CLI и приложения."""
     out.mkdir(parents=True, exist_ok=True)
     ratings = build_ratings(extract)
     verbatim = build_verbatim(extract)
-    reference = build_reference(extract, unmapped)
+    reference = build_reference(extract, unmapped, plan_history)
 
     files = [
         write_hashed(out, "ratings", ratings),

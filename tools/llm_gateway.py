@@ -32,6 +32,7 @@ INLINE_COMMENT = re.compile(r"\s+#.*$")
 THINK_END = "</think>"
 FENCE = re.compile(r"```(?:json)?", re.IGNORECASE)
 
+# Правка промпта — только с прогоном `tools/conclusion_eval.py` до и после (docs/blocks-conclusion.md#эвал-промпта).
 INSTRUCTIONS = """Ты аналитик VOC (Voice of Customer, средняя оценка клиентов от 1 до 5) B2B-банка.
 Ниже JSON с агрегатами выбранного среза: канал, период, фильтры, VOC периода,
 дневные аномалии и кандидаты в причины итогового изменения VOC к прошлому периоду.

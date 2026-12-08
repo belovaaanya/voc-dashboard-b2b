@@ -327,6 +327,40 @@ class PartialImportTest(unittest.TestCase):
         self.assertEqual(result["rejected"][0]["hint"], "Файл «audience», строка 2: месяц не читается. Запишите его как 2026-10 или датой первого дня: 01.10.2026.")
         self.assertTrue(self.built(), "без листа аудитории дашборд собран")
 
+    def test_features_sheet_imports_with_the_others(self):
+        """Вехи раскатки фич — в том же окне: `;` и cp1251, как выгрузка; ошибка строки — фразой без значений."""
+        header = "feature_name;description;version;rollout_10k;rollout_100k;rollout_active_all;not_planned_for_all\n"
+        good = (header + "Выписка;;12.3;2026-08-05 09:00:00.000;;;false\nЧерновик;;12.4;;;;\n").encode("cp1251")
+        result = self.load(*self.good, ("rollouts_data.csv", good))
+        self.assertEqual(result.get("rejected_files", []), [])
+        self.assertIn("rollouts_data", self.names())
+        reference = next(file["name"] for file in self.built()["files"] if file["role"] == "reference")
+        rows = json.loads((self.store.data_dir / reference).read_text(encoding="utf-8"))["features"]
+        self.assertEqual([(row["name"], row["version"], row["rollout_10k"]) for row in rows], [("Выписка", "12.3", "2026-08-05")])
+        broken = (header + "Выписка;;12.3;5 августа;;;\n").encode("cp1251")
+        result = self.load(*self.good, ("rollouts_data.csv", broken))
+        self.assertEqual(result["rejected_files"], ["rollouts_data.csv"])
+        self.assertEqual(result["rejected"][0]["hint"], "Файл «rollouts_data», строка 2: дата раскатки в rollout_10k, rollout_100k "
+                                                        "или rollout_active_all не читается. Запишите её как 2026-10-31 или 31.10.2026.")
+        self.assertNotIn("5 августа", result["rejected"][0]["hint"])
+        self.assertTrue(self.built(), "без листа вех дашборд собран")
+
+    def test_moved_plan_is_remembered_between_imports(self):
+        """Выгрузка хранит одну плановую дату: прежнюю помнит приложение, повтор той же выгрузки её не теряет."""
+        header = "feature_name;version;rollout_10k;rollout_100k;rollout_active_all;planned_active_all\n"
+        upload = lambda planned: ("rollouts_data.csv", (header + f"Выписка;12.3;2026-08-05;;;{planned}\n").encode("cp1251"))
+
+        def features():
+            reference = next(file["name"] for file in self.built()["files"] if file["role"] == "reference")
+            return json.loads((self.store.data_dir / reference).read_text(encoding="utf-8"))["features"]
+
+        self.load(*self.good, upload("2026-09-30"))
+        self.assertEqual(features()[0]["planned_was"], [], "первая загрузка: сдвигов ещё нет")
+        self.load(upload("2026-11-15"))
+        self.assertEqual((features()[0]["planned_all"], features()[0]["planned_was"]), ("2026-11-15", ["2026-09-30"]))
+        self.load(upload("2026-11-15"))
+        self.assertEqual(features()[0]["planned_was"], ["2026-09-30"], "та же выгрузка ещё раз историю не стирает")
+
     def test_every_schema_message_is_translated(self):
         for text, expected in (
             ("лист «НИБ»: нет обязательных колонок ['A', 'B', 'C', 'D', 'E']", "не похож на лист оценок"),
@@ -342,6 +376,7 @@ class PartialImportTest(unittest.TestCase):
             ("incidents:1: event-duplicate-column", "«incidents»"),
             ("event-duplicate-column: повтор", "«rollouts»"),
             ("лист «audience»: нет обязательных колонок ['канал', 'сегмент', 'месяц', 'mau']", "должны быть: канал, сегмент, месяц, mau, получили опрос"),
+            ("лист «rollouts_data»: нет обязательных колонок ['rollout_10k']", "должны быть: feature_name, version, rollout_10k"),
             ("строк, которые нельзя сконвертировать: 3", "не удалось прочитать"),
         ):
             with self.subTest(text=text):

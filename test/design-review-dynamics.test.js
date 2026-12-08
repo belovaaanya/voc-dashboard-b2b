@@ -109,13 +109,10 @@ test('неделя 16–22.11: у графика нет системной по�
   assert.doesNotMatch(hovered, /stroke|filter/, 'ореола и свечения нет');
 });
 
-test('неделя 16–22.11: полоса событий под графиком — только в разделе «Для аналитика» и только из готовых событий календаря', async () => {
+test('неделя 16–22.11: полоса событий под графиком — только из готовых событий календаря', async () => {
   const { calendarEventsOf } = await import('../site/js/state/event-analysis.js');
   const withRollout = { ...reference, rollouts: [{ channel: 'АБМ', date: '2026-05-10', users: 10, feature: 'Новый экран' }] };
   const stripHeight = (block) => block.element.querySelector('.chart-stage').style.getPropertyValue('--chart-events-height');
-  const main = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
-  renderDynamics(main, { ...context(), reference: withRollout });
-  assert.equal(stripHeight(main), '', 'на главной полосы нет');
   const analyst = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
   const ctx = { ...context(), reference: withRollout, analyst: true };
   renderDynamics(analyst, ctx);
@@ -123,6 +120,25 @@ test('неделя 16–22.11: полоса событий под графико
   calendarEventsOf(ctx);
   renderDynamics(analyst, ctx);
   assert.match(stripHeight(analyst), /^\d+px$/, 'positive control: события готовы — место под полосу есть');
+});
+
+test('08.12: на главной («Для продакта») в полосе только крит. снижение, авария и релиз; в «Для аналитика» — все типы', async () => {
+  const { calendarEventsOf } = await import('../site/js/state/event-analysis.js');
+  const events = { ...reference,
+    rollouts: [{ channel: 'АБМ', date: '2026-05-10', users: 10, feature: 'Новый экран' }],
+    incidents: [{ channel: 'АБМ', date: '2026-05-07', effect: 0.12, product: 'Платежи', description: 'Сбой отправки' }] };
+  const legendOf = (analyst) => {
+    const ctx = { ...context(), reference: events, analyst };
+    calendarEventsOf(ctx);
+    const block = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
+    renderDynamics(block, ctx);
+    return block.element.querySelector('.chart-events-legend')?.querySelectorAll('.legend-item').map(readableText) ?? [];
+  };
+  assert.deepEqual(legendOf(false), ['Авария'], 'раскатки на главной нет, авария есть');
+  assert.deepEqual(legendOf(true), ['Авария', 'Раскатка АБМ'], 'positive control: в «Для аналитика» раскатка остаётся');
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync('site/js/blocks/dynamics.js', 'utf8'),
+    /PRODUCT_LANE_KINDS = new Set\(\[ANOMALY_EVENT, INCIDENT_EVENT, RELEASE_EVENT\]\)/, 'три типа главной — снижение, авария, релиз');
 });
 
 test('правка к 1.4.20: прошлого периода нет ни на главной, ни в «Для аналитика» — ни пунктира, ни подписи', () => {
@@ -162,9 +178,6 @@ test('правка к 1.4.20: подписи значений — как в 1.4.
 test('неделя 16–22.11: под полосой событий — легенда типов, наведение на тип объясняет его', async () => {
   const { calendarEventsOf } = await import('../site/js/state/event-analysis.js');
   const withRollout = { ...reference, rollouts: [{ channel: 'АБМ', date: '2026-05-10', users: 10, feature: 'Новый экран' }] };
-  const main = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
-  renderDynamics(main, { ...context(), reference: withRollout });
-  assert.equal(main.element.querySelector('.chart-events-legend'), null, 'на главной полосы и легенды нет');
   const analyst = createBlock({ id: 'dynamics', title: 'Динамика VOC', level: 3 });
   const ctx = { ...context(), reference: withRollout, analyst: true };
   calendarEventsOf(ctx);

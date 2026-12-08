@@ -30,6 +30,7 @@ import { renderEmotions } from './blocks/emotions.js';
 import { incidentRule, renderIncidentRules } from './blocks/incident-rules.js';
 import { renderRatingPath } from './blocks/rating-path.js';
 import { renderTriggerDrift } from './blocks/trigger-drift.js';
+import { renderFeatureRollouts } from './blocks/feature-rollouts.js';
 import { channelsOf, metricSegments } from './core/dimensions.js';
 import { renderEmptyHeader, renderHeader } from './shell/header.js';
 import { SECTIONS, renderSideNav, statusTag } from './shell/side-nav.js';
@@ -106,6 +107,7 @@ const BLOCKS = [
   { id: 'incident-series', title: 'Ниже плана несколько дней подряд', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(SERIES_RULE), page: 'incidents' },
   { id: 'incident-drop', title: 'Снижение к своему уровню', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(DROP_RULE), page: 'incidents' },
   { id: 'incident-decline', title: 'Затяжное снижение', host: 'incidents', modifier: 'card--incident-rule', render: incidentRule(DECLINE_RULE), page: 'incidents' },
+  { id: 'feature-rollouts', title: 'Раскатки фич по версиям', host: 'features', modifier: 'card--feature-rollouts', render: renderFeatureRollouts, page: 'features' },
 ];
 /*
   J-?: видимый заголовок главной — «Для продакта», в паре с «Для аналитика»: «Главная» на главной ничего не различала.
@@ -232,7 +234,7 @@ function groupFromSlot(spec) {
 
 
 const HOST_IDS = ['header', 'page-meta', 'metrics', 'main', 'rail-main', 'drivers', 'problems', 'analyst-top', 'full',
-  'digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'role-tiles', 'incidents', 'rollout'];
+  'digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'role-tiles', 'incidents', 'rollout', 'features'];
 
 function pageHosts() {
   const hosts = Object.fromEntries(HOST_IDS.map((id) => [id, document.getElementById(id)]));
@@ -376,7 +378,7 @@ function renderPageHeader(env, context) {
     metaHost: hosts['page-meta'],
     /* J-168: на странице ролей фильтры и база дельт не действуют — в шапке канал, период, сегмент, ОС и «С кэшбеком» */
     slim: state.page === 'roles',
-    channelOnly: state.page === 'incidents',
+    channelOnly: state.page === 'incidents' || state.page === 'features',
     periodOnly: state.page === ROLE_FOCUS_PAGE,
     /* Заголовок страницы — имя пункта меню; на экране — у вида главной, у остальных его называет первая карточка */
     pageTitle: { text: pageTitleOf(state.page), visible: viewOf(state.page) === DEFAULT_PAGE, statusNode: pageStatus(state.page) === BETA ? statusTag(BETA) : null },

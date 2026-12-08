@@ -28,6 +28,9 @@ from voc_schema import (
     DICTIONARY_COLUMNS,
     DICTIONARY_SHEET_PREFIX,
     EMOTION_FIELDS,
+    FEATURE_COLUMNS,
+    FEATURE_OPTIONAL_COLUMNS,
+    FEATURES_SHEET,
     PIN_FIELDS,
     INCIDENT_COLUMNS,
     INCIDENTS_SHEET,
@@ -367,6 +370,68 @@ ROLLOUTS = [
     ("НИБ", date(2026, 5, 19), 4000, None),
     (None, date(2026, 5, 6), 15000, "Обновлённый вход"),
 ]
+# Вехи раскатки фич АБМ (rollouts_data): название, версия как в выгрузке, область, команда, платформа,
+# день старта от FEATURE_START, сколько вех пройдено (0–3), плановая дата «на всех», «не планируется на всех».
+FEATURE_START = date(2026, 3, 2)
+FEATURES = [
+    ("Шаблоны платежей", "12.1", "Платежи", "Платежи", "all", 0, 3, None, False),
+    ("Повтор платежа из истории", "12.1", "Платежи", "Платежи", "all", 5, 3, None, False),
+    ("Тёмная тема", "12.1", "Оформление", "Платформа", "ios", 9, 3, None, False),
+    ("Push о поступлениях", "12.1", "Уведомления", "Каналы", "android", 12, 2, None, False),
+    ("Новая авторизация по биометрии", "12.2", "Вход", "Платформа", "all", 16, 3, None, False),
+    ("Выписка в PDF", "12.2", "Счета", "Счета", "all", 19, 3, None, False),
+    ("Фильтры в истории операций", "12.2", "Счета", "Счета", "all", 23, 2, date(2026, 6, 15), False),
+    ("Подпись пачки платёжек", "12.2", "Платежи", "Платежи", "all", 26, 1, None, False),
+    ("Курсы валют на главной", "12.3", "Валютный контроль", "ВЭД", "all", 30, 3, None, False),
+    ("Онлайн-чат с менеджером", "12.3", "Поддержка", "Каналы", "all", 33, 2, None, False),
+    ("Сканер QR для оплаты", "12.3", "Платежи", "Платежи", "android", 36, 3, None, False),
+    ("Виджет остатка на счёте", "12.3", "Счета", "Счета", "ios", 38, 1, None, False),
+    ("Контрагенты из ЕГРЮЛ", "12.3.1", "Платежи", "Платежи", "all", 41, 2, None, False),
+    ("Автоплатёж налогов", "12.3.1", "Налоги", "Налоги", "all", 43, 1, date(2026, 7, 1), False),
+    ("Новый экран платежей", "12.4", "Платежи", "Платежи", "all", 47, 3, None, False),
+    ("Зарплатный проект в приложении", "Релиз 12.4", "Зарплата", "Зарплата", "all", 49, 2, None, False),
+    ("Запрос справок онлайн", "12.4", "Документы", "Документы", "all", 52, 1, None, False),
+    ("Карта бизнес-кешбэка", "12.4", "Карты", "Карты", "ios", 54, 1, None, True),
+    ("Напоминания о налогах", "12.4", "Налоги", "Налоги", "all", 56, 2, None, False),
+    ("Обновлённый вход", "12.5", "Вход", "Платформа", "all", 60, 2, date(2026, 6, 20), False),
+    ("Шаблоны выписки", "12.5", "Счета", "Счета", "all", 63, 1, None, False),
+    ("Голосовой помощник", "12.5 beta", "Поддержка", "Каналы", "android", 66, 1, None, False),
+    ("Документы на подпись", "12.5", "Документы", "Документы", "all", 69, 1, None, False),
+    ("Лимиты по картам сотрудников", "12.10", "Карты", "Карты", "all", 72, 1, None, False),
+    ("Экспорт в 1С", "12.10", "Интеграции", "Интеграции", "all", 74, 1, None, False),
+    ("Онбординг нового клиента", None, "Онбординг", "Каналы", "all", 20, 3, None, False),
+    ("Рекомендации продуктов", "-", "Продажи", "Продажи", "all", 45, 1, None, True),
+    ("Опрос после платежа", None, "Обратная связь", "Каналы", "all", 58, 2, None, False),
+    ("Сравнение тарифов", "12.6", "Тарифы", "Продажи", "all", 80, 0, date(2026, 8, 1), False),
+    ("Мультивалютный счёт", None, "Валютный контроль", "ВЭД", "all", 85, 0, None, False),
+]
+# Дни от старта до охвата 100 тыс. и всех клиентов
+FEATURE_STAGE_DAYS = (0, 8, 20)
+
+
+def _feature_rows() -> list[list[object]]:
+    """Вехи — текстом с миллисекундами, как в выгрузке; невыпущенная веха — пустая ячейка.
+
+    Платформа — в названии, как в выгрузке: фича «all» — строка iOS и строка Android, Android позже и иногда на ступень
+    отстаёт; каждая пятая раскатка идёт сразу с 10 тыс. на всех, без 100 тыс. Версии iOS нумеруются отдельно: 12.x → 6.x.
+    """
+    rows = []
+    for index, (name, version, area, team, platform, start, stages, planned, not_planned) in enumerate(FEATURES):
+        variants = [("iOS", 0, stages), ("Android", 3, stages - (index % 3 == 0 and stages > 1))] if platform == "all" \
+            else [({"ios": "iOS", "android": "Android"}[platform], 0, stages)]
+        for os, shift, reached in variants:
+            launched = FEATURE_START + timedelta(days=start + shift)
+            milestones = [f"{launched + timedelta(days=days)} 1{index % 10}:00:00.000" if stage < reached else None
+                          for stage, days in enumerate(FEATURE_STAGE_DAYS)]
+            if index % 5 == 0 and reached == 3:
+                milestones[1] = None
+            status = "active_all" if reached == 3 else "in_progress" if reached else "planned"
+            release = re.sub(r"\b12\.", "6.", version, count=1) if os == "iOS" and version else version
+            rows.append([f"{name} ({os})", release, *milestones, status, None, team, area,
+                         f"Синтетическое описание: {name.lower()}", planned, "true" if not_planned else "false"])
+    return rows
+
+
 INCIDENTS = [
     ("АБМ", DIP_DAY, 0.12, "Сбой отправки платежей"),
     (None, date(2026, 4, 15), 5, "Недоступен вход"),
@@ -713,6 +778,7 @@ def write_workbook(path: Path, ratings: dict[str, list[list[object]]]) -> None:
     add_sheet(INSIGHTS_SHEET, INSIGHT_COLUMNS, AGENT_INSIGHTS)
     add_sheet(ROLLOUTS_SHEET, ROLLOUT_COLUMNS, ROLLOUTS)
     add_sheet(INCIDENTS_SHEET, INCIDENT_COLUMNS, INCIDENTS)
+    add_sheet(FEATURES_SHEET, FEATURE_COLUMNS + FEATURE_OPTIONAL_COLUMNS, _feature_rows())
 
     for sheet in workbook.worksheets:
         for column, width in zip("ABCDEFGHIJKL", (22, 13, 13, 14, 20, 46, 12, 60, 60, 16, 16, 46)):

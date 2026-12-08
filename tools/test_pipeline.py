@@ -63,6 +63,7 @@ def copy_of(extract: vs.Extract) -> vs.Extract:
         insights=list(extract.insights),
         rollouts=list(extract.rollouts),
         incidents=list(extract.incidents),
+        features=list(extract.features),
     )
 
 
@@ -220,6 +221,19 @@ def break_audience_duplicate(extract):
 
 def break_audience_count(extract):
     extract.audience.append(vs.AudienceRow(row=2, channel=extract.channels[0], segment=None, month="2026-05", mau=-3, surveyed=1.5))
+
+
+def break_feature_milestone(extract):
+    """В сэмпле лист rollouts_data есть: поломка делает веху нечитаемой."""
+    extract.features[0] = replace(extract.features[0], milestones=("первое августа", None, None))
+
+
+def break_feature_name(extract):
+    extract.features[0] = replace(extract.features[0], name=None)
+
+
+def break_feature_flag(extract):
+    extract.features[0] = replace(extract.features[0], not_planned_all="может быть")
 
 
 def break_rollout_date(extract):
@@ -471,6 +485,9 @@ CASES = [
     ("audience-rows", break_audience_month),
     ("audience-rows", break_audience_duplicate),
     ("audience-rows", break_audience_count),
+    ("feature-rows", break_feature_milestone),
+    ("feature-rows", break_feature_name),
+    ("feature-rows", break_feature_flag),
     ("incident-rows", break_incident_date),
     ("incident-rows", break_incident_missing_start),
     ("incident-rows", break_incident_missing_end),
