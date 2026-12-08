@@ -254,7 +254,7 @@ test('CONV-16 пометка заглушки на карточке: стави�
   assert.ok(!pending(), 'дни плана у аналитика — без пометки заглушки');
 });
 
-test('CONV-17 поток — общий funnelFlow: серый по колонкам, два полупрозрачных внешних слоя, левый край уходит в прогрессивное размытие', async () => {
+test('CONV-17 поток — общий funnelFlow: серый по колонкам, два полупрозрачных внешних слоя, прогрессивное размытие через всё сужение', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { beamNode } = await import('../site/js/blocks/conversion.js');
@@ -265,20 +265,26 @@ test('CONV-17 поток — общий funnelFlow: серый по колонк
   const byId = Object.fromEntries(all.filter((node) => node.getAttribute('id')).map((node) => [node.getAttribute('id'), node]));
   const ref = (value) => value?.match(/#([^)]+)/)?.[1];
   const classes = (group) => [...group.querySelectorAll('*')].filter((node) => node.tagName === 'PATH').map((node) => node.attributes.class);
-  const soft = svg.querySelector('.funnel-flow__soft');
-  const crisp = svg.querySelector('.funnel-flow__crisp');
+  const levels = svg.querySelectorAll('.funnel-flow__level');
+  assert.ok(levels.length >= 3, 'positive control: несколько копий с убывающим размытием');
   const layers = ['funnel-flow__layer funnel-flow__layer--far', 'funnel-flow__layer funnel-flow__layer--near', 'funnel-flow__core'];
-  assert.deepEqual(classes(soft), layers);
-  assert.deepEqual(classes(crisp), layers, 'копии одного контура');
-  /* Маска — на внешней группе, размытие — на внутренней: маска режет уже размытый слой */
-  assert.ok(byId[ref(soft.children[0].getAttribute('filter'))], 'размытая копия');
-  assert.equal(crisp.children[0].getAttribute('filter'), null, 'чёткая — без размытия');
-  const opacities = (group) => [...byId[ref(byId[ref(group.getAttribute('mask'))].children[0].getAttribute('fill'))].children].map((stop) => Number(stop.getAttribute('stop-opacity')));
-  const left = opacities(soft);
-  const right = opacities(crisp);
-  assert.ok(left.length > 2, 'переход — частые стопы, а не скачок');
-  left.forEach((value, index) => assert.ok(Math.abs(value + right[index] - 1) < 1e-9, `стоп ${index}: маски дополняют друг друга`));
-  assert.deepEqual([left[0], left.at(-1)], [1, 0], 'у края размыто, к середине первой колонки — чётко');
+  levels.forEach((level) => assert.deepEqual(classes(level), layers, 'копии одного контура'));
+  /* Маска — на внешней группе, размытие — на внутренней: маска режет уже размытый слой; радиус убывает, последняя — чёткая */
+  const radius = (level) => {
+    const filter = byId[ref(level.children[0].getAttribute('filter'))];
+    return filter ? Math.max(...String(filter.children[0].getAttribute('stdDeviation')).split(' ').map(Number)) : 0;
+  };
+  const radii = levels.map(radius);
+  radii.slice(1).forEach((value, index) => assert.ok(value < radii[index], `копия ${index + 1} чётче предыдущей`));
+  assert.equal(radii.at(-1), 0, 'справа — чёткий поток');
+  /* Веса копий в каждой точке шкалы — в сумме 1 (шва нет); у края — самая размытая, в конце — чёткая */
+  const ramps = levels.map((level) => byId[ref(byId[ref(level.getAttribute('mask'))].children[0].getAttribute('fill'))]);
+  const weights = ramps.map((ramp) => [...ramp.children].map((stop) => Number(stop.getAttribute('stop-opacity'))));
+  weights[0].forEach((_, point) => assert.equal(weights.reduce((sum, row) => sum + row[point], 0), 1, `точка ${point}`));
+  assert.equal(weights[0][0], 1);
+  assert.equal(weights.at(-1).at(-1), 1);
+  /* Размытие идёт через всё сужение: от края MAU до левого края первой колонки, где поток вдвое тоньше (здесь — оценки) */
+  assert.deepEqual([Number(ramps[0].getAttribute('x1')), Number(ramps[0].getAttribute('x2'))], [0, 200]);
   /* Тоны по колонкам: у каждой колонки два стопа одного тона, от 0 (светлый) к 4 (тёмный) */
   assert.deepEqual(svg.querySelectorAll('.funnel-flow__stop').map((stop) => Number(stop.attributes.class.match(/--(\d)/)[1])), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
 });

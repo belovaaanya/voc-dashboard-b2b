@@ -82,26 +82,35 @@ function columnFill(id, first, columns, flat) {
 }
 
 /*
-  Левый край потока не обрывается, а уходит в прогрессивное размытие (правка пользователя 08.12): размытая и чёткая
-  копии одного контура под дополняющими масками — у края первой колонки размытая, к её середине — чёткая, шва нет;
-  у самого края поток ещё и гаснет в прозрачность (funnel-flow.css).
-  Радиусы по X и Y — отдельно: рамка растянута (`preserveAspectRatio: none`)
+  Прогрессивное размытие (правки пользователя 08.12): поток размыт сильнее всего у левого края и становится чётким
+  постепенно — на всём участке, где он сужается, до левого края первой узкой колонки (`focusEnd`). Копии одного контура
+  с убывающим радиусом `FLOW_BLUR` под масками-«домиками»: в каждой точке веса двух соседних копий в сумме — 1, шва
+  нет; у самого края поток ещё и гаснет в прозрачность (funnel-flow.css). Радиусы по X и Y — отдельно: рамка
+  растянута (`preserveAspectRatio: none`); последняя копия — чёткая
 */
-export const FLOW_BLUR = '10 7';
-const MASK_STOPS = 8;
+export const FLOW_BLUR = ['14 10', '8 6', '4 3', null];
+/* Колонка, где поток стал вдвое тоньше самого толстого: здесь размытие кончается */
+const NARROW = 0.5;
 
-/* Маска перехода по X от `from` к `to`: `soft` — видно слева и гаснет, `crisp` — наоборот; кривая гладкая (smoothstep) */
-function focusMask(id, name, [from, to]) {
-  const ramp = svgNode('linearGradient', null, { id: `${id}-${name}-ramp`, gradientUnits: 'userSpaceOnUse', x1: from, x2: to, y1: 0, y2: 0 });
-  for (let step = 0; step <= MASK_STOPS; step += 1) {
-    const t = step / MASK_STOPS;
-    const eased = t * t * (3 - 2 * t);
-    ramp.append(svgNode('stop', null, { offset: t, 'stop-color': 'white', 'stop-opacity': name === 'soft' ? 1 - eased : eased }));
+/* Левый край первой узкой колонки; узкой нет — правый край первой известной */
+function focusEnd(heights, columns, first) {
+  const top = Math.max(...heights.filter((height) => height !== null));
+  const narrow = heights.findIndex((height, index) => index > first && height !== null && height <= top * NARROW);
+  const edges = columnEdges(columns);
+  return narrow < 0 ? edges[first][1] : edges[narrow][0];
+}
+
+/* Маска копии `level` из `count`: вес 1 в своей точке шкалы [from, to], линейно к 0 у соседних; за краями — как у края */
+function levelMask(id, level, count, [from, to]) {
+  const ramp = svgNode('linearGradient', null, { id: `${id}-level-${level}-ramp`, gradientUnits: 'userSpaceOnUse', x1: from, x2: to, y1: 0, y2: 0 });
+  for (let point = 0; point < count; point += 1) {
+    const weight = point === level ? 1 : 0;
+    ramp.append(svgNode('stop', null, { offset: point / (count - 1), 'stop-color': 'white', 'stop-opacity': weight }));
   }
   /* Область шире рамки: маска не режет размытый край внутри неё; за рамкой поток гасит funnel-flow.css */
   const region = { x: -FLOW_VIEW.width, y: -FLOW_VIEW.height, width: FLOW_VIEW.width * 3, height: FLOW_VIEW.height * 3 };
-  const mask = svgNode('mask', null, { id: `${id}-${name}`, maskUnits: 'userSpaceOnUse', ...region });
-  mask.append(svgNode('rect', null, { ...region, fill: `url(#${id}-${name}-ramp)` }));
+  const mask = svgNode('mask', null, { id: `${id}-level-${level}`, maskUnits: 'userSpaceOnUse', ...region });
+  mask.append(svgNode('rect', null, { ...region, fill: `url(#${id}-level-${level}-ramp)` }));
   return [ramp, mask];
 }
 
@@ -117,11 +126,16 @@ export function funnelFlow(heights, columns, { id = 'funnel-flow', className, fl
   const first = heights.findIndex((height) => height !== null);
   if (first < 0) return svg;
   const defs = svgNode('defs');
-  const blur = svgNode('filter', null, { id: `${id}-blur`, x: '-20%', y: '-100%', width: '140%', height: '300%' });
-  blur.append(svgNode('feGaussianBlur', null, { stdDeviation: FLOW_BLUR }));
-  const [startX] = columnEdges(columns)[first];
-  const focus = [startX, columnCenters(columns)[first]];
-  defs.append(columnFill(id, first, columns, flat), blur, ...focusMask(id, 'soft', focus), ...focusMask(id, 'crisp', focus));
+  defs.append(columnFill(id, first, columns, flat));
+  const range = [columnEdges(columns)[first][0], focusEnd(heights, columns, first)];
+  for (const [level, deviation] of FLOW_BLUR.entries()) {
+    if (deviation) {
+      const blur = svgNode('filter', null, { id: `${id}-blur-${level}`, x: '-20%', y: '-100%', width: '140%', height: '300%' });
+      blur.append(svgNode('feGaussianBlur', null, { stdDeviation: deviation }));
+      defs.append(blur);
+    }
+    defs.append(...levelMask(id, level, FLOW_BLUR.length, range));
+  }
   svg.append(defs);
   const core = heights.map((height) => (height === null ? null : (height * FLOW_CORE * FLOW_VIEW.height) / 2));
   const band = () => {
@@ -134,13 +148,13 @@ export function funnelFlow(heights, columns, { id = 'funnel-flow', className, fl
     return group;
   };
   /* Маска — на внешней группе, размытие — на внутренней: маска режет уже размытый слой, иначе размылся бы и переход */
-  const soft = svgNode('g', 'funnel-flow__soft', { mask: `url(#${id}-soft)` });
-  const blurred = band();
-  blurred.setAttribute('filter', `url(#${id}-blur)`);
-  soft.append(blurred);
-  const crisp = svgNode('g', 'funnel-flow__crisp', { mask: `url(#${id}-crisp)` });
-  crisp.append(band());
-  svg.append(soft, crisp);
+  for (const [level, deviation] of FLOW_BLUR.entries()) {
+    const masked = svgNode('g', 'funnel-flow__level', { mask: `url(#${id}-level-${level})` });
+    const copy = band();
+    if (deviation) copy.setAttribute('filter', `url(#${id}-blur-${level})`);
+    masked.append(copy);
+    svg.append(masked);
+  }
   return svg;
 }
 
