@@ -1,18 +1,15 @@
 /* Страница «Фичи АБМ»: диаграмма Ганта раскаток по версиям — docs/blocks-feature-rollouts.md */
 
 .feature-gantt {
-  /* Колонка названий; шкала — остальная ширина, не уже `--feature-gantt-scale` — дальше прокрутка */
-  --feature-gantt-name: calc(var(--space-10) * 7);
-  --feature-gantt-scale: calc(var(--space-10) * 16);
-  --feature-gantt-row: calc(var(--space-6) + var(--space-1));
-  --feature-gantt-bar: calc(var(--space-4) + var(--space-1));
-  /* Ступени охвата — доли одного тона раскатки (тег «Раскатка» календаря): чем больше клиентов, тем плотнее */
+  /* Шкала не уже `--feature-gantt-scale` — дальше прокрутка */
+  --feature-gantt-scale: calc(var(--space-10) * 28);
+  --feature-gantt-bar: calc(var(--space-8) + var(--space-1));
+  /* Ступени охвата — доли тона раскатки (D-64): чем больше клиентов, тем плотнее */
   --feature-gantt-10k: color-mix(in srgb, var(--color-purple) var(--tone-tint), transparent);
   --feature-gantt-100k: color-mix(in srgb, var(--color-purple) var(--tone-rim), transparent);
-  --feature-gantt-all: var(--color-purple);
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -36,24 +33,8 @@
 
 .feature-gantt__chart {
   position: relative;
-  min-width: calc(var(--feature-gantt-name) + var(--feature-gantt-scale));
-  padding-bottom: var(--space-2);
-}
-
-.feature-gantt__axis,
-.feature-gantt__group-head,
-.feature-gantt__row,
-.feature-gantt__grid {
-  display: grid;
-  grid-template-columns: var(--feature-gantt-name) minmax(0, 1fr);
-  align-items: center;
-}
-
-.feature-gantt__track {
-  position: relative;
-  height: 100%;
-  min-height: var(--feature-gantt-row);
-  margin-inline-end: var(--space-6);
+  min-width: var(--feature-gantt-scale);
+  padding: 0 var(--space-10) var(--space-4) 0;
 }
 
 /* Отметки шкалы: левый край — `--gantt-from`, ширина — до `--gantt-to` */
@@ -61,46 +42,45 @@
 .feature-gantt__today-tag,
 .feature-gantt__gridline,
 .feature-gantt__today,
-.feature-gantt__segment,
+.feature-gantt__bar,
 .feature-gantt__planned,
-.feature-gantt__span,
-.feature-gantt__done {
+.feature-gantt__span {
   position: absolute;
   left: calc(var(--gantt-from) * 100%);
 }
 
 .feature-gantt__axis {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  border-bottom: var(--divider-width) solid var(--color-border);
+  position: relative;
+  height: var(--space-8);
+  margin-bottom: var(--space-2);
 }
 
 .feature-gantt__month {
   top: 50%;
   translate: 0 -50%;
-  padding-inline-start: var(--space-1);
   color: var(--color-text-tertiary);
-  font: var(--type-axis);
-  letter-spacing: var(--tracking-axis);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
   white-space: nowrap;
 }
 
+/* «Сегодня» — чип над линией, как отметка текущего дня в макетах планов */
 .feature-gantt__today-tag {
+  z-index: 1;
   top: 50%;
   translate: -50% -50%;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-tag);
-  background: var(--color-text-strong);
-  color: var(--color-bg);
-  font: var(--type-axis);
-  letter-spacing: var(--tracking-axis);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--inverse-surface);
+  color: var(--inverse-text);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
   white-space: nowrap;
 }
 
 .feature-gantt__grid {
   position: absolute;
-  inset: 0 0 var(--space-2);
+  inset: var(--space-8) var(--space-10) 0 0;
   pointer-events: none;
 }
 
@@ -116,21 +96,19 @@
   background: var(--color-text-tertiary);
 }
 
-.feature-gantt__group + .feature-gantt__group {
-  border-top: var(--divider-width) solid var(--color-border);
-}
-
-.feature-gantt__group-head {
-  min-height: calc(var(--feature-gantt-row) + var(--space-2));
+.feature-gantt__group {
+  position: relative;
+  padding-bottom: var(--space-3);
 }
 
 .feature-gantt__toggle {
-  display: flex;
+  position: sticky;
+  left: 0;
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-width: 0;
-  min-height: var(--space-8);
-  padding: 0 var(--space-2) 0 0;
+  min-height: var(--space-10);
+  padding: 0 var(--space-3) 0 0;
   border: 0;
   background: none;
   color: var(--color-text-strong);
@@ -149,117 +127,165 @@
 }
 
 .feature-gantt__version {
-  font: var(--type-text-strong);
-  letter-spacing: var(--tracking-text-strong);
+  font: var(--type-title);
+  letter-spacing: var(--tracking-title);
   white-space: nowrap;
 }
 
 .feature-gantt__count {
-  overflow: hidden;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.feature-gantt__features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature-gantt__feature {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.feature-gantt__track {
+  position: relative;
+  height: var(--feature-gantt-bar);
+}
+
+.feature-gantt__track--span {
+  height: var(--space-2);
 }
 
 /* Свёрнутая версия: от первой вехи до последней — тонкой полосой */
 .feature-gantt__span {
-  top: 50%;
+  top: 0;
   width: max(var(--space-1), calc((var(--gantt-to) - var(--gantt-from)) * 100%));
   height: var(--space-1);
-  translate: 0 -50%;
   border-radius: var(--radius-pill);
   background: var(--feature-gantt-100k);
 }
 
-.feature-gantt__rows {
-  margin: 0;
-  padding: 0 0 var(--space-2);
-  list-style: none;
+/* Полоска раскатки — пилюля; цвета содержимого задаёт её вид: идёт раскатка или уже на всех */
+.feature-gantt__bar {
+  --bar-text: var(--color-text-strong);
+  --bar-quiet: var(--color-text-tertiary);
+  --chip-fill: var(--inverse-surface);
+  --chip-text: var(--inverse-text);
+  top: 0;
+  width: max(var(--feature-gantt-bar), calc((var(--gantt-to) - var(--gantt-from)) * 100%));
+  height: 100%;
+  container-type: inline-size;
+  border: var(--hairline) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-control);
+  cursor: default;
 }
 
-.feature-gantt__row {
-  min-height: var(--feature-gantt-row);
+.feature-gantt__bar--done {
+  --bar-text: var(--inverse-text);
+  --bar-quiet: var(--inverse-text-quiet);
+  --chip-fill: var(--inverse-text);
+  --chip-text: var(--inverse-surface);
+  border-color: var(--inverse-surface);
+  background: var(--inverse-surface);
+}
+
+/* Фича пошла сразу на всех — точка дня этой вехи, подпись справа */
+.feature-gantt__bar--point {
+  width: var(--feature-gantt-bar);
+  translate: -50% 0;
+}
+
+.feature-gantt__fills {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.feature-gantt__fill {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--fill-from) * 100%);
+  width: calc((var(--fill-to) - var(--fill-from)) * 100%);
+  background: var(--feature-gantt-10k);
+}
+
+.feature-gantt__fill--100k {
+  background: var(--feature-gantt-100k);
+}
+
+/* У раскатанной на всех ступени — засечками */
+.feature-gantt__bar--done .feature-gantt__fill {
+  border-left: var(--hairline) solid var(--bar-quiet);
+  background: none;
+}
+
+.feature-gantt__bar--done .feature-gantt__fill:first-child {
+  border-left: 0;
+}
+
+.feature-gantt__content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: 0 var(--space-1) 0 var(--space-4);
+  color: var(--bar-text);
 }
 
 .feature-gantt__name {
   overflow: hidden;
-  padding: 0 var(--space-3) 0 var(--space-6);
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
+  font: var(--type-text);
+  letter-spacing: var(--tracking-text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.feature-gantt__segment,
-.feature-gantt__planned {
-  top: 50%;
-  width: max(var(--space-1), calc((var(--gantt-to) - var(--gantt-from)) * 100%));
-  height: var(--feature-gantt-bar);
-  translate: 0 -50%;
-}
-
-.feature-gantt__segment {
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  container-type: inline-size;
-  --feature-gantt-fill: var(--feature-gantt-10k);
-  border-radius: var(--radius-tag);
-  background: var(--feature-gantt-fill);
-}
-
-.feature-gantt__segment--100k {
-  --feature-gantt-fill: var(--feature-gantt-100k);
-}
-
-/* Ступень ещё идёт: край к сегодняшнему дню гаснет */
-.feature-gantt__segment--open {
-  border-radius: var(--radius-tag) 0 0 var(--radius-tag);
-  background: linear-gradient(90deg, var(--feature-gantt-fill) calc(100% - var(--space-4)), transparent);
-}
-
-.feature-gantt__label {
-  padding-inline-start: var(--space-1);
-  color: var(--color-text-strong);
-  font: var(--type-axis);
-  letter-spacing: var(--tracking-axis);
+.feature-gantt__reach {
+  flex: none;
+  margin-left: auto;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--chip-fill);
+  color: var(--chip-text);
+  font: var(--type-caption-strong);
+  letter-spacing: var(--tracking-caption-strong);
   white-space: nowrap;
 }
 
-/* Подпись, которой не хватает места, уходит в подсказку названия */
-@container (width < 44px) {
-  .feature-gantt__label {
-    visibility: hidden;
+/* Короткая полоска: название и чип — справа от неё, цветами страницы */
+@container (width < 240px) {
+  .feature-gantt__content {
+    position: absolute;
+    top: 0;
+    left: 100%;
+    padding-left: var(--space-2);
+    color: var(--color-text-strong);
+  }
+
+  .feature-gantt__reach {
+    background: var(--inverse-surface);
+    color: var(--inverse-text);
+  }
+
+  .feature-gantt__name {
+    overflow: visible;
   }
 }
 
 .feature-gantt__planned {
+  top: 0;
+  width: calc((var(--gantt-to) - var(--gantt-from)) * 100%);
+  height: 100%;
   border: var(--divider-width) dashed var(--feature-gantt-100k);
   border-left: 0;
-  border-radius: 0 var(--radius-tag) var(--radius-tag) 0;
-}
-
-.feature-gantt__done {
-  top: 50%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  translate: calc(var(--status-dot-size-sm) * -1) -50%;
-}
-
-.feature-gantt__done-mark {
-  width: calc(var(--status-dot-size-sm) * 2);
-  height: calc(var(--status-dot-size-sm) * 2);
-  background: var(--feature-gantt-all);
-  rotate: 45deg;
-}
-
-.feature-gantt__done-label {
-  color: var(--color-text-strong);
-  font: var(--type-axis);
-  letter-spacing: var(--tracking-axis);
-  white-space: nowrap;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
 }

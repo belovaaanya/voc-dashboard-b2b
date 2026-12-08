@@ -561,6 +561,18 @@ class ImportTest(unittest.TestCase):
         workbook.close()
         return vs.load(self.source)
 
+    def test_feature_os_and_title_from_name(self):
+        """Платформа — из колонки platform или названия; название без неё собирает iOS и Android в одну фичу."""
+        for name, platform, os, title in (
+            ("Платежи (iOS)", None, "iOS", "Платежи"), ("Платежи Android", None, "Android", "Платежи"),
+            ("Платежи - Android", None, "Android", "Платежи"), ("iOS: Платежи", None, "iOS", "Платежи"),
+            ("Андроид. Выписка", None, "Android", "Выписка"), ("Выписка", "ios", "iOS", "Выписка"),
+            ("Лента iOS и Android", None, None, "Лента iOS и Android"), ("Профиль", None, None, "Профиль"),
+            ("Биосенсор", None, None, "Биосенсор"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual((vs.feature_os(name, platform), vs.feature_title(name)), (os, title))
+
     def test_feature_version_takes_first_number_as_written(self):
         for raw, expected in (("12.3", "12.3"), ("12.3.1", "12.3.1"), ("12.30", "12.30"), ("Релиз 12.4", "12.4"),
                               ("12.5 hotfix", "12.5"), ("12.6 / 12.7", "12.6"), ("-", None), ("", None), (None, None),
@@ -599,7 +611,7 @@ class ImportTest(unittest.TestCase):
                          [("Платёж", "12.10"), ("Прошлая", "12.9"), ("Заплатка", "12.3.1"), ("Ранняя", "12.3"), ("Выписка", "12.3"),
                           ("Чат", None)])
         self.assertEqual(features[4], {
-            "name": "Выписка", "version": "12.3", "status": "on", "platform": "ios", "team": "Т1", "area": "Счета",
+            "name": "Выписка", "title": "Выписка", "os": "iOS", "version": "12.3", "status": "on", "platform": "ios", "team": "Т1", "area": "Счета",
             "description": "О", "rollout_10k": "2026-08-05", "rollout_100k": None, "rollout_all": None,
             "planned_all": "2026-09-30", "not_planned_all": False,
         })

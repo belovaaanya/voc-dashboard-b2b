@@ -60,29 +60,53 @@ export function compareVersions(left, right) {
   return 0;
 }
 
-/** Фичи с полосками по версиям, новые сверху, «без версии» — последней; внутри версии — по первой вехе. */
+export const OS_ORDER = ['iOS', 'Android'];
+const osRank = (os) => (OS_ORDER.includes(os) ? OS_ORDER.indexOf(os) : OS_ORDER.length);
+const earliest = (dates) => dates.reduce((min, date) => (date < min ? date : min));
+const latest = (dates) => dates.reduce((max, date) => (date > max ? date : max));
+
+/**
+ * Версии → фичи → дорожки платформ. Фича — строки одной версии с общим `title` (iOS и Android — разные строки выгрузки).
+ * Версии новые сверху, «без версии» — последней; фичи — по первой вехе, дорожки — iOS, затем Android.
+ */
 export function groupByVersion(features, today) {
   const groups = new Map();
   for (const feature of features) {
     const timeline = featureTimeline(feature, today);
     if (!timeline) continue;
     const version = feature.version ?? NO_VERSION;
-    if (!groups.has(version)) groups.set(version, []);
-    groups.get(version).push({ feature, timeline });
+    const title = feature.title ?? feature.name;
+    if (!groups.has(version)) groups.set(version, new Map());
+    const byTitle = groups.get(version);
+    if (!byTitle.has(title)) byTitle.set(title, []);
+    byTitle.get(title).push({ feature, timeline });
   }
   return [...groups.entries()]
     .sort(([left], [right]) => compareVersions(left, right))
-    .map(([version, items]) => {
-      items.sort((a, b) => a.timeline.start.localeCompare(b.timeline.start) || a.feature.name.localeCompare(b.feature.name, 'ru'));
+    .map(([version, byTitle]) => {
+      const items = [...byTitle.entries()].map(([title, lanes]) => {
+        lanes.sort((a, b) => osRank(a.feature.os) - osRank(b.feature.os) || a.timeline.start.localeCompare(b.timeline.start));
+        return {
+          title,
+          lanes,
+          start: earliest(lanes.map(({ timeline }) => timeline.start)),
+          end: latest(lanes.map(({ timeline }) => timeline.planned?.to ?? timeline.end)),
+          done: lanes.every(({ timeline }) => timeline.done),
+        };
+      });
+      items.sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title, 'ru'));
       return {
         version,
         items,
-        start: items.reduce((min, { timeline }) => (timeline.start < min ? timeline.start : min), items[0].timeline.start),
-        end: items.reduce((max, { timeline }) => (timeline.end > max ? timeline.end : max), items[0].timeline.end),
-        done: items.filter(({ timeline }) => timeline.done).length,
+        start: earliest(items.map(({ start }) => start)),
+        end: latest(items.map(({ end }) => end)),
+        done: items.filter(({ done }) => done).length,
       };
     });
 }
+
+/** Строки одной платформы и строки без платформы; `null` — все строки. */
+export const ofPlatform = (features, os) => (os ? features.filter((feature) => feature.os === os || !feature.os) : features);
 
 /** Поиск по названию, описанию и команде; пустой запрос — все фичи. */
 export function matchFeatures(features, query) {
@@ -103,12 +127,9 @@ export function timeDomain(groups, today) {
   if (groups.length === 0) return null;
   let first = today;
   let last = today;
-  for (const { items } of groups) {
-    for (const { timeline } of items) {
-      if (timeline.start < first) first = timeline.start;
-      const end = timeline.planned?.to ?? timeline.end;
-      if (end > last) last = end;
-    }
+  for (const group of groups) {
+    if (group.start < first) first = group.start;
+    if (group.end > last) last = group.end;
   }
   const from = monthStart(first);
   const to = nextMonth(last);

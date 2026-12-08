@@ -27,7 +27,7 @@ from pathlib import Path
 from voc_schema import (
     ANNOTATION_FIELDS,
     AUDIENCE_SHEET, EMOTION_FIELDS, INSIGHTS_SHEET, MARKS, PIN_FIELDS, ROLE_COLUMN, ROLLOUTS_SHEET, Extract, FeatureRow,
-    SchemaError, audience_count, feature_date, feature_flag, feature_problems, feature_version, incident_effect,
+    SchemaError, audience_count, feature_date, feature_flag, feature_os, feature_problems, feature_title, feature_version, incident_effect,
     incident_problems, load, rollout_users,
 )
 
@@ -308,7 +308,8 @@ def build_features(rows: list[FeatureRow]) -> list[dict]:
         if not any(milestones):
             continue
         features.append({
-            "name": row.name, "version": feature_version(row.version), "status": row.status, "platform": row.platform,
+            "name": row.name, "title": feature_title(row.name), "os": feature_os(row.name, row.platform),
+            "version": feature_version(row.version), "status": row.status, "platform": row.platform,
             "team": row.team, "area": row.area, "description": row.description,
             "rollout_10k": milestones[0], "rollout_100k": milestones[1], "rollout_all": milestones[2],
             "planned_all": iso(row.planned_all), "not_planned_all": bool(feature_flag(row.not_planned_all)),

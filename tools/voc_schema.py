@@ -665,6 +665,29 @@ def feature_version(value: object) -> str | None:
     return found.group(0) if found else None
 
 
+# Платформа фичи записана в названии: одна фича АБМ — строка на iOS и строка на Android
+_FEATURE_OS = (("iOS", re.compile(r"(?i)\b(?:ios|айос)\b")), ("Android", re.compile(r"(?i)\b(?:android|андроид)\b")))
+_FEATURE_OS_WORD = re.compile(r"(?i)[\s\-–—_/:(\[]*\b(?:ios|айос|android|андроид)\b[\s)\]]*")
+
+
+def feature_os(name: object, platform: object = None) -> str | None:
+    """iOS или Android из колонки platform, иначе из названия; обе или ни одной — None."""
+    for text in (as_text(platform), as_text(name)):
+        found = [os for os, pattern in _FEATURE_OS if text and pattern.search(text)]
+        if len(found) == 1:
+            return found[0]
+    return None
+
+
+def feature_title(name: object) -> str | None:
+    """Название без слова платформы: по нему строки iOS и Android собираются в одну фичу."""
+    text = as_text(name)
+    if text is None or feature_os(text) is None:
+        return text
+    title = " ".join(_FEATURE_OS_WORD.sub(" ", text).split()).strip(" -–—_:/.,")
+    return title or text
+
+
 def feature_date(value: object) -> date | None:
     return as_date(value)
 

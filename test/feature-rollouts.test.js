@@ -10,7 +10,7 @@ const { renderFeatureRollouts } = await import('../site/js/blocks/feature-rollou
 
 const TODAY = '2026-06-15';
 const feature = (overrides) => ({
-  name: 'Фича', version: '12.3', status: null, platform: null, team: null, area: null, description: null,
+  name: 'Фича', title: null, os: null, version: '12.3', status: null, platform: null, team: null, area: null, description: null,
   rollout_10k: null, rollout_100k: null, rollout_all: null, planned_all: null, not_planned_all: false, ...overrides,
 });
 const stagesOf = (timeline) => timeline.segments.map(({ stage, from, to, open }) => [stage.id, from, to, open]);
@@ -51,15 +51,18 @@ test('FR-5 версии по числам, новые сверху: 12.10 нов
   assert.deepEqual([...versions].sort(compareVersions), ['12.10', '12.9', '12.3.1', '12.3', null]);
 });
 
-test('FR-6 группы: только фичи с вехами, внутри версии — по первой вехе, у группы — охват и число фич на всех', () => {
+test('FR-6 группы: версия → фича (iOS и Android вместе по title) → дорожки; только с вехами, по первой вехе', () => {
   const groups = groupByVersion([
-    feature({ name: 'Б', version: '12.3', rollout_10k: '2026-04-01' }),
+    feature({ name: 'Б (Android)', title: 'Б', os: 'Android', version: '12.3', rollout_10k: '2026-04-05' }),
+    feature({ name: 'Б (iOS)', title: 'Б', os: 'iOS', version: '12.3', rollout_10k: '2026-04-01' }),
     feature({ name: 'А', version: '12.3', rollout_10k: '2026-03-01', rollout_all: '2026-05-01' }),
     feature({ name: 'В', version: null, rollout_100k: '2026-02-01' }),
     feature({ name: 'Без вех', version: '12.4' }),
   ], TODAY);
-  assert.deepEqual(groups.map(({ version, items }) => [version, items.map(({ feature: item }) => item.name)]), [['12.3', ['А', 'Б']], [null, ['В']]]);
+  assert.deepEqual(groups.map(({ version, items }) => [version, items.map(({ title, lanes }) => [title, lanes.map(({ feature: lane }) => lane.os)])]),
+    [['12.3', [['А', [null]], ['Б', ['iOS', 'Android']]]], [null, [['В', [null]]]]]);
   assert.deepEqual([groups[0].start, groups[0].end, groups[0].done], ['2026-03-01', TODAY, 1]);
+  assert.equal(groups[0].items[1].done, false, 'фича на всех — только если на всех обе платформы');
 });
 
 test('FR-7 шкала — целыми месяцами до последней даты плана; позиция — доля шкалы', () => {
@@ -89,19 +92,37 @@ const render = (features) => {
 };
 const texts = (root, selector) => root.querySelectorAll(selector).map((node) => node.textContent);
 
-test('FR-9 блок: раскрыта самая новая версия, у полоски — подписи охвата, у свёрнутой версии строк нет', () => {
+test('FR-9 блок: раскрыта самая новая версия, у полоски — название и чип охвата', () => {
   const root = render([
     feature({ name: 'Новая', version: '12.4', rollout_10k: '2026-04-01', rollout_100k: '2026-05-01', rollout_all: '2026-05-20' }),
-    feature({ name: 'Старая', version: '12.3', rollout_10k: '2026-03-01' }),
+    feature({ name: 'Идёт', version: '12.4', rollout_10k: '2026-04-03', rollout_100k: '2026-05-02' }),
+    feature({ name: 'Старая', version: '12.3', rollout_all: '2026-03-01' }),
   ]);
   assert.deepEqual(texts(root, '.feature-gantt__version'), ['Версия 12.4', 'Версия 12.3']);
   assert.deepEqual(root.querySelectorAll('.feature-gantt__toggle').map((node) => node.getAttribute('aria-expanded')), ['true', 'false']);
-  assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая']);
-  assert.deepEqual(texts(root, '.feature-gantt__label'), ['10 тыс.', '100 тыс.']);
-  assert.deepEqual(texts(root, '.feature-gantt__done-label'), ['все']);
-  assert.equal(root.querySelector('.feature-gantt__summary').textContent, '2 фичи в 2 версиях');
+  assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая', 'Идёт']);
+  assert.deepEqual(texts(root, '.feature-gantt__reach'), ['все · 49 дн', '100 тыс.']);
+  assert.equal(root.querySelectorAll('.feature-gantt__bar--done').length, 1);
+  assert.equal(root.querySelector('.feature-gantt__summary').textContent, '3 фичи в 2 версиях');
+  assert.equal(root.querySelectorAll('[role="tab"]').length, 0, 'одна платформа — без переключателя');
   root.querySelectorAll('.feature-gantt__toggle')[1].click();
-  assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая', 'Старая'], 'раскрытие второй версии оставляет первую');
+  assert.deepEqual(texts(root, '.feature-gantt__name'), ['Новая', 'Идёт', 'Старая'], 'раскрытие второй версии оставляет первую');
+  assert.deepEqual(texts(root, '.feature-gantt__reach').at(-1), 'сразу все');
+});
+
+test('FR-13 платформа: версии iOS и Android нумеруются отдельно — диаграмма по одной платформе, сначала iOS', () => {
+  const root = render([
+    feature({ name: 'Ф (iOS)', title: 'Ф', os: 'iOS', version: '5.2', rollout_10k: '2026-04-01' }),
+    feature({ name: 'Ф (Android)', title: 'Ф', os: 'Android', version: '12.4', rollout_10k: '2026-04-03' }),
+    feature({ name: 'Общая', version: '12.4', rollout_10k: '2026-04-05' }),
+  ]);
+  const tabs = root.querySelectorAll('[role="tab"]');
+  assert.deepEqual(tabs.map((tab) => tab.textContent), ['iOS', 'Android']);
+  assert.deepEqual(texts(root, '.feature-gantt__version'), ['Версия 12.4', 'Версия 5.2'], 'строка без платформы — в обеих');
+  tabs[1].click();
+  assert.deepEqual(texts(root, '.feature-gantt__version'), ['Версия 12.4']);
+  assert.deepEqual(texts(root, '.feature-gantt__name'), ['Ф', 'Общая']);
+  root.querySelectorAll('[role="tab"]')[0].click();
 });
 
 test('FR-10 нет раскаток — пустое состояние с подсказкой, какой файл загрузить', () => {
