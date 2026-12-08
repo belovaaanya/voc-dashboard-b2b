@@ -296,3 +296,88 @@ test('блок: след — точки по неделям только у сд
   const radii = trail.map((dot) => Number(dot.getAttribute('r')));
   assert.ok(radii.every((r, index) => index === 0 || r >= radii[index - 1]) && radii[0] < radii.at(-1), `к прошлому мельче: ${radii}`);
 });
+
+/* Разрезы: элементы оценки — из той же оценки, что и триггер; history() пишет имя в operations, тут его переносим */
+const withField = (rows, place) => rows.map((row) => ({ ...row, ...place(row.operations[0]) }));
+const { PRODUCT_CUT, ROLE_CUT, TRIGGER_CUT, VERSION_DRIFT_CUT, driftCuts } = await import('../site/js/core/trigger-drift.js');
+
+test('разрезы: порядок как у антидрайверов, версии — только у АБМ с номерами версий', () => {
+  const versioned = [rating({ channel: 'АБМ', app_version: '12.1', device_os: 'ios' })];
+  assert.deepEqual(driftCuts(versioned, 'АБМ'), [TRIGGER_CUT, PRODUCT_CUT, ROLE_CUT, VERSION_DRIFT_CUT]);
+  assert.deepEqual(driftCuts(versioned.map((row) => ({ ...row, channel: 'НИБ' })), 'НИБ'), [TRIGGER_CUT, PRODUCT_CUT, ROLE_CUT]);
+  assert.deepEqual(driftCuts([rating({ channel: 'АБМ' })], 'АБМ'), [TRIGGER_CUT, PRODUCT_CUT, ROLE_CUT], 'сборка без версий');
+});
+
+test('разрез «Продукты»: продукт — по справочнику операций канала, оценка входит в продукт один раз', () => {
+  /* Два триггера одного продукта сливаются: «Сбой» тянет вниз весь «Платежи» */
+  const reference = { operations: { АБМ: { Вход: { product: 'Доступ' }, Сбой: { product: 'Платежи' }, Платёж: { product: 'Платежи' }, Выписка: { product: 'Счета' }, Кредит: { product: 'Кредиты' } } } };
+  const rows = history(WEEKS, ['Вход', 'Платёж', 'Выписка', 'Кредит', 'Сбой'], dropping);
+  const drift = triggerDrift(rows, { to: TO, cut: PRODUCT_CUT, reference, channel: 'АБМ' });
+  assert.equal(drift.status, 'ready');
+  assert.equal(drift.cut, PRODUCT_CUT);
+  assert.deepEqual(drift.items.map(({ code }) => code).sort(), ['Доступ', 'Кредиты', 'Платежи', 'Счета']);
+  const payments = drift.items.find(({ code }) => code === 'Платежи');
+  assert.equal(payments.count, 2 * 40 * DRIFT_WEEKS);
+  assert.equal(payments.verdict, DOWN);
+  assert.equal(payments.against, null, 'база продукта — свой прошлый квартал');
+  const doubled = rows.map((row) => (row.operations[0] === 'Сбой' ? { ...row, operations: ['Сбой', 'Платёж'] } : row));
+  assert.equal(triggerDrift(doubled, { to: TO, cut: PRODUCT_CUT, reference, channel: 'АБМ' }).items.find(({ code }) => code === 'Платежи').count, payments.count, 'два триггера одного продукта — одна оценка');
+  assert.notEqual(triggerDrift(rows, { to: TO }), drift, 'кэш разделяет разрезы одного массива');
+});
+
+test('разрез «Роли»: правила «VOC ролей» канала — Фин.эксперт АБМ без роли в СБ и КИБ, Альфа-Босс АБМ вне выгрузки', () => {
+  const place = {
+    Вход: { role: 'Предприниматель' },
+    Платёж: { role: 'Бухгалтер' },
+    Выписка: { role: null, segment: 'КИБ' },
+    Сбой: { role: 'Альфа-Босс' },
+    Кредит: { role: null, segment: 'ММБ' },
+  };
+  const rows = withField(history(WEEKS, Object.keys(place), (trigger, index) => (trigger === 'Платёж' && index >= DROP_FROM ? POOR : STEADY)), (trigger) => place[trigger]);
+  const abm = triggerDrift(rows, { to: TO, cut: ROLE_CUT, channel: 'АБМ' });
+  assert.deepEqual(abm.items.map(({ code }) => code).sort(), ['Бухгалтер', 'Предприниматель', 'Фин.эксперт']);
+  assert.equal(abm.items.find(({ code }) => code === 'Бухгалтер').verdict, DOWN);
+  const fin = abm.items.find(({ code }) => code === 'Фин.эксперт');
+  assert.equal(fin.count, 40 * DRIFT_WEEKS, 'без роли вне СБ и КИБ — не Фин.эксперт');
+  /* В НИБ Альфа-Босс — оценки со своей ролью */
+  const nib = triggerDrift(rows.map((row) => ({ ...row, channel: 'НИБ' })), { to: TO, cut: ROLE_CUT, channel: 'НИБ' });
+  assert.ok(nib.items.some(({ code }) => code === 'Альфа-Босс'));
+});
+
+test('разрез «Версии»: база — ближайшая младшая версия той же ОС за оба квартала, а не свой прошлый квартал', () => {
+  /* Android 12.1 жил весь полугод, 12.2 вышел в этом квартале и хуже; iOS 12.2 — другая ОС, базой Android не служит */
+  const place = {
+    A121: { app_version: '12.1', device_os: 'and' },
+    A122: { app_version: '12.2', device_os: 'and' },
+    A120: { app_version: '12.0.9', device_os: 'android' },
+    I121: { app_version: '12.1', device_os: 'ios' },
+    I122: { app_version: '12.2', device_os: 'ios' },
+    Bare: { app_version: '', device_os: 'ios' },
+  };
+  const fresh = DROP_FROM + 1;
+  const marks = (trigger, index) => {
+    if (trigger === 'A122') return index >= fresh ? POOR : [];
+    if (trigger === 'I122') return index >= fresh ? STEADY : [];
+    return STEADY;
+  };
+  const rows = withField(history(WEEKS, Object.keys(place), marks), (trigger) => place[trigger]);
+  const drift = triggerDrift(rows, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'АБМ' });
+  assert.equal(drift.status, 'ready');
+  assert.deepEqual(drift.items.map(({ code }) => code).sort(), ['Android 12.0.9', 'Android 12.1', 'Android 12.2', 'iOS 12.1', 'iOS 12.2'], 'без номера — не версия портрета');
+  const item = (code) => drift.items.find((entry) => entry.code === code);
+  assert.equal(item('Android 12.2').against, 'Android 12.1');
+  assert.ok(Math.abs(item('Android 12.2').change - (3.75 - 4.5)) < 1e-9, 'к младшей версии, а не к пустому прошлому кварталу');
+  assert.equal(item('Android 12.2').verdict, DOWN);
+  assert.equal(item('iOS 12.2').against, 'iOS 12.1');
+  assert.equal(item('Android 12.1').against, 'Android 12.0.9', '12.0.9 младше 12.1 покомпонентно');
+  assert.equal(item('Android 12.0.9').verdict, FEW, 'самой младшей не с чем сравнить');
+  assert.equal(item('Android 12.0.9').against, null);
+  assert.equal(triggerDrift(rows, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'НИБ' }).status, 'few', 'у другого канала версий нет');
+});
+
+test('разрез «Версии»: младшая версия с малым числом оценок пропускается — база следующая', () => {
+  const place = { Old: { app_version: '11.0', device_os: 'and' }, Beta: { app_version: '11.5', device_os: 'and' }, New: { app_version: '12.0', device_os: 'and' }, Other: { app_version: '1.0', device_os: 'ios' } };
+  const rows = withField(history(WEEKS, Object.keys(place), (trigger) => (trigger === 'Beta' ? [5] : STEADY)), (trigger) => place[trigger]);
+  const drift = triggerDrift(rows, { to: TO, cut: VERSION_DRIFT_CUT, channel: 'АБМ' });
+  assert.equal(drift.items.find(({ code }) => code === 'Android 12.0').against, 'Android 11.0');
+});
