@@ -1,4 +1,5 @@
 import { customPeriod, resolvePreset } from '../core/period.js';
+import { formatDate, formatDateRange } from '../core/format.js';
 
 /*
   Выбор периода шапки (решение пользователя 14.11): три строки — «Быстро», «Месяцы», «Кварталы», в каждой три
@@ -80,12 +81,30 @@ export function periodFromState(state, fallbackPeriod, manifestPeriod) {
   return customPeriod(state.from, state.to);
 }
 
-export function validateCustomPeriod(from, to) {
+/** Дата, прижатая к границам выгрузки: шорткат может начинаться раньше её первой даты. */
+export function clampToData(date, manifestPeriod) {
+  if (manifestPeriod?.from && date < manifestPeriod.from) return manifestPeriod.from;
+  if (manifestPeriod?.to && date > manifestPeriod.to) return manifestPeriod.to;
+  return date;
+}
+
+/** Подсказка, если хоть одна дата вне выгрузки; без границ манифеста — null. */
+export function outOfDataHint(from, to, manifestPeriod) {
+  if (!manifestPeriod?.to) return null;
+  const outside = [from, to].some((date) => date && ((manifestPeriod.from && date < manifestPeriod.from) || date > manifestPeriod.to));
+  if (!outside) return null;
+  const span = manifestPeriod.from ? `за ${formatDateRange(manifestPeriod.from, manifestPeriod.to)}` : `по ${formatDate(manifestPeriod.to)}`;
+  return `Данные есть только ${span}. Выберите даты в этом диапазоне`;
+}
+
+export function validateCustomPeriod(from, to, manifestPeriod = null) {
   if (!from || !to) return { period: null, error: 'Выберите начало и конец периода' };
   if (from > to) return { period: null, error: 'Начало периода должно быть не позже конца' };
 
   try {
-    return { period: customPeriod(from, to), error: null };
+    const period = customPeriod(from, to);
+    const hint = outOfDataHint(from, to, manifestPeriod);
+    return hint ? { period: null, error: hint } : { period, error: null };
   } catch {
     return { period: null, error: 'Введите корректные даты' };
   }
