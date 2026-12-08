@@ -7,7 +7,8 @@
   Пункт раздела один — «VOC клиентский»: других страниц пока нет, пустые пункты не показываются.
 */
 
-import { bindShortWords, formatBuildTime, formatCount, formatDateRange } from '../core/format.js';
+import { bindShortWords, formatCount, formatDate, formatDateRange, formatDays } from '../core/format.js';
+import { staleDays } from '../core/freshness.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { SOURCE_FIXTURE } from '../io/loader.js';
@@ -127,20 +128,37 @@ function sourceLine(source, dataError) {
   return note;
 }
 
-/* Дата актуальности — из манифеста (D-35); в свёрнутом меню — подсказкой иконки */
-function dataPanel({ manifest, source, dataError, rowsInSlice, page }) {
+/*
+  D-35: свежесть — дата последней оценки, а не время сборки: пересобранная старая выгрузка выглядела свежей.
+  Каналы с разной датой — каждый своей строкой, отставание дальше порога — спокойной подписью под ней; у демо-данных её нет
+*/
+function freshnessLines(lastRatings, today, demo) {
+  if (!lastRatings.length) return [];
+  const single = lastRatings.length === 1;
+  const lagNote = ({ date, channels }) => {
+    const lag = demo || !today ? null : staleDays(date, today);
+    if (lag === null) return [];
+    const text = single ? `Данные отстают от сегодня на ${formatDays(lag)}` : `${channels.join(', ')} ${channels.length > 1 ? 'отстают' : 'отстаёт'} на ${formatDays(lag)}`;
+    return [{ text, note: true }];
+  };
+  if (single) return [{ text: `Последняя оценка — ${formatDate(lastRatings[0].date)}` }, ...lagNote(lastRatings[0])];
+  return [{ text: 'Последняя оценка:' }, ...lastRatings.flatMap((group) => [{ text: `${group.channels.join(', ')} — ${formatDate(group.date)}` }, ...lagNote(group)])];
+}
+
+/* В свёрнутом меню всё это — подсказкой иконки */
+function dataPanel({ manifest, source, dataError, rowsInSlice, page, lastRatings = [], today }) {
   const lines = [
-    `Данные актуальны на ${formatBuildTime(manifest.generated_at)}`,
-    `Выгрузка: ${formatDateRange(manifest.period?.from, manifest.period?.to)}`,
+    ...freshnessLines(lastRatings, today, source === SOURCE_FIXTURE),
+    { text: `Выгрузка: ${formatDateRange(manifest.period?.from, manifest.period?.to)}` },
     /* У дайджеста и подбора инцидентов среза нет — число по периоду шапки спорило бы с содержимым страницы */
-    ...(['digest', 'incidents'].includes(page) ? [] : [`Оценок в срезе: ${formatCount(rowsInSlice)}`]),
+    ...(['digest', 'incidents'].includes(page) ? [] : [{ text: `Оценок в срезе: ${formatCount(rowsInSlice)}` }]),
   ];
   const panel = element('section', 'side-nav__data');
   panel.setAttribute('aria-label', 'Данные выгрузки');
-  panel.dataset.navTitle = lines.join('\n');
+  panel.dataset.navTitle = lines.map(({ text }) => text).join('\n');
   const mark = icon('database', 'side-nav__icon side-nav__data-icon');
   const body = element('div', 'side-nav__data-body');
-  body.append(sourceLine(source, dataError), ...lines.map((line) => element('span', null, line)));
+  body.append(sourceLine(source, dataError), ...lines.map(({ text, note }) => element('span', note ? 'side-nav__data-note' : null, text)));
   panel.append(mark, body);
   return panel;
 }

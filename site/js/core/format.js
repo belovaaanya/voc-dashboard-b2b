@@ -100,6 +100,10 @@ export function plural(count, [one, few, many]) {
   return units >= 2 && units <= 4 ? few : many;
 }
 
+export function formatDays(count) {
+  return `${formatCount(count)}${NBSP}${plural(count, ['день', 'дня', 'дней'])}`;
+}
+
 export function formatRatings(count) {
   return `${formatCount(count)}${NBSP}${plural(count, ['оценка', 'оценки', 'оценок'])}`;
 }
