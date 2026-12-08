@@ -16,7 +16,8 @@ import { monthPicker } from '../components/month-picker.js';
 import { dataImportControl, dataNoticeControl } from './data-import.js';
 import { appUpdateControl } from './app-update.js';
 import { segmented } from '../components/segmented.js';
-import { triggerChoices } from '../components/trigger-choices.js';
+import { UNGROUPED, triggerChoices, triggerGroups } from '../components/trigger-choices.js';
+import { selectionChip } from '../components/focus-chip.js';
 import { filterPopover } from '../components/filter-popover.js';
 import { platformTabs } from '../components/platform-tabs.js';
 import { ruleHint } from '../components/rule-hint.js';
@@ -70,6 +71,60 @@ export function filterCaption(dimension, state, label) {
     else withFullLabel(caption, full);
   } else caption.textContent = `${dimension.title}: ${formatCount(selected.length)}`;
   return caption;
+}
+
+const SLICE_CAPTIONS = { segment: 'Сегмент', role: 'Роль', trigger: 'Триггеры', os: 'ОС' };
+
+/* Триггеры, покрывающие все доступные триггеры продукта, называются продуктом: в фильтре его выбирают одной галочкой */
+function triggerSliceParts(dimension, selected, label, reference, channel) {
+  const chosen = new Set(selected);
+  const products = triggerGroups(dimension.options ?? [], reference, channel)
+    .filter(({ key, values }) => key !== UNGROUPED && values.every((value) => chosen.has(value)));
+  const covered = new Set(products.flatMap(({ values }) => values));
+  const triggers = selected.filter((value) => !covered.has(value)).map((value) => label(dimension.key, value));
+  return { caption: triggers.length ? SLICE_CAPTIONS.trigger : 'Продукт', parts: [...products.map(({ key }) => key), ...triggers] };
+}
+
+function insideHidden(node, root) {
+  for (let current = node; current && current !== root; current = current.parentElement) if (current.hidden) return true;
+  return false;
+}
+
+const codeWithLabel = (code, full) => (full === code ? code : `${code} — ${full}`);
+
+/** Подпись чипа среза: код или имя значения, полный список — в подсказке и имени кнопки. */
+function sliceChipText(dimension, selected, { label, reference, channel }) {
+  const { caption, parts, fullParts = parts } = dimension.key === 'trigger'
+    ? triggerSliceParts(dimension, selected, label, reference, channel)
+    : { caption: SLICE_CAPTIONS[dimension.key] ?? dimension.title, parts: selected, fullParts: selected.map((value) => codeWithLabel(value, label(dimension.key, value))) };
+  const value = parts.length > 2 ? `${parts[0]} и ещё ${formatCount(parts.length - 1)}` : parts.join(', ');
+  return { caption, value, full: fullParts.join(', ') };
+}
+
+/* Срез карточек метрик словами: тон плиток после клика по сегменту (D-43) его не называет */
+function sliceLine(head, dimensions, state, label, reference, onFilterChange, keys) {
+  const chips = keys
+    .map((key) => dimensions.find((dimension) => dimension.key === key))
+    .filter((dimension) => dimension && state.filters?.[dimension.key]?.length)
+    .map((dimension) => {
+      const { caption, value, full } = sliceChipText(dimension, state.filters[dimension.key], { label, reference, channel: state.channel });
+      return selectionChip({
+        caption, value, title: full,
+        label: `Снять фильтр «${caption}»: ${full}`,
+        onClear: () => {
+          onFilterChange(dimension.key, []);
+          const controls = [...head.querySelectorAll('.filters:not(.filters--period) .filters__control')];
+          const own = controls.find((control) => control.dataset.dimension === dimension.key);
+          /* Снятая роль уходит за «Ещё фильтры» — скрытый контрол фокус не примет */
+          const target = own && !insideHidden(own, head) ? own : head.querySelector('[data-action="more-filters"]') ?? controls[0];
+          target?.focus();
+        },
+      });
+    });
+  if (!chips.length) return null;
+  const line = element('span', 'shell-head__slice');
+  line.append(element('span', null, 'Показан срез'), ...chips);
+  return line;
 }
 
 function periodControl(period, manifestPeriod, onChange) {
@@ -400,11 +455,16 @@ export function renderHeader(host, context) {
     const base = comparedTo && `Дельта в ${periodOnly ? 'плитках ролей' : 'карточках метрик'} — от ${formatDayRange(comparedTo.from, comparedTo.to)} к ${formatDayRange(period.from, period.to)}`;
     if (base) meta.append(element('span', 'shell-head__compared', bindShortWords(base)));
   }
+  /* Срез — только на виде главной, где над строкой метрик есть фильтры шапки */
+  const slice = pageTitle?.visible && !slim && !month && !channelOnly && !periodOnly
+    ? sliceLine(head, dimensions, state, label, reference, onFilterChange, HEADER_DIMENSIONS)
+    : null;
+  if (slice) meta.append(slice);
   /*
     J-?: видимая строка заголовка уходит вверх вместе со страницей — её рисует слот `metaHost` после закреплённой шапки;
     закреплены только фильтры. Строка только со скрытым h1 (роли, дайджест) остаётся в шапке и места не занимает
   */
-  const visibleMeta = Boolean(meta.querySelector('.shell-head__title, .shell-head__compared'));
+  const visibleMeta = Boolean(meta.querySelector('.shell-head__title, .shell-head__compared, .shell-head__slice'));
   if (meta.childNodes.length) {
     if (!visibleMeta) meta.classList.add('shell-head__meta--hidden');
     if (!(visibleMeta && metaHost)) headAfter.push(meta);
