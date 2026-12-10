@@ -319,7 +319,7 @@ function kindsHelp(channel, kinds) {
       /* Метка раскатки в ленте — с каналом, как чип */
       term.append(...kind.tags.map(({ label: text, color }) => tag(kind.channelLabel ? label : text, color)));
       term.setAttribute('aria-label', label);
-      /* Встреча 10.12: под меткой — одна фраза без формулы; правила расчёта — в docs/blocks-insights.md */
+      /* Встреча 10.12: правила расчёта — в docs/blocks-insights.md, не в окне */
       list.append(term, element('dd', 'insight-help__purpose', eventHint(kind.value)));
     }
     panel.append(list);
