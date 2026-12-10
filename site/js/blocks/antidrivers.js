@@ -438,7 +438,9 @@ function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, vi
   const level = highlight.tone === 'good' ? GOOD_TOP_LEVEL : HOT_LEVEL;
   const hot = (highlight.tone === 'bad' || highlight.tone === 'good') && !highlight.muted && highlight.strength >= level
     ? 'antidriver-cell--hot' : null;
-  const node = heatCell({ clickable: true, tone, muted: highlight.muted, strength: highlight.tone ? highlight.strength : null, className: hot, content: value });
+  /* Ниже плана слабее отсечки L — мягкий градиент тона, а не одна рамка; в «Уроне» и «Влиянии» слабые значения — шум, там рамка */
+  const justBelow = highlightOf(context) === HIGHLIGHT_PLAN && highlight.tone === 'bad' && highlight.muted ? 'antidriver-cell--just-below' : null;
+  const node = heatCell({ clickable: true, tone, muted: highlight.muted, strength: highlight.tone ? highlight.strength : null, className: hot ?? justBelow, content: value });
   const pick = pickOf(row.key, column);
   const picked = samePick(context.state.driver, pick);
   node.setAttribute('aria-pressed', String(picked));
