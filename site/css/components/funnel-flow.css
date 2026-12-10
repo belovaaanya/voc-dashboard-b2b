@@ -11,6 +11,9 @@
   --flow-ink: var(--color-text-strong);
   display: block;
   contain: size;
+  /* Растяжение, а не height: 100% — WebKit (окно приложения) считал процент от всей сетки, и поток вылезал за карточку */
+  align-self: stretch;
+  justify-self: stretch;
   overflow: visible;
   pointer-events: none;
   -webkit-mask-image: linear-gradient(90deg, transparent, var(--flow-ink) var(--space-10), var(--flow-ink) calc(100% - var(--space-6)), transparent);
