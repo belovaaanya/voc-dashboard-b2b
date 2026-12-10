@@ -1,6 +1,6 @@
 /*
-  Переключатель страниц ролей рядом с заголовком роли (встреча 9.12): четыре портрета, переход в один клик. Текущая роль —
-  портрет в кольце (`aria-current`), имя её уже в заголовке; остальные приглушены, имя — в подсказке и доступном имени
+  Переключатель страниц ролей рядом с заголовком роли (встреча 9.12): портреты других ролей, переход в один клик. Текущая
+  роль не повторяется — её портрет и имя уже в заголовке; имя другой — в подсказке и доступном имени
 */
 
 import { element } from '../ui/dom.js';
@@ -11,17 +11,15 @@ import { pageLink } from './page-link.js';
 
 export function roleSwitch(current, onNavigate) {
   const nav = element('nav', 'role-switch');
-  nav.setAttribute('aria-label', 'Страницы ролей');
-  for (const [page, role] of Object.entries(ROLE_PAGES)) {
+  nav.setAttribute('aria-label', 'Другие роли');
+  for (const [page, role] of Object.entries(ROLE_PAGES).filter(([page]) => page !== current)) {
     const link = pageLink(page, 'role-switch__item', { onNavigate, current });
     link.dataset.action = `role-switch-${page}`;
     link.setAttribute('aria-label', role);
     link.append(roleAvatar(role, 'role-switch__avatar'));
-    if (page !== current) {
-      hoverTooltip(link, [role]);
-      /* Подсказка повторяет доступное имя — без описания screen reader не читает имя дважды */
-      link.removeAttribute('aria-description');
-    }
+    hoverTooltip(link, [role]);
+    /* Подсказка повторяет доступное имя — без описания screen reader не читает имя дважды */
+    link.removeAttribute('aria-description');
     nav.append(link);
   }
   return nav;

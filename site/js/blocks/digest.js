@@ -18,7 +18,7 @@ import { ROLE_AGREEMENT_DATE, STABILITY_PLAN, buildDigest, filledFrom, buildPlat
 import { latestDate } from '../core/dates.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { MONTHS, formatBucket, formatCount, formatInterval, formatImpact, formatRatings, formatShare, formatVoc, monthName, plural } from '../core/format.js';
+import { MONTHS, bindShortWords, formatBucket, formatCount, formatInterval, formatImpact, formatRatings, formatShare, formatVoc, monthName, plural } from '../core/format.js';
 import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
@@ -539,7 +539,7 @@ export function renderOtherRoles(block, context) {
   block.setHead();
   const list = others.top.map(({ role, count }) => `${role} — ${formatCount(count)}`).join(', ');
   const rest = others.roles > others.top.length ? ` и ещё ${others.roles - others.top.length}` : '';
-  block.setContent(element('p', 'roles-others', `Ещё ${formatRatings(others.total)} у других ролей: ${list}${rest}`));
+  block.setContent(element('p', 'roles-others', bindShortWords(`Ещё ${formatRatings(others.total)} у других ролей: ${list}${rest}`)));
 }
 
 export function renderRoles(block, context) {
@@ -563,7 +563,7 @@ export function renderRoles(block, context) {
   const span = roleScale === 'months'
     ? `месяцы ${[...new Set([data.months[start], data.months.at(-1)])].map(monthShort).join(' — ')}`
     : `${weekWindowCaption(data.weekWindow)} ${dayMonth(data.roles[0].weekly[start].from)} — ${dayMonth(data.weeks.to)}`;
-  block.setContent(element('p', 'digest-caption roles-caption', `Дельты — к прошлому месяцу · ${span}${planText(data.plan)}`));
+  block.setContent(element('p', 'digest-caption roles-caption', bindShortWords(`Дельты — к прошлому месяцу · ${span}${planText(data.plan)}`)));
 }
 
 /*
@@ -590,7 +590,7 @@ function highlightTile(title, item, value, hint) {
     tile.append(emptyValue(hint));
     return tile;
   }
-  tile.append(element('span', 'role-card__highlight-name', item.name), value);
+  tile.append(element('span', 'role-card__highlight-name', bindShortWords(item.name)), value);
   return tile;
 }
 
@@ -617,7 +617,7 @@ function roleHighlights(role) {
 
 /* Правило подсчёта роли — видимой подписью под названием; дата договорённости — в подсказке */
 export function ruleCaption(rule) {
-  const caption = element('span', 'role-card__rule', rule.map((phrase) => phrase.join(' ')).join('. '));
+  const caption = element('span', 'role-card__rule', bindShortWords(rule.map((phrase) => phrase.join(' ')).join('. ')));
   caption.title = `Договорённость от ${ROLE_AGREEMENT_DATE}`;
   return caption;
 }
@@ -683,8 +683,8 @@ function roleMetaRow(role, data, hasPrevious) {
   /* Пометка — сразу за «N оценок», перед дельтой: внутри пары числа и дельты оценок */
   if (warning && count) count.firstElementChild.after(warning);
   const withFeedback = element('span', 'metric__meta role-card__feedback');
-  if (feedback.count === null) withFeedback.append(emptyValue('признак не вычислен'), ' с ОС');
-  else withFeedback.append(`${formatCount(feedback.count)} с ОС`);
+  if (feedback.count === null) withFeedback.append(emptyValue('признак не вычислен'), bindShortWords(' с ОС'));
+  else withFeedback.append(bindShortWords(`${formatCount(feedback.count)} с ОС`));
   return metaRowNode(...(count ? [count] : [countNode(role.count), warning, roleLead(null, false)]), withFeedback);
 }
 
