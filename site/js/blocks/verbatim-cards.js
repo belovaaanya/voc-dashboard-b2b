@@ -97,7 +97,7 @@ export const CUT_OPTIONS = [
   { value: 'domainProblem', label: 'Функ. область и проблематика', title: `Функциональная область и проблематика. ${CLASSIFICATION_HINTS.labeling}`, empty: 'с проблематикой' },
   /* J-437: какие типы проблем чаще в какой ФО — только «Для аналитика» */
   { value: 'domainType', label: 'Тип проблемы', title: `Функциональная область и тип проблемы. ${CLASSIFICATION_HINTS.labeling}`, empty: 'с типом проблемы', analyst: true },
-  { value: 'categoryPair', label: 'ДКО', title: `Группа и категория основного негатива. ${CLASSIFICATION_HINTS.dko}`, empty: 'с категорией негатива' },
+  { value: 'categoryPair', label: 'Категория негатива', title: `Группа и категория основного негатива. ${CLASSIFICATION_HINTS.dko}`, empty: 'с категорией негатива' },
 ];
 const cutOptions = (context) => CUT_OPTIONS.filter(({ analyst }) => !analyst || context.analyst);
 const GROUPINGS = {

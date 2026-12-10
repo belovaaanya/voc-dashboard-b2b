@@ -16,7 +16,7 @@ const { renderAntidrivers } = await import('../site/js/blocks/antidrivers.js');
 const { driverChip } = await import('../site/js/components/driver-chip.js');
 
 const CUT = 'Разрез антидрайверов';
-const METRIC = 'Показатель ДКО';
+const METRIC = 'Показатель категорий негатива';
 const COLOUR = 'Подсветка тепловой карты';
 
 const fact = (date, mark, category) => rating({ appeal_date: date, mark, category, operations: ['Платежи'] });
@@ -52,7 +52,7 @@ const cellNames = (block) => block.element.querySelectorAll('.heatmap-cell').map
 function openCategories(context = contextFor()) {
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   renderAntidrivers(block, context);
-  click(block, CUT, 'ДКО');
+  click(block, CUT, 'Категории негатива');
   /* Показатель — память страницы: каждый тест начинает с частотности */
   if (group(block, METRIC)) click(block, METRIC, 'Частотность');
   return block;
@@ -80,7 +80,7 @@ test('ДКО metric SHOULD NOT change the colour mode of the other cuts', () => 
   const block = openCategories(context);
   click(block, CUT, 'Триггеры');
   click(block, COLOUR, 'Влияние');
-  click(block, CUT, 'ДКО');
+  click(block, CUT, 'Категории негатива');
   click(block, METRIC, 'Доля');
   click(block, CUT, 'Триггеры');
   const selected = [...group(block, COLOUR).children].find((node) => node.getAttribute('aria-selected') === 'true');

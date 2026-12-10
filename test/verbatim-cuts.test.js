@@ -172,7 +172,7 @@ test('R-49, J-139 название строки — значение разре�
   assert.ok(!tabsOf('Разрез топа проблем').includes('Функ. область'), 'отдельной вкладки разреза ФО нет');
 
   try {
-    cutTab(block, 'ДКО').dispatch('click');
+    cutTab(block, 'Категория негатива').dispatch('click');
     assert.deepEqual(names(block), ['Категория А']);
     assert.deepEqual(heads(), ['Категория', 'Группа негатива'], 'J-121: ДКО — категория и её группа негатива');
     assert.deepEqual(groupsOf(block), ['Без группы'], 'категория без группы — под «Без группы»');
@@ -317,7 +317,7 @@ test('J-121, J-139 ДКО — категория и группа негатив�
   const ctx = { ...contextFor(), rows: NEGATIVE, slice: NEGATIVE, previousSlice: [], verbatim: { status: 'ready', data: NEGATIVE_TEXTS, error: null } };
   renderVerbatimCards(block, ctx);
   try {
-    cutTab(block, 'ДКО').dispatch('click');
+    cutTab(block, 'Категория негатива').dispatch('click');
     const quotes = () => block.element.querySelectorAll('.verbatim-feed__quote').map((node) => node.textContent);
     assert.deepEqual(names(block), ['К1', 'К2', 'К3', 'К4', 'Л1'], 'по убыванию жалоб, при равенстве — по ключу');
     assert.deepEqual(quotes(), ['«Отзыв G2»', '«Отзыв G1»', '«Отзыв G0»'], 'сначала лента первой категории');
@@ -362,7 +362,7 @@ test('J-142 итог за период — жалобы с долей и уро�
       tab('Доля').dispatch('click');
       assert.ok(steps().some((text) => /%\d+ жалоб/.test(text)), 'доля по шагам, под ней — число жалоб');
       assert.ok(block.element.querySelectorAll('.problem-step-pill').every((pill) => !pill.style.getPropertyValue('--heat-strength') && !pill.classList.contains('heatmap-cell--bad')), 'доля — без цвета: цветом только средний VOC и урон');
-      tab('ДКО').dispatch('click');
+      tab('Категория негатива').dispatch('click');
       assert.ok(selected().includes('Урон'), 'у ДКО по умолчанию — урон');
       tab('Функ. область и проблематика').dispatch('click');
       assert.ok(selected().includes('Частотность'), 'смена разреза возвращает умолчание');
@@ -491,7 +491,7 @@ test('ДКО: по умолчанию урон — крупно, жалобы ш
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   try {
-    cutTab(block, 'ДКО').dispatch('click');
+    cutTab(block, 'Категория негатива').dispatch('click');
     cutTab(block, 'Числа').dispatch('click');
     const both = block.element.querySelector('.problem-table__step--with-count');
     assert.ok(both, 'шаг — двумя числами');
@@ -673,7 +673,7 @@ test('главная: ДКО — по жалобам (урона не видно
   const ctx = { ...contextFor(), rows, slice: rows, previousSlice: [], verbatim: { status: 'ready', data: texts, error: null } };
   try {
     renderVerbatimCards(block, { ...ctx, analyst: false });
-    cutTab(block, 'ДКО').dispatch('click');
+    cutTab(block, 'Категория негатива').dispatch('click');
     assert.deepEqual(names(block), ['Частая', 'Тяжёлая'], 'на главной — по числу жалоб');
     assert.doesNotMatch(nameNodes(block)[0].getAttribute('aria-label'), /урон/);
     renderVerbatimCards(block, { ...ctx, analyst: true });
@@ -807,7 +807,7 @@ test('урон по проблематикам — «бета»: таб и ко�
     assert.equal(mark(damageTab()).title, 'Методика урона по проблематикам пока не согласована — значения предварительные');
     assert.ok(mark(damageTab()).classList.contains('tone--neutral'), 'нейтральная, не красная');
     assert.ok(mark(damageHead()), 'колонка «Урон» — с меткой');
-    cutTab(block, 'ДКО').dispatch('click');
+    cutTab(block, 'Категория негатива').dispatch('click');
     assert.equal(mark(damageTab()), undefined, 'урон ДКО — своя принятая методика, без метки');
     assert.equal(readableText(damageHead()), 'Урон');
   } finally {
