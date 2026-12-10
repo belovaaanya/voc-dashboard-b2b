@@ -209,7 +209,7 @@ test('главная: цвет карты только «План», перек�
   assert.equal(group(block), undefined, 'на главной переключателя цвета нет');
   assert.equal(block.element.querySelector('.segmented-field'), null, 'и подписи «Цвет:»');
   assert.ok(block.element.querySelector('.heatmap-legend'), 'легенда «Плана» остаётся');
-  assert.deepEqual(block.element.querySelectorAll('.segmented').map((node) => node.getAttribute('aria-label')), ['Разрез антидрайверов'], 'на главной — разрезы; шаг — общий в строке периода группы');
+  assert.deepEqual(block.element.querySelectorAll('.segmented').map((node) => node.getAttribute('aria-label')), ['Разрез антидрайверов', 'Порядок строк антидрайверов'], 'на главной — разрезы и порядок строк; шаг — общий в строке периода группы');
   assert.match(cellLabels(block), /плана нет/, 'ячейки — по «Плану»');
 
   /* Выбор аналитика не протекает на главную и помнится до возврата в раздел */

@@ -125,3 +125,20 @@ test('C-02 positive control: обходы guard шапки обязаны быт
   for (const source of sources) assert.equal(headerSourceOffences(source).length, 1, source);
   assert.deepEqual(headerSourceOffences('/* шапка — .card__note каркаса */ block.setHead(); block.setContent(node);'), []);
 });
+
+test('C-02 заголовок карточки-шапки страницы скрыт с экрана: страницу называет h1 шапки, у обычной карточки — виден', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const pageHead = createBlock({ title: 'VOC-дайджест', modifier: 'card--digest-summary card--page-head card--bare' });
+  const title = () => pageHead.element.querySelector('.card__title');
+  assert.ok(title().classList.contains('visually-hidden'), 'до setTitle');
+  pageHead.setTitle('Подбор инцидентов · НИБ');
+  assert.ok(title().classList.contains('visually-hidden'), 'после setTitle: имя остаётся для screen reader');
+  assert.equal(title().textContent, 'Подбор инцидентов · НИБ');
+  const card = createBlock({ title: 'Динамика VOC', modifier: 'card--dynamics card--page-headline' });
+  card.setTitle('Динамика VOC');
+  assert.ok(!card.element.querySelector('.card__title').classList.contains('visually-hidden'), 'похожий модификатор не скрывает');
+  card.setTitle('Динамика VOC', null, { hidden: true });
+  assert.ok(card.element.querySelector('.card__title').classList.contains('visually-hidden'), 'явное hidden работает как раньше');
+});
