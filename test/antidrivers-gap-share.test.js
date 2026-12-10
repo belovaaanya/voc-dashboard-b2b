@@ -73,7 +73,7 @@ function render(rows, { analyst = false, cut = 'Триггеры', focus = null 
     previousSlice: select().previous, previousPeriod: select().previousPeriod, analyst, setState() {} };
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   renderAntidrivers(block, ctx);
-  [...block.element.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Разрез антидрайверов').children]
+  [...block.element.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Ключевые срезы: разрез').children]
     .find((tab) => tab.dataset.label === cut).dispatch('click');
   return block;
 }
@@ -131,7 +131,7 @@ test('click on the damage mark SHOULD stay with its hint and not reach the row b
 });
 
 const orderBy = (block, label) => [...block.element.querySelectorAll('.segmented')
-  .find((group) => group.getAttribute('aria-label') === 'Порядок строк антидрайверов').children]
+  .find((group) => group.getAttribute('aria-label') === 'Ключевые срезы: порядок строк').children]
   .find((tab) => tab.dataset.label === label).dispatch('click');
 const rowKeys = (block) => block.element.querySelectorAll('.heatmap__row-pick').map((button) => button.dataset.pickKey);
 
@@ -155,7 +155,7 @@ test('order by damage SHOULD put the biggest share of the gap first, and frequen
 });
 
 test('row order control SHOULD live only where rows carry damage: not in the analyst section, not on ДКО', () => {
-  const control = (block) => block.element.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Порядок строк антидрайверов');
+  const control = (block) => block.element.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Ключевые срезы: порядок строк');
   assert.ok(control(render(period())), 'positive control: на главной переключатель есть');
   assert.equal(control(render(period(), { analyst: true })), undefined);
   assert.equal(control(render(period(), { cut: 'Категории негатива' })), undefined);

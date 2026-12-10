@@ -102,7 +102,7 @@ test('«Версии» на «Роли 2»: выбранная на главно
   const versions = () => card('antidrivers').querySelectorAll('.heatmap__os').map((node) => node.textContent);
   go('?page=voc&channel=АБМ');
   await settle();
-  tab('Разрез антидрайверов', 'Версии').click();
+  tab('Ключевые срезы: разрез', 'Версии').click();
   tab('ОС версий', 'iOS').click();
   go('?page=roles2&channel=АБМ');
   await settle();

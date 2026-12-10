@@ -1506,12 +1506,12 @@ export function renderVerbatimCards(block, context) {
   const head = (extra = {}) => block.setHead({ ...(period ? { period } : {}), controls: controls(), ...extra });
   if (outside) {
     head();
-    block.setContent(unavailable('Выбранная ячейка антидрайвера — вне периода «Топ проблем»', 'Выберите период карточки, который её включает, или снимите выбор в шапке блока.'));
+    block.setContent(unavailable('Выбранная ячейка ключевых срезов — вне периода «Топ проблем»', 'Выберите период карточки, который её включает, или снимите выбор в шапке блока.'));
     return;
   }
   if (current.length === 0) {
     head();
-    if (driver) block.setContent(unavailable('Нет оценок с выбранным антидрайвером', 'Снимите выбор в шапке блока или выберите другую строку.'));
+    if (driver) block.setContent(unavailable('Нет оценок с выбранной строкой ключевых срезов', 'Снимите выбор в шапке блока или выберите другую строку.'));
     else block.setState(EMPTY);
     return;
   }

@@ -15,7 +15,7 @@ const { createBlock } = await import('../site/js/shell/block.js');
 const { renderAntidrivers } = await import('../site/js/blocks/antidrivers.js');
 const { driverChip } = await import('../site/js/components/driver-chip.js');
 
-const CUT = 'Разрез антидрайверов';
+const CUT = 'Ключевые срезы: разрез';
 const METRIC = 'Показатель категорий негатива';
 const COLOUR = 'Подсветка тепловой карты';
 

@@ -88,7 +88,7 @@ function svgText(className, text, attributes) {
 
 function chartScaleTabs(block, context, scale) {
   return scaleTabs({
-    label: context.setStep ? 'Шаг графика и антидрайверов' : 'Масштаб графика',
+    label: context.setStep ? 'Шаг графика и ключевых срезов' : 'Масштаб графика',
     ...(context.analyst ? {} : { options: MAIN_SCALES }),
     selected: scale,
     onSelect: (value) => {
@@ -521,7 +521,7 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
 /* J-104: подсказка стоит у оси дат сбоку от точки: справа, а без места — слева; точку и её столбик не закрывает */
 /* J-47: вторая строка подсказки говорит, что даст клик: точку можно выбрать, выбранную — снять */
 /* J-49: выбор дня меняет только группу аналитики — события и антидрайверы */
-export const POINT_HINT = 'Клик покажет события и антидрайверы этой точки';
+export const POINT_HINT = 'Клик покажет события и ключевые срезы этой точки';
 export const SELECTED_POINT_HINT = 'Клик снимет выбор';
 
 /* Неделя 16–22.11: интервал, который ещё идёт за последней датой данных, подписан как неполный — до какого дня данные */
@@ -1028,7 +1028,7 @@ function renderChart(block, context, scale, plan) {
 }
 
 /* Имя карточки группы аналитики — как `aria-label` её секции в index.html */
-const SHARED_SCOPE = 'Динамика, события и антидрайверы';
+const SHARED_SCOPE = 'Динамика, события и ключевые срезы';
 
 export function renderDynamics(block, context) {
   lastContexts.set(block, context);

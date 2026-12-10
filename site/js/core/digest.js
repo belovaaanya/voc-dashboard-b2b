@@ -445,7 +445,7 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
     others: otherRoles(current, rules),
     plan: planFor(reference?.plan, { channel, from, to }) ?? null,
     roles: roles.map((role) => {
-      const { match, rule, external } = rules.get(role);
+      const { match, rule, special, external } = rules.get(role);
       const pick = (list) => list.filter(match);
       const now = ratingsVoc(pick(current));
       const was = ratingsVoc(pick(previous));
@@ -453,6 +453,7 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
         role,
         /* Договорённость 19.11: правило подсчёта — подписью под названием; `external` — данные роли вне выгрузки */
         rule,
+        special,
         external,
         ...now,
         delta: now.voc === null || was.voc === null ? null : now.voc - was.voc,

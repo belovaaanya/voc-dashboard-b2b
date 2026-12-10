@@ -564,7 +564,7 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead, 
   /* На главной режим один — «План»: переключатель цвета только в разделе «Для аналитика» */
   if (!context.analyst) {
     const order = segmented({
-      label: 'Порядок строк антидрайверов',
+      label: 'Ключевые срезы: порядок строк',
       options: ORDER_OPTIONS,
       selected: selectedRowOrder,
       onSelect: (value) => {
@@ -823,7 +823,7 @@ function moreButtons({ limit, total, setLimit, rerender }) {
   const moreOf = (host) => host?.querySelector('.heatmap-more');
   buttons.append(...pagingButtons({
     shown: limit, total, page: PAGE_SIZE, moreClass: 'heatmap-more', collapseClass: 'heatmap-collapse', controls: 'antidrivers-heatmap',
-    collapseLabel: 'Скрыть дополнительные строки антидрайверов',
+    collapseLabel: 'Скрыть дополнительные строки ключевых срезов',
     onMore: () => {
       const host = keepScroll(() => setLimit(limit + PAGE_SIZE));
       return moreOf(host) ?? host?.querySelector('.heatmap-pagination__status');
@@ -890,7 +890,7 @@ const byGapShare = (rows) => [...rows].sort((left, right) => (right.period?.gapS
 const focusParameters = (context) => (context.state.focus ? [['Выбранная дата', formatDate(context.state.focus)]] : []);
 
 export function renderAntidrivers(block, context) {
-  block.setTitle('Антидрайверы');
+  block.setTitle('Ключевые срезы');
   /* J-40: период общий с графиком и календарём — выбирается в шапке «Динамики VOC» (J-?) */
   const period = context.periodControl?.shared ? null : { ...context.period, picker: context.periodControl };
   const viewContext = focusedContext(context);
@@ -904,7 +904,7 @@ export function renderAntidrivers(block, context) {
   const dimension = dimensions.find(({ key }) => key === selectedAntidriverDimension);
 
   const cutTabs = segmented({
-    label: 'Разрез антидрайверов',
+    label: 'Ключевые срезы: разрез',
     options: dimensions.map(({ key, title, fullTitle }) => ({ value: key, label: title, title: fullTitle })),
     selected: selectedAntidriverDimension,
     onSelect: (value) => {
@@ -930,7 +930,7 @@ export function renderAntidrivers(block, context) {
     ...(period ? { period } : {}),
     controls: controls(context),
     actions: heatmap ? downloadAction(
-      () => exportFileName('Антидрайверы', viewContext),
+      () => exportFileName('Ключевые срезы', viewContext),
       () => antidriverSheets(viewContext, heatmap, {
         cut: dimension.title,
         cutKey: dimension.key,

@@ -31,7 +31,7 @@ const selectTab = (block, label, name) => [...block.element.querySelectorAll('.s
 function render(ctx = context(rows)) {
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   renderAntidrivers(block, ctx);
-  selectTab(block, 'Разрез антидрайверов', 'Триггеры');
+  selectTab(block, 'Ключевые срезы: разрез', 'Триггеры');
   return { block, ctx };
 }
 
@@ -62,12 +62,12 @@ test('J-11 highlighting keeps expanded rows; changing period, filter, cut or foc
   selectTab(block, 'Подсветка тепловой карты', 'Урон');
   assert.equal(names(block).length, 20);
   for (const cut of ['Продукты']) {
-    selectTab(block, 'Разрез антидрайверов', cut);
+    selectTab(block, 'Ключевые срезы: разрез', cut);
     assert.equal(names(block).length, 10);
     more(block).dispatch('click');
     assert.equal(names(block).length, 20);
   }
-  selectTab(block, 'Разрез антидрайверов', 'Триггеры');
+  selectTab(block, 'Ключевые срезы: разрез', 'Триггеры');
   more(block).dispatch('click');
   for (const options of [{ from: '2026-05-01', to: '2026-05-03' }, { filters: { segment: ['ММБ'] } }, { focus: '2026-05-01' }]) {
     renderAntidrivers(block, context(rows, options));
@@ -115,7 +115,7 @@ test('J-11 changing block period while a focused day overrides it still resets p
 test('J-11 selecting a cut under focus keeps expansion on unrelated rerenders', () => {
   const ctx = context(rows, { focus: '2026-05-01' });
   const { block } = render(ctx);
-  selectTab(block, 'Разрез антидрайверов', 'Продукты');
+  selectTab(block, 'Ключевые срезы: разрез', 'Продукты');
   more(block).dispatch('click');
   assert.equal(names(block).length, 20);
   renderAntidrivers(block, ctx);
@@ -129,7 +129,7 @@ test('J-13 шаг группы перестраивает колонки, рас
     return block.element.querySelectorAll('.heatmap__date').length;
   };
   assert.equal(at('day'), 34);
-  selectTab(block, 'Разрез антидрайверов', 'Триггеры');
+  selectTab(block, 'Ключевые срезы: разрез', 'Триггеры');
   more(block).dispatch('click');
   selectTab(block, 'Подсветка тепловой карты', 'Урон');
   assert.equal(at('week'), 6);
@@ -196,9 +196,9 @@ test('J-202 смена режима цвета и разреза сохраня�
     selectTab(block, 'Подсветка тепловой карты', mode);
     assert.equal(scroll().scrollLeft, 120, `режим ${mode}`);
   }
-  selectTab(block, 'Разрез антидрайверов', 'Продукты');
+  selectTab(block, 'Ключевые срезы: разрез', 'Продукты');
   assert.equal(scroll().scrollLeft, 120, 'разрез');
-  selectTab(block, 'Разрез антидрайверов', 'Триггеры');
+  selectTab(block, 'Ключевые срезы: разрез', 'Триггеры');
   assert.equal(scroll().scrollLeft, 120);
 });
 
@@ -209,7 +209,7 @@ test('главная: цвет карты только «План», перек�
   assert.equal(group(block), undefined, 'на главной переключателя цвета нет');
   assert.equal(block.element.querySelector('.segmented-field'), null, 'и подписи «Цвет:»');
   assert.ok(block.element.querySelector('.heatmap-legend'), 'легенда «Плана» остаётся');
-  assert.deepEqual(block.element.querySelectorAll('.segmented').map((node) => node.getAttribute('aria-label')), ['Разрез антидрайверов', 'Порядок строк антидрайверов'], 'на главной — разрезы и порядок строк; шаг — общий в строке периода группы');
+  assert.deepEqual(block.element.querySelectorAll('.segmented').map((node) => node.getAttribute('aria-label')), ['Ключевые срезы: разрез', 'Ключевые срезы: порядок строк'], 'на главной — разрезы и порядок строк; шаг — общий в строке периода группы');
   assert.match(cellLabels(block), /плана нет/, 'ячейки — по «Плану»');
 
   /* Выбор аналитика не протекает на главную и помнится до возврата в раздел */
@@ -241,7 +241,7 @@ test('частотность — справа в тех же строках: п�
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   const spread = rows.map((row, index) => ({ ...row, appeal_date: index % 3 ? '2026-05-01' : '2026-05-02' }));
   renderAntidrivers(block, context(spread, { to: '2026-05-02' }));
-  selectTab(block, 'Разрез антидрайверов', 'Триггеры');
+  selectTab(block, 'Ключевые срезы: разрез', 'Триггеры');
   const dates = block.element.querySelectorAll('.heatmap__date').length;
   assert.equal(block.element.querySelectorAll('.heatmap__freq-date').length, dates, 'те же интервалы');
   assert.equal(block.element.querySelector('.heatmap__freq-group').textContent, 'Упоминаний');

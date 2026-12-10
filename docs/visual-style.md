@@ -229,7 +229,7 @@ Guard'ы и комментарии в коде ссылаются на прав�
 | `E-05` | главный вывод | [blocks-conclusion](blocks-conclusion.md) |
 | `E-06` | распределение оценок | [blocks-distribution](blocks-distribution.md) |
 | `E-07` | динамика VOC | [blocks-dynamics](blocks-dynamics.md) |
-| `E-08`, `E-09` | антидрайверы: Топ проблем, heatmap | [blocks-antidrivers](blocks-antidrivers.md) |
+| `E-08`, `E-09` | ключевые срезы: Топ проблем, heatmap | [blocks-antidrivers](blocks-antidrivers.md) |
 | `E-10` | инсайты | [blocks-insights](blocks-insights.md) |
 | `E-11`, `E-12` | прямая речь: карточки, детализация | [blocks-verbatim](blocks-verbatim.md) |
 
@@ -282,7 +282,7 @@ Guard'ы и комментарии в коде ссылаются на прав�
   и разрывов.
 - Подписи точек — роль `axis` с ореолом `--label-halo`, не налезают на
   маркеры (проверки `label-overlap`, `label-clipped` в `visual_audit`).
-- Ячейка heatmap — pill тона (на карте антидрайверов — скруглённый прямоугольник
+- Ячейка heatmap — pill тона (на карте ключевых срезов — скруглённый прямоугольник
   `--radius-heat-tile`), яркость — сила отклонения; «в плане» —
   `--heat-cell-surface` с нейтральной рамкой; значение всегда числом.
 

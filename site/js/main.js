@@ -69,7 +69,7 @@ const BLOCKS = [
   { id: 'distribution', title: 'Распределение оценок', host: 'metrics', modifier: 'card--distribution', render: renderDistribution },
   { id: 'summary', title: 'Главный вывод', host: 'metrics', modifier: 'card--summary', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder, detach: detachConclusion },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill card--wide-head', render: renderDynamics },
-  { id: 'antidrivers', title: 'Антидрайверы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers, heavy: true },
+  { id: 'antidrivers', title: 'Ключевые срезы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers, heavy: true },
   { id: 'verbatim-cards', title: 'Топ проблем', host: 'problems', modifier: 'card--verbatim', heavy: true, render: renderVerbatimCards, verbatim: true },
   { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, ready: calendarReady },
   /* «Для аналитика»: сфера и портрет — сразу под группой, ниже — блоки обратной связи, «Топ проблем» и таблица */
@@ -175,7 +175,7 @@ function channelRowsOf(rows, channel) {
 */
 const ANALYSIS_TITLE = 'Динамика и проблемы';
 /* На «Для аналитика» «Топ проблем» уходит вниз к таблице — в группе остаются график, события и антидрайверы */
-const ANALYST_ANALYSIS_TITLE = 'Динамика, события и антидрайверы';
+const ANALYST_ANALYSIS_TITLE = 'Динамика, события и ключевые срезы';
 const ANALYSIS_BLOCKS = ['dynamics', 'insights', 'antidrivers'];
 const PROBLEMS_PERIOD = 'problems';
 /* Колонки внутри группы: заголовок блока там — h3 под заголовком группы; «Топ проблем» вне группы — `placeProblems` */
@@ -335,7 +335,7 @@ function sliceContext(env, { state, period, eligible, allRoles, dimensions }, { 
     pins,
     requestPins,
     channelRows: channelRowsOf(env.rows, state.channel),
-    /* Аудитория и опрос (лист audience) — воронка «Конверсии опроса»; без фильтров среза, нет листа — [] */
+    /* Аудитория и опрос (лист audience) — воронка «Конверсии опроса в оценку»; без фильтров среза, нет листа — [] */
     audience: env.reference?.audience ?? [],
     /* J-?: с какого месяца канал размечен по эмоциям («YYYY-MM» или null) — блок подписывает, если период шире */
     emotions: { labelledFrom: env.reference?.emotions?.labelled_from?.[state.channel] ?? null },

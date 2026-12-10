@@ -445,6 +445,22 @@ test('АБМ Alfa-Boss tile SHOULD mention the Cube once; other tiles keep their
   assert.equal(tile('Бухгалтер').querySelectorAll('.role-card__rule').length, 1);
 });
 
+test('дата договорённости видна строкой на плитках с особым правилом — Фин.эксперт и Альфа-Босс АБМ, у обычной роли — в подсказке', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { digestRole } = await import('../site/js/blocks/digest.js');
+  const context = { channelRows: [fact('2026-05-10', 5, { role: 'Бухгалтер' })], state: { channel: 'АБМ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
+  const agreement = (name) => {
+    const block = createBlock({ title: 'Роль' });
+    digestRole(ROLE_ORDER.indexOf(name))(block, context);
+    return block.element.querySelectorAll('.role-card__agreement').map((node) => node.textContent);
+  };
+  assert.deepEqual(agreement('Фин.эксперт'), ['Договорённость от 19.11']);
+  assert.deepEqual(agreement('Альфа-Босс'), ['Договорённость от 19.11'], 'у плитки «Данные — в Кубе» правила нет, дата — есть');
+  assert.deepEqual(agreement('Бухгалтер'), [], 'positive control: обычная роль без строки');
+});
+
 test('плитка роли: свечение по плану как у сегментов, без него при малой выборке, пустой роли и Кубе; VOC с точкой', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();

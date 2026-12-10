@@ -25,7 +25,7 @@ function context(from, to) {
   return { rows, state, period, reference, select, label: createLabels(reference), slice: select().rows,
     previousSlice: select().previous, previousPeriod: select().previousPeriod, setState() {}, plans: null };
 }
-const tabs = (block) => block.element.querySelectorAll('.segmented').find((group) => ['Масштаб графика', 'Шаг графика и антидрайверов'].includes(group.getAttribute('aria-label')));
+const tabs = (block) => block.element.querySelectorAll('.segmented').find((group) => ['Масштаб графика', 'Шаг графика и ключевых срезов'].includes(group.getAttribute('aria-label')));
 const pressed = (block) => [...tabs(block).children].find((tab) => ['aria-checked', 'aria-pressed', 'aria-selected'].some((name) => tab.getAttribute(name) === 'true'))?.dataset.label;
 const select = (block, name) => [...tabs(block).children].find((tab) => tab.dataset.label === name).dispatch('click');
 
@@ -56,7 +56,7 @@ test('J-?: шаг графика и антидрайверов — перекл�
   const group = { ...context('2026-04-01', '2026-05-30'), step: 'week', setStep: (step) => chosen.push(step) };
   const block = createBlock({ id: 'dynamics', title: 'Динамика VOC' });
   renderDynamics(block, group);
-  assert.equal(tabs(block).getAttribute('aria-label'), 'Шаг графика и антидрайверов', 'подпись называет, чем управляет шаг');
+  assert.equal(tabs(block).getAttribute('aria-label'), 'Шаг графика и ключевых срезов', 'подпись называет, чем управляет шаг');
   assert.equal(pressed(block), 'Недели', 'выбран шаг карточки');
   select(block, 'Месяцы');
   assert.deepEqual(chosen, ['month'], 'выбор пишет шаг карточки');

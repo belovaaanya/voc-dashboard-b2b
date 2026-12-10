@@ -608,12 +608,22 @@ function roleHighlights(role) {
   return list;
 }
 
-/* Правило подсчёта роли — видимой подписью под названием; дата договорённости — в подсказке */
-export function ruleCaption(rule) {
+/* Роль с особым правилом (Фин.эксперт, Альфа-Босс АБМ) — дата договорённости видна строкой: сейчас считаем так */
+const agreementLine = () => element('span', 'role-card__agreement', `Договорённость от ${ROLE_AGREEMENT_DATE}`);
+
+/* Правило подсчёта роли — видимой подписью под названием; дата договорённости — строкой (`agreement`) или в подсказке */
+export function ruleCaption(rule, { agreement = false } = {}) {
   const caption = element('span', 'role-card__rule', bindShortWords(rule.map((phrase) => phrase.join(' ')).join('. ')));
-  caption.title = `Договорённость от ${ROLE_AGREEMENT_DATE}`;
+  if (agreement) caption.append(agreementLine());
+  else caption.title = `Договорённость от ${ROLE_AGREEMENT_DATE}`;
   return caption;
 }
+
+/* Подпись под названием плитки: у `external` правила нет — про Куб сказано в плитке, остаётся только дата */
+const roleNote = (role) => {
+  if (role.external) return agreementLine();
+  return role.rule ? ruleCaption(role.rule, { agreement: role.special }) : null;
+};
 
 /* Незаконченный месяц: окно сдвинуто к последней дате с оценками — «последние 5 недель», иначе «недели» */
 const weekWindowCaption = ({ count, shifted }) => (shifted ? `последние ${count} ${plural(count, ['неделя', 'недели', 'недель'])}` : 'недели');
@@ -737,7 +747,7 @@ export const digestRole = (index) => (block, context) => {
     portrait.setAttribute('aria-hidden', 'true');
     portrait.append(roleAvatar(role.role));
   }
-  block.setHead({ marker: portrait ?? roleAvatar(role.role), note: role.rule && !role.external ? ruleCaption(role.rule) : null });
+  block.setHead({ marker: portrait ?? roleAvatar(role.role), note: roleNote(role) });
   const lead = element('div', 'role-card__lead');
   const content = element('div', 'role-card');
   if (!role.count) {

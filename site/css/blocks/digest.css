@@ -670,11 +670,17 @@
 }
 
 /* Правило подсчёта роли под названием — подпись третьим цветом */
-.role-card__rule {
+.role-card__rule,
+.role-card__agreement {
   color: var(--color-text-tertiary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
   text-wrap: pretty;
+}
+
+/* Дата договорённости — своей строкой под правилом */
+.role-card__agreement {
+  display: block;
 }
 
 /* Левая колонка под шапкой: VOC с оценками — у низа плитки */
