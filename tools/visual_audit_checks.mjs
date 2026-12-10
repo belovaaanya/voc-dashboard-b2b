@@ -288,6 +288,8 @@ function lastWorkingDay(iso) {
   return date.toISOString().slice(0, 10);
 }
 
+export const requestedPage = (query) => new URLSearchParams(query.replace(/^[^?]*/, '')).get('page');
+
 /* Состояния главной — вид «Для продакта» (`page=voc`, режим разработчика): адрес без page открывает «Главную» ролей */
 const onMainView = (query) => (/[?&]page=/.test(query) ? query : `?page=voc${query ? `&${query.replace(/^\?/, '')}` : ''}`);
 
