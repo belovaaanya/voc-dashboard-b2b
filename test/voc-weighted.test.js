@@ -170,49 +170,31 @@ test('сценарий, триггеры которого ведут к разн
   assert.deepEqual(result.coverage.scenariosWithSeveralProducts, [{ scenario: 'Оплата', products: ['Вход', 'Платежи'] }]);
 });
 
-test('без кэшбека исключаются целые оценки с подтверждением и срабатывания этого триггера', () => {
-  const ratings = [...paperRatings, rated(1, [CASHBACK]), rated(1, ['Платёж', CASHBACK])];
-  const firings = [...paperFirings, firing(CASHBACK, 500)];
+test('кэшбек в VOC 2.1 — обычный сценарий: оценки и срабатывания подтверждения не исключаются', () => {
+  const result = calc([...paperRatings, rated(1, [CASHBACK])], [...paperFirings, firing(CASHBACK, 1000)]);
 
-  const withCashback = calc(ratings, firings);
-  const without = calc(ratings, firings, { includeCashback: false });
-
-  assert.ok(withCashback.scenarios.some(({ scenario }) => scenario === 'Подтверждение кэшбека'));
-  assert.equal(without.voc, 4);
-  assert.equal(without.coverage.excludedCashbackFirings, 500);
+  assert.deepEqual(result.scenarios[0], { scenario: 'Подтверждение кэшбека', product: 'Кэшбек', weight: 1000, ratings: 1, voc: 1, weightShare: 0.5 });
+  assert.equal(result.voc, (4 * 1000 + 1 * 1000) / 2000);
 });
 
-test('роль оценок — по правилу дайджеста, роль срабатываний — по имени', () => {
-  const ratings = [rated(5, ['Платёж'], { channel: 'НИБ', role: null, segment: 'СБ' }), rated(1, ['Платёж'], { channel: 'НИБ', role: null, segment: 'ММБ' })];
-  const nibReference = { operations: { НИБ: { Платёж: { product: 'Платежи', scenario: 'Платёж' } } } };
+test('вес сценария — все срабатывания его триггеров, в том числе триггера без оценок', () => {
+  const result = calc([rated(5, ['Выписка PDF']), rated(1, ['Вход'])], [firing('Выписка PDF', 10), firing('Выписка Excel', 30), firing('Вход', 40)]);
 
-  const result = weightedVoc({ ratings, reference: nibReference, firings: [firing('Платёж', 5, { channel: 'НИБ', role: 'Фин.эксперт' })],
-    period: MAY, channel: 'НИБ', role: 'Фин.эксперт' });
-
-  assert.equal(result.voc, 5, 'оценка без роли в СБ — Фин.эксперт НИБ, в ММБ — нет');
+  assert.deepEqual(result.scenarios.map(({ scenario, weight }) => [scenario, weight]), [['Вход', 40], ['Экспорт выписки', 40]]);
+  assert.equal(result.voc, 3, 'без срабатываний «Выписка Excel» было бы (10 × 5 + 40 × 1) / 50 = 1,8');
 });
 
-test('срабатывания с сегментом входят в Фин.эксперта НИБ по правилу оценок: СБ и КИБ, роль Фин.эксперт или пустая', () => {
-  const nib = { operations: { НИБ: { Платёж: { product: 'Платежи', scenario: 'Платёж' }, Вход: { product: 'Вход', scenario: 'Вход' } } } };
-  const ratings = [rated(5, ['Платёж'], { channel: 'НИБ', role: null, segment: 'КИБ' }), rated(1, ['Вход'], { channel: 'НИБ', role: 'Фин.эксперт', segment: 'СБ' })];
-  const firings = [
-    firing('Платёж', 30, { channel: 'НИБ', role: null, segment: 'КИБ' }), firing('Вход', 10, { channel: 'НИБ', role: 'Фин.эксперт', segment: 'СБ' }),
-    firing('Вход', 1000, { channel: 'НИБ', role: 'Фин.эксперт', segment: 'ММБ' }), firing('Вход', 1000, { channel: 'НИБ', role: null, segment: 'ММБ' }),
-  ];
+test('роль оценок и срабатываний — только по разметке роли, без правила сегментов дайджеста', () => {
+  const nib = { operations: { НИБ: { Платёж: { product: 'Платежи', scenario: 'Платёж' } } } };
+  const ratings = [rated(5, ['Платёж'], { channel: 'НИБ', role: 'Фин.эксперт', segment: 'ММБ' }),
+    rated(1, ['Платёж'], { channel: 'НИБ', role: null, segment: 'СБ' })];
+  const firings = [firing('Платёж', 5, { channel: 'НИБ', role: 'Фин.эксперт' }), firing('Платёж', 1000, { channel: 'НИБ', role: null })];
 
   const result = weightedVoc({ ratings, reference: nib, firings, period: MAY, channel: 'НИБ', role: 'Фин.эксперт' });
 
-  assert.deepEqual(result.scenarios.map(({ scenario, weight }) => [scenario, weight]), [['Платёж', 30], ['Вход', 10]]);
-  assert.equal(result.voc, (30 * 5 + 10 * 1) / 40);
-});
-
-test('у Фин.эксперта АБМ в вес входят только срабатывания без роли в СБ и КИБ', () => {
-  const ratings = [rated(4, ['Платёж'], { role: null, segment: 'СБ' })];
-  const firings = [firing('Платёж', 8, { role: null, segment: 'СБ' }), firing('Платёж', 1000, { role: 'Фин.эксперт', segment: 'СБ' })];
-
-  const result = calc(ratings, firings, { role: 'Фин.эксперт' });
-
-  assert.equal(result.weight, 8);
+  assert.equal(result.voc, 5, 'оценка без роли в СБ в Фин.эксперта не входит');
+  assert.equal(result.ratingsVoc, 5);
+  assert.equal(result.weight, 5, 'срабатывания без роли — тоже');
 });
 
 test('без срабатываний или без оценок VOC 2.1 не определён', () => {

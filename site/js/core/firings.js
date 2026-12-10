@@ -8,9 +8,7 @@ import { osCode } from './dimensions.js';
 
 export const FIRINGS_SHEET = 'firings';
 const COLUMNS = { канал: 'channel', дата: 'date', роль: 'role', триггер: 'trigger', срабатываний: 'count' };
-const OPTIONAL_COLUMNS = { ос: 'os', сегмент: 'segment' };
-/* СКБ — прежнее имя СБ, как при чтении оценок (data-model §3.1) */
-const SEGMENTS = new Map([['ммб', 'ММБ'], ['сб', 'СБ'], ['скб', 'СБ'], ['киб', 'КИБ']]);
+const OPTIONAL_COLUMNS = { ос: 'os' };
 const CHANNEL_ALIASES = new Map([['nib', 'НИБ'], ['abm', 'АБМ'], ['ниб', 'НИБ'], ['абм', 'АБМ']]);
 /* Как PLACEHOLDERS в tools/voc_schema.py: заглушка — не значение */
 const PLACEHOLDERS = new Set(['n/a', '#n/a', 'н/д', '#н/д', 'null', 'none', 'nan', '-', '—', '–']);
@@ -69,14 +67,8 @@ function readRow(cells, positions, channels) {
   if (channels && !channels.includes(channel)) return { reason: 'канал не из оценок' };
   const date = firingDate(cell('date'));
   if (!date) return { reason: 'нечитаемая дата' };
-  const writtenSegment = text(cell('segment'));
-  const segment = writtenSegment ? SEGMENTS.get(writtenSegment.toLowerCase()) ?? null : null;
-  if (writtenSegment && !segment) return { reason: 'сегмент не ММБ, СБ или КИБ' };
-  const written = text(cell('role'));
-  if (isPlaceholder(written)) return { reason: 'пустая роль' };
-  /* Пустая роль — оценки без роли, которые правило роли относит к Фин.эксперту по сегменту (roleRule) */
-  if (!written && !segment) return { reason: 'segment' in positions ? 'пустая роль без сегмента' : 'пустая роль' };
-  const role = written || null;
+  const role = text(cell('role'));
+  if (!role || isPlaceholder(role)) return { reason: 'пустая роль' };
   const trigger = text(cell('trigger'));
   if (!trigger || isPlaceholder(trigger)) return { reason: 'пустой триггер' };
   const count = firingCount(cell('count'));
@@ -84,7 +76,7 @@ function readRow(cells, positions, channels) {
   const writtenOs = text(cell('os'));
   const os = writtenOs ? osCode(writtenOs) : null;
   if (writtenOs && !os) return { reason: 'ОС не ios и не and' };
-  return { row: { channel, date, role, segment, trigger, os, count } };
+  return { row: { channel, date, role, trigger, os, count } };
 }
 
 /**
@@ -98,7 +90,6 @@ export function parseFirings(table, { channels = null } = {}) {
   const rows = [];
   const errors = [];
   const seen = new Map();
-  const segmented = new Map();
   body.forEach((cells, index) => {
     const line = index + 2;
     if (!cells.some((value) => text(value))) return;
@@ -107,17 +98,13 @@ export function parseFirings(table, { channels = null } = {}) {
       errors.push({ row: line, reason });
       return;
     }
-    const day = [row.channel, row.date, row.role].join('\u0000');
-    const key = [day, row.trigger, row.segment].join('\u0000');
+    const key = [row.channel, row.date, row.role, row.trigger].join('\u0000');
     const same = seen.get(key) ?? [];
-    /* Строки дня роли с сегментом и без него сложились бы в двойной вес */
-    if (segmented.has(day) && segmented.get(day) !== (row.segment !== null)) errors.push({ row: line, reason: 'смешаны строки с сегментом и без' });
-    else if (same.some(({ os }) => os === row.os)) errors.push({ row: line, reason: 'повтор строки' });
+    if (same.some(({ os }) => os === row.os)) errors.push({ row: line, reason: 'повтор строки' });
     /* Общая строка и строки по ОС одного дня сложились бы в двойной вес */
     else if (same.some(({ os }) => (os === null) !== (row.os === null))) errors.push({ row: line, reason: 'смешаны строка без ОС и строки по ОС' });
     else {
       seen.set(key, [...same, row]);
-      segmented.set(day, row.segment !== null);
       rows.push(row);
     }
   });

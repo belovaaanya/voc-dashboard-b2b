@@ -103,6 +103,9 @@ COLUMN_NAMES.update({name: name for name in PIN_FIELDS})
 SCREEN_COLUMN = "device_screen_name"
 PAGE_COLUMN = "page_urlpath_full"
 COLUMN_NAMES.update({name: name for name in (SCREEN_COLUMN, PAGE_COLUMN)})
+# Сценарий ДКО оценки (VOC 2.1, calc-core §9); необязательна
+SCENARIO_COLUMN = "dialogschemename"
+COLUMN_NAMES[SCENARIO_COLUMN] = SCENARIO_COLUMN
 QUOTE_AT = ANNOTATION_FIELDS.index("quote")
 CHANNEL_ALIASES = {
     "ЮЛ: Мобильное приложение (АБМ)": "АБМ", "ЮЛ: Интернет-банк": "НИБ",
@@ -262,6 +265,7 @@ class Rating:
     legalclientid: str | None = None
     legclientauthorizedpersonid: str | None = None
     screen: str | None = None
+    scenario: str | None = None
 
     @property
     def annotation(self) -> tuple[str | None, ...]:
@@ -915,7 +919,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if local and not groups:
         raise SchemaError("no-filled-ratings: в выгрузке нет заполненных оценок")
     compare = [item.name for item in fields(Rating)
-               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict", "screen", *PIN_FIELDS}]
+               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict", "screen", "scenario", *PIN_FIELDS}]
     ratings = []
     notices = list(extract.import_warnings)
     resolved = extract.resolved_conflicts
@@ -958,7 +962,9 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
             notices.append("import-pins-differ")
         # Экран — признак оценки, а не строки разметки: первое заполненное, в сверку факта не входит
         screen = next((row.screen for row in rows if row.screen), None)
+        scenario = next((row.scenario for row in rows if row.scenario), None)
         ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion, **pins, screen=screen,
+                               scenario=scenario,
                                emotion_invalid=any(row.emotion_invalid for row in rows),
                                emotion_unknown=any(row.emotion_unknown for row in rows), emotion_conflict=conflict))
     if resolved and "import-conflicts-resolved" not in notices:
@@ -1159,6 +1165,7 @@ def _read_ratings(sheet, positions):
             **emotion_values(cells, as_text(cells["CLIENT_COMMENT"])),
             **{name: as_pin(cells.get(name)) for name in PIN_FIELDS},
             screen=as_page(cells.get(PAGE_COLUMN)) if sheet.title == "НИБ" else as_screen(cells.get(SCREEN_COLUMN)),
+            scenario=as_text(cells.get(SCENARIO_COLUMN)),
         )
 
 
