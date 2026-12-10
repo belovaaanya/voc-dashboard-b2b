@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+/* «Роли 2» отложена (`OFF` в core/features.js): тест включает её, чтобы код страницы оставался рабочим */
+const { DEV, PAGE_STATUS } = await import('../site/js/core/features.js');
+PAGE_STATUS.roles2 = DEV;
 const { focusedRole, rowsOfRole } = await import('../site/js/core/role-focus.js');
 const { resolveState } = await import('../site/js/state/resolve-state.js');
 const { readState, toSearch } = await import('../site/js/state/url-state.js');
