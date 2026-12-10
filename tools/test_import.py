@@ -1166,7 +1166,6 @@ class DictionaryScenarioTest(unittest.TestCase):
         self.assertNotIn("scenario", self.operations(extract)["Платёж"])
 
 
-
 class ExportScenarioTest(unittest.TestCase):
     """Сценарий ДКО из `dialogschemename` выгрузки главнее колонки справочника (calc-core §9)."""
 
@@ -1190,18 +1189,23 @@ class ExportScenarioTest(unittest.TestCase):
         extract = vs.prepare_import(vs.load(source))
         return converter.build_reference(extract, set())["operations"]["АБМ"]
 
-    def test_trigger_takes_most_frequent_scenario_of_its_ratings_including_unfilled(self):
+    def test_trigger_takes_most_frequent_scenario_of_its_filled_ratings(self):
         operations = self.build(("VOC-1", "Платёж; Выписка", "Оплата", 5), ("VOC-2", "Платёж", "Оплата", 4),
                                 ("VOC-3", "Платёж", "Другое", 3), ("VOC-4", "Выписка", "Выписка", None), ("VOC-5", "Выписка", "Выписка", None))
 
-        self.assertEqual({trigger: entry["scenario"] for trigger, entry in operations.items()}, {"Платёж": "Оплата", "Выписка": "Выписка"},
-                         "оценка с двумя триггерами относит сценарий к обоим; незаполненные оценки тоже несут сценарий")
+        self.assertEqual({trigger: entry["scenario"] for trigger, entry in operations.items()}, {"Платёж": "Оплата", "Выписка": "Оплата"},
+                         "оценка с двумя триггерами относит сценарий к обоим; незаполненные оценки не голосуют — как в профиле local")
 
-    def test_export_scenario_wins_over_dictionary_column_and_trigger_without_ratings_gets_none(self):
+    def test_export_scenario_wins_over_dictionary_column_and_trigger_without_ratings_keeps_dictionary_one(self):
         operations = self.build(("VOC-1", "Платёж", "Оплата", 5), dictionary=(
-            [*vs.DICTIONARY_COLUMNS, "сценарий"], ["Платёж", "КП", "Платежи", "Из справочника"], ["Выписка", "КП", "Выписки", "Из справочника"]))
+            [*vs.DICTIONARY_COLUMNS, "сценарий"], ["Платёж", "КП", "Платежи", "Из справочника"], ["Выписка", "КП", "Выписки", "Экспорт"]))
 
-        self.assertEqual((operations["Платёж"]["scenario"], operations["Выписка"]["scenario"]), ("Оплата", None))
+        self.assertEqual((operations["Платёж"]["scenario"], operations["Выписка"]["scenario"]), ("Оплата", "Экспорт"))
+
+    def test_trigger_without_ratings_and_dictionary_scenario_gets_none(self):
+        operations = self.build(("VOC-1", "Платёж", "Оплата", 5))
+
+        self.assertIsNone(operations["Выписка"]["scenario"])
 
     def test_empty_column_keeps_dictionary_scenario(self):
         operations = self.build(("VOC-1", "Платёж", None, 5), dictionary=(
@@ -1213,6 +1217,7 @@ class ExportScenarioTest(unittest.TestCase):
         operations = self.build(("VOC-1", "Платёж", None, 5), ("VOC-1", "Платёж", "Оплата", 5))
 
         self.assertEqual(operations["Платёж"]["scenario"], "Оплата")
+
 
 if __name__ == "__main__":
     unittest.main()

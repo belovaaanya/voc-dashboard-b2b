@@ -210,10 +210,10 @@ def build_pins(extract: Extract) -> dict:
 
 
 def export_scenarios(ratings) -> dict[str, dict[str, str]]:
-    """Канал → триггер → сценарий ДКО по `dialogschemename` всех строк оценок; при расхождении — самый частый."""
+    """Канал → триггер → сценарий ДКО по `dialogschemename` заполненных оценок; при расхождении — самый частый."""
     counts: dict[str, dict[str, Counter]] = {}
     for rating in ratings:
-        if rating.scenario:
+        if rating.scenario and rating.mark is not None:
             for trigger in rating.operations:
                 counts.setdefault(rating.channel, {}).setdefault(trigger, Counter())[rating.scenario] += 1
     return {
@@ -235,8 +235,10 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_histo
             "kp": UNMAPPED_LABEL,
             "product": UNMAPPED_LABEL,
         }
-    # Сценарий ДКО — из выгрузки, у канала без него — из колонки справочника; ключ у каждого триггера, без сценария — null
-    scenarios = {**extract.scenarios, **export_scenarios(extract.ratings)}
+    # Сценарий ДКО триггера — из выгрузки, без него — из колонки справочника; ключ у каждого триггера, без сценария — null
+    exported = export_scenarios(extract.ratings)
+    scenarios = {channel: {**extract.scenarios.get(channel, {}), **exported.get(channel, {})}
+                 for channel in extract.scenarios.keys() | exported.keys()}
     for channel, mapping in operations.items():
         if channel in scenarios:
             for trigger, entry in mapping.items():
