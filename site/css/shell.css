@@ -1160,15 +1160,17 @@ b {
   letter-spacing: var(--tracking-page-title-lg);
 }
 
-/* Страница роли: портрет роли перед заголовком — высотой строки заголовка */
+/* Страница роли: портрет роли перед заголовком — вдвое крупнее портретов переключателя, чтобы читался главным */
 .shell-head__title--marked {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
+/* Выходит за строку заголовка поровну сверху и снизу: высота строки и место фильтров — как на других страницах */
 .shell-head__avatar {
-  --role-avatar-size: var(--space-8);
+  --role-avatar-size: calc(var(--space-10) + var(--space-2));
+  margin-block: calc((var(--control-height-lg) - var(--role-avatar-size)) / 2);
 }
 
 /* Переключатель страниц ролей у заголовка: портреты других ролей, приглушены до наведения — главный портрет в заголовке */
