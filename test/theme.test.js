@@ -107,7 +107,7 @@ test('J-78 переключатель темы: два варианта, пом�
   assert.equal(store.has(THEME_KEY), false, 'тёмная — по умолчанию, запись снята');
 });
 
-test('J-69 кнопка — справа в строке шапки, последней', async () => {
+test('J-69 кнопка — справа в строке заголовка над фильтрами, последней', async () => {
   const { renderHeader } = await import('../site/js/shell/header.js');
   const period = { from: '2026-05-01', to: '2026-05-31' };
   const host = new FakeElement('div');
@@ -115,11 +115,12 @@ test('J-69 кнопка — справа в строке шапки, после�
     channels: ['АБМ'], dimensions: [], state: { channel: 'АБМ', filters: {} }, period, label: (_d, k) => k, reference: {},
     manifest: { period, generated_at: '2026-06-01T00:00:00Z' }, onChannelChange() {}, onPeriodChange() {}, onFilterChange() {},
   };
-  const order = () => [...host.querySelector('.shell-head__bar').children].map((node) => node.attributes.class.split(' ').at(-1));
+  const order = () => [...host.querySelector('.shell-head__top').children].map((node) => node.attributes.class.split(' ').at(-1));
   /* J-75: перед темой может стоять «Обновить данные» десктопного приложения — тема всё равно последняя */
   renderHeader(host, context);
   assert.equal(order().at(-1), 'theme-toggle', 'тема последняя');
   assert.ok(!order().includes('shell-head__settings'), 'кнопки настроек нет: «С кэшбеком» — в строке фильтров');
+  assert.equal(host.querySelector('.shell-head__bar').querySelector('.theme-toggle'), null, 'в строке фильтров темы нет');
   renderHeader(host, context);
   assert.equal(order().at(-1), 'theme-toggle', 'перерисовка сохраняет порядок');
   /* J-168: на странице ролей — тоже тема последняя */

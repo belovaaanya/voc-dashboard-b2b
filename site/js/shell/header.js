@@ -361,6 +361,12 @@ function replaceAround(parent, kept, before, after) {
 
 const shells = new WeakMap();
 
+/* Действия всей страницы — справа в строке заголовка: загрузка CSV (J-75, только в приложении) и тема (J-115) */
+function pageActions() {
+  const dataImport = dataImportControl();
+  return [...(dataImport ? [dataImport] : []), themeToggle()];
+}
+
 /* Десктопное приложение без листов: фильтровать нечего, в шапке только источник данных, тема и следующий шаг */
 export function renderEmptyHeader(host) {
   const head = element('header', 'shell-head');
@@ -368,11 +374,9 @@ export function renderEmptyHeader(host) {
   if (appUpdate) head.append(appUpdate);
   const notice = dataNoticeControl();
   if (notice) head.append(notice);
-  const bar = element('div', 'shell-head__bar');
-  const dataImport = dataImportControl();
-  if (dataImport) bar.append(dataImport);
-  bar.append(themeToggle());
-  head.append(bar);
+  const top = element('div', 'shell-head__top');
+  top.append(element('div', 'shell-head__heading'), ...pageActions());
+  head.append(top);
   const meta = element('div', 'shell-head__meta');
   meta.append(element('span', null, 'Данные не загружены. Нажмите «Обновить данные».'));
   head.append(meta);
@@ -400,6 +404,8 @@ export function renderHeader(host, context) {
     periodOnly = false,
     month = null,
     pageTitle = null,
+    homeView = false,
+    titleHost = null,
     metaHost = null,
   } = context;
 
@@ -440,73 +446,65 @@ export function renderHeader(host, context) {
     if (osFilter) barBefore.push(osFilter);
     barBefore.push(cashbackSwitch(state, onCashbackChange));
   }
-  const barAfter = [];
-  /* J-75: загрузка CSV — только в десктопном приложении, справа в строке шапки перед темой:
-     в служебной строке места нет, она переносилась бы на вторую строку */
-  const dataImport = dataImportControl();
-  if (dataImport) barAfter.push(dataImport);
-  /* J-115: тема — справа в строке шапки; данные выгрузки и методика — в боковом меню */
-  barAfter.push(themeToggle());
-
-  const headAfter = [];
   /*
-    Заголовок страницы (неделя 16–22.11) — h1 в начале строки под фильтрами: «Главная» и «Для аналитика» выглядят
-    одинаково, без него не видно, где ты. `visible: false` — страница, чья первая карточка уже называет её (дайджест,
-    роли, «Обратная связь»): h1 только для screen reader, без повтора на экране
+    Строка заголовка — над фильтрами (просьба пользователя 10.12, на всех страницах): h1 с именем пункта меню, на
+    странице роли — портрет и переключатель ролей; справа — действия страницы. Высота строки — по кнопке темы, поэтому
+    фильтры под ней стоят на одной высоте на любой странице. Строка рисуется в слот `titleHost` перед закреплённой
+    шапкой и уходит вверх со страницей; закреплены только фильтры
   */
-  const meta = element('div', 'shell-head__meta');
+  const top = element('div', 'shell-head__top');
+  const heading = element('div', 'shell-head__heading');
   if (pageTitle) {
-    const title = element('h1', pageTitle.visible ? 'shell-head__title' : 'visually-hidden', pageTitle.text);
-    if (pageTitle.visible && pageTitle.marker) {
+    const title = element('h1', 'shell-head__title', pageTitle.text);
+    if (pageTitle.marker) {
       title.classList.add('shell-head__title--marked');
       title.prepend(pageTitle.marker);
     }
-    meta.append(title);
-    if (pageTitle.visible && pageTitle.statusNode) meta.append(pageTitle.statusNode);
-    /* Рядом с заголовком — его переключатель (страницы ролей); под строкой — пояснение, почему страница пуста */
-    if (pageTitle.visible && pageTitle.aside) meta.append(pageTitle.aside);
+    heading.append(title);
+    if (pageTitle.statusNode) heading.append(pageTitle.statusNode);
+    if (pageTitle.aside) heading.append(pageTitle.aside);
   }
+  top.append(heading, ...pageActions());
+
+  /* Под фильтрами — то, что поясняет их выбор: база дельт, названный срез и почему страница роли пуста */
+  const meta = element('div', 'shell-head__meta');
   /* J-65: база дельт всех карточек метрик — одной строкой под фильтрами, а не под каждой дельтой (было J-37); J-?: обе даты — «к …» читали как «на …» */
   if (!slim && !month) {
     const base = comparedTo && `Дельта в ${periodOnly ? 'плитках ролей' : 'карточках метрик'} — от ${formatDayRange(comparedTo.from, comparedTo.to)} к ${formatDayRange(period.from, period.to)}`;
     if (base) meta.append(element('span', 'shell-head__compared', bindShortWords(base)));
   }
   /* Срез — только на виде главной, где над строкой метрик есть фильтры шапки */
-  const slice = pageTitle?.visible && !slim && !month && !channelOnly && !periodOnly
+  const slice = homeView && !slim && !month && !channelOnly && !periodOnly
     ? sliceLine(head, dimensions, state, label, reference, onFilterChange, HEADER_DIMENSIONS)
     : null;
   if (slice) meta.append(slice);
-  if (pageTitle?.visible && pageTitle.notice) meta.append(pageTitle.notice);
-  /*
-    J-?: видимая строка заголовка уходит вверх вместе со страницей — её рисует слот `metaHost` после закреплённой шапки;
-    закреплены только фильтры. Строка только со скрытым h1 (роли, дайджест) остаётся в шапке и места не занимает
-  */
-  const visibleMeta = Boolean(meta.querySelector('.shell-head__title, .shell-head__compared, .shell-head__slice'));
-  if (meta.childNodes.length) {
-    if (!visibleMeta) meta.classList.add('shell-head__meta--hidden');
-    if (!(visibleMeta && metaHost)) headAfter.push(meta);
-  }
+  if (pageTitle?.notice) meta.append(pageTitle.notice);
+  const metaShown = meta.childNodes.length > 0;
+
   /* Перерисовка шапки не выбрасывает фокус клавиатуры в начало страницы: он остаётся на фильтре, который менялся */
-  const focused = host.contains(document.activeElement) || metaHost?.contains(document.activeElement) ? document.activeElement : null;
+  const hosts = [host, titleHost, metaHost].filter(Boolean);
+  const focused = hosts.some((node) => node.contains(document.activeElement)) ? document.activeElement : null;
   const focusedRole = focused?.closest?.('.role-switch') ? focused.dataset.action : null;
   const focusedNotice = Boolean(focused?.closest?.('.shell-head__role-notice'));
+  if (titleHost) titleHost.replaceChildren(...headBefore, top);
   if (metaHost) {
-    metaHost.replaceChildren(...(visibleMeta ? [meta] : []));
-    metaHost.hidden = !visibleMeta;
+    metaHost.replaceChildren(...(metaShown ? [meta] : []));
+    metaHost.hidden = !metaShown;
   }
 
   const focusedDimension = focused?.dataset.dimension ?? focused?.dataset.clears;
   const focusedReset = focused?.dataset.action === 'filters-reset';
   const focusedCashback = focused?.dataset.action === 'cashback';
-  bar.replaceChildren(...barBefore, ...barAfter);
-  replaceAround(head, bar, headBefore, headAfter);
+  bar.replaceChildren(...barBefore);
+  /* Без слотов (тесты, встраивание) строка заголовка и пояснения — в самой шапке, в том же порядке */
+  replaceAround(head, bar, titleHost ? [] : [...headBefore, top], metaHost || !metaShown ? [] : [meta]);
   if (head.parentElement !== host) host.replaceChildren(head);
   /* После сброса кнопки нет: фокус — на первый фильтр, а не в начало страницы */
   if (focusedReset) head.querySelector('.filters:not(.filters--period) .filters__control')?.focus();
   else if (focusedCashback) head.querySelector('[data-action="cashback"]')?.focus();
   /* Ссылки открытой роли в переключателе нет — фокус на первый портрет */
   else if (focusedRole) {
-    const roleHost = metaHost ?? head;
+    const roleHost = titleHost ?? head;
     (roleHost.querySelector(`[data-action="${focusedRole}"]`) ?? roleHost.querySelector('.role-switch__item'))?.focus();
   }
   /* «Показать НИБ» с пояснением исчезает — фокус на выбранный канал */

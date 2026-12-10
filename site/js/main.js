@@ -238,7 +238,7 @@ function groupFromSlot(spec) {
 }
 
 
-const HOST_IDS = ['header', 'page-meta', 'metrics', 'main', 'rail-main', 'drivers', 'problems', 'analyst-top', 'full',
+const HOST_IDS = ['page-title', 'header', 'page-meta', 'metrics', 'main', 'rail-main', 'drivers', 'problems', 'analyst-top', 'full',
   'digest-top', 'digest-segments', 'digest-dko', 'digest-side', 'roles', 'role-tiles', 'incidents', 'rollout', 'features'];
 
 function pageHosts() {
@@ -286,6 +286,10 @@ function showEmptyApp(hosts, cards, manifest) {
 /* Шапка тоже строится из данных, поэтому при их отсутствии несёт только диагностику */
 function showLoadError(hosts, cards, error) {
   hosts.header.replaceChildren(statusPanel('shell-head__notice', { title: 'Данные не загрузились — дашборд показан без шапки' }));
+  /* Шапка могла успеть нарисоваться до ошибки: без неё заголовок и база дельт вводили бы в заблуждение */
+  hosts['page-title'].replaceChildren();
+  hosts['page-meta'].replaceChildren();
+  hosts['page-meta'].hidden = true;
   cards.setAll(ERROR, error.message);
 }
 
@@ -407,15 +411,17 @@ function renderPageHeader(env, context) {
   const { state, setState, period, dimensions } = context;
   const onChannelChange = (channel) => setState({ ...state, channel, days: [], detailEvent: null, driver: null });
   renderHeader(hosts.header, {
-    /* J-?: строка заголовка страницы — вне закреплённой шапки, прокручивается со страницей */
+    /* Заголовок страницы — строкой над закреплёнными фильтрами, база дельт — под ними; обе прокручиваются со страницей */
+    titleHost: hosts['page-title'],
     metaHost: hosts['page-meta'],
     /* J-168: на странице ролей фильтры и база дельт не действуют — в шапке канал, период, сегмент, ОС и «С кэшбеком» */
     slim: state.page === 'roles',
     channelOnly: state.page === 'incidents' || state.page === 'features',
     pageChannel: pageChannel(state.page, channels),
     periodOnly: state.page === ROLE_FOCUS_PAGE,
-    /* Заголовок страницы — имя пункта меню; на экране — у вида главной, у остальных его называет первая карточка */
-    pageTitle: { text: pageTitleOf(state.page), visible: viewOf(state.page) === DEFAULT_PAGE, statusNode: pageStatus(state.page) === BETA ? statusTag(BETA) : null,
+    /* Заголовок страницы — имя пункта меню на каждой странице; метка статуса страницы вне вида главной — у её первой карточки */
+    homeView: viewOf(state.page) === DEFAULT_PAGE,
+    pageTitle: { text: pageTitleOf(state.page), statusNode: viewOf(state.page) === DEFAULT_PAGE && pageStatus(state.page) === BETA ? statusTag(BETA) : null,
       marker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__avatar') : null,
       aside: ROLE_PAGES[state.page] ? roleSwitch(state.page, (page) => openPage(state, setState, page)) : null,
       notice: externalRoleNotice(state, channels, onChannelChange) },

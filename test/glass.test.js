@@ -158,7 +158,7 @@ test('J-18 positive control: возвращённое перекрестье и 
 /* Растворяется только нижнее поле шапки: маска короче поля и не заходит на строку текста над ним */
 function headerFadeContract(tokens, shell) {
   assert.match(tokens, /--header-fade:\s*linear-gradient\(to bottom, #000 calc\(100% - var\(--header-pad\)\), transparent\)/);
-  /* Нижнее поле шапки — то, что растворяет маска; верхнее — поле панели рабочей области */
+  /* Нижнее поле шапки — то, что растворяет маска; верхнее — зазор от строки заголовка */
   assert.match(ruleBody(shell, '#header'), /padding-block:\s*(?:var\(--[\w-]+\)\s+)?var\(--header-pad\);/);
   assert.match(ruleBody(shell, '#header::before'), /inset-block:\s*0;/);
   assert.match(ruleBody(shell, '#header::before'), /mask-image:\s*var\(--header-fade\)/);
@@ -171,7 +171,7 @@ test('R-50 маска шапки растворяет только её нижн
 test('R-50 positive control: маска длиннее поля или полоса ниже шапки ловятся', () => {
   assert.throws(() => headerFadeContract(TOKENS.replace('calc(100% - var(--header-pad))', 'calc(100% - var(--space-6))'), SHELL));
   assert.throws(() => headerFadeContract(TOKENS, SHELL.replace(/(#header::before \{[^}]*?)inset-block: 0;/, '$1inset-block: 0 calc(-1 * var(--space-6));')));
-  assert.throws(() => headerFadeContract(TOKENS, SHELL.replace(/(#header \{[^}]*?)padding-block: var\(--workspace-pad\) var\(--header-pad\);/, '$1padding-block: var(--space-2);')));
+  assert.throws(() => headerFadeContract(TOKENS, SHELL.replace(/(#header \{[^}]*?)padding-block: var\(--gap-page-head\) var\(--header-pad\);/, '$1padding-block: var(--space-2);')));
 });
 
 /* vw включает классическую полосу прокрутки: полоса шириной в 100vw даёт горизонтальный скролл */

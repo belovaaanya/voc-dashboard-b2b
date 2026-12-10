@@ -11,7 +11,7 @@ const { document, go, search, settle } = await startDashboard({ hostname: undefi
 const card = (name) => document.body.querySelector(`.card--${name}`);
 const navPages = () => document.getElementById('side-nav').querySelectorAll('.side-nav__link').map((node) => node.dataset.page).filter(Boolean);
 const pageParam = () => new URLSearchParams(search()).get('page');
-const marks = () => document.body.querySelectorAll('.shell-head__meta').flatMap((node) => [...node.querySelectorAll('.tag')]).map((node) => node.textContent);
+const marks = () => document.body.querySelectorAll('.shell-head__heading').flatMap((node) => [...node.querySelectorAll('.tag')]).map((node) => node.textContent);
 const PRODUCT_PAGES = ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features'];
 const DEVELOPER_PAGES = ['voc', 'analyst', 'roles2', 'rollout', 'digest', 'incidents'];
 
