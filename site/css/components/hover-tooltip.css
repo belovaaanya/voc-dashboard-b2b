@@ -34,3 +34,8 @@
   font: var(--type-caption-strong);
   letter-spacing: var(--tracking-caption-strong);
 }
+
+/* Подсказка из `title` (`titleTooltips`): переносы строк — как в нативной */
+.summary-tooltip__text {
+  white-space: pre-line;
+}

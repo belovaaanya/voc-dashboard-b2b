@@ -39,6 +39,7 @@ import { BETA, blockShown, blockStatus, pageStatus } from './core/features.js';
 import { isDeveloperMode, setDeveloperAllowed } from './state/developer-mode.js';
 import { alignHeaderAmbient } from './shell/header-ambient.js';
 import { sideToggle } from './components/side-toggle.js';
+import { titleTooltips } from './components/hover-tooltip.js';
 import { statusPanel } from './components/status-panel.js';
 import { roleAvatar } from './components/role-avatar.js';
 import { mountFeedback } from './shell/feedback.js';
@@ -796,6 +797,7 @@ function main() {
   keepScrollClearOfHeader(hosts.header);
   alignHeaderAmbient(hosts.header);
   const cards = mountCards(hosts);
+  titleTooltips();
 
   /* Загрузку обычно уже запустил boot.js */
   /* J-?: режим разработчика решается до первой отрисовки; без ответа среды — обычный режим */
