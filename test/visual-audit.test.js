@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { INTERACTIONS, auditStates, findings, intersects, isOutside, navReflowFindings, navShiftFindings, selectFindings, textLineRows, textOverlaps, toggleFindings, updateFindings } from '../tools/visual_audit_checks.mjs';
+import { INTERACTIONS, auditStates, findings, intersects, isOutside, navReflowFindings, navShiftFindings, requestedPage, selectFindings, textLineRows, textOverlaps, toggleFindings, updateFindings } from '../tools/visual_audit_checks.mjs';
 import { parseArgs } from '../tools/visual_audit.mjs';
 
 const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
@@ -190,6 +190,13 @@ test('состояния аудита строятся от периода вы�
   /* J-181: состояния снятых контролов давали аудиту ненайденный клик — прогон падал с кодом 2 */
   for (const name of ['calendar-events', 'calendar-incidents', 'heatmap-versions-collapsed']) assert.equal(byName[name], undefined, name);
   assert.ok(byName['heatmap-versions'], 'positive control: разрез «Версии» снимается');
+});
+
+test('каждое состояние называет страницу: адрес без page — «Главная» ролей, а не снимаемый вид', () => {
+  const states = auditStates({ from: '2026-04-01', to: '2026-05-31' }, 'АБМ');
+  for (const { name, query } of states) assert.ok(['voc', 'analyst'].includes(requestedPage(query)), `${name}: ${query}`);
+  assert.equal(requestedPage('?segment=ММБ'), null, 'positive control: адрес без page не называет страницу');
+  assert.equal(requestedPage('?page=voc&days=2026-05-19'), 'voc');
 });
 
 test('аргументы: неизвестная проверка и неизвестный флаг — ошибка', () => {
