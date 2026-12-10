@@ -145,4 +145,4 @@ const today = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2
 console.log(`Создано: ${Object.values(files).join(', ')}; изменены site/index.html, site/js/main.js и docs/ui-shell.md.
 Строка журнала правок — сверху таблицы docs/change-log.md, с новым J-id:
 
-| \`J-xx\` | ${today} | ${title} | Новый блок ${id} ([blocks-${id}](blocks-${id}.md)) | блока не было | ничего |`);
+| \`J-xx\` | ${today} | <зона из AGENTS.md> | ${title} | Новый блок ${id} ([blocks-${id}](blocks-${id}.md)) | блока не было | ничего |`);
