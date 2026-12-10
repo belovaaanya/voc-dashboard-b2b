@@ -368,7 +368,7 @@ export function renderDigestStability(block, context) {
   const content = element('div', 'digest-stability');
   content.append(element('p', 'digest-headline', headline),
     element('p', 'digest-caption digest-stability__plan', `Линия — план: урон не сильнее ${formatImpact(STABILITY_PLAN)}`), bars,
-    element('p', 'digest-caption', 'Урон группы негатива «Сбои / тех. проблемы», в пунктах VOC'));
+    element('p', 'digest-caption', 'Урон группы «Сбои / тех. проблемы», в пунктах VOC'));
   block.setContent(content);
 }
 
