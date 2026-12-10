@@ -93,7 +93,7 @@ export function numberedVersionKey(row) {
   return textOf(row.app_version) ? versionRowKey(row) : null;
 }
 
-/* J-38: режима «Без подсветки» нет ни в одном разрезе; первый режим разреза — по умолчанию */
+/* J-38: режима «Без подсветки» нет ни в одном разрезе */
 const ELEMENT_MODES = [HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE, HIGHLIGHT_INFLUENCE];
 const CATEGORY_MODES = [HIGHLIGHT_FREQUENCY, HIGHLIGHT_SHARE, HIGHLIGHT_DAMAGE];
 
@@ -101,10 +101,14 @@ export function highlightModes(cutKey) {
   return cutKey === CATEGORY_CUT.key ? CATEGORY_MODES : ELEMENT_MODES;
 }
 
-/** Режим, которого у разреза нет, сбрасывается на первый режим разреза (`R-48`, `J-38`). */
+/** J-504: у категорий негатива по умолчанию доля, у остальных разрезов — «План». */
+export function defaultHighlight(cutKey) {
+  return cutKey === CATEGORY_CUT.key ? HIGHLIGHT_SHARE : HIGHLIGHT_PLAN;
+}
+
+/** Режим, которого у разреза нет, сбрасывается на умолчание разреза (`R-48`, `J-38`). */
 export function highlightFor(cutKey, mode) {
-  const modes = highlightModes(cutKey);
-  return modes.includes(mode) ? mode : modes[0];
+  return highlightModes(cutKey).includes(mode) ? mode : defaultHighlight(cutKey);
 }
 
 const TOP_MARK = MARKS.at(-1);
