@@ -316,6 +316,12 @@
   background: var(--heat-cell-empty);
 }
 
+/* «Чуть ниже плана» (План, слабее отсечки L): одна рамка терялась рядом с залитыми ячейками */
+.antidriver-heatmap .heatmap-cell--bad.antidriver-cell--just-below {
+  --pill-edge: var(--heatmap-just-below-edge);
+  background: var(--tone-pill);
+}
+
 /* Сила 25 % → 60 % ядра, 50 % (порог горячей) → 80 %: при большем отклонении ячейка не бледнее */
 :root[data-theme='light'] .antidriver-heatmap .heatmap-cell--bad:not(.heatmap-cell--muted) {
   --bad-share: clamp(var(--heatmap-bad-share-min), calc(var(--heatmap-bad-share-min) + (var(--heat-strength, 0%) - 25%) * 0.8), var(--heatmap-bad-share-max));
@@ -324,6 +330,10 @@
 
 :root[data-theme='light'] .antidriver-heatmap .heatmap-cell--bad.antidriver-cell--hot:not(.heatmap-cell--muted) {
   background: radial-gradient(var(--heatmap-hot-shape), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-share-max), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
+}
+
+:root[data-theme='light'] .antidriver-heatmap .heatmap-cell--bad.antidriver-cell--just-below {
+  background: radial-gradient(var(--heatmap-bad-shape), color-mix(in srgb, var(--heatmap-bad-core) var(--heatmap-just-below-share), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
 }
 
 /*

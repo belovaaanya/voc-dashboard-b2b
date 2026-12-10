@@ -129,7 +129,9 @@ function pageTitleOf(page) {
 /* J-?: блок «в разработке» вне режима разработчика не показывается нигде (core/features.js) */
 /* «Роли 2» берёт с главной группу аналитики и «Топ проблем», остальное — свои плитки */
 const ROLE_FOCUS_BLOCKS = new Set(['dynamics', 'insights', 'antidrivers', 'verbatim-cards']);
+const ROLE_PAGE_HIDDEN = new Set(['voc-segment-1', 'voc-segment-2', 'voc-segment-3', 'distribution']);
 const shownOn = (spec, page) => blockShown(spec.id, isDeveloperMode())
+  && !(ROLE_PAGES[page] && ROLE_PAGE_HIDDEN.has(spec.id))
   && (page === ROLE_FOCUS_PAGE ? spec.page === page || ROLE_FOCUS_BLOCKS.has(spec.id)
     : spec.page === ROLE_FOCUS_PAGE ? false
     : spec.page === ANALYST_PAGE ? page === ANALYST_PAGE : (spec.page ?? DEFAULT_PAGE) === viewOf(page));
@@ -609,6 +611,7 @@ function paintPage(env, resolved, context, { only, withHeader, mayDefer, live })
   for (const node of document.querySelectorAll('.page-view')) node.hidden = node.dataset.page !== view;
   /* Слоты вида главной, которые видны не на каждой его странице: `data-mode` — список страниц */
   for (const node of document.querySelectorAll('[data-mode]')) node.hidden = !node.dataset.mode.split(' ').includes(state.page);
+  document.getElementById('metrics')?.classList.toggle('metrics-grid--role', Boolean(ROLE_PAGES[state.page]));
   placeProblems(state.page === ANALYST_PAGE);
   if (withHeader) {
     paint('#nav', context, (watched) => renderNav(env, watched));
