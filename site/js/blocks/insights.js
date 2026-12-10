@@ -1,18 +1,10 @@
-import {
-  ANOMALY_MIN_WINDOW_VALUES,
-  ANOMALY_WINDOW_DAYS,
-  MIN_EVENT_RATINGS,
-  VOC_METRIC,
-  isWorkdayNotHoliday,
-} from '../core/anomalies.js';
-import { DATA_LOSS_ALPHA, DATA_LOSS_MIN_ACTIVE_DAYS, DATA_LOSS_MIN_DAILY, DATA_LOSS_MIN_PERIOD_RATINGS, DATA_LOSS_RATIO, DATA_LOSS_VOLUME_DAYS, DATA_LOSS_WINDOW } from '../core/data-loss.js';
-import { INCIDENT_MIN_DAYS, INCIDENT_MIN_DAY_RATINGS, INCIDENT_MIN_RATINGS, INCIDENT_PLAN_GAP, INCIDENT_TOP_TRIGGERS, PLAN_DROP_GAP, PLAN_DROP_MIN_RATINGS } from '../core/calendar-analysis.js';
-import { DECLINE_ALPHA, DECLINE_EDGE_WEEKS, DECLINE_GAP, DECLINE_MIN_COVERAGE, DECLINE_MIN_WEEK_RATINGS, DECLINE_WEEKS } from '../core/long-decline.js';
+import { VOC_METRIC, isWorkdayNotHoliday } from '../core/anomalies.js';
+import { DECLINE_WEEKS } from '../core/long-decline.js';
 import { latestDate } from '../core/dates.js';
 import { selectionDays } from '../state/chart-selection.js';
 import { EMPTY } from '../shell/block.js';
 import { calendarAnomalies, hasEvaluatedSlice } from '../core/calendar-analysis.js';
-import { CRITICAL_DROP_ALPHA, CRITICAL_DROP_EXACT_RATINGS, CRITICAL_DROP_FDR, CRITICAL_DROP_MIN, CRITICAL_DROP_MIN_WINDOW_RATINGS } from '../core/critical-drop.js';
+import { CRITICAL_DROP_MIN_WINDOW_RATINGS } from '../core/critical-drop.js';
 import { accidentColor } from '../core/incident-events.js';
 import { eventDetail, sameDetailEvent } from '../state/detail-event.js';
 import {
@@ -23,9 +15,7 @@ import {
   INCIDENT_EVENT,
   LONG_DECLINE_EVENT,
   NEW_SLICE_EVENT,
-  NEW_SLICE_MIN_DAILY,
   RELEASE_EVENT,
-  RELEASE_BASELINE_RATINGS,
   RELEASE_LAG_DAYS,
   ROLLOUT_EVENT,
   SUSTAINED_EVENT,
@@ -117,70 +107,8 @@ export const KINDS = [
   { value: ROLLOUT_EVENT, group: 'external', label: 'Раскатка', channelLabel: true, tags: [{ label: 'Раскатка', color: 'neutral' }] },
 ];
 
-/*
-  Неделя 16–22.11: пояснение типа — формула, а не абзац: «что / с чем сравнивается / отсечка / объём» для расчётных
-  типов, «источник / что показываем / не сравнивается» для внешних. Числа — из констант расчёта, текст их не дублирует
-*/
-const percent = (share) => `${formatNumber(share * 100, 0)}\u00a0%`;
 const days = (count, forms) => `${formatCount(count)}\u00a0${plural(count, forms)}`;
-const WORKING = ['рабочий день', 'рабочих дня', 'рабочих дней'];
-const CALENDAR = ['календарный день', 'календарных дня', 'календарных дней'];
-const PAST = ['прошлый день', 'прошлых дня', 'прошлых дней'];
 const WEEKS = ['неделя', 'недели', 'недель'];
-const RATED = ['день с оценками', 'дня с оценками', 'дней с оценками'];
-const times = (count) => `${formatCount(count)}\u00a0${plural(count, ['раз', 'раза', 'раз'])}`;
-export const KIND_RULES = {
-  [ANOMALY_EVENT]: [
-    ['Канал', `день ниже нижней границы плана канала на ≥\u00a0${formatNumber(PLAN_DROP_GAP, 2)} при ≥\u00a0${formatRatings(PLAN_DROP_MIN_RATINGS)} за день — тег «Снижение VOC ниже плана»; дни подряд — одна серия «· N дн»`],
-    ['Что', 'VOC сегмента, триггера, продукта или ОС за день'],
-    ['Сравнение', `средняя всех оценок за ${days(ANOMALY_WINDOW_DAYS, WORKING)} до дня (пн–пт без праздников); выходной и праздник — за ${days(ANOMALY_WINDOW_DAYS, CALENDAR)}`],
-    ['Отсечка', `ниже на ≥\u00a0${formatNumber(CRITICAL_DROP_MIN, 1)} и p\u00a0≤\u00a0${percent(CRITICAL_DROP_ALPHA)}; среди снижений дня случайных ≤\u00a0${percent(CRITICAL_DROP_FDR)} (поправка Бенджамини — Хохберга на все разрезы дня); у дня до ${formatRatings(CRITICAL_DROP_EXACT_RATINGS)} — значимо и без его самой низкой оценки`],
-    ['Мин. объём', `в окне ≥\u00a0${formatRatings(CRITICAL_DROP_MIN_WINDOW_RATINGS)} и ≥\u00a0${days(ANOMALY_MIN_WINDOW_VALUES, RATED)}; разрез ≥\u00a0${formatRatings(MIN_EVENT_RATINGS)} за период`],
-    ['Цвет тега', 'красный — ниже плана, жёлтый — в плане, мятный — выше плана, оранжевый — плана нет'],
-  ],
-  [DATA_LOSS_EVENT]: [
-    ['Что', 'число оценок разреза за день: срез, ОС, сегмент, продукт, триггер, роль'],
-    ['Сравнение', `средняя за ${days(DATA_LOSS_WINDOW, PAST)} того же типа (будни — с буднями, выходные и праздники — с выходными), с поправкой на просадку остального канала в этот день`],
-    ['Отсечка', `≤\u00a0${formatNumber(DATA_LOSS_RATIO * 100, 0)}\u00a0% ожидания (в ${times(Math.round(1 / DATA_LOSS_RATIO))} меньше) или 0 и p\u00a0<\u00a0${percent(DATA_LOSS_ALPHA)} с поправкой Бенджамини — Хохберга на все разрезы дня`],
-    ['Мин. объём', `разрез ≥\u00a0${formatRatings(DATA_LOSS_MIN_PERIOD_RATINGS)} за ${days(DATA_LOSS_VOLUME_DAYS, CALENDAR)} до дня; в среднем ≥\u00a0${formatCount(DATA_LOSS_MIN_DAILY)} в день, оценки в ≥\u00a0${formatCount(DATA_LOSS_MIN_ACTIVE_DAYS)} днях из ${formatCount(DATA_LOSS_WINDOW)}`],
-    ['Не считается', `копия пропажи всего среза в тот же день; уровень, продержавшийся ${days(DATA_LOSS_WINDOW, PAST)}, — новая норма; версии приложения — в «Релизах АБМ»`],
-  ],
-  [SUSTAINED_EVENT]: [
-    ['Что', 'VOC триггера за рабочий день'],
-    ['Сравнение', 'нижняя граница плана канала этого дня (рабочие — пн–пт без праздников; праздник серию не рвёт)'],
-    ['Отсечка', `ниже на >\u00a0${formatNumber(INCIDENT_PLAN_GAP, 2)}, ${days(INCIDENT_MIN_DAYS, WORKING)} подряд и дольше`],
-    ['Мин. объём', `триггер из топ-${formatCount(INCIDENT_TOP_TRIGGERS)} по оценкам за всю выгрузку канала; день — от ${formatRatings(INCIDENT_MIN_DAY_RATINGS)} триггера, серия — от ${formatRatings(INCIDENT_MIN_RATINGS)}`],
-  ],
-  [LONG_DECLINE_EVENT]: [
-    ['Что', `VOC по неделям пн–вс: канал, ОС, сегмент, триггер из топ-${formatCount(INCIDENT_TOP_TRIGGERS)}`],
-    ['Сравнение', `линия тренда за ${days(DECLINE_WEEKS, WEEKS)}: конец против начала`],
-    ['Отсечка', `линия опустилась на ≥\u00a0${formatNumber(DECLINE_GAP, 2)} и p\u00a0≤\u00a0${percent(DECLINE_ALPHA)} с поправкой Бенджамини — Хохберга на все разрезы недели; последние ${days(DECLINE_EDGE_WEEKS, WEEKS)} ниже первых`],
-    ['Мин. объём', `неделя — от ${formatRatings(DECLINE_MIN_WEEK_RATINGS)}, таких недель в окне ≥\u00a0${percent(DECLINE_MIN_COVERAGE)}; выгрузка короче ${formatCount(DECLINE_WEEKS)} недель не проверяется`],
-  ],
-  [NEW_SLICE_EVENT]: [
-    ['Что', 'триггер, роль, сегмент или продукт, которых раньше не было'],
-    ['Сравнение', 'вся история среза до дня'],
-    ['Отсечка', `первый день с ≥\u00a0${formatRatings(NEW_SLICE_MIN_DAILY)}; до него — меньше ${formatCount(NEW_SLICE_MIN_DAILY)} в сумме`],
-    ['Не считается', 'значение первого дня выгрузки, заглушки «Без сопоставления», «Без сегмента», «Без разметки»'],
-  ],
-  [INCIDENT_EVENT]: [
-    ['Источник', 'лист аварий incidents'],
-    ['Что показываем', 'начало, конец, длительность, доля затронутых, продукт'],
-    ['Каналы', 'все, кроме Альфа-Мобайла (физлица)'],
-    ['Сравнение', 'не сравнивается; цвет — доля затронутых × длительность'],
-  ],
-  [RELEASE_EVENT]: [
-    ['Источник', 'строка листа rollouts с версией приложения; первые оценки версии — из выгрузки'],
-    ['Сравнение', 'дата релиза против дня первых оценок версии'],
-    ['Отсечка', `сигнал — оценок нет через ${releaseLag()} после релиза или они пришли позже`],
-    ['Без строки в листе', `версия новее уже виденных на своей ОС (сравниваются версии от ${formatRatings(RELEASE_BASELINE_RATINGS)} или с релизом)`],
-  ],
-  [ROLLOUT_EVENT]: [
-    ['Источник', 'строка листа rollouts без версии приложения, канал ленты или все каналы'],
-    ['Что показываем', 'дата, фича, число пинов'],
-    ['Сравнение', 'не сравнивается'],
-  ],
-};
 
 const NEW_SLICE_CAPTION = { trigger: 'Новый триггер', role: 'Новая роль', segment: 'Новый сегмент', product: 'Новый продукт' };
 /* Подпись разреза пропажи данных: весь срез — как у снижения VOC, версия — ключом «iOS 15.1.1» */
@@ -391,12 +319,8 @@ function kindsHelp(channel, kinds) {
       /* Метка раскатки в ленте — с каналом, как чип */
       term.append(...kind.tags.map(({ label: text, color }) => tag(kind.channelLabel ? label : text, color)));
       term.setAttribute('aria-label', label);
-      /* Неделя 16–22.11: над формулой — что это и зачем, простой фразой */
-      const purpose = element('dd', 'insight-help__purpose', eventHint(kind.value));
-      /* Формула типа — строки «ключ — значение» в две колонки */
-      const rules = element('dd', 'insight-help__rules');
-      for (const [key, value] of KIND_RULES[kind.value]) rules.append(element('span', 'insight-help__key', key), element('span', 'insight-help__value', value));
-      list.append(term, purpose, rules);
+      /* Встреча 10.12: правила расчёта — в docs/blocks-insights.md, не в окне */
+      list.append(term, element('dd', 'insight-help__purpose', eventHint(kind.value)));
     }
     panel.append(list);
   }

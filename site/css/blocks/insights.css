@@ -146,25 +146,6 @@
   margin-block-start: 0;
 }
 
-/* Неделя 16–22.11: формула типа — «ключ — значение» в две колонки: ключ тише значения (цифры одной ширины — у всей страницы) */
-.insight-help__rules {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
-}
-
-.insight-help__key {
-  color: var(--color-text-tertiary);
-}
-
-.insight-help__value {
-  color: var(--color-text-secondary);
-  text-wrap: pretty;
-}
-
 /* Иконка не липнет к подписи: от неё 8, как в строке ленты; между подписью и числом — прежние 4 */
 .insight-kind__label {
   margin-inline-start: var(--space-1);
