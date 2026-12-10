@@ -101,7 +101,7 @@ export function highlightModes(cutKey) {
   return cutKey === CATEGORY_CUT.key ? CATEGORY_MODES : ELEMENT_MODES;
 }
 
-/** J-502: у категорий негатива по умолчанию доля, у остальных разрезов — «План». */
+/** J-504: у категорий негатива по умолчанию доля, у остальных разрезов — «План». */
 export function defaultHighlight(cutKey) {
   return cutKey === CATEGORY_CUT.key ? HIGHLIGHT_SHARE : HIGHLIGHT_PLAN;
 }

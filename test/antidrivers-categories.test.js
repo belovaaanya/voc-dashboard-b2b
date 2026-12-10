@@ -58,7 +58,7 @@ function openCategories(context = contextFor()) {
   return block;
 }
 
-test('J-502 ДКО SHOULD open on the share by default', async () => {
+test('J-504 ДКО SHOULD open on the share by default', async () => {
   const { renderAntidrivers: fresh } = await import(`../site/js/blocks/antidrivers.js?fresh=${Date.now()}`);
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   fresh(block, contextFor());
