@@ -470,6 +470,24 @@ body::before {
   height: calc(var(--space-10) * 4 + var(--space-8));
 }
 
+/* Страница роли — один ряд: VOC роли, «Конверсия опроса» на две колонки, «Главный вывод» (blocks-role-focus) */
+.metrics-grid--role > .card--summary {
+  height: auto;
+}
+
+.metrics-grid--role > .card--metric-segment,
+.metrics-grid--role > .card--distribution {
+  display: none;
+}
+
+.metrics-grid--role > .card--metric-big {
+  grid-row: auto;
+}
+
+.metrics-grid--role > .card--metric-plan-days {
+  grid-column: span 2;
+}
+
 /* ── Карточка ──────────────────────────────────────────────────────── */
 
 /*
@@ -1082,7 +1100,7 @@ b {
   --role-avatar-size: var(--space-8);
 }
 
-/* Переключатель страниц ролей у заголовка: текущая — кольцом и плашкой, как пункт меню (D-26), остальные приглушены */
+/* Переключатель страниц ролей у заголовка: портреты других ролей, приглушены до наведения — главный портрет в заголовке */
 .role-switch {
   display: inline-flex;
   align-self: center;
@@ -1099,18 +1117,12 @@ b {
 }
 
 .role-switch__item:hover,
-.role-switch__item:focus-visible,
-.role-switch__item[aria-current='page'] {
+.role-switch__item:focus-visible {
   opacity: 1;
 }
 
 .role-switch__item:hover {
   background: var(--control-raised-hover);
-}
-
-.role-switch__item[aria-current='page'] {
-  border-color: var(--nav-selected-edge);
-  background: var(--nav-selected);
 }
 
 .role-switch__avatar {

@@ -504,8 +504,12 @@ export function renderHeader(host, context) {
   /* После сброса кнопки нет: фокус — на первый фильтр, а не в начало страницы */
   if (focusedReset) head.querySelector('.filters:not(.filters--period) .filters__control')?.focus();
   else if (focusedCashback) head.querySelector('[data-action="cashback"]')?.focus();
-  /* Переход переключателем ролей — фокус на ссылке новой роли; «Показать НИБ» с пояснением исчезает — фокус на выбранный канал */
-  else if (focusedRole) (metaHost ?? head).querySelector(`[data-action="${focusedRole}"]`)?.focus();
+  /* Ссылки открытой роли в переключателе нет — фокус на первый портрет */
+  else if (focusedRole) {
+    const roleHost = metaHost ?? head;
+    (roleHost.querySelector(`[data-action="${focusedRole}"]`) ?? roleHost.querySelector('.role-switch__item'))?.focus();
+  }
+  /* «Показать НИБ» с пояснением исчезает — фокус на выбранный канал */
   else if (focusedNotice) head.querySelector('.segmented [aria-checked="true"], .segmented [aria-selected="true"], .segmented .is-active')?.focus();
   else if (focusedDimension) {
     [...head.querySelectorAll('.filters__control')].find((control) => control.dataset.dimension === focusedDimension)?.focus();
