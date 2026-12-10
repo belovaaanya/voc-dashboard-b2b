@@ -784,6 +784,9 @@ async function main() {
     const browser = await launchChrome();
     try {
       const origin = `http://127.0.0.1:${server.address().port}`;
+      /* Меню по умолчанию свёрнуто; сверка — с раскрытым с первой отрисовки: самая узкая рабочая область и самое высокое меню. Без Page.enable скрипт не ставится */
+      await browser.send('Page.enable');
+      await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('voc.nav', 'expanded'); } catch {}" });
       for (const width of widths) {
         for (const state of states) results.push(await auditState(browser, origin, state, width, args.out));
       }

@@ -6,8 +6,8 @@
 <title>Дашборд VOC для PO B2B</title>
 <!-- J-69: тема — до первой отрисовки, иначе светлая страница мигает тёмной; ключ — THEME_KEY в js/shell/theme.js -->
 <script>try { if (localStorage.getItem('voc.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (error) { /* без хранилища — тёмная */ }</script>
-<!-- J-115: боковое меню по умолчанию раскрыто; свёрнутое помнит NAV_KEY в js/shell/side-nav.js — ставим до первой отрисовки, иначе страница прыгнет -->
-<script>try { if (localStorage.getItem('voc.nav') === 'collapsed') document.documentElement.dataset.nav = 'collapsed'; } catch (error) { /* без хранилища — раскрыто */ }</script>
+<!-- J-115: боковое меню по умолчанию свёрнуто; раскрытое помнит NAV_KEY в js/shell/side-nav.js — ставим до первой отрисовки, иначе страница прыгнет -->
+<script>try { if (localStorage.getItem('voc.nav') !== 'expanded') document.documentElement.dataset.nav = 'collapsed'; } catch (error) { document.documentElement.dataset.nav = 'collapsed'; }</script>
 <script type="module" src="js/boot.js" async></script>
 <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>

@@ -185,6 +185,13 @@ body::before {
   flex: none;
   width: var(--icon-size-nav);
   height: var(--icon-size-nav);
+  transition: scale var(--motion-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .side-nav__link:hover .side-nav__icon {
+    scale: 0.9;
+  }
 }
 
 /* Пункт страницы роли — портрет роли размером иконки */
