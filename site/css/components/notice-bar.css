@@ -1,4 +1,4 @@
-/* Служебная строка над шапкой (components/notice-bar.js; docs/desktop-app.md, «Обновления») */
+/* Служебная строка над заголовком страницы (components/notice-bar.js; docs/desktop-app.md, «Обновления») */
 .notice-bar {
   display: flex;
   align-items: center;

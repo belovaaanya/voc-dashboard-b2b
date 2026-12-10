@@ -630,8 +630,7 @@ b {
 }
 
 /* J-168, J-170: карточка-шапка страницы — заголовок страницы крупнее и жирнее заголовка блока */
-/* J-?: у карточки-шапки страницы (роли, дайджест) заголовок стоит на том же расстоянии от фильтров, что «Главная»:
-   верхнего поля нет, воздух задаёт --gap-page-head */
+/* У карточки-шапки страницы (роли, дайджест) верхнего поля нет: воздух над ней задаёт --gap-page-head, как у карточек */
 .card--page-head {
   padding-block-start: 0;
 }
@@ -954,9 +953,35 @@ b {
   position: sticky;
   z-index: 15;
   top: 0;
-  /* Шапка начинается у верха панели: её поле — часть полосы, к которой прилипает шапка */
-  margin-block: calc(-1 * var(--workspace-pad)) calc(-1 * var(--header-pad));
-  padding-block: var(--workspace-pad) var(--header-pad);
+  /* Поле над фильтрами — часть полосы, к которой прилипает шапка: оно занимает зазор от строки заголовка (или поле панели) */
+  margin-block: calc(-1 * var(--gap-page-head)) calc(-1 * var(--header-pad));
+  padding-block: var(--gap-page-head) var(--header-pad);
+}
+
+/* Строка заголовка над фильтрами; служебная строка обновления — над ней */
+.page-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-page-head);
+}
+
+.page-title > .notice-bar {
+  margin-bottom: 0;
+}
+
+/* Окно «Обновить данные» открывается вниз, поверх липких фильтров (слой шапки — 15, как у J-186) */
+.page-title:has([aria-expanded='true']) {
+  position: relative;
+  z-index: 16;
+}
+
+/* Без данных (пустое приложение, ошибка загрузки) слота нет: шапка — у верха панели */
+.page-title:empty {
+  display: none;
+}
+
+.page-title:empty + #header {
+  margin-block-start: calc(-1 * var(--workspace-pad));
 }
 
 /* Стекло шапки — на псевдоэлементе: backdrop-filter на самой шапке ограничил бы размытие её popover'ов её же содержимым */
@@ -992,7 +1017,7 @@ b {
 .shell-head {
   display: flex;
   flex-direction: column;
-  /* J-?: фильтры → заголовок страницы — вдвое больше прежних 12 */
+  /* Строки шапки без слотов страницы (пустое приложение): служебная строка, заголовок, фильтры */
   gap: var(--gap-page-head);
 }
 
@@ -1052,24 +1077,42 @@ b {
   height: var(--icon-size);
 }
 
+/* Высота строки — по чипу среза (--control-height): чип после клика по сегменту не сдвигает страницу */
 .shell-head__meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
+  min-height: var(--control-height);
   gap: var(--space-2) var(--space-4);
   color: var(--color-text-tertiary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
 }
 
-/* J-?: слот строки заголовка вне закреплённой шапки: скрытый не занимает места и не добавляет зазор колонки */
+/* Слот под фильтрами: пустой не занимает места и не добавляет зазор колонки */
 .page-meta[hidden] {
   display: none;
 }
 
-/* Строка только со скрытым h1 места не занимает */
-.shell-head__meta--hidden {
-  display: contents;
+/* База дельт поясняет выбранный период — ближе к фильтрам, чем к карточкам */
+.page-meta {
+  margin-block-start: calc(var(--space-3) - var(--gap-page-head));
+}
+
+/* Строка заголовка: высота — по кнопке темы, поэтому фильтры под ней на одной высоте на любой странице */
+.shell-head__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height-lg);
+}
+
+.shell-head__heading {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 /* Срез карточек метрик: подпись и чипы выбранных фильтров с крестиком */
@@ -1080,13 +1123,12 @@ b {
   gap: var(--space-2);
 }
 
-/* Заголовок страницы — короткий, ролью заголовка блока и основным цветом: читается раньше служебной строки рядом */
+/* Заголовок страницы — основным цветом и крупнее заголовков карточек: первым читается, где ты */
 .shell-head__title {
   margin: 0;
   color: var(--color-text-strong);
-  /* Заголовок страницы — ролью заголовка страницы (24), как у «VOC ролей» и дайджеста: 14 не читался заголовком */
-  font: var(--type-page-title);
-  letter-spacing: var(--tracking-page-title);
+  font: var(--type-page-title-lg);
+  letter-spacing: var(--tracking-page-title-lg);
 }
 
 /* Страница роли: портрет роли перед заголовком — высотой строки заголовка */
@@ -1242,8 +1284,8 @@ b {
   display: none;
 }
 
-/* J-75: загрузка CSV в десктопном приложении — справа в строке шапки, перед темой; вид кнопки темы с подписью */
-.shell-head__bar > .data-import__item {
+/* J-75: загрузка CSV в десктопном приложении — справа в строке заголовка, перед темой; вид кнопки темы с подписью */
+.shell-head__top > .data-import__item {
   flex-shrink: 0;
   margin-inline-start: auto;
 }

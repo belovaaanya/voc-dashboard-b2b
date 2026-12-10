@@ -43,7 +43,7 @@
 
 | Задача | Компонент | Модуль | Стили |
 | --- | --- | --- | --- |
-| служебная строка над шапкой: новая версия приложения, обновление данных | `noticeBar({ action, label })` → `{ item, text, button }`; узел скрыт, `role="status"` | `js/components/notice-bar.js` | `notice-bar.css` |
+| служебная строка над заголовком страницы: новая версия приложения, обновление данных | `noticeBar({ action, label })` → `{ item, text, button }`; узел скрыт, `role="status"` | `js/components/notice-bar.js` | `notice-bar.css` |
 
 ### Выбор и ввод
 

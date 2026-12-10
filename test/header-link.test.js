@@ -62,7 +62,7 @@ test('пункт «Поделиться»: видимая подпись — н�
   assert.equal(caption().textContent, 'Скопировано');
 });
 
-test('заголовок страницы — h1 под фильтрами: виден у вида главной, у остальных страниц только для screen reader', () => {
+test('заголовок страницы — h1 над фильтрами на каждой странице, база дельт — под ними (просьба 10.12)', () => {
   const render = (pageTitle, comparedTo = { from: '2026-04-01', to: '2026-04-30' }) => {
     const host = new FakeElement('div');
     renderHeader(host, {
@@ -72,35 +72,39 @@ test('заголовок страницы — h1 под фильтрами: ви
     });
     return host;
   };
-  const titleOf = (host) => [...(host.querySelector('.shell-head__meta')?.children ?? [])].find((node) => node.tagName?.toLowerCase() === 'h1') ?? null;
-  const home = render({ text: 'Главная', visible: true });
-  const h1 = titleOf(home);
+  const rows = (host) => [...host.querySelector('.shell-head').children].map((node) => node.attributes.class);
+  const home = render({ text: 'Главная' });
+  assert.deepEqual(rows(home), ['shell-head__top', 'shell-head__bar', 'shell-head__meta'], 'заголовок, фильтры, база дельт');
+  const h1 = home.querySelector('.shell-head__top').querySelector('.shell-head__title');
   assert.equal(h1?.textContent, 'Главная');
-  assert.ok(h1.classList.contains('shell-head__title'));
-  assert.ok(home.querySelector('.shell-head__meta').contains(home.querySelector('.shell-head__compared')), 'заголовок и база дельт — одна строка');
-  assert.equal(titleOf(render({ text: 'Для аналитика', visible: true })).textContent, 'Для аналитика');
-  const digest = render({ text: 'VOC-дайджест', visible: false }, null);
-  assert.ok(titleOf(digest).classList.contains('visually-hidden'), 'первая карточка уже называет страницу');
-  assert.ok(digest.querySelector('.shell-head__meta--hidden'), 'строка только со скрытым h1 места не занимает');
-  assert.equal(titleOf(render(null)), null, 'positive control: без заголовка h1 нет');
+  assert.equal(h1.tagName.toLowerCase(), 'h1');
+  assert.ok(home.querySelector('.shell-head__meta').querySelector('.shell-head__compared'), 'positive control: база дельт есть');
+  const digest = render({ text: 'VOC-дайджест' }, null);
+  assert.deepEqual(rows(digest), ['shell-head__top', 'shell-head__bar'], 'без базы строки под фильтрами нет');
+  assert.equal(digest.querySelector('.shell-head__title').textContent, 'VOC-дайджест', 'заголовок виден на любой странице');
+  assert.equal(digest.querySelector('.visually-hidden'), null);
+  assert.equal(render(null).querySelector('.shell-head__title'), null, 'positive control: без заголовка h1 нет');
 });
 
-test('J-? видимая строка заголовка — в слоте вне закреплённой шапки; скрытый h1 остаётся в шапке', () => {
+test('строка заголовка — в слоте над закреплённой шапкой, база дельт — в слоте под ней; в шапке только фильтры', () => {
   const render = (pageTitle, comparedTo = { from: '2026-04-01', to: '2026-04-30' }) => {
     const host = new FakeElement('div');
+    const titleHost = new FakeElement('div');
     const metaHost = new FakeElement('div');
     renderHeader(host, {
       channels: ['АБМ'], dimensions: [], state: { channel: 'АБМ', filters: {} }, period, label: (_d, k) => k, reference: {},
-      manifest, source: 'data', rowsInSlice: 2, comparedTo, pageTitle, metaHost,
+      manifest, source: 'data', rowsInSlice: 2, comparedTo, pageTitle, titleHost, metaHost,
       onChannelChange() {}, onPeriodChange() {}, onFilterChange() {},
     });
-    return { host, metaHost };
+    return { host, titleHost, metaHost };
   };
-  const product = render({ text: 'Для продакта', visible: true });
-  assert.equal(product.host.querySelector('.shell-head__meta'), null, 'в закреплённой шапке строки нет');
-  assert.ok(product.metaHost.querySelector('.shell-head__title'), 'заголовок — в слоте, прокручивается со страницей');
+  const product = render({ text: 'Для продакта' });
+  assert.deepEqual([...product.host.querySelector('.shell-head').children].map((node) => node.attributes.class), ['shell-head__bar'], 'закреплены только фильтры');
+  assert.equal(product.titleHost.querySelector('.shell-head__title').textContent, 'Для продакта');
+  assert.ok(product.titleHost.querySelector('.theme-toggle'), 'тема — в строке заголовка');
+  assert.ok(product.metaHost.querySelector('.shell-head__compared'));
   assert.equal(product.metaHost.hidden, false);
-  const digest = render({ text: 'VOC-дайджест', visible: false }, null);
-  assert.ok(digest.host.querySelector('.shell-head__meta--hidden'), 'скрытый h1 — в шапке, для screen reader');
+  const digest = render({ text: 'VOC-дайджест' }, null);
+  assert.equal(digest.titleHost.querySelector('.shell-head__title').textContent, 'VOC-дайджест', 'заголовок — и без базы дельт');
   assert.equal(digest.metaHost.hidden, true, 'пустой слот не занимает места');
 });

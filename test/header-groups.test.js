@@ -158,9 +158,9 @@ test('«Ещё фильтры»: роли за кнопкой, раскрыва�
 
 test('Показан срез: над карточками метрик — чипы выбранных фильтров; продукт целиком назван продуктом, крестик снимает одно измерение', () => {
   const changes = [];
-  const pageTitle = { text: 'Для продакта', visible: true };
+  const pageTitle = { text: 'Для продакта' };
   const { host } = render({
-    pageTitle,
+    pageTitle, homeView: true,
     state: { channel: 'АБМ', filters: { segment: ['S'], trigger: ['one', 'two'] } },
     onFilterChange: (key, values) => changes.push([key, values]),
   });
@@ -170,16 +170,16 @@ test('Показан срез: над карточками метрик — чи
   chips[0].dispatch('click');
   assert.deepEqual(changes, [['segment', []]]);
 
-  const partial = render({ pageTitle, state: { channel: 'АБМ', filters: { trigger: ['one'] } } }).host;
+  const partial = render({ pageTitle, homeView: true, state: { channel: 'АБМ', filters: { trigger: ['one'] } } }).host;
   assert.equal(partial.querySelector('.shell-head__slice').querySelector('.focus-chip__value').textContent, 'trigger:one', 'часть триггеров продукта — триггерами');
-  assert.equal(render({ pageTitle }).host.querySelector('.shell-head__slice'), null, 'без фильтров строки нет');
+  assert.equal(render({ pageTitle, homeView: true }).host.querySelector('.shell-head__slice'), null, 'без фильтров строки нет');
   assert.equal(render({ state: { channel: 'АБМ', filters: { segment: ['S'] } } }).host.querySelector('.shell-head__slice'), null, 'не на виде главной — строки нет');
 });
 
 test('Показан срез: снятая крестиком роль прячется за «Ещё фильтры» — фокус на кнопку, а не в никуда', () => {
   const host = new FakeElement('div');
   const { context } = render({
-    pageTitle: { text: 'Для продакта', visible: true },
+    pageTitle: { text: 'Для продакта' }, homeView: true,
     state: { channel: 'АБМ', filters: { role: ['R'] } },
     onFilterChange: (key, values) => renderHeader(host, { ...context, state: { ...context.state, filters: { [key]: values } } }),
   }, host);
