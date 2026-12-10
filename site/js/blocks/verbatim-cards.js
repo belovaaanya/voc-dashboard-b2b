@@ -29,7 +29,7 @@ import { hotStep } from '../core/heat-scale.js';
 import { callFunnel, callStats } from '../core/call-stats.js';
 import { ringLegend } from './plan-days.js';
 import { blockShown } from '../core/features.js';
-import { ROLE_PAGES } from '../state/url-state.js';
+import { DEFAULT_PAGE, ROLE_PAGES } from '../state/url-state.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -69,8 +69,11 @@ export const filterByGroup = (items, group) => (group === null || group === unde
 const FEED_PAGE = 4;
 /* Цитаты страницы роли дописываются порциями по мере прокрутки: у частой проблемы сотни комментариев */
 const QUOTES_PAGE = 12;
-/* Страница роли: таблица слева, справа — сводка выбранной проблемы и под ней её цитаты */
-export const isRolePage = (context) => Object.hasOwn(ROLE_PAGES, context.state?.page ?? '');
+/* Страницы ролей и «Для продакта»: таблица слева, справа — сводка выбранной проблемы и под ней её цитаты */
+export const isSideBySide = (context) => {
+  const page = context.state?.page;
+  return page === DEFAULT_PAGE || Object.hasOwn(ROLE_PAGES, page ?? '');
+};
 /* Динамика в таблице — линией по строке или точными числами в колонках шагов; до закрытия страницы */
 let stepView = 'chart';
 const SPOTLIGHT_ID = 'verbatim-problem-spotlight';
@@ -1250,7 +1253,7 @@ function waitingForTexts(block, context, head) {
   if (context.verbatim.status === 'idle') context.requestVerbatim();
   if (context.verbatim.status === 'idle' || context.verbatim.status === 'loading') {
     head();
-    block.setState(LOADING, skeleton(isRolePage(context)));
+    block.setState(LOADING, skeleton(isSideBySide(context)));
     return true;
   }
   if (context.verbatim.status === 'error') {
@@ -1554,7 +1557,7 @@ export function renderVerbatimCards(block, context) {
   const ordered = () => filterByGroup(allOrdered(), state.groupPick);
   const columns = problemColumns(context, { cards, complaintCards, buckets, previous, compared, base });
   columns.tilePick = chosen;
-  const split = isRolePage(context);
+  const split = isSideBySide(context);
   const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split });
   /*
     J-136: разрез, сортировка, динамика и её вид — в строке поиска, а не в шапке блока. Карточка выбранной проблемы с
@@ -1564,7 +1567,7 @@ export function renderVerbatimCards(block, context) {
   toolbar.append(...[problemSearch(refilter), cutTabs(block, context), orderTabs(block, context), metricTabs(), stepViewTabs(block, context)].filter(Boolean));
   const column = element('div', 'verbatim-problems__list');
   const tableParts = [scroll, ...(columns.os ? [versionLegend()] : []), buttons];
-  /* На странице роли — таблица слева, справа сводка с динамикой и цитаты под ней; на главной и у аналитика — карточка над таблицей */
+  /* На страницах ролей и «Для продакта» — таблица слева, справа сводка с динамикой и цитаты под ней; у аналитика — карточка над таблицей */
   if (split) column.append(toolbar, splitLayout(tableParts, feedSlot));
   else column.append(toolbar, ...(strip ? [strip] : []), feedSlot, ...tableParts);
   const content = element('div', 'problem-view');
