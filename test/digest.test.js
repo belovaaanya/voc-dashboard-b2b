@@ -313,9 +313,12 @@ test('roles SHOULD narrow tiles and the title to the header segment and OS filte
   ];
   const context = { channelRows: rows, dimensions: DIMENSIONS, state: { channel: 'НИБ', filters: { segment: ['КИБ'] } }, period: { to: '2026-05-31' },
     reference: null, label: (key, code) => code };
-  const page = createBlock({ title: 'Роли' });
+  const page = createBlock({ title: 'Роли', modifier: 'card--roles card--page-head' });
   renderRoles(page, context);
-  assert.match(page.element.querySelector('.card__title').textContent, /^VOC ролей · НИБ · КИБ · Май 2026/, 'канал · сегмент · месяц');
+  const title = page.element.querySelector('.card__title');
+  assert.match(title.textContent, /^VOC ролей · НИБ · КИБ · Май 2026/, 'канал · сегмент · месяц');
+  assert.ok(title.classList.contains('visually-hidden'), 'видимый заголовок страницы — «Главная» шапки, второго нет');
+  assert.match(page.element.querySelector('.roles-caption').textContent, /^Май\s2026\s·\sдельты\s—\sк\sпрошлому\sмесяцу/, 'месяц ролей виден в подписи');
   assert.match(page.element.querySelector('.roles-caption').textContent, /· недели 11\.05 — 31\.05/,
     'КИБ кончается 13.05, но выгрузка канала идёт в июнь: май законченный, окно не сдвигается');
   const accountant = createBlock({ title: 'Роль' });
