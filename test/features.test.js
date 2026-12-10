@@ -13,7 +13,7 @@ globalThis.localStorage = {
 let reloads = 0;
 globalThis.location = { hostname: 'localhost', search: '', reload: () => { reloads += 1; } };
 
-const { BETA, BLOCK_STATUS, DEV, PAGE_STATUS, PROD, blockShown, pageShown } = await import('../site/js/core/features.js');
+const { BETA, BLOCK_STATUS, DEV, OFF, PAGE_STATUS, PROD, blockShown, pageShown } = await import('../site/js/core/features.js');
 const mode = await import('../site/js/state/developer-mode.js');
 const { PAGES } = await import('../site/js/state/url-state.js');
 const { resolveState } = await import('../site/js/state/resolve-state.js');
@@ -32,10 +32,11 @@ const navPages = () => {
 };
 const reset = () => { storage.clear(); mode.setDeveloperAllowed(false); };
 
-test('FT-1 у каждой страницы меню — явный статус; продакты видят «Главную», страницы ролей и «Раскатки АБМ» (бета), остальные страницы, «Эмоции», «Статистика обзвона» и «Сдвиг триггеров за квартал» — в разработке, «Путь до оценки» — бета', () => {
-  assert.deepEqual(PAGES.filter((page) => ![PROD, BETA, DEV].includes(PAGE_STATUS[page])), []);
+test('FT-1 у каждой страницы меню — явный статус; продакты видят «Главную», страницы ролей и «Раскатки АБМ» (бета), остальные страницы, «Эмоции», «Статистика обзвона» и «Сдвиг триггеров за квартал» — в разработке, «Путь до оценки» — бета, «Роли 2» отложена', () => {
+  assert.deepEqual(PAGES.filter((page) => ![PROD, BETA, DEV, OFF].includes(PAGE_STATUS[page])), []);
   assert.deepEqual(SECTIONS.map(({ id }) => id).filter((id) => !(id in PAGE_STATUS)), []);
-  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['voc', 'analyst', 'roles2', 'rollout', 'digest', 'incidents']);
+  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['voc', 'analyst', 'rollout', 'digest', 'incidents']);
+  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === OFF), ['roles2']);
   assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === BETA), ['features']);
   assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions', 'trigger-drift']);
   assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === BETA), ['rating-path']);
@@ -44,6 +45,8 @@ test('FT-1 у каждой страницы меню — явный статус
   assert.equal(pageShown('voc', false), false, 'прежняя главная — только в режиме разработчика');
   assert.equal(pageShown('digest', false), false);
   assert.equal(pageShown('digest', true), true);
+  assert.equal(pageShown('roles2', true), false, 'отложенной страницы нет и в режиме разработчика');
+  assert.equal(pageShown('roles2', false), false);
   assert.equal(blockShown('emotions', false), false);
   assert.equal(blockShown('dynamics', false), true, 'блок без строки — в проде');
 });
@@ -66,16 +69,17 @@ test('FT-2 обычный режим: страницы «в разработке
   assert.equal(resolvePage('roles'), 'roles', 'positive control: страница в проде открывается');
 });
 
-test('FT-3 режим разработчика: видно всё, у страницы «в разработке» — метка', () => {
+test('FT-3 режим разработчика: видно всё, кроме отложенной «Роли 2»; у страницы «в разработке» — метка', () => {
   reset();
   mode.setDeveloperAllowed(true);
   const { host, pages } = navPages();
-  assert.deepEqual(pages, ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features', 'voc', 'analyst', 'roles2', 'rollout', 'digest', 'incidents']);
+  assert.deepEqual(pages, ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features', 'voc', 'analyst', 'rollout', 'digest', 'incidents']);
   const digest = host.querySelectorAll('.side-nav__link').find((node) => node.dataset.page === 'digest');
   assert.ok(digest.classList.contains('side-nav__link--dev'));
   assert.equal(digest.querySelector('.tag').textContent, 'В разработке');
-  assert.equal(host.querySelectorAll('.side-nav__dev').length, 7, 'метка только у непроверенного и беты');
+  assert.equal(host.querySelectorAll('.side-nav__dev').length, 6, 'метка только у непроверенного и беты');
   assert.equal(resolvePage('digest'), 'digest', 'прямая ссылка открывает страницу');
+  assert.equal(resolvePage('roles2'), 'roles', 'прямая ссылка на отложенную страницу — «Главная»');
   assert.equal(host.querySelector('[data-action="view-mode"]').textContent, 'Вид продакта');
 });
 
