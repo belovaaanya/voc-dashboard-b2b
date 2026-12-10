@@ -19,6 +19,9 @@ import { isDeveloperAllowed, isDeveloperMode, isViewingAsProduct, setViewAsProdu
 import { tag } from '../components/tag.js';
 import { roleAvatar } from '../components/role-avatar.js';
 import { HOME_PAGE, ROLE_PAGES } from '../state/url-state.js';
+import { pageLink } from './page-link.js';
+
+export { pageHref } from './page-link.js';
 
 /* Метка статуса — у пункта меню и в шапке карточки: «Бета» видят все, «В разработке» — режим разработчика (core/features.js) */
 const STATUS_MARKS = {
@@ -229,15 +232,6 @@ export function viewModeControl(onChange) {
   return button;
 }
 
-/* Ссылка на страницу несёт текущий срез: в новой вкладке открывается тот же канал, период и фильтры */
-export function pageHref(search, page) {
-  const params = new URLSearchParams(search);
-  if (page === HOME_PAGE) params.delete('page');
-  else params.set('page', page);
-  const query = params.toString();
-  return query ? `?${query}` : '?';
-}
-
 export function renderSideNav(host, context) {
   if (!host) return;
   const focusedAction = host.contains(document.activeElement) ? document.activeElement.dataset?.action : null;
@@ -254,22 +248,12 @@ export function renderSideNav(host, context) {
     const status = pageStatus(section.id);
     const mark = STATUS_MARKS[status];
     const item = element('li');
-    const link = element('a', 'side-nav__link');
-    /* Настоящая ссылка: открывается в новой вкладке; обычный клик переключает страницу без перезагрузки */
-    link.href = pageHref(globalThis.location?.search ?? '', section.id);
+    const link = pageLink(section.id, 'side-nav__link', { onNavigate: context?.onNavigate, current: page });
     link.dataset.navTitle = section.label;
     if (section.hint || mark) link.dataset.navHint = status === BETA && section.hint ? `${section.hint}. ${mark.hint}` : mark?.hint ?? section.hint;
     if (mark) link.classList.add('side-nav__link--dev');
     if (status === BETA) link.classList.add('side-nav__link--beta');
-    link.dataset.page = section.id;
     link.dataset.action = `page-${section.id}`;
-    if (section.id === page) link.setAttribute('aria-current', 'page');
-    link.addEventListener('click', (event) => {
-      /* Без обработчика (меню до загрузки данных) ссылка переходит сама */
-      if (!context?.onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1) return;
-      event.preventDefault();
-      if (section.id !== page) context.onNavigate(section.id);
-    });
     link.append(section.role ? roleAvatar(section.role, 'side-nav__icon side-nav__avatar') : icon(section.icon, 'side-nav__icon'), navLabel(section.label));
     if (mark) {
       const line = element('span', 'side-nav__dev');

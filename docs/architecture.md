@@ -50,7 +50,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 │   ├── js/io/                loader.js — единственный модуль загрузки данных; LLM; мост десктопа
 │   ├── js/ui/                dom.js (element(), appendAll()), icons.js, popover.js, motion.js, page-height.js
 │   ├── js/components/        общие компоненты: переключатель и масштаб, выбор периода, фильтр, поиск, порции, панель пустого состояния, индикаторы, легенда, sparkline
-│   ├── js/shell/             block.js (карточка и три служебных состояния), шапка, боковое меню, тема, импорт
+│   ├── js/shell/             block.js (карточка и три служебных состояния), шапка, боковое меню, ссылки на страницы, переключатель ролей, тема, импорт
 │   ├── js/blocks/            по модулю на блок, каждый экспортирует render(block, context)
 │   ├── dev/contrast.html     самопроверка контраста токенов
 │   ├── fonts/                Manrope woff2 и лицензия OFL.txt
@@ -93,7 +93,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `io/` | `loader` — единственный модуль, который ходит за данными; `llm-conclusion` — запрос к LLM; `pin-file` — чтение списка пинов из CSV и Excel; `desktop` | `core/`, `state/` |
 | `ui/` | `dom`, `icons`, `popover`, `motion`, `page-height` — удержание высоты страницы при перерисовке ([ui-shell](ui-shell.md)), `download` — скачивание `xlsx` | `core/` |
 | `components/` | виджеты без знания о блоках: `segmented`, `scale-tabs` и `platform-tabs`, `period-picker`, `month-picker` — месяц дайджеста, `filter-popover`, `search-field`, `check-chips` — несколько вариантов с галочками, `slider` — числовой порог, `paging`, `status-panel`, индикаторы (`badge`, `delta`, `tag`, `status-dot`, `legend`), `sparkline`, `share-pie`, `funnel-flow` — воронка этапами-колонками с чипами долей и итогом, `chart-timeline` — таймлайн выбора периода, `compare-lines` — две линии VOC с просветом, `chart-tooltip` — подсказка на графике, `heat-cell` — ячейка тепловой карты, `emotion-icon` — иконка эмоции, `role-avatar` — портрет роли, `stage-observer` — перерисовка графика по размеру сцены, `hover-tooltip`, `rule-hint` — «i» с правилом подсчёта, `copy-button`, `side-toggle`, `trigger-choices`, `notice-bar` — служебная строка над шапкой; `value-delta` — значение и дельта неразрывной парой, `empty-value` — прочерк «нет значения», `h-scroll` — горизонтальная прокрутка с затуханием краёв; чипы выбора `focus-chip`, `driver-chip`, `detail-event-chip` (каталог — [ui-library](ui-library.md)) | `core/`, `state/`, `ui/` |
-| `shell/` | `block` (карточка и служебные состояния), `header`, `header-ambient` — пятна подсветки на стекле шапки, `side-nav`, `theme`, `data-import`, `feedback`, `app-update` | всё ниже, кроме `blocks/` |
+| `shell/` | `block` (карточка и служебные состояния), `header`, `header-ambient` — пятна подсветки на стекле шапки, `side-nav`, `page-link` — ссылка на страницу с текущим срезом, `role-switch` — переключатель страниц ролей, `theme`, `data-import`, `feedback`, `app-update` | всё ниже, кроме `blocks/` |
 | `blocks/` | блоки дашборда; `metric-card` — общая карточка метрик | всё ниже |
 | корень | `main.js`, `boot.js` | всё |
 

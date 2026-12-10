@@ -44,6 +44,7 @@ export const PAGES = ['roles', ...Object.keys(ROLE_PAGES), 'voc', 'analyst', 'ro
 export const DEFAULT_PAGE = 'voc';
 /* «Главная» продактов — страница ролей канала; адрес без `page` открывает её */
 export const HOME_PAGE = 'roles';
+export const rolePageOf = (role) => Object.keys(ROLE_PAGES).find((page) => ROLE_PAGES[page] === role) ?? null;
 /*
   «Для аналитика» — та же главная с теми же фильтрами и срезом, но блоки показывают продвинутые режимы и колонки.
   Режим живёт в URL (`page=analyst`): ссылка на срез и ссылка пункта меню его сохраняют. Блок проверяет

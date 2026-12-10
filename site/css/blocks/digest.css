@@ -917,3 +917,20 @@
   --sparkline-plan-fill-positive-opacity: 1;
   --sparkline-label-room: var(--space-8);
 }
+
+/* Портрет и название плитки роли ведут на страницу роли: ссылка видна до наведения тихим подчёркиванием, наведение — ярче */
+.role-card__link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-card-border);
+  text-underline-offset: 0.2em;
+}
+
+.role-card__link:hover {
+  text-decoration-color: currentColor;
+}
+
+.role-card__portrait-link {
+  display: block;
+  border-radius: var(--radius-pill);
+}

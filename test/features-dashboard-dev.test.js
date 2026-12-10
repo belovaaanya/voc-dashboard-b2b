@@ -75,6 +75,59 @@ test('переход между страницами ролей через ме�
   assert.equal(new URLSearchParams(search()).get('channel'), 'НИБ', 'срез шапки переходит');
 });
 
+const click = async (node) => {
+  node.dispatch('click', { button: 0, detail: 1, metaKey: false, ctrlKey: false, shiftKey: false });
+  await settle();
+};
+
+test('переключатель ролей у заголовка: четыре страницы ролей, текущая — aria-current, переход сохраняет срез', async () => {
+  go('?page=role-accountant&channel=НИБ&preset=month&from=2026-04-01&to=2026-04-30');
+  await settle();
+  const items = () => document.body.querySelector('.role-switch').querySelectorAll('.role-switch__item');
+  assert.equal(document.body.querySelector('.role-switch').getAttribute('aria-label'), 'Страницы ролей');
+  assert.deepEqual(items().map((node) => node.getAttribute('aria-label')), ['Предприниматель', 'Бухгалтер', 'Фин.эксперт', 'Альфа-Босс']);
+  assert.deepEqual(items().filter((node) => node.getAttribute('aria-current') === 'page').map((node) => node.dataset.page), ['role-accountant']);
+  assert.match(items()[0].href, /page=role-owner/, 'настоящая ссылка: открывается и в новой вкладке');
+  items()[2].dispatch('click', { button: 0, detail: 1, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false });
+  await settle();
+  assert.equal(pageParam(), 'role-accountant', 'клик с модификатором — браузеру (новая вкладка), страница не меняется');
+  await click(items()[0]);
+  assert.equal(pageParam(), 'role-owner');
+  assert.equal(new URLSearchParams(search()).get('channel'), 'НИБ', 'канал переходит');
+  assert.equal(new URLSearchParams(search()).get('from'), '2026-04-01', 'период переходит');
+  go('?page=voc');
+  await settle();
+  assert.equal(document.body.querySelector('.role-switch'), null, 'на прежней главной переключателя нет');
+});
+
+test('плитки «Главной»: название роли — ссылка на её страницу, портрет — та же ссылка без второй остановки Tab', async () => {
+  go('?channel=НИБ&preset=month&from=2026-04-01&to=2026-04-30');
+  await settle();
+  const links = document.body.querySelectorAll('.role-card__link');
+  assert.ok(links.length > 0, 'positive control: плитки ролей нарисованы');
+  const accountant = links.find((node) => node.textContent === 'Бухгалтер');
+  assert.equal(accountant.dataset.page, 'role-accountant');
+  const portrait = accountant.closest('.card').querySelector('.role-card__portrait-link');
+  assert.equal(portrait.dataset.page, 'role-accountant');
+  assert.equal(portrait.tabIndex, -1);
+  assert.equal(portrait.getAttribute('aria-hidden'), 'true');
+  await click(accountant);
+  assert.equal(pageParam(), 'role-accountant');
+  assert.equal(new URLSearchParams(search()).get('channel'), 'НИБ');
+});
+
+test('Альфа-Босс в АБМ: под заголовком — почему страница пуста и переход в НИБ', async () => {
+  go('?page=role-boss&channel=АБМ');
+  await settle();
+  const notice = () => document.body.querySelector('.shell-head__role-notice');
+  assert.match(notice().textContent, /Оценок\sроли\s«Альфа-Босс»\sв\sАБМ\sв\sдашборде\sнет/);
+  assert.match(notice().textContent, /Кубе/);
+  await click(notice().querySelector('.shell-head__role-notice-action'));
+  assert.equal(new URLSearchParams(search()).get('channel'), 'НИБ');
+  assert.equal(pageParam(), 'role-boss');
+  assert.equal(notice(), null, 'в НИБ роль считается по выгрузке — пояснения нет');
+});
+
 test('«Раскатки АБМ» — бета: страница открывается в обоих режимах, метка «Бета» у первой карточки', async () => {
   go('?page=features&channel=АБМ');
   await settle();

@@ -28,6 +28,8 @@ import { valueDelta } from '../components/value-delta.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { monthTitle } from '../components/month-picker.js';
 import { roleAvatar } from '../components/role-avatar.js';
+import { pageLink } from '../shell/page-link.js';
+import { rolePageOf } from '../state/url-state.js';
 
 const monthIndex = (month) => Number(month.slice(5, 7)) - 1;
 const MONTHS_PREPOSITIONAL = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
@@ -721,9 +723,18 @@ export const digestRole = (index) => (block, context) => {
   block.element.hidden = !role;
   if (!role) return;
   roleTiles.set(index, { block, context });
-  block.setTitle(role.role);
   /* Слайд пользователя: портрет — в шапке перед названием, правило подсчёта (договорённость 19.11) — подписью под ним */
-  block.setHead({ marker: roleAvatar(role.role), note: role.rule && !role.external ? ruleCaption(role.rule) : null });
+  /* Портрет и название ведут на страницу роли (встреча 9.12); портрет — та же ссылка, без второй остановки Tab */
+  const page = rolePageOf(role.role);
+  const link = (className) => (page ? pageLink(page, className, { onNavigate: context.navigate }) : null);
+  block.setTitle(role.role, null, { link: link('role-card__link') });
+  const portrait = link('role-card__portrait-link');
+  if (portrait) {
+    portrait.tabIndex = -1;
+    portrait.setAttribute('aria-hidden', 'true');
+    portrait.append(roleAvatar(role.role));
+  }
+  block.setHead({ marker: portrait ?? roleAvatar(role.role), note: role.rule && !role.external ? ruleCaption(role.rule) : null });
   const lead = element('div', 'role-card__lead');
   const content = element('div', 'role-card');
   if (!role.count) {

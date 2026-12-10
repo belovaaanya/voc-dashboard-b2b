@@ -49,7 +49,8 @@ import { defaultPeriod, metricsBase } from './core/period.js';
 import { createSelector } from './state/selection.js';
 import { holdPageHeight as holdPage, releasePageHeight as releasePage } from './ui/page-height.js';
 import { sameInputs, staleInputs, watchInputs } from './shell/inputs.js';
-import { ROLE_SLOTS } from './core/digest.js';
+import { ROLE_SLOTS, roleRule } from './core/digest.js';
+import { roleSwitch } from './shell/role-switch.js';
 import { DECLINE_RULE, DROP_RULE, PLAN_RULE, SERIES_RULE } from './core/incident-rules.js';
 import { groupStep, isAutoStep } from './state/group-step.js';
 import { ANALYST_PAGE, DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, ROLE_FOCUS_PAGE, ROLE_PAGES, onStateChange, opensTable, readState, syncState, toSearch, viewOf, withFilter, writeState } from './state/url-state.js';
@@ -322,6 +323,8 @@ function sliceContext(env, { state, period, eligible, allRoles, dimensions }, { 
     segments: env.segments,
     select,
     setState,
+    /* Переход на страницу из блока (плитка роли → страница роли) — как из меню */
+    navigate: (page) => openPage(env.latest(), setState, page),
     verbatim,
     requestVerbatim,
     /* Пины всех оценок (персональные данные) — только страница «Раскатки»; `data: null` — в выгрузке их нет */
@@ -366,20 +369,41 @@ function renderNav(env, context) {
   renderSideNav(hosts.nav, { manifest: source.manifest, source: source.source, dataError: source.dataError, rowsInSlice: context.slice.length,
     lastRatings: lastRatingDates(env.rows), today: localToday(),
     page: state.page,
-    onNavigate: (page) => {
-      const samePage = page === state.page;
-      setState(withRoleFocusPage(state, page));
-      /*
-        Другая страница меню читается с начала, и «Главная» ↔ «Для аналитика» тоже: страницы разной длины, и с длинной
-        «Для аналитика» прежняя прокрутка оставляла на низу главной. Фильтры и выбор внутри страницы прокрутку не трогают
-      */
-      if (!samePage) globalThis.scrollTo?.({ top: 0 });
-    } });
+    onNavigate: (page) => openPage(state, setState, page) });
+}
+
+/*
+  Переход на другую страницу — из меню, переключателя ролей и плиток ролей. Другая страница читается с начала, и
+  «Главная» ↔ «Для аналитика» тоже: страницы разной длины, и с длинной «Для аналитика» прежняя прокрутка оставляла на
+  низу главной. Фильтры и выбор внутри страницы прокрутку не трогают
+*/
+function openPage(state, setState, page) {
+  /* До setState: состояние меняется на месте */
+  const otherPage = page !== state.page;
+  setState(withRoleFocusPage(state, page));
+  if (otherPage) globalThis.scrollTo?.({ top: 0 });
+}
+
+/* Альфа-Босс АБМ считается в Кубе: страница роли пуста не потому, что не было оценок, — объяснить и предложить другой канал */
+function externalRoleNotice(state, channels, onChannelChange) {
+  const role = ROLE_PAGES[state.page];
+  if (!role || !roleRule(state.channel, role).external) return null;
+  const other = channels.find((channel) => channel !== state.channel && !roleRule(channel, role).external);
+  const ruleText = roleRule(state.channel, role).rule.map((phrase) => phrase.join(' ')).join('. ');
+  const notice = statusPanel('shell-head__role-notice', {
+    title: `Оценок роли «${role}» в ${state.channel} в дашборде нет — блоки ниже пустые`,
+    detail: other ? `${ruleText}. В ${other} роль считается по выгрузке.` : `${ruleText}.`,
+    action: other ? { className: 'shell-head__role-notice-action', text: `Показать ${other}`, onClick: () => onChannelChange(other) } : null,
+  });
+  /* Пояснение статично и перерисовывается с шапкой: живой регион объявлялся бы при каждой смене периода */
+  notice.removeAttribute('role');
+  return notice;
 }
 
 function renderPageHeader(env, context) {
   const { hosts, source, channels, label, reference } = env;
   const { state, setState, period, dimensions } = context;
+  const onChannelChange = (channel) => setState({ ...state, channel, days: [], detailEvent: null, driver: null });
   renderHeader(hosts.header, {
     /* J-?: строка заголовка страницы — вне закреплённой шапки, прокручивается со страницей */
     metaHost: hosts['page-meta'],
@@ -389,7 +413,9 @@ function renderPageHeader(env, context) {
     periodOnly: state.page === ROLE_FOCUS_PAGE,
     /* Заголовок страницы — имя пункта меню; на экране — у вида главной, у остальных его называет первая карточка */
     pageTitle: { text: pageTitleOf(state.page), visible: viewOf(state.page) === DEFAULT_PAGE, statusNode: pageStatus(state.page) === BETA ? statusTag(BETA) : null,
-      marker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__avatar') : null },
+      marker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__avatar') : null,
+      aside: ROLE_PAGES[state.page] ? roleSwitch(state.page, (page) => openPage(state, setState, page)) : null,
+      notice: externalRoleNotice(state, channels, onChannelChange) },
     /* Дайджест считается по всему каналу за календарный месяц: в шапке канал и «Месяц», без фильтров и периода */
     month: state.page === 'digest' ? digestMonthControl(context, (month) => setState({ ...state, month })) : null,
     channels,
@@ -405,7 +431,7 @@ function renderPageHeader(env, context) {
     rowsInSlice: context.slice.length,
     /* J-65: база дельт карточек метрик — одна строка шапки вместо подписи в каждой карточке */
     comparedTo: viewOf(state.page) === DEFAULT_PAGE ? metricsBase(context.previousPeriod, context.allRoles) : null,
-    onChannelChange: (channel) => setState({ ...state, channel, days: [], detailEvent: null, driver: null }),
+    onChannelChange,
     /* Новый общий период снимает local period блоков: иначе блок молча остаётся на старом */
     onPeriodChange: (nextPeriod) =>
       setState({ ...state, preset: nextPeriod.preset, from: nextPeriod.from, to: nextPeriod.to, local: {}, days: [], detailEvent: null, driver: null, step: null, problemsStep: null }),
