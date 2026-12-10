@@ -147,51 +147,51 @@ test('mobile segment SHOULD show marks 5…1 when ratings are below the «Мал
   assert.equal(web.segments.find(({ code }) => code === 'КИБ').spread, null, 'только мобильный канал');
 });
 
-test('role highlights SHOULD name the top DKO category with its share shift and the strongest triggers down and up', () => {
-  const at = (date, mark, extra) => fact(date, mark, { role: 'Предприниматель', ...extra });
-  const dko = (category, group) => ({ dko_category: category, category_group: group, has_feedback: true });
+test('role highlights SHOULD list the three most frequent negative categories with their damage share and its shift', () => {
+  const at = (date, mark, category) => fact(date, mark, { role: 'Предприниматель', dko_category: category, category_group: 'Документы', has_feedback: true });
+  const times = (count, make) => Array.from({ length: count }, make);
   const rows = [
-    ...Array.from({ length: 4 }, () => at('2026-04-10', 3, { operations: ['Платёж'] })), ...Array.from({ length: 4 }, () => at('2026-04-10', 5, { operations: ['Выписка'] })),
-    at('2026-04-11', 2, { operations: ['Платёж'], ...dko('Выписка не грузится', 'Документы') }),
-    ...Array.from({ length: 4 }, () => at('2026-05-10', 5, { operations: ['Платёж'] })), ...Array.from({ length: 4 }, () => at('2026-05-10', 4, { operations: ['Выписка'] })),
-    at('2026-05-11', 2, { operations: ['Выписка'], ...dko('Выписка не грузится', 'Документы') }),
-    at('2026-05-11', 1, { operations: ['Выписка'], ...dko('Другое', 'Прочее') }),
+    at('2026-04-10', 2, 'Выписка не грузится'), at('2026-04-10', 5, null),
+    ...times(3, () => at('2026-05-10', 4, 'Долгий перевод')),
+    ...times(2, () => at('2026-05-10', 1, 'Выписка не грузится')),
+    ...times(2, () => at('2026-05-10', 3, 'Нет кнопки')),
+    at('2026-05-10', 1, 'Блокировка'),
+    ...times(5, () => at('2026-05-10', 1, 'Прочее')),
+    ...times(4, () => at('2026-05-10', 5, 'Похвала категории')),
   ];
-  const label = (_dimension, key) => key;
-  const [owner] = buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ', label }).roles;
-  assert.equal(owner.dko.name, 'Выписка не грузится', '«Прочее» не антидрайвер, даже с большей долей');
-  assert.ok(owner.dko.share > 0 && owner.dko.share < 1);
-  assert.ok(Math.abs(owner.dko.delta - (owner.dko.share - 1)) < 1e-9, 'сдвиг — к доле прошлого месяца целиком (в апреле весь негатив — эта категория)');
-  assert.deepEqual([owner.antidriver.name, owner.driver.name], ['Выписка', 'Платёж']);
-  assert.ok(owner.antidriver.impact < 0 && owner.driver.impact > 0);
-  const [fresh] = buildRoles({ rows: rows.filter(({ appeal_date: date }) => date >= '2026-05-01'), month: '2026-05', reference: null, channel: 'НИБ', label }).roles;
-  assert.deepEqual([fresh.dko.delta, fresh.antidriver, fresh.driver], [null, null, null], 'прошлый месяц без оценок — сравнения нет');
-  assert.equal(fresh.dko.name, 'Выписка не грузится', 'антидрайвер ДКО есть и без сравнения');
-  const month = (list) => buildRoles({ rows: list, month: '2026-05', reference: null, channel: 'НИБ', label }).roles[0];
-  const unlabelledBase = month([at('2026-04-10', 2, {}), at('2026-04-10', 5, {}), at('2026-05-11', 2, dko('Выписка не грузится', 'Документы'))]);
-  assert.equal(unlabelledBase.dko.delta, null, 'в прошлом месяце нет размеченного негатива — сдвига нет, а не +100 п. п.');
-  assert.equal(month([at('2026-04-10', 5, {}), at('2026-05-11', 5, dko('Выписка не грузится', 'Документы'))]).dko, null, 'категория только у оценок 5 — не антидрайвер');
-  const untagged = month([at('2026-04-10', 5, { operations: [] }), at('2026-05-10', 1, { operations: [] })]);
-  assert.deepEqual([untagged.antidriver, untagged.driver], [null, null], '«Без разметки» — не триггер');
+  const [owner] = buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ' }).roles;
+  assert.deepEqual(owner.categories.map(({ name, complaints }) => [name, complaints]), [['Долгий перевод', 3], ['Выписка не грузится', 2], ['Нет кнопки', 2]],
+    'по частоте жалоб; при равенстве — больший урон; «Прочее», оценки 5 и четвёртая категория не входят');
+  const loss = 3 * 1 + 2 * 4 + 2 * 2 + 1 * 4 + 5 * 4;
+  assert.ok(Math.abs(owner.categories[0].share - 3 / loss) < 1e-9, 'урон — доля потерь размеченного негатива, и «Прочее» в знаменателе');
+  assert.ok(owner.categories[0].share < owner.categories[1].share, 'частая категория может весить меньше: порядок — по частоте, а не по урону');
+  assert.ok(Math.abs(owner.categories[1].delta - (8 / loss - 1)) < 1e-9, 'сдвиг — к доле прошлого месяца целиком');
+  assert.ok(Math.abs(owner.categories[0].delta - 3 / loss) < 1e-9, 'категории не было — сдвиг от нуля доли, база есть');
+  const [fresh] = buildRoles({ rows: rows.filter(({ appeal_date: date }) => date >= '2026-05-01'), month: '2026-05', reference: null, channel: 'НИБ' }).roles;
+  assert.deepEqual(fresh.categories.map(({ delta }) => delta), [null, null, null], 'прошлый месяц без оценок — сдвига нет');
+  const month = (list) => buildRoles({ rows: list, month: '2026-05', reference: null, channel: 'НИБ' }).roles[0];
+  assert.equal(month([at('2026-04-10', 2, null), at('2026-05-11', 2, 'Выписка не грузится')]).categories[0].delta, null,
+    'в прошлом месяце нет размеченного негатива — сдвига нет, а не +100 п. п.');
+  assert.deepEqual(month([at('2026-04-10', 5, null), at('2026-05-11', 5, 'Выписка не грузится')]).categories, [], 'категория только у оценок 5 — не жалоба');
 });
 
-test('role DKO antidriver SHOULD skip categories that name no reason, whatever their group', () => {
+test('role top categories SHOULD skip categories that name no reason, whatever their group', () => {
   const at = (date, mark, category, group = null) => fact(date, mark, { role: 'Предприниматель', dko_category: category, category_group: group, has_feedback: true });
-  const top = (...rows) => buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ', label: (_dimension, key) => key }).roles[0].dko;
+  const top = (...rows) => buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ' }).roles[0].categories[0] ?? null;
   const real = at('2026-05-10', 3, 'Выписка не грузится', 'Документы');
   const vague = ['DLP-блок', 'Проблема не определена', 'Прочая проблема', 'Прочее', ' прочее ', 'Прочие обращения', 'Другое', 'Нет категории', 'Технические категории - оценка исключается', 'Технические категории - оценка не исключается'];
   for (const name of vague) {
-    const dko = top(real, at('2026-05-11', 1, name, 'Сервис'));
-    assert.equal(dko.name, 'Выписка не грузится', name);
-    assert.ok(Math.abs(dko.share - 2 / 6) < 1e-9, 'негатив без причины остаётся в знаменателе');
-    assert.equal(top(at('2026-05-11', 1, name, 'Сервис')), null, 'только такие категории — антидрайвера нет');
-    assert.equal(top(real, at('2026-05-11', 1, 'Сбой', name)).name, 'Выписка не грузится', `группа ${name}`);
+    const found = top(real, at('2026-05-11', 1, name, 'Сервис'), at('2026-05-11', 1, name, 'Сервис'));
+    assert.equal(found.name, 'Выписка не грузится', name);
+    assert.ok(Math.abs(found.share - 2 / 10) < 1e-9, 'негатив без причины остаётся в знаменателе');
+    assert.equal(top(at('2026-05-11', 1, name, 'Сервис')), null, 'только такие категории — топа нет');
+    assert.equal(top(real, at('2026-05-11', 1, 'Сбой', name), at('2026-05-11', 1, 'Сбой', name)).name, 'Выписка не грузится', `группа ${name}`);
   }
   const mixed = [at('2026-05-11', 1, 'Сбой', 'Прочее'), at('2026-05-11', 1, 'Сбой', 'Сервис')];
   assert.deepEqual([top(real, ...mixed).name, top(real, ...mixed.toReversed()).name], ['Сбой', 'Сбой'], 'порядок оценок не влияет');
   const substituted = { ...at('2026-05-11', 1, 'Переводы', 'Прочее'), category: 'Нет категории' };
-  assert.equal(top(real, substituted).name, 'Переводы', 'группа основной категории не судит подставленную (J-34)');
-  for (const name of ['Прочерк вместо суммы', 'Другое устройство', 'Технические сбои']) assert.equal(top(real, at('2026-05-11', 1, name, 'Сервис')).name, name, 'похожее осмысленное название остаётся');
+  assert.equal(top(real, substituted, substituted).name, 'Переводы', 'группа основной категории не судит подставленную (J-34)');
+  for (const name of ['Прочерк вместо суммы', 'Другое устройство', 'Технические сбои']) assert.equal(top(real, at('2026-05-11', 1, name, 'Сервис'), at('2026-05-11', 1, name, 'Сервис')).name, name, 'похожее осмысленное название остаётся');
 });
 
 test('roles SHOULD follow the «С кэшбеком» switch: on counts every rating, off drops cashback confirmations', () => {

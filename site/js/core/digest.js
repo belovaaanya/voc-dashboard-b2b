@@ -4,13 +4,12 @@
   docs/blocks-digest.md. Чисел здесь не округляет никто, кроме отрисовки.
 */
 import { CATEGORY_CUT } from './antidrivers.js';
-import { UNLABELLED } from './breakdown.js';
 import { dashboardRows } from './cashback.js';
 import { latestDate, shiftDay, weekdayOf } from './dates.js';
 import { periodFactors } from './conclusions.js';
 import { DIMENSIONS, MOBILE_CHANNEL, OS_ANDROID, OS_IOS, metricSegments, osCode, osName } from './dimensions.js';
 import { normalizeLabel } from './labels.js';
-import { negativeFeedback, voc } from './metrics.js';
+import { MARKS, negativeFeedback, voc } from './metrics.js';
 import { calendarRange } from './period.js';
 import { planFor } from './plan.js';
 import { roundImpact } from './round.js';
@@ -105,9 +104,10 @@ function categoryShares(rows, reference) {
   for (const row of rows) {
     const found = values(row);
     for (const category of found) {
-      if (!byCategory.has(category)) byCategory.set(category, { rows: [], group: row.category_group ?? null, vague: true });
+      if (!byCategory.has(category)) byCategory.set(category, { rows: [], complaints: 0, group: row.category_group ?? null, vague: true });
       const entry = byCategory.get(category);
       entry.rows.push(row);
+      if (row.mark < MARKS.at(-1)) entry.complaints += 1;
       entry.vague &&= isVagueCategory(category) || hasVagueGroup(row, category);
     }
     if (found.length && row.category_group) {
@@ -119,7 +119,7 @@ function categoryShares(rows, reference) {
   return {
     base,
     gap: base.gap,
-    categories: new Map([...byCategory].map(([name, { rows: list, group, vague }]) => [name, { share: share(list), count: list.length, group, vague }])),
+    categories: new Map([...byCategory].map(([name, { rows: list, complaints, group, vague }]) => [name, { share: share(list), count: list.length, complaints, group, vague }])),
     groups: new Map([...byGroup].map(([name, list]) => [name, share(list)])),
   };
 }
@@ -260,8 +260,8 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
 }
 
 /* Вклады триггеров в изменение VOC с поправкой между двумя наборами оценок (D-10) */
-function triggerFactors(previous, current, reference, label, { correct = true } = {}) {
-  const corrected = (list) => (correct ? dashboardRows(list, { includeCashback: false }, reference) : list);
+function triggerFactors(previous, current, reference, label) {
+  const corrected = (list) => dashboardRows(list, { includeCashback: false }, reference);
   return periodFactors(corrected(previous), corrected(current), (row) => TRIGGER.values(row, reference), label);
 }
 
@@ -307,7 +307,7 @@ export function markSpread(rows) {
 /*
   VOC ролей — плитка на роль клиента в канале шапки за месяц: VOC по переключателю «С кэшбеком» и дельтой к прошлому месяцу,
   оценки с дельтой, линии по неделям месяца и по месяцам полугода с коридором плана канала и три итога месяца:
-  антидрайвер ДКО и сильнейшие триггеры вниз и вверх (`roleHighlights`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
+  топ-3 категории негатива по частоте с уроном в % (`roleHighlights`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
   слева Предприниматель и Бухгалтер, справа Альфа-Босс и Фин.эксперт
 */
 export const ROLE_ORDER = ['Предприниматель', 'Альфа-Босс', 'Бухгалтер', 'Фин.эксперт'];
@@ -379,32 +379,33 @@ function otherRoles(rows, rules) {
   return { total: top.reduce((sum, { count }) => sum + count, 0), roles: top.length, top: top.slice(0, OTHER_ROLES_SHOWN) };
 }
 
-/* Осмысленная категория ДКО с самой большой долей негатива месяца */
-function topCategory(shares) {
-  return [...shares.categories].filter(([, { share, vague }]) => share > 0 && !vague)
-    .sort((left, right) => right[1].share - left[1].share || left[0].localeCompare(right[0], 'ru'))[0] ?? null;
+/* Частота важнее урона: так попросил пользователь 10.12; урон показан рядом */
+const ROLE_TOP_CATEGORIES = 3;
+function topCategories(shares) {
+  return [...shares.categories].filter(([, { complaints, vague }]) => complaints > 0 && !vague)
+    .sort((left, right) => right[1].complaints - left[1].complaints || right[1].share - left[1].share || left[0].localeCompare(right[0], 'ru'))
+    .slice(0, ROLE_TOP_CATEGORIES);
 }
 
 /* Итоги месяца роли — к прошлому месяцу целиком; нет базы сравнения — null, а не сдвиг от нуля (J-172) */
-function roleHighlights(previous, current, reference, label) {
-  const top = topCategory(categoryShares(current, reference));
+function roleHighlights(previous, current, reference) {
   const was = categoryShares(previous, reference);
-  const dko = top && { name: top[0], share: top[1].share, delta: was.base.labeledLoss > 0 ? top[1].share - (was.categories.get(top[0])?.share ?? 0) : null };
-  if (!previous.length || !current.length) return { dko, antidriver: null, driver: null };
-  const factors = triggerFactors(previous, current, reference, label, { correct: false });
-  const unlabelled = label('trigger', UNLABELLED);
-  const strongest = (list) => {
-    const found = list.find(({ name, impact }) => name !== unlabelled && roundImpact(impact) !== 0);
-    return found ? { name: found.name, impact: found.impact, voc: found.voc, ratings: found.ratings } : null;
+  const comparable = was.base.labeledLoss > 0;
+  return {
+    categories: topCategories(categoryShares(current, reference)).map(([name, { share, complaints }]) => ({
+      name,
+      complaints,
+      share,
+      delta: comparable ? share - (was.categories.get(name)?.share ?? 0) : null,
+    })),
   };
-  return { dko, antidriver: strongest(factors.negative), driver: strongest(factors.positive) };
 }
 
 /*
   `dataRange` — границы выгрузки канала до фильтров страницы (сегмент, ОС): незаконченный месяц и окно линии
   определяет выгрузка, а не срез — в узком сегменте последняя оценка могла быть раньше конца месяца
 */
-export function buildRoles({ rows: channelRows, month, reference, channel, label = (_dimension, key) => key, dataRange = null, includeCashback = true }) {
+export function buildRoles({ rows: channelRows, month, reference, channel, dataRange = null, includeCashback = true }) {
   /* Роли считаются по переключателю «С кэшбеком» шапки, как главная: выключен — без оценок подтверждения категорий */
   const rows = dashboardRows(channelRows, { includeCashback }, reference);
   const previousMonth = shiftMonth(month, -1);
@@ -466,7 +467,7 @@ export function buildRoles({ rows: channelRows, month, reference, channel, label
         feedback: negativeFeedback(pick(current)),
         weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...ratingsVoc(pick(ratings)) })),
         monthly: trendMonths.map((key) => ({ month: key, ...ratingsVoc(pick(byMonth.get(key))) })),
-        ...roleHighlights(pick(previous), pick(current), reference, label),
+        ...roleHighlights(pick(previous), pick(current), reference),
       };
     }),
   };
