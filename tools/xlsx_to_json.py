@@ -221,6 +221,11 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_histo
             "kp": UNMAPPED_LABEL,
             "product": UNMAPPED_LABEL,
         }
+    # Колонка сценария ДКО есть у канала — ключ у каждого триггера, без сценария — null (VOC 2.1, calc-core §9).
+    for channel, mapping in operations.items():
+        if channel in extract.scenarios:
+            for trigger, entry in mapping.items():
+                entry["scenario"] = extract.scenarios[channel].get(trigger)
 
     # Измерения приходят уже каноническими: приведение и падение на
     # неизвестном делает разбор листа (D-39).

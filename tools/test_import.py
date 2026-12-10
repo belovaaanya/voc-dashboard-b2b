@@ -1093,5 +1093,78 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(next(f for f in manifest["files"] if f["role"] == "ratings")["rows"], 1)
 
 
+class DictionaryScenarioTest(unittest.TestCase):
+    """Сценарий ДКО — необязательная колонка справочника: ключ групп VOC 2.1 (calc-core §9)."""
+
+    def build(self, *dictionaries):
+        workspace = tempfile.TemporaryDirectory(prefix="voc-scenario-")
+        self.addCleanup(workspace.cleanup)
+        source = Path(workspace.name) / "synthetic.xlsx"
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = "АБМ"
+        sheet.append(HEADERS)
+        sheet.append(VALUES)
+        for title, rows in dictionaries:
+            dictionary = workbook.create_sheet(title)
+            for row in rows:
+                dictionary.append(row)
+        workbook.save(source)
+        workbook.close()
+        return vs.load(source)
+
+    def operations(self, extract):
+        return converter.build_reference(extract, set())["operations"]["АБМ"]
+
+    def test_separate_dictionary_scenario_column_reaches_reference(self):
+        extract = self.build(("Справочник АБМ", [
+            [*vs.DICTIONARY_COLUMNS, "Сценарий"], ["Платёж", "КП", "Платежи", "Платёж по реквизитам"], ["Выписка", "КП", "Выписки", None]]))
+
+        self.assertEqual(self.operations(extract), {
+            "Выписка": {"kp": "КП", "product": "Выписки", "scenario": None},
+            "Платёж": {"kp": "КП", "product": "Платежи", "scenario": "Платёж по реквизитам"},
+        })
+
+    def test_shared_dictionary_scenario_column_reaches_reference(self):
+        extract = self.build(("Справочник", [
+            ["channelname", "operation", "product", "scenario"], ["ABM", "Платёж", "Платежи", "Платёж по реквизитам"],
+            ["ABM", "Выписка", "Выписки", "Экспорт выписки"]]))
+
+        self.assertEqual(self.operations(extract)["Выписка"]["scenario"], "Экспорт выписки")
+
+    def test_dictionary_without_scenario_column_has_no_scenario_key(self):
+        extract = self.build(("Справочник АБМ", [vs.DICTIONARY_COLUMNS, ["Платёж", "КП", "Платежи"], ["Выписка", "КП", "Выписки"]]))
+
+        self.assertNotIn("scenario", self.operations(extract)["Платёж"])
+
+    def test_scenario_column_is_recognised_by_either_name_in_either_format(self):
+        separate = self.build(("Справочник АБМ", [[*vs.DICTIONARY_COLUMNS, "Scenario"], ["Платёж", "КП", "Платежи", "Оплата"], ["Выписка", "КП", "Выписки", None]]))
+        shared = self.build(("Справочник", [["channel", "operation", "product", "Сценарий"], ["ABM", "Платёж", "Платежи", "Оплата"], ["ABM", "Выписка", "Выписки", None]]))
+
+        self.assertEqual(self.operations(separate)["Платёж"]["scenario"], "Оплата")
+        self.assertEqual(self.operations(shared)["Платёж"]["scenario"], "Оплата")
+        self.assertIsNone(self.operations(shared)["Выписка"]["scenario"], "пустая ячейка — сценария нет")
+
+    def test_two_scenario_columns_are_an_error(self):
+        with self.assertRaisesRegex(vs.SchemaError, "повтор колонки сценария"):
+            self.build(("Справочник АБМ", [[*vs.DICTIONARY_COLUMNS, "сценарий", "scenario"], ["Платёж", "КП", "Платежи", "А", "Б"]]))
+
+    def test_later_shared_sheet_without_scenario_drops_stale_scenario_of_its_triggers(self):
+        extract = self.build(
+            ("Справочник", [["channel", "operation", "product", "scenario"], ["ABM", "Платёж", "Платежи", "Оплата"], ["ABM", "Выписка", "Выписки", "Экспорт"]]),
+            ("Справочник АБМ", [["channel", "operation", "product"], ["ABM", "Платёж", "Платежи 2"]]))
+
+        operations = self.operations(extract)
+        self.assertEqual(operations["Платёж"], {"kp": "", "product": "Платежи 2", "scenario": None})
+        self.assertEqual(operations["Выписка"]["scenario"], "Экспорт")
+
+    def test_shared_dictionary_replaces_scenarios_of_stale_separate_one(self):
+        extract = self.build(
+            ("Справочник АБМ", [[*vs.DICTIONARY_COLUMNS, "сценарий"], ["Платёж", "КП", "Платежи", "Старый сценарий"], ["Выписка", "КП", "Выписки", "x"]]),
+            ("Справочник", [["channelname", "operation", "product"], ["ABM", "Платёж", "Платежи"], ["ABM", "Выписка", "Выписки"]]))
+
+        self.assertNotIn("scenario", self.operations(extract)["Платёж"])
+
+
 if __name__ == "__main__":
     unittest.main()
