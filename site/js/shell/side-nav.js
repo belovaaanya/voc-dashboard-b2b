@@ -45,7 +45,7 @@ const COLLAPSED = 'collapsed';
   `hint` — чем пункт отличается от соседнего: подсказка в обоих состояниях меню
 */
 export const SECTIONS = [
-  { id: 'roles', label: 'Главная', icon: 'home', hint: 'VOC ролей канала за месяц: антидрайверы ДКО, драйверы и динамика' },
+  { id: 'roles', label: 'Главная', icon: 'home', hint: 'VOC ролей канала за месяц: категории негатива, драйверы и динамика' },
   ...Object.entries(ROLE_PAGES).map(([id, role]) => ({ id, label: role, role, hint: `Главная по оценкам роли «${role}»` })),
   { id: 'features', label: 'Раскатки АБМ', icon: 'gantt', hint: 'Раскатки фич по версиям АБМ: когда фича дошла до 10 тыс., 100 тыс. и всех клиентов' },
   { id: 'voc', label: 'Для продакта', icon: 'grid', hint: 'Прежняя главная по всем ролям канала' },

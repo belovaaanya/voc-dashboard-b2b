@@ -273,7 +273,7 @@ function hbarsHead() {
 
 export function renderDigestDko(block, context) {
   const digest = digestOf(context);
-  block.setTitle('ДКО: антидрайверы');
+  block.setTitle('Категории негатива: антидрайверы');
   if (!digest?.groups.length) return unavailable(block, DIGEST_EMPTY);
   const damage = dkoMetric === 'damage';
   block.setHead({ controls: [segmented({
@@ -333,7 +333,7 @@ function barsNode(points, className = '') {
 
 export function renderDigestStability(block, context) {
   const digest = digestOf(context);
-  block.setTitle('ДКО: стабильность');
+  block.setTitle('Категории негатива: стабильность');
   const points = digest?.stability ?? [];
   /* Нет урона ни в одном месяце (данных нет или все нули) — пустое состояние карточки, а не ряд пустых столбиков */
   if (!points.some(({ damage }) => damage !== null && roundImpact(damage) !== 0)) return unavailable(block, DIGEST_EMPTY);
@@ -368,7 +368,7 @@ export function renderDigestStability(block, context) {
   const content = element('div', 'digest-stability');
   content.append(element('p', 'digest-headline', headline),
     element('p', 'digest-caption digest-stability__plan', `Линия — план: урон не сильнее ${formatImpact(STABILITY_PLAN)}`), bars,
-    element('p', 'digest-caption', 'Урон группы «Сбои / тех. проблемы» по формуле ДКО, в пунктах VOC'));
+    element('p', 'digest-caption', 'Урон группы «Сбои / тех. проблемы», в пунктах VOC'));
   block.setContent(content);
 }
 
@@ -608,7 +608,7 @@ function roleHighlights(role) {
   const triggerHint = (item, missing) => (item ? `${item.name}: вклад ${formatImpact(roundImpact(item.impact))} в изменение VOC к прошлому месяцу; ${item.ratings ? `VOC ${vocText(item.voc)}, ${formatRatings(item.ratings)}` : 'в этом месяце оценок нет'}` : missing);
   const noChange = role.previousCount ? 'нет триггера, который сдвинул VOC в эту сторону' : NO_PREVIOUS;
   list.append(
-    highlightTile('Антидрайвер ДКО', dko, share, dko ? `${dko.name}: ${percent(dko.share)} негатива роли за месяц` : 'нет негатива с понятной категорией: «Прочее» и технические не считаются'),
+    highlightTile('Категория негатива', dko, share, dko ? `${dko.name}: ${percent(dko.share)} негатива роли за месяц` : 'нет негатива с понятной категорией: «Прочее» и технические не считаются'),
     highlightTile('Тянет вниз', antidriver, impact(antidriver), triggerHint(antidriver, noChange)),
     highlightTile('Тянет вверх', driver, impact(driver), triggerHint(driver, noChange)),
   );

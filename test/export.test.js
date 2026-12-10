@@ -90,7 +90,7 @@ test('J-15 ДКО: жалобы, доля в процентах, damage и VOC �
       { complaints: 0, share: null, damage: null, sliceVoc: null },
     ] }],
   };
-  const sheets = antidriverSheets(context(), heatmap, { cut: 'ДКО', cutKey: 'category', scale: 'day' });
+  const sheets = antidriverSheets(context(), heatmap, { cut: 'Категории негатива', cutKey: 'category', scale: 'day' });
   assert.deepEqual(sheets.map(({ name }) => name), ['Параметры', 'Жалобы', 'Доля, %', 'Урон', 'VOC среза']);
   assert.equal(sheets[1].rows[0][0], 'Категория');
   assert.deepEqual(values(sheets[1]), [['Медленно', 2, 0, null]]);

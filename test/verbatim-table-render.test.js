@@ -229,7 +229,7 @@ test('фильтры с группами: проблема — под своей
   const table = render(ABM);
   assert.equal(table.trigger('domain'), undefined, 'фильтр ФО — внутри фильтра проблем');
   assert.equal(table.trigger('categoryGroup'), undefined, 'фильтр группы негатива — внутри фильтра категорий');
-  assert.ok(table.headers().includes('Функ. область') && table.headers().includes('ДКО: группа негатива'), 'колонки остаются');
+  assert.ok(table.headers().includes('Функ. область') && table.headers().includes('Группа негатива'), 'колонки остаются');
   assert.ok(table.trigger('problem'), 'фильтр проблем есть');
 });
 

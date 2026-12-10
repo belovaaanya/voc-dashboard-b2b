@@ -196,15 +196,15 @@
 }
 
 /*
-  Страница роли: таблица слева, справа — сводка выбранной проблемы с динамикой; она держится в виду, пока листают
-  таблицу. Цитаты — лентой во всю ширину под ними, с горизонтальной прокруткой
+  Страница роли: таблица слева, справа — сводка выбранной проблемы с динамикой и под ней её цитаты. Правая колонка —
+  высотой с таблицу; цитаты прокручиваются внутри неё, пока листают таблицу, сводка с цитатами держится в виду
 */
 .problem-view__split {
   display: grid;
   /* Таблица — своей шириной, пока справа остаётся место сводке; дальше таблица прокручивается сама */
   grid-template-columns: minmax(0, max-content) minmax(calc(var(--space-10) * 7), 1fr);
   gap: var(--space-6);
-  align-items: start;
+  align-items: stretch;
 }
 
 .problem-view__main {
@@ -219,11 +219,11 @@
   margin-inline-end: var(--space-2);
 }
 
+/* Высоту ряда задаёт таблица: колонка сводки своей высоты не предлагает (size), только минимум — сводка и пара цитат */
 .problem-view__split > .problem-view__spotlight {
-  position: sticky;
-  inset-block-start: calc(var(--header-height, 0px) + var(--space-4));
   min-width: 0;
-  container: problem-side / inline-size;
+  min-height: calc(var(--space-10) * 14);
+  container: problem-side / size;
 }
 
 /* Узкая колонка сводки (окно 1280 и уже) — подписи шагов под линией через одну: иначе даты недель слипаются */
@@ -234,50 +234,40 @@
 }
 
 .problem-spotlight--side {
-  grid-template-columns: minmax(0, 1fr);
+  position: sticky;
+  inset-block-start: calc(var(--header-height, 0px) + var(--space-4));
+  display: flex;
+  /* Не ниже минимума колонки: на низком окне сводка с графиком иначе вытеснила бы цитаты до нуля */
+  height: min(100%, max(calc(100dvh - var(--header-height, 0px) - var(--space-8)), calc(var(--space-10) * 14)));
+  flex-direction: column;
+  gap: var(--space-5);
   padding-block: var(--space-2) 0;
   border-block-end: 0;
 }
 
-.problem-view__strip {
-  min-width: 0;
-  padding-block-start: var(--space-6);
+.problem-spotlight--side > .problem-spotlight__summary {
+  flex: none;
+}
+
+/* Цитаты под графиком — между сводкой и цитатами линия, как между отзывами ленты; полоса прокрутки — справа с зазором */
+.problem-side__quotes {
+  flex: 1 1 auto;
+  min-height: calc(var(--space-10) * 4);
+  overflow-y: auto;
+  padding-block-start: var(--space-5);
+  padding-inline-end: var(--space-3);
   border-block-start: var(--hairline) solid var(--color-card-border);
 }
 
-.problem-strip .problem-strip__list {
-  flex-direction: row;
-  align-items: flex-start;
-  width: max-content;
-}
-
-/* Цитата ленты — колонкой фиксированной ширины; между цитатами — линия, как между отзывами ленты */
-.problem-strip__list > .verbatim-feed__item {
-  width: calc(var(--space-10) * 8);
-  padding-block: 0;
-  padding-inline: var(--space-6);
-  border-block-start: 0;
-  border-inline-start: var(--hairline) solid var(--color-card-border);
-}
-
-.problem-strip__list > .verbatim-feed__item:first-child {
-  padding-inline-start: 0;
-  border-inline-start: 0;
-}
-
-.problem-strip__list .verbatim-feed__quote {
+.problem-side__quotes .verbatim-feed__quote {
   font: var(--type-text);
   letter-spacing: var(--tracking-text);
 }
 
-.problem-strip--skeleton {
-  visibility: hidden;
-  overflow: hidden;
-}
-
 /* В развёрнутой карточке прокручивается она сама, шапки страницы внутри нет */
-.card.is-expanded .problem-view__split > .problem-view__spotlight {
+.card.is-expanded .problem-spotlight--side {
   inset-block-start: var(--space-4);
+  height: min(100%, max(calc(100dvh - var(--space-8)), calc(var(--space-10) * 14)));
 }
 
 @container verbatim-problems (max-width: 960px) {
@@ -291,8 +281,18 @@
   }
 
   .problem-view__split > .problem-view__spotlight {
-    position: static;
     order: -1;
+    min-height: 0;
+    container-type: inline-size;
+  }
+
+  .problem-spotlight--side {
+    position: static;
+    height: auto;
+  }
+
+  .problem-side__quotes {
+    max-height: calc(var(--space-10) * 10);
   }
 }
 

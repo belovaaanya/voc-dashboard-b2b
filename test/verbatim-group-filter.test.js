@@ -79,7 +79,7 @@ test('смена разреза сбрасывает фильтр по груп�
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor(true));
   buttonOf(block, 'ФО А').dispatch('click');
-  tab(block, 'ДКО').dispatch('click');
+  tab(block, 'Категория негатива').dispatch('click');
   assert.equal(chip(block), null, 'ФО не переходит в другой разрез');
   assert.deepEqual(names(block).sort(), ['Кат 1', 'Кат 2', 'Кат 3']);
   buttonOf(block, 'Группа Y').dispatch('click');

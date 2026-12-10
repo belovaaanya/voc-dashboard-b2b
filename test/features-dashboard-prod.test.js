@@ -13,7 +13,7 @@ const navPages = () => document.getElementById('side-nav').querySelectorAll('.si
 const pageParam = () => new URLSearchParams(search()).get('page');
 const marks = () => document.body.querySelectorAll('.shell-head__heading').flatMap((node) => [...node.querySelectorAll('.tag')]).map((node) => node.textContent);
 const PRODUCT_PAGES = ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features'];
-const DEVELOPER_PAGES = ['voc', 'analyst', 'roles2', 'rollout', 'digest', 'incidents'];
+const DEVELOPER_PAGES = ['voc', 'analyst', 'rollout', 'digest', 'incidents'];
 
 test('меню: продакт видит «Главную», страницы ролей и «Раскатки АБМ»; остальное — в режиме разработчика', () => {
   assert.deepEqual(navPages(), DEVELOPER ? [...PRODUCT_PAGES, ...DEVELOPER_PAGES] : PRODUCT_PAGES);
@@ -82,12 +82,12 @@ test('«Раскатки АБМ» — бета: страница открыва�
   assert.equal(card('feature-rollouts').querySelector('.card__status').querySelector('.tag').textContent, 'Бета');
 });
 
-test('«Раскатки» и «Роли 2» — только в режиме разработчика', async () => {
-  for (const page of ['rollout', 'roles2']) {
+test('«Раскатки» — только в режиме разработчика, отложенная «Роли 2» — ни в каком', async () => {
+  for (const [page, shown] of [['rollout', DEVELOPER], ['roles2', false]]) {
     go(`?page=${page}`);
     /* `settle` ждёт и скрытые карточки: без пинов в фикстуре у «Раскаток» остаётся скелет */
     await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.equal(pageParam(), DEVELOPER ? page : null, page);
+    assert.equal(pageParam(), shown ? page : null, page);
   }
 });
 
