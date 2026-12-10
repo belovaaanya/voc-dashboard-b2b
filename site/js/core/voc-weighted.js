@@ -26,7 +26,8 @@ function scenarioEntry(scenarios, name) {
 /**
  * `slice` — фильтр оценок дополнительного разреза (регион, сегмент, ОС); веса он не сужает. `weightsOs` — веса только
  * из строк срабатываний с этой ОС (`ios` / `and`); по умолчанию веса общие для роли и канала.
- * `matchRole` заменяет правило роли из дайджеста (`roleRule`) — для оценок; срабатывания сравниваются по имени роли.
+ * `matchRole` — правило роли из дайджеста (`roleRule`): по нему отбираются оценки и срабатывания с сегментом;
+ * срабатывания без сегмента сравниваются с ролью по имени.
  */
 export function weightedVoc({
   ratings, reference, firings, period, channel, role,
@@ -39,7 +40,8 @@ export function weightedVoc({
   let excludedCashbackFirings = 0;
 
   for (const firing of firings) {
-    if (firing.channel !== channel || firing.role !== role || !inPeriod(firing.date, period)) continue;
+    const inRole = firing.segment ? matchRole(firing) : firing.role === role;
+    if (firing.channel !== channel || !inRole || !inPeriod(firing.date, period)) continue;
     if (weightsOs && firing.os !== weightsOs) {
       if (!firing.os) firingsWithoutOs += firing.count;
       continue;

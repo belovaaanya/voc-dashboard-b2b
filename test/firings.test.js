@@ -14,8 +14,8 @@ test('шаблон листа из документации читается б�
   assert.equal(sheetError, null);
   assert.deepEqual(errors, []);
   assert.deepEqual(rows, [
-    { channel: 'АБМ', date: '2026-05-10', role: 'Предприниматель', trigger: 'Выписка PDF', os: 'ios', count: 1200 },
-    { channel: 'НИБ', date: '2026-05-10', role: 'Бухгалтер', trigger: 'Платёж', os: null, count: 35 },
+    { channel: 'АБМ', date: '2026-05-10', role: 'Предприниматель', segment: null, trigger: 'Выписка PDF', os: 'ios', count: 1200 },
+    { channel: 'НИБ', date: '2026-05-10', role: 'Бухгалтер', segment: null, trigger: 'Платёж', os: null, count: 35 },
   ]);
 });
 
@@ -23,7 +23,7 @@ test('колонки читаются по имени в любом порядк
   const { rows } = parseFirings([['Срабатываний', 'ТРИГГЕР', 'Роль', 'Дата', 'Канал'], ['7', 'Вход', 'Бухгалтер', '2026-05-01', 'ABM'], ['3', 'Вход', 'Бухгалтер', '2026-05-01', 'ниб']]);
 
   assert.deepEqual(rows.map(({ channel }) => channel), ['АБМ', 'НИБ']);
-  assert.deepEqual(rows[0], { channel: 'АБМ', date: '2026-05-01', role: 'Бухгалтер', trigger: 'Вход', os: null, count: 7 });
+  assert.deepEqual(rows[0], { channel: 'АБМ', date: '2026-05-01', role: 'Бухгалтер', segment: null, trigger: 'Вход', os: null, count: 7 });
 });
 
 test('дата — ISO, ДД.ММ.ГГГГ или число Excel; несуществующая — не дата', () => {
@@ -107,4 +107,34 @@ test('ошибка заголовка отклоняет лист целиком
   assert.equal(parseFirings([['канал', 'дата', 'роль', 'триггер']]).sheetError, 'нет обязательных колонок: срабатываний');
   assert.equal(parseFirings([[...HEADER, 'дата']]).sheetError, 'повтор колонки');
   assert.equal(parseFirings([[...HEADER, 'регион']]).sheetError, 'лишняя колонка');
+});
+
+const SEGMENT_HEADER = [...HEADER, 'сегмент'];
+
+test('с колонкой сегмента пустая роль допустима: это оценки без роли для правила Фин.эксперта', () => {
+  const { rows, errors } = parseFirings([SEGMENT_HEADER, ['НИБ', '2026-05-10', '', 'Платёж', '4', 'скб']]);
+
+  assert.deepEqual(errors, []);
+  assert.deepEqual(rows, [{ channel: 'НИБ', date: '2026-05-10', role: null, segment: 'СБ', trigger: 'Платёж', os: null, count: 4 }]);
+});
+
+test('пустая роль без сегмента — ошибка строки', () => {
+  assert.deepEqual(parse(['НИБ', '2026-05-10', '', 'Платёж', '4']).errors, [{ row: 2, reason: 'пустая роль' }]);
+  assert.deepEqual(parseFirings([SEGMENT_HEADER, ['НИБ', '2026-05-10', '', 'Платёж', '4', '']]).errors,
+    [{ row: 2, reason: 'пустая роль без сегмента' }]);
+});
+
+test('сегмент — только ММБ, СБ или КИБ', () => {
+  const { errors } = parseFirings([SEGMENT_HEADER, ['НИБ', '2026-05-10', 'Бухгалтер', 'Платёж', '4', 'Без сегмента']]);
+
+  assert.deepEqual(errors, [{ row: 2, reason: 'сегмент не ММБ, СБ или КИБ' }]);
+});
+
+test('строки дня, канала и роли с сегментом и без него не смешиваются: вес удвоился бы', () => {
+  const { rows, errors } = parseFirings([SEGMENT_HEADER,
+    ['НИБ', '2026-05-10', 'Бухгалтер', 'Платёж', '4', 'СБ'], ['НИБ', '2026-05-10', 'Бухгалтер', 'Вход', '6', ''],
+    ['НИБ', '2026-05-11', 'Бухгалтер', 'Вход', '6', '']]);
+
+  assert.equal(rows.length, 2, 'другой день может быть без сегмента');
+  assert.deepEqual(errors, [{ row: 3, reason: 'смешаны строки с сегментом и без' }]);
 });
