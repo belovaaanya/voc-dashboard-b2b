@@ -24,12 +24,15 @@ test('AC-5 URL state SHOULD round-trip channel, period, focus, multi-select filt
   assert.deepEqual(readState(toSearch(state)), state);
 });
 
-test('J-151 page and digest month SHOULD round-trip; the main page stays out of the URL', () => {
+test('J-151 page and digest month SHOULD round-trip; «Главная» (roles) stays out of the URL', () => {
   const digest = { ...state, page: 'digest', month: '2026-09' };
   assert.deepEqual(readState(toSearch(digest)), digest);
   assert.equal(readState('?page=digest&topic=Реклама').topic, undefined, 'темы «Детализации» больше нет — старая ссылка её не протаскивает');
-  assert.equal(new URLSearchParams(toSearch(state)).has('page'), false, 'главная — без параметра');
-  assert.equal(readState('?page=unknown').page, 'voc', 'неизвестная страница — главная');
+  assert.equal(new URLSearchParams(toSearch({ ...state, page: 'roles' })).has('page'), false, '«Главная» — без параметра');
+  assert.equal(new URLSearchParams(toSearch({ ...state, page: 'voc' })).get('page'), 'voc', 'positive control: прежняя главная — с параметром');
+  assert.equal(readState('?page=unknown').page, 'roles', 'неизвестная страница — «Главная»');
+  const rolePage = { ...state, page: 'role-accountant', roleFocus: 'Бухгалтер' };
+  assert.equal(new URLSearchParams(toSearch(rolePage)).has('role-focus'), false, 'роль страницы роли задаёт page');
   assert.equal(readState('?month=2026-13').month, undefined, 'неверный месяц не читается');
 });
 
@@ -142,7 +145,7 @@ test('старая ссылка на «Обратную связь» откры�
   assert.equal(opensTable('?verbatim-preset=month'), true);
   assert.equal(opensTable('?page=analyst'), false);
   assert.equal(readState('?page=digest').page, 'digest', 'positive control: остальные страницы как были');
-  assert.equal(readState('').page, 'voc');
+  assert.equal(readState('').page, 'roles');
   const main = readFileSync(new URL('../site/js/main.js', import.meta.url), 'utf8');
   assert.match(main, /id: 'verbatim-table',[^\n]*page: ANALYST_PAGE/, 'таблица — только в режиме аналитика');
   const index = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startDashboard } from './helpers/dashboard-harness.js';
 
-const { document, settle } = await startDashboard();
+const { document, settle } = await startDashboard({ hostname: 'localhost', search: '?page=voc' });
 const scrolls = [];
 globalThis.scrollTo = (options) => scrolls.push(options);
 const link = (page) => document.getElementById('side-nav').querySelectorAll('.side-nav__link').find((node) => node.dataset.page === page);

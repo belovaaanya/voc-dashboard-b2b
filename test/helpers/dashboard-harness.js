@@ -8,7 +8,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const SITE = path.join(ROOT, 'site');
 
 /** Минимальный браузер для main.js; `fixture` — без выгрузки `site/data`, `reference` и `ratings` правят справочник и оценки фикстуры, `hostname` — хост страницы. */
-export function installBrowser({ fixture = true, reference = (value) => value, ratings = (value) => value, hostname } = {}) {
+/* `search` — адрес при запуске; без него — «Главная» (роли канала) */
+export function installBrowser({ fixture = true, reference = (value) => value, ratings = (value) => value, hostname, search: initialSearch = '' } = {}) {
   const document = installFakeDocument();
   const hosts = {};
   const host = (id, parent = document.body) => {
@@ -61,7 +62,16 @@ export function installBrowser({ fixture = true, reference = (value) => value, r
     Object.defineProperty(FakeElement.prototype, name, { get: () => 0, configurable: true });
   }
 
-  let search = '';
+  let search = initialSearch;
+  /* На локальном хосте каркас опрашивает приложение (обновление, данные) долгими таймерами: они не держат процесс теста */
+  if (hostname && !globalThis.setTimeout.unrefsLong) {
+    const plainTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = Object.assign((callback, ms, ...args) => {
+      const timer = plainTimeout(callback, ms, ...args);
+      if (ms > 1000) timer.unref?.();
+      return timer;
+    }, { unrefsLong: true });
+  }
   const listeners = {};
   const navigate = (url) => { search = String(url).replace(/^[^?]*/, ''); };
   Object.assign(globalThis, {

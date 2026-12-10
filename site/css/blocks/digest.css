@@ -742,36 +742,6 @@
   SemiBold), «?» рядом с ней — общий знак `pairNode({ hint })`, как у карточек сегментов: размер и место в обеих темах одни
 */
 
-/* Портрет роли — круг 56 px в шапке перед названием (слайд пользователя); без портрета — тихая заглушка с иконкой */
-.role-card__avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: calc(var(--space-8) + var(--space-6));
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--chart-selected-fill);
-  color: var(--color-text-tertiary);
-}
-
-/* Без подложки: иначе она просвечивает по кромке круга */
-.role-card__avatar--portrait {
-  background: none;
-}
-
-.role-card__portrait {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.role-card__avatar-icon {
-  width: var(--space-6);
-  height: var(--space-6);
-}
-
 /*
   Три итога месяца под линией — вложенные карточки без своей поверхности, рамка волосяной линией. В узкой колонке
   (1280–1440: ~310 px) — строками друг под другом: название слева, значение справа; от 460 px — тремя плитками в ряд

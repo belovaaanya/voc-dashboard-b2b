@@ -187,6 +187,11 @@ body::before {
   height: var(--icon-size-nav);
 }
 
+/* Пункт страницы роли — портрет роли размером иконки */
+.side-nav__avatar {
+  --role-avatar-size: var(--icon-size-nav);
+}
+
 /* J-151: страница — та же колонка с зазором секций, что у .page: обёртка не склеивает строки карточек */
 .page-view {
   display: flex;
@@ -1045,6 +1050,17 @@ b {
   /* Заголовок страницы — ролью заголовка страницы (24), как у «VOC ролей» и дайджеста: 14 не читался заголовком */
   font: var(--type-page-title);
   letter-spacing: var(--tracking-page-title);
+}
+
+/* Страница роли: портрет роли перед заголовком — высотой строки заголовка */
+.shell-head__title--marked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.shell-head__avatar {
+  --role-avatar-size: var(--space-8);
 }
 
 /* J-115: «С кэшбеком» — переключатель в строке фильтров; состояние — положением ручки и подписью, не только цветом (D-26) */

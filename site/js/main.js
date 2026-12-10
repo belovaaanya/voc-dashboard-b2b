@@ -40,6 +40,7 @@ import { isDeveloperMode, setDeveloperAllowed } from './state/developer-mode.js'
 import { alignHeaderAmbient } from './shell/header-ambient.js';
 import { sideToggle } from './components/side-toggle.js';
 import { statusPanel } from './components/status-panel.js';
+import { roleAvatar } from './components/role-avatar.js';
 import { mountFeedback } from './shell/feedback.js';
 import { createLabels } from './core/labels.js';
 import { SOURCE_EMPTY, loadPins, loadVerbatim as loadVerbatimFile, startLoading } from './io/loader.js';
@@ -51,7 +52,7 @@ import { sameInputs, staleInputs, watchInputs } from './shell/inputs.js';
 import { ROLE_SLOTS } from './core/digest.js';
 import { DECLINE_RULE, DROP_RULE, PLAN_RULE, SERIES_RULE } from './core/incident-rules.js';
 import { groupStep, isAutoStep } from './state/group-step.js';
-import { ANALYST_PAGE, DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, ROLE_FOCUS_PAGE, onStateChange, opensTable, readState, syncState, toSearch, viewOf, withFilter, writeState } from './state/url-state.js';
+import { ANALYST_PAGE, DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, ROLE_FOCUS_PAGE, ROLE_PAGES, onStateChange, opensTable, readState, syncState, toSearch, viewOf, withFilter, writeState } from './state/url-state.js';
 import { SHARED_PERIOD, resolveState } from './state/resolve-state.js';
 import { validateVerbatim } from './core/verbatim.js';
 import { validatePins } from './core/rollout.js';
@@ -117,7 +118,7 @@ const BLOCKS = [
 const PRODUCT_TITLE = 'Для продакта';
 const BASE_DOCUMENT_TITLE = 'Дашборд VOC для PO B2B';
 function pageTitleOf(page) {
-  const text = page === DEFAULT_PAGE ? PRODUCT_TITLE : SECTIONS.find(({ id }) => id === page)?.label ?? PRODUCT_TITLE;
+  const text = page === DEFAULT_PAGE ? PRODUCT_TITLE : ROLE_PAGES[page] ?? SECTIONS.find(({ id }) => id === page)?.label ?? PRODUCT_TITLE;
   if (typeof document !== 'undefined') document.title = `${text} · ${BASE_DOCUMENT_TITLE}`;
   return text;
 }
@@ -343,12 +344,16 @@ let beforeRoleFocus = null;
 let lastRoleFocus = null;
 function withRoleFocusPage(state, page) {
   const entering = page === ROLE_FOCUS_PAGE;
-  if (entering === (state.page === ROLE_FOCUS_PAGE)) return { ...state, page };
   const selection = { days: [], focus: null, detailEvent: null, driver: null };
+  if (entering === (state.page === ROLE_FOCUS_PAGE)) {
+    /* Страница роли — другой срез: выбор прежней роли на нём не держится */
+    const sameRows = (ROLE_PAGES[page] ?? null) === (ROLE_PAGES[state.page] ?? null);
+    return sameRows ? { ...state, page } : { ...state, ...selection, page };
+  }
   if (entering) {
     /* ОС и «С кэшбеком» видны на обеих страницах — выбор идёт за зрителем */
     beforeRoleFocus = { filters: state.filters };
-    return { ...state, ...selection, page, roleFocus: lastRoleFocus };
+    return { ...state, ...selection, page, roleFocus: ROLE_PAGES[state.page] ?? lastRoleFocus };
   }
   lastRoleFocus = state.roleFocus;
   return { ...state, ...selection, page, filters: withFilter(beforeRoleFocus?.filters ?? {}, 'os', state.filters.os) };
@@ -383,11 +388,13 @@ function renderPageHeader(env, context) {
     channelOnly: state.page === 'incidents' || state.page === 'features',
     periodOnly: state.page === ROLE_FOCUS_PAGE,
     /* Заголовок страницы — имя пункта меню; на экране — у вида главной, у остальных его называет первая карточка */
-    pageTitle: { text: pageTitleOf(state.page), visible: viewOf(state.page) === DEFAULT_PAGE, statusNode: pageStatus(state.page) === BETA ? statusTag(BETA) : null },
+    pageTitle: { text: pageTitleOf(state.page), visible: viewOf(state.page) === DEFAULT_PAGE, statusNode: pageStatus(state.page) === BETA ? statusTag(BETA) : null,
+      marker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__avatar') : null },
     /* Дайджест считается по всему каналу за календарный месяц: в шапке канал и «Месяц», без фильтров и периода */
     month: state.page === 'digest' ? digestMonthControl(context, (month) => setState({ ...state, month })) : null,
     channels,
-    dimensions,
+    /* Страница роли: роль задана страницей — фильтра «Роли» в шапке нет */
+    dimensions: ROLE_PAGES[state.page] ? dimensions.filter(({ key }) => key !== 'role') : dimensions,
     state,
     period,
     label,
@@ -477,7 +484,8 @@ function groupContexts(env, resolved, context) {
 /* J-?: в строке группы — только заголовок; кнопка календаря событий — в строке первой карточки */
 function paintGroupHeads({ analysis }, { roleFocus, page }) {
   const title = page === ANALYST_PAGE ? ANALYST_ANALYSIS_TITLE : ANALYSIS_TITLE;
-  analysis.setTitle(roleFocus ? `${title} · ${roleFocus}` : title);
+  /* На странице роли роль — в заголовке страницы, повтор в группе не нужен */
+  analysis.setTitle(roleFocus && !ROLE_PAGES[page] ? `${title} · ${roleFocus}` : title);
   const analysisRow = analysis.element.querySelector('.group-row');
   /* Кнопка календаря — в строке карточки, одна на строку */
   if (analysisRow?.querySelector('#rail-main') && !analysisRow.querySelector(':scope > .side-toggle')) analysisRow.append(eventsToggle(analysisRow));

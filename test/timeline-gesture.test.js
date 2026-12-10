@@ -10,7 +10,8 @@ import { FakeElement } from './fake-dom.js';
 import { installBrowser } from './helpers/dashboard-harness.js';
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site');
-const { document, go, search } = installBrowser();
+/* Вид главной («Для продакта») — в режиме разработчика */
+const { document, go, search } = installBrowser({ hostname: 'localhost', search: '?page=voc' });
 /* Шкала рисуется только с размером сцены: у минимального DOM он нулевой */
 for (const [name, value] of [['clientWidth', 500], ['clientHeight', 64]]) {
   const base = Object.getOwnPropertyDescriptor(FakeElement.prototype, name);

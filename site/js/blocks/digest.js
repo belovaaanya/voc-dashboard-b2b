@@ -27,6 +27,7 @@ import { ratingsForecast } from '../core/forecast.js';
 import { valueDelta } from '../components/value-delta.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { monthTitle } from '../components/month-picker.js';
+import { roleAvatar } from '../components/role-avatar.js';
 
 const monthIndex = (month) => Number(month.slice(5, 7)) - 1;
 const MONTHS_PREPOSITIONAL = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
@@ -469,14 +470,6 @@ export function renderDigestPlatforms(block, context) {
   VOC ролей — шапка страницы (канал, месяц, база чисел, шаг линии) и плитки четырёх ролей сеткой 2×2. Части — те же,
   что у сегментов дайджеста. Слотов ролей — `ROLE_SLOTS`
 */
-/* J-166: портреты ролей от заказчика; роль без портрета — круг с иконкой */
-const ROLE_PORTRAITS = {
-  'Альфа-Босс': 'img/roles/alfa-boss.webp',
-  'Фин.эксперт': 'img/roles/fin-expert.webp',
-  'Предприниматель': 'img/roles/predprinimatel.webp',
-  'Бухгалтер': 'img/roles/buhgalter.webp',
-};
-
 const rolesCache = new WeakMap();
 /* J-168: месяц ролей — месяц конца периода шапки: своего выбора месяца у страницы нет */
 /*
@@ -538,7 +531,8 @@ function planText(plan) {
 export function renderOtherRoles(block, context) {
   const others = rolesOf(context)?.others;
   block.element.hidden = !others?.total;
-  if (!others?.total) return;
+  /* Скрытая карточка не остаётся в загрузке: каркас ждёт, пока страница дорисуется */
+  if (!others?.total) return block.setContent(element('p', 'roles-others'));
   block.setTitle('Другие роли');
   block.setHead();
   const list = others.top.map(({ role, count }) => `${role} — ${formatCount(count)}`).join(', ');
@@ -617,20 +611,6 @@ function roleHighlights(role) {
     highlightTile('Тянет вверх', driver, impact(driver), triggerHint(driver, noChange)),
   );
   return list;
-}
-
-/* Портрет роли — круг; роль без портрета — круг с иконкой (J-166) */
-export function roleAvatar(role) {
-  const avatar = element('span', 'role-card__avatar');
-  const portrait = ROLE_PORTRAITS[role];
-  if (portrait) {
-    avatar.classList.add('role-card__avatar--portrait');
-    /* Портрет — оформление: роль уже названа заголовком карточки */
-    const image = element('img', 'role-card__portrait');
-    Object.assign(image, { src: portrait, alt: '', loading: 'lazy', decoding: 'async', width: 400, height: 400 });
-    avatar.append(image);
-  } else avatar.append(icon('users', 'role-card__avatar-icon'));
-  return avatar;
 }
 
 /* Правило подсчёта роли — видимой подписью под названием; дата договорённости — в подсказке */

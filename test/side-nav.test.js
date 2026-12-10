@@ -1,18 +1,22 @@
 /** J-181: пункты бокового меню — ссылки со срезом, фокус переживает перерисовку, без обработчика ссылка переходит сама. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { installFakeDocument } from './fake-dom.js';
 
 const document = installFakeDocument();
 const { pageHref, renderSideNav, setNavCollapsed } = await import('../site/js/shell/side-nav.js');
+/* «Для продакта» и «Для аналитика» — в разработке: пункты видны в режиме разработчика */
+(await import('../site/js/state/developer-mode.js')).setDeveloperAllowed(true);
 
 const manifest = { generated_at: '2026-05-31T10:00:00Z', period: { from: '2026-01-01', to: '2026-05-31' } };
 const link = (host, page) => host.querySelectorAll('.side-nav__link').find((node) => node.dataset.page === page);
 
 test('J-181 ссылка страницы сохраняет срез из адреса и меняет только page', () => {
   assert.equal(pageHref('?channel=НИБ&from=2026-05-01&page=roles', 'digest'), `?${new URLSearchParams({ channel: 'НИБ', from: '2026-05-01', page: 'digest' })}`);
-  assert.equal(pageHref('?channel=НИБ&page=roles', 'voc'), `?${new URLSearchParams({ channel: 'НИБ' })}`, 'главная — без page');
-  assert.equal(pageHref('', 'voc'), '?');
+  assert.equal(pageHref('?channel=НИБ&page=voc', 'roles'), `?${new URLSearchParams({ channel: 'НИБ' })}`, '«Главная» — без page');
+  assert.equal(pageHref('', 'roles'), '?');
+  assert.equal(pageHref('?channel=НИБ', 'voc'), `?${new URLSearchParams({ channel: 'НИБ', page: 'voc' })}`, 'прежняя главная — со своим page');
 });
 
 test('J-181 без обработчика переход не отменяется; с обработчиком — отменяется и вызывает его', () => {
@@ -69,22 +73,52 @@ test('пункт «Для аналитика» — ссылка на ту же �
   assert.match(main, /const view = viewOf\(state\.page\);/, 'вид и блоки — главной');
 });
 
-test('«Главная» — обычный пункт со значком-домиком; «Для аналитика» поясняет отличие подсказкой в обоих состояниях', () => {
+test('«Главная» — обычный пункт со значком-домиком, у страницы роли — портрет; пояснение пункта — подсказкой в обоих состояниях', () => {
   document.documentElement ??= document.createElement('html');
   const host = document.createElement('nav');
   renderSideNav(host, { manifest, source: 'export', rowsInSlice: 1, page: 'voc', onNavigate() {} });
-  const home = link(host, 'voc');
+  const home = link(host, 'roles');
   assert.equal(home.querySelector('.side-nav__label').textContent, 'Главная');
+  assert.equal(link(host, 'voc').querySelector('.side-nav__label').textContent, 'Для продакта', 'прежняя главная названа своим заголовком');
   assert.equal(home.querySelector('.side-nav__version'), null, 'значка «1.0» больше нет');
   assert.ok(home.querySelector('svg.side-nav__icon'), 'positive control: значок — иконка, как у остальных пунктов');
+  const role = link(host, 'role-accountant');
+  assert.match(role.querySelector('.side-nav__icon').querySelector('img').src, /buhgalter/, 'на месте иконки — портрет роли');
   const titleIn = (collapsed) => {
     setNavCollapsed(collapsed);
     renderSideNav(host, { manifest, source: 'export', rowsInSlice: 1, page: 'voc', onNavigate() {} });
-    return link(host, 'analyst').title;
+    return link(host, 'role-accountant').title;
   };
   const expanded = titleIn(false);
   const collapsed = titleIn(true);
-  assert.match(expanded, /продвинутыми режимами/);
-  assert.match(collapsed, /^Для аналитика — .*продвинутыми режимами/);
+  assert.match(expanded, /по оценкам роли «Бухгалтер»/);
+  assert.match(collapsed, /^Бухгалтер — .*по оценкам роли/);
   assert.notEqual(expanded, collapsed, 'positive control: подсказка следует за состоянием меню');
+});
+
+test('подписи низа меню короткие: «Поделиться» с подтверждением «Скопировано», «Справка» с полным заголовком popover', async () => {
+  const host = document.createElement('nav');
+  renderSideNav(host, { manifest, source: 'export', rowsInSlice: 1, page: 'roles', onNavigate() {} });
+  const share = host.querySelector('[data-action="copy-link"]');
+  assert.equal(share.querySelector('.side-nav__label').textContent, 'Поделиться');
+  assert.ok(share.getAttribute('aria-label').startsWith('Поделиться'), 'подпись — начало доступного имени');
+  const help = host.querySelector('[data-action="methodology"]');
+  assert.equal(help.querySelector('.side-nav__label').textContent, 'Справка');
+  assert.match(host.querySelector('#method-popover').textContent, /^Как считаются данные/);
+});
+
+test('меню по умолчанию раскрыто; браузер помнит только свёрнутое (встреча 9.12, отменяет J-124)', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const early = html.match(/<script>try \{ if \(localStorage\.getItem\('voc\.nav'\)[^<]*<\/script>/)?.[0];
+  assert.ok(early, 'positive control: ранний скрипт меню на месте');
+  assert.match(early, /=== 'collapsed'\) document\.documentElement\.dataset\.nav = 'collapsed'/);
+  assert.doesNotMatch(early, /catch \(error\) \{ document\.documentElement\.dataset\.nav/, 'без хранилища меню раскрыто');
+  const stored = new Map();
+  globalThis.localStorage = { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: (key) => stored.delete(key) };
+  document.documentElement ??= document.createElement('html');
+  setNavCollapsed(true);
+  assert.equal(stored.get('voc.nav'), 'collapsed');
+  setNavCollapsed(false);
+  assert.equal(stored.has('voc.nav'), false, 'раскрытое — состояние по умолчанию, его не запоминаем');
+  delete globalThis.localStorage;
 });

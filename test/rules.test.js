@@ -393,6 +393,17 @@ const RULES = [
     good: "const restoreScroll = rememberScroll(block.element, '.heatmap-scroll'); render(); restoreScroll(); markEdges(scroll); const left = scroll.scrollLeft; if (scroll.scrollLeft === 0) list.scrollTo(0, 0); view.scrollBy(0, shift); globalThis.scrollTo?.({ top: 0 }); if (!view?.scrollBy) return;",
   },
   {
+    id: 'role-avatar-copy',
+    doc: 'docs/ui-library.md#индикаторы',
+    files: ['site/js/**/*.js', 'site/css/**/*.css'],
+    except: ['site/js/components/role-avatar.js', 'site/css/components/role-avatar.css'],
+    text: 'code',
+    forbidden: /img\/roles\/|(?<![\w.\/-])role-avatar(?:__|--)[\w-]*|\.role-avatar(?![\w-]|\.js|\.css)/,
+    bad: "const src = 'img/roles/buhgalter.webp'; .x .role-avatar__image { border-radius: 0; }",
+    good: "import { roleAvatar } from '../components/role-avatar.js'; .x { --role-avatar-size: 20px; }",
+    allow: {},
+  },
+  {
     id: 'emotion-icon-copy',
     doc: 'docs/ui-library.md#индикаторы',
     files: ['site/js/**/*.js', 'site/css/**/*.css'],

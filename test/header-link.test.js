@@ -39,16 +39,16 @@ test('J-200 без базы дельт строки под шапкой нет; 
   assert.equal(header({ from: '2026-04-01', to: '2026-04-30' }, true).querySelector('.shell-head__meta'), null);
 });
 
-test('пункт «Скопировать ссылку»: видимая подпись — начало имени, итог — в подписи, имени и смене иконки', async () => {
+test('пункт «Поделиться»: видимая подпись — начало имени, итог — в подписи, имени и смене иконки', async () => {
   const copied = [];
   globalThis.location ??= { href: 'https://example.test/?channel=АБМ' };
   const item = copyLinkControl(async (value) => { copied.push(value); });
   const button = item.querySelector('[data-action="copy-link"]');
   const caption = () => button.querySelector('.side-nav__label');
-  assert.equal(button.getAttribute('aria-label'), 'Скопировать ссылку на срез');
-  assert.equal(caption().textContent, 'Скопировать ссылку');
+  assert.equal(button.getAttribute('aria-label'), 'Поделиться: скопировать ссылку на срез');
+  assert.equal(caption().textContent, 'Поделиться');
   assert.ok(button.getAttribute('aria-label').startsWith(caption().textContent), 'видимая подпись — начало доступного имени');
-  assert.equal(button.dataset.navTitle, 'Скопировать ссылку на срез', 'в свёрнутом меню — подсказкой');
+  assert.equal(button.dataset.navTitle, 'Поделиться: скопировать ссылку на срез', 'в свёрнутом меню — подсказкой');
   assert.ok(!button.title, 'подсказку ставит только свёрнутое меню: подпись видна');
   /* У фейкового DOM SVG без селекторов: иконка — первый ребёнок кнопки, её контур — первый ребёнок иконки */
   const pathOf = () => button.firstElementChild?.firstElementChild?.getAttribute('d');

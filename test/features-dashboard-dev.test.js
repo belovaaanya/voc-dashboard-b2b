@@ -4,43 +4,101 @@ import assert from 'node:assert/strict';
 import { startDashboard } from './helpers/dashboard-harness.js';
 
 const DEVELOPER = true;
-/* На локальном хосте каркас опрашивает приложение (обновление, данные) долгими таймерами: они не держат процесс теста */
-const plainTimeout = globalThis.setTimeout;
-globalThis.setTimeout = (callback, ms, ...args) => {
-  const timer = plainTimeout(callback, ms, ...args);
-  if (ms > 1000) timer.unref?.();
-  return timer;
-};
-const { document, go, search, settle } = await startDashboard({ hostname: 'localhost' });
+/* В фикстуре нет ролей: страницам ролей — роль у каждой оценки */
+const ROLES = ['Предприниматель', 'Предприниматель', 'Бухгалтер'];
+const ratings = (rows) => rows.map((row, index) => ({ ...row, role: ROLES[index % ROLES.length] }));
+const { document, go, search, settle } = await startDashboard({ hostname: 'localhost', ratings });
 const card = (name) => document.body.querySelector(`.card--${name}`);
 const navPages = () => document.getElementById('side-nav').querySelectorAll('.side-nav__link').map((node) => node.dataset.page).filter(Boolean);
+const pageParam = () => new URLSearchParams(search()).get('page');
+const marks = () => document.body.querySelectorAll('.shell-head__meta').flatMap((node) => [...node.querySelectorAll('.tag')]).map((node) => node.textContent);
+const PRODUCT_PAGES = ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features'];
+const DEVELOPER_PAGES = ['voc', 'analyst', 'roles2', 'rollout', 'digest', 'incidents'];
 
-test('меню: дайджест только в режиме разработчика', () => {
-  assert.deepEqual(navPages(), DEVELOPER ? ['voc', 'analyst', 'roles', 'roles2', 'rollout', 'features', 'digest', 'incidents'] : ['voc', 'analyst', 'roles', 'roles2', 'rollout']);
+test('меню: продакт видит «Главную», страницы ролей и «Раскатки АБМ»; остальное — в режиме разработчика', () => {
+  assert.deepEqual(navPages(), DEVELOPER ? [...PRODUCT_PAGES, ...DEVELOPER_PAGES] : PRODUCT_PAGES);
   assert.equal(Boolean(document.getElementById('side-nav').querySelector('[data-action="view-mode"]')), DEVELOPER);
+});
+
+test('адрес без page — «Главная»: страница ролей канала', async () => {
+  go('?');
+  await settle();
+  assert.equal(pageParam(), null);
+  assert.ok(card('roles').querySelector('.card__body').textContent.trim().length > 0, 'страница ролей нарисована');
+  assert.equal(document.getElementById('side-nav').querySelector('[aria-current="page"]').dataset.page, 'roles');
 });
 
 test('прямая ссылка ?page=digest открывает дайджест только в режиме разработчика', async () => {
   go('?page=digest');
   await settle();
-  assert.equal(new URLSearchParams(search()).get('page'), DEVELOPER ? 'digest' : null, 'адрес переписан на главную');
+  assert.equal(pageParam(), DEVELOPER ? 'digest' : null, 'адрес переписан на «Главную»');
   const summary = card('digest-summary');
   assert.equal(summary.querySelector('.card__body').textContent.trim().length > 0, DEVELOPER, 'дайджест нарисован только в режиме разработчика');
   assert.equal(card('digest-dko').querySelector('.card__body').textContent.length > 0, DEVELOPER, 'карточки дайджеста не считаются у продакта');
   assert.equal(summary.querySelector('.card__status')?.querySelector('.tag')?.textContent ?? null, DEVELOPER ? 'В разработке' : null);
 });
 
-test('«Эмоции» и «Статистика обзвона» в «Для аналитика» — только в режиме разработчика, «Путь до оценки» — бета у всех', async () => {
+test('прежняя главная и «Для аналитика» открываются только в режиме разработчика', async () => {
+  for (const page of ['voc', 'analyst']) {
+    go(`?page=${page}`);
+    await settle();
+    assert.equal(pageParam(), DEVELOPER ? page : null, page);
+  }
+});
+
+test('страница роли: вид главной по оценкам роли, имя роли с портретом вместо «Для продакта», без фильтра «Роли»', async () => {
+  go('?page=role-accountant&channel=НИБ&role=Предприниматель');
+  await settle();
+  assert.equal(pageParam(), 'role-accountant');
+  const title = document.body.querySelector('.shell-head__title');
+  assert.equal(title.textContent, 'Бухгалтер');
+  assert.match(title.querySelector('.role-avatar').querySelector('img').src, /buhgalter/);
+  assert.equal(new URLSearchParams(search()).get('role'), null, 'фильтр роли из ссылки снят');
+  assert.equal(new URLSearchParams(search()).get('role-focus'), null, 'роль задаёт page');
+  assert.ok(card('metric-big').querySelector('.card__body').textContent.trim().length > 0, 'positive control: карточки метрик нарисованы');
+  assert.doesNotMatch(card('analysis').querySelector('.card__title').textContent, /Бухгалтер/, 'роль не повторяется в заголовке группы');
+  assert.deepEqual(marks(), [], 'страница в проде — без метки');
+});
+
+test('переход между страницами ролей через меню снимает выбранный день: он относился к оценкам прежней роли', async () => {
+  const link = (page) => document.getElementById('side-nav').querySelectorAll('.side-nav__link').find((node) => node.dataset.page === page);
+  const open = async (page) => {
+    link(page).dispatch('click', { button: 0, detail: 1, metaKey: false, ctrlKey: false, shiftKey: false });
+    await settle();
+  };
+  go('?page=role-accountant&channel=НИБ&preset=month&from=2026-04-01&to=2026-04-30&focus=2026-04-08');
+  await settle();
+  assert.equal(new URLSearchParams(search()).get('focus'), '2026-04-08', 'positive control: день выбран');
+  await open('role-owner');
+  assert.equal(pageParam(), 'role-owner');
+  assert.equal(new URLSearchParams(search()).get('focus'), null);
+  assert.equal(new URLSearchParams(search()).get('channel'), 'НИБ', 'срез шапки переходит');
+});
+
+test('«Раскатки АБМ» — бета: страница открывается в обоих режимах, метка «Бета» у первой карточки', async () => {
+  go('?page=features&channel=АБМ');
+  await settle();
+  assert.equal(pageParam(), 'features');
+  assert.equal(card('feature-rollouts').querySelector('.card__status').querySelector('.tag').textContent, 'Бета');
+});
+
+test('«Раскатки» и «Роли 2» — только в режиме разработчика', async () => {
+  for (const page of ['rollout', 'roles2']) {
+    go(`?page=${page}`);
+    /* `settle` ждёт и скрытые карточки: без пинов в фикстуре у «Раскаток» остаётся скелет */
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(pageParam(), DEVELOPER ? page : null, page);
+  }
+});
+
+test('«Эмоции» и «Статистика обзвона» — только в режиме разработчика, «Путь до оценки» — бета', async () => {
   go('?page=analyst');
   await settle();
   for (const name of ['emotions', 'call-stats']) {
     assert.equal(card(name).hidden, !DEVELOPER, name);
     assert.equal(card(name).querySelector('.card__status')?.querySelector('.tag')?.textContent ?? null, DEVELOPER ? 'В разработке' : null, name);
   }
-  assert.equal(card('rating-path').hidden, false);
   assert.equal(card('rating-path').querySelector('.card__status').querySelector('.tag').textContent, 'Бета');
-  assert.equal(card('verbatim-table').hidden, false, 'positive control: таблица прямой речи в проде');
-  assert.equal(card('verbatim-table').querySelector('.card__status')?.querySelector('.tag'), null);
 });
 
 test('«Топ проблем» отсылает к блоку «Эмоции» только там, где он виден', async () => {
@@ -48,26 +106,30 @@ test('«Топ проблем» отсылает к блоку «Эмоции» 
   await settle();
   const title = card('verbatim').querySelector('.problem-tile--emotions').querySelector('.problem-tile__title');
   assert.match(title.title, /Тон размеченных комментариев/, 'positive control: подсказка плитки на месте');
-  assert.equal(title.title.includes('в блоке «Эмоции» выше'), DEVELOPER);
+  assert.equal(title.title.includes('в блоке «Эмоции» выше'), true);
   /* Кнопки «Подробно» к «Статистике обзвона» в фикстуре нет вовсе: данных обзвона нет — её условие проверено вручную */
 });
 
-test('«Раскатки» — бета: страница открывается в обоих режимах, метка «Бета» у первой карточки', async () => {
-  go('?page=rollout');
-  /* `settle` ждёт и скрытые карточки: без пинов в фикстуре у них остаётся скелет */
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  assert.equal(new URLSearchParams(search()).get('page'), 'rollout');
-  assert.equal(card('rollout').querySelector('.card__status').querySelector('.tag').textContent, 'Бета');
-  assert.equal(card('rollout-compare').querySelector('.card__status').querySelector('.tag'), null, 'метка только у первой карточки страницы');
-});
-
-test('«Роли 2» — бета: метка после заголовка страницы, на главной её нет', async () => {
-  const marks = () => document.body.querySelectorAll('.shell-head__meta').flatMap((node) => [...node.querySelectorAll('.tag')]).map((node) => node.textContent);
-  go('?page=roles2');
+test('«Для аналитика»: «Топ проблем» — вплотную над таблицей, под аналитическими блоками; на главной — в группе', async () => {
+  const readableTitle = () => card('analysis').querySelector('.card__title').textContent;
+  const problems = document.getElementById('problems');
+  go('?page=analyst');
   await settle();
-  assert.equal(new URLSearchParams(search()).get('page'), 'roles2');
-  assert.deepEqual(marks(), ['Бета']);
-  go('?');
+  const full = document.getElementById('full');
+  assert.ok(problems.parentElement === full, `«Топ проблем» в ${problems.parentElement?.id}`);
+  assert.ok(full.children[0] === problems && full.children[1] === card('verbatim-table'), 'подряд: «Топ проблем», затем таблица');
+  assert.ok(card('rating-path').parentElement === document.getElementById('analyst-top'), 'сфера — над ними');
+  assert.equal(card('verbatim').querySelector('.card__title').getAttribute('aria-level'), '2', 'вне группы — заголовок уровня карточек');
+  assert.match(readableTitle(), /^Динамика, события и антидрайверы/, 'группа без «Топ проблем» его не обещает');
+  go('?page=voc');
   await settle();
-  assert.deepEqual(marks(), []);
+  const group = document.body.querySelector('.card--analysis').querySelector('.card__body');
+  assert.ok(problems.parentElement === group, `на главной — снова в группе, а не в ${problems.parentElement?.id}`);
+  assert.equal(card('verbatim').querySelector('.card__title').getAttribute('aria-level'), null);
+  assert.match(readableTitle(), /^Динамика и проблемы/);
+  for (const page of ['analyst', 'roles2', 'analyst', 'role-owner']) {
+    go(`?page=${page}`);
+    await settle();
+  }
+  assert.ok(problems.parentElement === group, 'страница роли и «Роли 2» берут «Топ проблем» в группе');
 });

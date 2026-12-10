@@ -447,6 +447,10 @@ export function renderHeader(host, context) {
   const meta = element('div', 'shell-head__meta');
   if (pageTitle) {
     const title = element('h1', pageTitle.visible ? 'shell-head__title' : 'visually-hidden', pageTitle.text);
+    if (pageTitle.visible && pageTitle.marker) {
+      title.classList.add('shell-head__title--marked');
+      title.prepend(pageTitle.marker);
+    }
     meta.append(title);
     if (pageTitle.visible && pageTitle.statusNode) meta.append(pageTitle.statusNode);
   }

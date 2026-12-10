@@ -6,8 +6,8 @@
 <title>Дашборд VOC для PO B2B</title>
 <!-- J-69: тема — до первой отрисовки, иначе светлая страница мигает тёмной; ключ — THEME_KEY в js/shell/theme.js -->
 <script>try { if (localStorage.getItem('voc.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (error) { /* без хранилища — тёмная */ }</script>
-<!-- J-115, J-124: боковое меню по умолчанию свёрнуто — до первой отрисовки, иначе страница прыгнет; развёрнутое помнит NAV_KEY в js/shell/side-nav.js -->
-<script>try { if (localStorage.getItem('voc.nav') !== 'expanded') document.documentElement.dataset.nav = 'collapsed'; } catch (error) { document.documentElement.dataset.nav = 'collapsed'; }</script>
+<!-- J-115: боковое меню по умолчанию раскрыто; свёрнутое помнит NAV_KEY в js/shell/side-nav.js — ставим до первой отрисовки, иначе страница прыгнет -->
+<script>try { if (localStorage.getItem('voc.nav') === 'collapsed') document.documentElement.dataset.nav = 'collapsed'; } catch (error) { /* без хранилища — раскрыто */ }</script>
 <script type="module" src="js/boot.js" async></script>
 <link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/manrope-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="css/components/slider.css">
 <link rel="stylesheet" href="css/components/compare-lines.css">
 <link rel="stylesheet" href="css/components/inverse-card.css">
+<link rel="stylesheet" href="css/components/role-avatar.css">
 <link rel="stylesheet" href="css/components/funnel-flow.css">
 <link rel="stylesheet" href="css/components/emotion-icon.css">
 <link rel="stylesheet" href="css/blocks/metrics.css">
@@ -98,6 +99,7 @@
 <link rel="modulepreload" href="js/components/paging.js">
 <link rel="modulepreload" href="js/components/period-picker.js">
 <link rel="modulepreload" href="js/components/platform-tabs.js">
+<link rel="modulepreload" href="js/components/role-avatar.js">
 <link rel="modulepreload" href="js/components/rule-hint.js">
 <link rel="modulepreload" href="js/components/scale-tabs.js">
 <link rel="modulepreload" href="js/components/search-field.js">
@@ -214,7 +216,7 @@
     <!-- J-151: страницы дашборда — пункты меню; видна одна, main.js скрывает остальные и не считает их блоки -->
     <div class="page-view" id="page-voc" data-page="voc">
     <!-- J-189: шапка — сетка метрик: VOC канала слева на две строки, справа сегменты, под ними дни плана, распределение и вывод -->
-    <div class="metrics-grid" id="metrics" data-mode="voc analyst"></div>
+    <div class="metrics-grid" id="metrics" data-mode="voc analyst role-owner role-accountant role-finexpert role-boss"></div>
 
     <!-- «Роли 2»: плитки ролей на месте карточек метрик, блоки ниже — по выбранной роли -->
     <div class="role-tiles" id="role-tiles" data-mode="roles2" hidden></div>

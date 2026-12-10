@@ -13,12 +13,16 @@ export const DEV = 'dev';
 
 /* Каждая страница меню — с явным статусом: новая страница без строки здесь валит test/features.test.js */
 export const PAGE_STATUS = {
-  voc: PROD,
-  analyst: PROD,
   roles: PROD,
-  roles2: BETA,
-  rollout: BETA,
-  features: DEV,
+  'role-owner': PROD,
+  'role-accountant': PROD,
+  'role-finexpert': PROD,
+  'role-boss': PROD,
+  features: BETA,
+  voc: DEV,
+  analyst: DEV,
+  roles2: DEV,
+  rollout: DEV,
   digest: DEV,
   incidents: DEV,
 };
