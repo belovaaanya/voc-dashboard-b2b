@@ -1093,5 +1093,57 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(next(f for f in manifest["files"] if f["role"] == "ratings")["rows"], 1)
 
 
+class DictionaryScenarioTest(unittest.TestCase):
+    """Сценарий ДКО — необязательная колонка справочника: ключ групп VOC 2.1 (calc-core §9)."""
+
+    def build(self, *dictionaries):
+        workspace = tempfile.TemporaryDirectory(prefix="voc-scenario-")
+        self.addCleanup(workspace.cleanup)
+        source = Path(workspace.name) / "synthetic.xlsx"
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = "АБМ"
+        sheet.append(HEADERS)
+        sheet.append(VALUES)
+        for title, rows in dictionaries:
+            dictionary = workbook.create_sheet(title)
+            for row in rows:
+                dictionary.append(row)
+        workbook.save(source)
+        workbook.close()
+        return vs.load(source)
+
+    def operations(self, extract):
+        return converter.build_reference(extract, set())["operations"]["АБМ"]
+
+    def test_separate_dictionary_scenario_column_reaches_reference(self):
+        extract = self.build(("Справочник АБМ", [
+            [*vs.DICTIONARY_COLUMNS, "Сценарий"], ["Платёж", "КП", "Платежи", "Платёж по реквизитам"], ["Выписка", "КП", "Выписки", None]]))
+
+        self.assertEqual(self.operations(extract), {
+            "Выписка": {"kp": "КП", "product": "Выписки", "scenario": None},
+            "Платёж": {"kp": "КП", "product": "Платежи", "scenario": "Платёж по реквизитам"},
+        })
+
+    def test_shared_dictionary_scenario_column_reaches_reference(self):
+        extract = self.build(("Справочник", [
+            ["channelname", "operation", "product", "scenario"], ["ABM", "Платёж", "Платежи", "Платёж по реквизитам"],
+            ["ABM", "Выписка", "Выписки", "Экспорт выписки"]]))
+
+        self.assertEqual(self.operations(extract)["Выписка"]["scenario"], "Экспорт выписки")
+
+    def test_dictionary_without_scenario_column_has_no_scenario_key(self):
+        extract = self.build(("Справочник АБМ", [vs.DICTIONARY_COLUMNS, ["Платёж", "КП", "Платежи"], ["Выписка", "КП", "Выписки"]]))
+
+        self.assertNotIn("scenario", self.operations(extract)["Платёж"])
+
+    def test_shared_dictionary_replaces_scenarios_of_stale_separate_one(self):
+        extract = self.build(
+            ("Справочник АБМ", [[*vs.DICTIONARY_COLUMNS, "сценарий"], ["Платёж", "КП", "Платежи", "Старый сценарий"], ["Выписка", "КП", "Выписки", "x"]]),
+            ("Справочник", [["channelname", "operation", "product"], ["ABM", "Платёж", "Платежи"], ["ABM", "Выписка", "Выписки"]]))
+
+        self.assertNotIn("scenario", self.operations(extract)["Платёж"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -121,6 +121,9 @@ DEVICE_OS = ["and", "ios"]
 
 DICTIONARY_SHEET_PREFIX = "Справочник "
 DICTIONARY_COLUMNS = ["триггер", "КП", "продукт"]
+# Необязательный сценарий ДКО (триггер → сценарий → продукт): ключ групп VOC 2.1, по имени колонки.
+DICTIONARY_SCENARIO_COLUMN = "сценарий"
+SHARED_DICTIONARY_SCENARIO_COLUMN = "scenario"
 # Общий справочник каналов: канал — колонкой, КП в нём нет.
 DICTIONARY_SHEET = "Справочник"
 DICTIONARY_CHANNEL_COLUMNS = ("channelname", "channel")
@@ -379,6 +382,8 @@ class Extract:
     # Позиция фрагмента → оценки прежних фрагментов его дат, которых в нём нет (`_missing_from`).
     missing_from_fragments: dict[int, dict] = field(default_factory=dict)
     features: list[FeatureRow] = field(default_factory=list)
+    # Сценарий ДКО триггера (None — пусто); канала нет — в его справочнике нет колонки сценария.
+    scenarios: dict[str, dict[str, str | None]] = field(default_factory=dict)
 
     @property
     def channels(self) -> list[str]:
@@ -863,14 +868,15 @@ def read_extract(workbook, *, local=False) -> Extract:
     insights: list[InsightRow] = []
     events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: [], FEATURES_SHEET: []}
 
-    dropped, overlap, missing = _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events)
+    scenarios: dict[str, dict[str, str | None]] = {}
+    dropped, overlap, missing = _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events, scenarios)
     if not ratings:
         raise SchemaError("в выгрузке нет ни одного листа оценок")
     extract = Extract(ratings, dictionaries, plan, labels, insights,
                       import_warnings=["import-fragments-overlap"] if overlap else [],
                       rollouts=events[ROLLOUTS_SHEET], incidents=events[INCIDENTS_SHEET],
                       dropped_fragments=dropped, audience=events[AUDIENCE_SHEET], missing_from_fragments=missing,
-                      features=events[FEATURES_SHEET])
+                      features=events[FEATURES_SHEET], scenarios=scenarios)
     return prepare_import(extract, local=local)
 
 
@@ -964,7 +970,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
         notices.append("import-unused-plan")
     return Extract(ratings, extract.dictionaries, plan, extract.labels, extract.insights, notices,
                    extract.rollouts, extract.incidents, resolved, extract.dropped_fragments, extract.audience,
-                   extract.missing_from_fragments, extract.features)
+                   extract.missing_from_fragments, extract.features, extract.scenarios)
 
 
 def _replace_older(fragments: list[tuple[int, list[Rating]]], rows: list[Rating]) -> bool:
@@ -999,12 +1005,14 @@ def _missing_from(fragments: list[tuple[int, list[Rating]]], rows: list[Rating])
     return {"from": first, "to": last, "codes": codes} if codes else None
 
 
-def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events):
+def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events, scenarios=None):
     """Несколько листов оценок с одним именем — фрагменты от старого к новому (в xlsx имена уникальны)."""
     fragments: dict[str, list[tuple[int, list[Rating]]]] = {}
     missing: dict[int, dict] = {}
     overlap = False
     shared: dict[str, dict[str, tuple[str, str]]] = {}
+    scenarios = {} if scenarios is None else scenarios
+    shared_scenarios: dict[str, dict[str, str | None]] = {}
     for position, sheet in enumerate(workbook.worksheets):
         header = _header(sheet)
         name = sheet.title
@@ -1027,7 +1035,7 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
         elif name == FEATURES_SHEET:
             events[name].extend(_read_features(sheet, header))
         elif name == DICTIONARY_SHEET or name.startswith(DICTIONARY_SHEET_PREFIX):
-            _read_dictionary_sheet(sheet, header, dictionaries, shared)
+            _read_dictionary_sheet(sheet, header, dictionaries, shared, scenarios, shared_scenarios)
         else:
             excluded = getattr(sheet, "excluded_codes", ())
             rows = [row for row in _read_ratings(sheet, _rating_positions(name, header)) if row.voc_ccode not in excluded]
@@ -1037,6 +1045,9 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
             fragments[name].append((position, rows))
     # Общий справочник главнее отдельного: отдельный мог остаться от прежних загрузок.
     dictionaries.update(shared)
+    for channel in shared:
+        scenarios.pop(channel, None)
+    scenarios.update(shared_scenarios)
     dropped = []
     for group in fragments.values():
         for position, rows in group:
@@ -1152,18 +1163,29 @@ def _read_ratings(sheet, positions):
         )
 
 
-def _read_dictionary(sheet) -> dict[str, tuple[str, str]]:
+def _read_dictionary(sheet, scenario_at: int | None) -> tuple[dict[str, tuple[str, str]], dict[str, str | None]]:
     mapping: dict[str, tuple[str, str]] = {}
+    scenarios: dict[str, str | None] = {}
+    width = max(len(DICTIONARY_COLUMNS), (scenario_at or 0) + 1)
     for row in sheet.iter_rows(min_row=2, values_only=True):
-        cells = list(row or ()) + [None] * (len(DICTIONARY_COLUMNS) - len(row or ()))
+        cells = list(row or ()) + [None] * (width - len(row or ()))
         trigger = as_text(cells[0])
         if trigger is None:
             continue
         mapping[trigger] = (as_text(cells[1]) or "", as_text(cells[2]) or "")
-    return mapping
+        if scenario_at is not None:
+            scenarios[trigger] = as_text(cells[scenario_at])
+    return mapping, scenarios
 
 
-def _read_dictionary_sheet(sheet, header, dictionaries, shared) -> None:
+def _scenario_position(name: str, header: list[str | None], column: str) -> int | None:
+    found = [index for index, written in enumerate(header) if written and written.strip().casefold() == column]
+    if len(found) > 1:
+        raise SchemaError(f"лист «{name}»: повтор колонки {column!r}")
+    return found[0] if found else None
+
+
+def _read_dictionary_sheet(sheet, header, dictionaries, shared, scenarios, shared_scenarios) -> None:
     """Общий формат узнаётся по колонкам (`channelname` или `channel`, `product`, `operation`), прежний — по шапке."""
     name = sheet.title
     positions: dict[str, int] = {}
@@ -1179,11 +1201,20 @@ def _read_dictionary_sheet(sheet, header, dictionaries, shared) -> None:
         if not channel:
             raise SchemaError(f"лист «{name}»: нужны колонки channelname или channel, product, operation")
         _require_header(name, header, DICTIONARY_COLUMNS)
-        dictionaries[channel] = _read_dictionary(sheet)
+        scenario_at = _scenario_position(name, header, DICTIONARY_SCENARIO_COLUMN)
+        dictionaries[channel], found = _read_dictionary(sheet, scenario_at)
+        if scenario_at is None:
+            scenarios.pop(channel, None)
+        else:
+            scenarios[channel] = found
         return
+    scenario_at = _scenario_position(name, header, SHARED_DICTIONARY_SCENARIO_COLUMN)
     target = shared if "channel" in positions else dictionaries
+    target_scenarios = shared_scenarios if "channel" in positions else scenarios
     if "channel" not in positions:
         dictionaries.setdefault(channel, {})
+        if scenario_at is not None:
+            scenarios.setdefault(channel, {})
     for row in sheet.iter_rows(min_row=2, values_only=True):
         cells = list(row or ()) + [None] * len(header)
         operation = as_text(cells[positions["operation"]])
@@ -1192,6 +1223,8 @@ def _read_dictionary_sheet(sheet, header, dictionaries, shared) -> None:
             continue
         owner = DICTIONARY_CHANNEL_CODES.get(written.casefold(), as_channel(written))
         target.setdefault(owner, {})[operation] = ("", as_text(cells[positions["product"]]) or "")
+        if scenario_at is not None:
+            target_scenarios.setdefault(owner, {})[operation] = as_text(cells[scenario_at])
 
 
 def _read_plan(sheet):

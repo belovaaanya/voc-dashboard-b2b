@@ -1,19 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { weightedVoc } from '../site/js/core/voc-weighted.js';
+import { NO_SCENARIOS, weightedVoc } from '../site/js/core/voc-weighted.js';
 import { rating } from './helpers/ratings.js';
 
-/* Справочник АБМ: выписка — сценарий из двух триггеров */
+/* Справочник АБМ: у продукта «Выписка» два сценария ДКО, «Экспорт выписки» — из двух триггеров */
 const CASHBACK = 'Клиент подтвердил категории кэшбека (АБМ)';
 const reference = {
   operations: {
     АБМ: {
-      Платёж: { product: 'Платежи' },
-      'Выписка PDF': { product: 'Выписка' },
-      'Выписка Excel': { product: 'Выписка' },
-      Вход: { product: 'Вход' },
-      Карта: { product: 'Карты' },
-      [CASHBACK]: { product: 'Кэшбек' },
+      Платёж: { product: 'Платежи', scenario: 'Платёж по реквизитам' },
+      'Выписка PDF': { product: 'Выписка', scenario: 'Экспорт выписки' },
+      'Выписка Excel': { product: 'Выписка', scenario: 'Экспорт выписки' },
+      'Выписка экран': { product: 'Выписка', scenario: 'Просмотр выписки' },
+      Вход: { product: 'Вход', scenario: 'Вход' },
+      Карта: { product: 'Карты', scenario: 'Выпуск карты' },
+      'Старый триггер': { product: 'Платежи', scenario: null },
+      [CASHBACK]: { product: 'Кэшбек', scenario: 'Подтверждение кэшбека' },
     },
   },
 };
@@ -24,20 +26,37 @@ const firing = (trigger, count, overrides = {}) => ({ channel: 'АБМ', date: '
 const rated = (mark, operations, overrides = {}) => rating({ mark, operations, role: ROLE, appeal_date: '2026-05-10', ...overrides });
 const calc = (ratings, firings, options = {}) => weightedVoc({ ratings, reference, firings, period: MAY, channel: 'АБМ', role: ROLE, ...options });
 
-/* Посчитано на бумаге: (600 × 4,5 + 300 × 4 + 100 × 2) / 1000 = 4,1; простое среднее тех же оценок — 3,8 */
-const paperFirings = [firing('Платёж', 600), firing('Выписка PDF', 100), firing('Выписка Excel', 200), firing('Вход', 100)];
-const paperRatings = [rated(5, ['Платёж']), rated(4, ['Платёж']), rated(3, ['Выписка PDF']), rated(5, ['Выписка Excel']), rated(2, ['Вход'])];
+/*
+  Посчитано на бумаге: (600 × 4,5 + 250 × 4 + 50 × 2 + 100 × 2) / 1000 = 4,0. По продукту вышло бы 3,9 — выписка одной
+  группой: 300 × 10/3; простое среднее тех же оценок — 3,5
+*/
+const paperFirings = [firing('Платёж', 600), firing('Выписка PDF', 150), firing('Выписка Excel', 100), firing('Выписка экран', 50), firing('Вход', 100)];
+const paperRatings = [rated(5, ['Платёж']), rated(4, ['Платёж']), rated(3, ['Выписка PDF']), rated(5, ['Выписка Excel']),
+  rated(2, ['Выписка экран']), rated(2, ['Вход'])];
 
-test('VOC 2.1 — средневзвешенное VOC сценариев по срабатываниям, а не среднее оценок', () => {
+test('VOC 2.1 — средневзвешенное VOC сценариев ДКО по срабатываниям, а не продуктов и не среднее оценок', () => {
   const result = calc(paperRatings, paperFirings);
 
-  assert.equal(result.voc, 4.1);
-  assert.equal(result.ratingsVoc, 3.8, 'VOC 1.0 того же среза');
+  assert.equal(result.voc, 4);
+  assert.equal(result.ratingsVoc, 3.5, 'VOC 1.0 того же среза');
+  assert.equal(result.reason, null);
   assert.deepEqual(result.scenarios, [
-    { scenario: 'Платежи', weight: 600, ratings: 2, voc: 4.5, weightShare: 0.6 },
-    { scenario: 'Выписка', weight: 300, ratings: 2, voc: 4, weightShare: 0.3 },
-    { scenario: 'Вход', weight: 100, ratings: 1, voc: 2, weightShare: 0.1 },
+    { scenario: 'Платёж по реквизитам', product: 'Платежи', weight: 600, ratings: 2, voc: 4.5, weightShare: 0.6 },
+    { scenario: 'Экспорт выписки', product: 'Выписка', weight: 250, ratings: 2, voc: 4, weightShare: 0.25 },
+    { scenario: 'Вход', product: 'Вход', weight: 100, ratings: 1, voc: 2, weightShare: 0.1 },
+    { scenario: 'Просмотр выписки', product: 'Выписка', weight: 50, ratings: 1, voc: 2, weightShare: 0.05 },
   ]);
+});
+
+test('без колонки сценария в справочнике VOC 2.1 не считается и не подменяется продуктом', () => {
+  const productsOnly = { operations: { АБМ: { Платёж: { product: 'Платежи' }, Вход: { product: 'Вход' } } } };
+
+  const result = weightedVoc({ ratings: paperRatings, reference: productsOnly, firings: paperFirings, period: MAY, channel: 'АБМ', role: ROLE });
+
+  assert.equal(result.voc, null);
+  assert.equal(result.reason, NO_SCENARIOS);
+  assert.deepEqual(result.scenarios, []);
+  assert.equal(result.coverage.unmappedFirings, 1000, 'все срабатывания — в покрытии');
 });
 
 test('вес сценария — сумма срабатываний всех его триггеров за дни периода', () => {
@@ -51,7 +70,7 @@ test('вес сценария — сумма срабатываний всех �
 test('срабатывания другой роли или канала в вес не входят', () => {
   const firings = [...paperFirings, firing('Вход', 5000, { role: 'Бухгалтер' }), firing('Вход', 5000, { channel: 'НИБ' })];
 
-  assert.equal(calc(paperRatings, firings).voc, 4.1);
+  assert.equal(calc(paperRatings, firings).voc, 4);
 });
 
 test('неделя через границу месяцев берёт срабатывания и оценки только своих дней', () => {
@@ -65,7 +84,7 @@ test('неделя через границу месяцев берёт сраб�
 
   const result = calc(ratings, firings, { period: week });
 
-  assert.deepEqual(result.scenarios.map(({ scenario, weight, voc }) => [scenario, weight, voc]), [['Платежи', 30, 5], ['Вход', 10, 1]]);
+  assert.deepEqual(result.scenarios.map(({ scenario, weight, voc }) => [scenario, weight, voc]), [['Платёж по реквизитам', 30, 5], ['Вход', 10, 1]]);
   assert.equal(result.voc, (30 * 5 + 10 * 1) / 40);
 });
 
@@ -75,8 +94,8 @@ test('разрез без срабатываний сужает оценки, а
   const whole = calc(ratings, paperFirings);
   const mmb = calc(ratings, paperFirings, { slice: (row) => row.segment === 'ММБ' });
 
-  assert.deepEqual(mmb.scenarios.map(({ weight }) => weight), [600, 300, 100], 'веса разреза — общие');
-  assert.equal(mmb.voc, 4.1, 'оценки только ММБ');
+  assert.deepEqual(mmb.scenarios.map(({ weight }) => weight), [600, 250, 100, 50], 'веса разреза — общие');
+  assert.equal(mmb.voc, 4, 'оценки только ММБ');
   assert.notEqual(whole.voc, mmb.voc);
 });
 
@@ -99,27 +118,27 @@ test('сценарий без оценок не входит в знаменат
 
   const result = calc(paperRatings, firings);
 
-  assert.equal(result.voc, 4.1);
+  assert.equal(result.voc, 4);
   assert.equal(result.weight, 1000);
-  assert.deepEqual(result.coverage.weightWithoutRatings, [{ scenario: 'Карты', weight: 1000 }]);
+  assert.deepEqual(result.coverage.weightWithoutRatings, [{ scenario: 'Выпуск карты', product: 'Карты', weight: 1000 }]);
   assert.equal(result.coverage.uncoveredWeightShare, 0.5);
 });
 
 test('сценарий с оценками без срабатываний не входит в VOC и попадает в покрытие', () => {
   const result = calc([...paperRatings, rated(1, ['Карта'])], paperFirings);
 
-  assert.equal(result.voc, 4.1);
-  assert.deepEqual(result.coverage.ratedWithoutWeight, [{ scenario: 'Карты', ratings: 1, voc: 1 }]);
+  assert.equal(result.voc, 4);
+  assert.deepEqual(result.coverage.ratedWithoutWeight, [{ scenario: 'Выпуск карты', product: 'Карты', ratings: 1, voc: 1 }]);
 });
 
-test('триггер срабатываний без пары в справочнике канала попадает в покрытие', () => {
-  const firings = [...paperFirings, firing('Новый триггер', 40), firing('Новый триггер', 2, { date: '2026-05-11' })];
+test('триггер срабатываний без справочника или без сценария попадает в покрытие', () => {
+  const firings = [...paperFirings, firing('Новый триггер', 40), firing('Новый триггер', 2, { date: '2026-05-11' }), firing('Старый триггер', 8)];
 
   const result = calc(paperRatings, firings);
 
-  assert.equal(result.voc, 4.1);
-  assert.deepEqual(result.coverage.unmappedTriggers, [{ trigger: 'Новый триггер', firings: 42 }]);
-  assert.equal(result.coverage.unmappedFirings, 42);
+  assert.equal(result.voc, 4);
+  assert.deepEqual(result.coverage.unmappedTriggers, [{ trigger: 'Новый триггер', firings: 42 }, { trigger: 'Старый триггер', firings: 8 }]);
+  assert.equal(result.coverage.unmappedFirings, 50);
 });
 
 test('оценка с двумя триггерами одного сценария считается в нём один раз', () => {
@@ -131,8 +150,24 @@ test('оценка с двумя триггерами одного сценар�
 test('оценка с триггерами разных сценариев входит в каждый целиком', () => {
   const result = calc([rated(5, ['Платёж', 'Вход']), rated(1, ['Вход'])], [firing('Платёж', 1), firing('Вход', 1)]);
 
-  assert.deepEqual(result.scenarios.map(({ scenario, ratings, voc }) => [scenario, ratings, voc]), [['Вход', 2, 3], ['Платежи', 1, 5]]);
+  assert.deepEqual(result.scenarios.map(({ scenario, ratings, voc }) => [scenario, ratings, voc]), [['Вход', 2, 3], ['Платёж по реквизитам', 1, 5]]);
   assert.equal(result.voc, 4);
+});
+
+test('оценка с триггерами двух сценариев одного продукта входит в каждый сценарий', () => {
+  const result = calc([rated(5, ['Выписка PDF', 'Выписка экран']), rated(1, ['Выписка экран'])], [firing('Выписка PDF', 3), firing('Выписка экран', 1)]);
+
+  assert.deepEqual(result.scenarios.map(({ scenario, ratings, voc }) => [scenario, ratings, voc]), [['Экспорт выписки', 1, 5], ['Просмотр выписки', 2, 3]]);
+  assert.equal(result.voc, (3 * 5 + 1 * 3) / 4);
+});
+
+test('сценарий, триггеры которого ведут к разным продуктам, остаётся без продукта и попадает в покрытие', () => {
+  const mixed = { operations: { АБМ: { Платёж: { product: 'Платежи', scenario: 'Оплата' }, Вход: { product: 'Вход', scenario: 'Оплата' } } } };
+
+  const result = weightedVoc({ ratings: [rated(4, ['Платёж'])], reference: mixed, firings: [firing('Вход', 2)], period: MAY, channel: 'АБМ', role: ROLE });
+
+  assert.equal(result.scenarios[0].product, null);
+  assert.deepEqual(result.coverage.scenariosWithSeveralProducts, [{ scenario: 'Оплата', products: ['Вход', 'Платежи'] }]);
 });
 
 test('без кэшбека исключаются целые оценки с подтверждением и срабатывания этого триггера', () => {
@@ -142,14 +177,14 @@ test('без кэшбека исключаются целые оценки с п
   const withCashback = calc(ratings, firings);
   const without = calc(ratings, firings, { includeCashback: false });
 
-  assert.ok(withCashback.scenarios.some(({ scenario }) => scenario === 'Кэшбек'));
-  assert.equal(without.voc, 4.1);
+  assert.ok(withCashback.scenarios.some(({ scenario }) => scenario === 'Подтверждение кэшбека'));
+  assert.equal(without.voc, 4);
   assert.equal(without.coverage.excludedCashbackFirings, 500);
 });
 
 test('роль оценок — по правилу дайджеста, роль срабатываний — по имени', () => {
   const ratings = [rated(5, ['Платёж'], { channel: 'НИБ', role: null, segment: 'СБ' }), rated(1, ['Платёж'], { channel: 'НИБ', role: null, segment: 'ММБ' })];
-  const nibReference = { operations: { НИБ: { Платёж: { product: 'Платежи' } } } };
+  const nibReference = { operations: { НИБ: { Платёж: { product: 'Платежи', scenario: 'Платёж' } } } };
 
   const result = weightedVoc({ ratings, reference: nibReference, firings: [firing('Платёж', 5, { channel: 'НИБ', role: 'Фин.эксперт' })],
     period: MAY, channel: 'НИБ', role: 'Фин.эксперт' });
@@ -158,7 +193,7 @@ test('роль оценок — по правилу дайджеста, роль
 });
 
 test('срабатывания с сегментом входят в Фин.эксперта НИБ по правилу оценок: СБ и КИБ, роль Фин.эксперт или пустая', () => {
-  const nib = { operations: { НИБ: { Платёж: { product: 'Платежи' }, Вход: { product: 'Вход' } } } };
+  const nib = { operations: { НИБ: { Платёж: { product: 'Платежи', scenario: 'Платёж' }, Вход: { product: 'Вход', scenario: 'Вход' } } } };
   const ratings = [rated(5, ['Платёж'], { channel: 'НИБ', role: null, segment: 'КИБ' }), rated(1, ['Вход'], { channel: 'НИБ', role: 'Фин.эксперт', segment: 'СБ' })];
   const firings = [
     firing('Платёж', 30, { channel: 'НИБ', role: null, segment: 'КИБ' }), firing('Вход', 10, { channel: 'НИБ', role: 'Фин.эксперт', segment: 'СБ' }),
@@ -167,7 +202,7 @@ test('срабатывания с сегментом входят в Фин.эк
 
   const result = weightedVoc({ ratings, reference: nib, firings, period: MAY, channel: 'НИБ', role: 'Фин.эксперт' });
 
-  assert.deepEqual(result.scenarios.map(({ scenario, weight }) => [scenario, weight]), [['Платежи', 30], ['Вход', 10]]);
+  assert.deepEqual(result.scenarios.map(({ scenario, weight }) => [scenario, weight]), [['Платёж', 30], ['Вход', 10]]);
   assert.equal(result.voc, (30 * 5 + 10 * 1) / 40);
 });
 
