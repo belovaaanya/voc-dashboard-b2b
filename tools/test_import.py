@@ -1166,5 +1166,53 @@ class DictionaryScenarioTest(unittest.TestCase):
         self.assertNotIn("scenario", self.operations(extract)["Платёж"])
 
 
+
+class ExportScenarioTest(unittest.TestCase):
+    """Сценарий ДКО из `dialogschemename` выгрузки главнее колонки справочника (calc-core §9)."""
+
+    def build(self, *ratings, dictionary=(vs.DICTIONARY_COLUMNS, ["Платёж", "КП", "Платежи"], ["Выписка", "КП", "Выписки"])):
+        workspace = tempfile.TemporaryDirectory(prefix="voc-export-scenario-")
+        self.addCleanup(workspace.cleanup)
+        source = Path(workspace.name) / "synthetic.xlsx"
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = "АБМ"
+        sheet.append([*HEADERS, "DialogSchemeName"])
+        for code, operation, scenario, mark in ratings:
+            values = list(VALUES)
+            values[1], values[5], values[6] = code, operation, mark
+            sheet.append([*values, scenario])
+        sheet = workbook.create_sheet("Справочник АБМ")
+        for row in dictionary:
+            sheet.append(row)
+        workbook.save(source)
+        workbook.close()
+        extract = vs.prepare_import(vs.load(source))
+        return converter.build_reference(extract, set())["operations"]["АБМ"]
+
+    def test_trigger_takes_most_frequent_scenario_of_its_ratings_including_unfilled(self):
+        operations = self.build(("VOC-1", "Платёж; Выписка", "Оплата", 5), ("VOC-2", "Платёж", "Оплата", 4),
+                                ("VOC-3", "Платёж", "Другое", 3), ("VOC-4", "Выписка", "Выписка", None), ("VOC-5", "Выписка", "Выписка", None))
+
+        self.assertEqual({trigger: entry["scenario"] for trigger, entry in operations.items()}, {"Платёж": "Оплата", "Выписка": "Выписка"},
+                         "оценка с двумя триггерами относит сценарий к обоим; незаполненные оценки тоже несут сценарий")
+
+    def test_export_scenario_wins_over_dictionary_column_and_trigger_without_ratings_gets_none(self):
+        operations = self.build(("VOC-1", "Платёж", "Оплата", 5), dictionary=(
+            [*vs.DICTIONARY_COLUMNS, "сценарий"], ["Платёж", "КП", "Платежи", "Из справочника"], ["Выписка", "КП", "Выписки", "Из справочника"]))
+
+        self.assertEqual((operations["Платёж"]["scenario"], operations["Выписка"]["scenario"]), ("Оплата", None))
+
+    def test_empty_column_keeps_dictionary_scenario(self):
+        operations = self.build(("VOC-1", "Платёж", None, 5), dictionary=(
+            [*vs.DICTIONARY_COLUMNS, "сценарий"], ["Платёж", "КП", "Платежи", "Из справочника"]))
+
+        self.assertEqual(operations["Платёж"]["scenario"], "Из справочника", "positive control: без значений в выгрузке — справочник")
+
+    def test_rows_of_one_rating_take_first_filled_scenario_without_conflict(self):
+        operations = self.build(("VOC-1", "Платёж", None, 5), ("VOC-1", "Платёж", "Оплата", 5))
+
+        self.assertEqual(operations["Платёж"]["scenario"], "Оплата")
+
 if __name__ == "__main__":
     unittest.main()

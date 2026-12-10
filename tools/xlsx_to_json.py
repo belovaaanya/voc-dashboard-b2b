@@ -21,6 +21,7 @@ import json
 import os
 import re
 import sys
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -208,6 +209,19 @@ def build_pins(extract: Extract) -> dict:
     }}
 
 
+def export_scenarios(ratings) -> dict[str, dict[str, str]]:
+    """Канал → триггер → сценарий ДКО по `dialogschemename` всех строк оценок; при расхождении — самый частый."""
+    counts: dict[str, dict[str, Counter]] = {}
+    for rating in ratings:
+        if rating.scenario:
+            for trigger in rating.operations:
+                counts.setdefault(rating.channel, {}).setdefault(trigger, Counter())[rating.scenario] += 1
+    return {
+        channel: {trigger: min(found, key=lambda name: (-found[name], name)) for trigger, found in triggers.items()}
+        for channel, triggers in counts.items()
+    }
+
+
 def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_history: dict | None = None) -> dict:
     operations = {
         channel: {
@@ -221,11 +235,12 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_histo
             "kp": UNMAPPED_LABEL,
             "product": UNMAPPED_LABEL,
         }
-    # Колонка сценария ДКО есть у канала — ключ у каждого триггера, без сценария — null (VOC 2.1, calc-core §9).
+    # Сценарий ДКО — из выгрузки, у канала без него — из колонки справочника; ключ у каждого триггера, без сценария — null
+    scenarios = {**extract.scenarios, **export_scenarios(extract.ratings)}
     for channel, mapping in operations.items():
-        if channel in extract.scenarios:
+        if channel in scenarios:
             for trigger, entry in mapping.items():
-                entry["scenario"] = extract.scenarios[channel].get(trigger)
+                entry["scenario"] = scenarios[channel].get(trigger)
 
     # Измерения приходят уже каноническими: приведение и падение на
     # неизвестном делает разбор листа (D-39).

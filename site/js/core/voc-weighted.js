@@ -1,10 +1,7 @@
 /**
  * VOC 2.1 роли: средневзвешенное VOC сценариев ДКО с весом — числом срабатываний их триггеров за дни периода в роли и
- * канале. Сценарий — колонка `сценарий` справочника (триггер → сценарий → продукт). Методика — `docs/calc-core.md` §9.
+ * канале. Сценарий триггера — `scenario` справочника сборки (триггер → сценарий → продукт). Методика — `docs/calc-core.md` §9.
  */
-
-import { dashboardRows, isCashbackTrigger } from './cashback.js';
-import { roleRule } from './digest.js';
 
 export const NO_SCENARIOS = 'нет сценариев ДКО в справочнике';
 
@@ -31,30 +28,20 @@ const productOf = ({ products }) => (products.size === 1 ? [...products][0] : nu
 /**
  * `slice` — фильтр оценок дополнительного разреза (регион, сегмент, ОС); веса он не сужает. `weightsOs` — веса только
  * из строк срабатываний с этой ОС (`ios` / `and`); по умолчанию веса общие для роли и канала.
- * `matchRole` — правило роли из дайджеста (`roleRule`): по нему отбираются оценки и срабатывания с сегментом;
- * срабатывания без сегмента сравниваются с ролью по имени.
+ * Роль оценок и срабатываний — только по разметке роли, без правила сегментов дайджеста (`D-65`).
  */
-export function weightedVoc({
-  ratings, reference, firings, period, channel, role,
-  slice = null, weightsOs = null, includeCashback = true, matchRole = roleRule(channel, role).match,
-}) {
+export function weightedVoc({ ratings, reference, firings, period, channel, role, slice = null, weightsOs = null }) {
   const mapping = reference?.operations?.[channel] ?? {};
   /* Без сценариев VOC 2.1 не подменяется продуктом: срабатывания и оценки уходят в покрытие, VOC — null с причиной */
   const hasScenarios = Object.values(mapping).some((entry) => entry?.scenario);
   const scenarios = new Map();
   const unmappedTriggers = new Map();
   let firingsWithoutOs = 0;
-  let excludedCashbackFirings = 0;
 
   for (const firing of firings) {
-    const inRole = firing.segment ? matchRole(firing) : firing.role === role;
-    if (firing.channel !== channel || !inRole || !inPeriod(firing.date, period)) continue;
+    if (firing.channel !== channel || firing.role !== role || !inPeriod(firing.date, period)) continue;
     if (weightsOs && firing.os !== weightsOs) {
       if (!firing.os) firingsWithoutOs += firing.count;
-      continue;
-    }
-    if (!includeCashback && isCashbackTrigger(firing.trigger, reference)) {
-      excludedCashbackFirings += firing.count;
       continue;
     }
     const entry = mapping[firing.trigger];
@@ -65,8 +52,8 @@ export function weightedVoc({
     } else unmappedTriggers.set(firing.trigger, (unmappedTriggers.get(firing.trigger) ?? 0) + firing.count);
   }
 
-  const eligible = dashboardRows(ratings, { includeCashback }, reference).filter((row) => row.channel === channel
-    && Number.isFinite(row.mark) && inPeriod(row.appeal_date, period) && matchRole(row) && (!slice || slice(row)));
+  const eligible = ratings.filter((row) => row.channel === channel && row.role === role
+    && Number.isFinite(row.mark) && inPeriod(row.appeal_date, period) && (!slice || slice(row)));
   let ratingsWithoutScenario = 0;
   for (const row of eligible) {
     const found = scenariosOf(row, mapping);
@@ -121,7 +108,6 @@ export function weightedVoc({
         .map(({ scenario, products }) => ({ scenario, products: [...products].sort(byName) })),
       ratingsWithoutScenario,
       firingsWithoutOs,
-      excludedCashbackFirings,
     },
   };
 }
