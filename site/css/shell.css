@@ -629,16 +629,37 @@ b {
   min-height: 0;
 }
 
-/* J-168, J-170: карточка-шапка страницы — заголовок страницы крупнее и жирнее заголовка блока */
-/* У карточки-шапки страницы (роли, дайджест) верхнего поля нет: воздух над ней задаёт --gap-page-head, как у карточек */
+/* Шапка со скрытым заголовком — справа от тела одной строкой: подпись слева, контролы справа («Главная» ролей) */
+.card--head-end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.card--head-end > .card__head {
+  grid-area: 1 / 2;
+}
+
+.card--head-end > .card__body {
+  grid-area: 1 / 1;
+}
+
+/* У карточки-шапки страницы верхнего поля нет: воздух над ней задаёт --gap-page-head; её заголовок скрыт (block.js) */
 .card--page-head {
   padding-block-start: 0;
 }
 
-.card--page-head .card__title {
-  color: var(--color-text-strong);
-  font: var(--type-page-title);
-  letter-spacing: var(--tracking-page-title);
+/* Маркер стоит перед заголовком — без видимого заголовка он ничего не помечает */
+.card--page-head > .card__head > .card__marker {
+  display: none;
+}
+
+/* Шапка без контролов и метки места не занимает, но остаётся в дереве доступности: в ней имя карточки; зазор карточки снят */
+.card--page-head > .card__head:not(:has(> .card__tools > *, > .card__status > *)) {
+  block-size: 0;
+  overflow: hidden;
+  margin-block-end: calc(-1 * var(--space-3));
 }
 
 .card__tools {

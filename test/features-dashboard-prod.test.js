@@ -28,6 +28,8 @@ test('адрес без page — «Главная»: страница ролей
   assert.equal(document.getElementById('side-nav').querySelector('[aria-current="page"]').dataset.page, 'roles');
 });
 
+const titleTag = () => document.getElementById('page-title').querySelector('.shell-head__title')?.parentElement.querySelector('.tag')?.textContent ?? null;
+
 test('прямая ссылка ?page=digest открывает дайджест только в режиме разработчика', async () => {
   go('?page=digest');
   await settle();
@@ -35,7 +37,8 @@ test('прямая ссылка ?page=digest открывает дайджест
   const summary = card('digest-summary');
   assert.equal(summary.querySelector('.card__body').textContent.trim().length > 0, DEVELOPER, 'дайджест нарисован только в режиме разработчика');
   assert.equal(card('digest-dko').querySelector('.card__body').textContent.length > 0, DEVELOPER, 'карточки дайджеста не считаются у продакта');
-  assert.equal(summary.querySelector('.card__status')?.querySelector('.tag')?.textContent ?? null, DEVELOPER ? 'В разработке' : null);
+  assert.equal(titleTag(), DEVELOPER ? 'В разработке' : null, 'статус страницы — у h1 шапки');
+  assert.equal(summary.querySelector('.card__status').querySelector('.tag'), null, 'у первой карточки метки нет: её заголовок скрыт');
 });
 
 test('прежняя главная и «Для аналитика» открываются только в режиме разработчика', async () => {
@@ -75,11 +78,12 @@ test('переход между страницами ролей через ме�
   assert.equal(new URLSearchParams(search()).get('channel'), 'НИБ', 'срез шапки переходит');
 });
 
-test('«Раскатки АБМ» — бета: страница открывается в обоих режимах, метка «Бета» у первой карточки', async () => {
+test('«Раскатки АБМ» — бета: страница открывается в обоих режимах, метка «Бета» у заголовка страницы', async () => {
   go('?page=features&channel=АБМ');
   await settle();
   assert.equal(pageParam(), 'features');
-  assert.equal(card('feature-rollouts').querySelector('.card__status').querySelector('.tag').textContent, 'Бета');
+  assert.equal(titleTag(), 'Бета');
+  assert.equal(card('feature-rollouts').querySelector('.card__status').querySelector('.tag'), null);
 });
 
 test('«Раскатки» — только в режиме разработчика, отложенная «Роли 2» — ни в каком', async () => {
