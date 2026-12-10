@@ -8,7 +8,10 @@ import { FakeElement } from './fake-dom.js';
 import { startDashboard } from './helpers/dashboard-harness.js';
 
 /* Фикстура мала для снижений VOC: события календаря — синтетические авария и раскатка канала */
+/* Вид главной («Для продакта») — в режиме разработчика */
 const { document, go, search, settle } = await startDashboard({
+  hostname: 'localhost',
+  search: '?page=voc',
   reference: (reference) => ({
     ...reference,
     incidents: [{ channel: 'АБМ', date: '2026-04-07', effect: 0.12, product: 'Платежи', description: 'Сбой отправки' }],
@@ -82,7 +85,7 @@ const keepsAll = (kept, ids, action) => {
   assert.deepEqual(lost, [], `${action}: блоки, чьи входы не менялись, пересоздали содержимое`);
 };
 
-const BASE = '?channel=АБМ&preset=month&from=2026-04-01&to=2026-04-12';
+const BASE = '?page=voc&channel=АБМ&preset=month&from=2026-04-01&to=2026-04-12';
 /* Выбор события пишет `focus` и `detailEvent`: от даты зависят только блоки группы аналитики (J-49) */
 const DATE_FREE = [...METRICS, 'summary', 'verbatim-cards'];
 
@@ -133,10 +136,10 @@ test('сегментная карточка: срез меняется, но б�
 });
 
 test('смена канала и возврат: без кадра скелета', async () => {
-  const there = await act(() => go('?channel=НИБ'));
+  const there = await act(() => go('?page=voc&channel=НИБ'));
   assert.deepEqual(there.loading, [], 'скелет загрузки на смену канала');
   assert.deepEqual(there.dimmed, [], 'данные карточек проявились заново');
-  const back = await act(() => go('?channel=АБМ'));
+  const back = await act(() => go('?page=voc&channel=АБМ'));
   assert.deepEqual(back.loading, [], 'скелет загрузки на возврат канала');
 });
 
@@ -164,8 +167,8 @@ test('выбор события при фильтре сегмента не тр
 test('ошибка до кадра отложенных блоков снимает inert с карточек', async () => {
   await act(() => go(BASE));
   await act(() => {
-    go('?channel=НИБ&preset=month&from=2026-03-01&to=2026-03-31');
-    go('?channel=НИБ&preset=custom&from=2026-04-12&to=2026-04-01');
+    go('?page=voc&channel=НИБ&preset=month&from=2026-03-01&to=2026-03-31');
+    go('?page=voc&channel=НИБ&preset=custom&from=2026-04-12&to=2026-04-01');
   });
   const inert = Object.keys(BLOCKS).filter((id) => cardsOf(id).some((card) => bodyOf(card).inert));
   assert.deepEqual(inert, []);

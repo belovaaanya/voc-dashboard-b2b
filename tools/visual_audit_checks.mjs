@@ -280,6 +280,9 @@ function lastWorkingDay(iso) {
   return date.toISOString().slice(0, 10);
 }
 
+/* Состояния главной — вид «Для продакта» (`page=voc`, режим разработчика): адрес без page открывает «Главную» ролей */
+const onMainView = (query) => (/[?&]page=/.test(query) ? query : `?page=voc${query ? `&${query.replace(/^\?/, '')}` : ''}`);
+
 /* Состояния аудита строятся от периода выгрузки, а не от календаря: снимки воспроизводимы */
 export function auditStates(period, channel) {
   const emptyFrom = shiftMonth(period.from, -3);
@@ -323,7 +326,7 @@ export function auditStates(period, channel) {
     { name: 'dynamics-weeks', query: custom(period.from, period.to), clicks: ['Недели'] },
     { name: 'dynamics-months', query: custom(period.from, period.to), clicks: ['Месяцы'] },
     { name: 'empty', query: custom(emptyFrom, lastDayOfMonth(emptyFrom)), expectContent: false },
-  ];
+  ].map((state) => ({ ...state, query: onMainView(state.query) }));
 }
 
 /* B-19: блоки, чьи входы действие не меняет, — по модификатору карточки */

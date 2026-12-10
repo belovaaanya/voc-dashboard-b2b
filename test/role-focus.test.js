@@ -90,13 +90,24 @@ test('на других страницах роли нет, фильтры де�
   assert.equal(isNarrowed({ filters: {}, roleFocus: 'Бухгалтер' }), true);
 });
 
-test('у продакта «Роли 2» открываются с ролью (бета), а страница «в разработке» — главная без следов роли', () => {
+test('у продакта страница роли открывается со своей ролью, а страница «в разработке» — «Главная» без следов роли', () => {
   setDeveloperAllowed(false);
-  const { state } = resolve({ page: 'roles2', channel: 'НИБ', roleFocus: 'Бухгалтер' });
-  assert.deepEqual([state.page, state.roleFocus], ['roles2', 'Бухгалтер']);
-  const hidden = resolve({ page: 'digest', channel: 'НИБ', roleFocus: 'Бухгалтер' }).state;
-  assert.equal(hidden.page, 'voc');
-  assert.ok(!('roleFocus' in hidden));
+  const { state } = resolve({ page: 'role-accountant', channel: 'НИБ', roleFocus: 'Предприниматель', filters: { role: ['Бухгалтер'], segment: ['КИБ'] } });
+  assert.deepEqual([state.page, state.roleFocus], ['role-accountant', 'Бухгалтер'], 'роль — страницы, а не из ссылки');
+  assert.deepEqual(state.filters, { segment: ['КИБ'] }, 'фильтр «Роли» снят, остальные — как были');
+  for (const page of ['roles2', 'digest']) {
+    const hidden = resolve({ page, channel: 'НИБ', roleFocus: 'Бухгалтер' }).state;
+    assert.equal(hidden.page, 'roles', page);
+    assert.ok(!('roleFocus' in hidden), page);
+  }
+});
+
+test('страница роли сужает оценки до роли, как «Роли 2»', () => {
+  setDeveloperAllowed(false);
+  const { state, eligible, allRoles } = resolve({ page: 'role-accountant', channel: 'НИБ' });
+  assert.equal(state.roleFocus, 'Бухгалтер');
+  assert.ok(allRoles.length > eligible.length, 'positive control: до сужения оценок больше');
+  assert.deepEqual(ids(eligible), ['a']);
 });
 
 test('роль живёт в URL', () => {

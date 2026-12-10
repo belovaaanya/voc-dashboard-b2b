@@ -10,7 +10,8 @@ import { emptyValue } from '../components/empty-value.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { statusPanel } from '../components/status-panel.js';
 import { appendAll, element } from '../ui/dom.js';
-import { roleAvatar, ruleCaption } from './digest.js';
+import { ruleCaption } from './digest.js';
+import { roleAvatar } from '../components/role-avatar.js';
 import { countGroupNode, forecastNode, leadNode, metaRowNode, pairNode, planToneValue, sufficiencyNode, valueNode } from './metric-card.js';
 
 /* Выбор перерисовывает плитки: фокус клавиатуры возвращается на выбранную */

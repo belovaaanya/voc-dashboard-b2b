@@ -181,8 +181,10 @@ export function createBlock({ id, title, modifier, compact = false, level = 2 })
   return {
     element: card,
     /* `hidden` — заголовок остаётся для screen reader, но не виден: когда его уже назвал заголовок группы над блоком */
-    setTitle(text, full, { hidden = false } = {}) {
-      heading.replaceChildren(...withStars(text), help);
+    /* `link` — ссылка, в которую встаёт текст заголовка (плитка роли ведёт на страницу роли) */
+    setTitle(text, full, { hidden = false, link = null } = {}) {
+      if (link) link.replaceChildren(...withStars(text));
+      heading.replaceChildren(...(link ? [link] : withStars(text)), help);
       withFullLabel(heading, full);
       heading.classList.toggle('visually-hidden', hidden);
     },

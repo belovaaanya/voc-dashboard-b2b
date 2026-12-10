@@ -630,6 +630,17 @@
   column-gap: var(--space-8);
 }
 
+/*
+  Свечение по плану (shell.css) — от нижнего левого угла, где крупный VOC. Портрет 72 px (встреча 9.12; было 56): круг 56
+  в углу со скруглением 24 оставлял у угла пустоту больше, чем поле сверху и слева до текста; 72 — высота названия с
+  правилом подсчёта в две-три строки
+*/
+.card--role {
+  --card-plan-shape: var(--plan-glow-shape-bottom-start);
+  --card-plan-rim-shape: var(--plan-glow-rim-shape-bottom-start);
+  --role-avatar-size: calc(var(--space-10) + var(--space-8));
+}
+
 .card--role > .card__body,
 .role-card {
   display: contents;
@@ -738,48 +749,29 @@
 }
 
 /*
+  Узкая запятая крупного VOC: знак ролью значения карточки (48 из 72 — кегль только ролью, C-01), строчный — его заливает
+  тот же градиент числа (background-clip: text); поля забирают лишнее место, хвост приподнят над базовой линией
+*/
+.role-card__comma {
+  margin-inline: -0.04em;
+  font: var(--type-value);
+  letter-spacing: var(--tracking-value);
+  vertical-align: 0.08em;
+}
+
+/*
   Дельта VOC — общая крупная дельта карточек (`delta--strong`, `--type-delta-strong`: в тёмной акцент, в светлой
   SemiBold), «?» рядом с ней — общий знак `pairNode({ hint })`, как у карточек сегментов: размер и место в обеих темах одни
 */
 
-/* Портрет роли — круг 56 px в шапке перед названием (слайд пользователя); без портрета — тихая заглушка с иконкой */
-.role-card__avatar {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: calc(var(--space-8) + var(--space-6));
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: var(--radius-pill);
-  background: var(--chart-selected-fill);
-  color: var(--color-text-tertiary);
-}
-
-/* Без подложки: иначе она просвечивает по кромке круга */
-.role-card__avatar--portrait {
-  background: none;
-}
-
-.role-card__portrait {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.role-card__avatar-icon {
-  width: var(--space-6);
-  height: var(--space-6);
-}
-
 /*
-  Три итога месяца под линией — вложенные карточки без своей поверхности, рамка волосяной линией. В узкой колонке
-  (1280–1440: ~310 px) — строками друг под другом: название слева, значение справа; от 460 px — тремя плитками в ряд
+  Три итога месяца под линией — один список без своих рамок, строки через волосяную линию (встреча 9.12; раньше —
+  вложенные карточки с обводкой). В узкой колонке (1280–1440: ~310 px) — строками друг под другом: название слева,
+  значение справа; от 460 px — тремя колонками в ряд через вертикальную линию
 */
 .role-card__highlights {
   display: grid;
-  gap: var(--space-2);
-  /* От оси дат до плиток — 16 px: 8 px зазора колонки и 8 px отступа */
+  /* От оси дат до списка — 16 px: 8 px зазора колонки и 8 px отступа */
   margin-block-start: var(--space-2);
 }
 
@@ -789,9 +781,16 @@
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  border: var(--hairline) solid var(--color-card-border);
-  border-radius: var(--radius-problem-card);
+  padding-block: var(--space-2);
+}
+
+/* Первая строка — без поля сверху: от оси дат до списка те же 16 px, что у колонок */
+.role-card__highlight:first-child {
+  padding-block-start: 0;
+}
+
+.role-card__highlight + .role-card__highlight {
+  border-block-start: var(--hairline) solid var(--color-card-border);
 }
 
 .role-card__highlight-title {
@@ -832,7 +831,20 @@
   .role-card__highlight {
     flex-flow: column nowrap;
     align-items: stretch;
-    padding: var(--space-3);
+    padding: 0 var(--space-3);
+  }
+
+  .role-card__highlight:first-child {
+    padding-inline-start: 0;
+  }
+
+  .role-card__highlight:last-child {
+    padding-inline-end: 0;
+  }
+
+  .role-card__highlight + .role-card__highlight {
+    border-block-start: 0;
+    border-inline-start: var(--hairline) solid var(--color-card-border);
   }
 
   .role-card__highlight-title,
@@ -946,4 +958,21 @@
   --sparkline-plan-fill-positive: var(--sparkline-corridor);
   --sparkline-plan-fill-positive-opacity: 1;
   --sparkline-label-room: var(--space-8);
+}
+
+/* Портрет и название плитки роли ведут на страницу роли: ссылка видна до наведения тихим подчёркиванием, наведение — ярче */
+.role-card__link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-card-border);
+  text-underline-offset: 0.2em;
+}
+
+.role-card__link:hover {
+  text-decoration-color: currentColor;
+}
+
+.role-card__portrait-link {
+  display: block;
+  border-radius: var(--radius-pill);
 }

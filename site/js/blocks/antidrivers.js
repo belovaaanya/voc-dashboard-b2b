@@ -37,7 +37,7 @@ import { bindShortWords, formatBucket, formatCount, formatDate, formatDelta, for
 import { focusChip } from '../components/focus-chip.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
 import { focusedContext } from '../state/focus.js';
-import { withFilter } from '../state/url-state.js';
+import { ROLE_FOCUS_PAGE, withFilter } from '../state/url-state.js';
 import { planFor } from '../core/plan.js';
 import { roundDelta, roundImpact, roundShare } from '../core/round.js';
 import { platformTabs } from '../components/platform-tabs.js';
@@ -885,7 +885,7 @@ export function renderAntidrivers(block, context) {
   /* Версии: ОС среза (фильтр шапки сужает выбор), из них — выбранная переключателем или обе */
   const isVersion = isVersionCut();
   /* «Роли 2»: ОС карты — фильтр страницы, поэтому своего переключателя у «Версий» там нет */
-  const platforms = context.state.roleFocus
+  const platforms = context.state.page === ROLE_FOCUS_PAGE
     ? platformTabs({ dimensions: context.dimensions, filters: context.state.filters, onChange: (values) => context.setFilter('os', values) })
     : null;
   const found = isVersion ? versionOsChoices(viewContext.slice) : [];

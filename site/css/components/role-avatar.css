@@ -1,0 +1,29 @@
+/* Портрет роли — круг; размер по умолчанию — 56 («Роли 2»), место задаёт хост через --role-avatar-size */
+.role-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--role-avatar-size, calc(var(--space-8) + var(--space-6)));
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--chart-selected-fill);
+  color: var(--color-text-tertiary);
+}
+
+/* Без подложки: иначе она просвечивает по кромке круга */
+.role-avatar--portrait {
+  background: none;
+}
+
+.role-avatar__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.role-avatar__icon {
+  width: 43%;
+  height: 43%;
+}

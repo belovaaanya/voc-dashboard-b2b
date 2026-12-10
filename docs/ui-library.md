@@ -62,7 +62,7 @@
 | выбранная дата, событие, антидрайвер, дни, фильтры среза над карточками метрик — с крестиком | `focusChip`, `detailEventChip`, `driverChip`; любой другой чип выбора — `selectionChip({ caption, value, label, title?, action?, onClear })`, подсказка по умолчанию — `label` (`J-46`) | `js/components/focus-chip.js`, `detail-event-chip.js`, `driver-chip.js` | `focus-chip.css` |
 | порции списка: «Показать ещё» / «Скрыть» | `pagingButtons` (фокус на новый узел; клавиатура прокручивает к нему, указатель — нет; `J-182`) | `js/components/paging.js` | `paging.css` |
 | спрятать и вернуть боковую колонку (календарь событий) | `sideToggle({ label, controls, isHidden, onToggle, host, panel, hostClass, around })`: с `host` и `panel` сама ставит `side-toggle-host--collapsed` (и `hostClass` блока) и прячет колонку, `around` оборачивает переключение; круг со стрелкой в правом верхнем углу контейнера в обоих видах, одна стрелка поворачивается (вправо — спрятать, влево — вернуть); свёрнутая колонка — полоса у правого края с подписью под кругом; линию раздела не пересекает; зона нажатия не меньше `--space-8`, `aria-expanded`; геометрию проверяют `toggle-*` в `visual_audit` | `js/components/side-toggle.js` | `side-toggle.css` |
-| скопировать ссылку или текст | `copyButton` (текстом, иконкой или иконкой с видимой подписью `caption` — пункт меню «Скопировать ссылку»; итог в live-region, `J-44`) | `js/components/copy-button.js` | `copy-button.css` |
+| скопировать ссылку или текст | `copyButton` (текстом, иконкой или иконкой с видимой подписью `caption` — пункт меню «Поделиться»; итог в live-region, `J-44`) | `js/components/copy-button.js` | `copy-button.css` |
 | кнопка-иконка действия карточки | слот `actions` шапки (`{ id, label, icon, onClick }`) | `js/shell/block.js` | `shell.css` `.card__action` |
 
 ### Индикаторы
@@ -75,6 +75,7 @@
 | изменение числа | `delta` (стрелка или треугольник, тон по смыслу роста; `arrowOnly` — только стрелка, число в подсказке и для screen reader), тон вклада по знаку — `signTone` | `js/components/delta.js` | `indicators.css` `.delta` |
 | значение и его дельта в одной строке | `valueDelta(значение, delta(), { wrap })` — `wrap`: не помещаясь, дельта уходит под число | `js/components/value-delta.js` | `indicators.css` `.value-delta` |
 | статус в шапке | `statusDot` | `js/components/status-dot.js` | `indicators.css` `.status-dot` |
+| портрет роли — круг перед названием роли: шапка карточки роли, заголовок страницы роли, пункт меню | `roleAvatar(role, className)` — фото роли, без фото — круг с иконкой; оформление (`alt=""`): роль названа рядом текстом. Размер — `--role-avatar-size` от хоста (по умолчанию 56) | `js/components/role-avatar.js` | `role-avatar.css` |
 | эмоция отзыва — знак при подписи | `emotionIcon(emotion)`: залитая цветная иконка `16` со своими формой и чертами у каждой эмоции, незнакомая — `null`; от screen reader скрыта, без подписи не ставится (`D-63`) | `js/components/emotion-icon.js` | `emotion-icon.css` |
 | категория, тип события | `tag` | `js/components/tag.js` | `indicators.css` `.tag` |
 | состояние плана | `badge` (pill с рамкой тона) | `js/components/badge.js` | `indicators.css` `.badge` |

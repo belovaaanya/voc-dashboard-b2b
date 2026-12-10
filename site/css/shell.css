@@ -187,6 +187,11 @@ body::before {
   height: var(--icon-size-nav);
 }
 
+/* Пункт страницы роли — портрет роли размером иконки */
+.side-nav__avatar {
+  --role-avatar-size: var(--icon-size-nav);
+}
+
 /* J-151: страница — та же колонка с зазором секций, что у .page: обёртка не склеивает строки карточек */
 .page-view {
   display: flex;
@@ -1045,6 +1050,79 @@ b {
   /* Заголовок страницы — ролью заголовка страницы (24), как у «VOC ролей» и дайджеста: 14 не читался заголовком */
   font: var(--type-page-title);
   letter-spacing: var(--tracking-page-title);
+}
+
+/* Страница роли: портрет роли перед заголовком — высотой строки заголовка */
+.shell-head__title--marked {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.shell-head__avatar {
+  --role-avatar-size: var(--space-8);
+}
+
+/* Переключатель страниц ролей у заголовка: текущая — кольцом и плашкой, как пункт меню (D-26), остальные приглушены */
+.role-switch {
+  display: inline-flex;
+  align-self: center;
+  gap: var(--space-1);
+}
+
+.role-switch__item {
+  display: grid;
+  padding: var(--space-1);
+  border: var(--hairline) solid transparent;
+  border-radius: var(--radius-pill);
+  opacity: var(--role-switch-muted-opacity);
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.role-switch__item:hover,
+.role-switch__item:focus-visible,
+.role-switch__item[aria-current='page'] {
+  opacity: 1;
+}
+
+.role-switch__item:hover {
+  background: var(--control-raised-hover);
+}
+
+.role-switch__item[aria-current='page'] {
+  border-color: var(--nav-selected-edge);
+  background: var(--nav-selected);
+}
+
+.role-switch__avatar {
+  --role-avatar-size: var(--space-6);
+}
+
+/* Страница роли пуста не из-за оценок (роль считается вне дашборда) — пояснение отдельной строкой под заголовком */
+.shell-head__role-notice {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.shell-head__role-notice .state__title,
+.shell-head__role-notice .state__detail {
+  margin: 0;
+}
+
+.shell-head__role-notice-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-strong);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
 }
 
 /* J-115: «С кэшбеком» — переключатель в строке фильтров; состояние — положением ручки и подписью, не только цветом (D-26) */
@@ -1968,4 +2046,73 @@ b {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/*
+  ── Свечение по плану (J-67, J-89) ──────────────────────────
+  Карточка `card--plan-glow` с `data-plan-glow` (setPlanGlow в metric-card.js) — сегменты и плитки ролей; у карточки
+  канала атрибут есть, модификатора нет — она не светится. Угол задаёт карточка через
+  --card-plan-shape / --card-plan-rim-shape; по умолчанию правый верхний — там, где кольцо статуса сегмента. Угол светится: ниже плана красным, выше
+  зелёным; сильное отклонение плотнее. В плане цвета нет — нейтральная текстура. Статус и
+  его силу называет кольцо (подсказка и доступное имя). Пока в карточке служебное состояние — загрузка, пусто,
+  ошибка, — свечения нет: оно описывает число, а не его отсутствие. Свечение — слои под
+  содержимым, а не фон карточки: наведение и выбор меняют фон и рамку, статус остаётся виден
+*/
+.card--plan-glow[data-plan-glow]:not(:has(.state)) {
+  --plan-tone: var(--color-positive);
+  --plan-glow: var(--plan-glow-soft);
+  --plan-glow-rim: var(--plan-glow-rim-soft);
+  --plan-shape: var(--card-plan-shape, var(--plan-glow-shape));
+  --plan-rim-shape: var(--card-plan-rim-shape, var(--plan-glow-rim-shape));
+  position: relative;
+  isolation: isolate;
+}
+
+.card--plan-glow[data-plan-glow='below']:not(:has(.state)),
+.card--plan-glow[data-plan-glow='below-strong']:not(:has(.state)) {
+  --plan-tone: var(--color-negative);
+}
+
+.card--plan-glow[data-plan-glow='below-strong']:not(:has(.state)),
+.card--plan-glow[data-plan-glow='above-strong']:not(:has(.state)) {
+  --plan-glow: var(--plan-glow-strong);
+  --plan-glow-rim: var(--plan-glow-rim-strong);
+}
+
+.card--plan-glow[data-plan-glow]:not(:has(.state))::before,
+.card--plan-glow[data-plan-glow]:not(:has(.state))::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.card--plan-glow[data-plan-glow]:not(:has(.state))::before {
+  inset: 0;
+  background: radial-gradient(var(--plan-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow), transparent), transparent);
+}
+
+/* Рамка тона гаснет от угла: кольцо-маска поверх обычной рамки карточки — той же толщины, что рамка (в светлой теме
+   редизайна 1 px): кольцо в полрамки красило только её внешнюю половину */
+.card--plan-glow[data-plan-glow]:not(:has(.state))::after {
+  inset: calc(-1 * var(--card-border-width, var(--hairline)));
+  padding: var(--card-border-width, var(--hairline));
+  /*
+    Кромка статуса по макету (тёмная 5362:3956, светлая 5366:8464) — гаснет от угла свечения, как обводка
+    «Главного вывода» от нижнего края. Дальше от угла видна обычная рамка карточки: с соседями она не сливается
+  */
+  background: radial-gradient(var(--plan-rim-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim), transparent), transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* В плане — без цвета: текстура вместо свечения, рамка карточки обычная */
+.card--plan-glow[data-plan-glow='in']:not(:has(.state))::before {
+  background: var(--plan-wash-neutral);
+}
+
+.card--plan-glow[data-plan-glow='in']:not(:has(.state))::after {
+  content: none;
 }

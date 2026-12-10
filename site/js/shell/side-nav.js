@@ -1,10 +1,8 @@
 /*
   J-115: боковое меню — разделы дашборда, данные выгрузки и методика. Сворачивается до иконок:
   подписи уходят в подсказку и доступное имя, данные выгрузки — в подсказку иконки. Свёрнутость —
-  удобство зрителя в localStorage. J-124: по умолчанию меню свёрнуто, запоминается только развёрнутое;
-  без хранилища — свёрнуто. Ранний скрипт в index.html ставит атрибут до первой отрисовки, чтобы страница не прыгала.
-
-  Пункт раздела один — «VOC клиентский»: других страниц пока нет, пустые пункты не показываются.
+  удобство зрителя в localStorage. По умолчанию меню раскрыто (встреча 9.12, отменяет J-124), запоминается только
+  свёрнутое; без хранилища — раскрыто. Ранний скрипт в index.html ставит атрибут до первой отрисовки, чтобы страница не прыгала.
 */
 
 import { bindShortWords, formatCount, formatDate, formatDateRange, formatDays } from '../core/format.js';
@@ -19,6 +17,11 @@ import { animateNav } from './nav-motion.js';
 import { BETA, DEV, pageShown, pageStatus } from '../core/features.js';
 import { isDeveloperAllowed, isDeveloperMode, isViewingAsProduct, setViewAsProduct } from '../state/developer-mode.js';
 import { tag } from '../components/tag.js';
+import { roleAvatar } from '../components/role-avatar.js';
+import { HOME_PAGE, ROLE_PAGES } from '../state/url-state.js';
+import { pageLink } from './page-link.js';
+
+export { pageHref } from './page-link.js';
 
 /* Метка статуса — у пункта меню и в шапке карточки: «Бета» видят все, «В разработке» — режим разработчика (core/features.js) */
 const STATUS_MARKS = {
@@ -36,20 +39,20 @@ export function statusTag(status) {
 
 export const NAV_KEY = 'voc.nav';
 const COLLAPSED = 'collapsed';
-const EXPANDED = 'expanded';
 /*
-  J-151: страницы — пункты меню; «VOC ролей» — роли канала, «VOC-дайджест» — месячный дайджест канала. Пункта
-  «Обратная связь» нет с недели 16–22.11: таблица прямой речи — внизу «Для аналитика». Страница живёт в URL (`page`). Главная — «Главная» с домиком (было «VOC ЦК»
-  со значком «1.0»). `hint` — чем пункт отличается от соседнего: подсказка в обоих состояниях меню
+  J-151: страницы — пункты меню, страница живёт в URL (`page`). Продакты видят «Главную» (роли канала, домик), четыре
+  страницы ролей с портретом вместо иконки и «Раскатки АБМ»; остальное — режим разработчика (core/features.js).
+  `hint` — чем пункт отличается от соседнего: подсказка в обоих состояниях меню
 */
 export const SECTIONS = [
-  { id: 'voc', label: 'Главная', icon: 'home' },
+  { id: 'roles', label: 'Главная', icon: 'home', hint: 'VOC ролей канала за месяц: антидрайверы ДКО, драйверы и динамика' },
+  ...Object.entries(ROLE_PAGES).map(([id, role]) => ({ id, label: role, role, hint: `Главная по оценкам роли «${role}»` })),
+  { id: 'features', label: 'Раскатки АБМ', icon: 'gantt', hint: 'Раскатки фич по версиям АБМ: когда фича дошла до 10 тыс., 100 тыс. и всех клиентов' },
+  { id: 'voc', label: 'Для продакта', icon: 'grid', hint: 'Прежняя главная по всем ролям канала' },
   /* Та же главная в режиме аналитика: продвинутые разрезы и колонки блоков (`context.analyst`) */
   { id: 'analyst', label: 'Для аналитика', icon: 'analyst', hint: 'Главная с продвинутыми режимами: урон, влияние, все типы событий и колонки' },
-  { id: 'roles', label: 'VOC ролей', icon: 'users' },
   { id: 'roles2', label: 'Роли 2', icon: 'users', hint: 'Выбранная роль: динамика, события, антидрайверы и проблемы' },
   { id: 'rollout', label: 'Раскатки', icon: 'rollout', hint: 'Сравнение клиентов раскатки и остальных по списку пинов' },
-  { id: 'features', label: 'Фичи АБМ', icon: 'gantt', hint: 'Раскатки фич по версиям АБМ: когда фича дошла до 10 тыс., 100 тыс. и всех клиентов' },
   { id: 'digest', label: 'VOC-дайджест', icon: 'digest' },
   { id: 'incidents', label: 'Подбор инцидентов', icon: 'sliders', hint: 'Пороги правил на всей выгрузке: сколько инцидентов даст каждое' },
 ];
@@ -67,8 +70,8 @@ export function setNavCollapsed(collapsed) {
     else delete html.dataset.nav;
   }
   try {
-    if (collapsed) globalThis.localStorage?.removeItem(NAV_KEY);
-    else globalThis.localStorage?.setItem(NAV_KEY, EXPANDED);
+    if (collapsed) globalThis.localStorage?.setItem(NAV_KEY, COLLAPSED);
+    else globalThis.localStorage?.removeItem(NAV_KEY);
   } catch {
     /* Хранилище недоступно — состояние живёт до перезагрузки */
   }
@@ -163,14 +166,14 @@ function dataPanel({ manifest, source, dataError, rowsInSlice, page, lastRatings
   return panel;
 }
 
-/* J-43: «Как считается» — методика в popover; с J-115 вход в неё — пункт внизу меню */
+/* J-43: методика в popover; с J-115 вход в неё — пункт внизу меню, подпись короткая «Справка», заголовок popover полный */
 function methodControl() {
   const item = element('div', 'side-nav__method');
   const trigger = element('button', 'side-nav__link');
   trigger.type = 'button';
   trigger.dataset.action = 'methodology';
-  trigger.dataset.navTitle = 'Как считаются данные';
-  trigger.append(icon('book', 'side-nav__icon'), navLabel('Как считаются данные'));
+  trigger.dataset.navTitle = 'Справка';
+  trigger.append(icon('book', 'side-nav__icon'), navLabel('Справка'));
   const panel = popoverPanel({ id: 'method-popover', title: 'Как считаются данные', className: 'method-popover' });
   const list = element('dl', 'method-popover__list');
   for (const [term, text] of methodologyItems()) {
@@ -184,10 +187,10 @@ function methodControl() {
 
 /* J-44: ссылка на срез — текущий адрес со срезом; пункт меню на каждой странице, подпись — начало доступного имени */
 export function copyLinkControl(copy) {
-  const label = 'Скопировать ссылку на срез';
+  const label = 'Поделиться: скопировать ссылку на срез';
   const item = copyButton({
     label,
-    caption: 'Скопировать ссылку',
+    caption: 'Поделиться',
     captionClass: 'side-nav__label',
     iconName: 'link',
     iconClass: 'side-nav__icon',
@@ -203,14 +206,14 @@ export function copyLinkControl(copy) {
 }
 
 /*
-  J-?: только где режим разработчика разрешён — переключатель «Смотреть как продакт» ↔ «Режим разработчика» (с меткой «Вид продакта»).
+  J-?: только где режим разработчика разрешён — переключатель «Вид продакта» ↔ «Вид разработчика» (с меткой «Вид продакта»).
   Вид продакта — ровно то, что видят продакты; выбор помнится в этом окне. `onChange` перерисовывает дашборд,
   без него (меню пустого приложения) страница перезагружается
 */
 export function viewModeControl(onChange) {
   const asProduct = isViewingAsProduct();
   /* Подпись короткая — в строку меню; что сейчас на экране, говорит метка второй строкой */
-  const label = asProduct ? 'Режим разработчика' : 'Смотреть как продакт';
+  const label = asProduct ? 'Вид разработчика' : 'Вид продакта';
   const button = element('button', asProduct ? 'side-nav__link side-nav__view side-nav__view--product' : 'side-nav__link side-nav__view');
   button.type = 'button';
   button.dataset.action = 'view-mode';
@@ -229,15 +232,6 @@ export function viewModeControl(onChange) {
   return button;
 }
 
-/* Ссылка на страницу несёт текущий срез: в новой вкладке открывается тот же канал, период и фильтры */
-export function pageHref(search, page) {
-  const params = new URLSearchParams(search);
-  if (page === SECTIONS[0].id) params.delete('page');
-  else params.set('page', page);
-  const query = params.toString();
-  return query ? `?${query}` : '?';
-}
-
 export function renderSideNav(host, context) {
   if (!host) return;
   const focusedAction = host.contains(document.activeElement) ? document.activeElement.dataset?.action : null;
@@ -247,30 +241,20 @@ export function renderSideNav(host, context) {
   brand.append(logo);
 
   const list = element('ul', 'side-nav__list');
-  const page = context?.page ?? SECTIONS[0].id;
+  const page = context?.page ?? HOME_PAGE;
   const developer = isDeveloperMode();
   /* J-?: страница «в разработке» вне режима разработчика — без пункта меню */
   for (const section of SECTIONS.filter(({ id }) => pageShown(id, developer))) {
     const status = pageStatus(section.id);
     const mark = STATUS_MARKS[status];
     const item = element('li');
-    const link = element('a', 'side-nav__link');
-    /* Настоящая ссылка: открывается в новой вкладке; обычный клик переключает страницу без перезагрузки */
-    link.href = pageHref(globalThis.location?.search ?? '', section.id);
+    const link = pageLink(section.id, 'side-nav__link', { onNavigate: context?.onNavigate, current: page });
     link.dataset.navTitle = section.label;
     if (section.hint || mark) link.dataset.navHint = status === BETA && section.hint ? `${section.hint}. ${mark.hint}` : mark?.hint ?? section.hint;
     if (mark) link.classList.add('side-nav__link--dev');
     if (status === BETA) link.classList.add('side-nav__link--beta');
-    link.dataset.page = section.id;
     link.dataset.action = `page-${section.id}`;
-    if (section.id === page) link.setAttribute('aria-current', 'page');
-    link.addEventListener('click', (event) => {
-      /* Без обработчика (меню до загрузки данных) ссылка переходит сама */
-      if (!context?.onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1) return;
-      event.preventDefault();
-      if (section.id !== page) context.onNavigate(section.id);
-    });
-    link.append(icon(section.icon, 'side-nav__icon'), navLabel(section.label));
+    link.append(section.role ? roleAvatar(section.role, 'side-nav__icon side-nav__avatar') : icon(section.icon, 'side-nav__icon'), navLabel(section.label));
     if (mark) {
       const line = element('span', 'side-nav__dev');
       line.append(statusTag(status));

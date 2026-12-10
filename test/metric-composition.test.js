@@ -429,7 +429,7 @@ test('бейдж плана — приём плиток тепловой кар�
   assert.match(light, /--badge-heat-center:\s*80%;[\s\S]*--badge-heat-mid:\s*44%;[\s\S]*--badge-heat-edge:\s*9%;[\s\S]*--badge-heat-rx:\s*73%;[\s\S]*--badge-heat-ry:\s*152%;/, 'светлая — плашка по макету: 80 → 9 %, эллипс 73 × 152 %');
   assert.match(tokens.slice(0, tokens.indexOf(":root[data-theme='light']")), /--badge-heat-rx:\s*62%;\s*--badge-heat-ry:\s*104%;[\s\S]*?--badge-heat-at:\s*50% 64%;/, 'тёмная — форма свечения по макету 5362:3962');
   assert.match(css, /radial-gradient\(ellipse var\(--badge-heat-rx\) var\(--badge-heat-ry\) at var\(--badge-heat-at\)/);
-  const metrics = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  const metrics = (await import('node:fs')).readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
   assert.match(metrics, /data-plan-glow\]:not\(:has\(\.state\)\)::after \{[^}]*background: radial-gradient\(var\(--plan-rim-shape\), color-mix\(in srgb, var\(--plan-tone\) var\(--plan-glow-rim\), transparent\), transparent\);/, 'кромка статуса гаснет от угла (макет 5362:3956)');
   assert.match(light, /--plan-glow-rim-shape:\s*ellipse 66% 87% at 100% 0;/, 'светлая — форма кромки по макету 5366:8464');
 });

@@ -11,7 +11,7 @@ import { normalizeDetailEvent } from './detail-event.js';
 import { normalizeDriver } from './driver-pick.js';
 import { isDeveloperMode } from './developer-mode.js';
 import { currentRollout } from './rollouts.js';
-import { DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, PAGES, ROLE_FOCUS_PAGE, focusInPeriod, withFilter } from './url-state.js';
+import { HOME_PAGE, LOCAL_PERIOD_BLOCKS, PAGES, ROLE_FOCUS_PAGE, ROLE_PAGES, focusInPeriod, withFilter } from './url-state.js';
 
 /* J-40: общий период группы аналитики — выбранный день живёт в нём, период прямой речи день не продлевает */
 export const SHARED_PERIOD = 'dynamics';
@@ -45,11 +45,13 @@ function resolvedDetailEvent(requested, channel, focus) {
 
 /*
   «Роли 2»: в шапке только канал, период, ОС и «С кэшбеком», поэтому остальные фильтры среза сняты — невидимый фильтр
-  сужал бы роль молча. На других страницах выбранной роли нет
+  сужал бы роль молча. Страница роли — роль задана ею; фильтр «Роли» там снят: роль уже выбрана, а Фин.эксперта он
+  считает иначе. На других страницах выбранной роли нет
 */
 function ofPage(requested) {
-  const page = PAGES.includes(requested.page) && pageShown(requested.page, isDeveloperMode()) ? requested.page : DEFAULT_PAGE;
+  const page = PAGES.includes(requested.page) && pageShown(requested.page, isDeveloperMode()) ? requested.page : HOME_PAGE;
   if (page === ROLE_FOCUS_PAGE) return { ...requested, page, filters: withFilter({}, 'os', requested.filters?.os) };
+  if (Object.hasOwn(ROLE_PAGES, page)) return { ...requested, page, roleFocus: ROLE_PAGES[page], filters: withFilter(requested.filters ?? {}, 'role', []) };
   const { roleFocus: _roleFocus, ...rest } = requested;
   return { ...rest, page };
 }
@@ -62,7 +64,7 @@ function tabFilters(filters, dimensions) {
 
 /* Бросает на вывернутом общем периоде намеренно: каркас показывает состояние ошибки (D-41) */
 export function resolveState(asked, { rows, reference, channels, fallbackPeriod, manifestPeriod }) {
-  /* J-151: страница — из URL; без неё, с неизвестной и «в разработке» вне режима разработчика — главная */
+  /* J-151: страница — из URL; без неё, с неизвестной и «в разработке» вне режима разработчика — «Главная» (`HOME_PAGE`) */
   const requested = ofPage(asked);
   const period = periodFromState(requested, fallbackPeriod, manifestPeriod);
   const localPeriods = resolveLocalPeriods(requested, manifestPeriod);
@@ -70,7 +72,7 @@ export function resolveState(asked, { rows, reference, channels, fallbackPeriod,
   const channel = requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null;
   const allRoles = dashboardRows(rows, requested, reference);
   const dimensions = channelDimensions(allRoles, channel, reference);
-  const roleFocus = requested.page === ROLE_FOCUS_PAGE ? focusedRole(requested.roleFocus, channel) : null;
+  const roleFocus = requested.page === ROLE_FOCUS_PAGE ? focusedRole(requested.roleFocus, channel) : requested.roleFocus ?? null;
   const eligible = roleFocus ? rowsOfRole(allRoles, channel, roleFocus) : allRoles;
   /* J-21/J-26: ФО и дирекция скрыты в панели, прежние global filters снимаются. Продукт убран из шапки (дублирует
      триггеры): старая ссылка с `product` открывается без ошибки и не сужает срез молча — параметр снимается */
@@ -78,7 +80,7 @@ export function resolveState(asked, { rows, reference, channels, fallbackPeriod,
   const filters = servableFilters(requestedFilters, dimensions);
   const state = {
     ...requested,
-    filters: roleFocus ? tabFilters(filters, dimensions) : filters,
+    filters: requested.page === ROLE_FOCUS_PAGE ? tabFilters(filters, dimensions) : filters,
     channel,
     ...(roleFocus ? { roleFocus } : {}),
     preset: period.preset,

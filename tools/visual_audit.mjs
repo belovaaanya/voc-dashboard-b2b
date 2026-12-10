@@ -691,7 +691,7 @@ async function captureFrames(browser, dir) {
 async function auditInteractions(browser, origin, width, { out, frames }) {
   await browser.send('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-  await browser.send('Page.navigate', { url: `${origin}/` });
+  await browser.send('Page.navigate', { url: `${origin}/?page=voc` });
   await sleep(300);
   await browser.evaluate(READY);
   await sleep(500);
@@ -702,7 +702,7 @@ async function auditInteractions(browser, origin, width, { out, frames }) {
   /* До действий B-19: с исходным табом «Топ проблем» следующий таб укорачивает страницу */
   const shrink = await browser.evaluate(NAV_SHRINK_RECORDER);
   found.push(...(shrink ? navShiftFindings(shrink) : [{ check: 'missing', block: 'Боковое меню', detail: 'нет меню или таба «Топ проблем»' }]));
-  await browser.send('Page.navigate', { url: `${origin}/` });
+  await browser.send('Page.navigate', { url: `${origin}/?page=voc` });
   await sleep(300);
   await browser.evaluate(READY);
   await sleep(500);

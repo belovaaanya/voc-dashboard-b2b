@@ -3,13 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startDashboard } from './helpers/dashboard-harness.js';
 
-/* На локальном хосте каркас опрашивает приложение (обновление, данные) долгими таймерами: они не держат процесс теста */
-const plainTimeout = globalThis.setTimeout;
-globalThis.setTimeout = (callback, ms, ...args) => {
-  const timer = plainTimeout(callback, ms, ...args);
-  if (ms > 1000) timer.unref?.();
-  return timer;
-};
 /* В фикстуре нет ролей и ОС. У Альфа-Босса оценок нет */
 const ROLES = ['Предприниматель', 'Предприниматель', 'Бухгалтер'];
 const ratings = (rows) => rows.map((row, index) => ({
@@ -49,7 +42,7 @@ test('«Роли 2»: плитки ролей, выбранная одна, бл
 });
 
 test('ОС АБМ: табы у графика главной и на «Роли 2» — один фильтр страницы; у НИБ их нет', async () => {
-  go('?channel=АБМ');
+  go('?page=voc&channel=АБМ');
   await settle();
   const all = countOf();
   assert.ok(osTabs(card('dynamics')));
@@ -80,7 +73,7 @@ test('меню: заход на «Роли 2» и уход возвращают 
     document.getElementById('side-nav').querySelectorAll('.side-nav__link').find((node) => node.dataset.page === page).click();
     await settle();
   };
-  go('?channel=АБМ&segment=ММБ&cashback=0');
+  go('?page=voc&channel=АБМ&segment=ММБ&cashback=0');
   await settle();
   await open('roles2');
   assert.deepEqual([param('segment'), param('cashback')], [null, '0']);
@@ -104,7 +97,7 @@ test('«Версии» на «Роли 2»: выбранная на главно
   const tab = (group, label) => card('antidrivers').querySelectorAll('[role="tablist"]').find((node) => node.getAttribute('aria-label') === group)
     ?.querySelectorAll('[role="tab"]').find((node) => node.dataset.label === label);
   const versions = () => card('antidrivers').querySelectorAll('.heatmap__os').map((node) => node.textContent);
-  go('?channel=АБМ');
+  go('?page=voc&channel=АБМ');
   await settle();
   tab('Разрез антидрайверов', 'Версии').click();
   tab('ОС версий', 'iOS').click();

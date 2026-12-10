@@ -447,8 +447,14 @@ export function renderHeader(host, context) {
   const meta = element('div', 'shell-head__meta');
   if (pageTitle) {
     const title = element('h1', pageTitle.visible ? 'shell-head__title' : 'visually-hidden', pageTitle.text);
+    if (pageTitle.visible && pageTitle.marker) {
+      title.classList.add('shell-head__title--marked');
+      title.prepend(pageTitle.marker);
+    }
     meta.append(title);
     if (pageTitle.visible && pageTitle.statusNode) meta.append(pageTitle.statusNode);
+    /* Рядом с заголовком — его переключатель (страницы ролей); под строкой — пояснение, почему страница пуста */
+    if (pageTitle.visible && pageTitle.aside) meta.append(pageTitle.aside);
   }
   /* J-65: база дельт всех карточек метрик — одной строкой под фильтрами, а не под каждой дельтой (было J-37); J-?: обе даты — «к …» читали как «на …» */
   if (!slim && !month) {
@@ -460,6 +466,7 @@ export function renderHeader(host, context) {
     ? sliceLine(head, dimensions, state, label, reference, onFilterChange, HEADER_DIMENSIONS)
     : null;
   if (slice) meta.append(slice);
+  if (pageTitle?.visible && pageTitle.notice) meta.append(pageTitle.notice);
   /*
     J-?: видимая строка заголовка уходит вверх вместе со страницей — её рисует слот `metaHost` после закреплённой шапки;
     закреплены только фильтры. Строка только со скрытым h1 (роли, дайджест) остаётся в шапке и места не занимает
@@ -469,13 +476,15 @@ export function renderHeader(host, context) {
     if (!visibleMeta) meta.classList.add('shell-head__meta--hidden');
     if (!(visibleMeta && metaHost)) headAfter.push(meta);
   }
+  /* Перерисовка шапки не выбрасывает фокус клавиатуры в начало страницы: он остаётся на фильтре, который менялся */
+  const focused = host.contains(document.activeElement) || metaHost?.contains(document.activeElement) ? document.activeElement : null;
+  const focusedRole = focused?.closest?.('.role-switch') ? focused.dataset.action : null;
+  const focusedNotice = Boolean(focused?.closest?.('.shell-head__role-notice'));
   if (metaHost) {
     metaHost.replaceChildren(...(visibleMeta ? [meta] : []));
     metaHost.hidden = !visibleMeta;
   }
 
-  /* Перерисовка шапки не выбрасывает фокус клавиатуры в начало страницы: он остаётся на фильтре, который менялся */
-  const focused = host.contains(document.activeElement) ? document.activeElement : null;
   const focusedDimension = focused?.dataset.dimension ?? focused?.dataset.clears;
   const focusedReset = focused?.dataset.action === 'filters-reset';
   const focusedCashback = focused?.dataset.action === 'cashback';
@@ -485,6 +494,9 @@ export function renderHeader(host, context) {
   /* После сброса кнопки нет: фокус — на первый фильтр, а не в начало страницы */
   if (focusedReset) head.querySelector('.filters:not(.filters--period) .filters__control')?.focus();
   else if (focusedCashback) head.querySelector('[data-action="cashback"]')?.focus();
+  /* Переход переключателем ролей — фокус на ссылке новой роли; «Показать НИБ» с пояснением исчезает — фокус на выбранный канал */
+  else if (focusedRole) (metaHost ?? head).querySelector(`[data-action="${focusedRole}"]`)?.focus();
+  else if (focusedNotice) head.querySelector('.segmented [aria-checked="true"], .segmented [aria-selected="true"], .segmented .is-active')?.focus();
   else if (focusedDimension) {
     [...head.querySelectorAll('.filters__control')].find((control) => control.dataset.dimension === focusedDimension)?.focus();
   }

@@ -111,7 +111,7 @@ async function measure(browser, origin, theme, args) {
   const runs = [];
   for (let run = 0; run < args.runs; run += 1) {
     await browser.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    await browser.send('Page.navigate', { url: `${origin}/` });
+    await browser.send('Page.navigate', { url: `${origin}/?page=voc` });
     await browser.evaluate(READY);
     await sleep(1500);
     await browser.send('Emulation.setCPUThrottlingRate', { rate: args.cpu });

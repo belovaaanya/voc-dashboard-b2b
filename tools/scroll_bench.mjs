@@ -10,7 +10,7 @@ const CATEGORIES = [
   'devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.frame',
   'blink', 'cc', 'viz', 'gpu', 'benchmark',
 ];
-const PAGES = { voc: '', digest: '?page=digest', roles: '?page=roles' };
+const PAGES = { voc: '?page=voc', digest: '?page=digest', roles: '?page=roles' };
 const THEMES = ['dark', 'light'];
 /* Во столько раз дольше медианного интервала — пропущенный кадр для глаза */
 const LONG_FRAME_FACTOR = 1.5;

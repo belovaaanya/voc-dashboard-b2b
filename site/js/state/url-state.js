@@ -28,9 +28,23 @@ const PARAM_FOCUS = 'focus';
 */
 export const LOCAL_PERIOD_BLOCKS = ['dynamics', 'problems'];
 
-/* J-151: страницы дашборда — пункты меню; «Главная» в URL не пишется */
-export const PAGES = ['voc', 'analyst', 'roles', 'roles2', 'rollout', 'features', 'digest', 'incidents'];
+/*
+  Страницы ролей — вид главной по оценкам одной роли, роль задана страницей (docs/blocks-role-focus.md#страницы-ролей).
+  Порядок — порядок пунктов меню
+*/
+export const ROLE_PAGES = {
+  'role-owner': 'Предприниматель',
+  'role-accountant': 'Бухгалтер',
+  'role-finexpert': 'Фин.эксперт',
+  'role-boss': 'Альфа-Босс',
+};
+/* J-151: страницы дашборда — пункты меню */
+export const PAGES = ['roles', ...Object.keys(ROLE_PAGES), 'voc', 'analyst', 'roles2', 'rollout', 'features', 'digest', 'incidents'];
+/* Вид главной: блоки метрик, динамики и проблем; на нём стоят «Для аналитика», «Роли 2» и страницы ролей */
 export const DEFAULT_PAGE = 'voc';
+/* «Главная» продактов — страница ролей канала; адрес без `page` открывает её */
+export const HOME_PAGE = 'roles';
+export const rolePageOf = (role) => Object.keys(ROLE_PAGES).find((page) => ROLE_PAGES[page] === role) ?? null;
 /*
   «Для аналитика» — та же главная с теми же фильтрами и срезом, но блоки показывают продвинутые режимы и колонки.
   Режим живёт в URL (`page=analyst`): ссылка на срез и ссылка пункта меню его сохраняют. Блок проверяет
@@ -39,8 +53,8 @@ export const DEFAULT_PAGE = 'voc';
 export const ANALYST_PAGE = 'analyst';
 /* «Роли 2» — вид главной по оценкам одной роли: плитки ролей вместо карточек метрик (docs/blocks-role-focus.md) */
 export const ROLE_FOCUS_PAGE = 'roles2';
-/** Какой вид страницы показывать: у «Для аналитика» и «Роли 2» он общий с главной. */
-export const viewOf = (page) => (page === ANALYST_PAGE || page === ROLE_FOCUS_PAGE ? DEFAULT_PAGE : page);
+/** Какой вид страницы показывать: у «Для аналитика», «Роли 2» и страниц ролей он общий с главной. */
+export const viewOf = (page) => (page === ANALYST_PAGE || page === ROLE_FOCUS_PAGE || Object.hasOwn(ROLE_PAGES, page) ? DEFAULT_PAGE : page);
 /*
   Отдельной страницы «Обратная связь» нет с недели 16–22.11: таблица прямой речи — внизу «Для аналитика».
   Старая ссылка `page=feedback` (или `page=verbatim`) и ссылка с прежним периодом таблицы `verbatim-*` открывают
@@ -103,7 +117,7 @@ export function readState(search = window.location.search) {
     ...(isStep(params.get('step')) ? { step: params.get('step') } : {}),
     ...(isStep(params.get('problems-step')) ? { problemsStep: params.get('problems-step') } : {}),
     /* J-151: страница и месяц дайджеста; тема «Детализации» ушла вместе с карточкой */
-    page: PAGES.includes(params.get('page')) ? params.get('page') : opensTable(search) ? ANALYST_PAGE : DEFAULT_PAGE,
+    page: PAGES.includes(params.get('page')) ? params.get('page') : opensTable(search) ? ANALYST_PAGE : HOME_PAGE,
     ...(MONTH.test(params.get('month') ?? '') ? { month: params.get('month') } : {}),
     ...(params.get('role-focus') ? { roleFocus: params.get('role-focus') } : {}),
     ...(rules ? { rules } : {}),
@@ -115,10 +129,11 @@ export function readState(search = window.location.search) {
 
 export function toSearch(state) {
   const params = new URLSearchParams();
-  if (state.page && state.page !== DEFAULT_PAGE && PAGES.includes(state.page)) params.set('page', state.page);
+  if (state.page && state.page !== HOME_PAGE && PAGES.includes(state.page)) params.set('page', state.page);
   if (state.channel) params.set(PARAM_CHANNEL, state.channel);
   if (state.month && MONTH.test(state.month)) params.set('month', state.month);
-  if (state.roleFocus) params.set('role-focus', state.roleFocus);
+  /* У страницы роли роль задана самой страницей */
+  if (state.roleFocus && state.page === ROLE_FOCUS_PAGE) params.set('role-focus', state.roleFocus);
   const rules = rulesToText(state.rules);
   if (rules) params.set('rules', rules);
   if (ROLLOUT_ID.test(state.rollout ?? '')) params.set('rollout', state.rollout);

@@ -24,13 +24,13 @@ test('RS-1 модуль без DOM и истории браузера: его м
   assert.equal(typeof globalThis.window, 'undefined', 'positive control: тест идёт без window');
 });
 
-test('RS-2 канал из URL, неизвестный — первый из данных; страница — из списка, иначе главная', () => {
+test('RS-2 канал из URL, неизвестный — первый из данных; страница — из списка, иначе «Главная» (роли канала)', () => {
   assert.equal(resolve({ channel: 'НИБ' }).state.channel, 'НИБ');
   assert.equal(resolve({ channel: 'XXX' }).state.channel, 'АБМ');
   assert.equal(resolve({}).state.channel, 'АБМ');
   assert.equal(resolveState({}, { rows: [], reference, channels: [], fallbackPeriod, manifestPeriod }).state.channel, null);
-  assert.equal(resolve({ page: 'roles' }).state.page, 'roles');
-  assert.equal(resolve({ page: 'nope' }).state.page, 'voc');
+  assert.equal(resolve({ page: 'role-boss' }).state.page, 'role-boss');
+  assert.equal(resolve({ page: 'nope' }).state.page, 'roles');
 });
 
 test('RS-3 фильтры: скрытые ФО и дирекция снимаются, значения чужого канала — тоже (J-26)', () => {
