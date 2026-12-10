@@ -121,9 +121,8 @@ DEVICE_OS = ["and", "ios"]
 
 DICTIONARY_SHEET_PREFIX = "Справочник "
 DICTIONARY_COLUMNS = ["триггер", "КП", "продукт"]
-# Необязательный сценарий ДКО (триггер → сценарий → продукт): ключ групп VOC 2.1, по имени колонки.
-DICTIONARY_SCENARIO_COLUMN = "сценарий"
-SHARED_DICTIONARY_SCENARIO_COLUMN = "scenario"
+# Необязательный сценарий ДКО (триггер → сценарий → продукт): ключ групп VOC 2.1, по имени колонки в любом формате.
+DICTIONARY_SCENARIO_COLUMNS = ("сценарий", "scenario")
 # Общий справочник каналов: канал — колонкой, КП в нём нет.
 DICTIONARY_SHEET = "Справочник"
 DICTIONARY_CHANNEL_COLUMNS = ("channelname", "channel")
@@ -1178,10 +1177,10 @@ def _read_dictionary(sheet, scenario_at: int | None) -> tuple[dict[str, tuple[st
     return mapping, scenarios
 
 
-def _scenario_position(name: str, header: list[str | None], column: str) -> int | None:
-    found = [index for index, written in enumerate(header) if written and written.strip().casefold() == column]
+def _scenario_position(name: str, header: list[str | None]) -> int | None:
+    found = [index for index, written in enumerate(header) if written and written.strip().casefold() in DICTIONARY_SCENARIO_COLUMNS]
     if len(found) > 1:
-        raise SchemaError(f"лист «{name}»: повтор колонки {column!r}")
+        raise SchemaError(f"лист «{name}»: повтор колонки сценария")
     return found[0] if found else None
 
 
@@ -1201,14 +1200,14 @@ def _read_dictionary_sheet(sheet, header, dictionaries, shared, scenarios, share
         if not channel:
             raise SchemaError(f"лист «{name}»: нужны колонки channelname или channel, product, operation")
         _require_header(name, header, DICTIONARY_COLUMNS)
-        scenario_at = _scenario_position(name, header, DICTIONARY_SCENARIO_COLUMN)
+        scenario_at = _scenario_position(name, header)
         dictionaries[channel], found = _read_dictionary(sheet, scenario_at)
         if scenario_at is None:
             scenarios.pop(channel, None)
         else:
             scenarios[channel] = found
         return
-    scenario_at = _scenario_position(name, header, SHARED_DICTIONARY_SCENARIO_COLUMN)
+    scenario_at = _scenario_position(name, header)
     target = shared if "channel" in positions else dictionaries
     target_scenarios = shared_scenarios if "channel" in positions else scenarios
     if "channel" not in positions:
@@ -1225,6 +1224,9 @@ def _read_dictionary_sheet(sheet, header, dictionaries, shared, scenarios, share
         target.setdefault(owner, {})[operation] = ("", as_text(cells[positions["product"]]) or "")
         if scenario_at is not None:
             target_scenarios.setdefault(owner, {})[operation] = as_text(cells[scenario_at])
+        else:
+            # Лист без колонки сценария перезаписал продукт триггера: сценарий прежнего листа к нему больше не относится
+            target_scenarios.get(owner, {}).pop(operation, None)
 
 
 def _read_plan(sheet):
