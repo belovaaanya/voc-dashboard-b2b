@@ -108,7 +108,7 @@ test('смена среза и разреза сбрасывает раскры�
   renderVerbatimCards(block, ctx);
   expanded();
   click(cards(block)[11]);
-  tab(block, 'ДКО').dispatch('click');
+  tab(block, 'Категория негатива').dispatch('click');
   assert.equal(cards(block).length, 10);
   assert.deepEqual(pressed(block), [problemOf(cards(block)[0].dataset.problemKey)]);
   tab(block, 'Функ. область и проблематика').dispatch('click');

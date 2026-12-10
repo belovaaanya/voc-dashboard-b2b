@@ -8,6 +8,9 @@ const ROLES = ['Предприниматель', 'Предприниматель
 const ratings = (rows) => rows.map((row, index) => ({
   ...row, segment: 'ММБ', role: ROLES[index % 3], ...(row.channel === 'АБМ' ? { device_os: index % 5 < 3 ? 'and' : 'ios', app_version: '15.1.0' } : {}),
 }));
+/* «Роли 2» отложена (`OFF` в core/features.js): тест включает её, чтобы код страницы оставался рабочим */
+const { DEV, PAGE_STATUS } = await import('../site/js/core/features.js');
+PAGE_STATUS.roles2 = DEV;
 const { document, go, search, settle } = await startDashboard({ hostname: 'localhost', ratings });
 const card = (name) => document.body.querySelector(`.card--${name}`);
 const errors = () => document.body.querySelectorAll('.state--error').length;
@@ -105,4 +108,16 @@ test('«Версии» на «Роли 2»: выбранная на главно
   await settle();
   assert.equal(tab('ОС версий', 'iOS'), undefined);
   assert.deepEqual([...new Set(versions())].sort(), ['And', 'iOS']);
+});
+
+test('«Роли 2» берёт «Топ проблем» в группу аналитики, «Для аналитика» выносит его под неё', async () => {
+  const problems = document.getElementById('problems');
+  const group = card('analysis').querySelector('.card__body');
+  go('?page=analyst');
+  await settle();
+  assert.notEqual(problems.parentElement, group, 'positive control: у аналитика — вне группы');
+  go('?page=roles2&channel=НИБ');
+  await settle();
+  assert.equal(param('page'), 'roles2');
+  assert.ok(problems.parentElement === group, `на «Роли 2» — в группе, а не в ${problems.parentElement?.id}`);
 });

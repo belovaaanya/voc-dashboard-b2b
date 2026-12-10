@@ -102,7 +102,7 @@ test('analyst section SHOULD keep its damage colour mode without the row mark', 
 });
 
 test('ДКО map SHOULD carry no row mark: its cells are already damage of complaints', () => {
-  assert.equal(marks(render(period(), { cut: 'ДКО' })).length, 0);
+  assert.equal(marks(render(period(), { cut: 'Категории негатива' })).length, 0);
 });
 
 test('selected day SHOULD measure the share against the gap of that day only', () => {

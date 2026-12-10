@@ -67,14 +67,13 @@ export const matchesProblemQuery = (item, query) => {
 export const filterByGroup = (items, group) => (group === null || group === undefined ? items : items.filter((item) => item.group === group));
 /* Карточка выбранной проблемы над таблицей: первая порция цитат — два ряда по две, «Показать ещё» — по столько же */
 const FEED_PAGE = 4;
-/* Лента цитат страницы роли дописывается порциями по мере прокрутки: у частой проблемы сотни комментариев */
-const STRIP_PAGE = 12;
-/* Страница роли: таблица слева, сводка выбранной проблемы справа, цитаты — лентой под ними */
+/* Цитаты страницы роли дописываются порциями по мере прокрутки: у частой проблемы сотни комментариев */
+const QUOTES_PAGE = 12;
+/* Страница роли: таблица слева, справа — сводка выбранной проблемы и под ней её цитаты */
 export const isRolePage = (context) => Object.hasOwn(ROLE_PAGES, context.state?.page ?? '');
 /* Динамика в таблице — линией по строке или точными числами в колонках шагов; до закрытия страницы */
 let stepView = 'chart';
 const SPOTLIGHT_ID = 'verbatim-problem-spotlight';
-const STRIP_ID = 'verbatim-problem-strip';
 const viewStates = new WeakMap();
 
 function viewState(block, context) {
@@ -97,7 +96,7 @@ export const CUT_OPTIONS = [
   { value: 'domainProblem', label: 'Функ. область и проблематика', title: `Функциональная область и проблематика. ${CLASSIFICATION_HINTS.labeling}`, empty: 'с проблематикой' },
   /* J-437: какие типы проблем чаще в какой ФО — только «Для аналитика» */
   { value: 'domainType', label: 'Тип проблемы', title: `Функциональная область и тип проблемы. ${CLASSIFICATION_HINTS.labeling}`, empty: 'с типом проблемы', analyst: true },
-  { value: 'categoryPair', label: 'ДКО', title: `Группа и категория основного негатива. ${CLASSIFICATION_HINTS.dko}`, empty: 'с категорией негатива' },
+  { value: 'categoryPair', label: 'Категория негатива', title: `Группа и категория основного негатива. ${CLASSIFICATION_HINTS.dko}`, empty: 'с категорией негатива' },
 ];
 const cutOptions = (context) => CUT_OPTIONS.filter(({ analyst }) => !analyst || context.analyst);
 const GROUPINGS = {
@@ -591,7 +590,7 @@ function problemRow(item, { columns, selected, onSelect, base, groupPick, onGrou
   button.type = 'button';
   button.dataset.problemKey = item.key;
   button.setAttribute('aria-pressed', String(selected));
-  button.setAttribute('aria-controls', columns.split ? `${SPOTLIGHT_ID} ${STRIP_ID}` : SPOTLIGHT_ID);
+  button.setAttribute('aria-controls', SPOTLIGHT_ID);
   const few = item.count < FEW_COMPLAINTS;
   const damage = damageOf(item.negativeShare, base);
   /* Урон в имени строки — только там, где его колонка видна */
@@ -967,31 +966,41 @@ function spotlightSection(item, className) {
 
 const noQuotes = (className) => statusPanel(className, { title: 'Комментариев с текстом нет', look: 'quiet' });
 
-/* Страница роли: сводка выбранной проблемы — колонкой справа от таблицы */
-function spotlightSide(item, options) {
+/* Страница роли: справа от таблицы — сводка выбранной проблемы и под ней её цитаты */
+function spotlightSide(item, options, context) {
   const panel = spotlightSection(item, 'problem-spotlight problem-spotlight--side');
-  panel.append(spotlightSummary(item, options));
+  panel.append(spotlightSummary(item, options), quoteColumn(item, context));
   return panel;
 }
 
-/* Страница роли: цитаты выбранной проблемы — лентой с горизонтальной прокруткой, свежие слева, вместо «Показать ещё» */
-export function quoteStrip(item, context) {
-  if (!item.feed.length) return noQuotes('problem-spotlight__empty problem-strip__empty');
-  const list = element('div', 'verbatim-feed__list problem-strip__list');
-  const track = hScroll(list, { className: 'problem-strip', label: `Комментарии: ${nameOf(item)}` });
+/* Цитаты под сводкой — списком со своей вертикальной прокруткой, свежие сверху, вместо «Показать ещё» */
+export function quoteColumn(item, context) {
+  if (!item.feed.length) return noQuotes('problem-spotlight__empty');
+  const list = element('div', 'verbatim-feed__list problem-side__quotes scroll-area');
+  list.tabIndex = 0;
+  list.setAttribute('role', 'region');
+  list.setAttribute('aria-label', `Комментарии: ${nameOf(item)}`);
   let shown = 0;
   const more = () => {
-    list.append(...item.feed.slice(shown, shown + STRIP_PAGE).map((entry) => feedEntry(entry, context.label)));
-    shown = Math.min(shown + STRIP_PAGE, item.feed.length);
+    list.append(...item.feed.slice(shown, shown + QUOTES_PAGE).map((entry) => feedEntry(entry, context.label)));
+    shown = Math.min(shown + QUOTES_PAGE, item.feed.length);
   };
-  /* До конца ленты осталось меньше её ширины — дописываем порцию; без прокрутки (короткая порция) — сразу после раскладки */
+  /* До конца списка меньше его высоты — дописываем; короткие цитаты не дают прокрутки, поэтому и при раскладке и смене высоты */
   const fill = () => {
-    if (shown < item.feed.length && track.scrollWidth - track.scrollLeft - track.clientWidth < track.clientWidth) more();
+    while (shown < item.feed.length && list.scrollHeight - list.scrollTop - list.clientHeight < list.clientHeight) more();
   };
   more();
-  track.addEventListener('scroll', fill, { passive: true });
-  globalThis.requestAnimationFrame?.(fill);
-  return track;
+  list.addEventListener('scroll', fill, { passive: true });
+  if (typeof ResizeObserver === 'function') {
+    let seen = false;
+    const observer = new ResizeObserver(() => {
+      if (list.isConnected) seen = true;
+      else if (seen) return observer.disconnect();
+      fill();
+    });
+    observer.observe(list);
+  }
+  return list;
 }
 
 function spotlightPanel(item, state, context, { columns, base }) {
@@ -1041,11 +1050,14 @@ function skeleton(split = false) {
   const spotlight = element('section', `problem-spotlight problem-spotlight--skeleton${split ? ' problem-spotlight--side' : ''}`);
   const summary = element('div', 'problem-spotlight__summary');
   summary.append(element('p', 'verbatim-feed__title', '\u00a0'), element('div', 'problem-spotlight__trend'));
-  const entries = element('div', `verbatim-feed__list ${split ? 'problem-strip__list' : 'problem-spotlight__list'}`);
+  const entries = element('div', `verbatim-feed__list ${split ? 'problem-side__quotes' : 'problem-spotlight__list'}`);
   for (let index = 0; index < FEED_PAGE; index += 1) entries.append(feedEntry(SKELETON_ENTRY, (dimension, code) => code));
-  const quotes = element('div', split ? 'problem-strip problem-strip--skeleton' : 'problem-spotlight__quotes');
-  quotes.append(entries);
-  spotlight.append(summary, ...(split ? [] : [quotes]));
+  if (split) spotlight.append(summary, entries);
+  else {
+    const quotes = element('div', 'problem-spotlight__quotes');
+    quotes.append(entries);
+    spotlight.append(summary, quotes);
+  }
   const table = element('table', 'problem-table problem-table--skeleton');
   const body = element('tbody');
   for (let index = 0; index < PROBLEM_PAGE; index += 1) {
@@ -1055,7 +1067,7 @@ function skeleton(split = false) {
   }
   table.append(body);
   const column = element('div', 'verbatim-problems__list');
-  if (split) column.append(splitLayout(table, slot('problem-view__spotlight', spotlight)), slot('problem-view__strip', quotes));
+  if (split) column.append(splitLayout(table, slot('problem-view__spotlight', spotlight)));
   else column.append(spotlight, table);
   content.append(column);
   return content;
@@ -1308,7 +1320,7 @@ function emptyProblemRow(table) {
   return emptyTableRow(table.tHead?.lastElementChild?.cells.length ?? 1, 'Нет проблем по поиску', 'problem-table__empty');
 }
 
-/* Выбор проблемы меняет только карточку выбранной проблемы (и ленту цитат на странице роли): таблица и фокус остаются */
+/* Выбор проблемы меняет только карточку выбранной проблемы: таблица и фокус остаются */
 function problemTable(context, state, { cards, ordered, columns, base, onGroup, split }) {
   const items = () => ordered().filter((item) => matchesProblemQuery(item, problemQuery));
   const visible = () => items().slice(0, state.shown);
@@ -1335,13 +1347,10 @@ function problemTable(context, state, { cards, ordered, columns, base, onGroup, 
   const scroll = hScroll(table, { className: 'problem-table-scroll', label: 'Таблица топа проблем', fade: 'none' });
   const buttons = element('div', 'verbatim-problems__actions');
   const feedSlot = element('div', 'problem-view__spotlight');
-  const stripSlot = split ? element('div', 'problem-view__strip') : null;
-  stripSlot?.setAttribute('id', STRIP_ID);
   const showFeed = () => {
     const item = cards.find(({ key }) => key === state.selected);
     if (!split) return feedSlot.replaceChildren(...(item ? [spotlightPanel(item, state, context, { columns, base })] : []));
-    feedSlot.replaceChildren(...(item ? [spotlightSide(item, { columns, base })] : []));
-    stripSlot.replaceChildren(...(item ? [quoteStrip(item, context)] : []));
+    feedSlot.replaceChildren(...(item ? [spotlightSide(item, { columns, base }, context)] : []));
   };
   const buttonOf = (key) => [...body.querySelectorAll('.problem-table__name')].find((node) => node.dataset.problemKey === key);
   /*
@@ -1359,7 +1368,7 @@ function problemTable(context, state, { cards, ordered, columns, base, onGroup, 
     if (state.selected === item.key) return;
     state.selected = item.key;
     state.feedShown = FEED_PAGE;
-    /* Карточка и лента меняют высоту — строка остаётся под указателем, страница не прыгает */
+    /* Карточка меняет высоту — строка остаётся под указателем, страница не прыгает */
     keepPagePosition(body, () => {
       showFeed();
       mark(item.key);
@@ -1411,7 +1420,7 @@ function problemTable(context, state, { cards, ordered, columns, base, onGroup, 
   };
   showFeed();
   paint();
-  return { scroll, buttons, feedSlot, stripSlot, refilter };
+  return { scroll, buttons, feedSlot, refilter };
 }
 
 const SEARCH = {
@@ -1546,8 +1555,7 @@ export function renderVerbatimCards(block, context) {
   const columns = problemColumns(context, { cards, complaintCards, buckets, previous, compared, base });
   columns.tilePick = chosen;
   const split = isRolePage(context);
-  columns.split = split;
-  const { scroll, buttons, feedSlot, stripSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split });
+  const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split });
   /*
     J-136: разрез, сортировка, динамика и её вид — в строке поиска, а не в шапке блока. Карточка выбранной проблемы с
     цитатами — над таблицей, под плитками: выбор строки меняет только её
@@ -1556,8 +1564,8 @@ export function renderVerbatimCards(block, context) {
   toolbar.append(...[problemSearch(refilter), cutTabs(block, context), orderTabs(block, context), metricTabs(), stepViewTabs(block, context)].filter(Boolean));
   const column = element('div', 'verbatim-problems__list');
   const tableParts = [scroll, ...(columns.os ? [versionLegend()] : []), buttons];
-  /* На странице роли — таблица слева, сводка с динамикой справа, цитаты лентой ниже; на главной и у аналитика — карточка над таблицей */
-  if (split) column.append(toolbar, splitLayout(tableParts, feedSlot), stripSlot);
+  /* На странице роли — таблица слева, справа сводка с динамикой и цитаты под ней; на главной и у аналитика — карточка над таблицей */
+  if (split) column.append(toolbar, splitLayout(tableParts, feedSlot));
   else column.append(toolbar, ...(strip ? [strip] : []), feedSlot, ...tableParts);
   const content = element('div', 'problem-view');
   content.append(column);
