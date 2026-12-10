@@ -10,6 +10,7 @@ import {
   HIGHLIGHT_INFLUENCE,
   HIGHLIGHT_PLAN,
   HIGHLIGHT_SHARE,
+  defaultHighlight,
   highlightFor,
   highlightHeatmap,
   highlightModes,
@@ -56,7 +57,7 @@ const DIMENSION_KEYS = ['trigger', 'product'];
 let selectedAntidriverDimension = DIMENSION_KEYS[0];
 let selectedHeatmapHighlight = HIGHLIGHT_PLAN;
 /* У `ДКО` нет VOC и плана: режим — само значение ячейки, поэтому он свой и есть и на главной */
-let selectedCategoryHighlight = HIGHLIGHT_FREQUENCY;
+let selectedCategoryHighlight = defaultHighlight(CATEGORY_CUT.key);
 /*
   Режим цвета карты: «Урон» и «Влияние» — только в разделе «Для аналитика»; на главной карта всегда по «Плану»,
   а выбор аналитика остаётся в памяти до возврата в раздел

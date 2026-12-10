@@ -58,6 +58,16 @@ function openCategories(context = contextFor()) {
   return block;
 }
 
+test('J-502 ДКО SHOULD open on the share by default', async () => {
+  const { renderAntidrivers: fresh } = await import(`../site/js/blocks/antidrivers.js?fresh=${Date.now()}`);
+  const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
+  fresh(block, contextFor());
+  click(block, CUT, 'Категории негатива');
+  const selected = [...group(block, METRIC).children].find((node) => node.getAttribute('aria-selected') === 'true');
+  assert.equal(selected.dataset.label, 'Доля');
+  assert.deepEqual([values(block)[0], values(block)[3]], ['66,7 %', '33,3 %']);
+});
+
 test('ДКО on the main page SHOULD switch complaints, share and damage in the cells', () => {
   const block = openCategories();
   assert.deepEqual(tabs(block, METRIC), ['Частотность', 'Доля', 'Урон']);

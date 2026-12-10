@@ -329,7 +329,7 @@ test('ANTI-15 ДКО share and damage highlights SHOULD grow redder with the val
 test('ANTI-16 highlight modes SHOULD depend on the cut and fall back to the cut default (R-48, J-38)', () => {
   assert.deepEqual(highlightModes('trigger'), [HIGHLIGHT_PLAN, HIGHLIGHT_DAMAGE, 'influence'], 'J-135: третий режим — «Влияние»');
   assert.deepEqual(highlightModes(CATEGORY_CUT.key), [HIGHLIGHT_FREQUENCY, HIGHLIGHT_SHARE, HIGHLIGHT_DAMAGE]);
-  assert.equal(highlightFor(CATEGORY_CUT.key, HIGHLIGHT_PLAN), HIGHLIGHT_FREQUENCY);
+  assert.equal(highlightFor(CATEGORY_CUT.key, HIGHLIGHT_PLAN), HIGHLIGHT_SHARE, 'J-502: у категорий негатива умолчание — доля');
   assert.equal(highlightFor('product', HIGHLIGHT_SHARE), HIGHLIGHT_PLAN);
   assert.equal(highlightFor('trigger', HIGHLIGHT_NONE), HIGHLIGHT_PLAN, 'старое «Без подсветки» из памяти блока сбрасывается на «План»');
   assert.equal(highlightFor(CATEGORY_CUT.key, HIGHLIGHT_DAMAGE), HIGHLIGHT_DAMAGE);
