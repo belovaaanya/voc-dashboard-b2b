@@ -313,14 +313,17 @@ test('roles SHOULD narrow tiles and the title to the header segment and OS filte
   ];
   const context = { channelRows: rows, dimensions: DIMENSIONS, state: { channel: 'НИБ', filters: { segment: ['КИБ'] } }, period: { to: '2026-05-31' },
     reference: null, label: (key, code) => code };
-  const page = createBlock({ title: 'Роли' });
+  const page = createBlock({ title: 'Роли', modifier: 'card--roles card--page-head' });
   renderRoles(page, context);
-  assert.match(page.element.querySelector('.card__title').textContent, /^VOC ролей · НИБ · КИБ · Май 2026/, 'канал · сегмент · месяц');
+  const title = page.element.querySelector('.card__title');
+  assert.match(title.textContent, /^VOC ролей · НИБ · КИБ · Май 2026/, 'канал · сегмент · месяц');
+  assert.ok(title.classList.contains('visually-hidden'), 'видимый заголовок страницы — «Главная» шапки, второго нет');
+  assert.match(page.element.querySelector('.roles-caption').textContent, /^Май\s2026\s·\sдельты\s—\sк\sпрошлому\sмесяцу/, 'месяц ролей виден в подписи');
   assert.match(page.element.querySelector('.roles-caption').textContent, /· недели 11\.05 — 31\.05/,
     'КИБ кончается 13.05, но выгрузка канала идёт в июнь: май законченный, окно не сдвигается');
   const accountant = createBlock({ title: 'Роль' });
   digestRole(2)(accountant, context);
-  assert.match(accountant.element.querySelector('.metric__value').textContent, /^3,00/, 'VOC только по КИБ: (5 + 1) / 2');
+  assert.match(accountant.element.querySelector('.metric__value').textContent, /^3\.00/, 'VOC только по КИБ: (5 + 1) / 2');
   assert.ok(accountant.element.querySelector('.metric__warning'), '2 оценки — общая пометка «Мало оценок»');
 });
 
@@ -442,7 +445,7 @@ test('АБМ Alfa-Boss tile SHOULD mention the Cube once; other tiles keep their
   assert.equal(tile('Бухгалтер').querySelectorAll('.role-card__rule').length, 1);
 });
 
-test('плитка роли: свечение по плану как у сегментов, без него при малой выборке, пустой роли и Кубе; узкая запятая VOC', async () => {
+test('плитка роли: свечение по плану как у сегментов, без него при малой выборке, пустой роли и Кубе; VOC с точкой', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { createBlock } = await import('../site/js/shell/block.js');
@@ -460,6 +463,5 @@ test('плитка роли: свечение по плану как у сегм
   assert.equal(render(ratings(420, 3), 0).dataset.planGlow, undefined, 'у роли без оценок свечения нет');
   assert.equal(render(ratings(420, 3), 1).dataset.planGlow, undefined, 'Альфа-Босс АБМ — в Кубе, без свечения');
   const value = render(ratings(420, 3)).querySelector('.metric__value');
-  assert.equal(value.querySelector('.role-card__comma').textContent, ',');
-  assert.match(value.textContent, /^3,00/, 'текст и доступное имя — «3,00» без изменений');
+  assert.equal(value.textContent, '3.00 — ниже плана', 'крупный VOC плитки — с точкой (исключение из D-20), слово плана на месте');
 });

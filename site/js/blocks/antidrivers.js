@@ -69,6 +69,11 @@ const highlightOf = (context) => {
 /* ОС разреза «Версии»: по умолчанию обе платформы одним списком; выбор живёт, пока открыта страница */
 const VERSION_OS_BOTH = 'both';
 let selectedVersionOs = VERSION_OS_BOTH;
+/* Порядок строк главной — память страницы, как режим цвета; по умолчанию частотность (J-11) */
+const ORDER_FREQUENCY = 'frequency';
+const ORDER_DAMAGE = 'damage';
+const ORDER_OPTIONS = [{ value: ORDER_FREQUENCY, label: 'По частотности' }, { value: ORDER_DAMAGE, label: 'По урону' }];
+let selectedRowOrder = ORDER_FREQUENCY;
 const VERSION_OS_OPTIONS = [
   { value: VERSION_OS_BOTH, label: 'Обе', title: 'Версии Android и iOS одним списком' },
   { value: OS_ANDROID, label: 'Android' },
@@ -261,7 +266,7 @@ function pageFor(block, context, variant) {
   const filters = Object.entries(context.state.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))
     .map(([key, values]) => [key, [...values].sort()]);
   const key = JSON.stringify([context.state.channel, context.period.from, context.period.to,
-    context.state.focus, selectedAntidriverDimension, filters, variant]);
+    context.state.focus, selectedAntidriverDimension, filters, variant, selectedRowOrder]);
   const previous = pagination.get(block);
   if (previous?.key === key && previous.rows === context.rows && previous.reference === context.reference) return previous;
   const page = { key, rows: context.rows, reference: context.reference, limit: PAGE_SIZE };
@@ -558,7 +563,16 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead, 
   }
   /* На главной режим один — «План»: переключатель цвета только в разделе «Для аналитика» */
   if (!context.analyst) {
-    toolbar.append(...[cutTabs, ...lead, legend].filter(Boolean));
+    const order = segmented({
+      label: 'Порядок строк антидрайверов',
+      options: ORDER_OPTIONS,
+      selected: selectedRowOrder,
+      onSelect: (value) => {
+        selectedRowOrder = value;
+        rerender();
+      },
+    });
+    toolbar.append(...[cutTabs, ...lead, order, legend].filter(Boolean));
     return toolbar;
   }
   /* J-193: режимы — не сортировка, а цвет карты; подпись «Цвет:» говорит это прямо, порядок строк — частотность (J-11) */
@@ -598,11 +612,12 @@ function heatmapHead(columns, scale, frequency, gapShares) {
   /* Колонка подписей без заголовка, как в макете; имя колонки — для screen reader */
   const corner = element('th', 'heatmap__row-title');
   corner.append(element('span', 'visually-hidden', rowTitle()));
-  /* Над уроном строк — подпись по их правому краю; screen reader слышит урон в описании кнопки строки */
+  /* Над числами строк — подписи по их правому краю; screen reader слышит числа в описании кнопки строки */
   if (gapShares) {
-    const caption = element('span', 'heatmap__gap-share-head', 'Урон');
-    caption.setAttribute('aria-hidden', 'true');
-    corner.append(caption);
+    const captions = element('span', 'heatmap__gap-share-head');
+    captions.append(element('span', 'heatmap__mentions', 'Оценок'), element('span', 'heatmap__gap-share', 'Урон'));
+    captions.setAttribute('aria-hidden', 'true');
+    corner.append(captions);
   }
   headRow.append(corner);
   for (const column of columns) headRow.append(element('th', 'heatmap__date', columnLabel(column, scale)));
@@ -676,19 +691,25 @@ function heatmapRow(context, heatmap, row, highlights, { tooltip, view, tagged }
 }
 
 /*
-  Главная: цвет карты — «План», урон строки за весь показанный период — тихим числом у правого края подписи,
-  долей разрыва VOC до 5; оба числа — в подсказке и в описании кнопки строки
+  Главная: цвет карты — «План», у правого края подписи — тихими числами оценки с упоминанием и урон строки за весь
+  показанный период долей разрыва VOC до 5; числа — в подсказках и в описании кнопки строки
 */
-function gapShareMark(button, { damage, gapShare }) {
+function gapShareMark(button, { damage, gapShare, mentions }) {
   const share = formatShare(roundShare(gapShare * 100));
   const detail = `${share} разрыва до 5 · урон ${formatImpact(roundImpact(damage))} VOC`;
-  const mark = element('span', 'heatmap__gap-share', share);
-  mark.setAttribute('aria-hidden', 'true');
-  hoverTooltip(mark, ['Урон за период', detail]);
-  /* Число и его подсказка лежат в кнопке строки: клик по ним открывает подсказку, а не выбирает строку */
-  mark.addEventListener('click', (event) => event.stopPropagation());
-  button.append(mark);
-  button.setAttribute('aria-description', `Урон за период: ${detail}`);
+  const frequency = counted(mentions, ['оценка', 'оценки', 'оценок']);
+  const marks = [
+    [element('span', 'heatmap__mentions', formatCount(mentions)), ['Частотность за период', `${frequency} с упоминанием`]],
+    [element('span', 'heatmap__gap-share', share), ['Урон за период', detail]],
+  ];
+  for (const [mark, hint] of marks) {
+    mark.setAttribute('aria-hidden', 'true');
+    hoverTooltip(mark, hint);
+    /* Число и его подсказка лежат в кнопке строки: клик по ним открывает подсказку, а не выбирает строку */
+    mark.addEventListener('click', (event) => event.stopPropagation());
+    button.append(mark);
+  }
+  button.setAttribute('aria-description', `${frequency} с упоминанием. Урон за период: ${detail}`);
 }
 
 /*
@@ -822,7 +843,7 @@ function paginatedView(context, part, page, rerender, cutTabs, lead = []) {
   const view = heatmapView(context, shown, rerender, cutTabs, lead);
   const footer = element('div', 'heatmap-pagination');
   const status = element('p', 'heatmap-pagination__status',
-    `По частотности · Показано ${formatCount(shown.heatmap.rows.length)} из ${formatCount(part.total)}`);
+    `${byDamage(context) ? 'По урону' : 'По частотности'} · Показано ${formatCount(shown.heatmap.rows.length)} из ${formatCount(part.total)}`);
   status.setAttribute('role', 'status');
   status.setAttribute('tabindex', '-1');
   footer.append(status);
@@ -859,6 +880,12 @@ function versionOsTabs(found, rerender) {
     },
   })];
 }
+
+/* Урон строки есть только на главной и не у `ДКО`: там же и порядок по нему */
+const byDamage = (context) => !context.analyst && !isCategoryCut() && selectedRowOrder === ORDER_DAMAGE;
+
+/* Сортировка устойчивая: при равном уроне и без него строки остаются в порядке частотности */
+const byGapShare = (rows) => [...rows].sort((left, right) => (right.period?.gapShare ?? -1) - (left.period?.gapShare ?? -1));
 
 const focusParameters = (context) => (context.state.focus ? [['Выбранная дата', formatDate(context.state.focus)]] : []);
 
@@ -941,7 +968,8 @@ export function renderAntidrivers(block, context) {
     const heatmap = buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key));
     if (!context.analyst) {
       const shares = periodGapShares(ranked, slice);
-      for (const row of heatmap.rows) row.period = shares.get(row.key);
+      const mentions = new Map(ranked.map((group) => [group.key, group.mentions]));
+      for (const row of heatmap.rows) row.period = { ...shares.get(row.key), mentions: mentions.get(row.key) };
     }
     return { ranked, heatmap };
   };
@@ -953,6 +981,7 @@ export function renderAntidrivers(block, context) {
   const elementPart = () => (isVersion ? mergeVersionHeatmaps(shownOs.map(partOf)) : partOf(null));
   const { heatmap } = isCategoryCut() ? categoryPart() : elementPart();
   if (scale === 'quarter') withQuarterPlans(heatmap, context);
+  if (byDamage(context)) heatmap.rows = byGapShare(heatmap.rows);
   const part = { heatmap, scale, total: heatmap.rows.length, tagged: isVersion && shownOs.length > 1 };
   if (part.total === 0) {
     head();

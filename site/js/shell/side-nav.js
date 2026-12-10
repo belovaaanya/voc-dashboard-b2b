@@ -1,8 +1,8 @@
 /*
   J-115: боковое меню — разделы дашборда, данные выгрузки и методика. Сворачивается до иконок:
   подписи уходят в подсказку и доступное имя, данные выгрузки — в подсказку иконки. Свёрнутость —
-  удобство зрителя в localStorage. По умолчанию меню раскрыто (встреча 9.12, отменяет J-124), запоминается только
-  свёрнутое; без хранилища — раскрыто. Ранний скрипт в index.html ставит атрибут до первой отрисовки, чтобы страница не прыгала.
+  удобство зрителя в localStorage. По умолчанию меню свёрнуто (решение 10.12, отменяет встречу 9.12), запоминается только
+  раскрытое; без хранилища — свёрнуто. Ранний скрипт в index.html ставит атрибут до первой отрисовки, чтобы страница не прыгала.
 */
 
 import { bindShortWords, formatCount, formatDate, formatDateRange, formatDays } from '../core/format.js';
@@ -39,6 +39,7 @@ export function statusTag(status) {
 
 export const NAV_KEY = 'voc.nav';
 const COLLAPSED = 'collapsed';
+const EXPANDED = 'expanded';
 /*
   J-151: страницы — пункты меню, страница живёт в URL (`page`). Продакты видят «Главную» (роли канала, домик), четыре
   страницы ролей с портретом вместо иконки и «Раскатки АБМ»; остальное — режим разработчика (core/features.js).
@@ -70,8 +71,8 @@ export function setNavCollapsed(collapsed) {
     else delete html.dataset.nav;
   }
   try {
-    if (collapsed) globalThis.localStorage?.setItem(NAV_KEY, COLLAPSED);
-    else globalThis.localStorage?.removeItem(NAV_KEY);
+    if (collapsed) globalThis.localStorage?.removeItem(NAV_KEY);
+    else globalThis.localStorage?.setItem(NAV_KEY, EXPANDED);
   } catch {
     /* Хранилище недоступно — состояние живёт до перезагрузки */
   }
