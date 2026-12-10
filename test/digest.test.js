@@ -147,7 +147,7 @@ test('mobile segment SHOULD show marks 5…1 when ratings are below the «Мал
   assert.equal(web.segments.find(({ code }) => code === 'КИБ').spread, null, 'только мобильный канал');
 });
 
-test('role highlights SHOULD list the three most frequent negative categories with their damage share and its shift', () => {
+test('role highlights SHOULD list the three most frequent negative categories with their damage in VOC points and its shift', () => {
   const at = (date, mark, category) => fact(date, mark, { role: 'Предприниматель', dko_category: category, category_group: 'Документы', has_feedback: true });
   const times = (count, make) => Array.from({ length: count }, make);
   const rows = [
@@ -165,8 +165,10 @@ test('role highlights SHOULD list the three most frequent negative categories wi
   const loss = 3 * 1 + 2 * 4 + 2 * 2 + 1 * 4 + 5 * 4;
   assert.ok(Math.abs(owner.categories[0].share - 3 / loss) < 1e-9, 'урон — доля потерь размеченного негатива, и «Прочее» в знаменателе');
   assert.ok(owner.categories[0].share < owner.categories[1].share, 'частая категория может весить меньше: порядок — по частоте, а не по урону');
-  assert.ok(Math.abs(owner.categories[1].delta - (8 / loss - 1)) < 1e-9, 'сдвиг — к доле прошлого месяца целиком');
-  assert.ok(Math.abs(owner.categories[0].delta - 3 / loss) < 1e-9, 'категории не было — сдвиг от нуля доли, база есть');
+  const gap = 5 - 46 / 17;
+  assert.ok(Math.abs(owner.categories[0].damage + (3 / loss) * gap) < 1e-9, 'урон — в пунктах VOC со знаком минус: доля × (5 − VOC роли)');
+  assert.ok(Math.abs(owner.categories[1].delta - (-(8 / loss) * gap + 1 * 1.5)) < 1e-9, 'сдвиг — к урону прошлого месяца целиком, в пунктах VOC');
+  assert.ok(Math.abs(owner.categories[0].delta + (3 / loss) * gap) < 1e-9, 'категории не было — сдвиг от нулевого урона, база есть');
   const [fresh] = buildRoles({ rows: rows.filter(({ appeal_date: date }) => date >= '2026-05-01'), month: '2026-05', reference: null, channel: 'НИБ' }).roles;
   assert.deepEqual(fresh.categories.map(({ delta }) => delta), [null, null, null], 'прошлый месяц без оценок — сдвига нет');
   const month = (list) => buildRoles({ rows: list, month: '2026-05', reference: null, channel: 'НИБ' }).roles[0];

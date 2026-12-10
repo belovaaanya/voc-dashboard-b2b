@@ -599,9 +599,10 @@ function roleHighlights(role) {
   const noBase = role.previousCount ? 'в прошлом месяце нет размеченного негатива — сравнить не с чем' : NO_PREVIOUS;
   const tiles = role.categories.map((category, index) => {
     const value = element('span', 'role-card__highlight-value');
-    value.append(`урон ${percent(category.share)}`, ' ',
-      roleLead(category.delta === null ? null : category.delta * 100, category.delta !== null, { shape: DELTA_SHAPES.share, growth: GROWTH.bad }, noBase));
-    const hint = `${category.name}: ${index + 1}-я по частоте, ${complaintsText(category.complaints)} роли за месяц; урон ${percent(category.share)} — доля категории в потерях VOC от размеченного негатива`;
+    const damage = formatImpact(roundImpact(category.damage));
+    value.append(`урон ${damage}`, ' ',
+      roleLead(category.delta, category.delta !== null, { shape: { round: roundImpact, format: formatImpact } }, noBase));
+    const hint = `${category.name}: ${index + 1}-я по частоте, ${complaintsText(category.complaints)} роли за месяц; урон ${damage} — на столько пунктов VOC роли был бы выше без этих жалоб`;
     return highlightTile(complaintsText(category.complaints), category, value, hint);
   });
   list.append(...(tiles.length ? tiles : [highlightTile('Категории негатива', null, null, 'нет негатива с понятной категорией: «Прочее» и технические не считаются')]));
