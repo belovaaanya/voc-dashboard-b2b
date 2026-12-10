@@ -73,7 +73,7 @@ function render(rows, { analyst = false, cut = 'Триггеры', focus = null 
     previousSlice: select().previous, previousPeriod: select().previousPeriod, analyst, setState() {} };
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   renderAntidrivers(block, ctx);
-  [...block.element.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Разрез антидрайверов').children]
+  [...block.element.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Ключевые срезы: разрез').children]
     .find((tab) => tab.dataset.label === cut).dispatch('click');
   return block;
 }

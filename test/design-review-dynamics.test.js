@@ -52,7 +52,7 @@ test('неделя 16–22.11: название графика видно, ка�
   renderDynamics(inline, context(own));
   const trigger = inline.element.querySelector('.card__tools').querySelector('.card__period--pill');
   assert.ok(trigger, 'выбор периода — в шапке «Динамики VOC»');
-  assert.match(trigger.getAttribute('aria-label'), /^Период блока «Динамика, события и антидрайверы»/, 'подпись называет всю карточку');
+  assert.match(trigger.getAttribute('aria-label'), /^Период блока «Динамика, события и ключевые срезы»/, 'подпись называет всю карточку');
 });
 
 test('ревью 13.11: строка ленты — имя разреза отдельно, части после него не рвутся, разрез ОС без «ОС:»', () => {

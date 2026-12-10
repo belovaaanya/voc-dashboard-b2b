@@ -1,5 +1,5 @@
 /*
-  «Конверсия опроса» — карточка второй строки шапки за полный месяц, на месте «Дней относительно плана». Доли — от MAU
+  «Конверсия опроса в оценку» — карточка второй строки шапки за полный месяц, на месте «Дней относительно плана». Доли — от MAU
   канала или сегмента за месяц (решение руководителей); без MAU, за неполный месяц и при узком фильтре — пустое состояние
   с причиной, ступени не пересчитываются.
   Вид — общая воронка `funnelFlow`: поток сужается от аудитории к оценке с понятной причиной.
@@ -14,7 +14,7 @@ import { formatCount, formatShare, formatShareFine, monthName, plural } from '..
 import { SURVEY_STEPS, audienceFor, conversionMonth, conversionScope, isWholeMonth, previousMonth, surveyConversion } from '../core/conversion.js';
 import { DELTA_SHAPES, GROWTH, deltaNode } from './metric-card.js';
 
-export const CONVERSION_TITLE = 'Конверсия опроса';
+export const CONVERSION_TITLE = 'Конверсия опроса в оценку';
 
 /*
   Поток строится по числам ступеней (просьба пользователя 17.11: «чтобы по реальным данным строился»). Толщина ступени —

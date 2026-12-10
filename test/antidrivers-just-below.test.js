@@ -39,7 +39,7 @@ const justBelow = (block) => Object.keys(VOC_BY_TRIGGER).filter((key) => cellOf(
 test('«План»: красная под отсечкой — мягкий градиент; залитые, зелёная и режим «Урон» его не получают', () => {
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   renderAntidrivers(block, context());
-  selectTab(block, 'Разрез антидрайверов', 'Триггеры');
+  selectTab(block, 'Ключевые срезы: разрез', 'Триггеры');
   assert.ok(cellOf(block, 'A').classList.contains('heatmap-cell--muted'), 'positive control: 4,50 ниже отсечки');
   assert.ok(!cellOf(block, 'C').classList.contains('heatmap-cell--muted'), 'positive control: 4,30 залита');
   assert.deepEqual(justBelow(block), ['A', 'B']);

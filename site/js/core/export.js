@@ -67,7 +67,7 @@ const matrix = (name, heatmap, rowLabel, value, rowTitle = 'Элемент') => 
 /* Все строки разреза, а не только раскрытые на экране: «Показать ещё» — про чтение, не про состав выгрузки */
 export function antidriverSheets(context, heatmap, { cut, cutKey, scale, rowTitle, extra = [] }) {
   const label = (key) => context.label(cutKey, key);
-  const parameters = parameterSheet(context, 'Антидрайверы', [['Разрез', cut], ['Гранулярность', scaleLabel(scale)], ...extra]);
+  const parameters = parameterSheet(context, 'Ключевые срезы', [['Разрез', cut], ['Гранулярность', scaleLabel(scale)], ...extra]);
   if (heatmap.byCategory) {
     return [
       parameters,

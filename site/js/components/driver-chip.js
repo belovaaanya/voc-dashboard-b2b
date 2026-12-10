@@ -14,8 +14,8 @@ export function driverChip(context) {
     caption: CUT_NAMES[driver.cut],
     value: `${name}${range}`,
     action: 'driver-clear',
-    label: `Снять выбор антидрайвера: ${CUT_NAMES[driver.cut].toLowerCase()} ${name}${range}`,
-    title: `Выбрано в антидрайверах: ${name}${range}`,
+    label: `Снять выбор в ключевых срезах: ${CUT_NAMES[driver.cut].toLowerCase()} ${name}${range}`,
+    title: `Выбрано в ключевых срезах: ${name}${range}`,
     /* Чипа после снятия нет: фокус — на выбранный таб разреза своей карточки, а не в начало страницы */
     onClear: (chip) => {
       const card = chip.closest?.('.card') ?? null;

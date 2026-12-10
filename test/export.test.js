@@ -20,10 +20,10 @@ const days = ['2026-05-01', '2026-05-02', '2026-05-03'].map((day) => ({ from: da
 const values = (sheet) => sheet.rows.slice(1);
 
 test('J-15 параметры: блок, канал, период и применённые фильтры подписями', () => {
-  const sheet = parameterSheet(context({ segment: ['mmb'], trigger: ['pay', 'stmt'] }), 'Антидрайверы', [['Разрез', 'Триггеры']]);
+  const sheet = parameterSheet(context({ segment: ['mmb'], trigger: ['pay', 'stmt'] }), 'Ключевые срезы', [['Разрез', 'Триггеры']]);
   assert.deepEqual(sheet.rows, [
     ['Параметр', 'Значение'],
-    ['Блок', 'Антидрайверы'],
+    ['Блок', 'Ключевые срезы'],
     ['Канал', 'АБМ'],
     ['Период', formatDateRange('2026-05-01', '2026-05-03')],
     ['Сегменты', 'ММБ'],

@@ -101,7 +101,7 @@ test('переключатель ролей у заголовка: только 
   assert.equal(document.body.querySelector('.role-switch'), null, 'на прежней главной переключателя нет');
 });
 
-test('страница роли — один ряд шапки: VOC роли, «Конверсия опроса», «Главный вывод»; без сегментов', async () => {
+test('страница роли — один ряд шапки: VOC роли, «Конверсия опроса в оценку», «Главный вывод»; без сегментов', async () => {
   go('?page=role-accountant&channel=НИБ&preset=month&from=2026-04-01&to=2026-04-30');
   await settle();
   const grid = document.getElementById('metrics');
@@ -189,7 +189,7 @@ test('«Для аналитика»: «Топ проблем» — вплотн�
   assert.ok(full.children[0] === problems && full.children[1] === card('verbatim-table'), 'подряд: «Топ проблем», затем таблица');
   assert.ok(card('rating-path').parentElement === document.getElementById('analyst-top'), 'сфера — над ними');
   assert.equal(card('verbatim').querySelector('.card__title').getAttribute('aria-level'), '2', 'вне группы — заголовок уровня карточек');
-  assert.match(readableTitle(), /^Динамика, события и антидрайверы/, 'группа без «Топ проблем» его не обещает');
+  assert.match(readableTitle(), /^Динамика, события и ключевые срезы/, 'группа без «Топ проблем» его не обещает');
   go('?page=voc');
   await settle();
   const group = document.body.querySelector('.card--analysis').querySelector('.card__body');

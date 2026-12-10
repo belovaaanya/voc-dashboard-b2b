@@ -407,7 +407,7 @@ export function renderVerbatimTable(block, context) {
   const allRows = buildVerbatimRows(rows, context.verbatim.data, context.reference);
   if (!allRows.length) {
     block.setContent(statusPanel('verbatim-detail__none', {
-      title: detailEvent || driver ? 'По выбранному событию или антидрайверу нет комментариев и экспертизы'
+      title: detailEvent || driver ? 'По выбранному событию или строке ключевых срезов нет комментариев и экспертизы'
         : 'В выбранном срезе нет комментариев и экспертизы',
     }));
     return;

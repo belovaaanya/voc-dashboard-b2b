@@ -91,7 +91,7 @@ Figma, данные — из файлов рядом с сайтом, backend н
 | [docs/controls-period-filters.md](docs/controls-period-filters.md) | контролы периода и фильтров, local period и accessibility |
 | [docs/blocks-metrics.md](docs/blocks-metrics.md) | карточки метрик: композиция, план, кликабельность |
 | [docs/blocks-dynamics.md](docs/blocks-dynamics.md) | график VOC: временные шкалы, SVG, план, объём и tooltip |
-| [docs/blocks-antidrivers.md](docs/blocks-antidrivers.md) | рейтинг антидрайверов и heatmap второго уровня |
+| [docs/blocks-antidrivers.md](docs/blocks-antidrivers.md) | «Ключевые срезы» (бывшие «Антидрайверы»): heatmap триггеров, продуктов, категорий негатива и версий |
 | [docs/blocks-insights.md](docs/blocks-insights.md) | инсайты, причины и связка выбранной даты между блоками |
 | [docs/blocks-distribution.md](docs/blocks-distribution.md) | распределение оценок 1–5 и согласованное округление долей |
 | [docs/blocks-conclusion.md](docs/blocks-conclusion.md) | главный вывод из факторов роста и снижения VOC |
@@ -188,7 +188,7 @@ Identity задана **локально в репозитории** (`Anna Belo
 | --- | --- | --- |
 | Главная · шапка | фильтры и период, карточки метрик, конверсия, распределение, главный вывод | blocks-metrics, blocks-distribution, blocks-conclusion, controls-period-filters |
 | Главная · динамика и календарь | график VOC, календарь и полоса событий, инциденты | blocks-dynamics, blocks-insights |
-| Главная · антидрайверы | тепловая карта, режимы подсветки, версии, частотность | blocks-antidrivers |
+| Главная · антидрайверы | «Ключевые срезы»: тепловая карта, режимы подсветки, версии, частотность | blocks-antidrivers |
 | Главная · топ проблем | таблица проблем, лента, эмоции, детализация обратной связи | blocks-verbatim, blocks-emotions |
 | Дайджест | страница VOC-дайджеста, ДКО, стабильность, статистика обзвона | blocks-digest |
 | Роли | «Главная» (роли канала, бывшая «VOC ролей»), страницы ролей и «Роли 2» | blocks-digest, blocks-role-focus |

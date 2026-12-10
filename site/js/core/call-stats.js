@@ -11,7 +11,7 @@
 import { isoDate, parseIso } from './dates.js';
 import { isNoReasonExpertise, normalizeExpertise, validateVerbatim } from './verbatim.js';
 
-/** Сниженная оценка — 1–3: та же граница, что у «Конверсии опроса» и доли с обратной связью. */
+/** Сниженная оценка — 1–3: та же граница, что у «Конверсии опроса в оценку» и доли с обратной связью. */
 const NEGATIVE_MAX = 3;
 
 /** Колонки таблицы: `share` — доля строки от колонки `of`, в процентах. */

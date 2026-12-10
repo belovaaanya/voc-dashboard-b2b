@@ -79,7 +79,7 @@ const cellLabel = (block, key) => block.element.querySelectorAll('.heatmap-cell'
   .map((node) => stripOs(node.attributes['aria-label'].replaceAll(' ', ' ')))
   .find((text) => text.startsWith(`${key},`));
 
-const CUT = 'Разрез антидрайверов';
+const CUT = 'Ключевые срезы: разрез';
 const OS = 'ОС версий';
 /* Метки платформы у номеров — только когда в списке обе ОС */
 const osTags = (block) => block.element.querySelectorAll('.heatmap__os').map((node) => node.textContent);

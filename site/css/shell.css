@@ -470,7 +470,7 @@ body::before {
   height: calc(var(--space-10) * 4 + var(--space-8));
 }
 
-/* Страница роли — один ряд: VOC роли, «Конверсия опроса» на две колонки, «Главный вывод» (blocks-role-focus) */
+/* Страница роли — один ряд: VOC роли, «Конверсия опроса в оценку» на две колонки, «Главный вывод» (blocks-role-focus) */
 .metrics-grid--role > .card--summary {
   height: auto;
 }
@@ -917,6 +917,7 @@ b {
 }
 
 .state--quiet .state__title,
+.state--quiet .state__detail,
 .state--text .state__title {
   margin: 0;
 }
