@@ -237,7 +237,8 @@
   position: sticky;
   inset-block-start: calc(var(--header-height, 0px) + var(--space-4));
   display: flex;
-  height: min(100%, calc(100dvh - var(--header-height, 0px) - var(--space-8)));
+  /* Не ниже минимума колонки: на низком окне сводка с графиком иначе вытеснила бы цитаты до нуля */
+  height: min(100%, max(calc(100dvh - var(--header-height, 0px) - var(--space-8)), calc(var(--space-10) * 14)));
   flex-direction: column;
   gap: var(--space-5);
   padding-block: var(--space-2) 0;
@@ -251,7 +252,7 @@
 /* Цитаты под графиком — между сводкой и цитатами линия, как между отзывами ленты; полоса прокрутки — справа с зазором */
 .problem-side__quotes {
   flex: 1 1 auto;
-  min-height: 0;
+  min-height: calc(var(--space-10) * 4);
   overflow-y: auto;
   padding-block-start: var(--space-5);
   padding-inline-end: var(--space-3);
@@ -266,7 +267,7 @@
 /* В развёрнутой карточке прокручивается она сама, шапки страницы внутри нет */
 .card.is-expanded .problem-spotlight--side {
   inset-block-start: var(--space-4);
-  height: min(100%, calc(100dvh - var(--space-8)));
+  height: min(100%, max(calc(100dvh - var(--space-8)), calc(var(--space-10) * 14)));
 }
 
 @container verbatim-problems (max-width: 960px) {

@@ -975,7 +975,7 @@ function spotlightSide(item, options, context) {
 
 /* Цитаты под сводкой — списком со своей вертикальной прокруткой, свежие сверху, вместо «Показать ещё» */
 export function quoteColumn(item, context) {
-  if (!item.feed.length) return noQuotes('problem-spotlight__empty problem-side__empty');
+  if (!item.feed.length) return noQuotes('problem-spotlight__empty');
   const list = element('div', 'verbatim-feed__list problem-side__quotes scroll-area');
   list.tabIndex = 0;
   list.setAttribute('role', 'region');
@@ -985,13 +985,21 @@ export function quoteColumn(item, context) {
     list.append(...item.feed.slice(shown, shown + QUOTES_PAGE).map((entry) => feedEntry(entry, context.label)));
     shown = Math.min(shown + QUOTES_PAGE, item.feed.length);
   };
-  /* До конца списка осталось меньше его высоты — дописываем порцию; без прокрутки (короткая порция) — сразу после раскладки */
+  /* До конца списка меньше его высоты — дописываем; короткие цитаты не дают прокрутки, поэтому и при раскладке и смене высоты */
   const fill = () => {
-    if (shown < item.feed.length && list.scrollHeight - list.scrollTop - list.clientHeight < list.clientHeight) more();
+    while (shown < item.feed.length && list.scrollHeight - list.scrollTop - list.clientHeight < list.clientHeight) more();
   };
   more();
   list.addEventListener('scroll', fill, { passive: true });
-  globalThis.requestAnimationFrame?.(fill);
+  if (typeof ResizeObserver === 'function') {
+    let seen = false;
+    const observer = new ResizeObserver(() => {
+      if (list.isConnected) seen = true;
+      else if (seen) return observer.disconnect();
+      fill();
+    });
+    observer.observe(list);
+  }
   return list;
 }
 

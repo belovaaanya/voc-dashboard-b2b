@@ -69,16 +69,33 @@ test('страница роли: цитаты дописываются порц�
   const block = render('role-accountant');
   const list = block.element.querySelector('.problem-side__quotes');
   assert.equal(sideQuotes(block).length, 12, 'первая порция');
-  Object.assign(list, { clientHeight: 500, scrollHeight: 2400, scrollTop: 0 });
+  /* Цитата — 200 px: высота списка растёт с каждой порцией */
+  Object.defineProperty(list, 'scrollHeight', { get: () => list.children.length * 200 });
+  Object.assign(list, { clientHeight: 500, scrollTop: 0 });
   list.dispatch('scroll');
   assert.equal(sideQuotes(block).length, 12, 'до конца далеко — не дописывает');
   list.scrollTop = 1500;
   list.dispatch('scroll');
-  assert.equal(sideQuotes(block).length, 24);
+  assert.equal(sideQuotes(block).length, 24, 'одна порция: после неё до конца снова больше высоты списка');
   list.scrollTop = 9000;
   list.dispatch('scroll');
   list.dispatch('scroll');
   assert.equal(sideQuotes(block).length, 30, 'не больше, чем есть комментариев');
+});
+
+test('страница роли: короткие цитаты без прокрутки дописываются, когда список меняет высоту', () => {
+  const observers = [];
+  globalThis.ResizeObserver = class { constructor(callback) { this.callback = callback; observers.push(this); } observe() {} disconnect() {} };
+  try {
+    const block = render('role-accountant');
+    const list = block.element.querySelector('.problem-side__quotes');
+    /* Двенадцать коротких цитат ниже видимой высоты: прокрутки нет, события scroll не будет */
+    Object.assign(list, { clientHeight: 800, scrollHeight: 600, scrollTop: 0 });
+    observers.at(-1).callback();
+    assert.equal(sideQuotes(block).length, 30, 'дописаны все, пока список не переполнится');
+  } finally {
+    delete globalThis.ResizeObserver;
+  }
 });
 
 test('страница роли: выбор строки меняет сводку и цитаты, фокус остаётся на строке', () => {
