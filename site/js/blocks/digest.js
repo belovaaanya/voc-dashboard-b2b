@@ -4,7 +4,6 @@
   тепловой карты антидрайверов, вклад триггеров — полосами. Расчёт — `../core/digest.js`. Месяц — из периода шапки.
 */
 import { EMPTY } from '../shell/block.js';
-import { delta } from '../components/delta.js';
 import { emptyValue } from '../components/empty-value.js';
 import { heatCell } from '../components/heat-cell.js';
 import { statusPanel } from '../components/status-panel.js';
@@ -506,7 +505,7 @@ function rolesOf(context) {
   if (saved?.key === key && saved.reference === context.reference) return saved.roles;
   /* Границы выгрузки — по всему каналу: фильтры страницы не делают месяц «незаконченным» */
   const dataRange = { to: latestDate(context.channelRows) };
-  const roles = buildRoles({ rows, month, reference: context.reference, channel: context.state.channel, label: context.label, dataRange, includeCashback });
+  const roles = buildRoles({ rows, month, reference: context.reference, channel: context.state.channel, dataRange, includeCashback });
   rolesCache.set(rows, { key, reference: context.reference, roles });
   return roles;
 }
@@ -581,7 +580,7 @@ function roleLead(value, hasPrevious, options, reason = NO_PREVIOUS) {
   return dash;
 }
 
-/* Итог месяца роли — подпись, название и значение; нет сравнения или вклада — общий прочерк с причиной */
+/* Итог месяца роли — подпись, название и значение; нет категории — общий прочерк с причиной */
 function highlightTile(title, item, value, hint) {
   const tile = element('div', 'role-card__highlight');
   tile.append(element('span', 'role-card__highlight-title', title));
@@ -594,24 +593,19 @@ function highlightTile(title, item, value, hint) {
   return tile;
 }
 
+const complaintsText = (count) => `${formatCount(count)} ${plural(count, ['жалоба', 'жалобы', 'жалоб'])}`;
+
 function roleHighlights(role) {
   const list = element('div', 'role-card__highlights');
-  const { dko, antidriver, driver } = role;
-  const share = element('span', 'role-card__highlight-value');
-  if (dko) share.append(percent(dko.share), ' ', roleLead(dko.delta === null ? null : dko.delta * 100, dko.delta !== null, { shape: DELTA_SHAPES.share, growth: GROWTH.bad },
-    role.previousCount ? 'в прошлом месяце нет размеченного негатива — сравнить не с чем' : NO_PREVIOUS));
-  const impact = (item) => {
+  const noBase = role.previousCount ? 'в прошлом месяце нет размеченного негатива — сравнить не с чем' : NO_PREVIOUS;
+  const tiles = role.categories.map((category, index) => {
     const value = element('span', 'role-card__highlight-value');
-    if (item) value.append(delta({ text: formatImpact(roundImpact(item.impact)), direction: item.impact < 0 ? 'down' : 'up', className: 'metric__lead' }));
-    return value;
-  };
-  const triggerHint = (item, missing) => (item ? `${item.name}: вклад ${formatImpact(roundImpact(item.impact))} в изменение VOC к прошлому месяцу; ${item.ratings ? `VOC ${vocText(item.voc)}, ${formatRatings(item.ratings)}` : 'в этом месяце оценок нет'}` : missing);
-  const noChange = role.previousCount ? 'нет триггера, который сдвинул VOC в эту сторону' : NO_PREVIOUS;
-  list.append(
-    highlightTile('Категория негатива', dko, share, dko ? `${dko.name}: ${percent(dko.share)} негатива роли за месяц` : 'нет негатива с понятной категорией: «Прочее» и технические не считаются'),
-    highlightTile('Тянет вниз', antidriver, impact(antidriver), triggerHint(antidriver, noChange)),
-    highlightTile('Тянет вверх', driver, impact(driver), triggerHint(driver, noChange)),
-  );
+    value.append(`урон ${percent(category.share)}`, ' ',
+      roleLead(category.delta === null ? null : category.delta * 100, category.delta !== null, { shape: DELTA_SHAPES.share, growth: GROWTH.bad }, noBase));
+    const hint = `${category.name}: ${index + 1}-я по частоте, ${complaintsText(category.complaints)} роли за месяц; урон ${percent(category.share)} — доля категории в потерях VOC от размеченного негатива`;
+    return highlightTile(complaintsText(category.complaints), category, value, hint);
+  });
+  list.append(...(tiles.length ? tiles : [highlightTile('Категории негатива', null, null, 'нет негатива с понятной категорией: «Прочее» и технические не считаются')]));
   return list;
 }
 
@@ -722,14 +716,11 @@ function roleHint(role, data, hasPrevious) {
   return hint;
 }
 
-/*
-  Запятая крупного VOC плитки (встреча 9.12): на 72 px у гарнитуры она длинная и разрывает число — своим узким знаком.
-  Текст и доступное имя — те же «4,91»: формат ru-RU (D-20) не меняется
-*/
-function narrowComma(pair) {
+/* Крупный VOC плитки — с точкой (решение пользователя 10.12): исключение из D-20, только для этого числа */
+function decimalDot(pair) {
   const number = pair.querySelector('.metric__value');
-  const [whole, fraction] = number?.textContent.split(',') ?? [];
-  if (fraction !== undefined) number.replaceChildren(whole, element('span', 'role-card__comma', ','), fraction);
+  const [digits] = number?.childNodes ?? [];
+  if (digits) digits.textContent = digits.textContent.replace(',', '.');
   return pair;
 }
 
@@ -775,7 +766,7 @@ export const digestRole = (index) => (block, context) => {
   const vocFigure = element('div', 'metric');
   const hasPrevious = role.countDelta !== null;
   /* Дельта VOC и «?» — общей группой пары числа (`pairNode({ hint })`), как у карточек сегментов */
-  const pair = narrowComma(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious, { strong: true }), undefined, { hint: roleHint(role, data, hasPrevious) }));
+  const pair = decimalDot(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious, { strong: true }), undefined, { hint: roleHint(role, data, hasPrevious) }));
   vocFigure.append(planToneValue(pair, role.voc, data.plan),
     /* Оценки с дельтой — общей парой карточек метрик (J-280); без прошлого месяца — прочерк (J-172) */
     roleMetaRow(role, data, hasPrevious));

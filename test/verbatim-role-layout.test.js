@@ -1,6 +1,6 @@
 /**
- * «Топ проблем» на странице роли: таблица слева, справа — сводка выбранной проблемы с динамикой и под ней
- * её цитаты со своей вертикальной прокруткой. На главной и у аналитика — карточка над таблицей.
+ * «Топ проблем» на страницах ролей и «Для продакта»: таблица слева, справа — сводка выбранной проблемы с динамикой и
+ * под ней её цитаты со своей вертикальной прокруткой. У аналитика и в «Роли 2» — карточка над таблицей.
  */
 
 import { test } from 'node:test';
@@ -12,7 +12,7 @@ import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
 const { LOADING, createBlock } = await import('../site/js/shell/block.js');
-const { renderVerbatimCards, isRolePage } = await import('../site/js/blocks/verbatim-cards.js');
+const { renderVerbatimCards, isSideBySide } = await import('../site/js/blocks/verbatim-cards.js');
 
 const period = { from: '2026-05-01', to: '2026-05-31' };
 const day = (index) => `2026-05-${String(1 + (index % 28)).padStart(2, '0')}`;
@@ -33,14 +33,14 @@ const click = (node) => { for (let current = node; current; current = current.pa
 const names = (block) => block.element.querySelectorAll('.problem-table__name');
 const sideQuotes = (block) => block.element.querySelector('.problem-side__quotes')?.querySelectorAll('.verbatim-feed__quote') ?? [];
 
-test('страницы ролей — только четыре пункта меню ролей: главная, «Для аналитика» и «Роли 2» остаются с карточкой над таблицей', () => {
-  for (const page of ['role-owner', 'role-accountant', 'role-finexpert', 'role-boss']) assert.equal(isRolePage({ state: { page } }), true, page);
-  for (const page of ['voc', 'analyst', 'roles2', 'roles', undefined]) assert.equal(isRolePage({ state: { page } }), false, String(page));
-  assert.equal(isRolePage({}), false, 'контекст без состояния — не страница роли');
+test('таблица рядом со сводкой — на четырёх страницах ролей и «Для продакта»; «Для аналитика» и «Роли 2» — с карточкой над таблицей', () => {
+  for (const page of ['role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'voc']) assert.equal(isSideBySide({ state: { page } }), true, page);
+  for (const page of ['analyst', 'roles2', 'roles', undefined]) assert.equal(isSideBySide({ state: { page } }), false, String(page));
+  assert.equal(isSideBySide({}), false, 'контекст без состояния — карточка над таблицей');
 });
 
-test('страница роли: под строкой контролов таблица слева, справа — сводка и под графиком цитаты выбранной проблемы', () => {
-  const block = render('role-accountant');
+for (const page of ['role-accountant', 'voc']) test(`${page}: под строкой контролов таблица слева, справа — сводка и под графиком цитаты выбранной проблемы`, () => {
+  const block = render(page);
   const column = block.element.querySelector('.verbatim-problems__list');
   const [toolbar, split, ...rest] = column.children;
   assert.ok(toolbar.classList.contains('problem-toolbar'));
@@ -108,8 +108,8 @@ test('страница роли: выбор строки меняет сводк
   assert.equal(document.activeElement, target);
 });
 
-test('главная, «Для аналитика» и «Роли 2»: карточка выбранной проблемы с цитатами — над таблицей, правой колонки нет', () => {
-  for (const [page, extra] of [['voc', {}], ['analyst', { analyst: true }], ['roles2', {}]]) {
+test('«Для аналитика» и «Роли 2»: карточка выбранной проблемы с цитатами — над таблицей, правой колонки нет', () => {
+  for (const [page, extra] of [['analyst', { analyst: true }], ['roles2', {}]]) {
     const block = render(page, extra);
     assert.equal(block.element.querySelector('.problem-view__split'), null, page);
     assert.equal(block.element.querySelector('.problem-side__quotes'), null, page);
