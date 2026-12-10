@@ -20,15 +20,18 @@ test('шаблон листа из документации читается б�
 });
 
 test('колонки читаются по имени в любом порядке и регистре', () => {
-  const { rows } = parseFirings([['Срабатываний', 'ТРИГГЕР', 'Роль', 'Дата', 'Канал'], ['7', 'Вход', 'Бухгалтер', '2026-05-01', 'ABM']]);
+  const { rows } = parseFirings([['Срабатываний', 'ТРИГГЕР', 'Роль', 'Дата', 'Канал'], ['7', 'Вход', 'Бухгалтер', '2026-05-01', 'ABM'], ['3', 'Вход', 'Бухгалтер', '2026-05-01', 'ниб']]);
 
-  assert.deepEqual(rows, [{ channel: 'АБМ', date: '2026-05-01', role: 'Бухгалтер', trigger: 'Вход', os: null, count: 7 }]);
+  assert.deepEqual(rows.map(({ channel }) => channel), ['АБМ', 'НИБ']);
+  assert.deepEqual(rows[0], { channel: 'АБМ', date: '2026-05-01', role: 'Бухгалтер', trigger: 'Вход', os: null, count: 7 });
 });
 
 test('дата — ISO, ДД.ММ.ГГГГ или число Excel; несуществующая — не дата', () => {
   assert.equal(firingDate('2026-05-10'), '2026-05-10');
   assert.equal(firingDate('10.05.2026'), '2026-05-10');
   assert.equal(firingDate('46152'), '2026-05-10');
+  assert.equal(firingDate('46152.75'), '2026-05-10', 'время дня не сдвигает дату');
+  assert.equal(firingDate('1.05.2026'), '2026-05-01');
   assert.equal(firingDate('30.02.2026'), null);
   assert.equal(firingDate('май'), null);
 });
@@ -40,6 +43,12 @@ test('срабатываний — целое не меньше нуля, с п�
   assert.equal(firingCount('1.5'), null);
   assert.equal(firingCount('-3'), null);
   assert.equal(firingCount(''), null);
+});
+
+test('тысячи через запятую или точку неоднозначны и не читаются как единица', () => {
+  assert.equal(firingCount('1,000'), null);
+  assert.equal(firingCount('1.000'), null);
+  assert.equal(firingCount('1000.000'), 1000);
 });
 
 test('ошибка строки называет номер строки листа и причину, строка не входит в результат', () => {
@@ -85,6 +94,13 @@ test('строка без ОС и строки по ОС одного дня н�
     ['АБМ', '2026-05-10', 'Бухгалтер', 'Вход', '8', '']]);
 
   assert.deepEqual(errors, [{ row: 4, reason: 'смешаны строка без ОС и строки по ОС' }]);
+});
+
+test('строка по ОС после строки без ОС того же дня — тоже смешение', () => {
+  const { errors } = parseFirings([[...HEADER, 'ос'],
+    ['АБМ', '2026-05-10', 'Бухгалтер', 'Вход', '8', ''], ['АБМ', '2026-05-10', 'Бухгалтер', 'Вход', '5', 'ios']]);
+
+  assert.deepEqual(errors, [{ row: 3, reason: 'смешаны строка без ОС и строки по ОС' }]);
 });
 
 test('ошибка заголовка отклоняет лист целиком', () => {

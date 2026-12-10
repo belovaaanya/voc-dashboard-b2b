@@ -9,7 +9,7 @@ import { osCode } from './dimensions.js';
 export const FIRINGS_SHEET = 'firings';
 const COLUMNS = { канал: 'channel', дата: 'date', роль: 'role', триггер: 'trigger', срабатываний: 'count' };
 const OPTIONAL_COLUMNS = { ос: 'os' };
-const CHANNEL_ALIASES = new Map([['nib', 'НИБ'], ['abm', 'АБМ']]);
+const CHANNEL_ALIASES = new Map([['nib', 'НИБ'], ['abm', 'АБМ'], ['ниб', 'НИБ'], ['абм', 'АБМ']]);
 /* Как PLACEHOLDERS в tools/voc_schema.py: заглушка — не значение */
 const PLACEHOLDERS = new Set(['n/a', '#n/a', 'н/д', '#н/д', 'null', 'none', 'nan', '-', '—', '–']);
 /* Первый день счёта дат Excel (1900-система с ложным 29.02.1900) */
@@ -23,22 +23,26 @@ function channelOf(value) {
   return CHANNEL_ALIASES.get(written.toLowerCase()) ?? written;
 }
 
-/** `ГГГГ-ММ-ДД`, `ДД.ММ.ГГГГ` или число дат Excel → ISO; иное — `null`. */
+/** `ГГГГ-ММ-ДД`, `Д.М.ГГГГ` или число дат Excel → ISO; иное — `null`. */
 export function firingDate(value) {
   const written = text(value);
   if (isIsoDate(written)) return written;
-  const dotted = written.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+  const dotted = written.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
   if (dotted) {
-    const iso = `${dotted[3]}-${dotted[2]}-${dotted[1]}`;
+    const iso = `${dotted[3]}-${dotted[2].padStart(2, '0')}-${dotted[1].padStart(2, '0')}`;
     return isIsoDate(iso) ? iso : null;
   }
-  if (/^\d{5}(?:[.,]0+)?$/.test(written)) return isoDate(new Date(EXCEL_EPOCH + Number.parseInt(written, 10) * MS_PER_DAY));
+  /* Дробная часть числа Excel — время дня */
+  if (/^\d{5}(?:[.,]\d+)?$/.test(written)) return isoDate(new Date(EXCEL_EPOCH + Number.parseInt(written, 10) * MS_PER_DAY));
   return null;
 }
 
 /** Целое не меньше нуля; пробел — разделитель тысяч, `1234.0` из CSV — тоже целое. Иное — `null`. */
 export function firingCount(value) {
-  const written = text(value).replace(/[\s  ]/gu, '').replace(/[.,]0+$/, '');
+  const spaced = text(value).replace(/[\s\u00a0\u202f]/gu, '');
+  /* «1,000» и «1.000» — тысяча или единица по локали: ошибка строки вместо веса в 1000 раз меньше */
+  if (/^\d{1,3}(?:[.,]\d{3})+$/.test(spaced)) return null;
+  const written = spaced.replace(/[.,]0+$/, '');
   return /^\d+$/.test(written) ? Number(written) : null;
 }
 

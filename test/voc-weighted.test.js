@@ -48,6 +48,12 @@ test('вес сценария — сумма срабатываний всех �
   assert.equal(result.scenarios[0].weight, 35);
 });
 
+test('срабатывания другой роли или канала в вес не входят', () => {
+  const firings = [...paperFirings, firing('Вход', 5000, { role: 'Бухгалтер' }), firing('Вход', 5000, { channel: 'НИБ' })];
+
+  assert.equal(calc(paperRatings, firings).voc, 4.1);
+});
+
 test('неделя через границу месяцев берёт срабатывания и оценки только своих дней', () => {
   const week = { from: '2026-04-27', to: '2026-05-03' };
   const firings = [
