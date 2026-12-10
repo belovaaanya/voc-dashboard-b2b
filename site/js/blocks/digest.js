@@ -706,14 +706,11 @@ function roleHint(role, data, hasPrevious) {
   return hint;
 }
 
-/*
-  Запятая крупного VOC плитки (встреча 9.12): на 72 px у гарнитуры она длинная и разрывает число — своим узким знаком.
-  Текст и доступное имя — те же «4,91»: формат ru-RU (D-20) не меняется
-*/
-function narrowComma(pair) {
+/* Крупный VOC плитки — с точкой (решение пользователя 10.12): исключение из D-20, только для этого числа */
+function decimalDot(pair) {
   const number = pair.querySelector('.metric__value');
-  const [whole, fraction] = number?.textContent.split(',') ?? [];
-  if (fraction !== undefined) number.replaceChildren(whole, element('span', 'role-card__comma', ','), fraction);
+  const [digits] = number?.childNodes ?? [];
+  if (digits) digits.textContent = digits.textContent.replace(',', '.');
   return pair;
 }
 
@@ -759,7 +756,7 @@ export const digestRole = (index) => (block, context) => {
   const vocFigure = element('div', 'metric');
   const hasPrevious = role.countDelta !== null;
   /* Дельта VOC и «?» — общей группой пары числа (`pairNode({ hint })`), как у карточек сегментов */
-  const pair = narrowComma(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious, { strong: true }), undefined, { hint: roleHint(role, data, hasPrevious) }));
+  const pair = decimalDot(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious, { strong: true }), undefined, { hint: roleHint(role, data, hasPrevious) }));
   vocFigure.append(planToneValue(pair, role.voc, data.plan),
     /* Оценки с дельтой — общей парой карточек метрик (J-280); без прошлого месяца — прочерк (J-172) */
     roleMetaRow(role, data, hasPrevious));
