@@ -234,6 +234,15 @@ body::before {
   list-style: none;
 }
 
+/* В свёрнутом меню полоса отняла бы ширину у пунктов и мигала бы при сворачивании: список прокручивается без неё */
+:root[data-nav='collapsed'] .side-nav__list {
+  scrollbar-width: none;
+}
+
+:root[data-nav='collapsed'] .side-nav__list::-webkit-scrollbar {
+  display: none;
+}
+
 /* Кольцо фокуса внутри пункта: прокручиваемый список обрезал бы внешнее */
 .side-nav__list .side-nav__link:focus-visible {
   outline-offset: calc(-1 * var(--focus-ring));

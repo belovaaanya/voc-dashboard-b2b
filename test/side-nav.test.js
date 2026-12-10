@@ -122,3 +122,12 @@ test('меню по умолчанию раскрыто; браузер помн
   assert.equal(stored.has('voc.nav'), false, 'раскрытое — состояние по умолчанию, его не запоминаем');
   delete globalThis.localStorage;
 });
+
+test('прокрутка списка пунктов переживает перерисовку меню: смена среза не отбрасывает его к началу', () => {
+  const host = document.createElement('nav');
+  const context = { manifest, source: 'export', rowsInSlice: 1, page: 'voc', onNavigate() {} };
+  renderSideNav(host, context);
+  host.querySelector('.side-nav__list').scrollTop = 120;
+  renderSideNav(host, { ...context, rowsInSlice: 2 });
+  assert.equal(host.querySelector('.side-nav__list').scrollTop, 120);
+});

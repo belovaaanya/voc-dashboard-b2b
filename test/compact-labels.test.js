@@ -75,7 +75,7 @@ test('табы каналов на странице одного канала: �
   const wrap = renderChannels(['АБМ', 'НИБ'], { channel: 'АБМ' }, label, () => {}, 'АБМ');
   const [own, other] = wrap.querySelector('.segmented').children;
   assert.deepEqual([own.getAttribute('aria-disabled'), other.getAttribute('aria-disabled')], [null, 'true']);
-  assert.deepEqual(titled(other), ['На этой странице только АБМ']);
+  assert.deepEqual(titled(other), ['НИБ. На этой странице только АБМ'], 'у НИБ нет полной подписи в LABELS — код');
   const free = renderChannels(['АБМ', 'НИБ'], { channel: 'АБМ' }, label, () => {});
   assert.equal(free.querySelector('.segmented').children[1].getAttribute('aria-disabled'), null, 'positive control: без страницы одного канала');
 });

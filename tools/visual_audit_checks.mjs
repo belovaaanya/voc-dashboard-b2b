@@ -297,6 +297,8 @@ export function auditStates(period, channel) {
   const custom = (from, to, extra = '') => `?channel=${encodeURIComponent(channel)}&preset=custom&from=${from}&to=${to}${extra}`;
   return [
     { name: 'default', query: '' },
+    /* Низкое окно ноутбука: все пункты меню разработчика не влезают, «Свернуть меню» должна остаться на экране (nav-reach) */
+    { name: 'short-window', query: '', height: 760 },
     /* J-50: вкладок календаря нет — одна лента всех типов снимается состоянием по умолчанию */
     { name: 'small-sample', query: custom(period.from, period.to, `&segment=${encodeURIComponent('КИБ')}`) },
     { name: 'selected-days', query: '?days=2026-05-19,2026-05-21' },

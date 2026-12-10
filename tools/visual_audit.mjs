@@ -52,6 +52,11 @@ export function ensureData() {
 export function serveSite() {
   const server = createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    /* Режим разработчика, как у локального start.sh: состояния снимают страницы «в разработке» и полное меню */
+    if (pathname === '/api/developer') {
+      response.writeHead(200, { 'Content-Type': TYPES['.json'] }).end('{"developer": true}');
+      return;
+    }
     const file = path.join(SITE, pathname.endsWith('/') ? `${pathname}index.html` : pathname);
     if (!file.startsWith(SITE)) {
       response.writeHead(403).end();
@@ -423,7 +428,7 @@ function collect() {
 }
 
 async function auditState(browser, origin, state, width, out) {
-  await browser.send('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  await browser.send('Emulation.setDeviceMetricsOverride', { width, height: state.height ?? HEIGHT, deviceScaleFactor: 1, mobile: false });
   /* Снимок не должен поймать карточку на середине проявления (D-56) */
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await browser.send('Page.navigate', { url: `${origin}/${state.query}` });

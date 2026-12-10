@@ -44,7 +44,7 @@ export function renderChannels(channels, state, label, onChange, pageChannel = n
     options: channels.map((channel) => ({
       value: channel,
       label: channel,
-      title: locked(channel) ? `На этой странице только ${pageChannel}` : label(CHANNEL_DIMENSION, channel),
+      title: locked(channel) ? `${label(CHANNEL_DIMENSION, channel)}. На этой странице только ${pageChannel}` : label(CHANNEL_DIMENSION, channel),
       disabled: locked(channel),
     })),
     selected: state.channel,
