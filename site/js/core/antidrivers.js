@@ -32,7 +32,7 @@ function antidriverCategoryValues(row, reference) {
 }
 
 /* `ДКО` — категория основного негатива факта (`R-38`, `R-48`): не фильтр шапки, поэтому не в `DIMENSIONS` */
-export const CATEGORY_CUT = { key: 'category', title: 'ДКО', fullTitle: 'Категория основного негатива', values: antidriverCategoryValues };
+export const CATEGORY_CUT = { key: 'category', title: 'Категории негатива', fullTitle: 'Категория основного негатива', values: antidriverCategoryValues };
 
 /*
   J-112: разрез версий приложения — только у АБМ, хотя версии бывают и у НИБ. Номера версий

@@ -132,7 +132,7 @@ test('J-112 АБМ SHOULD add «Версии» last; OS is a switch «Обе / A
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   renderAntidrivers(block, contextFor());
   const cuts = tabs(block, CUT);
-  assert.deepEqual(cuts, ['Триггеры', 'Продукты', 'ДКО', 'Версии']);
+  assert.deepEqual(cuts, ['Триггеры', 'Продукты', 'Категории негатива', 'Версии']);
   assert.equal(group(block, OS), undefined, 'у других разрезов переключателя ОС нет');
   click(block, CUT, 'Версии');
   assert.deepEqual(tabs(block, OS), ['Обе', 'Android', 'iOS']);

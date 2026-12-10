@@ -544,7 +544,7 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead, 
   const legend = legendFor(highlightOf(context), columnPlans, columns, quarterLegend);
   if (isCategoryCut()) {
     const metric = segmented({
-      label: 'Показатель ДКО',
+      label: 'Показатель категорий негатива',
       options: highlightModes(CATEGORY_CUT.key).map((value) => ({ value, ...CATEGORY_HIGHLIGHT_OPTIONS[value] })),
       selected: selectedCategoryHighlight,
       onSelect: (value) => {

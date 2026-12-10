@@ -77,7 +77,7 @@ test('на странице дайджеста нет «Скопировать �
 test('пустой блок дайджеста — «Нет данных за этот месяц», без совета снять фильтры', async () => {
   const { createBlock, EMPTY } = await import('../site/js/shell/block.js');
   const { renderDigestStability } = await import('../site/js/blocks/digest.js');
-  const block = createBlock({ id: 'digest-stability', title: 'ДКО: стабильность' });
+  const block = createBlock({ id: 'digest-stability', title: 'Категории негатива: стабильность' });
   renderDigestStability(block, { channelRows: [], state: { channel: 'АБМ' }, period: { from: '2026-05-01', to: '2026-05-31' }, reference: null });
   const text = block.element.textContent;
   assert.match(text.replace(/\s/g, " "), /Нет данных за этот месяц/);
