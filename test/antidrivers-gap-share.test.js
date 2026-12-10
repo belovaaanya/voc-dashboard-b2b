@@ -84,11 +84,12 @@ const marks = (block) => block.element.querySelectorAll('.heatmap__gap-share');
 test('main page row SHOULD carry its share of the gap to 5 and name both numbers for the screen reader', () => {
   const block = render(period());
   const button = pick(block, 'Платёж');
-  assert.equal(block.element.querySelector('.heatmap__gap-share-head').textContent, 'Урон');
+  assert.equal(block.element.querySelector('.heatmap__gap-share-head').textContent, 'ОценокУрон');
   const mark = button.querySelector('.heatmap__gap-share');
   assert.equal(mark.textContent, '75,0\u00a0%');
   assert.equal(mark.getAttribute('aria-hidden'), 'true');
-  assert.equal(button.getAttribute('aria-description'), 'Урон за период: 75,0\u00a0% разрыва до 5 · урон −0,750 VOC');
+  assert.equal(button.querySelector('.heatmap__mentions').textContent, '3');
+  assert.equal(button.getAttribute('aria-description'), '3 оценки с упоминанием. Урон за период: 75,0\u00a0% разрыва до 5 · урон −0,750 VOC');
 });
 
 test('main page map at VOC 5 SHOULD carry no damage mark', () => {
@@ -127,4 +128,35 @@ test('click on the damage mark SHOULD stay with its hint and not reach the row b
   let stopped = false;
   pick(render(period()), 'Платёж').querySelector('.heatmap__gap-share').dispatch('click', { stopPropagation() { stopped = true; } });
   assert.equal(stopped, true);
+});
+
+const orderBy = (block, label) => [...block.element.querySelectorAll('.segmented')
+  .find((group) => group.getAttribute('aria-label') === 'Ключевые срезы: порядок строк').children]
+  .find((tab) => tab.dataset.label === label).dispatch('click');
+const rowKeys = (block) => block.element.querySelectorAll('.heatmap__row-pick').map((button) => button.dataset.pickKey);
+
+/* «Выписка» частая, но почти без урона; «Платёж» реже, зато весь разрыв — его */
+const damageVsFrequency = () => [
+  on('2026-05-01', 1, ['Платёж']),
+  on('2026-05-01', 5, ['Выписка']),
+  on('2026-05-02', 5, ['Выписка']),
+  on('2026-05-02', 4, ['Выписка']),
+];
+
+test('order by damage SHOULD put the biggest share of the gap first, and frequency SHOULD bring the default order back', () => {
+  const block = render(damageVsFrequency());
+  assert.deepEqual(rowKeys(block), ['Выписка', 'Платёж'], 'positive control: по частотности первой идёт частая строка');
+  orderBy(block, 'По урону');
+  assert.deepEqual(rowKeys(block), ['Платёж', 'Выписка']);
+  assert.match(block.element.querySelector('.heatmap-pagination__status').textContent, /^По урону · /);
+  orderBy(block, 'По частотности');
+  assert.deepEqual(rowKeys(block), ['Выписка', 'Платёж']);
+  assert.match(block.element.querySelector('.heatmap-pagination__status').textContent, /^По частотности · /);
+});
+
+test('row order control SHOULD live only where rows carry damage: not in the analyst section, not on ДКО', () => {
+  const control = (block) => block.element.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Ключевые срезы: порядок строк');
+  assert.ok(control(render(period())), 'positive control: на главной переключатель есть');
+  assert.equal(control(render(period(), { analyst: true })), undefined);
+  assert.equal(control(render(period(), { cut: 'Категории негатива' })), undefined);
 });

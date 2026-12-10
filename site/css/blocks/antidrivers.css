@@ -398,27 +398,38 @@
   text-align: center;
 }
 
-/* Урон строки за период на главной — тихое число у правого края подписи; ширина под «100,0 %», чтобы метки ОС стояли колонкой */
+/* Оценки и урон строки за период на главной — тихие числа у правого края подписи; ширины под «9 999» и «100,0 %», чтобы метки ОС стояли колонкой */
+.heatmap__mentions,
 .heatmap__gap-share {
   flex: none;
-  min-inline-size: 6ch;
-  margin-inline-start: auto;
   text-align: end;
   color: var(--color-text-tertiary);
   font: var(--type-axis);
   letter-spacing: var(--tracking-axis);
 }
 
-.heatmap__os + .heatmap__gap-share {
+.heatmap__mentions {
+  min-inline-size: 5ch;
+  margin-inline-start: auto;
+}
+
+.heatmap__gap-share {
+  min-inline-size: 6ch;
+}
+
+.heatmap__os + .heatmap__mentions {
   margin-inline-start: 0;
 }
 
-/* Подпись над числами урона — у того же правого края, тоном дат над колонками */
+/* Подписи над числами строк — над теми же колонками, тоном дат над колонками */
 .heatmap__gap-share-head {
-  display: block;
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
   padding-inline-end: var(--space-2);
-  color: var(--color-text-tertiary);
+}
+
+.heatmap__gap-share-head > span {
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
-  text-align: end;
 }

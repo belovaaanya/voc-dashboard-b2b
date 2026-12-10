@@ -164,7 +164,9 @@ export function createBlock({ id, title, modifier, compact = false, level = 2 })
   }
 
   const head = element('div', 'card__head');
-  const heading = element(`h${level}`, 'card__title');
+  /* Страницу называет h1 шапки: заголовок карточки-шапки страницы — только для screen reader, второго крупного нет */
+  const pageHead = /(^|\s)card--page-head(\s|$)/.test(modifier ?? '');
+  const heading = element(`h${level}`, pageHead ? 'card__title visually-hidden' : 'card__title');
   heading.append(...withStars(bindShortWords(title)));
   const tools = element('div', 'card__tools');
   const marker = element('span', 'card__marker');
@@ -186,7 +188,7 @@ export function createBlock({ id, title, modifier, compact = false, level = 2 })
       if (link) link.replaceChildren(...withStars(text));
       heading.replaceChildren(...(link ? [link] : withStars(text)), help);
       withFullLabel(heading, full);
-      heading.classList.toggle('visually-hidden', hidden);
+      heading.classList.toggle('visually-hidden', hidden || pageHead);
     },
     /* J-?: метка статуса карточки; null — снять. Шапка блока (setHead) её не трогает */
     setStatusLabel(node) {
