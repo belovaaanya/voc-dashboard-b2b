@@ -117,7 +117,7 @@ test('J-14 вторая строка: без кольца; J-65 — дельта
   assert.ok(classes(figure).includes('value-delta--wrap'), 'плитка: не помещаясь, дельта уходит под число (J-96)');
   assert.ok(classes(figure.children[0]).includes('metric__value'));
   assert.ok(classes(figure.children[1]).includes('metric__lead'));
-  assert.match(readableText(figure.children[1]), /^\+33,3/);
+  assert.match(readableText(figure.children[1]), /^рост 33,3/);
 });
 
 test('слот marker шапки: точка перед заголовком, вызов setHead без аргументов её гасит', async () => {

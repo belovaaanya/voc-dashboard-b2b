@@ -25,9 +25,20 @@ test('C-04 дельта: тон из направления или явный, �
   const up = delta({ text: '+0,09', direction: 'up', caption: 'рост к предыдущему периоду' });
   assert.deepEqual([classes(up)[0], toneOf(up)], ['delta', 'tone--positive']);
   assert.equal([...up.children].find((child) => child.tag === 'svg').attributes['aria-hidden'], 'true');
-  assert.equal(readableText(up), '+0,09, рост к предыдущему периоду');
+  assert.equal(readableText(up), 'рост 0,09, рост к предыдущему периоду');
   assert.equal(toneOf(delta({ text: '1,5 %', direction: 'up', tone: 'negative' })), 'tone--negative');
   assert.equal([...delta({ text: '-0,17', tone: 'negative', arrow: false }).children].some((child) => child.tag === 'svg'), false);
+});
+
+test('C-04 дельта со стрелкой — без знака: стрелка и есть знак, направление для screen reader названо словом', () => {
+  const visible = (node) => [...node.children].filter((child) => child.tag === 'span' && child.attributes.class !== 'visually-hidden').map((child) => child.textContent);
+  assert.deepEqual(['+0,02', '−3 928', '+1,1 п. п.', '-0,005'].map((text, index) => visible(delta({ text, direction: index % 2 ? 'down' : 'up' }))),
+    [['0,02'], ['3 928'], ['1,1 п. п.'], ['0,005']]);
+  assert.equal(readableText(delta({ text: '−541', direction: 'down' })), 'падение 541');
+  assert.equal(readableText(delta({ text: '0,00', direction: 'flat' })), 'без изменений 0,00');
+  /* Без стрелки направление несёт только знак; число-не-изменение (`plain`) не трогаем */
+  assert.equal(readableText(delta({ text: '−0,17', direction: 'down', arrow: false })), '−0,17');
+  assert.equal(readableText(delta({ text: '12,5 %', direction: 'down', plain: true })), '12,5 %');
 });
 
 test('C-04 тон вклада по знаку: неизвестный и нулевой вклад — нейтральный', () => {
