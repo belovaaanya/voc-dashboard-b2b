@@ -240,7 +240,7 @@ export function renderSideNav(host, context) {
   logo.append(element('strong', null, 'VOC'), element('span', 'side-nav__label', ' Dashboard'));
   brand.append(logo);
 
-  const list = element('ul', 'side-nav__list');
+  const list = element('ul', 'side-nav__list scroll-area');
   const page = context?.page ?? HOME_PAGE;
   const developer = isDeveloperMode();
   /* J-?: страница «в разработке» вне режима разработчика — без пункта меню */

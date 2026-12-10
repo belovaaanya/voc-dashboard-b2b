@@ -416,8 +416,10 @@ function collect() {
   const scrolled = scrollY;
   scrollTo(0, 0);
   const boardTop = surface && menu ? { board: surface.getBoundingClientRect().top, menu: menu.getBoundingClientRect().top } : null;
+  const navToggle = menu?.querySelector('[data-action="nav-toggle"]');
+  const navReach = navToggle ? { toggle: navToggle.getBoundingClientRect().bottom, menu: menu.getBoundingClientRect().bottom, viewport: innerHeight } : null;
   scrollTo(0, scrolled);
-  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, boundedRows, summaryOverflow, textStyles, boardTop };
+  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, boundedRows, summaryOverflow, textStyles, boardTop, navReach };
 }
 
 async function auditState(browser, origin, state, width, out) {
