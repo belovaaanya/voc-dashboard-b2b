@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeElement, installFakeDocument } from './fake-dom.js';
-import { hoverTooltip, closeHoverTooltip } from '../site/js/components/hover-tooltip.js';
+import { hoverTooltip, closeHoverTooltip, titleTooltips } from '../site/js/components/hover-tooltip.js';
 
 installFakeDocument();
 
@@ -73,3 +73,95 @@ test('J-14 unsupported Popover API uses a body portal, removes it on close and p
     delete globalThis.innerHeight;
   }
 });
+
+function withTitleTooltips(run) {
+  const observers = [];
+  globalThis.MutationObserver = class {
+    constructor(callback) { this.callback = callback; }
+    observe(node) { this.node = node; observers.push(this); }
+    disconnect() { observers.splice(observers.indexOf(this) >>> 0, 1); }
+  };
+  globalThis.innerWidth = 800;
+  globalThis.innerHeight = 600;
+  const root = new FakeElement('main');
+  document.body.append(root);
+  titleTooltips(root);
+  const flush = () => [...observers].forEach((observer) => observer.callback());
+  const panel = () => document.body.querySelector('.summary-tooltip');
+  try {
+    run({ root, flush, panel });
+  } finally {
+    closeHoverTooltip();
+    root.remove();
+    delete globalThis.MutationObserver;
+    delete globalThis.innerWidth;
+    delete globalThis.innerHeight;
+  }
+}
+
+test('title shows at once as the project tooltip and comes back when the pointer leaves', () => withTitleTooltips(({ root, panel }) => {
+  const note = document.createElement('p');
+  note.setAttribute('title', 'Подключаем MAU и рассылки опроса');
+  const word = document.createElement('span');
+  note.append(word);
+  const other = document.createElement('div');
+  root.append(note, other);
+
+  root.dispatch('pointerover', { target: word, pointerType: 'mouse', clientX: 40 });
+  assert.equal(panel().hidden, false);
+  assert.equal(panel().textContent, 'Подключаем MAU и рассылки опроса');
+  assert.equal(note.getAttribute('title'), '', 'an empty title keeps the browser from showing its own late tooltip');
+  assert.equal(note.getAttribute('aria-description'), 'Подключаем MAU и рассылки опроса', 'screen reader keeps the hint');
+
+  root.dispatch('pointerover', { target: note, pointerType: 'mouse', clientX: 60 });
+  assert.equal(panel().hidden, false, 'moving inside the target keeps it open');
+
+  root.dispatch('pointerover', { target: other, pointerType: 'mouse' });
+  assert.equal(panel(), null);
+  assert.equal(note.getAttribute('title'), 'Подключаем MAU и рассылки опроса');
+  assert.equal(note.hasAttribute('aria-description'), false);
+
+  root.dispatch('pointerover', { target: note, pointerType: 'mouse' });
+  root.dispatch('keydown', { key: 'Escape' });
+  assert.equal(panel(), null);
+  assert.equal(note.getAttribute('title'), '', 'Escape hides, the native tooltip stays off while the pointer is over');
+  root.dispatch('pointerout', { target: note, relatedTarget: null });
+  assert.equal(note.getAttribute('title'), 'Подключаем MAU и рассылки опроса');
+}));
+
+test('title changed or removed by code while the tooltip is open is not restored stale', () => withTitleTooltips(({ root, flush, panel }) => {
+  const button = document.createElement('button');
+  button.setAttribute('title', 'Развернуть меню');
+  root.append(button);
+
+  root.dispatch('pointerover', { target: button, pointerType: 'mouse' });
+  button.setAttribute('title', 'Скрыть: меню');
+  flush();
+  assert.equal(panel().textContent, 'Скрыть: меню');
+  assert.equal(button.getAttribute('title'), '');
+
+  button.removeAttribute('title');
+  flush();
+  assert.equal(panel(), null);
+  root.dispatch('pointerout', { target: button, relatedTarget: null });
+  assert.equal(button.hasAttribute('title'), false);
+  assert.equal(button.hasAttribute('aria-description'), false);
+}));
+
+test('touch and focus without focus-visible keep the title untouched', () => withTitleTooltips(({ root, panel }) => {
+  const cell = document.createElement('td');
+  cell.setAttribute('title', 'Полный текст');
+  root.append(cell);
+
+  root.dispatch('pointerover', { target: cell, pointerType: 'touch' });
+  root.dispatch('focusin', { target: cell });
+  assert.equal(panel(), null);
+  assert.equal(cell.getAttribute('title'), 'Полный текст');
+
+  cell.matches = (selector) => selector === ':focus-visible';
+  root.dispatch('focusin', { target: cell });
+  assert.equal(panel().textContent, 'Полный текст');
+  root.dispatch('focusout', { target: cell });
+  assert.equal(panel(), null);
+  assert.equal(cell.getAttribute('title'), 'Полный текст');
+}));
