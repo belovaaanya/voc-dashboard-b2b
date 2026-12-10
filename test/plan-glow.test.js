@@ -70,7 +70,8 @@ test('J-67 карточка сегмента ставит уровень на с
 test('J-89 свечение угла у кольца: тон кольца, под содержимым, гаснет при служебном состоянии', () => {
   const css = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
   const tokens = readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
-  const section = css.slice(css.indexOf('── Свечение по плану'));
+  const from = css.indexOf('── Свечение по плану');
+  const section = css.slice(from, css.indexOf("content: none;\n}", from) + "content: none;\n}".length);
   const selectors = section.match(/^\.card--plan-glow\[data-plan-glow[^{,\n]*/gm) ?? [];
   assert.ok(selectors.length >= 6, 'positive control: правила свечения найдены');
   for (const selector of selectors) assert.match(selector, /:not\(:has\(\.state\)\)/, 'без служебного состояния: ошибка не светится планом');
@@ -79,6 +80,10 @@ test('J-89 свечение угла у кольца: тон кольца, по�
   assert.match(section, /\[data-plan-glow='in'\][^{]*::after\s*\{\s*content:\s*none/, 'в плане — без рамки тона');
   assert.match(section, /\[data-plan-glow='below-strong'\][^{]*\{\s*--plan-tone:\s*var\(--color-negative\)/, 'ниже плана — красный');
   assert.match(tokens, /--plan-glow-shape:[^;]*at 100% 0;/, 'источник — правый верхний угол, где кольцо');
+  assert.match(tokens, /--plan-glow-shape-bottom-start:[^;]*at 0 100%;/, 'плитка роли — нижний левый угол, у крупного VOC');
+  assert.match(tokens, /--plan-glow-rim-shape-bottom-start:[^;]*at 0 100%;/);
+  const digest = readFileSync(new URL('../site/css/blocks/digest.css', import.meta.url), 'utf8');
+  assert.match(digest, /\.card--role \{[^}]*--card-plan-shape:\s*var\(--plan-glow-shape-bottom-start\)/, 'плитка роли задаёт свой угол');
   assert.match(section, /z-index:\s*-1/, 'свечение под содержимым');
   assert.doesNotMatch(section, /^\s*(background|box-shadow|border-color):[^;]*var\(--card-/m, 'фон и рамку карточки держат наведение и выбор');
   const rule = (selector) => section.match(new RegExp(`(?<!,)\\n${selector.replace(/[.[\]():]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';

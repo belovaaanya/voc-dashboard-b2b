@@ -2099,7 +2099,7 @@ b {
   inset: calc(-1 * var(--card-border-width, var(--hairline)));
   padding: var(--card-border-width, var(--hairline));
   /*
-    Кромка статуса по макету (тёмная 5362:3956, светлая 5366:8464) — гаснет от правого верхнего угла, как обводка
+    Кромка статуса по макету (тёмная 5362:3956, светлая 5366:8464) — гаснет от угла свечения, как обводка
     «Главного вывода» от нижнего края. Дальше от угла видна обычная рамка карточки: с соседями она не сливается
   */
   background: radial-gradient(var(--plan-rim-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim), transparent), transparent);

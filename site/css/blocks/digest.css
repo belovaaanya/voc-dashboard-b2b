@@ -749,18 +749,14 @@
 }
 
 /*
-  Узкая запятая крупного VOC: знак той же роли, уменьшенный масштабом (кегль — только ролью, C-01), отрицательные поля
-  забирают освободившееся место, хвост приподнят — не уходит глубоко под базовую линию. Цвет числа — градиент по тексту
-  (background-clip: text): у трансформированного знака свой слой, заливку он берёт сам
+  Узкая запятая крупного VOC: знак ролью значения карточки (48 из 72 — кегль только ролью, C-01), строчный — его заливает
+  тот же градиент числа (background-clip: text); поля забирают лишнее место, хвост приподнят над базовой линией
 */
 .role-card__comma {
-  display: inline-block;
-  margin-inline: -0.07em;
-  background: inherit;
-  -webkit-background-clip: text;
-  background-clip: text;
-  transform: translateY(-0.06em) scale(0.65);
-  transform-origin: 50% 100%;
+  margin-inline: -0.04em;
+  font: var(--type-value);
+  letter-spacing: var(--tracking-value);
+  vertical-align: 0.08em;
 }
 
 /*
@@ -786,6 +782,11 @@
   gap: var(--space-1) var(--space-3);
   min-width: 0;
   padding-block: var(--space-2);
+}
+
+/* Первая строка — без поля сверху: от оси дат до списка те же 16 px, что у колонок */
+.role-card__highlight:first-child {
+  padding-block-start: 0;
 }
 
 .role-card__highlight + .role-card__highlight {
@@ -835,6 +836,10 @@
 
   .role-card__highlight:first-child {
     padding-inline-start: 0;
+  }
+
+  .role-card__highlight:last-child {
+    padding-inline-end: 0;
   }
 
   .role-card__highlight + .role-card__highlight {

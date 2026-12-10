@@ -293,7 +293,6 @@
   padding-inline-end: calc(-1 * var(--tracking-display-fit));
 }
 
-
 /* Градиент цифр из макета (Figma 3204:2733): низ цифр проходит контраст крупного текста (D-28); без обрезки по тексту — плоский цвет, а не прямоугольник градиента */
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   @media not (forced-colors: active) {
@@ -509,6 +508,7 @@
 }
 
 /* Свечение по плану — общее для карточек (shell.css, «Свечение по плану»); здесь — наведение сегмента */
+
 /*
   J-101: наведение и фокус на цветной карточке — в её тоне: свечение плотнее и шире, рамка тона;
   серый подсвет наведения остаётся фоном карточки. В плане цвета нет — наведение обычное, белое
@@ -531,7 +531,6 @@
 .card--metric-segment[data-plan-status='above']:not(:has(.state)):has(.metric__toggle:hover, .metric__toggle:focus-visible) {
   border-color: color-mix(in srgb, var(--color-positive) var(--plan-glow-rim-soft), transparent);
 }
-
 
 /* ── Кликабельная карточка (P0 №7, D-31, V-26) ─────────────────────── */
 
