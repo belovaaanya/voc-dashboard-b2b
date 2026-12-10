@@ -16,11 +16,14 @@
   background: none;
 }
 
+/* --role-avatar-zoom — приближение фото внутри круга от хоста (ховер портрета-ссылки) */
 .role-avatar__image {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  scale: var(--role-avatar-zoom, 1);
+  transition: scale var(--motion-base) var(--ease-standard);
 }
 
 .role-avatar__icon {

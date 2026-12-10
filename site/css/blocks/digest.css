@@ -971,3 +971,10 @@
   display: block;
   border-radius: var(--radius-pill);
 }
+
+/* Портрет — ссылка: при наведении фото приближается внутри круга, круг на месте */
+@media (hover: hover) {
+  .role-card__portrait-link:hover {
+    --role-avatar-zoom: 1.08;
+  }
+}
