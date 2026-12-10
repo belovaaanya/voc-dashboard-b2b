@@ -202,8 +202,8 @@
 .problem-view__split {
   display: grid;
   /* Таблица — своей шириной, пока справа остаётся место сводке; дальше таблица прокручивается сама */
-  grid-template-columns: minmax(0, max-content) minmax(calc(var(--space-10) * 8), 1fr);
-  gap: var(--space-8);
+  grid-template-columns: minmax(0, max-content) minmax(calc(var(--space-10) * 7), 1fr);
+  gap: var(--space-6);
   align-items: start;
 }
 
@@ -223,6 +223,14 @@
   position: sticky;
   inset-block-start: calc(var(--header-height, 0px) + var(--space-4));
   min-width: 0;
+  container: problem-side / inline-size;
+}
+
+/* Узкая колонка сводки (окно 1280 и уже) — подписи шагов под линией через одну: иначе даты недель слипаются */
+@container problem-side (max-width: 400px) {
+  .problem-spotlight--side .sparkline-labels__tick:nth-child(even):not(:last-child) {
+    visibility: hidden;
+  }
 }
 
 .problem-spotlight--side {
@@ -267,7 +275,16 @@
   overflow: hidden;
 }
 
+/* В развёрнутой карточке прокручивается она сама, шапки страницы внутри нет */
+.card.is-expanded .problem-view__split > .problem-view__spotlight {
+  inset-block-start: var(--space-4);
+}
+
 @container verbatim-problems (max-width: 960px) {
+  .problem-view__split .problem-table {
+    margin-inline-end: 0;
+  }
+
   .problem-view__split {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);

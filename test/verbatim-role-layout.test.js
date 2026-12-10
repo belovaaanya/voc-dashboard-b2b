@@ -52,7 +52,7 @@ test('страница роли: под строкой контролов таб
   const panel = side.querySelector('.problem-spotlight');
   assert.ok(panel.classList.contains('problem-spotlight--side'));
   assert.equal(panel.getAttribute('aria-label'), 'Выбранная проблема: Тема 00');
-  assert.equal(names(block)[0].getAttribute('aria-controls'), panel.getAttribute('id'), 'строка управляет сводкой справа');
+  assert.equal(names(block)[0].getAttribute('aria-controls'), `${panel.getAttribute('id')} ${strip.getAttribute('id')}`, 'строка управляет сводкой и лентой');
   assert.ok(panel.querySelector('.problem-spotlight__figures'), 'справа — сводка');
   assert.equal(readableText(panel.querySelector('.problem-spotlight__caption')), 'Частотность по неделям', 'и динамика');
   assert.equal(panel.querySelector('.verbatim-feed__item'), null, 'цитат в сводке нет');
@@ -109,16 +109,18 @@ test('скелет страницы роли — той же раскладки:
   const [split, strip] = column.children;
   assert.ok(split.classList.contains('problem-view__split'));
   assert.ok(split.children[0].querySelector('.problem-table--skeleton'));
-  assert.ok(split.children[1].classList.contains('problem-spotlight--side'));
-  assert.ok(strip.classList.contains('problem-strip--skeleton'));
+  assert.ok(split.children[1].classList.contains('problem-view__spotlight'), 'в той же обёртке, что после загрузки: узкий блок ставит её над таблицей');
+  assert.ok(split.children[1].firstElementChild.classList.contains('problem-spotlight--side'));
+  assert.ok(strip.classList.contains('problem-view__strip'), 'с той же линией и отступом над лентой');
+  assert.ok(strip.firstElementChild.classList.contains('problem-strip--skeleton'));
   assert.equal(strip.querySelectorAll('.verbatim-feed__item').length, 4);
 });
 
 test('раскладка страницы роли: таблица своей шириной, сводка держится в виду, на узком блоке — одной колонкой', () => {
   const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
   const rule = (selector) => css.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? '';
-  assert.match(rule('.problem-view__split'), /grid-template-columns:\s*minmax\(0, max-content\) minmax\(calc\(var\(--space-10\) \* 8\), 1fr\)/);
+  assert.match(rule('.problem-view__split'), /grid-template-columns:\s*minmax\(0, max-content\) minmax\(calc\(var\(--space-10\) \* 7\), 1fr\)/);
   assert.match(rule('.problem-view__split > .problem-view__spotlight'), /position:\s*sticky/);
   assert.match(rule('.problem-strip .problem-strip__list'), /flex-direction:\s*row/);
-  assert.match(css, /@container verbatim-problems \(max-width: 960px\)\s*\{\s*\.problem-view__split \{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
+  assert.match(css, /@container verbatim-problems \(max-width: 960px\)\s*\{[^@]*\.problem-view__split \{\s*grid-template-columns:\s*minmax\(0, 1fr\)/s);
 });

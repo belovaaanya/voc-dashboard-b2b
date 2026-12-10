@@ -74,6 +74,7 @@ export const isRolePage = (context) => Object.hasOwn(ROLE_PAGES, context.state?.
 /* Динамика в таблице — линией по строке или точными числами в колонках шагов; до закрытия страницы */
 let stepView = 'chart';
 const SPOTLIGHT_ID = 'verbatim-problem-spotlight';
+const STRIP_ID = 'verbatim-problem-strip';
 const viewStates = new WeakMap();
 
 function viewState(block, context) {
@@ -590,7 +591,7 @@ function problemRow(item, { columns, selected, onSelect, base, groupPick, onGrou
   button.type = 'button';
   button.dataset.problemKey = item.key;
   button.setAttribute('aria-pressed', String(selected));
-  button.setAttribute('aria-controls', SPOTLIGHT_ID);
+  button.setAttribute('aria-controls', columns.split ? `${SPOTLIGHT_ID} ${STRIP_ID}` : SPOTLIGHT_ID);
   const few = item.count < FEW_COMPLAINTS;
   const damage = damageOf(item.negativeShare, base);
   /* Урон в имени строки — только там, где его колонка видна */
@@ -975,19 +976,21 @@ function spotlightSide(item, options) {
 
 /* Страница роли: цитаты выбранной проблемы — лентой с горизонтальной прокруткой, свежие слева, вместо «Показать ещё» */
 export function quoteStrip(item, context) {
-  const list = element('div', 'verbatim-feed__list problem-strip__list');
   if (!item.feed.length) return noQuotes('problem-spotlight__empty problem-strip__empty');
+  const list = element('div', 'verbatim-feed__list problem-strip__list');
   const track = hScroll(list, { className: 'problem-strip', label: `Комментарии: ${nameOf(item)}` });
   let shown = 0;
   const more = () => {
     list.append(...item.feed.slice(shown, shown + STRIP_PAGE).map((entry) => feedEntry(entry, context.label)));
     shown = Math.min(shown + STRIP_PAGE, item.feed.length);
   };
-  more();
-  /* До конца ленты осталось меньше экрана — дописываем следующую порцию */
-  track.addEventListener('scroll', () => {
+  /* До конца ленты осталось меньше её ширины — дописываем порцию; без прокрутки (короткая порция) — сразу после раскладки */
+  const fill = () => {
     if (shown < item.feed.length && track.scrollWidth - track.scrollLeft - track.clientWidth < track.clientWidth) more();
-  }, { passive: true });
+  };
+  more();
+  track.addEventListener('scroll', fill, { passive: true });
+  globalThis.requestAnimationFrame?.(fill);
   return track;
 }
 
@@ -1052,10 +1055,16 @@ function skeleton(split = false) {
   }
   table.append(body);
   const column = element('div', 'verbatim-problems__list');
-  if (split) column.append(splitLayout(table, spotlight), quotes);
+  if (split) column.append(splitLayout(table, slot('problem-view__spotlight', spotlight)), slot('problem-view__strip', quotes));
   else column.append(spotlight, table);
   content.append(column);
   return content;
+}
+
+function slot(className, child) {
+  const node = element('div', className);
+  node.append(child);
+  return node;
 }
 
 /* Страница роли: таблица с кнопками слева, сводка выбранной проблемы справа */
@@ -1299,7 +1308,7 @@ function emptyProblemRow(table) {
   return emptyTableRow(table.tHead?.lastElementChild?.cells.length ?? 1, 'Нет проблем по поиску', 'problem-table__empty');
 }
 
-/* Выбор проблемы меняет только карточку над таблицей: таблица и фокус остаются */
+/* Выбор проблемы меняет только карточку выбранной проблемы (и ленту цитат на странице роли): таблица и фокус остаются */
 function problemTable(context, state, { cards, ordered, columns, base, onGroup, split }) {
   const items = () => ordered().filter((item) => matchesProblemQuery(item, problemQuery));
   const visible = () => items().slice(0, state.shown);
@@ -1327,6 +1336,7 @@ function problemTable(context, state, { cards, ordered, columns, base, onGroup, 
   const buttons = element('div', 'verbatim-problems__actions');
   const feedSlot = element('div', 'problem-view__spotlight');
   const stripSlot = split ? element('div', 'problem-view__strip') : null;
+  stripSlot?.setAttribute('id', STRIP_ID);
   const showFeed = () => {
     const item = cards.find(({ key }) => key === state.selected);
     if (!split) return feedSlot.replaceChildren(...(item ? [spotlightPanel(item, state, context, { columns, base })] : []));
@@ -1349,7 +1359,7 @@ function problemTable(context, state, { cards, ordered, columns, base, onGroup, 
     if (state.selected === item.key) return;
     state.selected = item.key;
     state.feedShown = FEED_PAGE;
-    /* Карточка над таблицей меняет высоту — строка остаётся под указателем, страница не прыгает */
+    /* Карточка и лента меняют высоту — строка остаётся под указателем, страница не прыгает */
     keepPagePosition(body, () => {
       showFeed();
       mark(item.key);
@@ -1536,6 +1546,7 @@ export function renderVerbatimCards(block, context) {
   const columns = problemColumns(context, { cards, complaintCards, buckets, previous, compared, base });
   columns.tilePick = chosen;
   const split = isRolePage(context);
+  columns.split = split;
   const { scroll, buttons, feedSlot, stripSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split });
   /*
     J-136: разрез, сортировка, динамика и её вид — в строке поиска, а не в шапке блока. Карточка выбранной проблемы с
@@ -1545,7 +1556,7 @@ export function renderVerbatimCards(block, context) {
   toolbar.append(...[problemSearch(refilter), cutTabs(block, context), orderTabs(block, context), metricTabs(), stepViewTabs(block, context)].filter(Boolean));
   const column = element('div', 'verbatim-problems__list');
   const tableParts = [scroll, ...(columns.os ? [versionLegend()] : []), buttons];
-  /* J-?: на странице роли — таблица слева, сводка с динамикой справа, цитаты лентой ниже; на главной и у аналитика — карточка над таблицей */
+  /* На странице роли — таблица слева, сводка с динамикой справа, цитаты лентой ниже; на главной и у аналитика — карточка над таблицей */
   if (split) column.append(toolbar, splitLayout(tableParts, feedSlot), stripSlot);
   else column.append(toolbar, ...(strip ? [strip] : []), feedSlot, ...tableParts);
   const content = element('div', 'problem-view');
