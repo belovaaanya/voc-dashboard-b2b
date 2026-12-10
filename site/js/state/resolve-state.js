@@ -2,7 +2,7 @@
 
 import { dashboardRows } from '../core/cashback.js';
 import { VERSION_CHANNEL } from '../core/antidrivers.js';
-import { channelDimensions, platformOptions, servableFilters } from '../core/dimensions.js';
+import { MOBILE_CHANNEL, channelDimensions, platformOptions, servableFilters } from '../core/dimensions.js';
 import { pageShown } from '../core/features.js';
 import { focusedRole, rowsOfRole } from '../core/role-focus.js';
 import { normalizedDays } from './chart-selection.js';
@@ -62,6 +62,15 @@ function tabFilters(filters, dimensions) {
   return !others.length && platformOptions(dimensions).includes(platform) ? { os: [platform] } : {};
 }
 
+/* «Раскатки АБМ» — раскатки фич мобильного приложения: у страницы один канал, переход на неё из НИБ переключает на АБМ */
+const PAGE_CHANNELS = { features: MOBILE_CHANNEL };
+
+/** Канал, которым страница ограничена, если он есть в выгрузке; иначе `null` — канал выбирается как обычно. */
+export function pageChannel(page, channels) {
+  const channel = PAGE_CHANNELS[page];
+  return channel && channels.includes(channel) ? channel : null;
+}
+
 /* Бросает на вывернутом общем периоде намеренно: каркас показывает состояние ошибки (D-41) */
 export function resolveState(asked, { rows, reference, channels, fallbackPeriod, manifestPeriod }) {
   /* J-151: страница — из URL; без неё, с неизвестной и «в разработке» вне режима разработчика — «Главная» (`HOME_PAGE`) */
@@ -69,7 +78,8 @@ export function resolveState(asked, { rows, reference, channels, fallbackPeriod,
   const period = periodFromState(requested, fallbackPeriod, manifestPeriod);
   const localPeriods = resolveLocalPeriods(requested, manifestPeriod);
   const focusPeriods = localPeriods[SHARED_PERIOD] ? [localPeriods[SHARED_PERIOD]] : [];
-  const channel = requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null;
+  const channel = pageChannel(requested.page, channels)
+    ?? (requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null);
   const allRoles = dashboardRows(rows, requested, reference);
   const dimensions = channelDimensions(allRoles, channel, reference);
   const roleFocus = requested.page === ROLE_FOCUS_PAGE ? focusedRole(requested.roleFocus, channel) : requested.roleFocus ?? null;

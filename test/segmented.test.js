@@ -99,6 +99,36 @@ test('C-03 повторный выбор и сочетания с модифик
   assert.deepEqual(calls, ['web']);
 });
 
+test('C-03 недоступный таб: виден, не выбирается ни кликом, ни стрелками — клавиатура его пропускает', async () => {
+  installFakeDocument();
+  const { segmented } = await import(`../${COMPONENT}`);
+  const calls = [];
+  const options = [{ value: 'a', label: 'А' }, { value: 'b', label: 'Б', disabled: true, title: 'На этой странице только А' }, { value: 'c', label: 'В' }];
+  const group = segmented({ label: 'Канал', options, selected: 'a', onSelect: (value) => calls.push(value) });
+  const [first, locked, last] = group.children;
+  assert.deepEqual([first, locked, last].map((tab) => tab.getAttribute('aria-disabled')), [null, 'true', null]);
+  locked.dispatch('click');
+  assert.deepEqual(calls, [], 'клик по недоступному');
+  first.dispatch('keydown', { key: 'ArrowRight' });
+  const [fromC, , onC] = segmented({ label: 'Канал', options, selected: 'c', onSelect: (value) => calls.push(value) }).children;
+  onC.dispatch('keydown', { key: 'ArrowLeft' });
+  assert.deepEqual(calls, ['c', 'a'], 'стрелки перескакивают недоступный');
+  fromC.dispatch('click');
+  assert.deepEqual(calls, ['c', 'a', 'a'], 'positive control: доступный выбирается');
+});
+
+test('C-03 targetIndex пропускает недоступные; все недоступны — выбора нет', async () => {
+  const { targetIndex } = await import(`../${COMPONENT}`);
+  const key = (name) => ({ key: name });
+  const second = (at) => at === 1;
+  assert.equal(targetIndex(key('ArrowRight'), 0, 3, second), 2);
+  assert.equal(targetIndex(key('ArrowLeft'), 2, 3, second), 0);
+  assert.equal(targetIndex(key('Home'), 2, 3, (at) => at === 0), 1);
+  assert.equal(targetIndex(key('End'), 0, 3, (at) => at === 2), 1);
+  assert.equal(targetIndex(key('ArrowRight'), 0, 3, () => true), null);
+  assert.equal(targetIndex(key('ArrowRight'), 0, 3), 1, 'positive control: без недоступных — соседний');
+});
+
 test('C-03 positive control: свой tablist и свой стиль таба в любой записи обязаны быть пойманы', () => {
   const scripts = [
     "group.setAttribute('role', 'tablist');",
