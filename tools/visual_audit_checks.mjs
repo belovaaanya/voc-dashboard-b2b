@@ -29,6 +29,7 @@ export const CHECKS = {
   'update-recreated': { bug: 'B-19', title: 'действие пересоздало блок, чьи входы не менялись' },
   'update-scroll': { bug: 'B-19', title: 'нажатый контрол уехал из-под указателя' },
   'board-top': { bug: null, title: 'верх панели рабочей области не на уровне верха бокового меню' },
+  'nav-reach': { bug: null, title: 'кнопка «Свернуть меню» за низом меню или окна — свернуть меню нечем' },
   'board-shift': { bug: null, title: 'панель рабочей области сдвинулась от действия или смены страницы' },
   'nav-reflow': { bug: null, title: 'текст бокового меню переносится заново, пока меню разворачивается или сворачивается' },
   'nav-shift': { bug: null, title: 'боковое меню сдвинулось, когда страница у своего низа стала короче' },
@@ -185,6 +186,7 @@ function missingParts(measure, expectContent) {
   const toggled = new Set((measure.toggles ?? []).map(({ controls }) => controls));
   missing.push(...SIDE_TOGGLES.filter(({ controls }) => !toggled.has(controls)).map(({ name }) => `кнопка: ${name}`));
   if (!measure.boardTop) missing.push('панель рабочей области и меню');
+  if (!measure.navReach) missing.push('кнопка сворачивания меню');
   if (!measure.rows.length) missing.push('строки страницы');
   if (!measure.boundedRows?.length) missing.push('строки страницы');
   return missing;
@@ -222,6 +224,12 @@ export function findings(measure, { expectContent = true } = {}) {
   /* Панель начинается на уровне меню: строка над ней сдвигала её вниз, и на разных страницах — на разную высоту */
   if (measure.boardTop && Math.abs(measure.boardTop.board - measure.boardTop.menu) > BOARD_TOLERANCE) {
     found.push({ check: 'board-top', block: 'Рабочая область', detail: `панель ${Math.round(measure.boardTop.board)}, меню ${Math.round(measure.boardTop.menu)}` });
+  }
+
+  /* Меню высотой окна и липкое: кнопка ниже его края недостижима прокруткой страницы */
+  const reach = measure.navReach;
+  if (reach && reach.toggle > Math.min(reach.menu, reach.viewport) + BOARD_TOLERANCE) {
+    found.push({ check: 'nav-reach', block: 'Меню', detail: `низ кнопки ${Math.round(reach.toggle)}, низ меню ${Math.round(reach.menu)}, окно ${reach.viewport}` });
   }
 
   for (const row of measure.rows) {
@@ -289,6 +297,8 @@ export function auditStates(period, channel) {
   const custom = (from, to, extra = '') => `?channel=${encodeURIComponent(channel)}&preset=custom&from=${from}&to=${to}${extra}`;
   return [
     { name: 'default', query: '' },
+    /* Низкое окно ноутбука: все пункты меню разработчика не влезают, «Свернуть меню» должна остаться на экране (nav-reach) */
+    { name: 'short-window', query: '', height: 760 },
     /* J-50: вкладок календаря нет — одна лента всех типов снимается состоянием по умолчанию */
     { name: 'small-sample', query: custom(period.from, period.to, `&segment=${encodeURIComponent('КИБ')}`) },
     { name: 'selected-days', query: '?days=2026-05-19,2026-05-21' },

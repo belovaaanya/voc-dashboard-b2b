@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolveLocalPeriods, resolveState } from '../site/js/state/resolve-state.js';
+import { pageChannel, resolveLocalPeriods, resolveState } from '../site/js/state/resolve-state.js';
 import { defaultPeriod } from '../site/js/core/period.js';
 import { rating } from './helpers/ratings.js';
 
@@ -94,4 +94,15 @@ test('RS-9 кэшбек сужает строки до разрешения из
   assert.equal(resolved.eligible, rows, 'с кэшбеком — те же строки');
   assert.ok(resolved.dimensions.some(({ key }) => key === 'segment'));
   assert.deepEqual(requested, snapshot);
+});
+
+test('RS-10 «Раскатки АБМ» — только канал АБМ: НИБ из ссылки или с прошлой страницы переключается на АБМ', () => {
+  assert.equal(resolve({ page: 'features', channel: 'НИБ' }).state.channel, 'АБМ');
+  assert.equal(resolve({ page: 'features' }).state.channel, 'АБМ');
+  assert.equal(resolve({ page: 'roles', channel: 'НИБ' }).state.channel, 'НИБ', 'positive control: на других страницах канал из ссылки');
+  assert.equal(pageChannel('features', channels), 'АБМ');
+  assert.equal(pageChannel('roles', channels), null);
+  /* Выгрузка без АБМ: страница не держит несуществующий канал, канал выбирается как обычно */
+  assert.equal(pageChannel('features', ['НИБ']), null);
+  assert.equal(resolveState({ page: 'features', channel: 'НИБ' }, { rows, reference, channels: ['НИБ'], fallbackPeriod, manifestPeriod }).state.channel, 'НИБ');
 });

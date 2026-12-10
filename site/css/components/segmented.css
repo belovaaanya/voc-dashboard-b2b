@@ -106,13 +106,19 @@
   letter-spacing: var(--tracking-caption);
 }
 
-.segmented__tab:hover,
+.segmented__tab:not([aria-disabled='true']):hover,
 .segmented__tab:focus-visible {
   color: var(--color-text-strong);
 }
 
-.segmented__tab:not([aria-selected='true']):hover {
+.segmented__tab:not([aria-selected='true'], [aria-disabled='true']):hover {
   background-color: var(--row-hover);
+}
+
+/* Недоступный таб — общей прозрачностью (J-63) и без подсветки, но наведение доходит до него: подсказка объясняет, почему */
+.segmented__tab[aria-disabled='true'] {
+  pointer-events: auto;
+  cursor: not-allowed;
 }
 
 /* Выбранный таб отличается рамкой и начертанием, а не только цветом (D-26); рамка — отдельный слой, чтобы переезжать между табами (D-56) */

@@ -19,11 +19,14 @@ function restoreFocus(host, label, tab) {
   selectedTab(host, label)?.focus();
 }
 
-export function targetIndex(event, index, count) {
+export function targetIndex(event, index, count, disabled = () => false) {
   if (event.altKey || event.ctrlKey || event.metaKey) return null;
-  if (event.key === 'Home') return 0;
-  if (event.key === 'End') return count - 1;
-  return STEPS[event.key] ? (index + STEPS[event.key] + count) % count : null;
+  const step = event.key === 'Home' ? 1 : event.key === 'End' ? -1 : STEPS[event.key];
+  if (!step) return null;
+  let target = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : (index + step + count) % count;
+  /* Недоступный таб клавиатура пропускает, как и клик */
+  for (let tries = 0; tries < count && disabled(target); tries += 1) target = (target + step + count) % count;
+  return disabled(target) ? null : target;
 }
 
 /*
@@ -40,6 +43,7 @@ function withCaption(group, { caption, captionTone, className }) {
 
 /* Табы по образцу ARIA APG: в порядке Tab один выбранный таб, стрелки влево и вправо, Home и End сразу выбирают таб */
 /* `className` — у внешнего узла: у подписи с табами (`caption`), иначе у tablist */
+/* У опции `disabled` — таб виден, но не выбирается; почему — его `title`, подсказкой при наведении */
 export function segmented({ label, options, selected, onSelect, size = 'sm', caption, captionTone, className }) {
   const group = element('div', ['segmented', size === 'lg' && 'segmented--lg', !caption && className].filter(Boolean).join(' '));
   group.setAttribute('role', 'tablist');
@@ -48,6 +52,7 @@ export function segmented({ label, options, selected, onSelect, size = 'sm', cap
   const tabs = [];
   /* Повторный выбор того же таба не пишет в историю браузера и не перерисовывает дашборд */
   const select = (index, origin) => {
+    if (options[index].disabled) return;
     if (options[index].value === selected) {
       tabs[index].focus();
       return;
@@ -89,9 +94,10 @@ export function segmented({ label, options, selected, onSelect, size = 'sm', cap
     tab.tabIndex = option.value === focusable ? 0 : -1;
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', String(option.value === selected));
+    if (option.disabled) tab.setAttribute('aria-disabled', 'true');
     tab.addEventListener('click', () => select(index, tab));
     tab.addEventListener('keydown', (event) => {
-      const target = targetIndex(event, index, options.length);
+      const target = targetIndex(event, index, options.length, (at) => options[at].disabled === true);
       if (target === null) return;
       event.preventDefault();
       select(target, tab);

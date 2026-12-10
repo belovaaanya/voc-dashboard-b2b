@@ -54,7 +54,7 @@ import { roleSwitch } from './shell/role-switch.js';
 import { DECLINE_RULE, DROP_RULE, PLAN_RULE, SERIES_RULE } from './core/incident-rules.js';
 import { groupStep, isAutoStep } from './state/group-step.js';
 import { ANALYST_PAGE, DEFAULT_PAGE, LOCAL_PERIOD_BLOCKS, ROLE_FOCUS_PAGE, ROLE_PAGES, onStateChange, opensTable, readState, syncState, toSearch, viewOf, withFilter, writeState } from './state/url-state.js';
-import { SHARED_PERIOD, resolveState } from './state/resolve-state.js';
+import { SHARED_PERIOD, pageChannel, resolveState } from './state/resolve-state.js';
 import { validateVerbatim } from './core/verbatim.js';
 import { validatePins } from './core/rollout.js';
 
@@ -412,6 +412,7 @@ function renderPageHeader(env, context) {
     /* J-168: на странице ролей фильтры и база дельт не действуют — в шапке канал, период, сегмент, ОС и «С кэшбеком» */
     slim: state.page === 'roles',
     channelOnly: state.page === 'incidents' || state.page === 'features',
+    pageChannel: pageChannel(state.page, channels),
     periodOnly: state.page === ROLE_FOCUS_PAGE,
     /* Заголовок страницы — имя пункта меню; на экране — у вида главной, у остальных его называет первая карточка */
     pageTitle: { text: pageTitleOf(state.page), visible: viewOf(state.page) === DEFAULT_PAGE, statusNode: pageStatus(state.page) === BETA ? statusTag(BETA) : null,

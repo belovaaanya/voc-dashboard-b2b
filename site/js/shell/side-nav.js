@@ -232,15 +232,26 @@ export function viewModeControl(onChange) {
   return button;
 }
 
+/* Перерисовка меню не сбрасывает прокрутку списка; текущий пункт, если он за краем списка, — на виду */
+function keepListScroll(list, scrolled) {
+  list.scrollTop = scrolled;
+  const current = list.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+  const box = list.getBoundingClientRect();
+  if (!current) return;
+  if (current.bottom > box.bottom) list.scrollTop += current.bottom - box.bottom;
+  else if (current.top < box.top) list.scrollTop -= box.top - current.top;
+}
+
 export function renderSideNav(host, context) {
   if (!host) return;
+  const scrolled = host.querySelector('.side-nav__list')?.scrollTop ?? 0;
   const focusedAction = host.contains(document.activeElement) ? document.activeElement.dataset?.action : null;
   const brand = element('div', 'side-nav__brand');
   const logo = element('span', 'side-nav__logo');
   logo.append(element('strong', null, 'VOC'), element('span', 'side-nav__label', ' Dashboard'));
   brand.append(logo);
 
-  const list = element('ul', 'side-nav__list');
+  const list = element('ul', 'side-nav__list scroll-area');
   const page = context?.page ?? HOME_PAGE;
   const developer = isDeveloperMode();
   /* J-?: страница «в разработке» вне режима разработчика — без пункта меню */
@@ -270,6 +281,7 @@ export function renderSideNav(host, context) {
   if (isDeveloperAllowed()) foot.append(viewModeControl());
   foot.append(toggleButton(host));
   host.replaceChildren(brand, list, foot);
+  keepListScroll(list, scrolled);
   syncTitles(host);
   if (focusedAction) host.querySelector(`[data-action="${focusedAction}"]`)?.focus();
 }

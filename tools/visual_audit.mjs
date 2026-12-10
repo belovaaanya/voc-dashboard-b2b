@@ -52,6 +52,11 @@ export function ensureData() {
 export function serveSite() {
   const server = createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    /* Режим разработчика, как у локального start.sh: состояния снимают страницы «в разработке» и полное меню */
+    if (pathname === '/api/developer') {
+      response.writeHead(200, { 'Content-Type': TYPES['.json'] }).end('{"developer": true}');
+      return;
+    }
     const file = path.join(SITE, pathname.endsWith('/') ? `${pathname}index.html` : pathname);
     if (!file.startsWith(SITE)) {
       response.writeHead(403).end();
@@ -416,12 +421,14 @@ function collect() {
   const scrolled = scrollY;
   scrollTo(0, 0);
   const boardTop = surface && menu ? { board: surface.getBoundingClientRect().top, menu: menu.getBoundingClientRect().top } : null;
+  const navToggle = menu?.querySelector('[data-action="nav-toggle"]');
+  const navReach = navToggle ? { toggle: navToggle.getBoundingClientRect().bottom, menu: menu.getBoundingClientRect().bottom, viewport: innerHeight } : null;
   scrollTo(0, scrolled);
-  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, boundedRows, summaryOverflow, textStyles, boardTop };
+  return { errors, roles: roleKeys.size, offRole, charts, truncated, baselines, header, cardTexts, rows, boundedRows, summaryOverflow, textStyles, boardTop, navReach };
 }
 
 async function auditState(browser, origin, state, width, out) {
-  await browser.send('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  await browser.send('Emulation.setDeviceMetricsOverride', { width, height: state.height ?? HEIGHT, deviceScaleFactor: 1, mobile: false });
   /* Снимок не должен поймать карточку на середине проявления (D-56) */
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   await browser.send('Page.navigate', { url: `${origin}/${state.query}` });

@@ -47,6 +47,7 @@ function cleanPage(overrides = {}) {
     textStyles: [],
     toggles: [cleanToggle('rail-main'), cleanToggle()],
     boardTop: { board: 40, menu: 40 },
+    navReach: { toggle: 712, menu: 720, viewport: 760 },
     ...overrides,
   };
 }
@@ -81,6 +82,9 @@ test('каждая проверка ловит свой дефект', () => {
   const cases = [
     /* Состояние до правки: строка действий с одной ссылкой опускала панель на 56 px ниже меню */
     ['board-top', { boardTop: { board: 96, menu: 40 } }],
+    /* Состояние до правки: 12 пунктов меню разработчика на окне 760 — кнопка на 1144, низ меню 720 */
+    ['nav-reach', { navReach: { toggle: 1144, menu: 720, viewport: 760 } }],
+    ['missing', { navReach: null }],
     ['axis-overlap', { charts: [{ ...chart, yLabels: [{ text: '2,95', rect: rect(0, 10, 20, 10) }, { text: '3,00', rect: rect(0, 14, 20, 10) }] }] }],
     ['axis-clipped', { charts: [{ ...chart, axisLabels: [{ text: '5,00', rect: rect(0, -4, 20, 10) }] }] }],
     ['marker-clipped', { charts: [{ ...chart, markers: [{ cx: 0, cy: 90, r: 4, stroke: 2, label: '01.05.26', rect: rect(36, 90, 8, 8) }] }] }],
