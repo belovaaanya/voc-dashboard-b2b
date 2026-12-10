@@ -390,13 +390,17 @@ function topCategories(shares) {
 /* Итоги месяца роли — к прошлому месяцу целиком; нет базы сравнения — null, а не сдвиг от нуля (J-172) */
 function roleHighlights(previous, current, reference) {
   const was = categoryShares(previous, reference);
+  const now = categoryShares(current, reference);
   const comparable = was.base.labeledLoss > 0;
+  /* Урон в пунктах VOC со знаком минус — как «Урон» антидрайверов дайджеста: доля × (5 − VOC) */
+  const damage = (share, shares) => -damageOf(share, shares.base);
   return {
-    categories: topCategories(categoryShares(current, reference)).map(([name, { share, complaints }]) => ({
+    categories: topCategories(now).map(([name, { share, complaints }]) => ({
       name,
       complaints,
       share,
-      delta: comparable ? share - (was.categories.get(name)?.share ?? 0) : null,
+      damage: damage(share, now),
+      delta: comparable ? damage(share, now) - damage(was.categories.get(name)?.share ?? 0, was) : null,
     })),
   };
 }
