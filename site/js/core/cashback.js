@@ -9,12 +9,16 @@ const CASHBACK_TRIGGERS = new Set([
 ].map(normalized));
 const cache = new WeakMap();
 
+/** Триггер подтверждения категорий кэшбека — по ключу или по его подписи из справочника. */
+export function isCashbackTrigger(key, reference) {
+  return CASHBACK_TRIGGERS.has(normalized(key)) || CASHBACK_TRIGGERS.has(normalized(reference?.labels?.trigger?.[key]));
+}
+
 export function dashboardRows(rows, state, reference) {
   if (state.includeCashback !== false) return rows;
   const saved = cache.get(rows);
   if (saved && saved.reference === reference) return saved.rows;
-  const filtered = rows.filter((row) => !(row.operations ?? []).some((key) =>
-    CASHBACK_TRIGGERS.has(normalized(key)) || CASHBACK_TRIGGERS.has(normalized(reference?.labels?.trigger?.[key]))));
+  const filtered = rows.filter((row) => !(row.operations ?? []).some((key) => isCashbackTrigger(key, reference)));
   cache.set(rows, { reference, rows: filtered });
   /* Шапка уже отфильтровала строки, а createSelector применяет правило ещё раз: повтор возвращает тот же массив */
   cache.set(filtered, { reference, rows: filtered });
