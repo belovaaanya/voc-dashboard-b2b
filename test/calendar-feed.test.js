@@ -199,7 +199,7 @@ test('J-143 kind rules SHOULD live in one popover by the block title, with each 
   const { block } = setup();
   assert.ok(block.element.querySelectorAll('.insight-kind').every((chip) => !chip.querySelector('.insight-kind__info')), 'в чипах значков нет');
   /* Неделя 16–22.11: наведение на чип объясняет тип одной фразой (отменяет J-143 в части подсказки чипа) */
-  assert.match(block.element.querySelector('.insight-kind[data-kind="anomaly"]').title, /VOC канала за день ниже плана или VOC разреза резко ниже/);
+  assert.match(block.element.querySelector('.insight-kind[data-kind="anomaly"]').title, /^Критические снижения VOC по ключевым разрезам; вероятность случайного срабатывания меньше 5\s%$/);
   const help = block.element.querySelector('.card__title').querySelector('.insight-help');
   assert.ok(help, 'значок «i» — в строке заголовка');
   const trigger = help.querySelector('.insight-help__trigger');
@@ -212,10 +212,11 @@ test('J-143 kind rules SHOULD live in one popover by the block title, with each 
   assert.deepEqual(terms.map((node) => node.getAttribute('aria-label')), ['Крит. снижение VOC', 'Провал оценок', 'Инцидент', 'Затяжное снижение', 'Новый срез', 'Авария', 'Релизы АБМ', 'Раскатка АБМ']);
   assert.match(terms[1].querySelector('.tag').attributes.class, /tone--data-loss/, 'провал оценок — свой цвет');
   assert.match(terms[4].querySelector('.tag').attributes.class, /tone--purple/, 'метка — цветом ленты');
-  assert.match(readableText(panel), /3\s*рабочих\s*дня\s*подряд/, 'числа формул — из констант расчёта');
-  assert.ok(panel.querySelectorAll('.insight-help__key').length >= 3 * terms.length, 'у каждого типа — строки формулы');
-  assert.match(readableText(panel), /p\s*<\s*1\s*%/);
-  assert.equal(panel.querySelectorAll('.insight-help__purpose').length, terms.length, 'над формулой каждого типа — фраза «что это и зачем»');
+  /* Встреча 10.12: у типа — одна фраза без формулы расчёта */
+  assert.equal(panel.querySelectorAll('.insight-help__purpose').length, terms.length, 'у каждого типа — одна фраза');
+  assert.equal(panel.querySelectorAll('.insight-help__rules').length, 0, 'строк формулы нет');
+  assert.doesNotMatch(readableText(panel), /Бенджамини|p\s*[<≤]/, 'без статистических деталей');
+  assert.match(readableText(panel), /Аварии в каналах для юрлиц\. Источник данных — дашборд аварий/);
   trigger.dispatch('click');
   assert.equal(panel.hidden, true);
 });

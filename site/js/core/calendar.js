@@ -5,7 +5,8 @@ import { numberedVersionKey, splitVersionKey, versionKey } from './antidrivers.j
 import { earliestDate, daysBetween, shiftDay } from './dates.js';
 import { UNLABELLED } from './breakdown.js';
 import { DIMENSIONS, osName } from './dimensions.js';
-import { formatCompactDuration, plural } from './format.js';
+import { CRITICAL_DROP_FDR } from './critical-drop.js';
+import { formatCompactDuration, formatNumber, plural } from './format.js';
 import { accidentId, incidentSpan, isRetailIncident } from './incident-events.js';
 import { COMPLAINT_SUBJECT, CRITICAL, NEGATIVE, NEUTRAL, POSITIVE, anomalySubject } from './insights.js';
 
@@ -371,29 +372,29 @@ function releaseEvent({ releaseDate, first, ratings, sum, dataEnd, fromHistorySt
 /*
   Порядок строк полосы (неделя 16–22.11): сверху то, что бьёт по VOC, — снижение, авария, инцидент; затем внешние
   изменения — релиз и раскатка рядом; новый срез; провал оценок — про сбор, а не про VOC, — внизу.
-  `sizeBy`: у снижения и аварии точка — сила события, у остальных — число событий интервала. `hint` — что это и зачем,
-  простой фразой (неделя 16–22.11: руководителям было непонятно, что такое «Провал оценок» и точки под графиком)
+  `sizeBy`: у снижения и аварии точка — сила события, у остальных — число событий интервала. `hint` — что это,
+  одной короткой фразой без деталей расчёта (встреча 10.12: формулы руководителям непонятны)
 */
 export const EVENT_LANES = [
   { kind: ANOMALY_EVENT, label: 'Крит. снижение VOC', tone: 'negative', sizeBy: 'strength',
-    hint: 'VOC канала за день ниже плана или VOC разреза резко ниже его обычного уровня — стоит проверить, что случилось в этот день' },
+    hint: `Критические снижения VOC по ключевым разрезам; вероятность случайного срабатывания меньше ${formatNumber(CRITICAL_DROP_FDR * 100, 0)}\u00a0%` },
   { kind: INCIDENT_EVENT, label: 'Авария', tone: 'orange', sizeBy: 'strength',
-    hint: 'Сбой сервиса из листа аварий — в эти дни он мог тянуть VOC вниз' },
+    hint: 'Аварии в каналах для юрлиц. Источник данных — дашборд аварий' },
   { kind: SUSTAINED_EVENT, label: 'Инцидент', tone: 'incident', sizeBy: 'count',
-    hint: 'Частый триггер несколько рабочих дней ниже плана — затяжная проблема, а не разовый провал' },
+    hint: 'Частый триггер несколько рабочих дней подряд ниже плана канала' },
   { kind: LONG_DECLINE_EVENT, label: 'Затяжное снижение', tone: DECLINE_TONE, sizeBy: 'count',
-    hint: 'VOC разреза за полгода опустился — по отдельным дням и неделям это легко пропустить' },
+    hint: 'VOC разреза плавно снижался последние полгода' },
   { kind: RELEASE_EVENT, label: 'Релизы АБМ', tone: 'positive', sizeBy: 'count',
-    hint: 'Вышла версия приложения — видно, когда по ней пришли оценки; VOC до и после можно сравнить' },
+    hint: 'Новая версия приложения АБМ и когда по ней пришли оценки' },
   { kind: ROLLOUT_EVENT, label: 'Раскатка', tone: 'neutral', sizeBy: 'count',
-    hint: 'Фича включена части пользователей — сравните VOC до и после' },
+    hint: 'Новая фича включена части пользователей' },
   { kind: NEW_SLICE_EVENT, label: 'Новый срез', tone: 'purple', sizeBy: 'count',
-    hint: 'Появился триггер, роль, сегмент или продукт, которого раньше не было, — истории для сравнения у него нет' },
+    hint: 'Появился новый триггер, роль, сегмент или продукт' },
   { kind: DATA_LOSS_EVENT, label: 'Провал оценок', tone: 'data-loss', sizeBy: 'count',
-    hint: 'Оценок пришло в разы меньше обычного — сбор мог оборваться, VOC в эти дни ненадёжен' },
+    hint: 'Оценок пришло в разы меньше обычного — VOC в эти дни ненадёжен' },
 ];
 
-/** Что значит тип и зачем он на дашборде — одна фраза для подсказок чипа, группы ленты, полосы и окна «Типы событий». */
+/** Что значит тип — одна короткая фраза для подсказок чипа, группы ленты, полосы и окна «Типы событий». */
 export const eventHint = (kind) => EVENT_LANES.find((lane) => lane.kind === kind)?.hint ?? '';
 
 /* Событие одного дня — релиз, раскатка, новый срез: точка в день события; у серий и аварий — каждый их день */
