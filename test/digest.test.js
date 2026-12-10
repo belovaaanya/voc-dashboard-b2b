@@ -441,3 +441,25 @@ test('АБМ Alfa-Boss tile SHOULD mention the Cube once; other tiles keep their
   assert.equal(boss.querySelectorAll('.role-card__rule').length, 0);
   assert.equal(tile('Бухгалтер').querySelectorAll('.role-card__rule').length, 1);
 });
+
+test('плитка роли: свечение по плану как у сегментов, без него при малой выборке, пустой роли и Кубе; узкая запятая VOC', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { digestRole } = await import('../site/js/blocks/digest.js');
+  const plan = [{ channel: 'АБМ', segment: null, period_from: '2026-05-01', period_to: '2026-05-31', min: 4, max: 4.5 }];
+  const ratings = (count, mark) => Array.from({ length: count }, () => fact('2026-05-12', mark, { role: 'Бухгалтер' }));
+  const render = (rows, index = 2) => {
+    const block = createBlock({ title: 'Роль' });
+    digestRole(index)(block, { channelRows: rows, dimensions: [], state: { channel: 'АБМ', filters: {} }, period: { to: '2026-05-31' }, reference: { plan }, label: (key, code) => code });
+    return block.element;
+  };
+  assert.equal(render(ratings(420, 3)).dataset.planGlow, 'below-strong', 'VOC 3,00 при коридоре 4,00–4,50');
+  assert.equal(render(ratings(420, 5)).dataset.planGlow, 'above');
+  assert.equal(render(ratings(5, 3)).dataset.planGlow, undefined, 'мало оценок — без свечения (D-25)');
+  assert.equal(render(ratings(420, 3), 0).dataset.planGlow, undefined, 'у роли без оценок свечения нет');
+  assert.equal(render(ratings(420, 3), 1).dataset.planGlow, undefined, 'Альфа-Босс АБМ — в Кубе, без свечения');
+  const value = render(ratings(420, 3)).querySelector('.metric__value');
+  assert.equal(value.querySelector('.role-card__comma').textContent, ',');
+  assert.match(value.textContent, /^3,00/, 'текст и доступное имя — «3,00» без изменений');
+});

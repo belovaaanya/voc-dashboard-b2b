@@ -68,10 +68,10 @@ test('J-67 карточка сегмента ставит уровень на с
 });
 
 test('J-89 свечение угла у кольца: тон кольца, под содержимым, гаснет при служебном состоянии', () => {
-  const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
   const tokens = readFileSync(new URL('../site/css/tokens.css', import.meta.url), 'utf8');
-  const section = css.slice(css.indexOf('── Свечение сегмента по плану'), css.indexOf('/* ── Кликабельная карточка'));
-  const selectors = section.match(/^\.card--metric-segment\[data-plan-glow[^{,\n]*/gm) ?? [];
+  const section = css.slice(css.indexOf('── Свечение по плану'));
+  const selectors = section.match(/^\.card--plan-glow\[data-plan-glow[^{,\n]*/gm) ?? [];
   assert.ok(selectors.length >= 6, 'positive control: правила свечения найдены');
   for (const selector of selectors) assert.match(selector, /:not\(:has\(\.state\)\)/, 'без служебного состояния: ошибка не светится планом');
   assert.match(section, /--plan-tone:\s*var\(--color-positive\)/, 'выше плана — зелёный');
@@ -82,13 +82,13 @@ test('J-89 свечение угла у кольца: тон кольца, по�
   assert.match(section, /z-index:\s*-1/, 'свечение под содержимым');
   assert.doesNotMatch(section, /^\s*(background|box-shadow|border-color):[^;]*var\(--card-/m, 'фон и рамку карточки держат наведение и выбор');
   const rule = (selector) => section.match(new RegExp(`(?<!,)\\n${selector.replace(/[.[\]():]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
-  const root = rule('.card--metric-segment[data-plan-glow]:not(:has(.state))');
+  const root = rule('.card--plan-glow[data-plan-glow]:not(:has(.state))');
   assert.match(root, /isolation:\s*isolate/, 'слои с z-index -1 не уходят под фон карточки и соседние блоки');
   assert.match(root, /position:\s*relative/, 'слои привязаны к карточке');
-  const layers = rule('.card--metric-segment[data-plan-glow]:not(:has(.state))::before,\n.card--metric-segment[data-plan-glow]:not(:has(.state))::after');
+  const layers = rule('.card--plan-glow[data-plan-glow]:not(:has(.state))::before,\n.card--plan-glow[data-plan-glow]:not(:has(.state))::after');
   assert.match(layers, /pointer-events:\s*none/, 'свечение не перехватывает клик по карточке');
   assert.match(layers, /border-radius:\s*inherit/, 'углы слоёв — как у карточки');
-  const rim = rule('.card--metric-segment[data-plan-glow]:not(:has(.state))::after');
+  const rim = rule('.card--plan-glow[data-plan-glow]:not(:has(.state))::after');
   assert.match(rim, /-webkit-mask-composite:\s*xor/, 'WebKit вырезает середину рамки');
   assert.match(rim, /(^|\s)mask:[^;]*content-box exclude/, 'остальные браузеры вырезают середину рамки');
   assert.match(rim, /-webkit-mask:[^;]*content-box/, 'без маски рамка залила бы всю карточку');
@@ -144,6 +144,9 @@ test('мало оценок — без свечения статуса: бейд
 test('карточка канала без свечения: стили статуса только у сегментов (стекло J-284 откачено)', () => {
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /\.card--metric(-big)?\[data-plan-glow/, 'атрибут у карточки канала остаётся, но стилей у неё нет');
+  const main = readFileSync(new URL('../site/js/main.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(main.match(/id: 'voc-channel'[^\n]*/)?.[0] ?? '', /card--plan-glow/, 'модификатора свечения у карточки канала нет');
+  assert.match(main.match(/id: 'voc-segment-1'[^\n]*/)?.[0] ?? '', /card--plan-glow/, 'positive control: у сегмента модификатор есть');
   assert.doesNotMatch(css + readFileSync(new URL('../site/css/blocks/conclusion.css', import.meta.url), 'utf8'), /glass-sheen/, 'блика стекла нет');
 });
 

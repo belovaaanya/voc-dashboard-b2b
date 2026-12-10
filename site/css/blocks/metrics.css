@@ -508,64 +508,7 @@
   letter-spacing: var(--tracking-value-sm);
 }
 
-/*
-  ── Свечение сегмента по плану (J-67, J-89) ──────────────────────────
-  Правый верхний угол — там, где кольцо статуса, — светится: ниже плана красным, выше
-  зелёным; сильное отклонение плотнее. В плане цвета нет — нейтральная текстура. Статус и
-  его силу называет кольцо (подсказка и доступное имя). Пока в карточке служебное состояние — загрузка, пусто,
-  ошибка, — свечения нет: оно описывает число, а не его отсутствие. Свечение — слои под
-  содержимым, а не фон карточки: наведение и выбор меняют фон и рамку, статус остаётся виден
-*/
-.card--metric-segment[data-plan-glow]:not(:has(.state)) {
-  --plan-tone: var(--color-positive);
-  --plan-glow: var(--plan-glow-soft);
-  --plan-glow-rim: var(--plan-glow-rim-soft);
-  --plan-shape: var(--plan-glow-shape);
-  --plan-rim-shape: var(--plan-glow-rim-shape);
-  position: relative;
-  isolation: isolate;
-}
-
-.card--metric-segment[data-plan-glow='below']:not(:has(.state)),
-.card--metric-segment[data-plan-glow='below-strong']:not(:has(.state)) {
-  --plan-tone: var(--color-negative);
-}
-
-.card--metric-segment[data-plan-glow='below-strong']:not(:has(.state)),
-.card--metric-segment[data-plan-glow='above-strong']:not(:has(.state)) {
-  --plan-glow: var(--plan-glow-strong);
-  --plan-glow-rim: var(--plan-glow-rim-strong);
-}
-
-.card--metric-segment[data-plan-glow]:not(:has(.state))::before,
-.card--metric-segment[data-plan-glow]:not(:has(.state))::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-.card--metric-segment[data-plan-glow]:not(:has(.state))::before {
-  inset: 0;
-  background: radial-gradient(var(--plan-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow), transparent), transparent);
-}
-
-/* Рамка тона гаснет от угла: кольцо-маска поверх обычной рамки карточки — той же толщины, что рамка (в светлой теме
-   редизайна 1 px): кольцо в полрамки красило только её внешнюю половину */
-.card--metric-segment[data-plan-glow]:not(:has(.state))::after {
-  inset: calc(-1 * var(--card-border-width, var(--hairline)));
-  padding: var(--card-border-width, var(--hairline));
-  /*
-    Кромка статуса по макету (тёмная 5362:3956, светлая 5366:8464) — гаснет от правого верхнего угла, как обводка
-    «Главного вывода» от нижнего края. Дальше от угла видна обычная рамка карточки: с соседями она не сливается
-  */
-  background: radial-gradient(var(--plan-rim-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow-rim), transparent), transparent);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-}
-
+/* Свечение по плану — общее для карточек (shell.css, «Свечение по плану»); здесь — наведение сегмента */
 /*
   J-101: наведение и фокус на цветной карточке — в её тоне: свечение плотнее и шире, рамка тона;
   серый подсвет наведения остаётся фоном карточки. В плане цвета нет — наведение обычное, белое
@@ -589,14 +532,6 @@
   border-color: color-mix(in srgb, var(--color-positive) var(--plan-glow-rim-soft), transparent);
 }
 
-/* В плане — без цвета: текстура вместо свечения, рамка карточки обычная */
-.card--metric-segment[data-plan-glow='in']:not(:has(.state))::before {
-  background: var(--plan-wash-neutral);
-}
-
-.card--metric-segment[data-plan-glow='in']:not(:has(.state))::after {
-  content: none;
-}
 
 /* ── Кликабельная карточка (P0 №7, D-31, V-26) ─────────────────────── */
 

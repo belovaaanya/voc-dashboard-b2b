@@ -22,7 +22,7 @@ import { MONTHS, formatBucket, formatCount, formatInterval, formatImpact, format
 import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
-import { DELTA_SHAPES, GROWTH, countDeltaNode, countGroupNode, countNode, forecastLines, forecastNode, sufficiencyNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, planToneValue, valueNode } from './metric-card.js';
+import { DELTA_SHAPES, GROWTH, countDeltaNode, countGroupNode, countNode, forecastLines, forecastNode, sufficiencyNode, leadNode, metaRowNode, planCaptionNode, pairNode, planDotNode, planToneValue, setPlanGlow, statusGlow, valueNode } from './metric-card.js';
 import { ratingsForecast } from '../core/forecast.js';
 import { valueDelta } from '../components/value-delta.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
@@ -713,6 +713,17 @@ function roleHint(role, data, hasPrevious) {
 }
 
 /*
+  Запятая крупного VOC плитки (встреча 9.12): на 72 px у гарнитуры она длинная и разрывает число — своим узким знаком.
+  Текст и доступное имя — те же «4,91»: формат ru-RU (D-20) не меняется
+*/
+function narrowComma(pair) {
+  const number = pair.querySelector('.metric__value');
+  const [whole, fraction] = number?.textContent.split(',') ?? [];
+  if (fraction !== undefined) number.replaceChildren(whole, element('span', 'role-card__comma', ','), fraction);
+  return pair;
+}
+
+/*
   Плитка роли: слева шапка карточки — портрет, название роли и правило подсчёта (шапка одна на все карточки — C-02), внизу
   VOC цветом плана с дельтой и оценки; через разделитель справа с самого верха — линия VOC с коридором плана и три
   итога месяца
@@ -721,6 +732,8 @@ export const digestRole = (index) => (block, context) => {
   const data = rolesOf(context);
   const role = data?.roles[index];
   block.element.hidden = !role;
+  /* Свечение по плану — как у карточек сегментов (тот же уровень, «Мало оценок» — без); пустая роль и Куб — без */
+  setPlanGlow(block, role?.count ? statusGlow(role.voc, data.plan, role.ratings) : null);
   if (!role) return;
   roleTiles.set(index, { block, context });
   /* Слайд пользователя: портрет — в шапке перед названием, правило подсчёта (договорённость 19.11) — подписью под ним */
@@ -752,7 +765,8 @@ export const digestRole = (index) => (block, context) => {
   const vocFigure = element('div', 'metric');
   const hasPrevious = role.countDelta !== null;
   /* Дельта VOC и «?» — общей группой пары числа (`pairNode({ hint })`), как у карточек сегментов */
-  vocFigure.append(planToneValue(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious, { strong: true }), undefined, { hint: roleHint(role, data, hasPrevious) }), role.voc, data.plan),
+  const pair = narrowComma(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious, { strong: true }), undefined, { hint: roleHint(role, data, hasPrevious) }));
+  vocFigure.append(planToneValue(pair, role.voc, data.plan),
     /* Оценки с дельтой — общей парой карточек метрик (J-280); без прошлого месяца — прочерк (J-172) */
     roleMetaRow(role, data, hasPrevious));
   lead.append(vocFigure);

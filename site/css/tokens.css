@@ -590,6 +590,9 @@
   --summary-border-tone: 50%;
   /* Кромка статуса сегмента гаснет от правого верхнего угла (макет 5362:3956): эллипс 60 × 80 % */
   --plan-glow-rim-shape: ellipse 60% 80% at 100% 0;
+  /* Плитка роли: свечение от нижнего левого угла, у крупного VOC; плитка вдвое шире сегмента — эллипс уже */
+  --plan-glow-shape-bottom-start: ellipse 40% 70% at 0 100%;
+  --plan-glow-rim-shape-bottom-start: ellipse 40% 80% at 0 100%;
   --plan-glow-soft: 34%;
   --plan-glow-strong: 52%;
   --plan-glow-rim-soft: 60%;
@@ -960,6 +963,7 @@
   /* «Главный вывод» (макет 5366:8610): центр у нижней кромки, 76 × 83 %; непрозрачные стопы светлеют к белому */
   /* Кромка статуса в светлой (макет 5366:8464) — от угла шире: 66 × 87 % */
   --plan-glow-rim-shape: ellipse 66% 87% at 100% 0;
+  --plan-glow-rim-shape-bottom-start: ellipse 44% 87% at 0 100%;
   --summary-glow-shape: ellipse 76% 83% at 50% 100%;
   --summary-glow-positive-core: #45CE65;
   --summary-glow-positive-mid: #6DD77C;

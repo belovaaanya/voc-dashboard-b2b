@@ -86,7 +86,7 @@ const RULES = [
     except: ['site/css/tokens.css'],
     text: 'css',
     forbidden: COLOUR,
-    allow: { 'site/css/blocks/metrics.css': [4, 'маска рамки свечения: `#000` — альфа-канал маски, не цвет'] },
+    allow: { 'site/css/shell.css': [4, 'маска рамки свечения по плану: `#000` — альфа-канал маски, не цвет'] },
     bad: '.x { color: #FF376B; } .y { background: rgba(0, 0, 0, 0.4); }',
     good: '.x { color: var(--color-negative); } #side-nav { color: color-mix(in srgb, var(--tone) 40%, transparent); }',
   },
