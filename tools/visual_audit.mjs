@@ -13,7 +13,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CHECKS, INTERACTIONS, auditStates, findings, navReflowFindings, navShiftFindings, selectFindings, textStyleCount, updateFindings } from './visual_audit_checks.mjs';
+import { DEVELOPER_WAIT_MS } from '../site/js/io/desktop.js';
+import { CHECKS, INTERACTIONS, auditStates, findings, navReflowFindings, navShiftFindings, requestedPage, selectFindings, textStyleCount, updateFindings } from './visual_audit_checks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'site');
@@ -96,7 +97,8 @@ export async function launchChrome({ scrollbars = false, live = false } = {}) {
   const stop = async () => {
     if (running()) chrome.kill();
     await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000).unref())]);
-    await rm(profile, { recursive: true, force: true });
+    /* Процессы Chrome дописывают кэш профиля и после выхода главного: ENOTEMPTY */
+    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
 
   let socket;
@@ -154,6 +156,24 @@ export const READY = `(async () => {
   await document.fonts.ready;
   return true;
 })()`;
+
+/*
+  Страница «в разработке» без режима разработчика уходит на «Главную» с переписанным адресом, и проверки молча мерят её.
+  Режим ждёт ответа `api/developer` не дольше DEVELOPER_WAIT_MS — под нагрузкой первая загрузка не успевает: одна повторная
+*/
+async function openPage(browser, origin, query, name) {
+  const expected = requestedPage(query);
+  if (!expected) throw new Error(`${name}: адрес ${query} не называет страницу`);
+  let landed;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await browser.send('Page.navigate', { url: `${origin}/${query}` });
+    await sleep(300);
+    await browser.evaluate(READY);
+    landed = await browser.evaluate(`new URLSearchParams(location.search).get('page')`);
+    if (landed === expected) return;
+  }
+  throw new Error(`${name}: адрес ${query} переписан на ${landed ? `page=${landed}` : 'адрес без page («Главная»)'} — режим разработчика не включился: api/developer не ответил за ${DEVELOPER_WAIT_MS} мс`);
+}
 
 /* Клик — подпись кнопки или { text, within }: одна подпись бывает у табов разных карточек («ФО») */
 export function clickByText(click) {
@@ -431,9 +451,7 @@ async function auditState(browser, origin, state, width, out) {
   await browser.send('Emulation.setDeviceMetricsOverride', { width, height: state.height ?? HEIGHT, deviceScaleFactor: 1, mobile: false });
   /* Снимок не должен поймать карточку на середине проявления (D-56) */
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await browser.send('Page.navigate', { url: `${origin}/${state.query}` });
-  await sleep(300);
-  await browser.evaluate(READY);
+  await openPage(browser, origin, state.query, state.name);
   for (const label of state.clicks ?? []) {
     if (!(await browser.evaluate(clickByText(label)))) throw new Error(`${state.name}: не найдена кнопка «${label.text ?? label}»`);
     await browser.evaluate(READY);
@@ -698,9 +716,7 @@ async function captureFrames(browser, dir) {
 async function auditInteractions(browser, origin, width, { out, frames }) {
   await browser.send('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-  await browser.send('Page.navigate', { url: `${origin}/?page=voc` });
-  await sleep(300);
-  await browser.evaluate(READY);
+  await openPage(browser, origin, '?page=voc', 'interactions');
   await sleep(500);
   const found = [];
   const navRuns = await browser.evaluate(NAV_RECORDER);
@@ -709,9 +725,7 @@ async function auditInteractions(browser, origin, width, { out, frames }) {
   /* До действий B-19: с исходным табом «Топ проблем» следующий таб укорачивает страницу */
   const shrink = await browser.evaluate(NAV_SHRINK_RECORDER);
   found.push(...(shrink ? navShiftFindings(shrink) : [{ check: 'missing', block: 'Боковое меню', detail: 'нет меню или таба «Топ проблем»' }]));
-  await browser.send('Page.navigate', { url: `${origin}/?page=voc` });
-  await sleep(300);
-  await browser.evaluate(READY);
+  await openPage(browser, origin, '?page=voc', 'interactions');
   await sleep(500);
   for (const interaction of INTERACTIONS) {
     await browser.evaluate(UPDATE_RECORDER);
