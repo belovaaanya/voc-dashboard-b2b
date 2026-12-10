@@ -8,6 +8,9 @@ const ROLES = ['Предприниматель', 'Предприниматель
 const ratings = (rows) => rows.map((row, index) => ({
   ...row, segment: 'ММБ', role: ROLES[index % 3], ...(row.channel === 'АБМ' ? { device_os: index % 5 < 3 ? 'and' : 'ios', app_version: '15.1.0' } : {}),
 }));
+/* «Роли 2» отложена (`OFF` в core/features.js): тест включает её, чтобы код страницы оставался рабочим */
+const { DEV, PAGE_STATUS } = await import('../site/js/core/features.js');
+PAGE_STATUS.roles2 = DEV;
 const { document, go, search, settle } = await startDashboard({ hostname: 'localhost', ratings });
 const card = (name) => document.body.querySelector(`.card--${name}`);
 const errors = () => document.body.querySelectorAll('.state--error').length;
