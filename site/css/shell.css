@@ -188,8 +188,10 @@ body::before {
   transition: scale var(--motion-fast) var(--ease-standard);
 }
 
-.side-nav__link:hover .side-nav__icon {
-  scale: 0.9;
+@media (hover: hover) {
+  .side-nav__link:hover .side-nav__icon {
+    scale: 0.9;
+  }
 }
 
 /* Пункт страницы роли — портрет роли размером иконки */
