@@ -109,3 +109,15 @@ test('«Версии» на «Роли 2»: выбранная на главно
   assert.equal(tab('ОС версий', 'iOS'), undefined);
   assert.deepEqual([...new Set(versions())].sort(), ['And', 'iOS']);
 });
+
+test('«Роли 2» берёт «Топ проблем» в группу аналитики, «Для аналитика» выносит его под неё', async () => {
+  const problems = document.getElementById('problems');
+  const group = card('analysis').querySelector('.card__body');
+  go('?page=analyst');
+  await settle();
+  assert.notEqual(problems.parentElement, group, 'positive control: у аналитика — вне группы');
+  go('?page=roles2&channel=НИБ');
+  await settle();
+  assert.equal(param('page'), 'roles2');
+  assert.ok(problems.parentElement === group, `на «Роли 2» — в группе, а не в ${problems.parentElement?.id}`);
+});
