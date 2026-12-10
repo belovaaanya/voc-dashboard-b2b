@@ -107,19 +107,19 @@ test('подписи низа меню короткие: «Поделиться�
   assert.match(host.querySelector('#method-popover').textContent, /^Как считаются данные/);
 });
 
-test('меню по умолчанию раскрыто; браузер помнит только свёрнутое (встреча 9.12, отменяет J-124)', () => {
+test('меню по умолчанию свёрнуто; браузер помнит только раскрытое (решение 10.12, отменяет встречу 9.12)', () => {
   const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
   const early = html.match(/<script>try \{ if \(localStorage\.getItem\('voc\.nav'\)[^<]*<\/script>/)?.[0];
   assert.ok(early, 'positive control: ранний скрипт меню на месте');
-  assert.match(early, /=== 'collapsed'\) document\.documentElement\.dataset\.nav = 'collapsed'/);
-  assert.doesNotMatch(early, /catch \(error\) \{ document\.documentElement\.dataset\.nav/, 'без хранилища меню раскрыто');
+  assert.match(early, /!== 'expanded'\) document\.documentElement\.dataset\.nav = 'collapsed'/);
+  assert.match(early, /catch \(error\) \{ document\.documentElement\.dataset\.nav = 'collapsed'/, 'без хранилища меню свёрнуто');
   const stored = new Map();
   globalThis.localStorage = { getItem: (key) => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: (key) => stored.delete(key) };
   document.documentElement ??= document.createElement('html');
-  setNavCollapsed(true);
-  assert.equal(stored.get('voc.nav'), 'collapsed');
   setNavCollapsed(false);
-  assert.equal(stored.has('voc.nav'), false, 'раскрытое — состояние по умолчанию, его не запоминаем');
+  assert.equal(stored.get('voc.nav'), 'expanded');
+  setNavCollapsed(true);
+  assert.equal(stored.has('voc.nav'), false, 'свёрнутое — состояние по умолчанию, его не запоминаем');
   delete globalThis.localStorage;
 });
 
