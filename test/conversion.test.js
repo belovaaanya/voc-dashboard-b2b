@@ -159,6 +159,11 @@ test('CONV-9 сетка: итог, поток, ступени; поток — в
   assert.match(rule('.conversion'), /grid-template-rows: auto auto minmax\(calc\(var\(--space-6\) \+ var\(--space-1\)\), 1fr\) auto/);
   /* Пропорция viewBox не растит строку потока: высоту строки шапки задают соседи — иначе карточка опускалась ниже «Главного вывода» */
   assert.match(component, /\.funnel-flow \{[^}]*contain: size/);
+  /* Растяжение по строке, а не height: 100%: WebKit окна приложения считал процент от всей сетки, и поток вылезал за карточку */
+  assert.match(component, /\.funnel-flow \{[^}]*align-self: stretch/);
+  for (const file of ['site/css/blocks/metrics.css', 'site/css/blocks/call-stats.css']) {
+    assert.doesNotMatch(cssOnly(readRepo(file)).replace(/\s+/g, ' '), /\.(conversion__beam|call-funnel__flow) \{[^}]*height: 100%/, file);
+  }
   assert.match(rule('.conversion__beam'), /grid-row: 3/);
   assert.match(rule('.conversion__step'), /grid-row: 2 \/ -1/);
   assert.match(rule('.conversion__chip-place'), /grid-row: 2/, 'вторая строка подсетки ступени — строка потока');
@@ -232,13 +237,13 @@ test('CONV-15 листа MAU нет совсем — приглушённая к
     assert.equal(layout.querySelectorAll('.conversion__value').length, 0);
     /* Подписи ступеней — «MAU», «ОПРОС», «ОЦЕНКИ», «1–3», «С ОС»: «1–3» — название ступени, других цифр в карточке нет */
     assert.doesNotMatch(layout.textContent.replace('1–3', ''), /\d/, 'ни одного числа, похожего на данные');
-    /* Раскладка — как с данными: надпись на месте итога, ступени и поток в своих строках */
-    assert.deepEqual([...layout.children].map((node) => node.attributes.class.split(' ')[0]), ['conversion__pending', 'funnel-flow', 'conversion__steps']);
+    /* Раскладка — как с данными, без итога; надпись последней — поверх потока и ступеней */
+    assert.deepEqual([...layout.children].map((node) => node.attributes.class.split(' ')[0]), ['funnel-flow', 'conversion__steps', 'conversion__pending']);
   }
   assert.doesNotMatch(PENDING.title + PENDING.detail, /progress|\d/, 'без «in progress» и сроков');
   const { readRepo, cssOnly } = await import('./helpers/source-scan.js');
   const css = cssOnly(readRepo('site/css/blocks/metrics.css')).replace(/\s+/g, ' ');
-  assert.match(css, /(?:^|\}) ?\.conversion__pending \{[^}]*grid-row: 1;/, 'надпись — в строке итога, не поверх потока');
+  assert.match(css, /(?:^|\}) ?\.conversion__pending \{[^}]*grid-row: 1 \/ -1;[^}]*place-self: center;/, 'надпись — по центру всей воронки, поверх неё');
   assert.doesNotMatch(css, /\.conversion--pending[^{]*\{[^}]*(translate|transform)/, 'поток заглушки не сдвигается на подписи и за карточку');
 });
 

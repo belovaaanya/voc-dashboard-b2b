@@ -663,8 +663,6 @@
   grid-row: 3;
   grid-column: 1 / -1;
   z-index: -1;
-  width: 100%;
-  height: 100%;
 }
 
 .conversion__steps {
@@ -727,8 +725,8 @@
 }
 
 /*
-  Данные MAU и рассылки собираются: раскладка заполненной карточки — надпись на месте итога, на месте чисел серые
-  полосы (ни одного числа: пример приняли бы за данные), поток и подписи приглушены. Форма потока условная —
+  Данные MAU и рассылки собираются: раскладка заполненной карточки без итога — на месте чисел серые полосы (ни одного
+  числа: пример приняли бы за данные), поток и подписи приглушены, надпись поверх по центру. Форма потока условная —
   PENDING_SHAPE в blocks/conversion.js
 */
 .conversion--pending > .conversion__beam,
@@ -754,14 +752,20 @@
   background: color-mix(in srgb, var(--color-text-tertiary) var(--tone-rim), transparent);
 }
 
-/* Надпись — в строке итога и с его линией: ступени, поток и подписи стоят в тех же строках, что с данными */
+/* Надпись — по центру всей воронки поверх приглушённой композиции (решение пользователя 10.12: не строкой итога) */
 .conversion__pending {
-  grid-row: 1;
+  grid-row: 1 / -1;
   grid-column: 1 / -1;
+  place-self: center;
+  z-index: 1;
   margin: 0;
-  padding-block-end: var(--space-1);
-  border-block-end: var(--hairline) solid var(--color-border);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-pill);
+  /* Мягкая подложка цвета карточки: хвост потока уходит под надпись, а не перечёркивает её */
+  background: var(--color-surface);
+  box-shadow: 0 0 var(--space-3) var(--space-2) var(--color-surface);
   color: var(--color-text-secondary);
+  text-align: center;
   font: var(--type-text-strong);
   letter-spacing: var(--tracking-text-strong);
   cursor: help;

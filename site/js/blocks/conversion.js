@@ -148,7 +148,7 @@ export function conversionNote(month, shifted = false) {
 
 /*
   Данных MAU и рассылки ещё нет: композиция карточки (широкой — пять ступеней, узкой — три) — поток и подписи
-  ступеней — приглушена, на месте чисел серые полосы, на месте итога — надпись. Ни одного числа: пример легко принять за данные. Без сроков и без «in progress»
+  ступеней — приглушена, на месте чисел серые полосы, поверх по центру — надпись. Ни одного числа: пример легко принять за данные. Без сроков и без «in progress»
 */
 export const PENDING = { title: 'Данные в процессе сбора', detail: 'Подключаем MAU и рассылки опроса' };
 /* Форма потока заглушки условная, не по данным: широкое начало у первой колонки, дальше тонкий хвост; тон ровный */
@@ -168,13 +168,13 @@ function pendingNode(compact) {
     item.append(figure, element('span', 'conversion__chip-place'), element('span', 'conversion__label', short));
     return item;
   }));
-  /* Надпись — одна строка на месте итога; что подключается — в подсказке и для screen reader */
+  /* Надпись — одна строка по центру поверх композиции; что подключается — в подсказке и для screen reader */
   const note = element('p', 'conversion__pending', PENDING.title);
   note.setAttribute('role', 'status');
   note.title = PENDING.detail;
   note.append(element('span', 'visually-hidden', `. ${PENDING.detail}`));
   const shape = compact ? PENDING_COMPACT_SHAPE : PENDING_SHAPE;
-  layout.append(note, beamNode(steps.map((step, index) => ({ ...step, count: shape[index] })), compact, { id: 'conversion-pending-beam', flat: true }), list);
+  layout.append(beamNode(steps.map((step, index) => ({ ...step, count: shape[index] })), compact, { id: 'conversion-pending-beam', flat: true }), list, note);
   return layout;
 }
 
