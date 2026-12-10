@@ -124,7 +124,7 @@ test('CONV-11 изменение малой доли — два знака: ин
   const rows = [...previous, rating({ mark: 5, appeal_date: '2026-04-01' }), rating({ mark: 5, appeal_date: '2026-05-31' })];
   const view = await renderCard({ rows, select: () => ({ rows: previous }), audience: [AUDIENCE, { ...AUDIENCE, month: '2026-04' }] });
   const rated = view.content.querySelectorAll('.conversion__step')[2];
-  assert.match(rated.querySelector('.conversion__change').textContent, /^−0,10\sп\.\sп\./, '0,20 % против 0,30 %');
+  assert.match(rated.querySelector('.conversion__change').textContent, /^падение 0,10\sп\.\sп\./, '0,20 % против 0,30 %');
   /* Иерархия (созвон с дизайнером 17.11): рядом с долей — только стрелка, дельта в п. п. и база — в подсказке */
   const change = rated.querySelector('.delta');
   assert.ok(change.querySelector('.delta__arrow'), 'стрелка видна');

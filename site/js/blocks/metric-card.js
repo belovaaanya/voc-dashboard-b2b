@@ -62,11 +62,13 @@ const HEADER_VOLUME = { up: 'quiet', down: 'negative', flat: 'quiet' };
 const UNFINISHED_VOLUME = GROWTH.unfinished;
 const FORECAST_END = { month: 'к концу месяца', quarter: 'к концу квартала' };
 
+/* Со стрелкой направление называет сам `delta`, без неё — подпись */
 const TREND_CAPTION = {
   up: 'рост к предыдущему периоду',
   down: 'падение к предыдущему периоду',
   flat: 'без изменений к предыдущему периоду',
 };
+const BASE_CAPTION = 'к предыдущему периоду';
 
 /* «В плане» — бледный зелёный, «Выше плана» — насыщенный: для руководителей «выше плана» — премия, разница читается сразу; слово называет любое состояние (D-26) */
 const PLAN_BADGE = {
@@ -89,7 +91,7 @@ export function deltaNode(value, { shape = DELTA_SHAPES.voc, growth = GROWTH.goo
   const shown = shape.round(value);
   const direction = trendOf(shown);
   if (!direction) return null;
-  return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: TREND_CAPTION[direction], className, large, arrow, arrowOnly });
+  return delta({ text: shape.format(shown), direction, tone: growth[direction], caption: arrow ? BASE_CAPTION : TREND_CAPTION[direction], className, large, arrow, arrowOnly });
 }
 
 /**

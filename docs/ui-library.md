@@ -72,7 +72,7 @@
 
 | Задача | Компонент | Модуль | Стили |
 | --- | --- | --- | --- |
-| изменение числа | `delta` (стрелка или треугольник, тон по смыслу роста; `arrowOnly` — только стрелка, число в подсказке и для screen reader), тон вклада по знаку — `signTone` | `js/components/delta.js` | `indicators.css` `.delta` |
+| изменение числа | `delta` (стрелка или треугольник, тон по смыслу роста; со стрелкой знак числа снимает сам, направление — словом для screen reader; `arrowOnly` — только стрелка, число в подсказке и для screen reader), тон вклада по знаку — `signTone` | `js/components/delta.js` | `indicators.css` `.delta` |
 | значение и его дельта в одной строке | `valueDelta(значение, delta(), { wrap })` — `wrap`: не помещаясь, дельта уходит под число | `js/components/value-delta.js` | `indicators.css` `.value-delta` |
 | статус в шапке | `statusDot` | `js/components/status-dot.js` | `indicators.css` `.status-dot` |
 | портрет роли — круг перед названием роли: шапка карточки роли, заголовок страницы роли, пункт меню | `roleAvatar(role, className)` — фото роли, без фото — круг с иконкой; оформление (`alt=""`): роль названа рядом текстом. Размер — `--role-avatar-size` от хоста (по умолчанию 56) | `js/components/role-avatar.js` | `role-avatar.css` |
