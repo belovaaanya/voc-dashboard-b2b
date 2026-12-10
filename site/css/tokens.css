@@ -623,6 +623,9 @@
   --heatmap-bad-share-min: 60%;
   --heatmap-bad-share-max: 80%;
   --heatmap-bad-edge: 9%;
+  /* «Чуть ниже плана» (слабее отсечки): край свечения в тёмной, ядро в светлой — тише самой слабой залитой красной */
+  --heatmap-just-below-edge: 50%;
+  --heatmap-just-below-share: 30%;
   --heatmap-bad-shape: ellipse 58% 120% at 50% 50%;
   --heatmap-hot-shape: ellipse 73% 152% at 50% 50%;
   --heatmap-good-hot: #45CE65;
