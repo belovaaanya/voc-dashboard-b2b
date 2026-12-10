@@ -1,6 +1,7 @@
 /** J-?: весь main.js в режиме разработчика (локальный сайт start.sh): страницы и карточки «в разработке», прямые ссылки. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { startDashboard } from './helpers/dashboard-harness.js';
 
 const DEVELOPER = true;
@@ -80,24 +81,39 @@ const click = async (node) => {
   await settle();
 };
 
-test('переключатель ролей у заголовка: четыре страницы ролей, текущая — aria-current, переход сохраняет срез', async () => {
+test('переключатель ролей у заголовка: только другие роли, текущая не дублируется; переход сохраняет срез', async () => {
   go('?page=role-accountant&channel=НИБ&preset=month&from=2026-04-01&to=2026-04-30');
   await settle();
   const items = () => document.body.querySelector('.role-switch').querySelectorAll('.role-switch__item');
-  assert.equal(document.body.querySelector('.role-switch').getAttribute('aria-label'), 'Страницы ролей');
-  assert.deepEqual(items().map((node) => node.getAttribute('aria-label')), ['Предприниматель', 'Бухгалтер', 'Фин.эксперт', 'Альфа-Босс']);
-  assert.deepEqual(items().filter((node) => node.getAttribute('aria-current') === 'page').map((node) => node.dataset.page), ['role-accountant']);
+  assert.equal(document.body.querySelector('.role-switch').getAttribute('aria-label'), 'Другие роли');
+  assert.deepEqual(items().map((node) => node.getAttribute('aria-label')), ['Предприниматель', 'Фин.эксперт', 'Альфа-Босс'], 'Бухгалтера — только в заголовке');
   assert.match(items()[0].href, /page=role-owner/, 'настоящая ссылка: открывается и в новой вкладке');
-  items()[2].dispatch('click', { button: 0, detail: 1, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false });
+  items()[1].dispatch('click', { button: 0, detail: 1, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false });
   await settle();
   assert.equal(pageParam(), 'role-accountant', 'клик с модификатором — браузеру (новая вкладка), страница не меняется');
   await click(items()[0]);
   assert.equal(pageParam(), 'role-owner');
+  assert.deepEqual(items().map((node) => node.getAttribute('aria-label')), ['Бухгалтер', 'Фин.эксперт', 'Альфа-Босс'], 'после перехода — без новой текущей');
   assert.equal(new URLSearchParams(search()).get('channel'), 'НИБ', 'канал переходит');
   assert.equal(new URLSearchParams(search()).get('from'), '2026-04-01', 'период переходит');
   go('?page=voc');
   await settle();
   assert.equal(document.body.querySelector('.role-switch'), null, 'на прежней главной переключателя нет');
+});
+
+test('страница роли — один ряд шапки: VOC роли, «Конверсия опроса», «Главный вывод»; без сегментов', async () => {
+  go('?page=role-accountant&channel=НИБ&preset=month&from=2026-04-01&to=2026-04-30');
+  await settle();
+  const grid = document.getElementById('metrics');
+  assert.ok(grid.classList.contains('metrics-grid--role'));
+  const shell = readFileSync(new URL('../site/css/shell.css', import.meta.url), 'utf8');
+  assert.match(shell, /\.metrics-grid--role > \.card--metric-segment,\n\.metrics-grid--role > \.card--distribution \{\s*display: none;/, 'сегменты и распределение на странице роли скрыты');
+  assert.match(shell, /\.metrics-grid--role > \.card--metric-big \{\s*grid-row: auto;/, 'VOC роли — в один ряд, а не на две строки');
+  assert.ok(card('metric-big').querySelector('.card__body').textContent.trim().length > 0, 'positive control: VOC роли нарисован');
+  go('?page=voc&channel=НИБ&preset=month&from=2026-04-01&to=2026-04-30');
+  await settle();
+  assert.equal(grid.classList.contains('metrics-grid--role'), false, 'на прежней главной — обычная сетка');
+  assert.ok(card('metric-segment').querySelector('.card__body').textContent.trim().length > 0, 'на прежней главной сегменты есть');
 });
 
 test('плитки «Главной»: название роли — ссылка на её страницу, портрет — та же ссылка без второй остановки Tab', async () => {

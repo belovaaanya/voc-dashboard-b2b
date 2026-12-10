@@ -354,7 +354,7 @@ test('roles SHOULD count 1–3 ratings with feedback and their share of 1–3 pe
   assert.equal(captions.length, 1, 'одна строка под числом: оценки и «с ОС» вместе');
   const row = block.element.querySelector('.role-card__feedback');
   assert.equal(row.parentElement, captions[0]);
-  assert.match(row.textContent, /^2 с ОС$/, 'на экране — только число с ОС, доли и значка нет');
+  assert.match(row.textContent, /^2 с\u00a0ОС$/, 'на экране — только число с ОС, доли и значка нет; «с» не висит в конце строки');
   /* Значки — как у карточек сегментов: «!» сразу после «N оценок», «?» у дельты VOC */
   const warning = captions[0].querySelector('.metric__warning');
   assert.ok(warning, '5 оценок — малая выборка: пометка в строке оценок');
@@ -381,7 +381,7 @@ test('roles SHOULD count 1–3 ratings with feedback and their share of 1–3 pe
   assert.ok(block.element.querySelector('.metric__lead-row').querySelector('.delta--strong'), 'дельта VOC — общая крупная дельта карточек');
 
   digestRole(2)(block, { ...context, channelRows: [accountant('2026-05-04', 2, undefined), accountant('2026-06-01', 5, true)] });
-  assert.match(block.element.querySelector('.role-card__feedback').textContent, /^— с ОС/, 'признак не вычислен — тире');
+  assert.match(block.element.querySelector('.role-card__feedback').textContent, /^— с\u00a0ОС/, 'признак не вычислен — тире');
 });
 
 test('ЛПР SHOULD be hidden on the roles page and SHOULD NOT merge into Альфа-Босс', () => {
