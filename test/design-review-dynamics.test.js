@@ -81,7 +81,7 @@ test('ревью 13.11: в ленте у строки с VOC текст и VOC �
   assert.ok(parts.some((part) => /^· \d+\s(оценк|оценок)/.test(part)), parts.join(' / '));
 });
 
-test('ревью 13.11: раскатка пишет ОС без «ОС:», длинное описание аварии переносится, а не держится одной строкой', () => {
+test('ревью 13.11: раскатка пишет ОС без «ОС:»; длинное описание аварии — своим абзацем, а не неразрывной частью строки', () => {
   const rollout = eventText({ kind: 'rollout', date: '2026-05-08', users: 40, channel: 'АБМ', feature: 'Новый экран', os: 'and' }, {});
   assert.equal(rollout.detail, 'Новый экран · 40\u00a0пинов · Android');
   const description = 'Сбой отправки платежей в мобильном приложении у части клиентов малого бизнеса';
@@ -92,9 +92,9 @@ test('ревью 13.11: раскатка пишет ОС без «ОС:», дл�
   const block = createBlock({ id: 'insights', title: 'Календарь событий' });
   const incidents = [{ channel: 'АБМ', date: '2026-05-04', effect: 0.1, description }];
   renderInsights(block, { rows: source, state, period, reference: { incidents }, select, slice: select().rows, label: (dimension, key) => key, minimumEventRatings: 0, setState() {} });
-  const parts = block.element.querySelectorAll('.insight-row__part').map(readableText);
-  assert.ok(parts.every((part) => !part.includes('Сбой')), parts.join(' / '));
-  assert.ok(parts.some((part) => /Затронуто/.test(part) === false), 'positive control: короткие части неразрывны');
+  /* ПД-252: поля аварии — своими строками, описание — отдельным абзацем, который переносится */
+  assert.equal(block.element.querySelectorAll('.insight-row__part').length, 0, 'у аварии нет неразрывных частей через « · »');
+  assert.equal(readableText(block.element.querySelector('.insight-row__note')), description);
 });
 
 test('неделя 16–22.11: у графика нет системной подсказки title — описание в desc; наведённая точка крупнее, без ореола', async () => {

@@ -131,6 +131,17 @@ export function formatDate(iso) {
   return `${parts.day}.${parts.month}.${parts.year.slice(2)}`;
 }
 
+/** Дата без года: `2026-05-07` — «07.05». */
+export function formatDayMonth(iso) {
+  const parts = parseIsoDate(iso);
+  return parts ? `${parts.day}.${parts.month}` : '—';
+}
+
+/** Время из метки книги без секунд и без сдвига пояса: `2026-05-07T09:05:30` — «09:05». */
+export function formatClock(iso) {
+  return /T(\d{2}:\d{2})/.exec(iso ?? '')?.[1] ?? null;
+}
+
 export const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const MONTHS_FULL = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 

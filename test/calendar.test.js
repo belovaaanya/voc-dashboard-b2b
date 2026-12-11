@@ -119,8 +119,8 @@ test('R-45 rollouts and incidents of the channel or of all channels SHOULD becom
   const text = (kind, date) => eventText(events.find((event) => event.kind === kind && event.date === date), plain);
   assert.deepEqual([text('rollout', '2026-05-14').title, text('rollout', '2026-05-14').detail], ['Раскатка АБМ', 'Новый экран платежей · 10 000 пинов']);
   assert.equal(text('rollout', '2026-05-20').detail, 'Фича без названия · 950 пинов · все каналы');
-  assert.deepEqual([text('incident', '2026-05-21').title, text('incident', '2026-05-21').detail], ['Авария', 'Затронуто: 12 % пользователей · Канал аварии: АБМ · Сбой входа']);
-  assert.equal(text('incident', '2026-05-02').detail, 'Затронуто: 5,5 % пользователей · Канал аварии: все каналы');
+  assert.deepEqual([text('incident', '2026-05-21').title, text('incident', '2026-05-21').detail], ['Авария', 'Затронуто: 12 % пользователей · Канал: АБМ · Сбой входа']);
+  assert.equal(text('incident', '2026-05-02').detail, 'Затронуто: 5,5 % пользователей · Канал: все каналы');
   assert.deepEqual(channelEvents({}, { channel: 'АБМ', period: PERIOD }), [], 'без листов событий нет');
 });
 
@@ -228,8 +228,8 @@ test('R-45 rollouts and incidents of the channel SHOULD be calendar rows unaffec
   /* J-50: раскатки и аварии — в общей ленте без переключения */
   const labels = block.element.querySelectorAll('.insight-row').map((row) => row.attributes['aria-label']);
   assert.ok(labels.some((text) => /^06\.05\.26\. Раскатка АБМ\. Платежи 2\.0/.test(text)), labels.join('\n'));
-  assert.ok(labels.some((text) => /^06\.05\.26\. Авария\. Затронуто: 12 % пользователей, Канал аварии: все каналы/.test(text)));
-  assert.ok(labels.some((text) => /Затронуто: 50.*Канал аварии: НИБ \(другой канал\)/.test(text)), 'авария другого канала попадает с явной пометкой (J-22)');
+  assert.ok(labels.some((text) => /^06\.05\. Авария\. Затронуто: 12 % пользователей, Канал: все каналы/.test(text)));
+  assert.ok(labels.some((text) => /Затронуто: 50.*Канал: НИБ \(другой канал\)/.test(text)), 'авария другого канала попадает с явной пометкой (J-22)');
   assert.doesNotMatch(readableText(block.element), /Сделано с AI/);
   assert.equal(calendarEventsOf(context).filter(({ kind }) => kind === 'rollout' || kind === 'incident').length, 3);
 });
