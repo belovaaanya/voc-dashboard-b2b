@@ -239,6 +239,10 @@ test('блок: на портрете знак по направлению, по
   assert.match(fault.getAttribute('d'), /^M-\S+ -\S+L\S+ -\S+L0 \S+Z$/, 'треугольник острием вниз');
   assert.ok(marks.filter((mark) => mark.dataset.code !== 'Сбой').every((mark) => mark.classList.contains('tone--neutral')));
   assert.deepEqual(card.querySelectorAll('.trigger-drift__label').map((label) => label.textContent), ['Сбой*']);
+  const svg = card.querySelector('.trigger-drift__svg');
+  const layer = (name) => [...svg.children].findIndex((child) => child.classList.contains(name));
+  assert.deepEqual(card.querySelectorAll('.trigger-drift__halo').map((halo) => halo.textContent), ['Сбой*'], 'ореол — копия подписи');
+  assert.ok(layer('trigger-drift__halos') >= 0 && layer('trigger-drift__halos') < layer('trigger-drift__labels'), 'ореолы под подписями');
   fault.dispatch('click', { stopPropagation() {} });
   assert.ok(card.querySelector('.trigger-drift__trace'), 'история выбранного');
   assert.equal(card.querySelectorAll('.trigger-drift__mark.is-muted').length, 3);
