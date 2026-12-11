@@ -53,7 +53,8 @@ for (const page of ['role-accountant', 'voc']) test(`${page}: под строк�
   assert.ok(panel.classList.contains('problem-spotlight--side'));
   assert.equal(panel.getAttribute('aria-label'), 'Выбранная проблема: Тема 00');
   assert.equal(names(block)[0].getAttribute('aria-controls'), panel.getAttribute('id'), 'строка управляет правой колонкой');
-  const [summary, quotes] = panel.children;
+  const [expand, summary, quotes] = panel.children;
+  assert.equal(expand.dataset.action, 'quotes-expand', 'первой в порядке Tab — «Развернуть цитаты»');
   assert.ok(summary.querySelector('.problem-spotlight__figures'), 'сверху — сводка');
   assert.equal(readableText(summary.querySelector('.problem-spotlight__caption')), 'Частотность по неделям', 'и динамика');
   assert.ok(quotes.classList.contains('problem-side__quotes'), 'под графиком — цитаты');

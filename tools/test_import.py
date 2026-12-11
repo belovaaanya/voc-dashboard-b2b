@@ -412,7 +412,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(converter.build_verbatim(extract)["items"]["VOC-1"]["appeal_time"], "00:13")
         self.assertNotIn("appeal_time", converter.build_ratings(extract)[0], "строка среза — без времени")
         for raw, expected in ((datetime(2026, 8, 1, 9, 5, 30), "09:05"), ("2026-08-01T23:59:00", "23:59"),
-                              (date(2026, 8, 1), None), (datetime(2026, 8, 1), None), ("01.08.2026", None), (None, None)):
+                              (date(2026, 8, 1), None), (datetime(2026, 8, 1), None), (datetime(2026, 8, 1, 0, 0, 30), None), ("01.08.2026", None), (None, None)):
             with self.subTest(raw=raw):
                 self.assertEqual(vs.as_clock(raw), expected)
         dated = self.workbook(values=[*VALUES[:2], date(2026, 8, 1), *VALUES[3:]])

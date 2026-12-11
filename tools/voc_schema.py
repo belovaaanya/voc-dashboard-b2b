@@ -14,7 +14,7 @@ import re
 import sys
 import tempfile
 from dataclasses import dataclass, field, fields, replace
-from datetime import date, datetime, time
+from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -464,7 +464,8 @@ def as_clock(value: object) -> str | None:
     if isinstance(value, date) and not isinstance(value, datetime):
         return None
     moment = as_datetime(value)
-    return None if moment is None or moment.time() == time.min else f"{moment:%H:%M}"
+    clock = None if moment is None else f"{moment:%H:%M}"
+    return None if clock == "00:00" else clock
 
 
 def as_datetime(value: object) -> datetime | None:

@@ -255,6 +255,20 @@ test('«Развернуть цитаты» — карточка слоем во
   assert.equal(expand().getAttribute('aria-label'), 'Развернуть цитаты');
 });
 
+test('развёрнутые цитаты сворачиваются, если в новом срезе нет выбранной проблемы: слой без «Свернуть» не остаётся', () => {
+  document.documentElement ??= document.createElement('html');
+  const block = createBlock({ title: 'Топ проблем' });
+  document.createElement('main').append(block.element);
+  renderVerbatimCards(block, context());
+  block.element.querySelector('[data-action="quotes-expand"]').click();
+  assert.equal(block.isExpanded(), true);
+  const unmarked = [rating({ voc_ccode: 'U1', mark: 2 })];
+  renderVerbatimCards(block, { ...context(), rows: unmarked, slice: unmarked, verbatim: { status: 'ready', data: { items: { U1: { client_comment: 'Без разметки' } } } } });
+  assert.equal(block.element.querySelector('[data-action="quotes-expand"]'), null, 'проблемы нет — нет и кнопки');
+  assert.equal(block.isExpanded(), false);
+  assert.equal(document.documentElement.classList.contains('has-expanded-card'), false, 'страница снова прокручивается');
+});
+
 test('J-131 подпись шага — без года: в одном месяце «01–07.05», через месяц «28.04–04.05», один день — «31.05»', async () => {
   const { shortBucket } = await import('../site/js/blocks/verbatim-cards.js');
   assert.equal(shortBucket({ from: '2026-05-01', to: '2026-05-07' }), '01–07.05');

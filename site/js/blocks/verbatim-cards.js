@@ -858,7 +858,7 @@ function tableHead(context, columns) {
     row.append(th('iOS'), versionHead('iOS'), th('Android'), versionHead('Android'));
   }
   /* J-139: колонки «Частый триггер» нет — по просьбе заказчика */
-  const peakHead = th(PATTERN_HEAD, `Доля жалоб в день недели, часть месяца или конкретную дату против среза: от ${PEAK_RULE.minComplaints} жалоб, перекос от ${formatNumber(PEAK_RULE.ratio, 1)} раза, у даты — от ${formatNumber(PEAK_RULE.dateRatio, 1)} раза. Времени оценки в выгрузке нет. Прочерк — меньше ${complaints(PEAK_RULE.minComplaints)} или закономерности нет`);
+  const peakHead = th(PATTERN_HEAD, `Доля жалоб в день недели, часть месяца или конкретную дату против среза: от ${PEAK_RULE.minComplaints} жалоб, перекос от ${formatNumber(PEAK_RULE.ratio, 1)} раза, у даты — от ${formatNumber(PEAK_RULE.dateRatio, 1)} раза. Время опроса в закономерность не входит. Прочерк — меньше ${complaints(PEAK_RULE.minComplaints)} или закономерности нет`);
   peakHead.classList.add('problem-table__peak-head');
   if (columns.analyst) row.append(peakHead);
   if (chart) {
@@ -996,7 +996,7 @@ const noQuotes = (className) => statusPanel(className, { title: 'Коммент�
 /* Страница роли: справа от таблицы — сводка выбранной проблемы и под ней её цитаты */
 function spotlightSide(item, options, context) {
   const panel = spotlightSection(item, 'problem-spotlight problem-spotlight--side');
-  panel.append(spotlightSummary(item, options), quoteColumn(item, context), ...expandButton(options));
+  panel.append(...expandButton(options), spotlightSummary(item, options), quoteColumn(item, context));
   return panel;
 }
 
@@ -1067,7 +1067,7 @@ function spotlightPanel(item, state, context, { columns, base, expand }) {
   };
   paint();
   quotes.append(list, actions);
-  panel.append(summary, quotes, ...expandButton({ expand }));
+  panel.append(...expandButton({ expand }), summary, quotes);
   return panel;
 }
 
@@ -1531,12 +1531,16 @@ export function renderVerbatimCards(block, context) {
   /* J-?: свой период и шаг «Топ проблем» — в шапке карточки, а не в строке группы */
   const period = context.setStep && context.periodControl ? { ...context.period, picker: context.periodControl } : null;
   const head = (extra = {}) => block.setHead({ ...(period ? { period } : {}), controls: controls(), ...extra });
+  /* Без выбранной проблемы кнопки «Свернуть цитаты» нет — слой не остаётся развёрнутым */
+  const leaveQuotesView = () => block.isExpanded() && block.setExpanded(false);
   if (outside) {
+    leaveQuotesView();
     head();
     block.setContent(unavailable('Выбранная ячейка ключевых срезов — вне периода «Топ проблем»', 'Выберите период карточки, который её включает, или снимите выбор в шапке блока.'));
     return;
   }
   if (current.length === 0) {
+    leaveQuotesView();
     head();
     if (driver) block.setContent(unavailable('Нет оценок с выбранной строкой ключевых срезов', 'Снимите выбор в шапке блока или выберите другую строку.'));
     else block.setState(EMPTY);
@@ -1567,6 +1571,7 @@ export function renderVerbatimCards(block, context) {
   shownGroup = state.groupPick;
   /* Табы остаются и у пустого разреза: иначе из него не вернуться; полоса зон — тоже, иначе выбор зоны не снять */
   if (!cards.length) {
+    leaveQuotesView();
     head();
     const marked = CUT_OPTIONS.find(({ value }) => value === selectedCut).empty;
     const empty = state.tilePick === null
@@ -1587,6 +1592,11 @@ export function renderVerbatimCards(block, context) {
   const quotesView = block.isExpanded();
   const split = !quotesView && isSideBySide(context);
   const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split, expand: quotesAction(block, context) });
+  if (quotesView && !feedSlot.firstElementChild) {
+    leaveQuotesView();
+    renderVerbatimCards(block, context);
+    return;
+  }
   /*
     J-136: разрез, сортировка, динамика и её вид — в строке поиска, а не в шапке блока. Карточка выбранной проблемы с
     цитатами — над таблицей, под плитками: выбор строки меняет только её
