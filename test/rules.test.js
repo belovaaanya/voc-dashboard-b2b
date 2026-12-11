@@ -101,6 +101,19 @@ const RULES = [
     good: "path.setAttribute('fill', 'var(--color-positive)'); host.querySelector('#filter-os-popover');",
   },
   {
+    id: 'label-halo-paint-order',
+    doc: 'docs/architecture.md#правила-исходников',
+    files: STYLE_FILES,
+    text: 'css',
+    forbidden: /paint-order\s*:\s*stroke/,
+    allow: {
+      'site/css/blocks/dynamics.css': [2, 'подпись экстремума — ореол 3 px не заходит на соседний знак; кольцо события — фигура, не текст'],
+      'site/css/blocks/rating-path.css': [1, 'подпись узла: ореол 3 px не заходит на соседний знак'],
+    },
+    bad: '.chart__label { stroke: var(--label-halo-color); stroke-width: 6px; paint-order: stroke; letter-spacing: var(--tracking-axis); }',
+    good: '.chart__halo { fill: var(--label-halo-color); stroke: var(--label-halo-color); stroke-width: 6px; }',
+  },
+  {
     id: 'raw-px',
     doc: 'docs/ui-system.md#1-базовые-значения',
     files: STYLE_FILES,
