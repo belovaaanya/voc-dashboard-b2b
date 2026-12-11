@@ -97,15 +97,19 @@
   letter-spacing: var(--tracking-axis);
 }
 
-.trigger-drift__label {
+.trigger-drift__label,
+.trigger-drift__halo {
   fill: var(--color-text-secondary);
-  stroke: var(--label-halo-color);
-  stroke-width: calc(2 * var(--label-halo));
-  stroke-linejoin: round;
-  paint-order: stroke;
   font: var(--type-axis);
   letter-spacing: var(--tracking-axis);
   pointer-events: none;
+}
+
+.trigger-drift__halo {
+  fill: var(--label-halo-color);
+  stroke: var(--label-halo-color);
+  stroke-width: calc(2 * var(--label-halo));
+  stroke-linejoin: round;
 }
 
 .trigger-drift__trail {

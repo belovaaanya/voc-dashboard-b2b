@@ -171,9 +171,12 @@ function portrait({ drift, view, nameOf, onPick, words }) {
         const box = { left, top: ly - LABEL_HEIGHT + 2, right: left + width, bottom: ly + 2 };
         if (box.left < PAD.left || box.right > right || box.top < PAD.top || box.bottom > bottom || overlaps(box)) continue;
         taken.push(box);
-        const label = svgNode('text', 'trigger-drift__label', { x: round(lx), y: round(ly), 'text-anchor': anchor });
-        label.textContent = text;
-        return label;
+        const [halo, label] = ['trigger-drift__halo', 'trigger-drift__label'].map((className) => {
+          const node = svgNode('text', className, { x: round(lx), y: round(ly), 'text-anchor': anchor });
+          node.textContent = text;
+          return node;
+        });
+        return { halo, label };
       }
       return null;
     };
@@ -185,6 +188,8 @@ function portrait({ drift, view, nameOf, onPick, words }) {
     }
     const tails = svgNode('g', 'trigger-drift__tails');
     const marks = svgNode('g', 'trigger-drift__marks');
+    /* Ореол — копией под подписью: с `paint-order` и трекингом Safari (окно приложения на macOS) красит ореол знака поверх соседнего */
+    const halos = svgNode('g', 'trigger-drift__halos');
     const labels = svgNode('g', 'trigger-drift__labels');
     /* Подтверждённые — сверху и подписываются первыми: на них смотрят */
     const order = [...drift.items].sort((left, right) => Number(left.confirmed) - Number(right.confirmed) || (left.verdict === FEW) - (right.verdict === FEW));
@@ -220,8 +225,10 @@ function portrait({ drift, view, nameOf, onPick, words }) {
     }
     for (const item of [...order].reverse()) {
       if (!(item.confirmed || item.code === view.code)) continue;
-      const label = labelAt(nameOf(item.code), sx(item.x), sy(item.y), radius(item.count));
-      if (label) labels.append(label);
+      const placed = labelAt(nameOf(item.code), sx(item.x), sy(item.y), radius(item.count));
+      if (!placed) continue;
+      halos.append(placed.halo);
+      labels.append(placed.label);
     }
     /* Угол — подсказка, та же группа есть в списке: уступает место точкам и их подписям */
     const corners = svgNode('g', 'trigger-drift__corners');
@@ -234,7 +241,7 @@ function portrait({ drift, view, nameOf, onPick, words }) {
       text.textContent = words.groups[corner.group];
       corners.append(text);
     }
-    svg.replaceChildren(grid, corners, axes, history, tails, marks, labels);
+    svg.replaceChildren(grid, corners, axes, history, tails, marks, halos, labels);
   }
 
   stage.addEventListener('click', () => { if (view.code) onPick(null); });
