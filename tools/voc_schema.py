@@ -261,6 +261,8 @@ class Rating:
     emotion_unknown: bool = False
     # Разметка эмоции расходится в строках одного VOC_CCODE — ошибка импорта (emotion-conflict)
     emotion_conflict: bool = False
+    # Время опроса «ЧЧ:ММ» из той же ячейки, что дата; None — в ячейке только дата
+    appeal_time: str | None = None
     # Пины клиента строкой, ведущие нули сохраняются; None — нет значения
     legalclientid: str | None = None
     legclientauthorizedpersonid: str | None = None
@@ -455,6 +457,15 @@ _CHANNEL_ALIASES_FOLDED = {name.casefold(): channel for name, channel in CHANNEL
 def as_channel(value: object) -> str:
     text = as_text(value) or ""
     return _CHANNEL_ALIASES_FOLDED.get(text.casefold(), text)
+
+
+def as_clock(value: object) -> str | None:
+    """Время ячейки даты «ЧЧ:ММ»; ровно полночь — ячейка-дата без времени, а не время опроса."""
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return None
+    moment = as_datetime(value)
+    clock = None if moment is None else f"{moment:%H:%M}"
+    return None if clock == "00:00" else clock
 
 
 def as_datetime(value: object) -> datetime | None:
@@ -919,7 +930,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
     if local and not groups:
         raise SchemaError("no-filled-ratings: в выгрузке нет заполненных оценок")
     compare = [item.name for item in fields(Rating)
-               if item.name not in {"row", "annotations", "answer_date", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict", "screen", "scenario", *PIN_FIELDS}]
+               if item.name not in {"row", "annotations", "answer_date", "appeal_time", *ANNOTATION_FIELDS, *EMOTION_FIELDS, "emotion_invalid", "emotion_unknown", "emotion_conflict", "screen", "scenario", *PIN_FIELDS}]
     ratings = []
     notices = list(extract.import_warnings)
     resolved = extract.resolved_conflicts
@@ -962,8 +973,10 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
             notices.append("import-pins-differ")
         # Экран — признак оценки, а не строки разметки: первое заполненное, в сверку факта не входит
         screen = next((row.screen for row in rows if row.screen), None)
+        appeal_time = next((row.appeal_time for row in rows if row.appeal_time), None)
         scenario = next((row.scenario for row in rows if row.scenario), None)
         ratings.append(replace(first, **dict(zip(ANNOTATION_FIELDS, primary)), annotations=annotations, **emotion, **pins, screen=screen,
+                               appeal_time=appeal_time,
                                scenario=scenario,
                                emotion_invalid=any(row.emotion_invalid for row in rows),
                                emotion_unknown=any(row.emotion_unknown for row in rows), emotion_conflict=conflict))
@@ -1144,6 +1157,7 @@ def _read_ratings(sheet, positions):
             row=number,
             voc_ccode=as_text(cells["VOC_CCODE"]) or "",
             appeal_date=as_date(cells["APPEAL_DATE"]),
+            appeal_time=as_clock(cells["APPEAL_DATE"]),
             answer_date=as_date(cells["ANSWER_DATE"]),
             channel="НИБ" if sheet.title == "НИБ" else as_channel(cells["CHANNEL_NAME"]),
             segment=as_segment(cells["CLIENTSEGMENT_CCODE"]) or "",

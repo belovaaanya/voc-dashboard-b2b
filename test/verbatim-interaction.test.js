@@ -207,6 +207,68 @@ test('J-114 у комментария ленты — ОС и версия при
   assert.deepEqual(sources, ['02.05.26 · ММБ · iOS версия 5.12.0 · Отправка платежа', '01.05.26 · ММБ · Отправка платежа']);
 });
 
+test('у цитаты — время и пины клиента из выгрузки; нет поля — ни значения, ни пустого разделителя', () => {
+  const quoted = [
+    rating({ voc_ccode: 'T1', mark: 1, problem: 'Тема T', appeal_date: '2026-05-02' }),
+    rating({ voc_ccode: 'T2', mark: 1, problem: 'Тема T', appeal_date: '2026-05-01' }),
+    rating({ voc_ccode: 'T3', mark: 2, problem: 'Тема T', appeal_date: '2026-05-01' }),
+  ];
+  const texts = { items: {
+    T1: { client_comment: 'Отзыв T1', appeal_time: '09:05', legalclientid: 'ТЕСТ-U-0000123', legclientauthorizedpersonid: 'ТЕСТ-X-0000123' },
+    T2: { client_comment: 'Отзыв T2', legclientauthorizedpersonid: 'ТЕСТ-X-0000456' },
+    T3: { client_comment: 'Отзыв T3' },
+  } };
+  const block = createBlock({ title: 'Топ проблем' });
+  const label = (key, code) => (key === 'segment' ? `${code} полностью` : code);
+  renderVerbatimCards(block, { ...context(), rows: quoted, slice: quoted, label, verbatim: { status: 'ready', data: texts } });
+  const sources = block.element.querySelectorAll('.verbatim-feed__source');
+  assert.deepEqual(sources.map(readableText), [
+    '02.05.26 09:05 · ММБ — ММБ полностью · U-pin ТЕСТ-U-0000123 · X-pin ТЕСТ-X-0000123 · Отправка платежа',
+    '01.05.26 · ММБ — ММБ полностью · X-pin ТЕСТ-X-0000456 · Отправка платежа',
+    '01.05.26 · ММБ — ММБ полностью · Отправка платежа',
+  ]);
+  assert.equal(sources[0].querySelector('time').getAttribute('datetime'), '2026-05-02T09:05');
+  assert.equal(sources[1].querySelector('time').getAttribute('datetime'), '2026-05-01', 'без времени — только дата');
+  const titles = sources.flatMap((node) => node.querySelectorAll('span').map((child) => child.title).filter(Boolean));
+  assert.ok(titles.some((title) => title.includes('ММБ полностью')), 'подсказка сегмента на месте');
+  assert.ok(!titles.some((title) => /ТЕСТ-/.test(title)), 'пины не уходят в подсказку');
+});
+
+test('«Развернуть цитаты» — карточка слоем во весь экран с выбранной проблемой без таблицы; Escape сворачивает', () => {
+  const block = createBlock({ title: 'Топ проблем' });
+  document.documentElement ??= document.createElement('html');
+  const host = document.createElement('main');
+  host.append(block.element);
+  renderVerbatimCards(block, context());
+  const expand = () => block.element.querySelector('[data-action="quotes-expand"]');
+  assert.equal(expand().getAttribute('aria-label'), 'Развернуть цитаты');
+  assert.ok(block.element.querySelector('.problem-table'), 'до клика таблица на месте');
+  expand().click();
+  assert.equal(block.isExpanded(), true);
+  assert.equal(block.element.querySelector('.problem-table'), null, 'в слое — только выбранная проблема');
+  assert.deepEqual(feedTexts(block), ['«Синтетическая цитата other»', '«Синтетическая цитата P0»'], 'цитаты той же проблемы');
+  assert.equal(expand().getAttribute('aria-label'), 'Свернуть цитаты');
+  assert.equal(document.activeElement, expand(), 'фокус — на кнопке');
+  document.dispatch('keydown', { key: 'Escape' });
+  assert.equal(block.isExpanded(), false);
+  assert.ok(block.element.querySelector('.problem-table'), 'свёрнутая — снова с таблицей');
+  assert.equal(expand().getAttribute('aria-label'), 'Развернуть цитаты');
+});
+
+test('развёрнутые цитаты сворачиваются, если в новом срезе нет выбранной проблемы: слой без «Свернуть» не остаётся', () => {
+  document.documentElement ??= document.createElement('html');
+  const block = createBlock({ title: 'Топ проблем' });
+  document.createElement('main').append(block.element);
+  renderVerbatimCards(block, context());
+  block.element.querySelector('[data-action="quotes-expand"]').click();
+  assert.equal(block.isExpanded(), true);
+  const unmarked = [rating({ voc_ccode: 'U1', mark: 2 })];
+  renderVerbatimCards(block, { ...context(), rows: unmarked, slice: unmarked, verbatim: { status: 'ready', data: { items: { U1: { client_comment: 'Без разметки' } } } } });
+  assert.equal(block.element.querySelector('[data-action="quotes-expand"]'), null, 'проблемы нет — нет и кнопки');
+  assert.equal(block.isExpanded(), false);
+  assert.equal(document.documentElement.classList.contains('has-expanded-card'), false, 'страница снова прокручивается');
+});
+
 test('J-131 подпись шага — без года: в одном месяце «01–07.05», через месяц «28.04–04.05», один день — «31.05»', async () => {
   const { shortBucket } = await import('../site/js/blocks/verbatim-cards.js');
   assert.equal(shortBucket({ from: '2026-05-01', to: '2026-05-07' }), '01–07.05');

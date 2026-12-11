@@ -70,6 +70,7 @@
   динамика с точными значениями, справа — цитаты в две колонки; на узком блоке всё одной колонкой
 */
 .problem-spotlight {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: var(--space-8);
@@ -179,10 +180,30 @@
   min-height: calc(var(--space-10) * 5);
 }
 
+/* «Развернуть цитаты» — в правом верхнем углу карточки; верхний правый отзыв и название в колонке не заходят под кнопку */
+.problem-spotlight > [data-action="quotes-expand"] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
+.problem-spotlight__list > .verbatim-feed__item:nth-child(2),
+.problem-spotlight--side .problem-spotlight__title {
+  padding-inline-end: calc(var(--control-height) + var(--space-3));
+}
+
 @container verbatim-problems (max-width: 960px) {
   .problem-spotlight {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
+  }
+
+  .problem-spotlight__list > .verbatim-feed__item:nth-child(2) {
+    padding-inline-end: 0;
+  }
+
+  .problem-spotlight__summary .problem-spotlight__title {
+    padding-inline-end: calc(var(--control-height) + var(--space-3));
   }
 
   .problem-spotlight .problem-spotlight__list {

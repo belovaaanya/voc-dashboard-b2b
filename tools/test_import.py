@@ -405,6 +405,21 @@ class ImportTest(unittest.TestCase):
         without = self.workbook().ratings[0]
         self.assertEqual((without.legalclientid, without.legclientauthorizedpersonid), (None, None), "positive control: без колонок — пусто")
 
+    def test_appeal_time_goes_only_to_verbatim(self):
+        """Время опроса «ЧЧ:ММ» из ячейки даты — у цитаты в lazy verbatim; ячейка без времени ключа не даёт."""
+        extract = self.workbook()
+        self.assertEqual(extract.ratings[0].appeal_time, "00:13", "текст «дд.мм.гггг  чч:мм:сс»")
+        self.assertEqual(converter.build_verbatim(extract)["items"]["VOC-1"]["appeal_time"], "00:13")
+        self.assertNotIn("appeal_time", converter.build_ratings(extract)[0], "строка среза — без времени")
+        for raw, expected in ((datetime(2026, 8, 1, 9, 5, 30), "09:05"), ("2026-08-01T23:59:00", "23:59"),
+                              (date(2026, 8, 1), None), (datetime(2026, 8, 1), None), (datetime(2026, 8, 1, 0, 0, 30), None), ("01.08.2026", None), (None, None)):
+            with self.subTest(raw=raw):
+                self.assertEqual(vs.as_clock(raw), expected)
+        dated = self.workbook(values=[*VALUES[:2], date(2026, 8, 1), *VALUES[3:]])
+        self.assertNotIn("appeal_time", converter.build_verbatim(dated)["items"]["VOC-1"], "дата без времени — ключа нет")
+        repeated = self.workbook(extra_rows=[[*VALUES[:2], "01.08.2026 00:14:00", *VALUES[3:]]])
+        self.assertEqual(vs.prepare_import(repeated).ratings[0].appeal_time, "00:13", "повтор кода с другим временем — не конфликт факта")
+
     def test_screen_is_optional_and_taken_once_per_rating(self):
         headers = HEADERS + ["Device_Screen_Name", "page_urlpath_full"]
         extract = self.workbook(headers, VALUES + [None, "/a"], extra_rows=[VALUES + ["demoScreen_s", "/a"], VALUES + ["other_s", "/a"]])

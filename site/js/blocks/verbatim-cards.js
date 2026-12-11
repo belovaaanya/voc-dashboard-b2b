@@ -1,4 +1,4 @@
-import { EMPTY, ERROR, LOADING } from '../shell/block.js';
+import { EMPTY, ERROR, LOADING, actionNode } from '../shell/block.js';
 import { delta } from '../components/delta.js';
 import { driverChip } from '../components/driver-chip.js';
 import { selectionChip } from '../components/focus-chip.js';
@@ -143,6 +143,29 @@ export function keepPagePosition(anchor, action) {
 }
 
 const rerenderInPlace = (block, context) => keepPagePosition(block.element, () => renderVerbatimCards(block, context));
+
+/*
+  Цитаты во весь экран — механизм развёрнутой карточки (D-32), как у «Динамики VOC»: слой поверх страницы, Escape
+  сворачивает. Свёрнутая карточка возвращается к выбранной строке; фокус — на кнопке «Развернуть»
+*/
+function quotesAction(block, context) {
+  const expanded = block.isExpanded();
+  const setExpanded = (value) => {
+    block.setExpanded(value, () => setExpanded(false));
+    renderVerbatimCards(block, context);
+    const button = block.element.querySelector('[data-action="quotes-expand"]');
+    button?.focus?.({ preventScroll: true });
+    if (!value) button?.scrollIntoView?.({ block: 'nearest' });
+  };
+  /* Escape сворачивает с контекстом последней отрисовки, а не той, в которой карточку развернули */
+  if (expanded) block.setExpanded(true, () => setExpanded(false));
+  return {
+    id: 'quotes-expand',
+    label: expanded ? 'Свернуть цитаты' : 'Развернуть цитаты',
+    icon: expanded ? 'collapse' : 'expand',
+    onClick: () => setExpanded(!expanded),
+  };
+}
 
 function cutTabs(block, context) {
   return segmented({
@@ -835,7 +858,7 @@ function tableHead(context, columns) {
     row.append(th('iOS'), versionHead('iOS'), th('Android'), versionHead('Android'));
   }
   /* J-139: колонки «Частый триггер» нет — по просьбе заказчика */
-  const peakHead = th(PATTERN_HEAD, `Доля жалоб в день недели, часть месяца или конкретную дату против среза: от ${PEAK_RULE.minComplaints} жалоб, перекос от ${formatNumber(PEAK_RULE.ratio, 1)} раза, у даты — от ${formatNumber(PEAK_RULE.dateRatio, 1)} раза. Времени оценки в выгрузке нет. Прочерк — меньше ${complaints(PEAK_RULE.minComplaints)} или закономерности нет`);
+  const peakHead = th(PATTERN_HEAD, `Доля жалоб в день недели, часть месяца или конкретную дату против среза: от ${PEAK_RULE.minComplaints} жалоб, перекос от ${formatNumber(PEAK_RULE.ratio, 1)} раза, у даты — от ${formatNumber(PEAK_RULE.dateRatio, 1)} раза. Время опроса в закономерность не входит. Прочерк — меньше ${complaints(PEAK_RULE.minComplaints)} или закономерности нет`);
   peakHead.classList.add('problem-table__peak-head');
   if (columns.analyst) row.append(peakHead);
   if (chart) {
@@ -865,11 +888,12 @@ export function feedEntry(entry, label) {
   const text = element('p', 'verbatim-feed__quote', quoted(entry.comment));
   const badge = entry.expertise ? [element('p', 'verbatim-feed__kind', EXPERTISE_QUOTE)] : [];
   const source = element('p', 'verbatim-feed__source');
-  const date = element('time', null, formatDate(entry.date));
-  date.setAttribute('datetime', entry.date);
+  const date = element('time', null, [formatDate(entry.date), entry.time].filter(Boolean).join(' '));
+  date.setAttribute('datetime', entry.time ? `${entry.date}T${entry.time}` : entry.date);
   source.append(date, ' · ', segmentCode(entry.segment, label));
   const device = [entry.os, entry.version && `версия ${entry.version}`].filter(Boolean).join(' ');
-  for (const part of [device, entry.products.join(', '), entry.triggers.join(', ')].filter(Boolean)) source.append(' · ', part);
+  const pins = [entry.uPin && `U-pin ${entry.uPin}`, entry.xPin && `X-pin ${entry.xPin}`];
+  for (const part of [...pins, device, entry.products.join(', '), entry.triggers.join(', ')].filter(Boolean)) source.append(' · ', part);
   node.append(reviewStars(entry.rating), ...badge, text, source);
   return node;
 }
@@ -972,7 +996,7 @@ const noQuotes = (className) => statusPanel(className, { title: 'Коммент�
 /* Страница роли: справа от таблицы — сводка выбранной проблемы и под ней её цитаты */
 function spotlightSide(item, options, context) {
   const panel = spotlightSection(item, 'problem-spotlight problem-spotlight--side');
-  panel.append(spotlightSummary(item, options), quoteColumn(item, context));
+  panel.append(...expandButton(options), spotlightSummary(item, options), quoteColumn(item, context));
   return panel;
 }
 
@@ -1006,7 +1030,10 @@ export function quoteColumn(item, context) {
   return list;
 }
 
-function spotlightPanel(item, state, context, { columns, base }) {
+/* «Развернуть» у цитат — карточка «Топ проблем» слоем во весь экран (D-32), в ней только выбранная проблема и её цитаты */
+const expandButton = ({ expand }) => (expand ? [actionNode(expand)] : []);
+
+function spotlightPanel(item, state, context, { columns, base, expand }) {
   const panel = spotlightSection(item, 'problem-spotlight');
   const summary = spotlightSummary(item, { columns, base });
   const quotes = element('div', 'problem-spotlight__quotes');
@@ -1040,7 +1067,7 @@ function spotlightPanel(item, state, context, { columns, base }) {
   };
   paint();
   quotes.append(list, actions);
-  panel.append(summary, quotes);
+  panel.append(...expandButton({ expand }), summary, quotes);
   return panel;
 }
 
@@ -1324,7 +1351,7 @@ function emptyProblemRow(table) {
 }
 
 /* Выбор проблемы меняет только карточку выбранной проблемы: таблица и фокус остаются */
-function problemTable(context, state, { cards, ordered, columns, base, onGroup, split }) {
+function problemTable(context, state, { cards, ordered, columns, base, onGroup, split, expand }) {
   const items = () => ordered().filter((item) => matchesProblemQuery(item, problemQuery));
   const visible = () => items().slice(0, state.shown);
   /* Выбор остаётся видимым: иначе — первое показанное значение */
@@ -1352,8 +1379,8 @@ function problemTable(context, state, { cards, ordered, columns, base, onGroup, 
   const feedSlot = element('div', 'problem-view__spotlight');
   const showFeed = () => {
     const item = cards.find(({ key }) => key === state.selected);
-    if (!split) return feedSlot.replaceChildren(...(item ? [spotlightPanel(item, state, context, { columns, base })] : []));
-    feedSlot.replaceChildren(...(item ? [spotlightSide(item, { columns, base }, context)] : []));
+    if (!split) return feedSlot.replaceChildren(...(item ? [spotlightPanel(item, state, context, { columns, base, expand })] : []));
+    feedSlot.replaceChildren(...(item ? [spotlightSide(item, { columns, base, expand }, context)] : []));
   };
   const buttonOf = (key) => [...body.querySelectorAll('.problem-table__name')].find((node) => node.dataset.problemKey === key);
   /*
@@ -1504,12 +1531,16 @@ export function renderVerbatimCards(block, context) {
   /* J-?: свой период и шаг «Топ проблем» — в шапке карточки, а не в строке группы */
   const period = context.setStep && context.periodControl ? { ...context.period, picker: context.periodControl } : null;
   const head = (extra = {}) => block.setHead({ ...(period ? { period } : {}), controls: controls(), ...extra });
+  /* Без выбранной проблемы кнопки «Свернуть цитаты» нет — слой не остаётся развёрнутым */
+  const leaveQuotesView = () => block.isExpanded() && block.setExpanded(false);
   if (outside) {
+    leaveQuotesView();
     head();
     block.setContent(unavailable('Выбранная ячейка ключевых срезов — вне периода «Топ проблем»', 'Выберите период карточки, который её включает, или снимите выбор в шапке блока.'));
     return;
   }
   if (current.length === 0) {
+    leaveQuotesView();
     head();
     if (driver) block.setContent(unavailable('Нет оценок с выбранной строкой ключевых срезов', 'Снимите выбор в шапке блока или выберите другую строку.'));
     else block.setState(EMPTY);
@@ -1540,6 +1571,7 @@ export function renderVerbatimCards(block, context) {
   shownGroup = state.groupPick;
   /* Табы остаются и у пустого разреза: иначе из него не вернуться; полоса зон — тоже, иначе выбор зоны не снять */
   if (!cards.length) {
+    leaveQuotesView();
     head();
     const marked = CUT_OPTIONS.find(({ value }) => value === selectedCut).empty;
     const empty = state.tilePick === null
@@ -1557,8 +1589,14 @@ export function renderVerbatimCards(block, context) {
   const ordered = () => filterByGroup(allOrdered(), state.groupPick);
   const columns = problemColumns(context, { cards, complaintCards, buckets, previous, compared, base });
   columns.tilePick = chosen;
-  const split = isSideBySide(context);
-  const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split });
+  const quotesView = block.isExpanded();
+  const split = !quotesView && isSideBySide(context);
+  const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split, expand: quotesAction(block, context) });
+  if (quotesView && !feedSlot.firstElementChild) {
+    leaveQuotesView();
+    renderVerbatimCards(block, context);
+    return;
+  }
   /*
     J-136: разрез, сортировка, динамика и её вид — в строке поиска, а не в шапке блока. Карточка выбранной проблемы с
     цитатами — над таблицей, под плитками: выбор строки меняет только её
@@ -1568,7 +1606,8 @@ export function renderVerbatimCards(block, context) {
   const column = element('div', 'verbatim-problems__list');
   const tableParts = [scroll, ...(columns.os ? [versionLegend()] : []), buttons];
   /* На страницах ролей и «Для продакта» — таблица слева, справа сводка с динамикой и цитаты под ней; у аналитика — карточка над таблицей */
-  if (split) column.append(toolbar, splitLayout(tableParts, feedSlot));
+  if (quotesView) column.append(feedSlot);
+  else if (split) column.append(toolbar, splitLayout(tableParts, feedSlot));
   else column.append(toolbar, ...(strip ? [strip] : []), feedSlot, ...tableParts);
   const content = element('div', 'problem-view');
   content.append(column);

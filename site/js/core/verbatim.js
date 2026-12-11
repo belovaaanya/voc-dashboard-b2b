@@ -271,7 +271,7 @@ const dayMonth = (date) => `${date.slice(8, 10)}.${date.slice(5, 7)}`;
  * же доли по всему срезу. Объём оценок в разные дни разный, поэтому сравнивается доля, а не число жалоб.
  * J-140: кроме дней недели — пик в конкретную дату (скученность: доля в 2 раза выше обычной) и часть месяца
  * (начало, середина, конец — цикличность по числам). Показываются до двух самых сильных закономерностей.
- * Времени оценки в выгрузке нет, поэтому времени суток здесь нет
+ * Время опроса есть только у цитат (lazy verbatim), поэтому времени суток здесь нет
  */
 function peakOf(rows, { weekdays, dates }) {
   if (rows.length < PEAK_RULE.minComplaints) return { kind: 'few', label: 'мало жалоб' };
@@ -329,13 +329,16 @@ function peakOf(rows, { weekdays, dates }) {
 function feedOf(rows, items, reference, problemId = null) {
   return rows
     .map((row) => {
-      const quote = problemId ? items[row.voc_ccode]?.quotes?.[problemId] : null;
+      const item = items[row.voc_ccode];
+      const quote = problemId ? item?.quotes?.[problemId] : null;
       const text = textOf(quote?.text);
       return { id: row.voc_ccode, date: row.appeal_date, rating: row.mark, segment: segmentOf(row), comment: text ?? commentFor(items, row),
         ...(text && quote.expertise ? { expertise: true } : {}),
       products: operationValues(row, reference, 'product'), triggers: row.operations ?? [],
       /* J-114: ОС и версия приложения — сразу у цитаты; версия есть только у АБМ, у других каналов поле пустое */
-      os: row.device_os ? osName(row.device_os) : null, version: textOf(items[row.voc_ccode]?.app_version) };
+      os: row.device_os ? osName(row.device_os) : null, version: textOf(item?.app_version),
+      /* Пины — персональные данные: у цитаты видны, но не в подсказке и не в копировании */
+      time: textOf(item?.appeal_time), uPin: textOf(item?.legalclientid), xPin: textOf(item?.legclientauthorizedpersonid) };
     })
     .filter(({ comment }) => comment)
     .sort((left, right) => right.date.localeCompare(left.date) || left.rating - right.rating || left.id.localeCompare(right.id));
