@@ -1,0 +1,34 @@
+/* Кнопка сортировки в шапке таблицы (sortButton): имя колонки, у активной — треугольник направления */
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sort-button:hover,
+.sort-button:focus-visible,
+.sort-button[data-direction] {
+  color: var(--color-text-strong);
+}
+
+.sort-button__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Направление — после имени; без сортировки места не занимает */
+.sort-button__direction {
+  flex: 0 0 auto;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  margin-inline-start: var(--space-1);
+}

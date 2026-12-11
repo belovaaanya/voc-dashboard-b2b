@@ -105,7 +105,7 @@ test('карточка проблемы несёт накал: «Топ проб
 test('«Топ проблем» в «Для аналитика»: колонка «Накал» и «Накалённые» — по доле острых, проблемы с малым негативом — в конце; на главной накала нет', async () => {
   const { readableText } = await import('./fake-dom.js');
   const { createBlock } = await import('../site/js/shell/block.js');
-  const { renderVerbatimCards, HEAT_ORDER } = await import('../site/js/blocks/verbatim-cards.js');
+  const { renderVerbatimCards } = await import('../site/js/blocks/verbatim-cards.js');
   const make = (problem, count, emotion, intensity) => Array.from({ length: count }, (_, index) => labelled(emotion, intensity,
     { voc_ccode: `${problem}-${index}`, mark: 1, domain: 'ФО', problem }));
   const current = [
@@ -139,17 +139,20 @@ test('«Топ проблем» в «Для аналитика»: колонка
   assert.match(heat()[1], /^20,0\s%$/, '2 острых из 10');
   assert.match(heat()[2], /^100,0\s%$/);
   assert.equal(heat()[3], '3 из 3', 'негатива меньше 5 — острые из размеченных без доли');
-  const tab = (label) => block.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
+  const sortBy = (label) => block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node) === label).querySelector('.sort-button');
   try {
-    tab(HEAT_ORDER).dispatch('click');
+    sortBy('Накал').dispatch('click');
     assert.deepEqual(names(), ['Острая', 'Частая', 'Ревью', 'Мало'], 'сначала накалённые; малый негатив — в конце, по числу острых');
+    sortBy('Накал').dispatch('click');
+    assert.deepEqual(names(), ['Частая', 'Острая', 'Мало', 'Ревью'], 'повторный клик — по возрастанию доли; малый негатив всё равно в конце');
   } finally {
-    tab('Частые').dispatch('click');
+    sortBy('Проблематика').dispatch('click');
   }
+  assert.deepEqual(names(), ['Ревью', 'Частая', 'Острая', 'Мало'], 'positive control: «Проблематика» возвращает порядок по жалобам');
   const main = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(main, context(false));
   assert.ok(!main.element.querySelectorAll('.problem-table__head').map(readableText).includes('Накал'), 'на главной накала нет');
-  assert.equal(main.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === HEAT_ORDER), undefined);
+  assert.equal(main.element.querySelectorAll('.sort-button').length, 2, 'на главной сортируют только «Проблематика» и «Функ. область»');
 });
 
 test('J-348 полоса зон: четыре зоны накала только по негативному тону; доли от суммы зон', async () => {

@@ -133,6 +133,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `tabular-nums-script` | `fontVariantNumeric`, `fontFeatureSettings` или эти свойства строкой в JS | моноширинные цифры уже у любого элемента в каркасе (`C-01`); копия в блоке ничего не меняет, а при правке каркаса расходится ([ui-library](ui-library.md#общие-классы-каркаса)) |
 | `focus-ring-copy` | `outline`, `outline-width` или `outline-style` со значением кроме `none`/`0` в стилях вне `shell.css` и страницы архитектуры; `outline` в дашборде — только кольцо фокуса, выделение рисуют рамкой или `box-shadow` | кольцо фокуса одно — глобальное `:focus-visible` каркаса; блок его не повторяет, а меняет только `outline-offset` и `outline-color` ([ui-library](ui-library.md#общие-классы-каркаса)) |
 | `focus-ring-off` | `outline`, `outline-width` или `outline-style` со значением `none` или `0` в любом правиле: правило блока грузится позже `shell.css` и гасит кольцо | без кольца фокус с клавиатуры не виден (WCAG 2.4.7); исключение — строка с рамкой и подложкой фокуса и фигура SVG с обводкой ([ui-library](ui-library.md#общие-классы-каркаса)) |
+| `sort-button-copy` | класс `sort-button` в разметке или выбор треугольника направления `? 'triangle-up' : 'triangle-down'` в JS вне `components/sort-button.js` | кнопку сортировки в шапке таблицы собирает один `sortButton`: вид, треугольник активной колонки и имя с направлением после нажатия одинаковы у всех таблиц ([ui-library](ui-library.md#выбор-и-ввод)) |
 | `selection-chip-copy` | класс `focus-chip` (на любом месте в списке классов) в JS вне `components/focus-chip.js` | чип выбора собирает один `selectionChip`: вид, подпись для экранного диктора и сброс одинаковы у всех чипов ([ui-library](ui-library.md#выбор-и-ввод)) |
 | `search-field-input-copy` | поле `type="search"` в JS вне `components/search-field.js` | поле поиска собирает `searchField`: имя — скрытым текстом label, вид — общий (`J-182`, [ui-library](ui-library.md#выбор-и-ввод)) |
 | `slider-copy` | поле `type="range"` в JS вне `components/slider.js` | ползунок собирает `slider`: подпись, значение и озвучка одинаковы, узел не пересобирается во время перетаскивания ([ui-library](ui-library.md#выбор-и-ввод)) |
@@ -196,9 +197,8 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `blocks/verbatim-cards.js` | `selectedDynamics` | что показывает «Динамика» (`J-142`, `J-150`) |
 | `blocks/verbatim-cards.js` | `revealSteps` | прокрутить таблицу к шагам после смены динамики (`J-146`) |
 | `blocks/verbatim-cards.js` | `selectedScale` | шаг частотности: недели или месяцы (`J-114`) |
-| `blocks/verbatim-cards.js` | `selectedOrder` | сортировку таблицы проблем (`J-139`) |
+| `blocks/verbatim-cards.js` | `problemSort` | колонку и направление сортировки таблицы проблем (кликом в шапке) |
 | `blocks/verbatim-cards.js` | `problemQuery` | запрос поиска по проблемам (`J-130`) |
-| `blocks/verbatim-cards.js` | `stepView` | вид динамики в таблице: линия или числа по шагам |
 | `blocks/call-stats.js` | `selectedMonth` | месяц воронки статистики обзвона |
 | `blocks/call-stats.js` | `detailsOpen` | раскрыта ли таблица «Подробнее по месяцам» |
 | `blocks/verbatim-table.js` | `tableQuery` | запрос поиска таблицы детализации |

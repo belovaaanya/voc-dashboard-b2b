@@ -185,6 +185,17 @@ const RULES = [
     good: '.x:focus-visible { border-color: var(--color-border-strong); } .z:focus-visible { outline-offset: 0; } .w:focus-within { outline-color: red; }',
   },
   {
+    id: 'sort-button-copy',
+    doc: 'docs/ui-library.md#выбор-и-ввод',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/sort-button.js'],
+    text: 'code',
+    forbidden: /(?<![\w.\/-])sort-button(?:__[\w-]+)?(?![\w.-])|\?\s*['"`]triangle-(?:up|down)['"`]\s*:\s*['"`]triangle-(?:up|down)['"`]/,
+    allow: {},
+    bad: "const button = element('button', 'sort-button'); button.append(icon(asc ? 'triangle-up' : 'triangle-down', 'head__direction'));",
+    good: "cell.append(sortButton({ label, name, direction, next, onSort })); table.querySelector('.problem-table [aria-sort] .sort-button'); icon('triangle-down', 'delta__icon');",
+  },
+  {
     id: 'selection-chip-copy',
     doc: 'docs/ui-library.md#выбор-и-ввод',
     files: ['site/js/**/*.js'],

@@ -19,7 +19,7 @@
 4. Стили компонента живут рядом с ним. Блок задаёт только место компонента в
    своей сетке: отступ, колонку, ширину — не поверхность, рамку, шрифт и
    состояния; правило блока для компонента начинается с класса блока
-   (`.problem-table__trend .sparkline--wide`, `.heatmap td .heatmap-cell`), а не с
+   (`.problem-spotlight__trend .column-bars`, `.heatmap td .heatmap-cell`), а не с
    класса компонента. Guard видит только начало селектора: что правило от класса
    блока задаёт место, а не вид, проверяет review.
 
@@ -61,6 +61,7 @@
 | поиск в блоке | `searchField` (имя — скрытым текстом label, без `aria-label`; placeholder — пример запроса; `J-182`) | `js/components/search-field.js` | `search-field.css`; у блока — только ширина поля |
 | выбранная дата, событие, антидрайвер, дни, фильтры среза над карточками метрик — с крестиком | `focusChip`, `detailEventChip`, `driverChip`; любой другой чип выбора — `selectionChip({ caption, value, label, title?, action?, onClear })`, подсказка по умолчанию — `label` (`J-46`) | `js/components/focus-chip.js`, `detail-event-chip.js`, `driver-chip.js` | `focus-chip.css` |
 | порции списка: «Показать ещё» / «Скрыть» | `pagingButtons` (фокус на новый узел; клавиатура прокручивает к нему, указатель — нет; `J-182`) | `js/components/paging.js` | `paging.css` |
+| сортировка таблицы кликом в шапке колонки | `sortButton({ label, name, direction, next, onSort, className })` — имя колонки кнопкой, у активной (`direction`) — треугольник направления; `next` — направление после нажатия, звучит в имени кнопки; `aria-sort` ставит ячейка шапки | `js/components/sort-button.js` | `sort-button.css` |
 | спрятать и вернуть боковую колонку (календарь событий) | `sideToggle({ label, controls, isHidden, onToggle, host, panel, hostClass, around })`: с `host` и `panel` сама ставит `side-toggle-host--collapsed` (и `hostClass` блока) и прячет колонку, `around` оборачивает переключение; круг со стрелкой в правом верхнем углу контейнера в обоих видах, одна стрелка поворачивается (вправо — спрятать, влево — вернуть); свёрнутая колонка — полоса у правого края с подписью под кругом; линию раздела не пересекает; зона нажатия не меньше `--space-8`, `aria-expanded`; геометрию проверяют `toggle-*` в `visual_audit` | `js/components/side-toggle.js` | `side-toggle.css` |
 | скопировать ссылку или текст | `copyButton` (текстом, иконкой или иконкой с видимой подписью `caption` — пункт меню «Поделиться»; итог в live-region, `J-44`) | `js/components/copy-button.js` | `copy-button.css` |
 | кнопка-иконка действия карточки | слот `actions` шапки (`{ id, label, icon, onClick }`); вне шапки — `actionNode` с тем же объектом («Развернуть цитаты» «Топ проблем») | `js/shell/block.js` | `shell.css` `.card__action` |
@@ -148,6 +149,7 @@
 | значение и дельта | `figureNode` (`metric__figure`) у плитки счётчика, итога, сегментов дайджеста и ролей рядом с `valueDelta` | `valueDelta`, вариант `wrap` — перенос дельты под число у плитки и итога | `value-delta-copy` |
 | нет значения | прочерк строкой в таблице детализации, в доле оценок дайджеста, в группе «Топ проблем» и в числе карточек шапки, дайджеста и ролей | `emptyValue` | `empty-value-copy` |
 | подпись переключателя | подпись перед `segmented` в шапке (`channel-switch__label`), ключевых срезах (`heatmap-mode__label`) и «Топ проблем» (`problem-order__label`) | вариант `caption` у `segmented` (`captionTone: 'secondary'` — подпись сортировки) | `segmented-caption-copy` |
+| кнопка сортировки в шапке | таблица детализации собирала `verbatim-head__sort` с треугольником сама; «Топ проблем» сортировал переключателем над таблицей | `sortButton`, `sort-button.css`; у детализации остаётся только кнопка фильтра рядом | `sort-button-copy` |
 
 ### Оставлено намеренно
 

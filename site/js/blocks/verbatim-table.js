@@ -12,6 +12,7 @@ import { formatCount, formatDate, quoted } from '../core/format.js';
 import { detailSheets, exportFileName } from '../core/export.js';
 import { downloadAction } from '../ui/download.js';
 import { icon } from '../ui/icons.js';
+import { sortButton } from '../components/sort-button.js';
 import { filterPopover } from '../components/filter-popover.js';
 import { pagingButtons } from '../components/paging.js';
 import { searchField } from '../components/search-field.js';
@@ -190,19 +191,13 @@ function columnChoices(column, options, selected, rows, context) {
   return null;
 }
 
-function sortButton(column, onSort) {
+function sortHead(column, onSort) {
   const active = sortState.current.key === column.key;
-  const button = element('button', 'verbatim-head__sort');
-  button.type = 'button';
-  button.dataset.sort = column.key;
-  if (active) button.dataset.direction = sortState.current.direction;
   const named = column.full ? `${column.label} — ${column.full}` : column.label;
+  const button = sortButton({ label: column.label, name: named, direction: active ? sortState.current.direction : null,
+    next: nextSort(sortState.current, column.key).direction, onSort: () => onSort(column.key), className: 'verbatim-head__sort' });
+  button.dataset.sort = column.key;
   if (column.full) button.title = named;
-  const next = nextSort(sortState.current, column.key).direction === 'asc' ? 'по возрастанию' : 'по убыванию';
-  button.setAttribute('aria-label', `Сортировать: ${named}, ${next}`);
-  button.append(element('span', 'verbatim-head__label', column.label));
-  if (active) button.append(icon(sortState.current.direction === 'asc' ? 'triangle-up' : 'triangle-down', 'verbatim-head__direction'));
-  button.addEventListener('click', () => onSort(column.key));
   return button;
 }
 
@@ -221,7 +216,7 @@ function filterHeader(column, options, host, onChange, context, rows = [], onSor
 
   /* Имя колонки сортирует, кнопка со стрелкой и счётчиком открывает фильтр: два действия — две кнопки */
   const cell = element('span', 'verbatim-head');
-  cell.append(sortButton(column, onSort), trigger);
+  cell.append(sortHead(column, onSort), trigger);
   /* Panel — вне ячейки: таблица прокручивается по горизонтали; фокус после выбора ставит перерисовка заголовка */
   const { panel, close } = filterPopover({
     item: cell,
@@ -264,7 +259,7 @@ function tableHead(columns, rows, host, onFilter, context, onSort = () => {}) {
       triggers.set(column.filter, trigger);
     } else {
       const cell = element('span', 'verbatim-head');
-      cell.append(sortButton(column, onSort));
+      cell.append(sortHead(column, onSort));
       th.append(cell);
     }
     titles.append(th);
