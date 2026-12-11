@@ -241,7 +241,6 @@ function accidentText(event, context) {
     delta: null,
     deltaTone: 'neutral',
     window: `Авария из листа incidents${source}${Number.isFinite(event.duration_seconds) ? `. Длительность: ${formatDuration(event.duration_seconds)}` : ''}${event.effect === 0 ? `. ${EFFECT_STEP_NOTE}` : ''}`,
-    /* Доступное имя — как у остальных строк ленты: дата, тип, поля */
     sentence: `${date}. ${title}. ${parts.join(', ')}.`,
   };
 }
@@ -465,7 +464,7 @@ function eventRow(block, context, event, index) {
   type.append(tag(text.title, text.color));
   if (text.when) {
     headline.append(type);
-    row.append(statusMarker(event, text), headline, accidentBody(text, event));
+    row.append(statusMarker(event, text), headline, accidentBody(text, event, index));
     return expandable(block, row, event, text);
   }
   headline.append(element('span', 'insight-row__date', text.date), type);
@@ -503,7 +502,7 @@ function statusMarker(event, text) {
 }
 
 /* ПД-252/253: под типом — дни ярче и время серее, затем поля аварии своими строками и описание */
-function accidentBody(text, event) {
+function accidentBody(text, event, index) {
   const body = element('span', 'insight-row__detail insight-row__detail--stack');
   const when = element('span', 'insight-row__when');
   when.append(element('span', 'insight-row__day', text.when.day));
@@ -511,13 +510,13 @@ function accidentBody(text, event) {
   body.append(when, ...text.fields.map((field) => element('span', 'insight-row__field', field)));
   if (text.description) {
     const note = element('span', 'insight-row__note', text.description);
-    note.id = noteId(event);
+    note.id = noteId(event, index);
     body.append(note);
   }
   return body;
 }
 
-const noteId = (event) => `insight-note-${event.id ?? event.date}`;
+const noteId = (event, index) => `insight-note-${index}-${event.id ?? event.date}`;
 
 /*
   ПД-252: описание аварии — две строки с многоточием. Строка ленты — кнопка выбора события, поэтому раскрытие — соседняя
@@ -526,11 +525,11 @@ const noteId = (event) => `insight-note-${event.id ?? event.date}`;
 function expandable(block, row, event, text) {
   const note = row.querySelector('.insight-row__note');
   if (!note) return row;
-  const holder = element('div', 'insight-event');
+  const holder = element('div', 'insight-event hover-row-host');
   const toggle = element('button', 'insight-event__toggle');
   toggle.type = 'button';
   toggle.hidden = true;
-  toggle.setAttribute('aria-controls', noteId(event));
+  toggle.setAttribute('aria-controls', note.getAttribute('id'));
   toggle.append(icon('chevron-down', 'insight-event__chevron'));
   const key = event.id ?? text.sentence;
   const opened = expandedNotes.get(block) ?? new Set();
@@ -551,7 +550,10 @@ function expandable(block, row, event, text) {
   });
   paint();
   /* Обрезан ли текст, известно после раскладки и меняется с шириной ленты */
-  if (typeof ResizeObserver === 'function') new ResizeObserver(paint).observe(note);
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(() => (note.isConnected ? paint() : observer.disconnect()));
+    observer.observe(note);
+  }
   holder.append(row, toggle);
   return holder;
 }

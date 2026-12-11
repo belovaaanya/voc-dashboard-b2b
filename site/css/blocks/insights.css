@@ -228,6 +228,8 @@
 
 /* На плашке весь текст строки — её тёмным (в светлой теме — светлым) цветом; тег сохраняет заливку тона */
 .insight-row[aria-pressed='true'] .insight-row__date,
+.insight-row[aria-pressed='true'] .insight-row__day,
+.insight-row[aria-pressed='true'] .insight-row__time,
 .insight-row[aria-pressed='true'] .insight-row__detail,
 .insight-row[aria-pressed='true'] .insight-row__value,
 .insight-row[aria-pressed='true'] .value-empty {
@@ -369,7 +371,7 @@
   cursor: pointer;
 }
 
-/* Стрелка — без своей подложки: она стоит на плашке наведения строки, ярче становится только сама */
+/* Стрелка — без своей подложки: под ней строка держит плашку наведения (`.hover-row-host`), ярче становится только сама */
 .insight-event__toggle:hover,
 .insight-event__toggle:focus-visible {
   color: var(--color-text-strong);

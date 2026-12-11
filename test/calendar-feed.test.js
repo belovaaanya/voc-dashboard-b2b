@@ -97,6 +97,8 @@ test('ПД-252/253 авария: тип первой строкой, затем 
   globalThis.ResizeObserver = class { constructor(callback) { observers.push(callback); } observe() {} disconnect() {} };
   try {
     const { block, context, choose } = setup();
+    /* Наблюдатель отключается у снятой со страницы ленты — блок должен быть в документе */
+    document.body.append(block.element);
     choose('Авария');
     const accident = () => block.element.querySelector('.insight-event');
     const row = accident().querySelector('.insight-row');
@@ -110,6 +112,7 @@ test('ПД-252/253 авария: тип первой строкой, затем 
     assert.equal(readableText(note), 'Сбой отправки');
     assert.equal(toggle.parentElement, accident(), 'стрелка — не внутри кнопки строки');
     assert.equal(toggle.attributes['aria-controls'], note.attributes.id);
+    assert.match(note.attributes.id, /^insight-note-\d+-/, 'id с индексом строки: одинаковые аварии не делят id');
     assert.equal(toggle.hidden, true, 'короткое описание — без стрелки');
 
     Object.assign(note, { scrollHeight: 51, clientHeight: 34 });

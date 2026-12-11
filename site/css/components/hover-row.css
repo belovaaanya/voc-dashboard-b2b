@@ -10,3 +10,9 @@
   background: var(--row-hover);
   outline: none;
 }
+
+/* Своя кнопка поверх строки (стрелка раскрытия) — соседняя, не вложенная: под ней строка держит вид наведения */
+.hover-row-host:has(> :not(.hover-row):hover) > .hover-row:not([aria-pressed='true']) {
+  border-color: var(--color-border-strong);
+  background: var(--row-hover);
+}
