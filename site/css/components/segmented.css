@@ -179,6 +179,3 @@
   white-space: nowrap;
 }
 
-.segmented-field__caption--secondary {
-  color: var(--color-text-secondary);
-}

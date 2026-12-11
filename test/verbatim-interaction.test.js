@@ -149,8 +149,6 @@ test('J-128 частотность — числом в колонке на ка�
   const texts = { items: Object.fromEntries(heat.map((row) => [row.voc_ccode, { client_comment: `Отзыв ${row.voc_ccode}` }])) };
   const block = createBlock({ title: 'Топ проблем' });
   renderVerbatimCards(block, { ...context(), rows: heat, slice: heat, verbatim: { status: 'ready', data: texts } });
-  tab(block, 'Числа').dispatch('click');
-  try {
   const table = block.element.querySelector('.problem-table');
   const head = [...table.querySelector('thead').lastElementChild.children].map((cell) => cell.textContent);
   /* J-142: динамика — правой частью таблицы, после «Есть ли закономерность?» */
@@ -164,9 +162,7 @@ test('J-128 частотность — числом в колонке на ка�
   const empty = [...low.children].slice(first, first + steps.length).find((cell) => readableText(cell) === '—');
   assert.match(empty.attributes.class, /problem-table__none/, 'прочерк — серым');
   assert.equal(table.querySelectorAll('.mini-bars').length, 0, 'мини-графиков больше нет');
-  } finally {
-    tab(block, 'График').dispatch('click');
-  }
+  assert.equal(table.querySelectorAll('.sparkline').length, 0, 'линий в таблице нет: динамика — только числами');
 });
 
 test('J-120, J-190 частая версия — у iOS и Android своя, доля от жалоб своей ОС, процент в подсказке', () => {

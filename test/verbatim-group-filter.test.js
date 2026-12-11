@@ -70,9 +70,14 @@ test('фильтр по группе не пересчитывает долю и
   const before = counts();
   buttonOf(block, 'ФО А').dispatch('click');
   assert.deepEqual(counts(), before.slice(0, 2), 'жалобы и доля строки те же, что без фильтра (база — весь срез)');
-  tab(block, 'По функ. области').dispatch('click');
-  assert.deepEqual(names(block), ['Проблема 1', 'Проблема 2'], 'сортировка держит фильтр');
-  assert.ok(chip(block));
+  const sortBy = (label) => block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).replace(/\s/g, ' ') === label).querySelector('.sort-button');
+  sortBy('Функ. область').dispatch('click');
+  try {
+    assert.deepEqual(names(block), ['Проблема 1', 'Проблема 2'], 'сортировка держит фильтр');
+    assert.ok(chip(block));
+  } finally {
+    sortBy('Проблематика').dispatch('click');
+  }
 });
 
 test('смена разреза сбрасывает фильтр по группе; у ДКО фильтр — по группе негатива', () => {

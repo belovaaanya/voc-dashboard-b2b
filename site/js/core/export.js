@@ -106,3 +106,11 @@ export function detailSheets(context, { header, rows, extra = [] }) {
     { name: 'Детализация', rows: [header, ...rows] },
   ];
 }
+
+/* «Топ проблем» — все строки после фильтра группы и поиска в порядке сортировки, а не только показанная порция */
+export function problemSheets(context, { header, rows, extra = [] }) {
+  return [
+    parameterSheet(context, 'Топ проблем', extra),
+    { name: 'Топ проблем', rows: [header, ...rows] },
+  ];
+}

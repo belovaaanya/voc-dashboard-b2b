@@ -235,21 +235,21 @@
   gap: var(--space-3);
 }
 
-/* Зона наведения последней точки линии выступает за таблицу: без запаса колонка «своей ширины» прокручивалась бы */
-.problem-view__split .problem-table {
-  margin-inline-end: var(--space-2);
-}
-
-/* Высоту ряда задаёт таблица: колонка сводки своей высоты не предлагает (size), только минимум — сводка и пара цитат */
+/*
+  Высоту ряда задаёт таблица: колонка сводки своей высоты не предлагает (size), только минимум — сводка и пара цитат.
+  Между таблицей и детализацией — вертикальная линия посередине зазора: зазор сетки слева, такое же поле справа
+*/
 .problem-view__split > .problem-view__spotlight {
   min-width: 0;
   min-height: calc(var(--space-10) * 14);
+  padding-inline-start: var(--space-6);
+  border-inline-start: var(--hairline) solid var(--color-card-border);
   container: problem-side / size;
 }
 
-/* Узкая колонка сводки (окно 1280 и уже) — подписи шагов под линией через одну: иначе даты недель слипаются */
+/* Узкая колонка сводки (окно 1280 и уже) — подписи шагов под столбиками через одну: иначе даты недель слипаются */
 @container problem-side (max-width: 400px) {
-  .problem-spotlight--side .sparkline-labels__tick:nth-child(even):not(:last-child) {
+  .problem-spotlight--side .column-bars__column:nth-child(even):not(:last-child) > .column-bars__tick {
     visibility: hidden;
   }
 }
@@ -292,10 +292,6 @@
 }
 
 @container verbatim-problems (max-width: 960px) {
-  .problem-view__split .problem-table {
-    margin-inline-end: 0;
-  }
-
   .problem-view__split {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
@@ -304,6 +300,8 @@
   .problem-view__split > .problem-view__spotlight {
     order: -1;
     min-height: 0;
+    padding-inline-start: 0;
+    border-inline-start: 0;
     container-type: inline-size;
   }
 
@@ -315,19 +313,6 @@
   .problem-side__quotes {
     max-height: calc(var(--space-10) * 10);
   }
-}
-
-/* Вид «График»: шаги строки — одной линией в колонке «Динамика», без подписей над точками */
-.problem-table .problem-table__trend {
-  --sparkline-label-room: 0;
-  width: calc(var(--space-10) * 5);
-  min-width: calc(var(--space-10) * 5);
-  padding-inline: var(--space-3);
-  border-inline-start: var(--hairline) solid var(--color-card-border);
-}
-
-.problem-table__trend .sparkline--wide {
-  height: var(--space-6);
 }
 
 .verbatim-problems__list {
@@ -537,7 +522,7 @@
   gap: var(--space-1);
 }
 
-.verbatim-head__sort,
+/* Имя колонки — общий sortButton; здесь — кнопка фильтра рядом с ним */
 .verbatim-head__trigger {
   display: inline-flex;
   align-items: center;
@@ -551,13 +536,6 @@
   cursor: pointer;
 }
 
-.verbatim-head__sort {
-  min-width: 0;
-}
-
-.verbatim-head__sort:hover,
-.verbatim-head__sort:focus-visible,
-.verbatim-head__sort[data-direction],
 .verbatim-head__trigger:hover,
 .verbatim-head__trigger:focus-visible,
 .verbatim-head__trigger[aria-expanded='true'],
@@ -565,22 +543,8 @@
   color: var(--color-text-strong);
 }
 
-/* Направление активной сортировки — стрелка после имени; без сортировки места не занимает */
-.verbatim-head__direction {
-  flex: 0 0 auto;
-  width: var(--icon-size-sm);
-  height: var(--icon-size-sm);
-  margin-inline-start: var(--space-1);
-}
-
 /* Применённый фильтр отличается не только цветом: подпись подчёркнута, как в шапке (D-26) */
-.verbatim-head__label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.verbatim-head:has(.verbatim-head__trigger[data-active='true']) .verbatim-head__label {
+.verbatim-head:has(.verbatim-head__trigger[data-active='true']) .sort-button__label {
   text-decoration: underline;
   text-decoration-thickness: var(--divider-width);
   text-underline-offset: var(--hairline);

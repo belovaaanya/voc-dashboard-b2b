@@ -24,8 +24,9 @@ test('J-113, J-114 строка проблемы — жалобы, число к
   const head = [...table.querySelector('thead').lastElementChild.children].map((cell) => cell.textContent);
   const row = table.querySelector('.problem-table__row');
   const name = row.querySelector('.problem-table__name');
-  /* Динамика строки — линией (вид «График» по умолчанию); в доступное имя строки ряд не попадает — он в тексте ячейки */
-  assert.ok(row.querySelector('.problem-table__trend').querySelector('.sparkline'));
+  /* Динамика строки — числами в колонках шагов; в доступное имя строки ряд не попадает */
+  assert.ok(row.querySelector('.problem-table__step'));
+  assert.equal(row.querySelector('.sparkline'), null);
   assert.doesNotMatch(name.getAttribute('aria-label'), /Динамика жалоб/);
   assert.match(name.getAttribute('aria-label'), /2 жалобы за период/);
   assert.match(name.getAttribute('aria-label'), /\. 2 комментария\. Показать комментарии$/);
