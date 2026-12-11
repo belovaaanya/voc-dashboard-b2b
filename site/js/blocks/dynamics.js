@@ -14,7 +14,7 @@ import { tag } from '../components/tag.js';
 import { eventText } from './insights.js';
 import { accidentColor } from '../core/incident-events.js';
 import { element, svgNode } from '../ui/dom.js';
-import { formatCount, formatDate, formatDateRange, formatDayRange, formatDelta, formatInterval, formatNumber, formatRatings, formatVoc, plural } from '../core/format.js';
+import { formatCount, formatDate, formatDateRange, formatDayMonth, formatDayRange, formatDelta, formatInterval, formatNumber, formatRatings, formatVoc, plural } from '../core/format.js';
 import { comparedPeriod } from '../core/period.js';
 import { dynamicsSheets, exportFileName } from '../core/export.js';
 import { downloadAction } from '../ui/download.js';
@@ -47,10 +47,10 @@ const BAND_FADE = [0.12, 0.8];
 const LABEL_OFFSET = POINT_RADIUS + 5;
 const LABEL_GAP = 2;
 const LINE_SAMPLE = 3;
-/* Подпись даты `дд.мм.гг` ролью type-axis; с запасом, чтобы соседние не слипались */
-const DATE_LABEL_WIDTH = 44;
-/* Интервал недели, месяца и квартала подписан «с дд.мм.гг» — и шире на «с » */
-const PERIOD_LABEL_WIDTH = 58;
+/* Подпись даты `дд.мм` ролью type-axis; с запасом, чтобы соседние не слипались */
+const DATE_LABEL_WIDTH = 30;
+/* Интервал недели, месяца и квартала подписан «с дд.мм» — и шире на «с » */
+const PERIOD_LABEL_WIDTH = 44;
 /* Справа — шкала числа оценок под столбики: поле по самой длинной подписи, не уже подписи «Оценки» */
 const COUNT_CAPTION = 'Оценки';
 const COUNT_CHAR_WIDTH = 7;
@@ -197,7 +197,8 @@ function appendGrid(svg, domain, plot, xs) {
 }
 
 export const isPeriodBucket = (bucket) => bucket.from !== bucket.to;
-export const axisLabel = (bucket) => (isPeriodBucket(bucket) ? `с ${formatDate(bucket.from)}` : formatDate(bucket.from));
+/* Встреча с дизайнером 10.12: на оси дни без года — год есть в периоде шапки и в подсказке точки */
+export const axisLabel = (bucket) => (isPeriodBucket(bucket) ? `с ${formatDayMonth(bucket.from)}` : formatDayMonth(bucket.from));
 
 const edgeAnchor = (index, length) => (index === 0 ? 'start' : index === length - 1 ? 'end' : 'middle');
 
