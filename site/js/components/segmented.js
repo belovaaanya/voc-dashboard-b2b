@@ -33,9 +33,9 @@ export function targetIndex(event, index, count, disabled = () => false) {
   Подпись перед табами («Канал», «Цвет:», «Сначала частые:») — вариант `caption`: подпись и табы переносятся вместе.
   Имя для screen reader — у tablist (`label`), подпись видна глазу и не озвучивается дважды
 */
-function withCaption(group, { caption, captionTone, className }) {
+function withCaption(group, { caption, className }) {
   const field = element('div', ['segmented-field', className].filter(Boolean).join(' '));
-  const text = element('span', `segmented-field__caption${captionTone ? ` segmented-field__caption--${captionTone}` : ''}`, caption);
+  const text = element('span', 'segmented-field__caption', caption);
   text.setAttribute('aria-hidden', 'true');
   field.append(text, group);
   return field;
@@ -44,7 +44,7 @@ function withCaption(group, { caption, captionTone, className }) {
 /* Табы по образцу ARIA APG: в порядке Tab один выбранный таб, стрелки влево и вправо, Home и End сразу выбирают таб */
 /* `className` — у внешнего узла: у подписи с табами (`caption`), иначе у tablist */
 /* У опции `disabled` — таб виден, но не выбирается; почему — его `title`, подсказкой при наведении */
-export function segmented({ label, options, selected, onSelect, size = 'sm', caption, captionTone, className }) {
+export function segmented({ label, options, selected, onSelect, size = 'sm', caption, className }) {
   const group = element('div', ['segmented', size === 'lg' && 'segmented--lg', !caption && className].filter(Boolean).join(' '));
   group.setAttribute('role', 'tablist');
   group.setAttribute('aria-label', label);
@@ -105,5 +105,5 @@ export function segmented({ label, options, selected, onSelect, size = 'sm', cap
     tabs.push(tab);
     group.append(tab);
   });
-  return caption ? withCaption(group, { caption, captionTone, className }) : group;
+  return caption ? withCaption(group, { caption, className }) : group;
 }

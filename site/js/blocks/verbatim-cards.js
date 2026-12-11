@@ -54,7 +54,7 @@ let revealSteps = false;
 /* J-114: шаг частотности — недели или месяцы; дней нет */
 let selectedScale = 'week';
 /*
-  Сортировка — кликом в шапке (встреча 10.12, вместо переключателя J-139): «Проблематика» — по частотности значений,
+  Сортировка — кликом в шапке (J-521, вместо переключателя J-139): «Проблематика» — по частотности значений,
   «Функ. область» — по частотности групп, у аналитика «Накал» — по доле накалённых (J-348); повторный клик — обратно
 */
 const DEFAULT_SORT = Object.freeze({ key: 'value', direction: 'desc' });
@@ -191,7 +191,6 @@ const SHARE_TITLE = 'Доля значения в потерях (5 − оцен
 /* J-348: накал — по тону эмоции (точная эмоция путается), только в «Для аналитика»: разметка не проверена вручную */
 const NEGATIVE_LIST = NEGATIVE_EMOTIONS.map((emotion) => emotion.toLowerCase()).join(', ');
 const HEAT_RULE = `Накалённая жалоба — негативный тон (${NEGATIVE_LIST}) с накалом ${quoted(INTENSITY_LABELS[SHARP_INTENSITY])} или ${quoted(INTENSITY_LABELS[3])}. Доля — от размеченных комментариев проблемы, при ${HEAT_MIN_NEGATIVE} и больше комментариях с негативным тоном; при меньшем — «N из M»: накалённые из размеченных комментариев. Без размеченных комментариев — нет данных. Тон и накал — автоматическая разметка`;
-const HEAT_TITLE = `Сначала накалённые: по доле накалённых жалоб. ${HEAT_RULE}. Проблемы, где комментариев с негативным тоном меньше ${HEAT_MIN_NEGATIVE}, — в конце`;
 
 const DAMAGE_TITLE = 'На сколько VOC был бы выше без этих жалоб, в пунктах VOC: доля негатива × (5 − VOC)';
 const DYNAMICS = {
@@ -747,7 +746,7 @@ function tableHead(context, columns) {
     return cell;
   };
   const { groupHead, groupTitle, nameHead, nameTitle } = grouping();
-  /* Встреча 10.12: сортировка — кнопкой в шапке колонки, у активной — треугольник направления и aria-sort */
+  /* J-521: сортировка — кнопкой в шапке колонки, у активной — треугольник направления и aria-sort */
   const sortable = (text, key, name, title) => {
     const cell = th(null, title);
     const direction = problemSort.key === key ? problemSort.direction : null;
@@ -780,7 +779,7 @@ function tableHead(context, columns) {
   head.append(parts);
   /* Шапки названия и группы — с источником классификации: разметка или категория из выгрузки */
   const hint = selectedCut === 'categoryPair' ? CLASSIFICATION_HINTS.dko : CLASSIFICATION_HINTS.labeling;
-  const nameCell = sortable(nameHead, 'value', `${nameHead} по частотности`, `${nameTitle ?? nameHead}. ${hint}`);
+  const nameCell = sortable(nameHead, 'value', `${nameHead} ${valueSortBasis(columns.analyst)}`, `${nameTitle ?? nameHead}. ${hint}`);
   nameCell.append(columns.resizer);
   /* Шапка группы — по левому краю, над значениями: значения группы стоят у названий */
   const groupCell = sortable(groupHead, 'group', `${groupHead} по частотности`, `${groupTitle}. ${hint}`);
@@ -796,7 +795,7 @@ function tableHead(context, columns) {
   if (columns.analyst) {
     const damageHead = th('Урон', `${DAMAGE_TITLE}${coverage}${zoneBase}`);
     damageHead.append(...betaMark());
-    row.append(damageHead, sortable('Накал', 'heat', 'Накал по доле накалённых', `Доля накалённых: выраженный и острый. ${HEAT_RULE}${columns.labelledSince ? `. ${columns.labelledSince}` : ''}${zoneBase ? '. При выбранном накале или тоне — накалённые жалобы выбора от всех размеченных комментариев проблемы' : ''}`));
+    row.append(damageHead, sortable('Накал', 'heat', 'Накал по доле накалённых', `Доля накалённых: выраженный и острый. ${HEAT_RULE}. При сортировке проблемы, где комментариев с негативным тоном меньше ${HEAT_MIN_NEGATIVE}, — в конце${columns.labelledSince ? `. ${columns.labelledSince}` : ''}${zoneBase ? '. При выбранном накале или тоне — накалённые жалобы выбора от всех размеченных комментариев проблемы' : ''}`));
   }
   for (const code of columns.segments) row.append(th(code, context.label('segment', code)));
   if (columns.os) {
@@ -886,7 +885,7 @@ function spotlightFigures(item, columns, base) {
   return figures;
 }
 
-/* Встреча 10.12: динамика выбранной проблемы — столбиками, число над каждым в потоке — верхние значения не обрезаются */
+/* J-521: динамика выбранной проблемы — столбиками, число над каждым в потоке — верхние значения не обрезаются */
 /* Подписей значений — не больше восьми, шагов — не больше пяти: иначе в колонке слипаются; остальные — в подсказке столбика */
 const SPOTLIGHT_VALUES = 8;
 const SPOTLIGHT_LABELS = 5;
@@ -1430,8 +1429,10 @@ function restoreTableScroll(restoreScroll) {
   }
 }
 
-/* Встреча 10.12: «Скачать» — как у «Динамики VOC» и ключевых срезов; книга повторяет таблицу, шаги — выбранной динамики */
-const SORT_COLUMNS = { value: () => grouping().nameHead, group: () => grouping().groupHead, heat: () => 'Накал' };
+/* J-521: «Скачать» — как у «Динамики VOC» и ключевых срезов; книга повторяет таблицу, шаги — выбранной динамики */
+/* J-142: у ДКО в «Для аналитика» проблематика сортируется по урону — так и называется кнопка и параметр книги */
+const valueSortBasis = (analyst) => (selectedCut === 'categoryPair' && analyst ? 'по урону' : 'по частотности');
+const SORT_COLUMNS = { value: (analyst) => `${grouping().nameHead} ${valueSortBasis(analyst)}`, group: () => grouping().groupHead, heat: () => 'Накал' };
 const SORT_DIRECTIONS = { asc: 'по возрастанию', desc: 'по убыванию' };
 export function problemExport(context, { rows, columns, base, groupPick = null, tilePick = null, driver = null }) {
   const { nameHead, groupHead } = grouping();
@@ -1444,7 +1445,7 @@ export function problemExport(context, { rows, columns, base, groupPick = null, 
     return metric === 'share' ? roundShare(value * 100) : -roundImpact(value) || 0;
   };
   const header = [nameHead, groupHead, 'Жалоб', ...(compares ? ['Было'] : []), 'Доля, %', ...(compares ? ['Изменение доли, п. п.'] : []),
-    ...(analyst ? ['Урон'] : []), ...columns.buckets.map((bucket) => `${DYNAMICS[metric].of}: ${formatInterval(bucket)}`)];
+    ...(analyst ? ['Урон', 'Накал, %'] : []), ...columns.buckets.map((bucket) => `${DYNAMICS[metric].of}: ${formatInterval(bucket)}`)];
   const body = rows.map((item) => {
     const damage = damageOf(item.negativeShare, base);
     return [
@@ -1452,7 +1453,7 @@ export function problemExport(context, { rows, columns, base, groupPick = null, 
       ...(compares ? [Number.isFinite(item.previousCount) ? item.previousCount : null] : []),
       item.currentShare === null ? null : roundShare(item.currentShare),
       ...(compares ? [item.shareDelta === null ? null : roundShare(item.shareDelta)] : []),
-      ...(analyst ? [damage === null ? null : -roundImpact(damage) || 0] : []),
+      ...(analyst ? [damage === null ? null : -roundImpact(damage) || 0, Number.isFinite(item.heat?.share) ? roundShare(item.heat.share) : null] : []),
       ...item.buckets.map((bucket, index) => stepCell(item, bucket, index)),
     ];
   });
@@ -1461,7 +1462,7 @@ export function problemExport(context, { rows, columns, base, groupPick = null, 
     ['Разрез', CUT_OPTIONS.find(({ value }) => value === selectedCut).label],
     ['Шаг', selectedScale === 'month' ? 'Месяцы' : 'Недели'],
     ['Динамика', DYNAMICS[metric].label],
-    ['Сортировка', `${SORT_COLUMNS[problemSort.key]()} — ${SORT_DIRECTIONS[problemSort.direction]}`],
+    ['Сортировка', `${SORT_COLUMNS[problemSort.key](analyst)} — ${SORT_DIRECTIONS[problemSort.direction]}`],
     ...(compares ? [['Было — за', formatInterval(columns.previousPeriod)]] : []),
     ...(groupPick === null ? [] : [[groupHead, groupPick]]),
     ...(query ? [['Поиск', query]] : []),

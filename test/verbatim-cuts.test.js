@@ -279,7 +279,7 @@ test('J-128, J-139 таблица — список по убыванию жал�
   assert.deepEqual(names(block).slice(0, 10), expected.slice(0, 10), 'возврат — снова по жалобам');
 });
 
-test('встреча 10.12: сортировка кликом в шапке — треугольник направления, повторный клик — по возрастанию, «Без ФО» — в конце', () => {
+test('J-521: сортировка кликом в шапке — треугольник направления, повторный клик — по возрастанию, «Без ФО» — в конце', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, { ...contextFor(), rows: GROUPED, slice: GROUPED, previousSlice: [], verbatim: { status: 'ready', data: GROUPED_TEXTS, error: null } });
   const cards = buildProblemCards([], GROUPED, PERIOD, GROUPED_TEXTS, 'frequent', { cut: 'domainProblem', limit: Infinity });
@@ -314,7 +314,7 @@ const MANY = Array.from({ length: 12 }, (_, topic) => Array.from({ length: 12 - 
 }))).flat();
 const MANY_TEXTS = { items: Object.fromEntries(MANY.map((row) => [row.voc_ccode, { client_comment: `Отзыв ${row.voc_ccode}` }])) };
 
-test('встреча 10.12: «Скачать» в шапке — книга со всеми строками в порядке сортировки, параметры — разрез, шаг, сортировка', async (t) => {
+test('J-521: «Скачать» в шапке — книга со всеми строками в порядке сортировки, параметры — разрез, шаг, сортировка', async (t) => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, { ...contextFor(), rows: MANY, slice: MANY, previousSlice: [], verbatim: { status: 'ready', data: MANY_TEXTS, error: null } });
   const action = block.element.querySelectorAll('.card__action').find((node) => node.dataset.action === 'download');
@@ -334,7 +334,7 @@ test('встреча 10.12: «Скачать» в шапке — книга со
     return new TextDecoder().decode(await blob.arrayBuffer()).replace(/\s/g, ' ');
   };
   const text = await book();
-  for (const expected of ['Топ проблем', 'Разрез', 'Функ. область и проблематика', 'Сортировка', 'Проблематика — по убыванию', 'Тема 12']) {
+  for (const expected of ['Топ проблем', 'Разрез', 'Функ. область и проблематика', 'Сортировка', 'Проблематика по частотности — по убыванию', 'Тема 12']) {
     assert.ok(text.includes(expected), `в книге есть «${expected}»`);
   }
   assert.ok(text.indexOf('Тема 01') < text.indexOf('Тема 12'), 'сначала частые — как на экране');
@@ -342,7 +342,7 @@ test('встреча 10.12: «Скачать» в шапке — книга со
     sortBy(block, 'Проблематика').dispatch('click');
     const ascending = await book();
     assert.ok(ascending.indexOf('Тема 12') < ascending.indexOf('Тема 01'), 'после смены сортировки — в новом порядке');
-    assert.ok(ascending.includes('Проблематика — по возрастанию'));
+    assert.ok(ascending.includes('Проблематика по частотности — по возрастанию'));
   } finally {
     sortBy(block, 'Проблематика').dispatch('click');
   }
@@ -538,7 +538,7 @@ test('карточка выбранной проблемы — над табли
   assert.deepEqual(spotlight.querySelectorAll('.problem-spotlight__term').map(readableText), ['Жалоб', 'Доля', 'Урон бета'], 'жалобы, доля и у аналитика — урон с меткой «бета», как у колонки');
   const trend = spotlight.querySelector('.problem-spotlight__trend');
   assert.equal(readableText(trend.querySelector('.problem-spotlight__caption')), 'Частотность по неделям');
-  assert.equal(trend.querySelector('.sparkline'), null, 'встреча 10.12: линии нет — столбики');
+  assert.equal(trend.querySelector('.sparkline'), null, 'J-521: линии нет — столбики');
   const bars = trend.querySelector('.column-bars');
   assert.ok(bars, 'динамика — общий компонент columnBars');
   const columns = bars.querySelectorAll('.column-bars__column');
@@ -549,7 +549,7 @@ test('карточка выбранной проблемы — над табли
   assert.ok(columns.every((column) => column.title), 'точное значение и шаг — ещё и в подсказке столбика');
 });
 
-test('встреча 10.12: динамика в таблице — только числами в колонках шагов, без линии и переключателя вида', () => {
+test('J-521: динамика в таблице — только числами в колонках шагов, без линии и переключателя вида', () => {
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const row = block.element.querySelector('.problem-table__row');

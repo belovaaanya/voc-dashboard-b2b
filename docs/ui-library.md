@@ -49,7 +49,7 @@
 
 | Задача | Компонент | Модуль | Стили |
 | --- | --- | --- | --- |
-| переключатель вариантов: табы, разрезы, гранулярность, каналы; подпись перед ним | `segmented` `sm` / `lg` (`C-03`); `caption` — подпись слева, табы и подпись переносятся вместе, `captionTone: 'secondary'` — подпись ярче; у опции `icons` — значки смысла, `tag` — короткая метка `{ text, tone, title }` после подписи (тегом `tag`, например «бета»), `disabled` — таб виден, но не выбирается ни кликом, ни стрелками, почему — его `title` (канал на «Раскатках АБМ») | `js/components/segmented.js` | `segmented.css` |
+| переключатель вариантов: табы, разрезы, гранулярность, каналы; подпись перед ним | `segmented` `sm` / `lg` (`C-03`); `caption` — подпись слева, табы и подпись переносятся вместе; у опции `icons` — значки смысла, `tag` — короткая метка `{ text, tone, title }` после подписи (тегом `tag`, например «бета»), `disabled` — таб виден, но не выбирается ни кликом, ни стрелками, почему — его `title` (канал на «Раскатках АБМ») | `js/components/segmented.js` | `segmented.css` |
 | масштаб графика: дни, недели, месяцы | `scaleTabs` на `segmented`; ручной масштаб помнится для периода — `periodScaleMemory` (`J-182`) | `js/components/scale-tabs.js` | `segmented.css` |
 | быстрый выбор ОС: «Все / Android / iOS» | `platformTabs({ dimensions, filters, onChange, size })` на `segmented` — пишет фильтр `os`; нет обеих ОС — `null` | `js/components/platform-tabs.js` | `segmented.css` |
 | период блока и шапки | `periodPicker` | `js/components/period-picker.js` | `shell.css` `.control-popover*` |
@@ -149,7 +149,7 @@
 | синхронизация боковой колонки | `main.js` и `verbatim-cards.js` сами ставили `side-toggle-host--collapsed` и `hidden` колонке | `sideToggle({ host, panel, hostClass, around })` | `side-toggle-host-copy` |
 | значение и дельта | `figureNode` (`metric__figure`) у плитки счётчика, итога, сегментов дайджеста и ролей рядом с `valueDelta` | `valueDelta`, вариант `wrap` — перенос дельты под число у плитки и итога | `value-delta-copy` |
 | нет значения | прочерк строкой в таблице детализации, в доле оценок дайджеста, в группе «Топ проблем» и в числе карточек шапки, дайджеста и ролей | `emptyValue` | `empty-value-copy` |
-| подпись переключателя | подпись перед `segmented` в шапке (`channel-switch__label`), ключевых срезах (`heatmap-mode__label`) и «Топ проблем» (`problem-order__label`) | вариант `caption` у `segmented` (`captionTone: 'secondary'` — подпись сортировки) | `segmented-caption-copy` |
+| подпись переключателя | подпись перед `segmented` в шапке (`channel-switch__label`), и ключевых срезах (`heatmap-mode__label`) | вариант `caption` у `segmented` | `segmented-caption-copy` |
 | кнопка сортировки в шапке | таблица детализации собирала `verbatim-head__sort` с треугольником сама; «Топ проблем» сортировал переключателем над таблицей | `sortButton`, `sort-button.css`; у детализации остаётся только кнопка фильтра рядом | `sort-button-copy` |
 
 ### Оставлено намеренно

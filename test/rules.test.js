@@ -201,7 +201,7 @@ const RULES = [
     files: ['site/js/**/*.js'],
     except: ['site/js/components/sort-button.js'],
     text: 'code',
-    forbidden: /(?<![\w.\/-])sort-button(?:__[\w-]+)?(?![\w.-])|\?\s*['"`]triangle-(?:up|down)['"`]\s*:\s*['"`]triangle-(?:up|down)['"`]/,
+    forbidden: /(?<![\w.\/-])sort-button(?:(?:__|--)[\w-]+)?(?![\w.-])|\?\s*['"`]triangle-(?:up|down)['"`]\s*:\s*['"`]triangle-(?:up|down)['"`]/,
     allow: {},
     bad: "const button = element('button', 'sort-button'); button.append(icon(asc ? 'triangle-up' : 'triangle-down', 'head__direction'));",
     good: "cell.append(sortButton({ label, name, direction, next, onSort })); table.querySelector('.problem-table [aria-sort] .sort-button'); icon('triangle-down', 'delta__icon');",
