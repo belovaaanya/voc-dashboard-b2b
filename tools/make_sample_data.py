@@ -20,7 +20,7 @@ import math
 import random
 import re
 import zipfile
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from voc_schema import (
@@ -661,7 +661,8 @@ def _rating_row(channel, segment, day, mark, operations, index, counter, rng):
 
     return [
         code,
-        day,
+        # Время опроса — у цитат «Топ проблем»; выводится из index, как признаки, чтобы не сдвигать rng
+        datetime.combine(day, time(8 + index % 12, index * 7 % 60)),
         day + timedelta(days=index % 3),
         channel,
         segment,

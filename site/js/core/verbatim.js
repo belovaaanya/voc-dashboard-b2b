@@ -329,13 +329,16 @@ function peakOf(rows, { weekdays, dates }) {
 function feedOf(rows, items, reference, problemId = null) {
   return rows
     .map((row) => {
-      const quote = problemId ? items[row.voc_ccode]?.quotes?.[problemId] : null;
+      const item = items[row.voc_ccode];
+      const quote = problemId ? item?.quotes?.[problemId] : null;
       const text = textOf(quote?.text);
       return { id: row.voc_ccode, date: row.appeal_date, rating: row.mark, segment: segmentOf(row), comment: text ?? commentFor(items, row),
         ...(text && quote.expertise ? { expertise: true } : {}),
       products: operationValues(row, reference, 'product'), triggers: row.operations ?? [],
       /* J-114: ОС и версия приложения — сразу у цитаты; версия есть только у АБМ, у других каналов поле пустое */
-      os: row.device_os ? osName(row.device_os) : null, version: textOf(items[row.voc_ccode]?.app_version) };
+      os: row.device_os ? osName(row.device_os) : null, version: textOf(item?.app_version),
+      /* Пины — персональные данные: у цитаты видны, но не в подсказке и не в копировании */
+      time: textOf(item?.appeal_time), uPin: textOf(item?.legalclientid), xPin: textOf(item?.legclientauthorizedpersonid) };
     })
     .filter(({ comment }) => comment)
     .sort((left, right) => right.date.localeCompare(left.date) || left.rating - right.rating || left.id.localeCompare(right.id));

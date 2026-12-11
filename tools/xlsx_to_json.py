@@ -190,11 +190,13 @@ def build_verbatim(extract: Extract) -> dict:
                 "category": rating.category,
                 "device_os": rating.device_os,
                 "app_version": rating.app_version,
+                # Время опроса — только у цитат «Топ проблем»; ячейка без времени ключа не даёт
+                **({"appeal_time": rating.appeal_time} if rating.appeal_time else {}),
                 # Цитата строки разметки по `problem_id`: лента «Топ проблем» показывает её, а не комментарий обращения
                 **({"quotes": quotes} if (quotes := quotes_of(rating)) else {}),
                 # Цитата эмоции — текст клиента, поэтому в lazy-файле, а не в строке среза
                 **({"emotion_quote": rating.emotion_quote} if rating.emotion_quote else {}),
-                # Пины клиента (`J-349`) — только здесь: таблица «Прямая речь» и её Excel; в ratings их нет
+                # Пины клиента (`J-349`) — только здесь: таблица «Прямая речь», её Excel и цитаты «Топ проблем»; в ratings их нет
                 **{name: getattr(rating, name) for name in PIN_FIELDS if getattr(rating, name)},
             }
     return {"items": items}

@@ -865,11 +865,12 @@ export function feedEntry(entry, label) {
   const text = element('p', 'verbatim-feed__quote', quoted(entry.comment));
   const badge = entry.expertise ? [element('p', 'verbatim-feed__kind', EXPERTISE_QUOTE)] : [];
   const source = element('p', 'verbatim-feed__source');
-  const date = element('time', null, formatDate(entry.date));
-  date.setAttribute('datetime', entry.date);
+  const date = element('time', null, [formatDate(entry.date), entry.time].filter(Boolean).join(' '));
+  date.setAttribute('datetime', entry.time ? `${entry.date}T${entry.time}` : entry.date);
   source.append(date, ' · ', segmentCode(entry.segment, label));
   const device = [entry.os, entry.version && `версия ${entry.version}`].filter(Boolean).join(' ');
-  for (const part of [device, entry.products.join(', '), entry.triggers.join(', ')].filter(Boolean)) source.append(' · ', part);
+  const pins = [entry.uPin && `U-pin ${entry.uPin}`, entry.xPin && `X-pin ${entry.xPin}`];
+  for (const part of [...pins, device, entry.products.join(', '), entry.triggers.join(', ')].filter(Boolean)) source.append(' · ', part);
   node.append(reviewStars(entry.rating), ...badge, text, source);
   return node;
 }
