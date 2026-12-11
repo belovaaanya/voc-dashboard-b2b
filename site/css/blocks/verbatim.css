@@ -240,10 +240,15 @@
   margin-inline-end: var(--space-2);
 }
 
-/* Высоту ряда задаёт таблица: колонка сводки своей высоты не предлагает (size), только минимум — сводка и пара цитат */
+/*
+  Высоту ряда задаёт таблица: колонка сводки своей высоты не предлагает (size), только минимум — сводка и пара цитат.
+  Между таблицей и детализацией — вертикальная линия посередине зазора: зазор сетки слева, такое же поле справа
+*/
 .problem-view__split > .problem-view__spotlight {
   min-width: 0;
   min-height: calc(var(--space-10) * 14);
+  padding-inline-start: var(--space-6);
+  border-inline-start: var(--hairline) solid var(--color-card-border);
   container: problem-side / size;
 }
 
@@ -304,6 +309,8 @@
   .problem-view__split > .problem-view__spotlight {
     order: -1;
     min-height: 0;
+    padding-inline-start: 0;
+    border-inline-start: 0;
     container-type: inline-size;
   }
 
