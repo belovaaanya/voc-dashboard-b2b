@@ -228,7 +228,7 @@ test('R-45 rollouts and incidents of the channel SHOULD be calendar rows unaffec
   /* J-50: раскатки и аварии — в общей ленте без переключения */
   const labels = block.element.querySelectorAll('.insight-row').map((row) => row.attributes['aria-label']);
   assert.ok(labels.some((text) => /^06\.05\.26\. Раскатка АБМ\. Платежи 2\.0/.test(text)), labels.join('\n'));
-  assert.ok(labels.some((text) => /^06\.05\. Авария\. Затронуто: 12 % пользователей, Канал: все каналы/.test(text)));
+  assert.ok(labels.some((text) => /^06\.05\.\d\d\. Авария\. Затронуто: 12 % пользователей, Канал: все каналы/.test(text)));
   assert.ok(labels.some((text) => /Затронуто: 50.*Канал: НИБ \(другой канал\)/.test(text)), 'авария другого канала попадает с явной пометкой (J-22)');
   assert.doesNotMatch(readableText(block.element), /Сделано с AI/);
   assert.equal(calendarEventsOf(context).filter(({ kind }) => kind === 'rollout' || kind === 'incident').length, 3);

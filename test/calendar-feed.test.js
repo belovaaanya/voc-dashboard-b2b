@@ -137,6 +137,7 @@ test('ПД-253 время аварии: в пределах дня — одна 
   assert.deepEqual(accidentWhen(accident('2026-05-07T09:05:30', '2026-05-07T09:37:00')), { day: '07.05', time: '(09:05–09:37)' }, 'без «с… по…», секунды — в подсказке');
   assert.deepEqual(accidentWhen(accident('2026-05-07T22:10:00', '2026-05-08T01:30:00')), { day: '07.05–08.05', time: '(22:10–01:30)' });
   assert.deepEqual(accidentWhen({ date: '2026-05-07', from: '2026-05-07', to: '2026-05-07' }), { day: '07.05', time: null });
+  assert.deepEqual(accidentWhen(accident('2025-12-31T23:10:00', '2026-01-01T00:40:00'), true), { day: '31.12.25–01.01.26', time: '(23:10–00:40)' }, 'период через границу года — с годом');
 });
 
 test('J-20 old event records omit absent version, OS and product cleanly', () => {

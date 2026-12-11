@@ -205,12 +205,10 @@ function rolloutText(event) {
   };
 }
 
-/*
-  ПД-253 (встреча с дизайнером 10.12): дни без года ярче, время из книги серее в скобках; авария в пределах дня — одна
-  дата. По времени сопоставляют отзывы, поэтому оно не прячется. Полночь конца — конец прошлого дня, как у `days`
-*/
-export function accidentWhen(event) {
-  const day = event.from === event.to ? formatDayMonth(event.from) : `${formatDayMonth(event.from)}–${formatDayMonth(event.to)}`;
+/* ПД-253: по времени аварии сопоставляют отзывы, поэтому оно не прячется (docs/blocks-insights.md, «Карточка аварии») */
+export function accidentWhen(event, withYear = false) {
+  const format = withYear ? formatDate : formatDayMonth;
+  const day = event.from === event.to ? format(event.from) : `${format(event.from)}–${format(event.to)}`;
   const start = formatClock(event.started_at), end = formatClock(event.ended_at);
   return { day, time: start && end ? `(${start}–${end})` : null };
 }
@@ -224,8 +222,11 @@ function accidentText(event, context) {
   const foreign = event.channel && context?.state?.channel && event.channel !== context.state.channel;
   const fields = [effectCaption(event.effect), `Канал: ${event.channel ?? 'все каналы'}${foreign ? ' (другой канал)' : ''}`,
     ...(event.product ? [`Продукт: ${event.product}`] : [])];
-  const when = accidentWhen(event);
+  const period = context?.period;
+  const year = (iso) => String(iso ?? event.date ?? '').slice(0, 4);
+  const when = accidentWhen(event, year(event.from) !== year(event.to) || (period && year(period.from) !== year(period.to)));
   const date = [when.day, when.time].filter(Boolean).join(' ');
+  const fullDate = [accidentWhen(event, true).day, when.time].filter(Boolean).join(' ');
   const parts = [...fields, ...(event.description ? [event.description] : [])];
   const source = event.started_at ? `: ${formatEventTime(event.started_at)} – ${formatEventTime(event.ended_at)}` : '';
   return {
@@ -241,7 +242,7 @@ function accidentText(event, context) {
     delta: null,
     deltaTone: 'neutral',
     window: `Авария из листа incidents${source}${Number.isFinite(event.duration_seconds) ? `. Длительность: ${formatDuration(event.duration_seconds)}` : ''}${event.effect === 0 ? `. ${EFFECT_STEP_NOTE}` : ''}`,
-    sentence: `${date}. ${title}. ${parts.join(', ')}.`,
+    sentence: `${fullDate}. ${title}. ${parts.join(', ')}.`,
   };
 }
 
@@ -518,10 +519,7 @@ function accidentBody(text, event, index) {
 
 const noteId = (event, index) => `insight-note-${index}-${event.id ?? event.date}`;
 
-/*
-  ПД-252: описание аварии — две строки с многоточием. Строка ленты — кнопка выбора события, поэтому раскрытие — соседняя
-  кнопка со стрелкой; текст короче лимита стрелки не получает. Раскрытие помнит блок
-*/
+/* ПД-252: строка ленты — кнопка выбора события, поэтому раскрытие описания — соседняя кнопка со стрелкой */
 function expandable(block, row, event, text) {
   const note = row.querySelector('.insight-row__note');
   if (!note) return row;
