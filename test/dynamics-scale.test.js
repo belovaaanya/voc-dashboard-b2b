@@ -68,8 +68,17 @@ test('J-?: шаг графика и антидрайверов — перекл�
   assert.doesNotMatch(auto.element.textContent ?? '', /слишком мелкие|слишком крупные/, 'подписи замены шага у графика нет');
 });
 
-test('подпись оси X: у недели, месяца и квартала — «с дд.мм.гг», у дня — просто дата', () => {
-  assert.equal(axisLabel({ from: '2026-09-28', to: '2026-10-04' }), 'с 28.09.26');
-  assert.equal(axisLabel({ from: '2026-10-01', to: '2026-10-31' }), 'с 01.10.26');
-  assert.equal(axisLabel({ from: '2026-10-05', to: '2026-10-05' }), '05.10.26');
+test('подпись оси X без года (ПД-252): у недели, месяца и квартала — «с дд.мм», у дня — просто дата', () => {
+  assert.equal(axisLabel({ from: '2026-09-28', to: '2026-10-04' }), 'с 28.09');
+  assert.equal(axisLabel({ from: '2026-10-01', to: '2026-10-31' }), 'с 01.10');
+  assert.equal(axisLabel({ from: '2026-10-05', to: '2026-10-05' }), '05.10');
+});
+
+test('подпись оси X с годом, если шаги лежат в разных годах: «с 01.01.25» и «с 01.01.26» не совпадают', async () => {
+  const { spansYears } = await import('../site/js/blocks/dynamics.js');
+  const months = [{ from: '2025-12-01', to: '2025-12-31' }, { from: '2026-01-01', to: '2026-01-31' }];
+  assert.equal(spansYears(months), true);
+  assert.equal(spansYears(months.slice(1)), false);
+  assert.equal(axisLabel(months[0], true), 'с 01.12.25');
+  assert.equal(axisLabel({ from: '2026-01-05', to: '2026-01-05' }, true), '05.01.26');
 });

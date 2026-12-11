@@ -92,6 +92,54 @@ test('J-50 a chosen kind without events in the selected days explains itself and
   assert.ok(kinds().includes('Авария'));
 });
 
+test('ПД-252/253 авария: тип первой строкой, затем дни и время, поля своими строками; описание раскрывает стрелка', () => {
+  const observers = [];
+  globalThis.ResizeObserver = class { constructor(callback) { observers.push(callback); } observe() {} disconnect() {} };
+  try {
+    const { block, context, choose } = setup();
+    /* Наблюдатель отключается у снятой со страницы ленты — блок должен быть в документе */
+    document.body.append(block.element);
+    choose('Авария');
+    const accident = () => block.element.querySelector('.insight-event');
+    const row = accident().querySelector('.insight-row');
+    assert.equal(row.querySelector('.insight-row__headline .insight-row__date'), null, 'в первой строке — только тип');
+    assert.equal(readableText(row.querySelector('.insight-row__headline')), 'Авария');
+    assert.equal(readableText(row.querySelector('.insight-row__day')), '07.05', 'дата без года');
+    assert.deepEqual(row.querySelectorAll('.insight-row__field').map(readableText), ['Затронуто: 12\u00a0% пользователей', `Канал: ${context.state.channel}`, 'Продукт: Платежи']);
+    assert.doesNotMatch(readableText(row), /·|Канал аварии/, 'поля без интерпункта');
+    const note = row.querySelector('.insight-row__note');
+    const toggle = accident().querySelector('.insight-event__toggle');
+    assert.equal(readableText(note), 'Сбой отправки');
+    assert.equal(toggle.parentElement, accident(), 'стрелка — не внутри кнопки строки');
+    assert.equal(toggle.attributes['aria-controls'], note.attributes.id);
+    assert.match(note.attributes.id, /^insight-note-\d+-/, 'id с индексом строки: одинаковые аварии не делят id');
+    assert.equal(toggle.hidden, true, 'короткое описание — без стрелки');
+
+    Object.assign(note, { scrollHeight: 51, clientHeight: 34 });
+    observers.at(-1)();
+    assert.equal(toggle.hidden, false, 'обрезанное описание — со стрелкой');
+    assert.equal(toggle.attributes['aria-expanded'], 'false');
+    toggle.dispatch('click');
+    assert.equal(toggle.attributes['aria-expanded'], 'true');
+    assert.match(accident().attributes.class, /insight-event--open/);
+    renderInsights(block, context);
+    assert.match(accident().attributes.class, /insight-event--open/, 'раскрытие переживает перерисовку');
+    accident().querySelector('.insight-event__toggle').dispatch('click');
+    assert.doesNotMatch(accident().attributes.class, /insight-event--open/, 'повторный клик сворачивает');
+  } finally {
+    delete globalThis.ResizeObserver;
+  }
+});
+
+test('ПД-253 время аварии: в пределах дня — одна дата, через полночь — интервал дней; старая запись — только дата', async () => {
+  const { accidentWhen } = await import('../site/js/blocks/insights.js');
+  const accident = (started_at, ended_at) => ({ from: started_at.slice(0, 10), to: ended_at.slice(0, 10), date: ended_at.slice(0, 10), started_at, ended_at });
+  assert.deepEqual(accidentWhen(accident('2026-05-07T09:05:30', '2026-05-07T09:37:00')), { day: '07.05', time: '(09:05–09:37)' }, 'без «с… по…», секунды — в подсказке');
+  assert.deepEqual(accidentWhen(accident('2026-05-07T22:10:00', '2026-05-08T01:30:00')), { day: '07.05–08.05', time: '(22:10–01:30)' });
+  assert.deepEqual(accidentWhen({ date: '2026-05-07', from: '2026-05-07', to: '2026-05-07' }), { day: '07.05', time: null });
+  assert.deepEqual(accidentWhen(accident('2025-12-31T23:10:00', '2026-01-01T00:40:00'), true), { day: '31.12.25–01.01.26', time: '(23:10–00:40)' }, 'период через границу года — с годом');
+});
+
 test('J-20 old event records omit absent version, OS and product cleanly', () => {
   const text = eventText({ kind: 'rollout', date: '2026-05-08', users: 110, channel: 'АБМ' }, {});
   assert.match(text.detail, /110 пинов/);

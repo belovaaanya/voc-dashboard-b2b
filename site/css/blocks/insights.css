@@ -228,6 +228,8 @@
 
 /* На плашке весь текст строки — её тёмным (в светлой теме — светлым) цветом; тег сохраняет заливку тона */
 .insight-row[aria-pressed='true'] .insight-row__date,
+.insight-row[aria-pressed='true'] .insight-row__day,
+.insight-row[aria-pressed='true'] .insight-row__time,
 .insight-row[aria-pressed='true'] .insight-row__detail,
 .insight-row[aria-pressed='true'] .insight-row__value,
 .insight-row[aria-pressed='true'] .value-empty {
@@ -309,6 +311,84 @@
   /* VOC — в зоне подписи у её последней строки: к строке даты и типа не поднимается */
   align-self: flex-end;
   color: var(--color-text-secondary);
+}
+
+/* ПД-252/253 (встреча с дизайнером 10.12): авария — тип, под ним дни и время, затем поля своими строками */
+.insight-row__detail--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.insight-row__day {
+  color: var(--color-text-strong);
+}
+
+.insight-row__time {
+  color: var(--color-text-tertiary);
+}
+
+.insight-row__field,
+.insight-row__note {
+  overflow-wrap: anywhere;
+}
+
+/* Описание — две строки с многоточием; справа место под стрелку раскрытия */
+.insight-row__note {
+  display: -webkit-box;
+  overflow: hidden;
+  padding-inline-end: var(--space-6);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.insight-event--open .insight-row__note {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: none;
+}
+
+/* Строка ленты — кнопка выбора события, поэтому стрелка раскрытия — соседняя кнопка поверх её правого нижнего угла */
+.insight-event {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.insight-event__toggle:not([hidden]) {
+  display: grid;
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+/* Стрелка — без своей подложки: под ней строка держит плашку наведения (`.hover-row-host`), ярче становится только сама */
+.insight-event__toggle:hover,
+.insight-event__toggle:focus-visible {
+  color: var(--color-text-strong);
+}
+
+.insight-event:has(.insight-row[aria-pressed='true']) .insight-event__toggle {
+  color: var(--channel-selected-text);
+}
+
+.insight-event__chevron {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.insight-event--open .insight-event__chevron {
+  transform: rotate(180deg);
 }
 
 /* Пустой список — компактно под переключателем, а не посередине вытянутой карточки (B-12) */

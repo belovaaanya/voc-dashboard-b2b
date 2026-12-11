@@ -34,7 +34,7 @@ import { tag } from '../components/tag.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { bindPopover, popoverPanel } from '../ui/popover.js';
-import { formatCount, formatDate, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural, quoted } from '../core/format.js';
+import { formatClock, formatCount, formatDate, formatDayMonth, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural, quoted } from '../core/format.js';
 import { CRITICAL } from '../core/insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../core/plan.js';
 import { roundDelta, roundFrequency, roundShare, roundVoc } from '../core/round.js';
@@ -51,6 +51,8 @@ const selectedKinds = new WeakMap();
 const feedStatus = new WeakMap();
 /* Запрос поиска — у своего блока, как выбор типов: перерисовка его не сбрасывает */
 const searchQueries = new WeakMap();
+/* Раскрытые описания аварий — у своего блока: выбор события перерисовывает ленту, раскрытие остаётся */
+const expandedNotes = new WeakMap();
 const DAY_FORMS = ['день', 'дня', 'дней'];
 /* Часть строки события, которая не рвётся: «1 234 оценки», «началась до периода» */
 const SHORT_PART = 24;
@@ -183,17 +185,12 @@ export function effectCaption(effect) {
   return `Затронуто: ${formatNumber(percent, Number.isInteger(percent) ? 0 : 1)}${NBSP}% пользователей`;
 }
 
-/** Строка раскатки или аварии (R-45): тип по правилу, во второй строке — фича или эффект с описанием. */
-function channelEventText(event, context) {
+/** Строка раскатки (R-45): тип по правилу, во второй строке — фича, пины, версия и ОС. */
+function rolloutText(event) {
   const { label: title, color } = eventType(event);
-  const scope = event.channel === null ? ['все каналы'] : [];
-  const parts = event.kind === ROLLOUT_EVENT
-    ? [event.feature ?? 'Фича без названия', ...(Number.isFinite(event.users) ? [`${formatCount(event.users)}${NBSP}${plural(event.users, ['пин', 'пина', 'пинов'])}`] : []),
-      ...(event.app_version ? [`Версия ${event.app_version}`] : []), ...(event.os ? [osName(event.os)] : []), ...scope]
-    : [effectCaption(event.effect),
-      `Канал аварии: ${event.channel ?? 'все каналы'}${event.channel && context?.state?.channel && event.channel !== context.state.channel ? ' (другой канал)' : ''}`,
-      ...(event.product ? [`Продукт: ${event.product}`] : []), ...(event.description ? [event.description] : [])];
-  const date = event.started_at ? `${formatEventTime(event.started_at)} – ${formatEventTime(event.ended_at)}` : formatDate(event.date);
+  const parts = [event.feature ?? 'Фича без названия', ...(Number.isFinite(event.users) ? [`${formatCount(event.users)}${NBSP}${plural(event.users, ['пин', 'пина', 'пинов'])}`] : []),
+    ...(event.app_version ? [`Версия ${event.app_version}`] : []), ...(event.os ? [osName(event.os)] : []), ...(event.channel === null ? ['все каналы'] : [])];
+  const date = formatDate(event.date);
   return {
     date,
     title,
@@ -203,8 +200,49 @@ function channelEventText(event, context) {
     value: null,
     delta: null,
     deltaTone: 'neutral',
-    window: event.kind === ROLLOUT_EVENT ? 'Раскатка фичи из листа rollouts' : `Авария из листа incidents${Number.isFinite(event.duration_seconds) ? `. Длительность: ${formatDuration(event.duration_seconds)}` : ''}${event.effect === 0 ? `. ${EFFECT_STEP_NOTE}` : ''}`,
+    window: 'Раскатка фичи из листа rollouts',
     sentence: `${date}. ${title}. ${parts.join(', ')}.`,
+  };
+}
+
+/* ПД-253: по времени аварии сопоставляют отзывы, поэтому оно не прячется (docs/blocks-insights.md, «Карточка аварии») */
+export function accidentWhen(event, withYear = false) {
+  const format = withYear ? formatDate : formatDayMonth;
+  const day = event.from === event.to ? format(event.from) : `${format(event.from)}–${format(event.to)}`;
+  const start = formatClock(event.started_at), end = formatClock(event.ended_at);
+  return { day, time: start && end ? `(${start}–${end})` : null };
+}
+
+/*
+  ПД-252 (встреча с дизайнером 10.12): у аварии тип первой строкой, под ним время, затем поля — каждое своей строкой, без
+  « · »; описание последним, его длину режет строка ленты
+*/
+function accidentText(event, context) {
+  const { label: title, color } = eventType(event);
+  const foreign = event.channel && context?.state?.channel && event.channel !== context.state.channel;
+  const fields = [effectCaption(event.effect), `Канал: ${event.channel ?? 'все каналы'}${foreign ? ' (другой канал)' : ''}`,
+    ...(event.product ? [`Продукт: ${event.product}`] : [])];
+  const period = context?.period;
+  const year = (iso) => String(iso ?? event.date ?? '').slice(0, 4);
+  const when = accidentWhen(event, year(event.from) !== year(event.to) || (period && year(period.from) !== year(period.to)));
+  const date = [when.day, when.time].filter(Boolean).join(' ');
+  const fullDate = [accidentWhen(event, true).day, when.time].filter(Boolean).join(' ');
+  const parts = [...fields, ...(event.description ? [event.description] : [])];
+  const source = event.started_at ? `: ${formatEventTime(event.started_at)} – ${formatEventTime(event.ended_at)}` : '';
+  return {
+    date,
+    when,
+    title,
+    color,
+    comment: null,
+    detail: parts.join(' · '),
+    fields,
+    description: event.description ?? null,
+    value: null,
+    delta: null,
+    deltaTone: 'neutral',
+    window: `Авария из листа incidents${source}${Number.isFinite(event.duration_seconds) ? `. Длительность: ${formatDuration(event.duration_seconds)}` : ''}${event.effect === 0 ? `. ${EFFECT_STEP_NOTE}` : ''}`,
+    sentence: `${fullDate}. ${title}. ${parts.join(', ')}.`,
   };
 }
 
@@ -290,7 +328,8 @@ export function eventText(event, context) {
     const window = `Продолжительность: ${workingDaysCaption(event.streak)}. Ниже нижней границы плана более чем на 0,05; триггер входит в топ-15 по числу оценок за всю выгрузку канала. План последнего дня: ${formatVoc(roundVoc(event.plan.min))}.`;
     return { date, title, color, detail, value, delta: null, window, sentence: `${date}. ${title}. ${detail}. ${value}. ${window}` };
   }
-  return event.kind === ROLLOUT_EVENT || event.kind === INCIDENT_EVENT ? channelEventText(event, context) : insightText(event, context);
+  if (event.kind === ROLLOUT_EVENT) return rolloutText(event);
+  return event.kind === INCIDENT_EVENT ? accidentText(event, context) : insightText(event, context);
 }
 
 /*
@@ -409,6 +448,13 @@ function eventRow(block, context, event, index) {
   row.setAttribute('aria-pressed', String(selected));
   row.setAttribute('aria-label', text.sentence);
   row.title = text.window;
+  row.addEventListener('click', () => {
+    context.setState({ ...context.state, focus: sameEvent ? null : event.date, days: [], detailEvent: sameEvent ? null : detailEvent });
+    /* Индекс — в полном списке: выбор даты сужает список, а строка остаётся той же */
+    const again = block.element.querySelector(`[data-focus-date="${event.date}"][data-insight-index="${index}"]`);
+    again?.focus({ preventScroll: true });
+    again?.scrollIntoView?.({ block: 'nearest' });
+  });
 
   /*
     Тег — тип строки в одну строку, как в макете; длинный тип уходит под дату целиком, а не рвётся. Неделя 16–22.11:
@@ -417,6 +463,11 @@ function eventRow(block, context, event, index) {
   const headline = element('span', 'insight-row__headline');
   const type = element('span', 'insight-row__type');
   type.append(tag(text.title, text.color));
+  if (text.when) {
+    headline.append(type);
+    row.append(statusMarker(event, text), headline, accidentBody(text, event, index));
+    return expandable(block, row, event, text);
+  }
   headline.append(element('span', 'insight-row__date', text.date), type);
   /*
     Ревью 13.11: у всех строк одна структура — текст слева, VOC справа в своей колонке. Части строки после первой
@@ -439,19 +490,70 @@ function eventRow(block, context, event, index) {
       : text.valueTitle ?? 'VOC разреза за день события.';
     detail.append(value);
   }
+  row.append(statusMarker(event, text), headline);
+  row.append(detail);
+  return row;
+}
+
+function statusMarker(event, text) {
   const marker = element('span', 'insight-row__marker');
   /* Иконка типа — 14×14 со свечением тона, как в макете (Figma 5362:5506): `status-dot--event` */
   marker.append(statusDot(KIND_ICON[event.kind] ?? text.color, 'event'));
-  row.append(marker, headline);
-  row.append(detail);
-  row.addEventListener('click', () => {
-    context.setState({ ...context.state, focus: sameEvent ? null : event.date, days: [], detailEvent: sameEvent ? null : detailEvent });
-    /* Индекс — в полном списке: выбор даты сужает список, а строка остаётся той же */
-    const again = block.element.querySelector(`[data-focus-date="${event.date}"][data-insight-index="${index}"]`);
-    again?.focus({ preventScroll: true });
-    again?.scrollIntoView?.({ block: 'nearest' });
+  return marker;
+}
+
+/* ПД-252/253: под типом — дни ярче и время серее, затем поля аварии своими строками и описание */
+function accidentBody(text, event, index) {
+  const body = element('span', 'insight-row__detail insight-row__detail--stack');
+  const when = element('span', 'insight-row__when');
+  when.append(element('span', 'insight-row__day', text.when.day));
+  if (text.when.time) when.append(' ', element('span', 'insight-row__time', text.when.time));
+  body.append(when, ...text.fields.map((field) => element('span', 'insight-row__field', field)));
+  if (text.description) {
+    const note = element('span', 'insight-row__note', text.description);
+    note.id = noteId(event, index);
+    body.append(note);
+  }
+  return body;
+}
+
+const noteId = (event, index) => `insight-note-${index}-${event.id ?? event.date}`;
+
+/* ПД-252: строка ленты — кнопка выбора события, поэтому раскрытие описания — соседняя кнопка со стрелкой */
+function expandable(block, row, event, text) {
+  const note = row.querySelector('.insight-row__note');
+  if (!note) return row;
+  const holder = element('div', 'insight-event hover-row-host');
+  const toggle = element('button', 'insight-event__toggle');
+  toggle.type = 'button';
+  toggle.hidden = true;
+  toggle.setAttribute('aria-controls', note.getAttribute('id'));
+  toggle.append(icon('chevron-down', 'insight-event__chevron'));
+  const key = event.id ?? text.sentence;
+  const opened = expandedNotes.get(block) ?? new Set();
+  expandedNotes.set(block, opened);
+  const paint = () => {
+    const open = opened.has(key);
+    holder.classList.toggle('insight-event--open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Свернуть описание' : 'Показать описание целиком');
+    toggle.title = toggle.getAttribute('aria-label');
+    /* Раскрытое описание всегда можно свернуть; свёрнутое — стрелка, только если текст обрезан */
+    toggle.hidden = !open && !(note.scrollHeight > note.clientHeight + 1);
+  };
+  toggle.addEventListener('click', () => {
+    if (opened.has(key)) opened.delete(key);
+    else opened.add(key);
+    paint();
   });
-  return row;
+  paint();
+  /* Обрезан ли текст, известно после раскладки и меняется с шириной ленты */
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(() => (note.isConnected ? paint() : observer.disconnect()));
+    observer.observe(note);
+  }
+  holder.append(row, toggle);
+  return holder;
 }
 
 const NO_DROPS = 'Критических снижений нет';
