@@ -9,7 +9,7 @@ import { rating } from './helpers/ratings.js';
 
 installFakeDocument();
 const { createBlock } = await import('../site/js/shell/block.js');
-const { renderVerbatimCards, shareTrend, keepPagePosition, heatRank, heatLevel, clampNameWidth, NAME_WIDTH_MIN, NAME_WIDTH_MAX, VERSION_LEGEND, EXPERTISE_QUOTE } = await import('../site/js/blocks/verbatim-cards.js');
+const { renderVerbatimCards, problemExport, shareTrend, keepPagePosition, heatRank, heatLevel, clampNameWidth, NAME_WIDTH_MIN, NAME_WIDTH_MAX, VERSION_LEGEND, EXPERTISE_QUOTE } = await import('../site/js/blocks/verbatim-cards.js');
 const { delta } = await import('../site/js/components/delta.js');
 const { buildProblemCards, buildVerbatimRows, PROBLEM_CUTS } = await import('../site/js/core/verbatim.js');
 
@@ -306,6 +306,59 @@ test('встреча 10.12: сортировка кликом в шапке — 
     sortBy(block, 'Проблематика').dispatch('click');
   }
   assert.equal(sortOf('Проблематика'), 'descending', 'другая колонка после «Функ. область» — снова сначала частые');
+});
+
+/* 12 тем по убыванию жалоб: таблица показывает 10, книга — все */
+const MANY = Array.from({ length: 12 }, (_, topic) => Array.from({ length: 12 - topic }, (_, index) => rating({
+  voc_ccode: `M${topic}-${index}`, mark: 1, domain: 'ФО М', problem: `Тема ${String(topic + 1).padStart(2, '0')}`,
+}))).flat();
+const MANY_TEXTS = { items: Object.fromEntries(MANY.map((row) => [row.voc_ccode, { client_comment: `Отзыв ${row.voc_ccode}` }])) };
+
+test('встреча 10.12: «Скачать» в шапке — книга со всеми строками в порядке сортировки, параметры — разрез, шаг, сортировка', async (t) => {
+  const block = createBlock({ id: 'test', title: 'Топ проблем' });
+  renderVerbatimCards(block, { ...contextFor(), rows: MANY, slice: MANY, previousSlice: [], verbatim: { status: 'ready', data: MANY_TEXTS, error: null } });
+  const action = block.element.querySelectorAll('.card__action').find((node) => node.dataset.action === 'download');
+  assert.ok(action, 'кнопка скачивания — в шапке карточки, как у «Динамики VOC» и ключевых срезов');
+  assert.equal(names(block).length, 10, 'positive control: в таблице — первая порция');
+  let blob;
+  t.mock.method(URL, 'createObjectURL', (value) => {
+    blob = value;
+    return 'blob:test';
+  });
+  t.mock.method(URL, 'revokeObjectURL', () => {});
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const create = document.createElement.bind(document);
+  t.mock.method(document, 'createElement', (tag) => Object.assign(create(tag), { click() {} }));
+  const book = async () => {
+    block.element.querySelectorAll('.card__action').find((node) => node.dataset.action === 'download').dispatch('click');
+    return new TextDecoder().decode(await blob.arrayBuffer()).replace(/\s/g, ' ');
+  };
+  const text = await book();
+  for (const expected of ['Топ проблем', 'Разрез', 'Функ. область и проблематика', 'Сортировка', 'Проблематика — по убыванию', 'Тема 12']) {
+    assert.ok(text.includes(expected), `в книге есть «${expected}»`);
+  }
+  assert.ok(text.indexOf('Тема 01') < text.indexOf('Тема 12'), 'сначала частые — как на экране');
+  try {
+    sortBy(block, 'Проблематика').dispatch('click');
+    const ascending = await book();
+    assert.ok(ascending.indexOf('Тема 12') < ascending.indexOf('Тема 01'), 'после смены сортировки — в новом порядке');
+    assert.ok(ascending.includes('Проблематика — по возрастанию'));
+  } finally {
+    sortBy(block, 'Проблематика').dispatch('click');
+  }
+});
+
+test('problemExport: строка книги — название, группа, жалобы, доля и шаги выбранной динамики числами', () => {
+  const cards = buildProblemCards([], MANY, PERIOD, MANY_TEXTS, 'frequent', { cut: 'domainProblem', limit: Infinity });
+  const buckets = [{ from: '2026-05-01', to: '2026-05-15' }, { from: '2026-05-16', to: '2026-05-31' }];
+  const columns = { metric: 'count', analyst: false, previousPeriod: null, buckets, bucketGaps: [0, 0] };
+  const item = { ...cards[0], buckets: [{ count: 12 }, { count: 0 }] };
+  const { header, rows, extra } = problemExport(contextFor(), { rows: [item], columns, base: null });
+  assert.deepEqual(header.slice(0, 4).map((text) => text.replace(/\s/g, ' ')), ['Проблематика', 'Функ. область', 'Жалоб', 'Доля, %'], 'без прошлого периода — без «Было» и изменения доли');
+  assert.equal(header.length, 4 + buckets.length, 'колонка на каждый шаг');
+  assert.deepEqual(rows[0].slice(0, 3), ['Тема 01', 'ФО М', 12]);
+  assert.deepEqual(rows[0].slice(4), [12, null], 'шаг без жалоб — пустая ячейка, как прочерк на экране');
+  assert.ok(extra.some(([name, value]) => name === 'Шаг' && value === 'Недели'));
 });
 
 test('J-120, J-128 колонки сегментов — только ММБ, СБ, КИБ как у карточек метрик; прочих и «без сегмента» колонок нет', () => {

@@ -7,7 +7,7 @@ import { element, withFullLabel } from '../ui/dom.js';
 import { formatBucket, formatCount, formatDate, formatImpact, formatInterval, formatNumber, formatShare, plural, quoted } from '../core/format.js';
 import { metricSegments } from '../core/dimensions.js';
 import { driverRows, normalizeDriver } from '../state/driver-pick.js';
-import { roundImpact } from '../core/round.js';
+import { roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
 import { sparkline } from '../components/sparkline.js';
@@ -31,6 +31,8 @@ import { callFunnel, callStats } from '../core/call-stats.js';
 import { ringLegend } from './plan-days.js';
 import { blockShown } from '../core/features.js';
 import { DEFAULT_PAGE, ROLE_PAGES } from '../state/url-state.js';
+import { exportFileName, problemSheets } from '../core/export.js';
+import { downloadAction } from '../ui/download.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -1427,6 +1429,47 @@ function restoreTableScroll(restoreScroll) {
   }
 }
 
+/* Встреча 10.12: «Скачать» — как у «Динамики VOC» и ключевых срезов; книга повторяет таблицу, шаги — выбранной динамики */
+const SORT_COLUMNS = { value: () => grouping().nameHead, group: () => grouping().groupHead, heat: () => 'Накал' };
+const SORT_DIRECTIONS = { asc: 'по возрастанию', desc: 'по убыванию' };
+export function problemExport(context, { rows, columns, base, groupPick = null, tilePick = null, driver = null }) {
+  const { nameHead, groupHead } = grouping();
+  const { metric, analyst } = columns;
+  const compares = Boolean(columns.previousPeriod);
+  const stepCell = (item, bucket, index) => {
+    const value = stepValue(bucket, item.positive, columns.bucketGaps[index], metric);
+    if (value === null) return null;
+    if (metric === 'count') return value;
+    return metric === 'share' ? roundShare(value * 100) : -roundImpact(value) || 0;
+  };
+  const header = [nameHead, groupHead, 'Жалоб', ...(compares ? ['Было'] : []), 'Доля, %', ...(compares ? ['Изменение доли, п. п.'] : []),
+    ...(analyst ? ['Урон'] : []), ...columns.buckets.map((bucket) => `${DYNAMICS[metric].of}: ${formatInterval(bucket)}`)];
+  const body = rows.map((item) => {
+    const damage = damageOf(item.negativeShare, base);
+    return [
+      nameOf(item), item.group ?? null, item.count,
+      ...(compares ? [Number.isFinite(item.previousCount) ? item.previousCount : null] : []),
+      item.currentShare === null ? null : roundShare(item.currentShare),
+      ...(compares ? [item.shareDelta === null ? null : roundShare(item.shareDelta)] : []),
+      ...(analyst ? [damage === null ? null : -roundImpact(damage) || 0] : []),
+      ...item.buckets.map((bucket, index) => stepCell(item, bucket, index)),
+    ];
+  });
+  const query = problemQuery.trim();
+  const extra = [
+    ['Разрез', CUT_OPTIONS.find(({ value }) => value === selectedCut).label],
+    ['Шаг', selectedScale === 'month' ? 'Месяцы' : 'Недели'],
+    ['Динамика', DYNAMICS[metric].label],
+    ['Сортировка', `${SORT_COLUMNS[problemSort.key]()} — ${SORT_DIRECTIONS[problemSort.direction]}`],
+    ...(compares ? [['Было — за', formatInterval(columns.previousPeriod)]] : []),
+    ...(groupPick === null ? [] : [[groupHead, groupPick]]),
+    ...(query ? [['Поиск', query]] : []),
+    ...(tilePick ? [['Только жалобы', pickName(tilePick)]] : []),
+    ...(driver ? [['Выбор в ключевых срезах', driver.cut === 'app_version' ? driver.key : context.label(driver.cut, driver.key)]] : []),
+  ];
+  return { header, rows: body, extra };
+}
+
 export function renderVerbatimCards(block, context) {
   /* Разрез только «Для аналитика» на главной не живёт: там его таба нет */
   if (!cutOptions(context).some(({ value }) => value === selectedCut)) {
@@ -1563,7 +1606,12 @@ export function renderVerbatimCards(block, context) {
   content.append(column);
   /* J-147: метки «Сделано с AI» у «Топ проблем» пока нет — по просьбе заказчика */
   /* J-?: свои период и шаг «Топ проблем» — в шапке карточки, рядом с названием: управляют всей карточкой */
-  head({ controls: [driverChip(context), groupFilterChip(), stepTabs(context)].filter(Boolean) });
+  /* Поиск меняется без перерисовки шапки — строки книги собираются в момент нажатия */
+  const download = downloadAction(() => exportFileName('Топ проблем', context), () => problemSheets(context, problemExport(context, {
+    rows: ordered().filter((item) => matchesProblemQuery(item, problemQuery)), columns, base,
+    groupPick: state.groupPick, tilePick: chosen, driver,
+  })));
+  head({ controls: [driverChip(context), groupFilterChip(), stepTabs(context)].filter(Boolean), actions: [download] });
   block.setContent(content);
   restoreTableScroll(restoreScroll);
 }
