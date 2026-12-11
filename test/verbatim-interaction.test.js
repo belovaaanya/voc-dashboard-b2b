@@ -234,6 +234,27 @@ test('у цитаты — время и пины клиента из выгру�
   assert.ok(!titles.some((title) => /ТЕСТ-/.test(title)), 'пины не уходят в подсказку');
 });
 
+test('«Развернуть цитаты» — карточка слоем во весь экран с выбранной проблемой без таблицы; Escape сворачивает', () => {
+  const block = createBlock({ title: 'Топ проблем' });
+  document.documentElement ??= document.createElement('html');
+  const host = document.createElement('main');
+  host.append(block.element);
+  renderVerbatimCards(block, context());
+  const expand = () => block.element.querySelector('[data-action="quotes-expand"]');
+  assert.equal(expand().getAttribute('aria-label'), 'Развернуть цитаты');
+  assert.ok(block.element.querySelector('.problem-table'), 'до клика таблица на месте');
+  expand().click();
+  assert.equal(block.isExpanded(), true);
+  assert.equal(block.element.querySelector('.problem-table'), null, 'в слое — только выбранная проблема');
+  assert.deepEqual(feedTexts(block), ['«Синтетическая цитата other»', '«Синтетическая цитата P0»'], 'цитаты той же проблемы');
+  assert.equal(expand().getAttribute('aria-label'), 'Свернуть цитаты');
+  assert.equal(document.activeElement, expand(), 'фокус — на кнопке');
+  document.dispatch('keydown', { key: 'Escape' });
+  assert.equal(block.isExpanded(), false);
+  assert.ok(block.element.querySelector('.problem-table'), 'свёрнутая — снова с таблицей');
+  assert.equal(expand().getAttribute('aria-label'), 'Развернуть цитаты');
+});
+
 test('J-131 подпись шага — без года: в одном месяце «01–07.05», через месяц «28.04–04.05», один день — «31.05»', async () => {
   const { shortBucket } = await import('../site/js/blocks/verbatim-cards.js');
   assert.equal(shortBucket({ from: '2026-05-01', to: '2026-05-07' }), '01–07.05');

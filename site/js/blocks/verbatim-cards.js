@@ -1,4 +1,4 @@
-import { EMPTY, ERROR, LOADING } from '../shell/block.js';
+import { EMPTY, ERROR, LOADING, actionNode } from '../shell/block.js';
 import { delta } from '../components/delta.js';
 import { driverChip } from '../components/driver-chip.js';
 import { selectionChip } from '../components/focus-chip.js';
@@ -143,6 +143,29 @@ export function keepPagePosition(anchor, action) {
 }
 
 const rerenderInPlace = (block, context) => keepPagePosition(block.element, () => renderVerbatimCards(block, context));
+
+/*
+  Цитаты во весь экран — механизм развёрнутой карточки (D-32), как у «Динамики VOC»: слой поверх страницы, Escape
+  сворачивает. Свёрнутая карточка возвращается к выбранной строке; фокус — на кнопке «Развернуть»
+*/
+function quotesAction(block, context) {
+  const expanded = block.isExpanded();
+  const setExpanded = (value) => {
+    block.setExpanded(value, () => setExpanded(false));
+    renderVerbatimCards(block, context);
+    const button = block.element.querySelector('[data-action="quotes-expand"]');
+    button?.focus?.({ preventScroll: true });
+    if (!value) button?.scrollIntoView?.({ block: 'nearest' });
+  };
+  /* Escape сворачивает с контекстом последней отрисовки, а не той, в которой карточку развернули */
+  if (expanded) block.setExpanded(true, () => setExpanded(false));
+  return {
+    id: 'quotes-expand',
+    label: expanded ? 'Свернуть цитаты' : 'Развернуть цитаты',
+    icon: expanded ? 'collapse' : 'expand',
+    onClick: () => setExpanded(!expanded),
+  };
+}
 
 function cutTabs(block, context) {
   return segmented({
@@ -973,7 +996,7 @@ const noQuotes = (className) => statusPanel(className, { title: 'Коммент�
 /* Страница роли: справа от таблицы — сводка выбранной проблемы и под ней её цитаты */
 function spotlightSide(item, options, context) {
   const panel = spotlightSection(item, 'problem-spotlight problem-spotlight--side');
-  panel.append(spotlightSummary(item, options), quoteColumn(item, context));
+  panel.append(spotlightSummary(item, options), quoteColumn(item, context), ...expandButton(options));
   return panel;
 }
 
@@ -1007,7 +1030,10 @@ export function quoteColumn(item, context) {
   return list;
 }
 
-function spotlightPanel(item, state, context, { columns, base }) {
+/* «Развернуть» у цитат — карточка «Топ проблем» слоем во весь экран (D-32), в ней только выбранная проблема и её цитаты */
+const expandButton = ({ expand }) => (expand ? [actionNode(expand)] : []);
+
+function spotlightPanel(item, state, context, { columns, base, expand }) {
   const panel = spotlightSection(item, 'problem-spotlight');
   const summary = spotlightSummary(item, { columns, base });
   const quotes = element('div', 'problem-spotlight__quotes');
@@ -1041,7 +1067,7 @@ function spotlightPanel(item, state, context, { columns, base }) {
   };
   paint();
   quotes.append(list, actions);
-  panel.append(summary, quotes);
+  panel.append(summary, quotes, ...expandButton({ expand }));
   return panel;
 }
 
@@ -1325,7 +1351,7 @@ function emptyProblemRow(table) {
 }
 
 /* Выбор проблемы меняет только карточку выбранной проблемы: таблица и фокус остаются */
-function problemTable(context, state, { cards, ordered, columns, base, onGroup, split }) {
+function problemTable(context, state, { cards, ordered, columns, base, onGroup, split, expand }) {
   const items = () => ordered().filter((item) => matchesProblemQuery(item, problemQuery));
   const visible = () => items().slice(0, state.shown);
   /* Выбор остаётся видимым: иначе — первое показанное значение */
@@ -1353,8 +1379,8 @@ function problemTable(context, state, { cards, ordered, columns, base, onGroup, 
   const feedSlot = element('div', 'problem-view__spotlight');
   const showFeed = () => {
     const item = cards.find(({ key }) => key === state.selected);
-    if (!split) return feedSlot.replaceChildren(...(item ? [spotlightPanel(item, state, context, { columns, base })] : []));
-    feedSlot.replaceChildren(...(item ? [spotlightSide(item, { columns, base }, context)] : []));
+    if (!split) return feedSlot.replaceChildren(...(item ? [spotlightPanel(item, state, context, { columns, base, expand })] : []));
+    feedSlot.replaceChildren(...(item ? [spotlightSide(item, { columns, base, expand }, context)] : []));
   };
   const buttonOf = (key) => [...body.querySelectorAll('.problem-table__name')].find((node) => node.dataset.problemKey === key);
   /*
@@ -1558,8 +1584,9 @@ export function renderVerbatimCards(block, context) {
   const ordered = () => filterByGroup(allOrdered(), state.groupPick);
   const columns = problemColumns(context, { cards, complaintCards, buckets, previous, compared, base });
   columns.tilePick = chosen;
-  const split = isSideBySide(context);
-  const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split });
+  const quotesView = block.isExpanded();
+  const split = !quotesView && isSideBySide(context);
+  const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split, expand: quotesAction(block, context) });
   /*
     J-136: разрез, сортировка, динамика и её вид — в строке поиска, а не в шапке блока. Карточка выбранной проблемы с
     цитатами — над таблицей, под плитками: выбор строки меняет только её
@@ -1569,7 +1596,8 @@ export function renderVerbatimCards(block, context) {
   const column = element('div', 'verbatim-problems__list');
   const tableParts = [scroll, ...(columns.os ? [versionLegend()] : []), buttons];
   /* На страницах ролей и «Для продакта» — таблица слева, справа сводка с динамикой и цитаты под ней; у аналитика — карточка над таблицей */
-  if (split) column.append(toolbar, splitLayout(tableParts, feedSlot));
+  if (quotesView) column.append(feedSlot);
+  else if (split) column.append(toolbar, splitLayout(tableParts, feedSlot));
   else column.append(toolbar, ...(strip ? [strip] : []), feedSlot, ...tableParts);
   const content = element('div', 'problem-view');
   content.append(column);

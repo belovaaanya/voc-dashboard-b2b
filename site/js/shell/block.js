@@ -114,7 +114,8 @@ function periodPickerNode(id, scope, { from, to, preset, title, picker }, regist
   return node;
 }
 
-function actionNode({ id, label, icon: name, onClick }) {
+/* Кнопка-иконка шапки; блок ставит её и у своей части, например «Развернуть» у цитат */
+export function actionNode({ id, label, icon: name, onClick }) {
   const button = element('button', 'card__action');
   button.type = 'button';
   button.dataset.action = id;
