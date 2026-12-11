@@ -247,9 +247,9 @@
   container: problem-side / size;
 }
 
-/* Узкая колонка сводки (окно 1280 и уже) — подписи шагов под линией через одну: иначе даты недель слипаются */
+/* Узкая колонка сводки (окно 1280 и уже) — подписи шагов под столбиками через одну: иначе даты недель слипаются */
 @container problem-side (max-width: 400px) {
-  .problem-spotlight--side .sparkline-labels__tick:nth-child(even):not(:last-child) {
+  .problem-spotlight--side .column-bars__column:nth-child(even):not(:last-child) > .column-bars__tick {
     visibility: hidden;
   }
 }

@@ -1,0 +1,57 @@
+/*
+  Столбики ряда (columnBars): колонка — подпись значения, столбик и шаг. Подпись стоит в потоке над столбиком, поэтому
+  у самого высокого она не обрезается; высота дорожки — --column-bars-track, блок может задать свою
+*/
+.column-bars {
+  --column-bars-track: calc(var(--space-10) * 1.5);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  /* Подпись значения шире узкого столбика выходит по сторонам — поле держит крайние внутри графика */
+  padding-inline: var(--space-2);
+}
+
+.column-bars__column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.column-bars__value {
+  color: var(--color-text-secondary);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
+  white-space: nowrap;
+}
+
+.column-bars__bar {
+  display: block;
+  width: min(var(--space-2), 100%);
+  height: calc(var(--column-bars-track) * var(--bar, 0));
+  min-height: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: linear-gradient(var(--tone), transparent);
+}
+
+.column-bars__bar--empty {
+  min-height: 0;
+}
+
+.column-bars__tick {
+  align-self: center;
+  color: var(--color-text-tertiary);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
+  white-space: nowrap;
+}
+
+.column-bars__tick--start {
+  align-self: flex-start;
+}
+
+.column-bars__tick--end {
+  align-self: flex-end;
+}

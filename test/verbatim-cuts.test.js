@@ -538,8 +538,15 @@ test('карточка выбранной проблемы — над табли
   assert.deepEqual(spotlight.querySelectorAll('.problem-spotlight__term').map(readableText), ['Жалоб', 'Доля', 'Урон бета'], 'жалобы, доля и у аналитика — урон с меткой «бета», как у колонки');
   const trend = spotlight.querySelector('.problem-spotlight__trend');
   assert.equal(readableText(trend.querySelector('.problem-spotlight__caption')), 'Частотность по неделям');
-  assert.ok(trend.querySelectorAll('.sparkline-labels__value').length > 0, 'точные значения — подписями над точками, без наведения');
-  assert.ok(trend.querySelectorAll('.sparkline-labels__tick').length > 0, 'шаги — подписями под линией');
+  assert.equal(trend.querySelector('.sparkline'), null, 'встреча 10.12: линии нет — столбики');
+  const bars = trend.querySelector('.column-bars');
+  assert.ok(bars, 'динамика — общий компонент columnBars');
+  const columns = bars.querySelectorAll('.column-bars__column');
+  assert.equal(columns.length, 5, 'столбик на каждую неделю мая');
+  assert.ok(columns.every((column) => column.children[0].attributes.class === 'column-bars__value' && column.children[1].attributes.class.startsWith('column-bars__bar')),
+    'число — над столбиком в потоке колонки: у самого высокого не обрезается');
+  assert.ok(columns.every((column) => /^[0-9]/.test(readableText(column.children[0]))), 'при пяти шагах подписаны все столбики');
+  assert.ok(columns.every((column) => column.title), 'точное значение и шаг — ещё и в подсказке столбика');
 });
 
 test('встреча 10.12: динамика в таблице — только числами в колонках шагов, без линии и переключателя вида', () => {

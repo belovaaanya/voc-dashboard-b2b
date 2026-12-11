@@ -185,6 +185,17 @@ const RULES = [
     good: '.x:focus-visible { border-color: var(--color-border-strong); } .z:focus-visible { outline-offset: 0; } .w:focus-within { outline-color: red; }',
   },
   {
+    id: 'column-bars-copy',
+    doc: 'docs/ui-library.md#индикаторы',
+    files: ['site/js/**/*.js'],
+    except: ['site/js/components/column-bars.js'],
+    text: 'code',
+    forbidden: /(?<![\w.\/-])column-bars(?:(?:__|--)[\w-]+)?(?![\w.-])/,
+    allow: {},
+    bad: "const chart = element('div', 'column-bars'); column.append(element('span', 'column-bars__value', text), element('span', 'column-bars__bar'));",
+    good: "wrap.append(columnBars(values, { tone, label, axis, title })); trend.querySelector('.column-bars'); element('div', 'digest-bars');",
+  },
+  {
     id: 'sort-button-copy',
     doc: 'docs/ui-library.md#выбор-и-ввод',
     files: ['site/js/**/*.js'],

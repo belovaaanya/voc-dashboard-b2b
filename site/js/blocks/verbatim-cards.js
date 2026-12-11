@@ -10,7 +10,7 @@ import { driverRows, normalizeDriver } from '../state/driver-pick.js';
 import { roundImpact, roundShare } from '../core/round.js';
 import { segmented } from '../components/segmented.js';
 import { sharePie } from '../components/share-pie.js';
-import { sparkline } from '../components/sparkline.js';
+import { columnBars, labelledColumns } from '../components/column-bars.js';
 import { sortButton } from '../components/sort-button.js';
 import { pagingButtons } from '../components/paging.js';
 import { fitStep, stepNote } from '../state/group-step.js';
@@ -886,24 +886,25 @@ function spotlightFigures(item, columns, base) {
   return figures;
 }
 
-/* Динамика выбранной проблемы — линией с точными значениями над точками и шагами под ними: числа видны без наведения */
-/* В левой трети карточки помещается около пяти подписей шага: дальше — первая, последняя и каждая k-я; остальные — в подсказке точки */
+/* Встреча 10.12: динамика выбранной проблемы — столбиками, число над каждым в потоке — верхние значения не обрезаются */
+/* Подписей значений — не больше восьми, шагов — не больше пяти: иначе в колонке слипаются; остальные — в подсказке столбика */
+const SPOTLIGHT_VALUES = 8;
 const SPOTLIGHT_LABELS = 5;
 const labelledStep = (count) => {
   const every = Math.ceil((count - 1) / (SPOTLIGHT_LABELS - 1));
   return (index) => count <= SPOTLIGHT_LABELS || index === count - 1 || (index % every === 0 && count - 1 - index >= every / 2);
 };
 function spotlightTrend(item, columns) {
-  const labelled = labelledStep(columns.buckets.length);
   const values = trendValues(item, columns.metric, columns.bucketGaps);
   if (!values.some(Number.isFinite)) return null;
-  const max = Math.max(0, ...values.filter(Number.isFinite));
+  const valued = labelledColumns(values, SPOTLIGHT_VALUES);
+  const labelled = labelledStep(columns.buckets.length);
   const wrap = element('figure', 'problem-spotlight__trend');
   const caption = `${DYNAMICS[columns.metric].label} по ${selectedScale === 'month' ? 'месяцам' : 'неделям'}`;
   const titles = item.buckets.map((bucket, index) => stepTitle(columns.buckets[index], bucket, values[index], columns.metric));
-  const chart = sparkline(values, { tone: trendTone(item.positive, columns.metric), wide: true, domain: { min: 0, max: max || 1 },
-    label: (value, index) => (value === null || !labelled(index) ? null : stepText(value, columns.metric)),
-    axis: columns.buckets.map((bucket, index) => (labelled(index) ? headCaption(bucket) : '')), pointTitle: (index) => titles[index] });
+  const chart = columnBars(values, { tone: trendTone(item.positive, columns.metric),
+    label: (value, index) => (value === null || !valued.has(index) ? null : stepText(value, columns.metric)),
+    axis: columns.buckets.map((bucket, index) => (labelled(index) ? headCaption(bucket) : '')), title: (index) => titles[index] });
   chart.setAttribute('aria-hidden', 'true');
   wrap.append(element('figcaption', 'problem-spotlight__caption', caption), chart, element('p', 'visually-hidden', titles.join('; ')));
   return wrap;
