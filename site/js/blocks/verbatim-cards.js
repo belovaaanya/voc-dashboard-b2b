@@ -931,6 +931,14 @@ function spotlightTrend(item, columns) {
   return wrap;
 }
 
+/* Жалоба без текста клиента входит в «Жалоб», но цитаты не даёт; среди цитат есть фрагмент экспертизы — это не комментарий (D-05) */
+function quoteCoverage({ feed, count, positive }) {
+  if (feed.length >= count) return comments(feed.length);
+  const subject = feed.some(({ expertise }) => expertise) ? 'цитата' : 'комментарий';
+  const total = plural(count, positive ? ['отзыва', 'отзывов', 'отзывов'] : ['жалобы', 'жалоб', 'жалоб']);
+  return `${subject} есть у ${formatCount(feed.length)} из ${formatCount(count)} ${total}`;
+}
+
 /*
   Карточка выбранной проблемы над таблицей (вместо ленты справа): слева — название, сводка и динамика с точными
   значениями, справа — цитаты, свежие сверху, порциями. Выбор строки меняет только её
@@ -938,7 +946,7 @@ function spotlightTrend(item, columns) {
 /* J-125: сверху служебная строка «группа · N комментариев», под ней название целиком */
 function spotlightTitle(item) {
   const title = element('p', 'verbatim-feed__title problem-spotlight__title');
-  title.append(element('small', null, [item.group, comments(item.feed.length)].filter(Boolean).join(' · ')), element('span', null, nameOf(item)));
+  title.append(element('small', null, [item.group, quoteCoverage(item)].filter(Boolean).join(' · ')), element('span', null, nameOf(item)));
   return title;
 }
 

@@ -118,6 +118,40 @@ test('«Для аналитика» и «Роли 2»: карточка выбр
   }
 });
 
+const coverageLine = (page, coverageRows, items) => {
+  const block = render(page, { rows: coverageRows, slice: coverageRows, verbatim: { status: 'ready', data: { items } } });
+  return readableText(block.element.querySelector('.problem-spotlight__title').querySelector('small'));
+};
+const complaintRows = (count, extra = {}) => Array.from({ length: count }, (_, index) => rating({ voc_ccode: `C${index}`, mark: 1, problem: 'Тема', domain: 'ФО', ...extra }));
+const onlyExpertise = { client_comment: null, oslk_expertise_name: 'Синтетическая экспертиза' };
+
+for (const [page, place] of [['voc', 'сбоку'], ['analyst', 'над таблицей']]) test(`карточка ${place}: комментариев меньше, чем жалоб, — строка называет базу; поровну — «N комментариев»`, () => {
+  const comment = { client_comment: 'Синтетическая цитата' };
+  assert.equal(coverageLine(page, complaintRows(3), { C0: comment, C1: onlyExpertise, C2: {} }), 'ФО · комментарий есть у 1 из 3 жалоб');
+  assert.equal(coverageLine(page, complaintRows(3), { C0: comment, C1: comment, C2: comment }), 'ФО · 3 комментария');
+});
+
+test('база цитат в карточке: разрез категорий, склонение, похвала и фрагмент экспертизы', () => {
+  const comment = { client_comment: 'Синтетическая цитата' };
+  const category = complaintRows(3, { category: 'Категория', category_group: 'Группа' });
+  const block = render('voc', { rows: category, slice: category, verbatim: { status: 'ready', data: { items: { C0: comment, C1: onlyExpertise, C2: onlyExpertise } } } });
+  const tabs = () => block.element.querySelectorAll('.segmented__tab');
+  const initial = tabs()[0].dataset.label;
+  const pickCut = (label) => tabs().find((node) => node.dataset.label === label).dispatch('click');
+  pickCut('Категория негатива');
+  try {
+    assert.equal(readableText(block.element.querySelector('.problem-spotlight__title').querySelector('small')), 'Группа · комментарий есть у 1 из 3 жалоб');
+  } finally {
+    pickCut(initial);
+  }
+
+  assert.equal(coverageLine('voc', complaintRows(21), { C0: comment }), 'ФО · комментарий есть у 1 из 21 жалобы');
+  assert.equal(coverageLine('voc', complaintRows(2, { mark: 5, problem_type: 'Позитив' }), { C0: comment }), 'Позитив · комментарий есть у 1 из 2 отзывов');
+
+  const fragment = { ...onlyExpertise, quotes: { P1: { text: 'Синтетический фрагмент', expertise: true } } };
+  assert.equal(coverageLine('voc', complaintRows(3, { problem_id: 'P1' }), { C0: comment, C1: fragment }), 'ФО · цитата есть у 2 из 3 жалоб', 'экспертиза — не комментарий клиента (D-05)');
+});
+
 test('скелет страницы роли — той же раскладки: таблица слева, справа сводка и цитаты под ней', () => {
   const calls = [];
   const block = { setHead() {}, setState: (...args) => calls.push(args), setContent() {} };
