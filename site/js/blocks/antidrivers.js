@@ -425,8 +425,6 @@ function togglePick(context, pick, node) {
   пользователь отметила 4,56 (сила 58 %) горячей, а 4,64 (32 %) — мягкой
 */
 const HOT_LEVEL = 0.5;
-/* Белое число на зелёной — только у верхней ступени: шкала зелёной линейна до 5,00, середина остаётся с тёмным числом */
-const GOOD_TOP_LEVEL = 0.9;
 
 function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, view) {
   const label = rowLabel(context, row.key);
@@ -438,11 +436,10 @@ function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, vi
   const value = element('span', 'heatmap-cell__value', blank ? null : facts.value);
   if (blank) value.append(emptyValue());
   /*
-    Горячая ячейка (от HOT_LEVEL силы) — в светлой теме насыщенная заливка от центра и белое число (antidriver.css),
-    одинаково для красной и зелёной; отдельной подсветки выбранного дня нет
+    Горячая ячейка (красная от HOT_LEVEL силы) — в светлой теме насыщенная заливка от центра и белое число
+    (antidrivers.css); отдельной подсветки выбранного дня нет
   */
-  const level = highlight.tone === 'good' ? GOOD_TOP_LEVEL : HOT_LEVEL;
-  const hot = (highlight.tone === 'bad' || highlight.tone === 'good') && !highlight.muted && highlight.strength >= level
+  const hot = highlight.tone === 'bad' && !highlight.muted && highlight.strength >= HOT_LEVEL
     ? 'antidriver-cell--hot' : null;
   /* Ниже плана слабее отсечки L — мягкий градиент тона, а не одна рамка; в «Уроне» и «Влиянии» слабые значения — шум, там рамка */
   const justBelow = highlightOf(context) === HIGHLIGHT_PLAN && highlight.tone === 'bad' && highlight.muted ? 'antidriver-cell--just-below' : null;

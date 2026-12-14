@@ -633,7 +633,7 @@
   /*
     Заливка от центра — только светлая карта (antidrivers.css); здесь те же значения, светлая их не меняет.
     «Ниже плана»: розовое ядро, непрозрачность растёт с силой от 60 до 80 % (antidrivers.css), к краю 9 % тона;
-    горячая — тон 80 %. «Выше плана», горячая — салатовое ядро #45CE65 → #6DD77C → #95DF93 → прозрачный #99F198
+    горячая — тон 80 %. «Выше плана» — ядро оттенка коридора плана, к краю прозрачный
   */
   --heatmap-bad-core: #F5739F;
   --heatmap-bad-share-min: 60%;
@@ -644,8 +644,8 @@
   --heatmap-just-below-share: 30%;
   --heatmap-bad-shape: ellipse 58% 120% at 50% 50%;
   --heatmap-hot-shape: ellipse 73% 152% at 50% 50%;
-  --heatmap-good-hot: #45CE65;
-  --heatmap-good-soft: #95DF93;
+  --heatmap-good-hot: #2FCB7C;
+  --heatmap-good-soft: #8FE9B6;
   --heatmap-good-shape: ellipse 84% 92% at 50% 50%;
   --heatmap-good-mid: 70%;
   --heatmap-good-mid-stop: 44%;

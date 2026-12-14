@@ -219,7 +219,7 @@ function figmaCellOffences(css, tokens, source) {
     [/\.heatmap-cell--bad\[aria-pressed='true'\]\s*\{[^}]*--cell-ring:\s*var\(--color-negative\)/.test(css) && /\.heatmap-cell--good\[aria-pressed='true'\]\s*\{[^}]*--cell-ring:\s*var\(--color-positive\)/.test(css), 'tone ring'],
     [/\.antidriver-heatmap \.antidriver-cell--hot:not\(\.heatmap-cell--muted\)\s*\{[^}]*color:\s*var\(--color-on-accent\)[^}]*font:\s*var\(--type-caption-bold\)/.test(css), 'hot text'],
     [(tokens.match(/--heatmap-cell-surface:/g) ?? []).length === 2, 'surface in both themes'],
-    [/const HOT_LEVEL = 0\.5;/.test(source) && /const GOOD_TOP_LEVEL = 0\.9;/.test(source) && /const level = highlight\.tone === 'good' \? GOOD_TOP_LEVEL : HOT_LEVEL;/.test(source) && /highlight\.strength >= level/.test(source) && !/selectedDay/.test(source), 'threshold'],
+    [/const HOT_LEVEL = 0\.5;/.test(source) && /highlight\.tone === 'bad' && !highlight\.muted && highlight\.strength >= HOT_LEVEL/.test(source) && !/selectedDay/.test(source), 'threshold'],
     [!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css.slice(css.indexOf('Ячейки карты по макету'))), 'raw colours in block'],
   ].filter(([ok]) => !ok).map(([, name]) => name);
 }
@@ -234,7 +234,7 @@ test('ANTI-16 positive control: a raw colour and a missing light fill are caught
   assert.deepEqual(figmaCellOffences(`${CSS}\n.antidriver-heatmap .x { color: #FF2468; }`, tokens, source), ['raw colours in block']);
   assert.deepEqual(figmaCellOffences(CSS.replace('radial-gradient(var(--heatmap-good-shape), var(--good-core)', 'var(--tone-pill'), tokens, source), ['green from centre by strength']);
   assert.deepEqual(figmaCellOffences(CSS, tokens, source.replace('const HOT_LEVEL = 0.5;', 'const HOT_LEVEL = 0.75;')), ['threshold']);
-  assert.deepEqual(figmaCellOffences(CSS, tokens, source.replace('const GOOD_TOP_LEVEL = 0.9;', 'const GOOD_TOP_LEVEL = 0.5;')), ['threshold']);
+  assert.deepEqual(figmaCellOffences(CSS, tokens, source.replace("highlight.tone === 'bad' && !highlight.muted", '!highlight.muted')), ['threshold']);
 });
 
 /* Частотность — справа от колонок VOC в тех же строках, после линии: простой текст без пилюли и заливки */

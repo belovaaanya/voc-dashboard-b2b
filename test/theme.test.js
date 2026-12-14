@@ -239,3 +239,12 @@ test('решение пользователя 17.11: красный текст �
   const onWhite = ratio(rgb(value(LIGHT_MODE, '--color-negative-ink')), [255, 255, 255]);
   assert.ok(onWhite >= 3 && onWhite < 4.5, `исключение настоящее и не хуже 3 : 1 на белом: ${onWhite.toFixed(2)}`);
 });
+
+test('светлая тема: число на зелёной ячейке «Ключевых срезов» проходит AA в центре любой силы', () => {
+  const text = rgb(value(LIGHT_MODE, '--color-text-strong'));
+  for (const token of ['--heatmap-good-hot', '--heatmap-good-soft']) {
+    const core = rgb(value(DARK, token));
+    assert.ok(ratio(text, core) >= 4.5, token);
+    assert.ok(ratio([255, 255, 255], core) < 4.5, `positive control: белое число на ${token} не прошло бы`);
+  }
+});
