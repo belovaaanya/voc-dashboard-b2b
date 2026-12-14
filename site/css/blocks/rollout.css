@@ -255,7 +255,7 @@
 }
 
 .rollout-table tbody :is(th, td) {
-  border-block-start: var(--hairline) solid var(--color-card-border);
+  border-block-start: var(--hairline) solid var(--color-card-divider);
 }
 
 .rollout-table tbody th {

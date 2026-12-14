@@ -11,7 +11,7 @@
   --feed-gap: calc(var(--gap-section) + 2 * var(--card-padding));
   position: relative;
   /* J-146: линия между таблицей и лентой — посередине зазора, как у календаря событий */
-  background-image: linear-gradient(var(--color-card-border), var(--color-card-border));
+  background-image: linear-gradient(var(--color-card-divider), var(--color-card-divider));
   background-repeat: no-repeat;
   background-size: var(--hairline) 100%;
   background-position: calc(100% - var(--feed-width) - var(--feed-gap) / 2) 0;
@@ -75,7 +75,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: var(--space-8);
   padding-block: var(--space-2) var(--space-6);
-  border-block-end: var(--hairline) solid var(--color-card-border);
+  border-block-end: var(--hairline) solid var(--color-card-divider);
 }
 
 .problem-spotlight__summary {
@@ -180,8 +180,8 @@
   min-height: calc(var(--space-10) * 5);
 }
 
-/* «Развернуть цитаты» — в правом верхнем углу карточки; верхний правый отзыв и название в колонке не заходят под кнопку */
-.problem-spotlight > [data-action="quotes-expand"] {
+/* «Открыть таблицу отзывов» — в правом верхнем углу карточки; верхний правый отзыв и название в колонке не заходят под кнопку */
+.problem-spotlight > [data-action="reviews-expand"] {
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
@@ -212,7 +212,7 @@
 
   .problem-spotlight__list > .verbatim-feed__item:nth-child(2) {
     padding-block-start: var(--space-5);
-    border-block-start: var(--hairline) solid var(--color-card-border);
+    border-block-start: var(--hairline) solid var(--color-card-divider);
   }
 }
 
@@ -243,7 +243,7 @@
   min-width: 0;
   min-height: calc(var(--space-10) * 14);
   padding-inline-start: var(--space-6);
-  border-inline-start: var(--hairline) solid var(--color-card-border);
+  border-inline-start: var(--hairline) solid var(--color-card-divider);
   container: problem-side / size;
 }
 
@@ -270,6 +270,25 @@
   flex: none;
 }
 
+/* Таблица отзывов проблемы во весь экран: название слева, поиск и кнопки справа */
+.problem-reviews {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.problem-reviews__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.problem-reviews__head > .problem-spotlight__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* Цитаты под графиком — между сводкой и цитатами линия, как между отзывами ленты; полоса прокрутки — справа с зазором */
 .problem-side__quotes {
   flex: 1 1 auto;
@@ -277,18 +296,12 @@
   overflow-y: auto;
   padding-block-start: var(--space-5);
   padding-inline-end: var(--space-3);
-  border-block-start: var(--hairline) solid var(--color-card-border);
+  border-block-start: var(--hairline) solid var(--color-card-divider);
 }
 
 .problem-side__quotes .verbatim-feed__quote {
   font: var(--type-text);
   letter-spacing: var(--tracking-text);
-}
-
-/* В развёрнутой карточке прокручивается она сама, шапки страницы внутри нет */
-.card.is-expanded .problem-spotlight--side {
-  inset-block-start: var(--space-4);
-  height: min(100%, max(calc(100dvh - var(--space-8)), calc(var(--space-10) * 14)));
 }
 
 @container verbatim-problems (max-width: 960px) {
@@ -363,12 +376,20 @@
   /* J-131: звёзды, цитата и подпись — 8 внутри; между отзывами 20 + линия + 20, отзыв читается целиком */
   gap: var(--space-2);
   padding-block: var(--space-5);
-  border-block-start: var(--hairline) solid var(--color-card-border);
+  border-block-start: var(--hairline) solid var(--color-card-divider);
 }
 
 .verbatim-feed__item:first-child {
   padding-block-start: 0;
   border-block-start: 0;
+}
+
+/* Звёзды слева, копирование отзыва — у правого края той же строки */
+.verbatim-feed__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .verbatim-feed__quote {
@@ -459,7 +480,7 @@
 .verbatim-table {
   width: 100%;
   /* J-348: + эмоция 152, накал 96 и признаки 280; + U-pin и X-pin по 136 */
-  min-width: 3524px;
+  min-width: 3560px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -484,7 +505,7 @@
 }
 
 /* Ширина — классом столбца: версия скрыта вне АБМ, и nth-child съехал бы. Заголовок с двузначным счётчиком и стрелкой — в одну строку. */
-.verbatim-table__col--date { width: 84px; }
+.verbatim-table__col--date { width: 120px; }
 .verbatim-table__col--segment { width: 104px; }
 .verbatim-table__col--triggers { width: 160px; }
 .verbatim-table__col--products { width: 160px; }
@@ -697,7 +718,7 @@
   /* J-131: строка таблицы — 8 сверху и снизу. J-141: 16 — таблица воздушнее, строки не слипаются.
      J-195: между колонками 24, а не 16 — числа соседних колонок не сливаются */
   padding: var(--space-4) var(--space-3);
-  border-block-end: var(--hairline) solid var(--color-card-border);
+  border-block-end: var(--hairline) solid var(--color-card-divider);
   text-align: end;
   vertical-align: middle;
   white-space: nowrap;
@@ -1006,7 +1027,7 @@
 
 .problem-table .problem-table__step--first,
 .problem-table .problem-table__part--steps {
-  border-inline-start: var(--hairline) solid var(--color-card-border);
+  border-inline-start: var(--hairline) solid var(--color-card-divider);
 }
 
 /* Подпись группы шагов переносится по словам: при двух-трёх шагах (месяцы) она не раздвигает колонки шагов */

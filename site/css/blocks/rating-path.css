@@ -11,7 +11,7 @@
   gap: var(--list-gap);
   align-items: stretch;
   /* Линия между сферой и списком — как у ленты «Топ проблем» */
-  background-image: linear-gradient(var(--color-card-border), var(--color-card-border));
+  background-image: linear-gradient(var(--color-card-divider), var(--color-card-divider));
   background-repeat: no-repeat;
   background-size: var(--hairline) 100%;
   background-position: calc(100% - var(--list-width) - var(--list-gap) / 2) 0;
@@ -138,7 +138,7 @@
 }
 
 .rating-path__list > li + li {
-  border-block-start: var(--hairline) solid var(--color-card-border);
+  border-block-start: var(--hairline) solid var(--color-card-divider);
 }
 
 .rating-path__row {

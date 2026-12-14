@@ -123,6 +123,9 @@ function bandStops() {
   ];
 }
 
+/* Середина красной заливки «ниже плана»: в светлой теме она гаснет уже здесь (--plan-fill-below-mid-opacity) */
+export const PLAN_FILL_MID = 0.5;
+
 function appendPlanFill(svg, points, scale, band) {
   const y = (value) => VIEWBOX.height - ((value - scale.min) / (scale.max - scale.min)) * VIEWBOX.height;
   const top = Math.max(0, Math.min(VIEWBOX.height, y(band.max)));
@@ -135,7 +138,11 @@ function appendPlanFill(svg, points, scale, band) {
     const gradient = svgNode('linearGradient', `sparkline__plan-fill sparkline__plan-fill--${tone}`, {
       id: `${id}-fill`, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: extreme, y2: extreme === edge ? edge + 0.01 : edge,
     });
-    gradient.append(svgNode('stop', 'sparkline__plan-stop', { offset: 0 }), svgNode('stop', 'sparkline__plan-stop sparkline__plan-stop--clear', { offset: 1 }));
+    gradient.append(
+      svgNode('stop', 'sparkline__plan-stop', { offset: 0 }),
+      ...(tone === 'negative' ? [svgNode('stop', 'sparkline__plan-stop sparkline__plan-stop--mid', { offset: PLAN_FILL_MID })] : []),
+      svgNode('stop', 'sparkline__plan-stop sparkline__plan-stop--clear', { offset: 1 }),
+    );
     const clipPath = svgNode('clipPath', null, { id: `${id}-clip` });
     clipPath.append(svgNode('rect', null, { x: 0, width: VIEWBOX.width, ...clip }));
     defs.append(gradient, clipPath);

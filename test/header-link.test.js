@@ -74,15 +74,15 @@ test('заголовок страницы — h1 над фильтрами на 
   };
   const rows = (host) => [...host.querySelector('.shell-head').children].map((node) => node.attributes.class);
   const home = render({ text: 'Главная' });
-  assert.deepEqual(rows(home), ['shell-head__top', 'shell-head__bar', 'shell-head__meta'], 'заголовок, фильтры, база дельт');
+  assert.deepEqual(rows(home), ['shell-head__top', 'shell-head__row', 'shell-head__meta'], 'заголовок, фильтры, база дельт');
   const h1 = home.querySelector('.shell-head__top').querySelector('.shell-head__title');
   assert.equal(h1?.textContent, 'Главная');
   assert.equal(h1.tagName.toLowerCase(), 'h1');
   assert.ok(home.querySelector('.shell-head__meta').querySelector('.shell-head__compared'), 'positive control: база дельт есть');
   const digest = render({ text: 'VOC-дайджест' }, null);
-  assert.deepEqual(rows(digest), ['shell-head__top', 'shell-head__bar'], 'без базы строки под фильтрами нет');
+  assert.deepEqual(rows(digest), ['shell-head__top', 'shell-head__row'], 'без базы строки под фильтрами нет');
   assert.equal(digest.querySelector('.shell-head__title').textContent, 'VOC-дайджест', 'заголовок виден на любой странице');
-  assert.equal(digest.querySelector('.visually-hidden'), null);
+  assert.equal(digest.querySelector('.shell-head__top').querySelector('.visually-hidden'), null);
   assert.equal(render(null).querySelector('.shell-head__title'), null, 'positive control: без заголовка h1 нет');
 });
 
@@ -99,7 +99,7 @@ test('строка заголовка — в слоте над закреплё�
     return { host, titleHost, metaHost };
   };
   const product = render({ text: 'Для продакта' });
-  assert.deepEqual([...product.host.querySelector('.shell-head').children].map((node) => node.attributes.class), ['shell-head__bar'], 'закреплены только фильтры');
+  assert.deepEqual([...product.host.querySelector('.shell-head').children].map((node) => node.attributes.class), ['shell-head__row'], 'закреплена только строка фильтров');
   assert.equal(product.titleHost.querySelector('.shell-head__title').textContent, 'Для продакта');
   assert.ok(product.titleHost.querySelector('.theme-toggle'), 'тема — в строке заголовка');
   assert.ok(product.metaHost.querySelector('.shell-head__compared'));

@@ -219,8 +219,8 @@ test('у цитаты — время и пины клиента из выгру�
   renderVerbatimCards(block, { ...context(), rows: quoted, slice: quoted, label, verbatim: { status: 'ready', data: texts } });
   const sources = block.element.querySelectorAll('.verbatim-feed__source');
   assert.deepEqual(sources.map(readableText), [
-    '02.05.26 09:05 · ММБ — ММБ полностью · U-pin ТЕСТ-U-0000123 · X-pin ТЕСТ-X-0000123 · Отправка платежа',
-    '01.05.26 · ММБ — ММБ полностью · X-pin ТЕСТ-X-0000456 · Отправка платежа',
+    '02.05.26 09:05 · ММБ — ММБ полностью · Пины ТЕСТ-U-0000123 / ТЕСТ-X-0000123 · Отправка платежа',
+    '01.05.26 · ММБ — ММБ полностью · Пин ТЕСТ-X-0000456 · Отправка платежа',
     '01.05.26 · ММБ — ММБ полностью · Отправка платежа',
   ]);
   assert.equal(sources[0].querySelector('time').getAttribute('datetime'), '2026-05-02T09:05');
@@ -230,37 +230,77 @@ test('у цитаты — время и пины клиента из выгру�
   assert.ok(!titles.some((title) => /ТЕСТ-/.test(title)), 'пины не уходят в подсказку');
 });
 
-test('«Развернуть цитаты» — карточка слоем во весь экран с выбранной проблемой без таблицы; Escape сворачивает', () => {
+test('у цитаты — «Скопировать отзыв»: текст, оценка, дата со временем, сегмент, пины и признаки', async () => {
+  const { feedEntry } = await import('../site/js/blocks/verbatim-cards.js');
+  const copied = [];
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async (text) => copied.push(text) } } });
+  const node = feedEntry({ id: 'T', comment: 'Отзыв T', date: '2026-05-02', time: '09:05', rating: 2, segment: 'ММБ', uPin: 'ТЕСТ-U-0000123', xPin: 'ТЕСТ-X-0000123',
+    products: ['ЭЦП'], triggers: ['Подписание'] }, (_key, code) => code);
+  const button = node.querySelector('.verbatim-table__copy');
+  assert.doesNotMatch(`${button.title} ${button.getAttribute('aria-label')}`, /ТЕСТ-/, 'пины не уходят в подсказку');
+  button.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  Object.defineProperty(globalThis, 'navigator', saved);
+  assert.deepEqual(copied, ['«Отзыв T»\nОценка 2 · 02.05.26 09:05 · ММБ · Пины ТЕСТ-U-0000123 / ТЕСТ-X-0000123 · ЭЦП · Подписание']);
+});
+
+test('«Открыть таблицу отзывов» — слой во весь экран с таблицей детализации выбранной проблемы; Escape сворачивает', () => {
   const block = createBlock({ title: 'Топ проблем' });
   document.documentElement ??= document.createElement('html');
   const host = document.createElement('main');
   host.append(block.element);
   renderVerbatimCards(block, context());
-  const expand = () => block.element.querySelector('[data-action="quotes-expand"]');
-  assert.equal(expand().getAttribute('aria-label'), 'Развернуть цитаты');
+  const expand = () => block.element.querySelector('[data-action="reviews-expand"]');
+  assert.equal(expand().getAttribute('aria-label'), 'Открыть таблицу отзывов');
   assert.ok(block.element.querySelector('.problem-table'), 'до клика таблица на месте');
   expand().click();
   assert.equal(block.isExpanded(), true);
   assert.equal(block.element.querySelector('.problem-table'), null, 'в слое — только выбранная проблема');
-  assert.deepEqual(feedTexts(block), ['«Синтетическая цитата other»', '«Синтетическая цитата P0»'], 'цитаты той же проблемы');
-  assert.equal(expand().getAttribute('aria-label'), 'Свернуть цитаты');
+  const table = block.element.querySelector('.verbatim-table');
+  assert.ok(table.querySelectorAll('.verbatim-head__sort').length >= 10, 'колонки — как у таблицы аналитика');
+  const comments = table.querySelectorAll('.verbatim-table__text--comment').map((cell) => cell.textContent);
+  assert.equal(comments.length, 2, 'только отзывы выбранной проблемы');
+  assert.ok(['Синтетическая цитата other', 'Синтетическая цитата P0'].every((text) => comments.some((comment) => comment.includes(text))));
+  assert.equal(expand().getAttribute('aria-label'), 'Свернуть таблицу отзывов');
   assert.equal(document.activeElement, expand(), 'фокус — на кнопке');
   document.dispatch('keydown', { key: 'Escape' });
   assert.equal(block.isExpanded(), false);
   assert.ok(block.element.querySelector('.problem-table'), 'свёрнутая — снова с таблицей');
-  assert.equal(expand().getAttribute('aria-label'), 'Развернуть цитаты');
+  assert.equal(expand().getAttribute('aria-label'), 'Открыть таблицу отзывов');
 });
 
-test('развёрнутые цитаты сворачиваются, если в новом срезе нет выбранной проблемы: слой без «Свернуть» не остаётся', () => {
+test('смена периода в слое: та же проблема и её поиск; нет её в новом срезе — слой сворачивается', () => {
   document.documentElement ??= document.createElement('html');
   const block = createBlock({ title: 'Топ проблем' });
   document.createElement('main').append(block.element);
   renderVerbatimCards(block, context());
-  block.element.querySelector('[data-action="quotes-expand"]').click();
+  click(rowsOf(block)[1].querySelector('.problem-table__name'));
+  block.element.querySelector('[data-action="reviews-expand"]').click();
+  const name = () => block.element.querySelector('.problem-spotlight__title').textContent;
+  const search = () => block.element.querySelector('.search-field__input');
+  const opened = name();
+  search().value = 'цитата';
+  search().dispatch('input');
+  const next = { ...context(), period: { from: period.from, to: '2026-05-30' } };
+  renderVerbatimCards(block, next);
+  assert.deepEqual([block.isExpanded(), name(), search().value], [true, opened, 'цитата']);
+  const rest = rows.filter((row) => !opened.endsWith(row.problem));
+  assert.ok(rest.length > 0 && rest.length < rows.length, 'в новом срезе остались другие проблемы');
+  renderVerbatimCards(block, { ...next, rows: rest, slice: rest, state: { ...next.state, filters: { segment: ['X'] } } });
+  assert.equal(block.isExpanded(), false);
+});
+
+test('развёрнутая таблица отзывов сворачивается, если в новом срезе нет выбранной проблемы: слой без «Свернуть» не остаётся', () => {
+  document.documentElement ??= document.createElement('html');
+  const block = createBlock({ title: 'Топ проблем' });
+  document.createElement('main').append(block.element);
+  renderVerbatimCards(block, context());
+  block.element.querySelector('[data-action="reviews-expand"]').click();
   assert.equal(block.isExpanded(), true);
   const unmarked = [rating({ voc_ccode: 'U1', mark: 2 })];
   renderVerbatimCards(block, { ...context(), rows: unmarked, slice: unmarked, verbatim: { status: 'ready', data: { items: { U1: { client_comment: 'Без разметки' } } } } });
-  assert.equal(block.element.querySelector('[data-action="quotes-expand"]'), null, 'проблемы нет — нет и кнопки');
+  assert.equal(block.element.querySelector('[data-action="reviews-expand"]'), null, 'проблемы нет — нет и кнопки');
   assert.equal(block.isExpanded(), false);
   assert.equal(document.documentElement.classList.contains('has-expanded-card'), false, 'страница снова прокручивается');
 });

@@ -217,7 +217,7 @@
 .call-stats th,
 .call-stats td {
   padding: var(--space-2) 0 var(--space-2) var(--space-8);
-  border-bottom: var(--hairline) solid var(--color-card-border);
+  border-bottom: var(--hairline) solid var(--color-card-divider);
   color: var(--color-text-strong);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);

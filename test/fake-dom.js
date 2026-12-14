@@ -90,6 +90,12 @@ export class FakeElement {
 
   getAttribute(name) { return this.attributes[name] ?? null; }
   click() { return this.dispatch('click', { button: 0, detail: 1 }); }
+  toggleAttribute(name, force = !this.hasAttribute(name)) {
+    if (force) this.setAttribute(name, '');
+    else this.removeAttribute(name);
+    return force;
+  }
+
   hasAttribute(name) { return attribute(this, name) !== undefined; }
   get tagName() { return this.tag.toUpperCase(); }
 

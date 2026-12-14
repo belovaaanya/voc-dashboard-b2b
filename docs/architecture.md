@@ -93,7 +93,7 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `io/` | `loader` — единственный модуль, который ходит за данными; `llm-conclusion` — запрос к LLM; `pin-file` — чтение списка пинов из CSV и Excel; `desktop` | `core/`, `state/` |
 | `ui/` | `dom`, `icons`, `popover`, `motion`, `page-height` — удержание высоты страницы при перерисовке ([ui-shell](ui-shell.md)), `download` — скачивание `xlsx` | `core/` |
 | `components/` | виджеты без знания о блоках: `segmented`, `scale-tabs` и `platform-tabs`, `period-picker`, `month-picker` — месяц дайджеста, `filter-popover`, `search-field`, `check-chips` — несколько вариантов с галочками, `slider` — числовой порог, `paging`, `status-panel`, индикаторы (`badge`, `delta`, `tag`, `status-dot`, `legend`), `sparkline`, `share-pie`, `funnel-flow` — воронка этапами-колонками с чипами долей и итогом, `chart-timeline` — таймлайн выбора периода, `compare-lines` — две линии VOC с просветом, `chart-tooltip` — подсказка на графике, `heat-cell` — ячейка тепловой карты, `emotion-icon` — иконка эмоции, `role-avatar` — портрет роли, `stage-observer` — перерисовка графика по размеру сцены, `hover-tooltip`, `rule-hint` — «i» с правилом подсчёта, `copy-button`, `side-toggle`, `trigger-choices`, `notice-bar` — служебная строка над заголовком страницы; `value-delta` — значение и дельта неразрывной парой, `empty-value` — прочерк «нет значения», `h-scroll` — горизонтальная прокрутка с затуханием краёв; чипы выбора `focus-chip`, `driver-chip`, `detail-event-chip` (каталог — [ui-library](ui-library.md)) | `core/`, `state/`, `ui/` |
-| `shell/` | `block` (карточка и служебные состояния), `header`, `header-ambient` — пятна подсветки на стекле шапки, `side-nav`, `page-link` — ссылка на страницу с текущим срезом, `role-switch` — переключатель страниц ролей, `theme`, `data-import`, `feedback`, `app-update` | всё ниже, кроме `blocks/` |
+| `shell/` | `block` (карточка и служебные состояния), `header`, `header-ambient` — пятна подсветки на стекле шапки, `header-compact` — компактная шапка при прокрутке, `side-nav`, `page-link` — ссылка на страницу с текущим срезом, `role-switch` — переключатель страниц ролей, `theme`, `data-import`, `feedback`, `app-update` | всё ниже, кроме `blocks/` |
 | `blocks/` | блоки дашборда; `metric-card` — общая карточка метрик | всё ниже |
 | корень | `main.js`, `boot.js` | всё |
 
@@ -202,8 +202,6 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `blocks/verbatim-cards.js` | `problemQuery` | запрос поиска по проблемам (`J-130`) |
 | `blocks/call-stats.js` | `selectedMonth` | месяц воронки статистики обзвона |
 | `blocks/call-stats.js` | `detailsOpen` | раскрыта ли таблица «Подробнее по месяцам» |
-| `blocks/verbatim-table.js` | `tableQuery` | запрос поиска таблицы детализации |
-| `blocks/verbatim-table.js` | `tableFilters` | фильтры колонок таблицы детализации |
 | `blocks/trigger-drift.js` | `selectedCut` | разрез «Сдвига за квартал»: триггеры, продукты, роли или версии |
 | `blocks/role-tiles.js` | `refocusRole` | роль, плитке которой вернуть фокус после перерисовки |
 | `blocks/voc-segment.js` | `refocusCode` | сегмент, карточке которого вернуть фокус после перерисовки |

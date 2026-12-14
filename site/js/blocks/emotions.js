@@ -67,7 +67,7 @@ function feedPanel(pick, rows, context, state, labelOf) {
   const list = element('div', 'verbatim-feed__list');
   const actions = element('div', 'verbatim-problems__actions');
   const paint = () => {
-    list.replaceChildren(...feed.slice(0, state.feedShown).map((entry) => feedEntry(entry, context.label)));
+    list.replaceChildren(...feed.slice(0, state.feedShown).map((entry) => feedEntry(entry, context.label, { copy: false })));
     actions.replaceChildren(...pagingButtons({
       shown: state.feedShown, total: feed.length, page: FEED_PAGE,
       moreClass: 'verbatim-feed__more', collapseClass: 'verbatim-feed__collapse',

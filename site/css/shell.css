@@ -859,7 +859,7 @@ b {
 
 .group-stack > .group-section {
   padding-top: var(--space-8);
-  border-top: var(--hairline) solid var(--color-card-border);
+  border-top: var(--hairline) solid var(--color-card-divider);
 }
 
 /*
@@ -875,7 +875,7 @@ b {
   grid-template-columns: minmax(0, 1fr) var(--group-rail);
   column-gap: var(--group-gap);
   align-items: stretch;
-  background-image: linear-gradient(var(--color-card-border), var(--color-card-border));
+  background-image: linear-gradient(var(--color-card-divider), var(--color-card-divider));
   background-repeat: no-repeat;
   background-size: var(--hairline) 100%;
   background-position: calc(100% - var(--group-rail) - var(--group-gap) / 2) 0;
@@ -1059,6 +1059,120 @@ b {
 
 .shell-head__bar > :first-child {
   flex-shrink: 0;
+}
+
+/* Отступ прокрутки к фокусу (scroll-padding-top) — для содержимого под шапкой: Tab по её контролам страницу не двигает */
+#header :is(button, input, [tabindex]) {
+  scroll-margin-top: calc(-1 * var(--header-height, 0px));
+}
+
+/* Компактный вид лежит поверх места фильтров, а раскрытая строка сдвинута без потока: высота шапки не меняется */
+.shell-head__row {
+  position: relative;
+}
+
+.shell-head__compact {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  visibility: hidden;
+}
+
+#header[data-compact] .shell-head__compact {
+  visibility: visible;
+  animation: header-swap var(--motion-fast) var(--ease-standard);
+}
+
+#header[data-compact]:not([data-filters-open]) .shell-head__bar {
+  visibility: hidden;
+}
+
+#header[data-filters-open] .shell-head__bar {
+  position: relative;
+  top: calc(var(--header-control-height) + var(--header-pad));
+  animation: popover-in var(--motion-fast) var(--ease-standard);
+}
+
+/* Полоса шапки закрывает содержимое и под раскрытой строкой */
+#header[data-filters-open]::before {
+  inset-block-end: calc(-1 * (var(--header-control-height) + var(--header-pad)));
+}
+
+@keyframes header-swap {
+  from {
+    opacity: 0;
+  }
+}
+
+.shell-head__compact-page {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.shell-head__compact-avatar {
+  --role-avatar-size: var(--space-8);
+}
+
+.shell-head__compact-name {
+  color: var(--color-text-strong);
+  font: var(--type-cause);
+  letter-spacing: var(--tracking-cause);
+}
+
+.shell-head__compact-channel {
+  color: var(--color-text-secondary);
+  font: var(--type-text);
+  letter-spacing: var(--tracking-text);
+}
+
+/* Та же дорожка, что у канала и фильтров: кнопка стоит на их месте */
+.shell-head__compact-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--header-control-height);
+  padding-inline: var(--space-4);
+  border: var(--divider-width) solid var(--filter-edge);
+  border-radius: var(--radius-pill);
+  background: var(--filter-surface);
+  box-shadow: inset 0 1px 0 var(--filter-highlight);
+  color: var(--color-text-strong);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  cursor: pointer;
+}
+
+.shell-head__compact-toggle:hover,
+.shell-head__compact-toggle[aria-expanded='true'] {
+  border-color: var(--color-border-strong);
+  background: var(--control-raised-hover);
+}
+
+/* Число выбранных фильтров — тем же приподнятым чипом, что выбранный фильтр в строке */
+.shell-head__compact-count {
+  min-width: var(--space-5);
+  padding-inline: var(--space-1);
+  border: var(--hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
+  text-align: center;
+}
+
+.shell-head__compact-icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.shell-head__compact-toggle[aria-expanded='true'] .shell-head__compact-icon {
+  transform: rotate(180deg);
 }
 
 /* J-78: переключатель темы — два варианта на общей подложке у правого края строки шапки, выбранный приподнят */
@@ -2105,7 +2219,8 @@ b {
     background: var(--workspace-solid);
   }
 
-  .shell-head__bar > .filters {
+  .shell-head__bar > .filters,
+  .shell-head__compact-toggle {
     background: var(--filter-surface-solid);
   }
 }
@@ -2156,7 +2271,7 @@ b {
   ── Свечение по плану (J-67, J-89) ──────────────────────────
   Карточка `card--plan-glow` с `data-plan-glow` (setPlanGlow в metric-card.js) — сегменты и плитки ролей; у карточки
   канала атрибут есть, модификатора нет — она не светится. Угол задаёт карточка через
-  --card-plan-shape / --card-plan-rim-shape; по умолчанию правый верхний — там, где кольцо статуса сегмента. Угол светится: ниже плана красным, выше
+  --card-plan-shape / --card-plan-rim-shape, плотность — через --card-plan-glow / --card-plan-glow-rim; по умолчанию правый верхний — там, где кольцо статуса сегмента. Угол светится: ниже плана красным, выше
   зелёным; сильное отклонение плотнее. В плане цвета нет — нейтральная текстура. Статус и
   его силу называет кольцо (подсказка и доступное имя). Пока в карточке служебное состояние — загрузка, пусто,
   ошибка, — свечения нет: оно описывает число, а не его отсутствие. Свечение — слои под
@@ -2164,8 +2279,8 @@ b {
 */
 .card--plan-glow[data-plan-glow]:not(:has(.state)) {
   --plan-tone: var(--color-positive);
-  --plan-glow: var(--plan-glow-soft);
-  --plan-glow-rim: var(--plan-glow-rim-soft);
+  --plan-glow: var(--card-plan-glow, var(--plan-glow-soft));
+  --plan-glow-rim: var(--card-plan-glow-rim, var(--plan-glow-rim-soft));
   --plan-shape: var(--card-plan-shape, var(--plan-glow-shape));
   --plan-rim-shape: var(--card-plan-rim-shape, var(--plan-glow-rim-shape));
   position: relative;
@@ -2179,8 +2294,8 @@ b {
 
 .card--plan-glow[data-plan-glow='below-strong']:not(:has(.state)),
 .card--plan-glow[data-plan-glow='above-strong']:not(:has(.state)) {
-  --plan-glow: var(--plan-glow-strong);
-  --plan-glow-rim: var(--plan-glow-rim-strong);
+  --plan-glow: var(--card-plan-glow, var(--plan-glow-strong));
+  --plan-glow-rim: var(--card-plan-glow-rim, var(--plan-glow-rim-strong));
 }
 
 .card--plan-glow[data-plan-glow]:not(:has(.state))::before,

@@ -571,42 +571,55 @@ export function renderRoles(block, context) {
 const NO_PREVIOUS = 'в прошлом месяце оценок нет — сравнить не с чем';
 const sentence = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
-function roleLead(value, hasPrevious, options, reason = NO_PREVIOUS) {
-  if (hasPrevious) return leadNode(value, options);
+function hintedDash(reason) {
   const dash = emptyValue(reason);
-  dash.classList.add('metric__lead');
   dash.title = sentence(reason);
   return dash;
 }
 
-/* Итог месяца роли — подпись, название и значение; нет категории — общий прочерк с причиной */
-function highlightTile(title, item, value, hint) {
-  const tile = element('div', 'role-card__highlight');
-  tile.append(element('span', 'role-card__highlight-title', title));
-  tile.title = sentence(hint);
-  if (!item) {
-    tile.append(emptyValue(hint));
-    return tile;
-  }
-  tile.append(element('span', 'role-card__highlight-name', bindShortWords(item.name)), value);
-  return tile;
+function roleLead(value, hasPrevious, options) {
+  if (hasPrevious) return leadNode(value, options);
+  const dash = hintedDash(NO_PREVIOUS);
+  dash.classList.add('metric__lead');
+  return dash;
 }
 
-const complaintsText = (count) => `${formatCount(count)} ${plural(count, ['жалоба', 'жалобы', 'жалоб'])}`;
+function factorRow(factor, tone, role, context) {
+  const item = element('li', 'role-card__factor');
+  const name = context.label('product', factor.key);
+  const influence = formatImpact(roundImpact(factor.influence));
+  item.append(element('span', 'role-card__factor-name', bindShortWords(name)), element('span', `role-card__factor-value role-card__factor-value--${tone}`, influence));
+  hoverTooltip(item, [name, `Влияние на VOC роли ${influence}`, `VOC продукта ${vocText(factor.voc)}, ${formatRatings(factor.mentions)}`,
+    `Без него VOC роли ${vocText(factor.vocWithout)} вместо ${vocText(role.voc)}`]);
+  return item;
+}
 
-function roleHighlights(role) {
-  const list = element('div', 'role-card__highlights');
-  const noBase = role.previousCount ? 'в прошлом месяце нет размеченного негатива — сравнить не с чем' : NO_PREVIOUS;
-  const tiles = role.categories.map((category, index) => {
-    const value = element('span', 'role-card__highlight-value');
-    const damage = formatImpact(roundImpact(category.damage));
-    value.append(`урон ${damage}`, ' ',
-      roleLead(category.delta, category.delta !== null, { shape: { round: roundImpact, format: formatImpact } }, noBase));
-    const hint = `${category.name}: ${index + 1}-я по частоте, ${complaintsText(category.complaints)} роли за месяц; урон ${damage} — на столько пунктов VOC роли был бы выше без этих жалоб`;
-    return highlightTile(complaintsText(category.complaints), category, value, hint);
-  });
-  list.append(...(tiles.length ? tiles : [highlightTile('Категории негатива', null, null, 'нет негатива с понятной категорией: «Прочее» и технические не считаются')]));
-  return list;
+const FACTOR_LISTS = [
+  { title: 'Драйверы', key: 'drivers', tone: 'positive', iconName: 'triangle-up' },
+  { title: 'Антидрайверы', key: 'antidrivers', tone: 'negative', iconName: 'triangle-down' },
+];
+
+function factorList({ title, key, tone, iconName }, role, context) {
+  const factors = role[key];
+  const column = element('div', 'role-card__factors-column');
+  const heading = element('p', 'role-card__factors-title');
+  heading.append(icon(iconName, `role-card__factors-icon--${tone}`), title);
+  column.append(heading);
+  if (!factors.length) {
+    column.append(hintedDash('нет продуктов с заметным влиянием на VOC роли или по ним мало оценок'));
+    return column;
+  }
+  const list = element('ol', 'role-card__factors-list');
+  list.setAttribute('aria-label', `${title}: продукты по влиянию на VOC роли за месяц`);
+  list.append(...factors.map((factor) => factorRow(factor, tone, role, context)));
+  column.append(list);
+  return column;
+}
+
+function roleFactorsNode(role, context) {
+  const factors = element('div', 'role-card__factors');
+  factors.append(...FACTOR_LISTS.map((spec) => factorList(spec, role, context)));
+  return factors;
 }
 
 /* Роль с особым правилом (Фин.эксперт, Альфа-Босс АБМ) — дата договорённости видна строкой: сейчас считаем так */
@@ -726,8 +739,8 @@ function decimalDot(pair) {
 
 /*
   Плитка роли: слева шапка карточки — портрет, название роли и правило подсчёта (шапка одна на все карточки — C-02), внизу
-  VOC цветом плана с дельтой и оценки; через разделитель справа с самого верха — линия VOC с коридором плана и три
-  итога месяца
+  VOC цветом плана с дельтой и оценки; через разделитель справа с самого верха — линия VOC с коридором плана и
+  драйверы и антидрайверы месяца
 */
 export const digestRole = (index) => (block, context) => {
   const data = rolesOf(context);
@@ -773,7 +786,7 @@ export const digestRole = (index) => (block, context) => {
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');
   /* Подписи «По неделям · план» над линией нет: шаг и план — в шапке страницы, план ещё и в подсказке линии */
-  side.append(roleTrend(role, data), roleHighlights(role));
+  side.append(roleTrend(role, data), roleFactorsNode(role, context));
   content.append(lead, side);
   block.setContent(content);
 };

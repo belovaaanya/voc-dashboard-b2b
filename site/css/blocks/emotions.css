@@ -23,7 +23,7 @@
 .emotions-table th,
 .emotions-table td {
   padding: var(--space-3);
-  border-block-end: var(--hairline) solid var(--color-card-border);
+  border-block-end: var(--hairline) solid var(--color-card-divider);
   color: var(--color-text-strong);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);

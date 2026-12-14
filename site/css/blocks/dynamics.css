@@ -146,6 +146,11 @@
   stop-opacity: var(--chart-fill-opacity);
 }
 
+.chart-gradient__mid {
+  stop-color: var(--chart-fill);
+  stop-opacity: var(--plan-fill-below-mid-opacity);
+}
+
 .chart-gradient__clear {
   stop-color: var(--chart-fill);
   stop-opacity: 0;

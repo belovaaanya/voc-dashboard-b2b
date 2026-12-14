@@ -100,7 +100,7 @@ function problemNames(rows) {
   for (const row of rows) {
     for (const annotation of annotationsOf(row)) {
       const id = problemIdOf(annotation);
-      const name = textOf(annotation.problem_final) ?? textOf(annotation.problem);
+      const name = problemNameOf(annotation);
       if (!id || !name) continue;
       if (!names.has(id)) names.set(id, name);
       if (!byName.has(name) && !isPositive(annotation)) byName.set(name, pairKey(idGroup(annotation), idKey(annotation)));
@@ -133,7 +133,9 @@ export const PROBLEM_CUTS = {
 };
 
 /* J-27: скрываем служебные категории только в соответствующем разрезе топа. */
-const emptyTopLabels = { problem: 'проблема не определена', domainProblem: 'проблема не определена', domainType: 'проблема не определена', category: 'нет категории', categoryPair: 'нет категории' };
+const UNIDENTIFIED_PROBLEMS = new Set(['проблема не определена', 'невозможно выделить проблему']);
+const NO_CATEGORY = new Set(['нет категории']);
+const emptyTopLabels = { problem: UNIDENTIFIED_PROBLEMS, domainProblem: UNIDENTIFIED_PROBLEMS, domainType: UNIDENTIFIED_PROBLEMS, category: NO_CATEGORY, categoryPair: NO_CATEGORY };
 const normalizedTopLabel = value => normalizeLabel(value, { dashes: 'hyphen' });
 const hiddenTopLabels = new Set(['dlp-блок']);
 
@@ -147,7 +149,6 @@ const hiddenTopLabels = new Set(['dlp-блок']);
 const NO_REASON = /(выявить|выяснить) причину снижения не удалось/u;
 /** Экспертиза без установленной причины — недозвон или отказ от ОС; одной фразой их не различить (J-134). */
 export const isNoReasonExpertise = (text) => NO_REASON.test(normalizedTopLabel(text));
-const UNIDENTIFIED_PROBLEMS = new Set(['проблема не определена', 'невозможно выделить проблему']);
 const UNIDENTIFIED_DOMAIN = 'без категории';
 
 /* Строки оценок неизменяемы, а база считается на каждой отрисовке: признаки — один раз на строку, тексты и справочник */
@@ -172,9 +173,12 @@ function hasIdentifiedProblem(row, reference = null) {
   return value;
 }
 
+/* Название проблемы, как у строки топа: итоговое из справочника, без него — формулировка разметки */
+const problemNameOf = (annotation) => textOf(annotation.problem_final) ?? textOf(annotation.problem);
+
 /* Метка с выявленной проблемой: есть проблема, она и ФО — не «не определена» и не скрыты (DLP-блок, J-32) */
 function identifiedAnnotation(annotation, label) {
-  const problem = textOf(annotation.problem);
+  const problem = problemNameOf(annotation);
   const unknown = (field, value, rejected) => [value, label(field, value)].some((text) => rejected(normalizedTopLabel(text)) || hiddenTopLabels.has(normalizedTopLabel(text)));
   if (!problem || unknown('problem', problem, (text) => UNIDENTIFIED_PROBLEMS.has(text))) return false;
   const domain = textOf(annotation.domain);
@@ -337,7 +341,7 @@ function feedOf(rows, items, reference, problemId = null) {
       products: operationValues(row, reference, 'product'), triggers: row.operations ?? [],
       /* J-114: ОС и версия приложения — сразу у цитаты; версия есть только у АБМ, у других каналов поле пустое */
       os: row.device_os ? osName(row.device_os) : null, version: textOf(item?.app_version),
-      /* Пины — персональные данные: у цитаты видны, но не в подсказке и не в копировании */
+      /* Пины — персональные данные: у цитаты видны и копируются кнопкой отзыва, но не в подсказке и не в URL */
       time: textOf(item?.appeal_time), uPin: textOf(item?.legalclientid), xPin: textOf(item?.legclientauthorizedpersonid) };
     })
     .filter(({ comment }) => comment)
@@ -567,9 +571,9 @@ function shownCutValues(cut, reference, markup = null) {
   if (!cutValues) throw new Error(`Неизвестный разрез топа проблем: ${cut}`);
   const label = createLabels(reference);
   const omitted = emptyTopLabels[cut];
-  const allowed = (text, emptyLabel) => {
+  const allowed = (text, emptyLabels) => {
     const normalized = normalizedTopLabel(text);
-    return !hiddenTopLabels.has(normalized) && (!emptyLabel || normalized !== emptyLabel);
+    return !hiddenTopLabels.has(normalized) && !emptyLabels?.has(normalized);
   };
   /* J-119, J-121: у пары значение проверяется как в своём разрезе, группа — как в своём (скрытая метка прячет пару, J-32) */
   const pair = PAIR_CUTS[cut];
@@ -742,6 +746,7 @@ function detailRow(row, items, reference) {
     vocCcode: row.voc_ccode,
     channel: row.channel,
     date: row.appeal_date,
+    ...(textOf(item.appeal_time) ? { time: textOf(item.appeal_time) } : {}),
     segment: row.segment || null,
     triggers: row.operations ?? [],
     cps: operationValues(row, reference, 'kp'),

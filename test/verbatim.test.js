@@ -325,9 +325,9 @@ test('J-133 доля топа — от кейсов с обратной связ
   const cards = buildProblemCards([], current, period, text, 'frequent', { limit: 10 });
   /* База — hit и expert: noanswer и refused — недозвон или отказ, silent — без текста, vague и praise — проблема не выявлена */
   assert.deepEqual(cards.map(({ key, count, currentShare }) => [key, count, currentShare]), [
-    ['Платёж завис', 3, 50], ['Всё нравится', 1, 0], ['Невозможно выделить проблему', 1, 0],
-  ], 'жалоб — все оценки с меткой, доля — только кейсы базы; «Не приходит код» без комментария клиента — без карточки, но в базе');
-  assert.equal(buildProblemCards([], [current[5]], period, text)[0].currentShare, null, 'база пуста — доли нет, а не 100 %');
+    ['Платёж завис', 3, 50], ['Всё нравится', 1, 0],
+  ], '«Невозможно выделить проблему» — не строка топа; жалоб — все оценки с меткой, доля — только кейсы базы; «Не приходит код» без комментария клиента — без карточки, но в базе');
+  assert.equal(buildProblemCards([], [current[6]], period, text)[0].currentShare, null, 'база пуста — доли нет, а не 100 %');
 });
 
 test('J-140 «Когда чаще» SHOULD find a date spike and a part of the month, not only weekdays', () => {

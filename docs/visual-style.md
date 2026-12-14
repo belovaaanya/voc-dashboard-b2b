@@ -52,7 +52,7 @@
 | --- | --- | --- |
 | фон страницы | `--color-bg`, `--page-ambient` | `body`; пятна подсветки дают глубину под стеклом |
 | поверхность | `--color-surface`, `--color-surface-sunken` | основа карточек и полей |
-| рамки | `--color-card-border`, `--color-border`, `--color-border-strong`, `--color-control-border` | контур карточки, разделители, контролы |
+| рамки | `--color-card-border` (контур карточки), `--color-card-divider` (линии внутри карточки, в светлой — тон края контролов), `--color-border`, `--color-border-strong`, `--color-control-border` | контур карточки, разделители, контролы |
 | текст | `--color-text-strong`, `--color-text-secondary`, `--color-text-tertiary` | три уровня: значения и активное; обычный текст; второстепенное (`R-36`, `R-37`) |
 | хорошо / плохо / нейтрально | `--color-positive`, `--color-negative`, `--color-neutral` | дельты, бейджи, точки, ячейки heatmap |
 | типы событий | `--color-orange`, `--color-yellow`, `--color-purple` | только теги календаря (`R-43`, `R-51`); оранжевый — ещё сдвиг плана на «Фичах АБМ», там же зелёный `--color-positive` — раскатка на всех (`D-64`) |

@@ -38,6 +38,7 @@ import { lastRatingDates, localToday } from './core/freshness.js';
 import { BETA, blockShown, blockStatus, pageStatus } from './core/features.js';
 import { isDeveloperMode, setDeveloperAllowed } from './state/developer-mode.js';
 import { alignHeaderAmbient } from './shell/header-ambient.js';
+import { compactHeader } from './shell/header-compact.js';
 import { sideToggle } from './components/side-toggle.js';
 import { titleTooltips } from './components/hover-tooltip.js';
 import { statusPanel } from './components/status-panel.js';
@@ -422,6 +423,7 @@ function renderPageHeader(env, context) {
     homeView: viewOf(state.page) === DEFAULT_PAGE,
     pageTitle: { text: pageTitleOf(state.page), statusNode: pageStatusTag(state.page),
       marker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__avatar') : null,
+      compactMarker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__compact-avatar') : null,
       aside: ROLE_PAGES[state.page] ? roleSwitch(state.page, (page) => openPage(state, setState, page)) : null,
       notice: externalRoleNotice(state, channels, onChannelChange) },
     /* Дайджест считается по всему каналу за календарный месяц: в шапке канал и «Месяц», без фильтров и периода */
@@ -795,7 +797,7 @@ function startDashboard(env) {
 function main() {
   const hosts = pageHosts();
   keepScrollClearOfHeader(hosts.header);
-  alignHeaderAmbient(hosts.header);
+  alignHeaderAmbient(hosts.header, globalThis, { onStuck: compactHeader(hosts.header) });
   const cards = mountCards(hosts);
   titleTooltips();
 
