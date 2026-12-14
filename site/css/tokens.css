@@ -110,6 +110,8 @@
   --color-orange: #FF8A3D;
   --color-yellow: #F2C94C;
   --color-purple: #B18CFF;
+  /* Линия Android в дайджесте (выбор пользователя), один в обеих темах */
+  --color-indigo: #6974FF;
   /* Воронки «Конверсия опроса в оценку» и обзвона (funnel-flow.css): серый по этапам от светлого к тёмному, внешние слои — белый с прозрачностью */
   --funnel-fill-start: #C9C9CE;
   --funnel-fill-end: #3E3E44;

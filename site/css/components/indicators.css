@@ -61,6 +61,10 @@
   --tone: var(--color-purple);
 }
 
+.tone--indigo {
+  --tone: var(--color-indigo);
+}
+
 /* Палитра J-20 общая для трёх вкладок, область действия — календарь. */
 .insights .tone--positive { --tone: var(--color-positive); }
 .insights .tone--mint { --tone: var(--calendar-mint); }

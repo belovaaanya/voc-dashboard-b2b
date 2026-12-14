@@ -341,7 +341,6 @@ VOC», как в макете; календарь и ключевые срезы
 | `digest-dko` | `digest-dko` | [blocks-digest](blocks-digest.md) |
 | `digest-triggers` | `digest-side` | [blocks-digest](blocks-digest.md) |
 | `digest-stability` | `digest-side` | [blocks-digest](blocks-digest.md) |
-| `digest-os` | `digest-dko` | [blocks-digest](blocks-digest.md) |
 | `roles` | `roles` | [blocks-digest](blocks-digest.md) |
 | `role-N` | `roles` | [blocks-digest](blocks-digest.md) |
 | `roles-other` | `roles` | [blocks-digest](blocks-digest.md) |
@@ -507,7 +506,9 @@ const { rows, previous, period, previousPeriod } = context.select({
 Шапка одна на все карточки (`C-02`): заголовок слева, справа слоты в одном
 порядке — как в шапке макета (Figma `3204:2866`). Блок передаёт содержимое, а не
 разметку; переопределять шапку и поверхность карточки в стилях блока нельзя —
-это проверяет `test/card-head.test.js`. Заголовок ставит `setTitle(text, full?, { hidden, link }?)` (`link` — ссылка, в которую встаёт текст: плитка роли ведёт на страницу роли):
+это проверяет `test/card-head.test.js`. Страница целиком без подложек — режим каркаса `page-view--plain`
+в разметке страницы: карточки становятся разделами одной панели с волосяной линией между соседними (VOC-дайджест).
+Заголовок ставит `setTitle(text, full?, { hidden, link }?)` (`link` — ссылка, в которую встаёт текст: плитка роли ведёт на страницу роли):
 `full` — полные подписи кодов заголовка, без остального текста (`D-53`); `hidden` —
 заголовок остаётся для screen reader, но не виден (`.visually-hidden`), когда блок уже назван
 заголовком группы над ним (`J-201`, «Динамика VOC» не в развёрнутом виде).

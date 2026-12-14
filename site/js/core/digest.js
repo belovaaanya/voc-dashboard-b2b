@@ -31,9 +31,11 @@ const TABLE_MONTHS = 3;
 const NOTE_SHIFT = 0.01;
 /* Триггеров в каждую сторону — пять, как в «Драйверах и антидрайверах канала» ежемесячного дайджеста */
 const TRIGGER_FACTORS = 5;
-/* J-153: в группе ДКО — до трёх самых частых категорий; группа «Прочее» не показывается */
+/* J-153: в группе ДКО — до трёх самых частых категорий; «Прочее» не показывается ни группой, ни категорией */
 const GROUP_CATEGORIES = 3;
 const HIDDEN_GROUPS = new Set(['прочее']);
+/* Групп таблицей — четыре, как на ежемесячном слайде; остальные — одной строкой под ней */
+export const SHOWN_GROUPS = 4;
 
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
 const PRODUCT = DIMENSIONS.find(({ key }) => key === 'product');
@@ -230,6 +232,7 @@ function digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, 
       ...mine,
       delta: mine.voc === null || was.voc === null ? null : mine.voc - was.voc,
       countDelta: mine.count - was.count,
+      ratings: pick(current),
       trend: trendMonths.map((key) => ({ month: key, ...vocPair(pick(byMonth.get(key)), reference) })),
       weekly,
       /* У мобильного канала сегмент с оценками меньше порога «Мало оценок» показывает оценки 5…1, а не линию недель */
@@ -242,7 +245,7 @@ function digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, 
 
 /*
   J-153: все группы негатива месяца, кроме «Прочего», по доле негатива; в группе — до трёх самых частых категорий
-  (по числу жалоб), у каждой — доля и урон по трём месяцам: урон = доля × (5 − VOC месяца)
+  без «Прочего» (по числу жалоб; доля группы «Прочее» включает), у каждой — доля и урон по трём месяцам: урон = доля × (5 − VOC месяца)
 */
 function digestGroups(nowShares, sharesBy, tableMonths) {
   return [...nowShares.groups].filter(([name]) => !HIDDEN_GROUPS.has(normalizeLabel(name)))
@@ -250,7 +253,7 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
       name,
       share,
       damage: -damageOf(share, nowShares),
-      categories: [...nowShares.categories].filter(([, item]) => item.group === name)
+      categories: [...nowShares.categories].filter(([, item]) => item.group === name && !HIDDEN_GROUPS.has(normalizeLabel(item.name)))
         .sort((left, right) => right[1].count - left[1].count || right[1].share - left[1].share).slice(0, GROUP_CATEGORIES)
         .map(([category, { name: title }]) => {
           const values = tableMonths.map((key) => {
@@ -297,6 +300,22 @@ export function buildPlatforms({ rows, month, reference }) {
     return ios === null || android === null ? null : ios - android;
   };
   return { months: trendMonths, platforms, gap: gapAt(-1), previousGap: gapAt(-2) };
+}
+
+/* Подписи линии канала и соседняя линия ближе этой доли шкалы наезжают друг на друга */
+const LABEL_ROOM = 0.2;
+
+/** Где подписать точку канала, когда рядом линии iOS и Android: над линией, а если сверху тесно и снизу свободнее — под ней. */
+export function channelLabelSide({ channel, platforms, domain }) {
+  const gaps = platforms.filter((value) => value !== null && channel !== null).map((value) => (value - channel) / (domain.max - domain.min));
+  const room = (side) => Math.min(Infinity, ...gaps.map((gap) => gap * side).filter((gap) => gap >= 0));
+  return room(1) < LABEL_ROOM && room(-1) > room(1) ? 'below' : 'above';
+}
+
+/** Подписанные точки линии недель: наименьшая, наибольшая и последняя — остальные читаются в подсказке. */
+export function labelledPoints(values) {
+  const known = values.filter((value) => value !== null);
+  return new Set([values.indexOf(Math.min(...known)), values.indexOf(Math.max(...known)), values.length - 1]);
 }
 
 /* Сегмент мобильного канала, у которого оценок за месяц меньше порога «Мало оценок» (`D-25`): вместо линии недель — оценки 5…1 */

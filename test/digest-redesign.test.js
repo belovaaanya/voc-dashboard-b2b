@@ -39,7 +39,7 @@ test('ДКО: урон и доля — по шкале тепловой карт
   assert.match(DIGEST_CSS, /\.digest-hbars__row--up \{\s*--bar-base: var\(--contribution-up-base\);\s*--bar-tip: var\(--contribution-up-tip\);/, 'вклад вверх — зелёной полосой (правка 17.11)');
   assert.match(DIGEST_CSS, /\.digest-hbars__row--down \{\s*--bar-base: var\(--contribution-down-base\);\s*--bar-tip: var\(--contribution-down-tip\);/, 'вклад вниз — красной');
   assert.doesNotMatch(DIGEST_CSS, /color: var\(--color-(positive|negative)\);/, 'текст дайджеста — ink тона, не заливочный цвет');
-  assert.match(DIGEST_JS, /legendItem\(`План [^`]+`, 'plan', 'band'\)/, 'ключ «План» — градиентом коридора');
+  assert.match(DIGEST_JS, /legendItem\('План', 'plan', 'band'\)/, 'ключ «План» — градиентом коридора');
 });
 
 test('дельта VOC у крупных чисел — сильная, как у карточек шапки', () => {
@@ -60,16 +60,24 @@ test('линии дайджеста без свечения и пунктиро�
   assert.doesNotMatch(DIGEST_CSS, /\bdashed\b/, 'в карточках дайджеста нет пунктиров');
 });
 
-test('шапка дайджеста: месяц не повторяется в заголовке, число отделено шире, чем заголовок от контролов (правка 17.11)', () => {
+test('шапка дайджеста: месяц не повторяется в заголовке, контролы — под названием, над VOC (правка 14.12)', () => {
   assert.match(DIGEST_JS, /block\.setTitle\('VOC-дайджест'\);/, 'месяц выбран в контроле над заголовком');
   assert.doesNotMatch(DIGEST_JS, /`VOC-дайджест · \$\{monthTitle/, 'нет повтора месяца');
-  assert.match(DIGEST_CSS, /\.digest-summary__wrap \{[^}]*margin-top: var\(--space-8\);/, 'заголовок → число шире --gap-page-head');
+  assert.match(DIGEST_CSS, /> #header \{\s*grid-area: 2 \/ 1;\s*align-self: start;\s*justify-self: start;/, 'шапка — в левом верхнем углу итога');
+  assert.match(DIGEST_CSS, /\.digest-summary > \.digest-summary__voc \{\s*padding-block-start:/, 'VOC оставляет ей место');
 });
 
 test('итог дайджеста на сетке колонок страницы: линия полугода — по краям карточки ДКО (правка 17.11)', () => {
   const columns = (rule) => DIGEST_CSS.match(new RegExp(`${rule} \\{[^}]*grid-template-columns: ([^;]+);`))[1];
   assert.equal(columns('\\.digest'), columns('\\.digest-summary'), 'те же доли колонок, что у сегментов, ДКО и триггеров');
-  assert.match(DIGEST_CSS, /\.digest-summary \{[^}]*gap: var\(--gap-section\);[^}]*margin-inline: calc\(-1 \* var\(--summary-inset\)\);/, 'зазор страницы и выход на поле карточки итога');
-  assert.match(DIGEST_CSS, /--summary-inset: calc\(var\(--card-padding\) \+ var\(--card-border-width\)\);/);
+  assert.match(DIGEST_CSS, /\.digest \{[^}]*gap: var\(--space-4\) var\(--digest-gap\);/);
+  assert.match(DIGEST_CSS, /\.digest-summary \{[^}]*gap: var\(--digest-gap\);/, 'зазор колонок — как у страницы');
   assert.doesNotMatch(DIGEST_CSS, /\.digest-summary > \.digest-trend \{\s*padding-inline/, 'у линии нет своих полей: края — края колонки');
+});
+
+test('дайджест — разделы одной панели без подложек, страница — по высоте окна (правка 14.12)', () => {
+  assert.match(read('site/index.html'), /class="page-view page-view--plain digest"/);
+  assert.match(read('site/css/shell.css'), /\.page-view--plain \.card \{[^}]*background: none;[^}]*box-shadow: none;/);
+  assert.match(DIGEST_CSS, /min-height: calc\(100dvh - /, 'окно ниже содержимого прокручивается, ничего не обрезается');
+  assert.match(DIGEST_CSS, /\.digest-spread__star \{\s*flex: none;/, 'звёзды всех оценок — одного размера');
 });
