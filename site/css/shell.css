@@ -1061,8 +1061,9 @@ b {
   flex-shrink: 0;
 }
 
-/* Отступ прокрутки к фокусу (scroll-padding-top) — для содержимого под шапкой: Tab по её контролам страницу не двигает */
-#header :is(button, input, [tabindex]) {
+/* Отступ прокрутки к фокусу (scroll-padding-top) — для содержимого под шапкой: Tab по её контролам страницу не двигает.
+   Списки в окнах фильтров прокручиваются сами, им отступ не нужен */
+#header :is(button, input, [tabindex]):not(.control-popover *) {
   scroll-margin-top: calc(-1 * var(--header-height, 0px));
 }
 

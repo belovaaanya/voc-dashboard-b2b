@@ -19,7 +19,8 @@ function page(overrides = {}) {
   const outside = new FakeElement('button');
   document.body.append(host, outside);
   let changed = () => {};
-  const win = { document, MutationObserver: class { constructor(callback) { changed = callback; } observe() {} } };
+  const timers = [];
+  const win = { document, setTimeout: (callback) => timers.push(callback), MutationObserver: class { constructor(callback) { changed = callback; } observe() {} } };
   const setStuck = compactHeader(host, win);
   const context = {
     channels: ['АБМ', 'НИБ'], dimensions: channelDimensions(rows, 'АБМ', reference), state: { channel: 'АБМ', filters: {} },
@@ -41,6 +42,18 @@ function page(overrides = {}) {
     pointerOutside: () => { document.dispatch('pointerdown', { target: outside }); changed(); },
     escape: () => { document.dispatch('keydown', { key: 'Escape', defaultPrevented: false }); changed(); },
     settle: () => changed(),
+    /* Настоящий порядок: наблюдатель просыпается между pointerdown и click, таймер — после click */
+    pressInside: (control) => {
+      host.dispatch('pointerdown', { target: control });
+      document.dispatch('pointerdown', { target: control });
+      changed();
+      const visible = !host.hasAttribute('data-compact') || host.hasAttribute('data-filters-open');
+      document.dispatch('pointerup', { target: control });
+      if (visible) control.click();
+      changed();
+      for (const callback of timers.splice(0)) callback();
+      return visible;
+    },
     view: () => (!host.hasAttribute('data-compact') ? 'full' : host.hasAttribute('data-filters-open') ? 'open' : 'compact'),
   };
 }
@@ -91,6 +104,42 @@ test('открытое окно фильтра держит вид шапки, �
   assert.equal(header.filter('segment').getAttribute('aria-expanded'), 'true');
   header.pointerOutside();
   assert.equal(header.view(), 'compact', 'окно закрыто — вид догоняет прокрутку');
+});
+
+test('нажатие на соседний контрол при открытом окне доходит до него, строка прячется после', () => {
+  const header = page();
+  header.openFilter('segment');
+  header.setStuck(true);
+  assert.equal(header.pressInside(header.filter('trigger')), true, 'строка видна до конца нажатия');
+  assert.equal(header.filter('trigger').getAttribute('aria-expanded'), 'true');
+  assert.equal(header.view(), 'full', 'новое окно тоже держит строку');
+  header.pressInside(header.host.querySelector('[data-action="cashback"]'));
+  assert.equal(header.view(), 'compact');
+});
+
+test('у верха страницы вид полный и с открытым окном', () => {
+  const header = page();
+  header.setStuck(true);
+  header.press();
+  header.openFilter('segment');
+  header.setStuck(false);
+  assert.equal(header.view(), 'full');
+  assert.equal(header.filter('segment').getAttribute('aria-expanded'), 'true');
+});
+
+test('снятый под шапкой срез отдаёт фокус кнопке «Фильтры», пока строка свёрнута', () => {
+  const focusAfterClear = (prepare) => {
+    const metaHost = new FakeElement('div');
+    const header = page({ metaHost, homeView: true, state: { channel: 'АБМ', filters: { segment: ['S'] } } });
+    prepare(header);
+    document.activeElement = null;
+    const chip = metaHost.querySelector('.focus-chip');
+    (chip.listeners.click ? chip : chip.querySelector('.focus-chip__clear')).click();
+    return document.activeElement === header.toggle();
+  };
+  assert.equal(focusAfterClear((header) => header.setStuck(true)), true);
+  assert.equal(focusAfterClear(() => {}), false, 'в полном виде кнопка скрыта');
+  assert.equal(focusAfterClear((header) => { header.setStuck(true); header.press(); }), false, 'в раскрытой строке фокус — на фильтре');
 });
 
 test('Escape сначала закрывает окно фильтра, затем строку; клик вне закрывает оба', () => {
@@ -178,7 +227,7 @@ function compactLayout(css) {
 }
 
 test('фокус на контроле шапки не сбрасывает прокрутку: отступ под шапку на неё саму не действует', () => {
-  const controls = (css) => assert.match(body(css, '#header :is(button, input, [tabindex])'), /scroll-margin-top: calc\(-1 \* var\(--header-height, 0px\)\);/);
+  const controls = (css) => assert.match(body(css, '#header :is(button, input, [tabindex]):not(.control-popover *)'), /scroll-margin-top: calc\(-1 \* var\(--header-height, 0px\)\);/);
   controls(SHELL);
   assert.throws(() => controls(SHELL.replace('scroll-margin-top: calc(-1 * var(--header-height, 0px));', '')));
 });
