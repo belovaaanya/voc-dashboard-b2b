@@ -1,4 +1,4 @@
-/** «Раскатки» без пинов в данных: список загружается, пины добавляет приложение — docs/blocks-rollout.md. */
+/** «Сравнение выборок» без пинов в данных: список загружается, пины добавляет приложение — docs/blocks-rollout.md. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDocument } from './fake-dom.js';
@@ -25,7 +25,7 @@ test('данные собраны без пинов: приложение дос
   let state = { page: 'rollout', filters: {}, local: {}, from: '2026-05-01' };
   let pins = { status: 'error', data: null, error: 'HTTP 404' };
   const requests = [];
-  const block = createBlock({ id: 'rollout', title: 'Раскатки' });
+  const block = createBlock({ id: 'rollout', title: 'Сравнение выборок' });
   const render = () => renderRollout(block, { state, slice: [], pins, requestPins: (options) => requests.push(options), setState: (next) => { state = next; } });
   render();
   assert.ok(block.element.querySelector('[data-action="rollout-file"]'), 'ошибка пинов данных не прячет загрузку списка');

@@ -81,3 +81,18 @@ test('FP-5 optionId задаёт id чекбоксов отдельно от о�
   const { checkbox } = setup({ optionId: 'filter-segment' });
   assert.equal(checkbox('КИБ').attributes.id, 'filter-segment-2');
 });
+
+test('FP: недоступное значение видно с причиной, но не выбирается', () => {
+  const { panel, calls, checkbox } = setup({ unavailable: new Map([['КИБ', 'данные — в Кубе']]) });
+  const off = checkbox('КИБ');
+  assert.equal(off.getAttribute('aria-disabled'), 'true');
+  assert.equal(off.getAttribute('aria-label'), 'полн. КИБ');
+  assert.equal(panel.querySelector('.control-popover__reason').textContent, 'данные — в Кубе');
+  let prevented = false;
+  off.dispatch('click', { preventDefault: () => { prevented = true; } });
+  assert.ok(prevented, 'клик и пробел не ставят галочку');
+  off.dispatch('change');
+  checkbox('ММБ').dispatch('change');
+  panel.querySelector('.control-popover__apply').dispatch('click');
+  assert.deepEqual(calls, [['apply', ['СБ', 'ММБ']]], 'positive control: доступное выбирается');
+});

@@ -200,12 +200,14 @@ test('R-34 перерисовка шапки после крестика воз�
 test('договорённость 19.11: у чипа «Роли» с Фин.экспертом и с Альфа-Боссом АБМ — «i» с правилом, у обычной роли нет', async () => {
   const { renderHeader } = await import('../site/js/shell/header.js');
   const { FakeElement } = await import('./fake-dom.js');
-  const hintOf = (channel, role) => {
+  const roleDimension = { key: 'role', title: 'Роли', allCaption: 'Все роли', options: ['Альфа-Босс', 'Бухгалтер', 'Фин.эксперт'] };
+  const { withRoleRules } = await import('../site/js/core/role-focus.js');
+  const hintOf = (channel, role, byRule = false) => {
     const host = new FakeElement('div');
     host.replaceChildren = function (...nodes) { this.nodes = nodes; };
     renderHeader(host, {
       channels: [channel], state: { channel, filters: { role: [role] } },
-      dimensions: [{ key: 'role', title: 'Роли', allCaption: 'Все роли', options: ['Альфа-Босс', 'Бухгалтер', 'Фин.эксперт'] }],
+      dimensions: byRule ? withRoleRules([roleDimension], channel) : [roleDimension],
       period: { from: '2026-05-01', to: '2026-05-31' }, label, manifest: { period: { from: '2026-04-01', to: '2026-05-31' }, generated_at: '2026-06-01T00:00:00Z' },
       source: 'data', rowsInSlice: 10, onChannelChange() {}, onPeriodChange() {}, onFilterChange() {},
     });
@@ -215,4 +217,9 @@ test('договорённость 19.11: у чипа «Роли» с Фин.э�
   assert.match(hintOf('АБМ', 'Альфа-Босс'), /Считается в Кубе: МП Альфа-Босс/);
   assert.equal(hintOf('НИБ', 'Альфа-Босс'), null, 'Альфа-Босс НИБ — по своей роли, без подсказки');
   assert.equal(hintOf('НИБ', 'Бухгалтер'), null, 'positive control: обычная роль без подсказки');
+  const ruled = hintOf('НИБ', 'Фин.эксперт', true);
+  assert.match(ruled, /Фин\.эксперт: Сегменты СБ и КИБ/);
+  assert.doesNotMatch(ruled, /в выгрузке/, '«Сравнение выборок»: фильтр сам считает по правилу');
+  assert.match(hintOf('НИБ', 'Без роли', true), /есть и у Фин\.эксперта/);
+  assert.equal(hintOf('НИБ', 'Бухгалтер', true), null);
 });

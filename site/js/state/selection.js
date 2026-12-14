@@ -15,13 +15,14 @@ function matchesFilters(row, state, dimensions, reference) {
 
 /* Тот же срез — тот же массив: кэши блоков по срезу переживают перерисовку */
 const slices = recentCache(4 * 8);
-const canonical = (dimension) => DIMENSIONS.find(({ key }) => key === dimension.key)?.values === dimension.values;
+/* `cacheKey` — измерение со своим правилом значений: его срез не смешивается с обычным */
+const canonical = (dimension) => Boolean(dimension.cacheKey) || DIMENSIONS.find(({ key }) => key === dimension.key)?.values === dimension.values;
+const filterKey = (dimensions, state) => dimensions.map(({ key, cacheKey }) => [cacheKey ?? key, state.filters?.[key] ?? []]);
 
 function sliceRows(rows, state, period, dimensions, reference) {
   const compute = () => filterRows(rows, state, period, dimensions, reference);
   if (!dimensions.every(canonical)) return compute();
-  const filters = dimensions.map(({ key }) => [key, state.filters?.[key] ?? []]);
-  const key = JSON.stringify([state.channel ?? null, period.from, period.to, filters]);
+  const key = JSON.stringify([state.channel ?? null, period.from, period.to, filterKey(dimensions, state)]);
   return slices(rows, key, () => ({ reference, rows: compute() }), (cached) => cached.reference === reference).rows;
 }
 
@@ -33,7 +34,7 @@ function baseRows(rows, state, dimensions, reference) {
     const picked = rows.filter((row) => (!state.channel || row.channel === state.channel) && matchesFilters(row, state, dimensions, reference));
     return { reference, rows: picked, sorted: picked.every((row, index) => !index || picked[index - 1].appeal_date <= row.appeal_date) };
   };
-  const key = JSON.stringify([state.channel ?? null, dimensions.map(({ key: name }) => [name, state.filters?.[name] ?? []])]);
+  const key = JSON.stringify([state.channel ?? null, filterKey(dimensions, state)]);
   return bases(rows, key, compute, (cached) => cached.reference === reference);
 }
 

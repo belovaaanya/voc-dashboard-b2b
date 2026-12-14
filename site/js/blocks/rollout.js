@@ -1,5 +1,5 @@
 /*
-  Страница «Раскатки» (docs/blocks-rollout.md): список пинов с названием и датой начала, сравнение клиентов раскатки и остальных,
+  Страница «Сравнение выборок» (docs/blocks-rollout.md): список пинов с названием и датой начала, сравнение клиентов раскатки и остальных,
   продукты, триггеры и проблемы обеих групп. Продукт раскатки может быть любым. Период и фильтры — шапки дашборда. Расчёт — core/rollout.js, списки — state/rollouts.js
 */
 
@@ -279,7 +279,7 @@ export function renderRollout(block, context) {
   if (!list.length && !draft) openForm();
   const tabs = !draft && list.length > 1;
   /* Название раскатки — в теле: заголовок карточки уходит в отзыв приложения, а в названии может быть клиент */
-  block.setTitle('Раскатки');
+  block.setTitle('Сравнение выборок');
   block.setHead({ controls: draft ? [] : headControls(block, context, current) });
   /* Список загружается и без пинов в данных: форма от них не зависит */
   if (pins.status === 'error' && !draft) {

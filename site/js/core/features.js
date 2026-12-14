@@ -20,10 +20,10 @@ export const PAGE_STATUS = {
   'role-finexpert': PROD,
   'role-boss': PROD,
   features: BETA,
+  rollout: BETA,
   voc: DEV,
   analyst: DEV,
   roles2: OFF,
-  rollout: DEV,
   digest: DEV,
   incidents: DEV,
 };
