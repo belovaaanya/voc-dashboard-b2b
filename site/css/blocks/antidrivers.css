@@ -408,6 +408,11 @@
   letter-spacing: var(--tracking-axis);
 }
 
+.heatmap__mentions > .summary-tooltip,
+.heatmap__damage > .summary-tooltip {
+  text-align: start;
+}
+
 .heatmap__mentions {
   min-inline-size: 5ch;
   margin-inline-start: auto;

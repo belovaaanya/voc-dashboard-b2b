@@ -699,7 +699,8 @@ function rowTotalMarks(button, { key, period: { damage, mentions } }) {
   const value = formatImpact(shown);
   /* Урон версии — от VOC её платформы (J-112) */
   const vocName = ['VOC', isVersionCut() ? splitVersionKey(key).os : null].filter(Boolean).join(' ');
-  const change = shown === 0 ? 'не изменился бы' : `был бы выше на ${formatNumber(-shown, 3)}`;
+  const unchanged = damage === 0 ? 'не изменился бы' : 'почти не изменился бы';
+  const change = shown === 0 ? unchanged : `был бы выше на ${formatNumber(-shown, 3)}`;
   const meaning = `${vocName} ${change}, если бы все оценки с элементом были 5`;
   const frequency = counted(mentions, ['оценка', 'оценки', 'оценок']);
   const marks = [
@@ -888,8 +889,9 @@ function versionOsTabs(found, rerender) {
 /* Урон строки есть только на главной и не у `ДКО`: там же и порядок по нему */
 const byDamage = (context) => !context.analyst && !isCategoryCut() && selectedRowOrder === ORDER_DAMAGE;
 
-/* Урон отрицательный: сильнейший — первым, строки без урона — после нулевых. Сортировка устойчивая: при равном — порядок частотности */
-const strongestDamageFirst = (rows) => [...rows].sort((left, right) => (left.period?.damage ?? 1) - (right.period?.damage ?? 1));
+/* По числу на экране, строки без урона — последними. Сортировка устойчивая: при равном числе — порядок частотности */
+const shownDamage = (row) => roundImpact(row.period?.damage) ?? 1;
+const strongestDamageFirst = (rows) => [...rows].sort((left, right) => shownDamage(left) - shownDamage(right));
 
 const focusParameters = (context) => (context.state.focus ? [['Выбранная дата', formatDate(context.state.focus)]] : []);
 

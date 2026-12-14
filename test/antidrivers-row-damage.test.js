@@ -94,6 +94,13 @@ test('row whose ratings are all 5 SHOULD show a plain zero and say that VOC woul
   assert.match(button.getAttribute('aria-description'), /Урон за период: 0,000\. VOC не изменился бы, если бы/);
 });
 
+test('damage that rounds to zero SHOULD say that VOC would hardly change, not that it would not', () => {
+  const rows = [on('2026-05-01', 4, ['Выписка']), ...Array.from({ length: 2500 }, () => on('2026-05-01', 5, ['Платёж']))];
+  const button = pick(render(rows), 'Выписка');
+  assert.equal(damageText(button), '0,000');
+  assert.match(button.getAttribute('aria-description'), /VOC почти не изменился бы, если бы/);
+});
+
 test('main page map at VOC 5 SHOULD carry no damage mark', () => {
   const block = render([on('2026-05-01', 5, ['Платёж'])]);
   assert.equal(marks(block).length, 0);
@@ -155,6 +162,17 @@ test('order by damage SHOULD put the strongest damage first, and frequency SHOUL
   orderBy(block, 'По частотности');
   assert.deepEqual(rowKeys(block), ['Выписка', 'Платёж']);
   assert.match(block.element.querySelector('.heatmap-pagination__status').textContent, /^По частотности · /);
+});
+
+test('rows with the same shown damage SHOULD keep the frequency order', () => {
+  /* У обеих строк «−0,100», но в двоичной арифметике урон редкой чуть сильнее */
+  const rows = [on('2026-05-01', 5, ['Платёж']), on('2026-05-01', 5, ['Платёж']), on('2026-05-01', 4, ['Платёж']), on('2026-05-01', 4, ['Выписка']),
+    ...Array.from({ length: 6 }, () => on('2026-05-01', 5, ['Прочее']))];
+  const damages = damagesOf(rows);
+  assert.ok(damages.get('Выписка') < damages.get('Платёж'), 'positive control: неокруглённые числа различаются');
+  const block = render(rows);
+  orderBy(block, 'По урону');
+  assert.deepEqual(rowKeys(block), ['Платёж', 'Выписка', 'Прочее']);
 });
 
 test('order by damage SHOULD rank versions of both OS by the shown number, with rows without damage last', () => {
