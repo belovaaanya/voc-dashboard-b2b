@@ -136,6 +136,7 @@ test('channel label SHOULD move below the point only when the line above is clos
 test('weekly line SHOULD label only the lowest, the highest and the last point', () => {
   assert.deepEqual([...labelledPoints([4.7, 4.9, 4.6, null, 4.8])].sort(), [1, 2, 4]);
   assert.deepEqual([...labelledPoints([4.7])], [0]);
+  assert.deepEqual([...labelledPoints([4.9, 4.6, 4.8, null])].sort(), [0, 1, 2], 'последняя неделя без оценок — подписана последняя известная');
 });
 
 test('segment and role lines SHOULD start at the first week with ratings', async () => {

@@ -18,7 +18,7 @@ import { latestDate } from '../core/dates.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { MONTHS, bindShortWords, formatBucket, formatCount, formatInterval, formatImpact, formatRatings, formatShare, formatVoc, monthName, plural } from '../core/format.js';
-import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
+import { roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
 import { FEW_RATINGS_NOTE, fewRatingsMark } from '../components/few-ratings.js';
@@ -75,8 +75,11 @@ export function digestMonthControl(context, onChange) {
   return { value: selectedMonth(context), months: monthsOf(context.channelRows), onChange };
 }
 
-/* iOS — серая, Android — сине-фиолетовая: зелёный и красный на дашборде значат «выше» и «ниже плана» */
-const PLATFORM_TONES = ['neutral', 'indigo'];
+/* iOS — тихая серая (линия канала ярче и толще), Android — сине-фиолетовая: зелёный и красный значат «выше» и «ниже плана» */
+const PLATFORM_TONES = ['faint', 'indigo'];
+
+/* Подсказки точек доступны только указателю — те же значения текстом для screen reader */
+const pointsSummary = (points, pointTitle) => element('p', 'visually-hidden', points.map((_point, index) => pointTitle(index)).join('; '));
 
 /*
   Линия полугода итога: у каждого месяца свой коридор плана (`planFor` по датам месяца), точки красятся по своему.
@@ -99,18 +102,20 @@ function trendNode(digest, platforms) {
   /* Канал — верхним слоем и один с подписями точек: числа iOS и Android за месяц — в легенде, за остальные — в подсказке */
   chart.append(...platformPoints.map((list, own) => line(list, { tone: PLATFORM_TONES[own], zones: false, label: () => null })),
     line(points, { tone: 'neutral', bands, pointTitle, label: vocText, labelBelow: (index) => labelSide(index) === 'below' }));
-  wrap.append(chart);
-  if (platforms.length) wrap.append(platformLegend(digest, platforms));
+  wrap.append(chart, pointsSummary(points, pointTitle));
+  if (platforms.length) wrap.append(platformLegend(digest, platforms, bands));
   return wrap;
 }
 
-function platformLegend(digest, platforms) {
+function platformLegend(digest, platforms, bands) {
   const text = ({ name, months }) => {
     const last = months.at(-1);
     return `${name} · ${vocText(last.voc)}${last.count && last.count < MINIMUM_RATINGS ? ', мало оценок' : ''}`;
   };
+  /* Цвет по зонам у линии — только когда план полугода один (sparkline); при разных планах она своего тона */
+  const zoned = bands.some(Boolean) && new Set(bands.filter(Boolean).map(({ min, max }) => `${min}:${max}`)).size === 1;
   return legendList([
-    legendItem(digest.channel, null, 'zones'),
+    zoned ? legendItem(digest.channel, null, 'zones') : legendItem(digest.channel, 'neutral', 'line'),
     ...platforms.map((platform, own) => legendItem(text(platform), PLATFORM_TONES[own], 'line')),
     ...(digest.voc.plan ? [legendItem('План', 'plan', 'band')] : []),
   ], 'digest-trend__legend', { stacked: true });
@@ -126,10 +131,11 @@ function weeklyNode(weeks, plan) {
   /* Под точками — даты начала недель: в узкой карточке — через одну, последняя подписана всегда */
   const tick = ({ from }, index) => (points.length > 4 && (points.length - 1 - index) % 2 ? '' : dayMonth(from));
   const shown = labelledPoints(points.map(({ voc }) => voc));
+  const pointTitle = (index) => `${formatInterval(points[index])}: VOC ${vocText(points[index].voc)}`;
   /* Коридор плана — зелёным градиентом, как у всех линий дайджеста (решение пользователя, 14.11) */
   wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, fill: true, band, glow: true,
     label: (value, index) => (shown.has(index) ? vocText(value) : null), axis: points.map(tick),
-    pointTitle: (index) => `${formatInterval(points[index])}: VOC ${vocText(points[index].voc)}` }));
+    pointTitle }), pointsSummary(points, pointTitle));
   return wrap;
 }
 

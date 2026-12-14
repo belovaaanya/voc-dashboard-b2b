@@ -118,6 +118,11 @@
   gap: var(--space-4);
 }
 
+/* Линия канала — верхняя и толще iOS и Android: при ступенчатом плане она серая, как iOS */
+.digest-trend--platforms .sparkline-labels:last-child .sparkline__line {
+  stroke-width: calc(var(--space-1) / 2);
+}
+
 .digest-trend__legend {
   align-self: center;
 }

@@ -316,7 +316,7 @@ export function channelLabelSide({ channel, platforms, domain }) {
 /** Подписанные точки линии недель: наименьшая, наибольшая и последняя — остальные читаются в подсказке. */
 export function labelledPoints(values) {
   const known = values.filter((value) => value !== null);
-  return new Set([values.indexOf(Math.min(...known)), values.indexOf(Math.max(...known)), values.length - 1]);
+  return new Set([values.indexOf(Math.min(...known)), values.indexOf(Math.max(...known)), values.findLastIndex((value) => value !== null)]);
 }
 
 /* Сегмент мобильного канала, у которого оценок за месяц меньше порога «Мало оценок» (`D-25`): вместо линии недель — оценки 5…1 */
