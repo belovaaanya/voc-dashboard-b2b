@@ -243,10 +243,10 @@ export function funnelSummary({ value, context, label = '', change = null, base 
 
 /**
  * Ступень воронки: сверху число `figure` (узлы), в потоке — `chip` (`funnelChip` или null), снизу подпись `caption` и
- * второстепенно `note`. `name` — полное название для screen reader, `title` — подсказка; `branch` — не следующая
+ * второстепенно `note` (пустая строка держит место, null — строки нет). `name` — полное название для screen reader, `title` — подсказка; `branch` — не следующая
  * ступень, а ответвление вне потока: отступом и приглушённо.
  */
-export function funnelStep({ name = '', title = name, figure, chip = null, caption, note = '', branch = false }) {
+export function funnelStep({ name = '', title = name, figure, chip = null, caption, note = null, branch = false }) {
   const item = element('li', branch ? 'funnel-step funnel-step--branch' : 'funnel-step');
   if (title) item.title = title;
   if (name) item.append(element('span', 'visually-hidden', `${name}: `));
@@ -257,7 +257,11 @@ export function funnelStep({ name = '', title = name, figure, chip = null, capti
   const label = element('span', 'funnel-step__label', caption);
   label.setAttribute('aria-hidden', 'true');
   item.append(count, place, label);
-  if (note) item.append(element('span', 'funnel-step__note', note));
+  if (note !== null) {
+    const line = element('span', 'funnel-step__note', note);
+    if (!note) line.setAttribute('aria-hidden', 'true');
+    item.append(line);
+  }
   return item;
 }
 

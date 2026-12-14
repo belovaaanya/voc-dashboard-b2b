@@ -91,6 +91,8 @@
 /* Доля от предыдущей ступени — второстепенно, под подписью */
 .funnel-step__note {
   grid-row: 4;
+  /* Место держится и без доли: высота карточки не прыгает при выборе месяца */
+  min-height: 1lh;
   color: var(--color-text-tertiary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);

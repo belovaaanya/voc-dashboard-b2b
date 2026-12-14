@@ -41,6 +41,7 @@ test('FUNNEL-4 ступень: число, чип, подпись, второс�
   const classes = (node) => [...node.children].map((child) => child.attributes.class);
   const full = funnelStep({ name: 'Полное', figure: ['7'], chip: funnelChip(['1 %']), caption: 'Имя', note: '5 % от прежней', branch: true });
   assert.deepEqual(classes(full), ['visually-hidden', 'funnel-step__count', 'funnel-step__chip-place', 'funnel-step__label', 'funnel-step__note']);
+  assert.equal(full.querySelector('.funnel-step__label').getAttribute('aria-hidden'), 'true', 'подпись не озвучивается вторым разом после полного названия');
   assert.equal(full.title, 'Полное', 'без своей подсказки — полное название');
   assert.ok(full.attributes.class.split(' ').includes('funnel-step--branch'));
   const bare = funnelStep({ figure: [], caption: 'Имя' });

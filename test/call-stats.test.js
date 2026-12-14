@@ -122,7 +122,7 @@ test('CALL-F1 воронка — общая с конверсией: форма 
   const { node, text } = await funnelOf({ rated: 10000, negative: 2500, attempts: 400, success: 25, failed: 375 });
   assert.deepEqual(text('.funnel-chip'), ['100,0 %', '25,0 %', '4,0 %', '0,25 %', '3,8 %']);
   assert.deepEqual(text('.funnel-summary__value'), ['0,25 %'], 'итог — та же доля, что в чипе успешных');
-  assert.deepEqual(text('.funnel-step__note'), ['16,0 % от 1–3', '6,3 % от попыток', 'ещё 93,8 % попыток']);
+  assert.deepEqual(text('.funnel-step__note').filter(Boolean), ['16,0 % от 1–3', '6,3 % от попыток', 'ещё 93,8 % попыток']);
   const heights = flowHeights([10000, 2500, 400, 25].map((count) => ({ count })));
   assert.deepEqual(heights, [1, 0.5, 0.2, 0.05], 'корень доли, а не прямая доля');
   const path = (svg) => svg.querySelector('.funnel-flow__core').getAttribute('d');
@@ -135,12 +135,25 @@ test('CALL-F1 воронка — общая с конверсией: форма 
 
 test('CALL-F2 нули: без сниженных — нить до конца; без попыток доли от них нет; пустой месяц — без итога и потока', async () => {
   const none = await funnelOf({ rated: 50, negative: 0, attempts: 0, success: 0, failed: 0 });
-  assert.equal(none.node.querySelectorAll('.funnel-flow__core').length > 0, true);
-  assert.deepEqual(none.text('.funnel-step__note'), [], 'делить не на что');
+  const { flowHeights } = await import('../site/js/components/funnel-flow.js');
+  assert.deepEqual(flowHeights([{ count: 50 }, { count: 0 }]), [1, 0.02], 'ноль — нить, а не обрыв');
+  assert.ok(none.node.querySelectorAll('.funnel-flow__core').length > 0);
+  assert.deepEqual(none.text('.funnel-step__note'), ['', '', '', '', ''], 'делить не на что, но строка держит высоту карточки');
   assert.deepEqual(none.text('.funnel-summary__value'), ['0,00 %']);
   const empty = await funnelOf({ rated: 0, negative: 0, attempts: 0, success: 0, failed: 0 });
   assert.equal(empty.node.querySelectorAll('.funnel-flow__core').length, 0);
   assert.equal(empty.node.querySelector('.funnel-summary'), null);
   assert.equal(empty.node.querySelectorAll('.value-empty').length, 5, 'доли — прочерком');
   assert.doesNotMatch(empty.node.textContent, /NaN|null|undefined/);
+});
+
+test('CALL-F3 сетка: поток — под четырьмя ступенями, ответвление — отступом, под подписями есть строка доли', async () => {
+  const { readRepo, cssOnly } = await import('./helpers/source-scan.js');
+  const css = (file) => cssOnly(readRepo(file)).replace(/\s+/g, ' ');
+  assert.match(css('site/css/blocks/call-stats.css'), /\.call-funnel > \.call-funnel__flow \{ grid-column: 1 \/ 5; \}/);
+  const component = css('site/css/components/funnel-flow.css');
+  assert.match(component, /\.funnel-step--branch \{ margin-inline-start: /);
+  assert.match(component, /\.funnel-step__note \{[^}]*min-height: 1lh/);
+  const { node } = await funnelOf({ rated: 10, negative: 4, attempts: 2, success: 1, failed: 1 });
+  assert.ok(node.attributes.class.split(' ').includes('funnel--notes'));
 });
