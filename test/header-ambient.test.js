@@ -78,6 +78,17 @@ test('полоса шапки — только у прилипшей шапки:
   assert.match(shell, /#header\[data-stuck\]::before \{\s*opacity: 1;/);
 });
 
+test('о прилипании сообщается один раз на каждую смену', () => {
+  const page = fakePage();
+  const calls = [];
+  alignHeaderAmbient(page.header, page.win, { onStuck: (stuck) => calls.push(stuck) });
+  for (const top of [10, 0, 0, 0, 5]) {
+    page.box.top = top;
+    page.listeners.scroll.listener();
+  }
+  assert.deepEqual(calls, [true, false]);
+});
+
 test('конец перехода меню мерит место шапки заново: снятый transform не меняет размер', () => {
   const page = fakePage();
   alignHeaderAmbient(page.header, page.win);
