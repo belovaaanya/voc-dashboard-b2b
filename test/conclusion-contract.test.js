@@ -9,7 +9,7 @@ const CSS = read('site/css/blocks/conclusion.css');
 
 function assertSummaryRenderer(main) {
   assert.match(main, /import \{ (?:[\w]+, )*renderConclusion(?:, [\w]+)* \} from '\.\/blocks\/conclusion\.js';/);
-  assert.match(main, /id: 'summary'.*modifier: 'card--summary'.*render: renderConclusion/);
+  assert.match(main, /id: 'summary'.*modifier: 'card--summary[ '].*render: renderConclusion/);
 }
 
 /* Тон направления — атрибут карточки и слой под содержимым, цвет — доля токена тона, а не литерал (C-02, J-67) */

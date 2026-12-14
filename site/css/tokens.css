@@ -595,6 +595,12 @@
     ширина 62 %, высота 89 %; стопы 0 → 22 → 44 % → прозрачный. Рост — цвета макета (`--summary-glow-positive-*`),
     снижение и без изменений — тот же ход своим тоном: 76 % и 52 % тона (`--summary-glow-mid`, `--summary-glow-soft`)
   */
+  /* Пятно за курсором «Главного вывода»: оттенком купола и шире, чем у плитки роли, — карточка меньше */
+  --summary-pointer-positive: var(--color-positive);
+  --summary-pointer-negative: var(--color-negative);
+  --summary-pointer-strength: 20%;
+  --summary-pointer-positive-strength: 20%;
+  --summary-pointer-width: 64%;
   --summary-glow-shape: ellipse 62% 89% at 50% 114%;
   --summary-glow-positive-core: #3CF96C;
   --summary-glow-positive-mid: rgba(52, 233, 128, 0.76);
@@ -1016,6 +1022,9 @@
   /* На белом розовый расходился по всей плитке: угол — только под крупным VOC, заливка графика — у самых низких точек */
   --plan-glow-shape-bottom-start: ellipse 23% 42% at 0 100%;
   --plan-fill-below-mid-opacity: 0;
+  --summary-pointer-positive: var(--summary-glow-positive-soft);
+  --summary-pointer-negative: var(--summary-glow-negative-soft);
+  --summary-pointer-positive-strength: 50%;
   --summary-glow-shape: ellipse 76% 83% at 50% 100%;
   --summary-glow-positive-core: #45CE65;
   --summary-glow-positive-mid: #6DD77C;

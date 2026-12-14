@@ -144,7 +144,9 @@ const styleOffences = (css) => [
   [/\.pointer-glow-host \{[^}]*isolation: isolate;/, 'уходит под карточку'],
   [/@media \(prefers-reduced-motion: reduce\), \(prefers-reduced-transparency: reduce\), not all and \(hover: hover\) \{\s*\.pointer-glow \{\s*display: none;/, 'не выключается'],
   [/\[data-plan-glow\^='above'\][^{]*\{[^}]*--card-plan-tone-positive, var\(--color-positive\)/, 'выше плана — не зелёное'],
-  [/\[data-plan-glow\^='below'\][^{]*\{[^}]*--pointer-glow-color: var\(--color-negative\)/, 'ниже плана — не красное'],
+  [/\[data-plan-glow\^='below'\][^{]*\{[^}]*--card-plan-tone-negative, var\(--color-negative\)/, 'ниже плана — не красное'],
+  [/\[data-conclusion-tone='positive'\][^{]*\{[^}]*--card-plan-tone-positive,/, 'рост VOC — не зелёное'],
+  [/\[data-conclusion-tone='negative'\][^{]*\{[^}]*--card-plan-tone-negative,/, 'снижение VOC — не красное'],
 ].filter(([rule]) => !rule.test(css)).map(([, name]) => name);
 
 test('слой под содержимым, клики не перекрывает, тон — по плану', () => {
@@ -153,9 +155,10 @@ test('слой под содержимым, клики не перекрывае
   assert.deepEqual(styleOffences(CSS.replace('z-index: -2', 'z-index: 1')), ['поверх содержимого или свечения плана'], 'positive control');
 });
 
-test('каркас включает свечение, плитки ролей «Главной» — его карточки', () => {
+test('каркас включает свечение, плитки ролей «Главной» и «Главный вывод» — его карточки', () => {
   assert.match(read('site/js/main.js'), /^\s+pointerGlow\(\);$/m);
   assert.match(read('site/js/main.js').match(/id: `role-\$\{index \+ 1\}`[^\n]*/)?.[0] ?? '', /pointer-glow-host/);
+  assert.match(read('site/js/main.js').match(/id: 'summary'[^\n]*/)?.[0] ?? '', /modifier: 'card--summary pointer-glow-host'/);
 });
 
 const rgb = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
@@ -199,4 +202,26 @@ test('тёмная тема: красный текст в центре крас�
     const background = under(token(colour), strengthOf(strength));
     assert.ok(ratio(mix([255, 255, 255], background, alpha), background) >= 3, colour);
   }
+});
+
+test('«Главный вывод»: второстепенный текст на пятне — AA в светлой теме и не ниже 3 : 1 в тёмной', () => {
+  const dark = (name) => TOKENS.slice(0, LIGHT_AT).match(new RegExp(`--${name}: ([^;]+);`))?.[1];
+  const scope = { light: (name) => TOKENS.slice(LIGHT_AT).match(new RegExp(`--${name}: ([^;]+);`))?.[1] ?? dark(name), dark };
+  const resolve = (token, name) => {
+    const value = token(name);
+    const reference = value.match(/^var\(--([\w-]+)\)$/)?.[1];
+    return reference ? resolve(token, reference) : value;
+  };
+  const level = (token, background, tone, strength) => {
+    const [r, g, b, alpha] = token('color-text-tertiary').match(/[\d.]+/g).map(Number);
+    const under = mix(rgb(resolve(token, `summary-pointer-${tone}`)), rgb(background), strength);
+    return ratio(mix([r, g, b], under, alpha), under);
+  };
+  const share = (token, name) => parseFloat(token(name)) / 100;
+  for (const [tone, name] of [['positive', 'summary-pointer-positive-strength'], ['negative', 'summary-pointer-strength']]) {
+    assert.ok(level(scope.light, '#FFFFFF', tone, share(scope.light, name)) >= 4.5, `светлая, ${tone}`);
+    assert.ok(level(scope.light, scope.light('workspace-solid'), tone, share(scope.light, name)) >= 4.5, `светлая, подложка, ${tone}`);
+    assert.ok(level(scope.dark, dark('color-surface'), tone, share(dark, name)) >= 3, `тёмная, ${tone}`);
+  }
+  assert.ok(level(scope.light, '#FFFFFF', 'negative', 0.5) < 4.5, 'positive control');
 });
