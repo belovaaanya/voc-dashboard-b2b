@@ -180,8 +180,8 @@
   min-height: calc(var(--space-10) * 5);
 }
 
-/* «Развернуть цитаты» — в правом верхнем углу карточки; верхний правый отзыв и название в колонке не заходят под кнопку */
-.problem-spotlight > [data-action="quotes-expand"] {
+/* «Открыть таблицу отзывов» — в правом верхнем углу карточки; верхний правый отзыв и название в колонке не заходят под кнопку */
+.problem-spotlight > [data-action="reviews-expand"] {
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
@@ -270,6 +270,25 @@
   flex: none;
 }
 
+/* Таблица отзывов проблемы во весь экран: название слева, поиск и кнопки справа */
+.problem-reviews {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.problem-reviews__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.problem-reviews__head > .problem-spotlight__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* Цитаты под графиком — между сводкой и цитатами линия, как между отзывами ленты; полоса прокрутки — справа с зазором */
 .problem-side__quotes {
   flex: 1 1 auto;
@@ -283,12 +302,6 @@
 .problem-side__quotes .verbatim-feed__quote {
   font: var(--type-text);
   letter-spacing: var(--tracking-text);
-}
-
-/* В развёрнутой карточке прокручивается она сама, шапки страницы внутри нет */
-.card.is-expanded .problem-spotlight--side {
-  inset-block-start: var(--space-4);
-  height: min(100%, max(calc(100dvh - var(--space-8)), calc(var(--space-10) * 14)));
 }
 
 @container verbatim-problems (max-width: 960px) {
@@ -369,6 +382,14 @@
 .verbatim-feed__item:first-child {
   padding-block-start: 0;
   border-block-start: 0;
+}
+
+/* Звёзды слева, копирование отзыва — у правого края той же строки */
+.verbatim-feed__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .verbatim-feed__quote {
@@ -459,7 +480,7 @@
 .verbatim-table {
   width: 100%;
   /* J-348: + эмоция 152, накал 96 и признаки 280; + U-pin и X-pin по 136 */
-  min-width: 3524px;
+  min-width: 3560px;
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -484,7 +505,7 @@
 }
 
 /* Ширина — классом столбца: версия скрыта вне АБМ, и nth-child съехал бы. Заголовок с двузначным счётчиком и стрелкой — в одну строку. */
-.verbatim-table__col--date { width: 84px; }
+.verbatim-table__col--date { width: 120px; }
 .verbatim-table__col--segment { width: 104px; }
 .verbatim-table__col--triggers { width: 160px; }
 .verbatim-table__col--products { width: 160px; }

@@ -33,14 +33,14 @@ import {
 
 const NONE = '—';
 const PAGE_SIZE = 20;
-let tableQuery = '';
-let tableFilters = {};
 /*
   Сортировка по колонке — одна активная, как фильтры колонок живёт до закрытия страницы. По умолчанию — дата, новые
   сверху; новая колонка — по возрастанию (оценка — единицы первыми, текст — по алфавиту), повторный клик — обратно
 */
 const DEFAULT_SORT = { key: 'date', direction: 'desc' };
-const sortState = { current: DEFAULT_SORT };
+/* Поиск, фильтры и сортировка одной таблицы: у таблицы аналитика и у таблицы проблемы в «Топ проблем» — свои */
+export const tableView = (id = 'verbatim-filter') => ({ id, query: '', filters: {}, sort: DEFAULT_SORT });
+const detailView = tableView();
 
 export function nextSort(current, key) {
   if (current.key === key) return { key, direction: current.direction === 'asc' ? 'desc' : 'asc' };
@@ -52,7 +52,7 @@ export function sortVerbatimRows(rows, sort, columns = COLUMNS) {
   const column = columns.find(({ key }) => key === sort.key) ?? columns[0];
   const sign = sort.direction === 'desc' ? -1 : 1;
   const valueOf = (row) => {
-    if (column.key === 'date') return row.date ?? null;
+    if (column.key === 'date') return row.date ? `${row.date} ${row.time ?? ''}` : null;
     if (column.key === 'rating') return Number.isFinite(row.rating) ? row.rating : null;
     const text = column.text(row);
     return text === NONE ? null : text;
@@ -76,7 +76,7 @@ const joined = (values = []) => values.length ? values.join(' · ') : NONE;
 /* Подсказка колонки — «Имя — расшифровка»: после тире со строчной */
 const afterDash = (text) => text.charAt(0).toLocaleLowerCase('ru') + text.slice(1);
 const COLUMNS = [
-  { key: 'date', label: 'Дата', text: (row) => formatDate(row.date) },
+  { key: 'date', label: 'Дата', text: (row) => [formatDate(row.date), row.time].filter(Boolean).join(' ') },
   { key: 'rating', label: 'Оценка', filter: 'rating', text: (row) => String(row.rating) },
   { key: 'comment', label: 'Комментарий', text: (row) => row.comment ?? NONE },
   { key: 'expertise', label: 'Экспертиза УИУКО', full: 'Разбор обращения сотрудником банка, не слова клиента', text: (row) => row.expertise ?? NONE },
@@ -191,18 +191,18 @@ function columnChoices(column, options, selected, rows, context) {
   return null;
 }
 
-function sortHead(column, onSort) {
-  const active = sortState.current.key === column.key;
+function sortHead(column, view, onSort) {
+  const active = view.sort.key === column.key;
   const named = column.full ? `${column.label} — ${column.full}` : column.label;
-  const button = sortButton({ label: column.label, name: named, direction: active ? sortState.current.direction : null,
-    next: nextSort(sortState.current, column.key).direction, onSort: () => onSort(column.key), className: 'verbatim-head__sort' });
+  const button = sortButton({ label: column.label, name: named, direction: active ? view.sort.direction : null,
+    next: nextSort(view.sort, column.key).direction, onSort: () => onSort(column.key), className: 'verbatim-head__sort' });
   button.dataset.sort = column.key;
   if (column.full) button.title = named;
   return button;
 }
 
-function filterHeader(column, options, host, onChange, context, rows = [], onSort = () => {}) {
-  const selected = tableFilters[column.filter] ?? [];
+function filterHeader(column, options, host, view, onChange, context, rows, onSort) {
+  const selected = view.filters[column.filter] ?? [];
   const trigger = element('button', 'verbatim-head__trigger');
   trigger.type = 'button';
   trigger.dataset.filter = column.filter;
@@ -216,12 +216,12 @@ function filterHeader(column, options, host, onChange, context, rows = [], onSor
 
   /* Имя колонки сортирует, кнопка со стрелкой и счётчиком открывает фильтр: два действия — две кнопки */
   const cell = element('span', 'verbatim-head');
-  cell.append(sortHead(column, onSort), trigger);
+  cell.append(sortHead(column, view, onSort), trigger);
   /* Panel — вне ячейки: таблица прокручивается по горизонтали; фокус после выбора ставит перерисовка заголовка */
   const { panel, close } = filterPopover({
     item: cell,
     trigger,
-    id: `verbatim-filter-${column.filter}`,
+    id: `${view.id}-${column.filter}`,
     title: column.label,
     options,
     selected,
@@ -241,7 +241,7 @@ function filterHeader(column, options, host, onChange, context, rows = [], onSor
   return { cell, panel, trigger, close };
 }
 
-function tableHead(columns, rows, host, onFilter, context, onSort = () => {}) {
+function tableHead(columns, rows, host, view, onFilter, context, onSort) {
   const head = element('thead');
   const titles = element('tr');
   const panels = [];
@@ -250,16 +250,16 @@ function tableHead(columns, rows, host, onFilter, context, onSort = () => {}) {
   for (const column of columns) {
     const th = element('th', `verbatim-table__col--${column.key}`);
     /* aria-sort — только у колонки активной сортировки */
-    if (sortState.current.key === column.key) th.setAttribute('aria-sort', sortState.current.direction === 'asc' ? 'ascending' : 'descending');
+    if (view.sort.key === column.key) th.setAttribute('aria-sort', view.sort.direction === 'asc' ? 'ascending' : 'descending');
     if (column.filter) {
-      const { cell, panel, trigger, close } = filterHeader(column, verbatimFilterOptions(rows, column.filter), host, onFilter, context, rows, onSort);
+      const { cell, panel, trigger, close } = filterHeader(column, verbatimFilterOptions(rows, column.filter), host, view, onFilter, context, rows, onSort);
       th.append(cell);
       panels.push(panel);
       closers.push(close);
       triggers.set(column.filter, trigger);
     } else {
       const cell = element('span', 'verbatim-head');
-      cell.append(sortHead(column, onSort));
+      cell.append(sortHead(column, view, onSort));
       th.append(cell);
     }
     titles.append(th);
@@ -356,12 +356,12 @@ function exportCell(item, column) {
 }
 
 /* Лист параметров Excel: фильтры колонок таблицы и поиск — подписями, как в заголовках; значения пар — без группы */
-function tableParameters(columns) {
+function tableParameters(columns, view) {
   const byFilter = new Map(columns.filter(({ filter }) => filter).map((column) => [column.filter, column]));
   const shown = (key, value) => (key === 'problem' || key === 'category' ? filterPairParts(value)[1] : value);
-  const filters = Object.entries(tableFilters).filter(([key, values]) => values.length && byFilter.has(key))
+  const filters = Object.entries(view.filters).filter(([key, values]) => values.length && byFilter.has(key))
     .map(([key, values]) => [`Фильтр колонки: ${byFilter.get(key).label}`, values.map((value) => shown(key, value)).join('; ')]);
-  return [...filters, ...(tableQuery.trim() ? [['Поиск по прямой речи', tableQuery.trim()]] : [])];
+  return [...filters, ...(view.query.trim() ? [['Поиск по прямой речи', view.query.trim()]] : [])];
 }
 
 export function tableCounter(shown, total) {
@@ -369,9 +369,9 @@ export function tableCounter(shown, total) {
 }
 
 /* Выбор, которого нет в новой выборке (сменили канал или период), снимается: иначе таблица пуста без видимой причины */
-function keepReachableFilters(rows, columns) {
+export function reachableFilters(filters, rows, columns) {
   const visible = new Set(columns.map(({ filter }) => filter).filter(Boolean));
-  tableFilters = Object.fromEntries(Object.entries(tableFilters)
+  return Object.fromEntries(Object.entries(filters)
     .filter(([key]) => visible.has(key))
     .map(([key, values]) => [key, values.filter((value) => verbatimFilterOptions(rows, key).includes(value))])
     .filter(([, values]) => values.length));
@@ -407,29 +407,33 @@ export function renderVerbatimTable(block, context) {
     }));
     return;
   }
+  const { content, search, download } = detailTable(allRows, context, detailView);
+  block.setHead({ controls: [...chips(), search], actions: download });
+  block.setContent(content);
+}
+
+/** Таблица отзывов с поиском, фильтрами колонок, сортировкой и Excel; `view` хранит их между отрисовками, `name` — имя книги. */
+export function detailTable(allRows, context, view, { name = 'Прямая речь', parameters = [] } = {}) {
   const columns = visibleColumns(allRows, context.state.channel);
-  keepReachableFilters(allRows, columns);
+  view.filters = reachableFilters(view.filters, allRows, columns);
   const { field: search, input } = searchField({
-    className: 'verbatim-search', inputClass: 'verbatim-search__input', label: 'Поиск по прямой речи', placeholder: 'Поиск…', value: tableQuery,
+    className: 'verbatim-search', inputClass: 'verbatim-search__input', label: 'Поиск по прямой речи', placeholder: 'Поиск…', value: view.query,
     onInput: (value) => {
-      tableQuery = value;
+      view.query = value;
       shown = PAGE_SIZE;
       paint();
     },
   });
   /* Excel таблицы — все найденные строки (фильтры колонок, поиск, сортировка), видимые колонки */
-  const found = () => sortVerbatimRows(searchVerbatimRows(filterVerbatimRows(allRows, tableFilters), tableQuery, context.label), sortState.current, columns);
-  block.setHead({
-    controls: [...chips(), search],
-    actions: downloadAction(
-      () => exportFileName('Прямая речь', context),
-      () => detailSheets(context, {
-        header: columns.map(({ label }) => label),
-        rows: found().map((item) => columns.map((column) => exportCell(item, column))),
-        extra: tableParameters(columns),
-      }),
-    ),
-  });
+  const found = () => sortVerbatimRows(searchVerbatimRows(filterVerbatimRows(allRows, view.filters), view.query, context.label), view.sort, columns);
+  const download = downloadAction(
+    () => exportFileName(name, context),
+    () => detailSheets(context, {
+      header: columns.map(({ label }) => label),
+      rows: found().map((item) => columns.map((column) => exportCell(item, column))),
+      extra: [...parameters, ...tableParameters(columns, view)],
+    }),
+  );
 
   const wrap = element('div', 'verbatim-detail');
   const bar = element('div', 'verbatim-detail__bar');
@@ -452,13 +456,13 @@ export function renderVerbatimTable(block, context) {
   let closeAll = () => {};
 
   function paintHead() {
-    const { head, panels, triggers, closers } = tableHead(columns, allRows, wrap, (key, values) => {
-      tableFilters = { ...tableFilters, [key]: values };
+    const { head, panels, triggers, closers } = tableHead(columns, allRows, wrap, view, (key, values) => {
+      view.filters = { ...view.filters, [key]: values };
       shown = PAGE_SIZE;
       paintHead().get(key)?.focus();
       paint();
     }, context, (key) => {
-      sortState.current = nextSort(sortState.current, key);
+      view.sort = nextSort(view.sort, key);
       shown = PAGE_SIZE;
       paintHead();
       table.querySelector(`.verbatim-head__sort[data-sort="${key}"]`)?.focus();
@@ -474,7 +478,7 @@ export function renderVerbatimTable(block, context) {
     const rowsFound = found();
     body.replaceChildren(...rowsFound.slice(0, shown).map((item) => tableRow(item, context.label, columns, { expanded })));
     status.textContent = tableCounter(shown, rowsFound.length);
-    reset.hidden = !Object.values(tableFilters).some((values) => values.length);
+    reset.hidden = !Object.values(view.filters).some((values) => values.length);
     /* Последняя порция прячет кнопку под фокусом: фокус — на счётчик строк, как у антидрайверов */
     paging.replaceChildren(...pagingButtons({
       shown, total: rowsFound.length, page: PAGE_SIZE, collapsible: false,
@@ -489,7 +493,7 @@ export function renderVerbatimTable(block, context) {
   }
 
   reset.addEventListener('click', () => {
-    tableFilters = {};
+    view.filters = {};
     shown = PAGE_SIZE;
     paintHead();
     paint();
@@ -500,5 +504,5 @@ export function renderVerbatimTable(block, context) {
   wrap.append(bar, popovers, scroll, paging);
   paintHead();
   paint();
-  block.setContent(wrap);
+  return { content: wrap, search, download };
 }

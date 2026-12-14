@@ -337,7 +337,7 @@ function feedOf(rows, items, reference, problemId = null) {
       products: operationValues(row, reference, 'product'), triggers: row.operations ?? [],
       /* J-114: ОС и версия приложения — сразу у цитаты; версия есть только у АБМ, у других каналов поле пустое */
       os: row.device_os ? osName(row.device_os) : null, version: textOf(item?.app_version),
-      /* Пины — персональные данные: у цитаты видны, но не в подсказке и не в копировании */
+      /* Пины — персональные данные: у цитаты видны и копируются кнопкой отзыва, но не в подсказке и не в URL */
       time: textOf(item?.appeal_time), uPin: textOf(item?.legalclientid), xPin: textOf(item?.legclientauthorizedpersonid) };
     })
     .filter(({ comment }) => comment)
@@ -742,6 +742,7 @@ function detailRow(row, items, reference) {
     vocCcode: row.voc_ccode,
     channel: row.channel,
     date: row.appeal_date,
+    ...(textOf(item.appeal_time) ? { time: textOf(item.appeal_time) } : {}),
     segment: row.segment || null,
     triggers: row.operations ?? [],
     cps: operationValues(row, reference, 'kp'),

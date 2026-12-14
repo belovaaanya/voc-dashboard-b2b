@@ -1,4 +1,4 @@
-/* U-pin и X-pin — только в таблице детализации и её Excel; не в копировании отзыва и не в подсказках */
+/* U-pin и X-pin в таблице детализации: в ячейках и Excel, но не в копировании из таблицы и не в подсказках */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDocument } from './fake-dom.js';
@@ -47,4 +47,14 @@ test('Excel таблицы — лист параметров и все стро�
   assert.equal(sheets[1].rows[1][1], PINS.legalclientid);
   assert.ok(sheets[0].rows.some(([name]) => name === 'Поиск по прямой речи'));
   assert.ok(!sheets[0].rows.flat().some((value) => String(value).includes('ТЕСТ-')), 'пины — только в листе таблицы');
+});
+
+test('дата детализации — со временем опроса, когда оно есть; сортировка дня — по времени', async () => {
+  const { sortVerbatimRows } = await import('../site/js/blocks/verbatim-table.js');
+  const rows = buildVerbatimRows(['A', 'B', 'C'].map((code) => rating({ voc_ccode: code, appeal_date: '2026-05-02' })), { items: {
+    A: { client_comment: 'Синтетика.', appeal_time: '09:05' }, B: { client_comment: 'Синтетика.', appeal_time: '18:40' }, C: { client_comment: 'Синтетика.' },
+  } }, {});
+  const columns = visibleColumns(rows, 'АБМ');
+  const dates = sortVerbatimRows(rows, { key: 'date', direction: 'desc' }, columns).map((row) => columns[0].text(row));
+  assert.deepEqual(dates, ['02.05.26 18:40', '02.05.26 09:05', '02.05.26']);
 });

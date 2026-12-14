@@ -25,7 +25,7 @@ import { scaleTabs } from '../components/scale-tabs.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
 import { holdPageHeight, releasePageHeight } from '../ui/page-height.js';
-import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_HINTS, INTENSITY_LABELS, emotionsNoteFor, heatZones, inHeatZone, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, damageOf, negativeShare, emotionTone, heatOf } from '../core/verbatim.js';
+import { CLASSIFICATION_HINTS, FEW_COMPLAINTS, HEAT_MIN_NEGATIVE, INTENSITY_HINTS, INTENSITY_LABELS, emotionsNoteFor, heatZones, inHeatZone, NEGATIVE_EMOTIONS, SHARP_INTENSITY, NO_CATEGORY_GROUP, NO_DOMAIN, PEAK_RULE, POSITIVE_GROUP, buildProblemCards, buildVerbatimRows, damageOf, negativeShare, emotionTone, heatOf } from '../core/verbatim.js';
 import { hotStep } from '../core/heat-scale.js';
 import { callFunnel, callStats } from '../core/call-stats.js';
 import { ringLegend } from './plan-days.js';
@@ -33,6 +33,8 @@ import { blockShown } from '../core/features.js';
 import { DEFAULT_PAGE, ROLE_PAGES } from '../state/url-state.js';
 import { exportFileName, problemSheets } from '../core/export.js';
 import { downloadAction } from '../ui/download.js';
+import { copyButton } from '../components/copy-button.js';
+import { detailTable, tableView } from './verbatim-table.js';
 
 let selectedCut = 'domainProblem';
 /*
@@ -90,7 +92,7 @@ function viewState(block, context) {
     normalizeDriver(context.state.driver), selectedCut]);
   let state = viewStates.get(block);
   if (state?.key !== key) {
-    state = { key, shown: PROBLEM_PAGE, side: null, selected: null, feedShown: FEED_PAGE, tilePick: null, groupPick: null };
+    state = { key, shown: PROBLEM_PAGE, side: null, selected: null, feedShown: FEED_PAGE, tilePick: null, groupPick: null, reviews: null };
     viewStates.set(block, state);
   }
   return state;
@@ -151,23 +153,23 @@ export function keepPagePosition(anchor, action) {
 const rerenderInPlace = (block, context) => keepPagePosition(block.element, () => renderVerbatimCards(block, context));
 
 /*
-  Цитаты во весь экран — механизм развёрнутой карточки (D-32), как у «Динамики VOC»: слой поверх страницы, Escape
+  Таблица отзывов проблемы во весь экран — механизм развёрнутой карточки (D-32), как у «Динамики VOC»: слой поверх страницы, Escape
   сворачивает. Свёрнутая карточка возвращается к выбранной строке; фокус — на кнопке «Развернуть»
 */
-function quotesAction(block, context) {
+function reviewsAction(block, context) {
   const expanded = block.isExpanded();
   const setExpanded = (value) => {
     block.setExpanded(value, () => setExpanded(false));
     renderVerbatimCards(block, context);
-    const button = block.element.querySelector('[data-action="quotes-expand"]');
+    const button = block.element.querySelector('[data-action="reviews-expand"]');
     button?.focus?.({ preventScroll: true });
     if (!value) button?.scrollIntoView?.({ block: 'nearest' });
   };
   /* Escape сворачивает с контекстом последней отрисовки, а не той, в которой карточку развернули */
   if (expanded) block.setExpanded(true, () => setExpanded(false));
   return {
-    id: 'quotes-expand',
-    label: expanded ? 'Свернуть цитаты' : 'Развернуть цитаты',
+    id: 'reviews-expand',
+    label: expanded ? 'Свернуть таблицу отзывов' : 'Открыть таблицу отзывов',
     icon: expanded ? 'collapse' : 'expand',
     onClick: () => setExpanded(!expanded),
   };
@@ -820,7 +822,7 @@ function tableHead(context, columns) {
 
 /* Отзыв (цитаты карточки и лента «Эмоций»): звёзды, пометка «Фрагмент экспертизы», если цитата разметки взята из экспертизы, а не из комментария клиента */
 export const EXPERTISE_QUOTE = 'Фрагмент экспертизы';
-export function feedEntry(entry, label) {
+export function feedEntry(entry, label, { copy = true } = {}) {
   const node = element('article', 'verbatim-feed__item');
   const text = element('p', 'verbatim-feed__quote', quoted(entry.comment));
   const badge = entry.expertise ? [element('p', 'verbatim-feed__kind', EXPERTISE_QUOTE)] : [];
@@ -829,10 +831,28 @@ export function feedEntry(entry, label) {
   date.setAttribute('datetime', entry.time ? `${entry.date}T${entry.time}` : entry.date);
   source.append(date, ' · ', segmentCode(entry.segment, label));
   const device = [entry.os, entry.version && `версия ${entry.version}`].filter(Boolean).join(' ');
-  const pins = [entry.uPin && `U-pin ${entry.uPin}`, entry.xPin && `X-pin ${entry.xPin}`];
-  for (const part of [...pins, device, entry.products.join(', '), entry.triggers.join(', ')].filter(Boolean)) source.append(' · ', part);
-  node.append(reviewStars(entry.rating), ...badge, text, source);
+  const details = [pinsText(entry), device, entry.products.join(', '), entry.triggers.join(', ')].filter(Boolean);
+  for (const part of details) source.append(' · ', part);
+  const stars = reviewStars(entry.rating);
+  node.append(copy ? feedTop(stars, entry, [date.textContent, entry.segment ?? 'без сегмента', ...details]) : stars, ...badge, text, source);
   return node;
+}
+
+/* Звёзды и «Скопировать отзыв»: в буфер уходит то же, что видно у цитаты */
+function feedTop(stars, entry, caption) {
+  const top = element('div', 'verbatim-feed__top');
+  top.append(stars, copyButton({
+    label: `Скопировать отзыв: ${[caption[0], entry.segment].filter(Boolean).join(', ')}`,
+    className: 'verbatim-table__copy', iconName: 'copy',
+    text: () => [quoted(entry.comment), ...(entry.expertise ? [EXPERTISE_QUOTE] : []), [`Оценка ${entry.rating}`, ...caption].join(' · ')].join('\n'),
+  }));
+  return top;
+}
+
+/* U-pin и X-pin различаются форматом — подпись одна на оба */
+function pinsText({ uPin, xPin }) {
+  const pins = [uPin, xPin].filter(Boolean);
+  return pins.length ? `${pins.length > 1 ? 'Пины' : 'Пин'} ${pins.join(' / ')}` : null;
 }
 
 /* J-121: лента группы — комментарии всех её значений, каждая оценка один раз, свежие сверху, как у значения */
@@ -913,12 +933,16 @@ function spotlightTrend(item, columns) {
   Карточка выбранной проблемы над таблицей (вместо ленты справа): слева — название, сводка и динамика с точными
   значениями, справа — цитаты, свежие сверху, порциями. Выбор строки меняет только её
 */
-function spotlightSummary(item, { columns, base }) {
-  const summary = element('div', 'problem-spotlight__summary');
-  /* J-125: сверху служебная строка «группа · N комментариев», под ней название целиком */
+/* J-125: сверху служебная строка «группа · N комментариев», под ней название целиком */
+function spotlightTitle(item) {
   const title = element('p', 'verbatim-feed__title problem-spotlight__title');
   title.append(element('small', null, [item.group, comments(item.feed.length)].filter(Boolean).join(' · ')), element('span', null, nameOf(item)));
-  summary.append(...[title, spotlightFigures(item, columns, base), spotlightTrend(item, columns)].filter(Boolean));
+  return title;
+}
+
+function spotlightSummary(item, { columns, base }) {
+  const summary = element('div', 'problem-spotlight__summary');
+  summary.append(...[spotlightTitle(item), spotlightFigures(item, columns, base), spotlightTrend(item, columns)].filter(Boolean));
   return summary;
 }
 
@@ -968,7 +992,6 @@ export function quoteColumn(item, context) {
   return list;
 }
 
-/* «Развернуть» у цитат — карточка «Топ проблем» слоем во весь экран (D-32), в ней только выбранная проблема и её цитаты */
 const expandButton = ({ expand }) => (expand ? [actionNode(expand)] : []);
 
 function spotlightPanel(item, state, context, { columns, base, expand }) {
@@ -1009,6 +1032,20 @@ function spotlightPanel(item, state, context, { columns, base, expand }) {
   return panel;
 }
 
+/* Слой «Таблица отзывов»: та же таблица, что «Прямая речь» у аналитика, — строки выбранной проблемы; вид живёт, пока выбрана она */
+function reviewsTable(item, state, context, expand) {
+  if (state.reviews?.key !== item.key) state.reviews = { key: item.key, view: tableView('problem-reviews-filter') };
+  const rows = buildVerbatimRows(item.rows, context.verbatim.data, context.reference);
+  const { content, search, download } = detailTable(rows, context, state.reviews.view, {
+    name: 'Отзывы по проблеме', parameters: [['Проблема', nameOf(item)], ...(item.group ? [['Группа', item.group]] : [])],
+  });
+  const panel = spotlightSection(item, 'problem-reviews');
+  const head = element('div', 'problem-reviews__head');
+  head.append(spotlightTitle(item), search, actionNode(download), actionNode(expand));
+  panel.append(head, content);
+  return panel;
+}
+
 const SKELETON_ENTRY = { comment: '\u00a0', date: '2026-01-01', rating: 3, segment: '\u00a0', products: [], triggers: [] };
 
 /* Скелет — та же раскладка со скрытым содержимым: карточка выбранной проблемы с цитатами и таблица первой порции */
@@ -1019,7 +1056,7 @@ function skeleton(split = false) {
   const summary = element('div', 'problem-spotlight__summary');
   summary.append(element('p', 'verbatim-feed__title', '\u00a0'), element('div', 'problem-spotlight__trend'));
   const entries = element('div', `verbatim-feed__list ${split ? 'problem-side__quotes' : 'problem-spotlight__list'}`);
-  for (let index = 0; index < FEED_PAGE; index += 1) entries.append(feedEntry(SKELETON_ENTRY, (dimension, code) => code));
+  for (let index = 0; index < FEED_PAGE; index += 1) entries.append(feedEntry(SKELETON_ENTRY, (dimension, code) => code, { copy: false }));
   if (split) spotlight.append(summary, entries);
   else {
     const quotes = element('div', 'problem-spotlight__quotes');
@@ -1520,16 +1557,16 @@ export function renderVerbatimCards(block, context) {
   /* J-?: свой период и шаг «Топ проблем» — в шапке карточки, а не в строке группы */
   const period = context.setStep && context.periodControl ? { ...context.period, picker: context.periodControl } : null;
   const head = (extra = {}) => block.setHead({ ...(period ? { period } : {}), controls: controls(), ...extra });
-  /* Без выбранной проблемы кнопки «Свернуть цитаты» нет — слой не остаётся развёрнутым */
-  const leaveQuotesView = () => block.isExpanded() && block.setExpanded(false);
+  /* Без выбранной проблемы кнопки «Свернуть таблицу отзывов» нет — слой не остаётся развёрнутым */
+  const leaveReviewsView = () => block.isExpanded() && block.setExpanded(false);
   if (outside) {
-    leaveQuotesView();
+    leaveReviewsView();
     head();
     block.setContent(unavailable('Выбранная ячейка ключевых срезов — вне периода «Топ проблем»', 'Выберите период карточки, который её включает, или снимите выбор в шапке блока.'));
     return;
   }
   if (current.length === 0) {
-    leaveQuotesView();
+    leaveReviewsView();
     head();
     if (driver) block.setContent(unavailable('Нет оценок с выбранной строкой ключевых срезов', 'Снимите выбор в шапке блока или выберите другую строку.'));
     else block.setState(EMPTY);
@@ -1560,7 +1597,7 @@ export function renderVerbatimCards(block, context) {
   shownGroup = state.groupPick;
   /* Табы остаются и у пустого разреза: иначе из него не вернуться; полоса зон — тоже, иначе выбор зоны не снять */
   if (!cards.length) {
-    leaveQuotesView();
+    leaveReviewsView();
     head();
     const marked = CUT_OPTIONS.find(({ value }) => value === selectedCut).empty;
     const empty = state.tilePick === null
@@ -1584,11 +1621,13 @@ export function renderVerbatimCards(block, context) {
     rerenderInPlace(block, context);
     block.element.querySelector('.problem-table [aria-sort] .sort-button')?.focus({ preventScroll: true });
   };
-  const quotesView = block.isExpanded();
-  const split = !quotesView && isSideBySide(context);
-  const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split, expand: quotesAction(block, context) });
-  if (quotesView && !feedSlot.firstElementChild) {
-    leaveQuotesView();
+  const reviewsView = block.isExpanded();
+  const split = isSideBySide(context);
+  const expand = reviewsAction(block, context);
+  const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split, expand });
+  const reviewed = reviewsView ? cards.find(({ key }) => key === state.selected) : null;
+  if (reviewsView && !reviewed) {
+    leaveReviewsView();
     renderVerbatimCards(block, context);
     return;
   }
@@ -1601,7 +1640,7 @@ export function renderVerbatimCards(block, context) {
   const column = element('div', 'verbatim-problems__list');
   const tableParts = [scroll, ...(columns.os ? [versionLegend()] : []), buttons];
   /* На страницах ролей и «Для продакта» — таблица слева, справа сводка с динамикой и цитаты под ней; у аналитика — карточка над таблицей */
-  if (quotesView) column.append(feedSlot);
+  if (reviewed) column.append(reviewsTable(reviewed, state, context, expand));
   else if (split) column.append(toolbar, splitLayout(tableParts, feedSlot));
   else column.append(toolbar, ...(strip ? [strip] : []), feedSlot, ...tableParts);
   const content = element('div', 'problem-view');
@@ -1613,7 +1652,8 @@ export function renderVerbatimCards(block, context) {
     rows: ordered().filter((item) => matchesProblemQuery(item, problemQuery)), columns, base,
     groupPick: state.groupPick, tilePick: chosen, driver,
   })));
-  head({ controls: [driverChip(context), groupFilterChip(), stepTabs(context)].filter(Boolean), actions: [download] });
+  if (reviewed) head({ controls: [driverChip(context)].filter(Boolean) });
+  else head({ controls: [driverChip(context), groupFilterChip(), stepTabs(context)].filter(Boolean), actions: [download] });
   block.setContent(content);
   restoreTableScroll(restoreScroll);
 }
