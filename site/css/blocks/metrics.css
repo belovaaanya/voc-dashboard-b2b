@@ -483,28 +483,17 @@
   justify-content: space-between;
 }
 
-/*
-  J-65: пустая карточка держит анатомию соседних — «—» на месте числа, строка
-  «Нет данных за период» на месте подписи; прочерк декоративный, его не озвучивают
-*/
-.card--metric .state--empty.state--compact::before {
-  content: '—';
-  content: '—' / '';
-  display: block;
-  margin-block-end: var(--space-2);
-  color: var(--color-text-tertiary);
-  font: var(--type-value);
-  letter-spacing: var(--tracking-value);
+/* Пустая карточка — одна строка посередине, без прочерка на месте числа; нижнее поле уравновешивает строку названия */
+.card--metric > .card__body:has(> .state--empty.state--compact) {
+  justify-content: center;
+  align-items: center;
+  padding-block-end: var(--space-8);
+  text-align: center;
 }
 
-.card--metric-big .state--empty.state--compact::before {
-  font: var(--type-display);
-  letter-spacing: var(--tracking-display);
-}
-
-.card--metric-tally .state--empty.state--compact::before {
-  font: var(--type-value-sm);
-  letter-spacing: var(--tracking-value-sm);
+/* Ряд пустых карточек — высотой как с числом: иначе соседнему «Главному выводу» не хватает места */
+.card--metric-big > .card__body:has(> .state--empty.state--compact) {
+  min-height: calc(var(--space-10) * 4);
 }
 
 /* Свечение по плану — общее для карточек (shell.css, «Свечение по плану»); здесь — наведение сегмента */
