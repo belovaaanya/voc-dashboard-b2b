@@ -19,6 +19,7 @@ function page({ matching = ['(hover: hover) and (pointer: fine)'] } = {}) {
   const frames = new Map();
   let nextFrame = 0;
   const rects = { reads: 0 };
+  const view = { opacity: 0 };
   const card = (left) => {
     const host = Object.assign(new FakeElement('section'), { className: 'card pointer-glow-host' });
     host.getBoundingClientRect = () => { rects.reads += 1; return { left, top: 100, width: 400, height: 300 }; };
@@ -28,7 +29,7 @@ function page({ matching = ['(hover: hover) and (pointer: fine)'] } = {}) {
   const matches = new Set(matching);
   const win = {
     matchMedia: (query) => ({ get matches() { return matches.has(query); } }),
-    getComputedStyle: () => ({ getPropertyValue: () => '150ms' }),
+    getComputedStyle: () => ({ opacity: String(view.opacity), getPropertyValue: () => '150ms' }),
     requestAnimationFrame(callback) { nextFrame += 1; frames.set(nextFrame, callback); return nextFrame; },
     cancelAnimationFrame(id) { frames.delete(id); },
   };
@@ -38,7 +39,7 @@ function page({ matching = ['(hover: hover) and (pointer: fine)'] } = {}) {
   const layers = (host) => host.querySelectorAll('.pointer-glow');
   const lit = (host) => layers(host).some((layer) => layer.classList.contains('pointer-glow--on'));
   const spot = (host) => ['x', 'y'].map((axis) => parseFloat(layers(host)[0].style.getPropertyValue(`--pointer-glow-${axis}`)));
-  return { card, send, frame, frames, layers, lit, spot, matches, rects };
+  return { card, send, frame, frames, layers, lit, spot, matches, rects, view };
 }
 
 const outside = { closest: () => null };
@@ -89,6 +90,22 @@ test('уход с карточки, на другую карточку и из �
   assert.equal(lit(first), false);
 });
 
+test('быстрый возврат: непогасшее пятно едет со своего места, погасшее появляется под курсором', () => {
+  const returned = (opacity) => {
+    const { card, send, frame, spot, view } = page();
+    const host = card(0);
+    send('pointermove', host, 10, 110);
+    frame(0);
+    send('pointerover', outside);
+    view.opacity = opacity;
+    send('pointermove', host, 390, 110);
+    frame(100);
+    return spot(host)[0];
+  };
+  assert.equal(returned(0.5), 10);
+  assert.equal(returned(0), 390);
+});
+
 test('касание, меньше движения и меньше прозрачности — без свечения', () => {
   const MOUSE = '(hover: hover) and (pointer: fine)';
   const run = (matching, pointerType) => {
@@ -125,7 +142,7 @@ const styleOffences = (css) => [
   [/\.pointer-glow \{[^}]*pointer-events: none;/, 'перехватывает клики'],
   [/\.pointer-glow \{[^}]*z-index: -2;/, 'поверх содержимого или свечения плана'],
   [/\.pointer-glow-host \{[^}]*isolation: isolate;/, 'уходит под карточку'],
-  [/@media \(prefers-reduced-motion: reduce\), \(prefers-reduced-transparency: reduce\)[^{]*\{\s*\.pointer-glow \{\s*display: none;/, 'не выключается'],
+  [/@media \(prefers-reduced-motion: reduce\), \(prefers-reduced-transparency: reduce\), not all and \(hover: hover\) \{\s*\.pointer-glow \{\s*display: none;/, 'не выключается'],
   [/\[data-plan-glow\^='above'\][^{]*\{[^}]*--card-plan-tone-positive, var\(--color-positive\)/, 'выше плана — не зелёное'],
   [/\[data-plan-glow\^='below'\][^{]*\{[^}]*--pointer-glow-color: var\(--color-negative\)/, 'ниже плана — не красное'],
 ].filter(([rule]) => !rule.test(css)).map(([, name]) => name);
@@ -136,7 +153,8 @@ test('слой под содержимым, клики не перекрывае
   assert.deepEqual(styleOffences(CSS.replace('z-index: -2', 'z-index: 1')), ['поверх содержимого или свечения плана'], 'positive control');
 });
 
-test('плитки ролей «Главной» — карточки со свечением', () => {
+test('каркас включает свечение, плитки ролей «Главной» — его карточки', () => {
+  assert.match(read('site/js/main.js'), /^\s+pointerGlow\(\);$/m);
   assert.match(read('site/js/main.js').match(/id: `role-\$\{index \+ 1\}`[^\n]*/)?.[0] ?? '', /pointer-glow-host/);
 });
 
@@ -166,4 +184,19 @@ test('светлая тема: второстепенный и зелёный т
     }
   }
   assert.ok(worst(light('workspace-solid'), light('pointer-glow-color'), 0.55) < 4.5, 'positive control: плотность образца не прошла бы');
+});
+
+test('тёмная тема: красный текст в центре красного пятна проходит AA, второстепенный — не ниже 3 : 1', () => {
+  const token = (name) => TOKENS.slice(0, LIGHT_AT).match(new RegExp(`--${name}: ([^;]+);`))[1];
+  const surface = rgb(token('color-surface'));
+  const alpha = Number(token('color-text-tertiary').match(/([\d.]+)\)$/)[1]);
+  const under = (colour, strength) => mix(rgb(colour), surface, strength);
+  const red = (strength) => ratio(rgb(token('color-negative')), under(token('color-negative'), strength));
+  const strengthOf = (name) => parseFloat(token(name)) / 100;
+  assert.ok(red(strengthOf('pointer-glow-tone-strength')) >= 4.5);
+  assert.ok(red(0.2) < 4.5, 'positive control: плотнее не прошло бы');
+  for (const [colour, strength] of [['pointer-glow-color', 'pointer-glow-strength'], ['color-negative', 'pointer-glow-tone-strength'], ['color-positive', 'pointer-glow-positive-strength']]) {
+    const background = under(token(colour), strengthOf(strength));
+    assert.ok(ratio(mix([255, 255, 255], background, alpha), background) >= 3, colour);
+  }
 });

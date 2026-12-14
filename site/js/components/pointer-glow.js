@@ -29,6 +29,7 @@ export function pointerGlow(root = document, win = globalThis) {
   const reduced = REDUCED.map((query) => win.matchMedia(query));
   const allowed = (event) => event.pointerType === 'mouse' && mouse.matches && !reduced.some(({ matches }) => matches);
 
+  const lastSpots = new WeakMap();
   let active = null;
   let frame = 0;
 
@@ -36,6 +37,7 @@ export function pointerGlow(root = document, win = globalThis) {
     if (!active) return;
     win.cancelAnimationFrame(frame);
     frame = 0;
+    lastSpots.set(active.layer, active.spot);
     active.layer.classList.remove('pointer-glow--on');
     active = null;
   };
@@ -65,7 +67,10 @@ export function pointerGlow(root = document, win = globalThis) {
     if (active?.host !== host) {
       leave();
       const layer = layerOf(host);
-      active = { host, layer, spot: null, drawnAt: null, follow: milliseconds(win.getComputedStyle(layer).getPropertyValue('--pointer-glow-follow')) };
+      const style = win.getComputedStyle(layer);
+      /* Ещё не погасшее пятно догоняет курсор со своего места, а не перепрыгивает */
+      const spot = Number(style.opacity) > 0 ? lastSpots.get(layer) ?? null : null;
+      active = { host, layer, spot, drawnAt: null, follow: milliseconds(style.getPropertyValue('--motion-follow')) };
     }
     active.pointer = { x: event.clientX, y: event.clientY };
     if (!frame) frame = win.requestAnimationFrame(draw);

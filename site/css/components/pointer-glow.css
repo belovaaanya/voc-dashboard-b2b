@@ -22,7 +22,7 @@
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  transition: opacity var(--pointer-glow-fade) var(--ease-standard);
+  transition: opacity var(--motion-fade) var(--ease-standard);
 }
 
 .pointer-glow--on {
