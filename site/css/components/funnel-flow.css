@@ -1,8 +1,111 @@
 /*
   Воронка этапами-колонками — js/components/funnel-flow.js. Без цвета: внутренний слой — серый по колонкам от
-  `--funnel-fill-start` к `--funnel-fill-end`, внешние — непрозрачные `--funnel-layer-*` (тон, смешанный с подложкой). Место потока, чипа и итога
-  в сетке задаёт блок
+  `--funnel-fill-start` к `--funnel-fill-end`, внешние — непрозрачные `--funnel-layer-*` (тон, смешанный с подложкой).
+  Сетка: итог, затем ступени-колонки во всю высоту — число, чип в потоке, подпись (`--notes` — и второстепенная строка);
+  поток — в строке чипов. Доли колонок задаёт блок, `--funnel-flow-min` — наименьшая высота потока
 */
+.funnel {
+  --funnel-flow-min: calc(var(--space-6) + var(--space-1));
+  display: grid;
+  grid-template-rows: auto auto minmax(var(--funnel-flow-min), 1fr) auto;
+  row-gap: var(--space-1);
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+}
+
+.funnel--notes {
+  grid-template-rows: auto auto minmax(var(--funnel-flow-min), 1fr) auto auto;
+}
+
+.funnel > .funnel-summary {
+  grid-row: 1;
+  grid-column: 1 / -1;
+}
+
+.funnel > .funnel-flow {
+  grid-row: 3;
+  grid-column: 1 / -1;
+  z-index: -1;
+}
+
+.funnel__steps {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.funnel-step {
+  display: grid;
+  grid-row: 2 / -1;
+  grid-template-rows: subgrid;
+  justify-items: center;
+  min-width: 0;
+  padding-inline: var(--space-1);
+  text-align: center;
+}
+
+/* Колонка каждой ступени задана явно: поток занимает среднюю строку во всю ширину, автоплейсмент увёл бы ступени вбок */
+.funnel-step:nth-child(1) { grid-column: 1; }
+.funnel-step:nth-child(2) { grid-column: 2; }
+.funnel-step:nth-child(3) { grid-column: 3; }
+.funnel-step:nth-child(4) { grid-column: 4; }
+.funnel-step:nth-child(5) { grid-column: 5; }
+
+/* Разделители ступеней — во всю высоту, поперёк потока, как в референсе */
+.funnel-step + .funnel-step {
+  border-inline-start: var(--hairline) solid var(--color-border);
+}
+
+.funnel-step > .visually-hidden {
+  grid-row: 1;
+}
+
+.funnel-step__count {
+  grid-row: 1;
+  color: var(--color-text-strong);
+  font: var(--type-funnel-value);
+  letter-spacing: var(--tracking-funnel-value);
+  white-space: nowrap;
+}
+
+.funnel-step__count > .value-empty {
+  color: var(--color-text-tertiary);
+}
+
+.funnel-step__chip-place {
+  grid-row: 2;
+  align-self: center;
+  max-width: 100%;
+}
+
+.funnel-step__label {
+  grid-row: 3;
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  white-space: nowrap;
+}
+
+/* Доля от предыдущей ступени — второстепенно, под подписью */
+.funnel-step__note {
+  grid-row: 4;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  white-space: nowrap;
+}
+
+/* Ответвление — не следующая ступень: отступом от потока и приглушённо, без окраски */
+.funnel-step--branch {
+  margin-inline-start: var(--space-6);
+}
+
+.funnel-step--branch .funnel-step__count {
+  color: var(--color-text-secondary);
+}
+
 /*
   Края потока гаснут: слева — вместе с прогрессивным размытием (FLOW_BLUR), справа — тонкий хвост, короче.
   `contain: size` — пропорция viewBox не растит строку потока: высоту задают соседи, поток её заполняет

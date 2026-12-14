@@ -107,3 +107,40 @@ test('callFunnel: проценты убывают от 100 % всех оцено
   assert.ok(Math.abs(branch.step.share - 200 / 3) < 1e-9, 'в скобках — от попыток');
   assert.equal(callFunnel(callStats([], { items: {} }, { from: '2026-10-01', to: '2026-10-31' }).months[0]).steps[0].share, null, 'пустой месяц — без базы');
 });
+
+async function funnelOf(month) {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { funnelNode } = await import('../site/js/blocks/call-stats.js');
+  const node = funnelNode({ month: '2026-05', attemptShare: null, successShare: null, ...month });
+  const text = (selector) => node.querySelectorAll(selector).map((item) => item.textContent.replace(/\s/g, ' '));
+  return { node, text };
+}
+
+test('CALL-F1 воронка — общая с конверсией: форма по корню доли, малые доли с двумя знаками, недозвон — остаток попыток вне потока', async () => {
+  const { flowHeights, funnelFlow } = await import('../site/js/components/funnel-flow.js');
+  const { node, text } = await funnelOf({ rated: 10000, negative: 2500, attempts: 400, success: 25, failed: 375 });
+  assert.deepEqual(text('.funnel-chip'), ['100,0 %', '25,0 %', '4,0 %', '0,25 %', '3,8 %']);
+  assert.deepEqual(text('.funnel-summary__value'), ['0,25 %'], 'итог — та же доля, что в чипе успешных');
+  assert.deepEqual(text('.funnel-step__note'), ['16,0 % от 1–3', '6,3 % от попыток', 'ещё 93,8 % попыток']);
+  const heights = flowHeights([10000, 2500, 400, 25].map((count) => ({ count })));
+  assert.deepEqual(heights, [1, 0.5, 0.2, 0.05], 'корень доли, а не прямая доля');
+  const path = (svg) => svg.querySelector('.funnel-flow__core').getAttribute('d');
+  assert.equal(path(node), path(funnelFlow(heights, [1, 1, 1, 1])), 'в потоке четыре ступени, без недозвона');
+  const steps = node.querySelectorAll('.funnel-step');
+  assert.deepEqual(steps.map((step) => step.attributes.class.includes('funnel-step--branch')), [false, false, false, false, true]);
+  assert.ok(steps[4].querySelector('.funnel-chip--quiet'));
+  assert.match(steps[4].title, /^Остаток попыток: /);
+});
+
+test('CALL-F2 нули: без сниженных — нить до конца; без попыток доли от них нет; пустой месяц — без итога и потока', async () => {
+  const none = await funnelOf({ rated: 50, negative: 0, attempts: 0, success: 0, failed: 0 });
+  assert.equal(none.node.querySelectorAll('.funnel-flow__core').length > 0, true);
+  assert.deepEqual(none.text('.funnel-step__note'), [], 'делить не на что');
+  assert.deepEqual(none.text('.funnel-summary__value'), ['0,00 %']);
+  const empty = await funnelOf({ rated: 0, negative: 0, attempts: 0, success: 0, failed: 0 });
+  assert.equal(empty.node.querySelectorAll('.funnel-flow__core').length, 0);
+  assert.equal(empty.node.querySelector('.funnel-summary'), null);
+  assert.equal(empty.node.querySelectorAll('.value-empty').length, 5, 'доли — прочерком');
+  assert.doesNotMatch(empty.node.textContent, /NaN|null|undefined/);
+});

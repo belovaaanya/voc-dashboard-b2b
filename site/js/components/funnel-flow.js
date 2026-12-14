@@ -1,10 +1,46 @@
 /*
   Воронка этапами-колонками (референс пользователя 08.12): поток сужается слева направо по толщинам ступеней, над
   потоком — итог с изменением, в потоке у каждой ступени — чип доли. Без цвета: внутренний слой — серый по колонкам
-  от светлого к тёмному, два внешних слоя — светлее подложки. Числа и подписи ступеней — у блока (docs/ui-library.md)
+  от светлого к тёмному, два внешних слоя — светлее подложки. Состав и тексты ступеней, доли ширины колонок — у блока
+  (docs/ui-library.md)
 */
 
+import { formatShare, formatShareFine } from '../core/format.js';
 import { element, svgNode } from '../ui/dom.js';
+
+/*
+  Поток строится по числам ступеней (просьба пользователя 17.11: «чтобы по реальным данным строился»). Толщина ступени —
+  корень её доли от базы: `√(n / база)`, не тоньше нити. Корень, а не прямая доля: оценок ≈10 % MAU, сниженных — доли
+  процента, в прямой шкале всё правее первой ступени было бы нитью; логарифм сплющил бы перепад, который и есть смысл воронки
+*/
+const FLOW_THREAD = 0.02;
+
+/** Толщина ступени — доля самой толстой: `√(n / base)`, не тоньше нити; числа нет — null (поток там не рисуется). */
+function flowHeight(count, base) {
+  if (!Number.isFinite(count) || !base) return null;
+  return Math.max(FLOW_THREAD, Math.sqrt(count / base));
+}
+
+/**
+ * Толщины ступеней `steps` (`count`; null — числа нет) для `funnelFlow`. `base` — первая известная ступень, если блок не
+ * задал свою. До первой известной ступени потока нет, пропуск внутри — среднее геометрическое соседей, после последней
+ * известной — её толщина.
+ */
+export function flowHeights(steps, base = steps.find(({ count }) => Number.isFinite(count) && count > 0)?.count) {
+  const heights = steps.map(({ count }) => flowHeight(count, base));
+  const first = heights.findIndex((height) => height !== null);
+  if (first < 0) return heights;
+  for (let index = first + 1; index < heights.length; index += 1) {
+    if (heights[index] !== null) continue;
+    const next = heights.slice(index + 1).find((height) => height !== null);
+    heights[index] = next ? Math.sqrt(heights[index - 1] * next) : heights[index - 1];
+  }
+  return heights;
+}
+
+export const isFineShare = (share) => share !== null && share < 1;
+/** Доля ступени и итога: меньше 1 % — с двумя знаками, иначе малые ступени читались бы одинаково. */
+export const funnelShare = (share) => (isFineShare(share) ? formatShareFine(share) : formatShare(share));
 
 export const FLOW_VIEW = { width: 500, height: 100 };
 /* Внутренний слой самой толстой ступени — доля высоты строки потока; внешние шире на долю своей толщины */
@@ -203,4 +239,39 @@ export function funnelSummary({ value, context, label = '', change = null, base 
     summary.append(side);
   }
   return summary;
+}
+
+/**
+ * Ступень воронки: сверху число `figure` (узлы), в потоке — `chip` (`funnelChip` или null), снизу подпись `caption` и
+ * второстепенно `note`. `name` — полное название для screen reader, `title` — подсказка; `branch` — не следующая
+ * ступень, а ответвление вне потока: отступом и приглушённо.
+ */
+export function funnelStep({ name = '', title = name, figure, chip = null, caption, note = '', branch = false }) {
+  const item = element('li', branch ? 'funnel-step funnel-step--branch' : 'funnel-step');
+  if (title) item.title = title;
+  if (name) item.append(element('span', 'visually-hidden', `${name}: `));
+  const count = element('span', 'funnel-step__count');
+  count.append(...figure);
+  const place = element('span', 'funnel-step__chip-place');
+  if (chip) place.append(chip);
+  const label = element('span', 'funnel-step__label', caption);
+  label.setAttribute('aria-hidden', 'true');
+  item.append(count, place, label);
+  if (note) item.append(element('span', 'funnel-step__note', note));
+  return item;
+}
+
+/**
+ * Воронка целиком: итог, поток под колонками, ступени. Доли ширины колонок задаёт стиль блока `className`
+ * (`grid-template-columns`) — те же, что переданы `funnelFlow`; `notes` — под подписями есть строка `note`.
+ * `decorative` — каркас заглушки: ступени не озвучиваются.
+ */
+export function funnelLayout({ summary = null, flow, steps, className, notes = false, decorative = false }) {
+  const layout = element('div', `funnel${notes ? ' funnel--notes' : ''} ${className}`);
+  const list = element('ol', 'funnel__steps');
+  if (decorative) list.setAttribute('aria-hidden', 'true');
+  else list.setAttribute('role', 'list');
+  list.append(...steps);
+  layout.append(...[summary, flow, list].filter(Boolean));
+  return layout;
 }

@@ -13,104 +13,18 @@
 }
 
 /*
-  Воронка — общий funnelFlow, как «Конверсия опроса в оценку»: итог сверху, поток под четырьмя колонками ступеней,
-  ответвление «Недозвон или отказ» — пятой колонкой вне потока, приглушённо
+  Воронка — общая с «Конверсией опроса в оценку» (funnel-flow.css): поток под четырьмя колонками ступеней, «Недозвон или
+  отказ» — пятой колонкой вне потока
 */
 .call-funnel {
-  display: grid;
   /* Высоту карточки не ограничивает строка шапки: поток не ниже 64 px, иначе он прятался за чипами */
-  grid-template-rows: auto auto minmax(calc(var(--space-8) * 2), 1fr) auto auto;
-  row-gap: var(--space-1);
+  --funnel-flow-min: calc(var(--space-8) * 2);
   /* Ответвление шире ступени: подпись «Недозвон или отказ» в одну строку при отступе от потока */
-  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr);
-  min-width: 0;
-  position: relative;
-  isolation: isolate;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.35fr);
 }
 
-.call-funnel > .funnel-summary {
-  grid-row: 1;
-  grid-column: 1 / -1;
-}
-
-/* Поток — средняя строка под четырьмя колонками: ответвление не часть потока */
-.call-funnel__flow {
-  grid-row: 3;
+.call-funnel > .call-funnel__flow {
   grid-column: 1 / 5;
-  z-index: -1;
-}
-
-.call-funnel__steps {
-  display: contents;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.call-funnel__step {
-  display: grid;
-  grid-row: 2 / -1;
-  grid-template-rows: subgrid;
-  justify-items: center;
-  min-width: 0;
-  padding-inline: var(--space-1);
-  text-align: center;
-}
-
-.call-funnel__step:nth-child(1) { grid-column: 1; }
-.call-funnel__step:nth-child(2) { grid-column: 2; }
-.call-funnel__step:nth-child(3) { grid-column: 3; }
-.call-funnel__step:nth-child(4) { grid-column: 4; }
-.call-funnel__step:nth-child(5) { grid-column: 5; }
-
-/* Разделители ступеней — во всю высоту, поперёк потока */
-.call-funnel__step + .call-funnel__step {
-  border-inline-start: var(--hairline) solid var(--color-border);
-}
-
-/* Ответвление от попыток — отступом от потока, а не следующей ступенью */
-.call-funnel__step--branch {
-  margin-inline-start: var(--space-2);
-}
-
-.call-funnel__step > .visually-hidden {
-  grid-row: 1;
-}
-
-.call-funnel__count {
-  grid-row: 1;
-  color: var(--color-text-strong);
-  font: var(--type-funnel-value);
-  letter-spacing: var(--tracking-funnel-value);
-  white-space: nowrap;
-}
-
-.call-funnel__chip-place {
-  grid-row: 2;
-  align-self: center;
-  max-width: 100%;
-}
-
-.call-funnel__label {
-  grid-row: 3;
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
-}
-
-/* Доля от предыдущей ступени — второстепенно, под подписью */
-.call-funnel__step-share {
-  grid-row: 4;
-  min-height: 1lh;
-  color: var(--color-text-tertiary);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
-  white-space: nowrap;
-}
-
-/* Ответвление приглушено и не окрашено: ни успех, ни провал — недозвон и отказ одной фразой экспертизы не различить */
-.call-funnel__step--branch .call-funnel__count {
-  color: var(--color-text-secondary);
 }
 
 /*

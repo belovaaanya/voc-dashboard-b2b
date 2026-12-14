@@ -91,14 +91,14 @@ test('CONV-7 пустые состояния с причиной: узкий ф�
 test('CONV-8 карточка: сверху число, в потоке чип доли от MAU, снизу подпись; MAU — 100 %; малые доли — два знака; итог — доля «с ОС»', async () => {
   const view = await renderCard({});
   assert.equal(view.head.note, 'от MAU за май');
-  const steps = view.content.querySelectorAll('.conversion__step');
+  const steps = view.content.querySelectorAll('.funnel-step');
   const text = (node) => node?.textContent.replace(/\s/g, ' ');
   assert.deepEqual(steps.map((step) => text(step.querySelector('.conversion__value'))), ['100,0 %', '20,0 %', '0,20 %', '0,10 %', '0,10 %'], 'меньше 1 % — два знака');
   assert.ok(steps.every((step) => step.querySelector('.funnel-chip')), 'доля — в чипе');
-  assert.deepEqual(steps.map((step) => text(step.querySelector('.conversion__count'))), ['1 000 пользователей, ', '200 клиентов, ', '2 оценки, ', '1 оценка, ', '1 оценка, ']);
-  assert.deepEqual(steps.map((step) => text(step.querySelector('.conversion__label'))), ['MAU', 'Опрос', 'Оценки', '1–3', 'С ОС']);
+  assert.deepEqual(steps.map((step) => text(step.querySelector('.funnel-step__count'))), ['1 000 пользователей, ', '200 клиентов, ', '2 оценки, ', '1 оценка, ', '1 оценка, ']);
+  assert.deepEqual(steps.map((step) => text(step.querySelector('.funnel-step__label'))), ['MAU', 'Опрос', 'Оценки', '1–3', 'С ОС']);
   /* Порядок в ступени — как в референсе: число, чип, подпись */
-  assert.deepEqual([...steps[0].children].slice(1).map((node) => node.attributes.class), ['conversion__count', 'conversion__chip-place', 'conversion__label']);
+  assert.deepEqual([...steps[0].children].slice(1).map((node) => node.attributes.class), ['funnel-step__count', 'funnel-step__chip-place', 'funnel-step__label']);
   const summary = view.content.querySelector('.funnel-summary');
   assert.equal(text(summary.querySelector('.funnel-summary__value')), '0,10 %');
   assert.equal(text(summary.querySelector('.funnel-summary__context')), 'С ОС · 1 из 1 000 MAU', 'одной строкой с долей: коротко');
@@ -123,7 +123,7 @@ test('CONV-11 изменение малой доли — два знака: ин
   const previous = [rating({ mark: 5, appeal_date: '2026-04-10' }), rating({ mark: 5, appeal_date: '2026-04-10' }), rating({ mark: 5, appeal_date: '2026-04-10' })];
   const rows = [...previous, rating({ mark: 5, appeal_date: '2026-04-01' }), rating({ mark: 5, appeal_date: '2026-05-31' })];
   const view = await renderCard({ rows, select: () => ({ rows: previous }), audience: [AUDIENCE, { ...AUDIENCE, month: '2026-04' }] });
-  const rated = view.content.querySelectorAll('.conversion__step')[2];
+  const rated = view.content.querySelectorAll('.funnel-step')[2];
   assert.match(rated.querySelector('.conversion__change').textContent, /^падение 0,10\sп\.\sп\./, '0,20 % против 0,30 %');
   /* Иерархия (созвон с дизайнером 17.11): рядом с долей — только стрелка, дельта в п. п. и база — в подсказке */
   const change = rated.querySelector('.delta');
@@ -137,7 +137,7 @@ test('CONV-12 узкая карточка: оценки, 1–3 и «с ОС» о
   const rows = [rating({ mark: 5, appeal_date: '2026-04-01' }), rating({ mark: 5, appeal_date: '2026-05-31' })];
   const view = await renderCard({ compact: true, rows, select: () => ({ rows: [rating({ mark: 5 })] }), audience: [AUDIENCE, { ...AUDIENCE, month: '2026-04' }] });
   assert.match(view.content.attributes.class, /conversion--compact/);
-  assert.equal(view.content.querySelectorAll('.conversion__step').length, 3);
+  assert.equal(view.content.querySelectorAll('.funnel-step').length, 3);
   /* Колонка ≈70 px: стрелка рядом с долей не помещается — изменение ступени только для screen reader и в подсказке */
   const changes = view.content.querySelectorAll('.conversion__change');
   assert.ok(changes.some((node) => node.querySelector('.delta')), 'positive control: изменение у ступеней есть');
@@ -152,22 +152,21 @@ test('CONV-12 узкая карточка: оценки, 1–3 и «с ОС» о
 test('CONV-9 сетка: итог, поток, ступени; поток — в строке чипов во всю ширину, разделители — во всю высоту', async () => {
   const { readRepo, cssOnly } = await import('./helpers/source-scan.js');
   const view = await renderCard({});
-  assert.deepEqual([...view.content.children].map((node) => node.attributes.class.split(' ')[0]), ['funnel-summary', 'funnel-flow', 'conversion__steps']);
-  const css = cssOnly(readRepo('site/css/blocks/metrics.css')).replace(/\s+/g, ' ');
+  assert.deepEqual([...view.content.children].map((node) => node.attributes.class.split(' ')[0]), ['funnel-summary', 'funnel-flow', 'funnel__steps']);
   const component = cssOnly(readRepo('site/css/components/funnel-flow.css')).replace(/\s+/g, ' ');
-  const rule = (selector) => css.match(new RegExp(`(?:^|\\}) ?${selector.replace(/[.:+]/g, '\\$&')} \\{([^}]*)\\}`))[1];
-  assert.match(rule('.conversion'), /grid-template-rows: auto auto minmax\(calc\(var\(--space-6\) \+ var\(--space-1\)\), 1fr\) auto/);
+  const rule = (selector) => component.match(new RegExp(`(?:^|\\}) ?${selector.replace(/[.:+>]/g, '\\$&')} \\{([^}]*)\\}`))[1];
+  assert.match(rule('.funnel'), /--funnel-flow-min: calc\(var\(--space-6\) \+ var\(--space-1\)\);.*grid-template-rows: auto auto minmax\(var\(--funnel-flow-min\), 1fr\) auto;/);
   /* Пропорция viewBox не растит строку потока: высоту строки шапки задают соседи — иначе карточка опускалась ниже «Главного вывода» */
   assert.match(component, /\.funnel-flow \{[^}]*contain: size/);
   /* Растяжение по строке, а не height: 100%: WebKit окна приложения считал процент от всей сетки, и поток вылезал за карточку */
   assert.match(component, /\.funnel-flow \{[^}]*align-self: stretch/);
   for (const file of ['site/css/blocks/metrics.css', 'site/css/blocks/call-stats.css']) {
-    assert.doesNotMatch(cssOnly(readRepo(file)).replace(/\s+/g, ' '), /\.(conversion__beam|call-funnel__flow) \{[^}]*height: 100%/, file);
+    assert.doesNotMatch(cssOnly(readRepo(file)).replace(/\s+/g, ' '), /funnel[\w-]* \{[^}]*height: 100%/, file);
   }
-  assert.match(rule('.conversion__beam'), /grid-row: 3/);
-  assert.match(rule('.conversion__step'), /grid-row: 2 \/ -1/);
-  assert.match(rule('.conversion__chip-place'), /grid-row: 2/, 'вторая строка подсетки ступени — строка потока');
-  assert.doesNotMatch(rule('.conversion__step + .conversion__step'), /border-image/, 'разделитель не гаснет над потоком');
+  assert.match(rule('.funnel > .funnel-flow'), /grid-row: 3; grid-column: 1 \/ -1/);
+  assert.match(rule('.funnel-step'), /grid-row: 2 \/ -1/);
+  assert.match(rule('.funnel-step__chip-place'), /grid-row: 2/, 'вторая строка подсетки ступени — строка потока');
+  assert.doesNotMatch(rule('.funnel-step + .funnel-step'), /border-image/, 'разделитель не гаснет над потоком');
   assert.match(component, /\.funnel-flow \{[^}]*pointer-events: none/);
 });
 
@@ -204,7 +203,7 @@ test('CONV-14 незаконченный период — последний п�
   assert.equal(view.head.note, 'за октябрь — последний полный месяц, от MAU', 'подпись называет месяц явно');
   assert.deepEqual(asked[0], ['2026-10-01', '2026-10-31'], 'срез — октября, а не ноябрьский');
   assert.deepEqual(asked[1], ['2026-09-01', '2026-09-30'], 'изменение — к сентябрю');
-  const counts = view.content.querySelectorAll('.conversion__count').map((node) => node.textContent.replace(/\s/g, ' '));
+  const counts = view.content.querySelectorAll('.funnel-step__count').map((node) => node.textContent.replace(/\s/g, ' '));
   assert.equal(counts[2], '2 оценки, ', 'оценки октября');
   const { CONVERSION_STATES } = await import('../site/js/blocks/conversion.js');
   const none = await renderCard({ period: november, rows: [rating({ mark: 5, appeal_date: '2026-10-20' })], select });
@@ -223,8 +222,8 @@ test('CONV-15 листа MAU нет совсем — приглушённая к
     const note = layout.querySelector('.conversion__pending');
     assert.equal(note.getAttribute('role'), 'status', 'скринридер читает надпись');
     assert.match(note.textContent, /^Данные в процессе сбора\. Подключаем MAU и рассылки опроса$/);
-    assert.equal(layout.querySelector('.conversion__steps').getAttribute('aria-hidden'), 'true', 'каркас ступеней не озвучивается');
-    assert.equal(layout.querySelector('.conversion__beam').getAttribute('aria-hidden'), 'true');
+    assert.equal(layout.querySelector('.funnel__steps').getAttribute('aria-hidden'), 'true', 'каркас ступеней не озвучивается');
+    assert.equal(layout.querySelector('.funnel-flow').getAttribute('aria-hidden'), 'true');
     /* Поток условный: от левого края карточки (колонка MAU), а не от оценок */
     assert.match(layout.querySelector('.funnel-flow__core').getAttribute('d'), /^M0 /);
     assert.equal(layout.querySelectorAll('.funnel-chip').length, 0, 'без чипов долей');
@@ -238,7 +237,7 @@ test('CONV-15 листа MAU нет совсем — приглушённая к
     /* Подписи ступеней — «MAU», «ОПРОС», «ОЦЕНКИ», «1–3», «С ОС»: «1–3» — название ступени, других цифр в карточке нет */
     assert.doesNotMatch(layout.textContent.replace('1–3', ''), /\d/, 'ни одного числа, похожего на данные');
     /* Раскладка — как с данными, без итога; надпись последней — поверх потока и ступеней */
-    assert.deepEqual([...layout.children].map((node) => node.attributes.class.split(' ')[0]), ['funnel-flow', 'conversion__steps', 'conversion__pending']);
+    assert.deepEqual([...layout.children].map((node) => node.attributes.class.split(' ')[0]), ['funnel-flow', 'funnel__steps', 'conversion__pending']);
   }
   assert.doesNotMatch(PENDING.title + PENDING.detail, /progress|\d/, 'без «in progress» и сроков');
   const { readRepo, cssOnly } = await import('./helpers/source-scan.js');
@@ -271,7 +270,6 @@ test('CONV-17 поток — общий funnelFlow: серый по колонк
   const { beamNode } = await import('../site/js/blocks/conversion.js');
   const steps = [['mau', 1000], ['sent', 300], ['rated', 100], ['negative', 4], ['feedback', 3]].map(([key, count]) => ({ key, count }));
   const svg = beamNode(steps, false);
-  assert.ok(svg.attributes.class.split(' ').includes('conversion__beam'));
   const all = [...svg.querySelectorAll('*')];
   const byId = Object.fromEntries(all.filter((node) => node.getAttribute('id')).map((node) => [node.getAttribute('id'), node]));
   const ref = (value) => value?.match(/#([^)]+)/)?.[1];
@@ -311,23 +309,24 @@ test('CONV-17 поток — общий funnelFlow: серый по колонк
 test('CONV-18 толщина потока — по числам ступеней: корень доли от первой известной, не тоньше нити; без числа потока нет', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
-  const { beamHeights, beamNode } = await import('../site/js/blocks/conversion.js');
+  const { beamNode } = await import('../site/js/blocks/conversion.js');
+  const { flowHeights } = await import('../site/js/components/funnel-flow.js');
   const steps = (counts) => ['mau', 'sent', 'rated', 'negative', 'feedback'].map((key, index) => ({ key, count: counts[index] }));
-  const heights = beamHeights(steps([10000, 2500, 400, 100, 1]));
+  const heights = flowHeights(steps([10000, 2500, 400, 100, 1]));
   /* Корень: доля 25 % → половина толщины MAU, 4 % → пятая часть, 1 % → десятая */
   assert.deepEqual(heights.slice(0, 4).map((value) => Number((value / heights[0]).toFixed(6))), [1, 0.5, 0.2, 0.1]);
   assert.ok(heights[4] > 0 && heights[4] < heights[3], 'малая ступень — нить, но не ноль');
   /* Другие данные — другая форма: у потока нет зашитых ширин */
-  const other = beamHeights(steps([10000, 9000, 4000, 1000, 500]));
+  const other = flowHeights(steps([10000, 9000, 4000, 1000, 500]));
   assert.ok(other[2] > heights[2] * 2, 'больше оценивших — поток у оценок толще');
   /* Без MAU и опроса — база оценки, слева потока нет */
-  const pending = beamHeights(steps([null, null, 400, 100, 25]));
+  const pending = flowHeights(steps([null, null, 400, 100, 25]));
   assert.deepEqual(pending.slice(0, 2), [null, null], 'ступени без числа — без потока, форма не выдумана');
   assert.deepEqual(pending.slice(2).map((value) => Number((value / pending[2]).toFixed(6))), [1, 0.5, 0.25]);
   const svg = beamNode(steps([null, null, 400, 100, 25]), false);
   assert.match(svg.querySelector('.funnel-flow__core').getAttribute('d'), /^M200 /, 'поток начинается у левого края колонки оценок (третья из пяти равных)');
   /* Пропуск внутри известных — среднее геометрическое соседей */
-  const gap = beamHeights(steps([10000, null, 100, 25, 4]));
+  const gap = flowHeights(steps([10000, null, 100, 25, 4]));
   assert.ok(Math.abs(gap[1] - Math.sqrt(gap[0] * gap[2])) < 1e-9);
   /* Чисел нет совсем — потока нет */
   assert.equal(beamNode(steps([null, null, null, null, null]), false).querySelectorAll('.funnel-flow__core').length, 0);
