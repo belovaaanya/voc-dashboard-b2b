@@ -241,8 +241,8 @@ function compareComplaints(split, namesOf) {
 
 export const compareProblems = (split, reference) => compareComplaints(split, (row) => complaintProblemsOf(row, reference));
 
-/** Категории негатива — та же проекция ДКО, что у ключевых срезов. */
-export const compareCategories = (split, reference) => compareComplaints(split, (row) => CATEGORY_CUT.values(row, reference));
+/** Категории негатива — проекция ДКО ключевых срезов, но только у жалоб: оценка 5 с категорией — не жалоба, как у проблем. */
+export const compareCategories = (split, reference) => compareComplaints(split, (row) => (row.mark > 4 ? [] : CATEGORY_CUT.values(row, reference)));
 
 const loweredCount = (groups) => groups.reduce((sum, { rows }) => sum + rows.filter(({ mark }) => mark < 5).length, 0);
 

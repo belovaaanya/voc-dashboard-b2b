@@ -114,6 +114,8 @@ test('FR-9 блок: все версии раскрыты, полоска без
   const lanes = root.querySelectorAll('.feature-gantt__lane');
   const stageOf = (node) => node.attributes.class.match(/milestone--(\w+)/)[1];
   assert.deepEqual(lanes.map((lane) => lane.querySelectorAll('.feature-gantt__milestone').map(stageOf)), [['10k', '100k', 'all'], ['10k', '100k'], ['all']]);
+  const lookOf = (point) => point.getAttribute('class').match(/\b(?:ring|halo|tone--\w+)/g).join(' ');
+  assert.deepEqual(lanes[0].querySelectorAll('.glass-bar-point').map(lookOf), ['ring tone--quiet', 'tone--quiet', 'halo tone--positive'], 'форма точки — ступень');
   assert.deepEqual(lanes.map((lane) => texts(lane, '.feature-gantt__date')), [['01.04', '01.05', '20.05'], ['03.04', '02.05'], ['01.03']]);
   assert.deepEqual(texts(root, '.feature-gantt__date--all'), ['20.05', '01.03'], '«на всех» — зелёным днём');
   assert.deepEqual(lanes.map((lane) => lane.getAttribute('aria-label')), ['Новая', 'Идёт', 'Старая'], 'имя дорожки — без видимых дат, скрытых от screen reader');

@@ -34,8 +34,9 @@ export function marksChart(marks) {
   return chart;
 }
 
-/* Ближе стольких процентов шкалы точка раскатки закрыла бы кольцо */
+/* Ближе стольких процентов шкалы точка раскатки закрыла бы кольцо; с ореолом она шире */
 const NEAR = 1;
+const NEAR_HALO = 2;
 
 /** Полоска между группами на общей шкале таблицы; числа стоят рядом в ячейках, поэтому диктору график не нужен. */
 export function gapNode({ inside, outside }, scale, tone) {
@@ -44,7 +45,7 @@ export function gapNode({ inside, outside }, scale, tone) {
   const places = { inside: inside.value, outside: outside.value };
   if (inside.value !== null && outside.value !== null) {
     const [from, to] = [scale.at(inside.value), scale.at(outside.value)].sort((left, right) => left - right);
-    if (to - from < NEAR) track.classList.add('rollout-gap--near');
+    if (to - from < (tone ? NEAR_HALO : NEAR)) track.classList.add('rollout-gap--near');
     const bar = element('span', 'rollout-gap__bar glass-bar');
     bar.style.setProperty('--rollout-from', `${from}%`);
     bar.style.setProperty('--rollout-to', `${to}%`);

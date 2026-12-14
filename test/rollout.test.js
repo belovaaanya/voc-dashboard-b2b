@@ -380,7 +380,7 @@ test('шкала полосок: разница в сотую не растяг�
   assert.ok(edge.max === 5 && Math.abs(edge.max - edge.min - 0.2) < 1e-9 && edge.at(5) <= 100);
 });
 
-test('категории негатива — доля от всех оценок группы; отказ говорить и пустая категория ДКО жалобой не считаются', () => {
+test('категории негатива — доля от всех оценок группы; отказ говорить, пустая категория ДКО и оценка 5 жалобой не считаются', () => {
   const REFUSED = 'Клиент отказался говорить';
   const inside = group([2, 2, 2, 5], 1);
   Object.assign(inside.rows[0], { category: 'Исходная', dko_category: 'Тарифы' });
@@ -390,6 +390,7 @@ test('категории негатива — доля от всех оцено�
   Object.assign(outside.rows[0], { dko_category: 'Тарифы' });
   Object.assign(outside.rows[1], { dko_category: 'Сервис' });
   Object.assign(outside.rows[2], { category: REFUSED });
+  Object.assign(outside.rows[3], { dko_category: 'Тарифы' });
   const { rows, data } = join(inside, outside);
   const compare = () => compareCategories(splitByPins(rows, listOf(1, 4), data, 0), null).map(({ name, inside: left, outside: right, delta }) => [name, left.count, left.value, right.count, right.value, delta]);
   assert.deepEqual(compare(), [['Тарифы', 1, 25, 1, 20, 5], ['Сервис', 0, 0, 1, 20, -20]]);
@@ -425,11 +426,43 @@ test('полоска строки: точки групп, ореол тольк�
   assert.deepEqual(points(draw(5, 4, 'positive')), ['ring tone--quiet', 'halo tone--positive']);
   assert.deepEqual(points(draw(4, 5, 'negative')), ['ring tone--quiet', 'halo tone--negative']);
   const near = (node) => node.classList.contains('rollout-gap--near');
-  assert.deepEqual([near(draw(4.5, 4.5)), near(draw(4.5, 4.51)), near(draw(4.5, 4.6))], [true, true, false]);
+  assert.deepEqual([near(draw(4.5, 4.5)), near(draw(4.5, 4.51)), near(draw(4.5, 4.6)), near(draw(4.5, 4.515)), near(draw(4.5, 4.515, 'positive'))], [true, true, false, false, true]);
+  const place = (node, name) => Number.parseFloat(node.style.getPropertyValue(name));
+  for (const [left, right] of [[4, 5], [5, 4]]) {
+    const node = draw(left, right);
+    const bar = node.querySelector('.glass-bar');
+    assert.deepEqual([place(bar, '--rollout-from'), place(bar, '--rollout-to')], [scale.at(4), scale.at(5)]);
+    assert.deepEqual(['inside', 'outside'].map((key) => place(node.querySelector(`.rollout-gap__point--${key}`), '--rollout-at')), [scale.at(left), scale.at(right)]);
+  }
   for (const [node, left] of [[draw(4, null), 'tone--quiet'], [draw(null, 4), 'ring tone--quiet']]) {
     assert.deepEqual(points(node), [left]);
     assert.equal(node.querySelectorAll('.glass-bar').length, 0);
   }
+});
+
+test('«Где разница»: рост доли жалоб — красный, снижение — зелёный, случайная разница — серая', () => {
+  const names = ['Тарифы', 'Сервис', 'Поиск'];
+  const part = (counts, start) => {
+    const result = group(Array(200).fill(5), start, { dko_category: null });
+    let index = 0;
+    counts.forEach((count, at) => {
+      for (const end = index + count; index < end; index += 1) Object.assign(result.rows[index], { mark: 2, dko_category: names[at] });
+    });
+    return result;
+  };
+  const { rows, data } = join(part([80, 10, 21], 1), part([10, 80, 20], 1000));
+  const { id } = saveRollout({ name: 'Цвет', date: '2026-04-01', pins: listOf(1, 200) });
+  const block = createBlock({ id: 'rollout-cuts', title: 'Где разница' });
+  renderRolloutCuts(block, {
+    period: { from: '2026-05-01', to: '2026-05-31' }, pins: { status: 'ready', data }, reference: null, slice: rows, state: { rollout: id },
+    select: () => ({ rows: [] }), label: (_, name) => name,
+  });
+  block.element.querySelectorAll('.segmented__tab')[3].click();
+  assert.match(textOf(block.element), /Тарифы.*Поиск.*Сервис/);
+  const tones = block.element.querySelectorAll('.rollout-gap__point--inside').map((point) => point.getAttribute('class').match(/tone--\w+/)[0]);
+  assert.deepEqual(tones, ['tone--negative', 'tone--quiet', 'tone--positive']);
+  block.element.querySelectorAll('.segmented__tab')[0].click();
+  removeRollout(id);
 });
 
 test('график: перерисовка по размеру прячет подсказку и возвращает фокус на тот же шаг', async () => {
