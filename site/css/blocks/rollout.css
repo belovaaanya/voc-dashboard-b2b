@@ -286,54 +286,37 @@
   justify-content: space-between;
 }
 
-/* «Гантель»: дорожка во всю колонку, точки — по общей шкале таблицы */
+/* Полоска от группы до группы по общей шкале таблицы, на концах — точки групп */
 .rollout-gap {
-  --rollout-bridge: var(--color-border-strong);
-
   position: relative;
   display: block;
-  height: var(--space-4);
+  height: var(--space-5);
 }
 
-.rollout-gap--toned {
-  --rollout-bridge: var(--tone);
-}
-
-.rollout-gap::before,
-.rollout-gap__bridge {
+.rollout-gap__bar,
+.rollout-gap__point {
   position: absolute;
   inset-block-start: 50%;
-  border-radius: var(--radius-pill);
-  content: '';
   translate: 0 -50%;
 }
 
-.rollout-gap::before {
-  inset-inline: 0;
-  height: var(--divider-width);
-  background: var(--chart-grid);
-}
-
-.rollout-gap__bridge {
+.rollout-gap__bar {
   inset-inline: var(--rollout-from) calc(100% - var(--rollout-to));
-  height: var(--space-1);
-  background: var(--rollout-bridge);
 }
 
-.rollout-gap__end {
+.rollout-gap__fill {
   position: absolute;
-  inset-block-start: 50%;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.rollout-gap__point {
   inset-inline-start: var(--rollout-at);
-  width: var(--space-3);
-  height: var(--space-3);
-  border-radius: var(--radius-pill);
-  background: var(--color-text-strong);
   translate: -50% -50%;
 }
 
-.rollout-gap__end--outside {
-  width: var(--space-4);
-  height: var(--space-4);
-  border: calc(var(--divider-width) * 2) solid var(--chart-line-neutral);
-  background: var(--color-surface);
+/* Точки почти совпали: кольцо шире, чтобы точка раскатки его не закрыла */
+.rollout-gap--near .rollout-gap__point--outside {
+  width: calc(var(--status-dot-size) + var(--space-2));
+  height: calc(var(--status-dot-size) + var(--space-2));
 }

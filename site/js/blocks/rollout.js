@@ -1,10 +1,11 @@
 /*
   Страница «Сравнение выборок» (docs/blocks-rollout.md): список пинов с названием и датой начала, сравнение клиентов раскатки и остальных,
-  продукты, триггеры и проблемы обеих групп. Продукт раскатки может быть любым. Период и фильтры — шапки дашборда. Расчёт — core/rollout.js, списки — state/rollouts.js
+  продукты, триггеры, проблемы и категории негатива обеих групп. Продукт раскатки может быть любым. Период и фильтры — шапки дашборда. Расчёт — core/rollout.js, списки — state/rollouts.js
 */
 
 import { EMPTY, ERROR, LOADING } from '../shell/block.js';
 import { compareChart, compareLegend } from '../components/compare-lines.js';
+import { legendItem, legendList } from '../components/legend.js';
 import { delta } from '../components/delta.js';
 import { emptyValue } from '../components/empty-value.js';
 import { pagingButtons } from '../components/paging.js';
@@ -16,7 +17,7 @@ import { isIsoDate } from '../core/dates.js';
 import { trendOf } from '../core/metrics.js';
 import { parsePinText } from '../core/pin-list.js';
 import { recentCache } from '../core/recent.js';
-import { MINIMUM_CLIENTS, PIN_KINDS, compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutSeries, splitByPins } from '../core/rollout.js';
+import { MINIMUM_CLIENTS, PIN_KINDS, compareCategories, compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutSeries, splitByPins } from '../core/rollout.js';
 import { appState, postJson } from '../io/desktop.js';
 import { PIN_FILE_TYPES, readPinFile } from '../io/pin-file.js';
 import { NAME_MAX, currentRollout, listRollouts, removeRollout, saveRollout } from '../state/rollouts.js';
@@ -28,7 +29,8 @@ const PINS = ['пин', 'пина', 'пинов'];
 const CONFIRM_MS = 4000;
 const PAGE_ROWS = 10;
 const CLIENTS = ['клиент', 'клиента', 'клиентов'];
-const CUTS = [{ value: 'products', label: 'Продукты' }, { value: 'triggers', label: 'Триггеры' }, { value: 'problems', label: 'Проблемы' }];
+const CUTS = [{ value: 'products', label: 'Продукты' }, { value: 'triggers', label: 'Триггеры' }, { value: 'problems', label: 'Проблемы' },
+  { value: 'categories', label: 'Категории негатива' }];
 
 /* Открытая форма: `{ id, name, date, text, message, form }`; пришли пины или сменился период — узел формы тот же, ввод и фокус на месте */
 let draft = null;
@@ -417,13 +419,14 @@ const VOC_LIMITS = { min: 1, max: 5, span: 0.2 };
 const vocView = (key, first) => ({
   rows: (split, reference) => compareVoc(split, reference, key), dimension: key, first, format: formatVoc, shape: DELTA_SHAPES.voc, growth: GROWTH.good, limits: VOC_LIMITS,
 });
+const complaintsView = (rows, dimension, first, note) => ({
+  rows, dimension, first, note, format: formatShare, shape: DELTA_SHAPES.share, growth: GROWTH.bad, limits: { min: 0, max: 100, span: 1 },
+});
 const CUT_VIEWS = {
   products: { ...vocView('product', 'Продукт'), note: 'VOC каждого продукта в двух группах, под числом — оценки. Чтобы вся страница считалась по одному продукту, выберите его триггеры в шапке.' },
   triggers: { ...vocView('trigger', 'Триггер'), note: 'VOC каждого триггера в двух группах, под числом — оценки.' },
-  problems: {
-    rows: compareProblems, dimension: 'problem', first: 'Проблема', format: formatShare, shape: DELTA_SHAPES.share, growth: GROWTH.bad, limits: { min: 0, max: 100, span: 1 },
-    note: 'Доля жалоб на проблему от всех оценок группы, под числом — жалобы.',
-  },
+  problems: complaintsView(compareProblems, 'problem', 'Проблема', 'Доля жалоб на проблему от всех оценок группы, под числом — жалобы.'),
+  categories: complaintsView(compareCategories, 'category', 'Категория негатива', 'Доля жалоб с категорией негатива от всех оценок группы, под числом — жалобы.'),
 };
 const COLOUR_NOTE = 'Цветом и словами — разница, которая вряд ли случайна.';
 
@@ -433,7 +436,7 @@ function withCount({ value, count }, format) {
   return [number, element('span', 'rollout-table__count', formatCount(count))];
 }
 
-/* Шкала «гантелей» подписана в шапке колонки краями */
+/* Шкала полосок подписана в шапке колонки краями */
 function scaleHead(scale, format) {
   const node = element('span', 'rollout-scale');
   node.setAttribute('aria-hidden', 'true');
@@ -490,7 +493,7 @@ export function renderRolloutCuts(block, context) {
   if (block.element.hidden) return;
   const view = CUT_VIEWS[selectedCut];
   const redraw = () => renderRolloutCuts(block, context);
-  block.setHead({ controls: [compareLegend(GROUPS, { inside: 'dot', outside: 'dot' }), segmented({
+  block.setHead({ controls: [legendList([legendItem(GROUPS.inside, 'quiet', 'dot'), legendItem(GROUPS.outside, 'quiet', 'ring')]), segmented({
     label: 'Что сравнить',
     options: CUTS,
     selected: selectedCut,
