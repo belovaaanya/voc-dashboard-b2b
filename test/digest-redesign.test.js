@@ -39,7 +39,7 @@ test('ДКО: урон и доля — по шкале тепловой карт
   assert.match(DIGEST_CSS, /\.digest-hbars__row--up \{\s*--bar-base: var\(--contribution-up-base\);\s*--bar-tip: var\(--contribution-up-tip\);/, 'вклад вверх — зелёной полосой (правка 17.11)');
   assert.match(DIGEST_CSS, /\.digest-hbars__row--down \{\s*--bar-base: var\(--contribution-down-base\);\s*--bar-tip: var\(--contribution-down-tip\);/, 'вклад вниз — красной');
   assert.doesNotMatch(DIGEST_CSS, /color: var\(--color-(positive|negative)\);/, 'текст дайджеста — ink тона, не заливочный цвет');
-  assert.match(DIGEST_JS, /legendItem\('План', 'plan', 'band'\)/, 'ключ «План» — градиентом коридора');
+  assert.doesNotMatch(DIGEST_JS, /legendItem\('План'/, 'план подписан числами под VOC, в легенде — только линии (правка 14.12)');
 });
 
 test('дельта VOC у крупных чисел — сильная, как у карточек шапки', () => {

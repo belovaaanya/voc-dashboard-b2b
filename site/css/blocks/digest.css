@@ -108,14 +108,7 @@
 /* Высота линии полугода: три линии с подписями различимы, а карточкам под итогом хватает экрана */
 .digest-summary > .digest-trend {
   align-self: stretch;
-  min-height: clamp(calc(var(--space-10) * 3.5), 20dvh, calc(var(--space-10) * 6));
-}
-
-/* Три линии рядом: подписи точек — ролью оси, а легенда — справа от линий, а не строкой над ними */
-.digest-trend.digest-trend--platforms {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-4);
+  min-height: clamp(calc(var(--space-10) * 3.5), 22dvh, calc(var(--space-10) * 6));
 }
 
 /* Линия канала — верхняя и толще iOS и Android: при ступенчатом плане она серая, как iOS */
@@ -123,8 +116,14 @@
   stroke-width: calc(var(--space-1) / 2);
 }
 
-.digest-trend__legend {
-  align-self: center;
+/* Легенда — строкой над линиями: графику остаётся вся ширина колонки */
+.digest-trend--platforms {
+  gap: var(--space-2);
+}
+
+/* Числа iOS и Android тише чисел канала */
+.digest-trend__chart > :not(:last-child) .sparkline-labels__value {
+  color: var(--color-text-tertiary);
 }
 
 /* Высоту линии задаёт карточка, а не пропорции viewBox: иначе широкая колонка растягивала бы карточку */

@@ -97,7 +97,7 @@ test('half-year line SHOULD start at the first month with VOC in any series and 
   assert.equal(filledFrom([null, null]), 0, 'без значений — весь ряд');
 });
 
-test('mobile channel summary SHOULD draw iOS and Android with the channel: only the channel is labelled, the legend names the last values', async () => {
+test('mobile channel summary SHOULD draw iOS and Android with the channel: every line is labelled, the legend names the lines', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { createBlock } = await import('../site/js/shell/block.js');
@@ -116,8 +116,9 @@ test('mobile channel summary SHOULD draw iOS and Android with the channel: only 
   const layers = mobile.querySelector('.digest-trend__chart').children;
   assert.equal(layers.length, 3);
   for (const layer of layers) assert.deepEqual(texts(layer, '.sparkline-labels__tick'), ['апр', 'май'], 'шкала — только месяцы с оценками');
-  assert.deepEqual([...layers].map((layer) => texts(layer, '.sparkline-labels__value').length), [0, 0, 2], 'подписан только канал');
-  assert.match(mobile.querySelector('.digest-trend__legend').textContent, /iOS · 5,00.*Android · 4,00/);
+  assert.deepEqual([...layers].map((layer) => texts(layer, '.sparkline-labels__value').length), [2, 2, 2], 'подписаны все три линии');
+  assert.deepEqual([...layers].map((layer) => texts(layer, '.sparkline-labels__value--below').length).slice(0, 2), [0, 2], 'iOS — над линией, Android — под ней');
+  assert.match(mobile.querySelector('.digest-trend__legend').textContent, /АБМ.*iOS.*Android/);
   const web = summary('НИБ');
   assert.equal(web.querySelector('.digest-trend__chart').children.length, 1, 'positive control: у другого канала — одна линия');
   assert.equal(web.querySelector('.digest-trend__legend'), null);

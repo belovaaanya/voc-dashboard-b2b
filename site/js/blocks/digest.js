@@ -99,26 +99,26 @@ function trendNode(digest, platforms) {
   const line = (list, options) => sparkline(list.map(({ voc }) => voc), { wide: true, fill: true, glow: true, domain, axis: months.map(monthLabel), ...options });
   const wrap = element('div', `digest-trend digest-trend--fill${platforms.length ? ' digest-trend--platforms' : ''}`);
   const chart = element('div', 'digest-trend__chart');
-  /* Канал — верхним слоем и один с подписями точек: числа iOS и Android за месяц — в легенде, за остальные — в подсказке */
-  chart.append(...platformPoints.map((list, own) => line(list, { tone: PLATFORM_TONES[own], zones: false, label: () => null })),
+  /* Канал — верхним слоем. Подписи ОС — наружу от него: VOC канала всегда между iOS и Android */
+  const belowChannel = (list, index) => list[index].voc !== null && points[index].voc !== null && list[index].voc < points[index].voc;
+  chart.append(...platformPoints.map((list, own) => line(list, { tone: PLATFORM_TONES[own], zones: false, label: vocText, labelBelow: (index) => belowChannel(list, index) })),
     line(points, { tone: platforms.length ? 'strong' : 'neutral', bands, pointTitle, label: vocText, labelBelow: (index) => labelSide(index) === 'below' }));
-  wrap.append(chart, pointsSummary(points, pointTitle));
   if (platforms.length) wrap.append(platformLegend(digest, platforms, bands));
+  wrap.append(chart, pointsSummary(points, pointTitle));
   return wrap;
 }
 
 function platformLegend(digest, platforms, bands) {
   const text = ({ name, months }) => {
     const last = months.at(-1);
-    return `${name} · ${vocText(last.voc)}${last.count && last.count < MINIMUM_RATINGS ? ', мало оценок' : ''}`;
+    return `${name}${last.count && last.count < MINIMUM_RATINGS ? ', мало оценок' : ''}`;
   };
   /* Цвет по зонам у линии — только когда план полугода один (sparkline); при разных планах она своего тона */
   const zoned = bands.some(Boolean) && new Set(bands.filter(Boolean).map(({ min, max }) => `${min}:${max}`)).size === 1;
   return legendList([
     zoned ? legendItem(digest.channel, null, 'zones') : legendItem(digest.channel, 'strong', 'line'),
     ...platforms.map((platform, own) => legendItem(text(platform), PLATFORM_TONES[own], 'line')),
-    ...(digest.voc.plan ? [legendItem('План', 'plan', 'band')] : []),
-  ], 'digest-trend__legend', { stacked: true });
+  ], 'digest-trend__legend');
 }
 
 /* J-153: линия сегмента — недели, целиком покрывающие месяц, с первой недели с оценками; коридор плана канала полосой */
