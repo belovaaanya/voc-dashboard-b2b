@@ -282,10 +282,10 @@ const RULES = [
     files: ['site/js/**/*.js'],
     except: ['site/js/components/funnel-flow.js'],
     text: 'code',
-    forbidden: /(?<![\w.\/-])funnel-(?:flow|chip|summary)(?:(?:__|--)[\w-]+)?(?![\w.-])/,
+    forbidden: /(?<![\w.\/-])funnel(?:-(?:flow|chip|summary|step)(?:(?:__|--)[\w-]+)?|(?:__|--)[\w-]+)(?![\w.-])/,
     allow: {},
-    bad: "const chip = element('span', 'funnel-chip inverse-card'); svgNode('path', 'funnel-flow__core');",
-    good: "import { funnelChip, funnelFlow } from '../components/funnel-flow.js'; funnelFlow(heights, columns, { id: 'call-funnel-flow', className: 'call-funnel__flow' });",
+    bad: "const chip = element('span', 'funnel-chip inverse-card'); svgNode('path', 'funnel-flow__core'); element('li', 'funnel-step'); element('ol', 'funnel__steps');",
+    good: "import { funnelFlow, funnelLayout } from '../components/funnel-flow.js'; funnelLayout({ flow: funnelFlow(heights, columns, { id: 'call-funnel-flow', className: 'call-funnel__flow' }), steps, className: 'call-funnel' });",
   },
   {
     id: 'notice-bar-copy',
@@ -330,7 +330,7 @@ const RULES = [
     forbidden: new RegExp(`(?:^|[,{}])\\s*(?:(?:[a-z][\\w-]*|:(?:is|where)\\()(?:\\[[^\\]]*\\])?\\s*[>+~]?\\s*)*\\.(?:${COMPONENT_CLASSES})(?:(?:__|--)[\\w-]+)?(?![\\w-])[^{};]*\\{`, 'm'),
     allow: {},
     bad: '.summary-tooltip__title { font: var(--type-caption-strong); } .delta--no-arrow .delta__arrow { visibility: hidden; } .x {} .chart-timeline__handle:focus-visible { stroke-width: 2; } td .heatmap-cell { background: red; } button.heatmap-cell { border: 0; } :is(.badge) { color: red; }',
-    good: '.verbatim-problems > .side-toggle { flex: none; } .conversion__step > .value-empty { color: inherit; } .side-toggle-host--collapsed.verbatim-problems { gap: 0; } .heatmap td .heatmap-cell { width: auto; }',
+    good: '.verbatim-problems > .side-toggle { flex: none; } .conversion__value > .value-empty { color: inherit; } .side-toggle-host--collapsed.verbatim-problems { gap: 0; } .heatmap td .heatmap-cell { width: auto; }',
   },
   {
     id: 'popover-panel-copy',

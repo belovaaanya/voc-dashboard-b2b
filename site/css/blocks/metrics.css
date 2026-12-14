@@ -633,20 +633,12 @@
 
 /*
   ── Конверсия опроса в оценку (за целый месяц вместо дней плана) ─────────────────
-  Над воронкой — итог (funnelSummary); ступени — колонки с тонкими разделителями во всю высоту: сверху число, в
-  потоке — чип доли, снизу подпись. Поток — общий funnelFlow во всю ширину средней строки
+  Сетка, ступени и поток — общая воронка (funnel-flow.css); здесь — доли колонок, те же, что COLUMNS в blocks/conversion.js
 */
 .conversion {
-  display: grid;
   flex: 1 1 auto;
-  grid-template-rows: auto auto minmax(calc(var(--space-6) + var(--space-1)), 1fr) auto;
-  row-gap: var(--space-1);
-  /* Доли колонок — те же, что COLUMNS в blocks/conversion.js: по ним стоят центры потока и его тона */
-  grid-template-columns: repeat(5, 1fr);
   align-self: stretch;
-  min-width: 0;
-  position: relative;
-  isolation: isolate;
+  grid-template-columns: repeat(5, 1fr);
 }
 
 /* Узкая карточка («Для аналитика»): без MAU и опроса — три колонки, те же доли, что COMPACT_COLUMNS в conversion.js */
@@ -654,88 +646,18 @@
   grid-template-columns: 1.2fr 1fr 1fr;
 }
 
-.conversion > .funnel-summary {
-  grid-row: 1;
-  grid-column: 1 / -1;
-}
-
-.conversion__beam {
-  grid-row: 3;
-  grid-column: 1 / -1;
-  z-index: -1;
-}
-
-.conversion__steps {
-  display: contents;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Колонка каждой ступени задана явно: поток занимает среднюю строку во всю ширину, автоплейсмент увёл бы ступени вбок */
-.conversion__step:nth-child(1) { grid-column: 1; }
-.conversion__step:nth-child(2) { grid-column: 2; }
-.conversion__step:nth-child(3) { grid-column: 3; }
-.conversion__step:nth-child(4) { grid-column: 4; }
-.conversion__step:nth-child(5) { grid-column: 5; }
-
-.conversion__step {
-  display: grid;
-  grid-row: 2 / -1;
-  grid-template-rows: subgrid;
-  justify-items: center;
-  min-width: 0;
-  padding-inline: var(--space-1);
-  text-align: center;
-}
-
-/* Разделители ступеней — во всю высоту, поперёк потока, как в референсе */
-.conversion__step + .conversion__step {
-  border-inline-start: var(--hairline) solid var(--color-border);
-}
-
-.conversion__step > .visually-hidden {
-  grid-row: 1;
-}
-
-.conversion__count {
-  grid-row: 1;
-  color: var(--color-text-strong);
-  font: var(--type-funnel-value);
-  letter-spacing: var(--tracking-funnel-value);
-  white-space: nowrap;
-}
-
-.conversion__count > .value-empty {
-  color: var(--color-text-tertiary);
-}
-
-.conversion__chip-place {
-  grid-row: 2;
-  align-self: center;
-  max-width: 100%;
-}
-
-.conversion__label {
-  grid-row: 3;
-  color: var(--color-text-secondary);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
-  white-space: nowrap;
-}
-
 /*
   Данные MAU и рассылки собираются: раскладка заполненной карточки без итога — на месте чисел серые полосы (ни одного
   числа: пример приняли бы за данные), поток и подписи приглушены, надпись поверх по центру. Форма потока условная —
   PENDING_SHAPE в blocks/conversion.js
 */
-.conversion--pending > .conversion__beam,
-.conversion--pending > .conversion__steps > .conversion__step {
+.conversion--pending > .funnel-flow,
+.conversion--pending .funnel-step {
   opacity: var(--disabled-opacity);
 }
 
 /* Строка числа — во всю колонку: от неё полоса считает свою предельную ширину */
-.conversion--pending .conversion__count {
+.conversion--pending .funnel-step__count {
   justify-self: stretch;
   display: flex;
   justify-content: center;
