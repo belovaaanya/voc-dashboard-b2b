@@ -13,10 +13,10 @@ const card = (name) => document.body.querySelector(`.card--${name}`);
 const navPages = () => document.getElementById('side-nav').querySelectorAll('.side-nav__link').map((node) => node.dataset.page).filter(Boolean);
 const pageParam = () => new URLSearchParams(search()).get('page');
 const marks = () => document.body.querySelectorAll('.shell-head__heading').flatMap((node) => [...node.querySelectorAll('.tag')]).map((node) => node.textContent);
-const PRODUCT_PAGES = ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features', 'rollout'];
-const DEVELOPER_PAGES = ['voc', 'analyst', 'digest', 'incidents'];
+const PRODUCT_PAGES = ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features', 'rollout', 'digest'];
+const DEVELOPER_PAGES = ['voc', 'analyst', 'incidents'];
 
-test('меню: продакт видит «Главную», страницы ролей, «Раскатки АБМ» и «Сравнение выборок»; остальное — в режиме разработчика', () => {
+test('меню: продакт видит «Главную», страницы ролей, «Раскатки АБМ», «Сравнение выборок» и «VOC-дайджест»; остальное — в режиме разработчика', () => {
   assert.deepEqual(navPages(), DEVELOPER ? [...PRODUCT_PAGES, ...DEVELOPER_PAGES] : PRODUCT_PAGES);
   assert.equal(Boolean(document.getElementById('side-nav').querySelector('[data-action="view-mode"]')), DEVELOPER);
 });
@@ -31,14 +31,18 @@ test('адрес без page — «Главная»: страница ролей
 
 const titleTag = () => document.getElementById('page-title').querySelector('.shell-head__title')?.parentElement.querySelector('.tag')?.textContent ?? null;
 
-test('прямая ссылка ?page=digest открывает дайджест только в режиме разработчика', async () => {
-  go('?page=digest');
+test('«VOC-дайджест» — бета: ссылка «Поделиться» открывает в обоих режимах тот же канал и месяц', async () => {
+  go('?page=digest&channel=НИБ&month=2026-04');
   await settle();
-  assert.equal(pageParam(), DEVELOPER ? 'digest' : null, 'адрес переписан на «Главную»');
+  assert.equal(pageParam(), 'digest');
+  const shared = new URLSearchParams(search());
+  assert.deepEqual([shared.get('channel'), shared.get('month')], ['НИБ', '2026-04'], 'адрес, который копирует «Поделиться»');
+  assert.match(document.getElementById('header').textContent, /Апрель 2026/, 'месяц восстановлен в шапке');
+  assert.ok(document.getElementById('side-nav').querySelector('[data-action="copy-link"]'), '«Поделиться» есть и на странице дайджеста');
   const summary = card('digest-summary');
-  assert.equal(summary.querySelector('.card__body').textContent.trim().length > 0, DEVELOPER, 'дайджест нарисован только в режиме разработчика');
-  assert.equal(card('digest-dko').querySelector('.card__body').textContent.length > 0, DEVELOPER, 'карточки дайджеста не считаются у продакта');
-  assert.equal(titleTag(), DEVELOPER ? 'В разработке' : null, 'статус страницы — у h1 шапки');
+  assert.equal(summary.querySelector('.card__body').textContent.trim().length > 0, true, 'дайджест нарисован');
+  assert.equal(card('digest-dko').querySelector('.card__body').textContent.length > 0, true);
+  assert.equal(titleTag(), 'Бета', 'статус страницы — у h1 шапки');
   assert.equal(summary.querySelector('.card__status').querySelector('.tag'), null, 'у первой карточки метки нет: её заголовок скрыт');
 });
 

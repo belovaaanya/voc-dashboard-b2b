@@ -62,15 +62,14 @@ test('месяц дайджеста: выбранный в URL важнее пе
   assert.deepEqual(digestMonthControl(context({ month: '2026-05' }), () => {}).months, ['2025-12', '2026-04', '2026-05', '2026-06']);
 });
 
-test('на странице дайджеста нет «Скопировать ссылку на срез»: срезом он не сужается', () => {
+test('на странице дайджеста есть «Поделиться» (канал и месяц — в адресе), чисел среза нет', () => {
   const host = document.createElement('nav');
   const context = { manifest, source: 'export', rowsInSlice: 1, onNavigate() {} };
   renderSideNav(host, { ...context, page: 'digest' });
-  assert.equal(host.querySelector('[data-action="copy-link"]'), null);
+  assert.ok(host.querySelector('[data-action="copy-link"]'));
   assert.ok(!host.querySelector('.side-nav__data').textContent.includes('Оценок в срезе'), 'числа среза у дайджеста нет');
   assert.ok(host.querySelector('[data-action="methodology"]'), 'методика на месте');
   renderSideNav(host, { ...context, page: 'voc' });
-  assert.ok(host.querySelector('[data-action="copy-link"]'), 'positive control: на главной ссылка есть');
   assert.ok(host.querySelector('.side-nav__data').textContent.includes('Оценок в срезе'), 'positive control: на главной число среза есть');
 });
 

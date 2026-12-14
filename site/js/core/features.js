@@ -21,10 +21,10 @@ export const PAGE_STATUS = {
   'role-boss': PROD,
   features: BETA,
   rollout: BETA,
+  digest: BETA,
   voc: DEV,
   analyst: DEV,
   roles2: OFF,
-  digest: DEV,
   incidents: DEV,
 };
 

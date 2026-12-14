@@ -42,7 +42,7 @@ const COLLAPSED = 'collapsed';
 const EXPANDED = 'expanded';
 /*
   J-151: страницы — пункты меню, страница живёт в URL (`page`). Продакты видят «Главную» (роли канала, домик), четыре
-  страницы ролей с портретом вместо иконки, «Раскатки АБМ» и «Сравнение выборок»; остальное — режим разработчика (core/features.js).
+  страницы ролей с портретом вместо иконки, «Раскатки АБМ», «Сравнение выборок» и «VOC-дайджест»; остальное — режим разработчика (core/features.js).
   `hint` — чем пункт отличается от соседнего: подсказка в обоих состояниях меню
 */
 export const SECTIONS = [
@@ -50,11 +50,11 @@ export const SECTIONS = [
   ...Object.entries(ROLE_PAGES).map(([id, role]) => ({ id, label: role, role, hint: `Главная по оценкам роли «${role}»` })),
   { id: 'features', label: 'Раскатки АБМ', icon: 'gantt', hint: 'Раскатки фич по версиям АБМ: когда фича дошла до 10 тыс., 100 тыс. и всех клиентов' },
   { id: 'rollout', label: 'Сравнение выборок', icon: 'rollout', hint: 'Сравнение клиентов раскатки и остальных по списку пинов' },
+  { id: 'digest', label: 'VOC-дайджест', icon: 'digest', hint: 'Месяц канала на одном экране: VOC, сегменты, категории негатива и триггеры' },
   { id: 'voc', label: 'Для продакта', icon: 'grid', hint: 'Прежняя главная по всем ролям канала' },
   /* Та же главная в режиме аналитика: продвинутые разрезы и колонки блоков (`context.analyst`) */
   { id: 'analyst', label: 'Для аналитика', icon: 'analyst', hint: 'Главная с продвинутыми режимами: урон, влияние, все типы событий и колонки' },
   { id: 'roles2', label: 'Роли 2', icon: 'users', hint: 'Выбранная роль: динамика, события, ключевые срезы и проблемы' },
-  { id: 'digest', label: 'VOC-дайджест', icon: 'digest' },
   { id: 'incidents', label: 'Подбор инцидентов', icon: 'sliders', hint: 'Пороги правил на всей выгрузке: сколько инцидентов даст каждое' },
 ];
 
@@ -277,8 +277,7 @@ export function renderSideNav(host, context) {
   }
 
   const foot = element('div', 'side-nav__foot');
-  /* Дайджест не сужается срезом — «Скопировать ссылку на срез» на его странице нечего копировать (неделя 16–22.11) */
-  if (context) foot.append(...[dataPanel(context), page === 'digest' ? null : copyLinkControl(), methodControl()].filter(Boolean));
+  if (context) foot.append(dataPanel(context), copyLinkControl(), methodControl());
   if (isDeveloperAllowed()) foot.append(viewModeControl());
   foot.append(toggleButton(host));
   host.replaceChildren(brand, list, foot);
