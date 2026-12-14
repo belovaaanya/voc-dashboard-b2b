@@ -80,6 +80,17 @@ const inMonth = (rows, month) => {
 const dkoValues = (reference) => (row) => CATEGORY_CUT.values(row, reference);
 const segmentOf = (row) => row.segment || null;
 
+/* Выгрузка переименовала категорию входа: до осени — отдельно «… в АБМ» и «… в НИБ», отчёт ДКО считает их одной */
+const LOGIN_CATEGORY = 'Проблемы с входом / регистрацией';
+const LOGIN_CATEGORY_OLD = new Set(['Проблемы со входом / регистрацией в АБМ', 'Проблемы со входом / регистрацией в НИБ'].map(normalizeLabel));
+const NO_CATEGORY = 'Нет категории';
+
+/* Подпись категории — как в отчёте ДКО: у «Нет категории» импорт ставит на место категории её группу (J-34) */
+function reportCategory(category, group) {
+  if (group && normalizeLabel(category) === normalizeLabel(group)) return NO_CATEGORY;
+  return LOGIN_CATEGORY_OLD.has(normalizeLabel(category)) ? LOGIN_CATEGORY : category;
+}
+
 const ratingsVoc = (rows) => ({ voc: voc(rows), count: rows.length });
 
 function vocPair(rows, reference) {
@@ -94,10 +105,13 @@ function categoryShares(rows, reference) {
   const byGroup = new Map();
   for (const row of rows) {
     const found = values(row);
+    const group = row.category_group ?? null;
     for (const category of found) {
-      if (!byCategory.has(category)) byCategory.set(category, { rows: [], group: row.category_group ?? null });
-      const entry = byCategory.get(category);
-      entry.rows.push(row);
+      /* «Прочее» и «Нет категории» есть в нескольких группах: категория — пара «группа + название», как в отчёте ДКО */
+      const name = reportCategory(category, group);
+      const key = JSON.stringify([group, name]);
+      if (!byCategory.has(key)) byCategory.set(key, { rows: [], name, group });
+      byCategory.get(key).rows.push(row);
     }
     if (found.length && row.category_group) {
       if (!byGroup.has(row.category_group)) byGroup.set(row.category_group, []);
@@ -108,15 +122,15 @@ function categoryShares(rows, reference) {
   return {
     base,
     gap: base.gap,
-    categories: new Map([...byCategory].map(([name, { rows: list, group }]) => [name, { share: share(list), count: list.length, group }])),
+    categories: new Map([...byCategory].map(([key, { rows: list, name, group }]) => [key, { name, group, share: share(list), count: list.length }])),
     groups: new Map([...byGroup].map(([name, list]) => [name, share(list)])),
   };
 }
 
 /* Вывод сегмента по данным: категории ДКО, чья доля негатива к прошлому месяцу снизилась или выросла хотя бы на 1 п. п. */
 function segmentNote(current, previous) {
-  const shifts = [...current.categories].map(([name, { share }]) => [name, share - (previous.categories.get(name)?.share ?? 0)]);
-  for (const [name, { share }] of previous.categories) if (!current.categories.has(name)) shifts.push([name, -share]);
+  const shifts = [...current.categories].map(([key, { name, share }]) => [name, share - (previous.categories.get(key)?.share ?? 0)]);
+  for (const [key, { name, share }] of previous.categories) if (!current.categories.has(key)) shifts.push([name, -share]);
   const fell = shifts.filter(([, shift]) => shift <= -NOTE_SHIFT).sort((left, right) => left[1] - right[1]).slice(0, 3).map(([name]) => name);
   const rose = shifts.filter(([, shift]) => shift >= NOTE_SHIFT).sort((left, right) => right[1] - left[1]).slice(0, 2).map(([name]) => name);
   const parts = [];
@@ -238,12 +252,12 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
       damage: -damageOf(share, nowShares),
       categories: [...nowShares.categories].filter(([, item]) => item.group === name)
         .sort((left, right) => right[1].count - left[1].count || right[1].share - left[1].share).slice(0, GROUP_CATEGORIES)
-        .map(([category]) => {
+        .map(([category, { name: title }]) => {
           const values = tableMonths.map((key) => {
             const found = sharesBy.get(key).categories.get(category);
             return found ? { share: found.share, damage: -damageOf(found.share, sharesBy.get(key)) } : null;
           });
-          return { name: category, shares: values.map((value) => value?.share ?? null), damages: values.map((value) => value?.damage ?? null) };
+          return { name: title, shares: values.map((value) => value?.share ?? null), damages: values.map((value) => value?.damage ?? null) };
         }),
     }));
 }

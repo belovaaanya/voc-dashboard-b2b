@@ -37,6 +37,27 @@ test('J-153 DKO groups SHOULD skip «Прочее» and keep the most frequent c
   assert.ok(digest.segments.every((segment) => !('noteSource' in segment)), 'J-180: вывод сегмента только по данным, архива формулировок нет');
 });
 
+test('DKO categories SHOULD match the DKO report: the same name in two groups stays apart, renamed login categories join', () => {
+  const dko = (date, mark, category, group) => fact(date, mark, { dko_category: category, category_group: group, has_feedback: true });
+  const rows = [
+    dko('2026-05-05', 1, 'Прочее', 'Процессы'), dko('2026-05-05', 3, 'Прочее', 'Продукты'),
+    dko('2026-04-05', 1, 'Проблемы со входом / регистрацией в АБМ', 'Сбои'), dko('2026-05-05', 2, 'Проблемы с входом / регистрацией', 'Сбои'),
+    dko('2026-05-05', 4, 'Вопросы по ФЛ', 'Вопросы по ФЛ'),
+    fact('2026-05-06', 5),
+  ];
+  const digest = buildDigest({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
+  const group = (name) => digest.groups.find((item) => item.name === name);
+  const last = (name) => group(name).categories[0].damages.at(-1);
+  /* Потери 4 + 2 + 3 + 1 = 10, 5 − VOC = 10 / 5 = 2: урон категории — её потери / 10 × 2 */
+  assert.ok(Math.abs(last('Процессы') + 0.8) < 1e-9, '«Прочее» процессов — без «Прочего» продуктов');
+  assert.ok(Math.abs(last('Продукты') + 0.4) < 1e-9);
+  assert.deepEqual(group('Сбои').categories.map(({ name }) => name), ['Проблемы с входом / регистрацией']);
+  assert.ok(group('Сбои').categories[0].damages.at(-2) < 0, 'апрель под старым названием — в той же строке');
+  assert.deepEqual(group('Вопросы по ФЛ').categories.map(({ name }) => name), ['Нет категории'], 'название группы не повторяется строкой');
+  const total = digest.groups.reduce((sum, { damage }) => sum + damage, 0);
+  assert.ok(Math.abs(total + 2) < 1e-9, 'урон групп в сумме — 5 − VOC');
+});
+
 test('J-151 stability damage SHOULD use only the cross group «Сбои / тех. проблемы»', () => {
   const dko = (mark, cross) => fact('2026-05-05', mark, { dko_category: 'Категория', category_group: 'Группа', ...(cross ? { category_cross: cross } : {}) });
   const rows = [dko(1, 'Сбои / тех. проблемы'), dko(3, null), fact('2026-05-05', 5)];
