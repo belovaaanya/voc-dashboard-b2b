@@ -7,7 +7,7 @@
 .digest {
   --digest-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.05fr);
   /* Строки таблиц — по высоте окна: на ноутбуке плотно, на большом экране свободнее */
-  --digest-row: clamp(var(--space-5), 2.7dvh, var(--space-8));
+  --digest-row: clamp(var(--space-5), 2.5dvh, var(--space-8));
   display: grid;
   grid-template-columns: var(--digest-columns);
   grid-template-rows: auto minmax(min-content, 1fr);
@@ -16,6 +16,13 @@
     'segments dko side';
   gap: var(--gap-section);
   align-items: stretch;
+}
+
+/* Средняя колонка шире: заголовок и переключатель категорий стоят в одну строку */
+@media (min-width: 1400px) {
+  .digest {
+    --digest-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1.11fr);
+  }
 }
 
 .digest__top {
@@ -52,7 +59,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-    gap: var(--space-4);
+    gap: var(--space-3);
     min-height: calc(100dvh - var(--space-10) - var(--space-4));
   }
 
@@ -72,7 +79,7 @@
   }
 
   .digest-summary > .digest-summary__voc {
-    padding-block-start: calc(var(--space-10) + var(--space-6));
+    padding-block-start: calc(var(--space-10) * 2 + var(--space-1));
   }
 
   .page > .digest {
@@ -182,7 +189,7 @@
   min-width: 0;
 }
 
-/* Подписи вне графиков — роль подписи, а не оси (аудит 13.11); ось — только метки под столбиками */
+/* Подписи вне графиков — роль подписи, а не оси (аудит 13.11); ось — все числа и месяцы внутри графиков */
 .digest-caption {
   margin: 0;
   color: var(--color-text-tertiary);
@@ -191,8 +198,14 @@
 }
 
 .digest-summary__voc .metric__value--big {
-  font: var(--type-value-lg);
-  letter-spacing: var(--tracking-value-lg);
+  font: var(--type-display);
+  letter-spacing: var(--tracking-display);
+}
+
+/* Оценки за месяц — справка к VOC: число тише, чем VOC сегментов */
+.digest-summary__count .metric__value {
+  font: var(--type-value-sm);
+  letter-spacing: var(--tracking-value-sm);
 }
 
 .digest-summary__voc.metric {
@@ -225,16 +238,16 @@
   margin-block-start: calc(-1 * var(--space-4));
 }
 
-/* VOC — посередине между названием сегмента и оценками, оценки — у нижнего края карточки */
+/* VOC — в нижней половине карточки, рядом с оценками: они у нижнего края */
 .digest-segment__numbers > :first-child {
-  margin-block: auto;
+  margin-block: auto 0;
 }
 
 .digest-segment__numbers .metric__caption {
   flex-wrap: nowrap;
 }
 
-:is(.digest-trend--platforms, .digest-trend--segment) .sparkline-labels--glow .sparkline-labels__value {
+.digest-trend .sparkline-labels--glow .sparkline-labels__value {
   font: var(--type-axis);
   letter-spacing: var(--tracking-numeric);
   /* Подпись читается и там, где её пересекает соседняя линия */
@@ -251,12 +264,12 @@
   margin-block-start: calc(-1 * (var(--space-6) + var(--space-3)));
 }
 
-/* Подзаголовок внутри карточки — слабее заголовка карточки (14/300): подпись 12/500 (аудит 13.11) */
+/* Подзаголовок внутри карточки — одного кегля во всех карточках дайджеста, как группа негатива */
 .digest-subhead {
-  margin: 0;
+  margin: 0 0 var(--space-1);
   color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-  letter-spacing: var(--tracking-caption-strong);
+  font: var(--type-text-strong);
+  letter-spacing: var(--tracking-text-strong);
   text-wrap: pretty;
 }
 
@@ -442,6 +455,11 @@
   border-block-start: none;
 }
 
+/* «Ещё» — отдельно от последней группы, а не продолжением её строк */
+.digest-dko > .digest-caption {
+  margin-block-start: var(--space-2);
+}
+
 .digest-dko .digest-table td {
   text-align: center;
 }
@@ -486,6 +504,12 @@
   white-space: nowrap;
 }
 
+/* Край и рамка слабеют вместе с силой: бледные плитки подкрашены, а не обведены наравне с сильными */
+.digest-pill.heatmap-cell--bad {
+  --pill-edge: calc(30% + 0.7 * var(--heat-strength, 0%));
+  --cell-rim: color-mix(in srgb, var(--tone) calc(10% + 0.4 * var(--heat-strength, 0%)), var(--heat-cell-rim));
+}
+
 .digest-table {
   table-layout: fixed;
 }
@@ -519,8 +543,8 @@
 
 .digest-bars__value {
   color: var(--color-text-secondary);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
   white-space: nowrap;
 }
 
@@ -908,7 +932,7 @@
 }
 
 /* Узкая колонка: рядом со звёздами остаётся число, доля не наезжает на него */
-@container digest-story (max-width: 150px) {
+@container digest-story (max-width: 140px) {
   .digest-spread :is(th, td):last-child {
     display: none;
   }

@@ -335,6 +335,25 @@ export function trendLabelSides({ channel, platforms, domain }) {
   }) };
 }
 
+/* Доли негатива категорий: до 2 % — серые, полный тон — у самой большой, но не раньше 15 % */
+const TINT_FROM = 0.02;
+const TINT_FULL = 0.15;
+
+/**
+ * Плавная шкала плиток категорий: подкрашены все доли от `TINT_FROM`, середина — сильнее, чем при линейной.
+ * `unit` — сколько в показанных числах весит доля 1: у урона это (5 − VOC), у доли — 1.
+ */
+export function shareScale(values, unit = 1) {
+  const shares = values.map((value) => value / unit);
+  const full = Math.max(TINT_FULL, ...shares);
+  return (value) => {
+    /* Порог — по числу, как оно показано: «2,0 %» подкрашено всегда */
+    const share = Math.round((value / unit) * 1000) / 1000;
+    if (share < TINT_FROM) return { strength: 0, muted: true };
+    return { strength: Math.min(1, 0.1 + 0.9 * ((share - TINT_FROM) / (full - TINT_FROM)) ** 0.8), muted: false };
+  };
+}
+
 /** Подписанные точки линии недель: наименьшая, наибольшая и последняя — остальные читаются в подсказке. */
 export function labelledPoints(values) {
   const known = values.filter((value) => value !== null);

@@ -77,17 +77,17 @@ test('итог дайджеста на сетке колонок страниц�
 
 test('дайджест на одном экране: страница — по высоте окна (правка 14.12)', () => {
   assert.match(DIGEST_CSS, /min-height: calc\(100dvh - /, 'окно ниже содержимого прокручивается, ничего не обрезается');
-  assert.match(DIGEST_CSS, /\.digest-segment__numbers > :first-child \{\s*margin-block: auto;/, 'VOC сегмента — посередине, оценки — у нижнего края');
+  assert.match(DIGEST_CSS, /\.digest-segment__numbers > :first-child \{\s*margin-block: auto 0;/, 'VOC сегмента — внизу карточки, рядом с оценками');
   assert.match(DIGEST_CSS, /\.digest-spread__star \{\s*flex: none;/, 'звёзды всех оценок — одного размера');
 });
 
-test('категории дайджеста: у каждого месяца плитка — сильные красной, слабые и пустые серой, прочерк читается', async () => {
+test('категории дайджеста: у каждого месяца плитка — от 2 % красной, меньше и пустые — серой, прочерк читается', async () => {
   const { createBlock } = await import('../site/js/shell/block.js');
   const { renderDigestDko } = await import('../site/js/blocks/digest.js');
   const fact = (date, mark, name) => ({ channel: 'АБМ', segment: 'MMB', mark, appeal_date: date, dko_category: name, category_group: 'Группа', has_feedback: true });
   const channelRows = [
     ...Array.from({ length: 12 }, () => fact('2026-05-05', 1, 'Сильная')), ...Array.from({ length: 4 }, () => fact('2026-04-05', 1, 'Сильная')),
-    fact('2026-04-06', 4, 'Слабая'), fact('2026-05-06', 4, 'Слабая'),
+    fact('2026-04-06', 4, 'Слабая'), fact('2026-05-06', 4, 'Слабая'), fact('2026-05-07', 1, 'Средняя'),
   ];
   const block = createBlock({ title: 'ДКО' });
   renderDigestDko(block, { channelRows, state: { channel: 'АБМ' }, period: { to: '2026-05-31' }, reference: null });
@@ -97,7 +97,8 @@ test('категории дайджеста: у каждого месяца пл
   assert.equal(weak.length, 3, 'плитка — и у пустого марта');
   assert.ok(weak[0].classList.contains('heatmap-cell--empty'));
   assert.equal(weak[0].querySelector('.value-empty').getAttribute('aria-label'), 'нет данных', 'прочерк назван словами');
-  assert.ok(weak.slice(1).every((node) => node.classList.contains('heatmap-cell--muted') && !node.classList.contains('heatmap-cell--bad')), 'слабые — серые, без красной рамки');
+  assert.ok(weak[2].classList.contains('heatmap-cell--muted') && !weak[2].classList.contains('heatmap-cell--bad'), 'меньше 2 % — серая, без красной рамки');
+  assert.ok(weak[1].classList.contains('heatmap-cell--bad'), '5,9 % в апреле — уже подкрашена');
   assert.ok(pills('Сильная').some((node) => node.classList.contains('heatmap-cell--bad')), 'positive control: сильная — красная');
 });
 

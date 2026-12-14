@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { channelLabelSide, trendLabelSides, labelledPoints, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
+import { channelLabelSide, shareScale, trendLabelSides, labelledPoints, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
@@ -122,6 +122,18 @@ test('mobile channel summary SHOULD draw iOS and Android with the channel: every
   const web = summary('НИБ');
   assert.equal(web.querySelector('.digest-trend__chart').children.length, 1, 'positive control: у другого канала — одна линия');
   assert.equal(web.querySelector('.digest-trend__legend'), null);
+});
+
+test('category tint SHOULD start at 2 % and grow with the share, damage on the same scale', () => {
+  const shares = [0.3, 0.1, 0.05, 0.03, 0.02, 0.019];
+  const scale = shareScale(shares);
+  const strengths = shares.map((share) => scale(share).strength);
+  assert.deepEqual(shares.map((share) => scale(share).muted), [false, false, false, false, false, true], 'порог — 2 %');
+  assert.equal(strengths[0], 1, 'самая большая доля — полный тон');
+  assert.ok(strengths.every((strength, index) => index === 0 || strength < strengths[index - 1]), 'меньше доля — слабее тон');
+  assert.ok(shareScale([0.04, 0.03])(0.04).strength < 0.5, 'месяц без крупных долей не горит полным тоном');
+  const damage = shareScale(shares.map((share) => share * 0.3), 0.3);
+  assert.deepEqual(shares.map((share) => Math.round(damage(share * 0.3).strength * 100)), strengths.map((strength) => Math.round(strength * 100)), 'урон красится так же, как доля');
 });
 
 test('platform label SHOULD step back when it would cover the channel or the other platform', () => {

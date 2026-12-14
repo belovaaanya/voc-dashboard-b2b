@@ -12,8 +12,7 @@ import { legendItem, legendList } from '../components/legend.js';
 import { sparkline } from '../components/sparkline.js';
 import { chartDomain } from '../core/chart-geometry.js';
 import { clampToDomain, domainWithBand, sharedTrendDomain } from '../core/segment-trend.js';
-import { colourScale } from '../core/antidrivers.js';
-import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, labelledPoints, monthsOf, trendLabelSides } from '../core/digest.js';
+import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, labelledPoints, monthsOf, shareScale, trendLabelSides } from '../core/digest.js';
 import { latestDate } from '../core/dates.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -144,8 +143,8 @@ function weeklyNode(weeks, plan) {
 let dkoMetric = 'share';
 
 /*
-  Пилюля тепловой карты главной: ниже Q75 таблицы — серая плитка, выше — заливка тем сильнее, чем ближе к Q95.
-  И урон, и доля негатива — по шкале своих чисел (правка 17.11 вернула раскраску доли, снятую редизайном)
+  Пилюля тепловой карты главной: от доли 2 % — заливка тем сильнее, чем больше доля (`shareScale`), меньше — серая плитка.
+  И урон, и доля негатива — по одной шкале (правка 17.11 вернула раскраску доли, снятую редизайном)
 */
 function heatPill(text, highlight) {
   /* Нет жалоб за месяц — та же серая плитка с общим прочерком, как в «Ключевых срезах»: сетка месяцев ровная */
@@ -338,8 +337,10 @@ export function renderDigestDko(block, context) {
   const shown = digest.groups.slice(0, SHOWN_GROUPS);
   const rest = digest.groups.slice(SHOWN_GROUPS);
   const valuesOf = (category) => (damage ? category.damages : category.shares);
-  /* Шкала — как у тепловой карты главной: Q75 / Q95 по всем числам карточки показанной метрики */
-  const scale = colourScale(shown.flatMap(({ categories }) => categories.flatMap((category) => valuesOf(category).filter((value) => value !== null).map(Math.abs))));
+  const known = (pick) => shown.flatMap(({ categories }) => categories.flatMap(pick)).filter((value) => value !== null).map(Math.abs);
+  const total = (list) => list.reduce((sum, value) => sum + value, 0);
+  const shares = known((category) => category.shares);
+  const scale = shareScale(known(valuesOf), damage ? total(known((category) => category.damages)) / total(shares) || 1 : 1);
   const text = (value) => (value === null ? null : damage ? formatImpact(roundImpact(value)) : percent(value));
   /* Одна шапка месяцев на всю карточку: группа — строкой-подзаголовком с числом месяца */
   const rows = shown.flatMap((group) => [
