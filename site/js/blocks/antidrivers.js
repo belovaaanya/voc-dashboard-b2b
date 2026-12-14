@@ -18,7 +18,7 @@ import {
   fewRatingsRow,
   frequentElements,
   mergeVersionHeatmaps,
-  periodGapShares,
+  periodDamages,
   quarterPlan,
   offersVersions,
   rankCategories,
@@ -606,16 +606,16 @@ const rowTitle = () => {
   return isVersionCut() ? 'Версия' : 'Элемент';
 };
 
-function heatmapHead(columns, scale, frequency, gapShares) {
+function heatmapHead(columns, scale, frequency, rowTotals) {
   const head = element('thead');
   const headRow = element('tr');
   /* Колонка подписей без заголовка, как в макете; имя колонки — для screen reader */
   const corner = element('th', 'heatmap__row-title');
   corner.append(element('span', 'visually-hidden', rowTitle()));
   /* Над числами строк — подписи по их правому краю; screen reader слышит числа в описании кнопки строки */
-  if (gapShares) {
-    const captions = element('span', 'heatmap__gap-share-head');
-    captions.append(element('span', 'heatmap__mentions', 'Оценок'), element('span', 'heatmap__gap-share', 'Урон'));
+  if (rowTotals) {
+    const captions = element('span', 'heatmap__row-totals-head');
+    captions.append(element('span', 'heatmap__mentions', 'Оценок'), element('span', 'heatmap__damage', 'Урон'));
     captions.setAttribute('aria-hidden', 'true');
     corner.append(captions);
   }
@@ -685,22 +685,26 @@ function heatmapRow(context, heatmap, row, highlights, { tooltip, view, tagged }
     td.append(heatmapCell(context, heatmap, row, heatmap.columns[index], cell, highlights[index], tooltip, view));
     tr.append(td);
   });
-  if (Number.isFinite(row.period?.gapShare)) gapShareMark(title.querySelector('.heatmap__row-pick'), row.period);
+  if (Number.isFinite(row.period?.damage)) rowTotalMarks(title.querySelector('.heatmap__row-pick'), row);
   if (showsFrequency(highlightOf(context))) tr.append(...frequencyCells(row));
   return tr;
 }
 
 /*
   Главная: цвет карты — «План», у правого края подписи — тихими числами оценки с упоминанием и урон строки за весь
-  показанный период долей разрыва VOC до 5; числа — в подсказках и в описании кнопки строки
+  показанный период в пунктах VOC; что значит число — в подсказках и в описании кнопки строки
 */
-function gapShareMark(button, { damage, gapShare, mentions }) {
-  const share = formatShare(roundShare(gapShare * 100));
-  const detail = `${share} разрыва до 5 · урон ${formatImpact(roundImpact(damage))} VOC`;
+function rowTotalMarks(button, { key, period: { damage, mentions } }) {
+  const shown = roundImpact(damage);
+  const value = formatImpact(shown);
+  /* Урон версии — от VOC её платформы (J-112) */
+  const vocName = ['VOC', isVersionCut() ? splitVersionKey(key).os : null].filter(Boolean).join(' ');
+  const change = shown === 0 ? 'не изменился бы' : `был бы выше на ${formatNumber(-shown, 3)}`;
+  const meaning = `${vocName} ${change}, если бы все оценки с элементом были 5`;
   const frequency = counted(mentions, ['оценка', 'оценки', 'оценок']);
   const marks = [
     [element('span', 'heatmap__mentions', formatCount(mentions)), ['Частотность за период', `${frequency} с упоминанием`]],
-    [element('span', 'heatmap__gap-share', share), ['Урон за период', detail]],
+    [element('span', 'heatmap__damage', value), ['Урон за период', meaning]],
   ];
   for (const [mark, hint] of marks) {
     mark.setAttribute('aria-hidden', 'true');
@@ -709,7 +713,7 @@ function gapShareMark(button, { damage, gapShare, mentions }) {
     mark.addEventListener('click', (event) => event.stopPropagation());
     button.append(mark);
   }
-  button.setAttribute('aria-description', `${frequency} с упоминанием. Урон за период: ${detail}`);
+  button.setAttribute('aria-description', `${frequency} с упоминанием. Урон за период: ${value}. ${meaning}`);
 }
 
 /*
@@ -781,8 +785,8 @@ function heatmapView(context, shown, rerender, cutTabs, lead) {
   /* Подсказка — вне прокрутки карты: иначе у верхней строки её срезал бы край области прокрутки */
   const tooltip = chartTooltip({ centered: true });
   const table = element('table', 'heatmap');
-  const gapShares = shown.heatmap.rows.some((row) => Number.isFinite(row.period?.gapShare));
-  table.append(heatmapHead(columns, shown.scale, showsFrequency(highlightOf(context)), gapShares), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
+  const rowTotals = shown.heatmap.rows.some((row) => Number.isFinite(row.period?.damage));
+  table.append(heatmapHead(columns, shown.scale, showsFrequency(highlightOf(context)), rowTotals), heatmapBody(context, shown, columnPlans, { tooltip, view, tagged: shown.tagged }));
   const scroll = heatmapScroll(table, tooltip);
   const frame = element('div', 'heatmap-frame');
   const resizer = titleResizer(view, frame);
@@ -884,8 +888,8 @@ function versionOsTabs(found, rerender) {
 /* Урон строки есть только на главной и не у `ДКО`: там же и порядок по нему */
 const byDamage = (context) => !context.analyst && !isCategoryCut() && selectedRowOrder === ORDER_DAMAGE;
 
-/* Сортировка устойчивая: при равном уроне и без него строки остаются в порядке частотности */
-const byGapShare = (rows) => [...rows].sort((left, right) => (right.period?.gapShare ?? -1) - (left.period?.gapShare ?? -1));
+/* Урон отрицательный: сильнейший — первым, строки без урона — после нулевых. Сортировка устойчивая: при равном — порядок частотности */
+const strongestDamageFirst = (rows) => [...rows].sort((left, right) => (left.period?.damage ?? 1) - (right.period?.damage ?? 1));
 
 const focusParameters = (context) => (context.state.focus ? [['Выбранная дата', formatDate(context.state.focus)]] : []);
 
@@ -967,9 +971,9 @@ export function renderAntidrivers(block, context) {
     /* J-11: наиболее частотные элементы текущего периода, сначала десять. */
     const heatmap = buildHeatmap(slice, viewContext.period, scale, project, ranked.map(({ key }) => key));
     if (!context.analyst) {
-      const shares = periodGapShares(ranked, slice);
+      const damages = periodDamages(ranked, slice);
       const mentions = new Map(ranked.map((group) => [group.key, group.mentions]));
-      for (const row of heatmap.rows) row.period = { ...shares.get(row.key), mentions: mentions.get(row.key) };
+      for (const row of heatmap.rows) row.period = { damage: damages.get(row.key), mentions: mentions.get(row.key) };
     }
     return { ranked, heatmap };
   };
@@ -981,7 +985,7 @@ export function renderAntidrivers(block, context) {
   const elementPart = () => (isVersion ? mergeVersionHeatmaps(shownOs.map(partOf)) : partOf(null));
   const { heatmap } = isCategoryCut() ? categoryPart() : elementPart();
   if (scale === 'quarter') withQuarterPlans(heatmap, context);
-  if (byDamage(context)) heatmap.rows = byGapShare(heatmap.rows);
+  if (byDamage(context)) heatmap.rows = strongestDamageFirst(heatmap.rows);
   const part = { heatmap, scale, total: heatmap.rows.length, tagged: isVersion && shownOs.length > 1 };
   if (part.total === 0) {
     head();
