@@ -53,6 +53,31 @@ test('J-27, J-133 top cards omit undefined problem/category only in their own cu
   }
 });
 
+test('«Невозможно выделить проблему» SHOULD be neither a row nor a part of the share base in problem cuts', () => {
+  const marked = (id, problem, rest = {}) => rating({ voc_ccode: id, mark: 1, domain: 'ФО 1', problem, problem_type: 'тех.проблема', ...rest });
+  const clear = [marked('a', 'Платёж завис'), marked('b', 'Платёж завис'), marked('c', 'Не приходит код')];
+  const vague = [
+    marked('v1', '  НЕВОЗМОЖНО   выделить проблему '),
+    marked('v2', 'P0'),
+    marked('v3', 'Невозможно выделить проблему', { domain: 'без категории' }),
+  ];
+  const real = marked('d', 'Невозможно выделить проблему оплаты', { domain: 'Без категории' });
+  const rows = [...clear, ...vague, real];
+  const reference = { labels: { problem: { P0: 'Невозможно выделить проблему' } } };
+  const texts = { items: Object.fromEntries(rows.map(({ voc_ccode: id }) => [id, { client_comment: 'Синтетический отзыв' }])) };
+  const cards = (source, cut) => buildProblemCards(source, source, PERIOD, texts, 'frequent', { cut, reference, limit: Infinity })
+    .map(({ key, name, count, currentShare, previousShare }) => [name ?? key, count, Math.round(currentShare), Math.round(previousShare)])
+    .sort(([left], [right]) => left.localeCompare(right, 'ru'));
+  for (const cut of ['problem', 'domainProblem']) {
+    assert.deepEqual(cards(rows, cut), [
+      ['Не приходит код', 1, 33, 33], ['Невозможно выделить проблему оплаты', 1, 0, 0], ['Платёж завис', 2, 67, 67],
+    ], `${cut}: база — три оценки с выявленной проблемой; похожее название и «Без категории» остаются строкой`);
+  }
+  assert.deepEqual(cards(rows, 'domainType'), [['тех.проблема', 3, 100, 100]]);
+  assert.equal(buildVerbatimRows(rows, texts, reference).length, rows.length, 'таблица прямой речи исходную метку не теряет');
+  assert.ok(buildVerbatimRows(rows, texts, reference).find(({ vocCcode }) => vocCcode === 'v3').problems.includes('Невозможно выделить проблему'));
+});
+
 test('J-32 DLP block is hidden in all top cuts without removing facts or other labels', () => {
   const blocked = { problem: 'DLP-блок', domain: 'DLP-блок' };
   const rows = [
@@ -670,6 +695,19 @@ test('problem_id: строка — проблематика справочник
   const old = buildProblemCards([], legacy, PERIOD, MARKED_TEXTS, 'frequent', { cut: 'domainProblem', limit: Infinity });
   assert.ok(old.some(({ group, name }) => group === 'ФО старая' && name === 'Кешбэк не начислен'), 'без problem_id — прежнее поведение: problem и domain');
   assert.ok(old.every(({ problemId }) => problemId === undefined));
+});
+
+test('problem_id: «Невозможно выделить проблему» в названии справочника — не строка и вне базы доли, какой бы ни была формулировка', () => {
+  const keyed = (id, problem, problemId, final) => rating({ voc_ccode: id, mark: 1, domain: 'ФО', problem, problem_type: 'тех.проблема', problem_id: problemId, problem_final: final });
+  const rows = [
+    keyed('K1', 'Платёж завис', 'P1', 'Платёж не проходит'),
+    keyed('K2', 'Плохо', 'P9', 'Невозможно выделить проблему'),
+    keyed('K3', 'Невозможно выделить проблему', 'P2', 'Не приходит код'),
+  ];
+  const texts = { items: Object.fromEntries(rows.map(({ voc_ccode: id }) => [id, { client_comment: 'Синтетический отзыв' }])) };
+  const cards = (cut) => buildProblemCards([], rows, PERIOD, texts, 'frequent', { cut, limit: Infinity }).map(({ name, count, currentShare }) => [name, count, currentShare]);
+  assert.deepEqual(cards('domainProblem').sort(), [['Не приходит код', 1, 50], ['Платёж не проходит', 1, 50]]);
+  assert.deepEqual(cards('domainType'), [['тех.проблема', 2, 100]]);
 });
 
 test('problem_id: лента — только цитата и «Фрагмент экспертизы», формулировки разметчика нет', () => {

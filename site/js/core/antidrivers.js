@@ -278,15 +278,12 @@ export function elementDamage(group, intervalSize) {
 }
 
 /**
- * Урон `D-46` элемента за весь показанный период и его доля разрыва VOC периода до 5. `groups` — `frequentElements` по тем же
- * оценкам. Подъём оценки целиком не аддитивен: доли строк в сумме могут быть больше 100 %. VOC = 5 — разрыва нет, доли нет.
+ * Урон `D-46` каждого элемента за весь показанный период; `groups` — `frequentElements` по тем же оценкам.
+ * VOC = 5 или нет оценок — терять нечего, урона нет (`null`).
  */
-export function periodGapShares(groups, ratings) {
-  const gap = ratings.length ? TOP_MARK - voc(ratings) : 0;
-  return new Map(groups.map((group) => {
-    const damage = elementDamage(group, ratings.length);
-    return [group.key, { damage, gapShare: gap > 0 && damage !== null ? Math.max(0, -damage / gap) : null }];
-  }));
+export function periodDamages(groups, ratings) {
+  const lossless = !ratings.length || voc(ratings) === TOP_MARK;
+  return new Map(groups.map((group) => [group.key, lossless ? null : elementDamage(group, ratings.length)]));
 }
 
 /**
