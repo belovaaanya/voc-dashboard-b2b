@@ -15,6 +15,7 @@ import { periodPicker } from '../components/period-picker.js';
 import { monthPicker } from '../components/month-picker.js';
 import { dataImportControl, dataNoticeControl } from './data-import.js';
 import { appUpdateControl } from './app-update.js';
+import { headerRow } from './header-compact.js';
 import { segmented } from '../components/segmented.js';
 import { UNGROUPED, triggerChoices, triggerGroups } from '../components/trigger-choices.js';
 import { selectionChip } from '../components/focus-chip.js';
@@ -80,6 +81,15 @@ export function filterCaption(dimension, state, label) {
     else withFullLabel(caption, full);
   } else caption.textContent = `${dimension.title}: ${formatCount(selected.length)}`;
   return caption;
+}
+
+/* Фильтры, которые показывает страница: счётчик компактной шапки называет только действующие на ней */
+const SLIM_DIMENSIONS = ['segment', 'os'];
+
+function shownDimensions({ month, channelOnly, periodOnly, slim }) {
+  if (month || channelOnly) return [];
+  if (periodOnly) return ['os'];
+  return slim ? SLIM_DIMENSIONS : HEADER_DIMENSIONS;
 }
 
 const SLICE_CAPTIONS = { segment: 'Сегмент', role: 'Роль', trigger: 'Триггеры', os: 'ОС' };
@@ -411,10 +421,10 @@ export function renderHeader(host, context) {
 
   let shell = shells.get(host);
   if (!shell) {
-    shell = { head: element('header', 'shell-head'), bar: element('div', 'shell-head__bar') };
+    shell = { head: element('header', 'shell-head'), ...headerRow() };
     shells.set(host, shell);
   }
-  const { head, bar } = shell;
+  const { head, row, bar, update: updateCompact } = shell;
   const headBefore = [];
   /* Новая версия приложения — строкой над шапкой: в строке фильтров на 1280 места нет, а появляется она редко */
   const appUpdate = appUpdateControl();
@@ -442,7 +452,7 @@ export function renderHeader(host, context) {
     barBefore.push(cashbackSwitch(state, onCashbackChange));
   } else {
     /* J-174: на странице ролей из фильтров — сегмент и ОС (ОС — лишь у АБМ); за кнопку их не прячем */
-    const osFilter = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys: ['segment', 'os'], more: [] });
+    const osFilter = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys: SLIM_DIMENSIONS, more: [] });
     if (osFilter) barBefore.push(osFilter);
     barBefore.push(cashbackSwitch(state, onCashbackChange));
   }
@@ -494,13 +504,22 @@ export function renderHeader(host, context) {
 
   const focusedDimension = focused?.dataset.dimension ?? focused?.dataset.clears;
   const focusedReset = focused?.dataset.action === 'filters-reset';
+  const focusedPeriod = Boolean(focused?.closest?.('.filters--period'));
   const focusedCashback = focused?.dataset.action === 'cashback';
   bar.replaceChildren(...barBefore);
+  updateCompact({
+    name: pageTitle?.text ?? '',
+    marker: pageTitle?.compactMarker,
+    channel: withFullLabel(element('span', 'shell-head__compact-channel', state.channel), label(CHANNEL_DIMENSION, state.channel)),
+    count: shownDimensions({ month, channelOnly, periodOnly, slim })
+      .filter((key) => dimensions.some((dimension) => dimension.key === key) && state.filters?.[key]?.length).length,
+  });
   /* Без слотов (тесты, встраивание) строка заголовка и пояснения — в самой шапке, в том же порядке */
-  replaceAround(head, bar, titleHost ? [] : [...headBefore, top], metaHost || !metaShown ? [] : [meta]);
+  replaceAround(head, row, titleHost ? [] : [...headBefore, top], metaHost || !metaShown ? [] : [meta]);
   if (head.parentElement !== host) host.replaceChildren(head);
   /* После сброса кнопки нет: фокус — на первый фильтр, а не в начало страницы */
   if (focusedReset) head.querySelector('.filters:not(.filters--period) .filters__control')?.focus();
+  else if (focusedPeriod) head.querySelector('.filters__control--period')?.focus();
   else if (focusedCashback) head.querySelector('[data-action="cashback"]')?.focus();
   /* Ссылки открытой роли в переключателе нет — фокус на первый портрет */
   else if (focusedRole) {

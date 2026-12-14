@@ -4,6 +4,14 @@
 import { element } from './dom.js';
 
 let activePopoverClose = null;
+let activePopoverItem = null;
+
+/** Закрывает открытое окно, если его контрол внутри `root`; возвращает, было ли что закрывать. */
+export function closePopoverIn(root) {
+  if (!activePopoverClose || !root.contains(activePopoverItem)) return false;
+  activePopoverClose(activePopoverItem.contains(document.activeElement));
+  return true;
+}
 
 /** Окно контрола: стекло, заголовок и имя для диктора; `align: 'end'` — правым краем к контролу. */
 export function popoverPanel({ id, title, label = title, className, align = 'start' }) {
@@ -25,7 +33,10 @@ export function bindPopover(item, trigger, panel) {
     panel.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', closeOnOutside);
-    if (activePopoverClose === close) activePopoverClose = null;
+    if (activePopoverClose === close) {
+      activePopoverClose = null;
+      activePopoverItem = null;
+    }
     if (returnFocus) trigger.focus();
   };
 
@@ -38,6 +49,7 @@ export function bindPopover(item, trigger, panel) {
     panel.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
     activePopoverClose = close;
+    activePopoverItem = item;
     document.addEventListener('pointerdown', closeOnOutside);
   };
 

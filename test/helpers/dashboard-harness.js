@@ -86,6 +86,7 @@ export function installBrowser({ fixture = true, reference = (value) => value, r
     addEventListener: (type, listener) => (listeners[type] ??= []).push(listener),
     removeEventListener() {},
     ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
+    MutationObserver: class { observe() {} disconnect() {} },
     IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
     matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
     requestAnimationFrame: (callback) => setTimeout(() => callback(performance.now()), 0),

@@ -10,10 +10,11 @@ export function ambientOffset({ windowWidth, windowHeight, headerLeft, headerTop
   };
 }
 
-export function alignHeaderAmbient(header, win = globalThis) {
+export function alignHeaderAmbient(header, win = globalThis, { onStuck = () => {} } = {}) {
   const root = win.document.documentElement;
   let written = {};
   let glassInset = 0;
+  let stuck = false;
   const write = () => {
     const box = header.getBoundingClientRect();
     const next = ambientOffset({
@@ -28,6 +29,10 @@ export function alignHeaderAmbient(header, win = globalThis) {
     }
     /* Прилипшая шапка получает плотную полосу: на месте она — часть панели рабочей области и своей полосы не рисует */
     header.toggleAttribute?.('data-stuck', box.top <= 0);
+    if (stuck !== box.top <= 0) {
+      stuck = !stuck;
+      onStuck(stuck);
+    }
     written = next;
   };
   const measure = () => {
