@@ -12,7 +12,7 @@ import { legendItem, legendList } from '../components/legend.js';
 import { sparkline } from '../components/sparkline.js';
 import { chartDomain } from '../core/chart-geometry.js';
 import { clampToDomain, domainWithBand, sharedTrendDomain } from '../core/segment-trend.js';
-import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, labelledPoints, monthsOf, shareScale, trendLabelSides } from '../core/digest.js';
+import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, labelledPoints, monthsOf, shareScale, TINT_HOT, trendLabelSides } from '../core/digest.js';
 import { latestDate } from '../core/dates.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -99,7 +99,7 @@ function trendNode(digest, platforms) {
   const wrap = element('div', `digest-trend digest-trend--fill${platforms.length ? ' digest-trend--platforms' : ''}`);
   const chart = element('div', 'digest-trend__chart');
   /* Канал — верхним слоем */
-  chart.append(...platformPoints.map((list, own) => line(list, { tone: PLATFORM_TONES[own], zones: false, 
+  chart.append(...platformPoints.map((list, own) => line(list, { tone: PLATFORM_TONES[own], zones: false,
     label: (value, index) => (sides[index].platforms[own] ? vocText(value) : null), labelBelow: (index) => sides[index].platforms[own] === 'below' })),
     line(points, { tone: platforms.length ? 'strong' : 'neutral', bands, pointTitle, label: vocText, labelBelow: (index) => sides[index].channel === 'below' }));
   if (platforms.length) wrap.append(platformLegend(digest, platforms, bands));
@@ -148,10 +148,10 @@ let dkoMetric = 'share';
 */
 function heatPill(text, highlight) {
   /* Нет жалоб за месяц — та же серая плитка с общим прочерком, как в «Ключевых срезах»: сетка месяцев ровная */
-  if (text === null) return heatCell({ tone: 'empty', className: 'digest-pill', content: emptyValue() });
+  if (text === null) return heatCell({ tone: 'empty', tile: true, className: 'digest-pill', content: emptyValue() });
   const content = element('span', 'heatmap-cell__value', text);
-  if (highlight.muted) return heatCell({ muted: true, className: 'digest-pill', content });
-  return heatCell({ tone: 'bad', strength: highlight.strength, className: 'digest-pill', content });
+  if (highlight.muted) return heatCell({ muted: true, tile: true, className: 'digest-pill', content });
+  return heatCell({ tone: 'bad', tile: true, hot: highlight.strength >= TINT_HOT, strength: highlight.strength, className: 'digest-pill', content });
 }
 
 /* Строка с неполным числом ячеек — подзаголовок: название занимает пустые месяцы и не переносится зря */
@@ -337,10 +337,8 @@ export function renderDigestDko(block, context) {
   const shown = digest.groups.slice(0, SHOWN_GROUPS);
   const rest = digest.groups.slice(SHOWN_GROUPS);
   const valuesOf = (category) => (damage ? category.damages : category.shares);
-  const known = (pick) => shown.flatMap(({ categories }) => categories.flatMap(pick)).filter((value) => value !== null).map(Math.abs);
-  const total = (list) => list.reduce((sum, value) => sum + value, 0);
-  const shares = known((category) => category.shares);
-  const scale = shareScale(known(valuesOf), damage ? total(known((category) => category.damages)) / total(shares) || 1 : 1);
+  /* Тон — всегда по доле негатива: при переключении на «Урон» плитки не перекрашиваются */
+  const scale = shareScale(shown.flatMap(({ categories }) => categories.flatMap(({ shares }) => shares)));
   const text = (value) => (value === null ? null : damage ? formatImpact(roundImpact(value)) : percent(value));
   /* Одна шапка месяцев на всю карточку: группа — строкой-подзаголовком с числом месяца */
   const rows = shown.flatMap((group) => [
@@ -348,7 +346,7 @@ export function renderDigestDko(block, context) {
     ...group.categories.map((category) => ({
       name: category.name,
       cells: valuesOf(category).map((value, index) => {
-        const pill = heatPill(text(value), value === null ? null : scale(Math.abs(value)));
+        const pill = heatPill(text(value), value === null ? null : scale(category.shares[index]));
         if (value !== null) pill.title = `${category.name}, ${monthLabel(digest.months.table[index])}: ${formatCount(category.complaints[index])} ${plural(category.complaints[index], ['жалоба', 'жалобы', 'жалоб'])}`;
         return pill;
       }),
@@ -356,7 +354,12 @@ export function renderDigestDko(block, context) {
   ]);
   const content = element('div', 'digest-dko');
   content.append(monthTable(digest.months.table, rows));
-  if (rest.length) content.append(element('p', 'digest-caption', bindShortWords(`Ещё: ${rest.map((group) => `${text(damage ? group.damage : group.share)} — ${group.name}`).join(', ')}`)));
+  if (rest.length) {
+    const names = bindShortWords(`Ещё: ${rest.map((group) => `${text(damage ? group.damage : group.share)} — ${group.name}`).join(', ')}`);
+    const note = element('p', 'digest-caption digest-dko__rest', names);
+    note.title = names;
+    content.append(note);
+  }
   block.setContent(content);
 }
 
@@ -395,27 +398,26 @@ export function renderDigestStability(block, context) {
   /* Нет урона ни в одном месяце (данных нет или все нули) — пустое состояние карточки, а не ряд пустых столбиков */
   if (!points.some(({ damage }) => damage !== null && roundImpact(damage) !== 0)) return unavailable(block, DIGEST_EMPTY);
   block.setHead({
-    help: ruleHint('Урон группы «Сбои / тех. проблемы», в пунктах VOC', [[`Линия — план: урон не сильнее ${formatImpact(STABILITY_PLAN)}`]]),
+    help: ruleHint('Урон группы «Сбои / тех. проблемы», в пунктах VOC', [[`Зелёная зона — план: урон не сильнее ${formatImpact(STABILITY_PLAN)}`]]),
     note: element('span', 'digest-caption', `План ${formatImpact(STABILITY_PLAN)}`),
   });
-  /* J-152: урон по месяцам — серыми столбиками, как на слайде заказчика: высота — модуль урона, число — под столбиком */
+  /* J-152: урон по месяцам — серыми столбиками вниз от нуля, как на слайде заказчика: длина — модуль урона */
   /*
-    План руководства (STABILITY_PLAN) — линией-порогом на шкале столбиков; шкала вмещает порог с запасом сверху.
+    План руководства (STABILITY_PLAN) — зоной от нуля до порога на шкале столбиков; шкала вмещает порог с запасом снизу.
     Столбик сильнее порога — тоном «ниже плана», и это продублировано числом под ним
   */
   const scale = Math.max(Math.abs(STABILITY_PLAN), ...points.map(({ damage }) => Math.abs(damage ?? 0))) * 1.15;
   const bars = element('div', 'digest-bars digest-bars--plan');
   bars.style.setProperty('--plan', String(Math.round((Math.abs(STABILITY_PLAN) / scale) * 1000) / 1000));
+  bars.append(element('span', 'digest-bars__plan'));
   for (const { month: key, damage } of points) {
     const below = damage !== null && roundImpact(damage) < STABILITY_PLAN;
     const item = element('div', below ? 'digest-bars__item digest-bars__item--below' : 'digest-bars__item');
-    const track = element('span', 'digest-bars__track');
     const bar = element('span', 'digest-bars__bar');
     bar.style.setProperty('--bar', String(Math.round((Math.abs(damage ?? 0) / scale) * 1000) / 1000));
-    track.append(bar, element('span', 'digest-bars__plan'));
     const value = element('span', 'digest-bars__value');
     value.append(damage === null ? emptyValue() : formatImpact(roundImpact(damage)));
-    item.append(track, value, element('span', 'digest-bars__month', monthLabel(key)));
+    item.append(bar, value, element('span', 'digest-bars__month', monthLabel(key)));
     bars.append(item);
   }
   const content = element('div', 'digest-stability');
@@ -635,6 +637,13 @@ const roleNote = (role) => {
   return role.rule ? ruleCaption(role.rule, { agreement: role.special }) : null;
 };
 
+/* Альфа-Босс АБМ считается в Кубе: чисел нет не из-за оценок, поэтому всё пояснение — вместе, справа от портрета */
+function externalRoleNote(role) {
+  const note = element('div', 'role-card__external-note');
+  note.append(statusPanel('role-card__none', { title: 'Данные — в Кубе', detail: 'МП Альфа-Босс', look: 'quiet' }), roleNote(role));
+  return note;
+}
+
 /* Незаконченный месяц: окно сдвинуто к последней дате с оценками — «последние 5 недель», иначе «недели» */
 const weekWindowCaption = ({ count, shifted }) => (shifted ? `последние ${count} ${plural(count, ['неделя', 'недели', 'недель'])}` : 'недели');
 
@@ -757,17 +766,12 @@ export const digestRole = (index) => (block, context) => {
     portrait.setAttribute('aria-hidden', 'true');
     portrait.append(roleAvatar(role.role));
   }
-  block.setHead({ marker: portrait ?? roleAvatar(role.role), note: roleNote(role) });
+  block.setHead({ marker: portrait ?? roleAvatar(role.role), note: role.external && !role.count ? externalRoleNote(role) : roleNote(role) });
   const lead = element('div', 'role-card__lead');
   const content = element('div', 'role-card');
   if (!role.count) {
-    /* Пустая роль — сразу под шапкой: место надписи не зависит от высоты соседней плитки в строке */
-    lead.classList.add('role-card__lead--empty');
-    /* Альфа-Босс АБМ считается в Кубе: чисел нет не потому, что не было оценок */
-    lead.append(statusPanel('role-card__none', role.external
-      ? { title: 'Данные — в Кубе', detail: 'МП Альфа-Босс', look: 'quiet' }
-      : { title: 'Нет оценок за месяц', look: 'quiet' }));
-    content.append(lead);
+    content.classList.add('role-card--empty');
+    if (!role.external) content.append(statusPanel('role-card__none', { title: 'Нет оценок за месяц', look: 'quiet' }));
     block.setContent(content);
     return;
   }

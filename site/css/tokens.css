@@ -195,6 +195,8 @@
   --color-plan-band-high: rgba(45, 218, 147, 0.1);
   --color-plan-band: rgba(45, 218, 147, 0.133);
   --plan-band-gradient: linear-gradient(90deg, transparent, var(--color-plan-band-mid) 30%, var(--color-plan-band-high) 75%, var(--color-plan-band));
+  /* Зона плана по вертикали — от нуля к порогу (стабильность дайджеста) */
+  --plan-zone-gradient: linear-gradient(var(--color-plan-band), var(--color-plan-band-mid));
 
   /* Шкала отступов: только кратное 4 (V-02) */
   --space-1: 4px;

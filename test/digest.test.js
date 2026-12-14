@@ -124,7 +124,7 @@ test('mobile channel summary SHOULD draw iOS and Android with the channel: every
   assert.equal(web.querySelector('.digest-trend__legend'), null);
 });
 
-test('category tint SHOULD start at 2 % and grow with the share, damage on the same scale', () => {
+test('category tint SHOULD start at 2 % and grow with the share', () => {
   const shares = [0.3, 0.1, 0.05, 0.03, 0.02, 0.019];
   const scale = shareScale(shares);
   const strengths = shares.map((share) => scale(share).strength);
@@ -132,8 +132,7 @@ test('category tint SHOULD start at 2 % and grow with the share, damage on the s
   assert.equal(strengths[0], 1, 'самая большая доля — полный тон');
   assert.ok(strengths.every((strength, index) => index === 0 || strength < strengths[index - 1]), 'меньше доля — слабее тон');
   assert.ok(shareScale([0.04, 0.03])(0.04).strength < 0.5, 'месяц без крупных долей не горит полным тоном');
-  const damage = shareScale(shares.map((share) => share * 0.3), 0.3);
-  assert.deepEqual(shares.map((share) => Math.round(damage(share * 0.3).strength * 100)), strengths.map((strength) => Math.round(strength * 100)), 'урон красится так же, как доля');
+  assert.deepEqual(shareScale([null, 0])(0), { strength: 0, muted: true }, 'месяц без негатива — серая плитка');
 });
 
 test('platform label SHOULD step back when it would cover the channel or the other platform', () => {

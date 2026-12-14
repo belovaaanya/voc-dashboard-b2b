@@ -7,7 +7,7 @@
 .digest {
   --digest-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.05fr);
   /* Строки таблиц — по высоте окна: на ноутбуке плотно, на большом экране свободнее */
-  --digest-row: clamp(var(--space-5), 2.5dvh, var(--space-8));
+  --digest-row: clamp(var(--space-5), 2.4dvh, var(--space-8));
   display: grid;
   grid-template-columns: var(--digest-columns);
   grid-template-rows: auto minmax(min-content, 1fr);
@@ -59,7 +59,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
-    gap: var(--space-3);
     min-height: calc(100dvh - var(--space-10) - var(--space-4));
   }
 
@@ -79,7 +78,7 @@
   }
 
   .digest-summary > .digest-summary__voc {
-    padding-block-start: calc(var(--space-10) * 2 + var(--space-1));
+    padding-block-start: calc(var(--space-10) * 2 + var(--space-3));
   }
 
   .page > .digest {
@@ -218,6 +217,11 @@
   flex: 1 1 auto;
 }
 
+/* Линия недель не выше таблицы оценок: три сегмента одной высоты помещаются в экран */
+.digest-segment .digest-trend--segment {
+  min-height: calc(var(--space-10) * 2.75);
+}
+
 .digest-segment {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -288,39 +292,44 @@
 }
 
 /*
-  Столбики стабильности стоят на дорожке (`track`), которая забирает остаток высоты: высота столбика — доля дорожки
-  (`--bar`), пунктир плана — на высоте `--plan` той же шкалы; соседние отрезки пунктира сливаются в одну линию-порог
+  Урон отрицательный, поэтому столбики растут вниз от нуля у верхнего края, как на слайде заказчика. Ряды сетки —
+  столбики, числа, месяцы; столбики забирают остаток высоты, `--bar` и `--plan` — доли их ряда на одной шкале
 */
-.digest-stability .digest-bars__item {
-  justify-content: flex-end;
-  align-self: stretch;
+.digest-stability .digest-bars--plan {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(var(--space-10), 1fr) auto auto;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1) 0;
+  justify-items: center;
+  align-items: start;
 }
 
-.digest-bars__track {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  justify-content: center;
-  align-items: flex-end;
-  align-self: stretch;
-  min-height: var(--space-10);
+.digest-stability .digest-bars--plan > .digest-bars__item {
+  display: contents;
 }
 
 .digest-stability .digest-bars__bar {
+  z-index: 1;
   height: calc(100% * var(--bar, 0));
+  background: linear-gradient(transparent, var(--color-text-secondary));
 }
 
+/* Зона плана — от нуля до порога: у нуля насыщеннее, к порогу светлеет; порог — линией */
 .digest-bars__plan {
   position: absolute;
-  inset-inline: calc(var(--space-2) / -2);
-  bottom: calc(100% * var(--plan, 0));
-  /* Редизайн 16–22.11: без пунктиров — порог плана сплошной волосяной линией */
-  border-top: var(--hairline) solid var(--color-negative);
+  inset: 0 0 auto;
+  grid-row: 1 / 2;
+  height: calc(100% * var(--plan, 0));
+  border-block-end: var(--hairline) solid color-mix(in srgb, var(--color-positive) var(--tone-rim), transparent);
+  border-radius: var(--radius-band-tile) var(--radius-band-tile) 0 0;
+  background: var(--plan-zone-gradient);
 }
 
 /* Столбик сильнее плана — тоном «ниже плана»; число под ним дублирует цвет */
-.digest-bars__item--below .digest-bars__bar {
-  background: linear-gradient(var(--color-negative), transparent);
+.digest-stability .digest-bars__item--below .digest-bars__bar {
+  background: linear-gradient(transparent, var(--color-negative));
 }
 
 /* Прогноз незаконченного месяца: над реальным столбиком — бледное контурное продолжение, над контуром — «≈N» */
@@ -373,7 +382,7 @@
 }
 
 .digest-dko .digest-table col:not(.digest-table__name-col) {
-  width: calc(var(--space-10) * 1.5 + var(--space-1));
+  width: calc(var(--space-10) + var(--space-4));
 }
 
 .digest-dko .digest-table__name-col {
@@ -396,7 +405,8 @@
 
 .digest-dko .digest-pill.heatmap-cell {
   width: 100%;
-  padding-inline: var(--space-2);
+  min-width: 0;
+  padding-inline: var(--space-1);
 }
 
 .digest-table {
@@ -433,13 +443,17 @@
   text-align: center;
 }
 
-/* Группа ДКО — строка-подзаголовок на кегль крупнее категорий; между группами — воздух и волосяная линия */
+/* Группа ДКО — строка-подзаголовок: крупнее и полужирная, категории — тише и со сдвигом; между группами — воздух и линия */
 .digest-dko .digest-table .digest-table__group > * {
   padding-block: var(--space-3) var(--space-1);
   border-block-start: var(--hairline) solid var(--color-card-divider);
   color: var(--color-text-strong);
-  font: var(--type-text-strong);
-  letter-spacing: var(--tracking-text-strong);
+  font: var(--type-text-bold);
+  letter-spacing: var(--tracking-text-bold);
+}
+
+.digest-dko .digest-table tbody tr:not(.digest-table__group) .digest-table__name {
+  padding-inline: var(--space-2) 0;
 }
 
 .digest-dko .digest-table tbody tr:not(.digest-table__group):has(+ .digest-table__group) > :is(th, td) {
@@ -455,9 +469,14 @@
   border-block-start: none;
 }
 
-/* «Ещё» — отдельно от последней группы, а не продолжением её строк */
-.digest-dko > .digest-caption {
-  margin-block-start: var(--space-2);
+/* «Ещё» — сноска под таблицей, а не продолжение строк последней группы */
+.digest-dko__rest {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-block-start: var(--space-3);
 }
 
 .digest-dko .digest-table td {
@@ -502,12 +521,6 @@
   min-height: var(--digest-row);
   padding-inline: var(--space-3);
   white-space: nowrap;
-}
-
-/* Край и рамка слабеют вместе с силой: бледные плитки подкрашены, а не обведены наравне с сильными */
-.digest-pill.heatmap-cell--bad {
-  --pill-edge: calc(30% + 0.7 * var(--heat-strength, 0%));
-  --cell-rim: color-mix(in srgb, var(--tone) calc(10% + 0.4 * var(--heat-strength, 0%)), var(--heat-cell-rim));
 }
 
 .digest-table {
@@ -887,8 +900,29 @@
   color: color-mix(in srgb, var(--color-negative-ink) var(--role-factor-tone), transparent);
 }
 
-.role-card__lead--empty {
-  justify-content: flex-start;
+.role-card__external-note {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* «Нет оценок за месяц» — посередине карточки; `::after` уравновешивает шапку, а в низкой карточке сжимается до нуля */
+.role-card--empty {
+  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-height: var(--space-10);
+  flex-direction: column;
+  align-items: center;
+}
+
+.role-card--empty > .role-card__none {
+  margin-block: auto;
+}
+
+.role-card--empty::after {
+  content: '';
+  flex: 1 1 0;
+  max-height: calc(var(--space-10) * 2.5);
 }
 
 

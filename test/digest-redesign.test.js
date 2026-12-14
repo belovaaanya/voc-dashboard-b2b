@@ -33,7 +33,7 @@ test('коридор линий — общие токены: стопы 0 · 30 
 });
 
 test('ДКО: урон и доля — по шкале тепловой карты, полосы триггеров тоном, мелкие числа — ink', () => {
-  assert.match(DIGEST_JS, /heatPill\(text\(value\), value === null \? null : scale\(Math\.abs\(value\)\)\)/, 'доля и урон — по шкале подсветки (правка 17.11)');
+  assert.match(DIGEST_JS, /heatPill\(text\(value\), value === null \? null : scale\(category\.shares\[index\]\)\)/, 'доля и урон — по одной шкале, от доли негатива');
   assert.doesNotMatch(DIGEST_JS, /damage \? scale\(/, 'доля не выключена из шкалы');
   assert.doesNotMatch(DIGEST_CSS, /heatmap-cell--(muted|empty)/, 'слабые и пустые — общая серая плитка, своего вида у дайджеста нет');
   assert.match(DIGEST_CSS, /\.digest-hbars__row--up \{\s*--bar-base: var\(--contribution-up-base\);\s*--bar-tip: var\(--contribution-up-tip\);/, 'вклад вверх — зелёной полосой (правка 17.11)');

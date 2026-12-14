@@ -338,17 +338,15 @@ export function trendLabelSides({ channel, platforms, domain }) {
 /* Доли негатива категорий: до 2 % — серые, полный тон — у самой большой, но не раньше 15 % */
 const TINT_FROM = 0.02;
 const TINT_FULL = 0.15;
+/** Сила, от которой плитка — горячая: в светлой теме насыщенная, с белым числом. */
+export const TINT_HOT = 0.7;
 
-/**
- * Плавная шкала плиток категорий: подкрашены все доли от `TINT_FROM`, середина — сильнее, чем при линейной.
- * `unit` — сколько в показанных числах весит доля 1: у урона это (5 − VOC), у доли — 1.
- */
-export function shareScale(values, unit = 1) {
-  const shares = values.map((value) => value / unit);
-  const full = Math.max(TINT_FULL, ...shares);
+/** Плавная шкала плиток категорий по доле негатива: подкрашены все доли от `TINT_FROM`. */
+export function shareScale(shares) {
+  const full = Math.max(TINT_FULL, ...shares.map((share) => share ?? 0));
   return (value) => {
     /* Порог — по числу, как оно показано: «2,0 %» подкрашено всегда */
-    const share = Math.round((value / unit) * 1000) / 1000;
+    const share = Math.round(value * 1000) / 1000;
     if (share < TINT_FROM) return { strength: 0, muted: true };
     return { strength: Math.min(1, 0.1 + 0.9 * ((share - TINT_FROM) / (full - TINT_FROM)) ** 0.8), muted: false };
   };
