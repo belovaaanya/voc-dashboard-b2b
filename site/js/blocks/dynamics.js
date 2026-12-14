@@ -6,7 +6,7 @@ import { areaPaths, chartDomain, planZoneStops, countAxis, curveSamples, damageA
 import { legendItem, legendList } from '../components/legend.js';
 import { platformTabs } from '../components/platform-tabs.js';
 import { segmented } from '../components/segmented.js';
-import { belowPlanEdge, planBandLayers } from '../components/sparkline.js';
+import { PLAN_FILL_MID, planBandLayers } from '../components/sparkline.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { stateText } from '../components/status-panel.js';
 import { statusDot } from '../components/status-dot.js';
@@ -174,7 +174,11 @@ function appendGradient(defs, id, tone, { strong, clear }) {
   const gradient = svgNode('linearGradient', `chart-gradient chart-gradient--${tone}`, {
     id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: strong, y2: strong === clear ? clear + 1 : clear,
   });
-  gradient.append(svgNode('stop', 'chart-gradient__strong', { offset: 0 }), svgNode('stop', 'chart-gradient__clear', { offset: 1 }));
+  gradient.append(
+    svgNode('stop', 'chart-gradient__strong', { offset: 0 }),
+    ...(tone === 'negative' ? [svgNode('stop', 'chart-gradient__mid', { offset: PLAN_FILL_MID })] : []),
+    svgNode('stop', 'chart-gradient__clear', { offset: 1 }),
+  );
   defs.append(gradient);
 }
 
@@ -406,7 +410,11 @@ function appendEventStrip(svg, lanes, series, points, frame, tooltip, interactio
 
 function appendBarGradient(defs, id, tone) {
   const gradient = svgNode('linearGradient', `chart-gradient chart-gradient--${tone}`, { id, x1: 0, x2: 0, y1: 0, y2: 1 });
-  gradient.append(svgNode('stop', 'chart-gradient__strong', { offset: 0 }), svgNode('stop', 'chart-gradient__clear', { offset: 1 }));
+  gradient.append(
+    svgNode('stop', 'chart-gradient__strong', { offset: 0 }),
+    ...(tone === 'negative' ? [svgNode('stop', 'chart-gradient__mid', { offset: PLAN_FILL_MID })] : []),
+    svgNode('stop', 'chart-gradient__clear', { offset: 1 }),
+  );
   defs.append(gradient);
 }
 
@@ -517,11 +525,7 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   appendGradient(defs, ids.fillBelow, 'negative', { strong: Math.max(lowest, clearBelow), clear: clearBelow });
 
   appendPathGroup(group, areaPaths(points, top), 'chart-area', { ...clipped(ids.above), ...filled(ids.fillAbove) });
-  const below = areaPaths(points, bottom);
-  appendPathGroup(group, below, 'chart-area', { ...clipped(ids.below), ...filled(ids.fillBelow) });
-  const edge = belowPlanEdge({ points, areas: below, clipId: ids.below });
-  defs.append(edge.clip);
-  group.append(edge.layer);
+  appendPathGroup(group, areaPaths(points, bottom), 'chart-area', { ...clipped(ids.below), ...filled(ids.fillBelow) });
   const lines = linePaths(points);
   /* Неделя 16–22.11 (макет пользователя): линия без свечения — одна линия тоном зон */
   appendPathGroup(group, lines, 'chart-line chart-line--zones', stroked(ids.zones));

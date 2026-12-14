@@ -859,7 +859,7 @@ b {
 
 .group-stack > .group-section {
   padding-top: var(--space-8);
-  border-top: var(--hairline) solid var(--color-card-border);
+  border-top: var(--hairline) solid var(--color-card-divider);
 }
 
 /*
@@ -875,7 +875,7 @@ b {
   grid-template-columns: minmax(0, 1fr) var(--group-rail);
   column-gap: var(--group-gap);
   align-items: stretch;
-  background-image: linear-gradient(var(--color-card-border), var(--color-card-border));
+  background-image: linear-gradient(var(--color-card-divider), var(--color-card-divider));
   background-repeat: no-repeat;
   background-size: var(--hairline) 100%;
   background-position: calc(100% - var(--group-rail) - var(--group-gap) / 2) 0;

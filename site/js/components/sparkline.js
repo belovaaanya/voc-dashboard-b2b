@@ -123,20 +123,8 @@ function bandStops() {
   ];
 }
 
-const EDGE_REACH = 16;
-const EDGE_LAYERS = 9;
-
-/** Красная заливка «ниже плана» вдоль самой линии: обводки разной ширины, обрезанные по заливке, гаснут за EDGE_REACH px от неё */
-export function belowPlanEdge({ points, areas, clipId }) {
-  const clip = svgNode('clipPath', null, { id: `${clipId}-edge`, 'clip-path': `url(#${clipId})` });
-  clip.append(...areas.map((d) => svgNode('path', null, { d })));
-  const layer = svgNode('g', 'plan-edge', { 'clip-path': `url(#${clipId}-edge)` });
-  const lines = linePaths(points).filter((path) => path.includes(' C '));
-  for (let step = 1; step <= EDGE_LAYERS; step += 1) {
-    layer.append(...lines.map((d) => svgNode('path', 'plan-edge__line', { d, 'stroke-width': 2 * EDGE_REACH * (step / EDGE_LAYERS) ** 1.5 })));
-  }
-  return { clip, layer };
-}
+/* Середина красной заливки «ниже плана»: в светлой теме она гаснет уже здесь (--plan-fill-below-mid-opacity) */
+export const PLAN_FILL_MID = 0.5;
 
 function appendPlanFill(svg, points, scale, band) {
   const y = (value) => VIEWBOX.height - ((value - scale.min) / (scale.max - scale.min)) * VIEWBOX.height;
@@ -150,7 +138,11 @@ function appendPlanFill(svg, points, scale, band) {
     const gradient = svgNode('linearGradient', `sparkline__plan-fill sparkline__plan-fill--${tone}`, {
       id: `${id}-fill`, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: extreme, y2: extreme === edge ? edge + 0.01 : edge,
     });
-    gradient.append(svgNode('stop', 'sparkline__plan-stop', { offset: 0 }), svgNode('stop', 'sparkline__plan-stop sparkline__plan-stop--clear', { offset: 1 }));
+    gradient.append(
+      svgNode('stop', 'sparkline__plan-stop', { offset: 0 }),
+      ...(tone === 'negative' ? [svgNode('stop', 'sparkline__plan-stop sparkline__plan-stop--mid', { offset: PLAN_FILL_MID })] : []),
+      svgNode('stop', 'sparkline__plan-stop sparkline__plan-stop--clear', { offset: 1 }),
+    );
     const clipPath = svgNode('clipPath', null, { id: `${id}-clip` });
     clipPath.append(svgNode('rect', null, { x: 0, width: VIEWBOX.width, ...clip }));
     defs.append(gradient, clipPath);
@@ -160,10 +152,6 @@ function appendPlanFill(svg, points, scale, band) {
   const above = part('positive', top, Math.min(...ys), { y: 0, height: top });
   const below = part('negative', bottom, Math.max(...ys), { y: bottom, height: Math.max(0, VIEWBOX.height - bottom) });
   svg.append(defs, ...above, ...below);
-  if (!below.length) return;
-  const edge = belowPlanEdge({ points, areas: below.map((path) => path.getAttribute('d')), clipId: below[0].getAttribute('clip-path').slice(5, -1) });
-  defs.append(edge.clip);
-  svg.append(edge.layer);
 }
 
 /** Шкала по умолчанию — от минимума до максимума ряда: форма важнее абсолютного уровня. */

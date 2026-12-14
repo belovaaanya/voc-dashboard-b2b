@@ -146,8 +146,9 @@
   stop-opacity: var(--chart-fill-opacity);
 }
 
-.chart-gradient--negative .chart-gradient__strong {
-  stop-opacity: var(--plan-fill-below-opacity);
+.chart-gradient__mid {
+  stop-color: var(--chart-fill);
+  stop-opacity: var(--plan-fill-below-mid-opacity);
 }
 
 .chart-gradient__clear {

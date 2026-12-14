@@ -10,7 +10,7 @@
   grid-template-columns: minmax(0, 1fr) var(--list-width);
   gap: var(--list-gap);
   align-items: stretch;
-  background-image: linear-gradient(var(--color-card-border), var(--color-card-border));
+  background-image: linear-gradient(var(--color-card-divider), var(--color-card-divider));
   background-repeat: no-repeat;
   background-size: var(--hairline) 100%;
   background-position: calc(100% - var(--list-width) - var(--list-gap) / 2) 0;
@@ -172,7 +172,7 @@
 }
 
 .trigger-drift__list > li + li {
-  border-block-start: var(--hairline) solid var(--color-card-border);
+  border-block-start: var(--hairline) solid var(--color-card-divider);
 }
 
 .trigger-drift__row {

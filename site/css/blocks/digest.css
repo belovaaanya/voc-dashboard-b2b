@@ -174,7 +174,7 @@
 
 .digest-summary__base {
   padding-top: var(--space-4);
-  border-top: var(--hairline) solid var(--color-card-border);
+  border-top: var(--hairline) solid var(--color-card-divider);
 }
 
 /* Подпись под крупным числом отходит от него, а не прилипает к нижней линии цифр */
@@ -383,7 +383,7 @@
 */
 .digest-table__group th {
   padding-top: var(--space-3);
-  border-top: var(--hairline) solid var(--color-card-border);
+  border-top: var(--hairline) solid var(--color-card-divider);
   text-align: start;
   color: var(--color-text-strong);
   font: var(--type-caption-strong);
@@ -513,7 +513,7 @@
 
 .digest-triggers__group + .digest-triggers__group {
   padding-top: var(--space-6);
-  border-top: var(--hairline) solid var(--color-card-border);
+  border-top: var(--hairline) solid var(--color-card-divider);
 }
 
 .digest-hbars {
@@ -722,7 +722,7 @@
   inset-block: 0;
   inset-inline-start: calc(-1 * var(--space-8) / 2);
   width: var(--hairline);
-  background: var(--color-card-border);
+  background: var(--color-card-divider);
 }
 
 .digest-trend--fill {
@@ -816,7 +816,7 @@
 }
 
 .role-card__factor + .role-card__factor {
-  border-block-start: var(--hairline) solid var(--color-card-border);
+  border-block-start: var(--hairline) solid var(--color-card-divider);
 }
 
 .role-card__factor-name {
@@ -873,7 +873,7 @@
 .digest-spread td,
 .digest-spread th {
   padding-block: calc(var(--space-1) / 2);
-  border-bottom: var(--hairline) solid var(--color-card-border);
+  border-bottom: var(--hairline) solid var(--color-card-divider);
 }
 
 .digest-spread tbody tr:last-child td,

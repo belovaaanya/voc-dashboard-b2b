@@ -361,6 +361,8 @@
 
   /* Поверхность карточки и её шапки — wireframe (V-32, Figma 3204:2724, 3204:2866) */
   --color-card-border: rgba(61, 63, 67, 0.5);
+  /* Линии между частями внутри карточки: в светлой темнее белого края карточки — тоном края контролов */
+  --color-card-divider: var(--color-card-border);
   /* Карточка — радиальный градиент макета от тёмного центра (J-15, Figma 3204:2724), полупрозрачный над подсветкой (R-50) */
   --card-gradient-shape: ellipse 62% 72% at 55% 46%;
   /* J-?: толщина рамки карточки — токеном: в светлой теме по редизайну 1 px, в тёмной — прежняя волосяная (макет 5362:3908) */
@@ -724,9 +726,8 @@
   --chart-selected-strength: 8%;
   --chart-selected-fill: color-mix(in srgb, var(--color-text-strong) var(--chart-selected-strength), transparent);
   --chart-fill-opacity: 0.4;
-  /* Красная заливка «ниже плана»: ровная часть до коридора и слои у самой линии; в тёмной — одна ровная часть */
-  --plan-fill-below-opacity: var(--chart-fill-opacity);
-  --plan-edge-opacity: 0;
+  /* Красная заливка «ниже плана» на полпути от самой низкой точки к коридору; в тёмной — ровно половина, без излома */
+  --plan-fill-below-mid-opacity: calc(var(--chart-fill-opacity) / 2);
   --chart-volume-opacity: 0.32;
   --chart-voc-overlay-opacity: 0.5;
   --chart-damage-opacity: 0.8;
@@ -917,6 +918,7 @@
     Центр градиента макета 301,66 × 179,52 на плитке 623 × 393 и радиусы ≈364 × 213 нормализованы в проценты
   */
   --color-card-border: #FFFFFF;
+  --color-card-divider: var(--color-control-border);
   --card-border-width: 1px;
   --card-gradient-shape: ellipse 58% 54% at 48% 46%;
   --card-fill: radial-gradient(var(--card-gradient-shape), rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.8));
@@ -986,10 +988,9 @@
   /* Кромка статуса в светлой (макет 5366:8464) — от угла шире: 66 × 87 % */
   --plan-glow-rim-shape: ellipse 66% 87% at 100% 0;
   --plan-glow-rim-shape-bottom-start: ellipse 25% 46% at 0 100%;
-  /* На белом розовый расходился по всей плитке: угол — только под крупным VOC, заливка графика — у самой линии */
+  /* На белом розовый расходился по всей плитке: угол — только под крупным VOC, заливка графика — у самых низких точек */
   --plan-glow-shape-bottom-start: ellipse 23% 42% at 0 100%;
-  --plan-fill-below-opacity: 0.06;
-  --plan-edge-opacity: 0.03;
+  --plan-fill-below-mid-opacity: 0;
   --summary-glow-shape: ellipse 76% 83% at 50% 100%;
   --summary-glow-positive-core: #45CE65;
   --summary-glow-positive-mid: #6DD77C;

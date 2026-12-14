@@ -116,19 +116,13 @@ test('R-50 sparkline: под участком линии — заливка св
   assert.notEqual(other.children[0].children[0].attributes.id, gradient.attributes.id, 'id градиента у каждого sparkline свой');
 });
 
-test('sparkline planFill: красная заливка у линии — только когда линия ниже плана, обрезана по заливке и не шире шестнадцати px', () => {
+test('sparkline planFill: красная заливка гаснет от самой низкой точки к коридору через середину, у зелёной середины нет', () => {
   const nodes = (root) => [root, ...[...(root.children ?? [])].flatMap(nodes)];
-  const edgeOf = (values) => {
-    const svg = sparkline(values, { tone: 'neutral', wide: true, fill: true, planFill: true, band: { min: 4.8, max: 4.9 }, domain: { min: 4.5, max: 5 } });
-    return { all: nodes(svg), edge: nodes(svg).filter((node) => node.attributes?.class === 'plan-edge') };
-  };
-  const { all, edge: [edge] } = edgeOf([4.7, 4.6, 4.7]);
-  const clip = all.find((node) => `url(#${node.attributes?.id})` === edge.attributes['clip-path']);
-  assert.equal(clip.tag, 'clipPath');
-  assert.ok(all.some((node) => `url(#${node.attributes?.id})` === clip.attributes['clip-path']), 'обрезка по краю коридора');
-  const widths = [...edge.children].map((line) => Number(line.attributes['stroke-width']));
-  assert.deepEqual(widths, [...widths].sort((a, b) => a - b));
-  assert.equal(widths.at(-1), 32, 'половина обводки — 16 px от линии');
+  const svg = sparkline([4.95, 4.6, 4.7], { tone: 'neutral', wide: true, fill: true, planFill: true, band: { min: 4.8, max: 4.9 }, domain: { min: 4.5, max: 5 } });
+  const fill = (tone) => nodes(svg).find((node) => node.attributes?.class?.includes(`sparkline__plan-fill--${tone}`));
+  const offsets = (tone) => [...fill(tone).children].map((stop) => Number(stop.attributes.offset));
+  assert.deepEqual([offsets('negative'), offsets('positive')], [[0, 0.5, 1], [0, 1]]);
+  assert.ok(Number(fill('negative').attributes.y1) > Number(fill('negative').attributes.y2), 'плотный край — внизу, у самой низкой точки');
 });
 
 test('C-05 sparkline crispBand: коридор плана без размытия и скругления, границы — линиями на шкале', () => {
