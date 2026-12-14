@@ -6,7 +6,7 @@ import { areaPaths, chartDomain, planZoneStops, countAxis, curveSamples, damageA
 import { legendItem, legendList } from '../components/legend.js';
 import { platformTabs } from '../components/platform-tabs.js';
 import { segmented } from '../components/segmented.js';
-import { planBandLayers } from '../components/sparkline.js';
+import { belowPlanEdge, planBandLayers } from '../components/sparkline.js';
 import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { stateText } from '../components/status-panel.js';
 import { statusDot } from '../components/status-dot.js';
@@ -517,7 +517,11 @@ function appendSeries(group, defs, points, plan, domain, ids, plot) {
   appendGradient(defs, ids.fillBelow, 'negative', { strong: Math.max(lowest, clearBelow), clear: clearBelow });
 
   appendPathGroup(group, areaPaths(points, top), 'chart-area', { ...clipped(ids.above), ...filled(ids.fillAbove) });
-  appendPathGroup(group, areaPaths(points, bottom), 'chart-area', { ...clipped(ids.below), ...filled(ids.fillBelow) });
+  const below = areaPaths(points, bottom);
+  appendPathGroup(group, below, 'chart-area', { ...clipped(ids.below), ...filled(ids.fillBelow) });
+  const edge = belowPlanEdge({ points, areas: below, clipId: ids.below });
+  defs.append(edge.clip);
+  group.append(edge.layer);
   const lines = linePaths(points);
   /* Неделя 16–22.11 (макет пользователя): линия без свечения — одна линия тоном зон */
   appendPathGroup(group, lines, 'chart-line chart-line--zones', stroked(ids.zones));

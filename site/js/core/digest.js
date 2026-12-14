@@ -95,10 +95,9 @@ function categoryShares(rows, reference) {
   for (const row of rows) {
     const found = values(row);
     for (const category of found) {
-      if (!byCategory.has(category)) byCategory.set(category, { rows: [], complaints: 0, group: row.category_group ?? null });
+      if (!byCategory.has(category)) byCategory.set(category, { rows: [], group: row.category_group ?? null });
       const entry = byCategory.get(category);
       entry.rows.push(row);
-      if (row.mark < MARKS.at(-1)) entry.complaints += 1;
     }
     if (found.length && row.category_group) {
       if (!byGroup.has(row.category_group)) byGroup.set(row.category_group, []);
@@ -109,7 +108,7 @@ function categoryShares(rows, reference) {
   return {
     base,
     gap: base.gap,
-    categories: new Map([...byCategory].map(([name, { rows: list, complaints, group }]) => [name, { share: share(list), count: list.length, complaints, group }])),
+    categories: new Map([...byCategory].map(([name, { rows: list, group }]) => [name, { share: share(list), count: list.length, group }])),
     groups: new Map([...byGroup].map(([name, list]) => [name, share(list)])),
   };
 }
@@ -380,7 +379,7 @@ function roleFactors(rows, reference) {
     .map((group) => ({ key: group.key, voc: group.voc, mentions: group.mentions, ...influenceOf(group, rows.length, roleVoc) }))
     .filter(({ influence }) => influence !== null && Math.abs(influence) >= INFLUENCE_NEUTRAL);
   const strongest = (sign) => products.filter(({ influence }) => influence * sign > 0)
-    .sort((left, right) => (right.influence - left.influence) * sign || left.key.localeCompare(right.key, 'ru'))
+    .sort((left, right) => (right.influence - left.influence) * sign)
     .slice(0, ROLE_FACTORS);
   return { drivers: strongest(1), antidrivers: strongest(-1) };
 }

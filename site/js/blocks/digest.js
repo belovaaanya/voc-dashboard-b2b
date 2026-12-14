@@ -571,11 +571,16 @@ export function renderRoles(block, context) {
 const NO_PREVIOUS = 'в прошлом месяце оценок нет — сравнить не с чем';
 const sentence = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
-function roleLead(value, hasPrevious, options, reason = NO_PREVIOUS) {
-  if (hasPrevious) return leadNode(value, options);
+function hintedDash(reason) {
   const dash = emptyValue(reason);
-  dash.classList.add('metric__lead');
   dash.title = sentence(reason);
+  return dash;
+}
+
+function roleLead(value, hasPrevious, options) {
+  if (hasPrevious) return leadNode(value, options);
+  const dash = hintedDash(NO_PREVIOUS);
+  dash.classList.add('metric__lead');
   return dash;
 }
 
@@ -584,7 +589,7 @@ function factorRow(factor, tone, role, context) {
   const name = context.label('product', factor.key);
   const influence = formatImpact(roundImpact(factor.influence));
   item.append(element('span', 'role-card__factor-name', bindShortWords(name)), element('span', `role-card__factor-value role-card__factor-value--${tone}`, influence));
-  hoverTooltip(item, [name, `VOC продукта ${vocText(factor.voc)}, ${formatRatings(factor.mentions)}`,
+  hoverTooltip(item, [name, `Влияние на VOC роли ${influence}`, `VOC продукта ${vocText(factor.voc)}, ${formatRatings(factor.mentions)}`,
     `Без него VOC роли ${vocText(factor.vocWithout)} вместо ${vocText(role.voc)}`]);
   return item;
 }
@@ -601,7 +606,7 @@ function factorList({ title, key, tone, iconName }, role, context) {
   heading.append(icon(iconName, `role-card__factors-icon--${tone}`), title);
   column.append(heading);
   if (!factors.length) {
-    column.append(emptyValue('нет продуктов с заметным влиянием на VOC роли или по ним мало оценок'));
+    column.append(hintedDash('нет продуктов с заметным влиянием на VOC роли или по ним мало оценок'));
     return column;
   }
   const list = element('ol', 'role-card__factors-list');

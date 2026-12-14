@@ -609,7 +609,7 @@
   --role-glow-below-strong: 26%;
   --role-glow-below-rim-soft: 30%;
   --role-glow-below-rim-strong: 45%;
-  /* Влияние продуктов на плитке роли — тоном вполсилы, чтобы не спорило с крупным VOC */
+  /* Влияние продуктов на плитке роли — 60 % тона по решению пользователя: ниже D-28 в тёмной, принято осознанно */
   --role-factor-tone: 60%;
   /* J-101: наведённая цветная карточка — тот же тон плотнее и шире, а не белая рамка */
   --plan-glow-hover: 56%;
@@ -724,6 +724,9 @@
   --chart-selected-strength: 8%;
   --chart-selected-fill: color-mix(in srgb, var(--color-text-strong) var(--chart-selected-strength), transparent);
   --chart-fill-opacity: 0.4;
+  /* Красная заливка «ниже плана»: ровная часть до коридора и слои у самой линии; в тёмной — одна ровная часть */
+  --plan-fill-below-opacity: var(--chart-fill-opacity);
+  --plan-edge-opacity: 0;
   --chart-volume-opacity: 0.32;
   --chart-voc-overlay-opacity: 0.5;
   --chart-damage-opacity: 0.8;
@@ -860,9 +863,9 @@
   /* J-?: решение пользователя 17.11 — красный текст тона светлой темы #F15D8F везде (было #C80045, AA); на белом 3,1 —
      ниже AA для 12 px, принято осознанно. Насыщенный красный заливок и акцентов — --color-negative #FF2468 */
   --color-negative-ink: #F15D8F;
-  /* Слайд ролей: число от тёмного тона к яркому */
   /* На белом 60 % тона не читаются */
   --role-factor-tone: 100%;
+  /* Слайд ролей: число от тёмного тона к яркому */
   --value-gradient-below: linear-gradient(to right, color-mix(in srgb, var(--color-negative) var(--tone-value-deep), #000), var(--color-negative));
   --value-gradient-met: linear-gradient(to right, color-mix(in srgb, var(--color-positive) var(--tone-value-deep), #000), color-mix(in srgb, var(--color-positive) var(--tone-value-edge), #000));
   --color-neutral: #696C74;
@@ -982,7 +985,11 @@
   /* «Главный вывод» (макет 5366:8610): центр у нижней кромки, 76 × 83 %; непрозрачные стопы светлеют к белому */
   /* Кромка статуса в светлой (макет 5366:8464) — от угла шире: 66 × 87 % */
   --plan-glow-rim-shape: ellipse 66% 87% at 100% 0;
-  --plan-glow-rim-shape-bottom-start: ellipse 44% 87% at 0 100%;
+  --plan-glow-rim-shape-bottom-start: ellipse 25% 46% at 0 100%;
+  /* На белом розовый расходился по всей плитке: угол — только под крупным VOC, заливка графика — у самой линии */
+  --plan-glow-shape-bottom-start: ellipse 23% 42% at 0 100%;
+  --plan-fill-below-opacity: 0.06;
+  --plan-edge-opacity: 0.03;
   --summary-glow-shape: ellipse 76% 83% at 50% 100%;
   --summary-glow-positive-core: #45CE65;
   --summary-glow-positive-mid: #6DD77C;

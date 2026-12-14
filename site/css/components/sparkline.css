@@ -261,6 +261,20 @@
 
 .sparkline__plan-fill--negative {
   --sparkline-plan-fill: var(--color-negative);
+  --sparkline-plan-opacity: var(--plan-fill-below-opacity);
+}
+
+/* Красная заливка у самой линии (`belowPlanEdge`) — общая с графиком динамики; слои складываются к линии */
+.plan-edge {
+  pointer-events: none;
+}
+
+.plan-edge__line {
+  fill: none;
+  stroke: var(--color-negative);
+  stroke-linejoin: round;
+  stroke-opacity: var(--plan-edge-opacity);
+  vector-effect: non-scaling-stroke;
 }
 
 .sparkline__plan-stop {

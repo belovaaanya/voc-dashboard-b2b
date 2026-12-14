@@ -757,7 +757,7 @@
   min-height: 0;
 }
 
-/* J-165: VOC роли — 72 px; в тёмной теме Light — общим --weight-numbers (правка пользователя к 1.4.20) */
+/* J-165: VOC роли — 72 px */
 .role-card .metric__value {
   font: var(--type-value-role);
   letter-spacing: var(--tracking-value-role);

@@ -177,6 +177,16 @@ test('role factors SHOULD skip ratings without a product, near-zero influence an
   assert.deepEqual([single.drivers, single.antidrivers], [[], []], 'все оценки роли с продуктом — сравнивать не с чем');
 });
 
+test('role factors SHOULD drop a small but non-zero influence and the ignored «Не дозвонились», and order ties by name', () => {
+  const small = (low) => roleMonth([...productRatings(400, 5, 'Платежи'), ...productRatings(399, 5, 'Чат'), ...productRatings(low, 1, 'Чат')]);
+  assert.deepEqual(small(1).antidrivers, [], 'влияние −0,005 < x < 0 — около нуля');
+  assert.deepEqual(small(8).antidrivers.map(({ key }) => key), ['Чат'], 'positive control: то же с заметным влиянием');
+  const ignored = { operations: { НИБ: { 'т-Платежи': { product: 'Платежи' }, 'т-Чат': { product: 'Не дозвонились' } } } };
+  assert.deepEqual(roleMonth([...productRatings(60, 5, 'Платежи'), ...productRatings(60, 1, 'Чат')], ignored).antidrivers, []);
+  const tie = roleMonth([...productRatings(40, 5, 'Чат'), ...productRatings(40, 5, 'Архив'), ...productRatings(40, 1, 'Налоги')]);
+  assert.deepEqual(tie.drivers.map(({ key }) => key), ['Архив', 'Чат']);
+});
+
 test('role factors SHOULD compare only samples of at least 30 ratings on both sides', () => {
   const dominant = (rest) => roleMonth([...productRatings(60, 5, 'Платежи'), ...productRatings(rest, 1, 'Выписка')]);
   assert.deepEqual([dominant(29).drivers, dominant(29).antidrivers], [[], []], 'рядом с продуктом роли — горстка оценок: влияние «+4» ничего не значит');
