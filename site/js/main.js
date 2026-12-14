@@ -85,8 +85,8 @@ const BLOCKS = [
   /* J-348: эмоции — таблица и лента отзывов, только «Для аналитика», над таблицей прямой речи */
   { id: 'emotions', title: 'Эмоции', host: 'analyst-top', modifier: 'card--emotions', page: ANALYST_PAGE, render: renderEmotions, verbatim: true },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', page: ANALYST_PAGE, render: renderVerbatimTable, verbatim: true },
-  /* Раскатки: список пинов, сравнение групп, динамика, продукты, триггеры и проблемы; период и фильтры — шапки */
-  { id: 'rollout', title: 'Раскатки', host: 'rollout', modifier: 'card--rollout card--page-head card--bare', render: renderRollout, page: 'rollout' },
+  /* Сравнение выборок: список пинов, сравнение групп, динамика, продукты, триггеры и проблемы; период и фильтры — шапки */
+  { id: 'rollout', title: 'Сравнение выборок', host: 'rollout', modifier: 'card--rollout card--page-head card--bare', render: renderRollout, page: 'rollout' },
   { id: 'rollout-compare', title: 'В раскатке и вне её', host: 'rollout', modifier: 'card--rollout-compare', render: renderRolloutCompare, page: 'rollout' },
   { id: 'rollout-dynamics', title: 'VOC по неделям', host: 'rollout', modifier: 'card--rollout-dynamics', render: renderRolloutDynamics, page: 'rollout' },
   { id: 'rollout-cuts', title: 'Где разница', host: 'rollout', modifier: 'card--rollout-cuts', render: renderRolloutCuts, page: 'rollout' },
@@ -333,7 +333,7 @@ function sliceContext(env, { state, period, eligible, allRoles, dimensions }, { 
     navigate: (page) => openPage(env.latest(), setState, page),
     verbatim,
     requestVerbatim,
-    /* Пины всех оценок (персональные данные) — только страница «Раскатки»; `data: null` — в выгрузке их нет */
+    /* Пины всех оценок (персональные данные) — только страница «Сравнение выборок»; `data: null` — в выгрузке их нет */
     pins,
     requestPins,
     channelRows: channelRowsOf(env.rows, state.channel),

@@ -5,7 +5,7 @@
 [`features.js`](ui-shell.md#в-проде-и-в-разработке).
 
 Отрисовка — `site/js/blocks/feature-rollouts.js` (карточка `feature-rollouts`), стили —
-`site/css/blocks/feature-rollouts.css`, расчёт — `site/js/core/feature-rollouts.js`. Данные — `reference.features`
+`site/css/blocks/feature-rollouts.css`, полоска и точки вех — общий `.glass-bar` ([ui-library](ui-library.md#общие-классы-каркаса)), расчёт — `site/js/core/feature-rollouts.js`. Данные — `reference.features`
 из листа `rollouts_data` ([data-model §3.7](data-model.md#37-лист-rollouts_data-вехи-раскатки-фич)): файл
 `rollouts_data.csv` загружается вместе с остальными CSV. Период и фильтры шапки на страницу не действуют, в шапке
 только канал, как у «Подбора инцидентов». Канал у страницы один — `АБМ`: переход на неё из `НИБ` переключает на `АБМ`,

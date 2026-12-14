@@ -5,6 +5,7 @@
 */
 
 import { complaintProblemsOf } from './analytical-causes.js';
+import { CATEGORY_CUT } from './antidrivers.js';
 import { dayCount, daysBetween, shiftDay } from './dates.js';
 import { distributionForDisplay } from './distribution.js';
 import { DIMENSIONS } from './dimensions.js';
@@ -195,11 +196,11 @@ function groupValues({ rows, keys }, valuesOf) {
 const byCount = (left, right) => right.inside.count - left.inside.count || right.outside.count - left.outside.count || left.name.localeCompare(right.name, 'ru');
 const EMPTY_GROUP = { rows: [], keys: [] };
 
-/* Жалобы группы по проблемам: сколько всего и сколько у каждого пожаловавшегося клиента */
-function complaintsOf({ rows, keys }, reference) {
+/* Жалобы группы по проблемам или категориям: сколько всего и сколько у каждого пожаловавшегося клиента */
+function complaintsOf({ rows, keys }, namesOf) {
   const found = new Map();
   rows.forEach((row, index) => {
-    for (const name of complaintProblemsOf(row, reference)) {
+    for (const name of namesOf(row)) {
       if (!found.has(name)) found.set(name, { count: 0, byClient: new Map() });
       const problem = found.get(name);
       problem.count += 1;
@@ -226,17 +227,22 @@ function problemP(problems, sizes) {
   return differenceP(gap, { variance: squares / (total - 1), squares, clientSquares }, sizes);
 }
 
-/** Проблемы: жалобы группы и их доля от всех оценок группы — группы разного размера, числа жалоб не сравнить. */
-export function compareProblems(split, reference) {
+/* Жалобы группы и их доля от всех оценок группы — группы разного размера, числа жалоб не сравнить */
+function compareComplaints(split, namesOf) {
   const groups = [split.inside, split.outside];
   const sizes = groups.map(sizesOf);
-  const found = groups.map((group) => complaintsOf(group, reference));
+  const found = groups.map((group) => complaintsOf(group, namesOf));
   return withVerdicts([...new Set(found.flatMap((map) => [...map.keys()]))].map((name) => {
     const problems = found.map((map) => map.get(name) ?? NO_COMPLAINTS);
     const [inside, outside] = problems.map(({ count }, index) => ({ count, value: sizes[index].ratings ? roundShare((count * 100) / sizes[index].ratings) : null }));
     return { name, inside, outside, delta: shareGap(inside.value, outside.value), p: problemP(problems, sizes) };
   })).sort(byCount);
 }
+
+export const compareProblems = (split, reference) => compareComplaints(split, (row) => complaintProblemsOf(row, reference));
+
+/** Категории негатива — проекция ДКО ключевых срезов, но только у жалоб: оценка 5 с категорией — не жалоба, как у проблем. */
+export const compareCategories = (split, reference) => compareComplaints(split, (row) => (row.mark > 4 ? [] : CATEGORY_CUT.values(row, reference)));
 
 const loweredCount = (groups) => groups.reduce((sum, { rows }) => sum + rows.filter(({ mark }) => mark < 5).length, 0);
 
@@ -263,7 +269,7 @@ export function compareVoc(split, reference, key) {
 const SCALE_PAD = 0.08;
 
 /**
- * Общая шкала «гантелей»: `{ min, max, at(value) }`, `at` — место точки в процентах ширины. `limits.span` — наименьший
+ * Общая шкала полосок: `{ min, max, at(value) }`, `at` — место точки в процентах ширины. `limits.span` — наименьший
  * размах: без него разница в сотую растянулась бы на всю колонку.
  */
 export function gapScale(rows, limits) {

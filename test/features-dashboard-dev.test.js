@@ -13,10 +13,10 @@ const card = (name) => document.body.querySelector(`.card--${name}`);
 const navPages = () => document.getElementById('side-nav').querySelectorAll('.side-nav__link').map((node) => node.dataset.page).filter(Boolean);
 const pageParam = () => new URLSearchParams(search()).get('page');
 const marks = () => document.body.querySelectorAll('.shell-head__heading').flatMap((node) => [...node.querySelectorAll('.tag')]).map((node) => node.textContent);
-const PRODUCT_PAGES = ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features'];
-const DEVELOPER_PAGES = ['voc', 'analyst', 'rollout', 'digest', 'incidents'];
+const PRODUCT_PAGES = ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features', 'rollout'];
+const DEVELOPER_PAGES = ['voc', 'analyst', 'digest', 'incidents'];
 
-test('меню: продакт видит «Главную», страницы ролей и «Раскатки АБМ»; остальное — в режиме разработчика', () => {
+test('меню: продакт видит «Главную», страницы ролей, «Раскатки АБМ» и «Сравнение выборок»; остальное — в режиме разработчика', () => {
   assert.deepEqual(navPages(), DEVELOPER ? [...PRODUCT_PAGES, ...DEVELOPER_PAGES] : PRODUCT_PAGES);
   assert.equal(Boolean(document.getElementById('side-nav').querySelector('[data-action="view-mode"]')), DEVELOPER);
 });
@@ -155,10 +155,10 @@ test('«Раскатки АБМ» — бета: страница открыва�
   assert.equal(card('feature-rollouts').querySelector('.card__status').querySelector('.tag'), null);
 });
 
-test('«Раскатки» — только в режиме разработчика, отложенная «Роли 2» — ни в каком', async () => {
-  for (const [page, shown] of [['rollout', DEVELOPER], ['roles2', false]]) {
+test('«Сравнение выборок» — бета, открыта в обоих режимах; отложенная «Роли 2» — ни в каком', async () => {
+  for (const [page, shown] of [['rollout', true], ['roles2', false]]) {
     go(`?page=${page}`);
-    /* `settle` ждёт и скрытые карточки: без пинов в фикстуре у «Раскаток» остаётся скелет */
+    /* `settle` ждёт и скрытые карточки: без пинов в фикстуре у «Сравнения выборок» остаётся скелет */
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(pageParam(), shown ? page : null, page);
   }

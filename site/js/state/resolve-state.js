@@ -4,7 +4,7 @@ import { dashboardRows } from '../core/cashback.js';
 import { VERSION_CHANNEL } from '../core/antidrivers.js';
 import { MOBILE_CHANNEL, channelDimensions, platformOptions, servableFilters } from '../core/dimensions.js';
 import { pageShown } from '../core/features.js';
-import { focusedRole, rowsOfRole } from '../core/role-focus.js';
+import { focusedRole, rowsOfRole, withRoleRules } from '../core/role-focus.js';
 import { normalizedDays } from './chart-selection.js';
 import { periodFromState } from './controls.js';
 import { normalizeDetailEvent } from './detail-event.js';
@@ -81,7 +81,8 @@ export function resolveState(asked, { rows, reference, channels, fallbackPeriod,
   const channel = pageChannel(requested.page, channels)
     ?? (requested.channel && channels.includes(requested.channel) ? requested.channel : channels[0] ?? null);
   const allRoles = dashboardRows(rows, requested, reference);
-  const dimensions = channelDimensions(allRoles, channel, reference);
+  const exported = channelDimensions(allRoles, channel, reference);
+  const dimensions = requested.page === 'rollout' ? withRoleRules(exported, channel) : exported;
   const roleFocus = requested.page === ROLE_FOCUS_PAGE ? focusedRole(requested.roleFocus, channel) : requested.roleFocus ?? null;
   const eligible = roleFocus ? rowsOfRole(allRoles, channel, roleFocus) : allRoles;
   /* J-21/J-26: ФО и дирекция скрыты в панели, прежние global filters снимаются. Продукт убран из шапки (дублирует

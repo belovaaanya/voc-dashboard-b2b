@@ -1,6 +1,6 @@
 /*
-  Графики страницы «Раскатки» (docs/blocks-rollout.md): «бабочка» оценок и «гантель» строки сравнения; линии VOC — общий
-  `compareChart`. Группы различают не цвет, а яркость и форма: в раскатке — сплошное и яркое, вне её — серое, точка
+  Графики страницы «Сравнение выборок» (docs/blocks-rollout.md): «бабочка» оценок и полоска строки сравнения; линии VOC — общий
+  `compareChart`. Группы различают не цвет, а форма и яркость: в раскатке — сплошное, вне её — серое, точка
   кольцом. Зелёный и красный — только у разницы, которая вряд ли случайна
 */
 
@@ -34,24 +34,31 @@ export function marksChart(marks) {
   return chart;
 }
 
-/** «Гантель»: две точки на общей шкале таблицы; числа стоят рядом в ячейках, поэтому диктору график не нужен. */
+/* Ближе стольких процентов шкалы точка раскатки закрыла бы кольцо; с ореолом она шире */
+const NEAR = 1;
+const NEAR_HALO = 2;
+
+/** Полоска между группами на общей шкале таблицы; числа стоят рядом в ячейках, поэтому диктору график не нужен. */
 export function gapNode({ inside, outside }, scale, tone) {
-  const track = element('span', tone ? `rollout-gap rollout-gap--toned tone--${tone}` : 'rollout-gap');
+  const track = element('span', 'rollout-gap');
   track.setAttribute('aria-hidden', 'true');
   const places = { inside: inside.value, outside: outside.value };
   if (inside.value !== null && outside.value !== null) {
     const [from, to] = [scale.at(inside.value), scale.at(outside.value)].sort((left, right) => left - right);
-    const bridge = element('span', 'rollout-gap__bridge');
-    bridge.style.setProperty('--rollout-from', `${from}%`);
-    bridge.style.setProperty('--rollout-to', `${to}%`);
-    track.append(bridge);
+    if (to - from < (tone ? NEAR_HALO : NEAR)) track.classList.add('rollout-gap--near');
+    const bar = element('span', 'rollout-gap__bar glass-bar');
+    bar.style.setProperty('--rollout-from', `${from}%`);
+    bar.style.setProperty('--rollout-to', `${to}%`);
+    bar.append(element('span', 'rollout-gap__fill glass-bar__fill'));
+    track.append(bar);
   }
+  const looks = { outside: 'glass-bar-point--ring tone--quiet', inside: tone ? `glass-bar-point--halo tone--${tone}` : 'tone--quiet' };
   /* Точка раскатки — поверх: при равных значениях видно её, а кольцо — вокруг */
   for (const key of ['outside', 'inside']) {
     if (places[key] === null) continue;
-    const dot = element('span', `rollout-gap__end rollout-gap__end--${key}`);
-    dot.style.setProperty('--rollout-at', `${scale.at(places[key])}%`);
-    track.append(dot);
+    const point = element('span', `rollout-gap__point rollout-gap__point--${key} glass-bar-point ${looks[key]}`);
+    point.style.setProperty('--rollout-at', `${scale.at(places[key])}%`);
+    track.append(point);
   }
   return track;
 }

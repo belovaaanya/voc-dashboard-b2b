@@ -2141,6 +2141,21 @@ b {
   text-underline-offset: var(--space-1);
 }
 
+.control-popover__option--unavailable {
+  pointer-events: none;
+}
+
+.control-popover__option--unavailable > span:not(.control-popover__reason) {
+  opacity: var(--disabled-opacity);
+}
+
+.control-popover__reason {
+  margin-inline-start: auto;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
 /* Свой вид поверх нативного checkbox: отмеченный — чёрная галочка на белом; input остаётся в DOM и tab order */
 .control-popover__checkbox {
   flex: 0 0 auto;
