@@ -247,8 +247,9 @@ export const digestSegment = (index) => (block, context) => {
   const digest = digestOf(context);
   const segment = digest?.segments[index];
   block.setTitle(segment ? `VOC ${segment.code}` : 'Сегмент', null, { link: segment?.count ? segmentLink(segment.code, digest, context) : null });
-  if (!segment || !segment.count) return unavailable(block, DIGEST_EMPTY);
   block.setHead();
+  /* Пустой сегмент не выше соседей: сегменты делят колонку поровну, и обычное состояние растянуло бы все три */
+  if (!segment?.count) return block.setContent(statusPanel(null, { ...DIGEST_EMPTY, look: 'quiet' }));
   const content = element('div', 'digest-segment');
   const numbers = element('div', 'metric digest-segment__numbers');
   /* Анатомия карточки сегмента главной: число с дельтой, под ним «N оценок» с дельтой одним узлом (countGroupNode) */
@@ -427,7 +428,7 @@ const TRIGGERS_HINT = [
 
 /*
   Триггеры: драйверы и антидрайверы месяца — вклад триггера в изменение VOC с поправкой к прошлому месяцу (D-10, та же
-  методика, что у «Главного вывода»): пять сильнейших вверх и пять вниз, полосой от нуля в свою сторону, как на слайде
+  методика, что у «Главного вывода»): три сильнейших вверх и три вниз, полосой от нуля в свою сторону, как на слайде
   «Влияние сценариев»
 */
 export function renderDigestTriggers(block, context) {

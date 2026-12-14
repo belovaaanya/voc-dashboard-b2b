@@ -108,7 +108,7 @@
 /* Высота линии полугода: три линии с подписями различимы, а карточкам под итогом хватает экрана */
 .digest-summary > .digest-trend {
   align-self: stretch;
-  min-height: clamp(calc(var(--space-10) * 3.5), 22dvh, calc(var(--space-10) * 6));
+  min-height: clamp(calc(var(--space-10) * 3.5), 21dvh, calc(var(--space-10) * 6));
 }
 
 /* Линия канала — верхняя и толще iOS и Android: при ступенчатом плане она серая, как iOS */
@@ -908,7 +908,7 @@
 }
 
 /* Узкая колонка: рядом со звёздами остаётся число, доля не наезжает на него */
-@container digest-story (max-width: 170px) {
+@container digest-story (max-width: 150px) {
   .digest-spread :is(th, td):last-child {
     display: none;
   }

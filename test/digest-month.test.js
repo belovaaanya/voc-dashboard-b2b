@@ -85,3 +85,12 @@ test('пустой блок дайджеста — «Нет данных за э
   plain.setState(EMPTY);
   assert.match(plain.element.textContent, /снимите часть фильтров/, 'positive control: у остальных блоков совет прежний');
 });
+
+test('сегмент без оценок — тихая строка состояния, а не высокая панель, и без ссылки на срез', async () => {
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { digestSegment } = await import('../site/js/blocks/digest.js');
+  const block = createBlock({ title: 'Сегмент' });
+  digestSegment(2)(block, { channelRows: [{ channel: 'НИБ', segment: 'ММБ', mark: 5, appeal_date: '2026-05-31' }], state: { channel: 'НИБ' }, period: { to: '2026-05-31' }, reference: null });
+  assert.match(block.element.querySelector('.state--quiet').textContent.replace(/\s/g, ' '), /Нет данных за этот месяц/);
+  assert.equal(block.element.querySelector('.digest-segment__link'), null);
+});
