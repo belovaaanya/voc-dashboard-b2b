@@ -3,9 +3,12 @@
   ДКО, стабильность и детализация темы месяца. Только расчёт; отрисовка — `blocks/digest.js`. Методика —
   docs/blocks-digest.md. Чисел здесь не округляет никто, кроме отрисовки.
 */
-import { CATEGORY_CUT } from './antidrivers.js';
+import { ignoredCauseKey } from './analytical-causes.js';
+import { CATEGORY_CUT, INFLUENCE_NEUTRAL, influenceOf } from './antidrivers.js';
+import { UNLABELLED, breakdown } from './breakdown.js';
 import { dashboardRows } from './cashback.js';
 import { latestDate, shiftDay, weekdayOf } from './dates.js';
+import { MIN_CANDIDATE_RATINGS } from './conclusion-pool.js';
 import { periodFactors } from './conclusions.js';
 import { DIMENSIONS, MOBILE_CHANNEL, OS_ANDROID, OS_IOS, metricSegments, osCode, osName } from './dimensions.js';
 import { normalizeLabel } from './labels.js';
@@ -32,16 +35,8 @@ const TRIGGER_FACTORS = 5;
 const GROUP_CATEGORIES = 3;
 const HIDDEN_GROUPS = new Set(['прочее']);
 
-/* Категории и группы ДКО (после `normalizeLabel`), которые ничего не говорят о причине: в итог роли не выбираются, в знаменателе доли остаются */
-const VAGUE_NAMES = new Set(['другое', 'иное', 'разное', 'нет категории', 'без категории', 'не определено', 'не указано', 'нет данных',
-  'не применимо', 'проблема не определена', 'dlp-блок']);
-const VAGUE_PREFIX = /^(проч(ее|ие|ая|ий)|технические категории)(?=$|[^а-яё])/;
-export function isVagueCategory(name) {
-  const text = normalizeLabel(name);
-  return VAGUE_NAMES.has(text) || VAGUE_PREFIX.test(text);
-}
-
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
+const PRODUCT = DIMENSIONS.find(({ key }) => key === 'product');
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
 
@@ -91,10 +86,6 @@ function vocPair(rows, reference) {
   return { voc: voc(dashboardRows(rows, { includeCashback: false }, reference)), raw: voc(rows), count: rows.length };
 }
 
-/* Группа основной категории; у подставленной категории (`J-34`) она описывает другую и ни о чём не говорит */
-const hasVagueGroup = (row, category) => Boolean(row.category_group) && isVagueCategory(row.category_group)
-  && (typeof row.category !== 'string' || row.category === category);
-
 /** Доли негатива категорий ДКО месяца (J-129): часть потерь размеченных оценок 1–4. */
 function categoryShares(rows, reference) {
   const values = dkoValues(reference);
@@ -104,11 +95,10 @@ function categoryShares(rows, reference) {
   for (const row of rows) {
     const found = values(row);
     for (const category of found) {
-      if (!byCategory.has(category)) byCategory.set(category, { rows: [], complaints: 0, group: row.category_group ?? null, vague: true });
+      if (!byCategory.has(category)) byCategory.set(category, { rows: [], complaints: 0, group: row.category_group ?? null });
       const entry = byCategory.get(category);
       entry.rows.push(row);
       if (row.mark < MARKS.at(-1)) entry.complaints += 1;
-      entry.vague &&= isVagueCategory(category) || hasVagueGroup(row, category);
     }
     if (found.length && row.category_group) {
       if (!byGroup.has(row.category_group)) byGroup.set(row.category_group, []);
@@ -119,7 +109,7 @@ function categoryShares(rows, reference) {
   return {
     base,
     gap: base.gap,
-    categories: new Map([...byCategory].map(([name, { rows: list, complaints, group, vague }]) => [name, { share: share(list), count: list.length, complaints, group, vague }])),
+    categories: new Map([...byCategory].map(([name, { rows: list, complaints, group }]) => [name, { share: share(list), count: list.length, complaints, group }])),
     groups: new Map([...byGroup].map(([name, list]) => [name, share(list)])),
   };
 }
@@ -306,8 +296,8 @@ export function markSpread(rows) {
 
 /*
   VOC ролей — плитка на роль клиента в канале шапки за месяц: VOC по переключателю «С кэшбеком» и дельтой к прошлому месяцу,
-  оценки с дельтой, линии по неделям месяца и по месяцам полугода с коридором плана канала и три итога месяца:
-  топ-3 категории негатива по частоте с уроном в % (`roleHighlights`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
+  оценки с дельтой, линии по неделям месяца и по месяцам полугода с коридором плана канала и продукты месяца:
+  топ-3 драйвера и топ-3 антидрайвера по влиянию (`roleFactors`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
   слева Предприниматель и Бухгалтер, справа Альфа-Босс и Фин.эксперт
 */
 export const ROLE_ORDER = ['Предприниматель', 'Альфа-Босс', 'Бухгалтер', 'Фин.эксперт'];
@@ -379,30 +369,20 @@ function otherRoles(rows, rules) {
   return { total: top.reduce((sum, { count }) => sum + count, 0), roles: top.length, top: top.slice(0, OTHER_ROLES_SHOWN) };
 }
 
-/* Частота важнее урона: так попросил пользователь 10.12; урон показан рядом */
-const ROLE_TOP_CATEGORIES = 3;
-function topCategories(shares) {
-  return [...shares.categories].filter(([, { complaints, vague }]) => complaints > 0 && !vague)
-    .sort((left, right) => right[1].complaints - left[1].complaints || right[1].share - left[1].share || left[0].localeCompare(right[0], 'ru'))
-    .slice(0, ROLE_TOP_CATEGORIES);
-}
-
-/* Итоги месяца роли — к прошлому месяцу целиком; нет базы сравнения — null, а не сдвиг от нуля (J-172) */
-function roleHighlights(previous, current, reference) {
-  const was = categoryShares(previous, reference);
-  const now = categoryShares(current, reference);
-  const comparable = was.base.labeledLoss > 0;
-  /* Урон в пунктах VOC со знаком минус — как «Урон» антидрайверов дайджеста: доля × (5 − VOC) */
-  const damage = (share, shares) => -damageOf(share, shares.base);
-  return {
-    categories: topCategories(now).map(([name, { share, complaints }]) => ({
-      name,
-      complaints,
-      share,
-      damage: damage(share, now),
-      delta: comparable ? damage(share, now) - damage(was.categories.get(name)?.share ?? 0, was) : null,
-    })),
-  };
+/* Продукты роли по влиянию на её VOC за месяц — та же мера, что «Влияние» ключевых срезов (J-135); без порога с обеих
+   сторон сравнение с горсткой оценок давало бы влияние больше балла */
+const ROLE_FACTORS = 3;
+function roleFactors(rows, reference) {
+  const roleVoc = voc(rows);
+  const products = breakdown(rows, (row) => PRODUCT.values(row, reference))
+    .filter(({ key, mentions }) => key !== UNLABELLED && !ignoredCauseKey('product', key)
+      && mentions >= MIN_CANDIDATE_RATINGS && rows.length - mentions >= MIN_CANDIDATE_RATINGS)
+    .map((group) => ({ key: group.key, voc: group.voc, mentions: group.mentions, ...influenceOf(group, rows.length, roleVoc) }))
+    .filter(({ influence }) => influence !== null && Math.abs(influence) >= INFLUENCE_NEUTRAL);
+  const strongest = (sign) => products.filter(({ influence }) => influence * sign > 0)
+    .sort((left, right) => (right.influence - left.influence) * sign || left.key.localeCompare(right.key, 'ru'))
+    .slice(0, ROLE_FACTORS);
+  return { drivers: strongest(1), antidrivers: strongest(-1) };
 }
 
 /*
@@ -472,7 +452,7 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
         feedback: negativeFeedback(pick(current)),
         weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...ratingsVoc(pick(ratings)) })),
         monthly: trendMonths.map((key) => ({ month: key, ...ratingsVoc(pick(byMonth.get(key))) })),
-        ...roleHighlights(pick(previous), pick(current), reference),
+        ...roleFactors(pick(current), reference),
       };
     }),
   };

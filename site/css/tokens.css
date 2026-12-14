@@ -262,8 +262,10 @@
   */
   --type-display-fit: var(--weight-numbers) clamp(64px, calc((100cqi - 112px) / 2.03), 96px)/1 var(--font-numbers);
   --type-value: var(--weight-numbers) 48px/1 var(--font-numbers);
-  /* J-165: VOC карточки роли — между значением карточки (48) и итогом дайджеста (96) */
+  /* J-165: размер VOC роли и раскатки — между значением карточки (48) и итогом дайджеста (96) */
   --type-value-lg: var(--weight-numbers) 72px/1 var(--font-numbers);
+  /* VOC плитки роли — Regular в обеих темах: в тёмной Light терялся */
+  --type-value-role: 400 72px/1 var(--font-numbers);
   /*
     VOC сегментов «Для продакта» (правка 17.11: «увеличить числа метрик»): до 64 px — между значением (48) и каналом (до 96),
     пока справа помещается дельта 18 px со «?» (запас 108); «4,90» — 2,07 кегля. На 1440 и шире — 64, на 1280 — ≈53
@@ -310,11 +312,8 @@
   --type-caption-inverse: var(--weight-accent-inverse) 12px/1.4 var(--font-sans);
   /* Число горячей пилюли «Топ проблем»: в тёмной теме — акцент роли, в светлой — strong (макет 5366:8325) */
   --type-pill-hot: var(--weight-accent) 12px/1.4 var(--font-sans);
-  /*
-    Название проблемы в таблице плитки «VOC ролей»: в тёмной — текст (правка пользователя к 1.4.20: акцент читался
-    жирно), в светлой — акцент, Medium макета; светлую пользователь просил не трогать
-  */
-  --type-role-problem: var(--weight-text) 12px/1.4 var(--font-sans);
+  /* Продукт и его влияние на плитке роли: акцент в обеих темах — тонкий текст в тёмной терялся */
+  --type-role-factor: var(--weight-accent) 12px/1.3 var(--font-sans);
 
   /*
     Трекинг — у каждой роли свой, в em, по кеглю (docs/visual-style.md, «Трекинг»): чем крупнее, тем плотнее,
@@ -327,6 +326,7 @@
   --tracking-display-fit: -0.083em;
   /* J-?: VOC 72 px по редизайну плотнее: −5 px при 72 (Figma 5362:790) */
   --tracking-value-lg: -0.069em;
+  --tracking-value-role: -0.069em;
   --tracking-value-md: -0.055em;
   --tracking-value: -0.042em;
   --tracking-value-sm: -0.035em;
@@ -350,7 +350,7 @@
   --tracking-caption-inverse: 0.02em;
   --tracking-quote: 0.02em;
   --tracking-pill-hot: 0.02em;
-  --tracking-role-problem: 0.02em;
+  --tracking-role-factor: 0.02em;
   --tracking-axis: 0.03em;
   /* Подпись только из цифр и дат в тесном месте (концы линии сегмента) — без разрядки: у цифр свой шаг */
   --tracking-numeric: 0em;
@@ -444,7 +444,8 @@
   --icon-size: 16px;
   --icon-size-lg: 22px;
   --value-gradient: linear-gradient(142.86deg, var(--color-text-strong) 43.37%, transparent 230.47%);
-  --value-gradient-below: linear-gradient(142.86deg, var(--color-negative) 43.37%, transparent 230.47%);
+  /* От приглушённого тона к обычному, как в светлой теме: ровный яркий красный выглядел агрессивно */
+  --value-gradient-below: linear-gradient(to right, color-mix(in srgb, var(--color-negative) var(--tone-value-muted), #000), var(--color-negative));
   --value-gradient-met: linear-gradient(142.86deg, var(--color-positive) 43.37%, transparent 230.47%);
   --icon-size-sm: 12px;
   /* Галочка отмеченного checkbox: чёрная на белом; цвет штриха держать равным --color-on-accent — в data URI переменная не работает */
@@ -505,6 +506,7 @@
   --tone-ring-end: 8%;
   /* Крупное число цветом плана в светлой теме: тёмный край градиента и правый край зелёного (контраст D-28) */
   --tone-value-deep: 45%;
+  --tone-value-muted: 72%;
   --tone-value-edge: 80%;
   --tone-glow: 40%;
   /* Край бейджа отклонения плана — по макету редизайна (5362:3962): 0 → 20 % → 80 % тона */
@@ -600,6 +602,13 @@
   --plan-glow-strong: 52%;
   --plan-glow-rim-soft: 60%;
   --plan-glow-rim-strong: 90%;
+  /* Плитка роли ниже плана: красный угол вдвое тише сегментов — плитка крупнее, полная плотность выглядела агрессивно */
+  --role-glow-below-soft: 17%;
+  --role-glow-below-strong: 26%;
+  --role-glow-below-rim-soft: 30%;
+  --role-glow-below-rim-strong: 45%;
+  /* Влияние продуктов на плитке роли — тоном вполсилы, чтобы не спорило с крупным VOC */
+  --role-factor-tone: 60%;
   /* J-101: наведённая цветная карточка — тот же тон плотнее и шире, а не белая рамка */
   --plan-glow-hover: 56%;
   --plan-glow-rim-hover: 100%;
@@ -802,7 +811,6 @@
   /* Горячая пилюля шага «Топ проблем» — только в светлой теме, по её макету */
   --pill-hot-on: 1;
   --type-pill-hot: var(--weight-strong) 12px/1.4 var(--font-sans);
-  --type-role-problem: var(--weight-accent) 12px/1.4 var(--font-sans);
 
   /*
     Подложка рабочей области — по редизайну (Figma 5366:8382, «Содержимое»): #EEEEF1 под бликом слева сверху.
@@ -850,6 +858,8 @@
      ниже AA для 12 px, принято осознанно. Насыщенный красный заливок и акцентов — --color-negative #FF2468 */
   --color-negative-ink: #F15D8F;
   /* Слайд ролей: число от тёмного тона к яркому */
+  /* На белом 60 % тона не читаются */
+  --role-factor-tone: 100%;
   --value-gradient-below: linear-gradient(to right, color-mix(in srgb, var(--color-negative) var(--tone-value-deep), #000), var(--color-negative));
   --value-gradient-met: linear-gradient(to right, color-mix(in srgb, var(--color-positive) var(--tone-value-deep), #000), color-mix(in srgb, var(--color-positive) var(--tone-value-edge), #000));
   --color-neutral: #696C74;

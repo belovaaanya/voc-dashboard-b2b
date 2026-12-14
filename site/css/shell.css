@@ -2156,7 +2156,7 @@ b {
   ── Свечение по плану (J-67, J-89) ──────────────────────────
   Карточка `card--plan-glow` с `data-plan-glow` (setPlanGlow в metric-card.js) — сегменты и плитки ролей; у карточки
   канала атрибут есть, модификатора нет — она не светится. Угол задаёт карточка через
-  --card-plan-shape / --card-plan-rim-shape; по умолчанию правый верхний — там, где кольцо статуса сегмента. Угол светится: ниже плана красным, выше
+  --card-plan-shape / --card-plan-rim-shape, плотность — через --card-plan-glow / --card-plan-glow-rim; по умолчанию правый верхний — там, где кольцо статуса сегмента. Угол светится: ниже плана красным, выше
   зелёным; сильное отклонение плотнее. В плане цвета нет — нейтральная текстура. Статус и
   его силу называет кольцо (подсказка и доступное имя). Пока в карточке служебное состояние — загрузка, пусто,
   ошибка, — свечения нет: оно описывает число, а не его отсутствие. Свечение — слои под
@@ -2164,8 +2164,8 @@ b {
 */
 .card--plan-glow[data-plan-glow]:not(:has(.state)) {
   --plan-tone: var(--color-positive);
-  --plan-glow: var(--plan-glow-soft);
-  --plan-glow-rim: var(--plan-glow-rim-soft);
+  --plan-glow: var(--card-plan-glow, var(--plan-glow-soft));
+  --plan-glow-rim: var(--card-plan-glow-rim, var(--plan-glow-rim-soft));
   --plan-shape: var(--card-plan-shape, var(--plan-glow-shape));
   --plan-rim-shape: var(--card-plan-rim-shape, var(--plan-glow-rim-shape));
   position: relative;
@@ -2179,8 +2179,8 @@ b {
 
 .card--plan-glow[data-plan-glow='below-strong']:not(:has(.state)),
 .card--plan-glow[data-plan-glow='above-strong']:not(:has(.state)) {
-  --plan-glow: var(--plan-glow-strong);
-  --plan-glow-rim: var(--plan-glow-rim-strong);
+  --plan-glow: var(--card-plan-glow, var(--plan-glow-strong));
+  --plan-glow-rim: var(--card-plan-glow-rim, var(--plan-glow-rim-strong));
 }
 
 .card--plan-glow[data-plan-glow]:not(:has(.state))::before,

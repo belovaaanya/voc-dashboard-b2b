@@ -147,53 +147,40 @@ test('mobile segment SHOULD show marks 5…1 when ratings are below the «Мал
   assert.equal(web.segments.find(({ code }) => code === 'КИБ').spread, null, 'только мобильный канал');
 });
 
-test('role highlights SHOULD list the three most frequent negative categories with their damage in VOC points and its shift', () => {
-  const at = (date, mark, category) => fact(date, mark, { role: 'Предприниматель', dko_category: category, category_group: 'Документы', has_feedback: true });
-  const times = (count, make) => Array.from({ length: count }, make);
+const PRODUCTS = { operations: { НИБ: Object.fromEntries(['Платежи', 'Выписка', 'Счета', 'Карты', 'Кредиты', 'Чат', 'Архив', 'Налоги', 'Лента']
+  .map((product) => [`т-${product}`, { product }])) } };
+const roleMonth = (list, reference = PRODUCTS) => buildRoles({ rows: list, month: '2026-05', reference, channel: 'НИБ' }).roles[0];
+const productRatings = (count, mark, ...products) => Array.from({ length: count }, () => fact('2026-05-10', mark,
+  { channel: 'НИБ', role: 'Предприниматель', operations: products.map((product) => `т-${product}`) }));
+
+test('role factors SHOULD be the three products that lift and the three that drop the role VOC most, by influence', () => {
   const rows = [
-    at('2026-04-10', 2, 'Выписка не грузится'), at('2026-04-10', 5, null),
-    ...times(3, () => at('2026-05-10', 4, 'Долгий перевод')),
-    ...times(2, () => at('2026-05-10', 1, 'Выписка не грузится')),
-    ...times(2, () => at('2026-05-10', 3, 'Нет кнопки')),
-    at('2026-05-10', 1, 'Блокировка'),
-    ...times(5, () => at('2026-05-10', 1, 'Прочее')),
-    ...times(4, () => at('2026-05-10', 5, 'Похвала категории')),
+    ...productRatings(200, 5, 'Платежи'), ...productRatings(160, 5, 'Выписка'), ...productRatings(120, 5, 'Счета'), ...productRatings(80, 5, 'Карты'),
+    ...productRatings(160, 1, 'Кредиты'), ...productRatings(120, 1, 'Чат'), ...productRatings(80, 1, 'Архив'), ...productRatings(40, 1, 'Налоги'),
   ];
-  const [owner] = buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ' }).roles;
-  assert.deepEqual(owner.categories.map(({ name, complaints }) => [name, complaints]), [['Долгий перевод', 3], ['Выписка не грузится', 2], ['Нет кнопки', 2]],
-    'по частоте жалоб; при равенстве — больший урон; «Прочее», оценки 5 и четвёртая категория не входят');
-  const loss = 3 * 1 + 2 * 4 + 2 * 2 + 1 * 4 + 5 * 4;
-  assert.ok(Math.abs(owner.categories[0].share - 3 / loss) < 1e-9, 'урон — доля потерь размеченного негатива, и «Прочее» в знаменателе');
-  assert.ok(owner.categories[0].share < owner.categories[1].share, 'частая категория может весить меньше: порядок — по частоте, а не по урону');
-  const gap = 5 - 46 / 17;
-  assert.ok(Math.abs(owner.categories[0].damage + (3 / loss) * gap) < 1e-9, 'урон — в пунктах VOC со знаком минус: доля × (5 − VOC роли)');
-  assert.ok(Math.abs(owner.categories[1].delta - (-(8 / loss) * gap + 1 * 1.5)) < 1e-9, 'сдвиг — к урону прошлого месяца целиком, в пунктах VOC');
-  assert.ok(Math.abs(owner.categories[0].delta + (3 / loss) * gap) < 1e-9, 'категории не было — сдвиг от нулевого урона, база есть');
-  const [fresh] = buildRoles({ rows: rows.filter(({ appeal_date: date }) => date >= '2026-05-01'), month: '2026-05', reference: null, channel: 'НИБ' }).roles;
-  assert.deepEqual(fresh.categories.map(({ delta }) => delta), [null, null, null], 'прошлый месяц без оценок — сдвига нет');
-  const month = (list) => buildRoles({ rows: list, month: '2026-05', reference: null, channel: 'НИБ' }).roles[0];
-  assert.equal(month([at('2026-04-10', 2, null), at('2026-05-11', 2, 'Выписка не грузится')]).categories[0].delta, null,
-    'в прошлом месяце нет размеченного негатива — сдвига нет, а не +100 п. п.');
-  assert.deepEqual(month([at('2026-04-10', 5, null), at('2026-05-11', 5, 'Выписка не грузится')]).categories, [], 'категория только у оценок 5 — не жалоба');
+  const role = roleMonth([...rows, fact('2026-04-10', 1, { channel: 'НИБ', role: 'Предприниматель', operations: ['т-Платежи'] })]);
+  assert.deepEqual(role.drivers.map(({ key }) => key), ['Платежи', 'Выписка', 'Счета'], 'четвёртый не входит; прошлый месяц не считается');
+  assert.deepEqual(role.antidrivers.map(({ key }) => key), ['Кредиты', 'Чат', 'Архив'], 'сильнейший — первым');
+  const mean = (list) => list.reduce((sum, { mark }) => sum + mark, 0) / list.length;
+  const without = mean(rows.filter(({ operations }) => !operations.includes('т-Кредиты')));
+  assert.ok(Math.abs(role.antidrivers[0].influence - (mean(rows) - without)) < 1e-9, 'влияние — VOC роли минус VOC роли без продукта');
+  assert.ok(Math.abs(role.antidrivers[0].vocWithout - without) < 1e-9);
 });
 
-test('role top categories SHOULD skip categories that name no reason, whatever their group', () => {
-  const at = (date, mark, category, group = null) => fact(date, mark, { role: 'Предприниматель', dko_category: category, category_group: group, has_feedback: true });
-  const top = (...rows) => buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ' }).roles[0].categories[0] ?? null;
-  const real = at('2026-05-10', 3, 'Выписка не грузится', 'Документы');
-  const vague = ['DLP-блок', 'Проблема не определена', 'Прочая проблема', 'Прочее', ' прочее ', 'Прочие обращения', 'Другое', 'Нет категории', 'Технические категории - оценка исключается', 'Технические категории - оценка не исключается'];
-  for (const name of vague) {
-    const found = top(real, at('2026-05-11', 1, name, 'Сервис'), at('2026-05-11', 1, name, 'Сервис'));
-    assert.equal(found.name, 'Выписка не грузится', name);
-    assert.ok(Math.abs(found.share - 2 / 10) < 1e-9, 'негатив без причины остаётся в знаменателе');
-    assert.equal(top(at('2026-05-11', 1, name, 'Сервис')), null, 'только такие категории — топа нет');
-    assert.equal(top(real, at('2026-05-11', 1, 'Сбой', name), at('2026-05-11', 1, 'Сбой', name)).name, 'Выписка не грузится', `группа ${name}`);
-  }
-  const mixed = [at('2026-05-11', 1, 'Сбой', 'Прочее'), at('2026-05-11', 1, 'Сбой', 'Сервис')];
-  assert.deepEqual([top(real, ...mixed).name, top(real, ...mixed.toReversed()).name], ['Сбой', 'Сбой'], 'порядок оценок не влияет');
-  const substituted = { ...at('2026-05-11', 1, 'Переводы', 'Прочее'), category: 'Нет категории' };
-  assert.equal(top(real, substituted, substituted).name, 'Переводы', 'группа основной категории не судит подставленную (J-34)');
-  for (const name of ['Прочерк вместо суммы', 'Другое устройство', 'Технические сбои']) assert.equal(top(real, at('2026-05-11', 1, name, 'Сервис'), at('2026-05-11', 1, name, 'Сервис')).name, name, 'похожее осмысленное название остаётся');
+test('role factors SHOULD skip ratings without a product, near-zero influence and a product covering every rating', () => {
+  const unlabelled = Array.from({ length: 40 }, () => fact('2026-05-10', 1, { channel: 'НИБ', role: 'Предприниматель', operations: ['неизвестный'] }));
+  const role = roleMonth([...productRatings(100, 5, 'Платежи'), ...unlabelled]);
+  assert.deepEqual([role.drivers.map(({ key }) => key), role.antidrivers], [['Платежи'], []], '«Без разметки» — не антидрайвер');
+  const flat = roleMonth([...productRatings(100, 4, 'Платежи'), ...productRatings(100, 4, 'Выписка')]);
+  assert.deepEqual([flat.drivers, flat.antidrivers], [[], []], 'VOC без продукта тот же');
+  const single = roleMonth(productRatings(100, 3, 'Платежи'));
+  assert.deepEqual([single.drivers, single.antidrivers], [[], []], 'все оценки роли с продуктом — сравнивать не с чем');
+});
+
+test('role factors SHOULD compare only samples of at least 30 ratings on both sides', () => {
+  const dominant = (rest) => roleMonth([...productRatings(60, 5, 'Платежи'), ...productRatings(rest, 1, 'Выписка')]);
+  assert.deepEqual([dominant(29).drivers, dominant(29).antidrivers], [[], []], 'рядом с продуктом роли — горстка оценок: влияние «+4» ничего не значит');
+  assert.deepEqual([dominant(30).drivers.length, dominant(30).antidrivers.length], [1, 1], 'positive control: ровно порог — считаем');
 });
 
 test('roles SHOULD follow the «С кэшбеком» switch: on counts every rating, off drops cashback confirmations', () => {

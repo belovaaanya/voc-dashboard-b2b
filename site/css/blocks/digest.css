@@ -616,7 +616,7 @@
 
 /*
   Карточка роли — сетка из двух колонок: шапка (портрет и название) встаёт сама в левую верхнюю ячейку, VOC — под ней,
-  линия и итоги месяца — справа с самого верха, вровень с портретом. Тело и плитка — display: contents, их части — ячейки сетки
+  линия и продукты месяца — справа с самого верха, вровень с портретом. Тело и плитка — display: contents, их части — ячейки сетки
 */
 .card--role:not([hidden]) {
   display: grid;
@@ -639,6 +639,16 @@
   --card-plan-shape: var(--plan-glow-shape-bottom-start);
   --card-plan-rim-shape: var(--plan-glow-rim-shape-bottom-start);
   --role-avatar-size: calc(var(--space-10) + var(--space-8));
+}
+
+.card--role[data-plan-glow='below'] {
+  --card-plan-glow: var(--role-glow-below-soft);
+  --card-plan-glow-rim: var(--role-glow-below-rim-soft);
+}
+
+.card--role[data-plan-glow='below-strong'] {
+  --card-plan-glow: var(--role-glow-below-strong);
+  --card-plan-glow-rim: var(--role-glow-below-rim-strong);
 }
 
 .card--role > .card__body,
@@ -722,7 +732,7 @@
 
 /*
   Линия плитки роли — постоянной высоты: верх, низ и ось дат у всех плиток на одном уровне, какой бы высоты ни были
-  итоги месяца под линией; остаток высоты плитки — под ними
+  продукты месяца под линией; остаток высоты плитки — под ними
 */
 .role-card__side > .digest-trend--fill {
   flex: none;
@@ -731,7 +741,7 @@
 
 /*
   Линия внутри своих 160 px: SVG держит пропорцию viewBox, и на широкой колонке (1920 px) его высота по содержимому
-  выталкивала ось дат на итоги месяца. Поле линии растягивается flex'ом от нуля, SVG заполняет его абсолютно —
+  выталкивала ось дат на продукты месяца. Поле линии растягивается flex'ом от нуля, SVG заполняет его абсолютно —
   ось дат всегда нижняя строка этих 160 px
 */
 .role-card__side .sparkline-labels--fill > .sparkline-labels__plot {
@@ -749,8 +759,8 @@
 
 /* J-165: VOC роли — 72 px; в тёмной теме Light — общим --weight-numbers (правка пользователя к 1.4.20) */
 .role-card .metric__value {
-  font: var(--type-value-lg);
-  letter-spacing: var(--tracking-value-lg);
+  font: var(--type-value-role);
+  letter-spacing: var(--tracking-value-role);
   white-space: nowrap;
 }
 
@@ -759,99 +769,76 @@
   SemiBold), «?» рядом с ней — общий знак `pairNode({ hint })`, как у карточек сегментов: размер и место в обеих темах одни
 */
 
-/*
-  Итоги месяца под линией (до трёх категорий негатива) — один список без своих рамок, строки через волосяную линию (встреча 9.12; раньше —
-  вложенные карточки с обводкой). В узкой колонке (1280–1440: ~310 px) — строками друг под другом: название слева,
-  значение справа; от 460 px — тремя колонками в ряд через вертикальную линию
-*/
-.role-card__highlights {
+/* Продукты месяца под линией: двумя колонками, в узкой плитке — друг под другом, иначе названия рвутся посреди слова */
+.role-card__factors {
   display: grid;
+  gap: var(--space-4) var(--space-6);
   /* От оси дат до списка — 16 px: 8 px зазора колонки и 8 px отступа */
   margin-block-start: var(--space-2);
 }
 
-.role-card__highlight {
+@container role-side (min-width: 340px) {
+  .role-card__factors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.role-card__factors-title {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  min-width: 0;
-  padding-block: var(--space-2);
-}
-
-/* Первая строка — без поля сверху: от оси дат до списка те же 16 px, что у колонок */
-.role-card__highlight:first-child {
-  padding-block-start: 0;
-}
-
-.role-card__highlight + .role-card__highlight {
-  border-block-start: var(--hairline) solid var(--color-card-border);
-}
-
-.role-card__highlight-title {
-  flex: 0 0 100%;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-1);
   color: var(--color-text-tertiary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
 }
 
-/* Название — цветом и ролью названий антидрайверов; не помещается слово рядом со значением — значение уходит строкой ниже */
-.role-card__highlight-name {
-  flex: 1 1 0;
-  max-width: 100%;
+.role-card__factors-icon--positive {
+  color: var(--color-positive-ink);
+}
+
+.role-card__factors-icon--negative {
+  color: var(--color-negative-ink);
+}
+
+.role-card__factors-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.role-card__factor {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+
+.role-card__factor + .role-card__factor {
+  border-block-start: var(--hairline) solid var(--color-card-border);
+}
+
+.role-card__factor-name {
+  min-width: 0;
   overflow-wrap: break-word;
   color: var(--color-text-list);
-  font: var(--type-role-problem);
-  letter-spacing: var(--tracking-role-problem);
+  font: var(--type-role-factor);
+  letter-spacing: var(--tracking-role-factor);
 }
 
-.role-card__highlight-value {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: baseline;
-  gap: var(--space-1);
-  margin-inline-start: auto;
-  color: var(--color-text-strong);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
-  white-space: nowrap;
+.role-card__factor-value {
+  flex: none;
+  font: var(--type-role-factor);
+  letter-spacing: var(--tracking-role-factor);
 }
 
-@container role-side (min-width: 460px) {
-  .role-card__highlights {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.role-card__factor-value--positive {
+  color: color-mix(in srgb, var(--color-positive-ink) var(--role-factor-tone), transparent);
+}
 
-  .role-card__highlight {
-    flex-flow: column nowrap;
-    align-items: stretch;
-    padding: 0 var(--space-3);
-  }
-
-  .role-card__highlight:first-child {
-    padding-inline-start: 0;
-  }
-
-  .role-card__highlight:last-child {
-    padding-inline-end: 0;
-  }
-
-  .role-card__highlight + .role-card__highlight {
-    border-block-start: 0;
-    border-inline-start: var(--hairline) solid var(--color-card-border);
-  }
-
-  .role-card__highlight-title,
-  .role-card__highlight-name {
-    flex: none;
-  }
-
-  .role-card__highlight-value {
-    justify-content: flex-start;
-    margin-block-start: auto;
-    margin-inline-start: 0;
-  }
+.role-card__factor-value--negative {
+  color: color-mix(in srgb, var(--color-negative-ink) var(--role-factor-tone), transparent);
 }
 
 .role-card__lead--empty {
