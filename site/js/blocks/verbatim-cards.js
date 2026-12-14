@@ -92,7 +92,9 @@ function viewState(block, context) {
     normalizeDriver(context.state.driver), selectedCut]);
   let state = viewStates.get(block);
   if (state?.key !== key) {
-    state = { key, shown: PROBLEM_PAGE, side: null, selected: null, feedShown: FEED_PAGE, tilePick: null, groupPick: null, reviews: null };
+    /* Открытая таблица отзывов переживает смену периода: та же проблема, её поиск и фильтры */
+    const kept = state && block.isExpanded?.() ? { selected: state.selected, reviews: state.reviews } : null;
+    state = { key, shown: PROBLEM_PAGE, side: null, selected: null, feedShown: FEED_PAGE, tilePick: null, groupPick: null, reviews: null, ...kept };
     viewStates.set(block, state);
   }
   return state;
@@ -1622,10 +1624,11 @@ export function renderVerbatimCards(block, context) {
     block.element.querySelector('.problem-table [aria-sort] .sort-button')?.focus({ preventScroll: true });
   };
   const reviewsView = block.isExpanded();
+  const opened = state.selected;
   const split = isSideBySide(context);
   const expand = reviewsAction(block, context);
   const { scroll, buttons, feedSlot, refilter } = problemTable(context, state, { cards, ordered, columns, base, onGroup: pickGroup, split, expand });
-  const reviewed = reviewsView ? cards.find(({ key }) => key === state.selected) : null;
+  const reviewed = reviewsView ? cards.find(({ key }) => key === opened) : null;
   if (reviewsView && !reviewed) {
     leaveReviewsView();
     renderVerbatimCards(block, context);
@@ -1640,7 +1643,11 @@ export function renderVerbatimCards(block, context) {
   const column = element('div', 'verbatim-problems__list');
   const tableParts = [scroll, ...(columns.os ? [versionLegend()] : []), buttons];
   /* На страницах ролей и «Для продакта» — таблица слева, справа сводка с динамикой и цитаты под ней; у аналитика — карточка над таблицей */
-  if (reviewed) column.append(reviewsTable(reviewed, state, context, expand));
+  /* За первой порцией строк таблица проблем сменила бы выбор, слой остаётся на своей проблеме */
+  if (reviewed) {
+    state.selected = opened;
+    column.append(reviewsTable(reviewed, state, context, expand));
+  }
   else if (split) column.append(toolbar, splitLayout(tableParts, feedSlot));
   else column.append(toolbar, ...(strip ? [strip] : []), feedSlot, ...tableParts);
   const content = element('div', 'problem-view');

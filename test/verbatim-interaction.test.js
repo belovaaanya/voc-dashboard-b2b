@@ -270,6 +270,27 @@ test('«Открыть таблицу отзывов» — слой во вес�
   assert.equal(expand().getAttribute('aria-label'), 'Открыть таблицу отзывов');
 });
 
+test('смена периода в слое: та же проблема и её поиск; нет её в новом срезе — слой сворачивается', () => {
+  document.documentElement ??= document.createElement('html');
+  const block = createBlock({ title: 'Топ проблем' });
+  document.createElement('main').append(block.element);
+  renderVerbatimCards(block, context());
+  click(rowsOf(block)[1].querySelector('.problem-table__name'));
+  block.element.querySelector('[data-action="reviews-expand"]').click();
+  const name = () => block.element.querySelector('.problem-spotlight__title').textContent;
+  const search = () => block.element.querySelector('.search-field__input');
+  const opened = name();
+  search().value = 'цитата';
+  search().dispatch('input');
+  const next = { ...context(), period: { from: period.from, to: '2026-05-30' } };
+  renderVerbatimCards(block, next);
+  assert.deepEqual([block.isExpanded(), name(), search().value], [true, opened, 'цитата']);
+  const rest = rows.filter((row) => !opened.endsWith(row.problem));
+  assert.ok(rest.length > 0 && rest.length < rows.length, 'в новом срезе остались другие проблемы');
+  renderVerbatimCards(block, { ...next, rows: rest, slice: rest, state: { ...next.state, filters: { segment: ['X'] } } });
+  assert.equal(block.isExpanded(), false);
+});
+
 test('развёрнутая таблица отзывов сворачивается, если в новом срезе нет выбранной проблемы: слой без «Свернуть» не остаётся', () => {
   document.documentElement ??= document.createElement('html');
   const block = createBlock({ title: 'Топ проблем' });

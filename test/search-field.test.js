@@ -33,3 +33,14 @@ test('SF-3 общие классы вида всегда на месте, кла
   assert.equal(bare.field.getAttribute('class'), 'search-field');
   assert.equal(bare.input.getAttribute('class'), 'search-field__input');
 });
+
+test('SF-4 Escape при непустом запросе не уходит к развёрнутой карточке, при пустом — уходит', () => {
+  const { input } = searchField({ label: 'L', placeholder: 'P', value: 'ммб', onInput: () => {} });
+  let stopped = 0;
+  const escape = () => input.dispatch('keydown', { key: 'Escape', stopPropagation: () => { stopped += 1; } });
+  escape();
+  assert.equal(stopped, 1);
+  input.value = '';
+  escape();
+  assert.equal(stopped, 1);
+});

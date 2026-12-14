@@ -9,6 +9,8 @@ export function searchField({ className, inputClass, label, placeholder, value =
   input.placeholder = placeholder;
   input.value = value;
   input.addEventListener('input', () => onInput(input.value));
+  /* Escape очищает запрос, а не сворачивает развёрнутую карточку, которая слушает его на document */
+  input.addEventListener('keydown', (event) => { if (event.key === 'Escape' && input.value) event.stopPropagation(); });
   field.append(element('span', 'visually-hidden', label), input);
   return { field, input };
 }
