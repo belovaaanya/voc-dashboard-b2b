@@ -3,12 +3,8 @@
 .feature-gantt {
   /* Шкала не уже `--feature-gantt-scale` — дальше прокрутка */
   --feature-gantt-scale: calc(var(--space-10) * 28);
-  --feature-gantt-bar: var(--space-3);
-  /* Полоски — стекло без обводки (D-64), ступень — свой мягкий градиент белого; «на всех» — зелёная веха */
+  --feature-gantt-bar: var(--glass-bar-height);
   --feature-gantt-rim: color-mix(in srgb, var(--color-text-strong) var(--tone-rim), transparent);
-  --feature-gantt-light: color-mix(in srgb, var(--color-text-strong) var(--tone-tint), transparent);
-  --feature-gantt-dim: color-mix(in srgb, var(--color-text-strong) var(--tone-wash), transparent);
-  --feature-gantt-all: var(--color-positive);
   --feature-gantt-moved: var(--color-orange);
   display: flex;
   flex-direction: column;
@@ -175,12 +171,6 @@
 .feature-gantt__planned {
   bottom: 0;
   width: calc((var(--gantt-to) - var(--gantt-from)) * 100%);
-  height: var(--feature-gantt-bar);
-  border-radius: var(--radius-pill);
-}
-
-.feature-gantt__bar {
-  background: var(--card-surface);
 }
 
 .feature-gantt__fills {
@@ -195,35 +185,12 @@
   position: absolute;
   inset: 0 auto 0 calc(var(--fill-from) * 100%);
   width: calc((var(--fill-to) - var(--fill-from)) * 100%);
-  background: linear-gradient(90deg, var(--feature-gantt-light), var(--feature-gantt-dim));
 }
 
-.feature-gantt__fill--open {
-  background: linear-gradient(90deg, var(--feature-gantt-light), transparent);
-}
-
-/* Веха — точка на своей дате, форма — ступень: кольцо — 10 тыс., серая — 100 тыс., зелёная — на всех */
 .feature-gantt__milestone {
   z-index: 1;
   bottom: calc(var(--feature-gantt-bar) / 2);
-  width: var(--status-dot-size);
-  height: var(--status-dot-size);
   translate: -50% 50%;
-  border-radius: var(--radius-pill);
-}
-
-.feature-gantt__milestone--10k {
-  background: var(--card-surface-solid);
-  box-shadow: inset 0 0 0 calc(var(--divider-width) * 2) var(--color-text-secondary);
-}
-
-.feature-gantt__milestone--100k {
-  background: var(--color-text-secondary);
-}
-
-.feature-gantt__milestone--all {
-  background: var(--feature-gantt-all);
-  box-shadow: 0 0 0 calc(var(--divider-width) * 3) color-mix(in srgb, var(--feature-gantt-all) var(--tone-rim), transparent);
 }
 
 /* День вехи — над точкой; близкие даты раздвигает `--date-shift` (placeLabels). План — над концом пунктира */
@@ -282,7 +249,9 @@
 
 /* План «на всех» — пустой пилюлей пунктиром после полоски; сдвиг — оранжевым */
 .feature-gantt__planned {
+  height: var(--glass-bar-height);
   border: var(--divider-width) dashed var(--feature-gantt-rim);
+  border-radius: var(--radius-pill);
 }
 
 .feature-gantt__planned--moved {
@@ -298,11 +267,4 @@
 .feature-gantt__planned:has(+ .feature-gantt__planned--moved) {
   border-right: 0;
   border-radius: var(--radius-pill) 0 0 var(--radius-pill);
-}
-
-/* R-50: полоска — поверхность карточки; при reduced transparency плотная */
-@media (prefers-reduced-transparency: reduce) {
-  .feature-gantt__bar {
-    background: var(--card-surface-solid);
-  }
 }

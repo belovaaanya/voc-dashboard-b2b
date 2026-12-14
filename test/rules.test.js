@@ -265,6 +265,18 @@ const RULES = [
     good: ".digest-row { display: grid; } .digest-row[aria-pressed='true'] { background: var(--row-selected); }",
   },
   {
+    id: 'glass-bar-copy',
+    doc: 'docs/ui-library.md#общие-классы-каркаса',
+    files: ['site/css/blocks/*.css'],
+    text: 'css',
+    forbidden: /(?<![\w-])(?:width|height):\s*var\(--(?:status-dot-size|glass-bar-height)\)/,
+    allow: {
+      'site/css/blocks/feature-rollouts.css': [1, 'план — пунктирная пилюля той же высоты, а не стеклянная полоска'],
+    },
+    bad: '.rollout-gap__point { width: var(--status-dot-size); } .feature-gantt__bar { height: var(--glass-bar-height); }',
+    good: '.feature-gantt { --feature-gantt-bar: var(--glass-bar-height); } .rollout-gap__point--outside { width: calc(var(--status-dot-size) + var(--space-2)); }',
+  },
+  {
     id: 'funnel-flow-copy',
     doc: 'docs/ui-library.md#индикаторы',
     files: ['site/js/**/*.js'],

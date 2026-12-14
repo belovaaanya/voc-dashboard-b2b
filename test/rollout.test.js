@@ -10,12 +10,13 @@ const storage = new Map();
 globalThis.localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) };
 
 const { csvRows, parsePinText, pinKey, pinsFromRows, sheetRows } = await import('../site/js/core/pin-list.js');
-const { compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutSeries, splitByPins, vocVerdict } = await import('../site/js/core/rollout.js');
+const { compareCategories, compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutSeries, splitByPins, vocVerdict } = await import('../site/js/core/rollout.js');
 const { readPinFile } = await import('../site/js/io/pin-file.js');
 const { currentRollout, listRollouts, removeRollout, saveRollout } = await import('../site/js/state/rollouts.js');
 const { readState, toSearch } = await import('../site/js/state/url-state.js');
 const { createBlock } = await import('../site/js/shell/block.js');
 const { renderRollout, renderRolloutCompare, renderRolloutCuts } = await import('../site/js/blocks/rollout.js');
+const { gapNode } = await import('../site/js/blocks/rollout-charts.js');
 
 /* `marks` — оценки клиентов с пинами start, start + 1, …; пин хранится с ведущими нулями, как в выгрузке */
 function group(marks, start, overrides = {}) {
@@ -370,13 +371,65 @@ test('строки: одна жалоба в маленькой раскатке
   assert.equal(verdict([400, 13], [4000, 120]), 'same');
 });
 
-test('шкала «гантелей»: разница в сотую не растягивается, у края шкалы размах сохраняется', () => {
+test('шкала полосок: разница в сотую не растягивается, у края шкалы размах сохраняется', () => {
   const row = (inside, outside) => ({ inside: { value: inside }, outside: { value: outside } });
   const limits = { min: 1, max: 5, span: 0.2 };
   const near = gapScale([row(4.9, 4.91)], limits);
   assert.ok(Math.abs(near.at(4.91) - near.at(4.9)) < 6);
   const edge = gapScale([row(5, 5)], limits);
   assert.ok(edge.max === 5 && Math.abs(edge.max - edge.min - 0.2) < 1e-9 && edge.at(5) <= 100);
+});
+
+test('категории негатива — доля от всех оценок группы; отказ говорить и пустая категория ДКО жалобой не считаются', () => {
+  const REFUSED = 'Клиент отказался говорить';
+  const inside = group([2, 2, 2, 5], 1);
+  Object.assign(inside.rows[0], { category: 'Исходная', dko_category: 'Тарифы' });
+  Object.assign(inside.rows[1], { category: 'Исходная', dko_category: null });
+  Object.assign(inside.rows[2], { category: 'Исходная', dko_category: REFUSED });
+  const outside = group([2, 2, 2, 5, 5], 100);
+  Object.assign(outside.rows[0], { dko_category: 'Тарифы' });
+  Object.assign(outside.rows[1], { dko_category: 'Сервис' });
+  Object.assign(outside.rows[2], { category: REFUSED });
+  const { rows, data } = join(inside, outside);
+  const compare = () => compareCategories(splitByPins(rows, listOf(1, 4), data, 0), null).map(({ name, inside: left, outside: right, delta }) => [name, left.count, left.value, right.count, right.value, delta]);
+  assert.deepEqual(compare(), [['Тарифы', 1, 25, 1, 20, 5], ['Сервис', 0, 0, 1, 20, -20]]);
+  delete inside.rows[1].dko_category;
+  assert.deepEqual(compare().map(([name]) => name), ['Тарифы', 'Исходная', 'Сервис'], 'positive control: без поля ДКО берётся исходная категория');
+});
+
+test('«Где разница»: четыре разреза; выбранные категории видны таблицей', () => {
+  const inside = group([2, 5], 1, { dko_category: null });
+  inside.rows[0].dko_category = 'Тарифы';
+  const { rows, data } = join(inside, group([2, 5], 100, { dko_category: null }));
+  const { id } = saveRollout({ name: 'Разрез', date: '2026-04-01', pins: listOf(1, 2) });
+  const block = createBlock({ id: 'rollout-cuts', title: 'Где разница' });
+  renderRolloutCuts(block, {
+    period: { from: '2026-05-01', to: '2026-05-31' }, pins: { status: 'ready', data }, reference: null, slice: rows, state: { rollout: id },
+    select: () => ({ rows: [] }), label: (_, name) => name,
+  });
+  const tabs = () => block.element.querySelectorAll('.segmented__tab');
+  assert.deepEqual(tabs().map((tab) => tab.textContent), ['Продукты', 'Триггеры', 'Проблемы', 'Категории негатива']);
+  assert.deepEqual([...block.element.querySelectorAll('.legend-item__dot'), ...block.element.querySelectorAll('.legend-item__ring')].map((mark) => mark.getAttribute('class')),
+    ['legend-item__dot tone--quiet', 'legend-item__ring tone--quiet'], 'ключ — те же формы, что у точек');
+  tabs()[3].click();
+  assert.match(textOf(block.element), /Категория негатива.*Тарифы.*50/);
+  tabs()[0].click();
+  removeRollout(id);
+});
+
+test('полоска строки: точки групп, ореол только у неслучайной разницы, близкие точки, нет значения — нет полоски', () => {
+  const scale = gapScale([{ inside: { value: 4 }, outside: { value: 5 } }], { min: 1, max: 5, span: 0.2 });
+  const draw = (inside, outside, tone = null) => gapNode({ inside: { value: inside }, outside: { value: outside } }, scale, tone);
+  const points = (node) => node.querySelectorAll('.glass-bar-point').map((point) => point.getAttribute('class').match(/(?:ring|halo|tone--\w+)/g).join(' '));
+  assert.deepEqual(points(draw(4, 5)), ['ring tone--quiet', 'tone--quiet']);
+  assert.deepEqual(points(draw(5, 4, 'positive')), ['ring tone--quiet', 'halo tone--positive']);
+  assert.deepEqual(points(draw(4, 5, 'negative')), ['ring tone--quiet', 'halo tone--negative']);
+  const near = (node) => node.classList.contains('rollout-gap--near');
+  assert.deepEqual([near(draw(4.5, 4.5)), near(draw(4.5, 4.51)), near(draw(4.5, 4.6))], [true, true, false]);
+  for (const [node, left] of [[draw(4, null), 'tone--quiet'], [draw(null, 4), 'ring tone--quiet']]) {
+    assert.deepEqual(points(node), [left]);
+    assert.equal(node.querySelectorAll('.glass-bar').length, 0);
+  }
 });
 
 test('график: перерисовка по размеру прячет подсказку и возвращает фокус на тот же шаг', async () => {

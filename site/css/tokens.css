@@ -669,6 +669,7 @@
   --filter-dot-size: 2px;
   --status-dot-size: 10px;
   --status-dot-size-sm: 6px;
+  --glass-bar-height: var(--space-3);
   /* Точка мини-тренда карточек метрик — 3 px, как на всех графиках (`--chart-dot`, решение пользователя); 6 px
      (`--chart-dot-active`) — только у наведённой или выбранной точки */
   --sparkline-dot-sm: var(--chart-dot, 3px);

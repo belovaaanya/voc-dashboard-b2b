@@ -75,13 +75,15 @@ function fills(timeline) {
   const layer = element('span', 'feature-gantt__fills');
   layer.setAttribute('aria-hidden', 'true');
   for (const segment of timeline.segments) {
-    const fill = element('span', `feature-gantt__fill${segment.open ? ' feature-gantt__fill--open' : ''}`);
+    const fill = element('span', `feature-gantt__fill glass-bar__fill${segment.open ? ' glass-bar__fill--open' : ''}`);
     fill.style.setProperty('--fill-from', share(daysBetween(timeline.start, segment.from) / span));
     fill.style.setProperty('--fill-to', share(daysBetween(timeline.start, segment.to) / span));
     layer.append(fill);
   }
   return layer;
 }
+
+const MILESTONE_POINT = { '10k': 'glass-bar-point--ring tone--quiet', '100k': 'tone--quiet', [ALL_STAGE]: 'glass-bar-point--halo tone--positive' };
 
 /* Вехи по датам: форма точки — ступень (ключ в легенде), над точкой — только её день */
 const milestones = (timeline) => [
@@ -105,7 +107,7 @@ function lane({ feature, timeline }, domain, named) {
   track.style.setProperty('--gantt-after', share(position(domain, finish)));
   if (named) track.append(placeAt(element('span', 'feature-gantt__name', feature.title ?? feature.name), domain, timeline.start));
   if (timeline.segments.length) {
-    const bar = placeAt(element('div', 'feature-gantt__bar'), domain, timeline.start, timeline.end);
+    const bar = placeAt(element('div', 'feature-gantt__bar glass-bar'), domain, timeline.start, timeline.end);
     bar.append(fills(timeline));
     track.append(bar);
   }
@@ -113,7 +115,7 @@ function lane({ feature, timeline }, domain, named) {
     track.append(placeAt(element('span', part.moved ? 'feature-gantt__planned feature-gantt__planned--moved' : 'feature-gantt__planned'), domain, part.from, part.to));
   }
   for (const { stage, date } of milestones(timeline)) {
-    const dot = placeAt(element('span', `feature-gantt__milestone feature-gantt__milestone--${stage}`), domain, date);
+    const dot = placeAt(element('span', `feature-gantt__milestone feature-gantt__milestone--${stage} glass-bar-point ${MILESTONE_POINT[stage]}`), domain, date);
     dot.setAttribute('aria-hidden', 'true');
     track.append(dot, dateTag(dayMonth(date), stage === ALL_STAGE ? ['all'] : [], domain, date));
   }

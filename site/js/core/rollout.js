@@ -269,7 +269,7 @@ export function compareVoc(split, reference, key) {
 const SCALE_PAD = 0.08;
 
 /**
- * Общая шкала «гантелей»: `{ min, max, at(value) }`, `at` — место точки в процентах ширины. `limits.span` — наименьший
+ * Общая шкала полосок: `{ min, max, at(value) }`, `at` — место точки в процентах ширины. `limits.span` — наименьший
  * размах: без него разница в сотую растянулась бы на всю колонку.
  */
 export function gapScale(rows, limits) {

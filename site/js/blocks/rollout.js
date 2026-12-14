@@ -1,10 +1,11 @@
 /*
   Страница «Раскатки» (docs/blocks-rollout.md): список пинов с названием и датой начала, сравнение клиентов раскатки и остальных,
-  продукты, триггеры и проблемы обеих групп. Продукт раскатки может быть любым. Период и фильтры — шапки дашборда. Расчёт — core/rollout.js, списки — state/rollouts.js
+  продукты, триггеры, проблемы и категории негатива обеих групп. Продукт раскатки может быть любым. Период и фильтры — шапки дашборда. Расчёт — core/rollout.js, списки — state/rollouts.js
 */
 
 import { EMPTY, ERROR, LOADING } from '../shell/block.js';
 import { compareChart, compareLegend } from '../components/compare-lines.js';
+import { legendItem, legendList } from '../components/legend.js';
 import { delta } from '../components/delta.js';
 import { emptyValue } from '../components/empty-value.js';
 import { pagingButtons } from '../components/paging.js';
@@ -435,7 +436,7 @@ function withCount({ value, count }, format) {
   return [number, element('span', 'rollout-table__count', formatCount(count))];
 }
 
-/* Шкала «гантелей» подписана в шапке колонки краями */
+/* Шкала полосок подписана в шапке колонки краями */
 function scaleHead(scale, format) {
   const node = element('span', 'rollout-scale');
   node.setAttribute('aria-hidden', 'true');
@@ -492,7 +493,7 @@ export function renderRolloutCuts(block, context) {
   if (block.element.hidden) return;
   const view = CUT_VIEWS[selectedCut];
   const redraw = () => renderRolloutCuts(block, context);
-  block.setHead({ controls: [compareLegend(GROUPS, { inside: 'dot', outside: 'dot' }), segmented({
+  block.setHead({ controls: [legendList([legendItem(GROUPS.inside, 'quiet', 'dot'), legendItem(GROUPS.outside, 'quiet', 'ring')]), segmented({
     label: 'Что сравнить',
     options: CUTS,
     selected: selectedCut,

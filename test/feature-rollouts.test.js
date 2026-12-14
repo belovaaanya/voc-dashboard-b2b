@@ -118,7 +118,7 @@ test('FR-9 блок: все версии раскрыты, полоска без
   assert.deepEqual(texts(root, '.feature-gantt__date--all'), ['20.05', '01.03'], '«на всех» — зелёным днём');
   assert.deepEqual(lanes.map((lane) => lane.getAttribute('aria-label')), ['Новая', 'Идёт', 'Старая'], 'имя дорожки — без видимых дат, скрытых от screen reader');
   assert.equal(root.querySelectorAll('.feature-gantt__lane--done').length, 2);
-  assert.equal(root.querySelectorAll('.feature-gantt__fill--open').length, 1, 'идёт только одна ступень — последняя у «Идёт»');
+  assert.equal(root.querySelectorAll('.glass-bar__fill--open').length, 1, 'идёт только одна ступень — последняя у «Идёт»');
   assert.deepEqual(texts(root, '.legend-item'), ['10 тыс. клиентов', '100 тыс.', 'на всех', 'план на всех'], 'форма вехи названа в легенде');
   assert.equal(root.querySelector('.feature-gantt__summary').textContent, '3 фичи в 2 версиях');
   assert.equal(root.querySelectorAll('[role="tab"]').length, 0, 'одна платформа — без переключателя');
