@@ -43,6 +43,7 @@ import { sideToggle } from './components/side-toggle.js';
 import { titleTooltips } from './components/hover-tooltip.js';
 import { statusPanel } from './components/status-panel.js';
 import { roleAvatar } from './components/role-avatar.js';
+import { pointerGlow } from './components/pointer-glow.js';
 import { mountFeedback } from './shell/feedback.js';
 import { createLabels } from './core/labels.js';
 import { SOURCE_EMPTY, loadPins, loadVerbatim as loadVerbatimFile, startLoading } from './io/loader.js';
@@ -101,7 +102,7 @@ const BLOCKS = [
   { id: 'digest-os', title: 'iOS / Android', host: 'digest-dko', modifier: 'card--digest-os', render: renderDigestPlatforms, page: 'digest' },
   { id: 'roles', title: 'VOC ролей', host: 'roles', modifier: 'card--roles card--page-head card--head-end card--bare', render: renderRoles, page: 'roles' },
   /* J-197: плитка на роль, сетка 2×2 — по слоту на каждую из ROLE_SLOTS ролей */
-  ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head card--plan-glow', render: digestRole(index), page: 'roles' })),
+  ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head card--plan-glow pointer-glow-host', render: digestRole(index), page: 'roles' })),
   /* Оценки ролей вне четырёх плиток — тихой строкой внизу страницы ролей */
   { id: 'roles-other', title: 'Другие роли', host: 'roles', modifier: 'card--roles-other card--bare', render: renderOtherRoles, page: 'roles' },
   /* «Роли 2»: плитки ролей над блоками главной, блоки считаются по выбранной роли */
@@ -797,6 +798,7 @@ function startDashboard(env) {
 function main() {
   const hosts = pageHosts();
   keepScrollClearOfHeader(hosts.header);
+  pointerGlow();
   alignHeaderAmbient(hosts.header, globalThis, { onStuck: compactHeader(hosts.header) });
   const cards = mountCards(hosts);
   titleTooltips();

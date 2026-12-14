@@ -625,6 +625,9 @@ b {
 
 /* Верх заглавных букв — на верхнем крае портрета: 0,25em — отступ заглавной от верха строки у шрифта заголовков */
 .card--avatar-head > .card__head > .card__title {
+  color: var(--color-text-strong);
+  font: var(--type-title-role);
+  letter-spacing: var(--tracking-title-role);
   min-height: 0;
   margin-block-start: -0.25em;
 }
@@ -2294,7 +2297,7 @@ b {
   содержимым, а не фон карточки: наведение и выбор меняют фон и рамку, статус остаётся виден
 */
 .card--plan-glow[data-plan-glow]:not(:has(.state)) {
-  --plan-tone: var(--color-positive);
+  --plan-tone: var(--card-plan-tone-positive, var(--color-positive));
   --plan-glow: var(--card-plan-glow, var(--plan-glow-soft));
   --plan-glow-rim: var(--card-plan-glow-rim, var(--plan-glow-rim-soft));
   --plan-shape: var(--card-plan-shape, var(--plan-glow-shape));

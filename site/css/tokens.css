@@ -264,8 +264,7 @@
   --type-value: var(--weight-numbers) 48px/1 var(--font-numbers);
   /* J-165: размер VOC роли и раскатки — между значением карточки (48) и итогом дайджеста (96) */
   --type-value-lg: var(--weight-numbers) 72px/1 var(--font-numbers);
-  /* VOC плитки роли — Regular в обеих темах: в тёмной Light терялся */
-  --type-value-role: 400 72px/1 var(--font-numbers);
+  --type-value-role: var(--weight-numbers) 72px/1 var(--font-numbers);
   /*
     VOC сегментов «Для продакта» (правка 17.11: «увеличить числа метрик»): до 64 px — между значением (48) и каналом (до 96),
     пока справа помещается дельта 18 px со «?» (запас 108); «4,90» — 2,07 кегля. На 1440 и шире — 64, на 1280 — ≈53
@@ -273,6 +272,8 @@
   --type-value-md: var(--weight-numbers) clamp(48px, calc((100cqi - 108px) / 2.07), 64px)/1 var(--font-numbers);
   --type-value-sm: var(--weight-numbers) 28px/1.1 var(--font-numbers);
   --type-title: var(--weight-title) 14px/1.4 var(--font-headings);
+  /* Название роли на плитке «Главной» — на ступень плотнее заголовка блока: 400 / 500 */
+  --type-title-role: var(--weight-page-title) 14px/1.4 var(--font-headings);
   /* J-168: заголовок страницы в карточке-шапке (VOC ролей) — крупнее заголовка блока */
   /* J-?: по редизайну — Medium 500, 24/31,2 (Figma 5362:768) */
   --type-page-title: var(--weight-page-title) 24px/1.3 var(--font-headings);
@@ -338,6 +339,7 @@
   --tracking-cause: 0em;
   /* J-59: заголовки блоков без разрядки — +0,02em читалась как широкий набор */
   --tracking-title: 0em;
+  --tracking-title-role: 0em;
   --tracking-text: 0.005em;
   --tracking-text-strong: 0.005em;
   --tracking-text-bold: 0.005em;
@@ -444,6 +446,20 @@
   --motion-fast: 160ms;
   --motion-base: 220ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Свечение за курсором: вне коридора плана — тоном плана, в плане и без плана — нейтральное */
+  --pointer-glow-color: #34353F;
+  --pointer-glow-strength: 55%;
+  --pointer-glow-tone-strength: 20%;
+  --pointer-glow-positive-strength: 20%;
+  --pointer-glow-mid: 62%;
+  --pointer-glow-mid-at: 42%;
+  --pointer-glow-edge: 18%;
+  --pointer-glow-edge-at: 74%;
+  --pointer-glow-width: 46%;
+  --pointer-glow-tilt: -28deg;
+  --pointer-glow-follow: 150ms;
+  --pointer-glow-fade: 600ms;
   --action-width: 48px;
   --icon-size: 16px;
   --icon-size-lg: 22px;
@@ -607,6 +623,8 @@
   --plan-glow-rim-soft: 60%;
   --plan-glow-rim-strong: 90%;
   /* Плитка роли ниже плана: красный угол вдвое тише сегментов — плитка крупнее, полная плотность выглядела агрессивно */
+  /* Зелёный угол и свечение плитки роли — оттенком коридора плана на её линии */
+  --role-glow-positive: var(--color-positive);
   --role-glow-below-soft: 17%;
   --role-glow-below-strong: 26%;
   --role-glow-below-rim-soft: 30%;
@@ -931,6 +949,12 @@
   --card-shadow: var(--card-glow), 0 14px 18px rgba(51, 51, 89, 0.06);
   /* Наведение — та же тень на шаг глубже: макет состояние не задаёт */
   --card-shadow-hover: var(--card-glow), 0 18px 24px rgba(51, 51, 89, 0.1);
+  /* Плотнее — второстепенный и зелёный текст плитки опускаются ниже AA (test/pointer-glow.test.js) */
+  --pointer-glow-color: #B7B8C4;
+  --pointer-glow-strength: 30%;
+  --pointer-glow-tone-strength: 12%;
+  --pointer-glow-positive-strength: 34%;
+  --role-glow-positive: #7FF3AF;
   --card-hover-edge: rgba(22, 23, 26, 0.22);
   --card-hover-wash: linear-gradient(rgba(22, 23, 26, 0.025), rgba(22, 23, 26, 0.025));
 
