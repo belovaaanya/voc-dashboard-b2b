@@ -59,7 +59,7 @@ export function watchInputs(context, { latest = () => context.state, local = nul
       if (key === 'state') return state;
       /* Тексты — по последнему чтению: блок запрашивает их по ходу отрисовки */
       if (key === 'verbatim' && texts) values.set('#verbatim', textsOf(target.verbatim));
-      /* Пины приходят, как тексты: страница «Раскатки» перерисовывается, когда файл загружен */
+      /* Пины приходят, как тексты: страница «Сравнение выборок» перерисовывается, когда файл загружен */
       if (key === 'pins') values.set('#pins', textsOf(target.pins));
       if (SLICED.has(key)) readSlice();
       DERIVED[key]?.forEach(record);

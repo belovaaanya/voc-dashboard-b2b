@@ -122,7 +122,7 @@ export function startLoading() {
   return opening;
 }
 
-/* Пины всех оценок — только для страницы «Раскатки»; выгрузка без колонок пинов файла не даёт — null */
+/* Пины всех оценок — только для страницы «Сравнение выборок»; выгрузка без колонок пинов файла не даёт — null */
 export async function loadPins(opened, { fresh = false } = {}) {
   const source = fresh ? { ...opened, manifest: await loadManifestFrom(opened.dir) } : opened;
   return hasRole(source, 'pins') ? fetchJson(fileUrl(source, 'pins'), 'default') : null;

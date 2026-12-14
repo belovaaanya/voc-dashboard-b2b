@@ -176,7 +176,8 @@ function filterControl(dimension, state, label, onChange, reference) {
     id: `filter-${dimension.key}-popover`,
     optionId: `filter-${dimension.key}`,
     title: dimension.title,
-    options: dimension.options,
+    options: dimension.listed ?? dimension.options,
+    unavailable: dimension.unavailable,
     selected,
     optionLabel: (value) => label(dimension.key, value),
     choices: dimension.key === 'trigger'
@@ -200,7 +201,7 @@ function filterControl(dimension, state, label, onChange, reference) {
     });
     item.append(clear);
     if (dimension.key === 'role') {
-      const hint = roleFilterHint(state.channel, selected);
+      const hint = roleFilterHint(state.channel, selected, dimension);
       if (hint) item.append(hint);
     }
   }
@@ -209,10 +210,11 @@ function filterControl(dimension, state, label, onChange, reference) {
 
 /*
   Договорённость 19.11: у выбранной в фильтре роли, которую страница ролей считает по своему правилу (Фин.эксперт,
-  Альфа-Босс АБМ), — «i» с этим правилом. Сам фильтр выбирает оценки с этой ролью в выгрузке — подсказка говорит и это
+  Альфа-Босс АБМ), — «i» с этим правилом. Сам фильтр выбирает оценки с этой ролью в выгрузке — подсказка говорит и это.
+  В «Сравнении выборок» фильтр сам считает по правилу (`hint` измерения)
 */
-function roleFilterHint(channel, selected) {
-  const lines = selected.flatMap((role) => {
+function roleFilterHint(channel, selected, { hint }) {
+  const lines = hint ? selected.map(hint).filter(Boolean) : selected.flatMap((role) => {
     const { rule, special } = roleRule(channel, role);
     return special ? [[`На странице ролей ${role}:`, ...rule.flat()], [`Фильтр — оценки с ролью ${role} в выгрузке`]] : [];
   });

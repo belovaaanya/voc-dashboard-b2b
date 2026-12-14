@@ -81,3 +81,10 @@ test('FP-5 optionId задаёт id чекбоксов отдельно от о�
   const { checkbox } = setup({ optionId: 'filter-segment' });
   assert.equal(checkbox('КИБ').attributes.id, 'filter-segment-2');
 });
+
+test('FP: недоступное значение видно с причиной, но не выбирается', () => {
+  const { panel, checkbox } = setup({ unavailable: new Map([['КИБ', 'данные — в Кубе']]) });
+  assert.equal(checkbox('КИБ').disabled, true);
+  assert.equal(panel.querySelector('.control-popover__option--unavailable').textContent, 'полн. КИБданные — в Кубе');
+  assert.ok(!checkbox('ММБ').disabled, 'positive control');
+});

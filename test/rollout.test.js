@@ -1,4 +1,4 @@
-/** Страница «Раскатки»: разбор списка пинов, группы, надёжность разницы, форма и состояния — docs/blocks-rollout.md. */
+/** Страница «Сравнение выборок»: разбор списка пинов, группы, надёжность разницы, форма и состояния — docs/blocks-rollout.md. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
@@ -297,7 +297,7 @@ test('форма: пришли пины — ввод на месте; отмен
   const { rows, data } = join(group([5], 1), group([4], 100));
   saveRollout({ name: 'Старая', pins: ['1'] });
   const context = (pins) => ({ state: { filters: {}, local: {} }, slice: rows, pins, requestPins() {}, setState() {} });
-  const block = createBlock({ id: 'rollout', title: 'Раскатки' });
+  const block = createBlock({ id: 'rollout', title: 'Сравнение выборок' });
   globalThis.document.body.append(block.element);
   renderRollout(block, context({ status: 'loading', data: null }));
   const click = (action) => block.element.querySelector(`[data-action="${action}"]`).dispatch('click');

@@ -6,7 +6,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 /* «Роли 2» отложена (`OFF` в core/features.js): тест включает её, чтобы код страницы оставался рабочим */
 const { DEV, PAGE_STATUS } = await import('../site/js/core/features.js');
 PAGE_STATUS.roles2 = DEV;
-const { focusedRole, rowsOfRole } = await import('../site/js/core/role-focus.js');
+const { NO_ROLE, focusedRole, rowsOfRole } = await import('../site/js/core/role-focus.js');
 const { resolveState } = await import('../site/js/state/resolve-state.js');
 const { readState, toSearch } = await import('../site/js/state/url-state.js');
 const { setDeveloperAllowed } = await import('../site/js/state/developer-mode.js');
@@ -153,4 +153,39 @@ test('неделя графика целая, если выгрузка её н�
   const partial = (extra) => currentSeries({ ...context, ...extra }, 'week').map((point) => Boolean(point.partial));
   assert.deepEqual(partial({ allRoles }), [false]);
   assert.deepEqual(partial({}), [true], 'positive control: по оценкам одной роли неделя казалась бы неполной');
+});
+
+/* «Сравнение выборок»: фильтр «Роли» по договорённости, а не по колонке выгрузки (docs/blocks-rollout.md) */
+const CHOICE_ROWS = [...ROWS, row('lpr', 'ЛПР'), row('fMmb', 'Фин.эксперт'), row('boss', 'Альфа-Босс'),
+  row('abmF', 'Фин.эксперт', 'СБ', 'АБМ'), row('abmN', null, 'СБ', 'АБМ'), row('abmBoss', 'Альфа-Босс', 'СБ', 'АБМ')];
+const picked = (channel, role, page = 'rollout') => {
+  setDeveloperAllowed(true);
+  const { state, period, eligible, dimensions } = resolve({ page, channel, filters: { role } }, CHOICE_ROWS);
+  return { roles: state.filters.role ?? [], dimension: dimensions.find(({ key }) => key === 'role'),
+    ids: ids(createSelector({ rows: eligible, state, period, dimensions, reference: {} })().rows) };
+};
+
+test('«Сравнение выборок»: в фильтре «Роли» четыре роли и «Без роли», считаются как на «Главной»', () => {
+  const all = ['Альфа-Босс', 'Бухгалтер', 'Предприниматель', 'Фин.эксперт', NO_ROLE];
+  assert.deepEqual(picked('НИБ', []).dimension.options, all);
+  assert.deepEqual(picked('НИБ', ['Фин.эксперт']).ids, ids(rowsOfRole(CHOICE_ROWS, 'НИБ', 'Фин.эксперт')));
+  assert.deepEqual(picked('НИБ', ['Фин.эксперт']).ids, ['f', 'n'], 'СБ и КИБ: своя роль и без роли; ММБ не входит');
+  assert.deepEqual(picked('НИБ', [NO_ROLE]).ids, ['n', 'small']);
+  assert.deepEqual(picked('НИБ', ['Фин.эксперт', NO_ROLE]).ids, ['f', 'n', 'small'], 'оценка обоих пунктов — один раз');
+  assert.deepEqual(picked('АБМ', ['Фин.эксперт']).ids, ['abmN'], 'АБМ: только оценки без роли');
+  assert.deepEqual(picked('НИБ', ['ЛПР']).roles, [], 'ЛПР из ссылки снимается');
+});
+
+test('Альфа-Босс АБМ в списке есть, но недоступен: данные в Кубе', () => {
+  const { dimension, roles } = picked('АБМ', ['Альфа-Босс']);
+  assert.ok(dimension.listed.includes('Альфа-Босс'));
+  assert.equal(dimension.unavailable.get('Альфа-Босс'), 'данные — в Кубе');
+  assert.deepEqual(roles, [], 'выбор из НИБ снимается, а не даёт пустую страницу');
+  assert.deepEqual(picked('НИБ', ['Альфа-Босс']).ids, ['boss'], 'positive control');
+});
+
+test('на других страницах фильтр «Роли» — роли выгрузки, «Без роли» с собой не переносится', () => {
+  assert.deepEqual(picked('НИБ', ['ЛПР'], 'voc').ids, ['lpr']);
+  assert.deepEqual(picked('НИБ', ['Фин.эксперт'], 'voc').ids, ['f', 'fMmb']);
+  assert.deepEqual(picked('НИБ', [NO_ROLE], 'voc').roles, []);
 });
