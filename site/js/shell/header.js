@@ -15,7 +15,7 @@ import { periodPicker } from '../components/period-picker.js';
 import { monthPicker } from '../components/month-picker.js';
 import { dataImportControl, dataNoticeControl } from './data-import.js';
 import { appUpdateControl } from './app-update.js';
-import { headerRow } from './header-compact.js';
+import { focusInBar, headerRow } from './header-compact.js';
 import { segmented } from '../components/segmented.js';
 import { UNGROUPED, triggerChoices, triggerGroups } from '../components/trigger-choices.js';
 import { selectionChip } from '../components/focus-chip.js';
@@ -136,7 +136,7 @@ function sliceLine(head, dimensions, state, label, reference, onFilterChange, ke
           const own = controls.find((control) => control.dataset.dimension === dimension.key);
           /* Снятая роль уходит за «Ещё фильтры» — скрытый контрол фокус не примет */
           const target = own && !insideHidden(own, head) ? own : head.querySelector('[data-action="more-filters"]') ?? controls[0];
-          target?.focus();
+          focusInBar(head, target);
         },
       });
     });
@@ -527,7 +527,7 @@ export function renderHeader(host, context) {
     (roleHost.querySelector(`[data-action="${focusedRole}"]`) ?? roleHost.querySelector('.role-switch__item'))?.focus();
   }
   /* «Показать НИБ» с пояснением исчезает — фокус на выбранный канал */
-  else if (focusedNotice) head.querySelector('.segmented [aria-checked="true"], .segmented [aria-selected="true"], .segmented .is-active')?.focus();
+  else if (focusedNotice) focusInBar(head, head.querySelector('.segmented [aria-checked="true"], .segmented [aria-selected="true"], .segmented .is-active'));
   else if (focusedDimension) {
     [...head.querySelectorAll('.filters__control')].find((control) => control.dataset.dimension === focusedDimension)?.focus();
   }

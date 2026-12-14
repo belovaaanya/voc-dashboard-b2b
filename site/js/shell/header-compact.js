@@ -36,20 +36,28 @@ export function headerRow() {
   return { row, bar, update };
 }
 
+/** Фокус на контрол строки фильтров, а пока она свёрнута — на кнопку «Фильтры»: скрытый контрол фокус не примет. */
+export function focusInBar(head, control) {
+  const folded = head.closest('[data-compact]') && !head.closest('[data-filters-open]');
+  (folded ? head.querySelector(TOGGLE) : control)?.focus();
+}
+
 /** Ведёт состояние шапки `host`; возвращает `setStuck` — прилипла ли она к верху окна. */
 export function compactHeader(host, win = globalThis) {
   const { document } = win;
   let stuck = false;
   let open = false;
   let compact = false;
+  let pressing = false;
 
   const bar = () => host.querySelector('.shell-head__bar');
   const toggle = () => host.querySelector(TOGGLE);
   const focusIn = (node) => Boolean(node?.contains(document.activeElement));
 
-  /* Открытое окно периода или фильтра держит вид шапки: прокрутка не уносит его вместе с контролом */
+  /* Прокрутка не прячет строку, пока в ней открыто окно или не закончено нажатие: иначе пропали бы окно и клик */
+  const held = () => stuck && !compact && (pressing || bar().querySelector(OPEN_POPOVER));
   const sync = () => {
-    if (!bar() || bar().querySelector(OPEN_POPOVER)) return;
+    if (!bar() || held()) return;
     const barHadFocus = focusIn(bar());
     const toggleHadFocus = focusIn(toggle());
     compact = stuck;
@@ -75,6 +83,17 @@ export function compactHeader(host, win = globalThis) {
     open = !open;
     sync();
   });
+  host.addEventListener('pointerdown', () => { pressing = true; }, true);
+  /* click приходит после pointerup в той же задаче */
+  const release = () => {
+    if (!pressing) return;
+    win.setTimeout(() => {
+      pressing = false;
+      sync();
+    }, 0);
+  };
+  document.addEventListener('pointerup', release);
+  document.addEventListener('pointercancel', release);
   document.addEventListener('pointerdown', (event) => {
     if (!host.contains(event.target)) collapse();
   });
