@@ -383,3 +383,9 @@
   width: var(--icon-size);
   height: var(--icon-size);
 }
+
+/* «*» у строки с малой выборкой (D-25), сноска — внизу блока */
+.few-ratings {
+  flex: none;
+  color: var(--color-text-tertiary);
+}

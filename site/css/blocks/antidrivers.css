@@ -239,10 +239,8 @@
 }
 
 /* ПД-212: звёздочка «Мало оценок» вплотную к названию — снимает зазор кнопки */
-.heatmap__few {
-  flex: none;
+.heatmap__row-pick .few-ratings {
   margin-inline-start: calc(-1 * var(--space-2));
-  color: var(--color-text-tertiary);
 }
 
 .heatmap__row-pick:hover {

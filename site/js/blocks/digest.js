@@ -21,6 +21,7 @@ import { MONTHS, bindShortWords, formatBucket, formatCount, formatInterval, form
 import { roundDelta, roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
+import { FEW_RATINGS_NOTE, fewRatingsMark } from '../components/few-ratings.js';
 import { DELTA_SHAPES, GROWTH, countDeltaNode, countGroupNode, countNode, forecastLines, forecastNode, sufficiencyNode, leadNode, metaRowNode, planCaptionNode, pairNode, planToneValue, setPlanGlow, statusGlow, valueNode } from './metric-card.js';
 import { ratingsForecast } from '../core/forecast.js';
 import { valueDelta } from '../components/value-delta.js';
@@ -29,7 +30,7 @@ import { ruleHint } from '../components/rule-hint.js';
 import { monthTitle } from '../components/month-picker.js';
 import { roleAvatar } from '../components/role-avatar.js';
 import { pageLink } from '../shell/page-link.js';
-import { rolePageOf } from '../state/url-state.js';
+import { HOME_PAGE, rolePageOf } from '../state/url-state.js';
 
 const monthIndex = (month) => Number(month.slice(5, 7)) - 1;
 export { monthTitle };
@@ -136,13 +137,15 @@ function weeklyNode(weeks, plan) {
 let dkoMetric = 'share';
 
 /*
-  Пилюля тепловой карты главной: ниже Q75 таблицы — только рамка, выше — заливка тем сильнее, чем ближе к Q95.
+  Пилюля тепловой карты главной: ниже Q75 таблицы — серая плитка, выше — заливка тем сильнее, чем ближе к Q95.
   И урон, и доля негатива — по шкале своих чисел (правка 17.11 вернула раскраску доли, снятую редизайном)
 */
 function heatPill(text, highlight) {
-  /* Нет значения — общий прочерк второстепенного цвета (emptyValue), а не белое тире ячейки */
-  const content = text === null ? emptyValue() : element('span', 'heatmap-cell__value', text);
-  return heatCell({ tone: 'bad', muted: highlight.muted, strength: highlight.muted ? null : highlight.strength, className: 'digest-pill', content });
+  /* Нет жалоб за месяц — та же серая плитка с общим прочерком, как в «Ключевых срезах»: сетка месяцев ровная */
+  if (text === null) return heatCell({ tone: 'empty', className: 'digest-pill', content: emptyValue() });
+  const content = element('span', 'heatmap-cell__value', text);
+  if (highlight.muted) return heatCell({ muted: true, className: 'digest-pill', content });
+  return heatCell({ tone: 'bad', strength: highlight.strength, className: 'digest-pill', content });
 }
 
 function monthTable(months, rows) {
@@ -221,10 +224,21 @@ export function renderDigestSummary(block, context) {
   block.setContent(content);
 }
 
+/* Тот же срез на «Главной»: канал, месяц, сегмент и VOC с поправкой на кэшбек, как в дайджесте; чужие фильтры сняты */
+function segmentLink(code, digest, context) {
+  const { preset, from, to } = digest.period;
+  const link = pageLink(HOME_PAGE, 'digest-segment__link', {
+    onNavigate: context.navigate,
+    slice: { preset, from, to, filters: { segment: [code] }, includeCashback: false, local: {}, focus: null, days: [], detailEvent: null, driver: null },
+  });
+  link.title = `Роли сегмента ${code} за этот месяц на «Главной»`;
+  return link;
+}
+
 export const digestSegment = (index) => (block, context) => {
   const digest = digestOf(context);
   const segment = digest?.segments[index];
-  block.setTitle(segment ? `VOC ${segment.code}` : 'Сегмент');
+  block.setTitle(segment ? `VOC ${segment.code}` : 'Сегмент', null, { link: segment?.count ? segmentLink(segment.code, digest, context) : null });
   if (!segment || !segment.count) return unavailable(block, DIGEST_EMPTY);
   block.setHead();
   const content = element('div', 'digest-segment');
@@ -274,16 +288,18 @@ function spreadNode(spread) {
 */
 function hbars(items, tone) {
   const list = element('ol', 'digest-hbars');
-  for (const { name, size, voc: value, impact, hint } of items) {
+  for (const { name, size, voc: value, impact, hint, few } of items) {
     const row = element('li', `digest-hbars__row digest-hbars__row--${tone}`);
     const track = element('span', 'digest-hbars__track');
     const bar = element('span', 'digest-hbars__bar');
     bar.style.setProperty('--bar', String(Math.round(Math.min(1, size) * 100) / 100));
     track.append(bar);
-    row.append(element('span', 'digest-hbars__name', bindShortWords(name)), track,
+    const title = element('span', 'digest-hbars__name', bindShortWords(name));
+    if (few) title.append(fewRatingsMark());
+    row.append(title, track,
       element('span', 'digest-hbars__value digest-hbars__impact', impact));
     if (hint) row.title = hint;
-    row.setAttribute('aria-label', `${name}: VOC ${value}, вклад ${impact}`);
+    row.setAttribute('aria-label', `${name}: VOC ${value}, вклад ${impact}${few ? `. ${FEW_RATINGS_NOTE}` : ''}`);
     list.append(row);
   }
   return list;
@@ -302,7 +318,7 @@ export function renderDigestDko(block, context) {
   const damage = dkoMetric === 'damage';
   block.setHead({ controls: [segmented({
     label: 'Числа антидрайверов дайджеста',
-    options: [{ value: 'damage', label: 'Урон', title: 'На сколько VOC был бы выше без этих жалоб, в пунктах VOC' }, { value: 'share', label: 'Доля', title: 'Доля негатива' }],
+    options: [{ value: 'damage', label: 'Урон', title: 'На сколько VOC был бы выше без этих жалоб, в пунктах VOC: доля негатива × (5 − VOC)' }, { value: 'share', label: 'Доля негатива', title: 'Доля категории в потерях VOC: сумма (5 − оценка) её жалоб ко всем потерям месяца. Это не доля жалоб по числу: оценка 1 весит больше, чем 4' }],
     selected: dkoMetric,
     onSelect: (value) => {
       dkoMetric = value;
@@ -315,14 +331,17 @@ export function renderDigestDko(block, context) {
   /* Шкала — как у тепловой карты главной: Q75 / Q95 по всем числам карточки показанной метрики */
   const scale = colourScale(shown.flatMap(({ categories }) => categories.flatMap((category) => valuesOf(category).filter((value) => value !== null).map(Math.abs))));
   const text = (value) => (value === null ? null : damage ? formatImpact(roundImpact(value)) : percent(value));
-  /* Одна шапка месяцев на всю карточку: группа — строкой-подзаголовком с числом месяца; заливка — только у выбранного месяца */
+  /* Одна шапка месяцев на всю карточку: группа — строкой-подзаголовком с числом месяца */
   const last = digest.months.table.length - 1;
-  const quiet = (value) => element('span', 'digest-table__past', text(value));
   const rows = shown.flatMap((group) => [
     { name: group.name, className: 'digest-table__group', cells: digest.months.table.map((_month, index) => (index === last ? text(damage ? group.damage : group.share) : '')) },
     ...group.categories.map((category) => ({
       name: category.name,
-      cells: valuesOf(category).map((value, index) => (value === null ? emptyValue() : index === last ? heatPill(text(value), scale(Math.abs(value))) : quiet(value))),
+      cells: valuesOf(category).map((value, index) => {
+        const pill = heatPill(text(value), value === null ? null : scale(Math.abs(value)));
+        if (value !== null) pill.title = `${category.name}, ${monthLabel(digest.months.table[index])}: ${formatCount(category.counts[index])} ${plural(category.counts[index], ['жалоба', 'жалобы', 'жалоб'])}`;
+        return pill;
+      }),
     })),
   ]);
   const content = element('div', 'digest-dko');
@@ -424,11 +443,13 @@ export function renderDigestTriggers(block, context) {
     section.append(hbarsHead({ title, tone, arrow }));
     const list = hbars(items.map((item) => ({
       name: item.name, size: Math.abs(item.impact) / peak, voc: vocText(item.voc), impact: formatImpact(roundImpact(item.impact)),
+      few: item.ratings < MINIMUM_RATINGS,
       hint: `${item.name}: VOC ${vocText(item.voc)}, ${formatRatings(item.ratings)}`,
     })), tone);
     section.append(list);
     content.append(section);
   }
+  if ([...triggers.drivers, ...triggers.antidrivers].some(({ ratings }) => ratings < MINIMUM_RATINGS)) content.append(element('p', 'digest-caption', `* ${FEW_RATINGS_NOTE}`));
   block.setContent(content);
 }
 

@@ -329,7 +329,7 @@ function sliceContext(env, { state, period, eligible, allRoles, dimensions }, { 
     select,
     setState,
     /* Переход на страницу из блока (плитка роли → страница роли) — как из меню */
-    navigate: (page) => openPage(env.latest(), setState, page),
+    navigate: (page, slice) => openPage({ ...env.latest(), ...slice }, setState, page),
     verbatim,
     requestVerbatim,
     /* Пины всех оценок (персональные данные) — только страница «Сравнение выборок»; `data: null` — в выгрузке их нет */

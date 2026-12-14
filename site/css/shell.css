@@ -523,21 +523,9 @@ b {
   transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 
-/*
-  Страница без подложек: карточки — разделы одной панели, между соседними — воздух и волосяная линия.
-  Режим включает разметка страницы; сами блоки поверхность не меняют (C-02)
-*/
-.page-view--plain .card {
-  --card-border-width: 0px;
-  --card-padding: 0px;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.page-view--plain .card + .card {
-  padding-block-start: var(--space-4);
-  border-block-start: var(--hairline) solid var(--color-card-divider);
+/* Плотная страница (VOC-дайджест на одном экране): поле карточек на шаг меньше; сами блоки каркас не меняют (C-02) */
+.page-view--compact .card {
+  --card-padding: var(--space-4);
 }
 
 .card__head {

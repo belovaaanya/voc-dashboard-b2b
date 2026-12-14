@@ -35,23 +35,23 @@ const note = (block) => block.element.querySelector('.heatmap-pagination__note')
 
 test('ПД-212 row with fewer ratings than the threshold over the period SHOULD carry an asterisk and a footnote', () => {
   const block = render([...ratingsOf('Частый', MINIMUM_RATINGS), ...ratingsOf('Редкий', MINIMUM_RATINGS - 1)]);
-  assert.equal(pickOf(block, 'Частый').querySelector('.heatmap__few'), null, 'ровно порог — без пометки');
+  assert.equal(pickOf(block, 'Частый').querySelector('.few-ratings'), null, 'ровно порог — без пометки');
   const rare = pickOf(block, 'Редкий');
-  assert.equal(rare.querySelector('.heatmap__few').textContent, '*');
-  assert.equal(rare.querySelector('.heatmap__few').getAttribute('aria-hidden'), 'true');
+  assert.equal(rare.querySelector('.few-ratings').textContent, '*');
+  assert.equal(rare.querySelector('.few-ratings').getAttribute('aria-hidden'), 'true');
   assert.match(rare.getAttribute('aria-label'), /^Редкий\. Мало оценок: меньше 400 оценок за период\. /);
   assert.equal(note(block).textContent, '* Мало оценок: меньше 400 оценок за период');
 });
 
 test('ПД-212 map without thin rows SHOULD have no footnote', () => {
   const block = render(ratingsOf('Частый', MINIMUM_RATINGS));
-  assert.equal(block.element.querySelector('.heatmap__few'), null);
+  assert.equal(block.element.querySelector('.few-ratings'), null);
   assert.equal(note(block), null);
 });
 
 test('ПД-212 selected day SHOULD drop the period mark: one day is below the threshold almost everywhere', () => {
   const block = render([...ratingsOf('Частый', MINIMUM_RATINGS), ...ratingsOf('Редкий', MINIMUM_RATINGS - 1)], '2026-05-01');
-  assert.equal(block.element.querySelector('.heatmap__few'), null);
+  assert.equal(block.element.querySelector('.few-ratings'), null);
   assert.equal(note(block), null);
 });
 

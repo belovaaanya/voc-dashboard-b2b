@@ -4,7 +4,7 @@
 */
 
 import { element } from '../ui/dom.js';
-import { HOME_PAGE } from '../state/url-state.js';
+import { HOME_PAGE, readState, toSearch } from '../state/url-state.js';
 
 export function pageHref(search, page) {
   const params = new URLSearchParams(search);
@@ -14,16 +14,17 @@ export function pageHref(search, page) {
   return query ? `?${query}` : '?';
 }
 
-/** Без `onNavigate` (меню до загрузки данных) и с модификатором клика ссылка переходит сама. */
-export function pageLink(page, className, { onNavigate = null, current = null } = {}) {
+/** `slice` — поля состояния, которые ссылка меняет вместе со страницей. Без `onNavigate` (меню до загрузки данных) и с модификатором клика ссылка переходит сама. */
+export function pageLink(page, className, { onNavigate = null, current = null, slice = null } = {}) {
   const link = element('a', className);
-  link.href = pageHref(globalThis.location?.search ?? '', page);
+  const search = globalThis.location?.search ?? '';
+  link.href = slice ? toSearch({ ...readState(search), ...slice, page }) : pageHref(search, page);
   link.dataset.page = page;
   if (page === current) link.setAttribute('aria-current', 'page');
   link.addEventListener('click', (event) => {
     if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1) return;
     event.preventDefault();
-    if (page !== current) onNavigate(page);
+    if (page !== current) onNavigate(page, slice);
   });
   return link;
 }

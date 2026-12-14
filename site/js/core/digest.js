@@ -258,9 +258,10 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
         .map(([category, { name: title }]) => {
           const values = tableMonths.map((key) => {
             const found = sharesBy.get(key).categories.get(category);
-            return found ? { share: found.share, damage: -damageOf(found.share, sharesBy.get(key)) } : null;
+            return found ? { share: found.share, count: found.count, damage: -damageOf(found.share, sharesBy.get(key)) } : null;
           });
-          return { name: title, shares: values.map((value) => value?.share ?? null), damages: values.map((value) => value?.damage ?? null) };
+          return { name: title, shares: values.map((value) => value?.share ?? null), damages: values.map((value) => value?.damage ?? null),
+            counts: values.map((value) => value?.count ?? 0) };
         }),
     }));
 }

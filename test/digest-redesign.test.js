@@ -33,9 +33,9 @@ test('коридор линий — общие токены: стопы 0 · 30 
 });
 
 test('ДКО: урон и доля — по шкале тепловой карты, полосы триггеров тоном, мелкие числа — ink', () => {
-  assert.match(DIGEST_JS, /heatPill\(text\(value\), scale\(Math\.abs\(value\)\)\)/, 'доля и урон — по шкале подсветки (правка 17.11)');
+  assert.match(DIGEST_JS, /heatPill\(text\(value\), value === null \? null : scale\(Math\.abs\(value\)\)\)/, 'доля и урон — по шкале подсветки (правка 17.11)');
   assert.doesNotMatch(DIGEST_JS, /damage \? scale\(/, 'доля не выключена из шкалы');
-  assert.match(DIGEST_CSS, /\.digest-pill\.heatmap-cell--muted \{\s*border-color: transparent;\s*background: none;/, 'ниже Q75 — просто число, без рамки (как на слайде)');
+  assert.doesNotMatch(DIGEST_CSS, /heatmap-cell--(muted|empty)/, 'слабые и пустые — общая серая плитка, своего вида у дайджеста нет');
   assert.match(DIGEST_CSS, /\.digest-hbars__row--up \{\s*--bar-base: var\(--contribution-up-base\);\s*--bar-tip: var\(--contribution-up-tip\);/, 'вклад вверх — зелёной полосой (правка 17.11)');
   assert.match(DIGEST_CSS, /\.digest-hbars__row--down \{\s*--bar-base: var\(--contribution-down-base\);\s*--bar-tip: var\(--contribution-down-tip\);/, 'вклад вниз — красной');
   assert.doesNotMatch(DIGEST_CSS, /color: var\(--color-(positive|negative)\);/, 'текст дайджеста — ink тона, не заливочный цвет');
@@ -67,17 +67,59 @@ test('шапка дайджеста: месяц не повторяется в �
   assert.match(DIGEST_CSS, /\.digest-summary > \.digest-summary__voc \{\s*padding-block-start:/, 'VOC оставляет ей место');
 });
 
-test('итог дайджеста на сетке колонок страницы: линия полугода — по краям карточки ДКО (правка 17.11)', () => {
+test('итог дайджеста на сетке колонок страницы: линия полугода — над карточкой ДКО (правка 17.11)', () => {
   const columns = (rule) => DIGEST_CSS.match(new RegExp(`${rule} \\{[^}]*grid-template-columns: ([^;]+);`))[1];
   assert.equal(columns('\\.digest'), columns('\\.digest-summary'), 'те же доли колонок, что у сегментов, ДКО и триггеров');
-  assert.match(DIGEST_CSS, /\.digest \{[^}]*gap: var\(--space-4\) var\(--digest-gap\);/);
-  assert.match(DIGEST_CSS, /\.digest-summary \{[^}]*gap: var\(--digest-gap\);/, 'зазор колонок — как у страницы');
-  assert.doesNotMatch(DIGEST_CSS, /\.digest-summary > \.digest-trend \{\s*padding-inline/, 'у линии нет своих полей: края — края колонки');
+  assert.match(DIGEST_CSS, /\.digest \{[^}]*gap: var\(--gap-section\);/);
+  assert.match(DIGEST_CSS, /\.digest-summary \{[^}]*gap: var\(--gap-section\);/, 'зазор колонок — как у страницы');
+  assert.match(DIGEST_CSS, /\.digest-summary__count,\n\.digest-summary > \.digest-trend \{\s*padding-inline: var\(--card-padding\);/, 'линия и оценки — на линии содержимого карточек под ними');
 });
 
-test('дайджест — разделы одной панели без подложек, страница — по высоте окна (правка 14.12)', () => {
-  assert.match(read('site/index.html'), /class="page-view page-view--plain digest"/);
-  assert.match(read('site/css/shell.css'), /\.page-view--plain \.card \{[^}]*background: none;[^}]*box-shadow: none;/);
+test('дайджест на одном экране: плотные карточки каркаса, страница — по высоте окна (правка 14.12)', () => {
+  assert.match(read('site/index.html'), /class="page-view page-view--compact digest"/);
+  assert.match(read('site/css/shell.css'), /\.page-view--compact \.card \{\s*--card-padding: var\(--space-4\);\s*\}/);
   assert.match(DIGEST_CSS, /min-height: calc\(100dvh - /, 'окно ниже содержимого прокручивается, ничего не обрезается');
   assert.match(DIGEST_CSS, /\.digest-spread__star \{\s*flex: none;/, 'звёзды всех оценок — одного размера');
+});
+
+test('категории дайджеста: у каждого месяца плитка — сильные красной, слабые и пустые серой, прочерк читается', async () => {
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { renderDigestDko } = await import('../site/js/blocks/digest.js');
+  const fact = (date, mark, name) => ({ channel: 'АБМ', segment: 'MMB', mark, appeal_date: date, dko_category: name, category_group: 'Группа', has_feedback: true });
+  const channelRows = [
+    ...Array.from({ length: 12 }, () => fact('2026-05-05', 1, 'Сильная')), ...Array.from({ length: 4 }, () => fact('2026-04-05', 1, 'Сильная')),
+    fact('2026-04-06', 4, 'Слабая'), fact('2026-05-06', 4, 'Слабая'),
+  ];
+  const block = createBlock({ title: 'ДКО' });
+  renderDigestDko(block, { channelRows, state: { channel: 'АБМ' }, period: { to: '2026-05-31' }, reference: null });
+  const rows = [...[...block.element.querySelector('.digest-table').children].at(-1).children];
+  const pills = (name) => [...rows.find((row) => row.textContent.startsWith(name)).querySelectorAll('.digest-pill')];
+  const weak = pills('Слабая');
+  assert.equal(weak.length, 3, 'плитка — и у пустого марта');
+  assert.ok(weak[0].classList.contains('heatmap-cell--empty'));
+  assert.equal(weak[0].querySelector('.value-empty').getAttribute('aria-label'), 'нет данных', 'прочерк назван словами');
+  assert.ok(weak.slice(1).every((node) => node.classList.contains('heatmap-cell--muted') && !node.classList.contains('heatmap-cell--bad')), 'слабые — серые, без красной рамки');
+  assert.ok(pills('Сильная').some((node) => node.classList.contains('heatmap-cell--bad')), 'positive control: сильная — красная');
+});
+
+test('сегмент дайджеста ведёт на «Главную» с тем же каналом, месяцем и сегментом, чужие фильтры и месяц снимает', async () => {
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { digestSegment } = await import('../site/js/blocks/digest.js');
+  const saved = globalThis.location;
+  globalThis.location = { search: `?${new URLSearchParams({ page: 'digest', channel: 'НИБ', month: '2026-04', os: 'iOS', from: '2026-05-01', to: '2026-05-31' })}` };
+  const fact = (date) => ({ channel: 'НИБ', segment: 'ММБ', mark: 5, appeal_date: date });
+  const calls = [];
+  const block = createBlock({ title: 'Сегмент' });
+  try {
+    digestSegment(0)(block, { channelRows: [fact('2026-04-05'), fact('2026-05-31')], state: { channel: 'НИБ', month: '2026-04' }, period: { to: '2026-05-31' }, reference: null, navigate: (...args) => calls.push(args) });
+  } finally {
+    globalThis.location = saved;
+  }
+  const link = block.element.querySelector('.digest-segment__link');
+  const params = new URLSearchParams(link.href.split('?')[1]);
+  assert.deepEqual([params.get('page'), params.get('channel'), params.get('segment'), params.get('from'), params.get('to'), params.get('cashback'), params.get('os')],
+    [null, 'НИБ', 'ММБ', '2026-04-01', '2026-04-30', '0', null]);
+  link.dispatch('click', { button: 0 });
+  assert.equal(calls[0][0], 'roles');
+  assert.deepEqual(calls[0][1].filters, { segment: ['ММБ'] });
 });

@@ -8,14 +8,13 @@
   --digest-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.05fr);
   /* Строки таблиц — по высоте окна: на ноутбуке плотно, на большом экране свободнее */
   --digest-row: clamp(var(--space-5), 2.3dvh, var(--space-8));
-  --digest-gap: calc(var(--space-10) + var(--space-2));
   display: grid;
   grid-template-columns: var(--digest-columns);
   grid-template-rows: auto minmax(min-content, 1fr);
   grid-template-areas:
     'top top top'
     'segments dko side';
-  gap: var(--space-4) var(--digest-gap);
+  gap: var(--gap-section);
   align-items: stretch;
 }
 
@@ -26,22 +25,9 @@
 .digest__segments,
 .digest__dko,
 .digest__pair {
-  position: relative;
   display: grid;
-  gap: var(--space-4);
+  gap: var(--gap-section);
   min-width: 0;
-  padding-block-start: var(--space-4);
-  border-block-start: var(--hairline) solid var(--color-card-divider);
-}
-
-/* Вертикальная линия — посередине зазора колонок */
-:is(.digest__dko, .digest__pair)::before {
-  content: '';
-  position: absolute;
-  inset-block: var(--space-4) 0;
-  inset-inline-start: calc(var(--digest-gap) / -2);
-  width: var(--hairline);
-  background: var(--color-card-divider);
 }
 
 /* Три сегмента делят высоту колонки поровну */
@@ -100,18 +86,23 @@
     grid-template-rows: none;
     grid-template-areas: 'top' 'segments' 'dko' 'side';
   }
-
-  :is(.digest__dko, .digest__pair)::before {
-    content: none;
-  }
 }
 
 /* Итог — на сетке колонок страницы: VOC над сегментами, линия полугода над категориями негатива, оценки над триггерами */
 .digest-summary {
   display: grid;
   grid-template-columns: var(--digest-columns);
-  gap: var(--digest-gap);
+  gap: var(--gap-section);
   align-items: end;
+  /* Итог — без подложки: его края — края карточек под ним и названия страницы, поле карточки не нужно */
+  margin: calc(-1 * (var(--card-padding) + var(--card-border-width)));
+  margin-block-end: calc(-1 * var(--space-1));
+}
+
+/* Оценки — на линии содержимого карточки триггеров под ними */
+.digest-summary__count,
+.digest-summary > .digest-trend {
+  padding-inline: var(--card-padding);
 }
 
 /* Высота линии полугода: три линии с подписями различимы, а карточкам под итогом хватает экрана */
@@ -426,10 +417,6 @@
   padding-block-start: 0;
 }
 
-.digest-table__past {
-  color: var(--color-text-tertiary);
-}
-
 .digest-dko .digest-table td {
   text-align: center;
 }
@@ -472,12 +459,6 @@
   min-height: var(--digest-row);
   padding-inline: var(--space-3);
   white-space: nowrap;
-}
-
-/* Ниже Q75 — без рамки и подложки, просто число, как на ежемесячном слайде (правка 17.11): заливка только у сильных */
-.digest-pill.heatmap-cell--muted {
-  border-color: transparent;
-  background: none;
 }
 
 .digest-table {
@@ -936,15 +917,15 @@
   --sparkline-label-room: var(--space-8);
 }
 
-/* Портрет и название плитки роли ведут на страницу роли: ссылка видна до наведения тихим подчёркиванием, наведение — ярче */
-.role-card__link {
+/* Портрет и название плитки роли ведут на страницу роли, сегмент дайджеста — на «Главную»: ссылка видна до наведения тихим подчёркиванием, наведение — ярче */
+:is(.role-card__link, .digest-segment__link) {
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--color-card-border);
   text-underline-offset: 0.2em;
 }
 
-.role-card__link:hover {
+:is(.role-card__link, .digest-segment__link):hover {
   text-decoration-color: currentColor;
 }
 
