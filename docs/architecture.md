@@ -202,8 +202,6 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `blocks/verbatim-cards.js` | `problemQuery` | запрос поиска по проблемам (`J-130`) |
 | `blocks/call-stats.js` | `selectedMonth` | месяц воронки статистики обзвона |
 | `blocks/call-stats.js` | `detailsOpen` | раскрыта ли таблица «Подробнее по месяцам» |
-| `blocks/verbatim-table.js` | `tableQuery` | запрос поиска таблицы детализации |
-| `blocks/verbatim-table.js` | `tableFilters` | фильтры колонок таблицы детализации |
 | `blocks/trigger-drift.js` | `selectedCut` | разрез «Сдвига за квартал»: триггеры, продукты, роли или версии |
 | `blocks/role-tiles.js` | `refocusRole` | роль, плитке которой вернуть фокус после перерисовки |
 | `blocks/voc-segment.js` | `refocusCode` | сегмент, карточке которого вернуть фокус после перерисовки |
