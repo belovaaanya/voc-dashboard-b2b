@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { channelLabelSide, labelledPoints, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
+import { channelLabelSide, trendLabelSides, labelledPoints, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
@@ -122,6 +122,15 @@ test('mobile channel summary SHOULD draw iOS and Android with the channel: every
   const web = summary('НИБ');
   assert.equal(web.querySelector('.digest-trend__chart').children.length, 1, 'positive control: у другого канала — одна линия');
   assert.equal(web.querySelector('.digest-trend__legend'), null);
+});
+
+test('platform label SHOULD step back when it would cover the channel or the other platform', () => {
+  const domain = { min: 4, max: 5 };
+  const sides = (channel, ...platforms) => trendLabelSides({ channel, platforms, domain });
+  assert.deepEqual(sides(4.5, 4.8, 4.2), { channel: 'above', platforms: ['above', 'below'] }, 'positive control: просторно — подписаны все');
+  assert.deepEqual(sides(4.5, 4.52, 4.48).platforms.filter(Boolean).length, 1, 'линии почти сошлись — остаётся число канала и одно с другой стороны');
+  assert.deepEqual(sides(4.5, 4.5, null).platforms, [null, null], 'единственная ОС совпала с каналом — второго такого же числа нет');
+  assert.deepEqual(sides(4.2, 4.8, 4.79).platforms, ['above', null], 'обе ОС выше канала (есть оценки без ОС) — друг на друга не наезжают');
 });
 
 test('channel label SHOULD move below the point only when the line above is close and there is more room below', () => {

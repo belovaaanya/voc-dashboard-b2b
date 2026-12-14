@@ -313,6 +313,28 @@ export function channelLabelSide({ channel, platforms, domain }) {
   return room(1) < LABEL_ROOM && room(-1) > room(1) ? 'below' : 'above';
 }
 
+/* Подпись стоит в стороне от точки и занимает по высоте такую долю шкалы (самая низкая сцена дайджеста, с запасом) */
+const LABEL_OFFSET = 0.14;
+const LABEL_HEIGHT = 0.14;
+
+/**
+ * Подписи одного месяца на сцене канала, iOS и Android: у канала — всегда, у ОС — наружу от него и только там, где
+ * число не наезжает на уже стоящее; `null` — без подписи, значение остаётся в подсказке.
+ */
+export function trendLabelSides({ channel, platforms, domain }) {
+  const centre = (value, side) => (value - domain.min) / (domain.max - domain.min) + (side === 'above' ? LABEL_OFFSET : -LABEL_OFFSET);
+  const channelSide = channelLabelSide({ channel, platforms, domain });
+  const taken = channel === null ? [] : [centre(channel, channelSide)];
+  return { channel: channelSide, platforms: platforms.map((value) => {
+    if (value === null) return null;
+    const side = channel !== null && value < channel ? 'below' : 'above';
+    const place = centre(value, side);
+    if (taken.some((other) => Math.abs(other - place) < LABEL_HEIGHT)) return null;
+    taken.push(place);
+    return side;
+  }) };
+}
+
 /** Подписанные точки линии недель: наименьшая, наибольшая и последняя — остальные читаются в подсказке. */
 export function labelledPoints(values) {
   const known = values.filter((value) => value !== null);

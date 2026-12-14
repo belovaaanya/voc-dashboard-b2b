@@ -13,7 +13,7 @@ import { sparkline } from '../components/sparkline.js';
 import { chartDomain } from '../core/chart-geometry.js';
 import { clampToDomain, domainWithBand, sharedTrendDomain } from '../core/segment-trend.js';
 import { colourScale } from '../core/antidrivers.js';
-import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, labelledPoints, monthsOf, channelLabelSide } from '../core/digest.js';
+import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, labelledPoints, monthsOf, trendLabelSides } from '../core/digest.js';
 import { latestDate } from '../core/dates.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -93,16 +93,16 @@ function trendNode(digest, platforms) {
   const bands = points.map(({ plan }) => (plan ? { min: plan.min, max: plan.max } : null));
   const values = [...all.flat().map(({ voc }) => voc), ...bands.flatMap((band) => (band ? [band.min, band.max] : []))];
   const domain = chartDomain(values.map((voc) => ({ voc })));
-  const labelSide = (index) => channelLabelSide({ channel: points[index].voc, platforms: platformPoints.map((list) => list[index].voc), domain });
+  const sides = points.map(({ voc }, index) => trendLabelSides({ channel: voc, platforms: platformPoints.map((list) => list[index].voc), domain }));
   const pointTitle = (index) => [`${monthTitle(months[index])}: VOC ${vocText(points[index].voc)}`,
     ...platforms.map(({ name }, own) => `${name} ${vocText(platformPoints[own][index].voc)}, ${formatRatings(platformPoints[own][index].count)}`)].join(' · ');
   const line = (list, options) => sparkline(list.map(({ voc }) => voc), { wide: true, fill: true, glow: true, domain, axis: months.map(monthLabel), ...options });
   const wrap = element('div', `digest-trend digest-trend--fill${platforms.length ? ' digest-trend--platforms' : ''}`);
   const chart = element('div', 'digest-trend__chart');
-  /* Канал — верхним слоем. Подписи ОС — наружу от него: VOC канала всегда между iOS и Android */
-  const belowChannel = (list, index) => list[index].voc !== null && points[index].voc !== null && list[index].voc < points[index].voc;
-  chart.append(...platformPoints.map((list, own) => line(list, { tone: PLATFORM_TONES[own], zones: false, label: vocText, labelBelow: (index) => belowChannel(list, index) })),
-    line(points, { tone: platforms.length ? 'strong' : 'neutral', bands, pointTitle, label: vocText, labelBelow: (index) => labelSide(index) === 'below' }));
+  /* Канал — верхним слоем */
+  chart.append(...platformPoints.map((list, own) => line(list, { tone: PLATFORM_TONES[own], zones: false, 
+    label: (value, index) => (sides[index].platforms[own] ? vocText(value) : null), labelBelow: (index) => sides[index].platforms[own] === 'below' })),
+    line(points, { tone: platforms.length ? 'strong' : 'neutral', bands, pointTitle, label: vocText, labelBelow: (index) => sides[index].channel === 'below' }));
   if (platforms.length) wrap.append(platformLegend(digest, platforms, bands));
   wrap.append(chart, pointsSummary(points, pointTitle));
   return wrap;
@@ -111,6 +111,7 @@ function trendNode(digest, platforms) {
 function platformLegend(digest, platforms, bands) {
   const text = ({ name, months }) => {
     const last = months.at(-1);
+    if (last.voc === null) return `${name} · нет данных`;
     return `${name}${last.count && last.count < MINIMUM_RATINGS ? ', мало оценок' : ''}`;
   };
   /* Цвет по зонам у линии — только когда план полугода один (sparkline); при разных планах она своего тона */
