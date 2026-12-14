@@ -829,8 +829,8 @@
 
 .role-card__factor-value {
   flex: none;
-  font: var(--type-role-factor);
-  letter-spacing: var(--tracking-role-factor);
+  font: var(--type-role-factor-value);
+  letter-spacing: var(--tracking-role-factor-value);
 }
 
 .role-card__factor-value--positive {

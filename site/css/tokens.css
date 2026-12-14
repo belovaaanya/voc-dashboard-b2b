@@ -312,8 +312,9 @@
   --type-caption-inverse: var(--weight-accent-inverse) 12px/1.4 var(--font-sans);
   /* Число горячей пилюли «Топ проблем»: в тёмной теме — акцент роли, в светлой — strong (макет 5366:8325) */
   --type-pill-hot: var(--weight-accent) 12px/1.4 var(--font-sans);
-  /* Продукт и его влияние на плитке роли: акцент в обеих темах — тонкий текст в тёмной терялся */
-  --type-role-factor: var(--weight-accent) 12px/1.3 var(--font-sans);
+  /* Плитка роли: название продукта — обычный текст темы, число влияния — Regular в обеих темах */
+  --type-role-factor: var(--weight-text) 12px/1.3 var(--font-sans);
+  --type-role-factor-value: var(--weight-accent) 12px/1.3 var(--font-sans);
 
   /*
     Трекинг — у каждой роли свой, в em, по кеглю (docs/visual-style.md, «Трекинг»): чем крупнее, тем плотнее,
@@ -351,6 +352,7 @@
   --tracking-quote: 0.02em;
   --tracking-pill-hot: 0.02em;
   --tracking-role-factor: 0.02em;
+  --tracking-role-factor-value: 0.02em;
   --tracking-axis: 0.03em;
   /* Подпись только из цифр и дат в тесном месте (концы линии сегмента) — без разрядки: у цифр свой шаг */
   --tracking-numeric: 0em;
@@ -811,6 +813,7 @@
   /* Горячая пилюля шага «Топ проблем» — только в светлой теме, по её макету */
   --pill-hot-on: 1;
   --type-pill-hot: var(--weight-strong) 12px/1.4 var(--font-sans);
+  --type-role-factor-value: var(--weight-text) 12px/1.3 var(--font-sans);
 
   /*
     Подложка рабочей области — по редизайну (Figma 5366:8382, «Содержимое»): #EEEEF1 под бликом слева сверху.
