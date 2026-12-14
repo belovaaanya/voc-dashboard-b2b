@@ -1061,6 +1061,120 @@ b {
   flex-shrink: 0;
 }
 
+/* Отступ прокрутки к фокусу (scroll-padding-top) — для содержимого под шапкой: Tab по её контролам страницу не двигает */
+#header :is(button, input, [tabindex]) {
+  scroll-margin-top: calc(-1 * var(--header-height, 0px));
+}
+
+/* Компактный вид лежит поверх места фильтров, а раскрытая строка сдвинута без потока: высота шапки не меняется */
+.shell-head__row {
+  position: relative;
+}
+
+.shell-head__compact {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  visibility: hidden;
+}
+
+#header[data-compact] .shell-head__compact {
+  visibility: visible;
+  animation: header-swap var(--motion-fast) var(--ease-standard);
+}
+
+#header[data-compact]:not([data-filters-open]) .shell-head__bar {
+  visibility: hidden;
+}
+
+#header[data-filters-open] .shell-head__bar {
+  position: relative;
+  top: calc(var(--header-control-height) + var(--header-pad));
+  animation: popover-in var(--motion-fast) var(--ease-standard);
+}
+
+/* Полоса шапки закрывает содержимое и под раскрытой строкой */
+#header[data-filters-open]::before {
+  inset-block-end: calc(-1 * (var(--header-control-height) + var(--header-pad)));
+}
+
+@keyframes header-swap {
+  from {
+    opacity: 0;
+  }
+}
+
+.shell-head__compact-page {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.shell-head__compact-avatar {
+  --role-avatar-size: var(--space-8);
+}
+
+.shell-head__compact-name {
+  color: var(--color-text-strong);
+  font: var(--type-cause);
+  letter-spacing: var(--tracking-cause);
+}
+
+.shell-head__compact-channel {
+  color: var(--color-text-secondary);
+  font: var(--type-text);
+  letter-spacing: var(--tracking-text);
+}
+
+/* Та же дорожка, что у канала и фильтров: кнопка стоит на их месте */
+.shell-head__compact-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--header-control-height);
+  padding-inline: var(--space-4);
+  border: var(--divider-width) solid var(--filter-edge);
+  border-radius: var(--radius-pill);
+  background: var(--filter-surface);
+  box-shadow: inset 0 1px 0 var(--filter-highlight);
+  color: var(--color-text-strong);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+  cursor: pointer;
+}
+
+.shell-head__compact-toggle:hover,
+.shell-head__compact-toggle[aria-expanded='true'] {
+  border-color: var(--color-border-strong);
+  background: var(--control-raised-hover);
+}
+
+/* Число выбранных фильтров — тем же приподнятым чипом, что выбранный фильтр в строке */
+.shell-head__compact-count {
+  min-width: var(--space-5);
+  padding-inline: var(--space-1);
+  border: var(--hairline) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
+  text-align: center;
+}
+
+.shell-head__compact-icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.shell-head__compact-toggle[aria-expanded='true'] .shell-head__compact-icon {
+  transform: rotate(180deg);
+}
+
 /* J-78: переключатель темы — два варианта на общей подложке у правого края строки шапки, выбранный приподнят */
 .theme-toggle {
   display: inline-flex;
@@ -2105,7 +2219,8 @@ b {
     background: var(--workspace-solid);
   }
 
-  .shell-head__bar > .filters {
+  .shell-head__bar > .filters,
+  .shell-head__compact-toggle {
     background: var(--filter-surface-solid);
   }
 }
