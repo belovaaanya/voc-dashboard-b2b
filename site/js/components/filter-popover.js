@@ -4,6 +4,18 @@ import { toggleSelectedValue } from '../state/controls.js';
 import { element } from '../ui/dom.js';
 import { bindPopover, popoverPanel } from '../ui/popover.js';
 
+/* Не `disabled`: пункт остаётся в порядке Tab, чтобы с клавиатуры было слышно причину */
+function markUnavailable(option, input, name, text) {
+  const reason = element('span', 'control-popover__reason', text);
+  reason.id = `${input.id}-reason`;
+  input.setAttribute('aria-disabled', 'true');
+  input.setAttribute('aria-label', name);
+  input.setAttribute('aria-describedby', reason.id);
+  input.addEventListener('click', (event) => event.preventDefault());
+  option.classList.add('control-popover__option--unavailable');
+  option.append(reason);
+}
+
 function checkboxList({ optionId, title, options, unavailable, selected, optionLabel, onToggle }) {
   const list = element('fieldset', 'control-popover__choices');
   list.append(element('legend', 'visually-hidden', title));
@@ -14,13 +26,9 @@ function checkboxList({ optionId, title, options, unavailable, selected, optionL
     input.value = value;
     input.checked = selected.includes(value);
     input.id = `${optionId}-${index}`;
-    input.addEventListener('change', () => onToggle(value));
     option.append(input, element('span', null, optionLabel(value)));
-    if (unavailable.has(value)) {
-      input.disabled = true;
-      option.classList.add('control-popover__option--unavailable');
-      option.append(element('span', 'control-popover__reason', unavailable.get(value)));
-    }
+    if (unavailable.has(value)) markUnavailable(option, input, optionLabel(value), unavailable.get(value));
+    else input.addEventListener('change', () => onToggle(value));
     list.append(option);
   }
   return list;

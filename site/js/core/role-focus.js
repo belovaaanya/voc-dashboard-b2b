@@ -29,6 +29,7 @@ function ruleDimension(dimension, channel) {
   const unavailable = new Map(rules.filter(([, { external }]) => external).map(([role]) => [role, 'данные — в Кубе']));
   return {
     ...dimension,
+    cacheKey: 'role-rule',
     options: CHOICES.filter((value) => !unavailable.has(value)),
     listed: CHOICES,
     unavailable,

@@ -189,3 +189,15 @@ test('на других страницах фильтр «Роли» — рол�
   assert.deepEqual(picked('НИБ', ['Фин.эксперт'], 'voc').ids, ['f', 'fMmb']);
   assert.deepEqual(picked('НИБ', [NO_ROLE], 'voc').roles, []);
 });
+
+const SHARED_REFERENCE = {};
+test('срез по правилу роли кэшируется и не смешивается со срезом по роли выгрузки', () => {
+  const sliceOn = (page) => {
+    const { state, period, eligible, dimensions } = resolve({ page, channel: 'НИБ', filters: { role: ['Фин.эксперт'] } }, CHOICE_ROWS);
+    return createSelector({ rows: eligible, state, period, dimensions, reference: SHARED_REFERENCE })().rows;
+  };
+  const ruled = sliceOn('rollout');
+  assert.deepEqual(ids(sliceOn('voc')), ['f', 'fMmb']);
+  assert.equal(sliceOn('rollout'), ruled, 'тот же срез — тот же массив');
+  assert.deepEqual(ids(ruled), ['f', 'n']);
+});

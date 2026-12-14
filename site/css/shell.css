@@ -2142,12 +2142,16 @@ b {
 }
 
 .control-popover__option--unavailable {
-  color: var(--color-text-tertiary);
   pointer-events: none;
+}
+
+.control-popover__option--unavailable > span:not(.control-popover__reason) {
+  opacity: var(--disabled-opacity);
 }
 
 .control-popover__reason {
   margin-inline-start: auto;
+  color: var(--color-text-tertiary);
   font: var(--type-caption);
   letter-spacing: var(--tracking-caption);
 }
