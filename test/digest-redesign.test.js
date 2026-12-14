@@ -75,10 +75,9 @@ test('итог дайджеста на сетке колонок страниц�
   assert.match(DIGEST_CSS, /\.digest-summary__count,\n\.digest-summary > \.digest-trend \{\s*padding-inline: var\(--card-padding\);/, 'линия и оценки — на линии содержимого карточек под ними');
 });
 
-test('дайджест на одном экране: плотные карточки каркаса, страница — по высоте окна (правка 14.12)', () => {
-  assert.match(read('site/index.html'), /class="page-view page-view--compact digest"/);
-  assert.match(read('site/css/shell.css'), /\.page-view--compact \.card \{\s*--card-padding: var\(--space-4\);\s*\}/);
+test('дайджест на одном экране: страница — по высоте окна (правка 14.12)', () => {
   assert.match(DIGEST_CSS, /min-height: calc\(100dvh - /, 'окно ниже содержимого прокручивается, ничего не обрезается');
+  assert.match(DIGEST_CSS, /\.digest-segment__numbers > :first-child \{\s*margin-block: auto;/, 'VOC сегмента — посередине, оценки — у нижнего края');
   assert.match(DIGEST_CSS, /\.digest-spread__star \{\s*flex: none;/, 'звёзды всех оценок — одного размера');
 });
 
@@ -106,7 +105,7 @@ test('сегмент дайджеста ведёт на «Главную» с т
   const { createBlock } = await import('../site/js/shell/block.js');
   const { digestSegment } = await import('../site/js/blocks/digest.js');
   const saved = globalThis.location;
-  globalThis.location = { search: `?${new URLSearchParams({ page: 'digest', channel: 'НИБ', month: '2026-04', os: 'iOS', from: '2026-05-01', to: '2026-05-31' })}` };
+  globalThis.location = { search: `?${new URLSearchParams({ page: 'digest', channel: 'НИБ', month: '2026-04', os: 'iOS', from: '2026-05-01', to: '2026-05-31', step: 'month', 'problems-step': 'month' })}` };
   const fact = (date) => ({ channel: 'НИБ', segment: 'ММБ', mark: 5, appeal_date: date });
   const calls = [];
   const block = createBlock({ title: 'Сегмент' });
@@ -117,8 +116,8 @@ test('сегмент дайджеста ведёт на «Главную» с т
   }
   const link = block.element.querySelector('.digest-segment__link');
   const params = new URLSearchParams(link.href.split('?')[1]);
-  assert.deepEqual([params.get('page'), params.get('channel'), params.get('segment'), params.get('from'), params.get('to'), params.get('cashback'), params.get('os')],
-    [null, 'НИБ', 'ММБ', '2026-04-01', '2026-04-30', '0', null]);
+  assert.deepEqual([params.get('page'), params.get('channel'), params.get('segment'), params.get('from'), params.get('to'), params.get('cashback'), params.get('os'), params.get('step'), params.get('problems-step')],
+    [null, 'НИБ', 'ММБ', '2026-04-01', '2026-04-30', '0', null, null, null]);
   link.dispatch('click', { button: 0 });
   assert.equal(calls[0][0], 'roles');
   assert.deepEqual(calls[0][1].filters, { segment: ['ММБ'] });

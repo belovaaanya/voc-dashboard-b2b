@@ -101,7 +101,7 @@ function trendNode(digest, platforms) {
   const chart = element('div', 'digest-trend__chart');
   /* Канал — верхним слоем и один с подписями точек: числа iOS и Android за месяц — в легенде, за остальные — в подсказке */
   chart.append(...platformPoints.map((list, own) => line(list, { tone: PLATFORM_TONES[own], zones: false, label: () => null })),
-    line(points, { tone: 'neutral', bands, pointTitle, label: vocText, labelBelow: (index) => labelSide(index) === 'below' }));
+    line(points, { tone: platforms.length ? 'strong' : 'neutral', bands, pointTitle, label: vocText, labelBelow: (index) => labelSide(index) === 'below' }));
   wrap.append(chart, pointsSummary(points, pointTitle));
   if (platforms.length) wrap.append(platformLegend(digest, platforms, bands));
   return wrap;
@@ -115,7 +115,7 @@ function platformLegend(digest, platforms, bands) {
   /* Цвет по зонам у линии — только когда план полугода один (sparkline); при разных планах она своего тона */
   const zoned = bands.some(Boolean) && new Set(bands.filter(Boolean).map(({ min, max }) => `${min}:${max}`)).size === 1;
   return legendList([
-    zoned ? legendItem(digest.channel, null, 'zones') : legendItem(digest.channel, 'neutral', 'line'),
+    zoned ? legendItem(digest.channel, null, 'zones') : legendItem(digest.channel, 'strong', 'line'),
     ...platforms.map((platform, own) => legendItem(text(platform), PLATFORM_TONES[own], 'line')),
     ...(digest.voc.plan ? [legendItem('План', 'plan', 'band')] : []),
   ], 'digest-trend__legend', { stacked: true });
@@ -154,6 +154,7 @@ function heatPill(text, highlight) {
   return heatCell({ tone: 'bad', strength: highlight.strength, className: 'digest-pill', content });
 }
 
+/* Строка с неполным числом ячеек — подзаголовок: название занимает пустые месяцы и не переносится зря */
 function monthTable(months, rows) {
   const table = element('table', 'digest-table');
   /* Ширины колонок — из colgroup: при table-layout: fixed строка-подзаголовок не задаёт их сама */
@@ -168,6 +169,7 @@ function monthTable(months, rows) {
   for (const { name, cells, className } of rows) {
     const row = element('tr', className ?? null);
     const title = element('th', 'digest-table__name', name);
+    if (cells.length < months.length) title.colSpan = months.length - cells.length + 1;
     row.append(title);
     for (const cell of cells) {
       const td = element('td');
@@ -235,7 +237,7 @@ function segmentLink(code, digest, context) {
   const { preset, from, to } = digest.period;
   const link = pageLink(HOME_PAGE, 'digest-segment__link', {
     onNavigate: context.navigate,
-    slice: { preset, from, to, filters: { segment: [code] }, includeCashback: false, local: {}, focus: null, days: [], detailEvent: null, driver: null },
+    slice: { preset, from, to, filters: { segment: [code] }, includeCashback: false, local: {}, focus: null, days: [], detailEvent: null, driver: null, step: null, problemsStep: null },
   });
   link.title = `Роли сегмента ${code} за этот месяц на «Главной»`;
   return link;
@@ -338,14 +340,13 @@ export function renderDigestDko(block, context) {
   const scale = colourScale(shown.flatMap(({ categories }) => categories.flatMap((category) => valuesOf(category).filter((value) => value !== null).map(Math.abs))));
   const text = (value) => (value === null ? null : damage ? formatImpact(roundImpact(value)) : percent(value));
   /* Одна шапка месяцев на всю карточку: группа — строкой-подзаголовком с числом месяца */
-  const last = digest.months.table.length - 1;
   const rows = shown.flatMap((group) => [
-    { name: group.name, className: 'digest-table__group', cells: digest.months.table.map((_month, index) => (index === last ? text(damage ? group.damage : group.share) : '')) },
+    { name: group.name, className: 'digest-table__group', cells: [text(damage ? group.damage : group.share)] },
     ...group.categories.map((category) => ({
       name: category.name,
       cells: valuesOf(category).map((value, index) => {
         const pill = heatPill(text(value), value === null ? null : scale(Math.abs(value)));
-        if (value !== null) pill.title = `${category.name}, ${monthLabel(digest.months.table[index])}: ${formatCount(category.counts[index])} ${plural(category.counts[index], ['жалоба', 'жалобы', 'жалоб'])}`;
+        if (value !== null) pill.title = `${category.name}, ${monthLabel(digest.months.table[index])}: ${formatCount(category.complaints[index])} ${plural(category.complaints[index], ['жалоба', 'жалобы', 'жалоб'])}`;
         return pill;
       }),
     })),

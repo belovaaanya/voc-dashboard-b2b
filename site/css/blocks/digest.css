@@ -7,7 +7,7 @@
 .digest {
   --digest-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.05fr);
   /* Строки таблиц — по высоте окна: на ноутбуке плотно, на большом экране свободнее */
-  --digest-row: clamp(var(--space-5), 2.3dvh, var(--space-8));
+  --digest-row: clamp(var(--space-5), 2.7dvh, var(--space-8));
   display: grid;
   grid-template-columns: var(--digest-columns);
   grid-template-rows: auto minmax(min-content, 1fr);
@@ -221,6 +221,16 @@
   gap: var(--space-1);
 }
 
+/* Дельта — по диагонали от числа, над его правым верхним углом */
+.digest-segment__numbers .metric__lead {
+  margin-block-start: calc(-1 * var(--space-4));
+}
+
+/* VOC — посередине между названием сегмента и оценками, оценки — у нижнего края карточки */
+.digest-segment__numbers > :first-child {
+  margin-block: auto;
+}
+
 .digest-segment__numbers .metric__caption {
   flex-wrap: nowrap;
 }
@@ -344,14 +354,14 @@
 
 /*
   Плотная таблица ДКО (неделя 16–22.11): колонки месяцев шириной с пилюлю стоят вплотную справа от названий — зазор
-  4 px, как у тепловой карты главной; строки без вертикальных полей, между ними 2 px. Остаток ширины — у названий
+  4 px, как у тепловой карты главной; строки без вертикальных полей, между ними тоже 4 px. Остаток ширины — у названий
 */
 .digest-dko .digest-table {
-  border-spacing: var(--space-1) calc(var(--space-1) / 2);
+  border-spacing: 0 var(--space-1);
 }
 
 .digest-dko .digest-table col:not(.digest-table__name-col) {
-  width: calc(var(--space-10) * 1.5);
+  width: calc(var(--space-10) * 1.5 + var(--space-1));
 }
 
 .digest-dko .digest-table__name-col {
@@ -361,6 +371,11 @@
 .digest-dko .digest-table td,
 .digest-dko .digest-table tbody tr:not(.digest-table__group) th {
   padding-block: 0;
+}
+
+/* Зазор между плитками — полем ячейки, а не таблицы: линия между группами идёт без разрывов */
+.digest-dko .digest-table td {
+  padding-inline: calc(var(--space-1) / 2);
 }
 
 .digest-dko .digest-table thead th:not(.digest-table__name) {
@@ -406,12 +421,17 @@
   text-align: center;
 }
 
-/* Группа ДКО — строка-подзаголовок белым, отделена отступом; категории под ней и прошлые месяцы — тише */
+/* Группа ДКО — строка-подзаголовок на кегль крупнее категорий; между группами — воздух и волосяная линия */
 .digest-dko .digest-table .digest-table__group > * {
-  padding-block: var(--space-3) 0;
+  padding-block: var(--space-3) var(--space-1);
+  border-block-start: var(--hairline) solid var(--color-card-divider);
   color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-  letter-spacing: var(--tracking-caption-strong);
+  font: var(--type-text-strong);
+  letter-spacing: var(--tracking-text-strong);
+}
+
+.digest-dko .digest-table tbody tr:not(.digest-table__group):has(+ .digest-table__group) > :is(th, td) {
+  padding-block-end: var(--space-2);
 }
 
 .digest-dko .digest-table .digest-table__group > td {
@@ -420,6 +440,7 @@
 
 .digest-dko .digest-table tbody .digest-table__group:first-child > * {
   padding-block-start: 0;
+  border-block-start: none;
 }
 
 .digest-dko .digest-table td {

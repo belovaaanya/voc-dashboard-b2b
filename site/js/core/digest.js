@@ -29,13 +29,13 @@ const TREND_MONTHS = 6;
 const TABLE_MONTHS = 3;
 /* Вывод сегмента называет категории, доля негатива которых сдвинулась хотя бы на 1 п. п. */
 const NOTE_SHIFT = 0.01;
-/* Триггеров в каждую сторону — пять, как в «Драйверах и антидрайверах канала» ежемесячного дайджеста */
-const TRIGGER_FACTORS = 5;
+/* Триггеров в каждую сторону — три: экран дайджеста не перегружен (решение пользователя, 14.12) */
+const TRIGGER_FACTORS = 3;
 /* J-153: в группе ДКО — до трёх самых частых категорий; «Прочее» не показывается ни группой, ни категорией */
 const GROUP_CATEGORIES = 3;
 const HIDDEN_GROUPS = new Set(['прочее']);
-/* Групп таблицей — четыре, как на ежемесячном слайде; остальные — одной строкой под ней */
-export const SHOWN_GROUPS = 4;
+/* Групп таблицей — три, остальные — одной строкой под ней */
+export const SHOWN_GROUPS = 3;
 
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
 const PRODUCT = DIMENSIONS.find(({ key }) => key === 'product');
@@ -124,7 +124,7 @@ function categoryShares(rows, reference) {
   return {
     base,
     gap: base.gap,
-    categories: new Map([...byCategory].map(([key, { rows: list, name, group }]) => [key, { name, group, share: share(list), count: list.length }])),
+    categories: new Map([...byCategory].map(([key, { rows: list, name, group }]) => [key, { name, group, share: share(list), count: list.length, complaints: list.filter(({ mark }) => mark < 5).length }])),
     groups: new Map([...byGroup].map(([name, list]) => [name, share(list)])),
   };
 }
@@ -258,10 +258,10 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
         .map(([category, { name: title }]) => {
           const values = tableMonths.map((key) => {
             const found = sharesBy.get(key).categories.get(category);
-            return found ? { share: found.share, count: found.count, damage: -damageOf(found.share, sharesBy.get(key)) } : null;
+            return found ? { share: found.share, complaints: found.complaints, damage: -damageOf(found.share, sharesBy.get(key)) } : null;
           });
           return { name: title, shares: values.map((value) => value?.share ?? null), damages: values.map((value) => value?.damage ?? null),
-            counts: values.map((value) => value?.count ?? 0) };
+            complaints: values.map((value) => value?.complaints ?? 0) };
         }),
     }));
 }
@@ -274,7 +274,7 @@ function triggerFactors(previous, current, reference, label) {
 
 /**
  * Триггеры: драйверы и антидрайверы месяца — вклад триггера в изменение VOC с поправкой к прошлому месяцу (`D-10`,
- * `periodFactors` «Главного вывода»): до пяти сильнейших вверх и вниз.
+ * `periodFactors` «Главного вывода»): до трёх сильнейших вверх и вниз.
  */
 export function buildTriggers({ rows, month, reference, label }) {
   const factors = triggerFactors(inMonth(rows, shiftMonth(month, -1)), inMonth(rows, month), reference, label);
