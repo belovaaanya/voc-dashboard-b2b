@@ -225,3 +225,17 @@ test('«Главный вывод»: второстепенный текст н�
   }
   assert.ok(level(scope.light, '#FFFFFF', 'negative', 0.5) < 4.5, 'positive control');
 });
+
+test('«Главный вывод» передаёт пятну свои оттенок, плотность и размер', () => {
+  const card = read('site/css/blocks/conclusion.css').match(/^\.card--summary \{[^}]*\}/m)[0];
+  for (const [hook, token] of [
+    ['card-plan-tone-positive', 'summary-pointer-positive'],
+    ['card-plan-tone-negative', 'summary-pointer-negative'],
+    ['card-pointer-positive-strength', 'summary-pointer-positive-strength'],
+    ['card-pointer-tone-strength', 'summary-pointer-strength'],
+    ['card-pointer-width', 'summary-pointer-width'],
+  ]) {
+    assert.ok(card.includes(`--${hook}: var(--${token});`), hook);
+    assert.ok(CSS.includes(`var(--${hook}, `), `компонент не читает --${hook}`);
+  }
+});

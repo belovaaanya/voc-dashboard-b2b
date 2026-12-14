@@ -595,12 +595,6 @@
     ширина 62 %, высота 89 %; стопы 0 → 22 → 44 % → прозрачный. Рост — цвета макета (`--summary-glow-positive-*`),
     снижение и без изменений — тот же ход своим тоном: 76 % и 52 % тона (`--summary-glow-mid`, `--summary-glow-soft`)
   */
-  /* Пятно за курсором «Главного вывода»: оттенком купола и шире, чем у плитки роли, — карточка меньше */
-  --summary-pointer-positive: var(--color-positive);
-  --summary-pointer-negative: var(--color-negative);
-  --summary-pointer-strength: 20%;
-  --summary-pointer-positive-strength: 20%;
-  --summary-pointer-width: 64%;
   --summary-glow-shape: ellipse 62% 89% at 50% 114%;
   --summary-glow-positive-core: #3CF96C;
   --summary-glow-positive-mid: rgba(52, 233, 128, 0.76);
@@ -616,6 +610,12 @@
   --summary-glow-negative-end: transparent;
   --summary-glow-negative-mid-at: 22%;
   --summary-glow-negative-soft-at: 44%;
+  /* Пятно за курсором «Главного вывода»: оттенком купола и шире, чем у плитки роли, — карточка меньше */
+  --summary-pointer-positive: var(--color-positive);
+  --summary-pointer-negative: var(--color-negative);
+  --summary-pointer-strength: 20%;
+  --summary-pointer-positive-strength: 14%;
+  --summary-pointer-width: 64%;
   /* Обводка «Главного вывода» (макет 5362:4100): 1 px, к низу — тон направления на 50 % */
   --summary-border-width: 1px;
   --summary-border-tone: 50%;
