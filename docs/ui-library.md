@@ -67,7 +67,7 @@
 | сортировка таблицы кликом в шапке колонки | `sortButton({ label, name, direction, next, onSort, className })` — имя колонки кнопкой, у активной (`direction`) — треугольник направления; `next` — направление после нажатия, звучит в имени кнопки; `aria-sort` ставит ячейка шапки | `js/components/sort-button.js` | `sort-button.css` |
 | спрятать и вернуть боковую колонку (календарь событий) | `sideToggle({ label, controls, isHidden, onToggle, host, panel, hostClass, around })`: с `host` и `panel` сама ставит `side-toggle-host--collapsed` (и `hostClass` блока) и прячет колонку, `around` оборачивает переключение; круг со стрелкой в правом верхнем углу контейнера в обоих видах, одна стрелка поворачивается (вправо — спрятать, влево — вернуть); свёрнутая колонка — полоса у правого края с подписью под кругом; линию раздела не пересекает; зона нажатия не меньше `--space-8`, `aria-expanded`; геометрию проверяют `toggle-*` в `visual_audit` | `js/components/side-toggle.js` | `side-toggle.css` |
 | скопировать ссылку или текст | `copyButton` (текстом, иконкой или иконкой с видимой подписью `caption` — пункт меню «Поделиться»; итог в live-region, `J-44`) | `js/components/copy-button.js` | `copy-button.css` |
-| кнопка-иконка действия карточки | слот `actions` шапки (`{ id, label, icon, onClick }`); вне шапки — `actionNode` с тем же объектом («Открыть таблицу отзывов» «Топ проблем») | `js/shell/block.js` | `shell.css` `.card__action` |
+| кнопка-иконка действия карточки | слот `actions` шапки (`{ id, label, icon, onClick }`) | `js/shell/block.js` | `shell.css` `.card__action` |
 
 ### Индикаторы
 
