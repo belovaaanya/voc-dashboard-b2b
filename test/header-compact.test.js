@@ -249,10 +249,16 @@ function swapMotion(css) {
     for (const part of list.split(',')) {
       const [property, duration] = part.trim().split(/\s+/);
       assert.ok(['opacity', 'transform', 'visibility', 'top'].includes(property), `двигается только opacity и transform: ${property}`);
-      if (!['visibility', 'top'].includes(property)) assert.match(duration, /^var\(--motion-/, `длительность ${property} — токен`);
+      if (['visibility', 'top'].includes(property)) assert.equal(duration, '0s', `${property} не анимируется, а меняется скачком`);
+      else assert.match(duration, /^var\(--motion-/, `длительность ${property} — токен`);
     }
   }
   assert.match(lists[1], /visibility 0s var\(--motion-fast\)/, 'уходящий вид скрывается, когда погас');
+  assert.match(lists[1], /top 0s var\(--motion-fast\)/, 'свёрнутая строка встаёт на место, когда погасла');
+  assert.match(body(css, '#header::before'), /inset-block-end 0s var\(--motion-fast\)/, 'полоса под свёрнутой строкой держится, пока та гаснет');
+  for (const selector of ['.shell-head__compact', '#header[data-compact]:not([data-filters-open]) .shell-head__bar']) {
+    assert.match(body(css, selector), /pointer-events: none;/, `${selector}: гаснущий вид не принимает клик`);
+  }
   for (const selector of ['.shell-head__compact', '#header[data-compact]:not([data-filters-open]) .shell-head__bar']) {
     assert.match(body(css, selector), /transition: var\(--head-swap-out\);/, `${selector}: уходит быстрым переходом`);
   }
@@ -268,5 +274,9 @@ test('фильтры и компактная строка сменяются п�
   assert.throws(() => swapMotion(SHELL.replace('--head-swap-in: opacity', '--head-swap-in: height')), 'height двигал бы сетку');
   assert.throws(() => swapMotion(SHELL.replace('--head-swap-in: opacity var(--motion-base)', '--head-swap-in: opacity 220ms')), 'длительность без токена');
   assert.throws(() => swapMotion(SHELL.replace('visibility 0s var(--motion-fast)', 'visibility 0s')), 'фильтры исчезли бы до того, как погасли');
+  assert.throws(() => swapMotion(SHELL.replace('top 0s var(--motion-fast)', 'top var(--motion-base) var(--ease-standard)')), 'top анимировал бы раскладку');
+  assert.throws(() => swapMotion(SHELL.replace(',\n    top 0s var(--motion-fast)', '')), 'строка прыгнула бы вверх до того, как погасла');
+  assert.throws(() => swapMotion(SHELL.replace('inset-block-end 0s var(--motion-fast)', 'inset-block-end 0s')), 'полоса укоротилась бы раньше строки');
+  assert.throws(() => swapMotion(SHELL.replace('transform: translateY(calc(-1 * var(--space-2)));\n  pointer-events: none;', 'transform: translateY(calc(-1 * var(--space-2)));')), 'гаснущие фильтры ловили бы клик');
   assert.throws(() => swapMotion(SHELL.replace('  pointer-events: none;\n  transition: var(--head-swap-out);\n}\n\n#header[data-compact] .shell-head__compact', '  pointer-events: none;\n}\n\n#header[data-compact] .shell-head__compact')), 'компактный вид без перехода');
 });
