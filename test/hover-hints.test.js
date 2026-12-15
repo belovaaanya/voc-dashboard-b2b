@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { FakeElement, installFakeDocument } from './fake-dom.js';
 
 installFakeDocument();
-const { closeHoverTooltip, shownInFull, titleTooltips } = await import('../site/js/components/hover-tooltip.js');
+const { closeHoverTooltip, hintText, shownInFull, titleTooltips } = await import('../site/js/components/hover-tooltip.js');
 const { overflowTitle, withOverflowTitle } = await import('../site/js/ui/dom.js');
 const { platformTabs } = await import('../site/js/components/platform-tabs.js');
 const { sideToggle } = await import('../site/js/components/side-toggle.js');
@@ -78,6 +78,25 @@ test('обрезка в две строки, внутри ячейки и пос
   other.title = 'Мало оценок';
   other.textContent = 'Мало оценок';
   assert.equal(shownInFull(other, 'Мало оценок'), false, 'правило — только у overflowTitle');
+}));
+
+test('неразрывный пробел и теги через « · » — тот же видимый текст', () => withStyles(() => {
+  const note = overflowTitle(Object.assign(document.createElement('p'), { textContent: 'Для среза нет\u00a0плана' }), 'Для среза нет плана');
+  assert.equal(shownInFull(note, 'Для среза нет плана'), true);
+  const cell = document.createElement('td');
+  for (const name of ['Повтор', 'Угроза уйти']) cell.append(Object.assign(document.createElement('span'), { textContent: name }));
+  overflowTitle(cell, 'Повтор · Угроза уйти');
+  assert.equal(shownInFull(cell, 'Повтор · Угроза уйти'), true);
+}));
+
+test('обрезанное имя строки — первой строкой её подсказки, видимое целиком — нет', () => withStyles(() => {
+  const row = document.createElement('li');
+  row.dataset.overflowLead = FULL;
+  const name = Object.assign(document.createElement('span'), { textContent: FULL, look: { webkitLineClamp: '2' }, scrollHeight: 48, clientHeight: 32 });
+  row.append(name);
+  assert.equal(hintText(row, 'VOC 4,90'), `${FULL}\nVOC 4,90`);
+  name.scrollHeight = 32;
+  assert.equal(hintText(row, 'VOC 4,90'), 'VOC 4,90');
 }));
 
 const titles = (node) => [node, ...node.querySelectorAll('*')].map((item) => item.title).filter(Boolean);

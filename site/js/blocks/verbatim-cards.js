@@ -4,7 +4,7 @@ import { driverChip } from '../components/driver-chip.js';
 import { selectionChip } from '../components/focus-chip.js';
 import { icon } from '../ui/icons.js';
 import { element, overflowTitle, withFullLabel } from '../ui/dom.js';
-import { formatBucket, formatCount, formatDate, formatImpact, formatInterval, formatNumber, formatShare, plural, quoted } from '../core/format.js';
+import { formatBucket, formatCount, formatDate, formatImpact, formatInterval, formatMonth, formatNumber, formatShare, plural, quoted } from '../core/format.js';
 import { metricSegments } from '../core/dimensions.js';
 import { driverRows, normalizeDriver } from '../state/driver-pick.js';
 import { roundImpact, roundShare } from '../core/round.js';
@@ -20,7 +20,7 @@ import { hScroll, rememberScroll } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
 import { tag } from '../components/tag.js';
 import { heatCell } from '../components/heat-cell.js';
-import { SCALE_OPTIONS, buildTimeSeries } from '../core/timeseries.js';
+import { SCALE_OPTIONS, buildTimeSeries, spansYears } from '../core/timeseries.js';
 import { scaleTabs } from '../components/scale-tabs.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
@@ -394,7 +394,7 @@ export function shortBucket({ from, to }) {
   if (from.slice(0, 7) === to.slice(0, 7)) return from === to ? dayMonth(from) : `${from.slice(8, 10)}–${dayMonth(to)}`;
   return `${dayMonth(from)}–${dayMonth(to)}`;
 }
-const headCaption = (bucket) => (selectedScale === 'month' ? formatBucket(bucket.from, 'month') : shortBucket(bucket));
+const headCaption = (bucket, buckets) => (selectedScale === 'month' ? formatMonth(bucket.from, spansYears(buckets)) : shortBucket(bucket));
 /* J-142: значение шага по выбранной динамике; урон — доля негатива шага × разрыв VOC шага */
 export function stepValue(bucket, positive, gap, metric = selectedDynamics) {
   if (metric === 'count') return bucket.count || null;
@@ -838,7 +838,7 @@ function tableHead(context, columns) {
   peakHead.classList.add('problem-table__peak-head');
   if (columns.analyst) row.append(peakHead);
   columns.buckets.forEach((bucket, index) => {
-    const cell = th(headCaption(bucket), `${DYNAMICS[columns.metric].of} за ${bucketCaption(bucket)}`);
+    const cell = th(headCaption(bucket, columns.buckets), `${DYNAMICS[columns.metric].of} за ${bucketCaption(bucket)}`);
     /* Шапка шага — той же ширины, что колонка пилюль, подпись по центру в строку */
     cell.classList.add('problem-table__step');
     if (index === 0) cell.classList.add('problem-table__step--first');
@@ -952,7 +952,7 @@ function spotlightTrend(item, columns) {
   const titles = item.buckets.map((bucket, index) => stepTitle(columns.buckets[index], bucket, values[index], columns.metric));
   const chart = columnBars(values, { tone: trendTone(item.positive, columns.metric),
     label: (value, index) => (value === null || !valued.has(index) ? null : stepText(value, columns.metric)),
-    axis: columns.buckets.map((bucket, index) => (labelled(index) ? headCaption(bucket) : '')), title: (index) => titles[index] });
+    axis: columns.buckets.map((bucket, index) => (labelled(index) ? headCaption(bucket, columns.buckets) : '')), title: (index) => titles[index] });
   chart.setAttribute('aria-hidden', 'true');
   wrap.append(element('figcaption', 'problem-spotlight__caption', caption), chart, element('p', 'visually-hidden', titles.join('; ')));
   return wrap;

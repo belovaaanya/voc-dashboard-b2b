@@ -16,7 +16,7 @@ import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, filledF
 import { latestDate } from '../core/dates.js';
 import { element, overflowTitle } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { MONTHS, bindShortWords, formatBucket, formatCount, formatInterval, formatImpact, formatRatings, formatShare, formatVoc, monthName, plural } from '../core/format.js';
+import { MONTHS, bindShortWords, formatBucket, formatCount, formatInterval, formatImpact, formatMonth, formatRatings, formatShare, formatVoc, monthName, plural } from '../core/format.js';
 import { roundImpact, roundVoc } from '../core/round.js';
 import { MOBILE_CHANNEL } from '../core/dimensions.js';
 import { MINIMUM_RATINGS } from '../core/sufficiency.js';
@@ -26,6 +26,7 @@ import { ratingsForecast } from '../core/forecast.js';
 import { valueDelta } from '../components/value-delta.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { ruleHint } from '../components/rule-hint.js';
+import { spansYears } from '../core/timeseries.js';
 import { monthTitle } from '../components/month-picker.js';
 import { roleAvatar } from '../components/role-avatar.js';
 import { pageLink } from '../shell/page-link.js';
@@ -311,6 +312,7 @@ function hbars(items, tone) {
     row.append(title, track,
       element('span', 'digest-hbars__value digest-hbars__impact', impact));
     if (hint) row.title = hint;
+    row.dataset.overflowLead = name;
     row.setAttribute('aria-label', `${name}: VOC ${value}, вклад ${impact}${few ? `. ${FEW_RATINGS_NOTE}` : ''}`);
     list.append(row);
   }
@@ -678,12 +680,13 @@ function roleTrend(role, data) {
   const months = roleScale === 'months';
   const points = roleSeries(role).slice(roleStart(data));
   const values = points.map(({ voc }) => voc);
+  const withYear = months && spansYears(points.map(({ month }) => ({ from: month })));
   const domain = roleDomain(data);
   const band = data.plan ? { min: data.plan.min, max: data.plan.max } : null;
   const wrap = element('div', 'digest-trend digest-trend--fill');
   /* Точки роли с малой выборкой за краем общей шкалы прижаты к краю (clampToDomain), подписи — настоящие значения */
   wrap.append(sparkline(clampToDomain(values, domain), { tone: 'neutral', wide: true, fill: true, label: (_value, index) => vocText(values[index]), band, planFill: true,
-    ...(domain ? { domain } : {}), axis: points.map((point) => (months ? monthShort(point.month) : dayMonth(point.from))),
+    ...(domain ? { domain } : {}), axis: points.map((point) => (months ? formatMonth(`${point.month}-01`, withYear) : dayMonth(point.from))),
     pointTitle: (index) => rolePointTitle(points[index], months) }));
   return wrap;
 }
