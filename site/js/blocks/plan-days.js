@@ -84,7 +84,7 @@ export function ringLegend(parts, { row } = {}) {
 export function renderPlanDays(block, context) {
   const conversion = !context.analyst || isWholeMonth(context.period, context.rows);
   block.element?.classList.toggle('card--conversion', conversion);
-  /* Пометку заглушки ставит сама конверсия; дни плана её снимают, иначе их «Нет плана» осталось бы без прочерка */
+  /* Пометку заглушки ставит сама конверсия; дни плана её снимают, иначе их «Нет плана» осталось бы под заглушкой */
   if (!conversion) block.element?.classList.remove('card--conversion-pending');
   if (conversion) {
     /* «Для продакта» карточка на две колонки — пять ступеней, как в макете; у аналитика узкая (≈280 px) — три ступени */

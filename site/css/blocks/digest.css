@@ -7,7 +7,7 @@
 .digest {
   --digest-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.05fr);
   /* Строки таблиц — по высоте окна: на ноутбуке плотно, на большом экране свободнее */
-  --digest-row: clamp(var(--space-5), 2.4dvh, var(--space-8));
+  --digest-row: clamp(var(--space-5), 2.3dvh, var(--space-8));
   display: grid;
   grid-template-columns: var(--digest-columns);
   grid-template-rows: auto minmax(min-content, 1fr);
@@ -475,7 +475,7 @@
   flex: none;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   margin-block-start: var(--space-3);
 }
 
@@ -508,10 +508,7 @@
   color: var(--color-negative-ink);
 }
 
-/*
-  Пилюля тепловой карты — овальный чип по числу, а не полоса во всю колонку месяца: высота 32, ширина от числа
-  с полем по бокам; стоит у правого края колонки, под подписью месяца
-*/
+/* Плитка тепловой карты — по числу, а не полоса во всю колонку месяца; стоит у правого края колонки, под подписью месяца */
 .digest-pill.heatmap-cell {
   display: inline-flex;
   justify-content: center;

@@ -413,7 +413,8 @@ export function renderDigestStability(block, context) {
   for (const { month: key, damage } of points) {
     const below = damage !== null && roundImpact(damage) < STABILITY_PLAN;
     const item = element('div', below ? 'digest-bars__item digest-bars__item--below' : 'digest-bars__item');
-    const bar = element('span', 'digest-bars__bar');
+    /* Нет данных — пустое место, а не обрубок у нуля; ячейка ряда остаётся */
+    const bar = element('span', damage === null ? null : 'digest-bars__bar');
     bar.style.setProperty('--bar', String(Math.round((Math.abs(damage ?? 0) / scale) * 1000) / 1000));
     const value = element('span', 'digest-bars__value');
     value.append(damage === null ? emptyValue() : formatImpact(roundImpact(damage)));
