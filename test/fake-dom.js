@@ -129,6 +129,13 @@ export class FakeElement {
     for (const child of children) child.parentElement = parent;
   }
 
+  /* Размер текста SVG — по числу знаков, от собственных `x` и `y`: раскладки в node нет */
+  getBBox() {
+    const [x, y] = ['x', 'y'].map((name) => Number(this.getAttribute(name) ?? 0));
+    const width = this.textContent.length * 7;
+    return { x: this.getAttribute('text-anchor') === 'end' ? x - width : x, y, width, height: 12 };
+  }
+
   remove() {
     if (this.parentElement) this.parentElement.nodes = this.parentElement.nodes.filter((child) => child !== this);
     this.parentElement = null;

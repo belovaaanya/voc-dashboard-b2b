@@ -3,6 +3,8 @@ import { element } from '../ui/dom.js';
 let activeClose = null;
 let sequence = 0;
 const GAP = 8;
+/* Зазор сбоку от курсора: стрелка указателя не ложится на текст */
+const SIDE_GAP = 16;
 
 export function closeHoverTooltip() {
   activeClose?.();
@@ -36,44 +38,70 @@ function hidePanel(panel) {
   }
 }
 
-/* Под целью от `left`, у нижнего края окна — над ней; в окне целиком */
-function placePanel(panel, box, left) {
-  const x = Math.max(GAP, Math.min(left, innerWidth - panel.offsetWidth - GAP));
+/** Под целью от `at.left`, у нижнего края окна — над ней, а когда тесно и там и там — сбоку от `at`; в окне целиком. */
+export function tooltipPosition({ box, at, size, view }) {
+  const inside = (value, length, limit) => Math.max(GAP, Math.min(value, limit - length - GAP));
   const below = box.bottom + GAP;
-  const y = below + panel.offsetHeight <= innerHeight - GAP ? below : Math.max(GAP, box.top - panel.offsetHeight - GAP);
+  const above = box.top - size.height - GAP;
+  if (below + size.height <= view.height - GAP) return { x: inside(at.left, size.width, view.width), y: below };
+  if (above >= GAP) return { x: inside(at.left, size.width, view.width), y: above };
+  const right = at.right + SIDE_GAP;
+  const beside = right + size.width <= view.width - GAP ? right : at.left - SIDE_GAP - size.width;
+  return { x: inside(beside, size.width, view.width), y: inside(below, size.height, view.height) };
+}
+
+function placePanel(panel, box, at) {
+  const size = { width: panel.offsetWidth, height: panel.offsetHeight };
+  const { x, y } = tooltipPosition({ box, at, size, view: { width: innerWidth, height: innerHeight } });
   panel.style.setProperty('left', `${x}px`);
   panel.style.setProperty('top', `${y}px`);
 }
 
-/** Подсказка в верхнем слое: её не обрезают прокрутка карточки и соседние блоки. */
-export function hoverTooltip(target, lines) {
+const pointOf = ({ clientX }) => ({ left: clientX, right: clientX });
+
+/**
+ * Подсказка в верхнем слое: её не обрезают прокрутка карточки и соседние блоки. Открывается у курсора, с клавиатуры — у цели.
+ * Для длинной цели: `follow` — идёт за курсором по горизонтали и пропускает его к строке ниже, `anchor()` — элемент внутри цели, у которого встать при фокусе.
+ */
+export function hoverTooltip(target, lines, { follow = false, anchor } = {}) {
   const panel = tooltipPanel();
+  if (follow) panel.classList.add('summary-tooltip--follow');
   target.setAttribute('aria-description', lines.join('\n'));
   panel.append(...lines.map((line, index) => element('span', index ? 'summary-tooltip__line' : 'summary-tooltip__title', line)));
   // Описание читается даже при закрытой подсказке.
   if (panel.hasAttribute('popover')) target.append(panel);
   let timer;
+  let byFocus = false;
   const cancelTimer = () => clearTimeout(timer);
   const close = () => {
     cancelTimer();
     hidePanel(panel);
     document.removeEventListener('keydown', onKey);
-    document.removeEventListener('scroll', close, true);
+    document.removeEventListener('scroll', onScroll, true);
     globalThis.removeEventListener?.('resize', close);
     if (activeClose === close) activeClose = null;
   };
   const onKey = event => {
     if (event.key === 'Escape') close();
   };
-  const show = () => {
+  const place = (at) => placePanel(panel, target.getBoundingClientRect(), at);
+  const anchorBox = () => (anchor?.() ?? target).getBoundingClientRect();
+  /* Tab сам прокручивает страницу к цели: подсказка фокуса едет за ней, пока цель в окне */
+  const onScroll = () => {
+    const { top, bottom } = target.getBoundingClientRect();
+    if (byFocus && bottom > 0 && top < innerHeight) place(anchorBox());
+    else close();
+  };
+  const show = (at, focused = false) => {
     cancelTimer();
-    if (activeClose !== close) closeHoverTooltip();
+    if (activeClose === close) return;
+    byFocus = focused;
+    closeHoverTooltip();
     openPanel(panel);
     activeClose = close;
-    const box = target.getBoundingClientRect();
-    placePanel(panel, box, box.left);
+    place(at);
     document.addEventListener('keydown', onKey);
-    document.addEventListener('scroll', close, true);
+    document.addEventListener('scroll', onScroll, true);
     globalThis.addEventListener?.('resize', close);
   };
   const leave = () => {
@@ -82,8 +110,16 @@ export function hoverTooltip(target, lines) {
     timer = setTimeout(close, 150);
     timer.unref?.();
   };
-  target.addEventListener('pointerenter', show);
-  target.addEventListener('focus', show);
+  /* `hoverThrough` передаёт наведение событием без координат — тогда, как при фокусе, место у цели */
+  target.addEventListener('pointerenter', (event) => show(event.clientX ? pointOf(event) : target.getBoundingClientRect()));
+  target.addEventListener('focus', () => show(anchorBox(), true));
+  if (follow) {
+    target.addEventListener('pointermove', (event) => {
+      if (activeClose !== close || panel.contains(event.target)) return;
+      byFocus = false;
+      place(pointOf(event));
+    });
+  }
   target.addEventListener('pointerleave', leave);
   target.addEventListener('blur', close);
   panel.addEventListener('pointerenter', cancelTimer);
@@ -145,7 +181,7 @@ export function titleTooltips(root = document) {
       describe(value);
     }
   }
-  const open = (next, left) => {
+  const open = (next, at) => {
     if (next !== target) {
       release();
       target = next;
@@ -159,7 +195,7 @@ export function titleTooltips(root = document) {
     openPanel(panel);
     activeClose = release;
     const box = target.getBoundingClientRect();
-    placePanel(panel, box, left ?? box.left);
+    placePanel(panel, box, at ?? box);
   };
 
   root.addEventListener('pointerover', (event) => {
@@ -167,7 +203,7 @@ export function titleTooltips(root = document) {
     const next = hintTarget(event.target);
     byFocus = false;
     if (!next) release();
-    else if (next !== target) open(next, event.clientX);
+    else if (next !== target) open(next, event.clientX === undefined ? undefined : pointOf(event));
   });
   root.addEventListener('pointerout', (event) => {
     if (!event.relatedTarget && !byFocus) release();

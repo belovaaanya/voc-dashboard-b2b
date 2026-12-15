@@ -132,7 +132,7 @@ function lane({ feature, timeline }, domain, name) {
   track.setAttribute('role', 'group');
   track.setAttribute('aria-label', lines[0]);
   track.tabIndex = 0;
-  hoverTooltip(track, lines);
+  hoverTooltip(track, lines, { follow: true, anchor: () => track.querySelector('.feature-gantt__milestone') });
   return track;
 }
 
