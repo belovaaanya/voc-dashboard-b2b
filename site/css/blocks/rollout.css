@@ -153,6 +153,21 @@
   letter-spacing: var(--tracking-title);
 }
 
+/* Подпись группы не липнет к крупному числу */
+.rollout-group__name {
+  margin-block-end: var(--space-2);
+}
+
+/* Дельта — как у VOC дайджеста: крупнее подписи, по верху числа справа, с отступом от него */
+.rollout-group .metric__pair {
+  gap: var(--space-3);
+}
+
+.rollout-group .metric__pair .delta--strong {
+  font: var(--type-delta-lead);
+  letter-spacing: var(--tracking-delta-lead);
+}
+
 .rollout-group .rollout-group__value {
   font: var(--type-value-lg);
   letter-spacing: var(--tracking-value-lg);

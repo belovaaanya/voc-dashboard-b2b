@@ -15,7 +15,7 @@ const { readPinFile } = await import('../site/js/io/pin-file.js');
 const { currentRollout, listRollouts, removeRollout, saveRollout } = await import('../site/js/state/rollouts.js');
 const { readState, toSearch } = await import('../site/js/state/url-state.js');
 const { createBlock } = await import('../site/js/shell/block.js');
-const { renderRollout, renderRolloutCompare, renderRolloutCuts } = await import('../site/js/blocks/rollout.js');
+const { renderRollout, renderRolloutCompare, renderRolloutCuts, renderRolloutDynamics } = await import('../site/js/blocks/rollout.js');
 const { gapNode } = await import('../site/js/blocks/rollout-charts.js');
 
 /* `marks` — оценки клиентов с пинами start, start + 1, …; пин хранится с ведущими нулями, как в выгрузке */
@@ -207,6 +207,30 @@ test('проблемы — доля от оценок группы, тригге
   const series = rolloutSeries(split, { from: '2026-05-01', to: '2026-05-31' });
   assert.equal(series.scale, 'week');
   assert.equal(series.points.reduce((sum, point) => sum + point.inside.count + point.outside.count, 0), rows.length);
+});
+
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+
+test('«Динамика VOC»: шаг на выбор, без шага с одной точкой; выбор помнится для периода', () => {
+  const { rows, data } = join(group(Array(40).fill(5), 1), group(Array(40).fill(4), 1000));
+  const { id } = saveRollout({ name: 'Шаг', date: '2026-05-01', pins: listOf(1, 40) });
+  const block = createBlock({ id: 'rollout-dynamics', title: 'VOC' });
+  const context = { period: { from: '2026-05-01', to: '2026-05-31' }, pins: { status: 'ready', data }, reference: null, slice: rows, state: { rollout: id },
+    select: () => ({ rows: [] }) };
+  renderRolloutDynamics(block, context);
+  const tabs = () => block.element.querySelectorAll('.segmented__tab');
+  const chosen = () => tabs().filter((tab) => tab.getAttribute('aria-checked') === 'true' || tab.getAttribute('aria-pressed') === 'true' || tab.getAttribute('aria-selected') === 'true').map((tab) => tab.textContent);
+  assert.match(textOf(block.element), /Динамика VOC/);
+  assert.deepEqual(tabs().map((tab) => tab.textContent), ['Дни', 'Недели'], 'месяц в майском периоде один — шага «Месяцы» нет');
+  assert.deepEqual(chosen(), ['Недели']);
+  tabs()[0].click();
+  assert.deepEqual(chosen(), ['Дни']);
+  renderRolloutDynamics(block, context);
+  assert.deepEqual(chosen(), ['Дни'], 'перерисовка того же периода шаг не сбрасывает');
+  renderRolloutDynamics(block, { ...context, period: { from: '2026-04-01', to: '2026-05-31' } });
+  assert.deepEqual(chosen(), ['Недели'], 'новый период — снова автоматический шаг');
+  assert.equal(rolloutSeries(splitByPins(rows, listOf(1, 40), data, 0), context.period, 'day').points.length, 31);
+  removeRollout(id);
 });
 
 test('списки: новая версия — новый id на том же месте; пинов и названия нет в ссылке', () => {

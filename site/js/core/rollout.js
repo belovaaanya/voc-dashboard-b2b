@@ -169,8 +169,8 @@ export function rolloutScale(period) {
   return days <= 124 ? 'week' : 'month';
 }
 
-export function rolloutSeries(split, period) {
-  const scale = rolloutScale(period);
+/** `scale` — шаг, выбранный на графике; без него — автоматический по длине периода. */
+export function rolloutSeries(split, period, scale = rolloutScale(period)) {
   const outside = buildTimeSeries(split.outside.rows, period, scale);
   return {
     scale,
