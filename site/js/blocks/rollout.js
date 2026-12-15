@@ -9,15 +9,17 @@ import { legendItem, legendList } from '../components/legend.js';
 import { delta } from '../components/delta.js';
 import { emptyValue } from '../components/empty-value.js';
 import { pagingButtons } from '../components/paging.js';
+import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { segmented } from '../components/segmented.js';
 import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import { valueDelta } from '../components/value-delta.js';
 import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
 import { isIsoDate } from '../core/dates.js';
 import { trendOf } from '../core/metrics.js';
+import { SCALE_OPTIONS, buildTimeSeries } from '../core/timeseries.js';
 import { parsePinText } from '../core/pin-list.js';
 import { recentCache } from '../core/recent.js';
-import { MINIMUM_CLIENTS, PIN_KINDS, compareCategories, compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutSeries, splitByPins } from '../core/rollout.js';
+import { MINIMUM_CLIENTS, PIN_KINDS, compareCategories, compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutScale, rolloutSeries, splitByPins } from '../core/rollout.js';
 import { appState, postJson } from '../io/desktop.js';
 import { PIN_FILE_TYPES, readPinFile } from '../io/pin-file.js';
 import { NAME_MAX, currentRollout, listRollouts, removeRollout, saveRollout } from '../state/rollouts.js';
@@ -335,7 +337,7 @@ function differenceNode(value, verdict, { shape = DELTA_SHAPES.voc, growth = GRO
   const shown = shape.round(value);
   const direction = trendOf(shown);
   if (!direction) return emptyValue('не с чем сравнить');
-  return delta({ text: shape.format(shown), direction, tone: verdict === 'differs' ? growth[direction] : 'neutral', large, caption: `в раскатке по сравнению с остальными, разница ${VERDICT_WORDS[verdict]}` });
+  return delta({ text: shape.format(shown), direction, tone: verdict === 'differs' ? growth[direction] : 'neutral', large, className: large ? 'delta--strong' : undefined, caption: `в раскатке по сравнению с остальными, разница ${VERDICT_WORDS[verdict]}` });
 }
 
 function verdictText({ verdict, delta: { voc } }) {
@@ -395,17 +397,31 @@ export function renderRolloutCompare(block, context) {
   block.setContent(body);
 }
 
-const STEP_NAMES = { day: 'по дням', week: 'по неделям', month: 'по месяцам' };
+const DYNAMICS_STEPS = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
+const dynamicsStep = periodScaleMemory();
+/* Шаг, при котором в периоде одна точка, не предлагается: график с одной точкой не динамика */
+const stepsFor = (period) => DYNAMICS_STEPS.filter(({ value }) => buildTimeSeries([], period, value).length > 1);
 
 export function renderRolloutDynamics(block, context) {
   const comparison = comparisonOf(context);
   const { split, date } = comparison ?? {};
-  const series = split?.inside.rows.length ? rolloutSeries(split, context.period) : null;
+  const steps = stepsFor(context.period);
+  const chosen = dynamicsStep.scaleFor(context.period, rolloutScale(context.period));
+  const scale = steps.some(({ value }) => value === chosen) ? chosen : rolloutScale(context.period);
+  const series = split?.inside.rows.length ? rolloutSeries(split, context.period, scale) : null;
   /* Одна точка — не динамика: её уже показывает карточка выше */
   block.element.hidden = !series || series.points.length < 2;
   if (block.element.hidden) return;
-  block.setTitle(`VOC ${STEP_NAMES[series.scale]}`);
-  block.setHead({ controls: [compareLegend(GROUPS, { inside: 'line', outside: 'dash' })] });
+  block.setTitle('Динамика VOC');
+  block.setHead({ controls: [compareLegend(GROUPS, { inside: 'line', outside: 'dash' }), steps.length > 1 && scaleTabs({
+    label: 'Шаг динамики VOC',
+    options: steps,
+    selected: series.scale,
+    onSelect: (scale) => {
+      dynamicsStep.choose(scale, context.period);
+      renderRolloutDynamics(block, context);
+    },
+  })].filter(Boolean) });
   /* Отдельные шаги не проверяются: цвет — только у просвета в сторону вывода за весь период. */
   const { verdict, delta: { voc } } = compareGroups(split);
   const direction = verdict === 'differs' ? trendOf(DELTA_SHAPES.voc.round(voc)) : null;
