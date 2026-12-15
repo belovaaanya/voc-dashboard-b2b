@@ -646,7 +646,7 @@ function problemRow(item, { columns, selected, onSelect, base, groupPick, onGrou
   if (pattern) {
     const lines = element('span', 'problem-table__peak-lines');
     for (const line of item.peak.lines ?? [item.peak.label]) lines.append(element('span', null, line));
-    if (item.peak.title) lines.title = `${item.peak.label}. ${item.peak.title}`;
+    if (item.peak.title) lines.title = item.peak.title;
     peak.append(lines);
   } else peak.title = item.peak.kind === 'few' ? `Меньше ${complaints(PEAK_RULE.minComplaints)} — закономерность не ищется` : 'Закономерности нет';
   if (columns.analyst) row.append(peak);
