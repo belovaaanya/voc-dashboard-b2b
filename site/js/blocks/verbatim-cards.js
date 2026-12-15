@@ -3,7 +3,7 @@ import { delta } from '../components/delta.js';
 import { driverChip } from '../components/driver-chip.js';
 import { selectionChip } from '../components/focus-chip.js';
 import { icon } from '../ui/icons.js';
-import { element, withFullLabel } from '../ui/dom.js';
+import { element, overflowTitle, withFullLabel } from '../ui/dom.js';
 import { formatBucket, formatCount, formatDate, formatImpact, formatInterval, formatNumber, formatShare, plural, quoted } from '../core/format.js';
 import { metricSegments } from '../core/dimensions.js';
 import { driverRows, normalizeDriver } from '../state/driver-pick.js';
@@ -120,7 +120,7 @@ const GROUPINGS = {
     unit: 'проблемы' },
   domainType: { groupHead: 'Функ. область', groupTitle: 'Функциональная область', nameHead: 'Тип проблемы', none: NO_DOMAIN, all: 'Все функ. области',
     unit: 'типы проблем' },
-  categoryPair: { groupHead: 'Группа негатива', groupTitle: 'Группа категорий основного негатива', nameHead: 'Категория', nameTitle: 'Категория основного негатива', none: NO_CATEGORY_GROUP,
+  categoryPair: { groupHead: 'Группа негатива', groupTitle: 'Группа категорий основного негатива', nameHead: 'Категория', none: NO_CATEGORY_GROUP,
     all: 'Все группы', unit: 'категории' },
 };
 const grouping = () => GROUPINGS[selectedCut];
@@ -167,8 +167,8 @@ const headerHeight = (view) => parseFloat(view.getComputedStyle?.(view.document.
 
 /* Сводка (проблемы или категории со счётом) и исходные отзывы — два вида одних данных на одном месте карточки, без слоя */
 const VIEWS = [
-  { value: 'summary', label: 'Сводка', title: 'Проблемы или категории: число жалоб, доля и динамика' },
-  { value: 'reviews', label: 'Отзывы', title: 'Отзывы клиентов по строкам: дата, оценка, комментарий и признаки' },
+  { value: 'summary', label: 'Сводка' },
+  { value: 'reviews', label: 'Отзывы' },
 ];
 const VIEW_LABEL = 'Вид «Топ проблем»';
 
@@ -547,9 +547,7 @@ const NO_PATTERN = new Set(['few', 'none']);
 function textCell(text, className = 'problem-table__text') {
   if (text === null) return valueCell(null, className);
   const cell = element('td', className);
-  const value = element('span', null, text);
-  value.title = text;
-  cell.append(value);
+  cell.append(overflowTitle(element('span', null, text)));
   return cell;
 }
 
@@ -599,8 +597,7 @@ function problemRow(item, { columns, selected, onSelect, base, groupPick, onGrou
   const was = !Number.isFinite(item.previousCount) ? '' : absent ? ', в прошлом периоде не было' : `, было ${formatCount(item.previousCount)}`;
   button.setAttribute('aria-label', `${item.group ? `${item.group}: ` : ''}${nameOf(item)}. ${complaints(item.count)} за период${was}, ${formatShare(item.currentShare)}${absent ? '' : `, ${trend.label}`}${shareText}. ${comments(item.feed.length)}. Показать комментарии`);
   /* Название длиннее двух строк обрезается многоточием (на внутреннем span: у button clamp работает не везде) — целиком в подсказке */
-  const label = element('span', 'problem-table__name-text', nameOf(item));
-  label.title = nameOf(item);
+  const label = overflowTitle(element('span', 'problem-table__name-text', nameOf(item)));
   button.append(label);
   head.append(button);
 
@@ -779,7 +776,7 @@ function tableHead(context, columns) {
     if (title) cell.title = title;
     return cell;
   };
-  const { groupHead, groupTitle, nameHead, nameTitle } = grouping();
+  const { groupHead, groupTitle, nameHead } = grouping();
   /* J-521: сортировка — кнопкой в шапке колонки, у активной — треугольник направления и aria-sort */
   const sortable = (text, key, name, title) => {
     const cell = th(null, title);
@@ -813,17 +810,17 @@ function tableHead(context, columns) {
   head.append(parts);
   /* Шапки названия и группы — с источником классификации: разметка или категория из выгрузки */
   const hint = selectedCut === 'categoryPair' ? CLASSIFICATION_HINTS.dko : CLASSIFICATION_HINTS.labeling;
-  const nameCell = sortable(nameHead, 'value', `${nameHead} ${valueSortBasis(columns.analyst)}`, `${nameTitle ?? nameHead}. ${hint}`);
+  const nameCell = sortable(nameHead, 'value', `${nameHead} ${valueSortBasis(columns.analyst)}`, hint);
   nameCell.append(columns.resizer);
   /* Шапка группы — по левому краю, над значениями: значения группы стоят у названий */
   const groupCell = sortable(groupHead, 'group', `${groupHead} по частотности`, `${groupTitle}. ${hint}`);
   groupCell.classList.add('problem-table__group-head');
   row.append(nameCell, groupCell);
   /* J-139: «было» — за какой период. J-195: период — в подсказке шапки и «было», а не второй строкой шапки */
-  const was = columns.previousPeriod ? `было — за ${formatInterval(columns.previousPeriod)}` : null;
+  const was = columns.previousPeriod ? `Было — за ${formatInterval(columns.previousPeriod)}` : null;
   /* J-348: при выбранном накале или тоне числитель — жалобы выбора, база — весь срез: так и названо в подсказках шапки */
   const zoneBase = columns.tilePick ? `. ${PICK_BASE}` : '';
-  row.append(th('Жалоб', `Жалоб за период${was ? `; ${was}` : ''}${zoneBase ? `. Только жалобы: ${pickName(columns.tilePick)}` : ''}`),
+  row.append(th('Жалоб', [was, columns.tilePick && `Только жалобы: ${pickName(columns.tilePick)}`].filter(Boolean).join('. ')),
     th('Доля', `Доля жалоб — от кейсов с обратной связью, где проблема выявлена: без недозвонов, «без категории» и «Невозможно выделить проблему». Треугольник — изменение доли к прошлому периоду${zoneBase}`));
   const coverage = columns.coverage === null ? '' : `. Размечено ${formatNegative(columns.coverage)} оценок 1–4`;
   if (columns.analyst) {

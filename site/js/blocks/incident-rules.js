@@ -187,7 +187,7 @@ function memberRow({ cut, members }, label) {
   const values = element('dd', 'incident-item__values');
   for (const { key, voc, ratings: count } of members.slice(0, SHOWN_MEMBERS)) {
     const value = element('span', 'incident-item__member', label(cut, key));
-    value.title = `VOC ${formatVoc(voc)}, ${formatRatings(count)}`;
+    value.title = formatRatings(count);
     value.append(element('span', 'incident-item__voc', ` ${formatVoc(voc)}`), element('span', 'visually-hidden', `, ${formatRatings(count)}`));
     values.append(value);
   }

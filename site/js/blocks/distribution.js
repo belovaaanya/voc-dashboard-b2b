@@ -23,7 +23,6 @@ function distributionRow({ mark, count, share }) {
   row.setAttribute('tabindex', '0');
   row.setAttribute('role', 'img');
   row.setAttribute('aria-label', label);
-  row.title = label;
 
   const track = element('span', 'distribution-row__track');
   const fill = element('span', 'distribution-row__fill');

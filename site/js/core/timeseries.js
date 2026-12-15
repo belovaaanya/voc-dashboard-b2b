@@ -9,6 +9,9 @@ export const SCALE_OPTIONS = [
   { value: 'quarter', label: 'Кварталы' },
 ];
 
+/** Шаги лежат в разных годах: подпись шага без года была бы неоднозначной. */
+export const spansYears = (series) => series.length > 0 && series[0].from.slice(0, 4) !== series.at(-1).from.slice(0, 4);
+
 const SCALES = new Set(SCALE_OPTIONS.map(({ value }) => value));
 
 function minDate(left, right) {

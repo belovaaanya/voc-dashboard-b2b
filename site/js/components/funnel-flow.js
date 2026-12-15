@@ -227,7 +227,8 @@ export function funnelChip(parts, { quiet = false, compact = false } = {}) {
  */
 export function funnelSummary({ value, context, label = '', change = null, base = '', compact = false }) {
   const summary = element('div', compact ? 'funnel-summary funnel-summary--compact' : 'funnel-summary');
-  summary.title = [label, context, change ? base : ''].filter(Boolean).join('\n');
+  const hint = (compact ? [label, context, change ? base : ''] : [label]).filter(Boolean).join('\n');
+  if (hint) summary.title = hint;
   const lead = element('div', 'funnel-summary__lead');
   if (label) lead.append(element('span', 'visually-hidden', `${label}: `));
   /* Узкая карточка: в строке только доля и изменение — контекст и база в подсказке и для screen reader */

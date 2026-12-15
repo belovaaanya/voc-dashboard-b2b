@@ -126,6 +126,23 @@ export function hoverTooltip(target, lines, { follow = false, anchor } = {}) {
   panel.addEventListener('pointerleave', leave);
 }
 
+const CLIP_DEPTH = 2;
+const cuts = (node) => {
+  const { textOverflow, webkitLineClamp } = getComputedStyle(node);
+  if (textOverflow !== 'ellipsis' && !(Number(webkitLineClamp) > 0)) return false;
+  return node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1;
+};
+
+/** Полный текст `overflowTitle` уже виден целиком: многоточия нет ни у узла, ни внутри, ни у ближайших родителей. */
+export function shownInFull(node, hint) {
+  if (node.dataset?.overflowTitle === undefined || typeof getComputedStyle !== 'function') return false;
+  /* «Выписк…раздела»: обрезано посередине самим текстом (antidrivers.js) */
+  if (!node.textContent.includes(hint)) return false;
+  const around = [node, ...node.querySelectorAll('*')];
+  for (let parent = node.parentElement, depth = 0; parent && depth < CLIP_DEPTH; parent = parent.parentElement, depth += 1) around.push(parent);
+  return !around.some(cuts);
+}
+
 /**
  * Атрибут `title` — той же подсказкой и сразу: свою браузер показывает с задержкой.
  * На время показа `title` пуст — пустой гасит нативную; его смену или снятие кодом ловит MutationObserver.
@@ -192,6 +209,7 @@ export function titleTooltips(root = document) {
       observer?.observe(next, { attributes: true, attributeFilter: ['title'] });
     }
     if (activeClose !== release) closeHoverTooltip();
+    if (shownInFull(target, hint)) return;
     openPanel(panel);
     activeClose = release;
     const box = target.getBoundingClientRect();

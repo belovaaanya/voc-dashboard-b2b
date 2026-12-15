@@ -33,8 +33,8 @@ import { hoverTooltip } from '../components/hover-tooltip.js';
 import { chartTooltip, showChartTooltip } from '../components/chart-tooltip.js';
 import { icon } from '../ui/icons.js';
 import { DIMENSIONS, OS_ANDROID, OS_IOS, osName } from '../core/dimensions.js';
-import { element, withOverflowTitle } from '../ui/dom.js';
-import { bindShortWords, formatBucket, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
+import { element, overflowTitle, withOverflowTitle } from '../ui/dom.js';
+import { bindShortWords, formatBucket, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatMonth, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
 import { focusChip } from '../components/focus-chip.js';
 import { focusedContext } from '../state/focus.js';
 import { ROLE_FOCUS_PAGE, withFilter } from '../state/url-state.js';
@@ -50,6 +50,7 @@ import { heatCell } from '../components/heat-cell.js';
 import { statusPanel } from '../components/status-panel.js';
 import { groupStep } from '../state/group-step.js';
 import { dayCount } from '../core/dates.js';
+import { spansYears } from '../core/timeseries.js';
 
 /* J-31: дирекция скрыта. `ДКО` — не измерение шапки: добавляется отдельно, после продуктов */
 const DIMENSION_KEYS = ['trigger', 'product'];
@@ -75,7 +76,7 @@ const ORDER_DAMAGE = 'damage';
 const ORDER_OPTIONS = [{ value: ORDER_FREQUENCY, label: 'По частотности' }, { value: ORDER_DAMAGE, label: 'По урону' }];
 let selectedRowOrder = ORDER_FREQUENCY;
 const VERSION_OS_OPTIONS = [
-  { value: VERSION_OS_BOTH, label: 'Обе', title: 'Версии Android и iOS одним списком' },
+  { value: VERSION_OS_BOTH, label: 'Обе' },
   { value: OS_ANDROID, label: 'Android' },
   { value: OS_IOS, label: 'iOS' },
 ];
@@ -477,8 +478,7 @@ function heatmapLegend(items, note, title) {
   const legend = element('div', 'heatmap-legend');
   if (!items.length) {
     const text = element('p', 'heatmap-legend__note', bindShortWords(note));
-    text.title = note;
-    legend.append(text);
+    legend.append(overflowTitle(text, note));
     return legend;
   }
   const hint = element('span', 'heatmap-legend__hint');
@@ -592,8 +592,15 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead, 
   return toolbar;
 }
 
-/* Квартал — «II кв. 26»: по дате начала квартал не узнать; остальные шаги — дата начала интервала */
-const columnLabel = (column, scale) => (scale === 'quarter' ? formatBucket(column.from, scale) : formatDate(column.from));
+/* Квартал — «II кв. 26», месяц — «сен» (через год — «сен 26»), остальные шаги и выбранный день — дата начала */
+export function columnLabels(columns, scale) {
+  const withYear = spansYears(columns);
+  const single = columns.length === 1 && columns[0].from === columns[0].to;
+  return columns.map(({ from }) => {
+    if (scale === 'quarter') return formatBucket(from, scale);
+    return scale === 'month' && !single ? formatMonth(from, withYear) : formatDate(from);
+  });
+}
 
 /* Частотность `ДКО` уже стоит в самих ячейках: второй раз справа те же числа не нужны */
 const showsFrequency = (mode) => mode !== HIGHLIGHT_FREQUENCY;
@@ -617,10 +624,11 @@ function heatmapHead(columns, scale, frequency, rowTotals) {
     corner.append(captions);
   }
   headRow.append(corner);
-  for (const column of columns) headRow.append(element('th', 'heatmap__date', columnLabel(column, scale)));
+  const labels = columnLabels(columns, scale);
+  for (const label of labels) headRow.append(element('th', 'heatmap__date', label));
   if (frequency) {
     headRow.append(element('th', 'heatmap__freq-gap'));
-    for (const column of columns) headRow.append(element('th', 'heatmap__freq-date', columnLabel(column, scale)));
+    for (const label of labels) headRow.append(element('th', 'heatmap__freq-date', label));
   }
   /* Над частотностью — заголовок группы «Упоминаний»; над VOC группа не подписана, как в макете */
   const groupRow = element('tr', 'heatmap__groups');
@@ -900,7 +908,7 @@ export function renderAntidrivers(block, context) {
 
   const cutTabs = segmented({
     label: 'Ключевые срезы: разрез',
-    options: dimensions.map(({ key, title, fullTitle }) => ({ value: key, label: title, title: fullTitle })),
+    options: dimensions.map(({ key, title }) => ({ value: key, label: title })),
     selected: selectedAntidriverDimension,
     onSelect: (value) => {
       selectedAntidriverDimension = value;

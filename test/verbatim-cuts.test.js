@@ -181,7 +181,7 @@ test('R-49, J-139 название строки — значение разре�
   assert.deepEqual(heads(), ['Проблематика', 'Функ. область'], 'J-128: значение первым, группа — колонкой рядом');
   const total = block.element.querySelectorAll('.problem-table__head').find((node) => readableText(node).startsWith('Жалоб'));
   assert.equal(readableText(total), 'Жалоб', 'J-195: шапка короткая, период «было» — не второй строкой');
-  assert.match(total.title, /было — за 01\.04\.26\s*–\s*30\.04\.26/, 'J-139: период «было» — в подсказке шапки');
+  assert.match(total.title, /^Было — за 01\.04\.26\s*–\s*30\.04\.26/, 'J-139: период «было» — в подсказке шапки');
   assert.match(block.element.querySelector('.problem-table__was').title, /^Жалоб за 01\.04\.26\s*–\s*30\.04\.26$/, 'и в подсказке «было» строки');
   assert.ok(!block.element.querySelectorAll('.problem-table__head').map(readableText).includes('Частый триггер'), 'J-139: колонки частого триггера нет');
   const tabsOf = (label) => block.element.querySelectorAll('.segmented').find((group) => group.attributes['aria-label'] === label)

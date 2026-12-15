@@ -32,14 +32,14 @@ function antidriverCategoryValues(row, reference) {
 }
 
 /* `ДКО` — категория основного негатива факта (`R-38`, `R-48`): не фильтр шапки, поэтому не в `DIMENSIONS` */
-export const CATEGORY_CUT = { key: 'category', title: 'Категории негатива', fullTitle: 'Категория основного негатива', values: antidriverCategoryValues };
+export const CATEGORY_CUT = { key: 'category', title: 'Категории негатива', values: antidriverCategoryValues };
 
 /*
   J-112: разрез версий приложения — только у АБМ, хотя версии бывают и у НИБ. Номера версий
   iOS и Android независимы, поэтому разрез всегда по одной ОС: общей строки версии нет
 */
 export const VERSION_CHANNEL = 'АБМ';
-export const VERSION_CUT = { key: 'app_version', title: 'Версии', fullTitle: 'Версии приложения' };
+export const VERSION_CUT = { key: 'app_version', title: 'Версии' };
 export const NO_VERSION = 'Без версии';
 
 /* Порядок ОС в переключателе разреза «Версии» и в параметрах выгрузки (J-213) */

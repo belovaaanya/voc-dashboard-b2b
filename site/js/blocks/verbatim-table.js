@@ -5,7 +5,7 @@ import { driverRows } from '../state/driver-pick.js';
 import { groupedChoices, triggerChoices } from '../components/trigger-choices.js';
 import { tag } from '../components/tag.js';
 import { emptyValue } from '../components/empty-value.js';
-import { element, withFullLabel } from '../ui/dom.js';
+import { element, overflowTitle, withFullLabel } from '../ui/dom.js';
 import { copyButton } from '../components/copy-button.js';
 import { detailRows } from '../state/detail-event.js';
 import { formatCount, formatDate, quoted } from '../core/format.js';
@@ -320,7 +320,7 @@ export function tableRow(item, label, columns = COLUMNS, { expanded = null } = {
     /* Тон тега — у карточки по изменению доли; у строки его нет, поэтому нейтральный */
     if (signals) {
       cell.append(...signals.map((name) => tag(name, 'neutral')));
-      cell.title = text;
+      overflowTitle(cell, text);
     }
     else if (tagged) cell.append(tag(text, 'neutral'));
     else if (text === NONE) cell.append(emptyValue());
@@ -328,12 +328,12 @@ export function tableRow(item, label, columns = COLUMNS, { expanded = null } = {
     else cell.textContent = text;
     if (column.key === 'segment' && item.segment) withFullLabel(cell, label('segment', item.segment));
     /* Ячейки в одну строку: длинное значение обрезается многоточием, полное — в подсказке; короткое — без подсказки */
-    else if (!tagged && text !== NONE && text.length > LONG_CELL) cell.title = text;
+    else if (!tagged && text !== NONE && column.key !== 'comment' && text.length > LONG_CELL) overflowTitle(cell, text);
     if (column.key === 'comment' || column.key === 'expertise') {
       cell.className = `verbatim-table__text verbatim-table__text--${column.key}`;
-      if (text !== NONE) cell.title = text;
+      if (text !== NONE && column.key === 'expertise') overflowTitle(cell, text);
       /* J-348: цитата эмоции — слова комментария, по которым разметка определила эмоцию */
-      if (column.key === 'comment' && item.emotionQuote) cell.title = `${cell.title ? `${cell.title}\n` : ''}Эмоция ${quoted(item.emotion ?? 'нет данных')}: ${quoted(item.emotionQuote)}`;
+      if (column.key === 'comment' && item.emotionQuote) cell.title = `Эмоция ${quoted(item.emotion ?? 'нет данных')}: ${quoted(item.emotionQuote)}`;
     }
     if (column.key === 'comment') {
       cell.append(copyButton({

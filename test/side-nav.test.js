@@ -87,13 +87,14 @@ test('«Главная» — обычный пункт со значком-до�
   const titleIn = (collapsed) => {
     setNavCollapsed(collapsed);
     renderSideNav(host, { manifest, source: 'export', rowsInSlice: 1, page: 'voc', onNavigate() {} });
-    return link(host, 'role-accountant').title;
+    return ['role-accountant', 'roles'].map((page) => link(host, page).title);
   };
-  const expanded = titleIn(false);
-  const collapsed = titleIn(true);
-  assert.match(expanded, /по оценкам роли «Бухгалтер»/);
-  assert.match(collapsed, /^Бухгалтер — .*по оценкам роли/);
-  assert.notEqual(expanded, collapsed, 'positive control: подсказка следует за состоянием меню');
+  const [roleOpen, homeOpen] = titleIn(false);
+  const [roleCollapsed, homeCollapsed] = titleIn(true);
+  assert.ok(!roleOpen, 'имя роли видно — подсказка его не повторяет');
+  assert.equal(roleCollapsed, 'Бухгалтер', 'в свёрнутом меню подписи нет — имя подсказкой');
+  assert.match(homeOpen, /^VOC ролей канала/, 'positive control: пояснение с новым — в обоих состояниях');
+  assert.match(homeCollapsed, /^Главная — VOC ролей канала/);
 });
 
 test('подписи низа меню короткие: «Поделиться» с подтверждением «Скопировано», «Справка» с полным заголовком popover', async () => {
