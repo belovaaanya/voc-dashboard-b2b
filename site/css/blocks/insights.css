@@ -255,19 +255,21 @@
 
 .insight-row__headline,
 .insight-row__detail {
-  display: flex;
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
 
+/* Дата слева и VOC справа — одна строка; тег под ними на всю ширину */
 .insight-row__headline {
+  display: grid;
   grid-area: headline;
-  flex-direction: column;
-  align-items: flex-start;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .insight-row__type {
+  grid-column: 1 / -1;
+  justify-self: start;
   min-width: 0;
   max-width: 100%;
 }
@@ -281,13 +283,14 @@
 }
 
 .insight-row__value {
-  flex: 0 0 auto;
+  color: var(--color-text-secondary);
   font: var(--type-caption-strong);
   letter-spacing: var(--tracking-caption-strong);
+  white-space: nowrap;
 }
 
-/* Ревью 13.11: одна структура у всех строк — текст слева переносится внутри своей колонки, VOC всегда справа */
 .insight-row__detail {
+  display: flex;
   grid-area: detail;
   align-items: start;
   color: var(--color-text-tertiary);
@@ -304,12 +307,6 @@
 /* «· 103 оценки» не рвётся посередине: переносится только длинное имя разреза */
 .insight-row__part {
   white-space: nowrap;
-}
-
-.insight-row__value {
-  /* VOC — в зоне подписи у её последней строки: к строке даты и типа не поднимается */
-  align-self: flex-end;
-  color: var(--color-text-secondary);
 }
 
 /* ПД-252: поля аварии — каждое своей строкой */
