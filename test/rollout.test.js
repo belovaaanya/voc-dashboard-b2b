@@ -418,7 +418,7 @@ test('«Где разница»: четыре разреза; выбранные
   removeRollout(id);
 });
 
-test('полоска строки: точки групп, ореол только у неслучайной разницы, близкие точки, нет значения — нет полоски', () => {
+test('полоска строки: точки групп, ореол и тон от точки только у неслучайной разницы, близкие точки, нет значения — нет полоски', () => {
   const scale = gapScale([{ inside: { value: 4 }, outside: { value: 5 } }], { min: 1, max: 5, span: 0.2 });
   const draw = (inside, outside, tone = null) => gapNode({ inside: { value: inside }, outside: { value: outside } }, scale, tone);
   const points = (node) => node.querySelectorAll('.glass-bar-point').map((point) => point.getAttribute('class').match(/(?:ring|halo|tone--\w+)/g).join(' '));
@@ -434,6 +434,8 @@ test('полоска строки: точки групп, ореол тольк�
     assert.deepEqual([place(bar, '--rollout-from'), place(bar, '--rollout-to')], [scale.at(4), scale.at(5)]);
     assert.deepEqual(['inside', 'outside'].map((key) => place(node.querySelector(`.rollout-gap__point--${key}`), '--rollout-at')), [scale.at(left), scale.at(right)]);
   }
+  const tint = (node) => node.querySelector('.rollout-gap__tint')?.getAttribute('class').match(/--(start|end) tone--\w+/)[0] ?? null;
+  assert.deepEqual([tint(draw(4, 5)), tint(draw(4, 5, 'negative')), tint(draw(5, 4, 'positive'))], [null, '--start tone--negative', '--end tone--positive']);
   for (const [node, left] of [[draw(4, null), 'tone--quiet'], [draw(null, 4), 'ring tone--quiet']]) {
     assert.deepEqual(points(node), [left]);
     assert.equal(node.querySelectorAll('.glass-bar').length, 0);
