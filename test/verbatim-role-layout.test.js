@@ -53,8 +53,8 @@ for (const page of ['role-accountant', 'voc']) test(`${page}: под строк�
   assert.ok(panel.classList.contains('problem-spotlight--side'));
   assert.equal(panel.getAttribute('aria-label'), 'Выбранная проблема: Тема 00');
   assert.equal(names(block)[0].getAttribute('aria-controls'), panel.getAttribute('id'), 'строка управляет правой колонкой');
-  const [expand, summary, quotes] = panel.children;
-  assert.equal(expand.dataset.action, 'reviews-expand', 'первой в порядке Tab — «Открыть таблицу отзывов»');
+  const [summary, quotes] = panel.children;
+  assert.equal(summary.lastElementChild.getAttribute('aria-label'), 'Открыть отзывы: Тема 00', 'под графиком — переход к отзывам проблемы');
   assert.ok(summary.querySelector('.problem-spotlight__figures'), 'сверху — сводка');
   assert.equal(readableText(summary.querySelector('.problem-spotlight__caption')), 'Частотность по неделям', 'и динамика');
   assert.ok(quotes.classList.contains('problem-side__quotes'), 'под графиком — цитаты');
@@ -135,7 +135,7 @@ test('база цитат в карточке: разрез категорий, 
   const comment = { client_comment: 'Синтетическая цитата' };
   const category = complaintRows(3, { category: 'Категория', category_group: 'Группа' });
   const block = render('voc', { rows: category, slice: category, verbatim: { status: 'ready', data: { items: { C0: comment, C1: onlyExpertise, C2: onlyExpertise } } } });
-  const tabs = () => block.element.querySelectorAll('.segmented__tab');
+  const tabs = () => block.element.querySelector('.problem-toolbar').querySelectorAll('.segmented__tab');
   const initial = tabs()[0].dataset.label;
   const pickCut = (label) => tabs().find((node) => node.dataset.label === label).dispatch('click');
   pickCut('Категория негатива');
