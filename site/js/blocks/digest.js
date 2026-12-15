@@ -75,7 +75,7 @@ export function digestMonthControl(context, onChange) {
 }
 
 /* iOS — тихая серая (линия канала ярче и толще), Android — сине-фиолетовая: зелёный и красный значат «выше» и «ниже плана» */
-const PLATFORM_TONES = ['faint', 'indigo'];
+const PLATFORM_TONES = ['dim', 'indigo'];
 
 /* Подсказки точек доступны только указателю — те же значения текстом для screen reader */
 const pointsSummary = (points, pointTitle) => element('p', 'visually-hidden', points.map((_point, index) => pointTitle(index)).join('; '));
