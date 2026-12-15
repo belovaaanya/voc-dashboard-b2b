@@ -18,10 +18,13 @@
   align-items: stretch;
 }
 
-/* Средняя колонка шире: заголовок и переключатель категорий стоят в одну строку */
+/*
+  Средняя колонка — по содержимому: плитки рядом с названиями, остаток — сегментам и триггерам. Доли — от самой сетки:
+  раскрытое меню сужает её при том же окне, и пределы в пикселях отняли бы ширину у сегментов
+*/
 @media (min-width: 1400px) {
   .digest {
-    --digest-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1.11fr);
+    --digest-columns: minmax(0, 1.2fr) min(38.5%, calc(var(--space-10) * 12.25)) minmax(min(31.5%, calc(var(--space-10) * 8.75)), 1fr);
   }
 }
 
@@ -135,7 +138,7 @@
 
 /* Высоту линии задаёт карточка, а не пропорции viewBox: иначе широкая колонка растягивала бы карточку */
 :is(.digest-summary, .digest-segment) .sparkline-labels__plot {
-  min-height: calc(var(--space-10) * 1.5);
+  min-height: var(--sparkline-min-height, calc(var(--space-10) * 1.5));
 }
 
 :is(.digest-summary, .digest-segment) .sparkline--fill {
@@ -224,6 +227,8 @@
 }
 
 .digest-segment {
+  /* Линия ниже общей на место подписи минимума под ней: три сегмента остаются в экране */
+  --sparkline-min-height: calc(var(--space-10) * 1.2);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-4);

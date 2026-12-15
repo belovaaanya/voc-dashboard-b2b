@@ -358,6 +358,12 @@ export function labelledPoints(values) {
   return new Set([values.indexOf(Math.min(...known)), values.indexOf(Math.max(...known)), values.findLastIndex((value) => value !== null)]);
 }
 
+/** Сторона подписи точки линии недель: ни один сосед не ниже и хотя бы один выше — подпись под точкой, иначе она легла бы на линию. */
+export function weekLabelSide(values, index) {
+  const neighbours = [values[index - 1], values[index + 1]].filter((value) => value !== null && value !== undefined);
+  return neighbours.some((value) => value > values[index]) && neighbours.every((value) => value >= values[index]) ? 'below' : 'above';
+}
+
 /* Сегмент мобильного канала, у которого оценок за месяц меньше порога «Мало оценок» (`D-25`): вместо линии недель — оценки 5…1 */
 export function markSpread(rows) {
   return [5, 4, 3, 2, 1].map((mark) => {
