@@ -85,7 +85,7 @@ const BLOCKS = [
   /* J-348: эмоции — таблица и лента отзывов, только «Для аналитика», над таблицей прямой речи */
   { id: 'emotions', title: 'Эмоции', host: 'analyst-top', modifier: 'card--emotions', page: ANALYST_PAGE, render: renderEmotions, verbatim: true },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', page: ANALYST_PAGE, render: renderVerbatimTable, verbatim: true },
-  /* Сравнение выборок: список пинов, сравнение групп, динамика, продукты, триггеры и проблемы; период и фильтры — шапки */
+  /* Сравнение выборок: список пинов, сравнение групп, динамика и «Где разница»; период и фильтры — шапки */
   { id: 'rollout', title: 'Сравнение выборок', host: 'rollout', modifier: 'card--rollout card--page-head card--bare', render: renderRollout, page: 'rollout' },
   { id: 'rollout-compare', title: 'В раскатке и вне её', host: 'rollout', modifier: 'card--rollout-compare', render: renderRolloutCompare, page: 'rollout' },
   { id: 'rollout-dynamics', title: 'Динамика VOC', host: 'rollout', modifier: 'card--rollout-dynamics', render: renderRolloutDynamics, page: 'rollout' },

@@ -422,7 +422,7 @@ test('категории негатива — доля от всех оцено�
   assert.deepEqual(compare().map(([name]) => name), ['Тарифы', 'Исходная', 'Сервис'], 'positive control: без поля ДКО берётся исходная категория');
 });
 
-test('«Где разница»: четыре разреза; выбранные категории видны таблицей', () => {
+test('«Где разница»: разрезы продуктов, триггеров, проблем и категорий; выбранные категории видны таблицей', () => {
   const inside = group([2, 5], 1, { dko_category: null });
   inside.rows[0].dko_category = 'Тарифы';
   const { rows, data } = join(inside, group([2, 5], 100, { dko_category: null }));
@@ -471,13 +471,13 @@ test('«Где разница», версии: только в АБМ; плат�
   const parts = [versioned([5, 5, 4], 1, 'iOS', '12.3'), versioned([5, 4], 10, 'Android', '12.3'), versioned([3], 20, 'Android', '12.4'),
     versioned([5, 5], 1000, 'iOS', '12.3'), versioned([5], 1010, 'iOS', ' ')];
   const { rows, data } = join(...parts);
-  const split = splitByPins(rows, [...listOf(1, 3), ...listOf(10, 2), ...listOf(20, 1)], data, 0);
+  const split = splitByPins(rows, [...listOf(1, 3), ...listOf(10, 2), ...listOf(20, 1), ...listOf(1010, 1)], data, 0);
   const named = (list) => list.map(({ name, inside, outside }) => [name, inside.count, outside.count]);
-  assert.deepEqual(named(compareVersions(split)), [['iOS 12.3', 3, 2], ['Android 12.3', 2, 0], ['Android 12.4', 1, 0]], 'версия без номера не сравнивается');
+  assert.deepEqual(named(compareVersions(split)), [['iOS 12.3', 3, 2], ['Android 12.3', 2, 0], ['Android 12.4', 1, 0], ['iOS Без версии', 1, 0]], 'оценка без номера не теряется');
   assert.deepEqual(named(compareVersions(split, 'and')), [['12.3', 2, 0], ['12.4', 1, 0]]);
-  assert.deepEqual(named(compareVersions(split, 'ios')), [['12.3', 3, 2]]);
+  assert.deepEqual(named(compareVersions(split, 'ios')), [['12.3', 3, 2], ['Без версии', 1, 0]]);
 
-  const { id } = saveRollout({ name: 'Версии', date: '2026-04-01', pins: [...listOf(1, 3), ...listOf(10, 2), ...listOf(20, 1)] });
+  const { id } = saveRollout({ name: 'Версии', date: '2026-04-01', pins: [...listOf(1, 3), ...listOf(10, 2), ...listOf(20, 1), ...listOf(1010, 1)] });
   const block = createBlock({ id: 'rollout-cuts', title: 'Где разница' });
   const context = (channel) => ({
     period: { from: '2026-05-01', to: '2026-05-31' }, pins: { status: 'ready', data }, reference: null, slice: rows, rows, state: { rollout: id, channel },
@@ -495,7 +495,15 @@ test('«Где разница», версии: только в АБМ; плат�
   assert.match(textOf(block.element), /12\.4/);
   assert.doesNotMatch(textOf(block.element), /iOS 12\.3/);
   renderRolloutCuts(block, context('НИБ'));
-  assert.ok(!tabs().includes('Обе'), 'ушли из АБМ — вернулся первый разрез');
+  assert.ok(!tabs().includes('Обе'), 'ушли из АБМ — переключателя ОС нет');
+  assert.match(textOf(block.element), /Продукт/, 'ушли из АБМ — вернулся первый разрез');
+  const android = rows.filter((row) => row.device_os === 'Android');
+  renderRolloutCuts(block, context('АБМ'));
+  block.element.querySelectorAll('.segmented__tab').find((tab) => tab.textContent === 'Версии').click();
+  renderRolloutCuts(block, { ...context('АБМ'), slice: android });
+  assert.ok(!tabs().some((tab) => tab.startsWith('Обе')), 'одна ОС в срезе — выбирать нечего');
+  assert.match(textOf(block.element), /12\.4/);
+  assert.doesNotMatch(textOf(block.element), /Android 12/, 'одна ОС — номера без метки платформы');
   removeRollout(id);
 });
 

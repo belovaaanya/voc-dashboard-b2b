@@ -147,15 +147,12 @@
   padding-block: var(--space-4);
 }
 
+/* Отступ снизу — подпись группы не липнет к крупному числу */
 .rollout-group__name {
+  margin-block-end: var(--space-2);
   color: var(--color-text-secondary);
   font: var(--type-title);
   letter-spacing: var(--tracking-title);
-}
-
-/* Подпись группы не липнет к крупному числу */
-.rollout-group__name {
-  margin-block-end: var(--space-2);
 }
 
 /* Дельта — как у VOC дайджеста: крупнее подписи, по верху числа справа, с отступом от него */
