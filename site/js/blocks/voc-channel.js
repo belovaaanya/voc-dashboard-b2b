@@ -51,12 +51,6 @@ export function titleOf(state, dimensions, label) {
   return { text, full: full.join(', ') };
 }
 
-function emptyCaption() {
-  const row = element('span', 'metric__caption metric__caption--empty', '\u00a0');
-  row.setAttribute('aria-hidden', 'true');
-  return row;
-}
-
 /* Без плана (НИБ) строка коридора пустая той же высоты: при смене канала число и карточка не прыгают */
 function emptyPlanCaption() {
   const row = element('span', 'metric__meta metric__plan metric__caption--empty', '\u00a0');
@@ -105,8 +99,7 @@ export function renderVocChannel(block, context) {
   /*
     Анатомия сегментов: дельта VOC справа сверху от числа; без сравнения слот пуст и держит место (B-07).
     Нижняя строка — как у сегментов: объём с дельтой, прогноз незаконченного периода и пометка выборки.
-    Коридор плана — справа сверху, под бейджем плана: читается вместе с ним. На его прежнем месте между числом и
-    объёмом — пустая строка той же высоты: число и «N оценок» стоят, где стояли, карточка «дышит»
+    Коридор плана — справа сверху, под бейджем плана: читается вместе с ним. Число — сразу над объёмом
   */
   const count = slice.length;
   const previousCount = previousSlice?.length;
@@ -116,8 +109,8 @@ export function renderVocChannel(block, context) {
   */
   const forecast = forecastNode(count, previousCount, period, { focusable: true });
   const warning = sufficiencyNode(slice, { focusable: true });
-  const caption = metaRowNode(countGroupNode(count, previousCount, period, { warning, unfinishedDelta: false })) ?? emptyCaption();
+  const caption = metaRowNode(countGroupNode(count, previousCount, period, { warning, unfinishedDelta: false }));
   const layout = element('div', 'metric metric--big');
-  appendAll(layout, planCaptionNode(plan, { corner: true }) ?? emptyPlanCaption(), pairNode(formatVoc(value), leadNode(vocDelta(slice, previousSlice), { large: true, strong: true }), 'metric__value--big', { hint: forecast }), emptyCaption(), caption);
+  appendAll(layout, planCaptionNode(plan, { corner: true }) ?? emptyPlanCaption(), pairNode(formatVoc(value), leadNode(vocDelta(slice, previousSlice), { large: true, strong: true }), 'metric__value--big', { hint: forecast }), caption);
   block.setContent(layout);
 }

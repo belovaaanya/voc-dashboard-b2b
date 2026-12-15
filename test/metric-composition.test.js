@@ -99,8 +99,8 @@ test('большая карточка: объём оценок не дублир
     renderVocChannel(block, { slice, previousSlice, state: { channel: 'АБМ', filters: {} }, period: { from: '2026-05-01', to: '2026-05-31' }, reference: null, label: (key, code) => code, dimensions: [] });
     return [...content.children].map((child) => classes(child).find((name) => name.startsWith('metric__')));
   };
-  /* Без плана сверху — пустая строка коридора (J-545), затем число с дельтой, пустая строка и объём; без сравнения слот дельты пуст (B-07) */
-  const rows = ['metric__meta', 'metric__pair', 'metric__caption', 'metric__caption'];
+  /* Без плана сверху — пустая строка коридора (J-545), затем число с дельтой и объём; без сравнения слот дельты пуст (B-07) */
+  const rows = ['metric__meta', 'metric__pair', 'metric__caption'];
   assert.deepEqual(render(ratingsWithMarks([5, 4]), ratingsWithMarks([5])), rows);
   assert.deepEqual(render(ratingsWithMarks(Array(420).fill(5)), []), rows, 'пустой слот дельты держит место — число не прыгает (B-07)');
 });
