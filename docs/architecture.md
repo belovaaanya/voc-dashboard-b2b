@@ -187,7 +187,8 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `blocks/dynamics.js` | `chartSequence` | счётчик отрисовок: id SVG-узлов графика не повторяются |
 | `blocks/rollout.js` | `draft` | открытую форму раскатки: название и список до сохранения |
 | `blocks/rollout.js` | `storedFailed` | что список не записался на компьютер |
-| `blocks/rollout.js` | `selectedCut` | что сравнить: продукты, триггеры или проблемы |
+| `blocks/rollout.js` | `selectedCut` | что сравнить: продукты, триггеры, проблемы, категории или версии |
+| `blocks/rollout.js` | `selectedOs` | платформу версий: обе, Android или iOS |
 | `blocks/rollout.js` | `shownRows` | сколько строк сравнения раскрыто |
 | `blocks/rollout.js` | `latest` | контекст последней отрисовки для кнопок открытой формы |
 | `blocks/feature-rollouts.js` | `expandedVersions` | раскрытые версии диаграммы раскаток фич |

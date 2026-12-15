@@ -14,12 +14,14 @@ import { segmented } from '../components/segmented.js';
 import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import { valueDelta } from '../components/value-delta.js';
 import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
+import { OS_ANDROID, OS_IOS } from '../core/dimensions.js';
+import { offersVersions, versionOsChoices } from '../core/antidrivers.js';
 import { isIsoDate } from '../core/dates.js';
 import { trendOf } from '../core/metrics.js';
 import { SCALE_OPTIONS, buildTimeSeries } from '../core/timeseries.js';
 import { parsePinText } from '../core/pin-list.js';
 import { recentCache } from '../core/recent.js';
-import { MINIMUM_CLIENTS, PIN_KINDS, compareCategories, compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutScale, rolloutSeries, splitByPins } from '../core/rollout.js';
+import { MINIMUM_CLIENTS, PIN_KINDS, compareCategories, compareGroups, compareMarks, compareProblems, compareVersions, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutScale, rolloutSeries, splitByPins } from '../core/rollout.js';
 import { appState, postJson } from '../io/desktop.js';
 import { PIN_FILE_TYPES, readPinFile } from '../io/pin-file.js';
 import { NAME_MAX, currentRollout, listRollouts, removeRollout, saveRollout } from '../state/rollouts.js';
@@ -33,6 +35,12 @@ const PAGE_ROWS = 10;
 const CLIENTS = ['клиент', 'клиента', 'клиентов'];
 const CUTS = [{ value: 'products', label: 'Продукты' }, { value: 'triggers', label: 'Триггеры' }, { value: 'problems', label: 'Проблемы' },
   { value: 'categories', label: 'Категории негатива' }];
+/* Версии — только в канале с версиями приложения (АБМ), как разрез «Версии» ключевых срезов */
+const VERSIONS_CUT = { value: 'versions', label: 'Версии' };
+/* Платформа версий: по умолчанию обе одним списком, как на страницах ролей; выбор живёт, пока открыта страница */
+const OS_BOTH = 'both';
+const OS_OPTIONS = [{ value: OS_BOTH, label: 'Обе', title: 'Версии Android и iOS одним списком' }, { value: OS_ANDROID, label: 'Android' }, { value: OS_IOS, label: 'iOS' }];
+let selectedOs = OS_BOTH;
 
 /* Открытая форма: `{ id, name, date, text, message, form }`; пришли пины или сменился период — узел формы тот же, ввод и фокус на месте */
 let draft = null;
@@ -308,7 +316,7 @@ export function renderRollout(block, context) {
 
 /* Разбиение и строки — для последних срезов: «Показать ещё» и смена разреза не считают статистику заново */
 const splits = recentCache(4);
-const cutRows = recentCache(CUTS.length);
+const cutRows = recentCache(CUTS.length + OS_OPTIONS.length);
 
 /* Группы текущей раскатки; `null` — сравнивать нечего, и карточка скрыта: причину говорит первая карточка страницы */
 function comparisonOf(context) {
@@ -443,6 +451,7 @@ const CUT_VIEWS = {
   triggers: { ...vocView('trigger', 'Триггер'), note: 'VOC каждого триггера в двух группах, под числом — оценки.' },
   problems: complaintsView(compareProblems, 'problem', 'Проблема', 'Доля жалоб на проблему от всех оценок группы, под числом — жалобы.'),
   categories: complaintsView(compareCategories, 'category', 'Категория негатива', 'Доля жалоб с категорией негатива от всех оценок группы, под числом — жалобы.'),
+  versions: { ...vocView('app_version', 'Версия'), note: 'VOC каждой версии приложения в двух группах, под числом — оценки.', named: true },
 };
 const COLOUR_NOTE = 'Цветом и словами — разница, которая вряд ли случайна.';
 
@@ -484,7 +493,7 @@ function gapTable(rows, view, label) {
   const body = element('tbody');
   for (const row of rows) {
     const line = element('tr');
-    const name = element('th', null, label(view.dimension, row.name));
+    const name = element('th', null, view.named ? row.name : label(view.dimension, row.name));
     name.scope = 'row';
     const direction = row.verdict === 'differs' ? trendOf(view.shape.round(row.delta)) : null;
     const cells = [gapNode(row, scale, direction ? view.growth[direction] : null), withCount(row.inside, view.format), withCount(row.outside, view.format),
@@ -507,19 +516,37 @@ export function renderRolloutCuts(block, context) {
   const split = comparisonOf(context)?.split;
   block.element.hidden = !split?.inside.rows.length;
   if (block.element.hidden) return;
+  const cuts = offersVersions(context.rows, context.state.channel) ? [...CUTS, VERSIONS_CUT] : CUTS;
+  if (!cuts.some(({ value }) => value === selectedCut)) selectedCut = CUTS[0].value;
   const view = CUT_VIEWS[selectedCut];
   const redraw = () => renderRolloutCuts(block, context);
+  /* Платформы — из обеих групп: фильтр ОС в шапке сужает выбор, а при одной платформе выбирать нечего */
+  const platforms = selectedCut === VERSIONS_CUT.value ? versionOsChoices([...split.inside.rows, ...split.outside.rows]) : [];
+  if (!platforms.includes(selectedOs)) selectedOs = OS_BOTH;
+  const osTabs = platforms.length > 1 ? segmented({
+    label: 'Платформа версий',
+    options: OS_OPTIONS.filter(({ value }) => value === OS_BOTH || platforms.includes(value)),
+    selected: selectedOs,
+    onSelect: (value) => {
+      selectedOs = value;
+      shownRows = PAGE_ROWS;
+      redraw();
+    },
+  }) : null;
   block.setHead({ controls: [legendList([legendItem(GROUPS.inside, 'quiet', 'dot'), legendItem(GROUPS.outside, 'quiet', 'ring')]), segmented({
     label: 'Что сравнить',
-    options: CUTS,
+    options: cuts,
     selected: selectedCut,
     onSelect: (value) => {
       selectedCut = value;
       shownRows = PAGE_ROWS;
       redraw();
     },
-  })] });
-  const rows = cutRows(split, selectedCut, () => view.rows(split, context.reference));
+  }), osTabs].filter(Boolean) });
+  const os = selectedOs === OS_BOTH ? null : selectedOs;
+  const rows = selectedCut === VERSIONS_CUT.value
+    ? cutRows(split, `${selectedCut} ${selectedOs}`, () => compareVersions(split, os))
+    : cutRows(split, selectedCut, () => view.rows(split, context.reference));
   const page = (count) => {
     shownRows = count;
     redraw();
