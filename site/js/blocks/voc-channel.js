@@ -57,6 +57,13 @@ function emptyCaption() {
   return row;
 }
 
+/* Без плана (НИБ) строка коридора пустая той же высоты: при смене канала число и карточка не прыгают */
+function emptyPlanCaption() {
+  const row = element('span', 'metric__meta metric__plan metric__caption--empty', '\u00a0');
+  row.setAttribute('aria-hidden', 'true');
+  return row;
+}
+
 const TILE_SEGMENTS = new Set(metricSegments());
 
 /**
@@ -111,6 +118,6 @@ export function renderVocChannel(block, context) {
   const warning = sufficiencyNode(slice, { focusable: true });
   const caption = metaRowNode(countGroupNode(count, previousCount, period, { warning, unfinishedDelta: false })) ?? emptyCaption();
   const layout = element('div', 'metric metric--big');
-  appendAll(layout, planCaptionNode(plan, { corner: true }), pairNode(formatVoc(value), leadNode(vocDelta(slice, previousSlice), { large: true, strong: true }), 'metric__value--big', { hint: forecast }), emptyCaption(), caption);
+  appendAll(layout, planCaptionNode(plan, { corner: true }) ?? emptyPlanCaption(), pairNode(formatVoc(value), leadNode(vocDelta(slice, previousSlice), { large: true, strong: true }), 'metric__value--big', { hint: forecast }), emptyCaption(), caption);
   block.setContent(layout);
 }

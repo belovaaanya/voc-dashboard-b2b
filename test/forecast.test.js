@@ -124,6 +124,13 @@ test('FC-9 коридор плана — первым в большой карт
   assert.ok(!classes(planCaptionNode(plan)).includes('metric__plan'), 'в строке подписи дайджеста коридор — без угла');
   const css = readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
   assert.match(css, /\.metric__plan\s*\{[^}]*align-self:\s*flex-end;[^}]*margin-block-end:\s*auto/);
+  renderVocChannel(block, { slice: ratingsWithMarks([5, 4]), previousSlice: ratingsWithMarks([5]), state: { channel: 'НИБ', filters: {} },
+    period: { from: '2026-05-01', to: '2026-05-31' }, reference: { plan: [plan] }, label: (_d, code) => code, dimensions: [] });
+  const withoutPlan = [...content.children].map((child) => classes(child).filter((name) => name.startsWith('metric__') && name !== 'metric__meta').join(' '));
+  assert.equal(withoutPlan.length, order.length, 'без плана строк столько же — карточка не меняет высоту при смене канала');
+  assert.deepEqual(withoutPlan[0], 'metric__plan metric__caption--empty');
+  assert.equal(content.children[0].getAttribute('aria-hidden'), 'true');
+  assert.doesNotMatch(readableText(content), /План/);
 });
 
 test('FC-10 без прошлого периода слот дельты пуст: «?» встаёт к числу, а не за невидимым местом', async () => {
