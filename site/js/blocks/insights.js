@@ -470,31 +470,27 @@ export function eventRow(block, context, event, index) {
     row.append(accidentBody(text, event, index));
     return expandable(block, row, event, text);
   }
-  /*
-    Ревью 13.11: у всех строк одна структура — текст слева, VOC справа в своей колонке. Части строки после первой
-    («103 оценки», «началась до периода») не рвутся: переносится только длинное имя разреза
-  */
   const detail = element('span', 'insight-row__detail');
   const [lead, ...rest] = text.detail.split(' · ');
   const slice = element('span', 'insight-row__slice', lead);
   /* Неразрывны только короткие части (число оценок, «началась до периода»); описание аварии переносится как текст */
   for (const part of rest) slice.append(' ', part.length <= SHORT_PART ? element('span', 'insight-row__part', `· ${part}`) : `· ${part}`);
   detail.append(slice);
-  if (text.value !== null) {
-    /* Нет оценок за день — общий прочерк «нет значения» (аудит 13.11), а не своё тире */
-    const value = text.value === 'VOC —'
-      ? element('span', 'insight-row__value', 'VOC ')
-      : element('span', 'insight-row__value', text.value);
-    if (text.value === 'VOC —') value.append(emptyValue('нет оценок за день'));
-    const valueTitle = text.value === 'VOC —' ? 'За день события в этом разрезе нет оценок — VOC не рассчитывается.' : text.valueTitle;
-    if (valueTitle) value.title = valueTitle;
-    detail.append(value);
-  }
   row.append(detail);
   return row;
 }
 
-/* Встреча 15.12: у всех типов первая строка — дата (у аварии с временем), вторая — ярлык типа */
+function eventValue(text) {
+  /* Нет оценок за день — общий прочерк «нет значения» (аудит 13.11), а не своё тире */
+  const empty = text.value === 'VOC —';
+  const value = element('span', 'insight-row__value', empty ? 'VOC ' : text.value);
+  if (empty) value.append(emptyValue('нет оценок за день'));
+  const title = empty ? 'За день события в этом разрезе нет оценок — VOC не рассчитывается.' : text.valueTitle;
+  if (title) value.title = title;
+  return value;
+}
+
+/* Встреча 15.12: у всех типов первая строка — дата (у аварии с временем) и справа VOC, вторая — ярлык типа */
 function eventHeadline(text) {
   const headline = element('span', 'insight-row__headline');
   const { day, time } = text.when ?? { day: text.date };
@@ -502,7 +498,7 @@ function eventHeadline(text) {
   if (time) date.append(' ', element('span', 'insight-row__time', time));
   const type = element('span', 'insight-row__type');
   type.append(tag(text.title, text.color));
-  headline.append(date, type);
+  headline.append(date, ...(text.value === null ? [] : [eventValue(text)]), type);
   return headline;
 }
 
