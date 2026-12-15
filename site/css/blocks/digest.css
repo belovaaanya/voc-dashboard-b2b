@@ -571,21 +571,21 @@
 }
 
 /*
-  Горизонтальные полосы (триггеры, оценки 5…1): строка «название · полоса · число» в ритме строк таблиц дайджеста;
+  Горизонтальные полосы (продукты, оценки 5…1): строка «название · полоса · число» в ритме строк таблиц дайджеста;
   полоса растёт от нуля, длина — доля от самого длинного значения, цвет — направление
 */
-.digest-triggers,
-.digest-triggers__group {
+.digest-products,
+.digest-products__group {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.digest-triggers__group {
+.digest-products__group {
   gap: 0;
 }
 
-.digest-triggers__group + .digest-triggers__group {
+.digest-products__group + .digest-products__group {
   padding-top: var(--space-2);
 }
 
@@ -605,7 +605,7 @@
   min-height: var(--digest-row);
 }
 
-/* Название триггера переносится на вторую строку, а не режется многоточием: на 1280 колонка узкая */
+/* Название продукта переносится на вторую строку, а не режется многоточием: на 1280 колонка узкая */
 .digest-hbars__name {
   display: -webkit-box;
   overflow: hidden;
@@ -630,7 +630,7 @@
   background: linear-gradient(to right, var(--bar-base, transparent), var(--bar-tip, currentColor)) 0 0 / calc(100% / max(var(--bar, 0), 0.01)) 100% no-repeat;
 }
 
-/* Вклад — изменение VOC: «Подняли» — зелёные, «Снизили» — красные (правка пользователя 17.11; нейтральны только частоты и доли) */
+/* Влияние на VOC: драйверы — зелёные, антидрайверы — красные (правка пользователя 17.11; нейтральны только частоты и доли) */
 .digest-hbars__row--up {
   --bar-base: var(--contribution-up-base);
   --bar-tip: var(--contribution-up-tip);
@@ -641,7 +641,7 @@
   --bar-tip: var(--contribution-down-tip);
 }
 
-/* Число вклада — мелкое, поэтому ink тона; полоса — тоном направления (выше) */
+/* Число влияния — мелкое, поэтому ink тона; полоса — тоном направления (выше) */
 .digest-hbars__row--up .digest-hbars__impact {
   color: var(--color-positive-ink);
 }

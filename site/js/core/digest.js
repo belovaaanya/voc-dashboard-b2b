@@ -5,11 +5,10 @@
 */
 import { ignoredCauseKey } from './analytical-causes.js';
 import { CATEGORY_CUT, INFLUENCE_NEUTRAL, influenceOf } from './antidrivers.js';
-import { UNLABELLED, breakdown } from './breakdown.js';
+import { UNLABELLED, UNMAPPED, breakdown } from './breakdown.js';
 import { dashboardRows } from './cashback.js';
 import { latestDate, shiftDay, weekdayOf } from './dates.js';
 import { MIN_CANDIDATE_RATINGS } from './conclusion-pool.js';
-import { periodFactors } from './conclusions.js';
 import { DIMENSIONS, MOBILE_CHANNEL, OS_ANDROID, OS_IOS, metricSegments, osCode, osName } from './dimensions.js';
 import { normalizeLabel } from './labels.js';
 import { MARKS, negativeFeedback, voc } from './metrics.js';
@@ -30,14 +29,12 @@ const TABLE_MONTHS = 3;
 /* Вывод сегмента называет категории, доля жалоб которых сдвинулась хотя бы на 1 п. п. */
 const NOTE_SHIFT = 0.01;
 /* Триггеров в каждую сторону — три: экран дайджеста не перегружен (решение пользователя, 14.12) */
-const TRIGGER_FACTORS = 3;
 /* J-153: в группе ДКО — до трёх самых частых категорий; «Прочее» не показывается ни группой, ни категорией */
 const GROUP_CATEGORIES = 3;
 const HIDDEN_GROUPS = new Set(['прочее']);
 /* Групп таблицей — три, остальные — одной строкой под ней */
 export const SHOWN_GROUPS = 3;
 
-const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
 const PRODUCT = DIMENSIONS.find(({ key }) => key === 'product');
 
 const MONTH_RE = /^\d{4}-\d{2}$/;
@@ -267,22 +264,11 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
     }));
 }
 
-/* Вклады триггеров в изменение VOC с поправкой между двумя наборами оценок (D-10) */
-function triggerFactors(previous, current, reference, label) {
-  const corrected = (list) => dashboardRows(list, { includeCashback: false }, reference);
-  return periodFactors(corrected(previous), corrected(current), (row) => TRIGGER.values(row, reference), label);
-}
-
-/**
- * Триггеры: драйверы и антидрайверы месяца — вклад триггера в изменение VOC с поправкой к прошлому месяцу (`D-10`,
- * `periodFactors` «Главного вывода»): до трёх сильнейших вверх и вниз.
- */
-export function buildTriggers({ rows, month, reference, label }) {
-  const factors = triggerFactors(inMonth(rows, shiftMonth(month, -1)), inMonth(rows, month), reference, label);
-  /* Вклад, который округляется до нуля, не показываем: «Снизили VOC» с «0,000» спорит само с собой */
-  const pick = (list) => list.filter(({ impact }) => roundImpact(impact) !== 0).slice(0, TRIGGER_FACTORS)
-    .map(({ name, impact, voc: value, ratings }) => ({ name, impact, voc: value, ratings }));
-  return { delta: factors.delta, drivers: pick(factors.positive), antidrivers: pick(factors.negative) };
+/* В целом канале влияния мельче, чем в роли: порог «около нуля» оставлял один-два продукта — отсекается только «0,000» */
+/** Продукты месяца канала: VOC с поправкой и три сильнейших драйвера и антидрайвера по влиянию на него, как на плитках ролей. */
+export function buildProducts({ rows, month, reference }) {
+  const current = dashboardRows(inMonth(rows, month), { includeCashback: false }, reference);
+  return { voc: voc(current), ...productFactors(current, reference, (influence) => roundImpact(influence) !== 0) };
 }
 
 /**
@@ -390,7 +376,7 @@ export function markSpread(rows) {
 /*
   VOC ролей — плитка на роль клиента в канале шапки за месяц: VOC по переключателю «С кэшбеком» и дельтой к прошлому месяцу,
   оценки с дельтой, линии по неделям месяца и по месяцам полугода с коридором плана канала и продукты месяца:
-  топ-3 драйвера и топ-3 антидрайвера по влиянию (`roleFactors`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
+  топ-3 драйвера и топ-3 антидрайвера по влиянию (`productFactors`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
   слева Предприниматель и Бухгалтер, справа Альфа-Босс и Фин.эксперт
 */
 export const ROLE_ORDER = ['Предприниматель', 'Альфа-Босс', 'Бухгалтер', 'Фин.эксперт'];
@@ -462,19 +448,21 @@ function otherRoles(rows, rules) {
   return { total: top.reduce((sum, { count }) => sum + count, 0), roles: top.length, top: top.slice(0, OTHER_ROLES_SHOWN) };
 }
 
-/* Продукты роли по влиянию на её VOC за месяц — та же мера, что «Влияние» ключевых срезов (J-135); без порога с обеих
+/* Продукты по влиянию на VOC выборки (роль или канал) за месяц — та же мера, что «Влияние» ключевых срезов (J-135); без порога с обеих
    сторон сравнение с горсткой оценок давало бы влияние больше балла */
-const ROLE_FACTORS = 3;
-function roleFactors(rows, reference) {
-  const roleVoc = voc(rows);
+const PRODUCT_FACTORS = 3;
+const PRODUCT_PLACEHOLDERS = new Set([UNLABELLED, UNMAPPED]);
+const beyondNeutral = (influence) => Math.abs(influence) >= INFLUENCE_NEUTRAL;
+function productFactors(rows, reference, noticeable = beyondNeutral) {
+  const total = voc(rows);
   const products = breakdown(rows, (row) => PRODUCT.values(row, reference))
-    .filter(({ key, mentions }) => key !== UNLABELLED && !ignoredCauseKey('product', key)
+    .filter(({ key, mentions }) => !PRODUCT_PLACEHOLDERS.has(key) && !ignoredCauseKey('product', key)
       && mentions >= MIN_CANDIDATE_RATINGS && rows.length - mentions >= MIN_CANDIDATE_RATINGS)
-    .map((group) => ({ key: group.key, voc: group.voc, mentions: group.mentions, ...influenceOf(group, rows.length, roleVoc) }))
-    .filter(({ influence }) => influence !== null && Math.abs(influence) >= INFLUENCE_NEUTRAL);
+    .map((group) => ({ key: group.key, voc: group.voc, mentions: group.mentions, ...influenceOf(group, rows.length, total) }))
+    .filter(({ influence }) => influence !== null && noticeable(influence));
   const strongest = (sign) => products.filter(({ influence }) => influence * sign > 0)
     .sort((left, right) => (right.influence - left.influence) * sign)
-    .slice(0, ROLE_FACTORS);
+    .slice(0, PRODUCT_FACTORS);
   return { drivers: strongest(1), antidrivers: strongest(-1) };
 }
 
@@ -545,7 +533,7 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
         feedback: negativeFeedback(pick(current)),
         weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...ratingsVoc(pick(ratings)) })),
         monthly: trendMonths.map((key) => ({ month: key, ...ratingsVoc(pick(byMonth.get(key))) })),
-        ...roleFactors(pick(current), reference),
+        ...productFactors(pick(current), reference),
       };
     }),
   };
