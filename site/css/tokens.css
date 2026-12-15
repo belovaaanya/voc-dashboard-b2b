@@ -453,17 +453,9 @@
   --motion-base: 220ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Свечение за курсором: вне коридора плана — тоном плана, в плане и без плана — нейтральное */
+  /* Угол плитки без тона плана при наведении — нейтральный */
   --pointer-glow-color: #34353F;
   --pointer-glow-strength: 55%;
-  --pointer-glow-tone-strength: 14%;
-  --pointer-glow-positive-strength: 14%;
-  --pointer-glow-mid: 62%;
-  --pointer-glow-mid-at: 42%;
-  --pointer-glow-edge: 18%;
-  --pointer-glow-edge-at: 74%;
-  --pointer-glow-width: 46%;
-  --pointer-glow-tilt: -28deg;
   --motion-follow: 150ms;
   --motion-fade: 600ms;
   --motion-return: 500ms;
@@ -630,7 +622,8 @@
   /* Кромка статуса сегмента гаснет от правого верхнего угла (макет 5362:3956): эллипс 60 × 80 % */
   --plan-glow-rim-shape: ellipse 60% 80% at 100% 0;
   /* Плитка роли: свечение от нижнего левого угла, у крупного VOC; плитка вдвое шире сегмента — эллипс уже */
-  --plan-glow-shape-bottom-start: ellipse 40% 70% at 0 100%;
+  --role-glow-width: calc(var(--space-10) * 6);
+  --role-glow-height: 70%;
   --plan-glow-rim-shape-bottom-start: ellipse 40% 80% at 0 100%;
   --plan-glow-soft: 34%;
   --plan-glow-strong: 52%;
@@ -638,11 +631,11 @@
   --plan-glow-rim-strong: 90%;
   /* Зелёный угол и свечение плитки роли — оттенком коридора плана на её линии */
   --role-glow-positive: var(--color-positive);
-  /* Плитка роли ниже плана: красный угол вдвое тише сегментов — плитка крупнее, полная плотность выглядела агрессивно */
-  --role-glow-below-soft: 17%;
-  --role-glow-below-strong: 26%;
-  --role-glow-below-rim-soft: 30%;
-  --role-glow-below-rim-strong: 45%;
+  /* Плитка роли ниже плана: красный угол втрое тише сегментов — плитка крупнее, а угол ещё и тянется к курсору под текст */
+  --role-glow-below-soft: 10%;
+  --role-glow-below-strong: 16%;
+  --role-glow-below-rim-soft: 22%;
+  --role-glow-below-rim-strong: 34%;
   /* Влияние продуктов на плитке роли — 60 % тона по решению пользователя: ниже D-28 в тёмной, принято осознанно */
   --role-factor-tone: 60%;
   /* J-101: наведённая цветная карточка — тот же тон плотнее и шире, а не белая рамка */
@@ -964,11 +957,8 @@
   --card-shadow: var(--card-glow), 0 14px 18px rgba(51, 51, 89, 0.06);
   /* Наведение — та же тень на шаг глубже: макет состояние не задаёт */
   --card-shadow-hover: var(--card-glow), 0 18px 24px rgba(51, 51, 89, 0.1);
-  /* Плотнее — второстепенный и зелёный текст плитки опускаются ниже AA (test/pointer-glow.test.js) */
   --pointer-glow-color: #B7B8C4;
   --pointer-glow-strength: 30%;
-  --pointer-glow-tone-strength: 12%;
-  --pointer-glow-positive-strength: 34%;
   --role-glow-positive: #7FF3AF;
   --card-hover-edge: rgba(22, 23, 26, 0.22);
   --card-hover-wash: linear-gradient(rgba(22, 23, 26, 0.025), rgba(22, 23, 26, 0.025));
@@ -1029,7 +1019,11 @@
   --plan-glow-rim-shape: ellipse 66% 87% at 100% 0;
   --plan-glow-rim-shape-bottom-start: ellipse 25% 46% at 0 100%;
   /* На белом розовый расходился по всей плитке: угол — только под крупным VOC, заливка графика — у самых низких точек */
-  --plan-glow-shape-bottom-start: ellipse 23% 42% at 0 100%;
+  --role-glow-width: calc(var(--space-10) * 3.5);
+  --role-glow-height: 42%;
+  /* Плотнее — текст плитки на красном углу опускается ниже AA (test/pointer-glow.test.js) */
+  --role-glow-below-soft: 8%;
+  --role-glow-below-strong: 12%;
   --plan-fill-below-mid-opacity: 0;
   --summary-glow-shape: ellipse 76% 83%;
   --summary-glow-x: 50%;

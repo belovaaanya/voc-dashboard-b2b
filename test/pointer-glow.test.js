@@ -1,4 +1,4 @@
-/** Отклик на курсор: пятно на `.pointer-glow-host`, купол `.pointer-lean-host`; один обработчик, координаты — в rAF. */
+/** Отклик на курсор: свечение самой карточки — купол или угол — тянется к курсору; один обработчик, координаты — в rAF. */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,11 +7,12 @@ import { readFileSync } from 'node:fs';
 import { FakeElement, installFakeDocument } from './fake-dom.js';
 
 installFakeDocument();
-const { followStep, pointerGlow } = await import('../site/js/components/pointer-glow.js');
+const { cornerLean, followStep, pointerGlow } = await import('../site/js/components/pointer-glow.js');
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const CSS = read('site/css/components/pointer-glow.css');
 const TOKENS = read('site/css/tokens.css');
+const DIGEST = read('site/css/blocks/digest.css');
 const LIGHT_AT = TOKENS.indexOf(":root[data-theme='light']");
 
 function page({ matching = ['(hover: hover) and (pointer: fine)'] } = {}) {
@@ -19,50 +20,89 @@ function page({ matching = ['(hover: hover) and (pointer: fine)'] } = {}) {
   const frames = new Map();
   let nextFrame = 0;
   const rects = { reads: 0 };
-  const view = { opacity: 0 };
-  const card = (left, kind = 'pointer-glow-host') => {
-    const host = Object.assign(new FakeElement('section'), { className: `card ${kind}` });
+  const card = (left, kind = 'pointer-lean-host--corner') => {
+    const host = Object.assign(new FakeElement('section'), { className: `card pointer-lean-host ${kind}` });
     host.getBoundingClientRect = () => { rects.reads += 1; return { left, top: 100, width: 400, height: 300 }; };
-    host.closest = (selector) => (selector.split(', ').includes(`.${kind}`) ? host : null);
+    host.closest = (selector) => (selector === '.pointer-lean-host' ? host : null);
     return host;
   };
   const matches = new Set(matching);
   const win = {
     matchMedia: (query) => ({ get matches() { return matches.has(query); } }),
-    getComputedStyle: () => ({ opacity: String(view.opacity), getPropertyValue: () => '150ms' }),
+    getComputedStyle: () => ({ getPropertyValue: (name) => (name === '--pointer-lean-reach' ? '32px' : '150ms') }),
     requestAnimationFrame(callback) { nextFrame += 1; frames.set(nextFrame, callback); return nextFrame; },
     cancelAnimationFrame(id) { frames.delete(id); },
   };
   pointerGlow({ addEventListener: (type, listener) => { listeners[type] = listener; } }, win);
   const send = (type, target, clientX = 0, clientY = 0, rest = {}) => listeners[type]({ target, clientX, clientY, pointerType: 'mouse', relatedTarget: {}, ...rest });
   const frame = (now) => { const due = [...frames.values()]; frames.clear(); for (const callback of due) callback(now); };
-  const layers = (host) => host.querySelectorAll('.pointer-glow');
-  const lit = (host) => layers(host).some((layer) => layer.classList.contains('pointer-glow--on'));
-  const spot = (host) => ['x', 'y'].map((axis) => parseFloat(layers(host)[0].style.getPropertyValue(`--pointer-glow-${axis}`)));
   const lean = (host) => ['x', 'y'].map((axis) => parseFloat(host.style.getPropertyValue(`--pointer-lean-${axis}`)));
-  return { card, send, frame, frames, layers, lit, spot, lean, matches, rects, view };
+  const settle = (from) => { for (let now = from; now < from + 3000; now += 16) frame(now); };
+  return { card, send, frame, frames, lean, settle, matches, rects };
 }
 
 const outside = { closest: () => null };
 
-test('первое касание карточки ставит пятно сразу под курсор, дальше оно догоняет', () => {
-  const { card, send, frame, frames, layers, lit, spot } = page();
+const BOX = { left: 0, top: 100, width: 400, height: 300 };
+
+test('угол тянется к курсору на часть пути и останавливается на пределе, за кромку карточки не выходит', () => {
+  const at = (x, y) => cornerLean({ x, y }, BOX, 32);
+  assert.deepEqual(at(0, 400), { x: 0, y: -0 }, 'курсор в углу — сдвига нет');
+  assert.deepEqual(at(50, 350), { x: 10, y: -10 });
+  assert.deepEqual(at(390, 110), { x: 32, y: -32 }, 'курсор на графике — угол стоит на пределе');
+  for (let x = -50; x <= 450; x += 25) {
+    for (let y = 50; y <= 450; y += 25) {
+      const lean = at(x, y);
+      assert.ok(lean.x >= 0 && lean.x <= 32 && lean.y <= 0 && lean.y >= -32, `${x}, ${y} → ${lean.x}, ${lean.y}`);
+    }
+  }
+});
+
+/* px-выражения токенов: calc и var без процентов */
+const pixels = (css, name, from = TOKENS) => {
+  const value = css.match(new RegExp(`--${name}: ([^;]+);`))?.[1] ?? from.match(new RegExp(`--${name}: ([^;]+);`))[1];
+  const plain = value.replace(/var\(--([\w-]+)\)/g, (_, inner) => `(${pixels(css, inner, from)})`).replace(/calc|px/g, '');
+  assert.match(plain, /^[\d\s.+*/()-]+$/, name);
+  return Function(`return ${plain}`)();
+};
+
+test('пятно плитки роли и на пределе сдвига не доходит до правой части', () => {
+  const role = DIGEST.match(/\n\.card--role \{([^}]*)\}/)[1];
+  const column = DIGEST.match(/grid-template-columns: calc\(var\(--space-10\) \* (\d+)\) minmax/)[1] * pixels(TOKENS, 'space-10');
+  const zone = pixels(role, 'pointer-lean-zone');
+  const reach = pixels(role, 'pointer-lean-reach');
+  const side = pixels(TOKENS, 'card-padding') + column + pixels(TOKENS, 'space-8');
+  assert.ok(zone < side, `зона ${zone}, график с ${side}`);
+  assert.ok(reach > 0 && reach < zone / 4, 'слегка, а не за курсором');
+  for (const theme of [TOKENS, TOKENS.slice(LIGHT_AT)]) {
+    const radius = Math.min(pixels(theme, 'role-glow-width', TOKENS), zone - reach);
+    assert.ok(reach + radius <= zone, `край пятна ${reach + radius}, зона ${zone}`);
+  }
+  assert.match(role, /--card-plan-shape: ellipse min\(var\(--role-glow-width\), var\(--pointer-lean-width\)\) var\(--role-glow-height\) at var\(--pointer-lean-at\);/);
+  assert.match(CSS, /--pointer-lean-width: calc\(var\(--pointer-lean-zone\) - var\(--pointer-lean-reach\)\);/);
+  assert.match(CSS, /--pointer-lean-at: var\(--pointer-lean-x, 0px\) calc\(100% \+ var\(--pointer-lean-y, 0px\)\);/, 'в покое — нижний левый угол');
+});
+
+test('угол плавно едет к курсору, встаёт на пределе и возвращается в угол, когда курсор ушёл', () => {
+  const { card, send, frame, frames, lean, settle } = page();
   const host = card(50);
-  send('pointerover', host, 150, 200);
+  send('pointerover', host, 440, 110);
   frame(0);
-  assert.equal(lit(host), true);
-  assert.deepEqual(spot(host), [100, 100]);
-  assert.equal(frames.size, 0, 'курсор стоит — кадры не запрашиваются');
-  send('pointermove', host, 350, 200);
+  assert.deepEqual(lean(host), [0, 0], 'начинает со своего места');
   frame(16);
   frame(32);
-  const [x] = spot(host);
-  assert.ok(x > 100 && x < 300, `пятно в пути: ${x}`);
-  for (let now = 48; now < 3000; now += 16) frame(now);
-  assert.deepEqual(spot(host), [300, 100]);
-  assert.equal(frames.size, 0, 'пятно на месте — кадров нет');
-  assert.equal(layers(host).length, 1);
-  assert.equal(layers(host)[0].getAttribute('aria-hidden'), 'true');
+  assert.ok(lean(host)[0] > 0 && lean(host)[0] < 32, `в пути: ${lean(host)}`);
+  settle(48);
+  assert.deepEqual(lean(host), [32, -32]);
+  assert.equal(frames.size, 0, 'на месте — кадров нет');
+  send('pointerover', outside);
+  frame(4000);
+  frame(4016);
+  assert.ok(lean(host)[0] > 0 && lean(host)[0] < 32, 'едет назад, а не прыгает');
+  settle(4032);
+  assert.deepEqual(lean(host), [0, 0]);
+  assert.equal(frames.size, 0);
+  assert.equal(host.children.length, 0, 'второго пятна нет');
 });
 
 test('много движений за кадр — одно чтение размеров и один кадр', () => {
@@ -75,109 +115,44 @@ test('много движений за кадр — одно чтение раз
   assert.equal(rects.reads, 1);
 });
 
-test('уход с карточки, на другую карточку и из окна гасит пятно', () => {
-  const { card, send, frame, frames, lit } = page();
+test('уход на другую карточку и из окна возвращает угол', () => {
+  const { card, send, lean, settle } = page();
   const [first, second] = [card(0), card(500)];
-  send('pointermove', first, 10, 110);
-  frame(0);
-  send('pointermove', second, 510, 110);
-  frame(16);
-  assert.deepEqual([lit(first), lit(second)], [false, true]);
+  send('pointermove', first, 390, 110);
+  settle(0);
+  send('pointermove', second, 890, 110);
+  settle(3000);
+  assert.deepEqual([lean(first), lean(second)], [[0, 0], [32, -32]]);
   send('pointerout', second, 0, 0, { relatedTarget: null });
-  assert.equal(lit(second), false);
-  send('pointermove', first, 10, 110);
-  send('pointerover', outside);
-  assert.equal(frames.size, 0, 'отменённый кадр не зажжёт погашенное пятно');
-  assert.equal(lit(first), false);
+  settle(6000);
+  assert.deepEqual(lean(second), [0, 0]);
 });
 
-test('быстрый возврат: непогасшее пятно едет со своего места, погасшее появляется под курсором', () => {
-  const returned = (opacity) => {
-    const { card, send, frame, spot, view } = page();
-    const host = card(0);
-    send('pointermove', host, 10, 110);
-    frame(0);
-    send('pointerover', outside);
-    view.opacity = opacity;
-    send('pointermove', host, 390, 110);
-    frame(100);
-    return spot(host)[0];
-  };
-  assert.equal(returned(0.5), 10);
-  assert.equal(returned(0), 390);
-});
-
-test('купол карточки тянется к курсору и возвращается на место, слоя пятна нет', () => {
-  const { card, send, frame, frames, layers, lean } = page();
-  const host = card(0, 'pointer-lean-host');
+test('купол карточки идёт за курсором без предела угла; возврат в него — с его места', () => {
+  const { card, send, frame, lean, settle } = page();
+  const host = card(0, 'card--summary');
   send('pointerover', host, 200, 400);
   frame(0);
   assert.deepEqual(lean(host), [0, 0], 'курсор у своего места купола — сдвига нет');
   send('pointermove', host, 300, 200);
-  frame(16);
-  frame(32);
-  const [x, y] = lean(host);
-  assert.ok(x > 0 && x < 100 && y < 0 && y > -200, `купол в пути: ${x}, ${y}`);
-  for (let now = 48; now < 3000; now += 16) frame(now);
+  settle(16);
   assert.deepEqual(lean(host), [100, -200]);
   send('pointerover', outside);
-  frame(3000);
-  frame(3016);
-  assert.ok(lean(host)[0] > 0 && lean(host)[0] < 100, 'на уходе купол едет назад, а не прыгает');
-  for (let now = 3032; now < 6000; now += 16) frame(now);
-  assert.deepEqual(lean(host), [0, 0]);
-  assert.equal(frames.size, 0, 'вернулся — кадров нет');
-  assert.equal(layers(host).length, 0);
-});
-
-test('купол возвращается, пока курсор уже на пятне другой карточки', () => {
-  const { card, send, frame, frames, lean, lit } = page();
-  const [dome, tile] = [card(0, 'pointer-lean-host'), card(500)];
-  send('pointermove', dome, 300, 200);
-  for (let now = 0; now < 3000; now += 16) frame(now);
-  send('pointermove', tile, 510, 110);
-  for (let now = 3000; now < 6000; now += 16) frame(now);
-  assert.deepEqual(lean(dome), [0, 0]);
-  assert.equal(lit(tile), true);
-  assert.equal(frames.size, 0);
-});
-
-test('пятно гаснет, пока купол возвращается; возврат в купол — с его места', () => {
-  const { card, send, frame, frames, lean, lit } = page();
-  const [tile, dome] = [card(500), card(0, 'pointer-lean-host')];
-  send('pointermove', dome, 300, 200);
-  for (let now = 0; now < 3000; now += 16) frame(now);
-  send('pointermove', tile, 510, 110);
-  frame(3000);
-  send('pointerover', outside);
-  assert.equal(lit(tile), false);
-  assert.equal(frames.size, 1, 'гашение пятна не останавливает возврат купола');
-  frame(3016);
-  const [back] = lean(dome);
-  send('pointermove', dome, 300, 200);
-  frame(3032);
-  assert.ok(lean(dome)[0] >= back, `купол едет к курсору со своего места: ${back} → ${lean(dome)[0]}`);
-  assert.ok(lean(dome)[0] < 100);
-});
-
-test('включённое на ходу «меньше движения» возвращает купол сразу', () => {
-  const { card, send, frame, lean, matches } = page();
-  const host = card(0, 'pointer-lean-host');
+  frame(4000);
+  frame(4016);
+  const [back] = lean(host);
+  assert.ok(back > 0 && back < 100);
   send('pointermove', host, 300, 200);
-  for (let now = 0; now < 3000; now += 16) frame(now);
-  matches.add('(prefers-reduced-motion: reduce)');
-  send('pointermove', host, 310, 200);
-  frame(3000);
-  assert.deepEqual(lean(host), [0, 0]);
+  frame(4032);
+  assert.ok(lean(host)[0] >= back && lean(host)[0] < 100, `со своего места: ${back} → ${lean(host)[0]}`);
 });
 
-test('касание, меньше движения и меньше прозрачности — без свечения', () => {
+test('касание, меньше движения и меньше прозрачности — угол стоит', () => {
   const MOUSE = '(hover: hover) and (pointer: fine)';
   const run = (matching, pointerType) => {
-    const { card, send, layers } = page({ matching });
-    const host = card(0);
-    send('pointermove', host, 10, 110, { pointerType });
-    return layers(host).length;
+    const { card, send, frames } = page({ matching });
+    send('pointermove', card(0), 390, 110, { pointerType });
+    return frames.size;
   };
   assert.equal(run([MOUSE], 'mouse'), 1, 'positive control');
   assert.equal(run([MOUSE], 'touch'), 0);
@@ -186,15 +161,18 @@ test('касание, меньше движения и меньше прозра
   assert.equal(run([MOUSE, '(prefers-reduced-transparency: reduce)'], 'mouse'), 0);
 });
 
-test('настройка системы, включённая на ходу, гасит пятно', () => {
-  const { card, send, frame, lit, matches } = page();
-  const host = card(0);
-  send('pointermove', host, 10, 110);
-  frame(0);
-  assert.equal(lit(host), true, 'positive control');
-  matches.add('(prefers-reduced-motion: reduce)');
-  send('pointermove', host, 12, 110);
-  assert.equal(lit(host), false);
+test('включённое на ходу «меньше движения» возвращает свечение сразу', () => {
+  for (const kind of ['card--summary', 'pointer-lean-host--corner']) {
+    const { card, send, frame, lean, settle, matches } = page();
+    const host = card(0, kind);
+    send('pointermove', host, 300, 200);
+    settle(0);
+    assert.notDeepEqual(lean(host), [0, 0], 'positive control');
+    matches.add('(prefers-reduced-motion: reduce)');
+    send('pointermove', host, 310, 200);
+    frame(4000);
+    assert.deepEqual(lean(host), [0, 0]);
+  }
 });
 
 test('шаг к цели не зависит от частоты кадров', () => {
@@ -204,23 +182,25 @@ test('шаг к цели не зависит от частоты кадров', 
 });
 
 const styleOffences = (css) => [
-  [/\.pointer-glow \{[^}]*pointer-events: none;/, 'перехватывает клики'],
-  [/\.pointer-glow \{[^}]*z-index: -2;/, 'поверх содержимого или свечения плана'],
-  [/\.pointer-glow-host \{[^}]*isolation: isolate;/, 'уходит под карточку'],
-  [/@media \(prefers-reduced-motion: reduce\), \(prefers-reduced-transparency: reduce\), not all and \(hover: hover\) \{\s*\.pointer-glow \{\s*display: none;/, 'не выключается'],
-  [/\[data-plan-glow\^='above'\][^{]*\{[^}]*--card-plan-tone-positive, var\(--color-positive\)/, 'выше плана — не зелёное'],
-  [/\[data-plan-glow\^='below'\][^{]*\{[^}]*--pointer-glow-color: var\(--color-negative\)/, 'ниже плана — не красное'],
+  [/::after \{[^}]*pointer-events: none;/, 'перехватывает клики'],
+  [/::after \{[^}]*z-index: -1;/, 'поверх содержимого'],
+  [/\.pointer-lean-host--corner \{[^}]*isolation: isolate;/, 'уходит под карточку'],
+  [/@media \(prefers-reduced-motion: reduce\), \(prefers-reduced-transparency: reduce\), not all and \(hover: hover\) \{[^{]*::after \{\s*display: none;/, 'не выключается'],
+  [/:not\(\[data-plan-glow\^='above'\], \[data-plan-glow\^='below'\]\)::after \{[^}]*radial-gradient\(var\(--card-plan-shape\)/, 'нейтральное — не на месте угла или поверх цветного'],
+  [/:hover::after \{\s*opacity: 1;\s*transition:/, 'не проявляется плавно'],
+  [/^(?![\s\S]*(?<!:hover)::after \{[^}]*transition:)/, 'вспыхивает при смене данных'],
 ].filter(([rule]) => !rule.test(css)).map(([, name]) => name);
 
-test('слой под содержимым, клики не перекрывает, тон — по плану', () => {
+test('нейтральный угол под содержимым, клики не перекрывает, на цветной не ложится', () => {
   assert.deepEqual(styleOffences(CSS), []);
   assert.deepEqual(styleOffences(CSS.replace('pointer-events: none;', '')), ['перехватывает клики'], 'positive control');
-  assert.deepEqual(styleOffences(CSS.replace('z-index: -2', 'z-index: 1')), ['поверх содержимого или свечения плана'], 'positive control');
+  assert.deepEqual(styleOffences(CSS.replace('  opacity: 0;', '  opacity: 0;\n  transition: opacity 1s;')), ['вспыхивает при смене данных'], 'positive control');
+  assert.deepEqual(styleOffences(CSS.replace('z-index: -1', 'z-index: 1')), ['поверх содержимого'], 'positive control');
 });
 
-test('каркас включает свечение: пятно — у плиток ролей, купол за курсором — у «Главного вывода»', () => {
+test('каркас включает свечение: угол — у плиток ролей, купол за курсором — у «Главного вывода»', () => {
   assert.match(read('site/js/main.js'), /^\s+pointerGlow\(\);$/m);
-  assert.match(read('site/js/main.js').match(/id: `role-\$\{index \+ 1\}`[^\n]*/)?.[0] ?? '', /pointer-glow-host/);
+  assert.match(read('site/js/main.js').match(/id: `role-\$\{index \+ 1\}`[^\n]*/)?.[0] ?? '', /pointer-lean-host pointer-lean-host--corner/);
   assert.match(read('site/js/main.js').match(/id: 'summary'[^\n]*/)?.[0] ?? '', /modifier: 'card--summary pointer-lean-host'/);
   assert.match(read('site/css/blocks/conclusion.css'), /var\(--pointer-lean-x, 0px\) \* var\(--summary-lean-x\)\) calc\(var\(--summary-y\) \+ var\(--pointer-lean-y, 0px\) \* var\(--summary-lean-y\)\)/);
 });
@@ -234,16 +214,16 @@ const ratio = (one, two) => {
   const [light, dark] = [luminance(one), luminance(two)].sort((a, b) => b - a);
   return (light + 0.05) / (dark + 0.05);
 };
-const light = (name) => TOKENS.slice(LIGHT_AT).match(new RegExp(`--${name}: ([^;]+);`))[1];
+const light = (name) => (TOKENS.slice(LIGHT_AT).match(new RegExp(`--${name}: ([^;]+);`)) ?? TOKENS.match(new RegExp(`--${name}: ([^;]+);`)))[1];
 const share = (name) => parseFloat(light(name)) / 100;
 
-test('светлая тема: второстепенный и зелёный текст в центре пятна проходят AA', () => {
+test('светлая тема: второстепенный и зелёный текст в центре угла проходят AA, и когда он сдвинут под текст', () => {
   const [, r, g, b, alpha] = light('color-text-tertiary').match(/rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/).map(Number);
   const worst = (background, colour, strength) => {
     const under = mix(rgb(colour), rgb(background), strength);
     return Math.min(ratio(mix([r, g, b], under, alpha), under), ratio(rgb(light('color-positive-ink')), under));
   };
-  const glows = [['pointer-glow-color', 'pointer-glow-strength'], ['color-negative', 'pointer-glow-tone-strength'], ['role-glow-positive', 'pointer-glow-positive-strength']];
+  const glows = [['pointer-glow-color', 'pointer-glow-strength'], ['color-negative', 'role-glow-below-strong'], ['role-glow-positive', 'plan-glow-strong']];
   for (const background of ['#FFFFFF', light('workspace-solid')]) {
     for (const [colour, strength] of glows) {
       const level = worst(background, light(colour), share(strength));
@@ -253,16 +233,16 @@ test('светлая тема: второстепенный и зелёный т
   assert.ok(worst(light('workspace-solid'), light('pointer-glow-color'), 0.55) < 4.5, 'positive control: плотность образца не прошла бы');
 });
 
-test('тёмная тема: красный текст в центре красного пятна проходит AA, второстепенный — не ниже 3 : 1', () => {
+test('тёмная тема: красный текст в центре красного угла проходит AA, второстепенный — не ниже 3 : 1', () => {
   const token = (name) => TOKENS.slice(0, LIGHT_AT).match(new RegExp(`--${name}: ([^;]+);`))[1];
   const surface = rgb(token('color-surface'));
   const alpha = Number(token('color-text-tertiary').match(/([\d.]+)\)$/)[1]);
   const under = (colour, strength) => mix(rgb(colour), surface, strength);
   const red = (strength) => ratio(rgb(token('color-negative')), under(token('color-negative'), strength));
   const strengthOf = (name) => parseFloat(token(name)) / 100;
-  assert.ok(red(strengthOf('pointer-glow-tone-strength')) >= 4.5);
-  assert.ok(red(0.2) < 4.5, 'positive control: плотнее не прошло бы');
-  for (const [colour, strength] of [['pointer-glow-color', 'pointer-glow-strength'], ['color-negative', 'pointer-glow-tone-strength'], ['color-positive', 'pointer-glow-positive-strength']]) {
+  assert.ok(red(strengthOf('role-glow-below-strong')) >= 4.5);
+  assert.ok(red(0.26) < 4.5, 'positive control: плотнее не прошло бы');
+  for (const [colour, strength] of [['pointer-glow-color', 'pointer-glow-strength'], ['color-negative', 'role-glow-below-strong']]) {
     const background = under(token(colour), strengthOf(strength));
     assert.ok(ratio(mix([255, 255, 255], background, alpha), background) >= 3, colour);
   }

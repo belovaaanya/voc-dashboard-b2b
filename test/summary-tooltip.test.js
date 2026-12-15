@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeElement, installFakeDocument } from './fake-dom.js';
-import { hoverTooltip, closeHoverTooltip, titleTooltips } from '../site/js/components/hover-tooltip.js';
+import { hoverTooltip, closeHoverTooltip, titleTooltips, tooltipPosition } from '../site/js/components/hover-tooltip.js';
 
 installFakeDocument();
 
@@ -165,3 +165,76 @@ test('touch and focus without focus-visible keep the title untouched', () => wit
   assert.equal(panel(), null);
   assert.equal(cell.getAttribute('title'), 'Полный текст');
 }));
+
+test('tooltip opens by the point, never over it and never outside the window', () => {
+  const view = { width: 1000, height: 600 };
+  const size = { width: 300, height: 150 };
+  const place = (x, top, rest = {}) => tooltipPosition({ box: { top, bottom: top + 40 }, at: { left: x, right: x }, size, view, ...rest });
+  assert.deepEqual(place(400, 100), { x: 400, y: 148 }, 'под строкой, от курсора');
+  assert.deepEqual(place(400, 500), { x: 400, y: 342 }, 'у нижнего края — над строкой');
+  assert.deepEqual(place(950, 100), { x: 692, y: 148 }, 'у правого края — внутри окна');
+  assert.deepEqual(place(-20, 100), { x: 8, y: 148 }, 'точка за левым краем');
+  const low = { view: { width: 1000, height: 260 } };
+  assert.equal(place(400, 110, low).x, 416, 'тесно и сверху и снизу — справа от точки');
+  assert.equal(place(900, 110, low).x, 584, 'справа места нет — слева от точки');
+  for (let x = 0; x <= 1000; x += 50) {
+    for (let top = 0; top <= 560; top += 40) {
+      const at = place(x, top);
+      assert.ok(at.x >= 8 && at.x + size.width <= 992 && at.y >= 8 && at.y + size.height <= 592, `${x}, ${top}: в окне`);
+      assert.ok(at.y >= top + 40 || at.y + size.height <= top || at.x > x || at.x + size.width < x, `${x}, ${top}: точка открыта`);
+    }
+  }
+});
+
+test('long target: tooltip follows the pointer, keyboard focus puts it by the anchor', () => {
+  globalThis.innerWidth = 1400;
+  globalThis.innerHeight = 800;
+  const lane = document.createElement('div');
+  const dot = document.createElement('span');
+  lane.append(dot);
+  lane.getBoundingClientRect = () => ({ left: 100, right: 1300, top: 200, bottom: 240 });
+  dot.getBoundingClientRect = () => ({ left: 700, right: 708, top: 220, bottom: 228 });
+  const plain = document.createElement('div');
+  plain.getBoundingClientRect = lane.getBoundingClientRect;
+  hoverTooltip(lane, ['Фича'], { follow: true, anchor: () => dot });
+  hoverTooltip(plain, ['Причина']);
+  const panel = () => document.body.querySelector('.summary-tooltip');
+  const left = () => panel().style.getPropertyValue('left');
+  Object.defineProperties(FakeElement.prototype, { offsetWidth: { value: 200, configurable: true, writable: true }, offsetHeight: { value: 100, configurable: true, writable: true } });
+  try {
+    lane.dispatch('pointerenter', { clientX: 300 });
+    assert.equal(left(), '300px');
+    assert.ok(panel().classList.contains('summary-tooltip--follow'), 'не перехватывает мышь на пути к строке ниже');
+    lane.dispatch('pointermove', { target: lane, clientX: 900 });
+    assert.equal(left(), '900px');
+    assert.equal(panel().style.getPropertyValue('top'), '248px', 'под строкой: точка открыта');
+    lane.dispatch('focus');
+    assert.equal(left(), '900px', 'щелчок по строке подсказку не переставляет');
+    document.dispatch('keydown', { key: 'Escape' });
+    lane.dispatch('pointermove', { target: lane, clientX: 950 });
+    assert.equal(panel(), null, 'закрытую движение не открывает');
+    lane.dispatch('focus');
+    assert.equal(left(), '700px', 'с клавиатуры — у точки');
+    lane.getBoundingClientRect = () => ({ left: 100, right: 1300, top: 400, bottom: 440 });
+    document.dispatch('scroll');
+    assert.equal(panel().style.getPropertyValue('top'), '448px', 'Tab прокрутил страницу — подсказка осталась у строки');
+    lane.getBoundingClientRect = () => ({ left: 100, right: 1300, top: -80, bottom: -40 });
+    document.dispatch('scroll');
+    assert.equal(panel(), null, 'строка ушла из окна — подсказка закрыта');
+    lane.dispatch('focus');
+    closeHoverTooltip();
+
+    plain.dispatch('pointerenter', { clientX: 600 });
+    plain.dispatch('pointermove', { target: plain, clientX: 900 });
+    assert.equal(left(), '600px', 'без follow стоит, где открылась');
+    closeHoverTooltip();
+    plain.dispatch('pointerenter', {});
+    assert.equal(left(), '100px', 'наведение без координат (hoverThrough) — у цели');
+  } finally {
+    closeHoverTooltip();
+    delete FakeElement.prototype.offsetWidth;
+    delete FakeElement.prototype.offsetHeight;
+    delete globalThis.innerWidth;
+    delete globalThis.innerHeight;
+  }
+});

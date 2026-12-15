@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { areaPaths, chartDomain, curveSamples, gapPaths, hitColumns, labelOrder, linePaths, pillStart, placeLabels, plotPoints } from '../site/js/core/chart-geometry.js';
+import { areaPaths, chartDomain, curveSamples, gapPaths, hitColumns, keyPoints, labelOrder, linePaths, pillStart, placeLabels, plotPoints } from '../site/js/core/chart-geometry.js';
 
 test('DYN-8 chart domain SHOULD include current, previous and plan values', () => {
   assert.deepEqual(
@@ -219,4 +219,14 @@ test('R-50 плашка перекрестья стоит по центру от
   assert.equal(pillStart(4, 18, 0, 200), 0);
   assert.equal(pillStart(198, 18, 0, 200), 182);
   assert.equal(pillStart(-30, 56, -44, 900), -44);
+});
+
+test('подписи значений: короткий ряд — все точки, длинный — минимум, максимум и крайние', () => {
+  const long = [4.8, 4.9, 4.6, 4.7, 5, 4.85, 4.75];
+  assert.deepEqual(keyPoints(long, 5), [2, 4, 0, 6], 'экстремумы — первыми: при тесноте остаются они');
+  assert.deepEqual([...keyPoints(long, 7)].sort(), [0, 1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(keyPoints([null, null, 4.8, 5, 4.9, 4.7, null], 3), [5, 3, 2], 'крайние — с оценками; совпавшая с экстремумом не повторяется');
+  assert.deepEqual(keyPoints([null, null, null, null], 3), []);
+  assert.deepEqual(keyPoints([null, null, null, 4.8, 4.9, 4.7, 4.85], 5), [5, 4, 3, 6], 'порог — по шагам, а не по оценкам: поздняя раскатка на длинном графике');
+  assert.equal(keyPoints([5, 5, 5, 5, 5], 3).length, 2, 'ровный ряд — только крайние');
 });

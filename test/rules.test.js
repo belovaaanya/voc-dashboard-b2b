@@ -458,7 +458,7 @@ const RULES = [
     text: 'code',
     forbidden: /(?<![\w.\/-])pointer-glow(?![\w.-])|(?<![\w.\/-])pointer-glow--|\.pointer-glow(?:-host)?(?![\w-]|\.js|\.css)|['"`]--pointer-(?:glow|lean)-[xy]/,
     bad: "element('span', 'pointer-glow'); .card--x .pointer-glow { opacity: 1; } layer.style.setProperty('--pointer-glow-x', x); card.style.setProperty('--pointer-lean-y', y);",
-    good: "import { pointerGlow } from './components/pointer-glow.js'; const modifier = 'card--role pointer-glow-host'; .x { --pointer-glow-width: 40%; background-position: calc(var(--pointer-lean-x, 0px) * 1) 0; }",
+    good: "import { pointerGlow } from './components/pointer-glow.js'; const modifier = 'card--role pointer-lean-host pointer-lean-host--corner'; .x { --pointer-lean-reach: 32px; background-position: calc(var(--pointer-lean-x, 0px) * 1) 0; }",
     allow: {},
   },
   {

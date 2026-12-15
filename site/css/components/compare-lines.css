@@ -51,3 +51,15 @@
 .compare-lines__hit {
   fill: transparent;
 }
+
+/* Значение у точки: на линии не ложится (appendValues), поэтому ореол не нужен */
+.compare-lines__value {
+  fill: var(--color-text-secondary);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
+  pointer-events: none;
+}
+
+.compare-lines__value.compare-key--inside {
+  fill: var(--color-text-strong);
+}
