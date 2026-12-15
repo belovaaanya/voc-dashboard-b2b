@@ -3,7 +3,7 @@
 import { ABOVE, BELOW, VOC_METRIC, compareAnomalies, isWorkingDay, workingDays } from './anomalies.js';
 import { numberedVersionKey, splitVersionKey, versionKey } from './antidrivers.js';
 import { earliestDate, daysBetween, shiftDay } from './dates.js';
-import { UNLABELLED } from './breakdown.js';
+import { UNLABELLED, UNMAPPED } from './breakdown.js';
 import { DIMENSIONS, osName } from './dimensions.js';
 import { CRITICAL_DROP_FDR } from './critical-drop.js';
 import { formatCompactDuration, formatNumber, plural } from './format.js';
@@ -238,7 +238,7 @@ const NEW_SLICE_CUTS = ['trigger', 'role', 'segment', 'product'].map((key) => DI
 export const NEW_SLICE_MIN_DAILY = 5;
 
 /* Служебные значения-заглушки разреза — не новые срезы: так подписаны оценки без сопоставления, сегмента, разметки */
-const PLACEHOLDERS = new Set([UNLABELLED, 'Без сопоставления', 'Без сегмента']);
+const PLACEHOLDERS = new Set([UNLABELLED, UNMAPPED, 'Без сегмента']);
 
 /*
   Значение, которого раньше не было, считается новым срезом, когда по нему пошёл поток: первый день с

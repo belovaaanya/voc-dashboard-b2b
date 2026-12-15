@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { channelLabelSide, shareScale, trendLabelSides, weekLabelSide, labelledPoints, collidingLabels, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
+import { channelLabelSide, shareScale, trendLabelSides, weekLabelSide, labelledPoints, collidingLabels, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildProducts, buildRoles, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
@@ -69,18 +69,6 @@ test('J-151 stability damage SHOULD use only the cross group «Сбои / тех
   const damage = stabilityDamage(rows, null);
   assert.ok(damage < 0);
   assert.equal(stabilityDamage([dko(3, null), fact('2026-05-05', 5)], null), -0, 'без сбоев урона нет');
-});
-
-test('triggers SHOULD list the strongest drivers and antidrivers of the month VOC change', () => {
-  const at = (date, mark, trigger) => fact(date, mark, { operations: [trigger] });
-  const rows = [
-    ...Array.from({ length: 4 }, () => at('2026-04-10', 3, 'Платёж')), ...Array.from({ length: 4 }, () => at('2026-04-10', 5, 'Выписка')),
-    ...Array.from({ length: 4 }, () => at('2026-05-10', 5, 'Платёж')), ...Array.from({ length: 4 }, () => at('2026-05-10', 4, 'Выписка')),
-  ];
-  const triggers = buildTriggers({ rows, month: '2026-05', reference: null, label: (_dimension, key) => key });
-  assert.deepEqual(triggers.drivers.map(({ name }) => name), ['Платёж']);
-  assert.deepEqual(triggers.antidrivers.map(({ name }) => name), ['Выписка']);
-  assert.ok(Math.abs(triggers.drivers[0].impact + triggers.antidrivers[0].impact - triggers.delta) < 1e-9, 'вклады складываются в изменение VOC');
 });
 
 test('«iOS / Android» SHOULD give each OS VOC by month and the gap', () => {
@@ -284,6 +272,38 @@ test('role factors SHOULD be the three products that lift and the three that dro
   const without = mean(rows.filter(({ operations }) => !operations.includes('т-Кредиты')));
   assert.ok(Math.abs(role.antidrivers[0].influence - (mean(rows) - without)) < 1e-9, 'влияние — VOC роли минус VOC роли без продукта');
   assert.ok(Math.abs(role.antidrivers[0].vocWithout - without) < 1e-9);
+});
+
+test('digest products SHOULD use the month of the whole channel without cashback and the same influence as role tiles', async () => {
+  const rows = [...productRatings(100, 5, 'Платежи'), ...productRatings(60, 1, 'Кредиты')];
+  const cashback = Array.from({ length: 40 }, () => fact('2026-05-10', 5, { channel: 'НИБ', operations: ['Подтверждение категорий кэшбека'] }));
+  const old = productRatings(50, 1, 'Платежи').map((row) => ({ ...row, appeal_date: '2026-04-10' }));
+  const digest = buildProducts({ rows: [...rows, ...cashback, ...old], month: '2026-05', reference: PRODUCTS });
+  assert.equal(digest.voc, 3.5, '(100 × 5 + 60 × 1) / 160: без кэшбэка и прошлого месяца');
+  const role = roleMonth(rows);
+  assert.deepEqual([digest.drivers, digest.antidrivers], [role.drivers, role.antidrivers]);
+
+  const { installFakeDocument, readableText } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { renderDigestProducts } = await import('../site/js/blocks/digest.js');
+  const block = createBlock({ title: 'Продукты' });
+  renderDigestProducts(block, { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: { to: '2026-05-31' }, reference: PRODUCTS, label: (_key, code) => code });
+  assert.deepEqual(block.element.querySelectorAll('.digest-subhead').map(readableText), ['Драйверы', 'Антидрайверы']);
+  assert.match(block.element.querySelectorAll('.digest-hbars__row')[1].getAttribute('aria-label'), /^Кредиты: VOC 1,00, влияние −/);
+});
+
+test('digest products SHOULD keep a small influence unless it rounds to zero; neither digest nor roles show unmapped triggers', () => {
+  const products = (rows, reference = PRODUCTS) => buildProducts({ rows, month: '2026-05', reference });
+  const rows = (low) => [...productRatings(400, 5, 'Платежи'), ...productRatings(399, 5, 'Чат'), ...productRatings(low, 1, 'Чат')];
+  assert.deepEqual(products(rows(1)).antidrivers.map(({ key }) => key), ['Чат'], 'на плитке роли такое влияние — около нуля');
+  const flat = products([...productRatings(100, 4, 'Платежи'), ...productRatings(100, 4, 'Выписка')]);
+  assert.deepEqual([flat.drivers, flat.antidrivers], [[], []]);
+  const tiny = products([...productRatings(4000, 5, 'Платежи'), ...productRatings(3999, 5, 'Чат'), ...productRatings(1, 4, 'Чат')]);
+  assert.deepEqual([tiny.drivers, tiny.antidrivers], [[], []], 'ненулевое влияние, которое округляется до 0,000');
+  const unmapped = { operations: { НИБ: { 'т-Платежи': { product: 'Платежи' }, 'т-Чат': { product: 'Без сопоставления' } } } };
+  const mixed = [...productRatings(60, 5, 'Платежи'), ...productRatings(60, 1, 'Чат')];
+  assert.deepEqual([products(mixed, unmapped).antidrivers, roleMonth(mixed, unmapped).antidrivers], [[], []]);
 });
 
 test('role factors SHOULD skip ratings without a product, near-zero influence and a product covering every rating', () => {

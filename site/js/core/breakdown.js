@@ -9,6 +9,8 @@ import { compareKeys, LOW_MARK_MAX } from './metrics.js';
 
 /** Пустая разметка — не потерянная оценка, а явная группа (`D-11`). */
 export const UNLABELLED = 'Без разметки';
+/* Продукт и КП триггера, которого нет в справочнике (D-12) */
+export const UNMAPPED = 'Без сопоставления';
 
 export function breakdown(ratings, project) {
   const groups = new Map();

@@ -21,7 +21,7 @@ import { conclusionPlaceholder, conclusionReady, detachConclusion, renderConclus
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
 import { renderCallStats } from './blocks/call-stats.js';
-import { digestMonthControl, digestSegment, renderDigestDko, renderDigestStability, renderDigestSummary, renderDigestTriggers, renderOtherRoles, renderRoles, digestRole } from './blocks/digest.js';
+import { digestMonthControl, digestSegment, renderDigestDko, renderDigestStability, renderDigestSummary, renderDigestProducts, renderOtherRoles, renderRoles, digestRole } from './blocks/digest.js';
 import { renderRollout, renderRolloutCompare, renderRolloutCuts, renderRolloutDynamics } from './blocks/rollout.js';
 import { roleTile } from './blocks/role-tiles.js';
 import { vocSegment } from './blocks/voc-segment.js';
@@ -97,7 +97,7 @@ const BLOCKS = [
   { id: 'digest-segment-2', title: 'Сегмент', host: 'digest-segments', modifier: 'card--digest-segment', render: digestSegment(1), page: 'digest' },
   { id: 'digest-segment-3', title: 'Сегмент', host: 'digest-segments', modifier: 'card--digest-segment', render: digestSegment(2), page: 'digest' },
   { id: 'digest-dko', title: 'Категории негатива: антидрайверы', host: 'digest-dko', modifier: 'card--digest-dko', render: renderDigestDko, page: 'digest' },
-  { id: 'digest-triggers', title: 'Триггеры: драйверы и антидрайверы', host: 'digest-side', modifier: 'card--digest-triggers', render: renderDigestTriggers, page: 'digest' },
+  { id: 'digest-products', title: 'Продукты: драйверы и антидрайверы', host: 'digest-side', modifier: 'card--digest-products', render: renderDigestProducts, page: 'digest' },
   { id: 'digest-stability', title: 'Категории негатива: стабильность', host: 'digest-side', modifier: 'card--digest-stability', render: renderDigestStability, page: 'digest' },
   { id: 'roles', title: 'VOC ролей', host: 'roles', modifier: 'card--roles card--page-head card--head-end card--bare', render: renderRoles, page: 'roles' },
   /* J-197: плитка на роль, сетка 2×2 — по слоту на каждую из ROLE_SLOTS ролей */

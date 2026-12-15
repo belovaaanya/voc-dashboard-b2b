@@ -1,7 +1,7 @@
 /*
   J-151: VOC-дайджест — месяц канала по макету заказчика, собранный из готовых частей дашборда: число со стрелкой
   динамики и кольцом плана — как в карточках метрик, линия полугода — sparkline, доли и урон по месяцам — пилюли
-  тепловой карты антидрайверов, вклад триггеров — полосами. Расчёт — `../core/digest.js`.
+  тепловой карты антидрайверов, влияние продуктов — полосами. Расчёт — `../core/digest.js`.
 */
 import { EMPTY } from '../shell/block.js';
 import { emptyValue } from '../components/empty-value.js';
@@ -12,7 +12,7 @@ import { legendItem, legendList } from '../components/legend.js';
 import { sparkline } from '../components/sparkline.js';
 import { chartDomain } from '../core/chart-geometry.js';
 import { clampToDomain, domainWithBand, sharedTrendDomain } from '../core/segment-trend.js';
-import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, collidingLabels, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, labelledPoints, monthsOf, shareScale, TINT_HOT, trendLabelSides, weekLabelSide } from '../core/digest.js';
+import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, collidingLabels, filledFrom, buildPlatforms, buildProducts, buildRoles, defaultMonth, labelledPoints, monthsOf, shareScale, TINT_HOT, trendLabelSides, weekLabelSide } from '../core/digest.js';
 import { latestDate } from '../core/dates.js';
 import { element, overflowTitle } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -310,8 +310,8 @@ function spreadNode(spread) {
 }
 
 /*
-  Горизонтальные полосы триггеров: строка «название · полоса · вклад», VOC триггера — в подсказке.
-  Вклад — тоном направления (знак и группа дублируют цвет)
+  Горизонтальные полосы продуктов: строка «название · полоса · влияние», VOC продукта — в подсказке.
+  Влияние — тоном направления (знак и группа дублируют цвет)
 */
 function hbars(items, tone) {
   const list = element('ol', 'digest-hbars');
@@ -327,7 +327,7 @@ function hbars(items, tone) {
       element('span', 'digest-hbars__value digest-hbars__impact', impact));
     if (hint) row.title = hint;
     row.dataset.overflowLead = name;
-    row.setAttribute('aria-label', `${name}: VOC ${value}, вклад ${impact}${few ? `. ${FEW_RATINGS_NOTE}` : ''}`);
+    row.setAttribute('aria-label', `${name}: VOC ${value}, влияние ${impact}${few ? `. ${FEW_RATINGS_NOTE}` : ''}`);
     list.append(row);
   }
   return list;
@@ -443,43 +443,34 @@ export function renderDigestStability(block, context) {
   block.setContent(content);
 }
 
-const TRIGGERS_HINT = [
-  ['Вклад — на сколько триггер сдвинул', 'VOC к прошлому месяцу, в пунктах VOC'],
-  ['Вклады всех триггеров в сумме', 'дают изменение VOC'],
+const PRODUCTS_HINT = [
+  ['Влияние — на сколько продукт поднимает', 'или опускает VOC месяца, в пунктах VOC'],
+  ['Считается как VOC месяца минус', 'VOC без оценок с этим продуктом'],
 ];
 
-/*
-  Триггеры: драйверы и антидрайверы месяца — вклад триггера в изменение VOC с поправкой к прошлому месяцу (D-10, та же
-  методика, что у «Главного вывода»): три сильнейших вверх и три вниз, полосой от нуля в свою сторону, как на слайде
-  «Влияние сценариев»
-*/
-export function renderDigestTriggers(block, context) {
+/* Продукты месяца — та же мера и порядок, что у драйверов и антидрайверов плиток ролей на «Главной»; полоса — доля от сильнейшего */
+export function renderDigestProducts(block, context) {
   const digest = digestOf(context);
-  block.setTitle('Триггеры: драйверы и антидрайверы');
+  block.setTitle('Продукты: драйверы и антидрайверы');
   if (!digest) return unavailable(block, DIGEST_EMPTY);
-  const triggers = buildTriggers({ rows: context.channelRows, month: digest.month, reference: context.reference, label: context.label });
-  if (!triggers.drivers.length && !triggers.antidrivers.length) return unavailable(block, DIGEST_EMPTY);
-  block.setHead({ help: ruleHint('Число у триггера — его вклад', TRIGGERS_HINT) });
-  const peak = Math.max(0.0001, ...[...triggers.drivers, ...triggers.antidrivers].map(({ impact }) => Math.abs(impact)));
-  const content = element('div', 'digest-triggers');
-  /* Направление группы — словом и стрелкой-иконкой (цвет только дублирует): «Подняли VOC» / «Снизили VOC» */
-  /*
-    Одна шкала сверху вниз — от самого большого плюса к самому большому минусу: «Подняли» — сильнейший сверху,
-    «Снизили» — наоборот, сильнейший снизу (решение пользователя: так привычнее продактам)
-  */
-  for (const [title, items, tone, arrow] of [['Подняли VOC', triggers.drivers, 'up', 'trend-up'], ['Снизили VOC', [...triggers.antidrivers].reverse(), 'down', 'trend-down']]) {
-    if (!items.length) continue;
-    const section = element('section', 'digest-triggers__group');
-    section.append(hbarsHead({ title, tone, arrow }));
-    const list = hbars(items.map((item) => ({
-      name: item.name, size: Math.abs(item.impact) / peak, voc: vocText(item.voc), impact: formatImpact(roundImpact(item.impact)),
-      few: item.ratings < MINIMUM_RATINGS,
-      hint: `VOC ${vocText(item.voc)}, ${formatRatings(item.ratings)}`,
-    })), tone);
-    section.append(list);
+  const products = buildProducts({ rows: context.channelRows, month: digest.month, reference: context.reference });
+  const shown = [...products.drivers, ...products.antidrivers];
+  if (!shown.length) return unavailable(block, { title: 'Нет продуктов с заметным влиянием', detail: 'Или по ним мало оценок за месяц.' });
+  block.setHead({ help: ruleHint('Число у продукта — его влияние на VOC', PRODUCTS_HINT) });
+  const peak = Math.max(...shown.map(({ influence }) => Math.abs(influence)));
+  const content = element('div', 'digest-products');
+  for (const { title, key, iconName } of FACTOR_LISTS) {
+    if (!products[key].length) continue;
+    const tone = key === 'drivers' ? 'up' : 'down';
+    const section = element('section', 'digest-products__group');
+    section.append(hbarsHead({ title, tone, arrow: iconName }), hbars(products[key].map((item) => ({
+      name: context.label('product', item.key), size: Math.abs(item.influence) / peak, voc: vocText(item.voc),
+      impact: formatImpact(roundImpact(item.influence)), few: item.mentions < MINIMUM_RATINGS,
+      hint: `VOC продукта ${vocText(item.voc)}, ${formatRatings(item.mentions)}. Без него VOC ${vocText(item.vocWithout)} вместо ${vocText(products.voc)}`,
+    })), tone));
     content.append(section);
   }
-  if ([...triggers.drivers, ...triggers.antidrivers].some(({ ratings }) => ratings < MINIMUM_RATINGS)) content.append(element('p', 'digest-caption', `* ${FEW_RATINGS_NOTE}`));
+  if (shown.some(({ mentions }) => mentions < MINIMUM_RATINGS)) content.append(element('p', 'digest-caption', `* ${FEW_RATINGS_NOTE}`));
   block.setContent(content);
 }
 

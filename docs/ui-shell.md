@@ -339,7 +339,7 @@ VOC», как в макете; календарь и ключевые срезы
 | `digest-summary` | `digest-top` | [blocks-digest](blocks-digest.md) |
 | `digest-segment-N` | `digest-segments` | [blocks-digest](blocks-digest.md) |
 | `digest-dko` | `digest-dko` | [blocks-digest](blocks-digest.md) |
-| `digest-triggers` | `digest-side` | [blocks-digest](blocks-digest.md) |
+| `digest-products` | `digest-side` | [blocks-digest](blocks-digest.md) |
 | `digest-stability` | `digest-side` | [blocks-digest](blocks-digest.md) |
 | `roles` | `roles` | [blocks-digest](blocks-digest.md) |
 | `role-N` | `roles` | [blocks-digest](blocks-digest.md) |
