@@ -353,10 +353,24 @@ export function shareScale(shares) {
   };
 }
 
-/** Подписанные точки линии недель: наименьшая, наибольшая и последняя — остальные читаются в подсказке. */
+/** Точки линии недель, подписанные при любой ширине: наименьшая, наибольшая и последняя. */
 export function labelledPoints(values) {
   const known = values.filter((value) => value !== null);
   return new Set([values.indexOf(Math.min(...known)), values.indexOf(Math.max(...known)), values.findLastIndex((value) => value !== null)]);
+}
+
+const LABEL_GAP = 4;
+/** Номера подписей, которые слились бы с соседними: ключевые остаются всегда, прочие — слева направо, пока есть место. */
+export function collidingLabels(boxes, keys) {
+  const hits = (a, b) => a.left < b.right + LABEL_GAP && b.left < a.right + LABEL_GAP && a.top < b.bottom && b.top < a.bottom;
+  const kept = boxes.filter((_box, index) => keys[index]);
+  const hidden = new Set();
+  boxes.forEach((box, index) => {
+    if (keys[index]) return;
+    if (kept.some((other) => hits(box, other))) hidden.add(index);
+    else kept.push(box);
+  });
+  return hidden;
 }
 
 /** Сторона подписи точки линии недель: ни один сосед не ниже и хотя бы один выше — подпись под точкой, иначе она легла бы на линию. */

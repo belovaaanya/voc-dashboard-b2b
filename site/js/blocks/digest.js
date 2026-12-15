@@ -12,7 +12,7 @@ import { legendItem, legendList } from '../components/legend.js';
 import { sparkline } from '../components/sparkline.js';
 import { chartDomain } from '../core/chart-geometry.js';
 import { clampToDomain, domainWithBand, sharedTrendDomain } from '../core/segment-trend.js';
-import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, labelledPoints, monthsOf, shareScale, TINT_HOT, trendLabelSides, weekLabelSide } from '../core/digest.js';
+import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, collidingLabels, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, labelledPoints, monthsOf, shareScale, TINT_HOT, trendLabelSides, weekLabelSide } from '../core/digest.js';
 import { latestDate } from '../core/dates.js';
 import { element, overflowTitle } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -132,15 +132,29 @@ function weeklyNode(weeks, plan) {
   /* Под точками — даты начала недель: в узкой карточке — через одну, последняя подписана всегда */
   const tick = ({ from }, index) => (points.length > 4 && (points.length - 1 - index) % 2 ? '' : dayMonth(from));
   const values = points.map(({ voc }) => voc);
-  const shown = labelledPoints(values);
-  const below = (index) => shown.has(index) && weekLabelSide(values, index) === 'below';
+  const below = (index) => values[index] !== null && weekLabelSide(values, index) === 'below';
   const pointTitle = (index) => `${formatInterval(points[index])}: VOC ${vocText(points[index].voc)}`;
   /* Коридор плана — зелёным градиентом, как у всех линий дайджеста (решение пользователя, 14.11) */
   wrap.append(sparkline(values, { tone: 'neutral', wide: true, fill: true, band, glow: true,
-    label: (value, index) => (shown.has(index) ? vocText(value) : null),
+    label: vocText,
     ...(values.some((_value, index) => below(index)) ? { labelBelow: below } : {}), axis: points.map(tick),
     pointTitle }), pointsSummary(points, pointTitle));
+  thinLabels(wrap, values);
   return wrap;
+}
+
+/* Узкая карточка с шестью неделями: задевающие соседей числа скрываются, их значение — в подсказке точки */
+function thinLabels(wrap, values) {
+  if (typeof ResizeObserver !== 'function') return;
+  const known = values.flatMap((value, index) => (value === null ? [] : [index]));
+  const keys = labelledPoints(values);
+  const labels = [...wrap.querySelectorAll('.sparkline-labels__value')];
+  const observer = new ResizeObserver(() => {
+    if (!wrap.isConnected) return observer.disconnect();
+    const hidden = collidingLabels(labels.map((node) => node.getBoundingClientRect()), labels.map((_node, order) => keys.has(known[order])));
+    labels.forEach((node, order) => node.classList.toggle('sparkline-labels__value--hidden', hidden.has(order)));
+  });
+  observer.observe(wrap);
 }
 
 /* J-153: антидрайверы ДКО — доля жалоб или урон; живёт до закрытия страницы */

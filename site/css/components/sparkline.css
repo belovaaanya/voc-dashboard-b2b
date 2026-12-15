@@ -198,6 +198,10 @@
   --label-shift: var(--space-2);
 }
 
+.sparkline-labels__value--hidden {
+  visibility: hidden;
+}
+
 .sparkline-labels--below > .sparkline-labels__plot {
   margin-block-end: var(--space-5);
 }

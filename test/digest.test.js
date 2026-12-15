@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { channelLabelSide, shareScale, trendLabelSides, weekLabelSide, labelledPoints, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
+import { channelLabelSide, shareScale, trendLabelSides, weekLabelSide, labelledPoints, collidingLabels, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
@@ -158,10 +158,31 @@ test('channel label SHOULD move below the point only when the line above is clos
   assert.equal(side(null, 4.6, 4.4), 'above');
 });
 
-test('weekly line SHOULD label only the lowest, the highest and the last point', () => {
+test('weekly line SHOULD always keep the labels of the lowest, the highest and the last point', () => {
   assert.deepEqual([...labelledPoints([4.7, 4.9, 4.6, null, 4.8])].sort(), [1, 2, 4]);
   assert.deepEqual([...labelledPoints([4.7])], [0]);
   assert.deepEqual([...labelledPoints([4.9, 4.6, 4.8, null])].sort(), [0, 1, 2], 'последняя неделя без оценок — подписана последняя известная');
+});
+
+test('weekly line SHOULD hide only the labels that collide with a kept one', () => {
+  const box = (left, top = 0) => ({ left, right: left + 28, top, bottom: top + 12 });
+  assert.deepEqual([...collidingLabels([box(0), box(40), box(80)], [true, false, true])], [], 'места хватает — подписаны все');
+  assert.deepEqual([...collidingLabels([box(0), box(20), box(60)], [true, false, true])], [1]);
+  assert.deepEqual([...collidingLabels([box(0), box(20, 30), box(60)], [true, false, true])], [], 'по высоте разошлись');
+  assert.deepEqual([...collidingLabels([box(0), box(20), box(40)], [false, false, false])], [1], 'скрытая подпись место не занимает');
+  assert.deepEqual([...collidingLabels([box(0), box(20)], [true, true])], [], 'ключевые остаются всегда');
+  assert.deepEqual([...collidingLabels([box(0), box(29), box(80)], [true, false, true])], [1], 'просвет меньше 4 px — числа слились бы');
+});
+
+test('segment line SHOULD label every week with ratings', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { digestSegment } = await import('../site/js/blocks/digest.js');
+  const rows = [['2026-05-05', 5], ['2026-05-12', 4], ['2026-05-20', 3], ['2026-05-26', 5]].map(([date, mark]) => fact(date, mark));
+  const block = createBlock({ title: 'Сегмент' });
+  digestSegment(0)(block, { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code });
+  assert.deepEqual(block.element.querySelectorAll('.sparkline-labels__value').map((node) => node.textContent), ['5,00', '4,00', '3,00', '5,00']);
 });
 
 test('weekly line SHOULD put the label of a low point below it and the others above', () => {
