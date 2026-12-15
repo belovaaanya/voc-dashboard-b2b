@@ -54,11 +54,11 @@
 }
 
 @media (min-width: 1101px) {
-  /* Канал и месяц — под названием, в пустом углу итога над VOC: отдельной строки шапка не занимает */
+  /* Канал и месяц — своей строкой под названием: итог, линия и оценки начинаются ниже фильтров, а не рядом с ними */
   .page:has(> .digest:not([hidden])) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     min-height: calc(100dvh - var(--space-10) - var(--space-4));
   }
 
@@ -77,12 +77,13 @@
     justify-self: start;
   }
 
-  .digest-summary > .digest-summary__voc {
-    padding-block-start: calc(var(--space-10) * 2 + var(--space-3));
+  .page > .digest {
+    grid-area: 3 / 1;
   }
 
-  .page > .digest {
-    grid-area: 2 / 1;
+  /* Итог без подложки не тянется вверх на поле карточки: от фильтров его отделяет зазор строк страницы */
+  .page > .digest .digest-summary {
+    margin-block-start: 0;
   }
 }
 
@@ -114,7 +115,7 @@
 /* Высота линии полугода: три линии с подписями различимы, а карточкам под итогом хватает экрана */
 .digest-summary > .digest-trend {
   align-self: stretch;
-  min-height: clamp(calc(var(--space-10) * 3.5), 21dvh, calc(var(--space-10) * 6));
+  min-height: clamp(calc(var(--space-10) * 3.5), 18dvh, calc(var(--space-10) * 6));
 }
 
 /* Линия канала — верхняя и толще iOS и Android: при ступенчатом плане она серая, как iOS */

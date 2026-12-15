@@ -60,11 +60,12 @@ test('линии дайджеста без свечения и пунктиро�
   assert.doesNotMatch(DIGEST_CSS, /\bdashed\b/, 'в карточках дайджеста нет пунктиров');
 });
 
-test('шапка дайджеста: месяц не повторяется в заголовке, контролы — под названием, над VOC (правка 14.12)', () => {
+test('шапка дайджеста: месяц не повторяется в заголовке, контролы — своей строкой под названием, итог — ниже них (правка 15.12)', () => {
   assert.match(DIGEST_JS, /block\.setTitle\('VOC-дайджест'\);/, 'месяц выбран в контроле над заголовком');
   assert.doesNotMatch(DIGEST_JS, /`VOC-дайджест · \$\{monthTitle/, 'нет повтора месяца');
-  assert.match(DIGEST_CSS, /> #header \{\s*grid-area: 2 \/ 1;\s*align-self: start;\s*justify-self: start;/, 'шапка — в левом верхнем углу итога');
-  assert.match(DIGEST_CSS, /\.digest-summary > \.digest-summary__voc \{\s*padding-block-start:/, 'VOC оставляет ей место');
+  assert.match(DIGEST_CSS, /> #header \{\s*grid-area: 2 \/ 1;/, 'фильтры — вторая строка страницы');
+  assert.match(DIGEST_CSS, /\.page > \.digest \{\s*grid-area: 3 \/ 1;/, 'дайджест — под ними: легенда линии не поднимается выше фильтров');
+  assert.doesNotMatch(DIGEST_CSS, /\.digest-summary__voc \{\s*padding-block-start:/, 'VOC не держит место под фильтры');
 });
 
 test('итог дайджеста на сетке колонок страницы: линия полугода — над карточкой ДКО (правка 17.11)', () => {
