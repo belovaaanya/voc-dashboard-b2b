@@ -24,7 +24,7 @@ test('J-25 effect reads as affected users, without a fictional minus, and durati
   assert.equal(text.title, 'Авария 4 мин');
   assert.match(text.detail, /Затронуто: 90 % пользователей/);
   assert.doesNotMatch(text.detail, /Длительность|эффекта|-90/);
-  assert.match(text.window, /4 мин/);
+  assert.equal(text.window, null, 'длительность уже в ярлыке — подсказка её не повторяет');
 });
 
 test('J-25 calculated incident puts working-day count in its tag, without repeating it in the detail', () => {

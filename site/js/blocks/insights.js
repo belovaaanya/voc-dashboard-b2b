@@ -34,7 +34,7 @@ import { tag } from '../components/tag.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { bindPopover, popoverPanel } from '../ui/popover.js';
-import { formatClock, formatCount, formatDate, formatDayMonth, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural, quoted } from '../core/format.js';
+import { formatClock, formatCompactDuration, formatCount, formatDate, formatDayRange, formatDuration, formatEventTime, formatDelta, formatNumber, formatRatings, formatSigned, formatVoc, plural, quoted } from '../core/format.js';
 import { CRITICAL } from '../core/insights.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN } from '../core/plan.js';
 import { roundDelta, roundFrequency, roundShare, roundVoc } from '../core/round.js';
@@ -121,6 +121,8 @@ function sliceCaption(dimension, name) {
   return dimension === 'os' ? name : `${DIMENSION_CAPTION[dimension]}: ${name}`;
 }
 
+const LAST_DAY_VOC = 'VOC за последний день серии.';
+
 /** Аномалия или серия словами (R-27, R-43, R-44); состав строки — `docs/blocks-insights.md`. */
 export function insightText(insight, { label, state }) {
   const isVoc = insight.metric === VOC_METRIC;
@@ -161,6 +163,7 @@ export function insightText(insight, { label, state }) {
     comment: insight.comment ?? null,
     detail: [slice, ...notes].join(' · '),
     value,
+    ...((insight.from ?? insight.date) !== insight.date ? { valueTitle: LAST_DAY_VOC } : {}),
     delta,
     /* У события частотности тон строки — про упоминания, а не про VOC: дельта VOC без цвета, иначе строка спорит сама с собой */
     deltaTone: isVoc ? signTone(vocDelta) : 'neutral',
@@ -200,35 +203,39 @@ function rolloutText(event) {
     value: null,
     delta: null,
     deltaTone: 'neutral',
-    window: 'Раскатка фичи из листа rollouts',
+    window: null,
     sentence: `${date}. ${title}. ${parts.join(', ')}.`,
   };
 }
 
 /* ПД-253: по времени аварии сопоставляют отзывы, поэтому оно не прячется (docs/blocks-insights.md, «Карточка аварии») */
-export function accidentWhen(event, withYear = false) {
-  const format = withYear ? formatDate : formatDayMonth;
-  const day = event.from === event.to ? format(event.from) : `${format(event.from)}–${format(event.to)}`;
+export function accidentWhen(event) {
   const start = formatClock(event.started_at), end = formatClock(event.ended_at);
-  return { day, time: start && end ? `(${start}–${end})` : null };
+  return { day: formatDayRange(event.from ?? event.date, event.to ?? event.date), time: start && end ? `(${start}–${end})` : null };
 }
 
-/*
-  ПД-252 (встреча с дизайнером 10.12): у аварии тип первой строкой, под ним время, затем поля — каждое своей строкой, без
-  « · »; описание последним, его длину режет строка ленты
-*/
+/* Только то, чего нет в строке: секунды, полночь конца, неокруглённая длительность, шаг доли */
+function accidentHint(event) {
+  const hints = [];
+  const hasSeconds = [event.started_at, event.ended_at].some((iso) => /:\d{2}:(?!00(?:\.0+)?$)/.test(iso ?? ''));
+  if (event.started_at && (hasSeconds || event.ended_at.slice(0, 10) !== event.to)) {
+    hints.push(`Точное время: ${formatEventTime(event.started_at)} – ${formatEventTime(event.ended_at)}`);
+  }
+  const compact = formatCompactDuration(event.duration_seconds);
+  if (event.duration_seconds > 0 && formatDuration(event.duration_seconds).replace(/\s/g, ' ') !== compact.replace(/\s/g, ' ')) hints.push(`Длительность: ${formatDuration(event.duration_seconds)}`);
+  if (event.effect === 0) hints.push(EFFECT_STEP_NOTE);
+  return hints.join('. ') || null;
+}
+
+/* ПД-252: поля аварии — каждое своей строкой, без « · »; описание последним, его длину режет строка ленты */
 function accidentText(event, context) {
   const { label: title, color } = eventType(event);
   const foreign = event.channel && context?.state?.channel && event.channel !== context.state.channel;
   const fields = [effectCaption(event.effect), `Канал: ${event.channel ?? 'все каналы'}${foreign ? ' (другой канал)' : ''}`,
     ...(event.product ? [`Продукт: ${event.product}`] : [])];
-  const period = context?.period;
-  const year = (iso) => String(iso ?? event.date ?? '').slice(0, 4);
-  const when = accidentWhen(event, year(event.from) !== year(event.to) || (period && year(period.from) !== year(period.to)));
+  const when = accidentWhen(event);
   const date = [when.day, when.time].filter(Boolean).join(' ');
-  const fullDate = [accidentWhen(event, true).day, when.time].filter(Boolean).join(' ');
   const parts = [...fields, ...(event.description ? [event.description] : [])];
-  const source = event.started_at ? `: ${formatEventTime(event.started_at)} – ${formatEventTime(event.ended_at)}` : '';
   return {
     date,
     when,
@@ -241,8 +248,8 @@ function accidentText(event, context) {
     value: null,
     delta: null,
     deltaTone: 'neutral',
-    window: `Авария из листа incidents${source}${Number.isFinite(event.duration_seconds) ? `. Длительность: ${formatDuration(event.duration_seconds)}` : ''}${event.effect === 0 ? `. ${EFFECT_STEP_NOTE}` : ''}`,
-    sentence: `${fullDate}. ${title}. ${parts.join(', ')}.`,
+    window: accidentHint(event),
+    sentence: `${date}. ${title}. ${parts.join(', ')}.`,
   };
 }
 
@@ -262,9 +269,8 @@ function releaseText(event) {
   const parts = [`Версия ${event.key}`, since, ...(event.ratings ? [formatRatings(event.ratings)] : []),
     ...(event.feature ? [event.feature] : []), ...(event.channel === null ? ['все каналы'] : [])];
   const value = event.value === null ? null : `VOC ${formatVoc(roundVoc(event.value))}`;
-  const window = event.releaseDate
-    ? `Релиз ${date} из листа rollouts; первые оценки по версии — ${first ?? 'ещё не пришли'}. Сигнал — оценок нет через ${releaseLag()} после релиза или они пришли позже. Оценки и VOC — с первого дня до конца периода`
-    : `Первые оценки по версии — ${first}; строки релиза в листе rollouts нет. Оценки и VOC — с первого дня до конца периода`;
+  const window = [...(event.releaseDate ? [`Сигнал — оценок нет через ${releaseLag()} после релиза или они пришли позже`] : []),
+    ...(event.ratings ? ['Оценки и VOC — с первого дня до конца периода'] : [])].join('. ') || null;
   const detail = parts.join(' · ');
   return { date, title, color, comment: null, detail, value, delta: null, deltaTone: 'neutral', window, sentence: `${date}. ${title}. ${parts.join(', ')}.${value ? ` ${value}.` : ''}` };
 }
@@ -280,9 +286,9 @@ function dataLossText(event, context) {
   const before = formatNumber(Math.round(event.before));
   const after = event.full ? 'нет оценок' : `${formatNumber(Math.round(event.after))} в день`;
   const parts = [slice, `было ≈${before} в день, стало ${after}`, ...(event.startsBeforePeriod ? ['началась до периода'] : []), ...(event.ongoing ? ['продолжается'] : [])];
-  const window = `Продолжительность: ${daysCaption(event.streak)}. Обычный поток — средняя за 10 прошлых дней того же типа без пропажи: будни — по будням, выходные и праздники — по выходным`;
+  const window = 'Обычный поток — средняя за 10 прошлых дней того же типа без пропажи: будни — по будням, выходные и праздники — по выходным';
   const detail = parts.join(' · ');
-  return { date, title, color, comment: null, detail, value: null, delta: null, deltaTone: 'neutral', window, sentence: `${date}. ${title}. ${parts.join(', ')}. ${window}` };
+  return { date, title, color, comment: null, detail, value: null, delta: null, deltaTone: 'neutral', window, sentence: `${date}. ${title}. ${parts.join(', ')}. Продолжительность: ${daysCaption(event.streak)}. ${window}` };
 }
 
 /* J-138: новый срез — что появилось, сколько оценок с ним в периоде и их VOC */
@@ -292,7 +298,7 @@ function newSliceText(event, context) {
   const name = context.label(event.dimension, event.key);
   const detail = [`${NEW_SLICE_CAPTION[event.dimension]}: ${name}`, formatRatings(event.ratings)].join(' · ');
   const value = `VOC ${formatVoc(roundVoc(event.value))}`;
-  const window = `Поток с ${date}: ${formatRatings(event.dayRatings)} за день; раньше ${NEW_SLICE_SUBJECT[event.dimension]} в выгрузке не было или были единичные оценки. Оценки и VOC — с этого дня до конца периода`;
+  const window = `В первый день потока — ${formatRatings(event.dayRatings)}; раньше ${NEW_SLICE_SUBJECT[event.dimension]} в выгрузке не было или были единичные оценки. Оценки и VOC — с этого дня до конца периода`;
   return { date, title, color, comment: null, detail, value, delta: null, deltaTone: 'neutral', window, sentence: `${date}. ${title}. ${detail}. ${value}. ${window}` };
 }
 
@@ -325,8 +331,9 @@ export function eventText(event, context) {
     const detail = [`Триггер: ${context.label('trigger', event.key)}`,
       ...(event.startsBeforePeriod ? ['начался до периода'] : []), formatRatings(event.ratings)].join(' · ');
     const value = `VOC ${formatVoc(roundVoc(event.value))}`;
-    const window = `Продолжительность: ${workingDaysCaption(event.streak)}. Ниже нижней границы плана более чем на 0,05; триггер входит в топ-15 по числу оценок за всю выгрузку канала. План последнего дня: ${formatVoc(roundVoc(event.plan.min))}.`;
-    return { date, title, color, detail, value, delta: null, window, sentence: `${date}. ${title}. ${detail}. ${value}. ${window}` };
+    const rule = `Ниже нижней границы плана более чем на 0,05; триггер входит в топ-15 по числу оценок за всю выгрузку канала. План последнего дня: ${formatVoc(roundVoc(event.plan.min))}.`;
+    return { date, title, color, detail, value, valueTitle: LAST_DAY_VOC, delta: null, window: `Дни — рабочие, подряд. ${rule}`,
+      sentence: `${date}. ${title}. ${detail}. ${value}. Продолжительность: ${workingDaysCaption(event.streak)}. ${rule}` };
   }
   if (event.kind === ROLLOUT_EVENT) return rolloutText(event);
   return event.kind === INCIDENT_EVENT ? accidentText(event, context) : insightText(event, context);
@@ -433,7 +440,7 @@ function kindChips(block, context, counts, kinds) {
   return group;
 }
 
-function eventRow(block, context, event, index) {
+export function eventRow(block, context, event, index) {
   const text = eventText(event, context);
   const detailEvent = eventDetail(event, context.state.channel);
   const sameEvent = sameDetailEvent(context.state.detailEvent, detailEvent);
@@ -447,7 +454,7 @@ function eventRow(block, context, event, index) {
   row.setAttribute('data-insight-index', String(index));
   row.setAttribute('aria-pressed', String(selected));
   row.setAttribute('aria-label', text.sentence);
-  row.title = text.window;
+  if (text.window) row.title = text.window;
   row.addEventListener('click', () => {
     context.setState({ ...context.state, focus: sameEvent ? null : event.date, days: [], detailEvent: sameEvent ? null : detailEvent });
     /* Индекс — в полном списке: выбор даты сужает список, а строка остаётся той же */
@@ -456,19 +463,11 @@ function eventRow(block, context, event, index) {
     again?.scrollIntoView?.({ block: 'nearest' });
   });
 
-  /*
-    Тег — тип строки в одну строку, как в макете; длинный тип уходит под дату целиком, а не рвётся. Неделя 16–22.11:
-    группировка ленты по типу отменена пользователем — у каждого пункта снова свой тег цвета типа
-  */
-  const headline = element('span', 'insight-row__headline');
-  const type = element('span', 'insight-row__type');
-  type.append(tag(text.title, text.color));
-  if (text.when) {
-    headline.append(type);
-    row.append(statusMarker(event, text), headline, accidentBody(text, event, index));
+  row.append(statusMarker(event, text), eventHeadline(text));
+  if (text.fields) {
+    row.append(accidentBody(text, event, index));
     return expandable(block, row, event, text);
   }
-  headline.append(element('span', 'insight-row__date', text.date), type);
   /*
     Ревью 13.11: у всех строк одна структура — текст слева, VOC справа в своей колонке. Части строки после первой
     («103 оценки», «началась до периода») не рвутся: переносится только длинное имя разреза
@@ -485,14 +484,24 @@ function eventRow(block, context, event, index) {
       ? element('span', 'insight-row__value', 'VOC ')
       : element('span', 'insight-row__value', text.value);
     if (text.value === 'VOC —') value.append(emptyValue('нет оценок за день'));
-    value.title = text.value === 'VOC —'
-      ? 'За день события в этом разрезе нет оценок — VOC не рассчитывается.'
-      : text.valueTitle ?? 'VOC разреза за день события.';
+    const valueTitle = text.value === 'VOC —' ? 'За день события в этом разрезе нет оценок — VOC не рассчитывается.' : text.valueTitle;
+    if (valueTitle) value.title = valueTitle;
     detail.append(value);
   }
-  row.append(statusMarker(event, text), headline);
   row.append(detail);
   return row;
+}
+
+/* Встреча 15.12: у всех типов первая строка — дата (у аварии с временем), вторая — ярлык типа */
+function eventHeadline(text) {
+  const headline = element('span', 'insight-row__headline');
+  const { day, time } = text.when ?? { day: text.date };
+  const date = element('span', 'insight-row__date', day);
+  if (time) date.append(' ', element('span', 'insight-row__time', time));
+  const type = element('span', 'insight-row__type');
+  type.append(tag(text.title, text.color));
+  headline.append(date, type);
+  return headline;
 }
 
 function statusMarker(event, text) {
@@ -502,13 +511,10 @@ function statusMarker(event, text) {
   return marker;
 }
 
-/* ПД-252/253: под типом — дни ярче и время серее, затем поля аварии своими строками и описание */
+/* ПД-252: поля аварии своими строками и описание */
 function accidentBody(text, event, index) {
   const body = element('span', 'insight-row__detail insight-row__detail--stack');
-  const when = element('span', 'insight-row__when');
-  when.append(element('span', 'insight-row__day', text.when.day));
-  if (text.when.time) when.append(' ', element('span', 'insight-row__time', text.when.time));
-  body.append(when, ...text.fields.map((field) => element('span', 'insight-row__field', field)));
+  body.append(...text.fields.map((field) => element('span', 'insight-row__field', field)));
   if (text.description) {
     const note = element('span', 'insight-row__note', text.description);
     note.id = noteId(event, index);
