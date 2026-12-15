@@ -98,7 +98,7 @@ test('у продакта страница роли открывается со 
   const { state } = resolve({ page: 'role-accountant', channel: 'НИБ', roleFocus: 'Предприниматель', filters: { role: ['Бухгалтер'], segment: ['КИБ'] } });
   assert.deepEqual([state.page, state.roleFocus], ['role-accountant', 'Бухгалтер'], 'роль — страницы, а не из ссылки');
   assert.deepEqual(state.filters, { segment: ['КИБ'] }, 'фильтр «Роли» снят, остальные — как были');
-  for (const page of ['roles2', 'digest']) {
+  for (const page of ['roles2', 'incidents']) {
     const hidden = resolve({ page, channel: 'НИБ', roleFocus: 'Бухгалтер' }).state;
     assert.equal(hidden.page, 'roles', page);
     assert.ok(!('roleFocus' in hidden), page);

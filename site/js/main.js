@@ -21,7 +21,7 @@ import { conclusionPlaceholder, conclusionReady, detachConclusion, renderConclus
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
 import { renderCallStats } from './blocks/call-stats.js';
-import { digestMonthControl, digestSegment, renderDigestDko, renderDigestPlatforms, renderDigestStability, renderDigestSummary, renderDigestTriggers, renderOtherRoles, renderRoles, digestRole } from './blocks/digest.js';
+import { digestMonthControl, digestSegment, renderDigestDko, renderDigestStability, renderDigestSummary, renderDigestTriggers, renderOtherRoles, renderRoles, digestRole } from './blocks/digest.js';
 import { renderRollout, renderRolloutCompare, renderRolloutCuts, renderRolloutDynamics } from './blocks/rollout.js';
 import { roleTile } from './blocks/role-tiles.js';
 import { vocSegment } from './blocks/voc-segment.js';
@@ -43,6 +43,7 @@ import { sideToggle } from './components/side-toggle.js';
 import { titleTooltips } from './components/hover-tooltip.js';
 import { statusPanel } from './components/status-panel.js';
 import { roleAvatar } from './components/role-avatar.js';
+import { pointerGlow } from './components/pointer-glow.js';
 import { mountFeedback } from './shell/feedback.js';
 import { createLabels } from './core/labels.js';
 import { SOURCE_EMPTY, loadPins, loadVerbatim as loadVerbatimFile, startLoading } from './io/loader.js';
@@ -69,7 +70,7 @@ const BLOCKS = [
   { id: 'voc-segment-3', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric card--metric-segment card--plan-glow', compact: true, render: vocSegment(2) },
   { id: 'plan-days', title: 'Дни относительно плана', host: 'metrics', modifier: 'card--metric card--metric-plan-days', compact: true, render: renderPlanDays },
   { id: 'distribution', title: 'Распределение оценок', host: 'metrics', modifier: 'card--distribution', render: renderDistribution },
-  { id: 'summary', title: 'Главный вывод', host: 'metrics', modifier: 'card--summary', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder, detach: detachConclusion },
+  { id: 'summary', title: 'Главный вывод', host: 'metrics', modifier: 'card--summary pointer-lean-host', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder, detach: detachConclusion },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill card--wide-head', render: renderDynamics },
   { id: 'antidrivers', title: 'Ключевые срезы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers, heavy: true },
   { id: 'verbatim-cards', title: 'Топ проблем', host: 'problems', modifier: 'card--verbatim', heavy: true, render: renderVerbatimCards, verbatim: true },
@@ -85,10 +86,10 @@ const BLOCKS = [
   /* J-348: эмоции — таблица и лента отзывов, только «Для аналитика», над таблицей прямой речи */
   { id: 'emotions', title: 'Эмоции', host: 'analyst-top', modifier: 'card--emotions', page: ANALYST_PAGE, render: renderEmotions, verbatim: true },
   { id: 'verbatim-table', title: 'Прямая речь: детализация', host: 'full', modifier: 'card--verbatim-table', page: ANALYST_PAGE, render: renderVerbatimTable, verbatim: true },
-  /* Сравнение выборок: список пинов, сравнение групп, динамика, продукты, триггеры и проблемы; период и фильтры — шапки */
+  /* Сравнение выборок: список пинов, сравнение групп, динамика и «Где разница»; период и фильтры — шапки */
   { id: 'rollout', title: 'Сравнение выборок', host: 'rollout', modifier: 'card--rollout card--page-head card--bare', render: renderRollout, page: 'rollout' },
   { id: 'rollout-compare', title: 'В раскатке и вне её', host: 'rollout', modifier: 'card--rollout-compare', render: renderRolloutCompare, page: 'rollout' },
-  { id: 'rollout-dynamics', title: 'VOC по неделям', host: 'rollout', modifier: 'card--rollout-dynamics', render: renderRolloutDynamics, page: 'rollout' },
+  { id: 'rollout-dynamics', title: 'Динамика VOC', host: 'rollout', modifier: 'card--rollout-dynamics', render: renderRolloutDynamics, page: 'rollout' },
   { id: 'rollout-cuts', title: 'Где разница', host: 'rollout', modifier: 'card--rollout-cuts', render: renderRolloutCuts, page: 'rollout' },
   /* J-151: VOC-дайджест — месяц канала по макету */
   { id: 'digest-summary', title: 'VOC-дайджест', host: 'digest-top', modifier: 'card--digest-summary card--page-head card--bare', render: renderDigestSummary, page: 'digest' },
@@ -98,10 +99,9 @@ const BLOCKS = [
   { id: 'digest-dko', title: 'Категории негатива: антидрайверы', host: 'digest-dko', modifier: 'card--digest-dko', render: renderDigestDko, page: 'digest' },
   { id: 'digest-triggers', title: 'Триггеры: драйверы и антидрайверы', host: 'digest-side', modifier: 'card--digest-triggers', render: renderDigestTriggers, page: 'digest' },
   { id: 'digest-stability', title: 'Категории негатива: стабильность', host: 'digest-side', modifier: 'card--digest-stability', render: renderDigestStability, page: 'digest' },
-  { id: 'digest-os', title: 'iOS / Android', host: 'digest-dko', modifier: 'card--digest-os', render: renderDigestPlatforms, page: 'digest' },
   { id: 'roles', title: 'VOC ролей', host: 'roles', modifier: 'card--roles card--page-head card--head-end card--bare', render: renderRoles, page: 'roles' },
   /* J-197: плитка на роль, сетка 2×2 — по слоту на каждую из ROLE_SLOTS ролей */
-  ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head card--plan-glow', render: digestRole(index), page: 'roles' })),
+  ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head card--plan-glow pointer-glow-host', render: digestRole(index), page: 'roles' })),
   /* Оценки ролей вне четырёх плиток — тихой строкой внизу страницы ролей */
   { id: 'roles-other', title: 'Другие роли', host: 'roles', modifier: 'card--roles-other card--bare', render: renderOtherRoles, page: 'roles' },
   /* «Роли 2»: плитки ролей над блоками главной, блоки считаются по выбранной роли */
@@ -330,7 +330,7 @@ function sliceContext(env, { state, period, eligible, allRoles, dimensions }, { 
     select,
     setState,
     /* Переход на страницу из блока (плитка роли → страница роли) — как из меню */
-    navigate: (page) => openPage(env.latest(), setState, page),
+    navigate: (page, slice) => openPage({ ...env.latest(), ...slice }, setState, page),
     verbatim,
     requestVerbatim,
     /* Пины всех оценок (персональные данные) — только страница «Сравнение выборок»; `data: null` — в выгрузке их нет */
@@ -797,6 +797,7 @@ function startDashboard(env) {
 function main() {
   const hosts = pageHosts();
   keepScrollClearOfHeader(hosts.header);
+  pointerGlow();
   alignHeaderAmbient(hosts.header, globalThis, { onStuck: compactHeader(hosts.header) });
   const cards = mountCards(hosts);
   titleTooltips();

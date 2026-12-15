@@ -5,7 +5,7 @@
 */
 
 import { complaintProblemsOf } from './analytical-causes.js';
-import { CATEGORY_CUT } from './antidrivers.js';
+import { CATEGORY_CUT, versionKey, versionOs, versionRowKey } from './antidrivers.js';
 import { dayCount, daysBetween, shiftDay } from './dates.js';
 import { distributionForDisplay } from './distribution.js';
 import { DIMENSIONS } from './dimensions.js';
@@ -169,8 +169,8 @@ export function rolloutScale(period) {
   return days <= 124 ? 'week' : 'month';
 }
 
-export function rolloutSeries(split, period) {
-  const scale = rolloutScale(period);
+/** `scale` — шаг, выбранный на графике; без него — автоматический по длине периода. */
+export function rolloutSeries(split, period, scale = rolloutScale(period)) {
   const outside = buildTimeSeries(split.outside.rows, period, scale);
   return {
     scale,
@@ -249,7 +249,23 @@ const loweredCount = (groups) => groups.reduce((sum, { rows }) => sum + rows.fil
 /** VOC по продуктам или триггерам (`product`, `trigger`) — только те, по которым оценивали клиенты раскатки. */
 export function compareVoc(split, reference, key) {
   const dimension = DIMENSIONS.find((item) => item.key === key);
-  const [inside, outside] = [split.inside, split.outside].map((group) => groupValues(group, (row) => dimension.values(row, reference)));
+  return compareVocBy(split, (row) => dimension.values(row, reference));
+}
+
+/**
+ * VOC по версиям приложения. `os` — одна платформа, строка — номер версии; `null` — обе, строка — «iOS 12.3»:
+ * номера iOS и Android независимы. Оценки без номера — строкой «Без версии», как в ключевых срезах; не с iOS / Android — не сравниваются.
+ */
+export function compareVersions(split, os = null) {
+  return compareVocBy(split, (row) => {
+    const code = versionOs(row);
+    if (!code || (os && code !== os)) return [];
+    return [os ? versionKey(row.app_version) : versionRowKey(row)];
+  });
+}
+
+function compareVocBy(split, valuesOf) {
+  const [inside, outside] = [split.inside, split.outside].map((group) => groupValues(group, valuesOf));
   return withVerdicts([...inside].map(([name, group]) => {
     const others = outside.get(name) ?? EMPTY_GROUP;
     const values = [voc(group.rows), voc(others.rows)].map(roundVoc);

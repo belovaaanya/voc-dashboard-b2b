@@ -75,7 +75,7 @@ test('J-89 свечение угла у кольца: тон кольца, по�
   const selectors = section.match(/^\.card--plan-glow\[data-plan-glow[^{,\n]*/gm) ?? [];
   assert.ok(selectors.length >= 6, 'positive control: правила свечения найдены');
   for (const selector of selectors) assert.match(selector, /:not\(:has\(\.state\)\)/, 'без служебного состояния: ошибка не светится планом');
-  assert.match(section, /--plan-tone:\s*var\(--color-positive\)/, 'выше плана — зелёный');
+  assert.match(section, /--plan-tone:\s*var\(--card-plan-tone-positive, var\(--color-positive\)\)/, 'выше плана — зелёный');
   assert.match(section, /\[data-plan-glow='in'\][^{]*::before\s*\{\s*background:\s*var\(--plan-wash-neutral\)/, 'в плане — нейтральная текстура, без цвета');
   assert.match(section, /\[data-plan-glow='in'\][^{]*::after\s*\{\s*content:\s*none/, 'в плане — без рамки тона');
   assert.match(section, /\[data-plan-glow='below-strong'\][^{]*\{\s*--plan-tone:\s*var\(--color-negative\)/, 'ниже плана — красный');

@@ -9,15 +9,19 @@ import { legendItem, legendList } from '../components/legend.js';
 import { delta } from '../components/delta.js';
 import { emptyValue } from '../components/empty-value.js';
 import { pagingButtons } from '../components/paging.js';
+import { periodScaleMemory, scaleTabs } from '../components/scale-tabs.js';
 import { segmented } from '../components/segmented.js';
 import { emptyTableRow, statusPanel } from '../components/status-panel.js';
 import { valueDelta } from '../components/value-delta.js';
 import { bindShortWords, formatCount, formatDate, formatDelta, formatInterval, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
+import { OS_ANDROID, OS_IOS } from '../core/dimensions.js';
+import { offersVersions, versionOsChoices } from '../core/antidrivers.js';
 import { isIsoDate } from '../core/dates.js';
 import { trendOf } from '../core/metrics.js';
+import { SCALE_OPTIONS, buildTimeSeries } from '../core/timeseries.js';
 import { parsePinText } from '../core/pin-list.js';
 import { recentCache } from '../core/recent.js';
-import { MINIMUM_CLIENTS, PIN_KINDS, compareCategories, compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutSeries, splitByPins } from '../core/rollout.js';
+import { MINIMUM_CLIENTS, PIN_KINDS, compareCategories, compareGroups, compareMarks, compareProblems, compareVersions, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutScale, rolloutSeries, splitByPins } from '../core/rollout.js';
 import { appState, postJson } from '../io/desktop.js';
 import { PIN_FILE_TYPES, readPinFile } from '../io/pin-file.js';
 import { NAME_MAX, currentRollout, listRollouts, removeRollout, saveRollout } from '../state/rollouts.js';
@@ -31,6 +35,12 @@ const PAGE_ROWS = 10;
 const CLIENTS = ['клиент', 'клиента', 'клиентов'];
 const CUTS = [{ value: 'products', label: 'Продукты' }, { value: 'triggers', label: 'Триггеры' }, { value: 'problems', label: 'Проблемы' },
   { value: 'categories', label: 'Категории негатива' }];
+/* Версии — только в канале с версиями приложения (АБМ), как разрез «Версии» ключевых срезов */
+const VERSIONS_CUT = { value: 'versions', label: 'Версии' };
+/* Платформа версий: по умолчанию обе одним списком, как на страницах ролей; уход с разреза «Версии» сбрасывает выбор */
+const OS_BOTH = 'both';
+const OS_OPTIONS = [{ value: OS_BOTH, label: 'Обе', title: 'Версии Android и iOS одним списком' }, { value: OS_ANDROID, label: 'Android' }, { value: OS_IOS, label: 'iOS' }];
+let selectedOs = OS_BOTH;
 
 /* Открытая форма: `{ id, name, date, text, message, form }`; пришли пины или сменился период — узел формы тот же, ввод и фокус на месте */
 let draft = null;
@@ -306,7 +316,7 @@ export function renderRollout(block, context) {
 
 /* Разбиение и строки — для последних срезов: «Показать ещё» и смена разреза не считают статистику заново */
 const splits = recentCache(4);
-const cutRows = recentCache(CUTS.length);
+const cutRows = recentCache(CUTS.length + OS_OPTIONS.length);
 
 /* Группы текущей раскатки; `null` — сравнивать нечего, и карточка скрыта: причину говорит первая карточка страницы */
 function comparisonOf(context) {
@@ -335,7 +345,7 @@ function differenceNode(value, verdict, { shape = DELTA_SHAPES.voc, growth = GRO
   const shown = shape.round(value);
   const direction = trendOf(shown);
   if (!direction) return emptyValue('не с чем сравнить');
-  return delta({ text: shape.format(shown), direction, tone: verdict === 'differs' ? growth[direction] : 'neutral', large, caption: `в раскатке по сравнению с остальными, разница ${VERDICT_WORDS[verdict]}` });
+  return delta({ text: shape.format(shown), direction, tone: verdict === 'differs' ? growth[direction] : 'neutral', large, className: large ? 'delta--strong' : undefined, caption: `в раскатке по сравнению с остальными, разница ${VERDICT_WORDS[verdict]}` });
 }
 
 function verdictText({ verdict, delta: { voc } }) {
@@ -395,17 +405,31 @@ export function renderRolloutCompare(block, context) {
   block.setContent(body);
 }
 
-const STEP_NAMES = { day: 'по дням', week: 'по неделям', month: 'по месяцам' };
+const DYNAMICS_STEPS = SCALE_OPTIONS.filter(({ value }) => value !== 'quarter');
+const dynamicsStep = periodScaleMemory();
+/* Шаг, при котором в периоде одна точка, не предлагается: график с одной точкой не динамика */
+const stepsFor = (period) => DYNAMICS_STEPS.filter(({ value }) => buildTimeSeries([], period, value).length > 1);
 
 export function renderRolloutDynamics(block, context) {
   const comparison = comparisonOf(context);
   const { split, date } = comparison ?? {};
-  const series = split?.inside.rows.length ? rolloutSeries(split, context.period) : null;
+  const steps = stepsFor(context.period);
+  const chosen = dynamicsStep.scaleFor(context.period, rolloutScale(context.period));
+  const scale = steps.some(({ value }) => value === chosen) ? chosen : rolloutScale(context.period);
+  const series = split?.inside.rows.length ? rolloutSeries(split, context.period, scale) : null;
   /* Одна точка — не динамика: её уже показывает карточка выше */
   block.element.hidden = !series || series.points.length < 2;
   if (block.element.hidden) return;
-  block.setTitle(`VOC ${STEP_NAMES[series.scale]}`);
-  block.setHead({ controls: [compareLegend(GROUPS, { inside: 'line', outside: 'dash' })] });
+  block.setTitle('Динамика VOC');
+  block.setHead({ controls: [compareLegend(GROUPS, { inside: 'line', outside: 'dash' }), steps.length > 1 && scaleTabs({
+    label: 'Шаг динамики VOC',
+    options: steps,
+    selected: series.scale,
+    onSelect: (scale) => {
+      dynamicsStep.choose(scale, context.period);
+      renderRolloutDynamics(block, context);
+    },
+  })].filter(Boolean) });
   /* Отдельные шаги не проверяются: цвет — только у просвета в сторону вывода за весь период. */
   const { verdict, delta: { voc } } = compareGroups(split);
   const direction = verdict === 'differs' ? trendOf(DELTA_SHAPES.voc.round(voc)) : null;
@@ -427,6 +451,7 @@ const CUT_VIEWS = {
   triggers: { ...vocView('trigger', 'Триггер'), note: 'VOC каждого триггера в двух группах, под числом — оценки.' },
   problems: complaintsView(compareProblems, 'problem', 'Проблема', 'Доля жалоб на проблему от всех оценок группы, под числом — жалобы.'),
   categories: complaintsView(compareCategories, 'category', 'Категория негатива', 'Доля жалоб с категорией негатива от всех оценок группы, под числом — жалобы.'),
+  versions: { ...vocView('app_version', 'Версия'), rows: (split, reference, os) => compareVersions(split, os), note: 'VOC каждой версии приложения в двух группах, под числом — оценки.', named: true },
 };
 const COLOUR_NOTE = 'Цветом и словами — разница, которая вряд ли случайна.';
 
@@ -468,7 +493,7 @@ function gapTable(rows, view, label) {
   const body = element('tbody');
   for (const row of rows) {
     const line = element('tr');
-    const name = element('th', null, label(view.dimension, row.name));
+    const name = element('th', null, view.named ? row.name : label(view.dimension, row.name));
     name.scope = 'row';
     const direction = row.verdict === 'differs' ? trendOf(view.shape.round(row.delta)) : null;
     const cells = [gapNode(row, scale, direction ? view.growth[direction] : null), withCount(row.inside, view.format), withCount(row.outside, view.format),
@@ -491,11 +516,32 @@ export function renderRolloutCuts(block, context) {
   const split = comparisonOf(context)?.split;
   block.element.hidden = !split?.inside.rows.length;
   if (block.element.hidden) return;
+  const cuts = offersVersions(context.rows, context.state.channel) ? [...CUTS, VERSIONS_CUT] : CUTS;
+  if (!cuts.some(({ value }) => value === selectedCut)) {
+    selectedCut = CUTS[0].value;
+    shownRows = PAGE_ROWS;
+  }
   const view = CUT_VIEWS[selectedCut];
   const redraw = () => renderRolloutCuts(block, context);
+  /* Платформы — из обеих групп: фильтр ОС в шапке сужает выбор, а при одной платформе выбирать нечего */
+  const platforms = selectedCut === VERSIONS_CUT.value ? versionOsChoices([...split.inside.rows, ...split.outside.rows]) : [];
+  if (selectedOs !== OS_BOTH && !platforms.includes(selectedOs)) {
+    selectedOs = OS_BOTH;
+    shownRows = PAGE_ROWS;
+  }
+  const osTabs = platforms.length > 1 ? segmented({
+    label: 'ОС версий',
+    options: OS_OPTIONS.filter(({ value }) => value === OS_BOTH || platforms.includes(value)),
+    selected: selectedOs,
+    onSelect: (value) => {
+      selectedOs = value;
+      shownRows = PAGE_ROWS;
+      redraw();
+    },
+  }) : null;
   block.setHead({ controls: [legendList([legendItem(GROUPS.inside, 'quiet', 'dot'), legendItem(GROUPS.outside, 'quiet', 'ring')]), segmented({
     label: 'Что сравнить',
-    options: CUTS,
+    options: cuts,
     selected: selectedCut,
     onSelect: (value) => {
       selectedCut = value;
@@ -503,7 +549,9 @@ export function renderRolloutCuts(block, context) {
       redraw();
     },
   })] });
-  const rows = cutRows(split, selectedCut, () => view.rows(split, context.reference));
+  /* Одна ОС в срезе (фильтр шапки) — её версии без метки платформы, как в ключевых срезах, какой бы выбор ни стоял */
+  const os = platforms.length === 1 ? platforms[0] : selectedOs === OS_BOTH ? null : selectedOs;
+  const rows = cutRows(split, `${selectedCut} ${os}`, () => view.rows(split, context.reference, os));
   const page = (count) => {
     shownRows = count;
     redraw();
@@ -515,6 +563,9 @@ export function renderRolloutCuts(block, context) {
     shown: shownRows, total: rows.length, page: PAGE_ROWS, moreClass: 'rollout-more', collapseClass: 'rollout-collapse',
     onMore: () => page(shownRows + PAGE_ROWS), onCollapse: () => page(PAGE_ROWS),
   }));
-  body.append(element('p', 'rollout__caption', bindShortWords(`${view.note} ${COLOUR_NOTE}`)), gapTable(rows.slice(0, shownRows), view, context.label), paging);
+  /* Строка платформы под вкладками есть у всех разрезов: у «Версий» в ней переключатель ОС, у остальных — пустое место той же высоты, и таблица не прыгает */
+  const platformRow = element('div', 'rollout-cuts__platforms');
+  if (osTabs) platformRow.append(osTabs);
+  body.append(platformRow, element('p', 'rollout__caption', bindShortWords(`${view.note} ${COLOUR_NOTE}`)), gapTable(rows.slice(0, shownRows), view, context.label), paging);
   block.setContent(body);
 }

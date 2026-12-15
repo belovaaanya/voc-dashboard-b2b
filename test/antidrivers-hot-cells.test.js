@@ -10,7 +10,7 @@ installFakeDocument();
 const { createBlock } = await import('../site/js/shell/block.js');
 const { renderAntidrivers } = await import('../site/js/blocks/antidrivers.js');
 
-/* Горячие ячейки карты по макету: красная — от HOT_LEVEL силы, салатовая зелёная — только в выбранном дне */
+/* Горячие ячейки карты по макету: красная — от HOT_LEVEL силы; зелёная горячей не бывает: белое число на ней не читается */
 const plan = { channel: 'АБМ', segment: null, period_from: '2026-05-01', period_to: '2026-05-31', min: 4.6, max: 4.8 };
 const reference = { plan: [plan], operations: { АБМ: { X: { product: 'П', kp: 'КП' }, Y: { product: 'П', kp: 'КП' } } } };
 const on = (date, mark, operations) => rating({ appeal_date: date, mark, operations });
@@ -28,14 +28,15 @@ function context({ driver = null, focus = null } = {}) {
 const hot = (block, tone) => block.element.querySelectorAll(`.heatmap-cell--${tone}`)
   .filter((cell) => cell.classList.contains('antidriver-cell--hot')).map((cell) => cell.dataset.pickColumn);
 
-test('горячие — по силе одинаково для красной и зелёной; выбранный день отдельно не подсвечивается', () => {
+test('горячие — только красные, по силе; выбранный день отдельно не подсвечивается', () => {
   const block = createBlock({ id: 'antidrivers', title: 'Антидрайверы' });
   renderAntidrivers(block, context());
   const all = ['2026-05-01', '2026-05-02', '2026-05-03'];
-  assert.deepEqual(hot(block, 'good'), all, 'зелёные силы 100 % — горячие без выбора');
+  assert.deepEqual(hot(block, 'good'), [], 'зелёные силы 100 % — с тёмным числом');
+  assert.equal(block.element.querySelectorAll('.heatmap-cell--good').length, 3, 'positive control: зелёные ячейки есть');
   assert.deepEqual(hot(block, 'bad'), all, 'красная — по силе');
   renderAntidrivers(block, context({ driver: { cut: 'trigger', key: 'Y', from: '2026-05-02', to: '2026-05-02' } }));
-  assert.deepEqual(hot(block, 'good'), all, 'выбор ячейки не меняет вид остальных колонок');
+  assert.deepEqual(hot(block, 'bad'), all, 'выбор ячейки не меняет вид остальных колонок');
   renderAntidrivers(block, context({ focus: '2026-05-03' }));
-  assert.deepEqual(hot(block, 'good'), ['2026-05-03'], 'выбранный на графике день — одна колонка, вид тот же');
+  assert.deepEqual(hot(block, 'bad'), ['2026-05-03'], 'выбранный на графике день — одна колонка, вид тот же');
 });

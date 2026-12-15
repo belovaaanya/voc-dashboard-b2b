@@ -1,0 +1,49 @@
+/* Свечение за курсором (docs/ui-library.md): пятно двигается только через transform, слой — под содержимым и свечением плана */
+.pointer-glow-host {
+  position: relative;
+  isolation: isolate;
+}
+
+.pointer-glow-host[data-plan-glow^='above']:not(:has(.state)) {
+  --pointer-glow-color: var(--card-plan-tone-positive, var(--color-positive));
+  --pointer-glow-strength: var(--pointer-glow-positive-strength);
+}
+
+.pointer-glow-host[data-plan-glow^='below']:not(:has(.state)) {
+  --pointer-glow-color: var(--color-negative);
+  --pointer-glow-strength: var(--pointer-glow-tone-strength);
+}
+
+.pointer-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-fade) var(--ease-standard);
+}
+
+.pointer-glow--on {
+  opacity: 1;
+}
+
+.pointer-glow::before {
+  --pointer-glow-core: color-mix(in srgb, var(--pointer-glow-color) var(--pointer-glow-strength), transparent);
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  width: var(--pointer-glow-width);
+  aspect-ratio: 1.24;
+  background: radial-gradient(closest-side, var(--pointer-glow-core), color-mix(in srgb, var(--pointer-glow-core) var(--pointer-glow-mid), transparent) var(--pointer-glow-mid-at), color-mix(in srgb, var(--pointer-glow-core) var(--pointer-glow-edge), transparent) var(--pointer-glow-edge-at), transparent);
+  transform: translate3d(calc(var(--pointer-glow-x, 0px) - 50%), calc(var(--pointer-glow-y, 0px) - 50%), 0) rotate(var(--pointer-glow-tilt));
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), not all and (hover: hover) {
+  .pointer-glow {
+    display: none;
+  }
+}

@@ -44,6 +44,38 @@
   color: var(--color-text-tertiary);
 }
 
+/* Плитка — вид ячейки «Ключевых срезов» (antidrivers.css) для других карточек: те же токены формы и заливки */
+.heatmap-cell--tile {
+  border-radius: var(--radius-heat-tile);
+}
+
+@supports (corner-shape: superellipse(1.5)) {
+  .heatmap-cell--tile {
+    border-radius: var(--radius-heat-tile-smooth);
+    corner-shape: var(--heat-tile-corner);
+  }
+}
+
+/* Слабая плитка подкрашена, а не обведена наравне с сильной: край и рамка слабеют вместе с силой */
+.heatmap-cell--tile.heatmap-cell--bad {
+  --pill-edge: calc(30% + 0.7 * var(--heat-strength, 0%));
+  --cell-rim: color-mix(in srgb, var(--tone) calc(10% + 0.4 * var(--heat-strength, 0%)), var(--heat-cell-rim));
+}
+
+/* Светлая: розовое ядро от центра, сила 0 → «чуть ниже плана», полная → самое плотное */
+:root[data-theme='light'] .heatmap-cell--tile.heatmap-cell--bad {
+  --bad-share: calc(var(--heatmap-just-below-share) + (var(--heatmap-bad-share-max) - var(--heatmap-just-below-share)) * var(--heat-level, 0));
+  background: radial-gradient(var(--heatmap-bad-shape), color-mix(in srgb, var(--heatmap-bad-core) var(--bad-share), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
+}
+
+:root[data-theme='light'] .heatmap-cell--tile.heatmap-cell--bad.heatmap-cell--hot {
+  background: radial-gradient(var(--heatmap-hot-shape), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-share-max), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
+  /* Плитка уже ячейки карты: цифры заходят на бледный край, и белое число на нём не читается */
+  color: var(--color-text-strong);
+  font: var(--type-caption-bold);
+  letter-spacing: var(--tracking-caption-bold);
+}
+
 /* Наведение обводит выбираемую ячейку цветом её тона (R-17); пилюля без действия не откликается — она не цель */
 :where(button).heatmap-cell:hover {
   --cell-ring: var(--color-text-strong);

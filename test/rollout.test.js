@@ -10,12 +10,12 @@ const storage = new Map();
 globalThis.localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)) };
 
 const { csvRows, parsePinText, pinKey, pinsFromRows, sheetRows } = await import('../site/js/core/pin-list.js');
-const { compareCategories, compareGroups, compareMarks, compareProblems, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutSeries, splitByPins, vocVerdict } = await import('../site/js/core/rollout.js');
+const { compareCategories, compareGroups, compareMarks, compareProblems, compareVersions, compareVoc, gapScale, matchPins, periodBefore, rolloutMark, rolloutSeries, splitByPins, vocVerdict } = await import('../site/js/core/rollout.js');
 const { readPinFile } = await import('../site/js/io/pin-file.js');
 const { currentRollout, listRollouts, removeRollout, saveRollout } = await import('../site/js/state/rollouts.js');
 const { readState, toSearch } = await import('../site/js/state/url-state.js');
 const { createBlock } = await import('../site/js/shell/block.js');
-const { renderRollout, renderRolloutCompare, renderRolloutCuts } = await import('../site/js/blocks/rollout.js');
+const { renderRollout, renderRolloutCompare, renderRolloutCuts, renderRolloutDynamics } = await import('../site/js/blocks/rollout.js');
 const { gapNode } = await import('../site/js/blocks/rollout-charts.js');
 
 /* `marks` — оценки клиентов с пинами start, start + 1, …; пин хранится с ведущими нулями, как в выгрузке */
@@ -209,6 +209,30 @@ test('проблемы — доля от оценок группы, тригге
   assert.equal(series.points.reduce((sum, point) => sum + point.inside.count + point.outside.count, 0), rows.length);
 });
 
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+
+test('«Динамика VOC»: шаг на выбор, без шага с одной точкой; выбор помнится для периода', () => {
+  const { rows, data } = join(group(Array(40).fill(5), 1), group(Array(40).fill(4), 1000));
+  const { id } = saveRollout({ name: 'Шаг', date: '2026-05-01', pins: listOf(1, 40) });
+  const block = createBlock({ id: 'rollout-dynamics', title: 'VOC' });
+  const context = { period: { from: '2026-05-01', to: '2026-05-31' }, pins: { status: 'ready', data }, reference: null, slice: rows, state: { rollout: id },
+    select: () => ({ rows: [] }) };
+  renderRolloutDynamics(block, context);
+  const tabs = () => block.element.querySelectorAll('.segmented__tab');
+  const chosen = () => tabs().filter((tab) => tab.getAttribute('aria-checked') === 'true' || tab.getAttribute('aria-pressed') === 'true' || tab.getAttribute('aria-selected') === 'true').map((tab) => tab.textContent);
+  assert.match(textOf(block.element), /Динамика VOC/);
+  assert.deepEqual(tabs().map((tab) => tab.textContent), ['Дни', 'Недели'], 'месяц в майском периоде один — шага «Месяцы» нет');
+  assert.deepEqual(chosen(), ['Недели']);
+  tabs()[0].click();
+  assert.deepEqual(chosen(), ['Дни']);
+  renderRolloutDynamics(block, context);
+  assert.deepEqual(chosen(), ['Дни'], 'перерисовка того же периода шаг не сбрасывает');
+  renderRolloutDynamics(block, { ...context, period: { from: '2026-04-01', to: '2026-05-31' } });
+  assert.deepEqual(chosen(), ['Недели'], 'новый период — снова автоматический шаг');
+  assert.equal(rolloutSeries(splitByPins(rows, listOf(1, 40), data, 0), context.period, 'day').points.length, 31);
+  removeRollout(id);
+});
+
 test('списки: новая версия — новый id на том же месте; пинов и названия нет в ссылке', () => {
   storage.clear();
   const first = saveRollout({ name: ' Дела ', pins: ['1'] });
@@ -398,7 +422,7 @@ test('категории негатива — доля от всех оцено�
   assert.deepEqual(compare().map(([name]) => name), ['Тарифы', 'Исходная', 'Сервис'], 'positive control: без поля ДКО берётся исходная категория');
 });
 
-test('«Где разница»: четыре разреза; выбранные категории видны таблицей', () => {
+test('«Где разница»: разрезы продуктов, триггеров, проблем и категорий; выбранные категории видны таблицей', () => {
   const inside = group([2, 5], 1, { dko_category: null });
   inside.rows[0].dko_category = 'Тарифы';
   const { rows, data } = join(inside, group([2, 5], 100, { dko_category: null }));
@@ -418,7 +442,7 @@ test('«Где разница»: четыре разреза; выбранные
   removeRollout(id);
 });
 
-test('полоска строки: точки групп, ореол только у неслучайной разницы, близкие точки, нет значения — нет полоски', () => {
+test('полоска строки: точки групп, ореол и тон от точки только у неслучайной разницы, близкие точки, нет значения — нет полоски', () => {
   const scale = gapScale([{ inside: { value: 4 }, outside: { value: 5 } }], { min: 1, max: 5, span: 0.2 });
   const draw = (inside, outside, tone = null) => gapNode({ inside: { value: inside }, outside: { value: outside } }, scale, tone);
   const points = (node) => node.querySelectorAll('.glass-bar-point').map((point) => point.getAttribute('class').match(/(?:ring|halo|tone--\w+)/g).join(' '));
@@ -434,10 +458,53 @@ test('полоска строки: точки групп, ореол тольк�
     assert.deepEqual([place(bar, '--rollout-from'), place(bar, '--rollout-to')], [scale.at(4), scale.at(5)]);
     assert.deepEqual(['inside', 'outside'].map((key) => place(node.querySelector(`.rollout-gap__point--${key}`), '--rollout-at')), [scale.at(left), scale.at(right)]);
   }
+  const tint = (node) => node.querySelector('.rollout-gap__tint')?.getAttribute('class').match(/--(start|end) tone--\w+/)[0] ?? null;
+  assert.deepEqual([tint(draw(4, 5)), tint(draw(4, 5, 'negative')), tint(draw(5, 4, 'positive'))], [null, '--start tone--negative', '--end tone--positive']);
   for (const [node, left] of [[draw(4, null), 'tone--quiet'], [draw(null, 4), 'ring tone--quiet']]) {
     assert.deepEqual(points(node), [left]);
     assert.equal(node.querySelectorAll('.glass-bar').length, 0);
   }
+});
+
+test('«Где разница», версии: только в АБМ; платформа — обе, Android или iOS; номера двух ОС не склеиваются', () => {
+  const versioned = (marks, start, os, version) => group(marks, start, { channel: 'АБМ', device_os: os, app_version: version });
+  const parts = [versioned([5, 5, 4], 1, 'iOS', '12.3'), versioned([5, 4], 10, 'Android', '12.3'), versioned([3], 20, 'Android', '12.4'),
+    versioned([5, 5], 1000, 'iOS', '12.3'), versioned([5], 1010, 'iOS', ' ')];
+  const { rows, data } = join(...parts);
+  const split = splitByPins(rows, [...listOf(1, 3), ...listOf(10, 2), ...listOf(20, 1), ...listOf(1010, 1)], data, 0);
+  const named = (list) => list.map(({ name, inside, outside }) => [name, inside.count, outside.count]);
+  assert.deepEqual(named(compareVersions(split)), [['iOS 12.3', 3, 2], ['Android 12.3', 2, 0], ['Android 12.4', 1, 0], ['iOS Без версии', 1, 0]], 'оценка без номера не теряется');
+  assert.deepEqual(named(compareVersions(split, 'and')), [['12.3', 2, 0], ['12.4', 1, 0]]);
+  assert.deepEqual(named(compareVersions(split, 'ios')), [['12.3', 3, 2], ['Без версии', 1, 0]]);
+
+  const { id } = saveRollout({ name: 'Версии', date: '2026-04-01', pins: [...listOf(1, 3), ...listOf(10, 2), ...listOf(20, 1), ...listOf(1010, 1)] });
+  const block = createBlock({ id: 'rollout-cuts', title: 'Где разница' });
+  const context = (channel) => ({
+    period: { from: '2026-05-01', to: '2026-05-31' }, pins: { status: 'ready', data }, reference: null, slice: rows, rows, state: { rollout: id, channel },
+    select: () => ({ rows: [] }), label: (_, name) => name,
+  });
+  const tabs = () => block.element.querySelectorAll('.segmented__tab').map((tab) => tab.textContent);
+  renderRolloutCuts(block, context('НИБ'));
+  assert.ok(!tabs().includes('Версии'), 'не в АБМ версий нет');
+  renderRolloutCuts(block, context('АБМ'));
+  block.element.querySelectorAll('.segmented__tab').find((tab) => tab.textContent === 'Версии').click();
+  const platforms = tabs().slice(-3);
+  assert.ok(['Обе', 'Android', 'iOS'].every((name, index) => platforms[index].startsWith(name)), platforms.join(' | '));
+  assert.match(textOf(block.element), /Версия.*iOS 12\.3.*Android 12\.3/);
+  block.element.querySelectorAll('.segmented__tab').find((tab) => tab.textContent === 'Android').click();
+  assert.match(textOf(block.element), /12\.4/);
+  assert.doesNotMatch(textOf(block.element), /iOS 12\.3/);
+  renderRolloutCuts(block, context('НИБ'));
+  assert.ok(!tabs().includes('Обе'), 'ушли из АБМ — переключателя ОС нет');
+  assert.match(textOf(block.element), /Продукт/, 'ушли из АБМ — вернулся первый разрез');
+  const android = rows.filter((row) => row.device_os === 'Android');
+  renderRolloutCuts(block, context('АБМ'));
+  block.element.querySelectorAll('.segmented__tab').find((tab) => tab.textContent === 'Версии').click();
+  renderRolloutCuts(block, { ...context('АБМ'), slice: android });
+  assert.ok(!tabs().some((tab) => tab.startsWith('Обе')), 'одна ОС в срезе — выбирать нечего');
+  assert.match(textOf(block.element), /12\.4/);
+  assert.doesNotMatch(textOf(block.element), /Android 12/, 'одна ОС — номера без метки платформы');
+  removeRollout(id);
 });
 
 test('«Где разница»: рост доли жалоб — красный, снижение — зелёный, случайная разница — серая', () => {

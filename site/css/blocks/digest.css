@@ -1,29 +1,34 @@
 /* ── J-151: VOC-дайджест — месяц канала; части — карточки метрик, sparkline и пилюли тепловой карты дашборда ── */
 
 /*
-  Раскладка: итог месяца на всю ширину, под ним три колонки — сегменты друг под другом; антидрайверы ДКО и (у АБМ)
-  iOS / Android; триггеры и стабильность. Колонки — host'ы страницы, их порядок в разметке не меняется
+  Весь дайджест — на одном экране: страница занимает высоту окна, а лишнюю высоту забирают линии. Ничего не обрезается:
+  окно ниже содержимого прокручивается, как обычная страница
 */
 .digest {
+  --digest-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.05fr);
+  /* Строки таблиц — по высоте окна: на ноутбуке плотно, на большом экране свободнее */
+  --digest-row: clamp(var(--space-5), 2.3dvh, var(--space-8));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: var(--digest-columns);
+  grid-template-rows: auto minmax(min-content, 1fr);
   grid-template-areas:
     'top top top'
     'segments dko side';
   gap: var(--gap-section);
-  /* Колонки одной высоты: нижние края карточек на одной линии */
   align-items: stretch;
+}
+
+/* Средняя колонка шире: заголовок и переключатель категорий стоят в одну строку */
+@media (min-width: 1400px) {
+  .digest {
+    --digest-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1.11fr);
+  }
 }
 
 .digest__top {
   grid-area: top;
 }
 
-/*
-  Ритм колонок (C-06 без card--fill: в колонке сегментов три карточки): колонка — сетка строк. Сегменты делят высоту
-  поровну; в центре остаток забирает антидрайверы, справа — стабильность (последняя строка). Скрытая карточка
-  (`hidden`, «iOS / Android» не у АБМ) строкой сетки не считается
-*/
 .digest__segments,
 .digest__dko,
 .digest__pair {
@@ -32,114 +37,148 @@
   min-width: 0;
 }
 
+/* Три сегмента делят высоту колонки поровну */
 .digest__segments {
   grid-area: segments;
-  /*
-    Карточки сегментов — компактные, по содержимому, и не растягиваются под высоту соседних колонок (ДКО, триггеры):
-    колонка прижата к верху, линия недель фиксированной высоты (решение пользователя, 14.11)
-  */
-  grid-auto-rows: auto;
-  align-content: start;
+  grid-auto-rows: 1fr;
 }
 
 .digest__dko {
   grid-area: dko;
-  grid-template-rows: 1fr;
-  grid-auto-rows: auto;
 }
 
+/* Справа остаток высоты забирает стабильность: её столбики тянутся */
 .digest__pair {
   grid-area: side;
   grid-template-rows: auto 1fr;
 }
 
-/* Внутри карточки сегмента линия недель забирает остаток высоты */
-.card--digest-segment > .card__body,
-.digest-segment,
-.digest-segment__story {
-  flex: 1 1 auto;
-}
+@media (min-width: 1101px) {
+  /* Канал и месяц — под названием, в пустом углу итога над VOC: отдельной строки шапка не занимает */
+  .page:has(> .digest:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: calc(100dvh - var(--space-10) - var(--space-4));
+  }
 
-/* Линия недель сегмента — 180 px: пять недель с подписями значений и датами, без пустоты над линией */
-.digest-trend--fill.digest-trend--segment {
-  flex: none;
-  height: calc(var(--space-10) * 4.5);
-  min-height: 0;
+  /* Поле под панелью меньше, чем над ней: верх стоит как на других страницах, а высота отдана данным */
+  body:has(.digest:not([hidden])) {
+    padding-block-end: var(--space-4);
+  }
+
+  .page:has(> .digest:not([hidden])) > .page-title {
+    grid-area: 1 / 1;
+  }
+
+  .page:has(> .digest:not([hidden])) > #header {
+    grid-area: 2 / 1;
+    align-self: start;
+    justify-self: start;
+  }
+
+  .digest-summary > .digest-summary__voc {
+    padding-block-start: calc(var(--space-10) * 2 + var(--space-3));
+  }
+
+  .page > .digest {
+    grid-area: 2 / 1;
+  }
 }
 
 @media (max-width: 1100px) {
   .digest {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     grid-template-areas: 'top' 'segments' 'dko' 'side';
   }
 }
 
-/* Итог месяца: VOC с поправкой, линия полугода, оценки; колонка оценок — по содержимому: на 1200 число налезало на столбики */
-/*
-  Итог: число и оценки — по своему содержимому, линия полугода — остаток между ними с равными отступами 32 с обеих
-  сторон; поле линии вмещает крайние точки и подписи, ничего не выходит за колонку
-*/
-/*
-  Итог — на сетке колонок страницы (.digest): VOC над сегментами, линия полугода ровно над «ДКО: антидрайверы», оценки над
-  триггерами (правка 17.11: линия уходила за край карточки ДКО). Итог стоит в карточке с полем, поэтому сетка выходит на
-  поле и рамку карточки, а крайние колонки возвращают поле внутрь — числа стоят на линии содержимого карточек под ними
-*/
+/* Итог — на сетке колонок страницы: VOC над сегментами, линия полугода над категориями негатива, оценки над триггерами */
 .digest-summary {
-  --summary-inset: calc(var(--card-padding) + var(--card-border-width));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: var(--digest-columns);
   gap: var(--gap-section);
   align-items: end;
-  margin-inline: calc(-1 * var(--summary-inset));
+  /* Итог — без подложки: его края — края карточек под ним и названия страницы, поле карточки не нужно */
+  margin: calc(-1 * (var(--card-padding) + var(--card-border-width)));
+  margin-block-end: calc(-1 * var(--space-1));
 }
 
-.digest-summary > .digest-summary__voc {
-  padding-inline-start: var(--summary-inset);
+/* Оценки — на линии содержимого карточки триггеров под ними */
+.digest-summary__count,
+.digest-summary > .digest-trend {
+  padding-inline: var(--card-padding);
 }
 
-/* Оценки — на линии содержимого карточки триггеров под ними: от конца линии полугода их отделяет поле, а не 8 px */
-.digest-summary > .digest-summary__count {
-  padding-inline: var(--summary-inset);
+/* Высота линии полугода: три линии с подписями различимы, а карточкам под итогом хватает экрана */
+.digest-summary > .digest-trend {
+  align-self: stretch;
+  min-height: clamp(calc(var(--space-10) * 3.5), 21dvh, calc(var(--space-10) * 6));
+}
+
+/* Линия канала — верхняя и толще iOS и Android: при ступенчатом плане она серая, как iOS */
+.digest-trend--platforms .sparkline-labels:last-child .sparkline__line {
+  stroke-width: calc(var(--space-1) / 2);
+}
+
+/* Легенда — строкой над линиями: графику остаётся вся ширина колонки */
+.digest-trend--platforms {
+  gap: var(--space-2);
+}
+
+/* Числа iOS и Android тише чисел канала */
+.digest-trend__chart > :not(:last-child) .sparkline-labels__value {
+  color: var(--color-text-tertiary);
+}
+
+/* Высоту линии задаёт карточка, а не пропорции viewBox: иначе широкая колонка растягивала бы карточку */
+:is(.digest-summary, .digest-segment) .sparkline-labels__plot {
+  min-height: calc(var(--space-10) * 1.5);
+}
+
+:is(.digest-summary, .digest-segment) .sparkline--fill {
+  position: absolute;
+  inset: 0;
+}
+
+/* Канал, iOS и Android — на одной сцене: слои лежат друг на друге, шкала у них одна (domain) */
+.digest-trend__chart {
+  display: grid;
+  flex: 1 1 auto;
+}
+
+.digest-trend__chart > * {
+  grid-area: 1 / 1;
+}
+
+/* Месяцы под сценой есть у всех линий — так высота сцен совпадает; видны подписи только верхнего слоя */
+.digest-trend__chart > :not(:last-child) .sparkline-labels__axis {
+  visibility: hidden;
 }
 
 @media (max-width: 900px) {
   .digest-summary {
     grid-template-columns: minmax(0, 1fr);
-    margin-inline: 0;
-  }
-
-  .digest-summary > .digest-summary__voc,
-  .digest-summary > .digest-summary__count {
-    padding-inline: 0;
   }
 }
 
-/* J-176: число оценок и столбики месяцев рядом; столбики — по высоте числа */
+/* Число оценок и столбики месяцев — одной строкой: столбики сжимаются, число нет */
 .digest-summary__count {
   display: flex;
-  /*
-    Узкая колонка (1280: «+151» наезжал на столбики) — столбики уходят строкой над числом, а число остаётся в строке с VOC
-    и подписью линии. wrap-reverse меняет края поперечной оси: flex-start здесь — низ строки
-  */
-  flex-wrap: wrap-reverse;
-  align-items: flex-start;
-  gap: var(--space-4) var(--space-6);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
   min-width: 0;
 }
 
-/* Число с дельтой не сжимается под столбики; оно у левого края колонки (линия содержимого карточки триггеров) */
 .digest-summary__count > .metric {
   flex: none;
 }
 
 .digest-bars--count {
-  flex: none;
-  /* Столбики — у правого края колонки и в одной строке с числом, и строкой над ним */
-  margin-inline-start: auto;
-}
-
-.digest-bars--count .digest-bars__item {
-  width: calc(var(--space-10) * 1.25);
+  flex: 0 1 calc(var(--space-10) * 4.5);
+  min-width: 0;
 }
 
 .digest-trend {
@@ -149,7 +188,7 @@
   min-width: 0;
 }
 
-/* Подписи вне графиков — роль подписи, а не оси (аудит 13.11); ось — только метки под столбиками */
+/* Подписи вне графиков — роль подписи, а не оси (аудит 13.11); ось — все числа и месяцы внутри графиков */
 .digest-caption {
   margin: 0;
   color: var(--color-text-tertiary);
@@ -157,38 +196,35 @@
   letter-spacing: var(--tracking-caption);
 }
 
-/*
-  Итог и база чисел — разные смысловые группы: между ними 24 и волосяная линия, иначе две серые строки подписей
-  (под числом и база) слипаются в одну
-*/
-.digest-summary__wrap {
-  /*
-    Контролы шапки → крупное число — шире --gap-page-head (24): итог без карточки, и при равных зазорах контролы и число
-    читались одним массивом (правка 17.11)
-  */
-  margin-top: var(--space-8);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
+.digest-summary__voc .metric__value--big {
+  font: var(--type-display);
+  letter-spacing: var(--tracking-display);
 }
 
-.digest-summary__base {
-  padding-top: var(--space-4);
-  border-top: var(--hairline) solid var(--color-card-divider);
+/* Оценки за месяц — справка к VOC: число тише, чем VOC сегментов */
+.digest-summary__count .metric__value {
+  font: var(--type-value-sm);
+  letter-spacing: var(--tracking-value-sm);
 }
 
-/* Подпись под крупным числом отходит от него, а не прилипает к нижней линии цифр */
 .digest-summary__voc.metric {
-  gap: var(--space-3);
+  gap: var(--space-1);
 }
 
-/* Сегмент: слева числа, справа вывод и линия полугода */
+/* Сегмент: слева числа, справа линия недель во всю высоту карточки, вровень с заголовком */
+.card--digest-segment > .card__body,
+.digest-segment {
+  flex: 1 1 auto;
+}
+
+/* Линия недель не выше таблицы оценок: три сегмента одной высоты помещаются в экран */
+.digest-segment .digest-trend--segment {
+  min-height: calc(var(--space-10) * 2.75);
+}
+
 .digest-segment {
   display: grid;
-  /* J-159: числа — строкой сверху (VOC слева, оценки справа), линия недель — на всю ширину карточки под ними */
-  grid-template-columns: minmax(0, 1fr);
-  /* Лишнюю высоту карточки забирает линия недель, а не строка чисел: без пустоты между ними */
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-4);
   align-items: stretch;
 }
@@ -201,24 +237,43 @@
   gap: var(--space-1);
 }
 
+/* Дельта — по диагонали от числа, над его правым верхним углом */
+.digest-segment__numbers .metric__lead {
+  margin-block-start: calc(-1 * var(--space-4));
+}
+
+/* VOC — в нижней половине карточки, рядом с оценками: они у нижнего края */
+.digest-segment__numbers > :first-child {
+  margin-block: auto 0;
+}
+
 .digest-segment__numbers .metric__caption {
   flex-wrap: nowrap;
 }
 
-.digest-segment__story {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
+.digest-trend .sparkline-labels--glow .sparkline-labels__value {
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-numeric);
+  /* Подпись читается и там, где её пересекает соседняя линия */
+  text-shadow: 0 0 var(--space-1) var(--color-surface), 0 0 calc(var(--space-1) / 2) var(--color-surface);
 }
 
-/* Подзаголовок внутри карточки — слабее заголовка карточки (14/300): подпись 12/500 (аудит 13.11) */
-.digest-headline,
+.digest-segment__story {
+  container: digest-story / inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  /* Поднимается на строку заголовка карточки: справа от имени сегмента она пуста */
+  margin-block-start: calc(-1 * (var(--space-6) + var(--space-3)));
+}
+
+/* Подзаголовок внутри карточки — одного кегля во всех карточках дайджеста, как группа негатива */
 .digest-subhead {
-  margin: 0;
+  margin: 0 0 var(--space-1);
   color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-  letter-spacing: var(--tracking-caption-strong);
+  font: var(--type-text-strong);
+  letter-spacing: var(--tracking-text-strong);
   text-wrap: pretty;
 }
 
@@ -226,7 +281,7 @@
 .digest-stability {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-1);
 }
 
 /* Стабильность — последняя карточка правой колонки: столбики забирают остаток высоты, подпись — у нижнего края (как J-154) */
@@ -237,39 +292,44 @@
 }
 
 /*
-  Столбики стабильности стоят на дорожке (`track`), которая забирает остаток высоты: высота столбика — доля дорожки
-  (`--bar`), пунктир плана — на высоте `--plan` той же шкалы; соседние отрезки пунктира сливаются в одну линию-порог
+  Урон отрицательный, поэтому столбики растут вниз от нуля у верхнего края, как на слайде заказчика. Ряды сетки —
+  столбики, числа, месяцы; столбики забирают остаток высоты, `--bar` и `--plan` — доли их ряда на одной шкале
 */
-.digest-stability .digest-bars__item {
-  justify-content: flex-end;
-  align-self: stretch;
+.digest-stability .digest-bars--plan {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(var(--space-10), 1fr) auto auto;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1) 0;
+  justify-items: center;
+  align-items: start;
 }
 
-.digest-bars__track {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  justify-content: center;
-  align-items: flex-end;
-  align-self: stretch;
-  min-height: calc(var(--space-10) * 2);
+.digest-stability .digest-bars--plan > .digest-bars__item {
+  display: contents;
 }
 
 .digest-stability .digest-bars__bar {
+  z-index: 1;
   height: calc(100% * var(--bar, 0));
+  background: linear-gradient(transparent, var(--color-text-secondary));
 }
 
+/* Зона плана — от нуля до порога: у нуля насыщеннее, к порогу светлеет; порог — линией */
 .digest-bars__plan {
   position: absolute;
-  inset-inline: calc(var(--space-2) / -2);
-  bottom: calc(100% * var(--plan, 0));
-  /* Редизайн 16–22.11: без пунктиров — порог плана сплошной волосяной линией */
-  border-top: var(--hairline) solid var(--color-negative);
+  inset: 0 0 auto;
+  grid-row: 1 / 2;
+  height: calc(100% * var(--plan, 0));
+  border-block-end: var(--hairline) solid color-mix(in srgb, var(--color-positive) var(--tone-rim), transparent);
+  border-radius: var(--radius-band-tile) var(--radius-band-tile) 0 0;
+  background: var(--plan-zone-gradient);
 }
 
 /* Столбик сильнее плана — тоном «ниже плана»; число под ним дублирует цвет */
-.digest-bars__item--below .digest-bars__bar {
-  background: linear-gradient(var(--color-negative), transparent);
+.digest-stability .digest-bars__item--below .digest-bars__bar {
+  background: linear-gradient(transparent, var(--color-negative));
 }
 
 /* Прогноз незаконченного месяца: над реальным столбиком — бледное контурное продолжение, над контуром — «≈N» */
@@ -315,14 +375,14 @@
 
 /*
   Плотная таблица ДКО (неделя 16–22.11): колонки месяцев шириной с пилюлю стоят вплотную справа от названий — зазор
-  4 px, как у тепловой карты главной; строки без вертикальных полей, между ними 2 px. Остаток ширины — у названий
+  4 px, как у тепловой карты главной; строки без вертикальных полей, между ними тоже 4 px. Остаток ширины — у названий
 */
 .digest-dko .digest-table {
-  border-spacing: var(--space-1) calc(var(--space-1) / 2);
+  border-spacing: 0 var(--space-1);
 }
 
 .digest-dko .digest-table col:not(.digest-table__name-col) {
-  width: calc(var(--space-10) * 1.75);
+  width: calc(var(--space-10) + var(--space-4));
 }
 
 .digest-dko .digest-table__name-col {
@@ -334,13 +394,19 @@
   padding-block: 0;
 }
 
+/* Зазор между плитками — полем ячейки, а не таблицы: линия между группами идёт без разрывов */
+.digest-dko .digest-table td {
+  padding-inline: calc(var(--space-1) / 2);
+}
+
 .digest-dko .digest-table thead th:not(.digest-table__name) {
   text-align: center;
 }
 
 .digest-dko .digest-pill.heatmap-cell {
   width: 100%;
-  padding-inline: var(--space-2);
+  min-width: 0;
+  padding-inline: var(--space-1);
 }
 
 .digest-table {
@@ -377,27 +443,44 @@
   text-align: center;
 }
 
-/*
-  Группа ДКО — строка-подзаголовок первого уровня текста (белый), над ней — волосяная линия-разделитель; категории под
-  ней — второй уровень (--color-text-secondary): белый не сливается в один массив
-*/
-.digest-table__group th {
-  padding-top: var(--space-3);
-  border-top: var(--hairline) solid var(--color-card-divider);
-  text-align: start;
+/* Группа ДКО — строка-подзаголовок: крупнее и полужирная, категории — тише и со сдвигом; между группами — воздух и линия */
+.digest-dko .digest-table .digest-table__group > * {
+  padding-block: var(--space-3) var(--space-1);
+  border-block-start: var(--hairline) solid var(--color-card-divider);
   color: var(--color-text-strong);
-  font: var(--type-caption-strong);
-  letter-spacing: var(--tracking-caption-strong);
+  font: var(--type-text-bold);
+  letter-spacing: var(--tracking-text-bold);
 }
 
-.digest-table tbody .digest-table__group:first-child th {
-  padding-top: var(--space-1);
-  border-top: none;
+.digest-dko .digest-table tbody tr:not(.digest-table__group) .digest-table__name {
+  padding-inline: var(--space-2) 0;
 }
 
-.digest-table tbody tr:has(+ .digest-table__group) td,
-.digest-table tbody tr:has(+ .digest-table__group) th {
-  padding-bottom: var(--space-3);
+.digest-dko .digest-table tbody tr:not(.digest-table__group):has(+ .digest-table__group) > :is(th, td) {
+  padding-block-end: var(--space-2);
+}
+
+.digest-dko .digest-table .digest-table__group > td {
+  text-align: center;
+}
+
+.digest-dko .digest-table tbody .digest-table__group:first-child > * {
+  padding-block-start: 0;
+  border-block-start: none;
+}
+
+/* «Ещё» — сноска под таблицей, а не продолжение строк последней группы */
+.digest-dko__rest {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  margin-block-start: var(--space-3);
+}
+
+.digest-dko .digest-table td {
+  text-align: center;
 }
 
 .digest-table tbody tr:not(.digest-table__group) .digest-table__name {
@@ -425,25 +508,16 @@
   color: var(--color-negative-ink);
 }
 
-/*
-  Пилюля тепловой карты — овальный чип по числу, а не полоса во всю колонку месяца: высота 32, ширина от числа
-  с полем по бокам; стоит у правого края колонки, под подписью месяца
-*/
+/* Плитка тепловой карты — по числу, а не полоса во всю колонку месяца; стоит у правого края колонки, под подписью месяца */
 .digest-pill.heatmap-cell {
   display: inline-flex;
   justify-content: center;
   align-items: center;
   width: auto;
-  min-width: calc(var(--space-10) * 1.75);
-  min-height: var(--space-8);
+  min-width: calc(var(--space-10) * 1.5);
+  min-height: var(--digest-row);
   padding-inline: var(--space-3);
   white-space: nowrap;
-}
-
-/* Ниже Q75 — без рамки и подложки, просто число, как на ежемесячном слайде (правка 17.11): заливка только у сильных */
-.digest-pill.heatmap-cell--muted {
-  border-color: transparent;
-  background: none;
 }
 
 .digest-table {
@@ -479,8 +553,8 @@
 
 .digest-bars__value {
   color: var(--color-text-secondary);
-  font: var(--type-caption);
-  letter-spacing: var(--tracking-caption);
+  font: var(--type-axis);
+  letter-spacing: var(--tracking-axis);
   white-space: nowrap;
 }
 
@@ -494,33 +568,24 @@
   Горизонтальные полосы (триггеры, оценки 5…1): строка «название · полоса · число» в ритме строк таблиц дайджеста;
   полоса растёт от нуля, длина — доля от самого длинного значения, цвет — направление
 */
-/* Смысловые группы карточки (итог, «Подняли», «Снизили», подпись) — через 24, строки внутри группы — плотно */
-.digest-triggers {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.digest-triggers > .digest-hbars__head {
-  margin-bottom: calc(var(--space-6) * -1 + var(--space-2));
-}
-
+.digest-triggers,
 .digest-triggers__group {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
+.digest-triggers__group {
+  gap: 0;
+}
+
 .digest-triggers__group + .digest-triggers__group {
-  padding-top: var(--space-6);
-  border-top: var(--hairline) solid var(--color-card-divider);
+  padding-top: var(--space-2);
 }
 
 .digest-hbars {
   display: flex;
   flex-direction: column;
-  /* Строки триггеров — через 12: двухстрочное название не сливается со следующим */
-  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -528,10 +593,10 @@
 
 .digest-hbars__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(var(--space-10), 0.4fr) var(--space-10) calc(var(--space-10) * 1.25);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--space-10), 0.3fr) calc(var(--space-10) + var(--space-2));
   gap: var(--space-3);
   align-items: center;
-  min-height: var(--space-6);
+  min-height: var(--digest-row);
 }
 
 /* Название триггера переносится на вторую строку, а не режется многоточием: на 1280 колонка узкая */
@@ -555,8 +620,8 @@
   width: calc(100% * var(--bar, 0));
   min-width: var(--space-2);
   border-radius: var(--radius-pill);
-  /* Полоса гаснет к основанию и насыщена на кончике: глаз идёт к значению, а не к нулю */
-  background: linear-gradient(to right, var(--bar-base, transparent), var(--bar-tip, currentColor));
+  /* Градиент — на всю дорожку, полоса его обрезает: короткая бледная, длинная доходит до насыщенного тона */
+  background: linear-gradient(to right, var(--bar-base, transparent), var(--bar-tip, currentColor)) 0 0 / calc(100% / max(var(--bar, 0), 0.01)) 100% no-repeat;
 }
 
 /* Вклад — изменение VOC: «Подняли» — зелёные, «Снизили» — красные (правка пользователя 17.11; нейтральны только частоты и доли) */
@@ -577,15 +642,6 @@
 
 .digest-hbars__row--down .digest-hbars__impact {
   color: var(--color-negative-ink);
-}
-
-/* Шапка колонок — одна над обеими группами, тише строк */
-.digest-hbars__head {
-  min-height: auto;
-}
-
-.digest-hbars__head > * {
-  color: var(--color-text-tertiary);
 }
 
 .digest-hbars__value {
@@ -636,6 +692,7 @@
   правилом подсчёта в две-три строки
 */
 .card--role {
+  --card-plan-tone-positive: var(--role-glow-positive);
   --card-plan-shape: var(--plan-glow-shape-bottom-start);
   --card-plan-rim-shape: var(--plan-glow-rim-shape-bottom-start);
   --role-avatar-size: calc(var(--space-10) + var(--space-8));
@@ -841,8 +898,29 @@
   color: color-mix(in srgb, var(--color-negative-ink) var(--role-factor-tone), transparent);
 }
 
-.role-card__lead--empty {
-  justify-content: flex-start;
+.role-card__external-note {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* «Нет оценок за месяц» — посередине карточки; `::after` уравновешивает шапку, а в низкой карточке сжимается до нуля */
+.role-card--empty {
+  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-height: var(--space-10);
+  flex-direction: column;
+  align-items: center;
+}
+
+.role-card--empty > .role-card__none {
+  margin-block: auto;
+}
+
+.role-card--empty::after {
+  content: '';
+  flex: 1 1 0;
+  max-height: calc(var(--space-10) * 2.5);
 }
 
 
@@ -869,61 +947,39 @@
   }
 }
 
-/* Оценки 5…1 сегмента с малым числом оценок: оценка — рядом серых звёзд, строки — через волосяную линию, нули — тише */
-.digest-spread td,
-.digest-spread th {
-  padding-block: calc(var(--space-1) / 2);
-  border-bottom: var(--hairline) solid var(--color-card-divider);
+/* Оценки 5…1 сегмента с малым числом оценок: ряд серых звёзд, число и тихая доля; нули — тише */
+.digest-spread th,
+.digest-spread td {
+  padding-block: 0;
 }
 
-.digest-spread tbody tr:last-child td,
-.digest-spread tbody tr:last-child th {
-  border-bottom: none;
+.digest-spread td:not(.digest-spread__count) {
+  color: var(--color-text-tertiary);
 }
 
 .digest-spread__stars {
   display: flex;
-  gap: var(--space-1);
+  gap: calc(var(--space-1) / 2);
   color: var(--color-text-tertiary);
 }
 
+/* Узкая колонка: рядом со звёздами остаётся число, доля не наезжает на него */
+@container digest-story (max-width: 140px) {
+  .digest-spread :is(th, td):last-child {
+    display: none;
+  }
+}
+
+/* Звезда не сжимается в узкой колонке: у всех оценок она одного размера */
 .digest-spread__star {
-  width: var(--space-4);
-  height: var(--space-4);
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
 }
 
 .digest-spread__row--zero td {
   color: var(--color-text-tertiary);
 }
-
-/* «iOS / Android» — только у АБМ: у других каналов карточка скрыта */
-.card--digest-os[hidden] {
-  display: none;
-}
-
-/* «iOS / Android»: подпись ОС слева, линия полугода, оценки месяца справа; линии на одной шкале */
-.digest-platforms {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-/* Две линии на одной сцене: вторая лежит поверх первой, шкала у обеих одна (domain) */
-.digest-platforms__chart {
-  display: grid;
-  min-height: calc(var(--space-10) * 3);
-}
-
-.digest-platforms__chart > * {
-  grid-area: 1 / 1;
-}
-
-/* Месяцы под сценой есть у обеих линий — так высота сцен и шкала совпадают; видны подписи только первой */
-.digest-platforms__chart > * + * .sparkline-labels__axis {
-  visibility: hidden;
-}
-
-
 
 /*
   Мини-линия плитки роли по макету пользователя (неделя 16–22.11): без свечения, коридор — с прогрессивным размытием, как везде, точки 3×3.
@@ -942,15 +998,15 @@
   --sparkline-label-room: var(--space-8);
 }
 
-/* Портрет и название плитки роли ведут на страницу роли: ссылка видна до наведения тихим подчёркиванием, наведение — ярче */
-.role-card__link {
+/* Портрет и название плитки роли ведут на страницу роли, сегмент дайджеста — на «Главную»: ссылка видна до наведения тихим подчёркиванием, наведение — ярче */
+:is(.role-card__link, .digest-segment__link) {
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--color-card-border);
   text-underline-offset: 0.2em;
 }
 
-.role-card__link:hover {
+:is(.role-card__link, .digest-segment__link):hover {
   text-decoration-color: currentColor;
 }
 

@@ -36,7 +36,6 @@ import { DIMENSIONS, OS_ANDROID, OS_IOS, osName } from '../core/dimensions.js';
 import { element, withOverflowTitle } from '../ui/dom.js';
 import { bindShortWords, formatBucket, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
 import { focusChip } from '../components/focus-chip.js';
-import { MINIMUM_RATINGS } from '../core/sufficiency.js';
 import { focusedContext } from '../state/focus.js';
 import { ROLE_FOCUS_PAGE, withFilter } from '../state/url-state.js';
 import { planFor } from '../core/plan.js';
@@ -46,6 +45,7 @@ import { segmented } from '../components/segmented.js';
 import { pagingButtons } from '../components/paging.js';
 import { hScroll, rememberScroll } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
+import { FEW_RATINGS_NOTE, fewRatingsMark } from '../components/few-ratings.js';
 import { heatCell } from '../components/heat-cell.js';
 import { statusPanel } from '../components/status-panel.js';
 import { groupStep } from '../state/group-step.js';
@@ -421,12 +421,10 @@ function togglePick(context, pick, node) {
 }
 
 /*
-  Порог «горячей» ячейки — один для красной и зелёной, как начало горячих ступеней пилюль «Топ проблем»: в макете
+  Порог «горячей» красной ячейки — как начало горячих ступеней пилюль «Топ проблем»: в макете
   пользователь отметила 4,56 (сила 58 %) горячей, а 4,64 (32 %) — мягкой
 */
 const HOT_LEVEL = 0.5;
-/* Белое число на зелёной — только у верхней ступени: шкала зелёной линейна до 5,00, середина остаётся с тёмным числом */
-const GOOD_TOP_LEVEL = 0.9;
 
 function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, view) {
   const label = rowLabel(context, row.key);
@@ -438,11 +436,10 @@ function heatmapCell(context, heatmap, row, column, cell, highlight, tooltip, vi
   const value = element('span', 'heatmap-cell__value', blank ? null : facts.value);
   if (blank) value.append(emptyValue());
   /*
-    Горячая ячейка (от HOT_LEVEL силы) — в светлой теме насыщенная заливка от центра и белое число (antidriver.css),
-    одинаково для красной и зелёной; отдельной подсветки выбранного дня нет
+    Горячая ячейка (красная от HOT_LEVEL силы) — в светлой теме насыщенная заливка от центра и белое число
+    (antidrivers.css); отдельной подсветки выбранного дня нет
   */
-  const level = highlight.tone === 'good' ? GOOD_TOP_LEVEL : HOT_LEVEL;
-  const hot = (highlight.tone === 'bad' || highlight.tone === 'good') && !highlight.muted && highlight.strength >= level
+  const hot = highlight.tone === 'bad' && !highlight.muted && highlight.strength >= HOT_LEVEL
     ? 'antidriver-cell--hot' : null;
   /* Ниже плана слабее отсечки L — мягкий градиент тона, а не одна рамка; в «Уроне» и «Влиянии» слабые значения — шум, там рамка */
   const justBelow = highlightOf(context) === HIGHLIGHT_PLAN && highlight.tone === 'bad' && highlight.muted ? 'antidriver-cell--just-below' : null;
@@ -642,16 +639,8 @@ function heatmapHead(columns, scale, frequency, rowTotals) {
   return head;
 }
 
-const FEW_RATINGS_NOTE = `Мало оценок: меньше ${counted(MINIMUM_RATINGS, ['оценки', 'оценок', 'оценок'])} за период`;
-
 /* Порог — на период: выбранный день отметил бы почти все строки */
 const fewRatingsShown = (context, heatmap, row) => !context.state.focus && fewRatingsRow(heatmap, row);
-
-function fewRatingsMark() {
-  const mark = element('span', 'heatmap__few', '*');
-  mark.setAttribute('aria-hidden', 'true');
-  return mark;
-}
 
 /* J-128: подпись — кнопка выбора строки за весь период; у версии — номер и, когда в списке обе ОС, метка платформы */
 function rowPickButton(context, row, driver, tagged, few) {

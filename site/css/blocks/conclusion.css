@@ -76,6 +76,8 @@
 .card--summary[data-conclusion-tone]:not(:has(.state)) {
   --summary-tone: var(--color-neutral);
   --summary-shape: var(--summary-glow-shape);
+  --summary-x: var(--summary-glow-x);
+  --summary-y: var(--summary-glow-y);
   --summary-core: var(--summary-tone);
   --summary-mid: color-mix(in srgb, var(--summary-tone) var(--summary-glow-mid), var(--summary-glow-blend));
   --summary-soft: color-mix(in srgb, var(--summary-tone) var(--summary-glow-soft), var(--summary-glow-blend));
@@ -101,6 +103,8 @@
 */
 .card--summary[data-conclusion-tone='negative']:not(:has(.state)) {
   --summary-shape: var(--summary-glow-negative-shape);
+  --summary-x: var(--summary-glow-negative-x);
+  --summary-y: var(--summary-glow-negative-y);
   --summary-core: var(--summary-glow-negative-core);
   --summary-mid: var(--summary-glow-negative-mid);
   --summary-soft: var(--summary-glow-negative-soft);
@@ -115,9 +119,18 @@
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: radial-gradient(var(--summary-shape), var(--summary-core), var(--summary-mid) var(--summary-mid-at, 22%),
+  background: radial-gradient(var(--summary-shape) at var(--summary-at), var(--summary-core), var(--summary-mid) var(--summary-mid-at, 22%),
     var(--summary-soft) var(--summary-soft-at, 44%), var(--summary-end, transparent));
   pointer-events: none;
+  /* Купол за курсором (pointer-lean-host) */
+  --summary-at: calc(var(--summary-x) + var(--pointer-lean-x, 0px) * var(--summary-lean-x)) calc(var(--summary-y) + var(--pointer-lean-y, 0px) * var(--summary-lean-y));
+}
+
+/* Свой слой — граница перерисовки: купол за курсором не перерисовывает текст карточки */
+@media (hover: hover) and (pointer: fine) {
+  .card--summary[data-conclusion-tone]:not(:has(.state))::before {
+    will-change: transform;
+  }
 }
 
 /*

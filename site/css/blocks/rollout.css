@@ -147,10 +147,29 @@
   padding-block: var(--space-4);
 }
 
+/* Строка ОС версий под вкладками «Где разница», по правому краю; высота заложена у всех разрезов */
+.rollout-cuts__platforms {
+  display: flex;
+  justify-content: flex-end;
+  min-height: var(--control-height);
+}
+
+/* Отступ снизу — подпись группы не липнет к крупному числу */
 .rollout-group__name {
+  margin-block-end: var(--space-2);
   color: var(--color-text-secondary);
   font: var(--type-title);
   letter-spacing: var(--tracking-title);
+}
+
+/* Дельта — как у VOC дайджеста: крупнее подписи, по верху числа справа, с отступом от него */
+.rollout-group .metric__pair {
+  gap: var(--space-3);
+}
+
+.rollout-group .metric__pair .delta--strong {
+  font: var(--type-delta-lead);
+  letter-spacing: var(--tracking-delta-lead);
 }
 
 .rollout-group .rollout-group__value {
@@ -313,6 +332,20 @@
 .rollout-gap__point {
   inset-inline-start: var(--rollout-at);
   translate: -50% -50%;
+}
+
+/* Тон неслучайной разницы — от точки раскатки цветом её ореола, к середине полоски гаснет; дальше серая полоска как есть */
+.rollout-gap__tint {
+  --rollout-tint-from: color-mix(in srgb, var(--tone) var(--tone-rim), transparent);
+
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to right, var(--rollout-tint-from), transparent 50%);
+}
+
+.rollout-gap__tint--end {
+  background: linear-gradient(to left, var(--rollout-tint-from), transparent 50%);
 }
 
 /* Точки почти совпали: кольцо шире, чтобы точка раскатки его не закрыла */
