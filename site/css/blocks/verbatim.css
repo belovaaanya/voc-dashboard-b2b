@@ -922,6 +922,11 @@
   text-overflow: ellipsis;
 }
 
+/* Нет кнопки «Скачать» (загрузка, пустой вид) — её место остаётся: переключатель вида не сдвигается */
+.problem-views:last-child {
+  margin-inline-end: calc(var(--control-height) + var(--space-3));
+}
+
 /* Длинное название проблемы — с многоточием, полное — в подсказке чипа */
 .problem-toolbar .focus-chip__value {
   overflow: hidden;

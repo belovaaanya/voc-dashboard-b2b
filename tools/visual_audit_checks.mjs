@@ -362,7 +362,7 @@ export const INTERACTIONS = [
   { name: 'heatmap-tab', steps: [{ click: '.card--antidrivers .segmented__tab[aria-selected="false"]' }], keeps: except('card--antidrivers') },
   { name: 'dynamics-tab', steps: [{ click: '.card--dynamics .segmented__tab[aria-selected="false"]' }], keeps: except('card--dynamics') },
   { name: 'insight-kind', steps: [{ click: '.insight-kind:not([disabled])', nth: 1 }], keeps: except('card--insights') },
-  { name: 'problems-tab', steps: [{ click: '.card--verbatim .segmented__tab[aria-selected="false"]' }], keeps: except('card--verbatim') },
+  { name: 'problems-tab', steps: [{ click: '.card--verbatim .problem-toolbar .segmented__tab[aria-selected="false"]' }], keeps: except('card--verbatim') },
   { name: 'segment-card', steps: [{ click: '.metric__toggle' }], keeps: [] },
   { name: 'segment-card-off', steps: [{ click: '.metric__toggle[aria-pressed="true"]' }], keeps: [] },
   { name: 'channel', steps: [{ click: '#header .segmented__tab[aria-selected="false"]' }], keeps: [] },

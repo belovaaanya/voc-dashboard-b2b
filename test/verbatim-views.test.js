@@ -5,6 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { installFakeDocument, readableText } from './fake-dom.js';
 import { rating } from './helpers/ratings.js';
@@ -100,6 +101,9 @@ test('«Открыть отзывы» — только отзывы пробле
   assert.equal(reviews(block).length, 5);
   show(block, 'Сводка');
   openProblem(block);
+  block.element.querySelector('.search-field__input').value = 'нет такого';
+  block.element.querySelector('.search-field__input').dispatch('input');
+  assert.deepEqual(reviews(block), []);
   show(block, 'Сводка');
   show(block, 'Отзывы');
   assert.equal(reviews(block).length, 5, 'переключатель открывает все отзывы, а не прошлую проблему');
@@ -123,6 +127,42 @@ test('фильтр по группе сужает оба вида и виден 
   chip(block, 'group-clear').click();
   assert.equal(reviews(block).length, 5);
   assert.equal(document.activeElement, tab(block, 'Отзывы'));
+});
+
+test('группа в «Отзывах» включает отзывы, где есть только экспертиза', () => {
+  const items = { ...data.items, B0: { client_comment: null, oslk_expertise_name: 'Синтетическая экспертиза' } };
+  const block = render({ verbatim: { status: 'ready', data: { items } } });
+  block.element.querySelectorAll('.problem-table__group-button').find((node) => node.dataset.group === 'ФО А').click();
+  show(block, 'Отзывы');
+  assert.equal(block.element.querySelectorAll('.verbatim-table__text--comment').length, 3);
+});
+
+test('накал плитки сужает отзывы, виден чипом, переживает смену периода и снимается; плиток в «Отзывах» нет', () => {
+  const labelled = rows.map((row) => ({ ...row, emotion: 'Злость', emotion_intensity: row.voc_ccode === 'A0' ? 3 : 1 }));
+  const extra = { analyst: true, rows: labelled, slice: labelled, state: { ...context().state, page: 'analyst' } };
+  const block = render(extra);
+  block.element.querySelectorAll('.problem-tile__bar').find((node) => node.dataset.pick === 'zone-3').dispatch('click');
+  show(block, 'Отзывы');
+  assert.deepEqual(reviews(block), ['A0']);
+  assert.equal(block.element.querySelector('.problem-tile'), null);
+  renderVerbatimCards(block, context({ ...extra, period: { from: period.from, to: '2026-05-30' } }));
+  assert.deepEqual(reviews(block), ['A0']);
+  chip(block, 'pick-clear').click();
+  assert.equal(reviews(block).length, 5);
+});
+
+test('смена периода оставляет группу в «Отзывах»', () => {
+  const block = render();
+  block.element.querySelectorAll('.problem-table__group-button').find((node) => node.dataset.group === 'ФО А').click();
+  show(block, 'Отзывы');
+  renderVerbatimCards(block, context({ period: { from: period.from, to: '2026-05-30' } }));
+  assert.deepEqual(reviews(block), ['A0', 'A1', 'B0']);
+});
+
+test('без «Скачать» место кнопки сохраняется: переключатель вида не сдвигается', () => {
+  const css = readFileSync(new URL('../site/css/blocks/verbatim.css', import.meta.url), 'utf8');
+  assert.match(css, /\.problem-views:last-child \{\s*margin-inline-end: calc\(var\(--control-height\) \+ var\(--space-3\)\)/);
+  assert.ok(render({ slice: [] }).element.querySelector('.card__tools').lastElementChild.classList.contains('problem-views'));
 });
 
 test('смена периода оставляет вид «Отзывы», проблему и поиск; проблемы нет в новом срезе — снимается чип, а не вид', () => {
@@ -169,16 +209,19 @@ function page(block, { cardTop = 2000, scrollY = 1900, heights }) {
 
 test('смена вида не сбивает прокрутку страницы: карточка не уходит из потока, страница не прижимается к низу', () => {
   const block = render();
-  const { view, frame } = page(block, { heights: { summary: 2000, reviews: 1200 } });
+  const { view, frame } = page(block, { heights: { summary: 2000, reviews: 600 } });
   for (const label of ['Отзывы', 'Сводка']) {
     show(block, label);
+    view.clamp();
     frame();
     assert.equal(view.scrollY, 1900, label);
     assert.equal(block.isExpanded(), false, label);
   }
-  block.element.classList.add('is-expanded');
+  show(block, 'Отзывы');
+  frame();
+  view.document.documentElement.style.minHeight = '';
   view.clamp();
-  assert.equal(view.scrollY, 1100, 'positive control: карточка-слой укорачивает страницу, прокрутка сбивается');
+  assert.equal(view.scrollY, 1700, 'positive control: отзывы короче сводки, без удержания высоты страница прижимается');
 });
 
 test('«Открыть отзывы» из середины длинной таблицы доезжает до начала карточки, «Сводка» возвращает на прежнее место', () => {
@@ -190,6 +233,7 @@ test('«Открыть отзывы» из середины длинной та�
   show(block, 'Сводка');
   frame();
   assert.equal(view.scrollY, 2500);
+  assert.equal(document.activeElement, block.element.querySelector('.problem-spotlight__reviews'));
 });
 
 test('горизонтальная прокрутка сводки переживает переход к отзывам и обратно', () => {

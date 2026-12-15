@@ -175,13 +175,20 @@ const VIEW_LABEL = 'Вид «Топ проблем»';
 function showView(block, context, state, view) {
   const returnTop = view === 'summary' ? state.returnTop : null;
   if (view === 'reviews') state.restoreTable = rememberScroll(block.element, '.problem-table-scroll');
-  Object.assign(state, { view, returnTop: null, ...(view === 'summary' ? { problem: null } : {}) });
+  /* Поиск и фильтры отзывов одной проблемы на все отзывы не переходят */
+  const leaveProblem = view === 'summary' && state.problem !== null ? { problem: null, reviews: tableView(REVIEWS_FILTER) } : {};
+  Object.assign(state, { view, returnTop: null, ...leaveProblem });
   rerenderInPlace(block, context);
-  if (returnTop !== null) afterFrame(block, (page) => page.scrollBy(0, block.element.getBoundingClientRect().top - returnTop));
+  if (returnTop === null) return;
+  afterFrame(block, (page) => {
+    page.scrollBy(0, block.element.getBoundingClientRect().top - returnTop);
+    /* Переключатель остался выше экрана — фокус на кнопке, с которой ушли */
+    block.element.querySelector('.problem-spotlight__reviews')?.focus({ preventScroll: true });
+  });
 }
 
 function viewTabs(block, context, state) {
-  return segmented({ label: VIEW_LABEL, options: VIEWS, selected: state.view, onSelect: (view) => showView(block, context, state, view) });
+  return segmented({ label: VIEW_LABEL, className: 'problem-views', options: VIEWS, selected: state.view, onSelect: (view) => showView(block, context, state, view) });
 }
 
 const focusViewTab = (block) => [...block.element.querySelectorAll('.segmented')].find((group) => group.getAttribute('aria-label') === VIEW_LABEL)
@@ -1077,7 +1084,7 @@ const withoutRepeats = (rows) => [...new Set(rows)];
 /* Вид «Отзывы» — строки того же среза, что сводка: выбор плитки, группы и проблемы сужает оба вида и виден чипами */
 function reviewRows(state, { cards, current }) {
   if (state.problem !== null) return cards.find(({ key }) => key === state.problem).rows;
-  if (state.groupPick !== null) return withoutRepeats(filterByGroup(cards, state.groupPick).flatMap((card) => card.rows));
+  if (state.groupPick !== null) return withoutRepeats(filterByGroup([...cards, ...cards.withoutQuotes], state.groupPick).flatMap((card) => card.rows));
   return state.tilePick === null ? current : current.filter(pickMatch(state.tilePick));
 }
 
