@@ -39,7 +39,7 @@ const CUTS = [{ value: 'products', label: 'Продукты' }, { value: 'trigge
 const VERSIONS_CUT = { value: 'versions', label: 'Версии' };
 /* Платформа версий: по умолчанию обе одним списком, как на страницах ролей; уход с разреза «Версии» сбрасывает выбор */
 const OS_BOTH = 'both';
-const OS_OPTIONS = [{ value: OS_BOTH, label: 'Обе', title: 'Версии Android и iOS одним списком' }, { value: OS_ANDROID, label: 'Android' }, { value: OS_IOS, label: 'iOS' }];
+const OS_OPTIONS = [{ value: OS_BOTH, label: 'Обе' }, { value: OS_ANDROID, label: 'Android' }, { value: OS_IOS, label: 'iOS' }];
 let selectedOs = OS_BOTH;
 
 /* Открытая форма: `{ id, name, date, text, message, form }`; пришли пины или сменился период — узел формы тот же, ввод и фокус на месте */

@@ -47,7 +47,7 @@ const EXPANDED = 'expanded';
 */
 export const SECTIONS = [
   { id: 'roles', label: 'Главная', icon: 'home', hint: 'VOC ролей канала за месяц: категории негатива, драйверы и динамика' },
-  ...Object.entries(ROLE_PAGES).map(([id, role]) => ({ id, label: role, role, hint: `Главная по оценкам роли «${role}»` })),
+  ...Object.entries(ROLE_PAGES).map(([id, role]) => ({ id, label: role, role })),
   { id: 'features', label: 'Раскатки АБМ', icon: 'gantt', hint: 'Раскатки фич по версиям АБМ: когда фича дошла до 10 тыс., 100 тыс. и всех клиентов' },
   { id: 'rollout', label: 'Сравнение выборок', icon: 'rollout', hint: 'Сравнение клиентов раскатки и остальных по списку пинов' },
   { id: 'digest', label: 'VOC-дайджест', icon: 'digest', hint: 'Месяц канала на одном экране: VOC, сегменты, категории негатива и триггеры' },

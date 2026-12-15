@@ -210,6 +210,27 @@ test('role tiles SHOULD share one x scale from the first point any role has rati
   assert.deepEqual(ticks(accountant), ['04.05', '11.05', '18.05', '25.05']);
 });
 
+test('шаг «Месяцы» плитки роли: месяцы буквами, год — только через границу года', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { digestRole, renderRoles } = await import('../site/js/blocks/digest.js');
+  const axis = (dates) => {
+    const rows = dates.map((date) => fact(date, 5, { role: 'Предприниматель' }));
+    const context = { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: { to: dates.at(-1) }, reference: null, label: (key, code) => code };
+    const page = createBlock({ title: 'Роли' });
+    renderRoles(page, context);
+    const tab = (label) => page.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
+    tab('Месяцы').click();
+    const tile = createBlock({ title: 'Роль' });
+    digestRole(0)(tile, context);
+    tab('Недели').click();
+    return tile.element.querySelectorAll('.sparkline-labels__tick').map((node) => node.textContent);
+  };
+  assert.deepEqual(axis(['2026-04-10', '2026-05-31']), ['апр', 'май']);
+  assert.deepEqual(axis(['2025-12-10', '2026-01-31']), ['дек 25', 'янв 26']);
+});
+
 test('mobile segment SHOULD show marks 5…1 when ratings are below the «Мало оценок» threshold', () => {
   const rows = [fact('2026-05-05', 5, { segment: 'КИБ' }), fact('2026-05-06', 2, { segment: 'КИБ' })];
   const mobile = buildDigest({ rows, month: '2026-05', reference: null, channel: 'АБМ' });

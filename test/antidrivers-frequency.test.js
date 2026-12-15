@@ -8,7 +8,7 @@ import { DIMENSIONS } from '../site/js/core/dimensions.js';
 import { createSelector } from '../site/js/state/selection.js';
 installFakeDocument();
 const { createBlock } = await import('../site/js/shell/block.js');
-const { renderAntidrivers } = await import('../site/js/blocks/antidrivers.js');
+const { columnLabels, renderAntidrivers } = await import('../site/js/blocks/antidrivers.js');
 
 const reference = { operations: { АБМ: Object.fromEntries(Array.from({ length: 25 }, (_, i) =>
   [`Триггер ${i}`, { product: `Продукт ${i}`, kp: `КП ${i}` }])) } };
@@ -176,6 +176,16 @@ test('J-19 technical scale paragraphs are absent in both highlighted modes',()=>
  }
 });
 
+test('месяцы карты: через границу года — с годом, выбранный день — датой', () => {
+  const month = (from, to) => ({ from, to });
+  const year = [month('2025-12-01', '2025-12-31'), month('2026-01-01', '2026-01-31')];
+  assert.deepEqual(columnLabels(year, 'month'), ['дек 25', 'янв 26']);
+  const long = [month('2025-05-01', '2025-05-31'), month('2026-05-01', '2026-05-31')];
+  assert.notEqual(...columnLabels(long, 'month'), 'одинаковые месяцы разных лет различимы');
+  assert.deepEqual(columnLabels(year.slice(1), 'month'), ['янв']);
+  assert.deepEqual(columnLabels([month('2026-05-12', '2026-05-12')], 'month'), ['12.05.26']);
+});
+
 test('шаг — общий шаг группы: своего переключателя у карты нет, «Кварталы» — кварталами даже при двух колонках', () => {
   const dates = (block) => block.element.querySelectorAll('.heatmap__date').map((node) => node.textContent);
   const { block } = render(context(rows, { to: '2026-08-10', step: 'quarter' }));
@@ -183,7 +193,10 @@ test('шаг — общий шаг группы: своего переключа
   assert.deepEqual(dates(block), ['II кв. 26', 'III кв. 26'], 'кварталы не заменяются месяцами');
   renderAntidrivers(block, context(rows, { to: '2026-08-10', step: 'month' }));
   assert.equal(dates(block).length, 4, 'positive control: месяцы того же периода — четыре колонки');
-  assert.equal(dates(block)[0], '01.05.26', 'остальные шаги — дата начала интервала');
+  assert.deepEqual(dates(block), ['май', 'июн', 'июл', 'авг'], 'месяцы — буквами, год один и не повторяется');
+  assert.deepEqual(block.element.querySelectorAll('.heatmap__freq-date').map((node) => node.textContent), dates(block), 'те же подписи у частотности');
+  renderAntidrivers(block, context(rows, { to: '2026-08-10', step: 'week' }));
+  assert.match(dates(block)[0], /^\d\d\.\d\d\.26$/, 'недели — по-прежнему датой начала');
   renderAntidrivers(block, context(rows, { to: '2026-06-03' }));
   assert.equal(dates(block).length, 34, 'без группы — автоматический шаг по длине периода');
 });
@@ -209,7 +222,7 @@ test('главная: цвет карты только «План», перек�
   assert.equal(group(block), undefined, 'на главной переключателя цвета нет');
   assert.equal(block.element.querySelector('.segmented-field'), null, 'и подписи «Цвет:»');
   assert.ok(block.element.querySelector('.heatmap-legend'), 'легенда «Плана» остаётся');
-  assert.deepEqual(block.element.querySelectorAll('.segmented').map((node) => node.getAttribute('aria-label')), ['Ключевые срезы: разрез', 'Ключевые срезы: порядок строк'], 'на главной — разрезы и порядок строк; шаг — общий в строке периода группы');
+  assert.deepEqual(block.element.querySelectorAll('.segmented').map((node) => node.getAttribute('aria-label')), ['Ключевые срезы: разрез'], 'на главной — только разрезы; шаг — общий в строке периода группы');
   assert.match(cellLabels(block), /плана нет/, 'ячейки — по «Плану»');
 
   /* Выбор аналитика не протекает на главную и помнится до возврата в раздел */

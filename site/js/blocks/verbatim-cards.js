@@ -3,8 +3,8 @@ import { delta } from '../components/delta.js';
 import { driverChip } from '../components/driver-chip.js';
 import { selectionChip } from '../components/focus-chip.js';
 import { icon } from '../ui/icons.js';
-import { element, withFullLabel } from '../ui/dom.js';
-import { formatBucket, formatCount, formatDate, formatImpact, formatInterval, formatNumber, formatShare, plural, quoted } from '../core/format.js';
+import { element, overflowTitle, withFullLabel } from '../ui/dom.js';
+import { formatBucket, formatCount, formatDate, formatImpact, formatInterval, formatMonth, formatNumber, formatShare, plural, quoted } from '../core/format.js';
 import { metricSegments } from '../core/dimensions.js';
 import { driverRows, normalizeDriver } from '../state/driver-pick.js';
 import { roundImpact, roundShare } from '../core/round.js';
@@ -20,7 +20,7 @@ import { hScroll, rememberScroll } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
 import { tag } from '../components/tag.js';
 import { heatCell } from '../components/heat-cell.js';
-import { SCALE_OPTIONS, buildTimeSeries } from '../core/timeseries.js';
+import { SCALE_OPTIONS, buildTimeSeries, spansYears } from '../core/timeseries.js';
 import { scaleTabs } from '../components/scale-tabs.js';
 import { equalDaysPeriod } from '../core/period.js';
 import { earliestDate } from '../core/dates.js';
@@ -120,7 +120,7 @@ const GROUPINGS = {
     unit: 'проблемы' },
   domainType: { groupHead: 'Функ. область', groupTitle: 'Функциональная область', nameHead: 'Тип проблемы', none: NO_DOMAIN, all: 'Все функ. области',
     unit: 'типы проблем' },
-  categoryPair: { groupHead: 'Группа негатива', groupTitle: 'Группа категорий основного негатива', nameHead: 'Категория', nameTitle: 'Категория основного негатива', none: NO_CATEGORY_GROUP,
+  categoryPair: { groupHead: 'Группа негатива', groupTitle: 'Группа категорий основного негатива', nameHead: 'Категория', none: NO_CATEGORY_GROUP,
     all: 'Все группы', unit: 'категории' },
 };
 const grouping = () => GROUPINGS[selectedCut];
@@ -167,8 +167,8 @@ const headerHeight = (view) => parseFloat(view.getComputedStyle?.(view.document.
 
 /* Сводка (проблемы или категории со счётом) и исходные отзывы — два вида одних данных на одном месте карточки, без слоя */
 const VIEWS = [
-  { value: 'summary', label: 'Сводка', title: 'Проблемы или категории: число жалоб, доля и динамика' },
-  { value: 'reviews', label: 'Отзывы', title: 'Отзывы клиентов по строкам: дата, оценка, комментарий и признаки' },
+  { value: 'summary', label: 'Сводка' },
+  { value: 'reviews', label: 'Отзывы' },
 ];
 const VIEW_LABEL = 'Вид «Топ проблем»';
 
@@ -394,7 +394,7 @@ export function shortBucket({ from, to }) {
   if (from.slice(0, 7) === to.slice(0, 7)) return from === to ? dayMonth(from) : `${from.slice(8, 10)}–${dayMonth(to)}`;
   return `${dayMonth(from)}–${dayMonth(to)}`;
 }
-const headCaption = (bucket) => (selectedScale === 'month' ? formatBucket(bucket.from, 'month') : shortBucket(bucket));
+const headCaption = (bucket, buckets) => (selectedScale === 'month' ? formatMonth(bucket.from, spansYears(buckets)) : shortBucket(bucket));
 /* J-142: значение шага по выбранной динамике; урон — доля негатива шага × разрыв VOC шага */
 export function stepValue(bucket, positive, gap, metric = selectedDynamics) {
   if (metric === 'count') return bucket.count || null;
@@ -547,9 +547,7 @@ const NO_PATTERN = new Set(['few', 'none']);
 function textCell(text, className = 'problem-table__text') {
   if (text === null) return valueCell(null, className);
   const cell = element('td', className);
-  const value = element('span', null, text);
-  value.title = text;
-  cell.append(value);
+  cell.append(overflowTitle(element('span', null, text)));
   return cell;
 }
 
@@ -599,8 +597,7 @@ function problemRow(item, { columns, selected, onSelect, base, groupPick, onGrou
   const was = !Number.isFinite(item.previousCount) ? '' : absent ? ', в прошлом периоде не было' : `, было ${formatCount(item.previousCount)}`;
   button.setAttribute('aria-label', `${item.group ? `${item.group}: ` : ''}${nameOf(item)}. ${complaints(item.count)} за период${was}, ${formatShare(item.currentShare)}${absent ? '' : `, ${trend.label}`}${shareText}. ${comments(item.feed.length)}. Показать комментарии`);
   /* Название длиннее двух строк обрезается многоточием (на внутреннем span: у button clamp работает не везде) — целиком в подсказке */
-  const label = element('span', 'problem-table__name-text', nameOf(item));
-  label.title = nameOf(item);
+  const label = overflowTitle(element('span', 'problem-table__name-text', nameOf(item)));
   button.append(label);
   head.append(button);
 
@@ -649,7 +646,7 @@ function problemRow(item, { columns, selected, onSelect, base, groupPick, onGrou
   if (pattern) {
     const lines = element('span', 'problem-table__peak-lines');
     for (const line of item.peak.lines ?? [item.peak.label]) lines.append(element('span', null, line));
-    if (item.peak.title) lines.title = `${item.peak.label}. ${item.peak.title}`;
+    if (item.peak.title) lines.title = item.peak.title;
     peak.append(lines);
   } else peak.title = item.peak.kind === 'few' ? `Меньше ${complaints(PEAK_RULE.minComplaints)} — закономерность не ищется` : 'Закономерности нет';
   if (columns.analyst) row.append(peak);
@@ -779,7 +776,7 @@ function tableHead(context, columns) {
     if (title) cell.title = title;
     return cell;
   };
-  const { groupHead, groupTitle, nameHead, nameTitle } = grouping();
+  const { groupHead, groupTitle, nameHead } = grouping();
   /* J-521: сортировка — кнопкой в шапке колонки, у активной — треугольник направления и aria-sort */
   const sortable = (text, key, name, title) => {
     const cell = th(null, title);
@@ -813,17 +810,17 @@ function tableHead(context, columns) {
   head.append(parts);
   /* Шапки названия и группы — с источником классификации: разметка или категория из выгрузки */
   const hint = selectedCut === 'categoryPair' ? CLASSIFICATION_HINTS.dko : CLASSIFICATION_HINTS.labeling;
-  const nameCell = sortable(nameHead, 'value', `${nameHead} ${valueSortBasis(columns.analyst)}`, `${nameTitle ?? nameHead}. ${hint}`);
+  const nameCell = sortable(nameHead, 'value', `${nameHead} ${valueSortBasis(columns.analyst)}`, hint);
   nameCell.append(columns.resizer);
   /* Шапка группы — по левому краю, над значениями: значения группы стоят у названий */
   const groupCell = sortable(groupHead, 'group', `${groupHead} по частотности`, `${groupTitle}. ${hint}`);
   groupCell.classList.add('problem-table__group-head');
   row.append(nameCell, groupCell);
   /* J-139: «было» — за какой период. J-195: период — в подсказке шапки и «было», а не второй строкой шапки */
-  const was = columns.previousPeriod ? `было — за ${formatInterval(columns.previousPeriod)}` : null;
+  const was = columns.previousPeriod ? `Было — за ${formatInterval(columns.previousPeriod)}` : null;
   /* J-348: при выбранном накале или тоне числитель — жалобы выбора, база — весь срез: так и названо в подсказках шапки */
   const zoneBase = columns.tilePick ? `. ${PICK_BASE}` : '';
-  row.append(th('Жалоб', `Жалоб за период${was ? `; ${was}` : ''}${zoneBase ? `. Только жалобы: ${pickName(columns.tilePick)}` : ''}`),
+  row.append(th('Жалоб', [was, columns.tilePick && `Только жалобы: ${pickName(columns.tilePick)}`].filter(Boolean).join('. ')),
     th('Доля', `Доля жалоб — от кейсов с обратной связью, где проблема выявлена: без недозвонов, «без категории» и «Невозможно выделить проблему». Треугольник — изменение доли к прошлому периоду${zoneBase}`));
   const coverage = columns.coverage === null ? '' : `. Размечено ${formatNegative(columns.coverage)} оценок 1–4`;
   if (columns.analyst) {
@@ -841,7 +838,7 @@ function tableHead(context, columns) {
   peakHead.classList.add('problem-table__peak-head');
   if (columns.analyst) row.append(peakHead);
   columns.buckets.forEach((bucket, index) => {
-    const cell = th(headCaption(bucket), `${DYNAMICS[columns.metric].of} за ${bucketCaption(bucket)}`);
+    const cell = th(headCaption(bucket, columns.buckets), `${DYNAMICS[columns.metric].of} за ${bucketCaption(bucket)}`);
     /* Шапка шага — той же ширины, что колонка пилюль, подпись по центру в строку */
     cell.classList.add('problem-table__step');
     if (index === 0) cell.classList.add('problem-table__step--first');
@@ -955,7 +952,7 @@ function spotlightTrend(item, columns) {
   const titles = item.buckets.map((bucket, index) => stepTitle(columns.buckets[index], bucket, values[index], columns.metric));
   const chart = columnBars(values, { tone: trendTone(item.positive, columns.metric),
     label: (value, index) => (value === null || !valued.has(index) ? null : stepText(value, columns.metric)),
-    axis: columns.buckets.map((bucket, index) => (labelled(index) ? headCaption(bucket) : '')), title: (index) => titles[index] });
+    axis: columns.buckets.map((bucket, index) => (labelled(index) ? headCaption(bucket, columns.buckets) : '')), title: (index) => titles[index] });
   chart.setAttribute('aria-hidden', 'true');
   wrap.append(element('figcaption', 'problem-spotlight__caption', caption), chart, element('p', 'visually-hidden', titles.join('; ')));
   return wrap;

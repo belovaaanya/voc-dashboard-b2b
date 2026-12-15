@@ -10,12 +10,12 @@ export function driverChip(context) {
   if (!driver) return null;
   const name = driver.cut === 'app_version' ? driver.key : context.label(driver.cut, driver.key);
   const range = driver.from ? ` · ${formatDayRange(driver.from, driver.to)}` : '';
-  return selectionChip({
+  const chip = selectionChip({
     caption: CUT_NAMES[driver.cut],
     value: `${name}${range}`,
     action: 'driver-clear',
     label: `Снять выбор в ключевых срезах: ${CUT_NAMES[driver.cut].toLowerCase()} ${name}${range}`,
-    title: `Выбрано в ключевых срезах: ${name}${range}`,
+    title: 'Снять выбор',
     /* Чипа после снятия нет: фокус — на выбранный таб разреза своей карточки, а не в начало страницы */
     onClear: (chip) => {
       const card = chip.closest?.('.card') ?? null;
@@ -23,4 +23,6 @@ export function driverChip(context) {
       card?.querySelector('.segmented__tab[aria-selected="true"]')?.focus();
     },
   });
+  chip.dataset.overflowLead = `${name}${range}`;
+  return chip;
 }

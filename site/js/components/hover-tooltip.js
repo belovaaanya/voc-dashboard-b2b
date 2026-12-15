@@ -126,6 +126,35 @@ export function hoverTooltip(target, lines, { follow = false, anchor } = {}) {
   panel.addEventListener('pointerleave', leave);
 }
 
+const CLIP_DEPTH = 2;
+const cuts = (node) => {
+  const { textOverflow, webkitLineClamp } = getComputedStyle(node);
+  if (textOverflow !== 'ellipsis' && !(Number(webkitLineClamp) > 0)) return false;
+  return node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1;
+};
+
+const clipped = (node) => {
+  if (typeof getComputedStyle !== 'function') return false;
+  const around = [node, ...node.querySelectorAll('*')];
+  for (let parent = node.parentElement, depth = 0; parent && depth < CLIP_DEPTH; parent = parent.parentElement, depth += 1) around.push(parent);
+  return around.some(cuts);
+};
+/* Неразрывные пробелы и разделители между тегами — не отличие текста */
+const bare = (text) => text.replace(/[\s·]+/g, '');
+
+/** Полный текст `overflowTitle` уже виден целиком: многоточия нет ни у узла, ни внутри, ни у ближайших родителей. */
+export function shownInFull(node, hint) {
+  if (node.dataset?.overflowTitle === undefined || typeof getComputedStyle !== 'function') return false;
+  /* «Выписк…раздела»: обрезано посередине самим текстом (antidrivers.js) */
+  return bare(node.textContent).includes(bare(hint)) && !clipped(node);
+}
+
+/** Текст подсказки: обрезанное имя строки (`data-overflow-lead`) — первой строкой, пока оно обрезано. */
+export function hintText(node, hint) {
+  const lead = node.dataset?.overflowLead;
+  return lead && clipped(node) ? `${lead}\n${hint}` : hint;
+}
+
 /**
  * Атрибут `title` — той же подсказкой и сразу: свою браузер показывает с задержкой.
  * На время показа `title` пуст — пустой гасит нативную; его смену или снятие кодом ловит MutationObserver.
@@ -177,8 +206,8 @@ export function titleTooltips(root = document) {
     } else if (value) {
       hint = value;
       target.setAttribute('title', '');
-      text.textContent = value;
-      describe(value);
+      text.textContent = hintText(target, value);
+      if (!shownInFull(target, value)) describe(value);
     }
   }
   const open = (next, at) => {
@@ -187,11 +216,12 @@ export function titleTooltips(root = document) {
       target = next;
       hint = next.getAttribute('title');
       next.setAttribute('title', '');
-      text.textContent = hint;
-      describe(hint);
+      text.textContent = hintText(next, hint);
+      if (!shownInFull(next, hint)) describe(hint);
       observer?.observe(next, { attributes: true, attributeFilter: ['title'] });
     }
     if (activeClose !== release) closeHoverTooltip();
+    if (shownInFull(target, hint)) return;
     openPanel(panel);
     activeClose = release;
     const box = target.getBoundingClientRect();

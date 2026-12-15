@@ -53,7 +53,7 @@ const CUT_WORDS = {
     alone: 'Портрет сравнивает роль с остальным каналом, а в срезе почти все оценки — у одной роли. Снимите фильтр по роли.',
   },
   [VERSION_DRIFT_CUT]: {
-    tab: 'Версии', fullTab: 'Версии приложения', genitive: 'версий', forms: ['версия', 'версии', 'версий'], caption: 'Версия', dimension: null,
+    tab: 'Версии', genitive: 'версий', forms: ['версия', 'версии', 'версий'], caption: 'Версия', dimension: null,
     lead: 'Где каждая версия приложения относительно остального канала и чем она отличается от прошлой версии той же ОС.',
     alone: 'Портрет сравнивает версию с остальным каналом, а в срезе почти все оценки — у одной версии.',
     groups: VERSION_GROUPS,
@@ -285,7 +285,7 @@ const weeks = (count) => `${formatCount(count)}${NBSP}${plural(count, ['неде
 function cutTabs(cuts, block, context) {
   return segmented({
     label: 'Разрез сдвига',
-    options: cuts.map((cut) => ({ value: cut, label: CUT_WORDS[cut].tab, title: CUT_WORDS[cut].fullTab })),
+    options: cuts.map((cut) => ({ value: cut, label: CUT_WORDS[cut].tab })),
     selected: selectedCut,
     onSelect: (value) => {
       selectedCut = value;

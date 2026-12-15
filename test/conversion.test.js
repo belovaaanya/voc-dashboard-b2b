@@ -102,7 +102,7 @@ test('CONV-8 карточка: сверху число, в потоке чип �
   const summary = view.content.querySelector('.funnel-summary');
   assert.equal(text(summary.querySelector('.funnel-summary__value')), '0,10 %');
   assert.equal(text(summary.querySelector('.funnel-summary__context')), 'С ОС · 1 из 1 000 MAU', 'одной строкой с долей: коротко');
-  assert.match(summary.title, /^С комментарием или обзвоном\n/, 'полное название — в подсказке');
+  assert.equal(summary.title, 'С комментарием или обзвоном', 'полное название — в подсказке, видимая строка в ней не повторяется');
   assert.equal(summary.querySelector('.funnel-summary__change'), null, 'без прошлого месяца — без изменения');
 });
 

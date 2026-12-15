@@ -13,7 +13,8 @@ import {
   CHANNEL_CUT, DECLINE_RULE, DROP_RULE, NO_PLAN, OS_CUT, PLAN_RULE, RULE_PARAMS, SEGMENT_CUT, SERIES_RULE, SHORT_HISTORY, SPARSE_SLICES,
   TRIGGER_CUT, VERSION_CUT, countIncidents, cutText, cutsFor, cutsOf, evaluateRule, incidentMembers, normalizeRules, paramRange, profileValues, ruleHistory, rulesToText,
 } from '../core/incident-rules.js';
-import { bindShortWords, formatBucket, formatCount, formatDate, formatDateRange, formatDayRange, formatNumber, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
+import { bindShortWords, formatBucket, formatCount, formatDate, formatDateRange, formatDayRange, formatMonth, formatNumber, formatRatings, formatShare, formatVoc, plural } from '../core/format.js';
+import { spansYears } from '../core/timeseries.js';
 import { element } from '../ui/dom.js';
 
 const LIST_PAGE = 5;
@@ -155,7 +156,10 @@ function bucketName({ from, to }, step) {
   return step === 'week' ? formatDayRange(from, to) : formatBucket(from, step);
 }
 
-const axisName = ({ from }, step) => (step === 'week' ? formatDate(from).slice(0, 5) : formatBucket(from, step));
+const axisName = ({ from }, step, withYear) => {
+  if (step === 'month') return formatMonth(from, withYear);
+  return step === 'week' ? formatDate(from).slice(0, 5) : formatBucket(from, step);
+};
 
 function barsNode(buckets, step) {
   const top = Math.max(1, ...buckets.map(({ count }) => count));
@@ -170,7 +174,7 @@ function barsNode(buckets, step) {
     const count = element('span', 'incident-bars__count', bucket.checked ? formatCount(bucket.count) : '–');
     const bar = element('span', 'incident-bars__bar');
     bar.style.setProperty('--bar', String(bucket.count / top));
-    const name = element('span', 'incident-bars__name', index % every === 0 ? axisName(bucket, step) : '');
+    const name = element('span', 'incident-bars__name', index % every === 0 ? axisName(bucket, step, spansYears(buckets)) : '');
     for (const node of [count, bar, name]) node.setAttribute('aria-hidden', 'true');
     item.append(count, bar, name, element('span', 'visually-hidden', item.title));
     list.append(item);
@@ -187,7 +191,7 @@ function memberRow({ cut, members }, label) {
   const values = element('dd', 'incident-item__values');
   for (const { key, voc, ratings: count } of members.slice(0, SHOWN_MEMBERS)) {
     const value = element('span', 'incident-item__member', label(cut, key));
-    value.title = `VOC ${formatVoc(voc)}, ${formatRatings(count)}`;
+    value.title = formatRatings(count);
     value.append(element('span', 'incident-item__voc', ` ${formatVoc(voc)}`), element('span', 'visually-hidden', `, ${formatRatings(count)}`));
     values.append(value);
   }

@@ -9,7 +9,7 @@
   загрузки и идущая сборка не должны сбрасываться.
 */
 
-import { element } from '../ui/dom.js';
+import { element, overflowTitle } from '../ui/dom.js';
 import { noticeBar } from '../components/notice-bar.js';
 import { formatBuildTime, formatCount, formatDayRange, plural } from '../core/format.js';
 import { bindPopover, popoverPanel } from '../ui/popover.js';
@@ -94,8 +94,7 @@ function renderSheets(list, sheets, onRemove, onReplace) {
   }
   list.replaceChildren(...sheets.map((sheet) => {
     const row = element('li', 'data-import__sheet');
-    const name = element('span', 'data-import__name', sheet.name);
-    name.title = sheet.name;
+    const name = overflowTitle(element('span', 'data-import__name', sheet.name));
     const fragments = sheet.fragments > 1 ? ` · частей: ${sheet.fragments}` : '';
     const time = element('span', 'data-import__time', formatBuildTime(sheet.updated_at) + fragments);
     const remove = element('button', 'data-import__remove', 'Убрать');

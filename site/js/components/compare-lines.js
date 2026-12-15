@@ -5,7 +5,8 @@
 */
 
 import { areaPaths, chartDomain, curveSamples, gapPaths, keyPoints, linePaths, placeLabels, plotPoints } from '../core/chart-geometry.js';
-import { bindShortWords, formatBucket, formatDate, formatDayRange, formatDelta, formatRatings, formatVoc } from '../core/format.js';
+import { bindShortWords, formatBucket, formatDate, formatDayRange, formatDelta, formatMonth, formatRatings, formatVoc } from '../core/format.js';
+import { spansYears } from '../core/timeseries.js';
 import { element, svgNode } from '../ui/dom.js';
 import { chartTooltip, showChartTooltip } from './chart-tooltip.js';
 import { legendItem, legendList } from './legend.js';
@@ -168,7 +169,7 @@ export function drawCompare(stage, tooltip, data, { width, height }) {
   points.forEach((point, index) => {
     const { x } = lines.inside[index];
     const anchor = index === 0 ? 'start' : index === points.length - 1 ? 'end' : 'middle';
-    if (index % every === 0) svg.append(svgText(formatBucketLabel(point, scale), { x: MARGIN.left + x, y: height - 4, 'text-anchor': anchor }));
+    if (index % every === 0) svg.append(svgText(formatBucketLabel(point, scale, spansYears(points)), { x: MARGIN.left + x, y: height - 4, 'text-anchor': anchor }));
     const from = Math.max(0, x - column / 2);
     const hit = svgNode('rect', 'compare-lines__hit', { x: from, y: 0, width: Math.min(plot.width, x + column / 2) - from, height: plot.height, tabindex: 0, role: 'img', 'data-step': index });
     const content = () => tooltipContent(point, data);
@@ -199,7 +200,10 @@ export function drawCompare(stage, tooltip, data, { width, height }) {
 }
 
 /* На оси — начало недели: диапазон целиком — в подсказке */
-const formatBucketLabel = (point, scale) => (scale === 'week' ? formatDate(point.from) : bucketName(point, scale));
+const formatBucketLabel = (point, scale, withYear) => {
+  if (scale === 'month') return formatMonth(point.from, withYear);
+  return scale === 'week' ? formatDate(point.from) : bucketName(point, scale);
+};
 
 /** `points`: `{ from, to, inside, outside, delta }`, у групп — `{ voc, count }`; `event` — `{ at, text }`: событие на оси шагов; `draw()` — после вставки в документ. */
 export function compareChart(data) {

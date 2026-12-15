@@ -171,6 +171,11 @@ export function formatPeriodDative(from, unit) {
   return MONTHS_DATIVE[month - 1];
 }
 
+/** Месяц шага в заголовке колонки и на оси: «сен», с годом — «сен 26», если шаги лежат в разных годах. */
+export function formatMonth(iso, withYear = false) {
+  return withYear ? formatBucket(iso, 'month') : MONTHS[Number(String(iso).slice(5, 7)) - 1] ?? '—';
+}
+
 /** Интервал тренда одной подписью: месяц — «май 26», квартал — «II кв. 26», неделя — «неделя с 04.05.26». */
 export function formatBucket(from, scale) {
   const parts = parseIsoDate(from);

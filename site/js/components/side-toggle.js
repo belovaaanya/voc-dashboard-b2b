@@ -23,7 +23,8 @@ export function sideToggle({ label, controls, isHidden, onToggle, host = null, p
     button.classList.toggle('side-toggle--collapsed', hidden);
     button.setAttribute('aria-expanded', String(!hidden));
     button.setAttribute('aria-label', hidden ? `Показать: ${name}` : `Скрыть: ${name}`);
-    button.title = hidden ? `Показать: ${name}` : `Скрыть: ${name} — остальное во всю ширину`;
+    if (hidden) button.removeAttribute('title');
+    else button.title = `Скрыть: ${name} — остальное во всю ширину`;
   };
   const sync = () => {
     const hidden = isHidden();

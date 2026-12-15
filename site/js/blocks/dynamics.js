@@ -14,13 +14,13 @@ import { tag } from '../components/tag.js';
 import { eventText } from './insights.js';
 import { accidentColor } from '../core/incident-events.js';
 import { element, svgNode } from '../ui/dom.js';
-import { formatCount, formatDate, formatDateRange, formatDayMonth, formatDayRange, formatDelta, formatInterval, formatNumber, formatRatings, formatVoc, plural } from '../core/format.js';
+import { formatCount, formatDate, formatDateRange, formatDayMonth, formatDayRange, formatDelta, formatInterval, formatMonth, formatNumber, formatRatings, formatVoc, plural } from '../core/format.js';
 import { comparedPeriod } from '../core/period.js';
 import { dynamicsSheets, exportFileName } from '../core/export.js';
 import { downloadAction } from '../ui/download.js';
 import { planFor } from '../core/plan.js';
 import { roundDelta, roundVoc } from '../core/round.js';
-import { SCALE_OPTIONS, buildTimeSeries, markPartial, recommendedScale, wholeBucketRange, withDamage } from '../core/timeseries.js';
+import { SCALE_OPTIONS, buildTimeSeries, markPartial, recommendedScale, spansYears, wholeBucketRange, withDamage } from '../core/timeseries.js';
 import { latestDate } from '../core/dates.js';
 import { ANOMALY_EVENT, EVENT_LANES, INCIDENT_EVENT, RELEASE_EVENT, ROLLOUT_EVENT, SUSTAINED_EVENT, eventHint, eventLanes, majorEvents } from '../core/calendar.js';
 import { calendarEventsOf, calendarReady } from '../state/event-analysis.js';
@@ -202,18 +202,18 @@ function appendGrid(svg, domain, plot, xs) {
 
 export const isPeriodBucket = (bucket) => bucket.from !== bucket.to;
 /* Встреча с дизайнером 10.12: на оси дни без года, год — только если шаги лежат в разных годах */
-export const axisLabel = (bucket, withYear = false) => {
+export const axisLabel = (bucket, withYear = false, scale = null) => {
+  if (scale === 'month' && isPeriodBucket(bucket)) return formatMonth(bucket.from, withYear);
   const day = (withYear ? formatDate : formatDayMonth)(bucket.from);
   return isPeriodBucket(bucket) ? `с ${day}` : day;
 };
-export const spansYears = (series) => series.length > 0 && series[0].from.slice(0, 4) !== series.at(-1).from.slice(0, 4);
 
 const edgeAnchor = (index, length) => (index === 0 ? 'start' : index === length - 1 ? 'end' : 'middle');
 
-function appendXAxis(svg, series, points, frame, indices, withYear) {
+function appendXAxis(svg, series, points, frame, indices, { withYear, scale }) {
   const labels = svgNode('g', 'chart-axis chart-axis--x', { transform: `translate(${frame.plot.x} 0)` });
   for (const index of indices) {
-    labels.append(svgText('chart-axis-label', axisLabel(series[index], withYear), {
+    labels.append(svgText('chart-axis-label', axisLabel(series[index], withYear, scale), {
       x: points[index].x,
       y: frame.plot.y + frame.plot.height + MARGIN.bottom - 4,
       'text-anchor': edgeAnchor(index, series.length),
@@ -910,6 +910,7 @@ function chartModel(context, scale, plan) {
   const previous = shownSeries(context.previousSlice, context.previousPeriod, scale).slice(0, current.length);
   const shownPlan = plan ? { ...plan, min: roundVoc(plan.min), max: roundVoc(plan.max) } : null;
   return {
+    scale,
     current,
     previous,
     hasPrevious: previous.some(({ voc }) => voc !== null),
@@ -957,7 +958,7 @@ function drawChart(block, context, stage, tooltip, model, size) {
   const labelWidth = (current.some(isPeriodBucket) ? PERIOD_LABEL_WIDTH : DATE_LABEL_WIDTH)[withYear ? 'year' : 'day'];
   const dated = xLabelIndices(plot.width, current.length, labelWidth);
   appendGrid(svg, domain, plot, dated.map((index) => currentPoints[index].x));
-  appendXAxis(svg, current, currentPoints, frame, dated, withYear);
+  appendXAxis(svg, current, currentPoints, frame, dated, { withYear, scale: model.scale });
   if (bars) appendBarsAxis(svg, bars, frame);
 
   const defs = svgNode('defs');

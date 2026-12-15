@@ -29,11 +29,11 @@ test('DIST-4 renderer SHOULD use core calculation and shared formatting', () => 
   assert.doesNotMatch(source, /\b(?:5|7|10|25|53)\s*%/);
 });
 
-test('DIST-5 rows SHOULD expose data-backed hover and keyboard focus states', () => {
+test('DIST-5 rows SHOULD expose data-backed name, hover and keyboard focus states', () => {
   const source = read('site/js/blocks/distribution.js');
   assert.match(source, /tabindex/);
   assert.match(source, /aria-label/);
-  assert.match(source, /\.title\s*=/);
+  assert.doesNotMatch(source, /\.title\s*=/, 'оценка, доля и число видны в строке — подсказка их не повторяет');
   assert.match(source, /--distribution-share/);
   assert.match(source, /distribution-row hover-row/, 'наведение и фокус строки — общий hover-row (ui-library)');
 });

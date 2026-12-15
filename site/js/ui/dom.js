@@ -31,9 +31,18 @@ export function withFullLabel(node, full) {
   return titleShown(node, full, (shown) => `${shown} — ${full}`);
 }
 
+/** Полный текст — подсказкой, только пока он обрезан на экране: целиком видимый подсказка не повторяет (hover-tooltip.js). */
+export function overflowTitle(node, text = node.textContent) {
+  node.title = text;
+  node.dataset.overflowTitle = '';
+  return node;
+}
+
 /** Текст, который режется многоточием: полный — в подсказке, имя не меняется. */
 export function withOverflowTitle(node) {
-  return titleShown(node, node.textContent, (shown) => shown);
+  titleShown(node, node.textContent, (shown) => shown);
+  overflowTitle(node.childNodes[0]);
+  return node;
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

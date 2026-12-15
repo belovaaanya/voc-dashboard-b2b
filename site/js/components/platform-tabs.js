@@ -13,7 +13,7 @@ export function platformTabs({ dimensions, filters, onChange, size }) {
   const chosen = filters?.os ?? [];
   return segmented({
     label: dimension.title,
-    options: [{ value: ALL, label: 'Все', title: dimension.allCaption }, ...platforms.map((name) => ({ value: name, label: name }))],
+    options: [{ value: ALL, label: 'Все' }, ...platforms.map((name) => ({ value: name, label: name }))],
     /* Несколько ОС галочками шапки — ни один таб: «Все» снимает и их */
     selected: !chosen.length ? ALL : chosen.length === 1 ? chosen[0] : null,
     onSelect: (value) => onChange(value === ALL ? [] : [value]),

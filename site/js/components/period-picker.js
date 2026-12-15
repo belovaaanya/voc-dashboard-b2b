@@ -57,7 +57,6 @@ function presetButtons(period, manifestPeriod, choose) {
       button.type = 'button';
       button.dataset.preset = preset.value;
       button.setAttribute('aria-label', presetName(preset.value, manifestPeriod));
-      button.title = preset.kind;
       button.setAttribute('aria-pressed', String(period.preset === preset.value));
       if (!presetHasData(preset.value, manifestPeriod)) {
         button.disabled = true;

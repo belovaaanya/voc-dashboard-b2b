@@ -33,8 +33,8 @@ import { hoverTooltip } from '../components/hover-tooltip.js';
 import { chartTooltip, showChartTooltip } from '../components/chart-tooltip.js';
 import { icon } from '../ui/icons.js';
 import { DIMENSIONS, OS_ANDROID, OS_IOS, osName } from '../core/dimensions.js';
-import { element, withOverflowTitle } from '../ui/dom.js';
-import { bindShortWords, formatBucket, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
+import { element, overflowTitle, withOverflowTitle } from '../ui/dom.js';
+import { bindShortWords, formatBucket, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatMonth, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
 import { focusChip } from '../components/focus-chip.js';
 import { focusedContext } from '../state/focus.js';
 import { ROLE_FOCUS_PAGE, withFilter } from '../state/url-state.js';
@@ -50,6 +50,7 @@ import { heatCell } from '../components/heat-cell.js';
 import { statusPanel } from '../components/status-panel.js';
 import { groupStep } from '../state/group-step.js';
 import { dayCount } from '../core/dates.js';
+import { spansYears } from '../core/timeseries.js';
 
 /* J-31: дирекция скрыта. `ДКО` — не измерение шапки: добавляется отдельно, после продуктов */
 const DIMENSION_KEYS = ['trigger', 'product'];
@@ -69,13 +70,8 @@ const highlightOf = (context) => {
 /* ОС разреза «Версии»: по умолчанию обе платформы одним списком; выбор живёт, пока открыта страница */
 const VERSION_OS_BOTH = 'both';
 let selectedVersionOs = VERSION_OS_BOTH;
-/* Порядок строк главной — память страницы, как режим цвета; по умолчанию частотность (J-11) */
-const ORDER_FREQUENCY = 'frequency';
-const ORDER_DAMAGE = 'damage';
-const ORDER_OPTIONS = [{ value: ORDER_FREQUENCY, label: 'По частотности' }, { value: ORDER_DAMAGE, label: 'По урону' }];
-let selectedRowOrder = ORDER_FREQUENCY;
 const VERSION_OS_OPTIONS = [
-  { value: VERSION_OS_BOTH, label: 'Обе', title: 'Версии Android и iOS одним списком' },
+  { value: VERSION_OS_BOTH, label: 'Обе' },
   { value: OS_ANDROID, label: 'Android' },
   { value: OS_IOS, label: 'iOS' },
 ];
@@ -266,7 +262,7 @@ function pageFor(block, context, variant) {
   const filters = Object.entries(context.state.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))
     .map(([key, values]) => [key, [...values].sort()]);
   const key = JSON.stringify([context.state.channel, context.period.from, context.period.to,
-    context.state.focus, selectedAntidriverDimension, filters, variant, selectedRowOrder]);
+    context.state.focus, selectedAntidriverDimension, filters, variant]);
   const previous = pagination.get(block);
   if (previous?.key === key && previous.rows === context.rows && previous.reference === context.reference) return previous;
   const page = { key, rows: context.rows, reference: context.reference, limit: PAGE_SIZE };
@@ -477,8 +473,7 @@ function heatmapLegend(items, note, title) {
   const legend = element('div', 'heatmap-legend');
   if (!items.length) {
     const text = element('p', 'heatmap-legend__note', bindShortWords(note));
-    text.title = note;
-    legend.append(text);
+    legend.append(overflowTitle(text, note));
     return legend;
   }
   const hint = element('span', 'heatmap-legend__hint');
@@ -560,16 +555,7 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead, 
   }
   /* На главной режим один — «План»: переключатель цвета только в разделе «Для аналитика» */
   if (!context.analyst) {
-    const order = segmented({
-      label: 'Ключевые срезы: порядок строк',
-      options: ORDER_OPTIONS,
-      selected: selectedRowOrder,
-      onSelect: (value) => {
-        selectedRowOrder = value;
-        rerender();
-      },
-    });
-    toolbar.append(...[cutTabs, ...lead, order, legend].filter(Boolean));
+    toolbar.append(...[cutTabs, ...lead, legend].filter(Boolean));
     return toolbar;
   }
   /* J-193: режимы — не сортировка, а цвет карты; подпись «Цвет:» говорит это прямо, порядок строк — частотность (J-11) */
@@ -592,8 +578,15 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead, 
   return toolbar;
 }
 
-/* Квартал — «II кв. 26»: по дате начала квартал не узнать; остальные шаги — дата начала интервала */
-const columnLabel = (column, scale) => (scale === 'quarter' ? formatBucket(column.from, scale) : formatDate(column.from));
+/* Квартал — «II кв. 26», месяц — «сен» (через год — «сен 26»), остальные шаги и выбранный день — дата начала */
+export function columnLabels(columns, scale) {
+  const withYear = spansYears(columns);
+  const single = columns.length === 1 && columns[0].from === columns[0].to;
+  return columns.map(({ from }) => {
+    if (scale === 'quarter') return formatBucket(from, scale);
+    return scale === 'month' && !single ? formatMonth(from, withYear) : formatDate(from);
+  });
+}
 
 /* Частотность `ДКО` уже стоит в самих ячейках: второй раз справа те же числа не нужны */
 const showsFrequency = (mode) => mode !== HIGHLIGHT_FREQUENCY;
@@ -617,10 +610,11 @@ function heatmapHead(columns, scale, frequency, rowTotals) {
     corner.append(captions);
   }
   headRow.append(corner);
-  for (const column of columns) headRow.append(element('th', 'heatmap__date', columnLabel(column, scale)));
+  const labels = columnLabels(columns, scale);
+  for (const label of labels) headRow.append(element('th', 'heatmap__date', label));
   if (frequency) {
     headRow.append(element('th', 'heatmap__freq-gap'));
-    for (const column of columns) headRow.append(element('th', 'heatmap__freq-date', columnLabel(column, scale)));
+    for (const label of labels) headRow.append(element('th', 'heatmap__freq-date', label));
   }
   /* Над частотностью — заголовок группы «Упоминаний»; над VOC группа не подписана, как в макете */
   const groupRow = element('tr', 'heatmap__groups');
@@ -837,7 +831,7 @@ function paginatedView(context, part, page, rerender, cutTabs, lead = []) {
   const view = heatmapView(context, shown, rerender, cutTabs, lead);
   const footer = element('div', 'heatmap-pagination');
   const status = element('p', 'heatmap-pagination__status',
-    `${byDamage(context) ? 'По урону' : 'По частотности'} · Показано ${formatCount(shown.heatmap.rows.length)} из ${formatCount(part.total)}`);
+    `По частотности · Показано ${formatCount(shown.heatmap.rows.length)} из ${formatCount(part.total)}`);
   status.setAttribute('role', 'status');
   status.setAttribute('tabindex', '-1');
   footer.append(status);
@@ -875,13 +869,6 @@ function versionOsTabs(found, rerender) {
   })];
 }
 
-/* Урон строки есть только на главной и не у `ДКО`: там же и порядок по нему */
-const byDamage = (context) => !context.analyst && !isCategoryCut() && selectedRowOrder === ORDER_DAMAGE;
-
-/* По числу на экране, строки без урона — последними. Сортировка устойчивая: при равном числе — порядок частотности */
-const shownDamage = (row) => roundImpact(row.period?.damage) ?? 1;
-const strongestDamageFirst = (rows) => [...rows].sort((left, right) => shownDamage(left) - shownDamage(right));
-
 const focusParameters = (context) => (context.state.focus ? [['Выбранная дата', formatDate(context.state.focus)]] : []);
 
 export function renderAntidrivers(block, context) {
@@ -900,7 +887,7 @@ export function renderAntidrivers(block, context) {
 
   const cutTabs = segmented({
     label: 'Ключевые срезы: разрез',
-    options: dimensions.map(({ key, title, fullTitle }) => ({ value: key, label: title, title: fullTitle })),
+    options: dimensions.map(({ key, title }) => ({ value: key, label: title })),
     selected: selectedAntidriverDimension,
     onSelect: (value) => {
       selectedAntidriverDimension = value;
@@ -976,7 +963,6 @@ export function renderAntidrivers(block, context) {
   const elementPart = () => (isVersion ? mergeVersionHeatmaps(shownOs.map(partOf)) : partOf(null));
   const { heatmap } = isCategoryCut() ? categoryPart() : elementPart();
   if (scale === 'quarter') withQuarterPlans(heatmap, context);
-  if (byDamage(context)) heatmap.rows = strongestDamageFirst(heatmap.rows);
   const part = { heatmap, scale, total: heatmap.rows.length, tagged: isVersion && shownOs.length > 1 };
   if (part.total === 0) {
     head();
