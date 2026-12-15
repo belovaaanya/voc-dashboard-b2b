@@ -54,6 +54,11 @@
   color: var(--color-text-strong);
 }
 
+/* Серая линия рядом с главной (iOS на дайджесте): в тёмной теме тусклее третьего серого текста */
+.tone--dim {
+  --tone: var(--chart-line-dim);
+}
+
 .tone--orange {
   --tone: var(--color-orange);
 }

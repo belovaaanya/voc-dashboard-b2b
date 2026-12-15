@@ -70,7 +70,8 @@
 
 :root[data-theme='light'] .heatmap-cell--tile.heatmap-cell--bad.heatmap-cell--hot {
   background: radial-gradient(var(--heatmap-hot-shape), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-share-max), transparent), color-mix(in srgb, var(--color-negative) var(--heatmap-bad-edge), transparent));
-  color: var(--color-on-accent);
+  /* Плитка уже ячейки карты: цифры заходят на бледный край, и белое число на нём не читается */
+  color: var(--color-text-strong);
   font: var(--type-caption-bold);
   letter-spacing: var(--tracking-caption-bold);
 }
