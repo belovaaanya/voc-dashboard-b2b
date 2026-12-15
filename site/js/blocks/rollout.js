@@ -548,7 +548,7 @@ export function renderRolloutCuts(block, context) {
       shownRows = PAGE_ROWS;
       redraw();
     },
-  }), osTabs].filter(Boolean) });
+  })] });
   /* Одна ОС в срезе (фильтр шапки) — её версии без метки платформы, как в ключевых срезах, какой бы выбор ни стоял */
   const os = platforms.length === 1 ? platforms[0] : selectedOs === OS_BOTH ? null : selectedOs;
   const rows = cutRows(split, `${selectedCut} ${os}`, () => view.rows(split, context.reference, os));
@@ -563,6 +563,9 @@ export function renderRolloutCuts(block, context) {
     shown: shownRows, total: rows.length, page: PAGE_ROWS, moreClass: 'rollout-more', collapseClass: 'rollout-collapse',
     onMore: () => page(shownRows + PAGE_ROWS), onCollapse: () => page(PAGE_ROWS),
   }));
-  body.append(element('p', 'rollout__caption', bindShortWords(`${view.note} ${COLOUR_NOTE}`)), gapTable(rows.slice(0, shownRows), view, context.label), paging);
+  /* Строка платформы под вкладками есть у всех разрезов: у «Версий» в ней переключатель ОС, у остальных — пустое место той же высоты, и таблица не прыгает */
+  const platformRow = element('div', 'rollout-cuts__platforms');
+  if (osTabs) platformRow.append(osTabs);
+  body.append(platformRow, element('p', 'rollout__caption', bindShortWords(`${view.note} ${COLOUR_NOTE}`)), gapTable(rows.slice(0, shownRows), view, context.label), paging);
   block.setContent(body);
 }

@@ -147,6 +147,13 @@
   padding-block: var(--space-4);
 }
 
+/* Строка ОС версий под вкладками «Где разница», по правому краю; высота заложена у всех разрезов */
+.rollout-cuts__platforms {
+  display: flex;
+  justify-content: flex-end;
+  min-height: var(--control-height);
+}
+
 /* Отступ снизу — подпись группы не липнет к крупному числу */
 .rollout-group__name {
   margin-block-end: var(--space-2);
