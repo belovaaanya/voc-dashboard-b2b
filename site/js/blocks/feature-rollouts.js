@@ -13,7 +13,7 @@ import { observeStage } from '../components/stage-observer.js';
 import { segmented } from '../components/segmented.js';
 import { statusPanel } from '../components/status-panel.js';
 import { daysBetween, isoDate, shiftDay } from '../core/dates.js';
-import { ALL_STAGE, NO_VERSION, OS_ORDER, STAGES, groupByVersion, matchFeatures, ofPlatform, position, rangeDomain, rolloutLoad, timeDomain, withinRange } from '../core/feature-rollouts.js';
+import { ALL_STAGE, NO_VERSION, OS_ORDER, STAGES, fullName, groupByVersion, matchFeatures, ofPlatform, position, rangeDomain, rolloutLoad, rowNames, timeDomain, withinRange } from '../core/feature-rollouts.js';
 import { MONTHS, formatCount, formatDate, plural } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { element } from '../ui/dom.js';
@@ -44,9 +44,13 @@ function placeAt(node, domain, from, to = from) {
   return node;
 }
 
-/* Подсказка и текст для screen reader — одни и те же строки: даты вех, план, команда, описание */
+/* Подсказка и текст для screen reader — одни и те же строки: полное название, имя из выгрузки, даты вех, план, команда, описание */
 function laneLines({ feature, timeline }) {
-  const lines = [[feature.title ?? feature.name, feature.os].filter(Boolean).join(' · ')];
+  const name = fullName(feature);
+  const codeName = feature.title ?? feature.name;
+  const named = name !== codeName;
+  const lines = [[name, feature.os].filter(Boolean).join(' · ')];
+  if (named) lines.push(codeName);
   for (const stage of STAGES) {
     const date = feature[stage.key];
     if (date) lines.push(`${stage.reach} — ${formatDate(date)}`);
@@ -56,7 +60,7 @@ function laneLines({ feature, timeline }) {
   else if (!timeline.done && timeline.plannedDate) lines.push(`План на всех клиентов — ${formatDate(timeline.plannedDate)}`);
   if (timeline.plannedDate && timeline.plannedWas.length) lines.push(`План переносили, прежде — ${timeline.plannedWas.map(formatDate).join(', ')}`);
   if (feature.team) lines.push(`Команда: ${feature.team}`);
-  if (feature.description) lines.push(feature.description);
+  if (feature.description && !named) lines.push(feature.description);
   return lines;
 }
 
@@ -101,11 +105,11 @@ function dateTag(text, modifiers, domain, date) {
   Дорожка: полоска строго от первой вехи до «на всех» или сегодня, точки вех на датах, план — пунктиром следом.
   Подписи геометрию не задают: даты — над точками, название — перед полоской или после её конца (placeLabels)
 */
-function lane({ feature, timeline }, domain, named) {
+function lane({ feature, timeline }, domain, name) {
   const track = element('div', `feature-gantt__lane feature-gantt__lane--${timeline.done ? 'done' : 'open'}`);
   const finish = timeline.planned?.to ?? timeline.end;
   track.style.setProperty('--gantt-after', share(position(domain, finish)));
-  if (named) track.append(placeAt(element('span', 'feature-gantt__name', feature.title ?? feature.name), domain, timeline.start));
+  if (name) track.append(placeAt(element('span', 'feature-gantt__name', name), domain, timeline.start));
   if (timeline.segments.length) {
     const bar = placeAt(element('div', 'feature-gantt__bar glass-bar'), domain, timeline.start, timeline.end);
     bar.append(fills(timeline));
@@ -175,9 +179,9 @@ function placeLabels(chart) {
   }
 }
 
-function featureRow(item, domain) {
+function featureRow(item, domain, name) {
   const row = element('li', 'feature-gantt__feature');
-  row.append(...item.lanes.map((one, index) => lane(one, domain, index === 0)));
+  row.append(...item.lanes.map((one, index) => lane(one, domain, index === 0 ? name : null)));
   return row;
 }
 
@@ -200,7 +204,8 @@ function versionGroup(group, domain, expanded, onToggle) {
   if (expanded) {
     const list = element('ul', 'feature-gantt__features');
     list.setAttribute('aria-label', versionLabel(group.version));
-    list.append(...group.items.map((item) => featureRow(item, domain)));
+    const names = rowNames(group.items);
+    list.append(...group.items.map((item, index) => featureRow(item, domain, names[index])));
     section.append(list);
   }
   return section;

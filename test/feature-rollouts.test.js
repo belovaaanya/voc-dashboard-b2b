@@ -5,7 +5,7 @@ import { installFakeDocument } from './fake-dom.js';
 
 installFakeDocument();
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
-const { compareVersions, featureTimeline, groupByVersion, matchFeatures, position, rangeDomain, rolloutLoad, timeDomain, withinRange } = await import('../site/js/core/feature-rollouts.js');
+const { compareVersions, featureTimeline, groupByVersion, matchFeatures, position, rangeDomain, rolloutLoad, rowNames, shortenName, timeDomain, withinRange, NAME_CHARS } = await import('../site/js/core/feature-rollouts.js');
 const { createBlock, EMPTY } = await import('../site/js/shell/block.js');
 const { renderFeatureRollouts } = await import('../site/js/blocks/feature-rollouts.js');
 
@@ -301,4 +301,47 @@ test('FR-19 подписи по месту: название перед поло
   } finally {
     globalThis.ResizeObserver = previous;
   }
+});
+
+test('FR-20 длинное название обрезается по границе слова и не длиннее лимита; короткое — как есть', () => {
+  const exact = 'а'.repeat(NAME_CHARS);
+  assert.equal(shortenName(exact), exact, 'ровно лимит — без многоточия');
+  assert.equal(shortenName('Общая страница процентов на остатки'), 'Общая страница процентов на остатки');
+  assert.equal(shortenName('Общая страница процентов на остатки по всем счетам'), 'Общая страница процентов на остатки…');
+  assert.equal(shortenName('Раз два три', 8), 'Раз два…', 'слово, которое кончается на лимите, остаётся целым');
+  assert.equal(shortenName('Раз два, три', 10), 'Раз два…', 'знак перед многоточием снимается');
+  assert.equal(shortenName('Вход в 1С и выгрузка', 12), 'Вход в 1С…', 'код из двух знаков — не предлог');
+  const solid = shortenName('б'.repeat(NAME_CHARS + 5));
+  assert.equal(solid, `${'б'.repeat(NAME_CHARS - 1)}…`, 'без пробелов — по символам');
+});
+
+test('FR-21 блок: подпись — русское описание, английское имя — в подсказке; без русского — имя из выгрузки', () => {
+  const long = 'Общая страница процентов на остатки по всем счетам компании';
+  const root = expandAll(render([
+    feature({ name: 'offers-hub (iOS)', title: 'offers-hub', os: 'iOS', description: long, rollout_all: '2026-04-01' }),
+    feature({ name: 'no-description', rollout_10k: '2026-04-02' }),
+    feature({ name: 'english-only', description: 'English text', rollout_10k: '2026-04-03' }),
+    feature({ name: 'Тёмная тема', description: 'Оформление ночью', rollout_10k: '2026-04-04' }),
+  ]));
+  assert.deepEqual(texts(root, '.feature-gantt__name'), ['Общая страница процентов на остатки…', 'no-description', 'english-only', 'Тёмная тема']);
+  const lanes = root.querySelectorAll('.feature-gantt__lane');
+  assert.equal(lanes[0].getAttribute('aria-label'), `${long} · iOS`, 'полное название — без мыши');
+  assert.equal(lanes[0].tabIndex, 0);
+  const lines = (lane) => lane.getAttribute('aria-description').split('\n');
+  assert.deepEqual(lines(lanes[0]), [`${long} · iOS`, 'offers-hub', 'Все клиенты — 01.04.26']);
+  assert.deepEqual(lines(lanes[1]), ['no-description', '10 тыс. клиентов — 02.04.26']);
+  assert.deepEqual(lines(lanes[2]), ['english-only', '10 тыс. клиентов — 03.04.26', 'English text']);
+  assert.deepEqual(lines(lanes[3]), ['Тёмная тема', '10 тыс. клиентов — 04.04.26', 'Оформление ночью']);
+});
+
+test('FR-22 одинаковые после обрезки подписи одной версии заменяет имя из выгрузки; порядок и ключ фич — по имени', () => {
+  const text = 'Общая страница процентов на остатки по всем счетам';
+  const groups = groupByVersion([
+    feature({ name: 'b-hub', description: `${text}: вторая`, rollout_10k: '2026-04-01' }),
+    feature({ name: 'a-hub', description: `${text}: первая`, rollout_10k: '2026-04-01' }),
+    feature({ name: 'c-hub', description: 'Другая', rollout_10k: '2026-04-01' }),
+    feature({ name: 'd-hub', description: text, version: '12.2', rollout_10k: '2026-04-01' }),
+  ], TODAY);
+  assert.deepEqual(groups[0].items.map(({ title }) => title), ['a-hub', 'b-hub', 'c-hub']);
+  assert.deepEqual(groups.map(({ items }) => rowNames(items)), [['a-hub', 'b-hub', 'Другая'], ['Общая страница процентов на остатки…']]);
 });
