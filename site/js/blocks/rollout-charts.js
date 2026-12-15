@@ -50,6 +50,8 @@ export function gapNode({ inside, outside }, scale, tone) {
     bar.style.setProperty('--rollout-from', `${from}%`);
     bar.style.setProperty('--rollout-to', `${to}%`);
     bar.append(element('span', 'rollout-gap__fill glass-bar__fill'));
+    /* Неслучайная разница: от точки раскатки тон гаснет к середине полоски */
+    if (tone) bar.append(element('span', `rollout-gap__tint rollout-gap__tint--${scale.at(inside.value) <= scale.at(outside.value) ? 'start' : 'end'} tone--${tone}`));
     track.append(bar);
   }
   const looks = { outside: 'glass-bar-point--ring tone--quiet', inside: tone ? `glass-bar-point--halo tone--${tone}` : 'tone--quiet' };
