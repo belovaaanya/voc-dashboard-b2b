@@ -33,6 +33,8 @@ test('J-153 DKO groups SHOULD skip «Прочее» and keep the most frequent c
   assert.deepEqual(digest.groups[0].categories.map(({ name }) => name), ['Частая', 'Редкая, но тяжёлая'], 'по числу жалоб, а не по доле');
   const [category] = digest.groups[0].categories;
   assert.ok(category.damages.at(-1) < 0, 'урон — со знаком минус');
+  assert.equal(category.shares.at(-1), 5 / 7, 'доля — по числу жалоб, не по потерям (5 / 13)');
+  assert.equal(digest.groups[0].share, 6 / 7, 'доля группы — по числу; «Прочее» остаётся в знаменателе');
   assert.equal(digest.segments[0].weekly.length, 5, 'пять недель мая');
   assert.ok(digest.segments.every((segment) => !('noteSource' in segment)), 'J-180: вывод сегмента только по данным, архива формулировок нет');
 });
@@ -55,6 +57,8 @@ test('DKO categories SHOULD match the DKO report: the same name in two groups st
   close(group('Продукты').damage, -1.2, 'урон группы «Прочее» включает');
   assert.deepEqual(names('Сбои'), ['Проблемы с входом / регистрацией']);
   assert.ok(group('Сбои').categories[0].damages.at(-2) < 0, 'апрель под старым названием — в той же строке');
+  close(group('Процессы').share, 0.2, 'доля группы — одна жалоба из пяти, хотя потерь у неё 4 из 14');
+  assert.equal(digest.groups[0].name, 'Продукты', 'первая — группа с наибольшим числом жалоб');
   assert.deepEqual(names('Вопросы по ФЛ'), ['Нет категории'], 'название группы не повторяется строкой');
   close(digest.groups.reduce((sum, { damage }) => sum + damage, 0), -2.8, 'урон групп в сумме — 5 − VOC');
 });
@@ -573,4 +577,19 @@ test('плитка роли: свечение по плану как у сегм
   assert.equal(render(ratings(420, 3), 1).dataset.planGlow, undefined, 'Альфа-Босс АБМ — в Кубе, без свечения');
   const value = render(ratings(420, 3)).querySelector('.metric__value');
   assert.equal(value.textContent, '3.00 — ниже плана', 'крупный VOC плитки — с точкой (исключение из D-20), слово плана на месте');
+});
+
+test('digest groups SHOULD be ordered by complaints, while damage keeps the weight of low marks', () => {
+  const dko = (mark, group) => fact('2026-05-05', mark, { dko_category: 'Категория', category_group: group, has_feedback: true });
+  const rows = [dko(4, 'Частая'), dko(4, 'Частая'), dko(4, 'Частая'), dko(1, 'Тяжёлая'), dko(1, 'Тяжёлая'), dko(5, 'Тяжёлая'), dko(5, 'Тяжёлая')];
+  const { groups } = buildDigest({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
+  assert.deepEqual(groups.map(({ name, share }) => [name, share]), [['Частая', 0.6], ['Тяжёлая', 0.4]], 'оценка 5 — не жалоба');
+  assert.ok(groups[1].damage < groups[0].damage, 'урон тяжёлых жалоб сильнее');
+});
+
+test('digest categories SHOULD be ordered by complaints: a 5 with a category does not lift it', () => {
+  const dko = (mark, name) => fact('2026-05-05', mark, { dko_category: name, category_group: 'Группа', has_feedback: true });
+  const rows = [...Array.from({ length: 5 }, () => dko(5, 'С пятёрками')), dko(4, 'С пятёрками'), dko(1, 'Жалобы'), dko(1, 'Жалобы'), dko(1, 'Жалобы')];
+  const [{ categories }] = buildDigest({ rows, month: '2026-05', reference: null, channel: 'АБМ' }).groups;
+  assert.deepEqual(categories.map(({ name }) => name), ['Жалобы', 'С пятёрками']);
 });

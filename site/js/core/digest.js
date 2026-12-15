@@ -27,7 +27,7 @@ const STABILITY_CROSS = 'сбои / тех. проблемы';
 /* Динамика — полгода, таблицы — квартал до выбранного месяца включительно */
 const TREND_MONTHS = 6;
 const TABLE_MONTHS = 3;
-/* Вывод сегмента называет категории, доля негатива которых сдвинулась хотя бы на 1 п. п. */
+/* Вывод сегмента называет категории, доля жалоб которых сдвинулась хотя бы на 1 п. п. */
 const NOTE_SHIFT = 0.01;
 /* Триггеров в каждую сторону — три: экран дайджеста не перегружен (решение пользователя, 14.12) */
 const TRIGGER_FACTORS = 3;
@@ -99,7 +99,7 @@ function vocPair(rows, reference) {
   return { voc: voc(dashboardRows(rows, { includeCashback: false }, reference)), raw: voc(rows), count: rows.length };
 }
 
-/** Доли негатива категорий ДКО месяца (J-129): часть потерь размеченных оценок 1–4. */
+/** Категории ДКО месяца: `share` — доля жалоб по числу, как в отчёте ДКО; `lossShare` — доля потерь (J-129), из неё урон. */
 function categoryShares(rows, reference) {
   const values = dkoValues(reference);
   const base = negativeBase(rows, values);
@@ -120,16 +120,17 @@ function categoryShares(rows, reference) {
       byGroup.get(row.category_group).push(row);
     }
   }
-  const share = (list) => negativeShare(list, base) ?? 0;
+  const complaintsOf = (list) => list.filter(({ mark }) => mark < MARKS.at(-1)).length;
+  const sharesOf = (list) => ({ share: base.labeled ? complaintsOf(list) / base.labeled : 0, lossShare: negativeShare(list, base) ?? 0 });
   return {
     base,
     gap: base.gap,
-    categories: new Map([...byCategory].map(([key, { rows: list, name, group }]) => [key, { name, group, share: share(list), count: list.length, complaints: list.filter(({ mark }) => mark < 5).length }])),
-    groups: new Map([...byGroup].map(([name, list]) => [name, share(list)])),
+    categories: new Map([...byCategory].map(([key, { rows: list, name, group }]) => [key, { name, group, ...sharesOf(list), complaints: complaintsOf(list) }])),
+    groups: new Map([...byGroup].map(([name, list]) => [name, sharesOf(list)])),
   };
 }
 
-/* Вывод сегмента по данным: категории ДКО, чья доля негатива к прошлому месяцу снизилась или выросла хотя бы на 1 п. п. */
+/* Вывод сегмента по данным: категории ДКО, чья доля жалоб к прошлому месяцу снизилась или выросла хотя бы на 1 п. п. */
 function segmentNote(current, previous) {
   const shifts = [...current.categories].map(([key, { name, share }]) => [name, share - (previous.categories.get(key)?.share ?? 0)]);
   for (const [key, { name, share }] of previous.categories) if (!current.categories.has(key)) shifts.push([name, -share]);
@@ -244,21 +245,21 @@ function digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, 
 }
 
 /*
-  J-153: все группы негатива месяца, кроме «Прочего», по доле негатива; в группе — до трёх самых частых категорий
-  без «Прочего» (по числу жалоб; доля группы «Прочее» включает), у каждой — доля и урон по трём месяцам: урон = доля × (5 − VOC месяца)
+  J-153: все группы негатива месяца, кроме «Прочего», по доле жалоб; в группе — до трёх самых частых категорий
+  без «Прочего» (по числу жалоб; доля группы «Прочее» включает), у каждой — доля и урон по трём месяцам: урон = доля потерь × (5 − VOC месяца)
 */
 function digestGroups(nowShares, sharesBy, tableMonths) {
   return [...nowShares.groups].filter(([name]) => !HIDDEN_GROUPS.has(normalizeLabel(name)))
-    .sort((left, right) => right[1] - left[1]).map(([name, share]) => ({
+    .sort((left, right) => right[1].share - left[1].share).map(([name, { share, lossShare }]) => ({
       name,
       share,
-      damage: -damageOf(share, nowShares),
+      damage: -damageOf(lossShare, nowShares),
       categories: [...nowShares.categories].filter(([, item]) => item.group === name && !HIDDEN_GROUPS.has(normalizeLabel(item.name)))
-        .sort((left, right) => right[1].count - left[1].count || right[1].share - left[1].share).slice(0, GROUP_CATEGORIES)
+        .sort((left, right) => right[1].complaints - left[1].complaints || right[1].lossShare - left[1].lossShare).slice(0, GROUP_CATEGORIES)
         .map(([category, { name: title }]) => {
           const values = tableMonths.map((key) => {
             const found = sharesBy.get(key).categories.get(category);
-            return found ? { share: found.share, complaints: found.complaints, damage: -damageOf(found.share, sharesBy.get(key)) } : null;
+            return found ? { share: found.share, complaints: found.complaints, damage: -damageOf(found.lossShare, sharesBy.get(key)) } : null;
           });
           return { name: title, shares: values.map((value) => value?.share ?? null), damages: values.map((value) => value?.damage ?? null),
             complaints: values.map((value) => value?.complaints ?? 0) };
@@ -335,13 +336,13 @@ export function trendLabelSides({ channel, platforms, domain }) {
   }) };
 }
 
-/* Доли негатива категорий: до 2 % — серые, полный тон — у самой большой, но не раньше 15 % */
+/* Доли жалоб категорий: до 2 % — серые, полный тон — у самой большой, но не раньше 15 % */
 const TINT_FROM = 0.02;
 const TINT_FULL = 0.15;
 /** Сила, от которой плитка — горячая: в светлой теме насыщенная, с полужирным числом. */
 export const TINT_HOT = 0.7;
 
-/** Плавная шкала плиток категорий по доле негатива: подкрашены все доли от `TINT_FROM`. */
+/** Плавная шкала плиток категорий по доле жалоб: подкрашены все доли от `TINT_FROM`. */
 export function shareScale(shares) {
   const full = Math.max(TINT_FULL, ...shares.map((share) => share ?? 0));
   return (value) => {
