@@ -118,6 +118,6 @@ export function renderVocChannel(block, context) {
   const warning = sufficiencyNode(slice, { focusable: true });
   const caption = metaRowNode(countGroupNode(count, previousCount, period, { warning, unfinishedDelta: false })) ?? emptyCaption();
   const layout = element('div', 'metric metric--big');
-  appendAll(layout, planCaptionNode(plan, { corner: true }) ?? emptyPlanCaption(), pairNode(formatVoc(value), leadNode(vocDelta(slice, previousSlice), { large: true, strong: true }), 'metric__value--big', { hint: forecast }), emptyCaption(), caption);
+  appendAll(layout, planCaptionNode(plan, { corner: true }) ?? emptyPlanCaption(), pairNode(formatVoc(value), leadNode(vocDelta(slice, previousSlice), { large: true, strong: true }), 'metric__value--big', { hint: forecast }), caption);
   block.setContent(layout);
 }
