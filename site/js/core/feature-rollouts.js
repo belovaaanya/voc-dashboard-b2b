@@ -14,6 +14,35 @@ export const STAGES = [
 export const ALL_STAGE = 'all';
 export const NO_VERSION = null;
 
+/* Подпись в одну строку помещается в `max-width` названия дорожки — feature-rollouts.css */
+export const NAME_CHARS = 40;
+
+const CYRILLIC = /[а-яё]/i;
+const codeName = (feature) => feature.title ?? feature.name;
+
+/** Полное название для людей: русское имя фичи, иначе русское описание, иначе имя из выгрузки. */
+export function fullName(feature) {
+  if (CYRILLIC.test(codeName(feature))) return codeName(feature);
+  return CYRILLIC.test(feature.description ?? '') ? feature.description.trim().replace(/\s+/g, ' ') : codeName(feature);
+}
+
+/** До `limit` символов вместе с многоточием; рвёт слово, только если до границы слова осталось бы меньше половины; предлог и знак в конце снимает. */
+export function shortenName(text, limit = NAME_CHARS) {
+  const chars = [...text];
+  if (chars.length <= limit) return text;
+  const head = chars.slice(0, limit - 1).join('');
+  const space = chars[limit - 1] === ' ' ? head.length : head.lastIndexOf(' ');
+  const cut = space >= limit / 2 ? head.slice(0, space) : head;
+  return `${cut.replace(/(?:\s[а-яё]{1,2}|[\s.,;:(«–—-])+$/, '')}…`;
+}
+
+/** Подписи фич одной версии в порядке `items`. Одинаковые после обрезки заменяет имя из выгрузки — иначе строки не различить. */
+export function rowNames(items) {
+  const full = items.map(({ lanes }) => fullName(lanes[0].feature));
+  const short = full.map((name) => (CYRILLIC.test(name) ? shortenName(name) : name));
+  return short.map((name, index) => (short.indexOf(name) === short.lastIndexOf(name) ? name : items[index].title));
+}
+
 const dateOf = (value) => (isIsoDate(value) ? value : null);
 
 /**
