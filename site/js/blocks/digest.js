@@ -143,12 +143,12 @@ function weeklyNode(weeks, plan) {
   return wrap;
 }
 
-/* J-153: антидрайверы ДКО — доля негатива или урон; живёт до закрытия страницы */
+/* J-153: антидрайверы ДКО — доля жалоб или урон; живёт до закрытия страницы */
 let dkoMetric = 'share';
 
 /*
   Пилюля тепловой карты главной: от доли 2 % — заливка тем сильнее, чем больше доля (`shareScale`), меньше — серая плитка.
-  И урон, и доля негатива — по одной шкале (правка 17.11 вернула раскраску доли, снятую редизайном)
+  И урон, и доля жалоб — по одной шкале (правка 17.11 вернула раскраску доли, снятую редизайном)
 */
 function heatPill(text, highlight) {
   /* Нет жалоб за месяц — та же серая плитка с общим прочерком, как в «Ключевых срезах»: сетка месяцев ровная */
@@ -332,7 +332,7 @@ export function renderDigestDko(block, context) {
   const damage = dkoMetric === 'damage';
   block.setHead({ controls: [segmented({
     label: 'Числа антидрайверов дайджеста',
-    options: [{ value: 'damage', label: 'Урон', title: 'На сколько VOC был бы выше без этих жалоб, в пунктах VOC: доля негатива × (5 − VOC)' }, { value: 'share', label: 'Доля негатива', title: 'Доля категории в потерях VOC: сумма (5 − оценка) её жалоб ко всем потерям месяца. Это не доля жалоб по числу: оценка 1 весит больше, чем 4' }],
+    options: [{ value: 'damage', label: 'Урон', title: 'На сколько VOC был бы выше без этих жалоб, в пунктах VOC: доля потерь × (5 − VOC). Оценка 1 весит больше, чем 4' }, { value: 'share', label: 'Доля жалоб', title: 'Доля жалоб категории среди жалоб с любой категорией за месяц, по числу' }],
     selected: dkoMetric,
     onSelect: (value) => {
       dkoMetric = value;
@@ -342,7 +342,7 @@ export function renderDigestDko(block, context) {
   const shown = digest.groups.slice(0, SHOWN_GROUPS);
   const rest = digest.groups.slice(SHOWN_GROUPS);
   const valuesOf = (category) => (damage ? category.damages : category.shares);
-  /* Тон — всегда по доле негатива: при переключении на «Урон» плитки не перекрашиваются */
+  /* Тон — всегда по доле жалоб: при переключении на «Урон» плитки не перекрашиваются */
   const scale = shareScale(shown.flatMap(({ categories }) => categories.flatMap(({ shares }) => shares)));
   const text = (value) => (value === null ? null : damage ? formatImpact(roundImpact(value)) : percent(value));
   /* Одна шапка месяцев на всю карточку: группа — строкой-подзаголовком с числом месяца */

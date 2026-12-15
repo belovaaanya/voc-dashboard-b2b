@@ -33,7 +33,7 @@ test('коридор линий — общие токены: стопы 0 · 30 
 });
 
 test('ДКО: урон и доля — по шкале тепловой карты, полосы триггеров тоном, мелкие числа — ink', () => {
-  assert.match(DIGEST_JS, /heatPill\(text\(value\), value === null \? null : scale\(category\.shares\[index\]\)\)/, 'доля и урон — по одной шкале, от доли негатива');
+  assert.match(DIGEST_JS, /heatPill\(text\(value\), value === null \? null : scale\(category\.shares\[index\]\)\)/, 'доля и урон — по одной шкале, от доли жалоб');
   assert.doesNotMatch(DIGEST_JS, /damage \? scale\(/, 'доля не выключена из шкалы');
   assert.doesNotMatch(DIGEST_CSS, /heatmap-cell--(muted|empty)/, 'слабые и пустые — общая серая плитка, своего вида у дайджеста нет');
   assert.match(DIGEST_CSS, /\.digest-hbars__row--up \{\s*--bar-base: var\(--contribution-up-base\);\s*--bar-tip: var\(--contribution-up-tip\);/, 'вклад вверх — зелёной полосой (правка 17.11)');
@@ -87,7 +87,7 @@ test('категории дайджеста: у каждого месяца пл
   const { renderDigestDko } = await import('../site/js/blocks/digest.js');
   const fact = (date, mark, name) => ({ channel: 'АБМ', segment: 'MMB', mark, appeal_date: date, dko_category: name, category_group: 'Группа', has_feedback: true });
   const channelRows = [
-    ...Array.from({ length: 12 }, () => fact('2026-05-05', 1, 'Сильная')), ...Array.from({ length: 4 }, () => fact('2026-04-05', 1, 'Сильная')),
+    ...Array.from({ length: 60 }, () => fact('2026-05-05', 1, 'Сильная')), ...Array.from({ length: 4 }, () => fact('2026-04-05', 1, 'Сильная')),
     fact('2026-04-06', 4, 'Слабая'), fact('2026-05-06', 4, 'Слабая'), fact('2026-05-07', 1, 'Средняя'),
   ];
   const block = createBlock({ title: 'ДКО' });
@@ -99,7 +99,7 @@ test('категории дайджеста: у каждого месяца пл
   assert.ok(weak[0].classList.contains('heatmap-cell--empty'));
   assert.equal(weak[0].querySelector('.value-empty').getAttribute('aria-label'), 'нет данных', 'прочерк назван словами');
   assert.ok(weak[2].classList.contains('heatmap-cell--muted') && !weak[2].classList.contains('heatmap-cell--bad'), 'меньше 2 % — серая, без красной рамки');
-  assert.ok(weak[1].classList.contains('heatmap-cell--bad'), '5,9 % в апреле — уже подкрашена');
+  assert.ok(weak[1].classList.contains('heatmap-cell--bad'), '20 % в апреле — уже подкрашена');
   assert.ok(pills('Сильная').some((node) => node.classList.contains('heatmap-cell--bad')), 'positive control: сильная — красная');
 });
 
