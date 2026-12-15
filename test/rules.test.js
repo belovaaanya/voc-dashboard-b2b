@@ -456,9 +456,9 @@ const RULES = [
     files: ['site/js/**/*.js', 'site/css/**/*.css'],
     except: ['site/js/components/pointer-glow.js', 'site/css/components/pointer-glow.css'],
     text: 'code',
-    forbidden: /(?<![\w.\/-])pointer-glow(?![\w.-])|(?<![\w.\/-])pointer-glow--|\.pointer-glow(?:-host)?(?![\w-]|\.js|\.css)|['"`]--pointer-glow-[xy]/,
-    bad: "element('span', 'pointer-glow'); .card--x .pointer-glow { opacity: 1; } layer.style.setProperty('--pointer-glow-x', x);",
-    good: "import { pointerGlow } from './components/pointer-glow.js'; const modifier = 'card--role pointer-glow-host'; .x { --pointer-glow-width: 40%; }",
+    forbidden: /(?<![\w.\/-])pointer-glow(?![\w.-])|(?<![\w.\/-])pointer-glow--|\.pointer-glow(?:-host)?(?![\w-]|\.js|\.css)|['"`]--pointer-(?:glow|lean)-[xy]/,
+    bad: "element('span', 'pointer-glow'); .card--x .pointer-glow { opacity: 1; } layer.style.setProperty('--pointer-glow-x', x); card.style.setProperty('--pointer-lean-y', y);",
+    good: "import { pointerGlow } from './components/pointer-glow.js'; const modifier = 'card--role pointer-glow-host'; .x { --pointer-glow-width: 40%; background-position: calc(var(--pointer-lean-x, 0px) * 1) 0; }",
     allow: {},
   },
   {
@@ -628,4 +628,10 @@ test('UI-библиотека positive control: новый модуль без �
   const modules = componentModules(['site/js/components/delta.js', 'site/js/components/badge.js', 'site/js/components/new-chip.js', 'site/js/components/x/y.js']);
   assert.deepEqual(modules.filter((name) => !listed.has(name)), ['new-chip']);
   assert.deepEqual([...listed].filter((name) => !modules.includes(name)), ['gone']);
+});
+
+test('pointer-glow-copy: сдвиг купола пишет только компонент', () => {
+  const { forbidden } = RULES.find(({ id }) => id === 'pointer-glow-copy');
+  assert.match("card.style.setProperty('--pointer-lean-y', y);", forbidden);
+  assert.doesNotMatch('.x::before { left: calc(var(--pointer-lean-x, 0px) * 1); }', forbidden);
 });

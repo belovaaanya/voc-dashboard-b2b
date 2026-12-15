@@ -466,6 +466,10 @@
   --pointer-glow-tilt: -28deg;
   --motion-follow: 150ms;
   --motion-fade: 600ms;
+  --motion-return: 500ms;
+  /* Купол «Главного вывода» идёт за курсором по горизонтали; вверх не поднимается: ядро встало бы под текст ниже AA */
+  --summary-lean-x: 1;
+  --summary-lean-y: 0;
   --action-width: 48px;
   --icon-size: 16px;
   --icon-size-lg: 22px;
@@ -601,7 +605,9 @@
     ширина 62 %, высота 89 %; стопы 0 → 22 → 44 % → прозрачный. Рост — цвета макета (`--summary-glow-positive-*`),
     снижение и без изменений — тот же ход своим тоном: 76 % и 52 % тона (`--summary-glow-mid`, `--summary-glow-soft`)
   */
-  --summary-glow-shape: ellipse 62% 89% at 50% 114%;
+  --summary-glow-shape: ellipse 62% 89%;
+  --summary-glow-x: 50%;
+  --summary-glow-y: 114%;
   --summary-glow-positive-core: #3CF96C;
   --summary-glow-positive-mid: rgba(52, 233, 128, 0.76);
   --summary-glow-positive-soft: rgba(45, 218, 147, 0.52);
@@ -609,19 +615,15 @@
   --summary-glow-soft: 52%;
   --summary-glow-blend: transparent;
   /* Снижение — в тёмной тем же ходом, что остальные тоны (меняет только светлая, макет 5408:2) */
-  --summary-glow-negative-shape: ellipse 62% 89% at 50% 114%;
+  --summary-glow-negative-shape: ellipse 62% 89%;
+  --summary-glow-negative-x: 50%;
+  --summary-glow-negative-y: 114%;
   --summary-glow-negative-core: var(--color-negative);
   --summary-glow-negative-mid: color-mix(in srgb, var(--color-negative) var(--summary-glow-mid), transparent);
   --summary-glow-negative-soft: color-mix(in srgb, var(--color-negative) var(--summary-glow-soft), transparent);
   --summary-glow-negative-end: transparent;
   --summary-glow-negative-mid-at: 22%;
   --summary-glow-negative-soft-at: 44%;
-  /* Пятно за курсором «Главного вывода»: оттенком купола и шире, чем у плитки роли, — карточка меньше */
-  --summary-pointer-positive: var(--color-positive);
-  --summary-pointer-negative: var(--color-negative);
-  --summary-pointer-strength: 20%;
-  --summary-pointer-positive-strength: 14%;
-  --summary-pointer-width: 64%;
   /* Обводка «Главного вывода» (макет 5362:4100): 1 px, к низу — тон направления на 50 % */
   --summary-border-width: 1px;
   --summary-border-tone: 50%;
@@ -1029,10 +1031,9 @@
   /* На белом розовый расходился по всей плитке: угол — только под крупным VOC, заливка графика — у самых низких точек */
   --plan-glow-shape-bottom-start: ellipse 23% 42% at 0 100%;
   --plan-fill-below-mid-opacity: 0;
-  --summary-pointer-positive: var(--summary-glow-positive-soft);
-  --summary-pointer-negative: var(--summary-glow-negative-soft);
-  --summary-pointer-positive-strength: 50%;
-  --summary-glow-shape: ellipse 76% 83% at 50% 100%;
+  --summary-glow-shape: ellipse 76% 83%;
+  --summary-glow-x: 50%;
+  --summary-glow-y: 100%;
   --summary-glow-positive-core: #45CE65;
   --summary-glow-positive-mid: #6DD77C;
   --summary-glow-positive-soft: #95DF93;
@@ -1040,7 +1041,9 @@
   --summary-glow-soft: 57%;
   --summary-glow-blend: #FFFFFF;
   /* Снижение (макет 5408:2): радиусы 164 × 209 px карточки 280 × 191, центр на 42 px ниже кромки */
-  --summary-glow-negative-shape: ellipse 59% 109% at 50% 122%;
+  --summary-glow-negative-shape: ellipse 59% 109%;
+  --summary-glow-negative-x: 50%;
+  --summary-glow-negative-y: 122%;
   --summary-glow-negative-core: #FF2468;
   --summary-glow-negative-mid: #F8417C;
   --summary-glow-negative-soft: #F15D8F;
