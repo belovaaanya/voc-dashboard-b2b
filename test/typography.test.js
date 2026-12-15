@@ -184,7 +184,7 @@ test('J-? роли Styrene — заголовки и крупные числа �
     assert.equal(weight(light, name) - weight(dark, name), 100, `--weight-${name}: светлая на шаг жирнее тёмной`);
     if (name !== 'numbers') assert.match(dark, new RegExp(`--type-${name}: var\\(--weight-${name}\\) `));
   }
-  for (const role of ['display', 'display-fit', 'value', 'value-md', 'value-lg', 'value-sm']) {
+  for (const role of ['display', 'display-fit', 'value', 'value-md', 'value-lg', 'value-role', 'value-sm']) {
     assert.match(dark, new RegExp(`--type-${role}: var\\(--weight-numbers\\) `), role);
   }
   assert.match(read('site/css/shell.css'), /strong,\s*b \{\s*font: inherit;/, '<strong> не добавляет начертания сверх роли');

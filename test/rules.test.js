@@ -451,6 +451,17 @@ const RULES = [
     allow: {},
   },
   {
+    id: 'pointer-glow-copy',
+    doc: 'docs/ui-library.md#каркас-карточки',
+    files: ['site/js/**/*.js', 'site/css/**/*.css'],
+    except: ['site/js/components/pointer-glow.js', 'site/css/components/pointer-glow.css'],
+    text: 'code',
+    forbidden: /(?<![\w.\/-])pointer-glow(?![\w.-])|(?<![\w.\/-])pointer-glow--|\.pointer-glow(?:-host)?(?![\w-]|\.js|\.css)|['"`]--pointer-glow-[xy]/,
+    bad: "element('span', 'pointer-glow'); .card--x .pointer-glow { opacity: 1; } layer.style.setProperty('--pointer-glow-x', x);",
+    good: "import { pointerGlow } from './components/pointer-glow.js'; const modifier = 'card--role pointer-glow-host'; .x { --pointer-glow-width: 40%; }",
+    allow: {},
+  },
+  {
     id: 'emotion-icon-copy',
     doc: 'docs/ui-library.md#индикаторы',
     files: ['site/js/**/*.js', 'site/css/**/*.css'],

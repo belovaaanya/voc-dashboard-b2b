@@ -39,6 +39,7 @@
 | нет значения в ячейке или карточке | `emptyValue` — прочерк с именем «нет данных»; число карточки (`valueNode`, `pairNode`) без значения ставит его само | `js/components/empty-value.js` | `indicators.css` `.value-empty` |
 | мало оценок у строки списка (`D-25`): «*» после названия и одна сноска на блок | `fewRatingsMark`, `FEW_RATINGS_NOTE` | `js/components/few-ratings.js` | `indicators.css` `.few-ratings` |
 | крупное число цветом плана: ниже — красным, в плане и выше — зелёным, слово — в подсказке | `planToneValue(pair, value, plan)` | `js/blocks/metric-card.js` | `metrics.css` `.metric__value--plan-below`, `--plan-met`; токены `--value-gradient-below`, `--value-gradient-met` |
+| свечение карточки за курсором | модификатор `pointer-glow-host` у карточки; `pointerGlow()` каркас вызывает один раз на страницу. С `data-plan-glow` — тоном плана, с `data-conclusion-tone` — тоном направления, иначе нейтральное. Оттенок, плотность и размер карточка меняет переменными `--card-plan-tone-*` и `--card-pointer-*`; красный тон меняет только пятно, угол плана — нет | `js/components/pointer-glow.js` | `pointer-glow.css` |
 
 ### Служебная строка
 

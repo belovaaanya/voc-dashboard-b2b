@@ -43,6 +43,7 @@ import { sideToggle } from './components/side-toggle.js';
 import { titleTooltips } from './components/hover-tooltip.js';
 import { statusPanel } from './components/status-panel.js';
 import { roleAvatar } from './components/role-avatar.js';
+import { pointerGlow } from './components/pointer-glow.js';
 import { mountFeedback } from './shell/feedback.js';
 import { createLabels } from './core/labels.js';
 import { SOURCE_EMPTY, loadPins, loadVerbatim as loadVerbatimFile, startLoading } from './io/loader.js';
@@ -69,7 +70,7 @@ const BLOCKS = [
   { id: 'voc-segment-3', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric card--metric-segment card--plan-glow', compact: true, render: vocSegment(2) },
   { id: 'plan-days', title: 'Дни относительно плана', host: 'metrics', modifier: 'card--metric card--metric-plan-days', compact: true, render: renderPlanDays },
   { id: 'distribution', title: 'Распределение оценок', host: 'metrics', modifier: 'card--distribution', render: renderDistribution },
-  { id: 'summary', title: 'Главный вывод', host: 'metrics', modifier: 'card--summary', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder, detach: detachConclusion },
+  { id: 'summary', title: 'Главный вывод', host: 'metrics', modifier: 'card--summary pointer-glow-host', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder, detach: detachConclusion },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill card--wide-head', render: renderDynamics },
   { id: 'antidrivers', title: 'Ключевые срезы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers, heavy: true },
   { id: 'verbatim-cards', title: 'Топ проблем', host: 'problems', modifier: 'card--verbatim', heavy: true, render: renderVerbatimCards, verbatim: true },
@@ -100,7 +101,7 @@ const BLOCKS = [
   { id: 'digest-stability', title: 'Категории негатива: стабильность', host: 'digest-side', modifier: 'card--digest-stability', render: renderDigestStability, page: 'digest' },
   { id: 'roles', title: 'VOC ролей', host: 'roles', modifier: 'card--roles card--page-head card--head-end card--bare', render: renderRoles, page: 'roles' },
   /* J-197: плитка на роль, сетка 2×2 — по слоту на каждую из ROLE_SLOTS ролей */
-  ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head card--plan-glow', render: digestRole(index), page: 'roles' })),
+  ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head card--plan-glow pointer-glow-host', render: digestRole(index), page: 'roles' })),
   /* Оценки ролей вне четырёх плиток — тихой строкой внизу страницы ролей */
   { id: 'roles-other', title: 'Другие роли', host: 'roles', modifier: 'card--roles-other card--bare', render: renderOtherRoles, page: 'roles' },
   /* «Роли 2»: плитки ролей над блоками главной, блоки считаются по выбранной роли */
@@ -796,6 +797,7 @@ function startDashboard(env) {
 function main() {
   const hosts = pageHosts();
   keepScrollClearOfHeader(hosts.header);
+  pointerGlow();
   alignHeaderAmbient(hosts.header, globalThis, { onStuck: compactHeader(hosts.header) });
   const cards = mountCards(hosts);
   titleTooltips();

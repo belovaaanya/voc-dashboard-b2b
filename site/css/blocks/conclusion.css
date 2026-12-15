@@ -1,6 +1,11 @@
 /* ── Главный вывод (D-10, D-33, V-16, Figma 3204:2849) ──────────── */
 
 .card--summary {
+  --card-plan-tone-positive: var(--summary-pointer-positive);
+  --card-plan-tone-negative: var(--summary-pointer-negative);
+  --card-pointer-positive-strength: var(--summary-pointer-positive-strength);
+  --card-pointer-tone-strength: var(--summary-pointer-strength);
+  --card-pointer-width: var(--summary-pointer-width);
   min-height: calc(var(--space-10) * 4);
 }
 

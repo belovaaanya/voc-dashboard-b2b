@@ -695,6 +695,7 @@
   правилом подсчёта в две-три строки
 */
 .card--role {
+  --card-plan-tone-positive: var(--role-glow-positive);
   --card-plan-shape: var(--plan-glow-shape-bottom-start);
   --card-plan-rim-shape: var(--plan-glow-rim-shape-bottom-start);
   --role-avatar-size: calc(var(--space-10) + var(--space-8));
