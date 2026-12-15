@@ -122,6 +122,8 @@ function sliceCaption(dimension, name) {
 }
 
 const LAST_DAY_VOC = 'VOC за последний день серии.';
+/* У серии канала ниже плана в строке стоит худший день, а не последний */
+const LOWEST_DAY_VOC = 'Самый низкий дневной VOC серии.';
 
 /** Аномалия или серия словами (R-27, R-43, R-44); состав строки — `docs/blocks-insights.md`. */
 export function insightText(insight, { label, state }) {
@@ -163,7 +165,7 @@ export function insightText(insight, { label, state }) {
     comment: insight.comment ?? null,
     detail: [slice, ...notes].join(' · '),
     value,
-    ...((insight.from ?? insight.date) !== insight.date ? { valueTitle: LAST_DAY_VOC } : {}),
+    ...((insight.from ?? insight.date) !== insight.date ? { valueTitle: insight.rule === 'plan' ? LOWEST_DAY_VOC : LAST_DAY_VOC } : {}),
     delta,
     /* У события частотности тон строки — про упоминания, а не про VOC: дельта VOC без цвета, иначе строка спорит сама с собой */
     deltaTone: isVoc ? signTone(vocDelta) : 'neutral',
@@ -270,7 +272,7 @@ function releaseText(event) {
     ...(event.feature ? [event.feature] : []), ...(event.channel === null ? ['все каналы'] : [])];
   const value = event.value === null ? null : `VOC ${formatVoc(roundVoc(event.value))}`;
   const window = [...(event.releaseDate ? [`Сигнал — оценок нет через ${releaseLag()} после релиза или они пришли позже`] : []),
-    ...(event.ratings ? ['Оценки и VOC — с первого дня до конца периода'] : [])].join('. ') || null;
+    ...(event.ratings ? ['Оценки и VOC — за выбранный период'] : [])].join('. ') || null;
   const detail = parts.join(' · ');
   return { date, title, color, comment: null, detail, value, delta: null, deltaTone: 'neutral', window, sentence: `${date}. ${title}. ${parts.join(', ')}.${value ? ` ${value}.` : ''}` };
 }

@@ -192,6 +192,25 @@ test('встреча 15.12: подсказка строки не повторя�
   assert.equal(rowOf({ ...accident, ended_at: accident.started_at, duration_seconds: 0 }).title || null, null, 'точечная авария — без «0 с»');
 });
 
+test('встреча 15.12: длительность из ярлыка в подсказке не повторяется; подсказка VOC называет верный день', () => {
+  const { context } = setup();
+  const rowOf = (event) => eventRow(createBlock({ id: 'insights', title: 'Тест' }), context, { tone: 'neutral', ...event }, 0);
+  const sample = (kind) => EVENT_SAMPLES.find(([event]) => event.kind === kind)[0];
+  const valueHint = (event) => rowOf(event).querySelector('.insight-row__value').title || null;
+  for (const kind of ['data-loss', 'sustained-incident']) {
+    assert.doesNotMatch(rowOf(sample(kind)).title, /Продолжительность|\d\s(рабочих\s)?дн/, kind);
+    assert.match(rowOf(sample(kind)).attributes['aria-label'], /Продолжительность/, `${kind}: в имени для диктора осталась`);
+  }
+  const plan = sample('anomaly');
+  const drop = { ...plan, rule: undefined, dimension: 'trigger', key: 'A', windowValues: 10 };
+  assert.equal(valueHint(plan), 'Самый низкий дневной VOC серии.');
+  assert.equal(valueHint(drop), 'VOC за последний день серии.');
+  assert.equal(valueHint(sample('sustained-incident')), 'VOC за последний день серии.');
+  assert.equal(valueHint({ ...drop, from: drop.date, streak: 1 }), null, 'один день — он уже в строке');
+  assert.match(valueHint({ ...drop, value: null, dayVoc: null }), /нет оценок/);
+  assert.match(rowOf(sample('release')).title, /Оценки и VOC — за выбранный период$/);
+});
+
 test('J-20 old event records omit absent version, OS and product cleanly', () => {
   const text = eventText({ kind: 'rollout', date: '2026-05-08', users: 110, channel: 'АБМ' }, {});
   assert.match(text.detail, /110 пинов/);
