@@ -299,6 +299,8 @@ test('digest products SHOULD keep a small influence unless it rounds to zero; ne
   assert.deepEqual(products(rows(1)).antidrivers.map(({ key }) => key), ['Чат'], 'на плитке роли такое влияние — около нуля');
   const flat = products([...productRatings(100, 4, 'Платежи'), ...productRatings(100, 4, 'Выписка')]);
   assert.deepEqual([flat.drivers, flat.antidrivers], [[], []]);
+  const tiny = products([...productRatings(4000, 5, 'Платежи'), ...productRatings(3999, 5, 'Чат'), ...productRatings(1, 4, 'Чат')]);
+  assert.deepEqual([tiny.drivers, tiny.antidrivers], [[], []], 'ненулевое влияние, которое округляется до 0,000');
   const unmapped = { operations: { НИБ: { 'т-Платежи': { product: 'Платежи' }, 'т-Чат': { product: 'Без сопоставления' } } } };
   const mixed = [...productRatings(60, 5, 'Платежи'), ...productRatings(60, 1, 'Чат')];
   assert.deepEqual([products(mixed, unmapped).antidrivers, roleMonth(mixed, unmapped).antidrivers], [[], []]);
