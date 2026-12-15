@@ -6,7 +6,7 @@ import { createSelector } from '../site/js/state/selection.js';
 import { DIMENSIONS } from '../site/js/core/dimensions.js';
 installFakeDocument();
 const { createBlock } = await import('../site/js/shell/block.js');
-const { renderInsights, eventText } = await import('../site/js/blocks/insights.js');
+const { KINDS, eventRow, renderInsights, eventText } = await import('../site/js/blocks/insights.js');
 const { noAnomaliesText, noDayEventsText } = await import('../site/js/blocks/insights.js');
 const { hasEvaluatedSlice } = await import('../site/js/core/calendar-analysis.js');
 
@@ -92,7 +92,7 @@ test('J-50 a chosen kind without events in the selected days explains itself and
   assert.ok(kinds().includes('Авария'));
 });
 
-test('ПД-252/253 авария: тип первой строкой, затем дни и время, поля своими строками; описание раскрывает стрелка', () => {
+test('ПД-252 авария: поля своими строками; описание раскрывает стрелка', () => {
   const observers = [];
   globalThis.ResizeObserver = class { constructor(callback) { observers.push(callback); } observe() {} disconnect() {} };
   try {
@@ -102,9 +102,6 @@ test('ПД-252/253 авария: тип первой строкой, затем 
     choose('Авария');
     const accident = () => block.element.querySelector('.insight-event');
     const row = accident().querySelector('.insight-row');
-    assert.equal(row.querySelector('.insight-row__headline .insight-row__date'), null, 'в первой строке — только тип');
-    assert.equal(readableText(row.querySelector('.insight-row__headline')), 'Авария');
-    assert.equal(readableText(row.querySelector('.insight-row__day')), '07.05', 'дата без года');
     assert.deepEqual(row.querySelectorAll('.insight-row__field').map(readableText), ['Затронуто: 12\u00a0% пользователей', `Канал: ${context.state.channel}`, 'Продукт: Платежи']);
     assert.doesNotMatch(readableText(row), /·|Канал аварии/, 'поля без интерпункта');
     const note = row.querySelector('.insight-row__note');
@@ -134,10 +131,84 @@ test('ПД-252/253 авария: тип первой строкой, затем 
 test('ПД-253 время аварии: в пределах дня — одна дата, через полночь — интервал дней; старая запись — только дата', async () => {
   const { accidentWhen } = await import('../site/js/blocks/insights.js');
   const accident = (started_at, ended_at) => ({ from: started_at.slice(0, 10), to: ended_at.slice(0, 10), date: ended_at.slice(0, 10), started_at, ended_at });
-  assert.deepEqual(accidentWhen(accident('2026-05-07T09:05:30', '2026-05-07T09:37:00')), { day: '07.05', time: '(09:05–09:37)' }, 'без «с… по…», секунды — в подсказке');
-  assert.deepEqual(accidentWhen(accident('2026-05-07T22:10:00', '2026-05-08T01:30:00')), { day: '07.05–08.05', time: '(22:10–01:30)' });
-  assert.deepEqual(accidentWhen({ date: '2026-05-07', from: '2026-05-07', to: '2026-05-07' }), { day: '07.05', time: null });
-  assert.deepEqual(accidentWhen(accident('2025-12-31T23:10:00', '2026-01-01T00:40:00'), true), { day: '31.12.25–01.01.26', time: '(23:10–00:40)' }, 'период через границу года — с годом');
+  assert.deepEqual(accidentWhen(accident('2026-05-07T09:05:30', '2026-05-07T09:37:00')), { day: '07.05.26', time: '(09:05–09:37)' }, 'без «с… по…», секунды — в подсказке');
+  assert.deepEqual(accidentWhen(accident('2026-05-07T22:10:00', '2026-05-08T01:30:00')), { day: '07.05–08.05.26', time: '(22:10–01:30)' });
+  assert.deepEqual(accidentWhen({ date: '2026-05-07', from: '2026-05-07', to: '2026-05-07' }), { day: '07.05.26', time: null });
+  assert.deepEqual(accidentWhen(accident('2025-12-31T23:10:00', '2026-01-01T00:40:00')), { day: '31.12.25–01.01.26', time: '(23:10–00:40)' }, 'период через границу года — с годом');
+});
+
+/* По событию каждого типа: вид, дата первой строкой, ярлык второй */
+const PLAN = { min: 4.7, max: 4.9 };
+const EVENT_SAMPLES = [
+  [{ kind: 'anomaly', calendar: true, metric: 'voc', dimension: 'channel', key: 'АБМ', rule: 'plan', planStatus: 'below', streak: 12, from: '2026-05-01', date: '2026-05-18', value: 4.2, delta: -0.5, ratings: 120, plan: PLAN }, '01.05–18.05.26', 'Снижение VOC ниже плана · 12 дн'],
+  [{ kind: 'data-loss', dimension: 'trigger', key: 'A', streak: 3, from: '2026-05-04', date: '2026-05-06', before: 30, after: 3 }, '04.05–06.05.26', 'Провал оценок 3 дн'],
+  [{ kind: 'sustained-incident', key: 'A', streak: 4, from: '2026-05-04', date: '2026-05-07', ratings: 10, value: 4, plan: PLAN }, '04.05–07.05.26', 'Инцидент 4 дн'],
+  [{ kind: 'long-decline', dimension: 'trigger', key: 'A', weeks: 26, from: '2025-11-10', date: '2026-05-07', firedAt: '2026-05-07', startVoc: 4.8, value: 4.5, delta: -0.3, ratings: 900 }, '10.11.25–07.05.26', 'Затяжное снижение 26 нед'],
+  [{ kind: 'new-slice', dimension: 'trigger', key: 'A', date: '2026-05-06', ratings: 40, dayRatings: 6, value: 4.5 }, '06.05.26', 'Новый срез'],
+  [{ kind: 'incident', id: 'a', channel: 'АБМ', from: '2026-05-07', to: '2026-05-07', date: '2026-05-07', started_at: '2026-05-07T09:05:00', ended_at: '2026-05-07T09:37:00', duration_seconds: 1920, effect: 0.3, description: 'Сбой' }, '07.05.26 (09:05–09:37)', 'Авария 32 мин'],
+  [{ kind: 'release', key: 'iOS 15.1.1', status: 'late', lag: 5, date: '2026-05-03', releaseDate: '2026-05-03', firstDate: '2026-05-08', ratings: 12, value: 4.6, channel: 'АБМ' }, '03.05.26', 'Релиз: оценки через 5 дн'],
+  [{ kind: 'rollout', date: '2026-05-08', channel: 'АБМ', users: 40, feature: 'Новый экран' }, '08.05.26', 'Раскатка АБМ'],
+];
+const plainText = (node) => readableText(node).replace(/\s+/g, ' ').trim();
+
+test('встреча 15.12: у событий всех типов первая строка — дата, вторая — ярлык, дальше детали', () => {
+  const { context } = setup();
+  const types = new Set(KINDS.map(({ value }) => value));
+  assert.deepEqual(new Set(EVENT_SAMPLES.map(([{ kind }]) => kind)), types, 'образец есть у каждого типа');
+  for (const [event, date, label] of EVENT_SAMPLES) {
+    const built = eventRow(createBlock({ id: 'insights', title: 'Тест' }), context, { tone: 'neutral', ...event }, 0);
+    const row = built.querySelector('.insight-row') ?? built;
+    const lines = row.children;
+    assert.match(lines[0].attributes.class, /insight-row__marker/, event.kind);
+    assert.deepEqual([...lines[1].children].map(plainText), [date, label], event.kind);
+    assert.match(lines[2].attributes.class, /insight-row__detail/, event.kind);
+    assert.ok(!plainText(lines[2]).includes(date) && !plainText(lines[2]).includes(label), `${event.kind}: детали не повторяют дату и ярлык`);
+  }
+});
+
+test('встреча 15.12: подсказка строки не повторяет видимый текст, без новой информации её нет; имя для диктора — полное', () => {
+  const { context } = setup();
+  const rowOf = (event) => {
+    const built = eventRow(createBlock({ id: 'insights', title: 'Тест' }), context, { tone: 'neutral', ...event }, 0);
+    return built.querySelector('.insight-row') ?? built;
+  };
+  for (const [event, date, label] of EVENT_SAMPLES) {
+    const row = rowOf(event);
+    const hints = [row, ...row.querySelectorAll('span')].map((node) => node.title).filter(Boolean);
+    if (!['incident', 'rollout'].includes(event.kind)) assert.ok(hints.length, `positive control: ${event.kind} — подсказка с новой информацией осталась`);
+    const visible = plainText(row);
+    for (const hint of hints) {
+      assert.ok(![date, label].some((part) => hint.replace(/\s+/g, ' ').includes(part)), `${event.kind}: ${hint}`);
+      for (const sentence of hint.split('. ')) assert.ok(!visible.includes(sentence.replace(/\s+/g, ' ').replace(/\.$/, '')), `${event.kind}: ${sentence}`);
+    }
+    assert.match(row.attributes['aria-label'].replace(/\s+/g, ' '), new RegExp(`^${date.replace(/[.()]/g, '\\$&')}\\. ${label}\\. `), event.kind);
+  }
+  const accident = EVENT_SAMPLES.find(([{ kind }]) => kind === 'incident')[0];
+  const rollout = EVENT_SAMPLES.find(([{ kind }]) => kind === 'rollout')[0];
+  for (const event of [accident, rollout]) assert.ok(!rowOf(event).title, `${event.kind}: всё видно в строке`);
+  assert.equal(rowOf({ ...accident, started_at: '2026-05-07T09:05:30', duration_seconds: 1890 }).title.replace(/\s+/g, ' '),
+    'Точное время: 07.05.26 09:05:30 – 07.05.26 09:37. Длительность: 31 мин 30 с', 'секунд в строке нет');
+  assert.equal(rowOf({ ...accident, effect: 0 }).title, 'В источнике доля шагом 10 %');
+  assert.equal(rowOf({ ...accident, ended_at: accident.started_at, duration_seconds: 0 }).title || null, null, 'точечная авария — без «0 с»');
+});
+
+test('встреча 15.12: длительность из ярлыка в подсказке не повторяется; подсказка VOC называет верный день', () => {
+  const { context } = setup();
+  const rowOf = (event) => eventRow(createBlock({ id: 'insights', title: 'Тест' }), context, { tone: 'neutral', ...event }, 0);
+  const sample = (kind) => EVENT_SAMPLES.find(([event]) => event.kind === kind)[0];
+  const valueHint = (event) => rowOf(event).querySelector('.insight-row__value').title || null;
+  for (const kind of ['data-loss', 'sustained-incident']) {
+    assert.doesNotMatch(rowOf(sample(kind)).title, /Продолжительность|\d\s(рабочих\s)?дн/, kind);
+    assert.match(rowOf(sample(kind)).attributes['aria-label'], /Продолжительность/, `${kind}: в имени для диктора осталась`);
+  }
+  const plan = sample('anomaly');
+  const drop = { ...plan, rule: undefined, dimension: 'trigger', key: 'A', windowValues: 10 };
+  assert.equal(valueHint(plan), 'Самый низкий дневной VOC серии.');
+  assert.equal(valueHint(drop), 'VOC за последний день серии.');
+  assert.equal(valueHint(sample('sustained-incident')), 'VOC за последний день серии.');
+  assert.equal(valueHint({ ...drop, from: drop.date, streak: 1 }), null, 'один день — он уже в строке');
+  assert.match(valueHint({ ...drop, value: null, dayVoc: null }), /нет оценок/);
+  assert.match(rowOf(sample('release')).title, /Оценки и VOC — за выбранный период$/);
 });
 
 test('J-20 old event records omit absent version, OS and product cleanly', () => {
