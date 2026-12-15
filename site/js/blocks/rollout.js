@@ -37,7 +37,7 @@ const CUTS = [{ value: 'products', label: 'Продукты' }, { value: 'trigge
   { value: 'categories', label: 'Категории негатива' }];
 /* Версии — только в канале с версиями приложения (АБМ), как разрез «Версии» ключевых срезов */
 const VERSIONS_CUT = { value: 'versions', label: 'Версии' };
-/* Платформа версий: по умолчанию обе одним списком, как на страницах ролей; выбор живёт, пока открыта страница */
+/* Платформа версий: по умолчанию обе одним списком, как на страницах ролей; уход с разреза «Версии» сбрасывает выбор */
 const OS_BOTH = 'both';
 const OS_OPTIONS = [{ value: OS_BOTH, label: 'Обе', title: 'Версии Android и iOS одним списком' }, { value: OS_ANDROID, label: 'Android' }, { value: OS_IOS, label: 'iOS' }];
 let selectedOs = OS_BOTH;
@@ -451,7 +451,7 @@ const CUT_VIEWS = {
   triggers: { ...vocView('trigger', 'Триггер'), note: 'VOC каждого триггера в двух группах, под числом — оценки.' },
   problems: complaintsView(compareProblems, 'problem', 'Проблема', 'Доля жалоб на проблему от всех оценок группы, под числом — жалобы.'),
   categories: complaintsView(compareCategories, 'category', 'Категория негатива', 'Доля жалоб с категорией негатива от всех оценок группы, под числом — жалобы.'),
-  versions: { ...vocView('app_version', 'Версия'), note: 'VOC каждой версии приложения в двух группах, под числом — оценки.', named: true },
+  versions: { ...vocView('app_version', 'Версия'), rows: (split, reference, os) => compareVersions(split, os), note: 'VOC каждой версии приложения в двух группах, под числом — оценки.', named: true },
 };
 const COLOUR_NOTE = 'Цветом и словами — разница, которая вряд ли случайна.';
 
@@ -517,14 +517,20 @@ export function renderRolloutCuts(block, context) {
   block.element.hidden = !split?.inside.rows.length;
   if (block.element.hidden) return;
   const cuts = offersVersions(context.rows, context.state.channel) ? [...CUTS, VERSIONS_CUT] : CUTS;
-  if (!cuts.some(({ value }) => value === selectedCut)) selectedCut = CUTS[0].value;
+  if (!cuts.some(({ value }) => value === selectedCut)) {
+    selectedCut = CUTS[0].value;
+    shownRows = PAGE_ROWS;
+  }
   const view = CUT_VIEWS[selectedCut];
   const redraw = () => renderRolloutCuts(block, context);
   /* Платформы — из обеих групп: фильтр ОС в шапке сужает выбор, а при одной платформе выбирать нечего */
   const platforms = selectedCut === VERSIONS_CUT.value ? versionOsChoices([...split.inside.rows, ...split.outside.rows]) : [];
-  if (!platforms.includes(selectedOs)) selectedOs = OS_BOTH;
+  if (selectedOs !== OS_BOTH && !platforms.includes(selectedOs)) {
+    selectedOs = OS_BOTH;
+    shownRows = PAGE_ROWS;
+  }
   const osTabs = platforms.length > 1 ? segmented({
-    label: 'Платформа версий',
+    label: 'ОС версий',
     options: OS_OPTIONS.filter(({ value }) => value === OS_BOTH || platforms.includes(value)),
     selected: selectedOs,
     onSelect: (value) => {
@@ -543,10 +549,9 @@ export function renderRolloutCuts(block, context) {
       redraw();
     },
   }), osTabs].filter(Boolean) });
-  const os = selectedOs === OS_BOTH ? null : selectedOs;
-  const rows = selectedCut === VERSIONS_CUT.value
-    ? cutRows(split, `${selectedCut} ${selectedOs}`, () => compareVersions(split, os))
-    : cutRows(split, selectedCut, () => view.rows(split, context.reference));
+  /* Одна ОС в срезе (фильтр шапки) — её версии без метки платформы, как в ключевых срезах, какой бы выбор ни стоял */
+  const os = platforms.length === 1 ? platforms[0] : selectedOs === OS_BOTH ? null : selectedOs;
+  const rows = cutRows(split, `${selectedCut} ${os}`, () => view.rows(split, context.reference, os));
   const page = (count) => {
     shownRows = count;
     redraw();

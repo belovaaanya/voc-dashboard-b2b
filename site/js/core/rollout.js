@@ -254,12 +254,12 @@ export function compareVoc(split, reference, key) {
 
 /**
  * VOC по версиям приложения. `os` — одна платформа, строка — номер версии; `null` — обе, строка — «iOS 12.3»:
- * номера iOS и Android независимы. Оценки без версии или не с iOS / Android не сравниваются.
+ * номера iOS и Android независимы. Оценки без номера — строкой «Без версии», как в ключевых срезах; не с iOS / Android — не сравниваются.
  */
 export function compareVersions(split, os = null) {
   return compareVocBy(split, (row) => {
     const code = versionOs(row);
-    if (!code || (os && code !== os) || typeof row.app_version !== 'string' || !row.app_version.trim()) return [];
+    if (!code || (os && code !== os)) return [];
     return [os ? versionKey(row.app_version) : versionRowKey(row)];
   });
 }
