@@ -37,9 +37,9 @@ test('J-22 zero-length and sub-minute accidents are not lost; old single dates r
 
 test('J-22 accident text shows source wall clock, full duration and an explicit foreign channel', () => {
   const text = eventText(events([accident()])[0], { state: { channel: 'АБМ' } });
-  /* ПД-253: дни без года, время из книги в скобках; полночь конца — конец 03.05, как у `days` */
-  assert.equal(text.date, '01.05–03.05 (23:30–00:00)');
-  assert.match(text.window, /01\.05\.26 23:30 – 04\.05\.26 00:00/, 'точное время с годом — в подсказке');
+  /* Время из книги в скобках; полночь конца — конец 03.05, как у `days` */
+  assert.equal(text.date, '01.05–03.05.26 (23:30–00:00)');
+  assert.match(text.window, /01\.05\.26 23:30 – 04\.05\.26 00:00/, 'полночь следующего дня в строке не видна — она в подсказке');
   assert.equal(text.title, 'Авария 2 д');
   assert.match(text.window, /Длительность: 2 д 30 мин/);
   assert.match(text.detail, /Канал: Другой канал \(другой канал\)/);

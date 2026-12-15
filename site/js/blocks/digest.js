@@ -592,7 +592,7 @@ function factorRow(factor, tone, role, context) {
   const influence = formatImpact(roundImpact(factor.influence));
   item.append(element('span', 'role-card__factor-name', bindShortWords(name)), element('span', `role-card__factor-value role-card__factor-value--${tone}`, influence));
   hoverTooltip(item, [name, `Влияние на VOC роли ${influence}`, `VOC продукта ${vocText(factor.voc)}, ${formatRatings(factor.mentions)}`,
-    `Без него VOC роли ${vocText(factor.vocWithout)} вместо ${vocText(role.voc)}`]);
+    `Без него VOC роли ${vocText(factor.vocWithout)} вместо ${vocText(role.voc)}`], { follow: true });
   return item;
 }
 

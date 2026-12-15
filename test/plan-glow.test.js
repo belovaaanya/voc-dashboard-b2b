@@ -80,10 +80,11 @@ test('J-89 свечение угла у кольца: тон кольца, по�
   assert.match(section, /\[data-plan-glow='in'\][^{]*::after\s*\{\s*content:\s*none/, 'в плане — без рамки тона');
   assert.match(section, /\[data-plan-glow='below-strong'\][^{]*\{\s*--plan-tone:\s*var\(--color-negative\)/, 'ниже плана — красный');
   assert.match(tokens, /--plan-glow-shape:[^;]*at 100% 0;/, 'источник — правый верхний угол, где кольцо');
-  assert.match(tokens, /--plan-glow-shape-bottom-start:[^;]*at 0 100%;/, 'плитка роли — нижний левый угол, у крупного VOC');
   assert.match(tokens, /--plan-glow-rim-shape-bottom-start:[^;]*at 0 100%;/);
   const digest = readFileSync(new URL('../site/css/blocks/digest.css', import.meta.url), 'utf8');
-  assert.match(digest, /\.card--role \{[^}]*--card-plan-shape:\s*var\(--plan-glow-shape-bottom-start\)/, 'плитка роли задаёт свой угол');
+  assert.match(digest, /\.card--role \{[^}]*--card-plan-shape:[^;]*at var\(--pointer-lean-at\);/, 'плитка роли задаёт свой угол');
+  const corner = readFileSync(new URL('../site/css/components/pointer-glow.css', import.meta.url), 'utf8');
+  assert.match(corner, /--pointer-lean-at: var\(--pointer-lean-x, 0px\) calc\(100% \+ var\(--pointer-lean-y, 0px\)\);/, 'плитка роли — нижний левый угол, у крупного VOC');
   assert.match(section, /z-index:\s*-1/, 'свечение под содержимым');
   assert.doesNotMatch(section, /^\s*(background|box-shadow|border-color):[^;]*var\(--card-/m, 'фон и рамку карточки держат наведение и выбор');
   const rule = (selector) => section.match(new RegExp(`(?<!,)\\n${selector.replace(/[.[\]():]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';

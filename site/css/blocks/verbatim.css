@@ -70,7 +70,6 @@
   динамика с точными значениями, справа — цитаты в две колонки; на узком блоке всё одной колонкой
 */
 .problem-spotlight {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: var(--space-8);
@@ -180,30 +179,10 @@
   min-height: calc(var(--space-10) * 5);
 }
 
-/* «Открыть таблицу отзывов» — в правом верхнем углу карточки; верхний правый отзыв и название в колонке не заходят под кнопку */
-.problem-spotlight > [data-action="reviews-expand"] {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
-}
-
-.problem-spotlight__list > .verbatim-feed__item:nth-child(2),
-.problem-spotlight--side .problem-spotlight__title {
-  padding-inline-end: calc(var(--control-height) + var(--space-3));
-}
-
 @container verbatim-problems (max-width: 960px) {
   .problem-spotlight {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
-  }
-
-  .problem-spotlight__list > .verbatim-feed__item:nth-child(2) {
-    padding-inline-end: 0;
-  }
-
-  .problem-spotlight__summary .problem-spotlight__title {
-    padding-inline-end: calc(var(--control-height) + var(--space-3));
   }
 
   .problem-spotlight .problem-spotlight__list {
@@ -270,23 +249,12 @@
   flex: none;
 }
 
-/* Таблица отзывов проблемы во весь экран: название слева, поиск и кнопки справа */
+/* Вид «Отзывы»: строка поиска — на том же месте, что у сводки, под ней таблица */
 .problem-reviews {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: var(--space-5);
-}
-
-.problem-reviews__head {
-  display: flex;
-  align-items: center;
   gap: var(--space-3);
-}
-
-.problem-reviews__head > .problem-spotlight__title {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 /* Цитаты под графиком — между сводкой и цитатами линия, как между отзывами ленты; полоса прокрутки — справа с зазором */
@@ -936,7 +904,7 @@
   letter-spacing: var(--tracking-caption);
 }
 
-/* J-136: поиск, разрез, числа, шаг и кнопка ленты — одной строкой над таблицей; кнопка ленты — справа */
+/* Поиск, разрез, динамика и шаг — одной строкой под заголовком; в виде «Отзывы» — поиск и подсказка, где фильтры */
 .problem-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -945,9 +913,32 @@
 }
 
 .problem-toolbar .problem-search {
-  /* J-195: поиск не растягивается на свободное место — по размеру соседних контролов */
-  flex: 0 1 calc(var(--problem-search-width) * 0.75);
-  min-width: calc(var(--problem-search-width) / 2);
+  /* J-195: поиск — по размеру соседних контролов; на узком окне уступает место, чтобы строка не переносилась */
+  flex: 1 1 calc(var(--problem-search-width) / 2);
+  max-width: calc(var(--problem-search-width) * 0.75);
+}
+
+.problem-toolbar .verbatim-search__input {
+  text-overflow: ellipsis;
+}
+
+/* Нет кнопки «Скачать» (загрузка, пустой вид) — её место остаётся: переключатель вида не сдвигается */
+.problem-views:last-child {
+  margin-inline-end: calc(var(--control-height) + var(--space-3));
+}
+
+/* Длинное название проблемы — с многоточием, полное — в подсказке чипа */
+.problem-toolbar .focus-chip__value {
+  overflow: hidden;
+  max-width: var(--problem-search-width);
+  text-overflow: ellipsis;
+}
+
+.problem-toolbar__hint {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
 }
 
 /* J-130: поиск по проблематике — над таблицей топа, не шире колонки названия */
@@ -1275,9 +1266,9 @@
   letter-spacing: var(--tracking-caption);
 }
 
-.problem-tile__details {
+.problem-tile__details,
+.problem-spotlight__reviews {
   align-self: flex-start;
-  margin-block-start: auto;
   padding: 0;
   border: 0;
   background: none;
@@ -1288,7 +1279,12 @@
   text-decoration: underline;
 }
 
-.problem-tile__details:hover {
+.problem-tile__details {
+  margin-block-start: auto;
+}
+
+.problem-tile__details:hover,
+.problem-spotlight__reviews:hover {
   color: var(--color-text-strong);
 }
 

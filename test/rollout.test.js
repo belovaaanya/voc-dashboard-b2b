@@ -532,6 +532,53 @@ test('«Где разница»: рост доли жалоб — красный
   removeRollout(id);
 });
 
+test('«Динамика VOC»: подписи значений не ложатся на линии, точки, подпись раскатки и друг на друга', async () => {
+  const { drawCompare } = await import('../site/js/components/compare-lines.js');
+  const { chartDomain, curveSamples, plotPoints } = await import('../site/js/core/chart-geometry.js');
+  const { formatVoc } = await import('../site/js/core/format.js');
+  const draw = (count, voc, event = null) => {
+    const stage = document.createElement('div');
+    const points = Array.from({ length: count }, (_, index) => {
+      const [inside, outside] = voc(index);
+      const from = `2026-05-${String(index + 1).padStart(2, '0')}`;
+      return { from, to: from, inside: { voc: inside, count: 9 }, outside: { voc: outside, count: 9 }, delta: null };
+    });
+    drawCompare(stage, document.createElement('div'), { points, scale: 'day', coloured: null, event, names: { inside: 'А', outside: 'Б' }, label: 'VOC' }, { width: 900, height: 300 });
+    const labels = stage.querySelectorAll('.compare-lines__value').map((node) => ({ text: node.textContent, key: node.getAttribute('class').includes('inside') ? 'inside' : 'outside', box: node.getBBox() }));
+    return { stage, points, labels };
+  };
+  const hit = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const clean = ({ stage, points, labels }) => {
+    const frame = stage.querySelector('.compare-lines__event') ? [stage.querySelector('.compare-lines__event').parentElement.querySelectorAll('.chart-axis-label')[0].getBBox()] : [];
+    const domain = chartDomain(points.map(({ inside }) => inside), points.map(({ outside }) => outside));
+    const plot = { width: 900 - 56, height: 300 - 48, ...domain };
+    const line = ['inside', 'outside'].flatMap((key) => curveSamples(plotPoints(points.map((point) => point[key]), plot), 2)).map((point) => ({ ...point, width: 0, height: 0 }));
+    for (const [at, { text, box }] of labels.entries()) {
+      for (const other of [...line, ...frame, ...labels.slice(at + 1).map((label) => label.box)]) assert.ok(!hit(box, other), `${text}: ${JSON.stringify([box, other])}`);
+    }
+  };
+
+  const weeks = draw(5, (index) => [4.72 + index / 20, 4.67 + index / 20]);
+  clean(weeks);
+  assert.equal(weeks.labels.length, 10, 'мало точек — подписаны все');
+
+  const days = draw(31, (index) => [index < 9 ? null : 4.8 + Math.sin(index) / 8, 4.8 + Math.cos(index * 1.3) / 10], { at: 8.5, text: 'Раскатка 10.05.26' });
+  clean(days);
+  assert.ok(days.labels.length >= 5 && days.labels.length <= 8, `много точек — только важные: ${days.labels.length}`);
+  const own = days.points.map(({ inside }) => inside.voc).filter((voc) => voc !== null);
+  const shown = days.labels.filter(({ key }) => key === 'inside').map(({ text }) => text);
+  assert.ok(shown.includes(formatVoc(Math.max(...own))) && shown.includes(formatVoc(Math.min(...own))), `минимум и максимум раскатки: ${shown}`);
+
+  const under = draw(8, (index) => [index === 1 ? 4.98 : 4.9, 4.8], { at: 0.5, text: 'Раскатка 01.05.26' });
+  clean(under);
+  assert.ok(under.labels.some(({ text }) => text === formatVoc(4.98)), 'пик под подписью раскатки подписан рядом с ней');
+
+  const same = draw(4, () => [4.8, 4.8]);
+  clean(same);
+  assert.ok(same.labels.some(({ key }) => key === 'inside') && same.labels.some(({ key }) => key === 'outside'), 'совпавшие линии: одна подпись сверху, другая снизу');
+  assert.equal(weeks.stage.querySelector('.compare-lines__value').parentElement.getAttribute('aria-hidden'), 'true', 'значения уже есть в имени шага');
+});
+
 test('график: перерисовка по размеру прячет подсказку и возвращает фокус на тот же шаг', async () => {
   const { drawCompare } = await import('../site/js/components/compare-lines.js');
   const stage = document.createElement('div');

@@ -181,6 +181,15 @@ export function labelOrder(values) {
     .sort((left, right) => ranks[right].level - ranks[left].level || ranks[right].prominence - ranks[left].prominence || left - right);
 }
 
+/** Точки, которым нужна подпись значения: ряд не длиннее `all` шагов, с пропусками, — каждая, длиннее — минимум, максимум и крайние; важные — первыми. */
+export function keyPoints(values, all) {
+  const order = labelOrder(values);
+  if (values.length <= all || !order.length) return order;
+  const finite = order.map((index) => values[index]);
+  const at = (value) => order.find((index) => values[index] === value);
+  return [...new Set([at(Math.min(...finite)), at(Math.max(...finite)), Math.min(...order), Math.max(...order)])];
+}
+
 /** Столбец наведения каждой точки: до середины шага к соседям, крайние — до края области построения. */
 export function hitColumns(points, width) {
   return points.map(({ x }, index) => ({

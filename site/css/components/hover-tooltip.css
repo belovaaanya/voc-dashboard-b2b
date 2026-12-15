@@ -29,6 +29,11 @@
   gap: var(--space-1);
 }
 
+/* Идёт за курсором: на пути к следующей строке мышь не перехватывает */
+.summary-tooltip--follow {
+  pointer-events: none;
+}
+
 .summary-tooltip__title {
   color: var(--color-text-strong);
   font: var(--type-caption-strong);

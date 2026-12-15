@@ -699,7 +699,10 @@
 */
 .card--role {
   --card-plan-tone-positive: var(--role-glow-positive);
-  --card-plan-shape: var(--plan-glow-shape-bottom-start);
+  /* Зона пятна — левая колонка до разделителя: на линию и продукты месяца угол не заходит. Ширина — в px: `min()` с процентами в радиусе градиента Chrome не разбирает */
+  --pointer-lean-zone: calc(var(--card-padding) + var(--space-10) * 6 + var(--space-8) / 2);
+  --pointer-lean-reach: var(--space-8);
+  --card-plan-shape: ellipse min(var(--role-glow-width), var(--pointer-lean-width)) var(--role-glow-height) at var(--pointer-lean-at);
   --card-plan-rim-shape: var(--plan-glow-rim-shape-bottom-start);
   --role-avatar-size: calc(var(--space-10) + var(--space-8));
 }
@@ -940,6 +943,8 @@
   .card--role:not([hidden]) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
+    --pointer-lean-reach: 0px;
+    --pointer-lean-zone: calc(var(--space-10) * 4);
   }
 
   .role-card__lead,

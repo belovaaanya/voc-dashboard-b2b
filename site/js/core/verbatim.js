@@ -600,7 +600,7 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
   const markup = cut === 'domainProblem' && (hasProblemIds(current) || hasProblemIds(previous)) ? problemNames([...current, ...previous]) : null;
   const names = markup?.names;
   const valuesOf = shownCutValues(cut, reference, markup);
-  if (!current.length) return [];
+  if (!current.length) return Object.defineProperty([], 'withoutQuotes', { value: [] });
 
   const weekdays = weekdayCounts(current);
   const dates = dateCounts(current);
@@ -667,11 +667,13 @@ export function buildProblemCards(previous, current, period, verbatim, mode = 'f
       /* J-348: накал — доля накалённых жалоб среди размеченных комментариев проблемы */
       heat: heatOf(rows, fullGroups.get(key) ?? rows),
     };
-  }).filter(({ feed }) => feed.length);
+  });
 
-  const top = cards.sort(cardOrder(mode)).slice(0, limit);
+  const top = cards.filter(({ feed }) => feed.length).sort(cardOrder(mode)).slice(0, limit);
   /* J-129: база доли негатива — для групп и покрытия в блоке; неперечислимым полем массива: список карточек остаётся списком */
   Object.defineProperty(top, 'negative', { value: { base, buckets: bucketBases } });
+  /* Значения без цитат строкой не показываются, но их отзывы (одна экспертиза) видны в таблице отзывов группы */
+  Object.defineProperty(top, 'withoutQuotes', { value: cards.filter(({ feed }) => !feed.length) });
   return top;
 }
 

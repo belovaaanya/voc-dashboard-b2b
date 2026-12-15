@@ -171,7 +171,7 @@ test('R-49, J-139 название строки — значение разре�
   const block = createBlock({ id: 'test', title: 'Топ проблем' });
   renderVerbatimCards(block, contextFor());
   const groups = block.element.querySelectorAll('.segmented').map((group) => group.attributes['aria-label']);
-  assert.deepEqual(groups, ['Разрез топа проблем', 'Динамика топа проблем'], 'своего переключателя шага нет — шаг общий у группы аналитики');
+  assert.deepEqual(groups, ['Вид «Топ проблем»', 'Разрез топа проблем', 'Динамика топа проблем'], 'своего переключателя шага нет — шаг общий у группы аналитики');
   assert.ok(block.element.querySelector('.problem-toolbar').querySelector('.verbatim-search'), 'J-136: переключатели — в строке поиска');
   assert.equal(block.element.querySelector('.problem-groups'), null, 'J-139: списка групп слева нет');
   assert.deepEqual(names(block), ['Проблема 1', 'Проблема 2', 'Проблема 3']);
@@ -939,7 +939,7 @@ test('шаг таблицы — общий шаг группы аналитик�
   assert.match(part(undefined), /по неделям$/, 'вне группы — недели');
 });
 
-test('J-?: свой период и шаг «Топ проблем» — в шапке карточки, шаг только «Недели / Месяцы»', () => {
+test('свой период «Топ проблем» — в шапке карточки, шаг «Недели / Месяцы» — в одной строке с поиском и разрезом', () => {
   const block = createBlock({ id: 'verbatim-cards', title: 'Топ проблем' });
   const chosen = [];
   const texts = { items: Object.fromEntries(CURRENT.map((row) => [row.voc_ccode, { client_comment: 'Текст' }])) };
@@ -948,7 +948,11 @@ test('J-?: свой период и шаг «Топ проблем» — в ша
     periodControl: { manifestPeriod: { from: '2026-01-01', to: '2026-05-31' }, local: false, pill: true, onChange() {}, onReset: null } });
   const tools = block.element.querySelector('.card__tools');
   assert.ok(tools.querySelector('.card__period--pill'), 'выбор периода — пилюлей в шапке');
-  const tabs = tools.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Шаг «Топ проблем»');
+  const stepOf = (node) => node.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Шаг «Топ проблем»');
+  assert.equal(stepOf(tools), undefined, 'выше остальных фильтров шага нет');
+  const toolbar = block.element.querySelector('.problem-toolbar');
+  const tabs = stepOf(toolbar);
+  assert.equal(toolbar.lastElementChild, tabs, 'шаг — в строке поиска и разреза');
   assert.deepEqual([...tabs.children].map((tab) => tab.dataset.label), ['Недели', 'Месяцы']);
   [...tabs.children].find((tab) => tab.dataset.label === 'Недели').dispatch('click');
   assert.deepEqual(chosen, ['week'], 'выбор пишет шаг «Топ проблем»');

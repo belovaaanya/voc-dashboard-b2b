@@ -1,14 +1,14 @@
-import { element } from '../ui/dom.js';
 import { milliseconds } from '../ui/motion.js';
 
-const SPOT_HOST = 'pointer-glow-host';
 const LEAN_HOST = 'pointer-lean-host';
-const HOSTS = `.${SPOT_HOST}, .${LEAN_HOST}`;
+const CORNER = 'pointer-lean-host--corner';
 const MOUSE = '(hover: hover) and (pointer: fine)';
 const REDUCED = ['(prefers-reduced-motion: reduce)', '(prefers-reduced-transparency: reduce)'];
 const SETTLED = 0.5;
 const LONGEST_FRAME = 50;
 const HOME = { x: 0, y: 0 };
+/* Угол тянется к курсору на эту долю пути и дальше своего предела не уходит */
+const CORNER_PULL = 0.2;
 
 /** Шаг к цели за `elapsed` мс: доля пути не зависит от частоты кадров. */
 export function followStep(current, target, elapsed, follow) {
@@ -16,25 +16,21 @@ export function followStep(current, target, elapsed, follow) {
   return current + (target - current) * (1 - Math.exp(-elapsed / follow));
 }
 
-function layerOf(host) {
-  const own = [...host.children].find((child) => child.classList.contains('pointer-glow'));
-  if (own) return own;
-  const layer = element('span', 'pointer-glow');
-  layer.setAttribute('aria-hidden', 'true');
-  host.append(layer);
-  return layer;
+/** Сдвиг свечения нижнего левого угла к курсору: не дальше `reach` вправо и вверх и никогда за кромку карточки. */
+export function cornerLean(pointer, box, reach) {
+  const towards = (distance) => Math.min(Math.max(distance, 0) * CORNER_PULL, reach);
+  return { x: towards(pointer.x - box.left), y: -towards(box.top + box.height - pointer.y) };
 }
 
-/* Пятно — от левого верхнего угла карточки; купол — сдвиг от своего места у середины нижней кромки */
-function targetOf(motion, box) {
-  const { pointer } = motion;
-  if (motion.lean) return { x: pointer.x - box.left - box.width / 2, y: pointer.y - box.top - box.height };
-  return { x: pointer.x - box.left, y: pointer.y - box.top };
+/* Купол — сдвиг от своего места у середины нижней кромки */
+function targetOf({ pointer, reach }, box) {
+  if (reach !== null) return cornerLean(pointer, box, reach);
+  return { x: pointer.x - box.left - box.width / 2, y: pointer.y - box.top - box.height };
 }
 
 /**
- * Отклик карточки на курсор, один обработчик на страницу: на `.pointer-glow-host` за курсором идёт мягкое пятно
- * и гаснет на уходе; на `.pointer-lean-host` свечение самой карточки тянется к курсору и возвращается на место.
+ * Отклик карточки на курсор, один обработчик на страницу: свечение самой карточки `.pointer-lean-host` тянется к курсору
+ * и возвращается на место; с `--corner` — угол, в пределах `--pointer-lean-reach`.
  */
 export function pointerGlow(root = document, win = globalThis) {
   if (typeof win.matchMedia !== 'function') return;
@@ -43,22 +39,16 @@ export function pointerGlow(root = document, win = globalThis) {
   const still = () => reduced.some(({ matches }) => matches);
   const allowed = (event) => event.pointerType === 'mouse' && mouse.matches && !still();
 
-  const lastSpots = new WeakMap();
   const leaning = new Map();
   let active = null;
   let frame = 0;
 
-  const write = (motion, { x, y }) => {
-    const [target, name] = motion.lean ? [motion.host, 'lean'] : [motion.layer, 'glow'];
-    target.style.setProperty(`--pointer-${name}-x`, `${x}px`);
-    target.style.setProperty(`--pointer-${name}-y`, `${y}px`);
-  };
-
   const step = (motion, target, now, follow) => {
     const elapsed = Math.min(LONGEST_FRAME, now - (motion.drawnAt ?? now));
-    const from = motion.spot ?? target;
+    const from = motion.spot;
     motion.spot = { x: followStep(from.x, target.x, elapsed, follow), y: followStep(from.y, target.y, elapsed, follow) };
-    write(motion, motion.spot);
+    motion.host.style.setProperty('--pointer-lean-x', `${motion.spot.x}px`);
+    motion.host.style.setProperty('--pointer-lean-y', `${motion.spot.y}px`);
     const moving = motion.spot.x !== target.x || motion.spot.y !== target.y;
     motion.drawnAt = moving ? now : null;
     return moving;
@@ -67,10 +57,7 @@ export function pointerGlow(root = document, win = globalThis) {
   const draw = (now) => {
     frame = 0;
     let moving = false;
-    if (active) {
-      moving = step(active, targetOf(active, active.host.getBoundingClientRect()), now, active.follow);
-      if (!active.lean) active.layer.classList.add('pointer-glow--on');
-    }
+    if (active) moving = step(active, targetOf(active, active.host.getBoundingClientRect()), now, active.follow);
     for (const motion of leaning.values()) {
       if (motion === active) continue;
       if (step(motion, HOME, now, still() ? 0 : motion.back)) moving = true;
@@ -83,40 +70,26 @@ export function pointerGlow(root = document, win = globalThis) {
 
   const leave = () => {
     if (!active) return;
-    if (active.lean) {
-      active.drawnAt = null;
-      schedule();
-    } else {
-      win.cancelAnimationFrame(frame);
-      frame = 0;
-      lastSpots.set(active.layer, active.spot);
-      active.layer.classList.remove('pointer-glow--on');
-      if (leaning.size) schedule();
-    }
+    active.drawnAt = null;
     active = null;
+    schedule();
   };
 
   const enter = (host) => {
-    if (host.classList.contains(LEAN_HOST)) {
-      const style = win.getComputedStyle(host);
-      const motion = leaning.get(host) ?? { host, lean: true, spot: { ...HOME }, drawnAt: null };
-      Object.assign(motion, {
-        follow: milliseconds(style.getPropertyValue('--motion-follow')),
-        back: milliseconds(style.getPropertyValue('--motion-return')),
-        drawnAt: null,
-      });
-      leaning.set(host, motion);
-      return motion;
-    }
-    const layer = layerOf(host);
-    const style = win.getComputedStyle(layer);
-    /* Ещё не погасшее пятно догоняет курсор со своего места, а не перепрыгивает */
-    const spot = Number(style.opacity) > 0 ? lastSpots.get(layer) ?? null : null;
-    return { host, layer, spot, drawnAt: null, follow: milliseconds(style.getPropertyValue('--motion-follow')) };
+    const style = win.getComputedStyle(host);
+    const motion = leaning.get(host) ?? { host, spot: { ...HOME } };
+    Object.assign(motion, {
+      reach: host.classList.contains(CORNER) ? parseFloat(style.getPropertyValue('--pointer-lean-reach')) || 0 : null,
+      follow: milliseconds(style.getPropertyValue('--motion-follow')),
+      back: milliseconds(style.getPropertyValue('--motion-return')),
+      drawnAt: null,
+    });
+    leaning.set(host, motion);
+    return motion;
   };
 
   const track = (event) => {
-    const host = allowed(event) ? event.target.closest?.(HOSTS) : null;
+    const host = allowed(event) ? event.target.closest?.(`.${LEAN_HOST}`) : null;
     if (!host) {
       leave();
       return;
