@@ -135,7 +135,7 @@ test('LD-7 строка только в «Для аналитика»: тег с
   const [row] = render(true);
   const [event] = detect(rows);
   assert.equal(eventType(event).label, `Затяжное снижение ${event.weeks} нед`);
-  assert.match(readableText(row), /Канал\sцеликом.*был\s4,\d\d.*VOC\s4,\d\d/);
+  assert.match(readableText(row), /VOC\s4,\d\d.*Канал\sцеликом.*был\s4,\d\d/);
   assert.match(row.title, /за\s\d+\sнедел/);
   assert.equal(render(false).length, 0, 'на главной типа нет');
 });

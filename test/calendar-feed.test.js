@@ -151,7 +151,7 @@ const EVENT_SAMPLES = [
 ];
 const plainText = (node) => readableText(node).replace(/\s+/g, ' ').trim();
 
-test('встреча 15.12: у событий всех типов первая строка — дата, вторая — ярлык, дальше детали', () => {
+test('встреча 15.12: у событий всех типов первая строка — дата и справа VOC, вторая — ярлык, дальше детали', () => {
   const { context } = setup();
   const types = new Set(KINDS.map(({ value }) => value));
   assert.deepEqual(new Set(EVENT_SAMPLES.map(([{ kind }]) => kind)), types, 'образец есть у каждого типа');
@@ -160,7 +160,11 @@ test('встреча 15.12: у событий всех типов первая �
     const row = built.querySelector('.insight-row') ?? built;
     const lines = row.children;
     assert.match(lines[0].attributes.class, /insight-row__marker/, event.kind);
-    assert.deepEqual([...lines[1].children].map(plainText), [date, label], event.kind);
+    const [day, ...others] = lines[1].children;
+    const value = others.length > 1 ? others.shift() : null;
+    assert.deepEqual([day, ...others].map(plainText), [date, label], event.kind);
+    if (value) assert.match(value.attributes.class, /insight-row__value/, event.kind);
+    assert.equal(lines[2].querySelector('.insight-row__value'), null, `${event.kind}: в деталях VOC нет`);
     assert.match(lines[2].attributes.class, /insight-row__detail/, event.kind);
     assert.ok(!plainText(lines[2]).includes(date) && !plainText(lines[2]).includes(label), `${event.kind}: детали не повторяют дату и ярлык`);
   }

@@ -65,7 +65,7 @@ test('ревью 13.11: строка ленты — имя разреза отд
   assert.match(trigger.detail, /^Триггер: Экспорт выписки из раздела · 103 оценки$/, 'positive control: у других разрезов подпись остаётся');
 });
 
-test('ревью 13.11: в ленте у строки с VOC текст и VOC — две колонки, «· N оценок» — неразрывная часть', () => {
+test('в ленте VOC — в строке даты, «· N оценок» — неразрывная часть деталей', () => {
   const day = (appeal_date, count, mark) => Array.from({ length: count }, () => rating({ appeal_date, mark, operations: ['Экспорт выписки из раздела'] }));
   const source = [...['2026-04-27', '2026-04-28', '2026-04-29', '2026-04-30', '2026-05-01', '2026-05-04'].flatMap((date) => day(date, 41, 5)), ...day('2026-05-05', 20, 2)];
   const period = { from: '2026-05-01', to: '2026-05-05' };
@@ -75,8 +75,9 @@ test('ревью 13.11: в ленте у строки с VOC текст и VOC �
   renderInsights(block, { rows: source, state, period, reference: {}, select, slice: select().rows, label: (dimension, key) => key, minimumEventRatings: 0, setState() {} });
   const row = block.element.querySelectorAll('.insight-row').find((node) => node.querySelector('.insight-row__value'));
   assert.ok(row, 'есть строка снижения с VOC');
-  const detail = row.querySelector('.insight-row__detail');
-  assert.deepEqual([...detail.children].map((node) => node.attributes.class), ['insight-row__slice', 'insight-row__value']);
+  const classesOf = (selector) => [...row.querySelector(selector).children].map((node) => node.attributes.class);
+  assert.deepEqual(classesOf('.insight-row__headline'), ['insight-row__date', 'insight-row__value', 'insight-row__type']);
+  assert.deepEqual(classesOf('.insight-row__detail'), ['insight-row__slice']);
   const parts = row.querySelectorAll('.insight-row__part').map(readableText);
   assert.ok(parts.some((part) => /^· \d+\s(оценк|оценок)/.test(part)), parts.join(' / '));
 });
