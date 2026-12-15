@@ -109,6 +109,7 @@ class ImportTest(unittest.TestCase):
     def test_role_aliases(self):
         for raw, expected in [("БУХГАЛТЕР", "Бухгалтер"), ("ACCOUNTANT", "Бухгалтер"),
                               ("LPR", "ЛПР"), ("лпр", "ЛПР"), ("ALFA_BOSS", "Альфа-Босс"), ("ALFA_STANDARD", "Фин.эксперт"),
+                              ("ФИН.ЭКСПЕРТ", "Фин.эксперт"), ("Фин.эксперт", "Фин.эксперт"),
                               ("ENTREPRENEUR", "Предприниматель"), (None, None)]:
             with self.subTest(raw=raw):
                 values = list(VALUES)
