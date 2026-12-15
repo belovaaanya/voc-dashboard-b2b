@@ -207,7 +207,7 @@ export function titleTooltips(root = document) {
       hint = value;
       target.setAttribute('title', '');
       text.textContent = hintText(target, value);
-      describe(value);
+      if (!shownInFull(target, value)) describe(value);
     }
   }
   const open = (next, at) => {

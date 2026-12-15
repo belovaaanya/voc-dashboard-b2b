@@ -363,6 +363,19 @@ test('строки сравнения: цвет только у неслучай
   assert.equal(marksRows[0].inside.share, 80);
 });
 
+test('ось графика двух групп на «Месяцах»: буквами, год — только через границу года', async () => {
+  const { drawCompare } = await import('../site/js/components/compare-lines.js');
+  const axis = (...months) => {
+    const stage = document.createElement('div');
+    const points = months.map((month) => ({ from: `${month}-01`, to: `${month}-28`, inside: { voc: 4.5, count: 10 }, outside: { voc: 4.4, count: 20 }, delta: 0.1 }));
+    drawCompare(stage, document.createElement('div'), { points, scale: 'month', coloured: null, names: { inside: 'В раскатке', outside: 'Вне раскатки' }, label: 'VOC' }, { width: 600, height: 300 });
+    const texts = stage.querySelectorAll('[text-anchor]').map((node) => node.textContent);
+    return texts.filter((text) => /[а-я]{3}/.test(text));
+  };
+  assert.deepEqual(axis('2026-04', '2026-05'), ['апр', 'май']);
+  assert.deepEqual(axis('2025-12', '2026-01'), ['дек 25', 'янв 26']);
+});
+
 test('график двух групп: линии, просвет и подсказка шага; пустой шаг линию рвёт, а не роняет в ноль', async () => {
   const { drawCompare } = await import('../site/js/components/compare-lines.js');
   const stage = document.createElement('div');

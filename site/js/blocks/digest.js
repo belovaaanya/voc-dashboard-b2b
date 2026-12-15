@@ -789,7 +789,7 @@ export const digestRole = (index) => (block, context) => {
     roleMetaRow(role, data, hasPrevious));
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');
-  /* Подписи «По неделям · план» над линией нет: шаг и план — в шапке страницы, план ещё и в подсказке линии */
+  /* Подписи «По неделям · план» над линией нет: шаг и план — в шапке страницы */
   side.append(roleTrend(role, data), roleFactorsNode(role, context));
   content.append(lead, side);
   block.setContent(content);

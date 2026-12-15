@@ -286,8 +286,8 @@ export function reviewText(item, label, columns = COLUMNS) {
   return [item.comment ? quoted(item.comment) : null, context.join(' · '), expertise].filter(Boolean).join('\n');
 }
 
-/* Порог подсказки — в символах: в колонке 160 px при 12 px помещается ~18 знаков */
-const LONG_CELL = 16;
+/* Порог подсказки — в символах, по самой узкой колонке текста («Роль»); видимое целиком отсекает `overflowTitle` */
+const LONG_CELL = 12;
 
 /*
   Экспертиза — в одну строку (J-319), но текст — кнопка: клик раскрывает строку целиком, и все обрезанные ячейки
@@ -327,7 +327,7 @@ export function tableRow(item, label, columns = COLUMNS, { expanded = null } = {
     else if (column.key === 'expertise') cell.append(expertiseToggle(row, item, text, expanded));
     else cell.textContent = text;
     if (column.key === 'segment' && item.segment) withFullLabel(cell, label('segment', item.segment));
-    /* Ячейки в одну строку: длинное значение обрезается многоточием, полное — в подсказке; короткое — без подсказки */
+    /* Ячейки в одну строку: обрезанное многоточием значение — целиком в подсказке, видимое — без неё */
     else if (!tagged && text !== NONE && column.key !== 'comment' && text.length > LONG_CELL) overflowTitle(cell, text);
     if (column.key === 'comment' || column.key === 'expertise') {
       cell.className = `verbatim-table__text verbatim-table__text--${column.key}`;

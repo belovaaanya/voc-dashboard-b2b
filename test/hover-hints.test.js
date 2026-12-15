@@ -48,10 +48,12 @@ test('обрезанная подпись показывает полный те
 
   root.dispatch('pointerover', { target: cut.hint, pointerType: 'mouse', clientX: 40 });
   assert.equal(panel()?.textContent, FULL);
+  assert.equal(cut.hint.getAttribute('aria-description'), FULL, 'positive control');
 
   root.dispatch('pointerover', { target: whole.hint, pointerType: 'mouse', clientX: 40 });
   assert.equal(panel(), null);
   assert.equal(whole.hint.getAttribute('title'), '', 'пустой title гасит подсказку браузера');
+  assert.equal(whole.hint.hasAttribute('aria-description'), false, 'screen reader не слышит видимый текст второй раз');
   root.dispatch('pointerout', { target: whole.hint, relatedTarget: null });
   assert.equal(whole.hint.getAttribute('title'), FULL);
   root.remove();
