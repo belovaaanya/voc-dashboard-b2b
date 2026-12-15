@@ -70,11 +70,6 @@ const highlightOf = (context) => {
 /* ОС разреза «Версии»: по умолчанию обе платформы одним списком; выбор живёт, пока открыта страница */
 const VERSION_OS_BOTH = 'both';
 let selectedVersionOs = VERSION_OS_BOTH;
-/* Порядок строк главной — память страницы, как режим цвета; по умолчанию частотность (J-11) */
-const ORDER_FREQUENCY = 'frequency';
-const ORDER_DAMAGE = 'damage';
-const ORDER_OPTIONS = [{ value: ORDER_FREQUENCY, label: 'По частотности' }, { value: ORDER_DAMAGE, label: 'По урону' }];
-let selectedRowOrder = ORDER_FREQUENCY;
 const VERSION_OS_OPTIONS = [
   { value: VERSION_OS_BOTH, label: 'Обе' },
   { value: OS_ANDROID, label: 'Android' },
@@ -267,7 +262,7 @@ function pageFor(block, context, variant) {
   const filters = Object.entries(context.state.filters ?? {}).sort(([a], [b]) => a.localeCompare(b))
     .map(([key, values]) => [key, [...values].sort()]);
   const key = JSON.stringify([context.state.channel, context.period.from, context.period.to,
-    context.state.focus, selectedAntidriverDimension, filters, variant, selectedRowOrder]);
+    context.state.focus, selectedAntidriverDimension, filters, variant]);
   const previous = pagination.get(block);
   if (previous?.key === key && previous.rows === context.rows && previous.reference === context.reference) return previous;
   const page = { key, rows: context.rows, reference: context.reference, limit: PAGE_SIZE };
@@ -560,16 +555,7 @@ function heatmapToolbar(context, columnPlans, columns, rerender, cutTabs, lead, 
   }
   /* На главной режим один — «План»: переключатель цвета только в разделе «Для аналитика» */
   if (!context.analyst) {
-    const order = segmented({
-      label: 'Ключевые срезы: порядок строк',
-      options: ORDER_OPTIONS,
-      selected: selectedRowOrder,
-      onSelect: (value) => {
-        selectedRowOrder = value;
-        rerender();
-      },
-    });
-    toolbar.append(...[cutTabs, ...lead, order, legend].filter(Boolean));
+    toolbar.append(...[cutTabs, ...lead, legend].filter(Boolean));
     return toolbar;
   }
   /* J-193: режимы — не сортировка, а цвет карты; подпись «Цвет:» говорит это прямо, порядок строк — частотность (J-11) */
@@ -845,7 +831,7 @@ function paginatedView(context, part, page, rerender, cutTabs, lead = []) {
   const view = heatmapView(context, shown, rerender, cutTabs, lead);
   const footer = element('div', 'heatmap-pagination');
   const status = element('p', 'heatmap-pagination__status',
-    `${byDamage(context) ? 'По урону' : 'По частотности'} · Показано ${formatCount(shown.heatmap.rows.length)} из ${formatCount(part.total)}`);
+    `По частотности · Показано ${formatCount(shown.heatmap.rows.length)} из ${formatCount(part.total)}`);
   status.setAttribute('role', 'status');
   status.setAttribute('tabindex', '-1');
   footer.append(status);
@@ -882,13 +868,6 @@ function versionOsTabs(found, rerender) {
     },
   })];
 }
-
-/* Урон строки есть только на главной и не у `ДКО`: там же и порядок по нему */
-const byDamage = (context) => !context.analyst && !isCategoryCut() && selectedRowOrder === ORDER_DAMAGE;
-
-/* По числу на экране, строки без урона — последними. Сортировка устойчивая: при равном числе — порядок частотности */
-const shownDamage = (row) => roundImpact(row.period?.damage) ?? 1;
-const strongestDamageFirst = (rows) => [...rows].sort((left, right) => shownDamage(left) - shownDamage(right));
 
 const focusParameters = (context) => (context.state.focus ? [['Выбранная дата', formatDate(context.state.focus)]] : []);
 
@@ -984,7 +963,6 @@ export function renderAntidrivers(block, context) {
   const elementPart = () => (isVersion ? mergeVersionHeatmaps(shownOs.map(partOf)) : partOf(null));
   const { heatmap } = isCategoryCut() ? categoryPart() : elementPart();
   if (scale === 'quarter') withQuarterPlans(heatmap, context);
-  if (byDamage(context)) heatmap.rows = strongestDamageFirst(heatmap.rows);
   const part = { heatmap, scale, total: heatmap.rows.length, tagged: isVersion && shownOs.length > 1 };
   if (part.total === 0) {
     head();

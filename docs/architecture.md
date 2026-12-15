@@ -180,7 +180,6 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 | `blocks/antidrivers.js` | `selectedCategoryHighlight` | показатель разреза «ДКО»: частотность, доля или урон |
 | `blocks/antidrivers.js` | `selectedHeatmapHighlight` | режим подсветки heatmap: «План» или «Урон» |
 | `blocks/antidrivers.js` | `selectedVersionOs` | ОС разреза «Версии»: обе, Android или iOS |
-| `blocks/antidrivers.js` | `selectedRowOrder` | порядок строк главной: по частотности или по урону |
 | `blocks/antidrivers.js` | `titleWidth` | ширину колонки названий, которую потянул пользователь |
 | `blocks/digest.js` | `dkoMetric` | метрику антидрайверов ДКО: доля негатива или урон (`J-153`) |
 | `blocks/digest.js` | `roleScale` | шаг линии на плитках ролей: недели месяца или месяцы полугода |

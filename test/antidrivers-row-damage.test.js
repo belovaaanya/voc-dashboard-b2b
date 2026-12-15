@@ -140,58 +140,26 @@ test('click on the damage mark SHOULD stay with its hint and not reach the row b
   assert.equal(stopped, true);
 });
 
-const orderBy = (block, label) => [...block.element.querySelectorAll('.segmented')
-  .find((group) => group.getAttribute('aria-label') === 'Ключевые срезы: порядок строк').children]
-  .find((tab) => tab.dataset.label === label).dispatch('click');
 const rowKeys = (block) => block.element.querySelectorAll('.heatmap__row-pick').map((button) => button.dataset.pickKey);
 
-/* «Выписка» частая, но почти без урона; «Платёж» реже, зато теряет больше */
-const damageVsFrequency = () => [
-  on('2026-05-01', 1, ['Платёж']),
-  on('2026-05-01', 5, ['Выписка']),
-  on('2026-05-02', 5, ['Выписка']),
-  on('2026-05-02', 4, ['Выписка']),
-];
-
-test('order by damage SHOULD put the strongest damage first, and frequency SHOULD bring the default order back', () => {
-  const block = render(damageVsFrequency());
-  assert.deepEqual(rowKeys(block), ['Выписка', 'Платёж'], 'positive control: по частотности первой идёт частая строка');
-  orderBy(block, 'По урону');
-  assert.deepEqual(rowKeys(block), ['Платёж', 'Выписка']);
-  assert.match(block.element.querySelector('.heatmap-pagination__status').textContent, /^По урону · /);
-  orderBy(block, 'По частотности');
+test('порядок строк — по частотности, даже когда урон редкой строки сильнее', () => {
+  const block = render([on('2026-05-01', 1, ['Платёж']), on('2026-05-01', 5, ['Выписка']), on('2026-05-02', 5, ['Выписка']), on('2026-05-02', 4, ['Выписка'])]);
+  assert.equal(damageText(pick(block, 'Платёж')), '−1,000');
+  assert.equal(damageText(pick(block, 'Выписка')), '−0,250', 'positive control: у частой строки урон слабее');
   assert.deepEqual(rowKeys(block), ['Выписка', 'Платёж']);
   assert.match(block.element.querySelector('.heatmap-pagination__status').textContent, /^По частотности · /);
 });
 
-test('rows with the same shown damage SHOULD keep the frequency order', () => {
-  /* У обеих строк «−0,100», но в двоичной арифметике урон редкой чуть сильнее */
-  const rows = [on('2026-05-01', 5, ['Платёж']), on('2026-05-01', 5, ['Платёж']), on('2026-05-01', 4, ['Платёж']), on('2026-05-01', 4, ['Выписка']),
-    ...Array.from({ length: 6 }, () => on('2026-05-01', 5, ['Прочее']))];
-  const damages = damagesOf(rows);
-  assert.ok(damages.get('Выписка') < damages.get('Платёж'), 'positive control: неокруглённые числа различаются');
-  const block = render(rows);
-  orderBy(block, 'По урону');
-  assert.deepEqual(rowKeys(block), ['Платёж', 'Выписка', 'Прочее']);
+test('версии обеих ОС — одним списком по частотности', () => {
+  const block = render([version('ios', 5, '5.0'), version('ios', 5, '5.0'), version('android', 1, '7.0')], { cut: 'Версии' });
+  assert.deepEqual(rowKeys(block), ['iOS 5.0', 'Android 7.0']);
 });
 
-test('order by damage SHOULD rank versions of both OS by the shown number, with rows without damage last', () => {
-  /* У iOS 5.0 — весь разрыв своей ОС, но он мал; у каждой версии Android — половина большого разрыва */
-  const rows = [version('ios', 4, '5.0'), version('ios', 5, '5.1'), version('ios', 5, '5.1'), version('android', 1, '7.0'), version('android', 2, '7.1')];
-  const block = render(rows, { cut: 'Версии' });
-  orderBy(block, 'По урону');
-  const shown = (map) => map.element.querySelectorAll('.heatmap__row-pick').map((button) => [button.dataset.pickKey, damageText(button)]);
-  assert.deepEqual(shown(block), [['Android 7.0', '−2,000'], ['Android 7.1', '−1,500'], ['iOS 5.0', '−0,333'], ['iOS 5.1', '0,000']]);
-
-  const lossless = render([version('ios', 5, '5.0'), version('ios', 5, '5.0'), version('android', 1, '7.0'), version('android', 5, '7.1')], { cut: 'Версии' });
-  assert.deepEqual(rowKeys(lossless), ['Android 7.0', 'Android 7.1', 'iOS 5.0'], 'у iOS VOC 5 — урона нет, строка после нулевого урона, хотя она самая частая');
-  orderBy(lossless, 'По частотности');
-  assert.equal(rowKeys(lossless)[0], 'iOS 5.0', 'positive control: по частотности она первая');
-});
-
-test('row order control SHOULD live only where rows carry damage: not in the analyst section, not on ДКО', () => {
-  const control = (block) => block.element.querySelectorAll('.segmented').find((group) => group.getAttribute('aria-label') === 'Ключевые срезы: порядок строк');
-  assert.ok(control(render(period())), 'positive control: на главной переключатель есть');
-  assert.equal(control(render(period(), { analyst: true })), undefined);
-  assert.equal(control(render(period(), { cut: 'Категории негатива' })), undefined);
+test('J-553: переключателя порядка строк нет ни на одной странице', () => {
+  const labels = (block) => block.element.querySelectorAll('.segmented').map((group) => group.getAttribute('aria-label'));
+  for (const options of [{}, { cut: 'Версии' }, { cut: 'Категории негатива' }, { analyst: true }]) {
+    const found = labels(render([version('ios', 5, '5.0'), version('android', 1, '7.0')], options));
+    assert.ok(found.length, 'positive control: переключатели разреза на месте');
+    assert.ok(!found.some((label) => label.includes('порядок')), found.join(', '));
+  }
 });
