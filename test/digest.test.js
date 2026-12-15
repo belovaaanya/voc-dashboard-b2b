@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
+import { channelLabelSide, shareScale, trendLabelSides, labelledPoints, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
@@ -35,6 +35,28 @@ test('J-153 DKO groups SHOULD skip «Прочее» and keep the most frequent c
   assert.ok(category.damages.at(-1) < 0, 'урон — со знаком минус');
   assert.equal(digest.segments[0].weekly.length, 5, 'пять недель мая');
   assert.ok(digest.segments.every((segment) => !('noteSource' in segment)), 'J-180: вывод сегмента только по данным, архива формулировок нет');
+});
+
+test('DKO categories SHOULD match the DKO report: the same name in two groups stays apart, renamed login categories join', () => {
+  const dko = (date, mark, category, group) => fact(date, mark, { dko_category: category, category_group: group, has_feedback: true });
+  const rows = [
+    dko('2026-05-05', 1, 'Комиссии', 'Процессы'), dko('2026-05-05', 3, 'Комиссии', 'Продукты'), dko('2026-05-05', 1, 'Прочее', 'Продукты'),
+    dko('2026-04-05', 1, 'Проблемы со входом / регистрацией в АБМ', 'Сбои'), dko('2026-05-05', 2, 'Проблемы с входом / регистрацией', 'Сбои'),
+    dko('2026-05-05', 4, 'Вопросы по ФЛ', 'Вопросы по ФЛ'),
+  ];
+  const digest = buildDigest({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
+  const group = (name) => digest.groups.find((item) => item.name === name);
+  const names = (name) => group(name).categories.map((category) => category.name);
+  const close = (actual, expected, text) => assert.ok(Math.abs(actual - expected) < 1e-9, `${text}: ${actual}`);
+  /* Потери 4 + 2 + 4 + 3 + 1 = 14 на 5 оценок: 5 − VOC = 2,8, урон — потери / 5 */
+  close(group('Процессы').categories[0].damages.at(-1), -0.8, 'одно название в двух группах — две категории');
+  close(group('Продукты').categories[0].damages.at(-1), -0.4, 'и во второй группе — только её жалобы');
+  assert.deepEqual(names('Продукты'), ['Комиссии'], 'категория «Прочее» не выводится');
+  close(group('Продукты').damage, -1.2, 'урон группы «Прочее» включает');
+  assert.deepEqual(names('Сбои'), ['Проблемы с входом / регистрацией']);
+  assert.ok(group('Сбои').categories[0].damages.at(-2) < 0, 'апрель под старым названием — в той же строке');
+  assert.deepEqual(names('Вопросы по ФЛ'), ['Нет категории'], 'название группы не повторяется строкой');
+  close(digest.groups.reduce((sum, { damage }) => sum + damage, 0), -2.8, 'урон групп в сумме — 5 − VOC');
 });
 
 test('J-151 stability damage SHOULD use only the cross group «Сбои / тех. проблемы»', () => {
@@ -75,26 +97,67 @@ test('half-year line SHOULD start at the first month with VOC in any series and 
   assert.equal(filledFrom([null, null]), 0, 'без значений — весь ряд');
 });
 
-test('«iOS / Android» SHOULD plot from the first month with ratings: month axis, upper line labelled above, lower below, equal once', async () => {
+test('mobile channel summary SHOULD draw iOS and Android with the channel: every line is labelled, the legend names the lines', async () => {
   const { installFakeDocument } = await import('./fake-dom.js');
   installFakeDocument();
   const { createBlock } = await import('../site/js/shell/block.js');
-  const { renderDigestPlatforms } = await import('../site/js/blocks/digest.js');
+  const { renderDigestSummary } = await import('../site/js/blocks/digest.js');
   const rows = [
     fact('2026-04-05', 5, { device_os: 'iOS' }), fact('2026-04-05', 4, { device_os: 'Android' }),
-    fact('2026-05-05', 5, { device_os: 'iOS' }), fact('2026-05-05', 5, { device_os: 'Android' }),
+    fact('2026-05-05', 5, { device_os: 'iOS' }), fact('2026-05-05', 4, { device_os: 'Android' }),
   ];
-  const block = createBlock({ title: 'iOS / Android' });
-  renderDigestPlatforms(block, { channelRows: rows, state: { channel: 'АБМ' }, period: { to: '2026-05-31' }, reference: null });
-  const layers = block.element.querySelector('.digest-platforms__chart').children;
-  assert.equal(layers.length, 2);
-  const texts = (layer, selector) => layer.querySelectorAll(selector).map((node) => node.textContent);
-  for (const layer of layers) assert.deepEqual(texts(layer, '.sparkline-labels__tick'), ['апр 26', 'май 26'], 'шкала — только месяцы с оценками');
-  const [ios, android] = layers;
-  assert.deepEqual(texts(ios, '.sparkline-labels__value'), ['5,00', '5,00']);
-  assert.deepEqual(texts(android, '.sparkline-labels__value'), ['4,00'], 'равное значение мая подписано один раз');
-  assert.equal(android.querySelectorAll('.sparkline-labels__value--below').length, 1, 'нижняя линия — подпись под точкой');
-  assert.equal(ios.querySelectorAll('.sparkline-labels__value--below').length, 0);
+  const summary = (channel) => {
+    const block = createBlock({ title: 'Итог' });
+    renderDigestSummary(block, { channelRows: [...rows], state: { channel }, period: { to: '2026-05-31' }, reference: null });
+    return block.element;
+  };
+  const texts = (node, selector) => node.querySelectorAll(selector).map((item) => item.textContent);
+  const mobile = summary('АБМ');
+  const layers = mobile.querySelector('.digest-trend__chart').children;
+  assert.equal(layers.length, 3);
+  for (const layer of layers) assert.deepEqual(texts(layer, '.sparkline-labels__tick'), ['апр', 'май'], 'шкала — только месяцы с оценками');
+  assert.deepEqual([...layers].map((layer) => texts(layer, '.sparkline-labels__value').length), [2, 2, 2], 'подписаны все три линии');
+  assert.deepEqual([...layers].map((layer) => texts(layer, '.sparkline-labels__value--below').length).slice(0, 2), [0, 2], 'iOS — над линией, Android — под ней');
+  assert.match(mobile.querySelector('.digest-trend__legend').textContent, /АБМ.*iOS.*Android/);
+  const web = summary('НИБ');
+  assert.equal(web.querySelector('.digest-trend__chart').children.length, 1, 'positive control: у другого канала — одна линия');
+  assert.equal(web.querySelector('.digest-trend__legend'), null);
+});
+
+test('category tint SHOULD start at 2 % and grow with the share', () => {
+  const shares = [0.3, 0.1, 0.05, 0.03, 0.02, 0.019];
+  const scale = shareScale(shares);
+  const strengths = shares.map((share) => scale(share).strength);
+  assert.deepEqual(shares.map((share) => scale(share).muted), [false, false, false, false, false, true], 'порог — 2 %');
+  assert.equal(strengths[0], 1, 'самая большая доля — полный тон');
+  assert.ok(strengths.every((strength, index) => index === 0 || strength < strengths[index - 1]), 'меньше доля — слабее тон');
+  assert.ok(shareScale([0.04, 0.03])(0.04).strength < 0.5, 'месяц без крупных долей не горит полным тоном');
+  assert.deepEqual(shareScale([null, 0])(0), { strength: 0, muted: true }, 'месяц без негатива — серая плитка');
+});
+
+test('platform label SHOULD step back when it would cover the channel or the other platform', () => {
+  const domain = { min: 4, max: 5 };
+  const sides = (channel, ...platforms) => trendLabelSides({ channel, platforms, domain });
+  assert.deepEqual(sides(4.5, 4.8, 4.2), { channel: 'above', platforms: ['above', 'below'] }, 'positive control: просторно — подписаны все');
+  assert.deepEqual(sides(4.5, 4.52, 4.48).platforms.filter(Boolean).length, 1, 'линии почти сошлись — остаётся число канала и одно с другой стороны');
+  assert.deepEqual(sides(4.5, 4.5, null).platforms, [null, null], 'единственная ОС совпала с каналом — второго такого же числа нет');
+  assert.deepEqual(sides(4.2, 4.8, 4.79).platforms, ['above', null], 'обе ОС выше канала (есть оценки без ОС) — друг на друга не наезжают');
+});
+
+test('channel label SHOULD move below the point only when the line above is close and there is more room below', () => {
+  const domain = { min: 4, max: 5 };
+  const side = (channel, ...platforms) => channelLabelSide({ channel, platforms, domain });
+  assert.equal(side(4.5, 4.55, 4), 'below');
+  assert.equal(side(4.5, 4.9, 4.1), 'above', 'сверху просторно');
+  assert.equal(side(4.5, 4.6, 4.45), 'above', 'снизу ещё теснее');
+  assert.equal(side(4.5), 'above');
+  assert.equal(side(null, 4.6, 4.4), 'above');
+});
+
+test('weekly line SHOULD label only the lowest, the highest and the last point', () => {
+  assert.deepEqual([...labelledPoints([4.7, 4.9, 4.6, null, 4.8])].sort(), [1, 2, 4]);
+  assert.deepEqual([...labelledPoints([4.7])], [0]);
+  assert.deepEqual([...labelledPoints([4.9, 4.6, 4.8, null])].sort(), [0, 1, 2], 'последняя неделя без оценок — подписана последняя известная');
 });
 
 test('segment and role lines SHOULD start at the first week with ratings', async () => {

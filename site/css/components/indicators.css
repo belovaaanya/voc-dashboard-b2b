@@ -31,6 +31,11 @@
   --tone: var(--color-text-secondary);
 }
 
+/* Главный ряд среди нескольких линий — цветом основного текста */
+.tone--strong {
+  --tone: var(--color-text-strong);
+}
+
 /* Третий серый текста: дельта, у которой ещё нет смысла, — оценки незаконченного месяца против целого прошлого */
 .tone--faint {
   --tone: var(--color-text-tertiary);
@@ -59,6 +64,10 @@
 
 .tone--purple {
   --tone: var(--color-purple);
+}
+
+.tone--indigo {
+  --tone: var(--color-indigo);
 }
 
 /* Палитра J-20 общая для трёх вкладок, область действия — календарь. */
@@ -378,4 +387,10 @@
 .rule-hint__icon {
   width: var(--icon-size);
   height: var(--icon-size);
+}
+
+/* «*» у строки с малой выборкой (D-25), сноска — внизу блока */
+.few-ratings {
+  flex: none;
+  color: var(--color-text-tertiary);
 }

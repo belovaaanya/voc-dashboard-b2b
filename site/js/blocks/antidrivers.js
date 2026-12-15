@@ -36,7 +36,6 @@ import { DIMENSIONS, OS_ANDROID, OS_IOS, osName } from '../core/dimensions.js';
 import { element, withOverflowTitle } from '../ui/dom.js';
 import { bindShortWords, formatBucket, formatCount, formatDate, formatDelta, formatInterval, formatImpact, formatNumber, formatShare, formatVoc, plural } from '../core/format.js';
 import { focusChip } from '../components/focus-chip.js';
-import { MINIMUM_RATINGS } from '../core/sufficiency.js';
 import { focusedContext } from '../state/focus.js';
 import { ROLE_FOCUS_PAGE, withFilter } from '../state/url-state.js';
 import { planFor } from '../core/plan.js';
@@ -46,6 +45,7 @@ import { segmented } from '../components/segmented.js';
 import { pagingButtons } from '../components/paging.js';
 import { hScroll, rememberScroll } from '../components/h-scroll.js';
 import { emptyValue } from '../components/empty-value.js';
+import { FEW_RATINGS_NOTE, fewRatingsMark } from '../components/few-ratings.js';
 import { heatCell } from '../components/heat-cell.js';
 import { statusPanel } from '../components/status-panel.js';
 import { groupStep } from '../state/group-step.js';
@@ -642,16 +642,8 @@ function heatmapHead(columns, scale, frequency, rowTotals) {
   return head;
 }
 
-const FEW_RATINGS_NOTE = `Мало оценок: меньше ${counted(MINIMUM_RATINGS, ['оценки', 'оценок', 'оценок'])} за период`;
-
 /* Порог — на период: выбранный день отметил бы почти все строки */
 const fewRatingsShown = (context, heatmap, row) => !context.state.focus && fewRatingsRow(heatmap, row);
-
-function fewRatingsMark() {
-  const mark = element('span', 'heatmap__few', '*');
-  mark.setAttribute('aria-hidden', 'true');
-  return mark;
-}
 
 /* J-128: подпись — кнопка выбора строки за весь период; у версии — номер и, когда в списке обе ОС, метка платформы */
 function rowPickButton(context, row, driver, tagged, few) {

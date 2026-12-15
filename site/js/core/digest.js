@@ -29,11 +29,13 @@ const TREND_MONTHS = 6;
 const TABLE_MONTHS = 3;
 /* Вывод сегмента называет категории, доля негатива которых сдвинулась хотя бы на 1 п. п. */
 const NOTE_SHIFT = 0.01;
-/* Триггеров в каждую сторону — пять, как в «Драйверах и антидрайверах канала» ежемесячного дайджеста */
-const TRIGGER_FACTORS = 5;
-/* J-153: в группе ДКО — до трёх самых частых категорий; группа «Прочее» не показывается */
+/* Триггеров в каждую сторону — три: экран дайджеста не перегружен (решение пользователя, 14.12) */
+const TRIGGER_FACTORS = 3;
+/* J-153: в группе ДКО — до трёх самых частых категорий; «Прочее» не показывается ни группой, ни категорией */
 const GROUP_CATEGORIES = 3;
 const HIDDEN_GROUPS = new Set(['прочее']);
+/* Групп таблицей — три, остальные — одной строкой под ней */
+export const SHOWN_GROUPS = 3;
 
 const TRIGGER = DIMENSIONS.find(({ key }) => key === 'trigger');
 const PRODUCT = DIMENSIONS.find(({ key }) => key === 'product');
@@ -80,6 +82,17 @@ const inMonth = (rows, month) => {
 const dkoValues = (reference) => (row) => CATEGORY_CUT.values(row, reference);
 const segmentOf = (row) => row.segment || null;
 
+/* Выгрузка переименовала категорию входа: до осени — отдельно «… в АБМ» и «… в НИБ», отчёт ДКО считает их одной */
+const LOGIN_CATEGORY = 'Проблемы с входом / регистрацией';
+const LOGIN_CATEGORY_OLD = new Set(['Проблемы со входом / регистрацией в АБМ', 'Проблемы со входом / регистрацией в НИБ'].map(normalizeLabel));
+const NO_CATEGORY = 'Нет категории';
+
+/* Подпись категории — как в отчёте ДКО: у «Нет категории» импорт ставит на место категории её группу (J-34) */
+function reportCategory(category, group) {
+  if (group && normalizeLabel(category) === normalizeLabel(group)) return NO_CATEGORY;
+  return LOGIN_CATEGORY_OLD.has(normalizeLabel(category)) ? LOGIN_CATEGORY : category;
+}
+
 const ratingsVoc = (rows) => ({ voc: voc(rows), count: rows.length });
 
 function vocPair(rows, reference) {
@@ -94,10 +107,13 @@ function categoryShares(rows, reference) {
   const byGroup = new Map();
   for (const row of rows) {
     const found = values(row);
+    const group = row.category_group ?? null;
     for (const category of found) {
-      if (!byCategory.has(category)) byCategory.set(category, { rows: [], group: row.category_group ?? null });
-      const entry = byCategory.get(category);
-      entry.rows.push(row);
+      /* «Прочее» и «Нет категории» есть в нескольких группах: категория — пара «группа + название», как в отчёте ДКО */
+      const name = reportCategory(category, group);
+      const key = JSON.stringify([group, name]);
+      if (!byCategory.has(key)) byCategory.set(key, { rows: [], name, group });
+      byCategory.get(key).rows.push(row);
     }
     if (found.length && row.category_group) {
       if (!byGroup.has(row.category_group)) byGroup.set(row.category_group, []);
@@ -108,15 +124,15 @@ function categoryShares(rows, reference) {
   return {
     base,
     gap: base.gap,
-    categories: new Map([...byCategory].map(([name, { rows: list, group }]) => [name, { share: share(list), count: list.length, group }])),
+    categories: new Map([...byCategory].map(([key, { rows: list, name, group }]) => [key, { name, group, share: share(list), count: list.length, complaints: list.filter(({ mark }) => mark < 5).length }])),
     groups: new Map([...byGroup].map(([name, list]) => [name, share(list)])),
   };
 }
 
 /* Вывод сегмента по данным: категории ДКО, чья доля негатива к прошлому месяцу снизилась или выросла хотя бы на 1 п. п. */
 function segmentNote(current, previous) {
-  const shifts = [...current.categories].map(([name, { share }]) => [name, share - (previous.categories.get(name)?.share ?? 0)]);
-  for (const [name, { share }] of previous.categories) if (!current.categories.has(name)) shifts.push([name, -share]);
+  const shifts = [...current.categories].map(([key, { name, share }]) => [name, share - (previous.categories.get(key)?.share ?? 0)]);
+  for (const [key, { name, share }] of previous.categories) if (!current.categories.has(key)) shifts.push([name, -share]);
   const fell = shifts.filter(([, shift]) => shift <= -NOTE_SHIFT).sort((left, right) => left[1] - right[1]).slice(0, 3).map(([name]) => name);
   const rose = shifts.filter(([, shift]) => shift >= NOTE_SHIFT).sort((left, right) => right[1] - left[1]).slice(0, 2).map(([name]) => name);
   const parts = [];
@@ -216,6 +232,7 @@ function digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, 
       ...mine,
       delta: mine.voc === null || was.voc === null ? null : mine.voc - was.voc,
       countDelta: mine.count - was.count,
+      ratings: pick(current),
       trend: trendMonths.map((key) => ({ month: key, ...vocPair(pick(byMonth.get(key)), reference) })),
       weekly,
       /* У мобильного канала сегмент с оценками меньше порога «Мало оценок» показывает оценки 5…1, а не линию недель */
@@ -228,7 +245,7 @@ function digestSegments({ rows, weeks, current, previous, byMonth, trendMonths, 
 
 /*
   J-153: все группы негатива месяца, кроме «Прочего», по доле негатива; в группе — до трёх самых частых категорий
-  (по числу жалоб), у каждой — доля и урон по трём месяцам: урон = доля × (5 − VOC месяца)
+  без «Прочего» (по числу жалоб; доля группы «Прочее» включает), у каждой — доля и урон по трём месяцам: урон = доля × (5 − VOC месяца)
 */
 function digestGroups(nowShares, sharesBy, tableMonths) {
   return [...nowShares.groups].filter(([name]) => !HIDDEN_GROUPS.has(normalizeLabel(name)))
@@ -236,14 +253,15 @@ function digestGroups(nowShares, sharesBy, tableMonths) {
       name,
       share,
       damage: -damageOf(share, nowShares),
-      categories: [...nowShares.categories].filter(([, item]) => item.group === name)
+      categories: [...nowShares.categories].filter(([, item]) => item.group === name && !HIDDEN_GROUPS.has(normalizeLabel(item.name)))
         .sort((left, right) => right[1].count - left[1].count || right[1].share - left[1].share).slice(0, GROUP_CATEGORIES)
-        .map(([category]) => {
+        .map(([category, { name: title }]) => {
           const values = tableMonths.map((key) => {
             const found = sharesBy.get(key).categories.get(category);
-            return found ? { share: found.share, damage: -damageOf(found.share, sharesBy.get(key)) } : null;
+            return found ? { share: found.share, complaints: found.complaints, damage: -damageOf(found.share, sharesBy.get(key)) } : null;
           });
-          return { name: category, shares: values.map((value) => value?.share ?? null), damages: values.map((value) => value?.damage ?? null) };
+          return { name: title, shares: values.map((value) => value?.share ?? null), damages: values.map((value) => value?.damage ?? null),
+            complaints: values.map((value) => value?.complaints ?? 0) };
         }),
     }));
 }
@@ -256,7 +274,7 @@ function triggerFactors(previous, current, reference, label) {
 
 /**
  * Триггеры: драйверы и антидрайверы месяца — вклад триггера в изменение VOC с поправкой к прошлому месяцу (`D-10`,
- * `periodFactors` «Главного вывода»): до пяти сильнейших вверх и вниз.
+ * `periodFactors` «Главного вывода»): до трёх сильнейших вверх и вниз.
  */
 export function buildTriggers({ rows, month, reference, label }) {
   const factors = triggerFactors(inMonth(rows, shiftMonth(month, -1)), inMonth(rows, month), reference, label);
@@ -283,6 +301,61 @@ export function buildPlatforms({ rows, month, reference }) {
     return ios === null || android === null ? null : ios - android;
   };
   return { months: trendMonths, platforms, gap: gapAt(-1), previousGap: gapAt(-2) };
+}
+
+/* Подписи линии канала и соседняя линия ближе этой доли шкалы наезжают друг на друга */
+const LABEL_ROOM = 0.2;
+
+/** Где подписать точку канала, когда рядом линии iOS и Android: над линией, а если сверху тесно и снизу свободнее — под ней. */
+export function channelLabelSide({ channel, platforms, domain }) {
+  const gaps = platforms.filter((value) => value !== null && channel !== null).map((value) => (value - channel) / (domain.max - domain.min));
+  const room = (side) => Math.min(Infinity, ...gaps.map((gap) => gap * side).filter((gap) => gap >= 0));
+  return room(1) < LABEL_ROOM && room(-1) > room(1) ? 'below' : 'above';
+}
+
+/* Подпись стоит в стороне от точки и занимает по высоте такую долю шкалы (самая низкая сцена дайджеста, с запасом) */
+const LABEL_OFFSET = 0.14;
+const LABEL_HEIGHT = 0.14;
+
+/**
+ * Подписи одного месяца на сцене канала, iOS и Android: у канала — всегда, у ОС — наружу от него и только там, где
+ * число не наезжает на уже стоящее; `null` — без подписи, значение остаётся в подсказке.
+ */
+export function trendLabelSides({ channel, platforms, domain }) {
+  const centre = (value, side) => (value - domain.min) / (domain.max - domain.min) + (side === 'above' ? LABEL_OFFSET : -LABEL_OFFSET);
+  const channelSide = channelLabelSide({ channel, platforms, domain });
+  const taken = channel === null ? [] : [centre(channel, channelSide)];
+  return { channel: channelSide, platforms: platforms.map((value) => {
+    if (value === null) return null;
+    const side = channel !== null && value < channel ? 'below' : 'above';
+    const place = centre(value, side);
+    if (taken.some((other) => Math.abs(other - place) < LABEL_HEIGHT)) return null;
+    taken.push(place);
+    return side;
+  }) };
+}
+
+/* Доли негатива категорий: до 2 % — серые, полный тон — у самой большой, но не раньше 15 % */
+const TINT_FROM = 0.02;
+const TINT_FULL = 0.15;
+/** Сила, от которой плитка — горячая: в светлой теме насыщенная, с белым числом. */
+export const TINT_HOT = 0.7;
+
+/** Плавная шкала плиток категорий по доле негатива: подкрашены все доли от `TINT_FROM`. */
+export function shareScale(shares) {
+  const full = Math.max(TINT_FULL, ...shares.map((share) => share ?? 0));
+  return (value) => {
+    /* Порог — по числу, как оно показано: «2,0 %» подкрашено всегда */
+    const share = Math.round(value * 1000) / 1000;
+    if (share < TINT_FROM) return { strength: 0, muted: true };
+    return { strength: Math.min(1, 0.1 + 0.9 * ((share - TINT_FROM) / (full - TINT_FROM)) ** 0.8), muted: false };
+  };
+}
+
+/** Подписанные точки линии недель: наименьшая, наибольшая и последняя — остальные читаются в подсказке. */
+export function labelledPoints(values) {
+  const known = values.filter((value) => value !== null);
+  return new Set([values.indexOf(Math.min(...known)), values.indexOf(Math.max(...known)), values.findLastIndex((value) => value !== null)]);
 }
 
 /* Сегмент мобильного канала, у которого оценок за месяц меньше порога «Мало оценок» (`D-25`): вместо линии недель — оценки 5…1 */

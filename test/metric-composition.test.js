@@ -155,19 +155,15 @@ test('сегмент в имени кнопки фильтра: три карт�
   assert.deepEqual(names, [`Отфильтровать дашборд по сегменту ММБ — Малый и микробизнес${small}`, `Отфильтровать дашборд по сегменту СБ${small}`]);
 });
 
-test('J-65 пустая карточка метрики держит анатомию: «—» на месте числа, не озвучивается', async () => {
+test('пустая карточка метрики — строка посередине, без прочерка на месте числа', async () => {
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
-  const rule = css.match(/\.card--metric \.state--empty\.state--compact::before\s*\{([^}]*)\}/);
-  assert.ok(rule, 'прочерк задан для пустого состояния карточек метрик');
-  assert.match(rule[1], /content:\s*'—'\s*\/\s*''/, 'альтернативный текст пуст — screen reader читает только «Нет данных за период»');
-  assert.doesNotMatch(css, /\.state--error[^{]*::before/, 'ошибка не притворяется пустым значением');
+  assert.match(css, /\.card--metric > \.card__body:has\(> \.state--empty\.state--compact\) \{[^}]*justify-content: center;[^}]*align-items: center;/);
+  assert.doesNotMatch(css, /\.state--(?:empty|error)[^{]*::before/, 'крупный «—» читался как поломка, ошибка не притворяется пустым значением');
 });
 
-test('J-65 прочерк и разделитель — с запасным content для браузеров без alt-текста', async () => {
+test('J-65 разделитель — с запасным content для браузеров без alt-текста', async () => {
   const css = (await import('node:fs')).readFileSync(new URL('../site/css/blocks/metrics.css', import.meta.url), 'utf8');
-  for (const glyph of ['—', '·']) {
-    assert.match(css, new RegExp(`content: '${glyph}';\\s*content: '${glyph}' / '';`), `${glyph}: сначала простой content, затем с alt-текстом`);
-  }
+  assert.match(css, /content: '·';\s*content: '·' \/ '';/, 'сначала простой content, затем с alt-текстом');
 });
 
 /* Мини-тренд VOC сегмента: три шага периода, VOC над точкой, шаг коротко под линией; шаг без оценок — разрыв */
