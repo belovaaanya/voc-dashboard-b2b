@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { channelLabelSide, shareScale, trendLabelSides, labelledPoints, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
+import { channelLabelSide, shareScale, trendLabelSides, weekLabelSide, labelledPoints, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildRoles, buildTriggers, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
@@ -158,6 +158,16 @@ test('weekly line SHOULD label only the lowest, the highest and the last point',
   assert.deepEqual([...labelledPoints([4.7, 4.9, 4.6, null, 4.8])].sort(), [1, 2, 4]);
   assert.deepEqual([...labelledPoints([4.7])], [0]);
   assert.deepEqual([...labelledPoints([4.9, 4.6, 4.8, null])].sort(), [0, 1, 2], 'последняя неделя без оценок — подписана последняя известная');
+});
+
+test('weekly line SHOULD put the label of a low point below it and the others above', () => {
+  const sides = (values) => values.map((value, index) => (value === null ? null : weekLabelSide(values, index)));
+  assert.deepEqual(sides([4.67, 4.69, 4.75, 4.7, 4.73]), ['below', 'above', 'above', 'below', 'above']);
+  assert.deepEqual(sides([4.74, 4.64, 4.71]), ['above', 'below', 'above']);
+  assert.deepEqual(sides([4.8, 4.7]), ['above', 'below'], 'последняя точка внизу — линия приходит сверху');
+  assert.deepEqual(sides([4.7, null, 4.8]), ['above', null, 'above'], 'без соседей подпись на обычном месте');
+  assert.deepEqual(sides([4.7, 4.7]), ['above', 'above'], 'ровная линия');
+  assert.deepEqual(sides([4.9, 4.7, 4.7, 4.9]), ['above', 'below', 'below', 'above'], 'полка внизу');
 });
 
 test('segment and role lines SHOULD start at the first week with ratings', async () => {

@@ -12,7 +12,7 @@ import { legendItem, legendList } from '../components/legend.js';
 import { sparkline } from '../components/sparkline.js';
 import { chartDomain } from '../core/chart-geometry.js';
 import { clampToDomain, domainWithBand, sharedTrendDomain } from '../core/segment-trend.js';
-import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, labelledPoints, monthsOf, shareScale, TINT_HOT, trendLabelSides } from '../core/digest.js';
+import { ROLE_AGREEMENT_DATE, SHOWN_GROUPS, STABILITY_PLAN, buildDigest, filledFrom, buildPlatforms, buildRoles, buildTriggers, defaultMonth, labelledPoints, monthsOf, shareScale, TINT_HOT, trendLabelSides, weekLabelSide } from '../core/digest.js';
 import { latestDate } from '../core/dates.js';
 import { element } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -130,11 +130,14 @@ function weeklyNode(weeks, plan) {
   const band = plan ? { min: plan.min, max: plan.max } : null;
   /* Под точками — даты начала недель: в узкой карточке — через одну, последняя подписана всегда */
   const tick = ({ from }, index) => (points.length > 4 && (points.length - 1 - index) % 2 ? '' : dayMonth(from));
-  const shown = labelledPoints(points.map(({ voc }) => voc));
+  const values = points.map(({ voc }) => voc);
+  const shown = labelledPoints(values);
+  const below = (index) => shown.has(index) && weekLabelSide(values, index) === 'below';
   const pointTitle = (index) => `${formatInterval(points[index])}: VOC ${vocText(points[index].voc)}`;
   /* Коридор плана — зелёным градиентом, как у всех линий дайджеста (решение пользователя, 14.11) */
-  wrap.append(sparkline(points.map(({ voc }) => voc), { tone: 'neutral', wide: true, fill: true, band, glow: true,
-    label: (value, index) => (shown.has(index) ? vocText(value) : null), axis: points.map(tick),
+  wrap.append(sparkline(values, { tone: 'neutral', wide: true, fill: true, band, glow: true,
+    label: (value, index) => (shown.has(index) ? vocText(value) : null),
+    ...(values.some((_value, index) => below(index)) ? { labelBelow: below } : {}), axis: points.map(tick),
     pointTitle }), pointsSummary(points, pointTitle));
   return wrap;
 }
