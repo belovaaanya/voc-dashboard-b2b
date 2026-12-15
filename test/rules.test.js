@@ -629,3 +629,9 @@ test('UI-библиотека positive control: новый модуль без �
   assert.deepEqual(modules.filter((name) => !listed.has(name)), ['new-chip']);
   assert.deepEqual([...listed].filter((name) => !modules.includes(name)), ['gone']);
 });
+
+test('pointer-glow-copy: сдвиг купола пишет только компонент', () => {
+  const { forbidden } = RULES.find(({ id }) => id === 'pointer-glow-copy');
+  assert.match("card.style.setProperty('--pointer-lean-y', y);", forbidden);
+  assert.doesNotMatch('.x::before { left: calc(var(--pointer-lean-x, 0px) * 1); }', forbidden);
+});

@@ -122,9 +122,15 @@
   background: radial-gradient(var(--summary-shape) at var(--summary-at), var(--summary-core), var(--summary-mid) var(--summary-mid-at, 22%),
     var(--summary-soft) var(--summary-soft-at, 44%), var(--summary-end, transparent));
   pointer-events: none;
-  /* Купол за курсором (pointer-lean-host) перерисовывается сам, без текста карточки */
+  /* Купол за курсором (pointer-lean-host) */
   --summary-at: calc(var(--summary-x) + var(--pointer-lean-x, 0px) * var(--summary-lean-x)) calc(var(--summary-y) + var(--pointer-lean-y, 0px) * var(--summary-lean-y));
-  will-change: transform;
+}
+
+/* Свой слой — граница перерисовки: купол за курсором не перерисовывает текст карточки */
+@media (hover: hover) and (pointer: fine) {
+  .card--summary[data-conclusion-tone]:not(:has(.state))::before {
+    will-change: transform;
+  }
 }
 
 /*

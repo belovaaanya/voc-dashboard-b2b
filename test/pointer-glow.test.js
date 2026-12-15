@@ -142,6 +142,24 @@ test('купол возвращается, пока курсор уже на п�
   assert.equal(frames.size, 0);
 });
 
+test('пятно гаснет, пока купол возвращается; возврат в купол — с его места', () => {
+  const { card, send, frame, frames, lean, lit } = page();
+  const [tile, dome] = [card(500), card(0, 'pointer-lean-host')];
+  send('pointermove', dome, 300, 200);
+  for (let now = 0; now < 3000; now += 16) frame(now);
+  send('pointermove', tile, 510, 110);
+  frame(3000);
+  send('pointerover', outside);
+  assert.equal(lit(tile), false);
+  assert.equal(frames.size, 1, 'гашение пятна не останавливает возврат купола');
+  frame(3016);
+  const [back] = lean(dome);
+  send('pointermove', dome, 300, 200);
+  frame(3032);
+  assert.ok(lean(dome)[0] >= back, `купол едет к курсору со своего места: ${back} → ${lean(dome)[0]}`);
+  assert.ok(lean(dome)[0] < 100);
+});
+
 test('включённое на ходу «меньше движения» возвращает купол сразу', () => {
   const { card, send, frame, lean, matches } = page();
   const host = card(0, 'pointer-lean-host');
