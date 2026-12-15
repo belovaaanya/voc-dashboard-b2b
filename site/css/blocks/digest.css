@@ -620,8 +620,8 @@
   width: calc(100% * var(--bar, 0));
   min-width: var(--space-2);
   border-radius: var(--radius-pill);
-  /* Полоса гаснет к основанию и насыщена на кончике: глаз идёт к значению, а не к нулю */
-  background: linear-gradient(to right, var(--bar-base, transparent), var(--bar-tip, currentColor));
+  /* Градиент — на всю дорожку, полоса его обрезает: короткая бледная, длинная доходит до насыщенного тона */
+  background: linear-gradient(to right, var(--bar-base, transparent), var(--bar-tip, currentColor)) 0 0 / calc(100% / max(var(--bar, 0), 0.01)) 100% no-repeat;
 }
 
 /* Вклад — изменение VOC: «Подняли» — зелёные, «Снизили» — красные (правка пользователя 17.11; нейтральны только частоты и доли) */

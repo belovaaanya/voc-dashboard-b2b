@@ -1013,10 +1013,10 @@
   --summary-glow-negative-soft-at: 24%;
   /* Цвета дельт макета (5366:8432, 5366:8479) — светлее ink: решение пользователя, текст 14 px SemiBold */
   --color-delta-positive: #45CE65;
-  /* Полоса вклада в светлой — палитра светлой темы: от мягкого к насыщенному (#95DF93 → #45CE65, #F15D8F → #FF2468) */
-  --contribution-up-base: #95DF93;
+  /* Полоса вклада в светлой — от почти прозрачного мягкого к насыщенному (#95DF93 → #45CE65, #F15D8F → #FF2468) */
+  --contribution-up-base: color-mix(in srgb, #95DF93 30%, transparent);
   --contribution-up-tip: #45CE65;
-  --contribution-down-base: #F15D8F;
+  --contribution-down-base: color-mix(in srgb, #F15D8F 30%, transparent);
   --contribution-down-tip: #FF2468;
   --chart-grid: rgba(22, 23, 26, 0.08);
   --chart-line-neutral: #A9ADB6;
