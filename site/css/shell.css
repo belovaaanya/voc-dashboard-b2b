@@ -1038,7 +1038,7 @@ b {
   /* На месте шапка — часть панели, своей полосы у неё нет: шва с панелью нет. Полоса появляется, когда шапка
      прилипла и под ней едет содержимое (data-stuck — header-ambient.js) */
   opacity: 0;
-  transition: opacity var(--motion-fast) var(--ease-standard);
+  transition: opacity var(--motion-fast) var(--ease-standard), inset-block-end 0s var(--motion-fast);
   pointer-events: none;
 }
 
@@ -1055,9 +1055,12 @@ b {
 
 /* Каналы и фильтры — одной строкой (E-01): при нехватке места сжимаются подписи фильтров, а не переносится панель */
 .shell-head__bar {
+  position: relative;
+  top: 0;
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  transition: var(--head-swap-in);
 }
 
 .shell-head__bar > :first-child {
@@ -1070,8 +1073,15 @@ b {
   scroll-margin-top: calc(-1 * var(--header-height, 0px));
 }
 
-/* Компактный вид лежит поверх места фильтров, а раскрытая строка сдвинута без потока: высота шапки не меняется */
+/* Компактный вид лежит поверх места фильтров, а раскрытая строка сдвинута без потока: высота шапки не меняется.
+   Смена видов — transition, а не animation: разворот прокрутки на полпути ведёт движение с того же места */
 .shell-head__row {
+  --head-swap-in: opacity var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-standard);
+  --head-swap-out:
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard),
+    visibility 0s var(--motion-fast),
+    top 0s var(--motion-fast);
   position: relative;
 }
 
@@ -1082,32 +1092,36 @@ b {
   align-items: center;
   gap: var(--space-4);
   visibility: hidden;
+  opacity: 0;
+  transform: translateY(var(--space-2));
+  pointer-events: none;
+  transition: var(--head-swap-out);
 }
 
 #header[data-compact] .shell-head__compact {
   visibility: visible;
-  animation: header-swap var(--motion-fast) var(--ease-standard);
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition: var(--head-swap-in);
 }
 
 #header[data-compact]:not([data-filters-open]) .shell-head__bar {
   visibility: hidden;
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--space-2)));
+  pointer-events: none;
+  transition: var(--head-swap-out);
 }
 
 #header[data-filters-open] .shell-head__bar {
-  position: relative;
   top: calc(var(--header-control-height) + var(--header-pad));
-  animation: popover-in var(--motion-fast) var(--ease-standard);
 }
 
-/* Полоса шапки закрывает содержимое и под раскрытой строкой */
+/* Полоса шапки закрывает содержимое и под раскрытой строкой; при сворачивании строки — пока та не погасла */
 #header[data-filters-open]::before {
   inset-block-end: calc(-1 * (var(--header-control-height) + var(--header-pad)));
-}
-
-@keyframes header-swap {
-  from {
-    opacity: 0;
-  }
+  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 .shell-head__compact-page {

@@ -223,7 +223,8 @@ const body = (css, selector) => css.slice(css.indexOf(`\n${selector} {`)).split(
 function compactLayout(css) {
   assert.match(body(css, '.shell-head__compact'), /position: absolute;[\s\S]*visibility: hidden;/, 'компактный вид вне потока и скрыт');
   assert.match(body(css, '#header[data-compact]:not([data-filters-open]) .shell-head__bar'), /visibility: hidden;/, 'фильтры скрыты и с клавиатуры, но держат высоту');
-  assert.match(body(css, '#header[data-filters-open] .shell-head__bar'), /position: relative;/, 'раскрытая строка сдвинута без потока');
+  assert.match(body(css, '.shell-head__bar'), /position: relative;/, 'раскрытая строка сдвинута без потока');
+  assert.match(body(css, '#header[data-filters-open] .shell-head__bar'), /top: calc\(/, 'раскрытая строка — под компактной');
 }
 
 test('фокус на контроле шапки не сбрасывает прокрутку: отступ под шапку на неё саму не действует', () => {
@@ -237,4 +238,45 @@ test('высота шапки в потоке одна во всех видах,
   const hiddenBar = '#header[data-compact]:not([data-filters-open]) .shell-head__bar {\n  ';
   assert.throws(() => compactLayout(SHELL.replace(`${hiddenBar}visibility: hidden;`, `${hiddenBar}display: none;`)), 'display: none схлопнул бы шапку');
   assert.throws(() => compactLayout(SHELL.replace(`${hiddenBar}visibility: hidden;`, `${hiddenBar}opacity: 0;`)), 'прозрачные фильтры остались бы в порядке Tab');
+});
+
+/* Смена видов при прокрутке (D-56): только opacity и transform, длительности — токены, разворот на полпути не рвёт движение */
+function swapMotion(css) {
+  const row = body(css, '.shell-head__row');
+  const lists = [row.match(/--head-swap-in: ([^;]+);/)?.[1], row.match(/--head-swap-out:([^;]+);/)?.[1]];
+  assert.ok(lists.every(Boolean), 'оба списка переходов заданы на строке');
+  for (const list of lists) {
+    for (const part of list.split(',')) {
+      const [property, duration] = part.trim().split(/\s+/);
+      assert.ok(['opacity', 'transform', 'visibility', 'top'].includes(property), `двигается только opacity и transform: ${property}`);
+      if (['visibility', 'top'].includes(property)) assert.equal(duration, '0s', `${property} не анимируется, а меняется скачком`);
+      else assert.match(duration, /^var\(--motion-/, `длительность ${property} — токен`);
+    }
+  }
+  assert.match(lists[1], /visibility 0s var\(--motion-fast\)/, 'уходящий вид скрывается, когда погас');
+  assert.match(lists[1], /top 0s var\(--motion-fast\)/, 'свёрнутая строка встаёт на место, когда погасла');
+  assert.match(body(css, '#header::before'), /inset-block-end 0s var\(--motion-fast\)/, 'полоса под свёрнутой строкой держится, пока та гаснет');
+  for (const selector of ['.shell-head__compact', '#header[data-compact]:not([data-filters-open]) .shell-head__bar']) {
+    assert.match(body(css, selector), /pointer-events: none;/, `${selector}: гаснущий вид не принимает клик`);
+  }
+  for (const selector of ['.shell-head__compact', '#header[data-compact]:not([data-filters-open]) .shell-head__bar']) {
+    assert.match(body(css, selector), /transition: var\(--head-swap-out\);/, `${selector}: уходит быстрым переходом`);
+  }
+  for (const selector of ['.shell-head__bar', '#header[data-compact] .shell-head__compact']) {
+    assert.match(body(css, selector), /transition: var\(--head-swap-in\);/, `${selector}: приходит переходом`);
+  }
+  assert.doesNotMatch(css, /animation: header-swap/, 'keyframes при развороте прокрутки начались бы заново');
+  assert.match(css, /prefers-reduced-motion: reduce\)[\s\S]*?transition: none !important;/, 'без движения при prefers-reduced-motion');
+}
+
+test('фильтры и компактная строка сменяются переходом opacity и transform на токенах движения', () => {
+  swapMotion(SHELL);
+  assert.throws(() => swapMotion(SHELL.replace('--head-swap-in: opacity', '--head-swap-in: height')), 'height двигал бы сетку');
+  assert.throws(() => swapMotion(SHELL.replace('--head-swap-in: opacity var(--motion-base)', '--head-swap-in: opacity 220ms')), 'длительность без токена');
+  assert.throws(() => swapMotion(SHELL.replace('visibility 0s var(--motion-fast)', 'visibility 0s')), 'фильтры исчезли бы до того, как погасли');
+  assert.throws(() => swapMotion(SHELL.replace('top 0s var(--motion-fast)', 'top var(--motion-base) var(--ease-standard)')), 'top анимировал бы раскладку');
+  assert.throws(() => swapMotion(SHELL.replace(',\n    top 0s var(--motion-fast)', '')), 'строка прыгнула бы вверх до того, как погасла');
+  assert.throws(() => swapMotion(SHELL.replace('inset-block-end 0s var(--motion-fast)', 'inset-block-end 0s')), 'полоса укоротилась бы раньше строки');
+  assert.throws(() => swapMotion(SHELL.replace('transform: translateY(calc(-1 * var(--space-2)));\n  pointer-events: none;', 'transform: translateY(calc(-1 * var(--space-2)));')), 'гаснущие фильтры ловили бы клик');
+  assert.throws(() => swapMotion(SHELL.replace('  pointer-events: none;\n  transition: var(--head-swap-out);\n}\n\n#header[data-compact] .shell-head__compact', '  pointer-events: none;\n}\n\n#header[data-compact] .shell-head__compact')), 'компактный вид без перехода');
 });
