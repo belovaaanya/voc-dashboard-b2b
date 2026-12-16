@@ -34,6 +34,7 @@ import { renderFeatureRollouts } from './blocks/feature-rollouts.js';
 import { channelsOf, metricSegments } from './core/dimensions.js';
 import { renderEmptyHeader, renderHeader } from './shell/header.js';
 import { SECTIONS, renderSideNav, statusTag } from './shell/side-nav.js';
+import { syncSnow } from './shell/snow.js';
 import { lastRatingDates, localToday } from './core/freshness.js';
 import { BETA, blockShown, blockStatus, pageStatus } from './core/features.js';
 import { isDeveloperMode, setDeveloperAllowed } from './state/developer-mode.js';
@@ -798,6 +799,7 @@ function main() {
   const hosts = pageHosts();
   keepScrollClearOfHeader(hosts.header);
   pointerGlow();
+  syncSnow();
   alignHeaderAmbient(hosts.header, globalThis, { onStuck: compactHeader(hosts.header) });
   const cards = mountCards(hosts);
   titleTooltips();
