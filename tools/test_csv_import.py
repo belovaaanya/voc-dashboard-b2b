@@ -350,7 +350,39 @@ class PartialImportTest(unittest.TestCase):
         self.assertEqual(stored(), [("firings", "счётчик_октябрь"), ("firings", "счётчик_ноябрь_2")], "заменённая часть не копится")
         broken = self.load(*self.good, ("счётчик_сентябрь.csv", counter("сентябрь", 5)))
         self.assertEqual(broken["rejected_files"], ["счётчик_сентябрь.csv"])
-        self.assertIn("строка 2: нет даты", broken["rejected"][0]["hint"])
+        self.assertTrue(broken["rejected"][0]["hint"].startswith("Файл «счётчик_сентябрь», строка 2: нет даты"))
+
+    def firings_export(self, day, count=10, channel="ЮЛ: Мобильное приложение (АБМ)"):
+        return ("product_channel_type,person,operation,create_date,cnt_trigger\n"
+                f"{channel},БУХГАЛТЕР,Платёж,{day},{count}\n").encode()
+
+    def test_firings_cannot_replace_ratings(self):
+        """Вместо листа оценок счётчик собрался бы на втором канале, а оценки первого молча исчезли бы."""
+        nib = fragment_rows(("n1", 5, "x", "П")).replace("АБМ".encode(), "НИБ".encode())
+        self.load(*self.good, ("НИБ.csv", nib), ("Справочник НИБ.csv", DICTIONARY))
+        before = self.store.sheets()
+        with self.assertRaises(ImportFailed) as failure:
+            self.store.replace_sheet("АБМ", [self.store.stage("АБМ новый.csv", [self.firings_export("2026-11-01")])])
+        self.assertIn("счётчик срабатываний", failure.exception.errors[0]["hint"])
+        self.assertEqual(self.store.sheets(), before)
+
+    def test_broken_firings_before_ratings_are_refused_at_once(self):
+        with self.assertRaises(ImportFailed) as failure:
+            self.load(("счётчик.csv", self.firings_export("ноябрь")))
+        self.assertIn("строка 2: нет даты", failure.exception.errors[0]["hint"])
+        self.assertEqual(self.names(), [])
+        self.assertEqual(self.load(*self.good, ("счётчик.csv", self.firings_export("2026-11-01")))["rejected_files"], [])
+
+    def test_firings_files_differ_by_whole_name(self):
+        """Имя выгрузки — любое: номер впереди и `__` отличают файлы, Confluence не теряет месяц."""
+        self.load(*self.good)
+        for first, second in (("10 счётчик.csv", "11 счётчик.csv"), ("выгрузка__10.csv", "выгрузка__11.csv")):
+            with self.subTest(first=first):
+                staged = [self.store.stage(name, [self.firings_export(day)]) for name, day in ((first, "2026-10-01"), (second, "2026-11-01"))]
+                self.store.import_sheets(staged, versioned=True)
+                days = {row.date.isoformat() for row in self.store._build(self.store.sheets()).firings}
+                self.assertEqual(days, {"2026-10-01", "2026-11-01"})
+                self.store.remove_sheet("firings")
 
     def test_features_sheet_imports_with_the_others(self):
         """Вехи раскатки фич — в том же окне: `;` и cp1251, как выгрузка; ошибка строки — фразой без значений."""

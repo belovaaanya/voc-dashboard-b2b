@@ -207,6 +207,8 @@ FIRING_COLUMNS = {
 FIRING_REQUIRED = {"channel": "канал", "date": "дата", "role": "роль", "trigger": "триггер", "count": "срабатываний"}
 # Счётчики в повтор строки не входят: одинаковый разрез с другим числом — тоже повтор
 FIRING_COUNTERS = frozenset({"срабатываний", "cnt_trigger", "cnt_xpin"})
+# «1,000» и «1.000» — тысяча или единица: по локали не угадать
+AMBIGUOUS_COUNT = re.compile(r"\s*\d{1,3}(?:[.,]\d{3})+\s*")
 FIRING_EXPORT_COLUMNS = frozenset({"product_channel_type", "create_date", "person", "operation", "cnt_trigger"})
 # Аварии каналов АМ на дашборде не показываются. Обе раскладки: буквы выглядят одинаково.
 HIDDEN_INCIDENT_CHANNEL = re.compile(r"\s*[АA][МM]")
@@ -936,10 +938,11 @@ def read_extract(workbook, *, local=False) -> Extract:
     return prepare_import(extract, local=local)
 
 
-def read_service_sheets(workbook) -> None:
-    """Только формат листов: связи с оценками проверит сборка, когда оценки появятся."""
+def read_service_sheets(workbook) -> list[str]:
+    """Формат листов и ошибки строк счётчика; связи с оценками проверит сборка, когда оценки появятся."""
     events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: [], FEATURES_SHEET: [], FIRINGS_SHEET: []}
     _read_workbook(workbook, [], {}, [], [], [], events)
+    return _join_firings(events[FIRINGS_SHEET])[1]
 
 
 # Расхождение здесь — сломанная выгрузка, а не повтор с другим разрезом: такой код не исключается.
@@ -1434,9 +1437,15 @@ def _firing_positions(header) -> dict[str, int]:
     return positions
 
 
+def _firing_count(value: object) -> int | None:
+    written = getattr(value, "text", value)
+    return None if isinstance(written, str) and AMBIGUOUS_COUNT.fullmatch(written) else audience_count(value)
+
+
 def _read_firings(sheet, header) -> tuple[dict[tuple, int], list[str]]:
     """Суммы по (канал, день, роль, триггер, сценарий) и ошибки строк — номер и причина, без значений ячеек."""
     positions = _firing_positions(header)
+    source = getattr(sheet, "source", None) or sheet.title
     counters = {index for index, written in enumerate(header) if written and written.casefold() in FIRING_COUNTERS}
     by_os = next((index for index, written in enumerate(header) if written and written.casefold() == "ос"), None)
     dates = functools.lru_cache(maxsize=None)(as_date)
@@ -1452,7 +1461,7 @@ def _read_firings(sheet, header) -> tuple[dict[tuple, int], list[str]]:
         day, role = dates(row[positions["date"]]), as_role(row[positions["role"]])
         trigger = as_text(row[positions["trigger"]])
         scenario = as_text(row[positions["scenario"]]) if "scenario" in positions else None
-        count = audience_count(row[positions["count"]])
+        count = _firing_count(row[positions["count"]])
         key = (channel, day, role, trigger, scenario)
         cut = tuple(value for index, value in enumerate(row) if index not in counters)
         split = by_os is not None and as_text(row[by_os]) is not None
@@ -1466,7 +1475,7 @@ def _read_firings(sheet, header) -> tuple[dict[tuple, int], list[str]]:
                   else "смешаны срабатывания с ОС и без" if with_os.setdefault(key, split) != split
                   else None)
         if reason:
-            problems.append(f"{FIRINGS_SHEET}:{number}: {reason}")
+            problems.append(f"{source}:{number}: {reason}")
             continue
         seen.add(cut)
         totals[key] = totals.get(key, 0) + count
@@ -1482,7 +1491,8 @@ def _join_firings(parts: list[tuple[int, dict[tuple, int], list[str]]]) -> tuple
         joined.update((key, (position, count)) for key, count in totals.items())
     used = {position for position, _ in joined.values()} | {position for position, _, _ in parts[-1:]}
     return ([FiringRow(*key, count) for key, (_, count) in joined.items()],
-            [problem for _, _, problems in parts for problem in problems],
+            # Часть заменена целиком — её ошибки на веса уже не влияют
+            [problem for position, totals, problems in parts if position in used or not totals for problem in problems],
             [position for position, _, _ in parts if position not in used])
 
 

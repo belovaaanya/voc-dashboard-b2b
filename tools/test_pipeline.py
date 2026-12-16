@@ -227,10 +227,6 @@ def break_firing_row(extract):
     extract.firing_problems.append("firings:2: нечитаемая дата срабатываний")
 
 
-def break_firing_channel(extract):
-    extract.firings.append(vs.FiringRow("Чужой", date(2026, 5, 1), "Бухгалтер", "Платёж", None, 1))
-
-
 def break_feature_milestone(extract):
     """В сэмпле лист rollouts_data есть: поломка делает веху нечитаемой."""
     extract.features[0] = replace(extract.features[0], milestones=("первое августа", None, None))
@@ -494,7 +490,6 @@ CASES = [
     ("audience-rows", break_audience_duplicate),
     ("audience-rows", break_audience_count),
     ("firing-rows", break_firing_row),
-    ("firing-rows", break_firing_channel),
     ("feature-rows", break_feature_milestone),
     ("feature-rows", break_feature_name),
     ("feature-rows", break_feature_flag),

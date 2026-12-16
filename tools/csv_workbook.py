@@ -50,11 +50,14 @@ class CsvNumber(float):
         return self.text
 
 
-def _split_name(file_name: str) -> tuple[str, str]:
+def file_stem(file_name: str) -> str:
     """NFC, потому что macOS отдаёт имена файлов в NFD."""
     name = unicodedata.normalize("NFC", Path(file_name).name)
-    if name.casefold().endswith(SUFFIX):
-        name = name[: -len(SUFFIX)]
+    return name[: -len(SUFFIX)] if name.casefold().endswith(SUFFIX) else name
+
+
+def _split_name(file_name: str) -> tuple[str, str]:
+    name = file_stem(file_name)
     title, _, label = name.partition(FRAGMENT_SEPARATOR)
     return NUMBER_PREFIX.sub("", title.strip()), label.strip()
 

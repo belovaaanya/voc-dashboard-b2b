@@ -549,11 +549,12 @@ class ImportTest(unittest.TestCase):
         header = ["канал", "дата", "роль", "триггер", "срабатываний", "ос"]
         good = ["АБМ", "05.10.2026", "Бухгалтер", "Платёж", 10, None]
         extract = self.firings_workbook(header, good, good, [*good[:5], "ios"], ["АБМ", "секрет", *good[2:]], [*good[:4], 1.5, None],
-                                        [None, *good[1:]], [*good[:2], None, *good[3:]], [*good[:3], None, 1, None], ["Секрет", *good[1:]])
+                                        [None, *good[1:]], [*good[:2], None, *good[3:]], [*good[:3], None, 1, None], [*good[:4], "1,000", None], ["Секрет", *good[1:]])
         problems = cd.check_firing_rows(extract)
-        for line, phrase in ((3, "повтор"), (4, "смешаны"), (5, "дата"), (6, "не целое"), (7, "канал"), (8, "роль"), (9, "триггер")):
+        for line, phrase in ((3, "повтор"), (4, "смешаны"), (5, "дата"), (6, "не целое"), (7, "канал"), (8, "роль"), (9, "триггер"), (10, "не целое")):
             self.assertTrue(any(item.startswith(f"firings:{line}:") and phrase in item for item in problems), (line, problems))
-        self.assertIn("незнакомый канал", problems[-1])
+        self.assertEqual(len(problems), 8)
+        self.assertIn("import-firings-channel", cd.import_warnings(extract))
         self.assertNotIn("екрет", " ".join(problems))
         self.assertEqual(extract.firings[0].count, 10)
 

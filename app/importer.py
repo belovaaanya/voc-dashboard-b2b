@@ -26,14 +26,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from check_data import extract_checks, import_warnings
-from csv_workbook import FRAGMENT_SEPARATOR, CsvSheet, CsvWorkbook, fragment_label, sheet_name
+from csv_workbook import FRAGMENT_SEPARATOR, CsvSheet, CsvWorkbook, file_stem, fragment_label, sheet_name
 from voc_schema import (
     AUDIENCE_SHEET, CHANNEL_ALIASES, DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, FEATURES_SHEET, FIRINGS_SHEET, INCIDENTS_SHEET, INSIGHTS_SHEET,
     LABELS_SHEET, PLAN_SHEET, PIN_FIELDS, ROLLOUTS_SHEET,
     SchemaError, as_channel, has_fragments, is_firings_export, is_rating_sheet, read_extract, read_service_sheets,
 )
 from import_messages import (
-    NO_PINS, NOT_CSV, PRUNE_STALE, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
+    NO_PINS, NOT_CSV, PRUNE_STALE, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_FIRINGS, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
 )
 from xlsx_to_json import (PINS_ROLE, ConversionError, add_pins, build_pins, find_unmapped, read_manifest, reject_unrepresentable, remember_plans,
                           write_data)
@@ -59,6 +59,7 @@ WARNING_HINTS = {
     "import-pins-differ": "У части оценок U-pin или X-pin в разных строках различаются — взят первый.",
     "import-emotion-invalid": "В разметке эмоций есть накал вне 0–3 или непонятный флаг — эти значения не учитываются.",
     "import-incident-invalid-effect": "У части аварий доля затронутых отрицательная — на экране она отмечена как некорректная в источнике.",
+    "import-firings-channel": "В счётчике срабатываний есть канал без оценок — его строки не учитываются.",
     "import-unmapped": "Часть операций не нашлась в справочнике — они в группе «Без сопоставления». Чтобы их разнести, дополните справочник.",
 }
 
@@ -213,8 +214,8 @@ class SheetStore:
         titles = [sheet_name(name) for name in names]
         if not names or any(not name.casefold().endswith(".csv") or not title for name, title in zip(names, titles)):
             raise ImportFailed([_error("not-csv", NOT_CSV)])
-        # Части листа оценок и счётчика срабатываний различаются меткой; служебный лист только один.
-        keys = [(title, fragment_label(name) if has_fragments(title) else "") for name, title in zip(names, titles)]
+        # Служебный лист только один; части остальных листов до чтения файла различимы лишь полным именем.
+        keys = [file_stem(name) if has_fragments(title) else title for name, title in zip(names, titles)]
         if len(set(keys)) != len(keys):
             raise ImportFailed([_error("duplicate-sheet", SAME_SHEET)])
 
@@ -253,7 +254,7 @@ class SheetStore:
         title, label = sheet_name(name), fragment_label(name)
         if title != FIRINGS_SHEET and self._is_firings_export(file):
             # Имя файла хранилища — метка части: иначе он читался бы листом оценок
-            title, label = FIRINGS_SHEET, title
+            title, label = FIRINGS_SHEET, file_stem(name)
         return {"name": title, "label": label, "file": file, "updated_at": _now(), "source": name}
 
     def _is_firings_export(self, file: str) -> bool:
@@ -279,6 +280,9 @@ class SheetStore:
         """
         try:
             self.check_names([_file_name(entry) for entry in staged])
+            parts = {(entry["name"], entry["label"] if has_fragments(entry["name"]) else "") for entry in staged}
+            if len(parts) != len(staged):
+                raise ImportFailed([_error("duplicate-sheet", SAME_SHEET)])
         except ImportFailed:
             self.discard(staged)
             raise
@@ -392,7 +396,8 @@ class SheetStore:
         kept = []
         for entry in valid:
             try:
-                self._read([entry], read_service_sheets)
+                if problems := self._read([entry], read_service_sheets):
+                    raise ImportFailed([_error("firing-rows", hint) for hint in check_messages("firing-rows", problems, [])])
                 kept.append(entry)
             except ImportFailed as failure:
                 errors.extend(_explain([entry], failure.errors))
@@ -452,6 +457,8 @@ class SheetStore:
                 raise ImportFailed([_error("replace-one", REPLACE_ONE)])
             if not is_rating_sheet(name) or name not in {item["name"] for item in self.sheets()}:
                 raise ImportFailed([_error("replace-unknown", REPLACE_UNKNOWN)])
+            if staged[0]["name"] == FIRINGS_SHEET:
+                raise ImportFailed([_error("replace-other", REPLACE_FIRINGS.format(file=_file_name(staged[0])))])
             other = self._other_channel(name, staged[0])
             if other:
                 raise ImportFailed([_error("replace-other", REPLACE_OTHER.format(file=_file_name(staged[0]), other=other, channel=name))])
@@ -575,6 +582,8 @@ class SheetStore:
             workbook = CsvWorkbook([(entry["name"], self.sheets_dir / entry["file"]) for entry in entries])
             for sheet, entry in zip(workbook.worksheets, entries):
                 sheet.excluded_codes = frozenset(entry.get("excluded", ()))
+                # Частей счётчика несколько: ошибка строки называет файл, а не лист
+                sheet.source = file_stem(_file_name(entry))
             return read(workbook)
         except SchemaError as error:
             raise ImportFailed([_error("schema", schema_message(str(error).split("\n", 1)[0]))]) from None

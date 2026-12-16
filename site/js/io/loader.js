@@ -105,7 +105,7 @@ export async function loadReference(source) {
   return normalizeReference(await fetchJson(url, 'default'), url);
 }
 
-/* Срабатывания — отдельным файлом и только если лист загружен (data-model §3.8) */
+/* Срабатывания — отдельным файлом и только если лист загружен (data-model §3.8); без них работает всё, кроме VOC 2.1 */
 async function loadFirings(source) {
   if (!hasRole(source, 'firings')) return null;
   const url = fileUrl(source, 'firings');
@@ -124,7 +124,10 @@ export function startLoading() {
       const [rows, reference, firings] = await Promise.all([
         loadRatings(source),
         hasRole(source, 'reference') ? loadReference(source) : Promise.resolve(null),
-        loadFirings(source),
+        loadFirings(source).catch((error) => {
+          console.error(error);
+          return null;
+        }),
       ]);
       return { source, rows, reference: reference && firings ? { ...reference, firings } : reference };
     });

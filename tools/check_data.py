@@ -323,10 +323,8 @@ def check_audience_rows(extract: Extract) -> list[str]:
 
 
 def check_firing_rows(extract: Extract) -> list[str]:
-    """Срабатывания триггеров: строки, которые не вошли бы в веса VOC 2.1, и незнакомый канал."""
-    known = {*extract.channels, *CHANNEL_ALIASES.values()}
-    strange = sum(row.channel not in known for row in extract.firings)
-    return [*extract.firing_problems, *([f"firings: незнакомый канал срабатываний, строк {strange}"] if strange else [])]
+    """Срабатывания триггеров: строки, которые не вошли бы в веса VOC 2.1."""
+    return list(extract.firing_problems)
 
 
 def check_feature_rows(extract: Extract) -> list[str]:
@@ -903,6 +901,9 @@ def import_warnings(extract: Extract, *, local=False) -> list[str]:
     # Эмоция вне списка, накал вне 0–3 или непонятный флаг: значение не учитывается, сборка идёт (`J-347`)
     if any(rating.emotion_invalid for rating in extract.ratings):
         codes.append("import-emotion-invalid")
+    known = {*extract.channels, *CHANNEL_ALIASES.values()}
+    if any(row.channel not in known for row in extract.firings):
+        codes.append("import-firings-channel")
     if local:
         for code, check in (("import-extra-segment", lambda e: any(r.segment not in SEGMENTS + ["", NO_SEGMENT] for r in e.ratings)),
                             ("import-extra-os", check_device_os), ("import-unmapped", check_dictionary_join)):
