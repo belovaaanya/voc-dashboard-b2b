@@ -575,8 +575,14 @@ export function renderRoles(block, context) {
   const name = [context.label('channel', context.state.channel), ...roleFilters(context).map(({ selected }) => selected.join(', '))].join(' · ');
   const heading = data?.weighted ? 'VOC 2.1 ролей' : 'VOC ролей';
   block.setTitle(data ? `${heading} · ${name} · ${monthTitle(data.month)}` : `${heading} · ${name}`);
-  if (!data?.roles.length) return unavailable(block);
-  block.setHead({ controls: [...(blockShown('voc-21', context.developer) ? [versionSwitch(context)] : []), segmented({
+  const versions = blockShown('voc-21', context.developer) ? [versionSwitch(context)] : [];
+  if (!data?.roles.length) {
+    unavailable(block);
+    /* Иначе из VOC 2.1 без размеченных ролей не вернуться в VOC 1.0 */
+    if (versions.length) block.setHead({ controls: versions });
+    return;
+  }
+  block.setHead({ controls: [...versions, segmented({
     label: 'Шаг линии ролей',
     options: ROLE_SCALES,
     selected: roleScale,
@@ -700,6 +706,7 @@ export function rolePointTitle(point, months) {
   const name = monthName(`${point.month}-01`);
   const step = months ? `${name[0].toUpperCase()}${name.slice(1)} ${point.month.slice(0, 4)}` : formatInterval({ from: point.from, to: point.to });
   if (!point.count) return `${step}: нет оценок`;
+  if (point.voc === null) return `${step}: нет данных для VOC 2.1, ${formatRatings(point.count)}`;
   return `${step}: VOC ${vocText(point.voc)}, ${formatRatings(point.count)}`;
 }
 

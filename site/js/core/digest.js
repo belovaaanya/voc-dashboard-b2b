@@ -531,14 +531,15 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
     roles: roles.map((role) => {
       const { match, rule, special } = rules.get(role);
       const pick = (list) => list.filter(match);
-      const scenarios = (ratings, range) => weightedVoc({ ratings, reference, firings: reference?.firings ?? [], period: range, channel, role });
+      const firings = weighted ? (reference?.firings ?? []).filter((firing) => firing.channel === channel && firing.role === role) : [];
+      const scenarios = (ratings, range) => weightedVoc({ ratings, reference, firings, period: range, channel, role });
       const measure = (list, range) => {
         const ratings = pick(list);
         return weighted ? { ...ratingsVoc(ratings), voc: scenarios(ratings, range).voc } : ratingsVoc(ratings);
       };
       const now = measure(current, { from, to });
       const was = measure(previous, monthRange(previousMonth));
-      const external = roleRule(channel, role).external && !(weighted && now.count);
+      const external = roleRule(channel, role).external && !(weighted && rows.some(match));
       const detail = weighted ? scenarios(pick(current), { from, to }) : null;
       return {
         role,

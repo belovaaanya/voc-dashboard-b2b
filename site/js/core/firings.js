@@ -99,7 +99,7 @@ export function parseFirings(table, { channels = null } = {}) {
       errors.push({ row: line, reason });
       return;
     }
-    const key = [row.channel, row.date, row.role, row.trigger].join('\u0000');
+    const key = [row.channel, row.date, row.role, row.trigger, row.scenario ?? ''].join('\u0000');
     const same = seen.get(key) ?? [];
     if (same.some(({ os }) => os === row.os)) errors.push({ row: line, reason: 'повтор строки' });
     /* Общая строка и строки по ОС одного дня сложились бы в двойной вес */

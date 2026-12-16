@@ -209,3 +209,8 @@ test('сценарий из счётчика даёт вес триггеру б
   assert.equal(result.scenarios.find(({ scenario }) => scenario === 'Подтверждение кэшбека').weight, 500);
   assert.equal(result.coverage.unmappedFirings, 0);
 });
+
+test('сценарий справочника важнее счётчика: вес и оценки триггера остаются в одной группе', () => {
+  const renamed = paperFirings.map((row) => ({ ...row, scenario: 'Другое имя' }));
+  assert.equal(calc(paperRatings, renamed).voc, calc(paperRatings, paperFirings).voc);
+});

@@ -36,8 +36,7 @@ const productOf = ({ products }) => (products.size === 1 ? [...products][0] : nu
 export function weightedVoc({ ratings, reference, firings, period, channel, role, slice = null, weightsOs = null }) {
   const mapping = reference?.operations?.[channel] ?? {};
   /* Без сценариев VOC 2.1 не подменяется продуктом: срабатывания и оценки уходят в покрытие, VOC — null с причиной */
-  const hasScenarios = Object.values(mapping).some((entry) => entry?.scenario)
-    || firings.some((firing) => firing.channel === channel && firing.scenario);
+  const hasScenarios = Object.values(mapping).some((entry) => entry?.scenario);
   const scenarios = new Map();
   const unmappedTriggers = new Map();
   let firingsWithoutOs = 0;
@@ -49,8 +48,8 @@ export function weightedVoc({ ratings, reference, firings, period, channel, role
       continue;
     }
     const entry = mapping[firing.trigger];
-    /* Сценарий счётчика — первым: у триггера без оценок в выгрузке оценок его нет, а вес нужен */
-    const scenario = firing.scenario ?? entry?.scenario;
+    /* Первым — сценарий справочника, по нему же сгруппированы оценки; счётчик называет его триггеру без оценок */
+    const scenario = entry?.scenario ?? firing.scenario;
     if (scenario) {
       const found = scenarioEntry(scenarios, scenario);
       found.weight += firing.count;

@@ -8,7 +8,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 globalThis.location = { hostname: 'localhost', search: '', reload() {} };
 
 const { buildRoles } = await import('../site/js/core/digest.js');
-const { digestRole, renderRoles } = await import('../site/js/blocks/digest.js');
+const { digestRole, renderRoles, rolePointTitle } = await import('../site/js/blocks/digest.js');
 const { createBlock } = await import('../site/js/shell/block.js');
 const { readState, toSearch } = await import('../site/js/state/url-state.js');
 const { resolveState } = await import('../site/js/state/resolve-state.js');
@@ -132,4 +132,22 @@ test('ссылка хранит VOC 2.1, неизвестная версия и 
 test('лист срабатываний в справочнике необязателен, но обязан быть массивом', () => {
   assert.deepEqual(normalizeReference({}).firings, []);
   assert.throws(() => normalizeReference({ firings: {} }), /firings не является массивом/);
+});
+
+test('в VOC 2.1 без размеченных ролей тумблер остаётся: вернуться в VOC 1.0 можно', () => {
+  const tabs = draw(renderRoles, { channelRows: [rated('2026-05-14', 4, PAYMENT, null, 'СБ')] }).querySelectorAll('[role="tab"]');
+  assert.deepEqual(tabs.map((tab) => tab.dataset.label), ['VOC 1.0', 'VOC 2.1']);
+});
+
+test('неделя с оценками без VOC 2.1 называет причину в подсказке линии', () => {
+  const point = { from: '2026-05-11', to: '2026-05-17', voc: null, count: 2 };
+  assert.match(rolePointTitle(point, false), /нет данных для VOC 2\.1/);
+  assert.match(rolePointTitle({ ...point, voc: 4 }, false), /VOC 4,00/);
+});
+
+test('Альфа-Босс АБМ с оценками в другом месяце — пустой месяц, а не «Данные — в Кубе»', () => {
+  const boss = [rated('2026-04-14', 5, PAYMENT, 'Альфа-Босс'), rated('2026-05-14', 5, PAYMENT)].map((row) => ({ ...row, channel: 'АБМ' }));
+  const external = (list) => roleNamed(roles({ rows: list, channel: 'АБМ' }), 'Альфа-Босс').external;
+  assert.equal(external(boss), false);
+  assert.equal(external(boss.slice(1)), true, 'оценок роли в выгрузке нет совсем');
 });
