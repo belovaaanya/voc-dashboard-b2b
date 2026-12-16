@@ -707,6 +707,11 @@
   --role-avatar-size: calc(var(--space-10) + var(--space-8));
 }
 
+.card--role[data-plan-glow^='below'] {
+  --card-plan-hold: var(--role-glow-below-hold);
+  --card-plan-shape: ellipse min(var(--role-glow-below-width), var(--pointer-lean-width)) var(--role-glow-below-height) at var(--pointer-lean-at);
+}
+
 .card--role[data-plan-glow='below'] {
   --card-plan-glow: var(--role-glow-below-soft);
   --card-plan-glow-rim: var(--role-glow-below-rim-soft);

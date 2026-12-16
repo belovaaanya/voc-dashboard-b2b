@@ -2315,6 +2315,7 @@ b {
   --plan-glow: var(--card-plan-glow, var(--plan-glow-soft));
   --plan-glow-rim: var(--card-plan-glow-rim, var(--plan-glow-rim-soft));
   --plan-shape: var(--card-plan-shape, var(--plan-glow-shape));
+  --plan-hold: var(--card-plan-hold, 0%);
   --plan-rim-shape: var(--card-plan-rim-shape, var(--plan-glow-rim-shape));
   position: relative;
   isolation: isolate;
@@ -2342,7 +2343,7 @@ b {
 
 .card--plan-glow[data-plan-glow]:not(:has(.state))::before {
   inset: 0;
-  background: radial-gradient(var(--plan-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow), transparent), transparent);
+  background: radial-gradient(var(--plan-shape), color-mix(in srgb, var(--plan-tone) var(--plan-glow), transparent) var(--plan-hold), transparent);
 }
 
 /* Рамка тона гаснет от угла: кольцо-маска поверх обычной рамки карточки — той же толщины, что рамка (в светлой теме
