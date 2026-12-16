@@ -28,9 +28,9 @@ from pathlib import Path
 from check_data import extract_checks, import_warnings
 from csv_workbook import FRAGMENT_SEPARATOR, CsvSheet, CsvWorkbook, fragment_label, sheet_name
 from voc_schema import (
-    AUDIENCE_SHEET, CHANNEL_ALIASES, DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, FEATURES_SHEET, INCIDENTS_SHEET, INSIGHTS_SHEET,
+    AUDIENCE_SHEET, CHANNEL_ALIASES, DICTIONARY_SHEET, DICTIONARY_SHEET_PREFIX, FEATURES_SHEET, FIRINGS_SHEET, INCIDENTS_SHEET, INSIGHTS_SHEET,
     LABELS_SHEET, PLAN_SHEET, PIN_FIELDS, ROLLOUTS_SHEET,
-    SchemaError, as_channel, is_rating_sheet, read_extract, read_service_sheets,
+    SchemaError, as_channel, has_fragments, is_firings_export, is_rating_sheet, read_extract, read_service_sheets,
 )
 from import_messages import (
     NO_PINS, NOT_CSV, PRUNE_STALE, READ_ENCODING, READ_TABLE, REPLACE_ONE, REPLACE_OTHER, REPLACE_UNKNOWN, SAME_SHEET, check_messages, schema_message,
@@ -45,7 +45,7 @@ INDEX = "index.json"
 PLAN_HISTORY = "plan_history.json"
 # Служебные листы схема узнаёт по точному имени; иначе лист читается как лист оценок.
 SERVICE_SHEETS = (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, AUDIENCE_SHEET, FEATURES_SHEET,
-                  DICTIONARY_SHEET)
+                  FIRINGS_SHEET, DICTIONARY_SHEET)
 
 # Подсказки предупреждений — тот же тон, что SAFE_HINTS: без значений ячеек.
 WARNING_HINTS = {
@@ -213,8 +213,8 @@ class SheetStore:
         titles = [sheet_name(name) for name in names]
         if not names or any(not name.casefold().endswith(".csv") or not title for name, title in zip(names, titles)):
             raise ImportFailed([_error("not-csv", NOT_CSV)])
-        # Части одного листа оценок различаются меткой; служебный лист только один.
-        keys = [(title, fragment_label(name) if is_rating_sheet(title) else "") for name, title in zip(names, titles)]
+        # Части листа оценок и счётчика срабатываний различаются меткой; служебный лист только один.
+        keys = [(title, fragment_label(name) if has_fragments(title) else "") for name, title in zip(names, titles)]
         if len(set(keys)) != len(keys):
             raise ImportFailed([_error("duplicate-sheet", SAME_SHEET)])
 
@@ -250,7 +250,17 @@ class SheetStore:
         except BaseException:
             self.discard([{"file": file}])
             raise
-        return {"name": sheet_name(name), "label": fragment_label(name), "file": file, "updated_at": _now(), "source": name}
+        title, label = sheet_name(name), fragment_label(name)
+        if title != FIRINGS_SHEET and self._is_firings_export(file):
+            # Имя файла хранилища — метка части: иначе он читался бы листом оценок
+            title, label = FIRINGS_SHEET, title
+        return {"name": title, "label": label, "file": file, "updated_at": _now(), "source": name}
+
+    def _is_firings_export(self, file: str) -> bool:
+        try:
+            return is_firings_export(next(CsvSheet("", self.sheets_dir / file).iter_rows(max_row=1), ()))
+        except (UnicodeDecodeError, csv.Error, ValueError, OSError):
+            return False  # нечитаемый файл — отказ даст сборка, с её подсказкой
 
     def discard(self, staged: list[dict]) -> None:
         for entry in staged:
@@ -406,9 +416,9 @@ class SheetStore:
             same = [index for index, current in enumerate(entries) if current["name"] == entry["name"]]
             if not same:
                 entries.append(entry)
-            elif is_rating_sheet(entry["name"]) and versioned:
+            elif has_fragments(entry["name"]) and versioned:
                 self._place_version(entries, same, entry)
-            elif is_rating_sheet(entry["name"]):
+            elif has_fragments(entry["name"]):
                 entries.insert(same[-1] + 1, entry)
             else:
                 entries[same[-1]] = entry

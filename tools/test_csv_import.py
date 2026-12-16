@@ -327,6 +327,31 @@ class PartialImportTest(unittest.TestCase):
         self.assertEqual(result["rejected"][0]["hint"], "Файл «audience», строка 2: месяц не читается. Запишите его как 2026-10 или датой первого дня: 01.10.2026.")
         self.assertTrue(self.built(), "без листа аудитории дашборд собран")
 
+    def test_firings_months_accumulate_and_a_repeated_month_replaces_its_days(self):
+        """Счётчик хранилища — под своим именем файла; октябрь не стирает ноябрь, повтор ноября не удваивает веса."""
+        def counter(day, count):
+            return ("product_channel_type,person,operation,create_date,cnt_trigger\n"
+                    f"ЮЛ: Мобильное приложение (АБМ),БУХГАЛТЕР,Платёж,{day},{count}\n").encode()
+
+        def stored():
+            return [(entry["name"], entry["label"]) for entry in self.store.sheets() if entry["name"] == "firings"]
+
+        def counted():
+            extract = self.store._build(self.store.sheets())
+            return sorted((row.date.isoformat(), row.count) for row in extract.firings)
+
+        result = self.load(*self.good, ("счётчик_ноябрь.csv", counter("2026-11-01", 100)))
+        self.assertEqual(result["rejected_files"], [])
+        self.assertEqual(stored(), [("firings", "счётчик_ноябрь")])
+        self.load(("счётчик_октябрь.csv", counter("2026-10-01", 30)))
+        self.assertEqual(counted(), [("2026-10-01", 30), ("2026-11-01", 100)])
+        self.load(("счётчик_ноябрь_2.csv", counter("2026-11-01", 120)))
+        self.assertEqual(counted(), [("2026-10-01", 30), ("2026-11-01", 120)])
+        self.assertEqual(stored(), [("firings", "счётчик_октябрь"), ("firings", "счётчик_ноябрь_2")], "заменённая часть не копится")
+        broken = self.load(*self.good, ("счётчик_сентябрь.csv", counter("сентябрь", 5)))
+        self.assertEqual(broken["rejected_files"], ["счётчик_сентябрь.csv"])
+        self.assertIn("строка 2: нет даты", broken["rejected"][0]["hint"])
+
     def test_features_sheet_imports_with_the_others(self):
         """Вехи раскатки фич — в том же окне: `;` и cp1251, как выгрузка; ошибка строки — фразой без значений."""
         header = "feature_name;description;version;rollout_10k;rollout_100k;rollout_active_all;not_planned_for_all\n"
@@ -376,6 +401,7 @@ class PartialImportTest(unittest.TestCase):
             ("incidents:1: event-duplicate-column", "«incidents»"),
             ("event-duplicate-column: повтор", "«rollouts»"),
             ("лист «audience»: нет обязательных колонок ['канал', 'сегмент', 'месяц', 'mau']", "должны быть: канал, сегмент, месяц, mau, получили опрос"),
+            ("лист «firings»: нет обязательных колонок ['дата']", "должны быть: канал, дата, роль, триггер, срабатываний"),
             ("лист «rollouts_data»: нет обязательных колонок ['rollout_10k']", "должны быть: feature_name, version, rollout_10k"),
             ("строк, которые нельзя сконвертировать: 3", "не удалось прочитать"),
         ):

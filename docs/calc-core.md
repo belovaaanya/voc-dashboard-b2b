@@ -37,7 +37,7 @@ DOM, загрузку данных и форматирование строк я
 | [`site/js/core/sufficiency.js`](../site/js/core/sufficiency.js) | достаточность выборки | `D-25` |
 | [`site/js/core/round.js`](../site/js/core/round.js) | округление на выводе | `D-21` |
 | [`site/js/core/voc-weighted.js`](../site/js/core/voc-weighted.js) | VOC 2.1 роли: средневзвешенное VOC сценариев по срабатываниям триггеров, покрытие ([§9](#9-voc-21-средневзвешенный-по-срабатываниям)) | `D-65` |
-| [`site/js/core/firings.js`](../site/js/core/firings.js) | разбор листа срабатываний `firings` ([data-model §3.8](data-model.md#38-лист-firings-срабатывания-триггеров)) | `D-65` |
+| [`site/js/core/firings.js`](../site/js/core/firings.js) | развёртка файла срабатываний `firings` в строки по дням ([data-model §3.8](data-model.md#38-лист-firings-срабатывания-триггеров)) | `D-65` |
 
 Тесты — `test/*.test.js`, встроенный runner:
 

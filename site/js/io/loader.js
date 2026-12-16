@@ -5,6 +5,8 @@
   уточняется сессией data pipeline, и правка затрагивает только этот файл.
 */
 
+import { expandFirings } from '../core/firings.js';
+
 const DATA_DIR = 'data/';
 const FIXTURE_DIR = 'fixture/';
 
@@ -103,6 +105,15 @@ export async function loadReference(source) {
   return normalizeReference(await fetchJson(url, 'default'), url);
 }
 
+/* Срабатывания — отдельным файлом и только если лист загружен (data-model §3.8) */
+async function loadFirings(source) {
+  if (!hasRole(source, 'firings')) return null;
+  const url = fileUrl(source, 'firings');
+  const file = await fetchJson(url, 'default');
+  if (!Array.isArray(file?.dates) || !Array.isArray(file?.items)) throw new Error(`${url}: нет массивов dates и items (data-model §7)`);
+  return expandFirings(file);
+}
+
 let opening = null;
 
 /** Данные открытия страницы: манифест, затем ratings и reference параллельно; один запуск на страницу. */
@@ -110,11 +121,12 @@ export function startLoading() {
   if (!opening) {
     opening = loadSource().then(async (source) => {
       if (source.source === SOURCE_EMPTY) return { source, rows: [], reference: null };
-      const [rows, reference] = await Promise.all([
+      const [rows, reference, firings] = await Promise.all([
         loadRatings(source),
         hasRole(source, 'reference') ? loadReference(source) : Promise.resolve(null),
+        loadFirings(source),
       ]);
-      return { source, rows, reference };
+      return { source, rows, reference: reference && firings ? { ...reference, firings } : reference };
     });
     /* Ошибку обрабатывает main.js; до его подписки она не должна считаться необработанной */
     opening.catch(() => {});

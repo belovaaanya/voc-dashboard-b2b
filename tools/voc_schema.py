@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import functools
 import gc
 import hashlib
 import os
@@ -192,6 +193,21 @@ FEATURE_OPTIONAL_COLUMNS = ["status", "platform", "team", "functional_area", "de
 FEATURE_MILESTONES = ("rollout_10k", "rollout_100k", "rollout_active_all")
 FEATURE_FLAG_TRUE = frozenset({"true", "да", "1", "yes"})
 FEATURE_FLAG_FALSE = frozenset({"false", "нет", "0", "no"})
+# Счётчик срабатываний триггеров опроса — веса VOC 2.1 (data-model §3.8). Лист необязателен, колонки — по имени:
+# свои или выгрузки хранилища; остальные колонки (сегмент, ОС, событие) не читаются, их строки складываются.
+FIRINGS_SHEET = "firings"
+FIRING_COLUMNS = {
+    "канал": "channel", "product_channel_type": "channel",
+    "дата": "date", "create_date": "date",
+    "роль": "role", "person": "role",
+    "триггер": "trigger", "operation": "trigger",
+    "срабатываний": "count", "cnt_trigger": "count",
+    "сценарий": "scenario", "dialogschemename": "scenario",
+}
+FIRING_REQUIRED = {"channel": "канал", "date": "дата", "role": "роль", "trigger": "триггер", "count": "срабатываний"}
+# Счётчики в повтор строки не входят: одинаковый разрез с другим числом — тоже повтор
+FIRING_COUNTERS = frozenset({"срабатываний", "cnt_trigger", "cnt_xpin"})
+FIRING_EXPORT_COLUMNS = frozenset({"product_channel_type", "create_date", "person", "operation", "cnt_trigger"})
 # Аварии каналов АМ на дашборде не показываются. Обе раскладки: буквы выглядят одинаково.
 HIDDEN_INCIDENT_CHANNEL = re.compile(r"\s*[АA][МM]")
 
@@ -370,6 +386,17 @@ class FeatureRow:
     description: str | None = None
 
 
+@dataclass(frozen=True)
+class FiringRow:
+    """Срабатывания триггера за день в канале и роли: сумма строк листа firings по остальным разрезам."""
+    channel: str
+    date: date
+    role: str
+    trigger: str | None
+    scenario: str | None
+    count: int
+
+
 @dataclass
 class Extract:
     ratings: list[Rating]
@@ -389,6 +416,8 @@ class Extract:
     features: list[FeatureRow] = field(default_factory=list)
     # Сценарий ДКО триггера (None — пусто); канала нет — в его справочнике нет колонки сценария.
     scenarios: dict[str, dict[str, str | None]] = field(default_factory=dict)
+    firings: list[FiringRow] = field(default_factory=list)
+    firing_problems: list[str] = field(default_factory=list)
 
     @property
     def channels(self) -> list[str]:
@@ -401,8 +430,18 @@ class Extract:
 
 def is_rating_sheet(name: str) -> bool:
     return name not in (PLAN_SHEET, LABELS_SHEET, INSIGHTS_SHEET, ROLLOUTS_SHEET, INCIDENTS_SHEET, AUDIENCE_SHEET, FEATURES_SHEET,
-                        DICTIONARY_SHEET) \
+                        FIRINGS_SHEET, DICTIONARY_SHEET) \
         and not name.startswith(DICTIONARY_SHEET_PREFIX)
+
+
+def has_fragments(name: str) -> bool:
+    """Лист копится частями, а не заменяется целиком: оценки и счётчик срабатываний приходят по месяцам."""
+    return name == FIRINGS_SHEET or is_rating_sheet(name)
+
+
+def is_firings_export(header) -> bool:
+    """Счётчик из хранилища узнаётся по колонкам: имя файла у него своё."""
+    return FIRING_EXPORT_COLUMNS <= {str(name or "").strip().casefold() for name in header}
 
 
 def split_operations(value: object) -> list[str]:
@@ -880,23 +919,26 @@ def read_extract(workbook, *, local=False) -> Extract:
     plan: list[PlanRow] = []
     labels: list[LabelRow] = []
     insights: list[InsightRow] = []
-    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: [], FEATURES_SHEET: []}
+    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: [], FEATURES_SHEET: [], FIRINGS_SHEET: []}
 
     scenarios: dict[str, dict[str, str | None]] = {}
     dropped, overlap, missing = _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, events, scenarios)
+    firings, problems, replaced = _join_firings(events[FIRINGS_SHEET])
+    dropped += replaced
     if not ratings:
         raise SchemaError("в выгрузке нет ни одного листа оценок")
     extract = Extract(ratings, dictionaries, plan, labels, insights,
                       import_warnings=["import-fragments-overlap"] if overlap else [],
                       rollouts=events[ROLLOUTS_SHEET], incidents=events[INCIDENTS_SHEET],
                       dropped_fragments=dropped, audience=events[AUDIENCE_SHEET], missing_from_fragments=missing,
-                      features=events[FEATURES_SHEET], scenarios=scenarios)
+                      features=events[FEATURES_SHEET], scenarios=scenarios,
+                      firings=firings, firing_problems=problems)
     return prepare_import(extract, local=local)
 
 
 def read_service_sheets(workbook) -> None:
     """Только формат листов: связи с оценками проверит сборка, когда оценки появятся."""
-    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: [], FEATURES_SHEET: []}
+    events = {ROLLOUTS_SHEET: [], INCIDENTS_SHEET: [], AUDIENCE_SHEET: [], FEATURES_SHEET: [], FIRINGS_SHEET: []}
     _read_workbook(workbook, [], {}, [], [], [], events)
 
 
@@ -988,7 +1030,7 @@ def prepare_import(extract: Extract, *, local=False) -> Extract:
         notices.append("import-unused-plan")
     return Extract(ratings, extract.dictionaries, plan, extract.labels, extract.insights, notices,
                    extract.rollouts, extract.incidents, resolved, extract.dropped_fragments, extract.audience,
-                   extract.missing_from_fragments, extract.features, extract.scenarios)
+                   extract.missing_from_fragments, extract.features, extract.scenarios, extract.firings, extract.firing_problems)
 
 
 def _replace_older(fragments: list[tuple[int, list[Rating]]], rows: list[Rating]) -> bool:
@@ -1033,7 +1075,7 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
     shared_scenarios: dict[str, dict[str, str | None]] = {}
     for position, sheet in enumerate(workbook.worksheets):
         header = _header(sheet)
-        name = sheet.title
+        name = FIRINGS_SHEET if is_firings_export(header) else sheet.title
         if name == PLAN_SHEET:
             _require_header(name, header, PLAN_COLUMNS)
             plan.extend(_read_plan(sheet))
@@ -1052,6 +1094,8 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
             events[name].extend(_read_audience(sheet, header))
         elif name == FEATURES_SHEET:
             events[name].extend(_read_features(sheet, header))
+        elif name == FIRINGS_SHEET:
+            events[name].append((position, *_read_firings(sheet, header)))
         elif name == DICTIONARY_SHEET or name.startswith(DICTIONARY_SHEET_PREFIX):
             _read_dictionary_sheet(sheet, header, dictionaries, shared, scenarios, shared_scenarios)
         else:
@@ -1373,6 +1417,73 @@ def _read_audience(sheet, header):
             surveyed=cell(row, "получили опрос"),
             triggered=cell(row, "сработал триггер"),
         )
+
+
+def _firing_positions(header) -> dict[str, int]:
+    positions = {}
+    for index, written in enumerate(header):
+        key = FIRING_COLUMNS.get(written.casefold()) if written else None
+        if key is None:
+            continue
+        if key in positions:
+            raise SchemaError(f"лист «{FIRINGS_SHEET}»: повтор колонки '{written}'")
+        positions[key] = index
+    missing = [name for key, name in FIRING_REQUIRED.items() if key not in positions]
+    if missing:
+        raise SchemaError(f"лист «{FIRINGS_SHEET}»: нет обязательных колонок {missing}")
+    return positions
+
+
+def _read_firings(sheet, header) -> tuple[dict[tuple, int], list[str]]:
+    """Суммы по (канал, день, роль, триггер, сценарий) и ошибки строк — номер и причина, без значений ячеек."""
+    positions = _firing_positions(header)
+    counters = {index for index, written in enumerate(header) if written and written.casefold() in FIRING_COUNTERS}
+    by_os = next((index for index, written in enumerate(header) if written and written.casefold() == "ос"), None)
+    dates = functools.lru_cache(maxsize=None)(as_date)
+    totals: dict[tuple, int] = {}
+    with_os: dict[tuple, bool] = {}
+    problems: list[str] = []
+    seen: set[tuple] = set()
+    for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+        if row is None or all(value is None for value in row):
+            continue
+        row = tuple(row) + (None,) * (len(header) - len(row))
+        channel = as_channel(row[positions["channel"]])
+        day, role = dates(row[positions["date"]]), as_role(row[positions["role"]])
+        trigger = as_text(row[positions["trigger"]])
+        scenario = as_text(row[positions["scenario"]]) if "scenario" in positions else None
+        count = audience_count(row[positions["count"]])
+        key = (channel, day, role, trigger, scenario)
+        cut = tuple(value for index, value in enumerate(row) if index not in counters)
+        split = by_os is not None and as_text(row[by_os]) is not None
+        reason = ("не указан канал срабатываний" if not channel
+                  else "нечитаемая дата срабатываний" if day is None
+                  else "пустая роль срабатываний" if not role
+                  # Триггер хранилища бывает пустым: вес всё равно известен по сценарию
+                  else "пустой триггер и сценарий срабатываний" if not trigger and not scenario
+                  else "число срабатываний не целое" if count is None
+                  else "повтор строки срабатываний" if cut in seen
+                  else "смешаны срабатывания с ОС и без" if with_os.setdefault(key, split) != split
+                  else None)
+        if reason:
+            problems.append(f"{FIRINGS_SHEET}:{number}: {reason}")
+            continue
+        seen.add(cut)
+        totals[key] = totals.get(key, 0) + count
+    return totals, problems
+
+
+def _join_firings(parts: list[tuple[int, dict[tuple, int], list[str]]]) -> tuple[list[FiringRow], list[str], list[int]]:
+    """Новая часть заменяет дни своих каналов в прежних: повторная выгрузка месяца не удваивает веса."""
+    joined: dict[tuple, tuple[int, int]] = {}
+    for position, totals, _ in parts:
+        fresh = {key[:2] for key in totals}
+        joined = {key: value for key, value in joined.items() if key[:2] not in fresh}
+        joined.update((key, (position, count)) for key, count in totals.items())
+    used = {position for position, _ in joined.values()} | {position for position, _, _ in parts[-1:]}
+    return ([FiringRow(*key, count) for key, (_, count) in joined.items()],
+            [problem for _, _, problems in parts for problem in problems],
+            [position for position, _, _ in parts if position not in used])
 
 
 def _read_features(sheet, header):

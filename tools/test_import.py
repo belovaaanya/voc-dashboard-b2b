@@ -524,6 +524,47 @@ class ImportTest(unittest.TestCase):
         ])
         converter.reject_unrepresentable(extract)
 
+    def firings_workbook(self, header, *rows, title=vs.FIRINGS_SHEET):
+        self.workbook()
+        workbook = load_workbook(self.source)
+        sheet = workbook.create_sheet(title)
+        for row in (header, *rows):
+            sheet.append(row)
+        workbook.save(self.source)
+        workbook.close()
+        return vs.load(self.source)
+
+    def test_firings_export_is_known_by_columns_and_summed_over_other_cuts(self):
+        """Выгрузка хранилища — с любым именем; сегмент и ОС складываются, полное название канала — код."""
+        header = ["product_channel_type", "person", "device_os", "dialogschemename", "operation", "customersegment", "create_date", "cnt_trigger", "cnt_xpin"]
+        row = ["ЮЛ: Мобильное приложение (АБМ)", "БУХГАЛТЕР", "ios", "Платежи", "Платёж", "ММБ", "2026-10-05", 10, 3]
+        other = [*row[:2], "and", *row[3:5], "СБ", "2026-10-05", 5, 2]
+        unnamed = [*row[:4], None, "СБ", "2026-10-06", 7, 2]
+        extract = self.firings_workbook(header, row, other, unnamed, title="выгрузка_123")
+        self.assertEqual(cd.check_firing_rows(extract), [], "positive control: строки корректны")
+        self.assertEqual([(item.channel, item.date.isoformat(), item.role, item.trigger, item.scenario, item.count) for item in extract.firings],
+                         [("АБМ", "2026-10-05", "Бухгалтер", "Платёж", "Платежи", 15), ("АБМ", "2026-10-06", "Бухгалтер", None, "Платежи", 7)])
+
+    def test_firings_row_errors_are_row_level_without_values(self):
+        header = ["канал", "дата", "роль", "триггер", "срабатываний", "ос"]
+        good = ["АБМ", "05.10.2026", "Бухгалтер", "Платёж", 10, None]
+        extract = self.firings_workbook(header, good, good, [*good[:5], "ios"], ["АБМ", "секрет", *good[2:]], [*good[:4], 1.5, None],
+                                        [None, *good[1:]], [*good[:2], None, *good[3:]], [*good[:3], None, 1, None], ["Секрет", *good[1:]])
+        problems = cd.check_firing_rows(extract)
+        for line, phrase in ((3, "повтор"), (4, "смешаны"), (5, "дата"), (6, "не целое"), (7, "канал"), (8, "роль"), (9, "триггер")):
+            self.assertTrue(any(item.startswith(f"firings:{line}:") and phrase in item for item in problems), (line, problems))
+        self.assertIn("незнакомый канал", problems[-1])
+        self.assertNotIn("екрет", " ".join(problems))
+        self.assertEqual(extract.firings[0].count, 10)
+
+    def test_firings_file_holds_only_rated_roles_by_day(self):
+        extract = self.firings_workbook(["канал", "дата", "роль", "триггер", "срабатываний"],
+                                        ["АБМ", "05.10.2026", "Бухгалтер", "Платёж", 10], ["АБМ", "07.10.2026", "Бухгалтер", "Платёж", 4],
+                                        ["АБМ", "06.10.2026", "Без роли", "Платёж", 99])
+        extract.ratings[0] = replace(extract.ratings[0], channel="АБМ", role="Бухгалтер", mark=5)
+        self.assertEqual(converter.build_firings(extract), {"dates": ["2026-10-05", "2026-10-07"], "items": [
+            {"channel": "АБМ", "role": "Бухгалтер", "trigger": "Платёж", "counts": [10, 4]}]})
+
     def test_audience_sheet_is_optional(self):
         reference = converter.build_reference(self.workbook(), set())
         self.assertEqual(reference["audience"], [])
