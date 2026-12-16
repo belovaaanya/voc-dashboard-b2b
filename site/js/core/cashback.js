@@ -15,10 +15,17 @@ export function isCashbackTrigger(key, reference) {
 }
 
 export function dashboardRows(rows, state, reference) {
-  if (state.includeCashback !== false) return rows;
+  /* VOC 2.1 кэшбек не исключает (D-65); выбор «С кэшбеком» ждёт возврата к VOC 1.0 */
+  if (state.includeCashback !== false || state.weighted) return rows;
   const saved = cache.get(rows);
   if (saved && saved.reference === reference) return saved.rows;
-  const filtered = rows.filter((row) => !(row.operations ?? []).some((key) => isCashbackTrigger(key, reference)));
+  /* Триггеров сотни, оценок сотни тысяч: правило — один раз на триггер */
+  const verdicts = new Map();
+  const excluded = (key) => {
+    if (!verdicts.has(key)) verdicts.set(key, isCashbackTrigger(key, reference));
+    return verdicts.get(key);
+  };
+  const filtered = rows.filter((row) => !(row.operations ?? []).some(excluded));
   cache.set(rows, { reference, rows: filtered });
   /* Шапка уже отфильтровала строки, а createSelector применяет правило ещё раз: повтор возвращает тот же массив */
   cache.set(filtered, { reference, rows: filtered });

@@ -21,16 +21,17 @@ export const BELOW_PLAN = 'below';
  * Запись обязана покрывать выбранный период целиком: период, задевающий два
  * коридора, не описан ни одним из них.
  */
-function recordFor(plans, channel, segment, from, to) {
+/* У VOC 1.0 и VOC 2.1 планы разные: запись без `voc` — план VOC 1.0, и вместо плана 2.1 она не подставляется */
+function recordFor(plans, channel, segment, from, to, version) {
   return plans.find(
-    (plan) => plan?.channel === channel && (plan.segment ?? null) === segment && plan.period_from <= from && to <= plan.period_to,
+    (plan) => plan?.channel === channel && (plan.voc ?? null) === version && (plan.segment ?? null) === segment && plan.period_from <= from && to <= plan.period_to,
   ) ?? null;
 }
 
 /* План ведётся на канал: сегмент и фильтры выбор записи не меняют (J-14) */
-export function planFor(plans, { channel, from, to } = {}) {
+export function planFor(plans, { channel, from, to, version = null } = {}) {
   if (!Array.isArray(plans) || !channel || !from || !to) return null;
-  return recordFor(plans, channel, null, from, to);
+  return recordFor(plans, channel, null, from, to, version);
 }
 
 /**
@@ -51,9 +52,9 @@ export function planStatus(value, plan) {
 
 /**
  * J-85: сколько дней среза VOC дня был ниже, в коридоре и выше плана — по тому же
- * правилу, что бейдж. День без оценок или без плана не считается ни в какую сторону.
+ * правилу, что бейдж; `measure` и `version` — расчёт VOC 2.1. День без оценок или без плана не считается ни в какую сторону.
  */
-export function planDays(ratings, plans, channel) {
+export function planDays(ratings, plans, channel, { measure = voc, version = null } = {}) {
   const byDay = new Map();
   for (const rating of ratings) {
     const day = byDay.get(rating.appeal_date);
@@ -62,7 +63,7 @@ export function planDays(ratings, plans, channel) {
   }
   const days = { [BELOW_PLAN]: 0, [IN_PLAN]: 0, [ABOVE_PLAN]: 0, total: 0 };
   for (const [date, rows] of byDay) {
-    const status = planStatus(voc(rows), planFor(plans, { channel, from: date, to: date }));
+    const status = planStatus(measure(rows, { from: date, to: date }), planFor(plans, { channel, from: date, to: date, version }));
     if (!status) continue;
     days[status] += 1;
     days.total += 1;

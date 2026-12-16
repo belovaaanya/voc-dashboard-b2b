@@ -976,6 +976,19 @@ class ImportTest(unittest.TestCase):
         extract = vs.load(self.source, local=True)
         self.assertEqual([row.channel for row in extract.plan], ['НИБ'])
 
+    def test_plan_version_column_splits_plans_of_voc_1_and_2(self):
+        self.workbook(channel='НИБ')
+        book = load_workbook(self.source)
+        plan = book.create_sheet('plan')
+        plan.append([*vs.PLAN_COLUMNS, 'VOC'])
+        for version in (None, '1.0', 1, 2.1, '2,0', 'VOC 2.1', 'три'):
+            plan.append(['НИБ', None, date(2026, 8, 1), date(2026, 8, 31), 4.7, 4.8, version])
+        book.save(self.source)
+        book.close()
+        extract = vs.load(self.source, local=True)
+        self.assertEqual([row.version for row in extract.plan], [None, None, None, '2.1', '2.1', '2.1', ''])
+        self.assertEqual(cd.check_plan_rows(extract, local=True), ['plan:8: непонятная версия VOC плана'])
+
     def test_dko_group_substitution_is_scoped_and_preserves_main_category(self):
         for raw, group, expected in [
             ('Нет категории', 'Группа ОСЛК', 'Группа ОСЛК'),

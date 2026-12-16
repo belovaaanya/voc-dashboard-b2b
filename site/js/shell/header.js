@@ -17,6 +17,7 @@ import { monthPicker } from '../components/month-picker.js';
 import { dataImportControl, dataNoticeControl } from './data-import.js';
 import { appUpdateControl } from './app-update.js';
 import { focusInBar, headerRow } from './header-compact.js';
+import { switchControl } from '../components/switch.js';
 import { segmented } from '../components/segmented.js';
 import { UNGROUPED, triggerChoices, triggerGroups } from '../components/trigger-choices.js';
 import { selectionChip } from '../components/focus-chip.js';
@@ -248,16 +249,8 @@ function renderPeriod(period, manifestPeriod, onPeriodChange) {
   фильтров (редизайн). В кнопке настроек (J-230) его не находили: вернулся на виду
 */
 function cashbackSwitch(state, onChange) {
-  const item = element('label', 'filters__item filters__switch');
-  const input = element('input', 'filters__switch-input');
-  input.type = 'checkbox';
-  input.setAttribute('role', 'switch');
-  input.dataset.action = 'cashback';
-  input.checked = state.includeCashback !== false;
-  input.addEventListener('change', () => onChange?.(input.checked));
-  const track = element('span', 'filters__switch-track');
-  track.setAttribute('aria-hidden', 'true');
-  item.append(input, track, element('span', 'filters__switch-label', 'С кэшбеком'));
+  const item = switchControl({ label: 'С кэшбеком', checked: state.includeCashback !== false, action: 'cashback', onChange });
+  item.classList.add('filters__item');
   return item;
 }
 
@@ -441,24 +434,25 @@ export function renderHeader(host, context) {
   /* `month` — страница дайджеста: месяц вместо периода, фильтров среза и кэшбека нет — дайджест считается по всему каналу */
   /* `channelOnly` — «Подбор инцидентов»: правила считаются на всей выгрузке канала, период и фильтры на него не действуют */
   if (!channelOnly) barBefore.push(month ? renderMonth(month) : renderPeriod(period, manifest.period, onPeriodChange));
+  /* VOC 2.1 кэшбек не исключает (D-65): переключатель ничего бы не менял */
+  const cashback = state.weighted ? [] : [cashbackSwitch(state, onCashbackChange)];
   /* `periodOnly` — «Роли 2»: срез задаёт плитка роли, в шапке канал, период, у АБМ — ОС и «С кэшбеком» */
   if (periodOnly) {
     const platforms = platformTabs({ dimensions, filters: state.filters, onChange: (values) => onFilterChange('os', values), size: 'lg' });
     if (platforms) barBefore.push(platforms);
-    barBefore.push(cashbackSwitch(state, onCashbackChange));
+    barBefore.push(...cashback);
   } else if (month || channelOnly) {
     /* срез страница не сужает — фильтров нет */
   } else if (!slim) {
     const filters = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset);
     if (filters) barBefore.push(filters);
     /* Редизайн (макет 5362:3817): «С кэшбеком» — отдельным элементом после пилюли фильтров, без точки-разделителя */
-    barBefore.push(cashbackSwitch(state, onCashbackChange));
+    barBefore.push(...cashback);
   } else {
     /* J-174: на странице ролей из фильтров — сегмент и ОС (ОС — лишь у АБМ); за кнопку их не прячем */
     const osFilter = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys: SLIM_DIMENSIONS, more: [] });
     if (osFilter) barBefore.push(osFilter);
-    /* VOC 2.1 кэшбек не исключает (D-65): переключатель ничего бы не менял */
-    if (!state.vocVersion) barBefore.push(cashbackSwitch(state, onCashbackChange));
+    barBefore.push(...cashback);
   }
   /*
     Строка заголовка — над фильтрами (просьба пользователя 10.12, на всех страницах): h1 с именем пункта меню, на

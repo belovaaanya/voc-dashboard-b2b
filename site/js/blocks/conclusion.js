@@ -8,7 +8,7 @@ import { statusPanel } from '../components/status-panel.js';
 import { roundImpact } from '../core/round.js';
 import { asksLlm, conclusionFactors, conclusionKey, hasConclusionFactors, isConclusion } from '../core/conclusion-payload.js';
 import { buildConclusionPayload, llm } from '../io/llm-conclusion.js';
-import { calendarEventsOf, calendarReady, eventSelectionContext, insightsReady } from '../state/event-analysis.js';
+import { calendarEventsOf, calendarReady, eventSelectionContext, insightsReady, prepareCalendar } from '../state/event-analysis.js';
 
 
 /*
@@ -135,13 +135,22 @@ export function detachConclusion(block) {
   requests.delete(block);
 }
 
+const isComputed = (context) => !asksLlm(context) || (context.llm ?? llm).knownAvailability() === false;
+
 /** Расчёт среза в кэше или не нужен; ветки — как у `renderConclusion`: расчётный вывод ждёт календаря, запрос — событий payload. */
 export function conclusionReady(context) {
   if (!context.slice.length) return true;
   /* Проверка готовности идёт в кадре клика и сама пул не считает */
   if (!hasConclusionFactors(context)) return false;
-  const computed = !asksLlm(context) || (context.llm ?? llm).knownAvailability() === false;
-  return computed ? calendarReady(context) : insightsReady(context);
+  return isComputed(context) ? calendarReady(context) : insightsReady(context);
+}
+
+/** Долгое для расчётного вывода — по частям; события для запроса к LLM считает сама отрисовка. */
+export function* prepareConclusion(context) {
+  if (!context.slice.length) return;
+  conclusionFactors(context);
+  yield;
+  if (isComputed(context)) yield* prepareCalendar(context);
 }
 
 /** Скелет до расчёта — у первой отрисовки. */

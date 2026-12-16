@@ -26,8 +26,7 @@ import { ratingsForecast } from '../core/forecast.js';
 import { valueDelta } from '../components/value-delta.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { ruleHint } from '../components/rule-hint.js';
-import { blockShown } from '../core/features.js';
-import { VOC_21 } from '../core/voc-weighted.js';
+import { recentCache } from '../core/recent.js';
 import { spansYears } from '../core/timeseries.js';
 import { monthTitle } from '../components/month-picker.js';
 import { roleAvatar } from '../components/role-avatar.js';
@@ -480,7 +479,8 @@ export function renderDigestProducts(block, context) {
   VOC ролей — шапка страницы (канал, месяц, база чисел, шаг линии) и плитки четырёх ролей сеткой 2×2. Части — те же,
   что у сегментов дайджеста. Слотов ролей — `ROLE_SLOTS`
 */
-const rolesCache = new WeakMap();
+/* Оба расчёта VOC и соседние месяцы: возврат к открытому не пересчитывается */
+const rolesCache = recentCache();
 /* J-168: месяц ролей — месяц конца периода шапки: своего выбора месяца у страницы нет */
 /*
   J-174: из фильтров шапки страница ролей учитывает только сегмент (ММБ / СБ / КИБ) и ОС (iOS / Android у АБМ):
@@ -504,20 +504,26 @@ function roleRows(context) {
   return rows;
 }
 
+function rolesKey({ state }, month) {
+  return JSON.stringify([state.channel, month, state.includeCashback !== false, state.vocVersion ?? null]);
+}
+
+/** Расчёт плиток уже готов — иначе они рисуются следующим кадром, а не в кадре клика. */
+export function rolesReady(context) {
+  const month = periodMonth(context);
+  return !month || rolesCache.has(roleRows(context), rolesKey(context, month), (saved) => saved.reference === context.reference);
+}
+
 function rolesOf(context) {
   const rows = roleRows(context);
   const month = periodMonth(context);
   if (!month) return null;
-  const includeCashback = context.state.includeCashback !== false;
-  const version = context.state.vocVersion ?? null;
-  const key = JSON.stringify([context.state.channel, month, includeCashback, version]);
-  const saved = rolesCache.get(rows);
-  if (saved?.key === key && saved.reference === context.reference) return saved.roles;
-  /* Границы выгрузки — по всему каналу: фильтры страницы не делают месяц «незаконченным» */
-  const dataRange = { to: latestDate(context.channelRows) };
-  const roles = buildRoles({ rows, month, reference: context.reference, channel: context.state.channel, dataRange, includeCashback, version });
-  rolesCache.set(rows, { key, reference: context.reference, roles });
-  return roles;
+  const { reference } = context;
+  const build = () => ({ reference, roles: buildRoles({ rows, month, reference, channel: context.state.channel,
+    /* Границы выгрузки — по всему каналу: фильтры страницы не делают месяц «незаконченным» */
+    dataRange: { to: latestDate(context.channelRows) },
+    includeCashback: context.state.includeCashback !== false, version: context.state.vocVersion ?? null }) });
+  return rolesCache(rows, rolesKey(context, month), build, (saved) => saved.reference === reference).roles;
 }
 
 /*
@@ -528,23 +534,6 @@ const ROLE_SCALES = [
   { value: 'weeks', label: 'Недели' },
   { value: 'months', label: 'Месяцы' },
 ];
-const VOC_VERSIONS = [
-  { value: '1.0', label: 'VOC 1.0', title: 'Средняя оценка по всем оценкам роли' },
-  { value: VOC_21, label: 'VOC 2.1', title: 'VOC сценариев, взвешенный по числу срабатываний их триггеров' },
-];
-
-/* Расчёт VOC плиток ролей — в состоянии страницы (`voc` в URL): ссылка открывает те же числа */
-function versionSwitch(context) {
-  return segmented({
-    label: 'Расчёт VOC',
-    options: VOC_VERSIONS,
-    selected: context.state.vocVersion ?? '1.0',
-    onSelect: (value) => {
-      const { vocVersion: _previous, ...state } = context.state;
-      context.setState(value === VOC_21 ? { ...state, vocVersion: VOC_21 } : state);
-    },
-  });
-}
 
 let roleScale = 'weeks';
 const roleTiles = new Map();
@@ -575,14 +564,11 @@ export function renderRoles(block, context) {
   const name = [context.label('channel', context.state.channel), ...roleFilters(context).map(({ selected }) => selected.join(', '))].join(' · ');
   const heading = data?.weighted ? 'VOC 2.1 ролей' : 'VOC ролей';
   block.setTitle(data ? `${heading} · ${name} · ${monthTitle(data.month)}` : `${heading} · ${name}`);
-  const versions = blockShown('voc-21', context.developer) ? [versionSwitch(context)] : [];
   if (!data?.roles.length) {
     unavailable(block);
-    /* Иначе из VOC 2.1 без размеченных ролей не вернуться в VOC 1.0 */
-    if (versions.length) block.setHead({ controls: versions });
     return;
   }
-  block.setHead({ controls: [...versions, segmented({
+  block.setHead({ controls: [segmented({
     label: 'Шаг линии ролей',
     options: ROLE_SCALES,
     selected: roleScale,

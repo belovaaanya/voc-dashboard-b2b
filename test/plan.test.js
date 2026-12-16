@@ -111,3 +111,9 @@ test('AC-11 planStatus WHEN a bound is not a number SHOULD return null, not a ve
   assert.equal(planStatus(4.9, { min: null, max: 4.95 }), null);
   assert.equal(planStatus(4.9, { min: 4.85, max: undefined }), null);
 });
+
+test('D-65 у VOC 1.0 и VOC 2.1 планы разные: один вместо другого не подставляется', () => {
+  const weighted = { ...PLANS[0], voc: '2.1', min: 4.5, max: 4.6 };
+  const min = (plans, version) => planFor(plans, { channel: 'АБМ', ...MAY, ...(version ? { version } : {}) })?.min;
+  assert.deepEqual([min([weighted, ...PLANS]), min([weighted, ...PLANS], '2.1'), min(PLANS, '2.1')], [4.85, 4.5, undefined]);
+});

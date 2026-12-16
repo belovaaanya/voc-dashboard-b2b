@@ -219,6 +219,8 @@ def check_plan_rows(extract: Extract, *, local=False) -> list[str]:
             continue
         if row.minimum > row.maximum:
             problems.append(f"plan:{row.row}: min {row.minimum} больше max {row.maximum}")
+        if row.version == "":
+            problems.append(f"plan:{row.row}: непонятная версия VOC плана")
         if not local and row.segment is not None and row.segment not in SEGMENTS:
             problems.append(f"plan:{row.row}: сегмент «{row.segment}»")
         if row.channel not in extract.channels:

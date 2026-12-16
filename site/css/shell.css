@@ -299,6 +299,18 @@ body::before {
 
 /* Свёрнутое меню: только иконки; подписи остаются для screen reader, название — в подсказке.
    Иконки пунктов не сдвигаются: поле пункта то же, что в развёрнутом (--nav-item-inset) */
+.side-nav__version {
+  flex: none;
+  min-height: var(--space-8);
+  padding-inline: var(--nav-item-inset);
+}
+
+:root[data-nav='collapsed'] .side-nav__version {
+  justify-content: center;
+  gap: 0;
+  padding-inline: 0;
+}
+
 :root[data-nav='collapsed'] .side-nav__brand {
   justify-content: center;
   padding-inline-start: 0;

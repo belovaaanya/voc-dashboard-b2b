@@ -176,7 +176,8 @@ export function createBlock({ id, title, modifier, compact = false, level = 2 })
   heading.append(help);
   /* J-?: метка статуса («Бета», «В разработке») — сразу за заголовком, видна при любой ширине; пустая не занимает места */
   const status = element('span', 'card__status');
-  head.append(marker, heading, status, tools);
+  const vocLabel = element('span', 'card__status');
+  head.append(marker, heading, status, vocLabel, tools);
 
   const body = element('div', 'card__body');
   card.append(head, body);
@@ -196,6 +197,8 @@ export function createBlock({ id, title, modifier, compact = false, level = 2 })
       status.replaceChildren(...listOf(node));
       card.classList.toggle('card--dev', Boolean(node));
     },
+    /* Каким расчётом VOC посчитан блок, если не выбранным на странице; null — снять */
+    setVocLabel(node) { vocLabel.replaceChildren(...listOf(node)); },
     previewPeriod(next) { updatePeriodPreview?.(next); },
     isExpanded: () => card.classList.contains('is-expanded'),
     setExpanded,

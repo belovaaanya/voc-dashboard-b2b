@@ -134,6 +134,9 @@ DICTIONARY_CHANNEL_CODES = {"nib": "НИБ", "abm": "АБМ"}
 
 PLAN_SHEET = "plan"
 PLAN_COLUMNS = ["канал", "сегмент", "период с", "период по", "min", "max"]
+# У VOC 1.0 и VOC 2.1 планы разные. Колонка необязательна, по имени; пусто — план VOC 1.0
+PLAN_VERSION_COLUMN = "voc"
+PLAN_VERSIONS = {"1": None, "1.0": None, "2": "2.1", "2.0": "2.1", "2.1": "2.1"}
 
 LABELS_SHEET = "labels"
 LABELS_COLUMNS = ["измерение", "код", "подпись"]
@@ -314,6 +317,8 @@ class PlanRow:
     period_to: date | None
     minimum: object
     maximum: object
+    # None — план VOC 1.0, «2.1» — план VOC 2.1, пустая строка — нечитаемая версия
+    version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1081,7 +1086,7 @@ def _read_workbook(workbook, ratings, dictionaries, plan, labels, insights, even
         name = FIRINGS_SHEET if is_firings_export(header) else sheet.title
         if name == PLAN_SHEET:
             _require_header(name, header, PLAN_COLUMNS)
-            plan.extend(_read_plan(sheet))
+            plan.extend(_read_plan(sheet, header))
         elif name == LABELS_SHEET:
             _require_header(name, header, LABELS_COLUMNS)
             labels.extend(_read_labels(sheet))
@@ -1297,7 +1302,15 @@ def _read_dictionary_sheet(sheet, header, dictionaries, shared, scenarios, share
             target_scenarios.get(owner, {}).pop(operation, None)
 
 
-def _read_plan(sheet):
+def _plan_version(value: object) -> str | None:
+    text = as_text(value)
+    if text is None:
+        return None
+    return PLAN_VERSIONS.get(text.casefold().removeprefix("voc").strip().replace(",", "."), "")
+
+
+def _read_plan(sheet, header):
+    version_at = next((index for index, name in enumerate(header) if name and name.casefold() == PLAN_VERSION_COLUMN), None)
     for number, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
         if row is None or all(cell is None for cell in row):
             continue
@@ -1310,6 +1323,7 @@ def _read_plan(sheet):
             period_to=as_date(cells[3]),
             minimum=cells[4],
             maximum=cells[5],
+            version=_plan_version(cells[version_at]) if version_at is not None and version_at < len(cells) else None,
         )
 
 

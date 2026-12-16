@@ -9,6 +9,7 @@ import { element } from '../ui/dom.js';
 import { legendMarker } from '../components/legend.js';
 import { formatCount } from '../core/format.js';
 import { ABOVE_PLAN, BELOW_PLAN, IN_PLAN, planDays } from '../core/plan.js';
+import { VOC_21 } from '../core/voc-weighted.js';
 import { isWholeMonth } from '../core/conversion.js';
 import { renderConversion } from './conversion.js';
 
@@ -92,13 +93,13 @@ export function renderPlanDays(block, context) {
     return;
   }
   block.setTitle?.(PLAN_DAYS_TITLE);
-  const { slice, state, reference } = context;
+  const { slice, state, reference, weighted } = context;
   block.setHead();
   if (slice.length === 0) {
     block.setState(EMPTY);
     return;
   }
-  const days = planDays(slice, reference?.plan, state.channel);
+  const days = planDays(slice, reference?.plan, state.channel, weighted ? { measure: (ratings, day) => weighted(ratings, day).voc, version: VOC_21 } : {});
   if (days.total === 0) {
     block.setState(EMPTY, 'Нет плана на этот период.');
     return;

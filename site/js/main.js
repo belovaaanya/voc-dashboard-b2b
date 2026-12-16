@@ -15,13 +15,13 @@ import { renderVocChannel } from './blocks/voc-channel.js';
 import { renderDynamics } from './blocks/dynamics.js';
 import { renderAntidrivers } from './blocks/antidrivers.js';
 import { renderInsights } from './blocks/insights.js';
-import { calendarReady } from './state/event-analysis.js';
+import { calendarReady, prepareCalendar } from './state/event-analysis.js';
 import { renderDistribution } from './blocks/distribution.js';
-import { conclusionPlaceholder, conclusionReady, detachConclusion, renderConclusion } from './blocks/conclusion.js';
+import { conclusionPlaceholder, conclusionReady, prepareConclusion, detachConclusion, renderConclusion } from './blocks/conclusion.js';
 import { renderVerbatimCards } from './blocks/verbatim-cards.js';
 import { renderVerbatimTable } from './blocks/verbatim-table.js';
 import { renderCallStats } from './blocks/call-stats.js';
-import { digestMonthControl, digestSegment, renderDigestDko, renderDigestStability, renderDigestSummary, renderDigestProducts, renderOtherRoles, renderRoles, digestRole } from './blocks/digest.js';
+import { digestMonthControl, digestSegment, renderDigestDko, renderDigestStability, renderDigestSummary, renderDigestProducts, renderOtherRoles, renderRoles, digestRole, rolesReady } from './blocks/digest.js';
 import { renderRollout, renderRolloutCompare, renderRolloutCuts, renderRolloutDynamics } from './blocks/rollout.js';
 import { roleTile } from './blocks/role-tiles.js';
 import { vocSegment } from './blocks/voc-segment.js';
@@ -36,6 +36,10 @@ import { renderEmptyHeader, renderHeader } from './shell/header.js';
 import { SECTIONS, renderSideNav, statusTag } from './shell/side-nav.js';
 import { syncSnow } from './shell/snow.js';
 import { lastRatingDates, localToday } from './core/freshness.js';
+import { tag } from './components/tag.js';
+import { weightedMeasure } from './core/voc-weighted.js';
+import { bindShortWords } from './core/format.js';
+import { element } from './ui/dom.js';
 import { BETA, blockShown, blockStatus, pageStatus } from './core/features.js';
 import { isDeveloperMode, setDeveloperAllowed } from './state/developer-mode.js';
 import { alignHeaderAmbient } from './shell/header-ambient.js';
@@ -71,11 +75,11 @@ const BLOCKS = [
   { id: 'voc-segment-3', title: 'VOC сегмента', host: 'metrics', modifier: 'card--metric card--metric-segment card--plan-glow', compact: true, render: vocSegment(2) },
   { id: 'plan-days', title: 'Дни относительно плана', host: 'metrics', modifier: 'card--metric card--metric-plan-days', compact: true, render: renderPlanDays },
   { id: 'distribution', title: 'Распределение оценок', host: 'metrics', modifier: 'card--distribution', render: renderDistribution },
-  { id: 'summary', title: 'Главный вывод', host: 'metrics', modifier: 'card--summary pointer-lean-host', render: renderConclusion, ready: conclusionReady, placeholder: conclusionPlaceholder, detach: detachConclusion },
+  { id: 'summary', title: 'Главный вывод', host: 'metrics', modifier: 'card--summary pointer-lean-host', render: renderConclusion, ready: conclusionReady, prepare: prepareConclusion, placeholder: conclusionPlaceholder, detach: detachConclusion },
   { id: 'dynamics', title: 'Динамика VOC', host: 'main', modifier: 'card--dynamics card--fill card--wide-head', render: renderDynamics },
   { id: 'antidrivers', title: 'Ключевые срезы', host: 'drivers', modifier: 'card--antidrivers', render: renderAntidrivers, heavy: true },
   { id: 'verbatim-cards', title: 'Топ проблем', host: 'problems', modifier: 'card--verbatim', heavy: true, render: renderVerbatimCards, verbatim: true },
-  { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, ready: calendarReady },
+  { id: 'insights', title: 'Календарь событий', host: 'rail-main', modifier: 'card--insights card--fill', render: renderInsights, ready: calendarReady, prepare: prepareCalendar },
   /* «Для аналитика»: сфера и портрет — сразу под группой, ниже — блоки обратной связи, «Топ проблем» и таблица */
   { id: 'rating-path', title: 'Путь до оценки', host: 'analyst-top', modifier: 'card--rating-path', render: renderRatingPath, page: ANALYST_PAGE },
   /* Сдвиг триггеров за квартал: история канала до конца периода с фильтрами шапки */
@@ -100,11 +104,11 @@ const BLOCKS = [
   { id: 'digest-dko', title: 'Категории негатива: антидрайверы', host: 'digest-dko', modifier: 'card--digest-dko', render: renderDigestDko, page: 'digest' },
   { id: 'digest-products', title: 'Продукты: драйверы и антидрайверы', host: 'digest-side', modifier: 'card--digest-products', render: renderDigestProducts, page: 'digest' },
   { id: 'digest-stability', title: 'Категории негатива: стабильность', host: 'digest-side', modifier: 'card--digest-stability', render: renderDigestStability, page: 'digest' },
-  { id: 'roles', title: 'VOC ролей', host: 'roles', modifier: 'card--roles card--page-head card--head-end card--bare', render: renderRoles, page: 'roles' },
+  { id: 'roles', title: 'VOC ролей', host: 'roles', modifier: 'card--roles card--page-head card--head-end card--bare', render: renderRoles, ready: rolesReady, page: 'roles' },
   /* J-197: плитка на роль, сетка 2×2 — по слоту на каждую из ROLE_SLOTS ролей */
-  ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head card--plan-glow pointer-lean-host pointer-lean-host--corner', render: digestRole(index), page: 'roles' })),
+  ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-${index + 1}`, title: 'Роль', host: 'roles', modifier: 'card--role card--avatar-head card--plan-glow pointer-lean-host pointer-lean-host--corner', render: digestRole(index), ready: rolesReady, page: 'roles' })),
   /* Оценки ролей вне четырёх плиток — тихой строкой внизу страницы ролей */
-  { id: 'roles-other', title: 'Другие роли', host: 'roles', modifier: 'card--roles-other card--bare', render: renderOtherRoles, page: 'roles' },
+  { id: 'roles-other', title: 'Другие роли', host: 'roles', modifier: 'card--roles-other card--bare', render: renderOtherRoles, ready: rolesReady, page: 'roles' },
   /* «Роли 2»: плитки ролей над блоками главной, блоки считаются по выбранной роли */
   ...Array.from({ length: ROLE_SLOTS }, (_, index) => ({ id: `role-tile-${index + 1}`, title: 'Роль', host: 'role-tiles', modifier: 'card--metric card--role-tile card--avatar-head', compact: true, render: roleTile(index), page: ROLE_FOCUS_PAGE })),
   /* «Подбор инцидентов»: пороги правил ползунками на всей выгрузке канала */
@@ -157,8 +161,11 @@ function pageStatusTag(page) {
   const status = pageStatus(page);
   return status === BETA || isDeveloperMode() ? statusTag(status) : null;
 }
-/* `heavy`: расчёт дольше кадра — на кадрах жеста таймлайна стоит прежнее содержимое, блок обновляется по отпусканию (docs/ui-shell.md#скорость) */
-const waitsForGesture = (spec, live) => live && spec.heavy;
+/*
+  `heavy`: расчёт дольше кадра — в кадре действия стоит прежнее содержимое, блок рисуется следом; на кадрах жеста таймлайна —
+  по отпусканию. `ready` — то же, пока расчёта нет в кэше (docs/ui-shell.md#скорость)
+*/
+const waits = (spec, context) => spec.heavy || (spec.ready && !spec.ready(context));
 /* Оценки канала до переключателя кэшбека: дайджест показывает VOC и с поправкой, и без */
 const channelRowsCache = new WeakMap();
 function channelRowsOf(rows, channel) {
@@ -185,6 +192,14 @@ const PROBLEMS_PERIOD = 'problems';
 const GROUPED_HOSTS = ['main', 'rail-main', 'drivers', 'problems'];
 
 const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
+/* Считают по среднему всех оценок — влияние, урон, снижения: формулы VOC 2.1 у них нет, поэтому в VOC 2.1 подписаны */
+const PLAIN_VOC_BLOCKS = new Set(['summary', 'insights', 'antidrivers', 'verbatim-cards']);
+function plainVocTag() {
+  const node = tag('VOC 1.0', 'neutral');
+  node.title = 'Этот блок считается по VOC 1.0 — средней оценке. Для VOC 2.1 такого расчёта нет';
+  return node;
+}
+
 const PIN_BLOCKS = BLOCKS.filter((spec) => spec.page === 'rollout');
 
 /* Скелет своей композиции держит высоту колонки; без своего — общий */
@@ -325,6 +340,8 @@ function sliceContext(env, { state, period, eligible, allRoles, dimensions }, { 
     period,
     previousPeriod: current.previousPeriod,
     reference: env.reference,
+    /* VOC 2.1 роли страницы: `(оценки, период) → { voc, … }`; null — блок считает VOC 1.0 */
+    weighted: state.weighted && state.roleFocus ? weightedMeasure({ reference: env.reference, channel: state.channel, role: state.roleFocus }) : null,
     label: env.label,
     dimensions,
     segments: env.segments,
@@ -376,7 +393,9 @@ function renderNav(env, context) {
   renderSideNav(hosts.nav, { manifest: source.manifest, source: source.source, dataError: source.dataError, rowsInSlice: context.slice.length,
     lastRatings: lastRatingDates(env.rows), today: localToday(),
     page: state.page,
-    onNavigate: (page) => openPage(state, setState, page) });
+    onNavigate: (page) => openPage(state, setState, page),
+    vocVersion: state.vocVersion ?? null,
+    onVersionChange: (vocVersion) => setState({ ...state, vocVersion, detailEvent: null }) });
 }
 
 /*
@@ -392,9 +411,9 @@ function openPage(state, setState, page) {
 }
 
 /* Альфа-Босс АБМ считается в Кубе: страница роли пуста не потому, что не было оценок, — объяснить и предложить другой канал */
-function externalRoleNotice(state, channels, onChannelChange) {
+function externalRoleNotice({ state, rows }, channels, onChannelChange) {
   const role = ROLE_PAGES[state.page];
-  if (!role || !roleRule(state.channel, role).external) return null;
+  if (!role || !roleRule(state.channel, role).external || (state.weighted && rows.length)) return null;
   const other = channels.find((channel) => channel !== state.channel && !roleRule(channel, role).external);
   const ruleText = roleRule(state.channel, role).rule.map((phrase) => phrase.join(' ')).join('. ');
   const notice = statusPanel('shell-head__role-notice', {
@@ -405,6 +424,12 @@ function externalRoleNotice(state, channels, onChannelChange) {
   /* Пояснение статично и перерисовывается с шапкой: живой регион объявлялся бы при каждой смене периода */
   notice.removeAttribute('role');
   return notice;
+}
+
+/* Тумблер VOC 2.1 общий, а расчёт определён для роли: страница по всем ролям говорит, что на ней VOC 1.0 */
+function plainVocNotice(state) {
+  if (!state.vocVersion || state.weighted || state.page === 'features') return null;
+  return element('span', 'shell-head__compared', bindShortWords('На этой странице VOC 1.0: VOC 2.1 считается только по ролям — на «Главной» и страницах ролей'));
 }
 
 function renderPageHeader(env, context) {
@@ -426,7 +451,7 @@ function renderPageHeader(env, context) {
       marker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__avatar') : null,
       compactMarker: ROLE_PAGES[state.page] ? roleAvatar(ROLE_PAGES[state.page], 'shell-head__compact-avatar') : null,
       aside: ROLE_PAGES[state.page] ? roleSwitch(state.page, (page) => openPage(state, setState, page)) : null,
-      notice: externalRoleNotice(state, channels, onChannelChange) },
+      notice: externalRoleNotice(context, channels, onChannelChange) ?? plainVocNotice(state) },
     /* Дайджест считается по всему каналу за календарный месяц: в шапке канал и «Месяц», без фильтров и периода */
     month: state.page === 'digest' ? digestMonthControl(context, (month) => setState({ ...state, month })) : null,
     channels,
@@ -546,14 +571,14 @@ function renderBlocks(blocks, { only, mayDefer, page, live }, contextFor, contex
     if (paint.current(spec.id, context)) continue;
     const blockContext = contextFor(spec.id);
     const body = block.element.querySelector('.card__body');
-    if (mayDefer && ((spec.ready && !spec.ready(blockContext)) || waitsForGesture(spec, live))) {
+    if (mayDefer && waits(spec, blockContext)) {
       if (paint.painted(spec.id)) {
         /* Прежнее содержимое до кадра — без действий: его обработчики помнят прошлый срез */
         if (body) body.inert = true;
         spec.detach?.(block);
         paint.expire(spec.id);
       } else showPlaceholder(spec, block);
-      deferred.push(spec);
+      deferred.push({ spec, steps: spec.prepare?.(blockContext) });
       continue;
     }
     if (body?.inert) body.inert = false;
@@ -562,8 +587,18 @@ function renderBlocks(blocks, { only, mayDefer, page, live }, contextFor, contex
       else block.setState(watched.slice.length ? READY : EMPTY, watched.slice.length ? NEXT_SLICE : undefined);
     }, { local: periodIds.get(blockContext), texts: Boolean(spec.verbatim) });
     if (live) paint.markLive(spec.id);
+    if (PLAIN_VOC_BLOCKS.has(spec.id)) block.setVocLabel(context.weighted ? plainVocTag() : null);
   }
   return deferred;
+}
+
+/* Следующая часть расчёта отложенного блока; true — готово. Ошибку покажет отрисовка: она посчитает то же и упадёт в своё состояние */
+function prepared(steps) {
+  try {
+    return !steps || steps.next().done;
+  } catch {
+    return true;
+  }
 }
 
 /* Части страницы рисуются заново, только если прочитанное прошлой отрисовкой изменилось (docs/ui-shell.md) */
@@ -762,11 +797,14 @@ function startDashboard(env) {
       failed = false;
       const scheduled = generation;
       if (live) return;
-      if (deferred.length) afterPaint(() => {
+      /* По блоку или части его расчёта за задачу: между ними браузер успевает показать готовое и принять следующий клик */
+      const drawNext = () => {
         if (scheduled !== generation) return;
-        renderRest(deferred);
-        releasePageHeight();
-      });
+        if (prepared(deferred[0].steps)) renderRest([deferred.shift().spec]);
+        if (deferred.length) setTimeout(drawNext, 0);
+        else releasePageHeight();
+      };
+      if (deferred.length) afterPaint(drawNext);
       else if (mayDefer) releasePageHeight();
     } catch (error) {
       failed = true;

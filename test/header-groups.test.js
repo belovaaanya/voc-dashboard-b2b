@@ -189,8 +189,8 @@ test('Показан срез: снятая крестиком роль пряч
   assert.equal(document.activeElement, host.querySelector('[data-action="more-filters"]'));
 });
 
-test('«С кэшбеком» на «Главной» скрыт только в VOC 2.1: этот расчёт кэшбек не исключает', () => {
-  const cashback = (vocVersion) => render({ slim: true, state: { channel: 'АБМ', filters: {}, vocVersion } }).host.querySelector('[data-action="cashback"]');
-  assert.equal(cashback('2.1'), null);
-  assert.ok(cashback(undefined), 'positive control: VOC 1.0');
+test('«С кэшбеком» на «Главной» скрыт, только если страница считает VOC 2.1: этот расчёт кэшбек не исключает', () => {
+  const cashback = (weighted) => render({ slim: true, state: { channel: 'АБМ', filters: {}, vocVersion: '2.1', ...(weighted ? { weighted } : {}) } }).host.querySelector('[data-action="cashback"]');
+  assert.equal(cashback(true), null);
+  assert.ok(cashback(false), 'positive control: страница считает VOC 1.0');
 });

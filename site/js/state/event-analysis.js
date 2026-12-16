@@ -75,18 +75,43 @@ export function insightsOf(context) {
   return analysisOf(context).insights;
 }
 
+const EVENT_DETECTORS = [calendarAnomalies, detectPlanDrops, (params) => channelEvents(params.reference, params), detectReleases, detectDataLoss,
+  detectIncidents, detectLongDeclines, detectNewSlices];
+
+/* Самый долгий расчёт страницы: между поисками — пауза, чтобы браузер успел ответить на действие */
+function* eventSteps(context) {
+  const { rows, state, period, reference } = context;
+  const history = rows.length ? historyOf(context) : [];
+  /* Релизы сверяют версии по всем оценкам канала: сбор оценок по версии от фильтров шапки и роли не зависит (J-191) */
+  const allRows = context.allRoles ?? rows;
+  const params = { rows: history, allRows, reference, period, channel: state.channel, filters: state.filters, dataEnd: latestDate(allRows), minimumRatings: minimumOf(context) };
+  const events = [];
+  for (const detect of EVENT_DETECTORS) {
+    events.push(...detect(params));
+    yield;
+  }
+  return { reference, events };
+}
+
+function finished(steps) {
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+const keepEvents = (context, compute) => calendarCache(context.rows, calendarKey(context), compute, sameReference(context.reference));
+
 /** События календаря (R-43 – R-45): серии аномалий одной строкой, раскатки, релизы и аварии канала, пропажи данных. */
 export function calendarEventsOf(context) {
-  const { rows, state, period, reference } = context;
-  const minimumRatings = minimumOf(context);
-  return calendarCache(rows, calendarKey(context), () => {
-    const history = rows.length ? historyOf(context) : [];
-    /* Релизы сверяют версии по всем оценкам канала: сбор оценок по версии от фильтров шапки и роли не зависит (J-191) */
-    const allRows = context.allRoles ?? rows;
-    const params = { rows: history, allRows, reference, period, channel: state.channel, filters: state.filters, dataEnd: latestDate(allRows), minimumRatings };
-    return { reference, events: [...calendarAnomalies(params), ...detectPlanDrops(params), ...channelEvents(reference, params), ...detectReleases(params),
-      ...detectDataLoss(params), ...detectIncidents(params), ...detectLongDeclines(params), ...detectNewSlices(params)] };
-  }, sameReference(reference)).events;
+  return keepEvents(context, () => finished(eventSteps(context))).events;
+}
+
+/** Тот же расчёт по частям: отложенный блок проходит их отдельными задачами, а рисуется из кэша. */
+export function* prepareCalendar(context) {
+  if (calendarReady(context)) return;
+  const calendar = eventSelectionContext(context);
+  const result = yield* eventSteps(calendar);
+  keepEvents(calendar, () => result);
 }
 
 /* Выбор в local period графика может лежать вне общего периода. */

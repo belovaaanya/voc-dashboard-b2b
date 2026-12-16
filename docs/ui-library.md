@@ -53,6 +53,7 @@
 | Задача | Компонент | Модуль | Стили |
 | --- | --- | --- | --- |
 | переключатель вариантов: табы, разрезы, гранулярность, каналы; подпись перед ним | `segmented` `sm` / `lg` (`C-03`); `caption` — подпись слева, табы и подпись переносятся вместе; у опции `icons` — значки смысла, `tag` — короткая метка `{ text, tone, title }` после подписи (тегом `tag`, например «бета»), `disabled` — таб виден, но не выбирается ни кликом, ни стрелками, почему — его `title` (канал на «Раскатках АБМ») | `js/components/segmented.js` | `segmented.css` |
+| вкл / выкл дорожкой: «С кэшбеком», «VOC 2.1» | `switchControl({ label, checked, action, onChange, labelClass })` — `role="switch"`, фокус переживает перерисовку по `action` | `js/components/switch.js` | `shell.css` `.filters__switch*` |
 | масштаб графика: дни, недели, месяцы | `scaleTabs` на `segmented`; ручной масштаб помнится для периода — `periodScaleMemory` (`J-182`) | `js/components/scale-tabs.js` | `segmented.css` |
 | быстрый выбор ОС: «Все / Android / iOS» | `platformTabs({ dimensions, filters, onChange, size })` на `segmented` — пишет фильтр `os`; нет обеих ОС — `null` | `js/components/platform-tabs.js` | `segmented.css` |
 | период блока и шапки | `periodPicker` | `js/components/period-picker.js` | `shell.css` `.control-popover*` |

@@ -14,11 +14,12 @@ import { normalizeLabel } from './labels.js';
 import { MARKS, negativeFeedback, voc } from './metrics.js';
 import { calendarRange } from './period.js';
 import { planFor } from './plan.js';
+import { recentCache } from './recent.js';
 import { roundImpact } from './round.js';
 import { MINIMUM_RATINGS, sampleSufficiency } from './sufficiency.js';
 import { damageOf, negativeBase, negativeShare } from './verbatim.js';
 import { buildTimeSeries } from './timeseries.js';
-import { NO_SCENARIOS, VOC_21, weightedVoc } from './voc-weighted.js';
+import { VOC_21, missingWeighted, weightedMeasure } from './voc-weighted.js';
 
 /* План руководства по стабильности: урон «Сбоев / тех. проблем» не сильнее −0,055 пункта VOC в месяц. Может меняться */
 export const STABILITY_PLAN = -0.055;
@@ -56,11 +57,16 @@ export function filledFrom(...series) {
   return start < 0 ? 0 : start;
 }
 
+/* Месяц страницы спрашивает каждый её блок, а строки после загрузки не меняются: проход по оценкам — один */
+const monthsCache = recentCache(1);
+
 /** Месяцы, в которых есть оценки канала, по возрастанию. */
 export function monthsOf(rows) {
-  const months = new Set();
-  for (const { appeal_date: date } of rows) if (typeof date === 'string') months.add(date.slice(0, 7));
-  return [...months].filter((month) => MONTH_RE.test(month)).sort();
+  return monthsCache(rows, rows.length, () => {
+    const months = new Set();
+    for (const { appeal_date: date } of rows) if (typeof date === 'string') months.add(date.slice(0, 7));
+    return [...months].filter((month) => MONTH_RE.test(month)).sort();
+  });
 }
 
 /** Месяц по умолчанию — последний полный: у текущего неполного месяца выводы сравнивали бы часть с целым. */
@@ -412,7 +418,7 @@ const ROLE_RULES = {
   },
 };
 
-const markupRule = (role) => ({ match: (row) => row.role === role, rule: [[`Оценки с ролью ${ROLE_CODES[role] ?? role}`, 'во всех сегментах']], special: false, external: false });
+export const markupRule = (role) => ({ match: (row) => row.role === role, rule: [[`Оценки с ролью ${ROLE_CODES[role] ?? role}`, 'во всех сегментах']], special: false, external: false });
 
 /**
  * Правило роли в канале: `match` — попадает ли оценка в плитку, `rule` — фразы подсказки, `special` — правило отличается
@@ -468,14 +474,6 @@ function productFactors(rows, reference, noticeable = beyondNeutral) {
   return { drivers: strongest(1), antidrivers: strongest(-1) };
 }
 
-/* Почему у роли с оценками нет VOC 2.1 за месяц: 1.0 вместо него не подставляется */
-function missingWeighted({ voc: value, reason, coverage }) {
-  if (value !== null) return null;
-  if (reason === NO_SCENARIOS) return 'В справочнике канала нет сценариев';
-  if (!coverage.mappedWeight && !coverage.unmappedFirings) return 'Не загружены срабатывания триггеров за месяц';
-  return 'Срабатывания не сопоставились с оценками по сценариям';
-}
-
 /* Доля срабатываний роли, которая вошла в VOC 2.1: остальные — у сценариев без оценок и триггеров без сценария */
 function coveredShare({ weight, coverage }) {
   const all = coverage.mappedWeight + coverage.unmappedFirings;
@@ -526,13 +524,11 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
     months: trendMonths,
     others: otherRoles(current, rules),
     weighted,
-    /* План задан для VOC 1.0: с VOC 2.1 он не сравнивается */
-    plan: weighted ? null : planFor(reference?.plan, { channel, from, to }) ?? null,
+    plan: planFor(reference?.plan, { channel, from, to, version }) ?? null,
     roles: roles.map((role) => {
       const { match, rule, special } = rules.get(role);
       const pick = (list) => list.filter(match);
-      const firings = weighted ? (reference?.firings ?? []).filter((firing) => firing.channel === channel && firing.role === role) : [];
-      const scenarios = (ratings, range) => weightedVoc({ ratings, reference, firings, period: range, channel, role });
+      const scenarios = weightedMeasure({ reference, channel, role });
       const measure = (list, range) => {
         const ratings = pick(list);
         return weighted ? { ...ratingsVoc(ratings), voc: scenarios(ratings, range).voc } : ratingsVoc(ratings);

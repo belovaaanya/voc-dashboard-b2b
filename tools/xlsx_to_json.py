@@ -263,6 +263,7 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_histo
             "period_to": row.period_to.isoformat() if row.period_to else None,
             "min": row.minimum,
             "max": row.maximum,
+            **({"voc": row.version} if row.version else {}),
         }
         for row in extract.plan
     ]
