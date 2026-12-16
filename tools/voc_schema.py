@@ -111,6 +111,12 @@ QUOTE_AT = ANNOTATION_FIELDS.index("quote")
 CHANNEL_ALIASES = {
     "ЮЛ: Мобильное приложение (АБМ)": "АБМ", "ЮЛ: Интернет-банк": "НИБ",
 }
+# Опечатки разметки в типе проблемы → тип из перечня; похожесть строк не используется: она склеила бы разные типы
+PROBLEM_TYPE_ALIASES = {
+    "без категория": "без категории",
+    "навязчивость / избытивность": "навязчивость / избыточность",
+    "навязчивость / избычивность": "навязчивость / избыточность",
+}
 # Подписи ролей — с прописной, как все подписи из справочников (J-43). ЛПР и Альфа-Босс — разные роли
 ROLE_ALIASES = {
     "БУХГАЛТЕР": "Бухгалтер", "ACCOUNTANT": "Бухгалтер",
@@ -648,6 +654,11 @@ def audience_count(value: object) -> int | None:
 def as_role(value: object) -> str | None:
     text = as_text(value)
     return ROLE_ALIASES.get(text.upper(), text) if text else None
+
+
+def as_problem_type(value: object) -> str | None:
+    text = as_text(value)
+    return PROBLEM_TYPE_ALIASES.get(" ".join(text.split()).casefold(), text) if text else None
 
 
 def as_screen(value: object) -> str | None:
@@ -1218,7 +1229,7 @@ def _read_ratings(sheet, positions):
             client_comment=as_text(cells["CLIENT_COMMENT"]),
             oslk_expertise_name=as_text(cells["OSLK_EXPERTISE_NAME"]),
             domain=as_text(cells["domain"]),
-            problem_type=as_text(cells["problem_type"]),
+            problem_type=as_problem_type(cells["problem_type"]),
             problem=as_text(cells["problem"]) or as_text(cells.get(FALLBACK_RATING_COLUMNS["problem"])),
             category_group=as_text(cells.get("categorygroup_main_name")),
             category_cross=_cross_group(cells.get("categorygroup_cross_name")),

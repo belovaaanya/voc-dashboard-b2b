@@ -130,6 +130,36 @@ class ImportTest(unittest.TestCase):
         values[-1] = "UNKNOWN"
         self.assertEqual(converter.build_ratings(self.workbook(values=values))[0]["role"], "UNKNOWN")
 
+    def problem_types(self, *written):
+        """Типы фактов: по одной оценке на каждое написание."""
+        type_at, code_at = HEADERS.index("problem_type"), HEADERS.index("vocid")
+        rows = []
+        for number, value in enumerate(written, start=1):
+            row = list(VALUES)
+            row[type_at], row[code_at] = value, f"VOC-{number}"
+            rows.append(row)
+        return [fact["problem_type"] for fact in converter.build_ratings(self.workbook(values=rows[0], extra_rows=rows[1:]))]
+
+    def test_problem_type_typos_join_the_listed_type(self):
+        self.assertEqual(
+            self.problem_types("без категории", "без категория", " Без  категория ", "навязчивость / избыточность",
+                               "навязчивость / избытивность", "навязчивость / избычивность"),
+            ["без категории"] * 3 + ["навязчивость / избыточность"] * 3)
+
+    def test_similar_and_unknown_problem_types_stay_separate(self):
+        """Похожие типы не склеиваются, неизвестное значение остаётся видимым как написано."""
+        written = ["недостаток информации", "недостаток функционала", "качество сервиса", "плохое обслуживание",
+                   "UI", "UX / навигация", "Новый тип разметки", "без категорий"]
+        self.assertEqual(self.problem_types(*written), written)
+
+    def test_problem_type_typo_is_not_a_second_label_of_one_rating(self):
+        type_at = HEADERS.index("problem_type")
+        rows = [list(VALUES), list(VALUES)]
+        rows[0][type_at], rows[1][type_at] = "без категория", "без категории"
+        facts = converter.build_ratings(vs.prepare_import(self.workbook(values=rows[0], extra_rows=rows[1:]), local=False))
+        self.assertEqual([fact["problem_type"] for fact in facts], ["без категории"])
+        self.assertNotIn("annotations", facts[0])
+
     def test_cross_group_is_optional_and_not_applicable_is_empty(self):
         """J-151: categorygroup_cross_name — необязательная колонка; «Не применимо» — пусто."""
         fact = converter.build_ratings(self.workbook())[0]
