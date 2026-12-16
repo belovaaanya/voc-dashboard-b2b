@@ -639,8 +639,12 @@
   /* Плитка роли ниже плана: красный угол — самый плотный, на котором текст проходит AA (test/pointer-glow.test.js); силу отклонения показывает кромка */
   --role-glow-below-soft: 17%;
   --role-glow-below-strong: 17%;
-  --role-glow-below-rim-soft: 30%;
-  --role-glow-below-rim-strong: 45%;
+  /* Заметнее — не плотностью, а размером: цвет держится до этой доли радиуса и только потом гаснет */
+  --role-glow-below-hold: 30%;
+  --role-glow-below-width: var(--role-glow-width);
+  --role-glow-below-height: 85%;
+  --role-glow-below-rim-soft: 55%;
+  --role-glow-below-rim-strong: 80%;
   /* Влияние продуктов на плитке роли — 60 % тона по решению пользователя: ниже D-28 в тёмной, принято осознанно */
   --role-factor-tone: 60%;
   /* J-101: наведённая цветная карточка — тот же тон плотнее и шире, а не белая рамка */
@@ -1030,6 +1034,8 @@
   /* Плотнее — текст плитки на красном углу опускается ниже AA (test/pointer-glow.test.js) */
   --role-glow-below-soft: 12%;
   --role-glow-below-strong: 12%;
+  --role-glow-below-width: calc(var(--space-10) * 5);
+  --role-glow-below-height: 60%;
   --plan-fill-below-mid-opacity: 0;
   --summary-glow-shape: ellipse 76% 83%;
   --summary-glow-x: 50%;
