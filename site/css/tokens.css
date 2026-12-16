@@ -453,6 +453,11 @@
   --motion-base: 220ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
+  /* Новогодние снежинки: белые на тёмном, синие на светлом; шапка снеговика на кнопке — украшение, а не тон «плохо» */
+  --snow-color: #FFFFFF;
+  --snow-hat: #E5354B;
+  --snow-hat-muted: 0.55;
+
   /* Угол плитки без тона плана при наведении — нейтральный */
   --pointer-glow-color: #34353F;
   --pointer-glow-strength: 55%;
@@ -828,6 +833,7 @@
   от 4,5 на любой из них; проверяет test/theme.test.js
 */
 :root[data-theme='light'] {
+  --snow-color: #3D74B8;
   /* J-?: тёмный текст на светлом не утолщается — начертания на шаг плотнее тёмной темы */
   --weight-text: 400;
   --weight-accent: 500;

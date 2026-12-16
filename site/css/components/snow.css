@@ -1,0 +1,93 @@
+/* Новогодние снежинки (js/shell/snow.js). Слой выше закреплённой шапки: под её стеклом снег заставлял бы размывать фон каждый кадр */
+.snow {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  overflow: hidden;
+  color: var(--snow-color);
+  pointer-events: none;
+}
+
+.snow__flake {
+  position: absolute;
+  top: 0;
+  left: var(--snow-left);
+  width: var(--snow-size);
+  height: var(--snow-size);
+  animation: snow-fall var(--snow-fall) linear var(--snow-delay) infinite;
+}
+
+/* Вращение — на вложенном рисунке: иначе ветер сдувал бы вдоль повёрнутой оси */
+.snow__shape {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: var(--snow-opacity);
+  animation:
+    snow-spin var(--snow-spin) linear var(--snow-spin-delay) infinite var(--snow-spin-direction),
+    snow-twinkle var(--snow-twinkle) ease-in-out var(--snow-twinkle-delay) infinite alternate;
+}
+
+@keyframes snow-fall {
+  from { translate: 0 -10vh; }
+  to { translate: var(--snow-drift) 105vh; }
+}
+
+@keyframes snow-spin {
+  to { rotate: 360deg; }
+}
+
+@keyframes snow-twinkle {
+  to { opacity: calc(var(--snow-opacity) * 0.4); }
+}
+
+@media print, (prefers-reduced-motion: reduce) {
+  .snow {
+    display: none;
+  }
+}
+
+/* Кнопка — вид и высота переключателя темы, перед которым она стоит */
+.snow-toggle {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--control-height-lg);
+  height: var(--control-height-lg);
+  margin-inline-start: auto;
+  padding: 0;
+  border: var(--hairline) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-control);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.snow-toggle:hover,
+.snow-toggle:focus-visible {
+  color: var(--color-text-strong);
+}
+
+.snow-toggle[aria-pressed='true'] {
+  background: var(--control-raised);
+  box-shadow: var(--control-raised-edge);
+  color: var(--color-text-strong);
+}
+
+.snow-toggle__icon {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.snow-toggle__hat {
+  fill: var(--snow-hat);
+}
+
+.snow-toggle[aria-pressed='false'] .snow-toggle__hat {
+  fill-opacity: var(--snow-hat-muted);
+}
+
+.snow-toggle + .theme-toggle,
+.data-import__item:not([hidden]) + .snow-toggle {
+  margin-inline-start: 0;
+}
