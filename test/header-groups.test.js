@@ -188,3 +188,9 @@ test('Показан срез: снятая крестиком роль пряч
   chip.dispatch('click');
   assert.equal(document.activeElement, host.querySelector('[data-action="more-filters"]'));
 });
+
+test('«С кэшбеком» на «Главной» скрыт только в VOC 2.1: этот расчёт кэшбек не исключает', () => {
+  const cashback = (vocVersion) => render({ slim: true, state: { channel: 'АБМ', filters: {}, vocVersion } }).host.querySelector('[data-action="cashback"]');
+  assert.equal(cashback('2.1'), null);
+  assert.ok(cashback(undefined), 'positive control: VOC 1.0');
+});

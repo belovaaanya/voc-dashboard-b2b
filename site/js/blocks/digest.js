@@ -26,6 +26,8 @@ import { ratingsForecast } from '../core/forecast.js';
 import { valueDelta } from '../components/value-delta.js';
 import { hoverTooltip } from '../components/hover-tooltip.js';
 import { ruleHint } from '../components/rule-hint.js';
+import { blockShown } from '../core/features.js';
+import { VOC_21 } from '../core/voc-weighted.js';
 import { spansYears } from '../core/timeseries.js';
 import { monthTitle } from '../components/month-picker.js';
 import { roleAvatar } from '../components/role-avatar.js';
@@ -507,12 +509,13 @@ function rolesOf(context) {
   const month = periodMonth(context);
   if (!month) return null;
   const includeCashback = context.state.includeCashback !== false;
-  const key = JSON.stringify([context.state.channel, month, includeCashback]);
+  const version = context.state.vocVersion ?? null;
+  const key = JSON.stringify([context.state.channel, month, includeCashback, version]);
   const saved = rolesCache.get(rows);
   if (saved?.key === key && saved.reference === context.reference) return saved.roles;
   /* Границы выгрузки — по всему каналу: фильтры страницы не делают месяц «незаконченным» */
   const dataRange = { to: latestDate(context.channelRows) };
-  const roles = buildRoles({ rows, month, reference: context.reference, channel: context.state.channel, dataRange, includeCashback });
+  const roles = buildRoles({ rows, month, reference: context.reference, channel: context.state.channel, dataRange, includeCashback, version });
   rolesCache.set(rows, { key, reference: context.reference, roles });
   return roles;
 }
@@ -525,6 +528,24 @@ const ROLE_SCALES = [
   { value: 'weeks', label: 'Недели' },
   { value: 'months', label: 'Месяцы' },
 ];
+const VOC_VERSIONS = [
+  { value: '1.0', label: 'VOC 1.0', title: 'Средняя оценка по всем оценкам роли' },
+  { value: VOC_21, label: 'VOC 2.1', title: 'VOC сценариев, взвешенный по числу срабатываний их триггеров' },
+];
+
+/* Расчёт VOC плиток ролей — в состоянии страницы (`voc` в URL): ссылка открывает те же числа */
+function versionSwitch(context) {
+  return segmented({
+    label: 'Расчёт VOC',
+    options: VOC_VERSIONS,
+    selected: context.state.vocVersion ?? '1.0',
+    onSelect: (value) => {
+      const { vocVersion: _previous, ...state } = context.state;
+      context.setState(value === VOC_21 ? { ...state, vocVersion: VOC_21 } : state);
+    },
+  });
+}
+
 let roleScale = 'weeks';
 const roleTiles = new Map();
 
@@ -552,9 +573,10 @@ export function renderRoles(block, context) {
   const data = rolesOf(context);
   /* «VOC ролей · канал · сегмент · ОС · месяц» — для screen reader: на экране страницу называет «Главная» шапки */
   const name = [context.label('channel', context.state.channel), ...roleFilters(context).map(({ selected }) => selected.join(', '))].join(' · ');
-  block.setTitle(data ? `VOC ролей · ${name} · ${monthTitle(data.month)}` : `VOC ролей · ${name}`);
+  const heading = data?.weighted ? 'VOC 2.1 ролей' : 'VOC ролей';
+  block.setTitle(data ? `${heading} · ${name} · ${monthTitle(data.month)}` : `${heading} · ${name}`);
   if (!data?.roles.length) return unavailable(block);
-  block.setHead({ controls: [segmented({
+  block.setHead({ controls: [...(blockShown('voc-21', context.developer) ? [versionSwitch(context)] : []), segmented({
     label: 'Шаг линии ролей',
     options: ROLE_SCALES,
     selected: roleScale,
@@ -576,6 +598,7 @@ export function renderRoles(block, context) {
   компонент «нет значения» (emptyValue): один вид на всех страницах; стрелка ↗ / ↘ у дельт — из общего delta()
 */
 const NO_PREVIOUS = 'в прошлом месяце оценок нет — сравнить не с чем';
+const NO_PREVIOUS_WEIGHTED = 'за прошлый месяц нет данных для VOC 2.1 — сравнить не с чем';
 const sentence = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 function hintedDash(reason) {
@@ -584,9 +607,9 @@ function hintedDash(reason) {
   return dash;
 }
 
-function roleLead(value, hasPrevious, options) {
+function roleLead(value, hasPrevious, { reason = NO_PREVIOUS, ...options } = {}) {
   if (hasPrevious) return leadNode(value, options);
-  const dash = hintedDash(NO_PREVIOUS);
+  const dash = hintedDash(reason);
   dash.classList.add('metric__lead');
   return dash;
 }
@@ -732,6 +755,7 @@ function roleHint(role, data, hasPrevious) {
       : feedback.share === null ? `${formatCount(feedback.count)} с ОС — оценок 1–3 нет`
         : `${formatCount(feedback.count)} с ОС — ${formatShare(feedback.share)} от оценок 1–3`],
     ...FEEDBACK_HINT,
+    ...(role.covered !== null && role.covered < 1 ? [[`В VOC 2.1 вошло ${formatShare(role.covered * 100)} срабатываний роли:`, 'у остальных нет оценок или сценария']] : []),
   ];
   /* Общий знак «?» карточек — иконка `help` того же стиля, что «!» пометки выборки */
   const hint = element('span', 'metric__forecast');
@@ -778,9 +802,11 @@ export const digestRole = (index) => (block, context) => {
   block.setHead({ marker: portrait ?? roleAvatar(role.role), note: role.external && !role.count ? externalRoleNote(role) : roleNote(role) });
   const lead = element('div', 'role-card__lead');
   const content = element('div', 'role-card');
-  if (!role.count) {
+  if (!role.count || role.missing) {
     content.classList.add('role-card--empty');
-    if (!role.external) content.append(statusPanel('role-card__none', { title: 'Нет оценок за месяц', look: 'quiet' }));
+    if (!role.external) content.append(statusPanel('role-card__none', role.count
+      ? { title: 'Нет данных для VOC 2.1', detail: role.missing, look: 'quiet' }
+      : { title: 'Нет оценок за месяц', look: 'quiet' }));
     block.setContent(content);
     return;
   }
@@ -788,14 +814,16 @@ export const digestRole = (index) => (block, context) => {
   const vocFigure = element('div', 'metric');
   const hasPrevious = role.countDelta !== null;
   /* Дельта VOC и «?» — общей группой пары числа (`pairNode({ hint })`), как у карточек сегментов */
-  const pair = decimalDot(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious, { strong: true }), undefined, { hint: roleHint(role, data, hasPrevious) }));
+  const pair = decimalDot(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious && !(data.weighted && role.delta === null), { strong: true, ...(hasPrevious && data.weighted ? { reason: NO_PREVIOUS_WEIGHTED } : {}) }), undefined, { hint: roleHint(role, data, hasPrevious) }));
   vocFigure.append(planToneValue(pair, role.voc, data.plan),
     /* Оценки с дельтой — общей парой карточек метрик (J-280); без прошлого месяца — прочерк (J-172) */
     roleMetaRow(role, data, hasPrevious));
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');
   /* Подписи «По неделям · план» над линией нет: шаг и план — в шапке страницы */
-  side.append(roleTrend(role, data), roleFactorsNode(role, context));
+  side.append(roleTrend(role, data), data.weighted
+    ? element('p', 'digest-caption', bindShortWords('Драйверы и антидрайверы считаются только для VOC 1.0'))
+    : roleFactorsNode(role, context));
   content.append(lead, side);
   block.setContent(content);
 };

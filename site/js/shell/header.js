@@ -457,7 +457,8 @@ export function renderHeader(host, context) {
     /* J-174: на странице ролей из фильтров — сегмент и ОС (ОС — лишь у АБМ); за кнопку их не прячем */
     const osFilter = renderFilters(dimensions, state, label, onFilterChange, reference, onFiltersReset, { keys: SLIM_DIMENSIONS, more: [] });
     if (osFilter) barBefore.push(osFilter);
-    barBefore.push(cashbackSwitch(state, onCashbackChange));
+    /* VOC 2.1 кэшбек не исключает (D-65): переключатель ничего бы не менял */
+    if (!state.vocVersion) barBefore.push(cashbackSwitch(state, onCashbackChange));
   }
   /*
     Строка заголовка — над фильтрами (просьба пользователя 10.12, на всех страницах): h1 с именем пункта меню, на

@@ -3,7 +3,7 @@
 import { dashboardRows } from '../core/cashback.js';
 import { VERSION_CHANNEL } from '../core/antidrivers.js';
 import { MOBILE_CHANNEL, channelDimensions, platformOptions, servableFilters } from '../core/dimensions.js';
-import { pageShown } from '../core/features.js';
+import { blockShown, pageShown } from '../core/features.js';
 import { focusedRole, rowsOfRole, withRoleRules } from '../core/role-focus.js';
 import { normalizedDays } from './chart-selection.js';
 import { periodFromState } from './controls.js';
@@ -71,6 +71,11 @@ export function pageChannel(page, channels) {
   return channel && channels.includes(channel) ? channel : null;
 }
 
+/* Пока тумблер «в разработке», ссылка с `voc=2.1` открывает продакту VOC 1.0: выключить 2.1 ему нечем */
+function withShownVersion({ vocVersion, ...rest }) {
+  return vocVersion && blockShown('voc-21', isDeveloperMode()) ? { ...rest, vocVersion } : rest;
+}
+
 /* Бросает на вывернутом общем периоде намеренно: каркас показывает состояние ошибки (D-41) */
 export function resolveState(asked, { rows, reference, channels, fallbackPeriod, manifestPeriod }) {
   /* J-151: страница — из URL; без неё, с неизвестной и «в разработке» вне режима разработчика — «Главная» (`HOME_PAGE`) */
@@ -90,7 +95,7 @@ export function resolveState(asked, { rows, reference, channels, fallbackPeriod,
   const { domain: removedDomain, cp: removedDirection, product: removedProduct, ...requestedFilters } = requested.filters ?? {};
   const filters = servableFilters(requestedFilters, dimensions);
   const state = {
-    ...requested,
+    ...withShownVersion(requested),
     filters: requested.page === ROLE_FOCUS_PAGE ? tabFilters(filters, dimensions) : filters,
     channel,
     ...(roleFocus ? { roleFocus } : {}),

@@ -18,6 +18,7 @@ import { roundImpact } from './round.js';
 import { MINIMUM_RATINGS, sampleSufficiency } from './sufficiency.js';
 import { damageOf, negativeBase, negativeShare } from './verbatim.js';
 import { buildTimeSeries } from './timeseries.js';
+import { NO_SCENARIOS, VOC_21, weightedVoc } from './voc-weighted.js';
 
 /* План руководства по стабильности: урон «Сбоев / тех. проблем» не сильнее −0,055 пункта VOC в месяц. Может меняться */
 export const STABILITY_PLAN = -0.055;
@@ -411,16 +412,18 @@ const ROLE_RULES = {
   },
 };
 
+const markupRule = (role) => ({ match: (row) => row.role === role, rule: [[`Оценки с ролью ${ROLE_CODES[role] ?? role}`, 'во всех сегментах']], special: false, external: false });
+
 /**
  * Правило роли в канале: `match` — попадает ли оценка в плитку, `rule` — фразы подсказки, `special` — правило отличается
  * от «оценки с этой ролью» (тогда подсказка есть и у чипа фильтра).
  */
 export function roleRule(channel, role) {
   const special = ROLE_RULES[channel]?.[role];
-  const code = ROLE_CODES[role];
+  const plain = markupRule(role);
   return {
-    match: special?.match ?? ((row) => row.role === role),
-    rule: special?.rule ?? [[`Оценки с ролью ${code ?? role}`, 'во всех сегментах']],
+    match: special?.match ?? plain.match,
+    rule: special?.rule ?? plain.rule,
     special: Boolean(special),
     external: Boolean(special?.external),
   };
@@ -465,13 +468,28 @@ function productFactors(rows, reference, noticeable = beyondNeutral) {
   return { drivers: strongest(1), antidrivers: strongest(-1) };
 }
 
+/* Почему у роли с оценками нет VOC 2.1 за месяц: 1.0 вместо него не подставляется */
+function missingWeighted({ voc: value, reason, coverage }) {
+  if (value !== null) return null;
+  if (reason === NO_SCENARIOS) return 'В справочнике канала нет сценариев';
+  if (!coverage.mappedWeight && !coverage.unmappedFirings) return 'Не загружены срабатывания триггеров за месяц';
+  return 'Срабатывания не сопоставились с оценками по сценариям';
+}
+
+/* Доля срабатываний роли, которая вошла в VOC 2.1: остальные — у сценариев без оценок и триггеров без сценария */
+function coveredShare({ weight, coverage }) {
+  const all = coverage.mappedWeight + coverage.unmappedFirings;
+  return all ? weight / all : null;
+}
+
 /*
   `dataRange` — границы выгрузки канала до фильтров страницы (сегмент, ОС): незаконченный месяц и окно линии
   определяет выгрузка, а не срез — в узком сегменте последняя оценка могла быть раньше конца месяца
 */
-export function buildRoles({ rows: channelRows, month, reference, channel, dataRange = null, includeCashback = true }) {
+export function buildRoles({ rows: channelRows, month, reference, channel, dataRange = null, includeCashback = true, version = null }) {
+  const weighted = version === VOC_21;
   /* Роли считаются по переключателю «С кэшбеком» шапки, как главная: выключен — без оценок подтверждения категорий */
-  const rows = dashboardRows(channelRows, { includeCashback }, reference);
+  const rows = weighted ? channelRows : dashboardRows(channelRows, { includeCashback }, reference);
   const previousMonth = shiftMonth(month, -1);
   const current = inMonth(rows, month);
   const previous = inMonth(rows, previousMonth);
@@ -496,7 +514,7 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
   const trendMonths = Array.from({ length: TREND_MONTHS }, (_, index) => shiftMonth(month, index - TREND_MONTHS + 1));
   const byMonth = new Map(trendMonths.map((key) => [key, key === month ? current : key === previousMonth ? previous : inMonth(rows, key)]));
   /* Четыре роли всегда на своих местах сетки: роль без оценок — плитка «Нет оценок за месяц», а не дыра */
-  const rules = new Map(ROLE_ORDER.map((role) => [role, roleRule(channel, role)]));
+  const rules = new Map(ROLE_ORDER.map((role) => [role, weighted ? markupRule(role) : roleRule(channel, role)]));
   const roles = rows.some((row) => [...rules.values()].some(({ match }) => match(row))) ? ROLE_ORDER : [];
   return {
     channel,
@@ -507,12 +525,21 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
     period,
     months: trendMonths,
     others: otherRoles(current, rules),
-    plan: planFor(reference?.plan, { channel, from, to }) ?? null,
+    weighted,
+    /* План задан для VOC 1.0: с VOC 2.1 он не сравнивается */
+    plan: weighted ? null : planFor(reference?.plan, { channel, from, to }) ?? null,
     roles: roles.map((role) => {
-      const { match, rule, special, external } = rules.get(role);
+      const { match, rule, special } = rules.get(role);
       const pick = (list) => list.filter(match);
-      const now = ratingsVoc(pick(current));
-      const was = ratingsVoc(pick(previous));
+      const scenarios = (ratings, range) => weightedVoc({ ratings, reference, firings: reference?.firings ?? [], period: range, channel, role });
+      const measure = (list, range) => {
+        const ratings = pick(list);
+        return weighted ? { ...ratingsVoc(ratings), voc: scenarios(ratings, range).voc } : ratingsVoc(ratings);
+      };
+      const now = measure(current, { from, to });
+      const was = measure(previous, monthRange(previousMonth));
+      const external = roleRule(channel, role).external && !(weighted && now.count);
+      const detail = weighted ? scenarios(pick(current), { from, to }) : null;
       return {
         role,
         /* Договорённость 19.11: правило подсчёта — подписью под названием; `external` — данные роли вне выгрузки */
@@ -520,6 +547,8 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
         special,
         external,
         ...now,
+        missing: detail && missingWeighted(detail),
+        covered: detail && coveredShare(detail),
         delta: now.voc === null || was.voc === null ? null : now.voc - was.voc,
         /* J-172: прошлый месяц без оценок — дельты нет, а не «+всё» от нуля */
         countDelta: was.count ? now.count - was.count : null,
@@ -530,9 +559,10 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
         ratings: pick(current),
         /* Оценки 1–3 роли с обратной связью (`has_feedback`) и их доля от 1–3 — как ступень «С ОС» конверсии */
         feedback: negativeFeedback(pick(current)),
-        weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...ratingsVoc(pick(ratings)) })),
-        monthly: trendMonths.map((key) => ({ month: key, ...ratingsVoc(pick(byMonth.get(key))) })),
-        ...productFactors(pick(current), reference),
+        weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...measure(ratings, { from: weekFrom, to: weekTo }) })),
+        monthly: trendMonths.map((key) => ({ month: key, ...measure(byMonth.get(key), monthRange(key)) })),
+        /* Влияние продуктов — мера среднего всех оценок (VOC 1.0) */
+        ...(weighted ? { drivers: [], antidrivers: [] } : productFactors(pick(current), reference)),
       };
     }),
   };

@@ -83,13 +83,13 @@ function loadRatings(source) {
 }
 
 /*
-  Листы раскаток, аварий (R-39), аудитории (неделя 16–22.11, воронка «Конверсии опроса в оценку») и вех раскатки фич необязательны:
+  Листы раскаток, аварий (R-39), аудитории (неделя 16–22.11, воронка «Конверсии опроса в оценку») вех раскатки фич и срабатываний триггеров (VOC 2.1) необязательны:
   нет ключа — пустой массив, не массив — ошибка контракта
 */
 export function normalizeReference(reference, url = 'reference') {
   if (!reference || typeof reference !== 'object') throw new Error(`${url}: справочник не является объектом`);
   const events = {};
-  for (const key of ['rollouts', 'incidents', 'audience', 'features']) {
+  for (const key of ['rollouts', 'incidents', 'audience', 'features', 'firings']) {
     const value = reference[key] ?? [];
     if (!Array.isArray(value)) throw new Error(`${url}: ${key} не является массивом (data-model §7)`);
     events[key] = value;

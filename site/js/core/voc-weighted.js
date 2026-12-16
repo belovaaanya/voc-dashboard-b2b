@@ -3,6 +3,9 @@
  * канале. Сценарий триггера — `scenario` справочника сборки (триггер → сценарий → продукт). Методика — `docs/calc-core.md` §9.
  */
 
+/* Значение `voc` в URL и `vocVersion` в состоянии; VOC 1.0 — отсутствие значения */
+export const VOC_21 = '2.1';
+
 export const NO_SCENARIOS = 'нет сценариев ДКО в справочнике';
 
 const inPeriod = (date, { from, to }) => date >= from && date <= to;
@@ -33,7 +36,8 @@ const productOf = ({ products }) => (products.size === 1 ? [...products][0] : nu
 export function weightedVoc({ ratings, reference, firings, period, channel, role, slice = null, weightsOs = null }) {
   const mapping = reference?.operations?.[channel] ?? {};
   /* Без сценариев VOC 2.1 не подменяется продуктом: срабатывания и оценки уходят в покрытие, VOC — null с причиной */
-  const hasScenarios = Object.values(mapping).some((entry) => entry?.scenario);
+  const hasScenarios = Object.values(mapping).some((entry) => entry?.scenario)
+    || firings.some((firing) => firing.channel === channel && firing.scenario);
   const scenarios = new Map();
   const unmappedTriggers = new Map();
   let firingsWithoutOs = 0;
@@ -45,10 +49,12 @@ export function weightedVoc({ ratings, reference, firings, period, channel, role
       continue;
     }
     const entry = mapping[firing.trigger];
-    if (entry?.scenario) {
-      const found = scenarioEntry(scenarios, entry.scenario);
+    /* Сценарий счётчика — первым: у триггера без оценок в выгрузке оценок его нет, а вес нужен */
+    const scenario = firing.scenario ?? entry?.scenario;
+    if (scenario) {
+      const found = scenarioEntry(scenarios, scenario);
       found.weight += firing.count;
-      if (entry.product) found.products.add(entry.product);
+      if (entry?.product) found.products.add(entry.product);
     } else unmappedTriggers.set(firing.trigger, (unmappedTriggers.get(firing.trigger) ?? 0) + firing.count);
   }
 

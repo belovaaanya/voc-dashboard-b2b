@@ -8,7 +8,7 @@ import { osCode } from './dimensions.js';
 
 export const FIRINGS_SHEET = 'firings';
 const COLUMNS = { канал: 'channel', дата: 'date', роль: 'role', триггер: 'trigger', срабатываний: 'count' };
-const OPTIONAL_COLUMNS = { ос: 'os' };
+const OPTIONAL_COLUMNS = { ос: 'os', сценарий: 'scenario' };
 const CHANNEL_ALIASES = new Map([['nib', 'НИБ'], ['abm', 'АБМ'], ['ниб', 'НИБ'], ['абм', 'АБМ']]);
 /* Как PLACEHOLDERS в tools/voc_schema.py: заглушка — не значение */
 const PLACEHOLDERS = new Set(['n/a', '#n/a', 'н/д', '#н/д', 'null', 'none', 'nan', '-', '—', '–']);
@@ -76,7 +76,8 @@ function readRow(cells, positions, channels) {
   const writtenOs = text(cell('os'));
   const os = writtenOs ? osCode(writtenOs) : null;
   if (writtenOs && !os) return { reason: 'ОС не ios и не and' };
-  return { row: { channel, date, role, trigger, os, count } };
+  const scenario = text(cell('scenario'));
+  return { row: { channel, date, role, trigger, os, count, ...(scenario && !isPlaceholder(scenario) ? { scenario } : {}) } };
 }
 
 /**

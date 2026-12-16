@@ -1,0 +1,135 @@
+/** Тумблер VOC 1.0 / VOC 2.1 на плитках ролей «Главной» (docs/blocks-digest.md#voc-10-и-voc-21). */
+import { beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installFakeDocument } from './fake-dom.js';
+
+installFakeDocument();
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+globalThis.location = { hostname: 'localhost', search: '', reload() {} };
+
+const { buildRoles } = await import('../site/js/core/digest.js');
+const { digestRole, renderRoles } = await import('../site/js/blocks/digest.js');
+const { createBlock } = await import('../site/js/shell/block.js');
+const { readState, toSearch } = await import('../site/js/state/url-state.js');
+const { resolveState } = await import('../site/js/state/resolve-state.js');
+const { setDeveloperAllowed } = await import('../site/js/state/developer-mode.js');
+const { normalizeReference } = await import('../site/js/io/loader.js');
+
+const PAYMENT = 'Отправка платежа';
+const STATEMENT = 'Выписка PDF';
+const CASHBACK = 'Подтверждение категорий кэшбека';
+const operations = { НИБ: {
+  [PAYMENT]: { product: 'Платежи', scenario: 'Платёж' },
+  [STATEMENT]: { product: 'Выписка', scenario: 'Выписка' },
+  [CASHBACK]: { product: 'Кэшбек', scenario: 'Кэшбек' },
+} };
+const plan = [{ channel: 'НИБ', segment: null, period_from: '2026-04-01', period_to: '2026-05-31', min: 4, max: 4.5 }];
+let next = 0;
+const rated = (date, mark, trigger, role = 'Бухгалтер', segment = 'ММБ') => ({
+  voc_ccode: `R${next += 1}`, channel: 'НИБ', appeal_date: date, mark, role, segment, operations: [trigger],
+});
+const fired = (date, trigger, count, role = 'Бухгалтер') => ({ channel: 'НИБ', date, role, trigger, os: null, count });
+/* Май: сценарии 5 и 1; апрель: 5 и 3. Оценок поровну, а срабатываний платежа втрое больше */
+const rows = [
+  rated('2026-05-12', 5, PAYMENT), rated('2026-05-13', 1, STATEMENT),
+  rated('2026-04-14', 5, PAYMENT), rated('2026-04-15', 3, STATEMENT),
+  rated('2026-05-14', 4, PAYMENT, null, 'СБ'),
+];
+const firings = [
+  fired('2026-05-12', PAYMENT, 300), fired('2026-05-13', STATEMENT, 100),
+  fired('2026-04-14', PAYMENT, 100), fired('2026-04-15', STATEMENT, 100),
+];
+const reference = { operations, plan, firings };
+const roles = (options = {}) => buildRoles({ rows, month: '2026-05', reference, channel: 'НИБ', version: '2.1', ...options });
+const roleNamed = (data, name) => data.roles.find(({ role }) => role === name);
+const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} вместо ${expected}`);
+
+beforeEach(() => setDeveloperAllowed(true));
+
+test('VOC 2.1 плитки — по весу срабатываний: число, дельта и линия считаются одинаково', () => {
+  const role = roleNamed(roles(), 'Бухгалтер');
+  close(role.voc, 4);
+  close(role.delta, 0);
+  close(role.monthly.at(-1).voc, 4);
+  close(role.monthly.at(-2).voc, 4);
+  close(role.weekly.find(({ count }) => count === 2).voc, 4);
+  assert.equal(role.covered, 1);
+  const old = roleNamed(roles({ version: null }), 'Бухгалтер');
+  assert.deepEqual([old.voc, old.delta, old.missing], [3, -1, null], 'VOC 1.0 прежний');
+});
+
+test('роль VOC 2.1 — по разметке, без правила сегментов; плана VOC 1.0 у неё нет', () => {
+  const role = roleNamed(roles(), 'Фин.эксперт');
+  assert.equal(role.count, 0, 'оценка СБ без роли не входит');
+  assert.equal(role.special, false);
+  assert.equal(roleNamed(roles({ version: null }), 'Фин.эксперт').count, 1, 'VOC 1.0 — договорённость как была');
+  assert.equal(roles().plan, null);
+  assert.equal(roles({ version: null }).plan.min, 4);
+});
+
+test('кэшбек в VOC 2.1 не исключается и при выключенном «С кэшбеком»', () => {
+  const withCashback = [...rows, rated('2026-05-12', 5, CASHBACK)];
+  const count = (version) => roleNamed(roles({ rows: withCashback, version, includeCashback: false }), 'Бухгалтер').count;
+  assert.equal(count('2.1'), 3);
+  assert.equal(count(null), 2);
+});
+
+test('без данных VOC 2.1 пуст и называет причину, а не показывает VOC 1.0', () => {
+  const missing = (patch) => roleNamed(roles({ reference: { ...reference, ...patch } }), 'Бухгалтер');
+  const noFirings = missing({ firings: undefined });
+  assert.deepEqual([noFirings.voc, noFirings.missing], [null, 'Не загружены срабатывания триггеров за месяц']);
+  const plain = { НИБ: { [PAYMENT]: { product: 'Платежи' } } };
+  assert.equal(missing({ operations: plain }).missing, 'В справочнике канала нет сценариев');
+  assert.equal(missing({ firings: [fired('2026-05-12', CASHBACK, 5)] }).missing, 'Срабатывания не сопоставились с оценками по сценариям');
+  close(missing({ firings: [...firings, fired('2026-05-12', CASHBACK, 400)] }).covered, 0.5);
+});
+
+const contextOf = (patch = {}) => ({
+  channelRows: rows, dimensions: [], developer: true, period: { to: '2026-05-31' }, reference, setState() {},
+  label: (key, code) => code, ...patch, state: { channel: 'НИБ', filters: {}, vocVersion: '2.1', ...patch.state },
+});
+const draw = (render, patch) => {
+  const block = createBlock({ title: 'Роль' });
+  render(block, contextOf(patch));
+  return block.element;
+};
+
+test('плитка VOC 2.1: число по весам, без данных — причина вместо числа', () => {
+  const tile = draw(digestRole(2));
+  assert.match(tile.querySelector('.metric__value').textContent, /^4\.00/);
+  assert.equal(tile.querySelector('.role-card__factors'), null, 'влияние продуктов — мера VOC 1.0');
+  const empty = draw(digestRole(2), { reference: { operations, plan } });
+  assert.equal(empty.querySelector('.metric__value'), null);
+  assert.match(empty.textContent, /Нет данных для VOC 2\.1/);
+  const noApril = draw(digestRole(2), { reference: { operations, firings: firings.slice(0, 2) } });
+  assert.ok(noApril.querySelectorAll('.metric__lead').some(({ title }) => title?.startsWith('За прошлый месяц нет данных для VOC 2.1')));
+});
+
+test('тумблер меняет только расчёт; в обычном режиме его нет', () => {
+  const changes = [];
+  const state = { channel: 'НИБ', filters: {}, includeCashback: false };
+  const tabs = (patch) => draw(renderRoles, patch).querySelectorAll('[role="tab"]');
+  const setState = (value) => changes.push(value);
+  const choose = (patch, label) => tabs(patch).find((tab) => tab.dataset.label === label).click();
+  choose({ setState, state: { ...state, vocVersion: undefined } }, 'VOC 2.1');
+  choose({ setState, state }, 'VOC 1.0');
+  assert.deepEqual(changes, [{ ...state, vocVersion: '2.1' }, state]);
+  assert.deepEqual(tabs({ developer: false }).map((tab) => tab.dataset.label), ['Недели', 'Месяцы']);
+});
+
+test('ссылка хранит VOC 2.1, неизвестная версия и скрытый тумблер дают VOC 1.0', () => {
+  assert.match(toSearch({ filters: {}, vocVersion: '2.1' }), /voc=2\.1/);
+  assert.equal(readState('?voc=2.1').vocVersion, '2.1');
+  assert.equal(readState('?voc=2.0').vocVersion, undefined);
+  const manifestPeriod = { from: '2026-04-01', to: '2026-05-31', current: '2026-05' };
+  const resolved = () => resolveState(readState('?voc=2.1&from=2026-05-01&to=2026-05-31'),
+    { rows, reference, channels: ['НИБ'], fallbackPeriod: null, manifestPeriod }).state.vocVersion;
+  assert.equal(resolved(), '2.1');
+  setDeveloperAllowed(false);
+  assert.equal(resolved(), undefined);
+});
+
+test('лист срабатываний в справочнике необязателен, но обязан быть массивом', () => {
+  assert.deepEqual(normalizeReference({}).firings, []);
+  assert.throws(() => normalizeReference({ firings: {} }), /firings не является массивом/);
+});
