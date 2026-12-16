@@ -7,6 +7,7 @@
 */
 
 import { bindShortWords, formatCount, formatDayRange } from '../core/format.js';
+import { snowToggle } from './snow.js';
 import { themeToggle } from './theme.js';
 import { CHANNEL_DIMENSION } from '../core/dimensions.js';
 import { element, withFullLabel, withOverflowTitle } from '../ui/dom.js';
@@ -373,10 +374,10 @@ function replaceAround(parent, kept, before, after) {
 
 const shells = new WeakMap();
 
-/* Действия всей страницы — справа в строке заголовка: загрузка CSV (J-75, только в приложении) и тема (J-115) */
+/* Действия всей страницы — справа в строке заголовка: загрузка CSV (J-75, только в приложении), снежинки и тема (J-115) */
 function pageActions() {
   const dataImport = dataImportControl();
-  return [...(dataImport ? [dataImport] : []), themeToggle()];
+  return [dataImport, snowToggle(), themeToggle()].filter(Boolean);
 }
 
 /* Десктопное приложение без листов: фильтровать нечего, в шапке только источник данных, тема и следующий шаг */
