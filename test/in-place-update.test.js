@@ -174,3 +174,18 @@ test('ошибка до кадра отложенных блоков снима�
   assert.deepEqual(inert, []);
   assert.ok(document.body.querySelector('.state--error'), 'positive control: перевёрнутый период — ошибка');
 });
+
+test('выбор строки ключевых срезов рисует их сразу: фокус остаётся на строке', async () => {
+  go('?page=voc&channel=АБМ&from=2026-04-01&to=2026-04-30');
+  await settle();
+  const rows = () => cardsOf('antidrivers')[0].querySelectorAll('.heatmap__row-pick');
+  const before = rows()[0];
+  const { pickKey } = before.dataset;
+  before.focus();
+  before.click();
+  assert.notEqual(rows()[0], before, 'positive control: выбор перерисовал карту');
+  assert.equal(document.activeElement.dataset.pickKey, pickKey);
+  assert.ok(rows().includes(document.activeElement), 'фокус — в новой карте');
+  await settle();
+  assert.ok(rows().includes(document.activeElement), 'отложенные блоки его не сбивают');
+});

@@ -68,7 +68,8 @@ export function markPartial(series, dataEnd) {
   });
 }
 
-export function buildTimeSeries(ratings, period, scale = 'day') {
+/** `measure` — VOC интервала `(оценки, интервал)`; по умолчанию VOC 1.0. */
+export function buildTimeSeries(ratings, period, scale = 'day', measure = voc) {
   const buckets = bucketsFor(period, scale);
   const bucketByDate = new Map();
 
@@ -89,7 +90,7 @@ export function buildTimeSeries(ratings, period, scale = 'day') {
   return buckets.map(({ from, to, ratings: grouped }) => ({
     from,
     to,
-    voc: voc(grouped),
+    voc: measure(grouped, { from, to }),
     count: grouped.length,
   }));
 }

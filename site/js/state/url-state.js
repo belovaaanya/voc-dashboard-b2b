@@ -10,6 +10,7 @@ import { normalizeDriver } from './driver-pick.js';
 import { PRESETS } from '../core/period.js';
 import { isIsoDate } from '../core/dates.js';
 import { rulesFromText, rulesToText } from '../core/incident-rules.js';
+import { VOC_21 } from '../core/voc-weighted.js';
 import { isStep } from './group-step.js';
 
 const PARAM_CHANNEL = 'channel';
@@ -110,6 +111,7 @@ export function readState(search = window.location.search) {
     to: readDate(params, PARAM_TO),
     focus: readDate(params, PARAM_FOCUS),
     ...(params.get('cashback') === '0' ? { includeCashback: false } : {}),
+    ...(params.get('voc') === VOC_21 ? { vocVersion: VOC_21 } : {}),
     ...(detailEvent ? { detailEvent } : {}),
     ...(driver ? { driver } : {}),
     ...(params.has('days') ? { days: normalizedDays(params.get('days').split(',')) } : {}),
@@ -142,6 +144,7 @@ export function toSearch(state) {
   if (state.to) params.set(PARAM_TO, state.to);
   if (state.focus) params.set(PARAM_FOCUS, state.focus);
   if (state.includeCashback === false) params.set('cashback', '0');
+  if (state.vocVersion === VOC_21) params.set('voc', VOC_21);
   const detailEvent = normalizeDetailEvent(state.detailEvent);
   if (detailEvent) {
     params.set('detail-channel', detailEvent.channel);

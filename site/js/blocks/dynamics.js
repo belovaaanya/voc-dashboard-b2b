@@ -19,6 +19,7 @@ import { comparedPeriod } from '../core/period.js';
 import { dynamicsSheets, exportFileName } from '../core/export.js';
 import { downloadAction } from '../ui/download.js';
 import { planFor } from '../core/plan.js';
+import { VOC_21 } from '../core/voc-weighted.js';
 import { roundDelta, roundVoc } from '../core/round.js';
 import { SCALE_OPTIONS, buildTimeSeries, markPartial, recommendedScale, spansYears, wholeBucketRange, withDamage } from '../core/timeseries.js';
 import { latestDate } from '../core/dates.js';
@@ -77,6 +78,7 @@ const scaleFor = (period, analyst) => {
 };
 let selectedMode = MODE_VOC;
 /* Режим отрисовки: на главной всегда «Средний VOC» */
+const titleOf = (context) => (context.weighted ? 'Динамика VOC 2.1' : 'Динамика VOC');
 const modeOf = (context) => (context.analyst ? selectedMode : MODE_VOC);
 let chartSequence = 0;
 
@@ -116,8 +118,12 @@ function expandAction(block, context) {
   };
 }
 
-function shownSeries(ratings, period, scale) {
-  return withDamage(buildTimeSeries(ratings, period, scale)).map((point) => ({
+/* Урон — мера среднего всех оценок (VOC 1.0): у линии VOC 2.1 его нет */
+function shownSeries(ratings, period, scale, weighted) {
+  const series = weighted
+    ? buildTimeSeries(ratings, period, scale, (bucket, range) => weighted(bucket, range).voc).map((point) => ({ ...point, damage: null, vocWithFives: null }))
+    : withDamage(buildTimeSeries(ratings, period, scale));
+  return series.map((point) => ({
     ...point,
     voc: roundVoc(point.voc),
   }));
@@ -901,13 +907,13 @@ export function currentSeries(context, scale) {
   const range = wholeBucketRange(context.period, scale);
   const same = range.from === context.period.from && range.to === context.period.to;
   const rows = same || !context.select ? context.slice : context.select(range).rows;
-  return markPartial(shownSeries(rows, same || !context.select ? context.period : range, scale), latestDate(context.allRoles ?? context.rows));
+  return markPartial(shownSeries(rows, same || !context.select ? context.period : range, scale, context.weighted), latestDate(context.allRoles ?? context.rows));
 }
 
 function chartModel(context, scale, plan) {
   const current = currentSeries(context, scale);
   /* J-85: сравнение карточек идёт с полным прошлым периодом, а на графике интервалы идут встык: лишний хвост сжал бы ось времени */
-  const previous = shownSeries(context.previousSlice, context.previousPeriod, scale).slice(0, current.length);
+  const previous = shownSeries(context.previousSlice, context.previousPeriod, scale, context.weighted).slice(0, current.length);
   const shownPlan = plan ? { ...plan, min: roundVoc(plan.min), max: roundVoc(plan.max) } : null;
   return {
     scale,
@@ -946,14 +952,14 @@ function drawChart(block, context, stage, tooltip, model, size) {
     height: frame.height,
     viewBox: `0 0 ${frame.width} ${frame.height}`,
     role: 'group',
-    'aria-label': `Динамика VOC за ${formatDateRange(context.period.from, context.period.to)}`,
+    'aria-label': `${titleOf(context)} за ${formatDateRange(context.period.from, context.period.to)}`,
   });
   /*
     Неделя 16–22.11: описание графика — `desc`, а не `title`: системная подсказка `title` всплывала поверх нашей
     «Клик покажет события и антидрайверы этой точки». Screen reader читает `desc` так же
   */
   svg.append(svgNode('desc', null));
-  svg.firstChild.textContent = hasPrevious ? 'Динамика VOC, план, предыдущий период и количество оценок' : 'Динамика VOC, план и количество оценок';
+  svg.firstChild.textContent = `${titleOf(context)}, план${hasPrevious ? ', предыдущий период' : ''} и количество оценок`;
   const withYear = spansYears(current);
   const labelWidth = (current.some(isPeriodBucket) ? PERIOD_LABEL_WIDTH : DATE_LABEL_WIDTH)[withYear ? 'year' : 'day'];
   const dated = xLabelIndices(plot.width, current.length, labelWidth);
@@ -1012,7 +1018,8 @@ function renderChart(block, context, scale, plan) {
   const wanted = context.slice.length > 0;
   const ready = wanted && calendarReady(context);
   if (wanted && !ready) awaitCalendar(block, context);
-  const events = ready ? calendarEventsOf(context) : [];
+  /* Снижения календарь ищет по VOC 1.0: под линией VOC 2.1 их нет */
+  const events = ready ? calendarEventsOf(context).filter(({ kind }) => !context.weighted || kind !== ANOMALY_EVENT) : [];
   const model = { ...base, lanes: ready ? eventLanes(stripEvents(events, context.analyst), base.current, context.slice) : [],
     cards: SHOW_EVENT_CARDS ? majorEvents(context.analyst ? events : [], base.current, context.slice) : [] };
   const chart = element('div', modeOf(context) === MODE_DAMAGE ? 'chart chart--damage' : 'chart');
@@ -1052,7 +1059,7 @@ export function renderDynamics(block, context) {
     Неделя 16–22.11: группа аналитики разрезана на карточки со своими заголовками («Антидрайверы», «Топ проблем») —
     название графика видно всегда, тем же заголовком карточки. Раньше (ревью 13.11) его прятал заголовок группы над ним
   */
-  block.setTitle('Динамика VOC');
+  block.setTitle(titleOf(context));
   /*
     J-?: период и шаг карточки «Динамика, события и антидрайверы» выбираются в шапке графика, а не в строке группы:
     так видно, чем они управляют (как в макете, Figma 3204:2866). Календарь и антидрайверы берут их отсюда же
@@ -1065,9 +1072,10 @@ export function renderDynamics(block, context) {
     channel: context.state.channel,
     from: context.period.from,
     to: context.period.to,
+    version: context.weighted ? VOC_21 : null,
   });
   const { chart, draw, model, mode } = renderChart(block, context, scale, plan);
-  const download = downloadAction(() => exportFileName('Динамика VOC', context), () => dynamicsSheets(context, model, scale));
+  const download = downloadAction(() => exportFileName(titleOf(context), context), () => dynamicsSheets(context, model, scale));
   /* Шаг — общий для графика и антидрайверов (`setStep`); без него — свой у графика */
   /* «Оценки» и режим — сразу за названием (слот `note` идёт перед периодом), период и шаг — справа, как в макете */
   block.setHead({ note: mode, period, controls: [chartScaleTabs(block, context, scale)], actions: [expandAction(block, context), download] });

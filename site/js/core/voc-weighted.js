@@ -3,6 +3,11 @@
  * канале. Сценарий триггера — `scenario` справочника сборки (триггер → сценарий → продукт). Методика — `docs/calc-core.md` §9.
  */
 
+import { recentCache } from './recent.js';
+
+/* Значение `voc` в URL и `vocVersion` в состоянии; VOC 1.0 — отсутствие значения */
+export const VOC_21 = '2.1';
+
 export const NO_SCENARIOS = 'нет сценариев ДКО в справочнике';
 
 const inPeriod = (date, { from, to }) => date >= from && date <= to;
@@ -25,6 +30,44 @@ function scenarioEntry(scenarios, name) {
 /* Триггеры одного сценария с разными продуктами — ошибка справочника: продукта нет, сценарий — в покрытии */
 const productOf = ({ products }) => (products.size === 1 ? [...products][0] : null);
 
+/** Почему у оценок нет VOC 2.1: VOC 1.0 вместо него не подставляется. */
+export function missingWeighted({ voc: value, reason, coverage }) {
+  if (value !== null) return null;
+  if (reason === NO_SCENARIOS) return 'В справочнике канала нет сценариев';
+  if (!coverage.mappedWeight && !coverage.unmappedFirings) return 'Не загружены срабатывания триггеров за период';
+  return 'Срабатывания не сопоставились с оценками по сценариям';
+}
+
+/* Срабатывания роли по датам — один раз на справочник: линия спрашивает веса на каждый интервал */
+const roleFirings = recentCache(32);
+function firingsOfRole(reference, channel, role) {
+  return roleFirings(reference, JSON.stringify([channel, role]), () => (reference.firings ?? [])
+    .filter((firing) => firing.channel === channel && firing.role === role)
+    .sort((left, right) => (left.date < right.date ? -1 : Number(left.date > right.date))));
+}
+
+function firstFrom(firings, date) {
+  let low = 0;
+  let high = firings.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (firings[middle].date < date) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/** Расчёт VOC 2.1 роли в канале: `(оценки, период) → weightedVoc`. */
+export function weightedMeasure({ reference, channel, role }) {
+  const firings = reference ? firingsOfRole(reference, channel, role) : [];
+  return (ratings, period) => {
+    const start = firstFrom(firings, period.from);
+    let end = start;
+    while (end < firings.length && firings[end].date <= period.to) end += 1;
+    return weightedVoc({ ratings, reference, firings: firings.slice(start, end), period, channel, role });
+  };
+}
+
 /**
  * `slice` — фильтр оценок дополнительного разреза (регион, сегмент, ОС); веса он не сужает. `weightsOs` — веса только
  * из строк срабатываний с этой ОС (`ios` / `and`); по умолчанию веса общие для роли и канала.
@@ -45,10 +88,12 @@ export function weightedVoc({ ratings, reference, firings, period, channel, role
       continue;
     }
     const entry = mapping[firing.trigger];
-    if (entry?.scenario) {
-      const found = scenarioEntry(scenarios, entry.scenario);
+    /* Первым — сценарий справочника, по нему же сгруппированы оценки; счётчик называет его триггеру без оценок */
+    const scenario = entry?.scenario ?? firing.scenario;
+    if (scenario) {
+      const found = scenarioEntry(scenarios, scenario);
       found.weight += firing.count;
-      if (entry.product) found.products.add(entry.product);
+      if (entry?.product) found.products.add(entry.product);
     } else unmappedTriggers.set(firing.trigger, (unmappedTriggers.get(firing.trigger) ?? 0) + firing.count);
   }
 

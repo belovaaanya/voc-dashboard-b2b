@@ -14,10 +14,12 @@ import { normalizeLabel } from './labels.js';
 import { MARKS, negativeFeedback, voc } from './metrics.js';
 import { calendarRange } from './period.js';
 import { planFor } from './plan.js';
+import { recentCache } from './recent.js';
 import { roundImpact } from './round.js';
 import { MINIMUM_RATINGS, sampleSufficiency } from './sufficiency.js';
 import { damageOf, negativeBase, negativeShare } from './verbatim.js';
 import { buildTimeSeries } from './timeseries.js';
+import { VOC_21, missingWeighted, weightedMeasure } from './voc-weighted.js';
 
 /* План руководства по стабильности: урон «Сбоев / тех. проблем» не сильнее −0,055 пункта VOC в месяц. Может меняться */
 export const STABILITY_PLAN = -0.055;
@@ -55,11 +57,16 @@ export function filledFrom(...series) {
   return start < 0 ? 0 : start;
 }
 
+/* Месяц страницы спрашивает каждый её блок, а строки после загрузки не меняются: проход по оценкам — один */
+const monthsCache = recentCache(1);
+
 /** Месяцы, в которых есть оценки канала, по возрастанию. */
 export function monthsOf(rows) {
-  const months = new Set();
-  for (const { appeal_date: date } of rows) if (typeof date === 'string') months.add(date.slice(0, 7));
-  return [...months].filter((month) => MONTH_RE.test(month)).sort();
+  return monthsCache(rows, rows.length, () => {
+    const months = new Set();
+    for (const { appeal_date: date } of rows) if (typeof date === 'string') months.add(date.slice(0, 7));
+    return [...months].filter((month) => MONTH_RE.test(month)).sort();
+  });
 }
 
 /** Месяц по умолчанию — последний полный: у текущего неполного месяца выводы сравнивали бы часть с целым. */
@@ -411,16 +418,18 @@ const ROLE_RULES = {
   },
 };
 
+export const markupRule = (role) => ({ match: (row) => row.role === role, rule: [[`Оценки с ролью ${ROLE_CODES[role] ?? role}`, 'во всех сегментах']], special: false, external: false });
+
 /**
  * Правило роли в канале: `match` — попадает ли оценка в плитку, `rule` — фразы подсказки, `special` — правило отличается
  * от «оценки с этой ролью» (тогда подсказка есть и у чипа фильтра).
  */
 export function roleRule(channel, role) {
   const special = ROLE_RULES[channel]?.[role];
-  const code = ROLE_CODES[role];
+  const plain = markupRule(role);
   return {
-    match: special?.match ?? ((row) => row.role === role),
-    rule: special?.rule ?? [[`Оценки с ролью ${code ?? role}`, 'во всех сегментах']],
+    match: special?.match ?? plain.match,
+    rule: special?.rule ?? plain.rule,
     special: Boolean(special),
     external: Boolean(special?.external),
   };
@@ -465,13 +474,20 @@ function productFactors(rows, reference, noticeable = beyondNeutral) {
   return { drivers: strongest(1), antidrivers: strongest(-1) };
 }
 
+/* Доля срабатываний роли, которая вошла в VOC 2.1: остальные — у сценариев без оценок и триггеров без сценария */
+function coveredShare({ weight, coverage }) {
+  const all = coverage.mappedWeight + coverage.unmappedFirings;
+  return all ? weight / all : null;
+}
+
 /*
   `dataRange` — границы выгрузки канала до фильтров страницы (сегмент, ОС): незаконченный месяц и окно линии
   определяет выгрузка, а не срез — в узком сегменте последняя оценка могла быть раньше конца месяца
 */
-export function buildRoles({ rows: channelRows, month, reference, channel, dataRange = null, includeCashback = true }) {
+export function buildRoles({ rows: channelRows, month, reference, channel, dataRange = null, includeCashback = true, version = null }) {
+  const weighted = version === VOC_21;
   /* Роли считаются по переключателю «С кэшбеком» шапки, как главная: выключен — без оценок подтверждения категорий */
-  const rows = dashboardRows(channelRows, { includeCashback }, reference);
+  const rows = weighted ? channelRows : dashboardRows(channelRows, { includeCashback }, reference);
   const previousMonth = shiftMonth(month, -1);
   const current = inMonth(rows, month);
   const previous = inMonth(rows, previousMonth);
@@ -496,7 +512,7 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
   const trendMonths = Array.from({ length: TREND_MONTHS }, (_, index) => shiftMonth(month, index - TREND_MONTHS + 1));
   const byMonth = new Map(trendMonths.map((key) => [key, key === month ? current : key === previousMonth ? previous : inMonth(rows, key)]));
   /* Четыре роли всегда на своих местах сетки: роль без оценок — плитка «Нет оценок за месяц», а не дыра */
-  const rules = new Map(ROLE_ORDER.map((role) => [role, roleRule(channel, role)]));
+  const rules = new Map(ROLE_ORDER.map((role) => [role, weighted ? markupRule(role) : roleRule(channel, role)]));
   const roles = rows.some((row) => [...rules.values()].some(({ match }) => match(row))) ? ROLE_ORDER : [];
   return {
     channel,
@@ -507,12 +523,20 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
     period,
     months: trendMonths,
     others: otherRoles(current, rules),
-    plan: planFor(reference?.plan, { channel, from, to }) ?? null,
+    weighted,
+    plan: planFor(reference?.plan, { channel, from, to, version }) ?? null,
     roles: roles.map((role) => {
-      const { match, rule, special, external } = rules.get(role);
+      const { match, rule, special } = rules.get(role);
       const pick = (list) => list.filter(match);
-      const now = ratingsVoc(pick(current));
-      const was = ratingsVoc(pick(previous));
+      const scenarios = weightedMeasure({ reference, channel, role });
+      const measure = (list, range) => {
+        const ratings = pick(list);
+        return weighted ? { ...ratingsVoc(ratings), voc: scenarios(ratings, range).voc } : ratingsVoc(ratings);
+      };
+      const now = measure(current, { from, to });
+      const was = measure(previous, monthRange(previousMonth));
+      const external = roleRule(channel, role).external && !(weighted && rows.some(match));
+      const detail = weighted ? scenarios(pick(current), { from, to }) : null;
       return {
         role,
         /* Договорённость 19.11: правило подсчёта — подписью под названием; `external` — данные роли вне выгрузки */
@@ -520,6 +544,8 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
         special,
         external,
         ...now,
+        missing: detail && missingWeighted(detail),
+        covered: detail && coveredShare(detail),
         delta: now.voc === null || was.voc === null ? null : now.voc - was.voc,
         /* J-172: прошлый месяц без оценок — дельты нет, а не «+всё» от нуля */
         countDelta: was.count ? now.count - was.count : null,
@@ -530,9 +556,10 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
         ratings: pick(current),
         /* Оценки 1–3 роли с обратной связью (`has_feedback`) и их доля от 1–3 — как ступень «С ОС» конверсии */
         feedback: negativeFeedback(pick(current)),
-        weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...ratingsVoc(pick(ratings)) })),
-        monthly: trendMonths.map((key) => ({ month: key, ...ratingsVoc(pick(byMonth.get(key))) })),
-        ...productFactors(pick(current), reference),
+        weekly: weekBuckets.map(({ from: weekFrom, to: weekTo, ratings }) => ({ from: weekFrom, to: weekTo, ...measure(ratings, { from: weekFrom, to: weekTo }) })),
+        monthly: trendMonths.map((key) => ({ month: key, ...measure(byMonth.get(key), monthRange(key)) })),
+        /* Влияние продуктов — мера среднего всех оценок (VOC 1.0) */
+        ...(weighted ? { drivers: [], antidrivers: [] } : productFactors(pick(current), reference)),
       };
     }),
   };

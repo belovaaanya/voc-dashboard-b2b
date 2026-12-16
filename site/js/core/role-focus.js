@@ -2,7 +2,7 @@
   Срез по роли там, где роль считается по договорённости `roleRule`, а не по колонке выгрузки: «Роли 2» и страницы ролей
   (docs/blocks-role-focus.md), фильтр «Роли» страницы «Сравнение выборок» (docs/blocks-rollout.md)
 */
-import { ROLE_ORDER, roleRule } from './digest.js';
+import { ROLE_ORDER, markupRule, roleRule } from './digest.js';
 import { recentCache } from './recent.js';
 
 /** Выбранная роль: из четырёх и с данными в выгрузке; иначе — первая такая (Предприниматель). */
@@ -11,12 +11,12 @@ export function focusedRole(requested, channel) {
   return available.includes(requested) ? requested : available[0];
 }
 
-const narrowed = recentCache(ROLE_ORDER.length * 2);
+const narrowed = recentCache(ROLE_ORDER.length * 4);
 
-/** Оценки роли в канале; та же роль — тот же массив: кэши блоков живут по ссылке на срез. */
-export function rowsOfRole(rows, channel, role) {
-  return narrowed(rows, JSON.stringify([channel, role]), () => {
-    const { match } = roleRule(channel, role);
+/** Оценки роли в канале; `markup` — только по разметке роли (VOC 2.1). Та же роль — тот же массив: кэши блоков живут по ссылке на срез. */
+export function rowsOfRole(rows, channel, role, { markup = false } = {}) {
+  return narrowed(rows, JSON.stringify([channel, role, markup]), () => {
+    const { match } = markup ? markupRule(role) : roleRule(channel, role);
     return rows.filter((row) => row.channel === channel && match(row));
   });
 }

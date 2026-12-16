@@ -17,10 +17,12 @@
 */
 
 import { EMPTY } from '../shell/block.js';
+import { emptyValue } from '../components/empty-value.js';
 import { CHANNEL_DIMENSION, metricSegments } from '../core/dimensions.js';
 import { appendAll, element } from '../ui/dom.js';
 import { formatVoc } from '../core/format.js';
-import { voc, vocDelta } from '../core/metrics.js';
+import { deltaOf, voc } from '../core/metrics.js';
+import { VOC_21, missingWeighted } from '../core/voc-weighted.js';
 import { planFor } from '../core/plan.js';
 import { withFilter } from '../state/url-state.js';
 import {
@@ -72,12 +74,22 @@ export function channelView({ slice, previousSlice, state, select }) {
   return { ...select({ filters }), state: { channel: state.channel, filters } };
 }
 
+/* Оценки прошлого периода есть, а VOC 2.1 за него нет: тире с причиной, а не пустое место */
+function changeNode(delta, missingPrevious) {
+  if (!missingPrevious) return leadNode(delta, { large: true, strong: true });
+  const dash = emptyValue(missingPrevious);
+  dash.title = missingPrevious;
+  dash.classList.add('metric__lead');
+  return dash;
+}
+
 export function renderVocChannel(block, context) {
   const { period, reference, label, dimensions } = context;
   const { rows: slice, previous: previousSlice, state } = channelView(context);
 
   const title = titleOf(state, dimensions, label);
-  block.setTitle(title.text, title.full);
+  const { weighted } = context;
+  block.setTitle(weighted ? title.text.replace(/^VOC/, 'VOC 2.1') : title.text, title.full);
   /* Бейдж и стекло статуса живут на карточке и обязаны исчезать вместе с содержимым */
   block.setHead();
   setPlanGlow(block, null);
@@ -86,11 +98,21 @@ export function renderVocChannel(block, context) {
     return;
   }
 
-  const value = voc(slice);
+  const measured = weighted?.(slice, period);
+  const value = weighted ? measured.voc : voc(slice);
+  if (value === null) {
+    block.setState(EMPTY, missingWeighted(measured));
+    return;
+  }
+  const before = weighted?.(previousSlice, context.previousPeriod);
+  const previousValue = weighted ? before.voc : voc(previousSlice);
+  const missingPrevious = weighted && previousSlice.length && previousValue === null ? `За прошлый период нет VOC 2.1. ${missingWeighted(before)}` : null;
+  const delta = deltaOf(value, previousValue);
   const plan = planFor(reference?.plan, {
     channel: state.channel,
     from: period.from,
     to: period.to,
+    version: weighted ? VOC_21 : null,
   });
 
   block.setHead({ note: badgeNode(value, plan) });
@@ -111,6 +133,6 @@ export function renderVocChannel(block, context) {
   const warning = sufficiencyNode(slice, { focusable: true });
   const caption = metaRowNode(countGroupNode(count, previousCount, period, { warning, unfinishedDelta: false }));
   const layout = element('div', 'metric metric--big');
-  appendAll(layout, planCaptionNode(plan, { corner: true }) ?? emptyPlanCaption(), pairNode(formatVoc(value), leadNode(vocDelta(slice, previousSlice), { large: true, strong: true }), 'metric__value--big', { hint: forecast }), caption);
+  appendAll(layout, planCaptionNode(plan, { corner: true }) ?? emptyPlanCaption(), pairNode(formatVoc(value), changeNode(delta, missingPrevious), 'metric__value--big', { hint: forecast }), caption);
   block.setContent(layout);
 }

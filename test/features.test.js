@@ -38,7 +38,7 @@ test('FT-1 у каждой страницы меню — явный статус
   assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['digest', 'voc', 'analyst', 'incidents']);
   assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === OFF), ['roles2']);
   assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === BETA), ['features', 'rollout']);
-  assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions', 'trigger-drift']);
+  assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions', 'trigger-drift', 'voc-21']);
   assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === BETA), ['rating-path']);
   assert.equal(blockShown('rating-path', false), true, 'блок-бета виден продакту');
   assert.equal(pageShown('roles', false), true, 'positive control: «Главная» в проде');

@@ -28,7 +28,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from voc_schema import (
-    DEVICE_OS, INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, NO_SEGMENT, SEGMENTS, Extract, SchemaError,
+    CHANNEL_ALIASES, DEVICE_OS, INSIGHT_DIMENSIONS, INSIGHT_IMPORTANCE, MARKS, NO_SEGMENT, SEGMENTS, Extract, SchemaError,
     audience_count, feature_problems, incident_effect, incident_problems, load, rollout_users,
 )
 
@@ -219,6 +219,8 @@ def check_plan_rows(extract: Extract, *, local=False) -> list[str]:
             continue
         if row.minimum > row.maximum:
             problems.append(f"plan:{row.row}: min {row.minimum} больше max {row.maximum}")
+        if row.version == "":
+            problems.append(f"plan:{row.row}: непонятная версия VOC плана")
         if not local and row.segment is not None and row.segment not in SEGMENTS:
             problems.append(f"plan:{row.row}: сегмент «{row.segment}»")
         if row.channel not in extract.channels:
@@ -320,6 +322,11 @@ def check_audience_rows(extract: Extract) -> list[str]:
             problems.append(f"{where}: повтор строки аудитории — канал, сегмент и месяц уже есть в строке {seen[key]}")
         seen.setdefault(key, row.row)
     return problems
+
+
+def check_firing_rows(extract: Extract) -> list[str]:
+    """Срабатывания триггеров: строки, которые не вошли бы в веса VOC 2.1."""
+    return list(extract.firing_problems)
 
 
 def check_feature_rows(extract: Extract) -> list[str]:
@@ -469,6 +476,7 @@ def plan_record(extract: Extract, channel: str, segment: str | None, period: str
                 row
                 for row in extract.plan
                 if row.channel == channel
+                and row.version is None
                 and row.segment == seg
                 and row.period_from is not None
                 and row.period_to is not None
@@ -809,6 +817,7 @@ EXTRACT_CHECKS = [
     ("emotion-class", check_emotion_class),
     ("audience-rows", check_audience_rows),
     ("feature-rows", check_feature_rows),
+    ("firing-rows", check_firing_rows),
 ]
 
 SAMPLE_CHECKS = [
@@ -852,6 +861,7 @@ SAFE_HINTS = {
     "incident-rows": "Проверьте в incidents даты начала и конца (конец не раньше начала) и эффект: доля 0–1 или проценты до 100.",
     "audience-rows": "Проверьте в audience канал, сегмент (ММБ, СБ, КИБ или пусто), месяц и целые mau и «получили опрос».",
     "feature-rows": "Проверьте в rollouts_data название фичи у строк с датой раскатки, даты вех и плана и признак not_planned_for_all (true / false).",
+    "firing-rows": "Проверьте в firings канал, дату, роль, триггер и целое число срабатываний; одинаковых строк быть не должно.",
 }
 
 
@@ -894,6 +904,9 @@ def import_warnings(extract: Extract, *, local=False) -> list[str]:
     # Эмоция вне списка, накал вне 0–3 или непонятный флаг: значение не учитывается, сборка идёт (`J-347`)
     if any(rating.emotion_invalid for rating in extract.ratings):
         codes.append("import-emotion-invalid")
+    known = {*extract.channels, *CHANNEL_ALIASES.values()}
+    if any(row.channel not in known for row in extract.firings):
+        codes.append("import-firings-channel")
     if local:
         for code, check in (("import-extra-segment", lambda e: any(r.segment not in SEGMENTS + ["", NO_SEGMENT] for r in e.ratings)),
                             ("import-extra-os", check_device_os), ("import-unmapped", check_dictionary_join)):

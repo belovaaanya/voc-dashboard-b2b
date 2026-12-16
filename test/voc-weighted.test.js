@@ -202,3 +202,15 @@ test('без срабатываний или без оценок VOC 2.1 не о
   assert.equal(calc([], paperFirings).voc, null);
   assert.equal(calc([], []).coverage.uncoveredWeightShare, null);
 });
+
+test('сценарий из счётчика даёт вес триггеру без оценок, которого нет в справочнике', () => {
+  const own = { ...firing('Триггер без оценок', 500), scenario: 'Подтверждение кэшбека' };
+  const result = calc([...paperRatings, rated(1, [CASHBACK])], [...paperFirings, own]);
+  assert.equal(result.scenarios.find(({ scenario }) => scenario === 'Подтверждение кэшбека').weight, 500);
+  assert.equal(result.coverage.unmappedFirings, 0);
+});
+
+test('сценарий справочника важнее счётчика: вес и оценки триггера остаются в одной группе', () => {
+  const renamed = paperFirings.map((row) => ({ ...row, scenario: 'Другое имя' }));
+  assert.equal(calc(paperRatings, renamed).voc, calc(paperRatings, paperFirings).voc);
+});

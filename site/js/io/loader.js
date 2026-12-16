@@ -5,6 +5,8 @@
   уточняется сессией data pipeline, и правка затрагивает только этот файл.
 */
 
+import { expandFirings } from '../core/firings.js';
+
 const DATA_DIR = 'data/';
 const FIXTURE_DIR = 'fixture/';
 
@@ -83,13 +85,13 @@ function loadRatings(source) {
 }
 
 /*
-  Листы раскаток, аварий (R-39), аудитории (неделя 16–22.11, воронка «Конверсии опроса в оценку») и вех раскатки фич необязательны:
+  Листы раскаток, аварий (R-39), аудитории (неделя 16–22.11, воронка «Конверсии опроса в оценку») вех раскатки фич и срабатываний триггеров (VOC 2.1) необязательны:
   нет ключа — пустой массив, не массив — ошибка контракта
 */
 export function normalizeReference(reference, url = 'reference') {
   if (!reference || typeof reference !== 'object') throw new Error(`${url}: справочник не является объектом`);
   const events = {};
-  for (const key of ['rollouts', 'incidents', 'audience', 'features']) {
+  for (const key of ['rollouts', 'incidents', 'audience', 'features', 'firings']) {
     const value = reference[key] ?? [];
     if (!Array.isArray(value)) throw new Error(`${url}: ${key} не является массивом (data-model §7)`);
     events[key] = value;
@@ -103,6 +105,15 @@ export async function loadReference(source) {
   return normalizeReference(await fetchJson(url, 'default'), url);
 }
 
+/* Срабатывания — отдельным файлом и только если лист загружен (data-model §3.8); без них работает всё, кроме VOC 2.1 */
+async function loadFirings(source) {
+  if (!hasRole(source, 'firings')) return null;
+  const url = fileUrl(source, 'firings');
+  const file = await fetchJson(url, 'default');
+  if (!Array.isArray(file?.dates) || !Array.isArray(file?.items)) throw new Error(`${url}: нет массивов dates и items (data-model §7)`);
+  return expandFirings(file);
+}
+
 let opening = null;
 
 /** Данные открытия страницы: манифест, затем ratings и reference параллельно; один запуск на страницу. */
@@ -110,11 +121,15 @@ export function startLoading() {
   if (!opening) {
     opening = loadSource().then(async (source) => {
       if (source.source === SOURCE_EMPTY) return { source, rows: [], reference: null };
-      const [rows, reference] = await Promise.all([
+      const [rows, reference, firings] = await Promise.all([
         loadRatings(source),
         hasRole(source, 'reference') ? loadReference(source) : Promise.resolve(null),
+        loadFirings(source).catch((error) => {
+          console.error(error);
+          return null;
+        }),
       ]);
-      return { source, rows, reference };
+      return { source, rows, reference: reference && firings ? { ...reference, firings } : reference };
     });
     /* Ошибку обрабатывает main.js; до его подписки она не должна считаться необработанной */
     opening.catch(() => {});

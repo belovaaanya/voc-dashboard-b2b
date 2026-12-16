@@ -327,6 +327,63 @@ class PartialImportTest(unittest.TestCase):
         self.assertEqual(result["rejected"][0]["hint"], "Файл «audience», строка 2: месяц не читается. Запишите его как 2026-10 или датой первого дня: 01.10.2026.")
         self.assertTrue(self.built(), "без листа аудитории дашборд собран")
 
+    def test_firings_months_accumulate_and_a_repeated_month_replaces_its_days(self):
+        """Счётчик хранилища — под своим именем файла; октябрь не стирает ноябрь, повтор ноября не удваивает веса."""
+        def counter(day, count):
+            return ("product_channel_type,person,operation,create_date,cnt_trigger\n"
+                    f"ЮЛ: Мобильное приложение (АБМ),БУХГАЛТЕР,Платёж,{day},{count}\n").encode()
+
+        def stored():
+            return [(entry["name"], entry["label"]) for entry in self.store.sheets() if entry["name"] == "firings"]
+
+        def counted():
+            extract = self.store._build(self.store.sheets())
+            return sorted((row.date.isoformat(), row.count) for row in extract.firings)
+
+        result = self.load(*self.good, ("счётчик_ноябрь.csv", counter("2026-11-01", 100)))
+        self.assertEqual(result["rejected_files"], [])
+        self.assertEqual(stored(), [("firings", "счётчик_ноябрь")])
+        self.load(("счётчик_октябрь.csv", counter("2026-10-01", 30)))
+        self.assertEqual(counted(), [("2026-10-01", 30), ("2026-11-01", 100)])
+        self.load(("счётчик_ноябрь_2.csv", counter("2026-11-01", 120)))
+        self.assertEqual(counted(), [("2026-10-01", 30), ("2026-11-01", 120)])
+        self.assertEqual(stored(), [("firings", "счётчик_октябрь"), ("firings", "счётчик_ноябрь_2")], "заменённая часть не копится")
+        broken = self.load(*self.good, ("счётчик_сентябрь.csv", counter("сентябрь", 5)))
+        self.assertEqual(broken["rejected_files"], ["счётчик_сентябрь.csv"])
+        self.assertTrue(broken["rejected"][0]["hint"].startswith("Файл «счётчик_сентябрь», строка 2: нет даты"))
+
+    def firings_export(self, day, count=10, channel="ЮЛ: Мобильное приложение (АБМ)"):
+        return ("product_channel_type,person,operation,create_date,cnt_trigger\n"
+                f"{channel},БУХГАЛТЕР,Платёж,{day},{count}\n").encode()
+
+    def test_firings_cannot_replace_ratings(self):
+        """Вместо листа оценок счётчик собрался бы на втором канале, а оценки первого молча исчезли бы."""
+        nib = fragment_rows(("n1", 5, "x", "П")).replace("АБМ".encode(), "НИБ".encode())
+        self.load(*self.good, ("НИБ.csv", nib), ("Справочник НИБ.csv", DICTIONARY))
+        before = self.store.sheets()
+        with self.assertRaises(ImportFailed) as failure:
+            self.store.replace_sheet("АБМ", [self.store.stage("АБМ новый.csv", [self.firings_export("2026-11-01")])])
+        self.assertIn("счётчик срабатываний", failure.exception.errors[0]["hint"])
+        self.assertEqual(self.store.sheets(), before)
+
+    def test_broken_firings_before_ratings_are_refused_at_once(self):
+        with self.assertRaises(ImportFailed) as failure:
+            self.load(("счётчик.csv", self.firings_export("ноябрь")))
+        self.assertIn("строка 2: нет даты", failure.exception.errors[0]["hint"])
+        self.assertEqual(self.names(), [])
+        self.assertEqual(self.load(*self.good, ("счётчик.csv", self.firings_export("2026-11-01")))["rejected_files"], [])
+
+    def test_firings_files_differ_by_whole_name(self):
+        """Имя выгрузки — любое: номер впереди и `__` отличают файлы, Confluence не теряет месяц."""
+        self.load(*self.good)
+        for first, second in (("10 счётчик.csv", "11 счётчик.csv"), ("выгрузка__10.csv", "выгрузка__11.csv")):
+            with self.subTest(first=first):
+                staged = [self.store.stage(name, [self.firings_export(day)]) for name, day in ((first, "2026-10-01"), (second, "2026-11-01"))]
+                self.store.import_sheets(staged, versioned=True)
+                days = {row.date.isoformat() for row in self.store._build(self.store.sheets()).firings}
+                self.assertEqual(days, {"2026-10-01", "2026-11-01"})
+                self.store.remove_sheet("firings")
+
     def test_features_sheet_imports_with_the_others(self):
         """Вехи раскатки фич — в том же окне: `;` и cp1251, как выгрузка; ошибка строки — фразой без значений."""
         header = "feature_name;description;version;rollout_10k;rollout_100k;rollout_active_all;not_planned_for_all\n"
@@ -376,6 +433,7 @@ class PartialImportTest(unittest.TestCase):
             ("incidents:1: event-duplicate-column", "«incidents»"),
             ("event-duplicate-column: повтор", "«rollouts»"),
             ("лист «audience»: нет обязательных колонок ['канал', 'сегмент', 'месяц', 'mau']", "должны быть: канал, сегмент, месяц, mau, получили опрос"),
+            ("лист «firings»: нет обязательных колонок ['дата']", "должны быть: канал, дата, роль, триггер, срабатываний"),
             ("лист «rollouts_data»: нет обязательных колонок ['rollout_10k']", "должны быть: feature_name, version, rollout_10k"),
             ("строк, которые нельзя сконвертировать: 3", "не удалось прочитать"),
         ):

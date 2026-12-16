@@ -14,8 +14,10 @@ import { methodologyItems } from '../core/methodology.js';
 import { bindPopover, popoverPanel } from '../ui/popover.js';
 import { copyButton } from '../components/copy-button.js';
 import { animateNav } from './nav-motion.js';
-import { BETA, DEV, pageShown, pageStatus } from '../core/features.js';
+import { BETA, DEV, blockShown, pageShown, pageStatus } from '../core/features.js';
 import { isDeveloperAllowed, isDeveloperMode, isViewingAsProduct, setViewAsProduct } from '../state/developer-mode.js';
+import { switchControl } from '../components/switch.js';
+import { VOC_21 } from '../core/voc-weighted.js';
 import { tag } from '../components/tag.js';
 import { roleAvatar } from '../components/role-avatar.js';
 import { HOME_PAGE, ROLE_PAGES } from '../state/url-state.js';
@@ -233,6 +235,18 @@ export function viewModeControl(onChange) {
   return button;
 }
 
+/*
+  Расчёт VOC — один на весь дашборд, поэтому над страницами, а не в шапке одной из них. Вид — как у «С кэшбеком»;
+  в свёрнутом меню остаётся дорожка, название и состояние — в подсказке
+*/
+function versionControl({ vocVersion, onVersionChange }) {
+  const item = switchControl({ label: 'VOC 2.1', checked: vocVersion === VOC_21, action: 'voc-version', onChange: (on) => onVersionChange?.(on ? VOC_21 : null), labelClass: 'side-nav__label' });
+  item.classList.add('side-nav__version');
+  item.dataset.navTitle = vocVersion === VOC_21 ? 'VOC 2.1 включён' : 'VOC 2.1 выключен';
+  item.dataset.navHint = 'VOC сценариев по числу срабатываний, для всех страниц. Выключен — VOC 1.0, средняя оценка. В разработке: продакты переключатель не видят';
+  return item;
+}
+
 /* Перерисовка меню не сбрасывает прокрутку списка; текущий пункт, если он за краем списка, — на виду */
 function keepListScroll(list, scrolled) {
   list.scrollTop = scrolled;
@@ -276,11 +290,12 @@ export function renderSideNav(host, context) {
     list.append(item);
   }
 
+  const version = context && blockShown('voc-21', developer) ? [versionControl(context)] : [];
   const foot = element('div', 'side-nav__foot');
   if (context) foot.append(dataPanel(context), copyLinkControl(), methodControl());
   if (isDeveloperAllowed()) foot.append(viewModeControl());
   foot.append(toggleButton(host));
-  host.replaceChildren(brand, list, foot);
+  host.replaceChildren(brand, ...version, list, foot);
   keepListScroll(list, scrolled);
   syncTitles(host);
   if (focusedAction) host.querySelector(`[data-action="${focusedAction}"]`)?.focus();

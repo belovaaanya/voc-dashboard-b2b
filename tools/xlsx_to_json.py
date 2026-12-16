@@ -43,6 +43,8 @@ DEFAULT_MAX_GZIP_MB = 5.0
 ROLES = ["ratings", "verbatim", "reference"]
 # Пины всех оценок — только если они есть в выгрузке; грузит их одна страница «Сравнение выборок»
 PINS_ROLE = "pins"
+# Срабатывания триггеров — только если лист загружен: веса VOC 2.1
+FIRINGS_ROLE = "firings"
 
 UNMAPPED_LABEL = "Без сопоставления"
 
@@ -261,6 +263,7 @@ def build_reference(extract: Extract, unmapped: set[tuple[str, str]], plan_histo
             "period_to": row.period_to.isoformat() if row.period_to else None,
             "min": row.minimum,
             "max": row.maximum,
+            **({"voc": row.version} if row.version else {}),
         }
         for row in extract.plan
     ]
@@ -366,6 +369,22 @@ def build_features(rows: list[FeatureRow], plan_history: dict | None = None) -> 
     return features
 
 
+def build_firings(extract: Extract) -> dict:
+    """Срабатывания по дням: `counts[i]` — за `dates[i]`. Роли без оценок в канале не пишутся: взвешивать в них нечего."""
+    rated = {(rating.channel, rating.role) for rating in extract.ratings if rating.mark is not None and rating.role}
+    rows = [row for row in extract.firings if (row.channel, row.role) in rated]
+    dates = sorted({row.date for row in rows})
+    index = {day: position for position, day in enumerate(dates)}
+    series: dict[tuple, list[int]] = {}
+    for row in rows:
+        series.setdefault((row.channel, row.role, row.trigger or "", row.scenario or ""), [0] * len(dates))[index[row.date]] += row.count
+    return {
+        "dates": [day.isoformat() for day in dates],
+        "items": [{"channel": channel, "role": role, "trigger": trigger or None, **({"scenario": scenario} if scenario else {}), "counts": counts}
+                  for (channel, role, trigger, scenario), counts in sorted(series.items())],
+    }
+
+
 def find_unmapped(extract: Extract) -> set[tuple[str, str]]:
     unmapped = set()
     for rating in extract.ratings:
@@ -464,6 +483,8 @@ def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, sour
     files[2]["rows"] = sum(len(mapping) for mapping in reference["operations"].values())
     if (pins := build_pins(extract))["items"]:
         files.append(write_pins(out, pins))
+    if (firings := build_firings(extract))["items"]:
+        files.append({**write_hashed(out, FIRINGS_ROLE, firings), "rows": len(firings["items"])})
 
     dates = sorted(rating.appeal_date for rating in extract.ratings if rating.mark is not None)
     manifest = {
@@ -483,7 +504,7 @@ def write_data(extract: Extract, unmapped: set[tuple[str, str]], out: Path, sour
         "files": files,
     }
     write_manifest(out, manifest)
-    return files, clean_stale(out, [*ROLES, PINS_ROLE], {file["name"] for file in files})
+    return files, clean_stale(out, [*ROLES, PINS_ROLE, FIRINGS_ROLE], {file["name"] for file in files})
 
 
 def main() -> int:

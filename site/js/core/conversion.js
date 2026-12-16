@@ -82,9 +82,9 @@ const SCOPE_FILTERS_ALLOWED = new Set(['segment']);
  * (весь канал); `{ reason }` — почему не считается: `'filters'` — сужено триггером, ОС и т. п.; `'segments'` — несколько
  * сегментов.
  */
-export function conversionScope(filters = {}, { includeCashback = true } = {}) {
+export function conversionScope(filters = {}, { includeCashback = true, weighted = false } = {}) {
   /* Без кэшбека оценки срезаны, а MAU и рассылка — по всему каналу: доли занизились бы */
-  if (includeCashback === false) return { reason: 'cashback' };
+  if (includeCashback === false && !weighted) return { reason: 'cashback' };
   const narrowed = Object.entries(filters ?? {}).filter(([key, values]) => !SCOPE_FILTERS_ALLOWED.has(key) && values?.length);
   if (narrowed.length) return { reason: 'filters' };
   const segments = filters?.segment ?? [];

@@ -524,6 +524,48 @@ class ImportTest(unittest.TestCase):
         ])
         converter.reject_unrepresentable(extract)
 
+    def firings_workbook(self, header, *rows, title=vs.FIRINGS_SHEET):
+        self.workbook()
+        workbook = load_workbook(self.source)
+        sheet = workbook.create_sheet(title)
+        for row in (header, *rows):
+            sheet.append(row)
+        workbook.save(self.source)
+        workbook.close()
+        return vs.load(self.source)
+
+    def test_firings_export_is_known_by_columns_and_summed_over_other_cuts(self):
+        """Выгрузка хранилища — с любым именем; сегмент и ОС складываются, полное название канала — код."""
+        header = ["product_channel_type", "person", "device_os", "dialogschemename", "operation", "customersegment", "create_date", "cnt_trigger", "cnt_xpin"]
+        row = ["ЮЛ: Мобильное приложение (АБМ)", "БУХГАЛТЕР", "ios", "Платежи", "Платёж", "ММБ", "2026-10-05", 10, 3]
+        other = [*row[:2], "and", *row[3:5], "СБ", "2026-10-05", 5, 2]
+        unnamed = [*row[:4], None, "СБ", "2026-10-06", 7, 2]
+        extract = self.firings_workbook(header, row, other, unnamed, title="выгрузка_123")
+        self.assertEqual(cd.check_firing_rows(extract), [], "positive control: строки корректны")
+        self.assertEqual([(item.channel, item.date.isoformat(), item.role, item.trigger, item.scenario, item.count) for item in extract.firings],
+                         [("АБМ", "2026-10-05", "Бухгалтер", "Платёж", "Платежи", 15), ("АБМ", "2026-10-06", "Бухгалтер", None, "Платежи", 7)])
+
+    def test_firings_row_errors_are_row_level_without_values(self):
+        header = ["канал", "дата", "роль", "триггер", "срабатываний", "ос"]
+        good = ["АБМ", "05.10.2026", "Бухгалтер", "Платёж", 10, None]
+        extract = self.firings_workbook(header, good, good, [*good[:5], "ios"], ["АБМ", "секрет", *good[2:]], [*good[:4], 1.5, None],
+                                        [None, *good[1:]], [*good[:2], None, *good[3:]], [*good[:3], None, 1, None], [*good[:4], "1,000", None], ["Секрет", *good[1:]])
+        problems = cd.check_firing_rows(extract)
+        for line, phrase in ((3, "повтор"), (4, "смешаны"), (5, "дата"), (6, "не целое"), (7, "канал"), (8, "роль"), (9, "триггер"), (10, "не целое")):
+            self.assertTrue(any(item.startswith(f"firings:{line}:") and phrase in item for item in problems), (line, problems))
+        self.assertEqual(len(problems), 8)
+        self.assertIn("import-firings-channel", cd.import_warnings(extract))
+        self.assertNotIn("екрет", " ".join(problems))
+        self.assertEqual(extract.firings[0].count, 10)
+
+    def test_firings_file_holds_only_rated_roles_by_day(self):
+        extract = self.firings_workbook(["канал", "дата", "роль", "триггер", "срабатываний"],
+                                        ["АБМ", "05.10.2026", "Бухгалтер", "Платёж", 10], ["АБМ", "07.10.2026", "Бухгалтер", "Платёж", 4],
+                                        ["АБМ", "06.10.2026", "Без роли", "Платёж", 99])
+        extract.ratings[0] = replace(extract.ratings[0], channel="АБМ", role="Бухгалтер", mark=5)
+        self.assertEqual(converter.build_firings(extract), {"dates": ["2026-10-05", "2026-10-07"], "items": [
+            {"channel": "АБМ", "role": "Бухгалтер", "trigger": "Платёж", "counts": [10, 4]}]})
+
     def test_audience_sheet_is_optional(self):
         reference = converter.build_reference(self.workbook(), set())
         self.assertEqual(reference["audience"], [])
@@ -933,6 +975,19 @@ class ImportTest(unittest.TestCase):
         book.close()
         extract = vs.load(self.source, local=True)
         self.assertEqual([row.channel for row in extract.plan], ['НИБ'])
+
+    def test_plan_version_column_splits_plans_of_voc_1_and_2(self):
+        self.workbook(channel='НИБ')
+        book = load_workbook(self.source)
+        plan = book.create_sheet('plan')
+        plan.append([*vs.PLAN_COLUMNS, 'VOC'])
+        for version in (None, '1.0', 1, 2.1, '2,0', 'VOC 2.1', 'три'):
+            plan.append(['НИБ', None, date(2026, 8, 1), date(2026, 8, 31), 4.7, 4.8, version])
+        book.save(self.source)
+        book.close()
+        extract = vs.load(self.source, local=True)
+        self.assertEqual([row.version for row in extract.plan], [None, None, None, '2.1', '2.1', '2.1', ''])
+        self.assertEqual(cd.check_plan_rows(extract, local=True), ['plan:8: непонятная версия VOC плана'])
 
     def test_dko_group_substitution_is_scoped_and_preserves_main_category(self):
         for raw, group, expected in [

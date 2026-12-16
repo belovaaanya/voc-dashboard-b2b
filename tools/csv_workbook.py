@@ -20,7 +20,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from voc_schema import is_rating_sheet
+from voc_schema import has_fragments
 
 DELIMITERS = (";", ",", "\t")
 SUFFIX = ".csv"
@@ -50,11 +50,14 @@ class CsvNumber(float):
         return self.text
 
 
-def _split_name(file_name: str) -> tuple[str, str]:
+def file_stem(file_name: str) -> str:
     """NFC, потому что macOS отдаёт имена файлов в NFD."""
     name = unicodedata.normalize("NFC", Path(file_name).name)
-    if name.casefold().endswith(SUFFIX):
-        name = name[: -len(SUFFIX)]
+    return name[: -len(SUFFIX)] if name.casefold().endswith(SUFFIX) else name
+
+
+def _split_name(file_name: str) -> tuple[str, str]:
+    name = file_stem(file_name)
     title, _, label = name.partition(FRAGMENT_SEPARATOR)
     return NUMBER_PREFIX.sub("", title.strip()), label.strip()
 
@@ -69,14 +72,14 @@ def fragment_label(file_name: str) -> str:
 
 
 def directory_sheets(folder: Path) -> list[tuple[str, Path]]:
-    """Листы каталога: фрагменты оценок от старого к новому, от служебного листа — последний."""
+    """Листы каталога: фрагменты оценок и срабатываний от старого к новому, от служебного листа — последний."""
     files = [path for path in Path(folder).iterdir()
              if path.is_file() and path.suffix.casefold() == SUFFIX and not path.name.startswith((".", "~$"))]
     sheets: dict[str, list[Path]] = {}
     for path in sorted(files, key=lambda path: (*_split_name(path.name), path.name)):
         sheets.setdefault(sheet_name(path.name), []).append(path)
     return [(title, path) for title, paths in sheets.items()
-            for path in (paths if is_rating_sheet(title) else paths[-1:])]
+            for path in (paths if has_fragments(title) else paths[-1:])]
 
 
 def _decimal(text: str) -> float | None:
