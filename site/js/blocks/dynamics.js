@@ -78,6 +78,7 @@ const scaleFor = (period, analyst) => {
 };
 let selectedMode = MODE_VOC;
 /* Режим отрисовки: на главной всегда «Средний VOC» */
+const titleOf = (context) => (context.weighted ? 'Динамика VOC 2.1' : 'Динамика VOC');
 const modeOf = (context) => (context.analyst ? selectedMode : MODE_VOC);
 let chartSequence = 0;
 
@@ -951,14 +952,14 @@ function drawChart(block, context, stage, tooltip, model, size) {
     height: frame.height,
     viewBox: `0 0 ${frame.width} ${frame.height}`,
     role: 'group',
-    'aria-label': `Динамика VOC за ${formatDateRange(context.period.from, context.period.to)}`,
+    'aria-label': `${titleOf(context)} за ${formatDateRange(context.period.from, context.period.to)}`,
   });
   /*
     Неделя 16–22.11: описание графика — `desc`, а не `title`: системная подсказка `title` всплывала поверх нашей
     «Клик покажет события и антидрайверы этой точки». Screen reader читает `desc` так же
   */
   svg.append(svgNode('desc', null));
-  svg.firstChild.textContent = hasPrevious ? 'Динамика VOC, план, предыдущий период и количество оценок' : 'Динамика VOC, план и количество оценок';
+  svg.firstChild.textContent = `${titleOf(context)}, план${hasPrevious ? ', предыдущий период' : ''} и количество оценок`;
   const withYear = spansYears(current);
   const labelWidth = (current.some(isPeriodBucket) ? PERIOD_LABEL_WIDTH : DATE_LABEL_WIDTH)[withYear ? 'year' : 'day'];
   const dated = xLabelIndices(plot.width, current.length, labelWidth);
@@ -1058,7 +1059,7 @@ export function renderDynamics(block, context) {
     Неделя 16–22.11: группа аналитики разрезана на карточки со своими заголовками («Антидрайверы», «Топ проблем») —
     название графика видно всегда, тем же заголовком карточки. Раньше (ревью 13.11) его прятал заголовок группы над ним
   */
-  block.setTitle(context.weighted ? 'Динамика VOC 2.1' : 'Динамика VOC');
+  block.setTitle(titleOf(context));
   /*
     J-?: период и шаг карточки «Динамика, события и антидрайверы» выбираются в шапке графика, а не в строке группы:
     так видно, чем они управляют (как в макете, Figma 3204:2866). Календарь и антидрайверы берут их отсюда же
@@ -1074,7 +1075,7 @@ export function renderDynamics(block, context) {
     version: context.weighted ? VOC_21 : null,
   });
   const { chart, draw, model, mode } = renderChart(block, context, scale, plan);
-  const download = downloadAction(() => exportFileName('Динамика VOC', context), () => dynamicsSheets(context, model, scale));
+  const download = downloadAction(() => exportFileName(titleOf(context), context), () => dynamicsSheets(context, model, scale));
   /* Шаг — общий для графика и антидрайверов (`setStep`); без него — свой у графика */
   /* «Оценки» и режим — сразу за названием (слот `note` идёт перед периодом), период и шаг — справа, как в макете */
   block.setHead({ note: mode, period, controls: [chartScaleTabs(block, context, scale)], actions: [expandAction(block, context), download] });

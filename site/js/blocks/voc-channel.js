@@ -17,6 +17,7 @@
 */
 
 import { EMPTY } from '../shell/block.js';
+import { emptyValue } from '../components/empty-value.js';
 import { CHANNEL_DIMENSION, metricSegments } from '../core/dimensions.js';
 import { appendAll, element } from '../ui/dom.js';
 import { formatVoc } from '../core/format.js';
@@ -73,6 +74,15 @@ export function channelView({ slice, previousSlice, state, select }) {
   return { ...select({ filters }), state: { channel: state.channel, filters } };
 }
 
+/* Оценки прошлого периода есть, а VOC 2.1 за него нет: тире с причиной, а не пустое место */
+function changeNode(delta, missingPrevious) {
+  if (!missingPrevious) return leadNode(delta, { large: true, strong: true });
+  const dash = emptyValue(missingPrevious);
+  dash.title = missingPrevious;
+  dash.classList.add('metric__lead');
+  return dash;
+}
+
 export function renderVocChannel(block, context) {
   const { period, reference, label, dimensions } = context;
   const { rows: slice, previous: previousSlice, state } = channelView(context);
@@ -94,7 +104,9 @@ export function renderVocChannel(block, context) {
     block.setState(EMPTY, missingWeighted(measured));
     return;
   }
-  const previousValue = weighted ? weighted(previousSlice, context.previousPeriod).voc : voc(previousSlice);
+  const before = weighted?.(previousSlice, context.previousPeriod);
+  const previousValue = weighted ? before.voc : voc(previousSlice);
+  const missingPrevious = weighted && previousSlice.length && previousValue === null ? `За прошлый период нет VOC 2.1. ${missingWeighted(before)}` : null;
   const delta = deltaOf(value, previousValue);
   const plan = planFor(reference?.plan, {
     channel: state.channel,
@@ -121,6 +133,6 @@ export function renderVocChannel(block, context) {
   const warning = sufficiencyNode(slice, { focusable: true });
   const caption = metaRowNode(countGroupNode(count, previousCount, period, { warning, unfinishedDelta: false }));
   const layout = element('div', 'metric metric--big');
-  appendAll(layout, planCaptionNode(plan, { corner: true }) ?? emptyPlanCaption(), pairNode(formatVoc(value), leadNode(delta, { large: true, strong: true }), 'metric__value--big', { hint: forecast }), caption);
+  appendAll(layout, planCaptionNode(plan, { corner: true }) ?? emptyPlanCaption(), pairNode(formatVoc(value), changeNode(delta, missingPrevious), 'metric__value--big', { hint: forecast }), caption);
   block.setContent(layout);
 }

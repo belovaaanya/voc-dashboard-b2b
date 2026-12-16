@@ -476,6 +476,7 @@ def plan_record(extract: Extract, channel: str, segment: str | None, period: str
                 row
                 for row in extract.plan
                 if row.channel == channel
+                and row.version is None
                 and row.segment == seg
                 and row.period_from is not None
                 and row.period_to is not None

@@ -47,10 +47,11 @@ export function dynamicsSheets(context, { current, previous, plan }, scale) {
     zoneOf(bucket.voc, plan),
     roundVoc(bucket.damage),
   ]);
+  const title = context.weighted ? 'Динамика VOC 2.1' : 'Динамика VOC';
   return [
-    parameterSheet(context, 'Динамика VOC', [['Гранулярность', scaleLabel(scale)]]),
+    parameterSheet(context, title, [['Гранулярность', scaleLabel(scale)]]),
     {
-      name: 'Динамика VOC',
+      name: title,
       rows: [['Начало', 'Конец', 'VOC', 'Оценок', 'VOC прошлого периода', 'План от', 'План до', 'Зона', 'Урон'], ...rows],
     },
   ];

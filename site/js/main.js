@@ -165,7 +165,7 @@ function pageStatusTag(page) {
   `heavy`: расчёт дольше кадра — в кадре действия стоит прежнее содержимое, блок рисуется следом; на кадрах жеста таймлайна —
   по отпусканию. `ready` — то же, пока расчёта нет в кэше (docs/ui-shell.md#скорость)
 */
-const waits = (spec, context) => spec.heavy || (spec.ready && !spec.ready(context));
+const waits = (spec, context, acting) => (spec.heavy && !acting) || (spec.ready && !spec.ready(context));
 /* Оценки канала до переключателя кэшбека: дайджест показывает VOC и с поправкой, и без */
 const channelRowsCache = new WeakMap();
 function channelRowsOf(rows, channel) {
@@ -196,7 +196,7 @@ const TEXT_BLOCKS = BLOCKS.filter((spec) => spec.verbatim);
 const PLAIN_VOC_BLOCKS = new Set(['summary', 'insights', 'antidrivers', 'verbatim-cards']);
 function plainVocTag() {
   const node = tag('VOC 1.0', 'neutral');
-  node.title = 'Этот блок считается по VOC 1.0 — средней оценке. Для VOC 2.1 такого расчёта нет';
+  node.title = 'Средняя оценка: для VOC 2.1 такого расчёта нет. Оценки — те же, что у VOC 2.1 на этой странице: роль по разметке, с кэшбеком';
   return node;
 }
 
@@ -553,6 +553,12 @@ function paintGroupHeads({ analysis }, { roleFocus, page }) {
   if (analysisRow?.querySelector('#rail-main') && !analysisRow.querySelector(':scope > .side-toggle')) analysisRow.append(eventsToggle(analysisRow));
 }
 
+/* Блок, в котором нажали, рисуется сразу: его обработчик следом возвращает фокус и прокрутку в новое содержимое */
+function actsIn(card) {
+  const target = globalThis.event?.target;
+  return card.contains(document.activeElement) || Boolean(target?.nodeType && card.contains(target));
+}
+
 /* Блок с теми же входами стоит; блок с `ready` не из кэша рисуется следующим кадром, скелет — только у первой отрисовки */
 function renderBlocks(blocks, { only, mayDefer, page, live }, contextFor, context, paint) {
   const deferred = [];
@@ -571,7 +577,7 @@ function renderBlocks(blocks, { only, mayDefer, page, live }, contextFor, contex
     if (paint.current(spec.id, context)) continue;
     const blockContext = contextFor(spec.id);
     const body = block.element.querySelector('.card__body');
-    if (mayDefer && waits(spec, blockContext)) {
+    if (mayDefer && waits(spec, blockContext, !live && actsIn(block.element))) {
       if (paint.painted(spec.id)) {
         /* Прежнее содержимое до кадра — без действий: его обработчики помнят прошлый срез */
         if (body) body.inert = true;

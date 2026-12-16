@@ -15,6 +15,7 @@ const { resolveState } = await import('../site/js/state/resolve-state.js');
 const { setDeveloperAllowed } = await import('../site/js/state/developer-mode.js');
 const { renderSideNav } = await import('../site/js/shell/side-nav.js');
 const { renderVocChannel } = await import('../site/js/blocks/voc-channel.js');
+const { dynamicsSheets } = await import('../site/js/core/export.js');
 const { currentSeries } = await import('../site/js/blocks/dynamics.js');
 const { weightedMeasure } = await import('../site/js/core/voc-weighted.js');
 const { normalizeReference } = await import('../site/js/io/loader.js');
@@ -170,6 +171,14 @@ test('карточка VOC роли: значение по весам и пла�
   assert.match(shown, /3,50/);
   assert.doesNotMatch(card(reference), /4,50/, 'план VOC 1.0 к VOC 2.1 не подставляется');
   assert.match(card({ ...reference, firings: [] }), /Не\sзагружены\sсрабатывания/);
+});
+
+test('нет VOC 2.1 за прошлый период — тире с причиной; выгрузка графика называет версию', () => {
+  const block = createBlock({ title: 'VOC' });
+  renderVocChannel(block, roleContext({ ...reference, firings: firings.slice(0, 2) }));
+  assert.match(block.element.querySelector('.metric__lead').title, /^За прошлый период нет VOC 2\.1/);
+  const name = (patch) => dynamicsSheets({ ...roleContext(reference), ...patch }, { current: [], previous: [], plan: null }, 'day')[1].name;
+  assert.deepEqual([name({}), name({ weighted: null })], ['Динамика VOC 2.1', 'Динамика VOC']);
 });
 
 test('линия «Динамики» роли — те же веса, что у карточки', () => {
