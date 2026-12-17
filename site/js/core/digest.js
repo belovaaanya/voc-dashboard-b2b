@@ -487,12 +487,15 @@ const monthOf = (date) => date.slice(0, 7);
 const monthsBetween = (from, to) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
 const weekStart = (date) => shiftDay(date, -((weekdayOf(date) + 6) % 7));
 
-/* Период — календарный месяц, целый или до последней даты выгрузки: «Ноябрь 2026», а не даты */
-function calendarMonthOf({ from, to }, lastDate) {
+const MONTH_PRESETS = new Set(['month', 'previous-month', 'previous-month-2']);
+
+/* Календарный месяц — шорткатом или своими датами; квартал и «7 дней» с 1-го числа месяцем не становятся */
+function calendarMonthOf({ preset, from, to }, lastDate) {
   const month = monthOf(from);
+  if (MONTH_PRESETS.has(preset)) return month;
   const range = monthRange(month);
-  const wholeMonth = to === range.to || (to >= lastDate && to < range.to);
-  return from === range.from && wholeMonth ? month : null;
+  const wholeMonth = to === range.to || (to === lastDate && to < range.to);
+  return preset === 'custom' && from === range.from && wholeMonth ? month : null;
 }
 
 /*
@@ -538,7 +541,7 @@ export function buildRoles({ rows: channelRows, period: selected, reference, cha
   const { month, range, period, previous: previousRange, monthsOnly, lineWeeks, weeks, weekWindow, trendMonths } = rolePeriods(selected, lastDate);
   const current = inRange(rows, range);
   const previous = inRange(rows, previousRange);
-  const weekBuckets = weekBucketsOf(rows, lineWeeks);
+  const weekBuckets = monthsOnly ? [] : weekBucketsOf(rows, lineWeeks);
   const byMonth = new Map(trendMonths.map((key) => [key, inMonth(rows, key)]));
   /* Четыре роли всегда на своих местах сетки: роль без оценок — плитка «Нет оценок за период», а не дыра */
   const rules = new Map(ROLE_ORDER.map((role) => [role, weighted ? markupRule(role) : roleRule(channel, role)]));

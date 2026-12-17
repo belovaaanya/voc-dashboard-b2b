@@ -418,11 +418,22 @@ test('roles SHOULD count every rating of a period longer than a month and compar
 });
 
 test('roles SHOULD keep a calendar month whole whether it is a preset or picked by dates, even if the channel ends earlier', () => {
-  const rows = [fact('2026-11-10', 4, { role: 'Бухгалтер' }), fact('2026-12-13', 5, { role: 'Бухгалтер' })];
+  const rows = [fact('2026-11-10', 4, { role: 'Бухгалтер' }), fact('2026-12-14', 5, { role: 'Бухгалтер' })];
   const tiles = (period) => buildRoles({ rows, period, reference: null, channel: 'НИБ' });
   const preset = tiles({ preset: 'month', from: '2026-12-01', to: '2026-12-14', complete: false });
   assert.deepEqual(tiles(customPeriod('2026-12-01', '2026-12-14')), preset);
   assert.deepEqual([preset.month, preset.monthsOnly, preset.roles[2].previousCount], ['2026-12', false, 1]);
+  const lagging = buildRoles({ rows, period: { preset: 'month', from: '2026-12-01', to: '2026-12-16', complete: false }, reference: null, channel: 'НИБ' });
+  assert.deepEqual([lagging.month, lagging.period.to], ['2026-12', '2026-12-14'], 'прогноз — по последнюю оценку канала');
+});
+
+test('a quarter or rolling days that start on the 1st SHOULD NOT turn into a month', () => {
+  const rows = ['2026-07-10', '2026-08-10', '2026-09-28', '2026-10-01', '2026-10-07'].map((date) => fact(date, 5, { role: 'Бухгалтер' }));
+  const tiles = (period) => buildRoles({ rows, period, reference: null, channel: 'НИБ' });
+  const quarter = tiles({ preset: 'quarter', from: '2026-10-01', to: '2026-10-07', complete: false });
+  assert.deepEqual([quarter.month, quarter.roles[2].count, quarter.roles[2].previousCount, quarter.period.preset], [null, 2, 3, 'quarter'], 'к III кварталу, а не к сентябрю');
+  const week = tiles({ preset: 'days-7', from: '2026-10-01', to: '2026-10-07', complete: true });
+  assert.deepEqual([week.month, week.comparedTo.from, week.comparedTo.to, week.roles[2].previousCount], [null, '2026-09-24', '2026-09-30', 1]);
 });
 
 test('roles SHOULD count only the chosen days of a short period; the weekly line ends with its last week', () => {
