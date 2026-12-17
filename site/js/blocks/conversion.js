@@ -9,7 +9,7 @@
 import { EMPTY } from '../shell/block.js';
 import { emptyValue } from '../components/empty-value.js';
 import { element } from '../ui/dom.js';
-import { flowHeights, funnelChip, funnelFlow, funnelLayout, funnelShare, funnelStep, funnelSummary, isFineShare } from '../components/funnel-flow.js';
+import { flowHeights, funnelFlow, funnelLayout, funnelShare, funnelStep, isFineShare } from '../components/funnel-flow.js';
 import { formatCount, monthName, plural } from '../core/format.js';
 import { SURVEY_STEPS, audienceFor, conversionMonth, conversionScope, isWholeMonth, previousMonth, surveyConversion } from '../core/conversion.js';
 import { DELTA_SHAPES, GROWTH, deltaNode } from './metric-card.js';
@@ -35,21 +35,13 @@ export function beamNode(steps, compact, { base, id = 'conversion-beam', flat = 
 }
 
 /*
-  Изменение доли к прошлому месяцу — рядом с крупной долей только стрелкой в цвете по смыслу роста (решение после
-  созвона с дизайнером 17.11: процент, дельта и число подряд — непонятно, куда смотреть). Сама дельта в п. п. и база —
-  в подсказке ступени (`changeHint`) и для screen reader. У оценок изменения нет: их доля — база
+  Изменение к прошлому месяцу — числом и цветом под долей последней ступени: она и есть итог воронки. У остальных
+  ступеней изменение — в подсказке
 */
 const changeShape = (change) => (change.fine ? DELTA_SHAPES.shareFine : DELTA_SHAPES.share);
-function changeNode(change) {
-  const slot = element('span', 'conversion__change');
-  if (!change) {
-    slot.setAttribute('aria-hidden', 'true');
-    return slot;
-  }
-  const node = deltaNode(change.value, { shape: changeShape(change), growth: GROWTH[change.growth], arrowOnly: true });
-  if (node) slot.append(node);
-  return slot;
-}
+const resultChange = (change) => change && deltaNode(change.value, {
+  shape: changeShape(change), growth: GROWTH[change.growth], className: 'conversion__change',
+});
 
 /* Подсказка ступени: полное название и изменение доли в п. п. с базой — «к прошлому месяцу, доля от MAU» */
 function changeHint(label, change) {
@@ -59,46 +51,30 @@ function changeHint(label, change) {
 }
 
 /*
-  Ступень (база — MAU), как в референсе пользователя 08.12: сверху крупно число (пользователи, клиенты, оценки), в потоке —
-  чип доли от MAU со стрелкой изменения, снизу — подпись. Дельта в п. п. — в подсказке. MAU — база: «100 %» без
-  изменения. Доля меньше 1 % — с двумя знаками. Полное название — в доступном имени
+  Ступень (база — MAU): главное — доля, под ней серым число (пользователи, клиенты, оценки), внизу подпись. Итога
+  строкой над воронкой нет: он повторял последнюю ступень. Доля меньше 1 % — с двумя знаками
 */
 const UNITS = { mau: ['пользователь', 'пользователя', 'пользователей'], sent: ['клиент', 'клиента', 'клиентов'] };
 const RATINGS = ['оценка', 'оценки', 'оценок'];
 /* Два знака и у изменения, если доля или само изменение меньше процента: «0,04 п. п.» при доле 1,2 % не станет «0,0» */
 const fineChange = (change, share) => change && { ...change, fine: isFineShare(share) || Math.abs(change.value) < 0.1 };
-function stepNode({ key, label, short, count, share, change }, compact = false) {
+function stepNode({ key, label, short, count, share, change }, { result = false } = {}) {
   if (count === null) return funnelStep({ name: label, figure: [emptyValue('нет в выгрузке')], caption: short });
   const delta = fineChange(change, share);
-  /* В узкой колонке стрелка не помещается рядом с долей: изменение — в подсказке и для screen reader */
-  const changed = changeNode(delta);
-  if (compact) changed.classList.add('visually-hidden');
+  const lead = share === null ? emptyValue() : element('span', 'conversion__value', funnelShare(share));
+  const outcome = result ? resultChange(delta) : null;
+  /* Запятые — для screen reader: без них доля, число и изменение читались бы слитно */
+  const amount = element('span', 'conversion__count');
+  amount.append(
+    element('span', 'visually-hidden', ', '),
+    formatCount(count),
+    element('span', 'visually-hidden', ` ${plural(count, UNITS[key] ?? RATINGS)}${outcome ? ', ' : ''}`),
+  );
   return funnelStep({
     name: label,
     title: changeHint(label, share === null ? null : delta),
-    figure: [formatCount(count), element('span', 'visually-hidden', ` ${plural(count, UNITS[key] ?? RATINGS)}, `)],
-    chip: funnelChip([share === null ? emptyValue() : element('span', 'conversion__value', funnelShare(share)), changed], { compact }),
+    figure: [lead, amount, outcome].filter(Boolean),
     caption: short,
-  });
-}
-
-/*
-  Итог над воронкой одной строкой: доля последней ступени от MAU, коротко — сколько из MAU (полное название — в
-  подсказке и для screen reader); справа — изменение этой доли к прошлому месяцу числом
-*/
-function summaryNode(steps, compact) {
-  const last = steps.findLast(({ share }) => share !== null);
-  const base = steps.find(({ count }) => count !== null);
-  if (!last || !base || last === base) return null;
-  const delta = fineChange(last.change, last.share);
-  const change = delta && deltaNode(delta.value, { shape: changeShape(delta), growth: GROWTH[delta.growth] });
-  return funnelSummary({
-    value: funnelShare(last.share),
-    context: `${last.short} · ${formatCount(last.count)} из ${formatCount(base.count)} ${base.short}`,
-    label: last.label,
-    change,
-    base: 'к прошлому месяцу',
-    compact,
   });
 }
 
@@ -202,9 +178,8 @@ export function renderConversion(block, context) {
   const narrow = compact;
   const shown = narrow ? all.filter(({ key }) => !AUDIENCE_STEPS.has(key)) : all;
   block.setContent(funnelLayout({
-    summary: summaryNode(all, narrow),
     flow: beamNode(shown, narrow, { base: all[0].count }),
-    steps: shown.map((step) => stepNode(step, narrow)),
+    steps: shown.map((step, index) => stepNode(step, { result: index === shown.length - 1 })),
     className: narrow ? 'conversion conversion--compact' : 'conversion',
   }));
 }
