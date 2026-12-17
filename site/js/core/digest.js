@@ -7,12 +7,12 @@ import { ignoredCauseKey } from './analytical-causes.js';
 import { CATEGORY_CUT, INFLUENCE_NEUTRAL, influenceOf } from './antidrivers.js';
 import { UNLABELLED, UNMAPPED, breakdown } from './breakdown.js';
 import { dashboardRows } from './cashback.js';
-import { latestDate, shiftDay, weekdayOf } from './dates.js';
+import { dayCount, latestDate, shiftDay, weekdayOf } from './dates.js';
 import { MIN_CANDIDATE_RATINGS } from './conclusion-pool.js';
 import { DIMENSIONS, MOBILE_CHANNEL, OS_ANDROID, OS_IOS, metricSegments, osCode, osName } from './dimensions.js';
 import { normalizeLabel } from './labels.js';
 import { MARKS, negativeFeedback, voc } from './metrics.js';
-import { calendarRange } from './period.js';
+import { calendarRange, metricsBase, previousPeriod } from './period.js';
 import { planFor } from './plan.js';
 import { recentCache } from './recent.js';
 import { roundImpact } from './round.js';
@@ -77,10 +77,8 @@ export function defaultMonth(rows) {
   return latestDate(rows) >= monthRange(last).to || months.length === 1 ? last : months.at(-2);
 }
 
-const inMonth = (rows, month) => {
-  const { from, to } = monthRange(month);
-  return rows.filter(({ appeal_date: date }) => date >= from && date <= to);
-};
+const inRange = (rows, { from, to }) => rows.filter(({ appeal_date: date }) => date >= from && date <= to);
+const inMonth = (rows, month) => inRange(rows, monthRange(month));
 
 const dkoValues = (reference) => (row) => CATEGORY_CUT.values(row, reference);
 const segmentOf = (row) => row.segment || null;
@@ -380,8 +378,8 @@ export function markSpread(rows) {
 }
 
 /*
-  VOC ролей — плитка на роль клиента в канале шапки за месяц: VOC по переключателю «С кэшбеком» и дельтой к прошлому месяцу,
-  оценки с дельтой, линии по неделям месяца и по месяцам полугода с коридором плана канала и продукты месяца:
+  VOC ролей — плитка на роль клиента в канале за период шапки: VOC по переключателю «С кэшбеком» и дельтой к прошлому периоду,
+  оценки с дельтой, линии по неделям и по месяцам с коридором плана канала и продукты периода:
   топ-3 драйвера и топ-3 антидрайвера по влиянию (`productFactors`). Роли — только четыре из макета заказчика, в его порядке: плитки 2×2 по строкам,
   слева Предприниматель и Бухгалтер, справа Альфа-Босс и Фин.эксперт
 */
@@ -436,7 +434,7 @@ export function roleRule(channel, role) {
 }
 
 /*
-  Оценки месяца у ролей вне четырёх плиток (J-197 их не показывает): всего и первые OTHER_ROLES_SHOWN по числу оценок —
+  Оценки периода у ролей вне четырёх плиток (J-197 их не показывает): всего и первые OTHER_ROLES_SHOWN по числу оценок —
   тихой строкой внизу страницы, чтобы эти оценки не пропадали из виду. Оценки без роли и скрытых ролей сюда не входят.
   С договорённости 19.11 «другая» — оценка с ролью, которую не считает ни одна плитка по правилам канала (`rules`): так
   сюда попадает и роль из четырёх вне своего правила — ALFA_STANDARD в АБМ, Фин.эксперт НИБ вне СБ и КИБ. Роль, которая
@@ -456,7 +454,7 @@ function otherRoles(rows, rules) {
   return { total: top.reduce((sum, { count }) => sum + count, 0), roles: top.length, top: top.slice(0, OTHER_ROLES_SHOWN) };
 }
 
-/* Продукты по влиянию на VOC выборки (роль или канал) за месяц — та же мера, что «Влияние» ключевых срезов (J-135); без порога с обеих
+/* Продукты по влиянию на VOC выборки (роль или канал) за период — та же мера, что «Влияние» ключевых срезов (J-135); без порога с обеих
    сторон сравнение с горсткой оценок давало бы влияние больше балла */
 const PRODUCT_FACTORS = 3;
 const PRODUCT_PLACEHOLDERS = new Set([UNLABELLED, UNMAPPED]);
@@ -480,51 +478,88 @@ function coveredShare({ weight, coverage }) {
   return all ? weight / all : null;
 }
 
+/* Линия по неделям читается, пока период не длиннее месяца; длиннее — только месяцы */
+const WEEKLY_LINE_DAYS = 31;
+const MIN_LINE_WEEKS = 5;
+const MAX_TREND_MONTHS = 12;
+
+const monthOf = (date) => date.slice(0, 7);
+const monthsBetween = (from, to) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
+const weekStart = (date) => shiftDay(date, -((weekdayOf(date) + 6) % 7));
+
+const MONTH_PRESETS = new Set(['month', 'previous-month', 'previous-month-2']);
+
+/* Календарный месяц — шорткатом или своими датами; квартал и «7 дней» с 1-го числа месяцем не становятся */
+function calendarMonthOf({ preset, from, to }, lastDate) {
+  const month = monthOf(from);
+  if (MONTH_PRESETS.has(preset)) return month;
+  const range = monthRange(month);
+  const wholeMonth = to === range.to || (to === lastDate && to < range.to);
+  return preset === 'custom' && from === range.from && wholeMonth ? month : null;
+}
+
 /*
-  `dataRange` — границы выгрузки канала до фильтров страницы (сегмент, ОС): незаконченный месяц и окно линии
-  определяет выгрузка, а не срез — в узком сегменте последняя оценка могла быть раньше конца месяца
+  Периоды плиток: свой, прошлый и окна линии. Месяц сравнивается с прошлым месяцем целиком, остальные — как карточки
+  метрик (`previousPeriod`). Незаконченный месяц — выгрузка кончается внутри него: последняя неделя линии — неделя
+  последнего дня с оценками, недель столько же, сколько у полного месяца. Крайние недели и месяцы линии — целые, как у «Динамики»
 */
-export function buildRoles({ rows: channelRows, month, reference, channel, dataRange = null, includeCashback = true, version = null }) {
+function rolePeriods(selected, lastDate) {
+  const month = calendarMonthOf(selected, lastDate);
+  const range = month ? monthRange(month) : selected;
+  const unfinished = Boolean(month) && lastDate >= range.from && lastDate < range.to;
+  const period = month ? { preset: 'month', from: range.from, to: unfinished ? lastDate : range.to, complete: !unfinished } : selected;
+  const lineEnd = lastDate >= range.from && lastDate < range.to ? lastDate : range.to;
+  const full = month ? monthWeeks(month) : { from: weekStart(range.from), to: shiftDay(weekStart(lineEnd), 6) };
+  const weekCount = month ? dayCount(full) / 7 : Math.max(MIN_LINE_WEEKS, dayCount(full) / 7);
+  const shifted = !month || unfinished;
+  const lineWeeks = shifted ? { from: shiftDay(weekStart(lineEnd), -7 * (weekCount - 1)), to: shiftDay(weekStart(lineEnd), 6) } : full;
+  const lastMonth = monthOf(lineEnd);
+  const monthCount = Math.min(MAX_TREND_MONTHS, Math.max(TREND_MONTHS, monthsBetween(range.from, lineEnd)));
+  return {
+    month,
+    range,
+    period,
+    previous: month ? { preset: 'month', ...monthRange(shiftMonth(month, -1)), complete: true } : previousPeriod(selected),
+    monthsOnly: dayCount(range) > WEEKLY_LINE_DAYS,
+    lineWeeks,
+    weeks: { from: lineWeeks.from, to: shifted && lastDate >= lineWeeks.from && lastDate < lineWeeks.to ? lastDate : lineWeeks.to },
+    weekWindow: { count: weekCount, shifted },
+    trendMonths: Array.from({ length: monthCount }, (_, index) => shiftMonth(lastMonth, index - monthCount + 1)),
+  };
+}
+
+/*
+  `period` — период шапки (`preset`, `from`, `to`, `complete`). `dataRange` — границы выгрузки канала до фильтров
+  страницы (сегмент, ОС): незаконченный месяц и окно линии определяет выгрузка, а не срез — в узком сегменте последняя
+  оценка могла быть раньше конца месяца
+*/
+export function buildRoles({ rows: channelRows, period: selected, reference, channel, dataRange = null, includeCashback = true, version = null }) {
   const weighted = version === VOC_21;
   /* Роли считаются по переключателю «С кэшбеком» шапки, как главная: выключен — без оценок подтверждения категорий */
   const rows = weighted ? channelRows : dashboardRows(channelRows, { includeCashback }, reference);
-  const previousMonth = shiftMonth(month, -1);
-  const current = inMonth(rows, month);
-  const previous = inMonth(rows, previousMonth);
-  /*
-    Незаконченный месяц — выгрузка кончается внутри него: окно линии сдвигается, последняя точка — неделя последнего дня
-    с оценками канала, а недель столько же, сколько у полного месяца (остальные — последние недели прошлого месяца).
-    Пустого хвоста и будущих недель нет. Месяц, после которого данные есть, — его недели, как раньше. Так же — у
-    линий сегментов дайджеста
-  */
-  const lastDate = dataRange?.to ?? rows.reduce((latest, { appeal_date: date }) => (date > latest ? date : latest), '');
-  const { from, to } = monthRange(month);
-  const unfinished = lastDate >= from && lastDate < to;
-  const monthWeeksRange = monthWeeks(month);
-  const weekCount = weekBucketsOf([], monthWeeksRange).length;
-  const lastWeekStart = unfinished ? shiftDay(lastDate, -((weekdayOf(lastDate) + 6) % 7)) : null;
-  const lineWeeks = unfinished ? { from: shiftDay(lastWeekStart, -7 * (weekCount - 1)), to: shiftDay(lastWeekStart, 6) } : monthWeeksRange;
-  const weekBuckets = weekBucketsOf(rows, lineWeeks);
-  const weeks = { from: lineWeeks.from, to: unfinished ? lastDate : lineWeeks.to };
-  /* Период месяца для прогноза оценок по темпу (J-280): незаконченный — с первого дня по последний с данными */
-  const period = { preset: 'month', from, to: unfinished ? lastDate : to, complete: !unfinished };
-  /* Линия роли — по неделям месяца или по месяцам полугода, как линия итога дайджеста */
-  const trendMonths = Array.from({ length: TREND_MONTHS }, (_, index) => shiftMonth(month, index - TREND_MONTHS + 1));
-  const byMonth = new Map(trendMonths.map((key) => [key, key === month ? current : key === previousMonth ? previous : inMonth(rows, key)]));
-  /* Четыре роли всегда на своих местах сетки: роль без оценок — плитка «Нет оценок за месяц», а не дыра */
+  const lastDate = dataRange?.to ?? latestDate(rows) ?? '';
+  const { month, range, period, previous: previousRange, monthsOnly, lineWeeks, weeks, weekWindow, trendMonths } = rolePeriods(selected, lastDate);
+  const current = inRange(rows, range);
+  const previous = inRange(rows, previousRange);
+  const weekBuckets = monthsOnly ? [] : weekBucketsOf(rows, lineWeeks);
+  const byMonth = new Map(trendMonths.map((key) => [key, inMonth(rows, key)]));
+  /* Четыре роли всегда на своих местах сетки: роль без оценок — плитка «Нет оценок за период», а не дыра */
   const rules = new Map(ROLE_ORDER.map((role) => [role, weighted ? markupRule(role) : roleRule(channel, role)]));
   const roles = rows.some((row) => [...rules.values()].some(({ match }) => match(row))) ? ROLE_ORDER : [];
   return {
     channel,
     month,
     weeks,
-    /* Окно недель сдвинуто (незаконченный месяц): подпись страницы называет его «последние N недель» */
-    weekWindow: { count: weekCount, shifted: unfinished },
+    /* Окно недель сдвинуто (не целый месяц): подпись страницы называет его «последние N недель» */
+    weekWindow,
     period,
+    /* База дельт для подписи: без дней до начала выгрузки; null — оценок за прошлый период нет */
+    comparedTo: metricsBase(previousRange, channelRows),
+    monthsOnly,
     months: trendMonths,
     others: otherRoles(current, rules),
     weighted,
-    plan: planFor(reference?.plan, { channel, from, to, version }) ?? null,
+    plan: planFor(reference?.plan, { channel, ...range, version }) ?? null,
     roles: roles.map((role) => {
       const { match, rule, special } = rules.get(role);
       const pick = (list) => list.filter(match);
@@ -533,10 +568,10 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
         const ratings = pick(list);
         return weighted ? { ...ratingsVoc(ratings), voc: scenarios(ratings, range).voc } : ratingsVoc(ratings);
       };
-      const now = measure(current, { from, to });
-      const was = measure(previous, monthRange(previousMonth));
+      const now = measure(current, range);
+      const was = measure(previous, previousRange);
       const external = roleRule(channel, role).external && !(weighted && rows.some(match));
-      const detail = weighted ? scenarios(pick(current), { from, to }) : null;
+      const detail = weighted ? scenarios(pick(current), range) : null;
       return {
         role,
         /* Договорённость 19.11: правило подсчёта — подписью под названием; `external` — данные роли вне выгрузки */
@@ -547,12 +582,12 @@ export function buildRoles({ rows: channelRows, month, reference, channel, dataR
         missing: detail && missingWeighted(detail),
         covered: detail && coveredShare(detail),
         delta: now.voc === null || was.voc === null ? null : now.voc - was.voc,
-        /* J-172: прошлый месяц без оценок — дельты нет, а не «+всё» от нуля */
+        /* J-172: прошлый период без оценок — дельты нет, а не «+всё» от нуля */
         countDelta: was.count ? now.count - was.count : null,
         previousCount: was.count,
-        /* Достаточность выборки месяца (D-25): линия роли с «Мало оценок» не задаёт общую шкалу плиток */
+        /* Достаточность выборки периода (D-25): линия роли с «Мало оценок» не задаёт общую шкалу плиток */
         sufficient: sampleSufficiency(pick(current)).sufficient,
-        /* Оценки роли за месяц — для общей пометки «Мало оценок» карточек метрик (sufficiencyNode) */
+        /* Оценки роли за период — для общей пометки «Мало оценок» карточек метрик (sufficiencyNode) */
         ratings: pick(current),
         /* Оценки 1–3 роли с обратной связью (`has_feedback`) и их доля от 1–3 — как ступень «С ОС» конверсии */
         feedback: negativeFeedback(pick(current)),

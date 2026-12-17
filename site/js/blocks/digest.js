@@ -64,8 +64,7 @@ export function selectedMonth(context) {
   return months.includes(context.state.month) ? context.state.month : periodMonth(context);
 }
 
-/* J-176: месяц конца периода шапки, если в нём есть оценки, иначе последний полный. Страница ролей живёт по
-   периоду шапки — месяц, выбранный в дайджесте, на неё не переходит */
+/* J-176: месяц конца периода шапки, если в нём есть оценки, иначе последний полный */
 function periodMonth(context) {
   const fromPeriod = context.period?.to?.slice(0, 7);
   return monthsOf(context.channelRows).includes(fromPeriod) ? fromPeriod : defaultMonth(context.channelRows);
@@ -476,12 +475,11 @@ export function renderDigestProducts(block, context) {
 }
 
 /*
-  VOC ролей — шапка страницы (канал, месяц, база чисел, шаг линии) и плитки четырёх ролей сеткой 2×2. Части — те же,
+  VOC ролей — шапка страницы (канал, период, база чисел, шаг линии) и плитки четырёх ролей сеткой 2×2. Части — те же,
   что у сегментов дайджеста. Слотов ролей — `ROLE_SLOTS`
 */
-/* Оба расчёта VOC и соседние месяцы: возврат к открытому не пересчитывается */
+/* Оба расчёта VOC и соседние периоды: возврат к открытому не пересчитывается */
 const rolesCache = recentCache();
-/* J-168: месяц ролей — месяц конца периода шапки: своего выбора месяца у страницы нет */
 /*
   J-174: из фильтров шапки страница ролей учитывает только сегмент (ММБ / СБ / КИБ) и ОС (iOS / Android у АБМ):
   плитки, линии, проблемы, строка других ролей и прогноз — по выбранным; план — канала, как у карточек сегментов главной
@@ -504,31 +502,29 @@ function roleRows(context) {
   return rows;
 }
 
-function rolesKey({ state }, month) {
-  return JSON.stringify([state.channel, month, state.includeCashback !== false, state.vocVersion ?? null]);
+function rolesKey({ state, period }) {
+  return JSON.stringify([state.channel, period.preset, period.from, period.to, state.includeCashback !== false, state.vocVersion ?? null]);
 }
 
 /** Расчёт плиток уже готов — иначе они рисуются следующим кадром, а не в кадре клика. */
 export function rolesReady(context) {
-  const month = periodMonth(context);
-  return !month || rolesCache.has(roleRows(context), rolesKey(context, month), (saved) => saved.reference === context.reference);
+  return !context.channelRows.length || rolesCache.has(roleRows(context), rolesKey(context), (saved) => saved.reference === context.reference);
 }
 
 function rolesOf(context) {
+  if (!context.channelRows.length) return null;
   const rows = roleRows(context);
-  const month = periodMonth(context);
-  if (!month) return null;
-  const { reference } = context;
-  const build = () => ({ reference, roles: buildRoles({ rows, month, reference, channel: context.state.channel,
+  const { reference, period } = context;
+  const build = () => ({ reference, roles: buildRoles({ rows, period, reference, channel: context.state.channel,
     /* Границы выгрузки — по всему каналу: фильтры страницы не делают месяц «незаконченным» */
     dataRange: { to: latestDate(context.channelRows) },
     includeCashback: context.state.includeCashback !== false, version: context.state.vocVersion ?? null }) });
-  return rolesCache(rows, rolesKey(context, month), build, (saved) => saved.reference === reference).roles;
+  return rolesCache(rows, rolesKey(context), build, (saved) => saved.reference === reference).roles;
 }
 
 /*
-  Шаг линии ролей — недели месяца или месяцы полугода; переключатель в шапке страницы, выбор живёт до закрытия
-  страницы, как «Урон / Доля» ДКО. Переключение перерисовывает шапку и все плитки ролей
+  Шаг линии ролей — недели или месяцы; переключатель в шапке страницы, выбор живёт до закрытия страницы, как «Урон / Доля»
+  ДКО. У периода длиннее месяца линия только по месяцам, переключателя нет. Переключение перерисовывает шапку и все плитки ролей
 */
 const ROLE_SCALES = [
   { value: 'weeks', label: 'Недели' },
@@ -536,6 +532,7 @@ const ROLE_SCALES = [
 ];
 
 let roleScale = 'weeks';
+const byMonths = (data) => data.monthsOnly || roleScale === 'months';
 const roleTiles = new Map();
 
 function planText(plan) {
@@ -544,7 +541,7 @@ function planText(plan) {
 
 /*
   Оценки ролей вне четырёх плиток (J-197 их не показывает) — тихой строкой внизу страницы: сколько их всего и у каких ролей
-  больше всего, только числа. Все оценки месяца у четырёх ролей — карточки нет
+  больше всего, только числа. Все оценки периода у четырёх ролей — карточки нет
 */
 export function renderOtherRoles(block, context) {
   const others = rolesOf(context)?.others;
@@ -558,17 +555,23 @@ export function renderOtherRoles(block, context) {
   block.setContent(element('p', 'roles-others', bindShortWords(`Ещё ${formatRatings(others.total)} у других ролей: ${list}${rest}`)));
 }
 
+const roleTitle = ({ month, period }) => (month ? monthTitle(month) : formatInterval(period));
+const roleBase = ({ month, comparedTo }) => {
+  if (month) return ' · дельты — к прошлому месяцу';
+  return comparedTo ? ` · дельты — к ${formatInterval(comparedTo)}` : '';
+};
+
 export function renderRoles(block, context) {
   const data = rolesOf(context);
-  /* «VOC ролей · канал · сегмент · ОС · месяц» — для screen reader: на экране страницу называет «Главная» шапки */
+  /* «VOC ролей · канал · сегмент · ОС · период» — для screen reader: на экране страницу называет «Главная» шапки */
   const name = [context.label('channel', context.state.channel), ...roleFilters(context).map(({ selected }) => selected.join(', '))].join(' · ');
   const heading = data?.weighted ? 'VOC 2.1 ролей' : 'VOC ролей';
-  block.setTitle(data ? `${heading} · ${name} · ${monthTitle(data.month)}` : `${heading} · ${name}`);
+  block.setTitle(data ? `${heading} · ${name} · ${roleTitle(data)}` : `${heading} · ${name}`);
   if (!data?.roles.length) {
     unavailable(block);
     return;
   }
-  block.setHead({ controls: [segmented({
+  block.setHead({ controls: data.monthsOnly ? [] : [segmented({
     label: 'Шаг линии ролей',
     options: ROLE_SCALES,
     selected: roleScale,
@@ -579,18 +582,18 @@ export function renderRoles(block, context) {
     },
   })] });
   const start = roleStart(data);
-  const span = roleScale === 'months'
+  const span = byMonths(data)
     ? `месяцы ${[...new Set([data.months[start], data.months.at(-1)])].map(monthShort).join(' — ')}`
     : `${weekWindowCaption(data.weekWindow)} ${dayMonth(data.roles[0].weekly[start].from)} — ${dayMonth(data.weeks.to)}`;
-  block.setContent(element('p', 'digest-caption roles-caption', bindShortWords(`${monthTitle(data.month)} · дельты — к прошлому месяцу · ${span}${planText(data.plan)}`)));
+  block.setContent(element('p', 'digest-caption roles-caption', bindShortWords(`${roleTitle(data)}${roleBase(data)} · ${span}${planText(data.plan)}`)));
 }
 
 /*
-  J-172: дельты нет, потому что в прошлом месяце нет оценок, — прочерк с пояснением, а не пустое место. Прочерк — общий
+  J-172: дельты нет, потому что в прошлом периоде нет оценок, — прочерк с пояснением, а не пустое место. Прочерк — общий
   компонент «нет значения» (emptyValue): один вид на всех страницах; стрелка ↗ / ↘ у дельт — из общего delta()
 */
-const NO_PREVIOUS = 'в прошлом месяце оценок нет — сравнить не с чем';
-const NO_PREVIOUS_WEIGHTED = 'за прошлый месяц нет данных для VOC 2.1 — сравнить не с чем';
+const NO_PREVIOUS = 'в прошлом периоде оценок нет — сравнить не с чем';
+const NO_PREVIOUS_WEIGHTED = 'за прошлый период нет данных для VOC 2.1 — сравнить не с чем';
 const sentence = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
 function hintedDash(reason) {
@@ -632,7 +635,7 @@ function factorList({ title, key, tone, iconName }, role, context) {
     return column;
   }
   const list = element('ol', 'role-card__factors-list');
-  list.setAttribute('aria-label', `${title}: продукты по влиянию на VOC роли за месяц`);
+  list.setAttribute('aria-label', `${title}: продукты по влиянию на VOC роли за период`);
   list.append(...factors.map((factor) => factorRow(factor, tone, role, context)));
   column.append(list);
   return column;
@@ -668,12 +671,12 @@ function externalRoleNote(role) {
   return note;
 }
 
-/* Незаконченный месяц: окно сдвинуто к последней дате с оценками — «последние 5 недель», иначе «недели» */
+/* Не целый месяц: окно сдвинуто к концу периода или к последней дате с оценками — «последние 5 недель», иначе «недели» */
 const weekWindowCaption = ({ count, shifted }) => (shifted ? `последние ${count} ${plural(count, ['неделя', 'недели', 'недель'])}` : 'недели');
 
-const roleSeries = (role) => (roleScale === 'months' ? role.monthly : role.weekly);
+const roleSeries = (role, data) => (byMonths(data) ? role.monthly : role.weekly);
 /* Плитки ролей — одной шкалой: линии и подпись страницы — с первой точки, где оценки есть хотя бы у одной роли */
-const roleStart = (data) => filledFrom(...data.roles.map((role) => roleSeries(role).map(({ voc }) => voc)));
+const roleStart = (data) => filledFrom(...data.roles.map((role) => roleSeries(role, data).map(({ voc }) => voc)));
 
 /*
   Общая шкала Y четырёх плиток (решение пользователя, как мини-тренды сегментов на главной — sharedTrendDomain): размахи
@@ -683,7 +686,7 @@ const roleStart = (data) => filledFrom(...data.roles.map((role) => roleSeries(ro
 */
 const roleDomain = (data) => {
   const start = roleStart(data);
-  const domain = sharedTrendDomain(data.roles.map((role) => ({ values: roleSeries(role).slice(start).map(({ voc }) => voc), sufficient: role.sufficient })));
+  const domain = sharedTrendDomain(data.roles.map((role) => ({ values: roleSeries(role, data).slice(start).map(({ voc }) => voc), sufficient: role.sufficient })));
   return domainWithBand(domain, data.plan);
 };
 
@@ -696,10 +699,10 @@ export function rolePointTitle(point, months) {
   return `${step}: VOC ${vocText(point.voc)}, ${formatRatings(point.count)}`;
 }
 
-/* Линия роли: недели месяца или месяцы полугода с общей для плиток первой точки и общей шкалой; план — в подписи */
+/* Линия роли: недели или месяцы с общей для плиток первой точки и общей шкалой; план — в подписи */
 function roleTrend(role, data) {
-  const months = roleScale === 'months';
-  const points = roleSeries(role).slice(roleStart(data));
+  const months = byMonths(data);
+  const points = roleSeries(role, data).slice(roleStart(data));
   const values = points.map(({ voc }) => voc);
   const withYear = months && spansYears(points.map(({ month }) => ({ from: month })));
   const domain = roleDomain(data);
@@ -736,7 +739,7 @@ function roleMetaRow(role, data, hasPrevious) {
 }
 
 /*
-  «?» у дельты VOC — общий знак подсказки карточек сегментов (`metric__forecast`): прогноз незаконченного месяца,
+  «?» у дельты VOC — общий знак подсказки карточек сегментов (`metric__forecast`): прогноз незаконченного месяца или квартала,
   «N с ОС — X % от оценок 1–3» и что входит в «с ОС». Фразы — строками не шире подсказки, доступное имя читает их целиком
 */
 function roleHint(role, data, hasPrevious) {
@@ -771,7 +774,7 @@ function decimalDot(pair) {
 /*
   Плитка роли: слева шапка карточки — портрет, название роли и правило подсчёта (шапка одна на все карточки — C-02), внизу
   VOC цветом плана с дельтой и оценки; через разделитель справа с самого верха — линия VOC с коридором плана и
-  драйверы и антидрайверы месяца
+  драйверы и антидрайверы периода
 */
 export const digestRole = (index) => (block, context) => {
   const data = rolesOf(context);
@@ -799,7 +802,7 @@ export const digestRole = (index) => (block, context) => {
     content.classList.add('role-card--empty');
     if (!role.external) content.append(statusPanel('role-card__none', role.count
       ? { title: 'Нет данных для VOC 2.1', detail: role.missing, look: 'quiet' }
-      : { title: 'Нет оценок за месяц', look: 'quiet' }));
+      : { title: 'Нет оценок за период', look: 'quiet' }));
     block.setContent(content);
     return;
   }
@@ -809,7 +812,7 @@ export const digestRole = (index) => (block, context) => {
   /* Дельта VOC и «?» — общей группой пары числа (`pairNode({ hint })`), как у карточек сегментов */
   const pair = decimalDot(pairNode(vocText(role.voc), roleLead(role.delta, hasPrevious && !(data.weighted && role.delta === null), { strong: true, ...(hasPrevious && data.weighted ? { reason: NO_PREVIOUS_WEIGHTED } : {}) }), undefined, { hint: roleHint(role, data, hasPrevious) }));
   vocFigure.append(planToneValue(pair, role.voc, data.plan),
-    /* Оценки с дельтой — общей парой карточек метрик (J-280); без прошлого месяца — прочерк (J-172) */
+    /* Оценки с дельтой — общей парой карточек метрик (J-280); без прошлого периода — прочерк (J-172) */
     roleMetaRow(role, data, hasPrevious));
   lead.append(vocFigure);
   const side = element('div', 'role-card__side');

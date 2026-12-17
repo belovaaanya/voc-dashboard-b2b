@@ -3,9 +3,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { channelLabelSide, shareScale, trendLabelSides, weekLabelSide, labelledPoints, collidingLabels, ROLE_ORDER, roleRule, buildDigest, buildPlatforms, buildProducts, buildRoles, defaultMonth, digestWeeks, filledFrom, monthWeeks, monthsOf, shiftMonth, stabilityDamage } from '../site/js/core/digest.js';
+import { calendarRange, customPeriod } from '../site/js/core/period.js';
 import { rating } from './helpers/ratings.js';
 
 const fact = (date, mark, extra = {}) => rating({ appeal_date: date, mark, segment: 'ММБ', ...extra });
+
+const monthPeriod = (month) => ({ preset: 'month', ...calendarRange('month', `${month}-01`), complete: true });
 
 test('J-153 weeks SHOULD fully cover the month from Monday to Sunday', () => {
   assert.deepEqual(monthWeeks('2026-05'), { from: '2026-04-27', to: '2026-05-31' }, 'май 2026: с пн 27.04 по вс 31.05');
@@ -100,7 +103,7 @@ test('mobile channel summary SHOULD draw iOS and Android with the channel: every
   ];
   const summary = (channel) => {
     const block = createBlock({ title: 'Итог' });
-    renderDigestSummary(block, { channelRows: [...rows], state: { channel }, period: { to: '2026-05-31' }, reference: null });
+    renderDigestSummary(block, { channelRows: [...rows], state: { channel }, period: monthPeriod('2026-05'), reference: null });
     return block.element;
   };
   const texts = (node, selector) => node.querySelectorAll(selector).map((item) => item.textContent);
@@ -169,7 +172,7 @@ test('segment line SHOULD label every week with ratings', async () => {
   const { digestSegment } = await import('../site/js/blocks/digest.js');
   const rows = [['2026-05-05', 5], ['2026-05-12', 4], ['2026-05-20', 3], ['2026-05-26', 5]].map(([date, mark]) => fact(date, mark));
   const block = createBlock({ title: 'Сегмент' });
-  digestSegment(0)(block, { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code });
+  digestSegment(0)(block, { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: monthPeriod('2026-05'), reference: null, label: (key, code) => code });
   assert.deepEqual(block.element.querySelectorAll('.sparkline-labels__value').map((node) => node.textContent), ['5,00', '4,00', '3,00', '5,00']);
 });
 
@@ -189,7 +192,7 @@ test('segment and role lines SHOULD start at the first week with ratings', async
   const { createBlock } = await import('../site/js/shell/block.js');
   const { digestRole, digestSegment } = await import('../site/js/blocks/digest.js');
   const rows = ['2026-05-12', '2026-05-20', '2026-05-26'].map((date) => fact(date, 5, { role: 'Предприниматель' }));
-  const context = { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
+  const context = { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: monthPeriod('2026-05'), reference: null, label: (key, code) => code };
   const ticks = (block) => block.element.querySelectorAll('.sparkline-labels__tick').map((node) => node.textContent);
   const segment = createBlock({ title: 'Сегмент' });
   digestSegment(0)(segment, context);
@@ -210,7 +213,7 @@ test('role tiles SHOULD share one x scale from the first point any role has rati
     /* Июнь в выгрузке — май законченный: окно недель — его недели, без сдвига */
     fact('2026-06-02', 5, { role: 'Сотрудник' }),
   ];
-  const context = { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
+  const context = { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: monthPeriod('2026-05'), reference: null, label: (key, code) => code };
   const ticks = (block) => block.element.querySelectorAll('.sparkline-labels__tick').map((node) => node.textContent);
   const page = createBlock({ title: 'Роли' });
   renderRoles(page, context);
@@ -230,7 +233,7 @@ test('шаг «Месяцы» плитки роли: месяцы буквами
   const { digestRole, renderRoles } = await import('../site/js/blocks/digest.js');
   const axis = (dates) => {
     const rows = dates.map((date) => fact(date, 5, { role: 'Предприниматель' }));
-    const context = { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: { to: dates.at(-1) }, reference: null, label: (key, code) => code };
+    const context = { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: monthPeriod(dates.at(-1).slice(0, 7)), reference: null, label: (key, code) => code };
     const page = createBlock({ title: 'Роли' });
     renderRoles(page, context);
     const tab = (label) => page.element.querySelectorAll('.segmented__tab').find((node) => node.dataset.label === label);
@@ -256,7 +259,7 @@ test('mobile segment SHOULD show marks 5…1 when ratings are below the «Мал
 
 const PRODUCTS = { operations: { НИБ: Object.fromEntries(['Платежи', 'Выписка', 'Счета', 'Карты', 'Кредиты', 'Чат', 'Архив', 'Налоги', 'Лента']
   .map((product) => [`т-${product}`, { product }])) } };
-const roleMonth = (list, reference = PRODUCTS) => buildRoles({ rows: list, month: '2026-05', reference, channel: 'НИБ' }).roles[0];
+const roleMonth = (list, reference = PRODUCTS) => buildRoles({ rows: list, period: monthPeriod('2026-05'), reference, channel: 'НИБ' }).roles[0];
 const productRatings = (count, mark, ...products) => Array.from({ length: count }, () => fact('2026-05-10', mark,
   { channel: 'НИБ', role: 'Предприниматель', operations: products.map((product) => `т-${product}`) }));
 
@@ -288,7 +291,7 @@ test('digest products SHOULD use the month of the whole channel without cashback
   const { createBlock } = await import('../site/js/shell/block.js');
   const { renderDigestProducts } = await import('../site/js/blocks/digest.js');
   const block = createBlock({ title: 'Продукты' });
-  renderDigestProducts(block, { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: { to: '2026-05-31' }, reference: PRODUCTS, label: (_key, code) => code });
+  renderDigestProducts(block, { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period: monthPeriod('2026-05'), reference: PRODUCTS, label: (_key, code) => code });
   assert.deepEqual(block.element.querySelectorAll('.digest-subhead').map(readableText), ['Драйверы', 'Антидрайверы']);
   assert.match(block.element.querySelectorAll('.digest-hbars__row')[1].getAttribute('aria-label'), /^Кредиты: VOC 1,00, влияние −/);
 });
@@ -336,7 +339,7 @@ test('roles SHOULD follow the «С кэшбеком» switch: on counts every ra
   const at = (date, mark, extra = {}) => fact(date, mark, { role: 'Бухгалтер', ...extra });
   const cashback = { operations: ['Подтверждение категорий кэшбека'] };
   const rows = [at('2026-04-10', 3), at('2026-04-10', 5, cashback), at('2026-05-10', 2), at('2026-05-10', 5, cashback), at('2026-05-11', 4, cashback)];
-  const role = (includeCashback) => buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ', includeCashback }).roles.find(({ role: name }) => name === 'Бухгалтер');
+  const role = (includeCashback) => buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel: 'НИБ', includeCashback }).roles.find(({ role: name }) => name === 'Бухгалтер');
   const on = role(true);
   const off = role(false);
   assert.deepEqual([on.count, on.voc, on.previousCount], [3, 11 / 3, 2], 'с кэшбеком: все оценки, (2 + 5 + 4) / 3');
@@ -363,7 +366,7 @@ test('J-162 roles SHOULD be the four customer roles in order', () => {
     at('2026-05-12', 5, null),
     at('2026-06-02', 5, 'Сотрудник'),
   ];
-  const { roles, weeks } = buildRoles({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
+  const { roles, weeks } = buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel: 'АБМ' });
   assert.deepEqual(weeks, { from: '2026-04-27', to: '2026-05-31' });
   assert.deepEqual(roles.map(({ role }) => role), ROLE_ORDER, 'четыре роли заказчика на своих местах, другие роли не показываются');
   assert.deepEqual(ROLE_ORDER, ['Предприниматель', 'Альфа-Босс', 'Бухгалтер', 'Фин.эксперт'], 'по строкам 2×2: слева Предприниматель и Бухгалтер');
@@ -378,22 +381,87 @@ test('J-162 roles SHOULD be the four customer roles in order', () => {
   const owner = roles[0];
   assert.equal(owner.countDelta, null, 'J-172: в апреле у роли оценок нет — дельты нет, а не «+всё»');
   assert.equal(owner.delta, null);
-  assert.deepEqual(buildRoles({ rows: [at('2026-05-12', 5, 'Сотрудник')], month: '2026-05', reference: null, channel: 'АБМ' }).roles, [],
+  assert.deepEqual(buildRoles({ rows: [at('2026-05-12', 5, 'Сотрудник')], period: monthPeriod('2026-05'), reference: null, channel: 'АБМ' }).roles, [],
     'нет оценок четырёх ролей — плиток нет');
 });
 
 test('roles SHOULD shift the weekly window in an unfinished month: last point — last date with ratings, as many weeks as a full month', () => {
   const at = (date, role) => fact(date, 5, { role });
   const rows = [at('2026-11-03', 'Бухгалтер'), at('2026-11-11', 'Предприниматель'), at('2026-10-20', 'Бухгалтер'), at('2026-10-08', 'Бухгалтер')];
-  const { weeks, weekWindow, roles, period } = buildRoles({ rows, month: '2026-11', reference: null, channel: 'АБМ' });
+  const { weeks, weekWindow, roles, period } = buildRoles({ rows, period: monthPeriod('2026-11'), reference: null, channel: 'АБМ' });
   assert.deepEqual(roles[0].weekly.map(({ from }) => from), ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09'],
     'ноябрь 2026 — 6 недель (26.10–06.12); последняя — неделя 11.11, остальные — октябрь; хвоста до 06.12 нет');
   assert.deepEqual([weeks.from, weeks.to, weekWindow.count, weekWindow.shifted], ['2026-10-05', '2026-11-11', 6, true]);
   assert.equal(roles[2].weekly[0].count, 1, 'октябрьские оценки попадают в окно');
   assert.deepEqual(period, { preset: 'month', from: '2026-11-01', to: '2026-11-11', complete: false }, 'период для прогноза по темпу');
-  const full = buildRoles({ rows: [at('2026-05-12', 'Бухгалтер'), at('2026-06-02', 'Бухгалтер')], month: '2026-05', reference: null, channel: 'АБМ' });
+  const full = buildRoles({ rows: [at('2026-05-12', 'Бухгалтер'), at('2026-06-02', 'Бухгалтер')], period: monthPeriod('2026-05'), reference: null, channel: 'АБМ' });
   assert.deepEqual([full.roles[2].weekly.length, full.weeks.from, full.weekWindow.shifted, full.period.complete], [5, '2026-04-27', false, true],
     'после месяца данные есть — его недели, как раньше');
+});
+
+test('roles SHOULD count every rating of a period longer than a month and compare with the previous period', () => {
+  const at = (date, mark) => fact(date, mark, { role: 'Бухгалтер' });
+  const rows = [at('2026-01-20', 5), at('2026-07-05', 3), at('2026-09-30', 5), at('2026-10-01', 2), at('2026-11-15', 4), at('2026-12-14', 3)];
+  const quarter = { preset: 'quarter', from: '2026-10-01', to: '2026-12-14', complete: false };
+  const data = buildRoles({ rows, period: quarter, reference: null, channel: 'НИБ' });
+  const accountant = data.roles[2];
+  assert.deepEqual([accountant.count, accountant.voc], [3, 3], 'октябрь, ноябрь и декабрь, а не только декабрь');
+  assert.deepEqual([accountant.previousCount, accountant.delta], [2, -1], 'идущий квартал — к прошлому кварталу целиком, как карточки метрик');
+  assert.deepEqual([data.month, data.monthsOnly, data.period], [null, true, quarter]);
+  assert.deepEqual([data.comparedTo.from, data.comparedTo.to], ['2026-07-01', '2026-09-30']);
+  assert.deepEqual(accountant.monthly.map(({ month }) => month), ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
+  const custom = buildRoles({ rows, period: customPeriod('2026-10-01', '2026-11-30'), reference: null, channel: 'НИБ' });
+  assert.deepEqual([custom.roles[2].count, custom.comparedTo.from, custom.comparedTo.to], [2, '2026-08-01', '2026-09-30'], 'произвольный период — к такому же числу дней');
+  const year = buildRoles({ rows, period: customPeriod('2026-01-01', '2026-12-14'), reference: null, channel: 'НИБ' });
+  assert.equal(year.roles[2].monthly.length, 12, 'линия покрывает весь период');
+  assert.equal(year.comparedTo, null, 'до начала выгрузки сравнивать не с чем');
+});
+
+test('roles SHOULD keep a calendar month whole whether it is a preset or picked by dates, even if the channel ends earlier', () => {
+  const rows = [fact('2026-11-10', 4, { role: 'Бухгалтер' }), fact('2026-12-14', 5, { role: 'Бухгалтер' })];
+  const tiles = (period) => buildRoles({ rows, period, reference: null, channel: 'НИБ' });
+  const preset = tiles({ preset: 'month', from: '2026-12-01', to: '2026-12-14', complete: false });
+  assert.deepEqual(tiles(customPeriod('2026-12-01', '2026-12-14')), preset);
+  assert.deepEqual([preset.month, preset.monthsOnly, preset.roles[2].previousCount], ['2026-12', false, 1]);
+  const lagging = buildRoles({ rows, period: { preset: 'month', from: '2026-12-01', to: '2026-12-16', complete: false }, reference: null, channel: 'НИБ' });
+  assert.deepEqual([lagging.month, lagging.period.to], ['2026-12', '2026-12-14'], 'прогноз — по последнюю оценку канала');
+});
+
+test('a quarter or rolling days that start on the 1st SHOULD NOT turn into a month', () => {
+  const rows = ['2026-07-10', '2026-08-10', '2026-09-28', '2026-10-01', '2026-10-07'].map((date) => fact(date, 5, { role: 'Бухгалтер' }));
+  const tiles = (period) => buildRoles({ rows, period, reference: null, channel: 'НИБ' });
+  const quarter = tiles({ preset: 'quarter', from: '2026-10-01', to: '2026-10-07', complete: false });
+  assert.deepEqual([quarter.month, quarter.roles[2].count, quarter.roles[2].previousCount, quarter.period.preset], [null, 2, 3, 'quarter'], 'к III кварталу, а не к сентябрю');
+  const week = tiles({ preset: 'days-7', from: '2026-10-01', to: '2026-10-07', complete: true });
+  assert.deepEqual([week.month, week.comparedTo.from, week.comparedTo.to, week.roles[2].previousCount], [null, '2026-09-24', '2026-09-30', 1]);
+});
+
+test('roles SHOULD count only the chosen days of a short period; the weekly line ends with its last week', () => {
+  const rows = ['2026-12-01', '2026-12-08', '2026-12-09', '2026-12-14'].map((date) => fact(date, 5, { role: 'Бухгалтер' }));
+  const { roles, weeks, weekWindow, month, comparedTo } = buildRoles({ rows, period: customPeriod('2026-12-07', '2026-12-13'), reference: null, channel: 'НИБ' });
+  assert.deepEqual([month, roles[2].count, roles[2].previousCount], [null, 2, 1]);
+  assert.deepEqual([weeks, weekWindow], [{ from: '2026-11-09', to: '2026-12-13' }, { count: 5, shifted: true }]);
+  assert.deepEqual([comparedTo.from, comparedTo.to], ['2026-12-01', '2026-12-06'], 'подпись базы — не раньше первых оценок');
+});
+
+test('the roles caption SHOULD name the chosen period and its base; the step switch is hidden when only months fit', async () => {
+  const { installFakeDocument } = await import('./fake-dom.js');
+  installFakeDocument();
+  const { createBlock } = await import('../site/js/shell/block.js');
+  const { digestRole, renderRoles } = await import('../site/js/blocks/digest.js');
+  const rows = ['2026-09-10', '2026-10-10', '2026-12-14'].map((date) => fact(date, 5, { role: 'Бухгалтер' }));
+  const draw = (period, render = renderRoles) => {
+    const block = createBlock({ title: 'Роли' });
+    render(block, { channelRows: rows, state: { channel: 'НИБ', filters: {} }, period, reference: null, label: (_key, code) => code });
+    return block.element;
+  };
+  const quarter = { preset: 'quarter', from: '2026-10-01', to: '2026-12-14', complete: false };
+  const page = draw(quarter);
+  assert.match(page.querySelector('.roles-caption').textContent.replaceAll('\u00a0', ' '), /^01\.10\.26–14\.12\.26 · дельты — к 10\.09\.26–30\.09\.26 · месяцы/);
+  assert.equal(page.querySelectorAll('.segmented').length, 0);
+  assert.equal(draw(monthPeriod('2026-12')).querySelectorAll('.segmented').length, 1, 'positive control: у месяца переключатель есть');
+  assert.match(draw(quarter, digestRole(2)).textContent, /2\sоценки/);
+  assert.match(draw(quarter, digestRole(0)).textContent, /Нет\sоценок\sза\sпериод/);
 });
 
 test('roles SHOULD count the month ratings of roles outside the four tiles, top-3 by count', () => {
@@ -404,11 +472,11 @@ test('roles SHOULD count the month ratings of roles outside the four tiles, top-
     at('2026-04-11', 'Курьер'),
     at('2026-05-12', null),
   ];
-  const { others } = buildRoles({ rows, month: '2026-05', reference: null, channel: 'АБМ' });
+  const { others } = buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel: 'АБМ' });
   assert.equal(others.total, 8, 'только месяц, только роли вне четырёх; оценки без роли не считаются');
   assert.equal(others.roles, 4);
   assert.deepEqual(others.top, [{ role: 'Руководитель', count: 3 }, { role: 'Аудитор', count: 2 }, { role: 'Сотрудник', count: 2 }], 'три первые по числу, при равенстве — по алфавиту');
-  assert.deepEqual(buildRoles({ rows: [at('2026-05-10', 'Бухгалтер')], month: '2026-05', reference: null, channel: 'АБМ' }).others, { total: 0, roles: 0, top: [] },
+  assert.deepEqual(buildRoles({ rows: [at('2026-05-10', 'Бухгалтер')], period: monthPeriod('2026-05'), reference: null, channel: 'АБМ' }).others, { total: 0, roles: 0, top: [] },
     'все оценки — у четырёх ролей: строки нет');
 });
 
@@ -449,7 +517,7 @@ test('roles SHOULD narrow tiles and the title to the header segment and OS filte
     fact('2026-05-14', 5, { role: 'Бухгалтер', segment: 'ММБ' }),
     fact('2026-06-02', 5, { role: 'Бухгалтер', segment: 'ММБ' }),
   ];
-  const context = { channelRows: rows, dimensions: DIMENSIONS, state: { channel: 'НИБ', filters: { segment: ['КИБ'] } }, period: { to: '2026-05-31' },
+  const context = { channelRows: rows, dimensions: DIMENSIONS, state: { channel: 'НИБ', filters: { segment: ['КИБ'] } }, period: monthPeriod('2026-05'),
     reference: null, label: (key, code) => code };
   const page = createBlock({ title: 'Роли', modifier: 'card--roles card--page-head' });
   renderRoles(page, context);
@@ -481,14 +549,14 @@ test('roles SHOULD count 1–3 ratings with feedback and their share of 1–3 pe
     accountant('2026-05-08', 5, true), // 4–5 в счёт не входят, даже с комментарием
     accountant('2026-06-01', 5, false),
   ];
-  const role = buildRoles({ rows, month: '2026-05', reference: null, channel: 'АБМ' }).roles[2];
+  const role = buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel: 'АБМ' }).roles[2];
   assert.deepEqual(role.feedback, { count: 2, negative: 4, share: 50 });
-  assert.deepEqual(buildRoles({ rows: [accountant('2026-05-04', 2, undefined), accountant('2026-06-01', 5, true)], month: '2026-05', reference: null, channel: 'АБМ' })
+  assert.deepEqual(buildRoles({ rows: [accountant('2026-05-04', 2, undefined), accountant('2026-06-01', 5, true)], period: monthPeriod('2026-05'), reference: null, channel: 'АБМ' })
     .roles[2].feedback, { count: null, negative: 1, share: null }, 'признак не вычислен — нет числа, а не 0');
-  assert.deepEqual(buildRoles({ rows: [accountant('2026-05-04', 5, true), accountant('2026-06-01', 5, true)], month: '2026-05', reference: null, channel: 'АБМ' })
+  assert.deepEqual(buildRoles({ rows: [accountant('2026-05-04', 5, true), accountant('2026-06-01', 5, true)], period: monthPeriod('2026-05'), reference: null, channel: 'АБМ' })
     .roles[2].feedback, { count: 0, negative: 0, share: null }, 'без оценок 1–3 доли нет');
 
-  const context = { channelRows: rows, dimensions: [], state: { channel: 'АБМ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
+  const context = { channelRows: rows, dimensions: [], state: { channel: 'АБМ', filters: {} }, period: monthPeriod('2026-05'), reference: null, label: (key, code) => code };
   const block = createBlock({ title: 'Роль' });
   digestRole(2)(block, context);
   const captions = block.element.querySelectorAll('.metric__caption');
@@ -529,11 +597,11 @@ test('ЛПР SHOULD be hidden on the roles page and SHOULD NOT merge into Аль
   const at = (date, role, mark = 5) => fact(date, mark, { role });
   const rows = [at('2026-05-10', 'Альфа-Босс', 4), at('2026-05-10', 'ЛПР', 1), at('2026-05-11', 'ЛПР', 1), at('2026-05-11', 'Сотрудник')];
   /* НИБ: Альфа-Босс АБМ с 19.11 считается в Кубе, а в НИБ — по своей роли выгрузки */
-  const { roles, others } = buildRoles({ rows, month: '2026-05', reference: null, channel: 'НИБ' });
+  const { roles, others } = buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel: 'НИБ' });
   assert.ok(!roles.some(({ role }) => role === 'ЛПР'), 'плитки ЛПР нет');
   assert.equal(roles.find(({ role }) => role === 'Альфа-Босс').count, 1, 'оценки ЛПР не входят в Альфа-Босс');
   assert.deepEqual(others, { total: 1, roles: 1, top: [{ role: 'Сотрудник', count: 1 }] }, 'ЛПР нет и в строке других ролей');
-  const onlyLpr = buildRoles({ rows: [at('2026-05-10', 'ЛПР')], month: '2026-05', reference: null, channel: 'НИБ' });
+  const onlyLpr = buildRoles({ rows: [at('2026-05-10', 'ЛПР')], period: monthPeriod('2026-05'), reference: null, channel: 'НИБ' });
   assert.deepEqual(onlyLpr.roles, [], 'только ЛПР в канале — страница пустая, как без четырёх ролей');
   assert.equal(onlyLpr.others.total, 0);
 });
@@ -541,7 +609,7 @@ test('ЛПР SHOULD be hidden on the roles page and SHOULD NOT merge into Аль
 test('договорённость 19.11: Фин.эксперт — СБ и КИБ, в НИБ роль и без роли, в АБМ только без роли; Альфа-Босс АБМ — в Кубе', () => {
   const at = (segment, role, mark = 5) => fact('2026-05-10', mark, { segment, role });
   const rows = [at('СБ', 'Фин.эксперт'), at('КИБ', null), at('ММБ', null), at('ММБ', 'Фин.эксперт'), at('СБ', 'Альфа-Босс', 4), at('КИБ', 'Бухгалтер')];
-  const tile = (channel, name) => buildRoles({ rows, month: '2026-05', reference: null, channel }).roles.find(({ role }) => role === name);
+  const tile = (channel, name) => buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel }).roles.find(({ role }) => role === name);
   assert.equal(tile('НИБ', 'Фин.эксперт').count, 2, 'НИБ: роль Фин.эксперт и без роли, только СБ и КИБ');
   assert.equal(tile('АБМ', 'Фин.эксперт').count, 1, 'АБМ: только без роли в СБ и КИБ');
   assert.ok(tile('НИБ', 'Фин.эксперт').rule && tile('АБМ', 'Фин.эксперт').rule, 'правило — в подсказке плитки');
@@ -559,7 +627,7 @@ test('договорённость 19.11: Фин.эксперт — СБ и КИ
 test('договорённость 19.11: оценка с ролью, которую не считает ни одна плитка, — в «Другие роли»; Альфа-Босс АБМ — нет', () => {
   const at = (segment, role) => fact('2026-05-10', 5, { segment, role });
   const rows = [at('СБ', 'Фин.эксперт'), at('СБ', 'Фин.эксперт'), at('КИБ', null), at('ММБ', 'Фин.эксперт'), at('СБ', 'Альфа-Босс'), at('СБ', 'Сотрудник'), at('СБ', 'Бухгалтер')];
-  const others = (channel) => buildRoles({ rows, month: '2026-05', reference: null, channel }).others;
+  const others = (channel) => buildRoles({ rows, period: monthPeriod('2026-05'), reference: null, channel }).others;
   assert.deepEqual(others('АБМ'), { total: 4, roles: 2, top: [{ role: 'Фин.эксперт', count: 3 }, { role: 'Сотрудник', count: 1 }] },
     'АБМ: ALFA_STANDARD не входит в плитку Фин.эксперта — видна в других ролях; Альфа-Босс считается в Кубе — не здесь');
   assert.deepEqual(others('НИБ'), { total: 2, roles: 2, top: [{ role: 'Сотрудник', count: 1 }, { role: 'Фин.эксперт', count: 1 }] },
@@ -571,7 +639,7 @@ test('АБМ Alfa-Boss tile SHOULD mention the Cube once; other tiles keep their
   installFakeDocument();
   const { createBlock } = await import('../site/js/shell/block.js');
   const { digestRole } = await import('../site/js/blocks/digest.js');
-  const context = { channelRows: [fact('2026-05-10', 5, { role: 'Бухгалтер' })], state: { channel: 'АБМ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
+  const context = { channelRows: [fact('2026-05-10', 5, { role: 'Бухгалтер' })], state: { channel: 'АБМ', filters: {} }, period: monthPeriod('2026-05'), reference: null, label: (key, code) => code };
   const tile = (name) => {
     const block = createBlock({ title: 'Роль' });
     digestRole(ROLE_ORDER.indexOf(name))(block, context);
@@ -588,7 +656,7 @@ test('дата договорённости видна строкой на пл�
   installFakeDocument();
   const { createBlock } = await import('../site/js/shell/block.js');
   const { digestRole } = await import('../site/js/blocks/digest.js');
-  const context = { channelRows: [fact('2026-05-10', 5, { role: 'Бухгалтер' })], state: { channel: 'АБМ', filters: {} }, period: { to: '2026-05-31' }, reference: null, label: (key, code) => code };
+  const context = { channelRows: [fact('2026-05-10', 5, { role: 'Бухгалтер' })], state: { channel: 'АБМ', filters: {} }, period: monthPeriod('2026-05'), reference: null, label: (key, code) => code };
   const agreement = (name) => {
     const block = createBlock({ title: 'Роль' });
     digestRole(ROLE_ORDER.indexOf(name))(block, context);
@@ -608,7 +676,7 @@ test('плитка роли: свечение по плану как у сегм
   const ratings = (count, mark) => Array.from({ length: count }, () => fact('2026-05-12', mark, { role: 'Бухгалтер' }));
   const render = (rows, index = 2) => {
     const block = createBlock({ title: 'Роль' });
-    digestRole(index)(block, { channelRows: rows, dimensions: [], state: { channel: 'АБМ', filters: {} }, period: { to: '2026-05-31' }, reference: { plan }, label: (key, code) => code });
+    digestRole(index)(block, { channelRows: rows, dimensions: [], state: { channel: 'АБМ', filters: {} }, period: monthPeriod('2026-05'), reference: { plan }, label: (key, code) => code });
     return block.element;
   };
   assert.equal(render(ratings(420, 3)).dataset.planGlow, 'below-strong', 'VOC 3,00 при коридоре 4,00–4,50');

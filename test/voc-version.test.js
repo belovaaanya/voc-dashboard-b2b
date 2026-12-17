@@ -20,6 +20,7 @@ const { currentSeries } = await import('../site/js/blocks/dynamics.js');
 const { weightedMeasure } = await import('../site/js/core/voc-weighted.js');
 const { normalizeReference } = await import('../site/js/io/loader.js');
 
+const MAY = { preset: 'month', from: '2026-05-01', to: '2026-05-31', complete: true };
 const PAYMENT = 'Отправка платежа';
 const STATEMENT = 'Выписка PDF';
 const CASHBACK = 'Подтверждение категорий кэшбека';
@@ -45,7 +46,7 @@ const firings = [
   fired('2026-04-14', PAYMENT, 100), fired('2026-04-15', STATEMENT, 100),
 ];
 const reference = { operations, plan, firings };
-const roles = (options = {}) => buildRoles({ rows, month: '2026-05', reference, channel: 'НИБ', version: '2.1', ...options });
+const roles = (options = {}) => buildRoles({ rows, period: MAY, reference, channel: 'НИБ', version: '2.1', ...options });
 const roleNamed = (data, name) => data.roles.find(({ role }) => role === name);
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} вместо ${expected}`);
 
@@ -91,7 +92,7 @@ test('без данных VOC 2.1 пуст и называет причину, �
 });
 
 const contextOf = (patch = {}) => ({
-  channelRows: rows, dimensions: [], developer: true, period: { to: '2026-05-31' }, reference, setState() {},
+  channelRows: rows, dimensions: [], developer: true, period: MAY, reference, setState() {},
   label: (key, code) => code, ...patch, state: { channel: 'НИБ', filters: {}, vocVersion: '2.1', ...patch.state },
 });
 const draw = (render, patch) => {
@@ -108,7 +109,7 @@ test('плитка VOC 2.1: число по весам, без данных — 
   assert.equal(empty.querySelector('.metric__value'), null);
   assert.match(empty.textContent, /Нет данных для VOC 2\.1/);
   const noApril = draw(digestRole(2), { reference: { operations, firings: firings.slice(0, 2) } });
-  assert.ok(noApril.querySelectorAll('.metric__lead').some(({ title }) => title?.startsWith('За прошлый месяц нет данных для VOC 2.1')));
+  assert.ok(noApril.querySelectorAll('.metric__lead').some(({ title }) => title?.startsWith('За прошлый период нет данных для VOC 2.1')));
 });
 
 const toggleOf = (state, patch = {}) => {
