@@ -635,17 +635,49 @@
   grid-template-columns: repeat(5, 1fr);
 }
 
+/* Поток — фон для чисел: с данными он той же силы, что в заглушке, и не спорит с VOC и выводом рядом */
+.conversion > .funnel-flow {
+  opacity: var(--disabled-opacity);
+}
+
+.conversion .funnel-step + .funnel-step {
+  border-inline-start-color: color-mix(in srgb, var(--color-border) var(--tone-rim), transparent);
+}
+
+/*
+  Числа — по центру высоты потока, он их фон. Доля — главное, число ступени под ней серым, как дата и пояснение в
+  «Календаре событий»; тонкий хвост потока проходит в зазоре между ними
+*/
+.conversion:not(.conversion--pending) .funnel-step__count {
+  grid-row: 2;
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  row-gap: var(--space-2);
+  position: relative;
+}
+
+/* Плашек на потоке нет: пустое место под них заняло бы вторую колонку и сдвинуло числа от центра */
+.conversion .funnel-step__chip-place {
+  display: none;
+}
+
+.conversion__count {
+  color: var(--color-text-secondary);
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
+}
+
 /* Узкая карточка («Для аналитика»): без MAU и опроса — три колонки, те же доли, что COMPACT_COLUMNS в conversion.js */
 .conversion--compact {
   grid-template-columns: 1.2fr 1fr 1fr;
 }
 
 /*
-  Данные MAU и рассылки собираются: раскладка заполненной карточки без итога — на месте чисел серые полосы (ни одного
+  Данные MAU и рассылки собираются: колонки заполненной карточки — на месте чисел серые полосы (ни одного
   числа: пример приняли бы за данные), поток и подписи приглушены, надпись поверх по центру. Форма потока условная —
   PENDING_SHAPE в blocks/conversion.js
 */
-.conversion--pending > .funnel-flow,
 .conversion--pending .funnel-step {
   opacity: var(--disabled-opacity);
 }
@@ -687,7 +719,10 @@
   cursor: help;
 }
 
+/* Вне потока строк: у последней ступени пара чисел остаётся на одной высоте с соседними */
 .conversion__change {
-  display: inline-flex;
-  align-items: center;
+  position: absolute;
+  inset-block-start: 100%;
+  font: var(--type-caption);
+  letter-spacing: var(--tracking-caption);
 }
