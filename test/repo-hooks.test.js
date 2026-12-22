@@ -7,7 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { accessSync, constants, readFileSync } from 'node:fs';
+import { accessSync, constants, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -38,6 +39,34 @@ test('J-179 .claude/settings.json SHOULD run the agent guard before every Bash c
   const bash = settings.hooks.PreToolUse.find((entry) => entry.matcher === 'Bash');
   assert.ok(bash, 'нет PreToolUse с matcher Bash');
   assert.ok(bash.hooks.some((hook) => hook.command.includes('.githooks/agent-bash-guard.py')));
+});
+
+test('pre-commit SHOULD accept only authors listed in .githooks/authors', (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'voc-hook-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  cpSync(join(ROOT, '.githooks/pre-commit'), join(repo, '.githooks/pre-commit'));
+  writeFileSync(join(repo, '.githooks/authors'), '# комментарий\n\nfirst@example.com\n1+second@example.com\n');
+  mkdirSync(join(repo, 'tools'));
+  for (const file of ['check_repo_data.py', 'checks.py']) writeFileSync(join(repo, 'tools', file), '');
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  assert.equal(run('git', ['init', '-q', repo], { env: clean }).status, 0);
+  const git = (...args) => assert.equal(run('git', ['-C', repo, '-c', 'user.name=x', '-c', 'user.email=x@example.com', '-c', 'commit.gpgsign=false', ...args], { env: clean }).status, 0);
+  git('add', '-A');
+  git('commit', '-qm', 'x');
+  writeFileSync(join(repo, '.githooks/authors'), 'uncommitted@example.com\n');
+  const hook = (email) => run('sh', ['.githooks/pre-commit'], {
+    cwd: repo, env: { ...clean, GIT_AUTHOR_NAME: 'x', GIT_AUTHOR_EMAIL: email },
+  });
+
+  for (const email of ['first@example.com', '1+second@example.com']) {
+    const result = hook(email);
+    assert.equal(result.status, 0, `${email}: ${result.stderr}`);
+  }
+  for (const email of ['stranger@example.com', 'second@example.com', 'first@exampleXcom', 'uncommitted@example.com', '# комментарий', '']) {
+    const result = hook(email);
+    assert.equal(result.status, 1, `пропущен автор ${JSON.stringify(email)}`);
+    assert.match(result.stderr, /нет в \.githooks\/authors/);
+  }
 });
 
 const guard = (command) => new Promise((resolve, reject) => {
