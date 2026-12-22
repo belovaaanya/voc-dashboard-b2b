@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDocument } from './fake-dom.js';
+import { readRepo } from './helpers/source-scan.js';
 
 const document = installFakeDocument();
 const storage = new Map();
@@ -35,10 +36,8 @@ const reset = () => { storage.clear(); mode.setDeveloperAllowed(false); };
 test('FT-1 у каждой страницы меню — явный статус; продакты видят «Главную», страницы ролей «Раскатки АБМ», «Сравнение выборок» (бета), остальные страницы, «VOC-дайджест», «Эмоции», «Статистика обзвона» и «Сдвиг триггеров за квартал» — в разработке, «Путь до оценки» — бета, «Роли 2» отложена', () => {
   assert.deepEqual(PAGES.filter((page) => ![PROD, BETA, DEV, OFF].includes(PAGE_STATUS[page])), []);
   assert.deepEqual(SECTIONS.map(({ id }) => id).filter((id) => !(id in PAGE_STATUS)), []);
-  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === DEV), ['digest', 'voc', 'analyst', 'incidents']);
   assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === OFF), ['roles2']);
   assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => PAGE_STATUS[page] === BETA), ['features', 'rollout']);
-  assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === DEV).sort(), ['call-stats', 'emotions', 'trigger-drift', 'voc-21']);
   assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => BLOCK_STATUS[id] === BETA), ['rating-path']);
   assert.equal(blockShown('rating-path', false), true, 'блок-бета виден продакту');
   assert.equal(pageShown('roles', false), true, 'positive control: «Главная» в проде');
@@ -50,7 +49,37 @@ test('FT-1 у каждой страницы меню — явный статус
   assert.equal(pageShown('roles2', true), false, 'отложенной страницы нет и в режиме разработчика');
   assert.equal(pageShown('roles2', false), false);
   assert.equal(blockShown('emotions', false), false);
-  assert.equal(blockShown('dynamics', false), true, 'блок без строки — в проде');
+  assert.equal(blockShown('dynamics', false), true, 'positive control: блок в проде');
+  assert.equal(blockShown('unknown-block', false), false, 'блок без строки — в разработке');
+  assert.equal(blockShown('unknown-block', true), true);
+});
+
+/* Согласованное владельцем: сюда добавляют только после его явного «выпускаем» (docs/ui-shell.md#в-проде-и-в-разработке) */
+const APPROVED = {
+  pages: ['roles', 'role-owner', 'role-accountant', 'role-finexpert', 'role-boss', 'features', 'rollout'],
+  blocks: [
+    'voc-channel', 'voc-segment-1', 'voc-segment-2', 'voc-segment-3', 'plan-days', 'distribution',
+    'summary', 'dynamics', 'antidrivers', 'verbatim-cards', 'insights', 'rating-path',
+    'verbatim-table', 'rollout', 'rollout-compare', 'rollout-dynamics', 'rollout-cuts', 'digest-summary',
+    'digest-segment-1', 'digest-segment-2', 'digest-segment-3', 'digest-dko', 'digest-products', 'digest-stability',
+    'roles', 'role-1', 'role-2', 'role-3', 'role-4', 'roles-other',
+    'role-tile-1', 'role-tile-2', 'role-tile-3', 'role-tile-4', 'incident-rules', 'incident-plan',
+    'incident-series', 'incident-drop', 'incident-decline', 'feature-rollouts',
+  ],
+};
+const NEEDS_APPROVAL = 'состав видимого всем изменился: нужно явное подтверждение владельца, затем правка APPROVED';
+
+test('продакты видят только согласованные страницы и блоки', () => {
+  assert.deepEqual(Object.keys(PAGE_STATUS).filter((page) => pageShown(page, false)).sort(), [...APPROVED.pages].sort(), NEEDS_APPROVAL);
+  assert.deepEqual(Object.keys(BLOCK_STATUS).filter((id) => blockShown(id, false)).sort(), [...APPROVED.blocks].sort(), NEEDS_APPROVAL);
+});
+
+test('у каждого блока реестра — явный статус', () => {
+  const main = readRepo('site/js/main.js');
+  const registry = main.slice(main.indexOf('const BLOCKS = ['), main.indexOf('\n];\n', main.indexOf('const BLOCKS = [')));
+  const ids = [...registry.matchAll(/\bid: (?:'([\w-]+)'|`([\w-]+)\$\{index \+ 1\}`)/g)].map(([, id, prefix]) => id ?? `${prefix}1`);
+  assert.ok(ids.includes('dynamics') && ids.includes('role-1'), 'positive control: реестр прочитан');
+  assert.deepEqual(ids.filter((id) => !(id in BLOCK_STATUS)), []);
 });
 
 test('FT-2 обычный режим: страницы «в разработке» нет в меню, прямая ссылка открывает главную', () => {

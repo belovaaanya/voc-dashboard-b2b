@@ -12,7 +12,7 @@ import { REPO } from './helpers/source-scan.js';
 const SKIPPED = ['.git', '.claude', 'node_modules', 'dist', 'data', 'release-site', 'site/data'];
 const GUARDS = [
   'blocks-contract', 'docs-coverage', 'rules', 'architecture', 'boundaries',
-  'perf-cache', 'card-head', 'theme', 'url-state',
+  'perf-cache', 'card-head', 'theme', 'url-state', 'features',
 ];
 
 function repoCopy() {
@@ -36,6 +36,7 @@ test('new_block: заготовка demo проходит guard\'ы контра
     assert.match(readFileSync(join(copy, 'site/js/main.js'), 'utf8'), /^ {2}\{ id: 'demo', title: 'Демо', host: 'analyst-top', modifier: 'card--demo', render: renderDemo, page: ANALYST_PAGE \},$/m);
     assert.match(readFileSync(join(copy, 'site/index.html'), 'utf8'), /<link rel="stylesheet" href="css\/blocks\/demo\.css">\n[\s\S]*<link rel="modulepreload" href="js\/blocks\/demo\.js">/);
 
+    assert.match(readFileSync(join(copy, 'site/js/core/features.js'), 'utf8'), /^ {2}'demo': DEV,$/m, 'новый блок — в разработке');
     assert.match(readFileSync(join(copy, 'docs/ui-shell.md'), 'utf8'), /^\| `demo` \| `analyst-top` \| \[blocks-demo\]\(blocks-demo\.md\) \|$/m);
 
     const guards = run(copy, ['--test', ...GUARDS.map((name) => `test/${name}.test.js`), 'test/demo.test.js']);

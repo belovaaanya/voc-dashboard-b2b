@@ -44,6 +44,7 @@ for (const file of Object.values(files)) if (existsSync(at(file))) fail(`${file}
 const MAIN = read('site/js/main.js');
 const INDEX = read('site/index.html');
 const SHELL_DOC = read('docs/ui-shell.md');
+const FEATURES = read('site/js/core/features.js');
 
 const rows = [...MAIN.matchAll(/^ *\{ id: '([\w-]+)'.*?\bhost: '([\w-]+)'.*\},\n/gm)];
 if (rows.some(([, existing]) => existing === id)) fail(`в реестре уже есть блок ${id}`);
@@ -64,6 +65,8 @@ const tableStart = SHELL_DOC.indexOf('#### Блоки реестра');
 const lastDocRow = tableStart === -1 ? undefined : [...SHELL_DOC.slice(tableStart).matchAll(/^\| `[\w-]+` \| `[\w-]+` \| .*\|\n/gm)].at(-1);
 if (!lastStyle) fail('в site/index.html нет стилей блоков, некуда добавить свой');
 if (!lastImport || !lastRow || lastImport.index > lastRow.index) fail('не нашёл импорты блоков и строки BLOCKS в site/js/main.js');
+const statusTable = /export const BLOCK_STATUS = \{\n(?:  .*\n)*/.exec(FEATURES);
+if (!statusTable) fail('нет BLOCK_STATUS в site/js/core/features.js');
 if (!lastDocRow) fail('нет таблицы «Блоки реестра» в docs/ui-shell.md');
 
 const insertAfter = (text, match, offset, line) => {
@@ -135,6 +138,7 @@ test('${id}: пустой срез — состояние EMPTY, непусто�
     insertAfter(MAIN, lastRow, 0, `  { id: '${id}', title: '${title}', host: '${host}', modifier: 'card--${id}', render: ${renderName}${pageField} },\n`),
     lastImport, 0, `import { ${renderName} } from './blocks/${id}.js';\n`,
   ),
+  'site/js/core/features.js': insertAfter(FEATURES, statusTable, 0, `  '${id}': DEV,\n`),
   'docs/ui-shell.md': insertAfter(SHELL_DOC, lastDocRow, tableStart, `| \`${id}\` | \`${host}\` | [blocks-${id}](blocks-${id}.md) |\n`),
 };
 for (const [file, content] of Object.entries(writes)) writeFileSync(at(file), content);
@@ -142,7 +146,8 @@ for (const [file, content] of Object.entries(writes)) writeFileSync(at(file), co
 execFileSync(process.execPath, [at('tools/module_preload.mjs'), '--write'], { stdio: 'inherit' });
 
 const today = new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
-console.log(`Создано: ${Object.values(files).join(', ')}; изменены site/index.html, site/js/main.js и docs/ui-shell.md.
+console.log(`Создано: ${Object.values(files).join(', ')}; изменены site/index.html, site/js/main.js, site/js/core/features.js и docs/ui-shell.md.
+Статус — «в разработке»: блок виден только в режиме разработчика. В прод — после явного подтверждения владельца (docs/ui-shell.md#в-проде-и-в-разработке).
 Строка журнала правок — сверху таблицы docs/change-log.md, с новым J-id:
 
 | \`J-xx\` | ${today} | <зона из AGENTS.md> | ${title} | Новый блок ${id} ([blocks-${id}](blocks-${id}.md)) | блока не было | ничего |`);
