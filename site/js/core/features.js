@@ -1,6 +1,6 @@
 /*
-  J-?: статусы страниц меню и крупных блоков — что видят продакты. Единственное место правки:
-  «выпускаем X» = смена DEV на BETA или PROD здесь и строка журнала (docs/ui-shell.md#в-проде-и-в-разработке).
+  J-?: статусы страниц меню и крупных блоков — что видят продакты. После явного
+  «выпускаем X» владельца: смена DEV на BETA или PROD здесь, APPROVED в test/features.test.js и строка журнала (docs/ui-shell.md#в-проде-и-в-разработке).
 
   PROD — видят все. BETA — видят все, с меткой «Бета»: ещё дорабатывается. DEV — только в режиме разработчика (файл-флаг приложения или локальный start.sh,
   docs/desktop-app.md#режим-разработчика): в обычном режиме страницы нет в меню, прямая ссылка открывает «Главную»,
@@ -28,17 +28,56 @@ export const PAGE_STATUS = {
   incidents: DEV,
 };
 
-/* Крупные блоки внутри страниц; блок без строки — в проде вместе со своей страницей */
+/* Каждый блок реестра и отдельный срез внутри блока; без строки — «в разработке»: новое не видно продактам, пока его не согласовали */
 export const BLOCK_STATUS = {
-  'call-stats': DEV,
-  emotions: DEV,
+  'voc-channel': PROD,
+  'voc-segment-1': PROD,
+  'voc-segment-2': PROD,
+  'voc-segment-3': PROD,
+  'plan-days': PROD,
+  distribution: PROD,
+  summary: PROD,
+  dynamics: PROD,
+  antidrivers: PROD,
+  'verbatim-cards': PROD,
+  insights: PROD,
   'rating-path': BETA,
   'trigger-drift': DEV,
+  'call-stats': DEV,
+  emotions: DEV,
+  'verbatim-table': PROD,
+  rollout: PROD,
+  'rollout-compare': PROD,
+  'rollout-dynamics': PROD,
+  'rollout-cuts': PROD,
+  'digest-summary': PROD,
+  'digest-segment-1': PROD,
+  'digest-segment-2': PROD,
+  'digest-segment-3': PROD,
+  'digest-dko': PROD,
+  'digest-products': PROD,
+  'digest-stability': PROD,
+  roles: PROD,
+  'role-1': PROD,
+  'role-2': PROD,
+  'role-3': PROD,
+  'role-4': PROD,
+  'roles-other': PROD,
+  'role-tile-1': PROD,
+  'role-tile-2': PROD,
+  'role-tile-3': PROD,
+  'role-tile-4': PROD,
+  'incident-rules': PROD,
+  'incident-plan': PROD,
+  'incident-series': PROD,
+  'incident-drop': PROD,
+  'incident-decline': PROD,
+  'feature-rollouts': PROD,
   'voc-21': DEV,
 };
 
 export const pageStatus = (page) => PAGE_STATUS[page] ?? DEV;
-export const blockStatus = (id) => BLOCK_STATUS[id] ?? PROD;
+export const blockStatus = (id) => BLOCK_STATUS[id] ?? DEV;
 
 /** Видна ли страница: в проде и бета — всем, в разработке — только в режиме разработчика, отложенная — никому. Неизвестная — только ему. */
 export const pageShown = (page, developer) => pageStatus(page) !== OFF && (developer || pageStatus(page) !== DEV);

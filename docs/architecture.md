@@ -222,8 +222,8 @@ URL ─ state/url-state ─▶ main.js ─ state/selection: срез и конт
 `node tools/new_block.mjs <id> [--title "Название"] [--host <колонка>]` создаёт
 `site/js/blocks/<id>.js` с `render<Id>(block, context)`, `site/css/blocks/<id>.css`
 и `<link>` на него в `index.html`, `docs/blocks-<id>.md`, `test/<id>.test.js`,
-строку реестра `BLOCKS` с импортом в `main.js` и её строку в
-[«Блоках реестра»](ui-shell.md#блоки-реестра). Колонка по умолчанию —
+строку реестра `BLOCKS` с импортом в `main.js`, статус «в разработке» в
+`core/features.js` и строку в [«Блоках реестра»](ui-shell.md#блоки-реестра). Колонка по умолчанию —
 `analyst-top`; страница записи берётся из `page-view`, где лежит колонка (колонка с
 `data-mode="analyst"`, как `analyst-top` и `full`, — блок только режима аналитика, `page: ANALYST_PAGE`). Затем
 скрипт обновляет `modulepreload` и печатает шаблон строки журнала правок.
