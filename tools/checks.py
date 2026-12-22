@@ -131,14 +131,16 @@ def ensure_hooks() -> None:
     print("checks: подключён хук .githooks/pre-commit (core.hooksPath был пуст).")
 
 
-def without_git_env() -> dict[str, str]:
-    """Под pre-commit git передаёт GIT_DIR и GIT_INDEX_FILE: git песочницы теста писал бы в репозиторий."""
-    return {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+def check_env() -> dict[str, str]:
+    """Без GIT_*: под pre-commit git песочницы теста писал бы в репозиторий. `python3` тестов — тот же, что у checks.py."""
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env["PATH"] = os.pathsep.join([str(Path(PY).parent), env.get("PATH", os.defpath)])
+    return env
 
 
 def run_one(check: Check) -> tuple[Check, int, float, str]:
     started = time.monotonic()
-    result = subprocess.run(check.command, cwd=ROOT, capture_output=True, text=True, env=without_git_env())
+    result = subprocess.run(check.command, cwd=ROOT, capture_output=True, text=True, env=check_env())
     return check, result.returncode, time.monotonic() - started, result.stdout + result.stderr
 
 

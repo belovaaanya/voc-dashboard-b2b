@@ -1,14 +1,14 @@
 #!/bin/sh
 # Порядок — от быстрого к медленному.
 
-AUTHOR_EMAIL=300493346+belovaaanya@users.noreply.github.com
-
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 author=$(git var GIT_AUTHOR_IDENT | sed -n 's/.*<\(.*\)>.*/\1/p')
-if [ "$author" != "$AUTHOR_EMAIL" ]; then
-  echo "pre-commit: автор коммита <$author>, в этом репозитории — <$AUTHOR_EMAIL> (AGENTS.md, Git)." >&2
-  echo "Identity задаётся локально: git config user.email $AUTHOR_EMAIL" >&2
+# Список — из последнего коммита: незакоммиченная строка доступа не даёт.
+authors=$(git show HEAD:.githooks/authors 2>/dev/null || cat .githooks/authors)
+if [ -z "$author" ] || ! printf '%s\n' "$authors" | grep -v '^#' | grep -Fxq -e "$author"; then
+  echo "pre-commit: автора коммита <$author> нет в .githooks/authors (AGENTS.md, Git)." >&2
+  echo "Свой noreply-адрес GitHub задаётся локально: git config user.email <адрес>; новый адрес в список добавляет владелец." >&2
   exit 1
 fi
 
